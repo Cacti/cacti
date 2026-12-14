@@ -41,6 +41,12 @@ switch ($action) {
 
 		break;
 	default:
+		/* a session ended by Logout Everywhere may not change the password */
+		if (isset($_SESSION['sess_user_id']) && auth_session_revoked($_SESSION['sess_user_id'])) {
+			kill_session_var('sess_user_id');
+			auth_clear_session_caches();
+		}
+
 		/**
 		 * If the user is not logged in, redirect back to the page they came
 		 * of the login page.
@@ -127,6 +133,13 @@ case 'changepassword':
 	// Get current password as entered
 	$current_password = get_nfilter_request_var('current_password');
 
+	// Check the current password first, so the checks below reveal nothing to someone who does not know it
+	if ((!empty($user['password']) || !empty($current_password)) && !compat_password_verify($current_password, $user['password'])) {
+		$bad_password = true;
+		$errorMessage = "<span class='badpassword_message'>" . __('Your current password is not correct. Please try again.') . "</span>";
+		break;
+	}
+
 	// Secpass checking
 	$error = secpass_check_pass($password);
 
@@ -148,13 +161,6 @@ case 'changepassword':
 	if ($password !== $password_confirm) {
 		$bad_password = true;
 		$errorMessage = "<span class='badpassword_message'>" . __('Your new passwords do not match, please retype.') . "</span>";
-		break;
-	}
-
-	// Compare current password with stored password
-	if ((!empty($user['password']) || !empty($current_password)) && !compat_password_verify($current_password, $user['password'])) {
-		$bad_password = true;
-		$errorMessage = "<span class='badpassword_message'>" . __('Your current password is not correct. Please try again.') . "</span>";
 		break;
 	}
 
@@ -345,7 +351,7 @@ if (isset_request_var('ref')) {
 				<fieldset class='cactiAuthFieldset'>
 				<legend><?php print __('Change Password');?></legend>
 				<input type='hidden' name='action' value='changepassword'>
-				<input type='hidden' name='ref' value='<?php print html_escape(get_request_var('ref')); ?>'>
+				<input type='hidden' name='ref' value='<?php print html_escape(get_nfilter_request_var('ref')); ?>'>
 				<input type='hidden' name='name' value='<?php print isset($user['username']) ? html_escape($user['username']) : '';?>'>
 				<div class='loginTitle'>
 <?php

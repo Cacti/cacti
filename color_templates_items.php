@@ -312,8 +312,8 @@ function aggregate_color_item_remove_confirm() {
 	<tr>
 		<td class='topBoxAlt'>
 			<p><?php print __('Click \'Continue\' to delete the following Color Template Color.'); ?></p>
-			<p><?php print __('Color Name:');?> '<?php print html_escape($template['name']);?>'<br>
-			<?php print __('Color Hex:');?><strong><?php print html_escape($color_hex);?></p>
+			<p><?php print __('Color Template Name:');?> '<?php print html_escape($template['name']);?>'<br>
+			<?php print __('Color Hex:');?> <strong><?php print html_escape($color_hex);?></strong></p>
 		</td>
 	</tr>
 	<tr>
@@ -402,10 +402,10 @@ function aggregate_color_item_edit() {
 	}
 
 	if (isset($template_item)) {
-		$header_label = __esc('Color Template Items [edit Report Item: %s]', $template['name']);
+		$header_label = __esc('Color Template Items [edit: %s]', $template['name']);
 	} else {
 		$template_item = array();
-		$header_label = __esc('Color Template Items [new Report Item: %s]', $template['name']);
+		$header_label = __esc('Color Template Items [new: %s]', $template['name']);
 	}
 
 	form_start('color_templates_items.php', 'aggregate_color_item_edit');

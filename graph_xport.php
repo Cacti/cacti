@@ -317,7 +317,7 @@ if (isset($xport_array['data']) && is_array($xport_array['data'])) {
 				} elseif($row_data == 0) {
 					$row_data = '-';
 
-					if (!is_numeric($row['col'.$i])) {
+					if (!is_numeric($row['col'.$i]) && strcasecmp(trim((string) $row['col'.$i]), 'nan') !== 0) {
 						$row_data .= '(unexpected: ' . $row['col' . $i] . ')';
 					}
 				} elseif (is_numeric($row_data)) {

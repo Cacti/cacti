@@ -112,7 +112,7 @@ function automation_tree_rules_form_save() {
 		/* ==================================================== */
 
 		$save['id']                 = get_request_var('id');
-		$save['name']               = form_input_validate(get_nfilter_request_var('name'), 'name', '', true, 3);
+		$save['name']               = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
 		$save['tree_id']            = form_input_validate(get_nfilter_request_var('tree_id'), 'tree_id', '^[0-9]+$', false, 3);
 		$save['tree_item_id']       = isset_request_var('tree_item_id') ? form_input_validate(get_nfilter_request_var('tree_item_id'), 'tree_item_id', '^[0-9]+$', false, 3) : 0;
 		$save['leaf_type']          = (isset_request_var('leaf_type')) ? form_input_validate(get_nfilter_request_var('leaf_type'), 'leaf_type', '^[0-9]+$', false, 3) : 0;
@@ -612,11 +612,6 @@ function automation_tree_rules_edit() {
 	get_filter_request_var('show_hosts');
 	/* ==================================================== */
 
-	/* clean up rule name */
-	if (isset_request_var('name')) {
-		set_request_var('name', sanitize_search_string(get_request_var('name')));
-	}
-
 	/* remember these search fields in session vars so we don't have to keep passing them around */
 	load_current_session_value('rows', 'sess_default_rows', read_config_option('num_rows_table'));
 
@@ -646,6 +641,13 @@ function automation_tree_rules_edit() {
 	$rule = array();
 	if (!isempty_request_var('id')) {
 		$rule = db_fetch_row_prepared('SELECT * FROM automation_tree_rules WHERE id = ?', array(get_request_var('id')));
+
+		if (!cacti_sizeof($rule)) {
+			raise_message('rule_not_found', __('Tree Rule not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_redirect('automation_tree_rules.php');
+		}
+
 		$header_label = __esc('Tree Rule Selection [edit: %s]', $rule['name']);
 	} else {
 		$header_label = __('Tree Rules Selection [new]');
@@ -952,7 +954,7 @@ function automation_tree_rules() {
 			function applyFilter() {
 				strURL = 'automation_tree_rules.php' +
 					'?status='+$('#status').val() +
-					'&filter='+$('#filter').val() +
+					'&filter='+encodeURIComponent($('#filter').val()) +
 					'&rows='+$('#rows').val() +
 					'&header=false';
 
@@ -1021,7 +1023,7 @@ function automation_tree_rules() {
 		$sql_order
 		$sql_limit");
 
-	$nav = html_nav_bar('automation_tree_rules.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Tree Rules'), 'page', 'main');
+	$nav = html_nav_bar('automation_tree_rules.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Tree Rules'), 'page', 'main');
 
 	form_start('automation_tree_rules.php', 'chk');
 

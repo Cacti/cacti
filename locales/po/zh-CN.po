@@ -221,8 +221,14 @@ msgstr "聚合名称:"
 msgid "New Aggregate"
 msgstr "新建聚合"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "点击 '继续' 将选定的图形添加到下面的报告中."
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "点击 '继续' 将选定的图形添加到下面的报告中."
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2544,7 +2550,7 @@ msgstr[0] "同步图形到图形模板"
 msgid "Color Template Items [new]"
 msgstr "颜色模板项目[新建]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "颜色模板项目 [编辑: %s]"
@@ -2597,8 +2603,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "点击 '继续' 删除以下颜色模板颜色。"
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "颜色名称:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "颜色模板"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -2609,14 +2617,10 @@ msgid "Remove Color Item"
 msgstr "删除颜色项目"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "颜色模板项目[编辑报告项目: %s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "颜色模板项目[新建报告项目: %s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "颜色模板项目[新建]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2956,6 +2960,22 @@ msgstr ""
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "正则表达式 \"%1$s\" 无效。错误为 %2$s"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "此数据输入方法的名称。"
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3142,6 +3162,10 @@ msgid "No Data Input Methods Found"
 msgstr "未找到数据输入方法"
 
 #: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "点击 '继续' 删除以下数据查询."
@@ -3326,6 +3350,10 @@ msgid "No Data Queries Found"
 msgstr "未找到数据查询"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "从此页面更改检测信号不会更改现有数据源的检测信号。 使用 RRDtool 的“tune”函数对现有 RRDfiles 检测信号进行更改，或运行 CLI 实用程序update_heartbeat.php进行更正。<br>"
 
@@ -3378,6 +3406,12 @@ msgstr "(某些元素只读)"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [编辑: %s %s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[新的]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3844,6 +3878,11 @@ msgstr "无聚合"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "改变配置文件"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -4530,7 +4569,7 @@ msgstr "下载"
 msgid "Change Graph Template"
 msgstr "修改图形模板"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "创建聚合图形"
 
@@ -5688,6 +5727,12 @@ msgstr "未找到图形. 要么它已被删除或您的数据库需要修复。"
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "SNMPv3 身份认证密码必须是8个字符或更大。"
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "SNMPv3 身份认证密码必须是8个字符或更大。"
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "一些图形没有更新. 无法更改设备基于数据查询的图形。"
@@ -6380,6 +6425,18 @@ msgstr "数据采集"
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
 msgstr "数据采集器"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "颜色 [编辑: %s]"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
+msgstr "数据收集器"
 
 #: include/global_arrays.php
 msgid "Aggregate"
@@ -7727,8 +7784,9 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "第一次重新索引时自动检测/设置"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
 msgstr "%d重复"
 
 #: include/global_form.php
@@ -10010,7 +10068,9 @@ msgid "Exclusion Regex"
 msgstr "排除正则表达式"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "任何匹配这个正则表达式的字符串将被排除在用户显示之外. <strong>例如,如果您想要排除包含 '管理' 或 '登录' 字样的所有日志行,您可以键入'(Admin || Login)' </strong>"
 
 #: include/global_settings.php
@@ -10857,7 +10917,9 @@ msgid "Search Filter"
 msgstr "搜索过滤器"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "用于在LDAP 目录中找到用户的搜索过滤器,例如用于Windows 的: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> 或者用于OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;用户名&gt' 被在登录提示符处提供的用户名替换. "
 
 #: include/global_settings.php user_domains.php
@@ -14482,6 +14544,28 @@ msgstr "查找依赖:"
 msgid "Unmet Dependency:"
 msgstr "未满足的依赖:"
 
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "没有选择文件"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "为空"
+
 #: lib/installer.php
 msgid "Path was not writable"
 msgstr "路径不可写"
@@ -16872,8 +16956,10 @@ msgid "Sort for Ordering"
 msgstr "排序排序"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "未找到页面"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "外部链接"
 
 #: links.php
 msgid "Console Menu"
@@ -16932,7 +17018,9 @@ msgid "Web URL Location"
 msgstr "网页URL位置"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "用于此外部链接的有效网址. 必须包含类型,例如http://www.cacti.net. 请注意,许多网站不允许将它们嵌入到来自外部网站的iframe 中,因此外部链接可能不起作用。"
 
 #: links.php
@@ -17231,7 +17319,9 @@ msgid "Template Type"
 msgstr "模板类型"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "更改/差异"
 
 #: package_import.php templates_import.php
@@ -17261,6 +17351,32 @@ msgstr "替换数据源和图形模板建议值记录。 在数据查询重新�
 #: package_import.php
 msgid "Package Import"
 msgstr "包导入"
+
+#: package_import.php
+#, fuzzy
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Package file could not be read"
+msgstr "无法在本地访问文档页“%s”计数。"
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "从那里您可以得到更多的信息。"
+
+#: package_import.php
+#, fuzzy, php-format
+#| msgid "The package \"%s\" download or validation failed"
+msgid "The Package \"%s\" validation failed"
+msgstr "软件包“%s”下载或验证失败"
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr ""
 
 #: plugins.php
 msgid "Uninstall"
@@ -17748,12 +17864,12 @@ msgid "Clear Statistics for Data Collector"
 msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] "清除数据收集统计信息"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "站点 [编辑: %s]"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "站点[新建]"
 
@@ -18035,7 +18151,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr "更改 Graph 权限模型后，应审核用户和用户组有效 Graph 权限，以确保您仍能充分控制 Graph。 注意：如果要限制设备或图形模板图形权限模型中的所有图形，则应将默认图形策略设置为“拒绝”。"
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "采集周期必须小于Cron 周期"
 
 #: settings.php
@@ -18234,6 +18352,30 @@ msgstr[0] "重复站点"
 msgid "Site not found."
 msgstr "未找到站点。"
 
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "未找到站点。"
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "未找到树规则"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "聚合图表不存在"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "正在使用此数据源的图形和聚合图形数量。"
+
 #: sites.php tree.php
 msgid "Site Name"
 msgstr "站点名称"
@@ -18288,10 +18430,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "选择您希望从Cacti 导出的模板类型。"
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "要导出的设备模板"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "选择模板导出为XML。"
 
@@ -18327,6 +18465,18 @@ msgstr "局部保存文件"
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "可用的模板 [%s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "致命错误: 文件 '%s' 不存在。"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "导出"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18395,6 +18545,12 @@ msgstr "ERROR"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "无法访问临时文件夹,导入功能被禁用"
+
+#: templates_import.php
+#, fuzzy
+#| msgid "The Template XML file \"%s\" validation failed"
+msgid "The Template XML file could not be read"
+msgstr "模板 XML 文件“%s”验证失败"
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20284,6 +20440,45 @@ msgstr "总类型"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "用于收集与此数据查询关联的数据源的数据的数据输入方法。"
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "用户名已被使用。"
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "颜色模板项目[编辑报告项目: %s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "颜色模板项目[新建报告项目: %s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "未找到页面"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "要导出的设备模板"
+
+#~ msgid "Color Name:"
+#~ msgstr "颜色名称:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d重复"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "图形细节,缩放和调试工具"

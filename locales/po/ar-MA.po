@@ -217,8 +217,14 @@ msgstr "الاسم الكلي:"
 msgid "New Aggregate"
 msgstr "مجموعة جديدة"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "انقر فوق &quot;متابعة&quot; لإضافة الرسومات البيانية المحددة إلى التقرير أدناه."
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "انقر فوق &quot;متابعة&quot; لإضافة الرسومات البيانية المحددة إلى التقرير أدناه."
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2599,7 +2605,7 @@ msgstr[5] "مزامنة قوالب الألوان"
 msgid "Color Template Items [new]"
 msgstr "عناصر قالب اللون [جديد]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "عناصر قالب اللون [عدل: %s]"
@@ -2652,8 +2658,10 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr "انقر فوق &quot;متابعة&quot; لحذف لون قالب اللون التالي."
 
 #: color_templates_items.php
-msgid "Color Name:"
-msgstr "اسم اللون:"
+#, fuzzy
+#| msgid "Color Template"
+msgid "Color Template Name:"
+msgstr "قالب اللون"
 
 #: color_templates_items.php
 msgid "Color Hex:"
@@ -2664,14 +2672,10 @@ msgid "Remove Color Item"
 msgstr "إزالة عنصر اللون"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "عناصر قالب اللون [تحرير عنصر التقرير: %s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "عناصر قالب اللون [عنصر تقرير جديد: %s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "عناصر قالب اللون [جديد]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -3011,6 +3015,22 @@ msgstr "يتطلب حقل الإدخال <%1$s> رمز النوع الخاص \"%
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "التعبير العادي \"%1$s\" غير صالح. الخطأ %2$s"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "اسم طريقة إدخال البيانات هذه."
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3205,6 +3225,10 @@ msgstr "الطريقة المستخدمة لجمع المعلومات من أج�
 #: data_input.php
 msgid "No Data Input Methods Found"
 msgstr "لا توجد طرق إدخال البيانات"
+
+#: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
 
 #: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
@@ -3411,6 +3435,10 @@ msgid "No Data Queries Found"
 msgstr "لم يتم العثور على استعلامات البيانات"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "تغيير نبض القلب (Heartbeat) من هذه الصفحة لا يغيّر نبض القلب لمصادر البيانات الحالية. استخدم دالة 'tune' في RRDtool لإجراء هذا التغيير على نبضات ملفات RRD الحالية، أو شغّل أداة CLI المسماة update_heartbeat.php للتصحيح.<br>"
 
@@ -3483,6 +3511,12 @@ msgstr "(بعض العناصر للقراءة فقط)"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [عدل: %1$s %2$s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[الجديد]"
 
 #: data_source_profiles.php
 #, php-format
@@ -4012,6 +4046,11 @@ msgstr "المجاميع"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "تغيير الملف الشخصي"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -4703,7 +4742,7 @@ msgstr "تحميل"
 msgid "Change Graph Template"
 msgstr "تغيير قالب الرسم البياني"
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr "قم بإنشاء Aggregate Graph"
 
@@ -5859,6 +5898,12 @@ msgstr "لم يتم العثور على الرسم البياني. إما أنه
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "يجب أن تكون عبارة مرور المصادقة SNMPv3 8 أحرف أو أكبر."
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "يجب أن تكون عبارة مرور المصادقة SNMPv3 8 أحرف أو أكبر."
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "بعض الرسوم البيانية لم يتم تحديثها. يتعذر تغيير الجهاز للرسومات البيانية المستندة إلى استعلام البيانات."
@@ -6549,6 +6594,18 @@ msgstr "جمع البيانات"
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
 msgstr "جامعي البيانات"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "الألوان [عدل: %s]"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
+msgstr "جامع البيانات"
 
 #: include/global_arrays.php
 msgid "Aggregate"
@@ -7896,8 +7953,9 @@ msgid "Auto Detect/Set on first Re-Index"
 msgstr "الاكتشاف التلقائي / التعيين عند أول إعادة فهرسة"
 
 #: include/global_form.php
-#, php-format
-msgid "%d Repitition"
+#, fuzzy, php-format
+#| msgid "%d Repetitions"
+msgid "%d Repetition"
 msgstr "%d التكرار"
 
 #: include/global_form.php
@@ -10173,7 +10231,9 @@ msgid "Exclusion Regex"
 msgstr "استبعاد Regex"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "سيتم استبعاد أي سلاسل تطابق هذا التعبير المعتاد من شاشة المستخدم. <strong>على سبيل المثال ، إذا كنت تريد استبعاد جميع أسطر السجل التي تتضمن الكلمات &quot;المسؤول&quot; أو &quot;تسجيل الدخول&quot; ، فاكتب &quot;(Admin || Login)&quot;</strong>"
 
 #: include/global_settings.php
@@ -11018,7 +11078,9 @@ msgid "Search Filter"
 msgstr "تصفية البحث"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "مرشح البحث المستخدم لتحديد موقع المستخدم في دليل LDAP، كما في Windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> أو في OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>. يتم استبدال '&lt;username&gt' باسم المستخدم الذي تم إدخاله عند موجه تسجيل الدخول. "
 
 #: include/global_settings.php user_domains.php
@@ -14638,6 +14700,28 @@ msgstr "وجدت التبعية:"
 msgid "Unmet Dependency:"
 msgstr "الإعالة غير الملباة:"
 
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "لم يتم تحديد الملف"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "( غير فارغ)"
+
 #: lib/installer.php
 msgid "Path was not writable"
 msgstr "كان المسار غير قابل للكتابة"
@@ -16999,8 +17083,10 @@ msgid "Sort for Ordering"
 msgstr "فرز للطلب"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "لا توجد صفحات"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "روابط خارجية"
 
 #: links.php
 msgid "Console Menu"
@@ -17059,7 +17145,9 @@ msgid "Web URL Location"
 msgstr "موقع ويب URL"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "عنوان URL الصحيح المراد استخدامه لهذا الرابط الخارجي. يجب تضمين النوع ، على سبيل المثال http://www.cacti.net. لاحظ أن العديد من مواقع الويب لا تسمح بتضمينها في iframe من موقع خارجي ، وبالتالي قد لا يعمل الارتباط الخارجي."
 
 #: links.php
@@ -17373,7 +17461,9 @@ msgid "Template Type"
 msgstr "نوع القالب"
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+#, fuzzy
+#| msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr "التغييرات / الاختلافات"
 
 #: package_import.php templates_import.php
@@ -17403,6 +17493,34 @@ msgstr "استبدال سجلات القيم المقترحة لمصدر الب�
 #: package_import.php
 msgid "Package Import"
 msgstr "استيراد الحزمة"
+
+#: package_import.php
+#, fuzzy
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Package file could not be read"
+msgstr "تعذر الوصول إلى صفحة المستند '%s' محليًا."
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "من هناك يمكنك الحصول على مزيد من المعلومات."
+
+#: package_import.php
+#, fuzzy, php-format
+#| msgid "The package \"%s\" download or validation failed"
+msgid "The Package \"%s\" validation failed"
+msgstr "فشل تنزيل الحزمة \"%s\" أو التحقق من صحتها"
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+#, fuzzy
+#| msgid "The RRDfile could not be read, so no repairs were performed."
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr "تعذر قراءة ملف RRD، لذلك لم يتم إجراء أي إصلاحات."
 
 #: plugins.php
 msgid "Uninstall"
@@ -17928,12 +18046,12 @@ msgstr[3] "مسح إحصائيات مُجمِّعات البيانات"
 msgstr[4] "مسح إحصائيات مُجمِّعات البيانات"
 msgstr[5] "مسح إحصائيات مُجمِّعات البيانات"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "الموقع [عدل: %s]"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "الموقع [جديد]"
 
@@ -18215,7 +18333,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr "بعد تغيير نموذج أذونات الرسوم البيانية، يجب مراجعة الأذونات الفعالة للرسوم البيانية للمستخدمين ومجموعات المستخدمين لضمان استمرار تحكمك الكافي في الرسوم البيانية.  ملاحظة: إذا كنت تريد تقييد جميع الرسوم البيانية في نموذج أذونات الجهاز أو قالب الرسم البياني، فيجب تعيين سياسة الرسم البياني الافتراضية على 'رفض'."
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "يجب أن تكون الفاصل الزمني Poller أقل من Cron Interval"
 
 #: settings.php
@@ -18434,6 +18554,30 @@ msgstr[5] "تكرار المواقع"
 msgid "Site not found."
 msgstr "الموقع غير موجود."
 
+#: tree.php
+#, fuzzy
+#| msgid "Site not found."
+msgid "Tree not found."
+msgstr "الموقع غير موجود."
+
+#: automation_tree_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Tree Rule not found."
+msgstr "لم يتم العثور على قواعد شجرة"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Aggregate Graph does not Exist"
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr "اعدادات الرسم الكلي"
+
+#: graphs.php
+#, fuzzy, php-format
+#| msgid "The number of Graphs and Aggregate Graphs that are using the Data Source."
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr "عدد قوالب الرسومات البيانية التي تستخدم هذا الاستعلام عن البيانات."
+
 #: sites.php tree.php
 msgid "Site Name"
 msgstr "اسم الموقع"
@@ -18488,10 +18632,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "حدد نوع القالب الذي ترغب في تصديره من Cacti."
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "قالب جهاز للتصدير"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "اختر قالب للتصدير إلى XML."
 
@@ -18527,6 +18667,18 @@ msgstr "حفظ الملف محليا"
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "القوالب المتوفرة [%s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "خطأ فادح: الملف '%s' غير موجود."
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "تصدير"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18595,6 +18747,12 @@ msgstr "خطأ"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "فشل في الوصول إلى مجلد مؤقت ، يتم تعطيل وظيفة الاستيراد"
+
+#: templates_import.php
+#, fuzzy
+#| msgid "The Template XML file \"%s\" validation failed"
+msgid "The Template XML file could not be read"
+msgstr "فشل التحقق من صحة ملف XML الخاص بالقالب \"%s\""
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20608,6 +20766,45 @@ msgstr "النوع الكلي"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "طريقة إدخال البيانات المستخدمة لجمع البيانات لمصادر البيانات المرتبطة بطلب البيانات هذا."
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "اسم المستخدم قيد الاستخدام بالفعل."
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "عناصر قالب اللون [تحرير عنصر التقرير: %s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "عناصر قالب اللون [عنصر تقرير جديد: %s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "لا توجد صفحات"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "قالب جهاز للتصدير"
+
+#~ msgid "Color Name:"
+#~ msgstr "اسم اللون:"
+
+#, php-format
+#~ msgid "%d Repitition"
+#~ msgstr "%d التكرار"
 
 #~ msgid "Graph Details, Zooming and Debugging Utilities"
 #~ msgstr "تفاصيل الرسم البياني ، وتصغير المرافق وتصحيح الأخطاء"

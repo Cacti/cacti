@@ -170,7 +170,7 @@ if (cacti_sizeof($parms)) {
 	 * verify valid host id and get a name for it
 	 */
 	$host_name = db_fetch_cell_prepared('SELECT hostname FROM host WHERE id = ?', array($host_id));
-	if (!isset($host_name)) {
+	if (empty($host_name)) {
 		print "ERROR: Unknown Host Id ($host_id)\n";
 		exit(1);
 	}
@@ -179,7 +179,7 @@ if (cacti_sizeof($parms)) {
 	 * verify valid data query and get a name for it
 	 */
 	$data_query_name = db_fetch_cell_prepared('SELECT name FROM snmp_query WHERE id = ?', array($data_query_id));
-	if (!isset($data_query_name)) {
+	if (empty($data_query_name)) {
 		print "ERROR: Unknown Data Query Id ($data_query_id)\n";
 		exit(1);
 	}

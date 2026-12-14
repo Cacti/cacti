@@ -103,6 +103,7 @@ Cacti CHANGELOG
 -security#9390: Harden - Bind the values in the Data Collector duplicate host check and accept only interface names on IPv6 addresses as zone indexes
 -security#9454: Count Device exceptions instead of tree exceptions in get_simple_device_perms(), so a Device policy of Allow with Device deny exceptions no longer lists the denied Devices, and their sites and tree branches, through get_allowed_devices()
 -security#9454: Harden - Under Restrictive and Graph Template Based graph permissions, take the Device shortcut in get_simple_device_perms() only when the user, or one of their enabled groups, has every Graph, Tree, Device and Graph Template policy Allow with no exceptions, so other users list only Devices with a permitted Graph, and let the Device and Graph shortcuts count an enabled group that has no exceptions
+-issue#9635: Make card dashboards readable on the Sunrise theme
 -issue#9598: Stop a CSRF timeout, a stale history entry or the Data Query graph mapping delete dialog from requesting a POST-only action by GET and leaving a blank page
 -issue#9597: Colour the Automation Matching Objects highlight and the report preview text through the theme so they stay readable in dark themes, and stop Emerald and Deepness padding sortable table headers twice
 -issue: Center the Device Status column in the Automation matching Devices, Graphs, Objects and Tree Items tables
@@ -382,10 +383,110 @@ Cacti CHANGELOG
 -issue#9593: Use the configured PHP binary for imported Unix Ping scripts and expose interface speed fields as graph outputs
 -issue#9595: Remove the suggested values of a Data Query's Graph Templates when the Data Query is deleted
 -issue#9596: Bind the window resize handler once instead of on every ajax page load
+-issue#9630: Rotate card series through sixteen colours, separate Emerald's series 1 and 3, and keep Emerald's sort arrows clear of right-aligned column titles
+-issue: Accept quotes and slashes in regular expression search filters
+-issue: Add the local Device to the default Tree only once during installation and run its own Data Queries
+-issue: Apply a changed graph timeshift on the first shift click instead of the next one
+-issue: Bind the Data Query suggested value Add buttons after the page loads so they also work after a full page load
+-issue: Check SNMPv3 Automation SNMP option passphrase confirmations and minimum lengths
+-issue: Check the current password first when changing a password
+-issue: Close the script tag on the Permission Denied page so its page script runs
+-issue: Create the RRDfile of a Data Source that no Graph uses yet instead of an RRDfile without data sources
+-issue: Default the log date format before the date settings are saved, so CLI and web log lines match
+-issue: Disable the Create Aggregate Graph Continue button until an item is totalled
+-issue: Do not give a Package without a public key the official Cacti key
+-issue: Do not save a User or User Group that failed validation, and keep the primary admin out of the Guest User and User Template lists
+-issue: Draw each realm once on the User Permissions tab instead of repeating Console Access
+-issue: Draw graph errors and denied graphs as an error image instead of text sent as an image
+-issue: Encode search text and filters in list page requests and paging links so &, #, + and % are kept
+-issue: End the other file based sessions of a User on Logout Everywhere
+-issue: Escape Automation rule Graph Template names once and show None as markup
+-issue: Escape the uploaded file name in the template import error and report unreadable, empty or tampered uploads
+-issue: Exclude Site items from the tree branch selectors
+-issue: Fix add_graphs.php skipping its ds mode checks and accepting a Graph Template that does not belong to the Data Query graph type
+-issue: Fix Automation Graph and Tree Rule pages ending a form they never started, which broke their page script and posted rule saves twice
+-issue: Fix copy_user.php creating an enabled user with an empty name and exiting 0 on errors
+-issue: Fix rebuild_poller_cache.php rebuilding every Device when given --host-id and failing with --threads=0
 -issue: Fix Script Server performance issues with continual checks to the file include file path
+-issue: Fix Spike Kill failing with a fatal error when an RRA holds only NaN samples
+-issue: Fix the Automation rule matching tables' sort links repeating the query string
+-issue: Fix the SNMP Agent notification log and RRDfile Checker searches, the SNMP receiver Logs tab search and paging, and the External Links Enabled sort
+-issue: Fix typos and stray markup in the Device Template, Color Template and import confirmation and preview pages
+-issue: Fix wrong exit codes, banners, messages and option handling in several CLI maintenance scripts
+-issue: Give form text boxes a valid autocomplete attribute
+-issue: Graph an unknown uptime for a Device that never reported one instead of zero
+-issue: Hold passwords set in User Management to the password policy and refuse enabled local users without a password
+-issue: Keep a custom graph date range that can not be read from replacing the range shown
+-issue: Keep add_device.php from changing an existing Device when it refuses a duplicate, and compare a new address with every Device using it
+-issue: Keep empty and out of range paging and integer filters out of the log viewer and list pages
+-issue: Keep External Links in order when edited, refuse an empty or invalid Web URL and give the Link form a Cancel button
+-issue: Keep install_cacti.php from clearing the installer state and settings when it does not install
+-issue: Keep invalid field highlights on edit forms that draw several sections
+-issue: Keep only the SNMP credentials of the option that answered when discovering a Device
+-issue: Keep the Change Graph Template action after a reload while a Graph Template filter is set
+-issue: Keep the non-admin log viewer paging on its own page, and drop excluded log lines before paging
+-issue: Keep the Package import orphan and suggested value options off unless they are ticked
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
+-issue: Limit form text fields to the size of their database columns
+-issue: List group names in the Users page Group filter
+-issue: List only Graph Templates graphing the same Data Templates when changing the Graph Template of a Graph
+-issue: Log only real poller cache changes and name the Data Source they belong to
+-issue: Make the Actions Go button follow the jQuery UI button state
+-issue: Make the log viewer Type filter match the line types and search the log as text
+-issue: Migrate Aggregate Graphs using the Graph Template of their member Graphs
+-issue: Name the selected template type on Export Templates and refuse a template that does not exist
+-issue: Number new Device Rules last and store their sysDescr as entered
+-issue: Open new Reports on the Details tab instead of the tab last used on another Report
+-issue: Open the change password form when old passwords must meet the complexity rules
+-issue: Order tree view headers from the root and stop the tree root showing the last Device viewed
+-issue: Post the Data Query Graph Template removal confirmation, which only accepts POST
+-issue: Raise the contrast of buttons, inputs, links, date pickers and tree nodes in the midwinter, paper-plane, classic, linklight, modern and paw themes
+-issue: Redirect with a message when editing a Tree or Tree Rule that no longer exists
+-issue: Refresh the tree editor after creating a branch only when the server renamed it, so the new branch can be named in place
+-issue: Refuse blank or duplicate Tree branch and Tree Rule names and keep the Tree on a failed save
+-issue: Refuse Device port, timeout, retry, Site location and Graph Template size values outside their range
+-issue: Refuse regular expression searches containing characters the database search removes instead of silently dropping them
+-issue: Refuse to create an Aggregate Graph without a Graph Title
+-issue: Remove the SNMP Timeout and Context fields the notification receiver never saves
+-issue: Remove the unrecognized interest-cohort feature from the Permissions-Policy header
+-issue: Report the subnet and the Graphs added by network discovery
+-issue: Reset the failed login count after a successful local login
 -issue: Return an account whose password Cacti does not manage from the Change Password page to its saved return page, and correct a mistyped variable in the page's return address check
+-issue: Save the rest of a settings tab when only its password confirmation does not match
+-issue: Say Devices in the Place Device on Report confirmation
+-issue: Send Reports with their configured From Name
+-issue: Show an error when the Cron Interval is below the Poller Interval and hide the Boost failure queue settings when Boost is off
+-issue: Show Max Device Hash Directories only for the hash Directory Patterns
+-issue: Show NaN values in the graph data table as gaps instead of unexpected values
+-issue: Show one error when an Aggregate Template fails validation and stop creating an Aggregate Graph when its settings fail validation
+-issue: Show the last page of a list instead of an impossible range when the page asked for is past the end
+-issue: Show the paper-plane welcome and confirmation text and the midwinter selected Settings tab in readable colors
+-issue: Show the Ping Port row for the TCP Ping Closed method
 -issue: Show the spike-removal Variance percentage with a single percent sign; the translatable text used %%%, so PHP 8 sprintf() stopped with an unknown format specifier error
+-issue: Show the Technical Support Summary for an unknown tab and stop the fatal error page throwing a script error
+-issue: Sort Device lists by host name as well as by address so DNS names sort
+-issue: Span the empty list row across the whole table on the SNMP Notification Receivers, RRD Cleaner and Colors pages
+-issue: Spawn network discovery from the Cacti base path so it works before the first poller run
+-issue: Stop adding a second separator to paging links
+-issue: Stop poller_output_empty.php when a pass leaves rows it can not process
+-issue: Store an unpublished Tree as not enabled instead of a truncated value
+-issue: Store Color and Color Template names as typed
+-issue: Title the Data Collector edit page and the Color Template items correctly and list None once in the report item Device Template list
+-issue: Treat a numeric Graph Template filter on the Graphs page as a Graph Template id
+-issue: Use the edited user's Hide Disabled setting for the Graph Permissions Effective Policy
+-issue: Validate Data Input regular expressions and output field names, graph item line widths and Data Template item names
+-issue: Validate Data Source Profile heartbeats against the step and require RRA rows and names
+-issue: Validate Data Source Profile step, heartbeat and X-Files Factor values
+-issue: Validate GPRINT preset formats, CDEF custom strings and the Data Query XML path
+-issue: Validate LDAP domain numeric fields before saving the domain
+-issue: Validate LDAP domains before saving any part of them
+-issue: Validate numeric, time, address, e-mail, URL and regular expression settings, and fall back to 1000 log lines when the maximum rows setting is not a number
+-issue: Validate report addresses, send time, count and item contents
+-issue: Validate request values several pages read without input validation
+-issue: Validate the Automation Network start time and DNS servers and keep Graph and Tree Rule names as typed
+-issue: Validate the Data Source Field Length setting as a whole number
+-issue: Validate the Device, Template, Data Query, Tree and parent node ids given to the add_data_query, add_datasource, add_graph_template and add_tree CLI scripts
+-issue: Validate usernames, group names and e-mail addresses in User Management
 -feature#7246: It should be possible to change the Device of a Graph if both Devices include the Data Query
 -feature#7364: Allow Users to Choose to Hide Graph Template on Site Trees
 -feature#7388: Allow admin to pass CSV file to change device script for bulk changes

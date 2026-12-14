@@ -3,7 +3,7 @@
 		"file": "aggregate_graphs.php",
 		"needles": [
 			[
-				"$task_items = array_rekey(db_fetch_assoc_prepared('SELECT DISTINCT task_item_id"
+				"$graph_templates = db_fetch_assoc_prepared('SELECT DISTINCT gl.graph_template_id"
 			]
 		],
 		"locals": {
@@ -14,29 +14,7 @@
 			]
 		},
 		"function": "db_fetch_assoc_prepared",
-		"sql": "SELECT DISTINCT task_item_id FROM graph_templates_item WHERE local_graph_id IN(?,?,?)",
-		"params": [
-			101,
-			102,
-			103
-		]
-	},
-	{
-		"file": "aggregate_graphs.php",
-		"needles": [
-			[
-				"$graph_templates = db_fetch_assoc_prepared('SELECT DISTINCT graph_template_id"
-			]
-		],
-		"locals": {
-			"task_items": [
-				101,
-				102,
-				103
-			]
-		},
-		"function": "db_fetch_assoc_prepared",
-		"sql": "SELECT DISTINCT graph_template_id FROM graph_templates_item WHERE task_item_id IN (?,?,?) AND graph_template_id>0",
+		"sql": "SELECT DISTINCT gl.graph_template_id FROM aggregate_graphs AS ag INNER JOIN aggregate_graphs_items AS agi ON agi.aggregate_graph_id = ag.id INNER JOIN graph_local AS gl ON gl.id = agi.local_graph_id WHERE ag.local_graph_id IN (?,?,?) AND gl.graph_template_id > 0",
 		"params": [
 			101,
 			102,
@@ -3292,7 +3270,7 @@
 			]
 		},
 		"function": "db_execute_prepared",
-		"sql": "UPDATE graph_tree SET enabled='off', last_modified=NOW(), modified_by = ? WHERE id IN (?,?,?)",
+		"sql": "UPDATE graph_tree SET enabled='', last_modified=NOW(), modified_by = ? WHERE id IN (?,?,?)",
 		"params": [
 			7,
 			101,

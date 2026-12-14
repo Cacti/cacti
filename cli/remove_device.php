@@ -184,6 +184,11 @@ if (cacti_sizeof($parms)) {
 		ORDER BY description',
 		array_values($ids));
 
+	if (!cacti_sizeof($hosts)) {
+		print "ERROR: No matching devices found in the database" . PHP_EOL;
+		exit(1);
+	}
+
 	$ids_found = array();
 	if (!$quiet) {
 		printf('%8.s | %30.s | %30.s' . PHP_EOL, 'id', 'host', 'description');

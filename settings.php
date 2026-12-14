@@ -38,9 +38,20 @@ case 'save':
 	$errors = array();
 	$inserts = array();
 
+	/* the primary admin, also one chosen in this save, and the signed in user may not become the guest or template user */
+	$reserved_accounts = array_diff(array(
+		intval(read_config_option('admin_user')),
+		intval(isset_request_var('admin_user') ? get_nfilter_request_var('admin_user') : 0),
+		intval($_SESSION['sess_user_id'] ?? 0)
+	), array(0));
+
 	foreach ($settings[get_request_var('tab')] as $field_name => $field_array) {
 		if (($field_array['method'] == 'header') || ($field_array['method'] == 'spacer' )){
 			/* do nothing */
+		} elseif (($field_name == 'guest_user' || $field_name == 'user_template') && in_array(intval(get_nfilter_request_var($field_name)), $reserved_accounts, true)) {
+			$_SESSION['sess_error_fields'][$field_name] = $field_name;
+			$_SESSION['sess_field_values'][$field_name] = get_nfilter_request_var($field_name);
+			$errors[3] = 3;
 		} elseif ($field_array['method'] == 'checkbox') {
 			if (isset_request_var($field_name)) {
 				$inserts[] = '(' . db_qstr($field_name) . ', "on")';
@@ -147,7 +158,7 @@ case 'save':
 				$_SESSION['sess_error_fields'][$field_name] = $field_name;
 				$_SESSION['sess_field_values'][$field_name] = get_nfilter_request_var($field_name);
 				$errors[4] = 4;
-				break;
+				continue;
 			}
 
 			$stored = (string) db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?', array($field_name));
@@ -194,7 +205,9 @@ case 'save':
 					array($field_name));
 			}
 		} elseif (isset_request_var($field_name)) {
-			if ($field_array['method'] == 'textbox' && isset($field_array['filter'])) {
+			/* an empty value stays allowed for a setting that is empty by default */
+			if (($field_array['method'] == 'textbox' || $field_array['method'] == 'textarea') && isset($field_array['filter']) &&
+				(get_nfilter_request_var($field_name) !== '' || ($field_array['default'] ?? '') !== '')) {
 				if (isset($field_array['options'])) {
 					$value = filter_var(get_nfilter_request_var($field_name), $field_array['filter'], $field_array['options']);
 				} else {
@@ -246,7 +259,7 @@ case 'save':
 	}
 
 	// Disable template user from being able to login
-	if (isset_request_var('user_template')) {
+	if (isset_request_var('user_template') && !in_array(intval(get_nfilter_request_var('user_template')), $reserved_accounts, true)) {
 		db_execute_prepared('UPDATE user_auth
 			SET enabled=""
 			WHERE id = ?',
@@ -545,9 +558,7 @@ default:
 			event.preventDefault();
 
 			if (parseInt($('#cron_interval').val()) < parseInt($('#poller_interval').val())) {
-				$('#message_container').html('<div id="message" class="textError messageBox">' + <?php print json_encode(__esc('Poller Interval must be less than Cron Interval'));?> + '</div>').show().delay(4000).slideUp('fast', function() {
-					$('#message_container').empty();
-				});
+				raiseMessage(errorReasonTitle, errorOnPage, <?php print json_encode(__esc('The Cron Interval must not be less than the Poller Interval.'));?>, MESSAGE_LEVEL_ERROR);
 				return false;
 			}
 
@@ -601,13 +612,14 @@ default:
 				}
 			}).trigger('change');
 
-			$('#extended_paths').on('change', function() {
-				if ($(this).is(':checked')) {
-					$('#row_extended_paths_type').show();
-				} else {
-					$('#row_extended_paths_type').hide();
-				}
-			}).trigger('change');
+			$('#extended_paths, #extended_paths_type').on('change', function() {
+				var structured = $('#extended_paths').is(':checked');
+
+				$('#row_extended_paths_type').toggle(structured);
+				$('#row_extended_paths_hashes').toggle(structured && $('#extended_paths_type').val().indexOf('hash') === 0);
+			});
+
+			$('#extended_paths').trigger('change');
 		} else if (currentTab == 'mail') {
 			$('#row_settings_email_header div.formHeaderText').append('<div id="emailtest" class="emailtest">' + <?php print json_encode(__esc('Send a Test Email'));?> + '</div>');
 
@@ -799,6 +811,10 @@ default:
 			$('#row_boost_rrd_update_string_length').show();
 			$('#row_boost_poller_mem_limit').show();
 			$('#row_boost_rrd_update_max_runtime').show();
+			$('#row_boost_failure_queue_max_records').show();
+			$('#row_boost_failure_retry_budget').show();
+			$('#row_boost_failure_max_retries').show();
+			$('#row_boost_failure_max_age_days').show();
 		} else {
 			$('#row_boost_rrd_update_interval').hide();
 			$('#row_boost_parallel').hide();
@@ -808,6 +824,10 @@ default:
 			$('#row_boost_rrd_update_string_length').hide();
 			$('#row_boost_poller_mem_limit').hide();
 			$('#row_boost_rrd_update_max_runtime').hide();
+			$('#row_boost_failure_queue_max_records').hide();
+			$('#row_boost_failure_retry_budget').hide();
+			$('#row_boost_failure_max_retries').hide();
+			$('#row_boost_failure_max_age_days').hide();
 		}
 	}
 

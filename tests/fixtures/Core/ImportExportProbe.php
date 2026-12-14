@@ -88,7 +88,7 @@ foreach ($scenario['globals'] ?? array() as $name => $value) {
 	$GLOBALS[$name] = $value;
 }
 
-$allowed = array('lib/import.php', 'lib/export.php', 'lib/functions.php', 'lib/html.php', 'include/csrf.php', 'templates_import.php', 'templates_export.php', 'package_import.php', 'host.php');
+$allowed = array('lib/import.php', 'lib/export.php', 'lib/functions.php', 'lib/html.php', 'lib/html_utility.php', 'include/csrf.php', 'templates_import.php', 'templates_export.php', 'package_import.php', 'host.php');
 
 foreach (array_merge(array(array('lib/functions.php', 'cacti_sizeof'), array('lib/functions.php', 'cacti_count'), array('lib/functions.php', 'cacti_version_compare'), array('lib/functions.php', 'version_to_decimal'), array('lib/html.php', 'html_escape')), $scenario['slice'] ?? array()) as $slice) {
 	if (!in_array($slice[0], $allowed, true)) {
@@ -114,6 +114,8 @@ $fakes = array(
 	'resolve_hash_to_id', 'raise_message_javascript', 'clean_up_file_name', 'get_public_key',
 	'cacti_csv_safe', 'compare_data', 'read_config_option', 'isempty_request_var', 'graph_template_input_column_is_allowed',
 	'get_hash_version', 'get_hash_vdef', 'get_hash_data_query', 'get_hash_data_input', 'get_hash_graph_template', 'get_hash_data_template',
+	'cacti_redirect', 'die_html_input_error', 'get_default_profile', 'update_order_string', 'form_start', 'html_start_box', 'html_end_box',
+	'draw_edit_form', 'form_hidden_box', 'form_save_button',
 );
 
 $fake_source = '<?php namespace ' . __NAMESPACE__ . ';' . PHP_EOL;
@@ -199,6 +201,12 @@ function get_filter_request_var($name) {
 
 function api_plugin_hook_function($name, $data = '') {
 	return $data;
+}
+
+class CactiSecureHeaders {
+	public static function getNonceAttribute() {
+		return '';
+	}
 }
 
 function db() {

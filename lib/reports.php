@@ -637,7 +637,7 @@ function generate_report($report, $force = false) {
 	$headers['User-Agent'] = 'Cacti-Reports-v' . $v;
 
 	$error = mailer(
-		array($report['from_email'], $report['from_name']),
+		array(array('email' => $report['from_email'], 'name' => $report['from_name'])),
 		$report['email'],
 		'',
 		$report['bcc'],

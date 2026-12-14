@@ -108,3 +108,47 @@ test('an export of a known type is written as a file', function () {
 		->and($verdict['headers'])->toContain('Content-Disposition: attachment; filename=cacti_host_template_router.xml')
 		->and($verdict['output'])->toBe('<cacti></cacti>');
 });
+
+test('an export of a template that does not exist is refused before any XML is built', function () {
+	$verdict = cacti_import_export_probe(array(
+		'slice'   => array(array('templates_export.php', 'form_save')),
+		'request' => array('save_component_export' => '1', 'export_type' => 'host_template', 'export_item_id' => '999999', 'output_format' => '2'),
+		'globals' => array('export_types' => array('host_template' => array('name' => 'Device Template', 'title_sql' => 'SELECT name FROM host_template WHERE id=|id|'))),
+		'returns' => array('get_item_xml' => '<cacti></cacti>'),
+		'schema'  => array("CREATE TABLE host_template (id INTEGER PRIMARY KEY, name TEXT DEFAULT '')"),
+		'db'      => array('host_template' => array(array('id' => 1, 'name' => 'Router'))),
+		'call'    => 'form_save',
+	));
+
+	expect($verdict['error'])->toBeNull()
+		->and(cacti_import_export_called($verdict))->not->toContain('get_item_xml')
+		->and($verdict['raised'])->toBe(array(array('export_item', 'The selected Device Template does not exist.', 3))) // MESSAGE_LEVEL_ERROR
+		->and(array_column($verdict['calls'], 1, 0)['cacti_redirect'])->toBe(array('templates_export.php'))
+		->and($verdict['output'])->toBe('');
+});
+
+test('the template to export is labelled with the selected export type', function (string $type, string $label) {
+	$verdict = cacti_import_export_probe(array(
+		'slice'   => array(array('templates_export.php', 'export'), array('lib/html_utility.php', 'set_request_var')),
+		'request' => array('export_type' => $type),
+		'globals' => array('export_types' => array(
+			'host_template'  => array('name' => 'Device Template', 'dropdown_sql' => 'SELECT id, name FROM host_template'),
+			'graph_template' => array('name' => 'Graph Template', 'dropdown_sql' => 'SELECT id, name FROM graph_templates'),
+		)),
+		'call'    => 'export',
+	));
+
+	$forms = array();
+
+	foreach ($verdict['calls'] as $call) {
+		if ($call[0] == 'draw_edit_form') {
+			$forms[] = $call[1][0]['fields'];
+		}
+	}
+
+	expect($verdict['error'])->toBeNull()
+		->and($forms[1]['export_item_id']['friendly_name'])->toBe($label);
+})->with(array(
+	'Device Template' => array('host_template', 'Device Template to Export'),
+	'Graph Template'  => array('graph_template', 'Graph Template to Export'),
+));

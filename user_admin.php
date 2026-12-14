@@ -269,15 +269,15 @@ function form_actions() {
 
 			$overwrite     = array( 'full_name' => get_nfilter_request_var('new_fullname') );
 
-			if ($new_username != '') {
-				if (cacti_sizeof(db_fetch_assoc_prepared('SELECT username FROM user_auth WHERE username = ? AND realm = ?', array($new_username, $new_realm)))) {
-					raise_message(19);
+			if (!preg_match('/^[A-Za-z0-9\._\\\\@\ -]{1,50}$/', $new_username)) {
+				raise_message('new_username', __('The new username is not valid.'), MESSAGE_LEVEL_ERROR);
+			} elseif (cacti_sizeof(db_fetch_assoc_prepared('SELECT username FROM user_auth WHERE username = ? AND realm = ?', array($new_username, $new_realm)))) {
+				raise_message(19);
+			} else {
+				if (user_copy($template_user['username'], $new_username, $template_user['realm'], $new_realm, false, $overwrite) === false) {
+					raise_message(2);
 				} else {
-					if (user_copy($template_user['username'], $new_username, $template_user['realm'], $new_realm, false, $overwrite) === false) {
-						raise_message(2);
-					} else {
-						raise_message(1);
-					}
+					raise_message(1);
 				}
 			}
 		} else {
@@ -599,6 +599,7 @@ function form_save() {
 		/* check duplicate username */
 		if (cacti_sizeof(db_fetch_row_prepared('SELECT * FROM user_auth WHERE realm = ? AND username = ? AND id != ?', array(get_nfilter_request_var('realm'), get_nfilter_request_var('username'), get_nfilter_request_var('id'))))) {
 			raise_message(12);
+			$_SESSION['sess_error_fields']['username'] = 'username';
 		}
 
 		/* check for guest or template user */
@@ -608,15 +609,31 @@ function form_save() {
 		/* check to make sure the passwords match; if not error */
 		if (get_nfilter_request_var('password') != get_nfilter_request_var('password_confirm')) {
 			raise_message(4);
+			$_SESSION['sess_error_fields']['password_confirm'] = 'password_confirm';
+		} elseif (get_nfilter_request_var('password') != '') {
+			/* a password an administrator sets is held to the same policy as one the user sets */
+			$policy = secpass_check_pass(get_nfilter_request_var('password'));
+
+			if ($policy != 'ok') {
+				raise_message('password_policy', $policy, MESSAGE_LEVEL_ERROR);
+				$_SESSION['sess_error_fields']['password'] = 'password';
+			}
 		}
 
 		if (get_nfilter_request_var('must_change_password') == 'on' && get_nfilter_request_var('password_change') != 'on') {
 			raise_message('password_change');
+			$_SESSION['sess_error_fields']['must_change_password'] = 'must_change_password';
 		}
 
 		$save['id']                   = get_nfilter_request_var('id');
-		$save['username']             = form_input_validate(get_nfilter_request_var('username'), 'username', "^[A-Za-z0-9\._\\\@\ -]+$", false, 3);
+		$save['username']             = form_input_validate(get_nfilter_request_var('username'), 'username', "^[A-Za-z0-9\._\\\@\ -]{1,50}$", false, 3);
 		$save['full_name']            = form_input_validate(get_nfilter_request_var('full_name'), 'full_name', '', true, 3);
+
+		if (mb_strlen($save['full_name']) > 100) {
+			raise_message(3);
+			$_SESSION['sess_error_fields']['full_name'] = 'full_name';
+		}
+
 		$save['password']             = $password;
 		$save['must_change_password'] = form_input_validate(get_nfilter_request_var('must_change_password', ''), 'must_change_password', '', true, 3);
 		$save['password_change']      = form_input_validate(get_nfilter_request_var('password_change', ''), 'password_change', '', true, 3);
@@ -639,7 +656,18 @@ function form_save() {
 			$save['realm']   = get_nfilter_request_var('realm', 0);
 		}
 
+		if ($save['realm'] == 0 && $save['enabled'] == 'on' && $password == '') {
+			raise_message('password_required', __('An enabled local user must have a password.'), MESSAGE_LEVEL_ERROR);
+			$_SESSION['sess_error_fields']['password'] = 'password';
+		}
+
 		$save['email_address']        = form_input_validate(get_nfilter_request_var('email_address', ''), 'email_address', '', true, 3);
+
+		if ($save['email_address'] != '' && filter_var($save['email_address'], FILTER_VALIDATE_EMAIL) === false) {
+			raise_message(3);
+			$_SESSION['sess_error_fields']['email_address'] = 'email_address';
+		}
+
 		$save['locked']               = form_input_validate(get_nfilter_request_var('locked', ''), 'locked', '', true, 3);
 		$save['reset_perms']          = mt_rand();
 		if ($save['locked'] == '') {
@@ -987,7 +1015,7 @@ function graph_perms_edit($tab, $header_label) {
 				form_alternate_row('line' . $g['local_graph_id'], true);
 				form_selectable_cell(filter_value($g['title_cache'], get_request_var('filter')), $g['local_graph_id']);
 				form_selectable_cell($g['local_graph_id'], $g['local_graph_id']);
-				form_selectable_cell(get_permission_string($g, $policies), $g['local_graph_id']);
+				form_selectable_cell(get_permission_string($g, $policies, get_request_var('id')), $g['local_graph_id']);
 				form_checkbox_cell($g['title_cache'], $g['local_graph_id']);
 				form_end_row();
 			}
@@ -1612,13 +1640,17 @@ function user_realms_edit($header_label) {
 
 	html_start_box('', '100%', '', '3', 'center', '');
 
-	/* do cacti realms first */
+	/* do cacti realms first, drawing each realm once even when several roles list it */
+	$drawn_realms = array();
+
 	foreach($user_auth_roles as $role_name => $perms) {
 		print "<tr class='tableHeader'><th colspan='2'>" . html_escape($role_name) . "</th></tr>";
 		print "<tr class='odd'><td colspan='2'><div class='flexContainer'>";
 
 		foreach($perms as $realm) {
-			if (isset($user_auth_realms[$realm])) {
+			if (isset($user_auth_realms[$realm]) && !isset($drawn_realms[$realm])) {
+				$drawn_realms[$realm] = true;
+
 				$set = db_fetch_cell_prepared('SELECT realm_id
 					FROM user_auth_realm
 					WHERE user_id = ?
@@ -2238,7 +2270,7 @@ function user() {
 
 	function applyFilter() {
 		strURL  = 'user_admin.php?rows=' + $('#rows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&group=' + $('#group').val();
 		strURL += '&realm=' + $('#realm').val();
 		strURL += '&login=' + $('#login').val();
@@ -2301,10 +2333,10 @@ function user() {
 							<option value='-1'<?php print (get_request_var('group') == '-1' ? ' selected>':'>') . __('All');?></option>
 							<?php
 							$groups = array_rekey(
-								db_fetch_assoc('SELECT id, description
+								db_fetch_assoc('SELECT id, name
 									FROM user_auth_group
-									ORDER BY description'),
-								'id', 'description'
+									ORDER BY name'),
+								'id', 'name'
 							);
 
 							if (cacti_sizeof($groups)) {
@@ -2443,7 +2475,7 @@ function user() {
 		$sql_order
 		$sql_limit");
 
-	$nav = html_nav_bar('user_admin.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 9, __('Users'), 'page', 'main');
+	$nav = html_nav_bar('user_admin.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 9, __('Users'), 'page', 'main');
 
 	form_start('user_admin.php', 'chk');
 
@@ -2729,7 +2761,7 @@ function graph_filter($header_label) {
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&graph_template_id=' + $('#graph_template_id').val();
 		strURL += '&associated=' + $('#associated').is(':checked');
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -2855,7 +2887,7 @@ function group_filter($header_label) {
 		strURL  = 'user_admin.php?action=user_edit&tab=permsgr&id=<?php print get_request_var('id');?>'
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&associated=' + $('#associated').is(':checked');
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -2960,7 +2992,7 @@ function device_filter($header_label) {
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&host_template_id=' + $('#host_template_id').val();
 		strURL += '&associated=' + $('#associated').is(':checked');
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -3082,7 +3114,7 @@ function template_filter($header_label) {
 		strURL  = 'user_admin.php?action=user_edit&tab=permste&id=<?php print get_request_var('id');?>'
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&associated=' + $('#associated').is(':checked');
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -3186,7 +3218,7 @@ function tree_filter($header_label) {
 		strURL  = 'user_admin.php?action=user_edit&tab=permstr&id=<?php print get_request_var('id');?>'
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&associated=' + $('#associated').is(':checked');
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -3290,7 +3322,7 @@ function member_filter($header_label) {
 		strURL  = 'user_admin.php?action=user_edit&tab=members&id=<?php print get_request_var('id');?>'
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&associated=' + $('#associated').is(':checked');
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}

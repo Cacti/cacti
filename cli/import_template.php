@@ -118,9 +118,12 @@ if (cacti_sizeof($parms)) {
 
 	if ($filename != '') {
 		if(file_exists($filename) && is_readable($filename)) {
-			$fp = fopen($filename,'r');
-			$xml_data = fread($fp,filesize($filename));
-			fclose($fp);
+			$xml_data = file_get_contents($filename);
+
+			if ($xml_data === false || trim($xml_data) == '') {
+				print "ERROR: file $filename is empty" . PHP_EOL . PHP_EOL;
+				exit(1);
+			}
 
 			print 'Read ' . strlen($xml_data) . ' bytes of XML data' . PHP_EOL;
 

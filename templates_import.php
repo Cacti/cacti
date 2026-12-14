@@ -67,15 +67,28 @@ function form_save() {
 	global $preview_only, $messages, $import_messages;
 
 	if (isset_request_var('save_component_import')) {
-		//print '<pre>';print_r($_FILES);print '</pre>';exit;
-		if (($_FILES['import_file']['tmp_name'] != 'none') && ($_FILES['import_file']['tmp_name'] != '')) {
-			/* file upload */
-			$fp = fopen($_FILES['import_file']['tmp_name'],'r');
-			$xml_data = fread($fp,filesize($_FILES['import_file']['tmp_name']));
-			fclose($fp);
+		if (get_nfilter_request_var('preview_only') == 'true') {
+			$preview_only = true;
 		} else {
-			header('Location: templates_import.php'); exit;
+			$preview_only = false;
 		}
+
+		$upload_error = import_upload_error($_FILES['import_file'] ?? array());
+
+		if ($upload_error != '') {
+			if ($preview_only) {
+				raise_message_javascript(__('Error in Template'), __('The Template XML file could not be read'), html_escape($upload_error));
+
+				return;
+			}
+
+			raise_message('import_fail', $upload_error, MESSAGE_LEVEL_ERROR);
+			cacti_redirect('templates_import.php');
+
+			return;
+		}
+
+		$xml_data = file_get_contents($_FILES['import_file']['tmp_name']);
 
 		if (get_filter_request_var('import_data_source_profile') == '0') {
 			$import_as_new = true;
@@ -83,12 +96,6 @@ function form_save() {
 		} else {
 			$import_as_new = false;
 			$profile_id = get_request_var('import_data_source_profile');
-		}
-
-		if (get_nfilter_request_var('preview_only') == 'true') {
-			$preview_only = true;
-		} else {
-			$preview_only = false;
 		}
 
 		if (isset_request_var('remove_orphans') && get_nfilter_request_var('remove_orphans') == 'on') {
@@ -154,7 +161,7 @@ function form_save() {
 				}
 			}
 
-			raise_message_javascript(__('Error in Template'), __('The Template XML file "%s" validation failed', $_FILES['import_file']['name']), __('See the cacti.log for more information, and review the XML file for proper syntax.  The error details are shown below.<br><br><b>Errors:</b><br>%s', $message_text));
+			raise_message_javascript(__('Error in Template'), __('The Template XML file "%s" validation failed', html_escape(basename($_FILES['import_file']['name']))), __('See the cacti.log for more information, and review the XML file for proper syntax.  The error details are shown below.<br><br><b>Errors:</b><br>%s', $message_text));
 		}
 	}
 }
@@ -292,7 +299,7 @@ function display_template_data(&$templates) {
 				'display' => __('Dependencies')
 			),
 			array(
-				'display' => __('Changes/Diffferences')
+				'display' => __('Changes/Differences')
 			)
 		);
 
@@ -523,7 +530,7 @@ function import() {
 			$.ajax({
 				type: 'POST',
 				enctype: 'multipart/form-data',
-				url: (urlPath != '/' ? urlPath + '/':'') + 'templates_import.php?preview_only=true',
+				url: urlPath + (urlPath != '' && urlPath.slice(-1) != '/' ? '/' : '') + 'templates_import.php?preview_only=true',
 				data: data,
 				processData: false,
 				contentType: false,
@@ -548,14 +555,19 @@ function import() {
 
 					Pace.stop();
 				},
-				error: function (e) {
+				error: function (xhr) {
 					if ($('#contents').length == 0) {
 						$('#main').append('<div id="contents"></div>');
 					} else {
 						$('#contents').empty();
 					}
 
-					$('#contents').html(data);
+					sessionMessage = {
+						message: <?php print cacti_js_encode(__('The file could not be previewed.  See the cacti.log for more information.'));?>,
+						level: MESSAGE_LEVEL_ERROR
+					};
+
+					displayMessages();
 
 					Pace.stop();
 				}

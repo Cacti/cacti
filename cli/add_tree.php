@@ -171,7 +171,7 @@ if (cacti_sizeof($parms)) {
 	}
 
 	if ($displayNodes) {
-		if (!isset($treeId)) {
+		if (empty($treeId) || !is_numeric($treeId)) {
 			print "ERROR: You must supply a tree_id before you can list its nodes\n";
 			print "Try --list-trees\n";
 			exit(1);
@@ -246,6 +246,11 @@ if (cacti_sizeof($parms)) {
 			exit(1);
 		}
 
+		if (!ctype_digit((string) $treeId) || !db_fetch_cell_prepared('SELECT id FROM graph_tree WHERE id = ?', array($treeId))) {
+			print "ERROR: No such tree-id ($treeId) exists. Try --list-trees\n";
+			exit(1);
+		}
+
 		if (!is_numeric($parentNode)) {
 			print "ERROR: parent-node $parentNode must be numeric > 0\n";
 			display_help();
@@ -257,7 +262,7 @@ if (cacti_sizeof($parms)) {
 				AND id = ?',
 				array($treeId, $parentNode));
 
-			if (!isset($parentNodeExists)) {
+			if (empty($parentNodeExists)) {
 				print "ERROR: parent-node $parentNode does not exist\n";
 				exit(1);
 			}
@@ -328,6 +333,11 @@ if (cacti_sizeof($parms)) {
 
 		# $nodeId could be a Header Node, a Graph Node, or a Host node.
 		$nodeId = api_tree_item_save(0, $treeId, $itemType, $parentNode, $name, $graphId, $hostId, $siteId, $hostGroupStyle, $sortMethods[$sortMethod], false);
+
+		if (empty($nodeId)) {
+			print "ERROR: Node not added, it may already exist under this parent\n";
+			exit(1);
+		}
 
 		print "Added Node node-id: ($nodeId)\n";
 

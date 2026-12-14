@@ -80,7 +80,12 @@ function aggregate_form_save() {
 	$success = aggregate_transaction(function () use (&$id) {
 		return aggregate_template_save($id);
 	});
-	raise_message($success ? 1 : 2);
+
+	/* field validation already raised its own message */
+	if ($success || !is_error_message()) {
+		raise_message($success ? 1 : 2);
+	}
+
 	header('Location: aggregate_templates.php?header=false&action=edit&id=' . ($success ? $id : get_nfilter_request_var('id')));
 }
 
@@ -795,7 +800,7 @@ function aggregate_template() {
 		strURL  = 'aggregate_templates.php';
 		strURL += '?rows=' + $('#rows').val();
 		strURL += '&has_graphs=' + $('#has_graphs').is(':checked');
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}

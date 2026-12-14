@@ -224,6 +224,13 @@ if ($auth_method != 0) {
 		}
 	}
 
+	/* a session that signed in before its user chose Logout Everywhere ends here, before any
+	 * action runs, so it can not refresh its own mark or keep working from cached permissions */
+	if (!empty($_SESSION['sess_user_id']) && auth_session_revoked($_SESSION['sess_user_id'])) {
+		kill_session_var('sess_user_id');
+		auth_clear_session_caches();
+	}
+
 	if (empty($_SESSION['sess_user_id'])) {
 		if (isset($auth_json) && $auth_json == true) {
 			print json_encode(
@@ -421,7 +428,7 @@ if ($auth_method != 0) {
 				<div class='versionInfo'>" . __('Version') . ' ' . $version . " | " . COPYRIGHT_YEARS_SHORT . "</div>
 			</div>
 			<div class='logoutRight'></div>
-			<script type='text/javascript'" . CactiSecureHeaders::getNonceAttribute() . "
+			<script type='text/javascript' " . CactiSecureHeaders::getNonceAttribute() . ">
 			$(function() {
 				$('.loginLeft').css('width',parseInt($(window).width()*0.33)+'px');
 				$('.loginRight').css('width',parseInt($(window).width()*0.33)+'px');

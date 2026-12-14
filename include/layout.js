@@ -68,6 +68,9 @@ var isHover = false;
 var hoverTimer = false;
 var previousMainWidth = null;
 var previousColumns   = null;
+
+/* include/global_session.php sets this, but the fatal error page does not load it */
+var select2SearchRows;
 var faIcons = {
 	open: {
 		icon: '<i class="fas fa-caret-down" aria-hidden="true"></i>'
@@ -214,14 +217,16 @@ function basename(path, suffix) {
 /** getTimestampFromDate - Simple function to convert a MySQL Date
  * to a timestamp */
 function getTimestampFromDate(dateStamp) {
-	if (typeof dateStamp != 'undefined') {
+	if (typeof dateStamp == 'string' && dateStamp.indexOf(' ') > 0) {
 		var dateParts = dateStamp.split(' ');
 		var timeParts = dateParts[1].split(':');
 
 		dateParts = dateParts[0].split('-');
 		var date = new Date(dateParts[0], parseInt(dateParts[1], 10) - 1, dateParts[2], timeParts[0], timeParts[1]);
 
-		return date.getTime() / 1000;
+		if (!isNaN(date.getTime())) {
+			return date.getTime() / 1000;
+		}
 	}
 	return '';
 }
@@ -805,7 +810,7 @@ function cactiReturnTo(href) {
 }
 
 function handleTableNav() {
-	$('.navBarNavigationNext, .navBarNavigationCenter, .navBarNavigationPrevious').find('a').each(function() {
+	$('.navBarNavigationNext, .navBarNavigationCenter, .navBarNavigationPrevious, .navBarNavigationNone').find('a').each(function() {
 		$(this).on('click', function(event) {
 			var data_url = $(this).data('url');
 			var returnTo = $(this).data('return');
@@ -830,6 +835,9 @@ function handleTableNav() {
 			}
 		});
 	});
+
+	/* the requested page was past the last one, load the last page instead */
+	$('a.navBarNavigationRestore').first().trigger('click');
 
 	$('.tableSubHeaderCheckbox > input[type="checkbox"]').on('click', function() {
 		var prefix = $(this).data('prefix');
@@ -1414,8 +1422,8 @@ function raiseMessage(title, header, detail, level) {
 	var origSessionMessageSave  = sessionMessageSave;
 	var origSessionMessage      = sessionMessage;
 
-	sessionMessage.message = detail;
-	sessionMessage.level   = level;
+	/* a new message, as none may be pending, the pending one is put back below */
+	sessionMessage = { message: detail, level: level };
 
 	if (level == MESSAGE_LEVEL_ERROR) {
 		errorReasonTitle  = title;

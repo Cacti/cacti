@@ -93,7 +93,7 @@ exit(0);
  */
 function display_version() {
 	$version = get_cacti_cli_version();
-	print "Cacti Rebuild Poller Cache Utility, Version $version, " . COPYRIGHT_YEARS . PHP_EOL;
+	print "Cacti Refresh CSRF Utility, Version $version, " . COPYRIGHT_YEARS . PHP_EOL;
 }
 
 /**
