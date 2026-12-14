@@ -40,6 +40,10 @@ test('a user setting is looked up for the user and name asked about', function (
 	expect(user_setting_and_message_scope()['exists'])->toBe(array(true, false, false, true, true));
 });
 
+test('no user has a setting while the settings table does not exist', function () {
+	expect(user_setting_and_message_scope()['no table'])->toBeFalse();
+});
+
 test('saving a setting for another account leaves the session user setting alone', function () {
 	// own value, after another account was saved, that account read directly, and the own value saved
 	expect(user_setting_and_message_scope()['session'])->toBe(array('mine', 'mine', 'theirs', 'mine', 'changed'));

@@ -38,7 +38,7 @@ require_once $root . '/include/global_constants.php';
 $GLOBALS['settings_user_rows'] = array();
 
 function db_table_exists($table, $log = true, $db_conn = false) {
-	return true;
+	return !isset($GLOBALS['no_settings_user_table']);
 }
 
 function db_fetch_cell_prepared($sql, $params = array()) {
@@ -143,6 +143,18 @@ $verdict['exists'] = attempt(function () {
 	$answers[] = user_setting_exists('language', 8);
 
 	return $answers;
+});
+
+/* before the table exists nobody has a setting */
+$verdict['no table'] = attempt(function () {
+	$GLOBALS['no_settings_user_table'] = true;
+	$GLOBALS['settings_user_rows']     = array(7 => array('language' => 'en'));
+
+	$answer = user_setting_exists('language', 7);
+
+	unset($GLOBALS['no_settings_user_table']);
+
+	return $answer;
 });
 
 /* the session user is 7; another account is edited by an administrator */
