@@ -4628,7 +4628,7 @@ function get_data_source_title(int $local_data_id) : string {
 		$data['name'] = (string) $data['name'];
 
 		if (str_contains($data['name'], '|') && $data['host_id'] > 0) {
-			$data['name'] = substitute_data_input_data($data['name'], [], $local_data_id);
+			$data['name'] = substitute_data_input_data(strip_credential_variables($data['name']), [], $local_data_id);
 			$title        = expand_title($data['host_id'], $data['snmp_query_id'], $data['snmp_index'], $data['name']);
 		} elseif ($data['name'] !== '') {
 			$title = $data['name'];
@@ -4726,7 +4726,7 @@ function get_graph_title(int $local_graph_id) : string {
 
 	if (cacti_sizeof($graph)) {
 		if (str_contains($graph['title'], '|') && $graph['host_id'] > 0 && empty($graph['t_title'])) {
-			$graph['title'] = substitute_data_input_data($graph['title'], $graph, 0);
+			$graph['title'] = substitute_data_input_data(strip_credential_variables($graph['title']), $graph, 0);
 
 			return expand_title($graph['host_id'], $graph['snmp_query_id'], $graph['snmp_index'], $graph['title']);
 		} else {
