@@ -2941,7 +2941,7 @@ function poller_push_table($db_cnn, $records, $table, $ignore = false, $dupes = 
  * @return bool True if up else false.
  */
 function remote_poller_up($poller_id) {
-	$gone_time = read_config_option('poller_interval') * 2;
+	$gone_time = 2 * read_poller_interval();
 
 	if (empty($poller_id) || $poller_id <= 1) {
 		return false;

@@ -162,7 +162,7 @@ cacti_log('DEBUG: SERVER: ' . $environ . ' PARENT: ' . $parent_pid, false, 'PHPS
 cacti_log('DEBUG: FILENM: ' . __FILE__, false, 'PHPSVR', POLLER_VERBOSITY_DEBUG);
 
 /* if multiple polling intervals are defined, compensate for them */
-$polling_interval = read_config_option('poller_interval');
+$polling_interval = read_poller_interval();
 
 if (!empty($polling_interval)) {
 	define('MAX_POLLER_RUNTIME', $polling_interval);

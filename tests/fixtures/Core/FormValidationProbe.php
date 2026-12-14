@@ -89,6 +89,10 @@ function read_config_option($name, $force = false) {
 	return $name == 'poller_interval' ? 300 : '';
 }
 
+function read_poller_interval($force = false) {
+	return 300;
+}
+
 function set_config_option($name, $value) {
 }
 
