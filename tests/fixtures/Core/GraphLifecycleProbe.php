@@ -131,6 +131,28 @@ switch ($scenario) {
 		$result['graph_local']   = count($rows('SELECT id FROM graph_local WHERE id = 40'));
 
 		break;
+	case 'retemplate':
+		// Template 5 has two items, template 6 has three, graph 50 uses template 5.
+		$pdo->exec("INSERT INTO graph_templates_graph (id, local_graph_template_graph_id, local_graph_id, graph_template_id, title) VALUES (1, 0, 0, 5, 'five'), (2, 0, 0, 6, 'six'), (3, 1, 50, 5, 'graph')");
+		$pdo->exec('INSERT INTO graph_templates_item (id, local_graph_id, graph_template_id, sequence) VALUES (1, 0, 5, 1), (2, 0, 5, 2), (3, 0, 6, 1), (4, 0, 6, 2), (5, 0, 6, 3)');
+		$pdo->exec('INSERT INTO graph_templates_item (id, local_graph_id, graph_template_id, local_graph_template_item_id, sequence) VALUES (10, 50, 5, 1, 1), (11, 50, 5, 2, 2)');
+		$pdo->exec('INSERT INTO graph_local (id, graph_template_id, host_id) VALUES (50, 5, 1)');
+
+		change_graph_template(50, 6, true);
+
+		$result['changed'] = $GLOBALS['logged'];
+		$result['items']   = array_map('intval', array_column($rows('SELECT local_graph_template_item_id FROM graph_templates_item WHERE local_graph_id = 50 ORDER BY sequence'), 'local_graph_template_item_id'));
+
+		// A graph of the same template with a duplicated item still needs repair.
+		$pdo->exec('INSERT INTO graph_templates_item (local_graph_id, graph_template_id, local_graph_template_item_id, sequence) VALUES (50, 6, 3, 9)');
+		$GLOBALS['logged'] = [];
+
+		change_graph_template(50, 6, true);
+
+		$result['repaired'] = $GLOBALS['logged'];
+		$result['repaired_items'] = count($rows('SELECT id FROM graph_templates_item WHERE local_graph_id = 50'));
+
+		break;
 	default:
 		fwrite(STDERR, "unknown scenario '$scenario'\n");
 

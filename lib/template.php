@@ -825,10 +825,11 @@ function resequence_graphs_simple($graph_template_id) {
  * @param int $graph_template_id The graph template ID.
  * @param int $local_graph_id The local graph ID.
  * @param bool $force The force.
+ * @param bool $log_mismatch Log an item count mismatch as a warning; a template change expects one.
  *
  * @return bool True on success, false otherwise.
  */
-function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = false) {
+function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = false, $log_mismatch = true) {
 	static $repairs = 0;
 	static $template_item_ids = array();
 
@@ -873,7 +874,7 @@ function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = fal
 				$deletes = array();
 
 				if (cacti_sizeof($graph_items) != cacti_sizeof($template_items)) {
-					cacti_log(sprintf('WARNING: Graph Item Issue for Graph: %s, Template: %s, Items: %s/%s', $lgid, $graph_template_id, cacti_sizeof($graph_items), cacti_sizeof($template_items)), false);
+					cacti_log(sprintf('%sGraph Item Issue for Graph: %s, Template: %s, Items: %s/%s', ($log_mismatch ? 'WARNING: ' : ''), $lgid, $graph_template_id, cacti_sizeof($graph_items), cacti_sizeof($template_items)), false, 'CMDPHP', ($log_mismatch ? '' : POLLER_VERBOSITY_DEBUG));
 
 					// First search the graph_items list for items that don't exist in the template
 					foreach($graph_items as $gitem) {
@@ -1248,7 +1249,10 @@ function change_graph_template($local_graph_id, $graph_template_id, $force = fal
 	}
 
 	if ($new_save == false && $force) {
-		resequence_graphs($graph_template_id, $local_graph_id, $force);
+		/* moving to another template adds its items before the old ones are pruned */
+		$template_changed = cacti_sizeof($graph_list) && $graph_list['graph_template_id'] != $graph_template_id;
+
+		resequence_graphs($graph_template_id, $local_graph_id, $force, !$template_changed);
 	}
 
 	/* handle changes in data template if there are any */

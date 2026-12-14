@@ -50,3 +50,14 @@ test('converting a graph to a template removes its aggregate and report membersh
 		->and($result['reports_items'])->toBe([41])
 		->and($result['graph_local'])->toBe(0);
 });
+
+test('a graph template change does not log its expected item mismatch as a warning', function () {
+	$result = graph_lifecycle_probe('retemplate');
+
+	expect($result['items'])->toBe([3, 4, 5])
+		->and($result['changed'])->toHaveCount(1)
+		->and($result['changed'][0]['message'])->not->toContain('WARNING')
+		->and($result['changed'][0]['level'])->toBe(POLLER_VERBOSITY_DEBUG)
+		->and($result['repaired'])->toBe([['message' => 'WARNING: Graph Item Issue for Graph: 50, Template: 6, Items: 4/3', 'level' => '']])
+		->and($result['repaired_items'])->toBe(3);
+});
