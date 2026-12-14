@@ -15251,6 +15251,15 @@ msgid "All your tables appear to be UTF8 and Dynamic row format compliant"
 msgstr ""
 
 #: lib/installer.php
+msgid "Important Upgrade Notice"
+msgstr ""
+
+#: lib/installer.php
+#, php-format
+msgid "Before you continue, change the crontab entry of Cacti to run %s instead of %s."
+msgstr ""
+
+#: lib/installer.php
 msgid "Confirm Upgrade"
 msgstr ""
 
