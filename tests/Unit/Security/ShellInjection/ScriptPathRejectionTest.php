@@ -102,6 +102,14 @@ test('both callers pass a field value that looks like a placeholder unchanged', 
 		->and(script_path_rejection_test('perl x.pl <field>'))->toBe("perl x.pl 'a<b>c'");
 });
 
+test('both callers return false when the data input row is missing', function () {
+	$GLOBALS['script_path_rejection']['rows'] = array(array(), array());
+
+	expect(get_full_script_path(42))->toBeFalse()
+		->and(get_full_test_script_path(9, 5))->toBeFalse()
+		->and($GLOBALS['script_path_rejection']['logs'])->toBe(array());
+});
+
 test('callers skip a script data source whose command could not be built', function () use ($root) {
 	$pipes   = [];
 	$process = proc_open([PHP_BINARY, $root . '/tests/fixtures/Core/ScriptCommandRejection.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);

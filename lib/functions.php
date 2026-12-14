@@ -2761,7 +2761,7 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 			dsv_log('output', $output);
 
 			if (!is_numeric($output)) {
-				if ($output == 'U') {
+				if (trim((string) $output) == 'U') {
 					return false;
 				} elseif (strpos($output, ':U') !== false) {
 					return false;
@@ -2834,6 +2834,10 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 				$host['snmp_username'], $host['snmp_password'], $host['snmp_auth_protocol'], $host['snmp_priv_passphrase'],
 				$host['snmp_priv_protocol'], $host['snmp_context'], $host['snmp_engine_id'], $host['snmp_port'],
 				$host['snmp_timeout'], $host['ping_retries'], $host['max_oids']);
+
+			if ($session === false) {
+				return false;
+			}
 
 			$output = cacti_snmp_session_get($session, $host['snmp_oid']);
 
@@ -2921,6 +2925,10 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 							$host['snmp_username'], $host['snmp_password'], $host['snmp_auth_protocol'], $host['snmp_priv_passphrase'],
 							$host['snmp_priv_protocol'], $host['snmp_context'], $host['snmp_engine_id'], $host['snmp_port'],
 							$host['snmp_timeout'], $host['ping_retries'], $host['max_oids']);
+
+						if ($session === false) {
+							return false;
+						}
 
 						$output = cacti_snmp_session_get($session, $oid);
 
@@ -3436,6 +3444,10 @@ function get_full_test_script_path($data_template_id, $host_id) {
 		AND dtd.data_template_id = ?',
 		array($data_template_id));
 
+	if (!cacti_sizeof($data_source)) {
+		return false;
+	}
+
 	$data = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . " dif.data_name, did.value
 		FROM data_input_fields AS dif
 		LEFT JOIN data_input_data AS did
@@ -3514,6 +3526,10 @@ function get_full_script_path($local_data_id) {
 		ON dtd.data_input_id = di.id
 		WHERE dtd.local_data_id = ?',
 		array($local_data_id));
+
+	if (!cacti_sizeof($data_source)) {
+		return false;
+	}
 
 	/* snmp-actions don't have paths */
 	if (($data_source['type_id'] == DATA_INPUT_TYPE_SNMP) || ($data_source['type_id'] == DATA_INPUT_TYPE_SNMP_QUERY)) {
