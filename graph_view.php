@@ -431,8 +431,8 @@ case 'tree':
 
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
-	minTreeWidth = <?php print max(0, (int) read_user_setting('min_tree_width', 100));?>;
-	maxTreeWidth = <?php print max(0, (int) read_user_setting('max_tree_width', 300));?>;
+	minTreeWidth = <?php print max(0, (int) read_user_setting('min_tree_width'));?>;
+	maxTreeWidth = <?php print max(0, (int) read_user_setting('max_tree_width'));?>;
 	</script>
 	<?php
 

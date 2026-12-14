@@ -72,3 +72,23 @@ test('the tree page tells a user without Tree View rights so', function () {
 		->and($allowed['output'])->toStartWith('[header]')
 		->and($allowed['output'])->not->toContain('YOU DO NOT HAVE RIGHTS');
 });
+
+function user_setting_defaults_probe(array $scenario) {
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/UserSettingDefaultsProbe.php', array(json_encode($scenario)));
+}
+
+test('the tree page uses the declared tree widths when the user has none', function () {
+	$result = graph_view_action_probe(array('action' => 'tree', 'views' => array('show_tree'),
+		'declared' => array('min_tree_width' => '170', 'max_tree_width' => '320')));
+
+	expect($result['output'])->toContain('minTreeWidth = 170;')
+		->and($result['output'])->toContain('maxTreeWidth = 320;');
+});
+
+test('the preview uses the defaults the profile shows when the user has none', function () {
+	$defaults = user_setting_defaults_probe(array('mode' => 'preview'));
+	$stored   = user_setting_defaults_probe(array('mode' => 'preview', 'stored' => array('preview_graphs_per_page' => '8', 'thumbnail_section_preview' => '')));
+
+	expect($defaults)->toBe(array('graphs' => 20, 'thumbnails' => 'true'))
+		->and($stored)->toBe(array('graphs' => 8, 'thumbnails' => 'false'));
+});

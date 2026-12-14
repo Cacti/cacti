@@ -80,10 +80,11 @@ function set_graph_config_option($name, $value) {
 	$GLOBALS['probe']['saved'][$name] = $value;
 }
 
+/* a stored value, else the caller's fallback, else the declared default, as lib/functions.php does */
 function read_user_setting($name, $default = false) {
 	$GLOBALS['probe']['read'][] = array($name, $default);
 
-	return $GLOBALS['probe']['settings'][$name] ?? $default;
+	return $GLOBALS['probe']['settings'][$name] ?? ($default !== false ? $default : ($GLOBALS['probe']['declared'][$name] ?? null));
 }
 
 function html_validate_tree_vars() {
@@ -99,6 +100,7 @@ function bottom_footer() {
 
 $GLOBALS['probe']['views']    = $scenario['views'] ?? array();
 $GLOBALS['probe']['settings'] = $scenario['settings'] ?? array();
+$GLOBALS['probe']['declared'] = $scenario['declared'] ?? array();
 $_SESSION                     = array();
 
 ob_start();
