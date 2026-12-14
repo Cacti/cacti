@@ -31,6 +31,7 @@ require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 $root = dirname(__DIR__, 3);
 
+\cacti_fixture_source_function($root . '/lib/html_utility.php', 'cacti_redirect_host_key', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/html_utility.php', 'validate_redirect_url', __NAMESPACE__);
 
 foreach (['sanitize_uri', 'is_urlencoded', 'cacti_header', 'cacti_redirect', 'cacti_sizeof'] as $function) {
