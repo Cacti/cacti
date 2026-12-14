@@ -3639,7 +3639,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 					break;
 				case GRAPH_ITEM_TYPE_GPRINT_AVERAGE:
 					if (!isset($graph_data_array['graph_nolegend'])) {
-						$text_format = rrdtool_escape_string(html_escape($graph_variables['text_format'][$graph_item_id]));
+						$text_format = rrdtool_escape_gprint_text(html_escape($graph_variables['text_format'][$graph_item_id]), $graph_item['gprint_text']);
 
 						if ($graph_item['vdef_id'] == '0') {
 							$txt_graph_items .= 'GPRINT:' . $data_source_name . ':AVERAGE:' . cacti_escapeshellarg($text_format . $graph_item['gprint_text'] . $hardreturn[$graph_item_id]) . ' ';
@@ -3651,7 +3651,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 					break;
 				case GRAPH_ITEM_TYPE_GPRINT_LAST:
 					if (!isset($graph_data_array['graph_nolegend'])) {
-						$text_format = rrdtool_escape_string(html_escape($graph_variables['text_format'][$graph_item_id]));
+						$text_format = rrdtool_escape_gprint_text(html_escape($graph_variables['text_format'][$graph_item_id]), $graph_item['gprint_text']);
 
 						if ($graph_item['vdef_id'] == '0') {
 							$txt_graph_items .= 'GPRINT:' . $data_source_name . ':LAST:' . cacti_escapeshellarg($text_format . $graph_item['gprint_text'] . $hardreturn[$graph_item_id]) . ' ';
@@ -3663,7 +3663,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 					break;
 				case GRAPH_ITEM_TYPE_GPRINT_MAX:
 					if (!isset($graph_data_array['graph_nolegend'])) {
-						$text_format = rrdtool_escape_string(html_escape($graph_variables['text_format'][$graph_item_id]));
+						$text_format = rrdtool_escape_gprint_text(html_escape($graph_variables['text_format'][$graph_item_id]), $graph_item['gprint_text']);
 
 						if ($graph_item['vdef_id'] == '0') {
 							$txt_graph_items .= 'GPRINT:' . $data_source_name . ':MAX:' . cacti_escapeshellarg($text_format . $graph_item['gprint_text'] . $hardreturn[$graph_item_id]) . ' ';
@@ -3675,7 +3675,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 					break;
 				case GRAPH_ITEM_TYPE_GPRINT_MIN:
 					if (!isset($graph_data_array['graph_nolegend'])) {
-						$text_format = rrdtool_escape_string(html_escape($graph_variables['text_format'][$graph_item_id]));
+						$text_format = rrdtool_escape_gprint_text(html_escape($graph_variables['text_format'][$graph_item_id]), $graph_item['gprint_text']);
 
 						if ($graph_item['vdef_id'] == '0') {
 							$txt_graph_items .= 'GPRINT:' . $data_source_name . ':MIN:' . cacti_escapeshellarg($text_format . $graph_item['gprint_text'] . $hardreturn[$graph_item_id]) . ' ';
@@ -3910,19 +3910,43 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 }
 
 /**
- * Handles the rrdtool escape string. Used as part of Cacti's lib functionality.
+ * Escapes a text for RRDtool graph arguments. Used as part of Cacti's lib functionality.
  *
- * @param string $text The text.
- * @param bool $ignore_percent The ignore percent.
+ * RRDtool reads a backslash in front of a colon as an escaped colon and has no escape for the
+ * backslash itself. A final one would join the text to the option after it, so it is written as
+ * a character reference, which the Pango markup parser turns back into a backslash.
  *
- * @return string The resulting string.
+ * @param string $text The text, already escaped for markup.
+ * @param bool $ignore_percent Keep percent signs as they are.
+ *
+ * @return string The escaped text.
  */
 function rrdtool_escape_string($text, $ignore_percent = true) {
+	$text = preg_replace('/\\\\(\s*)$/D', '&#92;$1', (string) $text);
+
 	if ($ignore_percent) {
 		return str_replace(array('"', ':'), array('\"', '\:'), $text);
 	} else {
 		return str_replace(array('"', ':', '%'), array('\"', '\:', '%%'), $text);
 	}
+}
+
+/**
+ * Escapes the text in front of a GPRINT preset. RRDtool accepts one conversion per GPRINT, so a
+ * percent sign in the text is literal when the preset supplies the conversion. A percent sign that
+ * is already doubled stays as it is.
+ *
+ * @param string $text The text, already escaped for markup.
+ * @param string $gprint_text The GPRINT preset that follows the text.
+ *
+ * @return string The escaped text.
+ */
+function rrdtool_escape_gprint_text($text, $gprint_text) {
+	if (strpos((string) $gprint_text, '%') !== false) {
+		$text = str_replace(array('%%', '%'), array('%', '%%'), (string) $text);
+	}
+
+	return rrdtool_escape_string($text);
 }
 
 /**
