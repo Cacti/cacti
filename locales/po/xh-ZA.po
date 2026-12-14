@@ -17939,6 +17939,16 @@ msgstr "Ixesha lokugqibela apho lo mQokeleli weDatha uthe wangqamaniswa ngokuphe
 msgid "No Data Collectors Found"
 msgstr "Akukho baQokeleli beDatha baFunyenweyo"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Akukho baQokeleli beDatha baFunyenweyo"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Ukujongwa kwe-RRD"

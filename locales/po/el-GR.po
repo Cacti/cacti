@@ -17996,6 +17996,16 @@ msgstr "Την τελευταία φορά που αυτός ο Συλλέκτη
 msgid "No Data Collectors Found"
 msgstr "Δεν βρέθηκαν συλλέκτες δεδομένων"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Δεν βρέθηκαν συλλέκτες δεδομένων"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Εκτέλεση ελέγχου"

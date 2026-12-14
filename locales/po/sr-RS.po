@@ -17990,6 +17990,16 @@ msgstr "Последње време када је овај сакупљач по
 msgid "No Data Collectors Found"
 msgstr "Није пронађен ниједан сакупљач података"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Није пронађен ниједан сакупљач података"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "RRD провера"
