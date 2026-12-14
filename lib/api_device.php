@@ -1167,6 +1167,22 @@ function api_device_save($id, $device_template_id, $description, $hostname, $snm
 	$save['bulk_walk_size']       = form_input_validate($bulk_walk_size, 'bulk_walk_size', '^[-0-9]+$', false, 3);
 	$save['device_threads']       = form_input_validate($device_threads, 'device_threads', '^[0-9]+$', true, 3);
 
+	/* keep each number inside its range, the column would otherwise clamp it silently */
+	$snmp_minimum = ($save['snmp_version'] > 0 ? 1 : 0);
+
+	foreach (array(
+		'snmp_port'    => array($snmp_minimum, 65535),
+		'snmp_timeout' => array($snmp_minimum, 16777215),
+		'ping_port'    => array(0, 65535),
+		'ping_timeout' => array(0, 4294967295),
+		'ping_retries' => array(0, 4294967295),
+	) as $field => $range) {
+		if (is_numeric($save[$field]) && ($save[$field] < $range[0] || $save[$field] > $range[1])) {
+			raise_message(3);
+			$_SESSION['sess_error_fields'][$field] = $field;
+		}
+	}
+
 	$device_id = 0;
 
 	if (!is_error_message()) {
