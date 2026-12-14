@@ -73,6 +73,14 @@ test('a device template with a class Cacti does not know is imported as unassign
 	'known'   => array('linux', 'linux'),
 ));
 
+test('the import previews pre-select new templates whether or not a files box comes first', function (string $file) {
+	$source = file_get_contents(dirname(__DIR__, 4) . '/' . $file);
+
+	expect($source)->not->toContain('_save2_child')
+		->and($source)->toMatch('/if \(\$\((\'#contents\'\)\.find\()?\'tr\[id\^="line_import_"\]\'\)\.length\) \{\s*applySelectorVisibilityAndActions\(\);/')
+		->and($source)->toMatch('/\$\((\'#contents\'\)\.find\()?\'tr\[id\^="line_import_new_"\]\'\)\.each\(function\(event\) \{\s*selectUpdateRow\(event, \$\(this\)\);/');
+})->with(array('templates_import.php', 'package_import.php'));
+
 test('the preview keeps the dependencies of each template for the Dependencies column', function () {
 	$dep = 'hash_050103' . str_repeat('d', 32);
 
