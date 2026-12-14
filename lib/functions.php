@@ -3316,11 +3316,13 @@ function substitute_script_path($template, $escaped_values) {
 		}
 
 		if ($last['command'] === 'printf') {
-			// the format comes first; the argument after printf -v is evaluated
+			// the format comes first; the name after printf -v is evaluated,
+			// and it is only checked when it is a word of its own
 			$now['command'] = strncmp($word, '-', 1) === 0 ? 'eval' : 'echo';
 
 			// %n stores a number in the variable that the argument names
-			return $plain && preg_match('~%[^A-Za-z]*+[hjlLtz]*+n~', str_replace('%%', '', $word)) === 0;
+			return $plain && ($word === '-v' || strncmp($word, '-v', 2) !== 0) &&
+				preg_match('~%[^A-Za-z]*+[hjlLtz]*+n~', str_replace('%%', '', $word)) === 0;
 		}
 
 		if ($last['command'] === 'export' && $assignment) {
