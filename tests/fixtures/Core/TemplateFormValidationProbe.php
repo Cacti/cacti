@@ -358,6 +358,19 @@ if ($case === 'line_width_template' || $case === 'line_width_graph') {
 	exit;
 }
 
+if ($case === 'graph_item_fields') {
+	define('GRAPH_ITEM_TYPE_HRULE', 2);
+	define('GRAPH_ITEM_TYPE_VRULE', 3);
+	define('GRAPH_ITEM_TYPE_TIC', 30);
+
+	$save = array('graph_type_id' => get_nfilter_request_var('graph_type_id'));
+
+	/* the statements from the decimal pattern to the hard return, without the save */
+	cacti_fixture_source_block($root . '/graphs_items.php', 'ProbeGraphItemFields', "/^(\t+\\\$decimal = .*?\\\$save\['hard_return'\][^\n]*\n)/ms", array('item' => array(), 'save' => $save));
+
+	exit;
+}
+
 cacti_fixture_source_function($root . '/' . $sources[$case][0], $sources[$case][1], '');
 
 $GLOBALS['fields_automation_graph_rules_edit1'] = array();

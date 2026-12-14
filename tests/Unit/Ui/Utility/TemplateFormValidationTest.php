@@ -70,6 +70,46 @@ test('a graph item line width must be a plain decimal number', function () {
 	}
 });
 
+test('a graph item takes values that RRDtool accepts', function () {
+	$request = ['graph_type_id' => '4', 'cdef_id' => '0', 'vdef_id' => '0', 'consolidation_function_id' => '1', 'text_format' => '', 'value' => '', 'gprint_id' => '0'];
+
+	$rejected = [
+		[['dashes' => '5,x'], 'dashes'],
+		[['dashes' => '5,'], 'dashes'],
+		[['dashes' => '5 ,2'], 'dashes'],
+		[['dashes' => '.,2'], 'dashes'],
+		[['textalign' => 'middle'], 'textalign'],
+		[['graph_type_id' => '30', 'value' => 'half'], 'value'],
+		[['graph_type_id' => '30', 'value' => '.'], 'value'],
+		[['shift' => 'on', 'value' => '1 day'], 'value'],
+		[['shift' => 'on', 'value' => '.5'], 'value'],
+		[['hard_return' => '1'], 'hard_return'],
+	];
+
+	foreach ($rejected as [$item, $field]) {
+		expect(template_form_probe('graph_item_fields', $item + $request)['errors'])->toBe([$field]);
+	}
+
+	$accepted = [
+		[],
+		['dashes' => '5,2.5,1'],
+		['dashes' => '.5,2'],
+		['dashes' => '5, 2,  .5'],
+		['dashes' => ' 5.,2'],
+		['textalign' => 'justified'],
+		['graph_type_id' => '30', 'value' => '0.1'],
+		['graph_type_id' => '30', 'value' => '.1'],
+		['graph_type_id' => '30', 'value' => '-.1'],
+		['graph_type_id' => '2', 'shift' => 'on', 'value' => '|query_ifSpeed|'],
+		['shift' => 'on', 'value' => '-86400'],
+		['value' => 'text', 'hard_return' => 'on'],
+	];
+
+	foreach ($accepted as $item) {
+		expect(template_form_probe('graph_item_fields', $item + $request)['errors'])->toBe([]);
+	}
+});
+
 function data_template_request(array $item): array {
 	return $item + ['save_component_template' => '1', 'data_template_id' => '4', 'data_template_data_id' => '5',
 		'data_template_rrd_id' => '0', 'data_input_id' => '1', 'template_name' => 'probe', 'name' => 'probe',
