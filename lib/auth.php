@@ -520,10 +520,10 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
  			$user_auth['must_change_password'] = $user_exist['must_change_password'];
 			$user_auth['enabled']       = $user_exist['enabled'];
 
-			/* the lock state and password history belong to the account,
+			/* the lock state, password history and activity dates belong to the account,
 			   not to the template its rights are copied from */
-			foreach (array('password_history', 'locked', 'failed_attempts', 'lastfail') as $field) {
-				if (isset($user_exist[$field])) {
+			foreach (array('lastchange', 'lastlogin', 'password_history', 'locked', 'failed_attempts', 'lastfail') as $field) {
+				if (array_key_exists($field, $user_exist)) {
 					$user_auth[$field] = $user_exist[$field];
 				}
 			}
@@ -553,7 +553,7 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 		$user_auth['must_change_password'] = 'on';
 
 		/* a new account starts unlocked and without a password history */
-		foreach (array('password_history' => '-1', 'locked' => '', 'failed_attempts' => 0, 'lastfail' => 0) as $field => $value) {
+		foreach (array('lastchange' => -1, 'lastlogin' => -1, 'password_history' => '-1', 'locked' => '', 'failed_attempts' => 0, 'lastfail' => 0) as $field => $value) {
 			if (array_key_exists($field, $user_auth)) {
 				$user_auth[$field] = $value;
 			}
@@ -580,8 +580,11 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 		db_execute_prepared('DELETE FROM settings_user WHERE user_id = ? AND name != ?', array($user_exist['id'], 'logout_everywhere'));
 		db_execute_prepared('DELETE FROM settings_tree WHERE user_id = ?', array($user_exist['id']));
 
-		/* an overwritten user ends up in the template's groups only */
-		db_execute_prepared('DELETE FROM user_auth_group_members WHERE user_id = ?', array($user_exist['id']));
+		/* an overwritten user ends up in the template's groups only; a user
+		   copied onto itself keeps them, as they are read after this point */
+		if ($user_exist['id'] != $template_id) {
+			db_execute_prepared('DELETE FROM user_auth_group_members WHERE user_id = ?', array($user_exist['id']));
+		}
 	}
 
 	$user_auth_perms = db_fetch_assoc_prepared('SELECT *

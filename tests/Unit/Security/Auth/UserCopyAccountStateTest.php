@@ -115,6 +115,8 @@ function account(int $id, string $username, array $state = []) : array {
 		'must_change_password' => '',
 		'enabled'              => 'on',
 		'policy_graphs'        => 1,
+		'lastchange'           => -1,
+		'lastlogin'            => -1,
 		'password_history'     => '-1',
 		'locked'               => '',
 		'failed_attempts'      => 0,
@@ -136,12 +138,16 @@ beforeEach(function () : void {
 		'user_auth' => [
 			3 => account(3, 'template', ['policy_graphs' => 2]),
 			7 => account(7, 'existing', [
+				'lastchange'       => 1690000000,
+				'lastlogin'        => 1695000000,
 				'password_history' => 'existing-history',
 				'locked'           => 'on',
 				'failed_attempts'  => 5,
 				'lastfail'         => 1700000000,
 			]),
 			8 => account(8, 'locked-template', [
+				'lastchange'       => 1600000000,
+				'lastlogin'        => 1600000001,
 				'password_history' => 'template-history',
 				'locked'           => 'on',
 				'failed_attempts'  => 4,
@@ -168,12 +174,20 @@ test('a copy over an existing account leaves it with the group memberships of th
 		->and(groups_of(11))->toBe([5]);
 });
 
+test('a copy of an account onto itself leaves its group memberships alone', function () : void {
+	user_copy('template', 'template', 0, 0, true);
+
+	expect(groups_of(3))->toBe([2]);
+});
+
 test('a copy over an existing account keeps that account\'s lock state and password history', function () : void {
 	user_copy('template', 'existing', 0, 0, true);
 
 	$existing = $GLOBALS['user_copy_state']['user_auth'][7];
 
-	expect(array_intersect_key($existing, array_flip(['locked', 'failed_attempts', 'lastfail', 'password_history'])))->toBe([
+	expect(array_intersect_key($existing, array_flip(['locked', 'failed_attempts', 'lastfail', 'password_history', 'lastchange', 'lastlogin'])))->toBe([
+		'lastchange'       => 1690000000,
+		'lastlogin'        => 1695000000,
 		'password_history' => 'existing-history',
 		'locked'           => 'on',
 		'failed_attempts'  => 5,
@@ -188,7 +202,9 @@ test('a new account does not inherit the template\'s lock state or password hist
 
 	$fresh = $GLOBALS['user_copy_state']['user_auth'][99];
 
-	expect(array_intersect_key($fresh, array_flip(['locked', 'failed_attempts', 'lastfail', 'password_history'])))->toBe([
+	expect(array_intersect_key($fresh, array_flip(['locked', 'failed_attempts', 'lastfail', 'password_history', 'lastchange', 'lastlogin'])))->toBe([
+		'lastchange'       => -1,
+		'lastlogin'        => -1,
 		'password_history' => '-1',
 		'locked'           => '',
 		'failed_attempts'  => 0,
