@@ -23,8 +23,6 @@
  +-------------------------------------------------------------------------+
 */
 
-use Symfony\Component\Finder\Exception\DirectoryNotFoundException;
-
 require(__DIR__ . '/../include/cli_check.php');
 require_once(CACTI_PATH_LIBRARY . '/CactiFilesystem.php');
 require_once(CACTI_PATH_LIBRARY . '/CactiMd5FileFinder.php');
@@ -167,7 +165,7 @@ if (!$quiet && $debug) {
 
 try {
 	$file_array = $file_finder->findHashes((string) $base_dir, $ignore_regex, $excluded_directories, $debug_callback);
-} catch (DirectoryNotFoundException | InvalidArgumentException $e) {
+} catch (RuntimeException | InvalidArgumentException $e) {
 	printf('ERROR: %s' . PHP_EOL, $e->getMessage());
 	exit(6);
 }
@@ -191,7 +189,7 @@ if ($create) {
 	try {
 		$filesystem = new CactiFilesystem();
 		$filesystem->writeFile($md5_file, $output);
-	} catch (Symfony\Component\Filesystem\Exception\IOExceptionInterface) {
+	} catch (CactiFilesystemException) {
 		printf('ERROR: Failed to write to MD5 file \'%s\'' . PHP_EOL, $md5_file);
 		exit(4);
 	}

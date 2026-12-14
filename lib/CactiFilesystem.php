@@ -12,158 +12,301 @@
  +-------------------------------------------------------------------------+
 */
 
-use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Component\Filesystem\Path;
+require_once __DIR__ . '/CactiPath.php';
 
-/**
- * Cacti wrapper for Symfony Filesystem and Path.
- *
- * Symfony's component gives us portable filesystem operations and path
- * manipulation without turning Cacti into a Symfony application. Static methods
- * keep procedural callers simple; the instance API lets future services and
- * commands receive a filesystem dependency in their constructors.
- */
+/** Native file operations with an optional instance adapter for existing callers. */
 class CactiFilesystem {
-	private readonly Filesystem $filesystem;
-
-	public function __construct(?Filesystem $filesystem = null) {
-		$this->filesystem = $filesystem ?? new Filesystem();
+	public function __construct(private readonly ?object $filesystem = null) {
 	}
 
 	public static function default(): self {
 		return new self();
 	}
 
+	private static function checkName(string $path): void {
+		if (str_contains($path, "\0")) {
+			throw new RuntimeException('Invalid path: path contains a null byte');
+		}
+	}
+
+	/** Validate an entire batch before changing any files. */
+	private static function paths(string|array $files): array {
+		$paths = (array) $files;
+
+		foreach ($paths as $path) {
+			self::checkName($path);
+
+			if ($path === '') {
+				throw new RuntimeException('Empty file path');
+			}
+		}
+
+		return $paths;
+	}
+
 	public static function exists(string|array $files): bool {
-		return self::default()->has($files);
+		foreach (self::paths($files) as $path) {
+			if (!file_exists($path)) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	public static function mkdir(string|array $dirs, int $mode = 0777): void {
-		self::default()->ensureDirectory($dirs, $mode);
+		foreach (self::paths($dirs) as $dir) {
+			if (!is_dir($dir) && !@mkdir($dir, $mode, true) && !is_dir($dir)) {
+				throw new RuntimeException("Unable to create directory $dir");
+			}
+		}
+	}
+
+	/** Visit children first and never descend through a link. */
+	private static function walk(array $files): Generator {
+		foreach ($files as $path) {
+			$path = rtrim($path, DIRECTORY_SEPARATOR === '/' ? '/' : '/\\') ?: $path;
+
+			if (!is_link($path) && is_dir($path)) {
+				$iterator = new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS);
+
+				foreach (new RecursiveIteratorIterator($iterator, RecursiveIteratorIterator::CHILD_FIRST) as $entry) {
+					yield $entry->getPathname();
+				}
+			}
+
+			yield $path;
+		}
 	}
 
 	public static function remove(string|array $files): void {
-		self::default()->delete($files);
+		$paths = self::paths($files);
+
+		foreach ($paths as $file) {
+			if (in_array(basename($file), ['', '.', '..'], true) || CactiPath::rootOf($file) === $file) {
+				throw new RuntimeException("Refusing to remove $file");
+			}
+		}
+
+		foreach (self::walk($paths) as $path) {
+			if (is_link($path) || is_file($path)) {
+				$removed = @unlink($path);
+			} elseif (is_dir($path)) {
+				$removed = @rmdir($path);
+			} else {
+				$removed = !file_exists($path) || @unlink($path);
+			}
+
+			if (!$removed) {
+				throw new RuntimeException("Unable to remove $path");
+			}
+		}
 	}
 
-	public static function dumpFile(string $filename, string $content): void {
-		self::default()->writeFile($filename, $content);
-	}
-
-	public static function appendToFile(string $filename, string $content, bool $lock = false): void {
-		self::default()->appendFile($filename, $content, $lock);
-	}
-
-	public static function readFile(string $filename): string {
-		return self::default()->read($filename);
-	}
-
-	public static function copy(string $originFile, string $targetFile, bool $overwriteNewerFiles = false): void {
-		self::default()->copyFile($originFile, $targetFile, $overwriteNewerFiles);
-	}
-
-	public static function rename(string $origin, string $target, bool $overwrite = false): void {
-		self::default()->move($origin, $target, $overwrite);
+	private static function setMode(string $path, int $mode): void {
+		if (!@chmod($path, $mode)) {
+			throw new RuntimeException("Unable to change mode of $path");
+		}
 	}
 
 	public static function tempnam(string $dir, string $prefix, string $suffix = ''): string {
-		return self::default()->temporaryName($dir, $prefix, $suffix);
+		self::paths($dir);
+		self::checkName($prefix . $suffix);
+
+		if (strpbrk($prefix . $suffix, '/\\') !== false) {
+			throw new RuntimeException('Invalid temporary file name');
+		}
+
+		// Open exclusively in the requested directory, without tempnam's fallback.
+		$path   = $dir . DIRECTORY_SEPARATOR . $prefix . bin2hex(random_bytes(12)) . $suffix;
+		$handle = @fopen($path, 'xb');
+
+		if (!$handle) {
+			throw new RuntimeException("Unable to create temporary file in $dir");
+		}
+
+		fclose($handle);
+
+		try {
+			self::setMode($path, 0600);
+		} catch (RuntimeException $error) {
+			@unlink($path);
+
+			throw $error;
+		}
+
+		return $path;
 	}
 
-	public static function join(string ...$parts): string {
-		return Path::join(...$parts);
+	/** Replace the destination atomically once all bytes and permissions are in place. */
+	public static function dumpFile(string $filename, string $content): void {
+		self::paths($filename);
+
+		// Preserve the link even when its destination has not been created yet.
+		for ($depth = 0; is_link($filename); $depth++) {
+			$link = @readlink($filename);
+
+			if ($depth >= 40 || $link === false) {
+				throw new RuntimeException("Unable to resolve $filename");
+			}
+
+			$filename = self::isAbsolutePath($link) ? $link : dirname($filename) . DIRECTORY_SEPARATOR . $link;
+		}
+
+		$dir = dirname($filename);
+		self::mkdir($dir);
+		$temp = self::tempnam($dir, '.cacti-');
+
+		try {
+			$written = @file_put_contents($temp, $content);
+
+			if ($written !== strlen($content)) {
+				throw new RuntimeException("Unable to write $filename");
+			}
+
+			$mode = file_exists($filename) ? fileperms($filename) & 0777 : 0666 & ~umask();
+			self::setMode($temp, $mode);
+			self::rename($temp, $filename, true);
+		} finally {
+			if (file_exists($temp)) {
+				@unlink($temp);
+			}
+		}
 	}
 
-	public static function canonicalize(string $path): string {
-		return Path::canonicalize($path);
+	public static function appendToFile(string $filename, string $content, bool $lock = false): void {
+		self::paths($filename);
+		self::mkdir(dirname($filename));
+
+		if (@file_put_contents($filename, $content, FILE_APPEND | ($lock ? LOCK_EX : 0)) === false) {
+			throw new RuntimeException("Unable to append to $filename");
+		}
 	}
 
-	public static function isAbsolutePath(string $path): bool {
-		return Path::isAbsolute($path);
-	}
-
-	public function has(string|array $files): bool {
-		$this->rejectNullBytes($files, 'check');
-
-		return $this->filesystem->exists($files);
-	}
-
-	public function ensureDirectory(string|array $dirs, int $mode = 0777): void {
-		$this->rejectNullBytes($dirs, 'create');
-
-		$this->filesystem->mkdir($dirs, $mode);
-	}
-
-	public function delete(string|array $files): void {
-		$this->rejectNullBytes($files, 'delete');
-
-		$this->filesystem->remove($files);
-	}
-
-	public function writeFile(string $filename, string $content): void {
-		$this->rejectNullBytes($filename, 'write');
-
-		$this->filesystem->dumpFile($filename, $content);
-	}
-
-	public function appendFile(string $filename, string $content, bool $lock = false): void {
-		$this->rejectNullBytes($filename, 'append');
-
-		$this->filesystem->appendToFile($filename, $content, $lock);
-	}
-
-	public function read(string $filename): string {
-		// file_get_contents() throws a ValueError on a null byte in PHP 8+,
-		// which would escape this method's RuntimeException contract.
-		$this->rejectNullBytes($filename, 'read');
-
-		error_clear_last();
-		$contents = @file_get_contents($filename);
+	public static function readFile(string $filename): string {
+		self::paths($filename);
+		$contents = is_dir($filename) ? false : @file_get_contents($filename);
 
 		if ($contents === false) {
-			$error  = error_get_last();
-			$reason = is_array($error) ? $error['message'] : 'unknown error';
-
-			throw new RuntimeException("Unable to read file $filename: $reason");
+			throw new RuntimeException("Unable to read file $filename");
 		}
 
 		return $contents;
 	}
 
-	public function copyFile(string $originFile, string $targetFile, bool $overwriteNewerFiles = false): void {
-		$this->rejectNullBytes([$originFile, $targetFile], 'copy');
+	public static function copy(string $originFile, string $targetFile, bool $overwriteNewerFiles = false): void {
+		self::paths([$originFile, $targetFile]);
 
-		$this->filesystem->copy($originFile, $targetFile, $overwriteNewerFiles);
+		if (!is_file($originFile)) {
+			throw new RuntimeException("Unable to copy $originFile");
+		}
+
+		if (!$overwriteNewerFiles && is_file($targetFile) && filemtime($originFile) <= filemtime($targetFile)) {
+			return;
+		}
+
+		self::mkdir(dirname($targetFile));
+
+		if (!@copy($originFile, $targetFile)) {
+			throw new RuntimeException("Unable to copy $originFile to $targetFile");
+		}
+
+		$modified = filemtime($originFile);
+
+		if ($modified !== false && !@touch($targetFile, $modified)) {
+			throw new RuntimeException("Unable to set the time of $targetFile");
+		}
+
+		if (DIRECTORY_SEPARATOR === '/') {
+			self::setMode($targetFile, fileperms($originFile) & 0777 & ~umask());
+		}
+	}
+
+	public static function rename(string $origin, string $target, bool $overwrite = false): void {
+		self::paths([$origin, $target]);
+
+		if ((!$overwrite && (file_exists($target) || is_link($target))) || !@rename($origin, $target)) {
+			throw new RuntimeException("Unable to move $origin to $target");
+		}
+	}
+
+	public static function join(string ...$parts): string {
+		return CactiPath::below(...$parts);
+	}
+
+	public static function canonicalize(string $path): string {
+		return CactiPath::tidy($path);
+	}
+
+	public static function isAbsolutePath(string $path): bool {
+		return CactiPath::startsAtRoot($path);
+	}
+
+	/** Preserve the original injectable API without requiring a vendor autoloader. */
+	private function invoke(string $method, mixed ...$arguments): mixed {
+		$operation = [$this->filesystem ?? self::class, $method];
+
+		if (!is_callable($operation)) {
+			throw new InvalidArgumentException("Filesystem does not support $method");
+		}
+
+		return $operation(...$arguments);
+	}
+
+	public function has(string|array $files): bool {
+		self::paths($files);
+
+		return $this->invoke('exists', $files);
+	}
+
+	public function ensureDirectory(string|array $dirs, int $mode = 0777): void {
+		self::paths($dirs);
+		$this->invoke('mkdir', $dirs, $mode);
+	}
+
+	public function delete(string|array $files): void {
+		self::paths($files);
+		$this->invoke('remove', $files);
+	}
+
+	public function writeFile(string $filename, string $content): void {
+		self::paths($filename);
+		$this->invoke('dumpFile', $filename, $content);
+	}
+
+	public function appendFile(string $filename, string $content, bool $lock = false): void {
+		self::paths($filename);
+		$this->invoke('appendToFile', $filename, $content, $lock);
+	}
+
+	public function read(string $filename): string {
+		return self::readFile($filename);
+	}
+
+	public function copyFile(string $originFile, string $targetFile, bool $overwriteNewerFiles = false): void {
+		self::paths([$originFile, $targetFile]);
+		$this->invoke('copy', $originFile, $targetFile, $overwriteNewerFiles);
 	}
 
 	public function move(string $origin, string $target, bool $overwrite = false): void {
-		$this->rejectNullBytes([$origin, $target], 'move');
-
-		$this->filesystem->rename($origin, $target, $overwrite);
+		self::paths([$origin, $target]);
+		$this->invoke('rename', $origin, $target, $overwrite);
 	}
 
 	public function temporaryName(string $dir, string $prefix, string $suffix = ''): string {
-		$this->rejectNullBytes([$dir, $prefix, $suffix], 'create temporary file');
+		self::paths($dir);
+		self::checkName($prefix . $suffix);
 
-		return $this->filesystem->tempnam($dir, $prefix, $suffix);
+		return $this->invoke('tempnam', $dir, $prefix, $suffix);
 	}
 
 	public function isAbsolute(string $path): bool {
-		$this->rejectNullBytes($path, 'inspect');
-
-		return $this->filesystem->isAbsolutePath($path);
-	}
-
-	// PHP 8's filesystem functions throw a ValueError on a null byte instead of
-	// failing gracefully, which would escape this class's RuntimeException
-	// contract. Reject null bytes up front so every entry point fails the same way.
-	private function rejectNullBytes(string|array $paths, string $action): void {
-		foreach ((array) $paths as $path) {
-			if (str_contains($path, "\0")) {
-				// Do not interpolate the raw path here: the null byte would
-				// truncate or garble the message in logs.
-				throw new RuntimeException("Unable to $action: path contains a null byte");
-			}
+		if ($path === '') {
+			return false;
 		}
+
+		self::paths($path);
+
+		return $this->invoke('isAbsolutePath', $path);
 	}
 }
