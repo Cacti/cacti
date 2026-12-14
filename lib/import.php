@@ -170,6 +170,13 @@ function import_xml_data(&$xml_data, $import_as_new, $profile_id, $remove_orphan
 		}
 	}
 
+	/* a selective import also brings the new objects that the selected ones reference */
+	if (cacti_sizeof($import_hashes)) {
+		foreach (import_new_dependencies($xml_array, $import_hashes, $hash_cache) as $parsed_hash) {
+			$dep_hash_cache[$parsed_hash['type']][] = $parsed_hash;
+		}
+	}
+
 	$repair = 0;
 
 	/**
@@ -2118,7 +2125,7 @@ function xml_to_data_source_profile($hash, &$xml_array, &$hash_cache, $import_as
  * @return mixed The result of the operation, or false on failure.
  */
 function xml_to_host_template($hash, &$xml_array, &$hash_cache, &$host_template_data, $class = '') {
-	global $fields_host_template_edit, $preview_only, $import_debug_info;
+	global $fields_host_template_edit, $preview_only, $import_debug_info, $device_classes;
 
 	/* track changes */
 	$status = 0;
@@ -2156,6 +2163,11 @@ function xml_to_host_template($hash, &$xml_array, &$hash_cache, &$host_template_
 				$save[$field_name] = xml_character_decode($xml_array[$field_name]);
 			}
 		}
+	}
+
+	/* a class Cacti does not know cannot be shown or edited, so it becomes unassigned */
+	if (isset($save['class']) && is_array($device_classes) && !isset($device_classes[$save['class']])) {
+		$save['class'] = 'unassigned';
 	}
 
 	/* check for status changes */
@@ -3006,6 +3018,49 @@ function resolve_hash_to_id($hash, &$hash_cache_array, $table) {
 
 		return 0;
 	}
+}
+
+/**
+ * Finds the new objects of an import file that the objects selected for import reference,
+ * directly or through another new object. Without them a selective import saves those
+ * references as id 0.
+ *
+ * @param array $xml_array     The objects of the import file, keyed by their hash.
+ * @param array $import_hashes The hashes of the objects selected for import.
+ * @param array $hash_cache    The ids of the objects that already exist, by type and hash.
+ *
+ * @return array The parsed hashes of the new objects to import as well.
+ */
+function import_new_dependencies(&$xml_array, $import_hashes, $hash_cache) {
+	$objects = array();
+
+	foreach ($xml_array as $hash => $hash_array) {
+		$parsed_hash = parse_xml_hash($hash);
+
+		if ($parsed_hash !== false) {
+			$objects[$parsed_hash['hash']] = array($hash, $parsed_hash);
+		}
+	}
+
+	$selected = array_flip($import_hashes);
+	$pending  = array_values(array_intersect_key($objects, $selected));
+	$found    = array();
+
+	while (cacti_sizeof($pending)) {
+		$object = array_shift($pending);
+
+		preg_match_all('/hash_[a-f0-9]{2}(?:[a-f0-9]{4})?([a-f0-9]{32})/', serialize($xml_array[$object[0]]), $matches);
+
+		foreach (array_unique($matches[1]) as $reference) {
+			if (isset($objects[$reference]) && !isset($selected[$reference]) && !isset($hash_cache[$objects[$reference][1]['type']][$reference])) {
+				$selected[$reference] = true;
+				$pending[]            = $objects[$reference];
+				$found[]              = $objects[$reference][1];
+			}
+		}
+	}
+
+	return $found;
 }
 
 /**

@@ -16,3 +16,9 @@ if (PHP_SAPI !== 'cli') {
 function header($location, $replace = true, $code = 0) {
 	\probe_header($location);
 }
+
+class CactiSecureHeaders {
+	public static function getNonceAttribute() {
+		return '';
+	}
+}

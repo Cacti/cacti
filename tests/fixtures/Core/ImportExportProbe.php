@@ -88,7 +88,7 @@ foreach ($scenario['globals'] ?? array() as $name => $value) {
 	$GLOBALS[$name] = $value;
 }
 
-$allowed = array('lib/import.php', 'lib/export.php', 'lib/functions.php', 'lib/html.php', 'lib/html_utility.php', 'include/csrf.php', 'templates_import.php', 'templates_export.php', 'package_import.php', 'host.php');
+$allowed = array('lib/import.php', 'lib/export.php', 'lib/functions.php', 'lib/database.php', 'lib/html.php', 'lib/html_utility.php', 'include/csrf.php', 'templates_import.php', 'templates_export.php', 'package_import.php', 'host.php');
 
 foreach (array_merge(array(array('lib/functions.php', 'cacti_sizeof'), array('lib/functions.php', 'cacti_count'), array('lib/functions.php', 'cacti_version_compare'), array('lib/functions.php', 'version_to_decimal'), array('lib/html.php', 'html_escape')), $scenario['slice'] ?? array()) as $slice) {
 	if (!in_array($slice[0], $allowed, true)) {
@@ -264,6 +264,12 @@ function db_execute_prepared($sql, $params = array()) {
 function db_fetch_insert_id() {
 	return db()->lastInsertId();
 }
+
+/* array_to_sql_or() names db_qstr as a string callback, which resolves to the global function only */
+$qstr_file = tempnam(sys_get_temp_dir(), 'ie');
+file_put_contents($qstr_file, '<?php function db_qstr($value) { return \\' . __NAMESPACE__ . '\\db()->quote($value); }');
+require $qstr_file;
+unlink($qstr_file);
 
 /* a row with a positive id that exists is updated, any other row is inserted */
 function sql_save($row, $table, $key_cols = 'id', $autoinc = true) {

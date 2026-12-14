@@ -101,6 +101,9 @@
             <file>Unit/Ui/Graph/GraphViewPreferencesTest.php</file>
             <file>Unit/Core/Rrd/RrdtoolVersionSettingTest.php</file>
             <file>Unit/Ui/Utility/SettingsAvailabilityDefaultTest.php</file>
+            <file>Unit/Core/Automation/AutomationTreeRuleTargetTest.php</file>
+            <file>Unit/Ui/Html/ReportGraphAreaTest.php</file>
+            <file>Unit/Ui/Graph/GraphTemplateDuplicateMappingTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

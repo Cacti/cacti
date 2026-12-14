@@ -46,6 +46,29 @@ test('a Data Query field name is written as XML text that the import can read', 
 		->and((string) $xml->xpath('//snmp_field_name')[0])->toBe('ifIn<Octets>&x');
 });
 
+test('a graph template whose CDEF uses another CDEF exports both, the nested one first', function (array $cdef_items, array $expected) {
+	$verdict = cacti_import_export_probe(array(
+		'slice'     => array(array('lib/export.php', 'resolve_dependencies'), array('lib/functions.php', 'array_rekey'), array('lib/database.php', 'array_to_sql_or')),
+		'schema'    => array(
+			'CREATE TABLE graph_templates_item (id INTEGER PRIMARY KEY, graph_template_id INTEGER, local_graph_id INTEGER DEFAULT 0, task_item_id INTEGER DEFAULT 0, cdef_id INTEGER DEFAULT 0, vdef_id INTEGER DEFAULT 0, gprint_id INTEGER DEFAULT 0)',
+			'CREATE TABLE data_template_rrd (id INTEGER PRIMARY KEY, data_template_id INTEGER)',
+			'CREATE TABLE cdef_items (id INTEGER PRIMARY KEY, cdef_id INTEGER, type INTEGER, value TEXT)',
+		),
+		'db'        => array(
+			'graph_templates_item' => array(array('id' => 1, 'graph_template_id' => 380, 'cdef_id' => 84)),
+			'cdef_items'           => $cdef_items,
+		),
+		'call'      => 'resolve_dependencies',
+		'arguments' => array('graph_template', 380, array()),
+	));
+
+	expect($verdict['error'])->toBeNull()
+		->and(array_keys($verdict['result']['cdef']))->toBe($expected);
+})->with(array(
+	'nested' => array(array(array('id' => 1, 'cdef_id' => 84, 'type' => 5, 'value' => '2'), array('id' => 2, 'cdef_id' => 2, 'type' => 6, 'value' => '8')), array(2, 84)),
+	'cycle'  => array(array(array('id' => 1, 'cdef_id' => 84, 'type' => 5, 'value' => '2'), array('id' => 2, 'cdef_id' => 2, 'type' => 5, 'value' => '84')), array(84, 2)),
+));
+
 test('a missing VDEF counts as an export error and writes nothing', function () {
 	$verdict = cacti_import_export_probe(array(
 		'slice'        => array(array('lib/export.php', 'vdef_to_xml')),

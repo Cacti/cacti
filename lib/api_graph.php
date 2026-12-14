@@ -656,7 +656,8 @@ function api_duplicate_graph($_local_graph_id, $_graph_template_id, $graph_title
 				$save['id']                = 0;
 				$save['hash']              = get_hash_data_query(0, 'data_query_graph');
 				$save['snmp_query_id']     = $dqg['snmp_query_id'];
-				$save['name']              = $name;
+				/* several mappings keep their own names so that they can still be told apart */
+				$save['name']              = (cacti_sizeof($data_query_graphs) > 1 ? $name . ' (' . $dqg['name'] . ')' : $name);
 				$save['graph_template_id'] = $graph_template_id;
 
 				$snmp_query_graph_id = sql_save($save, 'snmp_query_graph');
