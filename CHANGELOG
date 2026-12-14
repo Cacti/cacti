@@ -104,6 +104,7 @@ Cacti CHANGELOG
 -security#9454: Count Device exceptions instead of tree exceptions in get_simple_device_perms(), so a Device policy of Allow with Device deny exceptions no longer lists the denied Devices, and their sites and tree branches, through get_allowed_devices()
 -security#9454: Harden - Under Restrictive and Graph Template Based graph permissions, take the Device shortcut in get_simple_device_perms() only when the user, or one of their enabled groups, has every Graph, Tree, Device and Graph Template policy Allow with no exceptions, so other users list only Devices with a permitted Graph, and let the Device and Graph shortcuts count an enabled group that has no exceptions
 -security#9674: Refuse redirects that hold control characters, require a lower case letter in mixed case passwords, leave device credentials out of aggregate legends, and take the client address only from listed proxies
+-issue#9708: Configure SNMPv3 security through the warning capture helper, so a session that cannot be configured returns false with a fixed error message and the data source test reports the failure
 -issue#9635: Make card dashboards readable on the Sunrise theme
 -issue#9623: Return U from cacti_snmp_get() without a warning when the SNMP extension reports an absent object, which stops the MikroTik templates filling the Cacti log on devices that lack a polled object
 -issue#9598: Stop a CSRF timeout, a stale history entry or the Data Query graph mapping delete dialog from requesting a POST-only action by GET and leaving a blank page

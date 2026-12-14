@@ -24,7 +24,9 @@ $root = dirname(__DIR__, 4);
 (function () use ($root) {
 	global $config;
 
-	$config['include_path'] = $root . '/include';
+	// lib/snmp.php declares the native session class only when this is set at first include
+	$config['php_snmp_support'] = true;
+	$config['include_path']     = $root . '/include';
 	$config['base_path']    = $root;
 
 	require_once $root . '/lib/snmp.php';
@@ -71,13 +73,13 @@ test('an SNMPv3 session that cannot be secured returns false with a fixed messag
 	list($session, $seen, $error) = snmp_security_session($auth_pass, $priv_pass);
 
 	expect($session)->toBeFalse()
-		->and(implode("\n", $seen))->not->toContain($input)
+		->and($seen)->toBe(array())
 		->and($error)->not->toContain($input)
 		->and($error)->toContain('were rejected');
 })->with(array(
 	'authentication' => array('aShort7', 'privpass1', 'aShort7'),
 	'privacy'        => array('authpass1', 'pShort7', 'pShort7')
-))->skip(!class_exists('SNMP'), 'the SNMP extension is not loaded');
+))->skip(!class_exists('SNMP') || !class_exists('CactiSnmpNativeSession'), 'the native SNMP session class is not available');
 
 test('a valid SNMPv3 configuration still opens a session without a warning', function () {
 	list($session, $seen, $error) = snmp_security_session('authpass1', 'privpass1');
@@ -85,4 +87,4 @@ test('a valid SNMPv3 configuration still opens a session without a warning', fun
 	expect($session)->toBeObject()
 		->and($seen)->toBe(array())
 		->and($error)->toBe('');
-})->skip(!class_exists('SNMP'), 'the SNMP extension is not loaded');
+})->skip(!class_exists('SNMP') || !class_exists('CactiSnmpNativeSession'), 'the native SNMP session class is not available');
