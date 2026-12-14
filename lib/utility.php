@@ -2267,7 +2267,7 @@ function utilities_get_mysql_recommendations() {
 				$recommendation = $maxConnections > 0 ? $remainingMem / $maxConnections : 0;
 
 				$compare = '<=';
-				$passed = ($variables[$name] >= ($recommendation/1024/1024)) && $recommendation > 0;
+				$passed = ($variables[$name] <= $recommendation) && $recommendation > 0;
 				$value_display = round($variables[$name]/1024/1024, 2) . ' M';
 				$value_recommend = round($recommendation/1024/1024, 2) . ' M';
 
