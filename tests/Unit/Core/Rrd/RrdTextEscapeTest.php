@@ -52,3 +52,11 @@ test('GPRINT text is escaped only when the preset supplies the conversion', func
 		->and(rrdtool_escape_gprint_text('50%% of ', '%8.2lf %s'))->toBe('50%% of ')
 		->and(rrdtool_escape_gprint_text('%6.1lf', ''))->toBe('%6.1lf');
 });
+
+test('a preset without a conversion of its own leaves the one in the text alone', function () : void {
+	expect(rrdtool_escape_gprint_text('Load %5.1lf', ' %%'))->toBe('Load %5.1lf')
+		->and(rrdtool_escape_gprint_text('Load %5.1lf', ' %s'))->toBe('Load %5.1lf')
+		->and(rrdtool_escape_gprint_text('Load %5.1lf', ' %S%%'))->toBe('Load %5.1lf')
+		->and(rrdtool_escape_gprint_text('50% ', '%%%5.1lf'))->toBe('50%% ')
+		->and(rrdtool_escape_gprint_text('50% ', '%H:%M:strftime'))->toBe('50%% ');
+});
