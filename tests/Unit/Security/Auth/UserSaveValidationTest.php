@@ -223,6 +223,19 @@ test('a batch copy does not overwrite the current login account or the primary a
 		->and($result['messages'])->toBe(array($refused, $refused, 1));
 });
 
+test('a group copy needs a prefix that leaves a valid group name', function () {
+	$copy = function ($prefix) {
+		return user_save_probe(array('selected_items' => '3', 'drp_action' => '2', 'group_prefix' => $prefix), array('page' => 'group', 'function' => 'form_actions'));
+	};
+
+	foreach (array('', 'r3p_<i>x</i>"quote', str_repeat('g', 19)) as $invalid) {
+		expect($copy($invalid))->toMatchArray(array('copied' => null, 'messages' => array('The Group Prefix is not valid.')));
+	}
+
+	expect($copy(' Operators '))->toMatchArray(array('copied' => 'Operators', 'messages' => array()))
+		->and($copy('copyfail'))->toMatchArray(array('copied' => 'copyfail', 'messages' => array(2)));
+});
+
 test('a new user or group opens on the General tab, whichever tab was viewed last', function (string $page) {
 	$tab = function ($id) use ($page) {
 		return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AccountEditTabProbe.php', array(json_encode(array('page' => $page, 'id' => $id, 'last_tab' => 'settings'))));

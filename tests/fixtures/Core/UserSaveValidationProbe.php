@@ -211,7 +211,7 @@ function cacti_count($value) {
 function user_group_copy($id, $prefix) {
 	$GLOBALS['probe']['copied'] = $prefix;
 
-	return true;
+	return $prefix != 'copyfail';
 }
 
 register_shutdown_function(static function () : void {
