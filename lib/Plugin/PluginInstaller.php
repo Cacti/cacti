@@ -527,8 +527,8 @@ final class PluginInstaller {
 		chmod($directory, 0700);
 
 		// A fatal error skips finally blocks; remove the copy at shutdown too,
-		// unless the plugin directory is missing, when it may be the only copy
-		// of the new version.
+		// unless the plugin directory is missing. The new version then stays
+		// for recovery until the sweep, and can be fetched again after that.
 		$target = $this->pluginsPath . '/' . $plugin;
 
 		register_shutdown_function(function () use ($directory, $target) : void {
@@ -836,7 +836,7 @@ final class PluginInstaller {
 		}
 
 		// Base64 grows the data by a third; leave room for the other columns.
-		return $packet > 0 ? intdiv(($packet - 1048576) * 3, 4) : PHP_INT_MAX;
+		return $packet > 0 ? max(0, intdiv(($packet - 1048576) * 3, 4)) : PHP_INT_MAX;
 	}
 
 	/**
