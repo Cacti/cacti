@@ -23,22 +23,37 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 function user_save_probe(array $request, array $scenario = array()) : array {
 	$scenario += array('page' => 'user', 'function' => 'form_save');
 
-	$scenario['request'] = $request + ($scenario['page'] == 'user' ? array(
-		'save_component_user' => '1',
-		'id'                  => '0',
-		'realm'               => '0',
-		'username'            => 'newuser',
-		'password'            => 'Passw0rd!',
-		'password_confirm'    => 'Passw0rd!',
-		'enabled'             => 'on',
-		'password_change'     => 'on',
-		'login_opts'          => '1',
-	) : array(
-		'save_component_group' => '1',
-		'id'                   => '0',
-		'name'                 => 'newgroup',
-		'login_opts'           => '1',
-	));
+	$defaults = array(
+		'user' => array(
+			'save_component_user' => '1',
+			'id'                  => '0',
+			'realm'               => '0',
+			'username'            => 'newuser',
+			'password'            => 'Passw0rd!',
+			'password_confirm'    => 'Passw0rd!',
+			'enabled'             => 'on',
+			'password_change'     => 'on',
+			'login_opts'          => '1',
+		),
+		'group' => array(
+			'save_component_group' => '1',
+			'id'                   => '0',
+			'name'                 => 'newgroup',
+			'login_opts'           => '1',
+		),
+		'domain' => array(
+			'save_component_domain_ldap' => '1',
+			'domain_id'                  => '0',
+			'type'                       => '1',
+			'user_id'                    => '0',
+			'domain_name'                => 'newdomain',
+			'server'                     => 'ldap.example.com',
+			'port'                       => '389',
+			'port_ssl'                   => '636',
+		),
+	);
+
+	$scenario['request'] = $request + $defaults[$scenario['page']];
 
 	$scenario['users'] = $scenario['users'] ?? array(
 		array('id' => 3, 'username' => 'taken', 'realm' => 0, 'password' => 'hash:Old-Passw0rd', 'password_history' => '-1', 'enabled' => 'on', 'locked' => ''),
@@ -153,4 +168,25 @@ test('a full name or group name longer than its column is not saved', function (
 		->and($group['saved'])->toBeNull()
 		->and($group['errors'])->toBe(array('name'))
 		->and($fits['saved']['row']['name'])->toBe(str_repeat('g', 20));
+});
+
+test('an LDAP domain is saved only when both its domain and LDAP settings are valid', function () {
+	$domain = array('page' => 'domain');
+	$valid  = user_save_probe(array(), $domain);
+
+	expect($valid['tables'])->toBe(array('user_domains', 'user_domains_ldap'))
+		->and($valid['saved']['row']['domain_id'])->toBe(99)
+		->and($valid['saved']['row']['server'])->toBe('ldap.example.com');
+
+	foreach (array(
+		'server'      => array('server' => ''),
+		'port'        => array('port' => 'abc'),
+		'port_ssl'    => array('port_ssl' => '70000'),
+		'domain_name' => array('domain_name' => str_repeat('d', 21)),
+	) as $field => $request) {
+		expect(user_save_probe($request, $domain))->toMatchArray(array('tables' => array(), 'errors' => array($field)));
+	}
+
+	expect(user_save_probe(array('save_component_domain_ldap' => null, 'save_component_domain' => '1', 'domain_name' => str_repeat('d', 21)), $domain))
+		->toMatchArray(array('tables' => array(), 'errors' => array('domain_name')));
 });

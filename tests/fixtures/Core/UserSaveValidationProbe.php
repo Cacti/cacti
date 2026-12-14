@@ -13,8 +13,8 @@
 */
 
 /*
- * Runs the unchanged user and group save functions of user_admin.php and
- * user_group_admin.php against fixture rows, and prints the row each one
+ * Runs the unchanged user, group and domain save functions of user_admin.php,
+ * user_group_admin.php and user_domains.php against fixture rows, and prints the row each one
  * saved, the messages it raised and the fields it marked in error.
  *
  *   php UserSaveValidationProbe.php '{"page":"user","function":"form_save","request":{...}}'
@@ -42,6 +42,7 @@ $GLOBALS['probe'] = array(
 	'groups'   => $scenario['groups'] ?? array(),
 	'options'  => $scenario['options'] ?? array(),
 	'saved'    => null,
+	'tables'   => array(),
 	'copied'   => null,
 	'messages' => array(),
 );
@@ -53,7 +54,14 @@ foreach (array('form_input_validate', 'is_error_message', 'cacti_sizeof') as $fu
 }
 
 \cacti_fixture_source_function($root . '/lib/auth.php', 'secpass_check_pass', __NAMESPACE__);
-\cacti_fixture_source_function($root . '/' . ($scenario['page'] == 'group' ? 'user_group_admin.php' : 'user_admin.php'), $scenario['function'], __NAMESPACE__);
+$pages = array('user' => 'user_admin.php', 'group' => 'user_group_admin.php', 'domain' => 'user_domains.php');
+
+\cacti_fixture_source_function($root . '/' . $pages[$scenario['page']], $scenario['function'], __NAMESPACE__);
+
+if ($scenario['page'] == 'domain') {
+	\cacti_fixture_source_function($root . '/user_domains.php', 'user_domains_validate_name', __NAMESPACE__);
+	\cacti_fixture_source_function($root . '/user_domains.php', 'user_domains_validate_port', __NAMESPACE__);
+}
 
 function __($text, ...$args) {
 	return count($args) ? vsprintf($text, $args) : $text;
@@ -63,7 +71,7 @@ function csrf_require_post() {
 }
 
 function isset_request_var($name) {
-	return array_key_exists($name, $GLOBALS['probe']['request']);
+	return isset($GLOBALS['probe']['request'][$name]);
 }
 
 function get_nfilter_request_var($name, $default = '') {
@@ -155,9 +163,14 @@ function api_plugin_hook_function($name, $data = '') {
 }
 
 function sql_save($save, $table) {
-	$GLOBALS['probe']['saved'] = array('table' => $table, 'row' => $save);
+	$GLOBALS['probe']['saved']   = array('table' => $table, 'row' => $save);
+	$GLOBALS['probe']['tables'][] = $table;
 
 	return 99;
+}
+
+function form_secret_value($name, $stored) {
+	return $stored;
 }
 
 function user_copy($template, $username, $template_realm, $realm, $overwrite_settings, $overwrite) {
@@ -185,6 +198,7 @@ function header($header) {
 register_shutdown_function(static function () : void {
 	print json_encode(array(
 		'saved'    => $GLOBALS['probe']['saved'],
+		'tables'   => $GLOBALS['probe']['tables'],
 		'copied'   => $GLOBALS['probe']['copied'],
 		'messages' => $GLOBALS['probe']['messages'],
 		'errors'   => array_values($_SESSION['sess_error_fields'] ?? array()),
