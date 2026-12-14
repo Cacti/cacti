@@ -132,6 +132,7 @@
             <file>Unit/Security/Auth/UserCopyAccountStateTest.php</file>
             <file>Unit/Installer/UpgradeDatabaseCliTest.php</file>
             <file>Unit/Installer/Upgrade1232SchemaAlignmentTest.php</file>
+            <file>Unit/Installer/InstallerToolPathTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>
