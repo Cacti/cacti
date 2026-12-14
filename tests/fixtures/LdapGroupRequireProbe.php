@@ -25,6 +25,8 @@ namespace {
 		exit;
 	}
 
+	// Started before the source slice loads, so a run for the changed-line gates credits it to lib/ldap.php.
+	require dirname(__DIR__, 2) . '/tests/Helpers/RequestCoverage.php';
 	require dirname(__DIR__, 2) . '/tests/Helpers/SourceSlice.php';
 }
 

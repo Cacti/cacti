@@ -29,7 +29,13 @@ namespace {
 	$root = dirname(__DIR__, 2);
 
 	require $root . '/include/global_constants.php';
+	// Started before the source slices load, so a run for the changed-line gates credits them to the real files.
+	require $root . '/tests/Helpers/RequestCoverage.php';
 	require $root . '/tests/Helpers/SourceSlice.php';
+	// The authenticator the Web Basic Authentication branch checks codes with.
+	require $root . '/include/vendor/GoogleAuthenticator/FixedBitNotation.php';
+	require $root . '/include/vendor/GoogleAuthenticator/GoogleAuthenticatorInterface.php';
+	require $root . '/include/vendor/GoogleAuthenticator/GoogleAuthenticator.php';
 	require $root . '/tests/Helpers/RateLimiter/Autoload.php';
 
 	define('CACTI_PATH_URL', '/cacti/');
@@ -69,6 +75,7 @@ namespace {
 	}
 
 	function auth_process_lockout($username, $realm) {
+		$GLOBALS['lockouts'][] = $username;
 	}
 
 	function get_basic_auth_username() {
@@ -207,6 +214,65 @@ namespace Cacti\Auth {
 	}
 
 	$result['correct_after_cancels'] = $confirm(['confirmation_password' => 'correct']);
+
+	// A Web Basic Authentication account with an enrolled authenticator: the
+	// web server has already verified the name, so only a submitted code is a guess.
+	$GLOBALS['settings']['auth_method'] = AUTH_METHOD_BASIC;
+	$authenticator                      = new \Sonata\GoogleAuthenticator\GoogleAuthenticator();
+	$secret                             = $authenticator->generateSecret();
+	$GLOBALS['storage']                 = new \Cacti\RateLimiter\InMemoryStorage();
+	$GLOBALS['provider']                = new BasicAuthLoginProvider();
+	$GLOBALS['account']                 = ['id' => 31, 'username' => 'carol', 'realm' => 2, 'enabled' => 'on', 'locked' => '', 'tfa_enabled' => 'on', 'tfa_secret' => $secret];
+	$_SESSION[SESS_USER_ID]             = 31;
+	unset($_SESSION['sess_fresh_auth']);
+	$GLOBALS['lockouts'] = [];
+	$statuses            = [];
+
+	for ($i = 0; $i < 15; $i++) {
+		$statuses[] = $confirm(['confirmation_code' => 'wrong-' . $i]);
+	}
+
+	$result['basic_wrong_statuses']          = array_count_values($statuses);
+	$result['basic_lockouts']                = count($GLOBALS['lockouts']);
+	$result['basic_correct_while_throttled'] = $confirm(['confirmation_code' => $authenticator->getCode($secret)]);
+	$result['basic_fresh_while_throttled']   = FreshAuthentication::isFresh(31);
+
+	// A success clears the count, so mistakes between successes never add up to the limit.
+	$GLOBALS['storage'] = new \Cacti\RateLimiter\InMemoryStorage();
+	$statuses           = [];
+
+	for ($round = 0; $round < 3; $round++) {
+		for ($i = 0; $i < 8; $i++) {
+			$statuses[] = $confirm(['confirmation_code' => 'wrong-' . $i]);
+		}
+
+		$statuses[] = $confirm(['confirmation_code' => $authenticator->getCode($secret)]);
+	}
+
+	$result['basic_mistakes_then_success'] = array_count_values($statuses);
+	$result['basic_fresh_after_success']   = FreshAuthentication::isFresh(31);
+
+	// No submitted code is no guess: it is neither counted nor refused.
+	$GLOBALS['storage'] = new \Cacti\RateLimiter\InMemoryStorage();
+	$statuses           = [];
+
+	for ($i = 0; $i < 30; $i++) {
+		$statuses[] = $confirm([]);
+	}
+
+	$result['basic_no_code_statuses']   = array_count_values($statuses);
+	$result['basic_correct_after_none'] = $confirm(['confirmation_code' => $authenticator->getCode($secret)]);
+
+	// An account without an authenticator has no code to guess either.
+	$GLOBALS['storage']                = new \Cacti\RateLimiter\InMemoryStorage();
+	$GLOBALS['account']['tfa_enabled'] = '';
+	$statuses                          = [];
+
+	for ($i = 0; $i < 30; $i++) {
+		$statuses[] = $confirm(['confirmation_code' => 'wrong-' . $i]);
+	}
+
+	$result['basic_no_authenticator_statuses'] = array_count_values($statuses);
 
 	print json_encode($result, JSON_THROW_ON_ERROR) . "\n";
 }
