@@ -61,7 +61,7 @@ test('all three host-template filters bind dynamic IN clause values', function (
 	$queries = $verdict['queries'];
 
 	expect($queries)->toHaveCount(3)
-		->and($queries[0][0])->toContain('ht.id IN (?, ?)')
+		->and($queries[0][0])->toContain('h.host_template_id IN (?, ?)')
 		->and($queries[0][1])->toBe(array(1, 2))
 		->and($queries[1][0])->toContain('ht.id IN (?)')
 		->and($queries[1][1])->toBe(array(3))

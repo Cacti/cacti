@@ -2824,7 +2824,7 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 			dsv_log('output', $output);
 
 			if (!is_numeric($output)) {
-				if ($output == 'U') {
+				if (trim((string) $output) == 'U') {
 					return false;
 				} elseif (strpos($output, ':U') !== false) {
 					return false;
@@ -3133,9 +3133,9 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
  * contains another field's <token> cannot splice an already-escaped payload into
  * a neighbouring quoted region (second-order breakout, GHSA-fq9x-x3vf-3vf2).
  *
- * The scanner tracks the template's own shell-quoting state so a resolved value -
- * which cacti_escapeshellarg() has already wrapped in its own quotes - is never
- * left sitting inside a quote the template introduced. A self-quoting value the
+ * The quotes of the template are followed, so a resolved value - which
+ * cacti_escapeshellarg() has already wrapped in its own quotes - is never left
+ * sitting inside a quote the template introduced. A self-quoting value the
  * template wraps exactly ("<arg>" or '<arg>') simply sheds that pair; one embedded
  * anywhere else inside a quoted word ("prefix<arg>", "<arg>suffix", "<a><b>") has
  * the template's quoting briefly closed around the value, so $(...)/backticks in
@@ -3147,256 +3147,436 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
  * "<path_php_binary>" validly quoted for the shell and leaves a bare
  * <path_cacti>/scripts/x.php unquoted for the PHP script server, which resolves the
  * first token as a filesystem path rather than through a shell.
- * Unsupported shell grammar inside command substitutions rejects the complete
- * template by returning an empty string, including any previously resolved fields.
+ *
+ * A template that holds a field has to fit a small grammar, see $patterns below:
+ * plain words, quoted strings, $NAME, pipes, ; & && ||, simple redirects, if, for and
+ * while, ( ) and { } around commands, and $(...) around commands of that kind. Each
+ * form in it has one meaning in every shell. A field is an argument or the file of a
+ * redirect: not a command name, not part of an assignment, and not an argument of a
+ * shell command that evaluates it. A variable or $(...) can hold what a command made of
+ * a field, so it is not a command name or a printf format either, and has to be quoted
+ * in [ ]. Everything else, backticks included, declines the template as a whole.
+ * What a command does with its arguments is up to the author of the template.
  *
  * @param string $template The command template containing <field> tokens.
  * @param array $escaped_values Map of field name => already-escaped value.
  *
- * @return string The template with all known tokens substituted once. Unknown
- *   tokens are left intact for the caller's trailing cleanup to strip.
+ * @return string The template with all known tokens substituted once. Tokens
+ *   that are unknown or have an empty value are removed. Empty if it is declined.
  */
 function substitute_script_path($template, $escaped_values) {
 	$template = (string) $template;
-	$out = '';
-	$len = strlen($template);
-	$i   = 0;
 
-	// Stack of parsing frames so a command substitution ($(...)) or backtick is
-	// scanned with its own fresh quoting context, exactly as /bin/sh re-parses
-	// it. Without this the scanner would believe an outer double quote still
-	// protects a value that actually sits inside a nested command substitution,
-	// where $(...) and backticks are live again. Each frame:
-	//   quote      - the shell quote this frame currently has open ('', '"', "'")
-	//   quoteEmpty - true while that open quote has emitted no content yet
-	//   kind       - 'top', 'cmdsub' (entered via $(...)) or 'backtick'
-	$stack = [['quote' => '', 'quoteEmpty' => false, 'kind' => 'top']];
+	// A placeholder that has no value, or an empty one, adds nothing to the
+	// finished command. Remove it here first, so the text judged below is the
+	// text the shell receives: it could otherwise join a backslash to the
+	// character after it, or hide an operator such as >& or $(. Repeat until
+	// stable because a removal can complete another one.
+	do {
+		$before   = $template;
+		$template = (string) preg_replace_callback('/<([A-Za-z0-9_]+)>/', function ($match) use ($escaped_values) {
+			return isset($escaped_values[$match[1]]) && (string) $escaped_values[$match[1]] !== '' ? $match[0] : '';
+		}, $template);
+	} while ($template !== $before);
 
-	while ($i < $len) {
-		$top   = count($stack) - 1;
-		$quote = $stack[$top]['quote'];
-		$ch    = $template[$i];
+	// Only quoted values need protection. A template with nothing but path
+	// settings in it has no field, so it runs as its author wrote it.
+	$hasField = false;
+	$quoted   = [];
+	$tokens   = [];
 
-		if ($ch === '<' && preg_match('/\G<([A-Za-z0-9_]+)>/', $template, $m, 0, $i)) {
-			$tokenLen = strlen($m[0]);
+	foreach ($escaped_values as $name => $value) {
+		$value = (string) $value;
 
-			if (array_key_exists($m[1], $escaped_values)) {
-				$value = $escaped_values[$m[1]];
+		$tokens['<' . $name . '>'] = $value;
+		$quoted[$name]             = strlen($value) >= 2 && ($value[0] === '"' || $value[0] === "'") && $value[-1] === $value[0];
 
-				// a value is self-defending only when it carries its own matched
-				// shell quotes (cacti_escapeshellarg() output); trusted raw path_*
-				// values are not, so they keep whatever quoting the template gave
-				$valLen     = strlen($value);
-				$selfQuoted = $valLen >= 2 && ($value[0] === '"' || $value[0] === "'") && $value[$valLen - 1] === $value[0];
-
-				// Backtick substitutions preprocess their contents before parsing
-				// shell quotes. A backtick in a quoted field can close that outer
-				// substitution. Refuse fields anywhere inside it, including $().
-				if ($selfQuoted) {
-					foreach ($stack as $frame) {
-						if ($frame['kind'] === 'backtick') {
-							return '';
-						}
-					}
-				}
-
-				if (!$selfQuoted) {
-					// trusted raw value (path_* config): substitute in place so the
-					// template's own quotes (if any) survive around the value
-					$out .= $value;
-				} elseif ($quote === '') {
-					// outside any template quote the value stands on its own quotes.
-					// A dangling (odd) run of backslashes right before it would escape
-					// its opening quote (\'x' -> literal quote + unmatched quote); shed
-					// one so the run is even and the quote still opens
-					if ((strlen($out) - strlen(rtrim($out, '\\'))) % 2 === 1) {
-						$out = substr($out, 0, -1);
-					}
-
-					$out .= $value;
-				} elseif ($stack[$top]['quoteEmpty'] && ($i + $tokenLen) < $len && $template[$i + $tokenLen] === $quote) {
-					// template wrapped the token exactly ("<arg>"): drop the pair
-					// so the already-escaped value stands on its own
-					$out   = substr($out, 0, -1);
-					$out .= $value;
-					$i    += 1;
-					$stack[$top]['quote'] = '';
-				} else {
-					// token sits inside a larger quoted word: close the template's
-					// quoting around the value so it cannot be re-interpreted. A
-					// dangling backslash inside double quotes would escape that closing
-					// quote. Inside single quotes every backslash is literal and must stay.
-					if ($quote === '"' && (strlen($out) - strlen(rtrim($out, '\\'))) % 2 === 1) {
-						$out = substr($out, 0, -1);
-					}
-
-					$out .= $quote . $value . $quote;
-				}
-
-				$i                        += $tokenLen;
-				$stack[$top]['quoteEmpty'] = false;
-
-				continue;
-			}
-
-			// unknown token: leave intact for the caller's trailing cleanup
-			$out .= $m[0];
-			$i                        += $tokenLen;
-			$stack[$top]['quoteEmpty'] = false;
-
-			continue;
+		if ($quoted[$name] && strpos($template, '<' . $name . '>') !== false) {
+			$hasField = true;
 		}
-
-		// inside single quotes everything is literal until the closing quote;
-		// command substitution and backticks are not active there
-		if ($quote === "'") {
-			if ($ch === "'") {
-				$stack[$top]['quote'] = '';
-			}
-
-			$out .= $ch;
-			$stack[$top]['quoteEmpty'] = false;
-			$i++;
-
-			continue;
-		}
-
-		// These constructs change how the shell interprets quoting around a
-		// field. Simple ${name} expansion is safe; its operators and here-docs
-		// need a full shell parser. Line continuations can conceal their syntax.
-		if ($ch === '\\' && ($template[$i + 1] ?? '') === "\n" ||
-			$ch === '\\' && substr($template, $i + 1, 2) === "\r\n" ||
-			$quote === '' && $ch === '<' && ($template[$i + 1] ?? '') === '<') {
-			return '';
-		}
-
-		if ($ch === '$' && ($template[$i + 1] ?? '') === '{') {
-			if (!preg_match('/\G\$\{(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*?#$!\-])\}/', $template, $variable, 0, $i)) {
-				return '';
-			}
-			$out .= $variable[0];
-			$i += strlen($variable[0]);
-			$stack[$top]['quoteEmpty'] = false;
-
-			continue;
-		}
-
-		// Grouping, case patterns, comments and redirections require shell grammar
-		// beyond this quote scanner. Reject the whole template before an ambiguous
-		// closing parenthesis can expose field values to the outer quote context.
-		if ($quote === '' && $stack[$top]['kind'] !== 'top' &&
-			($ch === '(' || $ch === '#' || $ch === '<' || $ch === '>' ||
-				preg_match('/\Gcase(?=\s|$)/', $template, $unused, 0, $i) &&
-				($i === 0 || strpos(" \t\r\n;|&(", $template[$i - 1]) !== false))) {
-			return '';
-		}
-
-		// unquoted or inside double quotes: $(...) and backticks start a nested
-		// shell context whose quoting is independent of this frame, so push a
-		// fresh frame and judge any token inside against that context
-		if ($ch === '$' && $i + 1 < $len && $template[$i + 1] === '(') {
-			// the substitution is content of this frame's open quote, so a token
-			// right after its close must not be treated as an exact wrap
-			$stack[$top]['quoteEmpty'] = false;
-
-			$out .= '$(';
-			$i      += 2;
-			$stack[] = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'cmdsub'];
-
-			continue;
-		}
-
-		if ($ch === ')' && $quote === '' && $stack[$top]['kind'] === 'cmdsub') {
-			array_pop($stack);
-			$out .= ')';
-			$i++;
-
-			continue;
-		}
-
-		if ($ch === '`') {
-			// an unescaped backtick is live command substitution both unquoted and
-			// inside double quotes; only the matching close sits at quote-state ''
-			if ($stack[$top]['kind'] === 'backtick' && $quote === '') {
-				array_pop($stack);
-			} else {
-				$stack[$top]['quoteEmpty'] = false;
-				$stack[]                   = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'backtick'];
-			}
-
-			$out .= '`';
-			$i++;
-
-			continue;
-		}
-
-		if ($quote === '') {
-			if ($ch === '"' || $ch === "'") {
-				$stack[$top]['quote']      = $ch;
-				$stack[$top]['quoteEmpty'] = true;
-				$out .= $ch;
-				$i++;
-
-				continue;
-			}
-
-			if ($ch === '\\' && $i + 1 < $len) {
-				$next = $template[$i + 1];
-
-				// pair the backslash only with a character whose shell meaning it
-				// must neutralise (a quote that could toggle quote-state, another
-				// backslash, or a $/backtick that would otherwise open a command
-				// substitution); for anything else - notably a <token> start -
-				// emit just the backslash so \<arg> still substitutes
-				if ($next === '"' || $next === "'" || $next === '\\' || $next === '$' || $next === '`') {
-					$out .= $ch . $next;
-					$i   += 2;
-
-					continue;
-				}
-
-				$out .= $ch;
-				$i++;
-
-				continue;
-			}
-		} elseif ($quote === '"') {
-			if ($ch === '"') {
-				$stack[$top]['quote'] = '';
-				$out .= $ch;
-				$i++;
-
-				continue;
-			}
-
-			if ($ch === '\\' && $i + 1 < $len) {
-				$next = $template[$i + 1];
-
-				// inside double quotes a backslash is literal unless it escapes one
-				// of " ' \ $ ` - escaping $/` keeps a \$(...) or \`...` from being
-				// treated as a live command substitution
-				if ($next === '"' || $next === "'" || $next === '\\' || $next === '$' || $next === '`') {
-					$out .= $ch . $next;
-					$i                        += 2;
-					$stack[$top]['quoteEmpty'] = false;
-
-					continue;
-				}
-
-				$out .= $ch;
-				$i++;
-				$stack[$top]['quoteEmpty'] = false;
-
-				continue;
-			}
-		}
-
-		$out .= $ch;
-		$stack[$top]['quoteEmpty'] = false;
-		$i++;
 	}
 
-	return $out;
+	if (!$hasField) {
+		return strtr($template, $tokens);
+	}
+
+	// Every pattern describes text that is accepted, so a pattern that does not
+	// match, for whatever reason, declines the template. First: no control
+	// characters, except for one carriage return at the end.
+	if (preg_match('~\A(?:[^\x00-\x08\x0b-\x1f\x7f]|\r(?=\n*+\z))*+\z~u', $template) !== 1) {
+		return '';
+	}
+
+	$name  = '(?:[A-Za-z]|_[A-Za-z0-9_])[A-Za-z0-9_]*+';
+	$field = '<[A-Za-z0-9_]+>';
+
+	// Variables that the shell calculates with when they are set, which can evaluate even
+	// plain text, and variables that decide how the shell runs commands.
+	$numbers = 'HISTCMD|OPTIND|PS4|S?RANDOM|SECONDS';
+	$special = 'BASH\S*+|(?:DY)?LD_[A-Z0-9_]++|ENV|IFS|PATH|PROMPT_COMMAND|SHELLOPTS';
+
+	$patterns = [
+		// text outside quotes, inside double quotes and inside single quotes
+		''         => '~\G(?:\{[a-z_]*+\}|[A-Za-z0-9_./:,@%+=\~^*?![\]#\r\x80-\xff-]|\\\\(?!' . $field . ')[\x20-\x7e])++~',
+		'"'        => '~\G(?:(?!' . $field . ')[^"\\\\$`]|\\\\(?!' . $field . ')[^\n])++~',
+		"'"        => '~\G(?:(?!' . $field . ')[^\'])++~',
+		// $NAME, $1, ${NAME}, and ${NAME} with a plain default or a plain pattern to trim
+		'variable' => '~\G\$(?:' . $name . '|[0-9](?![0-9])|\{' . $name . '(?:(?::?[-+]|\#\#?|%%?)[A-Za-z0-9_./:,@*-]*+)?\})~',
+		// the process id (some shells read $$( as $ and $(...)), and a calculation with numbers only
+		'number'   => '~\G\$(?:\$(?=[A-Za-z0-9_./ \t\r\n;|&)"-]|' . $field . '|\z)|\(\([0-9 +*/%-]++\)\))~',
+		// a $ that is a character, as in C$ and "^text$", and $'\t'
+		'dollar'   => '~\G\$(?:(?=[ \t\r\n;|&)/.,:]|\\\\\\\\|\z)|\'\\\\[nt]\')~',
+		'dollar"'  => '~\G\$(?=[ /|),.:;%]|\\\\(?!' . $field . ')|"(?:[ \t\r\n;|&)]|\z))~',
+		// {} and {a,b} as an argument
+		'brace'    => '~\G\{[A-Za-z0-9_.,/-]*+\}(?=[ \t\n;|&)]|\z)~',
+		'for'      => '~\Gfor[ \t]++(?!(?:' . $numbers . '|' . $special . ')[ \t])' . $name . '[ \t]++in(?=[ \t])~',
+		// a file or string test without a field, in front of the next command
+		'test'     => '~\G\[\[ ++-[defhrswxnzL] ++(?:"\$?[A-Za-z0-9_./-]++"|[A-Za-z0-9_./-]++) ++\]\](?= *+(?:&&|\|\||[;\n]|\z))~',
+		'comment'  => '~\G\#[^\'"`$\\\\<>\n]*+(?=\n|\z)~',
+		// descriptor to descriptor, both descriptors to a file, and descriptor to or from a file
+		'copy'     => '~\G[0-9]*+[<>]&[0-9-](?!' . $field . ')(?=[ \t\n;|&)<>]|\z)~',
+		'both'     => '~\G&>>?[ \t]*+[A-Za-z0-9_./-]++(?=[ \t]*+(?:[;\n)]|&&|\|\||\z))~',
+		'redirect' => '~\G[0-9]*+(?!' . $field . ')(?:<>|>>|>\||<<<(?=[ \t"\'])|<(?=' . $field . '|[^<&])|>(?=[^>&|]))[ \t]*+~',
+	];
+
+	// Words in front of a command: the next word is still a command name.
+	$prefix = ['!', 'if', 'then', 'elif', 'else', 'fi', 'while', 'until', 'do', 'done', 'time', 'exec', 'command'];
+
+	// Words that are not followed here, and commands that run a text or calculate with
+	// the value of a variable: bash keeps the last argument, so a field, in $_.
+	$refused = ['.', 'alias', 'bind', 'builtin', 'case', 'compgen', 'complete', 'compopt', 'coproc', 'declare', 'enable',
+		'eval', 'fc', 'for', 'function', 'let', 'local', 'mapfile', 'readarray', 'select', 'source', 'trap', 'typeset'];
+
+	// Shell commands that can evaluate an argument. They are accepted, but not with a
+	// field or an expansion. 'eval' stands for a command whose name is not known.
+	$evaluates = ['eval', 'bg', 'disown', 'export', 'fg', 'getopts', 'hash', 'help', 'history', 'jobs', 'popd',
+		'pushd', 'read', 'readonly', 'set', 'shift', 'shopt', 'unalias', 'unset', 'wait'];
+
+	// The command that is being read:
+	//   command   - its name, or null while the next word is a command name
+	//   word      - the current word without its quotes, or null; "\0" is around an expansion
+	//   field     - whether the word holds a field
+	//   expansion - whether it holds a variable, $(...) or a wildcard, whose value is not known here
+	//   split     - whether an expansion in it is not quoted, so it can be more than one word
+	//   target    - whether it is the file of a redirect or a here-string
+	//   known     - whether the word before this one is plain text
+	$idle = ['word' => null, 'field' => false, 'expansion' => false, 'split' => false, 'target' => false];
+	$new  = $idle + ['command' => null, 'known' => false];
+	$now  = $new;
+
+	// Judges the word that ends here. False declines the template.
+	$finish = static function (array &$now) use ($idle, $prefix, $refused, $evaluates, $numbers, $special) {
+		$last  = $now;
+		$word  = (string) $last['word'];
+		$plain = !$last['field'] && !$last['expansion'];
+		$now   = $idle + $now;
+
+		if ($last['word'] === null || $last['target']) {
+			// what reads or writes a field has to be a command that does not evaluate it
+			return ($last['word'] !== null) === $last['target'] &&
+				($plain || ($last['command'] !== null && !in_array($last['command'], $evaluates, true)));
+		}
+
+		$now['known'] = $plain && $word !== '-v' && $word !== '-R';
+		$rest         = ltrim($word, 'A..Za..z0..9_');
+		$assignment   = strncmp($rest, '=', 1) === 0 || strncmp($rest, '+=', 2) === 0;
+
+		if ($assignment || strncmp($word, 'BASH_FUNC_', 10) === 0) {
+			// PATH=/opt/bin:$PATH adds to the old value, which is allowed
+			$name  = substr($word, 0, strcspn($word, '+='));
+			$other = str_replace(["\0$" . $name . "\0", "\0\${" . $name . "}\0"], '', $word);
+
+			if (preg_match('~\A(?:' . $numbers . (strpbrk($other, "\0$") === false ? '' : '|' . $special) . ')\z~', $name) !== 0) {
+				return false;
+			}
+		} elseif (in_array($last['command'], ['eval', 'getopts', 'read'], true) &&
+			preg_match('~\A(?:-[A-Za-z]*)?(?:' . $numbers . '|' . $special . ')\z~', $word) !== 0) {
+			return false;
+		}
+
+		if ($last['command'] === null) {
+			if ($assignment || in_array($word, $prefix, true)) {
+				return !$last['field'];
+			}
+
+			// behind an option, the next word can be the command name
+			$now['command'] = strncmp($word, '-', 1) === 0 ? 'eval' : $word;
+
+			// name[...] can be an array element, and a wildcard can stand for any name
+			return $plain && ($word === '[' || strpbrk($word, '[]*?') === false) && !in_array($word, $refused, true);
+		}
+
+		if ($last['command'] === 'for') {
+			return !$last['field'];
+		}
+
+		if ($last['command'] === '[' || $last['command'] === 'test') {
+			// the argument after [ -v is evaluated, and an unquoted expansion can be -v and more
+			return !$last['split'] && ($last['known'] || ($plain && strpos($word, '[') === false));
+		}
+
+		if ($last['command'] === 'printf') {
+			// the format comes first; the name after printf -v is evaluated,
+			// and it is only checked when it is a word of its own
+			$now['command'] = strncmp($word, '-', 1) === 0 ? 'eval' : 'echo';
+
+			// %n stores a number in the variable that the argument names
+			return $plain && ($word === '-v' || strncmp($word, '-v', 2) !== 0) &&
+				preg_match('~%[^A-Za-z]*+[hjlLtz]*+n~', str_replace('%%', '', $word)) === 0;
+		}
+
+		if ($last['command'] === 'export' && $assignment) {
+			return !$last['field'];
+		}
+
+		return !in_array($last['command'], $evaluates, true) ||
+			($plain && strpos($word, '[') === false && !in_array($word, $refused, true));
+	};
+
+	// Returns the text at the current position that a pattern accepts, or ''.
+	$i     = 0;
+	$match = static function ($pattern) use (&$i, $template, $patterns) {
+		return preg_match($patterns[$pattern], $template, $m, 0, $i) === 1 ? $m[0] : '';
+	};
+
+	$out   = '';
+	$quote = '';    // the open quote: '', '"' or "'"
+	$outer = null;  // the command and the quote around $(...), which is followed one level deep
+	$group = 0;     // the number of open subshells
+	$len   = strlen($template);
+
+	while ($i < $len) {
+		$ch   = $template[$i];
+		$next = $template[$i + 1] ?? '';
+		$text = '';
+
+		if ($ch === '\\' && $quote !== "'" && preg_match('/\G\\\\<([A-Za-z0-9_]+)>/', $template, $m, 0, $i) === 1) {
+			// a backslash in front of a field would change the first quote of its value
+			$out .= $quoted[$m[1]] ? '' : $ch;
+			$i++;
+			$ch = '<';
+		}
+
+		if ($ch === '<' && preg_match('/\G<([A-Za-z0-9_]+)>/', $template, $m, 0, $i) === 1 && array_key_exists($m[1], $escaped_values)) {
+			$value = (string) $escaped_values[$m[1]];
+
+			if ($quoted[$m[1]]) {
+				// the value has its own quotes: close the quote of the template around it
+				$out .= $quote . $value . $quote;
+
+				$now['field'] = true;
+				$now['word'] .= '';
+			} elseif (preg_match('~\A(?! )[A-Za-z0-9_./:\\\\ ()@%+=,\~\x80-\xff-]++(?<!\\\\)\z~', $value) === 1 &&
+				($outer === null || $quote !== '' || strpbrk($value, '()') === false)) {
+				if (substr(rtrim($out, 'A..Za..z0..9_'), -1) === '$' && rtrim($value[0], 'A..Za..z0..9_') === '') {
+					// it would become a part of $NAME
+					return '';
+				}
+
+				// a path setting keeps the quotes of the template
+				$out .= $value;
+
+				$now['word'] .= $value;
+			} else {
+				return '';
+			}
+
+			$i += strlen($m[0]);
+
+			continue;
+		}
+
+		if ($ch === '\\' && $next === "\n" && $quote !== "'") {
+			// The shell removes these two, which can join the text around them. Do it
+			// here, and only after a blank, where there is nothing to join.
+			if (($quote === '' && $now['word'] !== null) || !in_array(substr($out, -1), [' ', "\t"], true)) {
+				return '';
+			}
+
+			$i += 2;
+
+			continue;
+		}
+
+		if ($quote !== '' && $ch === $quote) {
+			$text  = $ch;
+			$quote = '';
+		} elseif ($ch === '$' && $quote !== "'") {
+			if ($next === '(' && ($template[$i + 2] ?? '') !== '(') {
+				if ($outer !== null) {
+					return '';
+				}
+
+				$text             = '$(';
+				$now['expansion'] = true;
+				$now['split']     = $now['split'] || $quote === '';
+				$now['word'] .= "\0(";
+				$outer = [$now, $quote];
+				$now   = $new;
+				$quote = '';
+			} elseif ($next === '?') {
+				$text = '$?';
+				$now['word'] .= '0';
+			} elseif (($text = $match('variable')) !== '') {
+				$now['expansion'] = true;
+				$now['split']     = $now['split'] || $quote === '';
+				$now['word'] .= "\0" . $text . "\0";
+			} elseif ($outer === null) {
+				// these have one meaning everywhere, but not inside $(...)
+				$text = $match('number');
+				$now['word'] .= $text === '' ? '$' : '0';
+
+				if ($text === '') {
+					$text = $match('dollar' . $quote);
+				}
+			}
+		} elseif ($quote !== '') {
+			$text = $match($quote);
+			$now['word'] .= str_replace('\\', '', $text);
+		} elseif ($ch === '"' || $ch === "'") {
+			$now['word'] .= '';
+
+			if (preg_match('/\G(["\'])<([A-Za-z0-9_]+)>\1/', $template, $m, 0, $i) === 1 && $quoted[$m[2]]) {
+				// the value replaces the quotes of the template
+				$out .= $escaped_values[$m[2]];
+				$i += strlen($m[0]);
+
+				$now['field'] = true;
+
+				continue;
+			}
+
+			$text = $quote = $ch;
+		} elseif ($ch === ' ' || $ch === "\t") {
+			if ($now['word'] !== null && !$finish($now)) {
+				return '';
+			}
+
+			$text = $ch;
+		} elseif (strpos(";|&\n", $ch) !== false) {
+			if (!$finish($now) || ($ch === "\n" && $outer !== null)) {
+				return '';
+			}
+
+			// some shells read &>file as & and >file, so a command has to end after it
+			$text = $ch === '&' && $next === '>' ? $match('both') : $ch;
+			$now  = $new;
+		} elseif ($ch === '(') {
+			// a subshell in place of a command name; (( starts a calculation
+			if ($outer === null && $next !== '(' && $now['command'] === null && $now['word'] === null && !$now['target']) {
+				$text = $ch;
+				$group++;
+			}
+		} elseif ($ch === ')') {
+			if (!$finish($now) || ($outer === null && $group === 0)) {
+				return '';
+			}
+
+			$text = $ch;
+
+			if ($outer !== null) {
+				[$now, $quote] = $outer;
+				$outer         = null;
+			} else {
+				$now = $new;
+				$group--;
+			}
+		} elseif (($now['word'] === null || $ch === '<' || $ch === '>') && ($text = $match('copy') . $match('redirect')) !== '') {
+			// digits belong to the redirect only at the start of a word
+			if (!$finish($now)) {
+				return '';
+			}
+
+			$now['target'] = strpos($text, '&') === false;
+		} elseif ($now['word'] === null && $ch === '#') {
+			$text = $outer === null && !$now['target'] ? $match('comment') : '';
+		} elseif ($ch === '{' || $ch === '}') {
+			if ($now['word'] !== null || $now['target']) {
+				return '';
+			}
+
+			if ($now['command'] !== null) {
+				$text             = $match('brace');
+				$now['expansion'] = true;
+				$now['word']      = $text;
+			} elseif ($next === '' || strpos($ch === '{' ? " \t\n" : " \t\n;|&)<>", $next) !== false) {
+				// a word in front of a command; }# would be one word, not a comment
+				$text = $ch;
+			}
+		} elseif ($now['word'] === null && $now['command'] === null && !$now['target'] && $outer === null && $ch === '[' && $next === '[') {
+			$text = $match('test');
+		} elseif ($now['word'] === null && $now['command'] === null && !$now['target'] && ($text = $match('for')) !== '') {
+			$now['command'] = 'for';
+		} else {
+			$text        = $match('');
+
+			if (strpbrk($text, '[*?') !== false && ($text !== '[' || $now['command'] !== null)) {
+				// a wildcard can stand for another word
+				$now['expansion'] = true;
+			}
+
+			$now['word'] .= str_replace('\\', '', $text);
+		}
+
+		if ($text === '') {
+			return '';
+		}
+
+		$out .= $text;
+		$i += strlen($text);
+	}
+
+	return $quote === '' && $outer === null && $group === 0 && $finish($now) ? $out : '';
+}
+
+/**
+ * data_input_template_is_supported - checks whether a command can be built from the input string
+ * of a Data Input Method once its fields have values
+ *
+ * @param string $input_string The input string of the Data Input Method
+ *
+ * @return bool True if substitute_script_path() accepts the input string, or if it is empty
+ */
+function data_input_template_is_supported($input_string) {
+	$values = array('path_cacti' => 'path', 'path_snmpget' => 'path', 'path_php_binary' => 'path');
+
+	preg_match_all('/<([A-Za-z0-9_]+)>/', $input_string, $matches);
+
+	foreach ($matches[1] as $name) {
+		$values += array($name => "'value'");
+	}
+
+	return trim($input_string) === '' || substitute_script_path($input_string, $values) !== '';
+}
+
+/**
+ * log_unsupported_data_input - logs why no command could be built from the input string of a Data
+ * Input Method. A site can have thousands of Data Sources that use one method, so each input string
+ * is logged once per process, with the first item that needed it. Field values are never logged.
+ *
+ * @param array  $data_source The row with data_input_id, data_input_name and input_string
+ * @param string $affected    The Data Source, or Data Template and Device, that needed the command
+ *
+ * @return void
+ */
+function log_unsupported_data_input($data_source, $affected) {
+	static $logged = array();
+
+	$id = (int) $data_source['data_input_id'];
+
+	if (isset($logged[$id]) && $logged[$id] === $data_source['input_string']) {
+		return;
+	}
+
+	$logged[$id] = $data_source['input_string'];
+
+	if (trim((string) preg_replace('/<[A-Za-z0-9_]+>/', '', (string) $data_source['input_string'])) === '') {
+		$reason = 'The input string gives an empty command.';
+	} else {
+		$reason = 'The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string.';
+	}
+
+	cacti_log(sprintf("WARNING: Data Input Method[%d] '%s' cannot run, first seen for %s.  %s", $id, str_replace(array("\r", "\n"), ' ', $data_source['data_input_name']), $affected, $reason), false);
 }
 
 /**
@@ -3415,6 +3595,7 @@ function get_full_test_script_path($data_template_id, $host_id) {
 	$data_source = db_fetch_row_prepared('SELECT ' . SQL_NO_CACHE . '
 		dtd.id,
 		dtd.data_input_id,
+		di.name AS data_input_name,
 		di.type_id,
 		di.input_string
 		FROM data_template_data AS dtd
@@ -3423,6 +3604,10 @@ function get_full_test_script_path($data_template_id, $host_id) {
 		WHERE dtd.local_data_id = 0
 		AND dtd.data_template_id = ?',
 		array($data_template_id));
+
+	if (!cacti_sizeof($data_source)) {
+		return false;
+	}
 
 	$data = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . " dif.data_name, did.value
 		FROM data_input_fields AS dif
@@ -3452,6 +3637,11 @@ function get_full_test_script_path($data_template_id, $host_id) {
 				$value = cacti_escapeshellarg_cmd((string) $item['value']);
 			}
 
+			/* keep an empty field as an empty argument, as the poller command does */
+			if ($value == '') {
+				$value = "''";
+			}
+
 			$escaped_values[$item['data_name']] = $value;
 		}
 	}
@@ -3470,16 +3660,12 @@ function get_full_test_script_path($data_template_id, $host_id) {
 	$full_path = substitute_script_path($full_path, $escaped_values);
 
 	if ($full_path === '') {
-		cacti_log(sprintf('WARNING: Data Input[%d] for Data Template[%d] and Device[%d] produced an empty command, its input string is empty or uses shell syntax that cannot be substituted safely', $data_source['data_input_id'], $data_template_id, $host_id), false);
+		log_unsupported_data_input($data_source, sprintf('Data Template[%d] and Device[%d]', $data_template_id, $host_id));
 
 		return false;
 	}
 
-	/**
-	 * sometimes a certain input value will not have anything entered... null out these fields
-	 * in the input string so we don't mess up the script
-	 */
-	return preg_replace('/(<[A-Za-z0-9_]+>)+/', '', $full_path);
+	return $full_path;
 }
 
 /**
@@ -3495,12 +3681,16 @@ function get_full_script_path($local_data_id) {
 	global $config;
 
 	$data_source = db_fetch_row_prepared('SELECT ' . SQL_NO_CACHE . ' dtd.id, dtd.data_input_id,
-		di.type_id, di.input_string
+		di.name AS data_input_name, di.type_id, di.input_string
 		FROM data_template_data AS dtd
 		INNER JOIN data_input AS di
 		ON dtd.data_input_id = di.id
 		WHERE dtd.local_data_id = ?',
 		array($local_data_id));
+
+	if (!cacti_sizeof($data_source)) {
+		return false;
+	}
 
 	/* snmp-actions don't have paths */
 	if (($data_source['type_id'] == DATA_INPUT_TYPE_SNMP) || ($data_source['type_id'] == DATA_INPUT_TYPE_SNMP_QUERY)) {
@@ -3546,14 +3736,12 @@ function get_full_script_path($local_data_id) {
 	$full_path = substitute_script_path($full_path, $escaped_values);
 
 	if ($full_path === '') {
-		cacti_log(sprintf('WARNING: Data Input[%d] for Data Source[%d] produced an empty command, its input string is empty or uses shell syntax that cannot be substituted safely', $data_source['data_input_id'], $local_data_id), false);
+		log_unsupported_data_input($data_source, sprintf('Data Source[%d]', $local_data_id));
 
 		return false;
 	}
 
-	/* sometimes a certain input value will not have anything entered... null out these fields
-	in the input string so we don't mess up the script */
-	return preg_replace('/(<[A-Za-z0-9_]+>)+/', '', $full_path);
+	return $full_path;
 }
 
 /**
@@ -5170,6 +5358,9 @@ function draw_navigation_text($type = 'url') {
 			}
 		}
 
+		/* a tree that is not published is not named, as the navigation does not list it */
+		$published = $tree_id > 0 && db_fetch_cell_prepared("SELECT COUNT(*) FROM graph_tree WHERE id = ? AND enabled = 'on'", array($tree_id));
+
 		if ($leaf_id > 0) {
 			$leaf = db_fetch_row_prepared('SELECT host_id, title, graph_tree_id
 				FROM graph_tree_items
@@ -5177,7 +5368,7 @@ function draw_navigation_text($type = 'url') {
 				array($leaf_id));
 
 			/* an item or tree the user may not see is not named */
-			if (cacti_sizeof($leaf) && is_tree_item_allowed($leaf_id)) {
+			if ($published && cacti_sizeof($leaf) && is_tree_item_allowed($leaf_id)) {
 				if ($leaf['host_id'] > 0) {
 					$leaf_name = db_fetch_cell_prepared('SELECT description
 						FROM host
@@ -5222,7 +5413,7 @@ function draw_navigation_text($type = 'url') {
 			$leaf_name = '';
 			$leaf_sub  = '';
 
-			if ($tree_id > 0 && is_tree_allowed($tree_id)) {
+			if ($published && is_tree_allowed($tree_id)) {
 				$tree_name = db_fetch_cell_prepared('SELECT name
 					FROM graph_tree
 					WHERE id = ?',

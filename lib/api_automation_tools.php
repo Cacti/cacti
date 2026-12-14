@@ -107,21 +107,21 @@ function getHostsByDescription($hostTemplateIds = false) {
 	}
 
 	if ($filter['placeholders'] !== '') {
-		$sql_where = 'WHERE ht.id IN (' . $filter['placeholders'] . ')';
+		$sql_where = "WHERE h.host_template_id IN (" . $filter['placeholders'] . ") AND h.deleted = ''";
 	} else {
-		$sql_where = '';
+		$sql_where = "WHERE h.deleted = ''";
 	}
 
 	$tmpArray = db_fetch_assoc_prepared("SELECT h.id, h.description
 		FROM host AS h
-		LEFT JOIN host_template AS ht
-		ON h.host_template_id = ht.id
 		$sql_where
-		ORDER BY h.description", $filter['params']);
+		ORDER BY h.description, h.id", $filter['params']);
 
 	if ($tmpArray !== false && cacti_sizeof($tmpArray)) {
 		foreach ($tmpArray as $tmp) {
-			$hosts[$tmp['description']] = $tmp['id'];
+			if (!isset($hosts[$tmp['description']])) {
+				$hosts[$tmp['description']] = $tmp['id'];
+			}
 		}
 	}
 
@@ -240,11 +240,13 @@ function getInputFields($templateId) {
  */
 function getAddresses() {
 	$addresses = array();
-	$tmpArray  = db_fetch_assoc('SELECT id, hostname FROM host ORDER BY hostname');
+	$tmpArray  = db_fetch_assoc("SELECT id, hostname FROM host WHERE deleted = '' ORDER BY hostname, id");
 
 	if ($tmpArray !== false && cacti_sizeof($tmpArray)) {
 		foreach ($tmpArray as $tmp) {
-			$addresses[$tmp['hostname']] = $tmp['id'];
+			if (!isset($addresses[$tmp['hostname']])) {
+				$addresses[$tmp['hostname']] = $tmp['id'];
+			}
 		}
 	}
 

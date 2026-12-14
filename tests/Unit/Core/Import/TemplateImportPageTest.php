@@ -103,7 +103,8 @@ test('a selective import also imports the new objects the selected template refe
 
 	$verdict = cacti_import_export_probe(array(
 		'slice'     => array(array('lib/import.php', 'import_xml_data'), array('lib/import.php', 'import_new_dependencies'), array('lib/import.php', 'parse_xml_hash'),
-			array('lib/import.php', 'check_hash_type'), array('lib/import.php', 'check_hash_version'), array('lib/import.php', 'import_hash_type_order')),
+			array('lib/import.php', 'check_hash_type'), array('lib/import.php', 'check_hash_version'), array('lib/import.php', 'import_hash_type_order'),
+			array('lib/import.php', 'import_nested_hashes_are_valid')),
 		'schema'    => $schema,
 		'db'        => array('cdef' => array(array('id' => 4, 'hash' => str_repeat('e', 32)))),
 		'globals'   => array('preview_only' => true),

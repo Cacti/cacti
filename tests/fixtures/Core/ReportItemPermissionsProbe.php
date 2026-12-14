@@ -21,6 +21,9 @@
  *   list    - display_reports_items() for the items in "items"
  *   choices - the Device, Graph Template and Graph fields of the item form,
  *             for the "theme"
+ *   keep    - the tree and branch lists of the item form for the saved "item"
+ *   reload  - the branch list that replaces the one in the item form when the
+ *             user picks the tree "tree_id"
  *
  *   php ReportItemPermissionsProbe.php '{"mode":"...", ...}'
  */
@@ -92,8 +95,10 @@ function get_allowed_graphs() {
 	return array(array('local_graph_id' => 7, 'title_cache' => 'valma01 - Polling Time'));
 }
 
-function get_graph_title($id) {
-	return $GLOBALS['fixture']['graph'][$id] ?? '';
+function get_allowed_branches($sql_where = '') {
+	$branches = array('gt.id=4' => array(array('id' => 5, 'name' => 'Branch')), '' => array(array('id' => 5, 'name' => 'Branch'), array('id' => 10, 'name' => 'Other Branch')));
+
+	return $branches[$sql_where] ?? array();
 }
 
 function get_selected_theme() {
@@ -135,6 +140,10 @@ function db_fetch_cell_prepared($sql, $params = array()) {
 }
 
 function db_fetch_row_prepared($sql, $params = array()) {
+	if (!isset($GLOBALS['fixture']['branches'][(int) $params[0]])) {
+		return array();
+	}
+
 	return array('id' => $params[0], 'host_id' => $params[0] == 6 ? 65 : 0, 'title' => $params[0] == 5 ? 'Branch' : 'Secret Branch ' . $params[0]);
 }
 
@@ -199,7 +208,7 @@ foreach (array('form_input_validate', 'is_error_message') as $function) {
 	\cacti_fixture_source_function($root . '/lib/functions.php', $function, __NAMESPACE__);
 }
 
-foreach (array('reports_item_object_allowed', 'reports_item_object_name', 'reports_item_branch_allowed') as $function) {
+foreach (array('reports_item_object_allowed', 'reports_item_object_name', 'reports_item_branch_exists', 'reports_item_branch_allowed') as $function) {
 	\cacti_fixture_source_function($root . '/lib/html_reports.php', $function, __NAMESPACE__);
 }
 
@@ -255,6 +264,21 @@ switch ($scenario['mode']) {
 		foreach (array('host_id', 'graph_template_id', 'local_graph_id') as $field) {
 			$result[$field] = $vars['fields_reports_item_edit'][$field]['sql'];
 		}
+
+		break;
+	case 'keep':
+		$vars = \cacti_fixture_source_block($root . '/lib/html_reports.php', __NAMESPACE__,
+			'/^(\t\/\* keep a saved tree or branch.*?^\t\}\n)/ms',
+			array('report_item' => $scenario['item'], 'trees' => array(4 => 'r3p_tree'), 'branches' => array(5 => 'Branch')));
+
+		$result = array($vars['trees'], $vars['branches']);
+
+		break;
+	case 'reload':
+		\cacti_fixture_source_function($root . '/lib/functions.php', 'array_rekey', __NAMESPACE__);
+		\cacti_fixture_source_function($root . '/lib/html_reports.php', 'reports_get_branch_select', __NAMESPACE__);
+
+		$result = reports_get_branch_select($scenario['tree_id']);
 
 		break;
 	case 'prefill':

@@ -304,12 +304,20 @@ function raise_message($id, $message = '', $level = 0) {
 }
 
 \cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_sizeof', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/functions.php', 'is_page_ajax', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/auth.php', 'auth_password_change_pending', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/auth.php', 'auth_demand_password_change', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/auth.php', 'secpass_check_pass', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/auth.php', 'secpass_login_process', __NAMESPACE__);
 
+ob_start();
+
 register_shutdown_function(static function () : void {
+	$body = (string) ob_get_clean();
+
 	print json_encode(array(
+		'body'     => $body,
+		'code'     => http_response_code() ?: 200,
 		'location' => $GLOBALS['probe']['location'],
 		'session'  => $_SESSION,
 		'cookie'   => $GLOBALS['probe']['cookie'],
@@ -322,6 +330,13 @@ register_shutdown_function(static function () : void {
 
 $_SESSION = $scenario['session'] ?? array();
 
+if (isset($scenario['ajax'])) {
+	$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
+	$_SERVER['HTTP_ACCEPT']           = $scenario['ajax'];
+}
+
+$GLOBALS['config'] = array('url_path' => '/cacti/');
+
 $GLOBALS['error']     = false;
 $GLOBALS['error_msg'] = '';
 
@@ -330,7 +345,12 @@ switch ($scenario['mode']) {
 		/* the unchanged remember-me and forced change block, which exits on a redirect */
 		\cacti_fixture_source_block($root . '/include/auth.php', __NAMESPACE__,
 			'/^(\tif \(\$auth_method != 2\) \{\n.*?^\t\}\n)/ms',
-			array('auth_method' => 1, 'config' => array('url_path' => '/cacti/')));
+			array(
+				'auth_method' => 1,
+				'config'      => $GLOBALS['config'],
+				'auth_json'   => $scenario['auth_json'] ?? null,
+				'auth_text'   => $scenario['auth_text'] ?? null,
+			));
 
 		break;
 	case 'cookie':
