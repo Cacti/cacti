@@ -572,7 +572,6 @@ Cacti CHANGELOG
 -issue: Store Color and Color Template names as typed
 -issue: Title the Data Collector edit page and the Color Template items correctly and list None once in the report item Device Template list
 -issue: Treat a numeric Graph Template filter on the Graphs page as a Graph Template id
--issue: Treat an absent object on an SNMPv1 device as unknown without a warning
 -issue: Use the declared defaults for Graph thumbnails, Graphs per page and tree width
 -issue: Use the edited user's Hide Disabled setting for the Graph Permissions Effective Policy
 -issue: Validate Data Input regular expressions and output field names, graph item line widths and Data Template item names
