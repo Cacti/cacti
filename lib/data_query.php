@@ -483,7 +483,8 @@ function data_query_remote_result(mixed $result) : void {
  * so the data source side is converted to the cache column's character set and
  * collation. The cache column stays bare, so its field_value index remains
  * usable, and no index hint is given because upgraded installs can lack that
- * index. MIN() selects one stable match when cached identities are duplicated.
+ * index. When several cached identities match, one with the same upper and lower
+ * case comes first, then the lowest index.
  *
  * @param int    $host_id        The id of the device that owns the data sources.
  * @param int    $snmp_query_id  The id of the data query that owns the data sources.
@@ -525,12 +526,14 @@ function data_query_local_data(int $host_id, int $snmp_query_id, string $old_sor
 		AND cache.snmp_query_id = dl.snmp_query_id
 		AND cache.field_name = ' . $cache_type . '
 		AND cache.snmp_index = (
-			SELECT MIN(identity_cache.snmp_index)
+			SELECT identity_cache.snmp_index
 			FROM host_snmp_cache AS identity_cache
 			WHERE identity_cache.host_id = dl.host_id
 			AND identity_cache.snmp_query_id = dl.snmp_query_id
 			AND identity_cache.field_name = ' . $cache_type . '
 			AND identity_cache.field_value = ' . $cache_identity . '
+			ORDER BY HEX(identity_cache.field_value) = HEX(' . $cache_identity . ') DESC, identity_cache.snmp_index
+			LIMIT 1
 		)
 		LEFT JOIN host_snmp_cache AS new_cache
 		ON new_cache.host_id = dl.host_id

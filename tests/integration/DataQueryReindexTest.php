@@ -423,6 +423,43 @@ test('duplicate identities produce one deterministic match per source', function
 		->and(array_column($rows, 'current_index', 'local_data_id'))->toBe([1 => '1', 2 => '']);
 });
 
+test('identities that differ only in case keep their own index', function () {
+	// without a second field, the reindex cannot change to one whose values are unique
+	$GLOBALS['xml']['index_order'] = 'ifName';
+	sql("UPDATE data_input_data SET value=IF(data_template_data_id=1, '/data', '/Data') WHERE data_input_field_id=1");
+	sql('INSERT INTO graph_local (id,host_id,snmp_query_id,snmp_index) VALUES (51,1,1,1),(52,1,1,2)');
+	sql('INSERT INTO data_template_rrd (id,local_data_id) VALUES (61,1),(62,2)');
+	sql('INSERT INTO graph_templates_item (local_graph_id,task_item_id) VALUES (51,61),(52,62)');
+
+	$indexes = function ($names) {
+		$GLOBALS['script']['query ifName'] = $names;
+
+		expect(run_data_query(1, 1))->toBeTrue();
+
+		return [
+			sql('SELECT id,snmp_index FROM data_local ORDER BY id')->fetchAll(\PDO::FETCH_KEY_PAIR),
+			sql('SELECT id,snmp_index FROM graph_local WHERE id > 50 ORDER BY id')->fetchAll(\PDO::FETCH_KEY_PAIR),
+		];
+	};
+
+	// the same order, then the other order after a restart of the device
+	expect($indexes(['1!/data', '2!/Data']))->toBe([[1 => '1', 2 => '2'], [51 => '1', 52 => '2']])
+		->and($indexes(['1!/Data', '2!/data']))->toBe([[1 => '2', 2 => '1'], [51 => '2', 52 => '1']]);
+
+	// a reindex puts back what an older version mixed up
+	sql("UPDATE data_local SET snmp_index='1'");
+	sql("UPDATE graph_local SET snmp_index='1'");
+
+	expect($indexes(['1!/Data', '2!/data']))->toBe([[1 => '2', 2 => '1'], [51 => '2', 52 => '1']]);
+});
+
+test('an identity that was renamed only in case is still found', function () {
+	$GLOBALS['script']['query ifName'] = ['1!port2', '2!PORT1'];
+
+	expect(run_data_query(1, 1))->toBeTrue()
+		->and(sql('SELECT id,snmp_index,orphan FROM data_local ORDER BY id')->fetchAll(\PDO::FETCH_NUM))->toBe([[1, '2', 0], [2, '1', 0]]);
+});
+
 test('long identity values are never truncated into false matches', function () {
 	$value = str_repeat('x', 512);
 	sql("UPDATE host_snmp_cache SET field_value=? WHERE field_name='ifName' AND snmp_index='1'", [$value]);
@@ -502,8 +539,8 @@ test('a completely failed automatic discovery leaves cache and settings intact',
 
 test('filtered walks preserve matching indexes for every field source', function ($source, $expected) {
 	$GLOBALS['xml'] = ['oid_index' => '.1.2.1', 'index_order' => 'ifName',
-		'oid_index_parse'   => 'OID/REGEXP:.*\.([0-9]+)$', 'value_index_parse' => 'VALUE/REGEXP:^([12])$',
-		'fields'            => ['ifName' => ['direction' => 'input', 'method' => 'walk', 'source' => $source, 'oid' => '.1.2.2']]];
+		'oid_index_parse'             => 'OID/REGEXP:.*\.([0-9]+)$', 'value_index_parse' => 'VALUE/REGEXP:^([12])$',
+		'fields'                      => ['ifName' => ['direction' => 'input', 'method' => 'walk', 'source' => $source, 'oid' => '.1.2.2']]];
 	$GLOBALS['benchmark_walks'] = [
 		'.1.2.1' => ['.1.2.1.1' => '1', '.1.2.1.2' => '2', '.1.2.1.3' => '3'],
 		'.1.2.2' => ['.1.2.2.0' => 'noise', '.1.2.2.1' => 'port1', '.1.2.2.2' => 'port2', '.1.2.2.3' => 'noise'],
@@ -656,8 +693,8 @@ test('an online remote poller reports its discovery result to the main poller (#
 		->and($response['result'])->toBe($expected)
 		->and($response['data_query'] ?? null)->toBe($log);
 })->with([
-	'nothing to index'       => ['empty', null, null],
-	'complete'               => ['complete', true, null],
+	'nothing to index'        => ['empty', null, null],
+	'complete'                => ['complete', true, null],
 	'complete from a session' => ['session', true, 'fixture log'],
 ]);
 
@@ -702,7 +739,7 @@ test('a failed identity GET retains the previous cache, but an empty value does 
 			->and(end($GLOBALS['dq_logs']))->toContain('identity field [ifName] is missing for index [2]');
 	}
 })->with([
-	'failed get' => [false, false],
+	'failed get'  => [false, false],
 	'empty value' => ['', true],
 ]);
 
