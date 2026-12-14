@@ -19,6 +19,7 @@ require $root . '/tests/Helpers/FixtureCoverage.php';
 require $root . '/tests/Helpers/SourceSlice.php';
 
 function cacti_log(string $message, mixed ...$details) : void {
+	$GLOBALS['logs'][] = $message;
 }
 
 function cacti_log_safe_value(string $value) : string {
@@ -29,7 +30,7 @@ function stat(string $path) : array|false {
 	$stat = @\stat($path);
 
 	// Another device number makes the archive a different file system
-	if ($stat !== false && is_dir($path) && in_array($GLOBALS['case'], ['copied', 'stuck', 'full', 'unsynced', 'refused'], true)) {
+	if ($stat !== false && is_dir($path) && in_array($GLOBALS['case'], ['copied', 'stuck', 'full', 'unsynced', 'refused', 'vanished', 'emptied'], true)) {
 		$stat['dev']++;
 	}
 
@@ -49,6 +50,18 @@ function copy(string $from, string $to) : bool {
 	return \copy($from, $to) && $GLOBALS['case'] !== 'full';
 }
 
+function touch(string $path, int $time) : bool {
+	if ($GLOBALS['case'] === 'vanished') {
+		\unlink($path);
+	}
+
+	return \touch($path, $time);
+}
+
+function opendir(string $path) : mixed {
+	return $GLOBALS['case'] === 'unlisted' ? false : \opendir($path);
+}
+
 function fsync(mixed $handle) : bool {
 	return $GLOBALS['case'] !== 'unsynced';
 }
@@ -62,6 +75,10 @@ function fopen(string $path, string $mode) : mixed {
 }
 
 function rename(string $from, string $to) : bool {
+	if ($GLOBALS['case'] === 'emptied') {
+		file_put_contents($from, '');
+	}
+
 	if ($GLOBALS['case'] === 'taken') {
 		\unlink($from);
 	}
@@ -124,7 +141,7 @@ foreach (['rrdclean_archive_path', 'rrdclean_path_has_link', 'rrdclean_source_is
 \cacti_fixture_source_function($root . '/poller_maintenance.php', 'rrdfile_purge', __NAMESPACE__);
 $result = [];
 
-foreach (['taken', 'copied', 'stuck', 'name', 'link', 'folder', 'gone', 'full', 'unsynced', 'refused'] as $case) {
+foreach (['taken', 'copied', 'stuck', 'name', 'link', 'folder', 'gone', 'full', 'unsynced', 'refused', 'vanished', 'emptied'] as $case) {
 	$directory         = realpath(sys_get_temp_dir()) . '/cacti-archive-' . bin2hex(random_bytes(8));
 	$GLOBALS['case']   = $case;
 	$name              = $case === 'folder' ? 'sub/item.rrd' : 'item.rrd';
@@ -188,6 +205,13 @@ if (is_file($copy)) {
 	\unlink($copy);
 }
 rmdir($GLOBALS['archive']);
+
+// Only an archive directory that exists and cannot be listed is reported
+$GLOBALS['case'] = 'unlisted';
+$GLOBALS['logs'] = [];
+rrdclean_remove_old_copies(__DIR__, 0);
+rrdclean_remove_old_copies(__DIR__ . '/absent', 0);
+$result['unlisted'] = $GLOBALS['logs'];
 
 $GLOBALS['queued']  = '1';
 $GLOBALS['batches'] = $GLOBALS['purged'] = $GLOBALS['archived'] = $GLOBALS['poller_start'] = 0;

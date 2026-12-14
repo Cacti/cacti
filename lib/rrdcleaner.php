@@ -459,8 +459,8 @@ function rrdclean_archive_file(string $source, string $target, string $archive) 
 	$moved = $made !== false && rename($ready, $final);
 	clearstatcache();
 
-	// Keep one file when the original cannot be removed after the copy
-	if ($moved && $ready !== $source && !unlink($source)) {
+	// Remove the original only when the archive has all of its data. Keep one file when it cannot be removed.
+	if ($moved && $ready !== $source && (filesize($final) !== $before['size'] || !unlink($source))) {
 		$moved = false;
 	}
 
@@ -491,9 +491,14 @@ function rrdclean_archive_file(string $source, string $target, string $archive) 
  * @param int $before Remove copies whose last change is older than this time
  */
 function rrdclean_remove_old_copies(string $archive, int $before) : void {
-	$handle = is_dir($archive) ? opendir($archive) : false;
+	if (!is_dir($archive)) {
+		return;
+	}
+	$handle = @opendir($archive);
 
 	if ($handle === false) {
+		cacti_log('WARNING: RRDfile Maintenance cannot list the archive directory ' . json_encode($archive, JSON_INVALID_UTF8_SUBSTITUTE), true, 'MAINT');
+
 		return;
 	}
 
@@ -523,18 +528,20 @@ function rrdclean_copy_file(string $source, string $copy, array $before) : bool 
 	if ($handle === false || !fsync($handle) || !fclose($handle)) {
 		return false;
 	}
+
+	// A move keeps these, so the copy gets them where the system allows it.
+	// touch() creates a file that is gone, so the size is checked after it.
+	touch($copy, $before['mtime']);
+	@chmod($copy, $before['mode'] & 07777);
+	@chown($copy, $before['uid']);
+	@chgrp($copy, $before['gid']);
+
 	clearstatcache();
 	$after = stat($source);
 
 	if ($after === false || $after['mtime'] !== $before['mtime'] || $after['size'] !== $before['size'] || filesize($copy) !== $before['size']) {
 		return false;
 	}
-
-	// A move keeps these, so the copy gets them where the system allows it
-	touch($copy, $before['mtime']);
-	@chmod($copy, $before['mode'] & 07777);
-	@chown($copy, $before['uid']);
-	@chgrp($copy, $before['gid']);
 
 	return true;
 }
