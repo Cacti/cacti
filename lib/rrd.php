@@ -4587,14 +4587,12 @@ function rrdtool_function_set_font(string $type, string $no_legend, array $theme
 		$font = cacti_escapeshellarg($font);
 	}
 
-	if ($type == 'title') {
-		if (!empty($no_legend)) {
-			$size *= .70;
-		} elseif (($size <= 4) || !is_numeric($size)) {
-			$size = 12;
-		}
-	} elseif (($size <= 4) || !is_numeric($size)) {
-		$size = 8;
+	if (!is_numeric($size) || $size <= 4) {
+		$size = ($type == 'title') ? 12 : 8;
+	}
+
+	if ($type == 'title' && !empty($no_legend)) {
+		$size *= .70;
 	}
 
 	return '--font ' . cacti_strtoupper($type) . ':' . floatval($size) . ':' . $font . RRD_NL;
