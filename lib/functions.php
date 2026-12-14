@@ -5253,9 +5253,9 @@ function draw_navigation_text($type = 'url') {
 		if ($tree_title != '') {
 			$current_nav .= "<li><a id='nav_title' href='#'>" . html_escape($tree_title) . '</a></li>';
 		}
-	} elseif ($current_page == 'link.php' && preg_match('#link.php\?id=(\d+)#', $_SERVER['REQUEST_URI'], $matches) &&
-		cacti_sizeof($externalLinks = db_fetch_row_prepared('SELECT title, style FROM external_links WHERE id = ?', array($matches[1])))) {
-		/* only the External Link page itself is named after its link */
+	} elseif ($current_page == 'link.php' && isset_request_var('id') &&
+		cacti_sizeof($externalLinks = db_fetch_row_prepared('SELECT title, style FROM external_links WHERE id = ?', array(get_filter_request_var('id'))))) {
+		/* only the External Link page itself is named after its link, the one link.php shows */
 		$link_title = $externalLinks['title'];
 		$style      = $externalLinks['style'];
 

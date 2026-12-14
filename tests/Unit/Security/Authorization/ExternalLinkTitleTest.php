@@ -47,3 +47,14 @@ test('a missing External Link raises no warning', function () {
 	expect($title['warnings'])->toBe(0)
 		->and($title['text'])->toBe('External Link ');
 });
+
+test('the title names the link that link.php shows, not one written earlier in the address', function () {
+	expect(external_link_title('link.php', '/cacti/link.php?id=2&id=3')['text'])->toBe('External Link Ops &lt;Console&gt;');
+});
+
+test('an id inside another parameter does not name the External Link page', function () {
+	$title = external_link_title('link.php', '/cacti/link.php?x=link.php?id=2');
+
+	expect($title['text'])->toBe('External Link ')
+		->and($title['queries'])->toBe(0);
+});

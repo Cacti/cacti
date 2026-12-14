@@ -104,6 +104,9 @@ function link_title($page, $uri, $type) {
 	$GLOBALS['link_probe']['queries'] = 0;
 	$_SERVER['REQUEST_URI']           = $uri;
 
+	/* the request holds what PHP parses from the address, the last of a repeated id wins */
+	parse_str((string) parse_url($uri, PHP_URL_QUERY), $GLOBALS['link_probe']['request']);
+
 	return draw_navigation_text($type);
 }
 
