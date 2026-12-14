@@ -264,7 +264,7 @@ test('series take the sixteen palette colours before starting again at s1', func
 		->and($lines)->toContain('ccStackChip--s16"></span>S16');
 });
 
-test('the stylesheet colours all sixteen series tokens, and Emerald sets sixteen distinct colours', function () {
+test('the stylesheet colours all sixteen series tokens, far enough apart to tell and visible on their card', function () {
 	$root = dirname(__DIR__, 3);
 	$css  = (string) file_get_contents($root . '/include/css/card-widgets.css');
 
@@ -275,8 +275,59 @@ test('the stylesheet colours all sixteen series tokens, and Emerald sets sixteen
 		}
 	}
 
-	preg_match_all('/--cc-series-(\d+):\s*(#[0-9a-f]{6});/i', (string) file_get_contents($root . '/include/themes/emerald/main.css'), $match);
+	preg_match_all('/--cc-series-(\d+):\s*(#[0-9a-f]{6});/i', (string) file_get_contents($root . '/include/themes/emerald/main.css'), $emerald);
+	preg_match_all('/\.ccSparkLine--s(\d+) \{ stroke: var\(--cc-series-\d+, (#[0-9a-f]{6})\); \}/i', $css, $fallback);
 
-	expect(array_map('intval', $match[1]))->toBe(range(1, 16))
-		->and(array_unique(array_map('strtolower', $match[2])))->toHaveCount(16);
+	expect(array_map('intval', $emerald[1]))->toBe(range(1, 16))
+		->and(array_map('intval', $fallback[1]))->toBe(range(1, 16));
+
+	// WCAG relative luminance, and the CIE76 distance between two sRGB colours
+	$linear = function (string $hex): array {
+		return array_map(function ($channel) {
+			$channel = hexdec($channel) / 255;
+
+			return $channel <= 0.04045 ? $channel / 12.92 : (($channel + 0.055) / 1.055) ** 2.4;
+		}, str_split(ltrim($hex, '#'), 2));
+	};
+
+	$luminance = fn (string $hex): float => array_sum(array_map(fn ($c, $w) => $c * $w, $linear($hex), [0.2126, 0.7152, 0.0722]));
+	$contrast  = fn (string $a, string $b): float => (max($luminance($a), $luminance($b)) + 0.05) / (min($luminance($a), $luminance($b)) + 0.05);
+
+	$lab = function (string $hex) use ($linear): array {
+		[$r, $g, $b] = $linear($hex);
+
+		$f = fn ($t) => $t > 0.008856 ? $t ** (1 / 3) : 7.787 * $t + 16 / 116;
+		$x = $f((0.4124 * $r + 0.3576 * $g + 0.1805 * $b) / 0.95047);
+		$y = $f(0.2126 * $r + 0.7152 * $g + 0.0722 * $b);
+		$z = $f((0.0193 * $r + 0.1192 * $g + 0.9505 * $b) / 1.08883);
+
+		return [116 * $y - 16, 500 * ($x - $y), 200 * ($y - $z)];
+	};
+
+	$closest = function (array $palette) use ($lab): float {
+		$min = INF;
+
+		foreach ($palette as $i => $a) {
+			foreach (array_slice($palette, $i + 1) as $b) {
+				$min = min($min, sqrt(array_sum(array_map(fn ($p, $q) => ($p - $q) ** 2, $lab($a), $lab($b)))));
+			}
+		}
+
+		return $min;
+	};
+
+	// Emerald's old series 1 and 3 were under 20 apart and could not be told apart in a donut.
+	expect($closest($emerald[2]))->toBeGreaterThan(25)
+		->and($closest($fallback[2]))->toBeGreaterThan(25)
+		->and($emerald[2][2])->not->toBe('#b1e356');
+
+	// The added colours stay visible on the default light card and on Emerald's dark card.
+	foreach (array_slice($fallback[2], 6) as $colour) {
+		expect($contrast($colour, '#f6f7f7'))->toBeGreaterThanOrEqual(3.0, $colour . ' on the light card')
+			->and($contrast($colour, '#15241c'))->toBeGreaterThanOrEqual(3.0, $colour . ' on the Emerald card');
+	}
+
+	foreach (array_slice($emerald[2], 6) as $colour) {
+		expect($contrast($colour, '#15241c'))->toBeGreaterThanOrEqual(4.5, $colour . ' on the Emerald card');
+	}
 });

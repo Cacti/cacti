@@ -381,6 +381,7 @@ Cacti CHANGELOG
 -issue#9593: Use the configured PHP binary for imported Unix Ping scripts and expose interface speed fields as graph outputs
 -issue#9595: Remove the suggested values of a Data Query's Graph Templates when the Data Query is deleted
 -issue#9596: Bind the window resize handler once instead of on every ajax page load
+-issue#9630: Rotate card series through sixteen colours, separate Emerald's series 1 and 3, and keep Emerald's sort arrows clear of right-aligned column titles
 -issue: Apply a changed graph timeshift on the first shift click instead of the next one
 -issue: Bind the Data Query suggested value Add buttons after the page loads so they also work after a full page load
 -issue: Close the script tag on the Permission Denied page so its page script runs
@@ -417,7 +418,6 @@ Cacti CHANGELOG
 -issue: Validate Data Source Profile step, heartbeat and X-Files Factor values
 -issue: Validate LDAP domain numeric fields before saving the domain
 -issue: Validate request values several pages read without input validation
--issue#9630: Rotate card series through sixteen colours, separate Emerald's series 1 and 3, and keep Emerald's sort arrows clear of right-aligned column titles
 -feature#7246: It should be possible to change the Device of a Graph if both Devices include the Data Query
 -feature#7364: Allow Users to Choose to Hide Graph Template on Site Trees
 -feature#7388: Allow admin to pass CSV file to change device script for bulk changes
