@@ -362,12 +362,40 @@ function form_save() {
 
 			if ($poller_id) {
 				raise_message(1);
+
+				poller_push_row_to_remote($poller_id);
 			} else {
 				raise_message(2);
 			}
 		}
 
 		header('Location: pollers.php?header=false&action=edit&id=' . (empty($poller_id) ? get_nfilter_request_var('id') : $poller_id));
+	}
+}
+
+/**
+ * Send a saved Remote Data Collector's row to its own database.  Each of its
+ * database connections takes the session time zone from the poller row of the
+ * database it opens, so until the next sync a changed time zone would shift
+ * every timestamp it copies to the main database.
+ *
+ * @param int $poller_id The Data Collector id.
+ *
+ * @return void No value is returned.
+ */
+function poller_push_row_to_remote($poller_id) {
+	global $config;
+
+	if ($config['poller_id'] != 1 || $poller_id <= 1 || !remote_poller_up($poller_id)) {
+		return;
+	}
+
+	$rcnn_id = poller_connect_to_remote($poller_id);
+
+	if ($rcnn_id !== false) {
+		$data = db_fetch_assoc_prepared('SELECT * FROM poller WHERE id = ?', array($poller_id));
+
+		replicate_table_to_poller($rcnn_id, $data, 'poller');
 	}
 }
 
