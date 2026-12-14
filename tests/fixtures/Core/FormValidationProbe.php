@@ -325,6 +325,55 @@ try {
 			\FormProbe\form_actions();
 
 			break;
+		case 'host_template':
+			function get_hash_host_template($id) {
+				return 'hash';
+			}
+
+			function sanitize_unserialize_selected_items($items) {
+				return array('30');
+			}
+
+			function cacti_count($value) {
+				return cacti_sizeof($value);
+			}
+
+			$GLOBALS['device_classes'] = array('linux' => 'Linux Related', 'unassigned' => 'Unassigned');
+
+			$pdo->exec('CREATE TABLE graph_templates (id INTEGER)');
+			$pdo->exec('CREATE TABLE snmp_query (id INTEGER)');
+			$pdo->exec('CREATE TABLE host (id INTEGER, host_template_id INTEGER, status INTEGER)');
+			$pdo->exec('INSERT INTO graph_templates VALUES (4)');
+			$pdo->exec('INSERT INTO snmp_query VALUES (6)');
+			$pdo->exec('INSERT INTO host VALUES (1, 30, 3), (2, 30, 0), (3, 30, 1), (4, 31, 0)');
+
+			probe_load('host_templates.php', array('form_save', 'form_actions', 'template_item_add_gt', 'template_item_add_dq'));
+
+			$runs = array(
+				'class_bogus'  => array('form_save', array('save_component_template' => '1', 'id' => '30', 'name' => 'probe', 'class' => 'r3o_bogus<b>x</b>')),
+				'class_linux'  => array('form_save', array('save_component_template' => '1', 'id' => '30', 'name' => 'probe', 'class' => 'linux')),
+				'gt_empty'     => array('template_item_add_gt', array('host_template_id' => '30', 'graph_template_id' => '')),
+				'gt_missing'   => array('template_item_add_gt', array('host_template_id' => '30', 'graph_template_id' => '99')),
+				'gt_valid'     => array('template_item_add_gt', array('host_template_id' => '30', 'graph_template_id' => '4')),
+				'dq_empty'     => array('template_item_add_dq', array('host_template_id' => '30', 'snmp_query_id' => '')),
+				'dq_valid'     => array('template_item_add_dq', array('host_template_id' => '30', 'snmp_query_id' => '6')),
+			);
+
+			foreach ($runs as $name => $run) {
+				probe_request($run[1]);
+				$GLOBALS['probe']['messages'] = $GLOBALS['probe']['saves'] = $GLOBALS['probe']['executes'] = array();
+
+				call_user_func('FormProbe\\' . $run[0]);
+
+				$GLOBALS['probe']['out'][$name] = array(
+					'messages' => $GLOBALS['probe']['messages'],
+					'saves'    => array_column($GLOBALS['probe']['saves'], 'save'),
+					'executes' => cacti_sizeof($GLOBALS['probe']['executes']),
+					'errors'   => array_keys($_SESSION['sess_error_fields'] ?? array()),
+				);
+			}
+
+			break;
 		case 'tree_rename':
 			function api_tree_sort_branch(...$args) {
 			}

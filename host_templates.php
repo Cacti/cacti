@@ -110,6 +110,8 @@ switch (get_request_var('action')) {
  */
 
 function form_save() {
+	global $device_classes;
+
 	csrf_require_post();
 
 	/* ================= input validation ================= */
@@ -123,7 +125,9 @@ function form_save() {
 		$save['id']    = get_nfilter_request_var('id');
 		$save['hash']  = get_hash_host_template(get_nfilter_request_var('id'));
 		$save['name']  = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
-		$save['class'] = form_input_validate(get_nfilter_request_var('class'), 'class', '', false, 3);
+		/* only a known class can be shown and edited again */
+		$class         = get_nfilter_request_var('class');
+		$save['class'] = form_input_validate(isset($device_classes[$class]) ? $class : '', 'class', '', false, 3);
 
 		if (!is_error_message()) {
 			$host_template_id = sql_save($save, 'host_template');
@@ -155,6 +159,13 @@ function template_item_add_dq() {
 	get_filter_request_var('snmp_query_id');
 	/* ==================================================== */
 
+	/* an empty dropdown posts no data query, which must not become a phantom id 0 */
+	if (!db_fetch_cell_prepared('SELECT id FROM snmp_query WHERE id = ?', array(get_request_var('snmp_query_id')))) {
+		raise_message('host_template_no_dq', __('Select a Data Query to add.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
+
 	db_execute_prepared('REPLACE INTO host_template_snmp_query
 		(host_template_id, snmp_query_id)
 		VALUES (?, ?)',
@@ -173,6 +184,13 @@ function template_item_add_gt() {
 	get_filter_request_var('host_template_id');
 	get_filter_request_var('graph_template_id');
 	/* ==================================================== */
+
+	/* an empty dropdown posts no graph template, which must not become a phantom id 0 */
+	if (!db_fetch_cell_prepared('SELECT id FROM graph_templates WHERE id = ?', array(get_request_var('graph_template_id')))) {
+		raise_message('host_template_no_gt', __('Select a Graph Template to add.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
 
 	db_execute_prepared('REPLACE INTO host_template_graph
 		(host_template_id, graph_template_id)
@@ -1036,7 +1054,7 @@ function template() {
 			form_alternate_row('line' . $template['id'], true, $disabled);
 			form_selectable_cell(filter_value($template['name'], get_request_var('filter'), 'host_templates.php?action=edit&id=' . $template['id']), $template['id']);
 
-			if ($template['class'] != '') {
+			if (isset($device_classes[$template['class']])) {
 				form_selectable_cell($device_classes[$template['class']], $template['id']);
 			} else {
 				form_selectable_cell(__('Unassigned'), $template['id']);

@@ -2118,7 +2118,7 @@ function xml_to_data_source_profile($hash, &$xml_array, &$hash_cache, $import_as
  * @return mixed The result of the operation, or false on failure.
  */
 function xml_to_host_template($hash, &$xml_array, &$hash_cache, &$host_template_data, $class = '') {
-	global $fields_host_template_edit, $preview_only, $import_debug_info;
+	global $fields_host_template_edit, $preview_only, $import_debug_info, $device_classes;
 
 	/* track changes */
 	$status = 0;
@@ -2156,6 +2156,11 @@ function xml_to_host_template($hash, &$xml_array, &$hash_cache, &$host_template_
 				$save[$field_name] = xml_character_decode($xml_array[$field_name]);
 			}
 		}
+	}
+
+	/* a class Cacti does not know cannot be shown or edited, so it becomes unassigned */
+	if (isset($save['class']) && is_array($device_classes) && !isset($device_classes[$save['class']])) {
+		$save['class'] = 'unassigned';
 	}
 
 	/* check for status changes */

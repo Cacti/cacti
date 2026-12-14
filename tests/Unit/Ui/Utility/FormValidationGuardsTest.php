@@ -62,6 +62,25 @@ test('a tree rule whose tree was deleted shows no tree instead of the first one'
 		->and($res['out']['present'])->toBeNull();
 });
 
+test('a device template keeps a known class and adds only existing graph templates and data queries', function () {
+	$res = form_validation_probe('host_template');
+	$out = $res['out'];
+
+	expect($out['class_bogus']['errors'])->toBe(['class'])
+		->and($out['class_bogus']['saves'])->toBe([])
+		->and($out['class_linux']['saves'][0]['class'])->toBe('linux');
+
+	foreach (['gt_empty' => 'host_template_no_gt', 'gt_missing' => 'host_template_no_gt', 'dq_empty' => 'host_template_no_dq'] as $case => $message) {
+		expect($out[$case]['messages'])->toBe([$message], $case)
+			->and($out[$case]['executes'])->toBe(0, $case);
+	}
+
+	expect($out['gt_valid']['messages'])->toBe([41])
+		->and($out['gt_valid']['executes'])->toBe(1)
+		->and($out['dq_valid']['messages'])->toBe([41])
+		->and($out['dq_valid']['executes'])->toBe(1);
+});
+
 test('changing the sort type of a tree sorts the whole tree from its root level', function () {
 	$res = form_validation_probe('tree_save:sort');
 

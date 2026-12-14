@@ -54,6 +54,25 @@ test('a template import that succeeds is reported as succeeded', function () {
 		->and($verdict['headers'])->toBe(array('Location: templates_import.php'));
 });
 
+test('a device template with a class Cacti does not know is imported as unassigned', function (string $class, string $expected) {
+	$verdict = cacti_import_export_probe(array(
+		'slice'     => array(array('lib/import.php', 'xml_to_host_template'), array('lib/import.php', 'xml_character_decode')),
+		'globals'   => array('preview_only' => true, 'fields_host_template_edit' => array('name' => array(), 'class' => array()),
+			'device_classes' => array('linux' => 'Linux Related', 'unassigned' => 'Unassigned')),
+		'schema'    => array('CREATE TABLE host_template (id INTEGER PRIMARY KEY, hash TEXT, name TEXT, class TEXT)'),
+		'call'      => 'xml_to_host_template',
+		'arguments' => array(str_repeat('b', 32), array('name' => 'probe', 'class' => $class), array(), array()),
+	));
+
+	$compared = array_values(array_filter($verdict['calls'], fn ($call) => $call[0] == 'compare_data'));
+
+	expect($verdict['error'])->toBeNull()
+		->and($compared[0][1][0]['class'])->toBe($expected);
+})->with(array(
+	'unknown' => array('monitoring', 'unassigned'),
+	'known'   => array('linux', 'linux'),
+));
+
 test('the preview keeps the dependencies of each template for the Dependencies column', function () {
 	$dep = 'hash_050103' . str_repeat('d', 32);
 
