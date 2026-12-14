@@ -94,6 +94,7 @@ function input_validate_input_number($value) {
 }
 
 function reset_user_perms($user_id) {
+	$GLOBALS['expiry_resets'][] = $user_id;
 }
 
 function __($text) {
@@ -135,6 +136,10 @@ function seed(array $accounts) {
 	$db->exec('CREATE TABLE user_auth_group_realm (group_id INTEGER, realm_id INTEGER)');
 	$db->exec('CREATE TABLE user_domains (domain_id INTEGER PRIMARY KEY, user_id INTEGER)');
 
+	foreach (array('user_auth_cache', 'user_auth_row_cache', 'sessions') as $table) {
+		$db->exec("CREATE TABLE $table (user_id INTEGER, token TEXT)");
+	}
+
 	foreach ($accounts as $id => $account) {
 		$db->prepare('INSERT INTO user_auth (id, username, password, realm, enabled, lastlogin) VALUES (?, ?, ?, 0, ?, ?)')
 			->execute(array($id, $account[0], 'secret-' . $account[0], $account[2] ?? 'on', $account[1]));
@@ -142,6 +147,7 @@ function seed(array $accounts) {
 
 	$GLOBALS['expiry_db']       = $db;
 	$GLOBALS['expiry_logs']     = array();
+	$GLOBALS['expiry_resets']   = array();
 	$GLOBALS['expiry_settings'] = array('secpass_expireaccount' => '90', 'secpass_expirepass' => '0', 'admin_user' => '1', 'guest_user' => '0', 'user_template' => '0');
 	unset($GLOBALS['expiry_plugin_template'], $GLOBALS['expiry_after_read']);
 
@@ -247,6 +253,50 @@ test('an account that signs in while the policy runs stays enabled', function ()
 
 	expect(secpass_expire_inactive_accounts(90, $this->now))->toBe(array())
 		->and(enabled(array(8)))->toBe(array(8 => 'on'));
+});
+
+function revocable_rows($user_id) {
+	$rows = array();
+
+	foreach (array('user_auth_cache', 'user_auth_row_cache', 'sessions') as $table) {
+		$rows[$table] = (int) db_fetch_cell_prepared("SELECT COUNT(*) FROM $table WHERE user_id = ?", array($user_id));
+	}
+
+	return $rows;
+}
+
+function seed_session($user_id) {
+	foreach (array('user_auth_cache', 'user_auth_row_cache', 'sessions') as $table) {
+		db()->prepare("INSERT INTO $table (user_id, token) VALUES (?, 'token')")->execute(array($user_id));
+	}
+}
+
+test('an expired account loses its remember-me tokens and open sessions', function () {
+	seed(array(
+		8 => array('operator', $this->idle),
+		9 => array('recent', $this->now - DAY),
+	));
+	seed_session(8);
+	seed_session(9);
+
+	expect(secpass_expire_inactive_accounts(90, $this->now))->toBe(array(8))
+		->and(revocable_rows(8))->toBe(array('user_auth_cache' => 0, 'user_auth_row_cache' => 0, 'sessions' => 0))
+		->and(revocable_rows(9))->toBe(array('user_auth_cache' => 1, 'user_auth_row_cache' => 1, 'sessions' => 1))
+		->and($GLOBALS['expiry_resets'])->toBe(array(8));
+});
+
+test('an account that signs in while the policy runs keeps its session', function () {
+	seed(array(8 => array('operator', $this->idle)));
+	seed_session(8);
+
+	$now = $this->now;
+	$GLOBALS['expiry_after_read'] = function () use ($now) {
+		db()->exec("UPDATE user_auth SET lastlogin = $now WHERE id = 8");
+	};
+
+	expect(secpass_expire_inactive_accounts(90, $this->now))->toBe(array())
+		->and(revocable_rows(8))->toBe(array('user_auth_cache' => 1, 'user_auth_row_cache' => 1, 'sessions' => 1))
+		->and($GLOBALS['expiry_resets'])->toBe(array());
 });
 
 test('poller maintenance gives a never signed in account a full period and disables idle ones', function () {

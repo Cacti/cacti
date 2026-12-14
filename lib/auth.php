@@ -416,6 +416,13 @@ function secpass_expire_inactive_accounts($days, $now, $user_id = 0) {
 		if (db_affected_rows() > 0) {
 			$disabled[] = $id;
 
+			// Revoke remember-me tokens and open sessions as user_disable() does
+			db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', array($id));
+			db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', array($id));
+			db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', array($id));
+
+			reset_user_perms($id);
+
 			cacti_log(sprintf('NOTE: User %s disabled for inactivity after %d days without signing in', $candidate['username'], floor(($now - $candidate['lastlogin']) / 86400)), false, 'AUTH');
 		}
 	}
