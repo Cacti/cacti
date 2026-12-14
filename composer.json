@@ -125,6 +125,7 @@
     "prefer-stable": true,
     "autoload": {
         "psr-4": {
+            "Cacti\\Logging\\": "lib/Logging/",
             "Cacti\\Console\\": "lib/Console/",
             "Cacti\\Auth\\": "lib/Auth/",
             "Cacti\\RateLimiter\\": "lib/RateLimiter/"
