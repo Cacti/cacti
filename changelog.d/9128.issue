@@ -1,0 +1,1 @@
+Escape stored settings in login provider descriptions and graph wrappers, fix the eactionid default in confirmation forms, and print cacti_log output only under the CLI

@@ -133,7 +133,8 @@ if (cacti_sizeof($parms)) {
 
 	if ($info_only) {
 		if ($filename != '' && is_readable($filename) && file_exists($filename) && !is_dir($filename)) {
-			$result = import_package($filename, $profile_id, $remove_orphans, $replace_svalues, $preview_only, $info_only);
+			// The Data Source Profile is not used to read the Package information.
+			$result = import_package($filename, preview: $preview_only, info_only: true);
 
 			if ($result !== false && cacti_sizeof($result)) {
 				print json_encode($result);
@@ -207,8 +208,6 @@ if (cacti_sizeof($parms)) {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -217,8 +216,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

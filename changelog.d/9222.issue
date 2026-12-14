@@ -1,0 +1,1 @@
+Show a message instead of PHP warnings and a TypeError when the Aggregate Template editor is opened for an unknown id

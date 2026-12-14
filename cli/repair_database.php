@@ -29,80 +29,25 @@ require_once(CACTI_PATH_LIBRARY . '/utility.php');
 include_once(CACTI_PATH_LIBRARY . '/data_query.php');
 
 // process calling arguments
-$parms = $_SERVER['argv'];
-array_shift($parms);
+require_once(CACTI_PATH_LIBRARY . '/cli_flags.php');
 
 global $total_errors, $total_repairs, $repaired_hosts;
 global $local, $debug, $force, $rtables, $form, $dynamic, $base_tables;
 
-$debug   = false;
-$form    = '';
-$force   = false;
-$rtables = false;
-$dynamic = false;
-$local   = false;
+$flags = cacti_cli_flags(array_slice($_SERVER['argv'], 1),
+	['--local', '--tables', '--force', '--dynamic', '-form', '--form'],
+	display_help(...), display_version(...));
+
+$debug   = isset($flags['--debug']);
+$form    = isset($flags['-form']) || isset($flags['--form']) ? ' USE_FRM' : '';
+$force   = isset($flags['--force']);
+$rtables = isset($flags['--tables']);
+$dynamic = isset($flags['--dynamic']);
+$local   = isset($flags['--local']);
 
 $total_errors   = 0;
 $total_repairs  = 0;
 $repaired_hosts = [];
-
-if (cacti_sizeof($parms)) {
-	foreach ($parms as $parameter) {
-		if (str_contains($parameter, '=')) {
-			[$arg, $value] = explode('=', $parameter, 2);
-		} else {
-			$arg   = $parameter;
-			$value = '';
-		}
-
-		switch ($arg) {
-			case '-d':
-			case '--debug':
-				$debug = true;
-
-				break;
-			case '--tables':
-				$rtables = true;
-
-				break;
-			case '--force':
-				$force = true;
-
-				break;
-			case '--dynamic':
-				$dynamic = true;
-
-				break;
-			case '--local':
-				$local = true;
-
-				break;
-			case '-form':
-			case '--form':
-				$form = ' USE_FRM';
-
-				break;
-			case '--version':
-			case '-V':
-			case '-v':
-				display_version();
-
-				exit(0);
-			case '--help':
-			case '-H':
-			case '-h':
-				display_help();
-
-				exit(0);
-
-			default:
-				print 'ERROR: Invalid Parameter ' . $parameter . PHP_EOL . PHP_EOL;
-				display_help();
-
-				exit(1);
-		}
-	}
-}
 
 $base_tables = get_cacti_base_tables();
 
@@ -171,12 +116,30 @@ function table_structural_repair() : void {
 		db_execute('UNLOCK TABLES');
 
 		if (cacti_sizeof($base_tables)) {
+			// Base tables are names from cacti.sql. Read the effective row format
+			// once, after selecting the collector's database.
+			$metadata = [];
+
+			if ($dynamic) {
+				$rows = db_fetch_assoc('SELECT TABLE_NAME, ENGINE, ROW_FORMAT
+					FROM information_schema.TABLES
+					WHERE TABLE_SCHEMA = DATABASE()');
+
+				if (!is_array($rows)) {
+					print 'WARNING: Unable to read table metadata. Skipping row format changes.' . PHP_EOL;
+				} else {
+					$metadata = array_column($rows, null, 'TABLE_NAME');
+				}
+			}
+
 			foreach ($base_tables as $table) {
 				printf("Repairing table '%s'", $table);
 				$status = db_execute("REPAIR TABLE $table QUICK" . $form);
 				printf(($status == 0 ? ' Failed' : ' Successful') . PHP_EOL);
 
-				if ($dynamic && stripos($table['CREATE_OPTIONS'], 'dynamic') === false && $table['ENGINE'] != 'MEMORY') {
+				if (isset($metadata[$table]['ENGINE'], $metadata[$table]['ROW_FORMAT'])
+					&& strcasecmp($metadata[$table]['ENGINE'], 'MEMORY') !== 0
+					&& strcasecmp($metadata[$table]['ROW_FORMAT'], 'Dynamic') !== 0) {
 					printf("Changing table row format to Dynamic '%s'", $table);
 					$status = db_execute("ALTER TABLE $table ROW_FORMAT=DYNAMIC");
 					print ($status == 0 ? ' Failed' : ' Successful') . PHP_EOL;
@@ -1319,8 +1282,6 @@ function snmp_index_repairs() : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -1329,8 +1290,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

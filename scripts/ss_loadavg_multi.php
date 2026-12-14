@@ -100,8 +100,6 @@ function ss_loadavg_multi_split(string $loadavg) : ?array {
 
 /**
  * @param array<int,string> $averages The 1, 5 and 15 minute averages.
- *
- * @return string
  */
 function ss_loadavg_multi_format(array $averages) : string {
 	return '1min:' . $averages[0] . ' 5min:' . $averages[1] . ' 10min:' . $averages[2];

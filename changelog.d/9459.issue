@@ -1,0 +1,1 @@
+Skip a Data Source in the realtime poller when its RRD create command cannot be built

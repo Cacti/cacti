@@ -90,7 +90,7 @@ class MibParser extends MibCache {
 				if ($text[$i] == '"') {
 					$in_quote = false;
 
-					if ($token != '') {
+					if ($token !== '') {
 						// strip whitespaces from the end of the beginning of every object description row
 						$lines = preg_split('/\r\n|\r|\n/', $token) ?: [];
 						$token = '';
@@ -113,7 +113,7 @@ class MibParser extends MibCache {
 				switch($text[$i]) {
 					case ':':
 						if ($text[$i + 1] == ':' && $text[$i + 2] == '=') {
-							if ($token != '') {
+							if ($token !== '') {
 								$tokens[] = $token;
 								$token    = '';
 							}
@@ -127,7 +127,7 @@ class MibParser extends MibCache {
 						break;
 					case '.':
 						if ($text[$i + 1] == '.') {
-							if ($token != '') {
+							if ($token !== '') {
 								$tokens[] = $token;
 								$token    = '';
 							}
@@ -146,7 +146,7 @@ class MibParser extends MibCache {
 					case '(':
 					case ')':
 					case '|':
-						if ($token != '') {
+						if ($token !== '') {
 							$tokens[] = $token;
 							$token    = '';
 						}
@@ -158,7 +158,7 @@ class MibParser extends MibCache {
 					case "\t":
 					case "\n":
 					case "\r":
-						if ($token != '') {
+						if ($token !== '') {
 							$tokens[] = $token;
 							$token    = '';
 						}
@@ -182,7 +182,7 @@ class MibParser extends MibCache {
 			}
 		}
 
-		if ($token != '') {
+		if ($token !== '') {
 			$tokens[] = $token;
 		}
 
@@ -277,18 +277,6 @@ class MibParser extends MibCache {
 			case 'TimeInterval':
 			case 'Unsigned32':
 			case 'DisplayString':
-				$index++;
-				$ret = $tokens[$index];
-
-				if ($tokens[$index + 1] == '{') {
-					$index++;
-					$ret = [$ret=>MibParser::parse_bracket_token($tokens, $index, '{', '}')];
-				} elseif ($tokens[$index + 1] == '(') {
-					$index++;
-					$ret = [$ret=>MibParser::parse_bracket_token($tokens, $index, '(', ')')];
-				}
-
-				break;
 			default:
 				$index++;
 				$ret = $tokens[$index];
@@ -476,7 +464,7 @@ class MibParser extends MibCache {
 
 					$this->oids[$object['NAME']] = [
 						'oid'         => $oid,
-						'max-access'  => (isset($object['MAX-ACCESS']) ? $object['MAX-ACCESS'] : 'not-accessible'),
+						'max-access'  => ($object['MAX-ACCESS'] ?? 'not-accessible'),
 						'syntax'      => $syntax,
 						'otype'       => $otype,
 						'kind'        => $kind,

@@ -603,16 +603,11 @@ class SharedCache {
 	}
 
 	private static function makeBackend(string $id, string $dir, string $os): ?CacheBackend {
-		switch ($id) {
-			case 'opcache':
-			case 'file':
-				return new FileBackend($dir);
-			case 'shmop':
-				return new ShmopBackend($dir, $os);
-			case 'static':
-				return new StaticBackend();
-			default:
-				return null;
-		}
+		return match ($id) {
+			'opcache', 'file' => new FileBackend($dir),
+			'shmop'           => new ShmopBackend($dir, $os),
+			'static'          => new StaticBackend(),
+			default           => null,
+		};
 	}
 }

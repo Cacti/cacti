@@ -32,7 +32,7 @@ if (!isset($called_by_script_server)) {
 
 	array_shift($_SERVER['argv']);
 
-	print call_user_func_array('ss_fping', $_SERVER['argv']);
+	print call_user_func_array(ss_fping(...), $_SERVER['argv']);
 } else {
 	include_once(__DIR__ . '/../lib/snmp.php');
 	include_once(__DIR__ . '/../lib/ping.php');
@@ -40,6 +40,9 @@ if (!isset($called_by_script_server)) {
 
 function ss_fping(string $hostname = '', int $ping_sweeps = 6, string $ping_type = 'ICMP', int $port = 80) : string {
 	global $called_by_script_server;
+
+	// the sweep count comes from the data source, keep it to a sane range
+	$ping_sweeps = max(1, min($ping_sweeps, 100));
 
 	// record start time
 	$ss_fping_start = microtime(true);
@@ -70,10 +73,6 @@ function ss_fping(string $hostname = '', int $ping_sweeps = 6, string $ping_type
 	}
 
 	switch (cacti_strtoupper($ping_type)) {
-		case 'ICMP':
-			$method = PING_ICMP;
-
-			break;
 		case 'TCP':
 			$method = PING_TCP;
 
@@ -82,11 +81,20 @@ function ss_fping(string $hostname = '', int $ping_sweeps = 6, string $ping_type
 			$method = PING_UDP;
 
 			break;
+		case 'ICMP':
 		default:
 			$method = PING_ICMP;
 
 			break;
 	}
+
+	/**
+	 * By default a lost probe adds its elapsed time to the time samples, as it
+	 * always has.  With the setting on, a lost probe only counts toward loss
+	 * and the times describe answered probes alone, as the IPPM delay metrics
+	 * (RFC 2681, RFC 6703) define them.
+	 */
+	$exclude_lost = read_config_option('ping_rtt_exclude_lost') == 'on';
 
 	$i = 0;
 
@@ -99,8 +107,10 @@ function ss_fping(string $hostname = '', int $ping_sweeps = 6, string $ping_type
 			// Error response
 			$failed_results++;
 
-			$time[$i]    = $end - $start;
-			$total_time += $end - $start;
+			if (!$exclude_lost) {
+				$time[$i]    = $end - $start;
+				$total_time += $end - $start;
+			}
 		} elseif (is_numeric($ping->ping_status)) {
 			$time[$i]    = $ping->ping_status;
 			$total_time += $ping->ping_status;
@@ -133,7 +143,7 @@ function ss_fping(string $hostname = '', int $ping_sweeps = 6, string $ping_type
 		}
 	}
 
-	if ($failed_results == $ping_sweeps) {
+	if ($failed_results === $ping_sweeps) {
 		return 'min:U avg:U max:U dev:U loss:100.00';
 	} else {
 		$loss = ($failed_results / $ping_sweeps) * 100;

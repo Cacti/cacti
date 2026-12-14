@@ -191,11 +191,13 @@ if (cacti_sizeof($parms)) {
 				$dryrun = true;
 
 				break;
+			case '-v':
 			case '-V':
 			case '--version':
 				display_version();
 
 				exit(0);
+			case '-h':
 			case '-H':
 			case '--help':
 				display_help();
@@ -392,12 +394,6 @@ memoryUsage();
  * script will search the flattenedXML or SQLite table for the closest
  * match and save that into the final array, that will then be written
  * back out to an XML file and re-loaded into an RRDfile.
- *
- * @param array $new_rrd
- * @param array $old_flat
- * @param array $old_dsnames
- *
- * @return void
  */
 function spliceRRDs(array &$new_rrd, array &$old_flat, array &$old_dsnames) : void {
 	if (cacti_sizeof($new_rrd) && cacti_sizeof($old_flat)) {
@@ -457,11 +453,6 @@ function spliceRRDs(array &$new_rrd, array &$old_flat, array &$old_dsnames) : vo
  * The flattened array is sorted by timestamp in reverse order.
  * If the SQLite table is available, this function will prefer
  * that table over traversing the array.
- *
- * @param array  $old_flat
- * @param int    $dsnum
- * @param string $cf
- * @param int    $time
  *
  * @return string - The value from the old RRDfile
  */
@@ -614,8 +605,6 @@ function recreateXML(array $new_rrd) : string {
 
 /**
  * memoryUsage - Report the peak memory usage of the php script
- *
- * @return void
  */
 function memoryUsage() : void {
 	global $time;
@@ -797,8 +786,6 @@ function getAvgValue(mixed &$data) : float {
  * $rrd['rra'][$rra_num]['cdp_prep'][$cdp_ds_num]['value'];
  * $rrd['rra'][$rra_num]['cdp_prep'][$cdp_ds_num]['unknown_datapoints'];
  * $rrd['rra'][$rra_num]['database'][$cdp_ds_num]['time'];
- *
- * @param array $output
  *
  * @return array - The processed XML data
  */
@@ -1019,8 +1006,6 @@ function preProcessXML(array &$output) : array {
 
 /**
  * Simple generic debug function
- *
- * @return void
  */
 function debug(string $string) : void {
 	global $debug;
@@ -1058,11 +1043,6 @@ function createTable() : object {
  * loadTable - This function loads the flattened XML file into
  *  the SQLite database for replaying the RRDfile dump data
  *  into the new XML file.
- *
- * @param object $db
- * @param array  $records
- *
- * @return void
  */
 function loadTable(object $db, array &$records) : void {
 	$db->exec('BEGIN TRANSACTION');
@@ -1106,8 +1086,6 @@ function loadTable(object $db, array &$records) : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	if (!defined('COPYRIGHT_YEARS')) {
@@ -1121,8 +1099,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

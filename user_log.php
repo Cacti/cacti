@@ -74,13 +74,13 @@ function view_user_log() : void {
 
 	// filter by result
 	if (grv('result') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' ul.result = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' ul.result = ?';
 		$sql_params[] = grv('result');
 	}
 
 	// filter by search string
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' (
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' (
 			ul.username LIKE ? OR ul.time LIKE ? OR ua.full_name LIKE ? OR ul.ip LIKE ?)';
 
 		$sql_params[] = '%' . grv('filter') . '%';
@@ -139,8 +139,8 @@ function view_user_log() : void {
 				form_selectable_cell(__('(User Removed)'), $i);
 			}
 
-			if (isset($auth_realms[$item['realm']]['name'])) {
-				form_selectable_cell(filter_value($auth_realms[$item['realm']]['name'], grv('filter')), $i);
+			if (isset($auth_realms[$item['realm']])) {
+				form_selectable_cell(filter_value($auth_realms[$item['realm']], grv('filter')), $i);
 			} else {
 				form_selectable_cell(__('N/A'), $i);
 			}

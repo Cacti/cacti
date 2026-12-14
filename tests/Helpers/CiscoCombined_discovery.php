@@ -1,12 +1,13 @@
 <?php
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
+require_once __DIR__ . '/CiscoFixture.php';
 const SNMP_POLLER = 'POLLER';
 const SNMP_STRING_OUTPUT_GUESS = 1;
 $root = sys_get_temp_dir() . '/cisco-discovery-' . bin2hex(random_bytes(6));
 mkdir($root); mkdir($root . '/scripts'); mkdir($root . '/lib');
 file_put_contents($root . '/lib/snmp.php', '<?php');
 foreach (['ss_cisco_health.php','ss_memory_combined.php','ss_temperature_slots.php'] as $name) {
- copy(dirname(__DIR__, 2) . '/scripts/' . $name, $root . '/scripts/' . $name);
+	cisco_fixture_copy($root, 'scripts/' . $name);
 }
 register_shutdown_function(function () use ($root) {
  foreach (glob($root . '/scripts/*') as $p) unlink($p);

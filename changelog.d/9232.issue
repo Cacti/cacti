@@ -1,0 +1,1 @@
+Reject an invalid regex in remove_graphs.php and add_graphs.php with the reason, and stop apply_automation_rules.php and the Cacti log exclusion filter from using an invalid regex

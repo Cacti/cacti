@@ -1,0 +1,75 @@
+name: AI dependency review
+
+# Advisory review of Dependabot pull requests: one comment that starts with
+# VERDICT: OK, CHECK or RISKY. It never fails, so it cannot block a merge.
+#
+# Pull requests opened by Dependabot read secrets from the Dependabot secret
+# store, not from Actions secrets. ANTHROPIC_API_KEY must be added under
+# Settings > Secrets and variables > Dependabot; until then the job reports
+# that it skipped and passes. The model gets only the text this job collects
+# and has no network access of its own.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  review:
+    name: dependency review
+    # Dependabot opened the pull request and made the push that triggered
+    # this run; a person pushing to its branch does not get a review.
+    if: >- # zizmor: ignore[bot-conditions] -- the PR author is also required to be Dependabot
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Job-level, so a skipped run (someone else pushing to the branch) does
+    # not cancel Dependabot's review in progress.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+
+    steps:
+      - name: Report a missing key
+        if: env.HAS_KEY != 'true'
+        run: |
+          set -euo pipefail
+          echo '::notice::AI dependency review skipped: ANTHROPIC_API_KEY is not a Dependabot secret.'
+          printf '## Dependency review did not run\n\nANTHROPIC_API_KEY is not set in the Dependabot secrets.\n' >> "$GITHUB_STEP_SUMMARY"
+
+      # The base revision supplies the scripts, the prompt, dependabot.yml and
+      # the target branch's composer.json; nothing from the update runs.
+      - name: Checkout the target branch
+        if: env.HAS_KEY == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: Read Dependabot metadata
+        if: env.HAS_KEY == 'true'
+        id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Review the update
+        if: env.HAS_KEY == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          # Optional repository variable; the script defaults when it is empty.
+          DEPENDENCY_REVIEW_MODEL: ${{ vars.DEPENDENCY_REVIEW_MODEL }}
+          DEP_NAMES: ${{ steps.meta.outputs.dependency-names }}
+          DEP_TYPE: ${{ steps.meta.outputs.dependency-type }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
+          DEP_DIRECTORY: ${{ steps.meta.outputs.directory }}
+          PREVIOUS_VERSION: ${{ steps.meta.outputs.previous-version }}
+          NEW_VERSION: ${{ steps.meta.outputs.new-version }}
+          TARGET_BRANCH: ${{ github.event.pull_request.base.ref }}
+        run: python3 .github/scripts/dependency_review.py

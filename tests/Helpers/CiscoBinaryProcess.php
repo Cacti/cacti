@@ -1,11 +1,12 @@
 <?php
 // Standalone on Windows or Unix; no live router, shell, or Cacti database required.
+require_once __DIR__ . '/CiscoFixture.php';
 $root = sys_get_temp_dir() . '/cisco process ' . bin2hex(random_bytes(6));
 mkdir($root);
 mkdir($root . '/scripts');
 mkdir($root . '/lib');
 file_put_contents($root . '/lib/snmp.php', '<?php');
-copy(dirname(__DIR__, 2) . '/scripts/ss_cisco_health.php', $root . '/scripts/ss_cisco_health.php');
+cisco_fixture_copy($root, 'scripts/ss_cisco_health.php');
 try {
 	require $root . '/scripts/ss_cisco_health.php';
 	foreach (['cisco_health_binary_get', 'cisco_health_binary_get_files'] as $run) {

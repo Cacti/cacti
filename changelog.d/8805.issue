@@ -1,0 +1,1 @@
+Print U from query_host_partitions.php when the size get fails instead of throwing a TypeError on PHP 8

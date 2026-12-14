@@ -37,7 +37,9 @@ gfrv('graph_start');
 gfrv('graph_end');
 gfrv('graph_height');
 gfrv('graph_width');
-gfrv('local_graph_id');
+// A missing id is cached as an empty string, which the typed graph functions
+// reject with a TypeError. The filter's return value is always an int.
+srv('local_graph_id', gfrv('local_graph_id'));
 
 if (isrv('graph_nolegend')) {
 	srv('graph_nolegend', 'true');
@@ -69,14 +71,11 @@ if (!isrv('image_format')) {
 	}
 } else {
 	switch(cacti_strtolower(gnrv('image_format'))) {
-		case 'png':
-			$gtype = 'png';
-
-			break;
 		case 'svg':
 			$gtype = 'svg+xml';
 
 			break;
+		case 'png':
 		default:
 			$gtype = 'png';
 
@@ -114,7 +113,7 @@ if (!ierv('graph_nolegend')) {
 }
 
 // print RRDtool graph source?
-if (!ierv('show_source')) {
+if (!ierv('show_source') && is_realm_allowed(27)) {
 	$graph_data_array['print_source'] = grv('show_source');
 }
 

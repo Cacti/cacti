@@ -31,13 +31,13 @@ runs:
   using: composite
   steps:
     - name: Setup PHP ${{ inputs.php-version }}
-      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
       with:
         php-version: ${{ inputs.php-version }}
         coverage: ${{ inputs.coverage }}
         extensions: ${{ inputs.extensions }}
         ini-values: ${{ inputs.ini-values }}
-        tools: composer:2.10.2
+        tools: composer:2.10.3
 
     - name: Resolve Composer cache directory
       if: inputs.cache != 'false'

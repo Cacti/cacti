@@ -1,6 +1,6 @@
 # Cisco Router health graphs
 
-Cisco Router adds five queries to its existing CPU, uptime, polling time, interface, BGP and HSRP definitions. They provide six health graph families through Cacti's normal Create Graphs and automation workflows. The package includes templates, query definitions and collectors; it does not change shared Cacti core code.
+Cisco Router adds five queries to its existing CPU, uptime, polling time, interface, BGP and HSRP definitions. They provide six health graph families through Cacti's normal Create Graphs and automation workflows. The package provides templates, query definitions and collectors. Cacti handles graph creation and polling through its existing workflows.
 
 | Graph | What it shows |
 | --- | --- |
@@ -17,9 +17,9 @@ The graphs use SVG. Memory uses a fixed 0–100% axis and orange/gold lines. Tem
 
 ## Installation
 
-Import the Cisco Router package through Cacti's package importer to install its templates, collector scripts and query files together.
+The health templates are available for testing from source. The earlier review package was contributor-signed and cannot be imported with Cacti’s standard trust settings. The installer retains the signed Cisco Router package until a maintainer packages and signs the new templates for develop. Leave signature verification enabled.
 
-For a manual installation from source, copy the collector, query and optional CLI files into their matching directories, then import the template XML:
+To test the health templates, copy the collector scripts and query files listed below into their matching directories in an isolated Cacti installation. From the Cacti root, run
 
 ```sh
 php cli/import_template.php --filename=install/templates/Cisco_Router.xml
@@ -27,7 +27,9 @@ php cli/import_template.php --filename=install/templates/Cisco_Router.xml
 
 The collector files are `scripts/ss_cisco_health.php`, `scripts/ss_memory_combined.php` and `scripts/ss_temperature_slots.php`. Query files are `resource/script_server/cisco_cellular_radio.xml`, `memory_combined.xml`, `qfp_memory_combined.xml`, `temperature_slots.xml`, and `resource/snmp_queries/cisco_qfp_processors.xml`. The poller account must be able to read them. Numeric OIDs are used; Cisco MIB files do not need to be installed.
 
-The optional `cli/setup_cisco_health_rules.php` and `cli/cisco_health_rules.json` ship separately in the source checkout: the package importer does not install files in `cli/` or execute that setup command.
+If you have already applied the HSRP interface and group fix, check the query and graph title after importing Cisco Router. If the import restored the old definitions, reapply the HSRP update before rediscovery.
+
+For automatic graph creation, see [Cisco Router health automation](Cisco-Router-Health-Automation.md). The optional rule setup command and its JSON file ship in the source tree. Importing a package does not install or run them.
 
 ## Creating graphs
 
@@ -71,15 +73,7 @@ Useful Cisco references:
 - [CISCO-ENTITY-QFP-MIB](https://github.com/cisco/cisco-mibs/blob/main/v2/CISCO-ENTITY-QFP-MIB.my)
 - [CISCO-ENTITY-SENSOR-MIB](https://github.com/cisco/cisco-mibs/blob/main/v2/CISCO-ENTITY-SENSOR-MIB.my)
 
-## Validation and release packaging
-
-Isolated stock 1.2.x and develop installations passed the standard device-creation API test: six supported health graphs immediately after saving the device, zero health graphs for the unsupported fixture, and no duplicates after saving and rediscovering again. These checks used enabled ordinary graph rules. The 1.2 trial also exercised device recreation in the web interface; the new stock-develop trial used APIs and rendered previews, not a completed authenticated web walkthrough.
-
-Both trials collected 19 numeric fields across six data sources, wrote readings through Cacti's normal poller-output processing, and rendered all six SVG graph families. This was bounded command-poller testing, not a scheduled-poller or Spine soak test. Memory and temperature presentation changes were checked against real readings without changing existing trial RRD history.
-
-Unit fixtures cover resource reordering, removal and addition, invalid and oversized bindings, numeric SNMP command arguments, scaling and fallbacks. Package tests check all 35 health graph variants, their query relationships and automation mappings. RRDtool checks exercised percentage calculations with zero, full, missing and differently sized pools.
-
-### Numeric SNMP readings
+## Numeric SNMP readings
 
 Cellular radio uses the PHP script-server query so both Cacti pollers collect the
 same raw MIB values. RSRQ and SNR are stored in tenths of dB; their graph CDEF
@@ -89,8 +83,6 @@ for the individual `snmpget` command. Other SNMP queries keep their usual format
 When an SNMPv1 binary GET reports an unsupported column (`noSuchName`), the
 collector can use the older memory gauges. Timeouts and authentication failures
 remain unknown readings and do not trigger that fallback.
-Explicit unsupported columns allow the documented memory fallback; timeouts and
-authentication failures remain unknown values.
 
 Earlier development packages used a direct SNMP cellular query. The current
 package uses a Script Server query so installed MIB display hints cannot change

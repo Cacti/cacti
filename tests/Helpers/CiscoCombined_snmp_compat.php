@@ -1,5 +1,6 @@
 <?php
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
+require_once __DIR__ . '/CiscoFixture.php';
 // Exercise the actual bundled raw-read helper with a fake SNMP executable.
 const SNMP_POLLER='POLLER';
 const SNMP_STRING_OUTPUT_GUESS=1;
@@ -35,7 +36,7 @@ if(($argv[1]??'')==='array'){
 $root=sys_get_temp_dir().'/cisco-snmp-loader-'.bin2hex(random_bytes(6));
 mkdir($root);mkdir($root.'/scripts');mkdir($root.'/lib');
 file_put_contents($root.'/lib/snmp.php','<?php');
-copy(dirname(__DIR__, 2).'/scripts/ss_cisco_health.php',$root.'/scripts/ss_cisco_health.php');
+cisco_fixture_copy($root, 'scripts/ss_cisco_health.php');
 require $root.'/scripts/ss_cisco_health.php';
 $binary=tempnam(sys_get_temp_dir(),'cisco-snmp-test-');
 file_put_contents($binary,'#!'.PHP_BINARY."\n<?php array_shift(\$argv);echo json_encode(\$argv);\n");
@@ -98,7 +99,7 @@ try {
  // A stalled or excessively verbose executable must not be treated as unsupported.
  foreach (['fwrite(STDERR,'.var_export($missing,true).');sleep(5);', 'echo str_repeat("x", 1100000);'] as $body) {
   file_put_contents($binary, '#!'.PHP_BINARY."\n<?php ".$body);
-  $command=($argv[1]??'')==='array'?[$binary]:'exec '.escapeshellarg($binary);
+  $command=[$binary];
   if(cisco_health_binary_get($command,1,'1',true)!=='U')throw new RuntimeException('Execution limit failed');
   $n++;
  }

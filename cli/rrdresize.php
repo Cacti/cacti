@@ -69,7 +69,7 @@ if (cacti_sizeof($parms)) {
 
 					exit(1);
 				} else {
-					$data_template_id__valid = db_fetch_cell('SELECT id FROM data_template WHERE id =' . $data_template_id);
+					$data_template_id__valid = db_fetch_cell_prepared('SELECT id FROM data_template WHERE id = ?', [$data_template_id]);
 
 					if ($data_template_id__valid === null) {
 						print 'ERROR: You must supply a valid data template id to run this script!' . PHP_EOL;
@@ -1075,8 +1075,6 @@ function f_log(string $msg) : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -1085,8 +1083,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

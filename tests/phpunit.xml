@@ -13,6 +13,8 @@
 			<directory>integration</directory>
 			<!-- Uses dedicated CDEF database fixtures and runs via phpunit-cdef-integration.xml. -->
 			<exclude>integration/CdefDatabaseIntegrationTest.php</exclude>
+			<!-- Uses a disposable data query MariaDB database and runs via phpunit-data-query-integration.xml. -->
+			<exclude>integration/DataQueryReindexTest.php</exclude>
 		</testsuite>
         <testsuite name="HandOff">
             <directory>HandOff</directory>

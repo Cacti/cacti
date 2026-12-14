@@ -1,0 +1,1 @@
+Make the database session handler define create_sid() and validateId(), so PHP 8.6 no longer warns that they will be required in PHP 9.0

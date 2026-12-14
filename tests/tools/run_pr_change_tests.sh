@@ -12,6 +12,10 @@ coverage_dir=${CACTI_COVERAGE_DIR:-$(mktemp -d)}
 mkdir -p "$coverage_dir"
 coverage_dir=$(cd "$coverage_dir" && pwd)
 php_coverage=()
+# PHPUnit Clover reports, which the report reads with --clover rather than as JSON
+clover_reports=()
+# Clover reports from isolated suites; analysed with the main Pest report.
+component_clover=()
 php_binary=${CACTI_TEST_PHP:-php}
 python_binary=${CACTI_TEST_PYTHON:-python3}
 
@@ -23,74 +27,123 @@ run_probe() {
 	php_coverage+=("$output")
 }
 
-for fixture in ScriptSubstitutionMatrix DeviceCollectorMessages ReportMessageDelivery ExternalLinkMessage MessageFormatting TrustedActionMessages PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup HtmlGraphMarkup CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug RowGuardMatrix; do
-	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
-		run_probe "$fixture.php" "$fixture"
-	fi
-done
-if [[ -f tests/fixtures/Core/RemoveSpikesHelp.php ]]; then
-	run_probe RemoveSpikesHelp.php RemoveSpikesHelp
-fi
-if [[ -f tests/fixtures/Core/RowGuardMatrix.php ]]; then
-	for mode in auth-changepassword add-device reports-edit; do
-		run_probe RowGuardMatrix.php "row-guard-$mode" "$mode"
-	done
-fi
-if [[ -f tests/fixtures/Core/SpikekillRequestGate.php ]]; then
-	run_probe SpikekillRequestGate.php spike-get GET '' mutation
-	run_probe SpikekillRequestGate.php spike-dry GET dryrun mutation
-	run_probe SpikekillRequestGate.php spike-post POST '' mutation
-	run_probe SpikekillRequestGate.php spike-setting-get GET '' settings
-	run_probe SpikekillRequestGate.php spike-setting-post POST '' settings
-fi
-for fixture in PackageArchive PackageDiffBoundary PackageRepositoryWorkspace PackageImportFileStatus; do
-	run_probe "$fixture.php" "$fixture"
-done
-if [[ -f tests/fixtures/Core/RraContainmentMatrix.php ]]; then
-	run_probe RraContainmentMatrix.php rra-normal normal
-	run_probe RraContainmentMatrix.php rra-missing missing
-fi
-if [[ -f tests/fixtures/Core/Boost/FailedDataSourceIsolation.php ]]; then
-	run_probe Boost/FailedDataSourceIsolation.php boost-failed-data-source-isolation
-fi
-if [[ -f tests/fixtures/BoostBulkDrainFailureProbe.php ]]; then
-	for scenario in middle boundary tail none; do
-		run_probe ../BoostBulkDrainFailureProbe.php "boost-bulk-drain-$scenario" "$scenario" > /dev/null
-	done
-fi
-if [[ -f tests/fixtures/BoostOnDemandFailureProbe.php ]]; then
-	for scenario in first middle ok-substring archive-copy temp-create tail ack-create ack-insert ack-delete archive-ok ack-empty; do
-		run_probe ../BoostOnDemandFailureProbe.php "boost-on-demand-$scenario" "$scenario" > /dev/null
-	done
-fi
-if [[ -f tests/fixtures/BoostSourceExistenceProbe.php ]]; then
-	for scenario in deleted query-failed; do
-		run_probe ../BoostSourceExistenceProbe.php "boost-source-existence-$scenario" "$scenario" > /dev/null
-	done
-fi
-if [[ -f tests/fixtures/Core/TableColumnSizing.php ]]; then
-	case_number=0
-	for request in '{}' '{"action":"go"}' '{"action":"change","tab":"devices"}' '{"action":"reset","report":"summary"}' '{"action":"edit"}'; do
-		for mode in table div; do
-			for title in '' Title; do
-				run_probe TableColumnSizing.php "table-$case_number" "$request" "$mode" "$title"
-				case_number=$((case_number + 1))
-			done
-		done
-	done
-fi
-
-run_probe ConfiguredCommands.php configured-commands
-run_probe ConfiguredCommands.php deprecated-rebuild deprecated
-run_probe DisplayAndValidation.php display-validation
-run_probe DisplayAndValidation.php input-method-save save
-
 browser_specs=()
-for spec in graph-drilldown graph-spikekill filter-dialog-theme table-column-widths; do
-	if [[ -f "tests/e2e/tests/$spec.spec.js" ]]; then
-		browser_specs+=("tests/$spec.spec.js")
+add_browser_spec() {
+	if [[ -f "tests/e2e/tests/$1.spec.js" ]]; then
+		browser_specs+=("tests/$1.spec.js")
 	fi
-done
+}
+
+# Each group of fixture probes and browser specs is a file in
+# pr_change_tests.d, so a change adds a file there instead of a line here.
+tools_directory=.
+if [[ "${BASH_SOURCE[0]}" == */* ]]; then
+	tools_directory=${BASH_SOURCE[0]%/*}
+fi
+# shellcheck source=tests/tools/probe_groups.sh
+source "$tools_directory/probe_groups.sh"
+source_probe_groups "$tools_directory/pr_change_tests.d"
+
+# Library code is exercised by Pest and the Docker request probes. Reuse the
+# 80 percent gate's suites, changed-file scope and probe dispatcher so both gates
+# measure the same evidence.
+request_raw="$coverage_dir/request-coverage"
+BASE_COMMIT="$base_commit" CACTI_TEST_COVERAGE=1 CACTI_PR_RAW_COVERAGE="${CACTI_PR_RAW_COVERAGE:-/tmp/cacti-pr-coverage}" \
+	CACTI_PR_COVERAGE_OUTPUT="$request_raw" bash tests/tools/run_request_coverage.sh
+
+clover_args=()
+if [[ -n "$(git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD -- '*.php' ':(exclude)tests/**' ':(exclude)include/vendor/**')" ]]; then
+	"$python_binary" tests/tools/check_changed_php_coverage.py --base "$base_commit" \
+		--prepare-config tests/phpunit.xml --output-config "$coverage_dir/phpunit-changed.xml"
+	XDEBUG_MODE=coverage "$php_binary" -d memory_limit=2G include/vendor/bin/pest --configuration="$coverage_dir/phpunit-changed.xml" \
+		--testsuite=Unit,Integration --coverage-clover="$coverage_dir/pest-clover.xml"
+	clover_reports+=("$coverage_dir/pest-clover.xml")
+	# The SNMP suite needs its own database doubles. Its script-query tests run
+	# without an SNMP daemon and cover the worker's device credential cache.
+	if ! git diff --quiet "$(git merge-base "$base_commit" HEAD)" HEAD -- lib/snmp.php; then
+		XDEBUG_MODE=coverage "$php_binary" -d memory_limit=1G include/vendor/bin/pest --configuration=tests/phpunit-snmp.xml \
+			--filter='script data query SNMP fields' --coverage-clover="$coverage_dir/snmp-script-clover.xml"
+		clover_reports+=("$coverage_dir/snmp-script-clover.xml")
+	fi
+	XDEBUG_MODE=coverage "$php_binary" tests/tools/test_normalize_request_coverage.php
+
+	# Raw Xdebug credits only the first line of a wrapped statement. Normalize the
+	# fixture and request evidence with the analyser that wrote the Clover report,
+	# which rejects a report whose source no longer matches this checkout.
+	native="$coverage_dir/native-coverage"
+	mkdir -p "$native"
+	"$python_binary" - "$native" "${php_coverage[@]}" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+root = Path.cwd().resolve()
+for name in sys.argv[2:]:
+    raw = json.loads(Path(name).read_text())
+    # Probes such as the data query suite already write request reports.
+    if isinstance(raw.get('coverage'), dict) and isinstance(raw.get('root'), str):
+        (Path(sys.argv[1]) / ('fixture-' + Path(name).name)).write_text(json.dumps(raw))
+        continue
+    coverage = {}
+    for file, data in raw.items():
+        path = Path(file)
+        lines = data.get('lines', data) if isinstance(data, dict) else {}
+        # PHP encodes a file without line evidence as an empty list.
+        if path.is_file() and path.resolve().is_relative_to(root) and '/vendor/' not in file and isinstance(lines, dict):
+            coverage[str(path.resolve())] = lines
+    hashes = {file: hashlib.sha256(Path(file).read_bytes()).hexdigest() for file in coverage}
+    report = {'root': str(root), 'coverage': coverage, 'hashes': hashes}
+    (Path(sys.argv[1]) / ('fixture-' + Path(name).name)).write_text(json.dumps(report))
+PY
+	if compgen -G "$request_raw/*.json" > /dev/null; then
+		cp "$request_raw"/*.json "$native/"
+	fi
+	if [[ -n "${CACTI_PR_PLATFORM_COVERAGE_DIR:-}" ]]; then
+		if ! compgen -G "$CACTI_PR_PLATFORM_COVERAGE_DIR/*.json" > /dev/null; then
+			printf 'Native platform coverage contains no reports.\n' >&2
+
+			exit 1
+		fi
+		cp "$CACTI_PR_PLATFORM_COVERAGE_DIR"/*.json "$native/"
+	fi
+	"$php_binary" tests/tools/normalize_request_coverage.php "$native" "$coverage_dir/native-normalized" "$coverage_dir/pest-clover.xml"
+
+	# Rebase each container report onto this checkout, dropping evidence for any
+	# file whose source differs so it stays uninstrumented and fails closed.
+	"$python_binary" - "$coverage_dir/native-normalized" "$coverage_dir/php-coverage.json" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+root = Path.cwd().resolve()
+merged = {}
+for report_path in sorted(Path(sys.argv[1]).glob('*.json')):
+    report = json.loads(report_path.read_text())
+    prefix = report['root'].rstrip('/') + '/'
+    # PHP encodes a process that recorded no files as an empty list.
+    for file, lines in (report['coverage'] or {}).items():
+        if not file.startswith(prefix):
+            continue
+        local = (root / file[len(prefix):]).resolve()
+        if not local.is_relative_to(root) or not local.is_file():
+            continue
+        if hashlib.sha256(local.read_bytes()).hexdigest() != report['hashes'].get(file):
+            continue
+        target = merged.setdefault(str(local), {})
+        for number, hits in (lines or {}).items():
+            target[number] = max(hits, target.get(number, -2))
+Path(sys.argv[2]).write_text(json.dumps(merged))
+PY
+	php_coverage=("$coverage_dir/php-coverage.json")
+fi
+# Clover reports from the main Pest run and from isolated suites feed one --clover list.
+clover_reports+=("${component_clover[@]}")
+if ((${#clover_reports[@]})); then
+	clover_args=(--clover "${clover_reports[@]}")
+fi
+
 # Theme stylesheets, and the shared include/css sheets the theme specs install,
 # are only exercised by the theme correctness specs, which record CSS coverage
 # when CACTI_THEME_COVERAGE is set. They are slow, so they run only when the
@@ -101,6 +154,9 @@ for spec in develop-theme-correctness develop-theme-cleanup; do
 		theme_specs+=("tests/e2e/tests/$spec.spec.ts")
 	fi
 done
+if [[ -f tests/e2e/tests/develop-theme-palettes.spec.ts ]]; then
+	theme_specs+=("tests/e2e/tests/develop-theme-palettes.spec.ts")
+fi
 theme_coverage=0
 if (( ${#theme_specs[@]} )); then
 	while IFS= read -r changed; do
@@ -122,4 +178,4 @@ if (( ${#browser_specs[@]} )); then
 fi
 
 "$python_binary" tests/tools/test_report_changed_coverage.py
-"$python_binary" tests/tools/report_changed_coverage.py --base "$base_commit" --php-coverage "${php_coverage[@]}" "${browser_args[@]}" | tee "$coverage_dir/report.json"
+"$python_binary" tests/tools/report_changed_coverage.py --base "$base_commit" --php-coverage "${php_coverage[@]}" "${clover_args[@]}" "${browser_args[@]}" | tee "$coverage_dir/report.json"

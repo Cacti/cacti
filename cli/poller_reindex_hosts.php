@@ -382,8 +382,6 @@ function reindex_master_handler(bool $forcerun, int $host_id, int $query_id, str
  * the maximum number of threads and the process type
  *
  * @param int $thread_id The Thread id to launch
- *
- * @return void
  */
 function reindex_launch_child(int $thread_id, int $threads) : void {
 	global $debug, $host_id, $query_id, $host_descr, $forcerun;
@@ -416,6 +414,8 @@ function reindex_launch_child(int $thread_id, int $threads) : void {
  * @return int - The number of running processes
  */
 function reindex_processes_running() : int {
+	cacti_process_registry_retire_expired_foreign('reindex', 'child');
+
 	$running = db_fetch_cell('SELECT COUNT(*)
 		FROM processes
 		WHERE tasktype = "reindex"
@@ -429,8 +429,6 @@ function reindex_processes_running() : int {
  * when running in debug mode.
  *
  * @param string $message The message to display
- *
- * @return void
  */
 function reindex_debug(string $message) : void {
 	global $debug;
@@ -444,8 +442,6 @@ function reindex_debug(string $message) : void {
  * sig_handler - provides a generic means to catch exceptions to the Cacti log.
  *
  * @param int $signo the signal that was thrown by the interface.
- *
- * @return void
  */
 function sig_handler(int $signo) : void {
 	global $type, $thread_id;
@@ -470,8 +466,6 @@ function sig_handler(int $signo) : void {
 /**
  * reindex_kill_running_processes - this function is part of an interrupt
  * handler to kill children processes when the parent is killed
- *
- * @return void
  */
 function reindex_kill_running_processes() : void {
 	global $type;
@@ -484,7 +478,7 @@ function reindex_kill_running_processes() : void {
 		[getmypid()]);
 
 	if (cacti_sizeof($processes)) {
-		foreach ($processes as $p) {
+		foreach (cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running((int) $p['pid'])) {
 				cacti_log(sprintf('WARNING: Killing Cleanup %s PID %d due to another due to signal or overrun.',
 					ucfirst($p['taskname']),
@@ -502,8 +496,6 @@ function reindex_kill_running_processes() : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	print 'Cacti Reindex hosts Tool, Version ' . CACTI_VERSION . ' ' . COPYRIGHT_YEARS . PHP_EOL;
@@ -511,8 +503,6 @@ function display_version() : void {
 
 /**
  * display_help - generic help screen for utilities
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

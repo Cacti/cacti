@@ -14,6 +14,8 @@
 
 namespace AuthCachePermissionInvalidationTest;
 
+use Symfony\Component\Process\Process;
+
 if (!defined('SESS_USER_ID')) {
 	define('SESS_USER_ID', 'sess_user_id');
 }
@@ -98,8 +100,6 @@ function db_execute_prepared(string $sql, array $params = []) : bool {
  * Captures session cache invalidation requests.
  *
  * @param string $name Session variable name.
- *
- * @return void
  */
 function kill_session_var(string $name) : void {
 	$GLOBALS['auth_cache_session_kills'][] = $name;
@@ -135,11 +135,22 @@ beforeEach(function () : void {
 test('permission resets invalidate persistent authentication tokens', function () : void {
 	reset_user_perms_under_test(42);
 
-	expect($GLOBALS['auth_cache_queries'])->toHaveCount(2)
+	expect($GLOBALS['auth_cache_queries'])->toHaveCount(3)
 		->and($GLOBALS['auth_cache_queries'][0][0])->toBe('DELETE FROM user_auth_cache WHERE user_id = ?')
 		->and($GLOBALS['auth_cache_queries'][0][1])->toBe([42])
-		->and($GLOBALS['auth_cache_queries'][1][0])->toContain('UPDATE user_auth')
+		->and($GLOBALS['auth_cache_queries'][1][0])->toBe('DELETE FROM user_auth_row_cache WHERE user_id = ?')
 		->and($GLOBALS['auth_cache_queries'][1][1])->toBe([42])
+		->and($GLOBALS['auth_cache_queries'][2][0])->toContain('UPDATE user_auth')
+		->and($GLOBALS['auth_cache_queries'][2][1])->toBe([42])
+		->and($GLOBALS['auth_cache_session_kills'])->toBe([]);
+});
+
+test('permission resets from the command line run without a session', function () : void {
+	unset($_SESSION[SESS_USER_ID]);
+
+	reset_user_perms_under_test(42);
+
+	expect($GLOBALS['auth_cache_queries'])->toHaveCount(3)
 		->and($GLOBALS['auth_cache_session_kills'])->toBe([]);
 });
 
@@ -159,13 +170,16 @@ test('group permission resets invalidate every member token', function () : void
 
 	reset_group_perms_under_test(5);
 
-	expect($GLOBALS['auth_cache_queries'])->toHaveCount(2)
+	expect($GLOBALS['auth_cache_queries'])->toHaveCount(3)
 		->and($GLOBALS['auth_cache_queries'][0][0])->toContain('DELETE FROM user_auth_cache')
 		->and($GLOBALS['auth_cache_queries'][0][0])->toContain('user_id IN (?,?)')
 		->and($GLOBALS['auth_cache_queries'][0][1])->toBe([10, 11])
-		->and($GLOBALS['auth_cache_queries'][1][0])->toContain('UPDATE user_auth')
-		->and($GLOBALS['auth_cache_queries'][1][0])->toContain('id IN (?,?)')
-		->and($GLOBALS['auth_cache_queries'][1][1])->toBe([10, 11]);
+		->and($GLOBALS['auth_cache_queries'][1][0])->toContain('DELETE FROM user_auth_row_cache')
+		->and($GLOBALS['auth_cache_queries'][1][0])->toContain('user_id IN (?,?)')
+		->and($GLOBALS['auth_cache_queries'][1][1])->toBe([10, 11])
+		->and($GLOBALS['auth_cache_queries'][2][0])->toContain('UPDATE user_auth')
+		->and($GLOBALS['auth_cache_queries'][2][0])->toContain('id IN (?,?)')
+		->and($GLOBALS['auth_cache_queries'][2][1])->toBe([10, 11]);
 });
 
 test('empty groups do not issue invalidation queries', function () : void {
@@ -173,3 +187,15 @@ test('empty groups do not issue invalidation queries', function () : void {
 
 	expect($GLOBALS['auth_cache_queries'])->toBe([]);
 });
+
+test('collector full-table replication (#8780)', function (string $scenario) : void {
+	$process = new Process([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/ReplicateUserPermissions.php', $scenario]);
+	$process->mustRun();
+
+	expect(json_decode($process->getOutput(), true, 512, JSON_THROW_ON_ERROR))->toBe(['passed' => $scenario]);
+})->with([
+	'given populated source tables, when a class syncs, then only its tables are copied in order'          => 'populated',
+	'given an empty source table, when a class syncs, then the collector replaces it with zero rows'       => 'empty',
+	'given a failed read, when a class syncs, then the collector keeps that table and copies later tables' => 'failed',
+	'given an offline collector, when a sync is requested, then it returns failure before reading tables'  => 'offline'
+]);

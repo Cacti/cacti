@@ -1,0 +1,1 @@
+The validation error page no longer fails with a TypeError when a request value is an array

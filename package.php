@@ -31,7 +31,9 @@ require_once(CACTI_PATH_LIBRARY . '/xml.php');
 // set default action
 set_default_action();
 
-if (check_get_author_info() === false) {
+// The notice for a missing packaging key is a script that needs the page around
+// it, so only the actions that render no page stop here.
+if (in_array(grv('action'), ['save', 'get_contents'], true) && check_get_author_info() === false) {
 	exit;
 }
 
@@ -43,14 +45,18 @@ switch (grv('action')) {
 	case 'get_contents':
 		$export_type    = gnrv('export_type');
 		$export_item_id = gnrv('export_item_id');
-		$include_deps   = (gnrv('include_deps') == 'true' ? true : false);
+		$include_deps   = (gnrv('include_deps') == 'true');
 
 		print get_package_contents($export_type, $export_item_id);
 
 		break;
 	default:
 		top_header();
-		export();
+
+		if (check_get_author_info() !== false) {
+			export();
+		}
+
 		bottom_footer();
 
 		break;
@@ -111,7 +117,7 @@ function form_save() : void {
 	} else {
 		top_header();
 		print __('WARNING: Export Errors Encountered. Refresh Browser Window for Details!') . "\n";
-		print $xml_data;
+		print html_escape($xml_data);
 		bottom_footer();
 
 		exit;
@@ -340,7 +346,7 @@ function export() : void {
 			'method'        => 'textbox',
 			'friendly_name' => __('Description'),
 			'description'   => __('The Package Description.'),
-			'value'         => (isset($info['description']) ? $info['description'] : read_config_option('package_description', true)),
+			'value'         => ($info['description'] ?? read_config_option('package_description', true)),
 			'max_length'    => '255',
 			'size'          => '80'
 		],
@@ -348,7 +354,7 @@ function export() : void {
 			'method'        => 'drop_array',
 			'friendly_name' => __('Copyright'),
 			'description'   => __('The license type for this package.'),
-			'value'         => (isset($info['copyright']) ? $info['copyright'] : 'GNU General Public License'),
+			'value'         => ($info['copyright'] ?? 'GNU General Public License'),
 			'array'         => [
 				'Apache License 2.0'                 => __('Apache License 2.0'),
 				'Creative Commons'                   => __('Creative Commons'),
@@ -362,7 +368,7 @@ function export() : void {
 			'method'        => 'textbox',
 			'friendly_name' => __('Version'),
 			'description'   => __('The version number to publish for this Package.'),
-			'value'         => (isset($info['version']) ? $info['version'] : read_config_option('package_version', true)),
+			'value'         => ($info['version'] ?? read_config_option('package_version', true)),
 			'max_length'    => '10',
 			'size'          => '10'
 		],
@@ -370,7 +376,7 @@ function export() : void {
 			'method'        => 'drop_array',
 			'friendly_name' => __('Class'),
 			'description'   => __('The Classification of the Package.'),
-			'value'         => (isset($info['class']) ? $info['class'] : read_config_option('package_class', true)),
+			'value'         => ($info['class'] ?? read_config_option('package_class', true)),
 			'array'         => $classes,
 			'default'       => 'unassigned'
 		],
@@ -378,7 +384,7 @@ function export() : void {
 			'method'        => 'textarea',
 			'friendly_name' => __('Tags'),
 			'description'   => __('Assign various searchable attributes to the Package.'),
-			'value'         => (isset($info['tags']) ? $info['tags'] : read_config_option('package_tags', true)),
+			'value'         => ($info['tags'] ?? read_config_option('package_tags', true)),
 			'textarea_rows' => '2',
 			'textarea_cols' => '80'
 		],
@@ -386,7 +392,7 @@ function export() : void {
 			'method'        => 'textarea',
 			'friendly_name' => __('Installation Instructions'),
 			'description'   => __('Some Packages require additional changes outside of Cacti\'s scope such as setting up an SNMP Agent Extension on the Devices to be monitored.  You should add those instructions here..'),
-			'value'         => (isset($info['installation']) ? $info['installation'] : read_config_option('package_installation', true)),
+			'value'         => ($info['installation'] ?? read_config_option('package_installation', true)),
 			'textarea_rows' => '5',
 			'textarea_cols' => '80'
 		],

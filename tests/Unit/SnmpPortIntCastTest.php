@@ -30,9 +30,7 @@ test('cacti_snmp_options_sanitize forces the port to an integer', function () us
 	expect($body)->toContain('empty($port) || !is_numeric($port)');
 });
 
-test('the ext-based session target also casts the port', function () use ($src) {
-	expect($src)->toContain("':' . (is_numeric(\$port) ? (int) \$port : 161)");
-});
+// The native session target's port handling runs in SnmpCoverageTest, which loads ext-snmp.
 
 test('the cast neutralises a metacharacter-bearing port value', function () {
 	// model of the sanitizer's port handling

@@ -1,0 +1,1 @@
+Store a database session that holds data before sign-in, so the sign-in form works with $cacti_db_session enabled

@@ -32,7 +32,7 @@ if (!isset($called_by_script_server)) {
 
 	array_shift($_SERVER['argv']);
 
-	[$output, $status] = call_user_func_array('ss_ping_collect', $_SERVER['argv']);
+	[$output, $status] = call_user_func_array(ss_ping_collect(...), $_SERVER['argv']);
 
 	print $output;
 
@@ -117,8 +117,6 @@ function ss_ping_host(string $host) : ?string {
  *
  * @param string            $name 'ping' or 'ping6'.
  * @param array<int,string> $args The arguments.
- *
- * @return string
  */
 function ss_ping_run(string $name, array $args) : string {
 	// ping -c 1 waits up to 10 seconds for a reply, so allow a little more

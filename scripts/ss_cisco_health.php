@@ -66,9 +66,11 @@ function cisco_health_missing_response(string $raw) : string {
 	if (stripos($raw, 'No Such Instance') !== false) {
 		return 'No Such Instance';
 	}
+
 	if (stripos($raw, 'noSuchName') !== false || stripos($raw, 'No Such Name') !== false) {
 		return 'No Such Name';
 	}
+
 	return 'No Such Object';
 }
 function cisco_health_qfp_factor(int|float|null $unit) : ?int {
@@ -191,20 +193,25 @@ function cisco_health_label(string $kind, string $index, callable $get) : string
 	}
 	$names = '.1.3.6.1.2.1.47.1.1.1.1.7.';
 	$parts = explode('.', $index);
+
 	if ($kind === 'memory') {
-		$oid = count($parts) === 1 ? '.1.3.6.1.4.1.9.9.48.1.1.1.2.' : '.1.3.6.1.4.1.9.9.221.1.1.1.1.3.';
+		$oid   = count($parts) === 1 ? '.1.3.6.1.4.1.9.9.48.1.1.1.2.' : '.1.3.6.1.4.1.9.9.221.1.1.1.1.3.';
 		$label = (string)$get($oid . $index);
+
 		if ($label === '' || $label === 'U' || stripos($label, 'No Such') !== false) {
 			return 'U';
 		}
+
 		if (count($parts) > 1) {
 			$entity = (string)$get($names . $parts[0]);
+
 			if ($entity !== '' && $entity !== 'U' && stripos($entity, 'No Such') === false) {
 				$label = $entity . ' / ' . $label;
 			}
 		}
 	} elseif ($kind === 'qfp_memory') {
 		$label = (string)$get($names . $parts[0]);
+
 		if ($label !== '' && $label !== 'U' && stripos($label, 'No Such') === false) {
 			$type = end($parts);
 			$label .= ' / ' . ($type === '1' ? 'DRAM' : 'Resource ' . $type);
@@ -214,6 +221,7 @@ function cisco_health_label(string $kind, string $index, callable $get) : string
 	} else {
 		return 'U';
 	}
+
 	return $label === '' || $label === 'U' || stripos($label, 'No Such') !== false
 		? 'U' : str_replace(["\r", "\n", '!'], ' ', $label);
 }
@@ -227,6 +235,7 @@ function cisco_health_query(string $kind, string $cmd, string $field, string $in
 	if ($kind === 'cellular') {
 		return cisco_health_cellular($cmd, $field, $index, $get, $walk);
 	}
+
 	if ($cmd === 'get' && $field === 'name') {
 		return cisco_health_label($kind, $index, $get);
 	}
@@ -350,6 +359,7 @@ function cisco_health_query(string $kind, string $cmd, string $field, string $in
 
 		foreach ($totals as $idx=>$total) {
 			$total = cisco_health_unit_response((string)$total);
+
 			if (!is_numeric($total) || $total <= 0) {
 				continue;
 			}
@@ -435,41 +445,52 @@ if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE
 function cisco_health_binary_get_files(array $command, int|float $timeout, string $version, bool $numeric) : string {
 	$stdout = tmpfile();
 	$stderr = tmpfile();
+
 	if ($stdout === false || $stderr === false) {
 		if (is_resource($stdout)) {
 			fclose($stdout);
 		}
+
 		if (is_resource($stderr)) {
 			fclose($stderr);
 		}
+
 		return 'U';
 	}
 	$process = null;
+
 	try {
 		$process = @proc_open($command, [0 => ['pipe', 'r'], 1 => $stdout, 2 => $stderr], $pipes, null, null, ['bypass_shell' => true]);
+
 		if (!is_resource($process)) {
 			return 'U';
 		}
 		fclose($pipes[0]);
 		$deadline = hrtime(true) + max(1, $timeout) * 1000000000;
+
 		while (true) {
-			$status = proc_get_status($process);
+			$status   = proc_get_status($process);
 			$out_stat = fstat($stdout);
 			$err_stat = fstat($stderr);
+
 			if (!$status || !$out_stat || !$err_stat || $out_stat['size'] + $err_stat['size'] > 1048576 || hrtime(true) >= $deadline) {
 				proc_terminate($process, 9);
+
 				return 'U';
 			}
+
 			if (!$status['running']) {
 				$exit = $status['exitcode'];
+
 				break;
 			}
 			usleep(2000);
 		}
-		$closed = proc_close($process);
+		$closed  = proc_close($process);
 		$process = null;
 		rewind($stdout);
 		rewind($stderr);
+
 		return cisco_health_binary_response((string)stream_get_contents($stdout, 1048577),
 			(string)stream_get_contents($stderr, 1048577), $exit >= 0 ? $exit : $closed, $version, $numeric);
 	} finally {
@@ -482,36 +503,42 @@ function cisco_health_binary_get_files(array $command, int|float $timeout, strin
 }
 
 /** Run one binary GET, retaining stderr without exposing credentials or changing core. */
-function cisco_health_binary_get(array|string $command, int|float $timeout, string $version, bool $numeric) : string {
+function cisco_health_binary_get(array $command, int|float $timeout, string $version, bool $numeric) : string {
 	if (PHP_OS_FAMILY === 'Windows') {
-		return is_array($command) ? cisco_health_binary_get_files($command, $timeout, $version, $numeric) : 'U';
+		return cisco_health_binary_get_files($command, $timeout, $version, $numeric);
 	}
 	$process = @proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+
 	if (!is_resource($process)) {
 		return 'U';
 	}
 	fclose($pipes[0]);
 	stream_set_blocking($pipes[1], false);
 	stream_set_blocking($pipes[2], false);
-	$stdout = '';
-	$stderr = '';
-	$exit = -1;
-	$failed = false;
+	$stdout   = '';
+	$stderr   = '';
+	$exit     = -1;
+	$failed   = false;
 	$deadline = microtime(true) + max(1, $timeout);
+
 	while (true) {
 		$stdout .= (string)stream_get_contents($pipes[1], 65536);
 		$stderr .= (string)stream_get_contents($pipes[2], 65536);
 		$status = proc_get_status($process);
+
 		// A GET returns one value. Bound both output and total elapsed time.
 		if (strlen($stdout) + strlen($stderr) > 1048576 || microtime(true) >= $deadline) {
 			$failed = true;
 			proc_terminate($process, 9);
+
 			break;
 		}
+
 		if (!$status || !$status['running']) {
 			$exit = $status ? $status['exitcode'] : -1;
 			$stdout .= (string)stream_get_contents($pipes[1], 65536);
 			$stderr .= (string)stream_get_contents($pipes[2], 65536);
+
 			break;
 		}
 		usleep(2000);
@@ -519,12 +546,15 @@ function cisco_health_binary_get(array|string $command, int|float $timeout, stri
 	fclose($pipes[1]);
 	fclose($pipes[2]);
 	$closed = proc_close($process);
+
 	if ($failed || strlen($stdout) + strlen($stderr) > 1048576) {
 		return 'U';
 	}
+
 	if ($exit < 0) {
 		$exit = $closed;
 	}
+
 	return cisco_health_binary_response($stdout, $stderr, $exit, $version, $numeric);
 }
 
@@ -538,6 +568,7 @@ function cisco_health_binary_response(string $stdout, string $stderr, int $exit,
 		return 'No Such Name';
 	}
 	$value = trim(preg_replace('/[\r\n]+/', ' ', $stdout));
+
 	return $exit === 0 && $value !== '' && stripos($value . $stderr, 'Timeout') === false ? $value : 'U';
 }
 
@@ -546,7 +577,6 @@ function cisco_health_snmp_get_raw($hostname, $community, $oid, $version, $auth_
 	$auth_proto = '', $priv_pass = '', $priv_proto = '', $context = '',
 	$port = 161, $timeout_ms = 500, $retries = 0, $environ = SNMP_POLLER,
 	$engineid = '', $value_output_format = SNMP_STRING_OUTPUT_GUESS, $numeric_value = false) {
-
 	global $config, $snmp_error;
 
 	$max_oids   = 1;
@@ -571,6 +601,7 @@ function cisco_health_snmp_get_raw($hostname, $community, $oid, $version, $auth_
 		// Numeric callers need wire values, not MIB DISPLAY-HINT or UNITS formatting.
 		// Preserve explicit unsupported-OID warnings; false alone also means timeout.
 		$retrieval = null;
+
 		if ($numeric_value) {
 			$retrieval = snmp_get_valueretrieval();
 			snmp_set_valueretrieval(SNMP_VALUE_PLAIN);
@@ -578,8 +609,10 @@ function cisco_health_snmp_get_raw($hostname, $community, $oid, $version, $auth_
 			$previous_handler = set_error_handler(static function ($severity, $message, $file, $line) use (&$snmp_error, &$previous_handler) {
 				if (preg_match('/^snmp(?:2_|3_)?get\(/', $message)) {
 					$snmp_error = $message;
+
 					return true;
 				}
+
 				return $previous_handler ? $previous_handler($severity, $message, $file, $line) : false;
 			});
 		}
@@ -623,10 +656,10 @@ function cisco_health_snmp_get_raw($hostname, $community, $oid, $version, $auth_
 			$snmp_value = 'U';
 		}
 	} else {
-		$snmp_value = array();
-		$hostname = cacti_format_ipv6_colon($hostname);
+		$snmp_value = [];
+		$hostname   = cacti_format_ipv6_colon($hostname);
 
-		/* net snmp want the timeout in seconds */
+		// net snmp want the timeout in seconds
 		$timeout_s = (int) ceil($timeout_ms / 1000);
 
 		// Older branches expose v3 credential arrays but not the full GET builder.
@@ -634,15 +667,18 @@ function cisco_health_snmp_get_raw($hostname, $community, $oid, $version, $auth_
 		if (!function_exists('cacti_get_snmp_auth_args')) {
 			if ($version == '1' || $version == '2') {
 				$snmp_auth = ['-c', (string)$community];
-				$version = $version == '2' ? '2c' : '1';
+				$version   = $version == '2' ? '2c' : '1';
 			} elseif ($version == '3') {
 				$snmp_auth = snmp_build_v3_cred_args($auth_proto, $auth_user, $auth_pass, $priv_proto, $priv_pass);
+
 				if (!$snmp_auth) {
 					return 'U';
 				}
+
 				if ($context !== '') {
 					$snmp_auth = array_merge($snmp_auth, ['-n', (string)$context]);
 				}
+
 				if ($engineid !== '') {
 					$snmp_auth = array_merge($snmp_auth, ['-e', (string)$engineid]);
 				}
@@ -654,27 +690,29 @@ function cisco_health_snmp_get_raw($hostname, $community, $oid, $version, $auth_
 				['-Ofntev' . ($value_output_format == SNMP_STRING_OUTPUT_HEX ? 'x' : '')],
 				$snmp_auth, ['-v', (string)$version, '-t', (string)$timeout_s,
 					'-r', (string)$retries, '--', $hostname . ':' . (int)$port, $oid]);
+
 			return cisco_health_binary_get($command, ($timeout_s * ($retries + 1)) + 2, (string)$version, $numeric_value);
 		}
 
 		$snmp_auth = cacti_get_snmp_auth_args($version, $community, $auth_proto, $auth_user,
 			$auth_pass, $priv_proto, $priv_pass, $context, $engineid);
 
-		/* no valid snmp version has been set, get out */
+		// no valid snmp version has been set, get out
 		if (empty($snmp_auth)) {
 			return 'U';
 		}
 
 		$binary = read_config_option('path_snmpget');
-		$args   = array_merge(array('-Ofntev' . ($value_output_format == SNMP_STRING_OUTPUT_HEX ? 'x' : '')),
-			$snmp_auth, array('-v', $version, '-t', (string) $timeout_s, '-r', (string) $retries, '--',
-			snmp_format_target_arg($hostname, $port), $oid));
+		$args   = array_merge(['-Ofntev' . ($value_output_format == SNMP_STRING_OUTPUT_HEX ? 'x' : '')],
+			$snmp_auth, ['-v', $version, '-t', (string) $timeout_s, '-r', (string) $retries, '--',
+			snmp_format_target_arg($hostname, $port), $oid]);
 
 		if ($numeric_value) {
 			$args = array_merge(['-m', '', '-OU'], $args);
 		}
 
 		cacti_snmp_debug_command($binary, $args);
+
 		return cisco_health_binary_get(array_merge([$binary], $args),
 			cacti_snmp_command_timeout($timeout_s, $retries), (string)$version, $numeric_value);
 	}

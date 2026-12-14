@@ -1,0 +1,1 @@
+Fix tree permission checks and sorting, device template cleanup, graph deletion with aggregates, template resequencing and aggregate pruning ported from 1.2.x

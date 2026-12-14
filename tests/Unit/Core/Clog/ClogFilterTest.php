@@ -12,7 +12,7 @@
  +-------------------------------------------------------------------------+
 */
 
-test('literal log search matches a date and punctuation regardless of case', function () {
+test('literal log search matches a date and punctuation regardless of case', function (): void {
 	$line   = '2026/11/18 - SYSTEM NOTE: Interface [missing; retry]';
 	$filter = '11/18 - system note: interface [MISSING;';
 
@@ -21,7 +21,7 @@ test('literal log search matches a date and punctuation regardless of case', fun
 		->and(determine_display_log_entry(-1, 'other line', $filter, false))->toBe('other line');
 });
 
-test('log search preserves regex operators, uppercase escapes and delimiters', function () {
+test('log search preserves regex operators, uppercase escapes and delimiters', function (): void {
 	$line   = "2026/11/18 - Interface 'up'";
 	$filter = "^2026/11/[0-9]+ - interface '\\D+'$";
 
@@ -30,7 +30,7 @@ test('log search preserves regex operators, uppercase escapes and delimiters', f
 		->and(determine_display_log_entry(-1, 'SYSTEM [missing', '[MISSING', true))->toBe('SYSTEM [missing');
 });
 
-test('log search matches long repetitions and handles alternatives and negated classes', function () {
+test('log search matches long repetitions and handles alternatives and negated classes', function (): void {
 	$line = str_repeat('ab', 1500);
 
 	expect(determine_display_log_entry(-1, $line, '^(?:ab)+?$', true))->toBe($line)
@@ -38,14 +38,14 @@ test('log search matches long repetitions and handles alternatives and negated c
 		->and(determine_display_log_entry(-1, 'etha', '^(eth|wan)[^a-z]$', true))->toBeFalse();
 });
 
-test('unsupported PCRE syntax is matched as literal text', function () {
+test('unsupported PCRE syntax is matched as literal text', function (): void {
 	$filter = '(?=ready)';
 
 	expect(determine_display_log_entry(-1, 'ready', $filter, true))->toBeFalse()
 		->and(determine_display_log_entry(-1, 'NOTE (?=READY)', $filter, true))->toBe('NOTE (?=READY)');
 });
 
-test('accepted regex searches run through PCRE and agree with the NFA', function () {
+test('accepted regex searches run through PCRE and agree with the NFA', function (): void {
 	require_once dirname(__DIR__, 4) . '/lib/clog_search.php';
 
 	$lines = [
@@ -69,7 +69,7 @@ test('accepted regex searches run through PCRE and agree with the NFA', function
 	}
 });
 
-test('a line that exhausts the PCRE budget is decided by the NFA without a warning', function () {
+test('a line that exhausts the PCRE budget is decided by the NFA without a warning', function (): void {
 	require_once dirname(__DIR__, 4) . '/lib/clog_search.php';
 
 	$pattern  = CactiLogSearchPattern::compile('(a+)+$');

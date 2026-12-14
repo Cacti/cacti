@@ -1,0 +1,1 @@
+Data source and graph editors save their fields again, which a nested filter form had left outside the editor form

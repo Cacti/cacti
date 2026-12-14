@@ -130,13 +130,14 @@ $variables = [
 	'net'                 => 'Lab & Office', 'purgefile' => '/logs/old & new.log', 'logfile' => '/logs/primary.log',
 	'info'                => ['name' => 'Edge & Core'], 'item' => ['field' => 'Rack & Unit'], 'tree_item' => ['field' => 'Building & Floor'],
 	'snmp_query'          => ['id' => 5, 'name' => 'Cards & Ports'], 'data_template_field' => ['dtr_id' => 7, 'data_source_name' => 'Bytes & Packets'],
-	'save'                => ['id' => 8, 'hostname' => 'edge.example', 'name' => 'Lab & QA', 'graph_name_regexp' => 'A & B'],
+	'save'                => ['id' => 8, 'hostname' => 'edge.example', 'dbhost' => 'db.edge.example', 'name' => 'Lab & QA', 'graph_name_regexp' => 'A & B'],
 	'ds'                  => ['data_source_name' => 'CPU & IO'], 'repo' => ['name' => 'Repo & Mirror'], 'report' => ['name' => 'Traffic & Alerts'],
 	'plugin'              => 'test_plugin', 'function' => 'plugin_test_version', 'plugin_name' => 'Table & Chart', 'display_action' => 'Enable',
 	'required'            => 'monitor', 'xmlfile' => 'sample.xml', 'package_name' => 'Test & QA', 'filename' => 'package.manifest',
 	'file'                => 'release & notes', 'restore_path' => '/plugins/test_plugin', 'basefile' => 'sub & dir/example.php',
 	'tmp_dir'             => '/tmp/Test & QA', 'source' => 'daily', 'error' => 'Service & transport', 'message' => 'Required & missing',
 	'debug'               => "Line & one\nLine \"two\"",
+	'total_ips'           => 70000, 'max_ips' => 65536,
 ];
 
 $cases = [
@@ -160,7 +161,7 @@ $cases = [
 	'lib/html_reports.php'      => 'custom report_message',
 	'lib/html_utility.php'      => 'custom',
 	'lib/package.php'           => 'missing_',
-	'lib/plugins.php'           => 'archive_failed archive_restored directory_error install_error plugin_archive_failed plugin_archive_not_found plugin_archive_removed plugin_archived plugin_config plugins_failed plugins_fetched releases_warning restore_failed rmdata_complete rmdata_not_complete version_error',
+	'lib/plugins.php'           => 'directory_error install_error plugin_archive_removed plugin_config plugin_good plugins_failed plugins_fetched releases_warning rmdata_complete rmdata_not_complete version_error',
 	'lib/reports.php'           => 'remove_error remove_message report_message report_not_scheduled report_scheduled reports_add_device_ reports_no_add_device_',
 	'lib/template.php'          => 'poller_down_',
 	'lib/timespan_settings.php' => 'start_too_early',
@@ -168,8 +169,8 @@ $cases = [
 	'package.php'               => 'package_error',
 	'package_import.php'        => 'import_fail_ import_success_ repo_exists repo_missing',
 	'package_repos.php'         => 'repo_exists repo_missing',
-	'plugins.php'               => 'force_remove_present force_remove_required invalid_plugin invalid_plugin_action plugin_good',
-	'pollers.php'               => 'dupe_dbhost dupe_hostname',
+	'plugins.php'               => 'force_remove_present force_remove_required invalid_plugin invalid_plugin_action',
+	'pollers.php'               => 'dupe_dbhost dupe_hostname poller_sync_permission',
 	'settings.php'              => 'cacti_settings_ poller_',
 	'support.php'               => 'lockout lockout_user',
 ];

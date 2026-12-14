@@ -97,7 +97,7 @@ final class PackageListFilter {
 	}
 
 	public static function encodeSelectedIds(array $ids) : string {
-		return json_encode(array_values(array_map('intval', $ids)), JSON_THROW_ON_ERROR);
+		return json_encode(array_values(array_map(intval(...), $ids)), JSON_THROW_ON_ERROR);
 	}
 
 	public static function decodeSelectedIds(mixed $ids) : array|false {

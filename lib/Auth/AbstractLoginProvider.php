@@ -95,14 +95,26 @@ abstract class AbstractLoginProvider implements LoginProviderInterface {
 	 * @return string The existing value, or '' for a new provider or a missing key.
 	 */
 	protected static function existingParameter(int $id, string $key): string {
+		return (string) (self::storedParameters($id)[$key] ?? '');
+	}
+
+	/**
+	 * Reads the stored parameters of an existing provider row.
+	 *
+	 * @param int $id The login_providers.id, or <= 0 for a new provider.
+	 *
+	 * @return array The decoded parameters, or [] for a new or unknown provider.
+	 */
+	public static function storedParameters(int $id): array {
 		if ($id <= 0) {
-			return '';
+			return [];
 		}
 
-		$parameters = json_decode((string) db_fetch_cell_prepared('SELECT parameters FROM login_providers WHERE id = ?', [$id]), true);
-		$parameters = is_array($parameters) ? $parameters : [];
+		$parameters = json_decode(
+			(string) db_fetch_cell_prepared('SELECT parameters FROM login_providers WHERE id = ?', [$id]),
+			true);
 
-		return (string) ($parameters[$key] ?? '');
+		return is_array($parameters) ? $parameters : [];
 	}
 
 	/**
@@ -188,6 +200,11 @@ abstract class AbstractLoginProvider implements LoginProviderInterface {
 
 	public static function deleteById(int $id): void {
 		db_execute_prepared('DELETE FROM login_providers WHERE id = ?', [$id]);
+
+		// OpenID Connect identity links and the accounts recorded for automatic
+		// linking belong to the provider, and a reused id must not inherit them.
+		db_execute_prepared('DELETE FROM user_auth_identity WHERE provider_id = ?', [$id]);
+		db_execute_prepared('DELETE FROM user_auth_identity_legacy WHERE provider_id = ?', [$id]);
 
 		// Drop any automatic User Group assignment rules that referenced this
 		// provider so they are not left behind to be evaluated at login.

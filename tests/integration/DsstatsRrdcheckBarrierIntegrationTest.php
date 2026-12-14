@@ -32,6 +32,7 @@
  */
 
 require_once __DIR__ . '/../Helpers/UnitStubs.php';
+require_once __DIR__ . '/../Helpers/SqliteColumnProbePDO.php';
 require_once dirname(__DIR__, 2) . '/lib/database.php';
 require_once dirname(__DIR__, 2) . '/lib/dsstats.php';
 require_once dirname(__DIR__, 2) . '/lib/rrdcheck.php';
@@ -140,7 +141,7 @@ test('dsstats_wait_for_children waits for a late-registering child instead of re
 
 	$childPid = barrier_handoff_spawn_late_child($this->dbFile, 'dsstats', 'bchild', 0.6, 0.6);
 
-	$pdo = new PDO('sqlite:' . $this->dbFile);
+	$pdo = new SqliteColumnProbePDO('sqlite:' . $this->dbFile);
 	$pdo->exec('PRAGMA busy_timeout = 5000');
 	barrier_handoff_connect_default_session($pdo);
 
@@ -169,7 +170,7 @@ test('rrdcheck_wait_for_children waits for a late-registering child instead of r
 
 	$childPid = barrier_handoff_spawn_late_child($this->dbFile, 'rrdcheck', 'bchild', 0.6, 0.6);
 
-	$pdo = new PDO('sqlite:' . $this->dbFile);
+	$pdo = new SqliteColumnProbePDO('sqlite:' . $this->dbFile);
 	$pdo->exec('PRAGMA busy_timeout = 5000');
 	barrier_handoff_connect_default_session($pdo);
 

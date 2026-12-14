@@ -24,6 +24,13 @@ window.midwinter = window.midwinter || {};
 midwinter.navigationBox = {
     _plugins: {},
 
+    /* encode a value before it is placed in markup or an attribute */
+    _escape(value) {
+        const entityMap = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#x60;'};
+
+        return String(value === undefined || value === null ? '' : value).replace(/[&<>"'`]/g, (character) => entityMap[character]);
+    },
+
     /**
      * registers a plugin by its namespace path
      * @param {string} path - string path to the plugin
@@ -123,8 +130,9 @@ class cactiNavigation {
 
         /* setup limited to parent instance only */
         if (this.target === cactiNavigation) {
-            this._validateOptions(options, this.#navOptions);
-            this.#nav.session = $.extend(true, {}, this.#navOptions, this.#nav.session);
+            const accepted = this._validateOptions(options, this.#navOptions);
+            // Options passed by the theme are configuration, so they win over a stored session.
+            this.#nav.session = $.extend(true, {}, this.#navOptions, this.#nav.session, accepted);
             this._checkContainers();
             this._initDockResizables();
             this._applySavedSplits();
@@ -282,6 +290,9 @@ class cactiNavigation {
     }
 
     _ensureContainer(id, parent = 'body', content = '') {
+        // the id can come from stored layout state; keep only characters valid in the ids used here
+        id = String(id).replace(/[^\w-]/g, '');
+
         let $el = $(`#${id}`);
         if (!$el.length) {
             $el = $(`<div id="${id}" class="${id}">${content}</div>`).appendTo(parent);
@@ -289,8 +300,11 @@ class cactiNavigation {
         return $el;
     }
 
+    /* copies valid options into defaults; returns the accepted options */
     _validateOptions(options, defaults) {
-        if (!this._isObject(options)) return;
+        const accepted = {};
+
+        if (!this._isObject(options)) return accepted;
 
         for (const [key, value] of Object.entries(options)) {
             if (defaults.hasOwnProperty(key)) {
@@ -303,10 +317,11 @@ class cactiNavigation {
 
                     if (this._isObject(value) && this._isObject(defaults[key])) {
                         // Deep merge for nested objects (like 'dock' or 'layout')
-                        this._validateOptions(options[key], defaults[key]);
+                        accepted[key] = this._validateOptions(options[key], defaults[key]);
                     } else {
                         // Direct assignment for primitives or our special toggle-objects
                         defaults[key] = value;
+                        accepted[key] = value;
                         if (this.target === cactiNavigation) {
                             this.#refreshStorage = true;
                         }
@@ -316,6 +331,8 @@ class cactiNavigation {
                 }
             }
         }
+
+        return accepted;
     }
 
     /* helper & utility methods */
@@ -598,6 +615,7 @@ class cactiButton extends cactiNavigation {
             onclick     : 'auto',
             param       : 'on',
             enabled     : true,
+            hotkey      : '',
         };
 
         // validate and merge
@@ -613,16 +631,20 @@ class cactiButton extends cactiNavigation {
         // use 'toggleConsoleNavigationBox' if set to 'auto'
         const clickFunc = config.onclick === 'auto' ? 'toggleConsoleNavigationBox' : config.onclick;
 
+        // encode every configured value for the attribute it is written into
+        const esc = midwinter.navigationBox._escape;
+
         // build HTML
         const containerHtml = `
             <div class="compact_nav_icon hint--info hint--right hint--rounded" 
-                 data-subtitle="${config.title}" 
-                 data-helper="${config.helper}"  
-                 aria-label="${tooltip}" 
+                 data-subtitle="${esc(config.title)}" 
+                 data-helper="${esc(config.helper)}"  
+                 aria-label="${esc(tooltip)}" 
+                 ${config.hotkey ? `data-hotkey="${esc(config.hotkey)}"` : ''}
                  role="button" 
                  tabindex="0" 
                  aria-pressed="false">
-                <i class="${icon}"></i>
+                <i class="${esc(icon)}"></i>
             </div>`;
 
         const $destination = $(config.destination);
@@ -763,6 +785,11 @@ class cactiBox extends cactiNavigation {
             config.layout.overlay   = saveStates.overlay    || config.layout.overlay;
             config.layout.exclusive = saveStates.exclusive  || config.layout.exclusive;
 
+            // only docked and window boxes keep their open state; closing an overlay is not stored, so it starts closed
+            if (config.layout.style !== 'dock' && config.layout.style !== 'window') {
+                config.status = 'closed';
+            }
+
             // check if we have a style specif width value stored
             const styleSpecificWidth = saveStates[`width_${config.layout.style}`];
 
@@ -777,22 +804,27 @@ class cactiBox extends cactiNavigation {
 
         const { buttons, helper, layout, title, header, width } = config;
 
+        // helpers and layout values can come from stored state, so encode them for the attributes below.
+        // title and header are already encoded for markup, as their translated values are; the title
+        // is encoded once more for data-title, because it is read back and written as markup
+        const esc = midwinter.navigationBox._escape;
+
         // generate UI components
-        const btnSearch     = buttons.search    ? `<div class="navBox-header-button ti-icon-search" data-action="search" data-helper="${helper}" role="button" tabindex="0"></div>` : '';
-        const inputSearch   = buttons.search    ? `<div class="navBox-header-search"><input type="search" name="navBox-header-search" placeholder="Search in ${title}" data-helper="${helper}" tabindex="0"></div>` : '';
-        const btnMenu       = buttons.menu      ? `<div class="navBox-header-button context-menu ti-icon-dots-vertical" data-action="menu" data-helper="${helper}" role="button" tabindex="0"></div>` : '';
-        const btnClose      = buttons.close     ? `<div class="navBox-header-button ti-icon-minus" data-action="close" data-helper="${helper}" role="button" tabindex="0"></div>` : '';
+        const btnSearch     = buttons.search    ? `<div class="navBox-header-button ti-icon-search" data-action="search" data-helper="${esc(helper)}" role="button" tabindex="0"></div>` : '';
+        const inputSearch   = buttons.search    ? `<div class="navBox-header-search"><input type="search" name="navBox-header-search" placeholder="Search in ${title}" data-helper="${esc(helper)}" tabindex="0"></div>` : '';
+        const btnMenu       = buttons.menu      ? `<div class="navBox-header-button context-menu ti-icon-dots-vertical" data-action="menu" data-helper="${esc(helper)}" role="button" tabindex="0"></div>` : '';
+        const btnClose      = buttons.close     ? `<div class="navBox-header-button ti-icon-minus" data-action="close" data-helper="${esc(helper)}" role="button" tabindex="0"></div>` : '';
         const rightButtons  = (btnMenu + btnClose) || '<div class="navBox-header-dropdown invisible"></div>';
 
         // assemble container
         const containerHtml = `
-            <div class="${this.prefix}-${this.className}" data-title="${title}" data-helper="${helper}" 
-                 data-plugin="${config.pluginType}"
-                 data-refresh="${config.isRefreshable}" 
-                 data-status="${config.status}" 
-                 data-height="${layout.height}" data-width="${width}" data-align="${layout.align}"
-                 data-style="${layout.style}" data-dock="${layout.dock}" data-overlay="${layout.overlay}"
-                 data-exclusive="${layout.exclusive}">
+            <div class="${this.prefix}-${this.className}" data-title="${esc(title)}" data-helper="${esc(helper)}" 
+                 data-plugin="${esc(config.pluginType)}"
+                 data-refresh="${esc(config.isRefreshable)}" 
+                 data-status="${esc(config.status)}" 
+                 data-height="${esc(layout.height)}" data-width="${esc(width)}" data-align="${esc(layout.align)}"
+                 data-style="${esc(layout.style)}" data-dock="${esc(layout.dock)}" data-overlay="${esc(layout.overlay)}"
+                 data-exclusive="${esc(layout.exclusive)}">
                 <div class="navBox-header">
                     ${btnSearch}
                     ${inputSearch}
@@ -1111,13 +1143,16 @@ class cactiBox extends cactiNavigation {
         const destinationSelector = `#${prefix}-Dock${this._ucFirst(outer)} > .${prefix}-DockInner${this._ucFirst(inner)}`;
 
         const $destination = $(destinationSelector);
+
+        // a stored dock position can name a dock side that is not enabled; keep the box where it is
+        if (!$destination.length) return;
+
         const $oldParent = $box.parent();
 
         $box.detach().appendTo($destination);
 
         if (typeof restoral !== "boolean") {
-            console.log('here')
-            this._updateNavigationButton($box, true);
+            this._updateNavigationButton($box.attr('data-helper'), true);
             this._hideSiblings($box);
 
             if ($oldParent.is(`[class*="DockInner"]`)) {

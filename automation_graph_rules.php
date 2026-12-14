@@ -292,7 +292,7 @@ function form_save() : void {
 
 		$save              = [];
 		$save['id']        = CactiValidator::validateInput(grv('item_id'), 'item_id', [new Assert\NotBlank(), new Assert\Regex('/^[0-9]+$/')]);
-		$save['hash']      = get_hash_automation(grv('id_item'), 'automation_graph_rule_items');
+		$save['hash']      = get_hash_automation((int) $save['id'], 'automation_graph_rule_items');
 		$save['rule_id']   = CactiValidator::validateInput(grv('id'), 'id', [new Assert\NotBlank(), new Assert\Regex('/^[0-9]+$/')]);
 		$save['sequence']  = CactiValidator::validateInput(gnrv('sequence'), 'sequence', [new Assert\NotBlank(), new Assert\Regex('/^[0-9]+$/')]);
 		$save['operation'] = CactiValidator::validateInput(gnrv('operation'), 'operation', [new Assert\Regex('/^[-0-9]+$/')]);
@@ -300,28 +300,26 @@ function form_save() : void {
 		$save['operator']  = CactiValidator::validateInput((isrv('operator') ? gnrv('operator') : ''), 'operator', [new Assert\Regex('/^[0-9]+$/')]);
 		$save['pattern']   = CactiValidator::validateInput((isrv('pattern') ? gnrv('pattern') : ''), 'pattern', []);
 
-		// Test for SQL injections
-		$field_name = str_replace(['ht.', 'h.', 'gt.', 'gtg.'], '', $save['field']);
+		// Test for SQL injections and sensitive credential columns
+		if (cacti_automation_is_sensitive_host_field($save['field'])) {
+			raise_message('sql_injection', __('Invalid or restricted field specified in Graph automation'), MESSAGE_LEVEL_ERROR);
 
-		$exists = db_fetch_cell_prepared('SELECT field_name
-			FROM host_snmp_cache
-			WHERE field_name = ?
-			LIMIT 1',
-			[$field_name]);
+			cacti_log(sprintf('ERROR: Restricted credential field specified in Graph Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
 
-		if (!$exists) {
-			// check the case where there is no entry in the host_snmp_cache table yet
-			if ("'$field_name'" != db_qstr($field_name)) {
-				if (!db_column_exists('host', $field_name) && !db_column_exists('host_template', $field_name) && !db_column_exists('graph_templates', $field_name) && !db_column_exists('graph_templates_graph', $field_name)) {
-					raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Graph automation'), MESSAGE_LEVEL_ERROR);
+			header('Location: automation_graph_rules.php?header=false&action=edit&id=' . grv('id'));
 
-					cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Graph Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
+			exit;
+		}
 
-					header('Location: automation_graph_rules.php?header=false&action=edit&id=' . grv('id'));
+		// an input field of the rule's data query, or a column the rule editor offers
+		if ($save['field'] !== '' && !cacti_automation_graph_rule_field_is_valid((int) $save['rule_id'], $save['field'])) {
+			raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Graph automation'), MESSAGE_LEVEL_ERROR);
 
-					exit;
-				}
-			}
+			cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Graph Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
+
+			header('Location: automation_graph_rules.php?header=false&action=edit&id=' . grv('id'));
+
+			exit;
 		}
 
 		$item_id = null;
@@ -350,7 +348,7 @@ function form_save() : void {
 		$save = [];
 
 		$save['id']        = CactiValidator::validateInput(grv('item_id'), 'item_id', [new Assert\NotBlank(), new Assert\Regex('/^[0-9]+$/')]);
-		$save['hash']      = get_hash_automation(grv('item_idid'), 'automation_match_rule_items');
+		$save['hash']      = get_hash_automation((int) $save['id'], 'automation_match_rule_items');
 		$save['rule_id']   = CactiValidator::validateInput(grv('id'), 'id', [new Assert\NotBlank(), new Assert\Regex('/^[0-9]+$/')]);
 		$save['rule_type'] = AUTOMATION_RULE_TYPE_GRAPH_MATCH;
 		$save['sequence']  = CactiValidator::validateInput(gnrv('sequence'), 'sequence', [new Assert\NotBlank(), new Assert\Regex('/^[0-9]+$/')]);
@@ -359,10 +357,8 @@ function form_save() : void {
 		$save['operator']  = CactiValidator::validateInput((isrv('operator') ? gnrv('operator') : ''), 'operator', [new Assert\Regex('/^[0-9]+$/')]);
 		$save['pattern']   = CactiValidator::validateInput((isrv('pattern') ? gnrv('pattern') : ''), 'pattern', []);
 
-		// Test for SQL injections
-		$field_name = str_replace(['ht.', 'h.', 'gt.'], '', $save['field']);
-
-		if (!db_column_exists('host', $field_name) && !db_column_exists('host_template', $field_name) && !db_column_exists('graph_templates', $field_name)) {
+		// Test for SQL injections and sensitive credential columns
+		if (!cacti_automation_rule_field_is_valid($save['field'])) {
 			raise_message('sql_injection', __('An attempt was made to perform a SQL injection in Graph automation'), MESSAGE_LEVEL_ERROR);
 
 			cacti_log(sprintf('ERROR: An attempt was made to perform a SQL Injection in Graph Automation from client address \'%s\'', get_client_addr()), false, 'SECURITY');
@@ -404,6 +400,8 @@ function automation_graph_rules_form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -448,7 +446,7 @@ function automation_graph_rules_form_actions() : void {
 
 					$(function() {
 						//debugger;
-						DownloadStart(\'automation_graph_rules.php?action=export&selected_items=' . gnrv('selected_items') . '\');
+						DownloadStart(' . cacti_js_encode(cacti_url('automation_graph_rules.php', ['action' => 'export', 'selected_items' => serialize($selected_items)])) . ');
 					});
 				</script>
 				<iframe id="download_iframe" style="display:none;"></iframe>';
@@ -521,7 +519,8 @@ function automation_graph_rules_form_actions() : void {
 							'method'  => 'textbox',
 							'title'   => __('Title Format'),
 							'default' => '<rule_name> (1)',
-							'width'   => 25
+							'width'   => 255,
+							'size'    => 30
 						]
 					]
 				]
@@ -751,8 +750,8 @@ function automation_graph_rules_edit() : void {
 
 		html_end_box(true, true);
 
-		form_hidden_box('id', (isset($rule['id']) ? $rule['id'] : '0'), '');
-		form_hidden_box('item_id', (isset($rule['item_id']) ? $rule['item_id'] : '0'), '');
+		form_hidden_box('id', ($rule['id'] ?? '0'), '');
+		form_hidden_box('item_id', ($rule['item_id'] ?? '0'), '');
 		form_hidden_box('save_component_automation_graph_rule', '1', '');
 
 		// display the rule items -------------------------------------------------------------------------------
@@ -796,7 +795,7 @@ function automation_graph_rules_edit() : void {
 		$('#show_device_sql').click(function(event) {
 			event.stopPropagation();
 			$('#sql_device_query').dialog({
-				'title': '<?php print __('SQL Debug Output'); ?>',
+				'title': <?php print json_encode(__('SQL Debug Output')); ?>,
 				'autoOpen': true,
 				'width': 700
 			});
@@ -805,7 +804,7 @@ function automation_graph_rules_edit() : void {
 		$('#show_sql').click(function(event) {
 			event.stopPropagation();
 			$('#sql_query').dialog({
-				'title': '<?php print __('SQL Debug Output'); ?>',
+				'title': <?php print json_encode(__('SQL Debug Output')); ?>,
 				'autoOpen': true,
 				'width': 700
 			});
@@ -945,13 +944,13 @@ function automation_graph_rules() : void {
 	}
 
 	if (grv('status') == '-2') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "agr.enabled = 'on'";
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "agr.enabled = 'on'";
 	} elseif (grv('status') == '-3') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "agr.enabled = ''";
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "agr.enabled = ''";
 	}
 
 	if (grv('snmp_query_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE ') . 'agr.snmp_query_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : ' WHERE ') . 'agr.snmp_query_id = ?';
 		$sql_params[] = grv('snmp_query_id');
 	}
 
@@ -961,7 +960,7 @@ function automation_graph_rules() : void {
 		ON agr.snmp_query_id = sq.id
 		LEFT JOIN snmp_query_graph AS sqg
 		ON agr.graph_type_id = sqg.id
-		$sql_where");
+		$sql_where", $sql_params);
 
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows;

@@ -29,8 +29,7 @@ on:
 # This workflow is meant to live on develop. Protected branches do not permit
 # bot bypasses, so updates are proposed through a dedicated reviewable PR.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: update-contributors
@@ -41,56 +40,44 @@ env:
 
 jobs:
   refresh:
+    # Forks have no contributor PRs to propose.
+    if: github.repository == 'Cacti/cacti'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: develop
           fetch-depth: 0
-          # Required only for pushing the dedicated automation branch below.
-          persist-credentials: true
+          # The contributor script runs without a stored token; the push
+          # step below supplies credentials for its own duration only.
+          persist-credentials: false
 
       - name: Refresh contributors
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 .github/scripts/update-contributors.py
 
-      - name: Commit and push update branch
-        id: update
-        run: |
-          set -euo pipefail
-
-          if git diff --quiet -- .all-contributorsrc README.md; then
-            echo "no changes to commit"
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$UPDATE_BRANCH"
-          git add .all-contributorsrc README.md
-          git commit -s -m "chore(contributors): update contributor list"
-          git push --force origin "HEAD:refs/heads/${UPDATE_BRANCH}"
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-
-      - name: Open or update contributors pull request
-        if: steps.update.outputs.changed == 'true'
+      # refresh-pr.sh skips the push when the update branch already holds the
+      # same files, so a no-op run does not dismiss approvals or restart CI.
+      #
+      # GITHUB_TOKEN pushes do not start workflow runs, so the update PR shows
+      # no checks until someone re-runs them. Switching GH_TOKEN to a GitHub App
+      # installation token would start CI; the organization has no App for it yet.
+      - name: Open or update the contributors pull request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          existing="$(gh pr list --head "$UPDATE_BRANCH" --base develop --state open --json number --jq '.[0].number // empty')"
-          if [ -n "$existing" ]; then
-            gh pr edit "$existing" \
-              --title "chore(contributors): update contributor list" \
-              --body "Automated contributor metadata refresh."
-          else
-            gh pr create \
-              --base develop \
-              --head "$UPDATE_BRANCH" \
-              --title "chore(contributors): update contributor list" \
-              --body "Automated contributor metadata refresh."
-          fi
+          body_file="$(mktemp)"
+          echo 'Automated contributor metadata refresh.' > "$body_file"
+          .github/scripts/refresh-pr.sh \
+            --branch "$UPDATE_BRANCH" \
+            --message 'chore(contributors): update contributor list' \
+            --title 'chore(contributors): update contributor list' \
+            --body-file "$body_file" \
+            -- .all-contributorsrc README.md

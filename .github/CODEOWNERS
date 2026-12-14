@@ -11,6 +11,7 @@
 # Authentication and identity.
 /lib/auth.php              @Cacti/cacti-developers @Cacti/cacti-security
 /lib/ldap.php              @Cacti/cacti-developers @Cacti/cacti-security
+/lib/Auth/                 @Cacti/cacti-developers @Cacti/cacti-security
 /auth_login.php            @Cacti/cacti-developers @Cacti/cacti-security
 /auth_changepassword.php   @Cacti/cacti-developers @Cacti/cacti-security
 /auth_profile.php          @Cacti/cacti-developers @Cacti/cacti-security
@@ -29,3 +30,15 @@
 /.github/                  @Cacti/cacti-developers @Cacti/cacti-security
 /composer.json             @Cacti/cacti-developers @Cacti/cacti-security
 /api/composer.json         @Cacti/cacti-developers @Cacti/cacti-security
+/composer.lock             @Cacti/cacti-developers @Cacti/cacti-security
+/api/composer.lock         @Cacti/cacti-developers @Cacti/cacti-security
+/package.json              @Cacti/cacti-developers @Cacti/cacti-security
+/package-lock.json         @Cacti/cacti-developers @Cacti/cacti-security
+/tests/e2e/package*.json   @Cacti/cacti-developers @Cacti/cacti-security
+
+# Container images and compose files.
+/.dockerignore             @Cacti/cacti-developers @Cacti/cacti-security
+/docker/                   @Cacti/cacti-developers @Cacti/cacti-security
+Dockerfile*                @Cacti/cacti-developers @Cacti/cacti-security
+docker-compose*.yml        @Cacti/cacti-developers @Cacti/cacti-security
+compose*.yml               @Cacti/cacti-developers @Cacti/cacti-security

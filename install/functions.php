@@ -227,10 +227,65 @@ function prune_deprecated_files() : void {
 	}
 }
 
-function prime_default_settings() : void {
+/**
+ * Check the prepared production dependency tree without executing Composer.
+ * This checks package metadata and directories, not individual file integrity.
+ */
+function install_validate_vendor_dependencies(string $base) : bool {
+	$vendor = $base . '/include/vendor';
+
+	if (!is_file($vendor . '/autoload.php') ||
+		!is_readable($base . '/composer.lock') ||
+		!is_readable($vendor . '/composer/installed.json')) {
+		return false;
+	}
+
+	$lock_json      = file_get_contents($base . '/composer.lock');
+	$installed_json = file_get_contents($vendor . '/composer/installed.json');
+
+	if ($lock_json === false || $installed_json === false) {
+		return false;
+	}
+
+	$lock      = json_decode($lock_json, true);
+	$installed = json_decode($installed_json, true);
+
+	if (!isset($lock['packages'], $installed['packages']) ||
+		!is_array($lock['packages']) || !is_array($installed['packages'])) {
+		return false;
+	}
+
+	$packages = array_column($installed['packages'], null, 'name');
+
+	foreach ($lock['packages'] as $required) {
+		if (!isset($required['name'], $required['version'])) {
+			return false;
+		}
+
+		$package = $packages[$required['name']] ?? [];
+
+		if (($package['version'] ?? null) !== $required['version']) {
+			return false;
+		}
+
+		// Composer metapackages have no files or installation directory.
+		if (($required['type'] ?? '') !== 'metapackage' &&
+			(!isset($package['install-path']) || !is_dir($vendor . '/composer/' . $package['install-path']))) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+function prime_default_settings() : bool {
 	global $settings;
 
-	if (is_array($settings) && !isset($_SESSION['settings_primed'])) {
+	if (!is_array($settings)) {
+		return false;
+	}
+
+	if (!isset($_SESSION['settings_primed'])) {
 		$defaults = [];
 
 		foreach ($settings as $tab_array) {
@@ -259,13 +314,17 @@ function prime_default_settings() : void {
 				$params[]       = $value;
 			}
 
-			db_execute_prepared('INSERT IGNORE INTO settings
+			if (!db_execute_prepared('INSERT IGNORE INTO settings
 				(name, value) VALUES ' . implode(', ', $placeholders),
-				$params);
+				$params)) {
+				return false;
+			}
 		}
 	}
 
 	$_SESSION['settings_primed'] = true;
+
+	return true;
 }
 
 function install_create_csrf_secret(string $file) : bool {
@@ -353,8 +412,6 @@ function install_rmdir(string $directory) : void {
  * @param string $directory  Directory name
  * @param bool   $del_parent True, and the directory and contents will be
  *                           removed.  Otherwise the directory will remain.
- *
- * @return void
  */
 function install_rmdir_recursive(string $directory, bool $del_parent = false) : void {
 	if (substr($directory, 0, 1) != '/') {
@@ -552,11 +609,13 @@ function install_test_temporary_table() : bool {
 }
 
 function db_install_execute(string $sql, array $params = [], bool $log = true) : int {
-	$status = (db_execute_prepared($sql, $params, $log) ? DB_STATUS_SUCCESS : DB_STATUS_ERROR);
+	$status = (db_execute_prepared($sql, $params, $log && empty($params), redact: true) ? DB_STATUS_SUCCESS : DB_STATUS_ERROR);
 
 	if ($log) {
 		db_install_add_cache($status, $sql, $params);
 	}
+
+	install_record_sql($sql);
 
 	return $status;
 }
@@ -576,6 +635,8 @@ function db_install_update_table(string $table, array $data, bool $removecolumns
 
 	$database_last_error = false;
 
+	install_record_columns($table, array_column($data['columns'] ?? [], 'name'));
+
 	$status = db_update_table($table, $data, $removecolumns) ? DB_STATUS_SUCCESS : DB_STATUS_ERROR;
 	$sql    = sprintf('Synchronize table definition for `%s`', str_replace('`', '``', $table));
 
@@ -587,12 +648,7 @@ function db_install_update_table(string $table, array $data, bool $removecolumns
 /**
  * Provides database fetch functions during install
  *
- * @param string  $func
- * @param string  $sql
- * @param array   $params
  * @param boolean $log
- *
- * @return array
  */
 function db_install_fetch_function(string $func, string $sql, array $params = [], bool $log = true) : array {
 	global $database_last_error;
@@ -617,6 +673,57 @@ function db_install_fetch_function(string $func, string $sql, array $params = []
 	return ['status' => $status, 'data' => $data];
 }
 
+/**
+ * Run a statement outside the upgrade-status ledger, as db_execute() does,
+ * and record any column it adds for the post-upgrade schema check.
+ */
+function db_install_record_execute(string $sql) : bool {
+	install_record_sql($sql);
+
+	return db_execute($sql);
+}
+
+/**
+ * Remember that a migration asked for these columns of $table during this run.
+ *
+ * @param list<string> $columns
+ */
+function install_record_columns(string $table, array $columns) : void {
+	global $install_recorded_columns;
+
+	foreach ($columns as $column) {
+		$install_recorded_columns[$table . '.' . $column] = true;
+	}
+}
+
+/** Record the columns an ALTER TABLE statement adds. */
+function install_record_sql(string $sql) : void {
+	require_once CACTI_PATH_LIBRARY . '/Installer/SchemaRequirements.php';
+
+	foreach (\Cacti\Installer\SchemaRequirements::addedColumns($sql) as $column) {
+		[$table, $name] = explode('.', $column, 2);
+		install_record_columns($table, [$name]);
+	}
+}
+
+/**
+ * The columns the migrations of this run asked to add, as table.column.
+ *
+ * @return list<string>
+ */
+function install_recorded_columns() : array {
+	global $install_recorded_columns;
+
+	return array_map('strval', array_keys($install_recorded_columns ?? []));
+}
+
+/** Forget the columns recorded by an earlier run in this process. */
+function install_reset_recorded_columns() : void {
+	global $install_recorded_columns;
+
+	$install_recorded_columns = [];
+}
+
 function db_install_fetch_assoc(string $sql, array $params = [], bool $log = true) : array {
 	return db_install_fetch_function('db_fetch_assoc_prepared', $sql, $params, $log);
 }
@@ -636,6 +743,8 @@ function db_install_add_column(string $table, array $column, bool $ignore = true
 	$status = DB_STATUS_SKIPPED;
 
 	$sql = 'ALTER TABLE `' . $table . '` ADD COLUMN `' . $column['name'] . '`';
+
+	install_record_columns($table, [$column['name']]);
 
 	if (!db_table_exists($table)) {
 		$database_last_error = 'Table \'' . $table . '\' missing, cannot add column \'' . $column['name'] . '\'';
@@ -663,6 +772,8 @@ function db_install_change_column(string $table, array $column, bool $ignore = t
 	}
 
 	$sql = 'ALTER TABLE `' . $table . '` CHANGE `' . $column['old_name'] . '` `' . $column['name'] . '`';
+
+	install_record_columns($table, [$column['name']]);
 
 	if (!db_table_exists($table)) {
 		$database_last_error = 'Table \'' . $table . '\' missing, cannot change column \'' . $column['name'] . '\'';
@@ -806,28 +917,17 @@ function db_install_add_cache(int $status, string $sql, mixed $params = null) : 
 		$database_upgrade_status[$cacti_upgrade_version] = [];
 	}
 
-	$query    = clean_up_lines($sql);
-	$actual   = 0;
-	$expected = substr_count($query, '?');
-
-	if (cacti_sizeof($params)) {
-		foreach ($params as $arg) {
-			$pos = strpos($query, '?');
-
-			if ($pos !== false) {
-				$actual++;
-				$query = substr_replace($query, "'$arg'", $pos, 1);
-			}
-		}
-	}
-
-	$sql = clean_up_lines($query);
+	// Retain placeholders, never substitute parameter values into diagnostics.
+	$sql      = clean_up_lines($sql);
+	$actual   = is_array($params) ? count($params) : 0;
+	$expected = substr_count($sql, '?');
+	$error    = empty($database_last_error) ? '' : 'Database operation failed (error details omitted)';
 
 	if ($actual !== $expected) {
 		$sql .= "\n [[ WARNING: $expected parameters expected, $actual provided ]]";
 	}
 
-	$database_upgrade_status[$cacti_upgrade_version][] = ['status' => $status, 'sql' => $sql, 'error' => $database_last_error];
+	$database_upgrade_status[$cacti_upgrade_version][] = ['status' => $status, 'sql' => $sql, 'error' => $error];
 
 	$cacheFile = '';
 
@@ -836,8 +936,8 @@ function db_install_add_cache(int $status, string $sql, mixed $params = null) : 
 	}
 
 	if (!empty($cacheFile)) {
-		log_install_high('cache','<[version]> ' . $cacti_upgrade_version . ' <[status]> ' . $status . ' <[sql]> ' . clean_up_lines($sql) . ' <[error]> ' . $database_last_error);
-		file_put_contents($cacheFile, '<[version]> ' . $cacti_upgrade_version . ' <[status]> ' . $status . ' <[sql]> ' . clean_up_lines($sql) . ' <[error]> ' . $database_last_error . PHP_EOL, FILE_APPEND);
+		log_install_high('cache','<[version]> ' . $cacti_upgrade_version . ' <[status]> ' . $status . ' <[sql]> ' . clean_up_lines($sql) . ' <[error]> ' . $error);
+		file_put_contents($cacheFile, '<[version]> ' . $cacti_upgrade_version . ' <[status]> ' . $status . ' <[sql]> ' . clean_up_lines($sql) . ' <[error]> ' . $error . PHP_EOL, FILE_APPEND);
 	}
 }
 
@@ -940,6 +1040,14 @@ function find_best_path(string $binary_name) : string {
 }
 
 function install_setup_get_templates() : array {
+	// Reading every package costs about 50 ms and the installer asks several
+	// times per request, so read them once. The set is fixed for a request.
+	static $info = null;
+
+	if ($info !== null) {
+		return $info;
+	}
+
 	if (CACTI_WEB) {
 		ini_set('zlib.output_compression', '0');
 	}
@@ -1315,6 +1423,136 @@ function install_file_paths() : array {
 	return $input;
 }
 
+/**
+ * Replace the remote poller assignment without truncating the live configuration.
+ */
+function install_write_poller_config(string $file, int $poller_id) : bool {
+	$path = realpath($file);
+
+	if ($path === false || !is_file($path) || !is_writable($path)) {
+		return false;
+	}
+
+	$contents = file_get_contents($path);
+	$stat     = stat($path);
+
+	if ($contents === false || $stat === false) {
+		return false;
+	}
+
+	$original = $contents;
+	$contents = preg_replace('~^([ \t]*)\$poller_id[ \t]*=[^;\r\n]*;[ \t]*(?://[^\r\n]*|\#[^\r\n]*)?\r?$~m',
+		'${1}$poller_id = ' . $poller_id . ';', $contents, -1, $count);
+
+	if ($contents === null || $count !== 1) {
+		return false;
+	}
+
+	/* The installer only requires config.php itself to be writable. When its
+	   directory is not, or a new inode cannot keep the file's owner and group,
+	   the file is rewritten in place instead of being replaced. */
+	if (!is_writable(dirname($path))) {
+		return install_rewrite_poller_config($path, $contents, $original);
+	}
+
+	$temp = tempnam(dirname($path), '.cacti-config-');
+
+	if ($temp === false) {
+		return install_rewrite_poller_config($path, $contents, $original);
+	}
+
+	try {
+		// tempnam can fall back to the system temporary directory.
+		if (dirname($temp) !== dirname($path)) {
+			return install_rewrite_poller_config($path, $contents, $original);
+		}
+
+		$stream = fopen($temp, 'wb');
+
+		if ($stream === false) {
+			return false;
+		}
+
+		try {
+			if (!install_write_whole_stream($stream, $contents)) {
+				return false;
+			}
+		} finally {
+			fclose($stream);
+		}
+
+		// Keep the original access policy when replacing the inode.
+		if ((fileowner($temp) !== $stat['uid'] && !@chown($temp, $stat['uid'])) ||
+			(filegroup($temp) !== $stat['gid'] && !@chgrp($temp, $stat['gid']))) {
+			return install_rewrite_poller_config($path, $contents, $original);
+		}
+
+		if (!chmod($temp, $stat['mode'] & 0777)) {
+			return false;
+		}
+
+		return rename($temp, $path);
+	} finally {
+		if (is_file($temp)) {
+			unlink($temp);
+		}
+	}
+}
+
+/**
+ * Rewrite the configuration in place, which keeps its inode, owner and mode.
+ * The original contents are written back when the new contents cannot be.
+ */
+function install_rewrite_poller_config(string $path, string $contents, string $original) : bool {
+	$stream = fopen($path, 'r+b');
+
+	if ($stream === false) {
+		return false;
+	}
+
+	try {
+		if (!flock($stream, LOCK_EX)) {
+			return false;
+		}
+
+		if (install_write_whole_stream($stream, $contents)) {
+			return true;
+		}
+
+		install_write_whole_stream($stream, $original);
+
+		return false;
+	} finally {
+		fclose($stream);
+	}
+}
+
+/**
+ * Write the complete contents from the start of the stream and flush them.
+ *
+ * @param resource $stream An open, writable file stream
+ */
+function install_write_whole_stream($stream, string $contents) : bool {
+	if (!rewind($stream)) {
+		return false;
+	}
+
+	$offset = 0;
+	$length = strlen($contents);
+
+	while ($offset < $length) {
+		$written = fwrite($stream, substr($contents, $offset));
+
+		if ($written === false || $written === 0) {
+			return false;
+		}
+
+		$offset += $written;
+	}
+
+	return ftruncate($stream, $length) && fflush($stream) && fsync($stream);
+}
+
 function remote_update_config_file() : string {
 	global $rdatabase_type, $rdatabase_hostname, $rdatabase_username,
 	$rdatabase_password, $rdatabase_default, $rdatabase_type, $rdatabase_port, $rdatabase_retries,
@@ -1326,7 +1564,6 @@ function remote_update_config_file() : string {
 	$database_ssl_capath, $database_ssl_verify_server_cert;
 
 	$failure     = '';
-	$newfile     = [];
 	$config_file = CACTI_PATH_INCLUDE . '/config.php';
 
 	$connection = db_connect_real(
@@ -1378,33 +1615,8 @@ function remote_update_config_file() : string {
 		}
 
 		if (!empty($poller_id)) {
-			if (is_writable($config_file)) {
-				$file_array = file($config_file);
-
-				if (is_array($file_array) && cacti_sizeof($file_array)) {
-					foreach ($file_array as $line) {
-						if (str_contains(trim($line), '$poller_id')) {
-							$newfile[] = "\$poller_id = $poller_id;" . PHP_EOL;
-						} else {
-							$newfile[] = $line;
-						}
-					}
-
-					$fp = fopen($config_file, 'w');
-
-					if ($fp !== false) {
-						foreach ($newfile as $line) {
-							fwrite($fp, $line);
-						}
-						fclose($fp);
-					} else {
-						$failure = 'Failed to open configuration file for writing';
-					}
-				} else {
-					$failure = 'Failed to read configuration file';
-				}
-			} else {
-				$failure = 'Configuration file is not writable';
+			if (!install_write_poller_config($config_file, (int) $poller_id)) {
+				$failure = 'Failed to update configuration file';
 			}
 		} else {
 			$failure = 'Unable to obtain poller id for this server';
@@ -1423,8 +1635,6 @@ function remote_update_config_file() : string {
  *
  * @param string $name  The name of the configuration setting as specified $settings array
  * @param mixed  $value The values to be saved
- *
- * @return void
  */
 function set_install_config_option(string $name, mixed $value) : void {
 	global $local_db_cnn_id;
@@ -1732,6 +1942,12 @@ function install_full_sync() : array {
 
 	log_install_always('sync', 'Found ' . cacti_sizeof($pollers) . ' poller(s) to sync');
 
+	// Decide once whether this run replicates. The flag stops a rerun of the
+	// installer from replicating again, so it is set after the loop: setting it
+	// inside would make every poller after the first read it as already done.
+	$replicate = read_config_option('disable_full_sync_on_upgrade') == '' && read_config_option('install_replicate', true) == '';
+	$attempted = false;
+
 	if (is_array($pollers) && cacti_sizeof($pollers)) {
 		foreach ($pollers as $poller) {
 			log_install_debug('sync', 'Poller ' . $poller['id'] . ' has a status of ' . $poller['status'] . ' with gap ' . $poller['gap']);
@@ -1745,10 +1961,19 @@ function install_full_sync() : array {
 			} elseif ($poller['gap'] < $gap_time) {
 				log_install_medium('sync', 'Replicating to Poller ' . $poller['id']);
 
-				if (read_config_option('disable_full_sync_on_upgrade') == '' && read_config_option('install_replicate', true) == '') {
-					set_config_option('install_replicate', 1);
+				if ($replicate) {
+					$attempted = true;
 
-					if (replicate_out($poller['id'])) {
+					try {
+						$replicated = replicate_out($poller['id']);
+					} catch (Throwable $e) {
+						// One collector must not fail the whole install, which has
+						// already recorded its version by the time collectors are synced.
+						log_install_always('sync', 'Replication to Poller ' . $poller['id'] . ' raised: ' . $e->getMessage());
+						$replicated = false;
+					}
+
+					if ($replicated) {
 						log_install_debug('sync', 'Completed replication to Poller ' . $poller['id']);
 						$success[] = $poller['id'];
 
@@ -1769,6 +1994,10 @@ function install_full_sync() : array {
 		}
 	}
 
+	if ($attempted) {
+		set_config_option('install_replicate', 1);
+	}
+
 	log_install_debug('sync', 'Success: ' . cacti_sizeof($success) . ', Failed: ' . cacti_sizeof($failed) . ', Skipped: ' . cacti_sizeof($skipped) . ', Total: ' . cacti_sizeof($pollers));
 
 	return [
@@ -1778,4 +2007,107 @@ function install_full_sync() : array {
 		'timeout' => $timeout,
 		'total'   => cacti_sizeof($pollers)
 	];
+}
+
+/**
+ * Verify shipped columns with one metadata query, permitting site/plugin additions.
+ *
+ * A new installation must have every column cacti.sql declares. After an
+ * upgrade, every column that the migrations of this run asked to add must
+ * exist: db_install_add_column(), db_install_change_column(),
+ * db_install_update_table(), db_install_execute() and
+ * db_install_record_execute() record them as the migrations run, so columns
+ * built in loops or from variables are included. Other missing columns were
+ * already missing from the source installation, for example from tables an
+ * old release created that no migration extends; they are logged as a warning
+ * and returned in $drift instead of blocking the upgrade. A recorded column
+ * blocks even when its whole table is missing: cli/upgrade_database.php has no
+ * missing-table check, and the web installer reports missing tables first.
+ *
+ * @param bool         $upgrade whether the migrations of this run were recorded
+ * @param list<string> $drift   set to the missing columns that do not block, as table.column
+ */
+function install_verify_schema_columns(bool $upgrade = false, array &$drift = []) : string {
+	require_once CACTI_PATH_LIBRARY . '/Installer/SchemaRequirements.php';
+	$schema = file_get_contents(CACTI_PATH_BASE . '/cacti.sql');
+
+	if ($schema === false) {
+		return __('Unable to read the shipped Cacti schema. Restore cacti.sql before retrying.');
+	}
+
+	try {
+		$required = \Cacti\Installer\SchemaRequirements::fromSql($schema);
+	} catch (InvalidArgumentException) {
+		return __('The shipped Cacti schema is incomplete. Restore cacti.sql before retrying.');
+	}
+
+	$columns = db_fetch_assoc('SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()');
+
+	if (!is_array($columns)) {
+		return __('Unable to read database column metadata after migration.');
+	}
+
+	$missing = $required->missing(array_values($columns));
+	$drift   = [];
+
+	if ($upgrade && $missing !== []) {
+		$recorded = install_recorded_columns();
+		$drift    = array_values(array_diff($missing, $recorded));
+		$missing  = array_values(array_intersect($missing, $recorded));
+
+		if ($drift !== []) {
+			log_install_always('', 'WARNING: ' . __('Columns missing since before this upgrade, which no migration adds: %s', implode(', ', $drift)));
+		}
+	}
+
+	return $missing === [] ? '' : __('The Cacti database schema is incomplete. Missing required columns: %s', implode(', ', $missing));
+}
+
+/**
+ * Check provider parameters and existing users' provider mappings without exposing credentials.
+ *
+ * Returns a blocking error for configuration that cannot be trusted at login.
+ * Mappings that already deny the affected logins go to $warnings instead,
+ * so the upgrade completes and the administrator is told what to repair.
+ *
+ * @param array<string, list<int>> $warnings set to the provider and realm IDs needing repair
+ */
+function install_verify_authentication(array &$warnings = []) : string {
+	require_once CACTI_PATH_LIBRARY . '/Installer/AuthenticationRequirements.php';
+	$warnings  = [];
+	$providers = db_fetch_assoc('SELECT id, type, enabled, parameters FROM login_providers');
+	$realms    = db_fetch_assoc("SELECT DISTINCT realm FROM user_auth WHERE enabled = 'on' AND realm >= 1000");
+
+	if (!is_array($providers) || !is_array($realms)) {
+		return __('Unable to verify authentication configuration after migration.');
+	}
+
+	$checker  = new \Cacti\Installer\AuthenticationRequirements();
+	$errors   = $checker->errors(array_values($providers));
+	$warnings = $checker->warnings(array_values($providers), array_map('intval', array_column($realms, 'realm')));
+
+	return $errors === [] ? '' : __('Authentication configuration needs recovery: %s', implode(' ', $errors));
+}
+
+/**
+ * Messages for the problems an otherwise successful run left behind.
+ *
+ * @return list<string> translated messages, empty when there is nothing to report
+ */
+function install_completion_messages(\Cacti\Installer\CompletionWarnings $report) : array {
+	$messages = [];
+
+	foreach ($report->collectors as $state => $ids) {
+		$messages[] = __('Collector synchronization needs attention (%s): IDs %s. Run a manual full synchronization after checking collector status.', $state, implode(', ', $ids));
+	}
+
+	if (isset($report->authentication['ldap_without_server'])) {
+		$messages[] = __('LDAP Login Providers with no server configured: IDs %s. Their users cannot log in until a server is set under Configuration > Login Providers.', implode(', ', $report->authentication['ldap_without_server']));
+	}
+
+	if (isset($report->authentication['realms_without_provider'])) {
+		$messages[] = __('Enabled users belong to login realms with no Login Provider: realms %s. They cannot log in until they are moved to an existing realm or the provider is recreated.', implode(', ', $report->authentication['realms_without_provider']));
+	}
+
+	return $messages;
 }

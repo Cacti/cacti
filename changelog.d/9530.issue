@@ -1,0 +1,1 @@
+Return the Docker images moved by Dependabot to the PHP, Node, MariaDB and OpenLDAP lines the CI stacks use, and stop Dependabot from moving those lines automatically

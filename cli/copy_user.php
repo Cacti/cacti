@@ -117,30 +117,35 @@ if (empty($template_user) || empty($new_user)) {
 print 'Template User..: ' . $template_user . PHP_EOL;
 print 'New User.......: ' . $new_user . PHP_EOL;
 
-if (empty($salt)) {
-	$salt = substr(sha1(microtime()),-8);
+// Without -p, user_copy() stores a hash of a random value nobody is shown.
+if ($salt !== '') {
+	$data['password'] = compat_password_hash($salt . '_' . $new_user, PASSWORD_DEFAULT);
 }
-
-$data['password'] = compat_password_hash($salt . '_' . $new_user, PASSWORD_DEFAULT);
 
 // Check that user exists
 $user_auth = db_fetch_row_prepared('SELECT * FROM user_auth WHERE username = ? AND realm = 0', [$template_user]);
 
 if (!cacti_sizeof($user_auth)) {
-	die(PHP_EOL . 'Error: Template user does not exist!' . PHP_EOL . PHP_EOL);
+	print PHP_EOL . 'Error: Template user does not exist!' . PHP_EOL . PHP_EOL;
+
+	exit(1);
 }
 
-print PHP_EOL . 'Copying User...: ' . (cacti_sizeof($data) - 3) . ' extra option(s)';
-print PHP_EOL . '        Salt...: ' . $salt . PHP_EOL;
+print PHP_EOL . 'Copying User...: ' . (cacti_sizeof($data) - (isset($data['password']) ? 3 : 2)) . ' extra option(s)';
+print PHP_EOL . '        Salt...: ' . ($salt !== '' ? $salt : 'none, set a password before the user signs in') . PHP_EOL;
 
 if (user_copy($template_user, $new_user, 0, 0, false, $data) === false) {
-	die(PHP_EOL . 'Error: User not copied!' . PHP_EOL . PHP_EOL);
+	print PHP_EOL . 'Error: User not copied!' . PHP_EOL . PHP_EOL;
+
+	exit(1);
 }
 
 $user_auth = db_fetch_row_prepared('SELECT * FROM user_auth WHERE username = ? AND realm = 0', [$new_user]);
 
 if (!cacti_sizeof($user_auth)) {
-	die(PHP_EOL . 'Error: User missing!' . PHP_EOL . PHP_EOL);
+	print PHP_EOL . 'Error: User missing!' . PHP_EOL . PHP_EOL;
+
+	exit(1);
 }
 
 print PHP_EOL . 'User copied successfully' . PHP_EOL;
@@ -175,8 +180,6 @@ function validate_boolean(string $field, string $value) : string {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -185,8 +188,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();
@@ -206,6 +207,7 @@ function display_help() : void {
 	print '     -f=<full name>         the full name to set' . PHP_EOL;
 	print '     -l=<yes/no>            whether new user should be locked' . PHP_EOL;
 	print '     -p=<salt>              the salt to prefix to hashed username' . PHP_EOL;
+	print '                            without -p the user cannot sign in until a password is set' . PHP_EOL;
 	print '     -r=<yes/no>            whether new password must be changed' . PHP_EOL;
 	print '     -t=<secret>            the secret to use for TFA' . PHP_EOL . PHP_EOL;
 

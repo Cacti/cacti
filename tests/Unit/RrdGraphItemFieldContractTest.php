@@ -71,7 +71,7 @@ test('the TICK fraction is numeric before it is appended', function () use ($rrd
 	$source = file_get_contents($rrdPath);
 
 	expect($source)->not->toMatch("/\(':' \. \\\$graph_item\['value'\]\)\)/");
-	expect($source)->toMatch('/\$tick_fraction = strip_alpha\(\$graph_item\[.value.\]\)/');
+	expect($source)->toMatch('/rrd_graph_item_tick_fraction\(\$graph_item\[.value.\]\)/');
 });
 
 test('gradheight and line_width are coerced before they are appended', function () use ($rrdPath) {

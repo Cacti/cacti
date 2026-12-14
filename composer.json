@@ -52,9 +52,10 @@
         "league/oauth2-google": "^5.0",
         "lipis/flag-icons": "^7.5.0",
         "mikepultz/netdns2": "^2.0",
-        "onelogin/php-saml": "^4.3",
+        "onelogin/php-saml": "^4.6",
         "php-mqtt/client": "^2.2",
-        "phpseclib/phpseclib": "^4.0",
+        "phpseclib/phpseclib": "^3.0.59",
+        "psr/clock": "^1.0",
         "psr/log": "^3.0",
         "slim/slim": "^4.14",
         "stevenmaguire/oauth2-keycloak": "^6.1.0",
@@ -74,6 +75,7 @@
     },
     "require-dev": {
         "composer/xdebug-handler": "^3.0",
+        "deptrac/deptrac": "^4.7",
         "friendsofphp/php-cs-fixer": "^3.86",
         "overtrue/phplint": "^9.6",
         "pestphp/pest": "^2 || ^3",
@@ -82,7 +84,7 @@
         "rector/rector": "^2.1.2"
     },
     "scripts": {
-        "lint": "phplint lint --no-cache --exclude=include/vendor --exclude=plugins ",
+        "lint": "phplint lint --exclude=include/vendor --exclude=plugins ",
         "phpstan": "phpstan analyse ",
         "php-cs-fixer": "php-cs-fixer fix --allow-unsupported-php-version=yes --dry-run --diff --config=./.php-cs-fixer.php ",
         "phpcsfixer": "@php-cs-fixer",
@@ -94,6 +96,7 @@
         "test": "include/vendor/bin/pest --configuration=tests/phpunit.xml --display-warnings",
         "sink-guard": "bash tests/security/verify_sink_inventory.sh",
         "hotspot-guard": "bash tests/security/verify_architectural_hotspots.sh",
+        "deptrac": "deptrac analyse --no-progress ",
         "changelog": "python3 .github/scripts/check-changelog.py",
         "test-js": "node --test tests/js/*.test.js",
         "check": [
@@ -125,9 +128,16 @@
     "prefer-stable": true,
     "autoload": {
         "psr-4": {
+            "Cacti\\Logging\\": "lib/Logging/",
             "Cacti\\Console\\": "lib/Console/",
-            "Cacti\\Auth\\": "lib/Auth/"
-        }
+            "Cacti\\Auth\\": "lib/Auth/",
+            "Cacti\\HtmlSanitizer\\": "lib/HtmlSanitizer/",
+            "Cacti\\RateLimiter\\": "lib/RateLimiter/",
+            "Cacti\\Clock\\": "lib/Clock/"
+        },
+        "files": [
+            "lib/Clock/functions.php"
+        ]
     },
     "config": {
         "sort-packages": true,
@@ -136,12 +146,8 @@
             "php": "8.3.0"
         },
         "platform-check": true,
-        "audit": {
-            "block-insecure": false
-        },
         "allow-plugins": {
-            "pestphp/pest-plugin": true,
-            "infection/extension-installer": true
+            "pestphp/pest-plugin": true
         }
     }
 }

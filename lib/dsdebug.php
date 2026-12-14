@@ -25,10 +25,6 @@
 /**
  * dsstats_debug - This simple routine print's a standard message to the console
  * when running in debug mode.
- *
- * @param string $message
- *
- * @return void
  */
 function dsdebug_debug(string $message) : void {
 	global $debug;
@@ -45,8 +41,6 @@ function dsdebug_debug(string $message) : void {
  * @param string $type   The type of statistics to log, either 'HOURLY', 'DAILY' or 'MAJOR'.
  * @param int    $checks The number of checks performed
  * @param int    $issues The number of issues found
- *
- * @return void
  */
 function log_dsdebug_statistics(string $type, int $checks, int $issues) : void {
 	global $start;
@@ -192,7 +186,8 @@ function dsdebug_poller_bottom() : bool {
 					boost_process_poller_output($c['datasource']);
 				}
 
-				$real_path = str_replace('<path_rra>', CACTI_PATH_RRA, $dtd['data_source_path']);
+				// the path the poller and RRDtool use, which stays inside the RRA directory
+				$real_path = get_data_source_path($c['datasource'], true);
 
 				// rrd_folder_writable
 				$info['rrd_folder_writable'] = (is_resource_writable(dirname($real_path) . '/') ? 1 : 0);
@@ -207,7 +202,9 @@ function dsdebug_poller_bottom() : bool {
 				$info['active'] = $dtd['active'];
 
 				// owner
-				if (CACTI_SERVER_OS == 'win32') {
+				if (!file_exists($real_path)) {
+					$info['owner'] = '';
+				} elseif (CACTI_SERVER_OS == 'win32') {
 					$info['owner'] = '<unable to determine on windows>';
 				} else {
 					$o             = posix_getpwuid(fileowner($real_path));
@@ -320,10 +317,6 @@ function dsdebug_poller_bottom() : bool {
 							$c['issue'][] = __('Data Source was not polled');
 							$total_issues++;
 						}
-
-						if ($c['issue'] == '') {
-							$c['issue'][] = __('No issues found');
-						}
 					}
 				} else {
 					$c['issue'][] = __('RRDfile not created yet');
@@ -359,7 +352,7 @@ function dsdebug_run_repair(int $id) : bool {
 		if (isset($check['info']['rrd_match_array']['tune'])) {
 			$path = get_data_source_path($id, true);
 
-			if (is_writable($path)) {
+			if (rrd_path_is_writable_location($path, 'DSDEBUG') && is_writable($path)) {
 				$rrdtool_path = read_config_option('path_rrdtool');
 				$failures     = 0;
 				$failure_data = '';
@@ -391,4 +384,42 @@ function dsdebug_run_repair(int $id) : bool {
 	}
 
 	return false;
+}
+
+/**
+ * Formats a value of the data source troubleshooter for its table cell. The
+ * value is plain text with one item per line, and it is shortened before it is
+ * escaped, so that its line breaks can become tags that are neither escaped
+ * nor cut in half.
+ *
+ * @param mixed $value  The plain text value.
+ * @param int   $length The number of characters shown in the cell.
+ *
+ * @return array The cell contents and its tooltip, both escaped.
+ */
+function dsdebug_format_value(mixed $value, int $length = 100) : array {
+	$value = (string) $value;
+	$title = nl2br(htmle($value), false);
+
+	if (strlen($value) > $length) {
+		$value = substr($value, 0, $length);
+	}
+
+	return [nl2br(htmle($value), false), $title];
+}
+
+/**
+ * Returns the text for the repair recommendations of a check that has no
+ * RRDfile mismatch to repair.
+ *
+ * @param array $check The data_debug row, with its info unserialized.
+ *
+ * @return string The text to show.
+ */
+function dsdebug_repair_status(array $check) : string {
+	if (!empty($check['done']) || (isset($check['info']['rrd_match']) && $check['info']['rrd_match'] !== '')) {
+		return __('No Repair Recommendations');
+	}
+
+	return __('Waiting on Data Source Check to Complete');
 }

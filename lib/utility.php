@@ -24,11 +24,6 @@
 
 /** update_replication_crc - update hash stored in settings table to inform
  * remote pollers to replicate tables
- *
- * @param int    $poller_id
- * @param string $variable
- *
- * @return void
  */
 function update_replication_crc(int $poller_id, string $variable) : void {
 	$hash = hash('ripemd160', date('Y-m-d H:i:s') . random_int(0, mt_getrandmax()) . $poller_id);
@@ -190,8 +185,9 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 			[$data_source]);
 	}
 
-	$poller_items = [];
-	$outputs      = [];
+	$poller_items    = [];
+	$outputs         = [];
+	$script_rejected = false;
 
 	if (!cacti_sizeof($data_source)) {
 		return $poller_items;
@@ -200,14 +196,12 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 	// callers that already know the poller_id (via an explicit argument, or a
 	// 'poller_id' key on an array $data_source they joined against host themselves)
 	// can skip this per-row lookup entirely
-	if ($poller_id === null) {
-		$poller_id = $data_source['poller_id'] ?? db_fetch_cell_prepared('SELECT poller_id
-			FROM host AS h
-			INNER JOIN data_local AS dl
-			ON h.id = dl.host_id
-			WHERE dl.id = ?',
-			[$data_source['id']]);
-	}
+	$poller_id ??= $data_source['poller_id'] ?? db_fetch_cell_prepared('SELECT poller_id
+		FROM host AS h
+		INNER JOIN data_local AS dl
+		ON h.id = dl.host_id
+		WHERE dl.id = ?',
+		[$data_source['id']]);
 
 	$data_input = db_fetch_row_prepared('SELECT ' . SQL_NO_CACHE . '
 		di.id, di.type_id, dtd.id AS data_template_data_id,
@@ -290,7 +284,12 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 					$data_source_item_name = '';
 				}
 
-				$poller_items[] = api_poller_cache_item_add($data_source['host_id'], [], $data_source['id'], $data_input['rrd_step'], $action, $data_source_item_name, 1, $script_path);
+				// get_full_script_path() has already logged why no command could be built
+				if ($script_path !== false) {
+					$poller_items[] = api_poller_cache_item_add($data_source['host_id'], [], $data_source['id'], $data_input['rrd_step'], $action, $data_source_item_name, 1, $script_path);
+				} else {
+					$script_rejected = true;
+				}
 			} elseif ($data_input['type_id'] == DATA_INPUT_TYPE_SNMP) {
 				// get the host override fields
 				if (!isset($data_source['data_template_id'])) {
@@ -551,6 +550,11 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 								$action      = POLLER_ACTION_SCRIPT;
 								$script_path = get_script_query_path(trim(($script_queries['arg_prepend'] ?? '') . ' ' . $script_queries['arg_get'] . ' ' . $identifier . ' "' . $data_source['snmp_index'] . '"'), $script_queries['script_path'], $data_source['host_id']);
 							}
+
+							// A rejected script path comes back as ''; add no poller item for it.
+							if ($script_path === '') {
+								unset($script_path);
+							}
 						}
 
 						if (isset($script_path)) {
@@ -586,7 +590,8 @@ function update_poller_cache(mixed $data_source, bool $commit = false, ?int $pol
 		}
 	}
 
-	if ($commit && cacti_sizeof($poller_items)) {
+	// a rejected command still flushes, so the source's previous command is removed
+	if ($commit && (cacti_sizeof($poller_items) || $script_rejected)) {
 		poller_update_poller_cache_from_buffer([$data_source['id']], $poller_items, $poller_id);
 	} elseif (!$commit) {
 		return $poller_items;
@@ -642,8 +647,6 @@ function push_out_data_input_method(int $data_input_id) : void {
  * @param array $local_data_ids Either a scalar (all ids) or an array of data source to act on
  * @param array $poller_items   The new items for poller cache
  * @param int   $poller_id      The poller_id of the buffer
- *
- * @return void
  */
 function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$poller_items, int $poller_id = 1) : void {
 	$ids    = '';
@@ -716,6 +719,9 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 		arg3 = VALUES(arg3),
 		present = 1';
 
+	// The Remote Data Collector owns its rrd_next_step countdown, only new rows take the levelled value
+	$remote_sql_suffix = preg_replace('/\s*rrd_next_step = VALUES\(rrd_next_step\),/', '', $sql_suffix);
+
 	// use a reasonable insert buffer, the default is 1MByte
 	$max_packet   = 256000;
 
@@ -732,7 +738,7 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 				continue;
 			}
 
-			if ($buf_count == 0) {
+			if ($buf_count === 0) {
 				$delim = ' ';
 			} else {
 				$delim = ', ';
@@ -748,7 +754,7 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 				if ($poller_id > 1) {
 					if (remote_poller_up($poller_id)) {
 						if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
-							db_execute($sql_prefix . $buffer . $sql_suffix, true, $rcnn_id);
+							db_execute($sql_prefix . $buffer . $remote_sql_suffix, true, $rcnn_id);
 						} elseif (!$raised) {
 							raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 							$raised = true;
@@ -774,7 +780,7 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 		if ($poller_id > 1) {
 			if (remote_poller_up($poller_id)) {
 				if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
-					db_execute($sql_prefix . $buffer . $sql_suffix, true, $rcnn_id);
+					db_execute($sql_prefix . $buffer . $remote_sql_suffix, true, $rcnn_id);
 				} else {
 					raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 					$raised = true;
@@ -849,14 +855,42 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 }
 
 /**
+ * Returns the host table column that push_out_host() copies into a data source
+ * input field. A host field follows the device unless the data template enables
+ * 'Use Per-Data Source Value' and also supplies a value. A per-data source field
+ * that the template leaves empty, such as <ip> in the packaged 'Unix - Ping Host'
+ * template, still follows the device.
+ *
+ * @param array $template_field The data template input field, with its type_code,
+ *                              t_value and value.
+ *
+ * @return string The host column to copy, or an empty string to leave the field alone.
+ */
+function push_out_host_field_column(array $template_field) : string {
+	$type_code = strtolower((string) ($template_field['type_code'] ?? ''));
+
+	if (!preg_match('/^' . VALID_HOST_FIELDS . '$/i', $type_code)) {
+		return '';
+	}
+
+	if ($type_code === 'host_id') {
+		return 'id';
+	}
+
+	if (($template_field['t_value'] ?? '') == 'on' && (string) ($template_field['value'] ?? '') !== '') {
+		return '';
+	}
+
+	return $type_code;
+}
+
+/**
  * for a given data template, update all input data and the poller cache
  *
  * @param int $host_id          The id of host, if any
  * @param int $local_data_id    The id of a single data source, if any
  * @param int $data_template_id The id of data template
  *                              works on table data_input_data and poller cache
- *
- * @return void
  */
 function push_out_host(int $host_id, int $local_data_id = 0, int $data_template_id = 0) : void {
 	include_once(CACTI_PATH_LIBRARY . '/api_data_source.php');
@@ -922,56 +956,39 @@ function push_out_host(int $host_id, int $local_data_id = 0, int $data_template_
 	if (cacti_sizeof($data_sources)) {
 		foreach ($data_sources as $data_source) {
 			// set the host information
-			if (!isset($hosts[$data_source['host_id']])) {
-				$hosts[$data_source['host_id']] = db_fetch_row_prepared('SELECT *
+			$hosts[$data_source['host_id']] ??= db_fetch_row_prepared('SELECT *
 					FROM host
 					WHERE id = ?',
-					[$data_source['host_id']]);
-			}
+				[$data_source['host_id']]);
 			$host = $hosts[$data_source['host_id']];
 
 			/**
 			 * get field information FROM the data template
 			 */
-			if (!isset($template_fields[$data_source['local_data_template_data_id']])) {
-				$template_fields[$data_source['local_data_template_data_id']] = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . '
+			$template_key = $data_source['local_data_template_data_id'] . ':' . $data_source['data_input_id'];
+
+			if ($data_source['local_data_template_data_id'] > 0 && !isset($template_fields[$template_key])) {
+				$template_fields[$template_key] = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . "
 					did.value, did.t_value, dif.id, dif.type_code
 					FROM data_input_fields AS dif
-					INNER JOIN data_input_data AS did
+					LEFT JOIN data_input_data AS did
 					ON dif.id = did.data_input_field_id
-					WHERE dif.data_input_id = ?
 					AND did.data_template_data_id = ?
-					AND (did.t_value = "" OR did.t_value IS NULL OR (did.t_value = "on" AND did.value = ""))
-					AND dif.input_output = "in"',
-					[$data_source['data_input_id'], $data_source['local_data_template_data_id']]);
+					WHERE dif.data_input_id = ?
+					AND (did.t_value = '' OR did.t_value IS NULL OR (did.t_value = 'on' AND did.value = '') OR LOWER(dif.type_code) = 'host_id')
+					AND dif.input_output = 'in'",
+					[$data_source['local_data_template_data_id'], $data_source['data_input_id']]);
 			}
 
 			/**
 			 * loop through each field contained in the data template and push out a host value if:
-			 * - the field is a valid "host field" and it's not set to be over-written
-			 * - in other words the t_value is not checked
+			 * - the field is a valid "host field" and the data template does not supply
+			 *   its own per-data source value for it
 			 */
-			if (cacti_sizeof($template_fields[$data_source['local_data_template_data_id']])) {
-				foreach ($template_fields[$data_source['local_data_template_data_id']] as $template_field) {
-					$update = false;
-					$field  = '';
-
-					// handle special case type_code
-					if ($template_field['type_code'] == 'host_id') {
-						$field = 'id';
-					}
-
-					// Only override if the template value is null as this point
-					if (preg_match('/^' . VALID_HOST_FIELDS . '$/i', $template_field['type_code'])) {
-						if ($template_field['t_value'] != 'on') {
-							// It's a valid host type-code
-							$update = true;
-
-							if ($template_field['type_code'] != 'host_id') {
-								$field = $template_field['type_code'];
-							}
-						}
-					}
+			if (!empty($template_fields[$template_key])) {
+				foreach ($template_fields[$template_key] as $template_field) {
+					$field  = push_out_host_field_column($template_field);
+					$update = ($field !== '');
 
 					if ($update) {
 						// Don't mess with a field that does not exist
@@ -983,8 +1000,12 @@ function push_out_host(int $host_id, int $local_data_id = 0, int $data_template_
 								AND data_template_data_id = ?',
 								[$template_field['id'], $data_source['id']]);
 
-							if (isset($old_value['value']) && $old_data['value'] != $host[$field]) {
-								cacti_log("WARNING: Poller Cache updated Device[{$host['id']}], Field[$field], Old[{$old_data['value']}], New[{$host[$field]}]", false, 'PCACHE', POLLER_VERBOSITY_MEDIUM);
+							if (isset($old_data['value']) && $old_data['value'] != $host[$field]) {
+								$sensitive = in_array($field, ['snmp_community', 'snmp_password', 'snmp_priv_passphrase', 'snmp_context'], true);
+								$old_log   = $sensitive ? '[REDACTED]' : $old_data['value'];
+								$new_log   = $sensitive ? '[REDACTED]' : $host[$field];
+
+								cacti_log("WARNING: Poller Cache updated Device[{$host['id']}], Field[$field], Old[$old_log], New[$new_log]", false, 'PCACHE', POLLER_VERBOSITY_MEDIUM);
 							}
 
 							db_execute_prepared('REPLACE INTO data_input_data
@@ -1433,16 +1454,12 @@ function utilities_mysql_variable_status(array $cap, string $database, ?string $
  * @return string the HTML glyph for the status
  */
 function utilities_mysql_capability_cell(string $status) : string {
-	switch ($status) {
-		case 'removed':
-			return "<span class='deviceDown' title='" . __esc('Removed') . "'>R</span>";
-		case 'deprecated':
-			return "<span class='deviceRecovering' title='" . __esc('Deprecated') . "'>D</span>";
-		case 'na':
-			return "<span title='" . __esc('Not applicable to this engine') . "'>" . __('N/A') . '</span>';
-		default:
-			return "<i class='ti ti-check deviceUp' title='" . __esc('Supported') . "'></i>";
-	}
+	return match ($status) {
+		'removed'    => "<span class='deviceDown' title='" . __esc('Removed') . "'>R</span>",
+		'deprecated' => "<span class='deviceRecovering' title='" . __esc('Deprecated') . "'>D</span>",
+		'na'         => "<span title='" . __esc('Not applicable to this engine') . "'>" . __('N/A') . '</span>',
+		default      => "<i class='ti ti-check deviceUp' title='" . __esc('Supported') . "'></i>",
+	};
 }
 
 /**
@@ -1451,8 +1468,6 @@ function utilities_mysql_capability_cell(string $status) : string {
  * listed with its support status (supported, deprecated, removed or N/A) across
  * the common MariaDB and MySQL releases.  Hovering a variable name shows a hint
  * describing the feature and its available settings.
- *
- * @return void
  */
 function utilities_get_mysql_capabilities() : void {
 	$mysql_info = get_mysql_info(POLLER_ID);
@@ -1566,21 +1581,6 @@ function utilities_get_mysql_recommendations() : int {
 	];
 
 	if (isset($variables['innodb_version']) && version_compare($variables['innodb_version'], '5.6', '<')) {
-		if (version_compare($link_ver, '5.5', '>=')) {
-			if (!isset($variables['innodb_version'])) {
-				$recommendations += [
-					'innodb' => [
-						'value'   => 'ON',
-						'class'   => 'warning',
-						'measure' => 'equalint',
-						'comment' => __('It is STRONGLY recommended that you enable InnoDB in any %s version greater than 5.5.3.', $database)
-					]
-				];
-
-				$variables['innodb'] = 'UNSET';
-			}
-		}
-
 		$recommendations += [
 			'collation_server' => [
 				'value'   => 'utf8mb4_unicode_ci',
@@ -1701,6 +1701,8 @@ function utilities_get_mysql_recommendations() : int {
 			'value'   => '25',
 			'measure' => 'pmem',
 			'class'   => 'warning',
+			// __uf() renders %% as %, so this is plain text and not a format string
+			// xgettext:no-php-format
 			'comment' => __('InnoDB will hold as much tables and indexes in system memory as is possible.  Therefore, you should make the innodb_buffer_pool large enough to hold as much of the tables and index in memory.  Checking the size of the /var/lib/mysql/cacti directory will help in determining this value.  We are recommending 25%% of your systems total memory, but your requirements will vary depending on your systems size.  If you database is very large or remote, you can consider increasing this size.  If remote, it can by as high as 80% of the systems memory.  However, cautions must be taken to reduce the swappiness of the system, or to remove swap to keep the system from swapping.')
 		],
 		'innodb_doublewrite' => [
@@ -2187,9 +2189,8 @@ function utilities_php_modules() : string {
 	$php_info = preg_replace('/(\<a name.*\>)([^<>]*)(\<\/a\>)/U', '$2', (string) $php_info);
 	$php_info = preg_replace('/\<img.*\>/U', '', (string) $php_info);
 	$php_info = preg_replace('/\<div[^<>]*\>\<\/div\>/U', '', (string) $php_info);
-	$php_info = preg_replace('/\<\/?address\>/', '', (string) $php_info);
 
-	return $php_info;
+	return preg_replace('/\<\/?address\>/', '', (string) $php_info);
 }
 
 function memory_bytes(mixed $val) : mixed {
@@ -2366,7 +2367,7 @@ function utility_php_verify_extensions(mixed &$extensions, string $source) : voi
 		}
 	}
 
-	uksort($extensions, 'utility_php_sort_extensions');
+	uksort($extensions, utility_php_sort_extensions(...));
 
 	foreach ($extensions as $name=>$extension) {
 		if (extension_loaded($name)) {
@@ -2566,8 +2567,6 @@ function utility_php_set_installed(array &$extensions) : void {
  * @param string $class      The class of object as above
  * @param mixed  $object_ids The ids for the object class
  * @param bool   $diff       Load the objects into the diff array
- *
- * @return void
  */
 function object_cache_get_totals(string $class, mixed $object_ids, bool $diff = false) : void {
 	global $object_totals, $object_totals_diff;
@@ -3028,11 +3027,11 @@ function object_cache_get_totals(string $class, mixed $object_ids, bool $diff = 
 function object_cache_update_totals(string $direction) : bool {
 	global $object_totals, $object_totals_diff;
 
-	if ($direction == 'add') {
+	if ($direction === 'add') {
 		$operator = '+';
-	} elseif ($direction == 'delete') {
+	} elseif ($direction === 'delete') {
 		$operator = '-';
-	} elseif ($direction != 'diff') {
+	} elseif ($direction !== 'diff') {
 		cacti_log("WARNING: Object cache direction $direction not known", false, 'WEBUI');
 
 		return false;
@@ -3495,9 +3494,10 @@ function object_cache_update_graph_totals() : void {
 
 				break;
 			case 'colors':
-				// 'graphs', 'templates'
-				$items = array_rekey(
-					db_fetch_assoc('SELECT color_id AS id,
+				// 'graphs', 'templates' in one statement; colors no graph item uses get zero
+				db_execute('UPDATE colors AS c
+					LEFT JOIN (
+						SELECT color_id AS id,
 						SUM(CASE WHEN local_graph_id > 0 THEN 1 ELSE 0 END) AS graphs,
 						SUM(CASE WHEN local_graph_id = 0 THEN 1 ELSE 0 END) AS templates
 						FROM (
@@ -3505,32 +3505,10 @@ function object_cache_update_graph_totals() : void {
 							FROM graph_templates_item
 							WHERE color_id > 0
 						) AS rs
-						GROUP BY color_id'),
-					'id', ['graphs', 'templates']
-				);
-
-				$colors = db_fetch_assoc('SELECT id FROM colors');
-
-				if (cacti_sizeof($colors)) {
-					foreach ($colors as $c) {
-						if (!isset($items[$c['id']])) {
-							db_execute_prepared('UPDATE colors
-								SET graphs = 0, templates = 0
-								WHERE id = ?',
-								[$c['id']]);
-						} else {
-							db_execute_prepared('UPDATE colors
-								SET graphs = ?, templates = ?
-								WHERE id = ?',
-								[
-									$items[$c['id']]['graphs'],
-									$items[$c['id']]['templates'],
-									$c['id']
-								]
-							);
-						}
-					}
-				}
+						GROUP BY color_id
+					) AS t
+					ON t.id = c.id
+					SET c.graphs = IFNULL(t.graphs, 0), c.templates = IFNULL(t.templates, 0)');
 
 				break;
 			case 'graph_templates':

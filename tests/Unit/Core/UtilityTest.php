@@ -14,7 +14,7 @@
 
 require_once dirname(__DIR__, 2) . '/Helpers/UnitStubs.php';
 
-it('cacti_sizeof handles various inputs', function () {
+it('cacti_sizeof handles various inputs', function (): void {
 	expect(cacti_sizeof([1, 2, 3]))->toBe(3);
 	expect(cacti_sizeof([]))->toBe(0);
 	expect(cacti_sizeof(false))->toBe(0);
@@ -22,7 +22,7 @@ it('cacti_sizeof handles various inputs', function () {
 	expect(cacti_sizeof('not an array'))->toBe(0);
 });
 
-it('cacti_count handles various inputs', function () {
+it('cacti_count handles various inputs', function (): void {
 	expect(cacti_count([1, 2]))->toBe(2);
 	expect(cacti_count(false))->toBe(0);
 });

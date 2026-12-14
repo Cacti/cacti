@@ -28,9 +28,6 @@
  * extra characters before sorting to improve accuracy when sorting things like
  * switch ifNames, etc
  *
- * @param string $a
- * @param string $b
- *
  * @return int '1' if $a is greater than $b, '-1' if $a is less than $b, or '0' if
  */
 function usort_data_query_index(string $a, string $b) : int {
@@ -72,9 +69,6 @@ function usort_data_query_index(string $a, string $b) : int {
 /**
  * usort_numeric - sorts two values numerically (ie. 1, 34, 36, 76)
  *
- * @param string $a
- * @param string $b
- *
  * @return int - '1' if $a is greater than $b, '-1' if $a is less than $b, or '0' if
  */
 function usort_numeric(string $a, string $b) : int {
@@ -92,9 +86,6 @@ function usort_numeric(string $a, string $b) : int {
 /**
  * usort_alphabetic - sorts two values alphabetically (ie. ab, by, ef, xy)
  *
- * @param string $a
- * @param string $b
- *
  * @return int - '1' if $a is greater than $b, '-1' if $a is less than $b, or '0' if
  */
 function usort_alphabetic(string $a, string $b) : int {
@@ -104,9 +95,6 @@ function usort_alphabetic(string $a, string $b) : int {
 /**
  * usort_natural - sorts two values naturally (ie. ab1, ab2, ab7, ab10, ab20)
  *
- * @param string $a
- * @param string $b
- *
  * @return int - '1' if $a is greater than $b, '-1' if $a is less than $b, or '0' if
  */
 function usort_natural(string $a, string $b) : int {
@@ -115,10 +103,6 @@ function usort_natural(string $a, string $b) : int {
 
 /**
  * sort_by_subkey - takes the list of templates and perform a final sort
- *
- * @param array $array
- * @param mixed $subkey
- * @param int   $sort
  *
  * @return bool - The result of the sort operation
  */

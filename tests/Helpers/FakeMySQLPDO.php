@@ -50,8 +50,21 @@ class FakeMySQLPDO extends PDO {
 	private function translate(string $sql): string {
 		$trim = ltrim($sql);
 
+		// Row locking clauses have no SQLite equivalent; SQLite locks the database.
+		$trim = preg_replace('/\s+(FOR\s+UPDATE|LOCK\s+IN\s+SHARE\s+MODE)\s*$/i', '', $trim);
+
 		// SQL_NO_CACHE is a MySQL SELECT modifier with no SQLite equivalent.
 		$trim = preg_replace('/^SELECT\s+SQL_NO_CACHE\s+/i', 'SELECT ', $trim);
+
+		// SELECT GET_LOCK(...) / RELEASE_LOCK(...): one in-memory connection never
+		// contends with another, so the lock is granted, as MySQL grants an
+		// uncontended lock. Each placeholder is kept so the bound values still bind.
+		if (preg_match('/^SELECT\s+(?:GET_LOCK|RELEASE_LOCK)\s*\(/i', $trim)) {
+			return 'SELECT 1' . str_repeat(', ?', substr_count($trim, '?'));
+		}
+
+		// FLOOR(RAND() * n), as reset_user_perms() uses it, is a random integer below n.
+		$trim = preg_replace('/FLOOR\(\s*RAND\(\)\s*\*\s*(\d+)\s*\)/i', '(ABS(RANDOM()) % $1)', $trim);
 
 		// SHOW TABLES LIKE '...'
 		if (preg_match('/^SHOW\s+TABLES\s+LIKE\s+(.+)$/is', $trim, $m)) {
@@ -77,7 +90,11 @@ class FakeMySQLPDO extends PDO {
 
 		// INSERT ... ON DUPLICATE KEY UPDATE ...  -> INSERT OR REPLACE INTO ...
 		if (preg_match('/^INSERT\s+INTO\s+`?([A-Za-z0-9_]+)`?\s*\(([^)]+)\)\s*VALUES\s*(.+?)\s+ON\s+DUPLICATE\s+KEY\s+UPDATE\b.*$/is', $trim, $m)) {
-			return "INSERT OR REPLACE INTO `{$m[1]}` ({$m[2]}) VALUES {$m[3]}";
+			// An id of 0 asks MySQL for the next AUTO_INCREMENT value; sqlite
+			// takes NULL for that and would store the 0 itself.
+			$values = preg_match('/^\s*`?id`?\s*,/i', $m[2]) ? preg_replace('/^\(\s*0\s*,/', '(NULL,', $m[3]) : $m[3];
+
+			return "INSERT OR REPLACE INTO `{$m[1]}` ({$m[2]}) VALUES {$values}";
 		}
 
 		// INSERT IGNORE INTO ...  -> INSERT OR IGNORE INTO ...

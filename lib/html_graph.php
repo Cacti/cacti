@@ -28,17 +28,11 @@
  * This function checks if the session variables 'sess_realtime_dsstep' and 'sess_realtime_window'
  * are set. If they are not set, it initializes them with the values from the configuration options
  * 'realtime_interval' and 'realtime_gwindow' respectively.
- *
- * @return void
  */
 function initialize_realtime_step_and_window() : void {
-	if (!isset($_SESSION['sess_realtime_dsstep'])) {
-		$_SESSION['sess_realtime_dsstep'] = read_config_option('realtime_interval');
-	}
+	$_SESSION['sess_realtime_dsstep'] ??= read_config_option('realtime_interval');
 
-	if (!isset($_SESSION['sess_realtime_window'])) {
-		$_SESSION['sess_realtime_window'] = read_config_option('realtime_gwindow');
-	}
+	$_SESSION['sess_realtime_window'] ??= read_config_option('realtime_gwindow');
 }
 
 /**
@@ -78,6 +72,109 @@ function html_graph_validate_page_size(mixed $value) : int|false {
 }
 
 /**
+ * Builds a validated SQL LIMIT offset and row count for graph pagination.
+ *
+ * @param mixed $page       The requested 1-based page number.
+ * @param int   $graph_rows The validated number of graphs per page.
+ *
+ * @return string A safe "<offset>,<limit>" fragment for LIMIT clauses.
+ */
+function html_graph_sql_limit(mixed $page, int $graph_rows) : string {
+	$page_number = filter_var($page, FILTER_VALIDATE_INT);
+
+	if ($page_number === false || $page_number < 1) {
+		$page_number = 1;
+	}
+
+	$rows = max(1, $graph_rows);
+
+	// Past this page the offset no longer fits an integer and PHP would print a float
+	$page_number = min($page_number, intdiv(PHP_INT_MAX - $rows, $rows));
+
+	return ($rows * ($page_number - 1)) . ',' . $rows;
+}
+
+/**
+ * Builds the dsstats ordering specification for preview graph queries.
+ *
+ * Validates the requested data source name, sort direction, consolidation
+ * function, and measure against allowlists before returning the array used
+ * by get_allowed_graphs(), falling back to title order otherwise.
+ *
+ * @param mixed $data_source The requested data source name.
+ * @param mixed $order       The requested sort direction ('asc' or 'desc').
+ * @param mixed $cf          The requested consolidation function.
+ * @param mixed $measure     The requested dsstats measure column.
+ * @param int   $start_time  The graph window start timestamp.
+ * @param int   $end_time    The graph window end timestamp.
+ *
+ * @return array<string, int|string>|string Validated dsstats order spec or 'gtg.title_cache'.
+ */
+function html_graph_build_dsstats_order(mixed $data_source, mixed $order, mixed $cf, mixed $measure, int $start_time, int $end_time) : array|string {
+	if (!is_scalar($data_source) || !is_scalar($order)) {
+		return 'gtg.title_cache';
+	}
+
+	$source_name = trim((string) $data_source);
+	$order_input = strtolower(trim((string) $order));
+
+	if ($source_name === '' || $source_name === '-1' || $order_input === '') {
+		return 'gtg.title_cache';
+	}
+
+	if (preg_match('/^[a-zA-Z0-9_-]{1,19}$/', $source_name) !== 1) {
+		return 'gtg.title_cache';
+	}
+
+	$direction = $order_input === 'desc' ? 'desc' : 'asc';
+	$cf_value  = is_scalar($cf) ? strtolower(trim((string) $cf)) : '';
+	$cf_map    = [
+		'avg' => 'avg',
+		'max' => 'max',
+		'0'   => '0',
+		'1'   => '1'
+	];
+	$cf_option = $cf_map[$cf_value] ?? '';
+
+	$allowed_measures = defined('DSSTATS_MEASURES') ? DSSTATS_MEASURES : ['average', 'peak', 'p25n', 'p50n', 'p75n', 'p90n', 'p95n', 'sum'];
+	$measure_option   = defined('DSSTATS_MEASURE_DEFAULT') ? DSSTATS_MEASURE_DEFAULT : 'average';
+	$measure_input    = is_scalar($measure) ? trim((string) $measure) : '';
+
+	foreach ($allowed_measures as $allowed_measure) {
+		if ($measure_input === $allowed_measure) {
+			$measure_option = $allowed_measure;
+
+			break;
+		}
+	}
+
+	return [
+		'data_source' => $source_name,
+		'order'       => $direction,
+		'start_time'  => $start_time,
+		'end_time'    => $end_time,
+		'cf'          => $cf_option,
+		'measure'     => $measure_option
+	];
+}
+
+/**
+ * Builds the dsstats ordering specification from the current graph view request.
+ *
+ * @return array<string, int|string>|string Validated dsstats order spec or 'gtg.title_cache'.
+ */
+function html_graph_dsstats_order_from_request() : array|string {
+	return html_graph_build_dsstats_order(
+		grv('graph_source'),
+		grv('graph_order'),
+		grv('cf'),
+		grv('measure'),
+		(int) get_current_graph_start(),
+		(int) get_current_graph_end()
+	);
+}
+
+/**
  * Sets the default graph action based on user settings and permissions.
  *
  * This function checks if a request variable 'action' is set. If not, it sets up a default action
@@ -88,8 +185,6 @@ function html_graph_validate_page_size(mixed $value) : int|false {
  *
  * The function leverages the session sess_graph_view_action to remember the last page that
  * the user visited.  There are only three good values here: tree, preview, and list.
- *
- * @return void
  */
 function set_default_graph_action() : void {
 	// go through the settings and create a default
@@ -165,9 +260,12 @@ function set_default_graph_action() : void {
 	}
 }
 
-function create_graphs_preview_filter(string $session_var) : array {
-	global $item_rows;
-
+/**
+ * Build the shared device row and template choices for graph preview and list views.
+ *
+ * @return array{0: array<string, array<string, mixed>>, 1: array<int|string, string>}
+ */
+function html_graph_device_filters(string $session_var) : array {
 	$all     = ['-1'   => __('All')];
 	$any     = ['-1'   => __('Any')];
 	$none    = ['0'    => __('None')];
@@ -187,14 +285,6 @@ function create_graphs_preview_filter(string $session_var) : array {
 		'location', 'location'
 	);
 	$locations = $any + $none + $locations;
-
-	// unset the ordering if we have a setup that does not support ordering
-	if (isrv('graph_template_id')) {
-		if (str_contains(gnrv('graph_template_id'), ',') || gnrv('graph_template_id') <= 0) {
-			srv('graph_order', '');
-			srv('graph_source', '');
-		}
-	}
 
 	/* The filter array below is what declares host_id, so nothing has validated
 	 * it at this point and get_request_var() would return $_REQUEST untouched.
@@ -233,15 +323,59 @@ function create_graphs_preview_filter(string $session_var) : array {
 		$templates = get_allowed_graph_templates_normalized('', 'name', '', $total_rows);
 	}
 
-	$normalized_templates = [];
+	$normalized_templates = $all + $none + array_column($templates, 'name', 'id');
 
-	if (cacti_sizeof($templates)) {
-		foreach ($templates as $t) {
-			$normalized_templates[$t['id']] = $t['name'];
+	$device_row = [
+		'site_id' => [
+			'method'         => 'drop_array',
+			'friendly_name'  => __('Site'),
+			'filter'         => FILTER_VALIDATE_INT,
+			'default'        => '-1',
+			'pageset'        => true,
+			'array'          => $sites,
+			'value'          => '-1'
+		],
+		'location' => [
+			'method'         => 'drop_array',
+			'friendly_name'  => __('Location'),
+			'filter'         => FILTER_CALLBACK,
+			'filter_options' => ['options' => 'sanitize_search_string'],
+			'default'        => '-1',
+			'pageset'        => true,
+			'array'          => $locations,
+			'value'          => '-1'
+		],
+		'host_id' => [
+			'method'         => 'drop_callback',
+			'friendly_name'  => __('Device'),
+			'filter'         => FILTER_VALIDATE_INT,
+			'default'        => '-1',
+			'class'          => 'select2-callback',
+			'pageset'        => true,
+			'request_vars'   => 'location,site_id,graph_template_id',
+			'sql'            => 'SELECT DISTINCT id, description AS name FROM host ORDER BY description',
+			'action'         => 'ajax_hosts',
+			'id'             => $host_id,
+			'value'          => $hostname,
+			'on_change'      => 'applyGraphFilter()'
+		],
+	];
+
+	return [$device_row, $normalized_templates];
+}
+
+function create_graphs_preview_filter(string $session_var) : array {
+	global $item_rows;
+
+	// unset the ordering if we have a setup that does not support ordering
+	if (isrv('graph_template_id')) {
+		if (str_contains(gnrv('graph_template_id'), ',') || gnrv('graph_template_id') <= 0) {
+			srv('graph_order', '');
+			srv('graph_source', '');
 		}
 	}
 
-	$normalized_templates = $all + $none + $normalized_templates;
+	[$device_row, $normalized_templates] = html_graph_device_filters($session_var);
 
 	$columns = [
 		'1' => __('%d Column', 1),
@@ -273,41 +407,7 @@ function create_graphs_preview_filter(string $session_var) : array {
 
 	$filters = [
 		'rows' => [
-			[
-				'site_id' => [
-					'method'         => 'drop_array',
-					'friendly_name'  => __('Site'),
-					'filter'         => FILTER_VALIDATE_INT,
-					'default'        => '-1',
-					'pageset'        => true,
-					'array'          => $sites,
-					'value'          => '-1'
-				],
-				'location' => [
-					'method'         => 'drop_array',
-					'friendly_name'  => __('Location'),
-					'filter'         => FILTER_CALLBACK,
-					'filter_options' => ['options' => 'sanitize_search_string'],
-					'default'        => '-1',
-					'pageset'        => true,
-					'array'          => $locations,
-					'value'          => '-1'
-				],
-				'host_id' => [
-					'method'         => 'drop_callback',
-					'friendly_name'  => __('Device'),
-					'filter'         => FILTER_VALIDATE_INT,
-					'default'        => '-1',
-					'class'          => 'select2-callback',
-					'pageset'        => true,
-					'request_vars'   => 'location,site_id,graph_template_id',
-					'sql'            => 'SELECT DISTINCT id, description AS name FROM host ORDER BY description',
-					'action'         => 'ajax_hosts',
-					'id'             => $host_id,
-					'value'          => $hostname,
-					'on_change'      => 'applyGraphFilter()'
-				],
-			],
+			$device_row,
 			[
 				'graph_template_id' => [
 					'method'            => 'drop_multi',
@@ -458,13 +558,19 @@ function draw_graphs_preview_filter(bool $render = false, string $page = '', str
 }
 
 function inject_realtime_form() : string {
-	global $graphs_per_page, $realtime_window, $realtime_refresh, $graph_timeshifts, $graph_timespans;
+	global $graphs_per_page, $realtime_window, $realtime_refresh, $realtime_sizes, $graph_timeshifts, $graph_timespans;
+
+	require_once(CACTI_PATH_LIBRARY . '/user_setting_validation.php');
+
+	$realtime_size = cacti_sanitize_realtime_size($_SESSION['sess_realtime_size'] ?? read_user_setting('realtime_size'));
+
+	$_SESSION['sess_realtime_size'] = $realtime_size;
 
 	$content = "<div class='filterTable'>
 		<div id='realtime' class='filterRow' style='display:none;'>
 			<div class='filterColumn'>" . __('Window') . "</div>
 			<div class='filterColumn'>
-				<select name='graph_start' id='graph_start' onChange='realtimeGrapher()' data-defaultLabel='" . __('Window') . "'>";
+				<select name='graph_start' id='graph_start' onChange='realtimeGrapher()' data-defaultLabel='" . __esc('Window') . "'>";
 
 	foreach ($realtime_window as $interval => $text) {
 		$content .= sprintf('<option value="%d"%s>%s</option>', $interval, $interval == $_SESSION['sess_realtime_window'] ? ' selected="selected"' : '', $text);
@@ -474,10 +580,19 @@ function inject_realtime_form() : string {
 			</div>
 			<div class='filterColumn'>" . __('Interval') . "</div>
 			<div class='filterColumn'>
-				<select name='ds_step' id='ds_step' onChange='realtimeGrapher()' data-defaultLabel='" . __('Interval') . "'>";
+				<select name='ds_step' id='ds_step' onChange='realtimeGrapher()' data-defaultLabel='" . __esc('Interval') . "'>";
 
 	foreach ($realtime_refresh as $interval => $text) {
 		$content .= sprintf('<option value="%d"%s>%s</option>', $interval, $interval == $_SESSION['sess_realtime_dsstep'] ? ' selected="selected"' : '', $text);
+	}
+	$content = $content . "</select>
+			</div>
+			<div class='filterColumn'>" . __('Size') . "</div>
+			<div class='filterColumn'>
+				<select name='size' id='size' onChange='realtimeGrapher()' data-defaultLabel='" . __esc('Size') . "'>";
+
+	foreach ($realtime_sizes as $size => $text) {
+		$content .= sprintf('<option value="%d"%s>%s</option>', $size, $size == $realtime_size ? ' selected="selected"' : '', $text);
 	}
 	$content .= "</select>
 			</div>
@@ -511,8 +626,6 @@ function inject_realtime_form() : string {
  * @global array $realtime_refresh Array of real-time refresh interval options.
  * @global array $graph_timeshifts Array of graph time shift options.
  * @global array $graph_timespans Array of graph time span options.
- *
- * @return void
  */
 function html_graph_preview_filter(string $page, string $action, string $devices_where = '', string $templates_where = '') : void {
 	global $graphs_per_page, $realtime_window, $realtime_refresh, $graph_timeshifts, $graph_timespans;
@@ -599,8 +712,6 @@ function html_graph_preview_filter(string $page, string $action, string $devices
  * @param int    $host_id               The ID of the host for which the graphs are being generated.
  * @param int    $host_template_id      The ID of the host template used for generating the graphs.
  * @param array  $selected_graphs_array An array of selected graphs to be generated.
- *
- * @return void
  */
 function html_graph_new_graphs(string $page, int $host_id, int $host_template_id, array $selected_graphs_array) : void {
 	$snmp_query_id     = 0;
@@ -672,7 +783,7 @@ function html_graph_custom_data(int $host_id, int $host_template_id, int $snmp_q
 
 	$num_output_fields = [];
 
-	if ($form_type == 'cg') {
+	if ($form_type === 'cg') {
 		$graph_template_id   = intval($form_id1);
 		$graph_template_name = db_fetch_cell_prepared('SELECT name
 			FROM graph_templates
@@ -691,7 +802,7 @@ function html_graph_custom_data(int $host_id, int $host_template_id, int $snmp_q
 		);
 	}
 
-	if ($form_type == 'sg') {
+	if ($form_type === 'sg') {
 		foreach ($form_array2 as $form_id2 => $form_array3) {
 			// ================= input validation =================
 			input_validate_input_number($form_id2, 'form_id2');
@@ -957,7 +1068,7 @@ function html_graph_preview_view() : void {
 	$sql_where .= ($sql_or != '' && $sql_where != '' ? ' AND ' : '') . $sql_or;
 
 	if (!ierv('site_id') && grv('site_id') > 0) {
-		$sql_where .= ($sql_where == '' ? '' : ' AND') . ' h.site_id=' . grv('site_id');
+		$sql_where .= ($sql_where == '' ? '' : ' AND') . ' h.site_id=' . gfrv('site_id');
 	} elseif (ierv('site_id')) {
 		$sql_where .= ($sql_where == '' ? '' : ' AND') . ' h.site_id=0';
 	}
@@ -985,7 +1096,7 @@ function html_graph_preview_view() : void {
 	if (grv('graphs') == '-1') {
 		$graph_rows = read_user_setting('preview_graphs_per_page', read_config_option('preview_graphs_per_page') ?? 20);
 	} else {
-		$graph_rows = grv('graphs');
+		$graph_rows = gfrv('graphs');
 	}
 
 	$graph_rows = html_graph_validate_page_size($graph_rows);
@@ -994,19 +1105,12 @@ function html_graph_preview_view() : void {
 		$graph_rows = 20;
 	}
 
-	$sql_limit = ($graph_rows * (grv('page') - 1)) . ',' . $graph_rows;
+	$sql_limit = html_graph_sql_limit(gfrv('page', FILTER_VALIDATE_INT, ['default' => 1]), $graph_rows);
 
-	if (read_config_option('dsstats_enable') == 'on' && grv('graph_source') != '' && grv('graph_order') != '') {
-		$sql_order = [
-			'data_source' => grv('graph_source'),
-			'order'       => grv('graph_order'),
-			'start_time'  => get_current_graph_start(),
-			'end_time'    => get_current_graph_end(),
-			'cf'          => grv('cf'),
-			'measure'     => grv('measure')
-		];
+	if (read_config_option('dsstats_enable') == 'on') {
+		$sql_order = html_graph_dsstats_order_from_request();
 	} else {
-		$sql_order  = 'gtg.title_cache';
+		$sql_order = 'gtg.title_cache';
 	}
 
 	$graphs = get_allowed_graphs($sql_where, $sql_order, $sql_limit, $total_graphs);
@@ -1037,110 +1141,11 @@ function html_graph_preview_view() : void {
 function create_listview_filter(string $session_var) : array {
 	global $item_rows;
 
-	$all     = ['-1'   => __('All')];
-	$any     = ['-1'   => __('Any')];
-	$none    = ['0'    => __('None')];
-
-	$sites   = array_rekey(
-		db_fetch_assoc('SELECT id, name
-			FROM sites
-			ORDER BY name'),
-		'id', 'name'
-	);
-	$sites   = $any + $sites;
-
-	$locations = array_rekey(
-		db_fetch_assoc('SELECT DISTINCT location
-			FROM host
-			ORDER BY location'),
-		'location', 'location'
-	);
-	$locations = $any + $none + $locations;
-
-	/* The filter array below is what declares host_id, so nothing has validated
-	 * it at this point and get_request_var() would return $_REQUEST untouched.
-	 * The value reaches an interpolated SQL fragment further down, and '> 0'
-	 * does not gate it: PHP compares a non-numeric string against an int as a
-	 * string, so '1 AND ...' passes.  Filter it here, at the read. */
-	if (isrv('host_id')) {
-		$host_id = gfrv('host_id');
-	} elseif (isset($_SESSION[$session_var . '_host_id'])) {
-		$host_id = $_SESSION[$session_var . '_host_id'];
-	} else {
-		$host_id = '-1';
-	}
-
-	if ($host_id > 0) {
-		$hostname = db_fetch_cell_prepared('SELECT description
-			FROM host
-			WHERE id = ?',
-			[$host_id]);
-	} elseif ($host_id == '') {
-		$host_id  = '-1';
-		$hostname = __('Any');
-	} elseif ($host_id == 0) {
-		$host_id  = '0';
-		$hostname = __('None');
-	} else {
-		$host_id  = '-1';
-		$hostname = __('Any');
-	}
-
-	if ($host_id == 0) {
-		$templates = get_allowed_graph_templates_normalized('gl.host_id=0', 'name', '', $total_rows);
-	} elseif ($host_id > 0) {
-		$templates = get_allowed_graph_templates_normalized('gl.host_id=' . (int) $host_id, 'name', '', $total_rows);
-	} else {
-		$templates = get_allowed_graph_templates_normalized('', 'name', '', $total_rows);
-	}
-
-	$normalized_templates = [];
-
-	if (cacti_sizeof($templates)) {
-		foreach ($templates as $t) {
-			$normalized_templates[$t['id']] = $t['name'];
-		}
-	}
-
-	$normalized_templates = $all + $none + $normalized_templates;
+	[$device_row, $normalized_templates] = html_graph_device_filters($session_var);
 
 	$filters = [
 		'rows' => [
-			[
-				'site_id' => [
-					'method'         => 'drop_array',
-					'friendly_name'  => __('Site'),
-					'filter'         => FILTER_VALIDATE_INT,
-					'default'        => '-1',
-					'pageset'        => true,
-					'array'          => $sites,
-					'value'          => '-1'
-				],
-				'location' => [
-					'method'         => 'drop_array',
-					'friendly_name'  => __('Location'),
-					'filter'         => FILTER_CALLBACK,
-					'filter_options' => ['options' => 'sanitize_search_string'],
-					'default'        => '-1',
-					'pageset'        => true,
-					'array'          => $locations,
-					'value'          => '-1'
-				],
-				'host_id' => [
-					'method'         => 'drop_callback',
-					'friendly_name'  => __('Device'),
-					'filter'         => FILTER_VALIDATE_INT,
-					'default'        => '-1',
-					'class'          => 'select2-callback',
-					'pageset'        => true,
-					'request_vars'   => 'location,site_id,graph_template_id',
-					'sql'            => 'SELECT DISTINCT id, description AS name FROM host ORDER BY description',
-					'action'         => 'ajax_hosts',
-					'id'             => $host_id,
-					'value'          => $hostname,
-					'on_change'      => 'applyGraphFilter()'
-				]
-			],
+			$device_row,
 			[
 				'rfilter' => [
 					'method'         => 'textbox',
@@ -1275,7 +1280,7 @@ function html_graph_list_view() : void {
 	if (grv('graphs') == '-1') {
 		$graph_rows = read_config_option('num_rows_table');
 	} else {
-		$graph_rows = grv('graphs');
+		$graph_rows = gfrv('graphs');
 	}
 
 	$graph_rows = html_graph_validate_page_size($graph_rows);
@@ -1359,7 +1364,7 @@ function html_graph_list_view() : void {
 	}
 
 	if (!ierv('site_id') && grv('site_id') > 0) {
-		$sql_where .= ($sql_where == '' ? '' : ' AND') . ' h.site_id=' . grv('site_id');
+		$sql_where .= ($sql_where == '' ? '' : ' AND') . ' h.site_id=' . gfrv('site_id');
 	} elseif (ierv('site_id')) {
 		$sql_where .= ($sql_where == '' ? '' : ' AND') . ' h.site_id=0';
 	}
@@ -1385,7 +1390,7 @@ function html_graph_list_view() : void {
 	}
 
 	$total_rows = 0;
-	$sql_limit  = ($graph_rows * (grv('page') - 1)) . ',' . $graph_rows;
+	$sql_limit  = html_graph_sql_limit(gfrv('page', FILTER_VALIDATE_INT, ['default' => 1]), $graph_rows);
 
 	$graphs = get_allowed_graphs($sql_where, 'gtg.title_cache', $sql_limit, $total_rows);
 
@@ -1608,7 +1613,7 @@ function html_graph_list_view() : void {
 
 			loadUrl({url:strURL})
 
-			$('#breadcrumbs').empty().html('<li><a href="' + urlPath + 'graph_view.php?action=preview"><?php print __('Preview Mode'); ?></a></li>');
+			$('#breadcrumbs').empty().html('<li><a href="' + urlPath + 'graph_view.php?action=preview">' + <?php print json_encode(__esc('Preview Mode')); ?> + '</a></li>');
 			$('#listview').removeClass('selected');
 			$('#preview').addClass('selected');
 		}
@@ -1647,7 +1652,7 @@ function html_graph_list_view() : void {
 
 		function addReport() {
 			$('#addGraphs').dialog({
-				title: '<?php print __('Add Selected Graphs to Report'); ?>',
+				title: <?php print json_encode(__('Add Selected Graphs to Report')); ?>,
 				minHeight: 80,
 				minWidth: 400,
 				modal: false,
@@ -1655,13 +1660,13 @@ function html_graph_list_view() : void {
 				draggable: false,
 				buttons: [
 					{
-						text: '<?php print __('Cancel'); ?>',
+						text: <?php print json_encode(__('Cancel')); ?>,
 						click: function() {
 							$(this).dialog('close');
 						}
 					},
 					{
-						text: '<?php print __('Ok'); ?>',
+						text: <?php print json_encode(__('Ok')); ?>,
 						click: function() {
 							graphList = $('#graph_list').val();
 							$('input[id^=chk_]').each(function(data) {
@@ -1674,14 +1679,13 @@ function html_graph_list_view() : void {
 
 							$(this).dialog('close');
 
-							strURL = 'graph_view.php?action=ajax_reports' +
-								'&header=false' +
-								'&report_id='   + $('#report_id').val()   +
-								'&timespan='    + $('#timespan').val()    +
-								'&align='       + $('#align').val()       +
-								'&graph_list='  + $('#graph_list').val();
-
-							loadUrl({url:strURL});
+							postUrl({ url: 'graph_view.php?action=ajax_reports&header=false' }, {
+								__csrf_magic: csrfMagicToken,
+								report_id:    $('#report_id').val(),
+								timespan:     $('#timespan').val(),
+								align:        $('#align').val(),
+								graph_list:   $('#graph_list').val()
+							});
 						}
 					}
 				],
@@ -1741,6 +1745,14 @@ function html_graph_update_timespan() : void {
 }
 
 function html_graph_get_reports() : void {
+	csrf_require_post();
+
+	if (!is_realm_allowed(21) && !is_realm_allowed(22)) {
+		http_response_code(403);
+
+		exit;
+	}
+
 	// Add to a report
 	gfrv('report_id');
 	gfrv('timespan');
@@ -1753,7 +1765,9 @@ function html_graph_get_reports() : void {
 			$good = true;
 
 			foreach ($items as $item) {
-				if (!reports_add_graphs(gfrv('report_id'), intval($item), grv('timespan'), grv('align'))) {
+				$local_graph_id = (int) trim($item);
+
+				if ($local_graph_id <= 0 || !is_graph_allowed($local_graph_id) || !reports_add_graphs(gfrv('report_id'), $local_graph_id, grv('timespan'), grv('align'))) {
 					raise_message('reports_add_error');
 					$good = false;
 
@@ -1903,18 +1917,18 @@ function html_graph_single_view() : void {
 			print "<div class='graphWrapperOuter cols1' data-disabled='" . ($graph['disabled'] == 'on' ? 'true' : 'false') . "'>";
 			print '<div>';
 
-			print "<div class='graphWrapper' id='wrapper_" . $graph['local_graph_id'] . "' graph_id='" . $graph['local_graph_id'] . "' rra_id='" . $rra['id'] . "' graph_width='" . $graph['width'] . "' graph_height='" . $graph['height'] . "' graph_start='" . $graph_start . "' graph_end='" . $graph_end . "' title_font_size='" . ((read_user_setting('custom_fonts') == 'on') ? read_user_setting('title_size') : read_config_option('title_size')) . "'></div>";
+			print "<div class='graphWrapper' id='wrapper_" . (int) $graph['local_graph_id'] . "' graph_id='" . (int) $graph['local_graph_id'] . "' rra_id='" . (int) $rra['id'] . "' graph_width='" . (int) $graph['width'] . "' graph_height='" . (int) $graph['height'] . "' graph_start='" . (int) $graph_start . "' graph_end='" . (int) $graph_end . "' title_font_size='" . html_escape_attr((read_user_setting('custom_fonts') == 'on') ? read_user_setting('title_size') : read_config_option('title_size')) . "'></div>";
 
 			if (is_realm_allowed(27)) {
-				print "<div id='dd" . htmle(get_filter_request_var('local_graph_id')) . "' class='graphDrillDown " . graph_drilldown_display_class() . " noprint'>";
+				print "<div id='dd" . gfrv('local_graph_id') . "' class='graphDrillDown " . graph_drilldown_display_class() . " noprint'>";
 
 				print "<span class='graphDrillDownMenu noprint' role='button' tabindex='0' aria-haspopup='true' aria-expanded='false' aria-label='" . __esc('Graph Actions') . "'><i class='fa fa-bars'></i></span>";
 				print "<div class='iconWrapper'>";
 
-				print "<a class='iconLink utils' href='#' id='graph_" . grv('local_graph_id') . "_util' graph_start='" . $graph_start . "' graph_end='" . $graph_end . "' rra_id='" . $rra['id'] . "'>";
+				print "<a class='iconLink utils' href='#' id='graph_" . (int) grv('local_graph_id') . "_util' graph_start='" . $graph_start . "' graph_end='" . $graph_end . "' rra_id='" . $rra['id'] . "'>";
 				print "<i class='drillDown ti ti-settings-filled actionCog' title='" . __esc('Details') . "'></i></a><br>";
 
-				print "<a id='graph_" . $rra['id'] . "_csv' class='iconLink csv' href='" . htmle(CACTI_PATH_URL . 'graph_xport.php?local_graph_id=' . grv('local_graph_id') . '&rra_id=' . $rra['id'] . '&view_type=' . grv('view_type') . '&graph_start=' . $graph_start . '&graph_end=' . $graph_end) . "'>";
+				print "<a id='graph_" . $rra['id'] . "_csv' class='iconLink csv' href='" . htmle(CACTI_PATH_URL . 'graph_xport.php?local_graph_id=' . (int) grv('local_graph_id') . '&rra_id=' . $rra['id'] . '&view_type=' . rawurlencode((string) grv('view_type')) . '&graph_start=' . $graph_start . '&graph_end=' . $graph_end) . "'>";
 				print "<i class='drillDown ti ti-file-type-csv fileCSV' title='" . __esc('CSV Export') . "'></i></a><br>";
 
 				if (is_realm_allowed(10) && $graph_template_id > 0) {
@@ -1924,7 +1938,7 @@ function html_graph_single_view() : void {
 				}
 
 				if (read_config_option('realtime_enabled') == 'on' || is_realm_allowed(25)) {
-					print "<a class='iconLink' href='#' onclick=\"window.open('" . CACTI_PATH_URL . 'graph_realtime.php?top=0&left=0&local_graph_id=' . grv('local_graph_id') . "', 'popup_" . grv('local_graph_id') . "', 'directories=no,toolbar=no,menubar=no,resizable=yes,location=no,scrollbars=no,status=no,titlebar=no,width=650,height=300');return false\"><i class='drillDown ti ti-chart-area realTime' title='" . __esc('Realtime') . "'></i></a><br>";
+					print "<a class='iconLink' href='#' onclick=\"window.open('" . CACTI_PATH_URL . 'graph_realtime.php?top=0&left=0&local_graph_id=' . (int) grv('local_graph_id') . "', 'popup_" . (int) grv('local_graph_id') . "', 'directories=no,toolbar=no,menubar=no,resizable=yes,location=no,scrollbars=no,status=no,titlebar=no,width=650,height=300');return false\"><i class='drillDown ti ti-chart-area realTime' title='" . __esc('Realtime') . "'></i></a><br>";
 				}
 
 				print($aggregate_url != '' ? $aggregate_url : '');
@@ -1937,8 +1951,8 @@ function html_graph_single_view() : void {
 			}
 
 			print '</div><div>' . htmle($rra['name']) . '</div>';
-			print "<div><input type='hidden' id='thumbnails' value='" . htmle(grv('thumbnails')) . "'></div>";
-			print "<div><input type='hidden' id='business_hours' value='" . htmle(grv('business_hours')) . "'></div>";
+			print "<div><input type='hidden' id='thumbnails' value='" . (grv('thumbnails') == 'true' ? 'true' : 'false') . "'></div>";
+			print "<div><input type='hidden' id='business_hours' value='" . (grv('business_hours') == 'true' ? 'true' : 'false') . "'></div>";
 			print '</div>';
 
 			$i++;
@@ -2223,6 +2237,10 @@ function html_graph_zoom() : void {
 		general_header();
 	}
 
+	// The page script only compares these flags with 'true'.
+	$thumbnails     = grv('thumbnails') == 'true' ? 'true' : 'false';
+	$business_hours = grv('business_hours') == 'true' ? 'true' : 'false';
+
 	print "<div class='cactiTable'>";
 
 	html_start_box(__esc('Graph Utility View for Graph: %s', $graph_title), '100%', true, 3, 'center', '');
@@ -2230,9 +2248,9 @@ function html_graph_zoom() : void {
 	<div class='graphPage'>
 		<div class='graphWrapperOuter cols1' data-disabled='<?php print($graph['disabled'] == 'on' ? 'true' : 'false'); ?>'>
 			<div>
-				<div class='graphWrapper' id='wrapper_<?php print $graph['local_graph_id'] ?>' graph_id='<?php print $graph['local_graph_id']; ?>' rra_id='<?php print $rra['id']; ?>' graph_width='<?= $graph_width ?>' graph_height='<?= $graph_height ?>' title_font_size='<?= $title_font_size ?>'></div>
+				<div class='graphWrapper' id='wrapper_<?php print (int) $graph['local_graph_id'] ?>' graph_id='<?php print (int) $graph['local_graph_id']; ?>' rra_id='<?php print (int) $rra['id']; ?>' graph_width='<?= (int) $graph_width ?>' graph_height='<?= (int) $graph_height ?>' title_font_size='<?= html_escape_attr($title_font_size) ?>'></div>
 				<?php if (is_realm_allowed(27)) { ?>
-				<div id='dd<?php print htmle(get_filter_request_var('local_graph_id')); ?>' class='graphDrillDown <?php print graph_drilldown_display_class(); ?> noprint'>
+				<div id='dd<?php print gfrv('local_graph_id'); ?>' class='graphDrillDown <?php print graph_drilldown_display_class(); ?> noprint'>
 					<span class='graphDrillDownMenu noprint' role='button' tabindex='0' aria-haspopup='true' aria-expanded='false' aria-label='<?php print __esc('Graph Actions'); ?>'><i class='fa fa-bars'></i></span>
 					<div class='iconWrapper'>
 					<a href='#' id='graph_<?php print $graph['local_graph_id']; ?>_properties' class='iconLink properties'>
@@ -2259,10 +2277,10 @@ function html_graph_zoom() : void {
 		<div>
 			<input type='hidden' id='date1' value=''>
 			<input type='hidden' id='date2' value=''>
-			<input type='hidden' id='graph_start' value='<?php print $graph_start; ?>'>
-			<input type='hidden' id='graph_end' value='<?php print $graph_end; ?>'>
-			<input type='hidden' id='thumbnails' value='<?php print htmlerv('thumbnails'); ?>'>
-			<input type='hidden' id='business_hours' value='<?php print htmlerv('business_hours'); ?>'>
+			<input type='hidden' id='graph_start' value='<?php print (int) $graph_start; ?>'>
+			<input type='hidden' id='graph_end' value='<?php print (int) $graph_end; ?>'>
+			<input type='hidden' id='thumbnails' value='<?php print $thumbnails; ?>'>
+			<input type='hidden' id='business_hours' value='<?php print $business_hours; ?>'>
 		</div>
 	</div>
 	<?php
@@ -2431,6 +2449,16 @@ function html_graph_zoom() : void {
 }
 
 function html_graph_properties() : void {
+	if (!is_realm_allowed(27)) {
+		if (!headers_sent()) {
+			http_response_code(403);
+		}
+
+		print '<strong><font class="txtErrorTextBox">' . __('You are not permitted to access this section of Cacti.') . '</font></strong>';
+
+		exit;
+	}
+
 	html_graph_single_validate();
 
 	html_graph_check_access();
@@ -2493,8 +2521,6 @@ function html_graph_properties() : void {
 
 /**
  * Wrapper for plugins - it is used in mactrack, microtic, hmib, ...
- *
- * @return void
  */
 function html_graph_validate_preview_request_vars() : void {
 	$filters  = create_graphs_preview_filter('sess_pview');

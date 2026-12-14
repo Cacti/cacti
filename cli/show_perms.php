@@ -81,8 +81,6 @@ if (cacti_sizeof($parms)) {
 
 $perms = db_get_permissions(true);
 
-$count = 0;
-
 if ($output_json) {
 	print cacti_strtolower((string) json_encode($perms, JSON_PRETTY_PRINT));
 } else {
@@ -99,24 +97,43 @@ if ($output_json) {
 		printf("\n %20s %-12s %20s\n\n", $pad, ' Permission', $pad);
 	}
 
-	foreach ($perms as $perm => $value) {
-		$count++;
-		printf('%25s %5s    ', $perm, $value ? 'Yes' : 'No');
-
-		if ($count % 2 == 0) {
-			print PHP_EOL;
-		}
-	}
+	print format_permissions($perms);
 }
 
-if ($count % 2 == 1) {
-	print PHP_EOL;
+/**
+ * format_permissions - renders the nested permission array returned by
+ * db_get_permissions() as text, two permissions per line, one block per database
+ *
+ * @param array $perms Permissions keyed by database name, then by permission name
+ *
+ * @return string The formatted permissions
+ */
+function format_permissions(array $perms) : string {
+	$output = '';
+
+	foreach ($perms as $database => $database_perms) {
+		$output .= PHP_EOL . ' ' . $database . PHP_EOL;
+		$count  = 0;
+
+		foreach ($database_perms as $perm => $value) {
+			$count++;
+			$output .= sprintf('%25s %5s    ', $perm, $value ? 'Yes' : 'No');
+
+			if ($count % 2 == 0) {
+				$output .= PHP_EOL;
+			}
+		}
+
+		if ($count % 2 == 1) {
+			$output .= PHP_EOL;
+		}
+	}
+
+	return $output;
 }
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -125,8 +142,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

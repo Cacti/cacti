@@ -84,8 +84,6 @@ function ss_unix_processes_collect() : array {
  *
  * @param array<int,string> $entries The names in /proc.
  * @param int               $self    The pid to leave out.
- *
- * @return int
  */
 function ss_unix_processes_count_proc(array $entries, int $self) : int {
 	$count = 0;
@@ -108,8 +106,6 @@ function ss_unix_processes_count_proc(array $entries, int $self) : int {
  *
  * @param string         $ps      The output of 'ps ax'.
  * @param array<int,int> $exclude Pids to leave out.
- *
- * @return int
  */
 function ss_unix_processes_count_ps(string $ps, array $exclude) : int {
 	$count = 0;

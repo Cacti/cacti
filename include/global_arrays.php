@@ -144,6 +144,7 @@ $cacti_version_codes = [
 	'1.2.29'  => '0103',
 	'1.2.30'  => '0103',
 	'1.2.31'  => '0103',
+	'1.2.32'  => '0103',
 	'1.3.0'   => '0104',
 ];
 
@@ -566,13 +567,10 @@ $data_source_types = [
 	2 => 'COUNTER',
 	3 => 'DERIVE',
 	4 => 'ABSOLUTE',
-	5 => 'COMPUTE'
+	5 => 'COMPUTE',
+	6 => 'DCOUNTER',
+	7 => 'DDERIVE'
 ];
-
-if (cacti_version_compare(get_rrdtool_version(), '1.5', '>=')) {
-	$data_source_types[6] = 'DCOUNTER';
-	$data_source_types[7] = 'DDERIVE';
-}
 
 $rrd_font_render_modes = [
 	RRD_FONT_RENDER_NORMAL  => __('Normal'),
@@ -680,7 +678,8 @@ $snmp_priv_protocols = [
 
 $banned_snmp_strings = [
 	'End of MIB',
-	'No Such'
+	'No Such',
+	'No more',
 ];
 
 $logfile_options = [
@@ -1433,10 +1432,12 @@ $user_auth_realm_filenames = [
 	'index.php'                  => 8,
 	'install.php'                => 26,
 	'step_json.php'              => 26,
+	'report.php'                 => 26,
 	'managers.php'               => 15,
 	'rrdcleaner.php'             => 15,
 	'rrdcheck.php'               => 15,
 	'settings.php'               => 15,
+	'admin_notifications.php'    => 15,
 	'links.php'                  => 15,
 	'layouts.php'                => 15,
 	'data_queries.php'           => 13,
@@ -1475,7 +1476,7 @@ $user_auth_realm_filenames = [
 	'changelog.php'              => 15,
 	'permission_denied.php'      => -1,
 	'help.php'                   => -1,
-	'oauth2.php'                 => -1
+	'oauth2.php'                 => 15
 ];
 
 $hash_type_codes = [
@@ -1787,6 +1788,18 @@ $realtime_refresh = [
 	30  => __('%d Seconds', 30),
 	60  => __('1 Minute'),
 	120 => __('%d Minutes', 2)
+];
+
+$realtime_default_size = 50;
+
+$realtime_sizes = [
+	100 => '100%',
+	90  => '90%',
+	80  => '80%',
+	70  => '70%',
+	60  => '60%',
+	50  => '50%',
+	40  => '40%'
 ];
 
 $attachment_sizes = [
@@ -2125,6 +2138,7 @@ $i18n_themes = [
 	__('Modern'),
 	__('Dark'),
 	__('Deepness'),
+	__('Emerald'),
 	__('Paper-plane'),
 	__('Paw'),
 	__('Sunrise'),
@@ -2764,6 +2778,24 @@ $navigation = [
 		'mapping' => 'index.php:',
 		'url'     => 'settings.php',
 		'level'   => '1'
+	],
+	'admin_notifications.php:' => [
+		'title'   => __('Admin Notifications'),
+		'mapping' => 'index.php:',
+		'url'     => 'admin_notifications.php',
+		'level'   => '1'
+	],
+	'admin_notifications.php:edit' => [
+		'title'   => __('(Edit)'),
+		'mapping' => 'index.php:,admin_notifications.php:',
+		'url'     => '',
+		'level'   => '2'
+	],
+	'admin_notifications.php:actions' => [
+		'title'   => __('Actions'),
+		'mapping' => 'index.php:,admin_notifications.php:',
+		'url'     => '',
+		'level'   => '2'
 	],
 	'link.php:' => [
 		'title'   => __('External Link'),

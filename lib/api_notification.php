@@ -41,8 +41,6 @@ function api_notification_dependencies_available() : bool {
  * because a core without the option silently delivers to the first recipient
  * only.  Probe with function_exists() so plugins stay compatible with cores
  * that predate it.
- *
- * @return bool
  */
 function api_notification_email_supports_multiple_to() : bool {
 	return true;
@@ -59,7 +57,8 @@ function api_notification_assert_dependencies() : void {
 		// Dependency absence is validated in an isolated process; it cannot be
 		// reproduced after this coverage process has loaded the vendor classes.
 		// @codeCoverageIgnoreStart
-		throw new RuntimeException('Symfony Notifier dependencies are unavailable. Run Composer install to restore the vendor tree.');
+		throw new RuntimeException('Symfony Notifier dependencies are unavailable. ' .
+			'Run Composer install to restore the vendor tree.');
 		// @codeCoverageIgnoreEnd
 	}
 }
@@ -115,7 +114,8 @@ function api_notification_recipients(array|string|RecipientInterface $recipients
 		return [$recipients];
 	}
 
-	if (is_array($recipients) && array_filter($recipients, fn (mixed $recipient) : bool => $recipient instanceof RecipientInterface) !== []) {
+	if (is_array($recipients) &&
+		array_filter($recipients, fn (mixed $recipient) : bool => $recipient instanceof RecipientInterface) !== []) {
 		foreach ($recipients as $recipient) {
 			if (!$recipient instanceof RecipientInterface) {
 				throw new InvalidArgumentException('Symfony recipients cannot be mixed with email address values.');

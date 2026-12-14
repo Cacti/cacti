@@ -1,5 +1,6 @@
 <?php
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
+require_once __DIR__ . '/FixtureCoverage.php';
 require dirname(__DIR__, 2) . '/scripts/ss_temperature_slots.php';
 $n = 0;
 function check($condition, $name) { global $n; if (!$condition) throw new RuntimeException($name); echo 'PASS ' . $name . PHP_EOL; $n++; }

@@ -14,7 +14,7 @@ declare(strict_types = 1);
 
 require_once dirname(__DIR__, 4) . '/lib/remote_agent_transport.php';
 
-test('remote-agent HTTP status parser returns the final valid status', function () {
+test('remote-agent HTTP status parser returns the final valid status', function (): void {
 	expect(remote_agent_http_status([
 		'HTTP/1.1 301 Moved Permanently',
 		'Location: /other',
@@ -24,7 +24,7 @@ test('remote-agent HTTP status parser returns the final valid status', function 
 		->and(remote_agent_http_status(['HTTP/1.1 invalid']))->toBeNull();
 });
 
-test('HTTPS remote-agent context verifies peers and disables redirects by default', function () {
+test('HTTPS remote-agent context verifies peers and disables redirects by default', function (): void {
 	$options = remote_agent_context_options('https', 10, true, '/tmp/test-ca.pem', 'collector.example.test');
 
 	expect($options['ssl']['verify_peer'])->toBeTrue()
@@ -38,7 +38,7 @@ test('HTTPS remote-agent context verifies peers and disables redirects by defaul
 		->and($options)->not->toHaveKey('https');
 });
 
-test('remote-agent TLS verification requires an explicit opt out', function () {
+test('remote-agent TLS verification requires an explicit opt out', function (): void {
 	$options = remote_agent_context_options('https', 5, false, '', '127.0.0.1');
 
 	expect($options['ssl']['verify_peer'])->toBeFalse()
@@ -48,14 +48,14 @@ test('remote-agent TLS verification requires an explicit opt out', function () {
 		->and($options['ssl'])->not->toHaveKey('cafile');
 });
 
-test('HTTP remote-agent context applies timeout without TLS options', function () {
+test('HTTP remote-agent context applies timeout without TLS options', function (): void {
 	$options = remote_agent_context_options('http', 5, true);
 
 	expect($options)->toHaveKey('http')
 		->and($options)->not->toHaveKey('ssl');
 });
 
-test('remote collector handoff enforces path status and response-size contracts', function () {
+test('remote collector handoff enforces path status and response-size contracts', function (): void {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/functions.php');
 
 	expect($source)->toContain('strpbrk($url, "\\0\\r\\n")')
@@ -65,7 +65,7 @@ test('remote collector handoff enforces path status and response-size contracts'
 		->and($source)->toContain('$status < 200 || $status >= 300');
 });
 
-test('remote graph JSON accepts only strict supported image envelopes', function (string $image) {
+test('remote graph JSON accepts only strict supported image envelopes', function (string $image): void {
 	$envelope = ['image' => base64_encode($image), 'graph_start' => 1];
 
 	expect(remote_graph_json_envelope(json_encode($envelope, JSON_THROW_ON_ERROR)))->toBe($envelope);
@@ -76,7 +76,7 @@ test('remote graph JSON accepts only strict supported image envelopes', function
 	'svg with declaration' => '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL . '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
 ]);
 
-test('remote graph JSON rejects malformed missing and unsupported images', function (string $response) {
+test('remote graph JSON rejects malformed missing and unsupported images', function (string $response): void {
 	expect(remote_graph_json_envelope($response))->toBeFalse();
 })->with([
 	'malformed JSON'   => '{',
@@ -89,7 +89,7 @@ test('remote graph JSON rejects malformed missing and unsupported images', funct
 	'non-SVG XML'      => '{"image":"' . base64_encode('<?xml version="1.0"?><html></html>') . '"}'
 ]);
 
-test('remote graph endpoints preserve local request identity over remote metadata', function () {
+test('remote graph endpoints preserve local request identity over remote metadata', function (): void {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/graph_json.php');
 
 	expect($source)->toContain("unset(\$decoded['type'], \$decoded['local_graph_id'], \$decoded['rra_id'])")

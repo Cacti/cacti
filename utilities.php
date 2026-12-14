@@ -37,6 +37,7 @@ set_default_action();
 if (in_array(grv('action'), [
 	'clear_poller_cache', 'rebuild_resource_cache', 'clear_logfile',
 	'purge_logfile', 'purge_data_source_statistics', 'rebuild_snmpagent_cache',
+	'purge_snmpagent_events',
 ], true)) {
 	csrf_require_post();
 }
@@ -96,9 +97,6 @@ switch (grv('action')) {
 
 		break;
 	case 'clear_user_log':
-		header('location: user_log.php?action=purge');
-
-		break;
 	case 'purge_user_log':
 		header('location: user_log.php?action=purge');
 
@@ -130,6 +128,13 @@ switch (grv('action')) {
 		header('Location: utilities.php?action=view_snmpagent_cache');
 
 		exit;
+	case 'purge_snmpagent_events':
+		db_execute('TRUNCATE table snmpagent_notifications_log');
+
+		// reset filters
+		srv('clear', true);
+
+		// Fall through: render the emptied event log.
 	case 'view_snmpagent_events':
 		top_header();
 		snmpagent_utilities_run_eventlog();
@@ -410,9 +415,9 @@ function utilities_view_snmp_cache() : void {
 
 	// filter by host
 	if (grv('host_id') == '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' h.id=0';
+		$sql_where .= 'WHERE h.id=0';
 	} elseif (grv('host_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' h.id = ?';
+		$sql_where .= 'WHERE h.id = ?';
 		$sql_params[] = grv('host_id');
 	}
 
@@ -420,12 +425,12 @@ function utilities_view_snmp_cache() : void {
 	if (grv('snmp_query_id') == '-1') {
 		// Show all items
 	} elseif (!ierv('snmp_query_id')) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' hsc.snmp_query_id=' . grv('snmp_query_id');
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' hsc.snmp_query_id=' . grv('snmp_query_id');
 	}
 
 	// filter by search string
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' (
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' (
 			h.description LIKE ?
 			OR sq.name LIKE ?
 			OR hsc.field_name LIKE ?
@@ -525,38 +530,38 @@ function utilities_view_poller_cache() : void {
 	$sql_params = [];
 
 	if (grv('site_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE') . ' h.site_id = ?';
+		$sql_where .= ' WHERE h.site_id = ?';
 		$sql_params[] = grv('site_id');
 	}
 
 	if (grv('poller_action') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE') . ' pi.action = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : ' WHERE') . ' pi.action = ?';
 		$sql_params[] = grv('poller_action');
 	}
 
 	if (grv('host_id') == '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE') . ' pi.host_id = 0';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : ' WHERE') . ' pi.host_id = 0';
 	} elseif (grv('host_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE') . ' pi.host_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : ' WHERE') . ' pi.host_id = ?';
 		$sql_params[] = grv('host_id');
 	}
 
 	if (grv('template_id') == '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' dtd.data_template_id = 0';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' dtd.data_template_id = 0';
 	} elseif (grv('template_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' dtd.data_template_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' dtd.data_template_id = ?';
 		$sql_params[] = grv('template_id');
 	}
 
 	if (grv('status') == 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' (h.disabled = "on" OR dtd.active = "")';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' (h.disabled = "on" OR dtd.active = "")';
 	} elseif (grv('status') == 1) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' (h.disabled = "" AND dtd.active = "on")';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' (h.disabled = "" AND dtd.active = "on")';
 	}
 
 	if (grv('filter') != '') {
 		if (grv('host_id') > 0) {
-			$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE ') .
+			$sql_where .= ($sql_where !== '' ? ' AND ' : ' WHERE ') .
 				'(
 					dtd.name_cache LIKE ? OR
 					pi.arg1 LIKE ? OR
@@ -567,7 +572,7 @@ function utilities_view_poller_cache() : void {
 			$sql_params[] = '%' . grv('filter') . '%';
 			$sql_params[] = '%' . grv('filter') . '%';
 		} else {
-			$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE ') .
+			$sql_where .= ($sql_where !== '' ? ' AND ' : ' WHERE ') .
 				'(
 					dtd.name_cache LIKE ? OR
 					h.description LIKE ? OR
@@ -1071,7 +1076,7 @@ function boost_display_run_status() : void {
 						<label for='refresh'><?php print __('Refresh Interval'); ?></label>
 					</td>
 					<td>
-						<select id='refresh' name='refresh' onChange='applyFilter()' data-defaultLabel='<?php print __('Refresh Interval'); ?>'>
+						<select id='refresh' name='refresh' onChange='applyFilter()' data-defaultLabel='<?php print __esc('Refresh Interval'); ?>'>
 						<?php
 						foreach ($boost_utilities_interval as $key => $interval) {
 							print '<option value="' . $key . '"';
@@ -1578,8 +1583,6 @@ function draw_snmp_agent_cache_filter(bool $render = false) : void {
 
 /**
  * snmpagent_utilities_run_cache()
- *
- * @return void
  */
 function snmpagent_utilities_run_cache() : void {
 	$mibs = db_fetch_assoc('SELECT DISTINCT mib FROM snmpagent_cache');
@@ -1605,13 +1608,13 @@ function snmpagent_utilities_run_cache() : void {
 
 	// filter by host
 	if (!ierv('mib') && grv('mib') != 'any') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'snmpagent_cache.mib = ?';
+		$sql_where .= 'WHERE snmpagent_cache.mib = ?';
 		$sql_params[] = grv('mib');
 	}
 
 	// filter by search string
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') .
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') .
 			' (`oid` LIKE ? OR `name` LIKE ? OR `mib` LIKE ? OR `max-access` LIKE ?)';
 
 		$sql_params[] = '%' . grv('filter') . '%';
@@ -1759,7 +1762,7 @@ function create_snmp_agent_events_filter() : array {
 				'method'  => 'button',
 				'display' => __('Purge'),
 				'title'   => __('Purge the SNMP Agent Event Log'),
-				'url'     => 'utilities.php?action=view_snmpagent_events&purge=true'
+				'url'     => 'utilities.php?action=purge_snmpagent_events'
 			]
 		]
 	];
@@ -1806,13 +1809,6 @@ function snmpagent_utilities_run_eventlog() : void {
 		'manager_id', 'hostname'
 	);
 
-	if (isrv('purge')) {
-		db_execute('TRUNCATE table snmpagent_notifications_log');
-
-		// reset filters
-		srv('clear', true);
-	}
-
 	draw_snmp_agent_events_filter(true);
 
 	if (grv('rows') == -1) {
@@ -1826,19 +1822,19 @@ function snmpagent_utilities_run_eventlog() : void {
 
 	// filter by severity
 	if (grv('receiver') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' snl.manager_id = ?';
+		$sql_where .= 'WHERE snl.manager_id = ?';
 		$sql_params[] = grv('receiver');
 	}
 
 	// filter by severity
 	if (!ierv('severity') && grv('severity') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' snl.severity = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' snl.severity = ?';
 		$sql_params[] = grv('severity');
 	}
 
 	// filter by search string
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' (`varbinds` LIKE ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' (`varbinds` LIKE ?';
 		$sql_params[] = '%' . grv('filter') . '%';
 	}
 

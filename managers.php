@@ -214,7 +214,7 @@ function manager_edit() : void {
 			} else {
 				print "<li class='subTab'><a " . (($tab_short_name == grv('tab')) ? "class='selected'" : '') .
 					" href='" . htmle(CACTI_PATH_URL .
-					'managers.php?action=edit&id=' . grv('id') .
+					'managers.php?action=edit&id=' . gfrv('id') .
 					'&tab=' . $tab_short_name) .
 					"'>" . $tabs_manager_edit[$tab_short_name] . '</a></li>';
 			}
@@ -257,7 +257,7 @@ function manager_edit() : void {
 			draw_edit_form(
 				[
 					'config' => ['no_form_tag' => true],
-					'fields' => inject_form_variables($fields_manager_edit, (isset($manager) ? $manager : []))
+					'fields' => inject_form_variables($fields_manager_edit, ($manager ?? []))
 				]
 			);
 
@@ -381,13 +381,13 @@ function manager_notifications(int $id, string $header_label) : void {
 
 	// filter by host
 	if (grv('mib') != 'any' && grv('mib') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' snmpagent_cache.mib = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' snmpagent_cache.mib = ?';
 		$sql_params[] = grv('mib');
 	}
 
 	// filter by search string
 	if (grv('filter') != 'any') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' (`oid` LIKE ? OR `name` LIKE ? OR `mib` LIKE ?)';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' (`oid` LIKE ? OR `name` LIKE ? OR `mib` LIKE ?)';
 
 		$sql_params[] = '%' . grv('filter') . '%';
 		$sql_params[] = '%' . grv('filter') . '%';
@@ -677,7 +677,7 @@ function manager_logs(int $id, string $header_label) : void {
 	}
 
 	?>
-	<input type='hidden' name='id' value='<?php print gfrv('id'); ?>'>
+	<input type='hidden' name='id' value='<?php print (int) gfrv('id'); ?>'>
 	<div style='display:none' id='snmpagentTooltip'></div>
 	<?php
 }
@@ -732,10 +732,12 @@ function form_save() : void {
 
 			if ($save['snmp_version'] == 3 && ($save['snmp_password'] != gnrv('snmp_password_confirm'))) {
 				raise_message(4);
+				$_SESSION[SESS_ERROR_FIELDS]['snmp_password'] = 'snmp_password';
 			}
 
 			if ($save['snmp_version'] == 3 && ($save['snmp_priv_passphrase'] != gnrv('snmp_priv_passphrase_confirm'))) {
 				raise_message(4);
+				$_SESSION[SESS_ERROR_FIELDS]['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
 			}
 
 			$manager_id = 0;
@@ -755,11 +757,13 @@ function form_actions() : void {
 	global $actions, $mactions;
 
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		if (isrv('action_receivers')) {
 			$selected_items = sanitize_unserialize_selected_items(gnrv('selected_graphs_array'));
 
 			if (!empty($selected_items) && is_array($selected_items)) {
-				$selected_ids = implode(',', array_map('intval', $selected_items));
+				$selected_ids = implode(',', array_map(intval(...), $selected_items));
 
 				if (gnrv('drp_action') == '1') { // delete
 					db_execute('DELETE FROM snmpagent_managers WHERE id IN (' . $selected_ids . ')');

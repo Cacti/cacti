@@ -24,6 +24,7 @@
 
 require_once('./include/auth.php');
 require_once(CACTI_PATH_LIBRARY . '/api_aggregate.php');
+require_once(CACTI_PATH_LIBRARY . '/api_automation_aggregate.php');
 require_once(CACTI_PATH_LIBRARY . '/data_query.php');
 
 $actions = [
@@ -34,6 +35,8 @@ $actions = [
 set_default_action();
 
 if (grv('action') == 'save') {
+	csrf_require_post();
+
 	if (isrv('id') && gfrv('id') == 0 && isrv('graph_template_id_prev') && gfrv('graph_template_id_prev') == 0) {
 		srv('action', 'edit');
 	}
@@ -113,6 +116,29 @@ function aggregate_form_save() : void {
 	$save1['order_type']        = form_input_validate(gnrv('order_type'), 'order_type', '', false, 3);
 	$save1['user_id']           = $_SESSION[SESS_USER_ID];
 
+	$settings = [];
+
+	try {
+		$settings = automation_aggregate_settings([
+			'automation_enabled'          => isrv('automation_enabled') ? 'on' : '',
+			'automation_pattern'          => gnrv('automation_pattern', ''),
+			'automation_title'            => gnrv('automation_title', '|host_description| - |aggregate_template_name|'),
+			'automation_host_template_id' => gnrv('automation_host_template_id', 0),
+			'automation_max_members'      => gnrv('automation_max_members', 1000),
+		]);
+
+		if ($settings['automation_host_template_id'] > 0 && !db_fetch_cell_prepared('SELECT id FROM host_template WHERE id = ?', [$settings['automation_host_template_id']])) {
+			throw new InvalidArgumentException('Invalid device template.');
+		}
+		$save1 = array_replace($save1, $settings);
+	} catch (InvalidArgumentException $error) {
+		// is_error_message() only reads the flagged fields, so flag them or the rest of the form still saves.
+		foreach (['automation_enabled', 'automation_pattern', 'automation_title', 'automation_host_template_id', 'automation_max_members'] as $field) {
+			$_SESSION[SESS_ERROR_FIELDS][$field] = 1;
+		}
+		raise_message('aggregate_automation_invalid',__('Check the aggregate automation pattern, title, device template and member limit.'), MESSAGE_LEVEL_ERROR);
+	}
+
 	// form validation failed
 	if (is_error_message()) {
 		header('Location: aggregate_templates.php?action=edit&id=' . gnrv('id'));
@@ -130,6 +156,11 @@ function aggregate_form_save() : void {
 			[$save1['id']]
 		);
 
+		if (!is_array($old) || !$old) {
+			raise_message(2);
+			cacti_redirect('aggregate_templates.php');
+		}
+
 		$save_me = 0;
 
 		$save_me += ($old['name']          != $save1['name']);
@@ -140,6 +171,10 @@ function aggregate_form_save() : void {
 		$save_me += ($old['total_type']    != $save1['total_type']);
 		$save_me += ($old['total_prefix']  != $save1['total_prefix']);
 		$save_me += ($old['order_type']    != $save1['order_type']);
+
+		foreach ($settings as $field => $value) {
+			$save_me += ($old[$field] != $value);
+		}
 	} else {
 		$save_me = 1;
 	}
@@ -222,7 +257,7 @@ function aggregate_form_save() : void {
 			FROM aggregate_graph_templates_item
 			WHERE aggregate_template_id = ?', [$id]),
 		'graph_templates_item_id',
-		['sequence', 'color_template', 't_graph_type_id', 'graph_type_id', 't_cdef_id', 'cdef_id', 'item_skip', 'item_total']
+		['sequence', 'color_template', 't_graph_type_id', 'graph_type_id', 't_cdef_id', 'cdef_id', 't_text_format', 'text_format', 't_legend', 'legend', 'item_skip', 'item_total']
 	);
 
 	// update graph template item values with posted values
@@ -236,10 +271,10 @@ function aggregate_form_save() : void {
 		$item_new['aggregate_template_id']   = $id;
 		$item_new['graph_templates_item_id'] = $item_id;
 
-		$item_new['color_template'] = isset($data['color_template']) ? $data['color_template'] : 0;
+		$item_new['color_template'] = $data['color_template'] ?? 0;
 		$item_new['item_skip']      = isset($data['item_skip']) ? 'on' : '';
 		$item_new['item_total']     = isset($data['item_total']) ? 'on' : '';
-		$item_new['sequence']       = isset($data['sequence']) ? $data['sequence'] : 0;
+		$item_new['sequence']       = $data['sequence'] ?? 0;
 
 		// compare with old item to see if we need to push out.
 		if (!isset($aggregate_template_items_old[$item_id])) {
@@ -290,6 +325,8 @@ function aggregate_form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -297,6 +334,7 @@ function aggregate_form_actions() : void {
 				db_execute('DELETE FROM aggregate_graph_templates WHERE ' . array_to_sql_or($selected_items, 'id'));
 				db_execute('DELETE FROM aggregate_graph_templates_item WHERE ' . array_to_sql_or($selected_items, 'aggregate_template_id'));
 				db_execute('DELETE FROM aggregate_graph_templates_graph WHERE ' . array_to_sql_or($selected_items, 'aggregate_template_id'));
+				db_execute('DELETE FROM automation_aggregate_graphs WHERE ' . array_to_sql_or($selected_items, 'aggregate_template_id'));
 				db_execute("UPDATE aggregate_graphs SET aggregate_template_id=0, template_propogation='' WHERE " . array_to_sql_or($selected_items, 'aggregate_template_id'));
 			}
 		}
@@ -360,6 +398,14 @@ function aggregate_template_edit() : void {
 			[grv('id')]
 		);
 
+		if (!cacti_sizeof($template)) {
+			html_start_box(__('Aggregate Template Does Not Exist'), '100%', false, 3, 'center', '');
+			print "<tr><td class='center'>" . __('The Aggregate Template does not exist.') . '</td></tr>';
+			html_end_box(false);
+
+			return;
+		}
+
 		$header_label = __esc('Aggregate Template [edit: %s]', $template['name']);
 	} else {
 		$header_label = __('Aggregate Template [new]');
@@ -392,7 +438,7 @@ function aggregate_template_edit() : void {
 
 			foreach ($data_query_info['fields'] as $field_name => $field_array) {
 				if ($field_array['direction'] == 'input' || $field_array['direction'] == 'input-output') {
-					$helper_string .= ($helper_string != '' ? ', ' : '') . '|query_' . $field_name . '|';
+					$helper_string .= ($helper_string !== '' ? ', ' : '') . '|query_' . $field_name . '|';
 				}
 			}
 		}
@@ -409,7 +455,7 @@ function aggregate_template_edit() : void {
 	draw_edit_form(
 		[
 			'config' => ['no_form_tag' => true],
-			'fields' => inject_form_variables($struct_aggregate_template, (isset($template) ? $template : []))
+			'fields' => inject_form_variables($struct_aggregate_template, ($template ?? []))
 		]
 	);
 
@@ -422,7 +468,7 @@ function aggregate_template_edit() : void {
 		draw_aggregate_template_graph_config($template['id'], $template['graph_template_id']);
 	}
 
-	form_hidden_box('id', (isset($template['id']) ? $template['id'] : '0'), '0');
+	form_hidden_box('id', ($template['id'] ?? '0'), '0');
 	form_hidden_box('save_component_template', '1', '');
 	form_save_button('aggregate_templates.php', 'return', 'id');
 
@@ -434,7 +480,7 @@ function aggregate_template_edit() : void {
 			}
 
 			var showField = $('#graph_template_id').val() != 0;
-			toggleField({
+			toggleFields({
 				name: showField,
 				spacer1: showField,
 				gprint_prefix: showField,
@@ -444,6 +490,12 @@ function aggregate_template_edit() : void {
 				total_type: showField,
 				total_prefix: showField,
 				order_type: showField,
+				automation_spacer: showField,
+				automation_enabled: showField,
+				automation_pattern: showField,
+				automation_host_template_id: showField,
+				automation_title: showField,
+				automation_max_members: showField,
 			});
 
 			if ($('#graph_template_id').val() == 0) {
@@ -507,12 +559,11 @@ function aggregate_template_edit() : void {
 		}
 
 		function changeTotals() {
-			var showField = $('#total').val() == '<?php print AGGREGATE_TOTAL_NONE; ?>';
+			var showField = $('#total').val() != '<?php print AGGREGATE_TOTAL_NONE; ?>';
 
-			toggleField({
+			toggleFields({
 				total_type: showField,
 				total_prefix: showField,
-				order_type: showField,
 			});
 
 			changeTotalsType();
@@ -521,11 +572,11 @@ function aggregate_template_edit() : void {
 		function changeTotalsType() {
 			if ($('#total_type').val() == <?php print AGGREGATE_TOTAL_TYPE_SIMILAR; ?>) {
 				if ($('#total_prefix').val() == '' && $('#id').val() == 0) {
-					$('#total_prefix').attr('value', '<?php print __('Total'); ?>');
+					$('#total_prefix').attr('value', <?php print json_encode(__('Total')); ?>);
 				}
 			} else if ($('#total_type').val() == <?php print AGGREGATE_TOTAL_TYPE_ALL; ?>) {
 				if ($('#total_prefix').val() == '' && $('#id').val() == 0) {
-					$('#total_prefix').attr('value', '<?php print __('All Items'); ?>');
+					$('#total_prefix').attr('value', <?php print json_encode(__('All Items')); ?>);
 				}
 			}
 		}
@@ -560,7 +611,7 @@ function aggregate_template() : void {
 	}
 
 	if (grv('has_graphs') == 'true') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'gt.graphs > 0';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'gt.graphs > 0';
 	}
 
 	$total_rows = db_fetch_cell("SELECT COUNT(*)
@@ -608,6 +659,11 @@ function aggregate_template() : void {
 			'display' => __('Graph Template'),
 			'align'   => 'left',
 			'sort'    => 'ASC'
+		],
+		'automation_enabled' => [
+			'display' => __('Aggregate Automation'),
+			'align'   => 'right',
+			'sort'    => 'ASC',
 		]
 	];
 
@@ -631,6 +687,7 @@ function aggregate_template() : void {
 			form_selectable_cell(filter_value(number_format_i18n($template['graphs'], -1), '', $url), $template['id'], '', 'right');
 
 			form_selectable_cell(filter_value($template['graph_template_name'], grv('filter')), $template['id']);
+			form_selectable_cell($template['automation_enabled'] === 'on' ? __('Enabled') : __('Disabled'), $template['id'], '', 'right');
 
 			form_checkbox_cell($template['graph_template_name'], $template['id'], $disabled);
 

@@ -1,0 +1,85 @@
+# +-------------------------------------------------------------------------+
+# | Copyright (C) 2004-2026 The Cacti Group                                 |
+# |                                                                         |
+# | This program is free software; you can redistribute it and/or           |
+# | modify it under the terms of the GNU General Public License             |
+# | as published by the Free Software Foundation; either version 2          |
+# | of the License, or (at your option) any later version.                  |
+# +-------------------------------------------------------------------------+
+
+name: i18n Template
+
+on:
+  pull_request:
+    paths:
+      - '**.php'
+      - 'locales/**'
+      - 'include/cacti_version'
+      - 'tests/tools/check_message_template.sh'
+      - 'tests/tools/message_catalog_baseline.txt'
+      - '.github/workflows/i18n-template.yml'
+  push:
+    branches:
+      - develop
+    paths:
+      - '**.php'
+      - 'locales/**'
+      - 'include/cacti_version'
+      - 'tests/tools/check_message_template.sh'
+      - 'tests/tools/message_catalog_baseline.txt'
+      - '.github/workflows/i18n-template.yml'
+
+permissions:
+  contents: read
+
+# Supersede runs for the same pull request. Other events group by commit, so
+# a push run is never cancelled or replaced by a later push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check-template:
+    name: Check Message Template and Catalogs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The check holds a change only to the messages it puts out of sync with
+      # the template, so it needs the revision the change started from.  The
+      # checkout holds just the merge commit; pr-base.sh fetches its first
+      # parent, which check_message_template.sh then compares against.
+      - name: Resolve the base revision
+        id: base
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if BASE="$(.github/scripts/pr-base.sh)"; then
+            echo "sha=$BASE" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Could not resolve the base revision; the check compares the whole tree."
+          fi
+
+      - name: Install gettext
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes gettext
+
+      # Fails when the change leaves locales/po/cacti.pot without messages that
+      # locales/update-pot.sh extracts (or holding ones it does not), or adds a
+      # msgfmt --check-format failure that the baseline does not list.
+      - name: Compare the template with the source and check catalog formats
+        env:
+          CACTI_I18N_BASE: ${{ steps.base.outputs.sha }}
+        run: |
+          set -euo pipefail
+          xgettext --version | head -n 1
+          sh tests/tools/check_message_template.sh

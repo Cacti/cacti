@@ -1,0 +1,1 @@
+Accept an interface name or number as the zone index of an IPv6 address, check short Data Collector hostnames (#9236) and IPv6 zone addresses for duplicates correctly, name the database host in its duplicate message, match wildcards in it literally, and choose the socket family for a zoned IPv6 address and report it down on a missing interface in TCP and UDP ping

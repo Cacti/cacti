@@ -1,5 +1,6 @@
 <?php
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
+require_once __DIR__ . '/FixtureCoverage.php';
 require dirname(__DIR__, 2).'/scripts/ss_memory_combined.php';
 $n=0;
 function verify($v,$label){global $n;if(!$v)throw new RuntimeException($label);echo 'PASS '.$label.PHP_EOL;$n++;}

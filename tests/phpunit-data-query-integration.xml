@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit bootstrap="bootstrap-unit.php" beStrictAboutOutputDuringTests="false">
+	<php>
+		<ini name="error_reporting" value="-1"/>
+		<env name="CACTI_TEST_BOOTSTRAP" value="1"/>
+	</php>
+	<testsuites>
+		<!-- Needs a disposable cacti_dq_test MariaDB database; set CACTI_DQ_DB_*. -->
+		<testsuite name="Data query reindex integration">
+			<file>integration/DataQueryReindexTest.php</file>
+			<file>Unit/DataCollection/DataQuery/DataQueryIndexLookupTest.php</file>
+		</testsuite>
+	</testsuites>
+	<source>
+		<include>
+			<file>../lib/data_query.php</file>
+			<file>../lib/poller.php</file>
+			<file>../lib/api_device.php</file>
+			<file>../poller_commands.php</file>
+		</include>
+	</source>
+</phpunit>

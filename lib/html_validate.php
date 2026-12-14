@@ -28,8 +28,6 @@
  * @param mixed  $value    The value to be validated.
  * @param mixed  $c_value  The value to compare against.
  * @param string $variable The name of the variable being validated.
- *
- * @return void
  */
 function input_validate_input_equals(mixed $value, mixed $c_value, string $variable = '') : void {
 	if ($value != $c_value) {
@@ -42,8 +40,6 @@ function input_validate_input_equals(mixed $value, mixed $c_value, string $varia
  *
  * @param mixed  $value    The value to be validated.
  * @param string $variable The name of the variable being validated. This is used in the error message.
- *
- * @return void
  */
 function input_validate_input_number(mixed $value, string $variable = '') : void {
 	if ((!is_numeric($value)) && ($value != '')) {
@@ -57,8 +53,6 @@ function input_validate_input_number(mixed $value, string $variable = '') : void
  * @param string $value    The input value to be validated.
  * @param string $regex    The regular expression to validate the input value against.
  * @param string $variable The name of the variable being validated, used for error reporting.
- *
- * @return void
  */
 function input_validate_input_regex(string $value, string $regex, string $variable = '') : void {
 	if ($value != null && $value != '' && (!preg_match('/' . $regex . '/', $value))) {
@@ -73,11 +67,51 @@ function input_validate_input_regex(string $value, string $regex, string $variab
  * was not performed for the specified variable.
  *
  * @param string $variable The name of the variable for which input validation was not performed.
- *
- * @return void
  */
 function html_log_input_error(string $variable) : void {
 	cacti_debug_backtrace("Input Validation Not Performed for '$variable'");
+}
+
+/**
+ * Whether a request field carries a credential or token by its name.
+ *
+ * @param int|string $name The field name.
+ *
+ * @return bool True when the field's value must not be written to the log.
+ */
+function html_validation_secret_field(int|string $name) : bool {
+	return preg_match('/pass|secret|community|token|csrf|key/i', (string) $name) === 1;
+}
+
+/**
+ * Masks the values of credential and token fields in request data, at any
+ * depth, since a form can post them inside an array.
+ *
+ * @param array $request The request data.
+ *
+ * @return array The request data with those values replaced.
+ */
+function html_validation_mask_request(array $request) : array {
+	foreach ($request as $key => $value) {
+		if (html_validation_secret_field($key)) {
+			$request[$key] = '********';
+		} elseif (is_array($value)) {
+			$request[$key] = html_validation_mask_request($value);
+		}
+	}
+
+	return $request;
+}
+
+/**
+ * Encodes the current request for a validation error backtrace with the
+ * values of credential and token fields masked, so passwords and SNMP secrets
+ * submitted alongside the rejected variable are not copied into the Cacti log.
+ *
+ * @return string The JSON-encoded request.
+ */
+function html_validation_request_summary() : string {
+	return (string) json_encode(html_validation_mask_request($_REQUEST), JSON_INVALID_UTF8_SUBSTITUTE);
 }
 
 /**
@@ -113,15 +147,20 @@ function security_log_input_validation_failure(mixed $variable) : string {
  * @param mixed  $variable - The name of the variable that caused the validation error.
  * @param mixed  $value    - The value of the variable that caused the validation error.
  * @param string $message  - An optional custom error message.
- *
- * @return void
  */
 function die_html_input_error(mixed $variable = null, mixed $value = null, string $message = '') : void {
 	$event_id = security_log_input_validation_failure($variable);
 	$func     = CACTI_CLI ? 'trim' : 'htmle';
 
-	$variable = ($variable !== null ? ', Variable:' . $func($variable) : '');
-	$value    = ($value !== null ? ', Value:' . $func($value) : '');
+	// A request can carry an array where a scalar is expected (?id[]=1); name its
+	// type, as the security log does, since the escapers accept only strings.
+	// The rejected value is shown and logged; a credential field's value is not.
+	if ($value !== null && is_scalar($variable) && html_validation_secret_field((string) $variable)) {
+		$value = '********';
+	}
+
+	$variable = ($variable !== null ? ', Variable:' . $func(is_scalar($variable) ? (string) $variable : gettype($variable)) : '');
+	$value    = ($value !== null ? ', Value:' . $func(is_scalar($value) ? (string) $value : gettype($value)) : '');
 
 	if ($message == '') {
 		$message = __esc('Validation error for variable %s with a value of %s.  See backtrace below for more details.', $variable, $value);
@@ -139,7 +178,7 @@ function die_html_input_error(mixed $variable = null, mixed $value = null, strin
 	}
 
 	if (isrv('json')) {
-		cacti_debug_backtrace('Validation Error, Event: ' . $event_id . $variable . $value . ', Source: ' . get_client_addr() . ', Request: ' . json_encode($_REQUEST), false);
+		cacti_debug_backtrace('Validation Error, Event: ' . $event_id . $variable . $value . ', Source: ' . get_client_addr() . ', Request: ' . html_validation_request_summary(), false);
 
 		print json_encode(
 			[
@@ -149,7 +188,7 @@ function die_html_input_error(mixed $variable = null, mixed $value = null, strin
 			]
 		);
 	} else {
-		cacti_debug_backtrace('Validation Error, Event: ' . $event_id . $variable . $value . ', Source: ' . get_client_addr() . ', Request: ' . json_encode($_REQUEST), true);
+		cacti_debug_backtrace('Validation Error, Event: ' . $event_id . $variable . $value . ', Source: ' . get_client_addr() . ', Request: ' . html_validation_request_summary(), true);
 
 		print "<table style='width:100%;text-align:center;'><tr><td>$message</td></tr></table>";
 

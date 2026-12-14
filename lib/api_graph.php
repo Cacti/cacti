@@ -30,8 +30,6 @@
  *                               - 1: Remove graphs only.
  *                               - 2: Remove graphs and all associated data sources.
  * @param bool  $update_totals   Optional. Whether to update object cache totals. Default is true.
- *
- * @return void
  */
 function api_delete_graphs(array &$local_graph_ids, int $delete_type, bool $update_totals = true) : void {
 	// check for a bad local_graph_id = 0, and remove graphs
@@ -42,7 +40,7 @@ function api_delete_graphs(array &$local_graph_ids, int $delete_type, bool $upda
 	}
 
 	if ($update_totals) {
-		if ($delete_type == 2) {
+		if ($delete_type === 2) {
 			object_cache_get_totals('graph_delete', $local_graph_ids);
 		} else {
 			object_cache_get_totals('graph_leave', $local_graph_ids);
@@ -75,11 +73,11 @@ function api_delete_graphs(array &$local_graph_ids, int $delete_type, bool $upda
 						ON dtd.local_data_id=dtr.local_data_id
 						INNER JOIN graph_templates_item AS gti
 						ON dtr.id=gti.task_item_id
-						WHERE dtd.local_data_id > 0
+						WHERE ' . db_in_clause('dtd.local_data_id', $all_data_sources) . '
+						AND dtd.local_data_id > 0
 						AND gti.local_graph_id NOT IN(SELECT local_graph_id FROM aggregate_graphs)
 						GROUP BY dtd.local_data_id
-						HAVING graphs = 1
-						AND ' . db_in_clause('local_data_id', $all_data_sources)),
+						HAVING graphs = 1'),
 					'local_data_id', 'local_data_id'
 				);
 
@@ -89,18 +87,23 @@ function api_delete_graphs(array &$local_graph_ids, int $delete_type, bool $upda
 
 				api_graph_remove_multi($local_graph_ids);
 
-				// Remove orphaned data sources
+				// Remove data sources that no surviving non-aggregate graph uses through any of their items
 				$data_sources = array_rekey(
-					db_fetch_assoc('SELECT DISTINCT dtd.local_data_id
+					db_fetch_assoc('SELECT dtd.local_data_id
 						FROM data_template_data AS dtd
 						INNER JOIN data_template_rrd AS dtr
 						ON dtd.local_data_id=dtr.local_data_id
 						LEFT JOIN graph_templates_item AS gti
 						ON dtr.id=gti.task_item_id
+						AND NOT EXISTS (
+							SELECT 1
+							FROM aggregate_graphs AS ag
+							WHERE ag.local_graph_id = gti.local_graph_id
+						)
 						WHERE ' . db_in_clause('dtd.local_data_id', $all_data_sources) . '
-						AND gti.local_graph_id IS NULL
-						AND gti.local_graph_id NOT IN(SELECT local_graph_id FROM aggregate_graphs)
-						AND dtd.local_data_id > 0'),
+						AND dtd.local_data_id > 0
+						GROUP BY dtd.local_data_id
+						HAVING COUNT(gti.local_graph_id) = 0'),
 					'local_data_id', 'local_data_id'
 				);
 
@@ -133,8 +136,6 @@ function api_delete_graphs(array &$local_graph_ids, int $delete_type, bool $upda
  * Removes a graph and its associated items from the database.
  *
  * @param int $local_graph_id The ID of the local graph to be removed.
- *
- * @return void
  */
 function api_graph_remove(int $local_graph_id) : void {
 	if (empty($local_graph_id)) {
@@ -170,8 +171,6 @@ function api_graph_remove(int $local_graph_id) : void {
  * corresponding entries from the database.
  *
  * @param array $local_graph_ids An array of local graph IDs to be checked and cleaned.
- *
- * @return void
  */
 function api_graph_remove_bad_graphs(array &$local_graph_ids = []) : void {
 	if (cacti_sizeof($local_graph_ids)) {
@@ -204,15 +203,13 @@ function api_graph_remove_bad_graphs(array &$local_graph_ids = []) : void {
  * Removes aggregate items associated with the given local graph IDs.
  *
  * @param mixed $local_graph_ids An array of local graph IDs or a comma-separated string of local graph IDs.
- *
- * @return void
  */
 function api_graph_remove_aggregate_items(mixed $local_graph_ids) : void {
 	if (!is_array($local_graph_ids)) {
 		$local_graph_ids = explode(',', $local_graph_ids);
 	}
 
-	$local_graph_ids = array_values(array_filter(array_map('intval', $local_graph_ids), static fn (int $id): bool => $id > 0));
+	$local_graph_ids = array_values(array_filter(array_map(intval(...), $local_graph_ids), static fn (int $id): bool => $id > 0));
 
 	foreach ($local_graph_ids as $lgid) {
 		$aggregate_graphs = array_rekey(
@@ -237,8 +234,6 @@ function api_graph_remove_aggregate_items(mixed $local_graph_ids) : void {
  * Removes multiple graphs based on their local graph IDs.
  *
  * @param array $local_graph_ids An array of local graph IDs to be removed.
- *
- * @return void
  */
 function api_graph_remove_multi(array $local_graph_ids) : void {
 	// check for a bad local_graph_id = 0, and remove graphs
@@ -274,8 +269,6 @@ function api_graph_remove_multi(array $local_graph_ids) : void {
  * @param int $local_graph_id The ID of the local graph to resize.
  * @param int $graph_width    The new width of the graph.
  * @param int $graph_height   The new height of the graph.
- *
- * @return void
  */
 function api_resize_graphs(int $local_graph_id, int $graph_width, int $graph_height) : void {
 	// get graphs template id

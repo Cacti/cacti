@@ -228,9 +228,6 @@ function rrdcheck_master_handler(bool $forcerun = false) : void {
 				sleep(2);
 			}
 
-			// delete old data
-			db_execute('DELETE FROM rrdcheck WHERE test_date < DATE_SUB(NOW(), INTERVAL 7 DAY)');
-
 			rrdcheck_log_statistics('HOURLY');
 		}
 	}
@@ -269,8 +266,6 @@ function display_help() : void {
  * sig_handler - provides a generic means to catch exceptions to the Cacti log.
  *
  * @param int $signo - The signal that was thrown by the interface.
- *
- * @return void
  */
 function sig_handler(int $signo) : void {
 	global $type, $thread_id;

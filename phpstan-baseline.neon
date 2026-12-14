@@ -217,31 +217,7 @@ parameters:
 			path: api/include/db_functions.php
 
 		-
-			message: '#^Cannot access offset ''login_opts'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: auth_2fa.php
-
-		-
-			message: '#^Cannot access offset ''tfa_secret'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: auth_2fa.php
-
-		-
-			message: '#^Cannot access offset ''username'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 6
-			path: auth_2fa.php
-
-		-
 			message: '#^Cannot access offset ''password'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: auth_changepassword.php
-
-		-
-			message: '#^Cannot access offset ''password_history'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
 			path: auth_changepassword.php
@@ -281,12 +257,6 @@ parameters:
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
 			path: auth_resetpassword.php
-
-		-
-			message: '#^Argument of an invalid type array\|bool supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
-			count: 1
-			path: automation_devices.php
 
 		-
 			message: '#^Cannot access offset ''ping_method'' on array\|bool\.$#'
@@ -423,13 +393,13 @@ parameters:
 		-
 			message: '#^Cannot access offset ''id'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 6
+			count: 3
 			path: cdef.php
 
 		-
 			message: '#^Cannot access offset ''name'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 4
+			count: 3
 			path: cdef.php
 
 		-
@@ -577,12 +547,6 @@ parameters:
 			path: cli/audit_database.php
 
 		-
-			message: '#^Binary operation "\." between non\-falsy\-string and non\-empty\-array\<string\>\|non\-falsy\-string\|true results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: cli/audit_database.php
-
-		-
 			message: '#^Cannot access offset ''Collation'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
@@ -613,27 +577,9 @@ parameters:
 			path: cli/audit_database.php
 
 		-
-			message: '#^Parameter \#1 \$haystack of function str_contains expects string, array\<string\>\|string\|true given\.$#'
-			identifier: argument.type
-			count: 1
-			path: cli/audit_database.php
-
-		-
 			message: '#^Parameter \#1 \$string of function trim expects string, array\<string\>\|string given\.$#'
 			identifier: argument.type
-			count: 2
-			path: cli/audit_database.php
-
-		-
-			message: '#^Parameter \#2 \$string of function explode expects string, array\<string\>\|string\|true given\.$#'
-			identifier: argument.type
 			count: 1
-			path: cli/audit_database.php
-
-		-
-			message: '#^Parameter \#3 \$subject of function str_replace expects array\<string\>\|string, array\<string\>\|string\|true given\.$#'
-			identifier: argument.type
-			count: 3
 			path: cli/audit_database.php
 
 		-
@@ -641,12 +587,6 @@ parameters:
 			identifier: foreach.nonIterable
 			count: 1
 			path: cli/audit_graph_template_inputs.php
-
-		-
-			message: '#^Argument of an invalid type array\|bool supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
-			count: 1
-			path: cli/batchgapfix.php
 
 		-
 			message: '#^Parameter \#1 \.\.\.\$arrays of function array_merge expects array, array\|bool given\.$#'
@@ -925,12 +865,6 @@ parameters:
 			path: cli/import_template.php
 
 		-
-			message: '#^Parameter \#3 \$web of function import_display_results expects bool, int\|true given\.$#'
-			identifier: argument.type
-			count: 1
-			path: cli/import_template.php
-
-		-
 			message: '#^Argument of an invalid type array\|bool supplied for foreach, only iterables are supported\.$#'
 			identifier: foreach.nonIterable
 			count: 1
@@ -1101,18 +1035,6 @@ parameters:
 		-
 			message: '#^Argument of an invalid type array\|bool supplied for foreach, only iterables are supported\.$#'
 			identifier: foreach.nonIterable
-			count: 1
-			path: cli/repair_graphs.php
-
-		-
-			message: '#^Cannot access offset 0 on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 5
-			path: cli/repair_graphs.php
-
-		-
-			message: '#^Argument of an invalid type array\|bool supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
 			count: 4
 			path: cli/repair_templates.php
 
@@ -1263,12 +1185,6 @@ parameters:
 		-
 			message: '#^Argument of an invalid type array\|bool supplied for foreach, only iterables are supported\.$#'
 			identifier: foreach.nonIterable
-			count: 2
-			path: color.php
-
-		-
-			message: '#^Parameter \#1 \$colors of function color_import_processor expects array, list\<string\>\|false given\.$#'
-			identifier: argument.type
 			count: 1
 			path: color.php
 
@@ -1293,7 +1209,7 @@ parameters:
 		-
 			message: '#^Cannot access offset ''name'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 4
+			count: 1
 			path: color_templates.php
 
 		-
@@ -1304,12 +1220,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$id of function get_next_sequence expects int, array\|float\|int\|string\|false\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: color_templates.php
-
-		-
-			message: '#^Parameter \#2 \$array of function array_key_exists expects array, array\|bool given\.$#'
 			identifier: argument.type
 			count: 1
 			path: color_templates.php
@@ -1585,12 +1495,6 @@ parameters:
 			path: graph_realtime.php
 
 		-
-			message: '#^Offset ''graph_start'' might not exist on array\{ds_step\: mixed, graph_height\: mixed, graph_width\: mixed, graph_nolegend\?\: ''true'', graph_start\?\: mixed, graph_end\: mixed, print_source\?\: mixed, image_format\: ''png''\|''svg\+xml'', \.\.\.\}\.$#'
-			identifier: offsetAccess.notFound
-			count: 1
-			path: graph_realtime.php
-
-		-
 			message: '#^Parameter \#2 \$data of function hash expects string, string\|false given\.$#'
 			identifier: argument.type
 			count: 2
@@ -1807,27 +1711,9 @@ parameters:
 			path: host.php
 
 		-
-			message: '#^Cannot access offset ''description'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: host.php
-
-		-
-			message: '#^Cannot access offset ''id'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
-			path: host.php
-
-		-
 			message: '#^Function get_maint_hosts\(\) should return array but returns array\|bool\.$#'
 			identifier: return.type
 			count: 1
-			path: host.php
-
-		-
-			message: '#^Parameter \#1 \$host of function create_host_edit_filter expects array, array\|bool given\.$#'
-			identifier: argument.type
-			count: 2
 			path: host.php
 
 		-
@@ -1835,12 +1721,6 @@ parameters:
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 3
 			path: host_templates.php
-
-		-
-			message: '#^Cannot access offset ''enabled'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: include/auth.php
 
 		-
 			message: '#^Offset ''base_path'' does not exist on array\{cacti_server_os\: ''unix''\|''win32'', is_web\: bool, proxy_headers\: mixed, trusted_proxies\: mixed, auth_basic_allow_php_auth_user\: bool, poller_id\: mixed, path_csrf_secret\: mixed, php_snmp_support\: bool, \.\.\.\}\.$#'
@@ -1869,24 +1749,6 @@ parameters:
 		-
 			message: '#^Argument of an invalid type array\|true supplied for foreach, only iterables are supported\.$#'
 			identifier: foreach.nonIterable
-			count: 1
-			path: include/global_languages.php
-
-		-
-			message: '#^Function number_format_i18n\(\) should return string but returns string\|false\.$#'
-			identifier: return.type
-			count: 1
-			path: include/global_languages.php
-
-		-
-			message: '#^Parameter \#1 \$num of function number_format expects float, float\|int\|string given\.$#'
-			identifier: argument.type
-			count: 2
-			path: include/global_languages.php
-
-		-
-			message: '#^Parameter \#2 \$num of function numfmt_format expects float\|int, float\|int\|string given\.$#'
-			identifier: argument.type
 			count: 1
 			path: include/global_languages.php
 
@@ -2036,12 +1898,6 @@ parameters:
 
 		-
 			message: '#^Cannot access offset ''total_type'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: lib/aggregate.php
-
-		-
-			message: '#^Cannot access offset string on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
 			path: lib/aggregate.php
@@ -2233,12 +2089,6 @@ parameters:
 			path: lib/api_automation.php
 
 		-
-			message: '#^Function get_field_names\(\) should return array but returns array\|bool\.$#'
-			identifier: return.type
-			count: 1
-			path: lib/api_automation.php
-
-		-
 			message: '#^Function get_matching_graphs\(\) should return array but returns array\|bool\.$#'
 			identifier: return.type
 			count: 1
@@ -2361,7 +2211,7 @@ parameters:
 		-
 			message: '#^Cannot access offset ''availability_method'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
+			count: 2
 			path: lib/api_device.php
 
 		-
@@ -2677,12 +2527,6 @@ parameters:
 			path: lib/auth.php
 
 		-
-			message: '#^Cannot access offset ''tfa_secret'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: lib/auth.php
-
-		-
 			message: '#^Cannot access offset ''time'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 2
@@ -2809,18 +2653,6 @@ parameters:
 			path: lib/data_query.php
 
 		-
-			message: '#^Cannot access offset ''data_input_field_id'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: lib/data_query.php
-
-		-
-			message: '#^Cannot access offset ''data_template_data_id'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: lib/data_query.php
-
-		-
 			message: '#^Cannot access offset ''hostname'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
@@ -2869,12 +2701,6 @@ parameters:
 			path: lib/data_query.php
 
 		-
-			message: '#^Cannot access offset ''value'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
-			path: lib/data_query.php
-
-		-
 			message: '#^Cannot access offset 0 on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
@@ -2900,18 +2726,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#3 \$oid of function cacti_snmp_get expects string, string\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: lib/data_query.php
-
-		-
-			message: '#^Parameter \#5 \$value of function data_query_format_record expects string, string\|false given\.$#'
-			identifier: argument.type
-			count: 1
-			path: lib/data_query.php
-
-		-
-			message: '#^Parameter \#5 \$value of function data_query_format_record expects string, string\|false\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: lib/data_query.php
@@ -3085,12 +2899,6 @@ parameters:
 			path: lib/functions.php
 
 		-
-			message: '#^Cannot access offset ''data_template_id'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: lib/functions.php
-
-		-
 			message: '#^Cannot access offset ''description'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
@@ -3105,7 +2913,7 @@ parameters:
 		-
 			message: '#^Cannot access offset ''host_id'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 4
+			count: 3
 			path: lib/functions.php
 
 		-
@@ -3405,7 +3213,7 @@ parameters:
 		-
 			message: '#^Cannot access offset ''user_id'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
+			count: 1
 			path: lib/html_reports.php
 
 		-
@@ -3469,12 +3277,6 @@ parameters:
 			path: lib/html_tree.php
 
 		-
-			message: '#^Parameter \#1 \$array of function array_push expects array, array\|bool given\.$#'
-			identifier: argument.type
-			count: 1
-			path: lib/html_tree.php
-
-		-
 			message: '#^Parameter \#2 \$leaf_id of function grow_right_pane_tree expects int, int\|string given\.$#'
 			identifier: argument.type
 			count: 1
@@ -3502,12 +3304,6 @@ parameters:
 			message: '#^Offset int\<min, \-1\>\|int\<1, max\> might not exist on array\{1\: string, 2\: string, 3\: string, 4\: string, 5\: string\}\.$#'
 			identifier: offsetAccess.notFound
 			count: 1
-			path: lib/html_utility.php
-
-		-
-			message: '#^Parameter \#1 \$string of function mb_convert_encoding expects array\|string, string\|false given\.$#'
-			identifier: argument.type
-			count: 2
 			path: lib/html_utility.php
 
 		-
@@ -3649,12 +3445,6 @@ parameters:
 			path: lib/installer.php
 
 		-
-			message: '#^Cannot access offset ''count'' on non\-empty\-array\<int\|string, array\|int\>\|false\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: lib/ldap.php
-
-		-
 			message: '#^Cannot access offset ''dn'' on array\|int\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
@@ -3673,34 +3463,10 @@ parameters:
 			path: lib/ldap.php
 
 		-
-			message: '#^Parameter \#2 \$array of function array_key_exists expects array, array\|int given\.$#'
-			identifier: argument.type
-			count: 2
-			path: lib/ldap.php
-
-		-
-			message: '#^Parameter \#2 \$result of function ldap_first_entry expects LDAP\\Result, array\|LDAP\\Result\|false given\.$#'
-			identifier: argument.type
-			count: 1
-			path: lib/ldap.php
-
-		-
 			message: '#^Parameter \#2 \$result of function ldap_get_entries expects LDAP\\Result, array\|LDAP\\Result given\.$#'
 			identifier: argument.type
 			count: 6
 			path: lib/ldap.php
-
-		-
-			message: '#^Parameter \#4 \$value of function ldap_compare expects string, string\|false given\.$#'
-			identifier: argument.type
-			count: 1
-			path: lib/ldap.php
-
-		-
-			message: '#^Method MibCache\:\:exists\(\) should return bool but returns string\|false\.$#'
-			identifier: return.type
-			count: 1
-			path: lib/mib_cache.php
 
 		-
 			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
@@ -3735,7 +3501,7 @@ parameters:
 		-
 			message: '#^Property Net_Ping\:\:\$socket \(Socket\) does not accept Socket\|false\.$#'
 			identifier: assign.propertyType
-			count: 4
+			count: 2
 			path: lib/ping.php
 
 		-
@@ -3961,21 +3727,9 @@ parameters:
 			path: lib/poller.php
 
 		-
-			message: '#^Parameter \#2 \$data of function replicate_out_table expects array, array\|bool given\.$#'
-			identifier: argument.type
-			count: 27
-			path: lib/poller.php
-
-		-
 			message: '#^Parameter \#2 \$data of function replicate_table_to_poller expects array, array\|bool given\.$#'
 			identifier: argument.type
 			count: 2
-			path: lib/poller.php
-
-		-
-			message: '#^Parameter \#3 \$subject of function str_replace expects array\<string\>\|string, string\|false given\.$#'
-			identifier: argument.type
-			count: 1
 			path: lib/poller.php
 
 		-
@@ -4029,31 +3783,13 @@ parameters:
 		-
 			message: '#^Cannot access offset ''name'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 3
-			path: lib/reports.php
-
-		-
-			message: '#^Cannot access offset ''report_attachments'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: lib/reports.php
-
-		-
-			message: '#^Cannot access offset ''report_html_output'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: lib/reports.php
-
-		-
-			message: '#^Cannot access offset ''source_id'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
+			count: 2
 			path: lib/reports.php
 
 		-
 			message: '#^Cannot access offset ''user_id'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 5
+			count: 4
 			path: lib/reports.php
 
 		-
@@ -4088,12 +3824,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$report of function reports_graph_image expects array, array\|bool given\.$#'
-			identifier: argument.type
-			count: 1
-			path: lib/reports.php
-
-		-
-			message: '#^Parameter \#2 \$baseTimestamp of function strtotime expects int\|null, int\|false given\.$#'
 			identifier: argument.type
 			count: 1
 			path: lib/reports.php
@@ -4221,30 +3951,6 @@ parameters:
 		-
 			message: '#^Cannot call method removeChild\(\) on DOMNode\|null\.$#'
 			identifier: method.nonObject
-			count: 1
-			path: lib/rrd.php
-
-		-
-			message: '#^Offset ''cdef_cache'' might not exist on array\{\}\|array\{text_format\: non\-empty\-array\<mixed\>, value\?\: non\-empty\-array\<mixed\>\}\|array\{text_format\?\: non\-empty\-array\<mixed\>, value\: non\-empty\-array\<mixed\>, cdef_cache\: non\-empty\-array\<mixed\>, vdef_cache\: non\-empty\-array\<mixed\>\}\.$#'
-			identifier: offsetAccess.notFound
-			count: 1
-			path: lib/rrd.php
-
-		-
-			message: '#^Offset ''text_format'' might not exist on array\{\}\|array\{text_format\?\: non\-empty\-array\<mixed\>, value\: non\-empty\-array\<mixed\>, cdef_cache\: non\-empty\-array\<mixed\>, vdef_cache\: non\-empty\-array\<mixed\>\}\.$#'
-			identifier: offsetAccess.notFound
-			count: 1
-			path: lib/rrd.php
-
-		-
-			message: '#^Offset ''value'' might not exist on array\{text_format\: non\-empty\-array\<mixed\>, value\: non\-empty\-array\<mixed\>, cdef_cache\: non\-empty\-array\<mixed\>, vdef_cache\: non\-empty\-array\<mixed\>\}\|array\{text_format\: non\-empty\-array\<mixed\>, value\?\: non\-empty\-array\<mixed\>\}\.$#'
-			identifier: offsetAccess.notFound
-			count: 1
-			path: lib/rrd.php
-
-		-
-			message: '#^Offset ''vdef_cache'' might not exist on array\{\}\|array\{text_format\: non\-empty\-array\<mixed\>, value\?\: non\-empty\-array\<mixed\>\}\|array\{text_format\?\: non\-empty\-array\<mixed\>, value\: non\-empty\-array\<mixed\>, cdef_cache\: non\-empty\-array\<mixed\>, vdef_cache\: non\-empty\-array\<mixed\>\}\.$#'
-			identifier: offsetAccess.notFound
 			count: 1
 			path: lib/rrd.php
 
@@ -4659,7 +4365,7 @@ parameters:
 		-
 			message: '#^Argument of an invalid type array\|bool supplied for foreach, only iterables are supported\.$#'
 			identifier: foreach.nonIterable
-			count: 17
+			count: 16
 			path: lib/utility.php
 
 		-
@@ -4677,7 +4383,7 @@ parameters:
 		-
 			message: '#^Cannot access offset ''id'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 19
+			count: 18
 			path: lib/utility.php
 
 		-
@@ -4708,12 +4414,6 @@ parameters:
 			message: '#^Cannot access offset ''type_id'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
-			path: lib/utility.php
-
-		-
-			message: '#^Cannot access offset ''value'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
 			path: lib/utility.php
 
 		-
@@ -4963,18 +4663,6 @@ parameters:
 			path: lib/vdef.php
 
 		-
-			message: '#^Cannot access offset ''id'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: link.php
-
-		-
-			message: '#^Cannot access offset ''style'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: link.php
-
-		-
 			message: '#^Argument of an invalid type array\|bool supplied for foreach, only iterables are supported\.$#'
 			identifier: foreach.nonIterable
 			count: 3
@@ -5025,7 +4713,7 @@ parameters:
 		-
 			message: '#^Argument of an invalid type array\|bool supplied for foreach, only iterables are supported\.$#'
 			identifier: foreach.nonIterable
-			count: 3
+			count: 2
 			path: poller.php
 
 		-
@@ -5191,12 +4879,6 @@ parameters:
 			path: poller_boost.php
 
 		-
-			message: '#^Cannot access offset mixed on 0\|array\<float\|int\|string\>\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 9
-			path: poller_boost.php
-
-		-
 			message: '#^Parameter \#3 \$last_run_time of function boost_time_to_run expects int, float\|int\|string\|false given\.$#'
 			identifier: argument.type
 			count: 1
@@ -5257,31 +4939,7 @@ parameters:
 			path: poller_maintenance.php
 
 		-
-			message: '#^Parameter \#1 \$filename of function file_exists expects string, array\<string\>\|string given\.$#'
-			identifier: argument.type
-			count: 2
-			path: poller_maintenance.php
-
-		-
-			message: '#^Parameter \#1 \$filename of function unlink expects string, array\<string\>\|string given\.$#'
-			identifier: argument.type
-			count: 1
-			path: poller_maintenance.php
-
-		-
-			message: '#^Parameter \#1 \$from of function rename expects string, array\<string\>\|string given\.$#'
-			identifier: argument.type
-			count: 1
-			path: poller_maintenance.php
-
-		-
 			message: '#^Parameter \#1 \$num of function decoct expects int, int\<0, max\>\|false given\.$#'
-			identifier: argument.type
-			count: 1
-			path: poller_maintenance.php
-
-		-
-			message: '#^Parameter \#1 \$path of function pathinfo expects string, array\<string\>\|string given\.$#'
 			identifier: argument.type
 			count: 1
 			path: poller_maintenance.php
@@ -5291,30 +4949,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: poller_maintenance.php
-
-		-
-			message: '#^Part \$real_file \(array\<string\>\|string\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 3
-			path: poller_maintenance.php
-
-		-
-			message: '#^Parameter \#1 \$haystack of function strpos expects string, array\<string\>\|string given\.$#'
-			identifier: argument.type
-			count: 1
-			path: poller_realtime.php
-
-		-
-			message: '#^Parameter \#1 \$string of function substr expects string, array\<string\>\|string given\.$#'
-			identifier: argument.type
-			count: 1
-			path: poller_realtime.php
-
-		-
-			message: '#^Parameter \#3 \$subject of function str_replace expects array\<string\>\|string, array\<string\>\|string\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: poller_realtime.php
 
 		-
 			message: '#^Argument of an invalid type array\|bool supplied for foreach, only iterables are supported\.$#'
@@ -5379,18 +5013,12 @@ parameters:
 		-
 			message: '#^Cannot access offset ''id'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 3
+			count: 2
 			path: pollers.php
 
 		-
 			message: '#^Cannot access offset ''name'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: pollers.php
-
-		-
-			message: '#^Offset ''dbhost'' might not exist on array\{id\: mixed, name\: mixed, hostname\: mixed, log_level\: mixed, timezone\: mixed, notes\: mixed, processes\: mixed, threads\: mixed, \.\.\.\}\|array\{id\: mixed, name\: mixed, hostname\: mixed, log_level\: mixed, timezone\: mixed, notes\: mixed, processes\: mixed, threads\: mixed\}\.$#'
-			identifier: offsetAccess.notFound
 			count: 1
 			path: pollers.php
 
@@ -5917,12 +5545,6 @@ parameters:
 			path: scripts/ss_count_oids.php
 
 		-
-			message: '#^Argument of an invalid type array\|bool supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
-			count: 3
-			path: scripts/ss_cpoller.php
-
-		-
 			message: '#^Function ss_entity_sensor_field\(\) should return array\<string, string\> but returns array\<int\|string, int\|string\>\.$#'
 			identifier: return.type
 			count: 1
@@ -6203,42 +5825,6 @@ parameters:
 			identifier: return.type
 			count: 1
 			path: scripts/ss_juniper_operating.php
-
-		-
-			message: '#^Cannot access offset ''avgCPU'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: scripts/ss_mikrotik_cpu.php
-
-		-
-			message: '#^Cannot access offset ''maxCPU'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: scripts/ss_mikrotik_cpu.php
-
-		-
-			message: '#^Cannot access offset ''diskSize'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: scripts/ss_mikrotik_disk.php
-
-		-
-			message: '#^Cannot access offset ''diskUsed'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: scripts/ss_mikrotik_disk.php
-
-		-
-			message: '#^Cannot access offset ''memSize'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: scripts/ss_mikrotik_mem.php
-
-		-
-			message: '#^Cannot access offset ''memUsed'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: scripts/ss_mikrotik_mem.php
 
 		-
 			message: '#^Cannot access offset ''hostname'' on array\|bool\.$#'
@@ -6841,18 +6427,6 @@ parameters:
 			path: sites.php
 
 		-
-			message: '#^Cannot access offset ''name'' on array\|bool\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: sites.php
-
-		-
-			message: '#^Parameter \#1 \$values of method CactiForm\:\:withValues\(\) expects array\<string, mixed\>, array\|bool given\.$#'
-			identifier: argument.type
-			count: 1
-			path: sites.php
-
-		-
 			message: '#^Argument of an invalid type array\|bool supplied for foreach, only iterables are supported\.$#'
 			identifier: foreach.nonIterable
 			count: 1
@@ -6969,7 +6543,7 @@ parameters:
 		-
 			message: '#^Cannot access offset ''policy_hosts'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 4
+			count: 3
 			path: user_admin.php
 
 		-
@@ -6993,7 +6567,7 @@ parameters:
 		-
 			message: '#^Loose comparison using \=\= between mixed and null will always evaluate to false\.$#'
 			identifier: equal.alwaysFalse
-			count: 3
+			count: 2
 			path: user_admin.php
 
 		-
@@ -7029,7 +6603,7 @@ parameters:
 		-
 			message: '#^Cannot access offset ''policy_hosts'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 4
+			count: 3
 			path: user_group_admin.php
 
 		-
@@ -7041,7 +6615,7 @@ parameters:
 		-
 			message: '#^Loose comparison using \=\= between mixed and null will always evaluate to false\.$#'
 			identifier: equal.alwaysFalse
-			count: 3
+			count: 2
 			path: user_group_admin.php
 
 		-
@@ -7079,3 +6653,51 @@ parameters:
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
 			path: vdef.php
+
+		-
+			message: '#^Comparison operation "\<" between int\<0, max\> and int\<1, max\> is always true\.$#'
+			identifier: smaller.alwaysTrue
+			count: 1
+			path: lib/functions.php
+
+		-
+			message: '#^Comparison operation "\<" between int and int is always false\.$#'
+			identifier: smaller.alwaysFalse
+			count: 1
+			path: lib/html.php
+
+		-
+			message: '#^Parameter \#1 \$string of function mb_convert_encoding expects array\<\*RECURSION\*\|bool\|float\|int\|string\|null\>\|string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/html_utility.php
+
+		-
+			message: '#^Offset ''cdef_cache'' might not exist on array\{\}\|array\{text_format\: non\-empty\-array\<string\>, value\: non\-empty\-array\<mixed\>, cdef_cache\: non\-empty\-array\<string\>, vdef_cache\: non\-empty\-array\<string\>\}\|array\{text_format\: non\-empty\-array\<string\>, value\?\: non\-empty\-array\<mixed\>\}\|array\{text_format\?\: non\-empty\-array\<string\>, value\: non\-empty\-array\<string\>, cdef_cache\: non\-empty\-array\<string\>, vdef_cache\: non\-empty\-array\<string\>\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: lib/rrd.php
+
+		-
+			message: '#^Offset ''text_format'' might not exist on array\{\}\|array\{text_format\?\: non\-empty\-array\<string\>, value\: non\-empty\-array\<string\>, cdef_cache\: non\-empty\-array\<string\>, vdef_cache\: non\-empty\-array\<string\>\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: lib/rrd.php
+
+		-
+			message: '#^Offset ''value'' might not exist on array\{text_format\: non\-empty\-array\<string\>, value\: non\-empty\-array\<mixed\>, cdef_cache\: non\-empty\-array\<string\>, vdef_cache\: non\-empty\-array\<string\>\}\|array\{text_format\: non\-empty\-array\<string\>, value\?\: non\-empty\-array\<mixed\>\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: lib/rrd.php
+
+		-
+			message: '#^Offset ''vdef_cache'' might not exist on array\{\}\|array\{text_format\: non\-empty\-array\<string\>, value\: non\-empty\-array\<mixed\>, cdef_cache\: non\-empty\-array\<string\>, vdef_cache\: non\-empty\-array\<string\>\}\|array\{text_format\: non\-empty\-array\<string\>, value\?\: non\-empty\-array\<mixed\>\}\|array\{text_format\?\: non\-empty\-array\<string\>, value\: non\-empty\-array\<string\>, cdef_cache\: non\-empty\-array\<string\>, vdef_cache\: non\-empty\-array\<string\>\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: lib/rrd.php
+
+		-
+			message: '#^Comparison operation "\>" between \(float\<1\.0E\-323, max\>\|int\<1, max\>\) and \(float\<5\.0E\-324, max\>\|int\<1, max\>\) is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: poller_spikekill.php

@@ -203,7 +203,8 @@ if ($out_end != '' && !is_numeric($out_end)) {
 	}
 }
 
-$spiker = new spikekill($rrdfile, $method, $avgnan, $stddev, $out_start, $out_end, $numspike, $dsfilter, $absmax);
+$spiker         = new spikekill($rrdfile, $method, $avgnan, $stddev, $out_start, $out_end, $numspike, $dsfilter, $absmax);
+$spiker->backup = $backup;
 
 if ($debug) {
 	$spiker->debug = true;
@@ -236,8 +237,6 @@ if (!$result) {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -246,8 +245,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

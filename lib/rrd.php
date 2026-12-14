@@ -25,8 +25,8 @@
 require_once(__DIR__ . '/rrd_graph_item.php');
 require_once(__DIR__ . '/rrd_graph_axis.php');
 
-use phpseclib4\Crypt\Rijndael;
-use phpseclib4\Crypt\RSA;
+use phpseclib3\Crypt\Rijndael;
+use phpseclib3\Crypt\RSA;
 
 define('RRD_NL', " \\\n");
 define('MAX_FETCH_CACHE_SIZE', 5);
@@ -75,30 +75,38 @@ function rrd_strip_control_chars(string $command_line): string {
  * set the language environment variable for rrdtool functions
  *
  * @param mixed $lang The desired language to set
- *
- * @return void
  */
 function rrdtool_set_language(mixed $lang = false) : void {
-	global $prev_lang;
+	global $prev_lang, $prev_lc_numeric;
 
-	$prev_lang = getenv('LANG');
+	$prev_lang       = getenv('LANG');
+	$prev_lc_numeric = getenv('LC_NUMERIC');
 
 	if ($lang == false) {
 		putenv('LANG=' . str_replace('-', '_', CACTI_LOCALE) . '.UTF-8');
 	} else {
-		putenv('LANG=en_EN.UTF-8');
+		putenv('LANG=C.UTF-8');
+		putenv('LC_NUMERIC=C');
 	}
 }
 
 /**
  * restore the default language environment variable after rrdtool functions
- *
- * @return void
  */
 function rrdtool_reset_language() : void {
-	global $prev_lang;
+	global $prev_lang, $prev_lc_numeric;
 
-	putenv('LANG=' . $prev_lang);
+	if ($prev_lang === false || $prev_lang === null) {
+		putenv('LANG');
+	} else {
+		putenv('LANG=' . $prev_lang);
+	}
+
+	if ($prev_lc_numeric === false || $prev_lc_numeric === null) {
+		putenv('LC_NUMERIC');
+	} else {
+		putenv('LC_NUMERIC=' . $prev_lc_numeric);
+	}
 }
 
 function rrd_init(bool $output_to_term = true) : mixed {
@@ -106,11 +114,14 @@ function rrd_init(bool $output_to_term = true) : mixed {
 
 	$args = func_get_args();
 
-	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true) ? true : false;
+	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true);
 
-	$function = ($local_storage === false && read_config_option('storage_location')) ? '__rrd_proxy_init' : '__rrd_init';
+	// the proxy takes a logging context, not the arguments for a local process
+	if ($local_storage === false && read_config_option('storage_location')) {
+		return __rrd_proxy_init();
+	}
 
-	return call_user_func_array($function, $args);
+	return call_user_func_array('__rrd_init', $args);
 }
 
 function __rrd_init(bool $output_to_term = true, mixed $lang = false) : mixed {
@@ -127,7 +138,6 @@ function __rrd_init(bool $output_to_term = true, mixed $lang = false) : mixed {
 		return false;
 	}
 
-	$previous_language = getenv('LANG');
 	rrdtool_set_language($lang);
 
 	$descriptors = [
@@ -140,11 +150,7 @@ function __rrd_init(bool $output_to_term = true, mixed $lang = false) : mixed {
 	try {
 		$process = proc_open([$path, '-'], $descriptors, $pipes, null, null, ['bypass_shell' => true]);
 	} finally {
-		if ($previous_language === false) {
-			putenv('LANG');
-		} else {
-			putenv('LANG=' . $previous_language);
-		}
+		rrdtool_reset_language();
 	}
 
 	if (!is_resource($process) || count($pipes) !== 3) {
@@ -307,7 +313,8 @@ function rrdtool_proxy_read_frame(Socket $socket, string $terminator, int $max_s
 			return substr($input, 0, $position);
 		}
 
-		if (strlen($input) > $max_size) {
+		// the terminator of a frame of exactly $max_size bytes can arrive in two reads
+		if (strlen($input) >= $max_size + strlen($terminator)) {
 			return false;
 		}
 	}
@@ -408,7 +415,7 @@ function __rrd_proxy_init(string $logopt = 'WEBLOG') : mixed {
 	global $encryption;
 	$encryption = true;
 
-	$load_balancing = read_config_option('rrdp_load_balancing') == 'on' ? true : false;
+	$load_balancing = read_config_option('rrdp_load_balancing') == 'on';
 
 	$portp   = intval(read_config_option('rrdp_port'));
 	$portb   = intval(read_config_option('rrdp_port_backup'));
@@ -548,7 +555,7 @@ function rrd_close() : void {
 
 	$args = func_get_args();
 
-	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true) ? true : false;
+	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true);
 
 	$function = ($local_storage === false && read_config_option('storage_location')) ? '__rrd_proxy_close' : '__rrd_close';
 
@@ -652,6 +659,18 @@ function rrdtool_prepare_stdin_command(string $command_line) : string|false {
 	$length   = strlen($command_line);
 
 	for ($offset = 0; $offset < $length; $offset++) {
+		// RRDtool reads a double-quoted argument as it is, apostrophes included
+		if ($command_line[$offset] === '"') {
+			$quote = strpos($command_line, '"', $offset + 1);
+
+			if ($quote !== false) {
+				$prepared .= substr($command_line, $offset, $quote - $offset + 1);
+				$offset    = $quote;
+
+				continue;
+			}
+		}
+
 		if ($command_line[$offset] !== "'") {
 			$prepared .= $command_line[$offset];
 
@@ -690,18 +709,13 @@ function rrdtool_prepare_stdin_command(string $command_line) : string|false {
 		}
 
 		/**
-		 * RRDtool control codes such as \: and \n must reach the graph parser
-		 * verbatim. Escaping the backslash leaves a legend like "IO Wait\:"
-		 * ending in a dangling control code, which RRDtool refuses, so only the
-		 * delimiter is escaped here. A value ending in a backslash, or holding
-		 * one immediately before a double quote, has no unambiguous form inside
-		 * a quoted token and is rejected instead.
+		 * RRDtool's command parser has no backslash escape: a backslash is an
+		 * ordinary character, so control codes such as \: and \n reach the
+		 * graph parser verbatim, and \" does not protect a double quote.  It
+		 * does join adjacent quoted pieces into one argument, so a double
+		 * quote is written by closing the token, adding '"' and reopening it.
 		 */
-		if (str_ends_with($value, '\\') || str_contains($value, '\\"')) {
-			return false;
-		}
-
-		$prepared .= '"' . str_replace('"', '\\"', $value) . '"';
+		$prepared .= '"' . str_replace('"', '"\'"\'"', $value) . '"';
 	}
 
 	return $prepared;
@@ -724,15 +738,22 @@ function encrypt(string $output, string $rsa_key) : string {
 	global $encryption;
 
 	if ($encryption) {
-		/** @var \phpseclib4\Crypt\RSA\PublicKey $public loadPublicKey() returns the RSA public key implementation, which exposes encrypt() */
+		/** @var \phpseclib3\Crypt\RSA\PublicKey $public loadPublicKey() returns the RSA public key implementation, which exposes encrypt() */
 		$public  = RSA::loadPublicKey($rsa_key);
 		$aes     = new Rijndael('cbc');
 		$aes_key = random_bytes(32);
 
 		$aes->setKey($aes_key);
 		$aes->setIV(str_repeat("\0", 16));
-		$ciphertext     = base64_encode($aes->encrypt($output));
-		$aes_key        = base64_encode($public->encrypt($aes_key));
+		$ciphertext    = base64_encode($aes->encrypt($output));
+		$encrypted_key = $public->encrypt($aes_key);
+
+		// phpseclib 3 declares encrypt() as bool|string; with OAEP it returns a string or throws
+		if (!is_string($encrypted_key)) {
+			throw new RuntimeException('RRDtool proxy session key encryption failed');
+		}
+
+		$aes_key        = base64_encode($encrypted_key);
 		$aes_key_length = str_pad(dechex(strlen($aes_key)), 3, '0', STR_PAD_LEFT);
 
 		return $aes_key_length . $aes_key . $ciphertext;
@@ -768,7 +789,7 @@ function rrdtool_proxy_decrypt(string $input, string $rsa_private_key) : string|
 	}
 
 	try {
-		/** @var \phpseclib4\Crypt\RSA\PrivateKey $private loadPrivateKey() returns the RSA private key implementation, which exposes decrypt() */
+		/** @var \phpseclib3\Crypt\RSA\PrivateKey $private loadPrivateKey() returns the RSA private key implementation, which exposes decrypt() */
 		$private = RSA::loadPrivateKey($rsa_private_key);
 		$aes     = new Rijndael('cbc');
 		$aes_key = $private->decrypt($aes_key);
@@ -806,7 +827,7 @@ function rrdtool_execute() : mixed {
 
 	$args = func_get_args();
 
-	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true) ? true : false;
+	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true);
 
 	$function = ($local_storage === false && read_config_option('storage_location')) ? '__rrd_proxy_execute' : '__rrd_execute';
 
@@ -862,7 +883,7 @@ function rrdtool_build_command(array $command) : string|false {
 		}
 	}
 
-	return $operation . ($command === [] ? '' : ' ' . implode(' ', array_map('cacti_escapeshellarg', $command)));
+	return $operation . ($command === [] ? '' : ' ' . implode(' ', array_map(cacti_escapeshellarg(...), $command)));
 }
 
 /**
@@ -939,6 +960,37 @@ function rrdtool_process_restart(object $process) : bool {
 	}
 
 	return true;
+}
+
+/**
+ * Find the status line that ends a complete RRDtool pipe reply.
+ *
+ * RRDtool's pipe mode ends every reply with one newline-terminated
+ * "OK u:... s:... r:..." line ("OK" alone on builds without getrusage, such
+ * as the MSVC Windows build) or one "ERROR: ..." line. Native Windows builds
+ * switch stdout to binary mode, so the line ends in LF there too; CRLF is
+ * still accepted. Until that terminating newline arrives the reply is
+ * partial: a read that stops after PRINT text such as "BOOK", or inside image
+ * bytes that happen to spell "OK", must not end the reply, or the real status
+ * is read as the next command's reply.
+ *
+ * OK may directly follow binary image data, which has no newline before it,
+ * so it is only rejected when PRINT text could precede it: a printable ASCII
+ * character, a tab, or a complete UTF-8 character. A PNG ends in its fixed
+ * IEND checksum, whose last byte 0x82 does not complete a UTF-8 character.
+ * ERROR is printed in place of any output, so it must start a line.
+ *
+ * @param string $stdout Reply bytes read so far
+ *
+ * @return array{0: string, 1: int}|null The status text and its byte offset,
+ *                                       or null while the reply is incomplete
+ */
+function rrdtool_reply_status(string $stdout) : ?array {
+	if (!preg_match('/(?:(?<![\t\x20-\x7E])(?<![\xC2-\xDF][\x80-\xBF])(?<![\xE0-\xEF][\x80-\xBF]{2})(?<![\xF0-\xF4][\x80-\xBF]{3})OK(?: u:[\x20-\x7E]*)?|(?:\A|(?<=\n))ERROR:[^\r\n]*)(?=\r?\n\z)/', $stdout, $matches, PREG_OFFSET_CAPTURE)) {
+		return null;
+	}
+
+	return [$matches[0][0], $matches[0][1]];
 }
 
 function rrdtool_process_command(object $process, string $command_line, float $timeout = 60.0) : array {
@@ -1024,9 +1076,11 @@ function rrdtool_process_command(object $process, string $command_line, float $t
 			return $result;
 		}
 
-		if (preg_match('/(OK(?: u:[^\r\n]*)?|ERROR:[^\r\n]*)\r?\n?$/', $stdout, $matches, PREG_OFFSET_CAPTURE)) {
-			$status = $matches[1][0];
-			$stdout = substr($stdout, 0, $matches[0][1]);
+		$reply_end = rrdtool_reply_status($stdout);
+
+		if ($reply_end !== null) {
+			$status = $reply_end[0];
+			$stdout = substr($stdout, 0, $reply_end[1]);
 
 			break;
 		}
@@ -1084,7 +1138,20 @@ function rrdtool_format_result(array $result, int $output_flag) : mixed {
 		case RRDTOOL_OUTPUT_GRAPH_DATA:
 			return $result['output'];
 		case RRDTOOL_OUTPUT_RETURN_STDERR:
-			return $result['error'] !== '' ? $result['error'] : $result['output'];
+			if ($result['error'] !== '') {
+				return $result['error'];
+			}
+
+			// Report a rendered graph the way RRDTOOL_OUTPUT_STDERR does, not as image bytes
+			if (substr($result['output'], 1, 3) === 'PNG') {
+				return 'OK';
+			}
+
+			if (str_starts_with($result['output'], '<?xml')) {
+				return 'SVG/XML Output OK';
+			}
+
+			return $result['output'];
 		case RRDTOOL_OUTPUT_STDERR:
 			if ($result['error'] !== '') {
 				print $result['error'];
@@ -1433,7 +1500,7 @@ function rrdtool_function_interface_speed(array $data_local) : string {
  * @return bool True when the path is safe to use.
  */
 function rrd_check_path(string $path, ?string $rra_base = null) : bool {
-	if ($path === '' || strpos($path, "\0") !== false) {
+	if ($path === '' || str_contains($path, "\0")) {
 		return false;
 	}
 
@@ -1442,9 +1509,7 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 		return false;
 	}
 
-	if ($rra_base === null) {
-		$rra_base = defined('CACTI_PATH_RRA') ? (string) CACTI_PATH_RRA : '';
-	}
+	$rra_base ??= defined('CACTI_PATH_RRA') ? (string) CACTI_PATH_RRA : '';
 
 	// When the RRA base cannot be resolved (e.g. remote/proxy storage), the
 	// syntactic traversal/NUL checks above are all that apply.
@@ -1481,7 +1546,7 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 
 			if ($parent === $dir) {
 				// reached the root without an existing ancestor
-				$real = (strpos($path, DIRECTORY_SEPARATOR) === 0) ? $path : false;
+				$real = (str_starts_with($path, DIRECTORY_SEPARATOR)) ? $path : false;
 
 				break;
 			}
@@ -1496,7 +1561,70 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 
 	$base = rtrim($base, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
 
-	return strncmp($real . DIRECTORY_SEPARATOR, $base, strlen($base)) === 0;
+	return str_starts_with($real . DIRECTORY_SEPARATOR, $base);
+}
+
+/**
+ * Tell whether a path is one of the files poller_realtime.php keeps.  They are in the realtime cache
+ * directory and not in the RRA folder.  Only user_<session>_<local data id>.rrd directly in that
+ * directory qualifies.
+ *
+ * @param string      $path      The RRDfile path
+ * @param string|null $cache_dir The cache directory; defaults to the realtime_cache_path setting
+ *
+ * @return bool True when the path is a realtime cache file
+ */
+function rrd_is_realtime_cache_file(string $path, ?string $cache_dir = null) : bool {
+	if (!preg_match('/^user_[a-zA-Z0-9_-]{1,64}_[0-9]+\.rrd\z/', basename($path)) || !rrd_check_path($path, '') || is_link($path)) {
+		return false;
+	}
+
+	$cache_dir ??= (string) read_config_option('realtime_cache_path');
+	$cache_real  = $cache_dir !== '' ? realpath($cache_dir) : false;
+
+	return $cache_real !== false && realpath(dirname($path)) === $cache_real;
+}
+
+/**
+ * Tell whether Cacti may write an RRDfile: it must be in the RRA folder or in one of the additional
+ * folders.  Structured paths use a folder for each Device, so a process names only the first few
+ * refused folders in the log.
+ *
+ * @param string $path   The RRDfile path
+ * @param string $logopt Optional. The log category
+ *
+ * @return bool True when the file may be written
+ */
+function rrd_path_is_writable_location(string $path, string $logopt = 'POLLER') : bool {
+	static $logged = [];
+
+	if (rrd_check_path($path) || data_source_path_in_additional_folder($path)) {
+		return true;
+	}
+
+	$folder = dirname($path);
+
+	if (!isset($logged[$folder]) && cacti_sizeof($logged) < 5) {
+		$logged[$folder] = true;
+
+		$reason = data_source_path_in_unavailable_folder($path) ? 'which is in an additional RRDfile folder that cannot be reached.  Check that the disk is mounted and that this user may enter the folder.' : 'which is outside the RRA folder.  If they belong there, add the folder that holds them to Additional RRDfile Folders under Settings > Data/Statistics.';
+
+		cacti_log("ERROR: Refusing to write RRDfiles in '" . str_replace(["\r", "\n", "\0"], ' ', $folder) . "', " . $reason . (cacti_sizeof($logged) === 5 ? '  This process does not list any further folders.' : ''), false, $logopt);
+	}
+
+	return false;
+}
+
+/**
+ * Check a Data Source name against RRDtool's DS grammar.  Names are joined with ':' into the create
+ * command and the update template, where they cannot be quoted one at a time.
+ *
+ * @param string $name The Data Source name
+ *
+ * @return bool True when RRDtool accepts the name
+ */
+function rrdtool_valid_ds_name(string $name) : bool {
+	return preg_match('/^[a-zA-Z0-9_-]{1,19}\z/', $name) === 1;
 }
 
 function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $rrdtool_pipe = null) : mixed {
@@ -1506,9 +1634,7 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 
 	$data_source_path = get_data_source_path($local_data_id, true);
 
-	if (!rrd_check_path($data_source_path)) {
-		cacti_log("ERROR: Refusing unsafe data source path '$data_source_path' for local_data_id $local_data_id", false, 'RRDTOOL');
-
+	if (!rrd_path_is_writable_location($data_source_path, 'RRDTOOL')) {
 		return false;
 	}
 
@@ -1605,6 +1731,12 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 			// use the cacti ds name by default or the user defined one, if entered
 			$data_source_name = get_data_source_item_name($data_source['id']);
 
+			if (!rrdtool_valid_ds_name($data_source_name)) {
+				cacti_log("ERROR: Invalid Data Source name for local_data_id $local_data_id", false, 'RRDTOOL');
+
+				return false;
+			}
+
 			// Trim the data source maximum
 			$data_source['rrd_maximum'] = trim($data_source['rrd_maximum']);
 
@@ -1618,12 +1750,12 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 				} elseif (is_array($data_local)) {
 					$data_source['rrd_maximum'] = substitute_snmp_query_data($data_source['rrd_maximum'], $data_local['host_id'], $data_local['snmp_query_id'], $data_local['snmp_index']);
 				}
-			} elseif ($data_source['rrd_maximum'] != 'U' && (int)$data_source['rrd_maximum'] <= (int)$data_source['rrd_minimum']) {
+			} elseif ($data_source['rrd_maximum'] != 'U' && (float) $data_source['rrd_maximum'] <= (float) $data_source['rrd_minimum']) {
 				// max > min required, but take care of an "Undef" value
 				if ($data_source['data_source_type_id'] == 1 || $data_source['data_source_type_id'] == 4) {
 					$data_source['rrd_maximum'] = 'U';
 				} else {
-					$data_source['rrd_maximum'] = (int)$data_source['rrd_minimum'] + 1;
+					$data_source['rrd_maximum'] = (float) $data_source['rrd_minimum'] + 1;
 				}
 			}
 
@@ -1674,7 +1806,8 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 			}
 		} elseif (!is_dir(dirname($data_source_path))) {
 			if (CACTI_WEB == false || is_writable(CACTI_PATH_RRA)) {
-				if (mkdir(dirname($data_source_path), 0775, true)) {
+				// another process may create the directory between the check and this call
+				if (@mkdir(dirname($data_source_path), 0775, true) || is_dir(dirname($data_source_path))) {
 					if (CACTI_SERVER_OS != 'win32' && posix_getuid() == 0) {
 						$success  = true;
 						$paths    = explode('/', str_replace(CACTI_PATH_RRA, '/', dirname($data_source_path)));
@@ -1691,11 +1824,11 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 							$pgroup_id = filegroup(CACTI_PATH_RRA . $spath);
 
 							if ($powner_id !== false && $owner_id !== false && $powner_id != $owner_id) {
-								$success = chown(CACTI_PATH_RRA . $spath, $owner_id);
+								$success = lchown(CACTI_PATH_RRA . $spath, $owner_id);
 							}
 
 							if ($pgroup_id !== false && $group_id !== false && $pgroup_id != $group_id && $success) {
-								$success = chgrp(CACTI_PATH_RRA . $spath, $group_id);
+								$success = lchgrp(CACTI_PATH_RRA . $spath, $group_id);
 							}
 
 							if (!$success) {
@@ -1720,9 +1853,18 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 		$success = rrdtool_execute('create ' . cacti_escapeshellarg($data_source_path) . " $create_ds$create_rra", true, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'POLLER');
 
 		if (CACTI_SERVER_OS != 'win32' && posix_getuid() == 0) {
-			if (file_exists($data_source_path)) {
-				chown($data_source_path, (int) $owner_id);
-				chgrp($data_source_path, (int) $group_id);
+			clearstatcache(true, $data_source_path);
+
+			$stat = @lstat($data_source_path);
+
+			if ($stat !== false) {
+				// only change the file RRDtool created, never what a link at that path points to
+				if (($stat['mode'] & 0170000) === 0100000 && $stat['nlink'] === 1 && $owner_id !== false && $group_id !== false) {
+					lchown($data_source_path, $owner_id);
+					lchgrp($data_source_path, $group_id);
+				} else {
+					cacti_log("WARNING: The owner of '$data_source_path' was not set because it is not a regular file or the RRA directory could not be read.", false, 'POLLER');
+				}
 			} else {
 				cacti_log('WARNING: RRDCreate failed for ' . rrdtool_command_log_context('create ' . $data_source_path), false, 'POLLER');
 			}
@@ -1743,6 +1885,19 @@ function rrdtool_function_update(array $update_cache_array, mixed $rrdtool_pipe 
 	$rrds_processed = 0;
 
 	foreach ($update_cache_array as $rrd_path => $rrd_fields) {
+		/* A refusal lasts until an administrator changes the settings.  Report its samples as
+		 * handled, or every pass would send them to the statistics and plugins again.  A listed
+		 * folder that cannot be reached may come back, so its samples stay queued. */
+		if (!rrd_is_realtime_cache_file((string) $rrd_path) && !rrd_path_is_writable_location((string) $rrd_path)) {
+			if ($track_updates && !data_source_path_in_unavailable_folder((string) $rrd_path)) {
+				foreach (array_keys($rrd_fields['times'] ?? []) as $update_time) {
+					$successful_updates[(string) $rrd_path][(int) $update_time] = true;
+				}
+			}
+
+			continue;
+		}
+
 		if (cacti_sizeof($rrd_fields['times'])) {
 			$file_exists = rrdtool_file_exists($rrd_path, $rrdtool_pipe);
 
@@ -1763,6 +1918,13 @@ function rrdtool_function_update(array $update_cache_array, mixed $rrdtool_pipe 
 				$rrd_update_template = '';
 
 				foreach ($field_array as $field_name => $value) {
+					if (!rrdtool_valid_ds_name((string) $field_name)) {
+						cacti_log('ERROR: Invalid Data Source name in the update for local_data_id ' . $rrd_fields['local_data_id'], false, 'POLLER');
+
+						// the name is wrong for every timestamp, so do not advance this file
+						break 2;
+					}
+
 					if ($rrd_update_template != '') {
 						$rrd_update_template .= ':';
 						$rrd_update_values .= ':';
@@ -1778,13 +1940,11 @@ function rrdtool_function_update(array $update_cache_array, mixed $rrdtool_pipe 
 					$rrd_update_values .= $value;
 				}
 
-				if (cacti_version_compare(get_rrdtool_version(), '1.5', '>=')) {
-					$update_options = '--skip-past-updates';
-				} else {
-					$update_options = '';
-				}
+				$update_result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " --skip-past-updates --template $rrd_update_template $rrd_update_values", true, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'POLLER');
 
-				$update_result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " $update_options --template $rrd_update_template $rrd_update_values", true, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'POLLER');
+				if ($update_result === false && rrdtool_add_missing_ds((int) $rrd_fields['local_data_id'], (string) $rrd_path, $rrd_update_template, 'POLLER')) {
+					$update_result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " --skip-past-updates --template $rrd_update_template $rrd_update_values", true, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'POLLER');
+				}
 
 				if ($update_result !== false) {
 					$rrds_processed++;
@@ -1811,7 +1971,7 @@ function rrdtool_function_tune(array $rrd_tune_array) : void {
 	include(CACTI_PATH_INCLUDE . '/global_arrays.php');
 
 	$data_source_name = get_data_source_item_name($rrd_tune_array['data_source_id']);
-	$data_source_type = $data_source_types[$rrd_tune_array['data-source-type']];
+	$data_source_type = $data_source_types[$rrd_tune_array['data-source-type']] ?? '';
 	$data_source_path = get_data_source_path($rrd_tune_array['data_source_id'], true);
 
 	$rrd_tune = '';
@@ -1828,7 +1988,7 @@ function rrdtool_function_tune(array $rrd_tune_array) : void {
 		$rrd_tune .= ' --maximum ' . cacti_escapeshellarg($data_source_name . ':' . $rrd_tune_array['maximum']);
 	}
 
-	if ($rrd_tune_array['data-source-type'] != '') {
+	if ($data_source_type != '') {
 		$rrd_tune .= ' --data-source-type ' . cacti_escapeshellarg($data_source_name . ':' . $data_source_type);
 	}
 
@@ -1836,8 +1996,8 @@ function rrdtool_function_tune(array $rrd_tune_array) : void {
 		$rrd_tune .= ' --data-source-rename ' . cacti_escapeshellarg($data_source_name . ':' . $rrd_tune_array['data-source-rename']);
 	}
 
-	if ($rrd_tune != '') {
-		if (file_exists($data_source_path) == true) {
+	if ($rrd_tune != '' && rrd_path_is_writable_location($data_source_path, 'WEBLOG')) {
+		if (rrdtool_file_exists($data_source_path)) {
 			$result = rrdtool_execute(
 				'tune ' . cacti_escapeshellarg($data_source_path) . $rrd_tune,
 				false,
@@ -1851,6 +2011,248 @@ function rrdtool_function_tune(array $rrd_tune_array) : void {
 			}
 		}
 	}
+}
+
+/**
+ * Return the Data Source names an RRDfile contains, read with 'rrdtool info'.  The info output of a
+ * large RRDfile can exceed what a shared update process accepts, so it is read through a separate
+ * RRDtool invocation.
+ *
+ * @param string $rrd_path The RRDfile path
+ * @param string $logopt   Optional. The log category
+ *
+ * @return array<int, string> The Data Source names, empty when the RRDfile could not be read
+ */
+function rrdtool_file_ds_names(string $rrd_path, string $logopt = 'POLLER') : array {
+	$info = rrdtool_execute('info ' . cacti_escapeshellarg($rrd_path), false, RRDTOOL_OUTPUT_STDOUT, null, $logopt);
+
+	if (!is_string($info) || !preg_match_all('/^ds\[([^\]]+)\]\.type\s*=/m', $info, $matches)) {
+		return [];
+	}
+
+	return array_values(array_unique($matches[1]));
+}
+
+/**
+ * Build the 'rrdtool tune' DS specification for a Data Source that Cacti defines for a local
+ * Data Source, resolving the maximum the same way rrdtool_function_create() does: a query maximum
+ * is substituted and not adjusted, and any other maximum at or below the minimum is corrected.  The
+ * specification must match RRDtool's DS grammar, so a COMPUTE Data Source, which needs its formula,
+ * is not added.
+ *
+ * @param int    $local_data_id The local Data Source id
+ * @param string $ds_name       The Data Source name
+ *
+ * @return string|false The 'DS:name:type:heartbeat:min:max' specification, or false when Cacti
+ *                      does not define a Data Source that can be added for the local Data Source
+ */
+function rrdtool_missing_ds_spec(int $local_data_id, string $ds_name) : string|false {
+	global $data_source_types;
+
+	$ds = db_fetch_row_prepared('SELECT data_source_type_id, rrd_heartbeat, rrd_minimum, rrd_maximum
+		FROM data_template_rrd
+		WHERE local_data_id = ?
+		AND data_source_name = ?
+		LIMIT 1',
+		[$local_data_id, $ds_name]);
+
+	if (!is_array($ds) || !cacti_sizeof($ds) || !isset($data_source_types[$ds['data_source_type_id']])) {
+		return false;
+	}
+
+	$heartbeat = trim((string) $ds['rrd_heartbeat']);
+	$minimum   = trim((string) $ds['rrd_minimum']);
+	$maximum   = trim((string) $ds['rrd_maximum']);
+
+	if (str_contains($maximum, '|query_')) {
+		$data_local = db_fetch_row_prepared('SELECT host_id, snmp_query_id, snmp_index
+			FROM data_local
+			WHERE id = ?',
+			[$local_data_id]);
+
+		if (!is_array($data_local) || !cacti_sizeof($data_local)) {
+			$data_local = ['host_id' => 0, 'snmp_query_id' => 0, 'snmp_index' => ''];
+		}
+
+		if ($maximum == '|query_ifSpeed|' || $maximum == '|query_ifHighSpeed|') {
+			$maximum = rrdtool_function_interface_speed($data_local);
+		} else {
+			$maximum = substitute_snmp_query_data($maximum, (int) $data_local['host_id'], (int) $data_local['snmp_query_id'], (string) $data_local['snmp_index']);
+		}
+
+		$maximum = trim($maximum);
+	} elseif (is_numeric($minimum) && is_numeric($maximum) && (float) $maximum <= (float) $minimum) {
+		// max > min is required, as in rrdtool_function_create()
+		if ($ds['data_source_type_id'] == 1 || $ds['data_source_type_id'] == 4) {
+			$maximum = 'U';
+		} else {
+			$maximum = (float) $minimum + 1;
+		}
+	}
+
+	$spec = rrdtool_tune_ds_add_spec($ds_name, $data_source_types[$ds['data_source_type_id']], $heartbeat, $minimum, $maximum);
+
+	// the bounds use the grammar the Data Template form accepts for the RRD minimum and maximum
+	$bound = '(U|-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)';
+
+	if (!preg_match('/^DS:[a-zA-Z0-9_]{1,19}:(GAUGE|COUNTER|DERIVE|DCOUNTER|DDERIVE|ABSOLUTE):[0-9]+:' . $bound . ':' . $bound . '\z/', $spec)) {
+		return false;
+	}
+
+	return $spec;
+}
+
+/**
+ * Restore the owner, group and mode an RRDfile had before 'rrdtool tune' replaced it with a new
+ * file, which RRDtool creates as the poller's user and primary group.
+ *
+ * @param string                 $rrd_path The RRDfile path
+ * @param array<int|string, int> $before   The stat() of the RRDfile before it was tuned
+ * @param string                 $logopt   Optional. The log category
+ *
+ * @return bool True when the owner, group and mode match what the RRDfile had before
+ */
+function rrdtool_restore_file_ownership(string $rrd_path, array $before, string $logopt = 'POLLER') : bool {
+	clearstatcache(true, $rrd_path);
+
+	// the RRDfile was replaced, so check again that it is a single-link regular file before changing it
+	$stat = is_link($rrd_path) ? false : @lstat($rrd_path);
+
+	if ($stat === false || !is_file($rrd_path) || ($stat['mode'] & 0170000) !== 0100000 || $stat['nlink'] !== 1) {
+		cacti_log("WARNING: Data Sources were added to RRDfile '$rrd_path', but it is no longer a regular file, so its owner, group and mode were not restored.", false, $logopt);
+
+		return false;
+	}
+
+	$success = true;
+
+	// only root can give the RRDfile back to another owner, so a failed chown() is reported
+	if (fileowner($rrd_path) !== $before['uid']) {
+		$success = @lchown($rrd_path, $before['uid']); // NOSONAR restores the RRDfile's own previous owner, without following a symbolic link
+	}
+
+	if (filegroup($rrd_path) !== $before['gid']) {
+		$success = @lchgrp($rrd_path, $before['gid']) && $success; // NOSONAR restores the RRDfile's own previous group, without following a symbolic link
+	}
+
+	if ((fileperms($rrd_path) & 0777) !== ($before['mode'] & 0777)) {
+		// PHP has no lchmod(), and chmod() follows a symbolic link, so check the path once more
+		clearstatcache(true, $rrd_path);
+
+		if (is_link($rrd_path)) {
+			cacti_log("WARNING: Data Sources were added to RRDfile '$rrd_path', but it is no longer a regular file, so its owner, group and mode were not restored.", false, $logopt);
+
+			return false;
+		}
+
+		$success = chmod($rrd_path, $before['mode'] & 0777) && $success; // NOSONAR restores the RRDfile's own previous permission bits
+	}
+
+	if (!$success) {
+		cacti_log("WARNING: Data Sources were added to RRDfile '$rrd_path', but its previous owner, group or mode could not be restored.", false, $logopt);
+	}
+
+	return $success;
+}
+
+/**
+ * When the 'Add Missing Data Sources' setting is enabled and an RRDtool update failed, add each
+ * Data Source named in the update template that the RRDfile does not contain, and that Cacti
+ * defines, with 'rrdtool tune', so the caller can retry the update.  The RRDfile is read and tuned
+ * through separate RRDtool invocations rather than the caller's update process, a Data Source counts
+ * as added only once the RRDfile reports it, and the RRDfile keeps its owner, group and mode.  Each
+ * RRDfile and Data Source is checked once per process, before the RRDfile is read, and every Data
+ * Source added is logged as a WARNING.
+ *
+ * @param int    $local_data_id The local Data Source id that owns the RRDfile
+ * @param string $rrd_path      The RRDfile path
+ * @param string $template      The update template, the Data Source names separated by ':'
+ * @param string $logopt        Optional. The log category
+ *
+ * @return bool True when at least one Data Source was added and the update should be retried
+ */
+function rrdtool_add_missing_ds(int $local_data_id, string $rrd_path, string $template, string $logopt = 'POLLER') : bool {
+	static $attempted = [];
+
+	if ($template === '' || read_config_option('rrd_add_missing_ds') != 'on') {
+		return false;
+	}
+
+	$candidates = [];
+
+	foreach (array_unique(explode(':', $template)) as $ds_name) {
+		if (preg_match('/^[a-zA-Z0-9_]{1,19}\z/', $ds_name) && !isset($attempted[$rrd_path . '|' . $ds_name])) {
+			$attempted[$rrd_path . '|' . $ds_name] = true;
+			$candidates[]                          = $ds_name;
+		}
+	}
+
+	if (!cacti_sizeof($candidates)) {
+		return false;
+	}
+
+	$file_ds = rrdtool_file_ds_names($rrd_path, $logopt);
+
+	if (!cacti_sizeof($file_ds)) {
+		return false;
+	}
+
+	$missing = array_values(array_diff($candidates, $file_ds));
+
+	if (!cacti_sizeof($missing)) {
+		return false;
+	}
+
+	$local = !read_config_option('storage_location');
+
+	// 'rrdtool tune' would replace a symbolic link with a regular file and leave its target unchanged
+	if ($local && is_link($rrd_path)) {
+		cacti_log("WARNING: Unable to add missing Data Source(s) '" . implode("', '", $missing) . "' to RRDfile '$rrd_path' for Local Data ID $local_data_id.  The RRDfile is a symbolic link.", false, $logopt);
+
+		return false;
+	}
+
+	$tuned  = [];
+	$before = $local ? @stat($rrd_path) : false;
+
+	foreach ($missing as $ds_name) {
+		$spec = rrdtool_missing_ds_spec($local_data_id, $ds_name);
+
+		if ($spec === false) {
+			cacti_log("WARNING: Unable to add missing Data Source '$ds_name' to RRDfile '$rrd_path' for Local Data ID $local_data_id.  Cacti does not define that Data Source, or it cannot be added.", false, $logopt);
+
+			continue;
+		}
+
+		rrdtool_execute('tune ' . cacti_escapeshellarg($rrd_path) . ' ' . $spec, false, RRDTOOL_OUTPUT_BOOLEAN, null, $logopt);
+
+		$tuned[$ds_name] = $spec;
+	}
+
+	if (!cacti_sizeof($tuned)) {
+		return false;
+	}
+
+	$file_ds = rrdtool_file_ds_names($rrd_path, $logopt);
+	$added   = false;
+
+	foreach ($tuned as $ds_name => $spec) {
+		if (!in_array((string) $ds_name, $file_ds, true)) {
+			cacti_log("ERROR: Unable to add missing Data Source '$ds_name' to RRDfile '$rrd_path' for Local Data ID $local_data_id.", false, $logopt);
+
+			continue;
+		}
+
+		cacti_log("WARNING: Data Source '$ds_name' was missing from RRDfile '$rrd_path' for Local Data ID $local_data_id and was automatically added ($spec)", false, $logopt);
+
+		$added = true;
+	}
+
+	if ($added && is_array($before)) {
+		rrdtool_restore_file_ownership($rrd_path, $before, $logopt);
+	}
+
+	return $added;
 }
 
 /**
@@ -1926,9 +2328,7 @@ function rrdtool_parse_fetch_output(string $output, int $normalized_end_time, bo
 			continue;
 		}
 
-		if (!isset($fetch_array['timestamp']['start_time'])) {
-			$fetch_array['timestamp']['start_time'] = $timestamp;
-		}
+		$fetch_array['timestamp']['start_time'] ??= $timestamp;
 
 		foreach ($data as $index => $number) {
 			if (cacti_strtolower($number) == 'nan' || cacti_strtolower($number) == '-nan') {
@@ -2255,7 +2655,7 @@ function rrd_function_process_graph_options(int $graph_start, int $graph_end, ar
 				break;
 			case 'right_axis_label':
 				if (!empty($value)) {
-					$graph_opts .= '--right-axis-label ' . cacti_escapeshellarg($value) . RRD_NL;
+					$graph_opts .= '--right-axis-label=' . cacti_escapeshellarg($value) . RRD_NL;
 				}
 
 				break;
@@ -2304,34 +2704,26 @@ function rrd_function_process_graph_options(int $graph_start, int $graph_end, ar
 
 				break;
 			case 'legend_position':
-				if (cacti_version_compare($version, '1.4', '>=')) {
-					if (!empty($value)) {
-						$graph_opts .= '--legend-position ' . cacti_escapeshellarg($value) . RRD_NL;
-					}
+				if (!empty($value)) {
+					$graph_opts .= '--legend-position ' . cacti_escapeshellarg($value) . RRD_NL;
 				}
 
 				break;
 			case 'legend_direction':
-				if (cacti_version_compare($version, '1.4', '>=')) {
-					if (!empty($value)) {
-						$graph_opts .= '--legend-direction ' . cacti_escapeshellarg($value) . RRD_NL;
-					}
+				if (!empty($value)) {
+					$graph_opts .= '--legend-direction ' . cacti_escapeshellarg($value) . RRD_NL;
 				}
 
 				break;
 			case 'left_axis_formatter':
-				if (cacti_version_compare($version, '1.4', '>=')) {
-					if (!empty($value)) {
-						$graph_opts .= '--left-axis-formatter ' . cacti_escapeshellarg($value) . RRD_NL;
-					}
+				if (!empty($value)) {
+					$graph_opts .= '--left-axis-formatter ' . cacti_escapeshellarg($value) . RRD_NL;
 				}
 
 				break;
 			case 'right_axis_formatter':
-				if (cacti_version_compare($version, '1.4', '>=')) {
-					if (!empty($value)) {
-						$graph_opts .= '--right-axis-formatter ' . cacti_escapeshellarg($value) . RRD_NL;
-					}
+				if (!empty($value)) {
+					$graph_opts .= '--right-axis-formatter ' . cacti_escapeshellarg($value) . RRD_NL;
 				}
 
 				break;
@@ -2353,7 +2745,7 @@ function rrd_function_process_graph_options(int $graph_start, int $graph_end, ar
 	$watermark = str_replace("'", '"', read_config_option('graph_watermark'));
 
 	if ($watermark != '') {
-		$graph_opts .= '--watermark ' . cacti_escapeshellarg($watermark) . RRD_NL;
+		$graph_opts .= '--watermark=' . cacti_escapeshellarg($watermark) . RRD_NL;
 	}
 
 	// if the user desires to hide RRDtools warker, set it
@@ -2380,11 +2772,7 @@ function rrd_function_process_graph_options(int $graph_start, int $graph_end, ar
  * @return string Resolved graph text with sensitive variables removed
  */
 function rrdtool_resolve_graph_text(string $value, array $graph, array $graph_item = [], ?callable $resolver = null) : string {
-	$value = preg_replace(
-		'/\|host_snmp_(?:community|username|password|priv_passphrase|context|engine_id)\|/i',
-		'',
-		$value
-	) ?? '';
+	$value = strip_credential_variables($value);
 
 	$resolver ??= 'rrd_substitute_host_query_data';
 
@@ -2398,8 +2786,6 @@ function rrdtool_resolve_graph_text(string $value, array $graph, array $graph_it
  * @param int           $cdef_id          Invalid CDEF identifier
  * @param int           $graph_id         Graph identifier
  * @param callable|null $error_image      Test seam for the image renderer
- *
- * @return string|false
  */
 function rrdtool_invalid_cdef_response(array $graph_data_array, int $cdef_id, int $graph_id, ?callable $error_image = null) : string|false {
 	$message = __('ERROR: Invalid CDEF %d for graph %d.', $cdef_id, $graph_id);
@@ -2415,6 +2801,217 @@ function rrdtool_invalid_cdef_response(array $graph_data_array, int $cdef_id, in
 	$error_image ??= 'rrdtool_create_error_image';
 
 	return $error_image($message);
+}
+
+/**
+ * Record, for each member of an aggregate graph, the DEFs that member's own graph defines, in
+ * the order its DEF names (a, b, c, ...) are assigned. A CDEF written for the member graph names
+ * its DEFs by those letters, but an aggregate assigns letters across all of its members.
+ *
+ * @param int $local_graph_id The aggregate graph.
+ *
+ * @return array 'owner' maps a data_template_rrd id to its possible member indexes, and 'members' lists
+ *               each member's DEFs as [data_template_rrd id, CF] pairs. Empty when the graph
+ *               is not an aggregate.
+ */
+function rrdtool_aggregate_def_map(int $local_graph_id) : array {
+	// one query for every member's items, rather than one query per member
+	$items = db_fetch_assoc_prepared('SELECT agi.local_graph_id AS member_graph_id,
+		gti.graph_type_id, gti.consolidation_function_id,
+		dtr.id AS data_template_rrd_id, dtr.local_data_id, dtr.data_source_name
+		FROM aggregate_graphs AS ag
+		INNER JOIN aggregate_graphs_items AS agi
+		ON ag.id = agi.aggregate_graph_id
+		INNER JOIN graph_templates_item AS gti
+		ON gti.local_graph_id = agi.local_graph_id
+		LEFT JOIN data_template_rrd AS dtr
+		ON gti.task_item_id = dtr.id
+		WHERE ag.local_graph_id = ?
+		ORDER BY agi.sequence, agi.local_graph_id, gti.sequence',
+		[$local_graph_id]);
+
+	if (!cacti_sizeof($items)) {
+		return [];
+	}
+
+	$map           = ['owner' => [], 'members' => []];
+	$index         = -1;
+	$member        = null;
+	$last_graph_cf = [];
+	$seen          = [];
+
+	// the same rule rrdtool_function_graph() uses to assign DEF names
+	foreach ($items as $item) {
+		if ($item['member_graph_id'] !== $member) {
+			$member        = $item['member_graph_id'];
+			$last_graph_cf = [];
+			$seen          = [];
+
+			$index++;
+
+			$map['members'][$index] = [];
+		}
+
+		$graph_cf = rrdtool_graph_item_cf($item, $last_graph_cf);
+
+		if (empty($item['local_data_id']) || isset($seen[$item['data_template_rrd_id']][$graph_cf])) {
+			continue;
+		}
+
+		$seen[$item['data_template_rrd_id']][$graph_cf] = true;
+
+		$map['members'][$index][] = [$item['data_template_rrd_id'], $graph_cf];
+
+		$map['owner'][$item['data_template_rrd_id']][$index] = $index;
+	}
+
+	return $map;
+}
+
+/**
+ * Point the DEF names in an aggregate graph item's CDEF at the right DEFs. In a member's item, a
+ * name refers to that member's own DEF. In a totalling item, it refers to the sum of that DEF
+ * across all members. A name that is not a DEF of the member graph, such as a CDEF name, is left
+ * unchanged; a member DEF that the aggregate does not draw, or cannot attribute to one member,
+ * becomes unknown rather than another member's DEF.
+ *
+ * @param string $cdef_string The CDEF expression before Cacti's special data sources are expanded.
+ * @param mixed  $dtr_id      The data_template_rrd id of the graph item.
+ * @param array  $map         The result of rrdtool_aggregate_def_map().
+ * @param array  $cf_ds_cache The aggregate graph's DEF index per 'data_template_rrd id:CF' key.
+ * @param int    $rra_seconds The step of the RRA being graphed.
+ *
+ * @return string The CDEF expression.
+ */
+function rrdtool_aggregate_cdef_defs(string $cdef_string, mixed $dtr_id, array $map, array $cf_ds_cache, int $rra_seconds) : string {
+	$tokens = explode(',', $cdef_string);
+
+	foreach ($tokens as $key => $token) {
+		if (!preg_match('/^[a-j]+$/', $token)) {
+			continue;
+		}
+
+		// only a name generate_graph_def_name() can produce; a CDEF name such as cdefe
+		// decodes to an index far beyond any member's DEFs and is left alone below
+		$index = (int) strtr($token, 'abcdefghij', '0123456789');
+
+		if (generate_graph_def_name($index) !== $token) {
+			continue;
+		}
+
+		$member_item = isset($map['owner'][$dtr_id]);
+		$members     = $map['members'];
+
+		if ($member_item) {
+			$members = [];
+
+			foreach ($map['owner'][$dtr_id] as $member_index) {
+				$members[] = $map['members'][$member_index];
+			}
+		}
+
+		$names = [];
+		$known = false;
+
+		foreach ($members as $defs) {
+			if (!isset($defs[$index])) {
+				continue;
+			}
+
+			$known = true;
+
+			if (isset($cf_ds_cache["{$defs[$index][0]}:{$defs[$index][1]}"])) {
+				$names[] = generate_graph_def_name((int) $cf_ds_cache["{$defs[$index][0]}:{$defs[$index][1]}"]);
+			}
+		}
+
+		// not a DEF of any member graph, such as a CDEF name
+		if (!$known) {
+			continue;
+		}
+
+		// Never point a name at a different DEF. A shared data source does
+		// not identify which member an item came from, so resolve it only
+		// when every possible member agrees, and a member's DEF is missing
+		// when the aggregate skips the item that draws it. Keep a DEF
+		// reference so RRDtool also accepts an otherwise constant CDEF.
+		if (!cacti_sizeof($names) || ($member_item && (cacti_sizeof($names) != cacti_sizeof($members) || cacti_sizeof(array_unique($names)) != 1))) {
+			$tokens[$key] = 'CURRENT_DATA_SOURCE,POP,UNKN';
+
+			continue;
+		}
+
+		if ($member_item || cacti_sizeof($names) == 1) {
+			$tokens[$key] = $names[0];
+		} else {
+			// sum like ALL_DATA_SOURCES_NODUPS: unknown values count as 0
+			$sum = [];
+
+			foreach ($names as $name) {
+				$sum[] = 'TIME,' . (time() - $rra_seconds) . ",GT,$name,$name,UN,0,$name,IF,IF";
+			}
+
+			$tokens[$key] = implode(',', $sum) . str_repeat(',+', cacti_sizeof($names) - 1);
+		}
+	}
+
+	return implode(',', $tokens);
+}
+
+/**
+ * Return the consolidation function a graph item's DEF uses.
+ *
+ * @param array $graph_item     The graph item, as selected by rrdtool_function_graph().
+ * @param array &$last_graph_cf The CF last used per data source, so a GPRINT follows its graph item.
+ *
+ * @return mixed The consolidation function id.
+ */
+function rrdtool_graph_item_cf(array $graph_item, array &$last_graph_cf) : mixed {
+	// mimic the old behavior: LINE[123], AREA and STACK items use the CF specified in the graph item
+	switch ($graph_item['graph_type_id']) {
+		case GRAPH_ITEM_TYPE_LINE1:
+		case GRAPH_ITEM_TYPE_LINE2:
+		case GRAPH_ITEM_TYPE_LINE3:
+		case GRAPH_ITEM_TYPE_LINESTACK:
+		case GRAPH_ITEM_TYPE_TIC:
+		case GRAPH_ITEM_TYPE_AREA:
+		case GRAPH_ITEM_TYPE_STACK:
+			$graph_cf = generate_graph_best_cf($graph_item['local_data_id'], $graph_item['consolidation_function_id']);
+			/* remember the last CF for this data source for use with GPRINT
+			 * if e.g. an AREA/AVERAGE and a LINE/MAX is used
+			 * we will have AVERAGE first and then MAX, depending on GPRINT sequence */
+			$last_graph_cf[$graph_item['data_source_name']][$graph_item['data_template_rrd_id']] = $graph_cf;
+
+			break;
+		case GRAPH_ITEM_TYPE_GPRINT:
+			/* ATTENTION!
+			 * the 'CF' given on graph_item edit screen for GPRINT is indeed NOT a real 'CF',
+			 * but an aggregation function
+			 * see 'man rrdgraph_data' for the correct VDEF based notation
+			 * so our task now is to 'guess' the very graph_item, this GPRINT is related to
+			 * and to use that graph_item's CF */
+			if (isset($last_graph_cf[$graph_item['data_source_name']][$graph_item['data_template_rrd_id']])) {
+				$graph_cf = $last_graph_cf[$graph_item['data_source_name']][$graph_item['data_template_rrd_id']];
+			} else {
+				$graph_cf = generate_graph_best_cf($graph_item['local_data_id'], $graph_item['consolidation_function_id']);
+			}
+
+			break;
+		case GRAPH_ITEM_TYPE_GPRINT_AVERAGE:
+		case GRAPH_ITEM_TYPE_GPRINT_LAST:
+		case GRAPH_ITEM_TYPE_GPRINT_MAX:
+		case GRAPH_ITEM_TYPE_GPRINT_MIN:
+			$graph_cf = $graph_item['consolidation_function_id'];
+
+			break;
+		default:
+			// all other types are based on the best matching CF
+			$graph_cf = generate_graph_best_cf($graph_item['local_data_id'], $graph_item['consolidation_function_id']);
+
+			break;
+	}
+
+	return $graph_cf;
 }
 
 function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph_data_array,
@@ -2617,6 +3214,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 	// variables for use below
 	$graph_defs       = '';
 	$txt_graph_items  = '';
+	$xport_legends    = [];
 	$pad_number       = 0;
 
 	// override: graph start time
@@ -2687,58 +3285,10 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 	if (cacti_sizeof($graph_items)) {
 		// we need to add a new column 'cf_reference', so unless PHP 5 is used, this foreach syntax is required
 		foreach ($graph_items as $key => $graph_item) {
-			// mimic the old behavior: LINE[123], AREA and STACK items use the CF specified in the graph item
-			switch ($graph_item['graph_type_id']) {
-				case GRAPH_ITEM_TYPE_LINE1:
-				case GRAPH_ITEM_TYPE_LINE2:
-				case GRAPH_ITEM_TYPE_LINE3:
-				case GRAPH_ITEM_TYPE_LINESTACK:
-				case GRAPH_ITEM_TYPE_TIC:
-				case GRAPH_ITEM_TYPE_AREA:
-				case GRAPH_ITEM_TYPE_STACK:
-					$graph_cf = generate_graph_best_cf($graph_item['local_data_id'], $graph_item['consolidation_function_id']);
-					/* remember the last CF for this data source for use with GPRINT
-					 * if e.g. an AREA/AVERAGE and a LINE/MAX is used
-					 * we will have AVERAGE first and then MAX, depending on GPRINT sequence */
-					$last_graph_cf[$graph_item['data_source_name']][$graph_item['data_template_rrd_id']] = $graph_cf;
-					// remember this for second foreach loop
-					$graph_items[$key]['cf_reference'] = $graph_cf;
+			$graph_cf = rrdtool_graph_item_cf($graph_item, $last_graph_cf);
 
-					break;
-				case GRAPH_ITEM_TYPE_GPRINT:
-					/* ATTENTION!
-					 * the 'CF' given on graph_item edit screen for GPRINT is indeed NOT a real 'CF',
-					 * but an aggregation function
-					 * see 'man rrdgraph_data' for the correct VDEF based notation
-					 * so our task now is to 'guess' the very graph_item, this GPRINT is related to
-					 * and to use that graph_item's CF */
-					if (isset($last_graph_cf[$graph_item['data_source_name']][$graph_item['data_template_rrd_id']])) {
-						$graph_cf = $last_graph_cf[$graph_item['data_source_name']][$graph_item['data_template_rrd_id']];
-						// remember this for second foreach loop
-						$graph_items[$key]['cf_reference'] = $graph_cf;
-					} else {
-						$graph_cf = generate_graph_best_cf($graph_item['local_data_id'], $graph_item['consolidation_function_id']);
-						// remember this for second foreach loop
-						$graph_items[$key]['cf_reference'] = $graph_cf;
-					}
-
-					break;
-				case GRAPH_ITEM_TYPE_GPRINT_AVERAGE:
-				case GRAPH_ITEM_TYPE_GPRINT_LAST:
-				case GRAPH_ITEM_TYPE_GPRINT_MAX:
-				case GRAPH_ITEM_TYPE_GPRINT_MIN:
-					$graph_cf                          = $graph_item['consolidation_function_id'];
-					$graph_items[$key]['cf_reference'] = $graph_cf;
-
-					break;
-				default:
-					// all other types are based on the best matching CF
-					$graph_cf = generate_graph_best_cf($graph_item['local_data_id'], $graph_item['consolidation_function_id']);
-					// remember this for second foreach loop
-					$graph_items[$key]['cf_reference'] = $graph_cf;
-
-					break;
-			}
+			// remember this for second foreach loop
+			$graph_items[$key]['cf_reference'] = $graph_cf;
 
 			$cf_ds_key = "{$graph_item['data_template_rrd_id']}:{$graph_cf}";
 
@@ -2937,7 +3487,8 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 
 	// +++++++++++++++++++++++ GRAPH ITEMS: CDEF +++++++++++++++++++++++
 
-	$i = 0;
+	$i                 = 0;
+	$aggregate_def_map = null;
 
 	// hack for rrdtool 1.2.x support
 	$graph_item_stack_type = '';
@@ -2981,13 +3532,22 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 			 * data source of global cdef, but is unique when those two variables combine.
 			 */
 			$cdef_graph_defs = '';
-			$special_def     = 1;
 
 			$cdef_cache_key = "{$graph_item['cdef_id']}:{$graph_item['data_template_rrd_id']}:{$cf_id}";
 
 			if ($graph_item['cdef_id'] > 0 && !isset($cdef_cache[$cdef_cache_key])) {
 				/** @var string $cdef_string */
 				$cdef_string  = $graph_variables['cdef_cache'][$graph_item['graph_templates_item_id']];
+
+				// a CDEF can name DEFs directly (a,b,-), which in an aggregate graph are numbered
+				// across every member graph rather than per member
+				if (preg_match('/(^|,)[a-j]+(,|$)/', $cdef_string)) {
+					$aggregate_def_map ??= rrdtool_aggregate_def_map($local_graph_id);
+
+					if (cacti_sizeof($aggregate_def_map)) {
+						$cdef_string = rrdtool_aggregate_cdef_defs($cdef_string, $graph_item['data_template_rrd_id'], $aggregate_def_map, $cf_ds_cache, $rra_seconds);
+					}
+				}
 
 				$magic_item   = [];
 				$already_seen = [];
@@ -3201,7 +3761,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 				$cdef_string = str_replace('CURRENT_GRAPH_MAXIMUM_VALUE', (empty($graph['upper_limit']) ? '0' : $graph['upper_limit']), $cdef_string);
 
 				// special data source types for prediction/trending
-				$def_name = generate_graph_def_name($special_def);
+				$def_name = generate_graph_def_name($cf_ds_cache[$cf_ds_key] ?? 0);
 
 				if (preg_match('/CURRENT_DS_LSLSLOPE/', $cdef_string)) {
 					$vdef_name = 'vdef' . $def_name . 'slope';
@@ -3211,9 +3771,9 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 					}
 
 					$cdef_string = str_replace('CURRENT_DS_LSLSLOPE', $vdef_name, $cdef_string);
+				}
 
-					$special_def++;
-				} elseif (preg_match('/CURRENT_DS_LSLINT/', $cdef_string)) {
+				if (preg_match('/CURRENT_DS_LSLINT/', $cdef_string)) {
 					$vdef_name = 'vdef' . $def_name . 'int';
 
 					if (!isset($graph_vdefs[$vdef_name])) {
@@ -3221,9 +3781,9 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 					}
 
 					$cdef_string = str_replace('CURRENT_DS_LSLINT', $vdef_name, $cdef_string);
+				}
 
-					$special_def++;
-				} elseif (preg_match('/CURRENT_DS_LSLCORREL/', $cdef_string)) {
+				if (preg_match('/CURRENT_DS_LSLCORREL/', $cdef_string)) {
 					$vdef_name = 'vdef' . $def_name . 'correl';
 
 					if (!isset($graph_vdefs[$vdef_name])) {
@@ -3231,9 +3791,9 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 					}
 
 					$cdef_string = str_replace('CURRENT_DS_LSLCORREL', $vdef_name, $cdef_string);
+				}
 
-					$special_def++;
-				} elseif (preg_match('/CURRENT_DS_LSLFUNCTION/', $cdef_string)) {
+				if (preg_match('/CURRENT_DS_LSLFUNCTION/', $cdef_string)) {
 					$vdefslope_name = 'vdef' . $def_name . 'slope';
 					$vdefint_name   = 'vdef' . $def_name . 'int';
 
@@ -3246,8 +3806,6 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 					}
 
 					$cdef_string = str_replace('CURRENT_DS_LSLFUNCTION', "$def_name,POP,COUNT,$vdefslope_name,*,$vdefint_name,+" , $cdef_string);
-
-					$special_def++;
 				}
 
 				// generate the custom prediction vdef string
@@ -3312,7 +3870,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 					$vdef_string = 'cdef' . str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name($cdef_cache[$cdef_cache_key]), $vdef_string);
 				} else {
 					// 'pure' VDEF: use DEF as base
-					$vdef_string = str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name($cf_ds_cache[$cf_ds_key]), $vdef_string);
+					$vdef_string = str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name($cf_ds_cache[$cf_ds_key] ?? 0), $vdef_string);
 				}
 
 				// TODO: It would be possible to refer to a CDEF, but that's all. So ALL_DATA_SOURCES_NODUPS and stuff can't be used directly!
@@ -3478,7 +4036,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 						break;
 					case GRAPH_ITEM_TYPE_GPRINT_AVERAGE:
 						if (!isset($graph_data_array['graph_nolegend'])) {
-							$text_format = rrdtool_escape_string(htmle($graph_variables['text_format'][$graph_item_id]));
+							$text_format = rrdtool_escape_gprint_text(htmle($graph_variables['text_format'][$graph_item_id]), (string) $graph_item['gprint_text']);
 
 							if ($graph_item['vdef_id'] == '0') {
 								$txt_graph_items .= 'GPRINT:' . $data_source_name . ':AVERAGE:' . cacti_escapeshellarg($text_format . $graph_item['gprint_text'] . $hardreturn[$graph_item_id]) . ' ';
@@ -3490,7 +4048,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 						break;
 					case GRAPH_ITEM_TYPE_GPRINT_LAST:
 						if (!isset($graph_data_array['graph_nolegend'])) {
-							$text_format = rrdtool_escape_string(htmle($graph_variables['text_format'][$graph_item_id]));
+							$text_format = rrdtool_escape_gprint_text(htmle($graph_variables['text_format'][$graph_item_id]), (string) $graph_item['gprint_text']);
 
 							if ($graph_item['vdef_id'] == '0') {
 								$txt_graph_items .= 'GPRINT:' . $data_source_name . ':LAST:' . cacti_escapeshellarg($text_format . $graph_item['gprint_text'] . $hardreturn[$graph_item_id]) . ' ';
@@ -3502,7 +4060,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 						break;
 					case GRAPH_ITEM_TYPE_GPRINT_MAX:
 						if (!isset($graph_data_array['graph_nolegend'])) {
-							$text_format = rrdtool_escape_string(htmle($graph_variables['text_format'][$graph_item_id]));
+							$text_format = rrdtool_escape_gprint_text(htmle($graph_variables['text_format'][$graph_item_id]), (string) $graph_item['gprint_text']);
 
 							if ($graph_item['vdef_id'] == '0') {
 								$txt_graph_items .= 'GPRINT:' . $data_source_name . ':MAX:' . cacti_escapeshellarg($text_format . $graph_item['gprint_text'] . $hardreturn[$graph_item_id]) . ' ';
@@ -3514,7 +4072,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 						break;
 					case GRAPH_ITEM_TYPE_GPRINT_MIN:
 						if (!isset($graph_data_array['graph_nolegend'])) {
-							$text_format = rrdtool_escape_string(htmle($graph_variables['text_format'][$graph_item_id]));
+							$text_format = rrdtool_escape_gprint_text(htmle($graph_variables['text_format'][$graph_item_id]), (string) $graph_item['gprint_text']);
 
 							if ($graph_item['vdef_id'] == '0') {
 								$txt_graph_items .= 'GPRINT:' . $data_source_name . ':MIN:' . cacti_escapeshellarg($text_format . $graph_item['gprint_text'] . $hardreturn[$graph_item_id]) . ' ';
@@ -3529,7 +4087,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							$text_format = rrdtool_escape_string(htmle(str_pad($graph_variables['text_format'][$graph_item_id], $pad_number)));
 						} elseif (isset($graph_data_array['graph_nolegend'])) {
 							if (isset($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]])) {
-								$text_format = $legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]];
+								$text_format = rrdtool_escape_string(htmle($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]]));
 							} else {
 								$text_format = '';
 							}
@@ -3554,7 +4112,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							}
 						}
 
-						if ($graph_item['shift'] == CHECKED && abs($graph_item['value']) > 0) {
+						if ($graph_item['shift'] == CHECKED && (float) $graph_item['value'] != 0) {
 							// create a SHIFT statement
 							$shift_value = strip_alpha($graph_item['value']);
 
@@ -3563,7 +4121,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							}
 						}
 
-						$text_format                        = trim(preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
+						$text_format                        = trim((string) preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
 						$xport_meta['legend'][$text_format] = $graph_item_color_code;
 
 						break;
@@ -3572,7 +4130,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							$text_format = rrdtool_escape_string(htmle(str_pad($graph_variables['text_format'][$graph_item_id], $pad_number)));
 						} elseif (isset($graph_data_array['graph_nolegend'])) {
 							if (isset($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]])) {
-								$text_format = $legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]];
+								$text_format = rrdtool_escape_string(htmle($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]]));
 							} else {
 								$text_format = '';
 							}
@@ -3598,7 +4156,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							}
 						}
 
-						$text_format                        = trim(preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
+						$text_format                        = trim((string) preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
 						$xport_meta['legend'][$text_format] = $graph_item_color_code;
 
 						break;
@@ -3609,7 +4167,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							$text_format = rrdtool_escape_string(htmle(str_pad($graph_variables['text_format'][$graph_item_id], $pad_number)));
 						} elseif (isset($graph_data_array['graph_nolegend'])) {
 							if (isset($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]])) {
-								$text_format = $legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]];
+								$text_format = rrdtool_escape_string(htmle($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]]));
 							} else {
 								$text_format = '';
 							}
@@ -3627,7 +4185,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							}
 						}
 
-						$text_format                        = trim(preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
+						$text_format                        = trim((string) preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
 						$xport_meta['legend'][$text_format] = $graph_item_color_code;
 
 						break;
@@ -3636,7 +4194,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							$text_format = rrdtool_escape_string(htmle(str_pad($graph_variables['text_format'][$graph_item_id], $pad_number)));
 						} elseif (isset($graph_data_array['graph_nolegend'])) {
 							if (isset($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]])) {
-								$text_format = $legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]];
+								$text_format = rrdtool_escape_string(htmle($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]]));
 							} else {
 								$text_format = '';
 							}
@@ -3655,14 +4213,13 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							}
 						}
 
-						$text_format                        = trim(preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
+						$text_format                        = trim((string) preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
 						$xport_meta['legend'][$text_format] = $graph_item_color_code;
 
 						break;
 					case GRAPH_ITEM_TYPE_TIC:
-						$tick_fraction = strip_alpha($graph_item['value']);
-						$_fraction     = (empty($graph_item['graph_type_id']) || $tick_fraction === false ? '' : (':' . $tick_fraction));
-						$_legend       = ':' . cacti_escapeshellarg(rrdtool_escape_string(htmle($graph_variables['text_format'][$graph_item_id])) . $hardreturn[$graph_item_id]);
+						$_fraction = (empty($graph_item['graph_type_id']) ? '' : rrd_graph_item_tick_fraction($graph_item['value']));
+						$_legend   = ':' . cacti_escapeshellarg(rrdtool_escape_string(htmle(rrd_graph_item_tick_legend($graph_variables['text_format'][$graph_item_id], get_rrdtool_version()))) . $hardreturn[$graph_item_id]);
 						$txt_graph_items .= $graph_item_types[$graph_item['graph_type_id']] . ':' . $data_source_name . $graph_item_color_code . $_fraction . $_legend;
 
 						break;
@@ -3730,7 +4287,10 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 					$stacked_columns[$legend_name] = ($graph_item_types[$graph_item['graph_type_id']] == 'STACK') ? 1 : 0;
 					$j++;
 
-					$txt_graph_items .= 'XPORT:' . cacti_escapeshellarg($data_source_name) . ':' . str_replace(':', '', cacti_escapeshellarg($legend_name));
+					// RRDtool embeds this field verbatim in its XML response.
+					$column                 = 'col' . (cacti_count($xport_legends) + 1);
+					$xport_legends[$column] = $legend_name;
+					$txt_graph_items .= 'XPORT:' . cacti_escapeshellarg($data_source_name) . ':' . $column;
 				} else {
 					$need_rrd_nl = false;
 				}
@@ -3833,6 +4393,10 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 			return [];
 		}
 
+		if (isset($xport_array['meta']['legend'])) {
+			$xport_array['meta']['legend'] = array_intersect_key($xport_legends, $xport_array['meta']['legend']);
+		}
+
 		// add host and graph information
 		$xport_array['meta']['stacked_columns'] = $stacked_columns;
 		$xport_array['meta']['title_cache']     = is_array($graph) ? $graph['title_cache'] : '';
@@ -3890,12 +4454,48 @@ function rrdtool_atomic_write(string $path, string $contents, string $allowed_ro
 	}
 }
 
+/**
+ * Escape graph text for an RRDtool argument.
+ *
+ * RRDtool reads a backslash in front of a colon as an escaped colon and has no escape for the
+ * backslash itself, so text that ends in a backslash would absorb the separator after it.  Graphs
+ * are drawn with --pango-markup, which lets that last backslash be written as a character
+ * reference.  Other backslashes are left alone: \n, \l, \r, \j and \t are alignment codes.
+ *
+ * @param string $text           The text, already escaped for markup
+ * @param bool   $ignore_percent False doubles percent signs for a GPRINT format
+ *
+ * @return string The escaped text
+ */
 function rrdtool_escape_string(string $text, bool $ignore_percent = true) : string {
+	$text = preg_replace('/\\\\(\s*)\z/', '&#92;$1', $text) ?? $text;
+
 	if ($ignore_percent) {
 		return str_replace(['"', ':'], ['\"', '\:'], $text);
 	} else {
 		return str_replace(['"', ':', '%'], ['\"', '\:', '%%'], $text);
 	}
+}
+
+/**
+ * Escape the text in front of a GPRINT preset.  A GPRINT format takes one conversion, so a percent
+ * sign in the text is literal once the preset supplies it; one already written as %% is kept.
+ *
+ * @param string $text        The text, already escaped for markup
+ * @param string $gprint_text The GPRINT preset that follows the text
+ *
+ * @return string The escaped text
+ */
+function rrdtool_escape_gprint_text(string $text, string $gprint_text) : string {
+	// %% is a literal and %s is only the unit, so neither supplies the value.  In a time format %s and
+	// %S are the time.
+	$units = preg_match('/:(?:val)?strf(?:time|duration)\z/', $gprint_text) === 1 ? ['%%'] : ['%%', '%s', '%S'];
+
+	if (str_contains(str_replace($units, '', $gprint_text), '%')) {
+		$text = preg_replace('/%%?/', '%%', $text) ?? $text;
+	}
+
+	return rrdtool_escape_string($text);
 }
 
 function rrdtool_function_xport(int $local_graph_id, int $rra_id, array $xport_data_array, array &$xport_meta, int $user = 0) : mixed {
@@ -3933,9 +4533,6 @@ function rrdtool_function_format_graph_date(array &$graph_data_array) : string {
 
 			break;
 		case GD_Y_MN_D:
-			$graph_date = 'Y' . $datecharacter . 'M' . $datecharacter . 'd H:i:s';
-
-			break;
 		default:
 			$graph_date = 'Y' . $datecharacter . 'M' . $datecharacter . 'd H:i:s';
 
@@ -3970,6 +4567,7 @@ function rrdtool_function_theme_font_options(array &$graph_data_array) : string 
 	$themefonts  = [];
 	$themecolors = 'rrdcolors';
 	$themeborder = 'rrdborder';
+	$theme_found = false;
 
 	if (isset($graph_data_array['graph_theme'])) {
 		$theme = cacti_validate_theme((string) $graph_data_array['graph_theme']);
@@ -3980,7 +4578,7 @@ function rrdtool_function_theme_font_options(array &$graph_data_array) : string 
 	$rrdtheme = CACTI_PATH_INCLUDE . '/themes/' . $theme . '/rrdtheme.php';
 
 	if (file_exists($rrdtheme) && is_readable($rrdtheme)) {
-		$rrdversion = get_rrdtool_version();
+		$theme_found = true;
 		include($rrdtheme);
 
 		if (isset($_COOKIE['CactiColorMode']) && in_array($_COOKIE['CactiColorMode'], ['dark', 'light', 'dark-dimmed'], true)) {
@@ -3999,7 +4597,7 @@ function rrdtool_function_theme_font_options(array &$graph_data_array) : string 
 			}
 		}
 
-		if (isset(${$themeborder}) && cacti_version_compare($rrdversion, '1.4', '>=')) {
+		if (isset(${$themeborder})) {
 			$graph_opts .= '--border ' . ${$themeborder} . RRD_NL; // @phpstan-ignore-line
 		}
 
@@ -4020,8 +4618,8 @@ function rrdtool_function_theme_font_options(array &$graph_data_array) : string 
 	// unit fonts
 	$graph_opts .= rrdtool_function_set_font('unit', '', $themefonts);
 
-	// watermark fonts
-	if (isset($rrdversion) && cacti_version_compare($rrdversion, '1.3', '>')) {
+	// watermark fonts, only when a theme was loaded
+	if ($theme_found) {
 		$graph_opts .= rrdtool_function_set_font('watermark', '', $themefonts);
 	}
 
@@ -4033,6 +4631,8 @@ function rrdtool_set_font(string $type, string $no_legend = '', array $themefont
 }
 
 function rrdtool_function_set_font(string $type, string $no_legend, array $themefonts) : string {
+	global $config;
+
 	if (read_config_option('font_method') == 0) {
 		if (read_user_setting('custom_fonts') == 'on') {
 			$font = read_user_setting($type . '_font');
@@ -4048,6 +4648,15 @@ function rrdtool_function_set_font(string $type, string $no_legend, array $theme
 		return '';
 	}
 
+	/* font files live on the Cacti server, not on the RRDtool Proxy Server, which also rejects
+	 * file paths in options; keep the size and let the proxy use its default font. Graphs that
+	 * render locally through the local_storage override keep their font */
+	$proxy_storage = read_config_option('storage_location') && !(isset($config['local_storage']) && $config['local_storage'] === true);
+
+	if ($font != '' && $proxy_storage && preg_match('~[/\\\\]~', $font)) {
+		$font = '';
+	}
+
 	if ($font != '') {
 		/* verifying all possible pango font params is too complex to be tested here
 		 * so we only escape the font
@@ -4055,14 +4664,12 @@ function rrdtool_function_set_font(string $type, string $no_legend, array $theme
 		$font = cacti_escapeshellarg($font);
 	}
 
-	if ($type == 'title') {
-		if (!empty($no_legend)) {
-			$size *= .70;
-		} elseif (($size <= 4) || !is_numeric($size)) {
-			$size = 12;
-		}
-	} elseif (($size <= 4) || !is_numeric($size)) {
-		$size = 8;
+	if (!is_numeric($size) || $size <= 4) {
+		$size = ($type == 'title') ? 12 : 8;
+	}
+
+	if ($type == 'title' && !empty($no_legend)) {
+		$size *= .70;
 	}
 
 	return '--font ' . cacti_strtoupper($type) . ':' . floatval($size) . ':' . $font . RRD_NL;
@@ -4101,28 +4708,29 @@ function rrd_substitute_host_query_data(string $txt_graph_item, array $graph, ar
 		}
 	}
 
-	// replace query variables in graph elements
-	if (str_contains($txt_graph_item, '|input_') && isset($graph_item['local_data_id'])) {
-		return substitute_data_input_data($txt_graph_item, $graph, $graph_item['local_data_id']);
-	}
-
-	if (str_contains($txt_graph_item, '|poller_') && isset($graph_item['local_data_id'])) {
-		return substitute_poller_data($txt_graph_item, $graph, $graph_item['local_data_id']);
-	}
-
-	if (str_contains($txt_graph_item, '|site_') && isset($graph_item['local_data_id'])) {
-		return substitute_site_data($txt_graph_item, $graph, $graph_item['local_data_id']);
-	}
-
-	if (str_contains($txt_graph_item, '|stream_') && isset($graph_item['local_data_id'])) {
-		if (function_exists('stream_substitute_query_data')) {
-			return stream_substitute_query_data($txt_graph_item, $graph, $graph_item['local_data_id']);
-		}
-	} else {
+	if (!isset($graph_item['local_data_id'])) {
 		return $txt_graph_item;
 	}
 
-	return '';
+	// one text can use several of these, so each replacement works on the previous result
+	if (str_contains($txt_graph_item, '|input_')) {
+		$txt_graph_item = substitute_data_input_data($txt_graph_item, $graph, $graph_item['local_data_id']);
+	}
+
+	if (str_contains($txt_graph_item, '|poller_')) {
+		$txt_graph_item = substitute_poller_data($txt_graph_item, $graph, $graph_item['local_data_id']);
+	}
+
+	if (str_contains($txt_graph_item, '|site_')) {
+		$txt_graph_item = substitute_site_data($txt_graph_item, $graph, $graph_item['local_data_id']);
+	}
+
+	if (str_contains($txt_graph_item, '|stream_')) {
+		// without the function the item stays empty, so a CDEF that needs it is skipped
+		return function_exists('stream_substitute_query_data') ? stream_substitute_query_data($txt_graph_item, $graph, $graph_item['local_data_id']) : '';
+	}
+
+	return $txt_graph_item;
 }
 
 function rrdtool_function_get_resstep(mixed $local_data_ids, int $graph_start, int $graph_end, string $type = 'res') : int {
@@ -4166,7 +4774,7 @@ function rrdtool_function_get_resstep(mixed $local_data_ids, int $graph_start, i
 	foreach ($local_data_ids as $local_data_id) {
 		foreach ($resolutions_by_data_source[$local_data_id] ?? [] as $resolution) {
 			if ($graph_start > ($time - ($resolution['step'] * $resolution['steps'] * $resolution['rows']))) {
-				return $type == 'res' ?
+				return $type === 'res' ?
 					$resolution['step'] * $resolution['steps'] :
 					$resolution['step'];
 			}
@@ -4417,8 +5025,6 @@ function rrdtool_tune_ds_add_spec(string $ds_name, string $type, $heartbeat, $mi
  * @param string $filename The RRDfile path
  * @param array  $cacti_ds The data sources Cacti expects, keyed by name
  * @param array  $file_ds  The data sources present in the RRDfile, keyed by name
- *
- * @return void
  */
 function rrdtool_cacti_compare_ds(array &$diff, string $filename, array $cacti_ds, array $file_ds) : void {
 	$cacti_count = cacti_sizeof($cacti_ds);
@@ -4478,11 +5084,7 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
 	// create an empty diff array to hold the differences
 	$diff = [];
 
-	// initialize some additional variables
-	$cacti_rra_id = -1;
-	$cacti_rra    = -1;
-
-	if ($cacti_info['step'] != $info['step']) {
+	if (isset($cacti_info['step'], $info['step']) && $cacti_info['step'] != $info['step']) {
 		$diff['step'] = __("The required RRDfile step size is '%s' but observed step is '%s'", $cacti_info['step'], $info['step']);
 	}
 
@@ -4498,7 +5100,7 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
 			WHERE dtd.local_data_id = ?',
 			[$data_source_id]);
 
-		$file_ds_before = isset($info['ds']) ? $info['ds'] : [];
+		$file_ds_before = $info['ds'] ?? [];
 
 		if (isset($cacti_info['ds']) && isset($info['ds'])) {
 			foreach ($cacti_info['ds'] as $data_source_name => $data_source) {
@@ -4564,7 +5166,7 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
 			}
 		}
 
-		rrdtool_cacti_compare_ds($diff, $info['filename'], isset($cacti_info['ds']) ? $cacti_info['ds'] : [], $file_ds_before);
+		rrdtool_cacti_compare_ds($diff, $info['filename'], $cacti_info['ds'] ?? [], $file_ds_before);
 
 		if (isset($cacti_info['rra']) && isset($info['rra'])) {
 			$resize = true; // assume a resize operation as long as no rra duplicates are found
@@ -4644,16 +5246,17 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
 						}
 					}
 				}
-			}
 
-			// if cacti knows an rra that has no match, consider this as an error
-			if ($cacti_rra_id >= 0 && $cacti_rra >= 0 && !isset($cacti_info['rra'][$cacti_rra_id]['seen'])) {
-				// add to info array for printing, the index $cacti_rra_id has no real meaning
-				$info['rra']['cacti_' . $cacti_rra_id]['cf']    = $cacti_rra['cf'];
-				$info['rra']['cacti_' . $cacti_rra_id]['steps'] = $cacti_rra['steps'];
-				$info['rra']['cacti_' . $cacti_rra_id]['xff']   = $cacti_rra['xff'];
-				$info['rra']['cacti_' . $cacti_rra_id]['rows']  = $cacti_rra['rows'];
-				$diff['rra']['cacti_' . $cacti_rra_id]['error'] = __("The RRA '%s' missing in the existing Cacti RRDfile", $cacti_rra_id);
+				// if cacti knows an rra that has no match, consider this as an error
+				if (!isset($cacti_info['rra'][$cacti_rra_id]['seen'])) {
+					// add to info array for printing, the index $cacti_rra_id has no real meaning
+					$info['rra']['cacti_' . $cacti_rra_id]['cf']    = $cacti_rra['cf'];
+					$info['rra']['cacti_' . $cacti_rra_id]['steps'] = $cacti_rra['steps'];
+					$info['rra']['cacti_' . $cacti_rra_id]['xff']   = $cacti_rra['xff'];
+					$info['rra']['cacti_' . $cacti_rra_id]['rows']  = $cacti_rra['rows'];
+					$info['rra']['cacti_' . $cacti_rra_id]['seen']  = true;
+					$diff['rra']['cacti_' . $cacti_rra_id]['error'] = __("The RRA '%s' missing in the existing Cacti RRDfile", $cacti_rra_id);
+				}
 			}
 		}
 
@@ -4673,8 +5276,6 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
  *
  * @param array $info_array An array of rrdtool info data
  * @param array $diff       An array of differences between definition and current rrd file settings
- *
- * @return void
  */
 function rrdtool_info2html(array $info_array, array $diff = []) : void {
 	include_once(CACTI_PATH_LIBRARY . '/time.php');
@@ -4731,35 +5332,35 @@ function rrdtool_info2html(array $info_array, array $diff = []) : void {
 
 			form_selectable_ecell($key, 'name', '', (isset($diff['ds'][$key]['error']) ? 'color:red' : ''));
 			form_selectable_ecell(($value['type'] ?? ''), 'type', '', (isset($diff['ds'][$key]['type']) ? 'color:red' : ''));
-			form_selectable_cell(($value['minimal_heartbeat'] ?? ''), 'minimal_heartbeat', '', (isset($diff['ds'][$key]['minimal_heartbeat']) ? 'color:red, text-align:right' : 'text-align:right'));
+			form_selectable_ecell(($value['minimal_heartbeat'] ?? ''), 'minimal_heartbeat', '', (isset($diff['ds'][$key]['minimal_heartbeat']) ? 'color:red, text-align:right' : 'text-align:right'));
 
 			if (isset($value['min'])) {
 				if ($value['min'] == 'U') {
-					form_selectable_cell($value['min'], 'min', '', 'right');
+					form_selectable_ecell($value['min'], 'min', '', 'right');
 				} elseif (is_numeric($value['min'])) {
-					form_selectable_cell(number_format_i18n($value['min']), 'min', '', 'right');
+					form_selectable_ecell(number_format_i18n($value['min']), 'min', '', 'right');
 				} else {
 					form_selectable_ecell($value['min'], 'min', '', 'color:red;text-align:right');
 				}
 			} else {
-				form_selectable_cell(__('Unknown'), 'min', '', 'color:red;text-align:right');
+				form_selectable_ecell(__('Unknown'), 'min', '', 'color:red;text-align:right');
 			}
 
 			if (isset($value['max'])) {
 				if ($value['max'] == 'U' || $value['max'] == 'NaN') {
-					form_selectable_cell($value['max'], 'max', '', 'right');
+					form_selectable_ecell($value['max'], 'max', '', 'right');
 				} elseif (is_numeric($value['max'])) {
-					form_selectable_cell(number_format_i18n($value['max']), 'max', '', 'right');
+					form_selectable_ecell(number_format_i18n($value['max']), 'max', '', 'right');
 				} else {
 					form_selectable_ecell($value['max'], 'max', '', 'color:red;text-align:right');
 				}
 			} else {
-				form_selectable_cell(__('Unknown'), 'max', '', 'color:red;text-align:right');
+				form_selectable_ecell(__('Unknown'), 'max', '', 'color:red;text-align:right');
 			}
 
 			form_selectable_ecell(((isset($value['last_ds']) && is_numeric($value['last_ds']) ? number_format_i18n($value['last_ds']) : ($value['last_ds'] ?? ''))), 'last_ds', '', 'text-align:right');
 			form_selectable_ecell(((isset($value['value']) ? (is_numeric($value['value']) ? number_format_i18n($value['value']) : $value['value']) : '')), 'value', '', 'text-align:right');
-			form_selectable_cell(((isset($value['unknown_sec']) && is_numeric($value['unknown_sec']) ? number_format_i18n($value['unknown_sec']) : ($value['unknown_sec'] ?? ''))), 'unknown_sec', '', 'text-align:right');
+			form_selectable_ecell(((isset($value['unknown_sec']) && is_numeric($value['unknown_sec']) ? number_format_i18n($value['unknown_sec']) : ($value['unknown_sec'] ?? ''))), 'unknown_sec', '', 'text-align:right');
 
 			form_end_row();
 		}
@@ -4789,12 +5390,12 @@ function rrdtool_info2html(array $info_array, array $diff = []) : void {
 
 			form_selectable_ecell($key, 'name', '', (isset($diff['rra'][$key]['error']) ? 'color:red' : ''));
 			form_selectable_ecell(($value['cf'] ?? ''), 'cf');
-			form_selectable_cell(($value['rows'] ?? ''), 'rows', '', (isset($diff['rra'][$key]['rows']) ? 'color:red;text-align:right' : 'text-align:right'));
-			form_selectable_cell(($value['cur_row'] ?? ''), 'cur_row', '', 'text-align:right');
-			form_selectable_cell(($value['pdp_per_row'] ?? ''), 'pdp_per_row', '', 'text-align:right');
-			form_selectable_cell((isset($value['xff']) ? floatval($value['xff']) : ''), 'xff', '', (isset($diff['rra'][$key]['xff']) ? 'color:red;text-align:right' : 'text-align:right'));
-			form_selectable_cell((isset($value['cdp_prep'][0]['value']) ? ((cacti_strtolower($value['cdp_prep'][0]['value']) == 'nan') ? $value['cdp_prep'][0]['value'] : floatval($value['cdp_prep'][0]['value'])) : ''), 'value', '', 'text-align:right');
-			form_selectable_cell(($value['cdp_prep'][0]['unknown_datapoints'] ?? ''), 	'unknown_datapoints', '', 'text-align:right');
+			form_selectable_ecell(($value['rows'] ?? ''), 'rows', '', (isset($diff['rra'][$key]['rows']) ? 'color:red;text-align:right' : 'text-align:right'));
+			form_selectable_ecell(($value['cur_row'] ?? ''), 'cur_row', '', 'text-align:right');
+			form_selectable_ecell(($value['pdp_per_row'] ?? ''), 'pdp_per_row', '', 'text-align:right');
+			form_selectable_ecell((isset($value['xff']) ? floatval($value['xff']) : ''), 'xff', '', (isset($diff['rra'][$key]['xff']) ? 'color:red;text-align:right' : 'text-align:right'));
+			form_selectable_ecell((isset($value['cdp_prep'][0]['value']) ? ((cacti_strtolower($value['cdp_prep'][0]['value']) == 'nan') ? $value['cdp_prep'][0]['value'] : floatval($value['cdp_prep'][0]['value'])) : ''), 'value', '', 'text-align:right');
+			form_selectable_ecell(($value['cdp_prep'][0]['unknown_datapoints'] ?? ''), 	'unknown_datapoints', '', 'text-align:right');
 
 			form_end_row();
 		}
@@ -4810,8 +5411,6 @@ function rrdtool_info2html(array $info_array, array $diff = []) : void {
  *
  * @param array $array The array of leaves
  * @param bool  $html  Emit div rows for the web UI, or plain text for the CLI
- *
- * @return void
  */
 function rrdtool_tune_print_leaves(array $array, bool $html = true) : void {
 	foreach ($array as $key => $line) {
@@ -4837,8 +5436,6 @@ function rrdtool_tune_print_leaves(array $array, bool $html = true) : void {
  * @param string        $rrd_file The rrd file name
  * @param array         $diff     The array of discrepancies between cacti settings and rrd file info
  * @param callable|null $executor Test seam for RRDtool execution
- *
- * @return void
  */
 function rrdtool_tune_execute(string $rrd_file, array $diff, ?callable $executor = null) : void {
 	$executor ??= 'rrdtool_execute';
@@ -4851,8 +5448,13 @@ function rrdtool_tune_execute(string $rrd_file, array $diff, ?callable $executor
 
 	if (isset($diff['resize']) && cacti_sizeof($diff['resize'])) {
 		foreach ($diff['resize'] as $line) {
-			$executor("resize $line", true, RRDTOOL_OUTPUT_STDOUT);
-			rename(dirname($rrd_file) . '/resize.rrd', $rrd_file);
+			// a local rrdtool writes resize.rrd to this process's working directory
+			$resized = (read_config_option('storage_location') ? dirname($rrd_file) : getcwd()) . '/resize.rrd';
+
+			// a file left by an earlier run must not replace the RRDfile when this resize fails
+			if ($executor("resize $line", true, RRDTOOL_OUTPUT_STDOUT) !== false) {
+				rename($resized, $rrd_file);
+			}
 		}
 	}
 }
@@ -4862,8 +5464,6 @@ function rrdtool_tune_execute(string $rrd_file, array $diff, ?callable $executor
  *
  * @param string $rrd_file The rrd file name
  * @param array  $diff     The array of discrepancies between cacti settings and rrd file info
- *
- * @return void
  */
 function rrdtool_tune_print_cli(string $rrd_file, array $diff) : void {
 	$rrd_path = read_config_option('path_rrdtool');
@@ -4891,8 +5491,6 @@ function rrdtool_tune_print_cli(string $rrd_file, array $diff) : void {
  *
  * @param string $rrd_file The rrd file name
  * @param array  $diff     The array of discrepancies between cacti settings and rrd file info
- *
- * @return void
  */
 function rrdtool_tune_print_html(string $rrd_file, array $diff) : void {
 	$rrd_path = read_config_option('path_rrdtool');
@@ -4932,8 +5530,6 @@ function rrdtool_tune_print_html(string $rrd_file, array $diff) : void {
  * @param string $rrd_file    The rrd file name
  * @param array  $diff        The array of discrepancies between cacti settings and rrd file info
  * @param bool   $show_source Only show text+commands, or execute all commands; execute is for cli mode only!
- *
- * @return void
  */
 function rrdtool_tune(string $rrd_file, array $diff, bool $show_source = true) : void {
 	if (!$show_source) {
@@ -4964,8 +5560,6 @@ function rrd_check(int $data_source_id) : void {
  * rrd_repair - Given a data source id, update the rrdtool file to match the data source definition
  *
  * @param int $data_source_id The data source id
- *
- * @return void
  */
 function rrd_repair(int $data_source_id) : void {
 	global $rrd_tune_array, $data_source_types;
@@ -5257,53 +5851,23 @@ function rrd_rra_clone(array $file_array, string $cf, array $rra_array, bool $de
  * @return object Modified DOM
  */
 function rrd_append_ds(object $dom, string $version, string $name, string $type, int $min_hb, string $min, string $max) : object {
-	// rrdtool version dependencies
 	if ($version === RRD_FILE_VERSION1) {
 		$last_ds = 'U';
-	} elseif ($version === RRD_FILE_VERSION3) {
-		$last_ds = 'UNKN';
 	} else {
 		$last_ds = 'UNKN';
 	}
 
-	// create <DS> subtree
-	$new_dom = new DOMDocument;
-	// pretty print
-	$new_dom->formatOutput = true;
-	// this defines the new node structure
-	$new_dom->loadXML("
-			<ds>
-				<name> $name </name>
-				<type> $type </type>
-				<minimal_heartbeat> $min_hb </minimal_heartbeat>
-				<min> $min </min>
-				<max> $max </max>
-
-				<!-- PDP Status -->
-				<last_ds> $last_ds </last_ds>
-				<value> 0.0000000000e+00 </value>
-				<unknown_sec> 0 </unknown_sec>
-			</ds>");
-
-	// create a node element from new document
-	$new_node = $new_dom->getElementsByTagName('ds')->item(0);
-	// echo $new_dom->saveXML();	# print new node
-
-	// get XPATH notation required for positioning
-	// $xpath = new DOMXPath($dom);
-	/* get XPATH for entry where new node will be inserted
-	 * which is the <rra> entry */
-	// $insert = $xpath->query('/rrd/rra')->item(0);
-	$insert = $dom->getElementsByTagName('rra')->item(0);
-
-	if ($insert !== null && $new_node !== null) {
-		// import the new node
-		$new_node = $dom->importNode($new_node, true);
-		// and insert it at the correct place
-		$insert->parentNode->insertBefore($new_node, $insert);
-	}
-
-	return $dom;
+	// rrdtool restore reads an unknown bound as NaN, the form rrdtool dump writes
+	return rrd_insert_ds($dom, [
+		'name'              => $name,
+		'type'              => $type,
+		'minimal_heartbeat' => (string) $min_hb,
+		'min'               => $min === 'U' ? 'NaN' : $min,
+		'max'               => $max === 'U' ? 'NaN' : $max,
+		'last_ds'           => $last_ds,
+		'value'             => '0.0000000000e+00',
+		'unknown_sec'       => '0'
+	]);
 }
 
 /**
@@ -5313,53 +5877,55 @@ function rrd_append_ds(object $dom, string $version, string $name, string $type,
  * @param string $version The rrd file version
  * @param string $name    Name of the new ds
  * @param string $type    Type of the new ds
- * @param int    $cdef    The cdef rpn used for COMPUTE
+ * @param string $cdef    The cdef rpn used for COMPUTE
  *
  * @return object Modified DOM
  */
-function rrd_append_compute_ds(object $dom, string $version, string $name, string $type, int $cdef) : object {
-	// rrdtool version dependencies
+function rrd_append_compute_ds(object $dom, string $version, string $name, string $type, string $cdef) : object {
 	if ($version === RRD_FILE_VERSION1) {
 		$last_ds = 'U';
-	} elseif ($version === RRD_FILE_VERSION3) {
-		$last_ds = 'UNKN';
 	} else {
 		$last_ds = 'UNKN';
 	}
 
-	// create <DS> subtree
-	$new_dom = new DOMDocument;
-	// pretty print
-	$new_dom->formatOutput = true;
-	// this defines the new node structure
-	$new_dom->loadXML("
-			<ds>
-				<name> $name </name>
-				<type> $type </type>
-				<cdef> $cdef </cdef>
+	return rrd_insert_ds($dom, [
+		'name'        => $name,
+		'type'        => $type,
+		'cdef'        => $cdef,
+		'last_ds'     => $last_ds,
+		'value'       => '0.0000000000e+00',
+		'unknown_sec' => '0'
+	]);
+}
 
-				<!-- PDP Status -->
-				<last_ds> $last_ds </last_ds>
-				<value> 0.0000000000e+00 </value>
-				<unknown_sec> 0 </unknown_sec>
-			</ds>");
+/**
+ * rrd_insert_ds - insert a <DS> subtree in front of the first <RRA> of an RRD XML structure
+ *
+ * @param object                $dom    The DOM object, where the RRD XML is stored
+ * @param array<string, string> $fields Element names and their text, in RRDtool's order
+ *
+ * @return object The modified DOM object
+ */
+function rrd_insert_ds(object $dom, array $fields) : object {
+	if (!$dom instanceof DOMDocument) {
+		return $dom;
+	}
 
-	// create a node element from new document
-	$new_node = $new_dom->getElementsByTagName('ds')->item(0);
-
-	// get XPATH notation required for positioning
-	// $xpath = new DOMXPath($dom);
-	/* get XPATH for entry where new node will be inserted
-	 * which is the <rra> entry */
-	// $insert = $xpath->query('/rrd/rra')->item(0);
 	$insert = $dom->getElementsByTagName('rra')->item(0);
 
-	if ($insert !== null && $new_node !== null) {
-		// import the new node
-		$new_node = $dom->importNode($new_node, true);
-		// and insert it at the correct place
-		$insert->parentNode->insertBefore($new_node, $insert);
+	if ($insert === null || $insert->parentNode === null) {
+		return $dom;
 	}
+
+	$ds = $dom->createElement('ds');
+
+	foreach ($fields as $element => $text) {
+		$node = $dom->createElement($element);
+		$node->appendChild($dom->createTextNode(" $text "));
+		$ds->appendChild($node);
+	}
+
+	$insert->parentNode->insertBefore($ds, $insert);
 
 	return $dom;
 }
@@ -5375,13 +5941,7 @@ function rrd_append_compute_ds(object $dom, string $version, string $name, strin
 function rrd_append_cdp_prep_ds(object $dom, string $version) : object {
 	// get all <cdp_prep><ds> entries
 	// $cdp_prep_list = $xpath->query('/rrd/rra/cdp_prep');
-	$rra_node = $dom->getElementsByTagName('rra')->item(0);
-
-	if ($rra_node === null) {
-		return $dom;
-	}
-
-	$cdp_prep_list = $rra_node->getElementsByTagName('cdp_prep');
+	$cdp_prep_list = $dom->getElementsByTagName('cdp_prep');
 
 	// get XPATH notation required for positioning
 	// $xpath = new DOMXPath($dom);
@@ -5655,7 +6215,7 @@ function rrdtool_parse_error(string $string) : string {
 				$rra_path = '(' . __('RRA Folder') . ': ' . ((empty($rra_path) || $rra_path == '.') ? __('Root') : $rra_path) . ')';
 			}
 
-			$string = $message . ":\n\0x27\n" . $rra_name;
+			$string = $message . ":\n\n" . $rra_name;
 
 			if (!empty($rra_path)) {
 				$string .= "\n" . $rra_path;
@@ -5793,7 +6353,7 @@ function rrdtool_create_error_image(string $string, mixed $width = '', mixed $he
 		$strings = explode("\n", $cstring);
 		$strings = array_reverse($strings);
 		$lines   = cacti_sizeof($strings);
-	} elseif (strlen(trim($string)) == 0) {
+	} elseif (strlen(trim($string)) === 0) {
 		$strings = [__('Unknown RRDtool Error')];
 		$lines   = 1;
 	} else {
@@ -5831,16 +6391,22 @@ function rrdtool_create_error_image(string $string, mixed $width = '', mixed $he
 		}
 	}
 
-	if ($width != '' && $height != '') {
-		$nimage = imagecreatetruecolor($width, $height);
-		imagecopyresized($nimage, $image, 0, 0, 0, 0, $width, $height, 450, 200);
+	$width  = is_numeric($width) ? (int) $width : 0;
+	$height = is_numeric($height) ? (int) $height : 0;
 
-		// create the image
-		imagepng($image);
-	} else {
-		// create the image
-		imagepng($image);
+	// keep the native size when the requested one cannot be drawn
+	if ($width > 0 && $height > 0) {
+		$nimage = @imagecreatetruecolor($width, $height);
+
+		if ($nimage !== false) {
+			imagecopyresized($nimage, $image, 0, 0, 0, 0, $width, $height, 450, 200);
+
+			$image = $nimage;
+		}
 	}
+
+	// create the image
+	imagepng($image);
 
 	// get the image from the buffer
 	$image_data = ob_get_contents();
@@ -5917,7 +6483,7 @@ function gradient(string $vname = '', string $start_color = '#0000a0', string $e
 		$g = round($g1 + $diff_g * $factor);
 		$b = round($b1 + $diff_b * $factor);
 
-		if ($i == $steps && $label != '' && strlen($label) > 2) {
+		if ($i == $steps && $label !== '' && strlen($label) > 2) {
 			$spline .= sprintf('AREA:%s%d#%02X%02X%02X%s:%s ' . RRD_NL, $spline_vname, $i, $r, $g, $b, $alpha, $label);
 		} else {
 			$spline .= sprintf('AREA:%s%d#%02X%02X%02X%s ' . RRD_NL, $spline_vname, $i, $r, $g, $b, $alpha);
@@ -5995,7 +6561,7 @@ function colourBrightness(string $hex, float $percent) : string {
 		$hexDigit = dechex((int) $rgb[$i]);
 
 		// Add a leading zero if necessary
-		if (strlen($hexDigit) == 1) {
+		if (strlen($hexDigit) === 1) {
 			$hexDigit = '0' . $hexDigit;
 		}
 
@@ -6061,11 +6627,9 @@ function add_unknown_data(array $graph_array, array &$xport_meta) : array {
 /**
  * add_business_hours - Add business hours highlight support for all rrdtool based charts
  *
- * @param array $data       The graph_array data containing all rrdtool graph options
- * @param mixed $xport_meta
+ * @param array $data The graph_array data containing all rrdtool graph options
  *
  * @return array The graph_array containing AREA definitions for the business hours
- *
  */
 function add_business_hours(array $data, mixed &$xport_meta) : array {
 	if (read_config_option('business_hours_enable') == 'on' && gnrv('business_hours') == 'true') {
@@ -6081,8 +6645,8 @@ function add_business_hours(array $data, mixed &$xport_meta) : array {
 		preg_match('/(\d+)\:(\d+)/',read_config_option('business_hours_end'), $bh_end_matches);
 
 		// Convert all the responses to integers
-		$bh_start_matches = array_map('intval', $bh_start_matches);
-		$bh_end_matches   = array_map('intval', $bh_end_matches);
+		$bh_start_matches = array_map(intval(...), $bh_start_matches);
+		$bh_end_matches   = array_map(intval(...), $bh_end_matches);
 
 		$bh_start_matches[1] = $bh_start_matches[1] ?? 0;
 		$bh_start_matches[2] = $bh_start_matches[2] ?? 0;

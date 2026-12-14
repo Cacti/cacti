@@ -24,6 +24,9 @@ on:
       - 'tests/integration/CdefConsumerIntegrationTest.php'
       - 'tests/integration/CdefRepairContractTest.php'
       - 'tests/integration/AggregateTotallingGuardContractTest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   pull_request:
     branches: [develop]
     paths:
@@ -47,6 +50,9 @@ on:
       - 'tests/integration/CdefConsumerIntegrationTest.php'
       - 'tests/integration/CdefRepairContractTest.php'
       - 'tests/integration/AggregateTotallingGuardContractTest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   workflow_dispatch:
 
 permissions:
@@ -71,7 +77,7 @@ jobs:
     services:
       mariadb:
         # Copied by ci-images.yml; services pull before any step can set a mirror.
-        image: ghcr.io/cacti/ci-images/mariadb:11.4@sha256:611a2fcc5fa7c6ceb8644c6f74b25ede004ff6c3a6b38c8f8c23d3bbf6c26430
+        image: ghcr.io/cacti/ci-images/mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
         credentials:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
@@ -90,7 +96,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 

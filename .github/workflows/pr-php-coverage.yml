@@ -6,11 +6,28 @@ on:
       - '**.php'
       - 'tests/phpunit.xml'
       - 'tests/e2e/**'
+      - 'cacti.sql'
+      - 'install/templates/**'
+      - 'resource/snmp_queries/**'
+      - 'tests/fixtures/snmp-coverage/**'
+      - '.dockerignore'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'build/**'
       - 'tests/Helpers/RequestCoverage.php'
       - 'tests/tools/check_changed_php_coverage.py'
       - 'tests/tools/test_check_changed_php_coverage.py'
       - 'tests/tools/run_request_coverage.sh'
+      - 'tests/tools/request_coverage.d/**'
+      - 'tests/tools/probe_groups.sh'
+      - 'tests/tools/run_data_query_coverage.sh'
+      - 'tests/phpunit-data-query-integration.xml'
       - 'tests/tools/test_request_coverage_dispatch.py'
+      - 'tests/tools/run_discovery_request_coverage.sh'
+      - 'tests/tools/verify_discovery_coverage.py'
+      - 'tests/tools/test_verify_discovery_coverage.py'
       - '.github/workflows/pr-php-coverage.yml'
 
 permissions:
@@ -25,16 +42,35 @@ jobs:
     name: Changed PHP lines >= 80%
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    services:
+      mariadb:
+        # The data query coverage needs a disposable database; copied by ci-images.yml.
+        image: ghcr.io/cacti/ci-images/mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: cacti_dq_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          tool_versions: node 22.22.2
-          install_args: node
+          node-version: '26'
       - uses: ./.github/actions/setup-php-composer
         with:
           php-version: '8.3'
@@ -50,11 +86,15 @@ jobs:
           set -euo pipefail
           python3 tests/tools/test_check_changed_php_coverage.py
           python3 tests/tools/test_request_coverage_dispatch.py
+          XDEBUG_MODE=coverage php tests/tools/test_normalize_request_coverage.php
+          python3 tests/tools/test_verify_discovery_coverage.py
           python3 tests/tools/check_changed_php_coverage.py --base "$BASE_COMMIT" \
             --prepare-config tests/phpunit.xml --output-config phpunit-changed.xml
       - name: Exercise unit and integration contracts with statement coverage
         env:
           XDEBUG_MODE: coverage
+          # The process registry contracts create and drop their own database on the service above.
+          CACTI_PROCESS_TEST_DSN: mysql:host=127.0.0.1;port=3306
         run: include/vendor/bin/pest --configuration=phpunit-changed.xml --testsuite=Unit,Integration --coverage-clover=coverage-changed.xml
       - name: Exercise applicable browser and database contracts
         env:
@@ -62,6 +102,11 @@ jobs:
           CACTI_TEST_COVERAGE: '1'
           CACTI_PR_RAW_COVERAGE: /tmp/cacti-pr-coverage
           CACTI_PR_COVERAGE_OUTPUT: ${{ runner.temp }}/request-coverage
+          CACTI_DQ_DB_HOST: 127.0.0.1
+          CACTI_DQ_DB_PORT: '3306'
+          CACTI_DQ_DB_NAME: cacti_dq_test
+          CACTI_DQ_DB_USER: root
+          CACTI_DQ_DB_PASSWORD: root
         run: bash tests/tools/run_request_coverage.sh
       - name: Require at least 80 percent of changed executable PHP lines
         env:
@@ -70,18 +115,27 @@ jobs:
           set -euo pipefail
           request_args=()
           if compgen -G "${{ runner.temp }}/request-coverage/*.json" > /dev/null; then
-            request_args=(--request-reports "${{ runner.temp }}/request-coverage")
+            # PHPUnit writes no Clover report when no production PHP changed;
+            # the gate then only validates the raw request reports.
+            if [[ -f coverage-changed.xml ]]; then
+              php tests/tools/normalize_request_coverage.php \
+                "${{ runner.temp }}/request-coverage" "${{ runner.temp }}/request-coverage-normalized" coverage-changed.xml
+              request_args=(--request-reports "${{ runner.temp }}/request-coverage-normalized")
+            else
+              request_args=(--request-reports "${{ runner.temp }}/request-coverage")
+            fi
           fi
           python3 tests/tools/check_changed_php_coverage.py --base "$BASE_COMMIT" \
             --report coverage-changed.xml "${request_args[@]}" \
             --minimum 80 --json-output coverage-changed.json
       - name: Preserve coverage evidence
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: changed-php-coverage
           path: |
             coverage-changed.xml
             coverage-changed.json
             ${{ runner.temp }}/request-coverage
+            ${{ runner.temp }}/request-coverage-normalized
           if-no-files-found: warn

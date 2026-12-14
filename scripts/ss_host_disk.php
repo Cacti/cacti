@@ -31,13 +31,13 @@ if (!isset($called_by_script_server)) {
 
 	array_shift($_SERVER['argv']);
 
-	print call_user_func_array('ss_host_disk', $_SERVER['argv']);
+	print call_user_func_array(ss_host_disk(...), $_SERVER['argv']);
 } else {
 	include_once(__DIR__ . '/../lib/snmp.php');
 }
 
 function ss_host_disk(string $hostname = '', int $host_id = 0, mixed $snmp_auth = '', string $cmd = 'index', string $arg1 = '', string $arg2 = '') : mixed {
-	$snmp           = explode(':', $snmp_auth);
+	$snmp           = snmp_script_auth_fields($host_id, (string) $snmp_auth);
 	$snmp_version   = $snmp[0];
 	$snmp_port      = $snmp[1];
 	$snmp_timeout   = $snmp[2];
@@ -73,7 +73,7 @@ function ss_host_disk(string $hostname = '', int $host_id = 0, mixed $snmp_auth 
 		'sau'         => '.1.3.6.1.2.1.25.2.3.1.4'
 	];
 
-	if ($cmd == 'index') {
+	if ($cmd === 'index') {
 		$return_arr = ss_host_disk_reindex(
 			cacti_snmp_walk($hostname, $snmp_community, $oids['index'], $snmp_version, $snmp_auth_username,
 				$snmp_auth_password, $snmp_auth_protocol, $snmp_priv_passphrase, $snmp_priv_protocol,
@@ -85,7 +85,7 @@ function ss_host_disk(string $hostname = '', int $host_id = 0, mixed $snmp_auth 
 				print $item . "\n";
 			}
 		}
-	} elseif ($cmd == 'num_indexes') {
+	} elseif ($cmd === 'num_indexes') {
 		$return_arr = ss_host_disk_reindex(
 			cacti_snmp_walk($hostname, $snmp_community, $oids['index'], $snmp_version, $snmp_auth_username,
 				$snmp_auth_password, $snmp_auth_protocol, $snmp_priv_passphrase, $snmp_priv_protocol,
@@ -93,7 +93,7 @@ function ss_host_disk(string $hostname = '', int $host_id = 0, mixed $snmp_auth 
 		);
 
 		return cacti_sizeof($return_arr);
-	} elseif ($cmd == 'query') {
+	} elseif ($cmd === 'query') {
 		$arg = $arg1;
 
 		$arr_index = ss_host_disk_reindex(
@@ -123,7 +123,7 @@ function ss_host_disk(string $hostname = '', int $host_id = 0, mixed $snmp_auth 
 		} else {
 			return '';
 		}
-	} elseif ($cmd == 'get') {
+	} elseif ($cmd === 'get') {
 		$arg   = $arg1;
 		$index = $arg2;
 
@@ -131,30 +131,18 @@ function ss_host_disk(string $hostname = '', int $host_id = 0, mixed $snmp_auth 
 
 		if (is_array($value)) {
 			if (($arg == 'total') || ($arg == 'used')) {
-				$sau = preg_replace('/[^0-9]/i', '', db_fetch_cell_prepared("SELECT field_value
+				$sau = (string) preg_replace('/[^0-9]/i', '', (string) db_fetch_cell_prepared("SELECT field_value
 					FROM host_snmp_cache
 					WHERE host_id = ?
 					AND field_name = 'hrStorageAllocationUnits'
 					AND snmp_index = ?",
 					[$host_id, $index]));
 
-				$sau = intval($sau);
-
 				$snmp_data = cacti_snmp_get($hostname, $snmp_community, $oids[$arg] . ".$index", $snmp_version,
 					$snmp_auth_username, $snmp_auth_password, $snmp_auth_protocol, $snmp_priv_passphrase,
 					$snmp_priv_protocol, $snmp_context, $snmp_port, $snmp_timeout, $snmp_retries, SNMP_POLLER);
 
-				if ($snmp_data != '' && $snmp_data < 0) {
-					$snmp_data = intval($snmp_data);
-
-					return (abs($snmp_data) + 2147483647) * $sau;
-				}
-
-				if (is_numeric($snmp_data)) {
-					return $snmp_data * $sau;
-				} else {
-					return 'U';
-				}
+				return ss_host_disk_scale($snmp_data, $sau);
 			} else {
 				return cacti_snmp_get($hostname, $snmp_community, $oids[$arg] . ".$index", $snmp_version,
 					$snmp_auth_username, $snmp_auth_password, $snmp_auth_protocol, $snmp_priv_passphrase,
@@ -166,6 +154,33 @@ function ss_host_disk(string $hostname = '', int $host_id = 0, mixed $snmp_auth 
 	}
 
 	return null;
+}
+
+/**
+ * ss_host_disk_scale - convert an hrStorage reading into bytes
+ *
+ * hrStorageSize and hrStorageUsed are Integer32, so a large volume reports a
+ * negative value that must be unwrapped before scaling by the allocation unit.
+ *
+ * @param string $snmp_data The raw SNMP reading
+ * @param string $sau       The allocation unit digits, or '' when unknown
+ *
+ * @return mixed The size in bytes, the raw reading without a unit, or 'U'
+ */
+function ss_host_disk_scale(string $snmp_data, string $sau) : mixed {
+	if (!is_numeric($snmp_data)) {
+		return 'U';
+	}
+
+	if ($sau === '') {
+		return ($snmp_data < 0) ? 'U' : $snmp_data;
+	}
+
+	if ($snmp_data < 0) {
+		return ($snmp_data + 4294967296) * (int) $sau;
+	}
+
+	return $snmp_data * (int) $sau;
 }
 
 function ss_host_disk_reindex(array $arr) : array {

@@ -24,12 +24,45 @@
 
 $guest_account = true;
 require('./include/auth.php');
+require_once(CACTI_PATH_LIBRARY . '/user_setting_validation.php');
+
+use Cacti\Auth\BasicAuthLoginProvider;
+use Cacti\Auth\CredentialLoginProviderInterface;
+use Cacti\Auth\FreshAuthentication;
+use Cacti\Auth\LocalAuthLoginProvider;
+use Cacti\Auth\LoginProviderFactory;
+use Cacti\Auth\LoginProviderInterface;
+use Cacti\Auth\OpenIdLoginProvider;
+use Cacti\Auth\SamlLoginProvider;
 
 // set default action
 set_default_action();
 
+if (grv('action') === 'confirm_mfa_identity') {
+	auth_profile_require_post();
+	auth_profile_deny_guest_write();
+	auth_profile_confirm_mfa_identity();
+	exit;
+}
+
+if (in_array(grv('action'), ['enable_2fa', 'disable_2fa', 'verify_2fa'], true)
+	&& !FreshAuthentication::isFresh((int) $_SESSION[SESS_USER_ID])) {
+	auth_profile_require_post();
+	auth_profile_deny_guest_write();
+	http_response_code(403);
+	print json_encode(['status' => 403, 'text' => __('Confirm your identity in the 2FA settings tab.')]);
+	exit;
+}
+
+// These actions revoke sessions or delete stored settings, so they must
+// arrive by POST with a CSRF token.
+if (in_array(grv('action'), ['logout_everywhere', 'clear_user_settings', 'reset_default'], true)) {
+	csrf_require_post();
+}
+
 switch (grv('action')) {
 	case 'save':
+		auth_profile_require_post();
 		form_save();
 
 		break;
@@ -44,17 +77,22 @@ switch (grv('action')) {
 	case 'reset_default':
 		$name  = gnrv('name');
 
-		api_auth_clear_user_setting($name);
+		if (is_string($name) && $name !== '') {
+			api_auth_clear_user_setting($name);
+		}
 
 		break;
 	case 'update_data':
+		auth_profile_require_post();
 		$name  = gnrv('name');
 		$value = gnrv('value');
 
 		$current_tab = gnrv('tab');
 
 		if ($current_tab == 'general') {
-			api_auth_update_user_setting($name, $value);
+			if (is_string($name) && is_string($value)) {
+				api_auth_update_user_setting($name, $value);
+			}
 		} else {
 			api_plugin_hook_function('auth_profile_update_data', $current_tab);
 		}
@@ -62,18 +100,21 @@ switch (grv('action')) {
 		break;
 	case 'disable_2fa':
 		auth_profile_require_post();
+		auth_profile_deny_guest_write();
 		print disable_2fa($_SESSION[SESS_USER_ID]);
 
 		exit;
 
 	case 'enable_2fa':
 		auth_profile_require_post();
+		auth_profile_deny_guest_write();
 		print enable_2fa($_SESSION[SESS_USER_ID]);
 
 		exit;
 
 	case 'verify_2fa':
 		auth_profile_require_post();
+		auth_profile_deny_guest_write();
 		print verify_2fa($_SESSION[SESS_USER_ID], substr('000000' . gnrv('code'), -6));
 
 		exit;
@@ -151,8 +192,25 @@ function auth_profile_require_post() : void {
 	}
 }
 
+function auth_profile_deny_guest_write() : void {
+	$user = $_SESSION[SESS_USER_ID] ?? 0;
+
+	if (empty($user) || cacti_user_is_guest_account($user, get_guest_account())) {
+		http_response_code(403);
+		print json_encode(['status' => 403, 'text' => __('Permission Denied')]);
+
+		exit;
+	}
+}
+
 function api_auth_logout_everywhere() : void {
-	$user = $_SESSION[SESS_USER_ID];
+	$user = $_SESSION[SESS_USER_ID] ?? 0;
+
+	if (cacti_user_is_guest_account($user, get_guest_account())) {
+		http_response_code(403);
+
+		return;
+	}
 
 	if (!empty($user)) {
 		db_execute_prepared('DELETE FROM user_auth_cache
@@ -172,7 +230,13 @@ function api_auth_logout_everywhere() : void {
 }
 
 function api_auth_clear_user_settings() : void {
-	$user = $_SESSION[SESS_USER_ID];
+	$user = $_SESSION[SESS_USER_ID] ?? 0;
+
+	if (cacti_user_is_guest_account($user, get_guest_account()) || !is_view_allowed('graph_settings')) {
+		http_response_code(403);
+
+		return;
+	}
 
 	if (!empty($user)) {
 		if (isrv('tab') && gnrv('tab') == 'general') {
@@ -193,7 +257,13 @@ function api_auth_clear_user_settings() : void {
 function api_auth_clear_user_setting(string $name) : void {
 	global $settings_user;
 
-	$user = $_SESSION[SESS_USER_ID];
+	$user = $_SESSION[SESS_USER_ID] ?? 0;
+
+	if (cacti_user_is_guest_account($user, get_guest_account()) || !is_view_allowed('graph_settings')) {
+		http_response_code(403);
+
+		return;
+	}
 
 	if (read_config_option('client_timezone_support') == '0') {
 		unset($settings_user['client_timezone_support']);
@@ -207,7 +277,7 @@ function api_auth_clear_user_setting(string $name) : void {
 				[$user, $name]
 			);
 
-			foreach ($settings_user as $tab => $settings) {
+			foreach ($settings_user as $settings) {
 				if (isset($settings[$name])) {
 					if (isset($settings[$name]['default'])) {
 						db_execute_prepared('INSERT INTO settings_user
@@ -234,7 +304,13 @@ function api_auth_clear_user_setting(string $name) : void {
 function api_auth_update_user_setting(string $name, string $value) : void {
 	global $settings_user;
 
-	$user = $_SESSION[SESS_USER_ID];
+	$user = $_SESSION[SESS_USER_ID] ?? 0;
+
+	if (cacti_user_is_guest_account($user, get_guest_account())) {
+		http_response_code(403);
+
+		return;
+	}
 
 	if (!empty($user)) {
 		if ($name == 'full_name' || $name == 'email_address') {
@@ -244,12 +320,26 @@ function api_auth_update_user_setting(string $name, string $value) : void {
 				[$value, $user]
 			);
 		} else {
-			foreach ($settings_user as $tab => $settings) {
+			if (!is_view_allowed('graph_settings')) {
+				http_response_code(403);
+
+				return;
+			}
+
+			foreach ($settings_user as $settings) {
 				if (isset($settings[$name])) {
+					$validated_value = cacti_validate_user_setting_value($name, $value, $settings[$name]);
+
+					if ($validated_value === false) {
+						http_response_code(400);
+
+						return;
+					}
+
 					db_execute_prepared('REPLACE INTO settings_user
 						(name, value, user_id)
 						VALUES (?, ?, ?)',
-						[$name, $value, $user]
+						[$name, $validated_value, $user]
 					);
 
 					kill_session_var(OPTIONS_USER);
@@ -265,6 +355,8 @@ function api_auth_update_user_setting(string $name, string $value) : void {
 
 function form_save() : void {
 	global $errors, $settings_user;
+
+	auth_profile_deny_guest_write();
 
 	// Save the users profile information
 	if (isrv('full_name') && isrv('email_address') && isset($_SESSION[SESS_USER_ID])) {
@@ -291,7 +383,7 @@ function form_save() : void {
 	}
 
 	// Save the users graph settings if they have permission
-	if (is_view_allowed('graph_settings') == true && $currentTab == 'general') {
+	if (is_view_allowed('graph_settings') == true && $currentTab === 'general') {
 		save_user_settings($_SESSION[SESS_USER_ID]);
 	} elseif ($currentTab !== '') {
 		api_plugin_hook('auth_profile_save');
@@ -328,7 +420,7 @@ function settings() : bool {
 
 	$referer = validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'graph_view.php');
 
-	if (strpos($referer, 'auth_profile.php') === false) {
+	if (!str_contains($referer, 'auth_profile.php')) {
 		$timespan_sel_pos = strpos($referer, '&predefined_timespan');
 
 		if ($timespan_sel_pos !== false) {
@@ -364,7 +456,7 @@ function settings() : bool {
 	}
 
 	if (is_view_allowed('show_preview')) {
-		$graph_views[2] = __('Preview View');
+		$graph_views[3] = __('Preview View');
 	}
 
 	if (isset($graph_views) && cacti_sizeof($graph_views)) {
@@ -523,6 +615,105 @@ function settings() : bool {
 	return true;
 }
 
+/**
+ * Return the sign-in provider for an account's realm.
+ *
+ * Local (0) and Web Basic Authentication (2) accounts have no login_providers
+ * row, so they are built here the way auth_login.php builds them.
+ *
+ * @param int $realm The account's realm.
+ *
+ * @return LoginProviderInterface|null The provider, or null when the realm has none.
+ */
+function auth_profile_login_provider(int $realm) : ?LoginProviderInterface {
+	return match ($realm) {
+		0       => new LocalAuthLoginProvider(),
+		2       => new BasicAuthLoginProvider(),
+		default => LoginProviderFactory::fromRealm($realm),
+	};
+}
+
+/** Resolve a challenge from the signed-in account's registered realm. */
+function auth_profile_confirm_mfa_identity() : void {
+	if (filter_has_var(INPUT_POST, 'cancel_confirmation')) {
+		unset($_SESSION['sess_mfa_challenge']);
+		cacti_redirect(CACTI_PATH_URL . 'graph_view.php');
+	}
+
+	$user = db_fetch_row_prepared('SELECT id, username, realm, enabled, locked, tfa_enabled, tfa_secret FROM user_auth WHERE id = ?', [$_SESSION[SESS_USER_ID]]);
+
+	if (!is_array($user) || !$user || $user['enabled'] !== 'on' || $user['locked'] === 'on') {
+		http_response_code(403);
+
+		return;
+	}
+
+	$user_id  = (int) $user['id'];
+	$realm    = (int) $user['realm'];
+	$provider = auth_profile_login_provider($realm);
+
+	if ($provider instanceof OpenIdLoginProvider || $provider instanceof SamlLoginProvider) {
+		$provider->challenge(FreshAuthentication::begin($user_id, $realm));
+	}
+
+	if ($provider instanceof BasicAuthLoginProvider && $provider->isEnabled()) {
+		// the same sanitized form include/auth.php uses to find the realm 2 account
+		$server_user = get_basic_auth_username();
+		$tfa_secret  = $user['tfa_enabled'] === 'on' ? (string) $user['tfa_secret'] : '';
+		$code        = filter_input(INPUT_POST, 'confirmation_code', FILTER_UNSAFE_RAW, FILTER_REQUIRE_SCALAR);
+		$code        = is_string($code) ? trim($code) : '';
+
+		auth_checkclear_lockout($user['username'], $realm);
+
+		// Only a submitted authenticator code is a guess; the server-authenticated
+		// name alone is not, so it is neither counted nor refused.
+		$guess = $tfa_secret !== '' && $code !== '';
+
+		if (!auth_process_lockout_check($user['username'], $realm)
+			&& !($guess && auth_throttle_attempt('confirm', $user['username'], auth_realm_token($realm), userId: $user_id) !== null)) {
+			if (FreshAuthentication::confirmServerAuthenticated($user_id, $user['username'],
+				$server_user === false ? false : sanitize_search_string($server_user), $tfa_secret, $code)) {
+				if ($guess) {
+					auth_throttle_clear('confirm', $user['username'], auth_realm_token($realm), userId: $user_id);
+				}
+
+				cacti_redirect(CACTI_PATH_URL . 'auth_profile.php', ['tab' => '2fa']);
+			}
+
+			// a wrong authenticator code counts toward the account lockout, like a wrong password
+			if ($tfa_secret !== '' && $code !== '') {
+				auth_process_lockout($user['username'], $realm);
+			}
+		}
+	}
+
+	$password = filter_input(INPUT_POST, 'confirmation_password', FILTER_UNSAFE_RAW, FILTER_REQUIRE_SCALAR);
+
+	if ($provider instanceof CredentialLoginProviderInterface && is_string($password) && $password !== '') {
+		auth_checkclear_lockout($user['username'], $realm);
+
+		// Sign-in Throttling counts each confirmation before the password is checked.
+		if (!auth_process_lockout_check($user['username'], $realm)
+			&& auth_throttle_attempt('confirm', $user['username'], auth_realm_token($realm), userId: $user_id) === null) {
+			$result = $provider->authenticate($user['username'], $password);
+
+			if ($result->success && $result->username === $user['username']) {
+				auth_throttle_clear('confirm', $user['username'], auth_realm_token($realm), userId: $user_id);
+				FreshAuthentication::record($user_id, time());
+				cacti_redirect(CACTI_PATH_URL . 'auth_profile.php', ['tab' => '2fa']);
+			}
+
+			if ($result->isCredentialFailure && $realm !== 0) {
+				auth_process_lockout($user['username'], $realm);
+			}
+		}
+	}
+
+	http_response_code(403);
+	print __esc('Unable to confirm your identity.');
+	print ' <a href="auth_profile.php?tab=2fa">' . __esc('Try Again') . '</a>';
+}
+
 function settings_2fa() : bool {
 	global $tabs_graphs, $settings_user, $current_user, $graph_views, $current_user;
 
@@ -543,10 +734,39 @@ function settings_2fa() : bool {
 				$referer = substr($referer, 0, $timespan_sel_pos);
 			}
 
-			$_SESSION['profile_referer'] = $referer;
+			$_SESSION['profile_referer'] = validate_redirect_url($referer, 'graph_view.php');
+		} elseif (!isset($_SESSION['profile_referer'])) {
+			$_SESSION['profile_referer'] = 'graph_view.php';
 		}
 	} elseif (!isset($_SESSION['profile_referer'])) {
 		$_SESSION['profile_referer'] = 'graph_view.php';
+	}
+
+	if (!FreshAuthentication::isFresh((int) $_SESSION[SESS_USER_ID])) {
+		$realm    = (int) db_fetch_cell_prepared('SELECT realm FROM user_auth WHERE id = ?', [$_SESSION[SESS_USER_ID]]);
+		$provider = auth_profile_login_provider($realm);
+
+		if (!$provider instanceof CredentialLoginProviderInterface && !$provider instanceof OpenIdLoginProvider
+			&& !$provider instanceof SamlLoginProvider && !($provider instanceof BasicAuthLoginProvider && $provider->isEnabled())) {
+			print '<p>' . __esc('Your sign-in provider cannot confirm a recent authentication for changes to 2FA settings.') . '</p>';
+
+			return false;
+		}
+
+		form_start('auth_profile.php', 'mfa_identity');
+		form_hidden_box('action', 'confirm_mfa_identity', '');
+		print '<p>' . __esc('Confirm your identity to change your 2FA settings.') . '</p>';
+
+		if ($provider instanceof CredentialLoginProviderInterface) {
+			print '<label>' . __esc('Password') . ' <input type="password" name="confirmation_password" autocomplete="current-password" required></label> ';
+		} elseif ($provider instanceof BasicAuthLoginProvider && db_fetch_cell_prepared('SELECT tfa_enabled FROM user_auth WHERE id = ?', [$_SESSION[SESS_USER_ID]]) === 'on') {
+			print '<label>' . __esc('Authenticator Code') . ' <input type="text" name="confirmation_code" inputmode="numeric" autocomplete="one-time-code" required></label> ';
+		}
+		print '<button type="submit">' . __esc('Confirm') . '</button> ';
+		print '<button type="submit" name="cancel_confirmation" value="1" formnovalidate>' . __esc('Cancel') . '</button>';
+		form_end(false);
+
+		return true;
 	}
 
 	form_start('auth_profile.php', 'chk');
@@ -629,9 +849,9 @@ function settings_2fa() : bool {
 	?>
 	<script type='text/javascript'>
 		var tfa_enabled = <?php print $current_user['tfa_enabled'] != '' ? 'true' : 'false'; ?>;
-		var tfa_text = '<?php print $current_user['tfa_enabled']   != '' ? __('Enabled') : __('Disabled'); ?>';
+		var tfa_text = <?php print cacti_js_encode($current_user['tfa_enabled'] != '' ? __('Enabled') : __('Disabled')); ?>;
 		var tfa_verified = false;
-		var tfa_enabling = '<?php print __('Enabling...'); ?>';
+		var tfa_enabling = <?php print cacti_js_encode(__('Enabling...')); ?>;
 
 		function set2FAText(text, id, cls) {
 			if (id === undefined) {
@@ -642,6 +862,12 @@ function settings_2fa() : bool {
 				cls = ' class=\'' + cls + '\'';
 			}
 			$('#' + id).html('<div id=\'' + id + '\'' + cls + '>' + text + '</div>');
+		}
+
+		function reloadMfaSettings(xhr) {
+			if (xhr.status === 403) {
+				window.location.assign('auth_profile.php?tab=2fa');
+			}
 		}
 
 		$(function() {
@@ -667,16 +893,16 @@ function settings_2fa() : bool {
 							} else {
 								set2FAText(data.status + ' - ' + data.text);
 							}
-						}, 'json');
+						}, 'json').fail(reloadMfaSettings);
 					} else {
 						$('#tfa_enabled').prop('disabled', false);
 					}
 				} else {
 					$.post('auth_profile.php?action=disable_2fa', {__csrf_magic: csrfMagicToken}, function(data) {
 						$('#tfa_enabled').prop('disabled', false);
-						set2FAText('<?php print __('Disabled') ?>');
+						set2FAText(<?php print cacti_js_encode(__('Disabled')); ?>);
 						$('#row_tfa_token,#row_tfa_verify').hide();
-					}, 'json');
+					}, 'json').fail(reloadMfaSettings);
 				}
 			});
 			$('#tfa_verify').click(function(e) {
@@ -691,7 +917,7 @@ function settings_2fa() : bool {
 						data.text = '';
 					}
 					set2FAText(data.text, 'tfa_error', 'textError');
-				}, 'json');
+				}, 'json').fail(reloadMfaSettings);
 			});
 		});
 	</script>
@@ -705,11 +931,11 @@ function settings_2fa() : bool {
 function settings_javascript() : void {
 	?>
 	<script type='text/javascript'>
-		var themeFonts = <?php print read_config_option('font_method'); ?>;
+		var themeFonts = <?php print (int) read_config_option('font_method'); ?>;
 		var currentTab = <?php print json_encode((string) grv('tab')); ?>;
-		var currentTheme = '<?php print get_selected_theme(); ?>';
-		var currentLang = '<?php print read_config_option('user_language'); ?>';
-		var authMethod = '<?php print read_config_option('auth_method'); ?>';
+		var currentTheme = <?php print cacti_js_encode((string) get_selected_theme()); ?>;
+		var currentLang = <?php print cacti_js_encode((string) read_config_option('user_language')); ?>;
+		var authMethod = <?php print cacti_js_encode((string) read_config_option('auth_method')); ?>;
 
 		function clearUserSettings() {
 			$('#clear_settings').blur();
@@ -743,9 +969,11 @@ function settings_javascript() : void {
 			$('#cleared').dialog('open');
 		}
 
-		function logoutEverywhere() {
+		function logoutEverywhere(fields = {}) {
 			$('#logout_everywhere').blur();
-			$.get('auth_profile.php?action=logout_everywhere', function(data) {
+			var request = cactiPreparePostRequest('auth_profile.php', Object.assign({action: 'logout_everywhere'}, fields));
+
+			$.post(request.url, request.data, function(data) {
 				$('body').append('<div style="display:none;" id="cleared" title="<?php print __esc('User Sessions Cleared'); ?>"><p><?php print __('All your login sessions have been cleared.'); ?></p></div>');
 
 				$('#cleared').dialog({
@@ -815,7 +1043,7 @@ function settings_javascript() : void {
 						function() {
 							var id = $(this).find('select, input[type!="button"]').attr('id');
 
-							$('<a class="resetHover" data-id="' + id + '" style="padding-left:10px" href="#"><?php print __('Reset'); ?></a>').appendTo($(this));
+							$('<a class="resetHover" style="padding-left:10px" href="#"></a>').attr('data-id', id).text(<?php print cacti_js_encode(__('Reset')); ?>).appendTo($(this));
 							$('.resetHover').on('click', function(event) {
 								event.preventDefault();
 

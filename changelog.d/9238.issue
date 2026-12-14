@@ -1,0 +1,1 @@
+Create Aggregate Graph posts the graph type, totaling and order choices instead of failing with a TypeError

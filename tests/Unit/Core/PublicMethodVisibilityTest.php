@@ -52,8 +52,8 @@ foreach ($baseline as $name => $contract) {
 	$cases[$name] = [$name, $contract];
 }
 
-test('the public method retains its complete Cacti develop call contract', function (string $name, array $expected) {
+test('the public method retains its complete Cacti develop call contract', function (string $name, array $expected): void {
 	$actual = cacti_test_public_method_contracts();
-	expect($actual)->toHaveCount(46);
+	expect($actual)->toHaveCount(47);
 	expect($actual[$name])->toBe($expected);
 })->with($cases);

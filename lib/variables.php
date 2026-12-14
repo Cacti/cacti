@@ -27,8 +27,6 @@
  * that match a given data template
  *
  * @param int $data_template_id The ID of the data template to match
- *
- * @return void
  */
 function update_data_source_title_cache_from_template(int $data_template_id) : void {
 	$data = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' local_data_id
@@ -50,8 +48,6 @@ function update_data_source_title_cache_from_template(int $data_template_id) : v
  *
  * @param int    $snmp_query_id The ID of the data query to match
  * @param string $snmp_index    The index within the data query to match
- *
- * @return void
  */
 function update_data_source_title_cache_from_query(int $snmp_query_id, string $snmp_index) : void {
 	$data = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' id
@@ -74,8 +70,6 @@ function update_data_source_title_cache_from_query(int $snmp_query_id, string $s
  * @param int   $host_id  The ID of the host to match
  * @param int   $query_id The ID of the snmp query
  * @param array $ids      An array of local data ids
- *
- * @return void
  */
 function update_data_source_title_cache_from_host(int $host_id, int $query_id = 0, array $ids = []) : void {
 	if ($query_id > 0 && !cacti_sizeof($ids)) {
@@ -89,8 +83,8 @@ function update_data_source_title_cache_from_host(int $host_id, int $query_id = 
 			FROM data_local
 			WHERE host_id = ?
 			AND snmp_query_id = ?
-			AND id IN (?)',
-			[$host_id, $query_id, implode(',', $ids)]);
+			AND id IN (' . implode(',', array_fill(0, cacti_sizeof($ids), '?')) . ')',
+			array_merge([$host_id, $query_id], array_values($ids)));
 	} else {
 		$data = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' id
 			FROM data_local
@@ -108,11 +102,11 @@ function update_data_source_title_cache_from_host(int $host_id, int $query_id = 
 /**
  * update_data_source_title_cache - updates the title cache for a single data source
  *
- * @param int $local_data_id The ID of the data source to update the title cache for
- *
- * @return void
+ * @param int  $local_data_id The ID of the data source to update the title cache for
+ * @param bool $notify        Whether to notify plugins after updating the title. Graph
+ *                            creation defers the notification until its transaction commits.
  */
-function update_data_source_title_cache(int $local_data_id) : void {
+function update_data_source_title_cache(int $local_data_id, bool $notify = true) : void {
 	$old_title = db_fetch_cell_prepared('SELECT name_cache
 		FROM data_template_data
 		WHERE local_data_id = ?',
@@ -127,7 +121,9 @@ function update_data_source_title_cache(int $local_data_id) : void {
 				WHERE local_data_id = ?',
 				[$data_source, $local_data_id]);
 
-			api_plugin_hook_function('update_data_source_title_cache', $local_data_id);
+			if ($notify) {
+				api_plugin_hook_function('update_data_source_title_cache', $local_data_id);
+			}
 		}
 	} else {
 		db_execute_prepared('UPDATE data_template_data
@@ -135,7 +131,9 @@ function update_data_source_title_cache(int $local_data_id) : void {
 			WHERE local_data_id = ?',
 			[$data_source, $local_data_id]);
 
-		api_plugin_hook_function('update_data_source_title_cache', $local_data_id);
+		if ($notify) {
+			api_plugin_hook_function('update_data_source_title_cache', $local_data_id);
+		}
 	}
 }
 
@@ -144,8 +142,6 @@ function update_data_source_title_cache(int $local_data_id) : void {
  * that match a given graph template
  *
  * @param int $graph_template_id The ID of the graph template to match
- *
- * @return void
  */
 function update_graph_title_cache_from_template(int $graph_template_id) : void {
 	$graphs = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' local_graph_id
@@ -167,8 +163,6 @@ function update_graph_title_cache_from_template(int $graph_template_id) : void {
  *
  * @param int    $snmp_query_id The ID of the data query to match
  * @param string $snmp_index    The index within the data query to match
- *
- * @return void
  */
 function update_graph_title_cache_from_query(int $snmp_query_id, string $snmp_index) : void {
 	$graphs = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' id
@@ -191,8 +185,6 @@ function update_graph_title_cache_from_query(int $snmp_query_id, string $snmp_in
  * @param int   $host_id  The ID of the host to match
  * @param int   $query_id The ID of the data query to match
  * @param array $ids      An array of local_data_ids
- *
- * @return void
  */
 function update_graph_title_cache_from_host(int $host_id, int $query_id = 0, array $ids = []) : void {
 	if ($query_id > 0 && !cacti_sizeof($ids)) {
@@ -210,8 +202,8 @@ function update_graph_title_cache_from_host(int $host_id, int $query_id = 0, arr
 			ON gti.task_item_id = dtr.id
 			WHERE host_id = ?
 			AND snmp_query_id = ?
-			AND dtr.local_data_id IN(?)',
-			[$host_id, $query_id, implode(',', $ids)]);
+			AND dtr.local_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($ids), '?')) . ')',
+			array_merge([$host_id, $query_id], array_values($ids)));
 	} else {
 		$graphs = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' id
 			FROM graph_local
@@ -230,8 +222,6 @@ function update_graph_title_cache_from_host(int $host_id, int $query_id = 0, arr
  * update_graph_title_cache - updates the title cache for a single graph
  *
  * @param int $local_graph_id The ID of the graph to update the title cache for
- *
- * @return void
  */
 function update_graph_title_cache(int $local_graph_id) : void {
 	$old_title = db_fetch_cell_prepared('SELECT title_cache
@@ -273,6 +263,30 @@ function null_out_substitutions(string $string) : string {
 }
 
 /**
+ * strip_credential_variables - removes the device credential variables from
+ * text that people see, such as graph and data source titles and graph
+ * legends.  Data input methods still receive these values through
+ * substitute_host_data().
+ *
+ * @param string $text The text before variable substitution
+ *
+ * @return string The text without the credential variables
+ */
+function strip_credential_variables(string $text) : string {
+	$pattern = '/\\|host_snmp_(?:community|username|password|priv_passphrase|context|engine_id)\\|/i';
+
+	/* Strip to a fixed point: deleting one token can leave its neighbours
+	 * adjacent and so form a fresh token, which a single pass would miss and
+	 * the later variable substitution would then expand. */
+	do {
+		$prev = $text;
+		$text = preg_replace($pattern, '', $text) ?? '';
+	} while ($text !== $prev);
+
+	return $text;
+}
+
+/**
  * expand_title - takes a string and substitutes all data query variables contained
  * in it or cleans them out if no data query is in use.
  *
@@ -284,6 +298,8 @@ function null_out_substitutions(string $string) : string {
  * @return string The original string with all of the variable substitutions made
  */
 function expand_title(int $host_id, int $snmp_query_id, string $snmp_index, string $title) : string {
+	$title = strip_credential_variables($title);
+
 	if ((strstr($title, '|')) && (!empty($host_id))) {
 		if (($snmp_query_id != '0') && ($snmp_index != '')) {
 			$max_chars = intval(read_config_option('max_data_query_field_length'));
@@ -321,9 +337,8 @@ function expand_title(int $host_id, int $snmp_query_id, string $snmp_index, stri
  */
 function substitute_script_query_path(string $path) : string {
 	$path = clean_up_path(str_replace('|path_cacti|', CACTI_PATH_BASE, $path));
-	$path = clean_up_path(str_replace('|path_php_binary|', (string) read_config_option('path_php_binary'), $path));
 
-	return $path;
+	return clean_up_path(str_replace('|path_php_binary|', (string) read_config_option('path_php_binary'), $path));
 }
 
 /**
@@ -427,7 +442,12 @@ function substitute_host_data(string $string, string $l_escape_string, string $r
 		$search[]  = $l_escape_string . 'host_external_id' . $r_escape_string;
 		$replace[] = $host['external_id'];
 
-		$string = str_replace($search, $replace, $string);
+		/* Substitute in a single pass: a device field such as the description,
+		 * notes, location or site name is attacker-influenced and may itself
+		 * contain a |host_snmp_*| token.  Sequential str_replace() would expand
+		 * that injected token on a later pass and leak the credential, so the
+		 * substituted values must never be scanned again. */
+		$string = strtr($string, array_combine($search, $replace));
 
 		$temp = api_plugin_hook_function(
 			'substitute_host_data',

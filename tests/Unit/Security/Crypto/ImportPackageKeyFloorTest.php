@@ -257,13 +257,14 @@ test('import_validate_public_key checks the floor before it trusts or stores a k
 	$body   = substr($src, $start, $end - $start);
 	$floor  = strpos($body, 'import_public_key_meets_minimum($info[\'pubkey\'])');
 	$lookup = strpos($body, 'FROM package_public_keys');
-	$legacy = strpos($body, '$public_key1 == $info[\'pubkey\']');
+	$builtin = strpos($body, 'is_cacti_public_key($info[\'pubkey\'])');
 	$insert = strpos($body, 'INSERT IGNORE INTO package_public_keys');
 
-	// The legacy key comparison is only safe because the floor runs first.
+	// The built in key is trusted only after the floor has run.
 	expect($floor)->not->toBeFalse();
+	expect($builtin)->not->toBeFalse();
 	expect($floor)->toBeLessThan($lookup);
-	expect($floor)->toBeLessThan($legacy);
+	expect($floor)->toBeLessThan($builtin);
 	expect($floor)->toBeLessThan($insert);
 });
 

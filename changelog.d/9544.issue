@@ -1,0 +1,1 @@
+Show each database's grants in cli/show_perms.php and HTML-escape permission names on the support page

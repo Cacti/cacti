@@ -38,10 +38,60 @@ function cacti_effective_log_level() : mixed {
 	$level = get_selective_log_level();
 
 	if ($level == -1) {
-		$level = read_config_option('log_verbosity');
+		if (defined('POLLER_LOG_LEVEL') && POLLER_LOG_LEVEL != -1) { // @phpstan-ignore-line
+			$level = POLLER_LOG_LEVEL;
+		} else {
+			$level = read_config_option('log_verbosity');
+		}
 	}
 
 	return $level;
+}
+
+/**
+ * Returns whether a Script Server debug line reaches cacti_log().
+ *
+ * @return bool True when the logger accepts the line
+ */
+function script_server_debug_logging_enabled() : bool {
+	$poller_level = -1;
+
+	if (defined('POLLER_LOG_LEVEL') && POLLER_LOG_LEVEL != -1) { // @phpstan-ignore-line
+		$poller_level = POLLER_LOG_LEVEL;
+	}
+
+	return script_server_log_level_enabled(
+		POLLER_VERBOSITY_DEBUG,
+		$poller_level,
+		get_selective_log_level(),
+		read_config_option('log_verbosity')
+	);
+}
+
+/**
+ * Apply cacti_log() level precedence without constructing a log message.
+ *
+ * @param mixed $level           Requested message level
+ * @param mixed $poller_level    Remote poller override, or -1
+ * @param mixed $selective_level Selective debug override, or -1
+ * @param mixed $verbosity       Global log verbosity
+ *
+ * @return bool True when the logger accepts the message
+ */
+function script_server_log_level_enabled(mixed $level, mixed $poller_level, mixed $selective_level, mixed $verbosity) : bool {
+	if ($selective_level != -1) {
+		return true;
+	}
+
+	if ($poller_level != -1) {
+		$level = $poller_level;
+	}
+
+	if ($verbosity == POLLER_VERBOSITY_DEVDBG) {
+		return $level == POLLER_VERBOSITY_DEVDBG || $level <= POLLER_VERBOSITY_LOW;
+	}
+
+	return $level <= $verbosity;
 }
 
 /**
@@ -51,22 +101,26 @@ function cacti_effective_log_level() : mixed {
  * actually enabled, which keeps the Script Server's hot path cheap on a normal
  * production installation.
  *
- * @param int    $pid             The Script Server process id.
- * @param int    $ctr             The request counter.
- * @param string $include_file    The script file named by the request.
- * @param string $function        The function named by the request.
- * @param array  $parameter_array The parsed function parameters.
- *
- * @return void
+ * @param int       $pid             The Script Server process id.
+ * @param int       $ctr             The request counter.
+ * @param string    $include_file    The script file named by the request.
+ * @param string    $function        The function named by the request.
+ * @param array     $parameter_array The parsed function parameters.
+ * @param bool|null $enabled         A logging decision already made for this request.
  */
-function script_server_log_request(int $pid, int $ctr, string $include_file, string $function, array $parameter_array) : void {
-	if (cacti_effective_log_level() != POLLER_VERBOSITY_DEBUG) {
+function script_server_log_request(int $pid, int $ctr, string $include_file, string $function, array $parameter_array, ?bool $enabled = null) : void {
+	if (!($enabled ?? script_server_debug_logging_enabled())) {
 		return;
 	}
 
-	cacti_log("DEBUG: PID[$pid] CTR[$ctr] INC: '" . basename($include_file) .
-		"' FUNC: '$function' PARMS: '" . implode('\', \'', script_server_redact_params($parameter_array)) .
-		"'", false, 'PHPSVR');
+	// mask the configured device credentials, then the SNMP auth fields
+	$parameter_array = script_server_redact_args(script_server_redact_params($parameter_array));
+	$include_file    = script_server_log_token(basename($include_file));
+	$function        = script_server_log_token($function);
+
+	cacti_log("DEBUG: PID[$pid] CTR[$ctr] INC: '" . $include_file .
+		"' FUNC: '$function' PARMS: '" . implode('\', \'', $parameter_array) .
+		"'", false, 'PHPSVR', POLLER_VERBOSITY_DEBUG);
 }
 
 /**
@@ -110,7 +164,7 @@ function script_server_redact_params(array $params, ?array $secrets = null) : ar
 
 		if (isset($secrets[$param])) {
 			$params[$index] = '********';
-		} elseif (strpos($param, ':') !== false) {
+		} elseif (str_contains($param, ':')) {
 			$fields = explode(':', $param);
 
 			foreach ($fields as $findex => $field) {
@@ -132,18 +186,356 @@ function script_server_redact_params(array $params, ?array $secrets = null) : ar
  * As with script_server_log_request(), the debug string is only assembled when
  * DEBUG logging is actually enabled.
  *
- * @param int    $pid    The Script Server process id.
- * @param int    $ctr    The request counter.
- * @param string $result The function result returned to the poller.
+ * The result is whatever the script function returned, so it may be null or
+ * an array; it is only converted to a string once debug logging is known to
+ * be on, so a non-string result can never fail the request.
  *
- * @return void
+ * @param int       $pid     The Script Server process id.
+ * @param int       $ctr     The request counter.
+ * @param mixed     $result  The function result returned to the poller.
+ * @param bool|null $enabled A logging decision already made for this request.
  */
-function script_server_log_response(int $pid, int $ctr, string $result) : void {
-	if (cacti_effective_log_level() != POLLER_VERBOSITY_DEBUG) {
+function script_server_log_response(int $pid, int $ctr, mixed $result, ?bool $enabled = null) : void {
+	if (!($enabled ?? script_server_debug_logging_enabled())) {
 		return;
 	}
 
-	cacti_log("DEBUG: PID[$pid] CTR[$ctr] RESPONSE:'$result'", false, 'PHPSVR');
+	if ($result === null) {
+		$result = '';
+	} elseif (!is_scalar($result)) {
+		$encoded = json_encode($result, JSON_PARTIAL_OUTPUT_ON_ERROR);
+		$result  = ($encoded !== false ? $encoded : print_r($result, true));
+	}
+
+	cacti_log("DEBUG: PID[$pid] CTR[$ctr] RESPONSE:'$result'", false, 'PHPSVR', POLLER_VERBOSITY_DEBUG);
+}
+
+/**
+ * Resolve the per-request Script Server deadline.
+ *
+ * @param float $timeout Explicit timeout, or zero to use script_timeout
+ *
+ * @return float Timeout in seconds
+ */
+function script_server_timeout(float $timeout = 0.0) : float {
+	if (is_finite($timeout) && $timeout > 0) {
+		return $timeout;
+	}
+
+	$timeout = (float) read_config_option('script_timeout');
+
+	return is_finite($timeout) && $timeout > 0 ? $timeout : 25.0;
+}
+
+/**
+ * Terminate a Script Server, escalating when it does not stop promptly.
+ *
+ * @param mixed $process Script Server process
+ *
+ * @return void
+ */
+function script_server_terminate(mixed $process) : void {
+	if (!is_resource($process)) {
+		return;
+	}
+
+	@proc_terminate($process);
+	$deadline = hrtime(true) + 100000000;
+
+	do {
+		$status = proc_get_status($process);
+
+		if ($status === false || !$status['running']) {
+			return;
+		}
+
+		usleep(10000);
+	} while (hrtime(true) < $deadline);
+
+	// SIGKILL on Unix; an immediate nonzero termination code on Windows.
+	@proc_terminate($process, 9);
+}
+
+/**
+ * Read one response while draining stderr and enforcing a deadline.
+ *
+ * @param array $pipes          Script Server pipes
+ * @param mixed $proc_fd        Script Server process
+ * @param bool  $worker_healthy Set false when the worker must be replaced
+ * @param float $timeout        Deadline in seconds, or zero for script_timeout
+ *
+ * @return string|false A complete response without its line ending
+ */
+function script_server_read_response(array $pipes, mixed $proc_fd, bool &$worker_healthy, float $timeout = 0.0) : string|false {
+	$worker_healthy = true;
+
+	if (!is_resource($proc_fd) || !isset($pipes[1], $pipes[2]) || !is_resource($pipes[1]) || !is_resource($pipes[2])) {
+		$worker_healthy = false;
+
+		return false;
+	}
+
+	stream_set_blocking($pipes[1], false);
+	stream_set_blocking($pipes[2], false);
+
+	$buffer   = '';
+	$deadline = hrtime(true) + (int) (script_server_timeout($timeout) * 1000000000);
+
+	while (true) {
+		$newline = strpos($buffer, "\n");
+
+		if ($newline !== false) {
+			$line     = substr($buffer, 0, $newline);
+			$trailing = substr($buffer, $newline + 1);
+
+			if ($trailing !== '') {
+				$worker_healthy = false;
+				script_server_terminate($proc_fd);
+				cacti_log('WARNING: Script Server returned more than one response line, replacing worker', false, 'POLLER');
+
+				return false;
+			}
+
+			if (str_ends_with($line, "\r")) {
+				$line = substr($line, 0, -1);
+			}
+
+			if ($line === '' || strlen($line) > SCRIPT_SERVER_MAX_RESPONSE_LENGTH || preg_match('/[\x00-\x1F\x7F]/', $line)) {
+				$worker_healthy = false;
+				script_server_terminate($proc_fd);
+				cacti_log('WARNING: Script Server response violated the framing limit, replacing worker', false, 'POLLER');
+
+				return false;
+			}
+
+			return $line;
+		}
+
+		if (strlen($buffer) > SCRIPT_SERVER_MAX_RESPONSE_LENGTH + 1) {
+			$worker_healthy = false;
+			script_server_terminate($proc_fd);
+			cacti_log('WARNING: Script Server response exceeded the framing limit, replacing worker', false, 'POLLER');
+
+			return false;
+		}
+
+		$remaining = $deadline - hrtime(true);
+
+		if ($remaining <= 0) {
+			$worker_healthy = false;
+			script_server_terminate($proc_fd);
+			cacti_log('WARNING: Script Server request timed out, replacing worker', false, 'POLLER');
+
+			return false;
+		}
+
+		$read         = [$pipes[1], $pipes[2]];
+		$write        = null;
+		$except       = null;
+		$seconds      = intdiv($remaining, 1000000000);
+		$microseconds = intdiv($remaining % 1000000000, 1000);
+
+		try {
+			$ready = @stream_select($read, $write, $except, $seconds, $microseconds);
+		} catch (ValueError $e) {
+			$ready = false;
+		}
+
+		if ($ready === false) {
+			// Windows cannot select() anonymous pipes. Both streams remain
+			// non-blocking, so polling here cannot deadlock the worker.
+			$read = [$pipes[1], $pipes[2]];
+			usleep((int) min(10000, max(1, intdiv($remaining, 1000))));
+		} elseif ($ready === 0) {
+			continue;
+		}
+
+		foreach ($read as $stream) {
+			$read_length = ($stream === $pipes[1])
+				? max(1, SCRIPT_SERVER_MAX_RESPONSE_LENGTH + 2 - strlen($buffer))
+				: 8192;
+			$chunk = stream_get_contents($stream, $read_length);
+
+			if ($stream === $pipes[1] && $chunk !== false && $chunk !== '') {
+				$buffer .= $chunk;
+			}
+		}
+
+		$status = proc_get_status($proc_fd);
+
+		if (($status === false || !$status['running']) && feof($pipes[1]) && !str_contains($buffer, "\n")) {
+			$worker_healthy = false;
+			cacti_log('WARNING: Script Server exited before completing a response, replacing worker', false, 'POLLER');
+
+			return false;
+		}
+	}
+}
+
+/**
+ * Select bounded, selectable process streams for the native platform.
+ *
+ * @return array<int, list<string>>
+ */
+function script_server_process_descriptors() : array {
+	// PHP creates selectable socket pairs on Windows. Anonymous pipe handles
+	// cannot be selected there, so a silent worker can otherwise block a read.
+	if (PHP_OS_FAMILY === 'Windows') {
+		return [0 => ['socket'], 1 => ['socket'], 2 => ['socket']];
+	}
+
+	return [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+}
+
+/**
+ * Start a Script Server and validate its framed startup response.
+ *
+ * @param string     $environment     cmd, spine, realtime, or other
+ * @param int|string $poller_id       Data collector or real-time request identifier
+ * @param string     $connection_mode online or offline
+ * @param float      $timeout         Startup deadline, or zero for script_timeout
+ *
+ * @return array{0: mixed, 1: array|false, 2: bool} Process, pipes, and ready state
+ */
+function script_server_open(string $environment, int|string $poller_id, string $connection_mode = 'online', float $timeout = 0.0) : array {
+	if (!function_exists('proc_open')) {
+		return [false, false, false];
+	}
+
+	$descriptors = script_server_process_descriptors();
+	$command     = [
+		poller_php_binary(read_config_option('path_php_binary')),
+		'-q',
+		CACTI_PATH_BASE . '/script_server.php',
+		'--environ=' . $environment,
+		'--poller=' . $poller_id,
+		'--mode=' . $connection_mode
+	];
+	$process = @proc_open($command, $descriptors, $pipes, null, null, ['bypass_shell' => true]);
+
+	if (!is_resource($process)) {
+		return [false, false, false];
+	}
+
+	$healthy = true;
+	$banner  = script_server_read_response($pipes, $process, $healthy, $timeout);
+
+	$expected_banner = 'PHP Script Server has Started - Parent is ' . $environment;
+
+	if (!$healthy || $banner !== $expected_banner) {
+		script_server_close($process, $pipes, false);
+
+		return [false, false, false];
+	}
+
+	return [$process, $pipes, true];
+}
+
+/**
+ * Stop a Script Server and release all process resources.
+ *
+ * @param mixed       $process  Script Server process
+ * @param array|false $pipes    Script Server pipes
+ * @param bool        $graceful Send the protocol shutdown request first
+ *
+ * @param-out false $pipes
+ *
+ * @return void
+ */
+function script_server_close(mixed &$process, array|false &$pipes, bool $graceful = true) : void {
+	$pending  = [];
+	$deadline = 0;
+
+	if (is_array($pipes) && $graceful && isset($pipes[0]) && is_resource($pipes[0])) {
+		$deadline = hrtime(true) + 1000000000;
+		@fwrite($pipes[0], "quit\r\n");
+		@fflush($pipes[0]);
+
+		// A worker that has served work exits on quit without a reply, and an
+		// idle one acknowledges it first, so no reply is awaited: any output is
+		// drained below with the rest of the shutdown output.
+		if (is_resource($process) && isset($pipes[1], $pipes[2]) && is_resource($pipes[1]) && is_resource($pipes[2])) {
+			@stream_set_blocking($pipes[1], false);
+			@stream_set_blocking($pipes[2], false);
+
+			$pending = [1 => $pipes[1], 2 => $pipes[2]];
+		}
+	}
+
+	if (is_resource($process)) {
+		$status = proc_get_status($process);
+
+		// Let database close and shutdown callbacks finish within the
+		// original shutdown budget, draining both streams so final output
+		// cannot deadlock the worker.
+		while ($pending && $status !== false && $status['running'] && hrtime(true) < $deadline) {
+			$read      = $pending;
+			$write     = $except = null;
+			$remaining = max(0, $deadline - hrtime(true));
+
+			try {
+				$ready = @stream_select($read, $write, $except, intdiv($remaining, 1000000000), intdiv($remaining % 1000000000, 1000));
+			} catch (ValueError $e) {
+				$ready = false;
+			}
+
+			if ($ready === false) {
+				// Windows cannot select() anonymous pipes. Both streams are
+				// non-blocking, so polling them here cannot stall shutdown.
+				$read = $pending;
+				usleep((int) min(10000, max(1, intdiv($remaining, 1000))));
+			}
+
+			foreach ($read as $key => $pipe) {
+				@fread($pipe, 8192);
+
+				if (feof($pipe)) {
+					unset($pending[$key]);
+				}
+			}
+			$status = proc_get_status($process);
+		}
+
+		if ($status !== false && $status['running']) {
+			script_server_terminate($process);
+		}
+	}
+
+	if (is_array($pipes)) {
+		foreach ($pipes as $pipe) {
+			if (is_resource($pipe)) {
+				fclose($pipe);
+			}
+		}
+	}
+
+	if (is_resource($process)) {
+		proc_close($process);
+	}
+
+	$process = false;
+	$pipes   = false;
+}
+
+/**
+ * Replace a worker whose response timed out or violated the protocol.
+ *
+ * @param mixed       $process         Script Server process
+ * @param array|false $pipes           Script Server pipes
+ * @param bool        $using_process   Whether the replacement is ready
+ * @param string      $environment     cmd, spine, realtime, or other
+ * @param int|string  $poller_id       Data collector or real-time request identifier
+ * @param string      $connection_mode online or offline
+ * @param float       $timeout         Startup deadline, or zero for script_timeout
+ *
+ * @return bool True when the replacement worker is ready
+ */
+function script_server_replace(mixed &$process, array|false &$pipes, bool &$using_process, string $environment, int|string $poller_id, string $connection_mode = 'online', float $timeout = 0.0) : bool {
+	script_server_close($process, $pipes, false);
+
+	[$process, $pipes, $using_process] = script_server_open($environment, $poller_id, $connection_mode, $timeout);
+
+	return $using_process;
 }
 
 /**
@@ -234,63 +626,128 @@ function exec_poll(string $command, int $timeout = 5, array $item = []) : string
 /**
  * exec_poll_php - sends a command to the php script server and returns the output
  *
- * @param string $command             The command to send to the php script server
- * @param bool   $using_proc_function Whether or not this version of php is making use
- *                                    of the proc_open() and proc_close() functions (php 4.3+)
- * @param array  $pipes               The array of r/w pipes returned from proc_open()
- * @param mixed  $proc_fd             The file descriptor returned from proc_open()
+ * @param string      $command             The command to send to the php script server
+ * @param bool        $using_proc_function Whether or not this version of php is making use
+ *                                         of the proc_open() and proc_close() functions (php 4.3+)
+ * @param array|false $pipes               The array of r/w pipes returned from proc_open()
+ * @param mixed       $proc_fd             The file descriptor returned from proc_open()
+ *
+ * @param float $timeout        Per-request deadline, or zero for script_timeout
+ * @param bool  $worker_healthy Set false when the worker must be replaced
  *
  * @return string The output of $command after execution against the php script server
  */
-function exec_poll_php(string $command, bool $using_proc_function, array $pipes, mixed $proc_fd) : string {
-	$output = '';
+function exec_poll_php(string $command, bool $using_proc_function, array|false $pipes, mixed $proc_fd, float $timeout = 0.0, bool &$worker_healthy = true) : string {
+	$output         = '';
+	$worker_healthy = true;
+
+	/* Every execution path shares the Script Server language boundary.
+	 * Refuse data that cannot be represented as one bounded request. */
+	if (strlen($command) > SCRIPT_SERVER_MAX_REQUEST_LENGTH || strpbrk($command, "\r\n") !== false) {
+		cacti_log('WARNING: Script Server request of ' . strlen($command) . ' bytes exceeds the ' . SCRIPT_SERVER_MAX_REQUEST_LENGTH . ' byte limit or contains a line break, returning U', false, 'POLLER');
+
+		return 'U';
+	}
+
+	/* The worker treats a blank line as an idle liveness check and sends no
+	 * reply, so waiting for one would time out and retire a healthy worker. */
+	if (trim($command) === '') {
+		cacti_log('WARNING: Script Server request is empty, returning U', false, 'POLLER');
+
+		return 'U';
+	}
 
 	// execute using php process
-	if ($using_proc_function == 1) {
-		if (is_resource($proc_fd)) {
+	if ($using_proc_function) {
+		if (is_resource($proc_fd) && is_array($pipes)) {
 			/* $pipes now looks like this:
 			 * 0 => writeable handle connected to child stdin
 			 * 1 => readable handle connected to child stdout
 			 * 2 => any error output will be sent to child stderr */
 
 			// send command to the php server
-			fwrite($pipes[0], $command . "\r\n");
-			fflush($pipes[0]);
+			$request = $command . "\r\n";
 
-			$output = fgets($pipes[1], 8192);
-
-			if (substr_count((string) $output, 'ERROR') > 0) {
-				$output = 'U';
-			}
-		}
-		// execute the old fashion way
-	} else {
-		// formulate command
-		$command = cacti_escapeshellarg((string) read_config_option('path_php_binary')) . ' ' . $command;
-
-		if (function_exists('popen')) {
-			if (CACTI_SERVER_OS == 'unix') {
-				$fp = popen($command, 'r');
-			} else {
-				$fp = popen($command, 'rb');
-			}
-
-			// return if the popen command was not successful
-			if (!is_resource($fp)) {
-				cacti_log('WARNING; Problem with POPEN command.', false, 'POLLER');
+			if (!isset($pipes[0]) || !is_resource($pipes[0]) || fwrite($pipes[0], $request) !== strlen($request) || !fflush($pipes[0])) {
+				$worker_healthy = false;
+				script_server_terminate($proc_fd);
 
 				return 'U';
 			}
 
-			$output = fgets($fp, 8192);
+			$output = script_server_read_response($pipes, $proc_fd, $worker_healthy, $timeout);
 
-			pclose($fp);
+			if ($output === false) {
+				return 'U';
+			}
+
+			if ($output === 'PHP Script Server Shutdown request received, exiting') {
+				$worker_healthy = false;
+
+				return 'U';
+			}
+
+			if (str_contains($output, 'ERROR')) {
+				return 'U';
+			}
 		} else {
-			$output = shell_exec($command);
+			$worker_healthy = false;
+
+			return 'U';
 		}
+		// execute the old fashion way
+	} else {
+		require_once __DIR__ . '/script_server.php';
+
+		/** @var list<string> $arguments */
+		$arguments = [];
+
+		if (!parseArgs($command, $arguments) || count($arguments) < 2 || !is_string($arguments[1]) || !script_server_function_name_is_valid($arguments[1])) {
+			return 'U';
+		}
+
+		$script = script_server_resolve_include($arguments[0], script_server_allowed_roots());
+
+		if ($script === false) {
+			return 'U';
+		}
+
+		$arguments[0] = $script;
+		$command      = array_merge([
+			poller_php_binary(read_config_option('path_php_binary')),
+			'-q'
+		], $arguments);
+		$return_code = 0;
+		$lines       = [];
+		$output      = exec_with_timeout(
+			$command,
+			$lines,
+			$return_code,
+			(int) ceil(script_server_timeout($timeout)),
+			null,
+			SCRIPT_SERVER_MAX_RESPONSE_LENGTH + 2
+		);
+
+		if ($return_code != 0 || $output === null || $output === false) {
+			return 'U';
+		}
+
+		if ($lines !== [] && end($lines) === '') {
+			array_pop($lines);
+		}
+
+		if (count($lines) !== 1) {
+			return 'U';
+		}
+
+		if (str_ends_with($lines[0], "\r")) {
+			$lines[0] = substr($lines[0], 0, -1);
+		}
+
+		$output = script_server_normalize_response($lines[0]);
 	}
 
-	return $output;
+	return (string) $output;
 }
 
 /**
@@ -300,14 +757,12 @@ function exec_poll_php(string $command, bool $using_proc_function, array $pipes,
  * @param string       $filename      The full pathname to the script to execute
  * @param string|array $args          Any additional arguments. Arrays are escaped per-element via cacti_escapeshellarg.
  * @param string|array $redirect_args Any additional arguments for file re-direction.  Otherwise output goes to /dev/null
- *
- * @return void
  */
 function exec_background(string $filename, string|array $args = '', string|array $redirect_args = '') : void {
 	global $debug;
 
 	if (is_array($args)) {
-		$args = implode(' ', array_map('cacti_escapeshellarg', $args));
+		$args = implode(' ', array_map(cacti_escapeshellarg(...), $args));
 	}
 
 	/* redirect_args intentionally bypass escapeshellarg because they contain
@@ -381,7 +836,7 @@ function exec_background_process(string $filename, array $args = [], ?string $se
 		1 => ['file', $null_device, 'a'],
 		2 => ['file', $null_device, 'a']
 	];
-	$command = array_merge([$filename], array_map('strval', $args));
+	$command = array_merge([$filename], array_map(strval(...), $args));
 	$process = @proc_open($command, $descriptors, $pipes, null, null, ['bypass_shell' => true]);
 
 	if (!is_resource($process)) {
@@ -454,41 +909,58 @@ function poller_cactid_arguments(string $base_path, bool $debug) : array {
  * exec_with_timeout - Execute a command and return it's output. Either wait until the
  * command exits or the timeout has expired.
  *
- * @param string        $cmd         Command to execute.
- * @param array         $output      A return array of output.
- * @param int           $return_code The return code from the script
- * @param int           $timeout     Timeout in seconds.
- * @param callable|null $redact      Masks credentials in the command and stderr before they are logged.
+ * @param string|array  $cmd              Command to execute. Array commands bypass the shell.
+ * @param array         $output           A return array of output.
+ * @param int           $return_code      The return code from the script
+ * @param int           $timeout          Timeout in seconds.
+ * @param callable|null $redact           Masks credentials in the command and stderr before they are logged.
+ * @param int           $max_output_bytes Maximum stdout bytes, or zero for unlimited.
  *
  * @return mixed Either the last line of output or false on error
  */
-function exec_with_timeout(string $cmd, array &$output, int &$return_code, int $timeout = 5, ?callable $redact = null) : mixed {
+function exec_with_timeout(string|array $cmd, array &$output, int &$return_code, int $timeout = 5, ?callable $redact = null, int $max_output_bytes = 0) : mixed {
+	if (!function_exists('proc_open')) {
+		$return_code = 1;
+
+		return false;
+	}
+
 	// File descriptors passed to the process.
-	$descriptors = [
-		0 => ['pipe', 'r'],  // stdin
-		1 => ['pipe', 'w'],  // stdout
-		2 => ['pipe', 'w']   // stderr
-	];
+	$descriptors = script_server_process_descriptors();
 
 	// Use setsid when available (Linux) so the child becomes a process-group leader,
 	// allowing posix_kill(-pid, 9) to reliably kill the entire subtree on timeout.
 	// Falls back to plain exec on systems without setsid (macOS, BSD).
-	$setsid = '';
+	$setsid_path = '';
 
 	if (CACTI_SERVER_OS != 'win32') {
 		$setsid_path = trim((string) shell_exec('which setsid 2>/dev/null'));
-
-		if ($setsid_path !== '') {
-			$setsid = 'setsid -- ';
-		}
 	}
 
-	$cmd_full = $setsid . $cmd;
+	if (is_array($cmd)) {
+		$cmd = array_values(array_map('strval', $cmd));
+
+		if ($cmd === []) {
+			$return_code = 1;
+
+			return false;
+		}
+
+		$display_cmd = basename($cmd[0]);
+		$command     = $setsid_path === '' ? $cmd : array_merge([$setsid_path, '--'], $cmd);
+		$options     = ['bypass_shell' => true];
+	} else {
+		$display_cmd = $cmd;
+		$command     = 'exec ' . ($setsid_path === '' ? '' : cacti_escapeshellcmd($setsid_path) . ' -- ') . $cmd;
+		$options     = [];
+	}
 
 	// Start the process.
-	$process = proc_open('exec ' . $cmd_full, $descriptors, $pipes);
+	$process = proc_open($command, $descriptors, $pipes, null, null, $options);
 
 	if (!is_resource($process)) {
+		$return_code = 1;
+
 		return false;
 	}
 
@@ -501,15 +973,19 @@ function exec_with_timeout(string $cmd, array &$output, int &$return_code, int $
 	// Turn the timeout into microseconds.
 	$timeout = (int) $timeout * 1000000;
 
-	// Output buffer.
-	$buffer = '';
+	// Output buffers. Stderr is drained concurrently and retained only up to
+	// the amount useful for one diagnostic line.
+	$buffer          = '';
+	$errors          = '';
+	$output_exceeded = false;
+	$status          = proc_get_status($process);
 
 	// While we have time to wait.
 	while ($timeout > 0) {
 		$start = microtime(true);
 
 		// Wait until we have output or the timer expired.
-		$read  = [$pipes[1]];
+		$read  = [$pipes[1], $pipes[2]];
 		$write = [];
 		$other = [];
 		stream_select($read, $write, $other, 0, $timeout);
@@ -519,11 +995,32 @@ function exec_with_timeout(string $cmd, array &$output, int &$return_code, int $
 		// this way we can't lose the last bit of output if the process dies between these functions.
 		$status = proc_get_status($process);
 
-		// Read the contents from the buffer.
-		// This function will always return immediately as the stream is non-blocking.
-		$buffer .= stream_get_contents($pipes[1]);
+		// Read ready streams. Both are non-blocking, and stderr is drained so a
+		// diagnostic burst cannot deadlock an otherwise valid command.
+		foreach ($read as $stream) {
+			if ($stream === $pipes[1]) {
+				$read_length = $max_output_bytes > 0
+					? max(1, $max_output_bytes + 1 - strlen($buffer))
+					: -1;
+				$chunk = stream_get_contents($stream, $read_length);
 
-		if (!$status['running']) {
+				if ($chunk !== false && $chunk !== '') {
+					$buffer .= $chunk;
+				}
+
+				if ($max_output_bytes > 0 && strlen($buffer) > $max_output_bytes) {
+					$output_exceeded = true;
+				}
+			} else {
+				$chunk = stream_get_contents($stream);
+
+				if ($chunk !== false && $chunk !== '' && strlen($errors) < 8192) {
+					$errors .= substr($chunk, 0, 8192 - strlen($errors));
+				}
+			}
+		}
+
+		if ($output_exceeded || !$status['running']) {
 			// Break from this loop if the process exited before the timeout.
 			break;
 		}
@@ -532,19 +1029,25 @@ function exec_with_timeout(string $cmd, array &$output, int &$return_code, int $
 		$timeout -= (int) ((microtime(true) - $start) * 1000000);
 	}
 
-	// Check if there were any errors.
-	$errors = stream_get_contents($pipes[2]);
+	// Capture a final bounded stderr chunk after the process exits.
+	$remaining_errors = stream_get_contents($pipes[2], max(1, 8192 - strlen($errors)));
 
-	if (isset($status['exitcode'])) {
-		$return_code = $status['exitcode'];
-	} else {
-		$return_code = 1;
+	if ($remaining_errors !== false && $remaining_errors !== '' && strlen($errors) < 8192) {
+		$errors .= substr($remaining_errors, 0, 8192 - strlen($errors));
 	}
+
+	$return_code = $output_exceeded ? 1 : $status['exitcode'];
 
 	// Only surface stderr noise when the command actually failed; successful
 	// commands may write informational output to stderr that isn't actionable.
 	if ($return_code != 0 && !empty($errors)) {
-		$message = "WARNING: Command '$cmd' exited with code $return_code, stderr: " . trim($errors);
+		$message = "WARNING: Command '$display_cmd' exited with code $return_code, stderr: " . trim($errors);
+
+		cacti_log($redact === null ? $message : $redact($message), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+	}
+
+	if ($output_exceeded) {
+		$message = "WARNING: Command '$display_cmd' exceeded its output limit";
 
 		cacti_log($redact === null ? $message : $redact($message), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 	}
@@ -552,7 +1055,7 @@ function exec_with_timeout(string $cmd, array &$output, int &$return_code, int $
 	// Kill the process in case the timeout expired and it's still running.
 	// If the process already exited this won't do anything.
 	// Use negative PID to kill the entire process group (setsid makes child the group leader).
-	if (isset($status['pid']) && $status['running'] && function_exists('posix_kill')) {
+	if ($status['running'] && function_exists('posix_kill')) {
 		posix_kill(-$status['pid'], 9);
 	}
 
@@ -565,7 +1068,13 @@ function exec_with_timeout(string $cmd, array &$output, int &$return_code, int $
 
 	proc_close($process);
 
-	if ($buffer != '') {
+	if ($output_exceeded) {
+		$output = [];
+
+		return false;
+	}
+
+	if ($buffer !== '') {
 		$output = explode("\n", $buffer);
 
 		return (end($output));
@@ -589,9 +1098,9 @@ function file_escaped(string $file) : bool {
  * @param int $host_id       The id of the host to which the data query belongs
  * @param int $data_query_id The id of the data query to rebuild the reindex cache for
  *
- * @return void
+ * @return bool Whether the cache update succeeded
  */
-function update_reindex_cache(int $host_id, int $data_query_id) : void {
+function update_reindex_cache(int $host_id, int $data_query_id) : bool {
 	include_once(CACTI_PATH_LIBRARY . '/data_query.php');
 	include_once(CACTI_PATH_LIBRARY . '/snmp.php');
 
@@ -696,7 +1205,7 @@ function update_reindex_cache(int $host_id, int $data_query_id) : void {
 					case DATA_INPUT_TYPE_SNMP_QUERY:
 						if (isset($data_query_xml['oid_num_indexes'])) { // we have a specific OID for counting indexes
 							$recache_stack[] = "($host_id, $data_query_id," . POLLER_ACTION_SNMP . ", '=', " . db_qstr($assert_value) . ', ' . db_qstr($data_query_xml['oid_num_indexes']) . ', 1)';
-						} else { // count all indexes found
+						} elseif (!empty($data_query_xml['oid_index'])) { // count all indexes found
 							$recache_stack[] = "($host_id, $data_query_id, " . POLLER_ACTION_SNMP_COUNT . ", '=', " . db_qstr($assert_value) . ', ' . db_qstr($data_query_xml['oid_index']) . ', 1)';
 						}
 
@@ -704,17 +1213,30 @@ function update_reindex_cache(int $host_id, int $data_query_id) : void {
 					case DATA_INPUT_TYPE_SCRIPT_QUERY:
 						if (isset($data_query_xml['arg_num_indexes'])) { // we have a specific request for counting indexes
 							// escape path (windows!) and parameters for use with database sql; TODO: replace by db specific escape function like mysql_real_escape_string?
-							$recache_stack[] = "($host_id, $data_query_id, " . POLLER_ACTION_SCRIPT . ", '=', " . db_qstr($assert_value) . ', ' . db_qstr(get_script_query_path((isset($data_query_xml['arg_prepend']) ? $data_query_xml['arg_prepend'] . ' ' : '') . $data_query_xml['arg_num_indexes'], $data_query_xml['script_path'], $host_id)) . ', 1)';
+							$command = get_script_query_path((isset($data_query_xml['arg_prepend']) ? $data_query_xml['arg_prepend'] . ' ' : '') . $data_query_xml['arg_num_indexes'], $data_query_xml['script_path'], $host_id);
+
+							// A rejected script path comes back as ''; never queue an empty command.
+							if ($command !== '') {
+								$recache_stack[] = "($host_id, $data_query_id, " . POLLER_ACTION_SCRIPT . ", '=', " . db_qstr($assert_value) . ', ' . db_qstr($command) . ', 1)';
+							}
 						} else { // count all indexes found
 							// escape path (windows!) and parameters for use with database sql; TODO: replace by db specific escape function like mysql_real_escape_string?
-							$recache_stack[] = "($host_id, $data_query_id, " . POLLER_ACTION_SCRIPT_COUNT . ", '=', " . db_qstr($assert_value) . ', ' . db_qstr(get_script_query_path((isset($data_query_xml['arg_prepend']) ? $data_query_xml['arg_prepend'] . ' ' : '') . $data_query_xml['arg_index'], $data_query_xml['script_path'], $host_id)) . ', 1)';
+							$command = get_script_query_path((isset($data_query_xml['arg_prepend']) ? $data_query_xml['arg_prepend'] . ' ' : '') . $data_query_xml['arg_index'], $data_query_xml['script_path'], $host_id);
+
+							if ($command !== '') {
+								$recache_stack[] = "($host_id, $data_query_id, " . POLLER_ACTION_SCRIPT_COUNT . ", '=', " . db_qstr($assert_value) . ', ' . db_qstr($command) . ', 1)';
+							}
 						}
 
 						break;
 					case DATA_INPUT_TYPE_QUERY_SCRIPT_SERVER:
 						if (isset($data_query_xml['arg_num_indexes'])) { // we have a specific request for counting indexes
 							// escape path (windows!) and parameters for use with database sql; TODO: replace by db specific escape function like mysql_real_escape_string?
-							$recache_stack[] = "($host_id, $data_query_id, " . POLLER_ACTION_SCRIPT_PHP . ", '=', " . db_qstr($assert_value) . ', ' . db_qstr(get_script_query_path($data_query_xml['script_function'] . ' ' . (isset($data_query_xml['arg_prepend']) ? $data_query_xml['arg_prepend'] . ' ' : '') . $data_query_xml['arg_num_indexes'], $data_query_xml['script_path'], $host_id)) . ', 1)';
+							$command = get_script_query_path($data_query_xml['script_function'] . ' ' . (isset($data_query_xml['arg_prepend']) ? $data_query_xml['arg_prepend'] . ' ' : '') . $data_query_xml['arg_num_indexes'], $data_query_xml['script_path'], $host_id);
+
+							if ($command !== '') {
+								$recache_stack[] = "($host_id, $data_query_id, " . POLLER_ACTION_SCRIPT_PHP . ", '=', " . db_qstr($assert_value) . ', ' . db_qstr($command) . ', 1)';
+							}
 						} else { // count all indexes found
 							// TODO: push the correct assert value
 							// escape path (windows!) and parameters for use with database sql; TODO: replace by db specific escape function like mysql_real_escape_string?
@@ -741,7 +1263,11 @@ function update_reindex_cache(int $host_id, int $data_query_id) : void {
 						if ($data_query_type == DATA_INPUT_TYPE_SNMP_QUERY) {
 							$recache_stack[] = "($host_id, $data_query_id, " . POLLER_ACTION_SNMP . ", '=', " . db_qstr($assert_value) . ', ' . db_qstr(($data_query_xml['fields'][$data_query['sort_field']]['source'] == 'index') ? $data_query_xml['oid_index'] . '.' . $index['snmp_index'] : $data_query_xml['fields'][$data_query['sort_field']]['oid'] . '.' . $index['snmp_index']) . ', 1)';
 						} elseif ($data_query_type == DATA_INPUT_TYPE_SCRIPT_QUERY) {
-							$recache_stack[] = '(' . $host_id . ', ' . $data_query_id . ', ' . POLLER_ACTION_SCRIPT . ", '=', " . db_qstr($assert_value) . ', ' . db_qstr(get_script_query_path((isset($data_query_xml['arg_prepend']) ? $data_query_xml['arg_prepend'] . ' ' : '') . $data_query_xml['arg_get'] . ' ' . $data_query_xml['fields'][$data_query['sort_field']]['query_name'] . ' "' . $index['snmp_index'] . '"', $data_query_xml['script_path'], $host_id)) . ', 1)';
+							$command = get_script_query_path((isset($data_query_xml['arg_prepend']) ? $data_query_xml['arg_prepend'] . ' ' : '') . $data_query_xml['arg_get'] . ' ' . $data_query_xml['fields'][$data_query['sort_field']]['query_name'] . ' "' . $index['snmp_index'] . '"', $data_query_xml['script_path'], $host_id);
+
+							if ($command !== '') {
+								$recache_stack[] = '(' . $host_id . ', ' . $data_query_id . ', ' . POLLER_ACTION_SCRIPT . ", '=', " . db_qstr($assert_value) . ', ' . db_qstr($command) . ', 1)';
+							}
 						}
 					}
 				}
@@ -751,64 +1277,103 @@ function update_reindex_cache(int $host_id, int $data_query_id) : void {
 	}
 
 	if (cacti_sizeof($recache_stack)) {
-		poller_update_poller_reindex_from_buffer($host_id, $data_query_id, $recache_stack);
+		return poller_update_poller_reindex_from_buffer($host_id, $data_query_id, $recache_stack);
 	}
+
+	return true;
 }
 
-function poller_update_poller_reindex_from_buffer(int $host_id, int $data_query_id, array &$recache_stack) : void {
-	// set all fields present value to 0, to mark the outliers when we are all done
-	db_execute_prepared('UPDATE poller_reindex
-		SET present = 0
-		WHERE host_id = ?
-		AND data_query_id = ?',
-		[$host_id, $data_query_id]);
+/**
+ * Replaces the poller reindex baseline of a device and data query in one
+ * transaction, and replicates it to the main poller only once it is committed.
+ *
+ * @param int   $host_id       The device ID.
+ * @param int   $data_query_id The data query ID.
+ * @param array $recache_stack The formatted poller_reindex rows.
+ *
+ * @return bool Whether the cache update succeeded
+ */
+function poller_update_poller_reindex_from_buffer(int $host_id, int $data_query_id, array &$recache_stack) : bool {
+	$started = false;
 
-	// setup the database call
-	$sql_prefix   = 'INSERT INTO poller_reindex (host_id, data_query_id, action, op, assert_value, arg1, present) VALUES';
-	$sql_suffix   = ' ON DUPLICATE KEY UPDATE action=VALUES(action), op=VALUES(op), assert_value=VALUES(assert_value), present=VALUES(present)';
-
-	// use a reasonable insert buffer, the default is 1MByte
-	$max_packet   = 256000;
-
-	// setup some defaults
-	$overhead     = strlen($sql_prefix) + strlen($sql_suffix);
-	$buf_len      = 0;
-	$buf_count    = 0;
-	$buffer       = '';
-
-	foreach ($recache_stack as $record) {
-		if ($buf_count == 0) {
-			$delim = ' ';
-		} else {
-			$delim = ', ';
+	try {
+		if (!db_begin_transaction()) {
+			return false;
 		}
 
-		$buffer .= $delim . $record;
+		$started = true;
 
-		$buf_len += strlen($record);
-
-		if (($overhead + $buf_len) > ($max_packet - 1024)) {
-			db_execute($sql_prefix . $buffer . $sql_suffix);
-
-			$buffer    = '';
-			$buf_len   = 0;
-			$buf_count = 0;
-		} else {
-			$buf_count++;
+		// Serialize replacements even when the cache does not contain any rows yet.
+		if (!db_fetch_cell_prepared('SELECT host_id
+			FROM host_snmp_query
+			WHERE host_id = ?
+			AND snmp_query_id = ?
+			FOR UPDATE',
+			[$host_id, $data_query_id])) {
+			throw new RuntimeException('Data query association is unavailable');
 		}
-	}
 
-	if ($buf_count > 0) {
-		db_execute($sql_prefix . $buffer . $sql_suffix);
-	}
+		// set all fields present value to 0, to mark the outliers when we are all done
+		if (!db_execute_prepared('UPDATE poller_reindex
+			SET present = 0
+			WHERE host_id = ?
+			AND data_query_id = ?',
+			[$host_id, $data_query_id])) {
+			throw new RuntimeException('Unable to mark cache rows');
+		}
 
-	// remove stale records FROM the poller reindex
-	db_execute_prepared('DELETE FROM poller_reindex
-		WHERE host_id = ?
-		AND data_query_id = ?
-		AND present = 0', [$host_id, $data_query_id]);
+		$sql_prefix = 'INSERT INTO poller_reindex (host_id, data_query_id, action, op, assert_value, arg1, present) VALUES';
+		$sql_suffix = ' ON DUPLICATE KEY UPDATE action=VALUES(action), op=VALUES(op), assert_value=VALUES(assert_value), present=VALUES(present)';
+
+		// use a reasonable insert buffer, the default is 1MByte
+		$max_packet = 256000 - 1024;
+		$overhead   = strlen($sql_prefix) + strlen($sql_suffix);
+		$buffer     = '';
+
+		foreach ($recache_stack as $record) {
+			$delim = $buffer === '' ? ' ' : ', ';
+
+			if ($buffer !== '' && $overhead + strlen($buffer) + strlen($delim) + strlen($record) > $max_packet) {
+				if (!db_execute($sql_prefix . $buffer . $sql_suffix)) {
+					throw new RuntimeException('Unable to write cache batch');
+				}
+
+				$buffer = '';
+				$delim  = ' ';
+			}
+
+			$buffer .= $delim . $record;
+		}
+
+		if ($buffer !== '' && !db_execute($sql_prefix . $buffer . $sql_suffix)) {
+			throw new RuntimeException('Unable to write cache batch');
+		}
+
+		// remove stale records FROM the poller reindex
+		if (!db_execute_prepared('DELETE FROM poller_reindex
+			WHERE host_id = ?
+			AND data_query_id = ?
+			AND present = 0',
+			[$host_id, $data_query_id]) || !db_commit_transaction()) {
+			throw new RuntimeException('Unable to commit cache replacement');
+		}
+	} catch (Throwable $e) {
+		if ($started) {
+			try {
+				db_rollback_transaction();
+			} catch (Throwable $rollback_error) {
+				// A deadlock or disconnected server can already have rolled it back.
+			}
+		}
+
+		cacti_log("ERROR: Device[$host_id] DQ[$data_query_id] poller_reindex refresh failed: " . $e->getMessage(), false, 'REINDEX');
+
+		return false;
+	}
 
 	poller_push_reindex_only_data_to_main($host_id, $data_query_id);
+
+	return true;
 }
 
 /**
@@ -844,11 +1409,21 @@ function poller_get_unused_data_source_names(int $local_data_id, array &$cache) 
 			LEFT JOIN graph_templates_item AS gti ON gti.task_item_id = dtr.id
 			WHERE di.type_id IN (?, ?)
 			AND dtr.data_template_id > 0 AND dtr.local_data_id > 0
-			AND gti.task_item_id IS NULL', [DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_PHP_SCRIPT_SERVER]);
+			AND gti.task_item_id IS NULL
+			UNION
+			SELECT DISTINCT dtr.local_data_id, dtr.data_source_name
+			FROM data_input AS di
+			INNER JOIN data_template_data AS dtd ON dtd.data_input_id = di.id
+			INNER JOIN data_template_rrd AS dtr ON dtr.local_data_id = dtd.local_data_id
+			LEFT JOIN graph_templates_item AS gti ON gti.task_item_id = dtr.id
+			WHERE di.type_id IN (?, ?)
+			AND dtr.data_template_id > 0 AND dtr.local_data_id > 0
+			AND gti.task_item_id IS NULL', [DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_PHP_SCRIPT_SERVER, DATA_INPUT_TYPE_STREAM, DATA_INPUT_TYPE_STREAM_QUERY]);
 
 		if ($rows === false) {
 			return false;
 		}
+
 		$unused_sources = [];
 
 		foreach ($rows as $row) {
@@ -1315,8 +1890,6 @@ function process_poller_output_batch(mixed &$rrdtool_pipe, array $results, array
  * for remote pollers to consume
  *
  * @param int $poller_id The id of the poller.  1 is the main system
- *
- * @return bool
  */
 function update_resource_cache($poller_id = 1) : bool {
 	global $remote_db_cnn_id;
@@ -1511,8 +2084,6 @@ function update_resource_cache($poller_id = 1) : bool {
  * @param string $path      The path to look for changes
  * @param string $type      The patch types being cached
  * @param bool   $recursive Should the path be scanned recursively
- *
- * @return void
  */
 function cache_in_path(string $path, string $type, bool $recursive = true) : void {
 	// Skip tooling/dev artifacts (.gitignore, .mdlrc, tests/, ...) up front.
@@ -1524,14 +2095,28 @@ function cache_in_path(string $path, string $type, bool $recursive = true) : voi
 	}
 
 	if (is_dir($path)) {
-		$curr_md5      = md5sum_path($path, $recursive);
+		$curr_md5 = md5sum_path($path, $recursive);
+
+		if ($curr_md5 === false) {
+			return;
+		}
+
 		$settings_path = "md5dirsum_$type";
 		$last_md5      = read_config_option($settings_path);
+		$last_md5      = is_string($last_md5) ? $last_md5 : '';
 
 		if (empty($last_md5) || $last_md5 != $curr_md5) {
 			cacti_log('Type:' . $type . ', Path:' . $path . ', Last MD5:' . $last_md5 . ', Curr MD5:' . $curr_md5, false, 'REPLICATE', POLLER_VERBOSITY_MEDIUM);
 			cacti_log("NOTE: Detecting Resource Change.  Updating Resource Cache for '$path'", false, 'REPLICATE');
-			update_db_from_path($path, $type, $recursive);
+
+			/**
+			 * An entry whose save fails is logged and skipped, and the marker is
+			 * held back so the next scan retries it.  The retry is cheap: files
+			 * whose cached checksum already matches are not written again.
+			 */
+			if (!update_db_from_path($path, $type, $recursive)) {
+				return;
+			}
 		}
 
 		set_config_option($settings_path, $curr_md5);
@@ -1594,16 +2179,20 @@ function cache_in_path(string $path, string $type, bool $recursive = true) : voi
  * @param string $type      The patch types being cached
  * @param bool   $recursive Should the path be scanned recursively
  *
- * @return void
+ * @return bool False when an entry must be retried on the next scan.
  */
-function update_db_from_path(string $path, string $type, bool $recursive = true) : void {
+function update_db_from_path(string $path, string $type, bool $recursive = true) : bool {
 	$excluded_extensions = ['tar', 'gz', 'zip', 'tgz', 'ttf', 'z', 'exe', 'pack', 'swp', 'swo'];
 
 	if (is_dir($path)) {
 		$pobject = dir($path);
+		$success = true;
 
+		// md5sum_path() leaves a directory it cannot open out of the checksum, so skip it here too.
 		if ($pobject === false) {
-			return;
+			cacti_log("WARNING: Unable to open directory '$path' for the resource cache", false, 'REPLICATE');
+
+			return true;
 		}
 
 		while (($entry = $pobject->read()) !== false) {
@@ -1611,8 +2200,8 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
 				$spath = ltrim(trim(str_replace(CACTI_PATH_BASE, '', $path), '/ \\') . '/' . $entry, '/ \\');
 
 				if (is_dir($path . DIRECTORY_SEPARATOR . $entry)) {
-					if ($recursive) {
-						update_db_from_path($path . DIRECTORY_SEPARATOR . $entry, $type, $recursive);
+					if ($recursive && !update_db_from_path($path . DIRECTORY_SEPARATOR . $entry, $type, true)) {
+						$success = false;
 					}
 				} elseif (basename($spath) == 'config.php' && !str_contains($path, 'plugins')) {
 					// Don't cache Cacti's config.php
@@ -1633,29 +2222,16 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
 						continue;
 					}
 
-					$entry_path = $path . DIRECTORY_SEPARATOR . $entry;
-					$attributes = fileperms($entry_path);
-					$attributes = empty($attributes) ? 33188 : $attributes;
-
-					$save         = [];
-					$save['path'] = $spath;
-					$save['id']   = db_fetch_cell_prepared('SELECT id
-						FROM poller_resource_cache
-						WHERE `path` = ?',
-						[$save['path']]);
-
-					$save['resource_type'] = $type;
-					$save['md5sum']        = md5_file($entry_path);
-					$save['update_time']   = date('Y-m-d H:i:s');
-					$save['attributes']    = $attributes;
-					$save['contents']      = base64_encode((string) file_get_contents($entry_path));
-
-					sql_save($save, 'poller_resource_cache');
+					if (!poller_cache_resource_file($path . DIRECTORY_SEPARATOR . $entry, $spath, $type)) {
+						$success = false;
+					}
 				}
 			}
 		}
 
 		$pobject->close();
+
+		return $success;
 	} else {
 		if (!should_ignore_from_replication($path)) {
 			$pathinfo = pathinfo($path);
@@ -1670,27 +2246,70 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
 			if (array_search($extension, $excluded_extensions, true) === false) {
 				$spath = ltrim(trim(str_replace(CACTI_PATH_BASE, '', $path), '/ \\'), '/ \\');
 
-				$attributes = fileperms($path);
-				$attributes = empty($attributes) ? 33188 : $attributes;
-
-				$save         = [];
-				$save['path'] = $spath;
-
-				$save['id']   = db_fetch_cell_prepared('SELECT id
-					FROM poller_resource_cache
-					WHERE `path` = ?',
-					[$save['path']]);
-
-				$save['resource_type'] = $type;
-				$save['md5sum']        = md5_file($path);
-				$save['update_time']   = date('Y-m-d H:i:s');
-				$save['attributes']    = $attributes;
-				$save['contents']      = base64_encode((string) file_get_contents($path));
-
-				sql_save($save, 'poller_resource_cache');
+				return poller_cache_resource_file($path, $spath, $type);
 			}
 		}
 	}
+
+	return true;
+}
+
+/**
+ * Store one resource and its checksum from the same read.
+ *
+ * An entry that is not readable is logged and skipped.  md5sum_path() leaves
+ * it out of the directory checksum too, so it is cached once the checksum
+ * changes when it becomes readable.  A row whose checksum and permissions
+ * already match is not written again.
+ *
+ * @return bool False when the entry must be retried on the next scan.
+ */
+function poller_cache_resource_file(string $path, string $relative_path, string $type) : bool {
+	if (!is_readable($path)) {
+		cacti_log("WARNING: Unable to read '$path' into the resource cache", false, 'REPLICATE');
+
+		return true;
+	}
+
+	$contents = file_get_contents($path);
+
+	if ($contents === false) {
+		cacti_log("WARNING: Unable to read '$path' into the resource cache", false, 'REPLICATE');
+
+		return false;
+	}
+
+	$md5sum = md5($contents); // NOSONAR: change-detection checksum of the file contents, not a security control
+
+	$attributes = fileperms($path) ?: 33188;
+
+	$cached = db_fetch_row_prepared('SELECT md5sum, attributes
+		FROM poller_resource_cache
+		WHERE `path` = ?',
+		[$relative_path]);
+
+	if (is_array($cached) && isset($cached['md5sum']) && $cached['md5sum'] === $md5sum && (int) $cached['attributes'] === $attributes) {
+		return true;
+	}
+
+	$saved = db_execute_prepared('INSERT INTO poller_resource_cache
+		(resource_type, md5sum, `path`, update_time, contents, attributes)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON DUPLICATE KEY UPDATE resource_type = VALUES(resource_type), md5sum = VALUES(md5sum),
+			update_time = VALUES(update_time), contents = VALUES(contents), attributes = VALUES(attributes)', [
+		$type,
+		$md5sum,
+		$relative_path,
+		date('Y-m-d H:i:s'),
+		base64_encode($contents),
+		$attributes,
+	], true) !== false;
+
+	if (!$saved) {
+		cacti_log("WARNING: Unable to save '$path' into the resource cache", false, 'REPLICATE');
+	}
+
+	return $saved;
 }
 
 /**
@@ -1698,29 +2317,33 @@ function update_db_from_path(string $path, string $type, bool $recursive = true)
  * remote database.  Check PHP files for errors before placing
  * them on the remote pollers file system.
  *
- * @param string $type The path type being cached
- * @param array  $path The path to store the contents
- *
- * @return void
+ * @param string                               $type The path type being cached
+ * @param array{path: string, recursive: bool} $path The path to store the contents
  */
 function resource_cache_out(string $type, array $path) : void {
 	global $remote_db_cnn_id;
 
 	$settings_path = "md5dirsum_$type";
-	// Cast before it reaches cacti_escapeshellcmd()'s string parameter; read_config_option() can return null on a fresh install.
-	$php_path      = (string) read_config_option('path_php_binary');
+	$php_path      = read_config_option('path_php_binary');
+	$php_path      = is_string($php_path) ? $php_path : '';
 	$last_md5      = read_config_option($settings_path);
 	$curr_md5      = md5sum_path($path['path'], $path['recursive']);
 
 	if (empty($last_md5) || $last_md5 != $curr_md5) {
+		/** @var list<array{id: int|numeric-string, path: string|null, md5sum: string|null, attributes: int|numeric-string|null}>|false $entries */
 		$entries = db_fetch_assoc_prepared('SELECT id, `path`, md5sum, attributes
 			FROM poller_resource_cache
 			WHERE resource_type = ?',
 			[$type], true, $remote_db_cnn_id);
 
-		if (cacti_sizeof($entries)) {
+		if (is_array($entries)) {
 			foreach ($entries as $e) {
-				if (should_ignore_from_replication($e['path'])) {
+				if ($e['path'] === null || $e['path'] === '' || should_ignore_from_replication($e['path'])) {
+					continue;
+				}
+
+				// Earlier releases stored unreadable source files with an empty checksum and no contents.
+				if ($e['md5sum'] === null || $e['md5sum'] === '') {
 					continue;
 				}
 
@@ -1740,14 +2363,21 @@ function resource_cache_out(string $type, array $path) : void {
 				if (is_dir(dirname($mypath))) {
 					if ($md5sum != $e['md5sum'] && $e['path'] != 'include/config.php') {
 						// If for some reason, the attributes are empty, assume 0644
-						$attributes = empty($e['attributes']) ? 33188 : $e['attributes'];
+						$attributes = empty($e['attributes']) ? 33188 : (int) $e['attributes'];
 
 						$extension = substr((string) strrchr($e['path'], '.'), 1);
 						$exit      = -1;
-						$contents  = base64_decode(db_fetch_cell_prepared('SELECT contents
+						$encoded   = db_fetch_cell_prepared('SELECT contents
 							FROM poller_resource_cache
 							WHERE id = ?',
-							[$e['id']], '', true, $remote_db_cnn_id), true);
+							[$e['id']], '', true, $remote_db_cnn_id);
+						$contents = is_string($encoded) ? base64_decode($encoded, true) : false;
+
+						if ($contents === false || md5($contents) !== $e['md5sum']) {
+							cacti_log("WARNING: Unable to verify cached contents for '$mypath'", false, 'REPLICATE');
+
+							continue;
+						}
 
 						// if the file type is PHP check syntax
 						if ($extension == 'php' && $contents != '') {
@@ -1790,7 +2420,7 @@ function resource_cache_out(string $type, array $path) : void {
 										}
 									} else {
 										cacti_log("ERROR: PHP Source File '$mypath' from Cache has an error while checking syntax ($exit) while executing: '$php_path -l $tmpfile'", false, 'REPLICATE');
-										cacti_log("ERROR: PHP Source File '$mypath'': " . str_replace("\n", ' ', str_replace("\t", ' ', $output)), false, 'REPLICATE');
+										cacti_log("ERROR: PHP Source File '$mypath'': " . str_replace("\n", ' ', str_replace("\t", ' ', (string) $output)), false, 'REPLICATE');
 									}
 
 									unlink($tmpfile);
@@ -1829,10 +2459,8 @@ function resource_cache_out(string $type, array $path) : void {
  *
  * @param string $path      The path to check for the md5sum
  * @param bool   $recursive The path should be verified recursively
- *
- * @return mixed
  */
-function md5sum_path(string $path, bool $recursive = true) : mixed {
+function md5sum_path(string $path, bool $recursive = true) : string|false {
 	if (!is_dir($path)) {
 		return false;
 	}
@@ -1861,15 +2489,29 @@ function md5sum_path(string $path, bool $recursive = true) : mixed {
 				continue;
 			}
 
-			if (is_dir($path . DIRECTORY_SEPARATOR . $entry) && $recursive) {
-				$filemd5s[] = md5sum_path($path . DIRECTORY_SEPARATOR . $entry, $recursive);
-			} elseif (is_dir($path . DIRECTORY_SEPARATOR . $entry)) {
-				// Ignore directories who are not recursive
-			} elseif (is_readable($path . DIRECTORY_SEPARATOR . $entry)) {
-				$filemd5s[] = md5_file($path . DIRECTORY_SEPARATOR . $entry);
+			$entry_path = $path . DIRECTORY_SEPARATOR . $entry;
+
+			// An entry that cannot be read is logged and left out of the checksum, so it cannot stop the rest of the tree from replicating.
+			if (is_dir($entry_path)) {
+				if (!$recursive) {
+					continue;
+				}
+				$hash = md5sum_path($entry_path, true);
+			} elseif (is_readable($entry_path)) {
+				$hash = md5_file($entry_path);
 			} else {
-				cacti_log('WARNING: Unable to read file \'' . $path . DIRECTORY_SEPARATOR . $entry . '\' into Cacti resource cache.', false, 'REPLICATE');
+				cacti_log("WARNING: Unable to read file '$entry_path' into Cacti resource cache.", false, 'REPLICATE');
+
+				continue;
 			}
+
+			if ($hash === false) {
+				cacti_log("WARNING: Unable to calculate resource checksum for '$entry_path'.", false, 'REPLICATE');
+
+				continue;
+			}
+
+			$filemd5s[] = $hash;
 		}
 	}
 
@@ -1930,7 +2572,7 @@ function poller_push_to_remote_db_connect(int $device_or_poller, bool $is_poller
 function poller_connect_to_remote(int $poller_id) : mixed {
 	global $local_db_cnn_id;
 
-	if ($poller_id == 1) {
+	if ($poller_id === 1) {
 		return false;
 	}
 
@@ -1957,6 +2599,7 @@ function poller_connect_to_remote(int $poller_id) : mixed {
 			return false;
 		}
 
+		// cacti.sql leaves the TLS file columns NULL for a collector saved without TLS settings.
 		$rcnn_id = db_connect_real(
 			$cinfo['dbhost'],
 			$cinfo['dbuser'],
@@ -1965,12 +2608,12 @@ function poller_connect_to_remote(int $poller_id) : mixed {
 			'mysql',
 			$cinfo['dbport'],
 			$cinfo['dbretries'],
-			$cinfo['dbssl'],
-			$cinfo['dbsslkey'],
-			$cinfo['dbsslcert'],
-			$cinfo['dbsslca'],
-			$cinfo['dbsslcapath'],
-			$cinfo['dbsslverifyservercert']);
+			(bool) $cinfo['dbssl'],
+			$cinfo['dbsslkey'] ?? '',
+			$cinfo['dbsslcert'] ?? '',
+			$cinfo['dbsslca'] ?? '',
+			$cinfo['dbsslcapath'] ?? '',
+			(bool) ($cinfo['dbsslverifyservercert'] ?? 'on'));
 
 		if (!is_object($rcnn_id)) {
 			cacti_log('ERROR: Unable to connect to Remote Data Collector ' . $cinfo['name'], false, 'REPLICATE');
@@ -2007,15 +2650,13 @@ function poller_connect_to_remote(int $poller_id) : mixed {
  *                                  false when the caller already deleted it
  *                                  (or intentionally handles it elsewhere)
  *                                  and only the remote mirror is needed.
- *
- * @return void
  */
 function poller_item_delete_for_data_source(int|array $local_data_ids, mixed $rcnn_id = false, bool $delete_local = true) : void {
 	if (!is_array($local_data_ids)) {
 		$local_data_ids = [$local_data_ids];
 	}
 
-	$local_data_ids = array_map('intval', $local_data_ids);
+	$local_data_ids = array_map(intval(...), $local_data_ids);
 
 	if (!cacti_sizeof($local_data_ids)) {
 		return;
@@ -2044,15 +2685,13 @@ function poller_item_delete_for_data_source(int|array $local_data_ids, mixed $rc
  * @param bool      $delete_local Whether to delete the local row too. Pass
  *                                false when the caller already deleted it
  *                                and only the remote mirror is needed.
- *
- * @return void
  */
 function poller_item_delete_for_host(int|array $host_ids, mixed $rcnn_id = false, bool $delete_local = true) : void {
 	if (!is_array($host_ids)) {
 		$host_ids = [$host_ids];
 	}
 
-	$host_ids = array_map('intval', $host_ids);
+	$host_ids = array_map(intval(...), $host_ids);
 
 	if (!cacti_sizeof($host_ids)) {
 		return;
@@ -2070,14 +2709,427 @@ function poller_item_delete_for_host(int|array $host_ids, mixed $rcnn_id = false
 }
 
 /**
+ * Copies the Admin Notification settings to a Remote Data Collector, for the
+ * times it is offline and uses its own database.  It keeps its own debounce
+ * state, so admin_notifications_state is only created there if it is
+ * missing.
+ *
+ * @param mixed $db_conn          The Remote Data Collector database connection.
+ * @param int   $remote_poller_id The Remote Data Collector id.
+ */
+function replicate_out_admin_notifications(mixed $db_conn, int $remote_poller_id) : void {
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications'") || !db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'")) {
+		return;
+	}
+
+	// replicate_out_table() empties a table it is given no rows for, so the state table is only created
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'", '', false, $db_conn)) {
+		$create = db_fetch_row('SHOW CREATE TABLE admin_notifications_state');
+
+		if (is_array($create) && isset($create['Create Table'])) {
+			$create_sql = (string) $create['Create Table'];
+
+			db_execute($create_sql, true, $db_conn);
+		}
+	}
+
+	// a state table created before the recovery columns existed gets them, so the Data Collector can keep its counts while offline
+	$columns = [
+		'pending_logged'      => "ALTER TABLE admin_notifications_state ADD COLUMN `pending_logged` int(10) unsigned NOT NULL DEFAULT '0' AFTER `last_sent`",
+		'pending_sent'        => "ALTER TABLE admin_notifications_state ADD COLUMN `pending_sent` int(10) unsigned NOT NULL DEFAULT '0' AFTER `pending_logged`",
+		'recovery_generation' => "ALTER TABLE admin_notifications_state ADD COLUMN `recovery_generation` int(10) unsigned NOT NULL DEFAULT '0' AFTER `pending_sent`",
+		'recovery_logged'     => "ALTER TABLE admin_notifications_state ADD COLUMN `recovery_logged` int(10) unsigned NOT NULL DEFAULT '0' AFTER `recovery_generation`",
+		'recovery_sent'       => "ALTER TABLE admin_notifications_state ADD COLUMN `recovery_sent` int(10) unsigned NOT NULL DEFAULT '0' AFTER `recovery_logged`",
+	];
+
+	foreach ($columns as $column => $sql) {
+		if (!db_fetch_cell_prepared('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = "admin_notifications_state" AND COLUMN_NAME = ?', [$column], '', false, $db_conn)) {
+			db_execute($sql, true, $db_conn);
+		}
+	}
+
+	$data = db_fetch_assoc('SELECT * FROM admin_notifications');
+
+	if (is_array($data)) {
+		replicate_out_table($db_conn, $data, 'admin_notifications', $remote_poller_id);
+
+		// the copied patterns have the main ids, so each id the collector recorded is matched to its pattern again
+		db_execute('UPDATE admin_notifications_state AS ans
+			SET ans.notification_id = COALESCE((
+				SELECT an.id
+				FROM admin_notifications AS an
+				WHERE (an.match_type = "exact" AND an.pattern = ans.instance)
+				OR (an.match_type = "prefix" AND an.pattern != "" AND LEFT(ans.instance, CHAR_LENGTH(an.pattern)) = an.pattern)
+				ORDER BY an.match_type = "exact" DESC, CHAR_LENGTH(an.pattern) DESC
+				LIMIT 1
+			), 0)', true, $db_conn);
+	}
+}
+
+/**
+ * Sends the Administrative Notifications a remote Data Collector recorded in
+ * its own database while it could not reach the main one.  Each instance
+ * keeps its newest send and occurrence on the main Cacti server, so the
+ * debounce interval continues across the outage, and its pattern's totals
+ * gain the occurrences and sends of the outage.  A pattern discovered while
+ * offline is registered on the main Cacti server.
+ *
+ * The pending counts of an instance are first moved into a batch with a
+ * generation later than its last.  The main Cacti server keeps the last
+ * generation it applied for each instance of each Data Collector, in the
+ * same transaction as the totals, and applies only a later one, so a batch
+ * that is sent again, after a failed or uncertain commit or acknowledgement,
+ * or by a recovery that lost its lock, is not counted twice.  Occurrences
+ * recorded meanwhile wait in the pending counts for the next run.
+ *
+ * @param mixed $local_conn The connection to this Data Collector's database.
+ * @param mixed $main_conn  The connection to the main Cacti database.
+ * @param int   $poller_id  This Data Collector's id.
+ *
+ * @return bool True when every pending instance was sent, none were pending, or another recovery is sending them.
+ */
+function admin_notifications_recover(mixed $local_conn, mixed $main_conn, int $poller_id) : bool {
+	// the database helpers read a missing connection as the local database, so nothing is sent without both
+	$receipts = is_object($main_conn) ? db_fetch_assoc('SELECT TABLE_NAME
+		FROM information_schema.TABLES
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME = "admin_notifications_receipts"', false, $main_conn) : false;
+
+	$columns = is_object($local_conn) ? db_fetch_assoc('SELECT COLUMN_NAME
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME = "admin_notifications_state"
+		AND COLUMN_NAME = "recovery_generation"', false, $local_conn) : false;
+
+	// a connection or lookup that failed is retried by the next run
+	if (!is_array($receipts) || !is_array($columns)) {
+		return false;
+	}
+
+	// a database without the recovery tables has nothing to send
+	if (!cacti_sizeof($receipts) || !cacti_sizeof($columns)) {
+		return true;
+	}
+
+	$lock = db_fetch_cell("SELECT GET_LOCK('cacti_admin_notifications_recovery', 0)", '', false, $local_conn);
+
+	// a lock another recovery holds leaves the batches to it, while a lock that could not be asked for is retried
+	if ((string) $lock !== '1') {
+		return (string) $lock === '0';
+	}
+
+	// stage the pending counts of each instance that has no batch in flight
+	$staged = db_fetch_assoc('SELECT hash
+		FROM admin_notifications_state
+		WHERE recovery_logged = 0
+		AND recovery_sent = 0
+		AND (pending_logged > 0 OR pending_sent > 0)', false, $local_conn);
+
+	$success = is_array($staged);
+
+	foreach (is_array($staged) ? $staged : [] as $row) {
+		// each batch has a later generation than the last, even after the database was rebuilt
+		$success = db_execute_prepared('UPDATE admin_notifications_state
+			SET recovery_generation = GREATEST(recovery_generation + 1, UNIX_TIMESTAMP()),
+				recovery_logged = pending_logged, recovery_sent = pending_sent,
+				pending_logged = 0, pending_sent = 0
+			WHERE hash = ?
+			AND recovery_logged = 0
+			AND recovery_sent = 0',
+			[$row['hash']], true, $local_conn) && $success;
+	}
+
+	$rows = db_fetch_assoc('SELECT ans.hash, ans.instance, ans.last_logged, ans.last_sent,
+			ans.recovery_generation, ans.recovery_logged, ans.recovery_sent, an.pattern, an.match_type,
+			an.name, an.source, an.enabled, an.frequency, an.discovered
+		FROM admin_notifications_state AS ans
+		LEFT JOIN admin_notifications AS an
+		ON an.id = ans.notification_id
+		WHERE ans.recovery_logged > 0
+		OR ans.recovery_sent > 0', false, $local_conn);
+
+	$success = is_array($rows) && $success;
+
+	foreach (is_array($rows) ? $rows : [] as $row) {
+		if (!admin_notifications_recover_batch($row, $main_conn, $poller_id)) {
+			$success = false;
+
+			continue;
+		}
+
+		// the acknowledgement is not retried or reconnected, as a lost connection has released the lock, so the run stops
+		if (!db_execute_prepared('UPDATE admin_notifications_state
+			SET recovery_logged = 0, recovery_sent = 0
+			WHERE hash = ?
+			AND recovery_generation = ?',
+			[$row['hash'], $row['recovery_generation']], false, $local_conn)) {
+			$success = false;
+
+			break;
+		}
+	}
+
+	db_fetch_cell("SELECT RELEASE_LOCK('cacti_admin_notifications_recovery')", '', false, $local_conn);
+
+	return $success;
+}
+
+/**
+ * Adds one staged batch of a remote Data Collector to the main Cacti server,
+ * unless the generation it last applied for the instance is as late.
+ *
+ * @param array<string,mixed> $row       The staged instance, with the Data Collector's pattern for it.
+ * @param mixed               $main_conn The connection to the main Cacti database.
+ * @param int                 $poller_id This Data Collector's id.
+ *
+ * @return bool True when the batch is on the main Cacti server.
+ */
+function admin_notifications_recover_batch(array $row, mixed $main_conn, int $poller_id) : bool {
+	$notification_id = admin_notifications_recover_pattern($row, $main_conn);
+
+	if ($notification_id == 0 || !db_begin_transaction($main_conn)) {
+		return false;
+	}
+
+	// a pattern deleted since it was found rolls the batch back, to be found again by the next run
+	$pattern = db_fetch_row_prepared('SELECT id
+		FROM admin_notifications
+		WHERE id = ?
+		FOR UPDATE',
+		[$notification_id], false, $main_conn);
+
+	$receipt = db_fetch_row_prepared('SELECT generation
+		FROM admin_notifications_receipts
+		WHERE poller_id = ?
+		AND hash = ?
+		FOR UPDATE',
+		[$poller_id, $row['hash']], false, $main_conn);
+
+	$saved = is_array($pattern) && cacti_sizeof($pattern) && is_array($receipt);
+
+	// a statement is not retried on its own, as a deadlock rolls back the whole transaction
+	// a batch no later than the last one applied was counted, by this run or a stale one
+	if ($saved && (int) ($receipt['generation'] ?? 0) < (int) $row['recovery_generation']) {
+		$saved = db_execute_prepared('INSERT INTO admin_notifications_state
+			(hash, notification_id, instance, last_logged, last_sent)
+			VALUES (?, ?, ?, ?, ?)
+			ON DUPLICATE KEY UPDATE notification_id = VALUES(notification_id),
+				last_logged = GREATEST(last_logged, VALUES(last_logged)),
+				last_sent = GREATEST(last_sent, VALUES(last_sent))',
+			[$row['hash'], $notification_id, $row['instance'], $row['last_logged'], $row['last_sent']], false, $main_conn)
+			&& db_execute_prepared('UPDATE admin_notifications
+				SET total_logged = total_logged + ?,
+					total_sent = total_sent + ?,
+					last_logged = GREATEST(last_logged, ?),
+					last_sent = GREATEST(last_sent, ?)
+				WHERE id = ?',
+				[$row['recovery_logged'], $row['recovery_sent'], $row['last_logged'], $row['last_sent'], $notification_id], false, $main_conn)
+			&& db_execute_prepared('REPLACE INTO admin_notifications_receipts
+				(poller_id, hash, generation, received)
+				VALUES (?, ?, ?, ?)',
+				[$poller_id, $row['hash'], $row['recovery_generation'], time()], false, $main_conn);
+	}
+
+	if (!$saved) {
+		// a deadlock has already rolled the transaction back
+		if ($main_conn->inTransaction()) {
+			db_rollback_transaction($main_conn);
+		}
+
+		return false;
+	}
+
+	// an uncertain commit is retried with the same token, so it is never counted twice
+	return db_commit_transaction($main_conn);
+}
+
+/**
+ * Returns the main Cacti server's pattern for an instance a remote Data
+ * Collector recorded while offline, registering the Data Collector's pattern
+ * when the main Cacti server has none that matches it.
+ *
+ * @param array<string,mixed> $row       The instance, with the Data Collector's pattern for it.
+ * @param mixed               $main_conn The connection to the main Cacti database.
+ *
+ * @return int The admin_notifications id on the main Cacti server, or 0 when it could not be found.
+ */
+function admin_notifications_recover_pattern(array $row, mixed $main_conn) : int {
+	$find = 'SELECT id
+		FROM admin_notifications
+		WHERE (match_type = "exact" AND pattern = ?)
+		OR (match_type = "prefix" AND pattern != "" AND LEFT(?, CHAR_LENGTH(pattern)) = pattern)
+		ORDER BY match_type = "exact" DESC, CHAR_LENGTH(pattern) DESC
+		LIMIT 1';
+
+	$id = (int) db_fetch_cell_prepared($find, [$row['instance'], $row['instance']], '', true, $main_conn);
+
+	if ($id > 0) {
+		return $id;
+	}
+
+	// a pattern the Data Collector no longer has is registered as the discovery of its instance
+	if ($row['pattern'] === null) {
+		[$text, $match_type] = admin_notification_parse_pattern($row['instance']);
+
+		$row = array_merge($row, [
+			'pattern'    => $text,
+			'match_type' => $match_type,
+			'name'       => 'Discovered Debounce',
+			'source'     => 'unknown',
+			'enabled'    => 'on',
+			'frequency'  => 7200,
+			'discovered' => 'on',
+		]);
+	}
+
+	db_execute_prepared('INSERT IGNORE INTO admin_notifications
+		(pattern, match_type, name, source, enabled, frequency, discovered)
+		VALUES (?, ?, ?, ?, ?, ?, ?)',
+		[$row['pattern'], $row['match_type'], $row['name'], $row['source'], $row['enabled'], $row['frequency'], $row['discovered']], true, $main_conn);
+
+	return (int) db_fetch_cell_prepared($find, [$row['instance'], $row['instance']], '', true, $main_conn);
+}
+
+/**
+ * Copy the built-in tables that use unfiltered reads and full replacement.
+ * Core tables belong to the full sync only. Preserve the order within each group.
+ */
+function replicate_out_full_tables(mixed $db_conn, string $class, int $remote_poller_id) : void {
+	$table_groups = [
+		'all' => [
+			'automation_graph_rule_items',
+			'automation_graph_rules',
+			'automation_match_rule_items',
+			'automation_snmp',
+			'automation_snmp_items',
+			'automation_templates',
+			'automation_tree_rule_items',
+			'automation_tree_rules',
+			'data_input',
+			'host_template',
+			'host_template_graph',
+			'host_template_snmp_query',
+			'snmp_query',
+			'data_input_fields',
+			'poller',
+			'version'
+		],
+		'plugins' => [
+			'plugin_config',
+			'plugin_hooks',
+			'plugin_realms'
+		],
+		'auth' => [
+			'user_auth',
+			'user_auth_group',
+			'user_auth_group_members',
+			'user_auth_group_perms',
+			'user_auth_group_realm',
+			'user_auth_perms',
+			'user_auth_realm',
+			'user_auth_row_cache',
+			'login_providers'
+		]
+	];
+
+	foreach ($table_groups as $group => $tables) {
+		if ($class !== 'all' && $class !== $group) {
+			continue;
+		}
+
+		foreach ($tables as $table) {
+			$data = db_fetch_assoc('SELECT * FROM ' . $table);
+
+			if (!is_array($data)) {
+				cacti_log('WARNING: Unable to read ' . $table . ', not replicating it to Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+
+				continue;
+			}
+
+			// A successful empty read clears the remote table.
+			replicate_out_table($db_conn, $data, $table, $remote_poller_id);
+		}
+	}
+}
+
+/**
+ * Copy one of a collector's own tables, read with a query filtered on its
+ * poller id.  A failed read is logged and leaves the collector's rows
+ * untouched, so it cannot stop the tables after it from synchronizing.
+ *
+ * @return bool Whether the read succeeded and the table was copied.
+ */
+function replicate_out_filtered_table(mixed $db_conn, string $table, int $remote_poller_id, string $sql, bool $truncate = true, mixed $exclude = false) : bool {
+	$data = db_fetch_assoc_prepared($sql, [$remote_poller_id]);
+
+	if (!is_array($data)) {
+		cacti_log('WARNING: Unable to read ' . $table . ', not replicating it to Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+
+		return false;
+	}
+
+	replicate_out_table($db_conn, $data, $table, $remote_poller_id, $truncate, $exclude);
+
+	return true;
+}
+
+/**
+ * Removes the poller items from a Remote Data Collector that the main server no longer has.
+ *
+ * The main table is read again directly before each delete, as items can be saved while a
+ * full synchronization runs.  They are stored on the main server before the collector.
+ *
+ * @param mixed $db_conn          The connection of the Remote Data Collector.
+ * @param int   $remote_poller_id The ID of the Remote Data Collector.
+ *
+ * @return void No value is returned.
+ */
+function replicate_out_stale_poller_items(mixed $db_conn, int $remote_poller_id) : void {
+	$items = db_fetch_assoc('SELECT local_data_id, rrd_name FROM poller_item', true, $db_conn);
+
+	if (!is_array($items)) {
+		return;
+	}
+
+	foreach (array_chunk($items, 500) as $chunk) {
+		$current = db_fetch_assoc_prepared('SELECT local_data_id, rrd_name
+			FROM poller_item
+			WHERE poller_id = ?
+			AND local_data_id IN (' . implode(', ', array_unique(array_map(intval(...), array_column($chunk, 'local_data_id')))) . ')',
+			[$remote_poller_id]);
+
+		if (!is_array($current)) {
+			cacti_log('WARNING: Unable to read poller_item, keeping the stale items of Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+
+			return;
+		}
+
+		// rrd_name is compared without case, as the database does
+		$keys   = array_map(static fn (array $item) : string => $item['local_data_id'] . ':' . strtolower($item['rrd_name']), $current);
+		$keys   = array_flip($keys);
+		$params = [];
+
+		foreach ($chunk as $item) {
+			if (!isset($keys[$item['local_data_id'] . ':' . strtolower($item['rrd_name'])])) {
+				array_push($params, $item['local_data_id'], $item['rrd_name']);
+			}
+		}
+
+		if (cacti_sizeof($params)) {
+			db_execute_prepared('DELETE FROM poller_item
+				WHERE (local_data_id, rrd_name) IN (' . implode(', ', array_fill(0, intdiv(cacti_sizeof($params), 2), '(?, ?)')) . ')',
+				$params, true, $db_conn);
+		}
+	}
+}
+
+/**
  * replicate_out - this function sends table changes from the resource
  * cache to the remote database.  This happens as a result of a full
  * sync within Cacti.
  *
  * @param int    $remote_poller_id The poller to send data to
  * @param string $class            The class of data to push to the poller
- *
- * @return bool
  */
 function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool {
 	replicate_log('Attempting to replicate to Poller ' . $remote_poller_id);
@@ -2109,156 +3161,56 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 			WHERE name LIKE "path_spine%"
 			AND name="poller_type"');
 		replicate_table_to_poller($rcnn_id, $data, 'settings');
+
+		replicate_out_admin_notifications($rcnn_id, $remote_poller_id);
 	}
 
-	// Core tables
-	if ($class == 'all') {
-		$data = db_fetch_assoc('SELECT * FROM automation_graph_rule_items');
-		replicate_out_table($rcnn_id, $data, 'automation_graph_rule_items', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_graph_rules');
-		replicate_out_table($rcnn_id, $data, 'automation_graph_rules', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_match_rule_items');
-		replicate_out_table($rcnn_id, $data, 'automation_match_rule_items', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_snmp');
-		replicate_out_table($rcnn_id, $data, 'automation_snmp', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_snmp_items');
-		replicate_out_table($rcnn_id, $data, 'automation_snmp_items', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_templates');
-		replicate_out_table($rcnn_id, $data, 'automation_templates', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_tree_rule_items');
-		replicate_out_table($rcnn_id, $data, 'automation_tree_rule_items', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM automation_tree_rules');
-		replicate_out_table($rcnn_id, $data, 'automation_tree_rules', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM data_input');
-		replicate_out_table($rcnn_id, $data, 'data_input', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM host_template');
-		replicate_out_table($rcnn_id, $data, 'host_template', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM host_template_graph');
-		replicate_out_table($rcnn_id, $data, 'host_template_graph', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM host_template_snmp_query');
-		replicate_out_table($rcnn_id, $data, 'host_template_snmp_query', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM snmp_query');
-		replicate_out_table($rcnn_id, $data, 'snmp_query', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM data_input_fields');
-		replicate_out_table($rcnn_id, $data, 'data_input_fields', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM poller');
-		replicate_out_table($rcnn_id, $data, 'poller', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM version');
-		replicate_out_table($rcnn_id, $data, 'version', $remote_poller_id);
-	}
-
-	// Plugin tables
-	if ($class == 'all' || $class == 'plugins') {
-		$data = db_fetch_assoc('SELECT * FROM plugin_config');
-		replicate_out_table($rcnn_id, $data, 'plugin_config', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM plugin_hooks');
-		replicate_out_table($rcnn_id, $data, 'plugin_hooks', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM plugin_realms');
-		replicate_out_table($rcnn_id, $data, 'plugin_realms', $remote_poller_id);
-	}
-
-	// Auth tables
-	if ($class == 'all' || $class == 'auth') {
-		$data = db_fetch_assoc('SELECT * FROM user_auth');
-		replicate_out_table($rcnn_id, $data, 'user_auth', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_group');
-		replicate_out_table($rcnn_id, $data, 'user_auth_group', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_group_members');
-		replicate_out_table($rcnn_id, $data, 'user_auth_group_members', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_group_perms');
-		replicate_out_table($rcnn_id, $data, 'user_auth_group_perms', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_group_realm');
-		replicate_out_table($rcnn_id, $data, 'user_auth_group_realm', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_realm');
-		replicate_out_table($rcnn_id, $data, 'user_auth_realm', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM user_auth_row_cache');
-		replicate_out_table($rcnn_id, $data, 'user_auth_row_cache', $remote_poller_id);
-
-		$data = db_fetch_assoc('SELECT * FROM login_providers');
-		replicate_out_table($rcnn_id, $data, 'login_providers', $remote_poller_id);
-	}
+	replicate_out_full_tables($rcnn_id, $class, $remote_poller_id);
 
 	if ($class == 'all' || $class == 'data') {
-		$data = db_fetch_assoc_prepared('SELECT hsq.*
+		replicate_out_filtered_table($rcnn_id, 'host_snmp_query', $remote_poller_id, 'SELECT hsq.*
 			FROM host_snmp_query AS hsq
 			INNER JOIN host AS h
 			ON h.id=hsq.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'host_snmp_query', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT pc.*
+		replicate_out_filtered_table($rcnn_id, 'poller_command', $remote_poller_id, 'SELECT pc.*
 			FROM poller_command AS pc
-			WHERE pc.poller_id = ?',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'poller_command', $remote_poller_id);
+			WHERE pc.poller_id = ?');
 
-		$data = db_fetch_assoc_prepared('SELECT h.*
+		replicate_out_filtered_table($rcnn_id, 'host', $remote_poller_id, 'SELECT h.*
 			FROM host AS h
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'host', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT h.*
+		replicate_out_filtered_table($rcnn_id, 'host_errors', $remote_poller_id, 'SELECT h.*
 			FROM host_errors AS h
-			WHERE h.poller_id = ?',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'host_errors', $remote_poller_id);
+			WHERE h.poller_id = ?');
 
-		$data = db_fetch_assoc_prepared('SELECT hsc.*
+		replicate_out_filtered_table($rcnn_id, 'host_snmp_cache', $remote_poller_id, 'SELECT hsc.*
 			FROM host_snmp_cache AS hsc
 			INNER JOIN host AS h
 			ON h.id=hsc.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'host_snmp_cache', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT hvc.*
+		replicate_out_filtered_table($rcnn_id, 'host_value_cache', $remote_poller_id, 'SELECT hvc.*
 			FROM host_value_cache AS hvc
 			INNER JOIN host AS h
 			ON h.id = hvc.host_id
 			WHERE h.poller_id = ?
 			AND h.deleted = ""
 			UNION
-			SELECT 0, "dummy", 0, 30, NOW()',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'host_value_cache', $remote_poller_id);
+			SELECT 0, "dummy", 0, 30, NOW()');
 
 		// Special class of 'update' for the table following tables 'poller_reindex', 'poller_item'
-		$data = db_fetch_assoc_prepared('SELECT pri.*
+		replicate_out_filtered_table($rcnn_id, 'poller_reindex', $remote_poller_id, 'SELECT pri.*
 			FROM poller_reindex AS pri
 			INNER JOIN host AS h
 			ON h.id=pri.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'poller_reindex', $remote_poller_id, false, ['assert_value']);
+			AND h.deleted = ""', false, ['assert_value']);
 
 		// Since we are doing an update, remove stale data
 		db_execute('DELETE pr
@@ -2268,81 +3220,57 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 			AND pr.data_query_id = hsq.snmp_query_id
 			WHERE hsq.host_id IS NULL', false, $rcnn_id);
 
-		$data = db_fetch_assoc_prepared('SELECT pi.*
+		$poller_items = replicate_out_filtered_table($rcnn_id, 'poller_item', $remote_poller_id, 'SELECT pi.*
 			FROM poller_item AS pi
-			WHERE pi.poller_id = ?',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'poller_item', $remote_poller_id, false, ['last_updated']);
+			WHERE pi.poller_id = ?', false, ['last_updated', 'rrd_next_step']);
 
-		// Remove anything not updated recently
-		$time = db_fetch_cell('SELECT MAX(UNIX_TIMESTAMP(last_updated)) FROM poller_item', '', false, $rcnn_id);
-
-		if (!empty($time)) {
-			// You must update the last_updated locally
-			db_execute_prepared('UPDATE poller_item
-				SET last_updated = FROM_UNIXTIME(?)
-				WHERE poller_id = ?',
-				[$time, $remote_poller_id]);
-
-			db_execute_prepared("DELETE FROM poller_item
-				WHERE last_updated < ?
-				AND last_updated > '0000-00-00'
-				AND last_updated NOT NULL",
-				[date('Y-m-d H:i:s', $time)], false, $rcnn_id);
+		// Since we are doing an update, remove stale data, unless the items were not copied at all
+		if ($poller_items) {
+			replicate_out_stale_poller_items($rcnn_id, $remote_poller_id);
 		}
 
-		$data = db_fetch_assoc_prepared('SELECT dl.*
+		replicate_out_filtered_table($rcnn_id, 'data_local', $remote_poller_id, 'SELECT dl.*
 			FROM data_local AS dl
 			INNER JOIN host AS h
 			ON h.id=dl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'data_local', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT gl.*
+		replicate_out_filtered_table($rcnn_id, 'graph_local', $remote_poller_id, 'SELECT gl.*
 			FROM graph_local AS gl
 			INNER JOIN host AS h
 			ON h.id=gl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'graph_local', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT dtd.*
+		replicate_out_filtered_table($rcnn_id, 'data_template_data', $remote_poller_id, 'SELECT dtd.*
 			FROM data_template_data AS dtd
 			INNER JOIN data_local AS dl
 			ON dtd.local_data_id=dl.id
 			INNER JOIN host AS h
 			ON h.id=dl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'data_template_data', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT dtr.*
+		replicate_out_filtered_table($rcnn_id, 'data_template_rrd', $remote_poller_id, 'SELECT dtr.*
 			FROM data_template_rrd AS dtr
 			INNER JOIN data_local AS dl
 			ON dtr.local_data_id=dl.id
 			INNER JOIN host AS h
 			ON h.id=dl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'data_template_rrd', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT gti.*
+		replicate_out_filtered_table($rcnn_id, 'graph_templates_item', $remote_poller_id, 'SELECT gti.*
 			FROM graph_templates_item AS gti
 			INNER JOIN graph_local AS gl
 			ON gti.local_graph_id=gl.id
 			INNER JOIN host AS h
 			ON h.id=gl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'graph_templates_item', $remote_poller_id);
+			AND h.deleted = ""');
 
-		$data = db_fetch_assoc_prepared('SELECT did.*
+		replicate_out_filtered_table($rcnn_id, 'data_input_data', $remote_poller_id, 'SELECT did.*
 			FROM data_input_data AS did
 			INNER JOIN data_template_data AS dtd
 			ON did.data_template_data_id=dtd.id
@@ -2351,9 +3279,7 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 			INNER JOIN host AS h
 			ON h.id=dl.host_id
 			WHERE h.poller_id = ?
-			AND h.deleted = ""',
-			[$remote_poller_id]);
-		replicate_out_table($rcnn_id, $data, 'data_input_data', $remote_poller_id);
+			AND h.deleted = ""');
 	}
 
 	if ($class == 'all') {
@@ -2397,8 +3323,6 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
  * @param bool   $truncate         A flag that if true, truncates, otherwise updates
  * @param mixed  $exclude          An array of column names to not update on replication
  * @param int    $level            The logging level
- *
- * @return void
  */
 function replicate_out_table(mixed $db_conn, array &$data, string $table, int $remote_poller_id, bool $truncate = true,
 	mixed $exclude = false, int $level = POLLER_VERBOSITY_NONE) : void {
@@ -2598,7 +3522,7 @@ function poller_push_reindex_data_to_poller(int $device_id = 0, int $data_query_
 	}
 
 	if ($data_query_id > 0) {
-		$sql_where .= ($sql_where  != '' ? ' AND' : 'WHERE') . ' snmp_query_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND' : 'WHERE') . ' snmp_query_id = ?';
 		$sql_where1 .= ($sql_where1 != '' ? ' AND' : 'WHERE') . ' snmp_query_id = ?';
 
 		$sql_params[]  = $data_query_id;
@@ -2683,6 +3607,7 @@ function replicate_table_to_poller(mixed $db_conn, array &$data, string $table, 
 		$suffix    = ' ON DUPLICATE KEY UPDATE ';
 		$sql       = '';
 		$colcnt    = 0;
+		$updcnt    = 0;
 		$rows_done = 0;
 		$columns   = array_keys($data[0]);
 		$skipcols  = [];
@@ -2697,19 +3622,30 @@ function replicate_table_to_poller(mixed $db_conn, array &$data, string $table, 
 			$exclude = false;
 		}
 
-		// Find columns to skip from updates
+		/**
+		 * Excluded columns are still inserted so new rows do not depend on a
+		 * column default, which strict mode refuses when there is none.  They
+		 * are only left out of the update, so existing rows keep their value.
+		 */
 		foreach ($columns as $index => $c) {
 			if (!db_column_exists($table, $c, false, $db_conn)) {
 				$skipcols[$index] = $c;
-			} elseif ($exclude !== false && array_search($c, $exclude, true) !== false) {
-				$skipcols[$index] = $c;
 			} else {
 				$prefix .= ($colcnt > 0 ? ', ' : '') . $c;
-				$suffix .= ($colcnt > 0 ? ', ' : '') . "$c=VALUES($c)";
 				$colcnt++;
+
+				if ($exclude === false || array_search($c, $exclude, true) === false) {
+					$suffix .= ($updcnt > 0 ? ', ' : '') . "$c=VALUES($c)";
+					$updcnt++;
+				}
 			}
 		}
 		$prefix .= ') VALUES ';
+
+		if ($updcnt == 0) {
+			$prefix = 'INSERT IGNORE' . substr($prefix, 6);
+			$suffix = '';
+		}
 
 		$rowcnt = 0;
 		$ohead  = strlen($prefix) + strlen($suffix);
@@ -2726,18 +3662,21 @@ function replicate_table_to_poller(mixed $db_conn, array &$data, string $table, 
 				}
 			}
 			$sql_row .= ')';
-			$sql .= ($rowcnt > 0 ? ', ' : '') . $sql_row;
 
-			$rowcnt++;
-			$sqllen += strlen($sql_row);
-
-			if ($rowcnt > 150000 || ($sqllen + 1000 > $max_packet)) {
+			// write the rows before this one, when this row does not fit into the same packet
+			if ($rowcnt > 0 && ($rowcnt >= 150000 || $sqllen + strlen($sql_row) + 1000 > $max_packet)) {
 				db_execute($prefix . $sql . $suffix, true, $db_conn);
 				$rows_done += db_affected_rows($db_conn);
 				$sql    = '';
 				$rowcnt = 0;
 				$sqllen = $ohead;
 			}
+
+			$sql_row = ($rowcnt > 0 ? ', ' : '') . $sql_row;
+			$sql .= $sql_row;
+
+			$rowcnt++;
+			$sqllen += strlen($sql_row);
 		}
 
 		if ($rowcnt > 0) {
@@ -2797,16 +3736,12 @@ function poller_push_data_to_main() : void {
 
 		poller_push_table($remote_db_cnn_id, $host_records, 'host', true, $updates);
 
-		$poller_item_records = db_fetch_assoc_prepared('SELECT local_data_id, host_id, rrd_name, rrd_step, rrd_next_step
-			FROM poller_item
-			WHERE poller_id = ?',
-			[POLLER_ID]);
-
-		$updates = [
-			'rrd_next_step'
-		];
-
-		poller_push_table($remote_db_cnn_id, $poller_item_records, 'poller_item', true, $updates);
+		/**
+		 * poller_item.rrd_next_step is deliberately not pushed.  The Remote Data
+		 * Collector owns its own poll schedule, and the replication paths no
+		 * longer overwrite it, so pushing every poller_item row each polling
+		 * cycle only generated traffic and load on the main database.
+		 */
 
 		$host_errors = db_fetch_assoc_prepared('SELECT *
 			FROM host_errors
@@ -3034,8 +3969,8 @@ function is_process_running(string $tasktype, string $taskname, int $taskid = 0)
 		} else {
 			return 99;
 		}
-	} elseif (cacti_process_still_running((int) $r['pid'])) {
-		// Process Running and fine
+	} elseif (!cacti_process_registry_row_is_local($r) || cacti_process_still_running((int) $r['pid'])) {
+		// Process Running and fine, or held on another host where its pid cannot be checked
 		return true;
 	} else {
 		// Exited process but not unregistered
@@ -3202,6 +4137,68 @@ function cacti_process_kill(int $pid, int $signal = SIGTERM, string $environ = '
 }
 
 /**
+ * End the database connection of a registered process that was just signaled or found gone. A
+ * signal does not stop a statement the process is running: the server keeps running it and
+ * holding its locks until it finishes, and PHP does not run the process's signal handler until
+ * then. The running statement is killed first, then the connection, which rolls back any
+ * transaction it left open and releases its locks. Only another connection of this database
+ * user is ended.
+ *
+ * @param array  $process The process table row, with the connection it recorded.
+ * @param string $environ The log environment to record the action under.
+ *
+ * @return bool True when the statement or the connection was ended.
+ */
+function cacti_process_kill_db_connection(array $process, string $environ = 'POLLER') : bool {
+	$connection_id = (int) ($process['connection_id'] ?? 0);
+
+	if ($connection_id <= 0 || empty($process['started'])) {
+		return false;
+	}
+
+	// connection ids start over when the server restarts, so the recorded id still names this
+	// process's connection only if the server has been up since the process registered
+	$uptime = db_fetch_row("SHOW GLOBAL STATUS LIKE 'Uptime'", false);
+
+	if (!isset($uptime['Value'])) {
+		return false;
+	}
+
+	// every column, since QUERY_ID exists only on MariaDB
+	$thread = db_fetch_row_prepared('SELECT *
+		FROM information_schema.PROCESSLIST
+		WHERE ID = ?
+		AND ID != CONNECTION_ID()
+		AND USER = SUBSTRING_INDEX(CURRENT_USER(), "@", 1)
+		AND UNIX_TIMESTAMP() - ? <= UNIX_TIMESTAMP(?)',
+		[$connection_id, (int) $uptime['Value'], $process['started']]);
+
+	if (!is_array($thread) || !cacti_sizeof($thread)) {
+		return false;
+	}
+
+	cacti_log(sprintf('WARNING: Ending database connection %d of the killed process, busy for %d seconds.', $connection_id, $thread['TIME']), false, $environ);
+
+	// MariaDB kills a statement by its own query id, which is not the connection id, so a
+	// statement that has already finished is never mistaken for the next one. MySQL has no
+	// query id and kills the statement the connection is running.
+	$query_killed = false;
+
+	if (($thread['COMMAND'] ?? '') !== 'Sleep') {
+		if (isset($thread['QUERY_ID'])) {
+			$query_killed = (bool) db_execute_prepared('KILL QUERY ID ?', [(int) $thread['QUERY_ID']], false);
+		} else {
+			$query_killed = (bool) db_execute_prepared('KILL QUERY ?', [$connection_id], false);
+		}
+	}
+
+	// the process may already have closed the connection once its statement ended
+	$connection_killed = (bool) db_execute_prepared('KILL CONNECTION ?', [$connection_id], false);
+
+	return $query_killed || $connection_killed;
+}
+
+/**
  * Tests whether a pid exists without treating a permissions failure as exit.
  *
  * POSIX kill(2) reports EPERM when the process exists but the caller cannot
@@ -3235,15 +4232,129 @@ function cacti_process_pid_exists(int $pid) : bool {
 }
 
 /**
+ * Returns the name this host records against the process registrations it
+ * makes.
+ *
+ * A pid only means something on the host that issued it.  When a poller moves
+ * to another host mid-run, the rows its old host registered must not be read
+ * against the new host's process table.
+ *
+ * @return string The host name, truncated to the width of processes.hostname.
+ */
+function cacti_process_registry_hostname() : string {
+	static $hostname = null;
+
+	if ($hostname === null) {
+		$name     = gethostname();
+		$hostname = substr($name !== false && $name !== '' ? $name : php_uname('n'), 0, 100);
+	}
+
+	return $hostname;
+}
+
+/**
+ * Whether a registry row was registered by this host, so that its pid can be
+ * tested or signalled here.
+ *
+ * Rows written before the hostname column existed carry an empty name and are
+ * treated as local, which is how every row was read before.
+ *
+ * @param array $r A row from the processes table.
+ *
+ * @return bool True when the row's pid belongs to this host.
+ */
+function cacti_process_registry_row_is_local(array $r) : bool {
+	$hostname = (string) ($r['hostname'] ?? '');
+
+	return $hostname === '' || $hostname === cacti_process_registry_hostname();
+}
+
+/**
+ * Removes registry rows whose process no longer exists on this host.
+ *
+ * A process that is killed, or a host that restarts, leaves its rows behind now
+ * that they are no longer held in memory.
+ *
+ * Only rows this host registered are examined.  A row from another host names
+ * a pid in that host's process table, and testing it here would remove the
+ * registration of a task still running there.  Rows without a host name, from
+ * before the column existed, are left to their task's timeout for the same
+ * reason.
+ *
+ * Only the existence of the pid is tested. cacti_process_still_running() also
+ * compares the target with the calling script, which suits a task checking its
+ * own previous run but would report every other task's process as gone when
+ * called from here. A pid that has been reused by an unrelated program keeps
+ * its row until the task's timeout retires it.
+ *
+ * @return int The number of rows removed.
+ */
+function cacti_process_registry_prune() : int {
+	// without a way to test a pid, every row would look dead
+	if (!function_exists('posix_kill') || !db_table_exists('processes') || !db_column_exists('processes', 'hostname')) {
+		return 0;
+	}
+
+	$removed   = 0;
+	$processes = db_fetch_assoc_prepared('SELECT *
+		FROM processes
+		WHERE hostname = ?',
+		[cacti_process_registry_hostname()]);
+
+	if (is_array($processes)) {
+		foreach ($processes as $r) {
+			// a pid this account may not signal still exists
+			if (cacti_process_pid_exists((int) $r['pid'])) {
+				continue;
+			}
+
+			cacti_log(sprintf('NOTE: Removing registered process that is no longer running! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+
+			if (cacti_process_registry_retire($r)) {
+				$removed++;
+			}
+		}
+	}
+
+	return $removed;
+}
+
+/**
+ * Deletes exactly the registry row that was read, and no row that has replaced
+ * it since.
+ *
+ * Retiring a row by task alone, or by task and pid, can delete a registration
+ * another process made after the row was read, and pids can coincide across
+ * hosts.  The row id cannot.
+ *
+ * @param array $r A row read from the processes table, including its id.
+ *
+ * @return bool True when the row was deleted.
+ */
+function cacti_process_registry_retire(array $r) : bool {
+	$deleted = db_execute_prepared('DELETE FROM processes
+		WHERE id = ?
+		AND tasktype = ?
+		AND taskname = ?
+		AND taskid = ?
+		AND pid = ?',
+		[$r['id'], $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']]);
+
+	// a failed statement's error logging can overwrite the shared affected-row count
+	return $deleted !== false && db_affected_rows() > 0;
+}
+
+/**
  * Creates a database-backed mutex for one logical process-registry entry.
  *
  * @param string $tasktype The task type.
  * @param string $taskname The task name.
  * @param int    $taskid   The task id.
+ * @param int    $ttl      Seconds the lock lasts.
  *
  * @return CactiProcessLock|false The lock, or false when it cannot be created.
  */
-function cacti_process_registry_lock(string $tasktype, string $taskname, int $taskid) : CactiProcessLock|false {
+function cacti_process_registry_lock(string $tasktype, string $taskname, int $taskid, int $ttl = CactiProcessLock::TTL) : CactiProcessLock|false {
 	global $database_default, $database_hostname, $database_port, $database_sessions;
 
 	$key        = "$database_hostname:$database_port:$database_default";
@@ -3256,7 +4367,7 @@ function cacti_process_registry_lock(string $tasktype, string $taskname, int $ta
 	}
 
 	try {
-		return CactiProcessLock::fromPdo($connection, $tasktype, $taskname, $taskid);
+		return CactiProcessLock::fromPdo($connection, $tasktype, $taskname, $taskid, $ttl);
 	} catch (Throwable $e) {
 		cacti_log(sprintf('ERROR: Unable to create process registry lock! (%s, %s, %s): %s', $tasktype, $taskname, $taskid, $e->getMessage()), false, 'POLLER');
 
@@ -3321,7 +4432,8 @@ function register_process_start(string $tasktype, string $taskname, int $taskid 
  * @return bool True when this process may start.
  */
 function register_process_start_locked(string $tasktype, string $taskname, int $taskid, int $timeout) : bool {
-	$pid = getmypid();
+	$pid        = getmypid();
+	$registered = false;
 
 	$r = db_fetch_row_prepared('SELECT *,
 		IF(UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP(), UNIX_TIMESTAMP(started), 0) AS timeout_exceeded,
@@ -3335,35 +4447,115 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
 	if (!cacti_sizeof($r)) {
 		cacti_log(sprintf('NOTE: Registering process! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 
-		register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
+		$registered = register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
 	} elseif ($r['timeout_exceeded']) {
 		if ($r['pid'] > 0) {
-			if (cacti_process_still_running((int) $r['pid'])) {
+			if (!cacti_process_registry_row_is_local($r)) {
+				cacti_log(sprintf('WARNING: Retiring timed-out process registered on another host without signalling it! (%s, %s, %s, Process %s, Host %s)', $tasktype, $taskname, $taskid, $r['pid'], $r['hostname']), false, 'POLLER');
+			} elseif (cacti_process_still_running((int) $r['pid'])) {
 				cacti_log(sprintf('ERROR: Process being killed due to timeout! (%s, %s, %s, Process %s, Time %s, Timeout %s, Timestamp %s)', $tasktype, $taskname, $taskid, $r['pid'], $r['timeout_exceeded'], $r['timeout'], $r['current_timestamp']), false, 'POLLER');
 
 				cacti_process_kill((int) $r['pid'], SIGTERM);
 			}
 
-			unregister_process($tasktype, $taskname, $taskid);
-			register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
+			if (cacti_process_registry_row_is_local($r)) {
+				cacti_process_kill_db_connection($r);
+			}
+
+			cacti_process_registry_retire($r);
+			$registered = register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
 		} else {
 			// Should never be reached
 			cacti_log(sprintf('ERROR: Failed registering process.  Invalid pid found.  Unable to kill! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $r['pid']), false, 'POLLER');
 
 			return false;
 		}
+	} elseif (!cacti_process_registry_row_is_local($r)) {
+		cacti_log(sprintf('NOTE: Failed registering process.  Process is registered on another host and has not timed out! (%s, %s, %s, %s, Host %s)', $tasktype, $taskname, $taskid, $pid, $r['hostname']), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+
+		return false;
 	} elseif (cacti_process_still_running((int) $r['pid'])) {
 		cacti_log(sprintf('NOTE: Failed registering process.  Old process still running and has not timed out! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 
 		return false;
 	} else {
 		cacti_log(sprintf('WARNING: Detected process that is exited and did not unregister first! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER');
+		cacti_process_kill_db_connection($r);
 
-		unregister_process($tasktype, $taskname, $taskid);
-		register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
+		cacti_process_registry_retire($r);
+		$registered = register_process($tasktype, $taskname, $taskid, (int) $pid, $timeout);
 	}
 
-	return true;
+	if (!$registered) {
+		cacti_log(sprintf('NOTE: Failed registering process.  Another process registered first! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+	}
+
+	return $registered;
+}
+
+/**
+ * Returns the rows of a cleanup loop that this host may test and signal,
+ * retiring another host's rows once they have timed out.
+ *
+ * A pid registered on another host names a process there, so a cleanup loop
+ * must not test or signal it here.  Left in place for good, though, the row of
+ * a child that died with its host would hold a task, or a parent waiting for
+ * its children to drain, until someone retired it by hand.  Once its timeout
+ * has passed it is retired by id, without a signal.
+ *
+ * @param mixed $rows Rows read from the processes table, including their ids.
+ *
+ * @return array The rows registered by this host, or before hostnames were recorded.
+ */
+function cacti_process_registry_local_rows(mixed $rows) : array {
+	$local = [];
+
+	if (!is_array($rows)) {
+		return $local;
+	}
+
+	foreach ($rows as $r) {
+		if (cacti_process_registry_row_is_local($r)) {
+			$local[] = $r;
+
+			continue;
+		}
+
+		db_execute_prepared('DELETE FROM processes
+			WHERE id = ?
+			AND pid = ?
+			AND UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP()',
+			[$r['id'], $r['pid']]);
+	}
+
+	return $local;
+}
+
+/**
+ * Retires the timed-out registrations another host made for a task, without
+ * signalling anything.
+ *
+ * For callers that count registrations rather than reading them, such as a
+ * parent waiting for its children to drain after its poller moved host.
+ *
+ * @param string $tasktype The task type.
+ * @param string $taskname The task name.
+ *
+ * @return int The number of rows retired.
+ */
+function cacti_process_registry_retire_expired_foreign(string $tasktype, string $taskname) : int {
+	if (!db_column_exists('processes', 'hostname')) {
+		return 0;
+	}
+
+	$deleted = db_execute_prepared('DELETE FROM processes
+		WHERE tasktype = ?
+		AND taskname = ?
+		AND hostname NOT IN (\'\', ?)
+		AND UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP()',
+		[$tasktype, $taskname, cacti_process_registry_hostname()]);
+
+	return $deleted === false ? 0 : (int) db_affected_rows();
 }
 
 /**
@@ -3375,36 +4567,83 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
  * @param int    $pid      Mandatory pid
  * @param int    $timeout  Mandatory timeout
  *
- * @return bool
+ * @return bool True when this process now holds the task, false when another
+ *              process holds it or the task key does not fit the table.
  */
 function register_process(string $tasktype, string $taskname, int $taskid, int $pid, int $timeout) : bool {
 	if (!db_table_exists('processes')) {
 		return true;
 	}
 
-	db_execute_prepared('INSERT INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
-		VALUES (?, ?, ?, ?, ?, NOW(), NOW())',
-		[$tasktype, $taskname, $taskid, $pid, $timeout]);
+	/* INSERT IGNORE would store a truncated key that no lookup or release matches,
+	   and that the unique key would then hold against every task sharing its prefix */
+	if (mb_strlen($tasktype) > 64 || mb_strlen($taskname) > 40) {
+		cacti_log(sprintf('ERROR: Refusing to register a process whose task type or name is too long for the process table! (%s, %s, %s)', $tasktype, $taskname, $taskid), false, 'POLLER');
 
-	return true;
+		return false;
+	}
+
+	$columns = 'tasktype, taskname, taskid, pid, timeout';
+	$values  = '?, ?, ?, ?, ?';
+	$params  = [$tasktype, $taskname, $taskid, $pid, $timeout];
+
+	if (db_column_exists('processes', 'hostname')) {
+		$columns .= ', hostname';
+		$values .= ', ?';
+		$params[] = cacti_process_registry_hostname();
+	}
+
+	// A pooled web worker can keep its connection beyond this request.
+	if (PHP_SAPI === 'cli' && db_column_exists('processes', 'connection_id')) {
+		$columns .= ', connection_id';
+		$values .= ', CONNECTION_ID()';
+	}
+
+	$inserted = db_execute_prepared("INSERT IGNORE INTO processes ($columns, started, last_update)
+		VALUES ($values, NOW(), NOW())", $params);
+
+	/* the unique task key lets one insert through when two processes register together;
+	   a failed statement's error logging can overwrite the shared affected-row count */
+	return $inserted !== false && db_affected_rows() > 0;
 }
 
 /**
  * unregister_process - remove a process from Cacti's process table
  *
+ * Only rows this host registered, or rows from before the hostname column
+ * existed, are removed.  A worker left running on a host its poller has moved
+ * away from would otherwise release the registration its replacement made.
+ *
  * @param string $tasktype Mandatory task type
  * @param string $taskname Mandatory task name
  * @param int    $taskid   Optional task id
  * @param int    $pid      Optional task pid
- *
- * @return bool
  */
 function unregister_process(string $tasktype, string $taskname, int $taskid = 0, int $pid = -1) : bool {
 	if (!db_table_exists('processes')) {
 		return true;
 	}
 
-	if ($pid == -1) {
+	if (db_column_exists('processes', 'hostname')) {
+		$hostname = cacti_process_registry_hostname();
+
+		if ($pid === -1) {
+			db_execute_prepared('DELETE FROM processes
+				WHERE tasktype = ?
+				AND taskname = ?
+				AND taskid = ?
+				AND hostname IN (\'\', ?)',
+				[$tasktype, $taskname, $taskid, $hostname]);
+		} else {
+			db_execute_prepared('DELETE FROM processes
+				WHERE tasktype = ?
+				AND taskname = ?
+				AND taskid = ?
+				AND pid = ?
+				AND hostname IN (\'\', ?)',
+				[$tasktype, $taskname, $taskid, $pid, $hostname]);
+		}
+	} elseif ($pid === -1) {
 		db_execute_prepared('DELETE FROM processes
 			WHERE tasktype = ?
 			AND taskname = ?
@@ -3428,8 +4667,6 @@ function unregister_process(string $tasktype, string $taskname, int $taskid = 0,
  * @param string $tasktype Mandatory task type
  * @param string $taskname Mandatory task name
  * @param int    $taskid   Optional task id
- *
- * @return bool
  */
 function heartbeat_process(string $tasktype, string $taskname, int $taskid = 0) : bool {
 	if (!db_table_exists('processes')) {
@@ -3454,8 +4691,6 @@ function heartbeat_process(string $tasktype, string $taskname, int $taskid = 0) 
  * @param string $taskname Optional task name
  * @param int    $taskid   Optional task id
  * @param int    $pid      Optional pid
- *
- * @return bool
  */
 function timeout_kill_registered_processes(string $tasktype = '', string $taskname = '', int $taskid = 0, int $pid = -1) : bool {
 	if (!db_table_exists('processes')) {
@@ -3465,22 +4700,22 @@ function timeout_kill_registered_processes(string $tasktype = '', string $taskna
 	$sql_where = '';
 	$params    = [];
 
-	if ($tasktype != '') {
+	if ($tasktype !== '') {
 		$sql_where .= ' AND tasktype = ?';
 		$params[] = $tasktype;
 	}
 
-	if ($taskname != '') {
+	if ($taskname !== '') {
 		$sql_where .= ' AND taskname = ?';
 		$params[] = $taskname;
 	}
 
-	if ($taskid != 0) {
+	if ($taskid !== 0) {
 		$sql_where .= ' AND taskid = ?';
 		$params[] = $taskid;
 	}
 
-	if ($pid != -1) {
+	if ($pid !== -1) {
 		$sql_where .= ' AND pid = ?';
 		$params[] = $pid;
 	}
@@ -3492,14 +4727,20 @@ function timeout_kill_registered_processes(string $tasktype = '', string $taskna
 
 	if (cacti_sizeof($processes)) {
 		foreach ($processes as $r) {
-			if (cacti_process_still_running((int) $r['pid'])) {
+			if (!cacti_process_registry_row_is_local($r)) {
+				cacti_log(sprintf('ERROR: Process registered on another host timed out and was not signalled! (%s, %s, %s, %s, Host %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid'], $r['hostname']), false, 'POLLER');
+			} elseif (cacti_process_still_running((int) $r['pid'])) {
 				cacti_log(sprintf('ERROR: Process killed due to timeout! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']), false, 'POLLER');
 				cacti_process_kill((int) $r['pid'], SIGTERM);
 			} else {
 				cacti_log(sprintf('ERROR: Detected process that is gone and did not unregister first! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']), false, 'POLLER');
 			}
 
-			unregister_process($r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']);
+			if (cacti_process_registry_row_is_local($r)) {
+				cacti_process_kill_db_connection($r);
+			}
+
+			cacti_process_registry_retire($r);
 		}
 	}
 

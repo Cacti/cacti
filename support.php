@@ -877,10 +877,10 @@ function show_cacti_processes() : void {
 	$sql_inner = '';
 
 	foreach (array_keys($tables) as $table) {
-		$sql_inner .= ($sql_inner != '' ? ' UNION ' : '') . $definitions[$table]['select'];
+		$sql_inner .= ($sql_inner !== '' ? ' UNION ' : '') . $definitions[$table]['select'];
 	}
 
-	if ($sql_inner == '') {
+	if ($sql_inner === '') {
 		// no process tables available; render the empty result rather than
 		// building a broken 'FROM ()' UNION
 		$total_rows = 0;
@@ -1216,8 +1216,14 @@ function show_database_settings() : void {
 	}
 }
 
-function show_database_permissions() : void {
-	$status = db_get_permissions(true);
+/**
+ * show_database_permissions - renders the database user's permissions table
+ *
+ * @param array|null $status Permissions keyed by database, then permission name;
+ *                           defaults to the current user's permissions
+ */
+function show_database_permissions(?array $status = null) : void {
+	$status ??= db_get_permissions(true);
 
 	$display_text = [
 		__('Permission Name'), __('Database'), __('Value'),
@@ -1234,15 +1240,15 @@ function show_database_permissions() : void {
 		$r     = 0;
 
 		foreach ($perms as $key => $value) {
-			if (($r % 2) == 0 || $first) {
+			if (($r % 2) === 0 || $first) {
 				form_alternate_row("line$j");
 			}
 
-			print '<td>' . $key . '</td>';
-			print '<td>' . $database . '</td>';
+			print '<td>' . htmle($key) . '</td>';
+			print '<td>' . htmle($database) . '</td>';
 			print '<td>' . ($value ? __('Yes') : __('No')) . '</td>';
 
-			if (($r % 2) == 1) {
+			if (($r % 2) === 1) {
 				form_end_row();
 			}
 
@@ -1250,7 +1256,7 @@ function show_database_permissions() : void {
 			$first = false;
 		}
 
-		if (($r % 2) == 1) {
+		if (($r % 2) === 1) {
 			print '<td>&nbsp;</td>';
 			print '<td>&nbsp;</td>';
 			print '<td>&nbsp;</td>';
@@ -1525,28 +1531,30 @@ function show_tech_summary() : void {
 	print '</td>';
 	form_end_row();
 
-	$processes = db_fetch_cell('SELECT
-		GROUP_CONCAT(
-			CONCAT("' . __('Name: ') . '", name, ", ' . __('Procs: ') . '", processes) SEPARATOR "<br>"
-		) AS poller
+	$pollers = db_fetch_assoc('SELECT name, processes, threads
 		FROM poller
-		WHERE disabled=""');
+		WHERE disabled=""
+		ORDER BY id');
 
-	$threads = db_fetch_cell('SELECT
-		GROUP_CONCAT(
-			CONCAT("' . __('Name: ') . '", name, ", ' . __('Threads: ') . '", threads) SEPARATOR "<br>"
-		) AS poller
-		FROM poller
-		WHERE disabled=""');
+	$processes = [];
+	$threads   = [];
+
+	// Data Collector names are stored text, so print them as text
+	if (is_array($pollers)) {
+		foreach ($pollers as $poller) {
+			$processes[] = __('Name: ') . html_escape($poller['name']) . ', ' . __('Procs: ') . html_escape($poller['processes']);
+			$threads[]   = __('Name: ') . html_escape($poller['name']) . ', ' . __('Threads: ') . html_escape($poller['threads']);
+		}
+	}
 
 	form_alternate_row();
 	print '<td>' . __('Concurrent Processes') . '</td>';
-	print '<td>' . $processes . '</td>';
+	print '<td>' . implode('<br>', $processes) . '</td>';
 	form_end_row();
 
 	form_alternate_row();
 	print '<td>' . __('Max Threads') . '</td>';
-	print '<td>' . $threads . '</td>';
+	print '<td>' . implode('<br>', $threads) . '</td>';
 	form_end_row();
 
 	$script_servers = read_config_option('php_servers');
@@ -1567,10 +1575,11 @@ function show_tech_summary() : void {
 		$max_local_connections = db_get_global_variable('max_connections');
 	}
 
-	$total_dc_threads = db_fetch_cell("SELECT
-		SUM((processes * threads) + (processes * $script_servers)) AS threads
+	$total_dc_threads = db_fetch_cell_prepared("SELECT
+		SUM((processes * threads) + (processes * ?)) AS threads
 		FROM poller
-		WHERE disabled = ''");
+		WHERE disabled = ''",
+		[$script_servers]);
 
 	$recommend_mc = $total_dc_threads + 100;
 
@@ -1800,6 +1809,7 @@ function show_tech_summary() : void {
 			form_end_row();
 			form_alternate_row();
 			print '<td></td>';
+			// xgettext:no-php-format
 			print '<td>' . __('Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method.') . '</td>';
 			form_end_row();
 		} else {

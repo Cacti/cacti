@@ -41,6 +41,12 @@ use Symfony\Component\Validator\Constraints as Assert;
 // set default action
 set_default_action();
 
+// Reloading a data query and saving the defaults change stored data, so they
+// must arrive by POST with a CSRF token.
+if (in_array(grv('action'), ['query_reload', 'ajax_save', 'ajax_save_filter'], true)) {
+	csrf_require_post();
+}
+
 switch (grv('action')) {
 	case 'save':
 		form_save();
@@ -378,11 +384,11 @@ function create_graphs_new_filter(array $host, array $snmp_queries) : array {
 				'title'   => __('Reset Filter to Default Values'),
 			],
 			'save' => [
-				'method'  => 'button',
-				'display' => __('Save'),
-				'title'   => __('Save the Filter for the User'),
-				'url'     => 'graphs_new.php?action=ajax_save_filter',
-				'status'  => __('Filter Settings Saved')
+				'method'   => 'button',
+				'display'  => __('Save'),
+				'title'    => __('Save the Filter for the User'),
+				'status'   => __('Filter Settings Saved'),
+				'callback' => 'postUrl({ url: \'graphs_new.php?action=ajax_save_filter\', funcEnd: \'finishFinalize\' }, { __csrf_magic: csrfMagicToken, rows: $(\'#rows\').val(), graph_type: $(\'#graph_type\').val() })'
 			]
 		],
 		'links' => [
@@ -631,9 +637,9 @@ function graphs() : void {
 		// create a row for each graph template associated with the host template
 		if (cacti_sizeof($graph_templates)) {
 			foreach ($graph_templates as $graph_template) {
-				$query_row = $graph_template['graph_template_id'];
+				$query_row = (int) $graph_template['graph_template_id'];
 
-				print "<tr id='gt_line$query_row' style='display:table-row' class='selectable " . (($i % 2 == 0) ? 'odd' : 'even') . "'>";
+				print "<tr id='gt_line$query_row' style='display:table-row' class='selectable " . (($i % 2 === 0) ? 'odd' : 'even') . "'>";
 
 				$i++;
 
@@ -826,7 +832,7 @@ function graphs() : void {
 						if (cacti_sizeof($field_names)) {
 							foreach ($field_names as $column) {
 								$field_name = $column['field_name'];
-								$sql_query .= ", MAX(CASE WHEN field_name='$field_name' THEN field_value ELSE NULL END) AS '$field_name'";
+								$sql_query .= ', MAX(CASE WHEN field_name = ' . db_qstr($field_name) . ' THEN field_value ELSE NULL END) AS ' . db_qstr($field_name);
 								$i++;
 							}
 						}
@@ -877,7 +883,7 @@ function graphs() : void {
 							if (($field_array['direction'] == 'input' || $field_array['direction'] == 'input-output') && cacti_sizeof($field_names)) {
 								foreach ($field_names as $row) {
 									if ($row['field_name'] == $field_name) {
-										$html_dq_header .= "<th class='tableSubHeaderColumn'>" . $field_array['name'] . '</th>';
+										$html_dq_header .= "<th class='tableSubHeaderColumn'>" . html_escape($field_array['name']) . '</th>';
 
 										break;
 									}
@@ -886,7 +892,7 @@ function graphs() : void {
 						}
 
 						if (!cacti_sizeof($snmp_query_indexes)) {
-							print "<tr class='odd'><td>" . __('This Data Query returned 0 rows, perhaps there was a problem executing this Data Query.') . "<a href='" . htmle('host.php?action=query_verbose&id=' . $snmp_query['id'] . '&host_id=' . $host['id']) . "'>" . __('You can run this Data Query in debug mode') . '</a> ' . __('From there you can get more information.') . '</td></tr>';
+							print "<tr class='odd'><td>" . __('This Data Query returned 0 rows, perhaps there was a problem executing this Data Query.') . "<a class='linkEditMain' href='" . htmle('host.php?action=query_verbose&id=' . $snmp_query['id'] . '&host_id=' . $host['id']) . "'>" . __('You can run this Data Query in debug mode') . '</a> ' . __('From there you can get more information.') . '</td></tr>';
 						} else {
 							print "<tr class='tableHeader'>
 									$html_dq_header
@@ -991,7 +997,7 @@ function graphs() : void {
 							<button type='button' class='ui-button ui-corner-all ui-widget default' id='default_" . $snmp_query['id'] . "' title='" . __esc('Make selection default') . "'>" . __esc('Set Default') . "</button>
 						</td>
 						<td class='right'>
-							<select class='dqselect' name='sgg_" . $snmp_query['id'] . "' id='sgg_" . $snmp_query['id'] . "' onChange='dqUpdateDeps(" . $snmp_query['id'] . ',' . (isset($column_counter) ? $column_counter : '') . ");'>
+							<select class='dqselect' name='sgg_" . $snmp_query['id'] . "' id='sgg_" . $snmp_query['id'] . "' onChange='dqUpdateDeps(" . $snmp_query['id'] . ',' . ($column_counter ?? '') . ");'>
 								";
 					html_create_list($data_query_graphs, 'name', 'id', $selected);
 					print '
@@ -1007,15 +1013,15 @@ function graphs() : void {
 		}
 	}
 
-	if ($script != '') {
+	if ($script !== '') {
 		$script .= "$(function() {
 			$('[id^=\'reload\']').click(function(data) {
 				$(this).addClass('fa-spin');
-				loadUrl({url:'graphs_new.php?action=query_reload&id='+$(this).attr('data-id')+'&host_id='+$('#host_id').val()})
+				window.postUrl({url:'graphs_new.php?action=query_reload&id='+$(this).attr('data-id')+'&host_id='+$('#host_id').val()}, {__csrf_magic: csrfMagicToken})
 			});
 		});";
 
-		$script .= "$('.default').click(function() { $.get('graphs_new.php?action=ajax_save&query=" . (isset($snmp_query['id']) ? $snmp_query['id'] : '') . "'+'&item='+$(\".dqselect\").val()).fail(function(data) { getPresentHTTPError(data); });}); $('tr.notemplate').tooltip();</script>";
+		$script .= "$('.default').click(function() { $.post('graphs_new.php?action=ajax_save&query=" . ($snmp_query['id'] ?? '') . "'+'&item='+$(\".dqselect\").val(), {__csrf_magic: csrfMagicToken}).fail(function(data) { getPresentHTTPError(data); });}); $('tr.notemplate').tooltip();</script>";
 
 		print $script;
 	}

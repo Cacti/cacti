@@ -55,7 +55,9 @@ if ($samlPost) {
 
 require_once('./include/auth.php');
 
+use Cacti\Auth\FreshAuthentication;
 use Cacti\Auth\LoginProviderFactory;
+use Cacti\Auth\OpenIdLoginProvider;
 use Cacti\Auth\RedirectLoginProviderInterface;
 use Cacti\Auth\SamlLoginProvider;
 
@@ -130,7 +132,13 @@ try {
 
 	cacti_log('LOGIN FAILED: SSO Provider \'' . $providerName . '\' threw ' . get_class($e) . ': ' . $e->getMessage(), false, 'AUTH');
 
-	auth_display_custom_error_message(__('Access Denied!  Login Failed.'));
+	if (($_SESSION['sess_mfa_challenge']['realm'] ?? null) === (int) $realm) {
+		unset($_SESSION['sess_mfa_challenge']);
+		http_response_code(403);
+		print __esc('Unable to confirm your identity.');
+	} else {
+		auth_display_custom_error_message(__('Access Denied!  Login Failed.'));
+	}
 
 	exit;
 }
@@ -146,6 +154,13 @@ function login_sso_complete(RedirectLoginProviderInterface $provider, int $realm
 	$result = $provider->complete();
 
 	if (!$result->success) {
+		if (($_SESSION['sess_mfa_challenge']['realm'] ?? null) === $realm) {
+			unset($_SESSION['sess_mfa_challenge']);
+			http_response_code(403);
+			print __esc('Unable to confirm your identity.');
+
+			return;
+		}
 		cacti_log(sprintf("LOGIN FAILED: SSO Provider '%s' Error from IP address %s: %s", $provider->getName(), get_client_addr(), $result->error), false, 'AUTH');
 
 		auth_display_custom_error_message($result->error !== '' ? $result->error : __('Access Denied!  Login Failed.'));
@@ -160,6 +175,22 @@ function login_sso_complete(RedirectLoginProviderInterface $provider, int $realm
 		[$result->username, $realm]);
 
 	$user = is_array($user) ? $user : [];
+
+	if ($result->mfaChallenge !== '') {
+		// A step-up proves the person who signed in; an OpenID Connect identity
+		// that is not already linked to the account proves nothing about it.
+		$unlinked = $provider instanceof OpenIdLoginProvider && ($result->claims['link'] ?? '') !== OpenIdLoginProvider::LINK_KEPT;
+
+		if ($unlinked || !$user || $user['enabled'] !== 'on' || $user['locked'] === 'on' || !auth_user_has_access($user)
+			|| !FreshAuthentication::complete($result->mfaChallenge, (int) $user['id'], $realm, $result->authenticatedAt)) {
+			http_response_code(403);
+			print __esc('Unable to confirm your identity.');
+
+			return;
+		}
+
+		cacti_redirect(CACTI_PATH_URL . 'auth_profile.php', ['tab' => '2fa']);
+	}
 
 	$templateUserId = method_exists($provider, 'getTemplateUserId') ? $provider->getTemplateUserId() : 0;
 
@@ -179,24 +210,60 @@ function login_sso_complete(RedirectLoginProviderInterface $provider, int $realm
 			exit;
 		}
 
-		user_copy($template['username'], $result->username, 0, $realm, false, [
+		$createdId = user_copy($template['username'], $result->username, 0, $realm, false, [
 			'full_name'     => $result->claims['full_name'] ?? '',
 			'email_address' => $result->claims['email'] ?? '',
 		]);
 
-		$user = db_fetch_row_prepared('SELECT *
+		$user = $createdId === false ? [] : db_fetch_row_prepared('SELECT *
 			FROM user_auth
 			WHERE username = ?
 			AND realm = ?',
 			[$result->username, $realm]);
 
 		$user = is_array($user) ? $user : [];
+
+		// Only the account this request created may continue. A failed copy, or
+		// a lookup that finds another account of that name, as a concurrent
+		// first sign-in can create, is refused without changing any account.
+		if (!cacti_sizeof($user) || (int) $user['id'] !== (int) $createdId) {
+			cacti_log(sprintf("LOGIN FAILED: User '%s' could not be created from the template of SSO Provider '%s'.", $result->username, $provider->getName()), false, 'AUTH');
+
+			auth_display_custom_error_message(__('Access Denied!  Login Failed.'));
+
+			exit;
+		}
+
+		// The account was just made for this OpenID Connect identity, so it is
+		// linked now: if a check below refuses the sign-in, the account must not
+		// be left unlinked for another identity to claim later.
+		if ($provider instanceof OpenIdLoginProvider && !$provider->linkIdentity((int) $user['id'], $result->claims)) {
+			// Left in place, the unlinked account could be claimed by username
+			// later. It is removed only while no identity is linked to it.
+			$removed = OpenIdLoginProvider::removeUnlinkedAccount((int) $user['id']);
+
+			cacti_log(sprintf("LOGIN FAILED: User '%s' could not be linked to the identity asserted by SSO Provider '%s'%s.", $user['username'], $provider->getName(), $removed ? ', so the new account is removed' : ''), false, 'AUTH');
+
+			auth_display_custom_error_message(__('Access Denied!  Login Failed.'));
+
+			exit;
+		}
 	}
 
 	if (!cacti_sizeof($user)) {
 		cacti_log("LOGIN FAILED: user '" . $result->username . "' authenticated but the provider has no template and no existing account.", false, 'AUTH');
 
 		auth_display_custom_error_message(__('Access Denied!  Provider template is not configured.  Please contact your Administrator.'));
+
+		exit;
+	}
+
+	// A subject linked to another account, or an account linked to another
+	// subject, is refused before the account's groups are touched.
+	if ($provider instanceof OpenIdLoginProvider && $provider->identityConflicts((int) $user['id'], $result->claims)) {
+		cacti_log(sprintf("LOGIN FAILED: User '%s' is linked to a different identity than the one asserted by SSO Provider '%s'.", $user['username'], $provider->getName()), false, 'AUTH');
+
+		auth_display_custom_error_message(__('Access Denied!  Login Failed.'));
 
 		exit;
 	}
@@ -220,6 +287,23 @@ function login_sso_complete(RedirectLoginProviderInterface $provider, int $realm
 		exit;
 	}
 
+	// A locked account is refused before an identity link is written for it.
+	if (($user['locked'] ?? '') == 'on') {
+		auth_display_custom_error_message(__('Access Denied! User account locked.'));
+
+		exit;
+	}
+
+	// OpenID Connect accounts follow the ID token's issuer and subject from
+	// here on. The link is only written for an account allowed to sign in.
+	if ($provider instanceof OpenIdLoginProvider && !$provider->linkIdentity((int) $user['id'], $result->claims)) {
+		cacti_log(sprintf("LOGIN FAILED: User '%s' could not be linked to the identity asserted by SSO Provider '%s'.", $user['username'], $provider->getName()), false, 'AUTH');
+
+		auth_display_custom_error_message(__('Access Denied!  Login Failed.'));
+
+		exit;
+	}
+
 	if (!cacti_auth_transition((int) $user['id'], 'sso_login')) {
 		auth_display_custom_error_message(__('Access Denied! User account locked.'));
 
@@ -234,6 +318,8 @@ function login_sso_complete(RedirectLoginProviderInterface $provider, int $realm
 		(username, user_id, result, ip, time)
 		VALUES (?, ?, 1, ?, NOW())',
 		[$user['username'], $user['id'], $client_addr]);
+
+	FreshAuthentication::record((int) $user['id'], $result->authenticatedAt);
 
 	$_SESSION[SESS_USER_ID]     = $user['id'];
 	$_SESSION[SESS_USER_AGENT]  = $_SERVER['HTTP_USER_AGENT'] ?? '';

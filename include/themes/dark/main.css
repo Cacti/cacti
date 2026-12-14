@@ -344,6 +344,12 @@ label {
 	color: yellow;
 }
 
+/* Selected and hovered rows recolour their text; highlighted text follows it so it stays readable. */
+tr.selected .newObject,
+tr.selectable:hover .newObject {
+	color: inherit;
+}
+
 .updateObject {
 	color: grey;
 }
@@ -1399,15 +1405,6 @@ legend {
 	background: -webkit-linear-gradient(bottom, #252426 0%, #0C0D0D 100%);
 	background: -ms-linear-gradient(bottom, #252426 0%, #0C0D0D 100%);
 	background: linear-gradient(to bottom, #252426 0%, #0C0D0D 100%);
-}
-
-.cactiInstallTableTitleRow {
-	border-color: -webkit-gradient( linear, left top, left bottom, color-stop(0, #252426), color-stop(1, #0C0D0D));
-	border-color: -o-linear-gradient(bottom, #252426 0%, #0C0D0D 100%);
-	border-color: -moz-linear-gradient(bottom, #252426 0%, #0C0D0D 100%);
-	border-color: -webkit-linear-gradient(bottom, #252426 0%, #0C0D0D 100%);
-	border-color: -ms-linear-gradient(bottom, #252426 0%, #0C0D0D 100%);
-	border-color: linear-gradient(to bottom, #252426 0%, #0C0D0D 100%);
 }
 
 .cactiTableTitle {
@@ -2627,7 +2624,6 @@ tr#realtime td:first-child {
 .graphDrillDown {
 	display: inline-block;
 	vertical-align: top;
-	align-self: left;
 	z-index: 4;
 	padding: 3px;
 	height: 200px;
@@ -2693,7 +2689,8 @@ tr#realtime td:first-child {
 }
 
 .ui-tooltip {
-	max-width: 500px;
+	max-width: min(500px, calc(100vw - 32px));
+	width: max-content;
 	word-break: break-word;
 }
 

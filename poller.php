@@ -232,7 +232,7 @@ $poller_interval = intval(read_config_option('poller_interval'));
 $poller_lastrun  = intval(read_config_option('poller_lastrun_' . $poller_id));
 
 // is boost enabled
-$boost_enabled   = read_config_option('boost_rrd_update_enable') == 'on' ? true : false;
+$boost_enabled   = read_config_option('boost_rrd_update_enable') == 'on';
 
 // check the last time a mibs run was executed
 $poller_mibsrun  = read_config_option('poller_mibsrun_' . $poller_id);
@@ -444,16 +444,19 @@ if ((($poller_start - $poller_lastrun - 10) > MAX_POLLER_RUNTIME) && ($poller_la
 			1) . ' seconds have passed since the last poll!',
 		true,
 		'POLLER');
-	admin_email(__('Cacti System Warning'),
-		__('WARNING: %s is out of sync with the Poller Interval for Poller[%d]!  ' .
-			'The Poller Interval is %d seconds, with a maximum of a %d seconds, ' .
-			'but %d seconds have passed since the last poll!',
-			$task_type,
-			$poller_id,
-			$poller_interval,
-			$min_period,
-			number_format_i18n($poller_start - $poller_lastrun,
-				1)));
+
+	if (debounce_run_notification('poller_out_of_sync:' . $poller_id, 0)) {
+		admin_email(__('Cacti System Warning'),
+			__('WARNING: %s is out of sync with the Poller Interval for Poller[%d]!  ' .
+				'The Poller Interval is %d seconds, with a maximum of a %d seconds, ' .
+				'but %d seconds have passed since the last poll!',
+				$task_type,
+				$poller_id,
+				$poller_interval,
+				$min_period,
+				number_format_i18n($poller_start - $poller_lastrun,
+					1)));
+	}
 }
 
 // used for current implementation for individual pollers
@@ -568,9 +571,10 @@ while ($poller_runs_completed < $poller_runs) {
 			WHERE poller_id = ?
 			AND h.deleted = ''
 			AND IFNULL(h.disabled,'') != 'on'
+			AND h.availability_method != ?
 			$sql_where
 			ORDER BY id",
-			[$poller_id]);
+			[$poller_id, AVAIL_STREAM]);
 
 		$total_polling_hosts = cacti_sizeof($polling_hosts);
 
@@ -578,6 +582,11 @@ while ($poller_runs_completed < $poller_runs) {
 			$polling_hosts = array_merge([0 => ['id' => '0']], $polling_hosts);
 		} else {
 			$polling_hosts = [0 => ['id' => '0']];
+
+			// With only Stream Devices left, device-less poller items still need a process
+			if (db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_item WHERE host_id = 0 AND poller_id = ?', [$poller_id]) > 0) {
+				$total_polling_hosts = 1;
+			}
 		}
 	} else {
 		$polling_hosts = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . " h.id
@@ -587,9 +596,10 @@ while ($poller_runs_completed < $poller_runs) {
 			WHERE poller_id = ?
 			AND h.deleted = ''
 			AND IFNULL(h.disabled, '') != 'on'
+			AND h.availability_method != ?
 			$sql_where
 			ORDER BY id",
-			[$poller_id]);
+			[$poller_id, AVAIL_STREAM]);
 
 		$total_polling_hosts = cacti_sizeof($polling_hosts);
 	}
@@ -648,10 +658,13 @@ while ($poller_runs_completed < $poller_runs) {
 		cacti_log("WARNING: There are $running_processes processes detected as overrunning a polling cycle, please investigate",
 			true,
 			'POLLER');
-		admin_email(__('Cacti System Warning'),
-			__('WARNING: There are %d processes detected as overrunning a polling cycle for Poller[%d], please investigate.',
-				$running_processes,
-				$poller_id));
+
+		if (debounce_run_notification('poller_overrun_processes:' . $poller_id, 0)) {
+			admin_email(__('Cacti System Warning'),
+				__('WARNING: There are %d processes detected as overrunning a polling cycle for Poller[%d], please investigate.',
+					$running_processes,
+					$poller_id));
+		}
 	}
 
 	db_execute_prepared('DELETE FROM poller_time
@@ -699,14 +712,7 @@ while ($poller_runs_completed < $poller_runs) {
 			$issue_list .= ", Additional Issues Remain.  Only showing first $issues_limit";
 		}
 
-		$po_debounce = read_config_option('poller_output_debounce');
-
-		if ($po_debounce == '') {
-			set_config_option('poller_output_debounce', '3600');
-			$po_debounce = 3600;
-		}
-
-		if ($po_debounce == 0 || debounce_run_notification('poller_output_not_empty', $po_debounce)) {
+		if (debounce_run_notification('poller_output_not_empty:' . $poller_id, 3600)) {
 			cacti_log("WARNING: Poller Output Table not Empty.  Issues: $count, $issue_list", true, 'POLLER');
 
 			admin_email(__('Cacti System Warning'),
@@ -763,10 +769,12 @@ while ($poller_runs_completed < $poller_runs) {
 				true,
 				'POLLER');
 
-			admin_email(__('Cacti System Warning'),
-				__('ERROR: The spine path: %s is invalid for Poller[%d].  Poller can not continue!',
-					read_config_option('path_spine'),
-					$poller_id));
+			if (debounce_run_notification('poller_spine_path_invalid:' . $poller_id, 0)) {
+				admin_email(__('Cacti System Warning'),
+					__('ERROR: The spine path: %s is invalid for Poller[%d].  Poller can not continue!',
+						read_config_option('path_spine'),
+						$poller_id));
+			}
 
 			exit;
 		}
@@ -925,10 +933,13 @@ while ($poller_runs_completed < $poller_runs) {
 					// end the process if the runtime exceeds MAX_POLLER_RUNTIME
 					if (($poller_start + MAX_POLLER_RUNTIME) < time()) {
 						cacti_log('Maximum runtime of ' . MAX_POLLER_RUNTIME . ' seconds exceeded. Exiting.', true, 'POLLER');
-						admin_email(__('Cacti System Warning'),
-							__('Maximum runtime of %d seconds exceeded for Poller[%d]. Exiting.',
-								MAX_POLLER_RUNTIME,
-								$poller_id));
+
+						if (debounce_run_notification('poller_max_runtime:' . $poller_id, 0)) {
+							admin_email(__('Cacti System Warning'),
+								__('Maximum runtime of %d seconds exceeded for Poller[%d]. Exiting.',
+									MAX_POLLER_RUNTIME,
+									$poller_id));
+						}
 
 						// generate a snmp notification
 						snmpagent_poller_exiting();
@@ -1061,14 +1072,8 @@ while ($poller_runs_completed < $poller_runs) {
 				$sql_where");
 		}
 	} else {
-		$pr_exceeded = read_config_option('poller_runtime_exceeded');
 		$exceeds     = intval(read_config_option('poller_runtime_exceeded_count_' . $poller_id));
 		$exceedstot  = intval(read_config_option('poller_runtime_exceeded_time_' . $poller_id));
-
-		if ($pr_exceeded == '') {
-			set_config_option('poller_runtime_exceeded', '3600');
-			$pr_exceeded = 3600;
-		}
 
 		$exceeds++;
 		$exceedstot += $loop_end - $loop_start - $poller_interval;
@@ -1076,10 +1081,10 @@ while ($poller_runs_completed < $poller_runs) {
 		set_config_option('poller_runtime_exceeded_count_' . $poller_id, $exceeds);
 		set_config_option('poller_runtime_exceeded_total_' . $poller_id, $exceedstot);
 
-		if ($pr_exceeded == 0 || debounce_run_notification('poller_runtime_exeeded', $pr_exceeded)) {
-			$message = 'Cacti Polling Cycle Exceeded Poller Interval by an average of %s seconds over the last %s hours.';
-			$memail  = __($message, round($exceedstot / $exceeds, 2), round($pr_exceeded / 3600,2));
-			$mlog    = sprintf($message, round($exceedstot / $exceeds, 2), round($pr_exceeded / 3600,2));
+		if (debounce_run_notification('poller_cycle_exceeded:' . $poller_id, 3600)) {
+			$message = 'Cacti Polling Cycle Exceeded Poller Interval by an average of %s seconds over the last %s polling cycles.';
+			$memail  = __($message, round($exceedstot / $exceeds, 2), $exceeds);
+			$mlog    = sprintf($message, round($exceedstot / $exceeds, 2), $exceeds);
 
 			cacti_log('WARNING:' . $mlog, true, 'POLLER', $level);
 
@@ -1178,7 +1183,7 @@ function host_status_cache_check() : void {
 }
 
 function bad_index_check(bool $mibs) : void {
-	if ($mibs == true) {
+	if ($mibs === true) {
 		$bad_index_devices = db_fetch_cell('SELECT GROUP_CONCAT(DISTINCT dl.host_id)
 			FROM data_local dl
 			LEFT JOIN data_template_data dtd
@@ -1257,14 +1262,14 @@ function poller_replicate_check() : void {
 		$sync_interval = 7200;
 	}
 
-	$pollers = db_fetch_assoc("SELECT id
+	$pollers = db_fetch_assoc_prepared("SELECT id
 		FROM poller
 		WHERE id > 1
 		AND dbhost NOT IN ('localhost', '127.0.0.1', '')
 		AND disabled = ''
 		AND sync_interval != 0
-		AND (last_sync = '0000-00-00 00:00:00' OR requires_sync = 'on'
-		OR (UNIX_TIMESTAMP()-UNIX_TIMESTAMP(last_sync) >= IFNULL(sync_interval, $sync_interval)))");
+		AND (last_sync = '0000-00-00 00:00:00' OR requires_sync IN ('on', 'go')
+		OR (UNIX_TIMESTAMP()-UNIX_TIMESTAMP(last_sync) >= IFNULL(sync_interval, ?)))", [$sync_interval]);
 
 	if (cacti_sizeof($pollers)) {
 		foreach ($pollers as $poller) {
@@ -1335,11 +1340,11 @@ function log_cacti_stats(float $loop_start, string $method, int $concurrent_proc
 		WHERE h.poller_id = ?',
 		[$poller_id]);
 
-	if ($hosts_per_process == -1) {
+	if ($hosts_per_process === -1) {
 		$hosts_per_process = 0;
 	}
 
-	if ($num_hosts == -1) {
+	if ($num_hosts === -1) {
 		$num_hosts = 0;
 	}
 
@@ -1513,12 +1518,14 @@ function poller_run_stats(float $loop_start) : bool {
 					true,
 					'POLLER');
 
-				admin_email(__('Cacti System Warning'),
-					__('WARNING: 24 Hour Poller[%d] Average run time threshold breached.  It ' .
-						'is %f seconds (more than %d &#37; of threshold.)',
-						$poller_id,
-						$ratio,
-						$threshold_24h));
+				if (debounce_run_notification('poller_runtime_average:' . $poller_id, 0)) {
+					admin_email(__('Cacti System Warning'),
+						__('WARNING: 24 Hour Poller[%d] Average run time threshold breached.  It ' .
+							'is %f seconds (more than %d &#37; of threshold.)',
+							$poller_id,
+							$ratio,
+							$threshold_24h));
+				}
 			}
 		}
 	}
@@ -1540,13 +1547,15 @@ function poller_run_stats(float $loop_start) : bool {
 				true,
 				'POLLER');
 
-			admin_email(__('Cacti System Warning'),
-				__('WARNING: In last hour Poller[%d] run time exceeded the threshold %d ' .
-					'times (limit %d) by %d percent of the time limit.',
-					$poller_id,
-					$count,
-					$threshold_1h_count,
-					$threshold_1h));
+			if (debounce_run_notification('poller_runtime_threshold:' . $poller_id, 0)) {
+				admin_email(__('Cacti System Warning'),
+					__('WARNING: In last hour Poller[%d] run time exceeded the threshold %d ' .
+						'times (limit %d) by %d percent of the time limit.',
+						$poller_id,
+						$count,
+						$threshold_1h_count,
+						$threshold_1h));
+			}
 		}
 	}
 
@@ -1572,8 +1581,10 @@ function multiple_poller_boost_check() : void {
 			false,
 			'POLLER');
 
-		admin_email(__('Cacti System Notification'),
-			__('NOTE: A second Cacti data collector has been added.  Therefore, enabling boost automatically!'));
+		if (debounce_run_notification('boost_auto_enabled', 0)) {
+			admin_email(__('Cacti System Notification'),
+				__('NOTE: A second Cacti data collector has been added.  Therefore, enabling boost automatically!'));
+		}
 
 		set_config_option('boost_rrd_update_enable', 'on');
 		set_config_option('boost_rrd_update_system_enable', 'on');
@@ -1593,8 +1604,6 @@ function spikekill_poller_bottom() : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -1603,8 +1612,6 @@ function display_version() : void {
 
 /**
  * display_help - displays useful help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

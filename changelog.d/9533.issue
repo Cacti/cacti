@@ -1,0 +1,1 @@
+Recognise 1.2.32 as a database version so cli/upgrade_database.php and the installer can upgrade a 1.2.32 install to 1.3

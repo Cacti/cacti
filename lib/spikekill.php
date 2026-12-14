@@ -94,23 +94,23 @@ class spikekill {
 			}
 		}
 
-		if ($rrdfile != '') {
+		if ($rrdfile !== '') {
 			$this->rrdfile = $rrdfile;
 		}
 
-		if ($method != '') {
+		if ($method !== '') {
 			$this->method = $method;
 		}
 
-		if ($avgnan != '') {
+		if ($avgnan !== '') {
 			$this->avgnan = $avgnan;
 		}
 
-		if ($stddev != '') {
+		if ($stddev !== '') {
 			$this->stddev = $stddev;
 		}
 
-		if ($out_start != '') {
+		if ($out_start !== '') {
 			if (!is_numeric($out_start)) {
 				$this->out_start = strtotime($out_start);
 			} else {
@@ -118,7 +118,7 @@ class spikekill {
 			}
 		}
 
-		if ($out_end != '') {
+		if ($out_end !== '') {
 			if (!is_numeric($out_end)) {
 				$this->out_end = strtotime($out_end);
 			} else {
@@ -126,24 +126,30 @@ class spikekill {
 			}
 		}
 
-		if ($numspike != '') {
+		if ($numspike !== '') {
 			$this->numspike = $numspike;
 		}
 
-		if ($dsfilter != '') {
+		if ($dsfilter !== '') {
 			$this->dsfilter = $dsfilter;
 		}
 
-		if ($absmax != '') {
+		if ($absmax !== '') {
 			$this->absmax = $absmax;
 		}
 
-		$this->dmethod   = read_config_option('spikekill_method', true);
-		$this->davgnan   = read_config_option('spikekill_avgnan', true);
-		$this->ddsfilter = read_config_option('spikekill_dsfilter', true);
-		$this->dnumspike = intval(read_config_option('spikekill_number', true));
-		$this->dstddev   = intval(read_config_option('spikekill_deviations', true));
-		$this->dabsmax   = intval(read_config_option('spikekill_absmax', true));
+		// Typed Settings API (lib/config_api.php). Each accessor builds on
+		// read_config_option(), so the $force re-read and caching are identical;
+		// the defaults below match include/global_settings.php, and the coercion
+		// matches the previous inline intval()/string reads for every value these
+		// drop_array/textbox settings can hold. spikekill_method stores a numeric
+		// SPIKE_METHOD_* key and $dmethod is a typed int, so it is read as an int.
+		$this->dmethod   = cacti_setting_int('spikekill_method', 1, true);
+		$this->davgnan   = cacti_setting_enum('spikekill_avgnan', ['avg', 'nan', 'last'], 'last', true);
+		$this->ddsfilter = cacti_setting_string('spikekill_dsfilter', '', true);
+		$this->dnumspike = cacti_setting_int('spikekill_number', 5, true);
+		$this->dstddev   = cacti_setting_int('spikekill_deviations', 10, true);
+		$this->dabsmax   = cacti_setting_int('spikekill_absmax', 12500000000, true);
 	}
 
 	public function __destruct() {
@@ -163,7 +169,7 @@ class spikekill {
 
 		if (cacti_sizeof($this->errors)) {
 			foreach ($this->errors as $error) {
-				$output .= ($output != '' ? ($this->html ? '<br>' : "\n") : '') . $error;
+				$output .= ($output !== '' ? ($this->html ? '<br>' : "\n") : '') . $error;
 			}
 		}
 
@@ -406,6 +412,14 @@ class spikekill {
 			$bakfile       = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.backup.' . $this->seed . '.rrd';
 		}
 
+		// The dump goes to the same folder first, and its failure would be blamed on the RRDtool path.
+		if ($this->backup && !$this->dryrun && (!is_dir($this->tempdir) || !is_writable($this->tempdir))) {
+			$this->set_error(__esc("FATAL: RRDfile Backup of '%s' to '%s' FAILED!", $this->rrdfile, $bakfile));
+			$this->set_error(__esc("FATAL: File '%s' is not writable by '%s'.", $this->tempdir, get_execution_user()));
+
+			return false;
+		}
+
 		if (!empty($this->out_start) && !$this->dryrun) {
 			$this->strout .= ($this->html ? "<p class='spikekillNote'>" : '') . __('NOTE: Removing Outliers in Range and Replacing with Last') . ($this->html ? "</p>\n" : "\n");
 		}
@@ -473,6 +487,11 @@ class spikekill {
 			if (copy($this->rrdfile, $bakfile)) {
 				$this->strout .= ($this->html ? "<p class='spikekillNote'>" : '') . __esc("NOTE: RRDfile '%s' backed up to '%s'", $this->rrdfile, $bakfile) . ($this->html ? "</p>\n" : "\n");
 			} else {
+				// Only a partial copy is disposable. A requested backup must survive cleanup.
+				if (file_exists($bakfile)) {
+					unlink($bakfile);
+				}
+
 				$this->set_error(__esc("FATAL: RRDfile Backup of '%s' to '%s' FAILED!", $this->rrdfile, $bakfile));
 
 				return false;
@@ -755,7 +774,7 @@ class spikekill {
 			if ($continue) {
 				if ($new_output != '') {
 					if ($this->writeXMLFile($new_output, $xmlfile)) {
-						if ($this->backupRRDFile($this->rrdfile)) {
+						if ($this->backup || $this->backupRRDFile($this->rrdfile)) {
 							if ($this->createRRDFileFromXML($xmlfile, $this->rrdfile)) {
 								$this->strout .= ($this->html ? "<p class='spikekillNote'>" : '') .
 									__esc('NOTE: Time:%s, Spikes Found and Remediated.  Total Spikes %s', $total, $this->total_kills) . ($this->html ? "</p>\n" : "\n");
@@ -788,8 +807,9 @@ class spikekill {
 			unlink($xmlfile);
 		}
 
-		if (file_exists($bakfile)) {
-			unlink($bakfile);
+		// The normal output is not shown after an error, so name the copy that can replace the file.
+		if ($this->backup && $this->is_error_set() && file_exists($bakfile)) {
+			$this->set_error(__esc("NOTE: RRDfile '%s' backed up to '%s'", $this->rrdfile, $bakfile));
 		}
 
 		return !$this->is_error_set();
@@ -846,7 +866,7 @@ class spikekill {
 
 	private function selectedDataSources() : array {
 		$selected = [];
-		$patterns = array_filter(array_map('trim', explode(',', (string) $this->dsfilter)), static fn ($value) => $value !== '');
+		$patterns = array_filter(array_map(trim(...), explode(',', (string) $this->dsfilter)), static fn ($value): bool => $value !== '');
 
 		foreach ($this->ds_name as $index => $name) {
 			foreach ($patterns as $pattern) {

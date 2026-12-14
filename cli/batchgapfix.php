@@ -229,7 +229,7 @@ if ($child == 0) {
 		if (cacti_sizeof($running)) {
 			printf('NOTE: Found %s running processes found.' . PHP_EOL, cacti_sizeof($running));
 
-			foreach ($running as $r) {
+			foreach (cacti_process_registry_local_rows($running) as $r) {
 				if (cacti_process_still_running((int) $r['pid'])) {
 					printf('NOTE: Process with PID: %s being killed.' . PHP_EOL, $r['pid']);
 
@@ -485,10 +485,6 @@ exit(0);
 
 /**
  * sig_handler - provides a generic means to catch exceptions to the Cacti log.
- *
- * @param int $signo
- *
- * @return void
  */
 function sig_handler(int $signo) : void {
 	global $child, $type;
@@ -518,8 +514,6 @@ function debug(string $string) : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -528,8 +522,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

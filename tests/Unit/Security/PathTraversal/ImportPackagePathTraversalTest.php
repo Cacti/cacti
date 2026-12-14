@@ -52,8 +52,8 @@ test('import.php guard blocks when resolved_dir is false', function () {
 
 test('import.php guard verifies resolved dir is inside each allowed base', function () {
 	$src = getImportPackageSource();
-	expect($src)->toMatch('/strpos\(\s*\$normalized_resolved,\s*\$normalized_scripts\s*\.\s*\'\/\'\s*\)\s*===\s*0/');
-	expect($src)->toMatch('/strpos\(\s*\$normalized_resolved,\s*\$normalized_resource\s*\.\s*\'\/\'\s*\)\s*===\s*0/');
+	expect($src)->toMatch('/str_starts_with\(\s*\$normalized_resolved,\s*\$normalized_scripts\s*\.\s*\'\/\'\s*\)/');
+	expect($src)->toMatch('/str_starts_with\(\s*\$normalized_resolved,\s*\$normalized_resource\s*\.\s*\'\/\'\s*\)/');
 });
 
 test('import.php guard logs FATAL on boundary violation', function () {
@@ -64,7 +64,7 @@ test('import.php guard logs FATAL on boundary violation', function () {
 test('import.php uses a segment-aware fast reject before the ancestor boundary check', function () {
 	$src = getImportPackageSource();
 	expect($src)->toMatch('/preg_match\(\s*[\'"]#\(\^\|\/\)\\\\\.\\\\\.\(\/\|\$\)#[\'"]\s*,\s*\$normalized_name\s*\)/');
-	expect($src)->toMatch('/strpos\(\s*\$name\s*,\s*chr\(0\)\s*\)\s*!==\s*false/');
+	expect($src)->toMatch('/str_contains\(\s*\$name\s*,\s*chr\(0\)\s*\)/');
 });
 
 // --- inline boundary logic with real temp filesystem ---

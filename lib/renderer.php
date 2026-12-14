@@ -93,7 +93,9 @@ final class CactiRenderer {
 			throw new InvalidArgumentException('Renderer template name is invalid');
 		}
 
-		if (str_starts_with($template, '/') || str_starts_with($template, '\\') || preg_match('/^[A-Za-z]:[\/\\\\]/', $template) === 1) {
+		if (str_starts_with($template, '/') ||
+			str_starts_with($template, '\\') ||
+			preg_match('/^[A-Za-z]:[\/\\\\]/', $template) === 1) {
 			throw new InvalidArgumentException('Renderer template name must be relative');
 		}
 
@@ -143,9 +145,7 @@ final class CactiRenderer {
 function cacti_renderer(?string $template_path = null) : CactiRenderer {
 	static $renderers = [];
 
-	if ($template_path === null) {
-		$template_path = CACTI_PATH_INCLUDE . '/views';
-	}
+	$template_path ??= CACTI_PATH_INCLUDE . '/views';
 
 	if (str_contains($template_path, "\0")) {
 		throw new InvalidArgumentException('Renderer template path does not exist');
@@ -157,9 +157,7 @@ function cacti_renderer(?string $template_path = null) : CactiRenderer {
 		throw new InvalidArgumentException('Renderer template path does not exist');
 	}
 
-	if (!isset($renderers[$key])) {
-		$renderers[$key] = new CactiRenderer($key);
-	}
+	$renderers[$key] ??= new CactiRenderer($key);
 
 	return $renderers[$key];
 }
