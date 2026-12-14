@@ -8,7 +8,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 $root = dirname(__DIR__, 3);
 
-foreach (['cacti_sizeof', 'read_config_option', 'cacti_escapeshellcmd', 'cacti_escapeshellarg', 'cacti_log', 'get_selective_log_level'] as $function) {
+foreach (['cacti_sizeof', 'read_config_option', 'cacti_escapeshellcmd', 'cacti_escapeshellarg', 'cacti_log', 'cacti_log_write', 'get_selective_log_level'] as $function) {
 	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
 }
 

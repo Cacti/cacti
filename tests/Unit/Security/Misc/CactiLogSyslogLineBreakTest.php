@@ -26,6 +26,7 @@ namespace {
 	require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', 'cacti_log', 'CactiSyslogFixture');
+	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', 'cacti_log_write', 'CactiSyslogFixture');
 
 	beforeEach(function () {
 		global $config;

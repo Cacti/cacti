@@ -1864,6 +1864,7 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 
 	static $start     = null;
 	static $depth     = null;
+	/** @var bool $rendering */
 	static $rendering = false;
 
 	// A PSR message object may itself try to log during __toString().
@@ -1897,6 +1898,29 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 
 	$last_log     = $database_log;
 	$database_log = false;
+
+	try {
+		return cacti_log_write($string, $output, $environ, $level, $start, $rendering);
+	} finally {
+		// Also after an exception, or the next call would be read as a loop
+		$database_log = $last_log;
+		$depth--;
+	}
+}
+
+/**
+ * Writes a message for cacti_log(), which guards against recursion
+ *
+ * @param mixed  $string    The message, not empty
+ * @param bool   $output    Whether to print the message as well
+ * @param string $environ   The name shown before the message
+ * @param mixed  $level     The level the message is logged at
+ * @param float  $start     The time of the first logged message
+ * @param bool   $rendering Set while a PSR message object is read as text
+ *
+ * @return bool true if the message was handled
+ */
+function cacti_log_write(mixed $string, bool $output, string $environ, mixed $level, float $start, bool &$rendering) : bool {
 	$force_level  = get_selective_log_level();
 	$oprefix      = '';
 	$omessage     = '';
@@ -1913,18 +1937,10 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 			if ($logVerbosity == POLLER_VERBOSITY_DEVDBG) {
 				if ($level != POLLER_VERBOSITY_DEVDBG) {
 					if ($level > POLLER_VERBOSITY_LOW) {
-						$database_log = $last_log;
-
-						$depth--;
-
 						return true;
 					}
 				}
 			} elseif ($level > $logVerbosity) {
-				$database_log = $last_log;
-
-				$depth--;
-
 				return true;
 			}
 		}
@@ -2042,8 +2058,6 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 		print $omessage;
 	}
 
-	$database_log = $last_log;
-
 	$proceed = false;
 
 	if ($proceed) {
@@ -2086,8 +2100,6 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 
 		error_log($message . '-----------------' . $s);
 	}
-
-	$depth--;
 
 	return true;
 }
