@@ -1422,8 +1422,8 @@ function raiseMessage(title, header, detail, level) {
 	var origSessionMessageSave  = sessionMessageSave;
 	var origSessionMessage      = sessionMessage;
 
-	sessionMessage.message = detail;
-	sessionMessage.level   = level;
+	/* a new message, as none may be pending, the pending one is put back below */
+	sessionMessage = { message: detail, level: level };
 
 	if (level == MESSAGE_LEVEL_ERROR) {
 		errorReasonTitle  = title;
