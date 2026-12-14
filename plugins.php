@@ -512,7 +512,7 @@ function update_show_current () {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	function applyFilter() {
 		strURL  = 'plugins.php?header=false';
-		strURL += '&filter='+$('#filter').val();
+		strURL += '&filter='+encodeURIComponent($('#filter').val());
 		strURL += '&rows='+$('#rows').val();
 		strURL += '&state='+$('#state').val();
 		loadPageNoHeader(strURL);
@@ -691,7 +691,7 @@ function update_show_current () {
 
 	$plugins = db_fetch_assoc($sql);
 
-	$nav = html_nav_bar('plugins.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('Plugins'), 'page', 'main');
+	$nav = html_nav_bar('plugins.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('Plugins'), 'page', 'main');
 
 	form_start('plugins.php', 'chk');
 

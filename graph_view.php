@@ -1149,10 +1149,10 @@ case 'list':
 		strURL = 'graph_view.php?action=list&header=false&page=1';
 		strURL += '&site_id=' + $('#site_id').val();
 		strURL += '&host_id=' + $('#host_id').val();
-		strURL += '&location=' + $('#location').val();
+		strURL += '&location=' + encodeURIComponent($('#location').val());
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&graph_template_id=' + $('#graph_template_id').val();
-		strURL += '&rfilter=' + base64_encode($('#rfilter').val());
+		strURL += '&rfilter=' + encodeURIComponent(base64_encode($('#rfilter').val()));
 		strURL += url_graph('');
 		loadPageNoHeader(strURL);
 	}
@@ -1179,7 +1179,7 @@ case 'list':
 		$('#chk').find('select, input').each(function() {
 			switch($(this).attr('id')) {
 				case 'rfilter':
-					strURL += '&' + $(this).attr('id') + '=' + base64_encode($(this).val());
+					strURL += '&' + $(this).attr('id') + '=' + encodeURIComponent(base64_encode($(this).val()));
 					break;
 				case 'graph_template_id':
 				case 'host_id':

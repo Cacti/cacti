@@ -315,7 +315,7 @@ function gprint_presets() {
 
 			function applyFilter() {
 				strURL  = 'gprint_presets.php?header=false';
-				strURL += '&filter='+$('#filter').val();
+				strURL += '&filter='+encodeURIComponent($('#filter').val());
 				strURL += '&rows='+$('#rows').val();
 				strURL += '&has_graphs='+$('#has_graphs').is(':checked');
 				loadPageNoHeader(strURL);
@@ -429,7 +429,7 @@ function gprint_presets() {
 		)
 	);
 
-	$nav = html_nav_bar('gprint_presets.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('GPRINTs'), 'page', 'main');
+	$nav = html_nav_bar('gprint_presets.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('GPRINTs'), 'page', 'main');
 
 	form_start('gprint_presets.php', 'chk');
 

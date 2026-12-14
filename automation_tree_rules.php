@@ -959,7 +959,7 @@ function automation_tree_rules() {
 			function applyFilter() {
 				strURL = 'automation_tree_rules.php' +
 					'?status='+$('#status').val() +
-					'&filter='+$('#filter').val() +
+					'&filter='+encodeURIComponent($('#filter').val()) +
 					'&rows='+$('#rows').val() +
 					'&header=false';
 
@@ -1028,7 +1028,7 @@ function automation_tree_rules() {
 		$sql_order
 		$sql_limit");
 
-	$nav = html_nav_bar('automation_tree_rules.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Tree Rules'), 'page', 'main');
+	$nav = html_nav_bar('automation_tree_rules.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Tree Rules'), 'page', 'main');
 
 	form_start('automation_tree_rules.php', 'chk');
 

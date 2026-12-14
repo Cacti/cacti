@@ -2292,7 +2292,7 @@ function reports() {
 	function applyFilter() {
 		strURL  = '<?php print get_reports_page();?>?header=false&status=' + $('#status').val();
 		strURL += '&rows=' + $('#rows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&report_type=' + ($('#report_type').length ? $('#report_type').val() : '-1');
 		loadPageNoHeader(strURL);
 	}

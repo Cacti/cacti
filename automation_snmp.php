@@ -800,7 +800,7 @@ function automation_snmp() {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	function applyFilter() {
 		strURL  = 'automation_snmp.php?header=false';
-		strURL += '&filter='+$('#filter').val();
+		strURL += '&filter='+encodeURIComponent($('#filter').val());
 		strURL += '&rows='+$('#rows').val();
 		loadPageNoHeader(strURL);
 	}
@@ -864,7 +864,7 @@ function automation_snmp() {
 		$sql_order
 		$sql_limit");
 
-	$nav = html_nav_bar('automation_snmp.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 12, __('SNMP Option Sets'), 'page', 'main');
+	$nav = html_nav_bar('automation_snmp.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 12, __('SNMP Option Sets'), 'page', 'main');
 
 	form_start('automation_snmp.php', 'chk');
 
@@ -916,7 +916,7 @@ function automation_snmp() {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	function applyFilter() {
 		strURL  = 'automation_snmp.php?header=false&rows=' + $('#rows').val();
-		strURL += strURL + '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		loadPageNoHeader(strURL);
 	}
 	</script>

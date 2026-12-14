@@ -578,7 +578,7 @@ function sites() {
 
 			function applyFilter() {
 				strURL  = 'sites.php?header=false';
-				strURL += '&filter='+$('#filter').val();
+				strURL += '&filter='+encodeURIComponent($('#filter').val());
 				strURL += '&rows='+$('#rows').val();
 				loadPageNoHeader(strURL);
 			}
@@ -634,7 +634,7 @@ function sites() {
 		$sql_order
 		$sql_limit");
 
-	$nav = html_nav_bar('sites.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 5, __('Sites'), 'page', 'main');
+	$nav = html_nav_bar('sites.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 5, __('Sites'), 'page', 'main');
 
 	form_start('sites.php', 'chk');
 
