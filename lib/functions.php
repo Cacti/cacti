@@ -6578,6 +6578,14 @@ function admin_email(string $subject, string $message) : bool {
 	$server_name = gethostname() ?: 'localhost';
 	$server_addr = gethostbyname((string) $server_name);
 
+	// htmle() returns '' for invalid UTF-8, for example an error from a server in another encoding
+	$subject = mb_scrub($subject, 'UTF-8');
+	$message = mb_scrub($message, 'UTF-8');
+
+	// Decoded once, because a caller may pass a message it has already escaped
+	$fin_text = html_entity_decode("Cacti Admin Notification\n\n$subject\n\nCacti Server: $server_name\nServer IP: $server_addr\n\n" .
+		"The Cacti Server below generated an error that needs to be addressed.\n\n$message\n", ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
 	$fin_message  = '<h1>Cacti Admin Notification</h1>';
 	$fin_message .= '<h2>' . htmle($subject) . '</h2>';
 	$fin_message .= "<div class='cactiTable'>";
@@ -6617,6 +6625,7 @@ function admin_email(string $subject, string $message) : bool {
 						'email' => [
 							'from'       => $from,
 							'html'       => true,
+							'text'       => $fin_text,
 							'expand_ids' => true,
 						],
 					]);
@@ -7525,6 +7534,11 @@ function email_test() : void {
 		if (read_config_option('settings_ping_mail') == 0) {
 			$ping_results = ping_mail_server($smtp_host, $smtp_port, $smtp_username, $smtp_password, $smtp_timeout, $smtp_secure);
 
+			if ($ping_results != 1) {
+				// htmle() returns '' for a server reply that is not UTF-8
+				$ping_results = mb_scrub((string) $ping_results, 'UTF-8');
+			}
+
 			print __('Ping Results:') . ' ' . ($ping_results == 1 ? __('Success') : htmle($ping_results)) . '<br>';
 
 			if ($ping_results != 1) {
@@ -7557,7 +7571,7 @@ function email_test() : void {
 			$errors = __('Success!');
 		} else {
 			// Show the error as text, but keep the plain line breaks and emphasis of Cacti's own messages
-			$errors = preg_replace('~&lt;(/?(?:b|br|i))&gt;~', '<$1>', htmle($errors));
+			$errors = preg_replace('~&lt;(/?(?:b|br|i))&gt;~', '<$1>', htmle(mb_scrub($errors, 'UTF-8')));
 		}
 	} else {
 		print __('Message Not Sent due to ping failure.') . '<br><br>';

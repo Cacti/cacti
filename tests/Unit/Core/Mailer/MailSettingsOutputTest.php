@@ -48,7 +48,7 @@ beforeEach(function () {
 	]);
 
 	// Stands in for the sendmail binary: stores the message, or fails when told to
-	file_put_contents($this->directory . '/sendmail', "#!/bin/sh\ncat > '$this->directory/message'\n[ ! -f '$this->directory/fail' ]\n");
+	file_put_contents($this->directory . '/sendmail', "#!/bin/sh\ncat > '$this->directory/message'\n[ ! -f '$this->directory/fail' ] || { cat '$this->directory/fail' >&2; exit 1; }\n");
 	chmod($this->directory . '/sendmail', 0755);
 });
 
@@ -78,6 +78,18 @@ function mail_test_page() : string {
 	}
 
 	return $page;
+}
+
+// The decoded plain-text and HTML parts of the stored message
+function mail_parts(string $file) : array {
+	$parts = [];
+
+	foreach (['plain', 'html'] as $type) {
+		preg_match('~Content-Type: text/' . $type . '; charset=utf-8\r?\nContent-Transfer-Encoding: quoted-printable\r?\n\r?\n(.*?)\r?\n--~s', file_get_contents($file), $match);
+		$parts[] = str_replace("\r\n", "\n", quoted_printable_decode($match[1] ?? ''));
+	}
+
+	return $parts;
 }
 
 test('the test page shows the stored mail settings as text', function () {
@@ -208,4 +220,65 @@ test('an administrative e-mail carries its subject and message as text', functio
 	// A plugin may pass a message it has already escaped
 	admin_email('Notice', 'a &amp; b');
 	expect(quoted_printable_decode(file_get_contents($this->directory . '/message')))->toContain('<p>a &amp; b</p>');
+});
+
+test('the test page shows a server reply that is not UTF-8', function () {
+	global $config;
+
+	file_put_contents($this->directory . '/fail', "Bo\xEEte refus\xE9e");
+	expect(mail_test_page())->toContain('Bo?te refus?e')->not->toContain('Success!');
+
+	$config[OPTIONS_CLI]['settings_how']       = '2';
+	$config[OPTIONS_CLI]['settings_ping_mail'] = '0';
+	$config[OPTIONS_CLI]['settings_smtp_host'] = "caf\xE9.invalid";
+	expect(mail_test_page())->toContain('SMTP error', 'caf?.invalid', 'Message Not Sent');
+});
+
+test('an administrative e-mail keeps a message that is not UTF-8', function () {
+	expect(admin_email("Arr\xEAt", "D\xE9faut <i>"))->toBeTrue();
+
+	[$text, $html] = mail_parts($this->directory . '/message');
+
+	expect($html)->toContain('<h2>Arr?t</h2>', '<p>D?faut &lt;i&gt;</p>');
+	expect($text)->toContain('Arr?t', 'D?faut <i>');
+});
+
+test('the plain-text part of an administrative e-mail is readable', function () {
+	admin_email("Poller 'a'", "Device \"b\" isn't <b>up</b> & running\nSee log");
+
+	[$text, $html] = mail_parts($this->directory . '/message');
+
+	expect($html)->toContain('Device &quot;b&quot; isn&apos;t &lt;b&gt;up&lt;/b&gt; &amp; running');
+	expect($text)->toContain("\nPoller 'a'\n", "\nDevice \"b\" isn't <b>up</b> & running\nSee log")
+		->toContain('The Cacti Server below generated an error that needs to be addressed.')
+		->not->toMatch('/&(?:amp|lt|gt|quot|apos|#\d+);/');
+
+	// Text that a plugin has escaped reads the same in both parts
+	admin_email('Notice', 'Protocol is &lt;b&gt;x&lt;/b&gt;');
+
+	[$text, $html] = mail_parts($this->directory . '/message');
+
+	expect($html)->toContain('<p>Protocol is &lt;b&gt;x&lt;/b&gt;</p>');
+	expect($text)->toContain('Protocol is <b>x</b>');
+});
+
+test('recipients without a name or an address are read as empty text', function () {
+	$raised = [];
+
+	set_error_handler(function (int $number, string $text) use (&$raised) : bool {
+		$raised[] = $text;
+
+		return true;
+	});
+
+	try {
+		$details = parse_email_details([['email' => 'a@example.com', 'name' => null], ['email' => null, 'name' => 'B']]);
+	} finally {
+		restore_error_handler();
+	}
+
+	expect($details)->toBe([
+		'a@example.com' => ['name' => '', 'email' => 'a@example.com'],
+		''              => ['name' => 'B', 'email' => ''],
+	])->and($raised)->toBe([]);
 });
