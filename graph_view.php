@@ -391,7 +391,7 @@ function get_matching_nodes_visible($matching, $items, $filter) {
 function graph_view_device_template_where() {
 	$sql_where = '';
 
-	if (isset_request_var('graph_template_id')) {
+	if (isset_request_var('graph_template_id') && is_string(get_nfilter_request_var('graph_template_id'))) {
 		$ids = array();
 
 		foreach (explode(',', get_nfilter_request_var('graph_template_id')) as $id) {

@@ -193,3 +193,8 @@ test('the data source input editor returns to the list for an unknown data sourc
 		->and($guard)->toBeLessThan(strpos($match[0], "array(\$data['data_template_id'])"))
 		->and(substr($match[0], $guard, 150))->toContain('raise_message(11);');
 });
+test('the device filter of the graph views ignores a graph template list sent as an array', function () use ($root) {
+	$source = file_get_contents($root . '/graph_view.php');
+
+	expect($source)->toContain("if (isset_request_var('graph_template_id') && is_string(get_nfilter_request_var('graph_template_id'))) {\n\t\t\$ids = array();\n\n\t\tforeach (explode(',', get_nfilter_request_var('graph_template_id')) as \$id) {");
+});
