@@ -301,7 +301,17 @@ try {
 			$pdo->exec('INSERT INTO graph_tree VALUES (3, 1)');
 
 			probe_load('tree.php', 'form_save');
-			probe_request(array('save_component_tree' => '1', 'id' => '3', 'sequence' => '1', 'name' => '', 'sort_type' => '1'));
+
+			if ($variant == 'sort') {
+				function api_tree_sort_branch(...$args) {
+					$GLOBALS['probe']['out']['sorted'][] = $args;
+				}
+
+				probe_request(array('save_component_tree' => '1', 'id' => '3', 'sequence' => '1', 'name' => 'probe', 'sort_type' => '2'));
+			} else {
+				probe_request(array('save_component_tree' => '1', 'id' => '3', 'sequence' => '1', 'name' => '', 'sort_type' => '1'));
+			}
+
 			\FormProbe\form_save();
 
 			break;

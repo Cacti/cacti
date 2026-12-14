@@ -48,6 +48,13 @@ test('a tree that fails validation is shown again instead of a new tree', functi
 		->and($res['saves'])->toBe(array());
 });
 
+test('changing the sort type of a tree sorts the whole tree from its root level', function () {
+	$res = form_validation_probe('tree_save:sort');
+
+	expect($res['out']['sorted'])->toBe(array(array(0, 7)))
+		->and($res['headers'])->toBe(array('Location: tree.php?header=false&action=edit&id=7'));
+});
+
 test('a tree branch cannot be renamed to nothing or to a sibling name', function () {
 	$res = form_validation_probe('tree_rename');
 

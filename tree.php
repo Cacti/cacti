@@ -707,7 +707,7 @@ function form_save() {
 				/* sort the tree using the algorithm chosen by the user */
 				if ($save['sort_type'] != $prev_order) {
 					if ($save['sort_type'] != TREE_ORDERING_NONE) {
-						sort_recursive(0, $tree_id);
+						api_tree_sort_branch(0, $tree_id);
 					}
 				}
 
@@ -726,61 +726,6 @@ function form_save() {
 		header('Location: tree.php?header=false&action=edit&id=' . (empty($tree_id) ? get_request_var('id') : $tree_id));
 		exit;
 	}
-}
-
-/**
- * Handles the sort recursive. Used as part of Cacti's tree functionality.
- *
- * @param int $branch The branch.
- * @param int $tree_id The tree ID.
- *
- * @return void No value is returned.
- */
-function sort_recursive($branch, $tree_id) {
-	$leaves = db_fetch_assoc_prepared('SELECT *
-		FROM graph_tree_items
-		WHERE graph_tree_id = ?
-		AND parent = ?
-		AND local_graph_id = 0
-		AND host_id = 0',
-		array($tree_id, $branch));
-
-	if (cacti_sizeof($leaves)) {
-		foreach($leaves as $leaf) {
-			if ($leaf['sort_children_type'] == TREE_ORDERING_INHERIT) {
-				$first_child = db_fetch_cell_prepared('SELECT id
-					FROM graph_tree_items
-					WHERE parent = ?',
-					array($leaf['id']));
-
-				if (!empty($first_child)) {
-					api_tree_sort_branch($first_child, $tree_id);
-
-					if (leaves_exist($leaf['id'], $tree_id)) {
-						sort_recursive($first_child, $tree_id);
-					}
-				}
-			}
-		}
-	}
-}
-
-/**
- * Handles the leaves exist. Used as part of Cacti's tree functionality.
- *
- * @param int $parent The parent.
- * @param int $tree_id The tree ID.
- *
- * @return int The resulting integer value.
- */
-function leaves_exist($parent, $tree_id) {
-	return db_fetch_assoc_prepared('SELECT COUNT(*)
-		FROM graph_tree_items
-		WHERE graph_tree_id = ?
-		AND parent = ?
-		AND local_graph_id = 0
-		AND host_id = 0',
-		array($tree_id, $parent));
 }
 
 /* -----------------------
