@@ -49,12 +49,17 @@ function rrd_resize_in_directory(callable $run) {
 }
 
 beforeEach(function () {
-	$GLOBALS['config']['base_path'] = dirname(__DIR__, 4);
+	$GLOBALS['config']['base_path']       = dirname(__DIR__, 4);
+	$GLOBALS['config']['cacti_server_os'] = 'unix';
 });
 
 test('a resized RRDfile is installed from the working directory', function () {
 	$content = rrd_resize_in_directory(static function ($file) {
-		rrdtool_tune_execute($file, array('resize' => array('x.rrd 0 GROW 10')), static function () {
+		rrdtool_tune_execute($file, array('resize' => array('x.rrd 0 GROW 10')), static function ($command) {
+			if (strpos($command, 'info ') === 0) {
+				return "filename = \"resize.rrd\"\nrrd_version = \"0003\"\n";
+			}
+
 			file_put_contents('resize.rrd', 'resized');
 
 			return '';
@@ -71,7 +76,11 @@ test('a failed resize leaves the RRDfile alone', function ($result, $partial) {
 		file_put_contents('resize.rrd', 'from an earlier run');
 		file_put_contents(dirname($file) . '/resize.rrd', 'from an earlier run');
 
-		rrdtool_tune_execute($file, array('resize' => array('x.rrd 0 GROW 10')), static function () use ($result, $partial) {
+		rrdtool_tune_execute($file, array('resize' => array('x.rrd 0 GROW 10')), static function ($command) use ($result, $partial) {
+			if (strpos($command, 'info ') === 0) {
+				return "ERROR: 'resize.rrd' is too small";
+			}
+
 			if ($partial) {
 				file_put_contents('resize.rrd', 'partly written');
 			}
@@ -86,6 +95,7 @@ test('a failed resize leaves the RRDfile alone', function ($result, $partial) {
 })->with(array(
 	'RRDtool error'              => array("ERROR: opening 'x.rrd': No such file or directory", false),
 	'RRDtool error, file begun'  => array('ERROR: short write', true),
+	'RRDtool stopped part way'   => array('', true),
 	'missing RRDtool executable' => array(null, false),
 	'failed pipe'                => array(false, false),
 	'no file written'            => array('', false)

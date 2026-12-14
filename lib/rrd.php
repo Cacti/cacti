@@ -3942,8 +3942,11 @@ function rrdtool_escape_string($text, $ignore_percent = true) {
  * @return string The escaped text.
  */
 function rrdtool_escape_gprint_text($text, $gprint_text) {
-	/* %% is a literal and %s is only the unit, so neither supplies the value */
-	if (strpos(str_replace(array('%%', '%s', '%S'), '', (string) $gprint_text), '%') !== false) {
+	/* %% is a literal and %s is only the unit, so neither supplies the value.  In a time format
+	   %s and %S are the time. */
+	$units = substr((string) $gprint_text, -9) === ':strftime' ? array('%%') : array('%%', '%s', '%S');
+
+	if (strpos(str_replace($units, '', (string) $gprint_text), '%') !== false) {
 		$text = str_replace(array('%%', '%'), array('%', '%%'), (string) $text);
 	}
 
@@ -5098,8 +5101,16 @@ function rrdtool_tune_execute($rrd_file, $diff, $executor = null) {
 
 			$result = $executor("resize $line", true, RRDTOOL_OUTPUT_RETURN_STDERR);
 
-			/* RRDtool reports a failure as text, and a missing executable returns nothing */
-			if (is_string($result) && strpos($result, 'ERROR') === false && is_file($resize_rrd)) {
+			/* RRDtool reports a failure as text, and a missing executable returns nothing.  One that
+			   was stopped part way returns the same as a success, so have it read the new file. */
+			$resized = is_string($result) && strpos($result, 'ERROR') === false && is_file($resize_rrd);
+
+			if ($resized) {
+				$info    = $executor('info ' . cacti_escapeshellarg($resize_rrd), false, RRDTOOL_OUTPUT_RETURN_STDERR);
+				$resized = is_string($info) && strpos($info, 'rrd_version') !== false;
+			}
+
+			if ($resized) {
 				rename($resize_rrd, $rrd_file);
 			} else {
 				cacti_log("ERROR: RRDtool did not resize '$rrd_file'", false, 'RRDTOOL');
