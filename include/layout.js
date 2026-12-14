@@ -3132,7 +3132,8 @@ function cactiIsPostActionUrl(href) {
 		"restore",
 		"delete",
 		"archive",
-		"ajax_dnd"
+		"ajax_dnd",
+		"upgrade"
 	],
 	"host.php": [
 		"reindex",
