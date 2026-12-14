@@ -42,7 +42,7 @@ require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 $root     = dirname(__DIR__, 3);
 $scenario = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR);
 
-$GLOBALS['probe'] = array('scenario' => $scenario, 'headers' => array(), 'events' => array(), 'device_wheres' => array());
+$GLOBALS['probe'] = array('scenario' => $scenario, 'headers' => array(), 'events' => array(), 'device_wheres' => array(), 'calls' => 0);
 $GLOBALS['config'] = array('url_path' => '/cacti/');
 
 $GLOBALS['fixture'] = array(
@@ -51,6 +51,7 @@ $GLOBALS['fixture'] = array(
 	'trees'    => array(4),
 	'branches' => array(21),
 	'hosts'    => array(1 => 'Local Linux Machine', 2 => 'valma01', 65 => 'ascender'),
+	'sites'    => array(1 => 1, 2 => 1, 65 => 2),
 	'names'    => array(1 => 'Default Tree', 4 => 'r3p_tree'),
 	'items'    => array(
 		3  => array('graph_tree_id' => 1, 'parent' => 0,  'host_id' => 1, 'site_id' => 0, 'title' => ''),
@@ -60,9 +61,14 @@ $GLOBALS['fixture'] = array(
 		25 => array('graph_tree_id' => 4, 'parent' => 0,  'host_id' => 0, 'site_id' => 0, 'title' => 'r3p_hostbranch'),
 		26 => array('graph_tree_id' => 4, 'parent' => 25, 'host_id' => 1, 'site_id' => 0, 'title' => ''),
 		30 => array('graph_tree_id' => 4, 'parent' => 21, 'host_id' => 0, 'site_id' => 1, 'title' => ''),
-		31 => array('graph_tree_id' => 4, 'parent' => 20, 'host_id' => 0, 'site_id' => 1, 'title' => ''),
+		31 => array('graph_tree_id' => 4, 'parent' => 20, 'host_id' => 0, 'site_id' => 2, 'title' => ''),
 	),
 );
+
+/* more items of tree 4 a scenario adds, keyed by id */
+foreach ($scenario['items'] ?? array() as $id => $item) {
+	$GLOBALS['fixture']['items'][(int) $id] = $item + array('graph_tree_id' => 4, 'host_id' => 0, 'site_id' => 0, 'title' => '');
+}
 
 $_SESSION = array('sess_user_id' => 5);
 $_SERVER['REQUEST_URI'] = '/cacti/graph_view.php';
@@ -92,10 +98,20 @@ function is_view_allowed($view) {
 }
 
 function get_simple_graph_perms($user_id) {
-	return false;
+	$GLOBALS['probe']['calls']++;
+
+	return scenario('simple', false);
+}
+
+function get_simple_device_perms($user_id) {
+	$GLOBALS['probe']['calls']++;
+
+	return scenario('simple', false);
 }
 
 function get_allowed_graphs($sql_where = '') {
+	$GLOBALS['probe']['calls']++;
+
 	preg_match_all('/\d+/', $sql_where, $ids);
 
 	return array_map(function ($id) {
@@ -104,9 +120,24 @@ function get_allowed_graphs($sql_where = '') {
 }
 
 function get_allowed_devices($sql_where = '', $sql_order = 'description', $sql_limit = '') {
+	$GLOBALS['probe']['calls']++;
 	$GLOBALS['probe']['device_wheres'][] = $sql_where;
 
-	return scenario('site_devices', array());
+	if (strpos($sql_where, 'LIKE') !== false) {
+		return scenario('site_devices', array());
+	}
+
+	preg_match('/^h\.(id|site_id) IN\(([0-9,]+)\)$/', $sql_where, $match);
+
+	$rows = array();
+
+	foreach ($GLOBALS['fixture']['devices'] as $id) {
+		if (in_array($match[1] == 'id' ? $id : $GLOBALS['fixture']['sites'][$id], array_map('intval', explode(',', $match[2])), true)) {
+			$rows[] = array('id' => $id, 'site_id' => $GLOBALS['fixture']['sites'][$id]);
+		}
+	}
+
+	return $rows;
 }
 
 function get_graph_title($id) {
@@ -173,12 +204,16 @@ function db_qstr($value) {
 }
 
 function db_fetch_row_prepared($sql, $params = array()) {
+	$GLOBALS['probe']['calls']++;
+
 	$item = $GLOBALS['fixture']['items'][(int) $params[0]] ?? array();
 
 	return cacti_sizeof($item) ? array('id' => (int) $params[0]) + $item : array();
 }
 
 function db_fetch_cell_prepared($sql, $params = array()) {
+	$GLOBALS['probe']['calls']++;
+
 	$id = (int) ($params[0] ?? 0);
 
 	if (strpos($sql, 'FROM graph_tree_items') !== false) {
@@ -201,6 +236,8 @@ function db_fetch_cell_prepared($sql, $params = array()) {
 }
 
 function db_fetch_assoc_prepared($sql, $params = array()) {
+	$GLOBALS['probe']['calls']++;
+
 	if (strpos($sql, 'LEFT JOIN host') !== false) {
 		return scenario('matches', array());
 	}
@@ -209,7 +246,7 @@ function db_fetch_assoc_prepared($sql, $params = array()) {
 
 	foreach ($GLOBALS['fixture']['items'] as $id => $item) {
 		if (in_array($item['graph_tree_id'], $params)) {
-			$items[] = array('id' => $id, 'parent' => $item['parent'], 'graph_tree_id' => $item['graph_tree_id']);
+			$items[] = array('id' => $id, 'local_graph_id' => $item['local_graph_id'] ?? 0) + $item;
 		}
 	}
 
@@ -238,6 +275,7 @@ register_shutdown_function(static function () : void {
 		'headers'       => $GLOBALS['probe']['headers'],
 		'events'        => $GLOBALS['probe']['events'],
 		'device_wheres' => $GLOBALS['probe']['device_wheres'],
+		'calls'         => $GLOBALS['probe']['calls'],
 	), JSON_THROW_ON_ERROR);
 });
 
@@ -282,9 +320,8 @@ switch ($scenario['mode']) {
 
 		break;
 	case 'search':
-		\cacti_fixture_source_function($root . '/lib/auth.php', 'is_tree_item_allowed', __NAMESPACE__);
 		\cacti_fixture_source_function($root . '/graph_view.php', 'get_matching_nodes', __NAMESPACE__);
-		\cacti_fixture_source_function($root . '/graph_view.php', 'get_matching_node_visible', __NAMESPACE__);
+		\cacti_fixture_source_function($root . '/graph_view.php', 'get_matching_nodes_visible', __NAMESPACE__);
 
 		get_matching_nodes();
 

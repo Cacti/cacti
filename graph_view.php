@@ -108,9 +108,9 @@ function get_matching_nodes() {
 		}
 	}
 
-	// a device, site or branch the tree hides from the user does not match either
+	// a match in a tree the user may not view does not count
 	foreach ($matching as $index => $row) {
-		if (!$allowed[(int) $row['graph_tree_id']] || !get_matching_node_visible($row, $filter)) {
+		if (!$allowed[(int) $row['graph_tree_id']]) {
 			unset($matching[$index]);
 		}
 	}
@@ -124,10 +124,13 @@ function get_matching_nodes() {
 	}
 
 	// one read of the allowed trees' parent links replaces a query per ancestor
-	$items = db_fetch_assoc_prepared('SELECT id, parent, graph_tree_id
+	$items = db_fetch_assoc_prepared('SELECT id, parent, graph_tree_id, local_graph_id, host_id, site_id
 		FROM graph_tree_items
 		WHERE graph_tree_id IN (' . implode(',', array_fill(0, cacti_sizeof($allowed), '?')) . ')',
 		$allowed);
+
+	// a device, site or branch the tree hides from the user does not match either
+	$matching = get_matching_nodes_visible($matching, $items, $filter);
 
 	$parents = array();
 
@@ -229,35 +232,157 @@ function get_matching_nodes() {
 }
 
 /**
- * Checks whether a tree item the tree search matched is one the tree navigation shows the user,
- * so the search confirms nothing about the devices, sites and branches it hides. Used as part
- * of Cacti's graph view functionality.
+ * Drops the tree search matches the tree navigation hides from the user: Devices the user may
+ * not view, branches that hold nothing the user may view, Sites below such branches and Sites
+ * matched only through Devices the user may not view. get_matching_nodes() checks the matched
+ * Graphs. The permissions are read once per search, and the content of nested branches is
+ * looked at once however many of them match. Used as part of Cacti's graph view functionality.
  *
- * @param array  $row    The matched tree item.
- * @param string $filter The LIKE pattern searched for.
+ * @param array  $matching The matched items of the trees the user may view.
+ * @param array  $items    Every item of those trees.
+ * @param string $filter   The LIKE pattern searched for.
  *
- * @return bool True when the item may match.
+ * @return array The matches the user may see.
  */
-function get_matching_node_visible($row, $filter) {
-	// get_matching_nodes() checks a matched graph itself
-	if ($row['local_graph_id'] > 0) {
-		return true;
+function get_matching_nodes_visible($matching, $items, $filter) {
+	$user_id = $_SESSION['sess_user_id'] ?? 0;
+
+	// without authentication, or for a user who may view every Graph and Device, the tree hides nothing
+	if (read_config_option('auth_method') == 0 || (get_simple_graph_perms($user_id) && get_simple_device_perms($user_id))) {
+		return $matching;
 	}
 
-	if (!is_tree_item_allowed($row['id'])) {
-		return false;
+	$parents  = array();
+	$children = array();
+
+	foreach ($items as $item) {
+		$parents[(int) $item['id']]        = (int) $item['parent'];
+		$children[(int) $item['parent']][] = $item;
 	}
 
-	// a site matched only through its devices needs a matching device the user may see
-	if ($row['site_id'] > 0 && !$row['title_match'] && !$row['site_match']) {
-		$sql_where = 'h.site_id = ' . (int) $row['site_id'] . ' AND (h.description LIKE ' . db_qstr($filter) . ' OR h.hostname LIKE ' . db_qstr($filter) . ')';
+	// matched branches, and the branches holding matched Sites, are shown only when they hold something
+	$needed = array();
+	$hosts  = array();
+	$sites  = array();
 
-		return cacti_sizeof(get_allowed_devices($sql_where, 'description', '1')) > 0;
+	foreach ($matching as $row) {
+		if ($row['local_graph_id'] > 0) {
+			continue;
+		} elseif ($row['host_id'] > 0) {
+			$hosts[(int) $row['host_id']] = false;
+		} elseif ($row['site_id'] > 0) {
+			$needed[(int) $row['parent']] = true;
+
+			if (!$row['title_match'] && !$row['site_match']) {
+				$sites[(int) $row['site_id']] = false;
+			}
+		} else {
+			$needed[(int) $row['id']] = true;
+		}
 	}
 
-	return true;
+	unset($needed[0]);
+
+	// every item below those branches, collected once however the branches nest
+	$below = array();
+	$stack = array_keys($needed);
+
+	while (cacti_sizeof($stack)) {
+		foreach ($children[array_pop($stack)] ?? array() as $child) {
+			if (!isset($below[(int) $child['id']])) {
+				$below[(int) $child['id']] = $child;
+				$stack[]                   = (int) $child['id'];
+			}
+		}
+	}
+
+	$graphs       = array();
+	$filled_sites = array();
+	$site_parents = array();
+
+	foreach ($below as $item) {
+		if ($item['local_graph_id'] > 0) {
+			$graphs[(int) $item['local_graph_id']] = false;
+		} elseif ($item['host_id'] > 0) {
+			$hosts[(int) $item['host_id']] = false;
+		}
+
+		if ($item['site_id'] > 0) {
+			$filled_sites[(int) $item['site_id']] = false;
+			$site_parents[(int) $item['parent']]  = true;
+		}
+	}
+
+	// one permission query per thousand Graphs, Devices or Sites, as for the matched Graphs
+	if (get_simple_graph_perms($user_id)) {
+		$graphs = array_fill_keys(array_keys($graphs), true);
+	} else {
+		foreach (array_chunk(array_keys($graphs), 1000) as $chunk) {
+			foreach (get_allowed_graphs('gl.id IN(' . implode(',', $chunk) . ')', '') as $graph) {
+				$graphs[(int) $graph['local_graph_id']] = true;
+			}
+		}
+	}
+
+	foreach (array_chunk(array_keys($hosts), 1000) as $chunk) {
+		foreach (get_allowed_devices('h.id IN(' . implode(',', $chunk) . ')', '') as $host) {
+			$hosts[(int) $host['id']] = true;
+		}
+	}
+
+	foreach (array_chunk(array_keys($filled_sites), 1000) as $chunk) {
+		foreach (get_allowed_devices('h.site_id IN(' . implode(',', $chunk) . ')', '') as $host) {
+			$filled_sites[(int) $host['site_id']] = true;
+		}
+	}
+
+	// a Site matched only through its Devices needs a matching Device the user may view
+	foreach (array_chunk(array_keys($sites), 1000) as $chunk) {
+		$sql_where = 'h.site_id IN(' . implode(',', $chunk) . ') AND (h.description LIKE ' . db_qstr($filter) . ' OR h.hostname LIKE ' . db_qstr($filter) . ')';
+
+		foreach (get_allowed_devices($sql_where, '') as $host) {
+			$sites[(int) $host['site_id']] = true;
+		}
+	}
+
+	/**
+	 * Mark every branch above something the user may view. A branch is marked
+	 * once, so each walk up ends at the first marked branch, also in a parent
+	 * cycle. As in is_tree_branch_empty(), a branch holding Sites counts their
+	 * Devices instead of its own Device items.
+	 */
+	$filled = array();
+
+	foreach ($below as $item) {
+		$branch  = (int) $item['parent'];
+		$content = ($item['local_graph_id'] > 0 && $graphs[(int) $item['local_graph_id']]) ||
+			($item['host_id'] > 0 && !isset($site_parents[$branch]) && $hosts[(int) $item['host_id']]) ||
+			($item['site_id'] > 0 && $filled_sites[(int) $item['site_id']]);
+
+		while ($content && $branch != 0 && !isset($filled[$branch])) {
+			$filled[$branch] = true;
+			$branch          = $parents[$branch] ?? 0;
+		}
+	}
+
+	foreach ($matching as $index => $row) {
+		if ($row['local_graph_id'] > 0) {
+			continue;
+		} elseif ($row['host_id'] > 0) {
+			$visible = $hosts[(int) $row['host_id']];
+		} elseif ($row['site_id'] > 0) {
+			$visible = ($row['parent'] == 0 || isset($filled[(int) $row['parent']])) && ($row['title_match'] || $row['site_match'] || $sites[(int) $row['site_id']]);
+		} else {
+			$visible = isset($filled[(int) $row['id']]);
+		}
+
+		if (!$visible) {
+			unset($matching[$index]);
+		}
+	}
+
+	return $matching;
 }
-
 /**
  * Build a SQL WHERE fragment that restricts the Device (host) list to only those devices that
  * have at least one graph of the currently selected Graph Template(s). Used to cross-filter the
