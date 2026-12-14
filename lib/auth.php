@@ -211,16 +211,8 @@ function check_auth_cookie() {
 
 					/* a remember-me sign in counts as activity for the inactive account
 					   policy, and an account past the limit is disabled instead */
-					if (read_config_option('secpass_expireaccount') > 0) {
-						if (cacti_sizeof(secpass_expire_inactive_accounts(read_config_option('secpass_expireaccount'), time(), $user_info['id']))) {
-							return false;
-						}
-
-						db_execute_prepared('UPDATE user_auth
-							SET lastlogin = ?
-							WHERE id = ?
-							AND realm = 0',
-							array(time(), $user_info['id']));
+					if (read_config_option('secpass_expireaccount') > 0 && !secpass_login_expiry_check($user_info['id'], time())) {
+						return false;
 					}
 
 					cacti_log("LOGIN: User '" . $user_info['username'] . "' with ID '" . $user_info['id'] . "' Authenticated via Authentication Cookie", false, 'AUTH');
@@ -463,6 +455,31 @@ function secpass_expire_inactive_accounts($days, $now, $user_id = 0) {
 	}
 
 	return $disabled;
+}
+
+/**
+ * Applies the inactive account policy to an account that has just proved its password or a
+ * remember-me token, and restarts its period. A local account past the limit is disabled, as
+ * the next maintenance run would do. The account is read again afterwards, and the sign in is
+ * refused unless it is still enabled, whatever disabled it since its credential was checked.
+ * Used as part of Cacti's lib functionality.
+ *
+ * @param int $user_id The id of the account signing in.
+ * @param int $now     The current time as a Unix timestamp.
+ *
+ * @return bool False if the account is not enabled and must not sign in, otherwise true.
+ */
+function secpass_login_expiry_check($user_id, $now) {
+	secpass_expire_inactive_accounts(read_config_option('secpass_expireaccount'), $now, $user_id);
+
+	db_execute_prepared("UPDATE user_auth
+		SET lastlogin = ?
+		WHERE id = ?
+		AND realm = 0
+		AND enabled = 'on'",
+		array($now, $user_id));
+
+	return db_fetch_cell_prepared('SELECT enabled FROM user_auth WHERE id = ?', array($user_id)) == 'on';
 }
 
 /**
@@ -4916,21 +4933,12 @@ function secpass_login_process($username) {
 
 	// Set the last Login time
 	if (read_config_option('secpass_expireaccount') > 0) {
-		/* sign in applies the inactive account policy too, or an expired account
-		   could restart its clock before the next maintenance run disables it */
-		if (cacti_sizeof(secpass_expire_inactive_accounts(read_config_option('secpass_expireaccount'), time(), $user['id']))) {
+		if (!secpass_login_expiry_check($user['id'], time())) {
 			$error     = true;
 			$error_msg = __('Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator.');
 
 			return array();
 		}
-
-		db_execute_prepared("UPDATE user_auth
-			SET lastlogin = ?
-			WHERE username = ?
-			AND realm = 0
-			AND enabled = 'on'",
-			array(time(), $username));
 	}
 
 	return $user;
@@ -5648,14 +5656,15 @@ function check_reset_no_authentication($auth_method) {
  * @return bool True if the transition succeeded, false if the user is locked out.
  */
 function cacti_auth_transition($user_id, $reason = 'login') {
-	/* check lockout status before allowing transition */
-	$locked = db_fetch_cell_prepared('SELECT locked
+	/* read the account as the session is bound, so one locked or disabled since its
+	   credential or cookie was checked is not let in */
+	$account = db_fetch_row_prepared('SELECT locked, enabled
 		FROM user_auth
 		WHERE id = ?',
 		array($user_id));
 
-	if ($locked == 'on') {
-		cacti_log('SECURITY: auth transition blocked for locked user: ' . $user_id . ' reason: ' . $reason, false, 'AUTH');
+	if (!cacti_sizeof($account) || $account['locked'] == 'on' || $account['enabled'] != 'on') {
+		cacti_log('SECURITY: auth transition blocked for unavailable, locked or disabled user: ' . $user_id . ' reason: ' . $reason, false, 'AUTH');
 
 		return false;
 	}

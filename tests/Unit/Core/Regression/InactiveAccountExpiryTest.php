@@ -64,6 +64,12 @@ function db_execute_prepared($sql, $params = array()) {
 		return true;
 	}
 
+	/* lets a test disable an account between the policy check and the restart of its period */
+	if (isset($GLOBALS['expiry_before_stamp']) && strpos($sql, 'SET lastlogin = ?') !== false && strpos($sql, "AND enabled = 'on'") !== false) {
+		db()->exec($GLOBALS['expiry_before_stamp']);
+		unset($GLOBALS['expiry_before_stamp']);
+	}
+
 	$GLOBALS['expiry_affected'] = db_query_run($sql, $params)->rowCount();
 
 	return true;
@@ -112,6 +118,9 @@ function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = '') 
 function maint_debug($message) {
 }
 
+function kill_session_var($name) {
+}
+
 function input_validate_input_number($value) {
 }
 
@@ -140,7 +149,7 @@ function compat_password_verify($password, $hash) {
 
 $root = dirname(__DIR__, 4);
 
-foreach (array('check_auth_cookie', 'is_template_account', 'secpass_expire_exempt', 'secpass_user_admin_ids', 'secpass_expire_inactive_accounts', 'user_enable', 'secpass_login_process') as $function) {
+foreach (array('cacti_auth_transition', 'secpass_login_expiry_check', 'check_auth_cookie', 'is_template_account', 'secpass_expire_exempt', 'secpass_user_admin_ids', 'secpass_expire_inactive_accounts', 'user_enable', 'secpass_login_process') as $function) {
 	cacti_fixture_source_function($root . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
@@ -171,7 +180,7 @@ function seed(array $accounts) {
 	$GLOBALS['expiry_logs']     = array();
 	$GLOBALS['expiry_resets']   = array();
 	$GLOBALS['expiry_settings'] = array('secpass_expireaccount' => '90', 'secpass_expirepass' => '0', 'admin_user' => '1', 'guest_user' => '0', 'user_template' => '0');
-	unset($GLOBALS['expiry_plugin_template'], $GLOBALS['expiry_after_read']);
+	unset($GLOBALS['expiry_plugin_template'], $GLOBALS['expiry_after_read'], $GLOBALS['expiry_before_stamp']);
 
 	return $db;
 }
@@ -430,6 +439,41 @@ test('a remember-me sign in restarts the period, or disables an account past the
 		->and((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM user_auth_cache WHERE user_id = 8'))->toBe(0);
 
 	unset($_COOKIE['cacti_remembers']);
+});
+
+test('an account disabled after the policy check but before the period restarts is refused', function () {
+	global $error, $error_msg;
+
+	seed(array(8 => array('operator', $this->now - DAY)));
+
+	$GLOBALS['expiry_before_stamp'] = "UPDATE user_auth SET enabled = '' WHERE id = 8";
+
+	expect(secpass_login_expiry_check(8, $this->now))->toBeFalse()
+		->and((int) db_fetch_cell_prepared('SELECT lastlogin FROM user_auth WHERE id = 8'))->toBe($this->now - DAY);
+
+	/* the sign in form refuses it */
+	db()->exec("UPDATE user_auth SET enabled = 'on'");
+	$GLOBALS['expiry_before_stamp'] = "UPDATE user_auth SET enabled = '' WHERE id = 8";
+	$GLOBALS['expiry_password']     = 'secret-operator';
+	$error                          = false;
+
+	expect(secpass_login_process('operator'))->toBe(array())
+		->and($error)->toBeTrue()
+		->and($error_msg)->toBe('Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator.');
+});
+
+test('a session is not bound to an account disabled or locked after its cookie was checked', function () {
+	seed(array(
+		7 => array('active', $this->now - DAY),
+		8 => array('operator', $this->now - DAY, ''),
+		9 => array('locked', $this->now - DAY),
+	));
+	db()->exec("UPDATE user_auth SET locked = 'on' WHERE id = 9");
+
+	expect(cacti_auth_transition(7, 'cookie_restore'))->toBeTrue()
+		->and(cacti_auth_transition(8, 'cookie_restore'))->toBeFalse()
+		->and(cacti_auth_transition(9, 'cookie_restore'))->toBeFalse()
+		->and(cacti_auth_transition(99, 'cookie_restore'))->toBeFalse();
 });
 
 test('re-enabling an account restarts its inactivity period', function () {
