@@ -475,9 +475,10 @@ function graph_view_has_untemplated_graphs($templates_where = '') {
 
 /**
  * Reads the tree and branch ids of a tree content node such as tree_anchor-5 or tbranch-12.
- * Each id must be a positive integer: a value such as '5x' compares with 0 differently in PHP
- * than the database reads it, so the permission check and the content pane could otherwise
- * look at different items. Used as part of Cacti's graph view functionality.
+ * Each id is read with FILTER_VALIDATE_INT and must be at least 1, and that integer is used
+ * from then on: a value such as '5x' compares with 0 differently in PHP than the database
+ * reads it, so the permission check and the content pane could otherwise look at different
+ * items. Used as part of Cacti's graph view functionality.
  *
  * @param string $node The node request value.
  *
