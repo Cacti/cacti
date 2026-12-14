@@ -2289,7 +2289,7 @@ function boost_expand_stream_rrd_path(int $local_data_id, string $stored) : stri
 	$path = str_contains($stored, '/') ? $stored : '<path_rra>/' . $stored;
 	$path = str_replace('<path_rra>/', CACTI_PATH_RRA . '/', $path);
 
-	if (!data_source_path_within_rra($path) || !data_source_path_is_clean($path)) {
+	if (!data_source_path_is_allowed($path) || !data_source_path_is_clean($path)) {
 		return get_data_source_path($local_data_id, true);
 	}
 
@@ -2543,8 +2543,10 @@ function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, str
 		return 'OK';
 	}
 
+	/* A refusal lasts until an administrator changes the settings.  An error here would keep the
+	 * whole archive table, with the samples of every other Data Source, for the next run. */
 	if (!rrd_path_is_writable_location($rrd_path, 'BOOST')) {
-		return 'ERROR: The RRDfile is outside the allowed folders';
+		return 'OK';
 	}
 
 	// create the rrd if one does not already exist

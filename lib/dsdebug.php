@@ -352,7 +352,7 @@ function dsdebug_run_repair(int $id) : bool {
 		if (isset($check['info']['rrd_match_array']['tune'])) {
 			$path = get_data_source_path($id, true);
 
-			if (is_writable($path)) {
+			if (rrd_path_is_writable_location($path, 'DSDEBUG') && is_writable($path)) {
 				$rrdtool_path = read_config_option('path_rrdtool');
 				$failures     = 0;
 				$failure_data = '';

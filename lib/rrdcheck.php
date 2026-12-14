@@ -617,7 +617,7 @@ function rrdcheck_tune_rrdfile(string $file, string $spec, int $local_data_id, b
 	}
 
 	if (!$use_proxy) {
-		if (!data_source_path_within_rra($file)) {
+		if (!data_source_path_is_allowed($file)) {
 			cacti_log("ERROR: RRDcheck - RRDfile resolves outside the RRA directory, tune not run - DS[$local_data_id] File[$file]", false, 'RRDCHECK');
 
 			return 'the RRDfile is outside the RRA directory so the tune was not run';

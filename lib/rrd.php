@@ -1565,37 +1565,6 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 }
 
 /**
- * The folders besides the RRA folder that may hold RRDfiles, from the Additional RRDfile Folders
- * setting, one on each line.  A folder that is missing or not absolute, and the root of a file
- * system, are left out.
- *
- * @param string|null $setting The folders; defaults to the setting
- *
- * @return list<string> The resolved folders
- */
-function rrd_additional_folders(?string $setting = null) : array {
-	$setting ??= (string) read_config_option('rrd_additional_paths');
-
-	$folders = [];
-
-	foreach (preg_split('/\R/', $setting) ?: [] as $folder) {
-		$folder = trim($folder);
-
-		if (preg_match('#^([A-Za-z]:[\\\\/]|/)#', $folder) !== 1) {
-			continue;
-		}
-
-		$real = realpath($folder);
-
-		if ($real !== false && is_dir($real) && dirname($real) !== $real) {
-			$folders[] = $real;
-		}
-	}
-
-	return $folders;
-}
-
-/**
  * Tell whether a path is one of the files poller_realtime.php keeps.  They are in the realtime cache
  * directory and not in the RRA folder.  Only user_<session>_<local data id>.rrd directly in that
  * directory qualifies.
@@ -1618,8 +1587,8 @@ function rrd_is_realtime_cache_file(string $path, ?string $cache_dir = null) : b
 
 /**
  * Tell whether Cacti may write an RRDfile: it must be in the RRA folder or in one of the additional
- * folders.  The first refusal for a folder is logged, because a poller run can hold thousands of
- * files from the same one.
+ * folders.  Structured paths use a folder for each Device, so a process names only the first few
+ * refused folders in the log.
  *
  * @param string $path   The RRDfile path
  * @param string $logopt Optional. The log category
@@ -1629,22 +1598,16 @@ function rrd_is_realtime_cache_file(string $path, ?string $cache_dir = null) : b
 function rrd_path_is_writable_location(string $path, string $logopt = 'POLLER') : bool {
 	static $logged = [];
 
-	if (rrd_check_path($path)) {
+	if (rrd_check_path($path) || data_source_path_in_additional_folder($path)) {
 		return true;
-	}
-
-	foreach (rrd_additional_folders() as $folder) {
-		if (rrd_check_path($path, $folder)) {
-			return true;
-		}
 	}
 
 	$folder = dirname($path);
 
-	if (!isset($logged[$folder])) {
+	if (!isset($logged[$folder]) && cacti_sizeof($logged) < 5) {
 		$logged[$folder] = true;
 
-		cacti_log("ERROR: Refusing to write RRDfiles in '" . str_replace(["\r", "\n", "\0"], ' ', $folder) . "', which is outside the RRA folder.  If they belong there, add the folder to Additional RRDfile Folders under Settings > Data/Statistics.", false, $logopt);
+		cacti_log("ERROR: Refusing to write RRDfiles in '" . str_replace(["\r", "\n", "\0"], ' ', $folder) . "', which is outside the RRA folder.  If they belong there, add the folder that holds them to Additional RRDfile Folders under Settings > Data/Statistics." . (cacti_sizeof($logged) === 5 ? '  This process does not list any further folders.' : ''), false, $logopt);
 	}
 
 	return false;
@@ -1920,8 +1883,15 @@ function rrdtool_function_update(array $update_cache_array, mixed $rrdtool_pipe 
 	$rrds_processed = 0;
 
 	foreach ($update_cache_array as $rrd_path => $rrd_fields) {
-		// a refused file is not reported as updated, so its samples stay queued
+		/* A refusal lasts until an administrator changes the settings.  Report its samples as
+		 * handled, or every pass would send them to the statistics and plugins again. */
 		if (!rrd_is_realtime_cache_file((string) $rrd_path) && !rrd_path_is_writable_location((string) $rrd_path)) {
+			if ($track_updates) {
+				foreach (array_keys($rrd_fields['times']) as $update_time) {
+					$successful_updates[(string) $rrd_path][(int) $update_time] = true;
+				}
+			}
+
 			continue;
 		}
 

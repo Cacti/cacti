@@ -27,6 +27,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 require_once dirname(__DIR__, 3) . '/Helpers/UnitStubs.php';
 require_once CACTI_PATH_LIBRARY . '/rrd.php';
 require_once CACTI_PATH_LIBRARY . '/boost.php';
+require_once CACTI_PATH_LIBRARY . '/rrdcheck.php';
 
 /**
  * Where the options are cached for this process, so a test can set one without a database.
@@ -110,7 +111,7 @@ test('only the files of realtime graphs are accepted in the cache directory', fu
 		->and(rrd_is_realtime_cache_file($this->root . '/cache/user_1_2.rrd', ''))->toBeFalse();
 });
 
-test('a refused update is not reported as done and is logged once for its folder', function (): void {
+test('a refused update reports its samples as handled', function (): void {
 	$updated = ['stale' => true];
 	$files   = [];
 
@@ -119,14 +120,87 @@ test('a refused update is not reported as done and is logged once for its folder
 	}
 
 	expect(rrdtool_function_update($files, null, $updated))->toBe(0)
-		->and($updated)->toBe([])
-		->and(is_file($this->root . '/disk2/device/1.rrd'))->toBeFalse()
-		->and(substr_count((string) file_get_contents($this->root . '/cacti.log'), 'Refusing to write RRDfiles'))->toBe(1);
+		->and($updated)->toBe(array_fill_keys(array_keys($files), [1700000000 => true]))
+		->and(is_file($this->root . '/disk2/device/1.rrd'))->toBeFalse();
 });
 
-test('Boost refuses the same file and keeps its samples', function (): void {
+test('Boost skips a refused file without holding back the rest of its batch', function (): void {
 	$values = '1700000000:1';
 
-	expect(boost_rrdtool_function_update(1, $this->root . '/disk2/device/1.rrd', 'a', $values))->toStartWith('ERROR')
+	expect(boost_rrdtool_function_update(1, $this->root . '/disk2/device/1.rrd', 'a', $values))->toBe('OK')
 		->and(is_file($this->root . '/disk2/device/1.rrd'))->toBeFalse();
+});
+
+test('a stored path in a listed folder is used, also through a link in the RRA folder', function (): void {
+	$options = &rrd_folder_test_options();
+	$link    = CACTI_PATH_RRA . '/linked' . uniqid();
+	$pipes   = [];
+
+	symlink($this->root . '/disk2', $link);
+
+	try {
+		$paths = [$this->root . '/disk2/device/1.rrd', $this->root . '/disk2/new/1.rrd', $link . '/device/1.rrd'];
+
+		foreach ($paths as $path) {
+			expect(data_source_path_is_allowed($path))->toBeFalse()
+				->and(rrdcheck_tune_rrdfile($path, 'DEL:in', 1, false, $pipes))->toContain('outside the RRA directory');
+		}
+
+		$options['rrd_additional_paths'] = $this->root . '/disk2';
+
+		foreach ($paths as $path) {
+			expect(data_source_path_is_allowed($path))->toBeTrue()
+				->and(boost_expand_stream_rrd_path(1, $path))->toBe($path);
+		}
+
+		touch($paths[0]);
+
+		$pipes = [fopen('php://temp', 'r+'), fopen('php://temp', 'r+')];
+		fwrite($pipes[1], "OK\n");
+		rewind($pipes[1]);
+
+		expect(rrdcheck_tune_rrdfile($paths[0], 'DEL:in', 1, false, $pipes))->not->toContain('outside the RRA directory');
+	} finally {
+		unlink($link);
+	}
+});
+
+test('a link without a target is not accepted in a listed folder', function (): void {
+	$options                         = &rrd_folder_test_options();
+	$options['rrd_additional_paths'] = $this->root . '/disk2';
+
+	symlink($this->root . '/missing.rrd', $this->root . '/disk2/device/1.rrd');
+
+	expect(data_source_path_is_allowed($this->root . '/disk2/device/1.rrd'))->toBeFalse()
+		->and(data_source_path_is_allowed("/disk2/\0.rrd"))->toBeFalse();
+});
+
+test('an update of a realtime graph file passes the folder check', function (): void {
+	$updated = [];
+	$file    = $this->root . '/cache/user_1_2.rrd';
+
+	touch($file);
+
+	// the sample has an invalid name, so the update ends after the folder check without RRDtool
+	rrdtool_function_update([$file => ['local_data_id' => 2, 'times' => [1700000000 => ['bad name' => '1']]]], null, $updated);
+
+	expect($updated)->toBe([])
+		->and((string) file_get_contents($this->root . '/cacti.log'))->toContain('Invalid Data Source name');
+});
+
+test('a process names a refused folder once and no more than five of them', function (): void {
+	// the folders are remembered for the whole process, so this needs one of its own
+	$code = 'define("CACTI_PATH_RRA", sys_get_temp_dir()); $GLOBALS["log"] = [];'
+		. 'function cacti_log($m) { $GLOBALS["log"][] = $m; } function cacti_sizeof($a) { return count($a); }'
+		. 'function rrd_check_path($p) { return false; } function data_source_path_in_additional_folder($p) { return false; }'
+		. 'require $argv[1]; cacti_fixture_source_function($argv[2], "rrd_path_is_writable_location", "RefusedFolders");'
+		. 'for ($i = 0; $i < 300; $i++) { \RefusedFolders\rrd_path_is_writable_location("/disk/$i/1.rrd"); \RefusedFolders\rrd_path_is_writable_location("/disk/$i/2.rrd"); } echo json_encode($GLOBALS["log"]);';
+
+	exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' -- ' . escapeshellarg(dirname(__DIR__, 3) . '/Helpers/SourceSlice.php') . ' ' . escapeshellarg(CACTI_PATH_LIBRARY . '/rrd.php'), $output);
+
+	$log = json_decode(implode('', $output), true);
+
+	expect($log)->toHaveCount(5)
+		->and($log[0])->not->toContain('any further folders')
+		->and($log[4])->toContain('does not list any further folders');
 });

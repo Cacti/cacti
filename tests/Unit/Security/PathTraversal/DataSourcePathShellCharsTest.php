@@ -66,6 +66,6 @@ test('the save validator and the path resolver both apply the check', function (
 
 	$body = substr($lib, strpos($lib, 'function get_data_source_path('), 2500);
 
-	expect($body)->toContain('!data_source_path_within_rra($data_source_path) || !data_source_path_is_clean($data_source_path)')
+	expect($body)->toContain('!data_source_path_is_allowed($data_source_path) || !data_source_path_is_clean($data_source_path)')
 		->and($body)->toContain('generate_data_source_path($local_data_id)');
 });

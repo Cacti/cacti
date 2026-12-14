@@ -3982,8 +3982,9 @@ function get_data_source_path(int $local_data_id, bool $expand_paths) : string {
 			 * value can hold a traversal or an absolute path and steer the RRD
 			 * write outside the RRA directory (into the web root, for example).
 			 * Contain it here, where every consumer resolves the path, and fall
-			 * back to the generated location when it escapes. */
-			if (!data_source_path_within_rra($data_source_path) || !data_source_path_is_clean($data_source_path)) {
+			 * back to the generated location when it escapes.  Folders listed in
+			 * Additional RRDfile Folders are allowed. */
+			if (!data_source_path_is_allowed($data_source_path) || !data_source_path_is_clean($data_source_path)) {
 				cacti_log(sprintf('SECURITY: Data source %d has a data_source_path that escapes the RRA directory or contains whitespace or quotes (%s).  Using the generated path instead.', $local_data_id, $data_source['data_source_path']), false, 'POLLER');
 
 				$data_source_path = str_replace('<path_rra>/', CACTI_PATH_RRA . '/', generate_data_source_path($local_data_id));
@@ -4082,6 +4083,90 @@ function data_source_path_within_rra(string $path) : bool {
 	$resolved = realpath($deepest_existing);
 
 	return $resolved !== false && cacti_path_is_within($resolved, $base_real);
+}
+
+/**
+ * The folders besides the RRA folder that may hold RRDfiles, from the Additional RRDfile Folders
+ * setting, one on each line.  A folder that is missing or not absolute, and the root of a file
+ * system, are left out.
+ *
+ * @param string|null $setting The folders; defaults to the setting
+ *
+ * @return list<string> The resolved folders
+ */
+function rrd_additional_folders(?string $setting = null) : array {
+	$setting ??= (string) read_config_option('rrd_additional_paths');
+
+	$folders = [];
+
+	foreach (preg_split('/\R/', $setting) ?: [] as $folder) {
+		$folder = trim($folder);
+
+		if (preg_match('#^([A-Za-z]:[\\\\/]|/)#', $folder) !== 1) {
+			continue;
+		}
+
+		$real = realpath($folder);
+
+		if ($real !== false && is_dir($real) && dirname($real) !== $real) {
+			$folders[] = $real;
+		}
+	}
+
+	return $folders;
+}
+
+/**
+ * Tell whether a file is in one of the additional RRDfile folders.  Links are followed first.  The
+ * file and its folder may be missing, but the listed folder must exist.
+ *
+ * @param string $path The expanded RRDfile path
+ *
+ * @return bool True when the path resolves inside an additional folder
+ */
+function data_source_path_in_additional_folder(string $path) : bool {
+	if (str_contains($path, "\0") || preg_match('#^([A-Za-z]:[\\\\/]|/)#', $path) !== 1 || preg_match('#(^|[\\\\/])\.\.([\\\\/]|$)#', $path) === 1) {
+		return false;
+	}
+
+	$folders = rrd_additional_folders();
+
+	if ($folders === []) {
+		return false;
+	}
+
+	$existing = $path;
+
+	while (!file_exists($existing)) {
+		// a link without a target could lead anywhere once the target is created
+		if (is_link($existing) || dirname($existing) === $existing) {
+			return false;
+		}
+
+		$existing = dirname($existing);
+	}
+
+	$real = (string) realpath($existing);
+
+	foreach ($folders as $folder) {
+		if (cacti_path_is_within($real, $folder)) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Tell whether an expanded RRDfile path may be used: it is in the RRA folder, or in a folder an
+ * administrator listed.
+ *
+ * @param string $path The expanded RRDfile path
+ *
+ * @return bool True when the path may be used
+ */
+function data_source_path_is_allowed(string $path) : bool {
+	return data_source_path_within_rra($path) || data_source_path_in_additional_folder($path);
 }
 
 /**
