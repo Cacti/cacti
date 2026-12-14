@@ -406,6 +406,7 @@ Cacti CHANGELOG
 -issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Fix Spike Kill failing with a fatal error when an RRA holds only NaN samples
 -issue: Fix the Automation rule matching tables' sort links repeating the query string
+-issue: Fix the SNMP Agent notification log and RRDfile Checker searches, the SNMP receiver Logs tab search and paging, and the External Links Enabled sort
 -issue: Fix typos and stray markup in the Device Template, Color Template and import confirmation and preview pages
 -issue: Fix wrong exit codes, banners, messages and option handling in several CLI maintenance scripts
 -issue: Graph an unknown uptime for a Device that never reported one instead of zero
@@ -413,15 +414,18 @@ Cacti CHANGELOG
 -issue: Keep a custom graph date range that can not be read from replacing the range shown
 -issue: Keep add_device.php from changing an existing Device when it refuses a duplicate, and compare a new address with every Device using it
 -issue: Keep empty and out of range paging and integer filters out of the log viewer and list pages
+-issue: Keep External Links in order when edited, refuse an empty or invalid Web URL and give the Link form a Cancel button
 -issue: Keep install_cacti.php from clearing the installer state and settings when it does not install
 -issue: Keep invalid field highlights on edit forms that draw several sections
 -issue: Keep only the SNMP credentials of the option that answered when discovering a Device
+-issue: Keep the non-admin log viewer paging on its own page, and drop excluded log lines before paging
 -issue: Keep the Package import orphan and suggested value options off unless they are ticked
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
 -issue: Limit form text fields to the size of their database columns
 -issue: List only Graph Templates graphing the same Data Templates when changing the Graph Template of a Graph
 -issue: Log only real poller cache changes and name the Data Source they belong to
 -issue: Make the Actions Go button follow the jQuery UI button state
+-issue: Make the log viewer Type filter match the line types and search the log as text
 -issue: Migrate Aggregate Graphs using the Graph Template of their member Graphs
 -issue: Name the selected template type on Export Templates and refuse a template that does not exist
 -issue: Number new Device Rules last and store their sysDescr as entered
@@ -440,13 +444,16 @@ Cacti CHANGELOG
 -issue: Report the subnet and the Graphs added by network discovery
 -issue: Reset the failed login count after a successful local login
 -issue: Return an account whose password Cacti does not manage from the Change Password page to its saved return page, and correct a mistyped variable in the page's return address check
+-issue: Save the rest of a settings tab when only its password confirmation does not match
 -issue: Send Reports with their configured From Name
+-issue: Show an error when the Cron Interval is below the Poller Interval and hide the Boost failure queue settings when Boost is off
 -issue: Show Max Device Hash Directories only for the hash Directory Patterns
 -issue: Show NaN values in the graph data table as gaps instead of unexpected values
 -issue: Show one error when an Aggregate Template fails validation and stop creating an Aggregate Graph when its settings fail validation
 -issue: Show the paper-plane welcome and confirmation text and the midwinter selected Settings tab in readable colors
 -issue: Show the Ping Port row for the TCP Ping Closed method
 -issue: Show the spike-removal Variance percentage with a single percent sign; the translatable text used %%%, so PHP 8 sprintf() stopped with an unknown format specifier error
+-issue: Show the Technical Support Summary for an unknown tab and stop the fatal error page throwing a script error
 -issue: Spawn network discovery from the Cacti base path so it works before the first poller run
 -issue: Stop adding a second separator to paging links
 -issue: Stop poller_output_empty.php when a pass leaves rows it can not process
@@ -460,6 +467,7 @@ Cacti CHANGELOG
 -issue: Validate GPRINT preset formats, CDEF custom strings and the Data Query XML path
 -issue: Validate LDAP domain numeric fields before saving the domain
 -issue: Validate LDAP domains before saving any part of them
+-issue: Validate numeric, time, address, e-mail, URL and regular expression settings, and fall back to 1000 log lines when the maximum rows setting is not a number
 -issue: Validate report addresses, send time, count and item contents
 -issue: Validate request values several pages read without input validation
 -issue: Validate the Automation Network start time and DNS servers and keep Graph and Tree Rule names as typed
