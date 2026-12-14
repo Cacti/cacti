@@ -1980,75 +1980,94 @@ function data_query_ctype_print_unicode($value) {
  * @return bool Whether the cache update succeeded.
  */
 function data_query_update_host_cache_from_buffer($host_id, $snmp_query_id, &$output_array, &$empty_types) {
-	$started = false;
-	try {
-		if (!db_begin_transaction()) {
-			return false;
-		}
-		$started = true;
+	global $database_last_error;
 
-		// Serialize replacements even when the cache does not contain any rows yet.
-		if (!db_fetch_cell_prepared('SELECT host_id FROM host_snmp_query
-			WHERE host_id = ? AND snmp_query_id = ? FOR UPDATE',
-			array($host_id, $snmp_query_id), '', false)) {
-			throw new RuntimeException('Data query association is unavailable');
-		}
+	$attempts = 3;
 
-		// Do not retry an individual statement after InnoDB rolls back a deadlock.
-		if (!db_execute_prepared('UPDATE host_snmp_cache SET present = 0
-			WHERE host_id = ? AND snmp_query_id = ?', array($host_id, $snmp_query_id), false)) {
-			throw new RuntimeException('Unable to mark cache rows');
-		}
+	for ($attempt = 1; $attempt <= $attempts; $attempt++) {
+		$database_last_error = '';
+		$started             = false;
 
-		$sql_prefix = 'INSERT INTO host_snmp_cache (host_id, snmp_query_id, field_name, field_value, snmp_index, oid, present) VALUES';
-		$sql_suffix = ' ON DUPLICATE KEY UPDATE field_value=VALUES(field_value), oid=VALUES(oid), present=VALUES(present)';
-		$max_packet = 256000 - 1024;
-		$overhead   = strlen($sql_prefix) + strlen($sql_suffix);
-		$buffer     = '';
+		try {
+			if (!db_begin_transaction()) {
+				return false;
+			}
+			$started = true;
 
-		foreach ($output_array as $record) {
-			$delim = $buffer === '' ? ' ' : ', ';
-			if ($buffer !== '' && $overhead + strlen($buffer) + strlen($delim) + strlen($record) > $max_packet) {
-				if (!db_execute($sql_prefix . $buffer . $sql_suffix, false)) {
-					throw new RuntimeException('Unable to write cache batch');
+			// Serialize replacements even when the cache does not contain any rows yet.
+			if (!db_fetch_cell_prepared('SELECT host_id FROM host_snmp_query
+				WHERE host_id = ? AND snmp_query_id = ? FOR UPDATE',
+				array($host_id, $snmp_query_id), '', false)) {
+				throw new RuntimeException('Data query association is unavailable');
+			}
+
+			// Do not retry an individual statement after InnoDB rolls back a deadlock.
+			if (!db_execute_prepared('UPDATE host_snmp_cache SET present = 0
+				WHERE host_id = ? AND snmp_query_id = ?', array($host_id, $snmp_query_id), false)) {
+				throw new RuntimeException('Unable to mark cache rows');
+			}
+
+			$sql_prefix = 'INSERT INTO host_snmp_cache (host_id, snmp_query_id, field_name, field_value, snmp_index, oid, present) VALUES';
+			$sql_suffix = ' ON DUPLICATE KEY UPDATE field_value=VALUES(field_value), oid=VALUES(oid), present=VALUES(present)';
+			$max_packet = 256000 - 1024;
+			$overhead   = strlen($sql_prefix) + strlen($sql_suffix);
+			$buffer     = '';
+
+			foreach ($output_array as $record) {
+				$delim = $buffer === '' ? ' ' : ', ';
+				if ($buffer !== '' && $overhead + strlen($buffer) + strlen($delim) + strlen($record) > $max_packet) {
+					if (!db_execute($sql_prefix . $buffer . $sql_suffix, false)) {
+						throw new RuntimeException('Unable to write cache batch');
+					}
+					$buffer = '';
+					$delim  = ' ';
 				}
-				$buffer = '';
-				$delim  = ' ';
+				$buffer .= $delim . $record;
 			}
-			$buffer .= $delim . $record;
-		}
 
-		if ($buffer !== '' && !db_execute($sql_prefix . $buffer . $sql_suffix, false)) {
-			throw new RuntimeException('Unable to write cache batch');
-		}
-
-		foreach ($empty_types as $field) {
-			if (!db_execute_prepared('UPDATE host_snmp_cache SET present = 1
-				WHERE host_id = ? AND snmp_query_id = ? AND field_name = ?',
-				array($host_id, $snmp_query_id, $field), false)) {
-				throw new RuntimeException('Unable to retain cache field');
+			if ($buffer !== '' && !db_execute($sql_prefix . $buffer . $sql_suffix, false)) {
+				throw new RuntimeException('Unable to write cache batch');
 			}
-		}
 
-		if (!db_execute_prepared('DELETE FROM host_snmp_cache
-			WHERE host_id = ? AND snmp_query_id = ? AND present = 0',
-			array($host_id, $snmp_query_id), false) || !db_commit_transaction()) {
-			throw new RuntimeException('Unable to commit cache replacement');
-		}
-	} catch (Throwable $e) {
-		if ($started) {
-			try {
-				db_rollback_transaction();
-			} catch (Throwable $rollback_error) {
-				// A deadlock or disconnected server can already have rolled it back.
+			foreach ($empty_types as $field) {
+				if (!db_execute_prepared('UPDATE host_snmp_cache SET present = 1
+					WHERE host_id = ? AND snmp_query_id = ? AND field_name = ?',
+					array($host_id, $snmp_query_id, $field), false)) {
+					throw new RuntimeException('Unable to retain cache field');
+				}
 			}
-		}
-		cacti_log("ERROR: Device[$host_id] DQ[" . $snmp_query_id . '] host_snmp_cache refresh failed: ' . $e->getMessage(), false, 'REINDEX');
 
-		return false;
+			if (!db_execute_prepared('DELETE FROM host_snmp_cache
+				WHERE host_id = ? AND snmp_query_id = ? AND present = 0',
+				array($host_id, $snmp_query_id), false) || !db_commit_transaction()) {
+				throw new RuntimeException('Unable to commit cache replacement');
+			}
+
+			return true;
+		} catch (Throwable $e) {
+			if ($started) {
+				try {
+					db_rollback_transaction();
+				} catch (Throwable $rollback_error) {
+					// A deadlock or disconnected server can already have rolled it back.
+				}
+			}
+
+			// Parallel discovery of neighbouring devices can deadlock on gap locks; run the whole transaction again.
+			$retry = $attempt < $attempts && preg_match('/(?:Error|error:|failure:) (?:1205|1213)\b/', (string) $database_last_error);
+
+			cacti_log(($retry ? 'WARNING' : 'ERROR') . ": Device[$host_id] DQ[" . $snmp_query_id . '] host_snmp_cache refresh failed: ' . $e->getMessage() .
+				($retry ? " (lock conflict, retrying, attempt $attempt of $attempts)" : ''), false, 'REINDEX');
+
+			if (!$retry) {
+				return false;
+			}
+
+			usleep(mt_rand(100000, 300000) * $attempt);
+		}
 	}
 
-	return true;
+	return false;
 }
 
 /**
