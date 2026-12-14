@@ -430,7 +430,7 @@ function rrdtool_create_structured_directory($base_path, $directory, $logopt = '
 		$parent = dirname($path);
 
 		if (!rrdtool_local_path_is_valid($base_path, $parent, true) ||
-			(!is_dir($path) && !mkdir($path, $mode & 0777)) || // NOSONAR parent containment is validated immediately before creation
+			(!is_dir($path) && !@mkdir($path, $mode & 0777) && !is_dir($path)) || // NOSONAR parent containment is validated immediately before creation
 			!rrdtool_local_path_is_valid($base_path, $path, true)) { // NOSONAR validated parent and post-create containment
 			cacti_log("ERROR: Unable to safely create structured RRD path '$path'", false, $logopt);
 
