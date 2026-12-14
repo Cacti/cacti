@@ -64,10 +64,10 @@ test('a ref naming another host is refused when the server is addressed by IP', 
 
 test('a relative ref and a ref naming this server are accepted', function () {
 	expect(ref_is_valid('graph_view.php?action=tree'))->toBeTrue()
-		->and(ref_is_valid('http://192.0.2.10/cacti/graph_view.php'))->toBeTrue()
-		->and(ref_is_valid('http://cacti.example.test/cacti/graph_view.php'))->toBeTrue();
+		->and(ref_is_valid('https://192.0.2.10/cacti/graph_view.php'))->toBeTrue()
+		->and(ref_is_valid('https://cacti.example.test/cacti/graph_view.php'))->toBeTrue();
 });
 
 test('a ref carrying credentials is refused', function () {
-	expect(ref_is_valid('http://user:secret@192.0.2.10/cacti/'))->toBeFalse();
+	expect(ref_is_valid('https://user:secret@192.0.2.10/cacti/'))->toBeFalse();
 });
