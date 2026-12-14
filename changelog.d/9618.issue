@@ -1,0 +1,1 @@
+Reject duplicated SNMP option names longer than 100 characters after expanding the name format

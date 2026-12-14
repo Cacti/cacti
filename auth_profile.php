@@ -665,9 +665,18 @@ function auth_profile_confirm_mfa_identity() : void {
 
 		auth_checkclear_lockout($user['username'], $realm);
 
-		if (!auth_process_lockout_check($user['username'], $realm)) {
+		// Only a submitted authenticator code is a guess; the server-authenticated
+		// name alone is not, so it is neither counted nor refused.
+		$guess = $tfa_secret !== '' && $code !== '';
+
+		if (!auth_process_lockout_check($user['username'], $realm)
+			&& !($guess && auth_throttle_attempt('confirm', $user['username'], auth_realm_token($realm), userId: $user_id) !== null)) {
 			if (FreshAuthentication::confirmServerAuthenticated($user_id, $user['username'],
 				$server_user === false ? false : sanitize_search_string($server_user), $tfa_secret, $code)) {
+				if ($guess) {
+					auth_throttle_clear('confirm', $user['username'], auth_realm_token($realm), userId: $user_id);
+				}
+
 				cacti_redirect(CACTI_PATH_URL . 'auth_profile.php', ['tab' => '2fa']);
 			}
 
@@ -683,10 +692,13 @@ function auth_profile_confirm_mfa_identity() : void {
 	if ($provider instanceof CredentialLoginProviderInterface && is_string($password) && $password !== '') {
 		auth_checkclear_lockout($user['username'], $realm);
 
-		if (!auth_process_lockout_check($user['username'], $realm)) {
+		// Sign-in Throttling counts each confirmation before the password is checked.
+		if (!auth_process_lockout_check($user['username'], $realm)
+			&& auth_throttle_attempt('confirm', $user['username'], auth_realm_token($realm), userId: $user_id) === null) {
 			$result = $provider->authenticate($user['username'], $password);
 
 			if ($result->success && $result->username === $user['username']) {
+				auth_throttle_clear('confirm', $user['username'], auth_realm_token($realm), userId: $user_id);
 				FreshAuthentication::record($user_id, time());
 				cacti_redirect(CACTI_PATH_URL . 'auth_profile.php', ['tab' => '2fa']);
 			}

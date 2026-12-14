@@ -149,7 +149,10 @@ function form_actions() : void {
 
 			$overwrite     = [ 'full_name' => gnrv('new_fullname') ];
 
-			if ($new_username != '') {
+			if (!cacti_sizeof($template_user)) {
+				// the template user was removed after the dialog was opened
+				raise_message(2);
+			} elseif ($new_username != '') {
 				if (cacti_sizeof(db_fetch_assoc_prepared('SELECT username FROM user_auth WHERE username = ? AND realm = ?', [$new_username, $new_realm]))) {
 					raise_message(19);
 				} else {
@@ -581,7 +584,7 @@ function form_save() : void {
 
 				if ($save['id'] == 0) {
 					if ($reset_link_created && $save['email_address'] && read_config_option('secnotify_newuser') == 'on') {
-						$body = str_replace($search, $replacement, read_config_option('secnotify_newuser_message'));
+						$body = \Cacti\HtmlSanitizer\FragmentPolicy::AccountEmail->renderTemplate((string) read_config_option('secnotify_newuser_message'), array_combine($search, $replacement));
 
 						send_mail($save['email_address'], null, read_config_option('secnotify_newuser_subject'), $body, [], [],  true);
 					}
@@ -589,7 +592,7 @@ function form_save() : void {
 
 				if ($save['id'] > 0) {
 					if ($reset_link_created && $save['email_address'] && read_config_option('secnotify_chpass') == 'on') {
-						$body = str_replace($search, $replacement, read_config_option('secnotify_chpass_message'));
+						$body = \Cacti\HtmlSanitizer\FragmentPolicy::AccountEmail->renderTemplate((string) read_config_option('secnotify_chpass_message'), array_combine($search, $replacement));
 
 						send_mail($save['email_address'], null, read_config_option('secnotify_chpass_subject'), $body, [], [],  true);
 					}
