@@ -74,11 +74,11 @@ $cases = [
 	['"\\`<field>"', ['field' => "'p'"], '"\\`"\'p\'""'],
 	['\\$(<field>)', ['field' => "'p'"], '\\$(\'p\')'],
 	['\\`<field>', ['field' => "'p'"], '\\`\'p\''],
-	// Unsupported nested shell syntax must reject the complete template.
-	['"$( (true); printf %s <field>)"', ['field' => "'p'"], ''],
+	// Nested grammar keeps the field in its own quotes or rejects the template.
+	['"$( (true); printf %s <field>)"', ['field' => "'p'"], '"$( (true); printf %s \'p\')"'],
 	['"$( ((true)); printf %s <field>)"', ['field' => "'p'"], ''],
 	['"$(case x in x) printf %s <field>;; esac)"', ['field' => "'p'"], ''],
-	['"$(printf %s <field>; (true))"', ['field' => "'p'"], ''],
+	['"$(printf %s <field>; (true))"', ['field' => "'p'"], '"$(printf %s \'p\'; (true))"'],
 	['"$(printf %s <field> # )\n)"', ['field' => "'p'"], ''],
 	['"$(cat <<EOF\n<field>\nEOF\n)"', ['field' => "'p'"], ''],
 	['"`(true); printf %s <field>`"', ['field' => "'p'"], ''],
@@ -88,10 +88,10 @@ $cases = [
 	['"$(printf x)<field>"', ['field' => "'p'"], '"$(printf x)"\'p\'""'],
 	['"`printf x`<field>"', ['field' => "'p'"], '"`printf x`"\'p\'""'],
 	['"$(printf x)<path>"', ['path' => '/space path'], '"$(printf x)/space path"'],
-	// Grouping, redirection and ${...} operators in a substitution stay rejected.
-	['$(cmd 2>/dev/null) <field>', ['field' => "'p'"], ''],
-	['cmd ${FOO:-x} <field>', ['field' => "'p'"], ''],
-	['cmd $((1+2)) <field>', ['field' => "'p'"], ''],
+	// Grouping, redirection and plain ${...} operators cannot evaluate a field.
+	['$(cmd 2>/dev/null) <field>', ['field' => "'p'"], '$(cmd 2>/dev/null) \'p\''],
+	['cmd ${FOO:-x} <field>', ['field' => "'p'"], 'cmd ${FOO:-x} \'p\''],
+	['cmd $((1+2)) <field>', ['field' => "'p'"], 'cmd $((1+2)) \'p\''],
 	// Placeholders without a value are removed before the template is judged.
 	['a\\<gone> "<field>"', ['field' => "'p'"], 'a\\ \'p\''],
 	['a ><gone>& <field>', ['field' => "'p'"], ''],

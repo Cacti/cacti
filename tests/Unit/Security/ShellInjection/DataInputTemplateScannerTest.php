@@ -243,3 +243,80 @@ test('brackets that can start an array assignment are declined', function (strin
 	'redirect subscript'           => ['command {name[ /x[<field>]]}>/dev/null'],
 	'non-ASCII name'               => ["n\xE9[<field>]=1"],
 ]);
+
+// Commands that ran in earlier releases and that cannot evaluate a field keep
+// running: the field is one argument in them, and no other text is read twice.
+test('shell syntax that cannot evaluate a field remains usable', function (string $template, ?string $expected = null) {
+	$value    = escapeshellarg('device value');
+	$expected = str_replace('VALUE', $value, $expected ?? str_replace('<field>', 'VALUE', $template));
+
+	expect(substitute_script_path($template, ['field' => $value]))->toBe($expected);
+})->with([
+	'error redirect in a substitution'  => ['echo $(command <field> 2>/dev/null)'],
+	'quoted substitution with redirect' => ['echo "$(command <field> 2>&1 | tail -1)"', 'echo "$(command VALUE 2>&1 | tail -1)"'],
+	'file redirects in a substitution'  => ['echo $(wc -l < /etc/hosts > /tmp/x) $(<"<field>")', 'echo $(wc -l < /etc/hosts > /tmp/x) $(<VALUE)'],
+	'redirect in backticks'             => ['command `date 2>/dev/null` <field>'],
+	'subshell in a substitution'        => ['echo "$( (cd /tmp; command <field>) | sort)"', 'echo "$( (cd /tmp; command VALUE) | sort)"'],
+	'process substitution'              => ['echo $(diff <(one <field>) <(two <field>))'],
+	'argument count'                    => ['echo $(echo $# http://host/#top <field>)'],
+	'arithmetic on numbers'             => ['command $((24 * (60 + 1))) "$((1 + 2))" <field>'],
+	'default value'                     => ['command ${NAME:-/usr/bin:x} "${1:-a b}" ${A:-$HOME/b} <field>'],
+	'trimmed value'                     => ['command ${NAME##*/} ${NAME%.*} ${#NAME} ${NAME/a/b} ${NAME:+yes} ${NAME:0:8} ${NAME: -3} <field>'],
+	'line continuation'                 => ["command \\\n -x \\\n\t<field>", "command  -x \tVALUE"],
+	'quoted line continuation'          => ["command \"a \\\nb\" <field>", 'command "a b" VALUE'],
+	'comment before a command'          => ["# note, for (all) hosts\ncommand <field>"],
+	'comment after a command'           => ["command <field> # <field> first\nnext <field>"],
+	'input from a named file'           => ['wc -l <<field>', 'wc -l <VALUE'],
+	'here-string'                       => ['command <<< "<field> * 8"', 'command <<< ""VALUE" * 8"'],
+	'here-document'                     => ["cat <<END | next -x\nit's \$HOME\nEND\ncommand <field>"],
+	'quoted here-document'              => ["cat << 'END'\n`it` \$(s \\\nEND\ncommand <field>"],
+	'process id before a field'         => ['command /tmp/x$$<field> $$"<field>"', 'command /tmp/x$$VALUE $$VALUE'],
+	'numbered element'                  => ['command -d name[0]=<field> -d name[]=<field>; list[12]=<field>; list=([0]=<field> [1]+=<field> b); [ -n <field> ]'],
+	'file test'                         => ['[[ -f /tmp/x && "$A" == <field> ]] && command <field>'],
+]);
+
+test('shell syntax that can evaluate a field stays declined', function (string $template) {
+	expect(substitute_script_path($template, ['field' => escapeshellarg('device value')]))->toBe('');
+})->with([
+	'field in arithmetic'              => ['command $((<field> + 1))'],
+	'name in arithmetic'               => ['name=<field>; command $((name + 1))'],
+	'variable in arithmetic'           => ['name=<field>; command $(($name + 1))'],
+	'substitution in arithmetic'       => ['command $(($(cat <field>) * 8))'],
+	'field in a default'               => ['command ${NAME:-<field>}'],
+	'substitution in a default'        => ['command ${NAME:-$(command <field>)}'],
+	'quote in a default'               => ['command ${NAME:-\'} <field> \'}'],
+	'offset by name'                   => ['name=<field>; command ${HOME:name}'],
+	'offset after a blank'             => ['name=<field>; command ${HOME: name}'],
+	'indirect name'                    => ['name=<field>; command ${!name}'],
+	'prompt expansion'                 => ['name=<field>; command ${name@P}'],
+	'subscript in an expansion'        => ['name=<field>; command ${HOME[name]}'],
+	'field in backticks in a group'    => ['command `(next <field>)`'],
+	'continuation inside a word'       => ["command \$\\\n(<field>)"],
+	'continuation after an operator'   => ["command >\\\n& <field>"],
+	'continuation with a return'       => ["command \\\r\n <field>"],
+	'comment in a substitution'        => ["command \$(next # )\n <field>)"],
+	'comment after a continuation'     => ["command \$(next \\\n# )\n <field>)"],
+	'case in a substitution'           => ['command "$(case x in x) next <field>;; esac)"'],
+	'case in a group'                  => ['command "$( (case x in x) next <field>;; esac) )"'],
+	'arithmetic command in a group'    => ['command $( ((<field>)) )'],
+	'here-string before a parenthesis' => ["command <<<(next)\ncommand <field>"],
+	'field as a here-document mark'    => ["cat <<<field>\ntext\n"],
+	'field in a here-document'         => ["cat <<END\n<field>\nEND"],
+	'substitution in a here-document'  => ["cat <<END\n\$(next '\nEND\n) <field> '"],
+	'expression in a here-document'    => ["cat <<END\n\${A:-'}\nEND\ncommand <field> '"],
+	'field after a here-document mark' => ["cat <<END <field>\ntext\nEND"],
+	'here-document without an end'     => ["cat <<END\ntext\ncommand <field>"],
+	'here-document in a substitution'  => ["command \$(cat <<END\n)\nEND\n<field>)"],
+	'here-document in a comment'       => ["# <<END\nit's\nEND\ncommand <field> '"],
+	'indented here-document'           => ["cat <<-END\n\tEND\ncommand <field>"],
+	'numeric test'                     => ['name=<field>; [[ 1 == 1 && name -eq 1 ]]'],
+	'numeric test after quoted text'   => ['name=<field>; [[ "]] " == x || name -eq 1 ]]'],
+	'test for a set element'           => ['name=<field>; [[ -v name ]]'],
+	'pattern test'                     => ['[[ <field> =~ a ]]'],
+	'three process signs'              => ['command $$$<field>'],
+	'process id in a substitution'     => ['command "$(next $$<field>)"'],
+	'process id in a substitute file'  => ['command <(next $$"<field>")'],
+	'element with two brackets'        => ['list=(a [1][=<field>)'],
+	'first element with two brackets'  => ['list=([b][c=<field>)'],
+	'nested number'                    => ['name[list[0]]=<field>; key=<field>; name[key]=1'],
+]);

@@ -57,6 +57,17 @@ $nestedCases = [
 	['"$(printf %s <field>)"', '$(printf unexpected)',         '$(printf unexpected)'],
 	['"$(printf %s <field>)"', 'back`printf unexpected`tick',  'back`printf unexpected`tick'],
 	['"$(printf %s <field>)"', 'dollar$HOME',                  'dollar$HOME'],
+	['"$( (true); printf %s <field>)"', 'hello world', 'hello world'],
+	['"$( (true); printf %s <field>)"', 'back`printf unexpected`tick', 'back`printf unexpected`tick'],
+	['"$(printf %s < /dev/null; printf %s <field>)"', 'hello world', 'hello world'],
+	['"$(printf %s < /dev/null; printf %s <field>)"', 'back`printf unexpected`tick', 'back`printf unexpected`tick'],
+	['"$(printf %s > /dev/null; printf %s <field>)"', 'hello world', 'hello world'],
+	['"$(printf %s > /dev/null; printf %s <field>)"', 'back`printf unexpected`tick', 'back`printf unexpected`tick'],
+	['"$(printf %s <field> 2>/dev/null)"', '$(printf unexpected)', '$(printf unexpected)'],
+	['"$((2 * 3))"<field>', '$(printf unexpected)', '6$(printf unexpected)'],
+	['"${NOT_SET_HERE:-none}"<field>', '$(printf unexpected)', 'none$(printf unexpected)'],
+	["\"a \\\nb\"<field>", '$(printf unexpected)', 'a b$(printf unexpected)'],
+	["<field> # <field>\n:", '$(printf unexpected)', '$(printf unexpected)'],
 ];
 
 foreach ($nestedCases as $case) {
@@ -96,11 +107,8 @@ $rejectedTemplates = [
 	'`printf %s <field>`',
 	'"`printf %s "$(printf %s <field>)"`"',
 	'"$(printf %s "`printf %s <field>`")"',
-	'"$( (true); printf %s <field>)"',
 	'"$(case x in x) printf %s <field>;; esac)"',
 	'"$(printf %s # )' . "\n" . '<field>)"',
-	'"$(printf %s < /dev/null; printf %s <field>)"',
-	'"$(printf %s > /dev/null; printf %s <field>)"',
 	'"`(true); printf %s <field>`"',
 ];
 

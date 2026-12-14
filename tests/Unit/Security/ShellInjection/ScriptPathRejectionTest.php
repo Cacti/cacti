@@ -75,9 +75,9 @@ test('rejected input strings are logged and return false instead of an empty com
 		->and($GLOBALS['script_path_rejection']['logs'])->toHaveCount(1)
 		->and($GLOBALS['script_path_rejection']['logs'][0])->toBe("WARNING: Data Input Method[$id] 'Load' cannot run, first seen for Data Template[9] and Device[5].  " . SCRIPT_PATH_REJECTION_REASON);
 })->with(array(
-	'redirection in a substitution' => array('<path_php_binary> $(cmd 2>/dev/null) <field>'),
-	'${...} operator'               => array('cmd ${FOO:-x} <field>'),
-	'arithmetic expansion'          => array('cmd $((1+2)) <field>'),
+	'comment in a substitution'     => array('<path_php_binary> $(cmd # ) <field>)'),
+	'${...} operator'               => array('cmd ${FOO:-<field>}'),
+	'arithmetic expansion'          => array('cmd $((1+<field>))'),
 	'field inside backticks'        => array('`printf %s <field>`'),
 ));
 

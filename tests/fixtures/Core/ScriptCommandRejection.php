@@ -97,7 +97,7 @@ foreach (['substitute_script_path', 'data_input_template_is_supported', 'log_uns
 }
 \cacti_fixture_source_function($root . '/lib/utility.php', 'update_poller_cache', __NAMESPACE__);
 
-$rejected = 'cmd ${FOO:-x} <field>';
+$rejected = 'cmd ${FOO:-<field>}';
 $accepted = 'perl <path_cacti>/scripts/x.pl <field>';
 $fields   = [['data_name' => 'field', 'type_code' => '', 'value' => 'v']];
 
