@@ -208,6 +208,38 @@ switch ($scenario) {
 		$result['mapped'] = (int) get_single_output_data_source_item_id(1441);
 
 		break;
+	case 'change_host':
+		cacti_fixture_source_function($root . '/lib/api_data_source.php', 'api_data_source_change_host', '');
+		cacti_fixture_source_function($root . '/lib/api_data_source.php', 'api_data_source_purge_from_remote', '');
+		cacti_fixture_source_function($root . '/lib/api_data_source.php', 'api_data_source_cache_crc_update', '');
+
+		// Collector 2 is up and still holds the moved data source; collector 3 is down.
+		$remote = 'cacti_lifecycle_remote_' . bin2hex(random_bytes(6));
+		$pdo->exec("CREATE DATABASE `$remote`"); // NOSONAR: the name is generated above from random_bytes(), not input
+		register_shutdown_function(static function () use ($pdo, $remote) : void {
+			$pdo->exec("DROP DATABASE IF EXISTS `$remote`"); // NOSONAR: the name is generated above from random_bytes(), not input
+		});
+		$pdo->exec("CREATE TABLE `$remote`.poller_item LIKE poller_item");
+		$pdo->exec("CREATE TABLE `$remote`.data_local LIKE data_local");
+		$pdo->exec("INSERT INTO `$remote`.data_local (id, data_template_id, host_id) VALUES (30, 1, 2), (33, 1, 2)");
+		$pdo->exec("INSERT INTO `$remote`.poller_item (local_data_id, rrd_name, host_id, poller_id) VALUES (30, 'a', 2, 2), (33, 'd', 2, 2)");
+
+		$remote_pdo = new PDO($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) . ':host=' . lifecycle_db_env('HOST') . ';port=' . (lifecycle_db_env('PORT') ?: '3306') . ';dbname=' . $remote . ';charset=utf8mb4', lifecycle_db_env('USER') ?: 'root', lifecycle_db_env('PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+		$GLOBALS['remotes'] = [2 => $remote_pdo, 4 => false];
+
+		$pdo->exec("INSERT INTO host (id, poller_id, description, hostname) VALUES (1, 1, 'main', '192.0.2.1'), (2, 2, 'old', '192.0.2.2'), (3, 3, 'down', '192.0.2.3'), (4, 4, 'new', '192.0.2.4')");
+		$pdo->exec('INSERT INTO data_local (id, data_template_id, host_id) VALUES (30, 1, 2), (31, 1, 3), (32, 1, 1), (33, 1, 2)');
+
+		api_data_source_change_host([30, 31, 32], 4);
+
+		$result['host_ids']        = array_map('intval', array_column($rows('SELECT host_id FROM data_local WHERE id IN (30, 31, 32) ORDER BY id'), 'host_id'));
+		$result['remote_items']    = array_map('intval', array_column($remote_pdo->query('SELECT local_data_id FROM poller_item ORDER BY local_data_id')->fetchAll(PDO::FETCH_ASSOC), 'local_data_id'));
+		$result['remote_sources']  = array_map('intval', array_column($remote_pdo->query('SELECT id FROM data_local ORDER BY id')->fetchAll(PDO::FETCH_ASSOC), 'id'));
+		$result['crc']             = array_column($rows("SELECT name FROM settings WHERE name LIKE 'poller_replicate_data_source_cache_crc_%' ORDER BY name"), 'name');
+		$result['messages']        = $GLOBALS['calls']['messages'] ?? [];
+		$result['push_out_host']   = $GLOBALS['calls']['push_out_host'];
+
+		break;
 	default:
 		fwrite(STDERR, "unknown scenario '$scenario'\n");
 
