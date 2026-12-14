@@ -50,9 +50,17 @@ function upgrade_oidc_parameters(\PDO $conn) : array {
 beforeEach(function () {
 	$this->conn = new \FakeMySQLPDO();
 	$this->conn->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
-	$this->conn->exec('CREATE TABLE login_providers (id INTEGER PRIMARY KEY, type INTEGER, parameters TEXT)');
+	$this->conn->exec('CREATE TABLE login_providers (id INTEGER PRIMARY KEY, name TEXT, type INTEGER, parameters TEXT)');
+	$this->conn->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT)');
+	$this->conn->exec("INSERT INTO user_auth VALUES (3, 'admin'), (12, 'alice')");
 
-	$this->previous = $GLOBALS['database_sessions'] ?? null;
+	// cacti_log() writes the upgrade's SECURITY line to this file. The options
+	// go straight into read_config_option()'s per-process cache.
+	$this->log             = tempnam(sys_get_temp_dir(), 'cacti-oidc-upgrade-log');
+	$this->previous        = $GLOBALS['database_sessions'] ?? null;
+	$this->previousOptions = $GLOBALS['config'][OPTIONS_CLI] ?? null;
+
+	$GLOBALS['config'][OPTIONS_CLI] = ['log_destination' => 1, 'log_verbosity' => 2, 'path_cactilog' => $this->log] + ($this->previousOptions ?? []);
 
 	$GLOBALS['database_sessions'][upgrade_oidc_connection_key()] = $this->conn;
 });
@@ -63,24 +71,48 @@ afterEach(function () {
 	} else {
 		$GLOBALS['database_sessions'] = $this->previous;
 	}
+
+	if ($this->previousOptions === null) {
+		unset($GLOBALS['config'][OPTIONS_CLI]);
+	} else {
+		$GLOBALS['config'][OPTIONS_CLI] = $this->previousOptions;
+	}
+
+	if (is_file($this->log)) {
+		unlink($this->log);
+	}
 });
 
-test('existing OpenID Connect providers get legacy linking on, and a saved choice or another type is left alone', function () {
-	$this->conn->exec("INSERT INTO login_providers (id, type, parameters) VALUES
-		(1, 4, '{\"client_id\":\"a\"}'),
-		(2, 4, '{\"client_id\":\"b\",\"link_legacy\":\"\"}'),
-		(3, 1, '{\"server\":\"ldap\"}'),
-		(4, 4, 'not json')");
+test('existing OpenID Connect providers get a 90-day legacy linking window for current accounts, logged once', function () {
+	$this->conn->exec("INSERT INTO login_providers (id, name, type, parameters) VALUES
+		(1, 'Corporate', 4, '{\"client_id\":\"a\"}'),
+		(2, 'Saved', 4, '{\"client_id\":\"b\",\"link_legacy\":\"\"}'),
+		(3, 'Directory', 1, '{\"server\":\"ldap\"}'),
+		(4, 'Broken', 4, 'not json')");
+
+	$before = time();
 
 	ob_start();
 	upgrade_oidc_link_legacy_1_3_0();
 	upgrade_oidc_link_legacy_1_3_0();
 	ob_end_clean();
 
-	expect(upgrade_oidc_parameters($this->conn))->toBe([
-		1 => ['client_id' => 'a', 'link_legacy' => 'on'],
-		2 => ['client_id' => 'b', 'link_legacy' => ''],
-		3 => ['server' => 'ldap'],
-		4 => ['link_legacy' => 'on'],
-	]);
+	$parameters = upgrade_oidc_parameters($this->conn);
+
+	foreach ([1, 4] as $id) {
+		expect($parameters[$id]['link_legacy'])->toBe('on')
+			->and($parameters[$id]['link_legacy_since'])->toBeGreaterThanOrEqual($before)
+			->and($parameters[$id]['link_legacy_max_user'])->toBe(12);
+	}
+
+	expect($parameters[1]['client_id'])->toBe('a')
+		->and($parameters[2])->toBe(['client_id' => 'b', 'link_legacy' => ''])
+		->and($parameters[3])->toBe(['server' => 'ldap']);
+
+	$until = date('Y-m-d', $parameters[1]['link_legacy_since'] + 90 * 86400);
+	$log   = (string) file_get_contents($this->log);
+
+	expect(substr_count($log, 'SECURITY: Upgrade turned on'))->toBe(2)
+		->and($log)->toContain("SECURITY: Upgrade turned on 'Link Accounts Created Before Identity Linking' for Login Provider 'Corporate' (id 1) until $until, for accounts up to id 12")
+		->and($log)->toContain("Login Provider 'Broken' (id 4)");
 });

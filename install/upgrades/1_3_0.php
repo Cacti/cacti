@@ -744,13 +744,17 @@ function upgrade_to_1_3_0() : void {
  * the next sign-in.
  *
  * Their accounts were created before identity links existed and have none,
- * so without this an upgrade would lock them out. A provider saved since then
- * already stores the setting, on or off, and is left alone, so the upgrade can
- * run again safely. Providers created later default to off.
+ * so without this an upgrade would lock them out. Automatic linking covers
+ * only accounts that exist now (an id up to the current highest), and stops
+ * 90 days from now; OpenIdLoginProvider enforces both and also leaves out
+ * console and administrator accounts. A provider saved since then already
+ * stores the setting, on or off, and is left alone, so the upgrade can run
+ * again safely. Providers created later default to off.
  */
 function upgrade_oidc_link_legacy_1_3_0() : void {
 	// login_providers_convert_1_3_0() has created login_providers.
-	$providers = db_install_fetch_assoc('SELECT id, parameters FROM login_providers WHERE type = ?', [PROVIDER_TYPE_OPENID]);
+	$providers = db_install_fetch_assoc('SELECT id, name, parameters FROM login_providers WHERE type = ?', [PROVIDER_TYPE_OPENID]);
+	$max_user  = db_install_fetch_cell('SELECT MAX(id) FROM user_auth');
 
 	foreach ($providers['data'] ?? [] as $provider) {
 		$parameters = json_decode((string) $provider['parameters'], true);
@@ -760,9 +764,15 @@ function upgrade_oidc_link_legacy_1_3_0() : void {
 			continue;
 		}
 
-		$parameters['link_legacy'] = 'on';
+		$parameters['link_legacy']          = 'on';
+		$parameters['link_legacy_since']    = time();
+		$parameters['link_legacy_max_user'] = (int) ($max_user['data'] ?? 0);
 
-		db_install_execute('UPDATE login_providers SET parameters = ? WHERE id = ?', [json_encode($parameters), $provider['id']]);
+		$status = db_install_execute('UPDATE login_providers SET parameters = ? WHERE id = ?', [json_encode($parameters), $provider['id']]);
+
+		if ($status === DB_STATUS_SUCCESS) {
+			cacti_log(sprintf("SECURITY: Upgrade turned on 'Link Accounts Created Before Identity Linking' for Login Provider '%s' (id %d) until %s, for accounts up to id %d", $provider['name'], $provider['id'], date('Y-m-d', $parameters['link_legacy_since'] + 90 * 86400), $parameters['link_legacy_max_user']), false, 'AUTH');
+		}
 	}
 }
 

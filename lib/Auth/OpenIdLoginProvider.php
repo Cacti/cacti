@@ -52,6 +52,16 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	/** An existing account is adopted by Link Existing Accounts. */
 	public const LINK_EXISTING = 'existing';
 
+	/** Days after Link Accounts Created Before Identity Linking is turned on that it stops linking. */
+	public const LEGACY_LINK_DAYS = 90;
+
+	/**
+	 * Realms that make an account an administrator or console user: Console
+	 * Access, Users/Groups, Settings/Utilities and Installation/Upgrades. Such an
+	 * account is never linked automatically.
+	 */
+	private const ADMIN_REALMS = [8, 1, 15, 26];
+
 	/**
 	 * Asymmetric ID token signature algorithms and the JWK key types that can
 	 * carry them. HMAC algorithms are absent on purpose: a JWKS is public, so a
@@ -68,7 +78,7 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	];
 
 	public static function collectParameters(): array {
-		return [
+		return self::legacyLinkWindow(isrv('oidc_link_legacy'), self::storedParameters((int) gnrv('id'))) + [
 			// no-validation: OAuth2 client identifier issued by the IdP, free text
 			'client_id'       => form_input_validate(gnrv('client_id'), 'client_id', '', true, 3),
 			// The form never renders the stored secret: blank keeps it, '_clear' blanks it.
@@ -84,9 +94,57 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			'group_name'      => gnrv('oidc_group_name'),
 			'link_existing'   => isrv('oidc_link_existing') ? 'on' : '',
 			'private_network' => isrv('oidc_private_network') ? 'on' : '',
-			// The 1.3.0 upgrade turns this on for providers that already existed.
-			'link_legacy'     => isrv('oidc_link_legacy') ? 'on' : '',
 		];
+	}
+
+	/**
+	 * The Link Accounts Created Before Identity Linking setting and its window.
+	 *
+	 * Turning the setting on records when, and the highest user_auth.id at that
+	 * moment. Only accounts with an id up to that cutoff, which existed when the
+	 * setting was turned on, can be linked automatically, and only for
+	 * LEGACY_LINK_DAYS. Saving with the setting still on keeps the original
+	 * window, so re-saving a provider cannot extend it; turning it off clears it.
+	 * The 1.3.0 upgrade uses this for providers that already existed.
+	 *
+	 * @param bool  $on     Whether the setting is on after the save.
+	 * @param array $stored The provider's parameters before the save.
+	 *
+	 * @return array{link_legacy: string, link_legacy_since: int, link_legacy_max_user: int}
+	 */
+	public static function legacyLinkWindow(bool $on, array $stored): array {
+		if (!$on) {
+			return ['link_legacy' => '', 'link_legacy_since' => 0, 'link_legacy_max_user' => 0];
+		}
+
+		if (($stored['link_legacy'] ?? '') === 'on' && (int) ($stored['link_legacy_since'] ?? 0) > 0) {
+			return ['link_legacy' => 'on', 'link_legacy_since' => (int) $stored['link_legacy_since'], 'link_legacy_max_user' => (int) ($stored['link_legacy_max_user'] ?? 0)];
+		}
+
+		return ['link_legacy' => 'on', 'link_legacy_since' => time(), 'link_legacy_max_user' => (int) db_fetch_cell('SELECT MAX(id) FROM user_auth')];
+	}
+
+	/**
+	 * Describe the automatic linking window for the provider's settings help.
+	 *
+	 * @param array $parameters The provider's stored parameters.
+	 *
+	 * @return string The window, or '' when the setting is off.
+	 */
+	public static function legacyLinkStatus(array $parameters): string {
+		$since = (int) ($parameters['link_legacy_since'] ?? 0);
+
+		if (($parameters['link_legacy'] ?? '') !== 'on' || $since <= 0) {
+			return '';
+		}
+
+		$until = $since + self::LEGACY_LINK_DAYS * 86400;
+
+		if (time() >= $until) {
+			return __('Automatic linking ended on %s. Use Link Existing Accounts for any account still unlinked.', date('Y-m-d', $until));
+		}
+
+		return __('Automatic linking covers accounts that existed on %s and stops on %s.', date('Y-m-d', $since), date('Y-m-d', $until));
 	}
 
 	/**
@@ -424,7 +482,7 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	 * @return string|null A LINK_* reason when the sign-in may continue, or null to refuse it.
 	 */
 	protected function existingAccountLink(string $issuer, string $username): ?string {
-		$accounts = db_fetch_assoc_prepared('SELECT ua.username,
+		$accounts = db_fetch_assoc_prepared('SELECT ua.id, ua.username,
 			CASE WHEN EXISTS (SELECT 1 FROM user_auth_identity AS uai WHERE uai.user_id = ua.id) THEN 1 ELSE 0 END AS linked
 			FROM user_auth AS ua
 			WHERE ua.username = ?
@@ -464,7 +522,13 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 		$linked = (int) $accounts[0]['linked'];
 
 		if ($linked === 0 && $this->param('link_legacy') === 'on') {
-			return self::LINK_LEGACY;
+			$refusal = $this->legacyLinkRefusal((int) $accounts[0]['id']);
+
+			if ($refusal === '') {
+				return self::LINK_LEGACY;
+			}
+
+			cacti_log(sprintf("OIDC: account '%s' of provider '%s' is not linked automatically because %s", $username, $this->getName(), $refusal), false, 'AUTH');
 		}
 
 		if ($this->param('link_existing') === 'on') {
@@ -478,6 +542,48 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 		}
 
 		return null;
+	}
+
+	/**
+	 * Explain why a never-linked account may not be linked automatically.
+	 *
+	 * @param int $userId The account's user_auth.id.
+	 *
+	 * @return string The reason, or '' when the account may be linked.
+	 */
+	private function legacyLinkRefusal(int $userId): string {
+		$since   = (int) $this->param('link_legacy_since', 0);
+		$maxUser = (int) $this->param('link_legacy_max_user', 0);
+
+		if ($since <= 0 || time() >= $since + self::LEGACY_LINK_DAYS * 86400) {
+			return 'the automatic linking window has ended; use Link Existing Accounts';
+		}
+
+		if ($userId > $maxUser) {
+			return 'it was created after automatic linking was turned on';
+		}
+
+		$adminRealms = db_fetch_cell_prepared('SELECT COUNT(*) FROM (
+			SELECT realm_id
+			FROM user_auth_realm
+			WHERE user_id = ?
+			AND realm_id IN (?, ?, ?, ?)
+			UNION ALL
+			SELECT uagr.realm_id
+			FROM user_auth_group_realm AS uagr
+			INNER JOIN user_auth_group_members AS uagm
+			ON uagm.group_id = uagr.group_id
+			WHERE uagm.user_id = ?
+			AND uagr.realm_id IN (?, ?, ?, ?)
+		) AS admin_realms',
+			[$userId, ...self::ADMIN_REALMS, $userId, ...self::ADMIN_REALMS]);
+
+		// A failed lookup counts as an administrator.
+		if ($adminRealms === false || (int) $adminRealms > 0) {
+			return 'it has console or administrator access; use Link Existing Accounts';
+		}
+
+		return '';
 	}
 
 	/**
