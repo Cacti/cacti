@@ -102,3 +102,15 @@ it('finalizes the in-flight row while the schema is ready', function () {
 
 	expect($updated)->not->toBeEmpty();
 });
+
+it('does not ask about the schema again in a session that already found it ready', function () {
+	audit_test_mock_db('db_column_exists', 'audit_log|syslog_status', false);
+	$_SESSION['audit_event_schema_ready'] = true;
+
+	try {
+		expect(audit_event_schema_ready())->toBeTrue()
+			->and(array_filter(audit_guard_test_sql(), fn ($sql) => str_starts_with($sql, 'SHOW ')))->toBe([]);
+	} finally {
+		unset($_SESSION['audit_event_schema_ready']);
+	}
+});

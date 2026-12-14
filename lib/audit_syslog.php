@@ -143,6 +143,20 @@ function audit_syslog_valid_header_value(string $value, int $maximum): bool {
 }
 
 /**
+ * Whether a path is absolute: rooted at / or, on Windows, at a drive letter
+ * or a UNC share.
+ *
+ * @param string $path The path to check.
+ *
+ * @return bool
+ */
+function audit_syslog_path_is_absolute(string $path): bool {
+	return str_starts_with($path, '/')
+		|| str_starts_with($path, '\\\\')
+		|| preg_match('/^[A-Za-z]:[\\\\\/]/', $path) === 1;
+}
+
+/**
  * Validates that an optional TLS file path setting (CA/client cert/client
  * key), when non-empty, is an absolute path to a readable, non-symlink
  * regular file, appending a '<name>_invalid' error code otherwise. Called
@@ -164,7 +178,7 @@ function audit_syslog_validate_optional_file(string $path, string $name, array &
 		return '';
 	}
 
-	if ($path[0] !== '/' || !is_file($path) || is_link($path) || !is_readable($path)) {
+	if (!audit_syslog_path_is_absolute($path) || !is_file($path) || is_link($path) || !is_readable($path)) {
 		$errors[] = $name . '_invalid';
 	}
 

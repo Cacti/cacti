@@ -73,9 +73,21 @@ function audit_log_table_available(): bool {
  * @return bool True when the syslog_status column is present on audit_log.
  */
 function audit_event_schema_ready(): bool {
+	$installing = defined('IN_CACTI_INSTALL');
+
+	// Every page runs this, so a session that found the schema ready does not ask again
+	if (empty($GLOBALS['audit_event_schema_ready']) && !$installing && !empty($_SESSION['audit_event_schema_ready'])) {
+		$GLOBALS['audit_log_table_available'] = true;
+		$GLOBALS['audit_event_schema_ready']  = true;
+	}
+
 	if (empty($GLOBALS['audit_event_schema_ready'])) {
 		$GLOBALS['audit_event_schema_ready'] = audit_log_table_available() &&
 			db_fetch_cell("SHOW COLUMNS FROM `audit_log` LIKE 'syslog_status'", '', false) == 'syslog_status';
+
+		if ($GLOBALS['audit_event_schema_ready'] && !$installing && session_status() === PHP_SESSION_ACTIVE) {
+			$_SESSION['audit_event_schema_ready'] = true;
+		}
 	}
 
 	return $GLOBALS['audit_event_schema_ready'];

@@ -484,3 +484,14 @@ it('covers Syslog configuration, RFC 5424/CEF/JSON formatting, framing, and UDP/
 	expect(!$invalid_tls['valid'] && in_array('tls_ca_file_invalid', $invalid_tls['errors'], true))
 		->toBeTrue('An invalid TLS trust path must be rejected before a connection is attempted.');
 })->group('integration');
+
+it('accepts absolute TLS file paths on Windows as well as Unix', function (string $path, bool $absolute) {
+	expect(audit_syslog_path_is_absolute($path))->toBe($absolute);
+})->with([
+	'unix'          => ['/etc/pki/ca.pem', true],
+	'windows drive' => ['C:\\certs\\ca.pem', true],
+	'forward slash' => ['D:/certs/ca.pem', true],
+	'unc share'     => ['\\\\server\\certs\\ca.pem', true],
+	'relative'      => ['certs/ca.pem', false],
+	'drive only'    => ['C:ca.pem', false],
+]);
