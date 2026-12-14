@@ -78,7 +78,7 @@ notes outside tracked instruction files and follow `SECURITY.md` for reporting.
   - Use `cacti_url($path, $params)` for RFC 3986 query-string construction, including URLs with fragments.
   - Use `cacti_redirect($path, $params)` for local redirects; it rejects absolute and protocol-relative destinations (checking both raw and percent-decoded forms) and terminates the request.
   - Escape output for HTML attribute contexts with `html_escape_attr()`, not `htmle()`/`html_escape()`; only the attribute helper double-encodes to stop pre-encoded entities from breaking out of the attribute.
-- **Native helpers**: new and edited code uses the helpers Cacti already ships instead of raw PHP calls or a new dependency:
+- **Native helpers**: new code uses the helpers Cacti already ships instead of raw PHP calls or a new dependency. Convert existing calls only in code you are already changing:
   - Filesystem: `CactiFilesystem` (`lib/CactiFilesystem.php`) for paths, directory creation, atomic writes (`dumpFile()`), copies and removal in new code. It throws on failure where `mkdir()` or `unlink()` return `false`, so handle the exception when you convert existing calls. Keep it out of per-sample polling loops.
   - Outbound HTTP: `cacti_http()` (`lib/functions.php`) for admin-configured or other SSRF-sensitive URLs, such as identity-provider endpoints. It verifies TLS, refuses redirects and blocks private, loopback and link-local targets, so it doesn't fit polling of devices on private addresses (see `lib/poller_script.php`).
   - CLI: `bin/cacti` (`Cacti\Console\CactiApplication`) runs the `cli/` scripts as named commands. When you add a `cli/` script, give it a command name in `lib/Console/LegacyCommandMap.php`.
