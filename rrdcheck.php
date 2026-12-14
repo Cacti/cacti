@@ -114,44 +114,49 @@ function rrdcheck_display_problems() {
 	filter();
 	html_end_box();
 
-	$sql_where = 'WHERE ';
+	$sql_where  = 'WHERE ';
+	$sql_params = array();
 	/* form the 'where' clause for our main sql query */
 
 	$secsback = get_request_var('age');
 
 	if (get_request_var('age') == 0) {
-		$sql_where .= " test_date>='" . date("Y-m-d H:i:s", time()-(7200)) . "'";
+		$sql_where   .= ' rc.test_date >= ?';
+		$sql_params[] = date('Y-m-d H:i:s', time() - 7200);
 	} else {
-		$sql_where .= " test_date<='" . date("Y-m-d H:i:s", (time() - $secsback)) . "'";
+		$sql_where   .= ' rc.test_date <= ?';
+		$sql_params[] = date('Y-m-d H:i:s', time() - $secsback);
 	}
 
 	if (get_request_var('filter') != '') {
-		$sql_where .= ' AND (
-			message LIKE ' . db_qstr('%' . get_request_var('filter') . '%') . ' OR
-			dtd.name_cache LIKE ' . db_qstr('%' . get_request_var('filter') . '%') . ' OR
-			h.description LIKE ' . db_qstr('%' . get_request_var('filter') . '%') .  ')';
+		$sql_where .= ' AND (rc.message LIKE ? OR dtd.name_cache LIKE ? OR h.description LIKE ?)';
+		$sql_params = array_merge($sql_params, array_fill(0, 3, '%' . get_request_var('filter') . '%'));
 	}
 
-	$total_rows = db_fetch_cell("SELECT COUNT(local_data_id)
-		FROM rrdcheck
-		$sql_where");
-
-	$sql_order = get_order_string();
-	$sql_limit = ' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows;
-
-	$problems = db_fetch_assoc("SELECT h.description, dtd.name_cache, rc.local_data_id, rc.test_date, rc.message
-		FROM rrdcheck AS rc
+	$sql_join = 'FROM rrdcheck AS rc
 		LEFT JOIN data_local AS dl
 		ON rc.local_data_id = dl.id
 		LEFT JOIN data_template_data AS dtd
 		ON rc.local_data_id = dtd.local_data_id
 		LEFT JOIN host AS h
-		ON dl.host_id = h.id
+		ON dl.host_id = h.id';
+
+	$total_rows = db_fetch_cell_prepared("SELECT COUNT(rc.local_data_id)
+		$sql_join
+		$sql_where",
+		$sql_params);
+
+	$sql_order = get_order_string();
+	$sql_limit = ' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows;
+
+	$problems = db_fetch_assoc_prepared("SELECT h.description, dtd.name_cache, rc.local_data_id, rc.test_date, rc.message
+		$sql_join
 		$sql_where
 		$sql_order
-		$sql_limit");
+		$sql_limit",
+		$sql_params);
 
-	$nav = html_nav_bar($config['url_path'] . 'rrdcheck.php?filter'. get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('RRDcheck Problems'), 'page', 'main');
+	$nav = html_nav_bar($config['url_path'] . 'rrdcheck.php?filter=' . rawurlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('RRDcheck Problems'), 'page', 'main');
 
 	form_start('rrdcheck.php');
 

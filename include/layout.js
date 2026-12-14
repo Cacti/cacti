@@ -68,6 +68,9 @@ var isHover = false;
 var hoverTimer = false;
 var previousMainWidth = null;
 var previousColumns   = null;
+
+/* include/global_session.php sets this, but the fatal error page does not load it */
+var select2SearchRows;
 var faIcons = {
 	open: {
 		icon: '<i class="fas fa-caret-down" aria-hidden="true"></i>'

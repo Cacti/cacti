@@ -16,6 +16,10 @@
             <file>Unit/Core/DateTimeFormatTest.php</file>
             <file>Unit/Core/AutomationSnmpCredentialsTest.php</file>
             <file>Unit/Ui/Utility/RequestFilterNormalizeTest.php</file>
+            <file>Unit/Ui/Utility/LogViewerPagesTest.php</file>
+            <file>Unit/Security/InputValidation/SettingsTabSaveTest.php</file>
+            <file>Unit/Ui/Utility/UtilityListSearchTest.php</file>
+            <file>Unit/Ui/Utility/ExternalLinkSaveTest.php</file>
             <file>Unit/Core/Rrd/RrdCreateItemsTest.php</file>
             <file>Unit/DataCollection/DataQuery/DataQueryFieldLengthTest.php</file>
             <file>Unit/Core/Rrd/PollerOutputRetentionTest.php</file>

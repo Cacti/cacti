@@ -10041,7 +10041,7 @@ msgid "Exclusion Regex"
 msgstr ""
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr ""
 
 #: include/global_settings.php
@@ -10882,7 +10882,7 @@ msgid "Search Filter"
 msgstr ""
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr ""
 
 #: include/global_settings.php user_domains.php
@@ -16865,7 +16865,7 @@ msgid "Sort for Ordering"
 msgstr ""
 
 #: links.php
-msgid "No Pages Found"
+msgid "No External Links Found"
 msgstr ""
 
 #: links.php
@@ -16925,7 +16925,7 @@ msgid "Web URL Location"
 msgstr ""
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr ""
 
 #: links.php
@@ -18050,7 +18050,7 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr ""
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr ""
 
 #: settings.php
