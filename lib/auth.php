@@ -653,6 +653,11 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 		}
 	}
 
+	// an overwritten user ends up in the template's groups only
+	if ($overwrite === true && is_array($user_exist) && isset($user_exist['id'])) {
+		db_execute_prepared('DELETE FROM user_auth_group_members WHERE user_id = ?', [$user_exist['id']]);
+	}
+
 	// apply group permissions for the user
 	$groups = db_fetch_assoc_prepared('SELECT group_id
 		FROM user_auth_group_members
