@@ -146,7 +146,7 @@ class PinContractTests(unittest.TestCase):
         images = Path(__file__).resolve().parents[2] / '.github' / 'ci-images.txt'
         pins = [line.split() for line in images.read_text(encoding='utf-8').splitlines()
                 if line and not line.startswith('#')]
-        self.assertIn(['docker.io/library/mariadb@' + image.INDEX, 'mariadb:10.6'], pins)
+        self.assertIn(['docker.io/library/mariadb@' + image.INDEX, 'mariadb:12.3'], pins)
 
 
 if __name__ == '__main__':
