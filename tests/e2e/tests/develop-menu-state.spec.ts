@@ -29,6 +29,7 @@ for (const theme of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paper-pl
 			await page.addScriptTag({ path: resolve(root, 'include/js/jquery.js') });
 			await page.addScriptTag({ path: resolve(root, 'include/js/js.storage.js') });
 			await page.addScriptTag({ content: rebind });
+			await page.addScriptTag({ path: resolve(root, 'include/themes/classic.js') });
 			const source = readFileSync(resolve(root, `include/themes/${theme}/main.js`), 'utf8');
 			const menu = source.indexOf('function setMenuVisibility() {');
 			expect(menu).toBeGreaterThan(0);
