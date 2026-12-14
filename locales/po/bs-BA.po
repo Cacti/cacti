@@ -2954,6 +2954,10 @@ msgid "Input string contains dangerous shell characters"
 msgstr "Ulazni niz sadrži opasne shell znakove"
 
 #: data_input.php
+msgid "The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string."
+msgstr ""
+
+#: data_input.php
 msgid "Input Whitelisting is in effect.  Changes in this Data Input Method require rerunning of the Input Whitelist CLI script (cli/input_whitelist.php) using both the --audit and --update options before Data Source will be queried again."
 msgstr "Uključena je lista dozvoljenih unosa. Izmjene u ovoj metodi unosa podataka zahtijevaju ponovno pokretanje CLI skripte za listu dozvoljenih unosa (cli/input_whitelist.php) uz korištenje obje opcije --audit i --update prije nego što se ponovo izvrši upit nad izvorom podataka."
 
@@ -10717,8 +10721,8 @@ msgid "Expire Inactive Accounts"
 msgstr "Istek neaktivnih računa"
 
 #: include/global_settings.php
-msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
-msgstr "Ovo je maksimalan broj dana prije nego što neaktivni računi budu onemogućeni. Administratorski račun je izuzet iz ove politike."
+msgid "This is maximum number of days a local account may go without signing in before it is disabled.  The Primary Admin, the Guest User, every user template account and the last enabled account with User Management rights are excluded from this policy.  An account that has never signed in starts its period at the next maintenance run."
+msgstr ""
 
 #: include/global_settings.php
 msgid "Expire Password"
@@ -15347,6 +15351,15 @@ msgid "All your tables appear to be UTF8 and Dynamic row format compliant"
 msgstr "Izgleda da su sve vaše tabele usklađene sa UTF8 i dinamičkim formatom reda"
 
 #: lib/installer.php
+msgid "Important Upgrade Notice"
+msgstr ""
+
+#: lib/installer.php
+#, php-format
+msgid "Before you continue, change the crontab entry of Cacti to run %s instead of %s."
+msgstr ""
+
+#: lib/installer.php
 msgid "Confirm Upgrade"
 msgstr "Potvrdi nadogradnju"
 
@@ -17990,6 +18003,16 @@ msgstr "Posljednje vrijeme kada je ovaj sakupljač podataka u potpunosti sinhron
 msgid "No Data Collectors Found"
 msgstr "Nije pronađen nijedan sakupljač podataka"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Nije pronađen nijedan sakupljač podataka"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "RRD provjera"
@@ -20603,6 +20626,15 @@ msgstr ""
 #| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more VDEFs are in use and cannot be deleted."
 msgstr "Jedan ili više CDEF-ova je u upotrebi i ne može se obrisati."
+
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
+msgstr "Pristup odbijen! Šablon domene nije konfigurisan. Molimo kontaktirajte svog administratora."
+
+#~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
+#~ msgstr "Ovo je maksimalan broj dana prije nego što neaktivni računi budu onemogućeni. Administratorski račun je izuzet iz ove politike."
 
 #~ msgid "rule_name"
 #~ msgstr "naziv_pravila"

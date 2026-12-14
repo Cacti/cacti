@@ -26,6 +26,13 @@ include('./include/global.php');
 
 set_default_action();
 
+/* a list posted in place of the text is read as empty, as on the sign-in form */
+foreach (array('password', 'password_confirm', 'current_password', 'ref') as $field) {
+	if (!is_string(get_nfilter_request_var($field))) {
+		set_request_var($field, '');
+	}
+}
+
 $action = get_request_var('action');
 switch ($action) {
 	case 'checkpass':
@@ -316,9 +323,7 @@ if (isset_request_var('ref')) {
 		} else {
 			$server_ip   = gethostbyname($_SERVER['SERVER_NAME']);
 			$server_ref  = gethostbyname($ref_parts['host']);
-			if ($server_ip == $server_ref) {
-				$valid = true;
-			}
+			$valid       = ($server_ip == $server_ref);
 		}
 	} else {
 		$valid = false;

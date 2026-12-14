@@ -2949,6 +2949,10 @@ msgid "Input string contains dangerous shell characters"
 msgstr ""
 
 #: data_input.php
+msgid "The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string."
+msgstr ""
+
+#: data_input.php
 msgid "Input Whitelisting is in effect.  Changes in this Data Input Method require rerunning of the Input Whitelist CLI script (cli/input_whitelist.php) using both the --audit and --update options before Data Source will be queried again."
 msgstr ""
 
@@ -10704,8 +10708,8 @@ msgid "Expire Inactive Accounts"
 msgstr "Laat inactieve accounts vervallen"
 
 #: include/global_settings.php
-msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
-msgstr "Dit is het maximum aantal dagen voordat inactieve accounts worden uitgeschakeld.  De Admin account is uitgesloten van dit beleid."
+msgid "This is maximum number of days a local account may go without signing in before it is disabled.  The Primary Admin, the Guest User, every user template account and the last enabled account with User Management rights are excluded from this policy.  An account that has never signed in starts its period at the next maintenance run."
+msgstr ""
 
 #: include/global_settings.php
 msgid "Expire Password"
@@ -15346,6 +15350,15 @@ msgid "All your tables appear to be UTF8 and Dynamic row format compliant"
 msgstr "Al uw tabellen lijken te voldoen aan UTF8 en de Dynamic-rijindeling"
 
 #: lib/installer.php
+msgid "Important Upgrade Notice"
+msgstr ""
+
+#: lib/installer.php
+#, php-format
+msgid "Before you continue, change the crontab entry of Cacti to run %s instead of %s."
+msgstr ""
+
+#: lib/installer.php
 msgid "Confirm Upgrade"
 msgstr "Upgrade bevestigen"
 
@@ -18007,6 +18020,16 @@ msgstr "De laatste keer dat deze Dataverzamelaar volledig gesynchroniseerd werd 
 msgid "No Data Collectors Found"
 msgstr "Geen data verzamelaars gevonden"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Geen data verzamelaars gevonden"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "RRD-controle"
@@ -20588,6 +20611,15 @@ msgstr ""
 #: vdef.php
 msgid "One or more VDEFs are in use and cannot be deleted."
 msgstr ""
+
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
+msgstr "Toegang geweigerd! Domeinsjabloon is niet geconfigureerd. Neem contact op met uw beheerder."
+
+#~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
+#~ msgstr "Dit is het maximum aantal dagen voordat inactieve accounts worden uitgeschakeld.  De Admin account is uitgesloten van dit beleid."
 
 #~ msgid "rule_name"
 #~ msgstr "rule_name"

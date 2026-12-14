@@ -16,7 +16,8 @@
  * Runs the unchanged code that names graphs, devices, trees and tree items on
  * the graph pages, for a user who may view only some of them, and prints what
  * it shows. The user may view graph 7, devices 2 and the tree 4, and in tree 4
- * only branch 21 holds something the user may view.
+ * only branch 21 holds something the user may view. The user is also allowed
+ * tree 5, which is not published.
  *
  *   graph_page  - graph.php up to its page header
  *   nav_graph   - the graph title in the navigation of graph.php
@@ -24,6 +25,7 @@
  *   tree_item   - is_tree_item_allowed() for each item in "ids"
  *   host_filter - the autocomplete Device filter
  *   search      - the tree search of graph_view.php
+ *   pane_heading - the branches the tree pane names above a device
  *   no_view     - graph_view.php for a user without any graph view
  *
  *   php PermissionDisclosureProbe.php '{"mode":"...","request":{...}}'
@@ -48,11 +50,11 @@ $GLOBALS['config'] = array('url_path' => '/cacti/');
 $GLOBALS['fixture'] = array(
 	'graphs'   => array(7),
 	'devices'  => array(2),
-	'trees'    => array(4),
+	'trees'    => array(4, 5),
 	'branches' => array(21),
 	'hosts'    => array(1 => 'Local Linux Machine', 2 => 'valma01', 65 => 'ascender'),
 	'sites'    => array(1 => 1, 2 => 1, 65 => 2),
-	'names'    => array(1 => 'Default Tree', 4 => 'r3p_tree'),
+	'names'    => array(1 => 'Default Tree', 4 => 'r3p_tree', 5 => 'Draft tree'),
 	'items'    => array(
 		3  => array('graph_tree_id' => 1, 'parent' => 0,  'host_id' => 1, 'site_id' => 0, 'title' => ''),
 		20 => array('graph_tree_id' => 4, 'parent' => 0,  'host_id' => 0, 'site_id' => 0, 'title' => 'r3p_secret_branch'),
@@ -62,6 +64,7 @@ $GLOBALS['fixture'] = array(
 		26 => array('graph_tree_id' => 4, 'parent' => 25, 'host_id' => 1, 'site_id' => 0, 'title' => ''),
 		30 => array('graph_tree_id' => 4, 'parent' => 21, 'host_id' => 0, 'site_id' => 1, 'title' => ''),
 		31 => array('graph_tree_id' => 4, 'parent' => 20, 'host_id' => 0, 'site_id' => 2, 'title' => ''),
+		50 => array('graph_tree_id' => 5, 'parent' => 0,  'host_id' => 2, 'site_id' => 0, 'title' => ''),
 	),
 );
 
@@ -138,6 +141,10 @@ function get_allowed_devices($sql_where = '', $sql_order = 'description', $sql_l
 	}
 
 	return $rows;
+}
+
+function get_allowed_sites($sql_where = '', $sql_order = 'name', $sql_limit = '', &$total_rows = 0, $user_id = 0, $site_id = 0) {
+	return $site_id == 1 ? array(array('id' => 1, 'name' => 'Site')) : array();
 }
 
 function get_graph_title($id) {
@@ -218,6 +225,14 @@ function db_fetch_cell_prepared($sql, $params = array()) {
 
 	if (strpos($sql, 'FROM graph_tree_items') !== false) {
 		return $GLOBALS['fixture']['items'][$id]['graph_tree_id'] ?? false;
+	}
+
+	if (strpos($sql, 'COUNT(*) FROM graph_tree') !== false) {
+		return isset($GLOBALS['fixture']['names'][$id]) && $id != 5 ? 1 : 0;
+	}
+
+	if (strpos($sql, 'FROM sites') !== false) {
+		return array(1 => 'Site', 2 => 'Other site')[$id] ?? false;
 	}
 
 	if (strpos($sql, 'FROM graph_tree') !== false) {
@@ -330,6 +345,22 @@ switch ($scenario['mode']) {
 		$vars = \cacti_fixture_source_block($root . '/lib/html_tree.php', __NAMESPACE__, '/^(\t\/\* the tree root shows no device or site.*?^\t\}\n)/ms', array('leaf_id' => 21, 'host_name' => ''));
 
 		$GLOBALS['probe']['result'] = $vars['host_name'];
+
+		break;
+	case 'pane_heading':
+		/* a walk that does not end fails soon */
+		set_time_limit(5);
+
+		$leaf = db_fetch_row_prepared('', array(scenario('id')));
+		$vars = \cacti_fixture_source_block($root . '/lib/html_tree.php', __NAMESPACE__, '/^(\tif \(cacti_sizeof\(\$leaf\) && \$leaf\[\'parent\'\] != 0\) \{\n.*?^\t\}\n)/ms', array('leaf_id' => scenario('id'), 'leaf' => $leaf, 'leaf_type' => 'host', 'leaf_names' => array()));
+
+		$GLOBALS['probe']['result'] = $vars['leaf_names'];
+
+		break;
+	case 'pane_site':
+		$vars = \cacti_fixture_source_block($root . '/lib/html_tree.php', __NAMESPACE__, '/^(\tif \([^\n]*get_request_var\(\'site_id\'\) > 0 && \$site_name == .*?^\t\}\n)/ms', array('leaf_id' => 21, 'site_name' => '', 'total_rows' => 0));
+
+		$GLOBALS['probe']['result'] = $vars['site_name'];
 
 		break;
 	case 'no_view':

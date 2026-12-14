@@ -2947,6 +2947,10 @@ msgid "Input string contains dangerous shell characters"
 msgstr ""
 
 #: data_input.php
+msgid "The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string."
+msgstr ""
+
+#: data_input.php
 msgid "Input Whitelisting is in effect.  Changes in this Data Input Method require rerunning of the Input Whitelist CLI script (cli/input_whitelist.php) using both the --audit and --update options before Data Source will be queried again."
 msgstr ""
 
@@ -10694,8 +10698,8 @@ msgid "Expire Inactive Accounts"
 msgstr "निष्क्रिय खातों की समाप्ति"
 
 #: include/global_settings.php
-msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
-msgstr "निष्क्रिय खातों को निष्क्रिय करने से पहले यह अधिकतम दिनों की संख्या है। व्यवस्थापक खाते को इस नीति से बाहर रखा गया है।"
+msgid "This is maximum number of days a local account may go without signing in before it is disabled.  The Primary Admin, the Guest User, every user template account and the last enabled account with User Management rights are excluded from this policy.  An account that has never signed in starts its period at the next maintenance run."
+msgstr ""
 
 #: include/global_settings.php
 msgid "Expire Password"
@@ -15332,6 +15336,15 @@ msgid "All your tables appear to be UTF8 and Dynamic row format compliant"
 msgstr "आपके सभी टेबल UTF8 के अनुरूप प्रतीत होते हैं"
 
 #: lib/installer.php
+msgid "Important Upgrade Notice"
+msgstr ""
+
+#: lib/installer.php
+#, php-format
+msgid "Before you continue, change the crontab entry of Cacti to run %s instead of %s."
+msgstr ""
+
+#: lib/installer.php
 msgid "Confirm Upgrade"
 msgstr "अपग्रेड की पुष्टि करें"
 
@@ -17984,6 +17997,16 @@ msgstr "पिछली बार इस डेटा कलेक्टर क�
 msgid "No Data Collectors Found"
 msgstr "कोई डेटा संग्राहक नहीं मिला"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "कोई डेटा संग्राहक नहीं मिला"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "चेक चलाएं"
@@ -20566,6 +20589,15 @@ msgstr ""
 #: vdef.php
 msgid "One or more VDEFs are in use and cannot be deleted."
 msgstr ""
+
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
+msgstr "एक्सेस अस्वीकृत! डोमेन टेम्पलेट कॉन्फ़िगर नहीं किया गया है। कृपया अपने व्यवस्थापक से संपर्क करें।"
+
+#~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
+#~ msgstr "निष्क्रिय खातों को निष्क्रिय करने से पहले यह अधिकतम दिनों की संख्या है। व्यवस्थापक खाते को इस नीति से बाहर रखा गया है।"
 
 #~ msgid "rule_name"
 #~ msgstr "नियम का नाम"

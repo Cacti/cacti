@@ -2941,6 +2941,10 @@ msgid "Input string contains dangerous shell characters"
 msgstr "Umtya wongeniso uqulethe oonobumba beshell abanobungozi"
 
 #: data_input.php
+msgid "The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string."
+msgstr ""
+
+#: data_input.php
 msgid "Input Whitelisting is in effect.  Changes in this Data Input Method require rerunning of the Input Whitelist CLI script (cli/input_whitelist.php) using both the --audit and --update options before Data Source will be queried again."
 msgstr "Ukuvunywa koluHlu lwegalelo kuyasebenza. Utshintsho kule Ndlela yeGalelo leDatha lufuna ukuphinda uqhube iskripthi se-CLI soLuhlu oluVunyiweyo lweGalelo (cli/input_whitelist.php) usebenzisa zombini iinketho ezithi --audit kunye no --update phambi kokuba uMthombo weDatha ubuzwe kwakhona."
 
@@ -10678,8 +10682,8 @@ msgid "Expire Inactive Accounts"
 msgstr "Phelisa ii-Akhawunti ezingaSebenziyo"
 
 #: include/global_settings.php
-msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
-msgstr "Eli linani eliphezulu leentsuku phambi kokuba ii-akhawunti ezingasebenziyo zikhubazwe.  I-akhawunti yoMlawuli ayiqukwanga kulo mgaqo-nkqubo."
+msgid "This is maximum number of days a local account may go without signing in before it is disabled.  The Primary Admin, the Guest User, every user template account and the last enabled account with User Management rights are excluded from this policy.  An account that has never signed in starts its period at the next maintenance run."
+msgstr ""
 
 #: include/global_settings.php
 msgid "Expire Password"
@@ -15308,6 +15312,15 @@ msgid "All your tables appear to be UTF8 and Dynamic row format compliant"
 msgstr "Zonke iitheyibhile zakho zibonakala zithobela i-UTF8 nefomathi yomqolo we-Dynamic"
 
 #: lib/installer.php
+msgid "Important Upgrade Notice"
+msgstr ""
+
+#: lib/installer.php
+#, php-format
+msgid "Before you continue, change the crontab entry of Cacti to run %s instead of %s."
+msgstr ""
+
+#: lib/installer.php
 msgid "Confirm Upgrade"
 msgstr "Qinisekisa uPhuculo"
 
@@ -17939,6 +17952,16 @@ msgstr "Ixesha lokugqibela apho lo mQokeleli weDatha uthe wangqamaniswa ngokuphe
 msgid "No Data Collectors Found"
 msgstr "Akukho baQokeleli beDatha baFunyenweyo"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Akukho baQokeleli beDatha baFunyenweyo"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Ukujongwa kwe-RRD"
@@ -20522,6 +20545,15 @@ msgstr ""
 #| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more VDEFs are in use and cannot be deleted."
 msgstr "Enye okanye ngaphezulu kwee-CDEF ziyasetyenziswa kwaye azinakucinywa."
+
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
+msgstr "Ufikelelo lwaliwe! Isakhelo se-domain asiqwalaselwanga. Nceda uqhagamshelane nomlawuli wakho."
+
+#~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
+#~ msgstr "Eli linani eliphezulu leentsuku phambi kokuba ii-akhawunti ezingasebenziyo zikhubazwe.  I-akhawunti yoMlawuli ayiqukwanga kulo mgaqo-nkqubo."
 
 #~ msgid "rule_name"
 #~ msgstr "igama_lomgaqo"

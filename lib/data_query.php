@@ -1050,6 +1050,21 @@ function data_query_snmp_walk_empty($session) {
 }
 
 /**
+ * Shorten an IP address that was parsed from an OID. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @param string $ip_value The address to shorten.
+ * @param string $value The value to keep when the address has no binary form.
+ *
+ * @return string The short form, or $value for an address such as one with a zone.
+ */
+function data_query_shorten_ip($ip_value, $value) {
+	$packed = @inet_pton($ip_value);
+
+	return $packed === false ? $value : inet_ntop($packed);
+}
+
+/**
  * Queries SNMP data for a specific host and SNMP query ID. Used as part of Cacti's lib
  * functionality.
  *
@@ -1415,7 +1430,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 						// Check for ip address and shorten
 						if (is_ipaddress($ip_value)) {
-							$value = inet_ntop(inet_pton($ip_value));
+							$value = data_query_shorten_ip($ip_value, $value);
 						}
 					}
 
@@ -1711,7 +1726,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 						// Check for ip address and shorten
 						if (is_ipaddress($ip_value)) {
-							$parse_value = inet_ntop(inet_pton($ip_value));
+							$parse_value = data_query_shorten_ip($ip_value, $parse_value);
 						}
 
 						debug_log_insert('data_query', __esc('Found item [%s=\'%s\'] index: %s [from regexp oid parse]', $field_name, $parse_value, $snmp_index));
@@ -2078,9 +2093,9 @@ function data_query_rewrite_indexes(&$errmsg, $host_id, $snmp_query_id, $rewrite
 					$hash =  "$host_id@$snmp_query_id@$iv";
 					if (!isset($data_query_rewrite_indexes_cache[$hash])) {
 						$data_query_rewrite_indexes_cache[$hash] = array();
-						$iv = db_qstr($iv);
 
-						$field_values = db_fetch_assoc_prepared("SELECT snmp_index, field_value
+						/* the table still holds the last run, so a field that returned nothing in this run has no values */
+						$field_values = is_array($fields_processed) ? array() : db_fetch_assoc_prepared("SELECT snmp_index, field_value
 							FROM host_snmp_cache
 							WHERE host_id = ?
 							AND snmp_query_id = ?
@@ -2088,8 +2103,8 @@ function data_query_rewrite_indexes(&$errmsg, $host_id, $snmp_query_id, $rewrite
 							array($host_id, $snmp_query_id, $iv));
 
 						if (cacti_sizeof($field_values)) {
-							foreach ($field_values as $item) {
-								$data_query_rewrite_indexes_cache[$hash][$item['snmp_index']] = $item['field_value'];
+							foreach ($field_values as $field_item) {
+								$data_query_rewrite_indexes_cache[$hash][$field_item['snmp_index']] = $field_item['field_value'];
 							}
 						} else {
 							$errmsg[] = " field '$iv' was not found either in cache nor in DB";
@@ -2182,10 +2197,18 @@ function rewrite_snmp_enum_value($field_name, $value = null, $map = null) {
 				if ($matches[1] == 'NC') {
 					$src = '/' . str_replace('/', '\/', $matches[2]) . '/i';
 				} else {
-					$src = '/' . str_replace('/', '\/', $matches[1]) . '/';
+					$src = '/' . str_replace('/', '\/', $matches[2]) . '/';
 				}
 			} else {
-				$src = '/^' . str_replace('/^', '\/', $src) . '$/';
+				/* the text itself always matches, and older XML files also use it as an expression */
+				$literal = preg_quote($src, '/');
+				$pattern = str_replace('/', '\/', $src);
+
+				if (@preg_match('/^(?:' . $pattern . ')$/', '') === false) {
+					$src = '/^' . $literal . '$/';
+				} else {
+					$src = '/^(?:' . $pattern . '|' . $literal . ')$/';
+				}
 			}
 
 			$mapcache[$field_name][$src] = $dst;
@@ -2594,7 +2617,8 @@ function calculate_or_set_index_order(&$raw_xml) {
 	if (!isset($raw_xml['index_order']) && isset($raw_xml['fields']) && is_array($raw_xml['fields'])) {
 		foreach($raw_xml['fields'] as $name => $attribs) {
 			if (isset($attribs['source']) && $attribs['source'] == 'index') {
-				$raw_xml['index_order'] = $name;
+				$raw_xml['index_order']         = $name;
+				$raw_xml['index_order_derived'] = true;
 				break;
 			}
 		}
@@ -2825,6 +2849,21 @@ function update_data_query_sort_cache($host_id, $data_query_id) {
 	} else {
 		/* grab the first field off the list */
 		$sort_field = $valid_index_types[0];
+	}
+
+	/* An index_order that the XML file does not name is only a first choice.
+	 * The data sources of a device are tied to the field that it already uses,
+	 * and they follow another object after a renumbering when it changes. */
+	if (!empty($raw_xml['index_order_derived'])) {
+		$stored_field = (string) db_fetch_cell_prepared('SELECT sort_field
+			FROM host_snmp_query
+			WHERE host_id = ?
+			AND snmp_query_id = ?',
+			array($host_id, $data_query_id));
+
+		if (isset($raw_xml['fields'][$stored_field])) {
+			$sort_field = $stored_field;
+		}
 	}
 
 	/* substitute variables */

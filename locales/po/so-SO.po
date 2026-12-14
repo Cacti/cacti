@@ -2941,6 +2941,10 @@ msgid "Input string contains dangerous shell characters"
 msgstr "Xadhigga gelinta wuxuu ka kooban yahay xarfo shell oo khatar ah"
 
 #: data_input.php
+msgid "The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string."
+msgstr ""
+
+#: data_input.php
 msgid "Input Whitelisting is in effect.  Changes in this Data Input Method require rerunning of the Input Whitelist CLI script (cli/input_whitelist.php) using both the --audit and --update options before Data Source will be queried again."
 msgstr "Liiska Cad ee Gelinta waa shaqeynayaa.  Isbeddellada lagu sameeyo Habkan Gelinta Xogta waxay u baahan yihiin in mar kale la socodsiiyo qoraalka CLI ee Liiska Cad ee Gelinta (cli/input_whitelist.php) iyadoo la adeegsanayo labada ikhtiyaar ee --audit iyo --update ka hor inta aan mar kale la weydiin Isha Xogta."
 
@@ -10678,8 +10682,8 @@ msgid "Expire Inactive Accounts"
 msgstr "Dhici Koontooyinka Aan Firfircoonayn"
 
 #: include/global_settings.php
-msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
-msgstr "Tani waa tirada ugu badan ee maalmaha ka hor inta aan la damin koontooyinka aan firfircoonayn. Koontada Admin waa laga reebay siyaasaddan."
+msgid "This is maximum number of days a local account may go without signing in before it is disabled.  The Primary Admin, the Guest User, every user template account and the last enabled account with User Management rights are excluded from this policy.  An account that has never signed in starts its period at the next maintenance run."
+msgstr ""
 
 #: include/global_settings.php
 msgid "Expire Password"
@@ -15308,6 +15312,15 @@ msgid "All your tables appear to be UTF8 and Dynamic row format compliant"
 msgstr "Dhammaan jadwaladaadu waxay u muuqdaan kuwo waafaqsan UTF8 iyo qaabka safka ee Dynamic"
 
 #: lib/installer.php
+msgid "Important Upgrade Notice"
+msgstr ""
+
+#: lib/installer.php
+#, php-format
+msgid "Before you continue, change the crontab entry of Cacti to run %s instead of %s."
+msgstr ""
+
+#: lib/installer.php
 msgid "Confirm Upgrade"
 msgstr "Xaqiiji Casriyeynta"
 
@@ -17939,6 +17952,16 @@ msgstr "Markii ugu dambeysay ee Ururiyahan Xogta si buuxda loogu waafajiyay goob
 msgid "No Data Collectors Found"
 msgstr "Lama Helin Ururiyeyaal Xog"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Lama Helin Ururiyeyaal Xog"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Hubinta RRD"
@@ -20522,6 +20545,15 @@ msgstr ""
 #| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more VDEFs are in use and cannot be deleted."
 msgstr "Hal ama in ka badan oo CDEF ah ayaa la isticmaalayaa lamana tirtiri karo."
+
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
+msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
+msgstr "Gelitaanka waa la diiday! Qaab-dhismeedka domain-ka lama habeyn. Fadlan la xiriir Maamulahaaga."
+
+#~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
+#~ msgstr "Tani waa tirada ugu badan ee maalmaha ka hor inta aan la damin koontooyinka aan firfircoonayn. Koontada Admin waa laga reebay siyaasaddan."
 
 #~ msgid "rule_name"
 #~ msgstr "magaca_xeerka"

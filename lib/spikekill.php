@@ -341,12 +341,12 @@ class spikekill {
 				break;
 		}
 
-		if ($this->method == 'float' || $this->method == 'fill') {
-			if (!is_numeric($this->out_start)) {
+		if ($this->method == SPIKE_METHOD_FLOAT || $this->method == SPIKE_METHOD_FILL) {
+			if ($this->out_start != '' && !is_numeric($this->out_start)) {
 				$this->out_start = strtotime($this->out_start);
 			}
 
-			if (!is_numeric($this->out_end)) {
+			if ($this->out_end != '' && !is_numeric($this->out_end)) {
 				$this->out_end = strtotime($this->out_end);
 			}
 
@@ -367,7 +367,7 @@ class spikekill {
 			}
 		}
 
-		if (!$this->numspike != '') {
+		if ($this->numspike != '') {
 			if (!is_numeric($this->numspike) || ($this->numspike < 1)) {
 				$this->set_error(__("FATAL: Number of spikes to remove must be a positive integer"));
 			}

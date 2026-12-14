@@ -456,18 +456,15 @@ function variable_nth_percentile(&$regexp_match_array, &$graph, &$graph_item, &$
 		return 0;
 	}
 
-	if ($graph['base_value'] == 1024) {
-		$base = 10.24;
-	} else {
-		$base = 10;
-	}
-
 	// Convert the regex matches to human readable
 	// Unexploded format is |95:bits:6:max:2|
 	$percentile = $regexp_match_array[1];
 	$bytebit    = $regexp_match_array[2];
-	$power      = $regexp_match_array[3];
+	$power      = (int) $regexp_match_array[3];
 	$type       = $regexp_match_array[4];
+
+	/* with a base value of 1024, the powers 3, 6 and 9 stand for Ki, Mi and Gi */
+	$divisor = $graph['base_value'] == 1024 ? pow(1024, $power / 3) : pow(10, $power);
 
 	/* determine the floating point precision */
 	if (is_numeric($regexp_match_array[5])) {
@@ -485,7 +482,9 @@ function variable_nth_percentile(&$regexp_match_array, &$graph, &$graph_item, &$
 		$graph_item['local_data_id'] = 0;
 	}
 
-	$gi = array();
+	$gi               = array();
+	$local_data_array = array();
+
 	if (cacti_sizeof($graph_items)) {
 		foreach ($graph_items as $item) {
 			if ($item['local_data_id'] > 0 && $item['data_source_name'] != '') {
@@ -585,7 +584,6 @@ function variable_nth_percentile(&$regexp_match_array, &$graph, &$graph_item, &$
 			if (!empty($nth_cache[$graph_item['data_source_name']])) {
 				$nth = $nth_cache[$graph_item['data_source_name']];
 				$nth = ($bytebit == 'bits') ? $nth * 8 : $nth;
-				$nth /= pow($base, $power);
 			}
 
 			break;
@@ -596,7 +594,6 @@ function variable_nth_percentile(&$regexp_match_array, &$graph, &$graph_item, &$
 			if (!empty($nth_cache['nth_percentile_sum'])) {
 				$nth = $nth_cache['nth_percentile_sum'];
 				$nth = ($bytebit == 'bits') ? $nth * 8 : $nth;
-				$nth /= pow($base, $power);
 			}
 
 			break;
@@ -609,7 +606,6 @@ function variable_nth_percentile(&$regexp_match_array, &$graph, &$graph_item, &$
 			if (!empty($nth_cache['nth_percentile_maximum'])) {
 				$nth = $nth_cache['nth_percentile_maximum'];
 				$nth = ($bytebit == 'bits') ? $nth * 8 : $nth;
-				$nth /= pow($base, $power);
 			}
 
 			break;
@@ -618,11 +614,12 @@ function variable_nth_percentile(&$regexp_match_array, &$graph, &$graph_item, &$
 			if (!empty($nth_cache['nth_percentile_aggregate_total'])) {
 				$nth = $nth_cache['nth_percentile_aggregate_total'];
 				$nth = ($bytebit == 'bits') ? $nth * 8 : $nth;
-				$nth /= pow($base, $power);
 			}
 
 			break;
 	}
+
+	$nth /= $divisor;
 
 	/* return the final result and round off to two decimal digits */
 	return round($nth, $round_to);
@@ -661,12 +658,6 @@ function variable_bandwidth_summation(&$regexp_match_array, &$graph, &$graph_ite
 		$regexp_match_array[2] = 'total';
 	}
 
-	if ($graph['base_value'] == 1024) {
-		$base = 10.24;
-	} else {
-		$base = 10;
-	}
-
 	if (is_numeric($regexp_match_array[4])) {
 		$summation_timespan_start = -$regexp_match_array[4];
 	} else {
@@ -683,6 +674,7 @@ function variable_bandwidth_summation(&$regexp_match_array, &$graph, &$graph_ite
 			foreach ($graph_items as $graph_element) {
 				if (!empty($graph_element['data_template_rrd_id']) &&
 					!empty($graph_element['local_data_id']) &&
+					!isset($summation_cache[$graph_element['local_data_id']]) &&
 					is_graphable_item($graph_item_types[$graph_element['graph_type_id']])) {
 					$summation_cache[$graph_element['local_data_id']] = bandwidth_summation($graph_element['local_data_id'], $summation_timespan_start, $graph_end, $rra_step, $ds_step);
 				}
@@ -713,6 +705,9 @@ function variable_bandwidth_summation(&$regexp_match_array, &$graph, &$graph_ite
 					isset($summation_cache[$graph_element['local_data_id']][$graph_element['data_source_name']]) &&
 					is_graphable_item($graph_item_types[$graph_element['graph_type_id']])) {
 					$summation += $summation_cache[$graph_element['local_data_id']][$graph_element['data_source_name']];
+
+					/* a Data Source that is drawn twice, as an area and a line, counts once */
+					unset($summation_cache[$graph_element['local_data_id']][$graph_element['data_source_name']]);
 				}
 			}
 
@@ -720,7 +715,8 @@ function variable_bandwidth_summation(&$regexp_match_array, &$graph, &$graph_ite
 	}
 
 	if (preg_match('/\d+/', $regexp_match_array[1])) {
-		$summation /= pow($base, $regexp_match_array[1]);
+		$power      = (int) $regexp_match_array[1];
+		$summation /= $graph['base_value'] == 1024 ? pow(1024, $power / 3) : pow(10, $power);
 	} elseif ($regexp_match_array[1] == 'auto') {
 		if ($graph['base_value'] == 1000) {
 			if ($summation < 1000) {
