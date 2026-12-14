@@ -82,7 +82,7 @@ The upgrade test fixtures are synthetic. CI starts from the tagged schemas for
 a custom template, device, data source, RRD file and setting, compatible/missing
 plugins, 100,000 buffered polling rows,
 and two separate collector databases on the isolated database server. The matrix
-uses MariaDB 10.11 and 11.8 with PHP 8.4. The component coverage matrix uses
+uses MariaDB 12.3 with PHP 8.4. The component coverage matrix uses
 PHP 8.3, 8.4 and 8.5. These fixtures verify preservation and failure handling;
 they are not a production-scale polling or large-table performance benchmark.
 
@@ -91,7 +91,7 @@ installed (`mise exec node@22 -- npm ci --prefix tests/e2e` and
 `mise exec node@22 -- npx --no-install --prefix tests/e2e playwright install chromium`):
 
 ```sh
-mise exec node@22 -- bash tests/e2e/installer_resilience_docker.sh 1.2.31 mariadb:10.11
+mise exec node@22 -- bash tests/e2e/installer_resilience_docker.sh 1.2.31 mariadb:12.3
 ```
 
 The harness reads the starting schema directly from the `release/<version>` git

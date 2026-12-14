@@ -57,10 +57,12 @@ function cacti_sizeof(mixed $value) : int {
 	return is_array($value) ? count($value) : 0;
 }
 
-// Load only the function from the real script, so its lines are counted as tested.
+// Load only the functions from the real script, so their lines are counted as tested.
 $called_by_script_server = true;
 
 cacti_fixture_source_function(dirname(__DIR__, 2) . '/scripts/ss_host_disk.php', 'ss_host_disk', __NAMESPACE__);
+cacti_fixture_source_function(dirname(__DIR__, 2) . '/scripts/ss_host_disk.php', 'ss_host_disk_scale', __NAMESPACE__);
+cacti_fixture_source_function(dirname(__DIR__, 2) . '/lib/snmp.php', 'snmp_script_auth_fields', __NAMESPACE__);
 
 $auth    = '2:161:500:3:10:0:public';
 $results = [];

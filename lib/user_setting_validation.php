@@ -259,6 +259,12 @@ function cacti_validate_user_setting_value(string $name, mixed $value, array $fi
 
 	$method = $field_array['method'];
 
+	// a setting chosen from a fixed list is a string or an integer; the list
+	// lookup below then returns one of its declared keys or rejects the value
+	if ($method === 'drop_array' && !is_string($value) && !is_int($value)) {
+		return false;
+	}
+
 	return match ($method) {
 		'checkbox'                              => cacti_validate_checkbox_setting_value($str),
 		'drop_array', 'themes', 'drop_language' => cacti_validate_drop_array_setting_value($str, $field_array),

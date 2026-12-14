@@ -3253,7 +3253,7 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 			'limits.')); ?>;
 		var testFailed = '<?php print __esc('Connection Failed'); ?>';
 		var testSuccessful = '<?php print __esc('Connection Successful'); ?>';
-		var theme = '<?php print $selectedTheme; ?>';
+		var theme = <?php print cacti_js_encode((string) $selectedTheme); ?>;
 		var timeGraphView = '<?php print __esc('Time Graph View'); ?>';
 		var treeView = '<?php print __esc('Tree View'); ?>';
 		var usePreferredColorTheme = '<?php print __esc('Use System Color'); ?>';
@@ -3320,7 +3320,6 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 	print get_md5_include_css('include/css/', theme: $selectedTheme, file: 'pace.css');
 	print get_md5_include_css('include/css/', theme: $selectedTheme, file: 'Diff.css');
 	print get_md5_include_css('include/css/', theme: $selectedTheme, file: 'jquery.toast.css');
-	print get_md5_include_css('include/css/', theme: $selectedTheme, file: 'main.css');
 
 	// Global styles
 	print get_md5_include_css('include/themes/' . $selectedTheme . '/main.css');
@@ -3373,7 +3372,9 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 	print get_md5_include_js('include/js/lzjs.js');
 	print get_md5_include_js('include/js/big.js');
 
-	// Main theme based scripts (included last to allow overrides)
+	// Main theme based scripts (included last to allow overrides). classic.js
+	// only declares the page setup that the classic themes' main.js calls.
+	print get_md5_include_js('include/themes/classic.js');
 	print get_md5_include_js('include/css/', theme: $selectedTheme, file: 'main.js');
 
 	// Language based scripts

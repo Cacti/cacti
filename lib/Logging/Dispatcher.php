@@ -39,7 +39,8 @@ final class Dispatcher {
 	/** @param callable(): Sink $factory */
 	public static function dispatch(callable $factory, mixed $input, string $app = 'CMDPHP') : void {
 		self::attempt(static function () use ($factory, $input, $app) : void {
-			$factory()->write($input instanceof LogEvent ? $input : LogEvent::legacy($input, $app));
+			// cacti_log() accepts any scalar, and the text log prints it.
+			$factory()->write($input instanceof LogEvent ? $input : LogEvent::legacy(is_array($input) ? $input : (string) $input, $app));
 		});
 	}
 

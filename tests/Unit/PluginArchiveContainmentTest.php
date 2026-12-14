@@ -46,13 +46,13 @@ test('the repository URL is validated before it builds a request', function () u
 	expect($source)->toMatch("/\\\$repo = plugin_validate_repository_url\(read_config_option\('github_repository'\)\)/");
 });
 
-test('archive entries are contained before they are written', function () use ($pluginsPath) {
-	$source = file_get_contents($pluginsPath);
+test('archive entries are contained before they are written', function () {
+	$source = file_get_contents(dirname(__DIR__, 2) . '/lib/Plugin/PluginInstaller.php');
 
-	expect($source)->toMatch('/validate_relative_path_within\(\$rfile, \$restore_path\) === false/');
+	expect($source)->toContain('validate_relative_path_within($entry[\'path\'], $staging)');
 
-	$guard = strpos($source, 'validate_relative_path_within($rfile, $restore_path)');
-	$write = strpos($source, 'file_put_contents($restore_path');
+	$guard = strpos($source, 'validate_relative_path_within($entry[\'path\'], $staging)');
+	$write = strpos($source, 'CactiFilesystem::dumpFile($path');
 
 	expect($guard)->toBeLessThan($write);
 });
@@ -63,9 +63,22 @@ test('the containment helpers live in lib/functions.php', function () {
 		->toContain('function cacti_path_is_within');
 });
 
-test('repository url accepts http and https with a host', function () : void {
-	expect(plugin_validate_repository_url('https://api.github.com/'))->toBe('https://api.github.com');
-	expect(plugin_validate_repository_url('http://repo.internal:8080/api'))->toBe('http://repo.internal:8080/api');
+test('repository url requires https unless http is allowed for a lab mirror', function () : void {
+	expect(plugin_validate_repository_url('https://api.github.com/', false))->toBe('https://api.github.com');
+	expect(plugin_validate_repository_url('http://repo.internal:8080/api', false))->toBe('');
+	expect(plugin_validate_repository_url('http://repo.internal:8080/api', true))->toBe('http://repo.internal:8080/api');
+});
+
+test('repository url reads the http opt-in setting by default', function () : void {
+	$GLOBALS['config'][OPTIONS_CLI]['github_allow_http'] = 'on';
+
+	try {
+		expect(plugin_validate_repository_url('http://repo.internal/api'))->toBe('http://repo.internal/api');
+	} finally {
+		$GLOBALS['config'][OPTIONS_CLI]['github_allow_http'] = '';
+	}
+
+	expect(plugin_validate_repository_url('http://repo.internal/api'))->toBe('');
 });
 
 test('repository url rejects anything else', function () : void {

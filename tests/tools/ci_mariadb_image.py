@@ -14,13 +14,13 @@ import tempfile
 
 
 # The amd64 config digest comes from the platform manifest inside this pinned
-# upstream index (amd64 manifest 5c6923b063c9c429e314b65e0a9363f31d64b68a83efabb45506b0f745facd9a).
+# upstream index (amd64 manifest c4186ae3f2e420e9e378fdea6b641a17f353174bfc2f13317bb8c2adcc3164e5).
 # ci-images.yml copies the index to GHCR with preserved digests. INDEX must
-# match the mariadb:10.6 line in .github/ci-images.txt (a contract test checks
+# match the mariadb:12.3 line in .github/ci-images.txt (a contract test checks
 # it); when that pin moves, update IMAGE_ID from the new amd64 manifest too.
-INDEX = 'sha256:2fdc84794931c0abde9ba6a8c9cb5a4635a02d851a103f0301a8b606dfc5cd98'
-MANIFEST = 'sha256:5c6923b063c9c429e314b65e0a9363f31d64b68a83efabb45506b0f745facd9a'
-IMAGE_ID = 'sha256:8858f1021dff59974c9a9964407c85e23d424ba49ecbd515d9d121781e029d37'
+INDEX = 'sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba'
+MANIFEST = 'sha256:c4186ae3f2e420e9e378fdea6b641a17f353174bfc2f13317bb8c2adcc3164e5'
+IMAGE_ID = 'sha256:95efc8020f1112d18d3bc32367d7c49b137d565932d9016edf8082d7d860de0a'
 # The classic image store reports the config digest as .Id. The containerd
 # image store reports the index digest after a pull and the platform manifest
 # digest after a load. Each is a content address for the same pinned image.

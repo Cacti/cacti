@@ -31,7 +31,6 @@ function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = 0) {
 	return false;
 }
 
-require_once CACTI_PATH_INCLUDE . '/vendor/autoload.php';
 require_once CACTI_PATH_INCLUDE . '/csrf.php';
 
 session_start();

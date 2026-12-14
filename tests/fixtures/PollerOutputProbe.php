@@ -176,6 +176,14 @@ function rrdtool_execute($command, ...$args) : string|false {
 	return '';
 }
 
+function rrd_is_realtime_cache_file(string $path) : bool {
+	return false;
+}
+
+function rrd_path_is_writable_location(string $path, string $logopt = 'POLLER') : bool {
+	return true;
+}
+
 foreach (['SQL_NO_CACHE' => '', 'POLLER_VERBOSITY_HIGH' => 4, 'POLLER_VERBOSITY_NONE' => 0, 'POLLER_ID' => 1, 'CACTI_CONNECTION' => 'online', 'RRDTOOL_OUTPUT_STDOUT' => 1, 'CACTI_PATH_LIBRARY' => dirname(__DIR__) . '/performance/fixtures'] as $name => $value) {
 	define($name, $value);
 }
@@ -183,6 +191,7 @@ foreach (['SQL_NO_CACHE' => '', 'POLLER_VERBOSITY_HIGH' => 4, 'POLLER_VERBOSITY_
 foreach (['cacti_sizeof', 'array_rekey', 'is_hexadecimal'] as $name) {
 	probe_load($root . '/lib/functions.php', $name);
 }
+probe_load($root . '/lib/rrd.php', 'rrdtool_valid_ds_name');
 probe_load($root . '/lib/rrd.php', 'rrdtool_function_update');
 probe_load($root . '/lib/rrd.php', 'rrdtool_add_missing_ds');
 

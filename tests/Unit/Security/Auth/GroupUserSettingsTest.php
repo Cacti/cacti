@@ -45,7 +45,7 @@ beforeEach(function () {
 		$conn = new FakeMySQLPDO();
 
 		foreach ([
-			'CREATE TABLE user_auth (id INTEGER PRIMARY KEY, graph_settings TEXT, locked TEXT DEFAULT \'\')',
+			'CREATE TABLE user_auth (id INTEGER PRIMARY KEY, graph_settings TEXT, locked TEXT DEFAULT \'\', enabled TEXT DEFAULT \'on\')',
 			'CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, enabled TEXT, graph_settings TEXT)',
 			'CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)',
 			'CREATE TABLE settings_user (user_id INTEGER, name TEXT, value TEXT)',

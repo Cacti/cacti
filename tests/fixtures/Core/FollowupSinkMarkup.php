@@ -92,6 +92,23 @@ function is_realm_allowed($realm) {
 	return false;
 }
 
+/**
+ * Stands in for the provider class provider_edit() asks for the automatic
+ * linking window; this fixture only checks the escaping of the form.
+ */
+final class OpenIdLoginProvider {
+	/**
+	 * Report no automatic linking window.
+	 *
+	 * @param array $parameters The provider's stored parameters.
+	 *
+	 * @return string Always ''.
+	 */
+	public static function legacyLinkStatus(array $parameters) : string {
+		return '';
+	}
+}
+
 $root = dirname(__DIR__, 3);
 
 \cacti_fixture_source_function($root . '/login_providers.php', 'provider_edit', __NAMESPACE__);

@@ -12,6 +12,8 @@ coverage_dir=${CACTI_COVERAGE_DIR:-$(mktemp -d)}
 mkdir -p "$coverage_dir"
 coverage_dir=$(cd "$coverage_dir" && pwd)
 php_coverage=()
+# PHPUnit Clover reports, which the report reads with --clover rather than as JSON
+clover_reports=()
 # Clover reports from isolated suites; analysed with the main Pest report.
 component_clover=()
 php_binary=${CACTI_TEST_PHP:-php}
@@ -55,7 +57,15 @@ if [[ -n "$(git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD --
 		--prepare-config tests/phpunit.xml --output-config "$coverage_dir/phpunit-changed.xml"
 	XDEBUG_MODE=coverage "$php_binary" -d memory_limit=2G include/vendor/bin/pest --configuration="$coverage_dir/phpunit-changed.xml" \
 		--testsuite=Unit,Integration --coverage-clover="$coverage_dir/pest-clover.xml"
-	clover_args=(--clover "$coverage_dir/pest-clover.xml")
+	clover_reports+=("$coverage_dir/pest-clover.xml")
+	# The SNMP suite needs its own database doubles. Its script-query tests run
+	# without an SNMP daemon and cover the worker's device credential cache.
+	if ! git diff --quiet "$(git merge-base "$base_commit" HEAD)" HEAD -- lib/snmp.php; then
+		XDEBUG_MODE=coverage "$php_binary" -d memory_limit=1G include/vendor/bin/pest --configuration=tests/phpunit-snmp.xml \
+			--filter='script data query SNMP fields' --coverage-clover="$coverage_dir/snmp-script-clover.xml"
+		clover_reports+=("$coverage_dir/snmp-script-clover.xml")
+	fi
+	XDEBUG_MODE=coverage "$php_binary" tests/tools/test_normalize_request_coverage.php
 
 	# Raw Xdebug credits only the first line of a wrapped statement. Normalize the
 	# fixture and request evidence with the analyser that wrote the Clover report,
@@ -89,6 +99,14 @@ PY
 	if compgen -G "$request_raw/*.json" > /dev/null; then
 		cp "$request_raw"/*.json "$native/"
 	fi
+	if [[ -n "${CACTI_PR_PLATFORM_COVERAGE_DIR:-}" ]]; then
+		if ! compgen -G "$CACTI_PR_PLATFORM_COVERAGE_DIR/*.json" > /dev/null; then
+			printf 'Native platform coverage contains no reports.\n' >&2
+
+			exit 1
+		fi
+		cp "$CACTI_PR_PLATFORM_COVERAGE_DIR"/*.json "$native/"
+	fi
 	"$php_binary" tests/tools/normalize_request_coverage.php "$native" "$coverage_dir/native-normalized" "$coverage_dir/pest-clover.xml"
 
 	# Rebase each container report onto this checkout, dropping evidence for any
@@ -120,12 +138,10 @@ Path(sys.argv[2]).write_text(json.dumps(merged))
 PY
 	php_coverage=("$coverage_dir/php-coverage.json")
 fi
-if (( ${#component_clover[@]} )); then
-	if (( ${#clover_args[@]} )); then
-		clover_args+=("${component_clover[@]}")
-	else
-		clover_args=(--clover "${component_clover[@]}")
-	fi
+# Clover reports from the main Pest run and from isolated suites feed one --clover list.
+clover_reports+=("${component_clover[@]}")
+if ((${#clover_reports[@]})); then
+	clover_args=(--clover "${clover_reports[@]}")
 fi
 
 # Theme stylesheets, and the shared include/css sheets the theme specs install,
@@ -138,6 +154,9 @@ for spec in develop-theme-correctness develop-theme-cleanup; do
 		theme_specs+=("tests/e2e/tests/$spec.spec.ts")
 	fi
 done
+if [[ -f tests/e2e/tests/develop-theme-palettes.spec.ts ]]; then
+	theme_specs+=("tests/e2e/tests/develop-theme-palettes.spec.ts")
+fi
 theme_coverage=0
 if (( ${#theme_specs[@]} )); then
 	while IFS= read -r changed; do
