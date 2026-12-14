@@ -96,10 +96,11 @@ function capture_define(string $name, mixed $value) : void {
  * this namespace and at their original line numbers.
  *
  * @param array<string, string> $replacements text replaced inside the block
+ * @param string                $prefix       opens a construct on the line of the block, so line numbers are kept
  *
  * @return array<string, mixed> the variables the block leaves
  */
-function run_block(string $file, string $pattern, array $locals = [], array $replacements = [], string $suffix = '') : array {
+function run_block(string $file, string $pattern, array $locals = [], array $replacements = [], string $suffix = '', string $prefix = '') : array {
 	$path = dirname(__DIR__, 3) . '/' . $file;
 	$text = file_get_contents($path);
 
@@ -110,7 +111,7 @@ function run_block(string $file, string $pattern, array $locals = [], array $rep
 	[$code, $offset] = $matches[1];
 
 	$temporary = tempnam(sys_get_temp_dir(), 'cacti-poller-interval-');
-	$source    = strtr($code, $replacements) . $suffix;
+	$source    = $prefix . strtr($code, $replacements) . $suffix;
 
 	file_put_contents($temporary, '<?php namespace ' . __NAMESPACE__ . ';' . str_repeat("\n", substr_count(substr($text, 0, $offset), "\n")) . $source);
 
@@ -485,3 +486,98 @@ test('saved settings are sent to collectors seen within two intervals', function
 	'ten'      => ['10', MESSAGE_LEVEL_WARN],
 	'default'  => ['300', MESSAGE_LEVEL_ERROR],
 ]);
+
+const INTERVAL_CASES = [
+	'empty'    => ['', 300],
+	'text'     => ['abc', 300],
+	'zero'     => ['0', 300],
+	'negative' => ['-5', 300],
+	'ten'      => ['10', 10],
+	'sixty'    => ['60', 60],
+	'default'  => ['300', 300],
+];
+
+test('the legacy collector uses the interval', function (string $stored, int $interval) : void {
+	set_interval($stored);
+
+	$locals = run_block('cmd.php', '/(\$poller_interval\s*=\s*read_(?:config_option\(\'poller_interval\'\)|poller_interval\(\));)/');
+
+	expect($locals['poller_interval'])->toEqual($interval);
+})->with(INTERVAL_CASES);
+
+test('the legacy collector ends only when it has run over the interval', function (string $stored, int $interval) : void {
+	set_interval($stored);
+
+	$pattern = '/(\$now\s*=\s*microtime\(true\);\s*\n\s*if \(\$now - \$start > \$poller_interval\) \{.*?break;\n\t\t\}\n)/s';
+	$read    = run_block('cmd.php', '/(\$poller_interval\s*=\s*read_(?:config_option\(\'poller_interval\'\)|poller_interval\(\));)/');
+
+	// the collector has been running for 20 seconds
+	$locals = run_block(
+		'cmd.php',
+		$pattern,
+		['start' => microtime(true) - 20, 'poller_interval' => $read['poller_interval'], 'ended' => false],
+		['break;' => '$ended = true; break;'],
+		' }',
+		'foreach ([1] as $__once) { '
+	);
+
+	expect($locals['ended'])->toBe($interval < 20);
+})->with(INTERVAL_CASES);
+
+test('the poller uses the interval', function (string $stored, int $interval) : void {
+	set_interval($stored);
+
+	$locals = run_block('poller.php', '/(\$poller_interval\s*=\s*(?:intval\(read_config_option\(\'poller_interval\'\)\)|read_poller_interval\(\));)/');
+
+	expect($locals['poller_interval'])->toBe($interval);
+})->with(INTERVAL_CASES);
+
+test('the profile forms default to the interval', function (string $stored, int $interval) : void {
+	set_interval($stored);
+
+	require dirname(__DIR__, 3) . '/include/global_arrays.php';
+	require dirname(__DIR__, 3) . '/include/global_form.php';
+
+	expect($fields_profile_edit['step']['default'])->toEqual($interval)
+		->and($fields_profile_rra_edit['steps']['default'])->toEqual($interval);
+})->with(INTERVAL_CASES);
+
+test('the data source statistics divide by the interval', function (string $stored, int $interval) : void {
+	set_interval($stored);
+
+	$pattern = '/(\$polling_interval\s*=\s*\$ds_metadata\[\'rrd_step\'\]\s*\?\?\s*read_(?:config_option\(\'poller_interval\'\)|poller_interval\(\));)/';
+
+	expect(run_block('lib/dsstats.php', $pattern, ['ds_metadata' => []])['polling_interval'])->toEqual($interval)
+		->and(run_block('lib/dsstats.php', $pattern, ['ds_metadata' => ['rrd_step' => 60]])['polling_interval'])->toBe(60);
+})->with(INTERVAL_CASES);
+
+test('the RRDcheck heartbeat test uses the interval', function (string $stored, int $interval) : void {
+	set_interval($stored);
+
+	$locals = run_block('lib/rrdcheck.php', '/(\$poller_interval\s*=\s*read_(?:config_option\(\'poller_interval\'\)|poller_interval\(\));)/');
+
+	expect($locals['poller_interval'])->toEqual($interval);
+})->with(INTERVAL_CASES);
+
+test('the process list reports the interval as the timeout', function (string $stored, int $interval) : void {
+	set_interval($stored);
+
+	$locals = run_block('support.php', '/(\$poller_interval\s*=\s*(?:\(int\) read_config_option\(\'poller_interval\'\)|read_poller_interval\(\));)/');
+
+	expect($locals['poller_interval'])->toBe($interval);
+})->with(INTERVAL_CASES);
+
+test('a stream state expires after two intervals', function (string $stored, int $interval) : void {
+	set_interval($stored);
+
+	$pattern = '/((?:\$poller_interval\s*=\s*\(int\) read_config_option\(\'poller_interval\'\);\s*\n\s*\n\s*)?\[\$status, \$stream_error, \$stream_up\] = host_stream_availability\([^;]+;)/';
+	$locals  = run_block('lib/functions.php', $pattern, ['status' => 1, 'host' => []]);
+
+	expect($GLOBALS['poller_interval_stream_age'])->toBe(2 * $interval);
+})->with(INTERVAL_CASES);
+
+function host_stream_availability(mixed $status, array $host, int $now, int $age) : array {
+	$GLOBALS['poller_interval_stream_age'] = $age;
+
+	return [$status, '', true];
+}

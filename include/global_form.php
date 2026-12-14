@@ -251,7 +251,7 @@ $fields_profile_edit = [
 		'description'   => __('The frequency that data will be collected from the Data Source?'),
 		'array'         => $sampling_intervals,
 		'value'         => '|arg1:step|',
-		'default'       => read_config_option('poller_interval'),
+		'default'       => read_poller_interval(),
 	],
 	'heartbeat' => [
 		'method'        => 'drop_array',
@@ -318,7 +318,7 @@ $fields_profile_rra_edit = [
 		'description'   => __('The number of samples required prior to filling a row in the RRA specification.  The first RRA should always have a value of 1.'),
 		'array'         => $aggregation_levels,
 		'value'         => '|arg1:steps|',
-		'default'       => read_config_option('poller_interval'),
+		'default'       => read_poller_interval(),
 	],
 	'rows' => [
 		'method'        => 'textbox',

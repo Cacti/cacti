@@ -3147,9 +3147,7 @@ function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $pin
 	}
 
 	// a Stream state the Stream plugin has not refreshed for two polling cycles is not known
-	$poller_interval = (int) read_config_option('poller_interval');
-
-	[$status, $stream_error, $stream_up] = host_stream_availability($status, $host, time(), 2 * ($poller_interval > 0 ? $poller_interval : 300));
+	[$status, $stream_error, $stream_up] = host_stream_availability($status, $host, time(), 2 * read_poller_interval());
 
 	// initialize fail and recovery dates correctly
 	if ($host['status_fail_date'] == '') {

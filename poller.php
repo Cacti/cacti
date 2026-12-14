@@ -226,7 +226,7 @@ if (CACTI_CONNECTION == 'online') {
 snmp_auth_cache_refresh();
 
 // get number of polling items from the database
-$poller_interval = intval(read_config_option('poller_interval'));
+$poller_interval = read_poller_interval();
 
 // retrieve the last time the poller ran
 $poller_lastrun  = intval(read_config_option('poller_lastrun_' . $poller_id));
@@ -341,23 +341,15 @@ if ($poller_id == 1) {
 }
 
 // assume a scheduled task of either 60 or 300 seconds
-if (!empty($poller_interval)) {
-	$poller_runs = intval($cron_interval / $poller_interval);
+$poller_runs = intval($cron_interval / $poller_interval);
 
-	if ($active_profiles != 1) {
-		$sql_where   = "WHERE rrd_next_step <= $poller_interval AND h.disabled = '' AND pi.poller_id = $poller_id";
-	} else {
-		$sql_where   = "WHERE pi.poller_id = $poller_id AND h.disabled = ''";
-	}
-
-	define('MAX_POLLER_RUNTIME', $poller_runs * $poller_interval - 2);
+if ($active_profiles != 1) {
+	$sql_where = "WHERE rrd_next_step <= $poller_interval AND h.disabled = '' AND pi.poller_id = $poller_id";
 } else {
-	$sql_where       = "WHERE pi.poller_id = $poller_id AND h.disabled = ''";
-
-	$poller_runs     = 1;
-	$poller_interval = 300;
-	define('MAX_POLLER_RUNTIME', 298);
+	$sql_where = "WHERE pi.poller_id = $poller_id AND h.disabled = ''";
 }
+
+define('MAX_POLLER_RUNTIME', $poller_runs * $poller_interval - 2);
 
 $num_polling_items = db_fetch_cell('SELECT ' . SQL_NO_CACHE . ' COUNT(*)
 	FROM poller_item AS pi

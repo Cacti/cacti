@@ -207,7 +207,7 @@ if (function_exists('pcntl_signal')) {
 
 // record the start time
 $start           = microtime(true);
-$poller_interval = read_config_option('poller_interval');
+$poller_interval = read_poller_interval();
 $script_timeout  = read_config_option('script_timeout');
 $cron_interval   = read_config_option('cron_interval');
 $active_profiles = read_config_option('active_profiles');
