@@ -1118,6 +1118,7 @@ function aggregate_items() {
 			),
 		'rfilter' => array(
 			'filter'  => FILTER_VALIDATE_IS_REGEX,
+			'rlike'   => true,
 			'pageset' => true,
 			'default' => ''
 			),

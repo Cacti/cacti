@@ -2252,6 +2252,7 @@ function validate_graph_request_vars() {
 		),
 		'rfilter' => array(
 			'filter' => FILTER_VALIDATE_IS_REGEX,
+			'rlike' => true,
 			'pageset' => true,
 			'default' => '',
 		),

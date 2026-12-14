@@ -770,7 +770,8 @@ function validate_store_request_vars($filters, $sess_prefix = '', $sort_columns 
 						$_REQUEST[$variable] = mb_convert_encoding(base64_decode($_REQUEST[$variable]), 'UTF-8');
 					}
 
-					$valid = validate_is_regex($_REQUEST[$variable]);
+					/* an RLIKE filter is told about the characters db_qstr_rlike() would drop */
+					$valid = empty($options['rlike']) ? validate_is_regex($_REQUEST[$variable]) : validate_is_rlike_regex($_REQUEST[$variable]);
 					if ($valid === true) {
 						$value = $_REQUEST[$variable];
 					} else {
