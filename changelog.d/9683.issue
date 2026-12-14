@@ -1,0 +1,1 @@
+Repair the stored next step of the installer confirm page, and show the crontab notice there for upgrades from 0.8.5a or earlier
