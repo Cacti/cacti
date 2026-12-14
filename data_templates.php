@@ -141,7 +141,7 @@ function form_save() {
 
 		$save3['t_rrd_maximum']         = form_input_validate((isset_request_var('t_rrd_maximum') ? get_nfilter_request_var('t_rrd_maximum') : ''), 't_rrd_maximum', '', true, 3);
 
-		$save3['rrd_maximum']           = form_input_validate(get_nfilter_request_var('rrd_maximum'), 'rrd_maximum', '^((-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)|U|\|query_ifSpeed\|)$', (isset_request_var('t_rrd_maximum') ? true : false), 3);
+		$save3['rrd_maximum']           = form_input_validate(get_nfilter_request_var('rrd_maximum'), 'rrd_maximum', '^((-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)|U|\|query_ifSpeed\||\|query_ifHighSpeed\|)$', (isset_request_var('t_rrd_maximum') ? true : false), 3);
 
 		$save3['t_rrd_minimum']         = form_input_validate((isset_request_var('t_rrd_minimum') ? get_nfilter_request_var('t_rrd_minimum') : ''), 't_rrd_minimum', '', true, 3);
 
@@ -161,7 +161,7 @@ function form_save() {
 
 		$save3['data_input_field_id']   = form_input_validate((isset_request_var('data_input_field_id') ? get_nfilter_request_var('data_input_field_id') : '0'), 'data_input_field_id', '', true, 3);
 
-		if ($save3['rrd_minimum'] != 'U' && $save3['rrd_maximum'] != 'U') {
+		if (is_numeric($save3['rrd_minimum']) && is_numeric($save3['rrd_maximum'])) {
 			if ($save3['rrd_minimum'] >= $save3['rrd_maximum']) {
 				raise_message(43);
 
@@ -169,6 +169,23 @@ function form_save() {
 
 				header('Location: data_templates.php?header=false&action=template_edit&id=' . (empty($data_template_id) ? get_request_var('data_template_id') : $data_template_id) . (isempty_request_var('current_rrd') ? '' : '&view_rrd=' . (get_nfilter_request_var('current_rrd') ? get_nfilter_request_var('current_rrd') : get_request_var('data_template_rrd_id'))));
 				exit;
+			}
+		}
+
+		/* the rrd file key is unique per template, so a second item with the name fails to save */
+		if ($save3['data_source_name'] != '') {
+			$duplicate = db_fetch_cell_prepared('SELECT id
+				FROM data_template_rrd
+				WHERE data_template_id = ?
+				AND local_data_id = 0
+				AND data_source_name = ?
+				AND id != ?',
+				array(get_request_var('data_template_id'), $save3['data_source_name'], $save3['id']));
+
+			if ($duplicate > 0) {
+				raise_message('data_source_name_in_use', __('Another Data Source Item of this Data Template already uses the name "%s".', $save3['data_source_name']), MESSAGE_LEVEL_ERROR);
+
+				$_SESSION['sess_error_fields']['data_source_name'] = 'data_source_name';
 			}
 		}
 
@@ -1119,7 +1136,7 @@ function template() {
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 		function applyFilter() {
 			strURL  = 'data_templates.php?header=false';
-			strURL += '&filter='+$('#filter').val();
+			strURL += '&filter='+encodeURIComponent($('#filter').val());
 			strURL += '&rows='+$('#rows').val();
 			strURL += '&profile='+$('#profile').val();
 			strURL += '&has_data='+$('#has_data').is(':checked');
@@ -1253,7 +1270,7 @@ function template() {
 		)
 	);
 
-	$nav = html_nav_bar('data_templates.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Data Templates'), 'page', 'main');
+	$nav = html_nav_bar('data_templates.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Data Templates'), 'page', 'main');
 
 	form_start('data_templates.php', 'chk');
 

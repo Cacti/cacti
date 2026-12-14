@@ -132,6 +132,8 @@ switch (get_request_var('action')) {
  */
 
 function form_save() {
+	global $config;
+
 	if (isset_request_var('save_component_snmp_query')) {
 		get_filter_request_var('id');
 		get_filter_request_var('data_input_id');
@@ -142,6 +144,17 @@ function form_save() {
 		$save['description']   = form_input_validate(get_nfilter_request_var('description'), 'description', '', true, 3);
 		$save['xml_path']      = form_input_validate(trim(get_nfilter_request_var('xml_path')), 'xml_path', '', false, 3);
 		$save['data_input_id'] = get_request_var('data_input_id');
+
+		/* the data query reader only opens files under the resource directory */
+		if ($save['xml_path'] != '') {
+			$xml_file = str_replace('<path_cacti>', $config['base_path'], $save['xml_path']);
+
+			if (!cacti_path_is_within($xml_file, $config['base_path'] . '/resource') || !is_file($xml_file)) {
+				raise_message('xml_path_invalid', __('The XML Path must be an existing file under the Cacti resource directory.'), MESSAGE_LEVEL_ERROR);
+
+				$_SESSION['sess_error_fields']['xml_path'] = 'xml_path';
+			}
+		}
 
 		// Detect changing input id
 		if (!empty($save['id'])) {
@@ -1432,7 +1445,7 @@ function data_query() {
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 		function applyFilter() {
 			strURL  = 'data_queries.php?header=false';
-			strURL += '&filter='+$('#filter').val();
+			strURL += '&filter='+encodeURIComponent($('#filter').val());
 			strURL += '&rows='+$('#rows').val();
 			loadPageNoHeader(strURL);
 		}
@@ -1534,7 +1547,7 @@ function data_query() {
 		)
 	);
 
-	$nav = html_nav_bar('data_queries.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Data Queries'), 'page', 'main');
+	$nav = html_nav_bar('data_queries.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Data Queries'), 'page', 'main');
 
 	form_start('data_queries.php', 'chk');
 

@@ -5415,6 +5415,16 @@ html[data-theme-color='dark'] .hostInfoHeader td {
 	color: var(--ll-muted);
 }
 
+/* graph template item groups keep the base theme's light grey and lavender
+   stripes, which carry this palette's light text and cyan links */
+html[data-theme-color='dark'] .graphItem {
+	background-color: rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme-color='dark'] .graphItemAlternate {
+	background-color: rgba(95, 208, 240, 0.08);
+}
+
 /* ---- sign-in pages: login, logout, password change, permission denied ----- */
 /* Core sizes 33% spacer columns with JS and pins the body height inline; the
  * card is centred with flex instead, so it holds on any window width. */

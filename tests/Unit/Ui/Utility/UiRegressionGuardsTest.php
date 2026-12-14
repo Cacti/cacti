@@ -107,7 +107,7 @@ test('a rejected data source profile keeps the current default and any x files f
 test('an ldap domain is validated before anything is saved', function () {
 	$domains = $GLOBALS['ui_regression_guards']['domains'];
 
-	expect(end($domains['bad_port']))->toBe('stopped:validation error for port')
+	expect(end($domains['bad_port']))->toBe('raise_message:3')
 		->and($domains['bad_port'])->not->toContain('sql_save:user_domains')
 		->and($domains['good_port'])->toContain('sql_save:user_domains')
 		->and($domains['good_port'])->toContain('sql_save:user_domains_ldap');

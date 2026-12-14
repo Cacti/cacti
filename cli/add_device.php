@@ -325,7 +325,6 @@ if (cacti_sizeof($parms)) {
 	/* process the various lists into validation arrays */
 	$host_templates = getHostTemplates();
 	$hosts          = getHostsByDescription();
-	$addresses      = getAddresses();
 
 	/* process templates */
 	if (!isset($host_templates[$template_id])) {
@@ -335,7 +334,6 @@ if (cacti_sizeof($parms)) {
 
 	/* process host description */
 	if (isset($hosts[$description])) {
-		db_execute_prepared("UPDATE host SET hostname = ? WHERE deleted = '' AND id = ?", array($ip, $hosts[$description]));
 		print "This host already exists in the database ($description) device-id: (" . $hosts[$description] . ")\n";
 		exit(1);
 	}
@@ -355,10 +353,15 @@ if (cacti_sizeof($parms)) {
 		exit(1);
 	}
 
-	/* process ip */
-	if (isset($addresses[$ip])) {
-		$id    = $addresses[$ip];
-		$phost = db_fetch_row_prepared('SELECT * FROM host WHERE id = ?', array($id));
+	/* process ip, comparing against every device that already uses it */
+	$phosts = db_fetch_assoc_prepared('SELECT *
+		FROM host
+		WHERE hostname = ?
+		ORDER BY id',
+		array($ip));
+
+	foreach ($phosts as $phost) {
+		$id    = $phost['id'];
 		$fail  = false;
 
 		if ($phost['snmp_version'] < '3' && $snmp_ver < '3') {
@@ -378,7 +381,7 @@ if (cacti_sizeof($parms)) {
 			// assuming a proxy
 		} elseif ($phost['snmp_version'] == '3' && $snmp_ver == '3') {
 			$changed = 0;
-			$changed += ($phost['snmp_username'] != $username ? 1:0);
+			$changed += ($phost['snmp_username'] != $snmp_username ? 1:0);
 			$changed += ($phost['snmp_context'] != $snmp_context ? 1:0);
 			$changed += ($phost['snmp_engine_id'] != $snmp_engine_id ? 1:0);
 			$changed += ($phost['snmp_auth_protocol'] != $snmp_auth_protocol ? 1:0);
@@ -399,18 +402,19 @@ if (cacti_sizeof($parms)) {
 		}
 
 		if ($fail) {
-			db_execute_prepared("UPDATE host SET description = ? WHERE deleted = '' AND id = ?", array($description, $addresses[$ip]));
-			print "ERROR: This IP already exists in the database ($ip) device-id: (" . $addresses[$ip] . ")\n";
+			print "ERROR: This IP already exists in the database ($ip) device-id: ($id)\n";
 			exit(1);
 		}
 	}
 
-	if (!is_numeric($site_id) || $site_id < 0) {
+	if (!is_numeric($site_id) || $site_id < 0 ||
+		($site_id > 0 && !db_fetch_cell_prepared('SELECT id FROM sites WHERE id = ?', array($site_id)))) {
 		print "ERROR: You have specified an invalid site id!\n";
 		exit(1);
 	}
 
-	if (!is_numeric($poller_id) || $poller_id < 0) {
+	if (!is_numeric($poller_id) || $poller_id < 0 ||
+		($poller_id > 0 && !db_fetch_cell_prepared('SELECT id FROM poller WHERE id = ?', array($poller_id)))) {
 		print "ERROR: You have specified an invalid poller id!\n";
 		exit(1);
 	}
@@ -493,7 +497,7 @@ function display_version() {
 function display_help() {
 	display_version();
 
-	print "\nusage: add_device.php --description=[description] --ip=[IP] --template=[ID] [--notes=\"[]\"] [--disable]\n";
+	print "\nusage: add_device.php --description=[description] --ip=[IP] [--template=[ID]] [--location=[S]] [--notes=\"[]\"] [--disable]\n";
 	print "    [--poller=[id]] [--site=[id] [--external-id=[S]] [--proxy] [--threads=[1]\n";
 	print "    [--avail=[ping]] --ping_method=[icmp] --ping_port=[N/A, 1-65534] --ping_timeout=[N] --ping_retries=[2]\n";
 	print "    [--version=[0|1|2|3]] [--community=] [--port=161] [--timeout=500]\n";

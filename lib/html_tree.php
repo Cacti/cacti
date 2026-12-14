@@ -1004,6 +1004,7 @@ function html_validate_tree_vars() {
 			),
 		'rfilter' => array(
 			'filter' => FILTER_VALIDATE_IS_REGEX,
+			'rlike' => true,
 			'pageset' => true,
 			'default' => '',
 			),
@@ -1078,9 +1079,13 @@ function grow_right_pane_tree($tree_id, $leaf_id, $host_group_data) {
 		$leaf_names[] = $leaf['title'];
 	}
 
-	if (($leaf_type == 'site' || $leaf_type == 'host') && $leaf['parent'] != 0) {
-		$parent     = $leaf['parent'];
-		$leaf_names = array();
+	/* name the branches above the leaf from the root down; a device or site names itself below */
+	if (cacti_sizeof($leaf) && $leaf['parent'] != 0) {
+		$parent = $leaf['parent'];
+
+		if ($leaf_type == 'site' || $leaf_type == 'host') {
+			$leaf_names = array();
+		}
 
 		while ($parent != 0) {
 			$pleaf = db_fetch_row_prepared('SELECT * FROM graph_tree_items
@@ -1088,8 +1093,8 @@ function grow_right_pane_tree($tree_id, $leaf_id, $host_group_data) {
 				array($parent));
 
 			if (cacti_sizeof($pleaf)) {
-				$leaf_names[] = $pleaf['title'];
-				$parent      = $pleaf['parent'];
+				array_unshift($leaf_names, $pleaf['title']);
+				$parent = $pleaf['parent'];
 			} else {
 				break;
 			}
@@ -1108,14 +1113,15 @@ function grow_right_pane_tree($tree_id, $leaf_id, $host_group_data) {
 			array($leaf['site_id']));
 	}
 
-	if (isset_request_var('host_id') && get_request_var('host_id') > 0 && $host_name == '') {
+	/* the tree root shows no device or site, whatever the last one viewed was */
+	if (!empty($leaf_id) && isset_request_var('host_id') && get_request_var('host_id') > 0 && $host_name == '') {
 		$host_name = db_fetch_cell_prepared('SELECT description
 			FROM host
 			WHERE id = ?',
 			array(get_request_var('host_id')));
 	}
 
-	if (isset_request_var('site_id') && get_request_var('site_id') > 0 && $site_name == '') {
+	if (!empty($leaf_id) && isset_request_var('site_id') && get_request_var('site_id') > 0 && $site_name == '') {
 		$site_name = db_fetch_cell_prepared('SELECT name
 			FROM sites
 			WHERE id = ?',

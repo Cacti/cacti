@@ -701,7 +701,7 @@ case 'preview':
 
 	$graphs     = get_allowed_graphs($sql_where, $order, $limit, $total_graphs);
 
-	$nav = html_nav_bar('graph_view.php', MAX_DISPLAY_PAGES, get_request_var('page'), get_request_var('graphs'), $total_graphs, get_request_var('columns'), __('Graphs'), 'page', 'main');
+	$nav = html_nav_bar('graph_view.php', MAX_DISPLAY_PAGES, $current_page, $graphs_per_page_limit, $total_graphs, get_request_var('columns'), __('Graphs'), 'page', 'main');
 
 	print $nav;
 
@@ -751,6 +751,7 @@ case 'list':
 		),
 		'rfilter' => array(
 			'filter' => FILTER_VALIDATE_IS_REGEX,
+			'rlike' => true,
 			'pageset' => true,
 			'default' => '',
 		),
@@ -1149,10 +1150,10 @@ case 'list':
 		strURL = 'graph_view.php?action=list&header=false&page=1';
 		strURL += '&site_id=' + $('#site_id').val();
 		strURL += '&host_id=' + $('#host_id').val();
-		strURL += '&location=' + $('#location').val();
+		strURL += '&location=' + encodeURIComponent($('#location').val());
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&graph_template_id=' + $('#graph_template_id').val();
-		strURL += '&rfilter=' + base64_encode($('#rfilter').val());
+		strURL += '&rfilter=' + encodeURIComponent(base64_encode($('#rfilter').val()));
 		strURL += url_graph('');
 		loadPageNoHeader(strURL);
 	}
@@ -1179,7 +1180,7 @@ case 'list':
 		$('#chk').find('select, input').each(function() {
 			switch($(this).attr('id')) {
 				case 'rfilter':
-					strURL += '&' + $(this).attr('id') + '=' + base64_encode($(this).val());
+					strURL += '&' + $(this).attr('id') + '=' + encodeURIComponent(base64_encode($(this).val()));
 					break;
 				case 'graph_template_id':
 				case 'host_id':

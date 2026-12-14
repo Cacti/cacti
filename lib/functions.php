@@ -1766,10 +1766,11 @@ function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') {
  * @param mixed &$page_nr (int) the page we want to show rows for.
  * @param mixed &$total_rows (int) the total number of rows in the logfile.
  * @param mixed $matches (bool) match or does not match the filter.
+ * @param string $exclude A Log Viewer Exclusion Regex; matching lines are left out and not counted.
  *
  * @return array Array.
  */
-function tail_file($file_name, $number_of_lines, $message_type = -1, $filter = '', &$page_nr = 1, &$total_rows = 0, $matches = true) {
+function tail_file($file_name, $number_of_lines, $message_type = -1, $filter = '', &$page_nr = 1, &$total_rows = 0, $matches = true, $exclude = '') {
 	if (!file_exists($file_name)) {
 		touch($file_name);
 		return array();
@@ -1789,10 +1790,15 @@ function tail_file($file_name, $number_of_lines, $message_type = -1, $filter = '
 
 	$fp = fopen($file_name, 'r');
 
+	$page_nr         = max(1, (int) $page_nr);
+	$number_of_lines = max(1, (int) $number_of_lines);
+	$exclude         = $exclude != '' ? clog_exclude_pattern($exclude) : false;
+
 	/* Count all lines in the logfile */
 	$total_rows = 0;
 	while (($line = fgets($fp)) !== false) {
-		if (determine_display_log_entry($message_type, $line, $filter, $matches, $host_descriptions)) {
+		if (determine_display_log_entry($message_type, $line, $filter, $matches, $host_descriptions) &&
+			($exclude === false || !preg_match($exclude, $line))) {
 			++$total_rows;
 		}
 	}
@@ -1821,7 +1827,7 @@ function tail_file($file_name, $number_of_lines, $message_type = -1, $filter = '
 	while (($line = fgets($fp)) !== false) {
 		$display = determine_display_log_entry($message_type, $line, $filter, $matches, $host_descriptions);
 
-		if ($display === false) {
+		if ($display === false || ($exclude !== false && preg_match($exclude, $line))) {
 			continue;
 		}
 		if ($i < $start) {
@@ -2005,6 +2011,28 @@ function clog_search_matches($filter, $line, $include) {
 	}
 
 	return stripos($line, $filter) !== false;
+}
+
+/**
+ * Compiles the Log Viewer Exclusion Regex.  A value that is already a complete
+ * pattern with its own delimiters, such as '/AUTH/i' or '(Admin|Login)', is used
+ * as it is, any other value is the body of the pattern.  Also used as the filter
+ * of the setting.
+ *
+ * @param string $regex The Exclusion Regex.
+ *
+ * @return string|false The pattern to pass to preg_match(), or false when it is not valid.
+ */
+function clog_exclude_pattern($regex) {
+	$regex = (string) $regex;
+
+	foreach (array($regex, "\x01" . $regex . "\x01") as $pattern) {
+		if ($regex !== '' && @preg_match($pattern, '') !== false) {
+			return $pattern;
+		}
+	}
+
+	return false;
 }
 
 /**
@@ -6679,6 +6707,44 @@ function parse_email_details($emails, $max_records = 0, $details = array()) {
 }
 
 /**
+ * Returns the filter keys settings.php checks a setting's value with before it saves it,
+ * for example settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)).
+ *
+ * @param int $filter The filter_var() filter.
+ * @param mixed $options The filter options, or the callback of FILTER_CALLBACK.
+ *
+ * @return array The 'filter' and 'options' keys of the setting.
+ */
+function settings_filter($filter, $options = array()) {
+	return array('filter' => $filter, 'options' => array('options' => $options));
+}
+
+/**
+ * Checks a comma separated list of Email addresses the way the mailer reads it:
+ * each entry is an address, an address written as 'Name <address>', or a bare
+ * local mailbox name for Sendmail.  Used as the filter of the Email settings.
+ *
+ * @param string $value The list to check.
+ *
+ * @return string|false The list when every entry is valid, otherwise false.
+ */
+function validate_email_list($value) {
+	foreach (explode(',', (string) $value) as $email) {
+		$email = trim($email);
+
+		if (preg_match('/<([^<>]*)>$/', $email, $match)) {
+			$email = trim($match[1]);
+		}
+
+		if (filter_var($email, FILTER_VALIDATE_EMAIL) === false && !preg_match('/^[A-Za-z0-9._-]+$/', $email)) {
+			return false;
+		}
+	}
+
+	return $value;
+}
+
+/**
  * Handles the split emaildetail. Used as part of Cacti's lib functionality.
  *
  * @param mixed $email The email.
@@ -8299,17 +8365,21 @@ function date_time_format() {
 		GDC_DOT    => '.'
 	);
 
-	/* setup date format */
+	/* setup date format, using the setting defaults when nothing has been saved yet */
 	$date_fmt        = read_config_option('default_date_format');
 	$dateCharSetting = read_config_option('default_datechar');
 
-	if ($dateCharSetting === null || !isset($datechar[$dateCharSetting])) {
-		$dateCharSetting = GDC_SLASH;
+	if ($date_fmt === null || $date_fmt === '') {
+		$date_fmt = GD_Y_MO_D;
+	}
+
+	if ($dateCharSetting === null || $dateCharSetting === '' || !isset($datechar[$dateCharSetting])) {
+		$dateCharSetting = GDC_HYPHEN;
 	}
 
 	$datecharacter = $datechar[$dateCharSetting];
 
-	switch ($date_fmt) {
+	switch ((int) $date_fmt) {
 		case GD_MO_D_Y:
 			return 'm' . $datecharacter . 'd' . $datecharacter . 'Y H:i:s';
 		case GD_MN_D_Y:

@@ -60,15 +60,26 @@ function form_save() {
     /* ==================================================== */
 
 	if (isset_request_var('save_component_export')) {
-		if (!isset($export_types[get_nfilter_request_var('export_type')])) {
+		$export_type = get_nfilter_request_var('export_type');
+
+		if (!isset($export_types[$export_type])) {
 			raise_message('export_type', __('The selected Export Type is not valid.'), MESSAGE_LEVEL_ERROR);
 			header('Location: templates_export.php');
 
 			return;
 		}
 
+		$item_name = db_fetch_cell_prepared(str_replace('|id|', '?', $export_types[$export_type]['title_sql']), array(get_nfilter_request_var('export_item_id')));
+
+		if ($item_name === false || $item_name === null) {
+			raise_message('export_item', __('The selected %s does not exist.', $export_types[$export_type]['name']), MESSAGE_LEVEL_ERROR);
+			cacti_redirect('templates_export.php');
+
+			return;
+		}
+
 		$export_errors = 0;
-		$xml_data = get_item_xml(get_nfilter_request_var('export_type'), get_nfilter_request_var('export_item_id'), (((isset_request_var('include_deps') ? get_nfilter_request_var('include_deps') : '') == '') ? false : true));
+		$xml_data = get_item_xml($export_type, get_nfilter_request_var('export_item_id'), (((isset_request_var('include_deps') ? get_nfilter_request_var('include_deps') : '') == '') ? false : true));
 
 		if (get_nfilter_request_var('output_format') == '1') {
 			top_header();
@@ -85,7 +96,7 @@ function form_save() {
 				header('Location: templates_export.php');
 			} else {
 				header('Content-type: application/xml');
-				header('Content-Disposition: attachment; filename=cacti_' . get_nfilter_request_var('export_type') . '_' . strtolower(clean_up_file_name(db_fetch_cell_prepared(str_replace('|id|', '?', $export_types[get_nfilter_request_var('export_type')]['title_sql']), array(get_nfilter_request_var('export_item_id'))))) . '.xml');
+				header('Content-Disposition: attachment; filename=cacti_' . $export_type . '_' . strtolower(clean_up_file_name($item_name)) . '.xml');
 				print $xml_data;
 			}
 		}
@@ -136,7 +147,7 @@ function export() {
 
 	$form_template_export2 = array(
 		'export_item_id' => array(
-			'friendly_name' => __('Device Template to Export'),
+			'friendly_name' => __('%s to Export', $export_types[get_nfilter_request_var('export_type')]['name']),
 			'description' => __('Choose the Template to export to XML.'),
 			'method' => 'drop_sql',
 			'value' => '0',

@@ -143,7 +143,7 @@ $escCases = array(
 	array('plugins.php', 'This permanently removes all of its entries'),
 	array('settings.php', 'Changing Permission Model will alter'),
 	array('settings.php', 'After you change the Graph Permission Model'),
-	array('settings.php', 'Poller Interval must be less than Cron Interval'),
+	array('settings.php', 'The Cron Interval must not be less than the Poller Interval.'),
 	array('settings.php', 'Send a Test Email'),
 	array('user_admin.php', 'Password Too Short'),
 	array('user_admin.php', 'Password Validation Passes'),

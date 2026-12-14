@@ -9,13 +9,29 @@
         <testsuite name="RrdCapabilities">
             <file>Unit/DataCollection/DataQuery/WindowsQueryPathTest.php</file>
             <file>integration/AggregateCreationIntegrationTest.php</file>
+            <file>integration/CliToolsHardeningTest.php</file>
             <file>Unit/Ui/Aggregate/AggregatePtileTypeTest.php</file>
             <file>Unit/Core/ScriptQueryPathTest.php</file>
             <file>Unit/Core/Php85CompatibilityTest.php</file>
             <file>Unit/Core/ManagementSaveTest.php</file>
             <file>Unit/Core/StreamDeviceSupportTest.php</file>
             <file>Unit/Ui/PostActionLinksTest.php</file>
+            <file>Unit/Core/PushOutHostChangeLogTest.php</file>
+            <file>Unit/Scripts/DeviceStatsUptimeTest.php</file>
+            <file>Unit/Ui/Utility/TimespanCustomDatesTest.php</file>
+            <file>Unit/Core/DateTimeFormatTest.php</file>
+            <file>Unit/Core/AutomationSnmpCredentialsTest.php</file>
+            <file>Unit/Ui/Utility/RequestFilterNormalizeTest.php</file>
+            <file>Unit/Ui/Utility/LogViewerPagesTest.php</file>
+            <file>Unit/Security/InputValidation/SettingsTabSaveTest.php</file>
+            <file>Unit/Ui/Utility/UtilityListSearchTest.php</file>
+            <file>Unit/Ui/Utility/ExternalLinkSaveTest.php</file>
+            <file>Unit/Core/Rrd/RrdCreateItemsTest.php</file>
+            <file>Unit/Core/DataQueryFieldLengthTest.php</file>
             <file>Unit/Ui/Utility/UiRegressionGuardsTest.php</file>
+            <file>Unit/Ui/Utility/ListPageRegressionsTest.php</file>
+            <file>Unit/Ui/Utility/TemplateFormValidationTest.php</file>
+            <file>Unit/Ui/Utility/FormValidationGuardsTest.php</file>
             <file>Unit/Core/Rrd/RrdGraphItemColorTest.php</file>
             <file>Unit/Core/Rrd/RrdAreaGradientTest.php</file>
             <file>Unit/Core/Rrd/RrdGradientNamesTest.php</file>
@@ -69,6 +85,13 @@
             <file>Unit/TreeStructureIntegrityTest.php</file>
             <file>Unit/Database/BindSqlValuesStatementTest.php</file>
             <file>Unit/Core/Ipv6HelpersTest.php</file>
+            <file>Unit/Core/Import/PackageImportPageTest.php</file>
+            <file>Unit/Core/Import/TemplateImportPageTest.php</file>
+            <file>Unit/Core/Export/TemplateExportTest.php</file>
+            <file>Unit/Security/Auth/UserSaveValidationTest.php</file>
+            <file>Unit/Security/Auth/ReservedAccountSettingsTest.php</file>
+            <file>Unit/Security/Auth/LocalLoginProcessTest.php</file>
+            <file>Unit/Security/Auth/ChangePasswordOrderTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>
