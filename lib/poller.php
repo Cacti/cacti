@@ -2821,6 +2821,50 @@ function replicate_out_settings() : array {
 }
 
 /**
+ * Upgrade the Audit tables a Remote Data Collector keeps in its own database
+ * while its version is still older than 1.3.0.  Its events and ingestion
+ * state are not replicated, so the main server's upgrade does not reach them,
+ * and the full sync that brings the collector to 1.3.0 adopts them first.
+ *
+ * @param mixed $rcnn_id          The collector's database connection.
+ * @param int   $remote_poller_id The collector.
+ *
+ * @return bool False when they could not be upgraded, so the collector keeps its version.
+ */
+function replicate_out_audit_schema(mixed $rcnn_id, int $remote_poller_id) : bool {
+	$version = db_fetch_cell('SELECT cacti FROM version', '', false, $rcnn_id);
+
+	if ($version === false || $version === null) {
+		cacti_log('ERROR: Unable to read the version of Remote Data Collector ' . $remote_poller_id . '.  It was not synchronized.', false, 'REPLICATE');
+
+		return false;
+	}
+
+	if (!cacti_version_compare((string) $version, '1.3.0', '<')) {
+		return true;
+	}
+
+	// The schema probes ask each collector in turn, rather than answer from another's tables
+	if (!defined('IN_CACTI_INSTALL') && !defined('IN_PLUGIN_INSTALL')) {
+		define('IN_PLUGIN_INSTALL', 1);
+	}
+
+	require_once(CACTI_PATH_INSTALL . '/functions.php');
+	require_once(CACTI_PATH_INSTALL . '/upgrades/1_3_0.php');
+
+	// The installer's progress marks have no place in a synchronization
+	ob_start();
+	$adopted = upgrade_audit_collector_1_3_0($rcnn_id);
+	ob_end_clean();
+
+	if (!$adopted) {
+		cacti_log('ERROR: Unable to upgrade the Audit Log tables of Remote Data Collector ' . $remote_poller_id . '.  Its version was left for the next Full Sync.', false, 'REPLICATE');
+	}
+
+	return $adopted;
+}
+
+/**
  * replicate_out - this function sends table changes from the resource
  * cache to the remote database.  This happens as a result of a full
  * sync within Cacti.
@@ -2836,6 +2880,11 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 	if ($rcnn_id === false) {
 		replicate_log('Failed to connect to Poller ' . $remote_poller_id . ' Database');
 
+		return false;
+	}
+
+	// A collector's own Audit tables are upgraded before its version moves on
+	if ($class == 'all' && !replicate_out_audit_schema($rcnn_id, $remote_poller_id)) {
 		return false;
 	}
 

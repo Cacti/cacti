@@ -28,6 +28,12 @@
 require_once dirname(__DIR__) . '/Helpers/CactiStubs.php';
 require_once dirname(__DIR__, 2) . '/install/functions.php';
 require_once dirname(__DIR__, 2) . '/install/upgrades/1_3_0.php';
+require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
+
+// The full sync's Audit step, without the rest of lib/poller.php
+if (!function_exists('replicate_out_audit_schema')) {
+	cacti_fixture_source_function(dirname(__DIR__, 2) . '/lib/poller.php', 'replicate_out_audit_schema', '');
+}
 
 const AUDIT_ADOPTION_TABLES = ['audit_log', 'audit_syslog_delivery', 'audit_user_log_state', 'user_log'];
 
@@ -370,5 +376,78 @@ test('a Remote Data Collector whose legacy foreign key can not be looked up is n
 		AuditAdoptionFailingPDO::$fail = '';
 
 		$this->admin->exec("DROP DATABASE IF EXISTS `$collector`");
+	}
+});
+
+/**
+ * A collector database built from cacti.sql, at the given version, holding
+ * the plugin's event table.
+ */
+function audit_adoption_collector(object $test, string $version) : PDO {
+	$name = $test->database . '_collector';
+
+	$test->admin->exec("DROP DATABASE IF EXISTS `$name`");
+	$test->admin->exec("CREATE DATABASE `$name` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+
+	$local = audit_adoption_pdo($name);
+	$local->exec((string) file_get_contents(dirname(__DIR__, 2) . '/cacti.sql'));
+	$local->exec('DROP TABLE audit_syslog_delivery, audit_log');
+	$local->exec("CREATE TABLE plugin_audit_log (
+		id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		page varchar(40) DEFAULT NULL,
+		user_id int(10) unsigned DEFAULT NULL,
+		action varchar(20) DEFAULT NULL,
+		ip_address varchar(40) DEFAULT NULL,
+		user_agent varchar(256) DEFAULT NULL,
+		event_time timestamp DEFAULT CURRENT_TIMESTAMP,
+		post longblob,
+		outcome varchar(20) NOT NULL DEFAULT 'unknown',
+		PRIMARY KEY (id)
+	) ENGINE=InnoDB COMMENT='Audit Log for all GUI activities'");
+	$local->exec("INSERT INTO plugin_audit_log (page, outcome) VALUES ('cmd.php', 'request_completed')");
+	$local->prepare('UPDATE version SET cacti = ?')->execute([$version]);
+
+	return $local;
+}
+
+test('a full sync upgrades the Audit tables of a collector older than 1.3.0, and only of such a collector', function (string $version, bool $adopted) {
+	$server = audit_adoption_server();
+	$local  = audit_adoption_collector($this, $version);
+
+	try {
+		$connection = db_connect_real($server['host'], $server['user'], $server['pass'], $this->database . '_collector', 'mysql', $server['port'], 1);
+
+		expect(replicate_out_audit_schema($connection, 2))->toBeTrue()
+			->and($local->query("SHOW TABLES LIKE 'plugin_audit_log'")->fetchAll())->toHaveCount($adopted ? 0 : 1);
+
+		if ($adopted) {
+			expect($local->query('SELECT page, request_status FROM audit_log')->fetchAll(PDO::FETCH_ASSOC))->toBe([['page' => 'cmd.php', 'request_status' => 'completed']]);
+		}
+	} finally {
+		$this->admin->exec('DROP DATABASE IF EXISTS `' . $this->database . '_collector`');
+	}
+})->with([
+	'1.2 collector'       => ['1.2.30', true],
+	'1.3.0 collector'     => ['1.3.0', false],
+]);
+
+test('a full sync leaves the version of a collector whose Audit tables it can not upgrade, or whose version it can not read', function () {
+	$server = audit_adoption_server();
+	$local  = audit_adoption_collector($this, '1.2.30');
+
+	try {
+		// Two events share a uuid, so the unique index on it can not be added
+		$local->exec("ALTER TABLE plugin_audit_log ADD COLUMN event_uuid char(36) DEFAULT NULL");
+		$local->exec("INSERT INTO plugin_audit_log (page, event_uuid) VALUES ('host.php', 'same'), ('tree.php', 'same')");
+
+		$connection = db_connect_real($server['host'], $server['user'], $server['pass'], $this->database . '_collector', 'mysql', $server['port'], 1);
+
+		expect(replicate_out_audit_schema($connection, 2))->toBeFalse();
+
+		$local->exec('DROP TABLE version');
+
+		expect(replicate_out_audit_schema($connection, 2))->toBeFalse();
+	} finally {
+		$this->admin->exec('DROP DATABASE IF EXISTS `' . $this->database . '_collector`');
 	}
 });

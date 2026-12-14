@@ -165,6 +165,30 @@ foreach ([true => '', false => 'Unable to upgrade the Audit Log tables of this R
 	check($GLOBALS['fixture_calls'] === ['collector:local'] && $GLOBALS['fixture_failure'] === $expected, 'The installer did not upgrade the collector Audit tables before its version');
 }
 
+// A full sync upgrades a collector's own Audit tables before it replicates anything, and stops when it can not
+function replicate_out_audit_schema(mixed $rcnn_id, int $remote_poller_id) : bool {
+	$GLOBALS['fixture_calls'][] = 'sync:' . $rcnn_id . ':' . $remote_poller_id;
+
+	return $GLOBALS['fixture_adopted'];
+}
+
+$file = $root . '/lib/poller.php';
+$from = line_of($file, "// A collector's own Audit tables are upgraded before its version moves on");
+
+foreach ([true, false] as $adopted) {
+	$GLOBALS['fixture_calls']     = [];
+	$GLOBALS['fixture_adopted']   = $adopted;
+	$GLOBALS['fixture_continued'] = false;
+
+	cacti_fixture_map_fragment($file, $from, $from + 3, '$class = "all"; $rcnn_id = "remote"; $remote_poller_id = 2;', [$from + 3 => "}\n\$GLOBALS['fixture_continued'] = true;\n"]);
+	check($GLOBALS['fixture_calls'] === ['sync:remote:2'] && $GLOBALS['fixture_continued'] === $adopted, 'A full sync went on past Audit tables it could not upgrade');
+}
+
+// Outside the installer, the sync's schema probes stop answering from their cache
+$from = line_of($file, "if (!defined('IN_CACTI_INSTALL') && !defined('IN_PLUGIN_INSTALL')) {");
+cacti_fixture_map_fragment($file, $from, $from + 2, '');
+check(defined('IN_PLUGIN_INSTALL'), 'A full sync left the schema probes answering from their cache');
+
 // include/auth.php records a denial and lets a plugin draw its own page, which ends the request
 $GLOBALS['fixture_calls'] = [];
 $file                     = $root . '/include/auth.php';
