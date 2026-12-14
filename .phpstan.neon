@@ -20,6 +20,8 @@ parameters:
            - rector.php
         analyseAndScan:
            - tests/*
+           # Deptrac's copy of the PHP stubs; scanning it overrides PHPStan's own signatures.
+           - include/vendor/jetbrains/phpstorm-stubs/*
     bootstrapFiles:
         - .phpstan-bootstrap.php
         - include/vendor/autoload.php

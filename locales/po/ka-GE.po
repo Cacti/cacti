@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: Cacti 1.3.0.-1\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
 "POT-Creation-Date: 2024-12-11 09:12-0500\n"
-"PO-Revision-Date: 2026-12-14 09:20+0000\n"
+"PO-Revision-Date: 2026-12-14 10:43+0000\n"
 "Last-Translator: Ekaterine papava <papava.e@gtu.ge>\n"
 "Language-Team: Georgian <https://translate.cacti.net/projects/cacti/core/ka/>"
 "\n"
@@ -5778,7 +5778,7 @@ msgstr ""
 
 #: graph_view.php:1132 lib/html.php:3119
 msgid "Ok"
-msgstr "კარგი"
+msgstr "OK"
 
 #: graph_xport.php:122 graph_xport.php:161 include/global_form.php:1955
 #: include/global_form.php:2223 lib/html.php:2167 links.php:377
@@ -6602,7 +6602,7 @@ msgstr ""
 #: host.php:897 lib/functions.php:4786 tree.php:1724 tree.php:1798
 #: tree.php:1906 user_admin.php:29 user_group_admin.php:31
 msgid "Copy"
-msgstr "ასლი"
+msgstr "კოპირება"
 
 #: host.php:898
 msgid "Hide"

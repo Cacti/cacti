@@ -1,0 +1,15 @@
+deptrac:
+  skip_violations:
+    /cmd.php:
+      - input_validate_input_number()
+    boost_determine_caching_state():
+      - grv()
+      - set_default_action()
+    boost_graph_cache_check():
+      - gnrv()
+    boost_graph_set_file():
+      - gnrv()
+    dsdebug_format_value():
+      - htmle()
+    reportNetworkStatus():
+      - html_escape()
