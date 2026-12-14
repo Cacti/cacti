@@ -636,6 +636,12 @@ function logrotate_rotatenow() : void {
 
 	$cleaned += logrotate_file_clean($name, $log, $date, $days);
 
+	$directory = $GLOBALS['config']['log_json_dir'] ?? '';
+
+	if (is_string($directory) && $directory !== '' && class_exists(\Cacti\Logging\Dispatcher::class)) {
+		\Cacti\Logging\Dispatcher::rotate($directory, $logs['Cacti'], $date, (int) $days);
+	}
+
 	// record the start time
 	$poller_end = microtime(true);
 	$string     = sprintf('LOGMAINT STATS: Time:%4.4f, Rotated:%d, Removed:%d, Days Retained:%d',

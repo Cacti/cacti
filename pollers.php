@@ -890,7 +890,7 @@ function poller_edit() : void {
 
 	$form_buttons = [];
 
-	if ($poller['id'] > 1) {
+	if (isset($poller['id']) && $poller['id'] > 1) {
 		$form_buttons[] = [
 			'id'     => 'delete',
 			'value'  => __esc('Delete'),
