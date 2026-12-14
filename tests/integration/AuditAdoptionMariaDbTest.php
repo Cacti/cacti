@@ -70,6 +70,19 @@ function audit_adoption_schema(PDO $pdo) : array {
 	return $schema;
 }
 
+/**
+ * A connection on which one statement fails on execute, as a lost or refused
+ * query would.
+ */
+class AuditAdoptionFailingPDO extends PDO {
+	public static string $fail = '';
+
+	public function prepare(string $query, array $options = []): PDOStatement|false {
+		// MariaDB prepares this, then refuses it with an out of range error
+		return parent::prepare(self::$fail !== '' && str_contains($query, self::$fail) ? 'SELECT ABS(-9223372036854775808)' : $query, $options);
+	}
+}
+
 function audit_adoption_upgrade() : void {
 	ob_start();
 	upgrade_audit_1_3_0();
@@ -330,6 +343,32 @@ test('a Remote Data Collector whose Audit schema can not be finished is not repo
 		expect($adopted)->toBeFalse()
 			->and((int) $local->query('SELECT COUNT(*) FROM audit_log')->fetchColumn())->toBe(2);
 	} finally {
+		$this->admin->exec("DROP DATABASE IF EXISTS `$collector`");
+	}
+});
+
+test('a Remote Data Collector whose legacy foreign key can not be looked up is not reported upgraded', function () {
+	$server    = audit_adoption_server();
+	$collector = $this->database . '_collector';
+
+	$this->admin->exec("DROP DATABASE IF EXISTS `$collector`");
+	$this->admin->exec("CREATE DATABASE `$collector` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+
+	try {
+		audit_adoption_pdo($collector)->exec((string) file_get_contents(dirname(__DIR__, 2) . '/cacti.sql'));
+
+		AuditAdoptionFailingPDO::$fail = 'information_schema.TABLE_CONSTRAINTS';
+
+		$connection = new AuditAdoptionFailingPDO("mysql:host={$server['host']};port={$server['port']};dbname=$collector;charset=utf8mb4", $server['user'], $server['pass']);
+
+		ob_start();
+		$adopted = upgrade_audit_collector_1_3_0($connection);
+		ob_end_clean();
+
+		expect($adopted)->toBeFalse();
+	} finally {
+		AuditAdoptionFailingPDO::$fail = '';
+
 		$this->admin->exec("DROP DATABASE IF EXISTS `$collector`");
 	}
 });

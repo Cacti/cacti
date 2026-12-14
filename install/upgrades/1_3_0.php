@@ -2024,15 +2024,21 @@ function upgrade_audit_schema_1_3_0() : void {
 	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Durable deduplication state for user_log ingestion'");
 
 	// audit_id is deliberately not a foreign key, so the state outlives purged audit_log rows
-	$foreign_key = db_fetch_cell_prepared('SELECT COUNT(*)
+	$foreign_key = db_install_fetch_cell('SELECT COUNT(*)
 		FROM information_schema.TABLE_CONSTRAINTS
 		WHERE CONSTRAINT_SCHEMA = DATABASE()
 		AND TABLE_NAME = ?
 		AND CONSTRAINT_NAME = ?
 		AND CONSTRAINT_TYPE = ?',
-		['audit_user_log_state', 'fk_audit_user_log_state_event', 'FOREIGN KEY']);
+		['audit_user_log_state', 'fk_audit_user_log_state_event', 'FOREIGN KEY'], false);
 
-	if ($foreign_key > 0) {
+	// A foreign key left in place would refuse the markers ingestion claims
+	// with, so a lookup that failed is an upgrade error the next attempt redoes
+	if ($foreign_key['status'] !== DB_STATUS_SUCCESS) {
+		return;
+	}
+
+	if ($foreign_key['data'] > 0) {
 		db_install_execute('ALTER TABLE audit_user_log_state DROP FOREIGN KEY fk_audit_user_log_state_event');
 	}
 
