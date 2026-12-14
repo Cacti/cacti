@@ -98,6 +98,8 @@ function boostScheduleTestLoadFunction($root) {
 		'boost_failure_table_exists_uncached',
 		'boost_acquire_disabled_drain_lock',
 		'boost_release_disabled_drain_lock',
+		'boost_acquire_archive_lifecycle_lock',
+		'boost_release_archive_lifecycle_lock',
 		'db_fetch_cell',
 	), array(
 		'boostScheduleTestTimeToRun',
@@ -108,6 +110,8 @@ function boostScheduleTestLoadFunction($root) {
 		'boostScheduleTestRows',
 		'boostScheduleTestArchives',
 		'boostScheduleTestFailureTable',
+		'boostScheduleTestAcquireLock',
+		'boostScheduleTestReleaseLock',
 		'boostScheduleTestAcquireLock',
 		'boostScheduleTestReleaseLock',
 		'boostScheduleTestFetchCell',

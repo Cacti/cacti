@@ -21,13 +21,13 @@ require $root . '/tests/Helpers/SourceSlice.php';
 $config = ['poller_id' => 1, 'connection' => 'online', 'library_path' => __DIR__ . '/BoostDisableDrain', 'base_path' => $root, 'cacti_server_os' => 'unix'];
 $state  = [];
 
-function boost_drain_reset(array $settings, int $rows, array $execute = [], bool $queued = false, bool $lock = true) {
-	$GLOBALS['state'] = ['settings' => $settings, 'rows' => $rows, 'row_checks' => 0, 'execute' => $execute, 'sql' => [], 'launched' => [], 'queued' => $queued, 'logs' => [], 'lock' => $lock, 'events' => []];
+function boost_drain_reset(array $settings, int $rows, array $execute = [], bool $queued = false, array $busy = []) {
+	$GLOBALS['state'] = ['settings' => $settings, 'rows' => $rows, 'row_checks' => 0, 'execute' => $execute, 'sql' => [], 'launched' => [], 'queued' => $queued, 'logs' => [], 'busy' => $busy, 'events' => []];
 }
 function db_fetch_cell_prepared($sql, $params = [], $col_name = '', $log = true, $db_conn = false) {
-	$GLOBALS['state']['events'][] = str_contains($sql, 'RELEASE_LOCK') ? 'release' : 'lock';
+	$GLOBALS['state']['events'][] = (str_contains($sql, 'RELEASE_LOCK') ? 'release:' : 'lock:') . $params[0];
 
-	return str_contains($sql, 'GET_LOCK') ? (int) $GLOBALS['state']['lock'] : 1;
+	return str_contains($sql, 'GET_LOCK') && in_array($params[0], $GLOBALS['state']['busy'], true) ? 0 : 1;
 }
 function boost_failure_table_exists_uncached() {
 	return true;
@@ -78,7 +78,7 @@ function exec_background($command, $args, $redirect = '') {
 
 cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_sizeof', '');
 
-foreach (['boost_poller_on_demand', 'boost_acquire_disabled_drain_lock', 'boost_release_disabled_drain_lock', 'boost_failure_queue_pending', 'boost_flush_output_batch', 'boost_poller_bottom'] as $function) {
+foreach (['boost_poller_on_demand', 'boost_acquire_disabled_drain_lock', 'boost_release_disabled_drain_lock', 'boost_acquire_archive_lifecycle_lock', 'boost_release_archive_lifecycle_lock', 'boost_failure_queue_pending', 'boost_flush_output_batch', 'boost_poller_bottom'] as $function) {
 	cacti_fixture_source_function($root . '/lib/boost.php', $function, '');
 }
 
@@ -99,13 +99,18 @@ boost_drain_reset(['boost_rrd_update_enable' => '', 'boost_rrd_update_system_ena
 $verdict['drained'] = ['direct' => boost_poller_on_demand($results), 'sql' => $GLOBALS['state']['sql'], 'events' => $GLOBALS['state']['events']];
 
 // Boost holds the drain lock while it decides on the flag: keep the samples for the next pass.
-boost_drain_reset(['boost_rrd_update_enable' => '', 'boost_rrd_update_system_enable' => 'on'], 1453, [], false, false);
+boost_drain_reset(['boost_rrd_update_enable' => '', 'boost_rrd_update_system_enable' => 'on'], 1453, [], false, ['boost.disabled.drain']);
 $results = $samples;
 $verdict['lock_busy'] = ['direct' => boost_poller_on_demand($results), 'acknowledged' => count($results), 'events' => $GLOBALS['state']['events']];
 
 // Boost has been off for a while: no buffer lookup at all.
 boost_drain_reset(['boost_rrd_update_enable' => '', 'boost_rrd_update_system_enable' => ''], 1453);
 $verdict['off'] = ['direct' => boost_poller_on_demand($results), 'row_checks' => $GLOBALS['state']['row_checks']];
+
+// A Boost run is rotating or draining an archive while the live table looks empty: keep buffering.
+boost_drain_reset(['boost_rrd_update_enable' => '', 'boost_rrd_update_system_enable' => 'on'], 0, [], false, ['boost.archive.lifecycle']);
+$results = $samples;
+$verdict['rotating'] = ['direct' => boost_poller_on_demand($results), 'events' => $GLOBALS['state']['events']];
 
 // Only queued retries remain, even ones not yet due: keep buffering.
 boost_drain_reset(['boost_rrd_update_enable' => '', 'boost_rrd_update_system_enable' => 'on'], 0, [], true);

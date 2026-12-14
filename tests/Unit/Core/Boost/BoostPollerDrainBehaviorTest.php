@@ -97,6 +97,16 @@ function boost_release_disabled_drain_lock($lock_name) {
 	$GLOBALS['boost_poller_drain']['locks'][] = 'release:' . var_export($lock_name, true);
 }
 
+function boost_acquire_archive_lifecycle_lock($timeout = 0) {
+	$GLOBALS['boost_poller_drain']['locks'][] = 'acquire_lifecycle';
+
+	return $GLOBALS['boost_poller_drain']['lifecycle_lock'] ? 'boost.archive.lifecycle' : false;
+}
+
+function boost_release_archive_lifecycle_lock($lock_name) {
+	$GLOBALS['boost_poller_drain']['locks'][] = 'release_lifecycle:' . var_export($lock_name, true);
+}
+
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
@@ -120,6 +130,7 @@ function boostPollerDrainReset() {
 		'total_rows'    => 0,
 		'row_limits'    => array(),
 		'drain_lock'    => true,
+		'lifecycle_lock' => true,
 		'locks'         => array(),
 	);
 }
@@ -294,7 +305,7 @@ test('a disabled Boost clears its flag only under the drain lock and keeps it wh
 
 	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeFalse()
 		->and($GLOBALS['boost_poller_drain']['settings']['boost_rrd_update_system_enable'])->toBe('')
-		->and($GLOBALS['boost_poller_drain']['locks'])->toBe(array('acquire', "release:'boost.disabled.drain'"));
+		->and($GLOBALS['boost_poller_drain']['locks'])->toBe(array('acquire', 'acquire_lifecycle', "release_lifecycle:'boost.archive.lifecycle'", "release:'boost.disabled.drain'"));
 
 	boostPollerDrainReset();
 	$GLOBALS['boost_poller_drain']['settings'] = array(
@@ -318,4 +329,17 @@ test('a disabled Boost clears its flag only under the drain lock and keeps it wh
 	boost_time_to_run(false, 2000, 1900, 0);
 
 	expect($GLOBALS['boost_poller_drain']['locks'])->toBe(array());
+});
+
+test('a disabled Boost keeps its flag while a rotation holds the archive lifecycle lock', function () {
+	$GLOBALS['boost_poller_drain']['settings'] = array(
+		'boost_rrd_update_enable'        => '',
+		'boost_rrd_update_system_enable' => 'on',
+	);
+	$GLOBALS['boost_poller_drain']['plain_cells']    = array(1);
+	$GLOBALS['boost_poller_drain']['lifecycle_lock'] = false;
+
+	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeFalse()
+		->and($GLOBALS['boost_poller_drain']['settings']['boost_rrd_update_system_enable'])->toBe('on')
+		->and($GLOBALS['boost_poller_drain']['locks'])->toBe(array('acquire', 'acquire_lifecycle', 'release_lifecycle:false', "release:'boost.disabled.drain'"));
 });

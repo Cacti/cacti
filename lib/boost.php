@@ -1327,10 +1327,23 @@ function boost_poller_on_demand(&$results) {
 			return false;
 		}
 
-		if (boost_get_total_rows(1) == 0 && !boost_failure_queue_pending()) {
-			boost_release_disabled_drain_lock($lock_name);
+		/**
+		 * The archive lifecycle lock keeps Boost from rotating the live table between the table
+		 * lookup and the row count.  Taken after the drain lock, the order poller_boost.php uses.
+		 * When a Boost run holds it, an archive is being written, so keep buffering.
+		 */
+		$lifecycle_lock = boost_acquire_archive_lifecycle_lock(0);
 
-			return true;
+		if ($lifecycle_lock !== false) {
+			$drained = (boost_get_total_rows(1) == 0 && !boost_failure_queue_pending());
+
+			boost_release_archive_lifecycle_lock($lifecycle_lock);
+
+			if ($drained) {
+				boost_release_disabled_drain_lock($lock_name);
+
+				return true;
+			}
 		}
 
 		$value_tuples = array();

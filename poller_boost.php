@@ -1143,6 +1143,9 @@ function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_t
 		$draining  = ($pollers <= 1 && read_config_option('boost_rrd_update_system_enable') == 'on');
 		$lock_name = $draining ? boost_acquire_disabled_drain_lock() : false;
 
+		/* no rotation may run between the table lookup and the row count, or an archive looks empty */
+		$lifecycle_lock = $lock_name !== false ? boost_acquire_archive_lifecycle_lock(0) : false;
+
 		/* we are force to run until boost is finished */
 		$rows            = boost_get_total_rows(1);
 		$queued_failures = boost_failure_table_exists_uncached() ?
@@ -1154,11 +1157,12 @@ function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_t
 			boost_debug('Someone attempted to disable boost through there are multiple Data Collectors Defined!');
 
 			set_config_option('boost_rrd_update_system_enable', 'on');
-		} elseif ($lock_name !== false && $rows == 0 && !$queued_failures) {
+		} elseif ($lifecycle_lock !== false && $rows == 0 && !$queued_failures) {
 			/* turn off the system level updates once every buffered and queued sample is written */
 			set_config_option('boost_rrd_update_system_enable', '');
 		}
 
+		boost_release_archive_lifecycle_lock($lifecycle_lock);
 		boost_release_disabled_drain_lock($lock_name);
 
 		if ($rows > 0 || $due_failures) {
