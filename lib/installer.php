@@ -957,15 +957,22 @@ class Installer implements JsonSerializable {
 	 * @return void Errors: will add an error at STEP_BINARY_LOCATIONS if invalid version was detected.
 	 */
 	private function setRRDVersion($param_rrdver = '', $prefix = '') {
-		global $config;
+		global $config, $rrdtool_versions;
 		if (isset($param_rrdver) && strlen($param_rrdver)) {
 			$rrdver = $this->sanitizeRRDVersion($param_rrdver,'');
 			if (empty($rrdver)) {
 				$this->addError(Installer::STEP_BINARY_LOCATIONS, 'RRDVersion', 'setRRDVersion()', __('Failed to set specified %sRRDTool version: %s', $prefix, $param_rrdver));
 			} else {
-				$this->paths['rrdtool_version']['default'] = $param_rrdver;
-				set_install_config_option('install_rrdtool_version', $param_rrdver);
-				set_install_config_option('rrdtool_version', $param_rrdver);
+				/* the setting is chosen from a list, so store the entry the version matches */
+				$supported = is_array($rrdtool_versions) ? get_supported_rrdtool_version($rrdver, $rrdtool_versions) : false;
+
+				if ($supported !== false) {
+					$rrdver = $supported;
+				}
+
+				$this->paths['rrdtool_version']['default'] = $rrdver;
+				set_install_config_option('install_rrdtool_version', $rrdver);
+				set_install_config_option('rrdtool_version', $rrdver);
 			}
 		}
 	}

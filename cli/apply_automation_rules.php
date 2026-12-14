@@ -34,6 +34,7 @@ require_once($config['base_path'] . '/lib/data_query.php');
 require_once($config['base_path'] . '/lib/functions.php');
 require_once($config['base_path'] . '/lib/poller.php');
 require_once($config['base_path'] . '/lib/reports.php');
+require_once($config['base_path'] . '/lib/snmp.php');
 require_once($config['base_path'] . '/lib/template.php');
 require_once($config['base_path'] . '/lib/utility.php');
 

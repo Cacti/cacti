@@ -25,6 +25,7 @@
 
 require(__DIR__ . '/../include/cli_check.php');
 require_once($config['base_path'] . '/lib/api_automation_tools.php');
+require_once($config['base_path'] . '/lib/snmp.php');
 
 /* switch to main database for cli's */
 if ($config['poller_id'] > 1) {

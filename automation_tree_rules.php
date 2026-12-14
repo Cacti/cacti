@@ -314,7 +314,7 @@ function automation_tree_rules_form_actions() {
 			<td class='textArea'>
 				<p>" . __('Click \'Continue\' to duplicate the following Rule(s). You can optionally change the title format for the new Rules.') . "</p>
 				<div class='itemlist'><ul>$automation_tree_rules_list</ul></div>
-				<p>" . __('Title Format') . '<br>'; form_text_box('name_format', '<' . __('rule_name') . '> (1)', '', '255', '30', 'text'); print "</p>
+				<p>" . __('Title Format') . '<br>'; form_text_box('name_format', '<rule_name> (1)', '', '255', '30', 'text'); print "</p>
 			</td>
 		</tr>\n";
 	} elseif (get_nfilter_request_var('drp_action') == AUTOMATION_ACTION_TREE_ENABLE) { /* enable */
@@ -683,6 +683,11 @@ function automation_tree_rules_edit() {
 	} else {
 		/* display first part of rule only and request user to proceed */
 		$form_array = $fields_automation_tree_rules_edit1;
+	}
+
+	/* a rule whose tree was deleted shows no tree instead of the first one */
+	if (!empty($rule['tree_id']) && !db_fetch_cell_prepared('SELECT id FROM graph_tree WHERE id = ?', array($rule['tree_id']))) {
+		$form_array['tree_id']['none_value'] = __('None');
 	}
 
 	draw_edit_form(array(

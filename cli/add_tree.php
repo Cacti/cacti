@@ -177,6 +177,11 @@ if (cacti_sizeof($parms)) {
 			exit(1);
 		}
 
+		if (!db_fetch_cell_prepared('SELECT id FROM graph_tree WHERE id = ?', array($treeId))) {
+			print "ERROR: No such tree-id ($treeId) exists. Try --list-trees\n";
+			exit(1);
+		}
+
 		displayTreeNodes($treeId, $nodeType, $parentNode, $quietMode);
 		exit(0);
 	}
@@ -256,14 +261,17 @@ if (cacti_sizeof($parms)) {
 			display_help();
 			exit(1);
 		} elseif ($parentNode > 0 ) {
-			$parentNodeExists = db_fetch_cell_prepared('SELECT id
+			$parentNodeRow = db_fetch_row_prepared('SELECT id, local_graph_id, host_id
 				FROM graph_tree_items
 				WHERE graph_tree_id = ?
 				AND id = ?',
 				array($treeId, $parentNode));
 
-			if (empty($parentNodeExists)) {
+			if (!cacti_sizeof($parentNodeRow)) {
 				print "ERROR: parent-node $parentNode does not exist\n";
+				exit(1);
+			} elseif ($parentNodeRow['local_graph_id'] > 0 || $parentNodeRow['host_id'] > 0) {
+				print "ERROR: parent-node $parentNode is a Graph or Device node and can not have children\n";
 				exit(1);
 			}
 		}

@@ -190,6 +190,34 @@ function update_poller_cache_from_query($host_id, $data_query_id, $local_data_id
 }
 
 /**
+ * Returns the data source item that receives the value of a single output data input. The item
+ * the poller already writes to keeps the mapping, as it is the one in the RRDfile; otherwise a
+ * graphed item wins, then the oldest item.
+ * Used as part of Cacti's lib functionality.
+ *
+ * @param int $local_data_id The id of the data source.
+ *
+ * @return int|false The data_template_rrd id, or false when the data source has no items.
+ */
+function get_single_output_data_source_item_id($local_data_id) {
+	return db_fetch_cell_prepared('SELECT ' . SQL_NO_CACHE . ' dtr.id
+		FROM data_template_rrd AS dtr
+		WHERE dtr.local_data_id = ?
+		ORDER BY EXISTS (
+			SELECT 1
+			FROM poller_item AS pi
+			WHERE pi.local_data_id = dtr.local_data_id
+			AND pi.rrd_name = dtr.data_source_name
+		) DESC, EXISTS (
+			SELECT 1
+			FROM graph_templates_item AS gti
+			WHERE gti.task_item_id = dtr.id
+		) DESC, dtr.id
+		LIMIT 1',
+		array($local_data_id));
+}
+
+/**
  * Rebuilds the poller cache entries for a single data source. Used as part of Cacti's lib
  * functionality.
  *
@@ -304,10 +332,7 @@ function update_poller_cache($data_source, $commit = false) {
 				}
 
 				if ($num_output_fields == 1) {
-					$data_template_rrd_id = db_fetch_cell_prepared('SELECT ' . SQL_NO_CACHE . ' id
-						FROM data_template_rrd
-						WHERE local_data_id = ?',
-						array($data_source['id']));
+					$data_template_rrd_id = get_single_output_data_source_item_id($data_source['id']);
 
 					$data_source_item_name = get_data_source_item_name($data_template_rrd_id);
 				} else {
@@ -388,10 +413,7 @@ function update_poller_cache($data_source, $commit = false) {
 					$host_fields = $data_template_fields;
 				}
 
-				$data_template_rrd_id = db_fetch_cell_prepared('SELECT ' . SQL_NO_CACHE . ' id
-					FROM data_template_rrd
-					WHERE local_data_id = ?',
-					array($data_source['id']));
+				$data_template_rrd_id = get_single_output_data_source_item_id($data_source['id']);
 
 				$poller_items[] = api_poller_cache_item_add($data_source['host_id'], $host_fields, $data_source['id'], $data_input['rrd_step'], 0, get_data_source_item_name($data_template_rrd_id), 1, (isset($host_fields['snmp_oid']) ? $host_fields['snmp_oid'] : ''));
 			} elseif ($data_input['type_id'] == DATA_INPUT_TYPE_SNMP_QUERY) {

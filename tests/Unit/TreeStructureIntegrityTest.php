@@ -32,7 +32,7 @@ TreeSqliteFixture::install(__NAMESPACE__);
 
 $root = dirname(__DIR__, 2);
 
-foreach (['api_tree_move_node', 'api_tree_move_allowed', 'api_tree_parse_node_data', 'api_tree_renumber_siblings', 'api_tree_sort_moved_subtree', 'api_tree_sort_branch', 'api_tree_sort_rows', 'api_tree_sort_inheriting_children', 'api_tree_get_branch_ordering', 'api_tree_delete_node_content'] as $function) {
+foreach (['api_tree_move_node', 'api_tree_move_allowed', 'api_tree_parse_node_data', 'api_tree_renumber_siblings', 'api_tree_sort_moved_subtree', 'api_tree_sort_branch', 'api_tree_sort_rows', 'api_tree_sort_inheriting_children', 'api_tree_get_branch_ordering', 'api_tree_delete_node_content', 'api_tree_rename_node'] as $function) {
 	cacti_fixture_source_function($root . '/lib/api_tree.php', $function, __NAMESPACE__);
 }
 
@@ -118,6 +118,66 @@ test('an invalid move is refused before any write', function (string $node, stri
 	'under itself'                  => ['tbranch:2', 'tbranch:2'],
 	'under an item of another tree' => ['tbranch:2', 'tbranch:10'],
 	'an item of another tree'       => ['tbranch:10', 'tbranch:4'],
+]);
+
+test('a move within the same branch lands at the index jstree reports', function (int $id, int $position, array $expected) {
+	// a manually ordered root of D1, B2, A3 and C4, with a gap before C4
+	TreeSqliteFixture::$pdo->exec('DELETE FROM graph_tree_items WHERE graph_tree_id = 1');
+	TreeSqliteFixture::items([
+		['id' => 11, 'parent' => 0, 'position' => 1, 'graph_tree_id' => 1, 'title' => 'D1'],
+		['id' => 12, 'parent' => 0, 'position' => 2, 'graph_tree_id' => 1, 'title' => 'B2'],
+		['id' => 13, 'parent' => 0, 'position' => 3, 'graph_tree_id' => 1, 'title' => 'A3'],
+		['id' => 14, 'parent' => 0, 'position' => 5, 'graph_tree_id' => 1, 'title' => 'C4'],
+	]);
+
+	api_tree_move_node(1, 'tbranch:' . $id, '#', $position);
+
+	expect(TreeSqliteFixture::childTitles(0))->toBe($expected)
+		->and(TreeSqliteFixture::childTitles(0, 2))->toBe(['E']);
+})->with([
+	'down by one'      => [11, 1, ['B2', 'D1', 'A3', 'C4']],
+	'down by two'      => [11, 2, ['B2', 'A3', 'D1', 'C4']],
+	'to the end'       => [11, 3, ['B2', 'A3', 'C4', 'D1']],
+	'up past a gap'    => [14, 1, ['D1', 'C4', 'B2', 'A3']],
+	'to the top'       => [13, 0, ['A3', 'D1', 'B2', 'C4']],
+]);
+
+test('renaming a branch re-sorts a sorted level and keeps a manual one', function (int $sort_type, array $expected) {
+	TreeSqliteFixture::$pdo->exec('UPDATE graph_tree SET sort_type = ' . $sort_type . ' WHERE id = 1');
+
+	ob_start();
+	api_tree_rename_node(1, 'tbranch:1', 'Z');
+	$reply = json_decode(ob_get_clean(), true);
+
+	expect($reply['result'])->toBe('true')
+		->and(TreeSqliteFixture::childTitles(0))->toBe($expected);
+})->with([
+	'alphabetic' => [TREE_ORDERING_ALPHABETIC, ['D', 'Z']],
+	'manual'     => [TREE_ORDERING_NONE, ['Z', 'D']],
+]);
+
+test('renaming a branch keeps a manually ordered mix of devices and branches in place', function (int $parent) {
+	// a manual tree root, or a manual branch D(4) under it
+	TreeSqliteFixture::$pdo->exec('UPDATE graph_tree_items SET sort_children_type = ' . TREE_ORDERING_NONE . ' WHERE id = 4');
+	TreeSqliteFixture::$pdo->exec("INSERT INTO host (id, description) VALUES (5, 'a device'), (6, 'b device')");
+	TreeSqliteFixture::items([
+		['id' => 40, 'parent' => $parent, 'position' => 11, 'graph_tree_id' => 1, 'host_id' => 5],
+		['id' => 41, 'parent' => $parent, 'position' => 12, 'graph_tree_id' => 1, 'title' => 'b1'],
+		['id' => 42, 'parent' => $parent, 'position' => 13, 'graph_tree_id' => 1, 'host_id' => 6],
+		['id' => 43, 'parent' => $parent, 'position' => 14, 'graph_tree_id' => 1, 'title' => 'b2'],
+	]);
+
+	$order = fn () => TreeSqliteFixture::$pdo->query("SELECT id FROM graph_tree_items WHERE parent = $parent AND graph_tree_id = 1 ORDER BY position, id")->fetchAll(\PDO::FETCH_COLUMN);
+	$before = $order();
+
+	ob_start();
+	api_tree_rename_node(1, 'tbranch:41', 'b9');
+	ob_end_clean();
+
+	expect($order())->toBe($before);
+})->with([
+	'manual tree root'   => [0],
+	'manual branch'      => [4],
 ]);
 
 test('a valid move still reparents the branch', function () {

@@ -124,7 +124,7 @@ foreach($parms as $parameter) {
 	default:
 		print 'ERROR: Invalid Parameter ' . $parameter . PHP_EOL . PHP_EOL;
 		display_help();
-		exit;
+		exit(1);
 	}
 }
 

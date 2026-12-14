@@ -42,6 +42,31 @@ function cacti_user_is_guest_account(mixed $user_id, mixed $guest_account_id) : 
 }
 
 /**
+ * Checks a Full Name or Email Address that users enter on their own profile, by the rules User
+ * Management applies to the same fields, so the account can still be saved there.
+ *
+ * @param string $name  The user_auth column, full_name or email_address.
+ * @param mixed  $value The value entered.
+ *
+ * @return bool True when the value may be stored.
+ */
+function cacti_user_account_value_valid(string $name, mixed $value) : bool {
+	if (!is_string($value) || preg_match('/[\x00-\x1F\x7F]/', $value) === 1) {
+		return false;
+	}
+
+	if ($name === 'full_name') {
+		return mb_strlen($value) <= 100;
+	}
+
+	if ($name === 'email_address') {
+		return $value === '' || (strlen($value) <= 128 && filter_var($value, FILTER_VALIDATE_EMAIL) !== false);
+	}
+
+	return false;
+}
+
+/**
  * Finds the $settings_user field definition of a user setting, so that a stored value can be
  * checked with cacti_validate_user_setting_value().
  *
