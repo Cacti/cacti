@@ -87,6 +87,9 @@ namespace {
 	$GLOBALS['database_sessions'] = ['helpers-fixture:0:helpers-fixture' => $connection];
 	$connection->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
 	$connection->exec('CREATE TABLE cdef (id INTEGER PRIMARY KEY)');
+	// The OpenID provider looks accounts up by the issuer and subject they are linked to.
+	$connection->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, realm INTEGER)');
+	$connection->exec('CREATE TABLE user_auth_identity (provider_id INTEGER, issuer TEXT, subject TEXT, user_id INTEGER)');
 	$connection->exec('CREATE TABLE cdef_items (id INTEGER PRIMARY KEY, cdef_id INTEGER, sequence INTEGER, type INTEGER, value TEXT)');
 
 	// A nested CDEF expands its inner definition through the item query.
@@ -239,13 +242,29 @@ namespace {
 		'https://idp.example.test/token'    => ['success' => true, 'body' => json_encode(['id_token' => 'fixture.id.token', 'access_token' => 'fixture-access']), 'error' => ''],
 		'https://idp.example.test/userinfo' => ['success' => true, 'body' => json_encode(['sub' => 'subject-1', 'preferred_username' => 'userinfo-user']), 'error' => ''],
 	];
-	$GLOBALS['helpers_claims'] = ['sub' => 'subject-1'];
+	$GLOBALS['helpers_claims'] = ['iss' => 'https://idp.example.test', 'sub' => 'subject-1'];
 	$login                     = helpers_oidc_login('', $endpoints, $tokens);
 	helpers_expect([$login->success, $login->username], [true, 'userinfo-user'], 'Matching UserInfo claims are merged');
 	helpers_expect(in_array(['POST', 'https://idp.example.test/token'], $GLOBALS['helpers_http_calls'], true), true, 'The code is exchanged at the token endpoint');
-	$GLOBALS['helpers_claims'] = ['sub' => 'subject-2'];
+	$GLOBALS['helpers_claims'] = ['iss' => 'https://idp.example.test', 'sub' => 'subject-2'];
 	$login                     = helpers_oidc_login('', $endpoints, $tokens);
 	helpers_expect([$login->success, $login->username], [true, 'subject-2'], 'UserInfo for another subject is ignored');
+
+	// An account is found by the issuer and subject it is linked to, whatever
+	// username the claims name; the provider's realm is 1000 plus its id.
+	$connection->exec("INSERT INTO user_auth (id, username, realm) VALUES (1, 'linked-user', 1004), (2, 'local-user', 0)");
+	$connection->exec("INSERT INTO user_auth_identity (provider_id, issuer, subject, user_id) VALUES (4, 'https://idp.example.test', 'subject-3', 1)");
+	$GLOBALS['helpers_claims'] = ['iss' => 'https://idp.example.test', 'sub' => 'subject-3', 'preferred_username' => 'renamed-at-idp'];
+	$login                     = helpers_oidc_login('', $endpoints, $tokens);
+	helpers_expect([$login->success, $login->username], [true, 'linked-user'], 'A linked account is signed in whatever the username claim says');
+
+	// A username claim naming an account linked to another subject is refused.
+	$GLOBALS['helpers_claims'] = ['iss' => 'https://idp.example.test', 'sub' => 'subject-4', 'preferred_username' => 'linked-user'];
+	helpers_expect(helpers_oidc_login('', $endpoints, $tokens)->success, false, 'An account linked to another subject is not taken over');
+
+	// An unlinked account that exists is not adopted unless the provider allows it.
+	$GLOBALS['helpers_claims'] = ['iss' => 'https://idp.example.test', 'sub' => 'subject-5', 'preferred_username' => 'local-user'];
+	helpers_expect(helpers_oidc_login('', $endpoints, $tokens)->success, true, 'A username outside the provider realm provisions a new account');
 
 	// A discovery document without its required endpoints is refused.
 	foreach (['authorization_endpoint', 'token_endpoint', 'jwks_uri'] as $missing) {
