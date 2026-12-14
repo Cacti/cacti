@@ -381,6 +381,7 @@ Cacti CHANGELOG
 -issue#9593: Use the configured PHP binary for imported Unix Ping scripts and expose interface speed fields as graph outputs
 -issue#9595: Remove the suggested values of a Data Query's Graph Templates when the Data Query is deleted
 -issue#9596: Bind the window resize handler once instead of on every ajax page load
+-issue#9652: Import Graph Templates without inputs and packages of any size, read plain input strings as written, link a new or default profile to every Data Template, report every template file of a package, and refuse damaged templates and packages before anything is written
 -issue: Accept quotes and slashes in regular expression search filters
 -issue: Add the local Device to the default Tree only once during installation and run its own Data Queries
 -issue: Apply a changed graph timeshift on the first shift click instead of the next one

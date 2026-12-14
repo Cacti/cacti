@@ -156,6 +156,11 @@ function graph_template_input_relationships_are_valid($input_id, $graph_template
  * @return bool True on success, false otherwise.
  */
 function graph_template_input_xml_preflight($xml_array) {
+	/* a Graph Template without inputs is exported with an empty element */
+	if (is_array($xml_array) && isset($xml_array['inputs']) && $xml_array['inputs'] === '') {
+		$xml_array['inputs'] = array();
+	}
+
 	if (!is_array($xml_array) || (isset($xml_array['inputs']) && !is_array($xml_array['inputs']))) {
 		return false;
 	}
