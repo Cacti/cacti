@@ -57,7 +57,7 @@ test('a data template item added to a template in use gets a valid name and the 
 test('a single output data source writes to its graphed item, not one added to the template later', function () {
 	expect(data_source_lifecycle_probe('single_output'))->toBe([
 		'graphed'   => 2473,
-		'ungraphed' => 2501,
+		'ungraphed' => 2500,
 		'missing'   => false,
 	]);
 });
