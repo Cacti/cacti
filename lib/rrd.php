@@ -951,6 +951,37 @@ function rrdtool_process_restart(object $process) : bool {
 	return true;
 }
 
+/**
+ * Find the status line that ends a complete RRDtool pipe reply.
+ *
+ * RRDtool's pipe mode ends every reply with one newline-terminated
+ * "OK u:... s:... r:..." line ("OK" alone on builds without getrusage, such
+ * as the MSVC Windows build) or one "ERROR: ..." line. Native Windows builds
+ * switch stdout to binary mode, so the line ends in LF there too; CRLF is
+ * still accepted. Until that terminating newline arrives the reply is
+ * partial: a read that stops after PRINT text such as "BOOK", or inside image
+ * bytes that happen to spell "OK", must not end the reply, or the real status
+ * is read as the next command's reply.
+ *
+ * OK may directly follow binary image data, which has no newline before it,
+ * so it is only rejected when PRINT text could precede it: a printable ASCII
+ * character, a tab, or a complete UTF-8 character. A PNG ends in its fixed
+ * IEND checksum, whose last byte 0x82 does not complete a UTF-8 character.
+ * ERROR is printed in place of any output, so it must start a line.
+ *
+ * @param string $stdout Reply bytes read so far
+ *
+ * @return array{0: string, 1: int}|null The status text and its byte offset,
+ *                                       or null while the reply is incomplete
+ */
+function rrdtool_reply_status(string $stdout) : ?array {
+	if (!preg_match('/(?:(?<![\t\x20-\x7E])(?<![\xC2-\xDF][\x80-\xBF])(?<![\xE0-\xEF][\x80-\xBF]{2})(?<![\xF0-\xF4][\x80-\xBF]{3})OK(?: u:[\x20-\x7E]*)?|(?:\A|(?<=\n))ERROR:[^\r\n]*)(?=\r?\n\z)/', $stdout, $matches, PREG_OFFSET_CAPTURE)) {
+		return null;
+	}
+
+	return [$matches[0][0], $matches[0][1]];
+}
+
 function rrdtool_process_command(object $process, string $command_line, float $timeout = 60.0) : array {
 	$result = ['success' => false, 'output' => '', 'error' => 'RRDtool process is unavailable.'];
 
@@ -1034,9 +1065,11 @@ function rrdtool_process_command(object $process, string $command_line, float $t
 			return $result;
 		}
 
-		if (preg_match('/(OK(?: u:[^\r\n]*)?|ERROR:[^\r\n]*)\r?\n?$/', $stdout, $matches, PREG_OFFSET_CAPTURE)) {
-			$status = $matches[1][0];
-			$stdout = substr($stdout, 0, $matches[0][1]);
+		$reply_end = rrdtool_reply_status($stdout);
+
+		if ($reply_end !== null) {
+			$status = $reply_end[0];
+			$stdout = substr($stdout, 0, $reply_end[1]);
 
 			break;
 		}
@@ -1799,16 +1832,10 @@ function rrdtool_function_update(array $update_cache_array, mixed $rrdtool_pipe 
 					$rrd_update_values .= $value;
 				}
 
-				if (cacti_version_compare(get_rrdtool_version(), '1.5', '>=')) {
-					$update_options = '--skip-past-updates';
-				} else {
-					$update_options = '';
-				}
-
-				$update_result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " $update_options --template $rrd_update_template $rrd_update_values", true, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'POLLER');
+				$update_result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " --skip-past-updates --template $rrd_update_template $rrd_update_values", true, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'POLLER');
 
 				if ($update_result === false && rrdtool_add_missing_ds((int) $rrd_fields['local_data_id'], (string) $rrd_path, $rrd_update_template, 'POLLER')) {
-					$update_result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " $update_options --template $rrd_update_template $rrd_update_values", true, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'POLLER');
+					$update_result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " --skip-past-updates --template $rrd_update_template $rrd_update_values", true, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'POLLER');
 				}
 
 				if ($update_result !== false) {
@@ -2065,12 +2092,6 @@ function rrdtool_add_missing_ds(int $local_data_id, string $rrd_path, string $te
 	$missing = array_values(array_diff($candidates, $file_ds));
 
 	if (!cacti_sizeof($missing)) {
-		return false;
-	}
-
-	if (cacti_version_compare(get_rrdtool_version(), '1.5', '<')) {
-		cacti_log("WARNING: Unable to add missing Data Source(s) '" . implode("', '", $missing) . "' to RRDfile '$rrd_path' for Local Data ID $local_data_id.  Adding a Data Source requires RRDtool 1.5 or later.", false, $logopt);
-
 		return false;
 	}
 
@@ -2575,34 +2596,26 @@ function rrd_function_process_graph_options(int $graph_start, int $graph_end, ar
 
 				break;
 			case 'legend_position':
-				if (cacti_version_compare($version, '1.4', '>=')) {
-					if (!empty($value)) {
-						$graph_opts .= '--legend-position ' . cacti_escapeshellarg($value) . RRD_NL;
-					}
+				if (!empty($value)) {
+					$graph_opts .= '--legend-position ' . cacti_escapeshellarg($value) . RRD_NL;
 				}
 
 				break;
 			case 'legend_direction':
-				if (cacti_version_compare($version, '1.4', '>=')) {
-					if (!empty($value)) {
-						$graph_opts .= '--legend-direction ' . cacti_escapeshellarg($value) . RRD_NL;
-					}
+				if (!empty($value)) {
+					$graph_opts .= '--legend-direction ' . cacti_escapeshellarg($value) . RRD_NL;
 				}
 
 				break;
 			case 'left_axis_formatter':
-				if (cacti_version_compare($version, '1.4', '>=')) {
-					if (!empty($value)) {
-						$graph_opts .= '--left-axis-formatter ' . cacti_escapeshellarg($value) . RRD_NL;
-					}
+				if (!empty($value)) {
+					$graph_opts .= '--left-axis-formatter ' . cacti_escapeshellarg($value) . RRD_NL;
 				}
 
 				break;
 			case 'right_axis_formatter':
-				if (cacti_version_compare($version, '1.4', '>=')) {
-					if (!empty($value)) {
-						$graph_opts .= '--right-axis-formatter ' . cacti_escapeshellarg($value) . RRD_NL;
-					}
+				if (!empty($value)) {
+					$graph_opts .= '--right-axis-formatter ' . cacti_escapeshellarg($value) . RRD_NL;
 				}
 
 				break;
@@ -4413,6 +4426,7 @@ function rrdtool_function_theme_font_options(array &$graph_data_array) : string 
 	$themefonts  = [];
 	$themecolors = 'rrdcolors';
 	$themeborder = 'rrdborder';
+	$theme_found = false;
 
 	if (isset($graph_data_array['graph_theme'])) {
 		$theme = cacti_validate_theme((string) $graph_data_array['graph_theme']);
@@ -4423,7 +4437,7 @@ function rrdtool_function_theme_font_options(array &$graph_data_array) : string 
 	$rrdtheme = CACTI_PATH_INCLUDE . '/themes/' . $theme . '/rrdtheme.php';
 
 	if (file_exists($rrdtheme) && is_readable($rrdtheme)) {
-		$rrdversion = get_rrdtool_version();
+		$theme_found = true;
 		include($rrdtheme);
 
 		if (isset($_COOKIE['CactiColorMode']) && in_array($_COOKIE['CactiColorMode'], ['dark', 'light', 'dark-dimmed'], true)) {
@@ -4442,7 +4456,7 @@ function rrdtool_function_theme_font_options(array &$graph_data_array) : string 
 			}
 		}
 
-		if (isset(${$themeborder}) && cacti_version_compare($rrdversion, '1.4', '>=')) {
+		if (isset(${$themeborder})) {
 			$graph_opts .= '--border ' . ${$themeborder} . RRD_NL; // @phpstan-ignore-line
 		}
 
@@ -4463,8 +4477,8 @@ function rrdtool_function_theme_font_options(array &$graph_data_array) : string 
 	// unit fonts
 	$graph_opts .= rrdtool_function_set_font('unit', '', $themefonts);
 
-	// watermark fonts
-	if (isset($rrdversion) && cacti_version_compare($rrdversion, '1.3', '>')) {
+	// watermark fonts, only when a theme was loaded
+	if ($theme_found) {
 		$graph_opts .= rrdtool_function_set_font('watermark', '', $themefonts);
 	}
 
