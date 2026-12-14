@@ -322,6 +322,13 @@ function form_actions() {
 						array(get_nfilter_request_var('template_user')));
 
 					for ($i=0;($i<cacti_count($selected_items));$i++) {
+						/* a batch copy replaces the realms, so it may lock the current or the primary administrator out */
+						if ($_SESSION['sess_user_id'] == $selected_items[$i] || read_config_option('admin_user') == $selected_items[$i]) {
+							raise_message('attempt current', __('You are not allowed to Batch Copy over the current login account or the Primary Admin account'), MESSAGE_LEVEL_ERROR);
+
+							continue;
+						}
+
 						$user = db_fetch_row_prepared('SELECT username, realm
 							FROM user_auth
 							WHERE id = ?',

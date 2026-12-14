@@ -206,3 +206,19 @@ test('locking a user, setting a new password or forcing a password change ends t
 		->and($revoked($edit + array('locked' => 'on'), array('locked' => 'on')))->toBe(array())
 		->and($revoked($edit + array('must_change_password' => 'on'), array('must_change_password' => 'on')))->toBe(array());
 });
+
+test('a batch copy does not overwrite the current login account or the primary admin account', function () {
+	$users = array(
+		array('id' => 1, 'username' => 'me', 'realm' => 0),
+		array('id' => 2, 'username' => 'primary', 'realm' => 0),
+		array('id' => 3, 'username' => 'taken', 'realm' => 0),
+		array('id' => 4, 'username' => 'template', 'realm' => 0),
+	);
+	$refused = 'You are not allowed to Batch Copy over the current login account or the Primary Admin account';
+
+	$result = user_save_probe(array('selected_items' => '3,1,2', 'drp_action' => '5', 'template_user' => '4'),
+		array('function' => 'form_actions', 'users' => $users, 'options' => array('admin_user' => '2')));
+
+	expect($result['copied'])->toBe('taken')
+		->and($result['messages'])->toBe(array($refused, $refused, 1));
+});
