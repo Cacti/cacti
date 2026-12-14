@@ -1072,6 +1072,12 @@ msgstr "有効"
 msgid "Disable"
 msgstr "無効"
 
+#: automation_graph_rules.php automation_tree_rules.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Rule Item no longer exists or does not belong to this Rule."
+msgstr "このグラフテンプレートの名前。"
+
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr ""
@@ -1810,6 +1816,10 @@ msgid "Clear Filtered"
 msgstr "クリアフィルター"
 
 #: automation_snmp.php
+msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
+msgstr ""
+
+#: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr "次のSNMPオプションを削除するには、[続行]をクリックします。"
 
@@ -2206,6 +2216,10 @@ msgid "Invalid CDEF"
 msgstr "無効"
 
 #: cdef.php
+msgid "The CDEF Item no longer exists or does not belong to this CDEF."
+msgstr ""
+
+#: cdef.php
 msgid "One or more CDEFs are in use and cannot be deleted."
 msgstr ""
 
@@ -2574,6 +2588,12 @@ msgid "No Color Templates Found"
 msgstr "カラーテンプレートが見つかりません"
 
 #: color_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Color Template Item no longer exists or does not belong to this Color Template."
+msgstr "このグラフテンプレートの名前。"
+
+#: color_templates_items.php
 msgid "Color Template or Item not found."
 msgstr "カラーテンプレートまたはアイテムが見つかりません。"
 
@@ -2937,6 +2957,12 @@ msgid "Input Whitelisting is in effect.  Changes in this Data Input Method requi
 msgstr ""
 
 #: data_input.php
+#, fuzzy
+#| msgid "The method used to gather information for this Data Input Method."
+msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
+msgstr "このデータ入力方式に関する情報を収集するために使用される方式。"
+
+#: data_input.php
 #, php-format
 msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr ""
@@ -3149,6 +3175,12 @@ msgid "The XML Path must be an existing file under the Cacti resource directory.
 msgstr ""
 
 #: data_queries.php
+#, fuzzy
+#| msgid "The number of Graphs Templates using this Data Query."
+msgid "The associated Graph Template no longer exists or does not belong to this Data Query."
+msgstr "このデータクエリを使用しているグラフテンプレートの数。"
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "次のデータクエリを削除するには、[続行]をクリックします。"
@@ -3171,6 +3203,12 @@ msgstr "名前の形式："
 msgid "Duplicate Data Query"
 msgid_plural "Duplicate Data Queries"
 msgstr[0] "データクエリを複製"
+
+#: data_queries.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
+msgstr "このグラフテンプレートの名前。"
 
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
@@ -3339,6 +3377,12 @@ msgstr ""
 #: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "このページからハートビートを変更しても、既存のデータソースのハートビートは変更されません。RRDtoolの「調整」機能を使用して、既存のRRDfilesハートビートに変更を加えるか、CLIユーティリティupdate_heartbeat.phpを実行して修正します。<br>"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The RRA no longer exists or does not belong to this Data Source Profile."
+msgstr "このグラフテンプレートの名前。"
 
 #: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile"
@@ -3563,6 +3607,12 @@ msgid "Reapply Suggested Names"
 msgstr "推奨名を再適用"
 
 #: data_sources.php
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Source Item no longer exists or does not belong to this Data Source."
+msgstr "このデータクエリに関連付けられたデータソースのデータを収集するために使用されるデータ入力メソッド。"
+
+#: data_sources.php
 msgid "Click 'Continue' to delete the following Data Source"
 msgid_plural "Click 'Continue' to delete following Data Sources"
 msgstr[0] "次のデータソースを削除するには、[続行]をクリックします"
@@ -3652,6 +3702,12 @@ msgstr "何も入力されていません"
 #: data_sources.php data_templates.php
 msgid "No Input Fields for the Selected Data Input Source"
 msgstr "選択したデータ入力ソースに入力フィールドがありません"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Data Source does not exist."
+msgid "The Data Source no longer exists."
+msgstr "データソースが存在しません。"
 
 #: data_sources.php
 msgid "The RRDfile could not be read, so no repairs were performed."
@@ -3861,6 +3917,12 @@ msgstr "アグリゲートがありません"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "プロファイルを変更(G)"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Data Source Item no longer exists or does not belong to this Data Template."
+msgstr "このグラフテンプレートの名前。"
 
 #: data_templates.php
 #, php-format
@@ -4204,6 +4266,10 @@ msgid "Quick Sync Graphs"
 msgstr "グラフの同期"
 
 #: graph_templates.php
+msgid "The Graph Template no longer exists or does not match this form."
+msgstr ""
+
+#: graph_templates.php
 #, php-format
 msgid "Sync of Graph Template '%s' Resulted in %s Repairs!"
 msgstr "グラフテンプレート '%s'の同期により%s修復されました！"
@@ -4341,6 +4407,12 @@ msgid "The Graph Item Input relationship is invalid."
 msgstr ""
 
 #: graph_templates_inputs.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item Input no longer exists or does not belong to this Graph Template."
+msgstr "このグラフテンプレートの名前。"
+
+#: graph_templates_inputs.php
 #, php-format
 msgid "Graph Item Inputs [edit graph: %s]"
 msgstr "グラフ項目入力[グラフの編集：%s]"
@@ -4369,6 +4441,12 @@ msgstr "最大:"
 #: graph_templates_items.php graphs_items.php
 msgid "Min:"
 msgstr "最小:"
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph Template."
+msgstr "このグラフテンプレートの名前。"
 
 #: graph_templates_items.php
 #, php-format
@@ -4578,6 +4656,12 @@ msgstr "作成したグラフ：%s"
 #: graphs.php lib/template.php
 msgid "ERROR: No Data Source associated. Check Template"
 msgstr "エラー：データソースが関連付けられていません。チェックテンプレート"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Data Source does not exist."
+msgid "The Graph no longer exists or does not match this form."
+msgstr "データソースが存在しません。"
 
 #: graphs.php
 msgid "A Graph Item Input contains an invalid field or value."
@@ -4801,6 +4885,12 @@ msgstr "このグラフの内部データベースID。自動化またはデバ�
 #: graphs.php
 msgid "Empty Graph"
 msgstr "空のグラフ"
+
+#: graphs_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph."
+msgstr "このグラフテンプレートの名前。"
 
 #: graphs_items.php
 msgid "Data Sources [No Device]"
@@ -20313,6 +20403,10 @@ msgid "Severity Level: %s"
 msgstr "深刻度レベル: %s"
 
 #: vdef.php
+msgid "The VDEF Item no longer exists or does not belong to this VDEF."
+msgstr ""
+
+#: vdef.php
 msgid "VDEF not found."
 msgstr "VDEF が見つかりません。"
 
@@ -20495,12 +20589,6 @@ msgstr "このデータソースがグラフで使用されなくなった場合
 #: gprint_presets.php
 msgid "One or more GPRINT Presets are in use and cannot be deleted."
 msgstr ""
-
-#: graph_templates_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
-msgid "The Graph Item does not belong to this Graph Template."
-msgstr "このグラフテンプレートの名前。"
 
 #: graph_templates_items.php graphs_items.php
 msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."
