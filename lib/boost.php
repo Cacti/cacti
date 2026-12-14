@@ -3352,6 +3352,8 @@ function boost_rrdtool_function_update($local_data_id, $rrd_path, $rrd_update_te
 		return 'ERROR: Invalid RRD path';
 	}
 
+	rrdtool_warn_outside_rra($rrd_path, 'BOOST');
+
 	// create the rrd if one does not already exist
 	if (read_config_option('storage_location')) {
 		$file_exists = rrdtool_execute_path_command('file_exists', $rrd_path, '', true, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, 'BOOST');
