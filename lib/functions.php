@@ -3123,7 +3123,9 @@ function substitute_script_path($template, $escaped_values) {
 	$hasField = false;
 
 	foreach ($escaped_values as $name => $value) {
-		if (preg_match('/^([\'"]).*\1$/sD', (string) $value) && strpos($template, '<' . $name . '>') !== false) {
+		$value = (string) $value;
+
+		if (strlen($value) >= 2 && ($value[0] === '"' || $value[0] === "'") && $value[-1] === $value[0] && strpos($template, '<' . $name . '>') !== false) {
 			$hasField = true;
 		}
 	}
@@ -3145,9 +3147,19 @@ function substitute_script_path($template, $escaped_values) {
 		'(?:\A|(?<=[ \t\r\n;|&()]))\#(?=.*\n)',
 	]) . ')~s';
 
-	// an unescaped $ at the end of the output would turn the quotes of a value
-	// placed after it into $'...' quoting, where a backslash escapes a quote
-	$dollar = '/(?<!\\\\)(?:\\\\\\\\)*\$\z/';
+	// An unescaped $ at the end of the output would turn the quotes of a value
+	// placed after it into $'...' quoting, where a backslash escapes a quote. The
+	// output already holds earlier values, so count its backslashes: a pattern can
+	// fail on a long value, and a failed match would read as no $.
+	$dollar = static function ($text) {
+		if (substr($text, -1) !== '$') {
+			return false;
+		}
+
+		$text = substr($text, 0, -1);
+
+		return (strlen($text) - strlen(rtrim($text, '\\'))) % 2 === 0;
+	};
 
 	$out = '';
 	$len = strlen($template);
@@ -3204,7 +3216,7 @@ function substitute_script_path($template, $escaped_values) {
 						$out = substr($out, 0, -1);
 					}
 
-					if (preg_match($dollar, $out)) {
+					if ($dollar($out)) {
 						return '';
 					}
 
@@ -3214,7 +3226,7 @@ function substitute_script_path($template, $escaped_values) {
 					// so the already-escaped value stands on its own
 					$out = substr($out, 0, -1);
 
-					if (preg_match($dollar, $out)) {
+					if ($dollar($out)) {
 						return '';
 					}
 

@@ -187,3 +187,23 @@ test('complete shell units beside a field remain usable', function (string $temp
 test('a template without a field keeps syntax that only matters beside one', function (string $template) {
 	expect(substitute_script_path($template, array('path' => '/opt/cacti')))->toBe(str_replace('<path>', '/opt/cacti', $template));
 })->with(['[[ -d <path> ]] && command', 'command <path> >&$name', "# note\n<path>/command"]);
+
+// A field can hold 64 KB of text. The checks on the text around a later field
+// must give the same answer behind such a value, whatever PCRE can still match.
+test('a long earlier value does not change how a template is judged', function (string $long) {
+	$values = ['long' => escapeshellarg($long), 'field' => escapeshellarg('device value')];
+
+	foreach (['command <long> $<field>', 'command <long> $"<field>"', 'command $<long>', '((<long>))', 'name[<long>]=1', 'command >&<long>'] as $template) {
+		expect(substitute_script_path($template, $values) === '')->toBeTrue($template);
+	}
+
+	foreach (['command <long> <field>', 'command <long> \\$<field>', 'command "<long>$" "<field>"'] as $template) {
+		expect(substitute_script_path($template, $values) === '')->toBeFalse($template);
+	}
+})->with([
+	'backslashes'     => [str_repeat('\\', 62000)],
+	'odd backslashes' => [str_repeat('\\', 62001)],
+	'quotes'          => [str_repeat("'", 65000)],
+	'dollars'         => [str_repeat('$', 65000)],
+	'invalid UTF-8'   => [str_repeat("\xE3\\", 32000)],
+]);
