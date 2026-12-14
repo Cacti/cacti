@@ -122,6 +122,7 @@
             <file>Unit/DataCollection/Poller/RrdcheckForceRunTest.php</file>
             <file>Unit/Core/DeviceLifecycleTest.php</file>
             <file>Unit/Core/Boost/BoostDisableDrainTest.php</file>
+            <file>Unit/Core/Clog/ClogNamePermissionTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>
