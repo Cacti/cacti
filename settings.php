@@ -518,6 +518,15 @@ default:
 		$form_array['snmp_priv_protocol']['array'] = snmp_priv_protocol_options(read_config_option('snmp_priv_protocol'));
 	}
 
+	/* a version stored outside the list, such as 1.8, is shown as the entry it matches, so a save keeps it */
+	if (isset($form_array['rrdtool_version']['value']) && $form_array['rrdtool_version']['value'] != '' && !isset($form_array['rrdtool_version']['array'][$form_array['rrdtool_version']['value']])) {
+		$supported = get_supported_rrdtool_version($form_array['rrdtool_version']['value'], $form_array['rrdtool_version']['array']);
+
+		if ($supported !== false) {
+			$form_array['rrdtool_version']['value'] = $supported;
+		}
+	}
+
 	draw_edit_form(
 		array(
 			'config' => array('no_form_tag' => true),
