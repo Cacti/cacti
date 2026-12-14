@@ -341,6 +341,18 @@ tls_login() {
 		--data-urlencode "realm=1001" >/dev/null
 }
 
+# Control for the refusal below: with verification off the same untrusted
+# certificate is accepted, so the refusal is Cacti's tls_certificate setting
+# at work and not a listener that is down.
+echo "[ldap-e2e] LDAPS and StartTLS sign in when certificate verification is off"
+for encryption in 1 2; do
+	tls_login "$encryption" 0
+	if ! jar_is_signed_in_as /tmp/c_ldap_tls.jar claimuser; then
+		echo "FAIL: encryption mode $encryption did not sign in with verification off" >&2
+		exit 1
+	fi
+done
+
 echo "[ldap-e2e] LDAPS and StartTLS refuse a server certificate from an unknown CA"
 for encryption in 1 2; do
 	tls_login "$encryption" 2
@@ -353,7 +365,13 @@ done
 echo "[ldap-e2e] LDAPS and StartTLS sign in once the directory's CA is trusted"
 "${DC[@]}" exec -T openldap cat /etc/ldap/tls/ca.crt \
 	| "${DC[@]}" exec -T -u root cacti sh -c 'mkdir -p /etc/ldap && cat > /etc/ssl/certs/ldap-e2e-ca.pem && printf "TLS_CACERT /etc/ssl/certs/ldap-e2e-ca.pem\n" > /etc/ldap/ldap.conf && apache2ctl -k graceful 2>/dev/null'
-sleep 2
+# The graceful restart drops the listener for a moment.
+for _ in $(seq 1 30); do
+	if "${DC[@]}" exec -T cacti curl -fsS -o /dev/null http://127.0.0.1/ 2>/dev/null; then
+		break
+	fi
+	sleep 1
+done
 for encryption in 1 2; do
 	tls_login "$encryption" 2
 	if ! jar_is_signed_in_as /tmp/c_ldap_tls.jar claimuser; then
