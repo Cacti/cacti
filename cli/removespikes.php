@@ -203,7 +203,8 @@ if ($out_end != '' && !is_numeric($out_end)) {
 	}
 }
 
-$spiker = new spikekill($rrdfile, $method, $avgnan, $stddev, $out_start, $out_end, $numspike, $dsfilter, $absmax);
+$spiker         = new spikekill($rrdfile, $method, $avgnan, $stddev, $out_start, $out_end, $numspike, $dsfilter, $absmax);
+$spiker->backup = $backup;
 
 if ($debug) {
 	$spiker->debug = true;

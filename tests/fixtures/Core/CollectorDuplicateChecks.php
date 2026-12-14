@@ -74,7 +74,7 @@ const MARK = 'DUPLICATE_CHECK_MARK';
 
 // A value the address check accepts is still a bound value.
 foreach (['hostname', 'dbhost'] as $column) {
-	$value = "192.0.2.77%z'" . MARK;
+	$value            = "192.0.2.77%z'" . MARK;
 	[, $sql, $params] = duplicate_check($value, $column, true);
 	check(!str_contains($sql, MARK) && str_contains($sql, "$column IN (?)") && $params === [7, $value], 'the address is bound');
 }
@@ -105,7 +105,7 @@ $GLOBALS['dup']['answer'] = false;
 [, , $params] = duplicate_check('fe80::9%eth1', 'dbhost');
 check($params === [7, 'fe80::9%eth1'], 'zoned address bound alone');
 $GLOBALS['dup']['reverse'] = 'collector.example.test';
-[, , $params] = duplicate_check('fe80::9%eth1', 'dbhost');
+[, , $params]              = duplicate_check('fe80::9%eth1', 'dbhost');
 check($params === [7, 'fe80::9%eth1', 'collector', 'collector.example.test'], 'reverse name compared');
 $GLOBALS['dup']['reverse'] = null;
 
@@ -118,8 +118,8 @@ check(Dup\poller_host_duplicate(7, 'localhost') === true, 'localhost is always a
 // Saving a collector whose database host another collector uses names the database host.
 $_REQUEST = [
 	'save_component_poller' => 'on', 'id' => '4', 'name' => 'Remote', 'hostname' => 'remote-c.example.test',
-	'log_level' => '1', 'timezone' => 'UTC', 'notes' => '', 'processes' => '1', 'threads' => '1',
-	'sync_interval' => '7200', 'dbhost' => 'db-a.example.test',
+	'log_level'             => '1', 'timezone' => 'UTC', 'notes' => '', 'processes' => '1', 'threads' => '1',
+	'sync_interval'         => '7200', 'dbhost' => 'db-a.example.test', 'dbpass' => 'typed-with-the-new-host',
 ];
 $GLOBALS['dup']['answer']   = 2;
 $GLOBALS['dup']['messages'] = [];

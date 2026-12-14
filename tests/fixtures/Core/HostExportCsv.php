@@ -126,6 +126,17 @@ $expected = 'id,description,hostname,snmp_version,snmp_username,snmp_auth_protoc
 
 check($csv === $expected, 'the CSV keeps the other columns, flattens newlines and guards formulas: ' . var_export($csv, true));
 
+// A backslash before a quote does not end the quoted field early: read back
+// as RFC 4180, the record keeps one cell per column and the value round-trips.
+$tricky          = $devices[0];
+$tricky['notes'] = 'x\\",=1+1,"';
+$lines           = explode("\n", trim(export([$tricky])));
+$header          = str_getcsv($lines[0], ',', '"', '');
+$record          = str_getcsv($lines[1], ',', '"', '');
+
+check(count($lines) === 2 && count($record) === count($header), 'a backslash before a quote keeps the record in one row of ' . count($header) . ' cells: ' . var_export($lines, true));
+check(end($record) === $tricky['notes'], 'the value round-trips unchanged: ' . var_export(end($record), true));
+
 // No devices writes an empty file rather than a header row.
 check(export([]) === '', 'an empty device list exports an empty file');
 

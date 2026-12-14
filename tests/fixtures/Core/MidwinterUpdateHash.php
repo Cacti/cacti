@@ -33,8 +33,12 @@ function check(bool $condition, string $label) : void {
 }
 
 // __DIR__ in the script is the resolved path, so resolve the temporary directory too (macOS links /var)
-$work = realpath(sys_get_temp_dir()) . '/cacti-midwinter-hash-' . bin2hex(random_bytes(6));
+// The script globs its sibling theme directories, so the scratch copy is one theme among several.
+$root = realpath(sys_get_temp_dir()) . '/cacti-midwinter-hash-' . bin2hex(random_bytes(6));
+$work = $root . '/midwinter';
 mkdir($work . '/css/media', 0700, true);
+mkdir($root . '/kid/css', 0700, true);
+mkdir($root . '/nomain/css', 0700, true);
 
 $files = [
 	'css/media/core.css'      => "body { color: #000; }\n",
@@ -47,6 +51,13 @@ $files = [
 		. "@import \"css/pre.css\";\n"
 		. "@import url('css/missing.css?keep');\n"
 		. "@import 'css/missing.css';\n",
+	// a child theme imports midwinter's main.css and has its own stylesheets
+	'../kid/parent'           => "midwinter\n",
+	'../kid/css/own.css'      => "@import '../../midwinter/css/pre.css?stale';\n",
+	'../kid/main.css'         => "@import '../midwinter/main.css?stale';\n@import 'css/own.css';\n",
+	// a directory with a parent file but no main.css is not a child theme
+	'../nomain/parent'        => "midwinter\n",
+	'../nomain/css/skip.css'  => "@import '../../midwinter/css/pre.css?stale';\n",
 ];
 
 foreach ($files as $name => $content) {
@@ -54,13 +65,13 @@ foreach ($files as $name => $content) {
 }
 
 $cleanup = static function () use ($work) : void {
-	foreach (['css/media/core.css', 'css/media/upper.CSS', 'css/pre.css', 'billboard.midwinter.css', 'main.css', 'update_hash.php'] as $name) {
+	foreach (['css/media/core.css', 'css/media/upper.CSS', 'css/pre.css', 'billboard.midwinter.css', 'main.css', 'update_hash.php', '../kid/parent', '../kid/css/own.css', '../kid/main.css', '../nomain/parent', '../nomain/css/skip.css'] as $name) {
 		if (is_file($work . '/' . $name)) {
 			unlink($work . '/' . $name);
 		}
 	}
 
-	foreach (['css/media', 'css', ''] as $directory) {
+	foreach (['css/media', 'css', '', '../kid/css', '../kid', '../nomain/css', '../nomain', '..'] as $directory) {
 		if (is_dir($work . '/' . $directory)) {
 			rmdir($work . '/' . $directory);
 		}
@@ -124,5 +135,13 @@ check(str_contains($main, "@import \"css/pre.css?$pre\";\n"), 'a bare double-quo
 check(str_contains($main, "@import url('css/missing.css?keep');\n") && str_contains($main, "@import 'css/missing.css';\n"), 'an import of a missing file is left as it is');
 check(file_get_contents($work . '/css/media/upper.CSS') === "@import 'core.css?$core';\n", 'a stylesheet with an upper-case extension is updated');
 check(str_contains($output, 'file_update(' . $work . '/main.css)') && !str_contains($output, 'billboard'), 'only changed stylesheets are reported');
+
+// A child theme is refreshed in the same run: its import of midwinter's main.css
+// carries the hash of the main.css written above, not the stale one.
+$midwinter = md5_file($work . '/main.css');
+check(file_get_contents($root . '/kid/main.css') === "@import '../midwinter/main.css?$midwinter';\n@import 'css/own.css?" . md5_file($root . '/kid/css/own.css') . "';\n", 'a child theme imports the refreshed midwinter main.css');
+check(file_get_contents($root . '/kid/css/own.css') === "@import '../../midwinter/css/pre.css?$pre';\n", 'a child theme stylesheet is refreshed');
+check(file_get_contents($root . '/nomain/css/skip.css') === "@import '../../midwinter/css/pre.css?stale';\n", 'a directory without main.css is skipped');
+check(!str_contains($output, 'nomain'), 'a skipped directory is not reported');
 
 print 'passed' . PHP_EOL;

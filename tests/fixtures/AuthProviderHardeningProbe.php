@@ -21,7 +21,10 @@ $root = dirname(__DIR__,2);
 require $root . '/include/global_constants.php';
 require $root . '/lib/Auth/LoginProviderInterface.php';
 require dirname(__DIR__) . '/Helpers/SourceSlice.php';
-cacti_fixture_source_function($root . '/lib/auth.php', 'auth_throwaway_password_hash', '');
+
+foreach (['cacti_password_algorithm', 'cacti_password_decoy_for', 'cacti_password_decoy_hash'] as $name) {
+	cacti_fixture_source_function($root . '/lib/auth.php', $name, '');
+}
 $mode          = $argv[1];
 $verifications = 0;
 function read_config_option($name) {
@@ -43,7 +46,10 @@ function db_fetch_row_prepared($sql,$params = []) {
 	}
 
 	if ($GLOBALS['mode'] === 'wrong' || $GLOBALS['mode'] === 'empty') {
-		return ['id'=>1, 'username'=>'fixture', 'password'=>password_hash('another password', PASSWORD_DEFAULT), 'enabled'=>'on'];
+		// stored the way Cacti writes a local password
+		[$algo, $options] = cacti_password_algorithm();
+
+		return ['id'=>1, 'username'=>'fixture', 'password'=>password_hash('another password', $algo, $options), 'enabled'=>'on'];
 	}
 
 	return [];
@@ -51,7 +57,7 @@ function db_fetch_row_prepared($sql,$params = []) {
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : false;
 }
-function compat_password_verify($password,$hash) {
+function cacti_password_verify_login($password,$hash) {
 	$GLOBALS['verifications']++;
 	$GLOBALS['costs'][] = password_get_info($hash)['options']['cost'] ?? null;
 

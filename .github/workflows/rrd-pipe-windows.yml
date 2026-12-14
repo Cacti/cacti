@@ -71,9 +71,11 @@ jobs:
 
       - name: Verify native runtimes
         shell: bash
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
         run: |
           set -euo pipefail
-          rrd_directory='${{ steps.msys2.outputs.msys2-location }}/ucrt64/bin'
+          rrd_directory="$MSYS2_LOCATION/ucrt64/bin"
           rrd_binary="$rrd_directory/rrdtool.exe"
           test -f "$rrd_binary"
           export PATH="$rrd_directory:$PATH"
