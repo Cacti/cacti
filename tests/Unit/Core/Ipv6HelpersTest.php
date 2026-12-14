@@ -193,6 +193,59 @@ test('get_client_addr ignores whitespace around proxy header addresses', functio
 	'no valid entry falls back to the peer' => array('unknown, not-an-ip', '192.0.2.200'),
 ));
 
+test('get_client_addr reads forwarded headers only from a listed proxy', function (string $peer, string $header, $expected) {
+	global $config, $allowed_proxy_headers;
+
+	$allowed_proxy_headers     = array('HTTP_X_FORWARDED_FOR', 'HTTP_CLIENT_IP', 'REMOTE_ADDR');
+	$config['proxy_headers']   = array('HTTP_X_FORWARDED_FOR', 'HTTP_CLIENT_IP');
+	$config['trusted_proxies'] = array('192.0.2.200', '10.0.0.0/8', '2001:db8:1::/48');
+
+	$saved = $_SERVER;
+	$_SERVER['REMOTE_ADDR']          = $peer;
+	$_SERVER['HTTP_X_FORWARDED_FOR'] = $header;
+	$_SERVER['HTTP_CLIENT_IP']       = '203.0.113.50';
+
+	try {
+		expect(get_client_addr())->toBe($expected);
+	} finally {
+		$_SERVER = $saved;
+		unset($config['proxy_headers'], $config['trusted_proxies']);
+	}
+})->with(array(
+	'peer that is not listed'             => array('198.51.100.7', '203.0.113.9', '198.51.100.7'),
+	'listed proxy'                        => array('192.0.2.200', '203.0.113.9', '203.0.113.9'),
+	'entry sent by the client'            => array('192.0.2.200', '198.51.100.1, 203.0.113.9', '203.0.113.9'),
+	'chain of listed proxies'             => array('192.0.2.200', '198.51.100.1, 203.0.113.9 , 10.1.2.3', '203.0.113.9'),
+	'IPv6 proxy and client'               => array('2001:db8:1::5', '2001:db8:2::9', '2001:db8:2::9'),
+	'entry that is not an address'        => array('192.0.2.200', '203.0.113.9, unknown', '203.0.113.50'),
+	'no forwarded header uses the next'   => array('192.0.2.200', '', '203.0.113.50'),
+	'peer address missing'                => array('', '203.0.113.9', false),
+));
+
+test('get_client_addr returns a listed proxy that names no other client', function () {
+	global $config, $allowed_proxy_headers;
+
+	$allowed_proxy_headers     = array('HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR');
+	$config['trusted_proxies'] = array('192.0.2.200', '10.0.0.0/8');
+
+	$saved = $_SERVER;
+	$_SERVER['REMOTE_ADDR']          = '192.0.2.200';
+	$_SERVER['HTTP_X_FORWARDED_FOR'] = '10.0.0.4';
+
+	try {
+		$config['proxy_headers'] = true;
+		expect(get_client_addr())->toBe('192.0.2.200');
+
+		/* the list does not enable the headers */
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '203.0.113.9';
+		$config['proxy_headers']         = null;
+		expect(get_client_addr())->toBe('192.0.2.200');
+	} finally {
+		$_SERVER = $saved;
+		unset($config['proxy_headers'], $config['trusted_proxies']);
+	}
+});
+
 test('__rrd_proxy_init connects to an RRDtool proxy given as an IPv6 address', function (string $form) {
 	$proxy = ipv6_helpers_rrdp_server();
 
