@@ -6575,12 +6575,12 @@ function admin_email(string $subject, string $message) : bool {
 	$server_addr = gethostbyname((string) $server_name);
 
 	$fin_message  = '<h1>Cacti Admin Notification</h1>';
-	$fin_message .= "<h2>$subject</h2>";
+	$fin_message .= '<h2>' . htmle($subject) . '</h2>';
 	$fin_message .= "<div class='cactiTable'>";
-	$fin_message .= "<p>Cacti Server: $server_name</p>";
+	$fin_message .= '<p>Cacti Server: ' . htmle($server_name) . '</p>';
 	$fin_message .= "<p>Server IP: $server_addr</p>";
 	$fin_message .= '<p><b>The Cacti Server below generated an error that needs to be addressed.</b></p>';
-	$fin_message .= "<p>$message</p>";
+	$fin_message .= '<p>' . htmle($message) . '</p>';
 	$fin_message .= '</div>';
 
 	if (read_config_option('admin_user') > 0) {
@@ -7068,6 +7068,9 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 			'inline'     => ($graph_mode || $graph_ids) ? 'inline' : 'attachment',
 			// Encoding type, normally base64
 			'encoding'   => 'base64',
+			// Graph and timespan whose <GRAPH:id:timespan> tag the attachment replaces
+			'local_graph_id' => '',
+			'timespan'       => '',
 		];
 
 		foreach ($attachments as $attachment) {
@@ -7250,7 +7253,7 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 	cacti_log($message, false, 'MAILER');
 
 	if ($result == false) {
-		$backtrace = cacti_debug_backtrace($rtype);
+		$backtrace = cacti_debug_backtrace($rtype, false, false);
 
 		if ($backtrace != '') {
 			cacti_log($backtrace, false, 'MAILER');
@@ -7314,7 +7317,12 @@ function parse_email_details(mixed $emails, int $max_records = 0, array $details
 
 	$update = [];
 
-	foreach ($emails as $check_email) {
+	foreach ($emails as $address => $check_email) {
+		if (is_string($address) && str_contains($address, '@') && !is_array($check_email)) {
+			// address => name
+			$check_email = [$address, $check_email];
+		}
+
 		if (!empty($check_email)) {
 			if (!is_array($check_email)) {
 				$emails = explode(',', $check_email);
@@ -7336,7 +7344,9 @@ function parse_email_details(mixed $emails, int $max_records = 0, array $details
 					$email = array_key_exists(0, $check_email) ? $check_email[0] : '';
 				}
 
-				$details[mb_strtolower($email)] = ['name' => $name, 'email' => mb_strtolower($email)];
+				$email = mb_strtolower((string) $email);
+
+				$details[$email] = ['name' => (string) $name, 'email' => $email];
 			}
 		}
 	}
@@ -7462,6 +7472,8 @@ function ping_mail_server(string $host, int $port, string $user, string $passwor
 }
 
 function email_test() : void {
+	global $mail_methods;
+
 	$message =  __('This is a test message generated from Cacti.  This message was sent to test the configuration of your Mail Settings.') . '<br><br>';
 	$message .= __('Your email settings are currently set as follows') . '<br><br>';
 	$message .= '<b>' . __('Method') . '</b>: ';
@@ -7472,7 +7484,7 @@ function email_test() : void {
 	$how          = read_config_option('settings_how');
 	$mail         = '';
 
-	if ($how < 0 || $how > 2) {
+	if ($how < 0 || $how > 3) {
 		$how = 0;
 	}
 
@@ -7481,25 +7493,27 @@ function email_test() : void {
 	} elseif ($how == 1) {
 		$mail     = __('Sendmail') . '<br><b>' . __('Sendmail Path') . '</b>: ';
 		$sendmail = read_config_option('settings_sendmail_path');
-		$mail .= $sendmail;
+		$mail .= htmle($sendmail);
+	} elseif ($how == 3) {
+		$mail = $mail_methods[3];
 	} elseif ($how == 2) {
 		print __('Method: SMTP') . '<br>';
 		$mail          = __('SMTP') . '<br>';
-		$smtp_host     = read_config_option('settings_smtp_host');
+		$smtp_host     = (string) read_config_option('settings_smtp_host');
 		$smtp_port     = intval(read_config_option('settings_smtp_port'));
-		$smtp_username = read_config_option('settings_smtp_username');
-		$smtp_password = read_config_option('settings_smtp_password');
-		$smtp_secure   = read_config_option('settings_smtp_secure');
+		$smtp_username = (string) read_config_option('settings_smtp_username');
+		$smtp_password = (string) read_config_option('settings_smtp_password');
+		$smtp_secure   = (string) read_config_option('settings_smtp_secure');
 		$smtp_timeout  = intval(read_config_option('settings_smtp_timeout'));
 
-		$mail .= '<b>' . __('Device') . "</b>: $smtp_host<br>";
+		$mail .= '<b>' . __('Device') . '</b>: ' . htmle($smtp_host) . '<br>';
 		$mail .= '<b>' . __('Port') . "</b>: $smtp_port<br>";
 
 		if ($smtp_username != '' && $smtp_password != '') {
 			$mail .= '<b>' . __('Authentication') . '</b>: true<br>';
-			$mail .= '<b>' . __('Username') . "</b>: $smtp_username<br>";
+			$mail .= '<b>' . __('Username') . '</b>: ' . htmle($smtp_username) . '<br>';
 			$mail .= '<b>' . __('Password') . '</b>: (' . __('Not Shown for Security Reasons') . ')<br>';
-			$mail .= '<b>' . __('Security') . "</b>: $smtp_secure<br>";
+			$mail .= '<b>' . __('Security') . '</b>: ' . htmle($smtp_secure) . '<br>';
 		} else {
 			$mail .= '<b>' . __('Authentication') . '</b>: false<br>';
 		}
@@ -7507,10 +7521,10 @@ function email_test() : void {
 		if (read_config_option('settings_ping_mail') == 0) {
 			$ping_results = ping_mail_server($smtp_host, $smtp_port, $smtp_username, $smtp_password, $smtp_timeout, $smtp_secure);
 
-			print __('Ping Results:') . ' ' . ($ping_results == 1 ? __('Success') : $ping_results) . '<br>';
+			print __('Ping Results:') . ' ' . ($ping_results == 1 ? __('Success') : htmle($ping_results)) . '<br>';
 
 			if ($ping_results != 1) {
-				$mail .= '<b>' . __('Ping Results') . '</b>: ' . $ping_results . '<br>';
+				$mail .= '<b>' . __('Ping Results') . '</b>: ' . htmle($ping_results) . '<br>';
 			} else {
 				$mail .= '<b>' . __('Ping Results') . '</b>: ' . __('Success') . '<br>';
 			}
@@ -7528,22 +7542,25 @@ function email_test() : void {
 	if ($ping_results == 1) {
 		print __('Creating Message Text...') . '<br><br>';
 		print '<center><table><tr><td>';
-		print "<table style='width:100%;'><tr><td>$message</td><tr></table></table></center><br>";
+		print "<table style='width:100%;'><tr><td>$message</td></tr></table></td></tr></table></center><br>";
 		print __('Sending Message...') . '<br><br>';
 
-		$global_alert_address = read_config_option('settings_test_email');
+		$global_alert_address = (string) read_config_option('settings_test_email');
 
 		$errors = send_mail($global_alert_address, subject: __('Cacti Test Message'), body: $message, html: true);
 
 		if ($errors == '') {
 			$errors = __('Success!');
+		} else {
+			// Show the error as text, but keep the plain line breaks and emphasis of Cacti's own messages
+			$errors = preg_replace('~&lt;(/?(?:b|br|i))&gt;~', '<$1>', htmle($errors));
 		}
 	} else {
 		print __('Message Not Sent due to ping failure.') . '<br><br>';
 	}
 
 	print '<center><table><tr><td>';
-	print "<table><tr><td>$errors</td><tr></table></table></center>";
+	print "<table><tr><td>$errors</td></tr></table></td></tr></table></center>";
 }
 
 /**
