@@ -190,7 +190,7 @@ test('an update of a realtime graph file passes the folder check', function (): 
 
 test('a process names a refused folder once and no more than five of them', function (): void {
 	// the folders are remembered for the whole process, so this needs one of its own
-	$code = 'define("CACTI_PATH_RRA", sys_get_temp_dir()); $GLOBALS["log"] = [];'
+	$code = 'function data_source_path_in_unavailable_folder($p) { return false; } define("CACTI_PATH_RRA", sys_get_temp_dir()); $GLOBALS["log"] = [];'
 		. 'function cacti_log($m) { $GLOBALS["log"][] = $m; } function cacti_sizeof($a) { return count($a); }'
 		. 'function rrd_check_path($p) { return false; } function data_source_path_in_additional_folder($p) { return false; }'
 		. 'require $argv[1]; cacti_fixture_source_function($argv[2], "rrd_path_is_writable_location", "RefusedFolders");'
@@ -203,4 +203,50 @@ test('a process names a refused folder once and no more than five of them', func
 	expect($log)->toHaveCount(5)
 		->and($log[0])->not->toContain('any further folders')
 		->and($log[4])->toContain('does not list any further folders');
+});
+
+test('a refused file without parsed values does not stop the update', function (): void {
+	$updated = [];
+
+	expect(rrdtool_function_update([$this->root . '/disk22/1.rrd' => ['local_data_id' => 1]], null, $updated))->toBe(0)
+		->and($updated)->toBe([]);
+});
+
+test('samples and paths of a listed folder that cannot be reached are kept', function (): void {
+	$options                         = &rrd_folder_test_options();
+	$options['rrd_additional_paths'] = $this->root . '/unmounted';
+	$link                            = CACTI_PATH_RRA . '/linked' . uniqid();
+
+	symlink($this->root . '/unmounted', $link);
+
+	try {
+		foreach ([$this->root . '/unmounted/1.rrd', $link . '/7/1.rrd'] as $path) {
+			$updated = [];
+			$values  = '1700000000:1';
+
+			rrdtool_function_update([$path => ['local_data_id' => 1, 'times' => [1700000000 => ['a' => '1']]]], null, $updated);
+
+			expect(data_source_path_in_unavailable_folder($path))->toBeTrue()
+				->and(data_source_path_is_allowed($path))->toBeFalse()
+				->and($updated)->toBe([])
+				->and(boost_rrdtool_function_update(1, $path, 'a', $values))->toStartWith('ERROR');
+		}
+
+		expect(data_source_path_in_unavailable_folder($this->root . '/disk2/1.rrd'))->toBeFalse()
+			->and(data_source_path_in_unavailable_folder($this->root . '/unmounted/../disk2/1.rrd'))->toBeFalse()
+			->and(data_source_path_in_unavailable_folder($this->root . '/unmounted2/1.rrd'))->toBeFalse();
+	} finally {
+		unlink($link);
+	}
+});
+
+test('with an RRDtool proxy the listed folders are compared by name', function (): void {
+	$options                         = &rrd_folder_test_options();
+	$options['rrd_additional_paths'] = '/only/on/proxy/';
+	$options['storage_location']     = 1;
+
+	expect(data_source_path_is_allowed('/only/on/proxy/1.rrd'))->toBeTrue()
+		->and(data_source_path_is_allowed('/only/on/proxy2/1.rrd'))->toBeFalse()
+		->and(data_source_path_is_allowed('/only/on/proxy/../1.rrd'))->toBeFalse()
+		->and(data_source_path_in_unavailable_folder('/only/on/proxy/1.rrd'))->toBeFalse();
 });

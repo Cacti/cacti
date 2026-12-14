@@ -2544,9 +2544,10 @@ function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, str
 	}
 
 	/* A refusal lasts until an administrator changes the settings.  An error here would keep the
-	 * whole archive table, with the samples of every other Data Source, for the next run. */
+	 * whole archive table, with the samples of every other Data Source, for the next run.  That is
+	 * right only for a listed folder that cannot be reached and may come back. */
 	if (!rrd_path_is_writable_location($rrd_path, 'BOOST')) {
-		return 'OK';
+		return data_source_path_in_unavailable_folder($rrd_path) ? 'ERROR: The RRDfile folder cannot be reached' : 'OK';
 	}
 
 	// create the rrd if one does not already exist

@@ -1607,7 +1607,9 @@ function rrd_path_is_writable_location(string $path, string $logopt = 'POLLER') 
 	if (!isset($logged[$folder]) && cacti_sizeof($logged) < 5) {
 		$logged[$folder] = true;
 
-		cacti_log("ERROR: Refusing to write RRDfiles in '" . str_replace(["\r", "\n", "\0"], ' ', $folder) . "', which is outside the RRA folder.  If they belong there, add the folder that holds them to Additional RRDfile Folders under Settings > Data/Statistics." . (cacti_sizeof($logged) === 5 ? '  This process does not list any further folders.' : ''), false, $logopt);
+		$reason = data_source_path_in_unavailable_folder($path) ? 'which is in an additional RRDfile folder that cannot be reached.  Check that the disk is mounted and that this user may enter the folder.' : 'which is outside the RRA folder.  If they belong there, add the folder that holds them to Additional RRDfile Folders under Settings > Data/Statistics.';
+
+		cacti_log("ERROR: Refusing to write RRDfiles in '" . str_replace(["\r", "\n", "\0"], ' ', $folder) . "', " . $reason . (cacti_sizeof($logged) === 5 ? '  This process does not list any further folders.' : ''), false, $logopt);
 	}
 
 	return false;
@@ -1884,10 +1886,11 @@ function rrdtool_function_update(array $update_cache_array, mixed $rrdtool_pipe 
 
 	foreach ($update_cache_array as $rrd_path => $rrd_fields) {
 		/* A refusal lasts until an administrator changes the settings.  Report its samples as
-		 * handled, or every pass would send them to the statistics and plugins again. */
+		 * handled, or every pass would send them to the statistics and plugins again.  A listed
+		 * folder that cannot be reached may come back, so its samples stay queued. */
 		if (!rrd_is_realtime_cache_file((string) $rrd_path) && !rrd_path_is_writable_location((string) $rrd_path)) {
-			if ($track_updates) {
-				foreach (array_keys($rrd_fields['times']) as $update_time) {
+			if ($track_updates && !data_source_path_in_unavailable_folder((string) $rrd_path)) {
+				foreach (array_keys($rrd_fields['times'] ?? []) as $update_time) {
 					$successful_updates[(string) $rrd_path][(int) $update_time] = true;
 				}
 			}
