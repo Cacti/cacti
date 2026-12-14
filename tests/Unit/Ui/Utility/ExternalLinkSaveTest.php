@@ -42,3 +42,18 @@ test('only a new link is placed last, an edited link keeps its sort order', func
 		->and($res['edit_url']['sortorder'])->toBeNull()
 		->and($res['edit_file']['sortorder'])->toBeNull();
 });
+
+test('the External Links list sorts by Enabled', function () {
+	expect($GLOBALS['external_link_save']['list']['enabled'])->toMatchArray([
+		'error'       => '',
+		'titles'      => ['Beta', 'Alpha'],
+		'sort_errors' => [],
+	]);
+});
+
+test('the empty External Links list spans the table and the header opens no second form', function () {
+	$list = $GLOBALS['external_link_save']['list']['empty'];
+
+	expect($list['empty'])->toBe([$list['columns'], 'No External Links Found'])
+		->and($list['include_form'])->toBeFalse();
+});

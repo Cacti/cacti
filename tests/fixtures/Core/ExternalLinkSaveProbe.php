@@ -30,6 +30,7 @@ require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 $root = dirname(__DIR__, 3);
 
 define('MESSAGE_LEVEL_ERROR', 3);
+define('MAX_DISPLAY_PAGES', 5);
 
 $GLOBALS['probe_req']      = array();
 $GLOBALS['probe_messages'] = array();
@@ -89,4 +90,127 @@ foreach (array(
 	);
 }
 
-print json_encode($result, JSON_THROW_ON_ERROR) . "\n";
+print json_encode($result + array('list' => probe_link_list($root)), JSON_THROW_ON_ERROR) . "\n";
+
+/**
+ * Runs the unchanged External Links list against a SQLite copy of its table,
+ * sorted by Enabled and with a search that matches nothing.
+ */
+function probe_link_list(string $root) : array {
+	$GLOBALS['probe_pdo'] = new \PDO('sqlite::memory:');
+	$GLOBALS['probe_pdo']->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+	$GLOBALS['probe_pdo']->exec("CREATE TABLE external_links (id INTEGER, sortorder INTEGER, enabled TEXT, contentfile TEXT, title TEXT, style TEXT, extendedstyle TEXT, refresh INTEGER)");
+	$GLOBALS['probe_pdo']->exec("INSERT INTO external_links VALUES (1, 1, 'on', 'a.php', 'Alpha', 'TAB', '', 0), (2, 2, '', 'b.php', 'Beta', 'TAB', '', 0)");
+
+	\cacti_fixture_source_function($root . '/links.php', 'pages', __NAMESPACE__);
+
+	$list = array();
+
+	foreach (array('enabled' => array('sort_column' => 'enabled'), 'empty' => array('filter' => 'zzqq')) as $case => $request) {
+		$GLOBALS['probe_req']    = $request + array('sort_column' => 'sortorder', 'sort_direction' => 'ASC', 'rows' => 10, 'page' => 1, 'filter' => '');
+		$GLOBALS['probe_header'] = array();
+		$GLOBALS['probe_titles'] = array();
+
+		ob_start();
+
+		try {
+			pages();
+			$error = '';
+		} catch (\Throwable $e) {
+			$error = $e->getMessage();
+		}
+
+		$output = ob_get_clean();
+
+		preg_match_all("/<td colspan='(\d+)'><em>([^<]*)</", $output, $empty);
+
+		$list[$case] = array(
+			'error'        => $error,
+			'titles'       => $GLOBALS['probe_titles'],
+			'columns'      => count($GLOBALS['probe_header'][0] ?? array()) + 1,
+			'include_form' => $GLOBALS['probe_header'][1] ?? null,
+			'empty'        => isset($empty[1][0]) ? array((int) $empty[1][0], $empty[2][0]) : null,
+			'sort_errors'  => array(),
+		);
+
+		/* every column the header offers to sort on must be a column of the table */
+		foreach (array_keys($GLOBALS['probe_header'][0] ?? array()) as $column) {
+			if (strpos($column, 'nosort') === false) {
+				try {
+					$GLOBALS['probe_pdo']->query('SELECT * FROM external_links ORDER BY `' . $column . '`');
+				} catch (\Throwable $e) {
+					$list[$case]['sort_errors'][] = $column;
+				}
+			}
+		}
+	}
+
+	return $list;
+}
+
+class CactiSecureHeaders {
+	public static function getNonceAttribute() {
+		return '';
+	}
+}
+
+function get_request_var($name) {
+	return $GLOBALS['probe_req'][$name] ?? '';
+}
+
+function validate_store_request_vars($filters, $prefix) {
+}
+
+function read_config_option($name) {
+	return '10';
+}
+
+function db_qstr($value) {
+	return $GLOBALS['probe_pdo']->quote((string) $value);
+}
+
+function get_order_string() {
+	return 'ORDER BY `' . str_replace('`', '', $GLOBALS['probe_req']['sort_column']) . '` ' . $GLOBALS['probe_req']['sort_direction'];
+}
+
+function db_fetch_assoc($sql) {
+	return $GLOBALS['probe_pdo']->query($sql)->fetchAll(\PDO::FETCH_ASSOC);
+}
+
+function html_header_sort_checkbox($display_text, $sort_column, $sort_direction, $include_form = true) {
+	$GLOBALS['probe_header'] = array($display_text, $include_form);
+}
+
+function form_selectable_ecell($value, $id) {
+	if (in_array($value, array('Alpha', 'Beta'), true)) {
+		$GLOBALS['probe_titles'][] = $value;
+	}
+}
+
+function html_escape($value) {
+	return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
+
+function __esc($text) {
+	return html_escape($text);
+}
+
+function cacti_sizeof($value) {
+	return is_array($value) ? count($value) : 0;
+}
+
+function html_nav_bar(...$args) {
+	return '<nav></nav>';
+}
+
+function html_start_box(...$args) {}
+function html_end_box(...$args) {}
+function html_search_filter(...$args) {}
+function html_rows_filter(...$args) {}
+function form_start(...$args) {}
+function form_end(...$args) {}
+function form_alternate_row(...$args) {}
+function form_selectable_cell(...$args) {}
+function form_checkbox_cell(...$args) {}
+function form_end_row() {}
+function draw_actions_dropdown(...$args) {}

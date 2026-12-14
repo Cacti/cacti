@@ -400,7 +400,7 @@ function pages() {
 		'sortorder'   => array('display' => __('Order'),   'align' => 'center', 'sort' => 'ASC')
 	);
 
-	html_header_sort_checkbox($display_text, get_request_var('sort_column'), get_request_var('sort_direction'));
+	html_header_sort_checkbox($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), false);
 
 	$i = 0;
 	if (cacti_sizeof($pages)) {
@@ -443,7 +443,7 @@ function pages() {
 			$i++;
 		}
 	} else {
-		print "<tr><td colspan='" . (cacti_sizeof($nav) + 1) . "'><em>" . __('No Pages Found') . "</em></td></tr>";
+		print "<tr><td colspan='" . (cacti_sizeof($display_text) + 1) . "'><em>" . __('No External Links Found') . "</em></td></tr>";
 	}
 
 	html_end_box(false);

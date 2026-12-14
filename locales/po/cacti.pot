@@ -16809,7 +16809,7 @@ msgid "Sort for Ordering"
 msgstr ""
 
 #: links.php
-msgid "No Pages Found"
+msgid "No External Links Found"
 msgstr ""
 
 #: links.php
