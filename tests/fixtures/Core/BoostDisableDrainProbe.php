@@ -21,8 +21,14 @@ require $root . '/tests/Helpers/SourceSlice.php';
 $config = ['poller_id' => 1, 'connection' => 'online', 'library_path' => __DIR__ . '/BoostDisableDrain', 'base_path' => $root, 'cacti_server_os' => 'unix'];
 $state  = [];
 
-function boost_drain_reset(array $settings, int $rows, array $execute = []) {
-	$GLOBALS['state'] = ['settings' => $settings, 'rows' => $rows, 'row_checks' => 0, 'execute' => $execute, 'sql' => [], 'launched' => []];
+function boost_drain_reset(array $settings, int $rows, array $execute = [], bool $queued = false) {
+	$GLOBALS['state'] = ['settings' => $settings, 'rows' => $rows, 'row_checks' => 0, 'execute' => $execute, 'sql' => [], 'launched' => [], 'queued' => $queued, 'logs' => []];
+}
+function boost_failure_table_exists_uncached() {
+	return true;
+}
+function db_fetch_cell($sql, $col_name = '', $log = true, $db_conn = false) {
+	return str_contains($sql, 'poller_output_boost_failures') && $GLOBALS['state']['queued'] ? 1 : false;
 }
 function read_config_option($name, $force = false) {
 	return $GLOBALS['state']['settings'][$name] ?? '';
@@ -50,6 +56,7 @@ function db_affected_rows($db_conn = false) {
 	return PHP_INT_MAX;
 }
 function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = '') {
+	$GLOBALS['state']['logs'][] = $message;
 }
 function boost_debug($message) {
 }
@@ -64,7 +71,7 @@ function exec_background($command, $args, $redirect = '') {
 
 cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_sizeof', '');
 
-foreach (['boost_poller_on_demand', 'boost_flush_output_batch', 'boost_poller_bottom'] as $function) {
+foreach (['boost_poller_on_demand', 'boost_failure_queue_pending', 'boost_flush_output_batch', 'boost_poller_bottom'] as $function) {
 	cacti_fixture_source_function($root . '/lib/boost.php', $function, '');
 }
 
@@ -88,9 +95,15 @@ $verdict['drained'] = ['direct' => boost_poller_on_demand($results), 'sql' => $G
 boost_drain_reset(['boost_rrd_update_enable' => '', 'boost_rrd_update_system_enable' => ''], 1453);
 $verdict['off'] = ['direct' => boost_poller_on_demand($results), 'row_checks' => $GLOBALS['state']['row_checks']];
 
-// Buffering failed: write directly rather than lose the samples.
+// Only queued retries remain, even ones not yet due: keep buffering.
+boost_drain_reset(['boost_rrd_update_enable' => '', 'boost_rrd_update_system_enable' => 'on'], 0, [], true);
+$results = $samples;
+$verdict['queued'] = ['direct' => boost_poller_on_demand($results), 'staged' => count($GLOBALS['state']['sql'])];
+
+// Buffering failed: neither write directly nor acknowledge, so poller_output keeps the samples.
 boost_drain_reset(['boost_rrd_update_enable' => '', 'boost_rrd_update_system_enable' => 'on'], 1453, [false]);
-$verdict['stage_failed'] = ['direct' => boost_poller_on_demand($results)];
+$results = $samples;
+$verdict['stage_failed'] = ['direct' => boost_poller_on_demand($results), 'acknowledged' => count($results), 'logs' => count($GLOBALS['state']['logs'])];
 
 // The poller keeps launching Boost until it has drained the buffer.
 foreach (['disabled_draining' => '', 'disabled_idle' => ''] as $case => $enabled) {

@@ -29,7 +29,13 @@ test('samples keep going to the Boost buffer until the buffer left by a disabled
 		))
 		->and($verdict['drained'])->toBe(array('direct' => true, 'sql' => array()))
 		->and($verdict['off'])->toBe(array('direct' => true, 'row_checks' => 0))
-		->and($verdict['stage_failed']['direct'])->toBeTrue();
+		->and($verdict['queued'])->toBe(array('direct' => false, 'staged' => 1));
+});
+
+test('a failed buffer write keeps the samples in poller_output instead of writing them directly', function () {
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/BoostDisableDrainProbe.php');
+
+	expect($verdict['stage_failed'])->toBe(array('direct' => false, 'acknowledged' => 0, 'logs' => 1));
 });
 
 test('the poller launches Boost while a disabled Boost still has buffered samples', function () {

@@ -1140,16 +1140,18 @@ function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_t
 		$pollers = db_fetch_cell('SELECT COUNT(*) FROM poller WHERE disabled = \'\'');
 
 		/* we are force to run until boost is finished */
-		$rows         = boost_get_total_rows(1);
-		$due_failures = boost_failure_table_exists_uncached() ?
+		$rows            = boost_get_total_rows(1);
+		$queued_failures = boost_failure_table_exists_uncached() ?
+			(bool) db_fetch_cell('SELECT 1 FROM poller_output_boost_failures LIMIT 1') : false;
+		$due_failures    = $queued_failures ?
 			(bool) db_fetch_cell('SELECT 1 FROM poller_output_boost_failures WHERE next_retry <= NOW() LIMIT 1') : false;
 
 		if ($pollers > 1) {
 			boost_debug('Someone attempted to disable boost through there are multiple Data Collectors Defined!');
 
 			set_config_option('boost_rrd_update_system_enable', 'on');
-		} elseif ($rows == 0 && read_config_option('boost_rrd_update_system_enable') == 'on') {
-			/* turn off the system level updates once every buffered sample is written */
+		} elseif ($rows == 0 && !$queued_failures && read_config_option('boost_rrd_update_system_enable') == 'on') {
+			/* turn off the system level updates once every buffered and queued sample is written */
 			set_config_option('boost_rrd_update_system_enable', '');
 		}
 

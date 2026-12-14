@@ -1282,10 +1282,11 @@ function boost_poller_on_demand(&$results) {
 		error_reporting($previous_error_reporting);
 
 		return $return_value;
-	} elseif ($config['poller_id'] == 1 && read_config_option('boost_rrd_update_system_enable') == 'on' && boost_get_total_rows(1) > 0) {
+	} elseif ($config['poller_id'] == 1 && read_config_option('boost_rrd_update_system_enable') == 'on' && (boost_get_total_rows(1) > 0 || boost_failure_queue_pending())) {
 		/**
-		 * Boost was turned off with samples still buffered.  Keep buffering until poller_boost.php
-		 * has written them, as an RRDfile that receives a newer sample first drops the older ones.
+		 * Boost was turned off with samples still buffered or queued for retry.  Keep buffering until
+		 * poller_boost.php has written them, as an RRDfile that receives a newer sample first drops
+		 * the older ones.
 		 */
 		$value_tuples = array();
 
@@ -1293,10 +1294,27 @@ function boost_poller_on_demand(&$results) {
 			$value_tuples[] = '(' . (int) $result['local_data_id'] . ', ' . db_qstr($result['rrd_name']) . ', ' . db_qstr($result['time']) . ', ' . db_qstr($result['output']) . ')';
 		}
 
-		return !boost_flush_output_batch($value_tuples, $conn);
+		if (!boost_flush_output_batch($value_tuples, $conn)) {
+			/* neither write nor acknowledge them, so poller_output keeps the samples for the next pass */
+			cacti_log('WARNING: Boost could not buffer samples while draining a disabled Boost; they stay in poller_output for a retry.', false, 'BOOST');
+
+			$results = array();
+		}
+
+		return false;
 	} else {
 		return true;
 	}
+}
+
+/**
+ * Checks whether the Boost RRD failure queue still holds samples, due or not. Used as part of
+ * Cacti's lib functionality.
+ *
+ * @return bool True when at least one queued retry remains.
+ */
+function boost_failure_queue_pending() {
+	return boost_failure_table_exists_uncached() && (bool) db_fetch_cell('SELECT 1 FROM poller_output_boost_failures LIMIT 1');
 }
 
 /**
