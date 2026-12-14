@@ -75,10 +75,10 @@ test('the CSV export reads the log in bounded batches up to a fixed last id', fu
 	$body  = substr($controller, $start, strpos($controller, "\n}\n", $start) - $start);
 
 	expect($body)->toContain("\$last_id = (int) db_fetch_cell('SELECT MAX(id) FROM audit_log');")
-		->toContain("WHERE id > ?\n\t\t\tAND id <= ?")
-		->toContain("ORDER BY id\n\t\t\tLIMIT \$batch_size\"")
-		->toContain('} while (cacti_sizeof($events) == $batch_size);')
-		->not->toContain('LEFT JOIN user_auth');
+		->toContain("WHERE audit_log.id > ?\n\t\t\tAND audit_log.id <= ?")
+		->toContain("ORDER BY audit_log.id\n\t\t\tLIMIT \$batch_size\"")
+		->toContain("SELECT audit_log.*, user_auth.username\n\t\t\tFROM audit_log\n\t\t\tLEFT JOIN user_auth")
+		->toContain('} while (cacti_sizeof($events) == $batch_size);');
 
 	// The export's own event is recorded after the snapshot, so it is not part of the export
 	expect(strpos($body, '$last_id ='))->toBeLessThan(strpos($body, "audit_record_event('audit.log.exported'"));
@@ -157,6 +157,20 @@ test('include/js/audit.js only changes state with POST requests', function () us
 		->toContain("loadPageUsingPost('audit.php?action=purge")
 		->toContain("loadPageUsingPost('audit.php?action=syslog_test")
 		->toContain("loadPageUsingPost('audit.php?action=syslog_retry");
+});
+
+test('the event details can be reached from the keyboard and show what an event recorded', function () use ($controller, $javascript) {
+	expect(substr_count($controller, 'class="linkEditMain" tabindex="0" role="button" aria-haspopup="dialog"'))->toBe(2)
+		->and($javascript)->toContain(".on('mouseenter focus', function() {")
+		->toContain("if (event.key === 'Enter' || event.key === ' ') {")
+		->toContain(".on('mouseleave blur', function() {");
+
+	// An authentication event keeps its user name and result in details, not in the request
+	$start = strpos($controller, 'function audit_render_event_details(');
+	$body  = substr($controller, $start, strpos($controller, "\n}\n", $start) - $start);
+
+	expect($body)->toContain("audit_json_decode((string) (\$data['details'] ?? ''), \$details_error);")
+		->toContain('audit_render_value(audit_redact_sensitive_data($details))');
 });
 
 test('include/js/audit.js applies the filter once and keeps the event details open while hovered', function () use ($javascript) {

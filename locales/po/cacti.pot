@@ -25912,6 +25912,10 @@ msgid "Audit Event Details"
 msgstr ""
 
 #: audit.php
+msgid "Event Details:"
+msgstr ""
+
+#: audit.php
 msgid "Syslog test record was written to the local socket. Receiver storage is unconfirmed."
 msgstr ""
 

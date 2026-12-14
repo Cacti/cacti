@@ -160,8 +160,8 @@ $(function() {
 		audit_applyFilter();
 	});
 
-	// Hover event handlers for audit event details
-	$('span[id^="event"]').hover(function() {
+	// The event details open on hover, on keyboard focus, and on Enter or Space
+	$('span[id^="event"]').on('mouseenter focus', function() {
 		audit_close_dialog();
 
 		var id = $(this).attr('id').replace('event', '');
@@ -171,8 +171,20 @@ $(function() {
 		}
 
 		auditTimer = setTimeout(function() { audit_open_dialog(id); }, 400);
-	},
-	function() {
+	}).on('keydown', function(event) {
+		if (event.key === 'Enter' || event.key === ' ') {
+			event.preventDefault();
+
+			if (auditTimer != null) {
+				clearTimeout(auditTimer);
+			}
+
+			audit_open_dialog($(this).attr('id').replace('event', ''));
+		} else if (event.key === 'Escape') {
+			auditRequest = null;
+			audit_close_dialog();
+		}
+	}).on('mouseleave blur', function() {
 		auditRequest = null;
 
 		if (auditTimer != null) {

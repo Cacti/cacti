@@ -259,6 +259,15 @@ function audit_render_event_details(array $data): string {
 		}
 	}
 
+	// Authentication and other recorded events keep what they record here, not in the request
+	$details = audit_json_decode((string) ($data['details'] ?? ''), $details_error);
+
+	if (is_array($details) && !empty($details)) {
+		$output .= '<tr><td colspan="' . ($columns * 2) . '"><hr></td></tr>';
+		$output .= '<tr><td colspan="' . ($columns * 2) . '"><b>' . __('Event Details:') . '</b></td></tr>';
+		$output .= '<tr><td colspan="' . ($columns * 2) . '">' . audit_render_value(audit_redact_sensitive_data($details)) . '</td></tr>';
+	}
+
 	return $output . '</table></td></tr></table>';
 }
 
@@ -431,12 +440,15 @@ function audit_export_rows(): void {
 	$after      = 0;
 
 	do {
-		$events = db_fetch_assoc_prepared("SELECT *
+		// The user name is joined, so no row needs a lookup of its own
+		$events = db_fetch_assoc_prepared("SELECT audit_log.*, user_auth.username
 			FROM audit_log
-			WHERE id > ?
-			AND id <= ?
+			LEFT JOIN user_auth
+			ON user_auth.id = audit_log.user_id
+			WHERE audit_log.id > ?
+			AND audit_log.id <= ?
 			$sql_where
-			ORDER BY id
+			ORDER BY audit_log.id
 			LIMIT $batch_size",
 			array_merge([$after, $last_id], $sql_params));
 
@@ -800,7 +812,7 @@ function audit_log(): void {
 					form_alternate_row('line' . $e['id'], false);
 					form_selectable_ecell($e['page'], $e['id']);
 					form_selectable_ecell($e['user_agent'], $e['id']);
-					form_selectable_cell('<span id="event' . (int) $e['id'] . '" class="linkEditMain">' . html_escape(ucfirst($e['action'])) . '</span>', $e['id']);
+					form_selectable_cell('<span id="event' . (int) $e['id'] . '" class="linkEditMain" tabindex="0" role="button" aria-haspopup="dialog">' . html_escape(ucfirst($e['action'])) . '</span>', $e['id']);
 					form_selectable_ecell($e['request_status'], $e['id']);
 					form_selectable_ecell($e['external_status'], $e['id']);
 					form_selectable_cell(__('N/A'), $e['id']);
@@ -811,7 +823,7 @@ function audit_log(): void {
 					form_alternate_row('line' . $e['id'], false);
 					form_selectable_cell(filter_value($e['page'], get_request_var('filter')), $e['id']);
 					form_selectable_ecell(($e['username'] ?? '') !== '' ? $e['username'] : __('N/A'), $e['id']);
-					form_selectable_cell('<span id="event' . (int) $e['id'] . '" class="linkEditMain">' . html_escape(ucfirst($e['action'])) . '</span>', $e['id']);
+					form_selectable_cell('<span id="event' . (int) $e['id'] . '" class="linkEditMain" tabindex="0" role="button" aria-haspopup="dialog">' . html_escape(ucfirst($e['action'])) . '</span>', $e['id']);
 					form_selectable_ecell($e['request_status'], $e['id']);
 					form_selectable_ecell($e['external_status'], $e['id']);
 					form_selectable_ecell($e['user_agent'], $e['id']);
