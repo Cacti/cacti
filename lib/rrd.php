@@ -1690,12 +1690,12 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 				} elseif (is_array($data_local)) {
 					$data_source['rrd_maximum'] = substitute_snmp_query_data($data_source['rrd_maximum'], $data_local['host_id'], $data_local['snmp_query_id'], $data_local['snmp_index']);
 				}
-			} elseif ($data_source['rrd_maximum'] != 'U' && (int)$data_source['rrd_maximum'] <= (int)$data_source['rrd_minimum']) {
+			} elseif ($data_source['rrd_maximum'] != 'U' && (float) $data_source['rrd_maximum'] <= (float) $data_source['rrd_minimum']) {
 				// max > min required, but take care of an "Undef" value
 				if ($data_source['data_source_type_id'] == 1 || $data_source['data_source_type_id'] == 4) {
 					$data_source['rrd_maximum'] = 'U';
 				} else {
-					$data_source['rrd_maximum'] = (int)$data_source['rrd_minimum'] + 1;
+					$data_source['rrd_maximum'] = (float) $data_source['rrd_minimum'] + 1;
 				}
 			}
 
