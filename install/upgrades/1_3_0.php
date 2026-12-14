@@ -1699,6 +1699,19 @@ function upgrade_audit_schema_1_3_0() : void {
 		db_install_add_column('audit_log', $column);
 	}
 
+	// Audit 1.2 recorded a CLI run only as action cli by user 0, with no event
+	// uuid, so it gets the type and target core recognises a CLI run by
+	db_install_execute("UPDATE audit_log
+		SET event_type = 'cacti.cli.executed',
+			event_category = 'system',
+			actor_type = 'system',
+			target_type = 'cli_command',
+			target_id = COALESCE(target_id, page)
+		WHERE event_uuid IS NULL
+		AND action = 'cli'
+		AND user_id = 0
+		AND event_type = 'cacti.request'");
+
 	upgrade_audit_event_time_1_3_0();
 
 	db_install_add_key('audit_log', 'UNIQUE INDEX', 'event_uuid', ['event_uuid']);
@@ -1866,9 +1879,7 @@ function upgrade_audit_convert_event_time_1_3_0() : void {
 		? db_install_execute('SET SESSION time_zone = ?', [$writer])
 		: db_install_execute('SET SESSION time_zone = @@global.time_zone');
 
-	$repairs = $zoned === DB_STATUS_SUCCESS ? upgrade_audit_event_time_repairs_1_3_0() : null;
-
-	if ($repairs !== null && upgrade_audit_stage_time_repairs_1_3_0($repairs)) {
+	if ($zoned === DB_STATUS_SUCCESS && upgrade_audit_event_time_repairs_1_3_0()) {
 		db_install_execute('ALTER TABLE audit_log MODIFY event_time datetime(6) default NULL');
 	}
 
@@ -1957,17 +1968,22 @@ function upgrade_audit_restore_time_repairs_1_3_0() : void {
 }
 
 /**
- * The plugin's events written in another collector's time zone, since a
- * remote collector's web requests write to the main database through their
- * own zone.  Such an event's integrity hash does not verify in the zone the
- * column is converted in, but does in its writer's, which gives back the
- * time it wrote.  An event that verifies in no collector's zone, or has no
- * hash, cannot be placed and is counted in the log.
+ * Stage the times to restore after the conversion for the plugin events the
+ * conversion would misplace, a batch at a time.
  *
- * @return array<int,string>|null The event time to keep, by event id, or
- *                                null when the zones could not be read.
+ * A remote collector's web requests wrote to the main database through
+ * their own time zone.  Such an event's integrity hash does not verify in
+ * the zone the column is converted in, but does in its writer's, which gives
+ * back the time it wrote.  An event that verifies in no collector's zone is
+ * counted in the log.
+ *
+ * Audit 1.2 recorded no event uuid and wrote PHP's local time rather than
+ * UTC, so its events are moved from this PHP's time zone to UTC.
+ *
+ * @return bool False when the zones or events could not be read, or a repair
+ *              could not be staged, so the conversion waits.
  */
-function upgrade_audit_event_time_repairs_1_3_0() : ?array {
+function upgrade_audit_event_time_repairs_1_3_0() : bool {
 	require_once(CACTI_PATH_LIBRARY . '/audit.php');
 
 	$zones = [];
@@ -1981,7 +1997,7 @@ function upgrade_audit_event_time_repairs_1_3_0() : ?array {
 		if ($lookup['status'] !== DB_STATUS_SUCCESS || !is_array($lookup['data'])) {
 			cacti_log('ERROR: Unable to read the collector time zones.  audit_log.event_time was left for the next upgrade attempt.', false, 'INSTALL');
 
-			return null;
+			return false;
 		}
 
 		foreach ($lookup['data'] as $row) {
@@ -1993,9 +2009,8 @@ function upgrade_audit_event_time_repairs_1_3_0() : ?array {
 		}
 	}
 
-	$repairs   = [];
-	$unplaced  = 0;
-	$last_id   = 0;
+	$unplaced = 0;
+	$last_id  = 0;
 
 	do {
 		// A batch that could not be read would leave its events unplaced
@@ -2012,15 +2027,16 @@ function upgrade_audit_event_time_repairs_1_3_0() : ?array {
 		if ($batch['status'] !== DB_STATUS_SUCCESS || !is_array($batch['data'])) {
 			cacti_log('ERROR: Unable to read the Audit Log events.  audit_log.event_time was left for the next upgrade attempt.', false, 'INSTALL');
 
-			return null;
+			return false;
 		}
 
-		$events = $batch['data'];
+		$events  = $batch['data'];
+		$repairs = [];
 
 		foreach ($events as $event) {
 			$last_id = (int) $event['id'];
 
-			if ($event['event_time'] === null || $event['epoch'] === null || audit_event_integrity_hash($event) === $event['integrity_hash']) {
+			if ($event['event_time'] === null || $event['epoch'] === null || upgrade_audit_hash_verifies_1_3_0($event, (string) $event['event_time'])) {
 				continue;
 			}
 
@@ -2030,7 +2046,7 @@ function upgrade_audit_event_time_repairs_1_3_0() : ?array {
 			foreach ($zones as $timezone) {
 				$written = (new DateTime('@' . (int) $event['epoch']))->setTimezone($timezone)->format('Y-m-d H:i:s') . ($fraction === false ? '' : $fraction);
 
-				if (audit_event_integrity_hash(array_merge($event, ['event_time' => $written])) === $event['integrity_hash']) {
+				if (upgrade_audit_hash_verifies_1_3_0($event, $written)) {
 					$placed = $written;
 
 					break;
@@ -2043,13 +2059,89 @@ function upgrade_audit_event_time_repairs_1_3_0() : ?array {
 				$repairs[$last_id] = $placed;
 			}
 		}
+
+		if (!upgrade_audit_stage_time_repairs_1_3_0($repairs)) {
+			return false;
+		}
 	} while (cacti_sizeof($events) == 1000);
 
 	if ($unplaced > 0) {
 		cacti_log(sprintf('NOTE: %d Audit Log events verify in no collector time zone and were converted in the default zone.', $unplaced), false, 'INSTALL');
 	}
 
-	return $repairs;
+	return upgrade_audit_stage_local_time_repairs_1_3_0();
+}
+
+/**
+ * Whether an event's stored hash verifies with the given event time, in the
+ * form core hashes or the plugin's, which bounded long values first.
+ *
+ * @param array<string,mixed> $event      The event, with its integrity_hash.
+ * @param string              $event_time The event time to try.
+ *
+ * @return bool
+ */
+function upgrade_audit_hash_verifies_1_3_0(array $event, string $event_time) : bool {
+	$event['event_time'] = $event_time;
+
+	return audit_event_integrity_hash($event)    === $event['integrity_hash']
+		|| audit_event_integrity_hash($event, true) === $event['integrity_hash'];
+}
+
+/**
+ * Stage UTC times for the events Audit 1.2 recorded in PHP's local time.
+ * They carry no event uuid, and the column reads them back in the zone they
+ * were written in, so their text is this PHP's local time.
+ *
+ * @return bool False when the events could not be read or staged.
+ */
+function upgrade_audit_stage_local_time_repairs_1_3_0() : bool {
+	$local = new DateTimeZone(date_default_timezone_get());
+	$utc   = new DateTimeZone('UTC');
+
+	$last_id = 0;
+
+	do {
+		$batch = db_install_fetch_assoc('SELECT id, event_time
+			FROM audit_log
+			WHERE id > ?
+			AND event_uuid IS NULL
+			AND event_time IS NOT NULL
+			ORDER BY id
+			LIMIT 1000',
+			[$last_id], false);
+
+		if ($batch['status'] !== DB_STATUS_SUCCESS || !is_array($batch['data'])) {
+			cacti_log('ERROR: Unable to read the Audit 1.2 events.  audit_log.event_time was left for the next upgrade attempt.', false, 'INSTALL');
+
+			return false;
+		}
+
+		$events  = $batch['data'];
+		$repairs = [];
+
+		foreach ($events as $event) {
+			$last_id = (int) $event['id'];
+
+			try {
+				$written = new DateTime((string) $event['event_time'], $local);
+			} catch (Exception) {
+				continue;
+			}
+
+			$converted = $written->setTimezone($utc)->format('Y-m-d H:i:s');
+
+			if ($converted !== substr((string) $event['event_time'], 0, 19)) {
+				$repairs[$last_id] = $converted;
+			}
+		}
+
+		if (!upgrade_audit_stage_time_repairs_1_3_0($repairs)) {
+			return false;
+		}
+	} while (cacti_sizeof($events) == 1000);
+
+	return true;
 }
 
 /**

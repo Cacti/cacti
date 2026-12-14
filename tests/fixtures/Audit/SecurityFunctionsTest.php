@@ -643,3 +643,14 @@ it('does not create external records or update delivery status for missing or em
 		unlink($temporary_log);
 	}
 });
+
+it('hashes the complete details, so a change past the logging bound is still detected', function () {
+	$details = json_encode(array_fill(0, 9000, 'value'));
+	$event   = ['event_uuid' => 'u', 'event_time' => '2026-01-01 10:00:00', 'details' => $details];
+	$changed = array_merge($event, ['details' => substr($details, 0, -2) . 'X"]']);
+
+	expect(strlen($details))->toBeGreaterThan(65536)
+		->and(audit_event_integrity_hash($changed))->not->toBe(audit_event_integrity_hash($event))
+		// The plugin's bounded form cannot tell them apart, and is kept only to verify its events
+		->and(audit_event_integrity_hash($changed, true))->toBe(audit_event_integrity_hash($event, true));
+});

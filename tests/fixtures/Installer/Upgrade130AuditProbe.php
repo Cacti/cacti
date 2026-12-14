@@ -332,7 +332,12 @@ switch ($scenario) {
 			$insert->execute([$id, $event['event_uuid'], '', 'cacti.test', '1', 'save', '2026-01-01 08:00:00', 'success', '', '', '', audit_event_integrity_hash($event)]);
 		}
 
-		$verdict['repairs'] = upgrade_audit_event_time_repairs_1_3_0();
+		// Audit 1.2 wrote PHP's local time and no event uuid
+		date_default_timezone_set('Europe/Berlin');
+		$conn->exec("INSERT INTO audit_log (id, event_uuid, event_time) VALUES (4, NULL, '2026-01-01 10:00:00')");
+
+		$verdict['staged']  = upgrade_audit_event_time_repairs_1_3_0();
+		$verdict['repairs'] = $conn->query('SELECT id, event_time FROM audit_log_time_repair ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
 
 		break;
 	case 'time_repairs':

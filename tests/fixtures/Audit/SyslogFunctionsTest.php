@@ -495,3 +495,16 @@ it('accepts absolute TLS file paths on Windows as well as Unix', function (strin
 	'relative'      => ['certs/ca.pem', false],
 	'drive only'    => ['C:ca.pem', false],
 ]);
+
+it('sends stored details whole in a JSON record within the transport limit', function () {
+	$details          = json_encode(array_fill(0, 9000, 'value'));
+	$event            = audit_syslog_test_event();
+	$event['details'] = $details;
+
+	$record = audit_syslog_record($event, audit_syslog_test_config(['format' => 'json', 'transport' => 'tcp']));
+
+	expect(strlen($details))->toBeGreaterThan(65536)
+		->and($record['status'])->toBe('ready')
+		->and($record['record'])->not->toContain('[TRUNCATED]')
+		->and($record['record'])->toContain(substr(json_encode($details), 1, -1));
+});

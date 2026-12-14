@@ -645,7 +645,8 @@ function audit_syslog_message_payload(array $event, array $config): string {
 	}
 
 	if ($config['format'] === 'json') {
-		return audit_json_encode(audit_syslog_normalized_data($event, $config), JSON_UNESCAPED_SLASHES);
+		// The stored blobs were bounded when written; the whole record is checked against the transport limit
+		return audit_json_encode_complete(audit_syslog_normalized_data($event, $config), JSON_UNESCAPED_SLASHES);
 	}
 
 	return 'Audit event ' . (string) ($event['event_uuid'] ?? '');

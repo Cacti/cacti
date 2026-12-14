@@ -588,6 +588,23 @@ function audit_json_encode(mixed $data, int $options = 0): string {
 }
 
 /**
+ * Encodes data as JSON in full, for values that were bounded when they were
+ * stored, such as an event's serialized post, object_data and details, so
+ * encoding them again does not cut them at the logging bound.  Falls back to
+ * audit_json_encode() when the data cannot be encoded.
+ *
+ * @param mixed $data    The data to encode.
+ * @param int   $options Additional json_encode() option flags.
+ *
+ * @return string The encoded JSON.
+ */
+function audit_json_encode_complete(mixed $data, int $options = 0): string {
+	$json = json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE | $options, 32);
+
+	return $json !== false ? $json : audit_json_encode($data, $options);
+}
+
+/**
  * Safely decodes a JSON string, capturing any decoding error message
  * instead of throwing, for callers that need to distinguish a
  * successfully-decoded null from a decoding failure. Used throughout
@@ -682,11 +699,13 @@ function audit_utc_time(?float $microtime = null): string {
  * fraction, so an event the plugin stored in a TIMESTAMP column still
  * verifies once that column is datetime(6).
  *
- * @param array<string,mixed> $event The event fields to hash.
+ * @param array<string,mixed> $event   The event fields to hash.
+ * @param bool                $bounded Hash the logging-bounded form the
+ *                                     plugin used, to verify its events.
  *
  * @return string The computed SHA-256 hex hash.
  */
-function audit_event_integrity_hash(array $event): string {
+function audit_event_integrity_hash(array $event, bool $bounded = false): string {
 	$event_time = $event['event_time'] ?? '';
 
 	if (is_string($event_time)) {
@@ -706,7 +725,10 @@ function audit_event_integrity_hash(array $event): string {
 		'details'          => $event['details'] ?? ''
 	];
 
-	return hash('sha256', audit_json_encode($material, JSON_UNESCAPED_SLASHES));
+	// The whole material is hashed, so a change past the logging bound is still seen
+	return hash('sha256', $bounded
+		? audit_json_encode($material, JSON_UNESCAPED_SLASHES)
+		: audit_json_encode_complete($material, JSON_UNESCAPED_SLASHES));
 }
 
 /**

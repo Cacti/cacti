@@ -136,6 +136,14 @@ test('a failed plugin realm lookup is an upgrade error and grants nothing', func
 		->and($verdict['errors'])->toBeGreaterThan(0);
 });
 
+test('Audit 1.2 CLI runs get the type and target core recognises a CLI run by', function () {
+	$source = file_get_contents(dirname(__DIR__, 3) . '/install/upgrades/1_3_0.php');
+
+	expect($source)->toContain("SET event_type = 'cacti.cli.executed',\n\t\t\tevent_category = 'system',\n\t\t\tactor_type = 'system',\n\t\t\ttarget_type = 'cli_command',")
+		->toContain("WHERE event_uuid IS NULL\n\t\tAND action = 'cli'\n\t\tAND user_id = 0\n\t\tAND event_type = 'cacti.request'\");")
+		->and(strpos($source, "SET event_type = 'cacti.cli.executed'"))->toBeLessThan(strpos($source, "\n\tupgrade_audit_event_time_1_3_0();"));
+});
+
 test('the plugin outcome column is dropped only after its values were copied', function () {
 	$source = file_get_contents(dirname(__DIR__, 3) . '/install/upgrades/1_3_0.php');
 
@@ -144,8 +152,12 @@ test('the plugin outcome column is dropped only after its values were copied', f
 });
 
 test('an event another collector wrote in its own zone keeps the time its hash verifies', function () {
-	// Event 1 verifies as converted, event 2 only in the +02:00 collector's zone, and event 3 in none
-	expect(upgrade_audit_probe('event_time_zones')['repairs'])->toBe(['2' => '2026-01-01 10:00:00']);
+	$verdict = upgrade_audit_probe('event_time_zones');
+
+	// Event 1 verifies as converted, event 2 only in the +02:00 collector's zone, event 3 in none,
+	// and Audit 1.2's event 4 moves from Berlin local time to UTC
+	expect($verdict['staged'])->toBeTrue()
+		->and($verdict['repairs'])->toBe(['2' => '2026-01-01 10:00:00', '4' => '2026-01-01 09:00:00']);
 });
 
 test('event times staged before the conversion are restored after it, and kept until that works', function () {
@@ -167,7 +179,7 @@ test('the Audit event time is converted in the zone the plugin wrote it in', fun
 	expect($body)->toContain("\$lookup = db_install_fetch_cell('SELECT timezone\n\t\t\tFROM poller\n\t\t\tWHERE id = ?'")
 		->toContain("if (\$lookup['status'] !== DB_STATUS_SUCCESS) {")
 		->toContain("db_install_execute('SET SESSION time_zone = ?', [\$writer])")
-		->toContain('$repairs = $zoned === DB_STATUS_SUCCESS ? upgrade_audit_event_time_repairs_1_3_0() : null;')
+		->toContain('if ($zoned === DB_STATUS_SUCCESS && upgrade_audit_event_time_repairs_1_3_0()) {')
 		->and(strpos($body, "if (\$lookup['status'] !== DB_STATUS_SUCCESS) {"))->toBeLessThan(strpos($body, 'ALTER TABLE audit_log MODIFY event_time'));
 });
 
