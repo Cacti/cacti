@@ -791,7 +791,8 @@ class Installer implements JsonSerializable {
 	 * @return void No value is returned.
 	 */
 	public function setRuntime($param_runtime = 'unknown') {
-		if ($param_runtime == 'Web' || $param_runtime == 'Cli' || $param_runtime == 'Json') {
+		if ($param_runtime == 'Web' || $param_runtime == 'Cli' || $param_runtime == 'Json' || $param_runtime === 'unknown') {
+			/* 'unknown' is the default of install/background.php, which names no runtime */
 			$this->runtime = $param_runtime;
 		} else {
 			$this->addError(Installer::STEP_WELCOME, '', 'Failed to apply specified runtime');
@@ -4409,7 +4410,12 @@ class Installer implements JsonSerializable {
 			$date = DateTime::createFromFormat('U', (string) (int) $value);
 		}
 
-		return $date === false ? new DateTime() : $date;
+		if ($date === false) {
+			return new DateTime();
+		}
+
+		/* a Unix timestamp parses as UTC; report it in the server's time zone like the rest of the log */
+		return $date->setTimezone(new DateTimeZone(date_default_timezone_get()));
 	}
 
 	/**
