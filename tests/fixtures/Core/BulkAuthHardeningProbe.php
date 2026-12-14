@@ -63,6 +63,7 @@ function db_execute_prepared($sql, $params = array()) {
 	return true;
 }
 
+\cacti_fixture_source_function($root . '/include/session.php', 'cacti_db_session_owner', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/include/session.php', 'cacti_db_session_read', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/include/session.php', 'cacti_db_session_write', __NAMESPACE__);
 
