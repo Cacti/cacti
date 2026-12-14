@@ -333,6 +333,19 @@ function ldap_errno(...$arguments) : int {
 
 	return $answer instanceof \Closure ? $answer() : $answer;
 }
+function ldap_exop_whoami(...$arguments) : string|false {
+	// servers without the operation answer false
+	$GLOBALS['cld_ldap']['calls'][] = ['whoami', $arguments];
+
+	return $GLOBALS['cld_ldap']['answers']['whoami'] ?? false;
+}
+function ldap_read(...$arguments) : mixed {
+	return cld_ldap('read', $arguments);
+}
+// PHP without ldap_exop_whoami(), when a case asks for it
+function function_exists(string $name) : bool {
+	return !($name === 'ldap_exop_whoami' && !empty($GLOBALS['cld_no_whoami'])) && \function_exists($name);
+}
 function ldap_explode_dn(string $dn, int $with_attrib) : array|false {
 	return \ldap_explode_dn($dn, $with_attrib);
 }
@@ -415,8 +428,8 @@ foreach (['<username>@example.test', 'CORP\<username>'] as $name) {
 		'several names'                            => [[0, 0], [2, 0], $both, 8, 'more than one directory entry matches', 2],
 		'one name from a partial search'           => [[0, 0], [1, 4], $both, 8, 'the search did not complete', 2],
 		'no match and a listed username'           => [[0, 0], [0, 0], ['jane' => true], 0, '', 2],
-		'no match and no listed username'          => [[0, 0], [0, 0], $entry, 8, '', 2],
-		'no match and no such group'               => [[0, 0], [0, 0], -1, 12, '', 2],
+		'no match and no listed username'          => [[0, 0], [0, 0], $entry, 8, 'no directory entry was found for the bind name', 2],
+		'no match and no such group'               => [[0, 0], [0, 0], -1, 12, 'no directory entry was found for the bind name', 2],
 	] as $label => [$principal, $names, $answers, $expected_error, $reason, $searches]) {
 		$GLOBALS['cld_log']   = [];
 		$step                 = static fn () : ?array => count(array_keys(array_column($GLOBALS['cld_ldap']['calls'], 0), 'search', true)) === 1 ? $principal : $names;
@@ -435,6 +448,90 @@ foreach (['<username>@example.test', 'CORP\<username>'] as $name) {
 		cld_check($name . ' filters with ' . $label, $filters, array_slice(["(userPrincipalName=$bound)", "(|(uid=$bound)(cn=$bound))"], 0, $searches));
 	}
 }
+
+// Active Directory answers DOMAIN\account when asked who is bound. That account
+// decides, in its own domain: an account name can exist once in every domain of
+// a forest. Each case is the answer, the DNs found for the account name, the
+// group members, the expected error and the logged reason.
+$jane    = 'CN=jane,OU=People,DC=corp,DC=test';
+$away    = 'CN=jane,OU=People,DC=other,DC=corp,DC=test';
+$nothing = 'no directory entry was found for the bind name';
+
+/** Sign in against a forest with the domains CORP and OTHER. */
+$forest = static function (string $name, string|false $identity, array $accounts, array $members, int $errno = 0, array $principals = []) use ($group) : array {
+	$GLOBALS['cld_log']   = [];
+	$filters              = static fn () : array => array_column(array_column(array_values(array_filter($GLOBALS['cld_ldap']['calls'], static fn (array $call) : bool => $call[0] === 'search')), 1), 2);
+	$last                 = static fn () : string => (string) (array_slice($filters(), -1)[0] ?? '');
+	[$result, $calls]     = cld_ldap_run('Authenticate', ['dn' => $name] + $group, [
+		'whoami'        => $identity,
+		'read'          => new LDAP\Result(),
+		'search'        => static fn () : ?object => $errno === 1 && str_starts_with($last(), '(sAMAccountName') ? null : new LDAP\Result(),
+		'errno'         => static fn () : int => str_starts_with($last(), '(sAMAccountName') ? $errno : 0,
+		'get_entries'   => static function () use ($last, $accounts) : array {
+			if ($last() === '') {
+				return ['count' => 1, 0 => ['configurationnamingcontext' => ['count' => 1, 0 => 'CN=Configuration,DC=corp,DC=test']]];
+			}
+
+			if (preg_match('/nETBIOSName=(\w+)/', $last(), $matches) === 1) {
+				$domain = ['CORP' => 'DC=corp,DC=test', 'OTHER' => 'DC=other,DC=corp,DC=test'][$matches[1]] ?? null;
+
+				return $domain === null ? ['count' => 0] : ['count' => 1, 0 => ['ncname' => ['count' => 1, 0 => $domain]]];
+			}
+
+			return ['count' => count($accounts)] + array_map(static fn (string $dn) : array => ['dn' => $dn], $accounts);
+		},
+		'count_entries' => count($principals),
+		'first_entry'   => 'entry',
+		'get_dn'        => $principals[0] ?? null,
+		'compare'       => $members,
+	]);
+
+	return [$result['error_num'], implode("\n", preg_grep('/group membership/', $GLOBALS['cld_log'])), $filters(), $calls];
+};
+
+foreach (['<username>@example.test', 'CORP\<username>', '<username>'] as $name) {
+	foreach ([
+		'a member'                                  => [['u:CORP\jane', [$jane], [$jane => true]], 0, ''],
+		'not a member'                              => [['u:CORP\jane', [$jane], []], 8, ''],
+		'the same name in another domain'           => [['u:CORP\jane', [$away, $jane], [$away => true]], 8, ''],
+		'a member beside another domain'            => [['u:CORP\jane', [$away, $jane], [$jane => true]], 0, ''],
+		'only the other domain is found'            => [['u:CORP\jane', [$away], [$away => true]], 8, $nothing],
+		'bound in the other domain'                 => [['u:OTHER\jane', [$jane], [$jane => true]], 8, $nothing],
+		'one entry from a partial search'           => [['u:CORP\jane', [$jane], [$jane => true], 4], 0, ''],
+		'two entries in the domain'                 => [['u:CORP\jane', [$jane, 'CN=x,DC=corp,DC=test'], [$jane => true]], 8, 'more than one directory entry matches'],
+		'a failed account search'                   => [['u:CORP\jane', [], [$jane => true], 1], 8, 'the search did not complete, LDAP error 1'],
+		'a failed account search and a listed name' => [['u:CORP\jane', [], ['jane' => true], 1], 0, ''],
+		'no entry and a listed name'                => [['u:CORP\jane', [], ['jane' => true]], 0, ''],
+		'an unknown domain'                         => [['u:FAR\jane', [$jane], [$jane => true]], 8, $nothing],
+		'an unknown domain and a principal name'    => [['u:FAR\jane', [$away], [$jane => true], 0, [$jane]], 0, ''],
+		'a DN'                                      => [['dn:' . $jane, [], [$jane => true]], 0, ''],
+		'a DN outside the group'                    => [['dn:' . $away, [$jane], [$jane => true]], 8, ''],
+		'an empty answer and a principal name'      => [['', [], [$jane => true], 0, [$jane]], 0, ''],
+		'an empty DN and a principal name'          => [['dn:', [], [$jane => true], 0, [$jane]], 0, ''],
+		'a name without a domain'                   => [['u:jane', [$jane], [$jane => true]], 8, $nothing],
+		'the operation is refused'                  => [[false, [$jane], [$jane => true]], 8, $nothing],
+	] as $label => [$arguments, $expected_error, $reason]) {
+		[$error_num, $logged, , $calls] = $forest($name, ...$arguments);
+		cld_check($name . ' bound as ' . $label, [$error_num, $reason === '' ? $logged === '' : str_contains($logged, $reason), $calls[1]], [$expected_error, true, 'whoami']);
+	}
+}
+
+// A bare name that belongs to another account, such as its display name.
+foreach ([
+	'the entry of the other account' => [['CN=mallory,DC=corp,DC=test'], ''],
+	'no entry'                       => [[], $nothing],
+] as $label => [$accounts, $reason]) {
+	[$error_num, $logged] = $forest('<username>', 'u:CORP\mallory', $accounts, ['jane' => true]);
+	cld_check('a listed name used by another account with ' . $label, [$error_num, $reason === '' ? $logged === '' : str_contains($logged, $reason)], [8, true]);
+}
+
+[$error_num] = $forest('<username>@example.test', 'u:CORP\jdoe', ['CN=jdoe,DC=corp,DC=test'], ['CN=jdoe,DC=corp,DC=test' => true]);
+cld_check('the principal name of an account with another name', $error_num, 0);
+
+$GLOBALS['cld_no_whoami'] = true;
+[$error_num, , , $calls]  = $forest('<username>@example.test', 'u:CORP\other', [], [$jane => true], 0, [$jane]);
+unset($GLOBALS['cld_no_whoami']);
+cld_check('the bind name is looked up when PHP cannot ask who is bound', [$error_num, in_array('whoami', $calls, true)], [0, false]);
 
 // Search closes the connection on the bind-only and missing-credential returns.
 [$result, $calls, $left] = cld_ldap_run('Search', ['dn' => 'uid=<username>,dc=example', 'username' => 'jane', 'mode' => 0], []);

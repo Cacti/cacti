@@ -62,7 +62,7 @@ test('username group membership looks the entry up by the name used for the bind
 	$start = strpos($ldapSource, 'function ResolveGroupMemberDn(');
 	$body  = substr($ldapSource, $start, 3000);
 
-	expect($body)->toContain("cacti_ldap_filter(\$template, ['dn' => \$this->dn])");
+	expect($body)->toContain("cacti_ldap_filter(\$template, ['dn' => \$this->dn, 'account' => \$account])");
 	expect($body)->not->toContain('userPrincipalName=\' . $filter_dn');
 });
 
