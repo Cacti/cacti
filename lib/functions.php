@@ -6707,6 +6707,44 @@ function parse_email_details($emails, $max_records = 0, $details = array()) {
 }
 
 /**
+ * Returns the filter keys settings.php checks a setting's value with before it saves it,
+ * for example settings_filter(FILTER_VALIDATE_INT, array('min_range' => 1)).
+ *
+ * @param int $filter The filter_var() filter.
+ * @param mixed $options The filter options, or the callback of FILTER_CALLBACK.
+ *
+ * @return array The 'filter' and 'options' keys of the setting.
+ */
+function settings_filter($filter, $options = array()) {
+	return array('filter' => $filter, 'options' => array('options' => $options));
+}
+
+/**
+ * Checks a comma separated list of Email addresses the way the mailer reads it:
+ * each entry is an address, an address written as 'Name <address>', or a bare
+ * local mailbox name for Sendmail.  Used as the filter of the Email settings.
+ *
+ * @param string $value The list to check.
+ *
+ * @return string|false The list when every entry is valid, otherwise false.
+ */
+function validate_email_list($value) {
+	foreach (explode(',', (string) $value) as $email) {
+		$email = trim($email);
+
+		if (preg_match('/<([^<>]*)>$/', $email, $match)) {
+			$email = trim($match[1]);
+		}
+
+		if (filter_var($email, FILTER_VALIDATE_EMAIL) === false && !preg_match('/^[A-Za-z0-9._-]+$/', $email)) {
+			return false;
+		}
+	}
+
+	return $value;
+}
+
+/**
  * Handles the split emaildetail. Used as part of Cacti's lib functionality.
  *
  * @param mixed $email The email.

@@ -147,7 +147,7 @@ case 'save':
 				$_SESSION['sess_error_fields'][$field_name] = $field_name;
 				$_SESSION['sess_field_values'][$field_name] = get_nfilter_request_var($field_name);
 				$errors[4] = 4;
-				break;
+				continue;
 			}
 
 			$stored = (string) db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?', array($field_name));
@@ -194,7 +194,9 @@ case 'save':
 					array($field_name));
 			}
 		} elseif (isset_request_var($field_name)) {
-			if ($field_array['method'] == 'textbox' && isset($field_array['filter'])) {
+			/* an empty value stays allowed for a setting that is empty by default */
+			if (($field_array['method'] == 'textbox' || $field_array['method'] == 'textarea') && isset($field_array['filter']) &&
+				(get_nfilter_request_var($field_name) !== '' || ($field_array['default'] ?? '') !== '')) {
 				if (isset($field_array['options'])) {
 					$value = filter_var(get_nfilter_request_var($field_name), $field_array['filter'], $field_array['options']);
 				} else {

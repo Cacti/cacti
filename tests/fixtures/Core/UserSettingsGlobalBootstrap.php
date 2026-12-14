@@ -153,4 +153,10 @@ function get_daysfromtime($time) {
 
 require $root . '/include/global_constants.php';
 require $root . '/include/global_arrays.php';
+
+if (!function_exists('settings_filter')) {
+	require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+	cacti_fixture_source_function($root . '/lib/functions.php', 'settings_filter', '');
+}
+
 require $root . '/include/global_settings.php';
