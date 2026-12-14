@@ -122,3 +122,15 @@ it('percent-encodes spaces and reserved characters in the Vault path', function 
 		->and($vault->urls[0])->toContain('/v1/secret/data/net/site%201')
 		->and($vault->urls[0])->not->toContain('site 1');
 });
+
+it('refuses to send a provider request over anything but HTTP or HTTPS', function () {
+	$http = new ReflectionMethod(VaultProvider::class, 'http');
+
+	foreach (['file:///etc/passwd', 'gopher://vault.example.com:8200/', 'dict://127.0.0.1:11211/stats', 'vault.example.com/v1/sys'] as $url) {
+		[$status, $body, $error] = $http->invoke(new VaultProvider(), [], 'GET', $url);
+
+		expect($status)->toBeNull()
+			->and($body)->toBe('')
+			->and($error)->toContain('HTTP or HTTPS');
+	}
+});

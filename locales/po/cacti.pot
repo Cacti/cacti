@@ -27254,3 +27254,7 @@ msgstr ""
 #: lib/credentials.php
 msgid "A privacy passphrase is required when an SNMP v3 privacy protocol is selected."
 msgstr ""
+
+#: lib/Credentials/Providers/AbstractProvider.php
+msgid "Secret providers can only be reached over HTTP or HTTPS."
+msgstr ""

@@ -168,6 +168,12 @@ abstract class AbstractProvider implements CredentialProvider {
 			return [null, '', __('The request to the secret provider has no URL or method.')];
 		}
 
+		$scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+
+		if ($scheme !== 'http' && $scheme !== 'https') {
+			return [null, '', __('Secret providers can only be reached over HTTP or HTTPS.')];
+		}
+
 		$ch = curl_init();
 
 		$timeout = (int) $this->cfg($config, 'timeout', static::DEFAULT_TIMEOUT);
@@ -177,6 +183,8 @@ abstract class AbstractProvider implements CredentialProvider {
 		}
 
 		curl_setopt($ch, CURLOPT_URL, $url);
+		curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+		curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
 		curl_setopt($ch, CURLOPT_CUSTOMREQUEST, strtoupper($method));
 		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $timeout);
