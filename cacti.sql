@@ -1615,7 +1615,7 @@ CREATE TABLE `data_template` (
   `name` varchar(150) NOT NULL default '',
   `data_sources` int(10) unsigned NOT NULL default '0',
   `templates` int(10) unsigned NOT NULL default '0',
-  `last_updated` timestamp default CURRENT_TIMESTAMP,
+  `last_updated` timestamp NOT NULL default CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY `name` (`name`)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
@@ -1767,7 +1767,7 @@ CREATE TABLE `graph_templates` (
   `multiple` char(2) NOT NULL default '',
   `test_source` char(2) NOT NULL default '',
   `graphs` int(10) unsigned NOT NULL default '0',
-  `last_updated` timestamp default CURRENT_TIMESTAMP,
+  `last_updated` timestamp NOT NULL default CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `multiple_name` (`multiple`, `name`),
   KEY `name` (`name`)
@@ -2055,8 +2055,8 @@ CREATE TABLE `host` (
   total_polls int(10) unsigned default '0',
   failed_polls int(10) unsigned default '0',
   availability decimal(8,5) NOT NULL default '100.00000',
-  last_updated timestamp default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  created timestamp default CURRENT_TIMESTAMP,
+  last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  created timestamp NOT NULL default CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY poller_id_disabled (poller_id, disabled),
   KEY host_template_id (host_template_id),
@@ -2116,7 +2116,7 @@ CREATE TABLE `host_snmp_cache` (
   snmp_index varchar(255) NOT NULL default '',
   oid TEXT NOT NULL,
   present tinyint(3) unsigned NOT NULL default '1',
-  last_updated timestamp default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (host_id, snmp_query_id, field_name, snmp_index),
   KEY host_id (host_id, field_name),
   KEY snmp_index (snmp_index),
@@ -2159,7 +2159,7 @@ CREATE TABLE `host_value_cache` (
   dimension varchar(40) NOT NULL default '',
   value varchar(8192) NOT NULL default '',
   time_to_live int(11) NOT NULL default '-1',
-  last_updated TIMESTAMP default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  last_updated TIMESTAMP NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (host_id, dimension)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
 
@@ -2457,7 +2457,7 @@ CREATE TABLE `poller_command` (
   time timestamp NOT NULL default '0000-00-00 00:00:00',
   action tinyint(3) unsigned NOT NULL default '0',
   command varchar(191) NOT NULL default '',
-  last_updated timestamp default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (poller_id, action, command),
   KEY poller_id_last_updated (poller_id, last_updated)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
@@ -2484,7 +2484,7 @@ CREATE TABLE `poller_item` (
   `host_id` mediumint(8) unsigned NOT NULL default '0',
   `action` tinyint(3) unsigned NOT NULL default '1',
   `present` tinyint(3) unsigned NOT NULL default '1',
-  `last_updated` timestamp default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `last_updated` timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `hostname` varchar(100) NOT NULL default '',
   `snmp_community` varchar(100) NOT NULL default '',
   `snmp_version` tinyint(3) unsigned NOT NULL default '0',
@@ -2912,7 +2912,7 @@ CREATE TABLE `snmp_query` (
   `data_input_id` mediumint(8) unsigned NOT NULL default '0',
   `graphs` int(10) unsigned NOT NULL default '0',
   `templates` int(10) unsigned NOT NULL default '0',
-  `last_updated` timestamp default CURRENT_TIMESTAMP,
+  `last_updated` timestamp NOT NULL default CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY name (name)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
