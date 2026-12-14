@@ -117,6 +117,28 @@ test('a graph template item of another graph template is not overwritten', funct
 		->and($res['headers'])->toBe(['Location: graph_templates.php?header=false&action=template_edit&id=0']);
 });
 
+test('the legend item types only add new graph items', function () {
+	foreach (['gt_item:legend' => 'graph_templates_items.php?header=false&action=item_edit&id=11522&graph_template_id=380',
+		'graph_item:legend' => 'graphs_items.php?header=false&action=item_edit&id=5&local_graph_id=9'] as $scenario => $location) {
+		$res = form_validation_probe($scenario);
+
+		expect($res['messages'])->toBe(['graph_item_legend_existing'], $scenario)
+			->and($res['errors'])->toBe(['graph_type_id'], $scenario)
+			->and($res['saves'])->toBe([], $scenario)
+			->and($res['headers'])->toBe(['Location: ' . $location], $scenario);
+	}
+
+	$new = form_validation_probe('gt_item:new_legend');
+
+	expect(array_column(array_column($new['saves'], 'save'), 'text_format'))->toBe(['Cur:', 'Avg:', 'Max:'])
+		->and(array_unique(array_column(array_column($new['saves'], 'save'), 'id')))->toBe(['0']);
+
+	$edit = form_validation_probe('gt_item_edit')['out'];
+
+	expect($edit['existing'])->toBe([4])
+		->and($edit['new'])->toBe([4, 10, 15]);
+});
+
 test('changing the sort type of a tree sorts the whole tree from its root level', function () {
 	$res = form_validation_probe('tree_save:sort');
 

@@ -173,6 +173,14 @@ function form_save() {
 
 		$sequence = get_nfilter_request_var('sequence');
 
+		/* the legend types add a set of new items, they cannot replace an existing one */
+		if (get_request_var('graph_template_item_id') > 0 && in_array(get_request_var('graph_type_id'), array(GRAPH_ITEM_TYPE_LEGEND, GRAPH_ITEM_TYPE_LEGEND_CAMM))) {
+			raise_message('graph_item_legend_existing', __('LEGEND and LEGEND_CAMM can only be used to add new Graph Items.'), MESSAGE_LEVEL_ERROR);
+			$_SESSION['sess_error_fields']['graph_type_id'] = 'graph_type_id';
+
+			$items = array();
+		}
+
 		foreach ($items as $item) {
 			/* generate a new sequence if needed */
 			if (empty($sequence)) {
@@ -542,6 +550,11 @@ function item_edit() {
 		}
 
 		$form_array[$field_name]['form_id'] = (isset($template_item['id']) ? $template_item['id'] : '0');
+	}
+
+	/* the legend types only add new items */
+	if (!empty($template_item)) {
+		unset($form_array['graph_type_id']['array'][GRAPH_ITEM_TYPE_LEGEND], $form_array['graph_type_id']['array'][GRAPH_ITEM_TYPE_LEGEND_CAMM]);
 	}
 
 	draw_edit_form(

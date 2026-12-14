@@ -460,6 +460,30 @@ try {
 			\FormProbe\form_save();
 
 			break;
+		case 'gt_item_edit':
+			function validate_store_request_vars($filters, $prefix) {
+			}
+
+			$GLOBALS['struct_graph_item'] = array('graph_type_id' => array('method' => 'drop_array', 'array' => array(4 => 'LINE1', 10 => 'LEGEND', 15 => 'LEGEND_CAMM')),
+				'task_item_id' => array('method' => 'drop_sql'));
+
+			$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER, graph_template_id INTEGER, local_graph_id INTEGER, task_item_id INTEGER, graph_type_id INTEGER, sequence INTEGER)');
+			$pdo->exec('INSERT INTO graph_templates_item VALUES (11522, 380, 0, 1, 7, 1)');
+
+			probe_load('graph_templates_items.php', 'item_edit');
+
+			foreach (array('existing' => '11522', 'new' => '0') as $name => $id) {
+				probe_request(array('id' => $id, 'graph_template_id' => '380'));
+
+				try {
+					\FormProbe\item_edit();
+				} catch (ProbeStop $e) {
+				}
+
+				$GLOBALS['probe']['out'][$name] = array_keys($GLOBALS['probe']['out']['fields']['graph_type_id']['array']);
+			}
+
+			break;
 		case 'tree_rename':
 			function api_tree_sort_branch(...$args) {
 			}

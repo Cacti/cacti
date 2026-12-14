@@ -207,6 +207,14 @@ function form_save() {
 				header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_request_var('graph_template_id'));
 				exit;
 			}
+
+			/* the legend types add a set of new items, they cannot replace an existing one */
+			if (in_array(get_nfilter_request_var('graph_type_id'), array(GRAPH_ITEM_TYPE_LEGEND, GRAPH_ITEM_TYPE_LEGEND_CAMM))) {
+				raise_message('graph_item_legend_existing', __('LEGEND and LEGEND_CAMM can only be used to add new Graph Items.'), MESSAGE_LEVEL_ERROR);
+				$_SESSION['sess_error_fields']['graph_type_id'] = 'graph_type_id';
+
+				$items = array();
+			}
 		}
 
 		foreach ($items as $item) {
@@ -599,6 +607,11 @@ function item_edit() {
 		ORDER BY dt.name, dtr.data_source_name";
 
 	$mystruct_graph_item = array_merge($data_template_helper, $struct_graph_item);
+
+	/* the legend types only add new items */
+	if (isset($template_item)) {
+		unset($mystruct_graph_item['graph_type_id']['array'][GRAPH_ITEM_TYPE_LEGEND], $mystruct_graph_item['graph_type_id']['array'][GRAPH_ITEM_TYPE_LEGEND_CAMM]);
+	}
 
 	$form_array = array();
 
