@@ -1639,7 +1639,7 @@ function display_output_messages() : mixed {
 			if (!is_array($current_message)) {
 				$current_message = [
 					'level'   => MESSAGE_LEVEL_ERROR,
-					'message' => $_SESSION[SESS_MESSAGES],
+					'message' => $current_message,
 					'title'   => null,
 				];
 			}
@@ -1866,6 +1866,12 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 		return false;
 	}
 
+	// Checked before the recursion depth changes, so a value that cannot be read as
+	// text does not make the next call look like a loop
+	if (!is_array($string) && !($string instanceof \Cacti\Logging\LogEvent) && ($string == '' || trim($string) == '')) {
+		return false;
+	}
+
 	if ($start == null) {
 		$start = microtime(true);
 	}
@@ -1883,13 +1889,6 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 	}
 
 	$database_log ??= false;
-
-	if (!is_array($string) && !($string instanceof \Cacti\Logging\LogEvent) && ($string == '' || trim($string) == '')) {
-		// Leave the recursion depth as found so the next call is not read as a loop
-		$depth--;
-
-		return false;
-	}
 
 	$last_log     = $database_log;
 	$database_log = false;
@@ -10656,7 +10655,7 @@ function text_substitute_line(string $source, string $regex, callable $parser, a
 	return $result;
 }
 
-function text_get_regex_array(mixed $extraSubstitutions = []) : array {
+function text_get_regex_array(mixed $extraSubstitutions = null) : array {
 	static $regex_array = [];
 	static $regex_extra = [];
 
@@ -10944,7 +10943,7 @@ function text_regex_graphs(array $matches, mixed $link = false) : string {
 		if ($link) {
 			$result .= $matches[1] . "<a href='" . htmle($graph_add) . '\'>' . $title . '</a>' . $matches[3];
 		} else {
-			$result .= $title . $matches[3];
+			$result .= $matches[1] . $title . $matches[3];
 		}
 	}
 
