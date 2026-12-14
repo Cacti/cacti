@@ -38,40 +38,33 @@ function get_rrdfile_names($thread_id = 1, $max_threads = 1) {
 	/* Stream data sources are written by a receiver and never have poller items */
 	$sql_polled = '(pi.local_data_id IS NOT NULL OR di.type_id IN (' . DATA_INPUT_TYPE_STREAM . ', ' . DATA_INPUT_TYPE_STREAM_QUERY . '))';
 
+	/* a Data Source has one poller item for each of its OIDs, but one RRDfile; every worker needs the same order to take its own part */
+	$sql = 'SELECT dtd.local_data_id, data_source_path, MAX(rrd_num) AS dsses
+		FROM data_template_data AS dtd
+		LEFT JOIN poller_item AS pi
+		ON pi.local_data_id = dtd.local_data_id
+		LEFT JOIN data_input AS di
+		ON di.id = dtd.data_input_id
+		WHERE ' . $sql_polled . '
+		AND data_source_path != ""
+		AND dtd.local_data_id != 0
+		GROUP BY dtd.local_data_id, data_source_path
+		ORDER BY dtd.local_data_id, data_source_path';
+
 	if ($max_threads == 1) {
-		return db_fetch_assoc('SELECT dtd.local_data_id, data_source_path, rrd_num AS dsses
-			FROM data_template_data AS dtd
-			LEFT JOIN poller_item AS pi
-			ON pi.local_data_id = dtd.local_data_id
-			LEFT JOIN data_input AS di
-			ON di.id = dtd.data_input_id
-			WHERE ' . $sql_polled . '
-			AND data_source_path != ""
-			AND dtd.local_data_id != 0');
+		return db_fetch_assoc($sql);
 	} elseif (cacti_sizeof($newrows)) {
-		return $newrows[$thread_id];
+		return isset($newrows[$thread_id]) ? $newrows[$thread_id] : array();
 	} else {
-		$dsses_total = db_fetch_cell('SELECT SUM(rrd_num)
-			FROM data_template_data AS dtd
-			LEFT JOIN poller_item AS pi
-			ON pi.local_data_id = dtd.local_data_id
-			LEFT JOIN data_input AS di
-			ON di.id = dtd.data_input_id
-			WHERE ' . $sql_polled . '
-			AND data_source_path != ""
-			AND dtd.local_data_id != 0');
+		$rows = db_fetch_assoc($sql);
+
+		if (!cacti_sizeof($rows)) {
+			return array();
+		}
+
+		$dsses_total = array_sum(array_column($rows, 'dsses'));
 
 		$split_size = ceil($dsses_total / $max_threads);
-
-		$rows = db_fetch_assoc('SELECT dtd.local_data_id, data_source_path, rrd_num AS dsses
-			FROM data_template_data AS dtd
-			LEFT JOIN poller_item AS pi
-			ON pi.local_data_id = dtd.local_data_id
-			LEFT JOIN data_input AS di
-			ON di.id = dtd.data_input_id
-			WHERE ' . $sql_polled . '
-			AND data_source_path != ""
-			AND dtd.local_data_id != 0');
 
 		$thread  = 1;
 		$dsses   = 0;
