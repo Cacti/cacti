@@ -2980,8 +2980,16 @@ class Installer implements JsonSerializable {
 
 		$sections['writable_always'] = DB_STATUS_SUCCESS;
 
+		/* getPermissions() runs before the mode is known, so on a remote poller
+		   the install time paths, which must stay writable, are listed here */
+		$always_paths = $this->permissions['always'];
+
+		if ($this->mode == Installer::MODE_POLLER) {
+			$always_paths = array_merge($this->permissions['install'], $always_paths);
+		}
+
 		$class = 'even';
-		foreach($this->permissions['always'] as $path => $valid) {
+		foreach($always_paths as $path => $valid) {
 			$class = ($class == 'even' ? 'odd':'even');
 
 			/* draw the actual header and textbox on the form */

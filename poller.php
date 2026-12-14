@@ -1252,8 +1252,10 @@ function log_cacti_stats($loop_start, $method, $concurrent_processes, $max_threa
 			array($poller_id, round($total_time, 4), $min_time, $max_time, $avg_time, $total_polls + 1), true, $poller_db_cnn_id);
 	}
 
-	// update snmpcache
-	snmpagent_cacti_stats_update($perf_data);
+	// update snmpcache, the SNMP Agent only serves the main data collector
+	if ($poller_id == 1) {
+		snmpagent_cacti_stats_update($perf_data);
+	}
 
 	api_plugin_hook_function('cacti_stats_update', $perf_data);
 

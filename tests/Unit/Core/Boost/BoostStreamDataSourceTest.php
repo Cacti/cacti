@@ -75,6 +75,7 @@ function boostStreamLoadFunctions($root) {
 		'boost_prime_rrd_metadata_cache',
 		'boost_failure_retry_destination_is_current',
 		'boost_validate_poller_ownership',
+		'boost_poller_owned_local_data_ids',
 	) as $function) {
 		\cacti_fixture_source_function($root . '/lib/boost.php', $function, __NAMESPACE__);
 	}

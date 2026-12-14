@@ -1213,6 +1213,29 @@ function boost_validate_poller_ownership($results, $poller_id, $conn = false) {
 		return false;
 	}
 
+	$assigned_ids = boost_poller_owned_local_data_ids($local_data_ids, $poller_id, $conn);
+
+	if ($assigned_ids === false) {
+		return false;
+	}
+
+	sort($assigned_ids);
+	sort($local_data_ids);
+
+	return $assigned_ids === $local_data_ids;
+}
+
+/**
+ * Returns the Data Sources of a list that the Data Collector owns, either
+ * through its poller items, or for a Stream Data Source, through its Device.
+ *
+ * @param array $local_data_ids The Data Source ids to check.
+ * @param int   $poller_id      The Data Collector id.
+ * @param mixed $conn           The database connection of the main Cacti server.
+ *
+ * @return array|false The owned Data Source ids, or false when they could not be read.
+ */
+function boost_poller_owned_local_data_ids($local_data_ids, $poller_id, $conn = false) {
 	$assigned_ids = array();
 
 	foreach (array_chunk($local_data_ids, 1000) as $chunk) {
@@ -1255,10 +1278,7 @@ function boost_validate_poller_ownership($results, $poller_id, $conn = false) {
 		$assigned_ids = array_merge($assigned_ids, array_map('intval', array_column($streamed, 'local_data_id')));
 	}
 
-	sort($assigned_ids);
-	sort($local_data_ids);
-
-	return $assigned_ids === $local_data_ids;
+	return $assigned_ids;
 }
 
 /**

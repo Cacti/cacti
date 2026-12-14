@@ -172,6 +172,12 @@ if (cacti_sizeof($data_queries)) {
 
 		run_data_query($data_query['host_id'], $data_query['snmp_query_id'], false, $force);
 
+		/* the query ran against the main database, which run_data_query() pushes back to the
+		   main database, so a Remote Data Collector refreshes its own copy here */
+		if ($config['poller_id'] > 1) {
+			poller_push_reindex_data_to_poller($data_query['host_id'], $data_query['snmp_query_id'], true, $local_db_cnn_id);
+		}
+
 		$items = db_fetch_cell_prepared('SELECT COUNT(*)
 			FROM host_snmp_cache
 			WHERE host_id = ?
