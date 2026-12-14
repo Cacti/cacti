@@ -207,6 +207,15 @@ test('a long earlier value does not change how a template is judged', function (
 	'invalid UTF-8'   => [str_repeat("\xE3\\", 32000)],
 ]);
 
+test('a path setting cannot complete the name of a variable', function () {
+	$values = ['field' => escapeshellarg('device value'), 'path' => 'php', 'full' => '/usr/bin/php'];
+
+	expect(substitute_script_path('$NAME<path> <field>', $values))->toBe('');
+	expect(substitute_script_path('"$NAME<path>" <field>', $values))->toBe('');
+	expect(substitute_script_path('script ${NAME}<path> <field>', $values))->toBe('script ${NAME}php ' . $values['field']);
+	expect(substitute_script_path('script $NAME<full> <field>', $values))->toBe('script $NAME/usr/bin/php ' . $values['field']);
+});
+
 // Each pattern describes accepted text, so a failed match can only decline.
 test('a pattern that cannot be matched does not accept a template', function (string $limit) {
 	$saved  = ['pcre.jit' => ini_get('pcre.jit'), 'pcre.backtrack_limit' => ini_get('pcre.backtrack_limit')];

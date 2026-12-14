@@ -3198,7 +3198,7 @@ function substitute_script_path($template, $escaped_values) {
 	$now  = $new;
 
 	// Judges the word that ends here. False declines the template.
-	$finish = static function () use (&$now, $idle, $prefix, $evaluates) {
+	$finish = static function (array &$now) use ($idle, $prefix, $evaluates) {
 		$last = $now;
 		$word = $last['word'];
 		$now  = $idle + $now;
@@ -3276,6 +3276,11 @@ function substitute_script_path($template, $escaped_values) {
 				$count++;
 			} elseif (preg_match('~\A(?! )[A-Za-z0-9_./:\\\\ ()@%+=,\~\x80-\xff-]++(?<!\\\\)\z~', $value) === 1 &&
 				($outer === null || $quote !== '' || strpbrk($value, '()') === false)) {
+				if (substr(rtrim($out, 'A..Za..z0..9_'), -1) === '$' && rtrim($value[0], 'A..Za..z0..9_') === '') {
+					// it would become a part of $NAME
+					return '';
+				}
+
 				// a path setting keeps the quotes of the template
 				$out .= $value;
 
@@ -3358,13 +3363,13 @@ function substitute_script_path($template, $escaped_values) {
 
 			$text = $quote = $ch;
 		} elseif ($ch === ' ' || $ch === "\t") {
-			if ($now['word'] !== null && !$finish()) {
+			if ($now['word'] !== null && !$finish($now)) {
 				return '';
 			}
 
 			$text = $ch;
 		} elseif (strpos(";|&\n", $ch) !== false) {
-			if (!$finish() || ($ch === "\n" && $outer !== null)) {
+			if (!$finish($now) || ($ch === "\n" && $outer !== null)) {
 				return '';
 			}
 
@@ -3378,7 +3383,7 @@ function substitute_script_path($template, $escaped_values) {
 				$group++;
 			}
 		} elseif ($ch === ')') {
-			if (!$finish() || ($outer === null && $group === 0)) {
+			if (!$finish($now) || ($outer === null && $group === 0)) {
 				return '';
 			}
 
@@ -3398,7 +3403,7 @@ function substitute_script_path($template, $escaped_values) {
 			}
 		} elseif (($now['word'] === null || $ch === '<' || $ch === '>') && ($text = $match('copy') . $match('redirect')) !== '') {
 			// digits belong to the redirect only at the start of a word
-			if (!$finish()) {
+			if (!$finish($now)) {
 				return '';
 			}
 
@@ -3436,7 +3441,7 @@ function substitute_script_path($template, $escaped_values) {
 		$i += strlen($text);
 	}
 
-	return $quote === '' && $outer === null && $group === 0 && $finish() ? $out : '';
+	return $quote === '' && $outer === null && $group === 0 && $finish($now) ? $out : '';
 }
 
 /**
