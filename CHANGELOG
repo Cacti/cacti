@@ -386,6 +386,7 @@ Cacti CHANGELOG
 -issue#9596: Bind the window resize handler once instead of on every ajax page load
 -issue#9630: Rotate card series through sixteen colours, separate Emerald's series 1 and 3, and keep Emerald's sort arrows clear of right-aligned column titles
 -issue#9651: Keep a pending forced password change in effect for sessions restored from a remember-me cookie, and refuse a sign in whose password fails the forced password rules when the account may not change it
+-issue#9710: Let the Spike Kill purge remove only files that Spike Kill made, and never an RRDfile that a Data Source uses
 -issue#9669: Keep the backup that removespikes.php --backup asks for, and name it when the repair fails
 -issue: Accept quotes and slashes in regular expression search filters
 -issue: Add the local Device to the default Tree only once during installation and run its own Data Queries
