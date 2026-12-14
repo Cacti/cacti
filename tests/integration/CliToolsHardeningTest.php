@@ -941,7 +941,7 @@ test('poller_spikekill only checks the graph templates when a run is due', funct
 
 	$saved = array();
 
-	foreach (array('spikekill_batch', 'spikekill_templates', 'spikekill_lastrun') as $name) {
+	foreach (array('spikekill_batch', 'spikekill_templates', 'spikekill_lastrun', 'spikekill_basetime') as $name) {
 		$saved[$name] = clihard_cell('SELECT value FROM settings WHERE name = ?', array($name));
 		clihard_setting($name, null);
 	}
@@ -954,6 +954,21 @@ test('poller_spikekill only checks the graph templates when a run is due', funct
 		[$status, $output] = clihard_run('poller_spikekill.php', array('--force'));
 		expect($status)->toBe(1, $output)
 			->and($output)->toContain('No valid Graph Templates selected');
+
+		/* a scheduled run that fails validation must not use up the interval */
+		clihard_setting('spikekill_batch', '1');
+		clihard_setting('spikekill_basetime', date('H:i'));
+
+		[$status, $output] = clihard_run('poller_spikekill.php');
+		expect($status)->toBe(1, $output)
+			->and($output)->toContain('No valid Graph Templates selected');
+		expect(clihard_cell("SELECT value FROM settings WHERE name = 'spikekill_lastrun'"))->toBeFalse();
+
+		clihard_setting('spikekill_templates', '999999');
+
+		[$status, $output] = clihard_run('poller_spikekill.php');
+		expect($status)->toBe(0, $output);
+		expect((int) clihard_cell("SELECT value FROM settings WHERE name = 'spikekill_lastrun'"))->toBeGreaterThan(0);
 	} finally {
 		foreach ($saved as $name => $value) {
 			clihard_setting($name, $value === false ? null : $value);
