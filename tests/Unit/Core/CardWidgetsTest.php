@@ -293,7 +293,11 @@ test('the stylesheet colours all sixteen series tokens, far enough apart to tell
 			expect(array_map('intval', $match[1]))->toBe(range(1, 16), $theme . ' sets all sixteen series')
 				->and($cards)->toHaveKey($theme);
 
-			$themes[$theme] = $match[2];
+			preg_match_all('/--cc-sev-(?:up|warn|down):\s*(#[0-9a-f]{6});/i', (string) file_get_contents($file), $severity);
+
+			expect($severity[1])->toHaveCount(3, $theme . ' sets its severity colours');
+
+			$themes[$theme] = [$match[2], $severity[1]];
 		}
 	}
 
@@ -322,12 +326,14 @@ test('the stylesheet colours all sixteen series tokens, far enough apart to tell
 		return [116 * $y - 16, 500 * ($x - $y), 200 * ($y - $z)];
 	};
 
-	$closest = function (array $palette) use ($lab): float {
-		$min = INF;
+	// The closest pair of series, and of a series and a severity colour, as a donut can draw both.
+	$closest = function (array $palette, array $severities = []) use ($lab): float {
+		$min      = INF;
+		$distance = fn ($a, $b) => sqrt(array_sum(array_map(fn ($p, $q) => ($p - $q) ** 2, $lab($a), $lab($b))));
 
 		foreach ($palette as $i => $a) {
-			foreach (array_slice($palette, $i + 1) as $b) {
-				$min = min($min, sqrt(array_sum(array_map(fn ($p, $q) => ($p - $q) ** 2, $lab($a), $lab($b)))));
+			foreach (array_merge(array_slice($palette, $i + 1), $severities) as $b) {
+				$min = min($min, $distance($a, $b));
 			}
 		}
 
@@ -335,8 +341,12 @@ test('the stylesheet colours all sixteen series tokens, far enough apart to tell
 	};
 
 	// Emerald's old series 1 and 3 were under 20 apart and could not be told apart in a donut.
+	preg_match_all('/--cc-sev-(?:up|warn|down),\s*(#[0-9a-f]{6})\)/i', $css, $sev);
+
+	// Series 1-6 keep core's original fallbacks; the added ones also stay clear of the severity colours.
 	expect($closest($fallback[2]))->toBeGreaterThan(25)
-		->and($themes['emerald'][2])->not->toBe('#b1e356');
+		->and($closest(array_slice($fallback[2], 6), array_unique($sev[1])))->toBeGreaterThan(25)
+		->and($themes['emerald'][0][2])->not->toBe('#b1e356');
 
 	// The added fallbacks stay visible on the default light card and on Emerald's dark card,
 	// where a plugin with its own copies of them draws them on an older core.
@@ -345,8 +355,8 @@ test('the stylesheet colours all sixteen series tokens, far enough apart to tell
 			->and($contrast($colour, $cards['emerald']))->toBeGreaterThanOrEqual(3.0, $colour . ' on the Emerald card');
 	}
 
-	foreach ($themes as $theme => $palette) {
-		expect($closest($palette))->toBeGreaterThan(25, $theme . ' series are far enough apart');
+	foreach ($themes as $theme => [$palette, $severities]) {
+		expect($closest($palette, $severities))->toBeGreaterThan(25, $theme . ' series are far enough apart and from its severity colours');
 
 		foreach (array_slice($palette, 6) as $colour) {
 			expect($contrast($colour, $cards[$theme]))->toBeGreaterThanOrEqual(4.5, $colour . ' on the ' . $theme . ' card');

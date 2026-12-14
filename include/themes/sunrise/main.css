@@ -3604,22 +3604,22 @@ select.select2-multi-count.select2-hidden-accessible + .select2-container:not(.s
 	--cc-sev-up: #5cc46a;
 	--cc-sev-warn: #ffab52;
 	--cc-sev-down: #ff6b6b;
-	--cc-series-1: #4fb3ff;
-	--cc-series-2: #ffaa00;
-	--cc-series-3: #5cc46a;
+	--cc-series-1: #19e619;
+	--cc-series-2: #4fd8e8;
+	--cc-series-3: #f2d45c;
 	--cc-series-4: #e8a0d0;
-	--cc-series-5: #ef34ef;
-	--cc-series-6: #ff8a50;
-	--cc-series-7: #e9dcb4;
-	--cc-series-8: #d1ee2b;
-	--cc-series-9: #47f0f0;
-	--cc-series-10: #2bee2b;
-	--cc-series-11: #9d80f5;
-	--cc-series-12: #f25a78;
-	--cc-series-13: #f25abd;
-	--cc-series-14: #cbb84d;
-	--cc-series-15: #b4d4e9;
-	--cc-series-16: #db9284;
+	--cc-series-5: #8fb6e8;
+	--cc-series-6: #abe3c7;
+	--cc-series-7: #e847f0;
+	--cc-series-8: #f292fc;
+	--cc-series-9: #8c7ff5;
+	--cc-series-10: #e9d1b4;
+	--cc-series-11: #f151b0;
+	--cc-series-12: #3eefba;
+	--cc-series-13: #cff8a5;
+	--cc-series-14: #c7ee2b;
+	--cc-series-15: #d9867d;
+	--cc-series-16: #ee652b;
 }
 
 /* Status pills draw white text on the severity colour mixed with black; the brighter Sunrise
