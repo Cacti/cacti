@@ -195,6 +195,15 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 			return [];
 		}
 
+		// Sign in applies the inactive account policy too, or an expired account
+		// could restart its clock before the next maintenance run disables it.
+		if (!secpass_login_expiry_check((int) $user['id'], time())) {
+			$error     = true;
+			$error_msg = __('Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator.');
+
+			return [];
+		}
+
 		$this->enforcePasswordPolicy($username, $password);
 
 		return $user;

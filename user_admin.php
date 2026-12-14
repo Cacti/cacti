@@ -505,6 +505,13 @@ function form_save() : void {
 			db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', [$save['id']]);
 		}
 
+		// re-enabling a disabled account clears the inactivity mark and starts a new
+		// period, or the inactive account policy disables it again on the next run
+		if (!empty($save['id']) && $save['enabled'] == 'on' && ($original_user['enabled'] ?? '') != 'on') {
+			$save['lastlogin']       = time();
+			$save['disabled_reason'] = '';
+		}
+
 		$is_new_user = empty($save['id']);
 
 		$save = api_plugin_hook_function('user_admin_setup_sql_save', $save);
@@ -2001,6 +2008,13 @@ function create_user_filter() : array {
 		'6' => __esc('Never')
 	];
 
+	$statuses = [
+		'-1' => __('Any'),
+		'1'  => __('Enabled'),
+		'2'  => __('Disabled'),
+		'3'  => __('Disabled for Inactivity')
+	];
+
 	$realms = [
 		'-1' => __('All'),
 		'0'  => __('Local'),
@@ -2049,6 +2063,15 @@ function create_user_filter() : array {
 					'pageset'       => true,
 					'array'         => $realms,
 					'value'         => '0'
+				],
+				'status' => [
+					'method'        => 'drop_array',
+					'friendly_name' => __('Status'),
+					'filter'        => FILTER_VALIDATE_INT,
+					'default'       => '-1',
+					'pageset'       => true,
+					'array'         => $statuses,
+					'value'         => '-1'
 				],
 				'rows' => [
 					'method'        => 'drop_array',
@@ -2124,6 +2147,14 @@ function user() : void {
 		$sql_params[] = grv('group');
 	}
 
+	if (grv('status') == 1) {
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . " ua.enabled = 'on'";
+	} elseif (grv('status') == 2) {
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . " ua.enabled = ''";
+	} elseif (grv('status') == 3) {
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . " ua.enabled = '' AND ua.disabled_reason = 'inactive'";
+	}
+
 	if (grv('login') > 0) {
 		if (grv('login') == 1) {
 			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' time > DATE_SUB(NOW(), INTERVAL 1 WEEK)';
@@ -2181,7 +2212,7 @@ function user() : void {
 	$sql_limit = ' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows;
 
 	$user_list = db_fetch_assoc_prepared("SELECT ua.id, ua.username, ua.full_name,
-		ua.realm, ua.enabled, ua.policy_graphs, ua.policy_hosts, ua.policy_graph_templates,
+		ua.realm, ua.enabled, ua.disabled_reason, ua.policy_graphs, ua.policy_hosts, ua.policy_graph_templates,
 		time, MAX(UNIX_TIMESTAMP(time)) as dtime
 		FROM user_auth AS ua
 		LEFT JOIN (
@@ -2253,10 +2284,13 @@ function user() : void {
 				$last_login = __('N/A');
 			} else {
 				$last_login = date('l, F d, Y H:i:s ', $user['dtime']);
+				$last_login .= '(' . __('%d Days', intdiv(time() - (int) $user['dtime'], 86400)) . ')';
 			}
 
 			if ($user['enabled'] == 'on') {
 				$enabled = __('Yes');
+			} elseif ($user['disabled_reason'] == 'inactive') {
+				$enabled = __('No (Inactive)');
 			} else {
 				$enabled = __('No');
 			}

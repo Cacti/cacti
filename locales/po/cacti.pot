@@ -12709,8 +12709,6 @@ msgid "Expire Inactive Accounts"
 msgstr ""
 
 #: include/global_settings.php
-msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
-msgstr ""
 
 #: include/global_settings.php
 msgid "Expire Password"
@@ -25905,4 +25903,33 @@ msgstr ""
 
 #: vdef.php
 msgid "No VDEFs"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The number of days a local account may go without signing in before it is disabled, or 0 to never disable inactive accounts.  The Primary Admin, the Guest User, every user template account and the last enabled account with User Management rights are excluded from this policy.  An account that has never signed in starts its period at the next maintenance run."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Warn Before Expiring Inactive Accounts"
+msgstr ""
+
+#: include/global_settings.php
+msgid "When a user signs in to an account that was within this number of days of being disabled for inactivity, warn them that unused accounts are disabled.  Use 0 to never warn."
+msgstr ""
+
+#: lib/Auth/LocalAuthLoginProvider.php
+msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
+msgstr ""
+
+#: lib/auth.php
+#, php-format
+msgid "Your account had not been used for %d days.  Accounts that are not used for %d days are disabled."
+msgstr ""
+
+#: user_admin.php
+msgid "Disabled for Inactivity"
+msgstr ""
+
+#: user_admin.php
+msgid "No (Inactive)"
 msgstr ""

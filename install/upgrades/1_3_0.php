@@ -485,6 +485,8 @@ function upgrade_to_1_3_0() : void {
 
 	upgrade_input_data_1_3_0();
 
+	upgrade_user_auth_disabled_reason_1_3_0();
+
 	// the database connection of each registered process, so a process killed for running too
 	// long does not leave its statement running on the server
 	db_install_add_column('processes', ['name' => 'connection_id', 'type' => 'bigint(20)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'timeout']);
@@ -1445,4 +1447,13 @@ function upgrade_input_data_1_3_0() : void {
 			WHERE dtd.id = data_input_data.data_template_data_id
 			AND dif.id = data_input_data.data_input_field_id
 		)');
+}
+
+/**
+ * Adds user_auth.disabled_reason, which marks an account the inactive account
+ * policy disabled so User Management can tell it from one an administrator
+ * disabled. Adding the column again is a no-op, so the upgrade can be rerun.
+ */
+function upgrade_user_auth_disabled_reason_1_3_0() : void {
+	db_install_add_column('user_auth', ['name' => 'disabled_reason', 'type' => 'varchar(20)', 'NULL' => false, 'default' => '', 'after' => 'tfa_secret']);
 }
