@@ -174,7 +174,10 @@ jobs:
           # POSIX and pcntl are unavailable on native Windows; the applicable
           # Unix signal and socket contracts declare explicit platform skips.
           install-args: --prefer-dist --no-progress --no-interaction --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
+      # The job runs the pull request's own commit, so a branch that predates
+      # these tests has nothing to run here.
       - name: Exercise native pipe framing, process recovery and state storage
+        if: hashFiles('tests/Unit/DataCollection/Poller/ScriptServerProcessTest.php') != ''
         timeout-minutes: 5
         shell: bash
         env:
@@ -192,7 +195,7 @@ jobs:
             tests/Unit/DataCollection/DataQuery/ScriptQueryCommandTest.php --filter 'keep Windows paths intact'
           php tests/fixtures/Core/CollectorEntrypointContracts.php cgi
       - name: Preserve native Windows evidence
-        if: always()
+        if: always() && hashFiles('tests/Unit/DataCollection/Poller/ScriptServerProcessTest.php') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-script-server-coverage-${{ matrix.php }}
