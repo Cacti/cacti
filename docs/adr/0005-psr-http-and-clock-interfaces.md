@@ -9,8 +9,8 @@
 
 ## Context
 
-At develop revision `728c85b69228d0a6e4161501473b008afc025a09`, core makes
-outbound HTTP requests in four places, and only one of them is hardened.
+At develop revision `728c85b69228d0a6e4161501473b008afc025a09`, these
+four cURL call sites fetch from other hosts, and only one of them is hardened.
 
 | Site | Used for | Redirects | Timeout | Address check |
 |---|---|---|---|---|
@@ -18,6 +18,11 @@ outbound HTTP requests in four places, and only one of them is hardened.
 | `plugin_make_github_request()` in `lib/plugins.php` | plugin list and archives from GitHub | followed for archives | none | no |
 | password breach lookup in `lib/auth.php` | `api.pwnedpasswords.com` | up to 10 | 120 s | no |
 | geocoding in `cli/add_site.php` | site coordinates | followed | 10 s | no |
+
+Three more paths use PHP's stream wrapper and are outside this record:
+`help.php` fetches a page from a fixed host, `poller_script_http_get()` reads
+devices that are often on private addresses, and the remote agent calls talk to
+Cacti's own data collectors.
 
 `cacti_http()` already refuses any host that resolves to a loopback, private,
 link-local or reserved address and verifies TLS. The other three each set their
@@ -57,8 +62,8 @@ adopt PSR-20 for time in namespaced code with a clock Cacti owns.
    they apply to every request and to every hop if a caller enables redirects.
    The factory uses the cURL handler only and fails if cURL is missing, because
    Guzzle's stream handler ignores the pin.
-2. **`cacti_http()` stays.** Its name, signature, return shape and error
-   strings do not change. It becomes a thin wrapper over the factory's client.
+2. **`cacti_http()` stays.** Its name, signature and return shape do not
+   change. It refuses more addresses and has messages for the new refusals. It becomes a thin wrapper over the factory's client.
    Plugins and procedural code keep calling it.
 3. **PSR-18, PSR-7 and PSR-17 are the typed surface.** Namespaced code that
    needs HTTP takes `Psr\Http\Client\ClientInterface` and receives the
@@ -67,6 +72,10 @@ adopt PSR-20 for time in namespaced code with a clock Cacti owns.
 4. **The other three sites move onto the factory**, one pull request each, with
    the options each one needs stated at the call site (for example redirects
    for GitHub archives, which the middleware then checks hop by hop).
+   `cli/add_site.php` accepts a proxy on its command line, and the factory drops
+   proxies set in code, so the factory needs a way to take an administrator's
+   proxy before that site moves. Its pull request also has to follow #9321,
+   which changes the same command.
 5. **PSR-20.** Add `psr/clock`. `Cacti\Clock\SystemClock` implements
    `Psr\Clock\ClockInterface`, and tests use a frozen clock. New namespaced code
    takes the interface. `Cacti\RateLimiter\Clock` keeps `sleep()`, which PSR-20
@@ -74,18 +83,20 @@ adopt PSR-20 for time in namespaced code with a clock Cacti owns.
    `time()` calls are not rewritten.
 6. **OAuth traffic.** `league/oauth2-client` providers are given the factory's
    client through `setHttpClient()`, so identity provider requests follow the
-   same rules.
+   same rules. A mail or identity provider on a private address would then be
+   refused, so this step waits for a setting that allows named hosts (#9614
+   proposes one for OpenID Connect).
 
 ### Dependencies, against ADR 0004
 
 | Package | Change | Lockfile effect | PHP floor | License |
 |---|---|---|---|---|
-| `guzzlehttp/guzzle` `^7.11` | becomes a direct requirement | none; already resolved at 7.18.0 | `^7.2.5 \|\| ^8.0` | MIT |
-| `guzzlehttp/psr7`, `psr/http-client`, `psr/http-factory`, `psr/http-message` | become direct requirements when core first names their classes | none; already resolved | `^7.0` or later, `\|\| ^8.0` | MIT |
+| `guzzlehttp/guzzle` `^7.18` | becomes a direct requirement | none; already resolved at 7.18.0 | `^7.2.5 \|\| ^8.0` | MIT |
+| `guzzlehttp/psr7`, `guzzlehttp/promises`, `psr/http-client`, `psr/http-factory`, `psr/http-message` | become direct requirements when core first names their classes | none; already resolved | `^7.0` or later, `\|\| ^8.0` | MIT |
 | `psr/clock` `^1.0` | new | one package, one interface, no dependencies | `^7.0 \|\| ^8.0` | MIT |
 
-`^7.11` is the first Guzzle release with the `protocols` request option the
-factory sets. Nothing here replaces a package ADR 0004 removes. The runtime
+`^7.18` is the release already installed. Published advisories affect releases
+before 7.15.2, including one about host checks. Nothing here replaces a package ADR 0004 removes. The runtime
 package count goes from 62 to 63. The change applies to develop only. The
 upgrade owner for these packages is named when this record is accepted.
 
@@ -119,14 +130,15 @@ upgrade owner for these packages is named when this record is accepted.
 ## Consequences
 
 - Positive: one place decides how Cacti talks to other hosts; the three
-  unhardened sites gain the address check, TLS verification and timeouts;
+  unhardened sites gain the address check and consistent timeouts;
   HTTP and time become replaceable in tests without shadowing functions.
 - Negative: Guzzle becomes a package core depends on by name, with its release
   cadence; a mistake in the factory affects every outbound request; one new
   runtime package.
-- Neutral: `cacti_http()` and the plugin-facing behavior do not change.
-  Requests now carry a `User-Agent` of `Cacti`. A transport failure reports
-  status 0 where cURL sometimes reported a partial status.
+- Neutral: plugins call `cacti_http()` as before. Requests carry a `User-Agent`
+  of `Cacti` and use HTTP/1.1, where cURL could negotiate HTTP/2. A transport
+  failure reports status 0 where cURL sometimes reported a partial status.
+  Guzzle ignores proxy environment variables under a Windows web server.
 
 ## Delivery
 
@@ -135,7 +147,8 @@ Each step is one pull request and can be reverted on its own.
 1. `cacti_http()` on the factory, with the guard as middleware.
 2. `plugin_make_github_request()`, the password breach lookup and
    `cli/add_site.php`, one each.
-3. OAuth providers receive the factory's client.
+3. OAuth providers receive the factory's client, once named private hosts can be
+   allowed.
 4. `psr/clock`, `Cacti\Clock\SystemClock` and the `Cacti\Auth` call sites.
 5. An architecture test that fails when namespaced code calls `curl_*` outside
    `Cacti\Http` or `time()` outside `Cacti\Clock`.
