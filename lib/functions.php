@@ -1766,10 +1766,11 @@ function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') {
  * @param mixed &$page_nr (int) the page we want to show rows for.
  * @param mixed &$total_rows (int) the total number of rows in the logfile.
  * @param mixed $matches (bool) match or does not match the filter.
+ * @param string $exclude A Log Viewer Exclusion Regex; matching lines are left out and not counted.
  *
  * @return array Array.
  */
-function tail_file($file_name, $number_of_lines, $message_type = -1, $filter = '', &$page_nr = 1, &$total_rows = 0, $matches = true) {
+function tail_file($file_name, $number_of_lines, $message_type = -1, $filter = '', &$page_nr = 1, &$total_rows = 0, $matches = true, $exclude = '') {
 	if (!file_exists($file_name)) {
 		touch($file_name);
 		return array();
@@ -1791,11 +1792,13 @@ function tail_file($file_name, $number_of_lines, $message_type = -1, $filter = '
 
 	$page_nr         = max(1, (int) $page_nr);
 	$number_of_lines = max(1, (int) $number_of_lines);
+	$exclude         = $exclude != '' ? clog_exclude_pattern($exclude) : false;
 
 	/* Count all lines in the logfile */
 	$total_rows = 0;
 	while (($line = fgets($fp)) !== false) {
-		if (determine_display_log_entry($message_type, $line, $filter, $matches, $host_descriptions)) {
+		if (determine_display_log_entry($message_type, $line, $filter, $matches, $host_descriptions) &&
+			($exclude === false || !preg_match($exclude, $line))) {
 			++$total_rows;
 		}
 	}
@@ -1824,7 +1827,7 @@ function tail_file($file_name, $number_of_lines, $message_type = -1, $filter = '
 	while (($line = fgets($fp)) !== false) {
 		$display = determine_display_log_entry($message_type, $line, $filter, $matches, $host_descriptions);
 
-		if ($display === false) {
+		if ($display === false || ($exclude !== false && preg_match($exclude, $line))) {
 			continue;
 		}
 		if ($i < $start) {
@@ -2008,6 +2011,28 @@ function clog_search_matches($filter, $line, $include) {
 	}
 
 	return stripos($line, $filter) !== false;
+}
+
+/**
+ * Compiles the Log Viewer Exclusion Regex.  A value that is already a complete
+ * pattern with its own delimiters, such as '/AUTH/i' or '(Admin|Login)', is used
+ * as it is, any other value is the body of the pattern.  Also used as the filter
+ * of the setting.
+ *
+ * @param string $regex The Exclusion Regex.
+ *
+ * @return string|false The pattern to pass to preg_match(), or false when it is not valid.
+ */
+function clog_exclude_pattern($regex) {
+	$regex = (string) $regex;
+
+	foreach (array($regex, "\x01" . $regex . "\x01") as $pattern) {
+		if ($regex !== '' && @preg_match($pattern, '') !== false) {
+			return $pattern;
+		}
+	}
+
+	return false;
 }
 
 /**

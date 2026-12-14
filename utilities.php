@@ -1344,7 +1344,7 @@ function utilities_view_logfile() {
 			'default' => '-1'
 			),
 		'rfilter' => array(
-			'filter'  => FILTER_VALIDATE_IS_REGEX,
+			'filter'  => FILTER_UNSAFE_RAW,
 			'pageset' => true,
 			'default' => ''
 			),
@@ -1414,7 +1414,7 @@ function utilities_view_logfile() {
 			'&message_type=' + $('#message_type').val() +
 			'&refresh=' + $('#refresh').val() +
 			'&reverse=' + $('#reverse').val() +
-			'&rfilter=' + base64_encode($('#rfilter').val()) +
+			'&rfilter=' + encodeURIComponent($('#rfilter').val()) +
 			'&filename=' + encodeURIComponent($('#filename').val()) +
 			'&action=view_logfile' +
 			'&header=false';
@@ -1494,12 +1494,11 @@ function utilities_view_logfile() {
 					</td>
 					<td>
 						<select id='message_type'>
-							<option value='-1'<?php if (get_request_var('message_type') == '-1') {?> selected<?php }?>><?php print __('All');?></option>
-							<option value='1'<?php if (get_request_var('message_type') == '1') {?> selected<?php }?>><?php print __('Stats');?></option>
-							<option value='2'<?php if (get_request_var('message_type') == '2') {?> selected<?php }?>><?php print __('Warnings');?></option>
-							<option value='3'<?php if (get_request_var('message_type') == '3') {?> selected<?php }?>><?php print __('Errors');?></option>
-							<option value='4'<?php if (get_request_var('message_type') == '4') {?> selected<?php }?>><?php print __('Debug');?></option>
-							<option value='5'<?php if (get_request_var('message_type') == '5') {?> selected<?php }?>><?php print __('SQL Calls');?></option>
+							<?php
+							foreach (clog_message_types() as $index => $type) {
+								print "<option value='" . $index . "'" . (get_request_var('message_type') == $index ? ' selected' : '') . '>' . $type . '</option>';
+							}
+							?>
 						</select>
 					</td>
 					<td>
@@ -1545,7 +1544,7 @@ function utilities_view_logfile() {
 
 	/* read logfile into an array and display */
 	$total_rows      = 0;
-	$number_of_lines = get_request_var('tail_lines') < 0 ? read_config_option('max_display_rows') : get_request_var('tail_lines');
+	$number_of_lines = clog_display_lines(get_request_var('tail_lines'));
 
 	$logcontents = tail_file($logfile, $number_of_lines, get_request_var('message_type'), get_request_var('rfilter'), $page_nr, $total_rows);
 
