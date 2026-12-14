@@ -47,6 +47,9 @@ beforeEach(function () {
 afterEach(function () {
 	global $database_sessions;
 
+	// the column cache is keyed by connection object id; leave nothing for the next connection to inherit
+	db_column_type_cache_reset();
+
 	if ($this->previous === null) {
 		unset($database_sessions[$this->connectionKey]);
 	} else {
