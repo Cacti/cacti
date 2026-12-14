@@ -25,13 +25,14 @@ $check = static function ($actual, $expected, string $case) : void {
 	}
 };
 
-// Cover parser boundaries independently of the shell: malformed and unknown
-// placeholders remain literal, raw paths retain quoting, values are single-pass.
+// Cover parser boundaries independently of the shell: malformed placeholders
+// remain literal, unknown ones are removed, raw paths retain quoting, values are
+// single-pass.
 $cases = [
 	['', [], ''],
 	['plain', [], 'plain'],
-	['<unknown>', [], '<unknown>'],
-	['"<unknown>"', [], '"<unknown>"'],
+	['<unknown>', [], ''],
+	['"<unknown>"', [], '""'],
 	['<bad-name>', [], '<bad-name>'],
 	['<unterminated', [], '<unterminated'],
 	['<0_>', ['0_' => 'ok'], 'ok'],

@@ -57,8 +57,8 @@ test('GHSA-5v3j: a token embedded in a larger quoted word keeps the value safely
 		->and(substitute_script_path('"a<arg1>b"', ['arg1' => $esc]))->toBe('"a"' . $esc . '"b"');
 });
 
-test('GHSA-5v3j: an unknown token keeps its literal form and quotes', function () {
-	expect(substitute_script_path('"<nope>"', ['arg1' => 'x']))->toBe('"<nope>"');
+test('GHSA-5v3j: an unknown token is removed and the template keeps its quotes', function () {
+	expect(substitute_script_path('"<nope>"', ['arg1' => 'x']))->toBe('""');
 });
 
 test('GHSA-5v3j: single-pass fq9x behaviour is retained', function () {

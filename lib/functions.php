@@ -3088,11 +3088,24 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
  * @param string $template The command template containing <field> tokens.
  * @param array $escaped_values Map of field name => already-escaped value.
  *
- * @return string The template with all known tokens substituted once. Unknown
- *   tokens are left intact for the caller's trailing cleanup to strip.
+ * @return string The template with all known tokens substituted once. Tokens
+ *   that are unknown or have an empty value are removed.
  */
 function substitute_script_path($template, $escaped_values) {
 	$template = (string) $template;
+
+	// A placeholder that has no value, or an empty one, adds nothing to the
+	// finished command. Remove it here first, so the text judged below is the
+	// text the shell receives: it could otherwise join a backslash to the
+	// character after it, or hide an operator such as >& or $( from this
+	// scanner. Repeat until stable because a removal can complete another one.
+	do {
+		$before   = $template;
+		$template = (string) preg_replace_callback('/<([A-Za-z0-9_]+)>/', function ($match) use ($escaped_values) {
+			return isset($escaped_values[$match[1]]) && (string) $escaped_values[$match[1]] !== '' ? $match[0] : '';
+		}, $template);
+	} while ($template !== $before);
+
 	$out = '';
 	$len = strlen($template);
 	$i   = 0;
@@ -3105,7 +3118,7 @@ function substitute_script_path($template, $escaped_values) {
 	//   quote      - the shell quote this frame currently has open ('', '"', "'")
 	//   quoteEmpty - true while that open quote has emitted no content yet
 	//   kind       - 'top', 'cmdsub' (entered via $(...)) or 'backtick'
-	$stack = [['quote' => '', 'quoteEmpty' => false, 'kind' => 'top']];
+	$stack = [['quote' => '', 'quoteEmpty' => false, 'kind' => 'top', 'redir' => 0]];
 
 	while ($i < $len) {
 		$top   = count($stack) - 1;
@@ -3117,6 +3130,12 @@ function substitute_script_path($template, $escaped_values) {
 
 			if (array_key_exists($m[1], $escaped_values)) {
 				$value = $escaped_values[$m[1]];
+
+				// the shell reads a redirect target again after removing quotes, so
+				// a field is not accepted anywhere in that word
+				if ($stack[$top]['redir'] !== 0) {
+					return '';
+				}
 
 				// a value is self-defending only when it carries its own matched
 				// shell quotes (cacti_escapeshellarg() output); trusted raw path_*
@@ -3173,13 +3192,6 @@ function substitute_script_path($template, $escaped_values) {
 
 				continue;
 			}
-
-			// unknown token: leave intact for the caller's trailing cleanup
-			$out .= $m[0];
-			$i                        += $tokenLen;
-			$stack[$top]['quoteEmpty'] = false;
-
-			continue;
 		}
 
 		// inside single quotes everything is literal until the closing quote;
@@ -3205,10 +3217,30 @@ function substitute_script_path($template, $escaped_values) {
 			return '';
 		}
 
+		// $[...] arithmetic reads its text as if it were double-quoted, so a
+		// field's own quotes do not protect it there
+		if ($ch === '$' && ($template[$i + 1] ?? '') === '[') {
+			return '';
+		}
+
+		// Other syntax whose quoting this scanner does not follow: a ((...))
+		// command reads its text as if double-quoted, $'...' can contain an escaped
+		// quote, and a quote in a comment does not count on the next line
+		if ($quote === '' && (
+			$ch === '(' && ($template[$i + 1] ?? '') === '(' ||
+			$ch === '$' && preg_match('/\G\$\'(?:[^\'\\\\]|\\\\[^\'])*\\\\\'/', $template, $unused, 0, $i) ||
+			$ch === '#' && ($i === 0 || strpos(" \t\r\n;|&()", $template[$i - 1]) !== false) && strpos($template, "\n", $i) !== false)) {
+			return '';
+		}
+
 		if ($ch === '$' && ($template[$i + 1] ?? '') === '{') {
 			if (!preg_match('/\G\$\{(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*?#$!\-])\}/', $template, $variable, 0, $i)) {
 				return '';
 			}
+			if ($stack[$top]['redir'] !== 0) {
+				$stack[$top]['redir'] = 2;
+			}
+
 			$out .= $variable[0];
 			$i += strlen($variable[0]);
 			$stack[$top]['quoteEmpty'] = false;
@@ -3234,9 +3266,13 @@ function substitute_script_path($template, $escaped_values) {
 			// right after its close must not be treated as an exact wrap
 			$stack[$top]['quoteEmpty'] = false;
 
+			if ($stack[$top]['redir'] !== 0) {
+				$stack[$top]['redir'] = 2;
+			}
+
 			$out .= '$(';
 			$i      += 2;
-			$stack[] = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'cmdsub'];
+			$stack[] = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'cmdsub', 'redir' => 0];
 
 			continue;
 		}
@@ -3250,13 +3286,17 @@ function substitute_script_path($template, $escaped_values) {
 		}
 
 		if ($ch === '`') {
+			if ($stack[$top]['redir'] !== 0) {
+				$stack[$top]['redir'] = 2;
+			}
+
 			// an unescaped backtick is live command substitution both unquoted and
 			// inside double quotes; only the matching close sits at quote-state ''
 			if ($stack[$top]['kind'] === 'backtick' && $quote === '') {
 				array_pop($stack);
 			} else {
 				$stack[$top]['quoteEmpty'] = false;
-				$stack[]                   = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'backtick'];
+				$stack[]                   = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'backtick', 'redir' => 0];
 			}
 
 			$out .= '`';
@@ -3265,8 +3305,22 @@ function substitute_script_path($template, $escaped_values) {
 			continue;
 		}
 
+		// an unquoted >& or <& starts a redirect target; see the check above
+		if ($quote === '' && ($ch === '>' || $ch === '<') && ($template[$i + 1] ?? '') === '&') {
+			$out .= $ch . '&';
+			$i   += 2;
+			$stack[$top]['redir']      = 1;
+			$stack[$top]['quoteEmpty'] = false;
+
+			continue;
+		}
+
 		if ($quote === '') {
 			if ($ch === '"' || $ch === "'") {
+				if ($stack[$top]['redir'] !== 0) {
+					$stack[$top]['redir'] = 2;
+				}
+
 				$stack[$top]['quote']      = $ch;
 				$stack[$top]['quoteEmpty'] = true;
 				$out .= $ch;
@@ -3278,12 +3332,21 @@ function substitute_script_path($template, $escaped_values) {
 			if ($ch === '\\' && $i + 1 < $len) {
 				$next = $template[$i + 1];
 
+				// an escaped character is part of a redirect-target word, so an
+				// escaped blank or separator must be consumed with its backslash
+				// or the tracker below would end the word early
+				$inTarget = $stack[$top]['redir'] !== 0;
+
+				if ($inTarget) {
+					$stack[$top]['redir'] = 2;
+				}
+
 				// pair the backslash only with a character whose shell meaning it
 				// must neutralise (a quote that could toggle quote-state, another
 				// backslash, or a $/backtick that would otherwise open a command
 				// substitution); for anything else - notably a <token> start -
 				// emit just the backslash so \<arg> still substitutes
-				if ($next === '"' || $next === "'" || $next === '\\' || $next === '$' || $next === '`') {
+				if ($next === '"' || $next === "'" || $next === '\\' || $next === '$' || $next === '`' || ($inTarget && $next !== '<')) {
 					$out .= $ch . $next;
 					$i   += 2;
 
@@ -3323,6 +3386,28 @@ function substitute_script_path($template, $escaped_values) {
 				$stack[$top]['quoteEmpty'] = false;
 
 				continue;
+			}
+		}
+
+		// track the redirect-target word opened by an unquoted >&/<&: unquoted
+		// blanks before the word keep it armed, the word's own characters mark it
+		// active, and an unquoted blank or command separator after the word ends it.
+		// A carriage return is an ordinary word character to the shell.
+		if ($stack[$top]['redir'] !== 0) {
+			// process substitution and $'...' keep the word open in ways this
+			// scanner does not model
+			if ($quote === '' && ($ch === '(' || $ch === '$' && ($template[$i + 1] ?? '') === "'")) {
+				return '';
+			}
+
+			if ($quote === '' && ($ch === ' ' || $ch === "\t")) {
+				if ($stack[$top]['redir'] === 2) {
+					$stack[$top]['redir'] = 0;
+				}
+			} elseif ($quote === '' && ($ch === ';' || $ch === '|' || $ch === '&' || $ch === ')' || $ch === "\n")) {
+				$stack[$top]['redir'] = 0;
+			} else {
+				$stack[$top]['redir'] = 2;
 			}
 		}
 
@@ -3385,6 +3470,11 @@ function get_full_test_script_path($data_template_id, $host_id) {
 				$value = cacti_escapeshellarg($host['id']);
 			} else {
 				$value = cacti_escapeshellarg_cmd((string) $item['value']);
+			}
+
+			/* keep an empty field as an empty argument, as the poller command does */
+			if ($value == '') {
+				$value = "''";
 			}
 
 			$escaped_values[$item['data_name']] = $value;

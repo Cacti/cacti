@@ -84,6 +84,17 @@ test('accepted input strings are substituted without logging', function () {
 		->and($GLOBALS['script_path_rejection']['logs'])->toBe(array());
 });
 
+test('both callers pass an empty field as an empty argument', function () {
+	$GLOBALS['script_path_rejection']['fields'] = array(
+		array('data_name' => 'first', 'value' => ''),
+		array('data_name' => 'second', 'value' => null),
+		array('data_name' => 'field', 'value' => 'v'),
+	);
+
+	expect(script_path_rejection_poller('perl x.pl <first> <second> <field>'))->toBe("perl x.pl '' '' 'v'")
+		->and(script_path_rejection_test('perl x.pl <first> <second> <field>'))->toBe("perl x.pl '' '' 'v'");
+});
+
 test('callers skip a script data source whose command could not be built', function () use ($root) {
 	$utility   = file_get_contents($root . '/lib/utility.php');
 	$functions = file_get_contents($root . '/lib/functions.php');
