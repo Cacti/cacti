@@ -27,6 +27,7 @@ require(__DIR__ . '/include/cli_check.php');
 require_once(CACTI_PATH_LIBRARY . '/api_data_source.php');
 require_once(CACTI_PATH_LIBRARY . '/api_device.php');
 require_once(CACTI_PATH_LIBRARY . '/api_graph.php');
+require_once(CACTI_PATH_LIBRARY . '/api_queue.php');
 require_once(CACTI_PATH_LIBRARY . '/poller.php');
 require_once(CACTI_PATH_LIBRARY . '/rrd.php');
 require_once(CACTI_PATH_LIBRARY . '/utility.php');
@@ -115,6 +116,8 @@ if (POLLER_ID == 1) {
 	rrdfile_purge($force);
 
 	authcache_purge();
+
+	queue_messages_purge();
 
 	secpass_check_expired();
 
@@ -238,6 +241,37 @@ function purge_host_value_cache() : void {
 		db_execute('DELETE FROM host_value_cache
 			WHERE time_to_live > 0
 			AND UNIX_TIMESTAMP() - UNIX_TIMESTAMP(last_updated) > time_to_live');
+	}
+}
+
+/**
+ * queue_messages_purge - return expired queue reservations to their queues and
+ * remove old completed and dead queue messages
+ *
+ * A failure is logged rather than thrown so the remaining maintenance tasks
+ * still run.
+ *
+ * @return void
+ */
+function queue_messages_purge() : void {
+	try {
+		$reaped = api_queue_reap_all();
+
+		if ($reaped['released'] > 0 || $reaped['dead'] > 0) {
+			cacti_log(sprintf('QUEUE MAINT STATS: Released:%d Expired:%d', $reaped['released'], $reaped['dead']), false, 'SYSTEM');
+		}
+	} catch (Throwable $e) {
+		cacti_log('QUEUE MAINT ERROR: ' . clean_up_lines($e->getMessage()), false, 'SYSTEM');
+	}
+
+	try {
+		$purged = api_queue_purge_all();
+
+		if ($purged['completed'] > 0 || $purged['dead'] > 0) {
+			cacti_log(sprintf('QUEUE MAINT STATS: Completed:%d Dead:%d', $purged['completed'], $purged['dead']), false, 'SYSTEM');
+		}
+	} catch (Throwable $e) {
+		cacti_log('QUEUE MAINT ERROR: ' . clean_up_lines($e->getMessage()), false, 'SYSTEM');
 	}
 }
 
@@ -636,6 +670,12 @@ function logrotate_rotatenow() : void {
 
 	$cleaned += logrotate_file_clean($name, $log, $date, $days);
 
+	$directory = $GLOBALS['config']['log_json_dir'] ?? '';
+
+	if (is_string($directory) && $directory !== '' && class_exists(\Cacti\Logging\Dispatcher::class)) {
+		\Cacti\Logging\Dispatcher::rotate($directory, $logs['Cacti'], $date, (int) $days);
+	}
+
 	// record the start time
 	$poller_end = microtime(true);
 	$string     = sprintf('LOGMAINT STATS: Time:%4.4f, Rotated:%d, Removed:%d, Days Retained:%d',
@@ -813,15 +853,7 @@ function secpass_check_expired() : void {
 			AND enabled = 'on'",
 			[$t]);
 
-		$t = $t - (intval($e) * 86400);
-
-		db_execute_prepared("UPDATE user_auth
-			SET enabled = ''
-			WHERE realm = 0
-			AND enabled = 'on'
-			AND lastlogin < ?
-			AND id > 1",
-			[$t]);
+		secpass_expire_inactive_accounts((int) $e, $t);
 	}
 
 	$e = read_config_option('secpass_expirepass');

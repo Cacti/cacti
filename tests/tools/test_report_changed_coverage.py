@@ -60,12 +60,13 @@ class CoverageEvidenceTest(unittest.TestCase):
     def test_an_existing_theme_stylesheet_still_needs_rule_coverage(self):
         self.assertEqual(self.theme_evaluate('deepness'), 1)
 
-    def evaluate(self, evidence, added=(3,), minimum=None, clover=None, source_text=None):
+    def evaluate(self, evidence, added=(3,), minimum=None, clover=None,
+                 text='<?php\nfunction example() {\nreturn true;\n}\n', source_text=None):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / 'lib').mkdir()
             source = root / 'lib/example.php'
-            source.write_text(source_text if source_text is not None else '<?php\nfunction example() {\nreturn true;\n}\n')
+            source.write_text(source_text if source_text is not None else text)
             coverage = root / 'coverage.json'
             coverage.write_text(json.dumps({str(source): {'lines': evidence}} if evidence is not None else {}))
             arguments = ['gate', '--base', 'HEAD', '--php-coverage', str(coverage)]
@@ -91,6 +92,14 @@ class CoverageEvidenceTest(unittest.TestCase):
             arguments = ['gate', '--base', 'HEAD', '--php-coverage', str(coverage)]
             with patch.object(GATE.Path, 'cwd', return_value=root), patch.object(GATE, 'added_lines', return_value={'lib/example.php': {3}}), patch('sys.argv', arguments), redirect_stdout(io.StringIO()):
                 return GATE.main()
+
+    def test_a_cli_shebang_and_its_opening_tag_need_no_evidence(self):
+        source = '#!/usr/bin/env php\n<?php\nexample();\n'
+        self.assertEqual(self.evaluate({'1': -1, '2': -1, '3': 1}, (1, 2, 3), source_text=source), 0)
+        self.assertEqual(self.evaluate({'1': -1, '2': -1, '3': -1}, (1, 2, 3), source_text=source), 1)
+
+    def test_an_opening_tag_without_a_shebang_still_needs_evidence(self):
+        self.assertEqual(self.evaluate({'1': -1, '3': 1}, (1, 3)), 1)
 
     def test_request_coverage_report_credits_the_measured_source(self):
         self.assertEqual(self.evaluate_request({'3': 1}), 0)
@@ -290,6 +299,27 @@ class CoverageEvidenceTest(unittest.TestCase):
 
     def test_lower_threshold_does_not_allow_missing_evidence(self):
         self.assertEqual(self.evaluate(None, minimum=80), 1)
+
+    def child_import_evaluate(self, loaded):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'themes/child').mkdir(parents=True)
+            source = "@import '../parent/main.css?abc';\nbody { color: red; }\n"
+            (root / 'themes/child/main.css').write_text(source)
+            entries = [{'url': 'http://fixture/themes/child/main.css', 'text': source,
+                        'ranges': [{'start': source.index('body'), 'end': len(source)}]}]
+            if loaded:
+                entries.append({'url': 'http://fixture/themes/parent/main.css?abc', 'text': 'p {}', 'ranges': []})
+            (root / 'changed-coverage.json').write_text(json.dumps({'js': [], 'css': entries}))
+            arguments = ['gate', '--base', 'HEAD', '--browser-root', str(root), '--language', 'css']
+            with patch.object(GATE.Path, 'cwd', return_value=root), patch.object(GATE, 'added_lines', return_value={'themes/child/main.css': {1, 2}}), patch('sys.argv', arguments), redirect_stdout(io.StringIO()):
+                return GATE.main()
+
+    def test_css_import_is_covered_when_its_sheet_loaded(self):
+        self.assertEqual(self.child_import_evaluate(loaded=True), 0)
+
+    def test_css_import_fails_when_its_sheet_never_loaded(self):
+        self.assertEqual(self.child_import_evaluate(loaded=False), 1)
 
     def test_no_changed_lines_of_the_language_passes(self):
         # A PR that changes nothing in the gated language has nothing to cover,

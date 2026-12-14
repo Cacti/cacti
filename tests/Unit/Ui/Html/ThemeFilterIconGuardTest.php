@@ -21,11 +21,15 @@
 
 $themes = glob(dirname(__DIR__, 4) . '/include/themes/*/main.js');
 
+// The classic themes add the icon through their shared page setup.
+$themes[] = dirname(__DIR__, 4) . '/include/themes/classic.js';
+
 test('every theme guards the filter icon on the next sibling', function (string $file) {
 	$source = file_get_contents($file);
 
 	if (!str_contains($source, "<i class='ti ti-search filter'/>")) {
-		expect(true)->toBeTrue();
+		// A theme may leave the icon to the shared setup, which must add it.
+		expect(basename($file))->not->toBe('classic.js');
 
 		return;
 	}
@@ -35,4 +39,4 @@ test('every theme guards the filter icon on the next sibling', function (string 
 	foreach (['filter', 'filterd', 'rfilter'] as $id) {
 		expect($source)->toContain("\$('input[id=\"$id\"]').next('i[class=\"ti ti-search filter\"]').length < 1");
 	}
-})->with(array_combine(array_map(fn ($f) => basename(dirname($f)), $themes), array_map(fn ($f) => [$f], $themes)));
+})->with(array_combine(array_map(fn ($f) => basename($f) === 'classic.js' ? 'classic' : basename(dirname($f)), $themes), array_map(fn ($f) => [$f], $themes)));

@@ -90,6 +90,7 @@ function api_device_remove(int $device_id) : void {
 		['DELETE FROM poller_reindex   WHERE host_id = ?', [$device_id]],
 		['DELETE FROM graph_tree_items WHERE host_id = ?', [$device_id]],
 		['DELETE FROM reports_items    WHERE host_id = ?', [$device_id]],
+		['DELETE FROM automation_aggregate_graphs WHERE host_id = ?', [$device_id]],
 		['DELETE FROM poller_command   WHERE command LIKE ?', [$device_id . ':%']]
 	];
 
@@ -307,7 +308,8 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 			'DELETE FROM host_snmp_cache  WHERE ' . db_in_clause('host_id', $int_device_ids),
 			'DELETE FROM host_value_cache WHERE ' . db_in_clause('host_id', $int_device_ids),
 			'DELETE FROM graph_tree_items WHERE ' . db_in_clause('host_id', $int_device_ids),
-			'DELETE FROM reports_items    WHERE ' . db_in_clause('host_id', $int_device_ids)
+			'DELETE FROM reports_items    WHERE ' . db_in_clause('host_id', $int_device_ids),
+			'DELETE FROM automation_aggregate_graphs WHERE ' . db_in_clause('host_id', $int_device_ids)
 		];
 
 		foreach ($cleanup_queries as $sql) {
@@ -513,12 +515,111 @@ function api_device_enable_devices(array $device_ids) : void {
 }
 
 /**
+ * Tells which SNMPv3 pass phrases are too short for net-snmp, which needs at least 8
+ * characters for both.  An empty pass phrase is not checked here, and neither is a
+ * pass phrase whose protocol is [None].
+ *
+ * @param string $auth_passphrase The SNMPv3 authentication pass phrase.
+ * @param string $auth_protocol   The SNMPv3 authentication protocol.
+ * @param string $priv_passphrase The SNMPv3 privacy pass phrase.
+ * @param string $priv_protocol   The SNMPv3 privacy protocol.
+ *
+ * @return array The form fields whose pass phrase is 1 to 7 characters long.
+ */
+function api_device_snmpv3_short_passphrases(string $auth_passphrase, string $auth_protocol, string $priv_passphrase, string $priv_protocol) : array {
+	$short = [];
+
+	$auth_passphrase = preg_replace('/[\x00-\x1f\x7f]/', '', $auth_passphrase);
+	$priv_passphrase = preg_replace('/[\x00-\x1f\x7f]/', '', $priv_passphrase);
+
+	if ($auth_passphrase != '' && strlen($auth_passphrase) < 8 && $auth_protocol != '[None]') {
+		$short[] = 'snmp_password';
+	}
+
+	if ($priv_passphrase != '' && strlen($priv_passphrase) < 8 && $priv_protocol != '[None]') {
+		$short[] = 'snmp_priv_passphrase';
+	}
+
+	return $short;
+}
+
+/**
+ * Applies the SNMPv3 pass phrase length checks of the Device form to a Change Device
+ * Settings submission.  Each selected Device is checked as it will be after the change:
+ * a field that is not ticked keeps the Device's stored value, so a short privacy pass
+ * phrase is allowed on a Device whose privacy protocol is [None], and a Device that is
+ * not SNMP version 3 is skipped.  One Device that would end up with a short pass phrase
+ * that is in use refuses the whole submission.
+ *
+ * @param array $device_ids An array of device ids.
+ * @param array $post       An array representing the $_POST variable.
+ *
+ * @return bool True when the submission may be applied, false when a message was raised.
+ */
+function api_device_change_snmpv3_valid(array $device_ids, array $post) : bool {
+	$pairs = ['snmp_password' => 'snmp_auth_protocol', 'snmp_priv_passphrase' => 'snmp_priv_protocol'];
+
+	$ticked = static function (string $field) use ($post) : bool {
+		return isset($post["t_$field"]);
+	};
+
+	if (!$ticked('snmp_password') && !$ticked('snmp_auth_protocol') && !$ticked('snmp_priv_passphrase') && !$ticked('snmp_priv_protocol')) {
+		return true;
+	}
+
+	if ($ticked('snmp_version') && gnrv('snmp_version') != 3) {
+		return true;
+	}
+
+	$short = [];
+
+	foreach ($device_ids as $device_id) {
+		$stored = db_fetch_row_prepared("SELECT snmp_version, snmp_password, snmp_auth_protocol, snmp_priv_passphrase, snmp_priv_protocol
+			FROM host
+			WHERE id = ?
+			AND deleted = ''",
+			[$device_id]);
+
+		if (!cacti_sizeof($stored) || (!$ticked('snmp_version') && $stored['snmp_version'] != 3)) {
+			continue;
+		}
+
+		$value = static function (string $field) use ($ticked, $stored) : string {
+			return (string) ($ticked($field) ? gnrv($field) : $stored[$field]);
+		};
+
+		foreach (api_device_snmpv3_short_passphrases(
+			$value('snmp_password'), $value('snmp_auth_protocol'),
+			$value('snmp_priv_passphrase'), $value('snmp_priv_protocol')
+		) as $field) {
+			if ($ticked($field) || $ticked($pairs[$field])) {
+				$short[$field] = true;
+			}
+		}
+	}
+
+	if (isset($short['snmp_password'])) {
+		raise_message(32);
+	}
+
+	if (isset($short['snmp_priv_passphrase'])) {
+		raise_message('snmp_priv_length', __('SNMPv3 Privacy Passphrases must be 8 characters or greater.'), MESSAGE_LEVEL_ERROR);
+	}
+
+	return !cacti_sizeof($short);
+}
+
+/**
  *  Given an array of device ids and the post variable, update a series of Device settings.
  *
  * @param array $device_ids An array of device IDs to update.
  * @param array $post       An associative array containing the POST data with the new options.
  */
 function api_device_change_options(array $device_ids, array $post) : void {
+	if (!api_device_change_snmpv3_valid($device_ids, $post)) {
+		return;
+	}
+
 	global $fields_host_edit;
 
 	$previous_poller = -1;
@@ -1141,6 +1242,13 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 			raise_message(32);
 			$_SESSION[SESS_ERROR_FIELDS]['snmp_password'] = 'snmp_password';
 		}
+
+		// net-snmp cannot make a key from a privacy pass phrase shorter than 8 characters, so
+		// every SNMPv3 request to the device would fail; an empty one means no privacy
+		if ($save['snmp_priv_passphrase'] != '' && strlen($save['snmp_priv_passphrase']) < 8 && $snmp_priv_protocol != '[None]') {
+			raise_message('snmp_priv_length', __('SNMPv3 Privacy Passphrases must be 8 characters or greater.'), MESSAGE_LEVEL_ERROR);
+			$_SESSION[SESS_ERROR_FIELDS]['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
+		}
 	} else {
 		$save['snmp_username']        = '';
 		$save['snmp_password']        = '';
@@ -1305,9 +1413,10 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 
 		if (read_config_option('extended_paths') == 'on') {
 			$pattern  = read_config_option('extended_paths_type');
-			$maxdirs  = read_config_option('extended_paths_hashes');
+			$maxdirs  = intval(read_config_option('extended_paths_hashes'));
 
-			if (empty($maxdirs) || $maxdirs < 0 || !is_numeric($maxdirs)) {
+			// The same rule as generate_data_source_path() and cli/structure_rra_paths.php
+			if ($maxdirs <= 0) {
 				$maxdirs = 100;
 			}
 

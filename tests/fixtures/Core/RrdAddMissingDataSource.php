@@ -216,7 +216,15 @@ function substitute_snmp_query_data(string $string, int $host_id, int $snmp_quer
 	return $string === '|query_ifMaxValue|' ? '5000' : ($string === '|query_ifZero|' ? '0' : $string);
 }
 
-foreach (['rrdtool_function_update', 'rrdtool_file_ds_names', 'rrdtool_missing_ds_spec', 'rrdtool_restore_file_ownership', 'rrdtool_add_missing_ds', 'rrdtool_tune_ds_add_spec', 'rrdtool_function_interface_speed'] as $function) {
+function rrd_is_realtime_cache_file(string $path) : bool {
+	return false;
+}
+
+function rrd_path_is_writable_location(string $path, string $logopt = 'POLLER') : bool {
+	return true;
+}
+
+foreach (['rrdtool_valid_ds_name', 'rrdtool_function_update', 'rrdtool_file_ds_names', 'rrdtool_missing_ds_spec', 'rrdtool_restore_file_ownership', 'rrdtool_add_missing_ds', 'rrdtool_tune_ds_add_spec', 'rrdtool_function_interface_speed'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/rrd.php', $function, __NAMESPACE__);
 }
 
@@ -296,11 +304,11 @@ check(rrdtool_add_missing_ds(7, '/rra/complete.rrd', 'traffic_in') === false, 'a
 check(rrdtool_add_missing_ds(7, '/rra/readonly.rrd', 'traffic_in:extra') === false, 'a failed tune does not trigger a retry');
 check(preg_grep("/ERROR: Unable to add missing Data Source 'extra'/", $GLOBALS['fixture_log']) !== [], 'a failed tune is logged');
 
-// RRDtool before 1.5 cannot add a Data Source.
+// The stored RRDtool version does not gate the repair; every supported release can tune a Data Source in.
 reset_fixture('on', ['/rra/old.rrd' => ['traffic_in']]);
 $GLOBALS['fixture_rrdtool_version'] = '1.4.9';
-check(rrdtool_add_missing_ds(7, '/rra/old.rrd', 'traffic_in:extra') === false, 'RRDtool before 1.5 is not used to add a Data Source');
-check(preg_grep('/requires RRDtool 1.5 or later/', $GLOBALS['fixture_log']) !== [], 'the RRDtool version limit is logged');
+check(rrdtool_add_missing_ds(7, '/rra/old.rrd', 'traffic_in:extra') === true, 'the repair does not depend on the stored RRDtool version');
+check(preg_grep('/requires RRDtool 1.5 or later/', $GLOBALS['fixture_log']) === [], 'no RRDtool version limit is logged');
 $GLOBALS['fixture_rrdtool_version'] = '1.7.2';
 
 // The Data Source definition resolves its maximum as RRDfile creation does.

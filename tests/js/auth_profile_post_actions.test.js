@@ -76,7 +76,7 @@ function browser() {
 		sent,
 	};
 
-	vm.runInNewContext(['loadUrl', 'cactiIsSameOrigin', 'sanitizeAjaxOptions', 'cactiIsPostActionUrl', 'cactiPreparePostRequest', 'cactiPreparePostRequestFromUrl']
+	vm.runInNewContext(['loadUrl', 'cactiIsSameOrigin', 'sanitizeAjaxOptions', 'cactiIsPostActionUrl', 'cactiPreparePostRequest', 'cactiPreparePostRequestFromUrl', 'cactiParseUrl', 'cactiSameOriginPath', 'cactiIsViewAction', 'cactiMovePostActionToBody']
 		.map((name) => extractFunction(layout, name)).join('\n'), context);
 
 	return context;

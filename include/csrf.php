@@ -23,13 +23,14 @@
 */
 
 require_once(CACTI_PATH_LIBRARY . '/csrf.php');
+require_once(__DIR__ . '/csrf_refused_get.php');
 
 /**
  * The process-wide CSRF guard.
  *
- * Built on first use so the CLI never touches Symfony.  An explicit installer
- * request may also run without it while Composer populates include/vendor;
- * every other web request fails closed if the dependency cannot be loaded.
+ * Built on first use.  The CLI has no request to protect.  The token secret
+ * lives in the PHP session, which is started here if include/global.php has
+ * not.  Every web request requires a session before it can proceed.
  *
  * @return CactiCsrfGuard The shared guard instance.
  */
@@ -46,33 +47,22 @@ function csrf_guard() : CactiCsrfGuard {
 		return $guard;
 	}
 
-	if (!class_exists('Symfony\Component\Security\Csrf\CsrfTokenManager')) {
-		/* The installer is the only web context allowed to run before Composer
-		   has populated include/vendor.  A normal request reaching this branch
-		   has a missing, corrupt, or partially synchronized dependency tree and
-		   must not continue without CSRF validation. */
-		if (!defined('IN_CACTI_INSTALL')) {
-			$message = 'FATAL: CSRF protection is unavailable because symfony/security-csrf could not be loaded. Restore Cacti Composer dependencies and reload this page.';
-
-			cacti_log($message, false, 'CSRF');
-			http_response_code(500);
-			print $message;
-
-			exit(1);
-		}
-
-		cacti_log('WARNING: symfony/security-csrf is not yet available during installation, so CSRF validation is disabled for this request', false, 'CSRF');
-
-		$guard = new CactiCsrfGuard(null, false);
-
-		return $guard;
+	if (session_status() === PHP_SESSION_NONE) {
+		session_start();
 	}
 
-	$storage = new Symfony\Component\Security\Csrf\TokenStorage\NativeSessionTokenStorage();
-	$manager = new Symfony\Component\Security\Csrf\CsrfTokenManager(
-		new Symfony\Component\Security\Csrf\TokenGenerator\UriSafeTokenGenerator(),
-		$storage
-	);
+	if (session_status() !== PHP_SESSION_ACTIVE) {
+		$message = 'FATAL: CSRF protection is unavailable because no PHP session is active. Check the PHP session configuration and reload this page.';
+
+		cacti_log($message, false, 'CSRF');
+		http_response_code(500);
+		print $message;
+
+		exit(1);
+	}
+
+	// No maximum age: a token lives as long as its session, until rotation.
+	$manager = new Cacti\Csrf\TokenManager(new Cacti\Csrf\SessionSecretStore());
 
 	/* Read-only on purpose.  csrf_get_secret() mints and persists a secret when
 	   none exists, and the grace window must not create the very file phase 2
@@ -430,14 +420,7 @@ function csrf_error_callback() : void {
 
 	raise_message('csrf_timeout');
 	ob_end_clean();
-	// sanitize_uri()'s guard models the WHATWG C0/leading-slash normalisation
-	// rule but not Chromium's separate stripping of embedded tabs, so a
-	// target like "/%09/evil.example" still reaches the browser as a
-	// same-origin-looking "//evil.example" once Chromium collapses the tab.
-	// validate_redirect_url() resolves the URL with parse_url() and compares
-	// host/port against the server-configured values instead of pattern
-	// matching known-bad prefixes, so it is not bypassable this way.
-	$redirect_target = validate_redirect_url($_SERVER['REQUEST_URI'] ?? '', 'index.php');
+	$redirect_target = csrf_timeout_redirect_url();
 	header('Location: ' . $redirect_target);
 	csrf_log(__FUNCTION__, 'Timeout, redirecting to ' . $redirect_target);
 
@@ -445,14 +428,59 @@ function csrf_error_callback() : void {
 }
 
 /**
+ * csrf_timeout_redirect_url - the URL a CSRF timeout sends the browser back to.
+ *
+ * The browser follows the redirect with a GET, so for any other method the
+ * action named in the query string is dropped: it can be POST-only, and a GET
+ * of it is answered with an empty 405.
+ *
+ * @return string The validated local URL.
+ */
+function csrf_timeout_redirect_url() : string {
+	// sanitize_uri()'s guard models the WHATWG C0/leading-slash normalisation
+	// rule but not Chromium's separate stripping of embedded tabs, so a
+	// target like "/%09/evil.example" still reaches the browser as a
+	// same-origin-looking "//evil.example" once Chromium collapses the tab.
+	// validate_redirect_url() resolves the URL with parse_url() and compares
+	// host/port against the server-configured values instead of pattern
+	// matching known-bad prefixes, so it is not bypassable this way.
+	$url    = validate_redirect_url($_SERVER['REQUEST_URI'] ?? '', 'index.php');
+	$method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+	$parts  = explode('?', $url, 2);
+
+	if ($method === 'GET' || $method === 'HEAD' || !isset($parts[1])) {
+		return $url;
+	}
+
+	$kept = [];
+
+	foreach (explode('&', $parts[1]) as $pair) {
+		$name = urldecode(explode('=', $pair, 2)[0]);
+
+		if ($pair !== '' && $name !== 'action') {
+			$kept[] = $pair;
+		}
+	}
+
+	return $parts[0] . (cacti_sizeof($kept) ? '?' . implode('&', $kept) : '');
+}
+
+/**
  * csrf_require_post - require a CSRF-protected POST for a state-changing action.
  *
  * State-changing actions reached through a direct action= URL must arrive by
  * POST so they cannot be triggered cross-site with a GET (for example an <img>
- * tag). Reject invalid POST tokens before the action can change state.
+ * tag). Reject invalid POST tokens before the action can change state.  A
+ * browser reload of such a URL is redirected to the bare script instead of
+ * being left on a blank error page; see csrf_redirect_refused_get().
  */
 function csrf_require_post() : void {
 	if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+		// Test fixtures and plugins sometimes load this function on its own.
+		if (function_exists('csrf_redirect_refused_get')) {
+			csrf_redirect_refused_get();
+		}
+
 		header('Allow: POST');
 		http_response_code(405);
 		exit;

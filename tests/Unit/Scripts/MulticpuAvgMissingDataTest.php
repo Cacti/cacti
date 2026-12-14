@@ -35,6 +35,7 @@ function cacti_snmp_walk(mixed ...$args) : array|false {
 }
 
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/scripts/ss_multicpu_avg.php', 'ss_multicpu_avg', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/scripts/ss_multicpu_avg.php', 'ss_multicpu_avg_load', __NAMESPACE__);
 
 function multicpu_host() : array {
 	return array_fill_keys([

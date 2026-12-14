@@ -16,6 +16,9 @@ namespace Cacti\Auth {
 	function gfrv($key) {
 		return gnrv($key);
 	}
+	function isrv($key) {
+		return \Cacti\Test\SecretFieldSave\isrv($key);
+	}
 	function form_input_validate($value, $name, $regex, $allow_nulls, $error) {
 		return $value;
 	}
@@ -319,23 +322,45 @@ namespace Cacti\Test\SecretFieldSave {
 		&& !str_contains($html, 'settings_oauth2_client_secret_confirm') && !str_contains($html, 'settings_oauth2_refresh_token_confirm')
 		&& str_contains($html, "value='visible-client-id'"), 'settings display oauth2');
 
-	// pollers.php: a blank save keeps the stored password, a new collector uses the default.
+	// pollers.php: a blank save keeps the stored password of an existing collector.
 	$base = ['name' => 'Remote', 'hostname' => 'remote.example', 'log_level' => '1', 'timezone' => 'UTC', 'notes' => '', 'processes' => '1', 'threads' => '1', 'sync_interval' => '7200', 'dbdefault' => 'cacti', 'dbhost' => 'db.example', 'dbuser' => 'cacti', 'dbport' => '3306', 'dbretries' => '2', 'dbsslkey' => '', 'dbsslcert' => '', 'dbsslca' => '', 'dbsslcapath' => ''];
 
+	$GLOBALS['rows'] = [2 => ['dbhost' => 'db.example', 'dbport' => '3306', 'dbuser' => 'cacti', 'dbpass' => 'remote-secret', 'dbssl' => '', 'dbsslkey' => '', 'dbsslcert' => '', 'dbsslca' => '', 'dbsslcapath' => '', 'dbsslverifyservercert' => '']];
+
+	// A blank password is kept for the saved target only: a save that changes
+	// the target without a password saves nothing (null).  A new collector, or
+	// one saved without a password, has none to keep: blank is saved as blank.
+	$check(poller_stored_dbpass(0) === '' && poller_stored_dbpass(-5) === '', 'no stored password without a saved collector');
+
 	foreach ([
-		'existing blank keeps' => [['id' => '2', 'dbpass' => ''], 'remote-secret'],
-		'existing change'      => [['id' => '2', 'dbpass' => 'new-remote'], 'new-remote'],
-		'existing clear'       => [['id' => '2', 'dbpass' => '', 'dbpass_clear' => 'on'], ''],
-		'new uses default'     => [['id' => '0', 'dbpass' => ''], 'main-db-secret'],
+		'existing blank keeps'        => [['id' => '2', 'dbpass' => ''], 'remote-secret'],
+		'existing change'             => [['id' => '2', 'dbpass' => 'new-remote'], 'new-remote'],
+		'existing clear'              => [['id' => '2', 'dbpass' => '', 'dbpass_clear' => 'on'], ''],
+		'new blank'                   => [['id' => '0', 'dbpass' => ''], ''],
+		'nothing saved, new host'     => [['id' => '5', 'dbpass' => '', 'dbhost' => 'other.example'], ''],
+		'new typed'                   => [['id' => '0', 'dbpass' => 'new-remote'], 'new-remote'],
+		'negative id blank'           => [['id' => '-5', 'dbpass' => ''], null],
+		'negative id typed'           => [['id' => '-5', 'dbpass' => 'new-remote'], null],
+		'existing blank, new host'    => [['id' => '2', 'dbpass' => '', 'dbhost' => 'other.example'], null],
+		'existing blank, new port'    => [['id' => '2', 'dbpass' => '', 'dbport' => '3307'], null],
+		'existing blank, new user'    => [['id' => '2', 'dbpass' => '', 'dbuser' => 'other'], null],
+		'existing typed, new host'    => [['id' => '2', 'dbpass' => 'new-remote', 'dbhost' => 'other.example'], 'new-remote'],
+		'existing cleared, new host'  => [['id' => '2', 'dbpass' => '', 'dbpass_clear' => 'on', 'dbhost' => 'other.example'], ''],
 	] as $case => [$request, $expected]) {
-		$GLOBALS['request'] = ['save_component_poller' => 'on'] + $request + $base;
-		$GLOBALS['stored']  = ['2' => 'remote-secret'];
+		$GLOBALS['request']  = ['save_component_poller' => 'on'] + $request + $base;
+		$GLOBALS['stored']   = ['2' => 'remote-secret'];
+		$GLOBALS['saved']    = null;
+		$GLOBALS['messages'] = [];
 		form_save();
-		$check($GLOBALS['saved']['dbpass'] === $expected, 'poller save ' . $case);
+
+		if ($expected === null) {
+			$check($GLOBALS['saved'] === null && array_intersect(['poller_dbpass', 'poller_id'], $GLOBALS['messages']) !== [], 'poller save ' . $case);
+		} else {
+			$check(($GLOBALS['saved']['dbpass'] ?? null) === $expected, 'poller save ' . $case);
+		}
 	}
 
 	// pollers.php connection test: a blank password only reuses the saved one for the saved target.
-	$GLOBALS['rows'] = [2 => ['dbhost' => 'db.example', 'dbport' => '3306', 'dbuser' => 'cacti', 'dbpass' => 'remote-secret', 'dbssl' => '', 'dbsslkey' => '', 'dbsslcert' => '', 'dbsslca' => '', 'dbsslcapath' => '', 'dbsslverifyservercert' => '']];
 
 	foreach ([
 		'blank, saved target'      => [['id' => '2', 'dbpass' => ''], 'remote-secret'],

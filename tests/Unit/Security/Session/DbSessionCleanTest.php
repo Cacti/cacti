@@ -29,12 +29,6 @@ function db_session_clean_results() : array {
 	fclose($pipes[1]);
 	fclose($pipes[2]);
 
-	// PHP 8.6 announces that session handlers will need create_sid() and
-	// validateId() in PHP 9.0. The handler class predates that notice and it
-	// says nothing about the cleanup, so only those lines are dropped; any
-	// other output on stderr still fails the test.
-	$errors = preg_replace('/^PHP (?:Warning|Deprecated):  .*\b(?:create_sid|validateId)\(\) method .*\R/m', '', $errors);
-
 	expect(proc_close($process))->toBe(0)->and($errors)->toBe('');
 
 	return json_decode($output, true, 512, JSON_THROW_ON_ERROR);
@@ -52,4 +46,16 @@ test('the session handler gc() returns the cleanup result', function () {
 
 	expect($results['removed'])->toBe(3)
 		->and($results['failed'])->toBeFalse();
+});
+
+test('the session handler defines create_sid() and validateId() against the database', function () {
+	$results = db_session_clean_results();
+
+	expect($results['implements'])->toBe(['id' => true, 'update' => true])
+		->and($results['valid_known'])->toBeTrue()
+		->and($results['valid_unknown'])->toBeFalse()
+		->and($results['exists_sql'])->toBeTrue()
+		->and($results['sid'])->toMatch('/^[a-zA-Z0-9,-]{22,256}$/')
+		->and($results['touched'])->toBeTrue()
+		->and($results['touch_sql'])->toBeTrue();
 });
