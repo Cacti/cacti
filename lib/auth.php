@@ -4484,9 +4484,9 @@ function auth_login_record_failure(string $username, int $dropdown, int $realm) 
  * handing the password to any provider, in the way a wrong password is
  * refused: the same message, the same records (auth_login_record_failure())
  * and a password hash check of the same cost: like the local provider, only
- * for a non-empty password, through cacti_password_verify_login() against an
- * enabled account's stored hash (the result is discarded), otherwise
- * cacti_password_decoy_hash().
+ * for a non-empty password, against an enabled account's stored hash,
+ * otherwise cacti_password_decoy_hash(). The result is discarded, so the work
+ * is the same whether or not the password matches.
  *
  * @param string $username The account name as typed.
  * @param string $password The password as typed.
@@ -4501,11 +4501,15 @@ function auth_login_withhold(string $username, string $password, int $dropdown, 
 	if (trim($password) != '') {
 		// Check what the local provider checks for a wrong password, and discard
 		// the result: an enabled account's stored hash, otherwise the decoy at
-		// the cost new hashes use. The login verifier fills in the work an older
-		// stored hash lacks, as it does for a wrong password.
+		// the cost new hashes use. The work an older stored hash lacks is filled
+		// in as for a wrong password, and also when the password matches: the
+		// attempt is refused either way and must not answer sooner for a match.
 		$stored = (string) db_fetch_cell_prepared("SELECT IF(enabled = 'on', password, '') AS password FROM user_auth WHERE username = ? AND realm = ?", [$username, $realm], 'password', false);
 
-		cacti_password_verify_login($password, $stored !== '' ? $stored : cacti_password_decoy_hash());
+		$hash = $stored !== '' ? $stored : cacti_password_decoy_hash();
+
+		compat_password_verify($password, $hash);
+		cacti_password_fill_login_work($password, $hash);
 	}
 
 	$error     = true;
@@ -5487,6 +5491,24 @@ function cacti_password_verify_login(string $password, string $hash) : bool {
 		return true;
 	}
 
+	cacti_password_fill_login_work($password, $hash);
+
+	return false;
+}
+
+/**
+ * Do the bcrypt work that verifying against $hash leaves short of the
+ * current cost, as described at cacti_password_verify_login().
+ *
+ * A caller that discards the verification result calls this whether or not
+ * the password matched, so that the work does not depend on the match.
+ *
+ * @param string $password The submitted password.
+ * @param string $hash     The stored hash or the unknown-user decoy.
+ *
+ * @return void
+ */
+function cacti_password_fill_login_work(string $password, string $hash) : void {
 	[$algo, $options] = cacti_password_algorithm();
 	$info             = password_get_info($hash);
 
@@ -5497,8 +5519,6 @@ function cacti_password_verify_login(string $password, string $hash) : bool {
 	} else {
 		password_verify($password, cacti_password_decoy_hash());
 	}
-
-	return false;
 }
 
 /**

@@ -146,7 +146,7 @@ test('a provider that signs a name in as another account clears that account\'s 
 		->and($r['resolved_counted'])->toBe([0 => 4]);
 });
 
-test('a withheld attempt checks what a wrong password would: an enabled account\'s stored hash, else the decoy at the cost used for new local passwords, through the login verifier and only for a non-empty password', function () {
+test('a withheld attempt checks what a wrong password would: an enabled account\'s stored hash, else the decoy at the cost used for new local passwords, and only for a non-empty password', function () {
 	$provider = login_throttle_probe('login-held-provider-wrong');
 
 	expect(login_throttle_probe('login-held-wrong')['hash_checks'])->toBe(['$2y$11$abcdefghijklmnopqrstuu5Sc0tNl0VnNnGh8i7ALf0tKa5U/2KKe'])

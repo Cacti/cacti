@@ -211,10 +211,13 @@ namespace {
 
 		return $GLOBALS['mode'] === 'login-provider-alias' ? ['id' => 8] + $GLOBALS['account'] : [];
 	}
-	function cacti_password_verify_login($password, $hash) {
+	function compat_password_verify($password, $hash) {
 		$GLOBALS['hash_checks'][] = $hash;
 
 		return false;
+	}
+	// The work a withheld attempt adds is measured in Core/LoginWorkMatrix.php.
+	function cacti_password_fill_login_work($password, $hash) {
 	}
 	function db_qstr($value) {
 		return "'" . $value . "'";
