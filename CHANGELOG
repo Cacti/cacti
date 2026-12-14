@@ -534,6 +534,8 @@ Cacti CHANGELOG
 -feature#9499: Add the MikroTik Wireless APs, Storage and Health Sensors script server data queries, and return U for a wireless registration field the device does not report
 -feature#9505: Add the Emerald theme, styled after the colors and fonts of www.cacti.net, with a cactus Console glyph
 -feature#9506: Optionally add Data Sources that an RRDfile is missing with 'rrdtool tune' and retry the update, logging each one as a WARNING
+-feature#9660: Update bundled jQuery to 3.8.0
+-feature#9660: Update bundled DOMPurify to 3.5.1
 -feature: Add an SELinux policy module for Cacti on RHEL 10 family systems, and start cactid through the PHP binary so systemd can run it under SELinux
 
 1.2.31
