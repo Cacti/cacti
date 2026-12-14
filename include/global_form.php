@@ -225,7 +225,7 @@ $fields_profile_edit = array(
 		'description' => __('The frequency that data will be collected from the Data Source?'),
 		'array' => $sampling_intervals,
 		'value' => '|arg1:step|',
-		'default' => read_config_option('poller_interval'),
+		'default' => read_poller_interval(),
 		),
 	'heartbeat' => array(
 		'method' => 'drop_array',
@@ -233,7 +233,7 @@ $fields_profile_edit = array(
 		'description' => __('How long can data be missing before RRDtool records unknown data.  Increase this value if your Data Source is unstable and you wish to carry forward old data rather than show gaps in your graphs.  This value is multiplied by the X-Files Factor to determine the actual amount of time.'),
 		'array' => $heartbeats,
 		'value' => '|arg1:heartbeat|',
-		'default' => (read_config_option('poller_interval') * 2),
+		'default' => (2 * read_poller_interval()),
 		),
 	'x_files_factor' => array(
 		'method' => 'textbox',
@@ -292,7 +292,7 @@ $fields_profile_rra_edit = array(
 		'description' => __('The number of samples required prior to filling a row in the RRA specification.  The first RRA should always have a value of 1.'),
 		'array' => $aggregation_levels,
 		'value' => '|arg1:steps|',
-		'default' => read_config_option('poller_interval'),
+		'default' => read_poller_interval(),
 		),
 	'rows' => array(
 		'method' => 'textbox',

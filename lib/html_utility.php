@@ -672,6 +672,53 @@ function get_request_var_post($name, $default = '') {
 }
 
 /**
+ * Returns a page and a number of rows that give a valid SQL LIMIT. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @param mixed $page The requested page.
+ * @param mixed $rows The requested number of rows per page.
+ * @param int $default_rows The number of rows when the requested number is not valid.
+ *
+ * @return array The page and the number of rows per page.
+ */
+function html_graph_pagination($page, $rows, $default_rows) {
+	$options = array('options' => array('min_range' => 1));
+	$page    = filter_var($page, FILTER_VALIDATE_INT, $options);
+	$rows    = filter_var($rows, FILTER_VALIDATE_INT, $options);
+
+	if ($rows === false) {
+		$rows = $default_rows;
+	}
+
+	/* the offset of the page has to fit in an integer */
+	if ($page === false || $page > intdiv(PHP_INT_MAX, $rows)) {
+		$page = 1;
+	}
+
+	return array($page, $rows);
+}
+
+/**
+ * Replaces a page, a number of graphs, or a number of columns that can not be used, both in the
+ * request and in the session. Used as part of Cacti's lib functionality.
+ *
+ * @param string $session_prefix The prefix of the session variables of the page.
+ * @param int $default_rows The number of graphs when the requested number is not valid.
+ *
+ * @return void No value is returned.
+ */
+function html_graph_normalize_filters($session_prefix, $default_rows) {
+	list($page, $rows) = html_graph_pagination(get_request_var('page'), get_request_var('graphs'), $default_rows);
+
+	$columns = filter_var(get_request_var('columns'), FILTER_VALIDATE_INT, array('options' => array('min_range' => 1, 'max_range' => 6)));
+
+	foreach (array('page' => $page, 'graphs' => $rows, 'columns' => $columns === false ? 2 : $columns) as $field => $value) {
+		set_request_var($field, $value);
+		$_SESSION[$session_prefix . '_' . $field] = $value;
+	}
+}
+
+/**
  * Validate, sanitize, and store request variables into the custom $_CACTI_REQUEST and desired
  * session variables for Cacti filtering. Used as part of Cacti's lib functionality.
  *
@@ -1275,6 +1322,32 @@ function get_order_string_page($increment = true) {
 }
 
 /**
+ * Returns the form of a URL or server host that validate_redirect_url()
+ * compares. An IPv6 literal, bracketed or not, becomes its canonical text form
+ * so that one address written two ways matches. Any other host is only
+ * lower-cased: brackets are removed only when they enclose an IPv6 literal.
+ * Used as part of Cacti's lib functionality.
+ *
+ * @param string $host A host from parse_url() or the server name without its port.
+ *
+ * @return string The comparison key.
+ */
+function cacti_redirect_host_key($host) {
+	$host    = (string) $host;
+	$address = $host;
+
+	if (strlen($host) > 2 && $host[0] === '[' && substr($host, -1) === ']') {
+		$address = substr($host, 1, -1);
+	}
+
+	if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+		return strtolower($host);
+	}
+
+	return (string) inet_ntop((string) inet_pton($address));
+}
+
+/**
  * Validate that a redirect URL points to an internal Cacti page. Prevents open redirect attacks
  * by rejecting external URLs. Used as part of Cacti's lib functionality.
  *
@@ -1354,11 +1427,16 @@ function validate_redirect_url($url = '', $default = 'index.php') {
 
 	/* Use the server-configured name rather than the client-supplied Host header. */
 	if (isset($_SERVER['SERVER_NAME']) && $_SERVER['SERVER_NAME'] != '') {
-		$srv_host = preg_replace('/:\d+$/', '', $_SERVER['SERVER_NAME']);
+		$srv_host = (string) $_SERVER['SERVER_NAME'];
+
+		/* an unbracketed IPv6 literal ends in a hextet, not a port */
+		if (filter_var($srv_host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+			$srv_host = preg_replace('/:\d+$/', '', $srv_host);
+		}
 	}
 
 	if ($ref_host !== null) {
-		if ($srv_host === null || strtolower($ref_host) !== strtolower($srv_host)) {
+		if ($srv_host === null || cacti_redirect_host_key($ref_host) !== cacti_redirect_host_key($srv_host)) {
 			return $default;
 		}
 	}

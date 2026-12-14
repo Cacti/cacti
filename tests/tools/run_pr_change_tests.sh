@@ -30,7 +30,7 @@ run_probe() {
 	done
 }
 
-for fixture in ScriptSubstitutionMatrix PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup TranslatedJavaScriptStrings CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug SpikekillCliStatistics RemoveSpikesBackup DnsPtrResponseMatrix CactiLogOutputProbe FollowupSinkMarkup RrdInfoHtmlEscape EscapingSinks LmSensorsFailedReading MailerBinaryAttachment RrdRestoreFileOwnership; do
+for fixture in ScriptSubstitutionMatrix PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup TranslatedJavaScriptStrings CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug SpikekillCliStatistics RemoveSpikesBackup DnsPtrResponseMatrix CactiLogOutputProbe FollowupSinkMarkup RrdInfoHtmlEscape EscapingSinks LmSensorsFailedReading MailerBinaryAttachment RrdRestoreFileOwnership CactiHttpDestinationMatrix BulkSnmpv3Passphrase SnmpSessionSetupFailure; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
@@ -69,6 +69,12 @@ if [[ -f tests/fixtures/Core/ForcedPasswordChangeProbe.php ]]; then
 fi
 if [[ -f tests/fixtures/Core/StoredTextAndPasswordHint.php ]]; then
 	run_probe StoredTextAndPasswordHint.php stored-text-password-hint
+fi
+if [[ -f tests/fixtures/Core/PollerIntervalReaders.php ]]; then
+	run_probe PollerIntervalReaders.php poller-interval-readers > /dev/null
+fi
+if [[ -f tests/fixtures/Core/UserSettingAndMessageScope.php ]]; then
+	run_probe UserSettingAndMessageScope.php user-setting-and-message-scope > /dev/null
 fi
 if [[ -f tests/fixtures/Core/TableColumnSizing.php ]]; then
 	case_number=0
