@@ -1676,7 +1676,8 @@ function upgrade_audit_1_3_0() : void {
  *
  * @param mixed $connection The collector's own database connection.
  *
- * @return bool False when a rename failed, leaving the tables for the next attempt.
+ * @return bool False when a rename or a schema step failed, or the event time
+ *              was not converted, leaving the tables for the next attempt.
  */
 function upgrade_audit_collector_1_3_0(mixed $connection) : bool {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
@@ -1691,12 +1692,36 @@ function upgrade_audit_collector_1_3_0(mixed $connection) : bool {
 			return false;
 		}
 
+		$errors = upgrade_audit_error_count_1_3_0();
+
 		upgrade_audit_schema_1_3_0();
 
-		return true;
+		// A step that failed, or an event time conversion left for later, is finished by the next attempt
+		return upgrade_audit_error_count_1_3_0()  === $errors
+			&& upgrade_audit_event_time_type_1_3_0() === 'datetime'
+			&& !db_table_exists('audit_log_time_repair', false);
 	} finally {
 		$database_sessions[$key] = $current;
 	}
+}
+
+/**
+ * The number of failed statements the installer has recorded so far.
+ *
+ * @return int
+ */
+function upgrade_audit_error_count_1_3_0() : int {
+	global $database_upgrade_status;
+
+	$errors = 0;
+
+	foreach ((array) ($database_upgrade_status ?? []) as $entries) {
+		foreach (is_array($entries) ? $entries : [] as $entry) {
+			$errors += is_array($entry) && ($entry['status'] ?? null) === DB_STATUS_ERROR ? 1 : 0;
+		}
+	}
+
+	return $errors;
 }
 
 /**

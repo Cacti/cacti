@@ -305,3 +305,31 @@ test('a Remote Data Collector adopts the Audit tables of its own database and le
 		$this->admin->exec("DROP DATABASE IF EXISTS `$collector`");
 	}
 });
+
+test('a Remote Data Collector whose Audit schema can not be finished is not reported upgraded', function () {
+	$server    = audit_adoption_server();
+	$collector = $this->database . '_collector';
+
+	$this->admin->exec("DROP DATABASE IF EXISTS `$collector`");
+	$this->admin->exec("CREATE DATABASE `$collector` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+
+	try {
+		$local = audit_adoption_pdo($collector);
+		$local->exec((string) file_get_contents(dirname(__DIR__, 2) . '/cacti.sql'));
+
+		// Two events share a uuid, so the unique index on it can not be added
+		$local->exec('ALTER TABLE audit_log DROP INDEX event_uuid');
+		$local->exec("INSERT INTO audit_log (page, event_uuid, event_time) VALUES ('host.php', 'same', '2026-01-01 10:00:00'), ('tree.php', 'same', '2026-01-01 10:00:01')");
+
+		$connection = db_connect_real($server['host'], $server['user'], $server['pass'], $collector, 'mysql', $server['port'], 1);
+
+		ob_start();
+		$adopted = upgrade_audit_collector_1_3_0($connection);
+		ob_end_clean();
+
+		expect($adopted)->toBeFalse()
+			->and((int) $local->query('SELECT COUNT(*) FROM audit_log')->fetchColumn())->toBe(2);
+	} finally {
+		$this->admin->exec("DROP DATABASE IF EXISTS `$collector`");
+	}
+});
