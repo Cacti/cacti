@@ -18,7 +18,7 @@
  * only logs and does not assign $output. Without an explicit reset the
  * assert comparison further down compares the new index against the
  * previous iteration's $output, leading to spurious assert pass/fail
- * decisions. The fix unsets $output at the top of the body, after
+ * decisions. $output is emptied at the top of the body, after
  * $assert_fail is reset, and before the action switch.
  */
 
@@ -29,17 +29,28 @@ test('cmd.php parses and still contains the reindex foreach', function () use ($
 	expect($source)->toContain('switch ($index_item[\'action\'])');
 });
 
-test('unset($output) sits inside the reindex foreach before the action switch', function () use ($source) {
+test('$output is emptied inside the reindex foreach before the action switch', function () use ($source) {
 	$loopStart   = strpos($source, 'foreach ($reindex as $index_item)');
 	expect($loopStart)->not->toBeFalse();
 
 	$switchStart = strpos($source, 'switch ($index_item[\'action\'])', $loopStart);
 	expect($switchStart)->not->toBeFalse();
 
-	$unsetPos    = strpos($source, 'unset($output)', $loopStart);
-	expect($unsetPos)->not->toBeFalse('unset($output) must be present inside the reindex body');
-	expect($unsetPos < $switchStart)->toBeTrue('unset($output) must precede the action switch');
+	$body = substr($source, $loopStart, $switchStart - $loopStart);
 
-	/* The assert_fail reset must remain. */
-	expect($source)->toContain('$assert_fail = false;');
+	expect($body)->toMatch('/^\s*\$assert_fail = false;$/m')
+		->and($body)->toMatch('/^\s*\$output = \'\';$/m');
+});
+
+test('an unhandled action compares an empty value and not the previous one', function () use ($source) {
+	$loopStart   = strpos($source, 'foreach ($reindex as $index_item)');
+	$switchStart = strpos($source, 'switch ($index_item[\'action\'])', $loopStart);
+	$body        = substr($source, $loopStart, $switchStart - $loopStart);
+
+	// run the start of the loop body for an item that follows one with a value
+	$body = substr($body, strpos($body, '{') + 1);
+	$body = substr($body, 0, strpos($body, '$log_arg1'));
+	$run  = eval('return function ($output, $assert_fail) {' . $body . ' return array($output, $assert_fail); };');
+
+	expect($run('42', true))->toBe(array('', false));
 });

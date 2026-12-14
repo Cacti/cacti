@@ -7,14 +7,6 @@
  +-------------------------------------------------------------------------+
 */
 
-$GLOBALS['rrd_crypto_options'] = array();
-
-if (!function_exists('read_config_option')) {
-	function read_config_option($name) {
-		return $GLOBALS['rrd_crypto_options'][$name] ?? '';
-	}
-}
-
 require_once dirname(__DIR__, 3) . '/include/vendor/autoload.php';
 require_once dirname(__DIR__, 3) . '/lib/rrd.php';
 
@@ -25,10 +17,16 @@ beforeAll(function () {
 });
 
 beforeEach(function () {
-	global $encryption;
+	global $config, $encryption;
 
 	$encryption = true;
-	$GLOBALS['rrd_crypto_options']['rsa_private_key'] = $GLOBALS['rrd_crypto_private'];
+	$config['config_options_array']['rsa_private_key'] = $GLOBALS['rrd_crypto_private'];
+});
+
+afterEach(function () {
+	global $config;
+
+	unset($config['config_options_array']['rsa_private_key']);
 });
 
 test('RRDproxy payloads round trip through phpseclib 4', function () {
