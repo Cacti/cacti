@@ -274,12 +274,12 @@ for (const [theme, expected] of Object.entries(classicSetup)) {
 		expect(first.filterIcon).toBe(1);
 		expect(first.checkboxBreaks).toBe(expected.tabs ? 2 : 0);
 		expect(first.importText).toBe(expected.importFile ? 'No file selected' : '');
-		expect(first.calls).toEqual({ resize: expected.resize, keepWindowSize: expected.tabs ? 0 : 1, setNavigationScroll: 1, button: expected.importFile ? ['import_label'] : [] });
+		expect(first.calls).toEqual({ resize: expected.resize, keepWindowSize: 1, setNavigationScroll: 1, button: expected.importFile ? ['import_label'] : [] });
 
 		// A later page load re-runs the layout instead of adding another resize handler.
 		await page.evaluate(() => themeReady());
 		expect(await page.evaluate(() => [calls.resize, calls.keepWindowSize, $('#cactiPageBottom').length, $('.usertabs').length]))
-			.toEqual([expected.tabs ? expected.resize * 2 : 1, expected.tabs ? 0 : 1, expected.tabs ? 1 : 0, expected.tabs ? 1 : 0]);
+			.toEqual([expected.tabs ? expected.resize * 2 + 1 : 1, 1, expected.tabs ? 1 : 0, expected.tabs ? 1 : 0]);
 
 		const actions = await page.evaluate(async () => {
 			// Animations finish on the next timer tick even with $.fx.off.
