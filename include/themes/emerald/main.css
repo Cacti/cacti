@@ -3894,10 +3894,20 @@ text.bb-chart-arcs-gauge-title {
 	--cc-sev-down: #ff6b6b;
 	--cc-series-1: #6fe05f;
 	--cc-series-2: #4fd8e8;
-	--cc-series-3: #b1e356;
+	--cc-series-3: #f2d45c;
 	--cc-series-4: #e8a0d0;
 	--cc-series-5: #8fb6e8;
 	--cc-series-6: #ffab52;
+	--cc-series-7: #b49cff;
+	--cc-series-8: #c9a26b;
+	--cc-series-9: #ff8fa3;
+	--cc-series-10: #3fb8a0;
+	--cc-series-11: #e07fe0;
+	--cc-series-12: #6cc4ff;
+	--cc-series-13: #c6e86a;
+	--cc-series-14: #ffb38a;
+	--cc-series-15: #9fb3c8;
+	--cc-series-16: #ffd0e8;
 }
 /* Status pills draw white 11px text on the severity colour mixed with black; the brighter Emerald
    severity colours need a darker mix to keep 4.5:1 */
