@@ -3298,11 +3298,8 @@ function audit_finalize_on_connection(mixed $connection, int $id, ?float $starte
 			$database_sessions[$key] = $current;
 		}
 
+		// db_connect_real() opened the slot just restored, so only the server holds it now
 		if ($opened !== null) {
-			foreach (array_keys((array) $database_sessions, $opened, true) as $slot) {
-				$database_sessions[$slot] = null;
-			}
-
 			db_close($opened);
 		}
 
@@ -3362,7 +3359,7 @@ function audit_request_body(array $post, int $user_id): string {
  *                         isn't already defined.
  */
 function audit_capture_request(): void {
-	global $action, $config;
+	global $action;
 
 	audit_enforce_syslog_settings_request();
 
@@ -3382,8 +3379,7 @@ function audit_capture_request(): void {
 	if (audit_log_valid_event()) {
 		$started_at = microtime(true);
 		// prepare post
-		$post = filter_input_array(INPUT_POST, FILTER_UNSAFE_RAW);
-		$post = is_array($post) ? $post : [];
+		$post = $_POST;
 
 		// remove unsafe variables
 		unset($post['__csrf_magic']);
@@ -3456,11 +3452,7 @@ function audit_capture_request(): void {
 		$external_logging = read_config_option('audit_log_external') == 'on';
 		$external_status  = $external_logging ? 'pending' : 'disabled';
 
-		if (!defined('CACTI_PATH_BASE')) {
-			$base = $config['base_path'];
-		} else {
-			$base = CACTI_PATH_BASE;
-		}
+		$base = CACTI_PATH_BASE;
 
 		$event_uuid     = audit_uuid_v4();
 		$correlation_id = audit_request_correlation_id();
@@ -3666,8 +3658,7 @@ function audit_log_valid_event(): bool {
 		} elseif (str_contains($_SERVER['SCRIPT_NAME'], 'auth_resetpassword.php')) {
 			// The reset form posts its bearer token as 'hash'
 			$valid = false;
-		} elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' &&
-			cacti_sizeof(filter_input_array(INPUT_POST, FILTER_UNSAFE_RAW))) {
+		} elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && cacti_sizeof($_POST)) {
 			$valid = true;
 		} elseif (isset_request_var('purge_continue')) {
 			$valid  = true;
