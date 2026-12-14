@@ -150,8 +150,9 @@ test('the details open from the keyboard, keep the focus inside, and close on Es
 	await expect(dialog(page)).toBeVisible();
 
 	// Closing them hands the focus back without opening them again
+	// jQuery UI hides a closed dialog; the next details replace it
 	await page.locator('.ui-dialog-titlebar-close').click();
-	await expect(dialog(page)).toHaveCount(0);
+	await expect(dialog(page)).toBeHidden();
 	await page.locator('#event5').focus();
 
 	// Enter and Space open the details at once, Escape closes them
