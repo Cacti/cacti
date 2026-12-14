@@ -2285,7 +2285,8 @@ function cactiMovePostActionToBody(href, data) {
 		return {url: href, data: data};
 	}
 
-	var action = target.searchParams.get('action');
+	// PHP keeps the last value of a repeated scalar parameter.
+	var action = target.searchParams.getAll('action').pop();
 
 	if (data === undefined || data === null || data === '') {
 		data = 'action=' + encodeURIComponent(action);
