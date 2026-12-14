@@ -46,6 +46,7 @@ test('a report item is saved only with objects the user may view', function (arr
 })->with(array(
 	'allowed graph'          => array(array(), array()),
 	'denied graph'           => array(array('local_graph_id' => '1'), array('local_graph_id')),
+	'denied graph, zero padded type' => array(array('item_type' => '01', 'local_graph_id' => '1'), array('local_graph_id')),
 	'allowed device'         => array(array('item_type' => '5', 'local_graph_id' => '0', 'host_id' => '2'), array()),
 	'denied device'          => array(array('item_type' => '5', 'local_graph_id' => '0', 'host_id' => '65'), array('host_id')),
 	'device with a denied graph template filter' => array(array('item_type' => '5', 'local_graph_id' => '0', 'host_id' => '2', 'graph_template_id' => '9'), array()),
