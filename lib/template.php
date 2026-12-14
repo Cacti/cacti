@@ -382,7 +382,39 @@ function change_data_template($local_data_id, $data_template_id, $profile = arra
 	}
 
 	if (cacti_sizeof($data_rrds_list)) {
-		/* this data source already has 'child' items */
+		/* this data source already has 'child' items; re-link any that still point at another
+		data template to the new template's item of the same name */
+		if ($data_template_id > 0 && cacti_sizeof($template_rrds_list)) {
+			$template_items = array();
+
+			foreach ($template_rrds_list as $template_rrd) {
+				$template_items[$template_rrd['data_source_name']] = $template_rrd;
+			}
+
+			$template_item_ids = array_column($template_rrds_list, 'id');
+
+			foreach ($data_rrds_list as $data_rrd) {
+				if (in_array($data_rrd['local_data_template_rrd_id'], $template_item_ids) || !isset($template_items[$data_rrd['data_source_name']])) {
+					continue;
+				}
+
+				$template_rrd = $template_items[$data_rrd['data_source_name']];
+
+				$save = array();
+				$save['id']                         = $data_rrd['id'];
+				$save['local_data_template_rrd_id'] = $template_rrd['id'];
+				$save['data_template_id']           = $data_template_id;
+
+				/* the new template owns the fields it does not let a data source override */
+				foreach ($struct_data_source_item as $field_name => $field_array) {
+					if (empty($template_rrd['t_' . $field_name])) {
+						$save[$field_name] = $template_rrd[$field_name];
+					}
+				}
+
+				sql_save($save, 'data_template_rrd');
+			}
+		}
 	} else {
 		/* this data source does NOT have 'child' items; loop through each item in the template
 		and write it exactly to each item */

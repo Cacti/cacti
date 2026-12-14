@@ -131,6 +131,33 @@ switch ($scenario) {
 		$result['items'] = $rows('SELECT local_graph_id, task_item_id FROM graph_templates_item ORDER BY local_graph_id, task_item_id');
 
 		break;
+	case 'change_template':
+		cacti_fixture_source_function($root . '/lib/template.php', 'change_data_template', '');
+		cacti_fixture_source_function($root . '/lib/template.php', 'data_input_field_always_checked', '');
+
+		// Template 318 and its copy 433; the copy has a fixed minimum of 1 and an overridable maximum.
+		$pdo->exec("INSERT INTO data_template_data (id, local_data_template_data_id, local_data_id, data_template_id, data_input_id, name) VALUES (1, 0, 0, 318, 2, 'generic'), (2, 0, 0, 433, 2, 'copy'), (3, 1, 1439, 318, 2, 'probe')");
+		$pdo->exec('INSERT INTO data_local (id, data_template_id, host_id) VALUES (1439, 318, 1)');
+		$pdo->exec("INSERT INTO data_template_rrd (id, local_data_template_rrd_id, local_data_id, data_template_id, t_rrd_maximum, rrd_maximum, rrd_minimum, rrd_heartbeat, data_source_type_id, data_source_name) VALUES
+			(626, 0, 0, 318, 'on', 'U', 0, 600, 1, 'snmp_oid'),
+			(2481, 0, 0, 433, 'on', 'U', 1, 600, 1, 'snmp_oid'),
+			(2473, 626, 1439, 318, '', '100', 0, 600, 1, 'snmp_oid'),
+			(2474, 999, 1439, 318, '', 'U', 0, 600, 1, 'legacy')");
+
+		change_data_template(1439, 433);
+
+		$items = function () use ($rows) {
+			return $rows('SELECT id, local_data_template_rrd_id, data_template_id, rrd_maximum, rrd_minimum FROM data_template_rrd WHERE local_data_id = 1439 ORDER BY id');
+		};
+
+		$result['changed'] = $items();
+
+		// Saving the data source again with the same template keeps its own values.
+		$pdo->exec('UPDATE data_template_rrd SET rrd_minimum = 5 WHERE id = 2473');
+		change_data_template(1439, 433);
+		$result['saved_again'] = $items();
+
+		break;
 	default:
 		fwrite(STDERR, "unknown scenario '$scenario'\n");
 
