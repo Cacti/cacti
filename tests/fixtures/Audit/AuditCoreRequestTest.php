@@ -153,6 +153,30 @@ test('a posted Syslog or authentication checkbox counts as enabling it, whatever
 	'authentication with an empty value' => [['audit_auth_log_enabled' => '']],
 ]);
 
+test('a CLI event is finalized on the connection it was written to, not the one the script switched to', function () {
+	$key      = ($GLOBALS['database_hostname'] ?? '') . ':' . ($GLOBALS['database_port'] ?? '') . ':' . ($GLOBALS['database_default'] ?? '');
+	$saved    = $GLOBALS['database_sessions'] ?? null;
+	$seen     = [];
+
+	$GLOBALS['database_sessions'][$key] = 'main';
+
+	audit_test_mock_db('db_execute_prepared', 'UPDATE audit_log', function () use (&$seen, $key) {
+		$seen[] = $GLOBALS['database_sessions'][$key];
+
+		return true;
+	});
+
+	try {
+		audit_finalize_on_connection('local', 5, microtime(true));
+
+		expect($seen)->not->toBe([])
+			->and(array_unique($seen))->toBe(['local'])
+			->and($GLOBALS['database_sessions'][$key])->toBe('main');
+	} finally {
+		$GLOBALS['database_sessions'] = $saved;
+	}
+});
+
 test('a save of the Audit settings tab routed through the query string still needs Audit Log Admin', function (array $post, array $query) {
 	$GLOBALS['__test_realms'][32] = false;
 

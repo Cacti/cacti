@@ -28,7 +28,7 @@
  * db_table_exists() from caching a table a scenario renames; IN_CACTI_INSTALL
  * cannot be undefined, so it is defined in this process and not in the suite.
  *
- * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|interrupted|rename_error|count_error|child_count_error|drop_error|settings_error|realms_error|settings|realms
+ * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|interrupted|rename_error|count_error|child_count_error|event_time_zones|drop_error|settings_error|realms_error|settings|realms
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -292,6 +292,43 @@ switch ($scenario) {
 		upgrade_audit_settings_1_3_0();
 
 		$verdict['settings'] = $conn->query("SELECT name, value FROM settings WHERE name LIKE '%audit%' ORDER BY name")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+		break;
+	case 'event_time_zones':
+		require_once CACTI_PATH_LIBRARY . '/audit.php';
+
+		$conn->exec('CREATE TABLE poller (id INTEGER PRIMARY KEY, timezone TEXT)');
+		$conn->exec("INSERT INTO poller VALUES (1, ''), (2, '+02:00')");
+		$conn->exec('CREATE TABLE audit_log (id INTEGER PRIMARY KEY, event_uuid TEXT, correlation_id TEXT, event_type TEXT, user_id TEXT,
+			action TEXT, event_time TEXT, operation_outcome TEXT, target_type TEXT, target_id TEXT, details TEXT, integrity_hash TEXT)');
+
+		// Each event stores the instant 08:00 UTC, which the column reads back in the converting zone
+		$events = [
+			1 => '2026-01-01 08:00:00',
+			2 => '2026-01-01 10:00:00',
+			3 => '2026-01-01 05:00:00',
+		];
+
+		foreach ($events as $id => $written) {
+			$event = [
+				'id'                => $id,
+				'event_uuid'        => 'u' . $id,
+				'correlation_id'    => '',
+				'event_type'        => 'cacti.test',
+				'user_id'           => '1',
+				'action'            => 'save',
+				'event_time'        => $written,
+				'operation_outcome' => 'success',
+				'target_type'       => '',
+				'target_id'         => '',
+				'details'           => '',
+			];
+
+			$insert = $conn->prepare('INSERT INTO audit_log VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+			$insert->execute([$id, $event['event_uuid'], '', 'cacti.test', '1', 'save', '2026-01-01 08:00:00', 'success', '', '', '', audit_event_integrity_hash($event)]);
+		}
+
+		$verdict['repairs'] = upgrade_audit_event_time_repairs_1_3_0();
 
 		break;
 	case 'realms_error':

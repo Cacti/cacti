@@ -2977,6 +2977,50 @@ function audit_cli_arguments_capturable(string $sapi = PHP_SAPI): bool {
 }
 
 /**
+ * The connection the db_* functions use when none is passed.
+ *
+ * @return mixed The connection, or null when there is none yet.
+ */
+function audit_default_connection(): mixed {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	return $database_sessions["$database_hostname:$database_port:$database_default"] ?? null;
+}
+
+/**
+ * Finalizes a captured event on the connection it was written to.  A CLI
+ * script on a remote collector writes its event locally and may then switch
+ * the default connection to the main database, where the same id names
+ * another event, so the finalizer, its hash and its delivery run on the
+ * original connection and the switch is put back afterwards.
+ *
+ * @param mixed      $connection The connection the event was inserted on.
+ * @param int        $id         The audit_log.id to finalize.
+ * @param float|null $started_at When the request started.
+ * @param array|null $verifier   The deferred outcome check, if any.
+ *
+ * @return void
+ */
+function audit_finalize_on_connection(mixed $connection, int $id, ?float $started_at = null, ?array $verifier = null): void {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	$key     = "$database_hostname:$database_port:$database_default";
+	$current = $database_sessions[$key] ?? null;
+
+	if ($connection !== null) {
+		$database_sessions[$key] = $connection;
+	}
+
+	try {
+		audit_finalize_request($id, $started_at, $verifier);
+	} finally {
+		if ($connection !== null) {
+			$database_sessions[$key] = $current;
+		}
+	}
+}
+
+/**
  * Request-capture entry point: enforces Audit Settings save
  * protections, then (for otherwise-eligible requests) builds and inserts
  * an in-flight audit_log event from the current page/action/POST data
@@ -3118,7 +3162,7 @@ function audit_capture_request(): void {
 			return;
 		}
 
-		register_shutdown_function('audit_finalize_request', $audit_id, $started_at, $verifier);
+		register_shutdown_function('audit_finalize_on_connection', audit_default_connection(), $audit_id, $started_at, $verifier);
 
 		if ($external_logging && $audit_log == '') {
 			set_config_option('audit_log_external_path', $base . '/log/audit.log');
@@ -3181,7 +3225,8 @@ function audit_capture_request(): void {
 			return;
 		}
 
-		register_shutdown_function('audit_finalize_request', $audit_id, $started_at);
+		// A CLI script on a remote collector can switch to the main database after this
+		register_shutdown_function('audit_finalize_on_connection', audit_default_connection(), $audit_id, $started_at);
 	}
 }
 

@@ -143,6 +143,11 @@ test('the plugin outcome column is dropped only after its values were copied', f
 		->toContain("if (\$copied === DB_STATUS_SUCCESS) {\n\t\t\t\tdb_install_drop_column('audit_log', 'outcome');");
 });
 
+test('an event another collector wrote in its own zone keeps the time its hash verifies', function () {
+	// Event 1 verifies as converted, event 2 only in the +02:00 collector's zone, and event 3 in none
+	expect(upgrade_audit_probe('event_time_zones')['repairs'])->toBe(['2' => '2026-01-01 10:00:00']);
+});
+
 test('the Audit event time is converted in the zone the plugin wrote it in', function () {
 	$source = file_get_contents(dirname(__DIR__, 3) . '/install/upgrades/1_3_0.php');
 	$start  = strpos($source, 'function upgrade_audit_event_time_1_3_0(');
@@ -152,7 +157,7 @@ test('the Audit event time is converted in the zone the plugin wrote it in', fun
 	expect($body)->toContain("\$lookup = db_install_fetch_cell('SELECT timezone\n\t\t\tFROM poller\n\t\t\tWHERE id = ?'")
 		->toContain("if (\$lookup['status'] !== DB_STATUS_SUCCESS) {")
 		->toContain("db_install_execute('SET SESSION time_zone = ?', [\$writer])")
-		->toContain("if (\$zoned === DB_STATUS_SUCCESS) {")
+		->toContain('$repairs = $zoned === DB_STATUS_SUCCESS ? upgrade_audit_event_time_repairs_1_3_0() : null;')
 		->and(strpos($body, "if (\$lookup['status'] !== DB_STATUS_SUCCESS) {"))->toBeLessThan(strpos($body, 'ALTER TABLE audit_log MODIFY event_time'));
 });
 

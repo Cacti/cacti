@@ -1792,9 +1792,11 @@ function upgrade_audit_schema_1_3_0() : void {
  * times in the connection's time zone, so the stored instant moved with that
  * zone.  Converting the column in the zone the writers' connections used,
  * which is this collector's poller time zone when one is set and the
- * server's default zone otherwise, gives back the UTC times they wrote.  They read back
- * with a zero fraction, which audit_event_integrity_hash() leaves out, so
- * the hashes stored with them still verify.
+ * server's default zone otherwise, gives back the UTC times they wrote.  They
+ * read back with a zero fraction, which audit_event_integrity_hash() leaves
+ * out, so the hashes stored with them still verify.  An event a remote
+ * collector's web request wrote through its own zone is found by the zone its
+ * hash verifies in and given that time.
  */
 function upgrade_audit_event_time_1_3_0() : void {
 	$type = db_fetch_cell("SELECT DATA_TYPE
@@ -1833,11 +1835,107 @@ function upgrade_audit_event_time_1_3_0() : void {
 		? db_install_execute('SET SESSION time_zone = ?', [$writer])
 		: db_install_execute('SET SESSION time_zone = @@global.time_zone');
 
-	if ($zoned === DB_STATUS_SUCCESS) {
-		db_install_execute('ALTER TABLE audit_log MODIFY event_time datetime(6) default NULL');
+	$repairs = $zoned === DB_STATUS_SUCCESS ? upgrade_audit_event_time_repairs_1_3_0() : null;
+
+	if ($repairs !== null && db_install_execute('ALTER TABLE audit_log MODIFY event_time datetime(6) default NULL') === DB_STATUS_SUCCESS) {
+		foreach ($repairs as $id => $event_time) {
+			db_install_execute('UPDATE audit_log
+				SET event_time = ?
+				WHERE id = ?',
+				[$event_time, $id], false);
+		}
 	}
 
 	db_install_execute('SET SESSION time_zone = ?', [$zone]);
+}
+
+/**
+ * The plugin's events written in another collector's time zone, since a
+ * remote collector's web requests write to the main database through their
+ * own zone.  Such an event's integrity hash does not verify in the zone the
+ * column is converted in, but does in its writer's, which gives back the
+ * time it wrote.  An event that verifies in no collector's zone, or has no
+ * hash, cannot be placed and is counted in the log.
+ *
+ * @return array<int,string>|null The event time to keep, by event id, or
+ *                                null when the zones could not be read.
+ */
+function upgrade_audit_event_time_repairs_1_3_0() : ?array {
+	require_once(CACTI_PATH_LIBRARY . '/audit.php');
+
+	$zones = [];
+
+	if (db_column_exists('poller', 'timezone', false)) {
+		$lookup = db_install_fetch_assoc('SELECT DISTINCT timezone
+			FROM poller
+			WHERE timezone != ?',
+			[''], false);
+
+		if ($lookup['status'] !== DB_STATUS_SUCCESS || !is_array($lookup['data'])) {
+			cacti_log('ERROR: Unable to read the collector time zones.  audit_log.event_time was left for the next upgrade attempt.', false, 'INSTALL');
+
+			return null;
+		}
+
+		foreach ($lookup['data'] as $row) {
+			try {
+				$zones[] = new DateTimeZone((string) $row['timezone']);
+			} catch (Exception) {
+				// A zone PHP does not know, such as SYSTEM, is the converting zone's concern
+			}
+		}
+	}
+
+	$repairs   = [];
+	$unplaced  = 0;
+	$last_id   = 0;
+
+	do {
+		$events = db_fetch_assoc_prepared('SELECT id, event_uuid, correlation_id, event_type, user_id,
+				action, event_time, operation_outcome, target_type, target_id, details,
+				integrity_hash, UNIX_TIMESTAMP(event_time) AS epoch
+			FROM audit_log
+			WHERE id > ?
+			AND integrity_hash IS NOT NULL
+			ORDER BY id
+			LIMIT 1000',
+			[$last_id]);
+
+		$events = is_array($events) ? $events : [];
+
+		foreach ($events as $event) {
+			$last_id = (int) $event['id'];
+
+			if ($event['event_time'] === null || $event['epoch'] === null || audit_event_integrity_hash($event) === $event['integrity_hash']) {
+				continue;
+			}
+
+			$fraction = strstr((string) $event['event_time'], '.');
+			$placed   = null;
+
+			foreach ($zones as $timezone) {
+				$written = (new DateTime('@' . (int) $event['epoch']))->setTimezone($timezone)->format('Y-m-d H:i:s') . ($fraction === false ? '' : $fraction);
+
+				if (audit_event_integrity_hash(array_merge($event, ['event_time' => $written])) === $event['integrity_hash']) {
+					$placed = $written;
+
+					break;
+				}
+			}
+
+			if ($placed === null) {
+				$unplaced++;
+			} else {
+				$repairs[$last_id] = $placed;
+			}
+		}
+	} while (cacti_sizeof($events) == 1000);
+
+	if ($unplaced > 0) {
+		cacti_log(sprintf('NOTE: %d Audit Log events verify in no collector time zone and were converted in the default zone.', $unplaced), false, 'INSTALL');
+	}
+
+	return $repairs;
 }
 
 /**

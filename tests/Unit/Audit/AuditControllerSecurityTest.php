@@ -141,7 +141,7 @@ test('lib/audit.php keeps operation verification and authentication auditing', f
 		'audit_operation_verifier_for_request',
 		"'user_realm_permissions'",
 		"'realm_permissions_verified'",
-		"register_shutdown_function('audit_finalize_request', \$audit_id, \$started_at, \$verifier)",
+		"register_shutdown_function('audit_finalize_on_connection', audit_default_connection(), \$audit_id, \$started_at, \$verifier)",
 		'function audit_poll_user_log',
 		'function audit_detect_failed_login_volume',
 		'function audit_access_denied',
