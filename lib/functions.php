@@ -7987,6 +7987,8 @@ function get_dns_parse_ptr_response(string $response, int $requestsize) : string
 		return '';
 	}
 
+	$segment = $position;
+
 	while ($position < $end) {
 		$len = ord($response[$position]);
 
@@ -7995,7 +7997,24 @@ function get_dns_parse_ptr_response(string $response, int $requestsize) : string
 			return cacti_strtoupper(substr($host, 0, -1));
 		}
 
-		// labels are at most 63 bytes, larger values are compression pointers, which this parser does not follow
+		/* the two top bits mark a compression pointer: the rest of the name
+		 * stands earlier in the reply. A pointer must lead back before the
+		 * part that holds it, so the loop always ends */
+		if ($len >= 0xC0 && $position + 1 < $end) {
+			$pointer = (($len & 0x3F) << 8) | ord($response[$position + 1]);
+
+			if ($pointer >= $segment) {
+				return '';
+			}
+
+			$segment  = $pointer;
+			$position = $pointer;
+			$end      = $length;
+
+			continue;
+		}
+
+		// labels are at most 63 bytes
 		if ($len > 63 || $position + 1 + $len > $end) {
 			return '';
 		}
