@@ -198,7 +198,14 @@ class Cacti_DB_Session_Handler implements SessionHandlerInterface, SessionIdInte
 	 * (required from PHP 9.0).
 	 */
 	public function create_sid(): string {
-		return session_create_id();
+		$id = session_create_id();
+
+		// session_create_id() returns false when it cannot make an id
+		if ($id === false) {
+			$id = bin2hex(random_bytes(16));
+		}
+
+		return $id;
 	}
 
 	/**
