@@ -147,7 +147,8 @@ $database = new \FakeMySQLPDO();
 $database->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
 $database->exec("CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, realm INTEGER, enabled TEXT DEFAULT 'on')");
 $database->exec('CREATE TABLE login_providers (id INTEGER PRIMARY KEY, name TEXT, parameters TEXT)');
-$database->exec("INSERT INTO user_auth (id, username, realm) VALUES (1, 'admin', 0), (2, 'template', 0)");
+$database->exec('CREATE TABLE user_auth_identity_legacy (provider_id INTEGER, user_id INTEGER, PRIMARY KEY (provider_id, user_id))');
+$database->exec("INSERT INTO user_auth (id, username, realm) VALUES (1, 'admin', 0), (2, 'template', 0), (5, 'olduser', 1004)");
 $database_sessions["$database_hostname:$database_port:$database_default"] = $database;
 $GLOBALS['oidc_save_database']                                            = $database;
 
@@ -191,7 +192,7 @@ $checks = [
 		$line('off', 'Allow a Private Network Address'),
 		$line('on', 'Link Accounts Created Before Identity Linking'),
 		$line('on', 'Link Existing Accounts'),
-	] && $stored() === '',
+	] && $stored() === '' && $database->query('SELECT provider_id, user_id FROM user_auth_identity_legacy')->fetchAll(\PDO::FETCH_NUM) === [[4, 5]],
 ];
 
 foreach ($checks as $expectation => $held) {

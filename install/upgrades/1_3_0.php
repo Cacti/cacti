@@ -54,6 +54,16 @@ function upgrade_to_1_3_0() : void {
 		KEY user_id (user_id)
 	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Links OpenID Connect issuer and subject pairs to user accounts'");
 
+	// The exact accounts Link Accounts Created Before Identity Linking may
+	// link. Recording ids, not a highest id, keeps an account that reuses a
+	// deleted id out, as MySQL before 8.0 and older MariaDB can after a restart.
+	db_install_execute("CREATE TABLE IF NOT EXISTS user_auth_identity_legacy (
+		provider_id int(10) unsigned NOT NULL,
+		user_id int(10) unsigned NOT NULL,
+		PRIMARY KEY (provider_id, user_id),
+		KEY user_id (user_id)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Accounts an OpenID Connect provider may link automatically by username'");
+
 	// OpenID Connect providers exist only on develop installs, whose
 	// login_providers table is already in place; an upgrade from 1.2.x has no
 	// such provider for login_providers_convert_1_3_0() to bring in.
@@ -748,11 +758,15 @@ function upgrade_to_1_3_0() : void {
  *
  * Their accounts were created before identity links existed and have none,
  * so without this an upgrade would lock them out. Automatic linking covers
- * only accounts that exist now (an id up to the current highest), and stops
- * 90 days from now; OpenIdLoginProvider enforces both and also leaves out
- * any account with permissions beyond viewing graphs. A provider saved since
- * then already stores the setting, on or off, and is left alone, so the
- * upgrade can run again safely. Providers created later default to off.
+ * only the accounts recorded here, which are the provider's accounts that
+ * exist now, and stops 90 days from now; OpenIdLoginProvider enforces both
+ * and also leaves out any account with permissions beyond viewing graphs.
+ *
+ * A provider saved since then already stores the setting, on or off, and is
+ * left alone, so the upgrade can run again safely. A provider turned on by an
+ * earlier develop build of this step recorded the highest account id instead
+ * of the accounts; its accounts up to that id are recorded now, keeping its
+ * window. Providers created later default to off.
  */
 function upgrade_oidc_link_legacy_1_3_0() : void {
 	// Asked directly: db_table_exists() caches its answer for the process.
@@ -761,26 +775,50 @@ function upgrade_oidc_link_legacy_1_3_0() : void {
 	}
 
 	$providers = db_install_fetch_assoc('SELECT id, name, parameters FROM login_providers WHERE type = ?', [PROVIDER_TYPE_OPENID]);
-	$max_user  = db_install_fetch_cell('SELECT MAX(id) FROM user_auth');
 
 	foreach ($providers['data'] ?? [] as $provider) {
 		$parameters = json_decode((string) $provider['parameters'], true);
 		$parameters = is_array($parameters) ? $parameters : [];
+		$since      = (int) ($parameters['link_legacy_since'] ?? 0);
+		$maxUser    = $parameters['link_legacy_max_user'] ?? null;
 
-		// A saved choice is kept. A provider turned on by an earlier develop
-		// build of this step, which recorded no window, gets one now.
-		if (array_key_exists('link_legacy', $parameters) && ($parameters['link_legacy'] !== 'on' || (int) ($parameters['link_legacy_since'] ?? 0) > 0)) {
+		// A saved choice is kept, and so is a window whose accounts are recorded.
+		if (array_key_exists('link_legacy', $parameters) && ($parameters['link_legacy'] !== 'on' || ($since > 0 && $maxUser === null))) {
 			continue;
 		}
 
-		$parameters['link_legacy']          = 'on';
-		$parameters['link_legacy_since']    = time();
-		$parameters['link_legacy_max_user'] = (int) ($max_user['data'] ?? 0);
+		// A provider turned on without a window by an earlier develop build
+		// gets one now, like a provider that never had the setting.
+		if ($since <= 0) {
+			$since   = time();
+			$maxUser = null;
+		}
+
+		$realm = 1000 + (int) $provider['id'];
+
+		// The accounts are recorded before the window is stored, so a run that
+		// stops in between is repeated in full the next time.
+		db_install_execute('DELETE FROM user_auth_identity_legacy WHERE provider_id = ?', [$provider['id']]);
+
+		$status = $maxUser === null
+			? db_install_execute('INSERT INTO user_auth_identity_legacy (provider_id, user_id) SELECT ?, id FROM user_auth WHERE realm = ?', [$provider['id'], $realm])
+			: db_install_execute('INSERT INTO user_auth_identity_legacy (provider_id, user_id) SELECT ?, id FROM user_auth WHERE realm = ? AND id <= ?', [$provider['id'], $realm, (int) $maxUser]);
+
+		if ($status !== DB_STATUS_SUCCESS) {
+			continue;
+		}
+
+		unset($parameters['link_legacy_max_user']);
+
+		$parameters['link_legacy']       = 'on';
+		$parameters['link_legacy_since'] = $since;
 
 		$status = db_install_execute('UPDATE login_providers SET parameters = ? WHERE id = ?', [json_encode($parameters), $provider['id']]);
 
 		if ($status === DB_STATUS_SUCCESS) {
-			cacti_log(sprintf("SECURITY: Upgrade turned on 'Link Accounts Created Before Identity Linking' for Login Provider '%s' (id %d) until %s, for accounts up to id %d", $provider['name'], $provider['id'], date('Y-m-d', $parameters['link_legacy_since'] + 90 * 86400), $parameters['link_legacy_max_user']), false, 'AUTH');
+			$accounts = (int) db_fetch_cell_prepared('SELECT COUNT(*) FROM user_auth_identity_legacy WHERE provider_id = ?', [$provider['id']]);
+
+			cacti_log(sprintf("SECURITY: Upgrade turned on 'Link Accounts Created Before Identity Linking' for Login Provider '%s' (id %d) until %s, for its %d existing accounts", $provider['name'], $provider['id'], date('Y-m-d', $since + 90 * 86400), $accounts), false, 'AUTH');
 		}
 	}
 }

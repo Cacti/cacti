@@ -201,9 +201,10 @@ abstract class AbstractLoginProvider implements LoginProviderInterface {
 	public static function deleteById(int $id): void {
 		db_execute_prepared('DELETE FROM login_providers WHERE id = ?', [$id]);
 
-		// OpenID Connect identity links belong to the provider, and a reused id
-		// must not inherit them.
+		// OpenID Connect identity links and the accounts recorded for automatic
+		// linking belong to the provider, and a reused id must not inherit them.
 		db_execute_prepared('DELETE FROM user_auth_identity WHERE provider_id = ?', [$id]);
+		db_execute_prepared('DELETE FROM user_auth_identity_legacy WHERE provider_id = ?', [$id]);
 
 		// Drop any automatic User Group assignment rules that referenced this
 		// provider so they are not left behind to be evaluated at login.

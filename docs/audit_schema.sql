@@ -1275,6 +1275,8 @@ INSERT INTO `table_columns` VALUES ('user_auth_identity',2,'issuer','varbinary(2
 INSERT INTO `table_columns` VALUES ('user_auth_identity',3,'subject','varbinary(255)','NO','PRI',NULL,'');
 INSERT INTO `table_columns` VALUES ('user_auth_identity',4,'user_id','int(10) unsigned','NO','MUL',NULL,'');
 INSERT INTO `table_columns` VALUES ('user_auth_identity',5,'created','timestamp','NO','','current_timestamp()','');
+INSERT INTO `table_columns` VALUES ('user_auth_identity_legacy',1,'provider_id','int(10) unsigned','NO','PRI',NULL,'');
+INSERT INTO `table_columns` VALUES ('user_auth_identity_legacy',2,'user_id','int(10) unsigned','NO','PRI',NULL,'');
 INSERT INTO `table_columns` VALUES ('user_auth_perms',1,'user_id','mediumint(8) unsigned','NO','PRI','0','');
 INSERT INTO `table_columns` VALUES ('user_auth_perms',2,'item_id','mediumint(8) unsigned','NO','PRI','0','');
 INSERT INTO `table_columns` VALUES ('user_auth_perms',3,'type','tinyint(3) unsigned','NO','PRI','0','');
@@ -1755,6 +1757,9 @@ INSERT INTO `table_indexes` VALUES ('user_auth_identity',0,'provider_user',1,'pr
 INSERT INTO `table_indexes` VALUES ('user_auth_identity',0,'provider_user',2,'issuer','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('user_auth_identity',0,'provider_user',3,'user_id','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('user_auth_identity',1,'user_id',1,'user_id','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('user_auth_identity_legacy',0,'PRIMARY',1,'provider_id','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('user_auth_identity_legacy',0,'PRIMARY',2,'user_id','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('user_auth_identity_legacy',1,'user_id',1,'user_id','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('user_auth_perms',0,'PRIMARY',1,'user_id','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('user_auth_perms',0,'PRIMARY',2,'item_id','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('user_auth_perms',0,'PRIMARY',3,'type','A',0,NULL,NULL,'','BTREE','');

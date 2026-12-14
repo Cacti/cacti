@@ -102,28 +102,71 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	/**
 	 * The Link Accounts Created Before Identity Linking setting and its window.
 	 *
-	 * Turning the setting on records when, and the highest user_auth.id at that
-	 * moment. Only accounts with an id up to that cutoff, which existed when the
-	 * setting was turned on, can be linked automatically, and only for
-	 * LEGACY_LINK_DAYS. Saving with the setting still on keeps the original
-	 * window, so re-saving a provider cannot extend it; turning it off clears it.
-	 * The 1.3.0 upgrade uses this for providers that already existed.
+	 * Turning the setting on records when, and recordLegacyAccounts() then
+	 * records which accounts exist. Only those accounts can be linked
+	 * automatically, and only for LEGACY_LINK_DAYS. Saving with the setting
+	 * still on keeps the original window, so re-saving a provider cannot extend
+	 * it; turning it off clears it. The 1.3.0 upgrade does the same for
+	 * providers that already existed.
 	 *
 	 * @param bool  $on     Whether the setting is on after the save.
 	 * @param array $stored The provider's parameters before the save.
 	 *
-	 * @return array{link_legacy: string, link_legacy_since: int, link_legacy_max_user: int}
+	 * @return array{link_legacy: string, link_legacy_since: int}
 	 */
 	public static function legacyLinkWindow(bool $on, array $stored): array {
 		if (!$on) {
-			return ['link_legacy' => '', 'link_legacy_since' => 0, 'link_legacy_max_user' => 0];
+			return ['link_legacy' => '', 'link_legacy_since' => 0];
 		}
 
 		if (($stored['link_legacy'] ?? '') === 'on' && (int) ($stored['link_legacy_since'] ?? 0) > 0) {
-			return ['link_legacy' => 'on', 'link_legacy_since' => (int) $stored['link_legacy_since'], 'link_legacy_max_user' => (int) ($stored['link_legacy_max_user'] ?? 0)];
+			return ['link_legacy' => 'on', 'link_legacy_since' => (int) $stored['link_legacy_since']];
 		}
 
-		return ['link_legacy' => 'on', 'link_legacy_since' => time(), 'link_legacy_max_user' => (int) db_fetch_cell('SELECT MAX(id) FROM user_auth')];
+		return ['link_legacy' => 'on', 'link_legacy_since' => time()];
+	}
+
+	/**
+	 * Record the accounts Link Accounts Created Before Identity Linking covers.
+	 *
+	 * login_providers.php calls this after a successful save. A window that
+	 * just started records the ids of the provider's accounts that exist at
+	 * that moment, so an account created later is never linked automatically,
+	 * even one that reuses a deleted id. Turning the setting off forgets them.
+	 * A window kept from before the save keeps its accounts.
+	 *
+	 * The window is stored before the accounts are recorded, so a sign-in in
+	 * between finds no recorded account and is refused rather than allowed.
+	 *
+	 * @param int   $id     The saved login_providers.id.
+	 * @param array $before The parameters stored before the save.
+	 * @param array $saved  The parameters just saved.
+	 *
+	 * @return bool False when the accounts could not be recorded.
+	 */
+	public static function recordLegacyAccounts(int $id, array $before, array $saved): bool {
+		$wasOn = ($before['link_legacy'] ?? '') === 'on';
+		$isOn  = ($saved['link_legacy'] ?? '')  === 'on';
+
+		if ($isOn === $wasOn && (!$isOn || (int) ($saved['link_legacy_since'] ?? 0) === (int) ($before['link_legacy_since'] ?? 0))) {
+			return true;
+		}
+
+		$recorded = db_execute_prepared('DELETE FROM user_auth_identity_legacy WHERE provider_id = ?', [$id]) !== false;
+
+		if ($isOn && $recorded) {
+			$recorded = db_execute_prepared('INSERT INTO user_auth_identity_legacy (provider_id, user_id)
+				SELECT ?, id
+				FROM user_auth
+				WHERE realm = ?',
+				[$id, 1000 + $id]) !== false;
+		}
+
+		if (!$recorded) {
+			cacti_log(sprintf("SECURITY: the accounts covered by 'Link Accounts Created Before Identity Linking' for Login Provider id %d could not be recorded, so none will be linked automatically. Turn the setting off and on again to retry", $id), false, 'AUTH');
+		}
+
+		return $recorded;
 	}
 
 	/**
@@ -554,15 +597,22 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	 * @return string The reason, or '' when the account may be linked.
 	 */
 	private function legacyLinkRefusal(int $userId): string {
-		$since   = (int) $this->param('link_legacy_since', 0);
-		$maxUser = (int) $this->param('link_legacy_max_user', 0);
+		$since = (int) $this->param('link_legacy_since', 0);
 
 		if ($since <= 0 || time() >= $since + self::LEGACY_LINK_DAYS * 86400) {
 			return 'the automatic linking window has ended; use Link Existing Accounts';
 		}
 
-		if ($userId > $maxUser) {
-			return 'it was created after automatic linking was turned on';
+		// Only an account recorded when the setting was turned on qualifies.
+		// A failed lookup counts as not recorded.
+		$recorded = db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM user_auth_identity_legacy
+			WHERE provider_id = ?
+			AND user_id = ?',
+			[$this->getId(), $userId]);
+
+		if ((int) $recorded !== 1) {
+			return 'it did not exist when automatic linking was turned on';
 		}
 
 		// Realms from a disabled group count too: re-enabling the group would

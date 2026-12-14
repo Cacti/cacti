@@ -99,6 +99,7 @@ function form_save() : void {
 
 			if ($id) {
 				OpenIdLoginProvider::logSettingChanges((int) $id, (string) $save['name'], $before, $parameters);
+				OpenIdLoginProvider::recordLegacyAccounts((int) $id, $before, $parameters);
 
 				raise_message(1);
 			} else {

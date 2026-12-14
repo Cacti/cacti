@@ -22,7 +22,9 @@
  *
  * A new account provisioned from the template is linked as soon as it is
  * created, and an identity that is not linked to the account cannot answer a
- * step-up challenge.
+ * step-up challenge. Finally, Link Accounts Created Before Identity Linking
+ * covers only the accounts recorded when it was turned on, and user_remove()
+ * and deleting the provider forget them.
  *
  * Usage: php OidcIdentityLink.php [all|conflict|unlinkable|disabled|locked|local|provision|provision-unlinkable]
  *
@@ -120,6 +122,7 @@ $database = new \FakeMySQLPDO();
 $database->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
 $database->exec("CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, realm INTEGER, enabled TEXT DEFAULT 'on', locked TEXT DEFAULT '')");
 $database->exec('CREATE TABLE user_auth_identity (provider_id INTEGER, issuer TEXT, subject TEXT, user_id INTEGER, created TEXT, PRIMARY KEY (provider_id, issuer, subject), UNIQUE (provider_id, issuer, user_id))');
+$database->exec('CREATE TABLE user_auth_identity_legacy (provider_id INTEGER, user_id INTEGER, PRIMARY KEY (provider_id, user_id))');
 $database->exec("INSERT INTO user_auth (id, username, realm) VALUES (21, 'alice', 1001), (22, 'bob', 1001), (23, 'carol', 0), (99, 'template', 0)");
 $database_sessions["$database_hostname:$database_port:$database_default"] = $database;
 $GLOBALS['oidc_fixture_database']                                         = $database;
@@ -275,6 +278,50 @@ $database->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, auto_assi
 $database->exec("INSERT INTO user_auth_identity (provider_id, issuer, subject, user_id) VALUES (2, 'https://idp.example.test', 'other-provider', 30)");
 OpenIdLoginProvider::deleteById(1);
 $checks['deleting a provider removes only its links'] = $database->query('SELECT provider_id FROM user_auth_identity')->fetchAll(\PDO::FETCH_COLUMN) === [2];
+
+// Link Accounts Created Before Identity Linking covers the accounts recorded
+// when it was turned on. Removing an account forgets it, so a new account that
+// reuses the id is not covered; deleting the provider forgets all of them.
+foreach (['user_auth_realm', 'user_auth_cache', 'user_auth_perms', 'user_auth_row_cache', 'user_auth_group_members', 'settings_user', 'settings_tree', 'user_layouts', 'sessions'] as $table) {
+	$database->exec("CREATE TABLE $table (user_id INTEGER, realm_id INTEGER, group_id INTEGER)");
+}
+$database->exec('CREATE TABLE user_auth_group_realm (group_id INTEGER, realm_id INTEGER)');
+$database->exec('DELETE FROM user_auth_identity');
+$database->exec('INSERT INTO user_auth_identity_legacy VALUES (2, 22)');
+
+// user_remove() runs as written; only its template and guest checks are stubbed.
+eval('namespace CactiOidcUserRemove; function is_template_account(mixed $id) : bool { return false; } function get_guest_account() : int { return 0; }');
+cacti_fixture_source_function($root . '/lib/auth.php', 'user_remove', 'CactiOidcUserRemove');
+
+$window   = OpenIdLoginProvider::legacyLinkWindow(true, []);
+$legacy   = new class(['id' => 1, 'name' => 'fixture', 'type' => PROVIDER_TYPE_OPENID, 'enabled' => 'on', 'parameters' => json_encode($window)]) extends OpenIdLoginProvider {
+	/**
+	 * Decide how a sign-in claiming a username would reach its account.
+	 *
+	 * @param string $username The username claim.
+	 *
+	 * @return string|null The LINK_* reason, or null when refused.
+	 */
+	public function linkFor(string $username) : ?string {
+		return $this->existingAccountLink('https://idp.example.test', $username);
+	}
+};
+$recorded = static fn (int $provider) : array => array_map('intval', $database->query("SELECT user_id FROM user_auth_identity_legacy WHERE provider_id = $provider ORDER BY user_id")->fetchAll(\PDO::FETCH_COLUMN));
+$realm    = array_map('intval', $database->query('SELECT id FROM user_auth WHERE realm = 1001 ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN));
+
+$checks['turning it on records the accounts of the realm'] = OpenIdLoginProvider::recordLegacyAccounts(1, [], $window) && in_array(22, $realm, true) && $recorded(1) === $realm;
+$checks['a recorded account is linked automatically']      = $legacy->linkFor('bob') === OpenIdLoginProvider::LINK_LEGACY;
+
+\CactiOidcUserRemove\user_remove(22);
+$database->exec("INSERT INTO user_auth (id, username, realm) VALUES (22, 'mallory', 1001)");
+
+$checks['removing the account forgets it']             = !in_array(22, $recorded(1), true) && $recorded(2) === [];
+$checks['an account reusing its id is not linked']     = $legacy->linkFor('mallory') === null && str_contains(implode("\n", $GLOBALS['oidc_fixture_log'] ?? []), "account 'mallory' of provider 'fixture' is not linked automatically because it did not exist when automatic linking was turned on");
+$checks['re-saving the window records no new account'] = OpenIdLoginProvider::recordLegacyAccounts(1, $window, $window) && !in_array(22, $recorded(1), true);
+
+$database->exec('INSERT INTO user_auth_identity_legacy VALUES (2, 30)');
+OpenIdLoginProvider::deleteById(1);
+$checks['deleting the provider forgets only its accounts'] = $recorded(1) === [] && $recorded(2) === [30];
 
 foreach ($checks as $expectation => $held) {
 	if (!$held) {

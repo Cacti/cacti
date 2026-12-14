@@ -125,14 +125,15 @@ namespace {
 
 	/**
 	 * Provider settings with Link Accounts Created Before Identity Linking on
-	 * and a window that started now and covers accounts up to id 1000.
+	 * and a window that started now. The accounts it covers are the rows of
+	 * user_auth_identity_legacy; each test starts with account 5 recorded.
 	 *
 	 * @param array $overrides Settings to change.
 	 *
 	 * @return array The provider parameters.
 	 */
 	function oidc_legacy_on(array $overrides = []): array {
-		return $overrides + ['link_legacy' => 'on', 'link_legacy_since' => time(), 'link_legacy_max_user' => 1000];
+		return $overrides + ['link_legacy' => 'on', 'link_legacy_since' => time()];
 	}
 
 	function oidc_test_provider(array $parameters = []): OpenIdLoginProvider {
@@ -313,6 +314,10 @@ namespace {
 		$this->oidcDb->exec('CREATE TABLE user_auth_realm (realm_id INTEGER, user_id INTEGER)');
 		$this->oidcDb->exec('CREATE TABLE user_auth_group_realm (group_id INTEGER, realm_id INTEGER)');
 		$this->oidcDb->exec('CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)');
+		$this->oidcDb->exec('CREATE TABLE user_auth_identity_legacy (provider_id INTEGER, user_id INTEGER, PRIMARY KEY (provider_id, user_id))');
+		// Account 5, which most tests create, existed when provider 1 turned on
+		// Link Accounts Created Before Identity Linking.
+		$this->oidcDb->exec('INSERT INTO user_auth_identity_legacy VALUES (1, 5)');
 
 		$GLOBALS['database_sessions'] = [$GLOBALS['database_hostname'] . ':' . $GLOBALS['database_port'] . ':' . $GLOBALS['database_default'] => $this->oidcDb];
 	});
@@ -985,9 +990,9 @@ namespace {
 		[$privateKey, $rsaDetails] = oidc_test_keypair();
 		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001)");
 
-		if ($realmSql === 'fail') {
-			// The realm query fails when it runs, as a statement timeout would.
-			$this->oidcDb->setAttribute(PDO::ATTR_STATEMENT_CLASS, [OidcFailingStatement::class, ['AS other_realms']]);
+		if (str_starts_with((string) $realmSql, 'fail:')) {
+			// The named query fails when it runs, as a statement timeout would.
+			$this->oidcDb->setAttribute(PDO::ATTR_STATEMENT_CLASS, [OidcFailingStatement::class, [substr($realmSql, 5)]]);
 		} elseif ($realmSql !== null) {
 			$this->oidcDb->exec($realmSql);
 		}
@@ -998,7 +1003,9 @@ namespace {
 		expect(oidc_test_provider($parameters)->complete()->success)->toBeFalse()
 			->and(implode("\n", $GLOBALS['__oidc_test_log']))->toContain("account 'alice' of provider 'Test OIDC' is not linked automatically because $logged");
 	})->with([
-		'created after the cutoff'        => [oidc_legacy_on(['link_legacy_max_user' => 4]), null, 'it was created after automatic linking was turned on'],
+		'not recorded when turned on'     => [oidc_legacy_on(), 'DELETE FROM user_auth_identity_legacy', 'it did not exist when automatic linking was turned on'],
+		'recorded for another provider'   => [oidc_legacy_on(), 'UPDATE user_auth_identity_legacy SET provider_id = 2', 'it did not exist when automatic linking was turned on'],
+		'the recorded lookup fails'       => [oidc_legacy_on(), 'fail:FROM user_auth_identity_legacy', 'it did not exist when automatic linking was turned on'],
 		'after the 90-day expiry'         => [oidc_legacy_on(['link_legacy_since' => time() - 90 * 86400 - 60]), null, 'the automatic linking window has ended'],
 		'no recorded window'              => [['link_legacy' => 'on'], null, 'the automatic linking window has ended'],
 		'console access'                  => [oidc_legacy_on(), 'INSERT INTO user_auth_realm VALUES (8, 5)', 'it holds permissions beyond viewing graphs'],
@@ -1008,7 +1015,7 @@ namespace {
 		'Log Viewing through a group'     => [oidc_legacy_on(), 'INSERT INTO user_auth_group_members VALUES (4, 5); INSERT INTO user_auth_group_realm VALUES (4, 19)', 'it holds permissions beyond viewing graphs'],
 		'a plugin realm'                  => [oidc_legacy_on(), 'INSERT INTO user_auth_realm VALUES (1043, 5)', 'it holds permissions beyond viewing graphs'],
 		'Plugin Administration'           => [oidc_legacy_on(), 'INSERT INTO user_auth_realm VALUES (101, 5)', 'it holds permissions beyond viewing graphs'],
-		'the realm lookup fails'          => [oidc_legacy_on(), 'fail', 'it holds permissions beyond viewing graphs'],
+		'the realm lookup fails'          => [oidc_legacy_on(), 'fail:AS other_realms', 'it holds permissions beyond viewing graphs'],
 	]);
 
 	test('legacy linking still adopts a viewer-only account inside its window', function () {
@@ -1020,21 +1027,91 @@ namespace {
 		$this->oidcDb->exec('INSERT INTO user_auth_group_realm VALUES (2, 25), (2, 27), (2, 28)');
 		oidc_stage_callback(oidc_signed_token(['preferred_username' => 'alice'], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
 
-		expect(oidc_test_provider(oidc_legacy_on(['link_legacy_since' => time() - 89 * 86400, 'link_legacy_max_user' => 5]))->complete()->claims['link'])->toBe(OpenIdLoginProvider::LINK_LEGACY);
+		expect(oidc_test_provider(oidc_legacy_on(['link_legacy_since' => time() - 89 * 86400]))->complete()->claims['link'])->toBe(OpenIdLoginProvider::LINK_LEGACY);
 	});
 
 	test('turning legacy linking on records its window once, and turning it off clears it', function () {
-		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001), (9, 'bob', 0)");
 		$started = OpenIdLoginProvider::legacyLinkWindow(true, []);
 
 		expect($started['link_legacy'])->toBe('on')
 			->and($started['link_legacy_since'])->toBeGreaterThan(time() - 5)
-			->and($started['link_legacy_max_user'])->toBe(9)
+			->and($started)->not->toHaveKey('link_legacy_max_user')
 			->and(OpenIdLoginProvider::legacyLinkWindow(true, ['link_legacy' => 'on', 'link_legacy_since' => 1000, 'link_legacy_max_user' => 3]))
-			->toBe(['link_legacy' => 'on', 'link_legacy_since' => 1000, 'link_legacy_max_user' => 3])
+			->toBe(['link_legacy' => 'on', 'link_legacy_since' => 1000])
 			->and(OpenIdLoginProvider::legacyLinkWindow(false, $started))
-			->toBe(['link_legacy' => '', 'link_legacy_since' => 0, 'link_legacy_max_user' => 0]);
+			->toBe(['link_legacy' => '', 'link_legacy_since' => 0]);
 	});
+
+	test('turning legacy linking on records exactly the accounts of the provider realm that exist then', function () {
+		$this->oidcDb->exec('DELETE FROM user_auth_identity_legacy');
+		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001), (6, 'bob', 1001), (7, 'carol', 0), (8, 'dave', 1002)");
+		$this->oidcDb->exec('INSERT INTO user_auth_identity_legacy VALUES (2, 8)');
+		$recorded = fn (int $provider) => array_map('intval', $this->oidcDb->query("SELECT user_id FROM user_auth_identity_legacy WHERE provider_id = $provider ORDER BY user_id")->fetchAll(PDO::FETCH_COLUMN));
+
+		$on = OpenIdLoginProvider::legacyLinkWindow(true, []);
+
+		expect(OpenIdLoginProvider::recordLegacyAccounts(1, [], $on))->toBeTrue()
+			->and($recorded(1))->toBe([5, 6]);
+
+		// Saving again with the window kept records no account created since.
+		$this->oidcDb->exec("INSERT INTO user_auth VALUES (9, 'erin', 1001)");
+
+		expect(OpenIdLoginProvider::recordLegacyAccounts(1, $on, OpenIdLoginProvider::legacyLinkWindow(true, $on)))->toBeTrue()
+			->and($recorded(1))->toBe([5, 6])
+			->and(OpenIdLoginProvider::recordLegacyAccounts(1, ['link_legacy' => ''], ['link_legacy' => '']))->toBeTrue()
+			->and($recorded(1))->toBe([5, 6]);
+
+		// Turning it off forgets the accounts; another provider keeps its own.
+		expect(OpenIdLoginProvider::recordLegacyAccounts(1, $on, OpenIdLoginProvider::legacyLinkWindow(false, $on)))->toBeTrue()
+			->and($recorded(1))->toBe([])
+			->and($recorded(2))->toBe([8]);
+
+		// Turning it on again starts a new window over the accounts that exist now.
+		expect(OpenIdLoginProvider::recordLegacyAccounts(1, ['link_legacy' => ''], ['link_legacy' => 'on', 'link_legacy_since' => time()]))->toBeTrue()
+			->and($recorded(1))->toBe([5, 6, 9]);
+
+		// A window an earlier build stored without its accounts is recorded too.
+		$this->oidcDb->exec('DELETE FROM user_auth_identity_legacy WHERE provider_id = 1');
+
+		expect(OpenIdLoginProvider::recordLegacyAccounts(1, ['link_legacy' => 'on'], ['link_legacy' => 'on', 'link_legacy_since' => time()]))->toBeTrue()
+			->and($recorded(1))->toBe([5, 6, 9]);
+	});
+
+	test('an account that reuses a deleted recorded id is not linked automatically', function () {
+		[$privateKey, $rsaDetails] = oidc_test_keypair();
+		$this->oidcDb->exec('DELETE FROM user_auth_identity_legacy');
+		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001), (6, 'bob', 1001)");
+		$on = OpenIdLoginProvider::legacyLinkWindow(true, []);
+		OpenIdLoginProvider::recordLegacyAccounts(1, [], $on);
+
+		// bob is removed as user_remove() does, and a new account takes his id,
+		// as MySQL before 8.0 and older MariaDB can after a restart.
+		$this->oidcDb->exec('DELETE FROM user_auth WHERE id = 6');
+		$this->oidcDb->exec('DELETE FROM user_auth_identity_legacy WHERE user_id = 6');
+		$this->oidcDb->exec("INSERT INTO user_auth VALUES (6, 'mallory', 1001)");
+
+		oidc_stage_callback(oidc_signed_token(['sub' => 'mallory-subject', 'preferred_username' => 'mallory'], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
+		$GLOBALS['__oidc_test_log'] = [];
+
+		expect(oidc_test_provider($on)->complete()->success)->toBeFalse()
+			->and(implode("\n", $GLOBALS['__oidc_test_log']))->toContain("account 'mallory' of provider 'Test OIDC' is not linked automatically because it did not exist when automatic linking was turned on");
+
+		oidc_stage_callback(oidc_signed_token(['preferred_username' => 'alice'], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
+
+		expect(oidc_test_provider($on)->complete()->claims['link'])->toBe(OpenIdLoginProvider::LINK_LEGACY);
+	});
+
+	test('accounts that cannot be recorded are logged, and none is linked automatically', function (string $marker) {
+		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001)");
+		$this->oidcDb->setAttribute(PDO::ATTR_STATEMENT_CLASS, [OidcFailingStatement::class, [$marker]]);
+		$GLOBALS['__oidc_test_log'] = [];
+
+		expect(OpenIdLoginProvider::recordLegacyAccounts(1, [], OpenIdLoginProvider::legacyLinkWindow(true, [])))->toBeFalse()
+			->and(implode("\n", $GLOBALS['__oidc_test_log']))->toContain("SECURITY: the accounts covered by 'Link Accounts Created Before Identity Linking' for Login Provider id 1 could not be recorded, so none will be linked automatically");
+	})->with([
+		'the old accounts cannot be cleared' => ['DELETE FROM user_auth_identity_legacy'],
+		'the accounts cannot be inserted'    => ['INSERT INTO user_auth_identity_legacy'],
+	]);
 
 	test('the settings help shows when automatic linking stops', function (array $parameters, string $expected) {
 		expect(OpenIdLoginProvider::legacyLinkStatus($parameters))->toBe($expected);
@@ -1219,7 +1296,7 @@ namespace {
 			->and($errors)->toBe('')
 			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe($passed);
 	})->with([
-		'link and linkIdentity()'                     => ['all', 12],
+		'link and linkIdentity()'                     => ['all', 18],
 		'subject linked to another user'              => ['conflict', 1],
 		'identity that cannot be stored'              => ['unlinkable', 1],
 		'disabled account'                            => ['disabled', 1],

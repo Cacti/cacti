@@ -3117,6 +3117,21 @@ CREATE TABLE `user_auth_identity` (
 --
 
 --
+-- Table structure for table `user_auth_identity_legacy`
+--
+
+CREATE TABLE `user_auth_identity_legacy` (
+  `provider_id` int(10) unsigned NOT NULL,
+  `user_id` int(10) unsigned NOT NULL,
+  PRIMARY KEY (`provider_id`,`user_id`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Accounts an OpenID Connect provider may link automatically by username';
+
+--
+-- Dumping data for table `user_auth_identity_legacy`
+--
+
+--
 -- Table structure for table `user_auth_perms`
 --
 
