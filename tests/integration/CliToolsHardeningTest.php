@@ -873,6 +873,9 @@ test('cli tools print the right banners and exit non-zero on errors', function (
 		array('cli/plugin_manage.php', array('--plugin=' . CLIHARD_PREFIX . 'x', '--instal'), 'Invalid Argument: (--instal)'),
 		array('cli/plugin_manage.php', array(), 'usage: plugin_manage.php'),
 		array('cli/audit_database.php', array('--reprt'), 'Invalid Argument: (--reprt)'),
+		array('cli/float_rrdfiles.php', array('--start=10', '--end=20', '--threads=0'), 'value of 0 for --threads is invalid'),
+		array('cli/float_rrdfiles.php', array('--start=10', '--end=20', '--threads=abc'), 'value of abc for --threads is invalid'),
+		array('cli/float_rrdfiles.php', array('--start=20', '--end=10'), 'equal to or greater than the End Time'),
 	);
 
 	$pollers = clihard_cell('SELECT COUNT(*) FROM poller');
