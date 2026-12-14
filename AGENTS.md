@@ -58,7 +58,7 @@ notes outside tracked instruction files and follow `SECURITY.md` for reporting.
     - Adding redundant `(int)` casts or parameterization after `gfrv()` has validated is unnecessary.
 - **Common page flow**: `set_default_action(); switch (get_request_var('action')) { ... }` and render via `top_header()`/`bottom_footer()`.
 - **CSRF**: AJAX posts include `__csrf_magic: csrfMagicToken`.
-- **Logging**: use `cacti_log(...)` and `cacti_log_file()`. Code that takes a PSR-3 logger gets `Cacti\Logging\Logger` (`lib/Logging/`), which routes through `cacti_log()`.
+- **Logging**: use `cacti_log(...)` and `cacti_log_file()`. To log through PSR-3, use `new \Cacti\Logging\Logger($app)` (`lib/Logging/`); it calls `cacti_log()`.
 - **i18n**: wrap UI strings with `__('...')`.
   - Translatable strings are managed with GNU gettext. `locales/po/cacti.pot` is the source template; **Weblate owns syncing** the per-language `.po`/`.mo` files.
   - **Any PR that adds, changes, or removes a `__('...')` (or `__n()`/`__esc()` etc.) string MUST update `locales/po/cacti.pot` in the same PR.** This is mandatory — a PR that touches translatable strings without updating `cacti.pot` is incomplete. Removing a string counts: it must be dropped from the template too.
@@ -79,11 +79,11 @@ notes outside tracked instruction files and follow `SECURITY.md` for reporting.
   - Use `cacti_redirect($path, $params)` for local redirects; it rejects absolute and protocol-relative destinations (checking both raw and percent-decoded forms) and terminates the request.
   - Escape output for HTML attribute contexts with `html_escape_attr()`, not `htmle()`/`html_escape()`; only the attribute helper double-encodes to stop pre-encoded entities from breaking out of the attribute.
 - **Native helpers**: new and edited code uses the helpers Cacti already ships instead of raw PHP calls or a new dependency:
-  - Filesystem: `CactiFilesystem` (`lib/CactiFilesystem.php`) for paths, directory creation, atomic writes (`dumpFile()`), copies and removal, instead of `file_put_contents()`, `mkdir()`, `unlink()` or hand-built paths.
-  - Outbound HTTP: `cacti_http()` (`lib/functions.php`), which verifies TLS, refuses redirects and blocks private, loopback and link-local targets. Do not call curl or `file_get_contents()` on a URL directly.
+  - Filesystem: `CactiFilesystem` (`lib/CactiFilesystem.php`) for paths, directory creation, atomic writes (`dumpFile()`), copies and removal in new code. It throws on failure where `mkdir()` or `unlink()` return `false`, so handle the exception when you convert existing calls. Keep it out of per-sample polling loops.
+  - Outbound HTTP: `cacti_http()` (`lib/functions.php`) for admin-configured or other SSRF-sensitive URLs, such as identity-provider endpoints. It verifies TLS, refuses redirects and blocks private, loopback and link-local targets, so it doesn't fit polling of devices on private addresses (see `lib/poller_script.php`).
   - CLI: `bin/cacti` (`Cacti\Console\CactiApplication`) runs the `cli/` scripts as named commands. When you add a `cli/` script, give it a command name in `lib/Console/LegacyCommandMap.php`.
   - Forms: `CactiForm` (`lib/CactiForm.php`) for edit forms; it keeps the `draw_edit_form()` field schema, so existing forms can move to it incrementally.
-  - Validation: `CactiValidator` (`lib/CactiValidator.php`) for constraint checks such as `validateInput()`, `isValidIpAddress()` and `isValidRrdPath()`. Pass translated messages with `__()`.
+  - Validation: `CactiValidator` (`lib/CactiValidator.php`) for constraint checks such as `isValidIpAddress()` and `isValidRrdPath()`. `validateInput()` also records the field error in the session and raises a message, so use it only in web save handlers. Pass translated messages with `__()`.
 
 ## JavaScript coding standards
 
