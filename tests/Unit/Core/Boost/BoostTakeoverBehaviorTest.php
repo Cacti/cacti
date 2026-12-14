@@ -58,7 +58,7 @@ function boostTakeoverLog($message, $output = false, $facility = '') {
 	$GLOBALS['boost_takeover_state']['logs'][] = $message;
 }
 
-function boostTakeoverKill($pid, $signal) {
+function boostTakeoverKill($pid, $signal, $environ) {
 	$GLOBALS['boost_takeover_state']['signals'][] = array($pid, $signal);
 
 	return true;
@@ -96,7 +96,7 @@ function boostTakeoverLoadFunction($root) {
 		'cacti_process_still_running',
 		'unregister_process',
 		'cacti_log',
-		'posix_kill',
+		'cacti_process_kill',
 		'microtime',
 		'usleep',
 	), array(

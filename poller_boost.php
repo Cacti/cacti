@@ -480,7 +480,7 @@ function boost_kill_running_processes($wait_seconds = 10) {
 
 		cacti_log(sprintf('WARNING: Stopping Boost %s PID %d due to another boost process starting.', ucfirst($p['taskname']), $pid), true, 'BOOST');
 
-		if (!posix_kill($pid, SIGTERM)) {
+		if (!cacti_process_kill($pid, SIGTERM, 'BOOST')) {
 			cacti_log(sprintf('ERROR: Unable to signal Boost PID %d.', $pid), true, 'BOOST');
 
 			return false;
