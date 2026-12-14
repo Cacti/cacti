@@ -1255,7 +1255,7 @@ function xml_to_graph_template(string $hash, array &$xml_array, array &$hash_cac
 		}
 
 		// make sure this field exists in the xml array first
-		if (isset($xml_array['graph'][$field_name])) {
+		if (is_string($xml_array['graph'][$field_name] ?? null)) {
 			if ($field_name == 'unit_exponent_value' && $xml_array['graph'][$field_name] == '0') {
 				$save[$field_name] = '';
 			} elseif ($field_name == 'graph_width') {
@@ -1349,7 +1349,7 @@ function xml_to_graph_template(string $hash, array &$xml_array, array &$hash_cac
 
 			foreach ($struct_graph_item as $field_name => $field_array) {
 				// make sure this field exists in the xml array first
-				if (isset($item_array[$field_name])) {
+				if (is_string($item_array[$field_name] ?? null)) {
 					// is the value of this field a hash or not?
 					if (preg_match('/hash_([a-f0-9]{2})([a-f0-9]{4})([a-f0-9]{32})/', $item_array[$field_name])) {
 						$save[$field_name] = resolve_hash_to_id($item_array[$field_name], $hash_cache, 'graph_templates_item');
@@ -1450,7 +1450,7 @@ function xml_to_graph_template(string $hash, array &$xml_array, array &$hash_cac
 
 			foreach ($fields_graph_template_input_edit as $field_name => $field_array) {
 				// make sure this field exists in the xml array first
-				if (isset($item_array[$field_name])) {
+				if (is_string($item_array[$field_name] ?? null)) {
 					$save[$field_name] = xml_character_decode($item_array[$field_name]);
 				}
 			}
@@ -1636,7 +1636,7 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 		}
 
 		// make sure this field exists in the xml array first
-		if (isset($xml_array['ds'][$field_name])) {
+		if (is_string($xml_array['ds'][$field_name] ?? null)) {
 			// is the value of this field a hash or not?
 			if ($field_name == 'data_source_profile_id') {
 				$save[$field_name] = $profile_id;
@@ -1715,7 +1715,7 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 				}
 
 				// make sure this field exists in the xml array first
-				if (isset($item_array[$field_name])) {
+				if (is_string($item_array[$field_name] ?? null)) {
 					// is the value of this field a hash or not?
 					if (preg_match('/hash_([a-f0-9]{2})([a-f0-9]{4})([a-f0-9]{32})/', $item_array[$field_name])) {
 						$save[$field_name] = resolve_hash_to_id($item_array[$field_name], $hash_cache, 'data_template_rrd');
@@ -1884,7 +1884,7 @@ function xml_to_data_query(string $hash, array &$xml_array, array &$hash_cache, 
 
 	foreach ($fields_data_query_edit as $field_name => $field_array) {
 		// make sure this field exists in the xml array first
-		if (isset($xml_array[$field_name])) {
+		if (is_string($xml_array[$field_name] ?? null)) {
 			// is the value of this field a hash or not?
 			if (preg_match('/hash_([a-f0-9]{2})([a-f0-9]{4})([a-f0-9]{32})/', $xml_array[$field_name])) {
 				$save[$field_name] = resolve_hash_to_id($xml_array[$field_name], $hash_cache, 'snmp_query');
@@ -1974,7 +1974,7 @@ function xml_to_data_query(string $hash, array &$xml_array, array &$hash_cache, 
 
 			foreach ($fields_data_query_item_edit as $field_name => $field_array) {
 				// make sure this field exists in the xml array first
-				if (isset($item_array[$field_name])) {
+				if (is_string($item_array[$field_name] ?? null)) {
 					// is the value of this field a hash or not?
 					if (preg_match('/hash_([a-f0-9]{2})([a-f0-9]{4})([a-f0-9]{32})/', $item_array[$field_name])) {
 						$save[$field_name] = resolve_hash_to_id($item_array[$field_name], $hash_cache, 'snmp_query_graph');
@@ -2175,7 +2175,7 @@ function xml_to_gprint_preset(string $hash, array &$xml_array, array &$hash_cach
 
 	foreach ($fields_grprint_presets_edit as $field_name => $field_array) {
 		// make sure this field exists in the xml array first
-		if (isset($xml_array[$field_name])) {
+		if (is_string($xml_array[$field_name] ?? null)) {
 			$save[$field_name] = xml_character_decode($xml_array[$field_name]);
 		}
 	}
@@ -2209,7 +2209,7 @@ function xml_to_data_source_profile(string $hash, array &$xml_array, array &$has
 
 		foreach ($fields_profile_edit as $field_name => $field_array) {
 			// make sure this field exists in the xml array first
-			if (isset($xml_array[$field_name])) {
+			if (is_string($xml_array[$field_name] ?? null)) {
 				$save[$field_name] = xml_character_decode($xml_array[$field_name]);
 			}
 		}
@@ -2251,7 +2251,7 @@ function xml_to_data_source_profile(string $hash, array &$xml_array, array &$has
 
 					foreach ($fields_profile_rra_edit as $field_name => $field_array) {
 						// make sure this field exists in the xml array first
-						if (isset($item_array[$field_name])) {
+						if (is_string($item_array[$field_name] ?? null)) {
 							$save[$field_name] = xml_character_decode($item_array[$field_name]);
 						}
 					}
@@ -2301,7 +2301,7 @@ function xml_to_host_template(string $hash, array &$xml_array, array &$hash_cach
 
 	foreach ($fields_host_template_edit as $field_name => $field_array) {
 		// make sure this field exists in the xml array first
-		if (isset($xml_array[$field_name])) {
+		if (is_string($xml_array[$field_name] ?? null)) {
 			$save[$field_name] = xml_character_decode($xml_array[$field_name]);
 		}
 	}
@@ -2460,7 +2460,7 @@ function xml_to_cdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 
 	foreach ($fields_cdef_edit as $field_name => $field_array) {
 		// make sure this field exists in the xml array first
-		if (isset($xml_array[$field_name])) {
+		if (is_string($xml_array[$field_name] ?? null)) {
 			$save[$field_name] = xml_character_decode($xml_array[$field_name]);
 		}
 	}
@@ -2516,7 +2516,7 @@ function xml_to_cdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 
 			foreach ($fields_cdef_item_edit as $field_name => $field_array) {
 				// make sure this field exists in the xml array first
-				if (isset($item_array[$field_name])) {
+				if (is_string($item_array[$field_name] ?? null)) {
 					/* check, if an inherited cdef as to be decoded (value == 5)
 					 * this whole procedure relies on the sequence during template export
 					 * inherited cdef's must come first, this has to be taken care of during export
@@ -2607,7 +2607,7 @@ function xml_to_vdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 
 	foreach ($fields_vdef_edit as $field_name => $field_array) {
 		// make sure this field exists in the xml array first
-		if (isset($xml_array[$field_name])) {
+		if (is_string($xml_array[$field_name] ?? null)) {
 			$save[$field_name] = xml_character_decode($xml_array[$field_name]);
 		}
 	}
@@ -2661,7 +2661,7 @@ function xml_to_vdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 
 			foreach ($fields_vdef_item_edit as $field_name => $field_array) {
 				// make sure this field exists in the xml array first
-				if (isset($item_array[$field_name])) {
+				if (is_string($item_array[$field_name] ?? null)) {
 					$save[$field_name] = xml_character_decode($item_array[$field_name]);
 				}
 			}
@@ -2762,7 +2762,7 @@ function xml_to_data_input_method(string $hash, array &$xml_array, array &$hash_
 		}
 
 		// make sure this field exists in the xml array first
-		if (isset($xml_array[$field_name])) {
+		if (is_string($xml_array[$field_name] ?? null)) {
 			if ($field_name == 'input_string' && import_is_base64_encoded($xml_array[$field_name])) {
 				$save[$field_name] = base64_decode($xml_array[$field_name], true);
 			} else {
@@ -2853,7 +2853,7 @@ function xml_to_data_input_method(string $hash, array &$xml_array, array &$hash_
 				}
 
 				// make sure this field exists in the xml array first
-				if (isset($item_array[$field_name])) {
+				if (is_string($item_array[$field_name] ?? null)) {
 					// Correct a nasty spelling error
 					$item_array[$field_name] = str_replace('Authentication', 'Authentication', $item_array[$field_name]);
 
@@ -2878,7 +2878,7 @@ function xml_to_data_input_method(string $hash, array &$xml_array, array &$hash_
 
 	// update field use counter cache if possible
 	if (!$preview_only) {
-		if ((isset($xml_array['input_string'])) && (!empty($data_input_id))) {
+		if (is_string($xml_array['input_string'] ?? null) && !empty($data_input_id)) {
 			generate_data_input_field_sequences($xml_array['input_string'], $data_input_id);
 		}
 	}
@@ -3260,7 +3260,12 @@ function get_version_index(string $string_version) : mixed {
 	return -1;
 }
 
-function xml_character_decode(string $text) : string {
+function xml_character_decode(mixed $text) : string {
+	// An element with child elements parses to an array; read it as empty.
+	if (!is_string($text)) {
+		return '';
+	}
+
 	if (function_exists('html_entity_decode')) {
 		return html_entity_decode($text, ENT_QUOTES, 'UTF-8');
 	} else {
