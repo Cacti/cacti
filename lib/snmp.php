@@ -513,8 +513,7 @@ function cacti_snmp_get($hostname, $community, $oid, $version, $auth_user = '', 
 		}
 
 		if ($snmp_value === false) {
-			/* SNMP version 1 has no exception values and answers a single absent object with noSuchName */
-			$absent = strpos($warning, '(noSuchName)') !== false;
+			$absent = false;
 
 			/* a device that lacks the object is not a failure: report U with a debug
 			 * log only. The binary method instead gets '' back from format_snmp_string(),

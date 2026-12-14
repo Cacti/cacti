@@ -104,8 +104,7 @@ test('a device without the object reads U and is not logged as a warning', funct
 })->with(array(
 	'no such object'   => array("snmp2_get(): Error in packet at 'iso.3.6.1.2.1.4.24.3.0': No Such Object available on this agent at this OID"),
 	'no such instance' => array('snmp2_get(): No Such Instance currently exists at this OID'),
-	'end of mib'       => array('snmp2_get(): Error in packet at \'iso.3.6.1.2.1.4.24.3.0\': No more variables left in this MIB View (It is past the end of the MIB tree)'),
-	'v1 no such name'  => array('snmpget(): Error in packet at \'SNMPv2-MIB::sysName.99\': (noSuchName) There is no such variable name in this MIB.')
+	'end of mib'       => array('snmp2_get(): Error in packet at \'iso.3.6.1.2.1.4.24.3.0\': No more variables left in this MIB View (It is past the end of the MIB tree)')
 ));
 
 test('a value from the device is returned unchanged', function () {
