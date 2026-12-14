@@ -67,7 +67,7 @@ test('Remote hand-offs validate poller ownership before staging', function () {
 
 	expect($boost)->toContain('function boost_validate_poller_ownership($results, $poller_id, $conn = false)');
 	expect($boost)->toContain('WHERE poller_id = ?');
-	expect($recovery)->toContain('!boost_validate_poller_ownership($rows, $poller_id, $remote_db_cnn_id)');
+	expect($recovery)->toContain('boost_poller_owned_local_data_ids(');
 });
 
 test('Archive discovery validates every dynamic table identifier', function () {

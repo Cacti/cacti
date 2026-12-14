@@ -80,3 +80,43 @@ test('a collector is online again only after its rows were read', function ($rea
 	'the time is unread'  => array(array(false), true, 0),
 	'the rows are unread' => array(array('2026-01-01 00:00:00', false), true, 0),
 ));
+
+/* Data Sources that the main server still assigns to this collector */
+function boost_poller_owned_local_data_ids($local_data_ids, $poller_id, $conn = false) {
+	return array_values(array_intersect($local_data_ids, $GLOBALS['recovery_owned']));
+}
+
+function boost_validate_poller_ownership($rows, $poller_id, $conn = false) {
+	return !array_diff(array_column($rows, 'local_data_id'), $GLOBALS['recovery_owned']);
+}
+
+function db_qstr($value, $conn = false) {
+	return "'" . $value . "'";
+}
+
+function boost_flush_output_batch($tuples, $conn = false) {
+	$GLOBALS['recovery_sent'] = array_merge($GLOBALS['recovery_sent'], $tuples);
+
+	return true;
+}
+
+function recovery_delete_acknowledged_rows($rows, $conn) {
+	$GLOBALS['recovery_deleted'] = array_merge($GLOBALS['recovery_deleted'], array_column($rows, 'local_data_id'));
+
+	return true;
+}
+
+test('a Data Source moved away while the collector was offline does not hold back the others', function () {
+	$GLOBALS['recovery_owned']   = array(11);
+	$GLOBALS['recovery_sent']    = array();
+	$GLOBALS['recovery_deleted'] = array();
+
+	$rows = array(
+		array('local_data_id' => 11, 'rrd_name' => 'value', 'time' => '2026-01-01 00:00:00', 'output' => '1'),
+		array('local_data_id' => 12, 'rrd_name' => 'value', 'time' => '2026-01-01 00:00:00', 'output' => '2'),
+	);
+
+	expect(run_recovery(array('2026-01-01 00:00:00', $rows, null)))->toBe(array('failed' => false, 'online' => 1))
+		->and($GLOBALS['recovery_sent'])->toBe(array("(11,'value','2026-01-01 00:00:00','1')"))
+		->and($GLOBALS['recovery_deleted'])->toEqualCanonicalizing(array(11, 12));
+});

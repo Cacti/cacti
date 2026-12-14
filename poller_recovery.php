@@ -287,12 +287,40 @@ if ($run) {
 			}
 
 			if (cacti_sizeof($rows)) {
-				if (!boost_validate_poller_ownership($rows, $poller_id, $remote_db_cnn_id)) {
+				$owned = boost_poller_owned_local_data_ids(array_values(array_unique(array_map('intval', array_column($rows, 'local_data_id')))), $poller_id, $remote_db_cnn_id);
+
+				if ($owned === false) {
 					cacti_log('RECOVERY ERROR: Retaining local rows because their data-source ownership could not be verified.', false, 'POLLER');
 					$transfer_failed = true;
 					break;
 				}
 
+				/* a Data Source moved to another Data Collector or deleted while this one was
+				   offline would otherwise hold back every record behind it, so it is dropped */
+				$owned    = array_flip($owned);
+				$orphaned = array();
+
+				foreach ($rows as $index => $r) {
+					if (!isset($owned[(int) $r['local_data_id']])) {
+						$orphaned[] = $r;
+						unset($rows[$index]);
+					}
+				}
+
+				if (cacti_sizeof($orphaned)) {
+					$orphaned_ids = array_values(array_unique(array_column($orphaned, 'local_data_id')));
+
+					cacti_log('RECOVERY WARNING: Discarding ' . cacti_sizeof($orphaned) . ' records of Data Sources no longer assigned to this Data Collector DS[' . implode(', ', array_slice($orphaned_ids, 0, 20)) . (cacti_sizeof($orphaned_ids) > 20 ? ', ...' : '') . ']', false, 'POLLER');
+
+					if (!recovery_delete_acknowledged_rows($orphaned, $local_db_cnn_id)) {
+						cacti_log('RECOVERY ERROR: Unable to remove the discarded local Boost rows; they will be checked again by the next run.', false, 'POLLER');
+						$transfer_failed = true;
+						break;
+					}
+				}
+			}
+
+			if (cacti_sizeof($rows)) {
 				$sql_array = array();
 
 				foreach($rows as $r) {
