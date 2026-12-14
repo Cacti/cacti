@@ -1042,7 +1042,10 @@ it('fails closed on guard, bounds, and database-failure branches', function () {
 	$state7['retry_claims_ready'] = true;
 	$state7['fail_sql']           = ['SET audit_id = ?'];
 	audit_poll_user_log();
-	expect($state7['recorded_events'])->toHaveCount(1);
+	// The event whose finalization failed is kept for whichever worker or
+	// retry finalizes it, followed by the dropped-row warning
+	expect($state7['recorded_events'])->toHaveCount(2)
+		->and($state7['recorded_events'][0]['params'][12])->toBe('cacti.auth.login.credentials_accepted');
 	$finalize_dropped_params = audit_auth_test_last_event_params($state7);
 	expect($finalize_dropped_params[12] ?? null)->toBe('audit.authentication.ingestion.dropped');
 	expect($state7['state_rows'])->toHaveCount(1);

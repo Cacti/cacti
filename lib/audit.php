@@ -2254,7 +2254,6 @@ function audit_poll_user_log(): void {
 			'SELECT id FROM audit_log WHERE event_uuid = ?',
 			[$event_uuid]
 		);
-		$created = false;
 
 		if ($audit_id <= 0) {
 			$audit_id = audit_record_event($descriptor['event_type'], [
@@ -2279,7 +2278,6 @@ function audit_poll_user_log(): void {
 					'descriptor'   => $descriptor['details']
 				]
 			]);
-			$created = $audit_id > 0;
 		}
 
 		if ($audit_id <= 0) {
@@ -2313,10 +2311,8 @@ function audit_poll_user_log(): void {
 		);
 
 		if (!$finalized || db_affected_rows() !== 1) {
-			if ($created) {
-				db_execute_prepared('DELETE FROM audit_log WHERE id = ?', [$audit_id]);
-			}
-
+			// The event is kept: a worker that recovered the expired claim may
+			// already have finalized it, and a retry finds it by its event_uuid
 			$retry_increment = isset($row['state_audit_id']) ? 0 : 1;
 			db_execute_prepared('UPDATE audit_user_log_state
 				SET retry_count = retry_count + ?,
