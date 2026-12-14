@@ -1856,6 +1856,11 @@ function html_show_tabs_left() {
 			}
 		}
 	} else {
+		/* a user may have none of the tabs below, as with only the Update Profile realm */
+		if (!is_array($tabs_left)) {
+			$tabs_left = array();
+		}
+
 		if ($show_console_tab) {
 			$tabs_left[] =
 			array(

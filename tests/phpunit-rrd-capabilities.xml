@@ -124,6 +124,7 @@
             <file>Unit/Core/Boost/BoostDisableDrainTest.php</file>
             <file>Unit/Core/Clog/ClogNamePermissionTest.php</file>
             <file>Unit/Security/Authorization/ExternalLinkTitleTest.php</file>
+            <file>Unit/Ui/Html/TabsLeftNoRealmTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>
