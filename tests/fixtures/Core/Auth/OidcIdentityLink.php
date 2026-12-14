@@ -98,6 +98,9 @@ function cacti_redirect(mixed ...$args) : never {
  * the sign-in is refused after the account exists. The copy also grants a
  * realm, which removing the account must clear.
  *
+ * These modes run the competing sign-in's steps one after the other at the
+ * point it would interleave; they do not exercise database locking.
+ *
  * In provision-copy-failed mode a concurrent first sign-in creates the account
  * first, links it, and the copy fails as user_copy() does for an existing name.
  * In provision-linked-race mode a concurrent sign-in links the new account to

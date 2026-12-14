@@ -726,10 +726,17 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			AND user_id NOT IN (SELECT id FROM user_auth WHERE realm = ?)',
 			[...$key, $this->realm()]);
 
+		// The link is written only while the account exists, under a shared
+		// lock on its row, so removeUnlinkedAccount() cannot delete the account
+		// between this insert and its own check.
 		db_execute_prepared('INSERT IGNORE INTO user_auth_identity
 			(provider_id, issuer, subject, user_id)
-			VALUES (?, ?, ?, ?)',
-			[...$key, $userId]);
+			SELECT ?, ?, ?, id
+			FROM user_auth
+			WHERE id = ?
+			AND realm = ?
+			LOCK IN SHARE MODE',
+			[...$key, $userId, $this->realm()]);
 
 		$linked = (int) db_fetch_cell_prepared('SELECT COUNT(*)
 			FROM user_auth_identity
@@ -757,10 +764,13 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	/**
 	 * Remove an account this sign-in just created when it could not be linked.
 	 *
-	 * The account is removed only while no identity is linked to it. The check
-	 * and the removal of the user_auth row are one statement inside one
-	 * transaction, so an identity linked by a concurrent sign-in keeps its
-	 * account. user_remove() then clears the rows the template copy created.
+	 * The account is removed only while no identity is linked to it. Its
+	 * user_auth row is locked first, and the check and the delete are one
+	 * statement in the same transaction; linkIdentity() links only under a
+	 * shared lock on that row, so a concurrent link either waits and finds no
+	 * account or is seen by the check. After the commit, user_remove() clears
+	 * the rows the template copy created and tells plugins, outside the
+	 * transaction.
 	 *
 	 * @param int $userId The user_auth.id that user_copy() returned.
 	 *
@@ -770,6 +780,8 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 		if ($userId <= 0 || !db_begin_transaction()) {
 			return false;
 		}
+
+		db_fetch_cell_prepared('SELECT id FROM user_auth WHERE id = ? FOR UPDATE', [$userId]);
 
 		$deleted = db_execute_prepared('DELETE FROM user_auth
 			WHERE id = ?
@@ -782,11 +794,15 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			return false;
 		}
 
+		if (!db_commit_transaction()) {
+			return false;
+		}
+
 		// The user_auth row is gone, so user_remove() reads no username and
 		// only clears the account's other rows and tells plugins.
 		user_remove($userId);
 
-		return db_commit_transaction();
+		return true;
 	}
 
 	/**
