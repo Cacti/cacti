@@ -799,6 +799,8 @@ case 'preview':
 	}
 
 	if (isset_request_var('external_id')) {
+		get_filter_request_var('external_id', FILTER_DEFAULT);
+
 		$host_id = db_fetch_cell_prepared('SELECT id FROM host WHERE external_id = ?', array(get_nfilter_request_var('external_id')));
 		if (!empty($host_id)) {
 			set_request_var('host_id', $host_id);

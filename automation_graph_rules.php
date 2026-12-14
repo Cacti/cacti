@@ -610,6 +610,7 @@ function automation_graph_rules_edit() {
 	get_filter_request_var('show_graphs');
 	get_filter_request_var('show_hosts');
 	get_filter_request_var('show_rule');
+	get_filter_request_var('name', FILTER_DEFAULT);
 	/* ==================================================== */
 
 	/* handle show_rule mode */

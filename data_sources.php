@@ -86,11 +86,6 @@ switch (get_request_var('action')) {
 		csrf_require_post();
 		ds_repair();
 		break;
-	case 'ds_remove':
-		ds_remove();
-
-		header ('Location: data_sources.php');
-		break;
 	case 'ds_edit':
 		ds_edit();
 

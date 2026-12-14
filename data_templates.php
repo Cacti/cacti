@@ -57,11 +57,6 @@ switch (get_request_var('action')) {
 		template_rrd_remove();
 
 		break;
-	case 'template_remove':
-		template_remove();
-
-		header('Location: data_templates.php?header=false');
-		break;
 	case 'template_edit':
 		top_header();
 
