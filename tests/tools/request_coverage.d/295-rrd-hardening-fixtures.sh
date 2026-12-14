@@ -1,4 +1,4 @@
-# dispatch: lib/rrd.php lib/boost.php lib/functions.php lib/rrdcheck.php
+# dispatch: lib/rrd.php lib/boost.php lib/functions.php lib/rrdcheck.php spikekill.php
 # These fixtures also run under Pest, in a child process whose line hits the
 # request coverage helper they load credits to lib/rrd.php.
 for fixture in CompareArchives CreateOwnership DataSourceBounds DataSourceNames GraphItemRegions HostQuerySubstitution TuneOptions; do
@@ -6,3 +6,5 @@ for fixture in CompareArchives CreateOwnership DataSourceBounds DataSourceNames 
 done
 run_pest_probe tests/Unit/Core/Rrd/RrdProcessStartTest.php '^(lib/rrd\.php|tests/Unit/Core/Rrd/RrdProcessStartTest\.php)$'
 run_pest_probe tests/Unit/Core/Rrd/RrdAllowedFoldersTest.php '^(lib/(rrd|boost|functions|rrdcheck)\.php|tests/Unit/Core/Rrd/RrdAllowedFoldersTest\.php)$'
+run_php_probe tests/fixtures/Core/Rrd/RefusedCreate.php '^(lib/(rrd|boost|functions)\.php|tests/fixtures/Core/Rrd/(RefusedCreate|FunctionHarness)\.php)$'
+run_php_probe tests/fixtures/Core/Rrd/SpikekillFolders.php '^(spikekill\.php|lib/(rrd|functions)\.php|tests/fixtures/Core/Rrd/SpikekillFolders\.php)$'
