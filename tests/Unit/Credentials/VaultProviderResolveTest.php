@@ -134,3 +134,19 @@ it('refuses to send a provider request over anything but HTTP or HTTPS', functio
 			->and($error)->toContain('HTTP or HTTPS');
 	}
 });
+it('fails a KV v2 response without a data.data map instead of reading the v1 envelope', function () {
+	foreach ([['data' => ['data' => 'fabricated']], ['data' => ['community' => 'public']]] as $response) {
+		$vault = new TestableVaultProvider();
+		$vault->responses = [[200, json_encode($response), '']];
+
+		[$ok, $value] = $vault->resolve(credentials_test_vault_config(), 'net/snmp');
+
+		expect($ok)->toBeFalse()
+			->and($value)->toBeNull();
+	}
+
+	$vault = new TestableVaultProvider();
+	$vault->responses = [[200, json_encode(['data' => ['community' => 'public']]), '']];
+
+	expect($vault->resolve(array_merge(credentials_test_vault_config(), ['kv_version' => '1']), 'net/snmp'))->toBe([true, 'public', '']);
+});

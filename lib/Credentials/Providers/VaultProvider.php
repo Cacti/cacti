@@ -223,9 +223,7 @@ class VaultProvider extends AbstractProvider {
 		}
 
 		// KV v2 nests the key/value map under data.data; KV v1 uses data
-		$data = ($kv_version === '2' && isset($decoded['data']['data']) && is_array($decoded['data']['data']))
-			? $decoded['data']['data']
-			: $decoded['data'];
+		$data = $kv_version === '2' ? ($decoded['data']['data'] ?? null) : $decoded['data'];
 
 		if (!is_array($data)) {
 			return [false, null, __('%s returned an unexpected secret payload.', $this->product())];
