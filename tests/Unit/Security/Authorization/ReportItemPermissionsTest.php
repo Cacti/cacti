@@ -1,0 +1,90 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * A report item may use only the graphs, devices, graph templates and trees
+ * the user may view, and the report pages name no other: not in the item
+ * list, the item form or the classic theme's full lists.
+ * tests/fixtures/Core/ReportItemPermissionsProbe.php runs the unchanged code.
+ */
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+function report_item_probe(array $scenario) : array {
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/ReportItemPermissionsProbe.php', array(json_encode($scenario)));
+}
+
+function report_item_save(array $request) : array {
+	return report_item_probe(array('mode' => 'save', 'request' => $request + array(
+		'save_component_report_item' => '1',
+		'report_id'                  => '3',
+		'id'                         => '0',
+		'item_type'                  => '1',
+		'local_graph_id'             => '7',
+		'tree_id'                    => '4',
+		'host_id'                    => '-1',
+		'graph_template_id'          => '-1',
+	)));
+}
+
+test('a report item is saved only with objects the user may view', function (array $request, array $errors) {
+	$result = report_item_save($request);
+
+	expect($result['errors'])->toBe($errors)
+		->and($result['saved'] === null)->toBe($errors !== array());
+})->with(array(
+	'allowed graph'          => array(array(), array()),
+	'denied graph'           => array(array('local_graph_id' => '1'), array('local_graph_id')),
+	'allowed device'         => array(array('item_type' => '5', 'local_graph_id' => '0', 'host_id' => '2'), array()),
+	'denied device'          => array(array('item_type' => '5', 'local_graph_id' => '0', 'host_id' => '65'), array('host_id')),
+	'denied graph template'  => array(array('item_type' => '5', 'local_graph_id' => '0', 'host_id' => '2', 'graph_template_id' => '9'), array('graph_template_id')),
+	'denied tree'            => array(array('item_type' => '3', 'local_graph_id' => '0', 'tree_id' => '1'), array('tree_id')),
+));
+
+test('the item list shows Restricted for objects the user may not view', function () {
+	$output = report_item_probe(array('mode' => 'list', 'items' => array(
+		array('id' => 1, 'sequence' => 1, 'item_type' => 1, 'local_graph_id' => 1, 'host_id' => 0, 'graph_template_id' => 0, 'tree_id' => 0, 'branch_id' => 0, 'graph_name_regexp' => '', 'tree_cascade' => '', 'timespan' => 0, 'align' => 0, 'font_size' => 0),
+		array('id' => 2, 'sequence' => 2, 'item_type' => 5, 'local_graph_id' => 0, 'host_id' => 65, 'graph_template_id' => 9, 'tree_id' => 0, 'branch_id' => 0, 'graph_name_regexp' => '', 'tree_cascade' => '', 'timespan' => 0, 'align' => 0, 'font_size' => 0),
+		array('id' => 3, 'sequence' => 3, 'item_type' => 3, 'local_graph_id' => 0, 'host_id' => 0, 'graph_template_id' => 0, 'tree_id' => 1, 'branch_id' => 5, 'graph_name_regexp' => '', 'tree_cascade' => '', 'timespan' => 0, 'align' => 0, 'font_size' => 0),
+		array('id' => 4, 'sequence' => 4, 'item_type' => 1, 'local_graph_id' => 7, 'host_id' => 0, 'graph_template_id' => 0, 'tree_id' => 0, 'branch_id' => 0, 'graph_name_regexp' => '', 'tree_cascade' => '', 'timespan' => 0, 'align' => 0, 'font_size' => 0),
+		array('id' => 5, 'sequence' => 5, 'item_type' => 3, 'local_graph_id' => 0, 'host_id' => 0, 'graph_template_id' => 0, 'tree_id' => 4, 'branch_id' => 5, 'graph_name_regexp' => '', 'tree_cascade' => '', 'timespan' => 0, 'align' => 0, 'font_size' => 0),
+		array('id' => 6, 'sequence' => 6, 'item_type' => 3, 'local_graph_id' => 0, 'host_id' => 0, 'graph_template_id' => 0, 'tree_id' => 4, 'branch_id' => 6, 'graph_name_regexp' => '', 'tree_cascade' => '', 'timespan' => 0, 'align' => 0, 'font_size' => 0),
+	)))['result'];
+
+	expect($output)->toContain('Graph: Restricted')
+		->and($output)->toContain('Device: Restricted, Graph Template: Restricted')
+		->and($output)->toContain('Tree: Restricted</td>')
+		->and($output)->toContain('Graph: valma01 - Polling Time')
+		->and($output)->toContain('Tree: r3p_tree, Branch: Branch')
+		->and($output)->toContain('Tree: r3p_tree, Device: Restricted')
+		->and($output)->not->toContain('Local Linux')
+		->and($output)->not->toContain('ascender')
+		->and($output)->not->toContain('Secret Template')
+		->and($output)->not->toContain('Default Tree');
+});
+
+test('the item form names only objects the user may view', function () {
+	expect(report_item_probe(array('mode' => 'prefill', 'item' => array('host_id' => 65, 'graph_template_id' => 9, 'local_graph_id' => 1)))['result'])
+		->toBe(array('Restricted', 'Restricted', 'Restricted'))
+		->and(report_item_probe(array('mode' => 'prefill', 'item' => array('host_id' => 2, 'graph_template_id' => 3, 'local_graph_id' => 7)))['result'])
+		->toBe(array('valma01', 'Polling Time', 'valma01 - Polling Time'));
+});
+
+test('the classic theme lists only the devices, graph templates and graphs the user may view', function () {
+	expect(report_item_probe(array('mode' => 'choices', 'theme' => 'classic'))['result'])->toBe(array(
+		'host_id'           => 'SELECT id, description as name FROM host WHERE id IN (-1,2) ORDER BY name',
+		'graph_template_id' => 'SELECT id, name FROM graph_templates WHERE id IN (-1,3) ORDER BY name',
+		'local_graph_id'    => 'SELECT local_graph_id AS id, title_cache AS name FROM graph_templates_graph WHERE local_graph_id IN (-1,7) ORDER BY title_cache',
+	))->and(report_item_probe(array('mode' => 'choices'))['result']['host_id'])->toBe('SELECT id, description as name FROM host WHERE id IN (-1) ORDER BY name');
+});

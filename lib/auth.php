@@ -501,6 +501,16 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 
 	$template_id = $user_auth['id'];
 
+	/* the lockout, login and password history belong to each account, not to its template */
+	$account_state = array(
+		'locked'           => '',
+		'failed_attempts'  => 0,
+		'lastfail'         => 0,
+		'lastlogin'        => -1,
+		'lastchange'       => -1,
+		'password_history' => '-1',
+	);
+
 	/* Create update/insert for new/existing user */
 	$user_exist = db_fetch_row_prepared('SELECT *
 		FROM user_auth
@@ -519,6 +529,10 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 			$user_auth['email_address'] = $user_exist['email_address'];
  			$user_auth['must_change_password'] = $user_exist['must_change_password'];
 			$user_auth['enabled']       = $user_exist['enabled'];
+
+			foreach ($account_state as $field => $default) {
+				$user_auth[$field] = $user_exist[$field] ?? $default;
+			}
 		} else {
 			/* User already exists, duplicate users are bad */
 			raise_message(19);
@@ -543,6 +557,10 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
  		$user_auth['realm']         = $new_realm;
 
 		$user_auth['must_change_password'] = 'on';
+
+		foreach ($account_state as $field => $default) {
+			$user_auth[$field] = $default;
+		}
 	}
 
 	/* Update data_override fields */
@@ -629,6 +647,11 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 
 		db_execute('INSERT IGNORE INTO user_auth_group_members
 			(user_id, group_id) VALUES ' . implode(',', $sql));
+	}
+
+	/* the sessions of an overwritten user load the copied permissions */
+	if (cacti_sizeof($user_exist) && $overwrite) {
+		reset_user_perms($new_id);
 	}
 
 	api_plugin_hook_function('copy_user', array('template_id' => $template_id, 'new_id' => $new_id));
@@ -1192,6 +1215,37 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 }
 
 /**
+ * Checks whether the current user may see an item of a tree, by the rules the tree navigation
+ * uses to list it: the tree is allowed, a device is an allowed device and a branch holds
+ * something the user may view. Used as part of Cacti's lib functionality.
+ *
+ * @param int $item_id The id of the tree item.
+ *
+ * @return bool True if the user may see the item, otherwise false.
+ */
+function is_tree_item_allowed($item_id) {
+	$item = db_fetch_row_prepared('SELECT graph_tree_id, parent, host_id, site_id
+		FROM graph_tree_items
+		WHERE id = ?',
+		array($item_id));
+
+	if (!cacti_sizeof($item) || !is_tree_allowed($item['graph_tree_id'])) {
+		return false;
+	}
+
+	if ($item['host_id'] > 0) {
+		return is_device_allowed($item['host_id']);
+	}
+
+	/* a site is listed under any branch the user sees */
+	if ($item['site_id'] > 0) {
+		return $item['parent'] == 0 || !is_tree_branch_empty($item['graph_tree_id'], $item['parent']);
+	}
+
+	return !is_tree_branch_empty($item['graph_tree_id'], $item_id);
+}
+
+/**
  * Clears the session caches of the current user's permissions and of the settings derived from
  * them, so the next lookup reads them again. The theme and language are included because a
  * User Group can supply them. Used as part of Cacti's lib functionality.
@@ -1240,7 +1294,9 @@ function is_realm_allowed($realm, $check_user = false) {
 						WHERE id = ?',
 						array($_SESSION['sess_user_id']));
 
-					if (($enabled == '' && get_guest_account() !== $_SESSION['sess_user_id']) || auth_session_revoked($_SESSION['sess_user_id'])) {
+					$disabled = ($enabled == '' && get_guest_account() !== $_SESSION['sess_user_id']);
+
+					if ($disabled || auth_session_revoked($_SESSION['sess_user_id'])) {
 						db_execute_prepared('DELETE FROM user_auth_cache
 							WHERE user_id = ?',
 							array($_SESSION['sess_user_id']));
@@ -1248,14 +1304,25 @@ function is_realm_allowed($realm, $check_user = false) {
 						kill_session_var('sess_user_id');
 						auth_clear_session_caches();
 
-						print '<span style="display:none;">cactiLoginSuspend</span>';
+						/* a page load is sent on, an AJAX call tells the page; only a disabled account is told why */
+						if (!is_page_ajax()) {
+							header('Location: ' . $config['url_path'] . ($disabled ? 'logout.php?action=disabled' : 'index.php'));
+						} elseif ($disabled) {
+							print '<span style="display:none;">cactiLoginSuspend</span>';
+						} else {
+							print '<span style="display:none;">cactiRedirect</span>';
+						}
+
 						exit;
 					} else {
 						auth_clear_session_caches();
 					}
 
-					print '<span style="display:none;">cactiRedirect</span>';
-					exit;
+					/* a page load renders with the permissions read again below */
+					if (is_page_ajax()) {
+						print '<span style="display:none;">cactiRedirect</span>';
+						exit;
+					}
 				} else {
 					auth_clear_session_caches();
 				}
@@ -4944,6 +5011,44 @@ function auth_session_revoked($user_id) {
 		array($user_id, 'logout_everywhere'));
 
 	return intval($revoked) > intval($_SESSION['sess_auth_time'] ?? 0);
+}
+
+/**
+ * Ends the sessions of a user that signed in before now, as Logout Everywhere does. Sessions
+ * kept in files end at their next request through auth_session_revoked(), sessions kept in the
+ * database are removed. The session making the request stays signed in when it belongs to the
+ * user. Used as part of Cacti's lib functionality.
+ *
+ * @param int $user_id The id of the user whose sessions end.
+ *
+ * @return void No value is returned.
+ */
+function auth_revoke_user_sessions($user_id) {
+	$now = (int) (microtime(true) * 1000000);
+	$own = (int) ($_SESSION['sess_user_id'] ?? 0) === (int) $user_id;
+
+	/* sessions kept in files cannot be listed, so each compares this mark with its sign in time */
+	db_execute_prepared('REPLACE INTO settings_user
+		(user_id, name, value)
+		VALUES (?, ?, ?)',
+		array($user_id, 'logout_everywhere', $now));
+
+	reset_user_perms($user_id);
+
+	if ($own) {
+		$_SESSION['sess_auth_time'] = $now;
+
+		/* the session making the request has seen the reset */
+		$_SESSION['sess_user_perms_key'] = db_fetch_cell_prepared('SELECT reset_perms
+			FROM user_auth
+			WHERE id = ?',
+			array($user_id));
+	}
+
+	db_execute_prepared('DELETE FROM sessions
+		WHERE user_id = ?
+		AND id != ?',
+		array($user_id, $own ? session_id() : ''));
 }
 
 /**

@@ -145,29 +145,8 @@ function api_auth_logout_everywhere() {
 		return;
 	}
 
-	$now = (int) (microtime(true) * 1000000);
-
-	/* sessions kept in files cannot be listed, so each checks this mark once its permissions are reset */
-	db_execute_prepared('REPLACE INTO settings_user
-		(user_id, name, value)
-		VALUES (?, ?, ?)',
-		array($user, 'logout_everywhere', $now));
-
-	$_SESSION['sess_auth_time'] = $now;
-
-	reset_user_perms($user);
-
-	/* the session making the request has seen the reset */
-	$_SESSION['sess_user_perms_key'] = db_fetch_cell_prepared('SELECT reset_perms
-		FROM user_auth
-		WHERE id = ?',
-		array($user));
-
 	/* the user's other sessions end too, this one stays so the reply can be sent */
-	db_execute_prepared('DELETE FROM sessions
-		WHERE user_id = ?
-		AND id != ?',
-		array($user, session_id()));
+	auth_revoke_user_sessions($user);
 }
 
 /**
@@ -302,7 +281,7 @@ function api_auth_update_user_setting($name, $value) {
 	}
 
 	if ($name == 'full_name' || $name == 'email_address') {
-		if (!is_string($value) || strlen($value) > 255 || preg_match('/[\x00-\x1F\x7F]/', $value) === 1) {
+		if (!cacti_user_account_value_valid($name, $value)) {
 			http_response_code(400);
 
 			return;
@@ -364,20 +343,30 @@ function form_save() {
 		return;
 	}
 
+	$errors = array();
+
 	// Save the users profile information
 	if (isset_request_var('full_name') && isset_request_var('email_address')) {
-		db_execute_prepared("UPDATE user_auth
-			SET full_name = ?, email_address = ?
-			WHERE id = ?",
-			array(
-				get_nfilter_request_var('full_name'),
-				get_nfilter_request_var('email_address'),
-				$user
-			)
-		);
-	}
+		/* stored only as User Management would store them, so the admin can still save the user */
+		foreach (array('full_name', 'email_address') as $field) {
+			if (!cacti_user_account_value_valid($field, get_nfilter_request_var($field))) {
+				$errors[] = 3;
+				$_SESSION['sess_error_fields'][$field] = $field;
+			}
+		}
 
-	$errors = array();
+		if (!cacti_sizeof($errors)) {
+			db_execute_prepared("UPDATE user_auth
+				SET full_name = ?, email_address = ?
+				WHERE id = ?",
+				array(
+					get_nfilter_request_var('full_name'),
+					get_nfilter_request_var('email_address'),
+					$user
+				)
+			);
+		}
+	}
 
 	// Save the users graph settings if they have permission
 	if (is_view_allowed('graph_settings') == true && isset_request_var('tab') && get_nfilter_request_var('tab') == 'general') {
@@ -447,6 +436,8 @@ function settings() {
 
 	// Set the graph views the user has permission to
 	unset($graph_views);
+	$graph_views = array();
+
 	if (is_view_allowed('show_tree')) {
 		$graph_views[1] = __('Tree View');
 	}
@@ -480,7 +471,7 @@ function settings() {
 			'friendly_name' => __('Full Name'),
 			'description' => __('A more descriptive name for this user, that can include spaces or special characters.'),
 			'value' => '|arg1:full_name|',
-			'max_length' => '120',
+			'max_length' => '100',
 			'size' => '60'
 		),
 		'email_address' => array(
@@ -504,20 +495,15 @@ function settings() {
 			'description' => __('Clear Private Data including Column sizing.'),
 			'value' => __('Clear Private Data'),
 			'on_click' => 'clearPrivateData()'
+		),
+		'logout_everywhere' => array(
+			'method' => 'button',
+			'friendly_name' => __('Logout Everywhere'),
+			'description' => __('End all of your login sessions and clear your Login Session Tokens.'),
+			'value' => __('Logout Everywhere'),
+			'on_click' => 'logoutEverywhere()'
 		)
 	);
-
-	if (read_config_option('auth_cache_enabled') == 'on') {
-		$fields_user += array(
-			'logout_everywhere' => array(
-				'method' => 'button',
-				'friendly_name' => __('Logout Everywhere'),
-				'description' => __('Clear all your Login Session Tokens.'),
-				'value' => __('Logout Everywhere'),
-				'on_click' => 'logoutEverywhere()'
-	        )
-		);
-	}
 
 	draw_edit_form(
 		array(

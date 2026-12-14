@@ -36,6 +36,8 @@ function db_fetch_cell_prepared($sql, $params = array(), $col_name = '', $log = 
 	}
 	throw new \RuntimeException('authorized-render');
 }
+/* naming the item's objects is rendering too */
+function reports_item_object_name($type, $id) { throw new \RuntimeException('authorized-render'); }
 function cacti_authorize_is_admin($user_id) { return $GLOBALS['report_review_admin']; }
 function cacti_authorize_has_realm($user_id, $realm_id) { return false; }
 function raise_message($message_id, $message = '', $level = null) {}

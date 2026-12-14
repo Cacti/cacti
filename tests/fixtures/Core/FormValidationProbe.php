@@ -407,6 +407,10 @@ try {
 			function reports_tabs($id) {
 			}
 
+			function get_selected_theme() {
+				return 'modern';
+			}
+
 			$item_types = $graph_timespans = $alignment = array();
 
 			$pdo->exec('CREATE TABLE reports (id INTEGER, name TEXT, alignment INTEGER, font_size INTEGER)');
@@ -443,8 +447,25 @@ try {
 			function reports_item_resequence($report_id) {
 			}
 
+			/* the probe user may view every graph, device, graph template and tree */
+			function is_graph_allowed($id) {
+				return true;
+			}
+
+			function is_device_allowed($id) {
+				return true;
+			}
+
+			function is_graph_template_allowed($id) {
+				return true;
+			}
+
+			function is_tree_allowed($id) {
+				return true;
+			}
+
 			cacti_fixture_source_function($root . '/lib/functions.php', 'split_emaildetail', '');
-			probe_load('lib/html_reports.php', 'reports_form_save');
+			probe_load('lib/html_reports.php', array('reports_form_save', 'reports_item_object_allowed'));
 
 			try {
 				probe_load('lib/html_reports.php', 'reports_email_list_valid');
