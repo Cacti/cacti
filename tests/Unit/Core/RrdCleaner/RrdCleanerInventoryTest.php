@@ -171,12 +171,20 @@ test('archiving copes with another run or a link at each step', function (string
 	'copy that fails'                   => ['full', ['moved' => false, 'source' => true, 'archive' => []]],
 	'copy that cannot be written out'   => ['unsynced', ['moved' => false, 'source' => true, 'archive' => []]],
 	'copy that cannot get its name'     => ['refused', ['moved' => false, 'source' => true, 'archive' => []]],
+	'copy gone when its time is set'    => ['vanished', ['moved' => false, 'source' => true, 'archive' => []]],
+	'copy emptied before the move'      => ['emptied', ['moved' => false, 'source' => true, 'archive' => []]],
 	'directory replaced by a link'      => ['folder', ['moved' => false, 'source' => true, 'archive' => ['other' => [], 'sub' => 'link']]],
 	'link without a target as the name' => ['link', ['moved' => true, 'source' => false, 'archive' => ['item.1.rrd' => 'sample', 'item.rrd' => 'link']]],
 ]);
 
 test('maintenance removes a copy of a stopped run after a day, also when the queue is empty', function () {
 	expect(rrdcleaner_probe('RrdCleanerArchiveRace')['copy'])->toBe(['recent' => true, 'proxy' => true, 'old' => false]);
+});
+
+test('maintenance reports an archive directory that it cannot list once', function () {
+	$logs = rrdcleaner_probe('RrdCleanerArchiveRace')['unlisted'];
+
+	expect($logs)->toHaveCount(1)->and($logs[0])->toContain('cannot list the archive directory');
 });
 
 test('maintenance ends when the Data Sources cannot be read', function () {
