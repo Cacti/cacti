@@ -81,6 +81,10 @@ describe('plugin dependencies', function () {
 			->and($verdict['monitor'])->toBe(array());
 	});
 
+	test('count a dependent awaiting configuration or upgrade as installed', function () {
+		expect(plugin_lifecycle_probe('required_by_status')['thold'])->toBe(array('awaitcfg', 'awaitupg'));
+	});
+
 	test('are checked on the Plugins page by directory, not by the displayed name', function () {
 		expect(plugin_lifecycle_probe('required_installed')['message'])->toBe('Thold is required for Monitor, and it is not installed. ');
 	});
