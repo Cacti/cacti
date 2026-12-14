@@ -206,6 +206,53 @@ function debug($message) {
 
 
 /**
+ * Checks whether a file in the backup folder is one that Spikekill made. The
+ * folder is a setting, so it can also hold other files, or be the RRA folder.
+ *
+ * @param string $directory The backup folder.
+ * @param string $file The name of the file in it.
+ *
+ * @return bool True when Spikekill made the file.
+ */
+function is_spike_backup($directory, $file) {
+	global $config;
+
+	/* before 1.2.32 the seed was a decimal number */
+	$seed = '([0-9a-f]{16}|[0-9]{1,10})';
+
+	if (preg_match('/\.backup\.' . $seed . '\.rrd$/D', $file) || preg_match('/\.rrd\.' . $seed . '$/D', $file)) {
+		return true;
+	}
+
+	if (preg_match('/\.dump\.' . $seed . '$/D', $file, $matches)) {
+		/* a decimal number can also end the name of some other dump, such as a date */
+		return strlen($matches[1]) == 16 || strpos((string) @file_get_contents($directory . '/' . $file, false, null, 0, 1024), '<!DOCTYPE rrd') !== false;
+	}
+
+	if (substr($file, -4) != '.rrd') {
+		return false;
+	}
+
+	/* the first copy has the name of the RRDfile of a Data Source, so do not take the RRDfile itself for its copy */
+	$paths = db_fetch_assoc_prepared('SELECT data_source_path
+		FROM data_template_data
+		WHERE SUBSTRING_INDEX(data_source_path, "/", -1) = ?',
+		array($file));
+
+	if (!cacti_sizeof($paths)) {
+		return false;
+	}
+
+	foreach ($paths as $path) {
+		if (realpath(str_replace('<path_rra>', $config['rra_path'], $path['data_source_path'])) === realpath($directory . '/' . $file)) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
  * Handles the purge spike backups. Used as part of Cacti's poller spikekill functionality.
  *
  * @return mixed The result of the operation, or false on failure.
@@ -229,10 +276,10 @@ function purge_spike_backups() {
 			foreach($files as $file) {
 				$filepath = $directory . '/' . $file;
 
-				if (is_file($filepath) && strpos($filepath, 'rrd') !== false) {
+				if (is_file($filepath)) {
 					$mtime = filemtime($filepath);
 
-					if ($mtime < $earlytime) {
+					if ($mtime < $earlytime && is_spike_backup($directory, $file)) {
 						if (is_writable($filepath)) {
 							unlink($filepath);
 							$purges++;
