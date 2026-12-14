@@ -64,6 +64,32 @@ test('a data collection process is never audited and costs no schema lookup', fu
 	'installer child' => [CACTI_PATH_BASE . '/install/background.php'],
 ]);
 
+test('plugin pollers and background workers are not audited', function (string $relative) {
+	$script = CACTI_PATH_BASE . '/' . $relative;
+	$made   = !is_dir(dirname($script));
+
+	if ($made) {
+		mkdir(dirname($script), 0700, true);
+	}
+
+	touch($script);
+
+	try {
+		$_SERVER['argv'] = [$script];
+
+		expect(audit_cli_request_excluded())->toBeTrue();
+	} finally {
+		unlink($script);
+
+		if ($made) {
+			rmdir(dirname($script));
+		}
+	}
+})->with([
+	'plugin poller'  => ['plugins/audittestplugin/poller_audittest.php'],
+	'process worker' => ['plugins/audittestplugin/audittest_process.php'],
+]);
+
 test('administrative scripts are audited even when their name mentions the poller', function (string $script) {
 	expect(audit_cli_request_excluded())->toBeFalse();
 
@@ -172,6 +198,31 @@ test('a CLI event is finalized on the connection it was written to, not the one 
 		expect($seen)->not->toBe([])
 			->and(array_unique($seen))->toBe(['local'])
 			->and($GLOBALS['database_sessions'][$key])->toBe('main');
+	} finally {
+		$GLOBALS['database_sessions'] = $saved;
+	}
+});
+
+test('a page that rendered and closed its database connection still finalizes its event', function () {
+	$key   = ($GLOBALS['database_hostname'] ?? '') . ':' . ($GLOBALS['database_port'] ?? '') . ':' . ($GLOBALS['database_default'] ?? '');
+	$saved = $GLOBALS['database_sessions'] ?? null;
+	$seen  = [];
+
+	// bottom_footer() calls db_close(), which empties the default session before shutdown
+	$GLOBALS['database_sessions'][$key] = null;
+
+	audit_test_mock_db('db_execute_prepared', 'UPDATE audit_log', function () use (&$seen, $key) {
+		$seen[] = $GLOBALS['database_sessions'][$key];
+
+		return true;
+	});
+
+	try {
+		audit_finalize_on_connection('captured', 5, microtime(true));
+
+		expect($seen)->not->toBe([])
+			->and(array_unique($seen))->toBe(['captured'])
+			->and($GLOBALS['database_sessions'][$key])->toBeNull();
 	} finally {
 		$GLOBALS['database_sessions'] = $saved;
 	}

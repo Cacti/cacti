@@ -83,7 +83,7 @@ test('the manual and retention purges keep events still waiting to be queued for
 	expect($body)->toContain("OR (? = 1 AND syslog_status = 'pending' AND (request_status <> 'started' OR event_time > DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 DAY)))")
 		->toContain("AND NOT (? = 1 AND syslog_status = 'pending' AND (request_status <> 'started' OR event_time > DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 DAY)))")
 		->toContain('$awaiting_syslog = audit_syslog_enabled() ? 1 : 0;')
-		->and($lib)->toContain("AND NOT (? = 1 AND syslog_status = 'pending' AND (request_status <> 'started' OR event_time > DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 DAY)))\",\n\t\t\t\t[\$cutoff->format('Y-m-d H:i:s'), audit_syslog_enabled() ? 1 : 0]);");
+		->and($lib)->toContain("AND NOT (? = 1 AND syslog_status = 'pending' AND (request_status <> 'started' OR event_time > DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 DAY)))\n\t\t\t\t\tORDER BY id\n\t\t\t\t\tLIMIT 10000\",\n\t\t\t\t\t[\$cutoff->format('Y-m-d H:i:s'), audit_syslog_enabled() ? 1 : 0]);");
 });
 
 test('the CSV export reads the log in bounded batches up to a fixed last id', function () use ($controller) {
@@ -101,7 +101,7 @@ test('the CSV export reads the log in bounded batches up to a fixed last id', fu
 		->and(strpos($body, 'ob_end_clean();'))->not->toBeFalse();
 
 	// The export's own event is recorded after the snapshot, so it is not part of the export
-	expect(strpos($body, '$last_id ='))->toBeLessThan(strpos($body, "audit_record_event('audit.log.exported'"));
+	expect(strpos($body, '$last_id ='))->toBeLessThan(strpos($body, 'audit_export_record('));
 });
 
 test('an anonymous or CLI event is never shown as the viewing user', function () use ($controller) {

@@ -409,19 +409,9 @@ function audit_export_rows(): void {
 		$sql_where",
 		array_merge([$last_id], $sql_params));
 
-	audit_record_event('audit.log.exported', [
-		'event_category' => 'audit',
-		'action'         => 'export',
-		'target_type'    => 'audit_log',
-		'details'        => [
-			'row_count'  => $row_count,
-			'filter'     => get_request_var('filter'),
-			'event_page' => get_request_var('event_page'),
-			'user_id'    => get_request_var('user_id')
-		]
-	]);
-
 	if ($row_count == 0) {
+		audit_export_record($row_count, 0, true);
+
 		return;
 	}
 
@@ -437,14 +427,19 @@ function audit_export_rows(): void {
 	$output = fopen('php://output', 'w');
 
 	if ($output === false) {
+		audit_export_record($row_count, 0, false);
+
 		return;
 	}
 
 	fputcsv($output, ['event_uuid', 'correlation_id', 'event_type', 'event_category', 'severity', 'page', 'user_id', 'username', 'action', 'request_status', 'operation_outcome', 'outcome_reason', 'target_type', 'target_id', 'external_status', 'external_error', 'ip_address', 'user_agent', 'http_method', 'http_status', 'event_time', 'completed_time', 'duration_ms', 'integrity_hash', 'post', 'details'], ',', '"', '');
 
-	// Rows carry long request payloads, so they are read and written in batches
-	$batch_size = 1000;
+	// A row's request data and details can each reach 64 KiB, so a batch is
+	// kept to 100 rows, which bounds the memory a batch takes as well
+	$batch_size = 100;
 	$after      = 0;
+	$written    = 0;
+	$complete   = true;
 
 	do {
 		// The user name is joined, so no row needs a lookup of its own
@@ -459,16 +454,54 @@ function audit_export_rows(): void {
 			LIMIT $batch_size",
 			array_merge([$after, $last_id], $sql_params));
 
-		$events = is_array($events) ? $events : [];
+		if (!is_array($events)) {
+			$complete = false;
+
+			break;
+		}
 
 		foreach ($events as $event) {
 			audit_export_row($output, $event);
 
 			$after = (int) $event['id'];
+			$written++;
 		}
 	} while (cacti_sizeof($events) == $batch_size);
 
+	// A file cut short says so in its last line, rather than passing for the whole export
+	if (!$complete) {
+		fputcsv($output, ['# EXPORT INCOMPLETE: ' . $written . ' of ' . $row_count . ' events were written.'], ',', '"', '');
+	}
+
 	fclose($output);
+
+	audit_export_record($row_count, $written, $complete);
+}
+
+/**
+ * Records an export once it has finished, with how many events it wrote.
+ *
+ * @param int  $row_count The events the filter matched.
+ * @param int  $written   The events written to the file.
+ * @param bool $complete  Whether every matched event was written.
+ *
+ * @return void
+ */
+function audit_export_record(int $row_count, int $written, bool $complete): void {
+	audit_record_event('audit.log.exported', [
+		'event_category'    => 'audit',
+		'action'            => 'export',
+		'target_type'       => 'audit_log',
+		'operation_outcome' => $complete ? 'success' : 'failure',
+		'outcome_reason'    => $complete ? null : 'export_incomplete',
+		'details'           => [
+			'row_count'     => $row_count,
+			'written_count' => $written,
+			'filter'        => get_request_var('filter'),
+			'event_page'    => get_request_var('event_page'),
+			'user_id'       => get_request_var('user_id')
+		]
+	]);
 }
 
 /**

@@ -692,3 +692,32 @@ it('looks up at most 100 items of a bulk action and counts the rest', function (
 	expect(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['fn'] === 'db_fetch_assoc_prepared'))->toHaveCount(100)
 		->and($objects[0])->toBe(['audit_omitted_items' => 5]);
 });
+
+it('redacts the confirm field Cacti posts with every password control', function (string $name) {
+	expect(audit_redact_sensitive_data([$name => 'value', $name . '_confirm' => 'value']))
+		->toBe([$name => '[REDACTED]', $name . '_confirm' => '[REDACTED]']);
+})->with(['key', 'psk', 'pin', 'otp', 'totp', 'api_key']);
+
+it('redacts a setting drawn as a password field whatever it is named', function () {
+	$saved = $GLOBALS['settings'] ?? null;
+
+	$GLOBALS['settings'] = ['mail' => ['mailer_login_word' => ['method' => 'textbox_password'], 'mailer_host' => ['method' => 'textbox']]];
+
+	try {
+		expect(audit_redact_sensitive_data(['mailer_login_word' => 'x', 'mailer_login_word_confirm' => 'x', 'mailer_host' => 'smtp']))
+			->toBe(['mailer_login_word' => '[REDACTED]', 'mailer_login_word_confirm' => '[REDACTED]', 'mailer_host' => 'smtp']);
+	} finally {
+		$GLOBALS['settings'] = $saved;
+	}
+});
+
+it('keeps only the field names of a request without a signed-in user, and bounds any body', function () {
+	expect(json_decode(audit_request_body(['username' => 'mallory', 'note' => 'x'], 0), true))
+		->toBe(['username' => '[NOT RECORDED]', 'note' => '[NOT RECORDED]'])
+		->and(json_decode(audit_request_body(['note' => 'kept'], 3), true))->toBe(['note' => 'kept']);
+
+	$large = json_decode(audit_request_body(['a' => str_repeat('x', 40000), 'b' => str_repeat('y', 40000)], 3), true);
+
+	expect($large['audit_truncated'])->toBe('The request body was larger than 64 KiB.')
+		->and($large['fields'])->toBe(['a', 'b']);
+});

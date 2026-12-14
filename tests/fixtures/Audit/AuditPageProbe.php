@@ -206,6 +206,16 @@ switch ($scenario) {
 		stream_wrapper_register('php', AuditPageOutputStream::class);
 
 		break;
+	case 'export_failed':
+		$GLOBALS['__test_request'] = ['action' => 'export'];
+		audit_test_mock_db('db_fetch_cell', 'MAX(id)', 6);
+		audit_test_mock_db('db_fetch_cell_prepared', 'COUNT(*)', 2);
+		audit_test_mock_db('db_fetch_assoc_prepared', 'SELECT audit_log.*', false);
+
+		stream_wrapper_unregister('php');
+		stream_wrapper_register('php', AuditPageOutputStream::class);
+
+		break;
 	case 'export_empty':
 		$GLOBALS['__test_request'] = ['action' => 'export'];
 		audit_test_mock_db('db_fetch_cell', 'MAX(id)', 0);
@@ -234,6 +244,7 @@ register_shutdown_function(static function (): void {
 		'output'   => $output,
 		'export'   => $GLOBALS['audit_page_export'] ?? '',
 		'events'   => array_values(array_map(fn ($call) => $call['params'][12] ?? null, array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_starts_with($call['sql'], 'INSERT INTO audit_log')))),
+		'outcomes' => array_values(array_map(fn ($call) => $call['params'][18] ?? null, array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_starts_with($call['sql'], 'INSERT INTO audit_log')))),
 		'sql'      => array_values(array_map(fn ($call) => $call['fn'] . ' ' . preg_replace('/\s+/', ' ', $call['sql']), $GLOBALS['__test_db_calls'])),
 	]);
 });

@@ -129,3 +129,12 @@ it('records an export that matched nothing and writes no file', function () {
 	expect($page['events'])->toBe(['audit.log.exported'])
 		->and($page['export'])->toBe('');
 });
+
+it('ends an export cut short with a line that says so, and records it as failed', function () {
+	$page  = audit_page_probe('export_failed');
+	$lines = array_values(array_filter(explode("\n", $page['export'])));
+
+	expect(end($lines))->toBe('"# EXPORT INCOMPLETE: 0 of 2 events were written."')
+		->and($page['events'])->toBe(['audit.log.exported'])
+		->and($page['outcomes'])->toBe(['failure']);
+});

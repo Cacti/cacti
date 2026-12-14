@@ -285,6 +285,33 @@ function audit_is_sensitive_key(mixed $key): int|false {
 }
 
 /**
+ * The settings Cacti draws as password fields, which hold a secret whatever
+ * they are named.
+ *
+ * @return list<string>
+ */
+function audit_password_setting_names(): array {
+	global $settings;
+
+	static $names = [];
+
+	// Settings are defined once per request; until then there is nothing to remember
+	if ($names === []) {
+		$names = [];
+
+		foreach (is_array($settings ?? null) ? $settings : [] as $tab) {
+			foreach (is_array($tab) ? $tab : [] as $name => $field) {
+				if (is_array($field) && ($field['method'] ?? '') === 'textbox_password') {
+					$names[] = (string) $name;
+				}
+			}
+		}
+	}
+
+	return $names;
+}
+
+/**
  * Whether a name contains one of the words that mark a credential.
  *
  * @param string $name The field or data input field name.
@@ -292,6 +319,13 @@ function audit_is_sensitive_key(mixed $key): int|false {
  * @return int|false 1 when sensitive, 0 when not, false on a regex error.
  */
 function audit_is_sensitive_name(string $name): int|false {
+	// Cacti's password control posts a second field named <field>_confirm
+	$name = preg_replace('/_confirm$/i', '', $name) ?? $name;
+
+	if (in_array($name, audit_password_setting_names(), true)) {
+		return 1;
+	}
+
 	// SAMLResponse and SAMLRequest carry the signed authentication assertion
 	return preg_match('/(?:pass(?:word)?|phrase|pwd|pw$|token|secret|api[_-]?key|priv(?:ate)?[_-]?key|community|(?:read|write)string|credential|authorization|authentication|saml(?:response|request)|^(?:key|psk|pin|otp|totp)$)/i', $name);
 }
@@ -3108,6 +3142,30 @@ function audit_finalize_on_connection(mixed $connection, int $id, ?float $starte
 }
 
 /**
+ * The request body as stored with its event.  Without a signed-in user only
+ * the field names are kept, so anyone who can reach a page cannot write
+ * what they like into the log, and a body is kept to 64 KiB in all.
+ *
+ * @param array<string,mixed> $post    The redacted request body.
+ * @param int                 $user_id The signed-in user, or 0.
+ *
+ * @return string The JSON to store.
+ */
+function audit_request_body(array $post, int $user_id): string {
+	if ($user_id <= 0) {
+		$post = array_fill_keys(array_keys($post), '[NOT RECORDED]');
+	}
+
+	$json = audit_json_encode($post);
+
+	if (strlen($json) > 65536) {
+		$json = audit_json_encode(['audit_truncated' => 'The request body was larger than 64 KiB.', 'fields' => array_keys($post)]);
+	}
+
+	return $json;
+}
+
+/**
  * Request-capture entry point: enforces Audit Settings save
  * protections, then (for otherwise-eligible requests) builds and inserts
  * an in-flight audit_log event from the current page/action/POST data
@@ -3135,7 +3193,8 @@ function audit_capture_request(): void {
 	// This runs for every request and CLI process, so the cheap checks come
 	// before any schema lookup, and a data collection process, which needs
 	// no query at all to be excluded, is excluded first.
-	if (audit_cli_request_excluded() || read_config_option('audit_enabled') != 'on') {
+	// The installer changes the schema this would ask about
+	if (defined('IN_CACTI_INSTALL') || audit_cli_request_excluded() || read_config_option('audit_enabled') != 'on') {
 		return;
 	}
 
@@ -3155,11 +3214,10 @@ function audit_capture_request(): void {
 		unset($post['header']);
 		$post = audit_redact_sensitive_data($post);
 
-		// check if drp_action is present and update action accordingly
-		if (isset($post['drp_action']) && $post['drp_action'] == 1) {
-			$action = 'delete';
-		} elseif (isset($post['drp_action']) && $post['drp_action'] == 4) {
-			$action = 'disable';
+		// A bulk action's number means something different on each page, so
+		// it is recorded as the number, not guessed as delete or disable
+		if (isset($post['drp_action']) && is_scalar($post['drp_action'])) {
+			$action = 'bulk_' . preg_replace('/[^A-Za-z0-9_]/', '', (string) $post['drp_action']);
 		}
 
 		$page = basename($_SERVER['SCRIPT_NAME']);
@@ -3168,8 +3226,8 @@ function audit_capture_request(): void {
 
 		$target_id   = $post['id'] ?? null;
 		$verifier    = audit_operation_verifier_for_request($page, $post);
-		$post        = audit_json_encode($post);
 		$user_id     = (isset($_SESSION['sess_user_id']) ? $_SESSION['sess_user_id'] : 0);
+		$post        = audit_request_body($post, (int) $user_id);
 		$event_time  = audit_utc_time($started_at);
 
 		// Retrieve IP address
@@ -3183,6 +3241,9 @@ function audit_capture_request(): void {
 		} elseif (empty($action)) {
 			$action = 'none';
 		}
+
+		// The column holds 64 characters; a longer action keeps its start
+		$action = mb_substr(is_scalar($action) ? (string) $action : 'none', 0, 64);
 
 		$object_data = audit_process_page_data($page, $drop_action, $selected_items);
 
@@ -3342,6 +3403,13 @@ function audit_cli_request_excluded(): bool {
 		return true;
 	}
 
+	// So do plugin pollers and background workers, such as thold_process.php
+	$name = basename($script);
+
+	if (str_ends_with($name, '_process.php') || (str_starts_with($script, 'plugins/') && str_starts_with($name, 'poller'))) {
+		return true;
+	}
+
 	return in_array($script, audit_collection_scripts(), true);
 }
 
@@ -3476,18 +3544,29 @@ function audit_poller_bottom(): void {
 		if ($retention > 0) {
 			$cutoff = audit_retention_cutoff($retention);
 
-			// Events still waiting to be queued for Syslog are kept as well
-			db_execute_prepared("DELETE FROM audit_log
-				WHERE event_time < ?
-				AND NOT EXISTS (
-					SELECT 1
-					FROM audit_syslog_delivery
-					WHERE audit_syslog_delivery.audit_id = audit_log.id
-					AND audit_syslog_delivery.state IN ('pending', 'retry', 'sending', 'dead_letter')
-				)
-				AND NOT (? = 1 AND syslog_status = 'pending' AND (request_status <> 'started' OR event_time > DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 DAY)))",
-				[$cutoff->format('Y-m-d H:i:s'), audit_syslog_enabled() ? 1 : 0]);
-			$rows = db_affected_rows();
+			// Events still waiting to be queued for Syslog are kept as well.  The
+			// rows go a batch at a time, so no statement holds its locks for long
+			// on a large table, and the poller spends at most a minute on them.
+			$rows     = 0;
+			$deadline = microtime(true) + 60;
+
+			do {
+				$deleted = db_execute_prepared("DELETE FROM audit_log
+					WHERE event_time < ?
+					AND NOT EXISTS (
+						SELECT 1
+						FROM audit_syslog_delivery
+						WHERE audit_syslog_delivery.audit_id = audit_log.id
+						AND audit_syslog_delivery.state IN ('pending', 'retry', 'sending', 'dead_letter')
+					)
+					AND NOT (? = 1 AND syslog_status = 'pending' AND (request_status <> 'started' OR event_time > DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 DAY)))
+					ORDER BY id
+					LIMIT 10000",
+					[$cutoff->format('Y-m-d H:i:s'), audit_syslog_enabled() ? 1 : 0]);
+				$batch = $deleted ? db_affected_rows() : 0;
+				$rows += $batch;
+			} while ($batch == 10000 && microtime(true) < $deadline);
+
 			cacti_log('NOTE: Purged ' . $rows . ' Audit Log Records from Cacti', false, 'POLLER');
 		}
 	}
