@@ -2074,10 +2074,12 @@ function user_edit() {
 
 		html_start_box(__esc('User Management %s', $header_label), '100%', '', '3', 'center', '');
 
+		$form_fields = user_edit_realm_fields($fields_user_user_edit_host, (isset($user) ? $user : array()));
+
 		draw_edit_form(
 			array(
 				'config' => array('no_form_tag' => true),
-				'fields' => inject_form_variables(user_edit_realm_fields($fields_user_user_edit_host, (isset($user) ? $user : array())), (isset($user) ? $user : array()))
+				'fields' => inject_form_variables($form_fields, (isset($user) ? $user : array()))
 			)
 		);
 
