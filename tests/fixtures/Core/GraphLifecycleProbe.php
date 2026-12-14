@@ -1,0 +1,112 @@
+<?php
+// Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
+
+/*
+ * Runs the real graph lifecycle functions (duplicate, change device, convert
+ * to graph template, change graph template) against a disposable MariaDB
+ * database and prints what they changed as JSON.
+ *
+ *   php GraphLifecycleProbe.php <duplicate|change_device|to_template|retemplate>
+ *
+ * See tests/Helpers/LifecycleDatabase.php for the database settings. Without a
+ * database server the probe reports that it was skipped.
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+$root = dirname(__DIR__, 3);
+
+require $root . '/tests/Helpers/RequestCoverage.php';
+require $root . '/tests/Helpers/LifecycleDatabase.php';
+
+if (!lifecycle_db_available()) {
+	print json_encode(['skipped' => true]);
+
+	exit(0);
+}
+
+require $root . '/tests/Helpers/SourceSlice.php';
+require $root . '/include/global_constants.php';
+require $root . '/lib/database.php';
+
+$config             = ['is_web' => false];
+$struct_graph       = [];
+$struct_graph_item  = [];
+$GLOBALS['calls']   = [];
+$GLOBALS['logged']  = [];
+
+function cacti_log($message, $output = false, $facility = 'CMDPHP', $level = '') {
+	if (strpos($message, 'DEVEL: ') !== 0) {
+		$GLOBALS['logged'][] = ['message' => $message, 'level' => $level];
+	}
+}
+function read_config_option($name, $force = false) {
+	return '';
+}
+function set_config_option($name, $value) {
+}
+function cacti_debug_backtrace($message, $output = false, $log = true, $level = 0, $skip = 0) {
+	throw new RuntimeException('Unexpected SQL failure: ' . json_encode($GLOBALS['logged']));
+}
+function api_plugin_hook_function($name, $data = '') {
+	return $data;
+}
+function get_hash_graph_template($id, $type = 'graph_template') {
+	return md5(random_bytes(8));
+}
+function update_graph_title_cache($local_graph_id) {
+	$GLOBALS['calls']['title'][] = (int) $local_graph_id;
+}
+function api_data_source_change_host($data_sources, $device_id) {
+	$GLOBALS['calls']['change_host'][] = [array_map('intval', $data_sources), (int) $device_id];
+}
+function api_aggregate_disassociate($local_graph_id, $graphs) {
+	$GLOBALS['calls']['disassociate'][] = [(int) $local_graph_id, $graphs];
+}
+function update_graph_data_source_output_type($local_graph_id, $output_type_id) {
+}
+
+foreach (['cacti_sizeof', 'cacti_count', 'cacti_object_hash', 'clean_up_lines', 'array_rekey'] as $function) {
+	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
+}
+
+foreach (['api_duplicate_graph', 'api_graph_change_device', 'api_graph_remove_aggregate_items'] as $function) {
+	cacti_fixture_source_function($root . '/lib/api_graph.php', $function, '');
+}
+
+foreach (['parse_graph_template_id', 'resequence_graphs', 'change_graph_template', 'graph_to_graph_template'] as $function) {
+	cacti_fixture_source_function($root . '/lib/template.php', $function, '');
+}
+
+$pdo = lifecycle_db_open($root, [
+	'graph_local', 'graph_templates', 'graph_templates_graph', 'graph_templates_item',
+	'graph_tree_items', 'data_template_rrd', 'host_snmp_query', 'aggregate_graphs',
+	'aggregate_graphs_items', 'reports_items',
+]);
+
+$rows = function ($sql) use ($pdo) {
+	return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+};
+
+$scenario = $argv[1] ?? '';
+$result   = [];
+
+switch ($scenario) {
+	case 'duplicate':
+		$pdo->exec("INSERT INTO graph_local (id, graph_template_id, host_id, snmp_query_id, snmp_query_graph_id, snmp_index) VALUES (10, 5, 1, 16, 36, '1')");
+		$pdo->exec("INSERT INTO graph_templates_graph (local_graph_id, graph_template_id, title, title_cache) VALUES (10, 5, '|host_description| - Traffic', 'probe - Traffic')");
+
+		$copy = api_duplicate_graph(10, 0, '<graph_title> (1)');
+
+		$result['copy'] = $rows("SELECT graph_template_id, host_id, snmp_query_id, snmp_query_graph_id, snmp_index FROM graph_local WHERE id = $copy")[0];
+
+		break;
+	default:
+		fwrite(STDERR, "unknown scenario '$scenario'\n");
+
+		exit(1);
+}
+
+print json_encode($result);

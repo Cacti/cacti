@@ -445,6 +445,7 @@ function api_duplicate_graph($_local_graph_id, $_graph_template_id, $graph_title
 		$save['graph_template_id'] = $graph_local['graph_template_id'];
 		$save['host_id']           = $graph_local['host_id'];
 		$save['snmp_query_id']     = $graph_local['snmp_query_id'];
+		$save['snmp_query_graph_id'] = $graph_local['snmp_query_graph_id'];
 		$save['snmp_index']        = $graph_local['snmp_index'];
 
 		$transaction_started = db_begin_transaction();
