@@ -115,7 +115,7 @@ function do_rrdcheck($thread_id = 1) {
 	$real_time   = 0;
 	$dsses       = 0;
 
-	$poller_interval = read_config_option('poller_interval');
+	$poller_interval = read_poller_interval();
 
 	rrdcheck_debug(sprintf('Processing %s for Thread', $thread_id));
 

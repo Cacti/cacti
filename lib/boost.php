@@ -1784,7 +1784,7 @@ function boost_graph_cache_check($local_graph_id, $rra_id, $rrdtool_pipe, &$grap
 
 					if (file_exists($cache_file)) {
 						$mod_time = filemtime($cache_file);
-						$poller_interval = read_config_option('poller_interval');
+						$poller_interval = read_poller_interval();
 
 						if (!isset($poller_interval)) {
 							$poller_interval = '300';
@@ -3351,6 +3351,8 @@ function boost_rrdtool_function_update($local_data_id, $rrd_path, $rrd_update_te
 
 		return 'ERROR: Invalid RRD path';
 	}
+
+	rrdtool_warn_outside_rra($rrd_path, 'BOOST');
 
 	// create the rrd if one does not already exist
 	if (read_config_option('storage_location')) {

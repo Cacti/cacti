@@ -149,6 +149,7 @@ if (isset_request_var('update_policy')) {
 	 * the global.php GET/CSRF denylist cannot cover it. csrf_check() only validates
 	 * the token on POST, so require POST before rewriting the group's permission policy. */
 	if (strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+		csrf_redirect_refused_get();
 		header('Allow: POST');
 		http_response_code(405);
 		exit;

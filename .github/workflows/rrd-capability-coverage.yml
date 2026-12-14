@@ -172,6 +172,8 @@ jobs:
           set -euo pipefail
           php tests/fixtures/Core/EscapingSinks.php
           php tests/fixtures/Core/RrdInfoHtmlEscape.php
+          php tests/fixtures/Core/PollerIntervalReaders.php > /dev/null
+          php tests/fixtures/Core/UserSettingAndMessageScope.php > /dev/null
       - name: Require at least 80 percent of changed executable PHP lines
         env:
           BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
