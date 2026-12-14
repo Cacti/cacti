@@ -32,19 +32,15 @@ if (!isset($rows[$name])) {
 	throw new \RuntimeException('unknown notification rows');
 }
 
-$_POST = $rows[$name];
-$confirmationAction = $name === 'action-quoted' ? "2' onfocus='alert(1)' data-note='&quot;" : '2';
+$_POST = $rows[$name] + array(
+	'id'         => '1',
+	'drp_action' => $name === 'action-quoted' ? "2' onfocus='alert(1)' data-note='&quot;" : '2',
+);
+$_REQUEST = $_POST;
 
-function isset_request_var($name) {
-	return false;
-}
-function get_nfilter_request_var($name, $default = '') {
-	global $confirmationAction;
-
-	return $name === 'drp_action' ? $confirmationAction : ($name === 'id' ? '1' : $default);
-}
-function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = array()) {
-	return get_nfilter_request_var($name);
+/* the page ends here in production; get_filter_request_var() itself is the real one */
+function die_html_input_error($variable = '', $value = '', $message = '') {
+	throw new \DomainException($variable);
 }
 function escape_page_action($actions, $action) {
 	return '';
@@ -77,10 +73,22 @@ function html_end_box(...$args) {
 
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', 'cacti_html_context_escape', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', 'html_escape', __NAMESPACE__);
+foreach (array('isset_request_var', 'isempty_request_var', 'get_nfilter_request_var', 'set_request_var', 'get_filter_request_var') as $function) {
+	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html_utility.php', $function, __NAMESPACE__);
+}
+
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/managers.php', 'form_actions', __NAMESPACE__);
 
+$refused = null;
+
 ob_start();
-form_actions();
+
+try {
+	form_actions();
+} catch (\DomainException $e) {
+	$refused = $e->getMessage();
+}
+
 $output = (string) ob_get_clean();
 
 $expected = array();
@@ -103,6 +111,6 @@ print json_encode(array(
 	'value'    => $inputs->length === 1 ? $inputs->item(0)->getAttribute('value') : null,
 	'expected' => serialize($expected),
 	'action' => $actions->length === 1 ? $actions->item(0)->getAttribute('value') : null,
-	'expected_action' => $confirmationAction,
+	'refused' => $refused,
 	'event_attributes' => (new DOMXPath($document))->query("//@*[starts-with(name(), 'on')]")->length,
 ), JSON_THROW_ON_ERROR) . "\n";

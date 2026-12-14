@@ -185,7 +185,7 @@ try {
 	if (($argv[1] ?? 'api') !== 'api') {
 		require __DIR__ . '/MessagePages.php';
 	} else {
-		foreach (['api_device_purge_from_remote', 'api_device_disable_devices', 'api_device_enable_devices', 'api_device_change_options', 'api_device_clear_statistics', 'api_device_dq_add', 'api_device_dq_remove', 'api_device_dq_change', 'api_device_gt_remove'] as $function) {
+		foreach (['api_device_purge_from_remote', 'api_device_disable_devices', 'api_device_enable_devices', 'api_device_change_snmpv3_valid', 'api_device_change_options', 'api_device_clear_statistics', 'api_device_dq_add', 'api_device_dq_remove', 'api_device_dq_change', 'api_device_gt_remove'] as $function) {
 			cacti_fixture_source_function($root . '/lib/api_device.php', $function, __NAMESPACE__);
 		}
 		$fields_host_edit = ['description' => []];

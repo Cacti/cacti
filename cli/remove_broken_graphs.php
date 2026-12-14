@@ -101,24 +101,28 @@ if (!$report && !$remove) {
 
 print 'Running Query to find Broken Graphs.  This Query may run for some time depending the number of Graph in your System' . PHP_EOL;
 
-$sql = "SELECT name, graph_template_id, graphs, local_graph_ids
-	FROM (
-		SELECT graph_template_id, GROUP_CONCAT(DISTINCT local_graph_id SEPARATOR ', ') AS local_graph_ids, COUNT(DISTINCT local_graph_id) AS graphs
-		FROM graph_templates_item
-		WHERE local_graph_id > 0
-		AND graph_template_id > 0
-		AND task_item_id > 0
-		AND task_item_id NOT IN (
-			SELECT id
-			FROM data_template_rrd
-			WHERE local_data_id > 0
-		)
-		GROUP BY graph_template_id
-	) AS gti
+/* one row for each graph: the database cuts a GROUP_CONCAT() at group_concat_max_len, and a cut id is the id of another graph */
+$graphs = db_fetch_assoc('SELECT DISTINCT gt.id, gt.name, gti.local_graph_id
+	FROM graph_templates_item AS gti
 	INNER JOIN graph_templates AS gt
-	ON gt.id = gti.graph_template_id";
+	ON gt.id = gti.graph_template_id
+	WHERE gti.local_graph_id > 0
+	AND gti.task_item_id > 0
+	AND gti.task_item_id NOT IN (
+		SELECT id
+		FROM data_template_rrd
+		WHERE local_data_id > 0
+	)
+	ORDER BY gt.id, gti.local_graph_id');
 
-$entries = db_fetch_assoc($sql);
+$entries = array();
+
+if (cacti_sizeof($graphs)) {
+	foreach ($graphs as $graph) {
+		$entries[$graph['id']]['name']              = $graph['name'];
+		$entries[$graph['id']]['local_graph_ids'][] = $graph['local_graph_id'];
+	}
+}
 
 if (cacti_sizeof($entries)) {
 	print 'There are ' . cacti_sizeof($entries) . ' Graph Templates with Broken Graphs.' . PHP_EOL;
@@ -137,15 +141,15 @@ if (cacti_sizeof($entries)) {
 
 	foreach($entries as $e) {
 		if ($report) {
-			printf('Graph Template: %s, Contains \'%s\' broken Graphs' . PHP_EOL, $e['name'], $e['graphs']);
+			printf('Graph Template: %s, Contains \'%s\' broken Graphs' . PHP_EOL, $e['name'], cacti_sizeof($e['local_graph_ids']));
 			print 'Graphs:' . PHP_EOL;
 			print '-------------------------------------------------------------------------------------' . PHP_EOL;
-			print wordwrap($e['local_graph_ids'], $columns-5, PHP_EOL) . PHP_EOL;
+			print wordwrap(implode(', ', $e['local_graph_ids']), $columns-5, PHP_EOL) . PHP_EOL;
 			print '-------------------------------------------------------------------------------------' . PHP_EOL;
 		} else {
 			print '-------------------------------------------------------------------------------------' . PHP_EOL;
-			$local_graph_ids = explode(', ', $e['local_graph_ids']);
-			printf('Started removing \'%s\' broken Graphs for Graph Template %s' . PHP_EOL, $e['graphs'], $e['name']);
+			$local_graph_ids = $e['local_graph_ids'];
+			printf('Started removing \'%s\' broken Graphs for Graph Template %s' . PHP_EOL, cacti_sizeof($local_graph_ids), $e['name']);
 			print '-------------------------------------------------------------------------------------' . PHP_EOL;
 			if (cacti_sizeof($local_graph_ids)) {
 				foreach($local_graph_ids as $local_graph_id) {
@@ -181,8 +185,10 @@ function display_help () {
 	display_version();
 
 	print PHP_EOL . 'usage: remove_broken_graphs.php [--report | --remove] [-d|--debug]' . PHP_EOL . PHP_EOL;
-	print 'A utility to remove broken graphs from Cacti.  A broken Graph is one that.' . PHP_EOL;
-	print 'lacks Data Sources.  This can happen from time to time when working with and modifying templates.' . PHP_EOL;
+	print 'A utility to remove broken graphs from Cacti.  A broken Graph is one that' . PHP_EOL;
+	print 'has lost one or more of its Data Sources.  It can still show the others.  This can happen from' . PHP_EOL;
+	print 'time to time when working with and modifying templates.  Run the report first, and look at the' . PHP_EOL;
+	print 'Graphs before you remove them.' . PHP_EOL;
 	print 'It\'s important to periodically run this utility especially on larger systems.' . PHP_EOL . PHP_EOL;
 	print 'Optional:' . PHP_EOL;
 	print '--report  - Display the Graph Templates and Count of Broken Graphs' . PHP_EOL;

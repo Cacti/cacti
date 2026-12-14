@@ -1118,7 +1118,7 @@ function poller_replicate_check() {
 		AND dbhost NOT IN ('localhost', '127.0.0.1', '')
 		AND disabled = ''
 		AND sync_interval != 0
-		AND (last_sync = '0000-00-00 00:00:00' OR requires_sync = 'on'
+		AND (last_sync = '0000-00-00 00:00:00' OR requires_sync IN ('on', 'go')
 		OR (UNIX_TIMESTAMP()-UNIX_TIMESTAMP(last_sync) >= IFNULL(sync_interval, ?)))",
 		array($sync_interval));
 

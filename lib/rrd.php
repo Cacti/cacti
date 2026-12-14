@@ -3679,7 +3679,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 					if (!isset($graph_data_array['graph_nolegend'])) {
 						$comments = array();
 
-						$comment_arg = rrd_substitute_host_query_data($graph_variables['text_format'][$graph_item_id], $graph, $graph_item);
+						$comment_arg = $graph_variables['text_format'][$graph_item_id];
 
 						// Check for a wrapping comment
 						$max = read_config_option('max_title_length') - 20;
@@ -3828,10 +3828,10 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 
 					break;
 				case GRAPH_ITEM_TYPE_HRULE:
-					// perform variable substitution; if this does not return a number, rrdtool will FAIL!
-					$substitute = strip_alpha(rrd_substitute_host_query_data($graph_variables['value'][$graph_item_id], $graph, $graph_item));
+					// the variables are already replaced; if this does not return a number, rrdtool will FAIL!
+					$substitute = strip_alpha($graph_variables['value'][$graph_item_id]);
 
-					$text_format = rrdtool_escape_string(html_escape(rrd_substitute_host_query_data($graph_variables['text_format'][$graph_item_id], $graph, $graph_item)));
+					$text_format = rrdtool_escape_string(html_escape($graph_variables['text_format'][$graph_item_id]));
 
 					// don't break rrdtool if the strip_alpha() returns false
 					if ($substitute !== false) {
@@ -4347,7 +4347,7 @@ function rrd_substitute_host_query_data($txt_graph_item, $graph, $graph_item) {
 
 	/* replace query variables in graph elements */
 	if (strpos($txt_graph_item, '|input_') !== false && isset($graph_item['local_data_id'])) {
-		return substitute_data_input_data($txt_graph_item, $graph, $graph_item['local_data_id']);
+		return substitute_data_input_data($txt_graph_item, $graph, $graph_item['local_data_id'], 0, true);
 	} else {
 		return $txt_graph_item;
 	}

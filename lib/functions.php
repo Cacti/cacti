@@ -4230,7 +4230,7 @@ function get_data_source_title($local_data_id) {
 	$title = 'Missing Datasource ' . $local_data_id;
 	if (cacti_sizeof($data)) {
 		if (strstr($data['name'], '|') !== false && $data['host_id'] > 0) {
-			$data['name'] = substitute_data_input_data($data['name'], '', $local_data_id);
+			$data['name'] = substitute_data_input_data(strip_credential_variables($data['name']), '', $local_data_id);
 			$title = expand_title($data['host_id'], $data['snmp_query_id'], $data['snmp_index'], $data['name']);
 		} else {
 			$title = $data['name'];
@@ -4305,7 +4305,7 @@ function get_graph_title($local_graph_id) {
 
 	if (cacti_sizeof($graph)) {
 		if (strstr($graph['title'], '|') !== false && $graph['host_id'] > 0 && empty($graph['t_title'])) {
-			$graph['title'] = substitute_data_input_data($graph['title'], $graph, 0);
+			$graph['title'] = substitute_data_input_data(strip_credential_variables($graph['title']), $graph, 0);
 			return expand_title($graph['host_id'], $graph['snmp_query_id'], $graph['snmp_index'], $graph['title']);
 		} else {
 			return $graph['title'];
@@ -5368,6 +5368,9 @@ function draw_navigation_text($type = 'url') {
 			}
 		}
 
+		/* a tree that is not published is not named, as the navigation does not list it */
+		$published = $tree_id > 0 && db_fetch_cell_prepared("SELECT COUNT(*) FROM graph_tree WHERE id = ? AND enabled = 'on'", array($tree_id));
+
 		if ($leaf_id > 0) {
 			$leaf = db_fetch_row_prepared('SELECT host_id, title, graph_tree_id
 				FROM graph_tree_items
@@ -5375,7 +5378,7 @@ function draw_navigation_text($type = 'url') {
 				array($leaf_id));
 
 			/* an item or tree the user may not see is not named */
-			if (cacti_sizeof($leaf) && is_tree_item_allowed($leaf_id)) {
+			if ($published && cacti_sizeof($leaf) && is_tree_item_allowed($leaf_id)) {
 				if ($leaf['host_id'] > 0) {
 					$leaf_name = db_fetch_cell_prepared('SELECT description
 						FROM host
@@ -5420,7 +5423,7 @@ function draw_navigation_text($type = 'url') {
 			$leaf_name = '';
 			$leaf_sub  = '';
 
-			if ($tree_id > 0 && is_tree_allowed($tree_id)) {
+			if ($published && is_tree_allowed($tree_id)) {
 				$tree_name = db_fetch_cell_prepared('SELECT name
 					FROM graph_tree
 					WHERE id = ?',
@@ -6051,7 +6054,12 @@ function sanitize_uri($uri) {
 	if (strpos($uri, 'graph_view.php')) {
 		if (!strpos($uri, 'action=')) {
 			$action = get_nfilter_request_var('action');
-			$uri    = $uri . (strpos($uri, '?') ? '&':'?') . 'action=' . (is_array($action) ? '' : $action);
+
+			/* Keep the view mode of the current page.  Any other action, such as
+			 * 'login' from the login form, is not a view and gives an empty page. */
+			if (in_array($action, array('tree', 'tree_content', 'list', 'preview'), true)) {
+				$uri .= (strpos($uri, '?') ? '&':'?') . 'action=' . $action;
+			}
 		}
 	}
 

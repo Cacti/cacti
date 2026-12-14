@@ -421,8 +421,8 @@ function data_query_remote_result($result) {
  * data_input_data and host_snmp_cache differ, as they can after a partial character set
  * conversion, so the data source side is converted to the cache column's character set and
  * collation. The cache column stays bare, so its field_value index remains usable, and no index
- * hint is given because upgraded installs can lack that index. MIN() selects one stable match
- * when cached identities are duplicated.
+ * hint is given because upgraded installs can lack that index. When several cached
+ * identities match, one with the same upper and lower case comes first, then the lowest index.
  *
  * @param int    $host_id        The id of the device that owns the data sources.
  * @param int    $snmp_query_id  The id of the data query that owns the data sources.
@@ -460,7 +460,10 @@ function data_query_local_data($host_id, $snmp_query_id, $old_sort_field, $new_s
 		ON cache.host_id = dl.host_id AND cache.snmp_query_id = dl.snmp_query_id
 		AND cache.field_name = ' . $cache_type . '
 		AND cache.snmp_index = (
-			SELECT MIN(identity_cache.snmp_index)
+			SELECT COALESCE(
+				MIN(CASE WHEN HEX(identity_cache.field_value) = HEX(' . $cache_identity . ') THEN identity_cache.snmp_index END),
+				MIN(identity_cache.snmp_index)
+			)
 			FROM host_snmp_cache AS identity_cache
 			WHERE identity_cache.host_id = dl.host_id AND identity_cache.snmp_query_id = dl.snmp_query_id
 			AND identity_cache.field_name = ' . $cache_type . '
@@ -2263,8 +2266,9 @@ function data_query_index($index_type, $index_value, $host_id, $data_query_id) {
 		WHERE field_name = ?
 		AND field_value = ?
 		AND host_id = ?
-		AND snmp_query_id = ?",
-		array($index_type, $index_value, $host_id, $data_query_id));
+		AND snmp_query_id = ?
+		ORDER BY HEX(field_value) = HEX(?) DESC, snmp_index",
+		array($index_type, $index_value, $host_id, $data_query_id, $index_value));
 }
 
 /**
@@ -2636,7 +2640,8 @@ function calculate_or_set_index_order(&$raw_xml) {
 	if (!isset($raw_xml['index_order']) && isset($raw_xml['fields']) && is_array($raw_xml['fields'])) {
 		foreach($raw_xml['fields'] as $name => $attribs) {
 			if (isset($attribs['source']) && $attribs['source'] == 'index') {
-				$raw_xml['index_order'] = $name;
+				$raw_xml['index_order']         = $name;
+				$raw_xml['index_order_derived'] = true;
 				break;
 			}
 		}
@@ -2869,6 +2874,21 @@ function update_data_query_sort_cache($host_id, $data_query_id) {
 		$sort_field = $valid_index_types[0];
 	}
 
+	/* An index_order that the XML file does not name is only a first choice.
+	 * The data sources of a device are tied to the field that it already uses,
+	 * and they follow another object after a renumbering when it changes. */
+	if (!empty($raw_xml['index_order_derived'])) {
+		$stored_field = (string) db_fetch_cell_prepared('SELECT sort_field
+			FROM host_snmp_query
+			WHERE host_id = ?
+			AND snmp_query_id = ?',
+			array($host_id, $data_query_id));
+
+		if (isset($raw_xml['fields'][$stored_field])) {
+			$sort_field = $stored_field;
+		}
+	}
+
 	/* substitute variables */
 	if (cacti_sizeof($raw_xml) && isset($raw_xml['index_title_format'])) {
 		$title_format = str_replace('|chosen_order_field|', "|query_$sort_field|", $raw_xml['index_title_format']);
@@ -2993,7 +3013,7 @@ function get_script_query_path($args, $script_path, $host_id) {
 			 * contain one, so they keep their value unmodified. */
 			$strip_env = (strpos($part, '|host_hostname|') !== false || strpos($part, '|host_management_ip|') !== false);
 
-			$part = substitute_host_data($part, '|', '|', $host_id);
+			$part = substitute_host_data($part, '|', '|', $host_id, true);
 
 			/* GHSA-rjvj-r52f-8v5q: on Windows the data-query script runs through
 			 * cmd.exe, which ignores the \" escape and toggles quoting on every
@@ -3125,21 +3145,29 @@ function update_snmp_index_order($local_data) {
 			array($local_data['host_id'], $local_data['snmp_query_id'], $local_data['snmp_index_on'], $local_data['snmp_index']));
 
 		/* only update data source index if there actually *is* an index returned from host_snmp_cache */
-		if (!empty($snmp_cache_value)) {
+		if (!empty($snmp_cache_value) && !empty($local_data['data_template_data_id'])) {
+			$values = array(
+				/* the field to index on (ie. ifindex, ifip, etc) */
+				'index_type'  => $local_data['snmp_index_on'],
+				/* the actual value (ie. 3, 192.168.1.101, etc) */
+				'index_value' => $snmp_cache_value
+			);
+
+			/* the expected output type (ie. bytes, errors, packets); a data source without one stays without */
+			if (isset($local_data['snmp_query_graph_id'])) {
+				$values['output_type'] = $local_data['snmp_query_graph_id'];
+			}
+
+			$params = array();
+
+			foreach ($values as $type_code => $value) {
+				array_push($params, $data_input_field[$type_code], $local_data['data_template_data_id'], $value);
+			}
+
 			db_execute_prepared('REPLACE INTO data_input_data
 				(data_input_field_id, data_template_data_id, t_value, value)
-				VALUES
-				(?, ?, "", ?),
-				(?, ?, "", ?),
-				(?, ?, "", ?)',
-				array(
-					/* save the value to index on (ie. ifindex, ifip, etc) */
-					$data_input_field['index_type'], $local_data['data_template_data_id'], $local_data['snmp_index_on'],
-					/* save the actual value (ie. 3, 192.168.1.101, etc) */
-					$data_input_field['index_value'], $local_data['data_template_data_id'], $snmp_cache_value,
-					/* set the expected output type (ie. bytes, errors, packets) */
-					$data_input_field['output_type'], $local_data['data_template_data_id'], $local_data['snmp_query_graph_id']
-				)
+				VALUES ' . implode(', ', array_fill(0, count($values), '(?, ?, "", ?)')),
+				$params
 			);
 		}
 

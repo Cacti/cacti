@@ -77,6 +77,9 @@ fi
 if [[ -f tests/fixtures/Core/PollerIntervalReaders.php ]]; then
 	run_probe PollerIntervalReaders.php poller-interval-readers > /dev/null
 fi
+if [[ -f tests/fixtures/Core/ReorderDataQuery.php ]]; then
+	run_probe ReorderDataQuery.php reorder-data-query --qid=all > /dev/null
+fi
 if [[ -f tests/fixtures/Core/UserSettingAndMessageScope.php ]]; then
 	run_probe UserSettingAndMessageScope.php user-setting-and-message-scope > /dev/null
 fi
