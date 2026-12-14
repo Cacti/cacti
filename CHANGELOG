@@ -104,6 +104,7 @@ Cacti CHANGELOG
 -security#9454: Count Device exceptions instead of tree exceptions in get_simple_device_perms(), so a Device policy of Allow with Device deny exceptions no longer lists the denied Devices, and their sites and tree branches, through get_allowed_devices()
 -security#9454: Harden - Under Restrictive and Graph Template Based graph permissions, take the Device shortcut in get_simple_device_perms() only when the user, or one of their enabled groups, has every Graph, Tree, Device and Graph Template policy Allow with no exceptions, so other users list only Devices with a permitted Graph, and let the Device and Graph shortcuts count an enabled group that has no exceptions
 -issue#9635: Make card dashboards readable on the Sunrise theme
+-issue#9623: Return U from cacti_snmp_get() without a warning when the SNMP extension reports an absent object, which stops the MikroTik templates filling the Cacti log on devices that lack a polled object
 -issue#9598: Stop a CSRF timeout, a stale history entry or the Data Query graph mapping delete dialog from requesting a POST-only action by GET and leaving a blank page
 -issue#9597: Colour the Automation Matching Objects highlight and the report preview text through the theme so they stay readable in dark themes, and stop Emerald and Deepness padding sortable table headers twice
 -issue: Center the Device Status column in the Automation matching Devices, Graphs, Objects and Tree Items tables
@@ -383,6 +384,7 @@ Cacti CHANGELOG
 -issue#9595: Remove the suggested values of a Data Query's Graph Templates when the Data Query is deleted
 -issue#9596: Bind the window resize handler once instead of on every ajax page load
 -issue#9630: Rotate card series through sixteen colours, separate Emerald's series 1 and 3, and keep Emerald's sort arrows clear of right-aligned column titles
+-issue#9651: Keep a pending forced password change in effect for sessions restored from a remember-me cookie, and refuse a sign in whose password fails the forced password rules when the account may not change it
 -issue#9658: Keep the Primary Admin, guest, user template and last User Management accounts enabled when expiring inactive accounts, apply the limit at sign in and restart it when an account is re-enabled
 -issue: Accept quotes and slashes in regular expression search filters
 -issue: Add the local Device to the default Tree only once during installation and run its own Data Queries
@@ -615,6 +617,8 @@ Cacti CHANGELOG
 -feature#9499: Add the MikroTik Wireless APs, Storage and Health Sensors script server data queries, and return U for a wireless registration field the device does not report
 -feature#9505: Add the Emerald theme, styled after the colors and fonts of www.cacti.net, with a cactus Console glyph
 -feature#9506: Optionally add Data Sources that an RRDfile is missing with 'rrdtool tune' and retry the update, logging each one as a WARNING
+-feature#9660: Update bundled jQuery to 3.8.0
+-feature#9660: Update bundled DOMPurify to 3.5.1
 -feature: Add an SELinux policy module for Cacti on RHEL 10 family systems, and start cactid through the PHP binary so systemd can run it under SELinux
 
 1.2.31
