@@ -96,6 +96,16 @@ test('an upgrade interrupted between the Audit renames keeps the queue when it r
 		->and((int) $verdict['delivery'])->toBe(1);
 });
 
+test('a failed Audit event table rename stops the rename before any queue moves', function () {
+	$verdict = upgrade_audit_probe('rename_error');
+
+	expect($verdict['renamed'])->toBeFalse()
+		->and($verdict['first'])->toBe(['plugin_audit_log', 'plugin_audit_syslog_delivery'])
+		->and($verdict['retried'])->toBeTrue()
+		->and($verdict['tables'])->toBe(['audit_log', 'audit_syslog_delivery'])
+		->and((int) $verdict['delivery'])->toBe(1);
+});
+
 test('plugin_audit settings lose the prefix, an existing audit setting is kept, and plugin-only settings go', function () {
 	expect(upgrade_audit_probe('settings')['settings'])->toBe([
 		'audit_enabled'      => 'on',

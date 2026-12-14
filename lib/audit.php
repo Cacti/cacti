@@ -2599,10 +2599,11 @@ function audit_enforce_syslog_settings_request(?array $post = null, ?array $quer
 	$query ??= filter_input_array(INPUT_GET, FILTER_UNSAFE_RAW);
 	$post  = array_merge(is_array($query) ? $query : [], $post);
 
-	// settings.php takes the first element of an array action and passes the
-	// tab through sanitize_search_string(), so compare what it will act on
+	// set_default_action() takes element 0 of an array action, whatever the
+	// key order, and settings.php passes the tab through
+	// sanitize_search_string(), so compare what it will act on
 	$action = $post['action'] ?? '';
-	$action = is_array($action) ? reset($action) : $action;
+	$action = is_array($action) ? ($action[0] ?? '') : $action;
 	$tab    = $post['tab'] ?? '';
 	$tab    = is_scalar($tab) ? sanitize_search_string((string) $tab) : '';
 

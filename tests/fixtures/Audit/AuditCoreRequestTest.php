@@ -133,10 +133,11 @@ test('a save of the Audit settings tab routed through the query string still nee
 	'action and tab in the query' => [[], ['action' => 'save', 'tab' => 'audit']],
 	'tab in the query'            => [['action' => 'save'], ['tab' => 'audit']],
 	'fields in the query'         => [['action' => 'save', 'tab' => 'audit'], ['audit_enabled' => '']],
-	// settings.php sanitizes the tab and takes the first array action
+	// settings.php sanitizes the tab and takes element 0 of an array action
 	'tab that sanitizes to audit' => [['action' => 'save', 'tab' => '(audit)'], []],
 	'quoted tab'                  => [['action' => 'save', 'tab' => "'audit'"], []],
 	'array action'                => [['action' => ['save'], 'tab' => 'audit'], []],
+	'reordered array action'      => [['action' => [1 => 'ignored', 0 => 'save'], 'tab' => 'audit'], []],
 ]);
 
 test('the user_log rows are identified by the id Cacti 1.3.0 keys them on', function (array $rows, bool $supported) {

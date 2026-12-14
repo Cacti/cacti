@@ -1460,8 +1460,12 @@ function upgrade_input_data_1_3_0() : void {
  * plugin's realms, so their holders are granted the core realms first.
  */
 function upgrade_audit_1_3_0() : void {
-	upgrade_audit_rename_tables_1_3_0();
-	upgrade_audit_schema_1_3_0();
+	// A failed rename is reported by the installer; building the schema now
+	// would create the tables the next attempt has to rename into
+	if (upgrade_audit_rename_tables_1_3_0()) {
+		upgrade_audit_schema_1_3_0();
+	}
+
 	upgrade_audit_settings_1_3_0();
 	upgrade_audit_realms_1_3_0();
 }
@@ -1477,8 +1481,10 @@ function upgrade_audit_1_3_0() : void {
  * table are removed, because the events they named are gone.  Without a
  * plugin_audit_log, a prefixed child replaces its table only while that one
  * is empty.
+ *
+ * @return bool False when a step failed, leaving the rest for the next attempt.
  */
-function upgrade_audit_rename_tables_1_3_0() : void {
+function upgrade_audit_rename_tables_1_3_0() : bool {
 	$children = ['audit_syslog_delivery', 'audit_user_log_state'];
 	$legacy   = [];
 
@@ -1489,7 +1495,7 @@ function upgrade_audit_rename_tables_1_3_0() : void {
 	}
 
 	if (!cacti_sizeof($legacy)) {
-		return;
+		return true;
 	}
 
 	$family = in_array('audit_log', $legacy, true);
@@ -1500,12 +1506,12 @@ function upgrade_audit_rename_tables_1_3_0() : void {
 
 			cacti_log(sprintf('WARNING: Both plugin_audit_log and audit_log exist and hold rows.  audit_log is used and %s were left in place for review.', implode(', ', $names)), false, 'INSTALL');
 
-			return;
+			return true;
 		}
 
 		foreach ($children as $table) {
-			if (!in_array($table, $legacy, true) && db_table_exists($table, false)) {
-				db_install_execute('DELETE FROM `' . $table . '`');
+			if (!in_array($table, $legacy, true) && db_table_exists($table, false) && db_install_execute('DELETE FROM `' . $table . '`') !== DB_STATUS_SUCCESS) {
+				return false;
 			}
 		}
 	}
@@ -1538,8 +1544,14 @@ function upgrade_audit_rename_tables_1_3_0() : void {
 	usort($renames, fn ($a, $b) => ($b === 'audit_log') <=> ($a === 'audit_log'));
 
 	foreach ($renames as $table) {
-		db_install_rename_table('plugin_' . $table, $table);
+		if (db_install_rename_table('plugin_' . $table, $table) !== DB_STATUS_SUCCESS) {
+			cacti_log(sprintf('ERROR: Unable to rename plugin_%s to %s.  The remaining Audit tables were left for the next upgrade attempt.', $table, $table), false, 'INSTALL');
+
+			return false;
+		}
 	}
+
+	return true;
 }
 
 /**
