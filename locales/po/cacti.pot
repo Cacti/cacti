@@ -19171,6 +19171,10 @@ msgstr ""
 msgid "No Remote Data Collectors found for full synchronization"
 msgstr ""
 
+#: lib/installer.php
+msgid "Unable to upgrade the Audit Log tables of this Remote Data Collector.  They were left for the next upgrade attempt."
+msgstr ""
+
 #: lib/ldap.php
 msgid "Authentication Success"
 msgstr ""
