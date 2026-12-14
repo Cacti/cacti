@@ -79,7 +79,13 @@ if (isset_request_var('mode') && in_array(get_nfilter_request_var('mode'), $mode
 	switch ($mode) {
 		case 'install':
 			if (!in_array($id, $plugins_integrated)) {
-				api_plugin_install($id);
+				$compat = plugin_is_compatible($id);
+
+				if (!$compat['compat']) {
+					raise_message('plugin_not_compatible', __('Plugin %s can not be installed.  It is not compatible, %s', $id, $compat['requires']), MESSAGE_LEVEL_ERROR);
+				} else {
+					api_plugin_install($id);
+				}
 			}
 
 			define('IN_PLUGIN_INSTALL', 1);
@@ -95,6 +101,15 @@ if (isset_request_var('mode') && in_array(get_nfilter_request_var('mode'), $mode
 		case 'uninstall':
 			if (!in_array($id, $pluginslist)) {
 				break;
+			}
+
+			$required = implode(',', api_plugin_required_by($id));
+
+			if ($required != '') {
+				raise_message('uninstall_required', __('Plugin \'%s\' can not be Uninstalled because it is still required by: \'%s\'', $id, ucfirst($required)), MESSAGE_LEVEL_ERROR);
+
+				header('Location: plugins.php' . ($option != '' ? '?' . $option:''));
+				exit;
 			}
 
 			define('IN_PLUGIN_INSTALL', 1);
@@ -129,11 +144,7 @@ if (isset_request_var('mode') && in_array(get_nfilter_request_var('mode'), $mode
 				break;
 			}
 
-			$required = db_fetch_cell_prepared('SELECT GROUP_CONCAT(directory)
-				FROM plugin_config
-				WHERE requires LIKE ?
-				AND status IN (1, 4)',
-				array('%' . $id . '%'));
+			$required = implode(',', api_plugin_required_by($id));
 
 			if ($required != '') {
 				raise_message('force_remove_required', __('Plugin \'%s\' can not be Force Uninstalled because it is still required by: \'%s\'', $id, ucfirst($required)), MESSAGE_LEVEL_ERROR);
@@ -213,7 +224,7 @@ if (isset_request_var('mode') && in_array(get_nfilter_request_var('mode'), $mode
 
 			api_plugin_movedown($id);
 
-			header('Location: plugins.php' . ($option != '' ? '&' . $option:''));
+			header('Location: plugins.php' . ($option != '' ? '?' . $option:''));
 			exit;
 
 			break;
@@ -233,7 +244,7 @@ if (isset_request_var('mode') && in_array(get_nfilter_request_var('mode'), $mode
 					array($id), false, $local_db_cnn_id);
 			}
 
-			header('Location: plugins.php' . ($option != '' ? '&' . $option:''));
+			header('Location: plugins.php' . ($option != '' ? '?' . $option:''));
 			exit;
 
 			break;
@@ -253,7 +264,7 @@ if (isset_request_var('mode') && in_array(get_nfilter_request_var('mode'), $mode
 					array($id), false, $local_db_cnn_id);
 			}
 
-			header('Location: plugins.php' . ($option != '' ? '&' . $option:''));
+			header('Location: plugins.php' . ($option != '' ? '?' . $option:''));
 			exit;
 
 			break;
@@ -331,7 +342,10 @@ function plugins_load_temp_table() {
 	}
 
 	if (!db_column_exists($table, 'requires')) {
+		/* plugin_config.status is unsigned, but the listing also stores the negative
+		 * INFO states (not compatible, no INFO, bad directory name) in it */
 		db_execute("ALTER TABLE $table
+			MODIFY COLUMN status tinyint(3) NOT NULL DEFAULT '0',
 			ADD COLUMN remote_status tinyint(2) DEFAULT '0' AFTER status,
 			ADD COLUMN capabilities varchar(128) DEFAULT NULL,
 			ADD COLUMN requires varchar(80) DEFAULT NULL,
@@ -962,7 +976,7 @@ function plugin_required_for_others($plugin, $table) {
  */
 function plugin_required_installed($plugin, $table) {
 	$not_installed = '';
-	api_plugin_can_install($plugin['infoname'], $not_installed);
+	api_plugin_can_install($plugin['directory'], $not_installed);
 	return $not_installed;
 }
 

@@ -390,15 +390,13 @@ dynamic_include	./lib/import.php:2429		include_once($config['library_path'] . '/
 dynamic_include	./lib/import.php:42		include_once($config['library_path'] . '/xml.php');
 dynamic_include	./lib/installer.php:3744			require_once($config['base_path'] . '/install/upgrades/1_2_32.php');
 dynamic_include	./lib/installer.php:4204					include_once($upgrade_file);
-dynamic_include	./lib/plugins.php:1036				include_once($plugin_setup);
-dynamic_include	./lib/plugins.php:1255		include_once($config['base_path'] . '/lib/poller.php');
-dynamic_include	./lib/plugins.php:1288		include_once($config['base_path'] . '/lib/poller.php');
+dynamic_include	./lib/plugins.php:847			include_once($plugin_setup);
+dynamic_include	./lib/plugins.php:1308		include_once($config['base_path'] . '/lib/poller.php');
+dynamic_include	./lib/plugins.php:1341		include_once($config['base_path'] . '/lib/poller.php');
 dynamic_include	./lib/plugins.php:163							include_once($full_path);
 dynamic_include	./lib/plugins.php:243							include_once($plugin_include);
 dynamic_include	./lib/plugins.php:644		include_once($config['library_path'] . '/database.php');
 dynamic_include	./lib/plugins.php:753		include_once($config['library_path'] . '/database.php');
-dynamic_include	./lib/plugins.php:837				include_once($plugin_setup);
-dynamic_include	./lib/plugins.php:982				include_once($plugin_setup);
 dynamic_include	./lib/poller.php:689		include_once($config['library_path'] . '/data_query.php');
 dynamic_include	./lib/poller.php:690		include_once($config['library_path'] . '/snmp.php');
 dynamic_include	./lib/poller.php:991		include_once($config['library_path'] . '/rrd.php');
