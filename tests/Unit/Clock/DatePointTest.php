@@ -116,6 +116,43 @@ describe('DatePoint construction', function () {
 		}
 	});
 
+	it('keeps the instant and the offset around a clock change, in either direction and in any zone', function (string $name, int $year) {
+		$zone = new DateTimeZone($name);
+
+		// Every transition of the year, forward and back, including the 30 minute change in Lord Howe
+		// and Ireland's negative daylight saving.
+		$changes = array_filter(
+			$zone->getTransitions(mktime(0, 0, 0, 1, 1, $year), mktime(0, 0, 0, 12, 31, $year)),
+			static fn (array $change) => $change['ts'] > mktime(0, 0, 0, 1, 1, $year)
+		);
+
+		expect($changes)->not->toBeEmpty();
+
+		foreach ($changes as $change) {
+			for ($offset = -7_200; $offset <= 7_200; $offset += 600) {
+				$instant = (new DateTimeImmutable('@' . ($change['ts'] + $offset)))
+					->setTimezone($zone)
+					->modify('+123456 usec');
+				$this->mockTime($instant);
+
+				foreach ([new DatePoint(), new DatePoint('now', $zone), new DatePoint('+0 seconds')] as $point) {
+					// A repeated hour names a zone's second occurrence only by its offset in some zones.
+					expect($point->format('U u P'))->toBe($instant->format('U u P'))
+						->and($point->getTimezone()->getName())->toBeIn([$name, $instant->format('P')]);
+				}
+			}
+		}
+	})->with([
+		'Paris, back'                  => ['Europe/Paris', 2026],
+		'New York, back'               => ['America/New_York', 2026],
+		'Sydney, southern hemisphere'  => ['Australia/Sydney', 2026],
+		'Lord Howe, 30 minutes'        => ['Australia/Lord_Howe', 2026],
+		'Dublin, negative saving'      => ['Europe/Dublin', 2026],
+		'Newfoundland, 30 minute zone' => ['America/St_Johns', 2026],
+		'Moscow, no saving'            => ['Europe/Moscow', 2014],
+		'Sao Paulo, past saving'       => ['America/Sao_Paulo', 2018],
+	]);
+
 	it('advances with the mocked clock', function () {
 		$clock = $this->mockTime('2026-01-01 00:00:00');
 
