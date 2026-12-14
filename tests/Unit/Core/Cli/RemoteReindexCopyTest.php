@@ -39,7 +39,7 @@ function cacti_sizeof($value) {
 function set_config_option($name, $value) {
 }
 
-function run_reindex(int $poller_id) : array {
+function run_reindex(int $poller_id, int $device_poller_id = 2) : array {
 	$GLOBALS['reindex_calls'] = array();
 
 	\cacti_fixture_source_block(
@@ -48,7 +48,7 @@ function run_reindex(int $poller_id) : array {
 		'/^\$i = 1;\n(.*?^\tset_config_option\(\'reindex_last_run_time\', time\(\)\);\n\})/ms',
 		array(
 			'config'          => array('poller_id' => $poller_id),
-			'data_queries'    => array(array('host_id' => 82, 'snmp_query_id' => 16, 'description' => 'collector device')),
+			'data_queries'    => array(array('host_id' => 82, 'snmp_query_id' => 16, 'description' => 'collector device', 'poller_id' => $device_poller_id)),
 			'debug'           => true,
 			'force'           => false,
 			'total_start'     => microtime(true),
@@ -69,4 +69,11 @@ test('a remote collector copies the reindex results to its own database', functi
 
 test('the main poller has no copy to refresh', function () {
 	expect(run_reindex(1))->toBe(array(array('query', 82, 16)));
+});
+
+test('a remote collector does not copy the reindex results of another collector\'s device', function () {
+	expect(run_reindex(2, 3))->toBe(array(array('query', 82, 16)));
+
+	expect(file_get_contents(dirname(__DIR__, 4) . '/cli/poller_reindex_hosts.php'))
+		->toContain('SELECT description, hostname, host_id, snmp_query_id, host.poller_id');
 });
