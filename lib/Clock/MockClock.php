@@ -71,9 +71,10 @@ final class MockClock implements ClockInterface {
 
 	/**
 	 * Move the clock by a relative or absolute date string, such as "+1 hour"
-	 * or "2026-01-01 00:00".
+	 * or "2026-01-01 00:00". The string is read as new DatePoint() reads it,
+	 * from the clock's time and zone; a zone or offset in it is kept.
 	 *
-	 * @param string $modifier Anything DateTimeImmutable::modify() accepts.
+	 * @param string $modifier A relative or absolute date string.
 	 *
 	 * @throws InvalidArgumentException When PHP cannot read the modifier.
 	 *
@@ -81,7 +82,7 @@ final class MockClock implements ClockInterface {
 	 */
 	public function modify(string $modifier) : void {
 		try {
-			$this->now = $this->now->modify($modifier);
+			$this->now = new DatePoint($modifier, null, $this->now);
 		} catch (\DateMalformedStringException $error) {
 			throw new InvalidArgumentException(sprintf('Invalid modifier: "%s". Could not modify the mock clock.', $modifier), 0, $error);
 		}

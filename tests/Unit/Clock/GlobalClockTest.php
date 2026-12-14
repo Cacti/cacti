@@ -111,6 +111,15 @@ describe('the global clock', function () {
 			->toThrow(InvalidArgumentException::class, 'A Clock that reads the global clock cannot become the global clock.')
 			->and(Clock::get())->toBe($before);
 
+		expect(fn () => Clock::set(new Clock(new Clock())))
+			->toThrow(InvalidArgumentException::class, 'A Clock that reads the global clock cannot become the global clock.')
+			->and(fn () => Clock::set(new Clock(new Clock(new Clock()))))->toThrow(InvalidArgumentException::class)
+			->and(Clock::get())->toBe($before);
+
+		Clock::set(new Clock(new Clock(new MockClock('2026-01-01'))));
+
+		expect(Clock::get()->now()->format('Y-m-d'))->toBe('2026-01-01');
+
 		Clock::set(new Clock(new MockClock('2026-01-01')));
 
 		expect(Clock::get()->now()->format('Y-m-d'))->toBe('2026-01-01');

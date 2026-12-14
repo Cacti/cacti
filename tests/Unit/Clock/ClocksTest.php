@@ -220,6 +220,11 @@ describe('MonotonicClock', function () {
 });
 
 describe('MockClock', function () {
+	it('starts a date without a time at midnight, on every run', function () {
+		expect((new MockClock('2026-01-01'))->now()->format('Y-m-d H:i:s.u e'))->toBe('2026-01-01 00:00:00.000000 UTC')
+			->and((new MockClock('2026-01-01', 'Asia/Tokyo'))->now()->format('Y-m-d H:i:s.u e'))->toBe('2026-01-01 00:00:00.000000 Asia/Tokyo');
+	});
+
 	it('stands still at the time it was given', function () {
 		$clock = new MockClock('2026-03-01 12:00:00.250000');
 
@@ -306,6 +311,11 @@ describe('MockClock', function () {
 		$clock->modify('2027-06-15 08:00');
 
 		expect($clock->now()->format('Y-m-d H:i:s'))->toBe('2027-06-15 08:00:00');
+
+		$clock->modify('2027-06-15 10:00 +05:00');
+
+		expect($clock->now()->format('Y-m-d H:i:s P'))->toBe('2027-06-15 10:00:00 +05:00')
+			->and($clock->now()->getTimestamp())->toBe(1_813_035_600);
 	});
 
 	it('refuses a modifier PHP cannot read and does not move', function () {

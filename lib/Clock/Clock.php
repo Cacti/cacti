@@ -56,13 +56,16 @@ final class Clock implements ClockInterface {
 	 *
 	 * @param PsrClockInterface $clock The new global clock.
 	 *
-	 * @throws InvalidArgumentException When given a Clock that reads the global clock, which would read itself.
+	 * @throws InvalidArgumentException When given a Clock that reads the global clock, directly or through other Clocks.
 	 *
 	 * @return void
 	 */
 	public static function set(PsrClockInterface $clock) : void {
-		if ($clock instanceof self && $clock->clock === null) {
-			throw new InvalidArgumentException('A Clock that reads the global clock cannot become the global clock.');
+		// Follow nested Clocks: one at any depth that reads the global clock would read itself.
+		for ($link = $clock; $link instanceof self; $link = $link->clock) {
+			if ($link->clock === null) {
+				throw new InvalidArgumentException('A Clock that reads the global clock cannot become the global clock.');
+			}
 		}
 
 		self::$globalClock = $clock instanceof ClockInterface ? $clock : new self($clock);

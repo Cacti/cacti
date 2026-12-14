@@ -66,6 +66,43 @@ describe('DatePoint construction', function () {
 		expect(fn () => new DatePoint('not a date at all'))->toThrow(DateMalformedStringException::class);
 	});
 
+	it('reads dates and times as the native constructor does, whatever the current time', function (string $datetime, string $expected) {
+		$this->mockTime(new DateTimeImmutable('2030-06-15 13:14:15.123456', new DateTimeZone('UTC')));
+
+		expect((new DatePoint($datetime))->format('Y-m-d H:i:s.u e'))->toBe($expected);
+	})->with([
+		'date only'          => ['2026-01-01', '2026-01-01 00:00:00.000000 UTC'],
+		'date with zone'     => ['2026-01-01 Europe/Paris', '2026-01-01 00:00:00.000000 Europe/Paris'],
+		'date with offset'   => ['2026-01-01 10:00 +05:00', '2026-01-01 10:00:00.000000 +05:00'],
+		'date and fraction'  => ['2026-01-01 10:00:00.5', '2026-01-01 10:00:00.500000 UTC'],
+		'month and day'      => ['March 3', '2030-03-03 00:00:00.000000 UTC'],
+		'time only'          => ['10:00', '2030-06-15 10:00:00.000000 UTC'],
+		'time with fraction' => ['10:00:00.25', '2030-06-15 10:00:00.250000 UTC'],
+		'weekday'            => ['monday', '2030-06-17 00:00:00.000000 UTC'],
+		'month only'         => ['January', '2030-01-15 00:00:00.000000 UTC'],
+		'day of month'       => ['last day of february', '2030-02-28 00:00:00.000000 UTC'],
+		'month and year'     => ['January 2026', '2026-01-01 00:00:00.000000 UTC'],
+		'read as a time'     => ['2026', '2030-06-15 20:26:00.000000 UTC'],
+		'time and date'      => ['tomorrow 10:00', '2030-06-16 10:00:00.000000 UTC'],
+		'relative'           => ['+1 hour', '2030-06-15 14:14:15.123456 UTC'],
+	]);
+
+	it('keeps the instant in the hour a daylight-saving change repeats', function () {
+		$zone   = new DateTimeZone('America/New_York');
+		$first  = (new DateTimeImmutable('@1793511000'))->setTimezone($zone);
+		$second = (new DateTimeImmutable('@1793514600'))->setTimezone($zone);
+
+		$this->mockTime($first);
+		$early = new DatePoint();
+
+		$this->mockTime($second);
+		$late = new DatePoint();
+
+		expect($early->format('H:i T U e'))->toBe('01:30 EDT 1793511000 America/New_York')
+			->and($late->format('H:i U P'))->toBe('01:30 1793514600 -05:00')
+			->and((new DatePoint('+1 minute'))->getTimestamp())->toBe(1_793_514_660);
+	});
+
 	it('advances with the mocked clock', function () {
 		$clock = $this->mockTime('2026-01-01 00:00:00');
 
@@ -104,13 +141,33 @@ describe('DatePoint helpers', function () {
 		expect($point)->toBeInstanceOf(DatePoint::class)
 			->and($point->format('Y-m-d H:i:s.u P'))->toBe($expected);
 	})->with([
-		'epoch'       => [0, '1970-01-01 00:00:00.000000 +00:00'],
-		'integer'     => [1_767_225_600, '2026-01-01 00:00:00.000000 +00:00'],
-		'fraction'    => [1_767_225_600.25, '2026-01-01 00:00:00.250000 +00:00'],
-		'micro'       => [1.000001, '1970-01-01 00:00:01.000001 +00:00'],
-		'rounded'     => [1.0000004, '1970-01-01 00:00:01.000000 +00:00'],
-		'negative'    => [-1.5, '1969-12-31 23:59:58.500000 +00:00'],
+		'epoch'         => [0, '1970-01-01 00:00:00.000000 +00:00'],
+		'integer'       => [1_767_225_600, '2026-01-01 00:00:00.000000 +00:00'],
+		'fraction'      => [1_767_225_600.25, '2026-01-01 00:00:00.250000 +00:00'],
+		'micro'         => [1.000001, '1970-01-01 00:00:01.000001 +00:00'],
+		'rounded'       => [1.0000004, '1970-01-01 00:00:01.000000 +00:00'],
+		'negative'      => [-1.5, '1969-12-31 23:59:58.500000 +00:00'],
+		'fraction high' => [1.999999, '1970-01-01 00:00:01.999999 +00:00'],
+		'large float'   => [9.3e12, '296675-04-08 21:20:00.000000 +00:00'],
+		'largest int'   => [PHP_INT_MAX, '292277026596-12-04 15:30:07.000000 +00:00'],
+		'least int'     => [PHP_INT_MIN, '-292277022657-01-27 08:29:52.000000 +00:00'],
 	]);
+
+	it('refuses a timestamp that is not finite or does not fit in an integer', function (float $timestamp, string $given) {
+		expect(fn () => DatePoint::createFromTimestamp($timestamp))
+			->toThrow(DateRangeError::class, sprintf('DatePoint::createFromTimestamp(): Argument #1 ($timestamp) must be a finite number between %d and %d.999999, %s given', PHP_INT_MIN, PHP_INT_MAX, $given));
+	})->with([
+		'not a number'  => [NAN, 'NAN'],
+		'infinite'      => [INF, 'INF'],
+		'minus infinte' => [-INF, '-INF'],
+		'too large'     => [9.3e18, '9.3E+18'],
+		'just too large'=> [(float) PHP_INT_MAX, '9.2233720368548E+18'],
+		'too small'     => [-9.3e18, '-9.3E+18'],
+	]);
+
+	it('accepts the least float timestamp an integer holds', function () {
+		expect(DatePoint::createFromTimestamp((float) PHP_INT_MIN)->getTimestamp())->toBe(PHP_INT_MIN);
+	});
 
 	it('modifies to a DatePoint and throws for a modifier PHP cannot read', function () {
 		$point = DatePoint::createFromTimestamp(0)->modify('+2 days');

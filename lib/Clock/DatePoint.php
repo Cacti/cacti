@@ -43,13 +43,40 @@ final class DatePoint extends DateTimeImmutable {
 
 		if ($datetime !== 'now') {
 			// Parse once on its own to learn the zone the string names, if any.
-			$timezone = (new DateTimeImmutable($datetime, $timezone ?? $now->getTimezone()))->getTimezone();
-			$now      = $now->setTimezone($timezone)->modify($datetime);
+			$native   = new DateTimeImmutable($datetime, $timezone ?? $now->getTimezone());
+			$timezone = $native->getTimezone();
+			$parsed   = date_parse($datetime);
+
+			if ($parsed['year'] !== false) {
+				// A string with a year is a full date (PHP fills in a missing
+				// month and day), which does not depend on the current time.
+				$now = $native;
+			} else {
+				$now = $now->setTimezone($timezone);
+
+				if ($parsed['hour'] === false && ($parsed['month'] !== false || $parsed['day'] !== false)) {
+					// The constructor starts a date without a time at midnight; modify() would keep the time.
+					$datetime = 'midnight ' . $datetime;
+				} elseif ($parsed['fraction'] === false && $parsed['hour'] !== false) {
+					// A time PHP reads without a fraction, such as "2026" (20:26),
+					// has no microseconds in the constructor; modify() keeps them.
+					$now = $now->setTimestamp($now->getTimestamp());
+				}
+
+				$now = $now->modify($datetime);
+			}
 		} elseif ($timezone !== null) {
 			$now = $now->setTimezone($timezone);
 		}
 
-		parent::__construct($now->format('Y-m-d H:i:s.u'), $now->getTimezone());
+		$this->__unserialize((array) $now);
+
+		// That copy goes through the local time, which names two instants in
+		// the hour a daylight-saving change repeats, and PHP takes the first.
+		// For the second, keep the instant and report the zone as its offset.
+		if ($this != $now) {
+			parent::__construct($now->format('Y-m-d H:i:s.uP'));
+		}
 	}
 
 	/**
@@ -75,14 +102,31 @@ final class DatePoint extends DateTimeImmutable {
 	}
 
 	/**
-	 * The same as DateTimeImmutable::createFromTimestamp(), which PHP adds in 8.4.
+	 * Like DateTimeImmutable::createFromTimestamp(), which PHP adds in 8.4,
+	 * with the same range check.
 	 *
 	 * @param float|int $timestamp Unix time in seconds, with microseconds when a float.
+	 *
+	 * @throws DateRangeError When a float timestamp is not finite or its seconds do not fit in an integer.
 	 *
 	 * @return static The instant, in UTC.
 	 */
 	public static function createFromTimestamp(int|float $timestamp) : static {
-		return static::createFromInterface(Time::fromMicroseconds((int) round($timestamp * 1_000_000), new DateTimeZone('+00:00')));
+		if (is_int($timestamp)) {
+			return static::createFromInterface(new DateTimeImmutable('@' . $timestamp));
+		}
+
+		// The remainder is added back below, so any whole-second split gives the same instant.
+		$seconds = floor($timestamp); // @pest-mutate-ignore: FloorToRound,FloorToCiel
+
+		// (float) PHP_INT_MAX rounds up to 2^63, which no integer holds.
+		if (!is_finite($seconds) || $seconds < PHP_INT_MIN || $seconds >= PHP_INT_MAX) {
+			throw new DateRangeError(sprintf('DatePoint::createFromTimestamp(): Argument #1 ($timestamp) must be a finite number between %d and %d.999999, %s given', PHP_INT_MIN, PHP_INT_MAX, $timestamp));
+		}
+
+		$date = new DateTimeImmutable('@' . (int) $seconds);
+
+		return static::createFromInterface($date->modify(sprintf('%+d usec', round(($timestamp - $seconds) * 1_000_000))));
 	}
 
 	/**
