@@ -264,8 +264,10 @@ function audit_process_page_data(string $page, mixed $drop_action, array $select
  * Determines whether a field name looks like it holds a credential/secret
  * (password, token, API key, community string, etc.), based on a
  * case-insensitive keyword match. A Cacti custom data input value, posted
- * as value_<field id>, is judged by its data input field's name instead,
- * since the posted name says nothing about it.  One posted as
+ * as value_<field id>, or by New Graphs as
+ * c_<query>_<graph template>_<data template>_<field id>, is judged by its
+ * data input field's name instead, since the posted name says nothing about
+ * it.  One posted as
  * value_<data name>, as a Data Template does, is judged by the field of that
  * data name, and is redacted when that field is not known. Called from
  * audit_redact_sensitive_data() to decide which fields to redact before
@@ -281,7 +283,7 @@ function audit_process_page_data(string $page, mixed $drop_action, array $select
 function audit_is_sensitive_key(mixed $key, array $named = []): int|false {
 	$key = (string) $key;
 
-	if (preg_match('/^value_([0-9]+)$/', $key, $matches)) {
+	if (preg_match(audit_input_field_key_pattern(), $key, $matches)) {
 		return audit_is_sensitive_input_field((int) $matches[1]) ? 1 : 0;
 	}
 
@@ -445,7 +447,18 @@ function audit_redact_sensitive_data(mixed $data, bool $resolved = false, array 
 }
 
 /**
- * The data input field ids of every value_<id> key anywhere in a tree.
+ * The keys a form posts a custom data value under, naming the data input
+ * field by id: value_<field id> on the Data Source and Device forms, and
+ * c_<query>_<graph template>_<data template>_<field id> on New Graphs.
+ *
+ * @return string The pattern, which captures the field id.
+ */
+function audit_input_field_key_pattern(): string {
+	return '/^(?:value_|c_[0-9]+_[0-9]+_[0-9]+_)([0-9]+)$/';
+}
+
+/**
+ * The data input field ids of every custom data key anywhere in a tree.
  *
  * @param array $data The submitted data.
  *
@@ -455,7 +468,7 @@ function audit_input_field_ids(array $data): array {
 	$ids = [];
 
 	foreach ($data as $key => $value) {
-		if (preg_match('/^value_([0-9]+)$/', (string) $key, $matches)) {
+		if (preg_match(audit_input_field_key_pattern(), (string) $key, $matches)) {
 			$ids[] = (int) $matches[1];
 		}
 
@@ -630,6 +643,8 @@ function audit_redact_cli_arguments(array $arguments): array {
 	$redact_next = false;
 	$secrets     = audit_cli_secret_options()[basename((string) ($arguments[0] ?? ''))] ?? [];
 
+	$input_fields_next = false;
+
 	foreach ($arguments as $argument) {
 		if ($redact_next) {
 			$redacted[]  = '[REDACTED]';
@@ -638,7 +653,26 @@ function audit_redact_cli_arguments(array $arguments): array {
 			continue;
 		}
 
+		if ($input_fields_next) {
+			$redacted[]        = audit_redact_input_fields_option((string) $argument);
+			$input_fields_next = false;
+
+			continue;
+		}
+
 		$option = explode('=', (string) $argument, 2);
+
+		// add_graphs.php takes custom data as --input-fields='[data template:]data name=value ...'
+		if ($option[0] === '--input-fields') {
+			if (isset($option[1])) {
+				$redacted[] = '--input-fields=' . audit_redact_input_fields_option($option[1]);
+			} else {
+				$redacted[]        = $argument;
+				$input_fields_next = true;
+			}
+
+			continue;
+		}
 
 		if (in_array($option[0], $secrets, true)) {
 			if (isset($option[1])) {
@@ -676,6 +710,73 @@ function audit_redact_cli_arguments(array $arguments): array {
 	}
 
 	return $redacted;
+}
+
+/**
+ * Redacts the values of add_graphs.php's --input-fields that are custom data
+ * a data input field holds a secret in.  Each value is named by its field's
+ * data name, which is looked up once for them all; a name no field has, or
+ * one of a sensitive field, keeps no value.
+ *
+ * @param string $value The space separated '[data template:]data name=value' pairs.
+ *
+ * @return string The pairs, with sensitive values redacted.
+ */
+function audit_redact_input_fields_option(string $value): string {
+	$pairs = explode(' ', $value);
+	$names = [];
+
+	foreach ($pairs as $pair) {
+		$key     = explode('=', $pair, 2)[0];
+		$names[] = str_contains($key, ':') ? substr($key, strpos($key, ':') + 1) : $key;
+	}
+
+	$sensitive = audit_data_names_sensitivity($names);
+
+	foreach ($pairs as $index => $pair) {
+		if (!str_contains($pair, '=')) {
+			continue;
+		}
+
+		if ($sensitive[$names[$index]] ?? true) {
+			$pairs[$index] = explode('=', $pair, 2)[0] . '=[REDACTED]';
+		}
+	}
+
+	return implode(' ', $pairs);
+}
+
+/**
+ * Whether the data input fields of each data name, in any data input method,
+ * hold a secret, in one query for at most 1000 names.  A name no field has is
+ * left out, so its value is redacted.
+ *
+ * @param list<string> $names The data names.
+ *
+ * @return array<string,bool> Sensitivity keyed by data name.
+ */
+function audit_data_names_sensitivity(array $names): array {
+	$names     = array_slice(array_values(array_unique($names)), 0, 1000);
+	$sensitive = [];
+
+	if ($names === []) {
+		return $sensitive;
+	}
+
+	$rows = db_fetch_assoc_prepared('SELECT name, data_name
+		FROM data_input_fields
+		WHERE data_name IN (' . implode(', ', array_fill(0, count($names), '?')) . ')',
+		$names);
+
+	foreach (is_array($rows) ? $rows : [] as $row) {
+		$name = (string) $row['data_name'];
+
+		$sensitive[$name] = ($sensitive[$name] ?? false)
+			|| audit_is_sensitive_name($name) !== 0
+			|| audit_is_sensitive_name((string) ($row['name'] ?? '')) !== 0;
+	}
+
+	return $sensitive;
 }
 
 /**

@@ -806,3 +806,34 @@ it('redacts every value posted by data name when no data input method names its 
 		->and(audit_is_sensitive_key('value_host'))->toBe(1)
 		->and(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'data_input_fields')))->toBe([]);
 });
+
+it('judges custom data New Graphs posts by the data input field its key ends with', function () {
+	audit_test_reset_db_mocks();
+	audit_test_mock_db('db_fetch_assoc_prepared', 'WHERE id IN', [
+		['id' => 7, 'name' => 'Password', 'data_name' => 'arg1'],
+		['id' => 8, 'name' => 'Hostname', 'data_name' => 'host'],
+	]);
+
+	expect(audit_redact_sensitive_data(['c_1_2_3_7' => 'hunter2', 'c_1_2_3_8' => 'router1', 'c_1_2_3_9' => 'unread']))
+		->toBe(['c_1_2_3_7' => '[REDACTED]', 'c_1_2_3_8' => 'router1', 'c_1_2_3_9' => '[REDACTED]']);
+});
+
+it('redacts the secret custom data add_graphs.php takes in --input-fields', function () {
+	audit_test_reset_db_mocks();
+	audit_test_mock_db('db_fetch_assoc_prepared', 'WHERE data_name IN', [
+		['name' => 'Password', 'data_name' => 'arg1'],
+		['name' => 'Hostname', 'data_name' => 'host'],
+	]);
+
+	expect(audit_redact_cli_arguments(['/cacti/cli/add_graphs.php', '--graph-type=cg', '--input-fields=5:arg1=hunter2 host=router1 unknown=x']))
+		->toBe(['/cacti/cli/add_graphs.php', '--graph-type=cg', '--input-fields=5:arg1=[REDACTED] host=router1 unknown=[REDACTED]'])
+		->and(audit_redact_cli_arguments(['/cacti/cli/add_graphs.php', '--input-fields', 'arg1=hunter2']))
+		->toBe(['/cacti/cli/add_graphs.php', '--input-fields', 'arg1=[REDACTED]'])
+		// One lookup per option, whatever the number of fields
+		->and(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'WHERE data_name IN')))->toHaveCount(2);
+
+	audit_test_reset_db_mocks();
+
+	expect(audit_data_names_sensitivity([]))->toBe([])
+		->and($GLOBALS['__test_db_calls'])->toBe([]);
+});
