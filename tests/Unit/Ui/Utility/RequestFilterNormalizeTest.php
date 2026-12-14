@@ -61,3 +61,17 @@ test('a regular expression filter may contain a quote or a slash, an invalid one
 		'invalid' => false,
 	]);
 });
+
+test('an array value for a scalar filter is refused instead of reaching the filter', function () {
+	expect($GLOBALS['request_filter_normalize']['arrays'])->toBe([
+		'store_regex'    => 'refused rfilter ["x"]',
+		'store_list'     => 'refused graph_template_id ["1"]',
+		'store_callback' => 'refused sort_direction ["DESC"]',
+		'store_numeric'  => ['1', '2'],
+		'store_scalar'   => 'DESC',
+		'get_int'        => 'refused id ["1"]',
+		'get_list'       => 'refused graph_template_id ["1"]',
+		'get_required'   => [1, 2],
+		'get_scalar'     => 7,
+	]);
+});
