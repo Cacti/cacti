@@ -544,7 +544,7 @@ function item() {
 				<a class='linkEditMain' href='<?php print html_escape('graph_templates_inputs.php?action=input_edit&id=' . $item['id'] . '&graph_template_id=' . get_filter_request_var('id'));?>'><?php print html_escape($item['name']);?></a>
 			</td>
 			<td class='right'>
-				<a class='deleteMarker fa fa-times' title='<?php print __esc('Delete');?>' href='#' data-id='<?php print (int) $item['id'];?>'></a>
+				<a class='deleteMarker deleteInputMarker fa fa-times' title='<?php print __esc('Delete');?>' href='#' data-id='<?php print (int) $item['id'];?>'></a>
 			</td>
 		</tr>
 		<?php
@@ -556,7 +556,7 @@ function item() {
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	$(function() {
-		$('.deleteMarker').on('click', function(event) {
+		$('.deleteInputMarker').on('click', function(event) {
 			event.preventDefault();
 
 			loadPageUsingPost('graph_templates_inputs.php', {
