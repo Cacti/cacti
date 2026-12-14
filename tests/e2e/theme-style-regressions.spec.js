@@ -695,13 +695,14 @@ for (const name of ['classic', ...maintainedThemes, 'midwinter light', 'midwinte
     });
 }
 
-for (const theme of ['deepness', 'emerald']) {
+// Emerald leaves room for the absolutely positioned sort arrow, so right-aligned titles do not run into it.
+for (const [theme, padding] of [['deepness', '8px'], ['emerald', '14px']]) {
     test(`${theme} sortable table headers pad their label once`, async ({ page }) => {
         await stylesheet(page, `${theme}/main.css`);
         await page.locator('body').evaluate(body => body.insertAdjacentHTML('beforeend',
             '<table class="cactiTable"><thead><tr class="tableHeader"><th class="sortable left">' +
             '<div class="sortinfo"><div class="textSubHeaderDark">User ID<i class="fa fa-sort"></i></div></div></th></tr></thead></table>'));
-        expect(await style(page, '.sortinfo', 'paddingRight')).toBe('8px');
+        expect(await style(page, '.sortinfo', 'paddingRight')).toBe(padding);
         expect(await style(page, '.sortinfo .textSubHeaderDark', 'paddingRight')).toBe('0px');
     });
 }
