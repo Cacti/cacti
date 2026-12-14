@@ -10,7 +10,11 @@ namespace CactiSpikekillPurgeFixture;
 
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
-foreach (['get_used_rrdfiles', 'is_spike_seed', 'is_spike_backup', 'purge_spike_backups'] as $function) {
+foreach (['cacti_path_is_within', 'data_source_path_within_rra'] as $function) {
+	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', $function, __NAMESPACE__);
+}
+
+foreach (['get_used_rrdfiles', 'spike_folder_holds_rrdfiles', 'is_spike_seed', 'is_spike_backup', 'purge_spike_backups'] as $function) {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/poller_spikekill.php', $function, __NAMESPACE__);
 }
 
@@ -20,7 +24,7 @@ function read_config_option(string $name) : string {
 
 // The real query returns an empty path first, and false when it fails.
 function db_fetch_assoc(string $sql) : array|false {
-	$GLOBALS['spike_purge_queries']++;
+	$GLOBALS['spike_purge_queries'][] = $sql;
 
 	return $GLOBALS['spike_purge_paths'];
 }
@@ -44,11 +48,19 @@ function spike_purge(string $folder, array $files, array|false $paths) : array {
 	file_put_contents($folder . '/new.backup.0123456789abcdef.rrd', '');
 
 	$GLOBALS['spike_purge_folder']  = $folder;
-	$GLOBALS['spike_purge_queries'] = 0;
-	$GLOBALS['spike_purge_paths']   = $paths === false ? false : array_map(static fn (string $path) : array => ['path' => $path], array_merge([''], $paths));
+	$GLOBALS['spike_purge_queries'] = [];
+	$GLOBALS['spike_purge_paths']   = $paths;
+
+	if ($paths !== false) {
+		$GLOBALS['spike_purge_paths'] = [['path' => '', 'local_data_id' => 0]];
+
+		foreach ($paths as $id => $path) {
+			$GLOBALS['spike_purge_paths'][] = ['path' => $path, 'local_data_id' => $id + 1];
+		}
+	}
 
 	$purged = purge_spike_backups();
-	$left   = array_values(array_diff(scandir($folder), ['.', '..', 'new.backup.0123456789abcdef.rrd']));
+	$left   = array_values(array_filter(scandir($folder), static fn (string $file) : bool => is_file($folder . '/' . $file) && $file !== 'new.backup.0123456789abcdef.rrd'));
 
 	expect(is_file($folder . '/new.backup.0123456789abcdef.rrd'))->toBeTrue()
 		->and($purged)->toBe(count($files) - count($left));
@@ -61,6 +73,8 @@ beforeEach(function () : void {
 
 	$GLOBALS['config']['rra_path']  = $this->base . '/rra';
 	$GLOBALS['config']['base_path'] = $this->base;
+
+	mkdir($this->base . '/rra', 0700, true);
 });
 
 afterEach(function () : void {
@@ -106,7 +120,7 @@ test('the purge keeps the RRDfiles of data sources when the folder is their own'
 });
 
 test('the purge keeps the RRDfile of a data source however its path and name are written', function (string $file, string $path) : void {
-	$left = spike_purge($this->base . '/rra', [$file => '<!DOCTYPE rrd', 'router_5.rrd.0123456789abcdef' => ''], [str_replace('BASE', $this->base, $path)]);
+	$left = spike_purge($this->base . '/rra', [$file => '<!DOCTYPE rrd', 'router_5.rrd.0123456789abcdef' => ''], [str_replace('BASE', $this->base, $path), '<path_rra>/router_5.rrd']);
 
 	expect($left)->toBe([$file]);
 })->with([
@@ -124,6 +138,7 @@ test('the purge keeps the RRDfile of a data source however its path and name are
 ]);
 
 test('the purge keeps the RRDfile of a data source when a link leads to the folder', function () : void {
+	rmdir($this->base . '/rra');
 	mkdir($this->base . '/disk', 0700, true);
 	symlink($this->base . '/disk', $this->base . '/rra');
 
@@ -148,9 +163,53 @@ test('the purge reads the paths of the data sources once', function () : void {
 	}
 
 	expect(spike_purge($this->base . '/spikekill', $files, $paths))->toBe([])
-		->and($GLOBALS['spike_purge_queries'])->toBe(1);
+		->and($GLOBALS['spike_purge_queries'])->toHaveCount(1)
+		// the two tables can have different collations, which a plain UNION refuses
+		->and($GLOBALS['spike_purge_queries'][0])->toContain('CAST(data_source_path AS BINARY)', 'CAST(rrd_path AS BINARY)');
 });
 
 test('the purge removes nothing when the data sources cannot be read', function () : void {
 	expect(spike_purge($this->base . '/spikekill', ['r_1.backup.0123456789abcdef.rrd' => '', 'r_1.rrd' => ''], false))->toBe(['r_1.backup.0123456789abcdef.rrd', 'r_1.rrd']);
+});
+
+test('the purge keeps every plain RRDfile when the folder and the RRA folder share files', function (string $folder, string $path) : void {
+	expect(spike_purge($this->base . $folder, ['host_ds_12.rrd' => ''], [11 => str_replace('BASE', $this->base, $path)]))->toBe(['host_ds_12.rrd']);
+})->with([
+	'the RRA folder'         => ['/rra'],
+	'a folder inside it'     => ['/rra/spikekill'],
+	'a folder that holds it' => [''],
+])->with([
+	'a path outside the RRA folder' => ['/elsewhere/host_ds_12.rrd'],
+	'a relative path with a folder' => ['sub/host_ds_12.rrd'],
+	'a path that climbs out'        => ['<path_rra>/../old/host_ds_12.rrd'],
+	'the path of another folder'    => ['<path_rra>/sub/host_ds_12.rrd'],
+]);
+
+test('the purge keeps a file that can be the generated RRDfile of a data source', function (string $file, string $path) : void {
+	mkdir($this->base . '/spikekill', 0700, true);
+	symlink($this->base . '/spikekill', $this->base . '/rra/7');
+
+	// the second data source gives the file a name that a first copy could have
+	expect(spike_purge($this->base . '/spikekill', [$file => ''], [11 => $path, 12 => '<path_rra>/8/' . $file]))->toBe([$file]);
+})->with([
+	'a path outside the RRA folder'  => ['host_ds_12.rrd', '/elsewhere/old.rrd'],
+	'a relative path with a folder'  => ['host_ds_12.rrd', 'sub/old.rrd'],
+	'no path'                        => ['host_ds_12.rrd', ''],
+	'a name that is only the number' => ['12.rrd', '/elsewhere/old.rrd'],
+]);
+
+test('the purge compares the name of a first copy with its case', function () : void {
+	expect(spike_purge($this->base . '/spikekill', ['Router_5.rrd' => '', 'router_6.rrd' => ''], ['<path_rra>/router_5.rrd', '<path_rra>/router_6.rrd']))->toBe(['Router_5.rrd']);
+});
+
+test('the purge keeps a named copy in the RRA folder when no data source has the file it was made from', function () : void {
+	$files = ['gone_7.backup.0123456789abcdef.rrd' => '', 'gone_7.rrd.0123456789abcdef' => '', 'r_1.backup.0123456789abcdef.rrd' => ''];
+
+	expect(spike_purge($this->base . '/rra', $files, ['<path_rra>/r_1.rrd']))->toBe(['gone_7.backup.0123456789abcdef.rrd', 'gone_7.rrd.0123456789abcdef']);
+});
+
+test('the purge keeps plain RRDfiles when the RRA folder is missing', function () : void {
+	rmdir($this->base . '/rra');
+
+	expect(spike_purge($this->base . '/spikekill', ['r_1.rrd' => '', 'r_1.backup.0123456789abcdef.rrd' => ''], ['<path_rra>/r_1.rrd']))->toBe(['r_1.rrd']);
 });
