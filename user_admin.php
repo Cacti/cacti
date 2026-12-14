@@ -661,6 +661,12 @@ function form_save() {
 			$_SESSION['sess_error_fields']['password'] = 'password';
 		}
 
+		/* re-enabling a disabled account starts a new inactivity period, or the
+		   inactive account policy disables it again on the next maintenance run */
+		if (!empty($save['id']) && $save['enabled'] == 'on' && ($original_user['enabled'] ?? '') != 'on') {
+			$save['lastlogin'] = time();
+		}
+
 		$save['email_address']        = form_input_validate(get_nfilter_request_var('email_address', ''), 'email_address', '', true, 3);
 
 		if ($save['email_address'] != '' && filter_var($save['email_address'], FILTER_VALIDATE_EMAIL) === false) {

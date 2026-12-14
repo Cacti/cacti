@@ -595,15 +595,7 @@ function secpass_check_expired () {
 			AND enabled = 'on'",
 			array($t));
 
-		$t = $t - (intval($e) * 86400);
-
-		db_execute_prepared("UPDATE user_auth
-			SET enabled = ''
-			WHERE realm = 0
-			AND enabled = 'on'
-			AND lastlogin < ?
-			AND id > 1",
-			array($t));
+		secpass_expire_inactive_accounts($e, $t);
 	}
 
 	$e = read_config_option('secpass_expirepass');

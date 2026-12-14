@@ -1668,7 +1668,7 @@ $settings = array(
 		),
 		'secpass_expireaccount' => array(
 			'friendly_name' => __('Expire Inactive Accounts'),
-			'description' => __('This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy.'),
+			'description' => __('This is maximum number of days a local account may go without signing in before it is disabled.  The Primary Admin, the Guest User, every user template account and the last enabled account with User Management rights are excluded from this policy.  An account that has never signed in starts its period at the next maintenance run.'),
 			'method' => 'drop_array',
 			'default' => '0',
 			'array' => array(
