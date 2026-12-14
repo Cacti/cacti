@@ -2260,6 +2260,35 @@ function replicate_out_filtered_table(mixed $db_conn, string $table, int $remote
 }
 
 /**
+ * The settings the main server pushes to a Remote Data Collector.  Paths,
+ * statistics, install state and the state each collector keeps for itself,
+ * such as the Audit Log's authentication ingestion cursors, stay behind.
+ *
+ * @return array<int,array<string,mixed>>
+ */
+function replicate_out_settings() : array {
+	$data = db_fetch_assoc('SELECT *
+		FROM settings
+		WHERE name NOT LIKE "%_lastrun%"
+		AND name NOT LIKE "path_%"
+		AND name NOT LIKE "%_path"
+		AND name NOT LIKE "stats%"
+		AND name != "rrdtool_version"
+		AND name NOT LIKE "poller_replicate%"
+		AND name NOT LIKE "install%"
+		AND name != "poller_enabled"
+		AND name NOT LIKE "md5dirsum%"
+		AND name NOT IN ("audit_auth_ingestion_last_alert", "audit_auth_log_last_state", "audit_brute_force_last_alert", "audit_last_check", "audit_syslog_health_state", "audit_user_log_activation_epoch", "audit_user_log_watermark_epoch")
+		UNION
+		SELECT *
+		FROM settings
+		WHERE name LIKE "path_spine%"
+		AND name="poller_type"');
+
+	return is_array($data) ? $data : [];
+}
+
+/**
  * replicate_out - this function sends table changes from the resource
  * cache to the remote database.  This happens as a result of a full
  * sync within Cacti.
@@ -2280,22 +2309,7 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 
 	// Start Push Replication
 	if ($class == 'all' || $class == 'settings') {
-		$data = db_fetch_assoc('SELECT *
-			FROM settings
-			WHERE name NOT LIKE "%_lastrun%"
-			AND name NOT LIKE "path_%"
-			AND name NOT LIKE "%_path"
-			AND name NOT LIKE "stats%"
-			AND name != "rrdtool_version"
-			AND name NOT LIKE "poller_replicate%"
-			AND name NOT LIKE "install%"
-			AND name != "poller_enabled"
-			AND name NOT LIKE "md5dirsum%"
-			UNION
-			SELECT *
-			FROM settings
-			WHERE name LIKE "path_spine%"
-			AND name="poller_type"');
+		$data = replicate_out_settings();
 		replicate_table_to_poller($rcnn_id, $data, 'settings');
 	}
 
