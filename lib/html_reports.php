@@ -1169,7 +1169,6 @@ function reports_item_edit() {
 			'friendly_name' => __('Device Template'),
 			'method' => 'drop_sql',
 			'default' => REPORTS_HOST_NONE,
-			'none_value' => __('None'),
 			'description' => __('Select a Device Template to use to filter for Devices or Graphs.'),
 			'value' => '|arg1:host_template_id|',
 			'on_change' => 'changeDeviceTemplate()',
