@@ -206,6 +206,10 @@ function check_auth_cookie() {
 				} else {
 					/* lockout check before logging or rotating the cookie */
 					if (auth_process_lockout_check($user_info['username'], $user_info['realm'])) {
+						db_execute_prepared('DELETE FROM user_auth_cache
+							WHERE user_id = ?',
+							array($user_info['id']));
+
 						return false;
 					}
 

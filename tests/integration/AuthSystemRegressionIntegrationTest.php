@@ -283,9 +283,16 @@ test('remember-me authorization rejects token host guest lockout and disabled-ca
 		'calls' => [['type' => 'check_auth_cookie', 'cookie' => '42,-1,valid-token']],
 	]);
 
-	foreach ([$wrongToken, $wrongHost, $guest, $locked, $disabled, $missingTable] as $results) {
+	foreach ([$wrongToken, $wrongHost, $guest, $disabled, $missingTable] as $results) {
 		expect($results[0]['return'])->toBeFalse()
 			->and($results[0]['executed'])->toBeEmpty()
 			->and($results[0]['cookie_calls'])->toBeEmpty();
 	}
+
+	/* the stored logins of a locked account end, so the cookie does not work again after an unlock */
+	expect($locked[0]['return'])->toBeFalse()
+		->and($locked[0]['cookie_calls'])->toBeEmpty()
+		->and($locked[0]['executed'])->toHaveCount(1)
+		->and($locked[0]['executed'][0]['sql'])->toContain('DELETE FROM user_auth_cache')
+		->and($locked[0]['executed'][0]['params'])->toBe([42]);
 });
