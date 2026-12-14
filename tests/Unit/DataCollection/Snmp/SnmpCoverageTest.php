@@ -17,6 +17,7 @@ define('CACTI_PATH_INCLUDE', dirname(__DIR__, 4) . '/include');
 define('CACTI_SERVER_OS', 'unix');
 define('SNMP_POLLER', 'SNMP');
 define('POLLER_VERBOSITY_HIGH', 4);
+define('POLLER_VERBOSITY_DEBUG', 5);
 
 $GLOBALS['snmp_coverage_config'] = [
 	'oid_increasing_check_disable' => 'off',
@@ -461,6 +462,72 @@ test('native and binary get operations cover success and failure results', funct
 		->and(cacti_snmp_get($host, 'public', $oid, 4, port: $port))->toBe('U')
 		->and(cacti_snmp_get_raw($host, 'public', $oid, 4, port: $port))->toBe('U')
 		->and(cacti_snmp_getnext($host, 'public', $oid, 4, port: $port))->toBe('U');
+});
+
+/**
+ * Poll one object through the native getter with the extension's answer queued.
+ *
+ * @param mixed  $result  What the extension returns.
+ * @param string $warning Warning the extension raises first.
+ *
+ * @return array{0: string, 1: array} The value and the entries logged during the poll.
+ */
+function snmp_coverage_native_get(mixed $result, string $warning = '') : array {
+	$GLOBALS['snmp_coverage_logs'] = [];
+
+	$value = cacti_snmp_get('192.0.2.1', 'public', '.1.3.6.1.2.1.4.24.3.0', 2, native_get: static function () use ($result, $warning) : mixed {
+		if ($warning !== '') {
+			trigger_error($warning, E_USER_WARNING);
+		}
+
+		return $result;
+	});
+
+	return [$value, $GLOBALS['snmp_coverage_logs']];
+}
+
+test('a device without the object reads U and is logged only at debug verbosity', function (string $warning) : void {
+	[$value, $logs] = snmp_coverage_native_get(false, $warning);
+
+	expect($value)->toBe('U')
+		->and($logs)->toHaveCount(1)
+		->and($logs[0][0])->toContain("Object not present, Device:'192.0.2.1', OID:'.1.3.6.1.2.1.4.24.3.0'")
+		->and($logs[0][3])->toBe(POLLER_VERBOSITY_DEBUG);
+})->with([
+	'no such object'   => ["snmp2_get(): Error in packet at 'iso.3.6.1.2.1.4.24.3.0': No Such Object available on this agent at this OID"],
+	'no such instance' => ['snmp2_get(): No Such Instance currently exists at this OID'],
+	'end of mib'       => ['snmp2_get(): No more variables left in this MIB View (It is past the end of the MIB tree)'],
+]);
+
+test('a native value is returned unchanged and a real failure is still logged as a warning', function () : void {
+	[$value, $logs] = snmp_coverage_native_get('42');
+
+	expect($value)->toBe('42')
+		->and($logs)->toBe([]);
+
+	foreach (['snmp2_get(): No response from 192.0.2.1:161', 'snmp2_get(): Authentication failure (incorrect password, community or key)', ''] as $warning) {
+		[$value, $logs] = snmp_coverage_native_get(false, $warning);
+
+		expect($value)->toBe('U')
+			->and($logs)->toHaveCount(1)
+			->and($logs[0][0])->toStartWith('WARNING: SNMP Error:')
+			->and($logs[0][3])->toBe(0);
+	}
+});
+
+test('the native getter warning handler is removed after each poll', function () : void {
+	snmp_coverage_native_get(false, 'snmp2_get(): No Such Object available on this agent at this OID');
+
+	$seen = [];
+	set_error_handler(static function (int $level, string $message) use (&$seen) : bool {
+		$seen[] = $message;
+
+		return true;
+	});
+	trigger_error('after', E_USER_WARNING);
+	restore_error_handler();
+
+	expect($seen)->toBe(['after']);
 });
 
 test('native and binary walks cover parsing, filtering, and diagnostics', function () : void {

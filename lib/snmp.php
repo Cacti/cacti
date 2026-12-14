@@ -309,7 +309,7 @@ function cacti_snmp_get(string $hostname, mixed $community, string $oid, mixed $
 	mixed $auth_proto = '', mixed $priv_pass = '', mixed $priv_proto = '', mixed $context = '',
 	mixed $port = 161, mixed $timeout_ms = 500, mixed $retries = 0, mixed $environ = 'SNMP',
 	mixed $engineid = '', int $value_output_format = SNMP_STRING_OUTPUT_GUESS, ?callable $native_get = null) : string {
-	global $snmp_error;
+	global $snmp_error, $banned_snmp_strings;
 
 	$max_oids   = 1;
 	$snmp_error = '';
@@ -328,6 +328,18 @@ function cacti_snmp_get(string $hostname, mixed $community, string $oid, mixed $
 
 		$timeout_us = (int) ($timeout_ms * 1000);
 		$snmp_value = 'U';
+		$warning    = '';
+
+		// keep the extension's warning: it is the only place a device that does not
+		// implement the object ("No Such Object", "No Such Instance", "No more variables")
+		// is told apart from a real failure
+		set_error_handler(static function (int $level, string $message) use (&$warning) : bool {
+			if ($warning === '') {
+				$warning = $message;
+			}
+
+			return true;
+		}, E_WARNING | E_USER_WARNING);
 
 		try {
 			if ($native_get !== null) {
@@ -348,10 +360,29 @@ function cacti_snmp_get(string $hostname, mixed $community, string $oid, mixed $
 			}
 		} catch (Throwable $ex) {
 			$snmp_error = $ex->getMessage();
+		} finally {
+			restore_error_handler();
 		}
 
 		if ($snmp_value === false) {
-			cacti_log("WARNING: SNMP Error:'$snmp_error', Device:'$hostname', OID:'$oid'", false, $environ);
+			$absent = false;
+
+			// a device that lacks the object is not a failure: report U quietly, the same
+			// way the binary method does through format_snmp_string()
+			foreach ($banned_snmp_strings as $item) {
+				if (str_contains($warning, $item)) {
+					$absent = true;
+
+					break;
+				}
+			}
+
+			if ($absent) {
+				cacti_log("SNMP: Object not present, Device:'$hostname', OID:'$oid'", false, $environ, POLLER_VERBOSITY_DEBUG);
+			} else {
+				cacti_log("WARNING: SNMP Error:'$snmp_error', Device:'$hostname', OID:'$oid'", false, $environ);
+			}
+
 			$snmp_value = 'U';
 		} else {
 			$snmp_value = format_snmp_string($snmp_value, false, $value_output_format);
