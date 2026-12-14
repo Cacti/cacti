@@ -17939,6 +17939,16 @@ msgstr "Mara ya mwisho Mkusanyaji Data huyu aliposawazishwa kikamilifu na tovuti
 msgid "No Data Collectors Found"
 msgstr "Hakuna Wakusanyaji Data Waliopatikana"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Hakuna Wakusanyaji Data Waliopatikana"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Ukaguzi wa RRD"

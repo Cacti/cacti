@@ -17953,6 +17953,16 @@ msgstr "Lần cuối cùng Bộ thu thập dữ liệu này được đồng b�
 msgid "No Data Collectors Found"
 msgstr "Không tìm thấy người thu thập dữ liệu"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Không tìm thấy người thu thập dữ liệu"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Kiểm tra RRD"

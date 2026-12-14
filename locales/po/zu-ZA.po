@@ -17939,6 +17939,16 @@ msgstr "Isikhathi sokugcina lapho lo Mqoqi Wedatha wavumelaniswa ngokugcwele nes
 msgid "No Data Collectors Found"
 msgstr "Abekho Abaqoqi Bedatha Abatholakele"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Abekho Abaqoqi Bedatha Abatholakele"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Ukuhlola i-RRD"
