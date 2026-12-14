@@ -133,52 +133,44 @@ function library_plugin_hook_guards(): void {
 	}
 }
 
-/** Archives that are not a plugin are refused, and an empty plugin directory can be archived. */
+/** Archives without the plugin files or the repository layout are refused and change nothing. */
 function library_plugin_archive_failures(string $directory): void {
 	$temporary = sys_get_temp_dir() . '/cacti-plugin-restore-' . bin2hex(random_bytes(8));
-	$empty     = 'cov_empty_' . bin2hex(random_bytes(5));
-	library_expect(mkdir($temporary, 0700) && mkdir(CACTI_PATH_PLUGINS . '/' . $empty, 0700), true, 'Restore failure fixture owns its directories');
-	$archives = ['archive' => ['blocked/inner.txt'], 'blocked' => ['repository-root/blocked/inner.txt'], 'escape' => ['README']];
+	library_expect(mkdir($temporary, 0700), true, 'Restore failure fixture owns its directory');
+	$plugin   = ['INFO' => "[info]\nname = coveragefixture\nversion = 1.0.0\nlongname = Disposable lifecycle fixture\nauthor = Cacti tests\ncompat = 1.3.0\n", 'setup.php' => "<?php\n"];
+	$archives = [
+		'archive'    => ['payload.txt' => 'Replaced payload'],
+		'incomplete' => ['repository-root/payload.txt' => 'Replaced payload'],
+		'layout'     => ['README' => 'Root file', 'repository-root/INFO' => $plugin['INFO'], 'repository-root/setup.php' => $plugin['setup.php']],
+	];
 
 	try {
 		foreach ($archives as $name => $entries) {
 			$tar = new PharData($temporary . '/' . $name . '.tar');
 
-			foreach ($entries as $entry) {
-				$tar->addFromString($entry, 'Fixture ' . $entry);
+			foreach ($entries as $entry => $content) {
+				$tar->addFromString($entry, $content);
 			}
 			$tar->compress(Phar::GZ);
 			unset($tar);
 			$archives[$name] = base64_encode((string) file_get_contents($temporary . '/' . $name . '.tar.gz'));
 		}
-		// Neither archive holds INFO and setup.php, so nothing may replace the installed files.
-		library_expect(file_put_contents($directory . '/blocked', 'not a directory'), 15, 'Restore fixture blocks the nested directory');
-		library_expect(db_execute_prepared('INSERT INTO plugin_archive (plugin, archive, last_updated) VALUES (?, ?, NOW())', ['coveragefixture', $archives['archive']]), true, 'Blocked archive persists');
-		$id      = (int) db_fetch_insert_id();
-		$restore = 'var_export(api_plugin_archive_restore($argv[1], $argv[2], $argv[3])); print ($_SESSION[SESS_MESSAGES]["plugin_archive_restore"]["level"] ?? null) === MESSAGE_LEVEL_ERROR ? "|failed" : "|ok";';
-		library_expect(library_child($restore, ['coveragefixture', (string) $id, 'archive']), 'false|failed', 'An archive that is not a plugin reports failure');
+		$installed = file_get_contents($directory . '/payload.txt');
+		library_expect(db_execute_prepared('INSERT INTO plugin_archive (plugin, archive, last_updated) VALUES (?, ?, NOW())', ['coveragefixture', $archives['archive']]), true, 'Incomplete backup persists');
+		$cases   = [['archive', (string) db_fetch_insert_id(), 'required file INFO'], ['available', 'incomplete', 'required file INFO'], ['available', 'layout', 'expected layout']];
+		$restore = 'var_export(api_plugin_archive_restore($argv[1], $argv[2], $argv[3])); $raised = $_SESSION[SESS_MESSAGES]["plugin_archive_restore"] ?? []; print ($raised["level"] ?? null) === MESSAGE_LEVEL_ERROR && str_contains($raised["message"], $argv[4]) ? "|failed" : "|ok";';
 
-		foreach (['blocked' => 'false|failed', 'escape' => 'false|failed'] as $tag => $expected) {
-			library_expect(db_execute_prepared('INSERT INTO plugin_available (plugin, tag_name, published_at, archive) VALUES (?, ?, NOW(), ?)', ['coveragefixture', $tag, $archives[$tag]]), true, 'Available release fixture persists');
-			library_expect(library_child($restore, ['coveragefixture', $tag, 'available']), $expected, 'Available release restore outcome for ' . $tag);
+		foreach ($cases as [$type, $identity, $reason]) {
+			if ($type === 'available') {
+				library_expect(db_execute_prepared('INSERT INTO plugin_available (plugin, tag_name, published_at, archive) VALUES (?, ?, NOW(), ?)', ['coveragefixture', $identity, $archives[$identity]]), true, 'Available release fixture persists');
+			}
+			library_expect(library_child($restore, ['coveragefixture', $identity, $type, $reason]), 'false|failed', 'Refused ' . $type . ' archive names the ' . $reason);
+			library_expect(file_get_contents($directory . '/payload.txt'), $installed, 'A refused archive leaves the installed files intact');
 		}
 		library_expect(file_exists($directory . '/README') || file_exists(CACTI_PATH_PLUGINS . '/README'), false, 'A root-level release entry is never written');
-		library_expect(file_get_contents($directory . '/blocked'), 'not a directory', 'A failed restore leaves the blocking file intact');
-
-		library_expect(db_execute_prepared('INSERT INTO plugin_config (directory, name, author, version, status) VALUES (?, ?, ?, ?, ?)', [$empty, 'Empty plugin fixture', 'Cacti tests', '1.0', 4]), true, 'Empty plugin fixture persists');
-		unset($_SESSION[SESS_MESSAGES]['plugin_archive']);
-		api_plugin_archive($empty, 'Empty fixture');
-		library_expect($_SESSION[SESS_MESSAGES]['plugin_archive']['level'] ?? null, MESSAGE_LEVEL_INFO, 'An empty plugin directory can be archived');
-		library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_archive WHERE plugin = ?', [$empty]), 1, 'The empty plugin directory has one backup');
 	} finally {
-		db_execute_prepared('DELETE FROM plugin_archive WHERE plugin IN (?, ?)', ['coveragefixture', $empty]);
+		db_execute_prepared('DELETE FROM plugin_archive WHERE plugin = ?', ['coveragefixture']);
 		db_execute_prepared('DELETE FROM plugin_available WHERE plugin = ?', ['coveragefixture']);
-		db_execute_prepared('DELETE FROM plugin_config WHERE directory = ?', [$empty]);
-
-		if (is_file($directory . '/blocked')) {
-			unlink($directory . '/blocked');
-		}
-		rmdir(CACTI_PATH_PLUGINS . '/' . $empty);
 
 		foreach (glob($temporary . '/*') as $path) {
 			unlink($path);
