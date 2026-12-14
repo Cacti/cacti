@@ -545,7 +545,7 @@ class spikekill {
 
 		/* backup the rrdfile if requested */
 		if ($this->backup && !$this->dryrun) {
-			if (copy($this->rrdfile, $bakfile)) {
+			if ($this->copyRRDFile($this->rrdfile, $bakfile)) {
 				$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') . "NOTE: RRDfile '$this->rrdfile' backed up to '$bakfile'" . ($this->html ? "</p>\n":"\n");
 			} else {
 				/* only a partial copy is disposable, a requested backup must survive cleanup */
@@ -929,7 +929,37 @@ class spikekill {
 		$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') .
 			__esc("NOTE: Backing Up '%s' to '%s/%s'", $rrdfile, $backupdir, $newfile) . ($this->html ? "</p>\n":"\n");
 
-		return @copy($rrdfile, $backupdir . "/" . $newfile);
+		return $this->copyRRDFile($rrdfile, $backupdir . '/' . $newfile);
+	}
+
+	/**
+	 * Copies an RRDfile and gives the copy the mode of the original, so that the
+	 * copy has no more readers than the original.
+	 *
+	 * @param string $rrdfile The RRDfile.
+	 * @param string $newfile The path of the copy.
+	 *
+	 * @return bool True when the copy was made.
+	 */
+	private function copyRRDFile($rrdfile, $newfile) {
+		$mode = @fileperms($rrdfile);
+
+		/* close the copy to other users before it holds any data */
+		if ($mode === false || !@touch($newfile)) {
+			return false;
+		}
+
+		@chmod($newfile, 0600);
+
+		if (!@copy($rrdfile, $newfile)) {
+			@unlink($newfile);
+
+			return false;
+		}
+
+		@chmod($newfile, $mode & 0777);
+
+		return true;
 	}
 
 	/**
