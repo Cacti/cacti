@@ -2941,6 +2941,10 @@ msgid "Input string contains dangerous shell characters"
 msgstr "Mfuatano wa ingizo una vibambo hatari vya shell"
 
 #: data_input.php
+msgid "The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string."
+msgstr ""
+
+#: data_input.php
 msgid "Input Whitelisting is in effect.  Changes in this Data Input Method require rerunning of the Input Whitelist CLI script (cli/input_whitelist.php) using both the --audit and --update options before Data Source will be queried again."
 msgstr "Orodha ya Ruhusa ya Ingizo inatumika. Mabadiliko katika Mbinu hii ya Kuingiza Data yanahitaji kuendesha upya hati ya CLI ya Orodha ya Ruhusa ya Ingizo (cli/input_whitelist.php) kwa kutumia chaguo zote mbili --audit na --update kabla ya Chanzo cha Data kuulizwa tena."
 
