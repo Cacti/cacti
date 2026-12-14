@@ -1,0 +1,387 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ |                                                                         |
+ | This program is distributed in the hope that it will be useful,         |
+ | but WITHOUT ANY WARRANTY; without even the implied warranty of          |
+ | MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the           |
+ | GNU General Public License for more details.                            |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * The request sequences of the Conjur, Azure Key Vault, Secret Manager and
+ * AWS drivers: what each sends, and how each maps a transport failure, an
+ * HTTP error or an unusable answer to a diagnostic.  A queue of canned
+ * responses stands in for the network; every request is recorded.
+ */
+
+use Cacti\Credentials\Providers\AbstractProvider;
+use Cacti\Credentials\Providers\AwsSecretsManagerProvider;
+use Cacti\Credentials\Providers\AzureKeyVaultProvider;
+use Cacti\Credentials\Providers\ConjurProvider;
+use Cacti\Credentials\Providers\GcpSecretManagerProvider;
+
+require_once dirname(__DIR__, 3) . '/lib/credentials.php';
+
+trait CredentialsQueuedHttp {
+	/** @var list<array{0: ?int, 1: string, 2: string}> */
+	public array $responses = [];
+
+	/** @var list<array{method: string, url: string, headers: array, body: ?string}> */
+	public array $requests = [];
+
+	protected function http(array $config, string $method, string $url, array $headers = [], ?string $body = null) : array {
+		$this->requests[] = ['method' => $method, 'url' => $url, 'headers' => $headers, 'body' => $body];
+
+		return array_shift($this->responses) ?? [500, '', 'no response queued'];
+	}
+}
+
+class CredentialsQueuedConjur extends ConjurProvider {
+	use CredentialsQueuedHttp;
+}
+
+class CredentialsQueuedAzureVault extends AzureKeyVaultProvider {
+	use CredentialsQueuedHttp;
+}
+
+class CredentialsQueuedSecretManager extends GcpSecretManagerProvider {
+	use CredentialsQueuedHttp;
+}
+
+class CredentialsQueuedAws extends AwsSecretsManagerProvider {
+	use CredentialsQueuedHttp;
+}
+
+/** Exposes the real cURL wrapper; only its local refusals are exercised. */
+class CredentialsHttpProbe extends AbstractProvider {
+	public function type() : string {
+		return 'probe';
+	}
+
+	public function label() : string {
+		return 'Probe';
+	}
+
+	public function description() : string {
+		return '';
+	}
+
+	public function referenceHint() : string {
+		return '';
+	}
+
+	public function configFields() : array {
+		return [];
+	}
+
+	public function test(array $config) : array {
+		return [true, ''];
+	}
+
+	public function resolve(array $config, string $reference) : array {
+		return [true, $reference, ''];
+	}
+
+	public function request(array $config, string $method, string $url, array $headers = [], ?string $body = null) : array {
+		return $this->http($config, $method, $url, $headers, $body);
+	}
+}
+
+/**
+ * @param list<array{0: ?int, 1: string, 2: string}> $responses
+ */
+function credentials_queue(object $driver, array $responses) : object {
+	$driver->responses = $responses;
+
+	return $driver;
+}
+
+function credentials_conjur_config() : array {
+	return ['appliance_url' => 'https://conjur.example/', 'account' => 'acme', 'login' => 'host/cacti', 'api_key' => 'k3y'];
+}
+
+it('refuses requests the cURL wrapper must never send', function () {
+	$probe = new CredentialsHttpProbe();
+
+	expect($probe->request([], '', 'https://vault.example')[0])->toBeNull()
+		->and($probe->request([], 'GET', '')[2])->toContain('no URL or method')
+		->and($probe->request([], 'GET', 'file:///etc/passwd')[2])->toContain('only be reached over HTTP or HTTPS')
+		->and($probe->referenceLabel())->toBe('Secret Reference');
+});
+
+it('reports a refused loopback connection as a transport failure', function () {
+	$probe  = new CredentialsHttpProbe();
+	$bundle = dirname(__DIR__, 2) . '/fixtures/Credentials/ecs-token.txt';
+
+	foreach ([['timeout' => '1', 'ca_bundle_path' => $bundle], ['timeout' => '0', 'tls_verify' => '']] as $config) {
+		[$status, $body, $error] = $probe->request($config, 'post', 'http://127.0.0.1:1/', ['Accept: application/json'], '{}');
+
+		expect($status)->toBeNull()
+			->and($body)->toBe('')
+			->and($error)->not->toBe('');
+	}
+});
+
+it('requires every Conjur setting before authenticating', function () {
+	$conjur = new CredentialsQueuedConjur();
+
+	expect($conjur->test(['appliance_url' => 'https://conjur.example'])[0])->toBeFalse()
+		->and($conjur->requests)->toBe([])
+		->and($conjur->resolve(credentials_conjur_config(), ' ')[2])->toContain('variable id is required')
+		->and($conjur->resolve(['appliance_url' => 'https://conjur.example'], 'db/pw')[2])->toContain('requires an account, login and API key');
+});
+
+it('authenticates to Conjur with the API key and reports each failure', function () {
+	$conjur = credentials_queue(new CredentialsQueuedConjur(), [[200, 'dG9rZW4=', '']]);
+
+	expect($conjur->test(credentials_conjur_config()))->toBe([true, 'Successfully authenticated to CyberArk Conjur.'])
+		->and($conjur->requests[0]['method'])->toBe('POST')
+		->and($conjur->requests[0]['url'])->toBe('https://conjur.example/authn/acme/host%2Fcacti/authenticate')
+		->and($conjur->requests[0]['body'])->toBe('k3y')
+		->and($conjur->requests[0]['headers'])->toContain('Accept-Encoding: base64');
+
+	expect(credentials_queue(new CredentialsQueuedConjur(), [[null, '', 'refused']])->test(credentials_conjur_config()))->toBe([false, 'refused'])
+		->and(credentials_queue(new CredentialsQueuedConjur(), [[401, '', '']])->test(credentials_conjur_config())[1])->toContain('HTTP 401')
+		->and(credentials_queue(new CredentialsQueuedConjur(), [[200, "  \n", '']])->test(credentials_conjur_config())[1])->toContain('empty token');
+});
+
+it('reads a Conjur variable with the session token', function () {
+	$raw    = '{"protected":"p","payload":"x"}';
+	$conjur = credentials_queue(new CredentialsQueuedConjur(), [[200, $raw, ''], [200, '{"user":"svc","pass":"s3cret"}', '']]);
+
+	expect($conjur->resolve(credentials_conjur_config(), '/prod/db#pass'))->toBe([true, 's3cret', ''])
+		->and($conjur->requests[1]['method'])->toBe('GET')
+		->and($conjur->requests[1]['url'])->toBe('https://conjur.example/secrets/acme/variable/prod%2Fdb')
+		->and($conjur->requests[1]['headers'])->toBe(['Authorization: Token token="' . base64_encode($raw) . '"']);
+
+	foreach ([[[null, '', 'timed out'], 'timed out'], [[404, '', ''], 'was not found'], [[503, '', ''], 'HTTP 503']] as [$answer, $message]) {
+		$conjur = credentials_queue(new CredentialsQueuedConjur(), [[200, 'dG9rZW4=', ''], $answer]);
+
+		[$ok, $value, $error] = $conjur->resolve(credentials_conjur_config(), 'prod/db');
+
+		expect($ok)->toBeFalse()
+			->and($value)->toBeNull()
+			->and($error)->toContain($message);
+	}
+
+	expect(credentials_queue(new CredentialsQueuedConjur(), [[403, '', '']])->resolve(credentials_conjur_config(), 'prod/db')[2])->toContain('HTTP 403');
+});
+
+it('tests Azure Key Vault access through a managed identity', function () {
+	$azure = credentials_queue(new CredentialsQueuedAzureVault(), [[200, '{"access_token":"mi"}', ''], [200, '{"value":[]}', '']]);
+
+	expect($azure->test(['vault_url' => 'https://kv.example/', 'auth_method' => 'managed_identity', 'client_id' => 'uami']))->toBe([true, 'Successfully authenticated to Azure Key Vault.'])
+		->and($azure->requests[0]['url'])->toStartWith('http://169.254.169.254/metadata/identity/oauth2/token?')->toEndWith('&client_id=uami')
+		->and($azure->requests[0]['headers'])->toContain('Metadata: true')
+		->and($azure->requests[1]['url'])->toBe('https://kv.example/secrets?maxresults=1&api-version=7.4')
+		->and($azure->requests[1]['headers'])->toContain('Authorization: Bearer mi');
+
+	$identity = ['vault_url' => 'https://kv.example', 'auth_method' => 'managed_identity'];
+
+	expect(credentials_queue(new CredentialsQueuedAzureVault(), [[null, '', 'down']])->test($identity)[1])->toContain('Managed Identity token')
+		->and(credentials_queue(new CredentialsQueuedAzureVault(), [[200, '{}', '']])->test($identity)[1])->toContain('returned no access token')
+		->and(credentials_queue(new CredentialsQueuedAzureVault(), [[200, '{"access_token":"mi"}', ''], [null, '', 'reset']])->test($identity))->toBe([false, 'reset'])
+		->and(credentials_queue(new CredentialsQueuedAzureVault(), [[200, '{"access_token":"mi"}', ''], [403, '{"error":{"message":"Forbidden"}}', '']])->test($identity)[1])->toBe('Azure Key Vault error: Forbidden (HTTP 403).')
+		->and(credentials_queue(new CredentialsQueuedAzureVault(), [[200, '{"access_token":"mi"}', ''], [500, 'oops', '']])->test($identity)[1])->toBe('Azure Key Vault returned HTTP 500.')
+		->and((new CredentialsQueuedAzureVault())->test([])[1])->toContain('Key Vault URL is required');
+});
+
+it('reports each Azure service principal token failure', function () {
+	$principal = ['vault_url' => 'https://kv.example', 'tenant_id' => 't', 'client_id' => 'c', 'client_secret' => 's'];
+
+	expect((new CredentialsQueuedAzureVault())->test(['vault_url' => 'https://kv.example'])[1])->toContain('requires a tenant id')
+		->and(credentials_queue(new CredentialsQueuedAzureVault(), [[null, '', 'dns']])->test($principal))->toBe([false, 'dns'])
+		->and(credentials_queue(new CredentialsQueuedAzureVault(), [[401, '', '']])->test($principal)[1])->toContain('HTTP 401');
+});
+
+it('reads a versioned Azure secret and reports each failure', function () {
+	$principal = ['vault_url' => 'https://kv.example/', 'tenant_id' => 't', 'client_id' => 'c', 'client_secret' => 's', 'api_version' => '7.5'];
+	$azure     = credentials_queue(new CredentialsQueuedAzureVault(), [[200, '{"access_token":"sp"}', ''], [200, '{"value":"v"}', '']]);
+
+	expect($azure->resolve($principal, 'db-pass/abc'))->toBe([true, 'v', ''])
+		->and($azure->requests[1]['url'])->toBe('https://kv.example/secrets/db-pass/abc?api-version=7.5');
+
+	expect((new CredentialsQueuedAzureVault())->resolve($principal, '#key')[2])->toContain('secret name is required')
+		->and(credentials_queue(new CredentialsQueuedAzureVault(), [[401, '', '']])->resolve($principal, 'db')[2])->toContain('HTTP 401');
+
+	foreach ([[[null, '', 'reset'], 'reset'], [[404, '', ''], 'was not found'], [[429, '{"error":{"message":"Throttled"}}', ''], 'Throttled']] as [$answer, $message]) {
+		expect(credentials_queue(new CredentialsQueuedAzureVault(), [[200, '{"access_token":"sp"}', ''], $answer])->resolve($principal, 'db')[2])->toContain($message);
+	}
+});
+
+it('tests Secret Manager access with the instance service account', function () {
+	$config = ['project_id' => 'demo', 'use_instance_sa' => 'on'];
+	$gcp    = credentials_queue(new CredentialsQueuedSecretManager(), [[200, '{"access_token":"ya29"}', ''], [200, '{}', '']]);
+
+	expect($gcp->test($config))->toBe([true, 'Successfully authenticated to Google Cloud Secret Manager.'])
+		->and($gcp->requests[0]['headers'])->toContain('Metadata-Flavor: Google')
+		->and($gcp->requests[1]['url'])->toBe('https://secretmanager.googleapis.com/v1/projects/demo/secrets?pageSize=1');
+
+	expect((new CredentialsQueuedSecretManager())->test([])[1])->toContain('project id is required')
+		->and(credentials_queue(new CredentialsQueuedSecretManager(), [[null, '', 'down']])->test($config)[1])->toContain('GCE metadata server')
+		->and(credentials_queue(new CredentialsQueuedSecretManager(), [[200, '{"access_token":"ya29"}', ''], [null, '', 'reset']])->test($config))->toBe([false, 'reset'])
+		->and(credentials_queue(new CredentialsQueuedSecretManager(), [[200, '{"access_token":"ya29"}', ''], [403, '{"error":{"message":"Denied"}}', '']])->test($config)[1])->toBe('Google Cloud Secret Manager error: Denied (HTTP 403).')
+		->and(credentials_queue(new CredentialsQueuedSecretManager(), [[200, '{"access_token":"ya29"}', ''], [500, '', '']])->test($config)[1])->toBe('Google Cloud Secret Manager returned HTTP 500.');
+});
+
+it('reads a Secret Manager version and reports each failure', function () {
+	$config = ['project_id' => 'demo', 'use_instance_sa' => 'on'];
+	$gcp    = credentials_queue(new CredentialsQueuedSecretManager(), [[200, '{"access_token":"ya29"}', ''], [200, json_encode(['payload' => ['data' => base64_encode('{"a":{"b":"deep"}}')]]), '']]);
+
+	expect($gcp->resolve($config, 'app/7#a.b'))->toBe([true, 'deep', ''])
+		->and($gcp->requests[1]['url'])->toBe('https://secretmanager.googleapis.com/v1/projects/demo/secrets/app/versions/7:access');
+
+	expect((new CredentialsQueuedSecretManager())->resolve($config, '')[2])->toContain('secret name is required')
+		->and((new CredentialsQueuedSecretManager())->resolve(['project_id' => 'demo'], 'app')[2])->toContain('service account key JSON is required')
+		->and((new CredentialsQueuedSecretManager())->resolve(['project_id' => 'demo', 'service_account_json' => '{"client_email":"x"}'], 'app')[2])->toContain('invalid or incomplete')
+		->and((new CredentialsQueuedSecretManager())->resolve(['project_id' => 'demo', 'service_account_json' => '{"client_email":"x","private_key":"not a key"}'], 'app')[2])->toContain('could not be read');
+
+	foreach ([[[null, '', 'reset'], 'reset'], [[404, '', ''], 'was not found'], [[500, '', ''], 'HTTP 500'], [[200, '{"payload":{"data":"%%%"}}', ''], 'could not be decoded']] as [$answer, $message]) {
+		expect(credentials_queue(new CredentialsQueuedSecretManager(), [[200, '{"access_token":"ya29"}', ''], $answer])->resolve($config, 'app')[2])->toContain($message);
+	}
+
+	expect(credentials_queue(new CredentialsQueuedSecretManager(), [[200, '{}', '']])->resolve($config, 'app')[2])->toContain('returned no access token');
+});
+
+it('exchanges a signed service account assertion for a Secret Manager token', function () {
+	$key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+	openssl_pkey_export($key, $pem);
+	$config = ['project_id' => 'demo', 'service_account_json' => json_encode(['client_email' => 'svc@demo.iam', 'private_key' => $pem])];
+
+	$gcp = credentials_queue(new CredentialsQueuedSecretManager(), [[200, '{"access_token":"jwt-token"}', ''], [200, '{}', '']]);
+
+	expect($gcp->test($config)[0])->toBeTrue()
+		->and($gcp->requests[0]['url'])->toBe('https://oauth2.googleapis.com/token')
+		->and($gcp->requests[0]['body'])->toContain('grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer')
+		->and($gcp->requests[1]['headers'])->toContain('Authorization: Bearer jwt-token');
+
+	expect(credentials_queue(new CredentialsQueuedSecretManager(), [[null, '', 'dns']])->test($config))->toBe([false, 'dns'])
+		->and(credentials_queue(new CredentialsQueuedSecretManager(), [[400, '', '']])->test($config)[1])->toContain('HTTP 400')
+		->and(credentials_queue(new CredentialsQueuedSecretManager(), [[200, '[]', '']])->test($config)[1])->toContain('returned no access token');
+});
+
+describe('AWS instance and container roles', function () {
+	beforeEach(function () {
+		foreach (['AWS_CONTAINER_CREDENTIALS_RELATIVE_URI', 'AWS_CONTAINER_CREDENTIALS_FULL_URI', 'AWS_CONTAINER_AUTHORIZATION_TOKEN', 'AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE'] as $name) {
+			putenv($name);
+		}
+	});
+
+	afterEach(function () {
+		foreach (['AWS_CONTAINER_CREDENTIALS_RELATIVE_URI', 'AWS_CONTAINER_CREDENTIALS_FULL_URI', 'AWS_CONTAINER_AUTHORIZATION_TOKEN', 'AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE'] as $name) {
+			putenv($name);
+		}
+	});
+
+	it('signs with EC2 instance role credentials read through IMDSv2', function () {
+		$aws = credentials_queue(new CredentialsQueuedAws(), [
+			[200, 'imds-token', ''],
+			[200, "cacti-role\nother", ''],
+			[200, '{"AccessKeyId":"AKIA","SecretAccessKey":"s","Token":"session"}', ''],
+			[200, '{"SecretList":[]}', ''],
+		]);
+
+		expect($aws->test(['region' => 'cn-north-1', 'use_instance_role' => 'on']))->toBe([true, 'Successfully authenticated to AWS Secrets Manager.'])
+			->and(array_column($aws->requests, 'method'))->toBe(['PUT', 'GET', 'GET', 'POST'])
+			->and($aws->requests[1]['headers'])->toBe(['X-aws-ec2-metadata-token: imds-token'])
+			->and($aws->requests[2]['url'])->toBe('http://169.254.169.254/latest/meta-data/iam/security-credentials/cacti-role')
+			->and($aws->requests[3]['url'])->toBe('https://secretsmanager.cn-north-1.amazonaws.com.cn/')
+			->and($aws->requests[3]['headers'])->toContain('X-Amz-Security-Token: session')
+			->and($aws->requests[3]['headers'])->toContain('X-Amz-Target: secretsmanager.ListSecrets');
+	});
+
+	it('reports each failed step of the EC2 instance role lookup', function () {
+		$role  = ['region' => 'us-east-1', 'use_instance_role' => 'on'];
+		$steps = [
+			[[[200, ' ', '']], 'instance metadata token'],
+			[[[200, 't', ''], [404, '', '']], 'No IAM role'],
+			[[[200, 't', ''], [200, 'r', ''], [null, '', 'x']], 'Unable to read instance role credentials'],
+			[[[200, 't', ''], [200, 'r', ''], [200, '{"AccessKeyId":"A"}', '']], 'no usable credentials'],
+		];
+
+		foreach ($steps as [$answers, $message]) {
+			expect(credentials_queue(new CredentialsQueuedAws(), $answers)->test($role)[1])->toContain($message);
+		}
+	});
+
+	it('prefers the ECS relative credentials endpoint and sends its token', function () {
+		putenv('AWS_CONTAINER_CREDENTIALS_RELATIVE_URI=/v2/credentials/abc');
+		putenv('AWS_CONTAINER_AUTHORIZATION_TOKEN= ecs-token ');
+
+		$aws = credentials_queue(new CredentialsQueuedAws(), [
+			[200, '{"AccessKeyId":"AKIA","SecretAccessKey":"s"}', ''],
+			[200, '{"SecretString":"pw"}', ''],
+		]);
+
+		expect($aws->resolve(['region' => 'us-east-1', 'use_instance_role' => 'on'], 'app'))->toBe([true, 'pw', ''])
+			->and($aws->requests[0]['url'])->toBe('http://169.254.170.2/v2/credentials/abc')
+			->and($aws->requests[0]['headers'])->toBe(['Accept: application/json', 'Authorization: ecs-token'])
+			->and(implode("\n", $aws->requests[1]['headers']))->not->toContain('X-Amz-Security-Token');
+
+		putenv('AWS_CONTAINER_CREDENTIALS_RELATIVE_URI=@attacker.example/credentials');
+
+		expect((new CredentialsQueuedAws())->test(['region' => 'us-east-1', 'use_instance_role' => 'on'])[1])->toContain('relative credentials URI is not valid');
+	});
+
+	it('uses an allowed full container credentials URI with a token file', function () {
+		putenv('AWS_CONTAINER_CREDENTIALS_FULL_URI=http://127.0.0.1:9000/creds');
+		putenv('AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE=' . dirname(__DIR__, 2) . '/fixtures/Credentials/ecs-token.txt');
+
+		$role = ['region' => 'us-east-1', 'use_instance_role' => 'on'];
+		$aws  = credentials_queue(new CredentialsQueuedAws(), [[200, '{"AccessKeyId":"AKIA","SecretAccessKey":"s","Token":"t"}', ''], [200, '{}', '']]);
+
+		expect($aws->test($role)[0])->toBeTrue()
+			->and($aws->requests[0]['url'])->toBe('http://127.0.0.1:9000/creds')
+			->and($aws->requests[0]['headers'])->toContain('Authorization: file-token')
+			->and(credentials_queue(new CredentialsQueuedAws(), [[500, '', '']])->test($role)[1])->toContain('Unable to read ECS task role credentials')
+			->and(credentials_queue(new CredentialsQueuedAws(), [[200, '{"AccessKeyId":1}', '']])->test($role)[1])->toContain('ECS credentials endpoint returned no usable credentials');
+
+		putenv('AWS_CONTAINER_CREDENTIALS_FULL_URI=http://evil.example/creds');
+
+		expect((new CredentialsQueuedAws())->test($role)[1])->toContain('not an allowed address');
+	});
+});
+
+it('reads AWS secrets with static keys and reports each failure', function () {
+	$keys = ['region' => 'eu-west-1', 'access_key_id' => 'AKIA', 'secret_access_key' => 's', 'endpoint' => 'https://vpce.example/'];
+	$aws  = credentials_queue(new CredentialsQueuedAws(), [[200, json_encode(['SecretBinary' => base64_encode('{"k":"bin"}')]), '']]);
+
+	expect($aws->resolve($keys, 'app#k'))->toBe([true, 'bin', ''])
+		->and($aws->requests[0]['url'])->toBe('https://vpce.example/')
+		->and($aws->requests[0]['headers'])->toContain('Host: vpce.example');
+
+	expect((new CredentialsQueuedAws())->test([])[1])->toContain('region is required')
+		->and((new CredentialsQueuedAws())->test(['region' => 'eu-west-1'])[1])->toContain('access key id and secret access key are required')
+		->and((new CredentialsQueuedAws())->resolve($keys, '')[2])->toContain('secret id is required')
+		->and((new CredentialsQueuedAws())->resolve(['region' => 'eu-west-1'], 'app')[2])->toContain('access key id')
+		->and(credentials_queue(new CredentialsQueuedAws(), [[null, '', 'reset']])->test($keys))->toBe([false, 'reset'])
+		->and(credentials_queue(new CredentialsQueuedAws(), [[400, '{"__type":"com.amazonaws#AccessDeniedException"}', '']])->test($keys)[1])->toBe('AWS Secrets Manager error: AccessDeniedException (HTTP 400).');
+
+	$answers = [
+		[[null, '', 'reset'], 'reset'],
+		[[400, '{"__type":"ResourceNotFoundException"}', ''], 'ResourceNotFoundException'],
+		[[500, '', ''], 'returned HTTP 500'],
+		[[200, 'not json', ''], 'unexpected response'],
+		[[200, '{"SecretString":5}', ''], 'unexpected secret payload'],
+		[[200, '{"SecretBinary":"%%%"}', ''], 'unexpected secret payload'],
+		[[200, '{"Name":"app"}', ''], 'no retrievable value'],
+	];
+
+	foreach ($answers as [$answer, $message]) {
+		[$ok, $value, $error] = credentials_queue(new CredentialsQueuedAws(), [$answer])->resolve($keys, 'app');
+
+		expect($ok)->toBeFalse()
+			->and($value)->toBeNull()
+			->and($error)->toContain($message);
+	}
+});
