@@ -3909,9 +3909,8 @@ function auth_get_username() {
 		$username = '';
 	}
 
-	$username = sanitize_search_string($username);
-
-	return $username;
+	/* a list posted in place of the text is not a user name */
+	return is_string($username) ? sanitize_search_string($username) : '';
 }
 
 /**
