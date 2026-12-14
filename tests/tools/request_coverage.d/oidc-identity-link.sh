@@ -1,5 +1,5 @@
 # dispatch: login_sso.php lib/Auth/OpenIdLoginProvider.php lib/Auth/AbstractLoginProvider.php
-for mode in all conflict unlinkable disabled locked local provision; do
+for mode in all conflict unlinkable disabled locked local provision provision-unlinkable; do
 	run_php_probe tests/fixtures/Core/Auth/OidcIdentityLink.php '^(login_sso\.php|lib/Auth/(AbstractLoginProvider|OpenIdLoginProvider|LoginResult)\.php|tests/fixtures/Core/Auth/OidcIdentityLink\.php)$' "$mode"
 done
 # dispatch: login_providers.php lib/Auth/OpenIdLoginProvider.php lib/Auth/AbstractLoginProvider.php

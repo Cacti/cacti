@@ -1216,13 +1216,14 @@ namespace {
 			->and($errors)->toBe('')
 			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe($passed);
 	})->with([
-		'link and linkIdentity()'            => ['all', 12],
-		'subject linked to another user'     => ['conflict', 1],
-		'identity that cannot be stored'     => ['unlinkable', 1],
-		'disabled account'                   => ['disabled', 1],
-		'locked account'                     => ['locked', 1],
-		'local account of the same name'     => ['local', 1],
-		'new account refused after creation' => ['provision', 1],
+		'link and linkIdentity()'                     => ['all', 12],
+		'subject linked to another user'              => ['conflict', 1],
+		'identity that cannot be stored'              => ['unlinkable', 1],
+		'disabled account'                            => ['disabled', 1],
+		'locked account'                              => ['locked', 1],
+		'local account of the same name'              => ['local', 1],
+		'new account refused after creation'          => ['provision', 1],
+		'new account whose identity cannot be stored' => ['provision-unlinkable', 1],
 	]);
 
 	test('refusals are logged when provider debugging is on', function (string $claimed, string $logged) {

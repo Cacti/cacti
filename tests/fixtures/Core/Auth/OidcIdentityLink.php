@@ -24,7 +24,7 @@
  * created, and an identity that is not linked to the account cannot answer a
  * step-up challenge.
  *
- * Usage: php OidcIdentityLink.php [all|conflict|unlinkable|disabled|locked|local|provision]
+ * Usage: php OidcIdentityLink.php [all|conflict|unlinkable|disabled|locked|local|provision|provision-unlinkable]
  *
  * This runs in its own process because Pest files stub the database helpers
  * in the Cacti\Auth namespace, which would shadow the real ones here.
@@ -127,7 +127,7 @@ $GLOBALS['oidc_fixture_database']                                         = $dat
 cacti_fixture_source_function($root . '/login_sso.php', 'login_sso_complete', __NAMESPACE__);
 
 // Only the provisioning mode has a User Template to copy.
-$provider = new class(['id' => 1, 'name' => 'fixture', 'type' => PROVIDER_TYPE_OPENID, 'enabled' => 'on', 'user_id' => ($argv[1] ?? '') === 'provision' ? 99 : 0]) extends OpenIdLoginProvider {
+$provider = new class(['id' => 1, 'name' => 'fixture', 'type' => PROVIDER_TYPE_OPENID, 'enabled' => 'on', 'user_id' => str_starts_with($argv[1] ?? '', 'provision') ? 99 : 0]) extends OpenIdLoginProvider {
 	/**
 	 * Return the verified assertion for alice's identity at the fixture issuer.
 	 *
@@ -170,6 +170,8 @@ if ($GLOBALS['oidc_fixture_mode'] !== 'all') {
 		'locked'     => 'User account locked',
 		'local'      => 'has no template and no existing account',
 		'provision'  => 'User account disabled',
+		// The new account is refused at once when its identity cannot be stored.
+		'provision-unlinkable' => 'could not be linked',
 	];
 	$expected = $refusals[$GLOBALS['oidc_fixture_mode']] ?? throw new RuntimeException('Unknown mode.');
 	// Only the conflict mode starts with a link, which must be left alone.
@@ -191,6 +193,9 @@ if ($GLOBALS['oidc_fixture_mode'] !== 'all') {
 		$GLOBALS['oidc_fixture_username'] = 'dave';
 		$GLOBALS['oidc_fixture_claims']   = ['issuer' => 'https://idp.example.test', 'subject' => 'dave-subject', 'link' => OpenIdLoginProvider::LINK_NEW];
 		$links                            = 1;
+	} elseif ($GLOBALS['oidc_fixture_mode'] === 'provision-unlinkable') {
+		$GLOBALS['oidc_fixture_username'] = 'dave';
+		$GLOBALS['oidc_fixture_claims']   = ['issuer' => 'https://idp.example.test/' . str_repeat('i', 240), 'subject' => 'dave-subject', 'link' => OpenIdLoginProvider::LINK_NEW];
 	} else {
 		// alice's never-linked account passes no further than the account checks.
 		$database->exec('UPDATE user_auth SET ' . ($GLOBALS['oidc_fixture_mode'] === 'locked' ? "locked = 'on'" : "enabled = ''") . ' WHERE id = 21');

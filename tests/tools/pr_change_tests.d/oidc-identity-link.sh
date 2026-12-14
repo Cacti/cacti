@@ -1,5 +1,5 @@
 if [[ -f tests/fixtures/Core/Auth/OidcIdentityLink.php ]]; then
-	for mode in all conflict unlinkable disabled locked local provision; do
+	for mode in all conflict unlinkable disabled locked local provision provision-unlinkable; do
 		run_probe Auth/OidcIdentityLink.php "OidcIdentityLink-$mode" "$mode"
 	done
 fi
