@@ -4425,8 +4425,11 @@ function rrdtool_escape_string(string $text, bool $ignore_percent = true) : stri
  * @return string The escaped text
  */
 function rrdtool_escape_gprint_text(string $text, string $gprint_text) : string {
-	// %% is a literal and %s is only the unit, so neither supplies the value
-	if (str_contains(str_replace(['%%', '%s', '%S'], '', $gprint_text), '%')) {
+	// %% is a literal and %s is only the unit, so neither supplies the value.  In a time format %s and
+	// %S are the time.
+	$units = str_ends_with($gprint_text, ':strftime') ? ['%%'] : ['%%', '%s', '%S'];
+
+	if (str_contains(str_replace($units, '', $gprint_text), '%')) {
 		$text = preg_replace('/%%?/', '%%', $text) ?? $text;
 	}
 
