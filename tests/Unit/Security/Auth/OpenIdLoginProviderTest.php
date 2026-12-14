@@ -49,6 +49,22 @@ namespace {
 
 	require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
 
+	/**
+	 * A statement that fails on execute() when its SQL contains a marker.
+	 */
+	final class OidcFailingStatement extends PDOStatement {
+		protected function __construct(private string $marker) {
+		}
+
+		public function execute(?array $params = null): bool {
+			if (str_contains($this->queryString, $this->marker)) {
+				throw new PDOException('Lock wait timeout exceeded');
+			}
+
+			return parent::execute($params);
+		}
+	}
+
 	function oidc_test_keypair(): array {
 		$resource = openssl_pkey_new([
 			'private_key_bits' => 2048,
@@ -897,6 +913,17 @@ namespace {
 		'off' => ['', false],
 		'on'  => ['on', true],
 	]);
+
+	test('an account lookup that fails is refused like an existing unlinked account', function () {
+		[$privateKey, $rsaDetails] = oidc_test_keypair();
+		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001)");
+		// The query fails when it runs, as a lock wait timeout would, so the
+		// database helper returns false instead of a count.
+		$this->oidcDb->setAttribute(PDO::ATTR_STATEMENT_CLASS, [OidcFailingStatement::class, ['uai.user_id IS NULL']]);
+		oidc_stage_callback(oidc_signed_token(['preferred_username' => 'alice'], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
+
+		expect(oidc_test_provider()->complete()->success)->toBeFalse();
+	});
 
 	test('a person with no account resolves to the claimed username for provisioning', function () {
 		[$privateKey, $rsaDetails] = oidc_test_keypair();

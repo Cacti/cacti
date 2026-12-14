@@ -356,10 +356,11 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	 * @param string $issuer   The verified ID token issuer.
 	 * @param string $username The username the claims resolved to.
 	 *
-	 * @return bool True when the account exists and has no identity link at this issuer.
+	 * @return bool True when the account exists and has no identity link at this
+	 *              issuer, or when the lookup failed.
 	 */
 	protected function unlinkedAccountExists(string $issuer, string $username): bool {
-		return (int) db_fetch_cell_prepared('SELECT COUNT(*)
+		$unlinked = db_fetch_cell_prepared('SELECT COUNT(*)
 			FROM user_auth AS ua
 			LEFT JOIN user_auth_identity AS uai
 			ON uai.user_id = ua.id
@@ -368,7 +369,11 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			WHERE ua.username = ?
 			AND ua.realm = ?
 			AND uai.user_id IS NULL',
-			[$this->getId(), $issuer, $username, $this->realm()]) > 0;
+			[$this->getId(), $issuer, $username, $this->realm()]);
+
+		// This is the only check behind Link Existing Accounts being off, so a
+		// query that failed must not read as "no such account".
+		return $unlinked === false || (int) $unlinked > 0;
 	}
 
 	/**
