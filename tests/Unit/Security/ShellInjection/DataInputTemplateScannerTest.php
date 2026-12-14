@@ -247,6 +247,65 @@ test('braces, here-strings and formats that stay text remain usable', function (
 	'printf line'         => ['printf "%5.1f\n" <field>'],
 ]);
 
+test('the output of a command that got a field is declined where the field is', function (string $template) {
+	expect(substitute_script_path($template, ['field' => escapeshellarg('device value')]))->toBe('');
+})->with([
+	'bracket expression as an option' => ['[ -[v] <field> ]'],
+	'bracket expression as a format'  => ['printf [-]v <field> x'],
+	'eval without a field'            => ["script <field>; eval 'let _'"],
+	'trap without a field'            => ["script <field>; trap 'let _' 0"],
+	'command text of mapfile'         => ["script <field>; mapfile -C 'let _ #' NAME"],
+	'source behind a pipe'            => ['script <field> | . /dev/stdin'],
+	'source of a written file'        => ['script <field> > /tmp/x; source /tmp/x'],
+	'source of any file'              => ['. /etc/profile; script <field>'],
+	'file without a command'          => ['script $(<"<field>")'],
+	'file to source'                  => ['. /dev/stdin < <field>'],
+	'file to a group'                 => ['{ read NAME; script; } < <field>'],
+	'output to source'                => ['. /dev/stdin <<< "$(script <field>)"'],
+	'output to read'                  => ['read NAME <<< $(script <field>)'],
+	'output to a loop'                => ['while read NAME; do script; done <<< "$(script <field>)"'],
+	'output to eval'                  => ['eval "$(script <field>)"'],
+	'output to unset'                 => ['unset "$(script <field>)"'],
+	'output to set'                   => ['set -- $(script <field>)'],
+	'output as a format'              => ['printf "$(script <field>)" x'],
+	'output as a variable name'       => ['printf -v "$(script <field>)" x'],
+	'output to a test of a variable'  => ['[ -v "$(script <field>)" ]'],
+	'unquoted output in a test'       => ['[ $(script <field>) -gt 5 ]'],
+	'output as a name'                => ['$(script <field>) x'],
+	'output before an equals sign'    => ['$(script <field>)=1'],
+	'output behind a reserved word'   => ['if$(script <field>) x'],
+	'stored output as a name'         => ['NAME=$(script <field>); $NAME'],
+	'stored output as a name, early'  => ['while script; do "$NAME"; NAME=$(script <field>); done'],
+	'stored output unquoted in test'  => ['NAME=$(script <field>); [ $NAME -gt 5 ]'],
+	'stored output in test -v'        => ['NAME=$(script <field>); test -v "$NAME"'],
+	'stored output as a format'       => ['NAME=$(script <field>); printf "$NAME" x'],
+	'stored output to unset'          => ['NAME=$(script <field>); unset "$NAME"'],
+	'output of a pipe as a name'      => ['script <field> | while read NAME; do $NAME; done'],
+	'output of a pipe in a test'      => ['script <field> | while read NAME; do [ $NAME -gt 5 ]; done'],
+	'loop value as a name'            => ['for NAME in $(script <field>); do $NAME; done'],
+	'last argument as a subscript'    => ['script <field>; [ -v a[_] ]'],
+	'quoted subscript'                => ["script <field>; test -v 'a[_]'"],
+	'reserved word and a variable'    => ['time$NAME <field>'],
+]);
+
+test('the output of a command that got a field remains usable as text', function (string $template) {
+	$value = escapeshellarg('device value');
+	expect(substitute_script_path($template, ['field' => $value]))->toBe(str_replace('<field>', $value, $template));
+})->with([
+	'argument'              => ['script -x $(next <field>) "$(next <field>)"'],
+	'here-string'           => ['bc -l <<< "$(next <field>) * 8"'],
+	'stored and printed'    => ['NAME=$(script <field>); echo $NAME "${NAME%.*}"'],
+	'quoted in a test'      => ['[ "$(script <field>)" = "up" ] && echo 1'],
+	'stored and compared'   => ['NAME=$(script <field>); if [ "$NAME" -gt 5 ]; then echo 1; fi'],
+	'printf argument'       => ['printf "%s\n" "$(script <field>)"'],
+	'format with brackets'  => ['printf "[%s] *?" <field>'],
+	'loop over output'      => ['for NAME in $(script <field>); do echo $NAME; done'],
+	'lines of output'       => ['script <field> | while read NAME REST; do echo "$NAME"; done'],
+	'other variable'        => ['TOOL="$(command -v script)"; "$TOOL" <field>'],
+	'variable without a -v' => ['[ $NAME -gt 5 ] && script <field>'],
+	'export'                => ['export LANG=C PATH=$PATH:/opt/bin; script <field>'],
+]);
+
 test('a path setting cannot complete the name of a variable', function () {
 	$values = ['field' => escapeshellarg('device value'), 'path' => 'php', 'full' => '/usr/bin/php'];
 
@@ -384,7 +443,6 @@ test('the same commands without a field remain usable beside one', function (str
 
 	expect(substitute_script_path($template, ['field' => $value]))->toBe(str_replace('<field>', $value, $template));
 })->with([
-	'source'         => ['. /etc/profile; script <field>'],
 	'export'         => ['export A=/opt/lib:$A B=${B:-/opt}; script <field>'],
 	'assignment'     => ['A=$(next <field>) B="x$(next <field>)"; script $A "$B"'],
 	'loop'           => ['for i in a b; do script $i <field>; done'],
@@ -453,7 +511,7 @@ test('shell syntax that cannot evaluate a field remains usable', function (strin
 })->with([
 	'error redirect in a substitution'  => ['echo $(script <field> 2>/dev/null)'],
 	'quoted substitution with redirect' => ['echo "$(script <field> 2>&1 | tail -1)"', 'echo "$(script VALUE 2>&1 | tail -1)"'],
-	'file redirects in a substitution'  => ['echo $(wc -l < /etc/hosts > /tmp/x) $(<"<field>")', 'echo $(wc -l < /etc/hosts > /tmp/x) $(<VALUE)'],
+	'file redirects in a substitution'  => ['echo $(wc -l < /etc/hosts > /tmp/x) $(cat < "<field>")', 'echo $(wc -l < /etc/hosts > /tmp/x) $(cat < VALUE)'],
 	'redirect in backticks'             => ['script `date 2>/dev/null` <field>'],
 	'arithmetic on numbers'             => ['script $((24 * 60 + 1)) "$((1 + 2))" <field>'],
 	'default value'                     => ['script ${NAME:-/usr/bin:x} ${NAME-x} ${NAME:+yes} <field>'],
