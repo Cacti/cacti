@@ -3800,7 +3800,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 					$vdef_string = 'cdef' . str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name($cdef_cache[$cdef_cache_key]), $vdef_string);
 				} else {
 					// 'pure' VDEF: use DEF as base
-					$vdef_string = str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name($cf_ds_cache[$cf_ds_key]), $vdef_string);
+					$vdef_string = str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name($cf_ds_cache[$cf_ds_key] ?? 0), $vdef_string);
 				}
 
 				// TODO: It would be possible to refer to a CDEF, but that's all. So ALL_DATA_SOURCES_NODUPS and stuff can't be used directly!
@@ -4042,7 +4042,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							}
 						}
 
-						if ($graph_item['shift'] == CHECKED && abs($graph_item['value']) > 0) {
+						if ($graph_item['shift'] == CHECKED && (float) $graph_item['value'] != 0) {
 							// create a SHIFT statement
 							$shift_value = strip_alpha($graph_item['value']);
 

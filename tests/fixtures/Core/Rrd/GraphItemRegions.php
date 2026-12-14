@@ -96,11 +96,21 @@ $base = [
 $area    = '/case GRAPH_ITEM_TYPE_AREA:\n(\t+if \(\$graph_variables.*?)\n\n\t+break;\n\t+case GRAPH_ITEM_TYPE_STACK:/s';
 $verdict = ['legend' => graph_region($area, $base + ['graph_item' => $item])['txt_graph_items']];
 
+foreach (['', '0', '300', '-300'] as $value) {
+	$shifted                        = ['shift' => CHECKED, 'value' => $value] + $item;
+	$verdict['shift'][$value . '.'] = str_contains(graph_region($area, $base + ['graph_item' => $shifted])['txt_graph_items'], 'SHIFT:a:' . $value);
+}
+
 foreach (['AVERAGE', 'LAST', 'MAX', 'MIN'] as $cf) {
 	$region = '/case GRAPH_ITEM_TYPE_GPRINT_' . $cf . ':\n(\t+if \(!isset\(\$graph_data_array.*?)\n\n\t+break;/s';
 	$locals = ['graph_variables' => ['text_format' => [1 => '50% of ']], 'graph_data_array' => []] + $base;
 
 	$verdict['gprint'][] = graph_region($region, $locals + ['graph_item' => $item])['txt_graph_items'];
 }
+
+// a VDEF item without a data source falls back to the first DEF, as the CDEF branch does
+$vdef                  = graph_region('/(\$vdef_string = str_replace\(\'CURRENT_DATA_SOURCE\', generate_graph_def_name\(\$cf_ds_cache[^\n]+)/',
+	['vdef_string' => 'CURRENT_DATA_SOURCE,MAXIMUM', 'cf_ds_cache' => ['7:1' => 3], 'cf_ds_key' => ':1']);
+$verdict['vdef_none'] = $vdef['vdef_string'];
 
 print json_encode($verdict, JSON_THROW_ON_ERROR) . "\n";
