@@ -16,12 +16,42 @@ namespace CactiAllowedBranchesFixture;
 
 /*
  * The list of tree branches offered to a user with restricted permissions holds
- * the branches the tree view shows, and no others.
+ * the branches the tree view shows, and no others. Its permissions are those of
+ * the given user, and they are read together, not for each branch.
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
-cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', 'get_allowed_branches', __NAMESPACE__);
+foreach (['is_tree_branch_empty', 'get_filled_tree_branches', 'get_allowed_branches'] as $function) {
+	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', $function, __NAMESPACE__);
+}
+
+// User 6 may view these, and the signed-in user 5 nothing.
+const ALLOWED = [6 => ['graphs' => [1], 'devices' => [2]]];
+
+// Device 2 is in site 7, device 3 in site 8.
+const SITES = [2 => 7, 3 => 8];
+
+function allowed_branches_items() : array {
+	$items = [];
+
+	// id => [parent, graph, device, site, tree]
+	foreach ([
+		20 => [0, 0, 0, 0, 1], 30 => [20, 1, 0, 0, 1],                          // holds a permitted graph
+		21 => [0, 0, 0, 0, 1], 31 => [21, 9, 0, 0, 1], 32 => [21, 0, 0, 8, 1],  // holds nothing permitted
+		22 => [0, 0, 0, 0, 1], 33 => [22, 0, 0, 8, 1], 34 => [22, 0, 2, 0, 1],  // a site, and a permitted device next to it
+		23 => [0, 0, 0, 0, 1], 24 => [23, 0, 0, 0, 1], 35 => [24, 0, 2, 0, 1],  // a permitted device one level down
+		25 => [0, 0, 0, 0, 1], 36 => [25, 0, 0, 7, 1],                          // a site with a permitted device
+		26 => [0, 0, 0, 0, 1],                                                  // empty
+		27 => [28, 0, 0, 0, 1], 28 => [27, 0, 0, 0, 1], 37 => [28, 1, 0, 0, 1], // a parent cycle
+		38 => [0, 0, 0, 8, 1],                                              // a site at the root of the tree
+		40 => [0, 0, 0, 0, 2], 41 => [40, 1, 0, 0, 2],                          // another tree
+	] as $id => [$parent, $graph, $host, $site, $tree]) {
+		$items[] = ['id' => $id, 'parent' => $parent, 'local_graph_id' => $graph, 'host_id' => $host, 'site_id' => $site, 'graph_tree_id' => $tree];
+	}
+
+	return $items;
+}
 
 function auth_valid_user(mixed &$user_id) : bool {
 	return true;
@@ -32,7 +62,7 @@ function read_config_option(string $name) : int {
 }
 
 function get_allowed_trees() : array {
-	return [['id' => 1, 'name' => 'Tree']];
+	return [['id' => 1, 'name' => 'Tree'], ['id' => 2, 'name' => 'Other']];
 }
 
 function get_simple_device_perms(int $user_id) : bool {
@@ -47,12 +77,43 @@ function get_policies(int $user_id) : array {
 	return [];
 }
 
-function get_allowed_devices() : array {
-	return [];
+function allowed_branches_ids(string $sql_where, string $column) : ?array {
+	return preg_match('/^' . $column . ' IN\(([0-9,]+)\)$/', $sql_where, $ids) ? array_map('intval', explode(',', $ids[1])) : null;
+}
+
+function get_allowed_graphs(string $sql_where = '', mixed $sql_order = '', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0) : array {
+	$GLOBALS['branch_checks']++;
+	$allowed = ALLOWED[$user_id ?: $_SESSION['sess_user_id']]['graphs'] ?? [];
+
+	return array_map(static fn (int $id) : array => ['local_graph_id' => $id], array_values(array_intersect(allowed_branches_ids($sql_where, 'gl\.id'), $allowed)));
+}
+
+function get_allowed_devices(string $sql_where = '', mixed $sql_order = '', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0) : array {
+	$GLOBALS['branch_checks']++;
+	$allowed = $GLOBALS['branch_perms']['devices'] ? [2, 3] : (ALLOWED[$user_id ?: $_SESSION['sess_user_id']]['devices'] ?? []);
+	$ids     = allowed_branches_ids($sql_where, 'h\.id');
+	$sites   = allowed_branches_ids($sql_where, 'h\.site_id');
+	$rows    = [];
+
+	foreach ($allowed as $id) {
+		if (($ids === null || in_array($id, $ids, true)) && ($sites === null || in_array(SITES[$id], $sites, true))) {
+			$rows[] = ['id' => $id, 'description' => 'device', 'site_id' => SITES[$id]];
+		}
+	}
+
+	return $rows;
 }
 
 function cacti_sizeof(mixed $value) : int {
 	return is_array($value) ? count($value) : 0;
+}
+
+function array_rekey(array $rows, string $key, string $value) : array {
+	return array_column($rows, $value, $key);
+}
+
+function db_qstr(string $value) : string {
+	return "'" . $value . "'";
 }
 
 function __(string $text) : string {
@@ -60,34 +121,93 @@ function __(string $text) : string {
 }
 
 function get_total_row_data() : int {
-	return 4;
+	return count($GLOBALS['branch_rows']);
 }
 
-// Branch 21 and the tree root hold nothing the user may view.
-function is_tree_branch_empty(mixed $tree_id, mixed $parent) : bool {
-	return in_array((int) $parent, [0, 21], true);
+// Answers the queries that is_tree_branch_empty() and get_filled_tree_branches() make.
+function db_fetch_assoc_prepared(string $sql, array $params) : array {
+	if (strpos($sql, 'FROM host') !== false) {
+		return array_map(static fn (int $id) : array => ['id' => $id], array_keys(SITES, (int) $params[0], true));
+	}
+
+	if (strpos($sql, 'graph_tree_id IN (') !== false) {
+		return array_values(array_filter(allowed_branches_items(), static fn (array $item) : bool => in_array($item['graph_tree_id'], $params)));
+	}
+
+	return array_values(array_filter(allowed_branches_items(), static fn (array $item) : bool => $item['graph_tree_id'] == $params[0] && $item['parent'] == $params[1] &&
+		(strpos($sql, 'local_graph_id > 0') === false || $item['local_graph_id'] > 0) && (strpos($sql, 'host_id > 0') === false || $item['host_id'] > 0) &&
+		(strpos($sql, 'site_id > 0') === false || $item['site_id'] > 0) && (strpos($sql, 'host_id = 0') === false || ($item['host_id'] == 0 && $item['local_graph_id'] == 0))));
 }
 
+// Answers the list with its branch items, limited as the query asks.
 function db_fetch_assoc(string $sql) : array {
 	if (strpos($sql, 'SELECT DISTINCT h.id') !== false) {
 		return [];
 	}
 
-	return [
-		['id' => '20', 'name' => 'Branch: permitted', 'graph_tree_id' => '1', 'branch_id' => '20'],
-		['id' => '21', 'name' => 'Branch: other', 'graph_tree_id' => '1', 'branch_id' => '21'],
-		['id' => '22', 'name' => 'Branch: site in other', 'graph_tree_id' => '1', 'branch_id' => '21'],
-		['id' => '23', 'name' => 'Branch: site at the root', 'graph_tree_id' => '1', 'branch_id' => '0'],
-	];
+	if (strpos($sql, 'SELECT DISTINCT gt.id') !== false) {
+		return [['id' => '1']];
+	}
+
+	$filled = preg_match('/IF\(gti\.site_id > 0, gti\.parent, gti\.id\) IN \(([0-9,]+)\)/', $sql, $ids) ? explode(',', $ids[1]) : null;
+	$rows   = [];
+
+	foreach (allowed_branches_items() as $item) {
+		if ($item['graph_tree_id'] == 1 && $item['local_graph_id'] == 0 && $item['host_id'] == 0 && ($filled === null || in_array($item['site_id'] > 0 ? $item['parent'] : $item['id'], $filled))) {
+			$rows[] = ['id' => (string) $item['id'], 'name' => 'Branch: ' . $item['id']];
+		}
+	}
+
+	return $GLOBALS['branch_rows'] = $rows;
 }
 
-test('a restricted user is offered only the branches the tree view shows', function (bool $devices, bool $graphs) : void {
+function allowed_branches_list(int $user_id) : array {
+	$total = 0;
+	$ids   = array_map('intval', array_column(get_allowed_branches('gt.id = 1', 'name', '', $total, $user_id), 'id'));
+
+	expect($total)->toBe(count($ids));
+	sort($ids);
+
+	return $ids;
+}
+
+beforeEach(function () : void {
+	$_SESSION = ['sess_user_id' => 5];
+
+	$GLOBALS['branch_perms']  = ['devices' => false, 'graphs' => false];
+	$GLOBALS['branch_rows']   = [];
+	$GLOBALS['branch_checks'] = 0;
+});
+
+test('a restricted user is offered only the branches the tree view shows', function () : void {
+	expect(allowed_branches_list(6))->toBe([20, 22, 23, 24, 25, 27, 28, 33, 36, 38]);
+
+	// the devices of the list, and one check for the graphs, the devices and the sites
+	expect($GLOBALS['branch_checks'])->toBe(4);
+});
+
+test('the list is that of the given user', function () : void {
+	expect(allowed_branches_list(5))->toBe([38]);
+
+	$_SESSION = ['sess_user_id' => 6];
+
+	expect(allowed_branches_list(5))->toBe([38]);
+});
+
+test('the list and the tree view agree on every branch', function (bool $devices, bool $graphs) : void {
 	$GLOBALS['branch_perms'] = ['devices' => $devices, 'graphs' => $graphs];
 
-	$total = 0;
+	$_SESSION = ['sess_user_id' => 6];
+	$shown    = [];
 
-	expect(array_column(get_allowed_branches('', 'name', '', $total, 50), 'id'))->toBe(['20', '23'])
-		->and($total)->toBe(2);
+	foreach ([20, 21, 22, 23, 24, 25, 26] as $id) {
+		if (!is_tree_branch_empty(1, $id)) {
+			$shown[] = $id;
+		}
+	}
+
+	expect($shown)->toContain(22)
+		->and(array_values(array_intersect(allowed_branches_list(6), [20, 21, 22, 23, 24, 25, 26])))->toBe($shown);
 })->with([
 	'graph restrictions'  => [true, false],
 	'device restrictions' => [false, true],
@@ -97,8 +217,6 @@ test('a restricted user is offered only the branches the tree view shows', funct
 test('a user without restrictions keeps the empty branches', function () : void {
 	$GLOBALS['branch_perms'] = ['devices' => true, 'graphs' => true];
 
-	$total = 0;
-
-	expect(get_allowed_branches('', 'name', '', $total, 50))->toHaveCount(4)
-		->and($total)->toBe(4);
+	expect(allowed_branches_list(6))->toContain(21, 26)
+		->and($GLOBALS['branch_checks'])->toBe(0);
 });
