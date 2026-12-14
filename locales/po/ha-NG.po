@@ -1075,6 +1075,12 @@ msgstr "Kunna"
 msgid "Disable"
 msgstr "Kashe"
 
+#: automation_graph_rules.php automation_tree_rules.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Rule Item no longer exists or does not belong to this Rule."
+msgstr "Sunan wannan Samfurin Jadawali."
+
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "An yi yunƙurin aiwatar da SQL injection a cikin sarrafa Jadwali ta atomatik"
@@ -1812,6 +1818,10 @@ msgid "Clear Filtered"
 msgstr "Share Waɗanda Aka Tace"
 
 #: automation_snmp.php
+msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
+msgstr ""
+
+#: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr "Danna 'Ci gaba' don share waɗannan Zaɓuɓɓukan SNMP masu zuwa."
 
@@ -2206,6 +2216,10 @@ msgid "Invalid CDEF"
 msgstr "CDEF Mara Inganci"
 
 #: cdef.php
+msgid "The CDEF Item no longer exists or does not belong to this CDEF."
+msgstr ""
+
+#: cdef.php
 msgid "One or more CDEFs are in use and cannot be deleted."
 msgstr "Ana amfani da CDEF ɗaya ko fiye kuma ba za a iya goge su ba."
 
@@ -2586,6 +2600,12 @@ msgid "No Color Templates Found"
 msgstr "Ba a Sami Samfuran Launi Ba"
 
 #: color_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Color Template Item no longer exists or does not belong to this Color Template."
+msgstr "Sunan wannan Samfurin Jadawali."
+
+#: color_templates_items.php
 msgid "Color Template or Item not found."
 msgstr "Ba a sami Samfurin Launi ko Abu ba."
 
@@ -2949,6 +2969,12 @@ msgid "Input Whitelisting is in effect.  Changes in this Data Input Method requi
 msgstr "Jerin Amincewa na Shigarwa yana aiki. Canje-canje a cikin wannan Hanyar Shigar da Bayanai suna buƙatar sake gudanar da rubutun CLI na Input Whitelist (cli/input_whitelist.php) ta amfani da zaɓuɓɓukan --audit da --update duka kafin a sake tambayar Tushen Bayanai."
 
 #: data_input.php
+#, fuzzy
+#| msgid "The method used to gather information for this Data Input Method."
+msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
+msgstr "Hanyar da aka yi amfani da ita don tattara bayanai na wannan Hanyar Shigar da Bayanai."
+
+#: data_input.php
 #, php-format
 msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr "Filin shigarwa <%1$s> yana buƙatar Lambar Nau'i ta Musamman \"%2$s\"."
@@ -3163,6 +3189,12 @@ msgid "The XML Path must be an existing file under the Cacti resource directory.
 msgstr ""
 
 #: data_queries.php
+#, fuzzy
+#| msgid "The number of Graphs Templates using this Data Query."
+msgid "The associated Graph Template no longer exists or does not belong to this Data Query."
+msgstr "Adadin Samfuran Jadawali da ke amfani da wannan Tambayar Bayanai."
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "Danna 'Ci gaba' don Share Tambayar Bayanai mai zuwa."
@@ -3189,6 +3221,12 @@ msgid "Duplicate Data Query"
 msgid_plural "Duplicate Data Queries"
 msgstr[0] "Yi kwafin Tambayar Bayanai"
 msgstr[1] "Yi kwafin Tambayoyin Bayanai"
+
+#: data_queries.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
+msgstr "Sunan wannan Samfurin Jadawali."
 
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
@@ -3357,6 +3395,12 @@ msgstr ""
 #: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Canza Bugun Zuciya daga wannan shafin ba ya canza Bugun Zuciya ga Tusoshin Bayanai naku da ke akwai. Yi amfani da aikin 'tune' na RRDtool don yin wannan canjin a bugun zuciyar RRDfiles ɗinku da ke akwai, ko gudanar da kayan aikin CLI na update_heartbeat.php don gyarawa.<br>"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The RRA no longer exists or does not belong to this Data Source Profile."
+msgstr "Sunan wannan Samfurin Jadawali."
 
 #: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile"
@@ -3585,6 +3629,12 @@ msgid "Reapply Suggested Names"
 msgstr "Sake Aiwatar da Sunayen da Aka Ba da Shawara"
 
 #: data_sources.php
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Source Item no longer exists or does not belong to this Data Source."
+msgstr "Hanyar Shigar da Bayanai da aka yi amfani da ita don tattara bayanai na Tusoshin Bayanai masu alaƙa da wannan Tambayar Bayanai."
+
+#: data_sources.php
 msgid "Click 'Continue' to delete the following Data Source"
 msgid_plural "Click 'Continue' to delete following Data Sources"
 msgstr[0] "Danna 'Ci gaba' don share Tushen Bayanai mai zuwa"
@@ -3687,6 +3737,12 @@ msgstr "Ba a Shigar da Komai Ba"
 #: data_sources.php data_templates.php
 msgid "No Input Fields for the Selected Data Input Source"
 msgstr "Babu Filayen Shigarwa don Zaɓaɓɓen Tushen Shigar da Bayanai"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Data Source does not exist."
+msgid "The Data Source no longer exists."
+msgstr "Tushen Bayanai ba ya nan."
 
 #: data_sources.php
 msgid "The RRDfile could not be read, so no repairs were performed."
@@ -3894,6 +3950,12 @@ msgstr "Babu Haɗaɗɗu"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Canja Tsari"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Data Source Item no longer exists or does not belong to this Data Template."
+msgstr "Sunan wannan Samfurin Jadawali."
 
 #: data_templates.php
 #, php-format
@@ -4228,6 +4290,10 @@ msgid "Quick Sync Graphs"
 msgstr "Daidaita Jadawalai cikin Sauri"
 
 #: graph_templates.php
+msgid "The Graph Template no longer exists or does not match this form."
+msgstr ""
+
+#: graph_templates.php
 #, php-format
 msgid "Sync of Graph Template '%s' Resulted in %s Repairs!"
 msgstr "Daidaita Samfurin Jadawali '%1$s' ya haifar da gyare-gyare %2$s!"
@@ -4365,6 +4431,12 @@ msgid "The Graph Item Input relationship is invalid."
 msgstr "Alaƙar Shigarwar Abin Jadawali ba ta da inganci."
 
 #: graph_templates_inputs.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item Input no longer exists or does not belong to this Graph Template."
+msgstr "Sunan wannan Samfurin Jadawali."
+
+#: graph_templates_inputs.php
 #, php-format
 msgid "Graph Item Inputs [edit graph: %s]"
 msgstr "Shigarwar Abubuwan Zane [gyara zane: %s]"
@@ -4393,6 +4465,12 @@ msgstr "Mafi Girma:"
 #: graph_templates_items.php graphs_items.php
 msgid "Min:"
 msgstr "Mafi Ƙanƙanta:"
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph Template."
+msgstr "Sunan wannan Samfurin Jadawali."
 
 #: graph_templates_items.php
 #, php-format
@@ -4602,6 +4680,12 @@ msgstr "An ƙirƙiri zane: %s"
 #: graphs.php lib/template.php
 msgid "ERROR: No Data Source associated. Check Template"
 msgstr "KUSKURE: Babu Tushen Bayanai da ke da alaƙa. Duba Samfuri"
+
+#: graphs.php
+#, fuzzy
+#| msgid "The Graph you requested does not exist."
+msgid "The Graph no longer exists or does not match this form."
+msgstr "Jadawalin da ka nema ba ya nan."
 
 #: graphs.php
 msgid "A Graph Item Input contains an invalid field or value."
@@ -4825,6 +4909,12 @@ msgstr "Lambar shaidar rumbun adana bayanai ta ciki don wannan Jadawalin Zane. Y
 #: graphs.php
 msgid "Empty Graph"
 msgstr "Jadawalin Zane Mara Komai"
+
+#: graphs_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph."
+msgstr "Sunan wannan Samfurin Jadawali."
 
 #: graphs_items.php
 msgid "Data Sources [No Device]"
@@ -20299,6 +20389,10 @@ msgid "Severity Level: %s"
 msgstr "Matakin Tsanani: %s"
 
 #: vdef.php
+msgid "The VDEF Item no longer exists or does not belong to this VDEF."
+msgstr ""
+
+#: vdef.php
 msgid "VDEF not found."
 msgstr "Ba a sami VDEF ba."
 
@@ -20489,12 +20583,6 @@ msgstr "Ana amfani da CDEF ɗaya ko fiye kuma ba za a iya goge su ba."
 #| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more GPRINT Presets are in use and cannot be deleted."
 msgstr "Ana amfani da CDEF ɗaya ko fiye kuma ba za a iya goge su ba."
-
-#: graph_templates_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
-msgid "The Graph Item does not belong to this Graph Template."
-msgstr "Sunan wannan Samfurin Jadawali."
 
 #: graph_templates_items.php graphs_items.php
 msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."
