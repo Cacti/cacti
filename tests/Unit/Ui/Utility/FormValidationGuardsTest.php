@@ -139,6 +139,27 @@ test('the legend item types only add new graph items', function () {
 		->and($edit['new'])->toBe([4, 10, 15]);
 });
 
+test('an object that came into use after the list was drawn is not deleted', function (string $page, string $message, string $deleted) {
+	$res = form_validation_probe('in_use:' . $page);
+
+	$deletes = array_values(array_filter($res['executes'], fn ($execute) => str_starts_with($execute[0], 'DELETE FROM')));
+
+	expect($res['messages'])->toBe([$message]);
+
+	if ($deleted == 'removed') {
+		expect($res['out']['removed'])->toBe(['2'])
+			->and($deletes)->toBe([]);
+	} else {
+		expect($deletes[0])->toBe([$deleted, ['2']]);
+	}
+})->with([
+	'gprint preset'       => ['gprint', 'gprint_in_use', 'DELETE FROM graph_templates_gprint WHERE id IN (?)'],
+	'data source profile' => ['profile', 'profile_in_use', 'DELETE FROM data_source_profiles WHERE id IN (?)'],
+	'vdef'                => ['vdef', 'vdef_in_use', 'DELETE FROM vdef WHERE id IN (?)'],
+	'data input method'   => ['input', 'data_input_in_use', 'removed'],
+	'data query'          => ['query', 'data_query_in_use', 'removed'],
+]);
+
 test('changing the sort type of a tree sorts the whole tree from its root level', function () {
 	$res = form_validation_probe('tree_save:sort');
 

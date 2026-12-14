@@ -484,6 +484,44 @@ try {
 			}
 
 			break;
+		case 'in_use':
+			function sanitize_unserialize_selected_items($items) {
+				return array('1', '2');
+			}
+
+			function cacti_count($value) {
+				return cacti_sizeof($value);
+			}
+
+			function api_data_input_remove($id) {
+				$GLOBALS['probe']['out']['removed'][] = $id;
+			}
+
+			function data_query_remove($id) {
+				$GLOBALS['probe']['out']['removed'][] = $id;
+			}
+
+			/* item 1 is in use everywhere, item 2 nowhere */
+			$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER, gprint_id INTEGER, vdef_id INTEGER)');
+			$pdo->exec('CREATE TABLE data_template_data (id INTEGER, data_source_profile_id INTEGER, data_input_id INTEGER)');
+			$pdo->exec('CREATE TABLE graph_local (id INTEGER, snmp_query_id INTEGER)');
+			$pdo->exec('INSERT INTO graph_templates_item VALUES (11523, 1, 1)');
+			$pdo->exec('INSERT INTO data_template_data VALUES (5, 1, 1)');
+			$pdo->exec('INSERT INTO graph_local VALUES (7, 1)');
+
+			$pages = array(
+				'gprint'   => array('gprint_presets.php', 'form_actions'),
+				'profile'  => array('data_source_profiles.php', 'form_actions'),
+				'vdef'     => array('vdef.php', 'vdef_form_actions'),
+				'input'    => array('data_input.php', 'form_actions'),
+				'query'    => array('data_queries.php', 'form_actions'),
+			);
+
+			probe_load($pages[$variant][0], $pages[$variant][1]);
+			probe_request(array('selected_items' => 'x', 'drp_action' => '1'));
+			call_user_func('FormProbe\\' . $pages[$variant][1]);
+
+			break;
 		case 'tree_rename':
 			function api_tree_sort_branch(...$args) {
 			}

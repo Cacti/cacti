@@ -390,6 +390,18 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') { /* delete */
+				/* a data query that has graphs since the list was drawn is kept */
+				$in_use = array_rekey(db_fetch_assoc_prepared('SELECT DISTINCT snmp_query_id AS id
+					FROM graph_local
+					WHERE snmp_query_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+					$selected_items), 'id', 'id');
+
+				if (cacti_sizeof($in_use)) {
+					raise_message('data_query_in_use', __('One or more Data Queries are in use and cannot be deleted.'), MESSAGE_LEVEL_ERROR);
+
+					$selected_items = array_values(array_diff($selected_items, $in_use));
+				}
+
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
 					 data_query_remove($selected_items[$i]);
 				}
