@@ -145,7 +145,7 @@ function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options =
 	$value = $GLOBALS['probe']['req'][$name] ?? '';
 
 	if ($filter != FILTER_VALIDATE_INT) {
-		return filter_var($value, $filter);
+		return filter_var($value, $filter, $options);
 	}
 
 	if ($value !== '' && !is_numeric($value)) {
@@ -313,6 +313,16 @@ try {
 			}
 
 			\FormProbe\form_save();
+
+			break;
+		case 'tree_delete':
+			function sanitize_unserialize_selected_items($items) {
+				return array('5', '6');
+			}
+
+			probe_load('tree.php', 'form_actions');
+			probe_request(array('selected_items' => 'x', 'drp_action' => '1'));
+			\FormProbe\form_actions();
 
 			break;
 		case 'tree_rename':
@@ -513,6 +523,24 @@ try {
 
 			cacti_fixture_source_function($root . '/lib/functions.php', 'sanitize_search_string', '');
 			probe_load('automation_tree_rules.php', 'automation_tree_rules_edit');
+
+			if ($variant == 'tree') {
+				$pdo->exec('CREATE TABLE graph_tree (id INTEGER, name TEXT)');
+				$pdo->exec("INSERT INTO graph_tree VALUES (1, 'Default Tree')");
+
+				foreach (array('deleted' => '5', 'present' => '1') as $name => $tree_id) {
+					probe_request(array('id' => '', 'name' => 'probe', 'tree_id' => $tree_id));
+
+					try {
+						\FormProbe\automation_tree_rules_edit();
+					} catch (ProbeStop $e) {
+					}
+
+					$GLOBALS['probe']['out'][$name] = $GLOBALS['probe']['out']['fields']['tree_id']['none_value'] ?? null;
+				}
+
+				break;
+			}
 
 			probe_request(array('id' => '', 'name' => 'Linux <b>&"Hosts"', 'tree_id' => '1'));
 

@@ -771,6 +771,12 @@ function form_actions() {
 				db_execute_prepared('DELETE FROM graph_tree WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 				db_execute_prepared('DELETE FROM graph_tree_items WHERE graph_tree_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
+				/* tree rules that target a deleted tree have nowhere left to add items */
+				db_execute_prepared("UPDATE automation_tree_rules
+					SET enabled = ''
+					WHERE tree_id IN (" . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+					$selected_items);
+
 				/**
 			 	 * Save the last time a tree or branch was created/updated
 				 * for Caching.

@@ -685,6 +685,11 @@ function automation_tree_rules_edit() {
 		$form_array = $fields_automation_tree_rules_edit1;
 	}
 
+	/* a rule whose tree was deleted shows no tree instead of the first one */
+	if (!empty($rule['tree_id']) && !db_fetch_cell_prepared('SELECT id FROM graph_tree WHERE id = ?', array($rule['tree_id']))) {
+		$form_array['tree_id']['none_value'] = __('None');
+	}
+
 	draw_edit_form(array(
 		'config' => array('no_form_tag' => true),
 		'fields' => inject_form_variables($form_array, (isset($rule) ? $rule : array()))

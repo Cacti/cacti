@@ -48,6 +48,20 @@ test('a tree that fails validation is shown again instead of a new tree', functi
 		->and($res['saves'])->toBe(array());
 });
 
+test('deleting a tree disables the tree rules that target it', function () {
+	$res = form_validation_probe('tree_delete');
+
+	expect($res['executes'])->toContain(array("UPDATE automation_tree_rules SET enabled = '' WHERE tree_id IN (?,?)", array('5', '6')))
+		->and($res['headers'])->toBe(array('Location: tree.php?header=false'));
+});
+
+test('a tree rule whose tree was deleted shows no tree instead of the first one', function () {
+	$res = form_validation_probe('tree_rule_edit:tree');
+
+	expect($res['out']['deleted'])->toBe('None')
+		->and($res['out']['present'])->toBeNull();
+});
+
 test('changing the sort type of a tree sorts the whole tree from its root level', function () {
 	$res = form_validation_probe('tree_save:sort');
 
