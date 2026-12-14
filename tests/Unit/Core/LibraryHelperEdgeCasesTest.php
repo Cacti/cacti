@@ -3,6 +3,7 @@
 
 require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
 require_once dirname(__DIR__, 2) . '/Helpers/FakeMySQLPDO.php';
+require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 require_once dirname(__DIR__, 3) . '/include/global.php';
 
 beforeEach(function () {
@@ -18,6 +19,8 @@ beforeEach(function () {
 	$this->db            = new FakeMySQLPDO();
 
 	$database_sessions[$this->connectionKey] = $this->db;
+
+	$config[OPTIONS_CLI]['log_validation'] = '';
 });
 
 afterEach(function () {
@@ -117,3 +120,21 @@ test('a browser time zone that is not an offset is ignored', function (string $c
 	cacti_time_zone_set();
 	expect($_SESSION[SESS_BROWSER_PHP_TZ])->toBe('Asia/Kolkata');
 })->with(['', 'abc', '1e999', '99999']);
+
+test('a list posted for a field with a pattern fails validation', function () {
+	$_SESSION = [];
+
+	expect(form_input_validate(['12'], 'latitude', '^[0-9]+$', true))->toBe(['12']);
+	expect($_SESSION[SESS_ERROR_FIELDS])->toHaveKey('latitude')
+		->and($_SESSION[SESS_FIELD_VALUES]['latitude'])->toBe('')
+		->and(is_error_message())->toBeTrue();
+
+	// Fields without a pattern, such as multiple selections, still accept a list
+	$_SESSION = [];
+	expect(form_input_validate(['12'], 'hosts', '', true))->toBe(['12']);
+	expect($_SESSION)->not->toHaveKey(SESS_ERROR_FIELDS)
+		->and($_SESSION[SESS_FIELD_VALUES]['hosts'])->toBe(['12']);
+
+	expect(form_input_validate('12', 'latitude', '^[0-9]+$', true))->toBe('12');
+	expect($_SESSION)->not->toHaveKey(SESS_ERROR_FIELDS);
+});

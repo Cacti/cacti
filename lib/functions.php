@@ -1276,6 +1276,11 @@ function form_input_validate(mixed $field_value, string $field_name, string $reg
 
 	if ($allow_nulls === false && $field_value == '') {
 		$report_message = __("Form Validation Failed: Variable '%s' does not allow nulls and variable is null", $field_name);
+	} elseif ($regexp_match != '' && is_array($field_value)) {
+		// The form shows the retained value again, so do not keep the array for it
+		$_SESSION[SESS_FIELD_VALUES][$field_name] = '';
+
+		$report_message = __("Form Validation Failed: Variable '%s' with Value '%s' Failed REGEX '%s'", $field_name, 'array', $regexp_match);
 	} elseif ($regexp_match != '' && !preg_match('/' . $regexp_match . '/', $field_value)) {
 		$report_message = __("Form Validation Failed: Variable '%s' with Value '%s' Failed REGEX '%s'", $field_name, $field_value, $regexp_match);
 	}
