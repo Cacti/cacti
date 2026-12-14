@@ -1050,6 +1050,21 @@ function data_query_snmp_walk_empty($session) {
 }
 
 /**
+ * Shorten an IP address that was parsed from an OID. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @param string $ip_value The address to shorten.
+ * @param string $value The value to keep when the address has no binary form.
+ *
+ * @return string The short form, or $value for an address such as one with a zone.
+ */
+function data_query_shorten_ip($ip_value, $value) {
+	$packed = @inet_pton($ip_value);
+
+	return $packed === false ? $value : inet_ntop($packed);
+}
+
+/**
  * Queries SNMP data for a specific host and SNMP query ID. Used as part of Cacti's lib
  * functionality.
  *
@@ -1415,7 +1430,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 						// Check for ip address and shorten
 						if (is_ipaddress($ip_value)) {
-							$value = inet_ntop(inet_pton($ip_value));
+							$value = data_query_shorten_ip($ip_value, $value);
 						}
 					}
 
@@ -1711,7 +1726,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 						// Check for ip address and shorten
 						if (is_ipaddress($ip_value)) {
-							$parse_value = inet_ntop(inet_pton($ip_value));
+							$parse_value = data_query_shorten_ip($ip_value, $parse_value);
 						}
 
 						debug_log_insert('data_query', __esc('Found item [%s=\'%s\'] index: %s [from regexp oid parse]', $field_name, $parse_value, $snmp_index));
