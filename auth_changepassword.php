@@ -323,9 +323,7 @@ if (isset_request_var('ref')) {
 		} else {
 			$server_ip   = gethostbyname($_SERVER['SERVER_NAME']);
 			$server_ref  = gethostbyname($ref_parts['host']);
-			if ($server_ip == $server_ref) {
-				$valid = true;
-			}
+			$valid       = ($server_ip == $server_ref);
 		}
 	} else {
 		$valid = false;

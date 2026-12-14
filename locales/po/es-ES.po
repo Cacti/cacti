@@ -18004,6 +18004,16 @@ msgstr "La última vez que este Recolector de datos se sincronizó con el sitio 
 msgid "No Data Collectors Found"
 msgstr "No se encontraron Recolectores de datos"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "No se encontraron Recolectores de datos"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Comprobación de RRD"

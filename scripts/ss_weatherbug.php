@@ -54,7 +54,9 @@ function ss_weatherbug() {
 function ss_weatherbug_collect() {
 	$url = 'http://wisapidata.weatherbug.com/WxDataISAPI/WxDataISAPI.dll?Magic=10991&RegNum=3647055&ZipCode=17241&StationID=NWVLL&Units=0&Version=2.7&Fore=1&t=1015084854/';
 
-	$response = cacti_http($url, 10);
+	// the WeatherBug API is a public service, so internal destinations are refused
+	$status   = 0;
+	$response = cacti_http($url, 10, array(), $status, array('deny_private' => true));
 
 	if ($response === false) {
 		return array(ss_weatherbug_format(array_fill(0, 16, 'U')), 1);

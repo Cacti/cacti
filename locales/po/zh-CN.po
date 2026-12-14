@@ -17961,6 +17961,16 @@ msgstr "此数据采集器最后一次与主Cacti 站点完全同步。"
 msgid "No Data Collectors Found"
 msgstr "未找到数据采集器"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "未找到数据采集器"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "RRD 检查"

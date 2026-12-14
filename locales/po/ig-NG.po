@@ -17888,6 +17888,16 @@ msgstr "Oge ikpeazụ e mekọrịtara Onye Nchịkọta Data a n'uju na saịt�
 msgid "No Data Collectors Found"
 msgstr "Ahụghị Onye Nchịkọta Data Ọ Bụla"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Ahụghị Onye Nchịkọta Data Ọ Bụla"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Nyocha RRD"
