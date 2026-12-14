@@ -421,8 +421,8 @@ function data_query_remote_result($result) {
  * data_input_data and host_snmp_cache differ, as they can after a partial character set
  * conversion, so the data source side is converted to the cache column's character set and
  * collation. The cache column stays bare, so its field_value index remains usable, and no index
- * hint is given because upgraded installs can lack that index. MIN() selects one stable match
- * when cached identities are duplicated.
+ * hint is given because upgraded installs can lack that index. When several cached
+ * identities match, one with the same upper and lower case comes first, then the lowest index.
  *
  * @param int    $host_id        The id of the device that owns the data sources.
  * @param int    $snmp_query_id  The id of the data query that owns the data sources.
@@ -460,7 +460,10 @@ function data_query_local_data($host_id, $snmp_query_id, $old_sort_field, $new_s
 		ON cache.host_id = dl.host_id AND cache.snmp_query_id = dl.snmp_query_id
 		AND cache.field_name = ' . $cache_type . '
 		AND cache.snmp_index = (
-			SELECT MIN(identity_cache.snmp_index)
+			SELECT COALESCE(
+				MIN(CASE WHEN HEX(identity_cache.field_value) = HEX(' . $cache_identity . ') THEN identity_cache.snmp_index END),
+				MIN(identity_cache.snmp_index)
+			)
 			FROM host_snmp_cache AS identity_cache
 			WHERE identity_cache.host_id = dl.host_id AND identity_cache.snmp_query_id = dl.snmp_query_id
 			AND identity_cache.field_name = ' . $cache_type . '
@@ -2244,8 +2247,9 @@ function data_query_index($index_type, $index_value, $host_id, $data_query_id) {
 		WHERE field_name = ?
 		AND field_value = ?
 		AND host_id = ?
-		AND snmp_query_id = ?",
-		array($index_type, $index_value, $host_id, $data_query_id));
+		AND snmp_query_id = ?
+		ORDER BY HEX(field_value) = HEX(?) DESC, snmp_index",
+		array($index_type, $index_value, $host_id, $data_query_id, $index_value));
 }
 
 /**
