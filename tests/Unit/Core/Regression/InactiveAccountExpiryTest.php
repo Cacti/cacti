@@ -160,7 +160,7 @@ cacti_fixture_source_block($root . '/poller_maintenance.php', __NAMESPACE__, '~^
 function seed(array $accounts) {
 	$db = new \PDO('sqlite::memory:');
 	$db->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-	$db->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, password TEXT, realm INTEGER, enabled TEXT, lastlogin INTEGER, lastchange INTEGER DEFAULT -1, must_change_password TEXT DEFAULT \'\', locked TEXT DEFAULT \'\')');
+	$db->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, password TEXT, realm INTEGER, enabled TEXT, lastlogin INTEGER, lastchange INTEGER DEFAULT -1, must_change_password TEXT DEFAULT \'\', password_change TEXT DEFAULT \'\', locked TEXT DEFAULT \'\')');
 	$db->exec('CREATE TABLE user_auth_realm (user_id INTEGER, realm_id INTEGER)');
 	$db->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, enabled TEXT)');
 	$db->exec('CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)');
