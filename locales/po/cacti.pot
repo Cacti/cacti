@@ -14449,6 +14449,24 @@ msgstr ""
 msgid "Unmet Dependency:"
 msgstr ""
 
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+msgid "No file was uploaded."
+msgstr ""
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+msgid "The file is empty."
+msgstr ""
+
 #: lib/installer.php
 msgid "Path was not writable"
 msgstr ""
@@ -17198,6 +17216,27 @@ msgstr ""
 msgid "Package Import"
 msgstr ""
 
+#: package_import.php
+msgid "The Package file could not be read"
+msgstr ""
+
+#: package_import.php
+msgid "See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php
+#, php-format
+msgid "The Package \"%s\" validation failed"
+msgstr ""
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr ""
+
 #: plugins.php
 msgid "Uninstall"
 msgstr ""
@@ -18247,10 +18286,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr ""
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr ""
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr ""
 
@@ -18285,6 +18320,16 @@ msgstr ""
 #: templates_export.php
 #, php-format
 msgid "Available Templates [%s]"
+msgstr ""
+
+#: templates_export.php
+#, php-format
+msgid "The selected %s does not exist."
+msgstr ""
+
+#: templates_export.php
+#, php-format
+msgid "%s to Export"
 msgstr ""
 
 #: templates_import.php
@@ -18353,6 +18398,10 @@ msgstr ""
 
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
+msgstr ""
+
+#: templates_import.php
+msgid "The Template XML file could not be read"
 msgstr ""
 
 #: tree.php
