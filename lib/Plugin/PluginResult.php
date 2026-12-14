@@ -33,8 +33,9 @@ final readonly class PluginResult {
 	 * @param string $message     What happened, for the administrator.
 	 * @param string $fromVersion The plugin version before the operation.
 	 * @param string $toVersion   The plugin version after it, or the archive it produced.
+	 * @param int    $archiveId   The archive taken of the previous files, 0 when none was.
 	 */
-	public function __construct(public bool $ok, public string $message, public string $fromVersion = '', public string $toVersion = '') {
+	public function __construct(public bool $ok, public string $message, public string $fromVersion = '', public string $toVersion = '', public int $archiveId = 0) {
 	}
 
 	/**

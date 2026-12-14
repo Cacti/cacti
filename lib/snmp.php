@@ -285,8 +285,12 @@ function cacti_snmp_session(string $hostname, mixed $community, mixed $version, 
 		$sec_level = 'authPriv';
 	}
 
+	/* setSecurity() can warn when it rejects the settings; capture the warning with the
+	 * session helper so only the fixed message below is reported */
+	$warning = '';
+
 	try {
-		$session->setSecurity($sec_level, $auth_proto, $auth_pass, $priv_proto, $priv_pass, $context, $engineid);
+		$secured = cacti_snmp_session_call($session, 'setSecurity', [$sec_level, $auth_proto, $auth_pass, $priv_proto, $priv_pass, $context, $engineid], $warning);
 		// @codeCoverageIgnoreStart
 		// setSecurity only throws for a protocol this net-snmp build rejects
 		// (e.g. DES on AES-only builds), which is not portably reproducible here.
@@ -294,6 +298,14 @@ function cacti_snmp_session(string $hostname, mixed $community, mixed $version, 
 		return false;
 	}
 	// @codeCoverageIgnoreEnd
+
+	if ($secured === false) {
+		global $snmp_error;
+
+		$snmp_error = 'SNMPv3 security parameters were rejected, check the authentication and privacy settings';
+
+		return false;
+	}
 
 	return $session;
 }

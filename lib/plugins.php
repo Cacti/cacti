@@ -25,6 +25,7 @@
 use Cacti\Plugin\PluginFetcher;
 use Cacti\Plugin\PluginInstaller;
 use Cacti\Plugin\PluginResult;
+use Cacti\Plugin\PluginUpgradePlan;
 
 require_once __DIR__ . '/Plugin/PluginInstaller.php';
 require_once __DIR__ . '/Plugin/PluginFetcher.php';
@@ -1030,7 +1031,25 @@ function api_plugin_check_config(string $plugin) : ?bool {
 	return false;
 }
 
-function api_plugin_enable(string $plugin) : void {
+/**
+ * Enables a plugin under its lock, unless it is awaiting upgrade.
+ *
+ * @param string $plugin The plugin directory name.
+ *
+ * @return bool True once enabled; false when refused or its configuration check failed.
+ */
+function api_plugin_enable(string $plugin) : bool {
+	return plugin_while_locked($plugin, static fn () => !plugin_awaiting_upgrade($plugin) && api_plugin_enable_locked($plugin));
+}
+
+/**
+ * Enables a plugin; the caller holds its lock and has checked it is not awaiting upgrade.
+ *
+ * @param string $plugin The plugin directory name.
+ *
+ * @return bool True once enabled, false when its configuration check failed.
+ */
+function api_plugin_enable_locked(string $plugin) : bool {
 	$ready = api_plugin_check_config($plugin);
 
 	if ($ready) {
@@ -1048,6 +1067,8 @@ function api_plugin_enable(string $plugin) : void {
 		cacti_log(sprintf('NOTE: Cacti Plugin %s has been enabled by %s', $plugin, $username != '' ? $username : 'cli user'),
 			false, 'PLUGIN');
 	}
+
+	return (bool) $ready;
 }
 
 function api_plugin_is_enabled(string $plugin, bool $force = false) : bool {
@@ -1191,7 +1212,25 @@ function api_plugin_request_is_disabled(int $realm_id = 0, ?string $script_filen
 	return api_plugin_realm_is_disabled($realm_id, $force);
 }
 
-function api_plugin_disable(string $plugin) : void {
+/**
+ * Disables a plugin under its lock, unless it is awaiting upgrade.
+ *
+ * @param string $plugin The plugin directory name.
+ *
+ * @return bool True once disabled; false when refused.
+ */
+function api_plugin_disable(string $plugin) : bool {
+	return plugin_while_locked($plugin, static fn () => !plugin_awaiting_upgrade($plugin) && api_plugin_disable_locked($plugin));
+}
+
+/**
+ * Disables a plugin; the caller holds its lock and has checked it is not awaiting upgrade.
+ *
+ * @param string $plugin The plugin directory name.
+ *
+ * @return bool True.
+ */
+function api_plugin_disable_locked(string $plugin) : bool {
 	api_plugin_disable_hooks($plugin);
 
 	db_execute_prepared('UPDATE plugin_config
@@ -1204,6 +1243,8 @@ function api_plugin_disable(string $plugin) : void {
 	api_plugin_replicate_config();
 
 	cacti_log(sprintf('WARNING: Cacti Plugin %s has been disabled by %s', $plugin, get_username()), false, 'PLUGIN');
+
+	return true;
 }
 
 function api_plugin_remove_data(string $plugin) : void {
@@ -1721,6 +1762,29 @@ function api_plugin_get_available_file_contents(string $plugin, string $tag, str
 }
 
 function api_plugin_archive_remove(string $plugin, string $id) : void {
+	plugin_while_locked($plugin, static function () use ($plugin, $id) : bool {
+		$pending = PluginUpgradePlan::load($plugin);
+
+		// The archive a pending upgrade would roll back to must stay.
+		if ($pending !== null && $pending->archiveId === (int) $id) {
+			raise_message('plugin_archive_pending', __('The Archive for Plugin \'%s\' is needed to roll back its pending Upgrade and was not removed.', $plugin), MESSAGE_LEVEL_ERROR);
+
+			return false;
+		}
+
+		api_plugin_archive_remove_locked($plugin, $id);
+
+		return true;
+	});
+}
+
+/**
+ * Removes a plugin archive; the caller holds the plugin's lock.
+ *
+ * @param string $plugin The plugin directory name.
+ * @param string $id     The archive id.
+ */
+function api_plugin_archive_remove_locked(string $plugin, string $id) : void {
 	db_execute_prepared('DELETE FROM plugin_archive
 		WHERE plugin = ? AND id = ?',
 		[$plugin, $id]);
@@ -1841,6 +1905,104 @@ function plugin_release_matches_version(string $tag, string $version) : bool {
 	}
 
 	return $tag === $version || cacti_version_compare($tag, $version, '=');
+}
+
+/**
+ * Runs a change to a plugin's state while holding the plugin's lock.
+ *
+ * The plugin service holds the same lock while it replaces files or runs an
+ * upgrade, so these changes cannot interleave with one.
+ *
+ * @param string   $plugin The plugin directory name.
+ * @param \Closure $work   The change; its return value is passed back.
+ *
+ * @return bool What $work returned, or false when the lock is held elsewhere.
+ */
+function plugin_while_locked(string $plugin, \Closure $work) : bool {
+	// cacti_process_registry_lock() reports a failure to create the lock as false.
+	$lock = plugin_operation_lock($plugin);
+
+	if ($lock === false) {
+		raise_message('plugin_locked', __('Plugin \'%s\' could not be locked for this change. Check the database connection and the Cacti log.', $plugin), MESSAGE_LEVEL_ERROR);
+		cacti_log(sprintf('ERROR: Plugin %s change refused: its lock could not be created', $plugin), false, 'PLUGIN');
+
+		return false;
+	}
+
+	if (!$lock->acquire()) {
+		raise_message('plugin_locked', __('Another operation on Plugin \'%s\' is in progress. Try again shortly.', $plugin), MESSAGE_LEVEL_ERROR);
+		cacti_log(sprintf('WARNING: Plugin %s change refused while another operation holds its lock', $plugin), false, 'PLUGIN');
+
+		return false;
+	}
+
+	// A fatal error in plugin code skips finally; release the lock at shutdown
+	// rather than leave the plugin blocked until the lock expires.
+	/** @var ArrayObject<string, CactiProcessLock|null> $held */
+	$held = new ArrayObject(['lock' => $lock]);
+	register_shutdown_function(static function () use ($held) : void {
+		$pending = $held->offsetGet('lock');
+
+		if ($pending instanceof CactiProcessLock) {
+			$pending->release();
+		}
+	});
+
+	try {
+		return (bool) $work();
+	} finally {
+		$held['lock'] = null;
+		$lock->release();
+	}
+}
+
+/**
+ * Re-runs a plugin's configuration check and marks it ready to enable.
+ *
+ * @param string $plugin The plugin directory name.
+ *
+ * @return bool True when the check passed.
+ */
+function plugin_check_configuration(string $plugin) : bool {
+	return plugin_while_locked($plugin, static function () use ($plugin) : bool {
+		if (plugin_awaiting_upgrade($plugin) || api_plugin_check_config($plugin) !== true) {
+			return false;
+		}
+
+		// A successful recheck makes an installed plugin ready to enable.
+		db_execute_prepared('UPDATE plugin_config
+			SET status = 4
+			WHERE directory = ?
+			AND status = 2',
+			[$plugin]);
+
+		raise_message('plugin_good', __('Plugin \'%s\' passed its configuration check and can be enabled.', $plugin), MESSAGE_LEVEL_INFO);
+
+		return true;
+	});
+}
+
+/**
+ * Refuses a status change while a plugin is Awaiting Upgrade.
+ *
+ * Enabling would run the new code against the old database without its
+ * upgrade, and disabling would drop the point the upgrade rolls back to.
+ *
+ * @param string $plugin The plugin directory name.
+ *
+ * @return bool True when the plugin is awaiting upgrade and the change was refused.
+ */
+function plugin_awaiting_upgrade(string $plugin) : bool {
+	$status = db_fetch_cell_prepared('SELECT status FROM plugin_config WHERE directory = ?', [$plugin]);
+
+	if ((int) $status !== 3) {
+		return false;
+	}
+
+	raise_message('plugin_awaiting_upgrade', __('Plugin \'%s\' is Awaiting Upgrade. Run its Upgrade before enabling, disabling or checking it.', $plugin), MESSAGE_LEVEL_ERROR);
+	cacti_log(sprintf('WARNING: Plugin %s status change refused while it is Awaiting Upgrade', $plugin), false, 'PLUGIN');
+
+	return true;
 }
 
 /**

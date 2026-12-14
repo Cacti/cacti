@@ -96,3 +96,14 @@ test('a child process that only loads the test bootstrap may exit', function () 
 
 	expect($status)->toBe(0, $output);
 });
+
+test('a script that loads the bootstrap works without PHPUnit', function () {
+	// A production install, such as the OpenID Connect e2e container, has no development packages.
+	$code    = 'require $argv[1]; Cacti\Tests\Helpers\RunCompletionGuard::arm(); print "continued";';
+	$process = proc_open([PHP_BINARY, '-r', $code, dirname(__DIR__, 2) . '/Helpers/RunCompletionGuard.php'], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
+	$output  = stream_get_contents($pipes[1]);
+	fclose($pipes[1]);
+
+	expect(proc_close($process))->toBe(0)
+		->and($output)->toBe('continued');
+});

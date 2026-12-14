@@ -12819,8 +12819,6 @@ msgid "Expire Inactive Accounts"
 msgstr ""
 
 #: include/global_settings.php
-msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
-msgstr ""
 
 #: include/global_settings.php
 msgid "Expire Password"
@@ -22270,14 +22268,6 @@ msgid "Are you sure you want to Remove all Plugin Data and Settings?"
 msgstr ""
 
 #: plugins.php
-msgid "Restoring this Plugin Archive will overwrite the current Plugin directory.  If you really want to Restore this Plugin Archive, click 'Restore' below.  Otherwise click 'Cancel'."
-msgstr ""
-
-#: plugins.php
-msgid "Are you sure you want to Restore this Archive?"
-msgstr ""
-
-#: plugins.php
 msgid "Deleting this Plugin Archive is not reversible without a table restore.  If you really want to Delete the Plugin Archive, click 'Delete' below.  Otherwise click 'Cancel'."
 msgstr ""
 
@@ -22355,10 +22345,6 @@ msgstr ""
 
 #: plugins.php
 msgid "To enable fetching of plugins, set your credentials under Console > Configuration > Settings > General"
-msgstr ""
-
-#: plugins.php
-msgid "Restore Archive"
 msgstr ""
 
 #: plugins.php
@@ -25983,6 +25969,35 @@ msgid "No VDEFs"
 msgstr ""
 
 #: include/global_settings.php
+msgid "The number of days a local account may go without signing in before it is disabled, or 0 to never disable inactive accounts.  The Primary Admin, the Guest User, every user template account and the last enabled account with User Management rights are excluded from this policy.  An account that has never signed in starts its period at the next maintenance run."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Warn Before Expiring Inactive Accounts"
+msgstr ""
+
+#: include/global_settings.php
+msgid "When a user signs in to an account that was within this number of days of being disabled for inactivity, warn them that unused accounts are disabled.  Use 0 to never warn."
+msgstr ""
+
+#: lib/Auth/LocalAuthLoginProvider.php
+msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
+msgstr ""
+
+#: lib/auth.php
+#, php-format
+msgid "Your account had not been used for %d days.  Accounts that are not used for %d days are disabled."
+msgstr ""
+
+#: user_admin.php
+msgid "Disabled for Inactivity"
+msgstr ""
+
+#: user_admin.php
+msgid "No (Inactive)"
+msgstr ""
+
+#: include/global_settings.php
 msgid "Allow HTTP Plugin Repository"
 msgstr ""
 
@@ -26196,4 +26211,128 @@ msgstr ""
 #: lib/plugins.php
 #, php-format
 msgid "The plugin repository request failed: %s"
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The Upgrade could not be scheduled; check the Cacti log and run Upgrade from the command line."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' is not installed, so it cannot be upgraded."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' is already at version %s."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The new version was not recorded."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' was upgraded from %s to %s."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Run Upgrade to finish moving Plugin '%s' to version %s."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin upgrade step must take no arguments or the old and new versions."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin upgrade step reported a failure."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' upgrade from %s to %s failed at step '%s'."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin was disabled; check its directory before enabling it."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "The previous files could not be restored from archive %d."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "There was no archive of the previous files to restore."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "Its database may be partially upgraded. "
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin was left disabled with the new files in place; fix the cause and run Upgrade again, or restore an archive."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Files added since the upgrade was scheduled are in archive %d."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The previous files were restored, but the plugin's database changes are not rolled back, so it may be partially upgraded and was left disabled. Plugin upgrade steps should be safe to run again; fix the cause, then load the new version again or re-enable the plugin."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The previous files and status were restored."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' could not be switched off before its files changed."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' %s is older than the installed %s. Confirm the downgrade to continue; database changes made by the newer version are not reverted."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The restored plugin directory does not match its archive."
+msgstr ""
+
+#: lib/plugins.php
+#, php-format
+msgid "The Archive for Plugin '%s' is needed to roll back its pending Upgrade and was not removed."
+msgstr ""
+
+#: lib/plugins.php
+#, php-format
+msgid "Plugin '%s' could not be locked for this change. Check the database connection and the Cacti log."
+msgstr ""
+
+#: lib/plugins.php
+#, php-format
+msgid "Plugin '%s' is Awaiting Upgrade. Run its Upgrade before enabling, disabling or checking it."
+msgstr ""
+
+#: plugins.php
+msgid "This replaces the current Plugin directory with an archived or older copy.  Database changes made by the newer version are not reverted, so the older version may not work with them.  If you really want to continue, click 'Replace Files' below.  Otherwise click 'Cancel'."
+msgstr ""
+
+#: plugins.php
+msgid "Are you sure you want to replace this Plugin's files?"
+msgstr ""
+
+#: plugins.php
+msgid "Replace Files"
+msgstr ""
+
+#: plugins.php
+msgid "Run the Plugin Upgrade to finish installing the new version"
+msgstr ""
+
+#: plugins.php
+msgid "Plugin can not be archived while its Upgrade is pending"
 msgstr ""
