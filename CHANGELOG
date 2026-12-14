@@ -383,6 +383,7 @@ Cacti CHANGELOG
 -issue#9595: Remove the suggested values of a Data Query's Graph Templates when the Data Query is deleted
 -issue#9596: Bind the window resize handler once instead of on every ajax page load
 -issue#9630: Rotate card series through sixteen colours, separate Emerald's series 1 and 3, and keep Emerald's sort arrows clear of right-aligned column titles
+-issue#9684: Repair the stored next step of the installer confirm page, and show the crontab notice there for upgrades from 0.8.5a or earlier
 -issue: Accept quotes and slashes in regular expression search filters
 -issue: Add the local Device to the default Tree only once during installation and run its own Data Queries
 -issue: Apply a changed graph timeshift on the first shift click instead of the next one
