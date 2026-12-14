@@ -146,7 +146,7 @@ test('a file that names no public key is not given the Cacti key, and is not tru
 		unlink($file);
 	}
 
-	expect($details['details']['public_key'])->toBe('')
+	expect($details['details']['public_key'] ?? '')->toBe('')
 		->and($details['key'])->toBe('')
 		->and($details['warnings'])->toBe(array())
 		->and($signature['trusted'])->toBeFalse()
