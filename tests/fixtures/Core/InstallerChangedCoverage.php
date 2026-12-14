@@ -147,6 +147,9 @@ function db_connect_real(...$args) {
 function read_config_option($name, $force = false) {
 	return $GLOBALS['cacti_db']['settings'][$name] ?? '';
 }
+function read_poller_interval($force = false) {
+	return (int) ($GLOBALS['cacti_db']['settings']['poller_interval'] ?? 300);
+}
 function set_config_option($name, $value) {
 	$GLOBALS['cacti_db']['settings'][$name] = $value;
 }
