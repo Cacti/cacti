@@ -24,6 +24,8 @@
 
 require_once dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
 require_once __DIR__ . '/i18n_probe_bootstrap.php';
+// Production pages load the Composer autoloader in include/global.php.
+require_once dirname(__DIR__, 3) . '/include/vendor/autoload.php';
 
 $directions = [];
 

@@ -109,6 +109,7 @@ function run_data_query(int $host_id, int $snmp_query_id, bool $automation = fal
 				}
 
 				automation_execute_data_query($host_id, $snmp_query_id);
+				automation_reconcile_device_aggregates($host_id);
 				query_debug_timer_offset('data_query', __esc('Automation Execution for Data Query complete'));
 
 				api_plugin_hook_function('run_data_query', ['host_id' => $host_id, 'snmp_query_id' => $snmp_query_id]);
@@ -411,6 +412,7 @@ function run_data_query(int $host_id, int $snmp_query_id, bool $automation = fal
 	if (POLLER_ID == 1) {
 		// perform any automation on reindex
 		automation_execute_data_query($host_id, $snmp_query_id);
+		automation_reconcile_device_aggregates($host_id);
 		query_debug_timer_offset('data_query', __esc('Automation Executing for Data Query complete'));
 
 		api_plugin_hook_function('run_data_query', ['host_id' => $host_id, 'snmp_query_id' => $snmp_query_id]);
@@ -419,6 +421,7 @@ function run_data_query(int $host_id, int $snmp_query_id, bool $automation = fal
 		poller_push_reindex_data_to_poller($host_id, $snmp_query_id);
 
 		automation_execute_data_query($host_id, $snmp_query_id);
+		automation_reconcile_device_aggregates($host_id);
 		query_debug_timer_offset('data_query', __esc('Automation Execution for Data Query complete'));
 
 		api_plugin_hook_function('run_data_query', ['host_id' => $host_id, 'snmp_query_id' => $snmp_query_id]);
@@ -2626,10 +2629,11 @@ function update_graph_data_query_cache(int $local_graph_id, int $host_id = 0, in
  *                               be determined based on the data source's output type.
  * @param string $previous_index The previous index value. If the current index
  *                               matches the previous index, no update will occur.
+ * @param bool   $notify         Whether to notify plugins of data source title updates.
  *
  * @return bool - Returns true if the data query cache was updated successfully, false otherwise.
  */
-function update_data_source_data_query_cache(int $local_data_id, int $host_id = 0, int $data_query_id = 0, string $previous_index = '') : bool {
+function update_data_source_data_query_cache(int $local_data_id, int $host_id = 0, int $data_query_id = 0, string $previous_index = '', bool $notify = true) : bool {
 	global $data_query_id_cache;
 
 	if ((!is_array($data_query_id_cache)) || cacti_sizeof($data_query_id_cache) == 0) {
@@ -2676,7 +2680,7 @@ function update_data_source_data_query_cache(int $local_data_id, int $host_id = 
 			[$data_query_id, $current_index, $local_data_id]);
 
 		// update data source title cache
-		update_data_source_title_cache($local_data_id);
+		update_data_source_title_cache($local_data_id, $notify);
 
 		return true;
 	}

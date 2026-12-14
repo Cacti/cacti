@@ -1,0 +1,32 @@
+{
+  "interactiveLogin": false,
+  "httpServer": {
+    "type": "NettyWrapper",
+    "ssl": {
+      "keystoreFile": "/certs/idp.p12",
+      "keystoreType": "PKCS12",
+      "keystorePassword": "e2e-keystore",
+      "keyPassword": "e2e-keystore"
+    }
+  },
+  "tokenCallbacks": [
+    {
+      "issuerId": "cacti",
+      "tokenExpiry": 120,
+      "requestMappings": [
+        {
+          "requestParam": "grant_type",
+          "match": "authorization_code",
+          "claims": {
+            "sub": "e2e-subject",
+            "aud": ["cacti-client"],
+            "preferred_username": "e2e-alice",
+            "email": "alice@example.test",
+            "email_verified": true,
+            "groups": ["cacti-users"]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -205,7 +205,7 @@ class RequestDispatchTest(unittest.TestCase):
                 self.dispatch(path, 'UsersGroupsHardeningCoverage.php')
 
     def test_auth_change_runs_the_native_auth_probe(self):
-        self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php', 'LoginThrottleMatrix.php', 'CopiedUserPasswordTest.php'])
+        self.dispatch('lib/auth.php', ['BoundaryContracts.php', 'document_direction_probe.php', 'LoginThrottleMatrix.php', 'UserAdministrationAuditCoverage.php', 'CopiedUserPasswordTest.php'])
 
     def test_sign_in_page_change_runs_the_throttling_probe(self):
         for path, expected in [

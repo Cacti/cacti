@@ -109,6 +109,13 @@ try {
 	$report['root'] = $root . '/outside';
 	file_put_contents($temporary . '/raw/z-outside.json', json_encode($report, JSON_THROW_ON_ERROR));
 	normalization_expect(normalization_run($temporary . '/raw', $temporary . '/outside') !== 0, 'Files outside the recorded root are rejected');
+	// A probe that ran no in-scope source still writes a report. The merge step
+	// in run_pr_change_tests.sh iterates coverage and hashes as JSON objects.
+	mkdir($temporary . '/unused');
+	file_put_contents($temporary . '/unused/request.json', json_encode(['root' => $root, 'coverage' => new stdClass(), 'hashes' => new stdClass()], JSON_THROW_ON_ERROR));
+	normalization_expect(normalization_run($temporary . '/unused', $temporary . '/unused-normalized') === 0, 'A report without in-scope evidence normalizes');
+	$unused = json_decode(file_get_contents($temporary . '/unused-normalized/request.json'), false, 512, JSON_THROW_ON_ERROR);
+	normalization_expect($unused->coverage instanceof stdClass && $unused->hashes instanceof stdClass, 'Empty coverage and hashes stay JSON objects');
 	// PHPUnit writes no Clover report when no production PHP changed, as in a test-only pull request.
 	normalization_expect(normalization_run($temporary . '/raw', $temporary . '/no-scope', $temporary . '/absent.xml') === 0, 'Request reports without a Clover report pass when no production PHP changed');
 	normalization_expect(!file_exists($temporary . '/no-scope'), 'Without a Clover report nothing is normalized');

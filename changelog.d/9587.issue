@@ -1,0 +1,1 @@
+Run standard plugin upgrades during database audits and use live table metadata for dynamic row format repairs
