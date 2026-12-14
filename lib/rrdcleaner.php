@@ -35,48 +35,74 @@ function rrdclean_archive_path(string $root, string $archive, string $base) : st
 	return rtrim($archive, '/\\') ?: DIRECTORY_SEPARATOR;
 }
 
-/** @return Generator<int,array{string,int,int}> */
+/**
+ * Walk the RRA directory and leave out links and the archive. Files come and go while this runs,
+ * and a separate file system has a lost+found that only root can read. An entry that is gone is
+ * ignored. A subdirectory that cannot be read is left out and reported once for the whole scan.
+ *
+ * @return Generator<int,array{string,int,int}>
+ */
 function rrdclean_local_entries(string $root, string $archive) : Generator {
 	$resolved = realpath($root);
 
-	if ($resolved === false || !is_dir($resolved) || !is_readable($resolved)) {
+	if ($resolved === false) {
 		throw new RuntimeException('RRD directory is unavailable: ' . $root);
 	}
-	$root = $resolved;
 
 	$excluded = realpath($archive);
 
-	if ($excluded === $root) {
+	if ($excluded === $resolved) {
 		return;
 	}
-	$visit = static function (SplFileInfo $entry) use ($excluded) : bool {
-		if ($entry->isLink()) {
-			return false;
-		}
 
-		if ($entry->isDir()) {
-			if ($excluded !== false && $entry->getRealPath() === $excluded) {
-				return false;
+	$base    = rtrim($resolved, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+	$pending = [''];
+	$skipped = [];
+
+	while ($pending) {
+		$directory = array_pop($pending);
+		$path      = rtrim($base . $directory, DIRECTORY_SEPARATOR);
+
+		clearstatcache();
+
+		$handle = is_readable($base . $directory) ? @opendir($base . $directory) : false;
+
+		// Reading the entries needs search permission too, and a link can have replaced the directory.
+		if ($handle === false || !file_exists($base . $directory . '.') || ($directory !== '' && is_link($path))) {
+			if ($handle !== false) {
+				closedir($handle);
 			}
 
-			if (!$entry->isReadable()) {
-				throw new RuntimeException('Unreadable directory ' . $entry->getPathname());
+			if ($directory === '') {
+				throw new RuntimeException('RRD directory is unavailable: ' . $root);
 			}
-		}
+			$skipped[] = $path;
 
-		return true;
-	};
-
-	$directory = new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS);
-	$files     = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator($directory, $visit));
-
-	foreach ($files as $entry) {
-		if ($entry->isLink() || !$entry->isFile() || !str_ends_with($entry->getFilename(), '.rrd')) {
 			continue;
 		}
-		$name = substr($entry->getPathname(), strlen(rtrim($root, DIRECTORY_SEPARATOR)) + 1);
 
-		yield [str_replace(DIRECTORY_SEPARATOR, '/', $name), $entry->getSize(), $entry->getMTime()];
+		while (($entry = readdir($handle)) !== false) {
+			$name   = $directory . $entry;
+			$status = $entry === '.' || $entry === '..' ? false : @lstat($base . $name);
+
+			if ($status === false) {
+				continue;
+			}
+			$type = $status['mode'] & 0170000;
+
+			if ($type === 0040000 && ($excluded === false || realpath($base . $name) !== $excluded)) {
+				$pending[] = $name . DIRECTORY_SEPARATOR;
+			} elseif ($type === 0100000 && str_ends_with($entry, '.rrd')) {
+				yield [str_replace(DIRECTORY_SEPARATOR, '/', $name), $status['size'], $status['mtime']];
+			}
+		}
+
+		closedir($handle);
+	}
+
+	if ($skipped) {
+		cacti_log('WARNING: RRD cleaner cannot read ' . count($skipped) . ' subdirectory(ies) of the RRA directory. The first is ' .
+			json_encode($skipped[0], JSON_INVALID_UTF8_SUBSTITUTE), false, 'RRDCLEAN');
 	}
 }
 

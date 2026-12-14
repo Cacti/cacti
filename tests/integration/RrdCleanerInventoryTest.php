@@ -91,24 +91,49 @@ test('local discovery streams only the eligible files and prunes the configured 
 	}
 });
 
-test('an unreadable directory identifies the incomplete inventory', function () {
-	$dir = $this->root . '/unreadable';
-	mkdir($dir, 0700);
-	chmod($dir, 0000);
+test('a subdirectory that cannot be read is left out and the scan continues', function () {
+	$root = $this->root;
+
+	foreach (['closed', 'unsearchable', 'nested'] as $dir) {
+		mkdir("$root/$dir", 0700);
+		file_put_contents("$root/$dir/item.rrd", 'sample');
+	}
+	file_put_contents("$root/plain.rrd", 'sample');
+	chmod("$root/closed", 0000);
+	chmod("$root/unsearchable", 0400);
 
 	try {
 		clearstatcache(true);
 
-		if (is_readable($dir)) {
+		if (is_readable("$root/closed")) {
+			$this->markTestSkipped('Filesystem permissions allow this user to read mode 0000');
+		}
+		rrdclean_publish_inventory(rrdclean_local_entries($root, $this->archive));
+		expect($this->db->query('SELECT name FROM data_source_purge_temp ORDER BY name')->fetchAll(PDO::FETCH_COLUMN))
+			->toBe(['nested/item.rrd', 'plain.rrd']);
+	} finally {
+		chmod("$root/closed", 0700);
+		chmod("$root/unsearchable", 0700);
+	}
+});
+
+test('an RRA directory that cannot be read publishes nothing', function (int $mode) {
+	file_put_contents($this->root . '/plain.rrd', 'sample');
+	chmod($this->root, $mode);
+
+	try {
+		clearstatcache(true);
+
+		if (is_readable($this->root) && is_executable($this->root)) {
 			$this->markTestSkipped('Filesystem permissions allow this user to read mode 0000');
 		}
 		expect(fn () => rrdclean_publish_inventory(rrdclean_local_entries($this->root, $this->archive)))
-			->toThrow(RuntimeException::class, $dir);
+			->toThrow(RuntimeException::class, 'RRD directory is unavailable');
 		expect((int) $this->db->query('SELECT COUNT(*) FROM data_source_purge_temp')->fetchColumn())->toBe(0);
 	} finally {
-		chmod($dir, 0700);
+		chmod($this->root, 0700);
 	}
-});
+})->with(['no access' => [0000], 'read only' => [0400]]);
 
 test('a failed traversal or database batch cannot publish cleanup candidates', function () {
 	$root = $this->root;

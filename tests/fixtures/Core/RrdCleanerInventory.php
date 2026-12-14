@@ -133,6 +133,60 @@ try {
 	$GLOBALS['settings']      = ['rrd_archive' => $rra];
 	$result['archive-is-rra'] = scan()['listed'];
 
+	// Subdirectories that this user cannot read, or can read but not search.
+	$restricted = $directory . '/restricted';
+
+	foreach (['closed', 'unsearchable', 'open'] as $name) {
+		mkdir($restricted . '/' . $name, 0700, true);
+		file_put_contents($restricted . '/' . $name . '/item.rrd', 'fixture');
+	}
+	chmod($restricted . '/closed', 0000);
+	chmod($restricted . '/unsearchable', 0400);
+	clearstatcache();
+	$result['reads-everything'] = is_readable($restricted . '/closed');
+	$GLOBALS['rra_path']        = $restricted . '/';
+	$GLOBALS['settings']        = ['rrd_archive' => ''];
+	$result['restricted']       = scan();
+	chmod($restricted, 0000);
+	$result['restricted-root'] = scan();
+
+	foreach (['', '/closed', '/unsearchable'] as $name) {
+		chmod($restricted . $name, 0700);
+	}
+
+	// The first file that the scan reports is the signal to change what it has not read yet.
+	$changing = $directory . '/changing';
+
+	foreach (['a', 'b', 'c', 'd'] as $name) {
+		mkdir($changing . '/' . $name, 0700, true);
+		file_put_contents($changing . '/' . $name . '/item.rrd', 'fixture');
+		file_put_contents($changing . '/' . $name . '/other.rrd', 'fixture');
+	}
+	$GLOBALS['logs'] = [];
+	$found           = [];
+
+	foreach (rrdclean_local_entries($changing, $changing . '/archive') as [$name]) {
+		$found[] = $name;
+
+		if (count($found) > 1) {
+			continue;
+		}
+		$current = dirname($name);
+		$others  = array_values(array_diff(['a', 'b', 'c', 'd'], [$current]));
+		unlink($changing . '/' . $current . '/' . (basename($name) === 'item.rrd' ? 'other.rrd' : 'item.rrd'));
+
+		foreach ([$others[0], $others[1]] as $gone) {
+			unlink($changing . '/' . $gone . '/item.rrd');
+			unlink($changing . '/' . $gone . '/other.rrd');
+			rmdir($changing . '/' . $gone);
+		}
+		symlink($directory . '/outside', $changing . '/' . $others[1]);
+		$expected = [$name, $others[2] . '/item.rrd', $others[2] . '/other.rrd'];
+	}
+	sort($found);
+	sort($expected);
+	$result['changing'] = ['listed' => $found === $expected, 'logs' => $GLOBALS['logs']];
+
 	$GLOBALS['rra_path']         = '/rra/';
 	$GLOBALS['settings']         = ['storage_location' => '1'];
 	$GLOBALS['listing']          = "/rra/one.rrd,10,1700000000\r\n/rra/a,b.rrd,20,1700000001\n\nnot a record\n/rra/it's.rrd,30,1700000002\n/rra/short.rrd,40\n";
