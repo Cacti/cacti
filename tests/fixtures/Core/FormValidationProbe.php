@@ -403,6 +403,63 @@ try {
 			$GLOBALS['probe']['out']['form_action'] = $GLOBALS['probe_form_action'];
 
 			break;
+		case 'gt_item':
+		case 'graph_item':
+		case 'gt_input':
+			function get_sequence($id, $field, $table, $where) {
+				return 20;
+			}
+
+			function get_hash_graph_template($id, $type = '') {
+				return 'hash';
+			}
+
+			function push_out_graph_item(...$args) {
+			}
+
+			function push_out_graph_input(...$args) {
+			}
+
+			function graph_template_input_column_is_allowed($column) {
+				return true;
+			}
+
+			function graph_template_input_relationships_are_valid(...$args) {
+				return true;
+			}
+
+			function db_fetch_insert_id() {
+				return 8;
+			}
+
+			$GLOBALS['graph_item_types']  = array(4 => 'LINE1', 7 => 'AREA', 9 => 'GPRINT', 10 => 'LEGEND', 15 => 'LEGEND_CAMM');
+			$GLOBALS['graph_color_alpha'] = array('FF' => '100%');
+
+			/* item 380 belongs to graph template 40, item 11522 to template 380 and item 5 to graph 9 */
+			$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER, graph_template_id INTEGER, local_graph_id INTEGER, task_item_id INTEGER)');
+			$pdo->exec('INSERT INTO graph_templates_item VALUES (380, 40, 0, 1), (11522, 380, 0, 1), (5, 0, 9, 1)');
+
+			$item = array('save_component_item' => '1', 'sequence' => '3', 'task_item_id' => '1', '_task_item_id' => '1',
+				'color_id' => '0', 'alpha' => 'FF', 'graph_type_id' => '7', 'cdef_id' => '0', 'vdef_id' => '0',
+				'consolidation_function_id' => '1', 'text_format' => 'probe', 'value' => '', 'gprint_id' => '2');
+
+			$requests = array(
+				'gt_item:error'      => $item + array('graph_template_item_id' => '11522', 'graph_template_id' => '380', 'dashes' => 'abc'),
+				'gt_item:mismatch'   => $item + array('graph_template_item_id' => '380', 'graph_template_id' => '0'),
+				'gt_item:legend'     => array('graph_type_id' => '10', 'graph_template_item_id' => '11522', 'graph_template_id' => '380') + $item,
+				'gt_item:new_legend' => array('graph_type_id' => '10', 'graph_template_item_id' => '0', 'graph_template_id' => '380') + $item,
+				'graph_item:error'   => array('color_id' => 'x', 'graph_template_item_id' => '5', 'local_graph_id' => '9', 'graph_template_id' => '0', 'local_graph_template_item_id' => '0') + $item,
+				'graph_item:legend'  => array('graph_type_id' => '15', 'graph_template_item_id' => '5', 'local_graph_id' => '9', 'graph_template_id' => '0', 'local_graph_template_item_id' => '0') + $item,
+				'gt_input:error'     => array('save_component_input' => '1', 'graph_template_input_id' => '1001', 'graph_template_id' => '380', 'name' => ''),
+			);
+
+			$files = array('gt_item' => 'graph_templates_items.php', 'graph_item' => 'graphs_items.php', 'gt_input' => 'graph_templates_inputs.php');
+
+			probe_load($files[$case], 'form_save');
+			probe_request($requests[$scenario]);
+			\FormProbe\form_save();
+
+			break;
 		case 'tree_rename':
 			function api_tree_sort_branch(...$args) {
 			}

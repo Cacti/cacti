@@ -193,6 +193,22 @@ function form_save() {
 
 		$sequence = get_request_var('sequence');
 
+		if (get_request_var('graph_template_item_id') > 0) {
+			$item_template_id = db_fetch_cell_prepared('SELECT graph_template_id
+				FROM graph_templates_item
+				WHERE id = ?
+				AND local_graph_id = 0',
+				array(get_request_var('graph_template_item_id')));
+
+			/* a stale or crafted form must not overwrite an item of another graph template */
+			if ($item_template_id === false || $item_template_id != get_request_var('graph_template_id')) {
+				raise_message('graph_item_template_mismatch', __('The Graph Item does not belong to this Graph Template.'), MESSAGE_LEVEL_ERROR);
+
+				header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_request_var('graph_template_id'));
+				exit;
+			}
+		}
+
 		foreach ($items as $item) {
 			/* generate a new sequence if needed */
 			if (empty($sequence)) {
@@ -341,7 +357,7 @@ function form_save() {
 		}
 
 		if (is_error_message()) {
-			header('Location: graph_templates_items.php?header=false&action=item_edit&graph_template_item_id=' . (empty($graph_template_item_id) ? get_nfilter_request_var('graph_template_item_id') : $graph_template_item_id) . '&id=' . get_nfilter_request_var('graph_template_id'));
+			header('Location: graph_templates_items.php?header=false&action=item_edit&id=' . (empty($graph_template_item_id) ? get_nfilter_request_var('graph_template_item_id') : $graph_template_item_id) . '&graph_template_id=' . get_nfilter_request_var('graph_template_id'));
 			exit;
 		} else {
 			header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_nfilter_request_var('graph_template_id'));

@@ -238,7 +238,7 @@ function form_save() {
 		}
 
 		if (is_error_message()) {
-			header('Location: graphs.php?header=false&action=item_edit&graph_template_item_id=' . (empty($graph_template_item_id) ? get_nfilter_request_var('graph_template_item_id') : $graph_template_item_id) . '&id=' . get_nfilter_request_var('local_graph_id'));
+			header('Location: graphs_items.php?header=false&action=item_edit&id=' . (empty($graph_template_item_id) ? get_nfilter_request_var('graph_template_item_id') : $graph_template_item_id) . '&local_graph_id=' . get_nfilter_request_var('local_graph_id'));
 			exit;
 		} else {
 			header('Location: graphs.php?header=false&action=graph_edit&id=' . get_nfilter_request_var('local_graph_id'));

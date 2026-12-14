@@ -96,6 +96,27 @@ test('the delete data input field dialog posts back to its method and closes on 
 		->and($out['html'])->toMatch("/\\\$\\('#cancel'\\)\\.on\\('click', function\\(\\) \\{\\s*\\\$\\('#cdialog'\\)\\.dialog\\('close'\\);/");
 });
 
+test('a graph item that fails validation is edited again, not the item whose id is the graph template id', function () {
+	$template = form_validation_probe('gt_item:error');
+	$graph    = form_validation_probe('graph_item:error');
+	$input    = form_validation_probe('gt_input:error');
+
+	expect($template['headers'])->toBe(['Location: graph_templates_items.php?header=false&action=item_edit&id=11522&graph_template_id=380'])
+		->and($template['saves'])->toBe([])
+		->and($graph['headers'])->toBe(['Location: graphs_items.php?header=false&action=item_edit&id=5&local_graph_id=9'])
+		->and($graph['saves'])->toBe([])
+		->and($input['headers'])->toBe(['Location: graph_templates_inputs.php?header=false&action=input_edit&id=1001&graph_template_id=380'])
+		->and($input['saves'])->toBe([]);
+});
+
+test('a graph template item of another graph template is not overwritten', function () {
+	$res = form_validation_probe('gt_item:mismatch');
+
+	expect($res['messages'])->toBe(['graph_item_template_mismatch'])
+		->and($res['saves'])->toBe([])
+		->and($res['headers'])->toBe(['Location: graph_templates.php?header=false&action=template_edit&id=0']);
+});
+
 test('changing the sort type of a tree sorts the whole tree from its root level', function () {
 	$res = form_validation_probe('tree_save:sort');
 
