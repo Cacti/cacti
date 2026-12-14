@@ -49,6 +49,10 @@ function read_config_option(string $name, bool $force = false) : mixed {
 	return $GLOBALS['state']['options'][$name] ?? '';
 }
 
+function read_poller_interval(bool $force = false) : int {
+	return (int) read_config_option('poller_interval', $force);
+}
+
 function set_config_option(string $name, mixed $value) : void {
 	$GLOBALS['state']['set'][] = [$name, $value];
 }
