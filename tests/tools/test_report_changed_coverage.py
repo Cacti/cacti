@@ -60,12 +60,13 @@ class CoverageEvidenceTest(unittest.TestCase):
     def test_an_existing_theme_stylesheet_still_needs_rule_coverage(self):
         self.assertEqual(self.theme_evaluate('deepness'), 1)
 
-    def evaluate(self, evidence, added=(3,), minimum=None, clover=None, source_text=None):
+    def evaluate(self, evidence, added=(3,), minimum=None, clover=None,
+                 text='<?php\nfunction example() {\nreturn true;\n}\n', source_text=None):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / 'lib').mkdir()
             source = root / 'lib/example.php'
-            source.write_text(source_text if source_text is not None else '<?php\nfunction example() {\nreturn true;\n}\n')
+            source.write_text(source_text if source_text is not None else text)
             coverage = root / 'coverage.json'
             coverage.write_text(json.dumps({str(source): {'lines': evidence}} if evidence is not None else {}))
             arguments = ['gate', '--base', 'HEAD', '--php-coverage', str(coverage)]
@@ -91,6 +92,14 @@ class CoverageEvidenceTest(unittest.TestCase):
             arguments = ['gate', '--base', 'HEAD', '--php-coverage', str(coverage)]
             with patch.object(GATE.Path, 'cwd', return_value=root), patch.object(GATE, 'added_lines', return_value={'lib/example.php': {3}}), patch('sys.argv', arguments), redirect_stdout(io.StringIO()):
                 return GATE.main()
+
+    def test_a_cli_shebang_and_its_opening_tag_need_no_evidence(self):
+        source = '#!/usr/bin/env php\n<?php\nexample();\n'
+        self.assertEqual(self.evaluate({'1': -1, '2': -1, '3': 1}, (1, 2, 3), source_text=source), 0)
+        self.assertEqual(self.evaluate({'1': -1, '2': -1, '3': -1}, (1, 2, 3), source_text=source), 1)
+
+    def test_an_opening_tag_without_a_shebang_still_needs_evidence(self):
+        self.assertEqual(self.evaluate({'1': -1, '3': 1}, (1, 3)), 1)
 
     def test_request_coverage_report_credits_the_measured_source(self):
         self.assertEqual(self.evaluate_request({'3': 1}), 0)
