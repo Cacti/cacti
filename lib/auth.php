@@ -519,6 +519,14 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 			$user_auth['email_address'] = $user_exist['email_address'];
  			$user_auth['must_change_password'] = $user_exist['must_change_password'];
 			$user_auth['enabled']       = $user_exist['enabled'];
+
+			/* the lock state and password history belong to the account,
+			   not to the template its rights are copied from */
+			foreach (array('password_history', 'locked', 'failed_attempts', 'lastfail') as $field) {
+				if (isset($user_exist[$field])) {
+					$user_auth[$field] = $user_exist[$field];
+				}
+			}
 		} else {
 			/* User already exists, duplicate users are bad */
 			raise_message(19);
@@ -543,6 +551,13 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
  		$user_auth['realm']         = $new_realm;
 
 		$user_auth['must_change_password'] = 'on';
+
+		/* a new account starts unlocked and without a password history */
+		foreach (array('password_history' => '-1', 'locked' => '', 'failed_attempts' => 0, 'lastfail' => 0) as $field => $value) {
+			if (array_key_exists($field, $user_auth)) {
+				$user_auth[$field] = $value;
+			}
+		}
 	}
 
 	/* Update data_override fields */
