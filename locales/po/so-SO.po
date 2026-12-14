@@ -17939,6 +17939,16 @@ msgstr "Markii ugu dambeysay ee Ururiyahan Xogta si buuxda loogu waafajiyay goob
 msgid "No Data Collectors Found"
 msgstr "Lama Helin Ururiyeyaal Xog"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Lama Helin Ururiyeyaal Xog"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Hubinta RRD"
