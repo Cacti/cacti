@@ -3757,7 +3757,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 					if (rrd_area_uses_gradient($graph_item_color_code)) {
 						// End color is a 40% (0.4) darkened (negative number) version of the original color
 						$end_color        = colourBrightness('#' . $graph_item['hex'], -0.4);
-						$txt_graph_items .= gradient($data_source_name, $graph_item_color_code, $end_color . $graph_item['alpha'], $text_format, 20, false, $graph_item['alpha']);
+						$txt_graph_items .= gradient($data_source_name, $graph_item_color_code, $end_color . $graph_item['alpha'], $text_format . $hardreturn[$graph_item_id], 20, false, $graph_item['alpha']);
 					} else {
 						$txt_graph_items .= $graph_item_types[$graph_item['graph_type_id']] . ':' . $data_source_name . $graph_item_color_code . ':' . cacti_escapeshellarg($text_format . $hardreturn[$graph_item_id]) . ' ';
 					}
@@ -5980,7 +5980,7 @@ function rrd_area_uses_gradient($graph_item_color_code) {
  * @param bool $vname The data source name.
  * @param string $start_color The start color for the gradient.
  * @param string $end_color The end color for the gradient.
- * @param bool $label Any label attached to it.
+ * @param string|bool $label The label, escaped with rrdtool_escape_string(), or false for none.
  * @param string $steps Defaults to 20.
  * @param bool $lower Defaults to faulse.
  * @param string $alpha Alpha channel to be used.
@@ -6037,8 +6037,8 @@ function gradient($vname = false, $start_color = '#0000a0', $end_color = '#f0f0f
 		$g = round($g1 + $diff_g * $factor);
 		$b = round($b1 + $diff_b * $factor);
 
-		if ($i == $steps && $label != false && strlen($label) > 2) {
-			$spline .= sprintf('AREA:%s%d#%02X%02X%02X%s:"%s" ' . RRD_NL, $spline_vname, $i, $r, $g, $b, $alpha, $label);
+		if ($i == $steps && $label !== false && $label !== '') {
+			$spline .= sprintf('AREA:%s%d#%02X%02X%02X%s:%s ' . RRD_NL, $spline_vname, $i, $r, $g, $b, $alpha, cacti_escapeshellarg($label));
 		} else {
 			$spline .= sprintf('AREA:%s%d#%02X%02X%02X%s ' . RRD_NL, $spline_vname, $i, $r, $g, $b, $alpha);
 		}
