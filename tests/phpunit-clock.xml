@@ -1,0 +1,16 @@
+<phpunit bootstrap="bootstrap-unit.php" beStrictAboutOutputDuringTests="false" failOnWarning="true" failOnNotice="true" failOnDeprecation="true">
+    <php>
+        <ini name="error_reporting" value="-1"/>
+        <env name="CACTI_TEST_BOOTSTRAP" value="1"/>
+    </php>
+    <source>
+        <include>
+            <directory suffix=".php">../lib/Clock</directory>
+        </include>
+    </source>
+    <testsuites>
+        <testsuite name="Clock">
+            <directory>Unit/Clock</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

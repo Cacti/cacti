@@ -100,9 +100,18 @@ db_execute("CREATE TABLE IF NOT EXISTS `plugin_available` (
 	`changelog` blob DEFAULT NULL,
 	`archive` longblob DEFAULT NULL,
 	`last_updated` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+	`is_branch` tinyint(1) unsigned NOT NULL DEFAULT 0,
 	PRIMARY KEY (`plugin`,`tag_name`))
 	ENGINE=InnoDB
 	ROW_FORMAT=DYNAMIC");
+
+// Installs that reached 1.3.0 before is_branch existed get it here. Their
+// cached rows do not record whether they are branches, so they are dropped
+// and the next fetch rebuilds them.
+if (!db_column_exists('plugin_available', 'is_branch')) {
+	db_execute('ALTER TABLE plugin_available ADD COLUMN is_branch tinyint(1) unsigned NOT NULL DEFAULT 0');
+	db_execute('DELETE FROM plugin_available');
+}
 
 db_execute("CREATE TABLE IF NOT EXISTS `plugin_archive` (
 	`id` mediumint(8) unsigned NOT NULL AUTO_INCREMENT,
@@ -202,9 +211,7 @@ switch($action) {
 
 		break;
 	case 'load':
-		$tag = gnrv('tag');
-
-		api_plugin_archive_restore($plugin, $tag, 'available');
+		plugin_raise_result(plugin_installer()->load($plugin, (string) gnrv('tag')), 'plugin_load');
 
 		header('Location: plugins.php');
 
@@ -246,7 +253,7 @@ switch($action) {
 
 		break;
 	case 'install':
-		api_plugin_install($plugin);
+		plugin_raise_result(plugin_installer()->install($plugin), 'plugin_install');
 
 		define('IN_PLUGIN_INSTALL', 1);
 
@@ -260,7 +267,7 @@ switch($action) {
 	case 'uninstall':
 		define('IN_PLUGIN_INSTALL', 1);
 
-		api_plugin_uninstall($plugin);
+		plugin_raise_result(plugin_installer()->uninstall($plugin), 'plugin_uninstall');
 
 		header('Location: plugins.php');
 
@@ -301,7 +308,7 @@ switch($action) {
 
 		define('IN_PLUGIN_INSTALL', 1);
 
-		api_plugin_uninstall($plugin, true);
+		plugin_raise_result(plugin_installer()->uninstall($plugin, true), 'plugin_remove');
 
 		/* The plugin's directory is gone, so api_plugin_uninstall() can not set
 		   $plugin_found and skips its own final replication; replicate here so
@@ -383,9 +390,7 @@ switch($action) {
 
 		break;
 	case 'restore':
-		$id = gfrv('id');
-
-		api_plugin_archive_restore($plugin, $id, 'archive');
+		plugin_raise_result(plugin_installer()->restore($plugin, (int) gfrv('id')), 'plugin_restore');
 
 		header('Location: plugins.php');
 
@@ -399,9 +404,7 @@ switch($action) {
 
 		break;
 	case 'archive':
-		$archive_note = gnrv('archive_note');
-
-		api_plugin_archive($plugin, $archive_note);
+		plugin_raise_result(plugin_installer()->archive($plugin, (string) gnrv('archive_note')), 'plugin_archive');
 
 		header('Location: plugins.php');
 
@@ -1087,12 +1090,12 @@ function update_show_current() : void {
 		case 6:
 			// show all matching plugins
 			if (read_config_option('github_allow_unsafe') == '') {
-				$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' pa.tag_name != "develop"';
+				$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' pa.is_branch = 0';
 			} else {
 				if (grv('type') == '1') {
-					$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' pa.tag_name != "develop"';
+					$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' pa.is_branch = 0';
 				} elseif (grv('type') == '2') {
-					$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' pa.tag_name = "develop"';
+					$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' pa.is_branch = 1';
 				} elseif (grv('type') == '3') {
 					$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . '(pi.last_updated != "0000-00-00" AND  pi.last_updated < pa.published_at)';
 				}
@@ -1536,7 +1539,7 @@ function format_plugin_row(array $plugin, bool $last_plugin, bool $include_order
 
 	if ($plugin['status'] == '-1') {
 		$status = plugin_is_compatible($plugin['plugin']);
-		$row .= "<td class='nowrap'>" . __('Not Compatible, \'%s\'', $status['requires']);
+		$row .= "<td class='nowrap'>" . __esc('Not Compatible, \'%s\'', $status['requires']);
 	} elseif ($plugin['status'] < -1) {
 		$row .= "<td class='nowrap'>" . __('Plugin Error');
 	} else {
@@ -1555,7 +1558,7 @@ function format_plugin_row(array $plugin, bool $last_plugin, bool $include_order
 				FROM plugin_available
 				WHERE plugin = ?
 				AND last_updated > ?
-				AND tag_name != "develop"',
+				AND is_branch = 0',
 				[$plugin['plugin'], $plugin['last_updated']]);
 		}
 	} else {
@@ -1570,7 +1573,7 @@ function format_plugin_row(array $plugin, bool $last_plugin, bool $include_order
 		if (isset($plugin['capabilities']) && (str_contains($plugin['capabilities'], 'remote_collect:1') || str_contains($plugin['capabilities'], 'remote_poller:1'))) {
 			if ($plugin['remote_status'] == '-1') {
 				$status = plugin_is_compatible($plugin['plugin']);
-				$row .= ' / ' . __('Not Compatible, \'%s\'', $status['requires']);
+				$row .= ' / ' . __esc('Not Compatible, \'%s\'', $status['requires']);
 			} elseif ($plugin['remote_status'] < -1) {
 				$row .= ' / ' . __('Plugin Error');
 			} else {

@@ -223,6 +223,27 @@ if (str_starts_with($scenario, 'device-')) {
 		check(api_device_count_stream([7, '7', 999, 'x']) === 1 && api_device_count_stream([]) === 0, 'Stream Devices were miscounted');
 	}
 
+	// net-snmp cannot make a key from an SNMPv3 privacy pass phrase under 8 characters, so the save refuses it;
+	// 8 characters, an empty pass phrase (no privacy) or the [None] protocol still save
+	if (str_starts_with($scenario, 'device-v3-')) {
+		$short = $scenario === 'device-v3-priv-short';
+
+		foreach ($short ? [['privpw7', 'AES']] : [['privpw78', 'AES'], ['', 'AES'], ['p1', '[None]']] as [$priv_pass, $priv_proto]) {
+			$_SESSION = [];
+			$result   = api_device_save(7, 0, 'Device', 'router.example', '', 3, 'probe', 'authpass1', 161, 500, '', 1, 3, 23, 500, 1, '', 'SHA', $priv_pass, $priv_proto, '', '', 5, 1, 1);
+			$errors   = array_keys($_SESSION[SESS_ERROR_FIELDS] ?? []);
+
+			if ($short) {
+				check($result === 0 && $errors === ['snmp_priv_passphrase'] && db_fetch_cell_prepared('SELECT snmp_version FROM host WHERE id = 7') === '2', 'A privacy pass phrase net-snmp cannot use was saved');
+			} else {
+				check($result === 7 && $errors === [], "A usable privacy setting was refused: '$priv_pass' $priv_proto");
+			}
+		}
+
+		echo json_encode(['scenario' => $scenario, 'ok' => true], JSON_THROW_ON_ERROR), "\n";
+		exit;
+	}
+
 	// The directory made for a saved Device is the one its data source paths use
 	if ($scenario === 'device-hash-directory') {
 		define('CACTI_PATH_RRA', sys_get_temp_dir() . '/cacti-rra-' . bin2hex(random_bytes(6)));

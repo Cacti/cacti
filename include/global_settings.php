@@ -678,6 +678,12 @@ $settings['general'] = [
 		'method'        => 'checkbox',
 		'default'       => '',
 	],
+	'github_allow_http' => [
+		'friendly_name' => __('Allow HTTP Plugin Repository'),
+		'description'   => __('The Base API Repository URL must use HTTPS. Check this only for a lab mirror that cannot offer HTTPS; plugin archives are then fetched without transport encryption, and the Personal Access Token is not sent to it.'),
+		'method'        => 'checkbox',
+		'default'       => '',
+	],
 	'packaging_spacer' => [
 		'friendly_name' => __('Package Creation Defaults'),
 		'method'        => 'spacer',
@@ -3148,6 +3154,15 @@ $settings['data'] = [
 			__('Local'),
 			__('RRDtool Proxy Server')
 		]
+	],
+	'rrd_additional_paths' => [
+		'friendly_name' => __('Additional RRDfile Folders'),
+		'description'   => __('Cacti creates and updates RRDfiles only in its RRA folder.  If some of your RRDfiles are stored elsewhere, for example through a symbolic link to another disk, enter each of those folders here as an absolute path, one per line.'),
+		'method'        => 'textarea',
+		'default'       => '',
+		'textarea_rows' => '4',
+		'textarea_cols' => '80',
+		'max_length'    => 2048
 	],
 	'extended_paths_header' => [
 		'friendly_name' => __('Structure RRDfile Paths'),

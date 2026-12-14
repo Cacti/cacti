@@ -242,12 +242,22 @@ function upgrade_to_1_3_0() : void {
 	$data['columns'][]  = ['name' => 'changelog', 'type' => 'blob', 'NULL' => true];
 	$data['columns'][]  = ['name' => 'archive', 'type' => 'longblob', 'NULL' => true];
 	$data['columns'][]  = ['name' => 'last_updated', 'type' => 'timestamp', 'NULL' => true, 'default' => 'CURRENT_TIMESTAMP'];
+	$data['columns'][]  = ['name' => 'is_branch', 'unsigned' => true, 'type' => 'tinyint(1)', 'NULL' => false, 'default' => '0'];
 	$data['primary']    = 'plugin`,`tag_name';
 	$data['type']       = 'InnoDB';
 	$data['charset']    = 'utf8mb4';
 	$data['collate']    = 'utf8mb4_unicode_ci';
 	$data['row_format'] = 'Dynamic';
+	$had_branch_flag    = db_column_exists('plugin_available', 'is_branch');
+
 	db_install_update_table('plugin_available', $data);
+
+	// Rows fetched before is_branch existed do not record whether they came
+	// from a branch, and their archives were requested by an ambiguous ref.
+	// They are a download cache, so drop them once; the next fetch rebuilds them.
+	if (!$had_branch_flag) {
+		db_install_execute('DELETE FROM plugin_available');
+	}
 
 	$data               = [];
 	$data['columns'][]  = ['name' => 'id', 'unsigned' => true, 'type' => 'mediumint(8)', 'NULL' => false, 'auto_increment' => true];

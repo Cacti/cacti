@@ -293,6 +293,9 @@ function cacti_auth_transition(int $user_id, string $reason = 'login') : bool {
 	kill_session_var('selected_theme');
 	kill_session_var(SESS_USER_LANGUAGE);
 
+	// Forms rendered for the previous identity must not post as the new one.
+	csrf_guard()->rotate();
+
 	cacti_log(sprintf('NOTE: auth transition completed for user %d, reason %s', $user_id, $reason), false, 'AUTH', POLLER_VERBOSITY_MEDIUM);
 
 	return true;
@@ -869,6 +872,11 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 	// Save the user
 	$new_id = sql_save($user_auth, 'user_auth');
 
+	// false, or '0' when the save assigned no id
+	if (empty($new_id)) {
+		return false;
+	}
+
 	// Create/Update permissions and settings
 	if (cacti_sizeof($user_exist) && $overwrite === true) {
 		db_execute_prepared('DELETE FROM user_auth_perms WHERE user_id = ?', [$user_exist['id']]);
@@ -969,24 +977,11 @@ function user_remove(int $user_id) : void {
 	input_validate_input_number($user_id, 'user_id');
 	// ====================================================
 
-	// check for guest or template user
-	$username = db_fetch_cell_prepared('SELECT username
-		FROM user_auth
-		WHERE id = ?',
-		[$user_id]);
+	// the template and guest accounts are in use by the login process
+	if (is_template_account($user_id) || $user_id === get_guest_account()) {
+		raise_message(21);
 
-	if ($username != gnrv('username')) {
-		if (is_template_account($user_id)) {
-			raise_message(21);
-
-			return;
-		}
-
-		if ($user_id === get_guest_account()) {
-			raise_message(21);
-
-			return;
-		}
+		return;
 	}
 
 	user_remove_rows($user_id);

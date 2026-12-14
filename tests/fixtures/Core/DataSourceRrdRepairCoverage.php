@@ -31,6 +31,10 @@ if (!defined('RRDTOOL_OUTPUT_BOOLEAN')) {
 	define('RRDTOOL_OUTPUT_BOOLEAN', 4);
 }
 
+if (!defined('RRDTOOL_OUTPUT_RETURN_STDERR')) {
+	define('RRDTOOL_OUTPUT_RETURN_STDERR', 5);
+}
+
 // Mutable boundary state the stubs read, reset per scenario below.
 $GLOBALS['ds_repair_state'] = [
 	'authorized'  => true,
@@ -69,6 +73,18 @@ function rrdtool_cacti_compare($id, &$info) {
 function get_data_source_path($id, $expand) {
 	return '/tmp/fixture.rrd';
 }
+function rrd_path_is_writable_location($path, $logopt = 'POLLER') {
+	return $GLOBALS['ds_repair_state']['allowed'] ?? true;
+}
+function is_writable($path) {
+	return true;
+}
+function db_fetch_row_prepared($sql, $params = []) {
+	return ['info' => ['rrd_match_array' => ['tune' => ['/tmp/fixture.rrd --heartbeat a:600']]]];
+}
+function cacti_unserialize($value) {
+	return $value;
+}
 function is_writeable($path) {
 	return $GLOBALS['ds_repair_state']['writable'];
 }
@@ -79,6 +95,8 @@ function rrd_strip_control_chars($command_line) {
 	return preg_replace('/[\x00-\x1f\x7f]/', '', $command_line);
 }
 function rrdtool_execute($command, $log_to_stdout, $output_flag, $rrdtool_pipe = false, $logopt = 'WEBLOG') {
+	$GLOBALS['ds_repair_commands'][] = $command;
+
 	return $GLOBALS['ds_repair_state']['exec_result'];
 }
 function cacti_log($message, $print = false, $type = '', $level = 0) {
@@ -89,6 +107,7 @@ function __($text, ...$args) {
 }
 
 cacti_fixture_source_function(dirname(__DIR__, 3) . '/data_sources.php', 'ds_repair', __NAMESPACE__);
+cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/dsdebug.php', 'dsdebug_run_repair', __NAMESPACE__);
 
 /**
  * Reset the boundary state, overriding individual keys, then run the handler.
@@ -119,6 +138,24 @@ run_scenario(['diff' => []]);
 
 // tune needed but the RRDfile is not writable by the web server
 run_scenario(['writable' => false]);
+
+// the RRDfile is writable but outside the allowed folders, so the tune must not run
+run_scenario(['allowed' => false, 'exec_result' => null]);
+
+if (($GLOBALS['ds_repair_commands'] ?? []) !== []) {
+	throw new RuntimeException('ds_repair tuned an RRDfile outside the allowed folders');
+}
+
+// the repair of the Data Source debugger follows the same rule
+if (dsdebug_run_repair(5) || ($GLOBALS['ds_repair_commands'] ?? []) !== []) {
+	throw new RuntimeException('dsdebug_run_repair tuned an RRDfile outside the allowed folders');
+}
+
+$GLOBALS['ds_repair_state'] = ['allowed' => true, 'exec_result' => ''];
+
+if (!dsdebug_run_repair(5)) {
+	throw new RuntimeException('dsdebug_run_repair did not tune an allowed RRDfile');
+}
 
 // writable: one control-character recommendation is skipped, one succeeds
 run_scenario([
