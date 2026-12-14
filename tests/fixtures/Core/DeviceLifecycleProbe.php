@@ -6,7 +6,7 @@
  * page re-index method change) against a disposable MariaDB database and
  * prints what changed as JSON.
  *
- *   php DeviceLifecycleProbe.php <sync_template|query_change>
+ *   php DeviceLifecycleProbe.php <sync_template|query_change|reload_query>
  *
  * See tests/Helpers/LifecycleDatabase.php for the database settings. Without a
  * database server the probe reports that it was skipped.
@@ -35,6 +35,7 @@ $config             = ['is_web' => false];
 $GLOBALS['calls']   = [];
 $GLOBALS['logged']  = [];
 $GLOBALS['request'] = [];
+$GLOBALS['dq_results'] = [];
 
 set_error_handler(static function ($errno, $message, $file, $line) {
 	throw new ErrorException($message, 0, $errno, $file, $line);
@@ -66,6 +67,8 @@ function poller_push_to_remote_db_connect($device_or_poller, $is_poller = false)
 }
 function run_data_query($host_id, $snmp_query_id) {
 	$GLOBALS['calls']['run_data_query'][] = (int) $snmp_query_id;
+
+	return array_shift($GLOBALS['dq_results']);
 }
 function automation_hook_graph_template($host_id, $graph_template_id) {
 }
@@ -127,6 +130,24 @@ switch ($scenario) {
 		}
 
 		$result['calls'] = $GLOBALS['calls'];
+
+		break;
+	case 'reload_query':
+		cacti_fixture_source_function($root . '/host.php', 'host_reload_query', '');
+
+		$_SESSION              = [];
+		$GLOBALS['request']    = ['host_id' => 82, 'id' => 16];
+		$GLOBALS['dq_results'] = [false, null, true];
+
+		host_reload_query();
+		$result['failed'] = $_SESSION['sess_dq_failed'] ?? [];
+
+		host_reload_query();
+		$result['empty'] = $_SESSION['sess_dq_failed'][82] ?? [];
+
+		$_SESSION['sess_dq_failed'][82][16] = true;
+		host_reload_query();
+		$result['recovered'] = $_SESSION['sess_dq_failed'][82] ?? [];
 
 		break;
 	default:

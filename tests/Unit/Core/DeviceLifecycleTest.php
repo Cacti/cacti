@@ -35,3 +35,16 @@ test('the re-index method change ignores a data query the device does not have',
 		'dq_change' => [[82, 16, 0]],
 	]);
 });
+
+test('a failed data query re-index is shown as failed on the device page', function () {
+	$result = device_lifecycle_probe('reload_query');
+
+	expect($result['failed'])->toBe([82 => [16 => true]])
+		->and($result['empty'])->toBe([])
+		->and($result['recovered'])->toBe([]);
+
+	$host = file_get_contents(dirname(__DIR__, 3) . '/host.php');
+
+	expect($host)->toContain("\$status = (isset(\$_SESSION['sess_dq_failed'][get_request_var('id')][\$item['id']]) ? 'fail' : 'success');")
+		->and($host)->not->toContain("\$status = 'success';");
+});

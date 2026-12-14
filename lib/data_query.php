@@ -1154,6 +1154,8 @@ function query_snmp_host($host_id, $snmp_query_id) {
 				return null;
 			}
 
+			query_debug_timer_offset('data_query', __esc('No SNMP data returned'));
+
 			return false;
 		}
 
