@@ -58,6 +58,11 @@ var auditTimer = null;
 var auditRequest = null;
 
 /**
+ * Set while a closing dialog hands the keyboard focus back to its event
+ */
+var auditRestoring = false;
+
+/**
  * Open dialog to display audit event details
  * @param {string} id - The audit event ID
  */
@@ -80,6 +85,10 @@ function audit_open_dialog(id) {
 			.appendTo('body')
 			.dialog({
 				minWidth: width,
+				beforeClose: function() {
+					auditRestoring = true;
+					setTimeout(function() { auditRestoring = false; }, 0);
+				},
 				position: {
 					my: 'left',
 					at: 'right',
@@ -90,7 +99,12 @@ function audit_open_dialog(id) {
 		$('#audit').closest('.ui-dialog').hover(function() {
 			clearTimeout(auditTimer);
 		}, function() {
-			auditTimer = setTimeout(audit_close_dialog, 400);
+			// A keyboard user reading the details keeps them open
+			if (!$.contains(this, document.activeElement)) {
+				auditTimer = setTimeout(audit_close_dialog, 400);
+			}
+		}).on('focusin', function() {
+			clearTimeout(auditTimer);
 		});
 	});
 }
@@ -161,7 +175,12 @@ $(function() {
 	});
 
 	// The event details open on hover, on keyboard focus, and on Enter or Space
-	$('span[id^="event"]').on('mouseenter focus', function() {
+	$('span[id^="event"]').on('mouseenter focus', function(event) {
+		// Focus coming back from a closed dialog does not open it again
+		if (event.type === 'focus' && auditRestoring) {
+			return;
+		}
+
 		audit_close_dialog();
 
 		var id = $(this).attr('id').replace('event', '');
@@ -184,7 +203,12 @@ $(function() {
 			auditRequest = null;
 			audit_close_dialog();
 		}
-	}).on('mouseleave blur', function() {
+	}).on('mouseleave blur', function(event) {
+		// Opening the details moves the keyboard focus into them
+		if (event.type === 'blur' && $(event.relatedTarget).closest('.ui-dialog').find('#audit').length) {
+			return;
+		}
+
 		auditRequest = null;
 
 		if (auditTimer != null) {

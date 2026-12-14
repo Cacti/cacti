@@ -2964,7 +2964,7 @@ function audit_capture_request(): void {
 		$correlation_id = audit_request_correlation_id();
 		$event_type     = audit_event_type_for_request($page, $action);
 		$category       = in_array($page, ['user_admin.php', 'user_group_admin.php'], true) ? 'identity_access' : 'configuration';
-		db_execute_prepared('INSERT INTO audit_log (
+		$inserted       = db_execute_prepared('INSERT INTO audit_log (
 				page, user_id, action, request_status, ip_address, user_agent, event_time,
 				post, object_data, external_status, event_uuid, correlation_id, event_type,
 				event_category, severity, actor_type, target_type, target_id,
@@ -2977,7 +2977,14 @@ function audit_capture_request(): void {
 				preg_replace('/\.php$/', '', $page), $target_id, 'unknown',
 				$_SERVER['REQUEST_METHOD'] ?? null, audit_syslog_intent_status()
 			]);
-		$audit_id = (int) db_fetch_insert_id();
+
+		// A failed insert leaves the id of an earlier event on the connection
+		$audit_id = $inserted ? (int) db_fetch_insert_id() : 0;
+
+		if ($audit_id <= 0) {
+			return;
+		}
+
 		register_shutdown_function('audit_finalize_request', $audit_id, $started_at, $verifier);
 
 		if ($external_logging && $audit_log == '') {
@@ -3021,7 +3028,7 @@ function audit_capture_request(): void {
 		$post       = implode(' ', $arguments);
 
 		$external_status = read_config_option('audit_log_external') == 'on' ? 'pending' : 'disabled';
-		db_execute_prepared('INSERT INTO audit_log (
+		$inserted        = db_execute_prepared('INSERT INTO audit_log (
 				page, user_id, action, request_status, ip_address, user_agent, event_time,
 				post, object_data, external_status, event_uuid, correlation_id, event_type,
 				event_category, severity, actor_type, target_type, target_id,
@@ -3034,7 +3041,13 @@ function audit_capture_request(): void {
 				'info', 'system', 'cli_command', $page, 'unknown',
 				audit_syslog_intent_status()
 			]);
-		$audit_id = (int) db_fetch_insert_id();
+
+		$audit_id = $inserted ? (int) db_fetch_insert_id() : 0;
+
+		if ($audit_id <= 0) {
+			return;
+		}
+
 		register_shutdown_function('audit_finalize_request', $audit_id, $started_at);
 	}
 }

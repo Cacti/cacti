@@ -161,9 +161,12 @@ test('include/js/audit.js only changes state with POST requests', function () us
 
 test('the event details can be reached from the keyboard and show what an event recorded', function () use ($controller, $javascript) {
 	expect(substr_count($controller, 'class="linkEditMain" tabindex="0" role="button" aria-haspopup="dialog"'))->toBe(2)
-		->and($javascript)->toContain(".on('mouseenter focus', function() {")
+		->and($javascript)->toContain(".on('mouseenter focus', function(event) {")
 		->toContain("if (event.key === 'Enter' || event.key === ' ') {")
-		->toContain(".on('mouseleave blur', function() {");
+		->toContain(".on('mouseleave blur', function(event) {")
+		->toContain("if (event.type === 'blur' && $(event.relatedTarget).closest('.ui-dialog').find('#audit').length) {")
+		->toContain("}).on('focusin', function() {")
+		->toContain("if (event.type === 'focus' && auditRestoring) {");
 
 	// An authentication event keeps its user name and result in details, not in the request
 	$start = strpos($controller, 'function audit_render_event_details(');

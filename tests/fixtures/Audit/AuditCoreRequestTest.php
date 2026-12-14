@@ -122,6 +122,20 @@ test('a CLI script is audited with its secrets redacted while the Audit Log is e
 		->and($inserts[0]['params'][7])->not->toContain('secret');
 });
 
+test('a CLI run whose event insert fails reads no insert id that an earlier event left', function () {
+	audit_test_set_config_option('audit_enabled', 'on');
+	audit_test_mock_db('db_execute_prepared', 'INSERT INTO audit_log', false);
+	audit_test_mock_db('db_fetch_insert_id', '', 41);
+
+	unset($_SERVER['REQUEST_METHOD']);
+	$_SERVER['SCRIPT_NAME'] = '/var/www/html/cacti/cli/add_device.php';
+	$_SERVER['argv']        = ['/var/www/html/cacti/cli/add_device.php', '--description=x'];
+
+	audit_capture_request();
+
+	expect(audit_core_test_called('db_fetch_insert_id'))->toBe([]);
+});
+
 test('a save of the Audit settings tab routed through the query string still needs Audit Log Admin', function (array $post, array $query) {
 	$GLOBALS['__test_realms'][32] = false;
 
