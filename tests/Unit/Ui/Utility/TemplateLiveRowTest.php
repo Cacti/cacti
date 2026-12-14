@@ -101,6 +101,8 @@ test('a save only overwrites the rows of the object it names', function (string 
 	'graph'          => array('graphs.php', $graph, array('graph_templates_graph:11'), array(
 		array('graph_template_graph_id' => '1'), array('graph_template_graph_id' => '12'), array('graph_template_graph_id' => '77'), array('local_graph_id' => '0'),
 		array('graph_template_graph_id' => '0'), array('local_graph_id' => '77', 'graph_template_graph_id' => '0'))),
+	'graph template input' => array('graph_templates_inputs.php', array('save_component_input' => '1', 'graph_template_input_id' => '1', 'graph_template_id' => '1', 'name' => 'probe', 'description' => '', 'column_name' => 'color_id', 'i_1' => 'on'),
+		array('graph_template_input:1'), array(array('graph_template_input_id' => '2'), array('graph_template_input_id' => '77'), array('i_2' => 'on'), array('i_11' => 'on'))),
 	'color template item' => array('color_templates_items.php', array('save_component_item' => '1', 'color_template_id' => '1', 'color_template_item_id' => '1', 'color_id' => '1', 'sequence' => '1'),
 		array('color_template_items:1'), array(array('color_template_item_id' => '2'), array('color_template_item_id' => '77')), 'aggregate_color_item_form_save'),
 	'data query graph template' => array('data_queries.php', array('save_component_snmp_query_item' => '1', 'id' => '1', 'snmp_query_id' => '1', 'graph_template_id' => '1', 'graph_template_id_prev' => '1'),
@@ -209,6 +211,7 @@ test('a new graph, graph template or child item still saves', function (string $
 })->with(array(
 	'graph template'            => array('graph_templates.php', 'form_save', array('graph_template_id' => '0', 'graph_template_graph_id' => '0') + $graph_template, array(1, 1)),
 	'graph'                     => array('graphs.php', 'form_save', array('local_graph_id' => '0', 'graph_template_graph_id' => '0') + $graph, array(1)),
+	'graph template input'      => array('graph_templates_inputs.php', 'form_save', array('save_component_input' => '1', 'graph_template_input_id' => '0', 'graph_template_id' => '1', 'name' => 'probe', 'description' => '', 'column_name' => 'color_id', 'i_1' => 'on'), array(1)),
 	'color template item'       => array('color_templates_items.php', 'aggregate_color_item_form_save', array('save_component_item' => '1', 'color_template_id' => '1', 'color_template_item_id' => '0', 'color_id' => '1', 'sequence' => '1'), array(1)),
 	'data query graph template' => array('data_queries.php', 'form_save', array('save_component_snmp_query_item' => '1', 'id' => '0', 'snmp_query_id' => '1', 'graph_template_id' => '1', 'graph_template_id_prev' => '1'), array(1)),
 	'graph rule item'           => array('automation_graph_rules.php', 'save', array('save_component_automation_graph_rule_item' => '1', 'item_id' => '0') + $rule_item, array(1)),

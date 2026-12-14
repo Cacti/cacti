@@ -793,9 +793,10 @@ header_redirect	./graph_templates.php:226		header('Location: graph_templates.php
 header_redirect	./graph_templates.php:367			header('Location: graph_templates.php?header=false');
 header_redirect	./graph_templates.php:457			header('Location: graph_templates.php?header=false');
 header_redirect	./graph_templates.php:61			header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_request_var('graph_template_id'));
-header_redirect	./graph_templates_inputs.php:138				header('Location: graph_templates_inputs.php?header=false&action=input_edit&id=' . (empty($graph_template_input_id) ? get_nfilter_request_var('graph_template_input_id') : $graph_template_input_id) . '&graph_template_id=' . get_nfilter_request_var('graph_template_id'));
-header_redirect	./graph_templates_inputs.php:141				header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_nfilter_request_var('graph_template_id'));
+header_redirect	./graph_templates_inputs.php:141				header('Location: graph_templates_inputs.php?header=false&action=input_edit&id=' . (empty($graph_template_input_id) ? get_nfilter_request_var('graph_template_input_id') : $graph_template_input_id) . '&graph_template_id=' . get_nfilter_request_var('graph_template_id'));
+header_redirect	./graph_templates_inputs.php:144				header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_nfilter_request_var('graph_template_id'));
 header_redirect	./graph_templates_inputs.php:39			header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_request_var('graph_template_id'));
+header_redirect	./graph_templates_inputs.php:88				header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_request_var('graph_template_id'));
 header_redirect	./graph_templates_items.php:207					header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_request_var('graph_template_id'));
 header_redirect	./graph_templates_items.php:368				header('Location: graph_templates_items.php?header=false&action=item_edit&id=' . (empty($graph_template_item_id) ? get_nfilter_request_var('graph_template_item_id') : $graph_template_item_id) . '&graph_template_id=' . get_nfilter_request_var('graph_template_id'));
 header_redirect	./graph_templates_items.php:371				header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_nfilter_request_var('graph_template_id'));
