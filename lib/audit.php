@@ -217,7 +217,7 @@ function audit_process_page_data(string $page, mixed $drop_action, array $select
 			case 'aggregate_templates.php':
 				foreach ($selected_items as $item) {
 					$objects[] = db_fetch_assoc_prepared('SELECT name
-						FROM aggregate_graph_template
+						FROM aggregate_graph_templates
 						WHERE id IN (?)',
 						[$item]);
 				}

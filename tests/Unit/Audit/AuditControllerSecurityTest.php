@@ -275,3 +275,20 @@ test('the Audit Log page has a core menu entry, breadcrumb, realm and role', fun
 		->toContain("'array'         => \$audit_retentions")
 		->toContain("'default'       => CACTI_PATH_LOG . '/audit.log',");
 });
+
+test('every core table the bulk action lookup reads exists in cacti.sql', function () use ($root, $functions) {
+	$schema = file_get_contents($root . '/cacti.sql');
+	$start  = strpos($functions, 'function audit_process_page_data(');
+	$body   = substr($functions, $start, strpos($functions, "\n}\n", $start) - $start);
+
+	preg_match_all('/\bFROM\s+([a-z_]+)\s/i', $body, $matches);
+
+	// The Thold tables belong to the plugin, which may not be installed
+	$tables = array_diff(array_unique($matches[1]), ['thold_data', 'thold_template']);
+
+	expect($tables)->toContain('aggregate_graph_templates');
+
+	foreach ($tables as $table) {
+		expect($schema)->toContain("CREATE TABLE `$table` (");
+	}
+});
