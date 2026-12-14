@@ -102,9 +102,11 @@ case 'save':
 				}
 			}
 		} elseif ($field_array['method'] == 'filepath') {
+			/* the Sendmail path is hidden and not used with another mail service, so it is kept as it is */
 			if (isset($field_array['file_type']) &&
 				$field_array['file_type'] == 'binary' &&
 				get_nfilter_request_var($field_name) != '' &&
+				!($field_name == 'settings_sendmail_path' && get_nfilter_request_var('settings_how') != '1') &&
 				file_exists(get_nfilter_request_var($field_name)) === false) {
 				$_SESSION['sess_error_fields'][$field_name] = $field_name;
 				$_SESSION['sess_field_values'][$field_name] = get_nfilter_request_var($field_name);
@@ -770,7 +772,6 @@ default:
 
 			switch($('#settings_how').val()) {
 			case '0':
-				$('#settings_sendmail_path').val('');
 				$('#row_settings_sendmail_header').hide();
 				$('#row_settings_sendmail_path').hide();
 				$('#row_settings_smtp_header').hide();
@@ -797,7 +798,6 @@ default:
 				$('#row_settings_smtp_timeout').hide();
 				break;
 			case '2':
-				$('#settings_sendmail_path').val('');
 				$('#row_settings_sendmail_header').hide();
 				$('#row_settings_sendmail_path').hide();
 				$('#row_settings_smtp_header').show();

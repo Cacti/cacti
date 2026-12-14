@@ -44,7 +44,15 @@ test('command children preserve a quoted checkout path and one numeric host argu
 		$seebug = $debug;
 		$GLOBALS['poller_child_capture'] = [];
 		commands_launch_child($host);
-		expect($GLOBALS['poller_child_capture'])->toBe([['/fixture/php', escapeshellarg($config['base_path'] . '/poller_commands.php') . ' --child=' . $expected . ($debug ? ' --debug' : '')]]);
+		expect($GLOBALS['poller_child_capture'])->toHaveCount(1);
+		[$binary, $arguments] = $GLOBALS['poller_child_capture'][0];
+
+		/* let the shell split the arguments, so any valid quoting of the path passes */
+		exec('printf "%s\\n" ' . $arguments, $received, $status);
+
+		expect($binary)->toBe('/fixture/php')
+			->and($status)->toBe(0)
+			->and($received)->toBe(array_merge([$config['base_path'] . '/poller_commands.php', '--child=' . $expected], $debug ? ['--debug'] : []));
 	} finally {
 		$config = $old_config;
 		$seebug = $old_debug;

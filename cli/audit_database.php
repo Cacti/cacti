@@ -25,6 +25,7 @@
 
 require(__DIR__ . '/../include/cli_check.php');
 require_once(__DIR__ . '/../lib/audit.php');
+require_once(__DIR__ . '/../lib/maintenance_cli.php');
 chdir('..');
 
 if ($config['poller_id'] > 1) {
@@ -56,6 +57,15 @@ if (cacti_sizeof($parms)) {
 		'version',
 		'help'
 	);
+
+	/* getopt() silently discards unknown options, so a typo would only print the help */
+	foreach($parms as $parameter) {
+		if (!cacti_remove_graphs_parameter_is_valid($parameter, $shortopts, $longopts)) {
+			print "ERROR: Invalid Argument: ($parameter)" . PHP_EOL . PHP_EOL;
+			display_help();
+			exit(1);
+		}
+	}
 
 	$options = getopt($shortopts, $longopts);
 

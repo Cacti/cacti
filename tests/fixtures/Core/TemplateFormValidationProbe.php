@@ -379,11 +379,40 @@ if ($case === 'graph_item_fields' || $case === 'graph_template_item_fields') {
 	exit;
 }
 
-cacti_fixture_source_function($root . '/' . $sources[$case][0], $sources[$case][1], '');
+if (isset($sources[$case])) {
+	cacti_fixture_source_function($root . '/' . $sources[$case][0], $sources[$case][1], '');
+}
 
 $GLOBALS['fields_automation_graph_rules_edit1'] = array();
 $GLOBALS['fields_profile_rra_edit']             = array('steps' => array());
 $GLOBALS['aggregation_levels']                  = array();
+
+if ($case === 'aggregate' || $case === 'aggregate_graph_type') {
+	/* the aggregate graph types that the forms offer, as global_arrays.php lists them */
+	preg_match_all("/^define\('((?:AGGREGATE_GRAPH_TYPE|GRAPH_ITEM_TYPE)_\w+)',\s*(\d+)\);/m", file_get_contents($root . '/include/global_constants.php'), $constants, PREG_SET_ORDER);
+
+	foreach ($constants as $constant) {
+		if (!defined($constant[1])) {
+			define($constant[1], (int) $constant[2]);
+		}
+	}
+
+	$locals = cacti_fixture_source_block($root . '/include/global_arrays.php', 'ProbeAggregateTypes', "/^(\\\$agg_graph_types = array\(.*?\n\);)/ms");
+
+	$GLOBALS['agg_graph_types'] = $locals['agg_graph_types'];
+
+	cacti_fixture_source_function($root . '/lib/api_aggregate.php', 'aggregate_validate_graph_type', '');
+}
+
+if ($case === 'aggregate_graph_type') {
+	/* the graph type statements of the aggregate template and aggregate graph saves */
+	$template = cacti_fixture_source_block($root . '/aggregate_templates.php', 'ProbeAggregateTemplate', "/^(\t+\\\$save1\['graph_type'\][^\n]*\n)/m");
+	$graph    = cacti_fixture_source_block($root . '/aggregate_graphs.php', 'ProbeAggregateGraph', "/^(\t+\\\$save\['total'\]\s.*?\n\t+if \(is_error_message\(\)\) \{\n\t+return false;\n\t+\})/ms");
+
+	$GLOBALS['probe_out'] = array('template' => $template['save1']['graph_type'], 'graph' => $graph['save']['graph_type']);
+
+	exit;
+}
 
 ob_start();
 call_user_func($sources[$case][1]);

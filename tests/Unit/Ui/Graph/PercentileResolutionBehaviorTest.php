@@ -13,9 +13,6 @@
 
 namespace PercentileResolutionBehaviorTest;
 
-$GLOBALS['graph_item_types']          = array(1 => 'LINE1');
-$GLOBALS['percentile_fetch_requests'] = array();
-
 function cacti_sizeof($value) {
 	return count($value);
 }
@@ -44,6 +41,7 @@ if ($source === false || preg_match('/function variable_nth_percentile\(.*?^}\R/
 eval('namespace PercentileResolutionBehaviorTest;' . $matches[0]); // nosemgrep: php.lang.security.eval-use.eval-use
 
 beforeEach(function () {
+	$GLOBALS['graph_item_types']          = array(1 => 'LINE1');
 	$GLOBALS['percentile_fetch_requests'] = array();
 });
 

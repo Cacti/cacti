@@ -19,6 +19,10 @@ function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
 
+function db_qstr($value) {
+	return "'" . addslashes($value) . "'";
+}
+
 function db_execute($sql) {
 	$GLOBALS['dsstats_buffer_writes'][] = $sql;
 
@@ -28,6 +32,7 @@ function db_execute($sql) {
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
 // the code is lib/dsstats.php from this checkout
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/dsstats.php', 'dsstats_format_sql_numeric', __NAMESPACE__);
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/dsstats.php', 'dsstats_write_buffer', __NAMESPACE__);
 
 test('40000 statistics are written in batches close to the packet size', function () {
@@ -47,7 +52,7 @@ test('40000 statistics are written in batches close to the packet size', functio
 	$writes = $GLOBALS['dsstats_buffer_writes'];
 	$bytes  = array_sum(array_map('strlen', $writes));
 	$rows   = array_sum(array_map(function ($sql) {
-		return substr_count($sql, "','traffic_");
+		return substr_count($sql, ",'traffic_");
 	}, $writes));
 
 	expect($rows)->toBe(40000)

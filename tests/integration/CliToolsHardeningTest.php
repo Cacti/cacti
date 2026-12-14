@@ -868,13 +868,25 @@ test('cli tools print the right banners and exit non-zero on errors', function (
 		array('cli/sqltable_to_php.php', array('--table=' . CLIHARD_PREFIX . 'nosuch'), 'does not exist'),
 		array('cli/remove_device.php', array('--id=999999', '--confirm'), 'No matching devices'),
 		array('cli/repair_graphs.php', array('--graph-template-id=1'), '--show-sql or --execute'),
+		array('poller.php', array('--poller=999999'), 'Data Collector (999999) does not exist'),
+		array('poller.php', array('--poller=abc'), 'Data Collector (abc) does not exist'),
+		array('cli/plugin_manage.php', array('--plugin=' . CLIHARD_PREFIX . 'x', '--instal'), 'Invalid Argument: (--instal)'),
+		array('cli/plugin_manage.php', array(), 'usage: plugin_manage.php'),
+		array('cli/audit_database.php', array('--reprt'), 'Invalid Argument: (--reprt)'),
+		array('cli/float_rrdfiles.php', array('--start=10', '--end=20', '--threads=0'), 'value of 0 for --threads is invalid'),
+		array('cli/float_rrdfiles.php', array('--start=10', '--end=20', '--threads=abc'), 'value of abc for --threads is invalid'),
+		array('cli/float_rrdfiles.php', array('--start=20', '--end=10'), 'equal to or greater than the End Time'),
 	);
+
+	$pollers = clihard_cell('SELECT COUNT(*) FROM poller');
 
 	foreach ($failures as [$script, $args, $message]) {
 		[$status, $output] = clihard_run($script, $args);
 		expect($status)->toBe(1, $script . ' ' . implode(' ', $args) . "\n" . $output)
 			->and($output)->toContain($message);
 	}
+
+	expect(clihard_cell('SELECT COUNT(*) FROM poller'))->toBe($pollers);
 
 	[$status, $output] = clihard_run('cli/convert_tables.php', array('--table=' . CLIHARD_PREFIX . 'nosuch', '--utf8'));
 	expect($output)->toContain('Converting Tables for Local Database');

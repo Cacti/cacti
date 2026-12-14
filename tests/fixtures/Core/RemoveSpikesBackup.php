@@ -96,6 +96,9 @@ function remove_spikes_backup_process(array $command): array {
 	return [proc_close($process), $output];
 }
 
+// This mask would give the group of a new file more than the original has.
+umask(0007);
+
 $directory = sys_get_temp_dir() . '/cacti-remove-spikes-' . bin2hex(random_bytes(6));
 mkdir($directory);
 register_shutdown_function(static function () use ($directory): void {
@@ -186,6 +189,7 @@ foreach ($cases as $name => [$arguments, $spike, $folder, $expected, $repaired, 
 		mkdir($backups, $folder === 'readonly' ? 0500 : 0700);
 	}
 	remove_spikes_backup_rrd($rrdtool, $real, $file, $spike);
+	chmod($file, 0640);
 	$original = file_get_contents($file);
 	$command  = $rrdtool;
 
@@ -208,6 +212,8 @@ foreach ($cases as $name => [$arguments, $spike, $folder, $expected, $repaired, 
 	} else {
 		remove_spikes_backup_assert(count($left) === 1 && preg_match($pattern, $left[0]) === 1, 'The backup folder does not hold the expected copy in ' . $context);
 		remove_spikes_backup_assert(file_get_contents($backups . '/' . $left[0]) === $original, 'The copy differs from the original file in ' . $context);
+		clearstatcache();
+		remove_spikes_backup_assert((fileperms($backups . '/' . $left[0]) & 0777) === 0640, 'The copy does not have the mode of the original file in ' . $context);
 	}
 
 	if ($folder === 'failing') {

@@ -368,6 +368,65 @@ test('duplicate identities produce one deterministic match per source', function
 		->and(array_column($rows, 'current_index', 'local_data_id'))->toBe(array(1 => '1', 2 => ''));
 });
 
+test('identities that differ only in case keep their own index', function () {
+	// without a second field, the reindex cannot change to one whose values are unique
+	$GLOBALS['xml']['index_order'] = 'ifName';
+	sql("UPDATE data_input_data SET value=IF(data_template_data_id=1, '/data', '/Data') WHERE data_input_field_id=1");
+	sql('INSERT INTO graph_local (id,host_id,snmp_query_id,snmp_index) VALUES (51,1,1,1),(52,1,1,2)');
+	sql('INSERT INTO data_template_rrd (id,local_data_id) VALUES (61,1),(62,2)');
+	sql('INSERT INTO graph_templates_item (local_graph_id,task_item_id) VALUES (51,61),(52,62)');
+
+	$indexes = function ($names) {
+		$GLOBALS['script']['query ifName'] = $names;
+
+		expect(run_data_query(1, 1))->toBeTrue();
+
+		return [
+			sql('SELECT id,snmp_index FROM data_local ORDER BY id')->fetchAll(\PDO::FETCH_KEY_PAIR),
+			sql('SELECT id,snmp_index FROM graph_local WHERE id > 50 ORDER BY id')->fetchAll(\PDO::FETCH_KEY_PAIR),
+		];
+	};
+
+	// the same order, then the other order after a restart of the device
+	expect($indexes(['1!/data', '2!/Data']))->toBe([[1 => '1', 2 => '2'], [51 => '1', 52 => '2']])
+		->and($indexes(['1!/Data', '2!/data']))->toBe([[1 => '2', 2 => '1'], [51 => '2', 52 => '1']]);
+
+	// a reindex puts back what an older version mixed up
+	sql("UPDATE data_local SET snmp_index='1'");
+	sql("UPDATE graph_local SET snmp_index='1'");
+
+	expect($indexes(['1!/Data', '2!/data']))->toBe([[1 => '2', 2 => '1'], [51 => '2', 52 => '1']]);
+});
+
+test('a new data source gets the index of the value with the same case', function ($value, $index) {
+	sql("UPDATE host_snmp_cache SET field_value=IF(snmp_index='1', '/data', '/Data') WHERE field_name='ifName'");
+
+	expect(data_query_index('ifName', $value, 1, 1))->toBe($index);
+})->with(array(array('/data', '1'), array('/Data', '2'), array('/DATA', '1')));
+
+test('the first of several rows with the same value is taken', function () {
+	// the order of rows that compare equal only shows with many of them
+	sql('DELETE FROM host_snmp_cache');
+
+	for ($index = 1; $index < 120; $index++) {
+		sql("INSERT INTO host_snmp_cache (host_id,snmp_query_id,field_name,field_value,snmp_index,oid) VALUES (1,1,'ifName',?,?,'')", [$index % 6 === 2 ? '/data' : "port$index", $index]);
+	}
+
+	sql("INSERT INTO host_snmp_cache (host_id,snmp_query_id,field_name,field_value,snmp_index,oid) VALUES (1,1,'ifName','/Data','200','')");
+	sql("UPDATE data_input_data SET value='/data' WHERE data_template_data_id=1 AND data_input_field_id=1");
+
+	expect(data_query_index('ifName', '/data', 1, 1))->toBe('104')
+		->and(data_query_index('ifName', '/Data', 1, 1))->toBe('200')
+		->and(array_column(data_query_local_data(1, 1, 'ifName', 'ifName'), 'current_index', 'local_data_id')[1])->toBe('104');
+});
+
+test('an identity that was renamed only in case is still found', function () {
+	$GLOBALS['script']['query ifName'] = ['1!port2', '2!PORT1'];
+
+	expect(run_data_query(1, 1))->toBeTrue()
+		->and(sql('SELECT id,snmp_index,orphan FROM data_local ORDER BY id')->fetchAll(\PDO::FETCH_NUM))->toBe([[1, '2', 0], [2, '1', 0]]);
+});
+
 test('long identity values are never truncated into false matches', function () {
 	$value = str_repeat('x', 512);
 	sql("UPDATE host_snmp_cache SET field_value=? WHERE field_name='ifName' AND snmp_index='1'", array($value));

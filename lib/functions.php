@@ -2793,31 +2793,41 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 
 			dsv_log('data_source_item_name', $data_source_item_name);
 
-			if ($action == POLLER_ACTION_SCRIPT) {
-				dsv_log('script_path', $script_path);
+			/* a script reporting the change since its previous run, such as ss_net_snmp_disk_io,
+			 * has nothing to report on its first run, so run it once more */
+			for ($attempt = 1; $attempt <= 2; $attempt++) {
+				if ($action == POLLER_ACTION_SCRIPT) {
+					dsv_log('script_path', $script_path);
 
-				$output = shell_exec($script_path);
-			} else {
-				// Script server is a bit more complicated
-				$php   = cacti_escapeshellcmd(read_config_option('path_php_binary'));
-				$parts = explode(' ', $script_path);
-
-				dsv_log('parts', $parts);
-
-				if (file_exists($parts[0])) {
-					unset($parts[1]);
-
-					$script = implode(' ', $parts);
-
-					dsv_log('script', $script);
-
-					$output = shell_exec($php . ' -q ' . $script);
-
-					if ($output == '' || $output == false) {
-						$output = 'U';
-					}
+					$output = shell_exec($script_path);
 				} else {
-					$output = 'U';
+					// Script server is a bit more complicated
+					$php   = cacti_escapeshellcmd(read_config_option('path_php_binary'));
+					$parts = explode(' ', $script_path);
+
+					dsv_log('parts', $parts);
+
+					if (file_exists($parts[0])) {
+						unset($parts[1]);
+
+						$script = implode(' ', $parts);
+
+						dsv_log('script', $script);
+
+						$output = shell_exec($php . ' -q ' . $script);
+
+						if ($output == '' || $output == false) {
+							$output = 'U';
+						}
+					} else {
+						$output = 'U';
+
+						break;
+					}
+				}
+
+				if (is_numeric($output) || (trim((string) $output) != 'U' && strpos((string) $output, ':U') === false)) {
+					break;
 				}
 			}
 
@@ -4220,7 +4230,7 @@ function get_data_source_title($local_data_id) {
 	$title = 'Missing Datasource ' . $local_data_id;
 	if (cacti_sizeof($data)) {
 		if (strstr($data['name'], '|') !== false && $data['host_id'] > 0) {
-			$data['name'] = substitute_data_input_data($data['name'], '', $local_data_id);
+			$data['name'] = substitute_data_input_data(strip_credential_variables($data['name']), '', $local_data_id);
 			$title = expand_title($data['host_id'], $data['snmp_query_id'], $data['snmp_index'], $data['name']);
 		} else {
 			$title = $data['name'];
@@ -4295,7 +4305,7 @@ function get_graph_title($local_graph_id) {
 
 	if (cacti_sizeof($graph)) {
 		if (strstr($graph['title'], '|') !== false && $graph['host_id'] > 0 && empty($graph['t_title'])) {
-			$graph['title'] = substitute_data_input_data($graph['title'], $graph, 0);
+			$graph['title'] = substitute_data_input_data(strip_credential_variables($graph['title']), $graph, 0);
 			return expand_title($graph['host_id'], $graph['snmp_query_id'], $graph['snmp_index'], $graph['title']);
 		} else {
 			return $graph['title'];
@@ -5453,10 +5463,11 @@ function draw_navigation_text($type = 'url') {
 		if ($tree_title != '') {
 			$current_nav .= "<li><a id='nav_title' href='#'>" . html_escape($tree_title) . '</a></li>';
 		}
-	} elseif (preg_match('#link.php\?id=(\d+)#', $_SERVER['REQUEST_URI'], $matches)) {
-		$externalLinks = db_fetch_row_prepared('SELECT title, style FROM external_links WHERE id = ?', array($matches[1]));
-		$title = $externalLinks['title'];
-		$style = $externalLinks['style'];
+	} elseif ($current_page == 'link.php' && isset_request_var('id') &&
+		cacti_sizeof($externalLinks = db_fetch_row_prepared('SELECT title, style FROM external_links WHERE id = ?', array(get_filter_request_var('id'))))) {
+		/* only the External Link page itself is named after its link, the one link.php shows */
+		$link_title = $externalLinks['title'];
+		$style      = $externalLinks['style'];
 
 		if ($style == 'CONSOLE') {
 			$current_nav = "<ul id='breadcrumbs'>
@@ -5464,9 +5475,9 @@ function draw_navigation_text($type = 'url') {
 					<a id='nav_0' href='" . $config['url_path'] . "index.php'>" . __('Console') . '</a>' . (get_selected_theme() == 'classic' ? ' > ':'') .
 				'</li>';
 
-			$current_nav .= "<li><a id='nav_1' href='#'>" . __('Link %s', html_escape($title)) . '</a></li>';
+			$current_nav .= "<li><a id='nav_1' href='#'>" . __('Link %s', html_escape($link_title)) . '</a></li>';
 		} else {
-			$current_nav = "<ul id='breadcrumbs'><li><a id='nav_0'>" . html_escape($title) . '</a></li>';
+			$current_nav = "<ul id='breadcrumbs'><li><a id='nav_0'>" . html_escape($link_title) . '</a></li>';
 		}
 
 		$tree_title = '';
@@ -5477,6 +5488,11 @@ function draw_navigation_text($type = 'url') {
 	// Finally create a navigation title
 	if (isset($current_array['title'])) {
 		$title .= html_escape(resolve_navigation_variables($current_array['title']) . ' ' . $tree_title);
+	}
+
+	/* an External Link page is named after its link */
+	if (isset($link_title)) {
+		$title .= html_escape($link_title);
 	}
 
 	$current_nav .= '</ul>';
@@ -6063,7 +6079,12 @@ function sanitize_uri($uri) {
 	if (strpos($uri, 'graph_view.php')) {
 		if (!strpos($uri, 'action=')) {
 			$action = get_nfilter_request_var('action');
-			$uri    = $uri . (strpos($uri, '?') ? '&':'?') . 'action=' . (is_array($action) ? '' : $action);
+
+			/* Keep the view mode of the current page.  Any other action, such as
+			 * 'login' from the login form, is not a view and gives an empty page. */
+			if (in_array($action, array('tree', 'tree_content', 'list', 'preview'), true)) {
+				$uri .= (strpos($uri, '?') ? '&':'?') . 'action=' . $action;
+			}
 		}
 	}
 

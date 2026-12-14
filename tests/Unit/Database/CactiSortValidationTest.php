@@ -21,7 +21,7 @@ test('sanitize_sql_column() strips malicious characters', function () {
 });
 
 test('sanitize_sql_column() handles non-string inputs safely', function () {
-	expect(sanitize_sql_column(['a', 'b']))->toBe('Array'); // PHP string conversion behavior
+	expect(sanitize_sql_column(['a', 'b']))->toBe('');
 	expect(sanitize_sql_column(null))->toBe('');
 	expect(sanitize_sql_column(123))->toBe('123');
 });
