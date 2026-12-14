@@ -405,8 +405,10 @@ class AwsSecretsManagerProvider extends AbstractProvider {
 			return [false, null, '', __('Unable to encode the AWS request.')];
 		}
 
-		$amzdate   = gmdate('Ymd\THis\Z');
-		$datestamp = gmdate('Ymd');
+		// one clock read, so the date and timestamp cannot straddle midnight
+		$now       = time();
+		$amzdate   = gmdate('Ymd\THis\Z', $now);
+		$datestamp = gmdate('Ymd', $now);
 
 		$headers = [
 			'content-type' => 'application/x-amz-json-1.1',
