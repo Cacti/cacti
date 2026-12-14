@@ -91,16 +91,15 @@ enum FragmentPolicy: string {
 			->setAttribute('a', 'rel', 'noopener noreferrer')
 			->setAttribute('area', 'rel', 'noopener noreferrer');
 
-		$result = match ($this) {
-			self::LoginFailureMessage => $policy
+		if ($this === self::LoginFailureMessage) {
+			return $policy
 				->withNavigationUrls(new UrlRule(['http', 'https', 'mailto', 'tel'], relative: true))
-				->withResourceUrls(new UrlRule(['http', 'https'], relative: true)),
-			self::AccountEmail => $policy
-				->withNavigationUrls(new UrlRule(['http', 'https', 'mailto', 'tel']))
-				->withResourceUrls(new UrlRule(['http', 'https', 'cid', 'data'], dataTypes: self::EMAIL_IMAGE_TYPES, dataBytes: self::EMAIL_IMAGE_BYTES)),
-		};
+				->withResourceUrls(new UrlRule(['http', 'https'], relative: true));
+		}
 
-		return $result;
+		return $policy
+			->withNavigationUrls(new UrlRule(['http', 'https', 'mailto', 'tel']))
+			->withResourceUrls(new UrlRule(['http', 'https', 'cid', 'data'], dataTypes: self::EMAIL_IMAGE_TYPES, dataBytes: self::EMAIL_IMAGE_BYTES));
 	}
 
 	/**

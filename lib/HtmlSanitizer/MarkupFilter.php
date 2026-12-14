@@ -347,14 +347,12 @@ final readonly class MarkupFilter {
 			$rule = ElementRule::Unwrap;
 		}
 
-		$rendered = match ($rule) {
-			ElementRule::Remove => $void ? $this->renderChildren($element, $depth + 1) : '',
-			ElementRule::Unwrap => $this->renderChildren($element, $depth + 1),
-			ElementRule::Keep   => '<' . $name . $this->renderAttributes($element, $name) . '>'
-				. $this->renderChildren($element, $depth + 1) . ($void ? '' : '</' . $name . '>'),
-		};
+		if ($rule === ElementRule::Keep) {
+			return '<' . $name . $this->renderAttributes($element, $name) . '>'
+				. $this->renderChildren($element, $depth + 1) . ($void ? '' : '</' . $name . '>');
+		}
 
-		return $rendered;
+		return $rule === ElementRule::Unwrap || $void ? $this->renderChildren($element, $depth + 1) : '';
 	}
 
 	/**
@@ -400,17 +398,31 @@ final readonly class MarkupFilter {
 	private function filterValue(string $element, string $attribute, string $value, bool $refresh): ?string {
 		$isHyperlink = in_array($element, self::HYPERLINK_ELEMENTS, true);
 
-		$filtered = match (true) {
-			in_array($attribute, self::NAVIGATION_ATTRIBUTES, true), $attribute === 'href' && $isHyperlink => $this->navigationUrls->validate($value),
-			in_array($attribute, self::RESOURCE_ATTRIBUTES, true)                                          => $this->resourceUrls->validate($value),
-			in_array($attribute, self::SRCSET_ATTRIBUTES, true)                                            => $this->filterSrcset($value),
-			$attribute === 'target' && $isHyperlink                                                        => $this->filterTarget($value),
-			$attribute === 'rel'                                                                           => $this->filterRel($value),
-			$attribute === 'content' && $refresh                                                           => $this->filterRefresh($value),
-			default                                                                                        => $value,
-		};
+		if (in_array($attribute, self::NAVIGATION_ATTRIBUTES, true) || ($attribute === 'href' && $isHyperlink)) {
+			return $this->navigationUrls->validate($value);
+		}
 
-		return $filtered;
+		if (in_array($attribute, self::RESOURCE_ATTRIBUTES, true)) {
+			return $this->resourceUrls->validate($value);
+		}
+
+		if (in_array($attribute, self::SRCSET_ATTRIBUTES, true)) {
+			return $this->filterSrcset($value);
+		}
+
+		if ($attribute === 'target' && $isHyperlink) {
+			return $this->filterTarget($value);
+		}
+
+		if ($attribute === 'rel') {
+			return $this->filterRel($value);
+		}
+
+		if ($attribute === 'content' && $refresh) {
+			return $this->filterRefresh($value);
+		}
+
+		return $value;
 	}
 
 	/**
