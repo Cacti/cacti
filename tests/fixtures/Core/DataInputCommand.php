@@ -5,12 +5,17 @@ namespace CactiInputCommandFixture;
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
-require_once dirname(__DIR__, 3) . '/include/global.php';
+$config = ['base_path' => dirname(__DIR__, 3), 'cacti_server_os' => 'unix', 'is_web' => false, 'config_options_array' => ['path_php_binary' => PHP_BINARY, 'log_verbosity' => '0']];
+require_once $config['base_path'] . '/include/global_constants.php';
+require_once $config['base_path'] . '/lib/functions.php';
 $GLOBALS['command_writes'] = [];
 $GLOBALS['command_error']  = false;
 $GLOBALS['command_warnings'] = [];
 function db_fetch_cell_prepared(...$args) {
 	return 0;
+}
+function __($text, ...$args) {
+	return $text;
 }
 function read_config_option(...$args) {
 	return '';

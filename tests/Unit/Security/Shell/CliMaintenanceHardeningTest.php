@@ -43,8 +43,8 @@ test('mysql option file values are quoted and escaped', function () use ($auditD
 	preg_match('/function audit_database_option_value\(.*?^}\R/ms', $auditDatabaseSource, $matches);
 
 	expect($matches)->toHaveKey(0);
-	expect($auditDatabaseSource)->toContain('audit_database_option_value - quote and escape a MySQL option-file value')
-		->and($auditDatabaseSource)->toContain('audit_database_defaults_file - writes the database credentials');
+	expect($auditDatabaseSource)->toContain('function audit_database_defaults_file($username, $password, $hostname, $port)')
+		->and($auditDatabaseSource)->toContain("\$contents .= 'password=' . \$password . PHP_EOL;");
 
 	eval($matches[0]); // nosemgrep: php.lang.security.eval-use.eval-use
 

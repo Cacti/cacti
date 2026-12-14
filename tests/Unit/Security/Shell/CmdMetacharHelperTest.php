@@ -15,6 +15,7 @@
  */
 
 require_once dirname(__DIR__, 4) . '/lib/functions.php';
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 if (!defined('CACTI_ESCAPE_CHARACTER')) { define('CACTI_ESCAPE_CHARACTER', '"'); }
 
 $functions = file_get_contents(dirname(__DIR__, 4) . '/lib/functions.php');
@@ -45,10 +46,33 @@ test('the windows ping hostname goes through the cmd helper', function () use ($
 	expect($ping)->toContain('cacti_escapeshellarg_cmd($this->host[' . "'hostname'" . '], true, true)');
 });
 
-test('data-input argument builders use the cmd helper', function () use ($functions) {
-	expect($functions)->toContain("cacti_escapeshellarg_cmd(\$item['value'])");
-	expect($functions)->toContain("cacti_escapeshellarg_cmd(\$host[\$item['data_name']])");
-});
+test('data-input argument builders use the cmd helper', function ($data_name, $value, $expected) use ($functions) {
+	global $config;
+
+	$old                       = $config['cacti_server_os'] ?? null;
+	$config['cacti_server_os'] = 'win32';
+
+	try {
+		$result = cacti_fixture_source_block(
+			dirname(__DIR__, 4) . '/lib/functions.php',
+			'CmdMetacharHelperTest',
+			'/(if \(isset\(\$host\[\$item\[\'data_name\'\]\]\)\) \{\n.*?\n\t\t\t\})\n\n\t\t\t\/\* keep an empty field/s',
+			array('host' => array('id' => 3, 'hostname' => $value, 'snmp_community' => $value), 'item' => array('data_name' => $data_name, 'value' => $value))
+		);
+	} finally {
+		$config['cacti_server_os'] = $old;
+	}
+
+	expect(trim($result['value'], '"'))->toBe($expected);
+
+	// no value of a data source is put into a command with the plain helper
+	expect($functions)->not->toMatch('/cacti_escapeshellarg\(\(?(?:string\) )?\$(?:item\[\'value\'\]|host\[\$item)/')
+		->and($functions)->toContain("cacti_escapeshellarg_cmd(\$item['value'])");
+})->with(array(
+	'device address'  => array('hostname', '10.0.0.1" & %TEMP% | (x) ^<y>', '10.0.0.1  TEMP  x y'),
+	'other column'    => array('snmp_community', 'p%ss" & x', 'p%ss  x'),
+	'input value'     => array('volume', 'C:" & x > y', 'C:  x  y'),
+));
 
 test('the snmp trap notification is sent via the argv-based background process', function () use ($snmpagent) {
 	// no shell string is built for the notification anymore; snmptrap runs
@@ -72,9 +96,25 @@ test('the strip_env flag removes %VAR% for hostname-class values only', function
 });
 
 test('the snmp hostname strip and the ping hostname opt into the percent strip', function () {
-	$snmp = file_get_contents(dirname(__DIR__, 4) . '/lib/snmp.php');
+	global $config;
+
+	if (!function_exists('snmp_format_target')) {
+		cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/snmp.php', 'snmp_format_target', '');
+	}
+
 	$ping = file_get_contents(dirname(__DIR__, 4) . '/lib/ping.php');
-	// snmp hostname inline strip now includes %
-	expect($snmp)->toContain("'(', ')', '%'), ''");
+	$old  = $config['cacti_server_os'] ?? null;
+
+	try {
+		$config['cacti_server_os'] = 'win32';
+		expect(snmp_format_target('router" & %PATH% | (x) ^<y>', 161))->toBe('"router  PATH  x y":161');
+
+		// on Unix the percent sign names the interface of an IPv6 address
+		$config['cacti_server_os'] = 'unix';
+		expect(snmp_format_target('fe80::1%eth0', 161))->toBe("'udp6:[fe80::1%eth0]:161'");
+	} finally {
+		$config['cacti_server_os'] = $old;
+	}
+
 	expect($ping)->toContain('cacti_escapeshellarg_cmd($this->host[' . "'hostname'" . '], true, true)');
 });
