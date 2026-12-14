@@ -133,3 +133,11 @@ test('http get abandons a response that outlives the deadline', function () {
 		data_input_http_server_stop($server);
 	}
 });
+
+test('numeric readings preserve zero and precision and reject unavailable data', function (mixed $value, string $expected) {
+	expect(poller_script_numeric_value($value))->toBe($expected);
+})->with([
+	[0, '0'], ['0', '0'], ['0.00', '0.00'], [-2.5, '-2.5'], ['18446744073709551615', '18446744073709551615'],
+	[' 12.5 ', '12.5'], ['1e3', '1e3'], [false, 'U'], [true, 'U'], [null, 'U'], ['', 'U'], [' ', 'U'],
+	['U', 'U'], ['NaN', 'U'], [NAN, 'U'], [INF, 'U'], ['1e999', 'U'], ['12broken34', 'U'], [[], 'U'],
+]);
