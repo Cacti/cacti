@@ -25,9 +25,12 @@ require_once __DIR__ . '/CactiFilesystemInterface.php';
  *
  * Races: each operation checks its paths and then acts, and another process that may write to
  * the same directories can change them in between. The operations that matter are built so
- * that the change cannot redirect them: replacements are written to an exclusive temporary
- * file in the target directory and then renamed over the target, so a link at the target is
- * replaced and never written through, and a directory is resolved once with realpath().
+ * that the change cannot redirect them: replacements are written through the handle of an
+ * exclusive temporary file in the target directory and then renamed over the target, and a
+ * directory is resolved once with realpath(). copy() replaces a link at the target; writeFile()
+ * deliberately follows one, so that a link to a configuration file keeps working. Removal
+ * checks each directory before every entry it removes, which narrows, but cannot close, the
+ * window for someone who can write in the tree.
  * Ownership, ACLs, extended attributes and setuid/setgid bits are not carried over to
  * replaced or copied files.
  */
@@ -185,36 +188,44 @@ class CactiFilesystem implements CactiFilesystemInterface {
 	}
 
 	/**
-	 * Every path to remove, children before the directory that holds them. The whole list is
-	 * read before the first removal, because removing while listing can skip entries. A link
-	 * is listed but never descended into.
+	 * Remove a path, and below a directory everything in it. Each directory is listed just
+	 * before its entries are removed, and checked to be the same directory (not a link
+	 * swapped in meanwhile) before every removal, so a link put in the tree during the removal
+	 * is taken off, never followed. A link is removed, not entered.
 	 *
-	 * @param array<string> $files the paths to remove
-	 *
-	 * @return array<string>
+	 * @param string $path    the path
+	 * @param bool   $windows whether Windows rules apply
 	 */
-	private function removalList(array $files): array {
-		$list = [];
+	private function removeTree(string $path, bool $windows): void {
+		$path = rtrim($path, DIRECTORY_SEPARATOR === '/' ? '/' : '/\\') ?: $path;
 
-		foreach ($files as $path) {
-			$path = rtrim($path, DIRECTORY_SEPARATOR === '/' ? '/' : '/\\') ?: $path;
+		if (!is_link($path) && is_dir($path)) {
+			$identity = $this->identity($path);
+			$names    = @scandir($path);
 
-			if (!is_link($path) && is_dir($path)) {
-				try {
-					$iterator = new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS);
-
-					foreach (new RecursiveIteratorIterator($iterator, RecursiveIteratorIterator::CHILD_FIRST) as $entry) {
-						$list[] = $entry->getPathname();
-					}
-				} catch (UnexpectedValueException $error) {
-					throw new CactiFilesystemException("Unable to remove $path", $path, 'remove', $error);
-				}
+			if ($names === false) {
+				throw new CactiFilesystemException("Unable to remove $path", $path, 'remove');
 			}
 
-			$list[] = $path;
+			foreach (array_diff($names, ['.', '..']) as $name) {
+				if ($this->identity($path) !== $identity) {
+					throw new CactiFilesystemException("Unable to remove $path: it changed during removal", $path, 'remove');
+				}
+
+				$this->removeTree($path . DIRECTORY_SEPARATOR . $name, $windows);
+			}
 		}
 
-		return $list;
+		if (!$this->removeEntry($path, $windows)) {
+			throw new CactiFilesystemException("Unable to remove $path", $path, 'remove');
+		}
+	}
+
+	/** The device and inode of a path without following a link; empty where the system has none. */
+	protected function identity(string $path): string {
+		$stat = @lstat($path);
+
+		return $stat === false || is_link($path) ? 'link-or-missing' : $stat['dev'] . ':' . $stat['ino'];
 	}
 
 	/**
@@ -256,16 +267,21 @@ class CactiFilesystem implements CactiFilesystemInterface {
 			}
 		}
 
-		foreach ($this->removalList($paths) as $path) {
-			if (!$this->removeEntry($path, DIRECTORY_SEPARATOR === '\\')) {
-				throw new CactiFilesystemException("Unable to remove $path", $path, 'remove');
-			}
+		foreach ($paths as $path) {
+			$this->removeTree($path, DIRECTORY_SEPARATOR === '\\');
 		}
 	}
 
-	/** Create an empty file with mode 0600, and never with a wider mode, even briefly. */
-	#[\Override]
-	public function temporaryName(string $dir, string $prefix, string $suffix = ''): string {
+	/**
+	 * Create an exclusive file that only the owner can use, and keep it open.
+	 *
+	 * @param string $dir    the directory
+	 * @param string $prefix the start of the name
+	 * @param string $suffix the end of the name
+	 *
+	 * @return array{string, resource} the path and the open file
+	 */
+	private function createTemporary(string $dir, string $prefix, string $suffix = ''): array {
 		$this->paths($dir, 'create temporary file');
 		$this->checkName($prefix . $suffix, 'create temporary file');
 
@@ -273,7 +289,8 @@ class CactiFilesystem implements CactiFilesystemInterface {
 			throw new CactiFilesystemException('Invalid temporary file name', $dir, 'create temporary file');
 		}
 
-		// Open exclusively in the requested directory, without tempnam's fallback.
+		// Open exclusively in the requested directory, without tempnam's fallback. The umask
+		// makes the mode 0600 from the start.
 		$path   = $dir . DIRECTORY_SEPARATOR . $prefix . bin2hex(random_bytes(12)) . $suffix;
 		$handle = $this->withUmask(0177, static fn () => @fopen($path, 'xb'));
 
@@ -281,6 +298,23 @@ class CactiFilesystem implements CactiFilesystemInterface {
 			throw new CactiFilesystemException("Unable to create temporary file in $dir", $dir, 'create temporary file');
 		}
 
+		return [$path, $handle];
+	}
+
+	/** Make sure the name still leads to the file that is open, and not to a link put there since. */
+	private function checkTemporary(mixed $handle, string $path): void {
+		$open = fstat($handle);
+		$now  = @lstat($path);
+
+		if ($open === false || $now === false || is_link($path) || ($open['ino'] !== 0 && ($open['ino'] !== $now['ino'] || $open['dev'] !== $now['dev']))) {
+			throw new CactiFilesystemException("Temporary file $path was replaced", $path, 'write');
+		}
+	}
+
+	/** Create an empty file with mode 0600, and never with a wider mode, even briefly. */
+	#[\Override]
+	public function temporaryName(string $dir, string $prefix, string $suffix = ''): string {
+		[$path, $handle] = $this->createTemporary($dir, $prefix, $suffix);
 		fclose($handle);
 
 		try {
@@ -328,11 +362,13 @@ class CactiFilesystem implements CactiFilesystemInterface {
 			throw new CactiFilesystemException("Unable to resolve $dir", $dir, 'write');
 		}
 
-		$filename = rtrim($real, '/\\') . DIRECTORY_SEPARATOR . basename($filename);
-		$temp     = $this->temporaryName(dirname($filename), '.cacti-');
+		$filename        = rtrim($real, '/\\') . DIRECTORY_SEPARATOR . basename($filename);
+		[$temp, $handle] = $this->createTemporary(dirname($filename), '.cacti-');
 
 		try {
-			$this->fillFile($temp, $content, $fsync);
+			$this->fillHandle($handle, $content, $fsync, $temp);
+			$this->checkTemporary($handle, $temp);
+			fclose($handle);
 
 			$mode = file_exists($filename) ? fileperms($filename) & 0777 : 0666 & ~umask();
 			$this->setMode($temp, $mode);
@@ -342,6 +378,8 @@ class CactiFilesystem implements CactiFilesystemInterface {
 				$this->syncDirectory($real);
 			}
 		} finally {
+			is_resource($handle) && fclose($handle);
+
 			if (file_exists($temp)) {
 				@unlink($temp);
 			}
@@ -349,22 +387,18 @@ class CactiFilesystem implements CactiFilesystemInterface {
 	}
 
 	/**
-	 * Put all of the bytes in a file, and on request on the disk.
+	 * Put all of the bytes in an open file, and on request on the disk.
 	 *
-	 * @param string $path    the file
-	 * @param string $content the bytes
-	 * @param bool   $fsync   whether to flush to disk before returning
+	 * @param resource $handle  the file
+	 * @param string   $content the bytes
+	 * @param bool     $fsync   whether to flush to disk before returning
+	 * @param string   $path    the path, for the error
 	 */
-	private function fillFile(string $path, string $content, bool $fsync): void {
-		$handle  = @fopen($path, 'wb');
-		$written = $handle ? @fwrite($handle, $content) : false;
+	private function fillHandle(mixed $handle, string $content, bool $fsync, string $path): void {
+		$written = @fwrite($handle, $content);
 
-		if ($handle && $written === strlen($content) && $fsync) {
+		if ($written === strlen($content) && $fsync) {
 			$written = fflush($handle) && @fsync($handle) ? $written : false;
-		}
-
-		if ($handle) {
-			fclose($handle);
 		}
 
 		if ($written !== strlen($content)) {
@@ -393,6 +427,8 @@ class CactiFilesystem implements CactiFilesystemInterface {
 
 			if ($handle) {
 				fclose($handle);
+				// fopen() never makes execute bits; set them when the file is new.
+				$this->setMode($filename, $mode);
 			}
 		}
 
@@ -418,7 +454,7 @@ class CactiFilesystem implements CactiFilesystemInterface {
 		}
 
 		$handle   = is_dir($filename) ? false : @fopen($filename, 'rb');
-		$contents = $handle ? stream_get_contents($handle, $maxBytes === null ? null : $maxBytes + 1) : false;
+		$contents = $handle ? stream_get_contents($handle, $maxBytes === null || $maxBytes >= PHP_INT_MAX ? null : $maxBytes + 1) : false;
 
 		if ($handle) {
 			fclose($handle);
@@ -456,14 +492,18 @@ class CactiFilesystem implements CactiFilesystemInterface {
 		}
 
 		$this->ensureDirectory(dirname($targetFile));
-		$temp = $this->temporaryName(dirname($targetFile), '.cacti-copy-');
+		[$temp, $out] = $this->createTemporary(dirname($targetFile), '.cacti-copy-');
+		$in           = @fopen($originFile, 'rb');
 
 		try {
 			$modified = filemtime($originFile);
 
-			if (!@copy($originFile, $temp) || ($modified !== false && !@touch($temp, $modified))) {
+			if (!$in || @stream_copy_to_stream($in, $out) === false || ($modified !== false && !@touch($temp, $modified))) {
 				throw new CactiFilesystemException("Unable to copy $originFile to $targetFile", $originFile, 'copy');
 			}
+
+			$this->checkTemporary($out, $temp);
+			fclose($out);
 
 			if (DIRECTORY_SEPARATOR === '/') {
 				$this->setMode($temp, fileperms($originFile) & 0777 & ~umask());
@@ -475,6 +515,9 @@ class CactiFilesystem implements CactiFilesystemInterface {
 				throw new CactiFilesystemException("Unable to copy $originFile to $targetFile", $targetFile, 'copy', $error);
 			}
 		} finally {
+			is_resource($in) && fclose($in);
+			is_resource($out) && fclose($out);
+
 			if (file_exists($temp)) {
 				@unlink($temp);
 			}
@@ -517,6 +560,12 @@ class CactiFilesystem implements CactiFilesystemInterface {
 	#[\Override]
 	public function resolveInside(string $base, string $path): ?string {
 		if ($base === '' || $path === '' || str_contains($base . $path, "\0")) {
+			return null;
+		}
+
+		// '..' after a link means a different place on disk than in the text, so it is refused
+		// as 1.2.x's validate_relative_path_within() does.
+		if (in_array('..', preg_split('~[/\\\\]~', $path) ?: [], true)) {
 			return null;
 		}
 

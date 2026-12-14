@@ -206,7 +206,7 @@ it('cleans up temporary files after permission and write errors and reports unli
 	try {
 		expect(fn () => CactiFilesystem::tempnam($dir, 'restricted'))->toThrow(RuntimeException::class, 'change mode')
 			->and(fn () => CactiFilesystem::dumpFile($dir . '/file', 'contents'))->toThrow(CactiFilesystemException::class, 'Unable to resolve')
-			->and(fn () => Closure::bind(fn () => $this->fillFile($dir . '/file', 'contents', false), new CactiFilesystem(), CactiFilesystem::class)())->toThrow(RuntimeException::class, 'Unable to write')
+			->and(fn () => Closure::bind(fn () => $this->fillHandle(fopen($dir . '/file', 'wb'), 'contents', false, $dir . '/file'), new CactiFilesystem(), CactiFilesystem::class)())->toThrow(RuntimeException::class, 'Unable to write')
 			->and(fn () => CactiFilesystem::remove($locked))->toThrow(RuntimeException::class, 'Unable to remove')
 			->and(array_keys(CactiFailingStorage::$files))->toContain($locked);
 	} finally {

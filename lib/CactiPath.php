@@ -165,8 +165,11 @@ final class CactiPath {
 	 * @return bool true when the path is the base or below it
 	 */
 	public static function isWithin(string $base, string $path, string $separator = DIRECTORY_SEPARATOR): bool {
+		// data: and the like work as streams without '//'; X:name means the drive's current directory.
 		if ($base === '' || $path === '' || str_contains($base . $path, "\0")
-			|| preg_match(self::SCHEME, $base) || preg_match(self::SCHEME, $path)) {
+			|| preg_match(self::SCHEME, $base) || preg_match(self::SCHEME, $path)
+			|| preg_match('~^(?:data|php|phar|glob|zip):~i', $path)
+			|| ($separator === '\\' && preg_match('~^[a-zA-Z]:(?![/\\\\])~', $path))) {
 			return false;
 		}
 

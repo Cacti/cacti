@@ -462,3 +462,90 @@ it('refuses a private directory that exists as a file', function () {
 
 	expect(fn () => CactiFilesystem::mkdirPrivate($this->root . '/file'))->toThrow(CactiFilesystemException::class, 'Unable to create directory');
 });
+
+it('removes a link put into the tree during removal instead of following it', function () {
+	mkdir($this->root . '/tree/sub', 0777, true);
+	mkdir($this->root . '/victim');
+	touch($this->root . '/victim/keep.txt');
+	touch($this->root . '/tree/sub/keep.txt');
+
+	// Swap the directory for a link to the victim between the listing and the removal.
+	$swap = Closure::bind(function (string $path) {
+		$this->removeTree($path, false);
+	}, new class () extends CactiFilesystem {
+	}, CactiFilesystem::class);
+
+	rename($this->root . '/tree/sub', $this->root . '/moved');
+	symlink($this->root . '/victim', $this->root . '/tree/sub');
+	$swap($this->root . '/tree');
+
+	expect(file_exists($this->root . '/victim/keep.txt'))->toBeTrue()
+		->and(file_exists($this->root . '/tree'))->toBeFalse();
+
+	$identity = Closure::bind(fn (string $path) => $this->identity($path), new CactiFilesystem(), CactiFilesystem::class);
+	mkdir($this->root . '/plain');
+	symlink($this->root . '/plain', $this->root . '/plainlink');
+
+	expect($identity($this->root . '/plain'))->toMatch('~^\d+:\d+$~')
+		->and($identity($this->root . '/plainlink'))->toBe('link-or-missing')
+		->and($identity($this->root . '/missing'))->toBe('link-or-missing');
+});
+
+it('refuses a directory that changes while it is being emptied', function () {
+	mkdir($this->root . '/tree');
+	touch($this->root . '/tree/a');
+
+	// The directory looks different the second time it is checked, as when it was swapped.
+	$filesystem = new class () extends CactiFilesystem {
+		private int $calls = 0;
+
+		#[\Override]
+		protected function identity(string $path): string {
+			return 'identity-' . $this->calls++;
+		}
+	};
+
+	expect(fn () => $filesystem->delete($this->root . '/tree'))->toThrow(CactiFilesystemException::class, 'changed during removal')
+		->and(file_exists($this->root . '/tree/a'))->toBeTrue();
+});
+
+it('writes and copies through the open temporary file and notices a replaced one', function () {
+	$check = Closure::bind(fn ($handle, string $path) => $this->checkTemporary($handle, $path), new CactiFilesystem(), CactiFilesystem::class);
+	$path  = $this->root . '/temp';
+	$other = $this->root . '/other';
+	$h     = fopen($path, 'xb');
+	touch($other);
+
+	expect($check($h, $path))->toBeNull();
+
+	unlink($path);
+	symlink($other, $path);
+
+	expect(fn () => $check($h, $path))->toThrow(CactiFilesystemException::class, 'was replaced');
+
+	unlink($path);
+
+	expect(fn () => $check($h, $path))->toThrow(CactiFilesystemException::class, 'was replaced');
+});
+
+it('refuses a dot-dot after a link and a data stream in resolveWithin and isWithin', function () {
+	mkdir($this->root . '/base');
+	mkdir($this->root . '/out');
+	file_put_contents($this->root . '/out/secret', 'SECRET');
+	symlink($this->root . '/out', $this->root . '/base/l');
+
+	expect(CactiFilesystem::resolveWithin($this->root . '/base', 'l/../secret'))->toBeNull()
+		->and(CactiFilesystem::resolveWithin($this->root . '/base', 'a\\..\\b'))->toBeNull()
+		->and(CactiPath::isWithin('/a/b', 'data:text/plain,hi'))->toBeFalse()
+		->and(CactiPath::isWithin('C:\\a', 'C:..\\b', '\\'))->toBeFalse()
+		->and(CactiPath::isWithin('C:\\a', 'D:foo', '\\'))->toBeFalse()
+		->and(CactiPath::isWithin('C:\\a', 'C:\\a\\b', '\\'))->toBeTrue();
+});
+
+it('creates an executable append target and reads with a limit of any size', function () {
+	CactiFilesystem::appendToFile($this->root . '/run.sh', '#!/bin/sh', false, 0755);
+	file_put_contents($this->root . '/data', 'abc');
+
+	expect(fileperms($this->root . '/run.sh') & 0777)->toBe(0755)
+		->and(CactiFilesystem::readFile($this->root . '/data', PHP_INT_MAX))->toBe('abc');
+});
