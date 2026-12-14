@@ -92,7 +92,7 @@ function settings_user_field($source, $name) {
 		if ($source[$offset] == '(') {
 			$depth++;
 		} elseif ($source[$offset] == ')' && --$depth == 0) {
-			return eval('namespace ' . __NAMESPACE__ . '; return array' . substr($source, $open, $offset - $open + 1) . ';');
+			return eval('namespace ' . __NAMESPACE__ . '; return array' . substr($source, $open, $offset - $open + 1) . ';'); // NOSONAR: evaluates a literal read from a Cacti source file, not input
 		}
 	}
 }
@@ -134,7 +134,7 @@ switch ($GLOBALS['probe']['mode']) {
 		foreach (array('lib/html_graph.php', 'lib/html_tree.php') as $file) {
 			preg_match("/<input id='future' type='hidden' value='<\?php print (.*?);\?>'>/", file_get_contents($root . '/' . $file), $match);
 
-			$result[$file] = eval('namespace ' . __NAMESPACE__ . '; return ' . $match[1] . ';');
+			$result[$file] = eval('namespace ' . __NAMESPACE__ . '; return ' . $match[1] . ';'); // NOSONAR: evaluates an expression read from a Cacti source file, not input
 		}
 
 		break;

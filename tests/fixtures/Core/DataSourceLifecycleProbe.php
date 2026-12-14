@@ -91,7 +91,7 @@ function api_data_source_remove_multi($local_data_ids) {
 	$GLOBALS['calls']['remove'][] = array_map('intval', $local_data_ids);
 }
 function get_hash_data_template($id, $type = 'data_template') {
-	return md5(random_bytes(8));
+	return bin2hex(random_bytes(16));
 }
 
 foreach (['cacti_sizeof', 'cacti_count', 'cacti_object_hash', 'clean_up_lines', 'array_rekey'] as $function) {

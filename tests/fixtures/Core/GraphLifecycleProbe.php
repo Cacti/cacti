@@ -54,7 +54,7 @@ function api_plugin_hook_function($name, $data = '') {
 	return $data;
 }
 function get_hash_graph_template($id, $type = 'graph_template') {
-	return md5(random_bytes(8));
+	return bin2hex(random_bytes(16));
 }
 function update_graph_title_cache($local_graph_id) {
 	$GLOBALS['calls']['title'][] = (int) $local_graph_id;

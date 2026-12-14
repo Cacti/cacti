@@ -24,12 +24,17 @@ require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
 $root = dirname(__DIR__, 4);
 
+require_once $root . '/include/global_constants.php';
 foreach (['automation_execute_device_create_tree', 'automation_execute_graph_create_tree'] as $function) {
 	cacti_fixture_source_function($root . '/lib/api_automation.php', $function, __NAMESPACE__);
 }
 
 function automation_function_with_pid(string $function) : string {
 	return $function;
+}
+
+function cacti_sizeof(mixed $value) : int {
+	return is_array($value) ? count($value) : 0;
 }
 
 function cacti_log(mixed $message, bool $output = false, string $environ = '', mixed $level = '') : void {
@@ -57,11 +62,12 @@ beforeEach(function () {
 	$pdo->exec("CREATE TABLE automation_tree_rules (id INTEGER PRIMARY KEY, name TEXT, tree_id INTEGER, tree_item_id INTEGER,
 		leaf_type INTEGER, host_grouping_type INTEGER, enabled TEXT)");
 	$pdo->exec('INSERT INTO graph_tree (id) VALUES (1)');
-	$pdo->exec("INSERT INTO automation_tree_rules VALUES
-		(1, 'kept device', 1, 0, " . TREE_ITEM_TYPE_HOST . ", 1, 'on'),
-		(2, 'gone device', 5, 0, " . TREE_ITEM_TYPE_HOST . ", 1, 'on'),
-		(3, 'kept graph', 1, 0, " . TREE_ITEM_TYPE_GRAPH . ", 1, 'on'),
-		(4, 'gone graph', 5, 0, " . TREE_ITEM_TYPE_GRAPH . ", 1, 'on')");
+	$insert = $pdo->prepare("INSERT INTO automation_tree_rules VALUES (?, ?, ?, 0, ?, 1, 'on')");
+
+	foreach ([[1, 'kept device', 1, TREE_ITEM_TYPE_HOST], [2, 'gone device', 5, TREE_ITEM_TYPE_HOST],
+		[3, 'kept graph', 1, TREE_ITEM_TYPE_GRAPH], [4, 'gone graph', 5, TREE_ITEM_TYPE_GRAPH]] as $rule) {
+		$insert->execute($rule);
+	}
 
 	$GLOBALS['tree_rule_target_pdo']  = $pdo;
 	$GLOBALS['tree_rule_target_runs'] = [];
