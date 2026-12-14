@@ -45,6 +45,12 @@ function ai_restore($before) {
 }
 $ai_before = ai_snapshot();
 
+/* The pages below run as admin (user 1), which ships with a pending forced
+ * password change that include/auth.php would send to the change password
+ * form, so clear it for the run and put it back afterwards. */
+$admin_must_change = db_fetch_cell('SELECT must_change_password FROM user_auth WHERE id = 1');
+db_execute("UPDATE user_auth SET must_change_password = '' WHERE id = 1");
+
 $MARK = 'ZZMARK<img src=x onerror=boom>';
 /* entity-encoded and NOT a live tag */
 function enc_ok($s) { return strpos($s, 'ZZMARK&lt;img src=x') !== false && strpos($s, 'ZZMARK<img src=x onerror=boom>') === false; }
@@ -145,6 +151,7 @@ t_ok(strpos($x2out, $bs . 'u003C') !== false && strpos($x2out, $bs . 'u0026') !=
 	'raise_message_javascript hex-escapes < and & in the inline script', 'markup chars not hex-escaped');
 
 ai_restore($ai_before);
+db_execute_prepared('UPDATE user_auth SET must_change_password = ? WHERE id = 1', array($admin_must_change));
 
 echo PHP_EOL . ($failures === 0 ? 'ALL PASS' : "FAILURES: $failures") . PHP_EOL;
 exit($failures === 0 ? 0 : 1);

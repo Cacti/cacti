@@ -106,6 +106,7 @@ function probe_save(string $tab, array $values) : array {
 		'saved'   => array_intersect_key($GLOBALS['probe_saved'], $values),
 		'refused' => array_keys($_SESSION['sess_error_fields'] ?? array()),
 		'errors'  => array_keys($vars['errors']),
+		'inserts' => $vars['inserts'],
 	);
 }
 
@@ -143,6 +144,19 @@ $result = array(
 	'general_bad_debug' => probe_save('general', array(
 		'selective_device_debug' => '1;2',
 	)),
+	'general_log' => probe_save('general', array(
+		'log_pstats' => 'on',
+	)),
+	'items' => (function () {
+		/* a plugin setting that groups several values under one name */
+		$GLOBALS['settings']['general']['probe_group'] = array('method' => 'textbox_group', 'items' => array('probe_group_a' => array(), 'probe_group_b' => array()));
+
+		$result = probe_save('general', array('probe_group_a' => 'x'));
+
+		unset($GLOBALS['settings']['general']['probe_group']);
+
+		return $result;
+	})(),
 	'mail' => probe_save('mail', array(
 		'settings_how'                  => '2',
 		'settings_smtp_password'        => 'aaa',

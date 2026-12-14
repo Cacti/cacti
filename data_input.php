@@ -290,6 +290,18 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_request_var('drp_action') == '1') { // delete
+				/* a method that came into use after the list was drawn is kept */
+				$in_use = array_rekey(db_fetch_assoc_prepared('SELECT DISTINCT data_input_id AS id
+					FROM data_template_data
+					WHERE data_input_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+					$selected_items), 'id', 'id');
+
+				if (cacti_sizeof($in_use)) {
+					raise_message('data_input_in_use', __('One or more Data Input Methods are in use and cannot be deleted.'), MESSAGE_LEVEL_ERROR);
+
+					$selected_items = array_values(array_diff($selected_items, $in_use));
+				}
+
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
 					api_data_input_remove($selected_items[$i]);
 				}
@@ -386,7 +398,7 @@ function field_remove_confirm() {
 	get_filter_request_var('data_input_id');
 	/* ==================================================== */
 
-	form_start('data_input.php?action=edit&id' . get_request_var('data_input_id'));
+	form_start('data_input.php?action=edit&id=' . get_request_var('data_input_id'));
 
 	html_start_box('', '100%', '', '3', 'center', '');
 
@@ -418,6 +430,11 @@ function field_remove_confirm() {
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	$(function() {
+		$('#cancel').on('click', function() {
+			$('#cdialog').dialog('close');
+			$('.delete').blur();
+		});
+
 		$('#continue').on('click', function(data) {
 			$.post('data_input.php?action=field_remove', {
 				__csrf_magic: csrfMagicToken,

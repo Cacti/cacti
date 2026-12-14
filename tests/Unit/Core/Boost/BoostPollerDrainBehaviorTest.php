@@ -87,6 +87,26 @@ function boost_get_total_rows($stop_after = 0) {
 	return $GLOBALS['boost_poller_drain']['total_rows'];
 }
 
+function boost_acquire_disabled_drain_lock($timeout = 5) {
+	$GLOBALS['boost_poller_drain']['locks'][] = 'acquire';
+
+	return $GLOBALS['boost_poller_drain']['drain_lock'] ? 'boost.disabled.drain' : false;
+}
+
+function boost_release_disabled_drain_lock($lock_name) {
+	$GLOBALS['boost_poller_drain']['locks'][] = 'release:' . var_export($lock_name, true);
+}
+
+function boost_acquire_archive_lifecycle_lock($timeout = 0) {
+	$GLOBALS['boost_poller_drain']['locks'][] = 'acquire_lifecycle';
+
+	return $GLOBALS['boost_poller_drain']['lifecycle_lock'] ? 'boost.archive.lifecycle' : false;
+}
+
+function boost_release_archive_lifecycle_lock($lock_name) {
+	$GLOBALS['boost_poller_drain']['locks'][] = 'release_lifecycle:' . var_export($lock_name, true);
+}
+
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
@@ -109,6 +129,9 @@ function boostPollerDrainReset() {
 		'plain_cells'   => array(),
 		'total_rows'    => 0,
 		'row_limits'    => array(),
+		'drain_lock'    => true,
+		'lifecycle_lock' => true,
+		'locks'         => array(),
 	);
 }
 
@@ -225,4 +248,98 @@ test('scheduler runs for row pressure and disabled-mode cleanup', function () {
 	$GLOBALS['boost_poller_drain']['total_rows'] = 1;
 	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeTrue()
 		->and($GLOBALS['boost_poller_drain']['row_limits'])->toBe(array(1));
+});
+
+test('a disabled Boost keeps its system flag until its buffer is written', function () {
+	$GLOBALS['boost_poller_drain']['settings'] = array(
+		'boost_rrd_update_enable'        => '',
+		'boost_rrd_update_system_enable' => 'on',
+	);
+	$GLOBALS['boost_poller_drain']['plain_cells'] = array(1);
+	$GLOBALS['boost_poller_drain']['total_rows']  = 1453;
+
+	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeTrue()
+		->and($GLOBALS['boost_poller_drain']['settings']['boost_rrd_update_system_enable'])->toBe('on')
+		->and($GLOBALS['boost_poller_drain']['queries'][0])->toBe("SELECT COUNT(*) FROM poller WHERE disabled = ''");
+
+	boostPollerDrainReset();
+	$GLOBALS['boost_poller_drain']['settings'] = array(
+		'boost_rrd_update_enable'        => '',
+		'boost_rrd_update_system_enable' => 'on',
+	);
+	$GLOBALS['boost_poller_drain']['plain_cells'] = array(1);
+
+	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeFalse()
+		->and($GLOBALS['boost_poller_drain']['settings']['boost_rrd_update_system_enable'])->toBe('');
+});
+
+test('a disabled Boost keeps its system flag while retries are queued but not yet due', function () {
+	$GLOBALS['boost_poller_drain']['settings'] = array(
+		'boost_rrd_update_enable'        => '',
+		'boost_rrd_update_system_enable' => 'on',
+	);
+	$GLOBALS['boost_poller_drain']['failure_table'] = true;
+	$GLOBALS['boost_poller_drain']['plain_cells']   = array(1, 1, false);
+
+	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeFalse()
+		->and($GLOBALS['boost_poller_drain']['settings']['boost_rrd_update_system_enable'])->toBe('on');
+
+	boostPollerDrainReset();
+	$GLOBALS['boost_poller_drain']['settings'] = array(
+		'boost_rrd_update_enable'        => '',
+		'boost_rrd_update_system_enable' => 'on',
+	);
+	$GLOBALS['boost_poller_drain']['failure_table'] = true;
+	$GLOBALS['boost_poller_drain']['plain_cells']   = array(1, false);
+
+	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeFalse()
+		->and($GLOBALS['boost_poller_drain']['settings']['boost_rrd_update_system_enable'])->toBe('');
+});
+
+test('a disabled Boost clears its flag only under the drain lock and keeps it when the lock is busy', function () {
+	$GLOBALS['boost_poller_drain']['settings'] = array(
+		'boost_rrd_update_enable'        => '',
+		'boost_rrd_update_system_enable' => 'on',
+	);
+	$GLOBALS['boost_poller_drain']['plain_cells'] = array(1);
+
+	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeFalse()
+		->and($GLOBALS['boost_poller_drain']['settings']['boost_rrd_update_system_enable'])->toBe('')
+		->and($GLOBALS['boost_poller_drain']['locks'])->toBe(array('acquire', 'acquire_lifecycle', "release_lifecycle:'boost.archive.lifecycle'", "release:'boost.disabled.drain'"));
+
+	boostPollerDrainReset();
+	$GLOBALS['boost_poller_drain']['settings'] = array(
+		'boost_rrd_update_enable'        => '',
+		'boost_rrd_update_system_enable' => 'on',
+	);
+	$GLOBALS['boost_poller_drain']['plain_cells'] = array(1);
+	$GLOBALS['boost_poller_drain']['drain_lock']  = false;
+
+	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeFalse()
+		->and($GLOBALS['boost_poller_drain']['settings']['boost_rrd_update_system_enable'])->toBe('on');
+
+	boostPollerDrainReset();
+	$GLOBALS['boost_poller_drain']['settings'] = array(
+		'boost_rrd_update_enable'        => 'on',
+		'boost_rrd_update_interval'      => 1,
+		'boost_rrd_update_max_records'   => 10,
+		'boost_rrd_update_system_enable' => 'on',
+	);
+
+	boost_time_to_run(false, 2000, 1900, 0);
+
+	expect($GLOBALS['boost_poller_drain']['locks'])->toBe(array());
+});
+
+test('a disabled Boost keeps its flag while a rotation holds the archive lifecycle lock', function () {
+	$GLOBALS['boost_poller_drain']['settings'] = array(
+		'boost_rrd_update_enable'        => '',
+		'boost_rrd_update_system_enable' => 'on',
+	);
+	$GLOBALS['boost_poller_drain']['plain_cells']    = array(1);
+	$GLOBALS['boost_poller_drain']['lifecycle_lock'] = false;
+
+	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeFalse()
+		->and($GLOBALS['boost_poller_drain']['settings']['boost_rrd_update_system_enable'])->toBe('on')
+		->and($GLOBALS['boost_poller_drain']['locks'])->toBe(array('acquire', 'acquire_lifecycle', 'release_lifecycle:false', "release:'boost.disabled.drain'"));
 });

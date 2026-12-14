@@ -45,6 +45,17 @@ api_plugin_hook_function('graph');
 
 include_once('./lib/html_tree.php');
 
+$local_graph_id = db_fetch_cell_prepared('SELECT local_graph_id
+	FROM graph_templates_graph
+	WHERE local_graph_id = ?',
+	array(get_request_var('local_graph_id')));
+
+/* take graph permissions into account before the page header shows the graph title */
+if ($local_graph_id && !is_graph_allowed($local_graph_id)) {
+	header('Location: permission_denied.php');
+	exit;
+}
+
 top_graph_header();
 
 if (!isset_request_var('rra_id')) {
@@ -57,21 +68,10 @@ if (get_request_var('rra_id') == 'all' || isempty_request_var('rra_id')) {
 	$sql_where = ' AND dspr.id=' . get_request_var('rra_id');
 }
 
-$local_graph_id = db_fetch_cell_prepared('SELECT local_graph_id
-	FROM graph_templates_graph
-	WHERE local_graph_id = ?',
-	array(get_request_var('local_graph_id')));
-
 /* make sure the graph requested exists (sanity) */
 if (!$local_graph_id) {
 	print '<strong><font class="txtErrorTextBox">' . __('GRAPH DOES NOT EXIST') . '</font></strong>';
 	bottom_footer();
-	exit;
-}
-
-/* take graph permissions into account here */
-if (!is_graph_allowed(get_request_var('local_graph_id'))) {
-	header('Location: permission_denied.php');
 	exit;
 }
 
@@ -502,7 +502,11 @@ case 'zoom':
 		$.get(urlPath+'graph_xport.php?local_graph_id='+graph_id+'&rra_id=0&format=table&graph_start='+$('#graph_start').val()+'&graph_end='+$('#graph_end').val())
 			.done(function(data) {
 				$('#data').html(data);
-				resizeWrapper();
+
+				/* only an export with rows defines resizeWrapper() */
+				if (typeof resizeWrapper == 'function') {
+					resizeWrapper();
+				}
 
 				$('.download').on('click', function(event) {
 					event.preventDefault();

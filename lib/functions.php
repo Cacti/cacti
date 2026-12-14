@@ -4955,7 +4955,8 @@ function draw_navigation_text($type = 'url') {
 				WHERE id = ?',
 				array($leaf_id));
 
-			if (cacti_sizeof($leaf)) {
+			/* an item or tree the user may not see is not named */
+			if (cacti_sizeof($leaf) && is_tree_item_allowed($leaf_id)) {
 				if ($leaf['host_id'] > 0) {
 					$leaf_name = db_fetch_cell_prepared('SELECT description
 						FROM host
@@ -5000,7 +5001,7 @@ function draw_navigation_text($type = 'url') {
 			$leaf_name = '';
 			$leaf_sub  = '';
 
-			if ($tree_id > 0) {
+			if ($tree_id > 0 && is_tree_allowed($tree_id)) {
 				$tree_name = db_fetch_cell_prepared('SELECT name
 					FROM graph_tree
 					WHERE id = ?',
@@ -5059,12 +5060,15 @@ function draw_navigation_text($type = 'url') {
  * @return string The original navigation text with all substitutions made.
  */
 function resolve_navigation_variables($text) {
-	$graphTitle = get_graph_title(get_filter_request_var('local_graph_id'));
-
 	if (preg_match_all("/\|([a-zA-Z0-9_]+)\|/", $text, $matches)) {
 		foreach($matches[1] as $i => $match) {
 			switch ($match) {
 				case 'current_graph_title':
+					$local_graph_id = get_filter_request_var('local_graph_id');
+
+					/* the title of a graph the user may not view is not shown */
+					$graphTitle = is_graph_allowed($local_graph_id) ? get_graph_title($local_graph_id) : __('Graph');
+
 					$text = str_replace('|' . $match . '|', $graphTitle, $text);
 					break;
 			}
@@ -9000,7 +9004,8 @@ function get_debug_prefix() {
 
 /**
  * Gets the current client addr This function relies on an administrator to set the appropriate
- * proxy headers that are allowed in the `config.php` include. Used as part of Cacti's lib
+ * proxy headers that are allowed in the `config.php` include. When $trusted_proxies lists any
+ * address, the headers count only in requests from a listed proxy. Used as part of Cacti's lib
  * functionality.
  *
  * @return string|false String|false.
@@ -9018,6 +9023,10 @@ function get_client_addr() {
 
 	if (!is_array($proxy_headers)) {
 		$proxy_headers = [];
+	}
+
+	if (!empty($config['trusted_proxies']) && is_array($config['trusted_proxies'])) {
+		return cacti_proxied_client_addr($proxy_headers, $config['trusted_proxies']);
 	}
 
 	if (!in_array('REMOTE_ADDR', $proxy_headers)) {
@@ -9046,6 +9055,58 @@ function get_client_addr() {
 	}
 
 	return $client_addr;
+}
+
+/**
+ * Gets the client address of a request when $trusted_proxies is in use. Each proxy appends the
+ * address it saw to the forwarded header, so the header is read from its end: the first address
+ * that is not a listed proxy is the client, and what precedes it came from the client itself. A
+ * header with an entry that is not an address is skipped. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @param array $headers The forwarded headers that config.php allows, as $_SERVER keys.
+ * @param array $trusted The configured $trusted_proxies entries.
+ *
+ * @return string|false The client address, or false when the web server reports none.
+ */
+function cacti_proxied_client_addr($headers, $trusted) {
+	$remote = isset($_SERVER['REMOTE_ADDR']) ? trim($_SERVER['REMOTE_ADDR']) : '';
+
+	if (!filter_var($remote, FILTER_VALIDATE_IP)) {
+		return false;
+	}
+
+	if (!cacti_https_proxy_trusted($remote, $trusted)) {
+		return $remote;
+	}
+
+	foreach ($headers as $header) {
+		if ($header == 'REMOTE_ADDR' || empty($_SERVER[$header])) {
+			continue;
+		}
+
+		foreach (array_reverse(explode(',', $_SERVER[$header])) as $address) {
+			$address = trim($address);
+
+			if ($address === '') {
+				continue;
+			}
+
+			if (!filter_var($address, FILTER_VALIDATE_IP)) {
+				cacti_log('ERROR: Invalid remote client IP Address found in header (' . $header . ').', false, 'AUTH', POLLER_VERBOSITY_DEBUG);
+
+				continue 2;
+			}
+
+			if (!cacti_https_proxy_trusted($address, $trusted)) {
+				cacti_log('DEBUG: Using remote client IP Address found in header (' . $header . '): ' . $address . ' (' . $_SERVER[$header] . ')', false, 'AUTH', POLLER_VERBOSITY_DEBUG);
+
+				return $address;
+			}
+		}
+	}
+
+	return $remote;
 }
 
 /**

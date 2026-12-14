@@ -23,6 +23,7 @@
  +-------------------------------------------------------------------------+
 */
 
+$cwd = getcwd();
 $dir = dirname(__FILE__);
 chdir($dir);
 
@@ -107,6 +108,11 @@ if (cacti_sizeof($parms)) {
 			case '--rrdfile':
 			case '-R':
 				$rrdfile = $value;
+
+				/* resolve a path relative to the directory the tool was started from */
+				if ($value != '' && $value[0] != '/' && !preg_match('/^[a-zA-Z]:[\\\\\/]/', $value) && realpath($cwd . '/' . $value) !== false) {
+					$rrdfile = realpath($cwd . '/' . $value);
+				}
 
 				break;
 			case '--stddev':
@@ -216,12 +222,13 @@ if ($dryrun) {
 
 $result = $spiker->remove_spikes();
 
+/* the library escapes its messages for the web page */
 if (!$result) {
 	print "ERROR: Remove Spikes experienced errors\n";
-	print $spiker->get_errors();
+	print ($html ? $spiker->get_errors() : html_entity_decode($spiker->get_errors(), ENT_QUOTES)) . PHP_EOL;
 	exit(1);
 } else {
-	print $spiker->get_output();
+	print ($html ? $spiker->get_output() : html_entity_decode($spiker->get_output(), ENT_QUOTES));
 	exit(0);
 }
 

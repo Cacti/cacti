@@ -290,9 +290,23 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_request_var('drp_action') == '1') { // delete
-				db_execute_prepared('DELETE FROM data_source_profiles WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
-				db_execute_prepared('DELETE FROM data_source_profiles_rra WHERE data_source_profile_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
-				db_execute_prepared('DELETE FROM data_source_profiles_cf WHERE data_source_profile_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				/* a profile that came into use after the list was drawn is kept */
+				$in_use = array_rekey(db_fetch_assoc_prepared('SELECT DISTINCT data_source_profile_id AS id
+					FROM data_template_data
+					WHERE data_source_profile_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+					$selected_items), 'id', 'id');
+
+				if (cacti_sizeof($in_use)) {
+					raise_message('profile_in_use', __('One or more Data Source Profiles are in use and cannot be deleted.'), MESSAGE_LEVEL_ERROR);
+
+					$selected_items = array_values(array_diff($selected_items, $in_use));
+				}
+
+				if (cacti_sizeof($selected_items)) {
+					db_execute_prepared('DELETE FROM data_source_profiles WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+					db_execute_prepared('DELETE FROM data_source_profiles_rra WHERE data_source_profile_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+					db_execute_prepared('DELETE FROM data_source_profiles_cf WHERE data_source_profile_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				}
 			} elseif (get_request_var('drp_action') == '2') { // duplicate
 				duplicate_data_source_profile($selected_items, get_nfilter_request_var('title_format'));
 			}

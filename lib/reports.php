@@ -1766,7 +1766,7 @@ function reports_graph_area($graphs, &$report, $item, $timespan, $output, $forma
 			if ($format_ok) {
 				$outstr .= "\t\t\t\t\t\t<td class='image_column'>" . PHP_EOL;
 			} else {
-				$outstr .= "\t\t\t\t\t\t<td style='padding:5px;text-align='" . $alignment[$item['align']] . ";'>" . PHP_EOL;
+				$outstr .= "\t\t\t\t\t\t<td style='padding:5px;text-align:" . $alignment[$item['align']] . ";'>" . PHP_EOL;
 			}
 
 			$outstr .= "\t\t\t\t\t\t\t" . reports_graph_image($report, $item, $timespan, $output, $theme) . PHP_EOL;

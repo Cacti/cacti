@@ -608,6 +608,34 @@ function boost_release_rrd_path_lock($lock_name) {
 }
 
 /**
+ * Acquire the lock that orders the poller's buffering decision and insert against Boost clearing
+ * its system flag, while a disabled Boost drains what it buffered.
+ *
+ * @param int $timeout Maximum seconds to wait.
+ *
+ * @return string|false Lock name on success, false on timeout.
+ */
+function boost_acquire_disabled_drain_lock($timeout = 5) {
+	$lock_name = 'boost.disabled.drain';
+	$locked    = db_fetch_cell_prepared('SELECT GET_LOCK(?, ?)', array($lock_name, max(0, (int) $timeout)));
+
+	return $locked ? $lock_name : false;
+}
+
+/**
+ * Release a lock returned by boost_acquire_disabled_drain_lock().
+ *
+ * @param string|false $lock_name Lock name, or false when acquisition failed.
+ *
+ * @return void No value is returned.
+ */
+function boost_release_disabled_drain_lock($lock_name) {
+	if ($lock_name !== false) {
+		db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', array($lock_name));
+	}
+}
+
+/**
  * Acquire exclusive ownership of archive rotation, draining, and on-demand deletion.
  *
  * The lock is connection scoped, so an unexpected process exit releases it automatically. Live
@@ -1282,9 +1310,71 @@ function boost_poller_on_demand(&$results) {
 		error_reporting($previous_error_reporting);
 
 		return $return_value;
+	} elseif ($config['poller_id'] == 1 && read_config_option('boost_rrd_update_system_enable') == 'on') {
+		/**
+		 * Boost was turned off with samples still buffered or queued for retry.  Keep buffering until
+		 * poller_boost.php has written them, as an RRDfile that receives a newer sample first drops
+		 * the older ones.  The lock keeps poller_boost.php from finding the buffer empty and clearing
+		 * the system flag between this decision and the insert.
+		 */
+		$lock_name = boost_acquire_disabled_drain_lock();
+
+		if ($lock_name === false) {
+			cacti_log('WARNING: Boost could not lock the drain of a disabled Boost; samples stay in poller_output for a retry.', false, 'BOOST');
+
+			$results = array();
+
+			return false;
+		}
+
+		/**
+		 * The archive lifecycle lock keeps Boost from rotating the live table between the table
+		 * lookup and the row count.  Taken after the drain lock, the order poller_boost.php uses.
+		 * When a Boost run holds it, an archive is being written, so keep buffering.
+		 */
+		$lifecycle_lock = boost_acquire_archive_lifecycle_lock(0);
+
+		if ($lifecycle_lock !== false) {
+			$drained = (boost_get_total_rows(1) == 0 && !boost_failure_queue_pending());
+
+			boost_release_archive_lifecycle_lock($lifecycle_lock);
+
+			if ($drained) {
+				boost_release_disabled_drain_lock($lock_name);
+
+				return true;
+			}
+		}
+
+		$value_tuples = array();
+
+		foreach ($results as $result) {
+			$value_tuples[] = '(' . (int) $result['local_data_id'] . ', ' . db_qstr($result['rrd_name']) . ', ' . db_qstr($result['time']) . ', ' . db_qstr($result['output']) . ')';
+		}
+
+		if (!boost_flush_output_batch($value_tuples, $conn)) {
+			/* neither write nor acknowledge them, so poller_output keeps the samples for the next pass */
+			cacti_log('WARNING: Boost could not buffer samples while draining a disabled Boost; they stay in poller_output for a retry.', false, 'BOOST');
+
+			$results = array();
+		}
+
+		boost_release_disabled_drain_lock($lock_name);
+
+		return false;
 	} else {
 		return true;
 	}
+}
+
+/**
+ * Checks whether the Boost RRD failure queue still holds samples, due or not. Used as part of
+ * Cacti's lib functionality.
+ *
+ * @return bool True when at least one queued retry remains.
+ */
+function boost_failure_queue_pending() {
+	return boost_failure_table_exists_uncached() && (bool) db_fetch_cell('SELECT 1 FROM poller_output_boost_failures LIMIT 1');
 }
 
 /**
@@ -3367,7 +3457,8 @@ function boost_memory_limit() {
 function boost_poller_bottom() {
 	global $config;
 
-	if (read_config_option('boost_rrd_update_enable') == 'on') {
+	/* after Boost is turned off, keep launching it until the buffered samples are written */
+	if (read_config_option('boost_rrd_update_enable') == 'on' || read_config_option('boost_rrd_update_system_enable') == 'on') {
 		include_once($config['library_path'] . '/poller.php');
 
 		chdir($config['base_path']);
