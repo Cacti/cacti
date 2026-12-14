@@ -563,12 +563,12 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 			$user_auth['must_change_password'] = $user_exist['must_change_password'];
 			$user_auth['enabled']              = $user_exist['enabled'];
 
-			// The second factor, lock state and password history belong to
+			// The second factor, lock state, password history and activity dates belong to
 			// the account, not to the template its rights are copied from.
 			// The row decides which columns are written, so skip any that a
 			// schema still being upgraded does not have yet.
-			foreach (['password_history', 'locked', 'failed_attempts', 'lastfail', 'tfa_enabled', 'tfa_secret'] as $field) {
-				if (isset($user_exist[$field])) {
+			foreach (['lastchange', 'lastlogin', 'password_history', 'locked', 'failed_attempts', 'lastfail', 'tfa_enabled', 'tfa_secret'] as $field) {
+				if (is_array($user_exist) && array_key_exists($field, $user_exist)) {
 					$user_auth[$field] = $user_exist[$field];
 				}
 			}
@@ -595,7 +595,7 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 		$user_auth['realm']         = $new_realm;
 
 		// a new account starts unlocked, with no second factor and no history
-		foreach (['password_history' => '-1', 'locked' => '', 'failed_attempts' => 0, 'lastfail' => 0, 'tfa_enabled' => '', 'tfa_secret' => ''] as $field => $value) {
+		foreach (['lastchange' => -1, 'lastlogin' => -1, 'password_history' => '-1', 'locked' => '', 'failed_attempts' => 0, 'lastfail' => 0, 'tfa_enabled' => '', 'tfa_secret' => ''] as $field => $value) {
 			if (array_key_exists($field, $user_auth)) {
 				$user_auth[$field] = $value;
 			}
@@ -670,8 +670,9 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 		}
 	}
 
-	// an overwritten user ends up in the template's groups only
-	if ($overwrite === true && is_array($user_exist) && isset($user_exist['id'])) {
+	// an overwritten user ends up in the template's groups only; a user
+	// copied onto itself keeps them, as they are read after this point
+	if ($overwrite === true && is_array($user_exist) && isset($user_exist['id']) && $user_exist['id'] != $template_id) {
 		db_execute_prepared('DELETE FROM user_auth_group_members WHERE user_id = ?', [$user_exist['id']]);
 	}
 
