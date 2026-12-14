@@ -35,7 +35,8 @@ function db_query_run($sql, $params) {
 }
 
 function db_fetch_cell_prepared($sql, $params = array()) {
-	return db_query_run($sql, $params)->fetchColumn();
+	/* SQLite has no DATE_SUB(); the seeded tokens are all recent */
+	return db_query_run(str_replace('AND last_update >= DATE_SUB(NOW(), INTERVAL 90 DAY)', '', $sql), $params)->fetchColumn();
 }
 
 function db_fetch_row_prepared($sql, $params = array()) {
@@ -58,6 +59,11 @@ function db_fetch_assoc_prepared($sql, $params = array()) {
 }
 
 function db_execute_prepared($sql, $params = array()) {
+	/* the sign in record is not part of these tests */
+	if (strpos($sql, 'INSERT IGNORE INTO user_log') !== false) {
+		return true;
+	}
+
 	$GLOBALS['expiry_affected'] = db_query_run($sql, $params)->rowCount();
 
 	return true;
@@ -65,6 +71,22 @@ function db_execute_prepared($sql, $params = array()) {
 
 function db_affected_rows() {
 	return $GLOBALS['expiry_affected'];
+}
+
+function db_table_exists($table) {
+	return true;
+}
+
+function get_guest_account() {
+	return 0;
+}
+
+function get_client_addr() {
+	return '192.0.2.1';
+}
+
+function set_auth_cookie($user) {
+	$GLOBALS['expiry_cookie'] = $user['id'];
 }
 
 function db_column_exists($table, $column) {
@@ -118,7 +140,7 @@ function compat_password_verify($password, $hash) {
 
 $root = dirname(__DIR__, 4);
 
-foreach (array('is_template_account', 'secpass_expire_exempt', 'secpass_user_admin_ids', 'secpass_expire_inactive_accounts', 'user_enable', 'secpass_login_process') as $function) {
+foreach (array('check_auth_cookie', 'is_template_account', 'secpass_expire_exempt', 'secpass_user_admin_ids', 'secpass_expire_inactive_accounts', 'user_enable', 'secpass_login_process') as $function) {
 	cacti_fixture_source_function($root . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
@@ -136,7 +158,7 @@ function seed(array $accounts) {
 	$db->exec('CREATE TABLE user_auth_group_realm (group_id INTEGER, realm_id INTEGER)');
 	$db->exec('CREATE TABLE user_domains (domain_id INTEGER PRIMARY KEY, user_id INTEGER)');
 
-	$db->exec('CREATE TABLE user_auth_cache (user_id INTEGER, token TEXT)');
+	$db->exec('CREATE TABLE user_auth_cache (user_id INTEGER, token TEXT, hostname TEXT, last_update TEXT)');
 	$db->exec('CREATE TABLE user_auth_row_cache (user_id INTEGER, token TEXT)');
 	$db->exec('CREATE TABLE sessions (user_id INTEGER, token TEXT)');
 
@@ -385,6 +407,29 @@ test('sign in refuses an expired account and stamps an exempt one', function () 
 	expect(secpass_login_process('primary')['id'])->toEqual(2)
 		->and($error)->toBeFalse()
 		->and((int) db_fetch_cell_prepared('SELECT lastlogin FROM user_auth WHERE id = 2'))->toBeGreaterThanOrEqual($this->now);
+});
+
+test('a remember-me sign in restarts the period, or disables an account past the limit', function () {
+	seed(array(
+		7 => array('recent', $this->now - 10 * DAY),
+		8 => array('operator', $this->idle),
+	));
+	$GLOBALS['expiry_settings']['auth_cache_enabled'] = 'on';
+
+	foreach (array(7, 8) as $id) {
+		db()->prepare("INSERT INTO user_auth_cache (user_id, token, hostname, last_update) VALUES (?, ?, '192.0.2.1', '')")->execute(array($id, hash('sha512', 'token-' . $id)));
+	}
+
+	$_COOKIE['cacti_remembers'] = '7,token-7';
+	expect(check_auth_cookie())->toEqual(7)
+		->and((int) db_fetch_cell_prepared('SELECT lastlogin FROM user_auth WHERE id = 7'))->toBeGreaterThanOrEqual($this->now);
+
+	$_COOKIE['cacti_remembers'] = '8,token-8';
+	expect(check_auth_cookie())->toBeFalse()
+		->and(enabled(array(8)))->toBe(array(8 => ''))
+		->and((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM user_auth_cache WHERE user_id = 8'))->toBe(0);
+
+	unset($_COOKIE['cacti_remembers']);
 });
 
 test('re-enabling an account restarts its inactivity period', function () {

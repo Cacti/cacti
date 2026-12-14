@@ -209,6 +209,20 @@ function check_auth_cookie() {
 						return false;
 					}
 
+					/* a remember-me sign in counts as activity for the inactive account
+					   policy, and an account past the limit is disabled instead */
+					if (read_config_option('secpass_expireaccount') > 0) {
+						if (cacti_sizeof(secpass_expire_inactive_accounts(read_config_option('secpass_expireaccount'), time(), $user_info['id']))) {
+							return false;
+						}
+
+						db_execute_prepared('UPDATE user_auth
+							SET lastlogin = ?
+							WHERE id = ?
+							AND realm = 0',
+							array(time(), $user_info['id']));
+					}
+
 					cacti_log("LOGIN: User '" . $user_info['username'] . "' with ID '" . $user_info['id'] . "' Authenticated via Authentication Cookie", false, 'AUTH');
 
 					db_execute_prepared('INSERT IGNORE INTO user_log
