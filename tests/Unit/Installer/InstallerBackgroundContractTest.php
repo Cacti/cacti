@@ -62,7 +62,8 @@ test('install timestamps are reported in the server time zone', function () {
 		$date = Installer::dateFromMicrotime('1797274157.3614');
 
 		expect($date->format('Y-m-d H:i:s'))->toBe('2026-12-14 13:49:17')
-			->and(Installer::dateFromMicrotime('1797274157')->format('H:i:s'))->toBe('13:49:17');
+			->and(Installer::dateFromMicrotime('1797274157')->format('H:i:s'))->toBe('13:49:17')
+			->and(Installer::dateFromMicrotime('not a time')->getTimestamp())->toBeGreaterThanOrEqual(time() - 5);
 	} finally {
 		date_default_timezone_set($zone);
 	}

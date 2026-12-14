@@ -15,6 +15,7 @@
 /* Runs the installer's default Device Template selection against fake settings
  * and host templates: 20 is a template the administrator picked, 24 is Net-SNMP. */
 
+require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
 require dirname(__DIR__, 3) . '/lib/installer.php';
 
 $config   = array('cacti_server_os' => 'unix');

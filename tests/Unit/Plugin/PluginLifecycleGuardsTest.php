@@ -51,6 +51,14 @@ describe('a plugin setup.php that does not parse', function () {
 			->and($verdict['messages'])->toHaveKey('plugin_setup_error');
 	});
 
+	test('is not recorded as installed', function () {
+		$verdict = plugin_lifecycle_probe('install_broken');
+
+		expect($verdict['installed'])->toBeFalse()
+			->and($verdict['calls'])->toBe(array())
+			->and($verdict['messages'])->toHaveKey('plugin_setup_error');
+	});
+
 	test('can not be enabled', function () {
 		$verdict = plugin_lifecycle_probe('check_config_broken');
 

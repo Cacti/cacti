@@ -50,3 +50,17 @@ test('an edit page returns to its list when the record does not exist', function
 		->and($guard)->toContain("cacti_header('" . $file . "');")
 		->and($guard)->toContain('exit;');
 })->with('edit_pages');
+
+test('the CDEF and User Group editors return to their list for a record that does not exist', function ($case, $key, $page) {
+	require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
+
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/FuzzedRequestProbe.php', array(json_encode(array('case' => $case, 'request' => array('id' => '99')))));
+
+	expect($result['messages'])->toBe(array($key))
+		->and($result['headers'])->toBe(array('cacti_header: ' . $page))
+		->and($result['finished'])->toBeFalse()
+		->and($result['warnings'])->toBe(array());
+})->with(array(
+	'cdef'       => array('cdef_edit', 'cdef_not_found', 'cdef.php'),
+	'user group' => array('group_edit', 'group_not_found', 'user_group_admin.php'),
+));

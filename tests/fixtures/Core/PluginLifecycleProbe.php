@@ -20,6 +20,7 @@
  *
  *   include                  api_plugin_include_setup() on a good, broken and missing setup.php
  *   uninstall_broken         api_plugin_uninstall() of a plugin whose setup.php does not parse
+ *   install_broken           api_plugin_install() of the same plugin
  *   check_config_broken      api_plugin_check_config() of the same plugin
  *   can_install              api_plugin_can_install() with a missing and an old dependency
  *   required_by              api_plugin_required_by() reading the INFO requirements
@@ -36,6 +37,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 $root = dirname(__DIR__, 3);
+require $root . '/tests/Helpers/RequestCoverage.php';
 require $root . '/tests/Helpers/SourceSlice.php';
 require $root . '/include/global_constants.php';
 
@@ -190,6 +192,12 @@ switch ($case) {
 	case 'uninstall_broken':
 		cacti_fixture_source_function($lib, 'api_plugin_uninstall', __NAMESPACE__);
 		api_plugin_uninstall('broken');
+
+		break;
+	case 'install_broken':
+		cacti_fixture_source_function($lib, 'api_plugin_install', __NAMESPACE__);
+		cacti_fixture_source_function($lib, 'api_plugin_can_install', __NAMESPACE__);
+		$verdict['installed'] = api_plugin_install('broken');
 
 		break;
 	case 'check_config_broken':

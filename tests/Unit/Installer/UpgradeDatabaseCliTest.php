@@ -7,114 +7,66 @@
  +-------------------------------------------------------------------------+
 */
 
-namespace CactiUpgradeDatabaseCliFixture;
-
 /*
  * cli/upgrade_database.php is used from scripts and configuration management,
  * which can only tell a failed or refused upgrade from its exit status.  The
- * version check and the upgrade loop run here unchanged against recorded
- * database calls.
+ * version check and the upgrade loop run unchanged in
+ * tests/fixtures/Core/UpgradeDatabaseCliProbe.php against recorded database
+ * calls.
  */
 
-require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
-require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
-require_once dirname(__DIR__, 3) . '/include/global_constants.php';
-require_once dirname(__DIR__, 3) . '/lib/functions.php';
+/** @return array{0: int, 1: array{output: string, stamps: array<int, string>}} the exit status and what the script printed */
+function upgrade_database_cli(array $scenario) : array {
+	$pipes   = array();
+	$process = proc_open(array(PHP_BINARY, '-d', 'display_errors=stderr', dirname(__DIR__, 2) . '/fixtures/Core/UpgradeDatabaseCliProbe.php', json_encode($scenario)),
+		array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes);
+	$stdout  = stream_get_contents($pipes[1]);
+	$stderr  = stream_get_contents($pipes[2]);
 
-if (!defined('CACTI_VERSION')) {
-	define('CACTI_VERSION', '1.2.32');
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+
+	$status = proc_close($process);
+
+	expect($stderr)->toBe('');
+
+	return array($status, json_decode($stdout, true, 512, JSON_THROW_ON_ERROR));
 }
 
-$GLOBALS['cli_upgrade_db_version'] = '';
-$GLOBALS['cli_upgrade_statuses']   = array();
-$GLOBALS['cli_upgrade_stamps']     = array();
+test('a database the code cannot upgrade is refused with a failing exit status', function ($old, $status, $message) {
+	[$exit, $result] = upgrade_database_cli(array('mode' => 'check', 'old' => $old));
 
-function get_cacti_version() {
-	return $GLOBALS['cli_upgrade_db_version'];
-}
+	expect($exit)->toBe($status)
+		->and($result['output'])->toStartWith($message);
+})->with(array(
+	'up to date'     => array('1.2.32', 0, 'Your Cacti is already up to date (v1.2.32 vs v1.2.32)'),
+	'empty'          => array('', 1, "You have created a new database, but have not yet imported the 'cacti.sql' file."),
+	'not installed'  => array('new_install', 1, 'This database has not been installed yet.'),
+	'0.6.x'          => array('0.6.8', 1, 'You are attempting to install cacti 1.2.32 onto a 0.6.x database.'),
+	'newer'          => array('9.9.9', 1, 'The database is at v9.9.9, which is newer than this Cacti v1.2.32.'),
+	'not a version'  => array('1.2.32-beta', 1, 'Invalid Cacti version 1.2.32-beta, cannot upgrade to 1.2.32'),
+));
 
-function db_install_errors($version) {
-	return $GLOBALS['cli_upgrade_statuses'][$version] ?? DB_STATUS_SUCCESS;
-}
+test('a database this Cacti knows is upgraded', function () {
+	[$exit, $result] = upgrade_database_cli(array('mode' => 'check', 'old' => '1.2.31'));
 
-function db_execute_prepared($sql, $params = array()) {
-	$GLOBALS['cli_upgrade_stamps'][] = $params[0];
-
-	return true;
-}
-
-$script = dirname(__DIR__, 3) . '/cli/upgrade_database.php';
-
-cacti_fixture_source_function($script, 'upgrade_database_version_problem', __NAMESPACE__);
-
-function run_upgrade_loop(string $old_version, string $db_version, array $statuses) : array {
-	$base = dirname(__DIR__, 2) . '/.cli-upgrade-fixture-' . getmypid();
-
-	if (!is_dir($base . '/install/upgrades')) {
-		mkdir($base . '/install/upgrades', 0700, true);
-	}
-
-	foreach (array('7_0_2', '7_0_3') as $version) {
-		file_put_contents($base . "/install/upgrades/$version.php", "<?php if (!function_exists('upgrade_to_$version')) { function upgrade_to_$version() {} }");
-	}
-
-	$GLOBALS['cli_upgrade_db_version'] = $db_version;
-	$GLOBALS['cli_upgrade_statuses']   = $statuses;
-	$GLOBALS['cli_upgrade_stamps']     = array();
-
-	ob_start();
-
-	try {
-		$vars = cacti_fixture_source_block(
-			dirname(__DIR__, 3) . '/cli/upgrade_database.php',
-			__NAMESPACE__,
-			'/^(\$prev_cacti_version = \$old_cacti_version;.*?)^if \(\$failed_version != \'\'\)/ms',
-			array(
-				'old_cacti_version'   => $old_version,
-				'config'              => array('base_path' => $base),
-				'cacti_version_codes' => array('7.0.0' => '', '7.0.1' => '', '7.0.2' => '', '7.0.3' => '')
-			)
-		);
-	} finally {
-		ob_end_clean();
-
-		foreach (glob($base . '/install/upgrades/*.php') as $file) {
-			unlink($file);
-		}
-
-		rmdir($base . '/install/upgrades');
-		rmdir($base . '/install');
-		rmdir($base);
-	}
-
-	return array($vars['failed_version'], $vars['orig_cacti_version'], $GLOBALS['cli_upgrade_stamps']);
-}
-
-test('a database the code cannot upgrade is refused with a failing exit status', function () {
-	$codes = array('1.2.31' => '', '1.2.32' => '');
-
-	expect(upgrade_database_version_problem(CACTI_VERSION, $codes)['code'])->toBe(0)
-		->and(upgrade_database_version_problem('1.2.31', $codes))->toBeFalse()
-		->and(upgrade_database_version_problem('', $codes)['code'])->toBe(1)
-		->and(upgrade_database_version_problem('new_install', $codes)['message'])->toContain('not been installed')
-		->and(upgrade_database_version_problem('0.6.8', $codes)['message'])->toContain('0.6.x database')
-		->and(upgrade_database_version_problem('9.9.9', $codes)['message'])->toContain('newer than this Cacti')
-		->and(upgrade_database_version_problem('9.9.9', $codes)['code'])->toBe(1)
-		->and(upgrade_database_version_problem('1.2.32-beta', $codes)['message'])->toStartWith('Invalid Cacti version');
+	expect($exit)->toBe(0)
+		->and($result['output'])->toBe('the upgrade can proceed');
 });
 
 test('a failed upgrade step is reported and the version stops at the last good step', function () {
-	[$failed, $orig, $stamps] = run_upgrade_loop('7.0.0', '7.0.0', array('7.0.3' => DB_STATUS_ERROR));
+	/* 0 is DB_STATUS_ERROR */
+	[$exit, $result] = upgrade_database_cli(array('mode' => 'loop', 'old' => '7.0.0', 'db' => '7.0.0', 'statuses' => array('7.0.3' => 0)));
 
-	expect($failed)->toBe('7.0.3')
-		->and($orig)->toBe('7.0.2')
-		->and($stamps)->toBe(array('7.0.1', '7.0.2'));
+	expect($exit)->toBe(1)
+		->and($result['stamps'])->toBe(array('7.0.1', '7.0.2'))
+		->and($result['output'])->toContain('ERROR: The upgrade to v7.0.3 failed, the database remains at v7.0.2.');
 });
 
 test('a forced rerun never records an older version than the database holds', function () {
-	[$failed, $orig, $stamps] = run_upgrade_loop('7.0.0', '7.0.3', array());
+	[$exit, $result] = upgrade_database_cli(array('mode' => 'loop', 'old' => '7.0.0', 'db' => '7.0.3'));
 
-	expect($failed)->toBe('')
-		->and($orig)->toBe('7.0.3')
-		->and($stamps)->toBe(array());
+	expect($exit)->toBe(0)
+		->and($result['stamps'])->toBe(array())
+		->and($result['output'])->not->toContain('ERROR');
 });

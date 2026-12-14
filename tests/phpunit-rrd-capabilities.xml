@@ -140,6 +140,11 @@
             <file>Unit/Installer/Upgrade1232SchemaAlignmentTest.php</file>
             <file>Unit/Installer/InstallerToolPathTest.php</file>
             <file>Unit/Plugin/PluginLifecycleGuardsTest.php</file>
+            <file>Unit/Core/RemoteAgent/RemoteAgentSameAddressTest.php</file>
+            <file>Unit/Core/Boost/BoostRecoveryReadErrorTest.php</file>
+            <file>Unit/Installer/InstallerUpgradeStampTest.php</file>
+            <file>Unit/Installer/InstallerBackgroundContractTest.php</file>
+            <file>Unit/Installer/InstallerTemplateInfoTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>
