@@ -22,8 +22,12 @@ namespace AuthTransitionPermissionCacheTest;
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', 'cacti_auth_transition', __NAMESPACE__);
 
-function db_fetch_cell_prepared(string $sql, array $params = []) : string {
-	return $GLOBALS['transition_locked'];
+function db_fetch_row_prepared(string $sql, array $params = []) : array {
+	return ['locked' => $GLOBALS['transition_locked'], 'enabled' => 'on'];
+}
+
+function cacti_sizeof(mixed $value) : int {
+	return is_countable($value) ? count($value) : 0;
 }
 
 function cacti_log(mixed ...$arguments) : void {
