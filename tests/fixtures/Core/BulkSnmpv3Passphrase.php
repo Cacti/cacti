@@ -52,6 +52,10 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true) 
 	return true;
 }
 
+function db_fetch_row_prepared(string $sql, array $params = []) : array {
+	return $GLOBALS['stored'][$params[0]] ?? [];
+}
+
 function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
 	return 1;
 }
@@ -72,6 +76,10 @@ $fields_host_edit = [
 	'snmp_priv_protocol'   => [],
 	'description'          => [],
 ];
+
+// stored values of the two selected devices: SNMP version 3 with SHA and AES
+$default = ['snmp_version' => 3, 'snmp_password' => 'storedpass', 'snmp_auth_protocol' => 'SHA', 'snmp_priv_passphrase' => 'storedpass', 'snmp_priv_protocol' => 'AES'];
+$GLOBALS['stored'] = [7 => $default, 8 => $default];
 
 /**
  * Submits a Change Device Settings form for two devices and tells what happened.
@@ -132,8 +140,50 @@ check($messages === [] && count($writes) === 2, 'a submission without pass phras
 
 $GLOBALS['request'] = ['snmp_priv_passphrase' => 'short', 'snmp_version' => '2'];
 $GLOBALS['messages'] = $GLOBALS['writes'] = [];
-api_device_change_options([7], ['t_snmp_version' => 'on']);
-check($GLOBALS['messages'] === [] && count($GLOBALS['writes']) === 1, 'a version other than 3 skips the pass phrase checks');
+api_device_change_options([7], ['t_snmp_version' => 'on', 't_snmp_priv_passphrase' => 'on']);
+check($GLOBALS['messages'] === [] && count($GLOBALS['writes']) === 2, 'a version other than 3 skips the pass phrase checks');
+
+// a device whose stored privacy protocol is [None] takes a short privacy pass phrase when only the pass phrase changes
+$GLOBALS['stored'] = [7 => ['snmp_priv_protocol' => '[None]'] + $default, 8 => ['snmp_priv_protocol' => '[None]'] + $default];
+[$messages, $writes] = submit(['snmp_priv_passphrase' => 'short']);
+check($messages === [] && count($writes) === 2, 'devices on a [None] privacy protocol take a short privacy pass phrase');
+
+[$messages, $writes] = submit(['snmp_password' => 'short']);
+check($messages === [32] && $writes === [], 'a short authentication pass phrase is refused while only privacy is [None]');
+
+// a mix where one device uses privacy refuses the whole action
+$GLOBALS['stored'][8] = $default;
+[$messages, $writes] = submit(['snmp_priv_passphrase' => 'short']);
+check($messages === [$priv] && $writes === [], 'one device that uses privacy refuses a short privacy pass phrase for all');
+
+// devices on [None] authentication take a short authentication pass phrase when only the pass phrase changes
+$GLOBALS['stored'] = [7 => ['snmp_auth_protocol' => '[None]'] + $default, 8 => ['snmp_auth_protocol' => '[None]'] + $default];
+[$messages, $writes] = submit(['snmp_password' => 'short']);
+check($messages === [] && count($writes) === 2, 'devices on a [None] authentication protocol take a short authentication pass phrase');
+
+// moving a device off [None] privacy brings its stored pass phrase into use
+$GLOBALS['stored'] = [7 => ['snmp_priv_protocol' => '[None]', 'snmp_priv_passphrase' => 'short'] + $default, 8 => $default];
+[$messages, $writes] = submit(['snmp_priv_protocol' => 'AES']);
+check($messages === [$priv] && $writes === [], 'a stored short privacy pass phrase is refused when the protocol starts using it');
+
+// devices that are not SNMP version 3 are skipped, unless the submission makes them version 3
+$GLOBALS['stored'] = [7 => ['snmp_version' => 2] + $default, 8 => ['snmp_version' => 2] + $default];
+[$messages, $writes] = submit(['snmp_priv_passphrase' => 'short', 'snmp_password' => 'short']);
+check($messages === [] && count($writes) === 4, 'devices that are not SNMP version 3 are not checked');
+[$messages, $writes] = submit(['snmp_version' => '3', 'snmp_priv_passphrase' => 'short']);
+check($messages === [$priv] && $writes === [], 'a submission that sets version 3 checks the pass phrases');
+
+// a device that is gone is skipped
+$GLOBALS['stored'] = [];
+[$messages, $writes] = submit(['snmp_priv_passphrase' => 'short']);
+check($messages === [] && count($writes) === 2, 'a device that cannot be read is not checked');
+$GLOBALS['stored'] = [7 => $default, 8 => $default];
+
+// a stored short pass phrase does not block a submission that changes another field
+$GLOBALS['stored'] = [7 => ['snmp_priv_passphrase' => 'short'] + $default, 8 => $default];
+[$messages, $writes] = submit(['snmp_password' => 'validpass1']);
+check($messages === [] && count($writes) === 2, 'a stored short privacy pass phrase does not block an authentication pass phrase change');
+$GLOBALS['stored'] = [7 => $default, 8 => $default];
 
 // a pass phrase that is not ticked is not read, whatever the request holds
 $GLOBALS['request'] = ['snmp_priv_passphrase' => 'short'];
