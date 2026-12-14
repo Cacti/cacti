@@ -66,6 +66,17 @@ it('is not valid on auth_profile.php, index.php, or auth_changepassword.php', fu
 	}
 });
 
+it('never records the password reset form, which posts its reset token', function () {
+	// purge_continue makes an otherwise ignored request valid
+	audit_test_set_request(['purge_continue' => '1', 'hash' => 'reset-token']);
+
+	$_SERVER['SCRIPT_NAME'] = '/host.php';
+	expect(audit_log_valid_event())->toBeTrue();
+
+	$_SERVER['SCRIPT_NAME'] = '/auth_resetpassword.php';
+	expect(audit_log_valid_event())->toBeFalse();
+});
+
 it('is valid for a purge_continue request and records the purge action', function () {
 	global $action;
 

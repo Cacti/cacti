@@ -1649,7 +1649,9 @@ function upgrade_audit_schema_1_3_0() : void {
 		`audit_id` bigint(20) unsigned NOT NULL,
 		`retry_count` int(10) unsigned NOT NULL default '0',
 		`processed_time` datetime(6) NOT NULL,
-		PRIMARY KEY (`source_username`, `source_user_id`, `source_epoch`),
+		`source_id` bigint(20) unsigned NOT NULL default '0',
+		PRIMARY KEY (`source_id`, `source_username`, `source_user_id`, `source_epoch`),
+		KEY `source_identity` (`source_username`, `source_user_id`, `source_epoch`),
 		KEY `pending_retry` (`audit_id`, `retry_count`, `processed_time`),
 		KEY `source_time` (`source_time`)
 	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Durable deduplication state for user_log ingestion'");
@@ -1666,6 +1668,17 @@ function upgrade_audit_schema_1_3_0() : void {
 	if ($foreign_key > 0) {
 		db_install_execute('ALTER TABLE audit_user_log_state DROP FOREIGN KEY fk_audit_user_log_state_event');
 	}
+
+	// Markers are keyed on user_log.id, since user_log can now hold two rows
+	// for one user and second.  The plugin's markers keep source_id 0 and still
+	// suppress their rows; an unfinished one is dropped, so its row is read
+	// again under the new key.
+	db_install_add_column('audit_user_log_state', ['name' => 'source_id', 'type' => 'bigint(20)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'processed_time']);
+	db_install_add_key('audit_user_log_state', 'INDEX', 'source_identity', ['source_username', 'source_user_id', 'source_epoch']);
+	db_install_add_key('audit_user_log_state', 'KEY', 'PRIMARY', ['source_id', 'source_username', 'source_user_id', 'source_epoch']);
+	db_install_execute('DELETE FROM audit_user_log_state
+		WHERE source_id = 0
+		AND audit_id = 0');
 
 	// Authentication auditing reads user_log through these, which the plugin only created on request
 	if (db_table_exists('user_log', false)) {

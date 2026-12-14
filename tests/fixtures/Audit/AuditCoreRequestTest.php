@@ -15,8 +15,8 @@
 /*
  * Behaviour that changed when the Audit plugin moved into core:
  * audit_capture_request() now runs for every request and CLI process, and
- * Cacti 1.3.0 keys user_log on an id while keeping the identity tuple and
- * the Audit indexes as plain indexes.
+ * Cacti 1.3.0 keys user_log on an id, which authentication ingestion now
+ * identifies each row by.
  */
 
 uses()->beforeEach(function () {
@@ -127,28 +127,18 @@ test('a save of the Audit settings tab routed through the query string still nee
 	'array action'                => [['action' => ['save'], 'tab' => 'audit'], []],
 ]);
 
-test('the user_log identity is found as the 1.3.0 index or the earlier primary key', function (array $rows, bool $supported) {
+test('the user_log rows are identified by the id Cacti 1.3.0 keys them on', function (array $rows, bool $supported) {
 	audit_test_mock_db('db_fetch_assoc_prepared', 'information_schema.STATISTICS', $rows);
 
 	expect(audit_user_log_identity_supported())->toBe($supported);
 })->with([
-	'1.3.0 index' => [[
-		['INDEX_NAME' => 'username_user_id_time', 'COLUMN_NAME' => 'username'],
-		['INDEX_NAME' => 'username_user_id_time', 'COLUMN_NAME' => 'user_id'],
-		['INDEX_NAME' => 'username_user_id_time', 'COLUMN_NAME' => 'time'],
+	'id primary key' => [[
+		['COLUMN_NAME' => 'id'],
 	], true],
-	'earlier primary key' => [[
-		['INDEX_NAME' => 'PRIMARY', 'COLUMN_NAME' => 'username'],
-		['INDEX_NAME' => 'PRIMARY', 'COLUMN_NAME' => 'user_id'],
-		['INDEX_NAME' => 'PRIMARY', 'COLUMN_NAME' => 'time'],
-	], true],
-	'id primary key only' => [[
-		['INDEX_NAME' => 'PRIMARY', 'COLUMN_NAME' => 'id'],
-	], false],
-	'reordered' => [[
-		['INDEX_NAME' => 'username_user_id_time', 'COLUMN_NAME' => 'time'],
-		['INDEX_NAME' => 'username_user_id_time', 'COLUMN_NAME' => 'username'],
-		['INDEX_NAME' => 'username_user_id_time', 'COLUMN_NAME' => 'user_id'],
+	'earlier tuple key' => [[
+		['COLUMN_NAME' => 'username'],
+		['COLUMN_NAME' => 'user_id'],
+		['COLUMN_NAME' => 'time'],
 	], false],
 	'query failed' => [[], false],
 ]);

@@ -1557,9 +1557,11 @@ function audit_user_log_event_descriptor(int $result, int $user_id): array {
  *
  * @return string The derived, deterministic UUID.
  */
-function audit_user_log_event_uuid(string $username, int $user_id, int $source_epoch): string {
-	$hex     = hash('sha256', "cacti-audit-user-log\0{$username}\0{$user_id}\0{$source_epoch}");
-	$variant = dechex((hexdec($hex[16]) & 0x3) | 0x8);
+function audit_user_log_event_uuid(string $username, int $user_id, int $source_epoch, int $source_id = 0): string {
+	// Rows read before user_log had an id keep the identity they were given
+	$identity = "cacti-audit-user-log\0{$username}\0{$user_id}\0{$source_epoch}" . ($source_id > 0 ? "\0{$source_id}" : '');
+	$hex      = hash('sha256', $identity);
+	$variant  = dechex((hexdec($hex[16]) & 0x3) | 0x8);
 
 	return substr($hex, 0, 8) . '-' .
 		substr($hex, 8, 4) . '-5' .
@@ -2154,19 +2156,18 @@ function audit_poll_user_log(): void {
 	// MySQL LIMIT placeholders may be string-bound under emulated prepares.
 	// These integers are fixed or clamped above before interpolation.
 	$pending_rows    = db_fetch_assoc_prepared(
-		'SELECT ul.username, ul.user_id, ul.result, ul.ip,
+		'SELECT ul.id AS source_id, ul.username, ul.user_id, ul.result, ul.ip,
 				UNIX_TIMESTAMP(ul.time) AS source_epoch,
 				auls.audit_id AS state_audit_id,
 				auls.retry_count
 			FROM audit_user_log_state AS auls
 			INNER JOIN user_log AS ul
-				ON ul.username = auls.source_username
-				AND ul.user_id = auls.source_user_id
-				AND UNIX_TIMESTAMP(ul.time) = auls.source_epoch
+				ON ul.id = auls.source_id
 			WHERE auls.audit_id = 0
+			AND auls.source_id > 0
 			AND auls.retry_count < ?
 			AND auls.processed_time < DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 5 MINUTE)
-				ORDER BY ul.time ASC, ul.username ASC, ul.user_id ASC
+				ORDER BY ul.time ASC, ul.id ASC
 				LIMIT ' . (int) $pending_limit,
 		[$max_retries]
 	);
@@ -2182,17 +2183,23 @@ function audit_poll_user_log(): void {
 
 	if ($remaining > 0) {
 		$new_rows = db_fetch_assoc_prepared(
-			'SELECT ul.username, ul.user_id, ul.result, ul.ip,
+			'SELECT ul.id AS source_id, ul.username, ul.user_id, ul.result, ul.ip,
 					UNIX_TIMESTAMP(ul.time) AS source_epoch,
 					auls.audit_id AS state_audit_id
 				FROM user_log AS ul
 				LEFT JOIN audit_user_log_state AS auls
-					ON auls.source_username = ul.username
-					AND auls.source_user_id = ul.user_id
-					AND auls.source_epoch = UNIX_TIMESTAMP(ul.time)
+					ON auls.source_id = ul.id
 				WHERE ul.time > FROM_UNIXTIME(?)
-				AND auls.source_username IS NULL
-				ORDER BY ul.time ASC, ul.username ASC, ul.user_id ASC
+				AND auls.source_id IS NULL
+				AND NOT EXISTS (
+					SELECT 1
+					FROM audit_user_log_state AS legacy
+					WHERE legacy.source_username = ul.username
+					AND legacy.source_user_id = ul.user_id
+					AND legacy.source_epoch = UNIX_TIMESTAMP(ul.time)
+					AND legacy.source_id = 0
+				)
+				ORDER BY ul.time ASC, ul.id ASC
 				LIMIT ' . (int) $remaining,
 			[$lower_bound]
 		);
@@ -2217,23 +2224,22 @@ function audit_poll_user_log(): void {
 		$result       = (int) $row['result'];
 		$user_id      = (int) $row['user_id'];
 		$source_epoch = (int) $row['source_epoch'];
+		$source_id    = (int) $row['source_id'];
 		$username     = (string) $row['username'];
 
 		if (isset($row['state_audit_id'])) {
 			$claimed = db_execute_prepared('UPDATE audit_user_log_state
 				SET processed_time = UTC_TIMESTAMP(6),
 					retry_count = retry_count + 1
-				WHERE source_username = ?
-				AND source_user_id = ?
-				AND source_epoch = ?
+				WHERE source_id = ?
 				AND audit_id = 0
 				AND processed_time < DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 5 MINUTE)',
-				[$username, $user_id, $source_epoch]);
+				[$source_id]);
 		} else {
 			$claimed = db_execute_prepared('INSERT IGNORE INTO audit_user_log_state
-				(source_username, source_user_id, source_epoch, source_time, audit_id, retry_count, processed_time)
-				VALUES (?, ?, ?, UTC_TIMESTAMP(), 0, 0, UTC_TIMESTAMP(6))',
-				[$username, $user_id, $source_epoch]);
+				(source_id, source_username, source_user_id, source_epoch, source_time, audit_id, retry_count, processed_time)
+				VALUES (?, ?, ?, ?, UTC_TIMESTAMP(), 0, 0, UTC_TIMESTAMP(6))',
+				[$source_id, $username, $user_id, $source_epoch]);
 		}
 
 		if (!$claimed) {
@@ -2249,7 +2255,7 @@ function audit_poll_user_log(): void {
 		}
 
 		$descriptor = audit_user_log_event_descriptor($result, $user_id);
-		$event_uuid = audit_user_log_event_uuid($username, $user_id, $source_epoch);
+		$event_uuid = audit_user_log_event_uuid($username, $user_id, $source_epoch, $source_id);
 		$audit_id   = (int) db_fetch_cell_prepared(
 			'SELECT id FROM audit_log WHERE event_uuid = ?',
 			[$event_uuid]
@@ -2285,11 +2291,9 @@ function audit_poll_user_log(): void {
 			db_execute_prepared('UPDATE audit_user_log_state
 				SET retry_count = retry_count + ?,
 					processed_time = UTC_TIMESTAMP(6)
-				WHERE source_username = ?
-				AND source_user_id = ?
-				AND source_epoch = ?
+				WHERE source_id = ?
 				AND audit_id = 0',
-				[$retry_increment, $username, $user_id, $source_epoch]);
+				[$retry_increment, $source_id]);
 			$retry_failures++;
 
 			if ((int) ($row['retry_count'] ?? 0) + 1 >= $max_retries) {
@@ -2300,14 +2304,14 @@ function audit_poll_user_log(): void {
 			continue;
 		}
 
-		$finalized = db_execute_prepared(
+		// Queue the Syslog delivery first: once the marker is final the row is
+		// never read again, so an event queued later could be lost
+		$finalized = audit_enqueue_syslog_event($audit_id) && db_execute_prepared(
 			'UPDATE audit_user_log_state
 				SET audit_id = ?
-				WHERE source_username = ?
-				AND source_user_id = ?
-				AND source_epoch = ?
+				WHERE source_id = ?
 				AND audit_id = 0',
-			[$audit_id, $username, $user_id, $source_epoch]
+			[$audit_id, $source_id]
 		);
 
 		if (!$finalized || db_affected_rows() !== 1) {
@@ -2317,11 +2321,9 @@ function audit_poll_user_log(): void {
 			db_execute_prepared('UPDATE audit_user_log_state
 				SET retry_count = retry_count + ?,
 					processed_time = UTC_TIMESTAMP(6)
-				WHERE source_username = ?
-				AND source_user_id = ?
-				AND source_epoch = ?
+				WHERE source_id = ?
 				AND audit_id = 0',
-				[$retry_increment, $username, $user_id, $source_epoch]);
+				[$retry_increment, $source_id]);
 			$retry_failures++;
 
 			if ((int) ($row['retry_count'] ?? 0) + 1 >= $max_retries) {
@@ -2339,7 +2341,6 @@ function audit_poll_user_log(): void {
 		);
 
 		audit_deliver_external_event($audit_id);
-		audit_enqueue_syslog_event($audit_id);
 	}
 
 	if ($retry_failures > 0) {
@@ -3059,6 +3060,9 @@ function audit_log_valid_event(): bool {
 		} elseif (str_contains($_SERVER['SCRIPT_NAME'], 'index.php')) {
 			$valid = false;
 		} elseif (str_contains($_SERVER['SCRIPT_NAME'], 'auth_changepassword.php')) {
+			$valid = false;
+		} elseif (str_contains($_SERVER['SCRIPT_NAME'], 'auth_resetpassword.php')) {
+			// The reset form posts its bearer token as 'hash'
 			$valid = false;
 		} elseif (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' &&
 			cacti_sizeof(filter_input_array(INPUT_POST, FILTER_UNSAFE_RAW))) {

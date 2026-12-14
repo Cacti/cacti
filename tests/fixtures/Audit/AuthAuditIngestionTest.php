@@ -39,7 +39,21 @@ beforeEach(function () {
  * @return string
  */
 function audit_auth_test_source_key(string $username, int $user_id, int $source_epoch): string {
-	return $username . '|' . $user_id . '|' . $source_epoch;
+	return (string) audit_auth_test_row_id($username, $user_id, $source_epoch);
+}
+
+/**
+ * The user_log id a fixture row gets when it names none, stable for its
+ * (username, user_id, time) so a test can seed the marker of a row.
+ *
+ * @param string $username
+ * @param int    $user_id
+ * @param int    $source_epoch
+ *
+ * @return int
+ */
+function audit_auth_test_row_id(string $username, int $user_id, int $source_epoch): int {
+	return (int) sprintf('%u', crc32($username . '|' . $user_id . '|' . $source_epoch)) + 1;
 }
 
 /**
@@ -162,16 +176,18 @@ function &audit_auth_test_environment(): array {
 		}
 
 		if (str_contains($sql, 'INSERT IGNORE INTO audit_user_log_state')) {
-			$username     = (string) $params[0];
-			$user_id      = (int) $params[1];
-			$source_epoch = (int) $params[2];
-			$key          = audit_auth_test_source_key($username, $user_id, $source_epoch);
+			$source_id    = (int) $params[0];
+			$username     = (string) $params[1];
+			$user_id      = (int) $params[2];
+			$source_epoch = (int) $params[3];
+			$key          = (string) $source_id;
 
 			if ($state['state_conflict'] || isset($state['state_rows'][$key])) {
 				$state['affected_rows'] = 0;
 				audit_test_set_affected_rows(0);
 			} else {
 				$state['state_rows'][$key] = [
+					'source_id'       => $source_id,
 					'source_username' => $username,
 					'source_user_id'  => $user_id,
 					'source_epoch'    => $source_epoch,
@@ -192,23 +208,15 @@ function &audit_auth_test_environment(): array {
 			$is_retry_add = str_contains($sql, 'retry_count = retry_count + ?');
 
 			if ($is_finalize) {
-				$audit_id     = (int) $params[0];
-				$username     = (string) $params[1];
-				$user_id      = (int) $params[2];
-				$source_epoch = (int) $params[3];
+				$audit_id = (int) $params[0];
+				$key      = (string) (int) $params[1];
 			} elseif ($is_retry_add) {
-				$audit_id     = 0;
-				$username     = (string) $params[1];
-				$user_id      = (int) $params[2];
-				$source_epoch = (int) $params[3];
+				$audit_id = 0;
+				$key      = (string) (int) $params[1];
 			} else {
-				$audit_id     = 0;
-				$username     = (string) $params[0];
-				$user_id      = (int) $params[1];
-				$source_epoch = (int) $params[2];
+				$audit_id = 0;
+				$key      = (string) (int) $params[0];
 			}
-
-			$key = audit_auth_test_source_key($username, $user_id, $source_epoch);
 
 			if (!isset($state['state_rows'][$key]) || $state['state_rows'][$key]['audit_id'] !== 0) {
 				$state['affected_rows'] = 0;
@@ -360,13 +368,7 @@ function &audit_auth_test_environment(): array {
 
 	audit_test_mock_db('db_fetch_assoc_prepared', '', function ($sql, $params) use (&$state) {
 		if (str_contains($sql, 'information_schema.STATISTICS')) {
-			return $state['identity_ok']
-				? [
-					['INDEX_NAME' => 'username_user_id_time', 'COLUMN_NAME' => 'username'],
-					['INDEX_NAME' => 'username_user_id_time', 'COLUMN_NAME' => 'user_id'],
-					['INDEX_NAME' => 'username_user_id_time', 'COLUMN_NAME' => 'time'],
-				]
-				: [];
+			return $state['identity_ok'] ? [['COLUMN_NAME' => 'id']] : [];
 		}
 
 		if (!str_contains($sql, 'user_log AS ul')) {
@@ -389,14 +391,21 @@ function &audit_auth_test_environment(): array {
 			$source_epoch = isset($row['source_epoch'])
 				? (int) $row['source_epoch']
 				: (int) strtotime((string) $row['time'] . ' UTC');
-			$key       = audit_auth_test_source_key((string) $row['username'], (int) $row['user_id'], $source_epoch);
-			$state_row = $state['state_rows'][$key] ?? null;
+			$source_id = (int) ($row['id'] ?? audit_auth_test_row_id((string) $row['username'], (int) $row['user_id'], $source_epoch));
+			$state_row = $state['state_rows'][(string) $source_id] ?? null;
+
+			// A marker the plugin wrote before user_log had an id
+			$legacy = array_filter($state['state_rows'], static fn (array $s): bool => ($s['source_id'] ?? null) === 0
+				&& $s['source_username'] === (string) $row['username']
+				&& (int) $s['source_user_id'] === (int) $row['user_id']
+				&& (int) $s['source_epoch'] === $source_epoch);
 
 			$selected = $is_pending
 				? ($state_row !== null && (int) $state_row['audit_id'] === 0 && (int) $state_row['retry_count'] < $max_retries && $state['retry_claims_ready'])
-				: ($source_epoch > $cutoff && $state_row === null);
+				: ($source_epoch > $cutoff && $state_row === null && $legacy === []);
 
 			if ($selected) {
+				$row['source_id']      = $source_id;
 				$row['source_epoch']   = $source_epoch;
 				$row['state_audit_id'] = $state_row['audit_id'] ?? null;
 				$row['retry_count']    = $state_row['retry_count'] ?? 0;
@@ -409,11 +418,7 @@ function &audit_auth_test_environment(): array {
 				return $a['source_epoch'] <=> $b['source_epoch'];
 			}
 
-			if ($a['username'] !== $b['username']) {
-				return $a['username'] <=> $b['username'];
-			}
-
-			return $a['user_id'] <=> $b['user_id'];
+			return $a['source_id'] <=> $b['source_id'];
 		});
 
 		return array_slice($filtered, 0, $limit);
@@ -528,6 +533,68 @@ it('attributes each authentication event to the user_log row, not the polling se
 	}
 
 	expect(array_map(fn ($event) => $event['params'][1], $state['recorded_events']))->toBe([5, 0]);
+});
+
+it('records two user_log rows of one user in the same second as two events', function () {
+	$state = &audit_auth_test_environment();
+
+	// Cacti 1.3.0 keeps both; the old (username, user_id, time) identity merged them
+	$state['user_log_rows'] = [
+		['id' => 501, 'username' => 'mallory', 'user_id' => 0, 'result' => 0, 'ip' => '10.0.0.7', 'time' => audit_auth_test_recent_datetime('11:00:00')],
+		['id' => 502, 'username' => 'mallory', 'user_id' => 0, 'result' => 0, 'ip' => '10.0.0.8', 'time' => audit_auth_test_recent_datetime('11:00:00')],
+	];
+
+	audit_poll_user_log();
+
+	expect($state['recorded_events'])->toHaveCount(2)
+		->and($state['recorded_events'][0]['params'][10])->not->toBe($state['recorded_events'][1]['params'][10])
+		->and(array_keys($state['state_rows']))->toBe([501, 502]);
+
+	$state['recorded_events'] = [];
+	audit_poll_user_log();
+	expect($state['recorded_events'])->toBe([]);
+});
+
+it('does not ingest again a row the plugin already recorded before user_log had an id', function () {
+	$state = &audit_auth_test_environment();
+
+	$epoch = (int) strtotime(audit_auth_test_recent_datetime('12:30:00') . ' UTC');
+
+	$state['state_rows']['legacy'] = [
+		'source_id'      => 0, 'source_username' => 'alice', 'source_user_id' => 5, 'source_epoch' => $epoch,
+		'source_time'    => $epoch, 'audit_id' => 9, 'retry_count' => 0,
+		'processed_time' => '2026-07-25 00:00:00',
+	];
+	$state['user_log_rows'] = [
+		['id' => 900, 'username' => 'alice', 'user_id' => 5, 'result' => 1, 'ip' => '10.0.0.1', 'time' => audit_auth_test_recent_datetime('12:30:00')],
+	];
+
+	audit_poll_user_log();
+
+	expect($state['recorded_events'])->toBe([]);
+});
+
+it('keeps the marker open when the Syslog delivery of a new event cannot be queued', function () {
+	$state = &audit_auth_test_environment();
+
+	foreach (['audit_syslog_enabled' => 'on', 'audit_syslog_receiver' => '127.0.0.1', 'audit_syslog_transport' => 'udp', 'audit_syslog_format' => 'json', 'audit_syslog_facility' => 'local0', 'audit_syslog_node_id' => 'ingest-node'] as $name => $value) {
+		audit_test_set_config_option($name, $value);
+	}
+
+	audit_test_mock_db('db_table_exists', 'audit_syslog_delivery', true);
+	audit_test_mock_db('db_fetch_row_prepared', 'FROM audit_log', fn () => ['id' => 1, 'event_uuid' => 'ingest-uuid', 'request_status' => 'completed']);
+
+	$state['fail_sql']      = ['INSERT IGNORE INTO audit_syslog_delivery'];
+	$state['user_log_rows'] = [
+		['id' => 700, 'username' => 'bob', 'user_id' => 6, 'result' => 1, 'ip' => '10.0.0.6', 'time' => audit_auth_test_recent_datetime('13:00:00')],
+	];
+
+	audit_poll_user_log();
+
+	// The event exists, but the marker stays open so a later cycle queues it
+	expect($state['recorded_events'])->toHaveCount(1)
+		->and($state['recorded_events'][0]['params'][12])->toBe('cacti.auth.login.credentials_accepted')
+		->and($state['state_rows']['700']['audit_id'])->toBe(0);
 });
 
 it('gates polling on audit_auth_log_enabled and fails closed when indexes are missing', function () {
@@ -757,7 +824,7 @@ it('finalizes a deterministic source event on crash recovery instead of duplicat
 	$state = &audit_auth_test_environment();
 
 	$crash_epoch              = (int) strtotime('2026-07-25 16:40:00 UTC');
-	$crash_uuid               = audit_user_log_event_uuid('crash-safe', 54, $crash_epoch);
+	$crash_uuid               = audit_user_log_event_uuid('crash-safe', 54, $crash_epoch, audit_auth_test_row_id('crash-safe', 54, $crash_epoch));
 	$crash_params             = array_fill(0, 25, null);
 	$crash_params[10]         = $crash_uuid;
 	$state['recorded_events'] = [['id' => 77, 'sql' => '', 'params' => $crash_params]];

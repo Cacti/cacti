@@ -49,12 +49,10 @@ function audit_user_log_indexes_available(mixed $cnn_id = false): bool {
 }
 
 /**
- * Determines whether user_log still identifies a row by the
- * (username, user_id, time) tuple that the deduplication state in
- * audit_user_log_state relies on, so a future schema change is detected
- * rather than silently mis-deduplicating events. Cacti 1.3.0 keys user_log
- * on an auto_increment id and keeps that tuple as the username_user_id_time
- * index; earlier releases used it as the primary key.
+ * Determines whether user_log identifies each row by an id, which the
+ * deduplication state in audit_user_log_state is keyed on.  Cacti 1.3.0 keys
+ * user_log on an auto_increment id; the earlier (username, user_id, time) key
+ * could hold only one row per user and second.
  *
  * Called from audit_poll_user_log() and from
  * audit_enforce_syslog_settings_request() before allowing authentication
@@ -63,32 +61,16 @@ function audit_user_log_indexes_available(mixed $cnn_id = false): bool {
  * @param mixed $cnn_id The remote connection id to check against, or
  *                      false for the local database; defaults to false.
  *
- * @return bool True when user_log carries the expected identity tuple.
+ * @return bool True when user_log is keyed on its id column.
  */
 function audit_user_log_identity_supported(mixed $cnn_id = false): bool {
-	$columns = db_fetch_assoc_prepared('SELECT INDEX_NAME, COLUMN_NAME
+	$columns = db_fetch_assoc_prepared('SELECT COLUMN_NAME
 		FROM information_schema.STATISTICS
 		WHERE TABLE_SCHEMA = DATABASE()
 		AND TABLE_NAME = ?
-		AND INDEX_NAME IN (?, ?)
-		ORDER BY INDEX_NAME, SEQ_IN_INDEX',
-		['user_log', 'PRIMARY', 'username_user_id_time'], true, $cnn_id);
+		AND INDEX_NAME = ?
+		ORDER BY SEQ_IN_INDEX',
+		['user_log', 'PRIMARY'], true, $cnn_id);
 
-	if (!is_array($columns)) {
-		return false;
-	}
-
-	$indexes = [];
-
-	foreach ($columns as $column) {
-		$indexes[$column['INDEX_NAME']][] = $column['COLUMN_NAME'];
-	}
-
-	foreach ($indexes as $index_columns) {
-		if ($index_columns === ['username', 'user_id', 'time']) {
-			return true;
-		}
-	}
-
-	return false;
+	return is_array($columns) && array_column($columns, 'COLUMN_NAME') === ['id'];
 }

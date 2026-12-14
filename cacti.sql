@@ -290,7 +290,9 @@ CREATE TABLE `audit_user_log_state` (
   `audit_id` bigint(20) unsigned NOT NULL,
   `retry_count` int(10) unsigned NOT NULL default '0',
   `processed_time` datetime(6) NOT NULL,
-  PRIMARY KEY (`source_username`,`source_user_id`,`source_epoch`),
+  `source_id` bigint(20) unsigned NOT NULL default '0',
+  PRIMARY KEY (`source_id`,`source_username`,`source_user_id`,`source_epoch`),
+  KEY `source_identity` (`source_username`,`source_user_id`,`source_epoch`),
   KEY `pending_retry` (`audit_id`,`retry_count`,`processed_time`),
   KEY `source_time` (`source_time`)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Durable deduplication state for user_log ingestion';

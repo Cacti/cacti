@@ -1028,13 +1028,13 @@ function audit_syslog_send_event(array $event, array $config, mixed &$socket = n
  *
  * @param int $audit_id The audit_log.id to enqueue for delivery.
  *
- * @return void
+ * @return bool False only when the delivery row could not be written.
  */
-function audit_enqueue_syslog_event(int $audit_id): void {
+function audit_enqueue_syslog_event(int $audit_id): bool {
 	if (!audit_syslog_enabled() ||
 		!audit_log_table_available() ||
 		!db_table_exists('audit_syslog_delivery')) {
-		return;
+		return true;
 	}
 
 	$event = db_fetch_row_prepared('SELECT id, event_uuid, request_status
@@ -1043,14 +1043,14 @@ function audit_enqueue_syslog_event(int $audit_id): void {
 		[$audit_id]);
 
 	if (!is_array($event) || $event['request_status'] === 'started' || $event['event_uuid'] === '') {
-		return;
+		return true;
 	}
 
 	$config = audit_syslog_config();
 	$state  = $config['valid'] ? 'pending' : 'dead_letter';
 	$error  = $config['valid'] ? null : audit_syslog_bounded_error('configuration_invalid: ' . implode(',', $config['errors']));
 
-	db_execute_prepared('INSERT IGNORE INTO audit_syslog_delivery (
+	return (bool) db_execute_prepared('INSERT IGNORE INTO audit_syslog_delivery (
 			audit_id, event_uuid, destination_fingerprint, node_id, poller_id, state, attempts,
 			next_attempt, last_error, created_time, updated_time
 		) VALUES (?, ?, ?, ?, ?, ?, 0, UTC_TIMESTAMP(6), ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))',

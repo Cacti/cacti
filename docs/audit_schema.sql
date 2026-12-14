@@ -233,6 +233,7 @@ INSERT INTO `table_columns` VALUES ('audit_user_log_state',4,'source_time','time
 INSERT INTO `table_columns` VALUES ('audit_user_log_state',5,'audit_id','bigint(20) unsigned','NO','MUL',NULL,'');
 INSERT INTO `table_columns` VALUES ('audit_user_log_state',6,'retry_count','int(10) unsigned','NO','','0','');
 INSERT INTO `table_columns` VALUES ('audit_user_log_state',7,'processed_time','datetime(6)','NO','',NULL,'');
+INSERT INTO `table_columns` VALUES ('audit_user_log_state',8,'source_id','bigint(20) unsigned','NO','PRI','0','');
 INSERT INTO `table_columns` VALUES ('automation_devices',1,'id','bigint(20) unsigned','NO','PRI',NULL,'auto_increment');
 INSERT INTO `table_columns` VALUES ('automation_devices',2,'network_id','int(10) unsigned','NO','','0','');
 INSERT INTO `table_columns` VALUES ('automation_devices',3,'host_id','int(10) unsigned','NO','','0','');
@@ -1441,9 +1442,13 @@ INSERT INTO `table_indexes` VALUES ('audit_syslog_delivery',1,'state_next_attemp
 INSERT INTO `table_indexes` VALUES ('audit_user_log_state',1,'pending_retry',1,'audit_id','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('audit_user_log_state',1,'pending_retry',2,'retry_count','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('audit_user_log_state',1,'pending_retry',3,'processed_time','A',0,NULL,NULL,'','BTREE','');
-INSERT INTO `table_indexes` VALUES ('audit_user_log_state',0,'PRIMARY',1,'source_username','A',0,NULL,NULL,'','BTREE','');
-INSERT INTO `table_indexes` VALUES ('audit_user_log_state',0,'PRIMARY',2,'source_user_id','A',0,NULL,NULL,'','BTREE','');
-INSERT INTO `table_indexes` VALUES ('audit_user_log_state',0,'PRIMARY',3,'source_epoch','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('audit_user_log_state',0,'PRIMARY',1,'source_id','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('audit_user_log_state',0,'PRIMARY',2,'source_username','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('audit_user_log_state',0,'PRIMARY',3,'source_user_id','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('audit_user_log_state',0,'PRIMARY',4,'source_epoch','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('audit_user_log_state',1,'source_identity',1,'source_username','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('audit_user_log_state',1,'source_identity',2,'source_user_id','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('audit_user_log_state',1,'source_identity',3,'source_epoch','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('audit_user_log_state',1,'source_time',1,'source_time','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('automation_devices',1,'hostname',1,'hostname','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('automation_devices',0,'ip',1,'ip','A',0,NULL,NULL,'','BTREE','');
