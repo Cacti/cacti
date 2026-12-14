@@ -2063,7 +2063,7 @@ function data_query_update_host_cache_from_buffer($host_id, $snmp_query_id, &$ou
 				return false;
 			}
 
-			usleep(mt_rand(100000, 300000) * $attempt);
+			usleep(random_int(100000, 300000) * $attempt);
 		}
 	}
 
