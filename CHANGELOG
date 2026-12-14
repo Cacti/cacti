@@ -386,6 +386,7 @@ Cacti CHANGELOG
 -issue#9596: Bind the window resize handler once instead of on every ajax page load
 -issue#9630: Rotate card series through sixteen colours, separate Emerald's series 1 and 3, and keep Emerald's sort arrows clear of right-aligned column titles
 -issue#9651: Keep a pending forced password change in effect for sessions restored from a remember-me cookie, and refuse a sign in whose password fails the forced password rules when the account may not change it
+-issue#9686: Handle unusable Poller Interval values, per user settings and plain text messages consistently
 -issue: Accept quotes and slashes in regular expression search filters
 -issue: Add the local Device to the default Tree only once during installation and run its own Data Queries
 -issue: Apply a changed graph timeshift on the first shift click instead of the next one
