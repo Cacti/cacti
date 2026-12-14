@@ -157,7 +157,7 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') { /* delete */
-				db_execute('DELETE FROM automation_templates WHERE ' . array_to_sql_or($selected_items, 'id'));
+				db_execute_prepared('DELETE FROM automation_templates WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 			}
 		}
 
@@ -235,10 +235,10 @@ function form_save() {
 		$save['sysDescr']      = get_nfilter_request_var('sysDescr');
 		$save['sysName']       = get_nfilter_request_var('sysName');
 		$save['sysOid']        = get_nfilter_request_var('sysOid');
-		if (function_exists('filter_var')) {
-			$save['sysDescr'] = filter_var($save['sysDescr'], FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-		} else {
-			$save['sysDescr'] = strip_tags($save['sysDescr']);
+
+		/* new rules go to the end so they do not take precedence over existing ones */
+		if (empty($save['id'])) {
+			$save['sequence'] = db_fetch_cell('SELECT IFNULL(MAX(sequence), 0) + 1 FROM automation_templates');
 		}
 
 		if (!is_error_message()) {
@@ -467,7 +467,7 @@ function template() {
 			<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 			function applyFilter() {
 				strURL = 'automation_templates.php' +
-					'?filter='     + $('#filter').val() +
+					'?filter='     + encodeURIComponent($('#filter').val()) +
 					'&rows='       + $('#rows').val() +
 					'&has_graphs=' + $('#has_graphs').is(':checked') +
 					'&header=false';

@@ -177,10 +177,12 @@ if (cacti_sizeof($parms)) {
 			case '--thread':
 				$thread = $value;
 				break;
+			case '-V':
 			case '-v':
 			case '--version':
 				display_version();
 				exit(0);
+			case '-H':
 			case '-h':
 			case '--help':
 				display_help();
@@ -239,7 +241,7 @@ if ($master) {
 
 			if (api_automation_is_time_to_start($network['id']) || $force) {
 				automation_debug("Launching Network Master for '" . $network['name'] . "'\n");
-				$argv = array('-q', read_config_option('path_webroot') . '/poller_automation.php', '--poller=' . (int)$poller_id, '--network=' . (int)$network['id']);
+				$argv = array('-q', $config['base_path'] . '/poller_automation.php', '--poller=' . (int)$poller_id, '--network=' . (int)$network['id']);
 				if ($force) {
 					$argv[] = '--force';
 				}
@@ -294,11 +296,25 @@ if (!$master && $thread == 0) {
 
 	registerTask($network_id, getmypid(), $poller_id, 'tmaster');
 
-	cacti_log(automation_get_pid() . " Network Discover is now running for Subnet Range '$network_id'", true, 'AUTOM8');
+	$subnet_range = db_fetch_cell_prepared('SELECT subnet_range
+		FROM automation_networks
+		WHERE id = ?',
+		array($network_id));
+
+	cacti_log(automation_get_pid() . " Network Discover is now running for Subnet Range '$subnet_range'", true, 'AUTOM8');
 
 	$preexisting_devices = getNetworkDevices($network_id);
 
-	automation_primeIPAddressTable($network_id);
+	if (!automation_primeIPAddressTable($network_id)) {
+		// a partial table would be scanned as if it were the whole network
+		db_execute_prepared('DELETE FROM automation_ips
+			WHERE network_id = ?',
+			array($network_id));
+
+		clearAllTasks($network_id);
+
+		exit(1);
+	}
 
 	$threads = db_fetch_cell_prepared('SELECT threads
 		FROM automation_networks
@@ -319,7 +335,7 @@ if (!$master && $thread == 0) {
 	$curthread = 1;
 	while($curthread <= $threads) {
 		automation_debug("Launching Thread $curthread\n");
-		$argv = array('-q', read_config_option('path_webroot') . '/poller_automation.php', '--poller=' . (int)$poller_id, '--thread=' . (int)$curthread, '--network=' . (int)$network_id);
+		$argv = array('-q', $config['base_path'] . '/poller_automation.php', '--poller=' . (int)$poller_id, '--thread=' . (int)$curthread, '--network=' . (int)$network_id);
 		if ($force) {
 			$argv[] = '--force';
 		}
@@ -519,8 +535,9 @@ function discoverDevices($network_id, $thread) {
 						db_execute_prepared('UPDATE automation_ips
 							SET hostname = ?
 							WHERE ip_address = ?',
-							array($device['hostname'], $device['ip_address']));
+							[$netbios, $device['ip_address']]);
 
+						$device['hostname']      = $netbios;
 						$device['dnsname']       = $netbios;
 						$device['dnsname_short'] = $netbios;
 					}
@@ -560,8 +577,9 @@ function discoverDevices($network_id, $thread) {
 						db_execute_prepared('UPDATE automation_ips
 							SET hostname = ?
 							WHERE ip_address = ?',
-							array($device['hostname'], $device['ip_address']));
+							[$netbios, $device['ip_address']]);
 
+						$device['hostname']      = $netbios;
 						$device['dnsname']       = $netbios;
 						$device['dnsname_short'] = $netbios;
 					}
@@ -693,17 +711,17 @@ function discoverDevices($network_id, $thread) {
 
 						if ($snmp_sysName != '') {
 							$hostname = gethostbyaddr($device['ip_address']);
-							if ($hostname != $device['ip_address']) {
-								if (strpos($hostname, '.')) {
-									$hostname = substr($hostname, 0, strpos($hostname, '.') - 1);
-								}
+							if ($hostname === false) {
+								$hostname = $device['ip_address'];
+							} elseif ($hostname !== $device['ip_address'] && str_contains($hostname, '.')) {
+								$hostname = strstr($hostname, '.', true);
 							}
 
 							$isCactiSysName = db_fetch_cell_prepared('SELECT COUNT(*)
 								FROM host
 								WHERE snmp_sysName = ?
-								AND (hostname = ? OR hostname LIKE "' . $hostname . '%")',
-								array($snmp_sysName, $device['ip_address']));
+								AND (hostname = ? OR hostname = ? OR hostname LIKE ?)',
+								array($snmp_sysName, $device['ip_address'], $hostname, $hostname . '.%'));
 
 							if ($isCactiSysName) {
 								automation_debug(", Skipping sysName '" . $snmp_sysName . "' already in Cacti!\n");
@@ -792,6 +810,12 @@ function discoverDevices($network_id, $thread) {
 									}
 
 									automation_update_device($host_id);
+
+									/* every graph of a device added just now was created by this run */
+									$count_graph += (int) db_fetch_cell_prepared('SELECT COUNT(*)
+										FROM graph_local
+										WHERE host_id = ?',
+										array($host_id));
 								}
 
 								$stats['added']++;
@@ -806,52 +830,58 @@ function discoverDevices($network_id, $thread) {
 
 						// if the devices template is not discovered, add to found table
 						if ($host_id == 0) {
-							db_execute('REPLACE INTO automation_devices
-								(network_id, hostname, ip, snmp_community, snmp_version, snmp_port, snmp_username, snmp_password, snmp_auth_protocol, snmp_priv_passphrase, snmp_priv_protocol, snmp_context, sysName, sysLocation, sysContact, sysDescr, sysUptime, os, snmp, up, time) VALUES ('
-								. $network_id                              . ', '
-								. db_qstr($device['dnsname'])              . ', '
-								. db_qstr($device['ip_address'])           . ', '
-								. db_qstr($device['snmp_community'])       . ', '
-								. db_qstr($device['snmp_version'])         . ', '
-								. db_qstr($device['snmp_port'])            . ', '
-								. db_qstr($device['snmp_username'])        . ', '
-								. db_qstr($device['snmp_password'])        . ', '
-								. db_qstr($device['snmp_auth_protocol'])   . ', '
-								. db_qstr($device['snmp_priv_passphrase']) . ', '
-								. db_qstr($device['snmp_priv_protocol'])   . ', '
-								. db_qstr($device['snmp_context'])         . ', '
-								. db_qstr($device['snmp_sysName'])         . ', '
-								. db_qstr($device['snmp_sysLocation'])     . ', '
-								. db_qstr($device['snmp_sysContact'])      . ', '
-								. db_qstr($device['snmp_sysDescr'])        . ', '
-								. db_qstr($device['snmp_sysUptime'])       . ', '
-								. db_qstr($device['os'])                   . ', '
-								. '1, 1,' . time() . ')');
+							db_execute_prepared('REPLACE INTO automation_devices
+								(network_id, hostname, ip, snmp_community, snmp_version, snmp_port, snmp_username, snmp_password, snmp_auth_protocol, snmp_priv_passphrase, snmp_priv_protocol, snmp_context, sysName, sysLocation, sysContact, sysDescr, sysUptime, os, snmp, up, time) VALUES
+								(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?)',
+								array(
+									$network_id,
+									$device['dnsname'],
+									$device['ip_address'],
+									$device['snmp_community'],
+									$device['snmp_version'],
+									$device['snmp_port'],
+									$device['snmp_username'],
+									$device['snmp_password'],
+									$device['snmp_auth_protocol'],
+									$device['snmp_priv_passphrase'],
+									$device['snmp_priv_protocol'],
+									$device['snmp_context'],
+									$device['snmp_sysName'],
+									$device['snmp_sysLocation'],
+									$device['snmp_sysContact'],
+									$device['snmp_sysDescr'],
+									$device['snmp_sysUptime'],
+									$device['os'],
+									time()
+								));
 						}
 
 						markIPDone($device['ip_address'], $network_id);
 					}
 				} elseif ($result) {
-					db_execute('REPLACE INTO automation_devices
-						(network_id, hostname, ip, snmp_community, snmp_version, snmp_port, snmp_username, snmp_password, snmp_auth_protocol, snmp_priv_passphrase, snmp_priv_protocol, snmp_context, sysName, sysLocation, sysContact, sysDescr, sysUptime, os, snmp, up, time) VALUES ('
-						. $network_id                              . ', '
-						. db_qstr($device['dnsname'])              . ', '
-						. db_qstr($device['ip_address'])           . ', '
-						. db_qstr($device['snmp_community'])       . ', '
-						. db_qstr($device['snmp_version'])         . ', '
-						. db_qstr($device['snmp_port'])            . ', '
-						. db_qstr($device['snmp_username'])        . ', '
-						. db_qstr($device['snmp_password'])        . ', '
-						. db_qstr($device['snmp_auth_protocol'])   . ', '
-						. db_qstr($device['snmp_priv_passphrase']) . ', '
-						. db_qstr($device['snmp_priv_protocol'])   . ', '
-						. db_qstr($device['snmp_context'])         . ', '
-						. db_qstr($device['snmp_sysName'])         . ', '
-						. db_qstr($device['snmp_sysLocation'])     . ', '
-						. db_qstr($device['snmp_sysContact'])      . ', '
-						. db_qstr($device['snmp_sysDescr'])        . ', '
-						. db_qstr($device['snmp_sysUptime'])       . ', '
-						. '"", 0, 1,' . time() . ')');
+					db_execute_prepared('REPLACE INTO automation_devices
+						(network_id, hostname, ip, snmp_community, snmp_version, snmp_port, snmp_username, snmp_password, snmp_auth_protocol, snmp_priv_passphrase, snmp_priv_protocol, snmp_context, sysName, sysLocation, sysContact, sysDescr, sysUptime, os, snmp, up, time) VALUES
+						(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "", 0, 1, ?)',
+						array(
+							$network_id,
+							$device['dnsname'],
+							$device['ip_address'],
+							$device['snmp_community'],
+							$device['snmp_version'],
+							$device['snmp_port'],
+							$device['snmp_username'],
+							$device['snmp_password'],
+							$device['snmp_auth_protocol'],
+							$device['snmp_priv_passphrase'],
+							$device['snmp_priv_protocol'],
+							$device['snmp_context'],
+							$device['snmp_sysName'],
+							$device['snmp_sysLocation'],
+							$device['snmp_sysContact'],
+							$device['snmp_sysDescr'],
+							$device['snmp_sysUptime'],
+							time()
+						));
 
 					automation_debug(", Alive no SNMP!");
 
@@ -1116,7 +1146,7 @@ function reportNetworkStatus($network_id, $old_devices) {
 						return false;
 					}
 
-					$details = db_fetch_cell_prepared('SELECT email_address AS notification_email, full_name
+					$details = db_fetch_row_prepared('SELECT email_address AS notification_email, full_name
 						FROM user_auth
 						WHERE id = ?',
 						array($admin_user));
@@ -1160,9 +1190,9 @@ function reportNetworkStatus($network_id, $old_devices) {
 
 			foreach ($new_devices as $device) {
 				$id = $device['ip'];
-				$html_line = '<tr><td>' . $device['hostname'] .
-					'</td><td>' . $device['ip'] .
-					'</td><td>' . (empty($device['sysName']) ? '<i><u>None</u></i>' : $device['sysName']) .
+				$html_line = '<tr><td>' . html_escape($device['hostname']) .
+					'</td><td>' . html_escape($device['ip']) .
+					'</td><td>' . (empty($device['sysName']) ? '<i><u>None</u></i>' : html_escape($device['sysName'])) .
 					'</td><td>' . ($device['snmp'] ? $font_up : $font_down) .
 					'</td><td>' . ($device['up'] ? $font_up : $font_down) .
 					'</td></tr>';
@@ -1203,9 +1233,9 @@ function reportNetworkStatus($network_id, $old_devices) {
 			}
 
 			$subject = 'Discovery of ' . $network['name'] . ' (' . $network['subnet_range'] . ') - ' . $status;
-			$output = '<h1>Discovery of ' . $network['name'] . '</h1><hr><br>' .
+			$output = '<h1>Discovery of ' . html_escape($network['name']) . '</h1><hr><br>' .
 				'<h2>Summary</h2><table>' .
-				'<tr><td>Network:</td><td>' . $network['subnet_range'] . '</td></tr>'.
+				'<tr><td>Network:</td><td>' . html_escape($network['subnet_range']) . '</td></tr>'.
 				'<tr><td>Started:</td><td>' . $network['last_started'] . '</td></tr>' .
 				'<tr><td>Duration:</td><td>' . intval($network['last_runtime']) . '</td></tr>' .
 				'<tr><td>Existing:</td><td>' . $count_exist . ' devices</td></tr>' .
@@ -1286,8 +1316,9 @@ function clearTask($network_id, $pid) {
 
 	db_execute_prepared('DELETE
 		FROM automation_ips
-		WHERE network_id = ?',
-		array($network_id));
+		WHERE pid = ?
+		AND network_id = ?',
+		[$pid, $network_id]);
 }
 
 /**

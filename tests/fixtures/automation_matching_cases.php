@@ -12,6 +12,8 @@ return array(
 	'existing substring behavior' => array('rules' => array(array(1, 'Router', '1.3.6.1.4.1.9', 'edge', 1)), 'device' => array('Vendor Router OS', '1.3.6.1.4.1.9.1', 'dc-edge-01'), 'expected' => 1),
 	'existing LIKE wildcard behavior' => array('rules' => array(array(1, 'Route_', '', '', 1)), 'device' => array('Router', '', ''), 'expected' => 1),
 	'existing SQL regular expression behavior' => array('rules' => array(array(1, 'Rou.ter', '', '', 1)), 'device' => array('/RouXter/', '', ''), 'expected' => 1),
+	'anchored SQL regular expression matches undelimited device text' => array('rules' => array(array(1, '^Vendor Rou.er OS [0-9]+$', '', '', 1)), 'device' => array('Vendor RouXer OS 17', '', ''), 'expected' => 1),
+	'SQL regular expression alternation matches' => array('rules' => array(array(1, 'Juniper|Cisco', '', '', 1)), 'device' => array('Cisco IOS Software', '', ''), 'expected' => 1),
 	'lowest sequence wins' => array('rules' => array(array(1, 'Router', '', '', 50), array(2, 'Router', '', '', 10)), 'device' => array('Router', '', ''), 'expected' => 2),
 	'partial evidence retains configured rule precedence' => array('rules' => array(array(1, '', '1.3.6.1.4.1.9', '', 1), array(2, 'Router', '', '', 10)), 'device' => array('Router', '', ''), 'expected' => 1),
 	'explicit unrestricted rule remains usable' => array('rules' => array(array(1, '', '', '', 1)), 'device' => array('', '', ''), 'expected' => 1),

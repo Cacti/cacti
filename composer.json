@@ -49,9 +49,8 @@
         "jfcherng/php-diff": "^6.16",
         "paragonie/constant_time_encoding": "^3.1",
         "paragonie/random_compat": "^9.99",
+        "php-mqtt/client": "^2.2",
         "phpseclib/phpseclib": "^4.0"
-    },
-    "require-dev": {
     },
     "authors": [
         {

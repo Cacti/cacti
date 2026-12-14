@@ -38,6 +38,7 @@ case 'actions':
 
 	break;
 case 'delete_page':
+	csrf_require_post();
 	if (isset_request_var('id') && get_filter_request_var('id')) {
 		page_delete(get_request_var('id'));
 	}
@@ -70,11 +71,15 @@ case 'save':
 	$save['enabled'] = (isset_request_var('enabled') ? 'on':'');
 	$save['refresh'] = form_input_validate(get_nfilter_request_var('refresh'), 'refresh', '^[0-9]+$', false, 3);
 
-	if (preg_match('/^((((ht|f)tp(s?))\:\/\/){1}\S+)/i', get_nfilter_request_var('fileurl')) && get_nfilter_request_var('filename') == '0') {
-		if (filter_var(get_nfilter_request_var('fileurl'), FILTER_VALIDATE_URL)) {
-			$save['contentfile'] = get_nfilter_request_var('fileurl');
+	if (get_nfilter_request_var('filename') == '0') {
+		$fileurl = get_nfilter_request_var('fileurl');
+
+		/* a Web URL must be an absolute http(s) or ftp URL, never a stale or rewritten file name */
+		if (preg_match('/^(ht|f)tps?:\/\/\S+$/i', $fileurl) && filter_var($fileurl, FILTER_VALIDATE_URL)) {
+			$save['contentfile'] = $fileurl;
 		} else {
-			$_SESSION['sess_error_fields']['contentfile'] = 'contentfile';
+			$_SESSION['sess_error_fields']['fileurl'] = 'fileurl';
+			$_SESSION['sess_field_values']['fileurl'] = $fileurl;
 			raise_message('badurl', __('Your contentfile is not a valid URL.  Please enter a value URL'), MESSAGE_LEVEL_ERROR);
 		}
 	} else {
@@ -84,8 +89,11 @@ case 'save':
 	$consolesection    = get_nfilter_request_var('consolesection');
 	$consolenewsection = get_nfilter_request_var('consolenewsection');
 	$extendedstyle     = '';
-	$lastsortorder     = db_fetch_cell('SELECT MAX(sortorder) FROM external_links');
-	$save['sortorder'] = $lastsortorder + 1;
+
+	/* only a new link goes to the end, an edited one keeps its place */
+	if (empty($save['id'])) {
+		$save['sortorder'] = db_fetch_cell('SELECT MAX(sortorder) FROM external_links') + 1;
+	}
 
 	if ($save['style'] == 'CONSOLE') {
 		if ($consolesection == '__NEW__') {
@@ -111,8 +119,6 @@ case 'save':
 		header('Location: links.php?header=false');
 		exit;
 	} else {
-		raise_message(2);
-
 		header('Location: links.php?action=edit&header=false&id=' . (isset_request_var('id') ? get_filter_request_var('id'):''));
 		exit;
 	}
@@ -390,11 +396,11 @@ function pages() {
 		'contentfile' => array('display' => __('Page'),    'align' => 'left',  'sort' => 'ASC'),
 		'title'       => array('display' => __('Title'),   'align' => 'left',  'sort' => 'ASC'),
 		'style'       => array('display' => __('Style'),   'align' => 'left',  'sort' => 'ASC'),
-		'disabled'    => array('display' => __('Enabled'), 'align' => 'left',  'sort' => 'ASC'),
+		'enabled'     => array('display' => __('Enabled'), 'align' => 'left',  'sort' => 'ASC'),
 		'sortorder'   => array('display' => __('Order'),   'align' => 'center', 'sort' => 'ASC')
 	);
 
-	html_header_sort_checkbox($display_text, get_request_var('sort_column'), get_request_var('sort_direction'));
+	html_header_sort_checkbox($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), false);
 
 	$i = 0;
 	if (cacti_sizeof($pages)) {
@@ -437,7 +443,7 @@ function pages() {
 			$i++;
 		}
 	} else {
-		print "<tr><td colspan='" . (cacti_sizeof($nav) + 1) . "'><em>" . __('No Pages Found') . "</em></td></tr>";
+		print "<tr><td colspan='" . (cacti_sizeof($display_text) + 1) . "'><em>" . __('No External Links Found') . "</em></td></tr>";
 	}
 
 	html_end_box(false);
@@ -587,7 +593,7 @@ function edit_page() {
 		'fileurl' => array(
 			'friendly_name' => __('Web URL Location'),
 			'method' => 'textbox',
-			'description' => __('The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.'),
+			'description' => __('The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it.'),
 			'max_length' => 255,
 			'size' => 80,
 			'default' => 'http://www.cacti.net',
@@ -598,7 +604,7 @@ function edit_page() {
 			'method' => 'checkbox',
 			'description' => __('If checked, the page will be available immediately to the admin user.'),
 			'default' => 'on',
-			'value' => (isset($data['enabled']) ? 'on':'')
+			'value' => (isset($data['enabled']) ? $data['enabled']:'')
 		),
 		'refresh' => array(
 			'friendly_name' => __('Automatic Page Refresh'),
@@ -626,7 +632,7 @@ function edit_page() {
 
 	html_end_box(true, true);
 
-	form_save_button('links.php', 'save');
+	form_save_button('links.php');
 
     ?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>

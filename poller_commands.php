@@ -81,9 +81,11 @@ if (cacti_sizeof($parms)) {
 
 		switch ($arg) {
 			case '--version':
+			case '-v':
 			case '-V':
 				display_version();
 				exit(0);
+			case '-h':
 			case '-H':
 			case '--help':
 				display_help();
@@ -226,8 +228,14 @@ if ($host_id === false) {
 				}
 
 				cacti_log("Device[$device_id] DQ[$data_query_id] RECACHE: Recache for Device started.", true, 'PCOMMAND', $verbosity);
-				$completed = run_data_query($device_id, $data_query_id);
-				if ($completed) {
+				$result = run_data_query($device_id, $data_query_id);
+
+				/* null means the query ran cleanly but had nothing to index, so the command is still complete */
+				$completed = ($result !== false);
+
+				if ($result === null) {
+					cacti_log("Device[$device_id] DQ[$data_query_id] RECACHE: Data Query returned no indexes, nothing to recache.", true, 'PCOMMAND', $verbosity);
+				} elseif ($completed) {
 					cacti_log("Device[$device_id] DQ[$data_query_id] RECACHE: Recached successfully.", true, 'PCOMMAND', $verbosity);
 				} else {
 					cacti_log("Device[$device_id] DQ[$data_query_id] RECACHE: Failed, retaining command for retry.", true, 'PCOMMAND', $verbosity);

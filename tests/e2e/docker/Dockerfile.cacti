@@ -1,6 +1,6 @@
 # Cacti runtime image for the e2e harness. The repo is baked into the image.
 
-FROM php:8.2.34-apache-trixie@sha256:06617d90f29b57b2aa200a9df03b3bafbfa5c66d2e2913fbb2b5f775a8358465
+FROM php:8.2.36-apache-trixie@sha256:b984866993ba8189f1df9f4fc4a09be9ad7603fd27b20e42a693c830f751f98d
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -9,6 +9,7 @@ RUN apt-get update \
         rrdtool \
         snmp \
         snmpd \
+        socat \
         libsnmp-dev \
         default-mysql-client \
         openssl \
@@ -80,7 +81,7 @@ set -euo pipefail
 ROLE="${ROLE:-master}"
 
 if [ "$ROLE" = "poller" ]; then
-    if [ ! -f /var/cacti-state/tls/poller.crt ]; then
+    if [ ! -s /var/cacti-state/tls/poller.key ] || ! openssl x509 -checkend 86400 -noout -in /var/cacti-state/tls/poller.crt >/dev/null 2>&1; then
         mkdir -p -m 700 /var/cacti-state/tls
         openssl req -x509 -nodes -newkey rsa:2048 -days 30 \
             -subj "/CN=cacti-poller" \

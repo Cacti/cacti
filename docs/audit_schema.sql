@@ -1160,7 +1160,6 @@ INSERT INTO `table_indexes` VALUES ('data_debug',1,'user',1,'user','A',0,NULL,NU
 INSERT INTO `table_indexes` VALUES ('data_input',1,'name_type_id',1,'name','A',62,'171',NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('data_input',1,'name_type_id',2,'type_id','A',62,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('data_input',0,'PRIMARY',1,'id','A',62,NULL,NULL,'','BTREE','');
-INSERT INTO `table_indexes` VALUES ('data_input_data',1,'data_input_field_id',1,'data_input_field_id','A',75,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('data_input_data',1,'data_template_data_id',1,'data_template_data_id','A',413,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('data_input_data',0,'PRIMARY',1,'data_input_field_id','A',75,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('data_input_data',0,'PRIMARY',2,'data_template_data_id','A',3305,NULL,NULL,'','BTREE','');
@@ -1365,6 +1364,9 @@ INSERT INTO `table_indexes` VALUES ('processes',0,'PRIMARY',1,'pid',NULL,NULL,NU
 INSERT INTO `table_indexes` VALUES ('processes',0,'PRIMARY',2,'tasktype',NULL,NULL,NULL,NULL,'','HASH','');
 INSERT INTO `table_indexes` VALUES ('processes',0,'PRIMARY',3,'taskname',NULL,NULL,NULL,NULL,'','HASH','');
 INSERT INTO `table_indexes` VALUES ('processes',0,'PRIMARY',4,'taskid',NULL,0,NULL,NULL,'','HASH','');
+INSERT INTO `table_indexes` VALUES ('processes',0,'task',1,'tasktype','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('processes',0,'task',2,'taskname','A',0,NULL,NULL,'','BTREE','');
+INSERT INTO `table_indexes` VALUES ('processes',0,'task',3,'taskid','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('processes',1,'tasktype',1,'tasktype',NULL,0,NULL,NULL,'','HASH','');
 INSERT INTO `table_indexes` VALUES ('reports',1,'mailtime',1,'mailtime','A',0,NULL,NULL,'','BTREE','');
 INSERT INTO `table_indexes` VALUES ('reports',0,'PRIMARY',1,'id','A',0,NULL,NULL,'','BTREE','');

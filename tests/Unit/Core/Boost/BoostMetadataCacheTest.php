@@ -23,6 +23,11 @@ function cacti_sizeof($value) {
 function db_fetch_assoc_prepared($sql, $params = array()) {
 	$GLOBALS['boost_metadata_queries'][] = array($sql, $params);
 
+	// none of these data sources are Stream data sources
+	if (strpos($sql, 'di.type_id IN') !== false) {
+		return array();
+	}
+
 	if (strpos($sql, 'SELECT DISTINCT dl.id AS local_data_id') !== false) {
 		if (!empty($GLOBALS['boost_metadata_fail_prime'])) {
 			return false;
@@ -63,6 +68,7 @@ function boostMetadataLoadPrimeFunction($root) {
 	foreach(array(
 		'boost_reset_rrd_metadata_page_cache',
 		'boost_prime_rrd_metadata_cache',
+		'boost_get_stream_rrd_metadata',
 	) as $function) {
 		\cacti_fixture_source_function($root . '/lib/boost.php', $function, __NAMESPACE__);
 	}

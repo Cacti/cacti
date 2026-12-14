@@ -90,9 +90,13 @@ function check($condition, $message) {
 		throw new \RuntimeException($message);
 	}
 }
+function rrdtool_add_missing_ds(...$args) {
+	return false;
+}
 
 cacti_fixture_source_function($root . '/lib/poller.php', 'process_poller_output', __NAMESPACE__);
 cacti_fixture_source_function($root . '/lib/rrd.php', 'rrdtool_function_update', __NAMESPACE__);
+cacti_fixture_source_function($root . '/lib/rrd.php', 'rrdtool_response_ok', __NAMESPACE__);
 $db->exec('CREATE TABLE poller_output (local_data_id INTEGER, rrd_name TEXT, time INTEGER, output TEXT, PRIMARY KEY (local_data_id, rrd_name, time))');
 $db->exec('CREATE TABLE poller_item (local_data_id INTEGER, rrd_name TEXT, rrd_path TEXT, rrd_num INTEGER)');
 $db->exec('CREATE TABLE data_local (id INTEGER PRIMARY KEY, data_template_id INTEGER, host_id INTEGER DEFAULT 7)');

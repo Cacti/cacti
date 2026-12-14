@@ -428,6 +428,20 @@ function isempty_request_var($variable) {
 }
 
 /**
+ * Reports whether the request arrived by POST.
+ *
+ * Plugin hooks run for every request method, so a hook that changes state checks
+ * the method itself rather than whether $_POST holds values. To refuse any other
+ * method outright, call csrf_require_post(), which answers 405 with an Allow
+ * header like the core pages that accept only POST.
+ *
+ * @return bool True for a POST request.
+ */
+function is_post_request() : bool {
+	return ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+}
+
+/**
  * Sets a given $_REQUEST variable and Cacti global. Used as part of Cacti's lib functionality.
  *
  * @param string $variable The variable to set.
@@ -505,14 +519,18 @@ function get_request_var_request($name, $default = '') {
  * @param array $options Used to pass to filter_var function or to hold the default value to be
  *   returned.
  *
- * @return mixed The value of the request variable.
+ * @return mixed The value of the request variable, always an int when called with the default
+ *   FILTER_VALIDATE_INT filter and no options.
  */
 function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = array()) {
+	// The default integer filter with no options always returns an int
+	$as_int = ($filter == FILTER_VALIDATE_INT && !cacti_sizeof($options));
+
 	if (isset_request_var($name)) {
 		if (isempty_request_var($name)) {
 			set_request_var($name, get_nfilter_request_var($name));
 
-			return get_request_var($name);
+			return $as_int ? (int) get_request_var($name) : get_request_var($name);
 		} elseif (get_nfilter_request_var($name) == 'undefined') {
 			if (isset($options['default'])) {
 				set_request_var($name, $options['default']);
@@ -521,7 +539,7 @@ function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options =
 			} else {
 				set_request_var($name, '');
 
-				return '';
+				return $as_int ? 0 : '';
 			}
 		} else {
 			if (get_nfilter_request_var($name) == '0') {
@@ -600,7 +618,7 @@ function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options =
 		} else {
 			set_request_var($name, $value);
 
-			return $value;
+			return $as_int ? (int) $value : $value;
 		}
 	} else {
 		if (isset($options['default'])) {
@@ -608,7 +626,7 @@ function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options =
 
 			return $options['default'];
 		} else {
-			return;
+			return $as_int ? 0 : null;
 		}
 	}
 }
@@ -686,10 +704,20 @@ function get_request_var_post($name, $default = '') {
  *   FILTER_SANITIZE_URL - Remove all characters except letters, digits, etc. FILTER_UNSAFE_RAW -
  *   Nothing and optional strip or encode.
  *
+ * @param array $sort_columns The columns the page's table can be sorted by, either as the
+ *   header array it passes to html_header_sort() or as a list of column names. They are
+ *   accepted from the first request, before the header has been drawn. A sort column
+ *   that neither these, a drawn header nor the filter's default lists falls back to
+ *   that default.
+ *
  * @return void The $_REQUEST variable validated and sanitized.
  */
-function validate_store_request_vars($filters, $sess_prefix = '') {
+function validate_store_request_vars($filters, $sess_prefix = '', $sort_columns = array()) {
 	global $_CACTI_REQUEST;
+
+	if (cacti_sizeof($sort_columns)) {
+		register_sort_columns($sort_columns);
+	}
 
 	$changed = 0;
 	$custom_error = '';
@@ -742,7 +770,8 @@ function validate_store_request_vars($filters, $sess_prefix = '') {
 						$_REQUEST[$variable] = mb_convert_encoding(base64_decode($_REQUEST[$variable]), 'UTF-8');
 					}
 
-					$valid = validate_is_regex($_REQUEST[$variable]);
+					/* an RLIKE filter is told about the characters db_qstr_rlike() would drop */
+					$valid = empty($options['rlike']) ? validate_is_regex($_REQUEST[$variable]) : validate_is_rlike_regex($_REQUEST[$variable]);
 					if ($valid === true) {
 						$value = $_REQUEST[$variable];
 					} else {
@@ -800,11 +829,55 @@ function validate_store_request_vars($filters, $sess_prefix = '') {
 				}
 			}
 
+			/* an empty integer filter, also one restored from the session, falls back to its
+			 * default, a page below the first one becomes the first one, and a row count
+			 * other than the default (-1) or a sentinel the page declares must be positive,
+			 * so none reaches arithmetic or a LIMIT clause */
+			if ($options['filter'] == FILTER_VALIDATE_INT && isset_request_var($variable)) {
+				$current = get_request_var($variable);
+
+				if ($current === '' && isset($options['default'])) {
+					set_request_var($variable, $options['default']);
+				} elseif ($variable == 'page' && (int) $current < 1) {
+					set_request_var($variable, 1);
+				} elseif ($variable == 'rows' && (int) $current < 1 && (int) $current != -1 && isset($options['default'])
+					&& !in_array((int) $current, array_map('intval', $options['sentinels'] ?? array()), true)) {
+					set_request_var($variable, $options['default']);
+				}
+			}
+
 			if ($sess_prefix != '') {
 				if (isset_request_var($variable)) {
 					$_SESSION[$session_variable] = get_request_var($variable);
 				} elseif (isset($_SESSION[$session_variable])) {
 					set_request_var($variable, $_SESSION[$session_variable]);
+				}
+			}
+		}
+
+		/* The page's own default sort is always usable, and it replaces a
+		 * stored or requested column that the page does not list. Before a
+		 * table header has been drawn there is no other column. */
+		if (isset($filters['sort_column']['default']) && is_string($filters['sort_column']['default']) && $filters['sort_column']['default'] !== '') {
+			$sort_page    = (string) get_current_page(false);
+			$sort_default = $filters['sort_column']['default'];
+
+			if (!in_array($sort_default, $_SESSION['valid_sort_columns'][$sort_page] ?? array(), true)) {
+				$_SESSION['valid_sort_columns'][$sort_page][] = $sort_default;
+			}
+
+			if (validate_sort_column(get_request_var('sort_column'), $sort_page) === '') {
+				$sort_reset = array(
+					'sort_column'    => $sort_default,
+					'sort_direction' => $filters['sort_direction']['default'] ?? 'ASC'
+				);
+
+				foreach ($sort_reset as $variable => $value) {
+					set_request_var($variable, $value);
+
+					if ($sess_prefix != '') {
+						$_SESSION[$filters[$variable]['session'] ?? $sess_prefix . '_' . $variable] = $value;
+					}
 				}
 			}
 		}
@@ -864,11 +937,14 @@ function cacti_build_sort_fragment($column, $direction) {
 		return '';
 	}
 
+	$direction = cacti_normalize_sort_direction($direction);
+
+	/* INET_ATON() is NULL for a DNS name, so names are sorted by the name itself */
 	if ($column === 'hostname' || $column === 'ip' || $column === 'ip_address') {
-		return 'INET_ATON(' . $column . ') ' . cacti_normalize_sort_direction($direction);
+		return 'INET_ATON(' . $column . ') ' . $direction . ', `' . $column . '` ' . $direction;
 	}
 
-	return '`' . implode('`.`', explode('.', $column)) . '` ' . cacti_normalize_sort_direction($direction);
+	return '`' . implode('`.`', explode('.', $column)) . '` ' . $direction;
 }
 
 /**
@@ -897,11 +973,15 @@ function update_order_string($inplace = false) {
 	if ($inplace) {
 		if (!empty($_SESSION['sort_data'][$page])) {
 			$_SESSION['sort_string'][$page] = 'ORDER BY ';
-			foreach($_SESSION['sort_data'][$page] as $column => $direction) {
-				$column    = validate_sort_column($column, $page);
+			foreach($_SESSION['sort_data'][$page] as $stored_column => $direction) {
+				$column    = validate_sort_column($stored_column, $page);
 				$direction = (strtoupper((string)$direction) == 'DESC' ? 'DESC' : 'ASC');
 
-				if ($column == '') continue;
+				if ($column == '') {
+					unset($_SESSION['sort_data'][$page][$stored_column]);
+
+					continue;
+				}
 
 				if ($column == 'hostname' || $column == 'ip' || $column == 'ip_address') {
 					$order .= ($order != '' ? ', ':'') . 'INET_ATON(' . $column . ') ' . $direction;
@@ -969,11 +1049,15 @@ function update_order_string($inplace = false) {
 					}
 				}
 
-				foreach($_SESSION['sort_data'][$page] as $column => $direction) {
-					$column    = validate_sort_column($column, $page);
+				foreach($_SESSION['sort_data'][$page] as $stored_column => $direction) {
+					$column    = validate_sort_column($stored_column, $page);
 					$direction = (strtoupper((string)$direction) == 'DESC' ? 'DESC' : 'ASC');
 
-					if ($column == '') continue;
+					if ($column == '') {
+						unset($_SESSION['sort_data'][$page][$stored_column]);
+
+						continue;
+					}
 
 					if ($column == 'hostname' || $column == 'ip' || $column == 'ip_address') {
 						$order .= ($order != '' ? ', ':'') . 'INET_ATON(' . $column . ") " . $direction;
@@ -1000,15 +1084,51 @@ function update_order_string($inplace = false) {
 /**
  * Returns a valid order string for a table. Used as part of Cacti's lib functionality.
  *
+ * @param array $sort_columns The columns the page's table can be sorted by, as for
+ *   validate_store_request_vars(). A stored or requested column that neither these
+ *   nor a drawn header lists is left out of the order string.
+ *
  * @return string The order string.
  */
-function get_order_string() {
+function get_order_string($sort_columns = array()) {
+	if (cacti_sizeof($sort_columns)) {
+		register_sort_columns($sort_columns);
+	}
+
 	$page        = get_order_string_page(true);
 
-	/* return the multi-column sort accumulated by update_order_string(), whose
-	   columns were already validated against the per-page allowlist on store */
+	/* Revalidate persisted sorts against the script's current sortable columns,
+	 * including sorts stored before the script listed or changed them. A stored
+	 * sort left without a usable column gives way to the requested column. */
 	if (isset($_SESSION['sort_string'][$page])) {
-		return $_SESSION['sort_string'][$page];
+		$fragments = array();
+
+		foreach ($_SESSION['sort_data'][$page] ?? array() as $stored_column => $direction) {
+			$column = validate_sort_column($stored_column, $page);
+
+			if ($column === '') {
+				unset($_SESSION['sort_data'][$page][$stored_column]);
+
+				continue;
+			}
+
+			if (cacti_normalize_sort_column($column) !== '') {
+				$fragment = cacti_build_sort_fragment($column, $direction);
+
+				if ($fragment !== '') {
+					$fragments[] = $fragment;
+				}
+			} else {
+				/* a key the page registered itself is emitted as the page wrote it */
+				$fragments[] = $column . ' ' . cacti_normalize_sort_direction($direction);
+			}
+		}
+
+		if (cacti_sizeof($fragments)) {
+			return 'ORDER BY ' . implode(', ', $fragments);
+		}
+
+		unset($_SESSION['sort_data'][$page], $_SESSION['sort_string'][$page]);
 	}
 
 	$sort_column = cacti_normalize_sort_column(get_nfilter_request_var('sort_column'));
@@ -1026,6 +1146,10 @@ function get_order_string() {
 	}
 
 	if ($sort_column != '') {
+		/* the single-column sort path honours the same sortable columns and
+		 * credential-column guard as the stored sort above */
+		$sort_column = validate_sort_column($sort_column, $page);
+
 		return cacti_build_sort_fragment($sort_column, $sort_dir) !== ''
 			? 'ORDER BY ' . cacti_build_sort_fragment($sort_column, $sort_dir)
 			: '';
@@ -1044,24 +1168,61 @@ function get_order_string() {
 }
 
 /**
- * Validates a sort column against the session allowlist. Used as part of Cacti's lib
- * functionality.
+ * Checks a sort column before it is used in an ORDER BY clause.
  *
- * @param string $column The column to validate.
- * @param string $page The page identifier.
+ * html_header_sort() and html_header_sort_checkbox() record the columns a
+ * table can be sorted by when they draw its header, and
+ * validate_store_request_vars() adds the page's default sort column. The list
+ * is kept in the session per script, because the sort is validated before the
+ * header is drawn. It is not kept per action or tab: those come from the
+ * request, which could then select a key that has no list. A column that is
+ * not on the list is refused, so a page that has not drawn a header yet sorts
+ * on its default column only. The list covers every table of the script, so a
+ * column whose name marks it as a credential is refused even when it is
+ * listed.
  *
- * @return string The validated/sanitized column.
+ * @param string $column The requested or stored sort column.
+ * @param string $page Unused. Kept for callers written against the per-page list.
+ *
+ * @return string The column when it may be sorted on, otherwise ''.
  */
-function validate_sort_column($column, $page) {
-	if (isset($_SESSION['valid_sort_columns'][$page])) {
-		if (in_array($column, $_SESSION['valid_sort_columns'][$page], true)) {
-			return $column;
-		} else {
-			return '';
-		}
+function validate_sort_column($column, $page = '') {
+	if (!is_scalar($column)) {
+		return '';
 	}
 
-	return sanitize_sql_column($column);
+	$column = (string) $column;
+
+	/* The comparison is strict, so a listed key is returned exactly as the page
+	 * wrote it and anything that needed sanitizing is not on the list. */
+	if ($column === '' || !in_array($column, $_SESSION['valid_sort_columns'][(string) get_current_page(false)] ?? array(), true)) {
+		return '';
+	}
+
+	// the column itself, without a table alias or a sort function around it
+	$name = (string) preg_replace('/(?:^.*[.(])|(?:[)`]+$)/', '', $column);
+
+	if (preg_match('/password|passwd|passphrase|dbpass|_pass$|secret|community|token|hash|api_?key|_key$|sslkey|authkey|privatekey/i', $name)) {
+		return '';
+	}
+
+	return $column;
+}
+
+/**
+ * Adds a page's sortable columns to the list validate_sort_column() checks.
+ *
+ * A page that validates its sort before drawing the table header passes its
+ * columns here so they are accepted on the first request, the same way the header
+ * adds them when it is drawn.
+ *
+ * @param array $columns The header array the page passes to html_header_sort(), or
+ *   a list of column names.
+ *
+ * @return void
+ */
+function register_sort_columns(array $columns) : void {
+	html_header_sort_register(array_is_list($columns) ? array_flip(array_map('strval', $columns)) : $columns);
 }
 
 /**
@@ -1369,7 +1530,9 @@ function validate_is_regex($regex) {
 
 	restore_error_handler();
 
-	if (@preg_match("'" . $regex . "'", '') !== false) {
+	/* a delimiter no search can contain, so a quote or slash is part of the pattern; compiling the
+	 * submitted pattern against an empty subject is how this validator checks it */
+	if (@preg_match("\x01" . $regex . "\x01", '') !== false) { // NOSONAR: validates the length-limited pattern, matches nothing
 		if (!defined('IN_CACTI_INSTALL')) {
 			set_error_handler('CactiErrorHandler');
 		}
@@ -1556,10 +1719,8 @@ function get_page_list($current_page, $pages_per_screen, $rows_per_page, $total_
 	$pages_per_screen += 2;
 	$url_page_select = "<ul class='pagination'>";
 
-	if (strpos($url, '?') !== false) {
-		$url .= '&';
-	} else {
-		$url .= '?';
+	if (!in_array(substr($url, -1), array('?', '&'), true)) {
+		$url .= (strpos($url, '?') !== false ? '&' : '?');
 	}
 
 	$url_ellipsis = '<li><span>...</span></li>';

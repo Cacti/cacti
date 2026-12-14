@@ -58,7 +58,12 @@ test('signed package contains current sources', function () {
 
 		if (in_array($name, $expected, true)) {
 			$path = $name === 'Cisco_Router.xml' ? 'install/templates/' . $name : $name;
-			$this->assertSame(file_get_contents($root . $path), $content, $name . ' differs from the signed package');
+			if ($name === 'Cisco_Router.xml') {
+				// The package exporter may add whitespace after the opening <cacti> tag.
+				$this->assertXmlStringEqualsXmlFile($root . $path, $content);
+			} else {
+				$this->assertSame(file_get_contents($root . $path), $content, $name . ' differs from the signed package');
+			}
 			$found[] = $name;
 		}
 	}

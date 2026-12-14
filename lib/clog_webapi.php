@@ -191,8 +191,6 @@ function clog_purge_logfile() {
 function clog_view_logfile() {
 	global $config;
 
-	$exclude_reported = false;
-
 	$clogAdmin = clog_admin();
 
 	/* ================= input validation and session storage ================= */
@@ -264,7 +262,7 @@ function clog_view_logfile() {
 	$page_nr = get_request_var('page');
 
 	$page = $config['url_path'] . 'clog' . (!$clogAdmin ? '_user' : '') . '.php?header=false';
-	$page .= '&filename=' . basename($logfile) . '&page=' . $page_nr;
+	$page .= '&filename=' . rawurlencode(basename($logfile)) . '&page=' . $page_nr;
 
 	$refresh = array(
 		'seconds' => get_request_var('refresh'),
@@ -292,7 +290,7 @@ function clog_view_logfile() {
 				<input type='button' class='ui-button ui-corner-all ui-widget' id='pc' name='purge_continue' value='" . __esc('Continue') . "' title='" . __esc('Purge Log') . "'>
 				<script type='text/javascript' " . CactiSecureHeaders::getNonceAttribute() . ">
 				$('#pc').on('click', function() {
-					strURL = location.pathname+'?purge_continue=1&header=false&filename=" . basename($logfile) . "';
+					strURL = location.pathname+'?purge_continue=1&header=false&filename=" . rawurlencode(basename($logfile)) . "';
 					loadPageUsingPostUrl(strURL, 'main');
 				});
 
@@ -317,16 +315,6 @@ function clog_view_logfile() {
 	filter($clogAdmin, basename($logfile));
 	html_end_box();
 
-	/* read logfile into an array and display */
-	$total_rows      = 0;
-	$number_of_lines = get_request_var('tail_lines') < 0 ? read_config_option('max_display_rows') : get_request_var('tail_lines');
-
-	$logcontents = tail_file($logfile, $number_of_lines, get_request_var('message_type'), get_request_var('rfilter'), $page_nr, $total_rows, get_request_var('matches'));
-
-	if (get_request_var('reverse') == 1) {
-		$logcontents = array_reverse($logcontents);
-	}
-
 	if (!$clogAdmin) {
 		$exclude_regex = read_config_option('clog_exclude', true);
 		if ($exclude_regex != '') {
@@ -334,9 +322,23 @@ function clog_view_logfile() {
 		} else {
 			$ad_filter = __(' - Admin Unfiltered');
 		}
+
+		if ($exclude_regex != '' && clog_exclude_pattern($exclude_regex) === false) {
+			cacti_log('Cacti Log Exclude Regex "' . $exclude_regex . '" is Invalid.  Update your Exclude Regex to be valid!');
+		}
 	} else {
 		$ad_filter = __(' - Admin view');
 		$exclude_regex = '';
+	}
+
+	/* read logfile into an array and display */
+	$total_rows      = 0;
+	$number_of_lines = clog_display_lines(get_request_var('tail_lines'));
+
+	$logcontents = tail_file($logfile, $number_of_lines, get_request_var('message_type'), get_request_var('rfilter'), $page_nr, $total_rows, get_request_var('matches'), $exclude_regex);
+
+	if (get_request_var('reverse') == 1) {
+		$logcontents = array_reverse($logcontents);
 	}
 
 	if (get_request_var('message_type') > 0 || get_request_var('rfilter') != '') {
@@ -350,7 +352,7 @@ function clog_view_logfile() {
 	$refreshTime  = get_request_var('refresh');
 	$message_type = get_request_var('message_type');
 	$tail_lines   = get_request_var('tail_lines');
-	$base_url     = $config['url_path'] . 'clog.php';
+	$base_url     = $config['url_path'] . 'clog' . (!$clogAdmin ? '_user' : '') . '.php';
 
 	$nav = html_nav_bar($base_url, MAX_DISPLAY_PAGES, $page_nr, $number_of_lines, $total_rows, 1, __('Entries'), 'page', 'main');
 
@@ -375,18 +377,6 @@ function clog_view_logfile() {
 		$new_item = html_escape($item);
 
 		$new_item = preg_replace_callback($regex_array['complete'],'clog_regex_parser',$new_item);
-
-		/* respect the exclusion filter */
-		if ($exclude_regex != '' && !$clogAdmin) {
-			if (validate_is_regex($exclude_regex) === true) {
-				if (preg_match($exclude_regex, $new_item)) {
-					continue;
-				}
-			} elseif (!$exclude_reported) {
-				cacti_log('Cacti Log Exclude Regex "' . $exclude_regex . '" is Invalid.  Update your Exclude Regex to be valid!');
-				$exclude_reported = true;
-			}
-		}
 
 		/* get the background color */
 		if (strpos($new_item, 'ERROR') !== false || strpos($new_item, 'FATAL') !== false) {
@@ -424,6 +414,55 @@ function clog_view_logfile() {
 	}
 
 	bottom_footer();
+}
+
+/**
+ * The Log Viewer Type filter choices, keyed by the message type that
+ * determine_display_log_entry() filters on. Used as part of Cacti's lib functionality.
+ *
+ * @return array The message type => label array.
+ */
+function clog_message_types() {
+	$message_types = array(
+		'-1' => __('All'),
+		'1'  => __('Stats'),
+		'2'  => __('Warnings'),
+		'3'  => __('Warnings++'),
+		'4'  => __('Errors'),
+		'5'  => __('Errors++'),
+		'6'  => __('Debug'),
+		'7'  => __('SQL Calls'),
+		'8'  => __('AutoM8'),
+		'9'  => __('Non Stats'),
+		'10' => __('Boost'),
+		'11' => __('Device Up/Down'),
+		'12' => __('Recaches'),
+	);
+
+	if (api_plugin_is_enabled('thold')) {
+		$message_types['99'] = __('Threshold');
+	}
+
+	return $message_types;
+}
+
+/**
+ * The number of log lines a Log Viewer page shows.  All Lines uses the Maximum
+ * number of rows per page Setting, and a value that is not a positive number
+ * falls back to 1000. Used as part of Cacti's lib functionality.
+ *
+ * @param mixed $tail_lines The Tail Lines filter, negative for All Lines.
+ *
+ * @return int The number of lines per page.
+ */
+function clog_display_lines($tail_lines) {
+	if ($tail_lines < 0) {
+		$tail_lines = read_config_option('max_display_rows');
+	}
+
+	$tail_lines = (int) $tail_lines;
+
+	return $tail_lines > 0 ? $tail_lines : 1000;
 }
 
 /**
@@ -629,25 +668,7 @@ function filter($clogAdmin, $selectedFile) {
 					<td>
 						<select id='message_type'>
 							<?php
-							$message_types = array(
-								'-1' => __('All'),
-								'1'  => __('Stats'),
-								'2'  => __('Warnings'),
-								'3'  => __('Warnings++'),
-								'4'  => __('Errors'),
-								'5'  => __('Errors++'),
-								'6'  => __('Debug'),
-								'7'  => __('SQL Calls'),
-								'8'  => __('AutoM8'),
-								'9'  => __('Non Stats'),
-								'10' => __('Boost'),
-								'11' => __('Device Up/Down'),
-								'12' => __('Recaches'),
-							);
-
-							if (api_plugin_is_enabled('thold')) {
-								$message_types['99'] = __('Threshold');
-							}
+							$message_types = clog_message_types();
 
 							foreach ($message_types as $index => $type) {
 								print "<option value='" . $index . "'";
@@ -716,7 +737,7 @@ function filter($clogAdmin, $selectedFile) {
 			});
 
 			$('#purge').on('click', function() {
-				strURL = basename(location.pathname) + '?purge=true&header=false&filename=' + $('#filename').val();
+				strURL = basename(location.pathname) + '?purge=true&header=false&filename=' + encodeURIComponent($('#filename').val());
 				loadPageNoHeader(strURL);
 			});
 
@@ -736,7 +757,7 @@ function filter($clogAdmin, $selectedFile) {
 				'&matches='+$('#matches').val()+
 				'&message_type='+$('#message_type').val()+
 				'&tail_lines='+$('#tail_lines').val()+
-				'&filename='+$('#filename').val()+
+				'&filename='+encodeURIComponent($('#filename').val())+
 				'&header=false';
 
 			loadPageNoHeader(strURL);

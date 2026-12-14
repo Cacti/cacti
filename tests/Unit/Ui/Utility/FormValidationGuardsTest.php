@@ -1,0 +1,248 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Form saves refuse the values their columns or consumers cannot hold, and
+ * edit pages show the right header, each run through the production code in
+ * fixtures/Core/FormValidationProbe.php.
+ */
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+function form_validation_probe(string $scenario): array {
+	static $cache = array();
+
+	if (!isset($cache[$scenario])) {
+		$cache[$scenario] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/FormValidationProbe.php', array($scenario));
+	}
+
+	return $cache[$scenario];
+}
+
+function form_validation_node(): string {
+	foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $directory) {
+		if ($directory !== '' && is_executable($directory . '/node')) {
+			return $directory . '/node';
+		}
+	}
+
+	return '';
+}
+
+test('a tree that fails validation is shown again instead of a new tree', function () {
+	$res = form_validation_probe('tree_save');
+
+	expect($res['headers'])->toBe(array('Location: tree.php?header=false&action=edit&id=3'))
+		->and(implode("\n", $res['warnings']))->not->toContain('tree_id')
+		->and($res['saves'])->toBe(array());
+});
+
+test('a tree branch cannot be renamed to nothing or to a sibling name', function () {
+	$res = form_validation_probe('tree_rename');
+
+	expect($res['out']['blank'])->toBe(array('id' => 'tbranch:11', 'result' => 'false', 'text' => 'Network'))
+		->and($res['out']['sibling'])->toBe(array('id' => 'tbranch:11', 'result' => 'false', 'text' => 'Network'))
+		->and($res['out']['cousin']['result'])->toBe('false')
+		->and($res['out']['self']['result'])->toBe('true')
+		->and($res['out']['fresh']['result'])->toBe('true')
+		->and(array_column(array_column($res['executes'], 1), 0))->toBe(array('Network', 'Routers'));
+});
+
+test('an automation SNMPv3 option checks the passphrase confirmations and lengths', function () {
+	$out = form_validation_probe('snmp_item')['out'];
+
+	foreach (array('auth_mismatch' => array(14, 'snmp_password'), 'auth_short' => array(32, 'snmp_password'),
+		'priv_mismatch' => array(13, 'snmp_priv_passphrase'), 'priv_short' => array('snmp_priv_length', 'snmp_priv_passphrase')) as $case => $expected) {
+		expect($out[$case]['saved'])->toBe(0, $case)
+			->and($out[$case]['messages'])->toBe(array($expected[0]), $case)
+			->and($out[$case]['errors'])->toBe(array($expected[1]), $case)
+			->and($out[$case]['header'])->toBe('Location: automation_snmp.php?header=false&action=item_edit&id=2&item_id=4', $case);
+	}
+
+	foreach (array('no_auth', 'v2', 'valid') as $case) {
+		expect($out[$case]['saved'])->toBe(1, $case);
+	}
+});
+
+test('color and color template names are stored as typed', function () {
+	expect(form_validation_probe('color:raw')['saves'][0]['save']['name'])->toBe('Gold <b>&"')
+		->and(form_validation_probe('color:template')['saves'][0]['save']['name'])->toBe('Warm <b>&"')
+		->and(form_validation_probe('color:blank')['saves'][0]['save']['name'])->toBe('');
+});
+
+test('the data collector and color template item pages carry their own headers', function () {
+	expect(form_validation_probe('headers')['out'])->toBe(array(
+		'poller_edit'     => 'Data Collector [edit: Main Poller]',
+		'poller_new'      => 'Data Collector [new]',
+		'color_item_edit' => 'Color Template Items [edit: Warm]',
+		'color_item_new'  => 'Color Template Items [new: Warm]',
+	));
+});
+
+test('the report item device template list offers None once', function () {
+	expect(form_validation_probe('report_dropdown')['out']['options'])->toBe(array('Any', 'None', 'Linux'));
+});
+
+test('a report with an unusable address, time or count is refused', function (string $case, string $field) {
+	$res = form_validation_probe('report_save:' . $case);
+
+	expect($res['saves'])->toBe(array())
+		->and($res['errors'])->toBe(array($field));
+})->with(array(
+	array('bad_to', 'email'),
+	array('bad_name_to', 'email'),
+	array('spaced_to', 'email'),
+	array('bad_from', 'from_email'),
+	array('two_from', 'from_email'),
+	array('bad_bcc', 'bcc'),
+	array('garbage_time', 'mailtime'),
+	array('blank_time', 'mailtime'),
+	array('count_zero', 'count'),
+));
+
+test('a report with mailable addresses saves', function () {
+	$res = form_validation_probe('report_save:valid');
+
+	expect($res['errors'])->toBe(array())
+		->and($res['saves'][0]['save']['email'])->toBe('ops@example.com, Bob <bob@example.com>, root');
+});
+
+test('a report item needs the graph, device or text its type shows', function (string $case, string $field) {
+	$res = form_validation_probe('report_item:' . $case);
+
+	expect($res['saves'])->toBe(array())
+		->and($res['errors'])->toBe(array($field));
+})->with(array(
+	array('graph_none', 'local_graph_id'),
+	array('host_none', 'host_id'),
+	array('host_any', 'host_id'),
+	array('text_blank', 'item_text'),
+));
+
+test('complete report items save', function (string $case) {
+	expect(form_validation_probe('report_item:' . $case)['saves'][0]['table'])->toBe('reports_items');
+})->with(array('graph_ok', 'host_ok', 'text_ok', 'tree_ok'));
+
+test('a tree rule needs a name', function () {
+	expect(form_validation_probe('tree_rule')['out'])->toBe(array('blank' => 0, 'named' => 1));
+});
+
+test('a new tree rule keeps its name as typed on the second step', function () {
+	expect(form_validation_probe('tree_rule_edit')['out']['name'])->toBe('Linux <b>&"Hosts"');
+});
+
+test('a discovery network needs a readable start time and real DNS servers', function () {
+	$out = form_validation_probe('network')['out'];
+
+	expect($out['garbage_start'])->toBe(array('saved' => 0, 'errors' => array('start_at')))
+		->and($out['bad_dns'])->toBe(array('saved' => 0, 'errors' => array('dns_servers')))
+		->and($out['bad_dns_list'])->toBe(array('saved' => 0, 'errors' => array('dns_servers')))
+		->and($out['no_dns']['saved'])->toBe(1)
+		->and($out['valid']['saved'])->toBe(1);
+});
+
+test('a site keeps its coordinates on the globe and its zoom within 0 to 23', function () {
+	$out = form_validation_probe('sites')['out'];
+
+	expect($out['latitude'])->toBe(array('saved' => 0, 'errors' => array('latitude')))
+		->and($out['longitude'])->toBe(array('saved' => 0, 'errors' => array('longitude')))
+		->and($out['zoom'])->toBe(array('saved' => 0, 'errors' => array('zoom')))
+		->and($out['edge']['saved'])->toBe(1)
+		->and($out['blank']['saved'])->toBe(1)
+		->and($out['valid']['saved'])->toBe(1);
+});
+
+test('an aggregate template that fails validation reports it once', function () {
+	$res = form_validation_probe('aggregate');
+
+	expect($res['messages'])->toBe(array(3))
+		->and($res['errors'])->toBe(array('name'));
+});
+
+test('device numbers outside their range are refused instead of clamped', function () {
+	$out = form_validation_probe('device')['out'];
+
+	foreach (array('snmp_port_high' => 'snmp_port', 'snmp_port_zero' => 'snmp_port', 'snmp_timeout_high' => 'snmp_timeout',
+		'snmp_timeout_zero' => 'snmp_timeout', 'ping_port_high' => 'ping_port', 'ping_retries_high' => 'ping_retries',
+		'ping_timeout_high' => 'ping_timeout') as $case => $field) {
+		expect($out[$case])->toBe(array('saved' => 0, 'errors' => array($field)), $case);
+	}
+
+	foreach (array('no_snmp_zero', 'ping_blank', 'edges', 'valid') as $case) {
+		expect($out[$case]['saved'])->toBe(1, $case);
+	}
+});
+
+test('the notification receiver form offers only what it saves', function () {
+	$fields = form_validation_probe('global_form')['out']['manager_fields'];
+
+	expect($fields)->toContain('snmp_port')
+		->and($fields)->not->toContain('snmp_context')
+		->and($fields)->not->toContain('snmp_timeout');
+});
+
+test('form fields allow no more characters than their columns hold', function () {
+	$lengths = form_validation_probe('global_form')['out']['lengths'];
+	$schema  = file_get_contents(dirname(__DIR__, 4) . '/cacti.sql');
+	$tables  = array(
+		'fields_data_input_edit'    => 'data_input',
+		'struct_data_source_item'   => 'data_template_rrd',
+		'struct_graph'              => 'graph_templates_graph',
+		'struct_graph_item'         => 'graph_templates_item',
+		'fields_host_template_edit' => 'host_template',
+		'fields_manager_edit'       => 'snmpagent_managers',
+		'struct_aggregate'          => 'aggregate_graphs',
+		'struct_aggregate_graph'    => 'aggregate_graphs',
+		'struct_aggregate_template' => 'aggregate_graph_templates',
+	);
+	$compared = 0;
+
+	foreach ($tables as $variable => $table) {
+		expect(preg_match('/CREATE TABLE `?' . $table . '`? \((.*?)\n\)/s', $schema, $match))->toBe(1, $table);
+		preg_match_all('/^\s*`?(\w+)`?\s+(?:var)?char\((\d+)\)/m', $match[1], $columns, PREG_SET_ORDER);
+		$sizes = array_column($columns, 2, 1);
+
+		foreach ($lengths[$variable] as $field => $max_length) {
+			$column = preg_replace('/^aggregate_/', '', $field);
+
+			if (isset($sizes[$column])) {
+				expect($max_length)->toBeLessThanOrEqual((int) $sizes[$column], "$variable.$field");
+				$compared++;
+			}
+		}
+	}
+
+	expect($compared)->toBeGreaterThan(25);
+});
+
+test('the TCP Ping Closed method shows the ping port on the device and network forms', function (string $file) {
+	$source = file_get_contents(dirname(__DIR__, 4) . '/' . $file);
+
+	expect(preg_match('/\tfunction setPing\(\) \{.*?\n\t\}\n/s', $source, $match))->toBe(1);
+
+	$script = 'var state = {"#availability_method": "3", "#ping_method": "5"}, shown = {};'
+		. 'function $(s) { return { hasClass: function () { return false; }, val: function () { return state[s]; },'
+		. ' show: function () { shown[s] = true; return this; }, hide: function () { shown[s] = false; return this; } }; }'
+		. $match[0] . 'setPing(); process.stdout.write(JSON.stringify(shown["#row_ping_port"]));';
+
+	$pipes   = array();
+	$process = proc_open(array(form_validation_node(), '-e', $script), array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes);
+	$output  = stream_get_contents($pipes[1]);
+
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+	proc_close($process);
+
+	expect($output)->toBe('true');
+})->with(array('host.php', 'automation_networks.php'))->skip(form_validation_node() === '', 'node is not installed');

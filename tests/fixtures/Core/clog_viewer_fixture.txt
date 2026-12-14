@@ -1,0 +1,6 @@
+2026-12-13 10:00:00 - AUTH LOGIN: User 'admin' authenticated
+2026-12-13 10:00:01 - SYSTEM STATS: Time:1.0 Method:cmd.php Processes:1
+2026-12-13 10:00:02 - CMDPHP ERROR: Device[1] did not respond (timeout)
+2026-12-13 10:00:03 - POLLER WARNING: Poller[1] is running slow
+2026-12-13 10:00:04 - DBCALL DEBUG SQL Cell: SELECT 1
+2026-12-13 10:00:05 - CMDPHP DEBUG: Device[1] checking availability

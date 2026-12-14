@@ -80,7 +80,12 @@ function aggregate_form_save() {
 	$success = aggregate_transaction(function () use (&$id) {
 		return aggregate_template_save($id);
 	});
-	raise_message($success ? 1 : 2);
+
+	/* field validation already raised its own message */
+	if ($success || !is_error_message()) {
+		raise_message($success ? 1 : 2);
+	}
+
 	header('Location: aggregate_templates.php?header=false&action=edit&id=' . ($success ? $id : get_nfilter_request_var('id')));
 }
 
@@ -318,10 +323,10 @@ function aggregate_form_actions() {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') { /* delete */
-				db_execute('DELETE FROM aggregate_graph_templates WHERE ' . array_to_sql_or($selected_items, 'id'));
-				db_execute('DELETE FROM aggregate_graph_templates_item WHERE ' . array_to_sql_or($selected_items, 'aggregate_template_id'));
-				db_execute('DELETE FROM aggregate_graph_templates_graph WHERE ' . array_to_sql_or($selected_items, 'aggregate_template_id'));
-				db_execute("UPDATE aggregate_graphs SET aggregate_template_id=0, template_propogation='' WHERE " . array_to_sql_or($selected_items, 'aggregate_template_id'));
+				db_execute_prepared('DELETE FROM aggregate_graph_templates WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('DELETE FROM aggregate_graph_templates_item WHERE aggregate_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('DELETE FROM aggregate_graph_templates_graph WHERE aggregate_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared("UPDATE aggregate_graphs SET aggregate_template_id=0, template_propogation='' WHERE aggregate_template_id IN (" . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 			}
 		} else {
 		}
@@ -577,11 +582,11 @@ function aggregate_template_edit() {
 	function changeTotalsType() {
 		if ($('#total_type').val() == <?php print AGGREGATE_TOTAL_TYPE_SIMILAR;?>) {
 			if ($('#total_prefix').val() == '' && $('#id').val() == 0) {
-				$('#total_prefix').attr('value', '<?php print __('Total');?>');
+				$('#total_prefix').attr('value', <?php print json_encode(__('Total'));?>);
 			}
 		} else if ($('#total_type').val() == <?php print AGGREGATE_TOTAL_TYPE_ALL;?>) {
 			if ($('#total_prefix').val() == '' && $('#id').val() == 0) {
-				$('#total_prefix').attr('value', '<?php print __('All Items');?>');
+				$('#total_prefix').attr('value', <?php print json_encode(__('All Items'));?>);
 			}
 		}
 	}
@@ -795,7 +800,7 @@ function aggregate_template() {
 		strURL  = 'aggregate_templates.php';
 		strURL += '?rows=' + $('#rows').val();
 		strURL += '&has_graphs=' + $('#has_graphs').is(':checked');
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}

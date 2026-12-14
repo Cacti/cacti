@@ -86,7 +86,7 @@ if ($execute) {
 $damaged_template_ids = db_fetch_assoc("SELECT DISTINCT data_template_id FROM data_template_rrd WHERE hash='' AND local_data_id=0");
 if (cacti_sizeof($damaged_template_ids)) {
 	foreach($damaged_template_ids as $id) {
-		$template_name = db_fetch_cell('SELECT name FROM data_template WHERE id=' . $id['data_template_id']);
+		$template_name = db_fetch_cell_prepared('SELECT name FROM data_template WHERE id = ?', array($id['data_template_id']));
 		print "NOTE: Data Template '$template_name' is Damaged and can be repaired\n";
 	}
 
@@ -96,7 +96,7 @@ if (cacti_sizeof($damaged_template_ids)) {
 		if ($execute) {
 			foreach($damaged_templates as $template) {
 				$hash = get_hash_data_template($template['local_data_template_rrd_id'], 'data_template_item');
-				db_execute("UPDATE data_template_rrd SET hash='$hash' WHERE id=" . $template['id']);
+				db_execute_prepared('UPDATE data_template_rrd SET hash = ? WHERE id = ?', array($hash, $template['id']));
 			}
 		}
 	}
@@ -117,7 +117,7 @@ if ($execute) {
 $damaged_template_ids = db_fetch_assoc("SELECT DISTINCT graph_template_id FROM graph_template_input WHERE hash=''");
 if (cacti_sizeof($damaged_template_ids)) {
 	foreach($damaged_template_ids as $id) {
-		$template_name = db_fetch_cell('SELECT name FROM graph_templates WHERE id=' . $id['graph_template_id']);
+		$template_name = db_fetch_cell_prepared('SELECT name FROM graph_templates WHERE id = ?', array($id['graph_template_id']));
 		print "NOTE: Graph Template '$template_name' is Damaged and can be repaired\n";
 	}
 
@@ -127,7 +127,7 @@ if (cacti_sizeof($damaged_template_ids)) {
 		if ($execute) {
 			foreach($damaged_templates as $template) {
 				$hash = get_hash_graph_template(0, 'graph_template_input');
-				db_execute("UPDATE graph_template_input SET hash='$hash' WHERE id=" . $template['id']);
+				db_execute_prepared('UPDATE graph_template_input SET hash = ? WHERE id = ?', array($hash, $template['id']));
 			}
 		}
 	}

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Cacti 1.2.32\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-11-04 11:45-0800\n"
+"POT-Creation-Date: 2026-11-23 18:35-0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -219,8 +219,12 @@ msgstr ""
 msgid "New Aggregate"
 msgstr ""
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr ""
+
+#: host.php
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr ""
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -288,7 +292,8 @@ msgstr ""
 msgid "Aggregate Graph does not Exist"
 msgstr ""
 
-#: aggregate_graphs.php lib/html.php lib/html_reports.php utilities.php
+#: aggregate_graphs.php graph.php lib/html.php lib/html_reports.php
+#: utilities.php
 msgid "Details"
 msgstr ""
 
@@ -757,7 +762,7 @@ msgstr ""
 msgid "You do not have access to any area of Cacti.  Contact your administrator."
 msgstr ""
 
-#: auth_login.php
+#: auth_login.php include/auth.php
 msgid "Access Denied! User account locked."
 msgstr ""
 
@@ -1076,6 +1081,10 @@ msgstr ""
 
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
+msgstr ""
+
+#: automation_graph_rules.php
+msgid "Invalid or restricted field specified in Graph automation"
 msgstr ""
 
 #: automation_graph_rules.php
@@ -1463,7 +1472,7 @@ msgid "Notification Enabled"
 msgstr ""
 
 #: automation_networks.php
-msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account.."
+msgid "If checked, when the Automation Network is scanned, a report will be sent to the Notification Email account."
 msgstr ""
 
 #: automation_networks.php
@@ -2542,7 +2551,7 @@ msgstr[1] ""
 msgid "Color Template Items [new]"
 msgstr ""
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr ""
@@ -2595,7 +2604,7 @@ msgid "Click 'Continue' to delete the following Color Template Color."
 msgstr ""
 
 #: color_templates_items.php
-msgid "Color Name:"
+msgid "Color Template Name:"
 msgstr ""
 
 #: color_templates_items.php
@@ -2608,12 +2617,7 @@ msgstr ""
 
 #: color_templates_items.php
 #, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr ""
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
+msgid "Color Template Items [new: %s]"
 msgstr ""
 
 #: data_debug.php
@@ -2953,8 +2957,21 @@ msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr ""
 
 #: data_input.php
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr ""
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, php-format
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr ""
+
+#: data_input.php
 msgid "Click 'Continue' to delete the following Data Input Method"
-msgid_plural "Click 'Continue' to delete the following Data Input Method"
+msgid_plural "Click 'Continue' to delete the following Data Input Methods"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -3136,6 +3153,10 @@ msgstr ""
 
 #: data_input.php
 msgid "No Data Input Methods Found"
+msgstr ""
+
+#: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
 msgstr ""
 
 #: data_queries.php
@@ -3327,6 +3348,10 @@ msgid "No Data Queries Found"
 msgstr ""
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr ""
 
@@ -3382,6 +3407,10 @@ msgstr ""
 #: data_source_profiles.php
 #, php-format
 msgid "RRA [edit: %s %s]"
+msgstr ""
+
+#: data_source_profiles.php
+msgid "RRA [new]"
 msgstr ""
 
 #: data_source_profiles.php
@@ -3863,6 +3892,11 @@ msgstr ""
 
 #: data_templates.php
 #, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
+
+#: data_templates.php
+#, php-format
 msgid "Field \"%s\" is missing an Output Field"
 msgstr ""
 
@@ -3933,7 +3967,7 @@ msgid "Data Source Item [%s]"
 msgstr ""
 
 #: data_templates.php
-msgid "This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations."
+msgid "This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations."
 msgstr ""
 
 #: data_templates.php
@@ -4100,8 +4134,8 @@ msgstr[1] ""
 msgid "2 Years (%s Average)"
 msgstr ""
 
-#: graph.php
-msgid "Graph Details, Zooming and Debugging Utilities"
+#: graph.php include/global_settings.php lib/html.php
+msgid "Graph Actions"
 msgstr ""
 
 #: graph.php lib/html.php
@@ -4112,8 +4146,8 @@ msgstr ""
 msgid "Edit Graph Template"
 msgstr ""
 
-#: graph.php
-msgid "Click to view just this Graph in Real-time"
+#: graph.php lib/html.php
+msgid "Realtime"
 msgstr ""
 
 #: graph.php lib/html.php
@@ -4537,7 +4571,7 @@ msgstr ""
 msgid "Change Graph Template"
 msgstr ""
 
-#: graphs.php
+#: graphs.php aggregate_graphs.php
 msgid "Create Aggregate Graph"
 msgstr ""
 
@@ -4939,7 +4973,7 @@ msgstr ""
 
 #: help.php
 #, php-format
-msgid "The Document page '%s' count not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
+msgid "The Document page '%s' could not be reached.  The Cacti Documentation site is not reachable.  The http error was '%s'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally."
 msgstr ""
 
 #: help.php
@@ -4957,7 +4991,7 @@ msgstr ""
 
 #: help.php
 #, php-format
-msgid "The Document page '%s' count not be reached locally."
+msgid "The Document page '%s' could not be reached locally."
 msgstr ""
 
 #: host.php
@@ -5502,8 +5536,24 @@ msgstr ""
 msgid "If you feel that this is an error. Please contact your Cacti Administrator."
 msgstr ""
 
-#: include/auth.php lib/functions.php permission_denied.php
+#: graph.php include/auth.php lib/functions.php permission_denied.php
 msgid "You are not permitted to access this section of Cacti."
+msgstr ""
+
+#: include/auth.php
+msgid "Plugin Disabled"
+msgstr ""
+
+#: include/auth.php
+msgid "This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "FATAL: This plugin is currently disabled."
+msgstr ""
+
+#: include/auth.php
+msgid "If you feel that this is an error, please contact your Cacti Administrator."
 msgstr ""
 
 #: include/auth.php
@@ -5669,6 +5719,10 @@ msgstr ""
 
 #: include/global_arrays.php
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgstr ""
+
+#: automation_snmp.php
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
 msgstr ""
 
 #: include/global_arrays.php
@@ -6182,6 +6236,7 @@ msgstr ""
 msgid "Web Basic Authentication"
 msgstr ""
 
+#: lib/auth.php
 #: include/global_arrays.php
 msgid "LDAP Authentication"
 msgstr ""
@@ -6360,6 +6415,15 @@ msgstr ""
 
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
+msgstr ""
+
+#: pollers.php
+#, php-format
+msgid "Data Collector [edit: %s]"
+msgstr ""
+
+#: pollers.php
+msgid "Data Collector [new]"
 msgstr ""
 
 #: include/global_arrays.php
@@ -7709,7 +7773,7 @@ msgstr ""
 
 #: include/global_form.php
 #, php-format
-msgid "%d Repitition"
+msgid "%d Repetition"
 msgstr ""
 
 #: include/global_form.php
@@ -8202,7 +8266,7 @@ msgid "Right Axis Format (--right-axis-format &lt;format&gt;)"
 msgstr ""
 
 #: include/global_form.php
-#, php-format
+#, no-php-format
 msgid "By default, the format of the axis labels gets determined automatically.  If you want to do this yourself, use this option with the same %lf arguments you know from the PRINT and GPRINT commands."
 msgstr ""
 
@@ -9383,7 +9447,7 @@ msgid "Graph Permission Method"
 msgstr ""
 
 #: include/global_settings.php
-msgid "There are four methods for determining a User's Graph Permissions.  The first is 'Permissive'.  Under the 'Permissive' setting, a User only needs access to either the Graph, Device or Graph Template to gain access to the Graphs that apply to them.  Under 'Restrictive', the User must have access to the Graph, the Device, and the Graph Template to gain access to the Graph.  These first two methods have scalability problems for very large installs.  So, two additional options are available.  They are 'Device Based', which means if you have access to the Device, you get access to it's Graphs.  And lastly 'Graph Template Based', which means if you have access to the 'Graph Template' you get access to all Device Graphs of that Template."
+msgid "There are four methods for determining a User's Graph Permissions.  The first is 'Permissive'.  Under the 'Permissive' setting, a User only needs access to either the Graph, Device or Graph Template to gain access to the Graphs that apply to them.  Under 'Restrictive', the User must have access to the Graph itself, or to both the Device and the Graph Template, to gain access to the Graph.  These first two methods have scalability problems for very large installs.  So, two additional options are available.  They are 'Device Based', which means if you have access to the Device, you get access to it's Graphs.  And lastly 'Graph Template Based', which means if you have access to the 'Graph Template' you get access to all Device Graphs of that Template."
 msgstr ""
 
 #: include/global_settings.php
@@ -9777,7 +9841,7 @@ msgid "Ping Type"
 msgstr ""
 
 #: include/global_settings.php
-msgid "Default Ping type for all new Devices.</i>"
+msgid "Default Ping type for all new Devices."
 msgstr ""
 
 #: include/global_settings.php
@@ -9981,7 +10045,7 @@ msgid "Exclusion Regex"
 msgstr ""
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr ""
 
 #: include/global_settings.php
@@ -10540,6 +10604,22 @@ msgid "When using basic authentication, if the basic account needs to be transla
 msgstr ""
 
 #: include/global_settings.php
+msgid "Enable Basic Authentication Logout"
+msgstr ""
+
+#: include/global_settings.php
+msgid "When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Single Logout (SLO) URL"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The absolute http or https URL of your identity provider's Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Local Account Complexity Requirements"
 msgstr ""
 
@@ -10737,8 +10817,8 @@ msgstr ""
 msgid "Mode"
 msgstr ""
 
-#: include/global_settings.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
+#: include/global_settings.php user_domains.php
+msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user's Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user's Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>"
 msgstr ""
 
 #: include/global_settings.php user_domains.php
@@ -10806,7 +10886,7 @@ msgid "Search Filter"
 msgstr ""
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr ""
 
 #: include/global_settings.php user_domains.php
@@ -11514,6 +11594,18 @@ msgid "When SpikeKill kills spikes in graphs, it makes a backup of the RRDfile. 
 msgstr ""
 
 #: include/global_settings.php
+msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Collapsed Menu"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Always-visible Icons"
+msgstr ""
+
+#: include/global_settings.php
 msgid "Default View Mode"
 msgstr ""
 
@@ -11860,6 +11952,10 @@ msgid "New Poller"
 msgstr ""
 
 #: install/install.php
+msgid "Unable to initialize installer settings. Check the database and retry."
+msgstr ""
+
+#: install/install.php
 msgid "Cacti Install Help"
 msgstr ""
 
@@ -11980,7 +12076,7 @@ msgid "Objects"
 msgstr ""
 
 #: lib/api_automation.php
-msgid "A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
+msgid "Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule."
 msgstr ""
 
 #: lib/api_automation.php
@@ -12235,16 +12331,6 @@ msgstr ""
 #: lib/auth.php
 #, php-format
 msgid "%s authenticated by Web Server, but both Template and Guest Users are not defined in Cacti."
-msgstr ""
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Search Error: %s"
-msgstr ""
-
-#: lib/auth.php
-#, php-format
-msgid "Access Denied!  LDAP Error: %s"
 msgstr ""
 
 #: lib/auth.php
@@ -12685,6 +12771,10 @@ msgid "Executing SNMP walk for list of indexes @ '%s' Index Count: %s"
 msgstr ""
 
 #: lib/data_query.php
+msgid "No SNMP data returned, the agent reports an empty index table.  Nothing to index."
+msgstr ""
+
+#: lib/data_query.php
 msgid "No SNMP data returned"
 msgstr ""
 
@@ -12964,7 +13054,7 @@ msgstr ""
 msgid "Edit Profile"
 msgstr ""
 
-#: lib/functions.php lib/html.php
+#: lib/functions.php lib/html.php logout.php
 msgid "Logout"
 msgstr ""
 
@@ -13119,23 +13209,11 @@ msgid "Data Query:"
 msgstr ""
 
 #: lib/html.php
-msgid "Graph Actions"
-msgstr ""
-
-#: lib/html.php
 msgid "Time View"
 msgstr ""
 
 #: lib/html.php
 msgid "Edit Device"
-msgstr ""
-
-#: lib/html.php
-msgid "Realtime"
-msgstr ""
-
-#: lib/html.php
-msgid "Stop Realtime"
 msgstr ""
 
 #: lib/html.php
@@ -13252,6 +13330,10 @@ msgstr ""
 
 #: lib/html.php
 msgid "SpikeKill Results"
+msgstr ""
+
+#: lib/html.php
+msgid "Stop Realtime"
 msgstr ""
 
 #: lib/html.php
@@ -13542,12 +13624,28 @@ msgstr ""
 msgid "3rd Mouse Button"
 msgstr ""
 
+#: lib/html.php
+msgid "Better"
+msgstr ""
+
+#: lib/html.php
+msgid "Worse"
+msgstr ""
+
 #: lib/html_filter.php
 msgid "Apply filter to table"
 msgstr ""
 
 #: lib/html_filter.php
 msgid "Reset filter to default values"
+msgstr ""
+
+#: lib/html_form.php
+msgid "A value is stored. Leave the field blank to keep it."
+msgstr ""
+
+#: lib/html_form.php
+msgid "Clear the stored value"
 msgstr ""
 
 #: lib/html_form.php
@@ -14158,6 +14256,18 @@ msgid "Report Title"
 msgstr ""
 
 #: lib/html_reports.php
+msgid "Report Type"
+msgstr ""
+
+#: lib/html_reports.php
+msgid "ReportIt"
+msgstr ""
+
+#: lib/html_reports.php
+msgid "Hourly"
+msgstr ""
+
+#: lib/html_reports.php
 msgid "Report Disabled - No Owner"
 msgstr ""
 
@@ -14288,6 +14398,10 @@ msgid "path traversal rejected"
 msgstr ""
 
 #: lib/import.php
+msgid "kept existing"
+msgstr ""
+
+#: lib/import.php
 msgid "written"
 msgstr ""
 
@@ -14375,6 +14489,24 @@ msgstr ""
 
 #: lib/import.php
 msgid "Unmet Dependency:"
+msgstr ""
+
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+msgid "No file was uploaded."
+msgstr ""
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+msgid "The file is empty."
 msgstr ""
 
 #: lib/installer.php
@@ -15895,6 +16027,11 @@ msgstr ""
 
 #: lib/rrd.php
 #, php-format
+msgid "ERROR: Could not restore RRDfile %s"
+msgstr ""
+
+#: lib/rrd.php
+#, php-format
 msgid "ERROR: RRDfile %s not writeable"
 msgstr ""
 
@@ -16051,7 +16188,8 @@ msgid "Standard Devs: %s"
 msgstr ""
 
 #: lib/spikekill.php
-msgid "Variance %%%:    %s %%%"
+#, php-format
+msgid "Variance %%:    %s %%"
 msgstr ""
 
 #: lib/spikekill.php
@@ -16066,6 +16204,10 @@ msgstr ""
 
 #: lib/spikekill.php
 msgid "Window Range:  All"
+msgstr ""
+
+#: lib/spikekill.php
+msgid "FATAL: Unable to generate a random temporary file name.  Check the system entropy source!"
 msgstr ""
 
 #: lib/spikekill.php
@@ -16314,6 +16456,7 @@ msgid "Total memory InnoDB uses to cache table and index data."
 msgstr ""
 
 #: lib/utility.php
+#, no-php-format
 msgid "Bytes; commonly 25%-80% of total system memory."
 msgstr ""
 
@@ -16726,7 +16869,7 @@ msgid "Sort for Ordering"
 msgstr ""
 
 #: links.php
-msgid "No Pages Found"
+msgid "No External Links Found"
 msgstr ""
 
 #: links.php
@@ -16786,7 +16929,7 @@ msgid "Web URL Location"
 msgstr ""
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr ""
 
 #: links.php
@@ -16833,6 +16976,18 @@ msgstr ""
 #: logout.php
 #, php-format
 msgid "Please close your browser or %sLogin Again%s"
+msgstr ""
+
+#: logout.php
+msgid "You have been logged out of Cacti."
+msgstr ""
+
+#: logout.php
+msgid "Logout of Cacti and your identity provider?"
+msgstr ""
+
+#: logout.php
+msgid "Please close your browser window to complete the logout."
 msgstr ""
 
 #: logout.php utilities.php
@@ -17072,7 +17227,7 @@ msgid "Template Type"
 msgstr ""
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr ""
 
 #: package_import.php templates_import.php
@@ -17101,6 +17256,27 @@ msgstr ""
 
 #: package_import.php
 msgid "Package Import"
+msgstr ""
+
+#: package_import.php
+msgid "The Package file could not be read"
+msgstr ""
+
+#: package_import.php
+msgid "See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php
+#, php-format
+msgid "The Package \"%s\" validation failed"
+msgstr ""
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+msgid "The file could not be previewed.  See the cacti.log for more information."
 msgstr ""
 
 #: plugins.php
@@ -17591,12 +17767,12 @@ msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr ""
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr ""
 
@@ -17606,6 +17782,10 @@ msgstr ""
 
 #: pollers.php
 msgid "Test Database Connection"
+msgstr ""
+
+#: pollers.php
+msgid "Enter the database password to test a changed connection"
 msgstr ""
 
 #: pollers.php
@@ -17874,7 +18054,7 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr ""
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr ""
 
 #: settings.php
@@ -18077,6 +18257,23 @@ msgstr[1] ""
 msgid "Site not found."
 msgstr ""
 
+#: tree.php
+msgid "Tree not found."
+msgstr ""
+
+#: automation_tree_rules.php
+msgid "Tree Rule not found."
+msgstr ""
+
+#: graphs.php
+msgid "An Aggregate Graph requires a Graph Title."
+msgstr ""
+
+#: graphs.php
+#, php-format
+msgid "No Graphs were changed because the Graph Template does not use the Data Sources of %s."
+msgstr ""
+
 #: sites.php tree.php
 msgid "Site Name"
 msgstr ""
@@ -18131,10 +18328,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr ""
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr ""
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr ""
 
@@ -18169,6 +18362,16 @@ msgstr ""
 #: templates_export.php
 #, php-format
 msgid "Available Templates [%s]"
+msgstr ""
+
+#: templates_export.php
+#, php-format
+msgid "The selected %s does not exist."
+msgstr ""
+
+#: templates_export.php
+#, php-format
+msgid "%s to Export"
 msgstr ""
 
 #: templates_import.php
@@ -18237,6 +18440,10 @@ msgstr ""
 
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
+msgstr ""
+
+#: templates_import.php
+msgid "The Template XML file could not be read"
 msgstr ""
 
 #: tree.php
@@ -18886,16 +19093,18 @@ msgstr[1] ""
 
 #: user_domains.php
 msgid "Click 'Continue' to enable the following User Domain."
-msgstr ""
+msgid_plural "Click 'Continue' to enable the following User Domains."
+msgstr[0] ""
+msgstr[1] ""
 
 #: user_domains.php
-msgid "Enabled User Domain"
+msgid "Enable User Domain"
 msgid_plural "Enable User Domains"
 msgstr[0] ""
 msgstr[1] ""
 
 #: user_domains.php
-msgid "Click 'Continue' to make the following the following User Domain the default one."
+msgid "Click 'Continue' to make the following User Domain the default one."
 msgstr ""
 
 #: user_domains.php
@@ -18945,10 +19154,6 @@ msgstr ""
 
 #: user_domains.php
 msgid "Encryption that the server supports. TLS is only supported by Protocol Version 3."
-msgstr ""
-
-#: user_domains.php
-msgid "Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user's password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user's single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password."
 msgstr ""
 
 #: user_domains.php
@@ -19366,6 +19571,7 @@ msgid "Max Total Memory Possible"
 msgstr ""
 
 #: utilities.php
+#, no-php-format
 msgid "Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method."
 msgstr ""
 
@@ -20109,18 +20315,44 @@ msgstr ""
 msgid "No VDEFs"
 msgstr ""
 
-#: include/global_settings.php
-msgid "Show graph actions in a collapsed menu or as always-visible icons beside each graph."
+#: lib/auth.php
+#, php-format
+msgid "Domain %s"
 msgstr ""
 
-#: include/global_settings.php
-msgid "Collapsed Menu"
+#: lib/auth.php
+msgid "Cacti LDAP Search Account Error"
 msgstr ""
 
-#: include/global_settings.php
-msgid "Always-visible Icons"
+#: lib/auth.php
+#, php-format
+msgid "The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s"
 msgstr ""
 
-#: install/install.php
-msgid "Unable to initialize installer settings. Check the database and retry."
+#: lib/auth.php
+msgid "Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support."
+msgstr ""
+
+#: data_sources.php:1672 data_sources.php:1900
+msgid "Data Type"
+msgstr ""
+
+#: data_sources.php:1903
+msgid "The Data Input Method type used to collect data for this Data Source."
+msgstr ""
+
+#: user_group_admin.php
+msgid "Group name already in use."
+msgstr ""
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
 msgstr ""

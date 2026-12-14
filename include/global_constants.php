@@ -48,6 +48,8 @@ define('RRDTOOL_OUTPUT_GRAPH_DATA', 3);
 define('RRDTOOL_OUTPUT_BOOLEAN', 4);
 define('RRDTOOL_OUTPUT_RETURN_STDERR', 5);
 
+define('REMOTE_AGENT_MAX_RESPONSE_BYTES', 64 * 1024 * 1024);
+
 define('RRD_FONT_RENDER_NORMAL',  'normal');
 define('RRD_FONT_RENDER_LIGHT',   'light');
 define('RRD_FONT_RENDER_MONO',    'mono');
@@ -83,6 +85,8 @@ define('DATA_INPUT_TYPE_SNMP_QUERY', 3);
 define('DATA_INPUT_TYPE_SCRIPT_QUERY', 4);
 define('DATA_INPUT_TYPE_PHP_SCRIPT_SERVER', 5);
 define('DATA_INPUT_TYPE_QUERY_SCRIPT_SERVER', 6);
+define('DATA_INPUT_TYPE_STREAM', 7);
+define('DATA_INPUT_TYPE_STREAM_QUERY', 8);
 
 define('GRAPH_ITEM_TYPE_COMMENT',            1);
 define('GRAPH_ITEM_TYPE_HRULE',              2);
@@ -149,6 +153,17 @@ define('AVAIL_PING', 3);
 define('AVAIL_SNMP_OR_PING', 4);
 define('AVAIL_SNMP_GET_SYSDESC', 5);
 define('AVAIL_SNMP_GET_NEXT', 6);
+define('AVAIL_STREAM', 7);
+
+/* host.stream_availability: how a Device's Stream data combines with its own availability check */
+define('STREAM_AVAIL_NONE', 0);
+define('STREAM_AVAIL_AND', 1);
+define('STREAM_AVAIL_OR', 2);
+
+/* host.stream_state: whether Stream data arrives, which the Stream plugin records each polling cycle */
+define('STREAM_STATE_UNKNOWN', 0);
+define('STREAM_STATE_RECEIVING', 1);
+define('STREAM_STATE_SILENT', 2);
 
 define('PING_ICMP', 1);
 define('PING_UDP', 2);

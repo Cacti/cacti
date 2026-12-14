@@ -672,9 +672,10 @@ function report_audit_results($output = true) {
 									}
 								}
 
-								/* work around MariaDB compatibility issue */
-								$c[$col]     = ! $c[$col] ?: str_replace('current_timestamp()', 'CURRENT_TIMESTAMP', $c[$col]);
-								$dbc[$dbcol] = ! $dbc[$dbcol] ?: str_replace('current_timestamp()', 'CURRENT_TIMESTAMP', $dbc[$dbcol]);
+								/* work around MariaDB compatibility issue, without collapsing
+								 * an empty, '0' or '1' value into '1' */
+								$c[$col]     = str_replace('current_timestamp()', 'CURRENT_TIMESTAMP', (string) $c[$col]);
+								$dbc[$dbcol] = str_replace('current_timestamp()', 'CURRENT_TIMESTAMP', (string) $dbc[$dbcol]);
 
 								/* work around MySQL 8.x simplified int columns */
 								if (strpos($dbc[$dbcol], 'int(') !== false) {

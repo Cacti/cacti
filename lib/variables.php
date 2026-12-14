@@ -509,8 +509,8 @@ function substitute_snmp_query_data($string, $host_id, $snmp_query_id, $snmp_ind
 					$data['field_value'] = '';
 				}
 
-				if ($max_chars > 0) {
-					$data['field_value'] = substr($data['field_value'], 0, $max_chars);
+				if ((int) $max_chars > 0) {
+					$data['field_value'] = substr($data['field_value'], 0, (int) $max_chars);
 				}
 
 				$string = stri_replace('|query_' . $data['field_name'] . '|', $data['field_value'], $string);
@@ -546,9 +546,10 @@ function substitute_data_input_data($string, $graph, $local_data_id, $max_chars 
 				WHERE local_graph_id = ?', array($graph['local_graph_id'])), 'local_data_id', 'local_data_id');
 
 			if (cacti_sizeof($local_data_ids)) {
-				$data_template_data_id = db_fetch_cell('SELECT ' . SQL_NO_CACHE . ' id
+				$data_template_data_id = db_fetch_cell_prepared('SELECT ' . SQL_NO_CACHE . ' id
 					FROM data_template_data
-					WHERE local_data_id IN (' . implode(',', $local_data_ids) . ')');
+					WHERE local_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($local_data_ids), '?')) . ')',
+					array_values($local_data_ids));
 			} else {
 				$data_template_data_id = 0;
 			}

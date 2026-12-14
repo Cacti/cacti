@@ -44,6 +44,9 @@ function extractFunction(name) {
 function loadApplySkin(nonce) {
 	const ajaxSetups = [];
 	const calls = [];
+	const window = {};
+	const resize = { bound: 0, triggered: 0 };
+	let target = null;
 	let chain;
 
 	chain = new Proxy({}, {
@@ -53,6 +56,14 @@ function loadApplySkin(nonce) {
 			}
 
 			return (...args) => {
+				if (target === window && args[0] === 'resize') {
+					if (property === 'on') {
+						resize.bound++;
+					} else if (property === 'trigger') {
+						resize.triggered++;
+					}
+				}
+
 				if (property === 'attr' && args[0] === 'pathname') {
 					return '/cacti/index.php';
 				}
@@ -66,7 +77,11 @@ function loadApplySkin(nonce) {
 		},
 	});
 
-	const jquery = () => chain;
+	const jquery = (selector) => {
+		target = selector;
+
+		return chain;
+	};
 	jquery.ajaxSetup = (options) => ajaxSetups.push(options);
 	jquery.Deferred = () => ({ resolve: () => undefined });
 	// applySkin feature-detects select2's AMD loader via $.fn.select2; real
@@ -76,6 +91,7 @@ function loadApplySkin(nonce) {
 
 	const context = {
 		$: jquery,
+		window,
 		CsrfMagic: { end: () => calls.push('csrf') },
 		DOMPurify: { sanitize: (value) => value },
 		basename: (value) => path.posix.basename(value),
@@ -90,7 +106,7 @@ function loadApplySkin(nonce) {
 		'setGraphTabs', 'setupSortable', 'setupBreadcrumbs', 'applyTableSizing',
 		'setupPageTimeout', 'setupSpecialKeys', 'setupCollapsible', 'ajaxAnchors',
 		'applySelectorVisibilityAndActions', 'handleTableNav', 'makeFiltersResponsive',
-		'setupResponsiveMenuAndTabs', 'setupButtonStyle', 'keepWindowSize',
+		'setupResponsiveMenuAndTabs', 'setupButtonStyle',
 		'displayMessages', 'renderLanguages', 'setupSelectmenuScrollClose',
 	]) {
 		context[name] = () => calls.push(name);
@@ -101,9 +117,9 @@ function loadApplySkin(nonce) {
 	}
 
 	vm.createContext(context);
-	vm.runInContext(extractFunction('labelVisibleGraphActions') + '\n' + extractFunction('applySkin'), context, { filename: 'include/layout.js' });
+	vm.runInContext(['keepWindowSize', 'labelVisibleGraphActions', 'applySkin'].map(extractFunction).join('\n'), context, { filename: 'include/layout.js' });
 
-	return { ajaxSetups, calls, context };
+	return { ajaxSetups, calls, context, resize };
 }
 
 test('applySkin completes when cactiNonce is absent', () => {
@@ -123,4 +139,24 @@ test('applySkin forwards a defined callback nonce to jQuery', () => {
 	assert.equal(ajaxSetups.length, 1);
 	assert.equal(ajaxSetups[0].nonce, 'nonce-value');
 	assert.ok(calls.includes('renderLanguages'));
+});
+
+// applySkin() runs on every ajax page load.  It must bind keepWindowSize()'s
+// window resize handler once, and only re-run the resize on later loads.
+test('applySkin binds the window resize handler on the first page load', () => {
+	const { context, resize } = loadApplySkin();
+
+	context.applySkin();
+
+	assert.deepEqual(resize, { bound: 1, triggered: 1 });
+});
+
+test('later ajax page loads re-run the resize without binding another handler', () => {
+	const { context, resize } = loadApplySkin();
+
+	for (let load = 0; load < 4; load++) {
+		context.applySkin();
+	}
+
+	assert.deepEqual(resize, { bound: 1, triggered: 4 });
 });

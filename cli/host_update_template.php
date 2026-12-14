@@ -56,7 +56,7 @@ if (cacti_sizeof($parms) == 0) {
 
 $debug    = false;
 $template = '';
-$hostid   = '';
+$host_id  = '';
 
 if (cacti_sizeof($parms)) {
 	foreach($parms as $parameter) {
@@ -174,6 +174,8 @@ if ($exists > 0) {
 				}
 			}
 		}
+	} else {
+		print "NOTE: No Devices using Host Template ($template) matched --host-id=$host_id, nothing was updated\n";
 	}
 } else {
 	print "ERROR: The selected Host Template does not exist, try --list-host-templates\n\n";

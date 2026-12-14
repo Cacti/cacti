@@ -123,19 +123,28 @@ function package_import_write_session_file() {
 function form_save() {
 	global $config, $preview_only;
 
+	/* the import can use the Package kept in the session, so it must come from the form */
+	csrf_require_post();
+
 	validate_request_vars();
 
 	if (isset_request_var('save_component_import')) {
 		$session_tmpfile = false;
+		$upload          = $_FILES['import_file'] ?? array();
+		$upload_error    = import_upload_error($upload);
 
-		if (isset($_FILES['import_file']['tmp_name']) &&
-			($_FILES['import_file']['tmp_name'] != 'none') &&
-			($_FILES['import_file']['tmp_name'] != '')) {
+		if (get_nfilter_request_var('preview_only') == 'on') {
+			$preview_only = true;
+		} else {
+			$preview_only = false;
+		}
+
+		if ($upload_error == '') {
 			/* file upload */
-			$xmlfile = $_FILES['import_file']['tmp_name'];
+			$xmlfile = $upload['tmp_name'];
 
 			$_SESSION['sess_import_package'] = file_get_contents($xmlfile);
-		} elseif (isset($_SESSION['sess_import_package'])) {
+		} elseif (($upload['error'] ?? UPLOAD_ERR_NO_FILE) == UPLOAD_ERR_NO_FILE && isset($_SESSION['sess_import_package'])) {
 			$xmlfile = package_import_write_session_file();
 
 			if ($xmlfile === false) {
@@ -147,14 +156,29 @@ function form_save() {
 			}
 
 			$session_tmpfile = true;
+		} elseif ($preview_only) {
+			/* the preview is loaded into the page, so a redirect would nest the whole page in it */
+			raise_message_javascript(__('Error in Package'), __('The Package file could not be read'), html_escape($upload_error));
+
+			return;
 		} else {
-			header('Location: package_import.php');
-			exit;
+			raise_message('import_fail', $upload_error, MESSAGE_LEVEL_ERROR);
+			cacti_redirect('package_import.php');
+
+			return;
 		}
 
 		if (!package_validate_signature($xmlfile)) {
 			if ($session_tmpfile) {
 				@unlink($xmlfile);
+			}
+
+			unset($_SESSION['sess_import_package']);
+
+			if ($preview_only) {
+				raise_message_javascript(__('Error in Package'), __('The package signature could not be verified against a trusted author.'), __('See the cacti.log for more information.'));
+
+				return;
 			}
 
 			raise_message('verify_warning', __('The package signature could not be verified against a trusted author.'), MESSAGE_LEVEL_ERROR);
@@ -168,12 +192,6 @@ function form_save() {
 		} else {
 			$import_as_new = false;
 			$profile_id = get_request_var('data_source_profile');
-		}
-
-		if (get_nfilter_request_var('preview_only') == 'on') {
-			$preview_only = true;
-		} else {
-			$preview_only = false;
 		}
 
 		if (isset_request_var('remove_orphans') && get_nfilter_request_var('remove_orphans') == 'on') {
@@ -247,6 +265,16 @@ function form_save() {
 		$data = import_package($xmlfile, $profile_id, $remove_orphans, $replace_svalues, $preview_only, false, false, $hashes, $files, $class);
 
 		if ($preview_only) {
+			if ($data === false) {
+				unlink($xmlfile);
+
+				unset($_SESSION['sess_import_package']);
+
+				raise_message_javascript(__('Error in Package'), __('The Package "%s" validation failed', html_escape($package_name)), __('The Package is damaged or has been tampered with.  See the cacti.log for more information.'));
+
+				return;
+			}
+
 			package_prepare_import_array($templates, $files, $package_name, $xmlfile, $data);
 
 			import_display_package_data($templates, $files, $package_name, $xmlfile, $data);
@@ -675,7 +703,7 @@ function import_display_package_data($templates, $files, $package_name, $xmlfile
 				'display' => __('Status')
 			),
 			array(
-				'display' => __('Changes/Diffferences')
+				'display' => __('Changes/Differences')
 			)
 		);
 
@@ -818,16 +846,6 @@ function validate_request_vars() {
 			'options' => array('options' => array('regexp' => '(on|true|false)')),
 			'default' => 'on'
 		),
-		'replace_svalues' => array(
-			'filter' => FILTER_VALIDATE_REGEXP,
-			'options' => array('options' => array('regexp' => '(on|true|false)')),
-			'default' => 'on'
-		),
-		'remove_orphans' => array(
-			'filter' => FILTER_VALIDATE_REGEXP,
-			'options' => array('options' => array('regexp' => '(on|true|false)')),
-			'default' => 'on'
-		),
 		'data_source_profile' => array(
 			'filter' => FILTER_VALIDATE_INT,
 			'default' => $default_profile
@@ -846,7 +864,23 @@ function validate_request_vars() {
 		),
 	);
 
-	validate_store_request_vars($filters, 'sess_pimport');
+	validate_store_request_vars($filters, 'sess_package_import');
+
+	/* a checkbox that is not ticked is not posted, so it is off rather than restored from the session */
+	$checkboxes = array(
+		'replace_svalues' => array(
+			'filter' => FILTER_VALIDATE_REGEXP,
+			'options' => array('options' => array('regexp' => '(on|true|false)')),
+			'default' => ''
+		),
+		'remove_orphans' => array(
+			'filter' => FILTER_VALIDATE_REGEXP,
+			'options' => array('options' => array('regexp' => '(on|true|false)')),
+			'default' => ''
+		),
+	);
+
+	validate_store_request_vars($checkboxes);
 	/* ================= input validation ================= */
 }
 
@@ -950,7 +984,7 @@ function get_import_form($default_profile) {
 			'array' => $image_types,
 		),
 		'graph_height' => array(
-			'friendly_name' => __('Graph Template Height', 'pagkage'),
+			'friendly_name' => __('Graph Template Height'),
 			'description' => __('The Height to be used when importing or updating Graph Templates.'),
 			'method' => 'textbox',
 			'default' => read_config_option('default_graph_height'),
@@ -1080,14 +1114,19 @@ function package_import() {
 
 					Pace.stop();
 				},
-				error: function (e) {
+				error: function (xhr) {
 					if ($('#contents').length == 0) {
 						$('#main').append('<div id="contents"></div>');
 					} else {
 						$('#contents').empty();
 					}
 
-					$('#contents').html(data);
+					sessionMessage = {
+						message: <?php print cacti_js_encode(__('The file could not be previewed.  See the cacti.log for more information.'));?>,
+						level: MESSAGE_LEVEL_ERROR
+					};
+
+					displayMessages();
 
 					Pace.stop();
 				}

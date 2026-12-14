@@ -52,8 +52,9 @@ load_functions($root . '/lib/data_query.php', [
 	'update_data_query_sort_cache', 'verify_index_order', 'data_query_remap_indexes',
 	'data_query_remove_disabled_items', 'rewrite_snmp_enum_value',
 	'data_query_local_data', 'data_query_identity_complete', 'data_query_index_key',
-	'data_query_index_lookup', 'data_query_index_exists',
-	'data_query_cache_collations', 'data_query_cache_compare',
+	'data_query_index_lookup', 'data_query_index_exists', 'data_query_index_cached',
+	'data_query_cache_collations', 'data_query_cache_compare', 'data_query_remote_result',
+	'data_query_snmp_walk_empty',
 ]);
 load_functions($root . '/lib/api_device.php', ['api_device_dq_remove']);
 load_functions($root . '/lib/poller.php', ['update_reindex_cache', 'poller_update_poller_reindex_from_buffer']);
@@ -114,9 +115,12 @@ function sql($query, $params = array()) {
 }
 function get_data_query_array($id) { return $GLOBALS['xml']; }
 function call_remote_data_collector($poller_id, $url) { return $GLOBALS['dq_remote_response']; }
-function get_script_query_path($args, $script_path, $host_id) { return $args; }
-function exec_into_array($command_line) {
+function get_script_query_path($args, $script_path, $host_id) {
+	return $script_path === 'unsupported' || $args === ($GLOBALS['dq_reject_args'] ?? null) ? false : $args;
+}
+function exec_into_array($command_line, &$exit_code = null) {
 	if (!array_key_exists($command_line, $GLOBALS['script'])) throw new \RuntimeException('Unexpected script ' . $command_line);
+	$exit_code = $GLOBALS['script_exit'][$command_line] ?? 0;
 	return $GLOBALS['script'][$command_line];
 }
 function read_config_option($name, $force = false) { return $name === 'boost_rrd_update_enable' ? 'on' : ''; }
@@ -128,6 +132,7 @@ function debug_log_insert($type, $text) {}
 function debug_log_insert_section_start($type, $text, $allowcopy = false) {}
 function debug_log_insert_section_end($type) {}
 function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') { $GLOBALS['dq_logs'][] = $string; }
+function kill_session_var($var) { unset($_SESSION[$var]); }
 function update_data_source_title_cache_from_host($host_id, $query_id = 0, $ids = []) {}
 function update_graph_title_cache_from_host($host_id, $query_id = 0, $ids = []) {}
 function automation_execute_data_query($host_id, $snmp_query_id) {
@@ -146,19 +151,40 @@ function microtime($as_float = false) {
 	if (!empty($GLOBALS['clock_samples'])) return array_shift($GLOBALS['clock_samples']);
 	return \microtime($as_float);
 }
+/* Stands in for the ext-snmp parent class, so sessions report the status of their last request. */
+class FixtureNativeSnmpSession {
+	public $bulk_walk_size;
+	public $closed = false;
+	public $errno = 0;
+	public $error = '';
+	public function getErrno() { return $this->errno; }
+	public function getError() { return $this->error; }
+}
 function cacti_snmp_session($hostname, $community, $version, $auth_user = '', $auth_pass = '', $auth_proto = '', $priv_pass = '', $priv_proto = '', $context = '', $engineid = '', $port = 161, $timeout_ms = 500, $retries = 0, $max_oids = 10, $bulk_walk_size = 10) {
 	if (($GLOBALS['dq_session_failure_size'] ?? null) === $bulk_walk_size) return false;
-	$session = new class($bulk_walk_size) {
-		public $bulk_walk_size;
-		public $closed = false;
-		public function __construct($size) { $this->bulk_walk_size = $size; }
-		public function close() { $this->closed = true; }
-	};
+	if (!empty($GLOBALS['dq_binary_session'])) {
+		$session = new class($bulk_walk_size) {
+			public $bulk_walk_size;
+			public $closed = false;
+			public function __construct($size) { $this->bulk_walk_size = $size; }
+			public function close() { $this->closed = true; }
+			public function getErrno() { return 0; }
+			public function getError() { return ''; }
+		};
+	} else {
+		$session = new class($bulk_walk_size) extends FixtureNativeSnmpSession {
+			public function __construct($size) { $this->bulk_walk_size = $size; }
+			public function close() { $this->closed = true; }
+		};
+	}
 	$GLOBALS['dq_sessions'][] = $session;
 	return $session;
 }
 function cacti_snmp_session_walk($session, $oid, $dummy = false, $max_repetitions = null, $non_repeaters = null, $value_output_format = SNMP_STRING_OUTPUT_GUESS) {
 	$GLOBALS['walks'][] = ['oid' => $oid, 'size' => $session->bulk_walk_size];
+	if ($session instanceof FixtureNativeSnmpSession) {
+		[$session->errno, $session->error] = $GLOBALS['dq_walk_status'];
+	}
 	if (isset($GLOBALS['benchmark_walks'])) return $GLOBALS['benchmark_walks'][$oid];
 	if ($oid === '.1.2.1') {
 		if ($session->bulk_walk_size === 5 && $GLOBALS['fail_second_walk']) return [];
@@ -166,6 +192,15 @@ function cacti_snmp_session_walk($session, $oid, $dummy = false, $max_repetition
 	}
 	if ($oid === '.1.2.2') return ['.1.2.2.1' => 'port1', '.1.2.2.2' => 'port2'];
 	throw new \RuntimeException('Unexpected walk ' . $oid);
+}
+function cacti_snmp_session_get($session, $oid, $strip_alpha = false) {
+	$GLOBALS['dq_gets'][] = $oid;
+	/* a successful get replaces the status left by the preceding walk */
+	if ($session instanceof FixtureNativeSnmpSession) {
+		$session->errno = 0;
+		$session->error = '';
+	}
+	return '2';
 }
 function connect_fixture() {
 	global $database_sessions, $database_default, $database_hostname, $database_port;
@@ -206,6 +241,7 @@ function reset_fixture($count = 2) {
 		'ifDescr' => array('direction' => 'input', 'query_name' => 'ifDescr'),
 	));
 	$GLOBALS['script'] = array('index' => array(), 'count' => array((string) $count), 'query ifName' => array(), 'query ifDescr' => array());
+	$GLOBALS['script_exit'] = array();
 	$GLOBALS['pushes'] = $GLOBALS['poller_updates'] = $GLOBALS['dq_logs'] = $GLOBALS['dq_queries'] = $GLOBALS['dq_replicated'] = array();
 	$GLOBALS['dq_begin_failure'] = $GLOBALS['dq_commit_failure'] = $GLOBALS['reverse'] = false;
 	$GLOBALS['dq_failure'] = null;
@@ -219,7 +255,10 @@ function reset_fixture($count = 2) {
 	$GLOBALS['walks'] = array();
 	$GLOBALS['fail_second_walk'] = false;
 	$GLOBALS['dq_sessions'] = $GLOBALS['dq_purges'] = array();
-	unset($GLOBALS['dq_session_failure_size'], $GLOBALS['dq_automation_callback']);
+	$GLOBALS['dq_gets'] = array();
+	$GLOBALS['dq_walk_status'] = array(0, '');
+	$GLOBALS['dq_binary_session'] = false;
+	unset($GLOBALS['dq_session_failure_size'], $GLOBALS['dq_automation_callback'], $GLOBALS['dq_reject_args']);
 	unset($GLOBALS['benchmark_walks']);
 	$inserts = array(
 		'data_local (id,host_id,snmp_query_id,snmp_index,orphan,data_template_id)' => array(),

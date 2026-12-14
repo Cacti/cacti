@@ -4,14 +4,14 @@ This package associates five health queries with Cisco Router. Importing templat
 
 ## First use
 
-1. Follow [the package installation instructions](Cisco-Router-Health.md) in an isolated installation first. The review archive still requires official signing before release.
+1. Follow [the package installation instructions](Cisco-Router-Health.md) in an isolated installation first.
 2. Open Templates → Devices → Cisco Router. Confirm the five health queries are associated alongside the existing interface, BGP and HSRP queries.
 3. Add a test device using Cisco Router and valid SNMP settings. Verify discovery finds the expected modems, processors, pools and sensors. No rows means the query has nothing to graph; a timeout does not establish that the hardware lacks support.
 4. For manual creation, open Create Graphs for that device. For cellular, create both Signal Strength and Signal Quality. For each combined query, choose the graph type matching the discovered sensor/pool count. Do not select every count variant for the same row.
 
 ## One-time rule setup
 
-The source checkout includes an optional setup command; the signed XML archive does not install files in `cli/`. Copy `cli/setup_cisco_health_rules.php` and `cli/cisco_health_rules.json` into the Cacti installation alongside the collectors and query definitions, and import the templates first. From the Cacti root, review the plan:
+The optional setup command ships with the source checkout. The XML package does not install files in `cli/`. Copy `cli/setup_cisco_health_rules.php` and `cli/cisco_health_rules.json` into the Cacti installation alongside the collectors and query definitions, and import the templates first. From the Cacti root, review the plan:
 
 ```sh
 php cli/setup_cisco_health_rules.php
@@ -29,7 +29,7 @@ On versions with Automation Template rule associations, setup also checks that t
 
 This command does not enable the global automatic-creation setting, rescan devices, create graphs immediately, or modify existing graph history. Review **Enable Automatic Graph Creation** in Settings before adding a test router. After setup, normal Cisco Router device creation uses Cacti's standard query and graph-rule workflow.
 
-This is an additional package setup step, not a change to Cacti core and not something executed automatically by the XML importer. Its distribution still needs maintainer agreement. The manual instructions below remain useful for inspecting or tailoring the rules.
+Run the setup command only if you want automatic graph creation. You can also create or adjust the rules manually as described below.
 
 ## Manual Create Graphs limitation
 

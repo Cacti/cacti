@@ -234,10 +234,19 @@ function get_files() {
 		rrd_close($rrdtool_pipe);
 
 		if($scan){
-			$files = explode("\r\n", $scan);
+			$files = preg_split('/\r?\n/', $scan);
 			foreach($files as $file) {
-				[$pathname, $size, $mtime] = explode(',', $file);
-				$sql[] = "('" . str_replace($rra_path, '', $pathname) . "', " . $size . ", '" . date('Y-m-d H:i:s', $mtime) . "',0)";
+				// Split from the right so commas remain part of the filename. Ignore
+				// incomplete records, including the protocol's trailing blank line.
+				if (!preg_match('/^(.+),([0-9]+),([0-9]+)$/D', $file, $parts)) {
+					continue;
+				}
+
+				$pathname = $parts[1];
+				$filesize = (int) $parts[2];
+				$mtime    = (int) $parts[3];
+
+				$sql[] = '(' . db_qstr(str_replace($rra_path, '', $pathname)) . ', ' . $filesize . ', ' . db_qstr(date('Y-m-d H:i:s', $mtime)) . ',0)';
 				$size++;
 
 				if ($size == 400) {
@@ -259,7 +268,7 @@ function get_files() {
 
 		foreach ($iterator as $file) {
 			if (substr($file->getPathname(), -3) == 'rrd' && !($archive && strstr($file->getPathname(), $arcbase . '/') !== false)) {
-				$sql[] = "('" . str_replace($rra_path, '', $file->getPathname()) . "', " . $file->getSize() . ", '" . date('Y-m-d H:i:s', $file->getMTime()) . "',0)";
+				$sql[] = '(' . db_qstr(str_replace($rra_path, '', $file->getPathname())) . ', ' . $file->getSize() . ', ' . db_qstr(date('Y-m-d H:i:s', $file->getMTime())) . ',0)';
 				$size++;
 
 				if ($size == 400) {
@@ -388,7 +397,7 @@ function list_rrd() {
 		$sql_order
 		$sql_limit");
 
-	$nav = html_nav_bar($config['url_path'] . 'rrdcleaner.php?filter'. get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('RRD Files'), 'page', 'main');
+	$nav = html_nav_bar($config['url_path'] . 'rrdcleaner.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('RRD Files'), 'page', 'main');
 
 	form_start('rrdcleaner.php');
 
@@ -423,7 +432,7 @@ function list_rrd() {
 			form_end_row();
 		}
 	} else {
-		print "<tr><td><em>" . __('No unused RRD Files') . "</em></td></tr>\n";
+		print "<tr><td colspan='" . (cacti_sizeof($display_text) + 1) . "'><em>" . __('No unused RRD Files') . "</em></td></tr>\n";
 	}
 
 	html_end_box(false);
@@ -604,7 +613,7 @@ function filter() {
 			<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 			function refreshForm() {
 				strURL = 'rrdcleaner.php?header=false'+
-					'&filter='+$('#filter').val()+
+					'&filter='+encodeURIComponent($('#filter').val())+
 					'&age='+$('#age').val()+
 					'&rows='+$('#rows').val();
 				loadPageNoHeader(strURL);

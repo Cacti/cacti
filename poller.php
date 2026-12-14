@@ -494,8 +494,9 @@ while ($poller_runs_completed < $poller_runs) {
 			WHERE poller_id = ?
 			AND disabled = ""
 			AND deleted = ""
+			AND availability_method != ?
 			ORDER BY id',
-			array($poller_id));
+			array($poller_id, AVAIL_STREAM));
 
 		if (cacti_sizeof($polling_hosts)) {
 			$polling_hosts = array_merge(array(0 => array('id' => '0')), $polling_hosts);
@@ -508,8 +509,9 @@ while ($poller_runs_completed < $poller_runs) {
 			WHERE poller_id = ?
 			AND disabled = ""
 			AND deleted = ""
+			AND availability_method != ?
 			ORDER BY id',
-			array($poller_id));
+			array($poller_id, AVAIL_STREAM));
 	}
 
 	$hosts_per_process = 0;

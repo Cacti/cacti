@@ -20,7 +20,11 @@ function installer_with_errors($errors, $stepError) {
 
 	foreach (array('errors' => $errors, 'stepError' => $stepError) as $name => $value) {
 		$property = new ReflectionProperty(Installer::class, $name);
-		$property->setAccessible(true);
+
+		if (PHP_VERSION_ID < 80100) {
+			$property->setAccessible(true);
+		}
+
 		$property->setValue($installer, $value);
 	}
 
@@ -29,7 +33,10 @@ function installer_with_errors($errors, $stepError) {
 
 function installer_property($installer, $name) {
 	$property = new ReflectionProperty(Installer::class, $name);
-	$property->setAccessible(true);
+
+	if (PHP_VERSION_ID < 80100) {
+		$property->setAccessible(true);
+	}
 
 	return $property->getValue($installer);
 }
@@ -44,7 +51,11 @@ test('resolving the last path error leaves no error behind for the command line 
 	$installer = installer_with_errors(array('Paths' => array('path_rrdtool' => 'File not found')), Installer::STEP_BINARY_LOCATIONS);
 
 	$method = new ReflectionMethod(Installer::class, 'clearError');
-	$method->setAccessible(true);
+
+	if (PHP_VERSION_ID < 80100) {
+		$method->setAccessible(true);
+	}
+
 	$method->invoke($installer, 'Paths', 'path_rrdtool');
 
 	expect($installer->getErrors())->toBe(array())
@@ -58,7 +69,11 @@ test('resolving one path error keeps the others and the step they recorded', fun
 	);
 
 	$method = new ReflectionMethod(Installer::class, 'clearError');
-	$method->setAccessible(true);
+
+	if (PHP_VERSION_ID < 80100) {
+		$method->setAccessible(true);
+	}
+
 	$method->invoke($installer, 'Paths', 'path_rrdtool');
 
 	expect($installer->getErrors())->toBe(array('Paths' => array('path_snmpget' => 'File not found')))

@@ -92,10 +92,12 @@ switch (get_request_var('action')) {
         form_actions();
         break;
 	case 'sortasc':
+		csrf_require_post();
 		tree_sort_name_asc();
 		header('Location: tree.php?header=false');
 		break;
 	case 'sortdesc':
+		csrf_require_post();
 		tree_sort_name_desc();
 		header('Location: tree.php?header=false');
 		break;
@@ -134,9 +136,11 @@ switch (get_request_var('action')) {
 		tree_down();
 		break;
 	case 'ajax_dnd':
+		csrf_require_post();
 		tree_dnd();
 		break;
 	case 'lock':
+		csrf_require_post();
 		if (!cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_request_var('id'), 'graph_tree')) {
 			raise_message('tree_idor', __('You do not have permission to modify this tree.'), MESSAGE_LEVEL_ERROR);
 			header('Location: tree.php');
@@ -147,6 +151,7 @@ switch (get_request_var('action')) {
 		tree_edit(true);
 		break;
 	case 'unlock':
+		csrf_require_post();
 		if (!cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_request_var('id'), 'graph_tree')) {
 			raise_message('tree_idor', __('You do not have permission to modify this tree.'), MESSAGE_LEVEL_ERROR);
 			header('Location: tree.php');
@@ -202,18 +207,25 @@ switch (get_request_var('action')) {
 		api_tree_rename_node(get_request_var('tree_id'), get_request_var('id'), get_nfilter_request_var('text'));
 		break;
 	case 'get_node':
+		/* the tree pane gets no nodes for a tree the user may not manage */
+		if (!cacti_authorize_resource($_SESSION['sess_user_id'], (int) get_request_var('tree_id'), 'graph_tree')) {
+			exit;
+		}
+
 		api_tree_get_node(get_request_var('tree_id'), get_request_var('id'));
 		break;
 	case 'get_host_sort':
 		get_host_sort_type();
 		break;
 	case 'set_host_sort':
+		csrf_require_post();
 		set_host_sort_type();
 		break;
 	case 'get_branch_sort':
 		get_branch_sort_type();
 		break;
 	case 'set_branch_sort':
+		csrf_require_post();
 		set_branch_sort_type();
 		break;
 	default:
@@ -268,7 +280,8 @@ function tree_check_sequences() {
 	if ($bad_seq > 0 || $dup_seq > 0) {
 		// resequence the list so it has no gaps, and 0 values will appear at the top
 		// since that's where they would have been displayed
-		db_execute('SET @seq = 0; UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY sequence, id;');
+		db_execute('SET @seq := 0');
+		db_execute('UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY sequence, id');
 	}
 }
 
@@ -279,7 +292,8 @@ function tree_check_sequences() {
  */
 function tree_sort_name_asc() {
 	// resequence the list so it has no gaps, alphabetically ascending
-	db_execute('SET @seq = 0; UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY name;');
+	db_execute('SET @seq := 0');
+	db_execute('UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY name');
 }
 
 /**
@@ -289,7 +303,8 @@ function tree_sort_name_asc() {
  */
 function tree_sort_name_desc() {
 	// resequence the list so it has no gaps, alphabetically ascending
-	db_execute('SET @seq = 0; UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY name DESC;');
+	db_execute('SET @seq := 0');
+	db_execute('UPDATE graph_tree SET sequence = (@seq:=@seq+1) ORDER BY name DESC');
 }
 
 /**
@@ -670,7 +685,7 @@ function form_save() {
 		$save['name']          = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
 		$save['sort_type']     = form_input_validate(get_nfilter_request_var('sort_type'), 'sort_type', '', true, 3);
 		$save['last_modified'] = date('Y-m-d H:i:s', time());
-		$save['enabled']       = get_request_var('enabled') == 'true' || get_request_var('enabled') == 'on' ? 'on':'off';
+		$save['enabled']       = in_array(get_nfilter_request_var('enabled'), array('true', 'on'), true) ? 'on':'';
 		$save['modified_by']   = $_SESSION['sess_user_id'];
 
 		if (isempty_request_var('sequence')) {
@@ -708,7 +723,7 @@ function form_save() {
 			}
 		}
 
-		header("Location: tree.php?header=false&action=edit&id=$tree_id");
+		header('Location: tree.php?header=false&action=edit&id=' . (empty($tree_id) ? get_request_var('id') : $tree_id));
 		exit;
 	}
 }
@@ -808,8 +823,8 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') { // delete
-				db_execute('DELETE FROM graph_tree WHERE ' . array_to_sql_or($selected_items, 'id'));
-				db_execute('DELETE FROM graph_tree_items WHERE ' . array_to_sql_or($selected_items, 'graph_tree_id'));
+				db_execute_prepared('DELETE FROM graph_tree WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('DELETE FROM graph_tree_items WHERE graph_tree_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				/**
 			 	 * Save the last time a tree or branch was created/updated
@@ -818,11 +833,12 @@ function form_actions() {
 				set_config_option('time_last_change_tree', time());
 				set_config_option('time_last_change_branch', time());
 			} elseif (get_nfilter_request_var('drp_action') == '2') { // publish
-				db_execute("UPDATE graph_tree
+				db_execute_prepared("UPDATE graph_tree
 					SET enabled='on',
 					last_modified=NOW(),
-					modified_by=" . $_SESSION['sess_user_id'] . '
-					WHERE ' . array_to_sql_or($selected_items, 'id'));
+					modified_by = ?
+					WHERE id IN (" . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+					array_merge(array($_SESSION['sess_user_id']), $selected_items));
 
 				/**
 			 	 * Save the last time a tree or branch was created/updated
@@ -831,11 +847,12 @@ function form_actions() {
 				set_config_option('time_last_change_tree', time());
 				set_config_option('time_last_change_branch', time());
 			} elseif (get_nfilter_request_var('drp_action') == '3') { // un-publish
-				db_execute("UPDATE graph_tree
-					SET enabled='off',
+				db_execute_prepared("UPDATE graph_tree
+					SET enabled='',
 					last_modified=NOW(),
-					modified_by=" . $_SESSION['sess_user_id'] . '
-					WHERE ' . array_to_sql_or($selected_items, 'id'));
+					modified_by = ?
+					WHERE id IN (" . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+					array_merge(array($_SESSION['sess_user_id']), $selected_items));
 
 				/**
 			 	 * Save the last time a tree or branch was created/updated
@@ -844,11 +861,12 @@ function form_actions() {
 				set_config_option('time_last_change_tree', time());
 				set_config_option('time_last_change_branch', time());
 			} elseif (get_nfilter_request_var('drp_action') == '4') { // un-lock
-				db_execute("UPDATE graph_tree
+				db_execute_prepared("UPDATE graph_tree
 					SET locked=0,
 					last_modified=NOW(),
-					modified_by=" . $_SESSION['sess_user_id'] . '
-					WHERE ' . array_to_sql_or($selected_items, 'id'));
+					modified_by = ?
+					WHERE id IN (" . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+					array_merge(array($_SESSION['sess_user_id']), $selected_items));
 			}
 		}
 
@@ -966,6 +984,12 @@ function tree_edit($partial = false) {
 			FROM graph_tree
 			WHERE id = ?',
 			array(get_request_var('id')));
+
+		if (!cacti_sizeof($tree)) {
+			raise_message('tree_not_found', __('Tree not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_redirect('tree.php');
+		}
 
 		$header_label = __esc('Trees [edit: %s]', $tree['name']);
 
@@ -1295,7 +1319,7 @@ function tree_edit($partial = false) {
 		}
 
 		function setBranchSortOrder(type, nodeid) {
-			$.get('tree.php?action=set_branch_sort&type='+type+'&nodeid='+nodeid)
+			$.post('tree.php', {action: 'set_branch_sort', type: type, nodeid: nodeid, __csrf_magic: csrfMagicToken})
 			.done(function(data) {
 				branchSortInfo[nodeid] = type;
 			})
@@ -1305,7 +1329,7 @@ function tree_edit($partial = false) {
 		}
 
 		function setHostSortOrder(type, nodeid) {
-			$.get('tree.php?action=set_host_sort&type='+type+'&nodeid='+nodeid)
+			$.post('tree.php', {action: 'set_host_sort', type: type, nodeid: nodeid, __csrf_magic: csrfMagicToken})
 			.done(function(data) {
 				hostSortInfo[nodeid] = type;
 			})
@@ -1450,7 +1474,7 @@ function tree_edit($partial = false) {
 					'url' : true,
 					'dots' : false
 				},
-				'state': { 'key': 'tree_<?php print get_request_var('id');?>' },
+				'state': { 'key': 'tree_<?php print get_filter_request_var('id');?>' },
 				'plugins' : plugins
 			})
 			.on('ready.jstree', function(e, data) {
@@ -1465,7 +1489,7 @@ function tree_edit($partial = false) {
 				}
 			})
 			.on('delete_node.jstree', function (e, data) {
-				$.get('?action=delete_node', { 'id' : data.node.id, 'tree_id' : $('#id').val() })
+				$.post('?action=delete_node', { 'id' : data.node.id, 'tree_id' : $('#id').val(), '__csrf_magic' : csrfMagicToken })
 					.always(function() {
 						var st = data.instance.get_state();
 						data.instance.load_node(data.instance.get_parent(data.node.id), function () { this.set_state(st); });
@@ -1479,14 +1503,17 @@ function tree_edit($partial = false) {
 				}
 			})
 			.on('create_node.jstree', function (e, data) {
-				$.get('?action=create_node', { 'id' : data.node.parent, 'tree_id' : $('#id').val(), 'position' : data.position, 'text' : data.node.text })
+				var requested = data.node.text;
+
+				$.post('?action=create_node', { 'id' : data.node.parent, 'tree_id' : $('#id').val(), 'position' : data.position, 'text' : requested, '__csrf_magic' : csrfMagicToken })
 					.done(function (d) {
 						data.instance.set_id(data.node, d.id);
 						data.instance.set_text(data.node, d.text);
-						data.instance.edit(data.node);
 
-						if (d.text != '<?php print __esc('New Node');?>') {
+						if (d.text != requested) {
 							$('.jstree').jstree(true).refresh();
+						} else {
+							data.instance.edit(data.node);
 						}
 					})
 					.fail(function () {
@@ -1495,7 +1522,7 @@ function tree_edit($partial = false) {
 					});
 			})
 			.on('rename_node.jstree', function (e, data) {
-				$.get('?action=rename_node', { 'id' : data.node.id, 'tree_id' : $('#id').val(), 'text' : data.text })
+				$.post('?action=rename_node', { 'id' : data.node.id, 'tree_id' : $('#id').val(), 'text' : data.text, '__csrf_magic' : csrfMagicToken })
 					.done(function (d) {
 						if (d.result == 'false') {
 							data.instance.set_text(data.node, d.text);
@@ -1510,7 +1537,7 @@ function tree_edit($partial = false) {
 					});
 			})
 			.on('move_node.jstree', function (e, data) {
-				$.get('?action=move_node', { 'id' : data.node.id, 'tree_id' : $('#id').val(), 'parent' : data.parent, 'position' : data.position })
+				$.post('?action=move_node', { 'id' : data.node.id, 'tree_id' : $('#id').val(), 'parent' : data.parent, 'position' : data.position, '__csrf_magic' : csrfMagicToken })
 					.always(function () {
 						var st = data.instance.get_state();
 						data.instance.load_node(data.instance.get_parent(data.node.id), function () { this.set_state(st); });
@@ -1527,7 +1554,7 @@ function tree_edit($partial = false) {
 					$('#graphs').jstree().deselect_all();
 				}
 
-				$.get('?action=copy_node', { 'id' : data.original.id, 'tree_id' : $('#id').val(), 'parent' : data.parent, 'position' : data.position })
+				$.post('?action=copy_node', { 'id' : data.original.id, 'tree_id' : $('#id').val(), 'parent' : data.parent, 'position' : data.position, '__csrf_magic' : csrfMagicToken })
 					.always(function () {
 						var st = data.instance.get_state();
 						data.instance.load_node(data.instance.get_parent(data.node.id), function () { this.set_state(st); });
@@ -1873,7 +1900,7 @@ function tree_edit($partial = false) {
 							'separator_before'	: false,
 							'icon'				: getBranchSortIcon('alpha', nodeid),
 							'separator_after'	: false,
-							'label'				: '<?php print __esc('Alphabetic');?>',
+							'label'				: <?php print json_encode(__('Alphabetic'));?>,
 							'action'			: function (data) {
 								setBranchSortOrder('alpha', nodeid);
 								var inst = $.jstree.reference(data.reference);
@@ -2296,7 +2323,7 @@ function tree() {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	function applyFilter() {
 		strURL  = 'tree.php?rows=' + $('#rows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -2315,12 +2342,14 @@ function tree() {
 			clearFilter();
 		});
 
-		$('#sorta').on('click', function() {
-			loadPageNoHeader('tree.php?action=sortasc');
+		$('#sorta, #sorta_icon').on('click', function(event) {
+			event.preventDefault();
+			loadPageUsingPostUrl('tree.php?action=sortasc');
 		});
 
-		$('#sortd').on('click', function() {
-			loadPageNoHeader('tree.php?action=sortdesc');
+		$('#sortd, #sortd_icon').on('click', function(event) {
+			event.preventDefault();
+			loadPageUsingPostUrl('tree.php?action=sortdesc');
 		});
 
 		$('#form_tree').on('submit', function(event) {
@@ -2336,19 +2365,19 @@ function tree() {
 		array(
 			'href'     => 'tree.php?action=edit',
 			'callback' => true,
-			'title'    => __esc('Add Tree'),
+			'title'    => __('Add Tree'),
 			'class'    => 'fa fa-plus'
 		),
 		array(
-			'href'     => 'tree.php?action=sortasc',
+			'id'       => 'sorta_icon',
 			'callback' => true,
-			'title'    => __esc('Sort Trees Ascending'),
+			'title'    => __('Sort Trees Ascending'),
 			'class'    => 'fa fa-sort-alpha-down'
 		),
 		array(
-			'href'     => 'tree.php?action=sortdesc',
+			'id'       => 'sortd_icon',
 			'callback' => true,
-			'title'    => __esc('Sort Trees Descending'),
+			'title'    => __('Sort Trees Descending'),
 			'class'    => 'fa fa-sort-alpha-up'
 		)
 	);
@@ -2432,7 +2461,7 @@ function tree() {
 
 	$total_rows = get_total_row_data($_SESSION['sess_user_id'], $sql, array(), 'tree');
 
-	$nav = html_nav_bar('tree.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Trees'), 'page', 'main');
+	$nav = html_nav_bar('tree.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Trees'), 'page', 'main');
 
 	form_start('tree.php', 'chk');
 
@@ -2581,7 +2610,7 @@ function tree() {
 
 			$('#tree_ids').tableDnD({
 				onDrop: function(table, row) {
-					loadPageNoHeader('tree.php?action=ajax_dnd&'+$.tableDnD.serialize());
+					loadPageUsingPostUrl('tree.php?action=ajax_dnd&'+$.tableDnD.serialize());
 				}
 			});
 			<?php } ?>

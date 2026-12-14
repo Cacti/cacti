@@ -51,6 +51,9 @@ jobs:
           extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
           coverage: none
           dependency-mode: 1.2-locked-release
+          # Install from freshly downloaded packages so the release build is
+          # reproducible and does not depend on a restored download cache.
+          cache: 'false'
 
       - name: Build deterministic production tree
         env:

@@ -55,19 +55,50 @@ test.describe('CSP header shape', () => {
         expect(scriptSrc).toContain("'unsafe-eval'");
     });
 
-    test('only one CSP header flavor is set at a time', async ({ request }) => {
+    test('report-only mode keeps the default policy enforced beside the nonce trial', async ({ request }) => {
         const resp = await request.get('/', { maxRedirects: 0 });
         const enforce = resp.headers()['content-security-policy'];
         const reportOnly = resp.headers()['content-security-policy-report-only'];
-        /* Dual emission would make the browser honor the intersection
-         * and block content that either policy forbids. */
         if (ENFORCE) {
             expect(enforce).toBeTruthy();
             expect(reportOnly).toBeUndefined();
         } else {
+            /* Only the nonce script policy is on trial. The enforced policy
+             * is the default one, so un-migrated inline scripts still run
+             * while connect-src, object-src, base-uri and form-action keep
+             * blocking. */
             expect(reportOnly).toBeTruthy();
-            expect(enforce).toBeUndefined();
+            expect(enforce).toBeTruthy();
+            expect(enforce).not.toMatch(/'nonce-/);
+            expect(enforce!.match(/script-src[^;]*/)?.[0] ?? '').toContain("'unsafe-inline'");
+            expect(enforce!.match(/script-src[^;]*/)?.[0] ?? '').toContain("'unsafe-eval'");
+            expect(enforce).toContain("connect-src 'self'");
+            expect(enforce).toContain("object-src 'none'");
         }
+    });
+
+    test('a cross-origin fetch is blocked, not just reported', async ({ page }) => {
+        await page.goto('/');
+        /* connect-src 'self' must be enforced in every mode. The target is
+         * never contacted: an enforced violation fails the fetch before any
+         * request leaves the browser, so the address only has to be another
+         * origin. */
+        const dispositions = await page.evaluate(async () => {
+            const seen: string[] = [];
+            document.addEventListener('securitypolicyviolation', (e) => {
+                if (e.effectiveDirective === 'connect-src') {
+                    seen.push(e.disposition);
+                }
+            });
+            try {
+                await fetch('http://192.0.2.1:9/csp-cross-origin', { mode: 'no-cors' });
+            } catch {
+                /* blocked or unreachable; the violation events decide */
+            }
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            return seen;
+        });
+        expect(dispositions).toContain('enforce');
     });
 });
 
@@ -158,4 +189,48 @@ test.describe('Browser behavior depends on mode', () => {
             expect(enforcingBlocks).toHaveLength(0);
         }
     });
+});
+
+test('a report action warning preserves its formatting and shows the report name as text in the dialog', async ({ page }) => {
+    await loginAsAdmin(page);
+    await page.goto('/reports_admin.php?action=edit');
+    const form = page.locator('form').filter({ has: page.locator('[name="save_component_report"]') });
+    const title = 'QA <cacti-region>West</cacti-region> & East';
+    await form.locator('[name="name"]').fill(title);
+    await form.locator('[name="email"]').fill('report@example.invalid');
+    await form.locator('[name="enabled"]').uncheck();
+
+    // Submit the rendered form with the defaults and token from this installation.
+    const fields = await form.evaluate(el =>
+        Object.fromEntries(Array.from(new FormData(el as HTMLFormElement), ([key, value]) => [key, String(value)])));
+    const csrf = await page.evaluate(() => (window as Window & { csrfMagicToken: string }).csrfMagicToken);
+    const saved = await page.request.post('/reports_admin.php', {
+        form: { ...fields, __csrf_magic: csrf }, maxRedirects: 0,
+    });
+    expect(saved.status()).toBe(302);
+    const id = new URL(saved.headers().location, page.url()).searchParams.get('id');
+    if (!id || !/^[1-9]\d*$/.test(id)) throw new Error('The saved report redirect has no report ID');
+
+    try {
+        // A device removed between selection and confirmation produces both messages.
+        const result = await page.request.post('/host.php', {
+            form: {
+                action: 'actions', drp_action: '8', selected_items: 'a:1:{i:0;i:2147483647;}',
+                report_id: id, timespan: '1', align: '1', __csrf_magic: csrf,
+            }, maxRedirects: 0,
+        });
+        expect(result.status()).toBe(302);
+        await page.goto('/host.php');
+        const dialog = page.locator('#messageContainer');
+        await expect(dialog.locator('.deviceDown')).toContainText('Device not found');
+        // 1.2.x raise_message() escapes plain text, so the name is shown as typed and its markup is never rendered
+        await expect(dialog.locator('.deviceWarning')).toContainText("Unable to add some Devices to Report 'QA <cacti-region>West</cacti-region> & East'");
+        await expect(dialog.locator('cacti-region')).toHaveCount(0);
+    } finally {
+        const removed = await page.request.post('/reports_admin.php', {
+            form: { action: 'actions', drp_action: '99', selected_items: 'a:1:{i:0;i:' + id + ';}', __csrf_magic: csrf },
+            maxRedirects: 0,
+        });
+        expect(removed.status()).toBe(302);
+    }
 });

@@ -79,6 +79,7 @@ include/themes/custom.css
 !include/themes/classic
 !include/themes/dark
 !include/themes/deepness
+!include/themes/emerald
 !include/themes/hollyberry
 !include/themes/modern
 !include/themes/paper-plane
@@ -86,6 +87,7 @@ include/themes/custom.css
 !include/themes/raspberry
 !include/themes/sunrise
 !include/themes/midwinter
+!include/themes/linklight
 
 # Ignore any mac DS_Store files
 .DS_Store
@@ -127,3 +129,5 @@ docs/superpowers/
 CLAUDE.md
 reproduce_ghsa_*.php
 verify_task*.php
+
+__pycache__/

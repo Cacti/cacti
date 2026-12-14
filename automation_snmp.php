@@ -48,6 +48,7 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'ajax_dnd':
+		csrf_require_post();
 		automation_snmp_item_dnd();
 
 		break;
@@ -153,6 +154,26 @@ function form_automation_snmp_save() {
 		$save['max_oids']             = form_input_validate(get_nfilter_request_var('max_oids'), 'max_oids', '^[0-9]+$', false, 3);
 		$save['bulk_walk_size']       = form_input_validate(get_nfilter_request_var('bulk_walk_size'), 'bulk_walk_size', '^[\-0-9]+$', false, 3);
 
+		/* the same passphrase rules as the Device form, for the passphrases the security level uses */
+		if ($save['snmp_version'] == 3 && $save['snmp_auth_protocol'] != '[None]') {
+			if ($save['snmp_password'] != get_nfilter_request_var('snmp_password_confirm')) {
+				raise_message(14);
+				$_SESSION['sess_error_fields']['snmp_password'] = 'snmp_password';
+			} elseif (strlen($save['snmp_password']) < 8) {
+				raise_message(32);
+				$_SESSION['sess_error_fields']['snmp_password'] = 'snmp_password';
+			}
+		}
+
+		if ($save['snmp_version'] == 3 && $save['snmp_priv_protocol'] != '[None]') {
+			if ($save['snmp_priv_passphrase'] != get_nfilter_request_var('snmp_priv_passphrase_confirm')) {
+				raise_message(13);
+				$_SESSION['sess_error_fields']['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
+			} elseif (strlen($save['snmp_priv_passphrase']) < 8) {
+				raise_message('snmp_priv_length', __('SNMPv3 Privacy Passphrases must be 8 characters or greater.'), MESSAGE_LEVEL_ERROR);
+				$_SESSION['sess_error_fields']['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
+			}
+		}
 		if (!is_error_message()) {
 			$item_id = sql_save($save, 'automation_snmp_items');
 
@@ -164,7 +185,7 @@ function form_automation_snmp_save() {
 		}
 
 		if (is_error_message()) {
-			header('Location: automation_snmp.php?header=false&action=item_edit&id=' . get_nfilter_request_var('id') . '&item_id=' . (empty($item_id) ? get_filter_request_var('id') : $item_id));
+			header('Location: automation_snmp.php?header=false&action=item_edit&id=' . get_nfilter_request_var('id') . '&item_id=' . (empty($item_id) ? get_filter_request_var('item_id') : $item_id));
 		} else {
 			header('Location: automation_snmp.php?header=false&action=edit&id=' . get_nfilter_request_var('id'));
 		}
@@ -199,8 +220,8 @@ function form_automation_snmp_actions() {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') { /* delete */
-				db_execute('DELETE FROM automation_snmp WHERE ' . array_to_sql_or($selected_items, 'id'));
-				db_execute('DELETE FROM automation_snmp_items WHERE ' . str_replace('id', 'snmp_id', array_to_sql_or($selected_items, 'id')));
+				db_execute_prepared('DELETE FROM automation_snmp WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('DELETE FROM automation_snmp_items WHERE snmp_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 			} elseif (get_nfilter_request_var('drp_action') == '2') { /* duplicate */
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
 					automation_duplicate_snmp_option($selected_items[$i], get_nfilter_request_var('name_format'));
@@ -336,7 +357,7 @@ function automation_snmp_item_dnd() {
     /* ================= Input validation ================= */
 
     if (isset_request_var('snmp_item') && is_array(get_nfilter_request_var('snmp_item'))) {
-		$items    = get_request_var('snmp_item');
+		$items    = get_nfilter_request_var('snmp_item');
 		$sequence = 1;
 
 		foreach($items as $item) {
@@ -435,11 +456,11 @@ function automation_snmp_item_remove_confirm() {
     	$('#continue').on('click', function(data) {
 			$.post('automation_snmp.php?action=item_remove', {
 				__csrf_magic: csrfMagicToken,
-				item_id: <?php print get_request_var('item_id');?>,
-				id: <?php print get_request_var('id');?>
+				item_id: <?php print get_filter_request_var('item_id');?>,
+				id: <?php print get_filter_request_var('id');?>
 			}, function(data) {
 				$('#cdialog').dialog('close');
-				loadPageNoHeader('automation_snmp.php?action=edit&header=false&id=<?php print get_request_var('id');?>');
+				loadPageNoHeader('automation_snmp.php?action=edit&header=false&id=<?php print get_filter_request_var('id');?>');
 			});
 		});
     });
@@ -699,7 +720,7 @@ function automation_snmp_edit() {
 		<?php if (read_config_option('drag_and_drop') == 'on') { ?>
         $('#snmp_item').tableDnD({
             onDrop: function(table, row) {
-                loadPageNoHeader('automation_snmp.php?action=ajax_dnd&id=<?php isset_request_var('id') ? print get_request_var('id') : print 0;?>&'+$.tableDnD.serialize());
+                loadPageUsingPostUrl('automation_snmp.php?action=ajax_dnd&id=<?php printf('%d', isset_request_var('id') ? get_request_var('id') : 0);?>&'+$.tableDnD.serialize());
             }
         });
 		<?php } ?>
@@ -716,7 +737,7 @@ function automation_snmp_edit() {
 					applySkin();
 
 					$('#cdialog').dialog({
-						title: '<?php print __('Delete SNMP Option Item');?>',
+						title: <?php print json_encode(__('Delete SNMP Option Item'));?>,
 						close: function () { $('.delete').blur(); $('.selectable').removeClass('selected'); },
 						minHeight: 80,
 						minWidth: 500
@@ -799,7 +820,7 @@ function automation_snmp() {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	function applyFilter() {
 		strURL  = 'automation_snmp.php?header=false';
-		strURL += '&filter='+$('#filter').val();
+		strURL += '&filter='+encodeURIComponent($('#filter').val());
 		strURL += '&rows='+$('#rows').val();
 		loadPageNoHeader(strURL);
 	}
@@ -863,7 +884,7 @@ function automation_snmp() {
 		$sql_order
 		$sql_limit");
 
-	$nav = html_nav_bar('automation_snmp.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 12, __('SNMP Option Sets'), 'page', 'main');
+	$nav = html_nav_bar('automation_snmp.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 12, __('SNMP Option Sets'), 'page', 'main');
 
 	form_start('automation_snmp.php', 'chk');
 
@@ -915,7 +936,7 @@ function automation_snmp() {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	function applyFilter() {
 		strURL  = 'automation_snmp.php?header=false&rows=' + $('#rows').val();
-		strURL += strURL + '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		loadPageNoHeader(strURL);
 	}
 	</script>

@@ -18,7 +18,11 @@ require_once dirname(__DIR__, 3) . '/lib/installer.php';
 function installer_legacy_check($version) {
 	$installer = (new ReflectionClass(Installer::class))->newInstanceWithoutConstructor();
 	$property  = new ReflectionProperty(Installer::class, 'old_cacti_version');
-	$property->setAccessible(true);
+
+	if (PHP_VERSION_ID < 80100) {
+		$property->setAccessible(true);
+	}
+
 	$property->setValue($installer, $version);
 
 	return $installer->isPre_v0_8_UpgradeNeeded();
