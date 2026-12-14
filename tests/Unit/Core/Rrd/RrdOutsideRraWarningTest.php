@@ -95,3 +95,21 @@ test('a process without an RRA folder in its configuration raises no warning', f
 
 	expect(rrdtool_warn_outside_rra($this->root . '/disk2/1.rrd'))->toBeFalse();
 });
+
+test('a process names no more than five folders', function () {
+	/* the folders are remembered for the whole process, so this needs one of its own */
+	$code = '$config = array("rra_path" => "/usr"); $log = array(); $i = 0;'
+		. 'function read_config_option($n) { return ""; } function rrdtool_local_path_is_valid($b, $a, $c) { return false; }'
+		. 'function cacti_log($m) { $GLOBALS["log"][] = $m; }'
+		. 'preg_match("/^function rrdtool_warn_outside_rra\(.*?^}/ms", file_get_contents($argv[1]), $m); eval($m[0]);'
+		. 'foreach (array_slice(glob("/*/*", GLOB_ONLYDIR), 0, 40) as $f) { rrdtool_warn_outside_rra($f . "/1.rrd"); $i++; } echo json_encode(array($i, $log));';
+
+	exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' -- ' . escapeshellarg(dirname(__DIR__, 4) . '/lib/rrd.php'), $output);
+
+	$result = json_decode(implode('', $output), true);
+
+	expect($result[0])->toBeGreaterThan(5)
+		->and($result[1])->toHaveCount(5)
+		->and($result[1][0])->not->toContain('any further folders')
+		->and($result[1][4])->toContain('does not list any further folders');
+});

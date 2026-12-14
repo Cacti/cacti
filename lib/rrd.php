@@ -362,9 +362,10 @@ function rrdtool_local_path_is_valid($base_path, $path, $must_exist = false) {
 
 /**
  * Log a warning when an RRDfile that is about to be updated is outside the RRA folder. The update
- * still runs; a later release refuses it. Each folder is checked and logged once per process,
- * because a poller run can update thousands of files in the same one. Realtime graphs keep their
- * files in their own cache folder, so those are left out.
+ * still runs; a later release refuses it. Each folder is checked once per process, because a poller
+ * run can update thousands of files in the same one. Structured paths use a folder for each Device,
+ * so a process names only the first few folders. Realtime graphs keep their files in their own cache
+ * folder, so those are left out.
  *
  * @param string $path The RRDfile path.
  * @param string $logopt Cacti log facility.
@@ -375,6 +376,7 @@ function rrdtool_warn_outside_rra($path, $logopt = 'POLLER') {
 	global $config;
 
 	static $checked = array();
+	static $logged  = 0;
 
 	/* the RRDtool proxy keeps the files on its own server */
 	if (empty($config['rra_path']) || read_config_option('storage_location') > 0) {
@@ -402,7 +404,11 @@ function rrdtool_warn_outside_rra($path, $logopt = 'POLLER') {
 		return false;
 	}
 
-	cacti_log("WARNING: Updating RRDfiles in '" . $folder . "', which is outside the RRA folder '" . $config['rra_path'] . "'.  Cacti 1.3 will not update them unless the folder is allowed in its settings.", false, $logopt);
+	if (++$logged > 5) {
+		return false;
+	}
+
+	cacti_log("WARNING: Updating RRDfiles in '" . $folder . "', which is outside the RRA folder '" . $config['rra_path'] . "'.  Cacti 1.3 will not update them unless the folder is allowed in its settings." . ($logged == 5 ? '  This process does not list any further folders.' : ''), false, $logopt);
 
 	return true;
 }
