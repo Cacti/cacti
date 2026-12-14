@@ -868,13 +868,19 @@ test('cli tools print the right banners and exit non-zero on errors', function (
 		array('cli/sqltable_to_php.php', array('--table=' . CLIHARD_PREFIX . 'nosuch'), 'does not exist'),
 		array('cli/remove_device.php', array('--id=999999', '--confirm'), 'No matching devices'),
 		array('cli/repair_graphs.php', array('--graph-template-id=1'), '--show-sql or --execute'),
+		array('poller.php', array('--poller=999999'), 'Data Collector (999999) does not exist'),
+		array('poller.php', array('--poller=abc'), 'Data Collector (abc) does not exist'),
 	);
+
+	$pollers = clihard_cell('SELECT COUNT(*) FROM poller');
 
 	foreach ($failures as [$script, $args, $message]) {
 		[$status, $output] = clihard_run($script, $args);
 		expect($status)->toBe(1, $script . ' ' . implode(' ', $args) . "\n" . $output)
 			->and($output)->toContain($message);
 	}
+
+	expect(clihard_cell('SELECT COUNT(*) FROM poller'))->toBe($pollers);
 
 	[$status, $output] = clihard_run('cli/convert_tables.php', array('--table=' . CLIHARD_PREFIX . 'nosuch', '--utf8'));
 	expect($output)->toContain('Converting Tables for Local Database');
