@@ -31,6 +31,10 @@
 
 $cacti_root = dirname(__DIR__, 3);
 
+// The changed-line coverage gates run this suite with CACTI_PR_RAW_COVERAGE
+// set (tests/tools/request_coverage.d/audit-log.sh), so lib/audit*.php are
+// credited before they load.
+require_once $cacti_root . '/tests/Helpers/RequestCoverage.php';
 require_once $cacti_root . '/include/vendor/autoload.php';
 
 $GLOBALS['config'] = [

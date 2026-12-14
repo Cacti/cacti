@@ -39,6 +39,8 @@ if (PHP_SAPI !== 'cli') {
 define('IN_CACTI_INSTALL', true);
 
 $root = dirname(__DIR__, 3);
+// Credits the upgrade to the changed-line coverage gates when they run this probe
+require_once $root . '/tests/Helpers/RequestCoverage.php';
 require $root . '/tests/bootstrap-unit.php';
 require_once $root . '/tests/Helpers/FakeMySQLPDO.php';
 require_once CACTI_PATH_BASE . '/install/functions.php';
