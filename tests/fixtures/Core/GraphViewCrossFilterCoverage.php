@@ -46,9 +46,9 @@ function db_fetch_cell_prepared($sql, $params = []) {
 	return 'device';
 }
 function get_allowed_graph_templates_normalized($sql_where = '', $order = 'name', $limit = '', &$total_rows = 0) {
-	$total_rows = 0;
+	$total_rows = 1;
 
-	return [];
+	return [['id' => 'cg_5', 'name' => 'CPU ' . $sql_where]];
 }
 function cacti_sizeof($value) {
 	return is_countable($value) ? count($value) : 0;
@@ -95,6 +95,7 @@ function html_transform_graph_template_ids($ids) {
 }
 
 cacti_fixture_source_function($root . '/lib/html.php', 'html_make_device_where', __NAMESPACE__);
+cacti_fixture_source_function($root . '/lib/html_graph.php', 'html_graph_device_filters', __NAMESPACE__);
 cacti_fixture_source_function($root . '/lib/html_graph.php', 'create_graphs_preview_filter', __NAMESPACE__);
 cacti_fixture_source_function($root . '/lib/html_graph.php', 'create_listview_filter', __NAMESPACE__);
 
@@ -111,6 +112,35 @@ foreach (['create_graphs_preview_filter', 'create_listview_filter'] as $builder)
 
 	if (!str_contains($host_field['request_vars'], 'graph_template_id')) {
 		throw new RuntimeException($builder . ' does not forward graph_template_id to ajax_hosts');
+	}
+
+	foreach (['-1' => '', '0' => 'gl.host_id=0', '7' => 'gl.host_id=7'] as $id => $where) {
+		$_SESSION['sess_probe_host_id'] = (string) $id;
+		$definition                     = $filters('sess_probe');
+		$choices                        = $definition['rows'][1]['graph_template_id']['array'];
+
+		if ($choices !== [-1 => 'All', 0 => 'None', 'cg_5' => 'CPU ' . $where]) {
+			throw new RuntimeException($builder . ' lost the saved device or template choices');
+		}
+	}
+
+	$_REQUEST['host_id'] = '12';
+	$definition          = $filters('sess_probe');
+	unset($_REQUEST['host_id'], $_SESSION['sess_probe_host_id']);
+
+	if ($definition['rows'][0]['host_id']['id'] !== 12) {
+		throw new RuntimeException($builder . ' ignored the requested device');
+	}
+}
+
+// Only a single, positive template can keep its graph ordering.
+foreach (['5', '5,6', '0', '-1'] as $templates) {
+	$_REQUEST = ['graph_template_id' => $templates, 'graph_order' => 'desc', 'graph_source' => 'traffic'];
+	create_graphs_preview_filter('sess_probe');
+	$expected = $templates === '5' ? ['desc', 'traffic'] : ['', ''];
+
+	if ([$_REQUEST['graph_order'], $_REQUEST['graph_source']] !== $expected) {
+		throw new RuntimeException('Wrong preview ordering for template selection ' . $templates);
 	}
 }
 
