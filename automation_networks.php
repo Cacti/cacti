@@ -291,8 +291,6 @@ function api_networks_duplicate(int $network_id) : void {
  *
  * @param mixed $network_ids A network id or an array of network ids
  * @param array $post        An array of post variables
- *
- * @return void
  */
 function api_networks_change_options(mixed $network_ids, array $post) : void {
 	if (!is_array($network_ids)) {
@@ -345,7 +343,8 @@ function api_networks_discover(int $network_id, bool $discover_debug, bool $disc
 				$args_debug .= ($discover_dryrun) ? ' --dryrun' : '';
 				exec_background(read_config_option('path_php_binary'), '-q ' . read_config_option('path_webroot') . "/poller_automation.php --network=$network_id --force" . $args_debug);
 			} else {
-				$args_debug = ($discover_debug) ? '&debug=true' : '';
+				$args_debug  = ($discover_debug) ? '&debug=true' : '';
+				$args_debug .= ($discover_dryrun) ? '&dryrun=true' : '';
 
 				$url = CACTI_PATH_URL . 'remote_agent.php?action=discover&network=' . $network_id . $args_debug;
 
@@ -370,6 +369,8 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -412,7 +413,7 @@ function form_actions() : void {
 
 					$(function() {
 						//debugger;
-						DownloadStart(\'automation_networks.php?action=export&selected_items=' . gnrv('selected_items') . '\');
+						DownloadStart(' . cacti_js_encode(cacti_url('automation_networks.php', ['action' => 'export', 'selected_items' => serialize($selected_items)])) . ');
 					});
 				</script>
 				<iframe id="download_iframe" style="display:none;"></iframe>';
@@ -629,7 +630,7 @@ function network_get_field_array(array $network = []) : array {
 		'subnet_range' => [
 			'method'        => 'textarea',
 			'friendly_name' => __('Subnet Range'),
-			'description'   => __('Enter valid Network Ranges separated by commas.  You may use an IP address, a Network range such as 192.168.1.0/24 or 192.168.1.0/255.255.255.0, or using wildcards such as 192.168.*.*'),
+			'description'   => __('Enter valid Network Ranges separated by commas.  You may use an IP address, a Network range such as 192.168.1.0/24 or 192.168.1.0/255.255.255.0, or using wildcards such as 192.168.*.*.  Wildcards must be the trailing octets, so a form such as 10.1.*.1 is rejected.'),
 			'value'         => '|arg1:subnet_range|',
 			'textarea_rows' => '4',
 			'textarea_cols' => '80',
@@ -639,12 +640,12 @@ function network_get_field_array(array $network = []) : array {
 		'ignore_ips' => [
 			'method'        => 'textarea',
 			'friendly_name' => __('IP Addresses to Ignore'),
-			'description'   => __('Enter valid comma separated list command of IP Addresses from this range to ignore.'),
+			'description'   => __('Enter a comma separated list of IP Addresses or CIDR blocks such as 192.168.1.0/28 from this range to ignore.'),
 			'value'         => '|arg1:ignore_ips|',
 			'textarea_rows' => '2',
 			'textarea_cols' => '80',
 			'max_length'    => '1024',
-			'placeholder'   => __('Comma delimited list of IP Addresses to not scan')
+			'placeholder'   => __('Comma delimited list of IP Addresses or CIDR blocks to not scan')
 		],
 		'total_ips' => [
 			'method'        => 'other',
@@ -994,7 +995,7 @@ function networks() : void {
 		],
 		'nosort1' => [
 			'display' => __('Status'),
-			'align'   => 'right',
+			'align'   => 'center',
 			'sort'    => 'DESC',
 			'tip'     => __('The Current Status of this Networks Discovery')
 		],
@@ -1038,7 +1039,7 @@ function networks() : void {
 	if (cacti_sizeof($networks)) {
 		foreach ($networks as $network) {
 			if ($network['enabled'] == '') {
-				$mystat       = "<span class='disabled'>" . __('Disabled') . '</span>';
+				$mystat       = "<span class='deviceStatus deviceDisabled'>" . __('Disabled') . '</span>';
 				$progress     = '0/0/0';
 				$status       = [];
 				$updown['up'] = $updown['snmp'] = '0';
@@ -1058,7 +1059,7 @@ function networks() : void {
 						FROM automation_ips
 						WHERE network_id = ?', [$network['id']]);
 
-					$mystat   = "<span class='running'>" . __('Running') . '</span>';
+					$mystat   = "<span class='deviceStatus deviceRecovering'>" . __('Running') . '</span>';
 
 					if (empty($status['total'])) {
 						$progress = '0/0/0';
@@ -1083,7 +1084,7 @@ function networks() : void {
 					$updown['up']   = $network['up_hosts'];
 					$updown['snmp'] = $network['snmp_hosts'];
 
-					$mystat   = "<span class='idle'>" . __('Idle') . '</span>';
+					$mystat   = "<span class='deviceStatus deviceUp'>" . __('Idle') . '</span>';
 					$progress = '0/0/0';
 				}
 			}
@@ -1094,7 +1095,7 @@ function networks() : void {
 			form_selectable_ecell($network['data_collector'], $network['id']);
 			form_selectable_cell($sched_types[$network['sched_type']], $network['id']);
 			form_selectable_cell(number_format_i18n($network['total_ips']), $network['id'], '', 'right');
-			form_selectable_cell($mystat, $network['id'], '', 'right');
+			form_selectable_cell($mystat, $network['id'], '', 'center');
 			form_selectable_cell($progress, $network['id'], '', 'right');
 			form_selectable_cell(number_format_i18n($updown['up']) . '/' . number_format_i18n($updown['snmp']), $network['id'], '', 'right');
 			form_selectable_cell(number_format_i18n($network['threads']), $network['id'], '', 'right');

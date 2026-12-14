@@ -132,26 +132,22 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 
 		$user = is_array($user) ? $user : [];
 
-		if (cacti_sizeof($user)) {
-			if ($user['enabled'] != 'on') {
-				$error     = true;
-				$error_msg = __('Access Denied!  Login failed, account disabled.');
-
-				cacti_log(sprintf('LOGIN FAILED: Local Login Failed for user %s from IP Address %s, account disabled.', $username, get_client_addr()), false, 'AUTH');
-
-				return [];
-			}
-
+		// A disabled account takes the unknown-user branch below: the same generic
+		// failure and the same throw-away hash cost, so it is not distinguishable
+		// from an unknown username by message or timing. Only the log says why.
+		if (cacti_sizeof($user) && $user['enabled'] == 'on') {
 			if (trim($password) == '') {
 				// error
 				$error     = true;
-				$error_msg = __('Access Denied!  No password provided by user.');
+				// An unknown or disabled username with an empty password gets the
+				// generic message, so this one must too. Only the log says why.
+				$error_msg = __('Access Denied!  Login Failed.');
 
 				cacti_log(sprintf('LOGIN FAILED: No password provided for user %s from IP Address %s', $username, get_client_addr()), false, 'AUTH');
 
 				$valid_pass = false;
 			} else {
-				$valid_pass = compat_password_verify($password, $user['password']);
+				$valid_pass = cacti_password_verify_login($password, $user['password']);
 			}
 
 			cacti_log('DEBUG: User \'' . $username . '\' valid password = ' . $valid_pass, false, 'AUTH', POLLER_VERBOSITY_DEBUG);
@@ -161,7 +157,9 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 
 				if (!$error) {
 					$error     = true;
-					$error_msg = __('Access Denied! Login Failed.');
+					// Same msgid as the unknown-user path so the message, translated
+					// or not, does not reveal whether the username exists.
+					$error_msg = __('Access Denied!  Login Failed.');
 
 					cacti_log(sprintf('LOGIN FAILED: Local Login Failed for user %s from IP Address %s', $username, get_client_addr()), false, 'AUTH');
 				}
@@ -169,26 +167,41 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 				return [];
 			}
 		} else {
-			// Run a throw-away verification against a fixed bcrypt hash so an unknown
+			// Run a throw-away verification against a decoy hash so an unknown
 			// username costs the same as a known one. Without this, the valid-user path
-			// runs bcrypt (tens of ms) while the unknown-user path returns immediately,
-			// and the response-time delta lets an attacker enumerate valid usernames.
-			// The verify result is discarded; this fixed hash is tied to no account.
+			// runs the password hash (tens of ms) while the unknown-user path returns
+			// immediately, and the response-time delta lets an attacker enumerate valid
+			// usernames. The decoy carries the algorithm and cost that new hashes use,
+			// so it cannot drift from them the way a fixed literal did. The verify
+			// result is discarded; the decoy is tied to no account.
 			//
 			// Gate the dummy verify on the same non-empty condition the known-user
-			// path uses: that branch skips compat_password_verify() when the password
+			// path uses: that branch skips cacti_password_verify_login() when the password
 			// is empty, so the dummy verify must skip it too. Otherwise an empty
 			// password would expose a reversed timing distinction (known user fast,
 			// unknown user slow) and still leak username validity.
 			if (trim($password) != '') {
-				compat_password_verify((string) $password, '$2y$10$VWBpVwPd5enH/FIf0bNNxO0d12/V8EZag/sNP.SQqsyYWyOFXvaV.');
+				cacti_password_verify_login((string) $password, cacti_password_decoy_hash());
 			}
 
 			// error
 			$error     = true;
 			$error_msg = __('Access Denied!  Login Failed.');
 
-			cacti_log(sprintf('LOGIN FAILED: Invalid user %s specified from IP Address %s', $username, get_client_addr()), false, 'AUTH');
+			if (cacti_sizeof($user)) {
+				cacti_log(sprintf('LOGIN FAILED: Local Login Failed for user %s from IP Address %s, account disabled.', $username, get_client_addr()), false, 'AUTH');
+			} else {
+				cacti_log(sprintf('LOGIN FAILED: Invalid user %s specified from IP Address %s', $username, get_client_addr()), false, 'AUTH');
+			}
+
+			return [];
+		}
+
+		// Sign in applies the inactive account policy too, or an expired account
+		// could restart its clock before the next maintenance run disables it.
+		if (!secpass_login_expiry_check((int) $user['id'], time())) {
+			$error     = true;
+			$error_msg = __('Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator.');
 
 			return [];
 		}
@@ -200,7 +213,8 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 
 	/**
 	 * Forces a password change when the stored password no longer meets the
-	 * configured complexity rules, and records the last-login timestamp.
+	 * configured complexity rules. secpass_login_expiry_check() records the
+	 * last-login timestamp before this runs.
 	 * Ported from secpass_login_process()'s tail. Exits directly (as the
 	 * original did) when a forced change redirect is required.
 	 */
@@ -223,16 +237,6 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 
 				exit;
 			}
-		}
-
-		// Set the last Login time
-		if (read_config_option('secpass_expireaccount') > 0) {
-			db_execute_prepared("UPDATE user_auth
-				SET lastlogin = ?
-				WHERE username = ?
-				AND realm = 0
-				AND enabled = 'on'",
-				[time(), $username]);
 		}
 	}
 

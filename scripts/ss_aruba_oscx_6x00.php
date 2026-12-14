@@ -7,7 +7,7 @@ if (!isset($called_by_script_server)) {
 	include_once(__DIR__ . '/../lib/snmp.php');
 
 	array_shift($_SERVER['argv']);
-	print call_user_func_array('ss_aruba_oscx_6x00', $_SERVER['argv']);
+	print call_user_func_array(ss_aruba_oscx_6x00(...), $_SERVER['argv']);
 } else {
 	include_once(__DIR__ . '/../lib/snmp.php');
 }
@@ -73,6 +73,10 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 		WHERE id = ?',
 		[$host_id]);
 
+	if (!is_array($host) || !cacti_sizeof($host)) {
+		return 'U';
+	}
+
 	// is it standalone switch or VSF stack member?
 	if ($object == 'vsf') {
 		if (cacti_snmp_walk($host['hostname'],
@@ -88,6 +92,7 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 			$host['snmp_port'],
 			$host['snmp_timeout'],
 			$host['snmp_retries'],
+			$host['max_oids'],
 			SNMP_POLLER,
 			$host['snmp_engine_id'])) { // it is standalone
 			$oids['vsf'] = $oids['vsf_standalone'];
@@ -97,7 +102,7 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 		}
 	}
 
-	if ($cmd == 'index') {
+	if ($cmd === 'index') {
 		if ($vsf_standalone && $object == 'vsf') {
 			print '1' . PHP_EOL;
 		} else {
@@ -114,10 +119,11 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 				$host['snmp_port'],
 				$host['snmp_timeout'],
 				$host['snmp_retries'],
+				$host['max_oids'],
 				SNMP_POLLER,
 				$host['snmp_engine_id']);
 
-			foreach ($return_arr as $key=>$value) {
+			foreach ($return_arr as $value) {
 				$parts = explode('.', $value['oid']);
 				$count = cacti_sizeof($parts);
 
@@ -133,7 +139,7 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 				print $index . PHP_EOL;
 			}
 		}
-	} elseif ($cmd == 'num_index') {
+	} elseif ($cmd === 'num_index') {
 		if ($vsf_standalone && $object == 'vsf') {
 			print '1' . PHP_EOL;
 		} else {
@@ -150,12 +156,13 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 				$host['snmp_port'],
 				$host['snmp_timeout'],
 				$host['snmp_retries'],
+				$host['max_oids'],
 				SNMP_POLLER,
 				$host['snmp_engine_id']));
 		}
-	} elseif ($cmd == 'query') {
+	} elseif ($cmd === 'query') {
 		// fake state for standalone switch
-		if ($vsf_standalone && $object == 'vsf' && $what == 'state') {
+		if ($vsf_standalone && $object == 'vsf' && $what === 'state') {
 			print '1:3' . PHP_EOL;
 		} else {
 			$return_arr  = cacti_snmp_walk($host['hostname'],
@@ -171,10 +178,11 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 				$host['snmp_port'],
 				$host['snmp_timeout'],
 				$host['snmp_retries'],
+				$host['max_oids'],
 				SNMP_POLLER,
 				$host['snmp_engine_id']);
 
-			foreach ($return_arr as $key=>$value) {
+			foreach ($return_arr as $value) {
 				$parts = explode('.', $value['oid']);
 				$count = cacti_sizeof($parts);
 
@@ -193,7 +201,7 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 				}
 
 				// ok = fan, normal = tempsensor
-				if ($what == 'state') {
+				if ($what === 'state') {
 					if ($object == 'fan' || $object == 'power') {
 						print $index . ':' . (cacti_strtolower($value['value']) == 'ok' ? '1' : '0') . PHP_EOL;
 					} elseif ($object == 'temp') {
@@ -201,7 +209,7 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 					} elseif ($object == 'vsf') {
 						print $index . ':' . $state_table[$value['value']] . PHP_EOL;
 					}
-				} elseif ($what == 'actual') {
+				} elseif ($what === 'actual') {
 					if ($object == 'temp') {
 						print $index . ':' . ($value['value'] / 1000) . PHP_EOL;
 					} else {
@@ -212,10 +220,10 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 				}
 			}
 		}
-	} elseif ($cmd == 'get') {
+	} elseif ($cmd === 'get') {
 		// fake for standalone device
 		if ($vsf_standalone && $object == 'vsf') {
-			if ($what == 'state') {
+			if ($what === 'state') {
 				return 3;
 			} else {
 				$return_val = cacti_snmp_getnext($host['hostname'],
@@ -252,7 +260,7 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 				$host['snmp_engine_id']);
 		}
 
-		if ($what == 'state') {
+		if ($what === 'state') {
 			if ($object == 'fan' || $object == 'power') {
 				return (cacti_strtolower($return_val) == 'ok' ? '1' : '0');
 			}
@@ -264,7 +272,7 @@ function ss_aruba_oscx_6x00(int $host_id = 0, string $object = 'fan', string $cm
 			if ($object == 'vsf') {
 				return $state_table[$return_val];
 			}
-		} elseif ($what == 'actual') {
+		} elseif ($what === 'actual') {
 			if ($object == 'temp') {
 				return (intval($return_val) / 1000);
 			} else {

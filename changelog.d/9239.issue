@@ -1,0 +1,1 @@
+Graph Management treats a plain numeric template filter as a graph template id instead of logging warnings

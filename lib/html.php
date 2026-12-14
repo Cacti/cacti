@@ -58,8 +58,6 @@
  * @param mixed $add_label Used with legacy behavior to add specific text to the link.
  *                         This parameter is only used in the legacy behavior.
  * @param bool  $showcols  Show the column selector icon
- *
- * @return void
  */
 function html_start_box(string $title, string $width, bool $div, int $cell_padding, string $align,
 	mixed $url_or_buttons, mixed $add_label = false, bool $showcols = false) : void {
@@ -159,7 +157,7 @@ function html_start_box(string $title, string $width, bool $div, int $cell_paddi
 		}
 
 		if ($url_or_buttons != '' && !is_array($url_or_buttons)) {
-			print "<span class='cactiFilterAdd' title='$add_label'><a class='linkOverDark' href='" . htmle($url_or_buttons) . "'><i class='ti ti-plus plusAdd'></i></a></span>";
+			print "<span class='cactiFilterAdd' title='" . htmle($add_label) . "'><a class='linkOverDark' href='" . htmle($url_or_buttons) . "'><i class='ti ti-plus plusAdd'></i></a></span>";
 		} else {
 			if (is_array($url_or_buttons)) {
 				if (cacti_sizeof($url_or_buttons)) {
@@ -196,7 +194,7 @@ function html_start_box(string $title, string $width, bool $div, int $cell_paddi
 							$title = $add_label;
 						}
 
-						print "<span class='cactiFilterAdd' title='$title'><a" . (isset($icon['id']) ? " id='" . $icon['id'] . "'" : '') . " class='" . trim($classo) . "' href='$href'$data_url><i class='$classi'></i></a></span>";
+						print "<span class='cactiFilterAdd' title='" . htmle($title) . "'><a" . (isset($icon['id']) ? " id='" . htmle($icon['id']) . "'" : '') . " class='" . htmle(trim($classo)) . "' href='$href'$data_url><i class='" . htmle($classi) . "'></i></a></span>";
 					}
 				}
 			} else {
@@ -226,15 +224,6 @@ function html_start_box(string $title, string $width, bool $div, int $cell_paddi
 /**
  * Wrapper function for the html_start_box to control filters which presently are displayed
  * as tables in Cacti.  This function will show the three bar show/hide column setting
- *
- * @param string $title
- * @param mixed  $url_or_buttons
- * @param bool   $div
- * @param bool   $showcols
- * @param mixed  $add_label
- * @param string $width
- *
- * @return void
  */
 function html_filter_start_box(string $title, mixed $url_or_buttons = '', bool $div = false, bool $showcols = true, mixed $add_label = false, string $width = '100%') : void {
 	html_start_box($title, $width, $div, 3, 'center', $url_or_buttons, $add_label, $showcols);
@@ -257,11 +246,11 @@ function html_filter_start_box(string $title, mixed $url_or_buttons = '', bool $
  */
 function html_sub_tabs(array $tabs, string $uri = '', string $session_var = '') : void {
 	// determine the session variables if not set
-	if ($session_var == '') {
+	if ($session_var === '') {
 		$session_var = basename(get_current_page(), '.php') . '_current_tab';
 	}
 
-	$page_name = get_current_page() . '?' . $uri . ($uri != '' ? '&' : '');
+	$page_name = get_current_page() . '?' . $uri . ($uri !== '' ? '&' : '');
 
 	// set the default settings category
 	if (!isrv('tab')) {
@@ -315,8 +304,6 @@ function html_sub_tabs(array $tabs, string $uri = '', string $session_var = '') 
  *
  * @param bool $trailing_br Whether to draw a trailing <br> tag after ending
  * @param bool $div         Whether type of box is div or table
- *
- * @return void
  */
 function html_end_box(bool $trailing_br = true, bool $div = false) : void {
 	if ($div) {
@@ -325,7 +312,7 @@ function html_end_box(bool $trailing_br = true, bool $div = false) : void {
 		print '</table></div>';
 	}
 
-	if ($trailing_br == true) {
+	if ($trailing_br === true) {
 		print "<div class='break'></div>";
 	}
 }
@@ -347,8 +334,6 @@ function html_filter_end_box() : void {
  * @param int    $columns           The number of columns to present
  * @param int    $tree_id           The tree id if this is a tree thumbnail
  * @param int    $branch_id         The branch id if this is a tree thumbnail
- *
- * @return void
  */
 function html_graph_area(array &$graph_array, string $no_graphs_message = '', string $extra_url_args = '',
 	string $header = '', int $columns = 0, int $tree_id = 0, int $branch_id = 0) : void {
@@ -381,7 +366,7 @@ function html_graph_area(array &$graph_array, string $no_graphs_message = '', st
 	print '<div class=\'graphPage\'>';
 
 	if ($num_graphs > 0) {
-		if ($header != '') {
+		if ($header !== '') {
 			print $header;
 		}
 
@@ -398,7 +383,7 @@ function html_graph_area(array &$graph_array, string $no_graphs_message = '', st
 			?>
 			<div class='graphWrapperOuter cols<?php print $columns; ?>' data-disabled='<?php print($graph['disabled'] == 'on' ? 'true' : 'false'); ?>'>
 				<div>
-					<div class='graphWrapper' id='wrapper_<?php print $graph['local_graph_id']?>' graph_width='<?php print $graph['width']; ?>' graph_height='<?php print $graph['height']; ?>' title_font_size='<?php print((read_user_setting('custom_fonts') == 'on') ? read_user_setting('title_size') : read_config_option('title_size')); ?>'></div>
+					<div class='graphWrapper' id='wrapper_<?php print $graph['local_graph_id']?>' graph_width='<?php print $graph['width']; ?>' graph_height='<?php print $graph['height']; ?>' title_font_size='<?php print html_escape_attr((read_user_setting('custom_fonts') == 'on') ? read_user_setting('title_size') : read_config_option('title_size')); ?>'></div>
 					<?php if (is_realm_allowed(27)) { ?>
 					<div id='dd<?php print $graph['local_graph_id']; ?>' class='noprint graphDrillDown <?php print graph_drilldown_display_class(); ?>'>
 						<?php graph_drilldown_icons($graph['local_graph_id'], 'graph_buttons', $tree_id, $branch_id); ?>
@@ -410,7 +395,7 @@ function html_graph_area(array &$graph_array, string $no_graphs_message = '', st
 			<?php
 		}
 	} else {
-		if ($no_graphs_message != '') {
+		if ($no_graphs_message !== '') {
 			print "<div class='tableHeaderGraph'><span><em>$no_graphs_message</em></span></div>";
 		}
 	}
@@ -431,8 +416,6 @@ function html_graph_area(array &$graph_array, string $no_graphs_message = '', st
  * @param int    $columns           The number of columns to present
  * @param int    $tree_id           The tree id if this is a tree thumbnail
  * @param int    $branch_id         The branch id if this is a tree thumbnail
- *
- * @return void
  */
 function html_graph_thumbnail_area(array &$graph_array, string $no_graphs_message = '', string $extra_url_args = '', string $header = '',
 	int $columns = 0, int $tree_id = 0, int $branch_id = 0) : void {
@@ -465,7 +448,7 @@ function html_graph_thumbnail_area(array &$graph_array, string $no_graphs_messag
 	print '<div class=\'graphPage\'>';
 
 	if ($num_graphs > 0) {
-		if ($header != '') {
+		if ($header !== '') {
 			print $header;
 		}
 
@@ -529,7 +512,7 @@ function html_graph_thumbnail_area(array &$graph_array, string $no_graphs_messag
 			<?php
 		}
 	} else {
-		if ($no_graphs_message != '') {
+		if ($no_graphs_message !== '') {
 			print "<div class='tableHeaderGraph'><span><em>$no_graphs_message</em></span></div>";
 		}
 	}
@@ -554,8 +537,6 @@ function graph_drilldown_display_class() : string {
  * @param string $type           The type of icons to generate, default is 'graph_buttons'.
  * @param int    $tree_id        The ID of the tree, default is 0.
  * @param int    $branch_id      The ID of the branch, default is 0.
- *
- * @return void
  */
 function graph_drilldown_icons(int $local_graph_id, string $type = 'graph_buttons', int $tree_id = 0, int $branch_id = 0) : void {
 	static $rand = 0;
@@ -574,7 +555,7 @@ function graph_drilldown_icons(int $local_graph_id, string $type = 'graph_button
 	print "<a class='iconLink mrtg' href='#' id='graph_" . $local_graph_id . "_mrtg'><i class='drillDown ti ti-table threeBars' title='" . __esc('Time View') . "'></i></a><br>";
 
 	if (is_realm_allowed(3)) {
-		$host_id = db_fetch_cell_prepared('SELECT host_id
+		$host_id = (int) db_fetch_cell_prepared('SELECT host_id
 			FROM graph_local
 			WHERE id = ?',
 			[$local_graph_id]);
@@ -732,6 +713,28 @@ function html_nav_bar(string $base_url, int $max_pages, int $current_page, int $
 }
 
 /**
+ * Record the columns this table can be sorted by for validate_sort_column().
+ *
+ * The list is kept per script and columns are only added to it, so it covers
+ * every sortable table the script has drawn in this session whatever action,
+ * tab or filter state the request named.
+ */
+function html_header_sort_register(array $header_items) : void {
+	$page    = (string) get_current_page(false);
+	$columns = $_SESSION['valid_sort_columns'][$page] ?? [];
+
+	foreach (array_keys($header_items) as $column) {
+		$column = (string) $column;
+
+		if ($column !== '' && !str_contains($column, 'nosort') && !in_array($column, $columns, true)) {
+			$columns[] = $column;
+		}
+	}
+
+	$_SESSION['valid_sort_columns'][$page] = $columns;
+}
+
+/**
  * Retrieve the sort history for this renderer instance, action and tab.
  */
 function html_header_sort_order(int $page_count) : array {
@@ -771,7 +774,7 @@ function html_header_sort_column(array $display_array, string $db_column, string
 
 	if ($sort_column == $db_column) {
 		$icon      = $sort_direction;
-		$direction = $sort_direction == 'ASC' ? 'DESC' : 'ASC';
+		$direction = $sort_direction === 'ASC' ? 'DESC' : 'ASC';
 		$isSort    = $db_column == $primarySort ? 'primarySort' : 'secondarySort';
 	} elseif (isset($order_data[$db_column])) {
 		$icon      = $order_data[$db_column];
@@ -807,8 +810,6 @@ function html_header_sort_column(array $display_array, string $db_column, string
  * @param int    $last_item_colspan The TD 'colspan' to apply to the last cell in the row
  * @param string $url               A base url to redirect sort actions to
  * @param string $return_to         The id of the object to inject output into as a result of the sort action
- *
- * @return void
  */
 function html_header_sort(array $header_items, string $sort_column, string $sort_direction, int $last_item_colspan = 1, string $url = '', string $return_to = '') : void {
 	static $page_count = 0;
@@ -816,6 +817,8 @@ function html_header_sort(array $header_items, string $sort_column, string $sort
 	$table_id = form_get_table_id();
 
 	$header_items = form_process_visible_display_text($table_id, $header_items);
+
+	html_header_sort_register($header_items);
 
 	$order_data = html_header_sort_order($page_count);
 
@@ -850,7 +853,7 @@ function html_header_sort(array $header_items, string $sort_column, string $sort
 			print '<th ' . ($tip != '' ? "title='" . htmle($tip) . "'" : '') . " class='$nohide $align' " . ((($i + 1) == cacti_count($header_items)) ? "colspan='$last_item_colspan' " : '') . '>' . $display_text . '</th>';
 		} else {
 			print '<th ' . ($tip != '' ? "title='" . htmle($tip) . "'" : '') . " class='sortable $align $nohide $isSort'>";
-			print "<div class='sortinfo' sort-return='" . ($return_to == '' ? 'main' : $return_to) . "' sort-page='" . ($url == '' ? htmle(get_current_page(false)) : $url) . "' sort-column='$db_column' sort-direction='$direction'><div class='textSubHeaderDark'>" . $display_text . "<i class='$icon'></i></div></div></th>";
+			print "<div class='sortinfo' sort-return='" . ($return_to === '' ? 'main' : $return_to) . "' sort-page='" . htmle($url === '' ? get_current_page(false) : $url) . "' sort-column='$db_column' sort-direction='$direction'><div class='textSubHeaderDark'>" . $display_text . "<i class='$icon'></i></div></div></th>";
 		}
 
 		$i++;
@@ -878,8 +881,6 @@ function html_header_sort(array $header_items, string $sort_column, string $sort
  * @param string $form_action    The url to post the 'select all' form to
  * @param string $return_to      The id of the object to inject output into as a result of the sort action
  * @param string $prefix         The prefix to use for the checkbox names
- *
- * @return void
  */
 function html_header_sort_checkbox(array $header_items, string $sort_column, string $sort_direction,
 	bool $include_form = true, string $form_action = '', string $return_to = '', string $prefix = 'chk') : void {
@@ -888,6 +889,8 @@ function html_header_sort_checkbox(array $header_items, string $sort_column, str
 	$table_id = form_get_table_id();
 
 	$header_items = form_process_visible_display_text($table_id, $header_items);
+
+	html_header_sort_register($header_items);
 
 	$order_data = html_header_sort_order($page_count);
 
@@ -925,11 +928,11 @@ function html_header_sort_checkbox(array $header_items, string $sort_column, str
 			print '<th ' . ($tip != '' ? "title='" . htmle($tip) . "'" : '') . " class='$align $nohide'>" . $display_text . '</th>';
 		} else {
 			print '<th ' . ($tip != '' ? "title='" . htmle($tip) . "'" : '') . " class='sortable $align $nohide $isSort'>";
-			print "<div class='sortinfo' sort-return='" . ($return_to == '' ? 'main' : $return_to) . "' sort-page='" . htmle($form_action) . "' sort-column='$db_column' sort-direction='$direction'><div class='textSubHeaderDark'>" . $display_text . "<i class='$icon'></i></div></div></th>";
+			print "<div class='sortinfo' sort-return='" . ($return_to === '' ? 'main' : $return_to) . "' sort-page='" . htmle($form_action) . "' sort-column='$db_column' sort-direction='$direction'><div class='textSubHeaderDark'>" . $display_text . "<i class='$icon'></i></div></div></th>";
 		}
 	}
 
-	print "<th class='tableSubHeaderCheckbox'><input id='selectall' class='checkbox' type='checkbox' title='" . __esc('Select All Rows') . "' onClick='selectAll(\"$prefix\",this.checked)'><label class='formCheckboxLabel' title='" . __esc('Select All Rows') . "' for='selectall'></label></th>" . ($include_form ? "<th style='display:none;'><form id='$prefix' name='$prefix' method='post' action='$form_action'></th>" : '');
+	print "<th class='tableSubHeaderCheckbox'><input id='selectall' class='checkbox' type='checkbox' title='" . __esc('Select All Rows') . "' onClick='selectAll(\"$prefix\",this.checked)'><label class='formCheckboxLabel' title='" . __esc('Select All Rows') . "' for='selectall'></label></th>" . ($include_form ? "<th style='display:none;'><form id='$prefix' name='$prefix' method='post' action='" . htmle($form_action) . "'></th>" : '');
 	print '</tr></thead>';
 
 	$page_count++;
@@ -943,8 +946,6 @@ function html_header_sort_checkbox(array $header_items, string $sort_column, str
  *                                 array('display' = 'blah', 'align' = 'blah')
  * @param int   $last_item_colspan The TD 'colspan' to apply to the last cell in the row
  * @param bool  $resizable         Is the header resizable
- *
- * @return void
  */
 function html_header(array $header_items, int $last_item_colspan = 1, bool $resizable = true) : void {
 	$table_id = form_get_table_id();
@@ -1004,8 +1005,6 @@ function html_header(array $header_items, int $last_item_colspan = 1, bool $resi
  *                                 optional alignment.
  * @param int   $last_item_colspan The TD 'colspan' to apply to the last cell in the row
  * @param bool  $resizable         Will this header be resizable
- *
- * @return void
  */
 function html_section_header(mixed $header_item, int $last_item_colspan = 1, bool $resizable = true) : void {
 	print "<tr class='tableHeader " . ($last_item_colspan > 1 || !$resizable ? 'tableFixed' : '') . "'>";
@@ -1030,8 +1029,6 @@ function html_section_header(mixed $header_item, int $last_item_colspan = 1, boo
  * @param string $form_action  The url to post the 'select all' form to
  * @param bool   $resizable    Whether the table is resizable
  * @param string $prefix       The prefix to use for the checkbox names
- *
- * @return void
  */
 function html_header_checkbox(array $header_items, bool $include_form = true, string $form_action = '', bool $resizable = true, string $prefix = 'chk') : void {
 	$table_id = form_get_table_id();
@@ -1081,8 +1078,50 @@ function html_header_checkbox(array $header_items, bool $include_form = true, st
 		}
 	}
 
-	print "<th class='tableSubHeaderCheckbox'><input id='selectall' class='checkbox' type='checkbox' title='" . __esc('Select All Rows') . "' onClick='selectAll(\"$prefix\",this.checked)'><label class='formCheckboxLabel' title='" . __esc('Select All') . "' for='selectall'></label></th>" . ($include_form ? "<th style='display:none;'><form id='$prefix' name='$prefix' method='post' action='$form_action'></th>" : '');
+	print "<th class='tableSubHeaderCheckbox'><input id='selectall' class='checkbox' type='checkbox' title='" . __esc('Select All Rows') . "' onClick='selectAll(\"$prefix\",this.checked)'><label class='formCheckboxLabel' title='" . __esc('Select All') . "' for='selectall'></label></th>" . ($include_form ? "<th style='display:none;'><form id='$prefix' name='$prefix' method='post' action='" . htmle($form_action) . "'></th>" : '');
 	print '</tr></thead>';
+}
+
+/**
+ * html_device_permission_rows - draws the device rows of a user or user group
+ * Device Permissions tab
+ *
+ * @param array  $hosts             The devices on this page, with the permission column
+ * @param array  $host_graphs       Graph counts keyed by device id
+ * @param array  $host_data_sources Data Source counts keyed by device id
+ * @param mixed  $policy_hosts      The device policy, 1 for allow and 2 for deny
+ * @param string $member_column     The column holding an explicit permission, user_id or group_id
+ * @param int    $columns           The number of table columns, without the checkbox
+ */
+function html_device_permission_rows(array $hosts, array $host_graphs, array $host_data_sources, mixed $policy_hosts, string $member_column, int $columns) : void {
+	if (!cacti_sizeof($hosts)) {
+		print '<tr class="tableRow odd"><td colspan="' . ($columns + 1) . '"><em>' . __('No Matching Devices Found') . '</em></td></tr>';
+
+		return;
+	}
+
+	$granted    = '<span class="accessGranted">' . __('Access Granted') . '</span>';
+	$restricted = '<span class="accessRestricted">' . __('Access Restricted') . '</span>';
+
+	foreach ($hosts as $host) {
+		form_alternate_row('line' . $host['id'], true);
+
+		form_selectable_cell(filter_value($host['description'], grv('filter')), $host['id']);
+		form_selectable_cell($host['id'], $host['id']);
+
+		// An explicit permission inverts the device policy.
+		$allowed = ($policy_hosts == 1) !== !empty($host[$member_column]);
+
+		form_selectable_cell($allowed ? $granted : $restricted, $host['id']);
+		form_selectable_cell(($host_graphs[$host['id']] ?? 0), $host['id']);
+		form_selectable_cell(($host_data_sources[$host['id']] ?? 0), $host['id']);
+		form_selectable_cell(get_colored_device_status(($host['disabled'] == 'on'), $host['status']), $host['id']);
+		form_selectable_cell(filter_value($host['hostname'], grv('filter')), $host['id']);
+
+		form_checkbox_cell($host['description'], $host['id']);
+
+		form_end_row();
+	}
 }
 
 /**
@@ -1127,14 +1166,12 @@ function html_header_checkbox(array $header_items, bool $include_form = true, st
  * @param string $column_id      Used to identify the key to be used for id data. this
  *                               is only applicable if the array is formatted using the second method above
  * @param string $prev_val       The current value of this form element
- *
- * @return void
  */
 function html_create_list(array $form_data, string $column_display, string $column_id, string $prev_val) : void {
 	if (cacti_sizeof($form_data)) {
 		foreach ($form_data as $key => $row) {
 			if (is_array($row)) {
-				if ($column_id != '') {
+				if ($column_id !== '') {
 					print "<option value='" . htmle($row[$column_id]) . "'";
 				} else {
 					print "<option value='" . htmle($key) . "'";
@@ -1143,9 +1180,9 @@ function html_create_list(array $form_data, string $column_display, string $colu
 				print "<option value='" . htmle($key) . "'";
 			}
 
-			if ($column_id != '' && isset($row[$column_id]) && $prev_val == $row[$column_id]) {
+			if ($column_id !== '' && isset($row[$column_id]) && $prev_val == $row[$column_id]) {
 				print ' selected';
-			} elseif ($column_id == '' && $key == $prev_val) {
+			} elseif ($column_id === '' && $key == $prev_val) {
 				print ' selected';
 			}
 
@@ -1396,8 +1433,6 @@ function html_split_string(string $string, int $length = 90, int $forgiveness = 
  * @param string $url_data         - any extra GET url information to pass on when referencing any
  *                                 external url
  * @param bool   $disable_controls - whether to hide all edit/delete functionality on this form
- *
- * @return void
  */
 function draw_graph_items_list(array $item_list, string $filename, string $url_data, bool $disable_controls) : void {
 	global $consolidation_functions, $graph_item_types;
@@ -1500,9 +1535,6 @@ function draw_graph_items_list(array $item_list, string $filename, string $url_d
 
 					break;
 				case preg_match('/(TICK)/', $_graph_type_name):
-					$matrix_title = $item['data_source_name'] . ': ' . $item['text_format'];
-
-					break;
 				case preg_match('/(AREA|STACK|GPRINT|LINE[123])/', $_graph_type_name):
 					$matrix_title = $item['data_source_name'] . ': ' . $item['text_format'];
 
@@ -1570,7 +1602,7 @@ function draw_graph_items_list(array $item_list, string $filename, string $url_d
 			print "<td class='prewrap' style='$this_row_style'>";
 
 			if ($item['cdef_name'] != '') {
-				print $item['cdef_name'];
+				print htmle($item['cdef_name']);
 			} else {
 				print '-';
 			}
@@ -1580,7 +1612,7 @@ function draw_graph_items_list(array $item_list, string $filename, string $url_d
 			print "<td class='prewrap' style='$this_row_style'>";
 
 			if ($item['vdef_name'] != '') {
-				print $item['vdef_name'];
+				print htmle($item['vdef_name']);
 			} else {
 				print '-';
 			}
@@ -1592,10 +1624,10 @@ function draw_graph_items_list(array $item_list, string $filename, string $url_d
 			if (preg_match('/(AREA|STACK|TICK|LINE[123])/', $_graph_type_name)) {
 				if (preg_match('/(AREA|STACK)/', $_graph_type_name)) {
 					if ($item['hex'] != '') {
-						$color1 = $item['hex'] . $item['alpha'];
+						$color1 = htmle($item['hex'] . $item['alpha']);
 
 						if ($item['hex2'] != '') {
-							$color2 = $item['hex2'] . ($item['hex2'] != '' ? $item['alpha2'] : '');
+							$color2 = htmle($item['hex2'] . $item['alpha2']);
 						} else {
 							$color2 = $blank;
 						}
@@ -1604,7 +1636,7 @@ function draw_graph_items_list(array $item_list, string $filename, string $url_d
 					}
 				} else {
 					if ($item['hex'] != '') {
-						$color1 = $item['hex'] . $item['alpha'];
+						$color1 = htmle($item['hex'] . $item['alpha']);
 					} else {
 						$color1 = $blank;
 					}
@@ -1772,8 +1804,6 @@ function is_menu_pick_active(string $menu_url) : bool {
  * draw_menu - draws the cacti menu for display in the console
  *
  * @param mixed $user_menu - the user menu to display
- *
- * @return void
  */
 function draw_menu(mixed $user_menu = '') : void {
 	global $user_auth_realm_filenames, $menu, $menu_glyphs;
@@ -1846,7 +1876,7 @@ function draw_menu(mixed $user_menu = '') : void {
 
 					if ($current_realm_id == -1 || is_realm_allowed($current_realm_id) || !isset($user_auth_realm_filenames[$basename])) {
 						// if the current page exists in the sub-items array, draw each sub-item
-						if (array_key_exists(get_current_page(), $item_title) == true) {
+						if (array_key_exists(get_current_page(), $item_title) === true) {
 							$draw_sub_items = true;
 						} else {
 							$draw_sub_items = false;
@@ -1863,7 +1893,7 @@ function draw_menu(mixed $user_menu = '') : void {
 
 							/* always draw the first item (parent), only draw the children if we are viewing a page
 							that is contained in the sub-items array */
-							if (($i == 0) || ($draw_sub_items)) {
+							if (($i === 0) || ($draw_sub_items)) {
 								if (is_menu_pick_active($item_sub_url)) {
 									print "<li><a role='menuitem' class='pic selected' href='";
 									print htmle($item_sub_url) . "'";
@@ -1933,8 +1963,6 @@ function draw_menu(mixed $user_menu = '') : void {
  *                             be compatible with the form_dropdown() function
  * @param int   $delete_action - if there is a delete action that should suppress removal of rows
  *                             specify it here.  If you don't want any delete actions, set to 0.
- *
- * @return void
  */
 function draw_actions_dropdown(array $actions_array, int $delete_action = 1) : void {
 	global $form_id;
@@ -2025,8 +2053,6 @@ function draw_actions_dropdown(array $actions_array, int $delete_action = 1) : v
  * @param string $matrix_name       The name to be displayed in the matrix header.
  * @param string $matrix_text_color The color of the text in the matrix header.
  * @param int    $column_span       The number of columns the header item should span. Default is 1.
- *
- * @return void
  */
 function DrawMatrixHeaderItem(string $matrix_name, string $matrix_text_color, int $column_span = 1) : void {
 	?>
@@ -2044,8 +2070,6 @@ function DrawMatrixHeaderItem(string $matrix_name, string $matrix_text_color, in
  * to prevent XSS attacks.
  *
  * @param string $text The text to be displayed inside the table cell.
- *
- * @return void
  */
 function form_area(string $text) : void {
 	?>
@@ -2350,9 +2374,7 @@ function html_graph_tabs_right() : void {
 			$tabs_right[$i]['selected'] = true;
 		}
 
-		if (!isset($tabs_right[$i]['selected'])) {
-			$tabs_right[$i]['selected'] = false;
-		}
+		$tabs_right[$i]['selected'] ??= false;
 
 		$i++;
 	}
@@ -2365,7 +2387,7 @@ function html_graph_tabs_right() : void {
 				if ($tab['image'] != '') {
 					print "<li><a id='treeview' role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'><img src='" . $tab['image'] . "' alt='' style='vertical-align:bottom;'></a></li>";
 				} else {
-					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . $tab['title'] . '</a></li>';
+					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . htmle($tab['title']) . '</a></li>';
 				}
 
 				break;
@@ -2373,7 +2395,7 @@ function html_graph_tabs_right() : void {
 				if ($tab['image'] != '') {
 					print "<li><a id='listview' role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'><img src='" . $tab['image'] . "' alt='' style='vertical-align:bottom;'></a></li>";
 				} else {
-					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . $tab['title'] . '</a></li>';
+					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . htmle($tab['title']) . '</a></li>';
 				}
 
 				break;
@@ -2381,7 +2403,7 @@ function html_graph_tabs_right() : void {
 				if ($tab['image'] != '') {
 					print "<li><a role='tab' id='preview' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'><img src='" . $tab['image'] . "' alt='' style='vertical-align:bottom;'></a></li>";
 				} else {
-					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . $tab['title'] . '</a></li>';
+					print "<li><a role='tab' title='" . htmle($tab['title']) . "' class='righttab " . ($tab['selected'] === true ? " selected' aria-selected='true'" : "' aria-selected='false'") . " href='" . $tab['url'] . "'>" . htmle($tab['title']) . '</a></li>';
 				}
 
 				break;
@@ -2432,19 +2454,19 @@ function html_make_device_where() : string {
 	$sql_where = '';
 
 	if (isrv('site_id') && gfrv('site_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' (') . 'h.site_id = ' . grv('site_id');
+		$sql_where .= ' (h.site_id = ' . grv('site_id');
 	}
 
 	if (isrv('location') && gnrv('location') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' (') . 'h.location = ' . db_qstr(gnrv('location'));
+		$sql_where .= ($sql_where !== '' ? ' AND ' : ' (') . 'h.location = ' . db_qstr(gnrv('location'));
 	}
 
 	if (isrv('host_template_id') && gfrv('host_template_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' (') . 'h.host_template_id = ' . grv('host_template_id');
+		$sql_where .= ($sql_where !== '' ? ' AND ' : ' (') . 'h.host_template_id = ' . grv('host_template_id');
 	}
 
 	if (isrv('external_id') && gnrv('external_id') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' (') . 'h.external_id = ' . db_qstr(gnrv('external_id'));
+		$sql_where .= ($sql_where !== '' ? ' AND ' : ' (') . 'h.external_id = ' . db_qstr(gnrv('external_id'));
 	}
 
 	// cross-filter the Device list by the selected Graph Template(s); -1 == 'All' applies no restriction
@@ -2457,12 +2479,12 @@ function html_make_device_where() : string {
 			$graph_templates = html_transform_graph_template_ids($requested);
 
 			if ($graph_templates !== '' && $graph_templates !== '-1') {
-				$sql_where .= ($sql_where != '' ? ' AND ' : ' (') . db_in_clause('gl.graph_template_id', $graph_templates);
+				$sql_where .= ($sql_where !== '' ? ' AND ' : ' (') . db_in_clause('gl.graph_template_id', $graph_templates);
 			}
 		}
 	}
 
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_where .= ')';
 	}
 
@@ -2658,8 +2680,6 @@ function html_business_hours_filter(string $callBack = 'applyGraphFilter') : str
  *                          (e.g. by request var) inside their page's own 'ajax_hosts' handler.
  * @param bool   $noany     - Whether to exclude the 'Any' option from the dropdown. Defaults to false.
  * @param bool   $nonone    - Whether to exclude the 'None' option from the dropdown. Defaults to false.
- *
- * @return void
  */
 function html_host_filter(mixed $host_id = -1, string $call_back = 'applyFilter', string $sql_where = '', bool $noany = false, bool $nonone = false) : void {
 	if (!str_contains($call_back, '()')) {
@@ -2701,8 +2721,6 @@ function html_host_filter(mixed $host_id = -1, string $call_back = 'applyFilter'
  * @param string $sql_where - Additional SQL WHERE clause to filter the sites. Defaults to an empty string.
  * @param bool   $noany     - Whether to exclude the 'Any' option from the dropdown. Defaults to false.
  * @param bool   $nonone    - Whether to exclude the 'None' option from the dropdown. Defaults to false.
- *
- * @return void
  */
 function html_site_filter(mixed $site_id = -1, string $call_back = 'applyFilter', string $sql_where = '', bool $noany = false, bool $nonone = false) : void {
 	$theme = get_selected_theme();
@@ -2720,7 +2738,7 @@ function html_site_filter(mixed $site_id = -1, string $call_back = 'applyFilter'
 		<label for='site_id'><?php print __('Site'); ?></label>
 	</td>
 	<td>
-		<select id='site_id' onChange='<?php print $call_back; ?>' data-defaultLabel='<?php print __('Site'); ?>'>
+		<select id='site_id' onChange='<?php print $call_back; ?>' data-defaultLabel='<?php print __esc('Site'); ?>'>
 			<?php if (!$noany) {?><option value='-1'<?php if ($site_id == '-1') {?> selected<?php }?>><?php print __('Any'); ?></option><?php }?>
 			<?php if (!$nonone) {?><option value='0'<?php if ($site_id == '0') {?> selected<?php }?>><?php print __('None'); ?></option><?php }?>
 			<?php
@@ -2746,8 +2764,6 @@ function html_site_filter(mixed $site_id = -1, string $call_back = 'applyFilter'
  * @param string $sql_where Additional SQL WHERE clause to filter the locations. Default is an empty string.
  * @param bool   $noany     If true, the "Any" option will not be included in the dropdown. Default is false.
  * @param bool   $nonone    If true, the "None" option will not be included in the dropdown. Default is false.
- *
- * @return void
  */
 function html_location_filter(string $location = '', string $call_back = 'applyFilter', string $sql_where = '', bool $noany = false, bool $nonone = false) : void {
 	$theme = get_selected_theme();
@@ -2798,8 +2814,6 @@ function html_location_filter(string $location = '', string $call_back = 'applyF
  *
  * This function is responsible for creating the HTML elements
  * necessary for spike kill actions within the application.
- *
- * @return void
  */
 function html_spikekill_actions() : void {
 	switch(gnrv('action')) {
@@ -2905,8 +2919,6 @@ function html_spikekill_menu_item(string $text, string $icon = '', string $class
  * variance outliers, kills per RRA, and absolute maximum values.
  *
  * @param int $local_graph_id The ID of the local graph.
- *
- * @return void
  */
 function html_spikekill_menu(int $local_graph_id) : void {
 	global $settings;
@@ -3129,8 +3141,6 @@ function html_spikekill_js() : void {
  *
  * @param string $title         - the title of the page to place in the browser
  * @param string $selectedTheme - optionally sets a specific theme over the current one
- *
- * @return void
  */
 function html_common_header(string $title, string $selectedTheme = '') : void {
 	global $config, $path2calendar, $path2timepicker, $path2colorpicker, $path2ms, $path2msfilter;
@@ -3193,9 +3203,9 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 		var compactGraphicalUserInterface = '<?php print __esc('Compact Mode'); ?>';
 		var keyup_delay = <?php print get_keyup_delay(); ?>;
 		var darkColorMode = '<?php print __esc('Dark Color Mode'); ?>';
-		var defaultSNMPAuthProtocol = '<?php print read_config_option('snmp_auth_protocol'); ?>';
-		var defaultSNMPPrivProtocol = '<?php print read_config_option('snmp_priv_protocol'); ?>';
-		var defaultSNMPSecurityLevel = '<?php print read_config_option('snmp_security_level'); ?>';
+		var defaultSNMPAuthProtocol = <?php print cacti_js_encode((string) read_config_option('snmp_auth_protocol')); ?>;
+		var defaultSNMPPrivProtocol = <?php print cacti_js_encode((string) read_config_option('snmp_priv_protocol')); ?>;
+		var defaultSNMPSecurityLevel = <?php print cacti_js_encode((string) read_config_option('snmp_security_level')); ?>;
 		var editProfile = '<?php print __esc('Edit Profile'); ?>';
 		var errorNumberPrefix = '<?php print __esc('Error:'); ?>';
 		var errorOnPage = '<?php print __esc('Sorry, we could not process your last action.'); ?>';
@@ -3213,7 +3223,7 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 		var mixedOnPage = '<?php print __esc('Note, we could not process all your actions.  Details are below.'); ?>';
 		var mixedReasonTitle = '<?php print __esc('Some Actions failed'); ?>';
 		var noFileSelected = '<?php print __esc('No file selected'); ?>';
-		var passwordMinChars = <?php print read_config_option('secpass_minlen'); ?>;
+		var passwordMinChars = <?php print (int) read_config_option('secpass_minlen'); ?>;
 		var passwordMatch = '<?php print __esc('Passphrases match'); ?>';
 		var passwordMatchTooShort = '<?php print __esc('Passphrase matches but too short'); ?>';
 		var passwordNotMatch = '<?php print __esc('Passphrases do not match'); ?>';
@@ -3243,18 +3253,18 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 			'limits.')); ?>;
 		var testFailed = '<?php print __esc('Connection Failed'); ?>';
 		var testSuccessful = '<?php print __esc('Connection Successful'); ?>';
-		var theme = '<?php print $selectedTheme; ?>';
+		var theme = <?php print cacti_js_encode((string) $selectedTheme); ?>;
 		var timeGraphView = '<?php print __esc('Time Graph View'); ?>';
 		var treeView = '<?php print __esc('Tree View'); ?>';
 		var usePreferredColorTheme = '<?php print __esc('Use System Color'); ?>';
 		var userSettings=<?php print is_view_allowed('graph_settings') ? 'true' : 'false'; ?>;
 		var utilityView = '<?php print __esc('Utility View'); ?>';
-		var allSelectedText = '<?php print __('All Graph Templates'); ?>';
+		var allSelectedText = <?php print cacti_js_encode(__('All Graph Templates')); ?>;
 		var templatesSelected = '<?php print __esc('Templates Selected'); ?>';
 		var notTemplated = '<?php print __esc('Not Templated'); ?>';
 		var multiSelectAllText = <?php print cacti_js_encode(__('All Selected')); ?>;
 		var multiSelectCountText = <?php print cacti_js_encode(__('Selected')); ?>;
-		var allText = '<?php __esc('All'); ?>';
+		var allText = <?php print cacti_js_encode(__esc('All')); ?>;
 		var noneText = '<?php print __esc('None'); ?>';
 		var zoom_i18n_3rd_button = '<?php print __esc('3rd Mouse Button'); ?>';
 		var zoom_i18n_advanced = '<?php print __esc('Advanced'); ?>';
@@ -3310,7 +3320,6 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 	print get_md5_include_css('include/css/', theme: $selectedTheme, file: 'pace.css');
 	print get_md5_include_css('include/css/', theme: $selectedTheme, file: 'Diff.css');
 	print get_md5_include_css('include/css/', theme: $selectedTheme, file: 'jquery.toast.css');
-	print get_md5_include_css('include/css/', theme: $selectedTheme, file: 'main.css');
 
 	// Global styles
 	print get_md5_include_css('include/themes/' . $selectedTheme . '/main.css');
@@ -3362,7 +3371,9 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 	print get_md5_include_js('include/js/lzjs.js');
 	print get_md5_include_js('include/js/big.js');
 
-	// Main theme based scripts (included last to allow overrides)
+	// Main theme based scripts (included last to allow overrides). classic.js
+	// only declares the page setup that the classic themes' main.js calls.
+	print get_md5_include_js('include/themes/classic.js');
 	print get_md5_include_js('include/css/', theme: $selectedTheme, file: 'main.js');
 
 	// Language based scripts
@@ -3420,6 +3431,152 @@ function card_severity($severity) {
 }
 
 /**
+ * Cast a card widget value to a finite float. RRD fetches and database columns
+ * hand plugins 'U', '' or NULL for unknown samples, and arithmetic can produce
+ * NAN or INF; none of them may reach the emitted CSS or SVG as 'nan' or 'inf'.
+ *
+ * @param mixed $value The raw value.
+ *
+ * @return float|null The value as a float, or null when it is not finite.
+ */
+function card_finite(mixed $value) : ?float {
+	$value = is_numeric($value) ? (float) $value : 0.0;
+
+	return is_finite($value) ? $value : null;
+}
+
+/**
+ * Place a card widget value on the [$scale_min, $scale_max] scale, as a
+ * percentage of the scale clamped to 0-100. Every term is halved before it is
+ * subtracted, so finite values and scales never overflow to INF however far
+ * apart they are. A zero-width scale is treated as one unit wide.
+ *
+ * @param mixed $value     The value in data units.
+ * @param float $scale_min The scale start.
+ * @param float $scale_max The scale end.
+ *
+ * @return float|null The position, or null when the value is not finite.
+ */
+function card_position(mixed $value, float $scale_min, float $scale_max) : ?float {
+	$value = card_finite($value);
+
+	if ($value === null) {
+		return null;
+	}
+
+	$half = $scale_max / 2 - $scale_min / 2;
+
+	if ($half == 0) {
+		$half = 0.5;
+	}
+
+	// only a value past the scale ends can grow out of range here, and that
+	// clamps to the end it passed
+	return max(0.0, min(100.0, (($value / 2 - $scale_min / 2) / $half) * 100));
+}
+
+/**
+ * Keep the usable samples of a series, in order. Unknown ('U'), empty, NULL,
+ * non-numeric and non-finite samples are dropped rather than drawn as zero.
+ *
+ * @param mixed $values     The samples.
+ * @param bool  $keep_index Whether each sample keeps its position in the series
+ *                          as its key, so series sharing a time axis stay aligned
+ *                          across unknown samples.
+ *
+ * @return array The samples as floats.
+ */
+function card_samples(mixed $values, bool $keep_index = false) : array {
+	$samples = [];
+
+	foreach (array_values((array) $values) as $index => $value) {
+		if (is_numeric($value) && is_finite((float) $value)) {
+			if ($keep_index) {
+				$samples[$index] = (float) $value;
+			} else {
+				$samples[] = (float) $value;
+			}
+		}
+	}
+
+	return $samples;
+}
+
+/**
+ * Build the SVG points of a trend line across a 100x28 viewBox, oldest sample
+ * on the left, scaled to the [$min, $min + $span] range. Each sample is placed
+ * by its key, its position in the series, so a gap left by an unknown sample
+ * keeps its width.
+ *
+ * @param array $points The samples as floats keyed by position, in order; at
+ *                      least two.
+ * @param float $min    The scale start.
+ * @param float $span   The scale width; zero draws a flat line.
+ * @param int   $slots  The number of positions across the plot, when series
+ *                      of different lengths share it; at least the last key + 1.
+ *
+ * @return string The points attribute value.
+ */
+function card_polyline(array $points, float $min, float $span, int $slots = 0) : string {
+	$last = max((int) array_key_last($points), $slots - 1);
+	$line = [];
+
+	foreach ($points as $index => $value) {
+		$x = ($index / $last) * 100;
+		// a flat series draws through the middle instead of along an edge
+		$y = ($span == 0) ? 14 : 26 - (($value - $min) / $span) * 24;
+
+		$line[] = number_format($x, 2, '.', '') . ',' . number_format($y, 2, '.', '');
+	}
+
+	return implode(' ', $line);
+}
+
+/**
+ * Keep the range of a plot within a float. Finite samples can still be so far
+ * apart that the distance between them overflows to INF, which would turn
+ * every coordinate into NAN. Halving every sample of every series alike keeps
+ * the shape of the plot and their shared scale, and brings any finite range
+ * back within a float.
+ *
+ * @param array $sets      The series, each an array of finite floats.
+ * @param bool  $with_zero Whether the range runs to zero, as for bars.
+ *
+ * @return array The series, halved when their range overflows.
+ */
+function card_fit(array $sets, bool $with_zero = false) : array {
+	[$low, $high] = card_bounds($sets, $with_zero);
+
+	if (is_finite($high - $low)) {
+		return $sets;
+	}
+
+	return array_map(fn (array $set) : array => array_map(fn (float $value) : float => $value / 2, $set), $sets);
+}
+
+/**
+ * Find the lowest and highest sample across several series.
+ *
+ * @param array $sets      The series, each an array of finite floats.
+ * @param bool  $with_zero Whether zero always lies within the bounds.
+ *
+ * @return array The lowest and highest sample; INF and -INF when there is none.
+ */
+function card_bounds(array $sets, bool $with_zero = false) : array {
+	$low  = $with_zero ? 0.0 : INF;
+	$high = $with_zero ? 0.0 : -INF;
+
+	foreach ($sets as $set) {
+		foreach ($set as $value) {
+			$low  = min($low, $value);
+			$high = max($high, $value);
+		}
+	}
+
+	return [$low, $high];
+}
+
+/**
  * Render a semicircular SVG gauge (0-100%) for a card body. JS-free; styled by
  * the shared include/css/card-widgets.css so it renders in any card host
  * (including third-party panels surfaced inside Intropage).
@@ -3428,25 +3585,40 @@ function card_severity($severity) {
  * @param string $center_label The large label drawn inside the arc.
  * @param string $sub_label    Optional smaller label beneath it.
  * @param string $severity     Severity token colouring the value arc.
+ * @param array  $ticks        Optional percentages (0-100) to mark across the
+ *                             arc, such as the window min and max or the warning
+ *                             and alert thresholds.
  *
  * @return string The gauge HTML.
  */
-function card_gauge($percent, $center_label, $sub_label = '', $severity = 'none') {
-	$percent = max(0.0, min(100.0, (float) $percent));
+function card_gauge($percent, $center_label, $sub_label = '', $severity = 'none', $ticks = []) {
+	$percent = max(0.0, min(100.0, card_finite($percent) ?? 0.0));
 	$sev     = card_severity($severity);
 	$dash    = number_format($percent, 2, '.', '');
 
 	$html = '<div class="ccGauge">'
-		. '<svg class="ccGaugeSvg" viewBox="0 0 120 68" role="img" aria-label="' . html_escape($center_label) . '">'
-		. '<path class="ccGaugeTrack" d="M10 60 A50 50 0 0 1 110 60" fill="none" pathLength="100" />'
-		. '<path class="ccGaugeValue ccGaugeValue--' . $sev . '" d="M10 60 A50 50 0 0 1 110 60" fill="none" pathLength="100" stroke-dasharray="' . $dash . ' 100" />'
-		. '</svg>'
+		. '<svg class="ccGaugeSvg" viewBox="0 0 120 68" role="img" aria-label="' . html_escape_attr($center_label) . '">'
+		. '<path class="ccGaugeTrack" d="M10 60 A50 50 0 0 1 110 60" fill="none" pathLength="100" />';
+
+	// a zero-length dash still paints the round line cap as a dot, so draw no
+	// value arc at all when nothing is filled
+	if ($dash !== '0.00') {
+		$html .= '<path class="ccGaugeValue ccGaugeValue--' . $sev . '" d="M10 60 A50 50 0 0 1 110 60" fill="none" pathLength="100" stroke-dasharray="' . $dash . ' 100" />';
+	}
+
+	// each tick crosses the arc radially, just past both edges of the track
+	foreach (card_samples($ticks) as $tick) {
+		$angle = M_PI * (1 - max(0.0, min(100.0, $tick)) / 100);
+
+		$html .= sprintf('<line class="ccGaugeTick" x1="%.2F" y1="%.2F" x2="%.2F" y2="%.2F" />',
+			60 + 43 * cos($angle), 60 - 43 * sin($angle), 60 + 57 * cos($angle), 60 - 57 * sin($angle));
+	}
+
+	return $html . '</svg>'
 		. '<div class="ccGaugeText">'
 		. '<span class="ccGaugeValueText">' . html_escape($center_label) . '</span>'
 		. ($sub_label !== '' ? '<span class="ccGaugeSub">' . html_escape($sub_label) . '</span>' : '')
 		. '</div></div>';
-
-	return $html;
 }
 
 /**
@@ -3459,7 +3631,7 @@ function card_gauge($percent, $center_label, $sub_label = '', $severity = 'none'
  * @return string The bar HTML.
  */
 function card_bar($percent, $label = '', $severity = 'none') {
-	$percent = max(0.0, min(100.0, (float) $percent));
+	$percent = max(0.0, min(100.0, card_finite($percent) ?? 0.0));
 	$sev     = card_severity($severity);
 	$width   = number_format($percent, 2, '.', '');
 
@@ -3473,18 +3645,47 @@ function card_bar($percent, $label = '', $severity = 'none') {
 }
 
 /**
- * Render a single large statistic with a caption.
+ * Render a single large statistic with a caption and, optionally, its change
+ * since an earlier period. The arrow follows the direction of the change and
+ * the colour whether that direction is good; the verdict is also given as a
+ * translated "Better" or "Worse" tooltip and as text for screen readers, so it
+ * does not rest on colour alone.
  *
- * @param string $value The statistic value.
- * @param string $label The caption.
+ * @param string     $value            The statistic value.
+ * @param string     $label            The caption.
+ * @param float|null $delta            Optional change in percent; null or a
+ *                                     non-numeric value shows no change.
+ * @param bool       $higher_is_better Whether a rise is good (green) or bad (red),
+ *                                     e.g. false for latency or error counts.
  *
  * @return string The stat HTML.
  */
-function card_stat($value, $label) {
+function card_stat($value, $label, $delta = null, $higher_is_better = true) {
 	$html = '<div class="ccStat">'
 		. '<span class="ccStatValue">' . html_escape((string) $value) . '</span>'
-		. '<span class="ccStatLabel">' . html_escape((string) $label) . '</span>'
-		. '</div>';
+		. '<span class="ccStatLabel">' . html_escape((string) $label) . '</span>';
+
+	$delta = is_numeric($delta) ? card_finite($delta) : null;
+
+	if ($delta !== null) {
+		$change = number_format(abs($delta), 1, '.', '');
+
+		if ($change === '0.0') {
+			$html .= '<span class="ccStatDelta ccStatDelta--none">0.0%</span>';
+		} else {
+			$sev     = (($delta > 0) === (bool) $higher_is_better) ? 'up' : 'down';
+			$verdict = ($sev === 'up') ? __('Better') : __('Worse');
+
+			// colour alone must not tell whether the change is good, so the verdict
+			// is also a tooltip and visually hidden text read out by screen readers
+			$html .= '<span class="ccStatDelta ccStatDelta--' . $sev . '" title="' . html_escape_attr($verdict) . '">'
+				. '<span aria-hidden="true">' . ($delta > 0 ? '&#9650;' : '&#9660;') . '</span> '
+				. ($delta > 0 ? '+' : '-') . $change . '%'
+				. '<span style="position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap"> ' . html_escape($verdict) . '</span></span>';
+		}
+	}
+
+	$html .= '</div>';
 
 	return $html;
 }
@@ -3504,12 +3705,12 @@ function card_stackbar($segments, $legend = false) {
 	$chips = '';
 
 	foreach ($segments as $seg) {
-		$pct = max(0.0, min(100.0, (float) (isset($seg['percent']) ? $seg['percent'] : 0)));
-		$sev = card_severity(isset($seg['severity']) ? $seg['severity'] : 'none');
+		$pct = max(0.0, min(100.0, card_finite($seg['percent'] ?? 0) ?? 0.0));
+		$sev = card_severity($seg['severity'] ?? 'none');
 		$lbl = isset($seg['label']) ? (string) $seg['label'] : '';
 
 		$bar .= '<span class="ccStackSeg ccStackSeg--' . $sev . '" style="width:' . number_format($pct, 2, '.', '') . '%"'
-			. ($lbl !== '' ? ' title="' . html_escape($lbl) . '"' : '') . '></span>';
+			. ($lbl !== '' ? ' title="' . html_escape_attr($lbl) . '"' : '') . '></span>';
 
 		if ($legend && $lbl !== '') {
 			$chips .= '<span><span class="ccStackChip ccStackChip--' . $sev . '"></span>' . html_escape($lbl) . '</span>';
@@ -3541,35 +3742,452 @@ function card_stackbar($segments, $legend = false) {
  * @return string The bullet HTML.
  */
 function card_bullet($min, $avg, $max, $label, $summary = '', $severity = 'none', $scale_min = 0.0, $scale_max = 100.0) {
-	$sev  = card_severity($severity);
-	$span = ($scale_max - $scale_min);
+	$sev       = card_severity($severity);
+	$scale_min = card_finite($scale_min) ?? 0.0;
+	$scale_max = card_finite($scale_max) ?? 0.0;
 
-	if ($span == 0) {
-		$span = 1;
-	}
-
-	$pos = function ($v) use ($scale_min, $span) {
-		return max(0.0, min(100.0, (($v - $scale_min) / $span) * 100));
-	};
-
-	$left  = $pos($min);
-	$right = $pos($max);
-	$width = max(0.0, $right - $left);
-	$mark  = $pos($avg);
+	// positions are null when the input is not finite (NAN/INF), so the range
+	// or marker it would place is omitted instead of emitting 'nan%'
+	$left  = card_position($min, $scale_min, $scale_max);
+	$right = card_position($max, $scale_min, $scale_max);
+	$mark  = card_position($avg, $scale_min, $scale_max);
 
 	$html = '<div class="ccBullet">'
 		. '<div class="ccBulletHead">'
 		. '<span class="ccBulletLabel">' . html_escape($label) . '</span>'
 		. ($summary !== '' ? '<span class="ccBulletAvg">' . html_escape($summary) . '</span>' : '')
 		. '</div>'
-		. '<div class="ccBulletTrack">'
-		. '<div class="ccBulletRange ccBulletRange--' . $sev . '" style="left:' . number_format($left, 2, '.', '') . '%;width:' . number_format($width, 2, '.', '') . '%"></div>'
-		. '<div class="ccBulletMarker" style="left:' . number_format($mark, 2, '.', '') . '%"></div>'
-		. '</div>'
+		. '<div class="ccBulletTrack">';
+
+	if ($left !== null && $right !== null) {
+		$width = max(0.0, $right - $left);
+		$html .= '<div class="ccBulletRange ccBulletRange--' . $sev . '" style="left:' . number_format($left, 2, '.', '') . '%;width:' . number_format($width, 2, '.', '') . '%"></div>';
+	}
+
+	if ($mark !== null) {
+		$html .= '<div class="ccBulletMarker" style="left:' . number_format($mark, 2, '.', '') . '%"></div>';
+	}
+
+	return $html . '</div>'
 		. '<div class="ccBulletScale"><span>' . html_escape((string) $scale_min) . '</span><span>' . html_escape((string) $scale_max) . '</span></div>'
 		. '</div>';
+}
+
+/**
+ * Render a small trend line (sparkline) for a card body. The series is scaled
+ * to its own min..max, so it shows shape rather than absolute values; pair it
+ * with card_stat() or text that carries the number. Non-numeric samples are
+ * skipped, and fewer than two usable samples render an empty placeholder of
+ * the same size so card layouts do not jump.
+ *
+ * @param array  $values   The samples, oldest first.
+ * @param string $label    Accessible name of the trend (e.g. 'Latency, 24 hours').
+ * @param string $severity Severity token colouring the line and its fill.
+ *
+ * @return string The sparkline HTML.
+ */
+function card_sparkline($values, $label, $severity = 'none') {
+	$sev    = card_severity($severity);
+	$points = card_samples($values);
+
+	if (count($points) < 2) {
+		return '<div class="ccSpark ccSpark--empty" role="img" aria-label="' . html_escape_attr($label) . '"></div>';
+	}
+
+	$points   = card_fit([$points])[0];
+	$min      = min($points);
+	$polyline = card_polyline($points, $min, max($points) - $min);
+
+	$svg = '<svg class="ccSparkSvg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="' . html_escape_attr($label) . '">'
+		. '<polygon class="ccSparkArea ccSparkArea--' . $sev . '" points="0,28 ' . $polyline . ' 100,28" />'
+		. '<polyline class="ccSparkLine ccSparkLine--' . $sev . '" points="' . $polyline . '" fill="none" vector-effect="non-scaling-stroke" />'
+		. '</svg>';
+
+	return '<div class="ccSpark">' . $svg . '</div>';
+}
+
+/**
+ * Render ranked distribution rows, such as a "top N" list: each row is a label,
+ * a bar scaled against $scale_max (or the largest value when omitted) and the
+ * value text. Each row is an array of 'label', 'value' and optional 'display'
+ * (text shown in place of the raw value) and 'severity'.
+ *
+ * @param array      $rows      The list of row arrays, in display order.
+ * @param float|null $scale_max The value of a full bar; null uses the largest value.
+ *
+ * @return string The distribution HTML, empty when there are no rows.
+ */
+function card_distribution($rows, $scale_max = null) {
+	$max = ($scale_max === null) ? 0.0 : (card_finite($scale_max) ?? 0.0);
+
+	if ($max <= 0) {
+		foreach ((array) $rows as $row) {
+			$max = max($max, card_finite($row['value'] ?? 0) ?? 0.0);
+		}
+	}
+
+	if ($max <= 0) {
+		$max = 1.0;
+	}
+
+	$html = '';
+
+	foreach ((array) $rows as $row) {
+		$raw   = $row['value'] ?? '';
+		$pct   = max(0.0, min(100.0, ((card_finite($raw) ?? 0.0) / $max) * 100));
+		$sev   = card_severity($row['severity'] ?? 'none');
+		$label = (string) ($row['label'] ?? '');
+		$text  = (string) ($row['display'] ?? $raw);
+
+		$html .= '<div class="ccDistRow"><span class="ccDistLabel" title="' . html_escape_attr($label) . '">' . html_escape($label) . '</span>'
+			. '<span class="ccDistTrack"><span class="ccDistFill ccDistFill--' . $sev . '" style="width:' . number_format($pct, 2, '.', '') . '%"></span></span>'
+			. '<span class="ccDistValue">' . html_escape($text) . '</span>'
+			. '</div>';
+	}
 
 	return $html;
+}
+
+/**
+ * Render a grid of status tiles, such as device or data collector states. Each
+ * tile is an array of 'value', 'label' and optional 'severity', which colours
+ * the tile border and value.
+ *
+ * @param array $tiles The list of tile arrays.
+ *
+ * @return string The tile grid HTML.
+ */
+function card_tiles($tiles) {
+	$html = '<div class="ccTiles">';
+
+	foreach ((array) $tiles as $tile) {
+		$html .= '<div class="ccTile ccTile--' . card_severity($tile['severity'] ?? 'none') . '">'
+			. '<span class="ccTileValue">' . html_escape((string) ($tile['value'] ?? '')) . '</span>'
+			. '<span class="ccTileLabel">' . html_escape((string) ($tile['label'] ?? '')) . '</span>'
+			. '</div>';
+	}
+
+	$html .= '</div>';
+
+	return $html;
+}
+
+/**
+ * Render a compact inline usage bar (0-100%) sized for a table cell.
+ *
+ * @param float  $percent  The fill percentage, 0-100.
+ * @param string $label    Optional accessible name and tooltip (e.g. '42% used').
+ * @param string $severity Severity token colouring the fill.
+ *
+ * @return string The mini bar HTML.
+ */
+function card_minibar($percent, $label = '', $severity = 'none') {
+	$percent = max(0.0, min(100.0, card_finite($percent) ?? 0.0));
+	$sev     = card_severity($severity);
+	$label   = (string) $label;
+	$attrs   = ($label !== '') ? ' role="img" aria-label="' . html_escape_attr($label) . '" title="' . html_escape_attr($label) . '"' : '';
+
+	return '<span class="ccMiniBar"' . $attrs . '><span class="ccMiniBarFill ccMiniBarFill--' . $sev . '" style="width:' . number_format($percent, 2, '.', '') . '%"></span></span>';
+}
+
+/**
+ * Render a small status pill (badge), coloured by severity.
+ *
+ * @param string $text     The pill text.
+ * @param string $severity Severity token colouring the pill.
+ *
+ * @return string The pill HTML.
+ */
+function card_pill($text, $severity = 'none') {
+	return '<span class="ccPill ccPill--' . card_severity($severity) . '">' . html_escape((string) $text) . '</span>';
+}
+
+/**
+ * Render a donut chart of proportions. Each segment is an array of 'percent'
+ * (0-100) and optional 'label' and 'severity'. A segment with a severity takes
+ * its colour; one without takes the next colour of the shared series palette,
+ * so status and categorical breakdowns both read well. Segments are drawn
+ * clockwise from the top and cut off once they total 100%. With $legend true a
+ * chip legend is rendered beneath for labelled segments. The chart's accessible
+ * name is the centre label followed by each drawn, labelled segment and its
+ * share, so the breakdown is announced with or without centre text or legend.
+ *
+ * @param array  $segments     The list of segment arrays.
+ * @param string $center_label Optional large label inside the ring.
+ * @param string $sub_label    Optional smaller label beneath it.
+ * @param bool   $legend       Whether to render a chip legend.
+ *
+ * @return string The donut HTML.
+ */
+function card_donut($segments, $center_label = '', $sub_label = '', $legend = false) {
+	$offset = 0.0;
+	$series = 0;
+	$arcs   = '';
+	$chips  = '';
+	$parts  = [];
+
+	foreach ((array) $segments as $seg) {
+		$pct  = max(0.0, min(100.0 - $offset, card_finite($seg['percent'] ?? 0) ?? 0.0));
+		$lbl  = (string) ($seg['label'] ?? '');
+		// the sixteen series colours of include/css/card-widgets.css; later segments start again at s1
+		$tone = isset($seg['severity']) ? card_severity($seg['severity']) : 's' . (($series++ % 16) + 1);
+		$dash = number_format($pct, 2, '.', '');
+
+		if ($dash !== '0.00') {
+			$arcs .= '<circle class="ccDonutSeg ccDonutSeg--' . $tone . '" cx="50" cy="50" r="40" fill="none" pathLength="100"'
+				. ' stroke-dasharray="' . $dash . ' ' . number_format(100 - $pct, 2, '.', '') . '"'
+				. ($offset > 0 ? ' stroke-dashoffset="-' . number_format($offset, 2, '.', '') . '"' : '')
+				. ($lbl !== '' ? '><title>' . html_escape($lbl) . '</title></circle>' : ' />');
+
+			if ($lbl !== '') {
+				$parts[] = $lbl . ' ' . rtrim(rtrim($dash, '0'), '.') . '%';
+			}
+
+			$offset += $pct;
+		}
+
+		if ($legend && $lbl !== '') {
+			$chips .= '<span><span class="ccStackChip ccStackChip--' . $tone . '"></span>' . html_escape($lbl) . '</span>';
+		}
+	}
+
+	$name = implode(', ', $parts);
+
+	if ($center_label !== '') {
+		$name = ($name !== '') ? $center_label . ': ' . $name : (string) $center_label;
+	}
+
+	$html = '<div class="ccDonut"><div class="ccDonutFigure">'
+		. '<svg class="ccDonutSvg" viewBox="0 0 100 100" role="img" aria-label="' . html_escape_attr($name) . '">'
+		. '<circle class="ccDonutTrack" cx="50" cy="50" r="40" fill="none" />'
+		. '<g transform="rotate(-90 50 50)">' . $arcs . '</g>'
+		. '</svg>';
+
+	if ($center_label !== '' || $sub_label !== '') {
+		$html .= '<div class="ccDonutText"><span class="ccDonutValue">' . html_escape($center_label) . '</span>'
+			. ($sub_label !== '' ? '<span class="ccDonutSub">' . html_escape($sub_label) . '</span>' : '')
+			. '</div>';
+	}
+
+	$html .= '</div>';
+
+	if ($chips !== '') {
+		$html .= '<div class="ccStackLegend">' . $chips . '</div>';
+	}
+
+	$html .= '</div>';
+
+	return $html;
+}
+
+/**
+ * Render a radial progress ring (0-100%) with a label in its centre. The ring
+ * is drawn by include/css/card-widgets.css from the --cc-pct custom property,
+ * so the same markup can also be written by hand without this helper.
+ *
+ * @param float  $percent      The value, 0-100.
+ * @param string $center_label The large label inside the ring.
+ * @param string $sub_label    Optional smaller label beneath it.
+ * @param string $severity     Severity token colouring the filled arc.
+ *
+ * @return string The ring HTML.
+ */
+function card_ring($percent, $center_label, $sub_label = '', $severity = 'none') {
+	$percent = max(0.0, min(100.0, card_finite($percent) ?? 0.0));
+
+	return '<div class="ccRing ccRing--' . card_severity($severity) . '" style="--cc-pct:' . number_format($percent, 2, '.', '') . '">'
+		. '<span class="ccRingValue">' . html_escape($center_label) . '</span>'
+		. ($sub_label !== '' ? '<span class="ccRingSub">' . html_escape($sub_label) . '</span>' : '')
+		. '</div>';
+}
+
+/**
+ * Render a box-and-whisker plot across a [$scale_min, $scale_max] range: the
+ * whisker spans min..max, the box q1..q3 and the marker sits at the median.
+ * Like card_bullet(), a part whose inputs are not finite is left out.
+ *
+ * @param float  $min       The lowest value (data units).
+ * @param float  $q1        The first quartile (25th percentile).
+ * @param float  $median    The median (50th percentile).
+ * @param float  $q3        The third quartile (75th percentile).
+ * @param float  $max       The highest value.
+ * @param string $label     The plot label.
+ * @param string $summary   Optional right-aligned summary text.
+ * @param string $severity  Severity token colouring the box.
+ * @param float  $scale_min The scale start.
+ * @param float  $scale_max The scale end.
+ *
+ * @return string The box plot HTML.
+ */
+function card_boxplot($min, $q1, $median, $q3, $max, $label, $summary = '', $severity = 'none', $scale_min = 0.0, $scale_max = 100.0) {
+	$sev       = card_severity($severity);
+	$scale_min = card_finite($scale_min) ?? 0.0;
+	$scale_max = card_finite($scale_max) ?? 0.0;
+
+	$low  = card_position($min, $scale_min, $scale_max);
+	$box  = card_position($q1, $scale_min, $scale_max);
+	$mid  = card_position($median, $scale_min, $scale_max);
+	$top  = card_position($q3, $scale_min, $scale_max);
+	$high = card_position($max, $scale_min, $scale_max);
+
+	$html = '<div class="ccBox">'
+		. '<div class="ccBulletHead">'
+		. '<span class="ccBulletLabel">' . html_escape($label) . '</span>'
+		. ($summary !== '' ? '<span class="ccBulletAvg">' . html_escape($summary) . '</span>' : '')
+		. '</div>'
+		. '<div class="ccBoxTrack">';
+
+	if ($low !== null && $high !== null) {
+		$html .= '<div class="ccBoxWhisker" style="left:' . number_format($low, 2, '.', '') . '%;width:' . number_format(max(0.0, $high - $low), 2, '.', '') . '%"></div>';
+	}
+
+	if ($box !== null && $top !== null) {
+		$html .= '<div class="ccBoxBody ccBoxBody--' . $sev . '" style="left:' . number_format($box, 2, '.', '') . '%;width:' . number_format(max(0.0, $top - $box), 2, '.', '') . '%"></div>';
+	}
+
+	if ($mid !== null) {
+		$html .= '<div class="ccBoxMedian" style="left:' . number_format($mid, 2, '.', '') . '%"></div>';
+	}
+
+	return $html . '</div>'
+		. '<div class="ccBulletScale"><span>' . html_escape((string) $scale_min) . '</span><span>' . html_escape((string) $scale_max) . '</span></div>'
+		. '</div>';
+}
+
+/**
+ * Render a small column chart, one bar per sample. Bars rise from a drawn
+ * zero line, so unlike card_sparkline() their heights compare as absolute
+ * values; negative samples hang below it. Non-numeric samples are skipped, and
+ * an empty series renders a placeholder of the same size.
+ *
+ * @param array  $values   The samples, oldest first.
+ * @param string $label    Accessible name of the chart (e.g. 'Errors per hour').
+ * @param string $severity Severity token colouring the bars.
+ *
+ * @return string The column chart HTML.
+ */
+function card_columns($values, $label, $severity = 'none') {
+	$sev    = card_severity($severity);
+	$points = card_samples($values);
+	$count  = count($points);
+
+	if ($count === 0) {
+		return '<div class="ccCols ccCols--empty" role="img" aria-label="' . html_escape_attr($label) . '"></div>';
+	}
+
+	$points = card_fit([$points], true)[0];
+	$low    = min(0.0, min($points));
+	$span   = max(0.0, max($points)) - $low;
+
+	// an all-zero series sits on the baseline
+	if ($span == 0) {
+		$span = 1;
+	}
+
+	$slot = 100 / $count;
+	$zero = 28 - ((0 - $low) / $span) * 27;
+	$bars = '';
+
+	foreach ($points as $index => $value) {
+		$y = 28 - (($value - $low) / $span) * 27;
+
+		$bars .= '<rect class="ccColsBar ccColsBar--' . $sev . '"'
+			. ' x="' . number_format(($index + 0.15) * $slot, 2, '.', '') . '" y="' . number_format(min($y, $zero), 2, '.', '') . '"'
+			. ' width="' . number_format($slot * 0.7, 2, '.', '') . '" height="' . number_format(abs($y - $zero), 2, '.', '') . '" />';
+	}
+
+	// the zero line tells bars rising from it apart from bars hanging below it
+	$base = number_format($zero, 2, '.', '');
+
+	return '<div class="ccCols"><svg class="ccColsSvg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="' . html_escape_attr($label) . '">'
+		. $bars . '<line class="ccColsBase" x1="0" y1="' . $base . '" x2="100" y2="' . $base . '" vector-effect="non-scaling-stroke" />'
+		. '</svg></div>';
+}
+
+/**
+ * Render several trend lines on one shared scale, such as inbound and outbound
+ * traffic. Each series is an array of 'values' (oldest first) and an optional
+ * 'label'; the lines take the shared series palette in order. Like
+ * card_sparkline() the plot shows shape rather than absolute values. The series
+ * share one time axis: sample N of every series is drawn at the same x, and an
+ * unknown sample is skipped without moving the samples after it. A series
+ * with fewer than two usable samples is left out, and when none is left an
+ * empty placeholder is rendered. With $legend true a chip legend names the
+ * labelled series that were drawn.
+ *
+ * @param array  $series The list of series arrays.
+ * @param string $label  Accessible name of the chart.
+ * @param bool   $legend Whether to render a chip legend.
+ *
+ * @return string The multi-line chart HTML.
+ */
+function card_multiline($series, $label, $legend = true) {
+	$lines = [];
+	$chips = '';
+	$tone  = 0;
+	$slots = 0;
+
+	foreach ((array) $series as $entry) {
+		$values = (array) ($entry['values'] ?? []);
+		$points = card_samples($values, true);
+		$slots  = max($slots, count($values));
+		// the sixteen series colours of include/css/card-widgets.css; later series start again at s1
+		$class  = 's' . (($tone++ % 16) + 1);
+		$name   = (string) ($entry['label'] ?? '');
+
+		if (count($points) < 2) {
+			continue;
+		}
+
+		$lines[] = [$points, $class];
+
+		if ($legend && $name !== '') {
+			$chips .= '<span><span class="ccStackChip ccStackChip--' . $class . '"></span>' . html_escape($name) . '</span>';
+		}
+	}
+
+	if ($lines === []) {
+		return '<div class="ccSpark ccSpark--empty" role="img" aria-label="' . html_escape_attr($label) . '"></div>';
+	}
+
+	$sets = card_fit(array_column($lines, 0));
+
+	[$min, $max] = card_bounds($sets);
+
+	$span = $max - $min;
+	$svg  = '<svg class="ccSparkSvg" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="' . html_escape_attr($label) . '">';
+
+	foreach ($sets as $index => $points) {
+		$svg .= '<polyline class="ccSparkLine ccSparkLine--' . $lines[$index][1] . '" points="' . card_polyline($points, $min, $span, $slots) . '" fill="none" vector-effect="non-scaling-stroke" />';
+	}
+
+	$html = '<div class="ccSpark">' . $svg . '</svg></div>';
+
+	if ($chips !== '') {
+		$html .= '<div class="ccStackLegend">' . $chips . '</div>';
+	}
+
+	return $html;
+}
+
+/**
+ * Render a waffle chart: a 10x10 grid in which one filled cell is one percent,
+ * read left to right from the top. A readable alternative to a pie for a
+ * single proportion.
+ *
+ * @param float  $percent  The value, 0-100; rounded to whole cells.
+ * @param string $label    Accessible name of the chart (e.g. '42% of devices up').
+ * @param string $severity Severity token colouring the filled cells.
+ *
+ * @return string The waffle HTML.
+ */
+function card_waffle($percent, $label, $severity = 'none') {
+	$filled = (int) round(max(0.0, min(100.0, card_finite($percent) ?? 0.0)));
+
+	return '<div class="ccWaffle" role="img" aria-label="' . html_escape_attr($label) . '">'
+		. str_repeat('<span class="ccWaffleCell ccWaffleCell--' . card_severity($severity) . '"></span>', $filled)
+		. str_repeat('<span class="ccWaffleCell"></span>', 100 - $filled)
+		. '</div>';
 }
 
 /**
@@ -3614,6 +4232,7 @@ function html_help_page(string $page) : mixed {
 		'graphs.php'                  => 'Graphs.html',
 		'templates_import.php'        => 'Import-Template.html',
 		'plugins.php'                 => 'Plugins.html',
+		'admin_notifications.php'     => 'Admin-Notifications.html',
 		'automation_snmp.php'         => 'SNMP-Options.html',
 		'settings.php:authentication' => 'Settings-Auth.html',
 		'settings.php:data'           => 'Settings-Data.html',
@@ -3662,15 +4281,13 @@ function html_help_page(string $page) : mixed {
  * @param string $legend        The legend text to be displayed in the authentication area.
  * @param string $title         The title text to be displayed in the authentication form.
  * @param array  $hook_args     Optional. Additional arguments to be passed to plugin hooks. Default is an empty array.
- *
- * @return void
  */
 function html_auth_header(string $section, string $browser_title, string $legend, string $title, array $hook_args = []) : void {
 	global $themes;
 
 	?>
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
-<html>
+<html<?php print get_html_document_attributes(); ?>>
 <head>
 	<!-- <?php print "{$section}_title"; ?> -->
 	<?php html_common_header(api_plugin_hook_function("{$section}_title", $browser_title)); ?>
@@ -3704,8 +4321,6 @@ function html_auth_header(string $section, string $browser_title, string $legend
  * @param string $error          Optional. The error message to display. Default is an empty string.
  * @param string $html           Optional. Additional HTML content to include. Default is an empty string.
  * @param bool   $password_reset Show the local password-reset link separately from the error text.
- *
- * @return void
  */
 function html_auth_footer(string $section, string $error = '', string $html = '', bool $password_reset = false) : void {
 	?>

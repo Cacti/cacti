@@ -21,6 +21,8 @@
  | http://www.cacti.net/                                                   |
  +-------------------------------------------------------------------------+
 */
+
+require_once __DIR__ . '/../install/preflight.php';
 error_reporting(E_ALL);
 
 define('IN_CACTI_INSTALL', 1);
@@ -43,7 +45,10 @@ include_once('./functions.php');
 
 set_default_action();
 
-prime_default_settings();
+if (!prime_default_settings()) {
+	http_response_code(500);
+	exit(__('Unable to initialize installer settings. Check the database and retry.'));
+}
 
 // SAFETY CHECKS FOR OLDER OR SECURED SYSTEMS
 $hasShellExec  = is_function_enabled('shell_exec');
@@ -95,7 +100,7 @@ if ($help != '') {
 
 ?>
 <!DOCTYPE html>
-<html lang='<?php print html_escape_attr(CACTI_LOCALE); ?>'>
+<html<?php print get_html_document_attributes(); ?>>
 <head>
 <?php
 

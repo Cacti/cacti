@@ -41,17 +41,20 @@ function xml2array(string $data) : mixed {
 
 	xml_parser_set_option($p, XML_OPTION_SKIP_WHITE, 1);
 	xml_parser_set_option($p, XML_OPTION_CASE_FOLDING, 0);
-	xml_parse_into_struct($p, $data, $vals, $index);
+	$parsed = xml_parse_into_struct($p, $data, $vals, $index);
 
 	if (version_compare(PHP_VERSION, '8.0', '<')) {
 		xml_parser_free($p);
 	}
 
+	if ($parsed === 0) {
+		return [];
+	}
+
 	$tree = [];
 	$i    = 0;
-	$tree = get_children($vals, $i);
 
-	return $tree;
+	return get_children($vals, $i);
 }
 
 function get_children(mixed $vals, int &$i) : array {
@@ -146,9 +149,8 @@ function rrdxport2array(string $data) : array {
 	$i      = 0;
 	$column = 0;
 	$row    = 0;
-	$tree   = get_rrd_children($vals, $i, $column, $row);
 
-	return $tree;
+	return get_rrd_children($vals, $i, $column, $row);
 }
 
 function get_rrd_children(mixed $vals, int &$i, int &$column, int &$row) : array {

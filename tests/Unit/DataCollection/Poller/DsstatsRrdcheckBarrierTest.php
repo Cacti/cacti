@@ -32,6 +32,7 @@
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/UnitStubs.php';
+require_once dirname(__DIR__, 3) . '/Helpers/SqliteColumnProbePDO.php';
 require_once __DIR__ . '/../../../../lib/dsstats.php';
 require_once __DIR__ . '/../../../../lib/rrdcheck.php';
 
@@ -142,6 +143,7 @@ if (!function_exists('boost_handoff_connect_processes_table')) {
 	}
 }
 
+
 beforeEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
@@ -149,7 +151,7 @@ beforeEach(function () {
 
 	$this->db_globals = [$database_sessions, $database_hostname, $database_port, $database_default];
 
-	$this->pdo = new PDO('sqlite::memory:');
+	$this->pdo = new SqliteColumnProbePDO('sqlite::memory:');
 	$this->pdo->exec('CREATE TABLE processes (pid INTEGER, tasktype TEXT, taskname TEXT, taskid INTEGER)');
 
 	boost_handoff_connect_processes_table($this->pdo);

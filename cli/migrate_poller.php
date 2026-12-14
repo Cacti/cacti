@@ -217,8 +217,6 @@ function get_devices_by_poller(int $poller_id) : mixed {
  * Log migration activity to file
  *
  * @param string $message The message to log
- *
- * @return void
  */
 function log_migration(string $message) : void {
 	cacti_log($message, false, 'MIGRATE');
@@ -229,8 +227,6 @@ function log_migration(string $message) : void {
  *
  * @param array $device      Device information
  * @param int   $dest_poller Destination poller ID
- *
- * @return void
  */
 function write_migration_log(array $device, int $dest_poller) : void {
 	global $migration_log_file;
@@ -311,8 +307,6 @@ function migrate_device(array $device, int $dest_poller) : bool {
  * @param int  $source_poller Source poller ID
  * @param int  $dest_poller   Destination poller ID
  * @param bool $quietMode     Whether to suppress output
- *
- * @return bool
  */
 function migrate_all_devices(int $source_poller, int $dest_poller, bool $quietMode) : bool {
 	$devices = get_devices_by_poller($source_poller);
@@ -492,8 +486,6 @@ function migrate_from_host_ids(string $host_ids_string, int $source_poller, int 
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -502,8 +494,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

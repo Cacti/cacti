@@ -8,6 +8,8 @@ $root = getenv('CACTI_POLLER_SOURCE_ROOT') ?: dirname(__DIR__, 2);
 require dirname(__DIR__, 2) . '/include/vendor/autoload.php';
 define('DATA_INPUT_TYPE_SCRIPT', 1);
 define('DATA_INPUT_TYPE_PHP_SCRIPT_SERVER', 5);
+define('DATA_INPUT_TYPE_STREAM', 7);
+define('DATA_INPUT_TYPE_STREAM_QUERY', 8);
 $scenario = $argv[1] ?? 'partial';
 $state    = ['rows' => [], 'queries' => 0, 'mapping_queries' => 0, 'commands' => [], 'rrd_calls' => 0, 'boost_calls' => 0, 'delete_calls' => 0, 'arrived' => false];
 require __DIR__ . '/ProbeLoader.php';
@@ -174,6 +176,14 @@ function rrdtool_execute($command, ...$args) : string|false {
 	return '';
 }
 
+function rrd_is_realtime_cache_file(string $path) : bool {
+	return false;
+}
+
+function rrd_path_is_writable_location(string $path, string $logopt = 'POLLER') : bool {
+	return true;
+}
+
 foreach (['SQL_NO_CACHE' => '', 'POLLER_VERBOSITY_HIGH' => 4, 'POLLER_VERBOSITY_NONE' => 0, 'POLLER_ID' => 1, 'CACTI_CONNECTION' => 'online', 'RRDTOOL_OUTPUT_STDOUT' => 1, 'CACTI_PATH_LIBRARY' => dirname(__DIR__) . '/performance/fixtures'] as $name => $value) {
 	define($name, $value);
 }
@@ -181,7 +191,9 @@ foreach (['SQL_NO_CACHE' => '', 'POLLER_VERBOSITY_HIGH' => 4, 'POLLER_VERBOSITY_
 foreach (['cacti_sizeof', 'array_rekey', 'is_hexadecimal'] as $name) {
 	probe_load($root . '/lib/functions.php', $name);
 }
+probe_load($root . '/lib/rrd.php', 'rrdtool_valid_ds_name');
 probe_load($root . '/lib/rrd.php', 'rrdtool_function_update');
+probe_load($root . '/lib/rrd.php', 'rrdtool_add_missing_ds');
 
 foreach (['boost_flush_output_batch', 'boost_poller_on_demand'] as $name) {
 	probe_load($root . '/lib/boost.php', $name);

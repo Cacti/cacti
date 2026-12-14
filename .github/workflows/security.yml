@@ -46,33 +46,13 @@ jobs:
       # cannot see, so a whole-tree result is not a usable pass/fail gate.
       - name: Run Semgrep
         env:
-          EVENT_NAME: ${{ github.event_name }}
           MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PUSH_BASE_SHA: ${{ github.event.before }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
 
-          case "$EVENT_NAME" in
-            pull_request)
-              base_sha="$PR_BASE_SHA"
-              ;;
-            push)
-              base_sha="$PUSH_BASE_SHA"
-              ;;
-            merge_group)
-              base_sha="$MERGE_GROUP_BASE_SHA"
-              ;;
-            *)
-              base_sha=""
-              ;;
-          esac
-
-          if [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]]; then
-            base_sha="$(git rev-parse --verify HEAD^ 2>/dev/null || git rev-parse --verify HEAD)"
-          fi
-
-          git cat-file -e "${base_sha}^{commit}"
+          base_sha="$(.github/scripts/pr-base.sh)"
           # Parallel jobs hit taint fixpoint timeouts in Cacti's large files,
           # so the same tree can report different findings run to run. One job
           # keeps the result stable and still scans the whole tree in seconds.

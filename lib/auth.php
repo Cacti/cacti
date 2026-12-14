@@ -33,7 +33,7 @@ include(__DIR__ . '/../include/vendor/GoogleAuthenticator/RuntimeException.php')
 
 use Cacti\Auth\CredentialLoginProviderInterface;
 use Cacti\Auth\LoginProviderFactory;
-use phpseclib4\Crypt\RSA;
+use phpseclib3\Crypt\RSA;
 
 if (!defined('CACTI_SECRET_CIPHER')) {
 	define('CACTI_SECRET_CIPHER', 'aes-256-gcm');
@@ -45,8 +45,6 @@ if (!defined('CACTI_SECRET_TAG_LENGTH')) {
 
 /**
  * Clears a users security token
- *
- * @return void
  */
 function clear_auth_cookie() : void {
 	if (isset($_COOKIE['cacti_remembers']) && read_config_option('auth_cache_enabled') == 'on') {
@@ -98,8 +96,6 @@ function clear_auth_cookie() : void {
  * set_auth_cookie - sets a users security token
  *
  * @param array $user Is the user_auth row for the user
- *
- * @return void
  */
 function set_auth_cookie(array $user) : void {
 	if (db_table_exists('user_auth_cache')) {
@@ -192,7 +188,9 @@ function check_auth_cookie() : int|false {
 					return false;
 				}
 
-				if (!auth_cookie_user_currently_allowed($user_info)) {
+				// A remember-me sign in also counts as activity for the inactive
+				// account policy, which disables an account past the limit instead
+				if (!auth_cookie_user_currently_allowed($user_info) || !secpass_login_expiry_check((int) $user_info['id'], time())) {
 					db_execute_prepared('DELETE FROM user_auth_cache
 						WHERE user_id = ?',
 						[$user_info['id']]);
@@ -259,13 +257,15 @@ function auth_cookie_user_currently_allowed(array $user_info) : bool {
  * @return bool False when the account is locked and must not be let in.
  */
 function cacti_auth_transition(int $user_id, string $reason = 'login') : bool {
-	$locked = db_fetch_cell_prepared('SELECT locked
+	// Read the account as the session is bound, so one locked or disabled since
+	// its credential or cookie was checked is not let in
+	$account = db_fetch_row_prepared('SELECT locked, enabled
 		FROM user_auth
 		WHERE id = ?',
 		[$user_id]);
 
-	if ($locked === false || $locked == 'on') {
-		cacti_log(sprintf('SECURITY: auth transition blocked for unavailable or locked user %d, reason %s', $user_id, $reason), false, 'AUTH');
+	if (!is_array($account) || $account === [] || $account['locked'] == 'on' || $account['enabled'] != 'on') {
+		cacti_log(sprintf('SECURITY: auth transition blocked for unavailable, locked or disabled user %d, reason %s', $user_id, $reason), false, 'AUTH');
 
 		return false;
 	}
@@ -278,6 +278,7 @@ function cacti_auth_transition(int $user_id, string $reason = 'login') : bool {
 		}
 	}
 
+	unset($_SESSION['sess_fresh_auth'], $_SESSION['sess_mfa_challenge']);
 	kill_session_var(SESS_USER_REALMS);
 	kill_session_var(SESS_AUTH_NAMES);
 	kill_session_var(SESS_TREE_PERMS);
@@ -287,6 +288,13 @@ function cacti_auth_transition(int $user_id, string $reason = 'login') : bool {
 	kill_session_var(SESS_USER_2FA);
 	kill_session_var(OPTIONS_USER);
 	kill_session_var(OPTIONS_WEB);
+
+	// the theme and language cached before sign-in belong to no user
+	kill_session_var('selected_theme');
+	kill_session_var(SESS_USER_LANGUAGE);
+
+	// Forms rendered for the previous identity must not post as the new one.
+	csrf_guard()->rotate();
 
 	cacti_log(sprintf('NOTE: auth transition completed for user %d, reason %s', $user_id, $reason), false, 'AUTH', POLLER_VERBOSITY_MEDIUM);
 
@@ -340,6 +348,256 @@ function is_template_account(null|int|string $user_id) : bool {
 	}
 
 	return false;
+}
+
+/**
+ * Checks whether the inactive account policy has to leave an account enabled.
+ * Account 1, the Primary Admin, the guest account and every account used as a
+ * user template are exempt, so the policy can neither lock out the
+ * administrator nor break guest access or new user creation. The guest and
+ * template settings may hold either an id or a username, as
+ * get_guest_account() and get_template_account() accept.
+ *
+ * @param int $user_id The id of the account.
+ *
+ * @return bool True if the account is exempt, otherwise false.
+ */
+function secpass_expire_exempt(int $user_id) : bool {
+	// Account 1 is the original admin account and stays exempt whoever the Primary Admin is
+	if ($user_id <= 1 || (int) read_config_option('admin_user') === $user_id) {
+		return true;
+	}
+
+	foreach (['guest_user', 'user_template'] as $setting) {
+		$value = read_config_option($setting);
+
+		if ($value != '' && $value != '0') {
+			$account = db_fetch_cell_prepared('SELECT id
+				FROM user_auth
+				WHERE username = ?
+				OR id = ?',
+				[$value, $value]);
+
+			if ((int) $account === $user_id) {
+				return true;
+			}
+		}
+	}
+
+	// Login provider templates and accounts a plugin reports as a template
+	return is_template_account($user_id);
+}
+
+/**
+ * Returns the enabled local accounts that hold User Management rights,
+ * either directly or through an enabled user group. Accounts of other realms
+ * are not counted, as they cannot sign in once Cacti uses local
+ * authentication again.
+ *
+ * @return array<int, bool> Whether each account, by id, is locked.
+ */
+function secpass_user_admin_ids() : array {
+	$accounts = db_fetch_assoc("SELECT DISTINCT ua.id, ua.locked
+		FROM user_auth AS ua
+		LEFT JOIN user_auth_realm AS uar
+		ON uar.user_id = ua.id
+		AND uar.realm_id = 1
+		LEFT JOIN user_auth_group_members AS uagm
+		ON uagm.user_id = ua.id
+		LEFT JOIN user_auth_group AS uag
+		ON uag.id = uagm.group_id
+		AND uag.enabled = 'on'
+		LEFT JOIN user_auth_group_realm AS uagr
+		ON uagr.group_id = uag.id
+		AND uagr.realm_id = 1
+		WHERE ua.enabled = 'on'
+		AND ua.realm = 0
+		AND (uar.user_id IS NOT NULL OR uagr.group_id IS NOT NULL)");
+
+	$admins = [];
+
+	foreach (is_array($accounts) ? $accounts : [] as $account) {
+		$admins[(int) $account['id']] = $account['locked'] == 'on';
+	}
+
+	return $admins;
+}
+
+/**
+ * Disables the enabled local accounts that have not signed in for the given
+ * number of days, and marks them as disabled for inactivity. Exempt accounts
+ * are skipped, and when no unlocked local account with User Management
+ * rights would stay enabled, the newest of them being disabled stays enabled,
+ * preferring an unlocked one. An
+ * account that has never signed in (lastlogin -1) is left alone; poller
+ * maintenance stamps it first so it gets a full period. Each disabled account
+ * is logged with its idle days.
+ *
+ * @param int $days    The number of days an account may go without signing in.
+ * @param int $now     The current time as a Unix timestamp.
+ * @param int $user_id Check only this account, or 0 to check every account.
+ *
+ * @return array<int> The ids of the accounts that were disabled.
+ */
+function secpass_expire_inactive_accounts(int $days, int $now, int $user_id = 0) : array {
+	// Most recently active first, so the account kept for User Management is the
+	// newest one. The id range is the one account to check, or every account.
+	$candidates = db_fetch_assoc_prepared("SELECT id, username, lastlogin
+		FROM user_auth
+		WHERE realm = 0
+		AND enabled = 'on'
+		AND lastlogin >= 0
+		AND lastlogin < ?
+		AND id BETWEEN ? AND ?
+		ORDER BY lastlogin DESC, id",
+		[$now - $days * 86400, $user_id, $user_id > 0 ? $user_id : 4294967295]);
+
+	$expire = [];
+
+	foreach (is_array($candidates) ? $candidates : [] as $candidate) {
+		if (!secpass_expire_exempt((int) $candidate['id'])) {
+			$expire[(int) $candidate['id']] = $candidate;
+		}
+	}
+
+	if ($expire === []) {
+		return [];
+	}
+
+	$admins = secpass_user_admin_ids();
+
+	// A locked account cannot manage users until its lock clears, so it does not
+	// count as the one left; when no unlocked one is left, one of those being
+	// disabled is kept, a locked one only if none is unlocked, as a lock clears
+	// and a disable does not
+	$unlocked = array_keys(array_filter($admins, fn (bool $locked) : bool => !$locked));
+
+	if ($admins !== [] && array_diff($unlocked, array_keys($expire)) === []) {
+		// The newest unlocked administrator, or the newest one if all of them are locked
+		$keep = null;
+
+		foreach (array_keys($expire) as $id) {
+			if (isset($admins[$id]) && ($keep === null || ($admins[$keep] && !$admins[$id]))) {
+				$keep = $id;
+			}
+		}
+
+		if ($keep !== null) {
+			cacti_log(sprintf('NOTE: User %s was not disabled for inactivity because it is the last enabled account with User Management rights', $expire[$keep]['username']), false, 'AUTH', POLLER_VERBOSITY_MEDIUM);
+
+			unset($expire[$keep]);
+		}
+	}
+
+	$disabled = [];
+
+	foreach ($expire as $id => $candidate) {
+		// A sign in since the accounts were read moves lastlogin, and then the account stays enabled
+		db_execute_prepared("UPDATE user_auth
+			SET enabled = '', disabled_reason = 'inactive'
+			WHERE id = ?
+			AND enabled = 'on'
+			AND lastlogin = ?",
+			[$id, $candidate['lastlogin']]);
+
+		if (db_affected_rows() > 0) {
+			$disabled[] = $id;
+
+			// Revoke remember-me tokens and open sessions as user_disable() does
+			db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$id]);
+			db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', [$id]);
+			db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', [$id]);
+
+			reset_user_perms($id);
+
+			cacti_log(sprintf('NOTE: User %s disabled for inactivity after %d days without signing in', $candidate['username'], intdiv($now - (int) $candidate['lastlogin'], 86400)), false, 'AUTH');
+		}
+	}
+
+	return $disabled;
+}
+
+/**
+ * Returns the warning for a local account that signs in after coming within
+ * the configured number of days of being disabled for inactivity, or an empty
+ * string when there is nothing to warn about. Signing in restarts the period,
+ * so the warning tells the user how close the account came.
+ *
+ * @param int $user_id The id of the account signing in.
+ * @param int $now     The current time as a Unix timestamp.
+ *
+ * @return string The warning, or an empty string.
+ */
+function secpass_expire_warning(int $user_id, int $now) : string {
+	$days = (int) read_config_option('secpass_expireaccount');
+	$warn = (int) read_config_option('secpass_expirewarn');
+
+	if ($days <= 0 || $warn <= 0 || secpass_expire_exempt($user_id)) {
+		return '';
+	}
+
+	$lastlogin = db_fetch_cell_prepared('SELECT lastlogin
+		FROM user_auth
+		WHERE id = ?
+		AND realm = 0',
+		[$user_id]);
+
+	if (!is_numeric($lastlogin) || $lastlogin < 0) {
+		return '';
+	}
+
+	$idle = intdiv($now - (int) $lastlogin, 86400);
+
+	if ($days - $idle > $warn) {
+		return '';
+	}
+
+	return __('Your account had not been used for %d days.  Accounts that are not used for %d days are disabled.', $idle, $days);
+}
+
+/**
+ * Applies the inactive account policy to an account that has just proved
+ * its password or a remember-me token. A local account past the limit is
+ * disabled, as the next maintenance run would do, instead of restarting its
+ * clock. An account close to the limit gets a warning message, and the
+ * period restarts. The account is read again afterwards, and the sign in is
+ * refused unless it is still enabled.
+ *
+ * @param int $user_id The id of the account signing in.
+ * @param int $now     The current time as a Unix timestamp.
+ *
+ * @return bool False if the account is not enabled and must not sign in, otherwise true.
+ */
+function secpass_login_expiry_check(int $user_id, int $now) : bool {
+	$days = (int) read_config_option('secpass_expireaccount');
+
+	if ($days > 0) {
+		secpass_expire_inactive_accounts($days, $now, $user_id);
+
+		// Read before the period restarts, so it names the days the account was idle
+		$warning = secpass_expire_warning($user_id, $now);
+
+		// Restart the period now, so a sign in that a forced password change
+		// redirects, or a remember-me sign in, still counts as activity
+		db_execute_prepared("UPDATE user_auth
+			SET lastlogin = ?
+			WHERE id = ?
+			AND realm = 0
+			AND enabled = 'on'",
+			[$now, $user_id]);
+	}
+
+	// Fail closed: whatever the policy did, and whatever disabled the account
+	// since its credential was checked, only an account still enabled signs in
+	if (db_fetch_cell_prepared('SELECT enabled FROM user_auth WHERE id = ?', [$user_id]) != 'on') {
+		return false;
+	}
+
+	if (($warning ?? '') !== '') {
+		raise_message('secpass_expire_warning', $warning, MESSAGE_LEVEL_WARN);
+	}
+
+	return true;
 }
 
 /**
@@ -436,13 +694,80 @@ function get_basic_auth_username() : string|false {
 				}
 			}
 
-			if (!$found) {
+			// this runs on every request, so only log when signing in
+			if (!$found && !isset($_SESSION[SESS_USER_ID])) {
 				cacti_log("WARNING: Username $username not found in basic mapfile.", false, 'AUTH');
 			}
 		}
 	}
 
 	return is_string($username) ? $username : false;
+}
+
+/**
+ * Validate a Web Basic Single Logout (SLO) URL. The URL is sent to the browser as a
+ * redirect, so only absolute http and https URLs are accepted.
+ *
+ * @param mixed $url The URL to validate.
+ *
+ * @return string|false The trimmed URL, an empty string when no URL is set, or false when
+ *                      the URL is not valid.
+ */
+function auth_basic_logout_url_validate(mixed $url) : string|false {
+	if (!is_string($url)) {
+		return false;
+	}
+
+	$url = trim($url);
+
+	if ($url === '') {
+		return '';
+	}
+
+	if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+		return false;
+	}
+
+	$scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+
+	if ($scheme !== 'http' && $scheme !== 'https') {
+		return false;
+	}
+
+	return $url;
+}
+
+/**
+ * Return the Single Logout (SLO) URL to redirect to when a Web Basic user logs out.
+ *
+ * @return string The validated SLO URL, or an empty string when Web Basic logout is not
+ *                enabled or the URL is not set or not valid.
+ */
+function auth_basic_logout_url() : string {
+	if (read_config_option('auth_method') != AUTH_METHOD_BASIC || read_config_option('basic_auth_logout') != 'on') {
+		return '';
+	}
+
+	$url = auth_basic_logout_url_validate(read_config_option('basic_auth_logout_url'));
+
+	return $url === false ? '' : $url;
+}
+
+/**
+ * Check that a Web Basic Single Logout (SLO) request came from Cacti. An SLO also ends
+ * the identity provider session, so it requires either a POST with a valid CSRF token,
+ * or the token carried by the Logout link in the user menu.
+ *
+ * @return bool True when the request carries a valid token.
+ */
+function auth_basic_logout_request_valid() : bool {
+	if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+		return csrf_check(false);
+	}
+
+	$token = gnrv(CactiCsrfGuard::INPUT_NAME);
+
+	return is_string($token) && $token !== '' && csrf_guard()->validate($token);
 }
 
 /**
@@ -494,6 +819,16 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 			$user_auth['email_address']        = $user_exist['email_address'];
 			$user_auth['must_change_password'] = $user_exist['must_change_password'];
 			$user_auth['enabled']              = $user_exist['enabled'];
+
+			// The second factor, lock state, password history, activity dates and the
+			// inactivity mark belong to the account, not to the template its rights are
+			// copied from. The row decides which columns are written, so skip any that a
+			// schema still being upgraded does not have yet.
+			foreach (['lastchange', 'lastlogin', 'password_history', 'locked', 'failed_attempts', 'lastfail', 'tfa_enabled', 'tfa_secret', 'disabled_reason'] as $field) {
+				if (is_array($user_exist) && array_key_exists($field, $user_exist)) {
+					$user_auth[$field] = $user_exist[$field];
+				}
+			}
 		} else {
 			// User already exists, duplicate users are bad
 			raise_message(19);
@@ -501,13 +836,28 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 			return false;
 		}
 	} else {
-		// new user
+		try {
+			$password = $data_override['password'] ?? compat_password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT);
+		} catch (\Random\RandomException) {
+			cacti_log('ERROR: Cannot generate a secure placeholder password for user copy.', false, 'AUTH');
+
+			return false;
+		}
+
 		$user_auth['id']            = 0;
 		$user_auth['username']      = $new_user;
 		$user_auth['enabled']       = 'on';
-		$user_auth['password']      = mt_rand(100000, 10000000);
+		$user_auth['password']      = $password;
 		$user_auth['email_address'] = '';
 		$user_auth['realm']         = $new_realm;
+
+		// a new account starts unlocked, with no second factor, no history, and was
+		// never disabled for inactivity
+		foreach (['lastchange' => -1, 'lastlogin' => -1, 'password_history' => '-1', 'locked' => '', 'failed_attempts' => 0, 'lastfail' => 0, 'tfa_enabled' => '', 'tfa_secret' => '', 'disabled_reason' => ''] as $field => $value) {
+			if (array_key_exists($field, $user_auth)) {
+				$user_auth[$field] = $value;
+			}
+		}
 	}
 
 	// Update data_override fields
@@ -521,6 +871,11 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 
 	// Save the user
 	$new_id = sql_save($user_auth, 'user_auth');
+
+	// false, or '0' when the save assigned no id
+	if (empty($new_id)) {
+		return false;
+	}
 
 	// Create/Update permissions and settings
 	if (cacti_sizeof($user_exist) && $overwrite === true) {
@@ -578,6 +933,12 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 		}
 	}
 
+	// an overwritten user ends up in the template's groups only; a user
+	// copied onto itself keeps them, as they are read after this point
+	if ($overwrite === true && is_array($user_exist) && isset($user_exist['id']) && $user_exist['id'] != $template_id) {
+		db_execute_prepared('DELETE FROM user_auth_group_members WHERE user_id = ?', [$user_exist['id']]);
+	}
+
 	// apply group permissions for the user
 	$groups = db_fetch_assoc_prepared('SELECT group_id
 		FROM user_auth_group_members
@@ -597,6 +958,12 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 
 	api_plugin_hook_function('copy_user', ['template_id' => $template_id, 'new_id' => $new_id]);
 
+	// the copied row carries the template's reset_perms, which can equal the
+	// overwritten user's, so expire that user's cached permissions explicitly
+	if ($overwrite === true && is_array($user_exist) && isset($user_exist['id'])) {
+		reset_user_perms($user_exist['id']);
+	}
+
 	return $new_id;
 }
 
@@ -604,54 +971,52 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
  * Removes a user and all associated data from the database.
  *
  * @param int $user_id The ID of the user to be removed.
- *
- * @return void
  */
 function user_remove(int $user_id) : void {
 	// ================= input validation =================
 	input_validate_input_number($user_id, 'user_id');
 	// ====================================================
 
-	// check for guest or template user
-	$username = db_fetch_cell_prepared('SELECT username
-		FROM user_auth
-		WHERE id = ?',
-		[$user_id]);
+	// the template and guest accounts are in use by the login process
+	if (is_template_account($user_id) || $user_id === get_guest_account()) {
+		raise_message(21);
 
-	if ($username != gnrv('username')) {
-		if (is_template_account($user_id)) {
-			raise_message(21);
-
-			return;
-		}
-
-		if ($user_id === get_guest_account()) {
-			raise_message(21);
-
-			return;
-		}
+		return;
 	}
 
+	user_remove_rows($user_id);
+
+	api_plugin_hook_function('user_remove', $user_id);
+}
+
+/**
+ * Deletes a user's account row and every row that belongs to it.
+ *
+ * user_remove() calls this and then tells plugins. A caller that removes an
+ * account inside a transaction calls it there and runs the plugin hook after
+ * the commit, so no row of the account outlives it under a reusable id.
+ *
+ * @param int $user_id The ID of the user whose rows are deleted.
+ */
+function user_remove_rows(int $user_id) : void {
 	db_execute_prepared('DELETE FROM user_auth WHERE id = ?', [$user_id]);
 	db_execute_prepared('DELETE FROM user_auth_realm WHERE user_id = ?', [$user_id]);
 	db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$user_id]);
 	db_execute_prepared('DELETE FROM user_auth_perms WHERE user_id = ?', [$user_id]);
 	db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', [$user_id]);
 	db_execute_prepared('DELETE FROM user_auth_group_members WHERE user_id = ?', [$user_id]);
+	db_execute_prepared('DELETE FROM user_auth_identity WHERE user_id = ?', [$user_id]);
+	db_execute_prepared('DELETE FROM user_auth_identity_legacy WHERE user_id = ?', [$user_id]);
 	db_execute_prepared('DELETE FROM settings_user WHERE user_id = ?', [$user_id]);
 	db_execute_prepared('DELETE FROM settings_tree WHERE user_id = ?', [$user_id]);
 	db_execute_prepared('DELETE FROM user_layouts WHERE user_id = ?', [$user_id]);
 	db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', [$user_id]);
-
-	api_plugin_hook_function('user_remove', $user_id);
 }
 
 /**
  * Disable a user account
  *
  * @param int $user_id The ID of the user to disable.
- *
- * @return void
  */
 function user_disable(int $user_id) : void {
 	// ================= input validation =================
@@ -670,14 +1035,15 @@ function user_disable(int $user_id) : void {
  * Enable a user account
  *
  * @param int $user_id The ID of the user to enable.
- *
- * @return void
  */
 function user_enable(int $user_id) : void {
 	// ================= input validation =================
 	input_validate_input_number($user_id, 'user_id');
 	// ====================================================
 
+	// Re-enabling a disabled account clears the inactivity mark and starts a new
+	// period, or the inactive account policy disables it again on the next run
+	db_execute_prepared("UPDATE user_auth SET lastlogin = ?, disabled_reason = '' WHERE id = ? AND enabled != 'on'", [time(), $user_id]);
 	db_execute_prepared("UPDATE user_auth SET enabled = 'on' WHERE id = ?", [$user_id]);
 
 	reset_user_perms($user_id);
@@ -777,22 +1143,19 @@ function get_auth_realms(bool $login = false) : array {
 			}
 
 			return $new_realms;
-		} else {
-			$new_realms['0'] = [
-				'name'     => __('Local'),
-				'selected' => false
-			];
-
-			return $new_realms;
 		}
+
+		return ['0' => $login ? ['name' => __('Local'), 'selected' => false] : __('Local')];
 	}
 
-	// TODO: Verify this array
-	return [
-		'0' => ['name' => __('Local')],
-		'3' => ['name' => __('LDAP')],
-		'2' => ['name' => __('Web Basic')],
+	// the login page reads a name from each realm, a form dropdown takes the text itself
+	$realms = [
+		'0' => __('Local'),
+		'3' => __('LDAP'),
+		'2' => __('Web Basic'),
 	];
+
+	return $login ? array_map(static fn (string $name) : array => ['name' => $name], $realms) : $realms;
 }
 
 /**
@@ -833,8 +1196,6 @@ function get_sso_login_providers() : array {
  * auth_cache_enabled setting only, since they have no per-provider row.
  *
  * @param int $realm The login realm (0/2/3, or 1000 + login_providers.id).
- *
- * @return bool
  */
 function auth_realm_allows_cookies(int $realm) : bool {
 	if ($realm < 1000) {
@@ -881,22 +1242,22 @@ function auth_check_perms(array $objects, int $policy) : bool {
 	$objectSize = cacti_sizeof($objects);
 
 	// policy == allow AND matches = DENY
-	if ($objectSize && $policy == 1) {
+	if ($objectSize && $policy === 1) {
 		return false;
 		// policy == deny AND matches = ALLOW
 	}
 
-	if ($objectSize && $policy == 2) {
+	if ($objectSize && $policy === 2) {
 		return true;
 		// policy == allow AND no matches = ALLOW
 	}
 
-	if (!$objectSize && $policy == 1) {
+	if (!$objectSize && $policy === 1) {
 		return true;
 		// policy == deny AND no matches = DENY
 	}
 
-	if (!$objectSize && $policy == 2) {
+	if (!$objectSize && $policy === 2) {
 		return false;
 	}
 
@@ -908,8 +1269,6 @@ function auth_check_perms(array $objects, int $policy) : bool {
  *
  * @param string $role_name The name of the role to augment.
  * @param array  $files     An array of file paths to check and associate with realm IDs.
- *
- * @return void
  */
 function auth_augment_roles(string $role_name, array $files) : void {
 	global $user_auth_roles, $user_auth_realm_filenames;
@@ -958,8 +1317,6 @@ function auth_augment_roles(string $role_name, array $files) : void {
  *
  * @param string $role_name The name of the role to augment.
  * @param string $auth_name The authentication name to look up the realm ID.
- *
- * @return void
  */
 function auth_augment_roles_byname(string $role_name, string $auth_name) : void {
 	global $user_auth_roles, $user_auth_realm_filenames;
@@ -1031,42 +1388,22 @@ function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {
 		return true;
 	}
 
-	// check for group perms
-	$groups = db_fetch_assoc_prepared("SELECT uag.policy_trees
+	// each group's policy is judged against that group's own Tree exceptions
+	$groups = db_fetch_assoc_prepared("SELECT uag.policy_trees, uagp.item_id
 		FROM user_auth_group AS uag
 		INNER JOIN user_auth_group_members AS uagm
 		ON uag.id = uagm.group_id
+		LEFT JOIN user_auth_group_perms AS uagp
+		ON uagp.group_id = uag.id
+		AND uagp.type = 2
+		AND uagp.item_id = ?
 		WHERE uag.enabled = 'on'
 		AND uagm.user_id = ?",
-		[$user_id]);
-
-	if (!cacti_sizeof($groups)) {
-		$_SESSION[SESS_TREE_PERMS][$tree_id] = false;
-
-		return false;
-	}
+		[$tree_id, $user_id]);
 
 	foreach ($groups as $g) {
-		if (auth_check_perms($trees, $g['policy_trees'])) {
-			$_SESSION[SESS_TREE_PERMS][$tree_id] = true;
+		$gtrees = $g['item_id'] === null ? [] : [$g['item_id']];
 
-			return true;
-		}
-	}
-
-	// check for group trees
-	$gtrees = db_fetch_assoc_prepared("SELECT uagm.user_id
-		FROM user_auth_group AS uag
-		INNER JOIN user_auth_group_members AS uagm
-		ON uag.id = uagm.group_id
-		INNER JOIN user_auth_group_perms as uagp
-		ON uagp.group_id = uag.id
-		WHERE uag.enabled = 'on'
-		AND uagm.user_id = ?
-		AND uagp.item_id = ?",
-		[$user_id, $tree_id]);
-
-	foreach ($groups as $g) {
 		if (auth_check_perms($gtrees, $g['policy_trees'])) {
 			$_SESSION[SESS_TREE_PERMS][$tree_id] = true;
 
@@ -1254,6 +1591,23 @@ function is_tree_branch_empty(int $tree_id, int $parent = 0) : bool {
 }
 
 /**
+ * Clears the session caches of the current user's permissions and of the
+ * settings derived from them, so the next lookup reads them again. The theme
+ * and language are included because a User Group can supply them.
+ */
+function auth_clear_session_caches() : void {
+	kill_session_var(SESS_USER_REALMS);
+	kill_session_var(OPTIONS_USER);
+	kill_session_var(OPTIONS_WEB);
+	kill_session_var(SESS_AUTH_NAMES);
+	kill_session_var(SESS_TREE_PERMS);
+	kill_session_var(SESS_SIMPLE_PERMS);
+	kill_session_var(SESS_SIMPLE_TEMPLATE_PERMS);
+	kill_session_var('selected_theme');
+	kill_session_var(SESS_USER_LANGUAGE);
+}
+
+/**
  * Given a realm and a user, check their permissions if the
  *   admin changed a users settings, setup the case to redirect by clearing
  *   session variables so that when an admin makes a change, the user does not
@@ -1288,38 +1642,20 @@ function is_realm_allowed(int $realm, int|bool $check_user = false) : bool {
 						[$_SESSION[SESS_USER_ID]]);
 
 					kill_session_var(SESS_USER_ID);
-					kill_session_var(SESS_USER_REALMS);
-					kill_session_var(OPTIONS_USER);
-					kill_session_var(OPTIONS_WEB);
-					kill_session_var(SESS_AUTH_NAMES);
-					kill_session_var(SESS_TREE_PERMS);
-					kill_session_var(SESS_SIMPLE_PERMS);
-					kill_session_var(SESS_SIMPLE_TEMPLATE_PERMS);
+					auth_clear_session_caches();
 
 					print '<span style="display:none;">cactiLoginSuspend</span>';
 
 					exit;
 				} else {
-					kill_session_var(SESS_USER_REALMS);
-					kill_session_var(OPTIONS_USER);
-					kill_session_var(OPTIONS_WEB);
-					kill_session_var(SESS_AUTH_NAMES);
-					kill_session_var(SESS_TREE_PERMS);
-					kill_session_var(SESS_SIMPLE_PERMS);
-					kill_session_var(SESS_SIMPLE_TEMPLATE_PERMS);
+					auth_clear_session_caches();
 				}
 
 				print '<span style="display:none;">cactiRedirect</span>';
 
 				exit;
 			} else {
-				kill_session_var(SESS_USER_REALMS);
-				kill_session_var(OPTIONS_USER);
-				kill_session_var(OPTIONS_WEB);
-				kill_session_var(SESS_AUTH_NAMES);
-				kill_session_var(SESS_TREE_PERMS);
-				kill_session_var(SESS_SIMPLE_PERMS);
-				kill_session_var(SESS_SIMPLE_TEMPLATE_PERMS);
+				auth_clear_session_caches();
 			}
 		}
 
@@ -1376,6 +1712,46 @@ function is_realm_allowed(int $realm, int|bool $check_user = false) : bool {
 	}
 
 	return $_SESSION[SESS_USER_REALMS][$realm];
+}
+
+/**
+ * One place to ask whether a user may use a realm or see an object.
+ *
+ * The answer comes from the existing is_*_allowed() policy functions, which
+ * stay unchanged for plugins; this only routes the request and denies what it
+ * does not recognize, so a typo in a permission name fails closed.
+ *
+ * @param string   $permission One of 'realm', 'graph', 'tree', 'device' or 'graph_template'.
+ * @param int      $id         The realm or object id. Must be positive.
+ * @param int|bool $user_id    A positive user id, or 0 for the current session user.
+ *
+ * @return bool True only when the policy function grants the permission.
+ */
+function auth_authorize(string $permission, int $id, int|bool $user_id = 0) : bool {
+	// A bool is refused rather than coerced: callers do not declare strict_types,
+	// and true would otherwise check user 1. An id below 1 never names a single
+	// object: is_graph_allowed(0) asks whether any graph is visible, and
+	// is_tree_allowed() treats user -1 as unrestricted.
+	if (is_bool($user_id) || $user_id < 0 || $id < 1) {
+		return false;
+	}
+
+	switch ($permission) {
+		case 'realm':
+			return is_realm_allowed($id, $user_id > 0 ? $user_id : false);
+		case 'graph':
+			return is_graph_allowed($id, $user_id);
+		case 'tree':
+			return is_tree_allowed($id, $user_id);
+		case 'device':
+			return is_device_allowed($id, $user_id);
+		case 'graph_template':
+			return is_graph_template_allowed($id, $user_id);
+	}
+
+	cacti_log(sprintf("WARNING: Unknown permission '%s' denied in auth_authorize()", $permission), false, 'AUTH');
+
+	return false;
 }
 
 /**
@@ -1441,17 +1817,17 @@ function get_allowed_tree_level(int  $tree_id, int  $parent_id, bool $editing = 
  * @return array - An array of allowed tree content.
  */
 function get_allowed_tree_content(int $tree_id, int $parent = 0, string $sql_where = '', string $sql_order = '', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0) : array {
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_where = "WHERE gti.local_graph_id=0
 			AND gti.parent=$parent
 			AND gti.graph_tree_id=$tree_id
@@ -1469,10 +1845,16 @@ function get_allowed_tree_content(int $tree_id, int $parent = 0, string $sql_whe
 
 	$hierarchy = [];
 
+	if (!cacti_sizeof($trees)) {
+		return [];
+	}
+
 	if ($tree_id > 0) {
-		if (cacti_sizeof($trees)) {
-			$sql_where .= ' AND gt.id IN (' . implode(', ', array_keys($trees)) . ')';
+		if (!isset($trees[$tree_id])) {
+			return [];
 		}
+
+		$sql_where .= " AND gt.enabled = 'on' AND gt.id IN (" . implode(', ', array_keys($trees)) . ')';
 
 		$hierarchy = db_fetch_assoc("SELECT gti.graph_tree_id AS tree_id, gti.id, gti.title, gti.host_id, gti.site_id,
 			gti.local_graph_id, gti.host_grouping_type, h.description AS hostname, s.name AS sitename
@@ -1485,7 +1867,7 @@ function get_allowed_tree_content(int $tree_id, int $parent = 0, string $sql_whe
 			ON gti.site_id=s.id
 			$sql_where
 			ORDER BY gti.position");
-	} elseif (cacti_sizeof($trees)) {
+	} else {
 		$hierarchy = db_fetch_assoc("SELECT gt.id AS tree_id, '0' AS id, gt.name AS title, '0' AS host_id, '0' AS site_id,
 			'0' AS local_graph_id, '1' AS host_grouping_type, '' AS hostname, '' AS sitename
 			FROM graph_tree AS gt
@@ -1580,13 +1962,13 @@ function get_allowed_tree_header_graphs(int $tree_id, int $leaf_id = 0, string $
 		}
 	}
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -1832,13 +2214,13 @@ function get_allowed_aggregate_graphs(string $sql_where = '', string $sql_order 
 		}
 	}
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -1915,6 +2297,59 @@ function get_allowed_aggregate_graphs(string $sql_where = '', string $sql_order 
 }
 
 /**
+ * Returns a boolean true or false if the user was never restricted: the user,
+ *   or one of the user's enabled groups, has a Graph, Tree, Device and Graph
+ *   Template policy of Allow with no exceptions of those types.  Policies
+ *   combine as get_policies() and get_policy_where() combine them, so one such
+ *   policy grants every object under every graph permission method, and
+ *   callers may skip get_policy_where().
+ *
+ * @param int $user_id The ID of the user whose permissions are being checked.
+ *
+ * @return bool True if the user has fully simple permissions, false otherwise.
+ */
+function get_fully_simple_perms(int $user_id) : bool {
+	$user_simple = db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM user_auth AS ua
+		WHERE ua.id = ?
+		AND ua.policy_graphs = 1
+		AND ua.policy_trees = 1
+		AND ua.policy_hosts = 1
+		AND ua.policy_graph_templates = 1
+		AND NOT EXISTS (
+			SELECT 1
+			FROM user_auth_perms AS uap
+			WHERE uap.user_id = ua.id
+			AND uap.type IN (1, 2, 3, 4)
+		)',
+		[$user_id]);
+
+	if ($user_simple > 0) {
+		return true;
+	}
+
+	$group_simple = db_fetch_cell_prepared("SELECT COUNT(*)
+		FROM user_auth_group AS uag
+		INNER JOIN user_auth_group_members AS uagm
+		ON uagm.group_id = uag.id
+		WHERE uagm.user_id = ?
+		AND uag.enabled = 'on'
+		AND uag.policy_graphs = 1
+		AND uag.policy_trees = 1
+		AND uag.policy_hosts = 1
+		AND uag.policy_graph_templates = 1
+		AND NOT EXISTS (
+			SELECT 1
+			FROM user_auth_group_perms AS uagp
+			WHERE uagp.group_id = uag.id
+			AND uagp.type IN (1, 2, 3, 4)
+		)",
+		[$user_id]);
+
+	return $group_simple > 0;
+}
+
+/**
  * Returns a boolean true or false if the user has full access to
  *   all devices in the system.  This function is used to shortcut complex queries that may
  *   take multiple seconds to return an answer.
@@ -1924,6 +2359,18 @@ function get_allowed_aggregate_graphs(string $sql_where = '', string $sql_order 
  * @return bool True if the user has simple device permissions, false otherwise.
  */
 function get_simple_device_perms(int $user) : bool {
+	/*
+	 * Device access alone grants every Device only under Permissive (1) and
+	 * Device Based (3) graph permissions. Restrictive (2) and Graph Template
+	 * Based (4) also depend on Graph and Graph Template access, so there only
+	 * a user who was never restricted skips get_policy_where().
+	 */
+	$graph_auth_method = (int) read_config_option('graph_auth_method');
+
+	if ($graph_auth_method !== 1 && $graph_auth_method !== 3) {
+		return get_fully_simple_perms($user);
+	}
+
 	$policy_hosts = db_fetch_cell_prepared('SELECT policy_hosts
 		FROM user_auth
 		WHERE id = ?',
@@ -1932,21 +2379,23 @@ function get_simple_device_perms(int $user) : bool {
 	$perm_count = db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM user_auth_perms
 		WHERE user_id = ?
-		AND type = 2',
+		AND type = 3',
 		[$user]);
 
 	if ($policy_hosts == 1 && $perm_count == 0) {
 		return true;
 	} else {
-		$policies = db_fetch_assoc_prepared('SELECT policy_hosts, COUNT(*) AS exceptions
+		// a group without Device exceptions has no user_auth_group_perms rows
+		$policies = db_fetch_assoc_prepared("SELECT uag.policy_hosts, COUNT(uagp.item_id) AS exceptions
 			FROM user_auth_group AS uag
-			INNER JOIN user_auth_group_perms AS uagp
-			ON uag.id = uagp.group_id
 			INNER JOIN user_auth_group_members AS uagm
 			ON uagm.group_id = uag.id
-			WHERE uagp.type = 2
+			LEFT JOIN user_auth_group_perms AS uagp
+			ON uagp.group_id = uag.id
+			AND uagp.type = 3
+			WHERE uag.enabled = 'on'
 			AND uagm.user_id = ?
-			GROUP BY uag.id',
+			GROUP BY uag.id, uag.policy_hosts",
 			[$user]);
 
 		if (cacti_sizeof($policies)) {
@@ -1971,8 +2420,11 @@ function get_simple_device_perms(int $user) : bool {
  * @return bool True if the user has simple graph permissions, false otherwise.
  */
 function get_simple_graph_perms(int $user_id) : bool {
-	if (isset($_SESSION[SESS_SIMPLE_PERMS])) {
-		return $_SESSION[SESS_SIMPLE_PERMS];
+	// cache per user, as a caller may ask about a user other than the session user
+	if (!isset($_SESSION[SESS_SIMPLE_PERMS]) || !is_array($_SESSION[SESS_SIMPLE_PERMS])) {
+		$_SESSION[SESS_SIMPLE_PERMS] = [];
+	} elseif (isset($_SESSION[SESS_SIMPLE_PERMS][$user_id])) {
+		return (bool) $_SESSION[SESS_SIMPLE_PERMS][$user_id];
 	}
 
 	$policy_graphs = db_fetch_cell_prepared('SELECT policy_graphs
@@ -1987,32 +2439,34 @@ function get_simple_graph_perms(int $user_id) : bool {
 		[$user_id]);
 
 	if ($policy_graphs == 1 && $perm_count == 0) {
-		$_SESSION[SESS_SIMPLE_PERMS] = true;
+		$_SESSION[SESS_SIMPLE_PERMS][$user_id] = true;
 
 		return true;
 	} else {
-		$policies = db_fetch_assoc_prepared('SELECT policy_graphs, COUNT(*) AS exceptions
+		// a group without Graph exceptions has no user_auth_group_perms rows
+		$policies = db_fetch_assoc_prepared("SELECT uag.policy_graphs, COUNT(uagp.item_id) AS exceptions
 			FROM user_auth_group AS uag
-			INNER JOIN user_auth_group_perms AS uagp
-			ON uag.id = uagp.group_id
 			INNER JOIN user_auth_group_members AS uagm
 			ON uagm.group_id = uag.id
-			WHERE uagp.type = 1
+			LEFT JOIN user_auth_group_perms AS uagp
+			ON uagp.group_id = uag.id
+			AND uagp.type = 1
+			WHERE uag.enabled = 'on'
 			AND uagm.user_id = ?
-			GROUP BY uag.id',
+			GROUP BY uag.id, uag.policy_graphs",
 			[$user_id]);
 
 		if (cacti_sizeof($policies)) {
 			foreach ($policies as $p) {
 				if ($p['policy_graphs'] == 1 && $p['exceptions'] == 0) {
-					$_SESSION[SESS_SIMPLE_PERMS] = true;
+					$_SESSION[SESS_SIMPLE_PERMS][$user_id] = true;
 
 					return true;
 				}
 			}
 		}
 
-		$_SESSION[SESS_SIMPLE_PERMS] = false;
+		$_SESSION[SESS_SIMPLE_PERMS][$user_id] = false;
 
 		return false;
 	}
@@ -2028,8 +2482,11 @@ function get_simple_graph_perms(int $user_id) : bool {
  * @return bool True if the user has simple graph template permissions, false otherwise.
  */
 function get_simple_graph_template_perms(int $user_id) : bool {
-	if (isset($_SESSION[SESS_SIMPLE_TEMPLATE_PERMS])) {
-		return $_SESSION[SESS_SIMPLE_TEMPLATE_PERMS];
+	// cache per user, as a caller may ask about a user other than the session user
+	if (!isset($_SESSION[SESS_SIMPLE_TEMPLATE_PERMS]) || !is_array($_SESSION[SESS_SIMPLE_TEMPLATE_PERMS])) {
+		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS] = [];
+	} elseif (isset($_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id])) {
+		return (bool) $_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id];
 	}
 
 	$policy_graph_templates = db_fetch_cell_prepared('SELECT policy_graph_templates
@@ -2044,32 +2501,34 @@ function get_simple_graph_template_perms(int $user_id) : bool {
 		[$user_id]);
 
 	if ($policy_graph_templates == 1 && $perm_count == 0) {
-		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS] = true;
+		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id] = true;
 
 		return true;
 	} else {
-		$policies = db_fetch_assoc_prepared('SELECT policy_graph_templates, COUNT(*) AS exceptions
+		// a group without Graph Template exceptions has no user_auth_group_perms rows
+		$policies = db_fetch_assoc_prepared("SELECT uag.policy_graph_templates, COUNT(uagp.item_id) AS exceptions
 			FROM user_auth_group AS uag
-			INNER JOIN user_auth_group_perms AS uagp
-			ON uag.id = uagp.group_id
 			INNER JOIN user_auth_group_members AS uagm
 			ON uagm.group_id = uag.id
-			WHERE uagp.type = 4
+			LEFT JOIN user_auth_group_perms AS uagp
+			ON uagp.group_id = uag.id
+			AND uagp.type = 4
+			WHERE uag.enabled = 'on'
 			AND uagm.user_id = ?
-			GROUP BY uag.id',
+			GROUP BY uag.id, uag.policy_graph_templates",
 			[$user_id]);
 
 		if (cacti_sizeof($policies)) {
 			foreach ($policies as $p) {
 				if ($p['policy_graph_templates'] == 1 && $p['exceptions'] == 0) {
-					$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS] = true;
+					$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id] = true;
 
 					return true;
 				}
 			}
 		}
 
-		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS] = false;
+		$_SESSION[SESS_SIMPLE_TEMPLATE_PERMS][$user_id] = false;
 
 		return false;
 	}
@@ -2114,13 +2573,13 @@ function get_allowed_graph_templates(string $sql_where = '', string $sql_order =
 
 	$templates = [];
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -2170,7 +2629,7 @@ function get_allowed_graph_templates(string $sql_where = '', string $sql_order =
 			ON h.id = gl.host_id
 			$sql_where";
 
-		if ($graph_template_id == 0) {
+		if ($graph_template_id === 0) {
 			$total_rows = get_total_row_data($user_id, $sql, [], 'graph');
 		} else {
 			$total_rows = db_fetch_cell($sql);
@@ -2205,18 +2664,23 @@ function get_policy_join_select(array $policies) : array {
 
 	foreach ($policies as $p) {
 		$sql_join .= 'LEFT JOIN (SELECT * FROM user_auth_' . ($p['type'] == 'user' ? '' : 'group_') . 'perms WHERE ' . $p['type'] . '_id = ' . $p['id'] . ") AS uap$j ON (gl.id = uap$j.item_id AND uap$j.type = 1) ";
-		$sql_select .= ($sql_select != '' ? ', ' : '') . "uap$j." . $p['type'] . "_id AS graph$i";
+		$sql_select .= ($sql_select !== '' ? ', ' : '') . "uap$j." . $p['type'] . "_id AS graph$i";
 		$j++;
 
 		$sql_join .= 'LEFT JOIN (SELECT * FROM user_auth_' . ($p['type'] == 'user' ? '' : 'group_') . 'perms WHERE ' . $p['type'] . '_id = ' . $p['id'] . ") AS uap$j ON (gl.host_id = uap$j.item_id AND uap$j.type = 3) ";
-		$sql_select .= ($sql_select != '' ? ', ' : '') . "uap$j." . $p['type'] . "_id AS device$i";
+		$sql_select .= ($sql_select !== '' ? ', ' : '') . "uap$j." . $p['type'] . "_id AS device$i";
 		$j++;
 
 		$sql_join .= 'LEFT JOIN (SELECT * FROM user_auth_' . ($p['type'] == 'user' ? '' : 'group_') . 'perms WHERE ' . $p['type'] . '_id = ' . $p['id'] . ") AS uap$j ON (gl.graph_template_id = uap$j.item_id AND uap$j.type = 4) ";
-		$sql_select .= ($sql_select != '' ? ', ' : '') . "uap$j." . $p['type'] . "_id AS template$i";
+		$sql_select .= ($sql_select !== '' ? ', ' : '') . "uap$j." . $p['type'] . "_id AS template$i";
 		$j++;
 
 		$i++;
+	}
+
+	// callers append the select after a comma, so a disabled group, which has no policy, still needs a column
+	if ($sql_select === '') {
+		$sql_select = 'NULL AS graph1';
 	}
 
 	return ['sql_select' => $sql_select, 'sql_join' => $sql_join];
@@ -2233,6 +2697,11 @@ function get_policy_join_select(array $policies) : array {
  * @return string Updated sql_where value
  */
 function get_policy_where(string|int $graph_auth_method, array $policies, string $sql_where) : string {
+	// without a policy nothing grants access, and the clauses below would be empty
+	if (!cacti_sizeof($policies)) {
+		return $sql_where . ($sql_where !== '' ? ' AND ' : 'WHERE ') . '1 = 0';
+	}
+
 	if ($graph_auth_method == 1) {
 		// Policy Rows include
 		// id, type (group|user), policy_graphs, policy_hosts, policy_graph_templates
@@ -2250,7 +2719,7 @@ function get_policy_where(string|int $graph_auth_method, array $policies, string
 
 		// Permissive means access to the graph, or access to either the host or template
 
-		$sql_where .= ($sql_where != '' ? ' AND (' : 'WHERE (');
+		$sql_where .= ($sql_where !== '' ? ' AND (' : 'WHERE (');
 
 		foreach ($policies as $index => $p) {
 			$sql_where .= ($index > 0 ? ' OR (' : '(');
@@ -2322,7 +2791,7 @@ function get_policy_where(string|int $graph_auth_method, array $policies, string
 
 		// Restrictive means access to the graph, or access to both the host and template
 
-		$sql_where .= ($sql_where != '' ? ' AND (' : 'WHERE (');
+		$sql_where .= ($sql_where !== '' ? ' AND (' : 'WHERE (');
 
 		foreach ($policies as $index => $p) {
 			$sql_where .= ($index == 0 ? '((' : ' OR ((');
@@ -2396,7 +2865,7 @@ function get_policy_where(string|int $graph_auth_method, array $policies, string
 		// 1 - Default Allow, all exceptions are denied
 		// 2 - Default Deny, all exceptions are allowed
 
-		$sql_where .= ($sql_where != '' ? ' AND (' : 'WHERE (');
+		$sql_where .= ($sql_where !== '' ? ' AND (' : 'WHERE (');
 
 		foreach ($policies as $index => $p) {
 			$sql_where .= ($index == 0 ? '((' : ') OR ((');
@@ -2450,7 +2919,7 @@ function get_policy_where(string|int $graph_auth_method, array $policies, string
 		// 1 - Default Allow, all exceptions are denied
 		// 2 - Default Deny, all exceptions are allowed
 
-		$sql_where .= ($sql_where != '' ? ' AND (' : 'WHERE (');
+		$sql_where .= ($sql_where !== '' ? ' AND (' : 'WHERE (');
 
 		foreach ($policies as $index => $p) {
 			$sql_where .= ($index == 0 ? '((' : ') OR ((');
@@ -2568,17 +3037,17 @@ function get_permission_string(array &$graph, array &$policies) : string {
 			// Default is to allow
 			if (empty($graph["graph$i"])) {
 				// Allow the access at the level
-				$grantStr .= ($grantStr != '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+				$grantStr .= ($grantStr !== '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 			} else {
-				$rejectStr .= ($rejectStr != '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+				$rejectStr .= ($rejectStr !== '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 				$rejected++;
 			}
 		} else {
 			// Default is to Deny
 			if (!empty($graph["graph$i"])) {
-				$grantStr .= ($grantStr != '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+				$grantStr .= ($grantStr !== '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 			} else {
-				$rejectStr .= ($rejectStr != '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+				$rejectStr .= ($rejectStr !== '' ? ', ' : '') . __esc('Graph:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 				$rejected++;
 			}
 		}
@@ -2591,13 +3060,13 @@ function get_permission_string(array &$graph, array &$policies) : string {
 			case 1: // Permissive
 				if ($p['policy_hosts'] == 1) {
 					if (empty($graph["device$i"])) {
-						$grantStr .= ($grantStr != '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr .= ($grantStr !== '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
 						$rejected++;
 					}
 				} else {
 					if (!empty($graph["device$i"])) {
-						$grantStr = $grantStr . ($grantStr != '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr = $grantStr . ($grantStr !== '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
 						$rejected++;
 					}
@@ -2605,20 +3074,20 @@ function get_permission_string(array &$graph, array &$policies) : string {
 
 				if ($p['policy_graph_templates'] == 1) {
 					if (empty($graph["template$i"])) {
-						$grantStr .= ($grantStr != '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr .= ($grantStr !== '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
 						$rejected++;
 					}
 				} else {
 					if (!empty($graph["template$i"])) {
-						$grantStr .= ($grantStr != '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr .= ($grantStr !== '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
 						$rejected++;
 					}
 				}
 
 				if ($rejected == 3) {
-					$rejectStr .= ($rejectStr != '' ? ', ' : '') . __esc('Graph+Device+Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+					$rejectStr .= ($rejectStr !== '' ? ', ' : '') . __esc('Graph+Device+Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 				}
 
 				break;
@@ -2655,24 +3124,24 @@ function get_permission_string(array &$graph, array &$policies) : string {
 				}
 
 				if ($allowed == 2) {
-					$grantStr = $grantStr . ($grantStr != '' ? ', ' : '') . __esc('Device+Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+					$grantStr = $grantStr . ($grantStr !== '' ? ', ' : '') . __esc('Device+Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 				} else {
-					$rejectStr = $rejectStr . ($rejectStr != '' ? ', ' : '') . __esc('Device+Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+					$rejectStr = $rejectStr . ($rejectStr !== '' ? ', ' : '') . __esc('Device+Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 				}
 
 				break;
 			case 3: // Device
 				if ($p['policy_hosts'] == 1) {
 					if (empty($graph["device$i"])) {
-						$grantStr = $grantStr . ($grantStr != '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr = $grantStr . ($grantStr !== '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
-						$rejectStr = $rejectStr . ($rejectStr != '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$rejectStr = $rejectStr . ($rejectStr !== '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					}
 				} else {
 					if (!empty($graph["device$i"])) {
-						$grantStr = $grantStr . ($grantStr != '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr = $grantStr . ($grantStr !== '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
-						$rejectStr = $rejectStr . ($rejectStr != '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$rejectStr = $rejectStr . ($rejectStr !== '' ? ', ' : '') . __esc('Device:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					}
 				}
 
@@ -2680,15 +3149,15 @@ function get_permission_string(array &$graph, array &$policies) : string {
 			case 4: // Graph Template
 				if ($p['policy_graph_templates'] == 1) {
 					if (empty($graph["template$i"])) {
-						$grantStr = $grantStr . ($grantStr != '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr = $grantStr . ($grantStr !== '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
-						$rejectStr = $rejectStr . ($rejectStr != '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$rejectStr = $rejectStr . ($rejectStr !== '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					}
 				} else {
 					if (!empty($graph["template$i"])) {
-						$grantStr = $grantStr . ($grantStr != '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$grantStr = $grantStr . ($grantStr !== '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					} else {
-						$rejectStr = $rejectStr . ($rejectStr != '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
+						$rejectStr = $rejectStr . ($rejectStr !== '' ? ', ' : '') . __esc('Template:(%s%s)', ucfirst($p['type']), ($p['type'] != 'user' ? '/' . $p['name'] : ''));
 					}
 				}
 
@@ -2700,24 +3169,24 @@ function get_permission_string(array &$graph, array &$policies) : string {
 
 	$permStr = '';
 
-	if ($drejectStr != '') {
-		$reasonStr .= ($reasonStr != '' ? ', ' : '') . __esc('Restricted By: ') . $drejectStr;
+	if ($drejectStr !== '') {
+		$reasonStr = __esc('Restricted By: ') . $drejectStr;
 	}
 
-	if ($grantStr != '') {
-		$reasonStr .= ($reasonStr != '' ? ', ' : '') . __esc('Granted By: ') . trim($grantStr, ',');
+	if ($grantStr !== '') {
+		$reasonStr .= ($reasonStr !== '' ? ', ' : '') . __esc('Granted By: ') . trim($grantStr, ',');
 
-		if ($rejectStr != '') {
+		if ($rejectStr !== '') {
 			$reasonStr .= ', ' . __esc('Restricted By: ') . trim($rejectStr, ',');
 		}
 
-		if ($drejectStr == '') {
+		if ($drejectStr === '') {
 			$permStr = "<span data-tooltip='" . trim($reasonStr) . "' class='accessGranted'>" . __('Granted') . '</span>';
 		} else {
 			$permStr = "<span data-tooltip='" . trim($reasonStr) . "' class='accessRestricted'>" . __('Restricted') . '</span>';
 		}
-	} elseif ($rejectStr != '') {
-		$reasonStr .= ($reasonStr != '' ? ', ' : '') . __esc('Restricted By: ') . trim($rejectStr, ',');
+	} elseif ($rejectStr !== '') {
+		$reasonStr .= ($reasonStr !== '' ? ', ' : '') . __esc('Restricted By: ') . trim($rejectStr, ',');
 
 		$permStr   = "<span data-tooltip='" . $reasonStr . "' class='accessRestricted'>" . __('Restricted') . '</span>';
 	} else {
@@ -2746,13 +3215,13 @@ function get_allowed_trees(bool $edit = false, bool $return_sql = false, string 
 		return [];
 	}
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -2782,9 +3251,9 @@ function get_allowed_trees(bool $edit = false, bool $return_sql = false, string 
 
 	foreach ($policies as $policy) {
 		if ($policy['policy_trees'] == '1') {
-			$sql_where1 .= ($sql_where1 != '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NULL';
+			$sql_where1 .= ($sql_where1 !== '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NULL';
 		} elseif ($policy['policy_trees'] == '2') {
-			$sql_where1 .= ($sql_where1 != '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NOT NULL';
+			$sql_where1 .= ($sql_where1 !== '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NOT NULL';
 		}
 
 		$sql_join .= 'LEFT JOIN user_auth_' . ($policy['type'] == 'group' ? 'group_' : '') . "perms AS uap$i
@@ -2793,10 +3262,10 @@ function get_allowed_trees(bool $edit = false, bool $return_sql = false, string 
 		$i++;
 	}
 
-	if ($sql_where != '') {
-		$sql_where = 'WHERE ' . ($edit == false ? '(gt.enabled="on") AND ' : '') . '(' . $sql_where . ') AND (' . $sql_where1 . ')';
+	if ($sql_where !== '') {
+		$sql_where = 'WHERE ' . ($edit === false ? '(gt.enabled="on") AND ' : '') . '(' . $sql_where . ') AND (' . $sql_where1 . ')';
 	} else {
-		$sql_where = 'WHERE ' . ($edit == false ? '(gt.enabled="on") AND ' : '') . '(gt.enabled="on") AND (' . $sql_where1 . ')';
+		$sql_where = 'WHERE ' . ($edit === false ? '(gt.enabled="on") AND ' : '') . '(gt.enabled="on") AND (' . $sql_where1 . ')';
 	}
 
 	$sql = "SELECT id, name
@@ -2841,13 +3310,13 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 
 	$sql_join = '';
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -2864,6 +3333,15 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 		}
 	}
 
+	$tree_rows = -1;
+	$trees     = get_allowed_trees(false, false, '', '', '', $tree_rows, $user_id);
+
+	if (!cacti_sizeof($trees)) {
+		$total_rows = 0;
+
+		return [];
+	}
+
 	$simple_perms = get_simple_device_perms($user_id);
 
 	// get policies for all groups and user
@@ -2872,34 +3350,26 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 	$sql_hosts_where = '';
 
 	if (!$simple_perms) {
-		$hosts = get_allowed_devices('', 'description', '', $total_rows);
+		$host_rows = -1;
+		$hosts     = get_allowed_devices('', 'description', '', $host_rows, $user_id);
+		$hosts     = cacti_sizeof($hosts) ? array_rekey($hosts, 'id', 'description') : [];
 
-		if (cacti_sizeof($hosts)) {
-			$hosts = array_rekey($hosts, 'id', 'description');
-		}
-
-		$tree_hosts = db_fetch_assoc("SELECT DISTINCT h.id, h.description
+		$tree_hosts = db_fetch_assoc('SELECT DISTINCT h.id, h.description
 			FROM graph_tree_items AS gti
 			INNER JOIN graph_tree AS gt
 			ON gti.graph_tree_id = gt.id
 			INNER JOIN host AS h
 			ON gti.host_id = h.id
-			WHERE gti.host_id > 0
-			AND $sql_where", false);
+			WHERE gti.host_id > 0' .
+			($sql_where !== '' ? " AND $sql_where" : ''), false);
 
-		if (cacti_sizeof($tree_hosts)) {
-			$tree_hosts = array_rekey($tree_hosts, 'id', 'description');
-		}
+		$tree_hosts = cacti_sizeof($tree_hosts) ? array_rekey($tree_hosts, 'id', 'description') : [];
+		$hosts      = array_intersect_key($hosts, $tree_hosts);
 
-		if (!is_array($tree_hosts)) {
-			$tree_hosts = [];
-		}
-
-		$hosts = array_intersect_key($hosts, $tree_hosts);
-
-		if (cacti_sizeof($hosts) > 0) {
-			$sql_hosts_where =  'AND h.id IN (' . implode(',', array_keys($hosts)) . ')';
-		}
+		// fail closed when no permitted device is on a permitted tree
+		$sql_hosts_where = cacti_sizeof($hosts) > 0
+			? 'AND h.id IN (' . implode(',', array_keys($hosts)) . ')'
+			: 'AND 1 = 0';
 	}
 
 	$i          = 0;
@@ -2908,9 +3378,9 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 
 	foreach ($policies as $policy) {
 		if ($policy['policy_trees'] == '1') {
-			$sql_where1 .= ($sql_where1 != '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NULL';
+			$sql_where1 .= ($sql_where1 !== '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NULL';
 		} elseif ($policy['policy_trees'] == '2') {
-			$sql_where1 .= ($sql_where1 != '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NOT NULL';
+			$sql_where1 .= ($sql_where1 !== '' ? ' OR' : '') . " uap$i." . $policy['type'] . '_id IS NOT NULL';
 		}
 
 		$sql_join .= 'LEFT JOIN user_auth_' . ($policy['type'] == 'group' ? 'group_' : '') . "perms AS uap$i
@@ -2919,13 +3389,13 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 		$i++;
 	}
 
-	if ($sql_where != '') {
-		$sql_where = 'WHERE gt.enabled="on" AND (' . $sql_where . ')' . ($sql_where1 != '' ? ' AND (' . $sql_where1 . ')' : '');
-	} elseif ($sql_where1 != '') {
+	if ($sql_where !== '') {
+		$sql_where = 'WHERE gt.enabled="on" AND (' . $sql_where . ')' . ($sql_where1 !== '' ? ' AND (' . $sql_where1 . ')' : '');
+	} elseif ($sql_where1 !== '') {
 		$sql_where = 'WHERE gt.enabled="on" AND (' . $sql_where1 . ')';
 	}
 
-	$sql = "(SELECT gti.id, CONCAT('" . __('Branch:') . " ', gti.title) AS name
+	$sql = '(SELECT gti.id, CONCAT(' . db_qstr(__('Branch:') . ' ') . ", gti.title) AS name
 		FROM graph_tree AS gt
 		INNER JOIN graph_tree_items AS gti
 		ON gti.graph_tree_id = gt.id
@@ -2934,7 +3404,7 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 		$sql_join
 		$sql_where
 		) UNION (
-		SELECT gti.id, CONCAT('" . __('Device:') . " ', h.description) AS name
+		SELECT gti.id, CONCAT(" . db_qstr(__('Device:') . ' ') . ", h.description) AS name
 		FROM graph_tree AS gt
 		INNER JOIN graph_tree_items AS gti
 		ON gti.graph_tree_id = gt.id
@@ -2990,13 +3460,13 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 
 	$host_list = [];
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -3059,7 +3529,7 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 				$sql_where
 			) AS rower";
 
-		if ($device_id == 0) {
+		if ($device_id === 0) {
 			$total_rows = get_total_row_data($user_id, $sql, [], 'device');
 		} else {
 			$total_rows = db_fetch_cell($sql);
@@ -3086,30 +3556,47 @@ function get_allowed_sites(string $sql_where = '', string $sql_order = 'name', s
 		return [];
 	}
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_where = "WHERE $sql_where";
 	}
 
 	if ($site_id > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . " s.id=$site_id";
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' s.id=' . (int) $site_id;
 	}
 
 	$auth_method = read_config_option('auth_method');
 
-	if (isset($_SESSION[SESS_USER_ID]) && $user_id == 0) {
-		$user_id = $_SESSION[SESS_USER_ID];
-	} else {
-		return [];
+	if ($auth_method > 0 && $user_id == 0) {
+		if (!isset($_SESSION[SESS_USER_ID])) {
+			return [];
+		}
+
+		$user_id = (int) $_SESSION[SESS_USER_ID];
+	}
+
+	// with per-device permissions, only list sites holding a permitted device
+	if ($auth_method != 0 && !get_simple_device_perms($user_id)) {
+		$host_rows = -1;
+		$hosts     = get_allowed_devices('', '', '', $host_rows, $user_id);
+
+		if (!cacti_sizeof($hosts)) {
+			$total_rows = 0;
+
+			return [];
+		}
+
+		$host_ids   = array_map(intval(...), array_column($hosts, 'id'));
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'h.id IN (' . implode(', ', $host_ids) . ')';
 	}
 
 	$sites = db_fetch_assoc("SELECT s.id, s.name
@@ -3166,13 +3653,13 @@ function get_allowed_site_devices(int $site_id, string $sql_where = '', string $
 
 	$graph_auth_method = read_config_option('graph_auth_method');
 
-	if ($sql_limit != '' && $sql_limit != -1) {
+	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -3341,12 +3828,10 @@ function auth_valid_user(int $user_id) : bool {
  *
  * @param int    $user_id The ID of the user whose cache should be purged. If 0, purges cache for all users.
  * @param string $class   The class of cache to purge. Defaults to 'all'.
- *
- * @return void
  */
 function auth_row_cache_purge(int $user_id, string $class = 'all') : void {
 	if ($user_id > 0) {
-		if ($class == 'all') {
+		if ($class === 'all') {
 			db_execute_prepared('DELETE
 				FROM user_auth_row_cache
 				WHERE user_id = ?',
@@ -3359,7 +3844,7 @@ function auth_row_cache_purge(int $user_id, string $class = 'all') : void {
 				[$user_id, $class]);
 		}
 	} else {
-		if ($class == 'all') {
+		if ($class === 'all') {
 			db_execute('TRUNCATE user_auth_row_cache');
 		} else {
 			db_execute_prepared('DELETE
@@ -3674,7 +4159,7 @@ function get_allowed_graph_items(string $sql_where, string $sql_order = 'name', 
 		$user_id = $_SESSION[SESS_USER_ID];
 	}
 
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_where = 'WHERE ' . $sql_where;
 	}
 
@@ -3684,7 +4169,7 @@ function get_allowed_graph_items(string $sql_where, string $sql_order = 'name', 
 		$sql_limit = '';
 	}
 
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
 
@@ -3731,9 +4216,7 @@ function auth_get_username() : string {
 		$username = '';
 	}
 
-	$username = sanitize_search_string($username);
-
-	return $username;
+	return sanitize_search_string($username);
 }
 
 /**
@@ -3741,8 +4224,6 @@ function auth_get_username() : string {
  *
  * @param string $username The username of the account to check.
  * @param int    $realm    The realm associated with the user account.
- *
- * @return void
  */
 function auth_checkclear_lockout(string $username, int $realm) : void {
 	// Unlock the user account if timing permits
@@ -3835,29 +4316,36 @@ function auth_process_lockout_check(string $username, int $realm) : bool {
  * The IP comes from get_client_addr(), which is already validated and honours the
  * trusted-proxy configuration.  The username is attacker-influenced, so quotes and
  * control characters are stripped to keep the grammar intact and prevent a crafted
- * username from forging log lines or extra fields.
+ * username from forging log lines or extra fields (see auth_log_value()).
  *
  * @param string $username Username supplied by the client.
  * @param string $realm    Realm token: local|ldap|domain.
- * @param string $reason   Reason token: bad_password|no_such_user|2fa.
- *
- * @return void
+ * @param string $reason   Reason token: bad_password|no_such_user|2fa|rate_limited.
  */
 function auth_log_failure(string $username, string $realm, string $reason) : void {
-	$clean = static function (string $value) : string {
-		$stripped = preg_replace('/[\x00-\x1f\x7f"]/', '', $value);
-
-		return $stripped ?? '';
-	};
-
 	cacti_log(
 		sprintf(
 			'AUTH FAILURE user="%s" realm="%s" ip="%s" reason="%s"',
-			$clean($username), $clean($realm), get_client_addr(), $clean($reason)
+			auth_log_value($username), auth_log_value($realm), get_client_addr(), auth_log_value($reason)
 		),
 		false,
 		'AUTH'
 	);
+}
+
+/**
+ * Make a client-supplied value safe to place inside a quoted log field:
+ * remove control characters, both kinds of quote and backslashes, so the
+ * value can neither end its field nor start a new line, and cut it to
+ * $limit characters.
+ *
+ * @param string $value The value, for example an account name as typed.
+ * @param int    $limit The most characters to keep.
+ *
+ * @return string The value as it may be logged.
+ */
+function auth_log_value(string $value, int $limit = 100) : string {
+	return mb_substr((string) preg_replace('/[\x00-\x1f\x7f"\'\\\\]/', '', $value), 0, $limit);
 }
 
 /**
@@ -3872,7 +4360,544 @@ function auth_realm_token(int $realm) : string {
 		return 'local';
 	}
 
-	return $realm == 2 ? 'ldap' : 'domain';
+	return $realm === 2 ? 'ldap' : 'domain';
+}
+
+/**
+ * Reduce a client address to the unit that sign-in throttling counts.
+ *
+ * An IPv4 address, including one written as IPv4-mapped IPv6, counts on its
+ * own. An IPv6 address counts as its /64 network, the smallest block usually
+ * assigned to one subscriber, so a client cannot leave the limit behind by
+ * changing its interface identifier. Anything else is returned unchanged.
+ *
+ * @param string $address The resolved client address.
+ *
+ * @return string The address or network that the limits apply to.
+ */
+function auth_throttle_address(string $address) : string {
+	$packed = filter_var($address, FILTER_VALIDATE_IP) ? inet_pton($address) : false;
+
+	if ($packed === false) {
+		return $address;
+	}
+
+	if (strlen($packed) === 16 && str_starts_with($packed, str_repeat("\0", 10) . "\xff\xff")) {
+		$packed = substr($packed, 12);
+	}
+
+	if (strlen($packed) === 4) {
+		return (string) inet_ntop($packed);
+	}
+
+	return (string) inet_ntop(substr($packed, 0, 8) . str_repeat("\0", 8)) . '/64';
+}
+
+/**
+ * The form in which sign-in throttling compares account names.
+ *
+ * It is the sort key the database computes for the name under the collation
+ * of user_auth.username (WEIGHT_STRING), so every spelling that the database
+ * would match to the same user_auth row, differing in case, accents, ß and
+ * ss, or ignorable characters, gives the same key. No account is looked up.
+ * When the database cannot answer, a fixed transliteration that folds case
+ * and accents is used instead.
+ *
+ * @param string $account The account name as entered.
+ *
+ * @return string The key; "w" and a hexadecimal sort key, or "t" and the folded name.
+ */
+function auth_throttle_account_key(string $account) : string {
+	global $database_default;
+
+	static $columns = [];
+
+	$database = (string) $database_default;
+
+	try {
+		if (!array_key_exists($database, $columns)) {
+			$column = db_fetch_row_prepared("SELECT CHARACTER_SET_NAME AS charset, COLLATION_NAME AS collation
+				FROM information_schema.COLUMNS
+				WHERE TABLE_SCHEMA = DATABASE()
+				AND TABLE_NAME = 'user_auth'
+				AND COLUMN_NAME = 'username'", [], false);
+
+			// Both names are spliced into SQL below, so accept identifier characters only.
+			$valid = is_array($column)
+				&& preg_match('/^[a-z0-9_]+$/D', (string) ($column['charset'] ?? ''))   === 1
+				&& preg_match('/^[a-z0-9_]+$/D', (string) ($column['collation'] ?? '')) === 1;
+
+			$columns[$database] = $valid ? $column : null;
+		}
+
+		$column = $columns[$database];
+
+		if ($column !== null) {
+			// Trailing spaces are dropped first: PAD SPACE collations ignore them anyway.
+			$weight = db_fetch_cell_prepared('SELECT HEX(WEIGHT_STRING(CONVERT(? USING ' . $column['charset'] . ') COLLATE ' . $column['collation'] . '))', [rtrim($account, ' ')], '', false);
+
+			if (is_string($weight)) {
+				return 'w' . $weight;
+			}
+		}
+	} catch (\Throwable) {
+		// The fixed form below still gives every request the same answer.
+	}
+
+	return 't' . transliterator_transliterate('NFKD; [:Nonspacing Mark:] Remove; Lower(); NFC', trim($account));
+}
+
+/**
+ * The limiter state store for sign-in throttling: the rate_limiter_state
+ * table on the connection every other db_* call uses. On a remote data
+ * collector that is the collector's own database whenever the main server
+ * cannot be reached. Row keys are derived with a secret taken from the
+ * installation's own key (cacti_secret_key()), so they stay the same from
+ * request to request and from node to node.
+ *
+ * @return \Cacti\RateLimiter\Storage|null Null when there is no database connection.
+ */
+function auth_throttle_storage() : ?\Cacti\RateLimiter\Storage {
+	global $database_sessions, $database_default, $database_hostname, $database_port;
+
+	$connection = $database_sessions["$database_hostname:$database_port:$database_default"] ?? null;
+
+	if (!$connection instanceof PDO) {
+		return null;
+	}
+
+	return new \Cacti\RateLimiter\DatabaseStorage($connection, hash_hmac('sha256', 'Cacti sign-in throttling keys', cacti_secret_key(), true));
+}
+
+/**
+ * Whether a typed account name can be accepted at all: it must not start or
+ * end with whitespace or contain control characters. No account has such a
+ * name, and refusing them leaves one spelling per account for the
+ * throttling counts.
+ *
+ * @param string $username The account name as typed.
+ *
+ * @return bool
+ */
+function auth_username_well_formed(string $username) : bool {
+	return preg_match('/^[\s\p{Z}]|[\s\p{Z}]$|[\x00-\x1f\x7f]/u', $username) === 0;
+}
+
+/**
+ * The identity that the per-account throttling counts are kept for.
+ *
+ * Once the account record is known, as at the second factor, it is the
+ * user_auth id, so two accounts whose names compare alike never share a
+ * count. Before that it is the typed name in the form the realm's backend
+ * resolves it in: for the local realm the user_auth collation (see
+ * auth_throttle_account_key()); for directory realms the name trimmed and
+ * with runs of whitespace collapsed to one space, then compared the same way
+ * (the directory realm's users are kept in user_auth too).
+ *
+ * @param string   $account The account name as typed.
+ * @param string   $realm   Realm token: local, ldap or domain.
+ * @param int|null $userId  The user_auth id, when the account is already resolved.
+ *
+ * @return string
+ */
+function auth_throttle_identity(string $account, string $realm, ?int $userId = null) : string {
+	if ($userId !== null) {
+		return 'id:' . $userId;
+	}
+
+	if ($realm === 'local') {
+		return auth_throttle_account_key($account);
+	}
+
+	return 'd' . auth_throttle_account_key((string) preg_replace('/\s+/u', ' ', trim($account)));
+}
+
+/**
+ * Build the limiters for one kind of authentication attempt from the
+ * Sign-in Throttling settings, each a sliding window over the Throttling
+ * Interval:
+ *
+ * - address: every attempt from one client address;
+ * - account: attempts for one identity (see auth_throttle_identity()) from
+ *   one client address;
+ * - user (second factor and identity confirmation only): attempts for one
+ *   account from any address. Only a session that has already passed the
+ *   password step can make one, so no one else can use this count against
+ *   the account.
+ *
+ * A limit of 0 disables that count.
+ *
+ * @param string                     $action   login, 2fa, confirm or reset; each has its own counts.
+ * @param string                     $address  The resolved client address.
+ * @param string                     $identity The identity, from auth_throttle_identity().
+ * @param \Cacti\RateLimiter\Storage $storage  Where the counts are kept.
+ *
+ * @return array<string, ?\Cacti\RateLimiter\Limiter> Keyed by count; null when disabled.
+ */
+function auth_throttle_limiters(string $action, string $address, string $identity, \Cacti\RateLimiter\Storage $storage) : array {
+	$window = (int) read_config_option('auth_throttle_interval') ?: 600;
+	$unit   = auth_throttle_address($address);
+	$counts = [
+		'address' => [$unit, 'auth_throttle_address_limit'],
+		'account' => [$unit . "\0" . $identity, 'auth_throttle_account_limit'],
+	];
+
+	if ($action === '2fa' || $action === 'confirm') {
+		$counts['user'] = [$identity, 'auth_throttle_2fa_limit'];
+	}
+
+	$limiters = [];
+
+	foreach ($counts as $count => [$key, $setting]) {
+		$max = (int) read_config_option($setting);
+
+		$limiters[$count] = $max > 0
+			? (new \Cacti\RateLimiter\LimiterFactory(new \Cacti\RateLimiter\LimiterConfig('auth_' . $action . '_' . $count, \Cacti\RateLimiter\Policy::SlidingWindow, $max, $window), $storage))->forKey($key)
+			: null;
+	}
+
+	return $limiters;
+}
+
+/**
+ * Log, once per request, that sign-in throttling could not do its work.
+ *
+ * @param \Throwable $problem What went wrong.
+ * @param string     $outcome What that means for the request.
+ *
+ * @return void
+ */
+function auth_throttle_unavailable(\Throwable $problem, string $outcome) : void {
+	static $reported = false;
+
+	if (!$reported) {
+		$reported = true;
+
+		cacti_log('ERROR: Sign-in throttling is unavailable, ' . $outcome . ': ' . $problem->getMessage(), false, 'AUTH');
+	}
+}
+
+/**
+ * Count one authentication attempt before any credential is checked.
+ *
+ * The account counts are charged on every attempt; the shared address count
+ * only when the account counts allow it. When any is over its limit the
+ * attempt is throttled: the caller must refuse it with its usual
+ * generic failure response, without checking credentials. This function
+ * logs the throttled attempt, including the fail2ban line with reason
+ * "rate_limited".
+ *
+ * An attempt whose count cannot be updated because other requests hold the
+ * record (a lock wait timeout, or a deadlock that outlasts the retries), or
+ * whose count would outgrow its column, is throttled too: it was not
+ * counted, and letting it through would let a flood of parallel attempts
+ * bypass the limit.
+ *
+ * Throttling fails open whenever it cannot run at all: its table is missing,
+ * for example before the database upgrade has run; the database refuses or
+ * loses the write (read-only, full, disconnected); there is no database
+ * connection; or the limiter or its settings cannot be loaded. Then the
+ * attempt proceeds and the problem is logged once for the request. The
+ * account lockout still applies.
+ *
+ * @param string                          $action  login, 2fa, confirm or reset.
+ * @param string                          $account The account name the attempt is for.
+ * @param string                          $realm   Realm token for the log: local, ldap or domain.
+ * @param \Cacti\RateLimiter\Storage|null $storage Where the counts are kept; the database by default.
+ * @param int|null                        $userId  The user_auth id, when the account is already resolved.
+ *
+ * @return \Cacti\RateLimiter\Decision|null The refusal when throttled, otherwise null.
+ */
+function auth_throttle_attempt(string $action, string $account, string $realm, ?\Cacti\RateLimiter\Storage $storage = null, ?int $userId = null) : ?\Cacti\RateLimiter\Decision {
+	$address = (string) get_client_addr();
+
+	$reason = 'Too many';
+
+	try {
+		$storage ??= auth_throttle_storage();
+
+		if ($storage === null) {
+			return null;
+		}
+
+		$limiters = array_filter(auth_throttle_limiters($action, $address, auth_throttle_identity($account, $realm, $userId), $storage));
+		$shared   = $limiters['address'] ?? null;
+		unset($limiters['address']);
+
+		// Ask the per-account counts first. The address count is shared by
+		// everyone behind one NAT or proxy, so an attempt those counts already
+		// refuse must not use it up.
+		$decision = $limiters !== [] ? (new \Cacti\RateLimiter\CompoundLimiter(...array_values($limiters)))->attempt() : null;
+
+		if ($shared !== null && ($decision === null || $decision->allowed())) {
+			$decision = $shared->attempt();
+		}
+	} catch (\Cacti\RateLimiter\Exception\StorageContentionException) {
+		// The count is held by other requests for the same key. Letting this
+		// attempt through uncounted would let parallel attempts bypass the limit.
+		$reason   = 'Busy record for';
+		// Ask the client to come back once the record's lock bound has passed.
+		$decision = new \Cacti\RateLimiter\Decision(false, 0, \Cacti\RateLimiter\Time::toDateTime(microtime(true) + 2), null);
+	} catch (\Throwable $e) {
+		auth_throttle_unavailable($e, 'the attempt was not counted');
+
+		return null;
+	}
+
+	if ($decision === null || $decision->allowed()) {
+		return null;
+	}
+
+	cacti_log(sprintf("LOGIN FAILED: %s %s attempts from IP address '%s' for user '%s', throttled for %d seconds.", $reason, $action, $address, auth_log_value($account), $decision->retryAfterSeconds()), false, 'AUTH');
+
+	auth_log_failure($account, $realm, 'rate_limited');
+
+	return $decision;
+}
+
+/**
+ * Forget the counts tied to an account after a successful attempt, so that
+ * someone who mistyped a few times and then succeeded starts again from
+ * zero. The per-address count is kept.
+ *
+ * @param string                          $action  login, 2fa, confirm or reset.
+ * @param string                          $account The account name that succeeded.
+ * @param string                          $realm   Realm token: local, ldap or domain.
+ * @param \Cacti\RateLimiter\Storage|null $storage Where the counts are kept; the database by default.
+ * @param int|null                        $userId  The user_auth id, when the account is already resolved.
+ *
+ * @return void
+ */
+function auth_throttle_clear(string $action, string $account, string $realm, ?\Cacti\RateLimiter\Storage $storage = null, ?int $userId = null) : void {
+	try {
+		$storage ??= auth_throttle_storage();
+
+		if ($storage === null) {
+			return;
+		}
+
+		$limiters = auth_throttle_limiters($action, (string) get_client_addr(), auth_throttle_identity($account, $realm, $userId), $storage);
+
+		unset($limiters['address']);
+
+		foreach (array_filter($limiters) as $limiter) {
+			$limiter->clear();
+		}
+	} catch (\Throwable $e) {
+		auth_throttle_unavailable($e, 'a count was not cleared');
+	}
+}
+
+/**
+ * The realm a password sign-in actually authenticates against.
+ *
+ * With local authentication every attempt is local (0). With LDAP or Login
+ * Providers the dropdown offers Local (0, or the legacy 1) and the Login
+ * Providers that take a password (1000 and up, as listed by
+ * get_auth_realms()). Any other value is not offered, so the attempt is
+ * refused.
+ *
+ * @param int $authMethod The configured authentication method.
+ * @param int $dropdown   The realm the sign-in form submitted.
+ *
+ * @return int|null The realm, or null for a value the method does not offer.
+ */
+function auth_login_realm(int $authMethod, int $dropdown) : ?int {
+	if ($authMethod === AUTH_METHOD_CACTI || $dropdown <= 1) {
+		return 0;
+	}
+
+	return $dropdown >= 1000 && array_key_exists($dropdown, get_auth_realms(true)) ? $dropdown : null;
+}
+
+/**
+ * Record a failed password sign-in: the user_log row, the log lines (the
+ * AUTH FAILURE line for fail2ban fires here, once per attempt, for every
+ * realm; auth_process_lockout() deliberately does not emit its own). The
+ * account's throttling count was charged before the credential check.
+ *
+ * @param string $username The account name as typed.
+ * @param int    $dropdown The realm the sign-in form submitted, which names the realm in the log.
+ * @param int    $realm    The realm the attempt authenticated against.
+ *
+ * @return void
+ */
+function auth_login_record_failure(string $username, int $dropdown, int $realm) : void {
+	$id = db_fetch_cell_prepared('SELECT id
+		FROM user_auth
+		WHERE username = ?
+		AND realm = ?',
+		[$username, $realm]
+	);
+
+	$realm_name = match (true) {
+		$dropdown <= 1  => 'Local',
+		$dropdown === 2 => 'LDAP',
+		default         => 'Domains LDAP',
+	};
+
+	// BAD username/password builtin and LDAP
+	db_execute_prepared('INSERT IGNORE INTO user_log
+		(username, user_id, result, ip, time)
+		VALUES (?, ?, 0, ?, NOW())',
+		[$username, !empty($id) ? $id : 0, get_client_addr()]
+	);
+
+	cacti_log('LOGIN FAILED: ' . $realm_name . " login failed for user '" . $username . "' from IP address '" . get_client_addr() . "'.", false, 'AUTH');
+
+	auth_log_failure($username, auth_realm_token($realm), !empty($id) ? 'bad_password' : 'no_such_user');
+}
+
+/**
+ * Refuse a sign-in for an account over its count of failed attempts, without
+ * handing the password to any provider, in the way a wrong password is
+ * refused: the same message, the same records (auth_login_record_failure())
+ * and a password hash check of the same cost: like the local provider, only
+ * for a non-empty password, against an enabled account's stored hash,
+ * otherwise cacti_password_decoy_hash(). The result is discarded, so the work
+ * is the same whether or not the password matches.
+ *
+ * @param string $username The account name as typed.
+ * @param string $password The password as typed.
+ * @param int    $dropdown The realm the sign-in form submitted.
+ * @param int    $realm    The realm the attempt authenticates against.
+ *
+ * @return void
+ */
+function auth_login_withhold(string $username, string $password, int $dropdown, int $realm) : void {
+	global $error, $error_msg;
+
+	if (trim($password) != '') {
+		// Check what the local provider checks for a wrong password, and discard
+		// the result: an enabled account's stored hash, otherwise the decoy at
+		// the cost new hashes use. The work an older stored hash lacks is filled
+		// in as for a wrong password, and also when the password matches: the
+		// attempt is refused either way and must not answer sooner for a match.
+		$stored = (string) db_fetch_cell_prepared("SELECT IF(enabled = 'on', password, '') AS password FROM user_auth WHERE username = ? AND realm = ?", [$username, $realm], 'password', false);
+
+		$hash = $stored !== '' ? $stored : cacti_password_decoy_hash();
+
+		compat_password_verify($password, $hash);
+		cacti_password_fill_login_work($password, $hash);
+	}
+
+	$error     = true;
+	$error_msg = __('Access Denied!  Login Failed.');
+
+	auth_login_record_failure($username, $dropdown, $realm);
+}
+
+/**
+ * The count of failed attempts, from one client address, for one user_auth
+ * account, under the per-account limit; null when that limit is disabled.
+ *
+ * The counts taken before the credential check are keyed on the name as
+ * typed, and a backend may resolve several spellings to one account, so
+ * failures are also counted against the account they resolved to.
+ *
+ * @param string                     $action  login.
+ * @param int                        $userId  The user_auth id of the account.
+ * @param \Cacti\RateLimiter\Storage $storage Where the counts are kept.
+ *
+ * @return \Cacti\RateLimiter\Limiter|null The limiter, or null when the per-account limit is disabled.
+ */
+function auth_throttle_resolved_limiter(string $action, int $userId, \Cacti\RateLimiter\Storage $storage) : ?\Cacti\RateLimiter\Limiter {
+	$max = (int) read_config_option('auth_throttle_account_limit');
+
+	if ($max < 1) {
+		return null;
+	}
+
+	$config = new \Cacti\RateLimiter\LimiterConfig('auth_' . $action . '_resolved', \Cacti\RateLimiter\Policy::SlidingWindow, $max, (int) read_config_option('auth_throttle_interval') ?: 600);
+
+	return (new \Cacti\RateLimiter\LimiterFactory($config, $storage))->forKey(auth_throttle_address((string) get_client_addr()) . "\0id:" . $userId);
+}
+
+/**
+ * Charge one attempt to the account a name resolves to in $realm, before its
+ * credentials are checked. The charge is taken under the storage lock, so
+ * parallel attempts cannot all pass while the count is nearly full. A
+ * successful sign-in clears the count (auth_throttle_resolved_clear()). A
+ * refused attempt is not recorded, so refusals never push the count further
+ * ahead than one window past the last attempt that was let through. When the count is full the attempt must be
+ * refused; a record held by other requests counts as full, storage that
+ * cannot be used does not.
+ *
+ * @param string                          $action   login.
+ * @param string                          $username The account name as typed.
+ * @param int                             $realm    The realm the attempt authenticates against.
+ * @param \Cacti\RateLimiter\Storage|null $storage  Where the counts are kept; the database by default.
+ *
+ * @return array{refused: bool, id: ?int} Whether to refuse, and the account charged or refused.
+ */
+function auth_throttle_resolved_charge(string $action, string $username, int $realm, ?\Cacti\RateLimiter\Storage $storage = null) : array {
+	$id = null;
+
+	try {
+		$storage ??= auth_throttle_storage();
+		$found     = $storage === null ? false : db_fetch_cell_prepared('SELECT id FROM user_auth WHERE username = ? AND realm = ?', [$username, $realm]);
+		$id        = empty($found) ? null : (int) $found;
+		$limiter   = $id === null ? null : auth_throttle_resolved_limiter($action, $id, $storage);
+
+		if ($limiter === null) {
+			return ['refused' => false, 'id' => null];
+		}
+
+		if ($limiter->attempt()->allowed()) {
+			return ['refused' => false, 'id' => $id];
+		}
+	} catch (\Cacti\RateLimiter\Exception\StorageContentionException) {
+		// The count cannot be charged now; refuse rather than let the attempt through uncounted.
+	} catch (\Throwable $e) {
+		auth_throttle_unavailable($e, 'an account count was not charged');
+
+		return ['refused' => false, 'id' => null];
+	}
+
+	cacti_log(sprintf("LOGIN FAILED: Too many failed %s attempts from IP address '%s' for user '%s', refused before the credential check.", $action, (string) get_client_addr(), auth_log_value($username)), false, 'AUTH');
+
+	return ['refused' => true, 'id' => $id];
+}
+
+/**
+ * Forget the failures charged to an account after it signed in from this
+ * address, as the per-name count is forgotten, so both start again from zero.
+ *
+ * @param string                          $action  login.
+ * @param int                             $userId  The user_auth id of the account that signed in.
+ * @param \Cacti\RateLimiter\Storage|null $storage Where the counts are kept; the database by default.
+ *
+ * @return void
+ */
+function auth_throttle_resolved_clear(string $action, int $userId, ?\Cacti\RateLimiter\Storage $storage = null) : void {
+	try {
+		$storage ??= auth_throttle_storage();
+
+		if ($storage !== null) {
+			auth_throttle_resolved_limiter($action, $userId, $storage)?->clear();
+		}
+	} catch (\Throwable $e) {
+		auth_throttle_unavailable($e, 'a count was not cleared');
+	}
+}
+
+/**
+ * Remove expired sign-in throttling counts. Called by poller maintenance.
+ *
+ * @param \Cacti\RateLimiter\Storage|null $storage Where the counts are kept; the database by default.
+ *
+ * @return int The number of counts removed.
+ */
+function auth_throttle_purge(?\Cacti\RateLimiter\Storage $storage = null) : int {
+	try {
+		$storage ??= auth_throttle_storage();
+
+		return $storage?->purgeExpired(microtime(true)) ?? 0;
+	} catch (\Throwable $e) {
+		cacti_log('WARNING: Expired sign-in throttling counts were not removed: ' . $e->getMessage(), false, 'MAINT');
+
+		return 0;
+	}
 }
 
 /**
@@ -3882,8 +4907,6 @@ function auth_realm_token(int $realm) : string {
  *
  * @param string $username The username of the user attempting to log in.
  * @param int    $realm    The authentication realm.
- *
- * @return void
  */
 function auth_process_lockout(string $username, int $realm) : void {
 	global $error, $error_msg;
@@ -3939,12 +4962,6 @@ function auth_process_lockout(string $username, int $realm) : void {
 
 					$user['locked'] = 'on';
 				}
-
-				// Log the invalid password attempt
-				db_execute_prepared('INSERT IGNORE INTO user_log
-					(username, user_id, result, ip, time)
-					VALUES (?, ?, 0, ?, NOW())',
-					[$username, $user['id'] ?? 0, get_client_addr()]);
 
 				if ($user['locked'] == 'on') {
 					cacti_log(sprintf("LOGIN FAILED: Login failed for user '%s' from IP address '%s'. Account is locked out.", $username, get_client_addr()), false, 'AUTH');
@@ -4007,6 +5024,45 @@ function basic_auth_login_process(string $username) : array {
 	}
 
 	return is_array($user) ? $user : [];
+}
+
+/**
+ * Tells whether an LDAP DN search failed because the directory rejected the
+ * search account (Specific Searching DN and password), or because that
+ * account is not configured. The user's own password is not checked by the
+ * search, so these failures are configuration errors rather than login attempts.
+ *
+ * @param mixed $response The response from Ldap::Search().
+ *
+ * @return bool True when the search account was rejected or is not configured.
+ */
+function auth_ldap_search_account_failed(mixed $response) : bool {
+	if (!is_array($response) || !isset($response['error_num'])) {
+		return false;
+	}
+
+	return in_array((int) $response['error_num'], [1, 16], true);
+}
+
+/**
+ * Records a rejected or missing LDAP search account as a critical error and
+ * notifies the primary administrator, at most once an hour.
+ *
+ * @param string $source     The authentication source, for example the Login Provider name.
+ * @param string $error_text The directory error text.
+ *
+ * @return string The message to show the user.
+ */
+function auth_ldap_search_account_rejected(string $source, string $error_text) : string {
+	cacti_log(sprintf('CRITICAL: The LDAP search account for %s was rejected or is not configured, so no LDAP user can log in: %s', $source, $error_text), false, 'AUTH');
+
+	// Notify once an hour by default rather than on every login attempt.
+	if (debounce_run_notification('ldap_search_account', 3600)) {
+		admin_email(__('Cacti LDAP Search Account Error'),
+			__('The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s', html_escape($source), html_escape($error_text)));
+	}
+
+	return __('Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support.');
 }
 
 /**
@@ -4284,8 +5340,6 @@ function secpass_check_history(int $id, string $password) : bool {
 /**
  * Checks that Cacti ras_public_key is present.  If not
  * it will insert the information into the Cacti database.
- *
- * @return void
  */
 function rsa_check_keypair() : void {
 	$public_key = read_config_option('rsa_public_key');
@@ -4443,13 +5497,62 @@ function cacti_decrypt_secret_with_key(string $ciphertext, string $key) : string
 	return openssl_decrypt($ciphertext, CACTI_SECRET_CIPHER, $key, OPENSSL_RAW_DATA, $iv, $tag, '');
 }
 
+/** @return array{0: string, 1: string} Grant and removal statements for a fixed association kind. */
+function auth_permission_association_queries(int $permission_type, bool $group) : array {
+	if ($permission_type === 0) {
+		if ($group) {
+			return ['REPLACE INTO user_auth_group_members (group_id, user_id) VALUES (?, ?)', 'DELETE FROM user_auth_group_members WHERE group_id = ? AND user_id = ?'];
+		}
+
+		return ['REPLACE INTO user_auth_group_members (user_id, group_id) VALUES (?, ?)', 'DELETE FROM user_auth_group_members WHERE user_id = ? AND group_id = ?'];
+	}
+
+	if ($group) {
+		return ['REPLACE INTO user_auth_group_perms (group_id, item_id, type) VALUES (?, ?, ?)', 'DELETE FROM user_auth_group_perms WHERE group_id = ? AND item_id = ? AND type = ?'];
+	}
+
+	return ['REPLACE INTO user_auth_perms (user_id, item_id, type) VALUES (?, ?, ?)', 'DELETE FROM user_auth_perms WHERE user_id = ? AND item_id = ? AND type = ?'];
+}
+
 /**
- * Expires persistent authentication tokens for all group members and sets a
- * flag so logged-in members reload their permissions from the database.
+ * Apply checked permission or membership associations, then expire affected caches.
+ * A zero permission type selects membership rows; the page supplies all types.
+ */
+function auth_update_permission_associations(int $permission_type, bool $group = false) : void {
+	$queries = auth_permission_association_queries($permission_type, $group);
+	$query   = $queries[gnrv('drp_action') == '1' ? 0 : 1];
+
+	foreach ($_POST as $var => $val) {
+		if (!preg_match('/^chk_([0-9]+)$/', $var, $matches)) {
+			continue;
+		}
+		input_validate_input_number($matches[1], 'chk[1]');
+		$params = [gnrv('id'), $matches[1]];
+
+		if ($permission_type !== 0) {
+			$params[] = $permission_type;
+		}
+		db_execute_prepared($query, $params);
+
+		if ($group && $permission_type === 0) {
+			// Removed members are no longer found by reset_group_perms().
+			reset_user_perms((int) $matches[1]);
+		}
+	}
+
+	if (!$group) {
+		reset_user_perms(gfrv('id'));
+	} else {
+		reset_group_perms(gfrv('id'));
+	}
+}
+
+/**
+ * Expires persistent authentication tokens and cached permission rows for all
+ * group members and sets a flag so logged-in members reload their permissions
+ * from the database.
  *
  * @param int $group_id The ID of the group whose users' permissions need to be reset.
- *
- * @return void
  */
 function reset_group_perms(int $group_id) : void {
 	$users = array_rekey(db_fetch_assoc_prepared('SELECT user_id
@@ -4465,6 +5568,9 @@ function reset_group_perms(int $group_id) : void {
 			WHERE user_id IN ($placeholders)",
 			$user_ids);
 
+		db_execute_prepared("DELETE FROM user_auth_row_cache
+			WHERE user_id IN ($placeholders)", $user_ids);
+
 		db_execute_prepared("UPDATE user_auth
 			SET reset_perms=FLOOR(RAND() * 4294967295) + 1
 			WHERE id IN ($placeholders)",
@@ -4473,22 +5579,24 @@ function reset_group_perms(int $group_id) : void {
 }
 
 /**
- * Expires persistent authentication tokens and sets a flag for all users logged
- * in as this user that their permissions need to be reloaded from the database.
+ * Expires persistent authentication tokens and cached permission rows and sets
+ * a flag for all users logged in as this user that their permissions need to
+ * be reloaded from the database.
  *
  * @param int $user_id The ID of the user whose permissions are to be reset.
- *
- * @return void
  */
 function reset_user_perms(int $user_id) : void {
 	db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$user_id]);
+
+	db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', [$user_id]);
 
 	db_execute_prepared('UPDATE user_auth
 		SET reset_perms=FLOOR(RAND() * 4294967295) + 1
 		WHERE id = ?',
 		[$user_id]);
 
-	if ($user_id == $_SESSION[SESS_USER_ID]) {
+	// the command line has no session to refresh
+	if (isset($_SESSION[SESS_USER_ID]) && $user_id == $_SESSION[SESS_USER_ID]) {
 		kill_session_var(SESS_USER_REALMS);
 		kill_session_var(OPTIONS_USER);
 		kill_session_var(OPTIONS_WEB);
@@ -4532,9 +5640,76 @@ function is_user_perms_valid(int $user_id) : bool {
 }
 
 /**
- * If the secure function exists, verify against that first.
- * If that checks fails or does not exist, check against older md5 version.
- * If the md5 function is missing, we will go with sha256.
+ * cacti_password_algorithm - the algorithm and options for new local passwords
+ *
+ * Always bcrypt at cost 12, so every PHP build can verify a stored hash, which
+ * matters when a remote data collector verifies against the same user_auth
+ * rows.  The cost is pinned rather than inherited from PHP's default so that a
+ * PHP upgrade does not silently change it, and so the login decoy can match
+ * the cost a real verification pays.
+ *
+ * @return array{0: string|int, 1: array<string, int>} The password_hash()
+ *                                                     algorithm and options
+ */
+function cacti_password_algorithm() : array {
+	return [PASSWORD_BCRYPT, ['cost' => 12]];
+}
+
+/**
+ * cacti_password_decoy_for - builds a hash that no password matches
+ *
+ * The hash carries the given bcrypt cost with a random salt and digest, so
+ * verifying against it costs the same as verifying a real hash written with
+ * that cost.  It is assembled rather than produced by password_hash(), which
+ * costs as much as a verification and would make the decoy path slower than
+ * the real one.
+ *
+ * @param string|int         $algo    The algorithm from cacti_password_algorithm()
+ * @param array<string, int> $options The options from cacti_password_algorithm()
+ *
+ * @return string The decoy hash
+ */
+function cacti_password_decoy_for(string|int $algo, array $options) : string {
+	$alphabet = './ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+	$body     = '';
+
+	// 22 salt characters followed by 31 digest characters
+	for ($i = 0; $i < 53; $i++) {
+		$body .= $alphabet[random_int(0, 63)];
+	}
+
+	return sprintf('$2y$%02d$%s', $options['cost'], $body);
+}
+
+/**
+ * cacti_password_decoy_hash - the decoy for login paths with no stored hash
+ *
+ * An unknown username is verified against this so its response time matches
+ * a known one.  It tracks cacti_password_algorithm(), so it never drifts from
+ * the cost of freshly written hashes.
+ *
+ * @return string The decoy hash, constant for the life of the process
+ */
+function cacti_password_decoy_hash() : string {
+	static $decoy = null;
+
+	if ($decoy === null) {
+		[$algo, $options] = cacti_password_algorithm();
+
+		$decoy = cacti_password_decoy_for($algo, $options);
+	}
+
+	return $decoy;
+}
+
+/**
+ * compat_password_verify - verifies a password against a stored hash
+ *
+ * Accepts any password_hash() format (bcrypt, or Argon2 hashes written elsewhere) and the unsalted
+ * md5 and sha256 hex digests that very old releases stored.  The legacy
+ * digests are compared with hash_equals() so the comparison does not leak
+ * how much of the digest matched.  compat_password_needs_rehash() reports
+ * every legacy digest, so a successful login replaces it.
  *
  * @param string $password The password to verify.
  * @param string $hash     The hash to verify against.
@@ -4542,26 +5717,82 @@ function is_user_perms_valid(int $user_id) : bool {
  * @return bool Returns true if the password matches the hash, false otherwise.
  */
 function compat_password_verify(string $password, string $hash) : bool {
+	if ($hash === '') {
+		return false;
+	}
+
 	if (password_verify($password, $hash)) {
 		return true;
 	}
 
-	if (function_exists('md5')) {
-		$md5 = md5($password);
-
-		if ($md5 === $hash) {
-			return true;
-		}
+	if (strlen($hash) === 32 && ctype_xdigit($hash) && function_exists('md5')) {
+		return hash_equals($hash, md5($password));
 	}
 
-	$sha256 = hash('sha256', $password);
+	if (strlen($hash) === 64 && ctype_xdigit($hash)) {
+		return hash_equals($hash, hash('sha256', $password));
+	}
 
-	return ($sha256 === $hash);
+	return false;
 }
 
 /**
- * If the secure function exists, hash using that.
- * If that does not exist, hash older md5 function instead
+ * Verify a local login, doing at least the current bcrypt work on failure.
+ *
+ * Existing bcrypt hashes can have a lower cost until their next successful
+ * login. Fill the missing work with decoys at each intervening cost:
+ * 2^stored + 2^stored + ... + 2^(current-1) equals 2^current.
+ * This bounds the number of extra verifications by the cost difference.
+ * Other hash formats retain their verifier and receive the current decoy
+ * work on failure. Hashes costlier than the current policy are not reduced.
+ *
+ * @param string $password The submitted password.
+ * @param string $hash     The stored hash or the unknown-user decoy.
+ *
+ * @return bool Whether the stored hash matches.
+ */
+function cacti_password_verify_login(string $password, string $hash) : bool {
+	if (compat_password_verify($password, $hash)) {
+		return true;
+	}
+
+	cacti_password_fill_login_work($password, $hash);
+
+	return false;
+}
+
+/**
+ * Do the bcrypt work that verifying against $hash leaves short of the
+ * current cost, as described at cacti_password_verify_login().
+ *
+ * A caller that discards the verification result calls this whether or not
+ * the password matched, so that the work does not depend on the match.
+ *
+ * @param string $password The submitted password.
+ * @param string $hash     The stored hash or the unknown-user decoy.
+ *
+ * @return void
+ */
+function cacti_password_fill_login_work(string $password, string $hash) : void {
+	[$algo, $options] = cacti_password_algorithm();
+	$info             = password_get_info($hash);
+
+	if ($info['algo'] === PASSWORD_BCRYPT) {
+		for ($cost = $info['options']['cost']; $cost < $options['cost']; $cost++) {
+			password_verify($password, cacti_password_decoy_for($algo, ['cost' => $cost]));
+		}
+	} else {
+		password_verify($password, cacti_password_decoy_hash());
+	}
+}
+
+/**
+ * compat_password_hash - hashes a new or changed password
+ *
+ * The default algorithm, which every Cacti caller requests, uses
+ * cacti_password_algorithm(): bcrypt at cost 12.
+ * PASSWORD_BCRYPT has the same value as PASSWORD_DEFAULT, so it is treated
+ * the same.  Passing options selects exactly the requested algorithm.
  *
  * @param string     $password The password to be hashed.
  * @param string|int $algo     The algorithm to use for hashing. Refer to the `password_hash` documentation for supported algorithms.
@@ -4570,6 +5801,10 @@ function compat_password_verify(string $password, string $hash) : bool {
  * @return string The hashed password.
  */
 function compat_password_hash(string $password, string|int $algo, array $options = []) : string {
+	if ($algo === PASSWORD_DEFAULT && cacti_sizeof($options) == 0) {
+		[$algo, $options] = cacti_password_algorithm();
+	}
+
 	// Check if options array has anything, only pass when required
 	return (cacti_sizeof($options) > 0) ?
 		password_hash($password, $algo, $options) :
@@ -4577,8 +5812,12 @@ function compat_password_hash(string $password, string|int $algo, array $options
 }
 
 /**
- * If the secure function exists, check hash using that.
- * If that does not exist, return false as md5 doesn't need a rehash
+ * compat_password_needs_rehash - whether a stored hash should be replaced
+ *
+ * For the default algorithm the stored hash is compared with
+ * cacti_password_algorithm(), so a legacy md5 or sha256 digest, a bcrypt hash
+ * below cost 12, or a hash of another algorithm is reported and
+ * replaced on the next successful login.
  *
  * @param string     $password The hashed password to check.
  * @param string|int $algo     algorithm to use (PASSWORD_DEFAULT)
@@ -4587,6 +5826,10 @@ function compat_password_hash(string $password, string|int $algo, array $options
  * @return bool Returns true if the password needs to be rehashed, false otherwise.
  */
 function compat_password_needs_rehash(string $password, string|int $algo, array $options = []) : bool {
+	if ($algo === PASSWORD_DEFAULT && cacti_sizeof($options) == 0) {
+		[$algo, $options] = cacti_password_algorithm();
+	}
+
 	// Check if options array has anything, only pass when required
 	return (cacti_sizeof($options) > 0) ?
 		password_needs_rehash($password, $algo, $options) :
@@ -4612,44 +5855,68 @@ function auth_user_has_access(array $user) : bool {
 		return true;
 	}
 
-	// See if they have general graph access as a guest account
-	$guest_access = read_config_option('guest_user') > 0;
-
-	if ($guest_access) {
-		if ($user['show_tree'] == 'on' || $user['show_list'] == 'on' || $user['show_preview'] == 'on') {
-			return true;
-		}
-	}
-
-	// Resolve every group membership in one indexed existence query.
-	return (bool) db_fetch_cell_prepared("SELECT EXISTS(
+	// See if an enabled group grants any realm; a disabled group grants nothing
+	$has_access = db_fetch_cell_prepared("SELECT EXISTS(
 		SELECT 1
 		FROM user_auth_group_members AS uagm
 		INNER JOIN user_auth_group AS uag
 		ON uag.id = uagm.group_id
-		LEFT JOIN user_auth_group_realm AS uagr
+		INNER JOIN user_auth_group_realm AS uagr
 		ON uagr.group_id = uagm.group_id
 		WHERE uagm.user_id = ?
-		AND uag.enabled = 'on'
-		AND (
-			uagr.realm_id IS NOT NULL
-			OR (? = 1 AND (uag.show_tree = 'on' OR uag.show_list = 'on' OR uag.show_preview = 'on'))
-		))",
-		[$user['id'], $guest_access ? 1 : 0]);
+		AND uag.enabled = 'on')",
+		[$user['id']]);
+
+	if ($has_access) {
+		return true;
+	}
+
+	// See if they have general graph access as a guest account
+	if (read_config_option('guest_user') <= 0) {
+		return false;
+	}
+
+	$groups = db_fetch_assoc_prepared("SELECT uag.show_tree, uag.show_list, uag.show_preview
+		FROM user_auth_group_members AS uagm
+		INNER JOIN user_auth_group AS uag
+		ON uag.id = uagm.group_id
+		WHERE uagm.user_id = ?
+		AND uag.enabled = 'on'",
+		[$user['id']]);
+
+	if (!is_array($groups)) {
+		$groups = [];
+	}
+
+	// Decide each view the way is_view_allowed() does. Group rights are stored
+	// as 1 (defer), 2 (grant) and 3 (restrict), plus the legacy 'on'. A group
+	// restriction wins, then a group grant, then the account's own checkbox.
+	foreach (['show_tree', 'show_list', 'show_preview'] as $view) {
+		$values = array_map('strval', array_column($groups, $view));
+
+		if (in_array('3', $values, true)) {
+			continue;
+		}
+
+		if (in_array('on', $values, true) || in_array('2', $values, true) || $user[$view] == 'on') {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 /**
  * Displays a custom error message to the browser that looks like the pre-defined error messages
  *
  * @param string $message The error message to be displayed.
- *
- * @return void
  */
 function auth_display_custom_error_message(string $message) : void {
 	$auth_method = read_config_option('auth_method');
 
 	if ($auth_method == AUTH_METHOD_BASIC) {
-		$custom_message = read_config_option('basic_auth_fail_message');
+		// Documented as text or HTML: keep its formatting, never active content.
+		$custom_message = \Cacti\HtmlSanitizer\FragmentPolicy::LoginFailureMessage->render((string) read_config_option('basic_auth_fail_message'));
 	} else {
 		$custom_message = '';
 	}
@@ -4659,14 +5926,15 @@ function auth_display_custom_error_message(string $message) : void {
 
 	// print error
 	print '<!DOCTYPE html>';
-	print '<html>';
+	print '<html' . get_html_document_attributes() . '>';
 	print '<head>';
 
 	html_common_header(__('Cacti Login Failure'));
 
 	print '</head>';
 	print '<body><center>';
-	print '<div class="ui-state-error ui-corner-all" style="width:50%;margin-left:auto;margin-right:auto;margin-top:200px;padding:20px"><p>' . $message . '</p><p>' . $custom_message . '</p></div>';
+	// basic_auth_fail_message is set by an administrator and documented as text or HTML, so it is not escaped.
+	print '<div class="ui-state-error ui-corner-all" style="width:50%;margin-left:auto;margin-right:auto;margin-top:200px;padding:20px"><p>' . htmle($message) . '</p><p>' . $custom_message . '</p></div>';
 
 	if ($auth_method != AUTH_METHOD_BASIC) {
 		print '<div class="ui-corner-all" style="width:50%;margin:auto;padding:20px"><a href="index.php">' . __('Login Again') . '</a></div><script type="text/javascript" ' . CactiSecureHeaders::getNonceAttribute() . '>$(function() { $("a").button(); });</script>';
@@ -4677,7 +5945,8 @@ function auth_display_custom_error_message(string $message) : void {
 
 /**
  * Overrides a freshly authenticated user's login_opts with the highest
- * (MAX) login_opts configured across their groups, when any group sets one.
+ * (MAX) login_opts configured across their enabled groups, when any group sets
+ * one. A disabled group grants nothing, so its login option is ignored too.
  * Shared by every login path (password and SSO) so a group-derived landing
  * page preference applies consistently regardless of how the user signed in.
  *
@@ -4687,12 +5956,13 @@ function auth_display_custom_error_message(string $message) : void {
  */
 function auth_apply_group_login_opts(array $user) : array {
 	if (db_table_exists('user_auth_group')) {
-		$group_options = db_fetch_cell_prepared('SELECT MAX(login_opts)
+		$group_options = db_fetch_cell_prepared("SELECT MAX(uag.login_opts)
 			FROM user_auth_group AS uag
 			INNER JOIN user_auth_group_members AS uagm
-			ON uag.id=uagm.group_id
-			WHERE user_id = ?
-			AND login_opts != 4',
+			ON uag.id = uagm.group_id
+			WHERE uagm.user_id = ?
+			AND uag.enabled = 'on'
+			AND uag.login_opts != 4",
 			[$user['id']]
 		);
 
@@ -4708,8 +5978,6 @@ function auth_apply_group_login_opts(array $user) : array {
  * Provide default page re-direction when a user first logs in.
  *
  * @param string $login_opts The login options for the user. If not provided, it will be fetched from the database.
- *
- * @return void
  */
 function auth_login_redirect(string $login_opts = '') : void {
 	if ($login_opts == '') {
@@ -5027,7 +6295,8 @@ function enable_2fa(int $user_id) : string {
 		} else {
 			$result['status'] = 200;
 			$result['text']   = __('2FA secret has needs verification');
-			$result['link']   = \Sonata\GoogleAuthenticator\GoogleQrUrl::generate($current_user['username'] . '@' . $_SERVER['HTTP_HOST'], $current_user['tfa_secret'], 'Cacti');
+			// Colons separate the issuer in an OTP label, including those in ports and IPv6 hosts.
+			$result['link']   = \Sonata\GoogleAuthenticator\GoogleQrUrl::generate(str_replace(':', '_', $current_user['username'] . '@' . $_SERVER['HTTP_HOST']), $current_user['tfa_secret'], 'Cacti');
 		}
 	}
 
@@ -5051,17 +6320,41 @@ function verify_2fa(int $user_id, string $code) : string {
 
 	$result = ['status' => 500, 'text' => __('Unknown error')];
 
-	if (!cacti_sizeof($current_user)) {
+	if (!is_array($current_user) || $current_user === []) {
 		$result['status'] = 404;
 		$result['text']   = __('ERROR: Unable to find user');
 	} else {
+		$username = $current_user['username'];
+		$realm    = (int) $current_user['realm'];
+
+		auth_checkclear_lockout($username, $realm);
+
+		if (auth_process_lockout_check($username, $realm)) {
+			return json_encode(['status' => 429, 'text' => __('Your account has been locked.  Please contact your Administrator.')]) ?: '';
+		}
+
+		// Enrolment codes share the second factor's Sign-in Throttling counts.
+		$throttle = auth_throttle_attempt('2fa', $username, auth_realm_token($realm), userId: $user_id);
+
+		if ($throttle !== null) {
+			if (!headers_sent()) {
+				header('Retry-After: ' . $throttle->retryAfterSeconds());
+			}
+
+			return json_encode(['status' => 429, 'text' => __('ERROR: Code was not verified, please try again')]) ?: '';
+		}
+
 		$g       = new \Sonata\GoogleAuthenticator\GoogleAuthenticator();
 		$isValid = $g->checkCode($current_user['tfa_secret'], $code);
 
 		if (!$isValid) {
+			auth_process_lockout($username, $realm);
+
 			$result['status'] = 301;
 			$result['text']   = __('ERROR: Code was not verified, please try again');
 		} else {
+			auth_throttle_clear('2fa', $username, auth_realm_token($realm), userId: $user_id);
+
 			db_execute_prepared('UPDATE user_auth SET tfa_enabled = ? WHERE id = ?', ['on', $user_id]);
 
 			$result['status'] = 200;
@@ -5112,7 +6405,7 @@ function remote_agent_fcrdns_confirmed(string $client_addr, array $forward_recor
 	}
 
 	foreach ($forward_records as $record) {
-		$ip = isset($record['ip']) ? $record['ip'] : (isset($record['ipv6']) ? $record['ipv6'] : '');
+		$ip = $record['ip'] ?? $record['ipv6'] ?? '';
 
 		if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP) !== false && inet_pton($ip) === $client_binary) {
 			return true;
@@ -5156,4 +6449,32 @@ function remote_agent_validate_effective_user(mixed $value, ?callable $lookup = 
 	}
 
 	return $user_id;
+}
+
+/**
+ * Checks whether a user may modify a specific resource row.
+ *
+ * Endpoints that accept a resource id from the request must confirm that the
+ * acting user owns the row, or holds the Users/Groups administration realm
+ * (1), before changing it. The check is deliberately strict: an unknown
+ * resource type, a missing row or a user that is neither the owner nor an
+ * administrator all return false.
+ *
+ * @param int    $user_id       The acting user, normally $_SESSION[SESS_USER_ID]
+ * @param int    $resource_id   The id of the row being acted on
+ * @param string $resource_type The kind of resource, currently only 'graph_tree'
+ *
+ * @return bool True when the user may modify the resource
+ */
+function cacti_authorize_resource(int $user_id, int $resource_id, string $resource_type) : bool {
+	if ($user_id <= 0 || $resource_id <= 0 || $resource_type !== 'graph_tree') {
+		return false;
+	}
+
+	$owner = db_fetch_cell_prepared('SELECT user_id
+		FROM graph_tree
+		WHERE id = ?',
+		[$resource_id]);
+
+	return $owner !== false && $owner !== null && ((int) $owner === $user_id || is_realm_allowed(1, $user_id));
 }

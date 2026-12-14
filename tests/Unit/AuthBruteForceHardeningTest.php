@@ -16,12 +16,13 @@
  * Two brute-force defenses: the failed-attempt counter must increment atomically
  * in the database (a read-modify-write in PHP lets concurrent guesses undercount
  * past the lockout threshold), and an unknown username must cost the same as a
- * known one (otherwise the bcrypt-vs-immediate-return timing delta enumerates
+ * known one (otherwise the hash-vs-immediate-return timing delta enumerates
  * valid usernames).
  */
 
-$authSrc      = file_get_contents(dirname(__DIR__, 2) . '/lib/auth.php');
-$localAuthSrc = file_get_contents(dirname(__DIR__, 2) . '/lib/Auth/LocalAuthLoginProvider.php');
+require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
+
+$authSrc = file_get_contents(dirname(__DIR__, 2) . '/lib/auth.php');
 
 function _auth_fn_body(string $src, string $fn): string {
 	$start = strpos($src, "function $fn(");
@@ -55,22 +56,12 @@ test('the lockout counter is incremented atomically in SQL', function () use ($a
 	expect($body)->not->toContain('failed_attempts = ?');
 });
 
-test('an unknown username is verified against a fixed hash for constant time', function () use ($localAuthSrc) {
-	$body = _auth_fn_body($localAuthSrc, 'verifyCredential');
+test('an unknown username costs one check at the cost used for new local passwords', function () {
+	// The probe runs LocalAuthLoginProvider::verifyCredential() in its own
+	// process and records the cost of every hash it is asked to check.
+	$probe   = dirname(__DIR__) . '/fixtures/AuthProviderHardeningProbe.php';
+	$missing = cacti_test_isolated_probe($probe, ['missing']);
 
-	// the else (no such user) branch runs a throw-away verify so timing matches
-	expect($body)->toContain("compat_password_verify((string) \$password, '\$2y\$");
-});
-
-test('the timing dummy is a valid cost-matched bcrypt hash', function () use ($localAuthSrc) {
-	preg_match("/compat_password_verify\(\(string\) \\\$password, '(\\\$2y\\\$[^']+)'\)/", $localAuthSrc, $m);
-	expect($m[1] ?? '')->not->toBe('');
-
-	$info = password_get_info($m[1]);
-	expect($info['algoName'])->toBe('bcrypt');
-	// same cost as the real password path (PASSWORD_DEFAULT bcrypt cost 10) so the
-	// throw-away verify actually costs the same as a genuine one
-	expect($info['options']['cost'])->toBe(10);
-	// and this common guess does not verify against the fixed dummy hash
-	expect(password_verify('anything at all', $m[1]))->toBeFalse();
+	expect($missing['verifications'])->toBe(1)
+		->and($missing['costs'])->toBe([password_get_info(compat_password_hash('x', PASSWORD_DEFAULT))['options']['cost']]);
 });

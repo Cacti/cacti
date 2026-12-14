@@ -218,11 +218,13 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
 			if (gnrv('drp_action') == '1') { // delete
-				$selected_items = array_values(array_map('intval', $selected_items));
+				$selected_items = array_values(array_map(intval(...), $selected_items));
 				$in_use         = false;
 
 				foreach ($selected_items as $cdef_id) {
@@ -291,7 +293,8 @@ function form_actions() : void {
 							'method'  => 'textbox',
 							'title'   => __('Title Format'),
 							'default' => '<cdef_title>',
-							'width'   => 25
+							'width'   => 255,
+							'size'    => 30
 						]
 					]
 				]
@@ -354,8 +357,8 @@ function cdef_item_remove_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				cdef_id: <?php print grv('cdef_id'); ?>,
-				id: <?php print grv('id'); ?>
+				cdef_id: <?php print gfrv('cdef_id'); ?>,
+				id: <?php print gfrv('id'); ?>
 			}
 
 			postUrl(options, data);
@@ -365,7 +368,7 @@ function cdef_item_remove_confirm() : void {
 	function removeCdefItemFinalize(data) {
 		$('#cdialog').dialog('close');
 		$('.deleteMarker').blur();
-		loadUrl({url:'cdef.php?action=edit&id=<?php print grv('id'); ?>'})
+		loadUrl({url:'cdef.php?action=edit&id=<?php print gfrv('id'); ?>'})
 	};
 	</script>
 	<?php
@@ -459,7 +462,7 @@ function item_edit() : void {
 			'method'        => 'drop_array',
 			'friendly_name' => __('CDEF Item Value'),
 			'description'   => __('Enter a value for this CDEF item.'),
-			'value'         => (isset($cdef['value']) ? $cdef['value'] : '')
+			'value'         => ($cdef['value'] ?? '')
 		],
 		'id' => [
 			'method'        => 'hidden',
@@ -568,11 +571,19 @@ function cdef_edit() : void {
 	gfrv('id');
 	// ====================================================
 
+	$cdef = [];
+
 	if (!ierv('id')) {
-		$cdef         = db_fetch_row_prepared('SELECT * FROM cdef WHERE id = ?', [grv('id')]);
+		$row = db_fetch_row_prepared('SELECT * FROM cdef WHERE id = ?', [grv('id')]);
+
+		// A failed lookup is a missing row.
+		$cdef = is_array($row) ? $row : [];
+	}
+
+	// An id that does not exist is treated as a new CDEF, like a request without an id.
+	if (cacti_sizeof($cdef)) {
 		$header_label = __esc('CDEF [edit: %s]', $cdef['name']);
 	} else {
-		$cdef         = [];
 		$header_label = __('CDEF [new]');
 	}
 
@@ -666,7 +677,7 @@ function cdef_edit() : void {
 		$('#cdef_item').find('tr:first').addClass('nodrag').addClass('nodrop');
 		$('#cdef_item').tableDnD({
 			onDrop: function(table, row) {
-				loadUrl({url:'cdef.php?action=ajax_dnd&id=<?php isrv('id') ? print grv('id') : print 0; ?>&'+$.tableDnD.serialize()})
+				loadUrl({url:'cdef.php?action=ajax_dnd&id=<?php print gfrv('id'); ?>&'+$.tableDnD.serialize()})
 			}
 		});
 		<?php } ?>

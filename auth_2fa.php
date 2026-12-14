@@ -33,10 +33,15 @@ if (!isset($_SESSION[SESS_USER_ID])) {
 	exit;
 }
 
-$user = db_fetch_row_prepared('SELECT id, username, tfa_enabled, tfa_secret, login_opts
+$user = db_fetch_row_prepared('SELECT id, username, realm, tfa_enabled, tfa_secret, login_opts
 	FROM user_auth
 	WHERE id = ?',
 	[$_SESSION[SESS_USER_ID]]);
+
+if (!is_array($user) || $user === []) {
+	header('Location: logout.php');
+	exit;
+}
 
 $message = '';
 $tfaMins = intval(read_config_option('secpass_2fatime'));
@@ -71,6 +76,11 @@ if (!empty($_SESSION[SESS_USER_2FA]) && $_SESSION[SESS_USER_2FA] < $tfaTime) {
 
 // Are we being asked to login with a 2FA token?
 if (gnrv('action') == 'login_2fa') {
+	csrf_require_post();
+
+	$tfa_locked    = false;
+	$tfa_throttled = false;
+
 	// Auth token from Form
 	$token = gnrv('token');
 
@@ -82,8 +92,21 @@ if (gnrv('action') == 'login_2fa') {
 			cacti_log("DEBUG: User '" . $user['username'] . "' attempting to verify 2fa token", false, 'AUTH', POLLER_VERBOSITY_DEBUG);
 			$g = new \Sonata\GoogleAuthenticator\GoogleAuthenticator();
 
-			if ($g->checkCode($user['tfa_secret'],  $token)) {
+			// Wrong tokens share the password path's account lockout. That bound
+			// only exists when Lock Accounts (secpass_lockfailed) is enabled; its
+			// default is Disabled, in which case these calls never lock and the
+			// number of token guesses per first-factor session is not limited here.
+			auth_checkclear_lockout($user['username'], (int) $user['realm']);
+
+			$tfa_locked = auth_process_lockout_check($user['username'], (int) $user['realm']);
+
+			// Sign-in Throttling counts each token attempt before the token is checked.
+			$tfa_throttled = !$tfa_locked && auth_throttle_attempt('2fa', $user['username'], auth_realm_token((int) $user['realm']), userId: (int) $user['id']) !== null;
+
+			if (!$tfa_locked && !$tfa_throttled && $g->checkCode($user['tfa_secret'],  $token)) {
 				$_SESSION[SESS_USER_2FA] = time();
+
+				auth_throttle_clear('2fa', $user['username'], auth_realm_token((int) $user['realm']), userId: (int) $user['id']);
 
 				// About using the user agent: It's easy to fake it, but it increases the barrier for stealing and reusing cookies nevertheless
 				// and it doesn't do any harm (except that it's invalid after a browser upgrade, but that may be even intended)
@@ -118,14 +141,30 @@ if (gnrv('action') == 'login_2fa') {
 
 		// Structured failure line for fail2ban, at normal verbosity (the human line
 		// above is DEBUG-only). A failed second factor is a brute-force signal too.
-		auth_log_failure($user['username'], auth_realm_token((int) ($user['realm'] ?? 0)), '2fa');
+		// A throttled attempt has already logged its own line.
+		if (!$tfa_throttled) {
+			auth_log_failure($user['username'], auth_realm_token((int) $user['realm']), '2fa');
+		}
 
 		db_execute_prepared('INSERT IGNORE INTO user_log
 			(username, user_id, result, ip, time)
 			VALUES (?, 0, 3, ?, NOW())',
 			[$user['username'], get_client_addr()]);
 
-		$message = __('Failed to verify token');
+		if ($tfa_locked) {
+			// The token was never checked. Counting this attempt would reset
+			// lastfail and restart the automatic unlock timer on every retry.
+			$message = __('Your account has been locked.  Please contact your Administrator.');
+		} elseif ($tfa_throttled) {
+			// The token was never checked, so it does not count toward the lockout.
+			$message = __('Failed to verify token');
+		} else {
+			// Count the failed second factor toward the account lockout threshold so
+			// repeated wrong tokens lock the account (enforced by the gate above).
+			auth_process_lockout($user['username'], (int) $user['realm']);
+
+			$message = __('Failed to verify token');
+		}
 	}
 }
 
@@ -134,6 +173,8 @@ if (empty($user['tfa_enabled'])) {
 }
 
 if (!empty($_SESSION[SESS_USER_2FA])) {
+	$user = auth_apply_group_login_opts($user);
+
 	auth_login_redirect($user['login_opts']);
 
 	exit;
@@ -157,7 +198,7 @@ html_auth_header('login_2fa', __('2nd Factor Authentication'), __('2FA Verificat
 		<label for='login_token'><?php print __('Token'); ?></label>
 	</td>
 	<td>
-		<input type='textbox' class='ui-state-default ui-corner-all' id='login_token' name='token' placeholder='<?php print __('Token'); ?>'>
+		<input type='textbox' class='ui-state-default ui-corner-all' id='login_token' name='token' placeholder='<?php print __esc('Token'); ?>'>
 	</td>
 </tr>
 <tr>

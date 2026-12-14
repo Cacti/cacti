@@ -211,6 +211,15 @@ foreach ($data_sources as $info) {
 	$old_rrd_path  = $info['rrd_path'];
 	$local_data_id = $info['local_data_id'];
 
+	// A manual RRD can live outside the managed tree, even when its storage is offline.
+	if (\Symfony\Component\Filesystem\Path::isAbsolute((string) $info['data_source_path'])
+		&& str_ends_with(strtolower($old_rrd_path), '.rrd')
+		&& !data_source_path_within_rra($old_rrd_path)) {
+		$skip_count++;
+
+		continue;
+	}
+
 	// acquire lock in order to prevent race conditions
 	while (!db_fetch_cell("SELECT GET_LOCK('boost.single_ds.$local_data_id', 1)")) {
 		usleep(50000);
@@ -305,6 +314,19 @@ foreach ($data_sources as $info) {
 		update_database($info);
 	}
 
+	/* The old path comes from the data source's stored path.  Only move an
+	 * RRD file that is inside the RRA directory; anything else is left where
+	 * it is, so a stored path cannot pull another file into the RRA tree. */
+	if (file_exists($old_rrd_path) && (!data_source_path_within_rra($old_rrd_path) || strtolower(substr($old_rrd_path, -4)) !== '.rrd')) {
+		$warn_count++;
+
+		print "WARNING: RRD Path '$old_rrd_path' is not an RRD file inside the RRA directory, Skipping" . PHP_EOL;
+
+		db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', ['boost.single_ds.' . $local_data_id]);
+
+		continue;
+	}
+
 	/**
 	 * check that the old file exists, and if so, move it to
 	 * it's new location if different than the old
@@ -353,8 +375,6 @@ print "NOTE: RRD Restructure Complete: $stats" . PHP_EOL;
  * struct_debug - Simple debug function for restructuring
  *
  * @param string $string - The output string
- *
- * @return void
  */
 function struct_debug(string $string) : void {
 	global $debug;
@@ -369,8 +389,6 @@ function struct_debug(string $string) : void {
  * database location
  *
  * @param array $info - an array of local_data_id, new_rrd_path, and the new_data_source_path
- *
- * @return void
  */
 function update_database(array $info) : void {
 	// update table poller_item
@@ -390,11 +408,6 @@ function update_database(array $info) : void {
 
 /**
  * sp_recursive_chown - Recursively chown on a path
- *
- * @param string $path
- * @param mixed  $user
- *
- * @return bool
  */
 function sp_recursive_chown(string $path, mixed $user) : bool {
 	$directory = rtrim($path, '/');
@@ -414,11 +427,6 @@ function sp_recursive_chown(string $path, mixed $user) : bool {
 
 /**
  * sp_recursive_chgrp - Recursively chgrp on a path
- *
- * @param string $path
- * @param mixed  $group
- *
- * @return bool
  */
 function sp_recursive_chgrp(string $path, mixed $group) : bool {
 	$directory = rtrim($path, '/');
@@ -438,8 +446,6 @@ function sp_recursive_chgrp(string $path, mixed $group) : bool {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -448,8 +454,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

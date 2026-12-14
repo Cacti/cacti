@@ -1,0 +1,1 @@
+Reject oversized CSP violation reports for their size instead of reporting invalid JSON

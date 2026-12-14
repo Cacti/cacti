@@ -9,9 +9,19 @@ on:
       - 'composer.json'
       - 'composer.lock'
       - 'include/csrf.php'
+      - 'include/global.php'
+      - 'include/session.php'
+      - 'lib/auth.php'
       - 'lib/csrf.php'
+      - 'lib/Csrf/**'
+      - 'tests/Behaviour/Csrf/**'
+      - 'tests/fixtures/Csrf*.php'
+      - 'tests/Helpers/**'
       - 'tests/phpunit-csrf-coverage.xml'
       - 'tests/Unit/Security/Csrf/**'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   pull_request:
     branches: [develop]
     paths:
@@ -20,9 +30,19 @@ on:
       - 'composer.json'
       - 'composer.lock'
       - 'include/csrf.php'
+      - 'include/global.php'
+      - 'include/session.php'
+      - 'lib/auth.php'
       - 'lib/csrf.php'
+      - 'lib/Csrf/**'
+      - 'tests/Behaviour/Csrf/**'
+      - 'tests/fixtures/Csrf*.php'
+      - 'tests/Helpers/**'
       - 'tests/phpunit-csrf-coverage.xml'
       - 'tests/Unit/Security/Csrf/**'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   workflow_dispatch:
 
 permissions:
@@ -43,7 +63,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -63,6 +83,24 @@ jobs:
           set -euo pipefail
           include/vendor/bin/pest \
             --configuration=tests/phpunit-csrf-coverage.xml \
+            --testsuite='CSRF coverage' \
             --coverage \
             --coverage-text \
+            --min=100
+
+      - name: Run the behaviour scenarios
+        run: include/vendor/bin/pest --configuration=tests/phpunit-csrf-coverage.xml --testsuite=Behaviour
+
+      - name: Enforce mutation score
+        env:
+          XDEBUG_MODE: coverage
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest \
+            --configuration=tests/phpunit-csrf-coverage.xml \
+            --testsuite='CSRF coverage' \
+            --mutate \
+            --everything \
+            --covered-only \
+            --path=lib/Csrf,lib/csrf.php \
             --min=100

@@ -37,8 +37,6 @@ require_once CACTI_PATH_BASE . '/install/upgrades/1_3_0.php';
 
 /**
  * Returns the connection key db_execute_prepared() looks up by default.
- *
- * @return string
  */
 function upgrade_theme_connection_key() : string {
 	global $database_default, $database_hostname, $database_port;

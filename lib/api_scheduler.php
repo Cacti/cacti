@@ -168,8 +168,6 @@ function api_scheduler_form() : array {
 
 /**
  * Outputs the JavaScript code for the scheduler functionality.
- *
- * @return void
  */
 function api_scheduler_javascript() : void {
 	?>
@@ -177,7 +175,7 @@ function api_scheduler_javascript() : void {
 	$(function() {
 		$('#day_of_week').multiselect({
 			selectedList: 7,
-			noneSelectedText: '<?php print __('Select the days(s) of the week'); ?>',
+			noneSelectedText: <?php print json_encode(__('Select the days(s) of the week')); ?>,
 			header: false,
 			height: 54,
 			groupColumns: true,
@@ -197,7 +195,7 @@ function api_scheduler_javascript() : void {
 
 		$('#day_of_month').multiselect({
 			selectedList: 15,
-			noneSelectedText: '<?php print __('Select the day(s) of the month'); ?>',
+			noneSelectedText: <?php print json_encode(__('Select the day(s) of the month')); ?>,
 			header: false,
 			height: 162,
 			groupColumns: true,
@@ -207,7 +205,7 @@ function api_scheduler_javascript() : void {
 
 		$('#monthly_week').multiselect({
 			selectedList: 4,
-			noneSelectedText: '<?php print __('Select the week(s) of the month'); ?>',
+			noneSelectedText: <?php print json_encode(__('Select the week(s) of the month')); ?>,
 			header: false,
 			height: 28,
 			groupColumns: true,
@@ -217,7 +215,7 @@ function api_scheduler_javascript() : void {
 
 		$('#monthly_day').multiselect({
 			selectedList: 7,
-			noneSelectedText: '<?php print __('Select the day(s) of the week'); ?>',
+			noneSelectedText: <?php print json_encode(__('Select the day(s) of the week')); ?>,
 			header: false,
 			height: 54,
 			groupColumns: true,
@@ -230,6 +228,9 @@ function api_scheduler_javascript() : void {
 			stepMinute: 5,
 			timeFormat: 'HH:mm',
 			dateFormat: 'yy-mm-dd',
+			// use the server offset so the add-on's Now action matches the server
+			// wall time; start_at is submitted and stored as a wall-time string
+			timezone: <?php print intval(date('Z') / 60); ?>,
 			minDateTime: new Date(<?php print date('Y') . ', ' . (date('m') - 1) . ', ' . date('d, H') . ', ' . date('i', intval(ceil(time() / 300)) * 300) . ', 0, 0'; ?>)
 		});
 
@@ -258,14 +259,14 @@ function api_scheduler_javascript() : void {
 				var html = $(this).html();
 
 				if (html.indexOf('X Weeks') >= 0) {
-					html = html.replace('<?php print __('every X Weeks'); ?>', '<?php print __('every X Days'); ?>');
-					html = html.replace('<?php print __('Rerun Every X Weeks'); ?>', '<?php print __('Rerun Every X Days'); ?>');
+					html = html.replace(<?php print json_encode(__('every X Weeks')); ?>, <?php print json_encode(__('every X Days')); ?>);
+					html = html.replace(<?php print json_encode(__('Rerun Every X Weeks')); ?>, <?php print json_encode(__('Rerun Every X Days')); ?>);
 				} else if (html.indexOf('X Hours') >= 0) {
-					html = html.replace('<?php print __('Rerun Every X Hours'); ?>', '<?php print __('Rerun Every X Days'); ?>');
-					html = html.replace('<?php print __('every X Hours'); ?>', '<?php print __('every X Days'); ?>');
+					html = html.replace(<?php print json_encode(__('Rerun Every X Hours')); ?>, <?php print json_encode(__('Rerun Every X Days')); ?>);
+					html = html.replace(<?php print json_encode(__('every X Hours')); ?>, <?php print json_encode(__('every X Days')); ?>);
 				} else if (html.indexOf('X Days') < 0) {
-					html = html.replace('<?php print __('Rerun Every'); ?>', '<?php print __('Rerun Every X Days'); ?>');
-					html = html.replace('<?php print __('every X'); ?>', '<?php print __('every X Days'); ?>');
+					html = html.replace(<?php print json_encode(__('Rerun Every')); ?>, <?php print json_encode(__('Rerun Every X Days')); ?>);
+					html = html.replace(<?php print json_encode(__('every X')); ?>, <?php print json_encode(__('every X Days')); ?>);
 				}
 
 				$(this).html(html);
@@ -275,14 +276,14 @@ function api_scheduler_javascript() : void {
 				var html = $(this).html();
 
 				if (html.indexOf('X Weeks') >= 0) {
-					html = html.replace('<?php print __('every X Weeks'); ?>', '<?php print __('every X Hours'); ?>');
-					html = html.replace('<?php print __('Rerun Every X Weeks'); ?>', '<?php print __('Rerun Every X Hours'); ?>');
+					html = html.replace(<?php print json_encode(__('every X Weeks')); ?>, <?php print json_encode(__('every X Hours')); ?>);
+					html = html.replace(<?php print json_encode(__('Rerun Every X Weeks')); ?>, <?php print json_encode(__('Rerun Every X Hours')); ?>);
 				} else if (html.indexOf('X Days') >= 0) {
-					html = html.replace('<?php print __('Rerun Every X Days'); ?>', '<?php print __('Rerun Every X Hours'); ?>');
-					html = html.replace('<?php print __('every X Days'); ?>', '<?php print __('every X Hours'); ?>');
+					html = html.replace(<?php print json_encode(__('Rerun Every X Days')); ?>, <?php print json_encode(__('Rerun Every X Hours')); ?>);
+					html = html.replace(<?php print json_encode(__('every X Days')); ?>, <?php print json_encode(__('every X Hours')); ?>);
 				} else if (html.indexOf('X Hours') < 0) {
-					html = html.replace('<?php print __('Rerun Every'); ?>', '<?php print __('Rerun Every X Hours'); ?>');
-					html = html.replace('<?php print __('every X'); ?>', '<?php print __('every X Hours'); ?>');
+					html = html.replace(<?php print json_encode(__('Rerun Every')); ?>, <?php print json_encode(__('Rerun Every X Hours')); ?>);
+					html = html.replace(<?php print json_encode(__('every X')); ?>, <?php print json_encode(__('every X Hours')); ?>);
 				}
 
 				$(this).html(html);
@@ -292,14 +293,14 @@ function api_scheduler_javascript() : void {
 				var html = $(this).html();
 
 				if (html.indexOf('X Days') >= 0) {
-					html = html.replace('<?php print __('every X Days'); ?>', '<?php print __('every X Weeks'); ?>');
-					html = html.replace('<?php print __('Rerun Every X Days'); ?>', '<?php print __('Rerun Every X Weeks'); ?>');
+					html = html.replace(<?php print json_encode(__('every X Days')); ?>, <?php print json_encode(__('every X Weeks')); ?>);
+					html = html.replace(<?php print json_encode(__('Rerun Every X Days')); ?>, <?php print json_encode(__('Rerun Every X Weeks')); ?>);
 				} else if (html.indexOf('X Hours') >= 0) {
-					html = html.replace('<?php print __('Rerun Every X Hours'); ?>', '<?php print __('Rerun Every X Weeks'); ?>');
-					html = html.replace('<?php print __('every X Hours'); ?>', '<?php print __('every X Weeks'); ?>');
+					html = html.replace(<?php print json_encode(__('Rerun Every X Hours')); ?>, <?php print json_encode(__('Rerun Every X Weeks')); ?>);
+					html = html.replace(<?php print json_encode(__('every X Hours')); ?>, <?php print json_encode(__('every X Weeks')); ?>);
 				} else if (html.indexOf('X Weeks') < 0) {
-					html = html.replace('<?php print __('Rerun Every'); ?>', '<?php print __('Rerun Every X Weeks'); ?>');
-					html = html.replace('<?php print __('every X'); ?>', '<?php print __('every X Weeks'); ?>');
+					html = html.replace(<?php print json_encode(__('Rerun Every')); ?>, <?php print json_encode(__('Rerun Every X Weeks')); ?>);
+					html = html.replace(<?php print json_encode(__('every X')); ?>, <?php print json_encode(__('every X Weeks')); ?>);
 				}
 
 				$(this).html(html);
@@ -423,12 +424,15 @@ function api_scheduler_augment_save(array $save, array $post) : array {
 function api_scheduler_is_time_to_start(array $schedule, string $table = 'automation_networks') : bool {
 	$now   = time();
 
-	if (empty($schedule['next_start'])) {
-		$schedule['next_start'] = date('Y-m-d H:i:s', strtotime($schedule['start_at']) + 86400);
+	$schedule['start_at'] ??= date('Y-m-d H:i:s');
+
+	// a schedule that was never given a start time, such as the stock Test Network row, must not run
+	if (trim((string) $schedule['start_at']) === '' || str_starts_with(trim((string) $schedule['start_at']), '0000-00-00')) {
+		return false;
 	}
 
-	if (is_null($schedule['start_at'])) {
-		$schedule['start_at'] = date('Y-m-d H:i:s');
+	if (empty($schedule['next_start'])) {
+		$schedule['next_start'] = date('Y-m-d H:i:s', strtotime((string) $schedule['start_at']) + 86400);
 	}
 
 	switch($schedule['sched_type']) {
@@ -436,25 +440,26 @@ function api_scheduler_is_time_to_start(array $schedule, string $table = 'automa
 			return false;
 		case SCHEDULE_HOURLY:
 		case SCHEDULE_DAILY:
+			// a zero or negative recurrence would never advance the target
+			$recur_every = max(1, (int) $schedule['recur_every']);
+
 			if ($schedule['sched_type'] == SCHEDULE_HOURLY) {
-				$recur = $schedule['recur_every'] * 3600; // days
+				$recur = $recur_every * 3600; // hours
 			} else {
-				$recur = $schedule['recur_every'] * 86400; // days
+				$recur = $recur_every * 86400; // days
 			}
 
-			$start = strtotime($schedule['start_at']);
-			$next  = strtotime($schedule['next_start']);
+			$start  = strtotime($schedule['start_at']);
+			$next   = strtotime($schedule['next_start']);
+			$target = ($schedule['next_start'] == '0000-00-00 00:00:00' || $next === false) ? $start : $next;
 
-			if ($schedule['next_start'] == '0000-00-00 00:00:00') {
-				$target = $start;
-			} else {
-				$target = $next;
+			if ($target === false) {
+				return false;
 			}
 
 			if ($now > $target) {
-				while ($now > $target) {
-					$target += $recur;
-				}
+				// advance stale schedules in whole intervals rather than one step at a time
+				$target += ((int) floor(($now - $target) / $recur) + 1) * $recur;
 
 				db_execute_prepared("UPDATE $table
 					SET next_start = ?
@@ -466,33 +471,53 @@ function api_scheduler_is_time_to_start(array $schedule, string $table = 'automa
 
 			return false;
 		case SCHEDULE_WEEKLY:
-			$recur = $schedule['recur_every'] * 86400 * 7; // weeks
-			$start = strtotime($schedule['start_at']);
-			$next  = strtotime($schedule['next_start']);
-			$days  = explode(',', $schedule['day_of_week']);
-			$day   = 86400;
-			$week  = 86400 * 7;
+			$recur_every = max(1, (int) $schedule['recur_every']);
+			$day         = 86400;
+			$week        = $day * 7;
+			$recur       = $recur_every * $week; // weeks
+			$start       = strtotime($schedule['start_at']);
+			$next        = strtotime($schedule['next_start']);
+			$days        = array_values(array_unique(array_filter(
+				array_map(intval(...), explode(',', (string) $schedule['day_of_week'])),
+				static fn (int $d) : bool => $d >= 1 && $d <= 7
+			)));
 
-			if ($schedule['next_start'] == '0000-00-00 00:00:00') {
-				$target = $start;
-			} else {
-				$target = $next;
+			sort($days);
+
+			// without a valid day of the week the search below could never finish
+			if (!cacti_sizeof($days)) {
+				return false;
+			}
+
+			$target = ($schedule['next_start'] == '0000-00-00 00:00:00' || $next === false) ? $start : $next;
+
+			if ($target === false) {
+				return false;
 			}
 
 			if ($now > $target) {
-				while (true) {
-					$target += $day;
-					$cur_day = date('w', $target) + 1;
+				if ($now - $target > $recur) {
+					$target += (int) floor(($now - $target) / $recur) * $recur;
+				}
 
-					$key = array_search($cur_day, $days, false);
+				for ($i = 0; $i < 21; $i++) {
+					$target += $day;
+					$cur_day = (int) date('w', $target) + 1;
+					$key     = array_search($cur_day, $days, true);
 
 					if ($key !== false) {
-						if ($key == 0) {
+						if ($key === 0) {
 							$target += $recur - $week;
 						}
 
-						break;
+						if ($target > $now) {
+							break;
+						}
 					}
+				}
+
+				if ($target <= $now) {
+					return false;
 				}
 
 				db_execute_prepared("UPDATE $table

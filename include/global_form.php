@@ -406,12 +406,6 @@ $fields_color_edit = [
 		'method' => 'hidden_zero',
 		'value'  => '|arg1:id|'
 	],
-	'hidden_name' => [
-		'method'     => 'hidden',
-		'value'      => '|arg1:name|',
-		'max_length' => '40',
-		'size'       => '40'
-	],
 	'save_component_color' => [
 		'method' => 'hidden',
 		'value'  => '1'
@@ -619,7 +613,7 @@ $struct_data_source = [
 		'friendly_name' => __('Data Source Profile'),
 		'method'        => 'drop_sql',
 		'description'   => __('Select the Data Source Profile.  The Data Source Profile controls polling interval, the data aggregation, and retention policy for the resulting Data Sources.'),
-		'sql'           => 'SELECT "0" AS id, "' . __('External') . '" AS name UNION SELECT id, name FROM data_source_profiles ORDER BY name',
+		'sql'           => 'SELECT "0" AS id, ' . db_qstr(__('External')) . ' AS name UNION SELECT id, name FROM data_source_profiles ORDER BY name',
 		'default'       => $def_profile,
 		'flags'         => ''
 	],
@@ -2260,6 +2254,38 @@ $struct_aggregate_template = [
 		'value'   => '|arg1:graph_template_id|',
 		'default' => 0
 	]
+];
+
+// Aggregate automation uses the same rendering and permissions as the template editor.
+$struct_aggregate_template = $struct_aggregate_template + [
+	'automation_spacer'  => ['friendly_name' => __('Aggregate Automation'), 'method' => 'spacer'],
+	'automation_enabled' => [
+		'friendly_name' => __('Enable Aggregate Automation'),
+		'description'   => __('Create one aggregate per matching device after its graph automation rules run.'),
+		'method'        => 'checkbox', 'value' => '|arg1:automation_enabled|', 'default' => '',
+	],
+	'automation_pattern' => [
+		'friendly_name' => __('Data Source Name Pattern'),
+		'description'   => __('PCRE expression with delimiters, for example /QoS.*(Gold|Silver)/i. A graph matches when any bound data source name matches.'),
+		'method'        => 'textbox', 'value' => '|arg1:automation_pattern|', 'default' => '', 'max_length' => 512, 'size' => 80,
+	],
+	'automation_host_template_id' => [
+		'friendly_name' => __('Device Template'),
+		'description'   => __('Limit this aggregate rule to a device template, or select None for all devices.'),
+		'method'        => 'drop_sql', 'value' => '|arg1:automation_host_template_id|', 'default' => 0,
+		'sql'           => 'SELECT id, name FROM host_template ORDER BY name', 'none_value' => 'None',
+	],
+	'automation_title' => [
+		'friendly_name' => __('Automated Aggregate Title'),
+		'description'   => __('Supported variables: |host_description|, |host_hostname|, |host_id| and |aggregate_template_name|.'),
+		'method'        => 'textbox', 'value' => '|arg1:automation_title|',
+		'default'       => '|host_description| - |aggregate_template_name|', 'max_length' => 255, 'size' => 80,
+	],
+	'automation_max_members' => [
+		'friendly_name' => __('Maximum Aggregate Members'),
+		'description'   => __('Maximum matching graphs per device (1-5000). Exceeding this limit leaves the aggregate unchanged.'),
+		'method'        => 'textbox', 'value' => '|arg1:automation_max_members|', 'default' => 1000, 'max_length' => 4, 'size' => 8,
+	],
 ];
 
 // ------------------------------------------------------------

@@ -30,11 +30,11 @@ if (!isset($called_by_script_server)) {
 
 	array_shift($_SERVER['argv']);
 
-	print call_user_func_array('ss_webseer', $_SERVER['argv']);
+	print call_user_func_array(ss_webseer(...), $_SERVER['argv']);
 }
 
 function ss_webseer(string $cmd = 'index', string $arg1 = '', string $arg2 = '') : mixed {
-	if ($cmd == 'index') {
+	if ($cmd === 'index') {
 		if (db_table_exists('plugin_webseer_urls')) {
 			$exports = db_fetch_assoc('SELECT id FROM plugin_webseer_urls ORDER BY id');
 
@@ -44,7 +44,7 @@ function ss_webseer(string $cmd = 'index', string $arg1 = '', string $arg2 = '')
 				}
 			}
 		}
-	} elseif ($cmd == 'query') {
+	} elseif ($cmd === 'query') {
 		$arg = $arg1;
 
 		if (db_table_exists('plugin_webseer_urls')) {
@@ -61,12 +61,12 @@ function ss_webseer(string $cmd = 'index', string $arg1 = '', string $arg2 = '')
 
 				if (cacti_sizeof($arr)) {
 					foreach ($arr as $item) {
-						print $item['id'] . '!' . $item['name'] . PHP_EOL;
+						print $item['id'] . '!' . str_replace(["\r", "\n"], '', (string) $item['name']) . PHP_EOL;
 					}
 				}
 			}
 		}
-	} elseif ($cmd == 'get') {
+	} elseif ($cmd === 'get') {
 		$arg   = $arg1;
 		$index = $arg2;
 		$value = 'U';

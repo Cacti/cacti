@@ -1,0 +1,1 @@
+Treat only numeric column types as numbers in sql_save(), so an enum column whose values include a word such as double (for example a plugin panel height of normal, double or triple) saves its value instead of logging an invalid value and storing an empty string

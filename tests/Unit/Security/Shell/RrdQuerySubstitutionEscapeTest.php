@@ -23,7 +23,7 @@ test('the resolved title value is escaped', function () use ($rrd) {
 });
 
 test('the resolved right-axis-label value is escaped', function () use ($rrd) {
-	expect($rrd)->toContain("--right-axis-label ' . cacti_escapeshellarg(\$value)");
+	expect($rrd)->toContain("--right-axis-label=' . cacti_escapeshellarg(\$value)");
 });
 
 test('the post-escape whole-command substitution is removed', function () use ($rrd) {

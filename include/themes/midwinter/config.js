@@ -42,10 +42,6 @@ const uiConfig = {
             type: 'tree',
             overrides: { title: 'Tree' }
         },
-        {   // New Cacti NavigationBox Tree Plugin
-            type: 'tree',
-            overrides: { title: 'Tree' , helper: 'another1' }
-        },
         {   // New Cacti NavigationBox Table Plugin
             type: 'table',
             overrides: {
@@ -71,7 +67,8 @@ const uiConfig = {
             title: window.cactiUser,
             helper: 'user',
             layout: { height: 'half' },
-            header: $('.loggedInAs').text(),
+            // text() returns the decoded name, so encode it again before the box writes it as markup
+            header: midwinter.navigationBox._escape($('.loggedInAs').text()),
             contentLoader: `${content}.user`
         },
         {
@@ -107,16 +104,6 @@ const uiConfig = {
             destination: "#compact_tab_menu",
             enabled: window.cactiGraphsAllowed || false,
             hotkey: 'ALT+SHIFT+3'
-
-        },
-        {
-            title: "Tree2",
-            helper: "another",
-            tooltip: "Tree View",
-            iconClass: "ti ti-login",
-            destination: "#compact_tab_menu",
-            enabled: window.cactiGraphsAllowed || false,
-            hotkey: 'ALT+SHIFT+8'
 
         },
         {

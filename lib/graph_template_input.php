@@ -121,7 +121,7 @@ function graph_template_input_relationships_are_valid(int $input_id, int $graph_
 		return false;
 	}
 
-	$graph_template_item_ids = array_values(array_unique(array_map('intval', $graph_template_item_ids)));
+	$graph_template_item_ids = array_values(array_unique(array_map(intval(...), $graph_template_item_ids)));
 
 	foreach ($graph_template_item_ids as $item_id) {
 		if ($item_id <= 0) {

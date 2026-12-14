@@ -12,8 +12,8 @@
  +-------------------------------------------------------------------------+
 */
 
-use phpseclib4\Crypt\Rijndael;
-use phpseclib4\Crypt\RSA;
+use phpseclib3\Crypt\Rijndael;
+use phpseclib3\Crypt\RSA;
 
 if (!defined('POLLER_VERBOSITY_LOW')) {
 	define('POLLER_VERBOSITY_LOW', 2);
@@ -111,8 +111,6 @@ function rrd_proxy_test_read_sequence(Socket $socket) : string|false {
  * bootstrap, so the test exercises production configuration behavior.
  *
  * @param array<string,mixed> $options Proxy settings for this test
- *
- * @return void
  */
 function rrd_proxy_test_set_options(array $options) : void {
 	global $config;
@@ -387,6 +385,21 @@ it('round trips encrypted packets using the official proxy cipher contract', fun
 	expect(rrdtool_proxy_decrypt($packet, (string) $private_key))->toBe('encrypted payload');
 });
 
+it('decrypts packets and loads keys made by phpseclib 4, so proxies and stored keys from either major keep working', function () {
+	global $encryption;
+
+	$fixture = json_decode((string) file_get_contents(__DIR__ . '/../fixtures/RrdProxy/phpseclib4-packet.json'), true, 512, JSON_THROW_ON_ERROR);
+
+	expect(rrdtool_proxy_decrypt($fixture['packet'], $fixture['private_key']))->toBe($fixture['plaintext'])
+		->and(RSA::loadPublicKey($fixture['public_key'])->getFingerprint())->toBe($fixture['fingerprint']);
+
+	// A packet built by the installed library under the phpseclib 4 public key decrypts with its private key.
+	$encryption = true;
+	$packet     = encrypt('reply payload', $fixture['public_key']);
+
+	expect(rrdtool_proxy_decrypt($packet, $fixture['private_key']))->toBe('reply payload');
+});
+
 it('accepts legacy oversized Rijndael keys by applying the phpseclib 2 truncation contract', function () {
 	$private_key = RSA::createKey(4096);
 	$public_key  = $private_key->getPublicKey();
@@ -422,6 +435,33 @@ it('rejects empty or non-string proxy command argument lists without throwing', 
 	expect(__rrd_proxy_execute([], false))->toBeFalse()
 		->and(__rrd_proxy_execute(['info', 42], false))->toBeFalse()
 		->and(__rrd_proxy_execute(['info', null], false))->toBeFalse();
+});
+
+it('drops local font file paths from graph options when RRD storage is on the proxy', function () {
+	$themefonts = [
+		'title'  => ['font' => '/usr/share/fonts/dejavu/DejaVuSans.ttf', 'size' => 10],
+		'legend' => ['font' => 'DejaVu Sans Mono', 'size' => 8],
+	];
+
+	rrd_proxy_test_set_options(['font_method' => 1, 'storage_location' => 1]);
+
+	expect(rrdtool_function_set_font('title', '', $themefonts))->toBe('--font TITLE:10:' . RRD_NL)
+		->and(rrdtool_function_set_font('legend', '', $themefonts))->toBe("--font LEGEND:8:'DejaVu Sans Mono'" . RRD_NL);
+
+	rrd_proxy_test_set_options(['storage_location' => 0]);
+
+	expect(rrdtool_function_set_font('title', '', $themefonts))->toBe("--font TITLE:10:'/usr/share/fonts/dejavu/DejaVuSans.ttf'" . RRD_NL);
+});
+
+it('keeps local font file paths for graphs rendered through the local storage override', function () {
+	global $config;
+
+	$themefonts = ['title' => ['font' => '/usr/share/fonts/dejavu/DejaVuSans.ttf', 'size' => 10]];
+
+	rrd_proxy_test_set_options(['font_method' => 1, 'storage_location' => 1]);
+	$config['local_storage'] = true;
+
+	expect(rrdtool_function_set_font('title', '', $themefonts))->toBe("--font TITLE:10:'/usr/share/fonts/dejavu/DejaVuSans.ttf'" . RRD_NL);
 });
 
 it('normalizes successful proxy output modes', function () {

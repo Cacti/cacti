@@ -4,3 +4,5 @@ extensions:
   - php
 exclude:
   - include/vendor
+cache-adapter:
+  - never

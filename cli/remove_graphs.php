@@ -97,8 +97,10 @@ if (cacti_sizeof($parms)) {
 				$regex = $value;
 
 				foreach ($value as $item) {
-					if (!validate_is_regex($item)) {
-						print "ERROR: Regex specified '$item', is not a valid Regex!" . PHP_EOL;
+					$valid = validate_is_regex($item);
+
+					if ($valid !== true) {
+						print "ERROR: Regex specified '$item', is not a valid Regex: $valid" . PHP_EOL;
 
 						exit(1);
 					}
@@ -143,10 +145,6 @@ if (cacti_sizeof($parms)) {
 				}
 
 				$host_ids = $value;
-
-				break;
-			case 'all':
-				$all = true;
 
 				break;
 			case 'list':
@@ -355,8 +353,6 @@ exit(0);
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -365,8 +361,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

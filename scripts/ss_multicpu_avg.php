@@ -1,11 +1,14 @@
 <?php
 
-include_once(__DIR__ . '/../include/cli_check.php');
+if (!isset($called_by_script_server)) {
+	include_once(__DIR__ . '/../include/cli_check.php');
+}
+
 include_once(__DIR__ . '/../lib/snmp.php');
 
 if (!isset($called_by_script_server)) {
 	array_shift($_SERVER['argv']);
-	print call_user_func_array('ss_multicpu_avg', $_SERVER['argv']);
+	print call_user_func_array(ss_multicpu_avg(...), $_SERVER['argv']);
 }
 
 function ss_multicpu_avg(int $device_id) : string {
@@ -15,7 +18,7 @@ function ss_multicpu_avg(int $device_id) : string {
 		[$device_id]);
 
 	if (!cacti_sizeof($host)) {
-		return "load:0\n";
+		return "load:U\n";
 	}
 
 	$snmp_retries = read_config_option('snmp_retries');
@@ -38,17 +41,28 @@ function ss_multicpu_avg(int $device_id) : string {
 		$snmp_retries
 	);
 
-	$load = 0;
+	return 'load:' . ss_multicpu_avg_load(is_array($array) ? $array : []) . "\n";
+}
 
-	if (cacti_sizeof($array)) {
-		foreach ($array as $key=>$value) {
-			$load += $value['value'];
+/**
+ * ss_multicpu_avg_load - average the hrProcessorLoad rows
+ *
+ * Devices can return non-numeric rows, which are left out of the average.
+ *
+ * @param array $rows The walk result
+ *
+ * @return mixed The average load, or U when no row is numeric
+ */
+function ss_multicpu_avg_load(array $rows) : mixed {
+	$load  = 0;
+	$valid = 0;
+
+	foreach ($rows as $row) {
+		if (isset($row['value']) && is_numeric($row['value'])) {
+			$load += $row['value'];
+			$valid++;
 		}
-	} else {
-		return "load:0\n";
 	}
 
-	$load = $load / cacti_count($array);
-
-	return "load:$load\n";
+	return $valid ? $load / $valid : 'U';
 }

@@ -131,7 +131,7 @@ Minimum supported dependencies by branch:
 
 Notes:
 
-- RRDtool 1.9+ is recommended for newer dynamic graph features in 1.3.x.
+- RRDtool 1.10+ is recommended but not required; 1.8 remains the minimum for 1.3.x. RRDtool 1.10 includes the newer dynamic graph features that arrived in 1.9, and older releases draw the legend box of a TICK graph item over the start of its text. Cacti indents TICK legends for those releases when the RRDtool version in its settings is older than 1.10, so keep that setting matched to the installed binary.
 - A web server with PHP support is required.
 - PHP should be available as CLI or CGI for scheduled polling and maintenance scripts.
 - `php-snmp` is now fully supported. When both `php-snmp` and the Net-SNMP binaries are available, `php-snmp` is used by default; to force the Net-SNMP binaries, set `$php_snmp_support = false;` in `include/config.php`.
@@ -278,7 +278,7 @@ Run the disposable browser and SQL/RRD profile with Docker and mise installed:
 bash tests/performance/profile.sh
 ```
 
-The runner selects Node 22 and Python 3.12 through mise and seeds 500 disabled
+The runner selects Node 26 and Python 3.12 through mise and seeds 500 disabled
 devices and 50 deterministic RRD graphs. It profiles all shipped themes, AJAX
 navigation, realtime responses, and graph rendering with Boost enabled and
 disabled. Containers are removed after the run; the printed results directory
@@ -549,6 +549,11 @@ Thanks go to these wonderful people ([emoji key](https://allcontributors.org/doc
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/alcatron"><img src="https://avatars.githubusercontent.com/u/27321443?v=4" width="100px;" alt="alcatron"/><br /><sub><b>alcatron</b></sub></a><br /><span title="Code">💻</span><span title="Translation">🌍</span><span title="Tests">⚠️</span><span title="Reviewed Pull Requests">👀</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/mael-chouteau"><img src="https://avatars.githubusercontent.com/u/101983244?v=4" width="100px;" alt="mael-chouteau"/><br /><sub><b>mael-chouteau</b></sub></a><br /><span title="Code">💻</span></td>
         <td align="center" valign="top" width="14.28%"><a href="https://github.com/mixneko"><img src="https://avatars.githubusercontent.com/u/12106753?v=4" width="100px;" alt="mixneko"/><br /><sub><b>mixneko</b></sub></a><br /><span title="Code">💻</span></td>
+        <td align="center" valign="top" width="14.28%"><a href="https://github.com/andretorresdg"><img src="https://avatars.githubusercontent.com/u/43342188?v=4" width="100px;" alt="andretorresdg"/><br /><sub><b>andretorresdg</b></sub></a><br /><span title="Code">💻</span></td>
+      </tr>
+      <tr>
+        <td align="center" valign="top" width="14.28%"><a href="https://github.com/TomasVotruba"><img src="https://avatars.githubusercontent.com/u/924196?v=4" width="100px;" alt="TomasVotruba"/><br /><sub><b>TomasVotruba</b></sub></a><br /><span title="Code">💻</span><span title="Reviewed Pull Requests">👀</span></td>
+        <td align="center" valign="top" width="14.28%"><a href="https://github.com/arsalankhan786777"><img src="https://avatars.githubusercontent.com/u/56648169?v=4" width="100px;" alt="arsalankhan786777"/><br /><sub><b>arsalankhan786777</b></sub></a><br /><span title="Code">💻</span></td>
       </tr>
   </tbody>
 </table>

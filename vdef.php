@@ -211,6 +211,8 @@ function vdef_form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -283,7 +285,8 @@ function vdef_form_actions() : void {
 							'method'  => 'textbox',
 							'title'   => __('Title Format'),
 							'default' => '<vdef_title>',
-							'width'   => 25
+							'width'   => 255,
+							'size'    => 30
 						]
 					]
 				]
@@ -346,15 +349,15 @@ function vdef_item_remove_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				vdef_id: <?php print grv('vdef_id'); ?>,
-				id: <?php print grv('id'); ?>
+				vdef_id: <?php print gfrv('vdef_id'); ?>,
+				id: <?php print gfrv('id'); ?>
 			}
 		});
 	});
 
 	function removeVdefItemFinalize(data) {
 		$('#cdialog').dialog('close');
-		loadUrl({url:'vdef.php?action=edit&id=<?php print grv('id'); ?>'})
+		loadUrl({url:'vdef.php?action=edit&id=<?php print gfrv('id'); ?>'})
 	}
 	</script>
 	<?php
@@ -435,7 +438,7 @@ function vdef_item_edit() : void {
 			'method'        => 'drop_array',
 			'friendly_name' => __('VDEF Item Value'),
 			'description'   => __('Enter a value for this VDEF item.'),
-			'value'         => (isset($vdef['value']) ? $vdef['value'] : '')
+			'value'         => ($vdef['value'] ?? '')
 		],
 		'id' => [
 			'method'        => 'hidden',
@@ -583,7 +586,7 @@ function vdef_edit() : void {
 
 	html_end_box(true, true);
 
-	form_hidden_box('id', (isset($vdef['id']) ? $vdef['id'] : '0'), '');
+	form_hidden_box('id', ($vdef['id'] ?? '0'), '');
 	form_hidden_box('save_component_vdef', '1', '');
 
 	if (cacti_sizeof($vdef) && !ierv('id')) {
@@ -662,7 +665,7 @@ function vdef_edit() : void {
 		$('#vdef_item').find('tr:first').addClass('nodrag').addClass('nodrop');
 		$('#vdef_item').unbind().tableDnD({
 			onDrop: function(table, row) {
-				loadUrl({url:'vdef.php?action=ajax_dnd&id=<?php isrv('id') ? print grv('id') : print 0; ?>&'+$.tableDnD.serialize()})
+				loadUrl({url:'vdef.php?action=ajax_dnd&id=<?php print gfrv('id'); ?>&'+$.tableDnD.serialize()})
 			}
 		});
 		<?php } ?>
@@ -690,7 +693,7 @@ function vdef_edit() : void {
 					});
 
 					$('#cdialog').dialog({
-						title: '<?php print __esc('Delete VDEF Item'); ?>',
+						title: <?php print json_encode(__('Delete VDEF Item')); ?>,
 						close: function () { $('.delete').blur(); $('.selectable').removeClass('selected'); },
 						minHeight: 80,
 						minWidth: 500

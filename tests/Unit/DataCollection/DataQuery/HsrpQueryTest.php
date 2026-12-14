@@ -54,8 +54,36 @@ test('the Cisco Router package ships the corrected HSRP query with valid signatu
 	expect($found)->toBeTrue();
 });
 
-
 test('the release package uses an official Cacti signing key', function () {
 	$xml = simplexml_load_string(gzdecode(file_get_contents(dirname(__DIR__, 4) . '/install/templates/Cisco_Router.xml.gz')));
 	expect(is_cacti_public_key(base64_decode((string) $xml->publickey, true)))->toBeTrue('Maintainer signing is required before release');
+});
+
+test('the HSRP title update preserves the installed graph identity and separates groups', function () {
+	$root   = dirname(__DIR__, 4);
+	$source = simplexml_load_file($root . '/install/templates/Cisco_HSRP.xml');
+	$graphs = $source->children();
+
+	expect(count($graphs))->toBe(1)
+		->and(substr($graphs[0]->getName(), -32))->toBe('a2d2739703316d8ea8f327d7dadba784')
+		->and((string) $graphs[0]->name)->toBe('Cisco - HSRP State')
+		->and((string) $graphs[0]->graph->title)->toBe('|host_description| - HSRP State - |query_hsrpIndex|');
+});
+
+test('HSRP graph titles distinguish interface and group indexes', function () {
+	$root = dirname(__DIR__, 4);
+	$package = simplexml_load_string(gzdecode(file_get_contents($root . '/install/templates/Cisco_Router.xml.gz')));
+	$titles = [];
+	foreach ($package->files->file as $file) {
+		if ((string)$file->name !== 'Cisco_Router.xml') {
+			continue;
+		}
+		$templates = simplexml_load_string(base64_decode((string)$file->data, true));
+		foreach ($templates->children() as $hash => $template) {
+			if (str_starts_with($hash, 'hash_00') && (string)$template->name === 'Cisco - HSRP State') {
+				$titles[] = (string)$template->graph->title;
+			}
+		}
+	}
+	expect($titles)->toBe(['|host_description| - HSRP State - |query_hsrpIndex|']);
 });

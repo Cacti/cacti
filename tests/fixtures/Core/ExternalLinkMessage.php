@@ -33,11 +33,11 @@ function gfrv(string $name) : int {
 }
 
 function db_fetch_row_prepared(string $query, array $params) : array {
-	if ($params !== [8]) {
-		throw new RuntimeException('Wrong link ID');
+	if ($params !== [8] || !str_contains($query, "enabled = 'on'")) {
+		throw new RuntimeException('Wrong link query or ID');
 	}
 
-	return ['id' => 8, 'title' => 'North & South', 'style' => 'TAB', 'refresh' => 0, 'contentfile' => $GLOBALS['url']];
+	return ['id' => 8, 'title' => 'North & South', 'style' => 'TAB', 'enabled' => 'on', 'refresh' => 0, 'contentfile' => $GLOBALS['url']];
 }
 
 function is_realm_allowed(int $realm) : bool {
@@ -58,6 +58,7 @@ $original        = getcwd();
 $work            = sys_get_temp_dir() . '/cacti-link-message-' . bin2hex(random_bytes(8));
 mkdir($work . '/include', 0700, true);
 file_put_contents($work . '/include/global.php', "<?php\n");
+file_put_contents($work . '/include/auth.php', "<?php\n");
 
 try {
 	chdir($work);
@@ -83,6 +84,7 @@ try {
 } finally {
 	chdir($original);
 	unlink($work . '/include/global.php');
+	unlink($work . '/include/auth.php');
 	rmdir($work . '/include');
 	rmdir($work);
 }

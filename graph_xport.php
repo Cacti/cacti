@@ -35,8 +35,10 @@ gfrv('graph_start');
 gfrv('graph_end');
 gfrv('graph_height');
 gfrv('graph_width');
-gfrv('local_graph_id');
-gfrv('rra_id');
+// A missing id or archive is cached as an empty string, which the typed graph functions
+// reject with a TypeError. The filter's return value is always an int.
+srv('local_graph_id', gfrv('local_graph_id'));
+srv('rra_id', gfrv('rra_id'));
 gfrv('stdout');
 // ====================================================
 
@@ -73,7 +75,7 @@ if (!ierv('graph_nolegend')) {
 }
 
 // print RRDtool graph source?
-if (!ierv('show_source')) {
+if (!ierv('show_source') && is_realm_allowed(27)) {
 	$graph_data_array['print_source'] = grv('show_source');
 }
 
@@ -186,7 +188,7 @@ if (isset($xport_array['meta']['start'])) {
 			$j = 0;
 
 			foreach ($xport_array['data'] as $row) {
-				$data = cacti_csv_cell(date('Y-m-d H:i:s', (isset($row['timestamp']) ? $row['timestamp'] : $xport_array['meta']['start'] + $j * $xport_array['meta']['step'])));
+				$data = cacti_csv_cell(date('Y-m-d H:i:s', ($row['timestamp'] ?? $xport_array['meta']['start'] + $j * $xport_array['meta']['step'])));
 
 				for ($i = 1; $i <= $xport_array['meta']['columns']; $i++) {
 					$data .= ',' . cacti_csv_cell($row['col' . $i]);
@@ -326,7 +328,7 @@ if (isset($xport_array['meta']['start'])) {
 			$j = 0;
 
 			foreach ($xport_array['data'] as $row) {
-				print "<tr><td class='left'>" . date('Y-m-d H:i:s', (isset($row['timestamp']) ? $row['timestamp'] : $xport_array['meta']['start'] + $j * $xport_array['meta']['step'])) . '</td>';
+				print "<tr><td class='left'>" . date('Y-m-d H:i:s', ($row['timestamp'] ?? $xport_array['meta']['start'] + $j * $xport_array['meta']['step'])) . '</td>';
 
 				for ($i = 1; $i <= $xport_array['meta']['columns']; $i++) {
 					$row_data = floatval($row['col' . $i]);

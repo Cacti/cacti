@@ -87,7 +87,7 @@ function csp_report_sanitize_field($v): string {
 function csp_report_validate_payload(array $headers, $body, $maxBytes) {
 	$ct = isset($headers['CONTENT_TYPE']) ? strtolower(trim($headers['CONTENT_TYPE'])) : '';
 
-	if (strpos($ct, 'application/csp-report') !== 0 && strpos($ct, 'application/json') !== 0) {
+	if (!str_starts_with($ct, 'application/csp-report') && !str_starts_with($ct, 'application/json')) {
 		return ['ok' => false, 'reason' => 'Unsupported Content-Type', 'summary' => ''];
 	}
 
@@ -119,15 +119,15 @@ function csp_report_validate_payload(array $headers, $body, $maxBytes) {
 	if (isset($decoded['csp-report']) && is_array($decoded['csp-report'])) {
 		$report = $decoded['csp-report'];
 		// Sanitize before interpolation: a crafted report can embed CR/LF to forge log lines.
-		$directive  = csp_report_sanitize_field(isset($report['violated-directive']) ? $report['violated-directive'] : '(unknown)');
-		$blockedUri = csp_report_sanitize_field(isset($report['blocked-uri']) ? $report['blocked-uri'] : '(unknown)');
-		$docUri     = csp_report_sanitize_field(isset($report['document-uri']) ? $report['document-uri'] : '(unknown)');
+		$directive  = csp_report_sanitize_field($report['violated-directive'] ?? '(unknown)');
+		$blockedUri = csp_report_sanitize_field($report['blocked-uri'] ?? '(unknown)');
+		$docUri     = csp_report_sanitize_field($report['document-uri'] ?? '(unknown)');
 	} elseif (isset($decoded['body']) && is_array($decoded['body'])) {
 		$report = $decoded['body'];
 		// report-to uses camelCase keys; same log-injection risk applies.
-		$directive  = csp_report_sanitize_field(isset($report['effectiveDirective']) ? $report['effectiveDirective'] : '(unknown)');
-		$blockedUri = csp_report_sanitize_field(isset($report['blockedURL']) ? $report['blockedURL'] : '(unknown)');
-		$docUri     = csp_report_sanitize_field(isset($report['documentURL']) ? $report['documentURL'] : '(unknown)');
+		$directive  = csp_report_sanitize_field($report['effectiveDirective'] ?? '(unknown)');
+		$blockedUri = csp_report_sanitize_field($report['blockedURL'] ?? '(unknown)');
+		$docUri     = csp_report_sanitize_field($report['documentURL'] ?? '(unknown)');
 	} else {
 		return ['ok' => false, 'reason' => 'Missing csp-report or body field', 'summary' => ''];
 	}
@@ -161,12 +161,13 @@ if (isset($_SERVER['CONTENT_TYPE'])) {
 
 /* Hard-cap the read at the stream level so a large body from this unauthenticated
  * endpoint is never buffered whole. stream_get_contents() with a maxlength stops
- * reading after 16 KB regardless of SAPI quirks around php://input. */
+ * reading one byte past the 16 KB limit regardless of SAPI quirks around
+ * php://input. The extra byte lets the size check below see an oversized body. */
 $rawBody     = '';
 $inputStream = fopen('php://input', 'rb');
 
 if ($inputStream !== false) {
-	$rawBody = (string) stream_get_contents($inputStream, 16384);
+	$rawBody = (string) stream_get_contents($inputStream, 16385);
 	fclose($inputStream);
 }
 

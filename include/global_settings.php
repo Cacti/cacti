@@ -76,6 +76,7 @@ $tabs = [
 	'logging'        => __('Logging'),
 	'snmp'           => __('Device Defaults'),
 	'poller'         => __('Poller'),
+	'queue'          => __('Queue'),
 	'scheduler'      => __('Scheduler'),
 	'data'           => __('Data/Statistics'),
 	'visual'         => __('Visual'),
@@ -200,7 +201,7 @@ $settings['path'] = [
 		'default'       => '',
 		'max_length'    => '255',
 		'constraints'   => [
-			fn () => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
+			fn (): Assert\Length => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
 		],
 	],
 	'path_snmpget' => [
@@ -211,7 +212,7 @@ $settings['path'] = [
 		'default'       => '',
 		'max_length'    => '255',
 		'constraints'   => [
-			fn () => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
+			fn (): Assert\Length => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
 		],
 	],
 	'path_snmpbulkwalk' => [
@@ -244,8 +245,8 @@ $settings['path'] = [
 		'default'       => '',
 		'max_length'    => '255',
 		'constraints'   => [
-			fn () => new Assert\NotBlank(message: __('must not be empty.')),
-			fn () => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
+			fn (): Assert\NotBlank => new Assert\NotBlank(message: __('must not be empty.')),
+			fn (): Assert\Length => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
 		],
 	],
 	'path_php_binary' => [
@@ -256,8 +257,8 @@ $settings['path'] = [
 		'default'       => '',
 		'max_length'    => '255',
 		'constraints'   => [
-			fn () => new Assert\NotBlank(message: __('must not be empty.')),
-			fn () => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
+			fn (): Assert\NotBlank => new Assert\NotBlank(message: __('must not be empty.')),
+			fn (): Assert\Length => new Assert\Length(min: 1, max: 255, minMessage: __('must not be empty.'), maxMessage: __('must be 255 characters or fewer.')),
 		],
 	],
 	'path_composer' => [
@@ -568,7 +569,7 @@ $settings['general'] = [
 		'friendly_name' => __('RRDtool Version'),
 		'description'   => __('The version of RRDtool that you have installed.'),
 		'method'        => 'drop_array',
-		'default'       => '1.4.0',
+		'default'       => '1.5.0',
 		'array'         => $rrdtool_versions,
 	],
 	'enable_rrdtool_gradient_support' => [
@@ -579,7 +580,7 @@ $settings['general'] = [
 	],
 	'graph_auth_method' => [
 		'friendly_name' => __('Graph Permission Method'),
-		'description'   => __('There are four methods for determining a User\'s Graph Permissions.  The first is \'Permissive\'.  Under the \'Permissive\' setting, a User only needs access to either the Graph, Device or Graph Template to gain access to the Graphs that apply to them.  Under \'Restrictive\', the User must have access to the Graph, the Device, and the Graph Template to gain access to the Graph.  These first two methods have scalability problems for very large installs.  So, two additional options are available.  They are \'Device Based\', which means if you have access to the Device, you get access to it\'s Graphs.  And lastly \'Graph Template Based\', which means if you have access to the \'Graph Template\' you get access to all Device Graphs of that Template.'),
+		'description'   => __('There are four methods for determining a User\'s Graph Permissions.  The first is \'Permissive\'.  Under the \'Permissive\' setting, a User only needs access to either the Graph, Device or Graph Template to gain access to the Graphs that apply to them.  Under \'Restrictive\', the User must have access to the Graph itself, or to both the Device and the Graph Template, to gain access to the Graph.  These first two methods have scalability problems for very large installs.  So, two additional options are available.  They are \'Device Based\', which means if you have access to the Device, you get access to it\'s Graphs.  And lastly \'Graph Template Based\', which means if you have access to the \'Graph Template\' you get access to all Device Graphs of that Template.'),
 		'method'        => 'drop_array',
 		'default'       => '1',
 		'array'         => [
@@ -607,7 +608,7 @@ $settings['general'] = [
 	],
 	'local_documentation' => [
 		'friendly_name' => __('Local Page Help Only'),
-		'description'   => __('By default Cacti page help is located at docs.cacti.net.  However, if your system does not have access to the Internet, you may download the documentation locally in HTML format and host it in the \'docs\' location of you Cacti server.  If you choose only to leverage the local location for page help documentation, check this checkbox.'),
+		'description'   => __('By default Cacti page help is located at www.cacti.net/docs.  However, if your system does not have access to the Internet, you may download the documentation locally in HTML format and host it in the \'docs\' location of you Cacti server.  If you choose only to leverage the local location for page help documentation, check this checkbox.'),
 		'default'       => '',
 		'method'        => 'checkbox',
 	],
@@ -674,6 +675,12 @@ $settings['general'] = [
 	'github_allow_unsafe' => [
 		'friendly_name' => __('Enable Unsafe Plugin Installs'),
 		'description'   => __('If you would like to allow the installation of Cacti Plugins from their \'develop\' branch, check this checkbox.'),
+		'method'        => 'checkbox',
+		'default'       => '',
+	],
+	'github_allow_http' => [
+		'friendly_name' => __('Allow HTTP Plugin Repository'),
+		'description'   => __('The Base API Repository URL must use HTTPS. Check this only for a lab mirror that cannot offer HTTPS; plugin archives are then fetched without transport encryption, and the Personal Access Token is not sent to it.'),
 		'method'        => 'checkbox',
 		'default'       => '',
 	],
@@ -839,6 +846,18 @@ $settings['general'] = [
 		'friendly_name' => __('Force Serial Automation Scans'),
 		'description'   => __('When enabled, Cacti Automation will scan one network at a time not in Parallel.  This setting can be useful when your Cacti Web Servers have limited cores for performing Automation checks.'),
 		'default'       => '',
+	],
+	'automation_max_network_ips' => [
+		'friendly_name' => __('Maximum Addresses per Network'),
+		'description'   => __('The largest number of IP Addresses a single Automation Network may scan, summed over all of its Subnet Ranges.  Every address is held in a MEMORY table while the Network is scanned, so raising this value may also require raising the MySQL/MariaDB max_heap_table_size.'),
+		'method'        => 'textbox',
+		'default'       => '65536',
+		'max_length'    => '10',
+		'size'          => '10',
+		'constraints'   => [
+			fn (): Assert\Regex => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer.')),
+			fn (): Assert\Range => new Assert\Range(min: 1, max: 16777216, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
+		],
 	],
 	'automation_graphs_enabled' => [
 		'method'        => 'checkbox',
@@ -1078,8 +1097,8 @@ $settings['snmp'] = [
 		'max_length'    => '10',
 		'size'          => '5',
 		'constraints'   => [
-			fn () => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer (milliseconds).')),
-			fn () => new Assert\Range(min: 1, max: 600000, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
+			fn (): Assert\Regex => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer (milliseconds).')),
+			fn (): Assert\Range => new Assert\Range(min: 1, max: 600000, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
 		],
 	],
 	'snmp_retries' => [
@@ -1090,8 +1109,8 @@ $settings['snmp'] = [
 		'max_length'    => '10',
 		'size'          => '5',
 		'constraints'   => [
-			fn () => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a non-negative integer.')),
-			fn () => new Assert\Range(min: 0, max: 100, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
+			fn (): Assert\Regex => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a non-negative integer.')),
+			fn (): Assert\Range => new Assert\Range(min: 0, max: 100, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
 		],
 	],
 	'snmp_behavior_header' => [
@@ -1208,6 +1227,12 @@ $settings['snmp'] = [
 		'default'       => '1',
 		'max_length'    => '10',
 		'size'          => '5'
+	],
+	'ping_rtt_exclude_lost' => [
+		'friendly_name' => __('Exclude Lost Probes from Advanced Ping Times'),
+		'description'   => __('If checked, a probe that times out or fails in the Advanced Ping script only counts toward packet loss, and the minimum, average, maximum and deviation describe answered probes alone.  If unchecked, a failed probe also adds its elapsed time to those values, which is the historic behavior.'),
+		'method'        => 'checkbox',
+		'default'       => ''
 	],
 	'updown_header' => [
 		'friendly_name' => __('Up/Down Settings'),
@@ -1505,9 +1530,9 @@ $settings['visual'] = [
 		'max_length'    => 255,
 		'size'          => 40,
 		'constraints'   => [
-			fn () => new Assert\NotBlank(message: __('must not be empty.')),
-			fn () => new Assert\Regex(pattern: '#^([A-Za-z]:\\\\|/)#', message: __('must be an absolute path.')),
-			fn () => new Assert\Length(max: 255, maxMessage: __('must be 255 characters or fewer.')),
+			fn (): Assert\NotBlank => new Assert\NotBlank(message: __('must not be empty.')),
+			fn (): Assert\Regex => new Assert\Regex(pattern: '#^([A-Za-z]:\\\\|/)#', message: __('must be an absolute path.')),
+			fn (): Assert\Length => new Assert\Length(max: 255, maxMessage: __('must be 255 characters or fewer.')),
 		],
 	],
 	'rrdtool_header' => [
@@ -1646,10 +1671,10 @@ $settings['poller'] = [
 		// Both string and int forms are accepted because $_POST values arrive
 		// as strings while the canonical keys are int.
 		'constraints'   => [
-			fn () => new Assert\Choice(
+			fn (): Assert\Choice => new Assert\Choice(
 				choices: array_merge(
 					array_keys($GLOBALS['poller_intervals']),
-					array_map('strval', array_keys($GLOBALS['poller_intervals']))
+					array_map(strval(...), array_keys($GLOBALS['poller_intervals']))
 				),
 				message: __('is not a valid choice.')
 			),
@@ -1663,10 +1688,10 @@ $settings['poller'] = [
 		'array'         => $cron_intervals,
 		// Choices derive from $cron_intervals (keys are interval seconds).
 		'constraints'   => [
-			fn () => new Assert\Choice(
+			fn (): Assert\Choice => new Assert\Choice(
 				choices: array_merge(
 					array_keys($GLOBALS['cron_intervals']),
-					array_map('strval', array_keys($GLOBALS['cron_intervals']))
+					array_map(strval(...), array_keys($GLOBALS['cron_intervals']))
 				),
 				message: __('is not a valid choice.')
 			),
@@ -1760,13 +1785,6 @@ $settings['poller'] = [
 		'max_length'    => '10',
 		'size'          => '5'
 	],
-	'poller_output_debounce' => [
-		'friendly_name' => __('Poller Output Not Empty Debouncing'),
-		'description'   => __('If you are having issues with some data sources, your Email could be flooded with \'Poller Output Not Empty\' warnings.  If this is happening, you can debounce the setting based upon this interval.'),
-		'method'        => 'drop_array',
-		'default'       => 3600,
-		'array'         => $poller_sync_intervals,
-	],
 	'reindex_header' => [
 		'friendly_name' => __('Periodic All Device Re-Index'),
 		'collapsible'   => 'true',
@@ -1836,6 +1854,95 @@ $settings['poller'] = [
 			'90' => __('%d Percent', '90')
 		],
 	],
+];
+
+$settings['queue'] = [
+	'queue_header' => [
+		'friendly_name' => __('Asynchronous Queue'),
+		'method'        => 'spacer',
+		'collapsible'   => 'true'
+	],
+	'queue_default_transport' => [
+		'friendly_name' => __('Default Queue Transport'),
+		'description'   => __('The registered transport used when a queue has no explicit route.'),
+		'method'        => 'textbox',
+		'default'       => 'database',
+		'max_length'    => '64',
+		'size'          => '30'
+	],
+	'queue_transport_routes' => [
+		'friendly_name' => __('Queue Transport Routes'),
+		'description'   => __('A JSON object mapping queue names to registered transport names.'),
+		'method'        => 'textarea',
+		'default'       => '{}',
+		'textarea_rows' => '5',
+		'textarea_cols' => '60'
+	],
+	'queue_lease_seconds' => [
+		'friendly_name' => __('Queue Visibility Lease'),
+		'description'   => __('The default number of seconds a database message remains reserved.'),
+		'method'        => 'drop_array',
+		'default'       => '3600',
+		'array'         => [
+			30    => __('%d Seconds', 30),
+			60    => __('%d Minute', 1),
+			300   => __('%d Minutes', 5),
+			900   => __('%d Minutes', 15),
+			1800  => __('%d Minutes', 30),
+			3600  => __('%d Hour', 1),
+			7200  => __('%d Hours', 2),
+			21600 => __('%d Hours', 6),
+			43200 => __('%d Hours', 12),
+			86400 => __('%d Day', 1)
+		]
+	],
+	'queue_max_payload_bytes' => [
+		'friendly_name' => __('Maximum Message Size'),
+		'description'   => __('The largest encoded message body that producers may queue and workers will decode.'),
+		'method'        => 'drop_array',
+		'default'       => '262144',
+		'array'         => [
+			65536    => __('%d KBytes', 64),
+			262144   => __('%d KBytes', 256),
+			1048576  => __('%d MBytes', 1),
+			4194304  => __('%d MBytes', 4),
+			16777216 => __('%d MBytes', 16),
+			67108864 => __('%d MBytes', 64)
+		]
+	],
+	'queue_completed_retention_days' => [
+		'friendly_name' => __('Completed Message Retention'),
+		'description'   => __('The number of days completed database messages are retained.'),
+		'method'        => 'drop_array',
+		'default'       => '7',
+		'array'         => [
+			1   => __('%d Day', 1),
+			7   => __('%d Days', 7),
+			14  => __('%d Days', 14),
+			30  => __('%d Days', 30),
+			60  => __('%d Days', 60),
+			90  => __('%d Days', 90),
+			180 => __('%d Days', 180),
+			365 => __('%d Days', 365)
+		]
+	],
+	'queue_dead_retention_days' => [
+		'friendly_name' => __('Dead Message Retention'),
+		'description'   => __('The number of days dead-letter database messages are retained.'),
+		'method'        => 'drop_array',
+		'default'       => '90',
+		'array'         => [
+			1   => __('%d Day', 1),
+			7   => __('%d Days', 7),
+			14  => __('%d Days', 14),
+			30  => __('%d Days', 30),
+			60  => __('%d Days', 60),
+			90  => __('%d Days', 90),
+			180 => __('%d Days', 180),
+			365 => __('%d Days', 365),
+			730 => __('%d Days', 730)
+		]
+	]
 ];
 
 $settings['scheduler'] = [
@@ -2003,6 +2110,20 @@ $settings['authentication'] = [
 		'default'       => 'on',
 		'method'        => 'checkbox'
 	],
+	'user_log_retention' => [
+		'friendly_name' => __('User Log Retention'),
+		'description'   => __('How long to keep sign-in attempts in the User Log.  Older entries are removed once a day.'),
+		'method'        => 'drop_array',
+		'default'       => '365',
+		'array'         => [
+			'0'   => __('Keep All Entries'),
+			'30'  => __('%d Days', 30),
+			'90'  => __('%d Days', 90),
+			'180' => __('%d Days', 180),
+			'365' => __('%d Year', 1),
+			'730' => __('%d Years', 2),
+		]
+	],
 	'maintenance_header' => [
 		'friendly_name' => __('Maintenance Settings'),
 		'method'        => 'spacer',
@@ -2089,6 +2210,64 @@ $settings['authentication'] = [
 			'1440' => __('1 Day'),
 		],
 	],
+	'auth_throttle_header' => [
+		'friendly_name' => __('Sign-in Throttling'),
+		'method'        => 'spacer',
+		'collapsible'   => 'true'
+	],
+	'auth_throttle_address_limit' => [
+		'friendly_name' => __('Attempts per Client Address'),
+		'description'   => __('The most sign-in, second factor and password reset attempts accepted from one client address, or one IPv6 /64 network, within the Throttling Interval. Each kind of attempt is counted separately. Further attempts receive the usual failure response without any credential check. Raise this when many users reach Cacti through one proxy or NAT address.'),
+		'method'        => 'drop_array',
+		'default'       => '200',
+		'array'         => [
+			'0'    => __('Disabled'),
+			'50'   => '50',
+			'100'  => '100',
+			'200'  => '200',
+			'500'  => '500',
+			'1000' => '1000',
+		],
+	],
+	'auth_throttle_account_limit' => [
+		'friendly_name' => __('Attempts per Account and Client Address'),
+		'description'   => __('The most attempts for one account name from one client address within the Throttling Interval. A successful sign-in clears this count. This works alongside Lock Accounts, which counts failures for an account from every address.'),
+		'method'        => 'drop_array',
+		'default'       => '10',
+		'array'         => [
+			'0'  => __('Disabled'),
+			'5'  => '5',
+			'10' => '10',
+			'20' => '20',
+			'50' => '50',
+		],
+	],
+	'auth_throttle_2fa_limit' => [
+		'friendly_name' => __('Second Factor Attempts per Account'),
+		'description'   => __('The most second factor codes accepted for one account from all client addresses together within the Throttling Interval. Only a session that has already passed the password step can enter a code, so nobody else can use this count to lock the account out.'),
+		'method'        => 'drop_array',
+		'default'       => '20',
+		'array'         => [
+			'0'   => __('Disabled'),
+			'10'  => '10',
+			'20'  => '20',
+			'50'  => '50',
+			'100' => '100',
+		],
+	],
+	'auth_throttle_interval' => [
+		'friendly_name' => __('Throttling Interval'),
+		'description'   => __('The period over which attempts are counted. Attempts older than this stop counting gradually over the following period.'),
+		'method'        => 'drop_array',
+		'default'       => '600',
+		'array'         => [
+			'300'  => __('%d Minutes', 5),
+			'600'  => __('%d Minutes', 10),
+			'900'  => __('%d Minutes', 15),
+			'1800' => __('%d Minutes', 30),
+			'3600' => __('1 Hour'),
+		],
+	],
 	'secpass_pwned_header' => [
 		'friendly_name' => __('Pwned Checks (Online)'),
 		'method'        => 'spacer',
@@ -2156,6 +2335,22 @@ $settings['authentication'] = [
 		'default'          => '',
 		'install_optional' => true
 	],
+	'basic_auth_logout' => [
+		'friendly_name' => __('Enable Basic Authentication Logout'),
+		'description'   => __('When using basic authentication, show the Logout option in the user menu.  On Logout, the Cacti session is destroyed and the browser is redirected to the Single Logout (SLO) URL below.'),
+		'method'        => 'checkbox',
+		'default'       => ''
+	],
+	'basic_auth_logout_url' => [
+		'friendly_name' => __('Single Logout (SLO) URL'),
+		'description'   => __('The absolute http or https URL of your identity provider\'s Single Logout (SLO) endpoint.  To show the Cacti logout message afterwards, configure the identity provider to return the browser to the Cacti page logout.php?action=slo.'),
+		'method'        => 'textbox',
+		'max_length'    => 2048,
+		'size'          => 80,
+		'default'       => '',
+		'filter'        => FILTER_CALLBACK,
+		'options'       => ['options' => 'auth_basic_logout_url_validate']
+	],
 	'secpass_header' => [
 		'friendly_name' => __('Local Account Complexity Requirements'),
 		'method'        => 'spacer',
@@ -2195,18 +2390,27 @@ $settings['authentication'] = [
 	],
 	'secpass_expireaccount' => [
 		'friendly_name' => __('Expire Inactive Accounts'),
-		'description'   => __('This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy.'),
-		'method'        => 'drop_array',
+		'description'   => __('The number of days a local account may go without signing in before it is disabled, or 0 to never disable inactive accounts.  The Primary Admin, the Guest User, every user template account and the last enabled account with User Management rights are excluded from this policy.  An account that has never signed in starts its period at the next maintenance run.'),
+		'method'        => 'textbox',
 		'default'       => '0',
-		'array'         => [
-			'0'   => __('Disabled'),
-			'30'  => __('%d Days', 30),
-			'60'  => __('%d Days', 60),
-			'90'  => __('%d Days', 90),
-			'120' => __('%d Days', 120),
-			'365' => __('%d Year', 1),
-			'730' => __('%d Years', 2)
-		]
+		'max_length'    => '4',
+		'size'          => '5',
+		'constraints'   => [
+			fn (): Assert\Regex => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a non-negative integer.')),
+			fn (): Assert\Range => new Assert\Range(min: 0, max: 3650, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
+		],
+	],
+	'secpass_expirewarn' => [
+		'friendly_name' => __('Warn Before Expiring Inactive Accounts'),
+		'description'   => __('When a user signs in to an account that was within this number of days of being disabled for inactivity, warn them that unused accounts are disabled.  Use 0 to never warn.'),
+		'method'        => 'textbox',
+		'default'       => '0',
+		'max_length'    => '4',
+		'size'          => '5',
+		'constraints'   => [
+			fn (): Assert\Regex => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a non-negative integer.')),
+			fn (): Assert\Range => new Assert\Range(min: 0, max: 3650, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
+		],
 	],
 	'secpass_expirepass' => [
 		'friendly_name' => __('Expire Password'),
@@ -2404,7 +2608,7 @@ $settings['mail'] = [
 		// PHP's mail() / sendmail can leave this empty without harm.
 		// Length cap is still enforced to keep DB inserts well-formed.
 		'constraints'   => [
-			fn () => new Assert\Length(max: 255, maxMessage: __('must be 255 characters or fewer.')),
+			fn (): Assert\Length => new Assert\Length(max: 255, maxMessage: __('must be 255 characters or fewer.')),
 		],
 	],
 	'settings_smtp_port' => [
@@ -2415,8 +2619,8 @@ $settings['mail'] = [
 		'default'       => 25,
 		'size'          => 5,
 		'constraints'   => [
-			fn () => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer.')),
-			fn () => new Assert\Range(min: 1, max: 65535, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
+			fn (): Assert\Regex => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer.')),
+			fn (): Assert\Range => new Assert\Range(min: 1, max: 65535, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
 		],
 	],
 	'settings_smtp_username' => [
@@ -2482,7 +2686,8 @@ $settings['mail'] = [
 	'settings_oauth2_client_secret' => [
 		'friendly_name' => __('OAuth2 Client Secret'),
 		'description'   => __('Please enter OAuth secret'),
-		'method'        => 'textbox',
+		'method'        => 'textbox_password',
+		'noconfirm'     => true,
 		'max_length'    => 255,
 	],
 	'settings_oauth2_tenant_id' => [
@@ -2501,7 +2706,8 @@ $settings['mail'] = [
 	'settings_oauth2_refresh_token' => [
 		'friendly_name' => __('OAuth2 refresh token'),
 		'description'   => __('You can insert here OAuth2 refresh token directly, if you know it. Second option is retrieved from oauth2 provider. In this case set correct OAuth2 setting, save setting and open new browser tab or window and go to OAuth2 Redirect URI'),
-		'method'        => 'textbox',
+		'method'        => 'textbox_password',
+		'noconfirm'     => true,
 		'max_length'    => 255,
 	],
 	'settings_oauth2_host' => [
@@ -2863,9 +3069,15 @@ $settings['data'] = [
 		'array'         => $yearly_timespans
 	],
 	'rrdcheck_hq_header' => [
-		'friendly_name' => __('RRDfile Check'),
+		'friendly_name' => __('RRDfile Checking and Repair'),
 		'collapsible'   => 'true',
 		'method'        => 'spacer',
+	],
+	'rrd_add_missing_ds' => [
+		'friendly_name' => __('Add Missing Data Sources'),
+		'description'   => __('When an RRDfile update fails because the RRDfile does not contain a Data Source that its Data Template defines, add the missing Data Source to the RRDfile with \'rrdtool tune\' and retry the update.  Each Data Source added is logged as a WARNING.  When disabled, the update failure is logged and the RRDfile is left unchanged.  Requires RRDtool 1.5 or later.'),
+		'method'        => 'checkbox',
+		'default'       => ''
 	],
 	'rrdcheck_enable' => [
 		'friendly_name' => __('Enable RRDfile Check'),
@@ -2908,6 +3120,19 @@ $settings['data'] = [
 		'method'        => 'drop_array',
 		'array'         => $rrdcheck_intervals
 	],
+	'rrdcheck_retention' => [
+		'friendly_name' => __('Result Retention'),
+		'description'   => __('How long to keep RRDfile Check results.  Older results are removed once a day.'),
+		'default'       => '7',
+		'method'        => 'drop_array',
+		'array'         => [
+			'1'  => __('%d Day', 1),
+			'3'  => __('%d Days', 3),
+			'7'  => __('%d Week', 1),
+			'14' => __('%d Weeks', 2),
+			'30' => __('%d Days', 30),
+		]
+	],
 	'storage_header' => [
 		'friendly_name' => __('Data Storage Settings'),
 		'method'        => 'spacer',
@@ -2922,6 +3147,15 @@ $settings['data'] = [
 			__('Local'),
 			__('RRDtool Proxy Server')
 		]
+	],
+	'rrd_additional_paths' => [
+		'friendly_name' => __('Additional RRDfile Folders'),
+		'description'   => __('Cacti creates and updates RRDfiles only in its RRA folder.  If some of your RRDfiles are stored elsewhere, for example through a symbolic link to another disk, enter each of those folders here as an absolute path, one per line.'),
+		'method'        => 'textarea',
+		'default'       => '',
+		'textarea_rows' => '4',
+		'textarea_cols' => '80',
+		'max_length'    => 2048
 	],
 	'extended_paths_header' => [
 		'friendly_name' => __('Structure RRDfile Paths'),
@@ -3290,8 +3524,8 @@ $settings_user = [
 			'sql'           => 'SELECT id, name FROM data_source_profiles_rra ORDER BY steps',
 			'default'       => '1',
 			'constraints'   => [
-				fn () => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer id.')),
-				fn () => new Assert\Positive(message: __('must be a positive number.')),
+				fn (): Assert\Regex => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a positive integer id.')),
+				fn (): Assert\Positive => new Assert\Positive(message: __('must be a positive number.')),
 			],
 		],
 		'default_timespan' => [
@@ -3325,6 +3559,7 @@ $settings_user = [
 			'friendly_name' => __('Start of Daily Shift'),
 			'description'   => __('Start Time of the Daily Shift.'),
 			'method'        => 'textbox',
+			'value_type'    => 'time',
 			'default'       => '07:00',
 			'max_length'    => '5',
 			'size'          => '7'
@@ -3333,6 +3568,7 @@ $settings_user = [
 			'friendly_name' => __('End of Daily Shift'),
 			'description'   => __('End Time of the Daily Shift.'),
 			'method'        => 'textbox',
+			'value_type'    => 'time',
 			'default'       => '18:00',
 			'max_length'    => '5',
 			'size'          => '7'
@@ -3386,6 +3622,9 @@ $settings_user = [
 			'friendly_name' => __('Thumbnail Height'),
 			'description'   => __('The height of Thumbnail graphs in pixels.'),
 			'method'        => 'textbox',
+			'value_type'    => 'positive_int',
+			'min'           => 1,
+			'max'           => 10000,
 			'default'       => '100',
 			'max_length'    => '10',
 			'size'          => '7'
@@ -3394,6 +3633,9 @@ $settings_user = [
 			'friendly_name' => __('Thumbnail Width'),
 			'description'   => __('The width of Thumbnail graphs in pixels.'),
 			'method'        => 'textbox',
+			'value_type'    => 'positive_int',
+			'min'           => 1,
+			'max'           => 10000,
 			'default'       => '300',
 			'max_length'    => '10',
 			'size'          => '7'
@@ -3430,6 +3672,9 @@ $settings_user = [
 			'friendly_name' => __('Minimum Tree Width'),
 			'description'   => __('The Minimum width of the Tree to contract to.'),
 			'method'        => 'textbox',
+			'value_type'    => 'positive_int',
+			'min'           => 1,
+			'max'           => 10000,
 			'default'       => read_config_option('min_tree_width'),
 			'max_length'    => '5',
 			'size'          => '7'
@@ -3438,6 +3683,9 @@ $settings_user = [
 			'friendly_name' => __('Maximum Tree Width'),
 			'description'   => __('The Maximum width of the Tree to expand to, after which time, Tree branches will scroll on the page.'),
 			'method'        => 'textbox',
+			'value_type'    => 'positive_int',
+			'min'           => 1,
+			'max'           => 10000,
 			'default'       => read_config_option('max_tree_width'),
 			'max_length'    => '5',
 			'size'          => '7'
@@ -3455,6 +3703,9 @@ $settings_user = [
 			'friendly_name' => __('Title Font Size'),
 			'description'   => __('The size of the font used for Graph Titles'),
 			'method'        => 'textbox',
+			'value_type'    => 'positive_int',
+			'min'           => 1,
+			'max'           => 100,
 			'default'       => '12',
 			'max_length'    => '10'
 		],
@@ -3468,6 +3719,9 @@ $settings_user = [
 			'friendly_name' => __('Legend Font Size'),
 			'description'   => __('The size of the font used for Graph Legend items'),
 			'method'        => 'textbox',
+			'value_type'    => 'positive_int',
+			'min'           => 1,
+			'max'           => 100,
 			'default'       => '10',
 			'max_length'    => '10'
 		],
@@ -3481,6 +3735,9 @@ $settings_user = [
 			'friendly_name' => __('Axis Font Size'),
 			'description'   => __('The size of the font used for Graph Axis'),
 			'method'        => 'textbox',
+			'value_type'    => 'positive_int',
+			'min'           => 1,
+			'max'           => 100,
 			'default'       => '8',
 			'max_length'    => '10'
 		],
@@ -3494,6 +3751,9 @@ $settings_user = [
 			'friendly_name' => __('Unit Font Size'),
 			'description'   => __('The size of the font used for Graph Units'),
 			'method'        => 'textbox',
+			'value_type'    => 'positive_int',
+			'min'           => 1,
+			'max'           => 100,
 			'default'       => '8',
 			'max_length'    => '10'
 		],

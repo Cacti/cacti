@@ -85,7 +85,7 @@ test('realtime requests stop Pace for countdown, initial load and refresh', () =
 			is: () => false, width: () => 600, height: () => 400,
 		});
 		jquery.getJSON = url => { requested = url; return { done: () => ({ fail: () => {} }) }; };
-		const context = load('include/realtime.js', ['imageOptionsChanged'], {
+		const context = load('include/realtime.js', ['getRealtimeSize', 'imageOptionsChanged'], {
 			$: jquery, window: {}, Pace: { stop: () => { stops++; } },
 			count: 0, rtWidth: 0, rtHeight: 0, local_graph_id: null,
 		});
@@ -93,6 +93,7 @@ test('realtime requests stop Pace for countdown, initial load and refresh', () =
 		assert.equal(stops, 1);
 		assert.match(requested, new RegExp(`action=${action}&`));
 		assert.match(requested, /local_graph_id=42&/);
+		assert.match(requested, /&size=50(&|$)/);
 	}
 });
 

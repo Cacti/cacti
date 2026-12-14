@@ -23,6 +23,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once __DIR__ . '/../install/preflight.php';
+
 require(__DIR__ . '/../include/cli_check.php');
 require_once(CACTI_PATH_INSTALL . '/functions.php');
 
@@ -264,6 +266,11 @@ try {
 		if ($force_install) {
 			$time = '-b';
 		}
+
+		if ($installer->getMode() == Installer::MODE_UPGRADE) {
+			print $installer->getUpgradePlan()->encode() . PHP_EOL;
+			log_install_always('cli', __('Before upgrading, stop polling and other writes, and back up the database, configuration, plugins and RRD files. Verify that the backup can be restored. Schema changes cannot generally be rolled back as one transaction. Restore the matching database and files together if recovery is required. See docs/INSTALLER_RECOVERY.md.'));
+		}
 		log_install_always('cli', 'Starting installation...');
 
 		Installer::beginInstall($time, $installer);
@@ -291,6 +298,10 @@ try {
 
 			break;
 		case Installer::STEP_COMPLETE:
+			foreach (Installer::getCompletionWarnings() as $warning) {
+				log_install_always('cli', $warning);
+			}
+
 			log_install_always('cli', 'Installation has now completed, you may launch the web console');
 
 			break;
@@ -385,7 +396,7 @@ function get_install_option(array &$options, string $file, bool $json = true) : 
 function set_install_option(array &$options, string $key, string $display_name, mixed $value) : void {
 	$options[$key] = $value;
 
-	log_install_high('cli',sprintf('Setting %s to \'%s\'', $display_name, $value));
+	log_install_high('cli', 'Setting ' . $display_name);
 }
 
 /**
@@ -424,7 +435,7 @@ function set_install_multioption(array &$options,
 		$option_value = trim(substr($value, $option_pos + 1));
 		set_install_option($options[$key], $option_key, $display_name . ' \'' . $option_name . '\'', $option_value);
 	} else {
-		print 'ERROR: Invalid ' . $display_name . ' value ' . $value . PHP_EOL . PHP_EOL;
+		print 'ERROR: Invalid ' . $display_name . ' option format' . PHP_EOL . PHP_EOL;
 
 		exit(1);
 	}
@@ -438,7 +449,7 @@ function debug_install_array(string $parent, array $contents, int $indent = 0) :
 			debug_install_array($parent . '.' . $key, $value, $indent + 1);
 		} else {
 			$hasContents = true;
-			log_install_debug('cli', $parent . '.' . $key . ': ' . $value);
+			log_install_debug('cli', $parent . '.' . $key . ': [value omitted]');
 		}
 	}
 
@@ -483,8 +494,6 @@ function process_install_errors(array $results) : void {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -493,8 +502,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	print PHP_EOL . 'usage: install_cacti.php [--debug] --accept-eula ' . PHP_EOL;

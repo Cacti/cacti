@@ -39,11 +39,18 @@ foreach (['boundary' => [1], 'tail' => [2]] as $scenario => $parked) {
 		throw new RuntimeException('A rejected ' . $scenario . ' Boost flush did not park its data source.');
 	}
 }
+
+// A failed RRD lookup parks that data source for the retry instead of dropping its rows.
+$lookup = cacti_test_isolated_probe($probe, ['lookup']);
+
+if ($lookup['result'] !== 8 || $lookup['parked'] !== [1] || $lookup['deletes'] !== 1) {
+	throw new RuntimeException('A failed Boost RRD lookup did not park its data source.');
+}
 // The on-demand reader and the key acknowledgement in lib/boost.php: each
 // failing step keeps the rows for the retry, and a clean run acknowledges them.
 $demand = __DIR__ . '/BoostOnDemandFailureProbe.php';
 
-foreach (['first' => 1, 'middle' => 2, 'ok-substring' => 1, 'archive-copy' => 0, 'temp-create' => 0, 'tail' => 4, 'ack-create' => 4, 'ack-insert' => 4, 'ack-delete' => 4] as $scenario => $writes) {
+foreach (['first' => 1, 'middle' => 2, 'ok-substring' => 1, 'archive-copy' => 0, 'temp-create' => 0, 'tail' => 4, 'ack-create' => 4, 'ack-insert' => 4, 'ack-delete' => 4, 'no-path' => 0] as $scenario => $writes) {
 	$result = cacti_test_isolated_probe($demand, [$scenario]);
 
 	if ($result['result'] !== -1 || $result['writes'] !== $writes || $result['deletes'] !== 0) {

@@ -190,13 +190,13 @@ function data_input_save_message(int $data_input_id, string $type = 'input') : v
 	if ($counts['templates'] == 0 && $counts['data_sources'] == 0) {
 		raise_message(1);
 	} elseif ($counts['templates'] > 0 && $counts['data_sources'] == 0) {
-		if ($type == 'input') {
+		if ($type === 'input') {
 			raise_message('input_save_wo_ds');
 		} else {
 			raise_message('input_field_save_wo_ds');
 		}
 	} else {
-		if ($type == 'input') {
+		if ($type === 'input') {
 			raise_message('input_save_w_ds');
 		} else {
 			raise_message('input_field_save_w_ds');
@@ -213,6 +213,8 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -272,7 +274,8 @@ function form_actions() : void {
 							'method'  => 'textbox',
 							'title'   => __('Input Name'),
 							'default' => '<input_title> (1)',
-							'width'   => 25
+							'width'   => 255,
+							'size'    => 30
 						]
 					]
 				]
@@ -329,8 +332,8 @@ function field_remove_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				data_input_id: <?php print grv('data_input_id'); ?>,
-				id: <?php print grv('id'); ?>
+				data_input_id: <?php print gfrv('data_input_id'); ?>,
+				id: <?php print gfrv('id'); ?>
 			}
 
 			postUrl(options, data);
@@ -338,7 +341,7 @@ function field_remove_confirm() : void {
 	});
 
 	function removeDataInputFieldFinalize(data) {
-		loadUrl({url:'data_input.php?action=edit&id=<?php print grv('data_input_id'); ?>'})
+		loadUrl({url:'data_input.php?action=edit&id=<?php print gfrv('data_input_id'); ?>'})
 	}
 
 	</script>
@@ -367,7 +370,7 @@ function field_remove() : void {
 		$j = 0;
 
 		for ($i = 0; ($i < cacti_count($matches[1])); $i++) {
-			if (in_array($matches[1][$i], $registered_cacti_names, true) == false) {
+			if (in_array($matches[1][$i], $registered_cacti_names, true) === false) {
 				$j++;
 				db_execute_prepared("UPDATE data_input_fields SET sequence = ? WHERE data_input_id = ? AND input_output = 'in' AND data_name = ?", [$j, $field['data_input_id'], $matches[1][$i]]);
 			}
@@ -419,7 +422,7 @@ function field_edit() : void {
 	// obtain a list of available fields for this given field type (input/output)
 	if ($current_field_type == 'in' && (preg_match_all('/<([_a-zA-Z0-9]+)>/', $input_string, $matches))) {
 		for ($i = 0; ($i < cacti_count($matches[1])); $i++) {
-			if (in_array($matches[1][$i], $registered_cacti_names, true) == false) {
+			if (in_array($matches[1][$i], $registered_cacti_names, true) === false) {
 				$current_field_name                     = $matches[1][$i];
 				$array_field_names[$current_field_name] = $current_field_name;
 
@@ -721,7 +724,7 @@ function data_input_edit() : void {
 					applySkin();
 
 					$('#cdialog').dialog({
-						title: '<?php print __('Delete Data Input Field'); ?>',
+						title: <?php print json_encode(__('Delete Data Input Field')); ?>,
 						close: function () { $('.delete').blur(); $('.selectable').removeClass('selected'); },
 						modal: false,
 						minHeight: 80,

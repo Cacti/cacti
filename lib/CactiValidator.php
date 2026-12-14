@@ -63,8 +63,6 @@ class CactiValidator {
 	 *
 	 * @param mixed $value       The value to validate.
 	 * @param array $constraints The Symfony constraints to apply.
-	 *
-	 * @return ConstraintViolationListInterface
 	 */
 	public static function validate(mixed $value, array $constraints): ConstraintViolationListInterface {
 		return self::getValidator()->validate($value, $constraints);
@@ -100,7 +98,7 @@ class CactiValidator {
 	 * @return bool True if the path is safe and (when $rraRoot is set) contained, false otherwise.
 	 */
 	public static function isValidRrdPath(string $path, ?string $rraRoot = null): bool {
-		if ($path === '' || strpos($path, "\0") !== false) {
+		if ($path === '' || str_contains($path, "\0")) {
 			return false;
 		}
 

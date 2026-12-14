@@ -1,0 +1,1 @@
+Forget a closed database connection's details so reconnects in long-running processes do not leak memory

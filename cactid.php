@@ -93,6 +93,10 @@ if (DIRECTORY_SEPARATOR != '\\') {
 	$STDERR = fopen('null', 'wb');
 }
 
+// A restart can leave rows behind for processes that ended with the old daemon.
+// Clear them now, while this process still has its database connection.
+cacti_process_registry_prune();
+
 print 'Starting Cacti Daemon ... ';
 
 if (!$foreground) {
@@ -114,10 +118,13 @@ if (!$foreground) {
 			// We are the child
 		} else {
 			cacti_log('NOTE: Cacti Daemon PID[' . getmypid() . '] Started on Device[' . gethostname() . ']');
-			admin_email(__('Cacti System Notice'),
-				__('Notice: Cacti Daemon PID[' . getmypid() . '] Started on Device[' . gethostname() . ']',
-					true,
-					'CACTID'));
+
+			if (debounce_run_notification('cactid_started:' . POLLER_ID, 0)) {
+				admin_email(__('Cacti System Notice'),
+					__('Notice: Cacti Daemon PID[' . getmypid() . '] Started on Device[' . gethostname() . ']',
+						true,
+						'CACTID'));
+			}
 
 			print '[OK]' . PHP_EOL;
 
@@ -150,8 +157,6 @@ while (true) {
  * sig_handler - provides a generic means to catch exceptions to the Cacti log.
  *
  * @param int $signo The signal that was thrown by the interface.
- *
- * @return void
  */
 function sig_handler(int $signo) : void {
 	global $hostname;
@@ -162,10 +167,13 @@ function sig_handler(int $signo) : void {
 			cacti_log('WARNING: Cacti Daemon PID[' . getmypid() . '] Terminated on Device[' . gethostname() . ']',
 				true,
 				'CACTID');
-			admin_email(__('Cacti System Warning'),
-				__('WARNING: Cacti Daemon PID[' . getmypid() . '] Terminated on Device[' . gethostname() . ']',
-					true,
-					'CACTID'));
+
+			if (debounce_run_notification('cactid_terminated:' . POLLER_ID, 0)) {
+				admin_email(__('Cacti System Warning'),
+					__('WARNING: Cacti Daemon PID[' . getmypid() . '] Terminated on Device[' . gethostname() . ']',
+						true,
+						'CACTID'));
+			}
 
 			exit(1);
 		default:
@@ -175,10 +183,6 @@ function sig_handler(int $signo) : void {
 
 /**
  * wait_for_start
- *
- * @param int $frequency
- *
- * @return int
  */
 function wait_for_start(int $frequency = -1) : int {
 	$prev_time = -1;
@@ -196,7 +200,7 @@ function wait_for_start(int $frequency = -1) : int {
 		$now    = time();
 		$offset = $now % $frequency;
 
-		if ($i % 5 == 0) {
+		if ($i % 5 === 0) {
 			debug('PrevOS: ' . $prev_time . ', CurrOS: ' . $offset . ', Freq: ' . $frequency);
 		}
 
@@ -219,8 +223,6 @@ function wait_for_start(int $frequency = -1) : int {
 
 /**
  * run_poller
- *
- * @return void
  */
 function run_poller() : void {
 	global $debug;
@@ -238,8 +240,6 @@ function run_poller() : void {
 
 /**
  * get_options
- *
- * @return array
  */
 function get_options() : array {
 	$parms = $_SERVER['argv'];
@@ -291,10 +291,6 @@ function get_options() : array {
 
 /**
  * debug
- *
- * @param string $string
- *
- * @return void
  */
 function debug(string $string) : void {
 	global $debug;
@@ -308,8 +304,6 @@ function debug(string $string) : void {
 
 /**
  * display_version
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -318,8 +312,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

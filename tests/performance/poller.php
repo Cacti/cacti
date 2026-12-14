@@ -2,6 +2,8 @@
 // Copyright (C) 2026 The Cacti Group. Licensed under GPL-2.0-or-later.
 define('DATA_INPUT_TYPE_SCRIPT', 1);
 define('DATA_INPUT_TYPE_PHP_SCRIPT_SERVER', 5);
+define('DATA_INPUT_TYPE_STREAM', 7);
+define('DATA_INPUT_TYPE_STREAM_QUERY', 8);
 
 // Isolated CLI harness: execute production function bodies with instrumented I/O.
 // Never included by Pest's collection process or a production entry point.
@@ -130,7 +132,7 @@ function perf_db_fetch_assoc_prepared($sql, $params = [], ...$args) : array|fals
 	}
 
 	if (str_contains($sql, 'FROM data_input AS di')) {
-		perf_assert($params === [DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_PHP_SCRIPT_SERVER], 'Orphan preload must be limited to standalone multi-output scripts');
+		perf_assert($params === [DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_PHP_SCRIPT_SERVER, DATA_INPUT_TYPE_STREAM, DATA_INPUT_TYPE_STREAM_QUERY], 'Orphan preload must be limited to standalone multi-output scripts and templated Stream sources');
 
 		return $GLOBALS['mode'] !== 'invalid' ? [['local_data_id' => 2, 'data_source_name' => 'b']] : [];
 	}

@@ -30,7 +30,7 @@ if (!isset($called_by_script_server)) {
 	include_once(__DIR__ . '/../lib/snmp.php');
 
 	array_shift($_SERVER['argv']);
-	print call_user_func_array('ss_fortigate_ips', $_SERVER['argv']);
+	print call_user_func_array(ss_fortigate_ips(...), $_SERVER['argv']);
 } else {
 	include_once(__DIR__ . '/../lib/snmp.php');
 }
@@ -46,6 +46,10 @@ function ss_fortigate_ips(int $host_id = 0) : mixed {
 		FROM host
 		WHERE id = ?',
 		[$host_id]);
+
+	if (!is_array($host) || !cacti_sizeof($host)) {
+		return 'ips_detected:U ips_blocked:U ips_crit:U ips_high:U ips_ano:U' . PHP_EOL;
+	}
 
 	$oids = [
 		'ips_detected' => '.1.3.6.1.4.1.12356.101.9.2.1.1.1.1',
@@ -77,7 +81,8 @@ function ss_fortigate_ips(int $host_id = 0) : mixed {
 		if (is_numeric($x)) {
 			$result .= $name . ':' . $x . ' ';
 		} else {
-			$result .= $name . ':0 ';
+			// a failed or non-numeric read is unknown, not zero
+			$result .= $name . ':U ';
 		}
 	}
 

@@ -1,0 +1,1 @@
+Fix db_has_permissions() and db_get_permissions() so a privilege granted on the Cacti database is found, not only a grant of ALL

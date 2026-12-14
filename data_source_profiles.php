@@ -244,13 +244,13 @@ function profile_import_execute(mixed $json_data) : array {
 
 			if (!cacti_sizeof($data['cfs'])) {
 				$error                  = true;
-				$debug_data['errors'][] = __('The Data Source Profile export %s did not include any CFs!', $data['name']);
+				$debug_data['errors'][] = __esc('The Data Source Profile export %s did not include any CFs!', $data['name']);
 				$perror                 = true;
 			}
 
 			if (!cacti_sizeof($data['rras'])) {
 				$error                  = true;
-				$debug_data['errors'][] = __('The Data Source Profile export %s did not include any RRAs!', $data['name']);
+				$debug_data['errors'][] = __esc('The Data Source Profile export %s did not include any RRAs!', $data['name']);
 				$perror                 = true;
 			}
 
@@ -298,7 +298,7 @@ function profile_import_execute(mixed $json_data) : array {
 			// next do the removal of non-found cfs
 			db_execute_prepared('DELETE FROM data_source_profiles_cf
 				WHERE data_source_profile_id = ?
-				AND consolidation_function_id NOT IN (' . implode(',', array_map('intval', array_values($data['cfs']))) . ')',
+				AND consolidation_function_id NOT IN (' . implode(',', array_map(intval(...), array_values($data['cfs']))) . ')',
 				[$data_source_profile_id]);
 
 			/**
@@ -370,7 +370,7 @@ function profile_validate_import_columns(string $table, array &$data, array &$de
 	if (cacti_sizeof($data)) {
 		foreach ($data as $column => $cdata) {
 			if (!db_column_exists($table, $column) && !in_array($column, $exclude, true)) {
-				$debug_data['errors'][] = __('Template column \'' . $column . '\' is not valid column.');
+				$debug_data['errors'][] = __('Template column \'' . html_escape($column) . '\' is not valid column.');
 
 				cacti_log('Template column \'' . $column . '\' is not valid column.', false, 'AUTOM8');
 
@@ -604,7 +604,7 @@ function form_save() : void {
 
 						db_execute_prepared('DELETE FROM data_source_profiles_cf
 							WHERE data_source_profile_id = ?
-							AND consolidation_function_id NOT IN (' . implode(',', array_map('intval', $cfs)) . ')', [$profile_id]);
+							AND consolidation_function_id NOT IN (' . implode(',', array_map(intval(...), $cfs)) . ')', [$profile_id]);
 					}
 
 					// Validate consolidation functions
@@ -702,6 +702,8 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -725,7 +727,7 @@ function form_actions() : void {
 
 					$(function() {
 						//debugger;
-						DownloadStart(\'data_source_profiles.php?action=export&selected_items=' . gnrv('selected_items') . '\');
+						DownloadStart(' . cacti_js_encode(cacti_url('data_source_profiles.php', ['action' => 'export', 'selected_items' => serialize($selected_items)])) . ');
 					});
 				</script>
 				<iframe id="download_iframe" style="display:none;"></iframe>';
@@ -781,7 +783,8 @@ function form_actions() : void {
 							'method'  => 'textbox',
 							'title'   => __('Title Format'),
 							'default' => '<profile_title> (1)',
-							'width'   => 25
+							'width'   => 255,
+							'size'    => 30
 						]
 					]
 				],
@@ -883,7 +886,7 @@ function profile_item_remove_confirm() : void {
 			<button type='button' class='ui-button ui-corner-all ui-widget' id='cancel'  onClick='$("#cdialog").dialog("close");' name='cancel'><?php print __esc('Cancel'); ?></button>
 			<button type='button' class='ui-button ui-corner-all ui-widget' id='continue' title='<?php print __esc('Remove Data Source Profile RRA'); ?>'><?php print __esc('Continue'); ?></button>
 			<input type='hidden' id='rra_profile_id' value='<?php print $profile['data_source_profile_id']; ?>'>
-			<input type='hidden' id='rra_id' value='<?php print grv('id'); ?>'>
+			<?php print html_hidden_input('rra_id', gfrv('id'), ['id' => 'rra_id']); ?>
 		</td>
 	</tr>
 	<?php
@@ -903,7 +906,7 @@ function profile_item_remove_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				id: <?php print grv('id'); ?>
+				id: <?php print gfrv('id'); ?>
 			}
 
 			postUrl(options, data);
@@ -1000,7 +1003,7 @@ function item_edit() : void {
 
 	draw_edit_form([
 		'config' => ['no_form_tag' => true],
-		'fields' => inject_form_variables($fields_profile_rra_edit, (isset($rra) ? $rra : []))
+		'fields' => inject_form_variables($fields_profile_rra_edit, ($rra ?? []))
 		]
 	);
 
@@ -1013,7 +1016,7 @@ function item_edit() : void {
 	?>
 	<script type='text/javascript'>
 
-	var profile_id=<?php print grv('profile_id') != '' ? grv('profile_id') : 0; ?>;
+	var profile_id=<?php print gfrv('profile_id'); ?>;
 	var readonly = <?php print($readonly ? 'true' : 'false'); ?>;
 
 	$(function() {
@@ -1166,7 +1169,7 @@ function profile_edit() : void {
 	?>
 	<script type='text/javascript'>
 
-	var profile_id=<?php print grv('id') != '' ? grv('id') : 0; ?>;
+	var profile_id=<?php print gfrv('id'); ?>;
 
 	$(function() {
 		$('.cdialog').remove();
@@ -1174,7 +1177,7 @@ function profile_edit() : void {
 
         $('#consolidation_function_id').multiselect({
             selectedList: 4,
-            noneSelectedText: '<?php print __('Select Consolidation Function(s)'); ?>',
+            noneSelectedText: <?php print json_encode(__('Select Consolidation Function(s)')); ?>,
             header: false,
             groupColumns: true,
             groupColumnsWidth: 90,
@@ -1260,7 +1263,7 @@ function get_size(int $id, string $type, string $cfs = '', int $rows = 1) : stri
 	$dsheader = 300;
 	$row      = 8;
 
-	if ($type == 'profile') {
+	if ($type === 'profile') {
 		if (empty($cfs)) {
 			$cfs  = db_fetch_cell_prepared('SELECT COUNT(*)
 				FROM data_source_profiles_cf

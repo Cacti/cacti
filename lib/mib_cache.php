@@ -200,7 +200,7 @@ class MibCache {
 	public function insert(array $values) : bool {
 		$oid_entry = $this->exists();
 
-		if ($oid_entry == false) {
+		if ($oid_entry === false) {
 			$columns = $this->cache__tables_columns[$this->active_mib][$this->active_table];
 
 			if ($columns && cacti_sizeof($columns) > 0) {
@@ -464,7 +464,7 @@ class MibCache {
 			[$filter]);
 	}
 
-	private function exists() : bool {
+	private function exists() : string|false {
 		$oid_entry = $this->cache__tables[$this->active_mib][$this->active_table] . '.1';
 
 		// check if entry exists

@@ -252,14 +252,15 @@ function purge_spike_backups() : mixed {
 function kill_spikes(array $templates, int &$found) : int {
 	global $debug;
 
-	$rrdfiles = array_rekey(db_fetch_assoc('SELECT DISTINCT rrd_path
+	$rrdfiles = array_rekey(db_fetch_assoc_prepared('SELECT DISTINCT rrd_path
 		FROM graph_templates AS gt
 		INNER JOIN graph_templates_item AS gti
 		ON gt.id=gti.graph_template_id
 		INNER JOIN data_template_rrd AS dtr
 		ON gti.task_item_id=dtr.id
 		INNER JOIN poller_item AS pi ON pi.local_data_id=dtr.local_data_id
-		WHERE gt.id IN (' . implode(',', $templates) . ')'), 'rrd_path', 'rrd_path');
+		WHERE gt.id IN (' . implode(',', array_fill(0, cacti_sizeof($templates), '?')) . ')',
+		array_values($templates)), 'rrd_path', 'rrd_path');
 
 	if (cacti_sizeof($rrdfiles)) {
 		foreach ($rrdfiles as $f) {

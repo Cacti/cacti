@@ -82,10 +82,12 @@ if (cacti_sizeof($parms)) {
 
 		switch ($arg) {
 			case '--version':
+			case '-v':
 			case '-V':
 				display_version();
 
 				exit(0);
+			case '-h':
 			case '-H':
 			case '--help':
 				display_help();
@@ -214,7 +216,7 @@ if ($host_id === false) {
 	/**
 	 * Get the poller command records for the host
 	 */
-	$poller_commands = db_fetch_assoc_prepared('SELECT action, command,
+	$poller_commands = db_fetch_assoc_prepared('SELECT action, command, time, last_updated,
 		SUBSTRING_INDEX(command, ":", 1) AS host_id
 		FROM poller_command
 		WHERE poller_id = ?
@@ -224,6 +226,8 @@ if ($host_id === false) {
 
 	if (cacti_sizeof($poller_commands)) {
 		foreach ($poller_commands as $command) {
+			$completed = false;
+
 			switch ($command['action']) {
 				case POLLER_COMMAND_REINDEX:
 					[$device_id, $data_query_id] = explode(':', $command['command']);
@@ -246,14 +250,25 @@ if ($host_id === false) {
 						true,
 						'PCOMMAND',
 						$verbosity);
-					run_data_query($device_id, $data_query_id);
-					cacti_log("Device[$device_id] DQ[$data_query_id] RECACHE: Recached successfully.", true, 'PCOMMAND', $verbosity);
+					$result = run_data_query($device_id, $data_query_id);
+
+					// null means the query ran cleanly but had nothing to index, so the command is still complete
+					$completed = ($result !== false);
+
+					if ($result === null) {
+						cacti_log("Device[$device_id] DQ[$data_query_id] RECACHE: Data Query returned no indexes, nothing to recache.", true, 'PCOMMAND', $verbosity);
+					} elseif ($completed) {
+						cacti_log("Device[$device_id] DQ[$data_query_id] RECACHE: Recached successfully.", true, 'PCOMMAND', $verbosity);
+					} else {
+						cacti_log("Device[$device_id] DQ[$data_query_id] RECACHE: Failed, retaining command for retry.", true, 'PCOMMAND', $verbosity);
+					}
 
 					break;
 				case POLLER_COMMAND_PURGE:
 					$device_id = $command['command'];
 
 					api_device_purge_from_remote($device_id, $poller_id);
+					$completed = true;
 					cacti_log("Device[$device_id] PURGE: Purged successfully.", true, 'PCOMMAND', $verbosity);
 
 					break;
@@ -261,22 +276,28 @@ if ($host_id === false) {
 					cacti_log('ERROR: Unknown poller command issued', true, 'PCOMMAND');
 			}
 
+			if ($completed) {
+				// Leave failed, unprocessed and newer commands available to the next worker.
+				db_execute_prepared('DELETE FROM poller_command
+					WHERE poller_id = ?
+					AND action = ?
+					AND command = ?
+					AND time = ?
+					AND last_updated = ?',
+					[$poller_id, $command['action'], $command['command'], $command['time'], $command['last_updated']],
+					true, $poller_db_cnn_id);
+			}
+
 			// record current_time
 			$current = microtime(true);
 
 			// end if runtime has been exceeded
 			if (($current - $start) > MAX_RECACHE_RUNTIME) {
-				cacti_log("ERROR: Poller Command processing timed out after processing '$command'", true, 'PCOMMAND');
+				cacti_log("ERROR: Poller Command processing timed out after processing '" . $command['command'] . "'", true, 'PCOMMAND');
 
 				break;
 			}
 		}
-
-		db_execute_prepared('DELETE FROM poller_command
-			WHERE poller_id = ?
-			AND SUBSTRING_INDEX(command, ":", 1) = ?
-			AND last_updated <= FROM_UNIXTIME(?)',
-			[$poller_id, $host_id, $max_updated], true, $poller_db_cnn_id);
 	}
 
 	unregister_process('commands', 'child', $host_id + 1000);
@@ -330,8 +351,6 @@ function commands_master_handler(bool $forcerun, array &$hosts, int $threads) : 
  * the maximum number of threads and the process type.
  *
  * @param int $host_id The Cacti host_id
- *
- * @return void
  */
 function commands_launch_child(int $host_id) : void {
 	global $seebug;
@@ -347,7 +366,7 @@ function commands_launch_child(int $host_id) : void {
 		'CLEANUP',
 		POLLER_VERBOSITY_MEDIUM);
 
-	exec_background($php_binary, CACTI_PATH_BASE . "/poller_commands.php --child=$host_id" . ($seebug ? ' --debug' : ''));
+	exec_background($php_binary, cacti_escapeshellarg(CACTI_PATH_BASE . '/poller_commands.php') . ' --child=' . $host_id . ($seebug ? ' --debug' : ''));
 }
 
 /**
@@ -357,6 +376,8 @@ function commands_launch_child(int $host_id) : void {
  * @return int The number of running processes
  */
 function commands_processes_running() : int {
+	cacti_process_registry_retire_expired_foreign('commands', 'child');
+
 	$running = db_fetch_cell('SELECT COUNT(*)
 		FROM processes
 		WHERE tasktype = "commands"
@@ -374,8 +395,6 @@ function commands_processes_running() : int {
  * when running in debug mode.
  *
  * @param string $message The message to display
- *
- * @return void
  */
 function commands_debug(string $message) : void {
 	global $seebug;
@@ -389,8 +408,6 @@ function commands_debug(string $message) : void {
  * sig_handler - provides a generic means to catch exceptions to the Cacti log.
  *
  * @param int $signo The signal that was thrown by the interface.
- *
- * @return void
  */
 function sig_handler(int $signo) : void {
 	global $type, $host_id, $poller_id;
@@ -419,8 +436,6 @@ function sig_handler(int $signo) : void {
 /**
  * commands_kill_running_processes - this function is part of an interrupt
  * handler to kill children processes when the parent is killed
- *
- * @return void
  */
 function commands_kill_running_processes() : void {
 	global $type;
@@ -433,7 +448,7 @@ function commands_kill_running_processes() : void {
 		[getmypid()]);
 
 	if (cacti_sizeof($processes)) {
-		foreach ($processes as $p) {
+		foreach (cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running((int) $p['pid'])) {
 				cacti_log(sprintf('WARNING: Killing Commands %s PID %d due to another due to signal or overrun.',
 					ucfirst($p['taskname']),
@@ -442,6 +457,7 @@ function commands_kill_running_processes() : void {
 					'CLEANUP');
 
 				cacti_process_kill((int) $p['pid'], SIGTERM, 'CLEANUP');
+				cacti_process_kill_db_connection($p, 'CLEANUP');
 			}
 
 			unregister_process($p['tasktype'], $p['taskname'], $p['taskid'], $p['pid']);
@@ -461,8 +477,6 @@ function poller_commands_timeout() : int {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -471,8 +485,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

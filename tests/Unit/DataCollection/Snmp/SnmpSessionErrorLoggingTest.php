@@ -180,5 +180,5 @@ test('empty native errors retain their numeric diagnostic and all callers use th
 
 	expect($GLOBALS['snmp_session_error_logs'][0][0])->toContain("SNMP Error:'Error Number 9'")
 		->and(substr_count($source, 'cacti_snmp_log_session_error($session, $info, $oid, $warning);'))->toBe(3)
-		->and(substr_count($source, 'cacti_snmp_session_call($session,'))->toBe(3);
+		->and(substr_count($source, 'cacti_snmp_session_call($session,'))->toBe(4);
 });

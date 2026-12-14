@@ -153,6 +153,14 @@ define('POLLER_ACTION_SNMP_COUNT', 10);
 define('POLLER_ACTION_SCRIPT_COUNT', 11);
 define('POLLER_ACTION_SCRIPT_PHP_COUNT', 12);
 
+/* Longest Script Server request, excluding the CR LF terminator. Spine pads
+ * each request into a 1024 byte buffer, so a longer request reaches the
+ * server truncated and unterminated. Writer and reader share this limit. */
+define('SCRIPT_SERVER_MAX_REQUEST_LENGTH', 1021);
+/* The PHP poller reads responses into an 8192 byte buffer. Leave room for LF
+ * so every successful response is consumed by one bounded read. */
+define('SCRIPT_SERVER_MAX_RESPONSE_LENGTH', 8190);
+
 define('POLLER_COMMAND_REINDEX', 1);
 define('POLLER_COMMAND_RRDPURGE', 2);
 define('POLLER_COMMAND_PURGE', 3);
@@ -180,6 +188,16 @@ define('AVAIL_SNMP_OR_PING', 4);
 define('AVAIL_SNMP_GET_SYSDESC', 5);
 define('AVAIL_SNMP_GET_NEXT', 6);
 define('AVAIL_STREAM', 7);
+
+// host.stream_availability: how a Device's Stream data combines with its own availability check
+define('STREAM_AVAIL_NONE', 0);
+define('STREAM_AVAIL_AND', 1);
+define('STREAM_AVAIL_OR', 2);
+
+// host.stream_state: whether Stream data arrives, which the Stream plugin records each polling cycle
+define('STREAM_STATE_UNKNOWN', 0);
+define('STREAM_STATE_RECEIVING', 1);
+define('STREAM_STATE_SILENT', 2);
 
 define('PING_ICMP', 1);
 define('PING_UDP', 2);

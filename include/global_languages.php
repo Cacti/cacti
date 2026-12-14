@@ -61,15 +61,18 @@ function __() : string {
 	/* only the last argument is allowed to initiate
 	   the use of a different textdomain */
 
-	// get gettext string
+	$source = $args[0];
+
+	// get gettext string without unescaping %% before sprintf()
 	if (isset($i18n[(string) $args[$num - 1]]) && $args[$num - 1] != 'cacti') {
-		$args[0] = __gettext($args[0], $args[$num - 1]);
+		$args[0] = __gettext($args[0], $args[$num - 1], false);
 	} else {
-		$args[0] = __gettext($args[0]);
+		$args[0] = __gettext($args[0], 'cacti', false);
 	}
 
-	$regex_num = '%([-]{0,1}[0-9]+([.][0-9]+){0,1}){0,1}';
-	$regex_str = '%([-]{0,1}[0-9]+){0,1}';
+	$regex_pos = '(?:[0-9]+\$)?';
+	$regex_num = '%' . $regex_pos . '([-+]{0,1}[0-9]*([.][0-9]+){0,1}){0,1}';
+	$regex_str = '%' . $regex_pos . '([-]{0,1}[0-9]*([.][0-9]+){0,1}){0,1}';
 
 	$array_str = [
 		'b', // Binary
@@ -93,19 +96,25 @@ function __() : string {
 	];
 
 	$valid_args = [
-		'%%', // Escaped percentage (literal)
-		'%c', // Single Character
+		'%' . $regex_pos . 'c', // Single Character
 		$regex_num . '[' . implode('', $array_num) . ']',
 		$regex_str . '[' . implode('', $array_str) . ']',
 	];
 
 	$valid_regexp = '/(' . implode(')|(', $valid_args) . ')/';
 
-	if (preg_match($valid_regexp, $args[0])) {
+	if (preg_match($valid_regexp, str_replace('%%', '', $args[0]))) {
 		// process return string against input arguments
-		return __uf(call_user_func_array('sprintf', $args));
+		try {
+			return call_user_func_array(sprintf(...), $args);
+		} catch (\ValueError | \ArgumentCountError) {
+			// A malformed translation must not take the page down, use the untranslated source
+			$args[0] = $source;
+
+			return call_user_func_array(sprintf(...), $args);
+		}
 	} else {
-		return $args[0];
+		return __uf($args[0]);
 	}
 }
 
@@ -160,7 +169,7 @@ $catalogue      = $path2catalogue;
 $path2timepicker  = '';
 $path2calendar    = '';
 $path2ms          = '';
-$path2msfiler     = '';
+$path2msfilter    = '';
 $path2colorpicker = '';
 
 if ($cacti_locale != '') {
@@ -236,9 +245,7 @@ if (!empty($i18n_handler)) {
 	$i18n_provider = get_src_language_files($i18n_handler);
 }
 
-if ($i18n_provider === null) {
-	$i18n_provider = get_src_language_files(null);
-}
+$i18n_provider ??= get_src_language_files(null);
 
 $i18n_handler = CACTI_LANGUAGE_HANDLER_DEFAULT;
 
@@ -667,25 +674,23 @@ function repair_locale(mixed $language) : string {
  * Universal escaping wrappers
  */
 function __esc() : string {
-	return htmlspecialchars(call_user_func_array('__', func_get_args()), ENT_QUOTES);
+	return htmlspecialchars(call_user_func_array(__(...), func_get_args()), ENT_QUOTES);
 }
 
 function __esc_n() : string {
-	return htmlspecialchars(call_user_func_array('__n', func_get_args()), ENT_QUOTES);
+	return htmlspecialchars(call_user_func_array(__n(...), func_get_args()), ENT_QUOTES);
 }
 
 function __esc_x() : string {
-	return htmlspecialchars(call_user_func_array('__x', func_get_args()), ENT_QUOTES);
+	return htmlspecialchars(call_user_func_array(__x(...), func_get_args()), ENT_QUOTES);
 }
 
 function __esc_xn() : string {
-	return htmlspecialchars(call_user_func_array('__xn', func_get_args()), ENT_QUOTES);
+	return htmlspecialchars(call_user_func_array(__xn(...), func_get_args()), ENT_QUOTES);
 }
 
 /**
  * load_fallback_procedure - loads wrapper package if native language (English) has to be used
- *
- * @return void
  */
 function load_fallback_procedure() : void {
 	global $cacti_textdomains, $cacti_locale, $cacti_country, $lang2locale;
@@ -708,8 +713,6 @@ function load_fallback_procedure() : void {
  *
  * @param array $constants An associative array of constants to set, where the
  *                         key is the constant name and the value is the constant value.
- *
- * @return void
  */
 function set_language_constants(array $constants) : void {
 	foreach ($constants as $key => $value) {
@@ -743,11 +746,12 @@ function set_language_constants(array $constants) : void {
 /**
  * Translates a given text string using the specified domain.
  *
- * @param  string|null $text   The text string to be translated. If null, an empty string is used.
- * @param  string      $domain The domain to use for translation. Defaults to 'cacti'.
+ * @param  string|null $text     The text string to be translated. If null, an empty string is used.
+ * @param  string      $domain   The domain to use for translation. Defaults to 'cacti'.
+ * @param  bool        $unescape Whether to unescape %% to % before returning.
  * @return string      The translated text, or the original text if translation is not available.
  */
-function __gettext(string|null $text, string $domain = 'cacti') : string {
+function __gettext(string|null $text, string $domain = 'cacti', bool $unescape = true) : string {
 	global $i18n;
 
 	$text ??= '';
@@ -772,7 +776,7 @@ function __gettext(string|null $text, string $domain = 'cacti') : string {
 		i18n_text_debug("__gettext($domain):\n	Original: $text\n	Translated: $translated", FILE_APPEND);
 	}
 
-	return __uf($translated);
+	return $unescape ? __uf($translated) : $translated;
 }
 
 /**
@@ -859,18 +863,31 @@ function __x() : false|string {
 
 		if ($num == 1) {
 			// pure text string without placeholders and a change of the default textdomain
-			$msgstr = __gettext($args[0]);
+			$msgstr = __gettext($args[0], 'cacti', false);
 		} else {
-			// get gettext string
+			// get gettext string without unescaping %% before sprintf()
 			$msgstr = isset($i18n[(string) $args[$num - 1]]) && $args[$num - 1] != 'cacti' ?
-			__gettext($args[0], $args[$num - 1]) : __gettext($args[0]);
+			__gettext($args[0], $args[$num - 1], false) : __gettext($args[0], 'cacti', false);
 		}
 
 		// use the raw message id if language catalogue does not contain a context specific message string
 		$args[0] = ($msgstr == $xmsgid) ? $msgid : $msgstr;
 
-		// process return string against input arguments
-		return __uf(call_user_func_array('sprintf', $args));
+		if ($num == 1) {
+			return __uf($args[0]);
+		}
+
+		$regex_pos    = '(?:[0-9]+\$)?';
+		$regex_num    = '%' . $regex_pos . '([-+]{0,1}[0-9]*([.][0-9]+){0,1}){0,1}';
+		$regex_str    = '%' . $regex_pos . '([-]{0,1}[0-9]*([.][0-9]+){0,1}){0,1}';
+		$valid_regexp = '/(%' . $regex_pos . 'c)|(' . $regex_num . '[deEfFgGhH])|(' . $regex_str . '[bosuxX])/';
+
+		if (preg_match($valid_regexp, str_replace('%%', '', $args[0]))) {
+			// process return string against input arguments
+			return call_user_func_array(sprintf(...), $args);
+		} else {
+			return __uf($args[0]);
+		}
 	}
 }
 
@@ -919,11 +936,16 @@ function __date(string $format, int|false $timestamp = false, string $domain = '
  * @return array - a multi-dimensional array with the locale code as main key
  */
 function get_list_of_locales() : array {
-	$lang2locale = [
+	return [
+		'af-ZA' => ['language' => 'Afrikaans',           'direction' => 'ltr', 'country' => 'za', 'filename' => 'afrikaans_south_africa'],
 		'sq-AL' => ['language' => 'Albanian',            'direction' => 'ltr', 'country' => 'al', 'filename' => 'albanian_albania'],
+		'am-ET' => ['language' => 'Amharic',             'direction' => 'ltr', 'country' => 'et', 'filename' => 'amharic_ethiopia'],
 		'ar-SA' => ['language' => 'Arabic',              'direction' => 'rtl', 'country' => 'sa', 'filename' => 'arabic_saudi_arabia'],
+		'ar-EG' => ['language' => 'Arabic (Egypt)',      'direction' => 'rtl', 'country' => 'eg', 'filename' => 'arabic_egypt'],
+		'ar-MA' => ['language' => 'Arabic (Morocco)',    'direction' => 'rtl', 'country' => 'ma', 'filename' => 'arabic_morocco'],
 		'hy-AM' => ['language' => 'Armenian',            'direction' => 'ltr', 'country' => 'am', 'filename' => 'armenian_armenia'],
 		'be-BY' => ['language' => 'Belarusian',          'direction' => 'ltr', 'country' => 'by', 'filename' => 'belarusian_belarus'],
+		'bs-BA' => ['language' => 'Bosnian',             'direction' => 'ltr', 'country' => 'ba', 'filename' => 'bosnian_bosnia_herzegovina'],
 		'bg-BG' => ['language' => 'Bulgarian',           'direction' => 'ltr', 'country' => 'bg', 'filename' => 'bulgarian_bulgaria'],
 		'zh-CN' => ['language' => 'Chinese (China)',     'direction' => 'ltr', 'country' => 'cn', 'filename' => 'chinese_china_simplified'],
 		'zh-HK' => ['language' => 'Chinese (Hong Kong)', 'direction' => 'ltr', 'country' => 'hk', 'filename' => 'chinese_hong_kong'],
@@ -938,21 +960,27 @@ function get_list_of_locales() : array {
 		'et-EE' => ['language' => 'Estonian',            'direction' => 'ltr', 'country' => 'ee', 'filename' => 'estonian_estonia'],
 		'fi-FI' => ['language' => 'Finnish',             'direction' => 'ltr', 'country' => 'fi', 'filename' => 'finnish_finland'],
 		'fr-FR' => ['language' => 'French',              'direction' => 'ltr', 'country' => 'fr', 'filename' => 'french_france'],
+		'fr-MA' => ['language' => 'French (Morocco)',    'direction' => 'ltr', 'country' => 'ma', 'filename' => 'french_morocco'],
+		'fr-SN' => ['language' => 'French (Senegal)',    'direction' => 'ltr', 'country' => 'sn', 'filename' => 'french_senegal'],
 		'ka-GE' => ['language' => 'Georgian',            'direction' => 'ltr', 'country' => 'ge', 'filename' => 'georgian_georgia'],
 		'de-DE' => ['language' => 'German',              'direction' => 'ltr', 'country' => 'de', 'filename' => 'german_germany'],
 		'el-GR' => ['language' => 'Greek',               'direction' => 'ltr', 'country' => 'gr', 'filename' => 'greek_greece'],
+		'ha-NG' => ['language' => 'Hausa',               'direction' => 'ltr', 'country' => 'ng', 'filename' => 'hausa_nigeria'],
 		'he-IL' => ['language' => 'Hebrew',              'direction' => 'rtl', 'country' => 'il', 'filename' => 'hebrew_israel'],
 		'hi-IN' => ['language' => 'Hindi',               'direction' => 'ltr', 'country' => 'in', 'filename' => 'hindi_india'],
 		'hu-HU' => ['language' => 'Hungarian',           'direction' => 'ltr', 'country' => 'hu', 'filename' => 'hungarian_hungary'],
 		'is-IS' => ['language' => 'Icelandic',           'direction' => 'ltr', 'country' => 'is', 'filename' => 'icelandic_iceland'],
+		'ig-NG' => ['language' => 'Igbo',                'direction' => 'ltr', 'country' => 'ng', 'filename' => 'igbo_nigeria'],
 		'id-ID' => ['language' => 'Indonesian',          'direction' => 'ltr', 'country' => 'id', 'filename' => 'indonesian_indonesia'],
 		'ga-IE' => ['language' => 'Irish',               'direction' => 'ltr', 'country' => 'ie', 'filename' => 'irish_ireland'],
 		'it-IT' => ['language' => 'Italian',             'direction' => 'ltr', 'country' => 'it', 'filename' => 'italian_italy'],
 		'ja-JP' => ['language' => 'Japanese',            'direction' => 'ltr', 'country' => 'jp', 'filename' => 'japanese_japan'],
+		'rw-RW' => ['language' => 'Kinyarwanda',         'direction' => 'ltr', 'country' => 'rw', 'filename' => 'kinyarwanda_rwanda'],
 		'ko-KR' => ['language' => 'Korean',              'direction' => 'ltr', 'country' => 'kr', 'filename' => 'korean_korea'],
 		'lv-LV' => ['language' => 'Latvian',             'direction' => 'ltr', 'country' => 'lv', 'filename' => 'latvian_latvia'],
 		'lt-LT' => ['language' => 'Lithuanian',          'direction' => 'ltr', 'country' => 'lt', 'filename' => 'lithuanian_lithuania'],
 		'mk-MK' => ['language' => 'Macedonian',          'direction' => 'ltr', 'country' => 'mk', 'filename' => 'macedonian_macedonia'],
+		'mg-MG' => ['language' => 'Malagasy',            'direction' => 'ltr', 'country' => 'mg', 'filename' => 'malagasy_madagascar'],
 		'ms-MY' => ['language' => 'Malay',               'direction' => 'ltr', 'country' => 'my', 'filename' => 'malay_malaysia'],
 		'mt-LT' => ['language' => 'Maltese',             'direction' => 'ltr', 'country' => 'lt', 'filename' => 'maltese_malta'],
 		'no-NO' => ['language' => 'Norwegian',           'direction' => 'ltr', 'country' => 'no', 'filename' => 'norwegian_norway'],
@@ -964,15 +992,18 @@ function get_list_of_locales() : array {
 		'sr-RS' => ['language' => 'Serbian',             'direction' => 'ltr', 'country' => 'rs', 'filename' => 'serbian_serbia'],
 		'sk-SK' => ['language' => 'Slovak',              'direction' => 'ltr', 'country' => 'sk', 'filename' => 'slovak_slovakia'],
 		'sl-SI' => ['language' => 'Slovenian',           'direction' => 'ltr', 'country' => 'si', 'filename' => 'slovenian_slovenia'],
+		'so-SO' => ['language' => 'Somali',              'direction' => 'ltr', 'country' => 'so', 'filename' => 'somali_somalia'],
 		'es-ES' => ['language' => 'Spanish',             'direction' => 'ltr', 'country' => 'es', 'filename' => 'spanish_spain'],
+		'sw-KE' => ['language' => 'Swahili',             'direction' => 'ltr', 'country' => 'ke', 'filename' => 'swahili_kenya'],
 		'sv-SE' => ['language' => 'Swedish',             'direction' => 'ltr', 'country' => 'se', 'filename' => 'swedish_sweden'],
 		'th-TH' => ['language' => 'Thai',                'direction' => 'ltr', 'country' => 'th', 'filename' => 'thai_thailand'],
 		'tr-TR' => ['language' => 'Turkish',             'direction' => 'ltr', 'country' => 'tr', 'filename' => 'turkish_turkey'],
 		'uk-UA' => ['language' => 'Ukrainian',           'direction' => 'ltr', 'country' => 'ua', 'filename' => 'ukrainian_ukraine'],
-		'vi-VN' => ['language' => 'Vietnamese',          'direction' => 'ltr', 'country' => 'vn', 'filename' => 'vietnamese_vietnam']
+		'vi-VN' => ['language' => 'Vietnamese',          'direction' => 'ltr', 'country' => 'vn', 'filename' => 'vietnamese_vietnam'],
+		'xh-ZA' => ['language' => 'Xhosa',               'direction' => 'ltr', 'country' => 'za', 'filename' => 'xhosa_south_africa'],
+		'yo-NG' => ['language' => 'Yoruba',              'direction' => 'ltr', 'country' => 'ng', 'filename' => 'yoruba_nigeria'],
+		'zu-ZA' => ['language' => 'Zulu',                'direction' => 'ltr', 'country' => 'za', 'filename' => 'zulu_south_africa']
 	];
-
-	return $lang2locale;
 }
 
 /**
@@ -1014,6 +1045,80 @@ function get_installed_locales() {
 }
 
 /**
+ * get_locale_direction - returns the text direction of a locale
+ *
+ * Unknown locales fall back to left-to-right so a bad session value can never
+ * mirror the whole interface.
+ *
+ * @param string|null $locale The locale code, e.g. 'he-IL'.  Defaults to the active locale.
+ *
+ * @return string 'rtl' or 'ltr'
+ */
+function get_locale_direction(string|null $locale = null) : string {
+	$locale ??= defined('CACTI_LOCALE') ? CACTI_LOCALE : '';
+
+	$locales = get_list_of_locales();
+
+	if (isset($locales[$locale]['direction']) && $locales[$locale]['direction'] === 'rtl') {
+		return 'rtl';
+	}
+
+	return 'ltr';
+}
+
+/**
+ * theme_supports_rtl - reports whether a theme declares right-to-left support
+ *
+ * A theme opts in by shipping an `rtl` file in its directory.  Most themes lay
+ * out their navigation and content with fixed left offsets, so mirroring the
+ * document under them hides content; they stay left-to-right until they ship
+ * that file.  A child theme does not inherit the flag from its parent because
+ * its own stylesheets may undo the parent's right-to-left handling.
+ *
+ * @param string $theme The theme directory name
+ *
+ * @return bool True when the theme ships an `rtl` file
+ */
+function theme_supports_rtl(string $theme) : bool {
+	return preg_match('/^[a-z0-9_-]+$/', $theme) === 1 && is_file(CACTI_PATH_INCLUDE . '/themes/' . $theme . '/rtl');
+}
+
+/**
+ * get_document_direction - returns the direction a page should declare
+ *
+ * A right-to-left locale yields 'rtl' only when the theme supports it; other
+ * themes stay 'ltr' so their layout is unchanged.
+ *
+ * @param string      $locale The locale code, e.g. 'he-IL'
+ * @param string|null $theme  The theme rendering the page.  Defaults to the selected theme.
+ *
+ * @return string 'rtl' or 'ltr'
+ */
+function get_document_direction(string $locale, string|null $theme = null) : string {
+	// Only a right-to-left locale needs the theme, so left-to-right pages never look it up.
+	if (get_locale_direction($locale) !== 'rtl') {
+		return 'ltr';
+	}
+
+	$theme ??= function_exists('get_selected_theme') ? get_selected_theme() : '';
+
+	return theme_supports_rtl($theme) ? 'rtl' : 'ltr';
+}
+
+/**
+ * get_html_document_attributes - returns the lang and dir attributes for the <html> element
+ *
+ * lang always follows the active locale; dir follows get_document_direction().
+ *
+ * @return string The escaped attribute string, starting with a space.
+ */
+function get_html_document_attributes() : string {
+	$locale = defined('CACTI_LOCALE') ? CACTI_LOCALE : 'en-US';
+
+	return " lang='" . htmlspecialchars($locale, ENT_QUOTES, 'UTF-8') . "' dir='" . get_document_direction($locale) . "'";
+}
+
+/**
  * read_user_i18n_setting - finds the current value of a i18n configuration setting
  *
  * @param string $config_name The name of the configuration setting to retrieve.
@@ -1028,6 +1133,15 @@ function read_user_i18n_setting(string $config_name) : mixed {
 		$effective_uid = $_SESSION[SESS_USER_ID];
 	} else {
 		$effective_uid = 0;
+	}
+
+	// a User who may not keep their own settings takes the User Group value
+	if (function_exists('read_user_group_setting')) {
+		$group_value = read_user_group_setting($config_name, $effective_uid);
+
+		if ($group_value !== false) {
+			return $group_value;
+		}
 	}
 
 	if (db_table_exists('settings_user')) {
@@ -1069,47 +1183,61 @@ function number_format_i18n(mixed $number, mixed $decimals = null, mixed $baseu 
 	}
 
 	$country = cacti_strtoupper($cacti_country);
+	$suffix  = '';
+
+	if ($decimals == -1 || $decimals == null) {
+		$fmt_decimals = 0;
+	} else {
+		$fmt_decimals = (int) $decimals;
+
+		if ($baseu > 0) {
+			if ($number >= $baseu ** 4) {
+				$number /= $baseu ** 4;
+				$suffix = __(' T');
+			} elseif ($number >= $baseu ** 3) {
+				$number /= $baseu ** 3;
+				$suffix = __(' G');
+			} elseif ($number >= $baseu ** 2) {
+				$number /= $baseu ** 2;
+				$suffix = __(' M');
+			} elseif ($number >= $baseu) {
+				$number /= $baseu;
+				$suffix = __(' K');
+			}
+		}
+	}
 
 	if (function_exists('numfmt_create')) {
-		$fmt_key = $cacti_locale . '_' . $country;
-		$fmt     = numfmt_create($fmt_key, NumberFormatter::DECIMAL);
+		$locale_key = (string) ($cacti_locale ?? '');
 
-		if ($decimals == null) {
-			$decimals = 0;
+		if ($locale_key !== '' && !str_contains($locale_key, '-') && !str_contains($locale_key, '_') && $country !== '') {
+			$fmt_key = $locale_key . '_' . $country;
+		} else {
+			$fmt_key = str_replace('-', '_', $locale_key);
 		}
 
-		if ($fmt !== null) {
-			numfmt_set_attribute($fmt, NumberFormatter::MAX_FRACTION_DIGITS, $decimals);
+		$fmt = numfmt_create($fmt_key, NumberFormatter::DECIMAL);
 
-			return numfmt_format($fmt, $number);
+		if ($fmt !== null) {
+			numfmt_set_attribute($fmt, NumberFormatter::MAX_FRACTION_DIGITS, $fmt_decimals);
+
+			return numfmt_format($fmt, (float) $number) . $suffix;
 		}
 
 		cacti_log('DEBUG: Number format \'' . $fmt_key . '\' was unavailable, using older methods', false, 'i18n', POLLER_VERBOSITY_HIGH);
 	}
 
-	$origlocales = explode(';', (string) setlocale(LC_ALL, null));
-	setlocale(LC_ALL, $cacti_locale);
+	$origlocales = explode(';', (string) setlocale(LC_ALL, '0'));
+	setlocale(LC_ALL, strlen((string) $cacti_locale) < 255 ? (string) $cacti_locale : 'C');
 	$locale = localeconv();
 
-	if ($decimals == -1 || $decimals == null) {
-		$number = number_format($number, 0, $locale['decimal_point'], $locale['thousands_sep']);
-	} elseif ($number >= $baseu ** 4) {
-		$number = number_format($number / $baseu ** 4, $decimals, $locale['decimal_point'], $locale['thousands_sep']) . __(' T');
-	} elseif ($number >= $baseu ** 3) {
-		$number = number_format($number / $baseu ** 3, $decimals, $locale['decimal_point'], $locale['thousands_sep']) . __(' G');
-	} elseif ($number >= $baseu ** 2) {
-		$number = number_format($number / $baseu ** 2, $decimals, $locale['decimal_point'], $locale['thousands_sep']) . __(' M');
-	} elseif ($number >= $baseu) {
-		$number = number_format($number / $baseu, $decimals, $locale['decimal_point'], $locale['thousands_sep']) . __(' K');
-	} else {
-		$number = number_format($number, $decimals, $locale['decimal_point'], $locale['thousands_sep']);
-	}
+	$number = number_format((float) $number, $fmt_decimals, $locale['decimal_point'], $locale['thousands_sep']) . $suffix;
 
 	foreach ($origlocales as $locale_setting) {
 		if (str_contains($locale_setting, '=')) {
 			[$category, $locale] = explode('=', $locale_setting);
 		} else {
-			$category = LC_ALL;
+			$category = 'LC_ALL';
 			$locale   = $locale_setting;
 		}
 
@@ -1150,8 +1278,6 @@ function get_new_user_default_language() : string {
  * @param string $text The debug message to log.
  * @param int    $mode The file append mode. Default is FILE_APPEND.
  * @param string $eol  The end-of-line character(s) to use. Default is PHP_EOL.
- *
- * @return void
  */
 function i18n_debug(string $text, int $mode = FILE_APPEND, string $eol = PHP_EOL) : void {
 	global $config;
@@ -1167,13 +1293,11 @@ function i18n_debug(string $text, int $mode = FILE_APPEND, string $eol = PHP_EOL
  * @param string $text The text to be logged.
  * @param int    $mode The file append mode. Default is FILE_APPEND.
  * @param string $eol  The end-of-line character(s) to append to the text. Default is PHP_EOL.
- *
- * @return void
  */
 function i18n_text_debug(string $text, int $mode = FILE_APPEND, string $eol = PHP_EOL) : void {
 	global $config;
 
-	if (!empty($config['i18n_text_log']) && is_writable($config['i18n_log'])) {
+	if (!empty($config['i18n_text_log']) && is_writable($config['i18n_text_log'])) {
 		file_put_contents($config['i18n_text_log'], $text . $eol, $mode);
 	}
 }

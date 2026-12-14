@@ -1,0 +1,1 @@
+Fail the data source test when a script or script server data query returns U, so Test Data Sources skips data query graphs that would never have data

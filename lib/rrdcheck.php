@@ -26,7 +26,7 @@ function get_rrdfiles(int $thread_id = 1, int $max_threads = 1) : array {
 	static $newrows = [];
 
 	if (cacti_sizeof($newrows)) {
-		return $newrows[$thread_id - 1];
+		return $newrows[$thread_id - 1] ?? [];
 	}
 
 	$rows = db_fetch_assoc_prepared('SELECT dtd.data_source_profile_id, dtd.local_data_id,
@@ -51,7 +51,11 @@ function get_rrdfiles(int $thread_id = 1, int $max_threads = 1) : array {
 		GROUP BY dtd.local_data_id',
 		[CACTI_PATH_RRA]);
 
-	if ($max_threads == 1) {
+	if (!cacti_sizeof($rows)) {
+		return [];
+	}
+
+	if ($max_threads === 1) {
 		$newrows[0] = $rows;
 
 		return $rows;
@@ -71,8 +75,6 @@ function get_rrdfiles(int $thread_id = 1, int $max_threads = 1) : array {
  * when running in debug mode.
  *
  * @param string $message The message to display
- *
- * @return void
  */
 function rrdcheck_debug(string $message) : void {
 	global $debug;
@@ -87,8 +89,6 @@ function rrdcheck_debug(string $message) : void {
  * check all RRDfiles (missing files, ...) and stored information (NaN)
  *
  * @param int $thread_id The rrdcheck parallel thread id
- *
- * @return void
  */
 function do_rrdcheck(int $thread_id = 1) : void {
 	global $type;
@@ -221,6 +221,11 @@ function do_rrdcheck(int $thread_id = 1) : void {
 					$output = rrdtool_execute('info ' . cacti_escapeshellarg($file), false, RRDTOOL_OUTPUT_STDOUT, false, 'RRDCHECK');
 				} else {
 					$output = rrdcheck_rrdtool_execute(['info', $file], $pipes);
+
+					// RRDtool stopped answering, so nothing is known about this and the next files
+					if ($output === null) {
+						break;
+					}
 				}
 
 				$matches     = [];
@@ -277,7 +282,7 @@ function do_rrdcheck(int $thread_id = 1) : void {
 				}
 
 				$cacti_ds = rrdtool_function_info_from_ds($local_data_id);
-				$cacti_ds = isset($cacti_ds['ds']) ? $cacti_ds['ds'] : [];
+				$cacti_ds = $cacti_ds['ds'] ?? [];
 
 				foreach (rrdcheck_ds_findings($data_sources, $rrd_info, $cacti_ds, $file) as $finding) {
 					$suffix = $finding['spec'] !== '' ? '  ' . rrdcheck_tune_rrdfile($file, $finding['spec'], $local_data_id, $use_proxy, $pipes) . '.' : '';
@@ -331,6 +336,10 @@ function do_rrdcheck(int $thread_id = 1) : void {
 					$info_array = rrdtool_execute('fetch ' . cacti_escapeshellarg($file) . " LAST -s $pstart -e $pend", false, RRDTOOL_OUTPUT_STDOUT, false, 'RRDCHECK');
 				} else {
 					$info_array = rrdcheck_rrdtool_execute(['fetch', $file, 'LAST', '-s', $pstart, '-e', $pend], $pipes);
+
+					if ($info_array === null) {
+						break;
+					}
 				}
 
 				// don't do anything if RRDfile did not return data
@@ -367,10 +376,8 @@ function do_rrdcheck(int $thread_id = 1) : void {
 							$dsses += cacti_sizeof($data_source_names);
 							$first  = false;
 						} else {
-							$parts = explode(':', $line);
-							$data  = explode(' ', trim($parts[1]));
-
-							foreach ($data as $index=>$number) {
+							// a line that is not a data row yields null and is not counted
+							foreach (rrdcheck_fetch_row_values($line) ?? [] as $index=>$number) {
 								if ($index == 0) {
 									// only onetime for each row
 									$lines_24++;
@@ -391,7 +398,7 @@ function do_rrdcheck(int $thread_id = 1) : void {
 						}
 					}
 
-					$notified = false;
+					$notified = [];
 
 					// 24 hour statistics
 					foreach ($nan_24 as $index => $count) {
@@ -420,7 +427,7 @@ function do_rrdcheck(int $thread_id = 1) : void {
 								]
 							);
 
-							$notified = true;
+							$notified[$index] = true;
 						} elseif ($ratio > 0.5) {
 							db_execute_prepared('INSERT INTO rrdcheck
 								(local_data_id, test_date, message)
@@ -436,7 +443,7 @@ function do_rrdcheck(int $thread_id = 1) : void {
 					// 1 hour statistics
 
 					foreach ($nan_1 as $index=>$count) {
-						if ($notified) {
+						if (isset($notified[$index])) {
 							// 24hour notified, skipping
 							continue;
 						}
@@ -506,6 +513,26 @@ function do_rrdcheck(int $thread_id = 1) : void {
 		set_config_option('rrdcheck_total_rrds_' . $type . '_' . $thread_id, $rrd_files);
 		set_config_option('rrdcheck_total_dsses_' . $type . '_' . $thread_id, $total_dsses);
 	}
+}
+
+/**
+ * rrdcheck_fetch_row_values - returns the values of one 'timestamp: value value ...'
+ * data line of rrdtool fetch output.  Any other line, such as an 'ERROR: ...'
+ * message or a line without a value field, is not a data row and yields null,
+ * so it is neither counted as a row nor scanned for NaN values.
+ *
+ * @param string $line A trimmed line of rrdtool fetch output after the header
+ *
+ * @return list<string>|null The values in data source order, or null for a non-data line
+ */
+function rrdcheck_fetch_row_values(string $line) : ?array {
+	$parts = explode(':', $line, 2);
+
+	if (!isset($parts[1]) || !is_numeric(trim($parts[0]))) {
+		return null;
+	}
+
+	return explode(' ', trim($parts[1]));
 }
 
 /**
@@ -603,7 +630,7 @@ function rrdcheck_tune_rrdfile(string $file, string $spec, int $local_data_id, b
 	}
 
 	if (!$use_proxy) {
-		if (!data_source_path_within_rra($file)) {
+		if (!data_source_path_is_allowed($file)) {
 			cacti_log("ERROR: RRDcheck - RRDfile resolves outside the RRA directory, tune not run - DS[$local_data_id] File[$file]", false, 'RRDCHECK');
 
 			return 'the RRDfile is outside the RRA directory so the tune was not run';
@@ -621,7 +648,7 @@ function rrdcheck_tune_rrdfile(string $file, string $spec, int $local_data_id, b
 		$failed = ($output === false || trim((string) $output) !== '');
 	} else {
 		$output = rrdcheck_rrdtool_execute(['tune', $file, $spec], $pipes);
-		$failed = ($output === null || $output === false || strpos((string) $output, 'ERROR') !== false || strpos((string) $output, 'OK') === false);
+		$failed = ($output === null || $output === false || str_contains((string) $output, 'ERROR') || !str_contains((string) $output, 'OK'));
 	}
 
 	if ($failed) {
@@ -640,8 +667,6 @@ function rrdcheck_tune_rrdfile(string $file, string $spec, int $local_data_id, b
  * table so that the statistics can be graphed as well.
  *
  * @param string $type The type of statistics to log, either 'HOURLY', 'BOOST'.
- *
- * @return void
  */
 function rrdcheck_log_statistics(string $type) : void {
 	global $start;
@@ -711,8 +736,6 @@ function rrdcheck_log_statistics(string $type) : void {
  * @param string $type       The type of child, MAJOR, DAILY, BOOST
  * @param int    $thread_id  The parallel thread id
  * @param float  $total_time The total time to collect date
- *
- * @return void
  */
 function rrdcheck_log_child_stats(string $type, int $thread_id, float $total_time) : void {
 	$rrd_user = db_fetch_cell_prepared('SELECT SUM(value)
@@ -797,34 +820,9 @@ function rrdcheck_error_handler(int $errno, string $errmsg, string $filename, in
 }
 
 /**
- * rrdcheck_purge_old_findings - prune rrdcheck findings older than the retention
- * window so the table does not grow without bound. The cutoff is computed in PHP
- * and compared against the stored test_date, which keeps the statement portable
- * and lets it be exercised directly in tests.
- *
- * @param int $retention_days Number of days of findings to keep. Values below 1
- *                            fall back to the 7 day default.
- *
- * @return string The cutoff datetime (Y-m-d H:i:s) used for the purge.
- */
-function rrdcheck_purge_old_findings(int $retention_days = 7) : string {
-	if ($retention_days < 1) {
-		$retention_days = 7;
-	}
-
-	$cutoff = date('Y-m-d H:i:s', time() - ($retention_days * 86400));
-
-	db_execute_prepared('DELETE FROM rrdcheck WHERE test_date < ?', [$cutoff]);
-
-	return $cutoff;
-}
-
-/**
  * rrdcheck_boost_bottom - this routine accommodates rrdcheck after the boost process
  * has completed.  The use of boost will require boost version 2.5 or above.  The idea
  * if that rrdcheck will be started on the boost cycle.
- *
- * @return void
  */
 function rrdcheck_boost_bottom() : void {
 	if (read_config_option('rrdcheck_enable') == 'on') {
@@ -838,8 +836,7 @@ function rrdcheck_boost_bottom() : void {
 
 		rrdcheck_wait_for_children('bmaster', $expected_children);
 
-		// delete old data
-		rrdcheck_purge_old_findings();
+		// poller_maintenance.php trims old findings to rrdcheck_retention
 
 		rrdcheck_log_statistics('BOOST');
 	}
@@ -857,8 +854,6 @@ function rrdcheck_boost_bottom() : void {
  *
  * @param string $type              The process type (e.g. 'bmaster')
  * @param int    $expected_children Number of children rrdcheck_launch_children() launched
- *
- * @return void
  */
 function rrdcheck_wait_for_children(string $type, int $expected_children) : void {
 	if ($expected_children <= 0) {
@@ -887,8 +882,6 @@ function rrdcheck_wait_for_children(string $type, int $expected_children) : void
  * rrdcheck_poller_bottom - this routine launches the main rrdcheck poller.
  * It is forked independently
  * to the Cacti poller after all polling has finished.
- *
- * @return void
  */
 function rrdcheck_poller_bottom() : void {
 	if (read_config_option('rrdcheck_enable') == 'on') {
@@ -975,10 +968,11 @@ function rrdcheck_rrdtool_init() : array {
  *                              the first element is the sub-command and the remaining
  *                              elements are escaped before being joined
  * @param array        $pipes   An array of stdin and stdout pipes to read and write data from
+ * @param int          $timeout The number of seconds to wait for RRDtool to write.
  *
- * @return mixed The output from RRDtool
+ * @return mixed The output from RRDtool, or null without an answer
  */
-function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes) : mixed {
+function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes, int $timeout = 60) : mixed {
 	static $broken = false;
 
 	if (is_array($command)) {
@@ -987,7 +981,7 @@ function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes) : mixed 
 		$command = (string) array_shift($args);
 
 		if (cacti_sizeof($args)) {
-			$command .= ' ' . implode(' ', array_map('cacti_escapeshellarg', $args));
+			$command .= ' ' . implode(' ', array_map(cacti_escapeshellarg(...), $args));
 		}
 	}
 
@@ -1001,16 +995,12 @@ function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes) : mixed 
 	$return_code = fwrite($pipes[0], $command);
 
 	if (is_resource($pipes[1])) {
-		while (!feof($pipes[1])) {
-			$stdout .= fgets($pipes[1], 4096);
+		$stdout = cacti_rrdtool_read_answer($pipes[1], $timeout, 'The remaining RRDfiles of this RRDcheck process are skipped.', 'RRDCHECK');
 
-			if (substr_count($stdout, 'OK')) {
-				break;
-			}
+		if ($stdout === null) {
+			$broken = true;
 
-			if (substr_count($stdout, 'ERROR')) {
-				break;
-			}
+			return null;
 		}
 	} elseif (!$broken) {
 		cacti_log('ERROR: RRDtool was unable to fork.  Likely RRDtool can not be found or system out of resources.  Blocking subsequent messages.', false, 'POLLER');
@@ -1018,7 +1008,7 @@ function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes) : mixed 
 		$broken = true;
 	}
 
-	if ($stdout != '') {
+	if ($stdout !== '') {
 		return $stdout;
 	}
 
@@ -1034,6 +1024,9 @@ function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes) : mixed 
  * @return int The status of the close
  */
 function rrdcheck_rrdtool_close($process) : int {
+	// an RRDtool that stopped answering would block proc_close() until it ends
+	proc_terminate($process);
+
 	return proc_close($process);
 }
 
@@ -1082,22 +1075,16 @@ function rrdcheck_launch_children(string $type) : int {
  * @return string The sub type
  */
 function rrdcheck_get_subtype(string $type) : string {
-	switch($type) {
-		case 'master':
-		case 'pmaster':
-			return 'child';
-		case 'bmaster':
-			return 'bchild';
-		default:
-			return 'unknown';
-	}
+	return match ($type) {
+		'master', 'pmaster' => 'child',
+		'bmaster'           => 'bchild',
+		default             => 'unknown',
+	};
 }
 
 /**
  * rrdcheck_kill_running_processes - this function is part of an interrupt
  * handler to kill children processes when the parent is killed.
- *
- * @return void
  */
 function rrdcheck_kill_running_processes() : void {
 	global $type;
@@ -1119,7 +1106,7 @@ function rrdcheck_kill_running_processes() : void {
 	}
 
 	if (cacti_sizeof($processes)) {
-		foreach ($processes as $p) {
+		foreach (cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running((int) $p['pid'])) {
 				cacti_log(sprintf('WARNING: Killing rrdcheck %s PID %d due to another due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'BOOST');
 
@@ -1141,6 +1128,8 @@ function rrdcheck_kill_running_processes() : void {
  */
 function rrdcheck_processes_running($type) : int {
 	$sub_type = rrdcheck_get_subtype($type);
+
+	cacti_process_registry_retire_expired_foreign('rrdcheck', $sub_type);
 
 	$running = db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM processes

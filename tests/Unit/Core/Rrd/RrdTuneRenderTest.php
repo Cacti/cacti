@@ -28,14 +28,14 @@ function rrd_tune_capture(callable $callback) : string {
 	return $output;
 }
 
-test('rrdtool_tune_print_leaves emits balanced div rows for the web UI', function () {
+test('rrdtool_tune_print_leaves emits balanced div rows for the web UI', function (): void {
 	$diff = [
 		'The Graph requires 1 Data Sources but the RRDfile includes 2.',
 		'tune'   => ['/rra/x.rrd DEL:timeafter'],
 		'resize' => ['/rra/x.rrd 0 GROW 10'],
 	];
 
-	$output = rrd_tune_capture(function () use ($diff) {
+	$output = rrd_tune_capture(function () use ($diff): void {
 		rrdtool_tune_print_leaves($diff, true);
 	});
 
@@ -45,14 +45,14 @@ test('rrdtool_tune_print_leaves emits balanced div rows for the web UI', functio
 	expect(substr_count($output, '<div'))->toBe(substr_count($output, '</div>'));
 });
 
-test('rrdtool_tune_print_leaves emits plain text for the CLI', function () {
+test('rrdtool_tune_print_leaves emits plain text for the CLI', function (): void {
 	$diff = [
 		'Errors were found',
 		'nested' => ['Deeper error'],
 		'tune'   => ['ignored'],
 	];
 
-	$output = rrd_tune_capture(function () use ($diff) {
+	$output = rrd_tune_capture(function () use ($diff): void {
 		rrdtool_tune_print_leaves($diff, false);
 	});
 
@@ -62,14 +62,14 @@ test('rrdtool_tune_print_leaves emits plain text for the CLI', function () {
 	expect($output)->not->toContain('ignored');
 });
 
-test('rrdtool_tune_print_html renders self contained, balanced div boxes', function () {
+test('rrdtool_tune_print_html renders self contained, balanced div boxes', function (): void {
 	$diff = [
 		'Data Source timeafter is included but is not required',
 		'tune'   => ['/rra/x.rrd DEL:timeafter'],
 		'resize' => ['/rra/x.rrd 0 GROW 10'],
 	];
 
-	$output = rrd_tune_capture(function () use ($diff) {
+	$output = rrd_tune_capture(function () use ($diff): void {
 		rrdtool_tune_print_html('/rra/x.rrd', $diff);
 	});
 
@@ -85,22 +85,22 @@ test('rrdtool_tune_print_html renders self contained, balanced div boxes', funct
 	expect(substr_count($output, '<div'))->toBe(substr_count($output, '</div>'));
 });
 
-test('rrdtool_tune_print_html is empty when there is nothing to report', function () {
-	$output = rrd_tune_capture(function () {
+test('rrdtool_tune_print_html is empty when there is nothing to report', function (): void {
+	$output = rrd_tune_capture(function (): void {
 		rrdtool_tune_print_html('/rra/x.rrd', []);
 	});
 
 	expect($output)->toBe('');
 });
 
-test('rrdtool_tune_print_cli prints the rrdtool source commands', function () {
+test('rrdtool_tune_print_cli prints the rrdtool source commands', function (): void {
 	$diff = [
 		'An error leaf',
 		'tune'   => ['/rra/x.rrd DEL:timeafter'],
 		'resize' => ['/rra/x.rrd 0 GROW 10'],
 	];
 
-	$output = rrd_tune_capture(function () use ($diff) {
+	$output = rrd_tune_capture(function () use ($diff): void {
 		rrdtool_tune_print_cli('/rra/x.rrd', $diff);
 	});
 
@@ -111,7 +111,7 @@ test('rrdtool_tune_print_cli prints the rrdtool source commands', function () {
 	expect($output)->not->toContain('<div');
 });
 
-test('rrdtool_tune_execute runs the tune and resize commands and relocates the resized file', function () {
+test('rrdtool_tune_execute runs the tune and resize commands and relocates the resized file', function (): void {
 	$dir = sys_get_temp_dir() . '/rrd_tune_exec_' . getmypid();
 	@mkdir($dir);
 
@@ -124,19 +124,23 @@ test('rrdtool_tune_execute runs the tune and resize commands and relocates the r
 	];
 
 	// a recording executor stands in for rrdtool and, like the real resize,
-	// only produces resize.rrd when the resize command actually runs
+	// only produces resize.rrd, in the working directory, when the command runs
+	$previous = getcwd();
+	chdir($dir);
+
 	$commands = [];
-	$executor = function ($command) use (&$commands, $dir) {
+	$executor = function ($command) use (&$commands) {
 		$commands[] = $command;
 
 		if (strpos($command, 'resize ') === 0) {
-			file_put_contents($dir . '/resize.rrd', 'resized');
+			file_put_contents('resize.rrd', 'resized');
 		}
 
 		return true;
 	};
 
 	rrdtool_tune_execute($target, $diff, $executor);
+	chdir($previous);
 
 	// both commands must have been executed, not just the rename
 	expect($commands)->toHaveCount(2);
@@ -151,7 +155,7 @@ test('rrdtool_tune_execute runs the tune and resize commands and relocates the r
 	@rmdir($dir);
 });
 
-test('rrdtool_tune_execute skips the resize rename when no resize is produced', function () {
+test('rrdtool_tune_execute skips the resize rename when no resize is produced', function (): void {
 	$dir = sys_get_temp_dir() . '/rrd_tune_noresize_' . getmypid();
 	@mkdir($dir);
 
@@ -174,36 +178,37 @@ test('rrdtool_tune_execute skips the resize rename when no resize is produced', 
 	@rmdir($dir);
 });
 
-test('rrdtool_tune dispatches to the execute path when not showing the source', function () {
+test('rrdtool_tune dispatches to the execute path when not showing the source', function (): void {
 	$dir = sys_get_temp_dir() . '/rrd_tune_disp_' . getmypid();
 	@mkdir($dir);
 
 	$target = $dir . '/data.rrd';
 	file_put_contents($target, 'target');
-	file_put_contents($dir . '/resize.rrd', 'resized');
 
 	$diff = [
 		'resize' => [cacti_escapeshellarg($target) . ' 0 GROW 10'],
 	];
 
-	// no executor is supplied, so the real rrdtool_execute is invoked; it returns
-	// without side effects in this environment while the resize rename still runs
+	// no executor is supplied, so the real rrdtool_execute is invoked; it fails in
+	// this environment, which leaves the RRDfile alone, and prints no command
+	ob_start();
 	rrdtool_tune($target, $diff, false);
 
-	expect(file_get_contents($target))->toBe('resized');
+	expect(ob_get_clean())->not->toContain(' GROW ')
+		->and(file_get_contents($target))->toBe('target');
 
 	@unlink($target);
 	@rmdir($dir);
 });
 
-test('rrdtool_tune dispatches to the CLI printer under CACTI_CLI', function () {
+test('rrdtool_tune dispatches to the CLI printer under CACTI_CLI', function (): void {
 	expect(CACTI_CLI)->toBeTrue();
 
 	$diff = [
 		'tune' => ['/rra/x.rrd DEL:timeafter'],
 	];
 
-	$output = rrd_tune_capture(function () use ($diff) {
+	$output = rrd_tune_capture(function () use ($diff): void {
 		rrdtool_tune('/rra/x.rrd', $diff, true);
 	});
 

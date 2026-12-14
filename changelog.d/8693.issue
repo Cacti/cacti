@@ -1,0 +1,1 @@
+Keep the Card API widget helpers in lib/html.php from failing or emitting nan on unknown (U), empty, non-numeric or non-finite values, and draw no gauge arc at 0%

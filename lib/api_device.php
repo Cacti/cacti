@@ -27,8 +27,6 @@
  *
  * @param int    $poller_id The ID of the poller for which the device cache CRC is being updated.
  * @param string $variable  The base name of the variable to store the hash. Defaults to 'poller_replicate_device_cache_crc'.
- *
- * @return void
  */
 function api_device_cache_crc_update(int $poller_id, string $variable = 'poller_replicate_device_cache_crc') : void {
 	$hash = hash('ripemd160', date('Y-m-d H:i:s') . random_int(0, mt_getrandmax()) . "$poller_id");
@@ -39,8 +37,7 @@ function api_device_cache_crc_update(int $poller_id, string $variable = 'poller_
 /**
  * Removes a device from the system.
  *
- * @param  int  $device_id The ID of the device to be removed.
- * @return void
+ * @param int $device_id The ID of the device to be removed.
  */
 function api_device_remove(int $device_id) : void {
 	$poller_id = db_fetch_cell_prepared('SELECT poller_id
@@ -93,6 +90,7 @@ function api_device_remove(int $device_id) : void {
 		['DELETE FROM poller_reindex   WHERE host_id = ?', [$device_id]],
 		['DELETE FROM graph_tree_items WHERE host_id = ?', [$device_id]],
 		['DELETE FROM reports_items    WHERE host_id = ?', [$device_id]],
+		['DELETE FROM automation_aggregate_graphs WHERE host_id = ?', [$device_id]],
 		['DELETE FROM poller_command   WHERE command LIKE ?', [$device_id . ':%']]
 	];
 
@@ -149,8 +147,6 @@ function api_device_remove(int $device_id) : void {
  *
  * @param array|int $device_ids An array of device IDs or a single device ID to be purged.
  * @param int       $poller_id  The ID of the remote poller. Default is 0.
- *
- * @return void
  */
 function api_device_purge_from_remote(array|int $device_ids, int $poller_id = 0) : void {
 	if (!is_array($device_ids)) {
@@ -160,7 +156,7 @@ function api_device_purge_from_remote(array|int $device_ids, int $poller_id = 0)
 	if ($poller_id > 1) {
 		if (remote_poller_up($poller_id)) {
 			if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
-				$int_device_ids = array_map('intval', $device_ids);
+				$int_device_ids = array_map(intval(...), $device_ids);
 
 				db_execute('DELETE FROM host             WHERE      ' . db_in_clause('id', $int_device_ids), true, $rcnn_id);
 				db_execute('DELETE FROM host_graph       WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
@@ -196,8 +192,6 @@ function api_device_purge_from_remote(array|int $device_ids, int $poller_id = 0)
 
 /**
  * Remove any devices from the database that are marked for deletion.
- *
- * @return void
  */
 function api_device_purge_deleted_devices() : void {
 	$devices = db_fetch_assoc_prepared('SELECT id, poller_id
@@ -230,8 +224,6 @@ function api_device_purge_deleted_devices() : void {
  *
  * @param array $device_ids  An array of device IDs to be removed.
  * @param int   $delete_type The type of deletion to perform
- *
- * @return void
  */
 function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void {
 	if (cacti_sizeof($device_ids)) {
@@ -249,7 +241,7 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 		$data_sources = [];
 		$graphs       = [];
 
-		$int_device_ids    = array_map('intval', $device_ids);
+		$int_device_ids    = array_map(intval(...), $device_ids);
 		$devices_to_delete = implode(', ', $int_device_ids);
 
 		$data_sources = array_rekey(
@@ -316,7 +308,8 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 			'DELETE FROM host_snmp_cache  WHERE ' . db_in_clause('host_id', $int_device_ids),
 			'DELETE FROM host_value_cache WHERE ' . db_in_clause('host_id', $int_device_ids),
 			'DELETE FROM graph_tree_items WHERE ' . db_in_clause('host_id', $int_device_ids),
-			'DELETE FROM reports_items    WHERE ' . db_in_clause('host_id', $int_device_ids)
+			'DELETE FROM reports_items    WHERE ' . db_in_clause('host_id', $int_device_ids),
+			'DELETE FROM automation_aggregate_graphs WHERE ' . db_in_clause('host_id', $int_device_ids)
 		];
 
 		foreach ($cleanup_queries as $sql) {
@@ -381,8 +374,6 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
  * Disable an array of device ids
  *
  * @param array $device_ids An array of device IDs to be disabled.
- *
- * @return void
  */
 function api_device_disable_devices(array $device_ids) : void {
 	$raised = [];
@@ -420,8 +411,6 @@ function api_device_disable_devices(array $device_ids) : void {
  * Enable an array of device ids
  *
  * @param array $device_ids An array of device IDs to be enabled.
- *
- * @return void
  */
 function api_device_enable_devices(array $device_ids) : void {
 	$raised = [];
@@ -472,21 +461,35 @@ function api_device_enable_devices(array $device_ids) : void {
 		 * Only reprime poller cache if empty this allows support for pre 1.2.16
 		 * enable behavior.
 		 */
-		if (!cacti_sizeof($poller_cache)) {
+		if ((int) $poller_cache === 0) {
 			// update poller cache
 			$data_sources = db_fetch_assoc_prepared('SELECT id
 				FROM data_local
 				WHERE host_id = ?',
 				[$device_id]);
 
-			$poller_items = $local_data_ids = [];
+			$poller_items   = [];
+			$local_data_ids = [];
 
 			if (cacti_sizeof($data_sources)) {
 				foreach ($data_sources as $data_source) {
 					$local_data_ids[] = $data_source['id'];
 
 					// $poller_id was already looked up above for this $device_id
-					$poller_items = array_merge($poller_items, update_poller_cache($data_source['id'], false, $poller_id));
+					$items = update_poller_cache($data_source['id'], false, $poller_id);
+
+					if (cacti_sizeof($items)) {
+						foreach ($items as $item) {
+							$poller_items[] = $item;
+						}
+					}
+
+					if (cacti_sizeof($local_data_ids) >= 500) {
+						poller_update_poller_cache_from_buffer($local_data_ids, $poller_items, $poller_id);
+
+						$poller_items   = [];
+						$local_data_ids = [];
+					}
 				}
 			}
 
@@ -512,23 +515,128 @@ function api_device_enable_devices(array $device_ids) : void {
 }
 
 /**
+ * Tells which SNMPv3 pass phrases are too short for net-snmp, which needs at least 8
+ * characters for both.  An empty pass phrase is not checked here, and neither is a
+ * pass phrase whose protocol is [None].
+ *
+ * @param string $auth_passphrase The SNMPv3 authentication pass phrase.
+ * @param string $auth_protocol   The SNMPv3 authentication protocol.
+ * @param string $priv_passphrase The SNMPv3 privacy pass phrase.
+ * @param string $priv_protocol   The SNMPv3 privacy protocol.
+ *
+ * @return array The form fields whose pass phrase is 1 to 7 characters long.
+ */
+function api_device_snmpv3_short_passphrases(string $auth_passphrase, string $auth_protocol, string $priv_passphrase, string $priv_protocol) : array {
+	$short = [];
+
+	$auth_passphrase = preg_replace('/[\x00-\x1f\x7f]/', '', $auth_passphrase);
+	$priv_passphrase = preg_replace('/[\x00-\x1f\x7f]/', '', $priv_passphrase);
+
+	if ($auth_passphrase != '' && strlen($auth_passphrase) < 8 && $auth_protocol != '[None]') {
+		$short[] = 'snmp_password';
+	}
+
+	if ($priv_passphrase != '' && strlen($priv_passphrase) < 8 && $priv_protocol != '[None]') {
+		$short[] = 'snmp_priv_passphrase';
+	}
+
+	return $short;
+}
+
+/**
+ * Applies the SNMPv3 pass phrase length checks of the Device form to a Change Device
+ * Settings submission.  Each selected Device is checked as it will be after the change:
+ * a field that is not ticked keeps the Device's stored value, so a short privacy pass
+ * phrase is allowed on a Device whose privacy protocol is [None], and a Device that is
+ * not SNMP version 3 is skipped.  One Device that would end up with a short pass phrase
+ * that is in use refuses the whole submission.
+ *
+ * @param array $device_ids An array of device ids.
+ * @param array $post       An array representing the $_POST variable.
+ *
+ * @return bool True when the submission may be applied, false when a message was raised.
+ */
+function api_device_change_snmpv3_valid(array $device_ids, array $post) : bool {
+	$pairs = ['snmp_password' => 'snmp_auth_protocol', 'snmp_priv_passphrase' => 'snmp_priv_protocol'];
+
+	$ticked = static function (string $field) use ($post) : bool {
+		return isset($post["t_$field"]);
+	};
+
+	if (!$ticked('snmp_password') && !$ticked('snmp_auth_protocol') && !$ticked('snmp_priv_passphrase') && !$ticked('snmp_priv_protocol')) {
+		return true;
+	}
+
+	if ($ticked('snmp_version') && gnrv('snmp_version') != 3) {
+		return true;
+	}
+
+	$short = [];
+
+	foreach ($device_ids as $device_id) {
+		$stored = db_fetch_row_prepared("SELECT snmp_version, snmp_password, snmp_auth_protocol, snmp_priv_passphrase, snmp_priv_protocol
+			FROM host
+			WHERE id = ?
+			AND deleted = ''",
+			[$device_id]);
+
+		if (!is_array($stored) || !cacti_sizeof($stored) || (!$ticked('snmp_version') && $stored['snmp_version'] != 3)) {
+			continue;
+		}
+
+		$value = static function (string $field) use ($ticked, $stored) : string {
+			return (string) ($ticked($field) ? gnrv($field) : $stored[$field]);
+		};
+
+		foreach (api_device_snmpv3_short_passphrases(
+			$value('snmp_password'), $value('snmp_auth_protocol'),
+			$value('snmp_priv_passphrase'), $value('snmp_priv_protocol')
+		) as $field) {
+			if ($ticked($field) || $ticked($pairs[$field])) {
+				$short[$field] = true;
+			}
+		}
+	}
+
+	if (isset($short['snmp_password'])) {
+		raise_message(32);
+	}
+
+	if (isset($short['snmp_priv_passphrase'])) {
+		raise_message('snmp_priv_length', __('SNMPv3 Privacy Passphrases must be 8 characters or greater.'), MESSAGE_LEVEL_ERROR);
+	}
+
+	return !cacti_sizeof($short);
+}
+
+/**
  *  Given an array of device ids and the post variable, update a series of Device settings.
  *
  * @param array $device_ids An array of device IDs to update.
  * @param array $post       An associative array containing the POST data with the new options.
- *
- * @return void
  */
 function api_device_change_options(array $device_ids, array $post) : void {
+	if (!api_device_change_snmpv3_valid($device_ids, $post)) {
+		return;
+	}
+
 	global $fields_host_edit;
 
 	$previous_poller = -1;
 	$poller_ids      = [];
 	$raised          = [];
+	$stream_kept     = 0;
 
 	foreach ($device_ids as $device_id) {
 		foreach ($fields_host_edit as $field_name => $field_array) {
 			if (isset($post["t_$field_name"])) {
+				if ($field_name == 'poller_id' && api_device_is_stream((int) $device_id)) {
+					// A Stream Device moves itself to the Data Collector that receives its data
+					$stream_kept++;
+
+					continue;
+				}
+
 				if ($field_name == 'poller_id') {
 					$old_poller = db_fetch_cell_prepared('SELECT poller_id
 						FROM host
@@ -553,9 +661,7 @@ function api_device_change_options(array $device_ids, array $post) : void {
 					AND deleted = ''",
 					[gnrv($field_name), $device_id]);
 
-				if (!isset($poller_ids[$device_id])) {
-					$poller_ids[$device_id] = db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = ?', [$device_id]);
-				}
+				$poller_ids[$device_id] ??= db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = ?', [$device_id]);
 
 				$poller_id = $poller_ids[$device_id];
 
@@ -585,14 +691,50 @@ function api_device_change_options(array $device_ids, array $post) : void {
 
 		push_out_host($device_id);
 	}
+
+	if ($stream_kept > 0) {
+		raise_message('stream_poller_kept', __('%d Stream Device(s) kept their Data Collector.  A Stream Device moves itself to the Data Collector that receives its data.', $stream_kept), MESSAGE_LEVEL_WARN);
+	}
+}
+
+/**
+ * Tells whether a Device is a Stream Device.  A Stream receiver feeds it,
+ * so it belongs to the Data Collector that receives its data, and the Stream
+ * plugin moves it when that changes.
+ *
+ * @param int $device_id The id of the Device.
+ *
+ * @return bool True for a Stream Device.
+ */
+function api_device_is_stream(int $device_id) : bool {
+	$availability_method = db_fetch_cell_prepared('SELECT availability_method FROM host WHERE id = ?', [$device_id]);
+
+	return $availability_method == AVAIL_STREAM;
+}
+
+/**
+ * Count the Stream Devices among a set of Devices.
+ *
+ * @param array $device_ids The ids of the Devices.
+ *
+ * @return int The number of Stream Devices.
+ */
+function api_device_count_stream(array $device_ids) : int {
+	[$in, $params] = db_in_params($device_ids);
+
+	if ($in === '') {
+		return 0;
+	}
+
+	$params[] = AVAIL_STREAM;
+
+	return (int) db_fetch_cell_prepared("SELECT COUNT(*) FROM host WHERE id IN ($in) AND availability_method = ?", $params);
 }
 
 /**
  * Clear all device level statistics and reset as if the device was new in Cacti
  *
  * @param array $device_ids An array of device IDs for which the statistics need to be cleared.
- *
- * @return void
  */
 function api_device_clear_statistics(array $device_ids) : void {
 	$raised = [];
@@ -633,8 +775,6 @@ function api_device_clear_statistics(array $device_ids) : void {
  * parent Device Template
  *
  * @param array $device_ids An array of device ids
- *
- * @return void
  */
 function api_device_sync_device_templates(array $device_ids) : void {
 	foreach ($device_ids as $device_id) {
@@ -655,8 +795,6 @@ function api_device_sync_device_templates(array $device_ids) : void {
  * @param int    $device_id      The ID of the device to which the data query is being added.
  * @param int    $data_query_id  The ID of the data query to be added.
  * @param string $reindex_method The method used for reindexing.
- *
- * @return void
  */
 function api_device_dq_add(int $device_id, int $data_query_id, string $reindex_method) : void {
 	db_execute_prepared('REPLACE INTO host_snmp_query
@@ -688,9 +826,8 @@ function api_device_dq_add(int $device_id, int $data_query_id, string $reindex_m
 /**
  * Removes a device->data query mapping
  *
- * @param  int  $device_id     The ID of the device.
- * @param  int  $data_query_id The ID of the data query to be removed.
- * @return void
+ * @param int $device_id     The ID of the device.
+ * @param int $data_query_id The ID of the data query to be removed.
  */
 function api_device_dq_remove(int $device_id, int $data_query_id) : void {
 	db_execute_prepared('DELETE FROM host_snmp_cache
@@ -707,6 +844,12 @@ function api_device_dq_remove(int $device_id, int $data_query_id) : void {
 		WHERE data_query_id = ?
 		AND host_id = ?',
 		[$data_query_id, $device_id]);
+
+	// a queued reindex for the removed mapping can never succeed, and failed reindexes are retained
+	db_execute_prepared('DELETE FROM poller_command
+		WHERE action = ?
+		AND command = ?',
+		[POLLER_COMMAND_REINDEX, $device_id . ':' . $data_query_id]);
 
 	$poller_id = db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = ?', [$device_id]);
 
@@ -727,6 +870,11 @@ function api_device_dq_remove(int $device_id, int $data_query_id) : void {
 					WHERE data_query_id = ?
 					AND host_id = ?',
 					[$data_query_id, $device_id], true, $rcnn_id);
+
+				db_execute_prepared('DELETE FROM poller_command
+					WHERE action = ?
+					AND command = ?',
+					[POLLER_COMMAND_REINDEX, $device_id . ':' . $data_query_id], true, $rcnn_id);
 			} else {
 				raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 			}
@@ -742,8 +890,6 @@ function api_device_dq_remove(int $device_id, int $data_query_id) : void {
  * @param int    $device_id      The ID of the device.
  * @param int    $data_query_id  The ID of the data query.
  * @param string $reindex_method The reindex method to be used.
- *
- * @return void
  */
 function api_device_dq_change(int $device_id, int $data_query_id, string $reindex_method) : void {
 	db_execute_prepared('INSERT INTO host_snmp_query
@@ -787,8 +933,6 @@ function api_device_dq_change(int $device_id, int $data_query_id, string $reinde
  *
  * @param int $device_id         The ID of the device.
  * @param int $graph_template_id The ID of the graph template.
- *
- * @return void
  */
 function api_device_gt_remove(int $device_id, int $graph_template_id) : void {
 	db_execute_prepared('DELETE FROM host_graph
@@ -862,7 +1006,8 @@ function api_device_replicate_out(int $device_id, int $poller_id = 1) : bool {
 		WHERE pi.host_id = ?',
 		[$device_id]);
 
-	replicate_table_to_poller($rcnn_id, $data, 'poller_item', $poller_id);
+	// keep the Remote Data Collector's own poll schedule for existing items
+	replicate_table_to_poller($rcnn_id, $data, 'poller_item', ['rrd_next_step']);
 
 	$data = db_fetch_assoc_prepared('SELECT h.*
 		FROM host AS h
@@ -1041,6 +1186,11 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 
 		if (cacti_sizeof($previous)) {
 			$previous_poller = $previous['poller_id'];
+
+			// A Stream Device moves itself to the Data Collector that receives its data
+			if ($previous['availability_method'] == AVAIL_STREAM) {
+				$poller_id = (int) $previous_poller;
+			}
 		} else {
 			$previous_poller = 0;
 		}
@@ -1092,6 +1242,13 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 			raise_message(32);
 			$_SESSION[SESS_ERROR_FIELDS]['snmp_password'] = 'snmp_password';
 		}
+
+		// net-snmp cannot make a key from a privacy pass phrase shorter than 8 characters, so
+		// every SNMPv3 request to the device would fail; an empty one means no privacy
+		if ($save['snmp_priv_passphrase'] != '' && strlen($save['snmp_priv_passphrase']) < 8 && $snmp_priv_protocol != '[None]') {
+			raise_message('snmp_priv_length', __('SNMPv3 Privacy Passphrases must be 8 characters or greater.'), MESSAGE_LEVEL_ERROR);
+			$_SESSION[SESS_ERROR_FIELDS]['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
+		}
 	} else {
 		$save['snmp_username']        = '';
 		$save['snmp_password']        = '';
@@ -1109,12 +1266,6 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 	/* disabled = 'on'   => regexp '^on$'
 	 * not disabled = '' => no regexp, but allow nulls */
 	$save['disabled']             = form_input_validate($disabled, 'disabled', '^on$', true, 3);
-
-	if ($save['disabled'] == 'on') {
-		if ($save['id'] > 0) {
-			api_device_disable_devices([$save['id']]);
-		}
-	}
 
 	$quick_save = api_device_quick_save($save);
 
@@ -1135,6 +1286,10 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 		$device_id = sql_save($save, 'host');
 
 		if ($device_id) {
+			if ($save['disabled'] == 'on') {
+				api_device_disable_devices([$device_id]);
+			}
+
 			if ($previous_poller > 1 && $poller_id != $previous_poller) {
 				if (remote_poller_up($previous_poller)) {
 					api_device_purge_from_remote($device_id, $previous_poller);
@@ -1204,6 +1359,10 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 				push_out_host($device_id, 0);
 			}
 
+			if ($id > 0 && $poller_id > 1 && $poller_id != $previous_poller) {
+				api_device_replicate_out($device_id, $poller_id);
+			}
+
 			// the host substitution cache is now stale; purge it
 			kill_session_var('sess_host_cache_array');
 
@@ -1254,9 +1413,10 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 
 		if (read_config_option('extended_paths') == 'on') {
 			$pattern  = read_config_option('extended_paths_type');
-			$maxdirs  = read_config_option('extended_paths_hashes');
+			$maxdirs  = intval(read_config_option('extended_paths_hashes'));
 
-			if (empty($maxdirs) || $maxdirs < 0 || !is_numeric($maxdirs)) {
+			// The same rule as generate_data_source_path() and cli/structure_rra_paths.php
+			if ($maxdirs <= 0) {
 				$maxdirs = 100;
 			}
 
@@ -1379,8 +1539,6 @@ function api_device_quick_save(array &$save) : bool {
  *
  * @param int $device_id          The ID of the device to update.
  * @param int $device_template_id The ID of the new device template to assign to the device.
- *
- * @return void
  */
 function api_device_update_host_template(int $device_id, int $device_template_id) : void {
 	static $raised = [];
@@ -1436,7 +1594,7 @@ function api_device_update_host_template(int $device_id, int $device_template_id
 							(host_id, snmp_query_id, reindex_method)
 							VALUES (?, ?, ?)',
 							[$device_id, $snmp_query['snmp_query_id'], read_config_option('reindex_method')], true, $rcnn_id);
-					} elseif ($raised[$poller_id]) {
+					} elseif (!isset($raised[$poller_id])) {
 						raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 						$raised[$poller_id] = true;
 					}
@@ -1506,10 +1664,11 @@ function api_device_update_host_template(int $device_id, int $device_template_id
 			WHERE htg.host_template_id = ?
 		) AS result
 		ON hg.graph_template_id=result.gtid
-		WHERE gt.id NOT IN (SELECT graph_template_id FROM snmp_query_graph)
+		WHERE hg.host_id = ?
+		AND gt.id NOT IN (SELECT graph_template_id FROM snmp_query_graph)
 	    HAVING gtid IS NULL
 	    ORDER BY gt.name',
-		[$device_id, $device_template_id]
+		[$device_id, $device_template_id, $device_id]
 	);
 
 	if (cacti_sizeof($unused_graph_templates)) {
@@ -1590,11 +1749,9 @@ function api_device_change_field_match(string $field_name) : bool {
  * @param int          $device_template The ID of the device template to synchronize.
  * @param array|string $device_ids      An array or comma-separated string of device IDs to update. Default is an empty string.
  * @param bool         $down_devices    Whether to include down devices in the synchronization. Default is false.
- *
- * @return void
  */
 function api_device_template_sync_template(int $device_template, array|string $device_ids = '', bool $down_devices = false) : void {
-	if ($down_devices == true) {
+	if ($down_devices === true) {
 		$status_where = '';
 	} else {
 		$status_where = ' AND status IN(3,2)';
@@ -1616,7 +1773,7 @@ function api_device_template_sync_template(int $device_template, array|string $d
 	}
 
 	if (cacti_sizeof($device_ids)) {
-		$device_ids   = array_map('intval', $device_ids);
+		$device_ids   = array_map(intval(...), $device_ids);
 		$status_where .= ' AND ' . db_in_clause('host.id', $device_ids);
 	}
 
@@ -1642,8 +1799,6 @@ function api_device_template_sync_template(int $device_template, array|string $d
  *
  * @param string|null $device_id   The ID of the device to ping. If null or empty, an error message is printed.
  * @param bool        $from_remote Indicates if the request is from a remote source. Default is false.
- *
- * @return void
  */
 function api_device_ping_device(string|null $device_id, bool $from_remote = false) : void {
 	global $snmp_error;
@@ -1672,7 +1827,7 @@ function api_device_ping_device(string|null $device_id, bool $from_remote = fals
 	$am   = $host['availability_method'];
 	$anym = false;
 
-	if ($host['poller_id'] != POLLER_ID && $from_remote == false) {
+	if ($host['poller_id'] != POLLER_ID && $from_remote === false) {
 		$url = CACTI_PATH_URL . 'remote_agent.php?action=ping&host_id=' . $host['id'];
 
 		$results = call_remote_data_collector($host['poller_id'], $url);
@@ -1811,7 +1966,7 @@ function api_device_ping_device(string|null $device_id, bool $from_remote = fals
 		print "<span class='" . $class . "'>" . htmle($ping->ping_response) . "</span>\n";
 	}
 
-	if ($anym == false && $host['disabled'] != 'on') {
+	if ($anym === false && $host['disabled'] != 'on') {
 		print __('No Ping or SNMP Availability Check in Use') . "<br><br>\n";
 	}
 }
@@ -1878,8 +2033,6 @@ function api_duplicate_device_template(int $_host_template_id, string $host_temp
  *
  * @param string $message The message to be logged.
  * @param bool   $force   If true, forces the message to be logged regardless of the debug setting. Default is false.
- *
- * @return void
  */
 function api_clone_message($message, $force = false) : void {
 	global $debug;
@@ -2612,7 +2765,7 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 
 	$device_template_hash = generate_hash();
 
-	if ($template_name == '') {
+	if ($template_name === '') {
 		$new_name = $device_template['name'] . $suffix;
 	} else {
 		$new_name = $template_name;
@@ -2676,11 +2829,11 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 	$objects = api_clone_device_template_get_objects($template_id);
 
 	$selection_ids = static function (string $selection, array $available) : array|false {
-		if ($selection == 'all') {
-			return array_map('intval', array_keys($available));
+		if ($selection === 'all') {
+			return array_map(intval(...), array_keys($available));
 		}
 
-		if ($selection == '') {
+		if ($selection === '') {
 			return [];
 		}
 
@@ -2692,7 +2845,7 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 			}
 		}
 
-		return array_values(array_unique(array_map('intval', $ids)));
+		return array_values(array_unique(array_map(intval(...), $ids)));
 	};
 
 	$included_graph_templates = $selection_ids($include_gt, $objects['graph_templates']);
@@ -2720,7 +2873,7 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 	));
 
 	foreach ($objects['data_templates'] as $data_template_id => $data_template) {
-		$graph_template_ids = array_map('intval', array_keys($data_template['graph_template_ids']));
+		$graph_template_ids = array_map(intval(...), array_keys($data_template['graph_template_ids']));
 
 		if (array_intersect($selected_graph_templates, $graph_template_ids) &&
 			!in_array((int) $data_template_id, $selected_data_templates, true)) {
@@ -3215,8 +3368,6 @@ function api_clone_device_template(int $template_id, string $template_name, stri
  *
  * @param string $type The type of download, either 'templates' or 'archives'.
  * @param array  $ids  An array of template or archive IDs to be included in the download.
- *
- * @return void
  */
 function api_device_template_download(string $type, array $ids) : void {
 	if (!in_array($type, ['templates', 'archives'], true)) {
@@ -3238,7 +3389,7 @@ function api_device_template_download(string $type, array $ids) : void {
 	$name = 'unknown';
 
 	if (cacti_sizeof($ids) == 1) {
-		if ($type == 'templates') {
+		if ($type === 'templates') {
 			$name = clean_up_name((string) db_fetch_cell_prepared('SELECT name FROM host_template WHERE id = ?', $ids));
 		} else {
 			$name = clean_up_name((string) db_fetch_cell_prepared('SELECT name FROM host_template_archive WHERE id = ?', $ids));
@@ -3267,7 +3418,7 @@ function api_device_template_download(string $type, array $ids) : void {
 		foreach ($ids as $id) {
 			$data = [];
 
-			if ($type == 'archives') {
+			if ($type === 'archives') {
 				$data = db_fetch_row_prepared('SELECT * FROM host_template_archive WHERE id = ?', [$id]);
 
 				if (!cacti_sizeof($data)) {

@@ -109,8 +109,12 @@ mdw.actions.initHotKeys = function() {
 	if (mdw.cache.hotkeysActive) return;
 
 	document.addEventListener('keydown', (event) => {
-		// skip if user is focusing a form element
-		if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+		// synthetic events, such as those from browser autofill, carry no key or code
+		if (!event.key || !event.code) return;
+
+		// skip if user is focusing a form element or editable content
+		const active = document.activeElement;
+		if (active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.isContentEditable)) return;
 
 		const parts = [];
 		if (event.ctrlKey)  parts.push('CTRL');
@@ -122,6 +126,9 @@ mdw.actions.initHotKeys = function() {
 		if (event.code.startsWith('Digit')) {
 			// extract the actual digit from "Digit2" -> "2"
 			keyName = event.code.replace('Digit', '');
+		} else if (/^Key[A-Z]$/.test(event.code)) {
+			// with Alt held, macOS reports a composed character in event.key, so use the key code ("KeyC" -> "C")
+			keyName = event.code.slice(3);
 		} else {
 			keyName = event.key.toUpperCase();
 		}
@@ -131,8 +138,8 @@ mdw.actions.initHotKeys = function() {
 
 		const combo = parts.join('+');
 
-		// find element with matching data-hotkey attribute
-		const targetEl = document.querySelector(`[data-hotkey="${combo}"]`);
+		// find element with matching data-hotkey attribute; compare values, as a key such as " cannot be placed in a selector
+		const targetEl = Array.from(document.querySelectorAll('[data-hotkey]')).find((el) => el.dataset.hotkey === combo);
 
 		if (targetEl) {
 			// stop cacti and browser defaults immediately
@@ -221,33 +228,36 @@ restoreLocalStorage();
  * called by cacti once the document is ready
  */
 function themeReady() {
-	/* setup basic theme layout and manager instances */
-	setupTheme();
+	// The page stays hidden until the theme state is ready, so reveal it even if a step below fails.
+	try {
+		/* setup basic theme layout and manager instances */
+		setupTheme();
 
-	/* initialize global hotkey dispatcher via dom attributes */
-	mdw.actions.initHotKeys()
+		/* initialize global hotkey dispatcher via dom attributes */
+		mdw.actions.initHotKeys()
 
-	/* process initial elements and trigger plugin refreshes */
-	setupDefaultElements();
+		/* process initial elements and trigger plugin refreshes */
+		setupDefaultElements();
 
-	/* start the mutation observer to handle future cacti ajax updates */
-	if (mdw.uiObserver && typeof mdw.uiObserver.init === 'function') {
-		mdw.uiObserver.init();
-	}
+		/* start the mutation observer to handle future cacti ajax updates */
+		if (mdw.uiObserver && typeof mdw.uiObserver.init === 'function') {
+			mdw.uiObserver.init();
+		}
 
-updateNavigation();
-updateAjaxAnchors();
-setThemeColor();
+		updateNavigation();
+		updateAjaxAnchors();
+		setThemeColor();
 
-	//hideConsoleNavigation();
-	setupThemeActions();
+		//hideConsoleNavigation();
+		setupThemeActions();
 
-	// set PWA Layout attribute
-	checkPWADisplayMode();
-
-	/* disable the initial theme loading overlay */
-	if (typeof themeLoader === 'function') {
-		themeLoader('off');
+		// set PWA Layout attribute
+		checkPWADisplayMode();
+	} finally {
+		/* disable the initial theme loading overlay */
+		if (typeof themeLoader === 'function') {
+			themeLoader('off');
+		}
 	}
 
 	console.log('[Midwinter] UI fully initialized and reactive.');
@@ -259,11 +269,14 @@ function checkPWADisplayMode() {
 	let displayModeQuery = window.matchMedia('(display-mode: standalone)');
 	setDocumentAttribute('theme-pwa', (displayModeQuery.matches) ? 'on' : 'off' );
 
-	// monitor changes
-	displayModeQuery.addEventListener('change', (e) => {
-		setDocumentAttribute('theme-pwa', (e.matches) ? 'on' : 'off' );
+	// monitor changes; themeReady() runs on every page load, so register the listener once
+	if (!mdw.cache.pwaListener) {
+		mdw.cache.pwaListener = true;
+		displayModeQuery.addEventListener('change', (e) => {
+			setDocumentAttribute('theme-pwa', (e.matches) ? 'on' : 'off' );
 
-	});
+		});
+	}
 
 	// TODO conflict with fullscreen mode
 }
@@ -276,6 +289,11 @@ function hideConsoleNavigation() {
 
 function updateAjaxAnchors() {
 	$('a.pic, a.linkOverDark, a.linkEditMain, a.console, a.hyperLink, a.tab').not('[href^="http"], [href^="https"], [href^="#"], [href^="mailto"], [target="_blank"]').rebind('click', function(event) {
+		/* leave modified clicks, such as open in a new tab, to the browser */
+		if (!shouldCaptureClick(event)) {
+			return;
+		}
+
 		event.preventDefault();
 		event.stopPropagation();
 
@@ -296,8 +314,10 @@ function updateAjaxAnchors() {
 			pageName = basename(href);
 		}
 
-		/* close the console navigation afterward */
-		$('#mdw-SideBarContainer [class^="mdw-ConsoleNavigationBox"]').removeClass('visible');
+		/* close the console navigation afterward, keeping box state and buttons in step */
+		if (mdw.obj.ctrl.nav) {
+			mdw.obj.ctrl.nav.closeAllBoxes();
+		}
 
 		loadUrl({url:href});
 		return false;
@@ -329,21 +349,22 @@ function midWinterNavigation(element) {
 }
 
 function updateNavigation() {
-	// use different search patterns until we have a valid location to populate the new breadcrumb navigation
+	// use different search patterns until we have a valid location to populate the new breadcrumb navigation;
+	// the page address is escaped, so a quote or backslash in it cannot end or break a selector
 	let menu_element;
-	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href$="'+window.location.pathname+window.location.search+'"').first();
+	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href$="'+CSS.escape(window.location.pathname+window.location.search)+'"]').first();
 	if (menu_element.length !== 0) return midWinterNavigation(menu_element);
-	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href$="'+window.location.pathname+'"').first();
+	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href$="'+CSS.escape(window.location.pathname)+'"]').first();
 	if (menu_element.length !== 0) return midWinterNavigation(menu_element);
-	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href$="'+window.location.pathname+'index.php"').first();
+	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href$="'+CSS.escape(window.location.pathname+'index.php')+'"]').first();
 	if (menu_element.length !== 0) return midWinterNavigation(menu_element);
 
 	// Append an action if the user did not provide one based upon the cactiAction variable
-	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href^="'+window.location.pathname+'?action='+cactiAction+'"').first();
+	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href^="'+CSS.escape(window.location.pathname+'?action='+(typeof cactiAction !== 'undefined' ? cactiAction : ''))+'"]').first();
 	if (menu_element.length !== 0) return midWinterNavigation(menu_element);
 
 	// Choose what fits best in situations where users have cleared their settings
-	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href^="'+window.location.pathname+'"').first();
+	menu_element = $('[class^="mdw-ConsoleNavigationBox"] a[href^="'+CSS.escape(window.location.pathname)+'"]').first();
 	if (menu_element.length !== 0) return midWinterNavigation(menu_element);
 }
 
@@ -451,7 +472,9 @@ function setupTheme() {
 			if (cactiConsoleAllowed) {
 				$("#navBackdrop").on('click', function() {
 					/* hide open menu boxes first and remove menu selection */
-					$('[class^="cactiConsoleNavigation"]').removeClass('visible');
+					if (mdw.obj.ctrl.nav) {
+						mdw.obj.ctrl.nav.closeAllBoxes();
+					}
 					loadUrl({url:urlPath+'index.php'});
 				});
 			} else {
@@ -517,17 +540,25 @@ function setupThemeActions() {
 	$('[data-scope="theme"][id^="mdw_"]:not([type="range"]), ' +
 		'a[data-scope="theme"], ' +
 		'i[data-func!=""][data-func]'
-	).off().on('click', function(e) {
+	).off('click.mdwTheme').on('click.mdwTheme', function(e) {
 		let fname = $(this).attr('data-func');
 		if(is_function(fname)) window[fname](e);
 	});
 
-	$('input[type="range"][data-scope="theme"][id^="mdw_"]').off().on('change', function(e) {
+	$('input[type="range"][data-scope="theme"][id^="mdw_"]').off('change.mdwTheme').on('change.mdwTheme', function(e) {
 		let fname = $(this).attr('data-func');
 		if(is_function(fname)) window[fname](e);
 	});
 
-	document.addEventListener("fullscreenchange", fullScreenChangeHandler);
+	// Bound here rather than as onchange/oninput attributes, which a nonce CSP blocks.
+	$('#mdw_themeFontSize').off('change.mdwTheme input.mdwTheme')
+		.on('change.mdwTheme', function() { changeGuiFontSize(); })
+		.on('input.mdwTheme', function() { changeGuiFontSize(false); });
+
+	if (!mdw.fullscreenListenerAdded) {
+		document.addEventListener("fullscreenchange", fullScreenChangeHandler);
+		mdw.fullscreenListenerAdded = true;
+	}
 
 	// make popover draggable
 	$('#mdw-GridContainer-PopOver').draggable({
@@ -537,8 +568,6 @@ function setupThemeActions() {
 			$(this).css('transform', 'translateX(0)');
 		}
 	});
-
-	$('.graphPage').off().on('resize', function() { alert(); })
 }
 
 function redirect(event) {
@@ -752,30 +781,40 @@ function setupDefaultElements() {
 				'</div>').prependTo(mdw.domMap.cactiNavRight); // Use Mapping
 		}
 
-		$(".elementOnTop").empty();
-		$("#mdw-ActionBarMiddle").empty();
+		// This also runs after partial updates, such as a dialog loaded into #main, that
+		// keep the page content. Its title, tabs and save row were already moved out of
+		// #main, so only clear the top bar once #main holds new content, and leave
+		// dialog content where it is.
+		const dialogContent = '#cdialog *, .cdialog *, .ui-dialog *';
 
-		// --- Move table elements to Midwinter containers ---
-		if ($("#main > div.tabs:first").length) {
-			$("#main > div.tabs:first").closest('div').detach().appendTo('#tableTabsOnTop');
-		}
+		if (midwinterContentChanged($("#elementsOnTop").data('mdwContent'), midwinterContentState($('#main')[0]))) {
+			$(".elementOnTop").empty();
+			$("#mdw-ActionBarMiddle").empty();
 
-		if ($("#main div.cactiTableTitleRow").length) {
-			const $titleRow = $("#main div.cactiTableTitleRow:first");
-			$titleRow.children(".cactiTableTitle").detach().appendTo('#tableTitleOnTop');
-			$titleRow.children(".cactiTableAction:not(:empty)").detach().appendTo('#tableActionOnTop');
-			$titleRow.children(".cactiTableButton:not(:empty)").detach().appendTo('#mdw-ActionBarMiddle');
-			$titleRow.remove();
-
-			if ($("#main div.saveRow").length) {
-				$("#main div.saveRow").detach().appendTo('#tableActionOnTop');
-			} else if ($("#main div.actionsDropdown").length) {
-				$("#main div.actionsDropdown > div > span").detach().appendTo('#tableActionOnTop');
+			// --- Move table elements to Midwinter containers ---
+			if ($("#main > div.tabs:first").length) {
+				$("#main > div.tabs:first").closest('div').detach().appendTo('#tableTabsOnTop');
 			}
 
-			if ($("#main div.navBarNavigation").length) {
-				$("#main div.navBarNavigation:first").clone().appendTo('#tableNavBarOnTop');
+			if ($("#main div.cactiTableTitleRow").not(dialogContent).length) {
+				const $titleRow = $("#main div.cactiTableTitleRow").not(dialogContent).first();
+				$titleRow.children(".cactiTableTitle").detach().appendTo('#tableTitleOnTop');
+				$titleRow.children(".cactiTableAction:not(:empty)").detach().appendTo('#tableActionOnTop');
+				$titleRow.children(".cactiTableButton:not(:empty)").detach().appendTo('#mdw-ActionBarMiddle');
+				$titleRow.remove();
+
+				if ($("#main div.saveRow").not(dialogContent).length) {
+					$("#main div.saveRow").not(dialogContent).detach().appendTo('#tableActionOnTop');
+				} else if ($("#main div.actionsDropdown").not(dialogContent).length) {
+					$("#main div.actionsDropdown > div > span").not(dialogContent).detach().appendTo('#tableActionOnTop');
+				}
+
+				if ($("#main div.navBarNavigation").not(dialogContent).length) {
+					$("#main div.navBarNavigation").not(dialogContent).first().clone().appendTo('#tableNavBarOnTop');
+				}
 			}
+
+			$("#elementsOnTop").data('mdwContent', midwinterContentState($('#main')[0]));
 		}
 
 		// *************************************************************************************************************
@@ -790,15 +829,15 @@ function setupDefaultElements() {
 
 		// Add the search filter icon once the filter inputs are visible
 		setTimeout(function() {
-			if ($('input[id="filter"]').length > 0 && $('input[id="filter"]').is(':visible') && $('input[id="filter"] > i[class="ti ti-search filter"]').length < 1) {
+			if ($('input[id="filter"]').length > 0 && $('input[id="filter"]').is(':visible') && $('input[id="filter"]').next('i[class="ti ti-search filter"]').length < 1) {
 				$('input[id="filter"]').after("<i class='ti ti-search filter'/>").attr('autocomplete', 'off').attr('placeholder', searchFilter).parent('td').css('white-space', 'nowrap');
 			}
 
-			if ($('input[id="filterd"]').length > 0 && $('input[id="filterd"]').is(':visible') && $('input[id="filterd"] > i[class="ti ti-search filter"]').length < 1) {
+			if ($('input[id="filterd"]').length > 0 && $('input[id="filterd"]').is(':visible') && $('input[id="filterd"]').next('i[class="ti ti-search filter"]').length < 1) {
 				$('input[id="filterd"]').after("<i class='ti ti-search filter'/>").attr('autocomplete', 'off').attr('placeholder', searchFilter).parent('td').css('white-space', 'nowrap');
 			}
 
-			if ($('input[id="rfilter"]').length > 0 && $('input[id="rfilter"]').is(':visible') && $('input[id="rfilter"] > i[class="ti ti-search filter"]').length < 1 && $('input[id="rfilter"]').closest('.cactiFilterEditTable').length < 1) {
+			if ($('input[id="rfilter"]').length > 0 && $('input[id="rfilter"]').is(':visible') && $('input[id="rfilter"]').next('i[class="ti ti-search filter"]').length < 1 && $('input[id="rfilter"]').closest('.cactiFilterEditTable').length < 1) {
 				$('input[id="rfilter"]').after("<i class='ti ti-search filter'/>").attr('autocomplete', 'off').attr('placeholder', searchRFilter).parent('td').css('white-space', 'nowrap');
 			}
 		}, 0);
@@ -807,12 +846,14 @@ function setupDefaultElements() {
 		$('input[type="text"], input[type="password"], input[type="checkbox"], textarea').not('image').addClass('ui-state-default ui-corner-all');
 
 		/* Highlight sortable table columns */
-		$('.tableHeader th').has('i.fa-sort').removeClass('tableHeaderColumnHover tableHeaderColumnSelected');
+		// Cacti tables mark sorted columns with primarySort/secondarySort; tablesorter tables use the fa-sort icons.
+		$('.tableHeader th').has('i.fa-sort').add('.tableHeader th.sortable:not(.primarySort, .secondarySort)').removeClass('tableHeaderColumnHover tableHeaderColumnSelected');
 		$('.tableHeader th').has('i.fa-sort-up').addClass('tableHeaderColumnSelected');
 		$('.tableHeader th').has('i.fa-sort-down').addClass('tableHeaderColumnSelected');
-		$('.tableHeader th').has('i.fa-sort').on('mouseenter', function () {
+		$('.tableHeader th.primarySort, .tableHeader th.secondarySort').addClass('tableHeaderColumnSelected');
+		$('.tableHeader th').has('i.fa-sort').add('.tableHeader th.sortable:not(.primarySort, .secondarySort)').rebind('mouseenter.theme', function () {
 				$(this).addClass("tableHeaderColumnHover");
-			}).on('mouseleave', function () {
+			}).rebind('mouseleave.theme', function () {
 				$(this).removeClass("tableHeaderColumnHover");
 			});
 
@@ -831,7 +872,7 @@ function setupDefaultElements() {
 
 		// Turn file buttons into jQueryUI buttons
 		$('.import_label').button();
-		$('.import_button').on('change', function () {
+		$('.import_button').rebind('change.theme', function () {
 			text = this.value;
 			setImportFile(text);
 		});
@@ -850,7 +891,15 @@ function restoreLocalStorage() {
     if (mdw.cache.storage.isSet('midWinter') === false) {
         refreshLocalStorage();
     } else {
-        mdw.session = JSON.parse(lzjs.decompress(mdw.cache.storage.get('midWinter')));
+        let stored = null;
+
+        try {
+            stored = JSON.parse(lzjs.decompress(mdw.cache.storage.get('midWinter')));
+        } catch (e) {
+            stored = null;
+        }
+
+        mdw.session = midwinterThemeSession(stored);
     }
     setDocumentAttribute('theme-color',         mdw.session.theme.color.mode );
     setDocumentAttribute('theme-color-auto',    mdw.session.theme.color.auto );
@@ -866,7 +915,7 @@ function refreshLocalStorage() {
 
 function themeLoader(state='off', force = false) {
 	if (state === 'on') {
-		if (getDocumentAttribute('data-theme-state') !== 'ready' || force === true) {
+		if (getDocumentAttribute('theme-state') !== 'ready' || force === true) {
 			setDocumentAttribute('theme-state', 'loading');
 		}
 	} else {
@@ -950,15 +999,19 @@ function setThemeColor() {
 
 function detectSystemColorSetup(state) {
 	let storage = Storages.localStorage;
-	const systemColorMode = window.matchMedia("(prefers-color-scheme: dark)");
+	// keep one query and one listener, so the listener can be removed again and is not added once per page load
+	if (!mdw.cache.colorQuery) {
+		mdw.cache.colorQuery = window.matchMedia("(prefers-color-scheme: dark)");
+		mdw.cache.colorListener = (e) => { checkThemeColorSetup((e.matches) ? 'dark' : 'light'); };
+	}
 
-	let _listener = (e) => { checkThemeColorSetup((e.matches) ? 'dark' : 'light'); };
+	const systemColorMode = mdw.cache.colorQuery;
 
 	if(state === 'on') {
-		systemColorMode.addEventListener('change', _listener);
+		systemColorMode.addEventListener('change', mdw.cache.colorListener);
 		checkThemeColorSetup(systemColorMode.matches === true ? 'dark' : 'light');
 	}else {
-		systemColorMode.removeEventListener('change', _listener);
+		systemColorMode.removeEventListener('change', mdw.cache.colorListener);
 		checkThemeColorSetup(mdw.session.theme.color.mode);
 	}
 }
@@ -968,6 +1021,8 @@ function checkThemeColorSetup(color_mode) {
 	let cookie_color_mode = getCookieValue('CactiColorMode');
 
 	if (document_color_mode !== color_mode || cookie_color_mode !== color_mode) {
+		// store the applied mode, so the next page load starts with it
+		mdw.session.theme.color.mode = color_mode;
         refreshLocalStorage();
 		setDocumentAttribute('theme-color', color_mode)
 		setCookieValue('CactiColorMode', color_mode);
@@ -982,7 +1037,7 @@ function preparePopOver(html) {
 	const popover = $('#'+container);
 	const screenOverlay = $('#'+overlay);
 
-	if ( popover !== 'undefined' && screenOverlay !== 'undefined' ) {
+	if (popover.length > 0 && screenOverlay.length > 0) {
 
 		let title = popover.find('.mdw-PopOverTitle:first');
 		let content = popover.find('.mdw-PopOverContent:first');
@@ -1013,7 +1068,7 @@ function preparePopOver(html) {
 
 function togglePopOver(force) {
 	let popover = $('.mdw-PopOver');
-	if (popover !== 'undefined') {
+	if (popover.length > 0) {
 		if (typeof force == 'boolean') {
 			popover.toggleClass('hidden', (force !== true))
 		}else {
@@ -1032,9 +1087,9 @@ function fullScreen(event) {
 
 function fullScreenChangeHandler() {
 	if (document.fullscreenElement) {
-		$('.compact_nav_icon[data-helper="fullScreen"]>i').removeClass('ti-maximize').addClass('ti-minimize');
+		$('.compact_nav_icon[data-helper="fullscreen"]>i').removeClass('ti-maximize').addClass('ti-minimize');
 	}else {
-		$('.compact_nav_icon[data-helper="fullScreen"]>i').addClass('ti-maximize').removeClass('ti-minimize');
+		$('.compact_nav_icon[data-helper="fullscreen"]>i').addClass('ti-maximize').removeClass('ti-minimize');
 	}
 }
 
@@ -1144,7 +1199,9 @@ function loadScript(className, url='') {
 			cache: true,
 			async: false,
 			url: urlPath + url,
-			success: mdw.cache.classes.push(className)
+			success: function() {
+				mdw.cache.classes.push(className);
+			}
 		}).fail(function(html) {
 			console.error('error');
 			getPresentHTTPError(html);
@@ -1169,8 +1226,63 @@ function loadElement(elementName, url='', content_only=false) {
 }
 
 
+// Theme controls name their handler in data-func. Only these theme actions may be called that way.
+const midwinterThemeActions = [
+	'toggleAutoTableLayout',
+	'toggleColorModeAuto',
+	'toggleControlsSubtitle',
+	'toggleGuiAnimations',
+	'togglePopOver',
+	'togglePwdInputField'
+];
+
 function is_function(f_name) {
-	return (typeof window[f_name] === 'function');
+	return (midwinterThemeActions.indexOf(f_name) !== -1 && typeof window[f_name] === 'function');
+}
+
+function midwinterEscape(value) {
+	const entityMap = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#x60;'};
+
+	return String(value === undefined || value === null ? '' : value).replace(/[&<>"'`]/g, function(character) {
+		return entityMap[character];
+	});
+}
+
+// Rebuild the stored theme preferences from known values only. Anything else
+// found in local storage gives way to the default for that preference.
+function midwinterThemeSession(stored) {
+	const source = (stored && typeof stored === 'object' && stored.theme && typeof stored.theme === 'object') ? stored.theme : {};
+	const group  = function(name) {
+		return (source[name] && typeof source[name] === 'object') ? source[name] : {};
+	};
+	const choice = function(value, allowed, fallback) {
+		return allowed.indexOf(value) !== -1 ? value : fallback;
+	};
+	const zoom = Number.parseFloat(group('font').zoom);
+
+	return {
+		theme: {
+			boxes:    { animated: choice(group('boxes').animated, ['on', 'off'], 'on') },
+			color:    { mode: choice(group('color').mode, ['dark', 'light'], 'dark'), auto: choice(group('color').auto, ['on', 'off'], 'off') },
+			controls: { subTitle: choice(group('controls').subTitle, ['on', 'off'], 'off'), tooltip: choice(group('controls').tooltip, ['on', 'off'], 'on') },
+			font:     { zoom: (Number.isFinite(zoom) && zoom >= 50 && zoom <= 100) ? zoom : 75 },
+			mobile:   { autoTableLayout: choice(group('mobile').autoTableLayout, ['on', 'off'], 'off') }
+		}
+	};
+}
+
+// Identify the content of #main. loadUrl() advances cactiContentVersion, and pages
+// that replace #main themselves still replace its first child.
+function midwinterContentState(main) {
+	return {
+		element: main || null,
+		version: (main && $(main).data('cactiContentVersion')) || 0,
+		first:   main ? main.firstElementChild : null
+	};
+}
+
+function midwinterContentChanged(previous, current) {
+	return !previous || previous.element !== current.element || previous.version !== current.version || previous.first !== current.first;
 }
 
 
@@ -1242,7 +1354,8 @@ registry.midwinter = {
 
 						$('<div class="dropdownMenu">' + submenu_tab_graphs_content + '</div>').appendTo('body');
 					} else if ($(this).attr('href') !== urlPath + 'index.php') {
-						compact_tab_menu_content += '<li><a class="pic" role="menuitem" href="' + $(this).attr('href') + '">' + $('.text_' + id).text() + '</a></li>';
+						// attr() and text() return decoded values, so encode them again before they become markup
+						compact_tab_menu_content += '<li><a class="pic" role="menuitem" href="' + midwinterEscape($(this).attr('href')) + '">' + midwinterEscape($('.text_' + id).text()) + '</a></li>';
 					}
 				});
 				compact_tab_menu_content += '</ul></li></ul></div>';
@@ -1275,7 +1388,7 @@ registry.midwinter = {
 						+           '<li><a class="pic" role="menuitem" href="'+urlPath+'about.php">'+aboutCacti+'</a></li>'
 						+           '<li><a href="https://github.com/Cacti/documentation/blob/develop/README.md" target="_blank" rel="noopener noreferrer">'+cactiDocumentation+'</a></li>'
 						+           '<li><a href="https://github.com/cacti" target="_blank" rel="noopener noreferrer">'+cactiProjectPage+'</a></li>'
-						+           '<li><a href="https://www.cacti.net" target="_blank" rel="noopener noreferrer">'+cactiHome+'</></a></li>'
+						+           '<li><a href="https://www.cacti.net" target="_blank" rel="noopener noreferrer">'+cactiHome+'</a></li>'
 						+       '</ul>'
 						+   '</li>'
 						+   '<li class="menuitem" id="menu_user_issues">'
@@ -1284,8 +1397,8 @@ registry.midwinter = {
 						+           '<span>'+reportABug+'</span>'
 						+       '</a>'
 						+       '<ul>'
-						+           '<li><a href="https://github.com/Cacti/cacti/issues/new/choose" target="_blank" rel="noopener noreferrer">'+justCacti+'</></a></li>'
-						+           '<li><a href="https://github.com/Cacti/documentation/issues/new/choose" target="_blank" rel="noopener noreferrer">'+cactiDocumentation+'</></a></li>'
+						+           '<li><a href="https://github.com/Cacti/cacti/issues/new/choose" target="_blank" rel="noopener noreferrer">'+justCacti+'</a></li>'
+						+           '<li><a href="https://github.com/Cacti/documentation/issues/new/choose" target="_blank" rel="noopener noreferrer">'+cactiDocumentation+'</a></li>'
 						+           '<li><a href="https://github.com/Cacti/spine/issues/new/choose" target="_blank" rel="noopener noreferrer">'+cactiSpine+'</a></li>'
 						+           '<li><a href="https://github.com/Cacti/rrdproxy/issues/new/choose" target="_blank" rel="noopener noreferrer">'+cactiRRDProxy+'</a></li>'
 						+       '</ul>'
@@ -1317,13 +1430,13 @@ registry.midwinter = {
 					return '<ul class="nav">'
 						+   '<li class="menuitem" id="menu_user_action">'
 						+       '<a class="menu_parent" href="#" inert>'
-						+           '<i class="menu_glyph ti ti-user-edit""></i>'
+						+           '<i class="menu_glyph ti ti-user-edit"></i>'
 						+           '<span>'+cactiProfile+'</span>'
 						+       '</a>'
 						+       '<ul>'
 						+           '<li><a class="pic" role="menuitem" href="'+urlPath+'auth_profile.php?action=edit&header=false">'+editProfile+'</a></li>'
 						+           '<li><a href="'+urlPath+'auth_changepassword.php" style="">'+changePassword+'</a></li>'
-						+           '<li><a href="'+urlPath+'logout.php">'+logout+'</a></li>'
+						+           '<li><a href="'+urlPath+'logout.php?action=logout">'+logout+'</a></li>'
 						+       '</ul>'
 						+   '</li>';
 			},
@@ -1369,7 +1482,7 @@ registry.midwinter = {
 					+           '<li>'
 					+				'<div>' + 'Zoom Level' + '</div>'
 					+				'<div>'
-					+						'<input data-scope="theme" class="mdw_themeFontSize" id="mdw_themeFontSize" onchange="changeGuiFontSize()" oninput="changeGuiFontSize(false)" type="range" min="50" max="100" step="2.5" value="'+ midWinter_Font_Size +'" defaultValue="75">'
+					+						'<input data-scope="theme" class="mdw_themeFontSize" id="mdw_themeFontSize" type="range" min="50" max="100" step="2.5" value="'+ midWinter_Font_Size +'" defaultValue="75">'
 					+                       '<output id="mdw_themeFontSizeValue">'+midWinter_ShownFontSizeValue+'%</output>'
 					+				'</div>'
 					+           '</li>'

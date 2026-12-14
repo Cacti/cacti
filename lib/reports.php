@@ -52,12 +52,32 @@ function reports_unserialize_selected_items(mixed $items) : array|false {
 }
 
 /**
+ * reports_owner_authorized - whether the current session may act on a report
+ *
+ * The owner of a report and report administrators (realm 21) are authorized.
+ * An owner id that is not a whole number, such as the null returned when the
+ * report row does not exist, is never authorized; reports.user_id is NOT NULL,
+ * so that only happens for a missing report.
+ *
+ * @param mixed $owner_id The reports.user_id of the existing report
+ *
+ * @return bool True if the current session may access the report
+ */
+function reports_owner_authorized(mixed $owner_id) : bool {
+	if (!is_int($owner_id) && !(is_string($owner_id) && ctype_digit($owner_id))) {
+		return false;
+	}
+
+	$user_id = (int) ($_SESSION[SESS_USER_ID] ?? 0);
+
+	return $user_id > 0 && (int) $owner_id >= 0 && ((int) $owner_id === $user_id || is_realm_allowed(21));
+}
+
+/**
  * duplicate_reports - duplicates a report and all items
  *
  * @param int    $_id    Id of the report
  * @param string $_title Title of the new report
- *
- * @return void
  */
 function duplicate_reports(int $_id, string $_title) : void {
 	global $fields_reports_edit;
@@ -67,6 +87,10 @@ function duplicate_reports(int $_id, string $_title) : void {
 		FROM reports
 		WHERE id = ?',
 		[$_id]);
+
+	if (!reports_owner_authorized($report['user_id'] ?? null)) {
+		return;
+	}
 
 	$reports_items = db_fetch_assoc_prepared('SELECT *
 		FROM reports_items
@@ -103,13 +127,13 @@ function duplicate_reports(int $_id, string $_title) : void {
 	}
 }
 
-function reports_add_devices(int $report_id, array $device_ids, array $timespan, string $align) : bool {
+function reports_add_devices(int $report_id, array $device_ids, int $timespan, string $align) : bool {
 	$report_user = db_fetch_cell_prepared('SELECT user_id
 		FROM reports
 		WHERE id = ?',
 		[$report_id]);
 
-	if ($report_user != $_SESSION[SESS_USER_ID]) {
+	if (!reports_owner_authorized($report_user)) {
 		raise_message('reports_not_owner');
 
 		return false;
@@ -191,14 +215,20 @@ function reports_add_devices(int $report_id, array $device_ids, array $timespan,
 	}
 }
 
-function reports_add_graphs(int $report_id, int $local_graph_id, array $timespan, string $align) : bool {
+function reports_add_graphs(int $report_id, int $local_graph_id, int $timespan, string $align) : bool {
 	$report_user = db_fetch_cell_prepared('SELECT user_id
 		FROM reports
 		WHERE id = ?',
 		[$report_id]);
 
-	if ($report_user != $_SESSION[SESS_USER_ID]) {
+	if (!reports_owner_authorized($report_user)) {
 		raise_message('reports_not_owner');
+
+		return false;
+	}
+
+	if (!is_graph_allowed($local_graph_id, (int) $_SESSION[SESS_USER_ID])) {
+		raise_message('reports_graph_not_found');
 
 		return false;
 	} else {
@@ -220,12 +250,12 @@ function reports_add_graphs(int $report_id, int $local_graph_id, array $timespan
 				WHERE id = ?',
 				[$local_graph_id]);
 
-			$host_template_id = db_fetch_cell_prepared('SELECT host_template_id
-				FROM host
-				WHERE id = ?',
-				[$gd['host_id']]);
-
 			if (cacti_sizeof($gd)) {
+				$host_template_id = db_fetch_cell_prepared('SELECT host_template_id
+					FROM host
+					WHERE id = ?',
+					[$gd['host_id']]);
+
 				db_execute_prepared('INSERT INTO reports_items
 					(report_id, item_type, host_template_id, host_id, graph_template_id, local_graph_id, timespan, align, sequence)
 					VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)',
@@ -310,80 +340,154 @@ function reports_date_time_format() : string {
 }
 
 /**
- * reports_interval_start - computes the next start time for the given set of parameters
+ * reports_interval_month_weekday - moves a timestamp forward by whole months while
+ * keeping the same nth weekday, e.g. the 3rd Monday stays the 3rd Monday. When the
+ * target month has no such weekday the last one of the month is used.
  *
- * @param int $interval  Given interval
- * @param int $count     Given repeat count
- * @param int $offset    Offset in seconds to be added to the new start time
- * @param int $timestamp Current start time for report
+ * @param int $timestamp  The base timestamp
+ * @param int $step_count The number of months to move forward
+ * @param int $offset     Offset in seconds to be added to the new start time
  *
  * @return int New timestamp
  */
-function reports_interval_start(int $interval, int $count, int $offset, int $timestamp) : int {
-	global $reports_interval;
-	reports_log(__FUNCTION__ . ', interval: ' . $reports_interval[$interval] . ' count: ' . $count . ' offset: ' . $offset . ' timestamp: ' . date('Y/m/d H:i:s', $timestamp), false, 'REPORTS TRACE', POLLER_VERBOSITY_MEDIUM);
+function reports_interval_month_weekday(int $timestamp, int $step_count, int $offset) : int {
+	// anchor to the 1st of the target month so Jan 29-31 never overflows into March
+	$weekday      = (int) date('w', $timestamp);
+	$nth_weekday  = (int) ceil((int) date('j', $timestamp) / 7);
+	$hour         = (int) date('H', $timestamp);
+	$minute       = (int) date('i', $timestamp);
+	$second       = (int) date('s', $timestamp);
+	$first_of_new = (int) mktime($hour, $minute, $second, (int) date('n', $timestamp) + $step_count, 1, (int) date('Y', $timestamp));
+	$target_month = (int) date('n', $first_of_new);
+	$target_year  = (int) date('Y', $first_of_new);
+	$days_in_mon  = (int) date('t', $first_of_new);
+	$first_wday   = (int) date('w', $first_of_new);
+	$target_day   = 1 + (($weekday - $first_wday + 7) % 7) + ($nth_weekday - 1) * 7;
 
-	switch ($interval) {
-		case REPORTS_SCHED_INTVL_MINUTE:
-			// add $count minutes to current mailtime
-			$ts = utime_add($timestamp, 0, 0, 0, 0, $count, $offset);
-
-			break;
-		case REPORTS_SCHED_INTVL_HOUR:
-			// add $count hours to current mailtime
-			$ts = utime_add($timestamp, 0, 0, 0, $count, 0, $offset);
-
-			break;
-		case REPORTS_SCHED_INTVL_DAY:
-			// add $count days to current mailtime
-			$ts = utime_add($timestamp, 0, 0, $count, 0, 0, $offset);
-
-			break;
-		case REPORTS_SCHED_INTVL_WEEK:
-			// add $count weeks = 7*$count days to current mailtime
-			$ts = utime_add($timestamp, 0, 0, 7 * $count, 0, 0, $offset);
-
-			break;
-		case REPORTS_SCHED_INTVL_MONTH_DAY:
-			// add $count months to current mailtime
-			$ts = utime_add($timestamp, 0, $count, 0, 0, 0, $offset);
-
-			break;
-		case REPORTS_SCHED_INTVL_MONTH_WEEKDAY:
-			// add $count months to current mailtime, but if this is the nth weekday, it must be the same nth weekday in the new month
-			// e.g. if this is currently the 3rd Monday of current month
-			// it must be the 3rd Monday of the new month as well
-			$weekday      = date('l', $timestamp);
-			$day_of_month = date('j', $timestamp);
-			$nth_weekday  = ceil($day_of_month / 7);
-
-			$date_str     = '+' . $count . ' months';
-			$month_base   = (int) strtotime($date_str, $timestamp);
-			$new_month    = mktime((int) date('H', $month_base), (int) date('i', $month_base), (int) date('s', $month_base), (int) date('m', $month_base), 1, (int) date('Y', $month_base));
-
-			$date_str     = '+' . ($nth_weekday - 1) . ' week ' . $weekday;
-			$base         = (int) strtotime($date_str, $new_month);
-			$ts           = mktime((int) date('H', $month_base), (int) date('i', $month_base), (int) date('s', $month_base), (int) date('m', $base), (int) date('d', $base), (int) date('Y', $base));
-
-			break;
-		case REPORTS_SCHED_INTVL_YEAR:
-			// add $count years to current mailtime
-			$ts = utime_add($timestamp, $count, 0, 0, 0, 0, $offset);
-
-			break;
-		default:
-			$ts = 0;
-
-			break;
+	while ($target_day > $days_in_mon) {
+		$target_day -= 7;
 	}
 
-	$now = time();
+	return (int) mktime($hour, $minute, $second + $offset, $target_month, $target_day, $target_year);
+}
 
-	if ($ts < $now) {
-		$ts = $now;
+/**
+ * reports_interval_step - computes the start time a number of intervals after a timestamp
+ *
+ * @param int $interval   Given interval
+ * @param int $count      Given repeat count
+ * @param int $offset     Offset in seconds to be added to the new start time
+ * @param int $timestamp  The base timestamp
+ * @param int $multiplier The number of whole intervals to move forward
+ *
+ * @return int New timestamp, or 0 for an unknown interval
+ */
+function reports_interval_step(int $interval, int $count, int $offset, int $timestamp, int $multiplier = 1) : int {
+	$step_count = $count * $multiplier;
+
+	return match ($interval) {
+		REPORTS_SCHED_INTVL_MINUTE        => utime_add($timestamp, 0, 0, 0, 0, $step_count, $offset),
+		REPORTS_SCHED_INTVL_HOUR          => utime_add($timestamp, 0, 0, 0, $step_count, 0, $offset),
+		REPORTS_SCHED_INTVL_DAY           => utime_add($timestamp, 0, 0, $step_count, 0, 0, $offset),
+		REPORTS_SCHED_INTVL_WEEK          => utime_add($timestamp, 0, 0, 7 * $step_count, 0, 0, $offset),
+		REPORTS_SCHED_INTVL_MONTH_DAY     => utime_add($timestamp, 0, $step_count, 0, 0, 0, $offset),
+		REPORTS_SCHED_INTVL_MONTH_WEEKDAY => reports_interval_month_weekday($timestamp, $step_count, $offset),
+		REPORTS_SCHED_INTVL_YEAR          => utime_add($timestamp, $step_count, 0, 0, 0, 0, $offset),
+		default                           => 0,
+	};
+}
+
+/**
+ * reports_interval_start - computes the next start time for the given set of parameters
+ *
+ * The result is always later than $now. A start time that is already in the
+ * past advances in whole intervals so the report keeps its original cadence.
+ *
+ * @param int      $interval  Given interval
+ * @param int      $count     Given repeat count
+ * @param int      $offset    Offset in seconds to be added to the new start time
+ * @param int      $timestamp Current start time for report
+ * @param int|null $now       Optional reference timestamp, defaults to the current time
+ *
+ * @return int New timestamp, or 0 for an unknown interval
+ */
+function reports_interval_start(int $interval, int $count, int $offset, int $timestamp, ?int $now = null) : int {
+	global $reports_interval;
+	reports_log(__FUNCTION__ . ', interval: ' . ($reports_interval[$interval] ?? $interval) . ' count: ' . $count . ' offset: ' . $offset . ' timestamp: ' . date('Y/m/d H:i:s', $timestamp), false, 'REPORTS TRACE', POLLER_VERBOSITY_MEDIUM);
+
+	$count = max(1, $count);
+	$now ??= time();
+
+	$unit_seconds = match ($interval) {
+		REPORTS_SCHED_INTVL_MINUTE        => 60,
+		REPORTS_SCHED_INTVL_HOUR          => 3600,
+		REPORTS_SCHED_INTVL_DAY           => 86400,
+		REPORTS_SCHED_INTVL_WEEK          => 604800,
+		REPORTS_SCHED_INTVL_MONTH_DAY,
+		REPORTS_SCHED_INTVL_MONTH_WEEKDAY => 28 * 86400,
+		REPORTS_SCHED_INTVL_YEAR          => 365 * 86400,
+		default                           => null,
+	};
+
+	if ($unit_seconds === null) {
+		return 0;
+	}
+
+	$multiplier = 1;
+	$ts         = reports_interval_step($interval, $count, $offset, $timestamp, $multiplier);
+
+	if ($ts > $now) {
+		return $ts;
+	}
+
+	$est_steps = (int) floor(($now - $timestamp - $offset) / ($unit_seconds * $count));
+
+	if ($est_steps > 1) {
+		$multiplier = $est_steps;
+		$ts         = reports_interval_step($interval, $count, $offset, $timestamp, $multiplier);
+	}
+
+	// step back if the conservative estimate overshot slightly on shorter months
+	while ($multiplier > 1) {
+		$prev_ts = reports_interval_step($interval, $count, $offset, $timestamp, $multiplier - 1);
+
+		if ($prev_ts <= $now) {
+			break;
+		}
+
+		$multiplier--;
+		$ts = $prev_ts;
+	}
+
+	// advance whole intervals until strictly past $now
+	for ($guard = 0; $ts <= $now && $guard < 1000; $guard++) {
+		$multiplier++;
+		$ts = reports_interval_step($interval, $count, $offset, $timestamp, $multiplier);
 	}
 
 	return $ts;
+}
+
+/**
+ * reports_parse_graph_tags - collects the unique <GRAPH:local_graph_id:timespan>
+ * placeholders from a generated report body
+ *
+ * @param mixed $body The report body
+ *
+ * @return array The local graph ids keyed by 'local_graph_id:timespan'
+ */
+function reports_parse_graph_tags(mixed $body) : array {
+	if (!is_string($body) || !preg_match_all('/<GRAPH:(\d+):(-?\d+)>/', $body, $matches, PREG_SET_ORDER)) {
+		return [];
+	}
+
+	$graphs = [];
+
+	foreach ($matches as $match) {
+		$graphs[$match[1] . ':' . $match[2]] = $match[1];
+	}
+
+	return $graphs;
 }
 
 /**
@@ -403,7 +507,7 @@ function utime_add(int $timestamp, int $yr = 0, int $mon = 0,
 	int $day = 0, int $hr = 0, int $min = 0, int $sec = 0) : int {
 	$dt = localtime($timestamp, true);
 
-	$unixnewtime = mktime(
+	return mktime(
 		$dt['tm_hour'] + $hr,
 		$dt['tm_min'] + $min,
 		$dt['tm_sec'] + $sec,
@@ -411,8 +515,6 @@ function utime_add(int $timestamp, int $yr = 0, int $mon = 0,
 		$dt['tm_mday'] + $day,
 		$dt['tm_year'] + 1900 + $yr
 	);
-
-	return $unixnewtime;
 }
 
 /**
@@ -422,8 +524,6 @@ function utime_add(int $timestamp, int $yr = 0, int $mon = 0,
  * @param bool   $output  Whether to output the log line to the browser using pring() or not
  * @param string $environ Tell's from where the script was called from
  * @param int    $level   The logging verbosity to use
- *
- * @return void
  */
 function reports_log(string $string, bool $output = false, string $environ = 'REPORTS', int $level = POLLER_VERBOSITY_NONE) : void {
 	// Define REPORTS_DEBUG if not already set
@@ -481,26 +581,8 @@ function generate_report(int $schedule_id, array $report, bool $force = false) :
 	// get config option for first-day-of-the-week
 	$first_weekdayid = read_user_setting('first_weekdayid', false, false, $report['user_id']);
 
-	$offset      = 0;
-	$graphs      = [];
+	$graphs      = reports_parse_graph_tags($body);
 	$attachments = [];
-
-	while (true) {
-		$pos = strpos($body, '<GRAPH:', $offset);
-
-		if ($pos) {
-			$offset         = $pos + 7;
-			$graph          = substr($body, $pos + 7, 10);
-			$arr            = explode(':', $graph);
-			$arr1           = explode('>', $arr[1]);
-			$local_graph_id = $arr[0];
-			$timespan       = $arr1[0];
-
-			$graphs[$local_graph_id . ':' . $timespan] = $local_graph_id;
-		} else {
-			break;
-		}
-	}
 
 	$user = $report['user_id'];
 
@@ -739,8 +821,6 @@ function reports_load_format_file(string $format_file, mixed &$output, bool &$re
  * @param int    $branch_id      The branch id
  * @param int    $effective_user The user id
  * @param string $search_key     The search key
- *
- * @return int
  */
 function reports_tree_has_graphs(int $tree_id,int  $branch_id,int  $effective_user,string $search_key) : int {
 	include_once(CACTI_PATH_LIBRARY . '/html_tree.php');
@@ -803,18 +883,14 @@ function reports_tree_has_graphs(int $tree_id,int  $branch_id,int  $effective_us
 	return cacti_sizeof($graphs);
 }
 
-function reports_generate_history_html(int $history_id, int $output = REPORTS_OUTPUT_STDOUT) : string {
-	$data   = db_fetch_row_prepared('SELECT *
-		FROM reports_log
-		WHERE id = ?',
-		[$history_id]);
+function reports_generate_history_html(int $history_id, int $output = REPORTS_OUTPUT_STDOUT, ?int $report_id = null) : string {
+	$data = db_fetch_row_prepared('SELECT rl.*, r.user_id
+		FROM reports_log AS rl
+		INNER JOIN reports AS r ON r.id = rl.source_id
+		WHERE rl.id = ? AND rl.source = ?', [$history_id, 'reports']);
 
-	if (cacti_sizeof($data)) {
-		$oreport = db_fetch_row_prepared('SELECT *
-			FROM reports
-			WHERE id = ?',
-			[$data['source_id']]);
-
+	if (is_array($data) && cacti_sizeof($data) && reports_owner_authorized($data['user_id']) &&
+		($report_id === null || (int) $data['source_id'] === $report_id)) {
 		// here is the report html as sent to the user
 		$report = $data['report_html_output'];
 
@@ -869,15 +945,41 @@ function reports_generate_history_html(int $history_id, int $output = REPORTS_OU
 	return '';
 }
 
+/**
+ * reports_remove_history - remove one stored report history row
+ *
+ * The owner check is made against the report the history row itself belongs
+ * to, never against a caller supplied report id, so the history of one report
+ * cannot be removed by quoting the id of a report the caller owns.
+ *
+ * @param int $history_id The id of the reports_log row to remove
+ * @param int $report_id  When not 0, the report the history row must belong to.
+ *                        The report is always resolved from the history row.
+ */
 function reports_remove_history(int $history_id, int $report_id = 0) : void {
-	if ($report_id == 0) {
-		$report_id = db_fetch_cell_prepared('SELECT source_id FROM reports_log WHERE id = ?', [$history_id]);
+	$history = db_fetch_row_prepared('SELECT source, source_id
+		FROM reports_log
+		WHERE id = ?',
+		[$history_id]);
+
+	$report = false;
+
+	if (is_array($history) && cacti_sizeof($history) && $history['source'] === 'reports') {
+		$report = db_fetch_row_prepared('SELECT *
+			FROM reports
+			WHERE id = ?',
+			[$history['source_id']]);
 	}
 
-	$report = db_fetch_row_prepared('SELECT * FROM reports WHERE id = ?', [$report_id]);
+	// A report id from the caller must name the report this history row belongs to.
+	if (!is_array($report) || !cacti_sizeof($report) || ($report_id !== 0 && (int) $history['source_id'] !== $report_id)) {
+		raise_message('remove_error', __('The report history entry could not be found.'), MESSAGE_LEVEL_ERROR);
 
-	if (is_reports_admin() || $report['user_id'] == SESS_USER_ID) {
-		db_execute_prepared('DELETE FROM reports_log WHERE id = ?', [$history_id]);
+		return;
+	}
+
+	if ((int) $_SESSION[SESS_USER_ID] > 0 && (is_reports_admin() || (int) $report['user_id'] === (int) $_SESSION[SESS_USER_ID])) {
+		db_execute_prepared("DELETE FROM reports_log WHERE id = ? AND source = 'reports'", [$history_id]);
 
 		raise_message('remove_message', __('Report \'%s\' History Removed by user \'%s\' or a Report Administrator can remove the report.', $report['name'], get_username($_SESSION[SESS_USER_ID])), MESSAGE_LEVEL_INFO);
 	} else {
@@ -960,7 +1062,8 @@ function reports_generate_html(int $reports_id, int $output = REPORTS_OUTPUT_STD
 		if ($format_ok) {
 			$outstr .= "\t<table class='report_table'>" . PHP_EOL;
 		} else {
-			$outstr .= "\t<table class='report_table' " . ($output == REPORTS_OUTPUT_STDOUT ? "style='background-color:#F9F9F9;'" : '') . '>' . PHP_EOL;
+			// the preview paints its own light page, so it sets the text colour too rather than inherit the theme's
+			$outstr .= "\t<table class='report_table' " . ($output == REPORTS_OUTPUT_STDOUT ? "style='background-color:#F9F9F9;color:#000000;'" : '') . '>' . PHP_EOL;
 		}
 
 		$outstr .= "\t\t<tr class='title_row'>" . PHP_EOL;
@@ -1049,7 +1152,7 @@ function reports_generate_html(int $reports_id, int $output = REPORTS_OUTPUT_STD
 				// start a new section
 				$column = 0;
 			} elseif ($item['item_type'] == REPORTS_ITEM_HOST) {
-				if (is_tree_allowed($item['host_id'], $report['user_id'])) {
+				if (is_device_allowed($item['host_id'], $report['user_id'])) {
 					$outstr .= reports_expand_device($report, $item, $item['host_id'], $output, $format_ok, $theme);
 				}
 			} elseif ($item['item_type'] == REPORTS_ITEM_TREE) {
@@ -1248,7 +1351,8 @@ function reports_expand_device(array &$report, array $item, int $device_id, int 
 
 	if (cacti_sizeof($graph_templates)) {
 		foreach ($graph_templates as $id => $name) {
-			if (!is_graph_template_allowed($id, $user)) {
+			// the (No Graph Template) group is not a template; each of its graphs is checked below
+			if ($id != 0 && !is_graph_template_allowed($id, $user)) {
 				unset($graph_templates[$id]);
 			}
 		}
@@ -1256,12 +1360,12 @@ function reports_expand_device(array &$report, array $item, int $device_id, int 
 
 	$outgraphs = [];
 
+	if ($item['graph_name_regexp'] != '') {
+		$sql_where = ' AND title_cache REGEXP ' . db_qstr($item['graph_name_regexp']);
+	}
+
 	if (cacti_sizeof($graph_templates)) {
 		foreach ($graph_templates as $id => $name) {
-			if ($item['graph_name_regexp'] != '') {
-				$sql_where .= ' AND title_cache REGEXP ' . db_qstr($item['graph_name_regexp']);
-			}
-
 			$graphs = db_fetch_assoc_prepared("SELECT
 				gtg.local_graph_id, gtg.title_cache
 				FROM graph_local AS gl
@@ -1286,7 +1390,7 @@ function reports_expand_device(array &$report, array $item, int $device_id, int 
 
 		if (cacti_sizeof($outgraphs)) {
 			// let's sort the graphs naturally
-			usort($outgraphs, 'necturally_sort_graphs');
+			usort($outgraphs, necturally_sort_graphs(...));
 
 			// start graph display
 			if ($title != '') {
@@ -1374,8 +1478,8 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 		$leaves = [];
 	}
 
-	$graphs = [];
-	$title  = '';
+	$nested_graphs = [];
+	$nested_title  = '';
 
 	if (cacti_sizeof($leaves)) {
 		foreach ($leaves as $leaf) {
@@ -1505,7 +1609,8 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 
 				if (cacti_sizeof($graph)) {
 					if (is_graph_allowed($graph['local_graph_id'], $user)) {
-						$graphs[$graph['local_graph_id']] = $graph;
+						$nested_graphs[$graph['local_graph_id']] = $graph;
+						$nested_title                            = $title;
 					}
 				}
 			} elseif ($leaf_type == 'graph') {
@@ -1556,16 +1661,17 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 							'id', 'name'
 						);
 
+						// for graphs without a template
+						$graph_templates[0] = __('(No Graph Template)');
+
 						if (cacti_sizeof($graph_templates)) {
 							foreach ($graph_templates as $id => $name) {
-								if (!is_graph_template_allowed($id, $user)) {
+								// the (No Graph Template) group is not a template; each of its graphs is checked below
+								if ($id != 0 && !is_graph_template_allowed($id, $user)) {
 									unset($graph_templates[$id]);
 								}
 							}
 						}
-
-						// for graphs without a template
-						$graph_templates[0] = __('(No Graph Template)');
 
 						$outgraphs = [];
 
@@ -1594,7 +1700,7 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 
 							if (cacti_sizeof($outgraphs)) {
 								// let's sort the graphs naturally
-								usort($outgraphs, 'necturally_sort_graphs');
+								usort($outgraphs, necturally_sort_graphs(...));
 
 								// start graph display
 								if ($title != '') {
@@ -1639,6 +1745,8 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 
 						if (cacti_sizeof($data_queries)) {
 							foreach ($data_queries as $data_query) {
+								$snmp_index_to_graph = [];
+
 								// fetch a list of field names that are sorted by the preferred sort field
 								$sort_field_data = get_formatted_data_query_indexes($leaf['host_id'], $data_query['id']);
 
@@ -1693,7 +1801,7 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 									}
 
 									// let's sort the graphs naturally
-									usort($graphs, 'necturally_sort_graphs');
+									usort($graphs, necturally_sort_graphs(...));
 
 									foreach ($graphs as $graph) {
 										$snmp_index_to_graph[$graph['snmp_index']][$graph['local_graph_id']] = $graph['title_cache'];
@@ -1758,9 +1866,9 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 			}
 		}
 
-		if (cacti_sizeof($graphs)) {
+		if (cacti_sizeof($nested_graphs)) {
 			// start graph display
-			if ($title != '') {
+			if ($nested_title != '') {
 				$outstr .= "\t\t<tr class='text_row'>" . PHP_EOL;
 
 				if ($format_ok) {
@@ -1768,12 +1876,12 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 				} else {
 					$outstr .= "\t\t\t<td class='text' style='text-align:" . $alignment[$item['align']] . ';font-size: ' . $item['font_size'] . "pt;'>" . PHP_EOL;
 				}
-				$outstr .= "\t\t\t\t<h3>$title</h3>" . PHP_EOL;
+				$outstr .= "\t\t\t\t<h3>$nested_title</h3>" . PHP_EOL;
 				$outstr .= "\t\t\t</td>" . PHP_EOL;
 				$outstr .= "\t\t</tr>" . PHP_EOL;
 			}
 
-			$outstr .= reports_graph_area($graphs, $report, $item, $timespan, $output, $format_ok, $theme);
+			$outstr .= reports_graph_area($nested_graphs, $report, $item, $timespan, $output, $format_ok, $theme);
 		}
 	}
 
@@ -1802,8 +1910,6 @@ function necturally_sort_graphs(mixed $a, mixed $b) : int {
  * @param int    $output    Type of output
  * @param bool   $format_ok Use css styling
  * @param string $theme     The output format to use
- *
- * @return string
  */
 function reports_graph_area(array $graphs, array &$report, array $item, array $timespan, int $output, bool $format_ok, string $theme = 'modern') : string {
 	global $alignment;
@@ -1815,7 +1921,7 @@ function reports_graph_area(array $graphs, array &$report, array $item, array $t
 		foreach ($graphs as $graph) {
 			$item['local_graph_id'] = $graph['local_graph_id'];
 
-			if ($column == 0) {
+			if ($column === 0) {
 				$outstr .= "\t\t<tr class='image_row'>" . PHP_EOL;
 
 				if ($format_ok) {
@@ -1846,7 +1952,7 @@ function reports_graph_area(array $graphs, array &$report, array $item, array $t
 				}
 			}
 
-			if ($column == 0) {
+			if ($column === 0) {
 				$outstr .= "\t\t\t\t\t</tr>" . PHP_EOL;
 				$outstr .= "\t\t\t\t</table>" . PHP_EOL;
 				$outstr .= "\t\t\t</td>" . PHP_EOL;
@@ -1875,7 +1981,7 @@ function reports_graph_area(array $graphs, array &$report, array $item, array $t
 function png2jpeg(string $png_data) : string {
 	$ImageData = '';
 
-	if ($png_data != '') {
+	if ($png_data !== '') {
 		// Decode the in-memory graph directly.  A predictable temporary file
 		// can collide with concurrent reports and is vulnerable to symlink races.
 		// Only accept real PNG data here; imagecreatefromstring() would also
@@ -1916,7 +2022,7 @@ function png2jpeg(string $png_data) : string {
 function png2gif(string $png_data) : string {
 	$ImageData = '';
 
-	if ($png_data != '') {
+	if ($png_data !== '') {
 		// Decode the in-memory graph directly.  A predictable temporary file
 		// can collide with concurrent reports and is vulnerable to symlink races.
 		// Only accept real PNG data here; imagecreatefromstring() would also
@@ -2063,7 +2169,7 @@ function reports_graphs_action_prepare(array $save) : mixed {
  * @return string $action
  */
 function reports_graphs_action_execute(string $action) : string {
-	if ($action == 'reports') { // report
+	if ($action === 'reports') { // report
 		$message = '';
 
 		// loop through each of the graph_items selected on the previous page for skipped items
@@ -2172,8 +2278,6 @@ function reports_graphs_action_execute(string $action) : string {
  * @param string $oput_text   The text output if any
  * @param array  $attachments The attachments required to reproduce the report
  * @param mixed  $headers     Any report specific Email headers
- *
- * @return void
  */
 function reports_log_and_notify(int $id, int $start_time, string $report_type, string $source, int $source_id, string $subject,
 	mixed &$raw_data, string &$oput_raw, string &$oput_html, string &$oput_text, array $attachments = [], mixed $headers = false) : void {
@@ -2451,7 +2555,7 @@ function get_notification_emails(int $id = 0, string $recipient = 'to') : string
 	}
 
 	if ($id > 0) {
-		if ($recipient == 'to') {
+		if ($recipient === 'to') {
 			return trim(db_fetch_cell_prepared('SELECT emails
 				FROM plugin_notification_lists
 				WHERE id = ?',

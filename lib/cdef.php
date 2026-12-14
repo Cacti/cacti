@@ -264,7 +264,7 @@ function cdef_is_in_use(int $cdef_id, array $deleting_ids = []) : bool {
 		return true;
 	}
 
-	$deleting = array_fill_keys(array_map('intval', $deleting_ids), true);
+	$deleting = array_fill_keys(array_map(intval(...), $deleting_ids), true);
 
 	foreach ($parents as $parent) {
 		if (!isset($deleting[(int) $parent['cdef_id']])) {

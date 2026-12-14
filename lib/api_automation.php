@@ -24,6 +24,9 @@
 
 use Symfony\Component\Validator\Constraints as Assert;
 
+// automation_primeIPAddressTable() filters the ignore list with the CIDR helpers.
+require_once __DIR__ . '/ip.php';
+
 /**
  * Creates a filter for tree devices.
  *
@@ -128,8 +131,6 @@ function create_tree_devices_filter(string $rows_label = '') : array {
  *
  * @param bool   $render Whether to render the output. Default is false.
  * @param string $url    The URL to be used in the process. Default is an empty string.
- *
- * @return void
  */
 function draw_tree_devices_filter(bool $render = false, string $url = '') : void {
 	$filters = create_tree_devices_filter();
@@ -154,8 +155,6 @@ function draw_tree_devices_filter(bool $render = false, string $url = '') : void
  * @param array  $rule      The rule to match hosts against. The type of this parameter depends on the rule_type.
  * @param int    $rule_type The type of rule being applied. This determines how the rule is interpreted.
  * @param string $url       The URL to be used for displaying the matching hosts.
- *
- * @return void
  */
 function display_matching_hosts(array $rule, int $rule_type, string $url) : void {
 	global $device_actions, $item_rows;
@@ -178,7 +177,7 @@ function display_matching_hosts(array $rule, int $rule_type, string $url) : void
 		'host_id', 'data_sources'
 	);
 
-	$total_rows     = cacti_sizeof(db_fetch_assoc($details['rows_query'], false));
+	$total_rows     = (int) db_fetch_cell('SELECT COUNT(*) FROM (' . $details['rows_query'] . ') AS a', '', false);
 	$sort_column    = sanitize_sql_column((string) grv('sort_column'), '');
 	$sort_column    = api_automation_column_exists($sort_column, ['host', 'graph_local', 'sites', 'graph_templates', 'graph_templates_graph', 'host_template']) ? $sort_column : 'description';
 	$sort_direction = strtoupper((string) grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC';
@@ -246,7 +245,7 @@ function display_matching_hosts(array $rule, int $rule_type, string $url) : void
 			form_selectable_cell(filter_value($host['hostname'], grv('filter')), $host['host_id']);
 			form_selectable_cell(filter_value($host['site_name'], grv('filter')), $host['host_id']);
 			form_selectable_cell(filter_value($host['location'], grv('filter')), $host['host_id']);
-			form_selectable_cell(get_colored_device_status((($host['disabled'] == 'on' || $host['site_disabled'] == 'on') ? true : false), $host['status']), $host['host_id'], '', 'center');
+			form_selectable_cell(get_colored_device_status(($host['disabled'] == 'on' || $host['site_disabled'] == 'on'), $host['status']), $host['host_id'], '', 'center');
 			form_selectable_cell(filter_value($host['host_template_name'], grv('filter')), $host['host_id']);
 			form_selectable_cell(round(($host['host_id']), 2), $host['host_id'], '', 'right');
 			form_selectable_cell(($host_graphs[$host['host_id']] ?? 0), $host['host_id'], '', 'right');
@@ -288,16 +287,16 @@ function automation_get_matching_device_sql(array &$rule, int $rule_type) : arra
 			OR h.description LIKE ' . db_qstr('%' . grv('filter') . '%') . '
 			OR h.location LIKE ' . db_qstr('%' . grv('filter') . '%') . '
 			OR h.external_id LIKE ' . db_qstr('%' . grv('filter') . '%') . '
-			OR s.site LIKE ' . db_qstr('%' . grv('filter') . '%') . '
+			OR s.name LIKE ' . db_qstr('%' . grv('filter') . '%') . '
 			OR ht.name LIKE ' . db_qstr('%' . grv('filter') . '%') . ')';
 	} else {
 		$sql_where = "WHERE h.deleted = ''";
 	}
 
 	if (db_column_exists('sites', 'disabled')) {
-		$host_where_disabled = "(IFNULL(TRIM(s.disabled),'') == 'on' OR IFNULL(TRIM(h.disabled),'') == 'on')";
+		$host_where_disabled = "(IFNULL(TRIM(s.disabled),'') = 'on' OR IFNULL(TRIM(h.disabled),'') = 'on')";
 	} else {
-		$host_where_disabled = "(IFNULL(TRIM(h.disabled),'') == 'on')";
+		$host_where_disabled = "(IFNULL(TRIM(h.disabled),'') = 'on')";
 	}
 
 	$host_where_status = gfrv('status');
@@ -314,12 +313,12 @@ function automation_get_matching_device_sql(array &$rule, int $rule_type) : arra
 		$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE ') . "(h.status=$host_where_status AND NOT ($host_where_disabled))";
 	}
 
-	if (grv('host_template_id') == '-1') {
+	if (grv('template_id') == '-1') {
 		// Show all items
-	} elseif (grv('host_template_id') == '0') {
+	} elseif (grv('template_id') == '0') {
 		$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE ') . 'h.host_template_id=0';
-	} elseif (!ierv('host_template_id')) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE ') . 'h.host_template_id=' . (int) grv('host_template_id');
+	} elseif (!ierv('template_id')) {
+		$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE ') . 'h.host_template_id=' . (int) grv('template_id');
 	}
 
 	// build magic query, for matching hosts JOIN tables host and host_template
@@ -359,7 +358,6 @@ function automation_get_matching_device_sql(array &$rule, int $rule_type) : arra
 
 	// now we build up a new query for counting the rows
 	$rows_query = $sql_query . $sql_where . $sql_filter;
-	$total_rows = cacti_sizeof(db_fetch_assoc($rows_query, false));
 
 	$sortby = sanitize_sql_column(grv('sort_column'));
 
@@ -604,8 +602,6 @@ function create_tree_graphs_filter() : array {
  *
  * @param bool   $render Indicates whether to render the output.
  * @param string $url    The URL to be processed.
- *
- * @return void
  */
 function draw_tree_graphs_filter(bool $render = false, string $url = '') : void {
 	$filters = create_tree_graphs_filter();
@@ -630,8 +626,6 @@ function draw_tree_graphs_filter(bool $render = false, string $url = '') : void 
  * @param array  $rule      The rule to match graphs against.
  * @param int    $rule_type The type of the rule.
  * @param string $url       The URL to be used for displaying the graphs.
- *
- * @return void
  */
 function display_matching_graphs(array $rule, int $rule_type, string $url) : void {
 	global $graph_actions, $item_rows;
@@ -690,7 +684,8 @@ function display_matching_graphs(array $rule, int $rule_type, string $url) : voi
 		],
 		'status' => [
 			'display' => __('Status'),
-			'sort'    => 'ASC'
+			'sort'    => 'ASC',
+			'align'   => 'center'
 		],
 	];
 
@@ -710,7 +705,7 @@ function display_matching_graphs(array $rule, int $rule_type, string $url) : voi
 			form_selectable_cell(filter_value($graph['site_name'], grv('filter')), $graph['local_graph_id']);
 			form_selectable_cell(filter_value($graph['location'], grv('filter')), $graph['local_graph_id']);
 			form_selectable_cell(filter_value($graph['host_template_name'], grv('filter')), $graph['local_graph_id']);
-			form_selectable_cell(get_colored_device_status((($graph['disabled'] == 'on' || $graph['site_disabled'] == 'on') ? true : false), $graph['status']), $graph['local_graph_id']);
+			form_selectable_cell(get_colored_device_status(($graph['disabled'] == 'on' || $graph['site_disabled'] == 'on'), $graph['status']), $graph['local_graph_id'], '', 'center');
 
 			form_end_row();
 		}
@@ -919,8 +914,6 @@ function automation_get_new_graphs_sql(array $rule) : mixed {
  *
  * @param array  $rule An array containing the rules for displaying new graphs.
  * @param string $url  The URL to be used for displaying the new graphs.
- *
- * @return void
  */
 function display_new_graphs(array $rule, string $url) : void {
 	global $item_rows;
@@ -934,23 +927,22 @@ function display_new_graphs(array $rule, string $url) : void {
 	$created_graphs = get_created_graphs($rule);
 
 	if (isset($details['rows_query']) && $details['rows_query'] != '') {
-		$total_rows = cacti_sizeof(db_fetch_assoc($details['rows_query'], false));
+		$rows       = $details['rows'];
+		$name       = $details['name'];
+		$total_rows = (int) db_fetch_cell('SELECT COUNT(*) FROM (' . $details['rows_query'] . ') AS b', '', false);
 
-		if ($total_rows < (gfrv('rows') * (gfrv('page') - 1)) + 1) {
+		if ($total_rows < ($rows * (gfrv('page') - 1)) + 1) {
 			srv('page', '1');
 		}
 
 		$dq_indexes = db_fetch_assoc($details['indexes_query'], false);
 		$xml_array  = $details['xml_array'];
 
-		$rows = $details['rows'];
-		$name = $details['name'];
-
 		$nav = html_nav_bar('automation_graph_rules.php?action=edit&id=' . $rule['id'], MAX_DISPLAY_PAGES, gfrv('page'), $rows, $total_rows, 30, __('Matching Indexes'), 'page', 'main');
 
 		print $nav;
 
-		html_start_box(__('Matching Indexes [ %s ]&nbsp;', htmle($name)) . display_tooltip(__('A blue font color indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule.')), '100%', false, 3, 'center', '');
+		html_start_box(__('Matching Indexes [ %s ]&nbsp;', htmle($name)) . display_tooltip(__('Highlighted text indicates that the rule will be applied to the objects in question.  Other objects will not be subject to the rule.')), '100%', false, 3, 'center', '');
 
 		/**
 		 * print the Data Query table's header
@@ -977,7 +969,11 @@ function display_new_graphs(array $rule, string $url) : void {
 			if ($field_array['direction'] == 'input' || $field_array['direction'] == 'input-output') {
 				foreach ($field_names as $row) {
 					if ($row['field_name'] == $field_name) {
-						$display_text[] = $field_array['name'];
+						if ($field_name == 'status') {
+							$display_text[] = ['display' => $field_array['name'], 'align' => 'center'];
+						} else {
+							$display_text[] = $field_array['name'];
+						}
 
 						break;
 					}
@@ -1001,10 +997,11 @@ function display_new_graphs(array $rule, string $url) : void {
 			foreach ($dq_indexes as $row) {
 				form_alternate_row("line$row_counter", true);
 
+				// the theme colours indexes the rule would graph like other objects a run will create
 				if (isset($created_graphs[$row['host_id']][$row['snmp_index']])) {
-					$style = ' ';
+					$class = '';
 				} else {
-					$style = ' style="color: blue"';
+					$class = " class='newObject'";
 				}
 
 				$column_counter = 0;
@@ -1014,12 +1011,12 @@ function display_new_graphs(array $rule, string $url) : void {
 						if (in_array($field_name, $fields, true)) {
 							if (isset($row[$field_name])) {
 								if ($field_name == 'status') {
-									form_selectable_cell(get_colored_device_status(($row['disabled'] == 'on' ? true : false), $row['status']), 'status');
+									form_selectable_cell(get_colored_device_status(($row['disabled'] == 'on'), $row['status']), 'status', '', 'center');
 								} else {
-									print "<td><span id='text$row_counter" . '_' . $column_counter . "' $style>" . filter_value($row[$field_name], grv('filter')) . '</span></td>';
+									print "<td><span id='text$row_counter" . '_' . $column_counter . "'$class>" . filter_value($row[$field_name], grv('filter')) . '</span></td>';
 								}
 							} else {
-								print "<td><span id='text$row_counter" . '_' . $column_counter . "' $style></span></td>";
+								print "<td><span id='text$row_counter" . '_' . $column_counter . "'$class></span></td>";
 							}
 
 							$column_counter++;
@@ -1055,8 +1052,6 @@ function display_new_graphs(array $rule, string $url) : void {
  *
  * @param bool   $render Indicates whether to render the tree items.
  * @param string $url    The URL to be used for processing.
- *
- * @return void
  */
 function draw_tree_items_filter(bool $render = false, string $url = '') : void {
 	$filters = create_tree_devices_filter(__('Data Queries'));
@@ -1083,8 +1078,6 @@ function draw_tree_items_filter(bool $render = false, string $url = '') : void {
  * @param int    $rule_type - The type of the rule to match.
  * @param array  $item      - The item array to be processed.
  * @param string $url       - The URL associated with the item.
- *
- * @return void
  */
 function display_matching_trees(int $rule_id, int $rule_type, array $item, string $url) : void {
 	global $automation_tree_header_types;
@@ -1171,17 +1164,17 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 	} elseif ($host_where_status == '-3') {
 		$sql_where .= " AND NOT $host_where_disabled";
 	} elseif ($host_where_status == '-4') {
-		$sql_where .= " AND (h.status!='3' OR $host_where_disabled";
+		$sql_where .= " AND (h.status!='3' OR $host_where_disabled)";
 	} else {
 		$sql_where .= " AND (h.status=$host_where_status AND NOT $host_where_disabled)";
 	}
 
-	if (grv('host_template_id') == '-1') {
+	if (grv('template_id') == '-1') {
 		// Show all items
-	} elseif (grv('host_template_id') == '0') {
+	} elseif (grv('template_id') == '0') {
 		$sql_where .= ' AND h.host_template_id=0';
-	} elseif (!ierv('host_template_id')) {
-		$sql_where .= ' AND h.host_template_id=' . (int) grv('host_template_id');
+	} elseif (!ierv('template_id')) {
+		$sql_where .= ' AND h.host_template_id=' . (int) grv('template_id');
 	}
 
 	// get the WHERE clause for matching hosts
@@ -1189,8 +1182,10 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 
 	$templates = [];
 
-	if (api_automation_column_exists($item['field'], ['host', 'host_template', 'graph_local', 'graph_templates_graph', 'graph_templates'])) {
-		$sql_field = $item['field'] . ' AS source ';
+	$source_sql = automation_tree_header_field_sql($item['field'], (int) $leaf_type);
+
+	if ($source_sql !== false) {
+		$sql_field = $source_sql . ' AS source ';
 	} else {
 		$sql_field = '"SQL Injection" AS source ';
 		cacti_log("Attempted SQL Injection found in Tree Automation for the field variable {$item['field']}.", false, 'AUTOM8');
@@ -1204,20 +1199,20 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 		$sdisabled = "'' AS site_disabled,";
 	}
 
-	$rows_query = "SELECT DISTINCT h.id AS host_id, h.hostname, h.description,
+	$rows_sql = "SELECT DISTINCT h.id AS host_id, h.hostname, h.description,
 		h.disabled AS disabled, $sdisabled
 		h.status, ht.name AS host_template_name, $sql_field
 		$sql_tables
 		$sql_where AND ($sql_filter)";
 
-	$total_rows = cacti_sizeof(db_fetch_assoc($rows_query, false));
+	$total_rows = (int) db_fetch_cell("SELECT COUNT(*) FROM ($rows_sql) AS a", '', false);
 
 	$sort_column    = sanitize_sql_column((string) grv('sort_column'), '');
 	$sort_column    = api_automation_column_exists($sort_column, ['host', 'graph_local', 'sites', 'graph_templates', 'graph_templates_graph', 'host_template']) ? $sort_column : 'description';
 	$sort_direction = strtoupper((string) grv('sort_direction')) === 'DESC' ? 'DESC' : 'ASC';
 	$sortby         = str_ends_with($sort_column, 'hostname') ? 'INET_ATON(' . $sort_column . ')' : $sort_column;
 
-	$sql_query = "$rows_query ORDER BY $sortby " .
+	$sql_query = "$rows_sql ORDER BY $sortby " .
 		$sort_direction . ' LIMIT ' .
 		($rows * (gfrv('page') - 1)) . ',' . $rows;
 
@@ -1246,10 +1241,11 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 		],
 		'status' => [
 			'display' => __('Status'),
-			'sort'    => 'ASC'
+			'sort'    => 'ASC',
+			'align'   => 'center'
 		],
 		'source' => [
-			'display' => $item['field'],
+			'display' => htmle($item['field']),
 			'sort'    => 'ASC'
 		],
 		'result' => [
@@ -1285,7 +1281,7 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 			form_selectable_cell(filter_value($template['description'], grv('filter'), 'host.php?action=edit&id=' . $template['host_id']), $template['host_id']);
 			form_selectable_cell(filter_value($template['hostname'], grv('filter')), $template['host_id']);
 			form_selectable_cell(filter_value($template['host_template_name'], grv('filter')), $template['host_id']);
-			form_selectable_cell(get_colored_device_status(($template['disabled'] == 'on' ? true : false), $template['status']), $template['host_id']);
+			form_selectable_cell(get_colored_device_status(($template['disabled'] == 'on'), $template['status']), $template['host_id'], '', 'center');
 			form_selectable_ecell($template['source'], $template['host_id']);
 			form_selectable_cell($repl, $template['host_id']);
 
@@ -1300,6 +1296,25 @@ function display_matching_trees(int $rule_id, int $rule_type, array $item, strin
 	if (cacti_sizeof($templates)) {
 		print $nav;
 	}
+}
+
+/**
+ * Returns the host table columns that carry SNMP credentials. Automation rules
+ * must never be able to select, filter, or display these columns.
+ *
+ * @return array The lower case names of the credential bearing host columns
+ */
+function api_automation_sensitive_host_columns() : array {
+	return [
+		'snmp_community',
+		'snmp_username',
+		'snmp_password',
+		'snmp_auth_protocol',
+		'snmp_priv_passphrase',
+		'snmp_priv_protocol',
+		'snmp_context',
+		'snmp_engine_id',
+	];
 }
 
 /**
@@ -1319,6 +1334,14 @@ function api_automation_column_exists(string $column, array $tables) : bool {
 
 	$column = str_replace(['h.', 'ht.', 'gt.', 'gl.', 'gtg.'], ['', '', '', '', ''], $column);
 
+	if (!preg_match('/^[a-zA-Z0-9_]+$/', $column)) {
+		return false;
+	}
+
+	if (in_array(strtolower($column), api_automation_sensitive_host_columns(), true)) {
+		return false;
+	}
+
 	if (cacti_sizeof($tables)) {
 		foreach ($tables as $table) {
 			if (db_column_exists($table, $column)) {
@@ -1337,8 +1360,6 @@ function api_automation_column_exists(string $column, array $tables) : bool {
  * @param array  $rule      The rule to be matched.
  * @param int    $rule_type The type of the rule.
  * @param string $module    The module associated with the rule.
- *
- * @return void
  */
 function display_match_rule_items(string $title, array $rule, int $rule_type, string $module) : void {
 	global $automation_op_array, $automation_oper, $automation_tree_header_types;
@@ -1455,7 +1476,7 @@ function display_match_rule_items(string $title, array $rule, int $rule_type, st
 
 	html_end_box(true);
 
-	print '<div id="sql_device_query" style="display:none"><div style="white-space:pre">' . str_replace(["\n", "\t"], ['<br>', '&nbsp;&nbsp;&nbsp;&nbsp;'], $details['rows_query']) . '</div><br><hr><br><div>' . db_error() . '</div></div>';
+	print '<div id="sql_device_query" style="display:none"><div style="white-space:pre">' . str_replace(["\n", "\t"], ['<br>', '&nbsp;&nbsp;&nbsp;&nbsp;'], html_escape($details['rows_query'])) . '</div><br><hr><br><div>' . html_escape(db_error()) . '</div></div>';
 }
 
 /**
@@ -1465,8 +1486,6 @@ function display_match_rule_items(string $title, array $rule, int $rule_type, st
  * @param array  $rule      The rule array to be displayed.
  * @param int    $rule_type The type of the rule.
  * @param string $module    The module associated with the rule.
- *
- * @return void
  */
 function display_graph_rule_items(string $title, array &$rule, int $rule_type, string $module) : void {
 	global $automation_op_array, $automation_oper, $automation_tree_header_types;
@@ -1552,9 +1571,9 @@ function display_graph_rule_items(string $title, array &$rule, int $rule_type, s
 	if (isset($details['indexes_query']) && $details['indexes_query'] != '') {
 		$data = db_fetch_assoc(trim($details['indexes_query']));
 
-		print '<div id="sql_query" style="display:none"><div style="white-space:pre">' . str_replace(["\n"], ['<br>'], $details['indexes_query']) . '</div><br><hr><br><div>' . db_error() . '</div></div>';
+		print '<div id="sql_query" style="display:none"><div style="white-space:pre">' . str_replace(["\n"], ['<br>'], html_escape($details['indexes_query'])) . '</div><br><hr><br><div>' . html_escape(db_error()) . '</div></div>';
 	} else {
-		print '<div id="sql_query" style="display:none"><div style="white-space:pre">' . __('Warning matching Graph Rule returned no matches') . '</div><br><hr><br><div>' . db_error() . '</div></div>';
+		print '<div id="sql_query" style="display:none"><div style="white-space:pre">' . __('Warning matching Graph Rule returned no matches') . '</div><br><hr><br><div>' . html_escape(db_error()) . '</div></div>';
 	}
 }
 
@@ -1566,8 +1585,6 @@ function display_graph_rule_items(string $title, array &$rule, int $rule_type, s
  * @param string $item_type The type of the item.
  * @param int    $rule_type The type of the rule.
  * @param string $module    The module associated with the rule.
- *
- * @return void
  */
 function display_tree_rule_items(string $title, array $rule, string $item_type, int $rule_type, string $module) : void {
 	global $automation_tree_header_types, $tree_sort_types, $host_group_types;
@@ -1662,8 +1679,6 @@ function display_tree_rule_items(string $title, array $rule, string $item_type, 
  *
  * @param int    $_id    The ID of the automation graph rule to duplicate.
  * @param string $_title The title for the duplicated automation graph rule.
- *
- * @return void
  */
 function duplicate_automation_graph_rules(int $_id, string $_title) : void {
 	global $fields_automation_graph_rules_edit1, $fields_automation_graph_rules_edit2, $fields_automation_graph_rules_edit3;
@@ -1731,8 +1746,6 @@ function duplicate_automation_graph_rules(int $_id, string $_title) : void {
  *
  * @param int    $_id    The ID of the existing automation tree rule to duplicate.
  * @param string $_title The title for the new duplicated rule, with '<rule_name>' placeholder replaced by the original rule's name.
- *
- * @return void
  */
 function duplicate_automation_tree_rules(int $_id, string $_title) : void {
 	global $fields_automation_tree_rules_edit1, $fields_automation_tree_rules_edit2, $fields_automation_tree_rules_edit3;
@@ -1807,7 +1820,7 @@ function duplicate_automation_tree_rules(int $_id, string $_title) : void {
  * @return string The generated SQL HAVING clause if the filter is not empty, otherwise null.
  */
 function build_graph_object_sql_having(array $rule, string $filter) : string {
-	if ($filter != '') {
+	if ($filter !== '') {
 		$field_names = get_field_names($rule['snmp_query_id']);
 		$sql_having  = '';
 
@@ -1899,7 +1912,7 @@ function build_data_query_sql(array $rule) : string {
 	$sql_query .= "\n\tON s.id = h.site_id";
 	$sql_query .= "\n\tLEFT JOIN host_template AS ht";
 	$sql_query .= "\n\tON h.host_template_id = ht.id";
-	$sql_query .= "\n\tWHERE snmp_query_id = " . $rule['snmp_query_id'];
+	$sql_query .= "\n\tWHERE snmp_query_id = " . (int) $rule['snmp_query_id'];
 	$sql_query .= "\n\tAND ($sql_where)";
 	$sql_query .= "\n\tGROUP BY host_id, snmp_query_id, snmp_index";
 
@@ -2023,6 +2036,13 @@ function build_rule_item_filter(array $automation_rule_items, string $prefix = '
 					continue;
 				}
 
+				// refuse credential columns the same way so a rule can not probe SNMP secrets
+				if (in_array(strtolower((string) end($field_parts)), api_automation_sensitive_host_columns(), true)) {
+					$sql_filter .= ' 1 = 0';
+
+					continue;
+				}
+
 				$sql_filter .= ' ' . $prefix . '`' . implode('`.`', $field_parts) . '`';
 				$sql_filter .= ' ' . $automation_op_array['op'][$automation_rule_item['operator']] . ' ';
 
@@ -2065,16 +2085,16 @@ function build_sort_order(string $index_order, string $default_order = '') : str
 	$sql_order = $default_order;
 
 	// determine the sort order
-	if ($index_order == 'numeric') {
+	if ($index_order === 'numeric') {
 		$sql_order .= ', CAST(snmp_index AS unsigned)';
-	} elseif ($index_order == 'alphabetic') {
+	} elseif ($index_order === 'alphabetic') {
 		$sql_order .= ', snmp_index';
-	} elseif ($index_order == 'natural') {
+	} elseif ($index_order === 'natural') {
 		$sql_order .= ', INET_ATON(snmp_index)';
 	}
 
 	// if ANY order is requested
-	if ($sql_order != '') {
+	if ($sql_order !== '') {
 		$sql_order = "\n\tORDER BY " . $sql_order;
 	}
 
@@ -2127,7 +2147,7 @@ function get_matching_hosts(array $rule, int $rule_type, string $sql_where = '')
 	// get the WHERE clause for matching hosts
 	$sql_filter = ' WHERE h.deleted = "" AND (' . build_matching_objects_filter($rule['id'], $rule_type) . ')';
 
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_filter .= ' AND ' . $sql_where;
 	}
 
@@ -2184,10 +2204,10 @@ function get_matching_graphs(array $rule, int $rule_type, string $sql_where = ''
 		LEFT JOIN host_template AS ht
 		ON h.host_template_id = ht.id";
 
-	// get the WHERE clause for matching graphs
-	$sql_filter = 'WHERE gl.id=gtg.local_graph_id AND ' . build_matching_objects_filter($rule['id'], $rule_type);
+	// get the WHERE clause for matching graphs, grouped so an OR cannot escape the join or the caller's filter
+	$sql_filter = ' WHERE gl.id=gtg.local_graph_id AND ' . '(' . build_matching_objects_filter($rule['id'], $rule_type) . ')';
 
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_filter .= ' AND ' . $sql_where;
 	}
 
@@ -2286,6 +2306,27 @@ function make_host_snnp_cache_sql() : string|false {
 }
 
 /**
+ * Returns the SQL alias that rule matching uses for each table a match field may name.
+ *
+ * The rule editor prefixes every offered field with these aliases and the
+ * matching queries join the tables under the same names, so rule import
+ * derives its identifier allowlist from this map rather than a copy of it.
+ *
+ * @return array<string, string> Table name keyed to its alias in the matching SQL.
+ */
+function automation_query_field_table_aliases() : array {
+	return [
+		'graph_local'           => 'gl',
+		'graph_templates'       => 'gt',
+		'graph_templates_graph' => 'gtg',
+		'host'                  => 'h',
+		'host_snmp_cache'       => 'hsc',
+		'host_template'         => 'ht',
+		'sites'                 => 's',
+	];
+}
+
+/**
  * Retrieves the fields of a given table, excluding specified fields.
  *
  * @param string $table           The name of the table to retrieve fields from.
@@ -2306,6 +2347,10 @@ function get_query_fields(string $table, array $excluded_fields) : array {
 		$fields = array_rekey(db_fetch_assoc($sql), 'Field', 'Type');
 
 		// remove unwanted entries
+		if ($table == 'host') {
+			$excluded_fields = array_merge($excluded_fields, api_automation_sensitive_host_columns());
+		}
+
 		$fields = array_minus($fields, $excluded_fields);
 	} else {
 		$fields = array_rekey(
@@ -2315,35 +2360,11 @@ function get_query_fields(string $table, array $excluded_fields) : array {
 	}
 
 	// now reformat entries for use with draw_edit_form
+	$aliases = automation_query_field_table_aliases();
+	$table   = $aliases[$table] ?? $table;
+
 	if (cacti_sizeof($fields)) {
 		foreach ($fields as $key => $value) {
-			switch($table) {
-				case 'graph_templates_graph':
-					$table = 'gtg';
-
-					break;
-				case 'host':
-					$table = 'h';
-
-					break;
-				case 'host_template':
-					$table = 'ht';
-
-					break;
-				case 'graph_templates':
-					$table = 'gt';
-
-					break;
-				case 'sites':
-					$table = 's';
-
-					break;
-				case 'host_snmp_cache':
-					$table = 'hsc';
-
-					break;
-			}
-
 			// we want to know later which table was selected
 			$new_key = $table . '.' . $key;
 			// give the user a hint about the data type of the column
@@ -2368,12 +2389,15 @@ function get_field_names(string $snmp_query_id) : array {
 	cacti_log($function . " called: $snmp_query_id", false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
 	// get the unique field values from the database
-	$sql    = 'SELECT DISTINCT field_name FROM host_snmp_cache WHERE snmp_query_id=' . $snmp_query_id;
-	$fields = db_fetch_assoc($sql);
+	$fields = db_fetch_assoc_prepared('SELECT DISTINCT field_name
+		FROM host_snmp_cache
+		WHERE snmp_query_id = ?',
+		[(int) $snmp_query_id]);
 
 	cacti_log($function . ' returns: ' . cacti_sizeof($fields), false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
-	return $fields;
+	// db_fetch_assoc_prepared() returns false on a database error
+	return is_array($fields) ? $fields : [];
 }
 
 function array_to_list(array $array, string $sql_column) : string {
@@ -2450,8 +2474,6 @@ function automation_string_replace(string $search, array|string $replace, string
  * @param int $rule_id      The ID of the rule to be edited.
  * @param int $rule_item_id The ID of the rule item to be edited.
  * @param int $rule_type    The type of the rule to be edited.
- *
- * @return void
  */
 function global_item_edit(int $rule_id, int $rule_item_id, int $rule_type) : void {
 	global $fields_automation_match_rule_item_edit, $fields_automation_graph_rule_item_edit;
@@ -2652,8 +2674,6 @@ function global_item_edit(int $rule_id, int $rule_item_id, int $rule_type) : voi
  *
  * @param int $host_id           The ID of the host to which the graph template will be applied.
  * @param int $graph_template_id The ID of the graph template to be applied to the host.
- *
- * @return void
  */
 function automation_hook_graph_template(int $host_id, int $graph_template_id) : void {
 	$function = automation_function_with_pid(__FUNCTION__);
@@ -2676,8 +2696,6 @@ function automation_hook_graph_template(int $host_id, int $graph_template_id) : 
  * based on the provided data.
  *
  * @param array $data An associative array containing the necessary data to create the graph tree.
- *
- * @return array
  */
 function automation_hook_graph_create_tree(array $data) : array {
 	$function = automation_function_with_pid(__FUNCTION__);
@@ -2701,15 +2719,13 @@ function automation_hook_graph_create_tree(array $data) : array {
  *
  * @param int $host_id       The ID of the host for which the data query is to be executed.
  * @param int $snmp_query_id The ID of the SNMP query to be executed.
- *
- * @return void
  */
 function automation_execute_data_query(int $host_id, int $snmp_query_id) : void {
 	$function = automation_function_with_pid(__FUNCTION__);
 
 	cacti_log($function . ' Device[' . $host_id . "] - start - data query: $snmp_query_id", false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
-	$rules = db_fetch_cell_prepared('SELECT atr.*
+	$rules = db_fetch_row_prepared('SELECT atr.*
 		FROM automation_templates_rules AS atr
 		INNER JOIN automation_templates AS at
 		ON atr.template_id = at.id
@@ -2793,8 +2809,6 @@ function automation_execute_data_query(int $host_id, int $snmp_query_id) : void 
  * Data Template Data Fields
  * Graph Template Fields
  *
- * @param int $graph_template_id
- *
  * @return bool eligibility
  */
 function automation_graph_automation_eligible(int $graph_template_id) : bool {
@@ -2875,12 +2889,78 @@ function automation_graph_automation_eligible(int $graph_template_id) : bool {
 }
 
 /**
+ * Creates an automation graph unless a concurrent automation pass already created it.
+ *
+ * A per-device advisory lock protects graph identity and shared data sources across
+ * concurrent automation passes. Explicit or manual graph creation remains free to create
+ * multiple graphs from one template.
+ *
+ * @param int   $host_id           The id of the device to create the graph for.
+ * @param int   $graph_template_id The id of the graph template to create the graph from.
+ * @param array $snmp_query_array  The data query details for a data query graph, or an empty array.
+ * @param array $suggested_values  Suggested values passed to create_complete_graph_from_template().
+ *
+ * @return array|false The created graph as returned by create_complete_graph_from_template(),
+ *                     the existing graph with 'existing' set to true and an empty 'local_data_id',
+ *                     or false when the device cannot be locked or creation fails.
+ */
+function automation_create_graph(int $host_id, int $graph_template_id, array $snmp_query_array, array &$suggested_values) : array|false {
+	$locked = db_fetch_cell_prepared("SELECT GET_LOCK(CONCAT('cacti.auto.', SHA1(CONCAT(DATABASE(), ':', ?))), 10)", [$host_id]);
+
+	if ($locked != 1) {
+		cacti_log('WARNING: Unable to lock Device[' . $host_id . '] for graph creation.', false, 'AUTOM8');
+
+		return false;
+	}
+
+	try {
+		$params = [$host_id, $graph_template_id];
+		$where  = '';
+
+		if (cacti_sizeof($snmp_query_array)) {
+			$where    = ' AND gl.snmp_query_id = ? AND gl.snmp_query_graph_id = ? AND gl.snmp_index = ?';
+			$params[] = $snmp_query_array['snmp_query_id'];
+			$params[] = $snmp_query_array['snmp_query_graph_id'];
+			$params[] = $snmp_query_array['snmp_index'];
+		}
+
+		$existing = db_fetch_row_prepared('SELECT gl.id, gtg.id AS graph_data_id
+			FROM graph_local AS gl
+			LEFT JOIN graph_templates_graph AS gtg
+			ON gtg.local_graph_id = gl.id
+			WHERE gl.host_id = ?
+			AND gl.graph_template_id = ?' . $where . '
+			ORDER BY gtg.id DESC, gl.id
+			LIMIT 1',
+			$params);
+
+		if ($existing === false) {
+			return false;
+		}
+
+		if (!empty($existing['graph_data_id'])) {
+			// 'existing' keeps callers from reporting a concurrent pass's graph as added
+			return ['local_graph_id' => $existing['id'], 'local_data_id' => [], 'existing' => true];
+		}
+
+		/**
+		 * A graph_local row without graph_templates_graph is a shell left by an
+		 * interrupted earlier pass. Resume it in place; the creation transaction
+		 * keeps this pass from leaving another one.
+		 */
+		$result = create_complete_graph_from_template($graph_template_id, $host_id, $snmp_query_array, $suggested_values, (int) ($existing['id'] ?? 0));
+
+		return is_array($result) ? $result : false;
+	} finally {
+		db_fetch_cell_prepared("SELECT RELEASE_LOCK(CONCAT('cacti.auto.', SHA1(CONCAT(DATABASE(), ':', ?))))", [$host_id]);
+	}
+}
+
+/**
  * Executes a graph template automation for a given host.
  *
  * @param int $host_id           The ID of the host for which the graph template is to be executed.
  * @param int $graph_template_id The ID of the graph template to be executed.
- *
- * @return void
  */
 function automation_execute_graph_template(int $host_id, int $graph_template_id) : void {
 	include_once(CACTI_PATH_LIBRARY . '/template.php');
@@ -2899,19 +2979,21 @@ function automation_execute_graph_template(int $host_id, int $graph_template_id)
 		$input_fields = getInputFields($graph_template_id);
 
 		if (cacti_sizeof($input_fields)) {
-			$suggested_vals[$graph_template_id]['custom_data'] = [];
+			$suggested_values[$graph_template_id]['custom_data'] = [];
 
 			foreach ($input_fields as $field) {
-				$suggested_vals[$graph_template_id]['custom_data'][$field['data_template_id']][$field['data_input_field_id']] = $field['default'];
+				$suggested_values[$graph_template_id]['custom_data'][$field['data_template_id']][$field['data_input_field_id']] = $field['default'];
 			}
 		}
 	}
 
-	// graph already present?
-	$existsAlready = db_fetch_cell_prepared('SELECT id
-		FROM graph_local
-		WHERE graph_template_id = ?
-		AND host_id = ?',
+	// graph already present?  An empty shell from an interrupted pass is resumed instead.
+	$existsAlready = db_fetch_cell_prepared('SELECT gl.id
+		FROM graph_local AS gl
+		INNER JOIN graph_templates_graph AS gtg
+		ON gtg.local_graph_id = gl.id
+		WHERE gl.graph_template_id = ?
+		AND gl.host_id = ?',
 		[$graph_template_id, $host_id]);
 
 	if ($existsAlready > 0) {
@@ -2930,12 +3012,14 @@ function automation_execute_graph_template(int $host_id, int $graph_template_id)
 		if (test_data_sources($graph_template_id, $host_id)) {
 			cacti_log('NOTE: Data Check Succeeded for - Device[' . $host_id . '], GT[' . $graph_template_id . ']', false, 'AUTOM8');
 
-			$returnArray  = create_complete_graph_from_template($graph_template_id, $host_id, [], $suggested_values);
+			$returnArray  = automation_create_graph($host_id, $graph_template_id, [], $suggested_values);
 
 			$dataSourceId = '';
 
 			if ($returnArray !== false) {
-				if (cacti_sizeof($returnArray)) {
+				if (!empty($returnArray['existing'])) {
+					cacti_log('NOTE: Graph Exists - Device[' . $host_id . '], Graph[' . $returnArray['local_graph_id'] . ']', false, 'AUTOM8', POLLER_VERBOSITY_MEDIUM);
+				} elseif (cacti_sizeof($returnArray)) {
 					if (isset($returnArray['local_data_id'])) {
 						foreach ($returnArray['local_data_id'] as $item) {
 							push_out_host($host_id, $item);
@@ -2967,8 +3051,6 @@ function automation_execute_graph_template(int $host_id, int $graph_template_id)
  * Executes the automation process to create a tree for a specified device.
  *
  * @param int $host_id The ID of the host device for which the tree is to be created.
- *
- * @return void
  */
 function automation_execute_device_create_tree(int $host_id) : void {
 	/* the $data array holds all information about the host we're just working on
@@ -3044,6 +3126,11 @@ function automation_execute_device_create_tree(int $host_id) : void {
 
 				cacti_log($function . " Device[$host_id], rule: " . $rule['id'] . ', parent: ' . $parent, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
+				// never fall back to the tree root when a header could not be created
+				if ($parent === false) {
+					continue;
+				}
+
 				// now that all rule items have been executed, add the item itself
 				$node = create_device_node($host_id, $parent, $rule);
 
@@ -3062,8 +3149,6 @@ function automation_execute_device_create_tree(int $host_id) : void {
  * Executes the automation process to create a graph tree.
  *
  * @param int $graph_id The ID of the graph to be used in the tree creation process.
- *
- * @return void
  */
 function automation_execute_graph_create_tree(int $graph_id) : void {
 	/* the $data array holds all information about the graph we're just working on
@@ -3141,6 +3226,11 @@ function automation_execute_graph_create_tree(int $graph_id) : void {
 				$parent = create_all_header_nodes($graph_id, $rule);
 				cacti_log($function . ' Graph[' . $graph_id . '], Rule: ' . $rule['id'] . ', Parent: ' . $parent, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
+				// never fall back to the tree root when a header could not be created
+				if ($parent === false) {
+					continue;
+				}
+
 				// now that all rule items have been executed, add the item itself
 				$node = create_graph_node($graph_id, $parent, $rule);
 				cacti_log($function . ' Graph[' . $graph_id . '], Rule: ' . $rule['id'] . ', Node: ' . $node, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
@@ -3160,8 +3250,6 @@ function automation_execute_graph_create_tree(int $graph_id) : void {
  * @param int   $host_id       The ID of the host for which the graphs are being created.
  * @param int   $snmp_query_id The ID of the SNMP query to be used.
  * @param array $rule          An associative array containing the rules for graph creation.
- *
- * @return bool
  */
 function create_dq_graphs(int $host_id, int $snmp_query_id, array $rule) : bool {
 	global $automation_op_array, $automation_oper;
@@ -3211,22 +3299,16 @@ function create_dq_graphs(int $host_id, int $snmp_query_id, array $rule) : bool 
 
 	// check for possible SQL errors
 	foreach ($automation_rule_fields as $column) {
-		if (array_search($column, $field_names, true) === false) {
+		if (!isset($field_names[$column])) {
 			cacti_log('WARNING: Automation Rule[' . $rule_name . '] for Device[' . $host_id . '] - DQ[' . $snmp_query_id . '] includes a SQL column ' . $column . ' that is not found for the Device.  Can not continue.', false, 'AUTOM8');
 
 			return false;
 		}
 	}
 
-	$num_visible_fields = cacti_sizeof($field_names);
-
-	$i = 0;
-
-	if (cacti_sizeof($field_names) > 0) {
-		foreach ($field_names as $column) {
-			$sql_query .= ', MAX(CASE WHEN field_name = ' . db_qstr($column) . ' THEN field_value ELSE NULL END) AS ' . db_qstr($column);
-			$i++;
-		}
+	// only the fields the rule filters on need to be pivoted
+	foreach ($automation_rule_fields as $column) {
+		$sql_query .= ', MAX(CASE WHEN field_name = ' . db_qstr($column) . ' THEN field_value ELSE NULL END) AS ' . db_qstr($column);
 	}
 
 	$sql_query .= ' FROM host_snmp_cache AS hsc
@@ -3237,18 +3319,34 @@ function create_dq_graphs(int $host_id, int $snmp_query_id, array $rule) : bool 
 	$sql_filter = build_rule_item_filter($automation_rule_items, '`a`.');
 
 	if (strlen($sql_filter)) {
-		$sql_filter = "\nWHERE" . $sql_filter;
+		$sql_filter = "\nWHERE (" . $sql_filter . ')';
 	}
+
+	/**
+	 * Skip indexes that already have a complete graph in the same query rather
+	 * than checking each index separately.  A graph_local shell without a
+	 * graph_templates_graph row is still returned so that it can be resumed.
+	 */
+	$sql_filter .= ($sql_filter == '' ? "\nWHERE " : "\nAND ") . 'NOT EXISTS (
+		SELECT 1
+		FROM graph_local AS gl
+		INNER JOIN graph_templates_graph AS gtg
+		ON gtg.local_graph_id = gl.id
+		WHERE gl.host_id = `a`.`host_id`
+		AND gl.snmp_query_id = `a`.`snmp_query_id`
+		AND gl.snmp_index = `a`.`snmp_index`
+		AND gl.snmp_query_graph_id = ?
+	)';
 
 	/**
 	 * add the additional filter settings to the original data query.
 	 * IMO it's better for the MySQL server to use the original one
 	 * as an subquery which requires MySQL v4.1(?) or higher
 	 */
-	$sql_query = "SELECT *\nFROM (\n" . $sql_query . ") AS `a`\n$sql_filter";
+	$sql_query = "SELECT `a`.`snmp_index`\nFROM (\n" . $sql_query . ") AS `a`\n$sql_filter";
 
 	// fetch snmp indices
-	$dq_indexes = db_fetch_assoc($sql_query);
+	$dq_indexes = db_fetch_assoc_prepared($sql_query, [$rule['graph_type_id']]);
 
 	// now create the graphs
 	if (cacti_sizeof($dq_indexes)) {
@@ -3264,27 +3362,15 @@ function create_dq_graphs(int $host_id, int $snmp_query_id, array $rule) : bool 
 
 			cacti_log($function . ' Device[' . $host_id . '] - checking index: ' . $snmp_index['snmp_index'], false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
-			$existsAlready = db_fetch_cell_prepared('SELECT DISTINCT gl.id
-				FROM graph_local AS gl
-				WHERE gl.snmp_query_graph_id = ?
-				AND gl.host_id = ?
-				AND gl.snmp_query_id = ?
-				AND gl.snmp_index = ?',
-				[$rule['graph_type_id'], $host_id, $rule['snmp_query_id'], $snmp_query_array['snmp_index']]);
-
-			if (isset($existsAlready) && $existsAlready > 0) {
-				cacti_log('NOTE: ' . $function . ' Device[' . $host_id . "] Graph Creation Skipped - Already Exists - Graph[$existsAlready]", false, 'AUTOM8', POLLER_VERBOSITY_HIGH);
-
-				continue;
-			}
-
 			$suggested_values = [];
 
 			if (test_data_sources($graph_template_id, $host_id, $rule['snmp_query_id'], $snmp_query_array['snmp_index'])) {
-				$return_array = create_complete_graph_from_template($graph_template_id, $host_id, $snmp_query_array, $suggested_values);
+				$return_array = automation_create_graph($host_id, $graph_template_id, $snmp_query_array, $suggested_values);
 
 				if ($return_array !== false) {
-					if (cacti_sizeof($return_array) &&
+					if (!empty($return_array['existing'])) {
+						cacti_log('NOTE: Graph Exists - Device[' . $host_id . '], Graph[' . $return_array['local_graph_id'] . '], Rule[' . $rule['id'] . ']', false, 'AUTOM8', POLLER_VERBOSITY_MEDIUM);
+					} elseif (cacti_sizeof($return_array) &&
 						array_key_exists('local_graph_id', $return_array) &&
 						array_key_exists('local_data_id', $return_array)) {
 						$data_source_id = db_fetch_cell_prepared('SELECT data_template_rrd.local_data_id
@@ -3329,9 +3415,10 @@ function create_dq_graphs(int $host_id, int $snmp_query_id, array $rule) : bool 
  * @param int   $item_id The ID of the item for which header nodes are to be created.
  * @param array $rule    The rule array that defines how the header nodes should be created.
  *
- * @return int the last tree item that was hooked into the tree
+ * @return int|false the last tree item that was hooked into the tree, or false if the
+ *                   rule's destination is gone or a header could not be created
  */
-function create_all_header_nodes(int $item_id, array $rule) : int {
+function create_all_header_nodes(int $item_id, array $rule) : int|false {
 	global $automation_tree_header_types;
 
 	// get all related rules that are enabled
@@ -3344,11 +3431,16 @@ function create_all_header_nodes(int $item_id, array $rule) : int {
 	$function = automation_function_with_pid(__FUNCTION__);
 	cacti_log($function . " called: Item $item_id matches: " . cacti_sizeof($tree_items) . ' items', false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
-	/* start at the given tree item
-	 * it may be worth verifying existence of this entry
+	/* start at the given tree item, verifying that it still exists
 	 * in case it was selected once but then deleted
 	 */
-	$parent_tree_item_id = $rule['tree_item_id'];
+	$parent_tree_item_id = (int) $rule['tree_item_id'];
+
+	if (!api_tree_valid_parent((int) $rule['tree_id'], $parent_tree_item_id)) {
+		cacti_log('WARNING: Automation Tree Rule[' . $rule['id'] . '] destination no longer exists. Update the rule before retrying.', false, 'AUTOM8');
+
+		return false;
+	}
 
 	$sql_where  = '';
 	$sql_tables = '';
@@ -3359,6 +3451,8 @@ function create_all_header_nodes(int $item_id, array $rule) : int {
 		 * for matching hosts JOIN tables host and host_template */
 		if ($rule['leaf_type'] == TREE_ITEM_TYPE_HOST) {
 			$sql_tables = 'FROM host AS h
+				LEFT JOIN sites AS s
+				ON h.site_id = s.id
 				LEFT JOIN host_template AS ht
 				ON h.host_template_id=ht.id ';
 
@@ -3366,6 +3460,8 @@ function create_all_header_nodes(int $item_id, array $rule) : int {
 		} elseif ($rule['leaf_type'] == TREE_ITEM_TYPE_GRAPH) {
 			// graphs require a different set of tables to be joined
 			$sql_tables = 'FROM host AS h
+				LEFT JOIN sites AS s
+				ON h.site_id = s.id
 				LEFT JOIN host_template AS ht
 				ON h.host_template_id=ht.id
 				LEFT JOIN graph_local AS gl
@@ -3378,22 +3474,19 @@ function create_all_header_nodes(int $item_id, array $rule) : int {
 			$sql_where = 'WHERE gl.id=' . $item_id . ' AND h.deleted = "" ';
 		}
 
-		// get the WHERE clause for matching hosts
-		$sql_filter = build_matching_objects_filter($rule['id'], AUTOMATION_RULE_TYPE_TREE_MATCH);
-
+		/* The callers only get here once get_matching_hosts() or
+		 * get_matching_graphs() has matched this object against the rule, so
+		 * the match filter is not applied again. It may name site and cached
+		 * data query fields that this single row query does not join. */
 		foreach ($tree_items as $tree_item) {
+			$source_sql = $tree_item['field'] === AUTOMATION_TREE_ITEM_TYPE_STRING ? false : automation_tree_header_field_sql($tree_item['field'], (int) $rule['leaf_type']);
+
 			if ($tree_item['field'] === AUTOMATION_TREE_ITEM_TYPE_STRING) {
 				// for a fixed string, use the given text
 				$sql    = '';
 				$target = $automation_tree_header_types[AUTOMATION_TREE_ITEM_TYPE_STRING];
-			} elseif (api_automation_column_exists($tree_item['field'], ['host', 'host_template', 'graph_local', 'graph_templates_graph', 'graph_templates'])) {
-				$sql_field = $tree_item['field'] . ' AS source ';
-
-				// now we build up a new query for counting the rows
-				$sql = 'SELECT ' .
-				$sql_field .
-				$sql_tables .
-				$sql_where . ' AND (' . $sql_filter . ')';
+			} elseif ($source_sql !== false) {
+				$sql = 'SELECT ' . $source_sql . ' AS source ' . $sql_tables . $sql_where;
 
 				$target = db_fetch_cell($sql, '', false);
 			} else {
@@ -3406,7 +3499,11 @@ function create_all_header_nodes(int $item_id, array $rule) : int {
 
 			cacti_log($function . ' Item ' . $item_id . ' - sql: ' . str_replace("\m",'',$sql) . ' matches: ' . $target, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_DEBUG);
 
-			$parent_tree_item_id = (int) create_multi_header_node($target, $rule, $tree_item, $parent_tree_item_id);
+			$parent_tree_item_id = create_multi_header_node((string) $target, $rule, $tree_item, $parent_tree_item_id);
+
+			if ($parent_tree_item_id === false) {
+				return false;
+			}
 		}
 	}
 
@@ -3424,23 +3521,32 @@ function create_all_header_nodes(int $item_id, array $rule) : int {
  * @param array  $tree_item           The tree item details for the multi-header node.
  * @param int    $parent_tree_item_id The ID of the parent tree item.
  *
- * @return int
+ * @return int|false The last header created, or false if a header could not be created.
  */
-function create_multi_header_node(string $object, array $rule, array $tree_item, int $parent_tree_item_id) : int {
+function create_multi_header_node(string $object, array $rule, array $tree_item, int $parent_tree_item_id) : int|false {
 	$function = automation_function_with_pid(__FUNCTION__);
 	cacti_log($function . " - object: '" . $object . "', Header: '" . $tree_item['search_pattern'] . "', parent: " . $parent_tree_item_id, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
 	if ($tree_item['field'] === AUTOMATION_TREE_ITEM_TYPE_STRING) {
-		$parent_tree_item_id = (int) create_header_node($tree_item['search_pattern'], $rule, $tree_item, $parent_tree_item_id);
+		$parent_tree_item_id = create_header_node($tree_item['search_pattern'], $rule, $tree_item, $parent_tree_item_id);
+
+		if ($parent_tree_item_id === false) {
+			return false;
+		}
+
 		cacti_log($function . " called - object: '" . $object . "', Header: '" . $tree_item['search_pattern'] . "', hooked at: " . $parent_tree_item_id, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 	} else {
 		$replacement = automation_string_replace($tree_item['search_pattern'], $tree_item['replace_pattern'], $object);
 		// build multiline <td> entry
 		// print '<pre>'; print_r($replacement); print '</pre>';
 
-		for ($j = 0; cacti_sizeof($replacement); $j++) {
-			$title               = array_shift($replacement);
-			$parent_tree_item_id = (int) create_header_node($title ?? '', $rule, $tree_item, $parent_tree_item_id);
+		foreach ($replacement as $title) {
+			$parent_tree_item_id = create_header_node($title, $rule, $tree_item, $parent_tree_item_id);
+
+			if ($parent_tree_item_id === false) {
+				return false;
+			}
+
 			cacti_log($function . " - object: '" . $object . "', Header: '" . $title . "', hooked at: " . $parent_tree_item_id, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 		}
 	}
@@ -3456,9 +3562,9 @@ function create_multi_header_node(string $object, array $rule, array $tree_item,
  * @param array  $item                The item associated with the header node.
  * @param int    $parent_tree_item_id The ID of the parent tree item.
  *
- * @return int|bool
+ * @return int|false The header's tree item id, or false if it could not be created.
  */
-function create_header_node(string $title, array $rule, array $item, int $parent_tree_item_id) : int|bool {
+function create_header_node(string $title, array $rule, array $item, int $parent_tree_item_id) : int|false {
 	$id             = 0;  // create a new entry
 	$local_graph_id = 0;  // headers don't need no graph_id
 	$host_id        = 0;  // or a host_id
@@ -3480,7 +3586,7 @@ function create_header_node(string $title, array $rule, array $item, int $parent
 		}
 	}
 
-	return $new_item;
+	return $new_item > 0 ? (int) $new_item : false;
 }
 
 /**
@@ -3490,9 +3596,9 @@ function create_header_node(string $title, array $rule, array $item, int $parent
  * @param int   $parent  The parent node or identifier.
  * @param array $rule    The rule set to apply for the device node creation.
  *
- * @return int id of new item
+ * @return int|false id of new item, or false if it could not be added
  */
-function create_device_node(int $host_id, int $parent, array $rule) : int {
+function create_device_node(int $host_id, int $parent, array $rule) : int|false {
 	$id             = 0;      // create a new entry
 	$local_graph_id = 0;      // hosts don't need no graph_id
 	$site_id        = 0;      // hosts don't need no site_id
@@ -3521,7 +3627,7 @@ function create_device_node(int $host_id, int $parent, array $rule) : int {
 		}
 	}
 
-	return $new_item;
+	return $new_item > 0 ? $new_item : false;
 }
 
 /**
@@ -3572,9 +3678,9 @@ function create_site_node(int $site_id, int $parent, array $rule) : int {
  * @param int   $parent   The parent node.
  * @param array $rule     The rule to apply to the graph node.
  *
- * @return int id of new item
+ * @return int|false id of new item, or false if it could not be added
  */
-function create_graph_node(int $graph_id, int $parent, array $rule) : int {
+function create_graph_node(int $graph_id, int $parent, array $rule) : int|false {
 	$id        = 0;      // create a new entry
 	$host_id   = 0;      // graphs don't need no host_id
 	$site_id   = 0;      // graphs don't need no site_id
@@ -3603,13 +3709,11 @@ function create_graph_node(int $graph_id, int $parent, array $rule) : int {
 		}
 	}
 
-	return $new_item;
+	return $new_item > 0 ? $new_item : false;
 }
 
 /**
  * Executes tasks that need to be performed at the end of the poller process.
- *
- * @return void
  */
 function automation_poller_bottom() : void {
 	$command_string = cacti_escapeshellcmd((string) read_config_option('path_php_binary'));
@@ -3696,8 +3800,6 @@ function automation_add_device(array $device, bool $web = false) : int {
  *
  * @param int $host_id The ID of the host to be added.
  * @param int $tree    The tree structure where the host will be added.
- *
- * @return void
  */
 function automation_add_tree(int $host_id, int $tree) : void {
 	automation_debug("     Adding to tree\n");
@@ -3731,22 +3833,22 @@ function automation_find_os(string $sysDescr, string $sysObject, string $sysName
 	$sql_where  = '';
 	$params     = [];
 
-	if ($sysDescr != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "(? REGEXP CONCAT('/', sysDescr, '/') OR ? LIKE CONCAT('%', sysDescr, '%'))";
+	if ($sysDescr !== '') {
+		$sql_where .= "WHERE ((sysDescr != '' AND ? REGEXP sysDescr) OR ? LIKE CONCAT('%', sysDescr, '%'))";
 
 		$params[] = $sysDescr;
 		$params[] = $sysDescr;
 	}
 
-	if ($sysObject != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "(? REGEXP CONCAT('/', sysOid, '/') OR ? LIKE CONCAT('%', sysOid, '%'))";
+	if ($sysObject !== '') {
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "((sysOid != '' AND ? REGEXP sysOid) OR ? LIKE CONCAT('%', sysOid, '%'))";
 
 		$params[] = $sysObject;
 		$params[] = $sysObject;
 	}
 
-	if ($sysName != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "(? REGEXP CONCAT('/', sysName, '/') OR ? LIKE CONCAT('%', sysName, '%'))";
+	if ($sysName !== '') {
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "((sysName != '' AND ? REGEXP sysName) OR ? LIKE CONCAT('%', sysName, '%'))";
 
 		$params[] = $sysName;
 		$params[] = $sysName;
@@ -3770,8 +3872,6 @@ function automation_find_os(string $sysDescr, string $sysObject, string $sysName
  * Logs debug information for automation processes.
  *
  * @param string $text The debug text to be logged.
- *
- * @return void
  */
 function automation_debug(string $text) : void {
 	global $debug;
@@ -3846,7 +3946,7 @@ function automation_get_valid_subnet_cidr(string $range) : array|false {
 	if ($long !== false) {
 		$bin = decbin($long);
 
-		if (strlen($bin) == 32) {
+		if (strlen($bin) === 32) {
 			$zero = false;
 			$cidr = 0;
 
@@ -3878,7 +3978,7 @@ function automation_get_valid_subnet_cidr(string $range) : array|false {
 function automation_get_valid_mask(string $range) : array|false {
 	$cidr = false;
 
-	if (is_numeric($range)) {
+	if (ctype_digit($range)) {
 		if ($range > 0 && $range < 33) {
 			$cidr = $range;
 			$mask = [
@@ -3904,6 +4004,34 @@ function automation_get_valid_mask(string $range) : array|false {
 }
 
 /**
+ * Reports whether a wildcard range fixes an octet after a wildcard, such as 10.1.*.1.
+ *
+ * Discovery rejects that form: only trailing wildcards such as 10.1.*.* describe a network.
+ *
+ * @param  string $range One Subnet Range entry.
+ * @return bool   True for a wildcard followed by a fixed octet.
+ */
+function automation_is_fixed_suffix_wildcard(string $range) : bool {
+	$range = trim($range);
+
+	return str_contains($range, '*') && !str_contains($range, '/') && !str_contains($range, '-') && preg_match('/\*.*[0-9]/', $range) === 1;
+}
+
+/**
+ * Returns the error shown when a Subnet Range entry cannot be parsed.
+ *
+ * @param  string $range The rejected Subnet Range entry.
+ * @return string The escaped, translated error message.
+ */
+function automation_invalid_range_message(string $range) : string {
+	if (automation_is_fixed_suffix_wildcard($range)) {
+		return __('ERROR: Network \'%s\' is Invalid.  Wildcards must be the trailing octets, such as 10.1.*.*.', trim($range));
+	}
+
+	return __('ERROR: Network \'%s\' is Invalid.', $range);
+}
+
+/**
  * Retrieves network information for a given range.
  *
  * @param  string      $range The network range to retrieve information for.
@@ -3921,7 +4049,11 @@ function automation_get_network_info(string $range) : array|false {
 		// 10.1.0.0/24 or 10.1.0.0/255.255.255.0
 		$range_parts = explode('/', $range);
 
-		if (!filter_var($range_parts[0], FILTER_VALIDATE_IP)) {
+		if (count($range_parts) !== 2 || $range_parts[0] === '' || $range_parts[1] === '') {
+			return false;
+		}
+
+		if (!filter_var($range_parts[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
 			return false;
 		}
 
@@ -3938,6 +4070,11 @@ function automation_get_network_info(string $range) : array|false {
 			}
 		}
 	} elseif (str_contains($range, '*') && !str_contains($range, '-')) {
+		// Wildcards must be trailing octets; fixed suffixes would broaden the scan.
+		if (automation_is_fixed_suffix_wildcard($range)) {
+			return false;
+		}
+
 		$test = str_replace('*', '0', $range);
 
 		if (!filter_var($test, FILTER_VALIDATE_IP)) {
@@ -4065,37 +4202,88 @@ function automation_calculate_total_ips(string $range) : int|false {
  * @return string|false Returns the next host as a string, or false if no more hosts are available.
  */
 function automation_get_next_host(string $start, int $total, int $count, string $range) : string|false {
-	if ($count == $total || $total < 1) {
+	if ($count === $total || $total < 1) {
 		return false;
 	}
 
-	if (preg_match('/^([0-9]{1,3}\.[0-9]{1,3}\.)\*(\.[0-9]{1,3})$/', $range, $matches)) {
-		// 10.1.*.1
-		return $matches[1] . ++$count . $matches[2];
-	} else {
-		// Offset from the start address. Walking the octets by hand
-		// mishandled the carry for ranges wider than a /16 and emitted
-		// out-of-range octets; convert through the 32-bit integer instead.
-		$base = ip2long($start);
+	/**
+	 * Offset from the start address. Walking the octets by hand
+	 * mishandled the carry for ranges wider than a /16 and emitted
+	 * out-of-range octets; convert through the 32-bit integer instead.
+	 * Fixed-suffix wildcards such as 10.1.*.1 never get here, because
+	 * automation_get_network_info() rejects them.
+	 */
+	$base = ip2long($start);
 
-		if ($base === false) {
-			return false;
-		}
-
-		return long2ip($base + $count);
+	if ($base === false) {
+		return false;
 	}
+
+	return long2ip($base + $count);
+}
+
+/**
+ * Returns the largest number of addresses one Automation Network may scan.
+ *
+ * Every address of a network is primed into the MEMORY table automation_ips
+ * before any worker starts, so an unbounded range (a /8 is 16.7M rows) would
+ * exhaust max_heap_table_size and stall the master instead of scanning.
+ *
+ * @return int The configured limit, or 65536 when the setting is not a positive integer.
+ */
+function automation_max_network_ips() : int {
+	$limit = read_config_option('automation_max_network_ips');
+
+	if (is_numeric($limit) && (int) $limit > 0) {
+		return (int) $limit;
+	}
+
+	return 65536;
+}
+
+/**
+ * Inserts one batch of primed addresses into automation_ips.
+ *
+ * @param array $ips        The IP addresses to insert.
+ * @param int   $network_id The Automation Network the addresses belong to.
+ *
+ * An address already in the table, from an overlapping range of this network
+ * or of another network being scanned at the same time, keeps its existing row.
+ * A duplicate would otherwise fail the whole statement and stop the scan.
+ *
+ * @return bool True when the batch is empty or was inserted, false on a database error.
+ */
+function automation_insert_ip_batch(array $ips, int $network_id) : bool {
+	if (!cacti_sizeof($ips)) {
+		return true;
+	}
+
+	$params = [];
+
+	foreach ($ips as $ip) {
+		$params[] = $ip;
+		$params[] = $network_id;
+	}
+
+	return (bool) db_execute_prepared('INSERT INTO automation_ips
+		(ip_address, hostname, network_id, pid, status, thread)
+		VALUES ' . implode(',', array_fill(0, cacti_sizeof($ips), "(?, '', ?, 0, 0, 0)")) . '
+		ON DUPLICATE KEY UPDATE ip_address = ip_address',
+		$params);
 }
 
 /**
  * Primes the IP address table for a given network.
  *
  * This function initializes or updates the IP address table associated with the specified network ID.
+ * Nothing is primed when the network exceeds automation_max_network_ips(), so a range saved
+ * before the limit existed cannot fill the MEMORY table.
  *
  * @param int $network_id The ID of the network for which the IP address table is to be primed.
  *
- * @return void
+ * @return bool True when every address was primed, false when the network is too large or an insert failed.
  */
-function automation_primeIPAddressTable(int $network_id) : void {
+function automation_primeIPAddressTable(int $network_id) : bool {
 	$subNets = db_fetch_cell_prepared('SELECT subnet_range
 		FROM automation_networks
 		WHERE id = ?',
@@ -4106,62 +4294,146 @@ function automation_primeIPAddressTable(int $network_id) : void {
 		WHERE id = ?',
 		[$network_id]);
 
-	$subNets    = explode(',', trim($subNets));
-	$total      = 0;
+	$subNets = explode(',', trim($subNets));
+	$total   = 0;
+	$queued  = 0;
+	$invalid = [];
 
 	if ($ignore_ips != '') {
-		$ignore_ips = explode(',', $ignore_ips);
-
-		foreach ($ignore_ips as $index => $ip) {
-			$ignore_ips[$index] = trim($ip);
-		}
+		/* ignore_ips is free text; drop and log malformed entries once here
+		 * rather than evaluating them for every address in the sweep. */
+		$ignore_ips = cacti_ip_ranges_filter(explode(',', $ignore_ips), 'the ignore list of automation network ' . $network_id);
 	} else {
 		$ignore_ips = [];
 	}
+	$ignore_ips = cacti_ip_ranges_compile($ignore_ips);
 
-	if (cacti_sizeof($subNets)) {
-		foreach ($subNets as $subNet) {
-			$count       = 1;
-			$sql         = [];
-			$subNetTotal = automation_calculate_total_ips($subNet);
-			$total += $subNetTotal;
+	foreach ($subNets as $subNet) {
+		$total += (int) automation_calculate_total_ips($subNet);
+	}
 
-			$start = automation_calculate_start($subNet);
+	$limit = automation_max_network_ips();
 
-			if ($start === false) {
-				continue;
+	if ($total > $limit) {
+		cacti_log("ERROR: Network ID $network_id has $total IP Addresses, more than the Automation limit of $limit.  Nothing was scanned.", false, 'AUTOM8');
+
+		return false;
+	}
+
+	foreach ($subNets as $subNet) {
+		$count       = 1;
+		$sql         = [];
+		$subNetTotal = automation_calculate_total_ips($subNet);
+
+		$start = automation_calculate_start($subNet);
+
+		if ($start === false || $subNetTotal === false) {
+			if (trim($subNet) !== '') {
+				$invalid[] = trim($subNet);
 			}
 
-			if ($start != '' && !in_array($start, $ignore_ips, true)) {
-				$sql[] = "('$start', '', $network_id, '0', '0', '0')";
+			continue;
+		}
+
+		if ($start != '' && !cacti_ip_in_compiled($start, $ignore_ips)) {
+			$sql[] = $start;
+			$queued++;
+		}
+
+		while ($count < $subNetTotal) {
+			$ip = automation_get_next_host($start, $subNetTotal, $count, $subNet);
+
+			/* Advance the offset on every pass. automation_get_next_host()
+			 * derives the address from $count, so an ignored address must
+			 * be skipped rather than retried or the walk never terminates. */
+			$count++;
+
+			if ($ip != '' && !cacti_ip_in_compiled($ip, $ignore_ips)) {
+				$sql[] = $ip;
+				$queued++;
 			}
 
-			while ($count < $subNetTotal) {
-				$ip = automation_get_next_host($start, $subNetTotal, $count, $subNet);
+			if (cacti_sizeof($sql) >= 1000) {
+				if (!automation_insert_ip_batch($sql, $network_id)) {
+					cacti_log("ERROR: Unable to prime IP Addresses for Network ID $network_id.  Nothing was scanned.", false, 'AUTOM8');
 
-				if ($ip != '' && !in_array($ip, $ignore_ips, true)) {
-					$sql[] = "('$ip', '', $network_id, '0', '0', '0')";
-
-					$count++;
+					return false;
 				}
 
-				if ($count % 1000 == 0) {
-					db_execute('INSERT INTO automation_ips
-						(ip_address, hostname, network_id, pid, status, thread)
-						VALUES ' . implode(',', $sql));
-					$sql = [];
-				}
+				$sql = [];
 			}
+		}
 
-			if (cacti_sizeof($sql)) {
-				db_execute('INSERT INTO automation_ips
-					(ip_address, hostname, network_id, pid, status, thread)
-					VALUES ' . implode(',', $sql));
-			}
+		if (!automation_insert_ip_batch($sql, $network_id)) {
+			cacti_log("ERROR: Unable to prime IP Addresses for Network ID $network_id.  Nothing was scanned.", false, 'AUTOM8');
+
+			return false;
+		}
+	}
+
+	/**
+	 * A range saved before stricter parsing, such as 10.1.*.1, is skipped. Say so
+	 * once per run at the default log level, since debug output is rarely on.
+	 */
+	if (cacti_sizeof($invalid)) {
+		$hint = cacti_sizeof(array_filter($invalid, 'automation_is_fixed_suffix_wildcard')) ? '; wildcards must be the trailing octets, such as 10.1.*.*' : '';
+
+		cacti_log('WARNING: Discovery Network ' . $network_id . ' skipped invalid Subnet Range entries [' . htmle(implode(', ', $invalid)) . ']' . $hint, false, 'AUTOM8');
+	}
+
+	/**
+	 * automation_ips is keyed on the address alone, so an address that another
+	 * network already queued stays with that network and is not scanned here.
+	 * Report the shortfall so overlapping networks are not dropped silently.
+	 */
+	if ($queued > 0) {
+		$owned = (int) db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM automation_ips
+			WHERE network_id = ?',
+			[$network_id]);
+
+		if ($owned < $queued) {
+			cacti_log(sprintf('NOTE: Discovery Network %d queued %d of %d addresses; the rest repeat an overlapping range of this network or are already queued by another network', $network_id, $owned, $queued), false, 'AUTOM8');
 		}
 	}
 
 	automation_debug("A Total of $total IP Addresses Primed\n");
+
+	return true;
+}
+
+/**
+ * Preserve scan options when launching a network master or collector worker.
+ *
+ * @param int  $poller_id  The poller that runs the scan.
+ * @param int  $network_id The discovery network being scanned.
+ * @param int  $thread     The collector thread number, or 0 for the network master.
+ * @param bool $force      Whether the scan was forced outside its schedule.
+ * @param bool $debug      Whether debug output is enabled.
+ * @param bool $dryrun     Whether the scan must not add or change devices.
+ *
+ * @return list<string> Arguments passed separately to exec_background().
+ */
+function automation_get_scan_arguments(int $poller_id, int $network_id, int $thread, bool $force, bool $debug, bool $dryrun) : array {
+	$args = ['-q', read_config_option('path_webroot') . '/poller_automation.php', '--poller=' . $poller_id, '--network=' . $network_id];
+
+	if ($thread > 0) {
+		$args[] = '--thread=' . $thread;
+	}
+
+	if ($force) {
+		$args[] = '--force';
+	}
+
+	if ($debug) {
+		$args[] = '--debug';
+	}
+
+	if ($dryrun) {
+		$args[] = '--dryrun';
+	}
+
+	return $args;
 }
 
 /**
@@ -4304,6 +4576,67 @@ function automation_valid_snmp_device(array &$device) : bool {
 }
 
 /**
+ * Decodes a possibly compressed DNS name from a raw DNS response. Labels are
+ * read as unsigned lengths and RFC 1035 compression pointers are followed with
+ * bounded hops, so a cyclic, truncated, or malformed packet can not loop or
+ * read past the end of the response.
+ *
+ * @param string $response The raw DNS response
+ * @param int    $position The offset of the first label of the name
+ *
+ * @return string|false The upper cased name without the trailing '.', or false when the name is invalid
+ */
+function automation_parse_dns_name(string $response, int $position) : string|false {
+	$response_len = strlen($response);
+	$host         = '';
+	$hops         = 0;
+	$labels       = 0;
+	$visited      = [];
+
+	while ($position >= 0 && $position < $response_len) {
+		if (isset($visited[$position]) || ++$labels > 128) {
+			return false;
+		}
+
+		$visited[$position] = true;
+		$label_len          = ord($response[$position]);
+
+		// null terminated string, so length 0 = finished
+		if ($label_len === 0) {
+			return $host !== '' ? cacti_strtoupper(rtrim($host, '.')) : false;
+		}
+
+		// RFC 1035 DNS compression pointer (top two bits set: 0xC0)
+		if (($label_len & 0xC0) === 0xC0) {
+			if ($position + 1 >= $response_len || ++$hops > 16) {
+				return false;
+			}
+
+			$offset = (($label_len & 0x3F) << 8) | ord($response[$position + 1]);
+
+			if ($offset >= $response_len) {
+				return false;
+			}
+
+			$position = $offset;
+
+			continue;
+		}
+
+		// reject reserved label flags or a truncated packet
+		if (($label_len & 0xC0) !== 0 || $position + 1 + $label_len > $response_len) {
+			return false;
+		}
+
+		// add the next segment to our host
+		$host .= substr($response, $position + 1, $label_len) . '.';
+		$position += $label_len + 1;
+	}
+
+	return false;
+}
+
+/**
  * Retrieves the DNS name associated with a given IP address.
  *
  * @param  string $ip      The IP address to look up.
@@ -4356,7 +4689,8 @@ function automation_get_dns_from_ip(string $ip, string $dns, int $timeout = 1000
 	$data .= "\7in-addr\4arpa\0\0\x0C\0\1";
 
 	// create UDP socket
-	$handle = @fsockopen("udp://$dns", 53);
+	$dns_target = cacti_format_ipv6_colon($dns);
+	$handle     = @fsockopen("udp://$dns_target", 53);
 
 	if ($handle === false) {
 		return cacti_strtoupper($ip);
@@ -4377,49 +4711,24 @@ function automation_get_dns_from_ip(string $ip, string $dns, int $timeout = 1000
 	// close the socket
 	@fclose($handle);
 
-	if ($info['timed_out'] == true) {
+	if (!empty($info['timed_out'])) {
 		return 'timed_out';
 	}
 
 	// more error handling
-	if ($response == '' || $requestsize == false || strlen($response) <= $requestsize) {
+	if ($response == '' || $requestsize === false || strlen($response) <= $requestsize + 12) {
 		return $ip;
 	}
 
-	// parse the response and find the response type
-	$type = @unpack('s', substr($response, $requestsize + 2));
+	// parse the response and find the response type (big-endian PTR = 12)
+	$type = @unpack('n', substr($response, $requestsize + 2, 2));
 
-	if (isset($type[1]) && $type[1] == 0x0C00) {
-		// set up our variables
-		$host = '';
-		$len  = 0;
+	if (is_array($type) && ($type[1] ?? null) === 12) {
+		$host = automation_parse_dns_name($response, $requestsize + 12);
 
-		/* set our pointer at the beginning of the hostname uses the request
-		   size from earlier rather than work it out.
-		*/
-		$position = $requestsize + 12;
-
-		// reconstruct the hostname
-		do {
-			// get segment size
-			$len = unpack('c', substr($response, $position));
-
-			if (!is_array($len)) {
-				break;
-			}
-
-			// null terminated string, so length 0 = finished
-			if ($len[1] == 0) {
-				// return the hostname, without the trailing '.'
-				return cacti_strtoupper(substr($host, 0, strlen($host) - 1));
-			}
-
-			// add the next segment to our host
-			$host .= substr($response, $position + 1, $len[1]) . '.';
-
-			// move pointer on to the next segment
-			$position += $len[1] + 1;
-		} while ($len != false);
+		if ($host !== false) {
+			return $host;
+		}
 	}
 
 	// error - return the hostname
@@ -4435,7 +4744,8 @@ function automation_get_dns_from_ip(string $ip, string $dns, int $timeout = 1000
  * @return mixed - Returns the netbios name is successful or false otherwise
  */
 function ping_netbios_name(string $ip, int $timeout_ms = 1000) : mixed {
-	$handle = @fsockopen("udp://$ip", 137);
+	$ip_target = cacti_format_ipv6_colon($ip);
+	$handle    = @fsockopen("udp://$ip_target", 137);
 
 	if (is_resource($handle)) {
 		stream_set_timeout($handle, intval(floor($timeout_ms / 1000)), ($timeout_ms * 1000) % 1000000);
@@ -4489,8 +4799,6 @@ function ping_netbios_name(string $ip, int $timeout_ms = 1000) : mixed {
  * Updates the automation settings for a specific device.
  *
  * @param int $host_id - The ID of the host device to update.
- *
- * @return void
  */
 function automation_update_device(int $host_id) : void {
 	$function = automation_function_with_pid(__FUNCTION__);
@@ -4506,6 +4814,8 @@ function automation_update_device(int $host_id) : void {
 		AND gt.id NOT IN (
 			SELECT gl.graph_template_id
 			FROM graph_local AS gl
+			INNER JOIN graph_templates_graph AS gtg
+			ON gtg.local_graph_id = gl.id
 			WHERE host_id=' . $host_id . '
 		)';
 
@@ -4548,9 +4858,32 @@ function automation_update_device(int $host_id) : void {
 		object_cache_update_totals('diff');
 	}
 
+	automation_reconcile_device_aggregates($host_id);
+
 	// now handle tree rules for that host
 	cacti_log($function . ' Create Tree for Device[' . $host_id . ']', true, 'AUTOM8 TRACE', POLLER_VERBOSITY_MEDIUM);
 	automation_execute_device_create_tree($host_id);
+}
+
+/**
+ * Reconciles a device's automated aggregate graphs after its graph rules ran.
+ *
+ * Both device automation and data query reindexing call this, so a graph that
+ * a reindex creates joins its aggregate without re-applying automation by hand.
+ * Failures are logged and never abort the caller's own automation work.
+ *
+ * @param int $host_id The device whose aggregates are reconciled.
+ *
+ * @return void
+ */
+function automation_reconcile_device_aggregates(int $host_id) : void {
+	require_once __DIR__ . '/api_automation_aggregate.php';
+
+	try {
+		automation_execute_device_aggregates($host_id);
+	} catch (Throwable $error) {
+		cacti_log('ERROR: Aggregate automation Device[' . $host_id . ']: ' . $error->getMessage(), false, 'AUTOM8');
+	}
 }
 
 /**
@@ -4583,8 +4916,6 @@ function automation_get_pid() : string {
  *
  * @param string $leaf_type The new type of the leaf.
  * @param string $rule_id   The ID of the rule to be updated.
- *
- * @return void
  */
 function automation_change_tree_rule_leaf_type(string $leaf_type, string $rule_id) : void {
 	$function = automation_function_with_pid(__FUNCTION__);
@@ -4624,8 +4955,9 @@ function automation_change_tree_rule_leaf_type(string $leaf_type, string $rule_i
 			$match_items = db_fetch_assoc_prepared('SELECT *
 				FROM automation_match_rule_items
 				WHERE rule_id = ?
+				AND rule_type = ?
 				AND (field like \'gtg.%\' or field like \'gt.%\')',
-				[$rule_id]);
+				[$rule_id, AUTOMATION_RULE_TYPE_TREE_MATCH]);
 
 			if (cacti_sizeof($match_items)) {
 				cacti_log($function . ' ' . cacti_sizeof($match_items) . ' invalid Object Selection rule items found for TreeRule[' . $rule_id . ']', true, 'AUTOM8 TRACE', POLLER_VERBOSITY_DEBUG);
@@ -4635,8 +4967,9 @@ function automation_change_tree_rule_leaf_type(string $leaf_type, string $rule_i
 
 					db_execute_prepared('DELETE
 						FROM automation_match_rule_items
-						WHERE id = ?',
-						[$match_item['id']]);
+						WHERE id = ?
+						AND rule_type = ?',
+						[$match_item['id'], AUTOMATION_RULE_TYPE_TREE_MATCH]);
 				}
 			} else {
 				cacti_log($function . ' No invalid Object Selection rule items found for TreeRule[' . $rule_id . ']', true, 'AUTOM8 TRACE', POLLER_VERBOSITY_DEBUG);
@@ -4659,7 +4992,7 @@ function automation_change_tree_rule_leaf_type(string $leaf_type, string $rule_i
 function automation_type_to_table(string $type) : string {
 	$table = '';
 
-	$table = match ($type) {
+	return match ($type) {
 		'network'      => 'automation_networks',
 		'device'       => 'automation_templates',
 		'device_rules' => 'automation_templates_rules',
@@ -4671,8 +5004,6 @@ function automation_type_to_table(string $type) : string {
 		'snmp_items'   => 'automation_snmp_items',
 		default        => $table,
 	};
-
-	return $table;
 }
 
 /**
@@ -4717,8 +5048,6 @@ function automation_hash_to_id(string $type, string $hash) : int|false {
  * Updates the automation hashes.
  *
  * This function is responsible for updating the hashes used in the automation process.
- *
- * @return void
  */
 function automation_update_hashes() : void {
 	$tables = [
@@ -5008,7 +5337,7 @@ function automation_device_rule_export(mixed $template_ids) : array {
 					$tree_rule_items[$trindex]['rule_id'] = db_fetch_cell_prepared('SELECT hash
 						FROM automation_tree_rules
 						WHERE id = ?',
-						[$rule_item['id']]);
+						[$rule_id]);
 				}
 
 				// unset the rule id
@@ -5080,7 +5409,7 @@ function automation_device_rule_export(mixed $template_ids) : array {
 
 						// unset id's that will be recalculated on import
 						unset($tt_details['id']);
-						unset($rr_details['data_source_id']);
+						unset($tt_details['data_source_id']);
 						unset($tt_details['data_template_id']);
 
 						$thold_rules[] = [
@@ -5720,6 +6049,66 @@ function automation_network_import(mixed $json_data) : array {
 }
 
 /**
+ * Validates imported item identifiers before any rule or child item is saved.
+ *
+ * A field is either empty or an optional table alias from the rule editor
+ * followed by one column name. An empty field is accepted only on AND, OR and
+ * bracket items: the editor stores a conjunction ahead of a bracket as an
+ * AND or OR item whose field is None, and build_rule_item_filter() skips the
+ * field of such items. Tree rule items may also carry the fixed string type,
+ * which create_all_header_nodes() handles without reading a column.
+ *
+ * @param mixed  $rules      The imported rule list.
+ * @param string $item_key   The key holding each rule's match or rule items.
+ * @param array  $debug_data The import result, which receives the error on failure.
+ *
+ * @return bool True when every match field is acceptable.
+ */
+function automation_validate_import_match_fields(mixed $rules, string $item_key, array &$debug_data) : bool {
+	$valid    = is_array($rules);
+	$prefixes = implode('|', array_map(fn ($alias): string => preg_quote($alias, '/'), automation_query_field_table_aliases()));
+	$no_field = [AUTOMATION_OPER_AND, AUTOMATION_OPER_OR, AUTOMATION_OPER_LEFT_BRACKET, AUTOMATION_OPER_RIGHT_BRACKET];
+
+	foreach ($valid ? $rules : [] as $rule) {
+		if (!is_array($rule) || (isset($rule[$item_key]) && !is_array($rule[$item_key]))) {
+			$valid = false;
+
+			break;
+		}
+
+		foreach ($rule[$item_key] ?? [] as $item) {
+			$field     = is_array($item) ? ($item['field'] ?? null) : null;
+			$operation = is_array($item) ? ($item['operation'] ?? null) : null;
+
+			if ($item_key === 'tree_rule_items' && $field === AUTOMATION_TREE_ITEM_TYPE_STRING) {
+				continue;
+			}
+
+			// Exports carry database values as strings, so compare the operation numerically.
+			if ($field === '' && (is_int($operation) || (is_string($operation) && ctype_digit($operation))) && in_array((int) $operation, $no_field, true)) {
+				continue;
+			}
+
+			/* SNMP query field names may be imported before any device has polled,
+			 * so the column is not looked up. Credential columns are refused with
+			 * the same check the rule editors use. */
+			if (!is_string($field) || strlen($field) > 255 || preg_match('/\A(?:(?:' . $prefixes . ')\.)?[a-zA-Z_][a-zA-Z0-9_]*\z/', $field) !== 1 || cacti_automation_is_sensitive_host_field($field)) {
+				$valid = false;
+
+				break 2;
+			}
+		}
+	}
+
+	if (!$valid) {
+		$debug_data['errors'][] = __('Automation import contains an invalid match field.');
+		cacti_log('Automation import rejected an invalid match field.', false, 'AUTOM8');
+	}
+
+	return $valid;
+}
+
+/**
  * Imports automation graph rules from JSON data.
  *
  * @param mixed $json_data The JSON data containing the automation graph rules.
@@ -5738,6 +6127,11 @@ function automation_graph_rule_import(mixed $json_data) : array {
 	 * top to bottom in the JSON array.
 	 */
 	if (cacti_sizeof($json_data) && isset($json_data['graph_rules'])) {
+		if (!automation_validate_import_match_fields($json_data['graph_rules'], 'graph_match_items', $debug_data) ||
+			!automation_validate_import_match_fields($json_data['graph_rules'], 'graph_rule_items', $debug_data)) {
+			return $debug_data;
+		}
+
 		$error   = false;
 		$save    = [];
 		$sqids   = [];
@@ -5752,7 +6146,7 @@ function automation_graph_rule_import(mixed $json_data) : array {
 
 				if (empty($snmp_query_id)) {
 					$error                  = true;
-					$debug_data['errors'][] = __('The Cacti install does not include the Data Query with the hash \'%s\'!', $hash);
+					$debug_data['errors'][] = __esc('The Cacti install does not include the Data Query with the hash \'%s\'!', $hash);
 				} else {
 					$sqids[$hash] = $snmp_query_id;
 				}
@@ -5764,7 +6158,7 @@ function automation_graph_rule_import(mixed $json_data) : array {
 
 				if (empty($graph_type_id)) {
 					$error                  = true;
-					$debug_data['errors'][] = __('The Cacti install does not include the Data Query Graph mapping with the hash \'%s\'!', $hash);
+					$debug_data['errors'][] = __esc('The Cacti install does not include the Data Query Graph mapping with the hash \'%s\'!', $hash);
 				} else {
 					$sqgtids[$hash] = $graph_type_id;
 				}
@@ -5893,6 +6287,11 @@ function automation_tree_rule_import(mixed $json_data, bool $tree_branches = fal
 	 * top to bottom in the JSON array.
 	 */
 	if (cacti_sizeof($json_data) && isset($json_data['tree_rules'])) {
+		if (!automation_validate_import_match_fields($json_data['tree_rules'], 'tree_match_items', $debug_data) ||
+			!automation_validate_import_match_fields($json_data['tree_rules'], 'tree_rule_items', $debug_data)) {
+			return $debug_data;
+		}
+
 		$error   = false;
 		$save    = [];
 
@@ -6026,6 +6425,15 @@ function automation_template_import(mixed $json_data, bool $tree_branches = fals
 	 * top to bottom in the JSON array.
 	 */
 	if (cacti_sizeof($json_data) && isset($json_data['device'])) {
+		foreach ($json_data['device'] as $device) {
+			if (!automation_validate_import_match_fields($device['graph_rules'] ?? [], 'graph_match_items', $debug_data) ||
+				!automation_validate_import_match_fields($device['graph_rules'] ?? [], 'graph_rule_items', $debug_data) ||
+				!automation_validate_import_match_fields($device['tree_rules'] ?? [], 'tree_match_items', $debug_data) ||
+				!automation_validate_import_match_fields($device['tree_rules'] ?? [], 'tree_rule_items', $debug_data)) {
+				return $debug_data;
+			}
+		}
+
 		$error   = false;
 		$save    = [];
 		$htids   = [];
@@ -6038,7 +6446,7 @@ function automation_template_import(mixed $json_data, bool $tree_branches = fals
 
 			if (empty($host_template_id)) {
 				$error                  = true;
-				$debug_data['errors'][] = __('The Cacti install does not include the Device Template with the hash \'%s\'!', $hash);
+				$debug_data['errors'][] = __esc('The Cacti install does not include the Device Template with the hash \'%s\'!', $hash);
 			} else {
 				$htids[$hash] = $host_template_id;
 			}
@@ -6053,7 +6461,7 @@ function automation_template_import(mixed $json_data, bool $tree_branches = fals
 
 						if (empty($snmp_query_id)) {
 							$error                  = true;
-							$debug_data['errors'][] = __('The Cacti install does not include the Data Query with the hash \'%s\'!', $hash);
+							$debug_data['errors'][] = __esc('The Cacti install does not include the Data Query with the hash \'%s\'!', $hash);
 						} else {
 							$sqids[$hash] = $snmp_query_id;
 						}
@@ -6065,7 +6473,7 @@ function automation_template_import(mixed $json_data, bool $tree_branches = fals
 
 						if (empty($graph_type_id)) {
 							$error                  = true;
-							$debug_data['errors'][] = __('The Cacti install does not include the Data Query Graph mapping with the hash \'%s\'!', $hash);
+							$debug_data['errors'][] = __esc('The Cacti install does not include the Data Query Graph mapping with the hash \'%s\'!', $hash);
 						} else {
 							$sqgtids[$hash] = $graph_type_id;
 						}
@@ -6471,7 +6879,7 @@ function automation_validate_import_columns(string $table, array &$data, array &
 	if (cacti_sizeof($data)) {
 		foreach ($data as $column => $cdata) {
 			if (!db_column_exists($table, $column)) {
-				$debug_data['errors'][] = __('Template column \'' . $column . '\' is not valid column.');
+				$debug_data['errors'][] = __('Template column \'' . html_escape($column) . '\' is not valid column.');
 
 				cacti_log('Template column \'' . $column . '\' is not valid column.', false, 'AUTOM8');
 
@@ -6490,8 +6898,6 @@ function automation_validate_import_columns(string $table, array &$data, array &
  *
  * @param string $string The message to log.
  * @param int    $level  The log level, default is AUTOMATION_LOG_LOW.
- *
- * @return void
  */
 function automation_log(string $string, int $level = AUTOMATION_LOG_LOW) : void {
 	if (!defined('AUTOMATION_LEVEL')) {
@@ -6562,11 +6968,18 @@ function api_networks_save(array $post) : mixed {
 					$total_ips += $ips;
 				} else {
 					$continue = false;
-					raise_message('automation_message', __('ERROR: Network \'%s\' is Invalid.', $net), MESSAGE_LEVEL_ERROR);
+					raise_message('automation_message', automation_invalid_range_message($net), MESSAGE_LEVEL_ERROR);
 
 					break;
 				}
 			}
+		}
+
+		$max_ips = automation_max_network_ips();
+
+		if ($continue && $total_ips > $max_ips) {
+			$continue = false;
+			raise_message('automation_message', __('ERROR: The Subnet Ranges contain %s IP Addresses, more than the Automation limit of %s.  Split the Network or raise \'Maximum Addresses per Network\' under Configuration > Settings > General.', $total_ips, $max_ips), MESSAGE_LEVEL_ERROR);
 		}
 
 		if ($continue) {
@@ -6589,4 +7002,167 @@ function api_networks_save(array $post) : mixed {
 	}
 
 	return false;
+}
+
+/**
+ * Returns true when an automation rule field targets a sensitive host SNMP
+ * credential column, with or without a table alias.
+ *
+ * @param string|null $field Field name, optionally prefixed with a table alias.
+ */
+function cacti_automation_is_sensitive_host_field(?string $field) : bool {
+	$normalized = strtolower(trim($field ?? ''));
+	$dot        = strrpos($normalized, '.');
+	$column     = $dot !== false ? substr($normalized, $dot + 1) : $normalized;
+
+	return in_array($column, api_automation_sensitive_host_columns(), true);
+}
+
+/**
+ * Validates a field offered by the device and tree rule item editors.
+ *
+ * get_query_fields() emits `alias.column` for host (h), host_template (ht),
+ * sites (s), graph_templates (gt) and graph_templates_graph (gtg) columns,
+ * and `hsc.name` for cached data query fields. Fields saved by older
+ * releases may be unprefixed, or use the graph_local (gl) alias.
+ *
+ * @param string $field The field saved with the rule item.
+ *
+ * @return bool True when the field names an existing, non-credential column or cached field.
+ */
+function cacti_automation_rule_field_is_valid(string $field) : bool {
+	if (cacti_automation_is_sensitive_host_field($field) ||
+		preg_match('/^(?:(h|ht|s|gt|gl|gtg|hsc)\.)?([A-Za-z0-9_]+)$/D', $field, $matches) !== 1) {
+		return false;
+	}
+
+	$alias  = $matches[1];
+	$column = $matches[2];
+
+	if ($alias === 'hsc' || $alias === '') {
+		$cached = db_fetch_cell_prepared('SELECT field_name
+			FROM host_snmp_cache
+			WHERE field_name = ?
+			LIMIT 1',
+			[$column]);
+
+		if ($cached != '' || $alias === 'hsc') {
+			return $cached != '';
+		}
+	}
+
+	$tables = [
+		'h'   => ['host'],
+		'ht'  => ['host_template'],
+		's'   => ['sites'],
+		'gt'  => ['graph_templates'],
+		'gl'  => ['graph_local'],
+		'gtg' => ['graph_templates_graph'],
+		''    => ['host', 'host_template', 'graph_templates', 'graph_local', 'graph_templates_graph'],
+	];
+
+	foreach ($tables[$alias] as $table) {
+		if (db_column_exists($table, $column)) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Returns the SQL expression that reads a tree rule header field for the
+ * device (h) or graph (gl) row of a tree creation query, which joins host,
+ * sites, host_template and, for graph leaves, the graph tables.
+ *
+ * A cached data query field (hsc. or an unprefixed field name) is read with
+ * one indexed host_snmp_cache lookup instead of pivoting the whole table. A
+ * graph from a data query reads its own index; a device, or a graph without
+ * a data query, reads the highest value cached for the device, which is what
+ * the device's pivoted hsc column holds when a rule is matched.
+ *
+ * An unprefixed table column is qualified with the alias it resolved to
+ * before the sites join was added, and a missing value reads as an empty
+ * string, since a device may have no site or no cached value.
+ *
+ * @param string $field     The field saved with the tree rule item.
+ * @param int    $leaf_type TREE_ITEM_TYPE_HOST or TREE_ITEM_TYPE_GRAPH.
+ *
+ * @return string|false The SQL expression, or false when the field is not a valid rule field.
+ */
+function automation_tree_header_field_sql(string $field, int $leaf_type) : string|false {
+	if (!cacti_automation_rule_field_is_valid($field)) {
+		return false;
+	}
+
+	$dot    = strpos($field, '.');
+	$alias  = $dot === false ? '' : substr($field, 0, $dot);
+	$column = $dot === false ? $field : substr($field, $dot + 1);
+
+	if ($alias === '') {
+		$tables = ['h' => 'host', 'ht' => 'host_template'];
+
+		if ($leaf_type == TREE_ITEM_TYPE_GRAPH) {
+			$tables += ['gl' => 'graph_local', 'gtg' => 'graph_templates_graph', 'gt' => 'graph_templates'];
+		}
+
+		foreach ($tables as $table_alias => $table) {
+			if (db_column_exists($table, $column)) {
+				return "COALESCE($table_alias.$column, '')";
+			}
+		}
+	} elseif ($alias !== 'hsc') {
+		return "COALESCE($field, '')";
+	}
+
+	$name   = db_qstr($column);
+	$device = "(SELECT MAX(hsc_f.field_value)
+		FROM host_snmp_cache AS hsc_f
+		WHERE hsc_f.host_id = h.id
+		AND hsc_f.field_name = $name)";
+
+	if ($leaf_type != TREE_ITEM_TYPE_GRAPH) {
+		return "COALESCE($device, '')";
+	}
+
+	return "COALESCE(CASE WHEN gl.snmp_query_id > 0 THEN (SELECT hsc_f.field_value
+		FROM host_snmp_cache AS hsc_f
+		WHERE hsc_f.host_id = gl.host_id
+		AND hsc_f.snmp_query_id = gl.snmp_query_id
+		AND hsc_f.snmp_index = gl.snmp_index
+		AND hsc_f.field_name = $name) ELSE $device END, '')";
+}
+
+/**
+ * Validates a graph rule action item field. The editor offers the input and
+ * input-output fields of the rule's data query XML, which are valid before
+ * any device has been polled and cached them.
+ *
+ * @param int    $rule_id The automation graph rule the item belongs to.
+ * @param string $field   The field saved with the rule item.
+ *
+ * @return bool True when the field is a query input field, or otherwise a valid rule field.
+ */
+function cacti_automation_graph_rule_field_is_valid(int $rule_id, string $field) : bool {
+	if (cacti_automation_is_sensitive_host_field($field)) {
+		return false;
+	}
+
+	if (preg_match('/^[A-Za-z0-9_]+$/D', $field) === 1) {
+		$snmp_query_id = (int) db_fetch_cell_prepared('SELECT snmp_query_id
+			FROM automation_graph_rules
+			WHERE id = ?',
+			[$rule_id]);
+
+		if ($snmp_query_id > 0) {
+			$xml_array = get_data_query_array($snmp_query_id);
+			$direction = $xml_array['fields'][$field]['direction'] ?? '';
+
+			if ($direction === 'input' || $direction === 'input-output') {
+				return true;
+			}
+		}
+	}
+
+	return cacti_automation_rule_field_is_valid($field);
 }

@@ -131,7 +131,8 @@ if ($hostname != '') {
 	$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . '(';
 	$regex = false;
 
-	if (validate_is_regex($hostname)) {
+	// validate_is_regex() returns an error string for an invalid pattern
+	if (validate_is_regex($hostname) === true) {
 		$regex = true;
 		$sql_where .= 'h.hostname RLIKE ' . db_qstr($hostname);
 	}
@@ -146,7 +147,8 @@ if ($description != '') {
 	$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . '(';
 	$regex = false;
 
-	if (validate_is_regex($description)) {
+	// validate_is_regex() returns an error string for an invalid pattern
+	if (validate_is_regex($description) === true) {
 		$regex = true;
 		$sql_where .= 'h.description RLIKE ' . db_qstr($description);
 	}
@@ -184,8 +186,6 @@ if (cacti_sizeof($devices)) {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -194,8 +194,6 @@ function display_version() : void {
 
 /**
  * display_help - displays the usage of the function
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

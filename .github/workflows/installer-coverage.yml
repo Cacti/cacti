@@ -12,19 +12,32 @@ on:
       - 'cacti.sql'
       - 'cli/convert_tables.php'
       - 'cli/install_cacti.php'
+      - 'cli/prepare_install.sh'
       - 'cli/upgrade_database.php'
       - 'docker/**'
       - 'install/**'
       - 'lib/import.php'
       - 'lib/installer.php'
+      - 'lib/Installer/**'
       - 'lib/utility.php'
       - 'tests/phpunit-installer.xml'
       - 'tests/Unit/Installer/**'
       - 'tests/Unit/Security/Csrf/InstallerCsrfRecoveryTest.php'
       - 'tests/e2e/installer_resilience_docker.sh'
       - 'tests/e2e/installer_failure_paths.php'
+      - 'tests/e2e/installer_populated_fixture.sql'
+      - 'tests/e2e/installer_application_check.sh'
+      - 'tests/e2e/tests/installer-upgrade.spec.ts'
+      - 'tests/e2e/package-lock.json'
+      - 'tests/e2e/ldap/**'
       - 'tests/fixtures/InstallerCliProbe.php'
+      - 'tests/fixtures/InstallerPlugin/**'
       - 'tests/integration/Installer*.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
+      - 'tests/Unit/Ui/Utility/MysqlCapabilityMatrixTest.php'
+      - 'tests/integration/Issue7343InstallerCsrfRecoveryIntegrationTest.php'
   pull_request:
     branches: [develop]
     paths:
@@ -36,19 +49,32 @@ on:
       - 'cacti.sql'
       - 'cli/convert_tables.php'
       - 'cli/install_cacti.php'
+      - 'cli/prepare_install.sh'
       - 'cli/upgrade_database.php'
       - 'docker/**'
       - 'install/**'
       - 'lib/import.php'
       - 'lib/installer.php'
+      - 'lib/Installer/**'
       - 'lib/utility.php'
       - 'tests/phpunit-installer.xml'
       - 'tests/Unit/Installer/**'
       - 'tests/Unit/Security/Csrf/InstallerCsrfRecoveryTest.php'
       - 'tests/e2e/installer_resilience_docker.sh'
       - 'tests/e2e/installer_failure_paths.php'
+      - 'tests/e2e/installer_populated_fixture.sql'
+      - 'tests/e2e/installer_application_check.sh'
+      - 'tests/e2e/tests/installer-upgrade.spec.ts'
+      - 'tests/e2e/package-lock.json'
+      - 'tests/e2e/ldap/**'
       - 'tests/fixtures/InstallerCliProbe.php'
+      - 'tests/fixtures/InstallerPlugin/**'
       - 'tests/integration/Installer*.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
+      - 'tests/Unit/Ui/Utility/MysqlCapabilityMatrixTest.php'
+      - 'tests/integration/Issue7343InstallerCsrfRecoveryIntegrationTest.php'
   workflow_dispatch:
 
 permissions:
@@ -66,7 +92,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -106,20 +132,25 @@ jobs:
 
       - name: Upload unit coverage
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer-unit-coverage
           path: installer-unit-coverage.xml
           if-no-files-found: error
 
   docker-integration:
-    name: installer Docker integration matrix
+    strategy:
+      fail-fast: false
+      matrix:
+        source: ['1.2.22', '1.2.31']
+        database: ['mariadb:12.3']
+    name: installer PHP 8.4 / ${{ matrix.database }} / upgrade from ${{ matrix.source }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -127,5 +158,35 @@ jobs:
       - name: Set up Docker with the public registry cache
         uses: ./.github/actions/setup-ci-docker
 
-      - name: Run fresh, upgrade, CLI, and background scenarios
+      - name: Set up the frontend test runtime
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: tests/e2e/package-lock.json
+
+      - name: Prepare the locked browser test dependencies
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run postinstall
+          npm --prefix tests/e2e ci --ignore-scripts --no-audit --no-fund
+          cd tests/e2e
+          npx --no-install playwright install --with-deps chromium
+
+      - name: Run fresh, populated upgrade, CLI, and background scenarios
+        env:
+          INSTALLER_SOURCE_VERSION: ${{ matrix.source }}
+          INSTALLER_DB_IMAGE: ${{ matrix.database }}
         run: tests/e2e/installer_resilience_docker.sh
+
+      - name: Upload browser upgrade diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-browser-${{ matrix.source }}-${{ strategy.job-index }}
+          path: |
+            tests/e2e/test-results/
+            tests/e2e/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

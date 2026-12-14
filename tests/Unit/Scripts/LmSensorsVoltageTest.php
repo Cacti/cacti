@@ -29,18 +29,19 @@ function ss_netsnmp_lmsensors_is_vhost() : bool {
 	return false;
 }
 
-// The script dispatches SNMP by global function name. Intercept that boundary
-// inside this fixture namespace without replacing the process-wide SNMP API.
-function call_user_func_array(callable|string $callback, array $args) : mixed {
-	$GLOBALS['lmsensors_voltage_calls'][] = $callback;
-
-	if ($callback === 'cacti_snmp_walk') {
-		return [['oid' => $args[2] . '.1', 'value' => '1']];
-	}
-
-	expect($callback)->toBe('cacti_snmp_get');
+// The extracted script resolves cacti_snmp_get(...) and cacti_snmp_walk(...)
+// in this fixture namespace first, so these stubs answer the SNMP calls
+// without replacing the process-wide SNMP API.
+function cacti_snmp_get(mixed ...$args) : mixed {
+	$GLOBALS['lmsensors_voltage_calls'][] = 'cacti_snmp_get';
 
 	return $GLOBALS['lmsensors_voltage_raw'];
+}
+
+function cacti_snmp_walk(mixed ...$args) : array {
+	$GLOBALS['lmsensors_voltage_calls'][] = 'cacti_snmp_walk';
+
+	return [['oid' => $args[2] . '.1', 'value' => '1']];
 }
 
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/scripts/ss_netsnmp_lmsensors.php', 'ss_netsnmp_lmsensors', __NAMESPACE__);

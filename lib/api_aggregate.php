@@ -148,13 +148,13 @@ function aggregate_graph_templates_graph_save(int $local_graph_id, int $graph_te
 		$graph_data = $existing_data;
 	}
 
-	if ($aggregate_template_id == 0) {
+	if ($aggregate_template_id === 0) {
 		// now use new data
 		$graph_data = array_merge($graph_data, $new_data);
 	}
 
 	// safety check - don't allow empty titles
-	if ($graph_title != '') {
+	if ($graph_title !== '') {
 		$graph_data['title']       = $graph_title;
 		$graph_data['title_cache'] = $graph_title;
 	}
@@ -198,7 +198,7 @@ function aggregate_graph_templates_graph_save(int $local_graph_id, int $graph_te
  */
 function aggregate_graphs_insert_graph_items(int $_new_graph_id, int $_old_graph_id, int $_graph_template_id,
 	array $_skip, array $_totali, int $_graph_item_sequence, int $_selected_graph_index, array $_color_templates, array $_graph_item_types, array $_cdefs,
-	int $_graph_type, string $_gprint_prefix, string $_gprint_format, int $_total, string $_total_type = '', array $member_graphs = []) : int {
+	int $_graph_type, string $_gprint_prefix, string $_gprint_format, int $_total, string $_total_type = '', array $member_graphs = [], array $legend_overrides = []) : int {
 	global $struct_graph_item, $graph_item_types;
 
 	// Remove filter item
@@ -264,6 +264,10 @@ function aggregate_graphs_insert_graph_items(int $_new_graph_id, int $_old_graph
 		$i           = 0;
 
 		foreach ($graph_items as $graph_item) {
+			$source_item_id = $_old_graph_id > 0 ? (int) $graph_item['local_graph_template_item_id'] : (int) $graph_item['id'];
+			$item_overrides = $legend_overrides[$source_item_id] ?? [];
+			$graph_item     = aggregate_apply_item_legend($graph_item, $item_overrides);
+
 			// loop starts at 0, but $_skip starts at 1, so increment before comparing
 			$i++;
 
@@ -338,8 +342,8 @@ function aggregate_graphs_insert_graph_items(int $_new_graph_id, int $_old_graph
 				$graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_STACK) {
 				if ($_total_type == AGGREGATE_TOTAL_TYPE_ALL) {
 					$graph_item['text_format'] = $_gprint_prefix;
-				} elseif ($_gprint_format != '') {
-					$graph_item['text_format'] = $_gprint_prefix . ' ' . $graph_item['text_format'];
+				} elseif ($_gprint_format != '' || ($item_overrides['t_text_format'] ?? '') === 'on') {
+					$graph_item['text_format'] = ($_gprint_prefix === '' ? '' : $_gprint_prefix . ($graph_item['text_format'] === '' ? '' : ' ')) . $graph_item['text_format'];
 				} else {
 					$graph_item['text_format'] = $_gprint_prefix;
 				}
@@ -389,7 +393,7 @@ function aggregate_graphs_insert_graph_items(int $_new_graph_id, int $_old_graph
 
 			// do we want to override cdef of this item
 			// certainly not if it was set to $make0_cdef above
-			if ($_cdefs[$i] > 0 && $graph_item['cdef_id'] != $make0_cdef) {
+			if (isset($_cdefs[$i]) && $graph_item['cdef_id'] != $make0_cdef) {
 				$save['cdef_id'] = $_cdefs[$i];
 			}
 
@@ -491,17 +495,15 @@ function aggregate_graphs_insert_graph_items(int $_new_graph_id, int $_old_graph
 /**
  * Insert or update aggregate graph items in DB tables
  *
- * @param  array  $items
- * @param  string $table
- * @return bool   true if save was successful, false otherwise
+ * @return bool true if save was successful, false otherwise
  */
 function aggregate_graph_items_save(array $items, string $table) : bool {
 	$defaults = [];
 
-	if ($table == 'aggregate_graphs_graph_item') {
+	if ($table === 'aggregate_graphs_graph_item') {
 		$defaults['aggregate_graph_id'] = null;
 		$id_field                       = 'aggregate_graph_id';
-	} elseif ($table == 'aggregate_graph_templates_item') {
+	} elseif ($table === 'aggregate_graph_templates_item') {
 		$defaults['aggregate_template_id'] = null;
 		$id_field                          = 'aggregate_template_id';
 	} else {
@@ -515,6 +517,10 @@ function aggregate_graph_items_save(array $items, string $table) : bool {
 	$defaults['graph_type_id']           = 0;
 	$defaults['t_cdef_id']               = '';
 	$defaults['cdef_id']                 = 0;
+	$defaults['t_text_format']           = '';
+	$defaults['text_format']             = '';
+	$defaults['t_legend']                = '';
+	$defaults['legend']                  = '';
 	$defaults['item_skip']               = '';
 	$defaults['item_total']              = '';
 
@@ -534,7 +540,7 @@ function aggregate_graph_items_save(array $items, string $table) : bool {
 
 		// convert to partial SQL statement
 		$items_sql[] = sprintf(
-			' (%d, %d, %d, %d, %s, %d, %s, %d, %s, %s)',
+			' (%d, %d, %d, %d, %s, %d, %s, %d, %s, %s, %s, %s, %s, %s)',
 			$item[$id_field],
 			$item['graph_templates_item_id'],
 			$item['sequence'],
@@ -543,6 +549,10 @@ function aggregate_graph_items_save(array $items, string $table) : bool {
 			$item['graph_type_id'],
 			db_qstr($item['t_cdef_id']),
 			$item['cdef_id'],
+			db_qstr($item['t_text_format']),
+			db_qstr($item['text_format']),
+			db_qstr($item['t_legend']),
+			db_qstr($item['legend']),
 			db_qstr($item['item_skip']),
 			db_qstr($item['item_total'])
 		);
@@ -649,8 +659,6 @@ function aggregate_validate_graph_params(array $posted, bool $has_override = fal
  *
  * @param array $posted      Values posted from form
  * @param array $graph_items Reference to graph items array to update with form values
- *
- * @return void
  */
 function aggregate_validate_graph_items(array $posted, array &$graph_items) : void {
 	foreach ($posted as $var => $val) {
@@ -704,8 +712,6 @@ function aggregate_validate_graph_items(array $posted, array &$graph_items) : vo
  * @param int $base      The base graph ID.
  * @param int $aggregate The aggregate graph ID.
  * @param int $reorder   The reorder flag.
- *
- * @return void
  */
 function aggregate_graphs_cleanup(int $base, int $aggregate, int $reorder) : void {
 	include_once(CACTI_PATH_LIBRARY . '/api_aggregate.php');
@@ -730,8 +736,6 @@ function aggregate_graphs_cleanup(int $base, int $aggregate, int $reorder) : voi
  * @param int    $aggregate         The aggregate ID.
  * @param int    $reorder           The new order position.
  * @param int    $graph_type        The type of the graph.
- *
- * @return bool
  */
 function aggregate_reorder_ds_graph(int $base, string $graph_template_id, int $aggregate, int $reorder, int $graph_type) : bool {
 	cacti_log(__FUNCTION__ . ' called. Base Graph ' . $base . ' Graph Template ' . $graph_template_id . ' Aggregate Graph ' . $aggregate . ' Reorder: ' . $reorder, true, 'AGGREGATE', POLLER_VERBOSITY_DEVDBG);
@@ -767,8 +771,8 @@ function aggregate_reorder_ds_graph(int $base, string $graph_template_id, int $a
 		/* get all different local_data_template_rrd_id's
 		 * respecting the order that the aggregated graph has
 		 */
-		$sql_where     = "WHERE gti.local_graph_id = $base" . ($base == 0 ? " AND gti.graph_template_id = $graph_template_id" : '');
-		$sql_id_column = ($base == 0 ? 'id' : 'local_data_template_rrd_id');
+		$sql_where     = "WHERE gti.local_graph_id = $base" . ($base === 0 ? " AND gti.graph_template_id = $graph_template_id" : '');
+		$sql_id_column = ($base === 0 ? 'id' : 'local_data_template_rrd_id');
 		$sql           = "SELECT DISTINCT dtr.$sql_id_column AS local_data_template_rrd_id
 			FROM data_template_rrd AS dtr
 			LEFT JOIN graph_templates_item AS gti
@@ -806,8 +810,9 @@ function aggregate_reorder_ds_graph(int $base, string $graph_template_id, int $a
 			WHERE local_graph_id = ?',
 			[$aggregate]);
 
+		// break ties between members with equal sort keys by their stored member order
 		$list = array_rekey(
-			db_fetch_assoc_prepared("SELECT DISTINCT dtr.local_data_id
+			db_fetch_assoc_prepared("SELECT DISTINCT dtr.local_data_id, $sql_order, agi.sequence AS member_sequence, agi.local_graph_id
 				FROM data_template_rrd AS dtr
 				INNER JOIN graph_templates_item AS gti
 				ON gti.task_item_id = dtr.id
@@ -816,7 +821,7 @@ function aggregate_reorder_ds_graph(int $base, string $graph_template_id, int $a
 				INNER JOIN graph_templates_graph AS gtg
 				ON gtg.local_graph_id = gti.local_graph_id
 				WHERE agi.aggregate_graph_id = ?
-				ORDER BY $sql_order",
+				ORDER BY $sql_order, member_sequence, agi.local_graph_id, dtr.local_data_id",
 				[$aggregate_graph_id]),
 			'local_data_id', 'local_data_id'
 		);
@@ -1199,8 +1204,20 @@ function aggregate_create_update(int &$local_graph_id, array $member_graphs, arr
 		$save1['total_type']        = $_total_type;
 		$save1['total_prefix']      = $_total_prefix;
 		$save1['order_type']        = $_reorder;
-		$save1['user_id']           = $_SESSION[SESS_USER_ID];
+		$save1['user_id']           = $attribs['user_id'] ?? ($_SESSION[SESS_USER_ID] ?? 0);
 		$aggregate_graph_id         = sql_save($save1, 'aggregate_graphs');
+		$legend_overrides           = aggregate_item_legend_overrides((int) $aggregate_template, (int) $aggregate_graph_id);
+
+		if ($legend_overrides === false) {
+			if ($manage_transaction) {
+				db_rollback_transaction();
+				$local_graph_id = $original_local_graph_id;
+			}
+			raise_message(2);
+			restore_error_handler();
+
+			return false;
+		}
 
 		// sequence number of next graph item to be added, index starts at 1
 		$next_item_sequence = 1;
@@ -1239,7 +1256,7 @@ function aggregate_create_update(int &$local_graph_id, array $member_graphs, arr
 				$gprint_format,
 				$_total,
 				'',
-				$member_graphs);
+				$member_graphs, $legend_overrides);
 
 			db_execute_prepared('REPLACE INTO aggregate_graphs_items
 				(aggregate_graph_id, local_graph_id, sequence)
@@ -1339,7 +1356,7 @@ function aggregate_create_update(int &$local_graph_id, array $member_graphs, arr
 					$gprint_format,
 					AGGREGATE_TOTAL_ALL, // now add the totalling line(s)
 					$_total_type,
-					$member_graphs);
+					$member_graphs, $legend_overrides);
 
 				// now pay attention to CDEFs
 				// next_item_sequence still points to the first totalling graph item
@@ -1384,7 +1401,7 @@ function aggregate_create_update(int &$local_graph_id, array $member_graphs, arr
 
 		// Handle aggregate nth percentiles
 		if ($_total != AGGREGATE_TOTAL_NONE) {
-			aggregate_handle_ptile_type($member_graphs, $skipped_items, $local_graph_id, $_total, $_total_type);
+			aggregate_handle_ptile_type($member_graphs, $skipped_items, $local_graph_id, $_total, $_total_type, $legend_overrides);
 		}
 	}
 
@@ -1411,10 +1428,8 @@ function aggregate_create_update(int &$local_graph_id, array $member_graphs, arr
  * @param int    $local_graph_id The ID of the local graph being processed.
  * @param int    $_total         The total value calculated during the aggregation.
  * @param string $_total_type    The type of total calculation (e.g., 'sum', 'average').
- *
- * @return void
  */
-function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items, int $local_graph_id, int $_total, string $_total_type) : void {
+function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items, int $local_graph_id, int $_total, string $_total_type, array $legend_overrides = []) : void {
 	$special_comments  = null;
 	$special_hrules    = null;
 	$graph_template_id = 0;
@@ -1463,6 +1478,8 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
 
 	if (cacti_sizeof($comments_hrules)) {
 		foreach ($comments_hrules as $item) {
+			$item = aggregate_apply_item_legend($item, $legend_overrides[$item['id']] ?? []);
+
 			switch($item['graph_type_id']) {
 				case GRAPH_ITEM_TYPE_COMMENT:
 					if (!isset($special_comments[$item['text_format'] . '|' . $item['value'] . '|' . $item['task_item_id']])) {
@@ -1494,10 +1511,6 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
 											$new_ppart = 'aggregate_sum';
 
 											break;
-										case 'max':
-											$new_ppart = 'max';
-
-											break;
 										case 'total_peak':
 											$new_ppart = 'total_peak';
 
@@ -1517,6 +1530,7 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
 											$new_ppart = $pparts[3];
 
 											break;
+										case 'max':
 										default:
 											$new_ppart = 'max';
 
@@ -1531,13 +1545,14 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
 							}
 
 							db_execute_prepared("INSERT INTO graph_templates_item
-								(graph_template_id, local_graph_id, task_item_id, graph_type_id, consolidation_function_id, text_format, value, hard_return, gprint_id, sequence)
-								VALUES (?, ?, ?, ?, 1, ?, '', ?, 2, ?)", [
+								(graph_template_id, local_graph_id, task_item_id, graph_type_id, consolidation_function_id, text_format, legend, value, hard_return, gprint_id, sequence)
+								VALUES (?, ?, ?, ?, 1, ?, ?, '', ?, 2, ?)", [
 									$graph_template_id,
 									$local_graph_id,
 									$item['task_item_id'],
 									GRAPH_ITEM_TYPE_COMMENT,
 									$item['text_format'],
+									$item['legend'] ?? '',
 									$item['hard_return'],
 									$next_item_sequence++
 								]
@@ -1576,10 +1591,6 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
 											$new_ppart = 'aggregate_sum';
 
 											break;
-										case 'max':
-											$new_ppart = 'max';
-
-											break;
 										case 'total_peak':
 											$new_ppart = 'total_peak';
 
@@ -1599,6 +1610,7 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
 											$new_ppart = $pparts[3];
 
 											break;
+										case 'max':
 										default:
 											$new_ppart = 'max';
 
@@ -1615,19 +1627,20 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
 							// add an empty line before nth percentile for the first item only
 							if (cacti_sizeof($special_hrules) == 1) {
 								db_execute_prepared("INSERT INTO graph_templates_item
-									(graph_template_id, local_graph_id, graph_type_id, consolidation_function_id, text_format, value, hard_return, gprint_id, sequence)
-									VALUES (?, ?, 1, 1, '', '', 'on', 2, ?)", [$graph_template_id, $local_graph_id, $next_item_sequence++]);
+									(graph_template_id, local_graph_id, graph_type_id, consolidation_function_id, text_format, legend, value, hard_return, gprint_id, sequence)
+									VALUES (?, ?, 1, 1, '', '', '', 'on', 2, ?)", [$graph_template_id, $local_graph_id, $next_item_sequence++]);
 							}
 
 							db_execute_prepared("INSERT INTO graph_templates_item
-								(graph_template_id, local_graph_id, task_item_id, graph_type_id, color_id, consolidation_function_id, text_format, value, hard_return, gprint_id, sequence)
-								VALUES (?, ?, ?, ?, ?, 1, ?, ?, '', 2, ?)", [
+								(graph_template_id, local_graph_id, task_item_id, graph_type_id, color_id, consolidation_function_id, text_format, legend, value, hard_return, gprint_id, sequence)
+								VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, '', 2, ?)", [
 									$graph_template_id,
 									$local_graph_id,
 									$item['task_item_id'],
 									GRAPH_ITEM_TYPE_HRULE,
 									$item['color_id'],
 									$item['text_format'],
+									$item['legend'] ?? '',
 									$item['value'],
 									$next_item_sequence++
 								]
@@ -1649,8 +1662,6 @@ function aggregate_handle_ptile_type(array $member_graphs, array $skipped_items,
  * @param int    $_total           The total value to be aggregated.
  * @param string $_total_type      The type of the total value.
  * @param string $_total_prefix    The prefix for the total value.
- *
- * @return void
  */
 function aggregate_handle_stacked_lines(int $local_graph_id, string $_orig_graph_type, int $_total, string $_total_type, string $_total_prefix) : void {
 	// Handle the stacked line cases switch line widths
@@ -1785,26 +1796,24 @@ function aggregate_get_data_sources(array &$graph_array, mixed &$data_sources, m
  * @param int   $_graph_id          The ID of the graph. Default is 0.
  * @param int   $_graph_template_id The ID of the graph template. Default is 0.
  * @param array $_object            An array of objects related to the graph. Default is an empty array.
- *
- * @return void
  */
 function draw_aggregate_graph_items_list(int $_graph_id = 0, int $_graph_template_id = 0, array $_object = []) : void {
 	global $graph_item_types, $consolidation_functions;
 
 	cacti_log(__FUNCTION__ . '  called. graph: ' . $_graph_id . ' template: ' . $_graph_template_id, true, 'AGGREGATE', POLLER_VERBOSITY_DEVDBG);
 
-	if ($_graph_id == 0 && $_graph_template_id == 0) {
+	if ($_graph_id === 0 && $_graph_template_id === 0) {
 		return;
 	}
 
 	$item_list_where = '';
 
 	// fetch graph items
-	if ($_graph_id == 0) {
+	if ($_graph_id === 0) {
 		$item_list_where = "gti.local_graph_id=0 AND gti.graph_template_id=$_graph_template_id ";
 	}
 
-	if ($_graph_template_id == 0) {
+	if ($_graph_template_id === 0) {
 		$item_list_where = "gti.local_graph_id=$_graph_id ";
 	}
 
@@ -1868,7 +1877,7 @@ function draw_aggregate_graph_items_list(int $_graph_id = 0, int $_graph_templat
 		$current_vals = array_rekey(
 			$current_vals,
 			'graph_templates_item_id',
-			['color_template', 'item_skip', 'item_total', 't_graph_type_id', 'graph_type_id']
+			['color_template', 'item_skip', 'item_total', 't_graph_type_id', 'graph_type_id', 't_text_format', 'text_format', 't_legend', 'legend']
 		);
 	}
 
@@ -1896,6 +1905,7 @@ function draw_aggregate_graph_items_list(int $_graph_id = 0, int $_graph_templat
 
 	if (cacti_sizeof($item_list)) {
 		foreach ($item_list as $item) {
+			$item = aggregate_apply_item_legend($item, $current_vals[$item['id']] ?? []);
 			// graph grouping display logic
 			$this_row_style   = '';
 			$use_custom_class = false;
@@ -1907,7 +1917,7 @@ function draw_aggregate_graph_items_list(int $_graph_id = 0, int $_graph_templat
 				$this_row_style   = 'font-weight: bold;';
 				$use_custom_class = true;
 
-				if ($group_counter % 2 == 0) {
+				if ($group_counter % 2 === 0) {
 					$customClass  = 'graphItem';
 				} else {
 					$customClass  = 'graphItemAlternate';
@@ -1975,18 +1985,20 @@ function draw_aggregate_graph_items_list(int $_graph_id = 0, int $_graph_templat
 			}
 
 			// column 'Graph Item'
-			print '<td title="' . __esc('Aggregate Items are not modifiable') . '">';
+			print '<td>';
 
 			if ($is_edit == false) {
 				// no existing aggregate graph/template
 				print __('Item # %d', ($i + 1));
-			} elseif (isset($_object['template_propogation']) && $_object['template_propogation']) {
+			} elseif (isset($_object['aggregate_template_id']) && (int) $_object['aggregate_template_id'] > 0) {
 				// existing aggregate graph with template propagation enabled
 				print __('Item # %d', ($i + 1));
-			} else {
+			} elseif ($_graph_template_id > 0) {
 				// existing aggregate template or graph with no templating
 				// create a link to graph item editor
-				print '<span title="' . __esc('Aggregate Items are not editable') . '">' . __('Item # %d', ($i + 1)) . '</span>';
+				print '<a href="' . html_escape_attr(CACTI_PATH_URL . 'aggregate_graphs.php?action=item_edit&' . $item_editor_link_param . '&id=' . $item['id']) . '">' . __('Item # %d', ($i + 1)) . '</a>';
+			} else {
+				print __('Item # %d', ($i + 1));
 			}
 			print '</td>';
 
@@ -2003,17 +2015,17 @@ function draw_aggregate_graph_items_list(int $_graph_id = 0, int $_graph_templat
 			print "<td style='$this_row_style'>" . $consolidation_functions[$item['consolidation_function_id']] . '</td>';
 
 			// column 'GPrint'
-			print "<td style='$this_row_style'>" . $item['gprint_name'] . '</td>';
+			print "<td style='$this_row_style'>" . htmle($item['gprint_name']) . '</td>';
 
 			// column 'CDEF'
-			print "<td style='$this_row_style'>" . $item['cdef_name'] . '</td>';
+			print "<td style='$this_row_style'>" . htmle($item['cdef_name']) . '</td>';
 
 			// column 'CDEF'
-			print "<td style='$this_row_style'>" . $item['vdef_name'] . '</td>';
+			print "<td style='$this_row_style'>" . htmle($item['vdef_name']) . '</td>';
 
 			// column 'Item Color'
-			print "<td style='width:1%;" . ((!empty($item['hex'])) ? 'background-color:#' . $item['hex'] . ";'" : "'") . '>&nbsp;</td>';
-			print "<td style='$this_row_style'>" . $item['hex'] . '</td>';
+			print "<td style='width:1%;" . ((!empty($item['hex'])) ? 'background-color:#' . htmle($item['hex']) . ";'" : "'") . '>&nbsp;</td>';
+			print "<td style='$this_row_style'>" . htmle($item['hex'] ?? '') . '</td>';
 
 			// column 'Color Template'
 			print '<td>';
@@ -2061,8 +2073,6 @@ function draw_aggregate_graph_items_list(int $_graph_id = 0, int $_graph_templat
  *
  * @param int $aggregate_template_id The ID of the aggregate template.
  * @param int $graph_template_id     The ID of the graph template.
- *
- * @return void
  */
 function draw_aggregate_template_graph_config(int $aggregate_template_id, int $graph_template_id) : void {
 	global $struct_graph;
@@ -2076,7 +2086,8 @@ function draw_aggregate_template_graph_config(int $aggregate_template_id, int $g
 
 	$graph_templates_graph = db_fetch_row_prepared('SELECT *
 		FROM graph_templates_graph
-		WHERE graph_template_id = ?',
+		WHERE graph_template_id = ?
+		AND local_graph_id = 0',
 		[$graph_template_id]);
 
 	$form_array = [];
@@ -2170,4 +2181,53 @@ function draw_aggregate_template_graph_config(int $aggregate_template_id, int $g
 
 	</script>
 	<?php
+}
+
+/**
+ * Fetches legend overrides once per aggregate rebuild.
+ *
+ * A templated aggregate reads its template's items; a standalone aggregate
+ * reads its own.
+ *
+ * @param int $template_id  The aggregate template ID, or 0 for a standalone aggregate.
+ * @param int $aggregate_id The aggregate graph ID used when there is no template.
+ *
+ * @return array|false Override rows keyed by source graph template item ID, or false when the read fails.
+ */
+function aggregate_item_legend_overrides(int $template_id, int $aggregate_id) : array|false {
+	if ($template_id > 0) {
+		$table = 'aggregate_graph_templates_item';
+		$key   = 'aggregate_template_id';
+		$id    = $template_id;
+	} elseif ($aggregate_id > 0) {
+		$table = 'aggregate_graphs_graph_item';
+		$key   = 'aggregate_graph_id';
+		$id    = $aggregate_id;
+	} else {
+		return [];
+	}
+
+	$rows = db_fetch_assoc_prepared("SELECT graph_templates_item_id, t_text_format, text_format, t_legend, legend FROM $table WHERE $key = ?", [$id]);
+
+	return is_array($rows) ? array_column($rows, null, 'graph_templates_item_id') : false;
+}
+
+/**
+ * Applies enabled text format and legend overrides to one graph item.
+ *
+ * Empty strings are valid overrides: they remove the inherited legend text.
+ *
+ * @param array $item      The graph item being copied into the aggregate.
+ * @param array $overrides The item's override row, or an empty array.
+ *
+ * @return array The item with its enabled overrides applied.
+ */
+function aggregate_apply_item_legend(array $item, array $overrides) : array {
+	foreach (['text_format', 'legend'] as $field) {
+		if (($overrides['t_' . $field] ?? '') === 'on') {
+			$item[$field] = $overrides[$field];
+		}
+	}
+
+	return $item;
 }

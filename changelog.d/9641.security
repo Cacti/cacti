@@ -1,0 +1,1 @@
+Keep sign-in state and old group memberships out of user copies, do not store a deleted database session again, offer every Authentication Realm in the user form, and ask for a Data Collector's database password when its connection changes

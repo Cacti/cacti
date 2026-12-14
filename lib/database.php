@@ -64,18 +64,19 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 	$flags = [];
 
-	if ($db_type == 'mysql') {
+	if ($db_type === 'mysql') {
 		/**
 		 * Using 'localhost' will force unix sockets mode, which breaks when
 		 * attempting to use mysql on a different port
 		 */
-		if ($device == 'localhost' && $port != '3306') {
+		if ($device === 'localhost' && $port != '3306') {
 			$device = '127.0.0.1';
 		}
 
 		/* PHP 8.4 moved the driver constants onto Pdo\Mysql and 8.5 deprecates the
 		 * PDO:: spellings, so resolve whichever one this runtime owns. */
-		$found_rows_const = PHP_VERSION_ID >= 80400 ? 'Pdo\Mysql::ATTR_FOUND_ROWS' : 'PDO::MYSQL_ATTR_FOUND_ROWS';
+		$mysql_attr       = PHP_VERSION_ID >= 80400 ? 'Pdo\Mysql::ATTR_' : 'PDO::MYSQL_ATTR_';
+		$found_rows_const = $mysql_attr . 'FOUND_ROWS';
 
 		if (!defined($found_rows_const)) {
 			if (!empty($config['DEBUG_READ_CONFIG_OPTION'])) {
@@ -94,25 +95,35 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 		$flags[constant($found_rows_const)] = true;
 
+		/* Disable stacked (multi-) statements. Cacti issues one statement per
+		 * db_execute()/db_execute_prepared() call, so an injection into an
+		 * unparameterised query (an unescaped identifier, for example) cannot
+		 * append a second statement such as UPDATE settings SET value = ...
+		 * WHERE name = 'path_rrdtool', which would turn a read-only SQL
+		 * injection into settings-driven command execution. The resequencing
+		 * sites that used 'SET @seq = 0; UPDATE ...' now run the SET and the
+		 * UPDATE as two calls on the same connection. */
+		$flags[constant($mysql_attr . 'MULTI_STATEMENTS')] = false;
+
 		if ($db_ssl) {
-			if ($db_ssl_ca != '') {
+			if ($db_ssl_ca !== '') {
 				if (file_exists($db_ssl_ca)) {
-					$flags[PDO::MYSQL_ATTR_SSL_CA] = $db_ssl_ca;
+					$flags[constant($mysql_attr . 'SSL_CA')] = $db_ssl_ca;
 				}
-			} elseif ($db_ssl_capath != '') {
+			} elseif ($db_ssl_capath !== '') {
 				if (is_dir($db_ssl_capath)) {
-					$flags[PDO::MYSQL_ATTR_SSL_CAPATH] = $db_ssl_capath;
+					$flags[constant($mysql_attr . 'SSL_CAPATH')] = $db_ssl_capath;
 				}
 			}
 
 			if ($db_ssl_verify_server_cert) {
-				$flags[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = $db_ssl_verify_server_cert;
+				$flags[constant($mysql_attr . 'SSL_VERIFY_SERVER_CERT')] = $db_ssl_verify_server_cert;
 			}
 
-			if ($db_ssl_key != '' && $db_ssl_cert != '') {
+			if ($db_ssl_key !== '' && $db_ssl_cert !== '') {
 				if (file_exists($db_ssl_key) && file_exists($db_ssl_cert)) {
-					$flags[PDO::MYSQL_ATTR_SSL_KEY]  = $db_ssl_key;
-					$flags[PDO::MYSQL_ATTR_SSL_CERT] = $db_ssl_cert;
+					$flags[constant($mysql_attr . 'SSL_KEY')]  = $db_ssl_key;
+					$flags[constant($mysql_attr . 'SSL_CERT')] = $db_ssl_cert;
 				}
 			}
 		}
@@ -124,9 +135,9 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 	while ($i <= $retries) {
 		try {
 			if (str_contains($device, '/') && filetype($device) == 'socket') {
-				$cnn_id = new PDO("$db_type:unix_socket=$device;dbname=$db_name;charset=utf8", $user, $pass, $flags);
+				$cnn_id = new PDO("$db_type:unix_socket=$device;dbname=$db_name;charset=utf8mb4", $user, $pass, $flags);
 			} else {
-				$cnn_id = new PDO("$db_type:host=$device;port=$port;dbname=$db_name;charset=utf8", $user, $pass, $flags);
+				$cnn_id = new PDO("$db_type:host=$device;port=$port;dbname=$db_name;charset=utf8mb4", $user, $pass, $flags);
 			}
 
 			if (!empty($config['DEBUG_SQL_CONNECT'])) {
@@ -205,7 +216,8 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 			$database_details[$object_hash]['database_version'] = $ver;
 
 			// Get rid of bad modes
-			$modes     = explode(',', db_fetch_cell('SELECT @@sql_mode', '', false));
+			// Use the new connection; a remote Data Collector holds its local one as the default
+			$modes     = explode(',', db_fetch_cell('SELECT @@sql_mode', '', false, $cnn_id));
 			$new_modes = [];
 
 			foreach ($modes as $mode) {
@@ -225,19 +237,19 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 			$sql_mode = implode(',', $new_modes);
 
-			db_execute_prepared('SET SESSION sql_mode = ?', [$sql_mode], false);
+			db_execute_prepared('SET SESSION sql_mode = ?', [$sql_mode], false, $cnn_id);
 
-			if (db_column_exists('poller', 'timezone')) {
+			if (db_column_exists('poller', 'timezone', false, $cnn_id)) {
 				$timezone = db_fetch_cell_prepared('SELECT timezone
 					FROM poller
 					WHERE id = ?',
-					[POLLER_ID], '', false);
+					[POLLER_ID], '', false, $cnn_id);
 			} else {
 				$timezone = '';
 			}
 
 			if ($timezone != '') {
-				db_execute_prepared('SET SESSION time_zone = ?', [$timezone], false);
+				db_execute_prepared('SET SESSION time_zone = ?', [$timezone], false, $cnn_id);
 			}
 
 			if (!empty($config['DEBUG_READ_CONFIG_OPTION'])) {
@@ -253,9 +265,7 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 			return $cnn_id;
 		} catch (PDOException $e) {
-			if (!isset($config['DATABASE_ERROR'])) {
-				$config['DATABASE_ERROR'] = [];
-			}
+			$config['DATABASE_ERROR'] ??= [];
 
 			$config['DATABASE_ERROR'][] = [
 				'Code'  => $e->getCode(),
@@ -494,6 +504,17 @@ function db_close(mixed &$db_conn = false) : bool {
 		db_execute('KILL CONNECTION CONNECTION_ID()', false, $db_conn);
 	}
 
+	/*
+	 * The details hold a reference to the connection, so keeping them would
+	 * leak one dead connection per db_check_reconnect() in a long-running
+	 * process.  A session slot that still owns the handle can hand it out
+	 * again, and db_check_reconnect() then needs the details to reach the
+	 * same server, so keep them in that case.
+	 */
+	if (!in_array($db_conn, (array) $database_sessions, true)) {
+		unset($database_details[cacti_object_hash($db_conn)]);
+	}
+
 	// unset the variables which should do the same
 	$db_conn = null;
 
@@ -571,16 +592,16 @@ function db_execute(string $sql, bool $log = true, mixed $db_conn = false, float
  * @param mixed  $return_params To Be Completed
  * @param float  $timeout       Server-side statement timeout in seconds, 0 disables
  *
+ * @param bool $redact Omit values echoed in database error details.
+ *
  * @return mixed '1' for success, false for failed, or the return value of the return function
  */
-function db_execute_prepared(string $sql, array $params = [], bool $log = true, mixed $db_conn = false, string $execute_name = 'Exec', mixed $default_value = true, string $return_func = 'no_return_function', mixed $return_params = [], float $timeout = 0) : mixed {
+function db_execute_prepared(string $sql, array $params = [], bool $log = true, mixed $db_conn = false, string $execute_name = 'Exec', mixed $default_value = true, string $return_func = 'no_return_function', mixed $return_params = [], float $timeout = 0, bool $redact = false) : mixed {
 	global $database_sessions, $error_logged, $database_default, $config, $database_hostname, $database_port, $database_total_queries, $database_last_error, $database_log, $affected_rows, $database_details;
 
 	$database_total_queries++;
 
-	if (!isset($database_log)) {
-		$database_log = false;
-	}
+	$database_log ??= false;
 
 	// check for a connection being passed, if not use legacy behavior
 	if (!is_object($db_conn)) {
@@ -649,6 +670,8 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 		$en    = '';
 		$query = $db_conn->prepare($sql);
 
+		$in_transaction = $db_conn instanceof PDO && $db_conn->inTransaction();
+
 		if (!empty($config['DEBUG_SQL_CMD'])) {
 			db_echo_sql('db_' . $execute_name . ' Memory [Before]: ' . memory_get_usage() . ' / ' . memory_get_peak_usage() . "\n");
 		}
@@ -662,9 +685,12 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 				$query->execute($params);
 			}
 		} catch (Exception $ex) {
-			$code      = $ex->getCode();
-			$en        = $code;
-			$errorinfo = [1 => $code, 2 => $ex->getMessage()];
+			$code = $ex->getCode();
+
+			// A PDOException's code is the SQLSTATE; the checks below want the
+			// MySQL error number, which it carries in errorInfo[1].
+			$en        = $ex instanceof PDOException ? ($ex->errorInfo[1] ?? $code) : $code;
+			$errorinfo = [1 => $en, 2 => $ex->getMessage()];
 		}
 
 		restore_error_handler();
@@ -687,6 +713,11 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 					$en        = $errorinfo[1];
 				}
 			}
+		}
+
+		// Database errors can echo bound values; installer diagnostics omit them.
+		if ($redact && $en != '') {
+			$errorinfo[2] = 'Database operation failed (error details omitted)';
 		}
 
 		if ($en == '') {
@@ -731,11 +762,19 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 
 			unset($query);
 
-			if ($en == 2002 || $en == 2006) {
+			/*
+			 * Inside a transaction a deadlock has already rolled it back, and a
+			 * lost connection loses it.  PDO cannot tell yet, and a retry would
+			 * run the statement outside the transaction.  A lock wait timeout
+			 * can roll it back too, under innodb_rollback_on_timeout.  So inside
+			 * a transaction none of these is retried: fail, and leave the
+			 * rollback and any retry to the caller.
+			 */
+			if (($en == 2002 || $en == 2006) && !$in_transaction) {
 				$log = false;
 			}
 
-			if ($en == 1213 || $en == 1205 || $en == 1020) {
+			if (($en == 1213 || $en == 1205 || $en == 1020) && !$in_transaction) {
 				$errors++;
 
 				if ($errors > 30) {
@@ -758,7 +797,7 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 
 					$database_last_error = 'DB ' . $execute_name . ' Too Large!, Error ' . $en . ': ' . ($errorinfo[2] ?? '<no error>');
 				}
-			} elseif ($en == 2002 || $en == 2006) {
+			} elseif (($en == 2002 || $en == 2006) && !$in_transaction) {
 				$errors++;
 
 				syslog(LOG_WARNING, 'WARNING: The Cacti Database has gone away during a query.  Attempting to re-connect and query in 5 seconds.');
@@ -852,7 +891,7 @@ function db_fetch_cell_return(PDOStatement $query, string $col_name = '') : mixe
 	$r = $query->fetchAll(PDO::FETCH_BOTH);
 
 	if (isset($r[0]) && is_array($r[0])) {
-		if ($col_name != '') {
+		if ($col_name !== '') {
 			return $r[0][$col_name];
 		} else {
 			return reset($r[0]);
@@ -1033,6 +1072,56 @@ function db_affected_rows(mixed $db_conn = false) : mixed {
 }
 
 /**
+ * db_is_safe_identifier - check that a table or column name is safe to quote
+ *   with backticks
+ *
+ * @param mixed $identifier The name to check
+ *
+ * @return bool true when the name has only letters, digits and underscores
+ */
+function db_is_safe_identifier(mixed $identifier) : bool {
+	return is_string($identifier) && preg_match('/^[A-Za-z0-9_]+$/', $identifier) === 1;
+}
+
+/**
+ * db_format_qualified_identifier - validate and quote a table name,
+ *   optionally qualified by a database
+ *
+ * Each part may already be quoted with backticks.
+ *
+ * @param mixed $identifier A table name, or database.table
+ *
+ * @return string|false The quoted identifier, or false when it is invalid
+ */
+function db_format_qualified_identifier(mixed $identifier) : string|false {
+	if (!is_string($identifier)) {
+		return false;
+	}
+
+	$parts = explode('.', $identifier);
+
+	if (count($parts) > 2) {
+		return false;
+	}
+
+	$quoted_parts = [];
+
+	foreach ($parts as $part) {
+		if (preg_match('/^`([A-Za-z0-9_]+)`$/D', $part, $matches) === 1) {
+			$part = $matches[1];
+		}
+
+		if (!db_is_safe_identifier($part)) {
+			return false;
+		}
+
+		$quoted_parts[] = "`$part`";
+	}
+
+	return implode('.', $quoted_parts);
+}
+
+/**
  * db_add_column - add a column to table
  *
  * @param string $table   The name of the table
@@ -1131,10 +1220,9 @@ function db_add_column(string $table, array $column, bool $log = true, mixed $db
 /**
  * db_change_column - update a column to table
  *
- * @param string $table   the name of the table
- * @param array  $column  array of column data ex: array('old_name' => 'test', 'name' => 'newtest' . rand(1, 200), 'type' => 'varchar (255)', 'NULL' => false)
- * @param bool   $log     whether to log error messages, defaults to true
- * @param mixed  $db_conn
+ * @param string $table  the name of the table
+ * @param array  $column array of column data ex: array('old_name' => 'test', 'name' => 'newtest' . rand(1, 200), 'type' => 'varchar (255)', 'NULL' => false)
+ * @param bool   $log    whether to log error messages, defaults to true
  *
  * @return bool '1' for success, '0' for error
  */
@@ -1373,7 +1461,7 @@ function db_index_matches(string $table, string $index, array $columns, bool $lo
 		}
 	}
 
-	if ($status == 0) {
+	if ($status === 0) {
 		foreach ($_cols as $column) {
 			if (!in_array($column, $columns, true)) {
 				$status = 1;
@@ -1523,13 +1611,9 @@ function db_connection_cache_key(mixed $db_conn) : string {
 	}
 
 	if (is_object($db_conn)) {
-		if ($connection_ids === null) {
-			$connection_ids = new WeakMap();
-		}
+		$connection_ids ??= new WeakMap();
 
-		if (!isset($connection_ids[$db_conn])) {
-			$connection_ids[$db_conn] = ++$next_id;
-		}
+		$connection_ids[$db_conn] ??= ++$next_id;
 
 		return 'object:' . $connection_ids[$db_conn];
 	}
@@ -1592,8 +1676,6 @@ function db_get_table_column_types(string $table, mixed $db_conn = false) : mixe
  *
  * Called by the DDL helpers when a table's columns change so that a later
  * sql_save() in the same request sees the new schema.
- *
- * @return void
  */
 function db_column_type_cache_reset() : void {
 	global $db_column_type_cache;
@@ -2240,9 +2322,7 @@ function array_to_sql_or(array $array, string $sql_column) : mixed {
 	}
 
 	if (cacti_sizeof($array)) {
-		$sql_or = '(' . $sql_column . ' IN(' . implode(',', array_map('db_qstr', $array)) . '))';
-
-		return $sql_or;
+		return '(' . $sql_column . ' IN(' . implode(',', array_map(db_qstr(...), $array)) . '))';
 	}
 
 	return '';
@@ -2267,15 +2347,15 @@ function db_in_clause(string $sql_column, mixed $values, bool $numeric = true) :
 		$values = ($values === '' || $values === null) ? [] : explode(',', (string) $values);
 	}
 
-	$values = array_filter($values, fn ($v) => $v !== '' && $v !== null);
+	$values = array_filter($values, fn ($v): bool => $v !== '' && $v !== null);
 
 	if ($numeric) {
 		// drop non-numeric garbage instead of letting intval() coerce it to 0,
 		// which is a meaningful id in the graph_template_id codepaths
-		$values = array_filter(array_map('trim', $values), 'is_numeric');
-		$list   = array_values(array_unique(array_map('intval', $values)));
+		$values = array_filter(array_map(trim(...), $values), is_numeric(...));
+		$list   = array_values(array_unique(array_map(intval(...), $values)));
 	} else {
-		$list = array_map('db_qstr', $values);
+		$list = array_map(db_qstr(...), $values);
 	}
 
 	if (cacti_sizeof($list) == 0) {
@@ -2283,6 +2363,212 @@ function db_in_clause(string $sql_column, mixed $values, bool $numeric = true) :
 	}
 
 	return '(' . $sql_column . ' IN (' . implode(',', $list) . '))';
+}
+
+/**
+ * db_in_params - build the placeholders and bound values for "column IN (...)"
+ *
+ * Numeric mode keeps the same values db_in_clause() keeps: numeric elements,
+ * cast with intval() and de-duplicated, so 'abc' or '1) OR 1=1' is dropped
+ * instead of becoming id 0.  String mode binds each element as given.  Both
+ * modes drop '' and null, as db_in_clause() does.
+ *
+ * An empty list, including one that numeric filtering emptied, returns an
+ * empty placeholder string and no parameters.  Check for it and skip the
+ * query: "IN ()" is a syntax error, so a caller that forgets fails loudly
+ * instead of matching the wrong rows, as "NOT IN (NULL)" would.
+ *
+ *   [$in, $params] = db_in_params($ids);
+ *
+ *   if ($in !== '') {
+ *       db_execute_prepared("DELETE FROM host WHERE id IN ($in)", $params);
+ *   }
+ *
+ * @param array $values  The values to match
+ * @param bool  $numeric Treat values as integer ids (default) or strings
+ *
+ * @return array [string $placeholders, array $params]
+ */
+function db_in_params(array $values, bool $numeric = true) : array {
+	$values = array_filter($values, fn ($v): bool => $v !== '' && $v !== null);
+
+	if ($numeric) {
+		$values = array_filter(array_map(trim(...), $values), is_numeric(...));
+		$values = array_unique(array_map(intval(...), $values));
+	}
+
+	$values = array_values($values);
+
+	return [implode(', ', array_fill(0, cacti_sizeof($values), '?')), $values];
+}
+
+/**
+ * db_insert_batch - write rows with prepared multi-row INSERT or REPLACE
+ *   statements of at most $chunk rows each
+ *
+ * Each row is a list of values in $columns order, or an array keyed by the
+ * column names.  Values are always bound.  The table, optionally qualified by
+ * a database, and every column must pass db_format_qualified_identifier() and
+ * db_is_safe_identifier().  The whole input is validated before anything is
+ * written, and invalid input returns false without a query.
+ *
+ * Each statement is sent as one packet, so keep $chunk times the row size
+ * well under max_allowed_packet.
+ *
+ * Each chunk is its own statement.  When one fails the batch stops and the
+ * earlier chunks stay written; call this inside db_begin_transaction() when the
+ * batch must be all or nothing.  Inside a transaction a deadlock or a lost
+ * connection is not retried: the batch returns false and the caller rolls back.
+ *
+ * $update_columns adds ON DUPLICATE KEY UPDATE `col` = VALUES(`col`) for each
+ * listed column, which must be one of $columns.  It cannot be combined with
+ * $replace.
+ *
+ * As with db_execute(), the result is true or false, and db_affected_rows()
+ * then returns the rows affected by every chunk that ran.  MySQL counts a
+ * REPLACE or ON DUPLICATE KEY UPDATE that changed an existing row as 2.
+ *
+ * @param string $table          The table, optionally as database.table
+ * @param array  $columns        The column names
+ * @param array  $rows           The rows to write
+ * @param int    $chunk          The most rows per statement
+ * @param bool   $replace        Use REPLACE instead of INSERT
+ * @param array  $update_columns Columns to update when the row's key exists
+ * @param bool   $log            Whether to log error messages, defaults to true
+ * @param mixed  $db_conn        The connection to use or false for the default
+ *
+ * @return bool true on success, false on invalid input or a failed statement
+ */
+function db_insert_batch(string $table, array $columns, array $rows, int $chunk = 200, bool $replace = false, array $update_columns = [], bool $log = true, mixed $db_conn = false) : bool {
+	global $database_sessions, $database_default, $database_hostname, $database_port, $database_last_error, $affected_rows;
+
+	$error     = '';
+	$table_sql = db_format_qualified_identifier($table);
+	$columns   = array_values($columns);
+	$width     = cacti_sizeof($columns);
+
+	if ($table_sql === false) {
+		$error = 'invalid table name';
+	} elseif (!$width || cacti_sizeof(array_filter($columns, fn ($column): bool => !db_is_safe_identifier($column)))) {
+		$error = 'the column list is empty or has an invalid name';
+	} elseif (cacti_sizeof(array_unique($columns)) != $width) {
+		$error = 'the column list repeats a column';
+	} elseif ($chunk < 1) {
+		$error = 'the chunk size must be at least 1';
+	} elseif ($replace && cacti_sizeof($update_columns)) {
+		$error = 'REPLACE cannot be combined with update columns';
+	} elseif (cacti_sizeof(array_diff($update_columns, $columns))) {
+		$error = 'an update column is not in the column list';
+	}
+
+	$values = [];
+
+	foreach ($rows as $row) {
+		if ($error !== '') {
+			break;
+		}
+
+		if (cacti_sizeof($row) != $width) {
+			$error = 'a row does not have one value per column';
+
+			break;
+		}
+
+		if (!array_is_list($row)) {
+			$keyed = [];
+
+			foreach ($columns as $column) {
+				if (!array_key_exists($column, $row)) {
+					$error = 'a keyed row does not match the column list';
+
+					break 2;
+				}
+
+				$keyed[] = $row[$column];
+			}
+
+			$row = $keyed;
+		}
+
+		foreach ($row as $value) {
+			if ($value !== null && !is_scalar($value)) {
+				$error = 'a value is not a scalar or null';
+
+				break 2;
+			}
+		}
+
+		$values[] = $row;
+	}
+
+	if ($error === '' && !is_object($db_conn)) {
+		if (isset($database_sessions["$database_hostname:$database_port:$database_default"])) {
+			$db_conn = $database_sessions["$database_hostname:$database_port:$database_default"];
+		}
+
+		if (!is_object($db_conn)) {
+			$error = 'no connection found';
+		}
+	}
+
+	if ($error !== '') {
+		$database_last_error = 'DB Insert Batch Failed!, Error: ' . $error;
+
+		if ($log) {
+			cacti_log('ERROR: ' . $database_last_error . ', Table: ' . $table, false, 'DBCALL');
+		}
+
+		return false;
+	}
+
+	$row_sql   = '(' . implode(', ', array_fill(0, $width, '?')) . ')';
+	$prefix    = ($replace ? 'REPLACE' : 'INSERT') . " INTO $table_sql (`" . implode('`, `', $columns) . '`) VALUES ';
+	$suffix    = '';
+	$hash      = cacti_object_hash($db_conn);
+	$total     = 0;
+	$result    = true;
+
+	if (cacti_sizeof($update_columns)) {
+		$updates = [];
+
+		foreach ($update_columns as $column) {
+			$updates[] = "`$column` = VALUES(`$column`)";
+		}
+
+		$suffix = ' ON DUPLICATE KEY UPDATE ' . implode(', ', $updates);
+	}
+
+	/*
+	 * Outside a transaction db_execute_prepared() retries a deadlock, a lock
+	 * wait timeout, error 1020 or a lost connection itself.  Inside one it
+	 * does not: the server may already have rolled the transaction back, so a
+	 * retry would commit the remaining chunks on their own.  Either way the
+	 * first failed chunk stops the batch; inside a transaction the caller
+	 * rolls back, and the failure is logged here, with the table, instead of
+	 * by db_execute_prepared().
+	 */
+	$in_transaction = $db_conn instanceof PDO && $db_conn->inTransaction();
+
+	// $chunk was checked above; max() carries that to static analysis.
+	foreach (array_chunk($values, max(1, $chunk)) as $batch) {
+		$sql = $prefix . implode(', ', array_fill(0, cacti_sizeof($batch), $row_sql)) . $suffix;
+
+		if (db_execute_prepared($sql, array_merge(...$batch), $log && !$in_transaction, $db_conn, 'Insert Batch') === false) {
+			if ($log && $in_transaction) {
+				cacti_log('ERROR: ' . $database_last_error . ', Table: ' . $table, false, 'DBCALL');
+			}
+
+			$result = false;
+
+			break;
+		}
+
+		$total += $affected_rows[$hash];
+	}
+
+	$affected_rows[$hash] = $total;
+
+	return $result;
 }
 
 /**
@@ -2370,7 +2656,7 @@ function _db_replace(mixed $db_conn, string $table, array $fieldArray, mixed $ke
 		$first3 = false;
 	}
 
-	$sql .= ") VALUES ($sql2)" . ($sql3 != '' ? " ON DUPLICATE KEY UPDATE $sql3" : '');
+	$sql .= ") VALUES ($sql2)" . ($sql3 !== '' ? " ON DUPLICATE KEY UPDATE $sql3" : '');
 
 	$return_code = db_execute($sql, true, $db_conn);
 
@@ -2381,6 +2667,25 @@ function _db_replace(mixed $db_conn, string $table, array $fieldArray, mixed $ke
 	}
 
 	return db_fetch_insert_id($db_conn);
+}
+
+/**
+ * Report whether a SHOW COLUMNS type is numeric
+ *
+ * Only the base type is compared, so an enum or set whose value list holds a
+ * word such as 'double' or 'int' is not mistaken for a numeric column.
+ *
+ * @param mixed $type The column type, for example "int(10) unsigned" or "enum('normal','double')"
+ *
+ * @return bool True for integer, fixed-point and floating-point columns
+ */
+function db_column_type_is_numeric(mixed $type) : bool {
+	$base = strtolower((string) strtok(trim((string) $type), '( '));
+
+	return in_array($base, [
+		'tinyint', 'smallint', 'mediumint', 'int', 'integer', 'bigint',
+		'decimal', 'dec', 'numeric', 'fixed', 'float', 'double', 'real',
+	], true);
 }
 
 /**
@@ -2429,10 +2734,7 @@ function sql_save(array $array_items, string $table_name, mixed $key_cols = 'id'
 			return false;
 		}
 
-		if (str_contains($cols[$key]['type'], 'int') ||
-			str_contains($cols[$key]['type'], 'float') ||
-			str_contains($cols[$key]['type'], 'double') ||
-			str_contains($cols[$key]['type'], 'decimal')) {
+		if (db_column_type_is_numeric($cols[$key]['type'])) {
 			if ($value === '' || is_null($value)) {
 				if ($cols[$key]['null'] == 'YES') {
 					$array_items[$key] = 'NULL';
@@ -2613,8 +2915,6 @@ function db_get_column_length(string $table, string $column) : mixed {
 /**
  * db_check_password_length - Get the length of the password column in the
  * user_auth table and adjust if the password length to 80 chars
- *
- * @return void
  */
 function db_check_password_length() : void {
 	$len = db_get_column_length('user_auth', 'password');
@@ -2640,8 +2940,6 @@ function db_check_password_length() : void {
  *
  * @param string $line  The SQL data to be executed
  * @param bool   $force Not used
- *
- * @return void
  */
 function db_echo_sql(string $line, bool $force = false) : void {
 	global $config;
@@ -2743,6 +3041,76 @@ function db_switch_main_to_local() : bool {
 }
 
 /**
+ * db_client_defaults_file - write MySQL client credentials to a private option file
+ *
+ * Pass the file with --defaults-extra-file, as the client's first option, so
+ * the credentials stay off argv while the system and user option files
+ * (socket, TLS settings) are still read.  The caller must unlink the file
+ * after the client exits.
+ *
+ * Values are double quoted, with backslash, quote, tab and line breaks
+ * written as the client's escape sequences so they read back unchanged.  An
+ * option file cannot hold a NUL, so such values are refused rather than
+ * written in a form that would connect with a different password.
+ *
+ * @param string $username client user
+ * @param string $password client password
+ * @param string $hostname server host or unix socket path, '' for the client default
+ * @param int    $port     server port, 0 for the client default; ignored for a socket and for localhost on 3306
+ *
+ * @return string|false path of the option file, or false when it could not be written
+ */
+function db_client_defaults_file(string $username, string $password, string $hostname = '', int $port = 0) : string|false {
+	foreach ([$username, $password, $hostname] as $value) {
+		if (str_contains($value, "\0")) {
+			return false;
+		}
+	}
+
+	$path = tempnam(sys_get_temp_dir(), 'cacti_mysql_');
+
+	if ($path === false) {
+		return false;
+	}
+
+	// Restrict access before writing any credential.
+	if (!chmod($path, 0600)) {
+		unlink($path);
+
+		return false;
+	}
+
+	$quote    = static fn (string $value) : string => '"' . strtr($value, ['\\' => '\\\\', '"' => '\\"', "\t" => '\\t', "\n" => '\\n', "\r" => '\\r']) . '"';
+	$contents = '[client]' . PHP_EOL . 'user=' . $quote($username) . PHP_EOL . 'password=' . $quote($password) . PHP_EOL;
+
+	// reach the server the way db_connect_real() does: a path is a unix
+	// socket, and localhost on a port other than 3306 means TCP to 127.0.0.1
+	if (str_contains($hostname, '/')) {
+		$contents .= 'socket=' . $quote($hostname) . PHP_EOL;
+	} else {
+		if ($hostname === 'localhost' && $port > 0 && $port != 3306) {
+			$hostname = '127.0.0.1';
+		}
+
+		if ($hostname !== '') {
+			$contents .= 'host=' . $quote($hostname) . PHP_EOL;
+		}
+
+		if ($port > 0 && $hostname !== 'localhost') {
+			$contents .= 'port=' . $port . PHP_EOL;
+		}
+	}
+
+	if (file_put_contents($path, $contents) !== strlen($contents)) {
+		unlink($path);
+
+		return false;
+	}
+
+	return $path;
+}
+
+/**
  * db_dump_data - dump data into a file by mysqldump, minimize password be caught.
  *
  * @param string $database    default $database_default
@@ -2754,7 +3122,7 @@ function db_switch_main_to_local() : bool {
  * @return int Return status of the executed command
  */
 function db_dump_data(string $database = '', string $tables = '', array $credentials = [], mixed $output_file = false, string $options = '--extended-insert=FALSE') : int {
-	global $database_default, $database_username, $database_password;
+	global $database_default, $database_username, $database_password, $database_hostname, $database_port;
 
 	$credentials_string = '';
 
@@ -2802,6 +3170,9 @@ function db_dump_data(string $database = '', string $tables = '', array $credent
 		$username = $database_username;
 	}
 
+	// without a host the client dumps whatever server is local, not Cacti's
+	$host_given = cacti_sizeof(array_intersect(array_map('trim', array_keys($credentials)), ['--host', '-h', 'host', '--socket', '-S', 'socket'])) > 0;
+
 	if (file_exists('/usr/bin/mariadb-dump')) {
 		$dump = '/usr/bin/mariadb-dump';
 	} else {
@@ -2810,17 +3181,26 @@ function db_dump_data(string $database = '', string $tables = '', array $credent
 
 	$dump_esc   = cacti_escapeshellcmd($dump);
 	$output_esc = cacti_escapeshellarg((string) $output_file);
-	$tables_esc = $tables !== '' ? implode(' ', array_map('cacti_escapeshellarg', preg_split('/\s+/', trim($tables)))) : '';
+	$tables_esc = $tables !== '' ? implode(' ', array_map(cacti_escapeshellarg(...), preg_split('/\s+/', trim($tables)))) : '';
 
-	if (str_contains($options, '--defaults-extra-file')) {
+	$defaults_file = false;
+
+	if (!str_contains($options, '--defaults-extra-file') && !str_contains($options, '--defaults-file')) {
+		$defaults_file = $host_given ? db_client_defaults_file((string) $username, (string) $password) : db_client_defaults_file((string) $username, (string) $password, (string) $database_hostname, (int) $database_port);
+
+		if ($defaults_file === false) {
+			return 1;
+		}
+
+		// --defaults-file would also drop the system and user option files
+		$options = '--defaults-extra-file=' . cacti_escapeshellarg($defaults_file) . ' ' . $options;
+	}
+
+	try {
 		exec("$dump_esc $options $credentials_string " . cacti_escapeshellarg($database) . ($tables_esc !== '' ? ' ' . $tables_esc : '') . " > $output_esc", $output, $retval);
-	} else {
-		exec("$dump_esc $options $credentials_string " . cacti_escapeshellarg($database) . ' version >/dev/null 2>&1', $output, $retval);
-
-		if ($retval) {
-			exec("$dump_esc $options $credentials_string --user=" . cacti_escapeshellarg($username) . ' --password=' . cacti_escapeshellarg($password) . ' ' . cacti_escapeshellarg($database) . ($tables_esc !== '' ? ' ' . $tables_esc : '') . " > $output_esc", $output, $retval);
-		} else {
-			exec("$dump_esc $options $credentials_string " . cacti_escapeshellarg($database) . ($tables_esc !== '' ? ' ' . $tables_esc : '') . " > $output_esc", $output, $retval);
+	} finally {
+		if ($defaults_file !== false) {
+			unlink($defaults_file);
 		}
 	}
 
@@ -2868,9 +3248,7 @@ function db_create_permissions_array(string $database, bool $default = false) : 
 }
 
 function db_get_grants(bool $log = false, mixed $db_conn = false) : array {
-	$db_grants = db_fetch_assoc('SHOW GRANTS FOR CURRENT_USER', $log, $db_conn);
-
-	return $db_grants;
+	return db_fetch_assoc('SHOW GRANTS FOR CURRENT_USER', $log, $db_conn);
 }
 
 function db_get_permissions(bool $include_unknown = false, bool $log = false, mixed $db_conn = false) : array {
@@ -2905,22 +3283,24 @@ function db_get_permissions(bool $include_unknown = false, bool $log = false, mi
 
 									if ($db_grant_perm == 'ALL' ||
 										$db_grant_perm == 'ALL PRIVILEGES') {
-										$perms = db_create_permissions_array($db_name, true);
+										// Keep the entries already collected for the other databases
+										$perms[$db_name] = db_create_permissions_array($db_name, true)[$db_name];
 
 										break 3;
 									}
 
-									if (array_key_exists($db_grant_perm, $perms)) {
-										if (str_contains($db_grant, "`$database_default`.*")) {
-											$perms[$db_name][$db_grant_perm . ' ON *'] = true;
-										} else {
+									$known = array_key_exists($db_grant_perm, $perms[$database_default]);
+
+									if ($known || $include_unknown) {
+										$table = str_replace('`', '', $db_grant_match[3]);
+
+										// A database-wide or global grant is recorded under the
+										// privilege's own name, anything narrower per object
+										if ($known && $table == '*') {
 											$perms[$db_name][$db_grant_perm] = true;
+										} else {
+											$perms[$db_name][$db_grant_perm . ' ON ' . $table] = true;
 										}
-									} elseif ($include_unknown) {
-										$gs                                                = explode('.', $db_grant);
-										$table                                             = explode(' ', $gs[1]);
-										$table                                             = str_replace('`', '', $table[0]);
-										$perms[$db_name][$db_grant_perm . ' ON ' . $table] = true;
 									}
 								}
 							}
@@ -2986,7 +3366,7 @@ function utilities_get_mysql_info(int $poller_id = 1) : array {
 function get_mysql_info(int $poller_id = 1) : array {
 	global $local_db_cnn_id;
 
-	if ($poller_id == 1) {
+	if ($poller_id === 1) {
 		$variables = array_rekey(db_fetch_assoc('SHOW GLOBAL VARIABLES'), 'Variable_name', 'Value');
 	} else {
 		$variables = array_rekey(db_fetch_assoc('SHOW GLOBAL VARIABLES', false, $local_db_cnn_id), 'Variable_name', 'Value');

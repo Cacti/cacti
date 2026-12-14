@@ -24,6 +24,8 @@
 
 require('./include/auth.php');
 require_once CACTI_PATH_LIBRARY . '/CactiForm.php';
+require_once CACTI_PATH_LIBRARY . '/api_tree.php';
+require_once CACTI_PATH_LIBRARY . '/variables.php';
 
 $actions = [
 	1 => __('Delete'),
@@ -260,19 +262,31 @@ function form_save() : void {
 		$save['notes']        = form_input_validate(gnrv('notes'), 'notes', '', true, 3);
 
 		if (!is_error_message()) {
-			$site_id = sql_save($save, 'sites');
+			$previous_name = db_fetch_cell_prepared('SELECT name FROM sites WHERE id = ?', [$save['id']]);
+			$site_id       = sql_save($save, 'sites');
 
 			if ($site_id) {
 				raise_message(1);
 
-				if (empty($save['id'])) {
-					/**
-					 * Save the last time a device/site was created/updated
-					 * for Caching.
-					 */
-					set_config_option('time_last_change_site', time());
-					set_config_option('time_last_change_site_device', time());
+				if ($previous_name !== $save['name']) {
+					$devices = db_fetch_assoc_prepared('SELECT id FROM host WHERE site_id = ? AND deleted = ""', [$site_id]);
+
+					if (!is_array($devices)) {
+						$devices = [];
+					}
+
+					foreach ($devices as $device) {
+						update_data_source_title_cache_from_host($device['id']);
+						update_graph_title_cache_from_host($device['id']);
+					}
 				}
+
+				/**
+				 * Save the last time a device/site was created/updated
+				 * for Caching.
+				 */
+				set_config_option('time_last_change_site', time());
+				set_config_option('time_last_change_site_device', time());
 			} else {
 				raise_message(2);
 			}
@@ -369,12 +383,43 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
 			if (gnrv('drp_action') == '1') { // delete
-				db_execute('DELETE FROM sites WHERE ' . array_to_sql_or($selected_items, 'id'));
-				db_execute('UPDATE host SET site_id=0 WHERE deleted="" AND ' . array_to_sql_or($selected_items, 'site_id'));
+				$devices  = db_fetch_assoc('SELECT id FROM host WHERE deleted = "" AND ' . array_to_sql_or($selected_items, 'site_id'));
+
+				if (!is_array($devices)) {
+					$devices = [];
+				}
+
+				$branches = db_fetch_assoc('SELECT id, graph_tree_id, site_id FROM graph_tree_items WHERE site_id > 0 AND ' . array_to_sql_or($selected_items, 'site_id'));
+
+				if (!is_array($branches)) {
+					$branches = [];
+				}
+
+				if (!db_execute('DELETE FROM sites WHERE ' . array_to_sql_or($selected_items, 'id'))) {
+					raise_message(2);
+					header('Location: sites.php?header=false');
+
+					exit;
+				}
+
+				foreach ($branches as $branch) {
+					api_tree_delete_node($branch['graph_tree_id'], 'tbranch:' . $branch['id'] . '_tsite:' . $branch['site_id']);
+				}
+
+				// removed devices and discovery networks must not keep the deleted site
+				db_execute('UPDATE host SET site_id=0 WHERE ' . array_to_sql_or($selected_items, 'site_id'));
+				db_execute('UPDATE automation_networks SET site_id=0 WHERE ' . array_to_sql_or($selected_items, 'site_id'));
+
+				foreach ($devices as $device) {
+					update_data_source_title_cache_from_host($device['id']);
+					update_graph_title_cache_from_host($device['id']);
+				}
 
 				/**
 				 * Save the last time a device/site was created/updated
@@ -435,7 +480,8 @@ function form_actions() : void {
 							'method'  => 'textbox',
 							'title'   => __('Site Name'),
 							'default' => '<site> (1)',
-							'width'   => 25
+							'width'   => 255,
+							'size'    => 30
 						]
 					]
 				],
@@ -465,8 +511,17 @@ function site_edit() : void {
 	gfrv('id');
 	// ====================================================
 
+	$site = [];
+
 	if (!ierv('id')) {
-		$site         = db_fetch_row_prepared('SELECT * FROM sites WHERE id = ?', [grv('id')]);
+		$row = db_fetch_row_prepared('SELECT * FROM sites WHERE id = ?', [grv('id')]);
+
+		// A failed lookup is a missing row.
+		$site = is_array($row) ? $row : [];
+	}
+
+	// An id that does not exist is treated as a new Site, like a request without an id.
+	if (cacti_sizeof($site)) {
 		$header_label = __esc('Site [edit: %s]', $site['name']);
 	} else {
 		$header_label = __('Site [new]');
@@ -477,7 +532,7 @@ function site_edit() : void {
 	html_start_box($header_label, '100%', true, 3, 'center', '');
 
 	(new CactiForm($fields_site_edit))
-		->withValues($site ?? [])
+		->withValues($site)
 		->withoutFormTag()
 		->render();
 
@@ -522,6 +577,7 @@ function sites() : void {
 		FROM sites
 		LEFT JOIN host AS h
 		ON h.site_id=sites.id
+		AND h.deleted=''
 		$sql_where
 		GROUP BY sites.id
 		$sql_order

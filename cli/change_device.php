@@ -93,16 +93,6 @@ foreach ($parms as $parameter) {
 			$overrides['snmp_community'] = trim($value);
 
 			break;
-		case '--version':
-			if (cacti_sizeof($parms) == 1) {
-				display_version();
-
-				exit(0);
-			} else {
-				$overrides['snmp_version'] = trim($value);
-			}
-
-			break;
 		case '--notes':
 			$overrides['notes'] = trim($value);
 
@@ -292,6 +282,12 @@ foreach ($parms as $parameter) {
 		case '--version':
 		case '-V':
 		case '-v':
+			if ($arg === '--version' && cacti_sizeof($parms) > 1) {
+				$overrides['snmp_version'] = trim($value);
+
+				break;
+			}
+
 			display_version();
 
 			exit(0);
@@ -303,10 +299,6 @@ foreach ($parms as $parameter) {
 
 			exit(0);
 
-		case '--quiet':
-			$quietMode = true;
-
-			break;
 		default:
 			print "ERROR: Invalid Argument: ($arg)" . PHP_EOL . PHP_EOL;
 			display_help();
@@ -529,8 +521,6 @@ if (is_error_message() || $host_id != $device_id) {
 
 /**
  * display_version - displays version information
- *
- * @return void
  */
 function display_version() : void {
 	$version = get_cacti_cli_version();
@@ -539,8 +529,6 @@ function display_version() : void {
 
 /**
  * display_help - displays help information
- *
- * @return void
  */
 function display_help() : void {
 	display_version();

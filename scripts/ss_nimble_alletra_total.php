@@ -30,7 +30,7 @@ if (!isset($called_by_script_server)) {
 	include_once(__DIR__ . '/../lib/snmp.php');
 
 	array_shift($_SERVER['argv']);
-	print call_user_func_array('ss_nimble_alletra_total', $_SERVER['argv']);
+	print call_user_func_array(ss_nimble_alletra_total(...), $_SERVER['argv']);
 } else {
 	include_once(__DIR__ . '/../lib/snmp.php');
 }
@@ -46,6 +46,10 @@ function ss_nimble_alletra_total(int $host_id = 0) : mixed {
 		FROM host
 		WHERE id = ?',
 		[$host_id]);
+
+	if (!is_array($host) || !cacti_sizeof($host)) {
+		return 'iowrites:U iowritebytes:U ioreads:U ioreadbytes:U ioreadhits:U' . PHP_EOL;
+	}
 
 	$oids = [
 		'iowrites'     => '.1.3.6.1.4.1.37447.1.3.4.0',

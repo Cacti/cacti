@@ -22,6 +22,7 @@
  +-------------------------------------------------------------------------+
 */
 
+use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\Transport;
@@ -36,6 +37,7 @@ use Symfony\Component\Mime\Part\File;
 
 require_once __DIR__ . '/remote_agent_transport.php';
 require_once __DIR__ . '/client_address.php';
+require_once __DIR__ . '/ip.php';
 
 /**
  * Performs an SSRF-hardened outbound HTTP request.
@@ -51,7 +53,10 @@ require_once __DIR__ . '/client_address.php';
  * @param string $url     The absolute http(s) URL to fetch.
  * @param array  $options Optional: 'body' (string), 'headers' (array of 'Name: value'
  *                        strings), 'timeout' (int seconds, default 10), 'allowed_hosts'
- *                        (array restricting the request to those hostnames only).
+ *                        (array restricting the request to those hostnames only),
+ *                        'private_network_origins' (array of cacti_http_origin() values
+ *                        whose host may resolve to a private or loopback address; an
+ *                        administrator must have opted in for each one).
  *
  * @return array{success: bool, status: int, body: string, error: string}
  */
@@ -76,7 +81,11 @@ function cacti_http(string $method, string $url, array $options = []) : array {
 		return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Host not allowed'];
 	}
 
-	$safeIps = cacti_http_resolve_safe_ips($parts['host']);
+	// A private or loopback address is acceptable only for an origin the caller
+	// names. Every other origin, including the target of a redirect (which is
+	// never followed here), keeps the public-address requirement.
+	$allowPrivate = in_array(cacti_http_origin($url), $options['private_network_origins'] ?? [], true);
+	$safeIps      = cacti_http_resolve_safe_ips($parts['host'], $allowPrivate);
 
 	if (empty($safeIps)) {
 		return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Target host resolves to a disallowed address'];
@@ -139,18 +148,57 @@ function cacti_http(string $method, string $url, array $options = []) : array {
 }
 
 /**
+ * Normalizes a URL to its origin: lowercase scheme and host, and an explicit
+ * port. cacti_http() compares a request's origin with this form of the
+ * origins a caller allows to use private addresses.
+ *
+ * @param string $url An absolute http(s) URL.
+ *
+ * @return string The origin, e.g. "https://idp.example.test:443", or '' when
+ *                $url has no http(s) scheme or no host.
+ */
+function cacti_http_origin(string $url) : string {
+	$parts  = parse_url($url);
+	$scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
+
+	if (empty($parts['host']) || !in_array($scheme, ['https', 'http'], true)) {
+		return '';
+	}
+
+	return $scheme . '://' . strtolower($parts['host']) . ':' . ($parts['port'] ?? ($scheme === 'https' ? 443 : 80));
+}
+
+/**
+ * Tells whether an address is in private (RFC 1918 or IPv6 unique local) or
+ * loopback space. Link-local space, which holds cloud metadata services, and
+ * other reserved space are not included, nor is fd00:ec2::/32, the unique
+ * local range of the AWS instance metadata service.
+ *
+ * @param string $ip An IPv4 or IPv6 address.
+ *
+ * @return bool True for a private or loopback address.
+ */
+function cacti_http_private_network_address(string $ip) : bool {
+	return IpUtils::checkIp($ip, ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8', '::1/128', 'fc00::/7'])
+		&& !IpUtils::checkIp($ip, ['fd00:ec2::/32']);
+}
+
+/**
  * Resolves a hostname (or validates an IP literal) once and returns its
  * addresses only when every one of them is public/routable - never
- * loopback/private/link-local/reserved space. Used both to decide whether
+ * loopback/private/link-local/reserved space unless $allowPrivate admits
+ * private and loopback space. Used both to decide whether
  * cacti_http() may proceed and, via CURLOPT_RESOLVE, to pin the connection
  * to these exact addresses so a second, independent DNS lookup at connect
  * time cannot substitute a different (unsafe) address (DNS rebinding).
  *
- * @param string $host The hostname or IP literal from the target URL.
+ * @param string $host         The hostname or IP literal from the target URL.
+ * @param bool   $allowPrivate Also accept private and loopback addresses (see
+ *                             cacti_http_private_network_address()).
  *
  * @return string[] The resolved addresses, or [] if none/any is unsafe.
  */
-function cacti_http_resolve_safe_ips(string $host) : array {
+function cacti_http_resolve_safe_ips(string $host, bool $allowPrivate = false) : array {
 	// parse_url() can hand back an IPv6 literal wrapped in [brackets]; strip
 	// them for validation/DNS purposes, they get re-added (where curl
 	// requires them) when building the CURLOPT_RESOLVE entry below.
@@ -180,6 +228,10 @@ function cacti_http_resolve_safe_ips(string $host) : array {
 		// side while curl still connects via the embedded IPv4 address -
 		// validate that embedded address instead when present.
 		$mapped = cacti_http_ipv4_mapped_address($ip);
+
+		if ($allowPrivate && cacti_http_private_network_address($mapped ?? $ip)) {
+			continue;
+		}
 
 		if (!filter_var($mapped ?? $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
 			return [];
@@ -216,8 +268,6 @@ function cacti_http_ipv4_mapped_address(string $ip) : ?string {
  * IPv4 addresses and hostnames are returned unchanged.
  *
  * @param string $host An IPv6/IPv4 address or hostname, optionally already bracketed.
- *
- * @return string
  */
 function cacti_http_bracket_ipv6(string $host) : string {
 	$bare = trim($host, '[]');
@@ -236,7 +286,7 @@ function cacti_http_bracket_ipv6(string $host) : string {
  *                the original string
  */
 function title_trim(string $text, int $max_length) : string {
-	if (strlen($text) > $max_length) {
+	if (mb_strlen($text) > $max_length) {
 		return mb_substr($text, 0, $max_length) . '...';
 	} else {
 		return $text;
@@ -250,10 +300,12 @@ function title_trim(string $text, int $max_length) : string {
  * @param string $filter The search term to filter for
  * @param string $href   The href if you wish to have an anchor returned
  * @param string $title  The title of the resulting anchor
+ * @param bool   $post   Send the link as a CSRF-checked POST instead of following it, for
+ *                       a link that changes stored data
  *
  * @return string the filtered string
  */
-function filter_value(mixed $value, string $filter, string $href = '', string $title = '') : string {
+function filter_value(mixed $value, string $filter, string $href = '', string $title = '', bool $post = false) : string {
 	if ($value == '') {
 		return '';
 	}
@@ -263,11 +315,14 @@ function filter_value(mixed $value, string $filter, string $href = '', string $t
 	 * and no accent survives the escape for a second pass to find. */
 	$value = htmle($value);
 
-	if ($filter != '') {
+	if ($filter !== '') {
 		$value = preg_replace('#(' . preg_quote($filter) . ')#i', "<span class='filteredValue'>\\1</span>", $value) ?? $value;
 	}
 
-	if ($href != '') {
+	if ($href != '' && $post) {
+		// include/layout.js posts the data-url of a cactiPostAction link with the CSRF token
+		$value = '<a class="linkEditMain cactiPostAction" href="#" data-url="' . htmle($href) . '" title="' . htmle($title) . '">' . $value . '</a>';
+	} elseif ($href != '') {
 		$value = '<a class="linkEditMain" href="' . htmle($href) . '" title="' . htmle($title) . '">' . $value . '</a>';
 	}
 
@@ -282,8 +337,6 @@ function filter_value(mixed $value, string $filter, string $href = '', string $t
  * @param string $config_name The name of the configuration setting as specified $settings array
  * @param mixed  $value       The values to be saved
  * @param mixed  $user        The user id, otherwise the session user
- *
- * @return void
  */
 function set_graph_config_option(string $config_name, mixed $value, mixed $user = null) : void {
 	set_user_setting($config_name, $value, $user);
@@ -329,7 +382,6 @@ function read_default_graph_config_option(string $config_name) : string {
  * @param string $config_name The name of the configuration setting as
  *                            specified $settings_user array in
  *                            'include/global_settings.php'
- * @param bool   $force
  *
  * @return string The default value of the configuration option
  */
@@ -341,14 +393,18 @@ function read_graph_config_option(string $config_name, bool $force = false) : st
  * Sets/updates aLL user settings
  *
  * @param mixed $user The user id, otherwise the session user
- *
- * @return void
  */
 function save_user_settings(mixed $user = null) : void {
 	global $settings_user;
 
+	require_once(CACTI_PATH_LIBRARY . '/user_setting_validation.php');
+
 	// Passed user id, or session id, or else 0
 	$user ??= $_SESSION[SESS_USER_ID] ?? 0;
+
+	if (cacti_user_is_guest_account($user, get_guest_account())) {
+		return;
+	}
 
 	foreach ($settings_user as $tab_fields) {
 		foreach ($tab_fields as $field_name => $field_array) {
@@ -377,11 +433,21 @@ function save_user_settings(mixed $user = null) : void {
 				} elseif ((isset($field_array['items'])) && (is_array($field_array['items']))) {
 					foreach ($field_array['items'] as $sub_field_name => $sub_field_array) {
 						if (isrv($sub_field_name)) {
-							set_user_setting($sub_field_name, gnrv($sub_field_name), $user);
+							$validated_sub = cacti_validate_user_setting_value($sub_field_name, gnrv($sub_field_name), $sub_field_array);
+
+							if ($validated_sub !== false) {
+								set_user_setting($sub_field_name, $validated_sub, $user);
+							}
 						}
 					}
 				} elseif (isrv($field_name)) {
-					set_user_setting($field_name, gnrv($field_name), $user);
+					$validated_val = cacti_validate_user_setting_value($field_name, gnrv($field_name), $field_array);
+
+					if ($validated_val !== false) {
+						set_user_setting($field_name, $validated_val, $user);
+					} elseif (isset($field_array['default'])) {
+						set_user_setting($field_name, $field_array['default'], $user);
+					}
 				}
 			}
 		}
@@ -394,8 +460,6 @@ function save_user_settings(mixed $user = null) : void {
  * @param string $config_name The name of the configuration setting as specified $settings array
  * @param mixed  $value       The values to be saved
  * @param mixed  $user        The user id, otherwise the session user
- *
- * @return void
  */
 function set_user_setting(string $config_name, mixed $value, mixed $user = null) : void {
 	global $settings_user;
@@ -429,8 +493,6 @@ function set_user_setting(string $config_name, mixed $value, mixed $user = null)
  *                            'include/global_settings.php'
  * @param mixed  $user_id     The id of the user to check the
  *                            configuration value for
- *
- * @return bool
  */
 function user_setting_exists(string $config_name, mixed $user_id) : bool {
 	static $exists_user_setting = [];
@@ -464,8 +526,6 @@ function user_setting_exists(string $config_name, mixed $user_id) : bool {
  *                            'include/global_settings.php'
  * @param mixed  $user        The id of the user to check the
  *                            configuration value for
- *
- * @return void
  */
 function clear_user_setting(string $config_name, mixed $user = null) : void {
 	// users must have cacti user auth turned on to use this, or the guest account must be active
@@ -515,6 +575,84 @@ function read_default_user_setting(string $config_name) : string {
 }
 
 /**
+ * Returns the value of a User Setting from the User Groups of a User.
+ *
+ * A User Group's User Settings apply only to a User who may not keep custom User
+ * Settings, that is when 'Allow this User to Keep Custom Graph Settings' is unchecked on
+ * the User and 'Allow Users of this Group to keep custom User Settings' is unchecked on
+ * every enabled User Group they belong to. Disabled User Groups are ignored. When more
+ * than one User Group sets the value, the User Group with the lowest id whose value is
+ * valid applies.
+ *
+ * @param string $config_name The name of the User Setting.
+ * @param int    $user_id     The User to resolve the value for.
+ *
+ * @return string|false The User Group value, or false when no User Group value applies.
+ */
+function read_user_group_setting(string $config_name, mixed $user_id) : string|false {
+	static $custom_settings = [];
+
+	$user_id = (int) $user_id;
+
+	if ($user_id <= 0 || !db_table_exists('settings_user_group')) {
+		return false;
+	}
+
+	$custom_settings[$user_id] ??= (bool) db_fetch_cell_prepared("SELECT COUNT(*)
+			FROM user_auth AS ua
+			LEFT JOIN user_auth_group_members AS uagm
+			ON uagm.user_id = ua.id
+			LEFT JOIN user_auth_group AS uag
+			ON uag.id = uagm.group_id
+			AND uag.enabled = 'on'
+			WHERE ua.id = ?
+			AND (ua.graph_settings = 'on' OR uag.graph_settings = 'on')",
+		[$user_id]);
+
+	if ($custom_settings[$user_id]) {
+		return false;
+	}
+
+	$values = db_fetch_assoc_prepared("SELECT sug.value
+		FROM settings_user_group AS sug
+		INNER JOIN user_auth_group AS uag
+		ON uag.id = sug.group_id
+		INNER JOIN user_auth_group_members AS uagm
+		ON uagm.group_id = uag.id
+		WHERE uagm.user_id = ?
+		AND uag.enabled = 'on'
+		AND sug.name = ?
+		ORDER BY uag.id",
+		[$user_id, $config_name]);
+
+	if (!cacti_sizeof($values)) {
+		return false;
+	}
+
+	require_once(CACTI_PATH_LIBRARY . '/user_setting_validation.php');
+
+	$field = cacti_user_setting_field($config_name);
+
+	// a group value must pass the checks a user's own value passes, so an invalid one gives way to the next group
+	foreach ($values as $value) {
+		if ($field !== null) {
+			$valid = cacti_validate_user_setting_value($config_name, $value['value'], $field);
+		} elseif ($config_name === 'user_language' && !isset($GLOBALS['settings_user'])) {
+			// the language is read before the settings are defined, so check it against the known locales instead
+			$valid = isset($GLOBALS['lang2locale'][$value['value']]) ? $value['value'] : false;
+		} else {
+			return false;
+		}
+
+		if ($valid !== false) {
+			return $valid;
+		}
+	}
+
+	return false;
+}
+
+/**
  * Finds the current value of a users configuration setting
  *
  * @param string $config_name The name of the configuration setting as
@@ -547,9 +685,11 @@ function read_user_setting(string $config_name, mixed $default = false, bool $fo
 	// but once we know we have one, assume we always
 	// will
 	if (!isset($user_config_array[$config_name])) {
-		$db_setting = false;
+		$db_setting = read_user_group_setting($config_name, $effective_uid);
 
-		if (db_table_exists('settings_user')) {
+		if ($db_setting !== false) {
+			$db_setting = ['value' => $db_setting];
+		} elseif (db_table_exists('settings_user')) {
 			$db_setting = db_fetch_row_prepared('SELECT value
 				FROM settings_user
 				WHERE name = ?
@@ -601,8 +741,6 @@ function is_remote_path_setting(string $config_name) : bool {
  * @param mixed  $value       The values to be saved
  * @param bool   $remote      Push the setting to the remote with
  *                            the exception of path variables
- *
- * @return void
  */
 function set_config_option(string $config_name, mixed $value, bool $remote = false) : void {
 	global $config;
@@ -670,6 +808,49 @@ function set_config_option(string $config_name, mixed $value, bool $remote = fal
 }
 
 /**
+ * set_config_option_if_exists - update a Cacti setting only when its row
+ *   already exists
+ *
+ * Use it for state that several processes share through the settings table,
+ * such as a run marker that a finished process must not recreate after
+ * another process removed it.  The existence check and the update are one
+ * statement, so no other process can delete the row in between.  Other
+ * processes read the value with read_config_option($config_name, true).
+ *
+ * The write goes to this server's database only.  Use set_config_option()
+ * with $remote for configuration that remote data collectors need.
+ *
+ * @param string $config_name The name of the setting
+ * @param mixed  $value       The value to store
+ *
+ * @return bool true when the setting exists and now holds the value, false
+ *              when it does not exist or the update failed
+ */
+function set_config_option_if_exists(string $config_name, mixed $value) : bool {
+	global $config;
+
+	if (db_execute_prepared('UPDATE settings SET value = ? WHERE name = ?', [$value, $config_name]) === false) {
+		return false;
+	}
+
+	// Cacti connects with FOUND_ROWS, so a row that already held the value counts.
+	if (db_affected_rows() < 1) {
+		return false;
+	}
+
+	// The next read loads the stored value instead of a stale cached one.
+	if (CACTI_WEB) {
+		if (isset($_SESSION[OPTIONS_WEB]) && is_array($_SESSION[OPTIONS_WEB])) {
+			unset($_SESSION[OPTIONS_WEB][$config_name]);
+		}
+	} elseif (isset($config[OPTIONS_CLI]) && is_array($config[OPTIONS_CLI])) {
+		unset($config[OPTIONS_CLI][$config_name]);
+	}
+
+	return true;
+}
+
+/**
  * Determines if a value exists for the current user/setting specified
  *
  * @param string $config_name The name of the configuration setting as
@@ -681,11 +862,11 @@ function set_config_option(string $config_name, mixed $value, bool $remote = fal
 function config_value_exists(string $config_name) : bool {
 	static $exists_config_value = [];
 
-	// We use isset instead of array_key_exists so that
-	// if we never had a value, we can see if we got on
-	// but once we know we have one, assume we always
-	// will
-	if (!isset($exists_config_value[$config_name])) {
+	// Only a value that was found is remembered: isset() is true for a
+	// cached false, which would hide a setting stored later in the same
+	// process (the installer stores the paths it is given, then reads them
+	// back). Once we know we have one, assume we always will
+	if (empty($exists_config_value[$config_name])) {
 		$value = db_fetch_cell_prepared('SELECT COUNT(*) FROM settings WHERE name = ?', [$config_name]);
 
 		$exists_config_value[$config_name] = ($value > 0);
@@ -725,8 +906,6 @@ function read_default_config_option(string $config_name) : mixed {
 
 /**
  * Cache the common configuration settings
- *
- * @return array
  */
 function cache_common_config_settings() : array {
 	global $config;
@@ -866,7 +1045,10 @@ function cache_common_config_settings() : array {
  * @param string $config_name The name of the configuration setting as
  *                            specified $settings array in
  *                            'include/global_settings.php'
- * @param bool   $force       Pull the data from the database if true ignoring session
+ * @param bool   $force       Pull the data from the database if true ignoring
+ *                            session.  Use it to see a value that another
+ *                            process may have changed since this one cached
+ *                            it; the value read replaces the cached one.
  *
  * @return mixed The current value of the configuration option
  */
@@ -929,9 +1111,7 @@ function read_config_option(string $config_name, bool $force = false) : mixed {
 		${$set_var}[$set_key][$config_name] = $value;
 	}
 
-	$value = ${$set_var}[$set_key][$config_name];
-
-	return $value;
+	return ${$set_var}[$set_key][$config_name];
 }
 
 /**
@@ -945,7 +1125,7 @@ function get_selected_theme() : string {
 
 	// shortcut if theme is set in session
 	if (isset($_SESSION['selected_theme']) && isset($_SESSION[SESS_USER_ID])) {
-		if (file_exists(CACTI_PATH_INCLUDE . '/themes/' . $_SESSION['selected_theme'] . '/main.css')) {
+		if (cacti_is_theme_name($_SESSION['selected_theme'])) {
 			return $_SESSION['selected_theme'];
 		}
 	}
@@ -960,12 +1140,16 @@ function get_selected_theme() : string {
 
 	// figure out user defined theme
 	if (isset($_SESSION[SESS_USER_ID])) {
-		// fetch user defined theme
-		$user_theme = db_fetch_cell_prepared("SELECT value
-			FROM settings_user
-			WHERE name='selected_theme'
-			AND user_id = ?",
-			[$_SESSION[SESS_USER_ID]], '', false);
+		// fetch user defined theme, or the User Group theme for a User who may not keep their own
+		$user_theme = read_user_group_setting('selected_theme', $_SESSION[SESS_USER_ID]);
+
+		if ($user_theme === false) {
+			$user_theme = db_fetch_cell_prepared("SELECT value
+				FROM settings_user
+				WHERE name='selected_theme'
+				AND user_id = ?",
+				[$_SESSION[SESS_USER_ID]], '', false);
+		}
 
 		// user has a theme
 		if (!empty($user_theme)) {
@@ -973,9 +1157,9 @@ function get_selected_theme() : string {
 		}
 	}
 
-	if (isset($_SESSION[SESS_USER_ID]) && !file_exists(CACTI_PATH_INCLUDE . '/themes/' . $theme . '/main.css')) {
+	if (isset($_SESSION[SESS_USER_ID]) && !cacti_is_theme_name($theme)) {
 		foreach ($themes as $t => $name) {
-			if (file_exists(CACTI_PATH_INCLUDE . '/themes/' . $t . '/main.css')) {
+			if (cacti_is_theme_name($t)) {
 				$theme = $t;
 
 				db_execute_prepared('UPDATE settings_user
@@ -993,15 +1177,14 @@ function get_selected_theme() : string {
 		$_SESSION['selected_theme'] = (string) $theme;
 	}
 
-	return (string) $theme;
+	// the name becomes part of file paths and page output, so never hand back one that failed the check
+	return cacti_is_theme_name($theme) ? (string) $theme : 'modern';
 }
 
 /**
  * Returns a validated theme name for graph rendering.
  *
  * @param string $requested Requested theme from input
- *
- * @return string
  */
 function cacti_validate_theme(string $requested) : string {
 	static $valid_themes = null;
@@ -1048,25 +1231,65 @@ function cacti_validate_theme(string $requested) : string {
 }
 
 /**
+ * cacti_is_theme_name - checks that a value names an installed theme
+ *
+ * The name becomes part of file paths and of page output, so it must be a
+ * plain directory name under include/themes that holds a main.css.
+ *
+ * @param mixed $theme - the value to check
+ *
+ * @return bool true when the value is the name of an installed theme
+ */
+function cacti_is_theme_name(mixed $theme) : bool {
+	if (!is_string($theme) || !preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/D', $theme)) {
+		return false;
+	}
+
+	return is_file(CACTI_PATH_INCLUDE . '/themes/' . $theme . '/main.css');
+}
+
+/**
+ * Apply a newtheme request to the theme cached in the session.
+ *
+ * include/global.php calls this once per web request. An installed theme
+ * name switches the theme for this session. Any other value, such as the
+ * newtheme=1 that auth_login_redirect() and Clear User Settings send, or a
+ * non-string value (newtheme[]), drops the cached name and resolves it again
+ * through get_selected_theme(), so the session receives the user's own theme,
+ * or the default theme, rather than an array or a path. A value that is not an
+ * installed theme name is never stored.
+ */
+function cacti_apply_newtheme_request() : void {
+	if (!isrv('newtheme')) {
+		return;
+	}
+
+	$newtheme = gnrv('newtheme');
+
+	if (cacti_is_theme_name($newtheme)) {
+		$_SESSION['selected_theme'] = $newtheme;
+	} else {
+		kill_session_var('selected_theme');
+
+		get_selected_theme();
+	}
+}
+
+/**
  * Returns true if a theme is valid
- *
- * @param mixed $theme
- * @param int   $set_user
- *
- * @return bool
  */
 function is_valid_theme(mixed &$theme, int $set_user = 0) : bool {
 	global $themes;
 
 	$valid = true;
 
-	if ($theme == null || !file_exists(CACTI_PATH_INCLUDE . '/themes/' . $theme . '/main.css')) {
+	if (!cacti_is_theme_name($theme)) {
 		$valid      = false;
 		$user_table = db_table_exists('settings_user');
 
 		$theme = read_config_option('selected_theme', true);
 
-		if (file_exists(CACTI_PATH_INCLUDE . '/themes/' . $theme . '/main.css')) {
+		if (cacti_is_theme_name($theme)) {
 			$valid = true;
 
 			if ($user_table && $set_user && isset($_SESSION[SESS_USER_ID])) {
@@ -1078,7 +1301,7 @@ function is_valid_theme(mixed &$theme, int $set_user = 0) : bool {
 			}
 		} else {
 			foreach ($themes as $t => $name) {
-				if (file_exists(CACTI_PATH_INCLUDE . '/themes/' . $t . '/main.css')) {
+				if (cacti_is_theme_name($t)) {
 					$theme = $t;
 					$valid = true;
 
@@ -1118,14 +1341,19 @@ function form_input_validate(mixed $field_value, string $field_name, string $reg
 	// write current values to the "field_values" array so we can retain them
 	$_SESSION[SESS_FIELD_VALUES][$field_name] = $field_value;
 
-	if ($allow_nulls == true && $field_value == '') {
+	if ($allow_nulls === true && $field_value == '') {
 		return $field_value;
 	}
 
 	$report_message = null;
 
-	if ($allow_nulls == false && $field_value == '') {
+	if ($allow_nulls === false && $field_value == '') {
 		$report_message = __("Form Validation Failed: Variable '%s' does not allow nulls and variable is null", $field_name);
+	} elseif ($regexp_match != '' && is_array($field_value)) {
+		// The form shows the retained value again, so do not keep the array for it
+		$_SESSION[SESS_FIELD_VALUES][$field_name] = '';
+
+		$report_message = __("Form Validation Failed: Variable '%s' with Value '%s' Failed REGEX '%s'", $field_name, 'array', $regexp_match);
 	} elseif ($regexp_match != '' && !preg_match('/' . $regexp_match . '/', $field_value)) {
 		$report_message = __("Form Validation Failed: Variable '%s' with Value '%s' Failed REGEX '%s'", $field_name, $field_value, $regexp_match);
 	}
@@ -1143,7 +1371,7 @@ function form_input_validate(mixed $field_value, string $field_name, string $reg
 		}
 
 		$_SESSION[SESS_ERROR_FIELDS][$field_name] = $custom_message ?? $message_id;
-		raise_message($message_id, $custom_message ?? _('One or more fields failed validation'), MESSAGE_LEVEL_ERROR);
+		raise_message($message_id, $custom_message ?? __('One or more fields failed validation'), MESSAGE_LEVEL_ERROR);
 	}
 
 	return $field_value;
@@ -1151,9 +1379,6 @@ function form_input_validate(mixed $field_value, string $field_name, string $reg
 
 /**
  * check_changed - determines if a request variable has changed between page loads
- *
- * @param mixed  $request
- * @param string $session
  *
  * @return int true if the value changed between loads
  */
@@ -1185,10 +1410,6 @@ function is_error_message() : bool {
 
 /**
  * Get the level for the current message
- *
- * @param array $current_message
- *
- * @return int
  */
 function get_message_level(array $current_message) : int {
 	$current_level = MESSAGE_LEVEL_NONE;
@@ -1213,10 +1434,6 @@ function get_message_level(array $current_message) : int {
 
 /**
  * Get the title for the current message
- *
- * @param array $current_message
- *
- * @return mixed
  */
 function get_message_title(array $current_message) : mixed {
 	$current_title = null;
@@ -1258,7 +1475,7 @@ function get_format_message_instance(mixed $current_message) : string {
 		$level    = MESSAGE_LEVEL_INFO;
 	}
 
-	$message = match ($level) {
+	return match ($level) {
 		MESSAGE_LEVEL_NONE  => '<span>' . $fmessage . '</span>',
 		MESSAGE_LEVEL_INFO  => '<span class="deviceUp">' . $fmessage . '</span>',
 		MESSAGE_LEVEL_WARN  => '<span class="deviceWarning">' . $fmessage . '</span>',
@@ -1266,8 +1483,6 @@ function get_format_message_instance(mixed $current_message) : string {
 		MESSAGE_LEVEL_CSRF  => '<span class="deviceDown">' . $fmessage . '</span>',
 		default             => '<span class="deviceUnknown">' . $fmessage . '</span>',
 	};
-
-	return $message;
 }
 
 /**
@@ -1317,8 +1532,6 @@ function get_message_max_type(mixed $output_messages = null) : int {
  * @param string $message       Plain text of the message to be displayed
  * @param int    $message_level Level of the message to be displayed
  * @param mixed  $message_title Title of the message to be displayed
- *
- * @return bool
  */
 function raise_message(mixed $message_id, string $message = '', int $message_level = MESSAGE_LEVEL_NONE, mixed $message_title = null) : bool {
 	if (!empty($message)) {
@@ -1356,8 +1569,6 @@ function raise_message_has_markup(string $message) : bool {
  * @param string $message       HTML of the message to be displayed
  * @param int    $message_level Level of the message to be displayed
  * @param mixed  $message_title Title of the message to be displayed
- *
- * @return bool
  */
 function raise_message_html(mixed $message_id, string $message = '', int $message_level = MESSAGE_LEVEL_NONE, mixed $message_title = null) : bool {
 	global $messages, $no_http_headers;
@@ -1422,9 +1633,7 @@ function raise_message_html(mixed $message_id, string $message = '', int $messag
 		cacti_session_start();
 	}
 
-	if (!isset($_SESSION[SESS_MESSAGES])) {
-		$_SESSION[SESS_MESSAGES] = [];
-	}
+	$_SESSION[SESS_MESSAGES] ??= [];
 
 	$final_message = ['message' => $message, 'level' => $message_level, 'title' => $message_title];
 
@@ -1450,8 +1659,6 @@ function raise_message_html(mixed $message_id, string $message = '', int $messag
  * @param string $header  Header section for the message
  * @param string $message The actual error message to display
  * @param int    $level   The level to be displayed at
- *
- * @return void
  */
 function raise_message_javascript(string $title, string $header, string $message, int $level = MESSAGE_LEVEL_MIXED) : void {
 	?>
@@ -1510,7 +1717,7 @@ function display_output_messages() : mixed {
 			if (!is_array($current_message)) {
 				$current_message = [
 					'level'   => MESSAGE_LEVEL_ERROR,
-					'message' => $_SESSION[SESS_MESSAGES],
+					'message' => $current_message,
 					'title'   => null,
 				];
 			}
@@ -1545,8 +1752,6 @@ function display_output_messages() : mixed {
  * This function raises a custom error message using the provided message.
  *
  * @param string $message The error message to be displayed.
- *
- * @return void
  */
 function display_custom_error_message(string $message) : void {
 	raise_message('custom_error', $message);
@@ -1583,10 +1788,6 @@ function clear_messages() : bool {
 
 /**
  * kill_session_var - kills a session variable using unset()
- *
- * @param string $var_name
- *
- * @return void
  */
 function kill_session_var(string $var_name) : void {
 	// register_global = on: reset local settings cache so the user sees the new settings
@@ -1596,8 +1797,6 @@ function kill_session_var(string $var_name) : void {
 
 /**
  * force_session_data - forces session data into the session if the session was closed for some reason
- *
- * @return bool
  */
 function force_session_data() : bool {
 	// This function should always exist, if not its an invalid install
@@ -1652,8 +1851,6 @@ function array_rekey(mixed $array, string $key, mixed $key_value) : array {
 
 /**
  * cacti_log_file - returns the log filename
- *
- * @return string
  */
 function cacti_log_file() : string {
 	$logfile = read_config_option('path_cactilog');
@@ -1671,8 +1868,6 @@ function cacti_log_file() : string {
  * Note that the results of this function are cached
  * internally so do not refresh if called again after
  * updating the value.
- *
- * @return mixed
  */
 function get_selective_log_level() : mixed {
 	static $force_level = null;
@@ -1736,14 +1931,25 @@ function get_selective_log_level() : mixed {
  * @param bool   $output  Whether to output the log line to the browser using print() or not
  * @param string $environ Tells from where the script was called from
  * @param mixed  $level   Only log if above the specified log level
- *
- * @return bool
  */
 function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPHP', mixed $level = '') : bool {
 	global $database_log;
 
-	static $start = null;
-	static $depth = null;
+	static $start     = null;
+	static $depth     = null;
+	/** @var bool $rendering */
+	static $rendering = false;
+
+	// A PSR message object may itself try to log during __toString().
+	if ($rendering) {
+		return false;
+	}
+
+	// Checked before the recursion depth changes, so a value that cannot be read as
+	// text does not make the next call look like a loop
+	if (!is_array($string) && !($string instanceof \Cacti\Logging\LogEvent) && ($string == '' || trim($string) == '')) {
+		return false;
+	}
 
 	if ($start == null) {
 		$start = microtime(true);
@@ -1761,18 +1967,33 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 		exit;
 	}
 
-	if (!isset($database_log)) {
-		$database_log = false;
-	}
-
-	if (is_array($string)) {
-		$string = json_encode($string);
-	} elseif ($string == '' || trim($string) == '') {
-		return false;
-	}
+	$database_log ??= false;
 
 	$last_log     = $database_log;
 	$database_log = false;
+
+	try {
+		return cacti_log_write($string, $output, $environ, $level, $start, $rendering);
+	} finally {
+		// Also after an exception, or the next call would be read as a loop
+		$database_log = $last_log;
+		$depth--;
+	}
+}
+
+/**
+ * Writes a message for cacti_log(), which guards against recursion
+ *
+ * @param mixed  $string    The message, not empty
+ * @param bool   $output    Whether to print the message as well
+ * @param string $environ   The name shown before the message
+ * @param mixed  $level     The level the message is logged at
+ * @param float  $start     The time of the first logged message
+ * @param bool   $rendering Set while a PSR message object is read as text
+ *
+ * @return bool true if the message was handled
+ */
+function cacti_log_write(mixed $string, bool $output, string $environ, mixed $level, float $start, bool &$rendering) : bool {
 	$force_level  = get_selective_log_level();
 	$oprefix      = '';
 	$omessage     = '';
@@ -1789,20 +2010,27 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 			if ($logVerbosity == POLLER_VERBOSITY_DEVDBG) {
 				if ($level != POLLER_VERBOSITY_DEVDBG) {
 					if ($level > POLLER_VERBOSITY_LOW) {
-						$database_log = $last_log;
-
-						$depth--;
-
 						return true;
 					}
 				}
 			} elseif ($level > $logVerbosity) {
-				$database_log = $last_log;
-
-				$depth--;
-
 				return true;
 			}
+		}
+	}
+
+	$original = $string;
+
+	if (is_array($string)) {
+		$string = json_encode($string) ?: '';
+	} elseif ($string instanceof \Cacti\Logging\LogEvent) {
+		$rendering = true;
+
+		try {
+			$original = $string->resolved();
+			$string   = $original->legacyText();
+		} finally {
+			$rendering = false;
 		}
 	}
 
@@ -1822,14 +2050,14 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 	$logfile        = cacti_log_file();
 
 	// format the message
-	if ($environ == 'POLLER') {
-		$prefix = "$date - " . ($environ != '' ? "$environ: " : '') . 'Poller[' . POLLER_ID . '] PID[' . getmypid() . '] ';
+	if ($environ === 'POLLER') {
+		$prefix = "$date - " . ($environ !== '' ? "$environ: " : '') . 'Poller[' . POLLER_ID . '] PID[' . getmypid() . '] ';
 
 		if ($output) {
 			$oprefix = sprintf('Total[%3.4f] ', microtime(true) - $start);
 		}
 	} else {
-		$prefix  = "$date - " . ($environ != '' ? $environ . ' ' : '');
+		$prefix  = "$date - " . ($environ !== '' ? $environ . ' ' : '');
 
 		if ($output) {
 			$oprefix = $prefix;
@@ -1851,6 +2079,16 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 			$message = $prefix . $message;
 			@fwrite($fp, $message);
 			fclose($fp);
+		}
+
+		$directory = $GLOBALS['config']['log_json_dir'] ?? '';
+
+		if (is_string($directory) && $directory !== '' && class_exists(\Cacti\Logging\Dispatcher::class)) {
+			\Cacti\Logging\Dispatcher::dispatch(
+				static fn () => new \Cacti\Logging\JsonFile($directory, $logfile),
+				$original,
+				$environ
+			);
 		}
 	}
 
@@ -1877,11 +2115,11 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 			}
 
 			if ($log_type == 'err' && read_config_option('log_perror')) {
-				syslog(LOG_CRIT, ($environ != '' ? $environ . ': ' : '') . $string);
+				syslog(LOG_CRIT, ($environ !== '' ? $environ . ': ' : '') . clean_up_lines($string));
 			} elseif ($log_type == 'warn' && read_config_option('log_pwarn')) {
-				syslog(LOG_WARNING, ($environ != '' ? $environ . ': ' : '') . $string);
+				syslog(LOG_WARNING, ($environ !== '' ? $environ . ': ' : '') . clean_up_lines($string));
 			} elseif (($log_type == 'stat' || $log_type == 'note') && read_config_option('log_pstats')) {
-				syslog(LOG_INFO, ($environ != '' ? $environ . ': ' : '') . $string);
+				syslog(LOG_INFO, ($environ !== '' ? $environ . ': ' : '') . clean_up_lines($string));
 			}
 
 			closelog();
@@ -1889,11 +2127,9 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 	}
 
 	// print output to standard out if required
-	if ($output == true && isset($_SERVER['argv'][0])) {
+	if ($output === true && PHP_SAPI === 'cli') {
 		print $omessage;
 	}
-
-	$database_log = $last_log;
 
 	$proceed = false;
 
@@ -1938,8 +2174,6 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 		error_log($message . '-----------------' . $s);
 	}
 
-	$depth--;
-
 	return true;
 }
 
@@ -1957,8 +2191,6 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
  * @param mixed  $matches      Match or does not match the filter
  * @param mixed  $expand_text  Expand text to perform replacements
  * @param int    $reverse      1 => Normal tail, 2 => Reverse tail
- *
- * @return array
  */
 function tail_file(string $file_name, int $line_cnt, mixed $message_type = -1, mixed $filter = '', mixed &$page_nr = 1, mixed &$total_rows = 0, mixed $matches = true, mixed $expand_text = false, int $reverse = 1) : array {
 	if (!file_exists($file_name)) {
@@ -2074,10 +2306,7 @@ function tail_file(string $file_name, int $line_cnt, mixed $message_type = -1, m
 /**
  * determine_display_log_entry - function to determine if we display the line
  *
- * @param int    $message_type
- * @param string $line
- * @param string $filter       Search pattern or literal text
- * @param bool   $matches
+ * @param string $filter Search pattern or literal text
  *
  * @return mixed Should the entry be displayed
  */
@@ -2182,7 +2411,7 @@ function determine_display_log_entry(int $message_type, string $line, string $fi
 			break;
 		default: // all other lines
 			if ($thold_enabled) {
-				if ($message_type == 99) {
+				if ($message_type === 99) {
 					$display = (str_contains($line, 'THOLD: Threshold'));
 				}
 			} else {
@@ -2225,6 +2454,50 @@ function clog_search_matches(string $filter, string $line, bool $include): bool 
 }
 
 /**
+ * host_stream_availability - combines a Device's own availability result with
+ * its Stream data, as its Stream Availability asks.  With And, a Device whose
+ * own check passes is down while its Stream data is silent; with Or, a Device
+ * whose own check fails is up while its Stream data arrives.  A Stream state
+ * that is not known yet changes nothing, and Stream Devices, whose status
+ * comes from their Stream data alone, are left as they are.  Only the
+ * recorded status changes: cmd.php and spine still collect from a Device
+ * whose own check passes and skip one whose own check fails, so an And Device
+ * whose Stream data stopped keeps its SNMP and script data sources.
+ *
+ * The Stream plugin refreshes stream_state_time with the state every polling
+ * cycle.  A state older than $max_age, as when the plugin is disabled or its
+ * poller stops, is not known either, so it cannot keep a Device down or up.
+ *
+ * @param int   $status  HOST_UP or HOST_DOWN, from the Device's own check
+ * @param array $host    The Device, with availability_method,
+ *                       stream_availability, stream_state and stream_state_time
+ * @param int   $now     The current time
+ * @param int   $max_age How old, in seconds, a Stream state may be
+ *
+ * @return array The status; the error to record when the Stream data made the
+ *               Device down, otherwise ''; and whether the Stream data made it up
+ */
+function host_stream_availability(int $status, array $host, int $now, int $max_age) : array {
+	$mode  = isset($host['stream_availability']) ? (int) $host['stream_availability'] : STREAM_AVAIL_NONE;
+	$state = isset($host['stream_state']) ? (int) $host['stream_state'] : STREAM_STATE_UNKNOWN;
+	$time  = isset($host['stream_state_time']) ? (int) $host['stream_state_time'] : 0;
+
+	if (!isset($host['availability_method']) || $host['availability_method'] == AVAIL_STREAM || $time <= 0 || $now - $time > $max_age) {
+		return [$status, '', false];
+	}
+
+	if ($mode == STREAM_AVAIL_AND && $status == HOST_UP && $state == STREAM_STATE_SILENT) {
+		return [HOST_DOWN, __('No Stream data has arrived within the Stream timeout'), false];
+	}
+
+	if ($mode == STREAM_AVAIL_OR && $status == HOST_DOWN && $state == STREAM_STATE_RECEIVING) {
+		return [HOST_UP, '', true];
+	}
+
+	return [$status, '', false];
+}
+
+/**
  * update_host_status - updates the host table with information about its status.
  * It will also output to the appropriate log file when an event occurs.
  *
@@ -2234,18 +2507,26 @@ function clog_search_matches(string $filter, string $line, bool $include): bool 
  * @param int      $ping_availability    The availability of the ping
  * @param bool     $print_data_to_stdout Whether to print the data to the standard output
  *
- * @return void
+ * @return int HOST_UP or HOST_DOWN, the Device's own result combined with its Stream data
  */
-function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $ping_availability, bool $print_data_to_stdout) : void {
+function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $ping_availability, bool $print_data_to_stdout) : int {
 	$issue_log_message   = false;
 	$ping_failure_count  = read_config_option('ping_failure_count');
 	$ping_recovery_count = read_config_option('ping_recovery_count');
 
-	$host = db_fetch_row_prepared('SELECT * FROM host WHERE id = ?', [$host_id]);
+	// find() runs the same prepared query, but returns null rather than an
+	// empty row when the device no longer exists, so a device deleted during
+	// the poll is skipped instead of being updated from an empty row.
+	$host = \Cacti\Repository\DeviceRepository::instance()->find($host_id);
 
 	if (!is_array($host)) {
-		return;
+		return $status;
 	}
+
+	// a Stream state the Stream plugin has not refreshed for two polling cycles is not known
+	$poller_interval = (int) read_config_option('poller_interval');
+
+	[$status, $stream_error, $stream_up] = host_stream_availability($status, $host, time(), 2 * ($poller_interval > 0 ? $poller_interval : 300));
 
 	// initialize fail and recovery dates correctly
 	if ($host['status_fail_date'] == '') {
@@ -2288,6 +2569,10 @@ function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $pin
 			}
 		} else {
 			$host['status_last_error'] = $ping->ping_response;
+		}
+
+		if ($stream_error != '') {
+			$host['status_last_error'] = $stream_error;
 		}
 
 		// determine if to send an alert and update remainder of statistics
@@ -2358,7 +2643,8 @@ function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $pin
 		}
 
 		// update times as required
-		if (is_numeric($ping_time)) {
+		// an Up the Stream data made has no response time of its own
+		if (is_numeric($ping_time) && !$stream_up) {
 			$host['cur_time'] = $ping_time;
 
 			// maximum time
@@ -2379,7 +2665,10 @@ function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $pin
 			 * current sample instead. */
 			$successful_polls = $host['total_polls'] - $host['failed_polls'];
 
-			if ($successful_polls > 0) {
+			// an Or Device's Stream-only Ups count as polls without a response time, so its first measured one seeds the average
+			if (isset($host['stream_availability']) && $host['stream_availability'] == STREAM_AVAIL_OR && $host['avg_time'] == 0) {
+				$host['avg_time'] = $ping_time;
+			} elseif ($successful_polls > 0) {
 				$host['avg_time'] = (($successful_polls - 1)
 					* $host['avg_time'] + $ping_time) / $successful_polls;
 			} else {
@@ -2481,6 +2770,8 @@ function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $pin
 			$host['id']
 		]
 	);
+
+	return $status;
 }
 
 /**
@@ -2488,8 +2779,6 @@ function update_host_status(int $status, int $host_id, Net_Ping &$ping, int $pin
  * ignoring space and tab, and case insensitive.
  *
  * @param string $result The string to test
- *
- * @return bool
  */
 function is_hexadecimal(string $result) : bool {
 	$hexstr = str_replace([' ', '-'], ':', trim($result));
@@ -2497,11 +2786,11 @@ function is_hexadecimal(string $result) : bool {
 	$parts = explode(':', $hexstr);
 
 	foreach ($parts as $part) {
-		if (strlen($part) != 2) {
+		if (strlen($part) !== 2) {
 			return false;
 		}
 
-		if (ctype_xdigit($part) == false) {
+		if (ctype_xdigit($part) === false) {
 			return false;
 		}
 	}
@@ -2554,10 +2843,6 @@ function is_mac_address(string $result) : mixed {
  *
  * WARNING: The passed parameter may be altered by
  * this function
- *
- * @param string $result
- *
- * @return bool
  */
 function is_hex_string(string &$result) : bool {
 	if ($result == '') {
@@ -2587,11 +2872,11 @@ function is_hex_string(string &$result) : bool {
 	}
 
 	foreach ($parts as $part) {
-		if (strlen($part) != 2) {
+		if (strlen($part) !== 2) {
 			return false;
 		}
 
-		if (ctype_xdigit($part) == false) {
+		if (ctype_xdigit($part) === false) {
 			return false;
 		}
 	}
@@ -2674,7 +2959,7 @@ function prepare_validate_result(string &$result) : mixed {
  */
 function strip_alpha(mixed $string) : mixed {
 	// strip all non numeric data
-	$string = trim(preg_replace('/[^0-9,.+-]/', '', $string));
+	$string = trim((string) preg_replace('/[^0-9,.+-]/', '', $string ?? ''));
 
 	// check the easy cases first
 	// it has no delimiters, and no space, therefore, must be numeric
@@ -2713,8 +2998,6 @@ function is_valid_pathname($path) {
  * @param string $message The message to output to the log
  * @param mixed  $data    The data to be carried with the message
  * @param int    $level   The level of verbosity to use
- *
- * @return void
  */
 function dsv_log(string $message, mixed $data = null, int $level = POLLER_VERBOSITY_LOW) : void {
 	if (read_config_option('data_source_trace') == 'on') {
@@ -2729,11 +3012,8 @@ function dsv_log(string $message, mixed $data = null, int $level = POLLER_VERBOS
  * function is used by automation to prevent the creation of graphs
  * that will never generate data.
  *
- * @param int    $graph_template_id The Graph Template to test
- * @param int    $host_id           The Host to test
- * @param int    $snmp_query_id
- * @param string $snmp_index
- * @param array  $values
+ * @param int $graph_template_id The Graph Template to test
+ * @param int $host_id           The Host to test
  *
  * @return bool true or false
  */
@@ -2780,7 +3060,6 @@ function test_data_sources(int $graph_template_id, int $host_id, int $snmp_query
  * @param int    $host_id          The Host to test
  * @param int    $snmp_query_id    The data query id
  * @param string $snmp_index       The data query index
- * @param array  $suggested_vals
  *
  * @return bool - true or false
  */
@@ -2864,6 +3143,10 @@ function test_data_source(int $data_template_id, int $host_id, int $snmp_query_i
 			$script_path = get_full_test_script_path($data_template_id, $host_id);
 
 			dsv_log('script_path', $script_path);
+
+			if ($script_path === false) {
+				return false;
+			}
 
 			$num_output_fields_sql = 'SELECT ' . SQL_NO_CACHE . ' id
 				FROM data_input_fields
@@ -3009,7 +3292,8 @@ function test_data_source(int $data_template_id, int $host_id, int $snmp_query_i
 					$host['snmp_priv_protocol'], $host['snmp_context'], $host['snmp_engine_id'], $host['snmp_port'],
 					$host['snmp_timeout'], $host['ping_retries'], $host['max_oids']);
 
-				$output = cacti_snmp_session_get($session, $host['snmp_oid']);
+				// a session refused at setup fails the test, as a failed get does
+				$output = ($session === false ? false : cacti_snmp_session_get($session, $host['snmp_oid']));
 
 				dsv_log('SNMP output', $output);
 
@@ -3097,7 +3381,8 @@ function test_data_source(int $data_template_id, int $host_id, int $snmp_query_i
 							$host['snmp_priv_protocol'], $host['snmp_context'], $host['snmp_engine_id'], $host['snmp_port'],
 							$host['snmp_timeout'], $host['ping_retries'], $host['max_oids']);
 
-						$output = cacti_snmp_session_get($session, $oid);
+						// a session refused at setup fails the test, as a failed get does
+						$output = ($session === false ? false : cacti_snmp_session_get($session, $oid));
 
 						if (!is_numeric($output)) {
 							if (prepare_validate_result($output) === false) {
@@ -3193,10 +3478,23 @@ function test_data_source(int $data_template_id, int $host_id, int $snmp_query_i
 								$prepend = $script_queries['arg_prepend'];
 							}
 
-							$script_path = cacti_escapeshellcmd((string) read_config_option('path_php_binary')) . ' -q ' . get_script_query_path(trim($prepend . ' ' . $script_queries['arg_get'] . ' ' . $identifier . ' "' . $snmp_index . '"'), $script_queries['script_path'], $host_id);
+							$query_path = get_script_query_path(trim($prepend . ' ' . $script_queries['arg_get'] . ' ' . $identifier . ' "' . $snmp_index . '"'), $script_queries['script_path'], $host_id);
+
+							/* A rejected path comes back as '', and "php -q " with no
+							 * script would block the web request reading stdin. */
+							if ($query_path === '') {
+								return false;
+							}
+
+							$script_path = cacti_escapeshellcmd((string) read_config_option('path_php_binary')) . ' -q ' . $query_path;
 						} else {
 							$action      = POLLER_ACTION_SCRIPT;
 							$script_path = get_script_query_path(trim(($script_queries['arg_prepend'] ?? '') . ' ' . $script_queries['arg_get'] . ' ' . $identifier . ' "' . $snmp_index . '"'), $script_queries['script_path'], $host_id);
+
+							// Running an empty command throws a ValueError on PHP 8.
+							if ($script_path === '') {
+								return false;
+							}
 						}
 					}
 
@@ -3206,7 +3504,8 @@ function test_data_source(int $data_template_id, int $host_id, int $snmp_query_i
 						if (!is_numeric($output)) {
 							$output_str = (string) $output;
 
-							if ($output === null || prepare_validate_result($output_str) === false) {
+							// as for scripts above, a U output means the graph would never have data
+							if ($output === null || trim($output_str) == 'U' || prepare_validate_result($output_str) === false) {
 								return false;
 							}
 						}
@@ -3315,6 +3614,20 @@ function substitute_script_path(string $template, array $escaped_values) : strin
 						$out = substr($out, 0, -1);
 					}
 
+					// A $ glued directly before those quotes (e.g. $<arg> resolving
+					// to a self-quoted 'x;id') would form $'...'/$"..." ANSI-C/locale
+					// quoting, re-reading the span the scanner cannot model. An even
+					// (zero counts) backslash run leaves the $ literal; refuse it.
+					// This must run after the shed above: for $\<arg> the shed removes
+					// the backslash and leaves the $ directly before the value.
+					if (substr($out, -1) === '$') {
+						$b = substr($out, 0, -1);
+
+						if ((strlen($b) - strlen(rtrim($b, '\\'))) % 2 === 0) {
+							return '';
+						}
+					}
+
 					$out .= $value;
 				} elseif ($stack[$top]['quoteEmpty'] && ($i + $tokenLen) < $len && $template[$i + $tokenLen] === $quote) {
 					// template wrapped the token exactly ("<arg>"): drop the pair
@@ -3389,7 +3702,7 @@ function substitute_script_path(string $template, array $escaped_values) : strin
 		if ($quote === '' && $stack[$top]['kind'] !== 'top' &&
 			($ch === '(' || $ch === '#' || $ch === '<' || $ch === '>' ||
 				preg_match('/\Gcase(?=\s|$)/', $template, $unused, 0, $i) &&
-				($i === 0 || strpos(" \t\r\n;|&(", $template[$i - 1]) !== false))) {
+				($i === 0 || str_contains(" \t\r\n;|&(", $template[$i - 1])))) {
 			return '';
 		}
 
@@ -3397,6 +3710,10 @@ function substitute_script_path(string $template, array $escaped_values) : strin
 		// shell context whose quoting is independent of this frame, so push a
 		// fresh frame and judge any token inside against that context
 		if ($ch === '$' && $i + 1 < $len && $template[$i + 1] === '(') {
+			// the substitution is content of this frame's open quote, so a token
+			// right after its close must not be treated as an exact wrap
+			$stack[$top]['quoteEmpty'] = false;
+
 			$out .= '$(';
 			$i      += 2;
 			$stack[] = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'cmdsub'];
@@ -3418,7 +3735,8 @@ function substitute_script_path(string $template, array $escaped_values) : strin
 			if ($stack[$top]['kind'] === 'backtick' && $quote === '') {
 				array_pop($stack);
 			} else {
-				$stack[] = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'backtick'];
+				$stack[$top]['quoteEmpty'] = false;
+				$stack[]                   = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'backtick'];
 			}
 
 			$out .= '`';
@@ -3429,6 +3747,20 @@ function substitute_script_path(string $template, array $escaped_values) : strin
 
 		if ($quote === '') {
 			if ($ch === '"' || $ch === "'") {
+				// an unescaped $ glued directly before a quote turns the quoted
+				// span into ANSI-C ($'...') or locale ($"...") quoting, which this
+				// scanner does not model - $'\x3b' would decode to a live ';'. The
+				// run of backslashes before the $ is even (zero counts), so the $
+				// is literal shell text, not an escaped \$. Refuse, matching the
+				// function's stance on constructs it cannot faithfully track.
+				if (substr($out, -1) === '$') {
+					$b = substr($out, 0, -1);
+
+					if ((strlen($b) - strlen(rtrim($b, '\\'))) % 2 === 0) {
+						return '';
+					}
+				}
+
 				$stack[$top]['quote']      = $ch;
 				$stack[$top]['quoteEmpty'] = true;
 				$out .= $ch;
@@ -3568,6 +3900,12 @@ function get_full_test_script_path(int $data_template_id, int $host_id) : mixed 
 	 * into an already-quoted region (GHSA-fq9x-x3vf-3vf2) */
 	$full_path = substitute_script_path($full_path, $escaped_values);
 
+	if ($full_path === '') {
+		cacti_log(sprintf('WARNING: Data Input[%d] for Data Template[%d] and Device[%d] produced an empty command, its input string is empty or uses shell syntax that cannot be substituted safely', $data_source['data_input_id'], $data_template_id, $host_id), false);
+
+		return false;
+	}
+
 	/**
 	 * sometimes a certain input value will not have anything entered... null out these fields
 	 * in the input string so we don't mess up the script
@@ -3648,6 +3986,12 @@ function get_full_script_path(int $local_data_id) : mixed {
 	 * into an already-quoted region (GHSA-fq9x-x3vf-3vf2) */
 	$full_path = substitute_script_path($full_path, $escaped_values);
 
+	if ($full_path === '') {
+		cacti_log(sprintf('WARNING: Data Input[%d] for Data Source[%d] produced an empty command, its input string is empty or uses shell syntax that cannot be substituted safely', $data_source['data_input_id'], $local_data_id), false);
+
+		return false;
+	}
+
 	/* sometimes a certain input value will not have anything entered... null out these fields
 	in the input string so we don't mess up the script */
 	if (preg_match_all('/<[A-Za-z0-9_]+>/', $full_path, $matches)) {
@@ -3691,9 +4035,8 @@ function get_data_source_item_name(int $data_template_rrd_id) : mixed {
 	if (empty($data_source['data_source_name'])) {
 		// limit input to 19 characters
 		$data_source_name = clean_up_name($data_source['name']);
-		$data_source_name = substr(cacti_strtolower($data_source_name), 0, (19 - strlen('' . $data_template_rrd_id))) . $data_template_rrd_id;
 
-		return $data_source_name;
+		return substr(cacti_strtolower($data_source_name), 0, (19 - strlen('' . $data_template_rrd_id))) . $data_template_rrd_id;
 	} else {
 		return $data_source['data_source_name'];
 	}
@@ -3747,8 +4090,8 @@ function get_data_source_path(int $local_data_id, bool $expand_paths) : string {
 		return '';
 	}
 
-	if (isset($data_source_path_cache[$local_data_id])) {
-		return $data_source_path_cache[$local_data_id];
+	if (isset($data_source_path_cache[$expand_paths][$local_data_id])) {
+		return $data_source_path_cache[$expand_paths][$local_data_id];
 	}
 
 	$data_source = db_fetch_row_prepared('SELECT name, data_source_path
@@ -3767,27 +4110,110 @@ function get_data_source_path(int $local_data_id, bool $expand_paths) : string {
 		}
 
 		// whether to show the "actual" path or the <path_rra> variable name (for edit boxes)
-		if ($expand_paths == true) {
+		if ($expand_paths === true) {
 			$data_source_path = str_replace('<path_rra>/', CACTI_PATH_RRA . '/', $data_source_path);
 
 			/* data_source_path is stored without path validation, so a custom
 			 * value can hold a traversal or an absolute path and steer the RRD
 			 * write outside the RRA directory (into the web root, for example).
 			 * Contain it here, where every consumer resolves the path, and fall
-			 * back to the generated location when it escapes. */
-			if (!data_source_path_within_rra($data_source_path) || !data_source_path_is_clean($data_source_path)) {
+			 * back to the generated location when it escapes.  Folders listed in
+			 * Additional RRDfile Folders are allowed, and a path into one that
+			 * cannot be reached now is kept, because the replacement is saved. */
+			if ((!data_source_path_is_allowed($data_source_path) && !data_source_path_in_unavailable_folder($data_source_path)) || !data_source_path_is_clean($data_source_path)) {
 				cacti_log(sprintf('SECURITY: Data source %d has a data_source_path that escapes the RRA directory or contains whitespace or quotes (%s).  Using the generated path instead.', $local_data_id, $data_source['data_source_path']), false, 'POLLER');
 
 				$data_source_path = str_replace('<path_rra>/', CACTI_PATH_RRA . '/', generate_data_source_path($local_data_id));
 			}
 		}
 
-		$data_source_path_cache[$local_data_id] = $data_source_path;
+		$data_source_path_cache[$expand_paths][$local_data_id] = $data_source_path;
 
 		return $data_source_path;
 	}
 
 	return '';
+}
+
+/**
+ * data_source_path_rra_names - the names that a stored path can have below the RRA directory
+ *
+ * A stored path can be relative, start with a placeholder or be absolute, and can
+ * hold repeated slashes, "." or ".." parts, backslashes and surrounding blanks. All
+ * spellings of one file give the same name. The file does not have to exist.
+ *
+ * @param string $path The stored data source path
+ * @param string $root The RRA directory
+ * @param string $base The Cacti installation directory
+ *
+ * @return array<int,string> The names relative to the RRA directory. A path outside of it has none.
+ */
+function data_source_path_rra_names(string $path, string $root, string $base) : array {
+	if (str_contains($path, "\0")) {
+		return [];
+	}
+
+	$path     = str_replace(['<path_rra>', '<path_cacti>'], [$root, $base], trim($path));
+	$resolved = realpath($root);
+	$names    = [];
+
+	// Core joins a path with one or more slashes, so an empty or "." part does not change the file
+	$clean = static function (string $value) : string {
+		$parts = [];
+
+		foreach (explode('/', $value) as $part) {
+			if ($part === '..') {
+				array_pop($parts);
+			} elseif ($part !== '' && $part !== '.') {
+				$parts[] = $part;
+			}
+		}
+
+		return (str_starts_with($value, '/') ? '/' : '') . implode('/', $parts);
+	};
+
+	$roots = [$clean(str_replace(DIRECTORY_SEPARATOR, '/', $root))];
+
+	if ($resolved !== false) {
+		$roots[] = $clean(str_replace(DIRECTORY_SEPARATOR, '/', $resolved));
+	}
+
+	$is_full  = static fn (string $value) : bool => preg_match('~^(?:/|[a-z]:)~i', $value) === 1;
+	$relative = static function (string $value) use ($roots, $is_full) : string {
+		foreach ($roots as $directory) {
+			if (strncasecmp($value, $directory . '/', strlen($directory) + 1) === 0) {
+				return substr($value, strlen($directory) + 1);
+			}
+		}
+
+		return $is_full($value) ? '' : $value;
+	};
+
+	// A backslash separates directories on Windows and can be part of a name elsewhere
+	foreach (array_unique([$path, str_replace('\\', '/', $path)]) as $value) {
+		$value   = $clean($value);
+		$names[] = $relative($value);
+
+		if ($resolved === false || $value === '') {
+			continue;
+		}
+
+		// The path can also reach the file through a link
+		$full      = $is_full($value) ? $value : $roots[0] . '/' . $value;
+		$slash     = (int) strrpos($full, '/');
+		$directory = realpath(substr($full, 0, $slash) . '/');
+
+		if ($directory !== false) {
+			$file = $directory . substr($full, $slash);
+
+			if (is_link($file)) {
+				$file = (string) realpath($file);
+			}
+			$names[] = $relative($clean(str_replace(DIRECTORY_SEPARATOR, '/', $file)));
+		}
+	}
+
+	return array_values(array_unique(array_filter($names, static fn (string $name) : bool => $name !== '')));
 }
 
 /**
@@ -3806,7 +4232,7 @@ function get_data_source_path(int $local_data_id, bool $expand_paths) : string {
  * @return bool True when the path resolves inside the RRA directory
  */
 function data_source_path_within_rra(string $path) : bool {
-	if ($path === '' || strpos($path, "\0") !== false) {
+	if ($path === '' || str_contains($path, "\0")) {
 		return false;
 	}
 
@@ -3874,6 +4300,205 @@ function data_source_path_within_rra(string $path) : bool {
 	$resolved = realpath($deepest_existing);
 
 	return $resolved !== false && cacti_path_is_within($resolved, $base_real);
+}
+
+/**
+ * The folders an administrator listed in the Additional RRDfile Folders setting, one on each line.
+ * A folder that is not absolute, and the root of a file system, are left out.
+ *
+ * @param string|null $setting The folders; defaults to the setting
+ *
+ * @return list<string> The folders as entered, without a trailing slash
+ */
+function rrd_listed_folders(?string $setting = null) : array {
+	$setting ??= (string) read_config_option('rrd_additional_paths');
+
+	$folders = [];
+
+	foreach (preg_split('/\R/', $setting) ?: [] as $folder) {
+		$folder = rtrim(trim($folder), '/\\');
+
+		if (preg_match('#^([A-Za-z]:[\\\\/]|/)[^\\\\/]#', $folder) === 1) {
+			$folders[] = $folder;
+		}
+	}
+
+	return $folders;
+}
+
+/**
+ * The listed folders that can be reached now, with links followed.
+ *
+ * @param string|null $setting The folders; defaults to the setting
+ *
+ * @return list<string> The resolved folders
+ */
+function rrd_additional_folders(?string $setting = null) : array {
+	$folders = [];
+
+	foreach (rrd_listed_folders($setting) as $folder) {
+		$real = realpath($folder);
+
+		if ($real !== false && is_dir($real) && dirname($real) !== $real) {
+			$folders[] = $real;
+		}
+	}
+
+	return $folders;
+}
+
+/**
+ * Tell whether a path is absolute and has no parent reference or NUL byte.
+ *
+ * @param string $path The expanded RRDfile path
+ *
+ * @return bool True when the path can be compared with a folder
+ */
+function data_source_path_is_plain(string $path) : bool {
+	return !str_contains($path, "\0") && preg_match('#^([A-Za-z]:[\\\\/]|/)#', $path) === 1 && preg_match('#(^|[\\\\/])\.\.([\\\\/]|$)#', $path) !== 1;
+}
+
+/**
+ * Tell whether a file is in one of the additional RRDfile folders.  Links are followed first.  The
+ * file and its folder may be missing, but the listed folder must exist.  With an RRDtool proxy the
+ * folders are on its server, so only the names are compared.
+ *
+ * @param string $path The expanded RRDfile path
+ *
+ * @return bool True when the path resolves inside an additional folder
+ */
+function data_source_path_in_additional_folder(string $path) : bool {
+	if (!data_source_path_is_plain($path)) {
+		return false;
+	}
+
+	if (read_config_option('storage_location') > 0) {
+		foreach (rrd_listed_folders() as $folder) {
+			if (str_starts_with($path, $folder . '/')) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	$folders = rrd_additional_folders();
+
+	if ($folders === []) {
+		return false;
+	}
+
+	$existing = $path;
+
+	while (!file_exists($existing)) {
+		// a link without a target could lead anywhere once the target is created
+		if (is_link($existing) || dirname($existing) === $existing) {
+			return false;
+		}
+
+		$existing = dirname($existing);
+	}
+
+	$real = (string) realpath($existing);
+
+	foreach ($folders as $folder) {
+		if (cacti_path_is_within($real, $folder)) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * List the names a path has when the links in it are followed one at a time, the path itself first.
+ * Unlike realpath() this works when the target is missing.
+ *
+ * @param string $path An absolute path
+ *
+ * @return list<string> The names
+ */
+function data_source_path_link_names(string $path) : array {
+	$names = [];
+
+	// a path goes through one or two links in practice; the limit ends a link that points into itself
+	while (data_source_path_is_plain($path) && !in_array($path, $names, true) && cacti_sizeof($names) < 10) {
+		$names[] = $path;
+		$link    = $path;
+
+		while (!is_link($link)) {
+			if (dirname($link) === $link) {
+				return $names;
+			}
+
+			$link = dirname($link);
+		}
+
+		$target = (string) readlink($link);
+
+		if (preg_match('#^([A-Za-z]:[\\\\/]|/)#', $target) !== 1) {
+			$target = realpath(dirname($link)) . '/' . $target;
+		}
+
+		// take out each "." and "name/.." pair, because the folders may be missing
+		$target = (string) preg_replace('#/\.(?=/|$)#', '', $target);
+
+		do {
+			$target = (string) preg_replace('#/(?!\.\./)[^/]+/\.\.(?=/|$)#', '', $target, 1, $pairs);
+		} while ($pairs > 0);
+
+		$path   = rtrim($target, '/') . substr($path, strlen($link));
+	}
+
+	return $names;
+}
+
+/**
+ * Tell whether a file belongs to a listed folder that cannot be reached now, such as a disk that is
+ * not mounted or a folder this user may not enter.  The file may not be written, but its path and
+ * its samples must be kept.
+ *
+ * @param string $path The expanded RRDfile path
+ *
+ * @return bool True when the path, or a link it goes through, leads into such a folder
+ */
+function data_source_path_in_unavailable_folder(string $path) : bool {
+	if (read_config_option('storage_location') > 0) {
+		return false;
+	}
+
+	foreach (rrd_listed_folders() as $listed) {
+		if (realpath($listed) !== false) {
+			continue;
+		}
+
+		foreach (data_source_path_link_names($listed) as $folder) {
+			// a name that does resolve is not the folder that is away
+			if (realpath($folder) !== false) {
+				continue;
+			}
+
+			foreach (data_source_path_link_names($path) as $name) {
+				if (str_starts_with($name, $folder . '/')) {
+					return true;
+				}
+			}
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Tell whether an expanded RRDfile path may be used: it is in the RRA folder, or in a folder an
+ * administrator listed.
+ *
+ * @param string $path The expanded RRDfile path
+ *
+ * @return bool True when the path may be used
+ */
+function data_source_path_is_allowed(string $path) : bool {
+	return data_source_path_within_rra($path) || data_source_path_in_additional_folder($path);
 }
 
 /**
@@ -3998,10 +4623,14 @@ function get_data_source_title(int $local_data_id) : string {
 	$title = 'Missing Datasource ' . $local_data_id;
 
 	if (cacti_sizeof($data)) {
+		// The LEFT JOIN finds no data_template_data row for some data sources, leaving the name NULL;
+		// a data source without a name keeps the Missing Datasource title
+		$data['name'] = (string) $data['name'];
+
 		if (str_contains($data['name'], '|') && $data['host_id'] > 0) {
 			$data['name'] = substitute_data_input_data($data['name'], [], $local_data_id);
 			$title        = expand_title($data['host_id'], $data['snmp_query_id'], $data['snmp_index'], $data['name']);
-		} else {
+		} elseif ($data['name'] !== '') {
 			$title = $data['name'];
 		}
 
@@ -4021,10 +4650,6 @@ function get_data_source_title(int $local_data_id) : string {
  * Returns a cached array of titles.  Note that this
  * includes all titles found durng previous calls to
  * this function in addition to those passed
- *
- * @param array $local_data_ids
- *
- * @return array
  */
 function get_data_source_titles(array $local_data_ids) : array {
 	static $title_cache = null;
@@ -4253,9 +4878,9 @@ function generate_data_source_path($local_data_id) {
 
 	// put it all together using the local_data_id at the end
 	if ($extended_paths == 'on') {
-		$maxdirs = read_config_option('extended_paths_hashes');
+		$maxdirs = intval(read_config_option('extended_paths_hashes'));
 
-		if (empty($maxdirs) || $maxdirs < 0 || !is_numeric($maxdirs)) {
+		if ($maxdirs <= 0) {
 			$maxdirs = 100;
 		}
 
@@ -4329,8 +4954,10 @@ function generate_graph_best_cf(mixed $local_data_id, mixed $requested_cf) : str
 		}
 
 		if (!isset($best_cf[$local_data_id][$requested_cf])) {
-			$best_cf[$local_data_id][$requested_cf] = 1;
-			$chosen_cf                              = 1;
+			// The RRD does not hold the requested CF, take the first one it does hold
+			$chosen_cf = cacti_sizeof($avail_cf_functions) ? reset($avail_cf_functions) : 1;
+
+			$best_cf[$local_data_id][$requested_cf] = $chosen_cf;
 		} else {
 			$chosen_cf = $requested_cf;
 		}
@@ -4344,8 +4971,6 @@ function generate_graph_best_cf(mixed $local_data_id, mixed $requested_cf) : str
 
 /**
  * get_rrd_cfs - reads the RRDfile and gets the RRAs stored in it.
- *
- * @param int $local_data_id
  *
  * @return array array of the CF functions
  */
@@ -4449,8 +5074,6 @@ function generate_graph_def_name(int $graph_item_id) : string {
  *
  * @param string $string        The input string that contains the field variables in a certain order
  * @param int    $data_input_id The ID of the data input method
- *
- * @return void
  */
 function generate_data_input_field_sequences(string $string, int $data_input_id) : void {
 	global $registered_cacti_names;
@@ -4459,7 +5082,7 @@ function generate_data_input_field_sequences(string $string, int $data_input_id)
 		$j = 0;
 
 		for ($i = 0; ($i < cacti_count($matches[1])); $i++) {
-			if (in_array($matches[1][$i], $registered_cacti_names, true) == false) {
+			if (in_array($matches[1][$i], $registered_cacti_names, true) === false) {
 				$j++;
 
 				db_execute_prepared("UPDATE data_input_fields
@@ -4484,8 +5107,6 @@ function generate_data_input_field_sequences(string $string, int $data_input_id)
  * @param int    $target_id              The ID of the (parent) graph item of the target group
  * @param string $direction              ('next' or 'previous') whether the graph group is to be swapped with
  *                                       group above or below the current group
- *
- * @return void
  */
 function move_graph_group(int $graph_template_item_id, array $graph_group_array, int $target_id, string $direction) : void {
 	$graph_item = db_fetch_row_prepared('SELECT local_graph_id, graph_template_id
@@ -4508,9 +5129,9 @@ function move_graph_group(int $graph_template_item_id, array $graph_group_array,
 
 	// if this "parent" item has no children, then treat it like a regular gprint
 	if (cacti_sizeof($target_graph_group_array) == 0) {
-		if ($direction == 'next') {
+		if ($direction === 'next') {
 			move_item_down('graph_templates_item', $graph_template_item_id, $sql_where);
-		} elseif ($direction == 'previous') {
+		} elseif ($direction === 'previous') {
 			move_item_up('graph_templates_item', $graph_template_item_id, $sql_where);
 		}
 
@@ -4531,10 +5152,10 @@ function move_graph_group(int $graph_template_item_id, array $graph_group_array,
 		foreach ($graph_items as $item) {
 			// check to see if we are at the "target" spot in the loop; if we are, update the sequences and move on
 			if ($target_id == $item['id']) {
-				if ($direction == 'next') {
+				if ($direction === 'next') {
 					$group_array1 = $target_graph_group_array;
 					$group_array2 = $graph_group_array;
-				} elseif ($direction == 'previous') {
+				} elseif ($direction === 'previous') {
 					$group_array1 = $graph_group_array;
 					$group_array2 = $target_graph_group_array;
 				}
@@ -4695,15 +5316,15 @@ function get_graph_parent(int $graph_template_item_id, string $direction) : int 
 	$sql_operator = '';
 	$sql_order    = '';
 
-	if ($direction == 'next') {
+	if ($direction === 'next') {
 		$sql_operator = '>';
 		$sql_order    = 'ASC';
-	} elseif ($direction == 'previous') {
+	} elseif ($direction === 'previous') {
 		$sql_operator = '<';
 		$sql_order    = 'DESC';
 	}
 
-	if ($sql_operator != '') {
+	if ($sql_operator !== '') {
 		$next_parent_id = db_fetch_cell("SELECT id
 			FROM graph_templates_item
 			WHERE sequence $sql_operator " . $graph_item['sequence'] . "
@@ -4764,10 +5385,10 @@ function get_item(string $tblname, string $field, int $startid, string|array $lm
 	$new_item_id  = 0;
 	$params       = [];
 
-	if ($direction == 'next') {
+	if ($direction === 'next') {
 		$sql_operator = '>';
 		$sql_order    = 'ASC';
-	} elseif ($direction == 'previous') {
+	} elseif ($direction === 'previous') {
 		$sql_operator = '<';
 		$sql_order    = 'DESC';
 	}
@@ -4777,7 +5398,7 @@ function get_item(string $tblname, string $field, int $startid, string|array $lm
 		WHERE id = ?",
 		[$startid]);
 
-	if ($sql_operator != '') {
+	if ($sql_operator !== '') {
 		$where_clause = '';
 
 		if (is_array($lmt_query)) {
@@ -4834,8 +5455,40 @@ function get_sequence(mixed $id, string $field, string $table_name, string|array
 			WHERE id = ?",
 			[$id]);
 
-		return is_array($data) ? $data[$field] : 0;
+		return is_array($data) ? ($data[$field] ?? 0) : 0;
 	}
+}
+
+/**
+ * _move_item_swap_sequence - swaps the sequence values of two rows
+ *
+ * Internal helper shared by move_item_down() and move_item_up().  When both ids
+ * are the same row, the row keeps its sequence.
+ *
+ * @param string $table_name The table name that contains both ids
+ * @param int    $current_id The id of the item being moved
+ * @param int    $other_id   The id of the item it trades places with
+ */
+function _move_item_swap_sequence(string $table_name, int $current_id, int $other_id) : void {
+	$sequence = db_fetch_cell_prepared("SELECT sequence
+		FROM $table_name
+		WHERE id = ?",
+		[$current_id]);
+
+	$sequence_other = db_fetch_cell_prepared("SELECT sequence
+		FROM $table_name
+		WHERE id = ?",
+		[$other_id]);
+
+	db_execute_prepared("UPDATE $table_name
+		SET sequence = ?
+		WHERE id = ?",
+		[$sequence_other, $current_id]);
+
+	db_execute_prepared("UPDATE $table_name
+		SET sequence = ?
+		WHERE id = ?",
+		[$sequence, $other_id]);
 }
 
 /**
@@ -4844,31 +5497,11 @@ function get_sequence(mixed $id, string $field, string $table_name, string|array
  * @param string $table_name  The table name that contains the target id
  * @param int    $current_id  The current id
  * @param string $group_query An SQL "where" clause to limit the query
- *
- * @return void
  */
 function move_item_down(string $table_name, int $current_id, string|array $group_query = '') : void {
 	$next_item = get_item($table_name, 'sequence', $current_id, $group_query, 'next');
 
-	$sequence = db_fetch_cell_prepared("SELECT sequence
-		FROM $table_name
-		WHERE id = ?",
-		[$current_id]);
-
-	$sequence_next = db_fetch_cell_prepared("SELECT sequence
-		FROM $table_name
-		WHERE id = ?",
-		[$next_item]);
-
-	db_execute_prepared("UPDATE $table_name
-		SET sequence = ?
-		WHERE id = ?",
-		[$sequence_next, $current_id]);
-
-	db_execute_prepared("UPDATE $table_name
-		SET sequence = ?
-		WHERE id = ?",
-		[$sequence, $next_item]);
+	_move_item_swap_sequence($table_name, $current_id, $next_item);
 }
 
 /**
@@ -4877,31 +5510,82 @@ function move_item_down(string $table_name, int $current_id, string|array $group
  * @param string $table_name  The table name that contains the target id
  * @param int    $current_id  The current id
  * @param string $group_query An SQL "where" clause to limit the query
- *
- * @return void
  */
 function move_item_up(string $table_name, int $current_id, string|array $group_query = '') : void {
 	$last_item = get_item($table_name, 'sequence', $current_id, $group_query, 'previous');
 
-	$sequence = db_fetch_cell_prepared("SELECT sequence
-		FROM $table_name
-		WHERE id = ?",
-		[$current_id]);
+	_move_item_swap_sequence($table_name, $current_id, $last_item);
+}
 
-	$sequence_last = db_fetch_cell_prepared("SELECT sequence
-		FROM $table_name
-		WHERE id = ?",
-		[$last_item]);
+/**
+ * Read one answer from an RRDtool process that takes its commands from a pipe.
+ *
+ * Each answer ends with a status line: 'OK u:...', or a bare 'OK' from an RRDtool
+ * built without getrusage(), or 'ERROR:'.  Output such as 'ds[LOOKUPS].index' also
+ * contains 'OK', so only a complete line may end the read.  Stopping early leaves
+ * the rest of the answer for the next command to read.
+ *
+ * @param resource $pipe        The non-blocking output pipe of RRDtool.  It is closed when
+ *                              RRDtool does not answer, because a late answer would be
+ *                              read by the next command.
+ * @param int      $timeout     The number of seconds to wait for more output.
+ * @param string   $consequence The sentence that is added to the log message on a timeout.
+ * @param string   $environ     The log environment of the caller.
+ *
+ * @return null|string The answer, or null when RRDtool did not answer in time.
+ */
+function cacti_rrdtool_read_answer(mixed $pipe, int $timeout, string $consequence, string $environ) : ?string {
+	$stdout   = '';
+	$line     = '';
+	$deadline = microtime(true) + $timeout;
 
-	db_execute_prepared("UPDATE $table_name
-		SET sequence = ?
-		WHERE id = ?",
-		[$sequence_last, $current_id]);
+	while (!feof($pipe)) {
+		$wait = $deadline - microtime(true);
 
-	db_execute_prepared("UPDATE $table_name
-		SET sequence = ?
-		WHERE id = ?",
-		[$sequence, $last_item]);
+		if ($wait <= 0) {
+			cacti_log(sprintf('ERROR: RRDtool did not respond within %d seconds, stopping it.  %s', $timeout, $consequence), false, $environ);
+
+			fclose($pipe);
+
+			return null;
+		}
+
+		// the pipe is non-blocking, so sleep until RRDtool writes
+		$read   = [$pipe];
+		$write  = null;
+		$except = null;
+		$ready  = stream_select($read, $write, $except, (int) $wait, (int) (fmod($wait, 1) * 1000000));
+
+		if ($ready === false) {
+			break;
+		}
+
+		if ($ready === 0) {
+			continue;
+		}
+
+		$chunk = fgets($pipe, 4096);
+
+		if ($chunk === false || $chunk === '') {
+			continue;
+		}
+
+		$deadline = microtime(true) + $timeout;
+		$stdout .= $chunk;
+		$line .= $chunk;
+
+		if (!str_ends_with($line, "\n")) {
+			continue;
+		}
+
+		if (rtrim($line, "\r\n") === 'OK' || str_starts_with($line, 'OK u:') || str_starts_with($line, 'ERROR:')) {
+			break;
+		}
+
+		$line = '';
+	}
+
+	return $stdout;
 }
 
 /**
@@ -4944,10 +5628,6 @@ function get_web_browser() : string {
 
 /**
  * draw_login_status - provides a consistent login status page for all pages that use it
- *
- * @param bool $using_guest_account
- *
- * @return void
  */
 function draw_login_status(bool $using_guest_account = false) : void {
 	$guest_account = get_guest_account();
@@ -4961,10 +5641,17 @@ function draw_login_status(bool $using_guest_account = false) : void {
 		print "<li class='menuHr'><hr class='menu'></li>";
 		print "<li id='userCommunity'><a href='https://forums.cacti.net' target='_blank' rel='noopener'>" . __('User Community') . '</a></li>';
 		print "<li id='userDocumentation'><a href='https://github.com/Cacti/documentation/blob/develop/README.md' target='_blank' rel='noopener'>" . __('Documentation') . '</a></li>';
+
+		// Web Basic identities without an account are signed in as the guest account
+		if ($auth_method == AUTH_METHOD_BASIC && auth_basic_logout_url() != '') {
+			print "<li class='menuHr'><hr class='menu'></li>";
+			print "<li><a href='" . htmle(CACTI_PATH_URL . 'logout.php?action=logout&' . CactiCsrfGuard::INPUT_NAME . '=' . rawurlencode(csrf_guard()->token())) . "'>" . __('Logout') . '</a></li>';
+		}
+
 		print '</ul>';
 
 		api_plugin_hook('nav_login_after');
-	} elseif (isset($_SESSION[SESS_USER_ID]) && $using_guest_account == false) {
+	} elseif (isset($_SESSION[SESS_USER_ID]) && $using_guest_account === false) {
 		$user = db_fetch_row_prepared('SELECT username, password_change, realm
 			FROM user_auth
 			WHERE id = ?',
@@ -4991,7 +5678,14 @@ function draw_login_status(bool $using_guest_account = false) : void {
 			print "<li class='menuHr'><hr class='menu'></li>";
 		}
 
-		print($auth_method != AUTH_METHOD_BASIC ? "<li><a href='" . htmle(CACTI_PATH_URL . 'logout.php') . "'>" . __('Logout') . '</a></li>' : '');
+		if ($auth_method == AUTH_METHOD_BASIC) {
+			// Web Basic Single Logout also ends the identity provider session, so the link carries a request token
+			$logout_url = (auth_basic_logout_url() != '' ? CACTI_PATH_URL . 'logout.php?action=logout&' . CactiCsrfGuard::INPUT_NAME . '=' . rawurlencode(csrf_guard()->token()) : '');
+		} else {
+			$logout_url = CACTI_PATH_URL . 'logout.php';
+		}
+
+		print($logout_url != '' ? "<li><a href='" . htmle($logout_url) . "'>" . __('Logout') . '</a></li>' : '');
 		print '</ul>';
 
 		api_plugin_hook('nav_login_after');
@@ -5240,7 +5934,7 @@ function draw_navigation_text(string $type = 'url') : string {
 
 	// $_SESSION['sess_nav_level_cache'] = $nav_level_cache;
 
-	if ($type == 'url') {
+	if ($type === 'url') {
 		return $current_nav;
 	} else {
 		return $title;
@@ -5312,7 +6006,7 @@ function get_associated_rras(int $local_graph_id, string $sql_where = '') : mixe
 function get_nearest_timespan(int $timespan) : int {
 	global $timespans;
 
-	$last = end($timespans);
+	$last = array_key_first($timespans);
 
 	foreach ($timespans as $index => $name) {
 		if ($timespan > $index) {
@@ -5387,6 +6081,40 @@ function get_current_script_name(): string {
 }
 
 /**
+ * _get_hash_from_table - returns the stored hash of a row, or a new hash when
+ * the row has no usable one
+ *
+ * Internal helper shared by the get_hash_*() functions.  $table is always a
+ * table name chosen by the caller's code, never request input.
+ *
+ * @param null|string $table       The table holding the hash column, or null
+ *                                 for an unknown sub type, which returns a new
+ *                                 hash without a query
+ * @param int         $id          The id of the row to read
+ * @param bool        $loose_match true to accept any value that contains 32
+ *                                 hex digits, the historical rule of the graph
+ *                                 template, data template and data input
+ *                                 lookups; false to require exactly 32
+ *
+ * @return string A 128-bit, hexadecimal hash
+ */
+function _get_hash_from_table(?string $table, int $id, bool $loose_match = false) : string {
+	if ($table === null) {
+		return generate_hash();
+	}
+
+	$hash = (string) db_fetch_cell_prepared("SELECT hash FROM $table WHERE id = ?", [$id]);
+
+	if ($loose_match) {
+		$valid = preg_match('/[a-fA-F0-9]{32}/', $hash) === 1;
+	} else {
+		$valid = strlen($hash) === 32 && ctype_xdigit($hash);
+	}
+
+	return $valid ? $hash : generate_hash();
+}
+
+/**
  * get_hash_graph_template - returns the current unique hash for a graph template
  *
  * @param int    $graph_template_id The ID of the graph template to return a hash for
@@ -5395,28 +6123,13 @@ function get_current_script_name(): string {
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_graph_template(int $graph_template_id, string $sub_type = 'graph_template') : string {
-	switch ($sub_type) {
-		case 'graph_template':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM graph_templates WHERE id = ?', [$graph_template_id]);
+	$tables = [
+		'graph_template'       => 'graph_templates',
+		'graph_template_item'  => 'graph_templates_item',
+		'graph_template_input' => 'graph_template_input',
+	];
 
-			break;
-		case 'graph_template_item':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM graph_templates_item WHERE id = ?', [$graph_template_id]);
-
-			break;
-		case 'graph_template_input':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM graph_template_input WHERE id = ?', [$graph_template_id]);
-
-			break;
-		default:
-			return generate_hash();
-	}
-
-	if (preg_match('/[a-fA-F0-9]{32}/', $hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table($tables[$sub_type] ?? null, $graph_template_id, true);
 }
 
 /**
@@ -5428,24 +6141,12 @@ function get_hash_graph_template(int $graph_template_id, string $sub_type = 'gra
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_data_template(int $data_template_id, string $sub_type = 'data_template') : string {
-	switch ($sub_type) {
-		case 'data_template':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM data_template WHERE id = ?', [$data_template_id]);
+	$tables = [
+		'data_template'      => 'data_template',
+		'data_template_item' => 'data_template_rrd',
+	];
 
-			break;
-		case 'data_template_item':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM data_template_rrd WHERE id = ?', [$data_template_id]);
-
-			break;
-		default:
-			return generate_hash();
-	}
-
-	if (preg_match('/[a-fA-F0-9]{32}/', $hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table($tables[$sub_type] ?? null, $data_template_id, true);
 }
 
 /**
@@ -5457,24 +6158,12 @@ function get_hash_data_template(int $data_template_id, string $sub_type = 'data_
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_data_input(int $data_input_id, string $sub_type = 'data_input_method') : string {
-	switch ($sub_type) {
-		case 'data_input_method':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM data_input WHERE id = ?', [$data_input_id]);
+	$tables = [
+		'data_input_method' => 'data_input',
+		'data_input_field'  => 'data_input_fields',
+	];
 
-			break;
-		case 'data_input_field':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM data_input_fields WHERE id = ?', [$data_input_id]);
-
-			break;
-		default:
-			return generate_hash();
-	}
-
-	if (preg_match('/[a-fA-F0-9]{32}/', $hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table($tables[$sub_type] ?? null, $data_input_id, true);
 }
 
 /**
@@ -5486,24 +6175,12 @@ function get_hash_data_input(int $data_input_id, string $sub_type = 'data_input_
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_cdef(int $cdef_id, string $sub_type = 'cdef') : string {
-	switch ($sub_type) {
-		case 'cdef':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM cdef WHERE id = ?', [$cdef_id]);
+	$tables = [
+		'cdef'      => 'cdef',
+		'cdef_item' => 'cdef_items',
+	];
 
-			break;
-		case 'cdef_item':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM cdef_items WHERE id = ?', [$cdef_id]);
-
-			break;
-		default:
-			return generate_hash();
-	}
-
-	if (strlen($hash) == 32 && ctype_xdigit($hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table($tables[$sub_type] ?? null, $cdef_id, false);
 }
 
 /**
@@ -5514,13 +6191,7 @@ function get_hash_cdef(int $cdef_id, string $sub_type = 'cdef') : string {
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_gprint(int $gprint_id) : string {
-	$hash = (string) db_fetch_cell_prepared('SELECT hash FROM graph_templates_gprint WHERE id = ?', [$gprint_id]);
-
-	if (strlen($hash) == 32 && ctype_xdigit($hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table('graph_templates_gprint', $gprint_id);
 }
 
 /**
@@ -5532,16 +6203,7 @@ function get_hash_gprint(int $gprint_id) : string {
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_automation(int $unique_id, string $table) : string {
-	$hash = (string) db_fetch_cell_prepared("SELECT hash
-		FROM $table
-		WHERE id = ?",
-		[$unique_id]);
-
-	if (strlen($hash) == 32 && ctype_xdigit($hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table($table, $unique_id);
 }
 
 /**
@@ -5553,24 +6215,12 @@ function get_hash_automation(int $unique_id, string $table) : string {
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_vdef(int $vdef_id, string $sub_type = 'vdef') : string {
-	switch ($sub_type) {
-		case 'vdef':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM vdef WHERE id = ?', [$vdef_id]);
+	$tables = [
+		'vdef'      => 'vdef',
+		'vdef_item' => 'vdef_items',
+	];
 
-			break;
-		case 'vdef_item':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM vdef_items WHERE id = ?', [$vdef_id]);
-
-			break;
-		default:
-			return generate_hash();
-	}
-
-	if (strlen($hash) == 32 && ctype_xdigit($hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table($tables[$sub_type] ?? null, $vdef_id, false);
 }
 
 /**
@@ -5581,13 +6231,7 @@ function get_hash_vdef(int $vdef_id, string $sub_type = 'vdef') : string {
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_data_source_profile(int $data_source_profile_id) : string {
-	$hash = (string) db_fetch_cell_prepared('SELECT hash FROM data_source_profiles WHERE id = ?', [$data_source_profile_id]);
-
-	if (strlen($hash) == 32 && ctype_xdigit($hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table('data_source_profiles', $data_source_profile_id);
 }
 
 /**
@@ -5598,13 +6242,7 @@ function get_hash_data_source_profile(int $data_source_profile_id) : string {
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_host_template(int $host_template_id) : string {
-	$hash = (string) db_fetch_cell_prepared('SELECT hash FROM host_template WHERE id = ?', [$host_template_id]);
-
-	if (strlen($hash) == 32 && ctype_xdigit($hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table('host_template', $host_template_id);
 }
 
 /**
@@ -5616,32 +6254,14 @@ function get_hash_host_template(int $host_template_id) : string {
  * @return string A 128-bit, hexadecimal hash
  */
 function get_hash_data_query(int $data_query_id, string $sub_type = 'data_query') : string {
-	switch ($sub_type) {
-		case 'data_query':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM snmp_query WHERE id = ?', [$data_query_id]);
+	$tables = [
+		'data_query'                => 'snmp_query',
+		'data_query_graph'          => 'snmp_query_graph',
+		'data_query_sv_data_source' => 'snmp_query_graph_rrd_sv',
+		'data_query_sv_graph'       => 'snmp_query_graph_sv',
+	];
 
-			break;
-		case 'data_query_graph':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM snmp_query_graph WHERE id = ?', [$data_query_id]);
-
-			break;
-		case 'data_query_sv_data_source':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM snmp_query_graph_rrd_sv WHERE id = ?', [$data_query_id]);
-
-			break;
-		case 'data_query_sv_graph':
-			$hash = (string) db_fetch_cell_prepared('SELECT hash FROM snmp_query_graph_sv WHERE id = ?', [$data_query_id]);
-
-			break;
-		default:
-			return generate_hash();
-	}
-
-	if (strlen($hash) == 32 && ctype_xdigit($hash)) {
-		return $hash;
-	} else {
-		return generate_hash();
-	}
+	return _get_hash_from_table($tables[$sub_type] ?? null, $data_query_id, false);
 }
 
 /**
@@ -5673,8 +6293,6 @@ function generate_hash() : string {
  * @param string $type      The 'category' or type of debug message
  * @param string $text      The section header
  * @param bool   $allowcopy Allow clipboard copy details
- *
- * @return void
  */
 function debug_log_insert_section_start($type, $text, $allowcopy = false) : void {
 	$copy_prefix   = '';
@@ -5695,8 +6313,6 @@ function debug_log_insert_section_start($type, $text, $allowcopy = false) : void
  * debug_log_insert_section_end - finalizes the header started with the start function
  *
  * @param string $type The 'category' or type of debug message
- *
- * @return void
  */
 function debug_log_insert_section_end(string $type) : void {
 	debug_log_insert($type, '</div></td></tr></table></td></tr></td></table>');
@@ -5712,9 +6328,7 @@ function debug_log_insert(string $type, string $text) : void {
 	global $config;
 
 	if (POLLER_ID == 1 || isset($_SESSION)) { // @phpstan-ignore-line
-		if (!isset($_SESSION['debug_log'][$type])) {
-			$_SESSION['debug_log'][$type] = [];
-		}
+		$_SESSION['debug_log'][$type] ??= [];
 
 		array_push($_SESSION['debug_log'][$type], $text);
 	} else {
@@ -5731,8 +6345,6 @@ function debug_log_insert(string $type, string $text) : void {
  *
  * @param string $type The 'category' to clear the debug log for. omitting this argument
  *                     implies all categories
- *
- * @return void
  */
 function debug_log_clear(string $type = '') : void {
 	if ($type == '') {
@@ -5879,8 +6491,6 @@ function sanitize_redirect_path(string $path) : string {
  *
  * @param string $path   The local page or path
  * @param array  $params Query parameters to append
- *
- * @return never
  */
 function cacti_redirect(string $path, array $params = []) : never {
 	header('Location: ' . cacti_url(sanitize_redirect_path($path), $params));
@@ -5898,12 +6508,23 @@ function cacti_redirect(string $path, array $params = []) : never {
  * distinguish a function wrapper from a subquery.
  * Use before concatenating a user-supplied sort column into an ORDER BY clause.
  *
+ * When the caller knows the finite set of columns its query can legitimately
+ * sort by, it should pass that set as $allowed. The character-class filter then
+ * becomes defence in depth: any value that is not an exact member of the
+ * allowlist falls back to $default, so a crafted sort column can only ever
+ * reach a column the query already exposes. This is the stricter, preferred
+ * form; the character-class-only call (no $allowed) remains supported for
+ * callers that cannot yet enumerate their columns.
+ *
  * @param string $column  Raw sort-column value from user input.
  * @param string $default Fallback returned when all characters are stripped (default 'id').
+ * @param array  $allowed Optional allowlist of exact column names (e.g. the sort
+ *                        keys of the page's $display_text). Empty means no
+ *                        allowlist check, preserving the previous behaviour.
  *
  * @return string Sanitized column name safe to embed in ORDER BY.
  */
-function sanitize_sql_column(string $column, string $default = 'id') : string {
+function sanitize_sql_column(string $column, string $default = 'id', array $allowed = []) : string {
 	$result = preg_replace('/[^a-zA-Z0-9_().]/', '', $column) ?? '';
 
 	if ($result === '') {
@@ -5911,6 +6532,13 @@ function sanitize_sql_column(string $column, string $default = 'id') : string {
 	}
 
 	if (str_contains($result, '(') && preg_match('/^(?:INET_ATON|NATURAL_SORT_KEY)\([a-zA-Z_][a-zA-Z0-9_.]*\)$/i', $result) !== 1) {
+		return $default;
+	}
+
+	/* Strict allowlist (optional): reject anything the caller did not name as a
+	 * legitimate sort column, rather than trusting the character-class filter
+	 * alone. $default itself need not be a member -- it is the fallback. */
+	if ($allowed !== [] && !in_array($result, $allowed, true)) {
 		return $default;
 	}
 
@@ -5922,7 +6550,9 @@ function sanitize_sql_column(string $column, string $default = 'id') : string {
  * a data_input.input_string template.
  *
  * Remove recognized field placeholders before checking the surrounding text.
- * Characters blocked outside placeholders: ; & | ` $ \ newline carriage-return ' " < > ( ) { }. Paired
+ * Characters blocked outside placeholders: ; & | ` $ \ ' " < > ( ) { } and
+ * every control character except tab, which includes newline, carriage-return,
+ * NUL and DEL. Paired
  * quotes surrounding a placeholder ("<x>" or '<x>') are removed together with
  * the placeholder so legitimate argument quoting such as
  * <path_cacti>/scripts/x.php "<reason>" is kept.
@@ -5943,7 +6573,7 @@ function cacti_input_string_is_safe(mixed $input_string) : bool {
 
 	$bare = preg_replace('/"<[a-zA-Z0-9_]+>"|\'<[a-zA-Z0-9_]+>\'|<[a-zA-Z0-9_]+>/', '', $input_string);
 
-	return $bare !== null && preg_match('/[;&|`$\\\\\n\r\'"<>(){}]/', $bare) === 0;
+	return $bare !== null && preg_match('/[;&|`$\\\\\'"<>(){}\x00-\x08\x0a-\x1f\x7f]/', $bare) === 0;
 }
 
 /**
@@ -6064,20 +6694,6 @@ function sanitize_uri(string $uri) : string {
 		$uri = urldecode($uri);
 	}
 
-	/* a network-path reference (//host or /\host) would redirect off-site.
-	 * Browsers strip leading C0 controls and whitespace (WHATWG: tab, LF, FF,
-	 * CR and space) before resolving the URL, so "\x0C//evil.com" reaches the
-	 * browser as "//evil.com". Drop those leading bytes ourselves before the
-	 * slash-collapse check, then collapse any leading slash/backslash run to a
-	 * single '/' so the URI stays a local path. */
-	$trimmed = preg_replace('/^[\x00-\x20]+/', '', $uri) ?? $uri;
-
-	if (preg_match('/^[\/\\\\]{2,}/', $trimmed)) {
-		$uri = '/' . ltrim($trimmed, '/\\');
-	} else {
-		$uri = $trimmed;
-	}
-
 	if (str_contains($uri, 'graph_view.php')) {
 		/* Both tests were written against strpos(), which returns 0 for a match
 		 * at the start of the string. A URI beginning 'action=' therefore read
@@ -6088,7 +6704,25 @@ function sanitize_uri(string $uri) : string {
 		}
 	}
 
-	return str_replace($drop_char_match, $drop_char_replace, strip_tags($uri));
+	$uri = str_replace($drop_char_match, $drop_char_replace, strip_tags($uri));
+
+	/* a network-path reference (//host or /\host) would redirect off-site.
+	 * Browsers strip leading C0 controls and whitespace (WHATWG: tab, LF, FF,
+	 * CR and space) before resolving the URL, so "\x0C//evil.com" reaches the
+	 * browser as "//evil.com". The check runs after the character stripping
+	 * above because removing a character can itself join two slashes
+	 * ("/|/host"). Drop the leading bytes, then collapse any leading
+	 * slash/backslash run to a single '/' so the URI stays a local path. */
+	$uri = preg_replace('/^[\x00-\x20]+/', '', $uri) ?? $uri;
+
+	/* Browsers also remove tab characters anywhere in a URL, so "/\t/host"
+	 * resolves as "//host"; treat C0 controls and spaces between the leading
+	 * separators as part of the separator run. */
+	if (preg_match('/^[\/\\\\][\x00-\x20\/\\\\]*[\/\\\\]/', $uri)) {
+		$uri = '/' . ltrim($uri, "/\\\x00..\x20");
+	}
+
+	return $uri;
 }
 
 /**
@@ -6152,9 +6786,12 @@ function sanitize_cdef(string $cdef) : string {
 /**
  * verifies all selected items are numeric to guard against injection
  *
+ * The input must be exactly the serialization of a list: trailing bytes after
+ * the array and non-sequential keys are rejected.
+ *
  * @param mixed $items An array of serialized items from a post
  *
- * @return mixed The sanitized selected items array
+ * @return mixed The sanitized selected items array, or false when invalid
  */
 function sanitize_unserialize_selected_items(mixed $items) : mixed {
 	$return_items = false;
@@ -6166,7 +6803,9 @@ function sanitize_unserialize_selected_items(mixed $items) : mixed {
 		if (preg_match('/^a:[0-9]+:{/', $unstripped) && !preg_match('/(^|;|{|})O:\+?[0-9]+:"/', $unstripped)) {
 			$items = unserialize($unstripped, ['allowed_classes' => false]);
 
-			if (is_array($items)) {
+			/* Deserialization ignores bytes after the array, so require the
+			 * canonical round trip; callers index the result 0..n-1 */
+			if (is_array($items) && array_is_list($items) && serialize($items) === $unstripped) {
 				$return_items = $items;
 
 				foreach ($items as $item) {
@@ -6187,6 +6826,27 @@ function sanitize_unserialize_selected_items(mixed $items) : mixed {
 	}
 
 	return $return_items;
+}
+
+/**
+ * reads the id of the one item a bulk action confirmation form posted
+ *
+ * The form posts selected_items as a serialized list, never as a plain
+ * integer, so a single item action has to unpack it first.
+ *
+ * @param mixed $items The serialized selected items from a post
+ *
+ * @return int|false The id of the only selected item, or false when there is
+ *                   not exactly one numeric item
+ */
+function sanitize_unserialize_selected_item(mixed $items) : int|false {
+	$list = sanitize_unserialize_selected_items($items);
+
+	if (is_array($list) && count($list) === 1 && is_numeric($list[0]) && (int) $list[0] > 0) {
+		return (int) $list[0];
+	}
+
+	return false;
 }
 
 /**
@@ -6282,12 +6942,20 @@ function cacti_escapeshellarg(string $string, bool $quote = true) : string {
 		 * on windows, command injection requires to close any open quotation first
 		 * so we have to escape any quotation here
 		 */
+		/* cmd.exe toggles quoting on every double quote, with or without a
+		 * preceding backslash, so embedded quotes are removed before the
+		 * argument is wrapped. */
 		if (substr_count($string, CACTI_ESCAPE_CHARACTER)) {
-			$string = str_replace(CACTI_ESCAPE_CHARACTER, '\\' . CACTI_ESCAPE_CHARACTER, $string);
+			$string = str_replace(CACTI_ESCAPE_CHARACTER, '', $string);
 		}
 
 		// ... before we add our own quotation
 		if ($quote) {
+			/* A trailing backslash must not escape the closing quote in the
+			 * child's Windows argument parser. */
+			$trailing = strlen($string) - strlen(rtrim($string, '\\'));
+			$string .= str_repeat('\\', $trailing);
+
 			return CACTI_ESCAPE_CHARACTER . $string . CACTI_ESCAPE_CHARACTER;
 		} else {
 			return $string;
@@ -6329,8 +6997,6 @@ function cacti_escapeshellarg_cmd(string $string, bool $quote = true, bool $stri
  * set a page refresh in Cacti through a callback
  *
  * @param array $refresh An array containing the page, seconds, and logout
- *
- * @return void
  */
 function set_page_refresh(array $refresh) : void {
 	if (isset($refresh['seconds'])) {
@@ -6396,13 +7062,21 @@ function admin_email(string $subject, string $message) : bool {
 	$server_name = gethostname() ?: 'localhost';
 	$server_addr = gethostbyname((string) $server_name);
 
+	// htmle() returns '' for invalid UTF-8, for example an error from a server in another encoding
+	$subject = mb_scrub($subject, 'UTF-8');
+	$message = mb_scrub($message, 'UTF-8');
+
+	// Decoded once, because a caller may pass a message it has already escaped
+	$fin_text = html_entity_decode("Cacti Admin Notification\n\n$subject\n\nCacti Server: $server_name\nServer IP: $server_addr\n\n" .
+		"The Cacti Server below generated an error that needs to be addressed.\n\n$message\n", ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
 	$fin_message  = '<h1>Cacti Admin Notification</h1>';
-	$fin_message .= "<h2>$subject</h2>";
+	$fin_message .= '<h2>' . htmle($subject) . '</h2>';
 	$fin_message .= "<div class='cactiTable'>";
-	$fin_message .= "<p>Cacti Server: $server_name</p>";
+	$fin_message .= '<p>Cacti Server: ' . htmle($server_name) . '</p>';
 	$fin_message .= "<p>Server IP: $server_addr</p>";
 	$fin_message .= '<p><b>The Cacti Server below generated an error that needs to be addressed.</b></p>';
-	$fin_message .= "<p>$message</p>";
+	$fin_message .= '<p>' . htmle($message) . '</p>';
 	$fin_message .= '</div>';
 
 	if (read_config_option('admin_user') > 0) {
@@ -6435,6 +7109,7 @@ function admin_email(string $subject, string $message) : bool {
 						'email' => [
 							'from'       => $from,
 							'html'       => true,
+							'text'       => $fin_text,
 							'expand_ids' => true,
 						],
 					]);
@@ -6525,8 +7200,6 @@ function mailer_normalize_secure_mode(string $secure) : string {
  * opportunistic STARTTLS is suppressed by CactiNoTlsEsmtpTransport.
  *
  * @param string $secure One of 'ssl', 'tls', 'none' (empty/unknown treated as none)
- *
- * @return bool
  */
 function mailer_secure_tls_flag(string $secure) : bool {
 	return mailer_normalize_secure_mode($secure) === 'ssl';
@@ -6539,8 +7212,6 @@ function mailer_secure_tls_flag(string $secure) : bool {
  * @param int        $port           SMTP port
  * @param string     $secure         One of 'ssl', 'tls', 'none' (empty/unknown → none)
  * @param null|array $authenticators Optional SMTP authenticators (OAuth2)
- *
- * @return EsmtpTransport
  */
 function mailer_build_esmtp_transport(string $host, int $port, string $secure, ?array $authenticators = null) : EsmtpTransport {
 	require_once(CACTI_PATH_LIBRARY . '/CactiMailerTransport.php');
@@ -6625,9 +7296,6 @@ function mailer_build_esmtp_transport(string $host, int $port, string $secure, ?
  * @param null|array        $headers     Custom headers
  * @param boolean           $html        Assume HTML format
  * @param boolean           $expandIds   Find log style xxx[nn] and expand to full names
- *
- * @return string
- *
  */
 function mailer(array|string $from, array|string $to, null|array|string $cc = null,
 	null|array|string $bcc = null, null|array|string $replyto = null, null|string $subject = null,
@@ -6764,9 +7432,9 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 	 */
 	$from = parse_email_details($from, 1);
 
-	// from name was empty, use value in settings
+	// from name was empty, use value in settings; the setting has no default
 	if (empty($from['name'])) {
-		$from['name'] = read_config_option('settings_from_name');
+		$from['name'] = (string) read_config_option('settings_from_name');
 	}
 
 	// from email was empty, use email in settings
@@ -6897,6 +7565,9 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 			'inline'     => ($graph_mode || $graph_ids) ? 'inline' : 'attachment',
 			// Encoding type, normally base64
 			'encoding'   => 'base64',
+			// Graph and timespan whose <GRAPH:id:timespan> tag the attachment replaces
+			'local_graph_id' => '',
+			'timespan'       => '',
 		];
 
 		foreach ($attachments as $attachment) {
@@ -6918,12 +7589,17 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 				// get content id and create attachment
 				$cid = getmypid() . '_' . $i . '@' . 'localhost';
 
-				if (empty($attachment['filename']) && file_exists($attachment['attachment'])) {
+				// The attachment is either a path or the data itself, such as a
+				// rendered graph.  Data containing a NUL byte cannot be a path, and
+				// PHP 8.6 file functions throw a ValueError when given one.
+				$may_be_path = !str_contains($attachment['attachment'], "\0");
+
+				if (empty($attachment['filename']) && $may_be_path && file_exists($attachment['attachment'])) {
 					$attachment['filename'] = $attachment['attachment'];
 				}
 
 				$mime_type   = $attachment['mime_type'] ?: null;
-				$is_file     = !empty($attachment['attachment']) && @is_file($attachment['attachment']);
+				$is_file     = $may_be_path && @is_file($attachment['attachment']);
 				$want_inline = ($attachment['inline'] === 'inline');
 
 				// Graph mode defaults to inline with a Content-ID so <img src="cid:…"> works.
@@ -7031,6 +7707,11 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 
 	if ($body_text == '') {
 		$body_text = strip_tags(str_ireplace($brs, "\n", $body));
+
+		// Text derived from an HTML body must not show its character references.
+		if ($html) {
+			$body_text = html_entity_decode($body_text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+		}
 	}
 
 	if ($wordwrap > 0) {
@@ -7074,7 +7755,7 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 	cacti_log($message, false, 'MAILER');
 
 	if ($result == false) {
-		$backtrace = cacti_debug_backtrace($rtype);
+		$backtrace = cacti_debug_backtrace($rtype, false, false);
 
 		if ($backtrace != '') {
 			cacti_log($backtrace, false, 'MAILER');
@@ -7102,7 +7783,7 @@ function add_email_details(array $emails, bool &$result, callable $addFunc) : st
 			/* Sendmail accepts a bare local address (e.g. "root") and appends
 			 * the local host itself. Symfony's Address requires a domain, so
 			 * qualify the address the same way rather than rejecting it. */
-			if (strpos($address, '@') === false) {
+			if (!str_contains($address, '@')) {
 				$host    = gethostname();
 				$address = $address . '@' . ($host !== false ? $host : 'localhost');
 			}
@@ -7128,9 +7809,7 @@ function add_email_details(array $emails, bool &$result, callable $addFunc) : st
 		}
 	}
 
-	$text = implode(',', $arrText);
-
-	return $text;
+	return implode(',', $arrText);
 }
 
 function parse_email_details(mixed $emails, int $max_records = 0, array $details = []) : array {
@@ -7140,7 +7819,12 @@ function parse_email_details(mixed $emails, int $max_records = 0, array $details
 
 	$update = [];
 
-	foreach ($emails as $check_email) {
+	foreach ($emails as $address => $check_email) {
+		if (is_string($address) && str_contains($address, '@') && !is_array($check_email)) {
+			// address => name
+			$check_email = [$address, $check_email];
+		}
+
 		if (!empty($check_email)) {
 			if (!is_array($check_email)) {
 				$emails = explode(',', $check_email);
@@ -7162,22 +7846,24 @@ function parse_email_details(mixed $emails, int $max_records = 0, array $details
 					$email = array_key_exists(0, $check_email) ? $check_email[0] : '';
 				}
 
-				$details[mb_strtolower($email)] = ['name' => $name, 'email' => mb_strtolower($email)];
+				$email = mb_strtolower((string) $email);
+
+				$details[$email] = ['name' => (string) $name, 'email' => $email];
 			}
 		}
 	}
 
-	if ($max_records == 1) {
+	if ($max_records === 1) {
 		$detail  = reset($details);
 		$results = is_array($detail) ? $detail : [];
-	} elseif ($max_records != 0 && $max_records < count($details)) {
+	} elseif ($max_records !== 0 && $max_records < count($details)) {
 		$results = [];
 
 		foreach ($details as $d) {
 			$results[] = $d;
 			$max_records--;
 
-			if ($max_records == 0) {
+			if ($max_records === 0) {
 				break;
 			}
 		}
@@ -7288,6 +7974,8 @@ function ping_mail_server(string $host, int $port, string $user, string $passwor
 }
 
 function email_test() : void {
+	global $mail_methods;
+
 	$message =  __('This is a test message generated from Cacti.  This message was sent to test the configuration of your Mail Settings.') . '<br><br>';
 	$message .= __('Your email settings are currently set as follows') . '<br><br>';
 	$message .= '<b>' . __('Method') . '</b>: ';
@@ -7298,7 +7986,7 @@ function email_test() : void {
 	$how          = read_config_option('settings_how');
 	$mail         = '';
 
-	if ($how < 0 || $how > 2) {
+	if ($how < 0 || $how > 3) {
 		$how = 0;
 	}
 
@@ -7307,25 +7995,27 @@ function email_test() : void {
 	} elseif ($how == 1) {
 		$mail     = __('Sendmail') . '<br><b>' . __('Sendmail Path') . '</b>: ';
 		$sendmail = read_config_option('settings_sendmail_path');
-		$mail .= $sendmail;
+		$mail .= htmle($sendmail);
+	} elseif ($how == 3) {
+		$mail = $mail_methods[3];
 	} elseif ($how == 2) {
 		print __('Method: SMTP') . '<br>';
 		$mail          = __('SMTP') . '<br>';
-		$smtp_host     = read_config_option('settings_smtp_host');
+		$smtp_host     = (string) read_config_option('settings_smtp_host');
 		$smtp_port     = intval(read_config_option('settings_smtp_port'));
-		$smtp_username = read_config_option('settings_smtp_username');
-		$smtp_password = read_config_option('settings_smtp_password');
-		$smtp_secure   = read_config_option('settings_smtp_secure');
+		$smtp_username = (string) read_config_option('settings_smtp_username');
+		$smtp_password = (string) read_config_option('settings_smtp_password');
+		$smtp_secure   = (string) read_config_option('settings_smtp_secure');
 		$smtp_timeout  = intval(read_config_option('settings_smtp_timeout'));
 
-		$mail .= '<b>' . __('Device') . "</b>: $smtp_host<br>";
+		$mail .= '<b>' . __('Device') . '</b>: ' . htmle($smtp_host) . '<br>';
 		$mail .= '<b>' . __('Port') . "</b>: $smtp_port<br>";
 
 		if ($smtp_username != '' && $smtp_password != '') {
 			$mail .= '<b>' . __('Authentication') . '</b>: true<br>';
-			$mail .= '<b>' . __('Username') . "</b>: $smtp_username<br>";
+			$mail .= '<b>' . __('Username') . '</b>: ' . htmle($smtp_username) . '<br>';
 			$mail .= '<b>' . __('Password') . '</b>: (' . __('Not Shown for Security Reasons') . ')<br>';
-			$mail .= '<b>' . __('Security') . "</b>: $smtp_secure<br>";
+			$mail .= '<b>' . __('Security') . '</b>: ' . htmle($smtp_secure) . '<br>';
 		} else {
 			$mail .= '<b>' . __('Authentication') . '</b>: false<br>';
 		}
@@ -7333,10 +8023,15 @@ function email_test() : void {
 		if (read_config_option('settings_ping_mail') == 0) {
 			$ping_results = ping_mail_server($smtp_host, $smtp_port, $smtp_username, $smtp_password, $smtp_timeout, $smtp_secure);
 
-			print __('Ping Results:') . ' ' . ($ping_results == 1 ? __('Success') : $ping_results) . '<br>';
+			if ($ping_results != 1) {
+				// htmle() returns '' for a server reply that is not UTF-8
+				$ping_results = mb_scrub((string) $ping_results, 'UTF-8');
+			}
+
+			print __('Ping Results:') . ' ' . ($ping_results == 1 ? __('Success') : htmle($ping_results)) . '<br>';
 
 			if ($ping_results != 1) {
-				$mail .= '<b>' . __('Ping Results') . '</b>: ' . $ping_results . '<br>';
+				$mail .= '<b>' . __('Ping Results') . '</b>: ' . htmle($ping_results) . '<br>';
 			} else {
 				$mail .= '<b>' . __('Ping Results') . '</b>: ' . __('Success') . '<br>';
 			}
@@ -7354,22 +8049,25 @@ function email_test() : void {
 	if ($ping_results == 1) {
 		print __('Creating Message Text...') . '<br><br>';
 		print '<center><table><tr><td>';
-		print "<table style='width:100%;'><tr><td>$message</td><tr></table></table></center><br>";
+		print "<table style='width:100%;'><tr><td>$message</td></tr></table></td></tr></table></center><br>";
 		print __('Sending Message...') . '<br><br>';
 
-		$global_alert_address = read_config_option('settings_test_email');
+		$global_alert_address = (string) read_config_option('settings_test_email');
 
 		$errors = send_mail($global_alert_address, subject: __('Cacti Test Message'), body: $message, html: true);
 
 		if ($errors == '') {
 			$errors = __('Success!');
+		} else {
+			// Show the error as text, but keep the plain line breaks and emphasis of Cacti's own messages
+			$errors = preg_replace('~&lt;(/?(?:b|br|i))&gt;~', '<$1>', htmle(mb_scrub($errors, 'UTF-8')));
 		}
 	} else {
 		print __('Message Not Sent due to ping failure.') . '<br><br>';
 	}
 
 	print '<center><table><tr><td>';
-	print "<table><tr><td>$errors</td><tr></table></table></center>";
+	print "<table><tr><td>$errors</td></tr></table></td></tr></table></center>";
 }
 
 /**
@@ -7379,8 +8077,6 @@ function email_test() : void {
  * @param string $ip      The IP Address
  * @param string $dns     The DNS Server to use
  * @param int    $timeout The timeout in milliseconds
- *
- * @return string
  */
 function get_dns_from_ip(string $ip, string $dns, int $timeout = 1000) : string {
 	// random transaction number (for routers etc to get the reply back)
@@ -7423,8 +8119,8 @@ function get_dns_from_ip(string $ip, string $dns, int $timeout = 1000) : string 
 	// and the final bit of the request
 	$data .= "\7in-addr\4arpa\0\0\x0C\0\1";
 
-	// create UDP socket
-	$handle = @fsockopen("udp://$dns", 53);
+	// create UDP socket, an IPv6 server address needs brackets
+	$handle = @fsockopen('udp://' . cacti_format_ipv6_colon($dns), 53);
 
 	if ($handle === false) {
 		return $ip;
@@ -7463,44 +8159,69 @@ function get_dns_from_ip(string $ip, string $dns, int $timeout = 1000) : string 
 		return $ip;
 	}
 
-	// parse the response and find the response type
-	$type = @unpack('s', substr($response, $requestsize + 2));
+	$host = get_dns_parse_ptr_response($response, $requestsize);
 
-	if (isset($type[1]) && $type[1] == 0x0C00) {
-		// set up our variables
-		$host = '';
-		$len  = 0;
-
-		/* set our pointer at the beginning of the hostname uses the request
-		   size from earlier rather than work it out.
-		*/
-		$position = $requestsize + 12;
-
-		// reconstruct the hostname
-		do {
-			// get segment size
-			$len = unpack('c', substr($response, $position));
-
-			if ($len === false) {
-				break;
-			}
-
-			// null terminated string, so length 0 = finished
-			if ($len[1] == 0) {
-				// return the hostname, without the trailing '.'
-				return cacti_strtoupper(substr($host, 0, strlen($host) - 1));
-			}
-
-			// add the next segment to our host
-			$host .= substr($response, $position + 1, $len[1]) . '.';
-
-			// move pointer on to the next segment
-			$position += $len[1] + 1;
-		} while ($len != false);
+	if ($host !== '') {
+		return $host;
 	}
 
 	// error - return the hostname
 	return cacti_strtoupper($ip);
+}
+
+/**
+ * Extracts the hostname from the reply to a reverse (PTR) DNS query. The
+ * reply echoes the query ahead of its answer, so the answer is located from
+ * the size of the query rather than by walking the question section.
+ *
+ * @param string $response    The raw DNS reply
+ * @param int    $requestsize The size of the query that was sent
+ *
+ * @return string The upper cased hostname, or '' when the reply carries no usable PTR answer
+ */
+function get_dns_parse_ptr_response(string $response, int $requestsize) : string {
+	$length = strlen($response);
+
+	/* The answer is a 2 byte compressed NAME followed by TYPE, CLASS, TTL and
+	 * RDLENGTH. Error replies such as REFUSED or SERVFAIL can be shorter than
+	 * the query and carry no answer at all. */
+	if ($length < $requestsize + 12) {
+		return '';
+	}
+
+	$answer = unpack('ntype/nclass/Nttl/nrdlength', substr($response, $requestsize + 2, 10));
+
+	if ($answer === false || $answer['type'] != 12) {
+		return '';
+	}
+
+	// bound the hostname to the declared RDATA so a truncated record cannot borrow bytes from the next one
+	$host     = '';
+	$position = $requestsize + 12;
+	$end      = $position + $answer['rdlength'];
+
+	if ($end > $length) {
+		return '';
+	}
+
+	while ($position < $end) {
+		$len = ord($response[$position]);
+
+		// null terminated, return the hostname without the trailing '.'
+		if ($len == 0) {
+			return cacti_strtoupper(substr($host, 0, -1));
+		}
+
+		// labels are at most 63 bytes, larger values are compression pointers, which this parser does not follow
+		if ($len > 63 || $position + 1 + $len > $end) {
+			return '';
+		}
+
+		$host .= substr($response, $position + 1, $len) . '.';
+		$position += $len + 1;
+	}
+
+	return '';
 }
 
 function poller_maintenance() : void {
@@ -7650,6 +8371,10 @@ function calculate_percentiles(array $data, mixed $percentile = 95, bool $whiske
 	$results  = [];
 	$elements = cacti_sizeof($data);
 
+	if ($elements == 0) {
+		return false;
+	}
+
 	// sort the array to return
 	sort($data);
 
@@ -7773,14 +8498,8 @@ function get_daysfromtime(mixed $time, bool $secs = false, string $pad = '', int
 function padleft(string $pad = '', string $value = '', int $min = 2) : string {
 	$result = $value;
 
-	if (strlen($result) < $min && $pad != '') {
-		$padded = $pad . $result;
-
-		while ($padded != $result && strlen($result) < $min) {
-			$padded = $pad . $result;
-		}
-
-		$result = $padded;
+	while ($pad !== '' && strlen($result) < $min) {
+		$result = $pad . $result;
 	}
 
 	return $result;
@@ -8095,7 +8814,10 @@ function CactiErrorHandler(int $level, string $message, string $file, int $line,
 			if ($plugin != '') {
 				api_plugin_disable_all($plugin);
 				cacti_log("ERRORS DETECTED - DISABLING PLUGIN '$plugin'");
-				admin_email(__('Cacti System Warning'), __('Cacti disabled plugin %s due to the following error: %s!  See the Cacti logfile for more details.', $plugin, $error));
+
+				if (debounce_run_notification('plugin_disabled:' . $plugin, 0)) {
+					admin_email(__('Cacti System Warning'), __('Cacti disabled plugin %s due to the following error: %s!  See the Cacti logfile for more details.', $plugin, $error));
+				}
 			}
 
 			break;
@@ -8180,7 +8902,10 @@ function CactiShutdownHandler() : bool {
 				if ($plugin != '') {
 					api_plugin_disable_all($plugin);
 					cacti_log("ERRORS DETECTED - DISABLING PLUGIN '$plugin'");
-					admin_email(__('Cacti System Warning'), __('Cacti disabled plugin %s due to the following error: %s!  See the Cacti logfile for more details.', $plugin, $message));
+
+					if (debounce_run_notification('plugin_disabled:' . $plugin, 0)) {
+						admin_email(__('Cacti System Warning'), __('Cacti disabled plugin %s due to the following error: %s!  See the Cacti logfile for more details.', $plugin, $message));
+					}
 				}
 
 				return false;
@@ -8195,8 +8920,6 @@ function CactiShutdownHandler() : bool {
  * if it is disabled.
  *
  * @param int $host_id The device id to search for
- *
- * @return bool
  */
 function enable_device_debug(int $host_id) : bool {
 	$device_debug = read_config_option('selective_device_debug', true);
@@ -8204,7 +8927,7 @@ function enable_device_debug(int $host_id) : bool {
 	$devices = [];
 
 	if ($device_debug != '') {
-		$devices = array_map('intval', explode(',', $device_debug));
+		$devices = array_map(intval(...), explode(',', $device_debug));
 	}
 
 	if (!in_array($host_id, $devices, true)) {
@@ -8221,8 +8944,6 @@ function enable_device_debug(int $host_id) : bool {
  * if it is enabled.
  *
  * @param int $host_id The device id to search for
- *
- * @return bool
  */
 function disable_device_debug(int $host_id) : bool {
 	$device_debug = read_config_option('selective_device_debug', true);
@@ -8242,12 +8963,10 @@ function disable_device_debug(int $host_id) : bool {
  * for a device.
  *
  * @param int $host_id The device id to search for
- *
- * @return bool
  */
 function is_device_debug_enabled(int $host_id) : bool {
 	$device_debug = read_config_option('selective_device_debug', true);
-	$devices      = array_map('intval', explode(',', $device_debug));
+	$devices      = array_map(intval(...), explode(',', $device_debug));
 
 	if (in_array($host_id, $devices, true)) {
 		return true;
@@ -8367,7 +9086,7 @@ function call_remote_data_collector(int $poller_id, string $url, string $logtype
 
 	// register error handlers for the remote agent calls
 	set_error_handler(
-		function ($severity, $message, $file, $line) {
+		function ($severity, $message, $file, $line): never {
 			throw new ErrorException($message, $severity, $severity, $file, $line);
 		}
 	);
@@ -8457,18 +9176,12 @@ function get_default_contextoption(mixed $timeout = false, string $peer_name = '
 		$peer_name
 	);
 
-	$fgc_contextoption = api_plugin_hook_function('fgc_contextoption', $fgc_contextoption);
-
-	return $fgc_contextoption;
+	return api_plugin_hook_function('fgc_contextoption', $fgc_contextoption);
 }
 
 /**
  * repair_system_data_input_methods - This utility will repair
  * system data input methods when they are detected on the system
- *
- * @param string $step
- *
- * @return void
  */
 function repair_system_data_input_methods(string $step = 'import') : void {
 	$system_hashes = [
@@ -8594,29 +9307,16 @@ function repair_system_data_input_methods(string $step = 'import') : void {
 						if (cacti_sizeof($bad_mappings)) {
 							cacti_log(cacti_strtoupper($step) . ' NOTE: Found ' . cacti_sizeof($bad_mappings) . ' Damaged data_template_rrd', false);
 
+							// Each row holds a single field id, so a damaged row is never also
+							// the good row; repoint it rather than looking for a duplicate.
 							foreach ($bad_mappings as $mfid) {
-								$good_found = db_fetch_cell_prepared('SELECT COUNT(*)
-									FROM data_template_rrd
+								cacti_log('Good NOT Found for ' . $mfid['data_input_field_id'] . ', Fixing', false, 'WEBUI', POLLER_VERBOSITY_DEVDBG);
+
+								db_execute_prepared('UPDATE data_template_rrd
+									SET data_input_field_id = ?
 									WHERE data_input_field_id = ?
 									AND id = ?',
-									[$good_field_id, $mfid['id']]);
-
-								if ($good_found > 0) {
-									cacti_log('Good Found for ' . $mfid['data_input_field_id'] . ', Fixing', false, 'WEBUI', POLLER_VERBOSITY_DEVDBG);
-
-									db_execute_prepared('DELETE FROM data_template_rrd
-										WHERE data_input_field_id = ?
-										AND id = ?',
-										[$mfid['data_input_field_id'], $mfid['id']]);
-								} else {
-									cacti_log('Good NOT Found for ' . $mfid['data_input_field_id'] . ', Fixing', false, 'WEBUI', POLLER_VERBOSITY_DEVDBG);
-
-									db_execute_prepared('UPDATE data_template_rrd
-										SET data_input_field_id = ?
-										WHERE data_input_field_id = ?
-										AND id = ?',
-										[$good_field_id, $mfid['data_input_field_id'], $mfid['id']]);
-								}
+									[$good_field_id, $mfid['data_input_field_id'], $mfid['id']]);
 							}
 						} else {
 							cacti_log('No Bad Data Template RRD Records', false, 'WEBUI', POLLER_VERBOSITY_DEVDBG);
@@ -8672,7 +9372,7 @@ if (cacti_strtoupper(substr(PHP_OS, 0, 3)) === 'WIN' && !function_exists('posix_
 		$processExists   = trim((string) shell_exec($checkProcessCmd));
 
 		if (!empty($processExists)) {
-			if ($signal == 0) {
+			if ($signal === 0) {
 				return true;  // The process is running
 			}
 
@@ -8693,7 +9393,7 @@ if (cacti_strtoupper(substr(PHP_OS, 0, 3)) === 'WIN' && !function_exists('posix_
 
 				return false;
 			}
-		} elseif ($signal == 0) {
+		} elseif ($signal === 0) {
 			return false;
 		} else {
 			return true;
@@ -8702,9 +9402,24 @@ if (cacti_strtoupper(substr(PHP_OS, 0, 3)) === 'WIN' && !function_exists('posix_
 }
 
 function is_ipaddress(string $ip_address = '') : bool {
+	// An IPv6 address may carry a zone index (fe80::1%eth0), which filter_var()
+	// does not accept: validate the address without it, and the zone as an
+	// interface name or number.
+	$has_zone = false;
+
+	if (str_contains($ip_address, '%')) {
+		[$ip_address, $zone_id] = explode('%', $ip_address, 2);
+
+		if (preg_match('/^[A-Za-z0-9_.-]{1,64}$/D', $zone_id) !== 1) {
+			return false;
+		}
+
+		$has_zone = true;
+	}
+
 	// check for ipv4/v6
 	if (function_exists('filter_var')) {
-		if (filter_var($ip_address, FILTER_VALIDATE_IP) !== false) {
+		if (filter_var($ip_address, FILTER_VALIDATE_IP, $has_zone ? FILTER_FLAG_IPV6 : 0) !== false) {
 			return true;
 		} else {
 			return false;
@@ -8766,23 +9481,16 @@ function get_last_line(string $file) : string {
 		return '';
 	}
 
-	fseek($f, $cursor, SEEK_END);
-
-	$char = fgetc($f);
-
-	// Trim trailing newline characters in the file
-	while ($char === '' || $char === "\r" || $char === "\n") {
-		fseek($f, $cursor--, SEEK_END);
-		$char = fgetc($f);
+	// Read backwards, skipping the newlines that end the file, up to the previous newline
+	while (fseek($f, $cursor--, SEEK_END) === 0 && ($char = fgetc($f)) !== false) {
+		if ($char !== "\r" && $char !== "\n") {
+			$line = $char . $line;
+		} elseif ($line !== '') {
+			break;
+		}
 	}
 
-	// Read until the next line of the file begins or the first newline char
-	while ($char !== false && $char !== '' && $char !== "\r" && $char !== "\n") {
-		// Prepend the new character
-		$line = $char . $line;
-		fseek($f, $cursor--, SEEK_END);
-		$char = fgetc($f);
-	}
+	fclose($f);
 
 	return $line;
 }
@@ -8807,19 +9515,15 @@ function get_source_timestamp() : array {
 		}
 	}
 
-	if ($parts === null) {
-		$parts = [0, 'UNKNOWN'];
-	}
+	$parts ??= [0, 'UNKNOWN'];
 
-	if ($git_status === null) {
-		$git_status = $parts;
-	}
+	$git_status ??= $parts;
 
 	return $parts;
 }
 
 function format_cacti_version(string $version, int $format = CACTI_VERSION_FORMAT_FULL) : string {
-	if ($version == 'new_install') {
+	if ($version === 'new_install') {
 		$version = CACTI_VERSION . ($format == CACTI_VERSION_FORMAT_FULL ? '.0.0' : ''); // ($format == CACTI_VERSION_FORMAT_FULL) ? CACTI_VERSION_FULL : CACTI_VERSION;
 	}
 
@@ -8879,8 +9583,6 @@ function format_cacti_version_text(string $version) : string {
  *
  * @deprecated 1.3
  *
- * @param bool $force
- *
  * @return string The string version
  */
 function get_cacti_version(bool $force = false) : string {
@@ -8892,8 +9594,6 @@ function get_cacti_version(bool $force = false) : string {
 
 /**
  * get_cacti_db_version - Generic function to get the cacti version from the db
- *
- * @param bool $force
  *
  * @return string The string version
  */
@@ -8910,8 +9610,6 @@ function get_cacti_db_version(bool $force = false) : string {
 /**
  * get_cacti_db_version_raw - Generic function to get the cacti version from the db
  *
- * @param bool $force
- *
  * @return string The string version
  */
 function get_cacti_db_version_raw(bool $force = false) : string {
@@ -8927,9 +9625,6 @@ function get_cacti_db_version_raw(bool $force = false) : string {
 /**
  * get_cacti_version_text - Return the cacti version text including beta moniker
  *
- * @param bool   $include_version
- * @param string $version
- *
  * @return string The string version
  */
 function get_cacti_version_text(bool $include_version = true, string $version = CACTI_VERSION_FULL) : string {
@@ -8944,9 +9639,6 @@ function get_cacti_version_text(bool $include_version = true, string $version = 
 
 /**
  * get_cacti_cli_version() {
- *
- * @param bool   $include_db
- * @param string $version
  *
  * @return string The version
  */
@@ -8964,10 +9656,6 @@ function get_cacti_cli_version(bool $include_db = true, string $version = CACTI_
 
 /**
  * cacti_version_compare - Compare Cacti version numbers
- *
- * @param string $version1
- * @param string $version2
- * @param string $operator
  *
  * @return bool The result of the comparison
  */
@@ -9059,50 +9747,30 @@ function is_install_needed(mixed $version = null) : bool {
 	}
 }
 
+/**
+ * _cacti_version_parts - splits a version into its dotted parts
+ *
+ * Internal helper shared by is_cacti_develop() and is_cacti_release().  Each
+ * call reads the version afresh; neither caller caches the result.
+ *
+ * @param mixed $version The version to split, or null for the running version
+ *
+ * @return array The dotted parts of the formatted version
+ */
+function _cacti_version_parts(mixed $version) : array {
+	return explode('.', $version === null ? CACTI_VERSION_FULL : format_cacti_version($version));
+}
+
 function is_cacti_develop(mixed $version = null) : bool {
-	static $isStaticRelease = null;
+	$parts = _cacti_version_parts($version);
 
-	if ($isStaticRelease === null || $version !== null) {
-		if ($version === null) {
-			$version = CACTI_VERSION_FULL;
-		} else {
-			$version = format_cacti_version($version);
-		}
-
-		$parts     = explode('.', $version);
-		$isRelease = (count($parts) > 3 && $parts[3] == '99');
-
-		if ($version === null) {
-			$isStaticRelease = $isRelease;
-		}
-	} else {
-		$isRelease = $isStaticRelease;
-	}
-
-	return $isRelease;
+	return (count($parts) > 3 && $parts[3] == '99');
 }
 
 function is_cacti_release(mixed $version = null) : bool {
-	static $isStaticRelease = null;
+	$parts = _cacti_version_parts($version);
 
-	if ($isStaticRelease === null || $version !== null) {
-		if ($version === null) {
-			$version = CACTI_VERSION_FULL;
-		} else {
-			$version = format_cacti_version($version);
-		}
-
-		$parts     = explode('.', $version);
-		$isRelease = ((count($parts) < 4) || ($parts[3] == '0'));
-
-		if ($version === null) {
-			$isStaticRelease = $isRelease;
-		}
-	} else {
-		$isRelease = $isStaticRelease;
-	}
-
-	return $isRelease;
+	return ((count($parts) < 4) || ($parts[3] == '0'));
 }
 
 /**
@@ -9113,8 +9781,6 @@ function is_cacti_release(mixed $version = null) : bool {
  * @param string  $version Version to convert
  * @param int     $length  Length of output
  * @param boolean $hex     Convert to hex
- *
- * @return int|string
  *
  * @phpstan-return ($hex is true ? string : int)
  */
@@ -9130,8 +9796,6 @@ function version_to_decimal(string $version, int $length = 9, bool $hex = true) 
  *
  * @param string  $version The version to be converted
  * @param boolean $hex     Return the final decimal as hex
- *
- * @return int|string
  *
  * @phpstan-return ($hex is true ? string : int)
  *
@@ -9256,14 +9920,9 @@ function char_to_dec(string $part) : int {
 
 /**
  * cacti_gethostinfo - obtains the dns information for a host
- *
- * @param string $hostname
- * @param mixed  $type
- *
- * @return mixed
  */
 function cacti_gethostinfo(string $hostname, mixed $type = DNS_ALL) : mixed {
-	if ($hostname != '') {
+	if ($hostname !== '') {
 		return dns_get_record($hostname, $type);
 	} else {
 		return false;
@@ -9272,9 +9931,6 @@ function cacti_gethostinfo(string $hostname, mixed $type = DNS_ALL) : mixed {
 
 /**
  * cacti_gethostbyname - A ip/ipv6 replacement for php's gethostbyname function
- *
- * @param string $hostname
- * @param mixed  $type
  *
  * @return string The hostname
  */
@@ -9314,19 +9970,17 @@ function cacti_gethostbyname(string $hostname, mixed $type = '') : string {
 function get_nonsystem_data_input(int $data_input_id) : mixed {
 	global $hash_system_data_inputs;
 
-	$diid = db_fetch_cell_prepared('SELECT id FROM data_input
+	return db_fetch_cell_prepared('SELECT id FROM data_input
 		WHERE hash NOT IN ("' . implode('","', $hash_system_data_inputs) . '")
 		AND id = ?',
 		[$data_input_id]);
-
-	return $diid;
 }
 
 function get_rrdtool_version() : string {
 	static $version = '';
 
 	if ($version == '') {
-		$version = str_replace('rrd-', '', str_replace('.x', '.0', (read_config_option('rrdtool_version') ?: read_default_config_option('rrdtool_version')) ?: '1.4.0'));
+		$version = str_replace('rrd-', '', str_replace('.x', '.0', (read_config_option('rrdtool_version') ?: read_default_config_option('rrdtool_version')) ?: '1.5.0'));
 	}
 
 	return $version;
@@ -9406,9 +10060,7 @@ function get_md5_hash(string $path) : string {
 }
 
 function get_include_relpath(string $path, mixed $basePath = null) : string {
-	if ($basePath === null) {
-		$basePath = CACTI_PATH_BASE;
-	}
+	$basePath ??= CACTI_PATH_BASE;
 
 	$basePath = rtrim($basePath, '/') . '/';
 
@@ -9423,6 +10075,87 @@ function get_include_relpath(string $path, mixed $basePath = null) : string {
 	}
 
 	return $npath;
+}
+
+/**
+ * Returns the theme specific search locations for a file, in lookup order.
+ *
+ * @param string $path  The base path, with a trailing slash
+ * @param string $theme The theme directory name
+ *
+ * @return array<int, string> Path + theme, include/themes + theme + path, include/themes + theme
+ */
+function get_theme_candidate_paths(string $path, string $theme) : array {
+	$themePath = rtrim($theme, '/') . '/';
+
+	return [$path . $themePath, 'include/themes/' . $themePath . $path, 'include/themes/' . $themePath];
+}
+
+/**
+ * Returns the parent theme named in a theme's `parent` file.
+ *
+ * A child theme ships only the files it changes and inherits the rest from
+ * its parent. The name read from disk builds include paths, so it must be a
+ * plain theme directory name with a main.css and must not be the child
+ * itself. Inheritance is a single level; a parent's own `parent` file is
+ * never followed, which rules out chains and cycles.
+ *
+ * @param string $theme The child theme directory name
+ *
+ * @return string The parent theme name, or '' when there is none or it is invalid
+ */
+function get_theme_parent(string $theme) : string {
+	static $parents = [];
+
+	if (isset($parents[$theme])) {
+		return $parents[$theme];
+	}
+
+	$parent     = '';
+	$themes_dir = CACTI_PATH_INCLUDE . '/themes/';
+
+	if (preg_match('/^[a-z0-9_-]+$/', $theme) && is_file($themes_dir . $theme . '/parent')) {
+		$name = file_get_contents($themes_dir . $theme . '/parent', false, null, 0, 64);
+		$name = trim($name === false ? '' : $name);
+
+		if ($name !== $theme && preg_match('/^[a-z0-9_-]+$/', $name) && is_file($themes_dir . $name . '/main.css')) {
+			$parent = $name;
+		}
+	}
+
+	$parents[$theme] = $parent;
+
+	return $parent;
+}
+
+/**
+ * Returns a theme followed by the theme it inherits from, in lookup order.
+ *
+ * Plugins that ship a stylesheet per theme name can try each entry in turn,
+ * so a child theme such as canvas picks up the plugin's midwinter.css when the
+ * plugin has no canvas.css.  get_selected_theme() is unchanged and still
+ * returns the theme name alone.
+ *
+ * Inheritance is a single level (see get_theme_parent()), so the list holds at
+ * most two names.  A name that is not a plain theme directory name is dropped,
+ * because callers build file paths from the result.
+ *
+ * @param string|null $theme The theme directory name.  Defaults to the selected theme.
+ *
+ * @return array<int, string> The theme, then its parent; empty when the theme name is invalid
+ */
+function get_theme_chain(string|null $theme = null) : array {
+	if ($theme === null) {
+		$theme = get_selected_theme();
+	}
+
+	if (!preg_match('/^[a-z0-9_-]+$/', $theme)) {
+		return [];
+	}
+
+	$parent = get_theme_parent($theme);
+
+	return $parent === '' ? [$theme] : [$theme, $parent];
 }
 
 /**
@@ -9471,20 +10204,40 @@ function get_theme_paths(string $format, string $path, string|null $theme = null
 		}
 
 		if (!empty($theme)) {
-			$themePath = rtrim($theme, '/') . '/';
+			$themePaths = get_theme_candidate_paths($path, $theme);
+			$parent     = get_theme_parent($theme);
+
+			// The output loop below emits every candidate that exists, so the
+			// parent is consulted only when the child ships no copy of the file.
+			// Otherwise both copies would load and the parent's would cascade
+			// over the child's.
+			if ($parent !== '') {
+				$childHasFile = false;
+
+				foreach ($themePaths as $themePath) {
+					if (!empty(get_include_relpath($themePath . $file))) {
+						$childHasFile = true;
+
+						break;
+					}
+				}
+
+				if (!$childHasFile) {
+					$themePaths = get_theme_candidate_paths($path, $parent);
+				}
+			}
+
 			// Add path + theme to see if there is a themed version
-			$paths[] = $path . $themePath;
+			$paths[] = $themePaths[0];
 
 			// If we aren't expliciting include themes, check them
 			if ($path !== 'include/themes/') {
 				// Add default theme include location
 				$paths[] = 'include/themes/';
 
-				// Add include + theme + path to see if there is a themed version
-				$paths[] = 'include/themes/' . $themePath . $path;
-
-				// Add include + theme to see if there is a themed version
-				$paths[] = 'include/themes/' . $themePath;
+				// Add include + theme + path, then include + theme
+				$paths[] = $themePaths[1];
+				$paths[] = $themePaths[2];
 			}
 		}
 	}
@@ -9526,8 +10279,6 @@ function get_theme_paths(string $format, string $path, string|null $theme = null
  * @param boolean     $async Load asynchronously
  * @param string|null $theme Theme to use
  * @param string|null $file  File to include
- *
- * @return string
  */
 function get_md5_include_js(string $path, bool $async = false, string|null $theme = null, string|null $file = null) : string {
 	$format = '<script type=\'text/javascript\' src=\'%s\'%s ' . CactiSecureHeaders::getNonceAttribute() . '></script>';
@@ -9542,13 +10293,11 @@ function get_md5_include_js(string $path, bool $async = false, string|null $them
  * @param boolean     $async Load asynchronously
  * @param string|null $theme Theme to use
  * @param string|null $file  File to include
- *
- * @return string
  */
 function get_md5_include_css(string $path, bool $async = false, string|null $theme = null, string|null $file = null) : string {
 	$format = '<link href=\'%s\' type=\'text/css\' rel=\'stylesheet\'%s>';
 
-	return get_theme_paths($format, $path, $theme, $file, true, $async ? ' media=\'print\' online="this.media=\'all\'"' : '');
+	return get_theme_paths($format, $path, $theme, $file, true, $async ? ' media=\'print\' onload="this.media=\'all\'"' : '');
 }
 
 /**
@@ -9561,8 +10310,6 @@ function get_md5_include_css(string $path, bool $async = false, string|null $the
  * @param string|null $rel   Rel type output when not null (eg, icon, shortcut icon)
  * @param string|null $type  Icon type output when not null (eg, image/svg+xml)
  * @param string|null $sizes Sizes output when not null (eg, 96x96)
- *
- * @return string
  */
 function get_md5_include_icon(string $path, bool $async = false, string|null $theme = null, string|null $file = null, string|null $rel = null, string|null $type = null, string|null $sizes = null) : string {
 	if ($type === null) {
@@ -9584,10 +10331,6 @@ function get_md5_include_icon(string $path, bool $async = false, string|null $th
 
 /**
  * Is the resource available to be written to?
- *
- * @param string $path
- *
- * @return bool
  */
 function is_resource_writable(string $path) : bool {
 	if (empty($path)) {
@@ -9634,8 +10377,6 @@ function is_resource_writable(string $path) : bool {
  * @param string         $path Path to be updated
  * @param string|integer $uid  String or integer of user to set
  * @param string|integer $gid  String or integer of group to set
- *
- * @return bool
  */
 function recursive_chown(string $path, string|int $uid, string|int $gid) : bool {
 	$d = opendir($path);
@@ -9672,11 +10413,6 @@ function recursive_chown(string $path, string|int $uid, string|int $gid) : bool 
 /**
  * Verifies that a theme exists.  If the theme does exist
  * return its name, otherwise returns the default theme.
- *
- * @param string|null $theme
- * @param string      $defaultTheme
- *
- * @return string
  */
 function get_validated_theme(string|null $theme, string $defaultTheme) : string {
 	if (isset($theme) && strlen($theme)) {
@@ -9696,14 +10432,9 @@ function get_validated_theme(string|null $theme, string $defaultTheme) : string 
  * Verifies that a language exists.  If the language
  * does exist, returns its name, otherwise returns
  * the default language.
- *
- * @param string $language
- * @param string $defaultLanguage
- *
- * @return string
  */
 function get_validated_language(string $language, string $defaultLanguage) : string {
-	if ($language != '') {
+	if ($language !== '') {
 		return $language;
 	}
 
@@ -9713,8 +10444,6 @@ function get_validated_language(string $language, string $defaultLanguage) : str
 /**
  * Attempts to return the currently running user
  * via a number of methods.
- *
- * @return string
  */
 function get_running_user() : string {
 	static $tmp_user = '';
@@ -9799,8 +10528,6 @@ function get_running_user() : string {
 }
 /**
  * Returns a string for debugging purposes
- *
- * @return string
  */
 function get_debug_prefix() : string {
 	$dateTime = new DateTime('NOW');
@@ -9815,8 +10542,6 @@ function get_debug_prefix() : string {
  * This function relies on an administrator to set
  * the appropriate proxy headers that are allowed
  * in the `config.php` include.
- *
- * @return string|false
  */
 function get_client_addr() : string|false {
 	global $config, $allowed_proxy_headers;
@@ -9876,8 +10601,14 @@ function get_client_addr() : string|false {
 /**
  * cacti_is_https - Determine whether the current request was made over HTTPS.
  *
- * Checks $_SERVER['HTTPS'] which is set by the web server. Values of 'off',
+ * Direct TLS is read from $_SERVER['HTTPS'], which the web server sets: 'off',
  * '0', '' or unset mean HTTP; anything else (typically 'on' or '1') means HTTPS.
+ *
+ * TLS that ends at a reverse proxy counts only when $proxy_headers is enabled.
+ * When $trusted_proxies lists any address the request must also come from one
+ * of them; from anyone else X-Forwarded-Proto and X-Forwarded-Ssl are client
+ * input. With several hops the proto added by the nearest proxy (the rightmost
+ * value) decides, and X-Forwarded-Ssl is read only when no proto was sent.
  *
  * @return bool True when the connection is HTTPS, false otherwise.
  */
@@ -9890,16 +10621,24 @@ function cacti_is_https() : bool {
 
 	// Honour a forwarded proto only when we are configured to trust proxy
 	// headers, so a client cannot force the Secure flag on a plaintext request.
-	if (!empty($config['proxy_headers'])) {
-		$fwd_proto = isset($_SERVER['HTTP_X_FORWARDED_PROTO']) ? strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) : '';
-		$fwd_ssl   = isset($_SERVER['HTTP_X_FORWARDED_SSL']) ? strtolower($_SERVER['HTTP_X_FORWARDED_SSL']) : '';
-
-		if ($fwd_proto === 'https' || $fwd_ssl === 'on') {
-			return true;
-		}
+	if (empty($config['proxy_headers'])) {
+		return false;
 	}
 
-	return false;
+	$trusted = $config['trusted_proxies'] ?? [];
+
+	if (cacti_sizeof($trusted) && !cacti_trusted_proxy_match(trim((string) ($_SERVER['REMOTE_ADDR'] ?? '')), $trusted)) {
+		return false;
+	}
+
+	$fwd_proto = explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+	$fwd_proto = strtolower(trim(end($fwd_proto)));
+
+	if ($fwd_proto !== '') {
+		return $fwd_proto === 'https';
+	}
+
+	return strtolower(trim((string) ($_SERVER['HTTP_X_FORWARDED_SSL'] ?? ''))) === 'on';
 }
 
 /**
@@ -9953,7 +10692,7 @@ function cacti_pton(string $ipaddr) : mixed {
 			return false;
 		}
 
-		if ($subnet > $len) {
+		if ($subnet < 0 || $subnet > $len) {
 			return false;
 		}
 	}
@@ -9986,9 +10725,7 @@ function cacti_pton(string $ipaddr) : mixed {
 	// Packed representation of netmask
 	$mask = pack('H*',$mask);
 
-	$result = ['ip' => $addr, 'subnet' => $mask];
-
-	return $result;
+	return ['ip' => $addr, 'subnet' => $mask];
 }
 
 function cacti_ntop(mixed $addr) : mixed {
@@ -10071,7 +10808,7 @@ function cacti_strtoupper(string $string) : string {
 
 function is_function_enabled(string $name) : bool {
 	return function_exists($name) &&
-		!in_array($name, array_map('trim', explode(', ', (string) (ini_get('disable_functions') ?: ''))), true) &&
+		!in_array($name, array_map(trim(...), explode(', ', (string) (ini_get('disable_functions') ?: ''))), true) &&
 		cacti_strtolower((string) (ini_get('safe_mode') ?: '')) != 1;
 }
 
@@ -10094,8 +10831,6 @@ function raise_ajax_permission_denied() : void {
 
 /**
  * cacti_session_start - Create a Cacti session from the settings set by the administrator
- *
- * @return bool
  */
 function cacti_session_start() : bool {
 	global $config;
@@ -10131,8 +10866,6 @@ function cacti_session_start() : bool {
 /**
  * cacti_session_close - Closes the open Cacti session if it is open
  * it can be re-opened afterwards in the case after a long running query
- *
- * @return void
  */
 function cacti_session_close() : void {
 	session_write_close();
@@ -10140,8 +10873,6 @@ function cacti_session_close() : void {
 
 /**
  * cacti_session_destroy - Destroys the login current session
- *
- * @return void
  */
 function cacti_session_destroy() : void {
 	session_unset();
@@ -10155,8 +10886,6 @@ function cacti_session_destroy() : void {
  * @param mixed      $session
  * @param mixed      $val
  * @param null|mixed $timeout
- *
- * @return void
  */
 function cacti_cookie_set($session, $val, $timeout = null) : void {
 	global $config;
@@ -10169,26 +10898,20 @@ function cacti_cookie_set($session, $val, $timeout = null) : void {
 
 	$secure = cacti_is_https();
 
-	if (version_compare(PHP_VERSION, '7.3', '>=')) {
-		$options = [
-			'path'     => CACTI_PATH_URL,
-			'expires'  => $timeout ?? (time() + 3600),
-			'domain'   => $domain,
-			'secure'   => $secure,
-			'httponly' => true,
-			'samesite' => 'Strict'
-		];
+	$options = [
+		'path'     => CACTI_PATH_URL,
+		'expires'  => $timeout ?? (time() + 3600),
+		'domain'   => $domain,
+		'secure'   => $secure,
+		'httponly' => true,
+		'samesite' => 'Strict'
+	];
 
-		setcookie((string) $session, $val, $options);
-	} else {
-		setcookie((string) $session, $val, ['expires' => time() + 3600, 'path' => CACTI_PATH_URL, 'domain' => $domain, 'secure' => $secure, 'httponly' => true]);
-	}
+	setcookie((string) $session, $val, $options);
 }
 
 /**
  * cacti_cookie_logout - Clears the Cacti and the 'keep me logged in' cookies
- *
- * @return void
  */
 function cacti_cookie_logout() : void {
 	global $config;
@@ -10203,23 +10926,17 @@ function cacti_cookie_logout() : void {
 
 	$cookies = [(string) session_name(), (string) session_name() . '_opt', (string) session_name() . '_otp', 'cacti_remembers'];
 
-	if (version_compare(PHP_VERSION, '7.3', '>=')) {
-		$options = [
-			'path'     => CACTI_PATH_URL,
-			'expires'  => time() - 3600,
-			'domain'   => $domain,
-			'secure'   => $secure,
-			'httponly' => true,
-			'samesite' => 'Strict'
-		];
+	$options = [
+		'path'     => CACTI_PATH_URL,
+		'expires'  => time() - 3600,
+		'domain'   => $domain,
+		'secure'   => $secure,
+		'httponly' => true,
+		'samesite' => 'Strict'
+	];
 
-		foreach ($cookies as $cookie) {
-			setcookie($cookie, '', $options);
-		}
-	} else {
-		foreach ($cookies as $cookie) {
-			setcookie($cookie, '', ['expires' => time() - 3600, 'path' => CACTI_PATH_URL, 'domain' => $domain, 'secure' => $secure, 'httponly' => true]);
-		}
+	foreach ($cookies as $cookie) {
+		setcookie($cookie, '', $options);
 	}
 
 	unset($_COOKIE[$config[CACTI_SESSION_NAME]]);
@@ -10229,12 +10946,6 @@ function cacti_cookie_logout() : void {
 
 /**
  * cacti_cookie_session_set - Sets the cacti 'keep me logged in' cookie
- *
- * @param string $user
- * @param int    $realm
- * @param string $nssecret
- *
- * @return void
  */
 function cacti_cookie_session_set(string $user, int $realm, string $nssecret) : void {
 	global $config;
@@ -10249,26 +10960,20 @@ function cacti_cookie_session_set(string $user, int $realm, string $nssecret) : 
 
 	$_SESSION['cacti_remembers'] = true;
 
-	if (version_compare(PHP_VERSION, '7.3', '>=')) {
-		$options = [
-			'path'     => CACTI_PATH_URL,
-			'expires'  => time() + (86400 * 30),
-			'domain'   => $domain,
-			'secure'   => $secure,
-			'httponly' => true,
-			'samesite' => 'Strict'
-		];
+	$options = [
+		'path'     => CACTI_PATH_URL,
+		'expires'  => time() + (86400 * 30),
+		'domain'   => $domain,
+		'secure'   => $secure,
+		'httponly' => true,
+		'samesite' => 'Strict'
+	];
 
-		setcookie('cacti_remembers', $user . ',' . $realm . ',' . $nssecret, $options);
-	} else {
-		setcookie('cacti_remembers', $user . ',' . $realm . ',' . $nssecret, ['expires' => time() + (86400 * 30), 'path' => CACTI_PATH_URL, 'domain' => $domain, 'secure' => $secure, 'httponly' => true]);
-	}
+	setcookie('cacti_remembers', $user . ',' . $realm . ',' . $nssecret, $options);
 }
 
 /**
  * cacti_cookie_session_logout - Logs out of Cacti and the remember me session
- *
- * @return void
  */
 function cacti_cookie_session_logout() : void {
 	global $config;
@@ -10281,27 +10986,21 @@ function cacti_cookie_session_logout() : void {
 
 	$secure = cacti_is_https();
 
-	if (version_compare(PHP_VERSION, '7.3', '>=')) {
-		$options = [
-			'path'     => CACTI_PATH_URL,
-			'expires'  => time() - 3600,
-			'domain'   => $domain,
-			'secure'   => $secure,
-			'httponly' => true,
-			'samesite' => 'Strict'
-		];
+	$options = [
+		'path'     => CACTI_PATH_URL,
+		'expires'  => time() - 3600,
+		'domain'   => $domain,
+		'secure'   => $secure,
+		'httponly' => true,
+		'samesite' => 'Strict'
+	];
 
-		setcookie('cacti_remembers', '', $options);
-	} else {
-		setcookie('cacti_remembers', '', ['expires' => time() - 3600, 'path' => CACTI_PATH_URL, 'domain' => $domain, 'secure' => $secure, 'httponly' => true]);
-	}
+	setcookie('cacti_remembers', '', $options);
 }
 
 /**
  * cacti_browser_zone_set - Set the PHP timezone to the
  * browsers timezone if enabled.
- *
- * @return void
  */
 function cacti_browser_zone_set() : void {
 	if (cacti_browser_zone_enabled()) {
@@ -10315,8 +11014,6 @@ function cacti_browser_zone_set() : void {
 /**
  * cacti_system_zone_set - Set the PHP timezone to the
  * systems timezone.
- *
- * @return void
  */
 function cacti_system_zone_set() : void {
 	if (cacti_browser_zone_enabled()) {
@@ -10347,10 +11044,6 @@ function cacti_browser_zone_enabled() : bool {
  * cacti_time_zone_set - Given an offset in minutes, attempt
  * to set a PHP date.timezone.  There are some oddballs that
  * we have to accommodate.
- *
- * @param mixed $gmt_offset
- *
- * @return void
  */
 function cacti_time_zone_set(mixed $gmt_offset = null) : void {
 	if (!cacti_browser_zone_enabled()) {
@@ -10365,7 +11058,15 @@ function cacti_time_zone_set(mixed $gmt_offset = null) : void {
 		}
 	}
 
-	$hours     = floor($gmt_offset / 60);
+	// The cookie is set by the browser, so ignore anything that is not an offset in minutes
+	if (!is_numeric($gmt_offset) || abs((float) $gmt_offset) > 1440) {
+		return;
+	}
+
+	$gmt_offset = (int) $gmt_offset;
+
+	// Truncate toward zero so -210 splits into -3 hours and -30 minutes
+	$hours     = (int) ($gmt_offset / 60);
 	$remaining = $gmt_offset % 60;
 
 	if (!isset($_SESSION[SESS_PHP_TZ])) {
@@ -10396,63 +11097,18 @@ function cacti_time_zone_set(mixed $gmt_offset = null) : void {
 		$time = ($hours > 0 ? '-' : '+') . abs($hours) . ':' . substr('00' . $remaining, -2);
 
 		if ($zone === false) {
-			switch($time) {
-				case '+3:30':
-					$zone = 'IRST';
+			// Use the first zone PHP knows whose offset at this moment is the browser
+			// offset; there is no Etc/GMT zone for these offsets and some of them exist
+			// only during daylight saving time. India and Darwin come before the zones
+			// that share their offset with a different history (Colombo, Adelaide).
+			$now = new \DateTimeImmutable('@' . time());
+
+			foreach (array_merge(['Asia/Kolkata', 'Australia/Darwin'], \DateTimeZone::listIdentifiers()) as $name) {
+				if ((new \DateTimeZone($name))->getOffset($now) === (int) $gmt_offset * 60) {
+					$zone = $name;
 
 					break;
-				case '+4:30':
-					$zone = 'IRDT';
-
-					break;
-				case '+5:30':
-					$zone = 'IST';
-
-					break;
-				case '+5:45':
-					$zone = 'NPT';
-
-					break;
-				case '+6:30':
-					$zone = 'CCT';
-
-					break;
-				case '+9:30':
-					$zone = 'ACST';
-
-					break;
-				case '+10:30':
-					$zone = 'ACDT';
-
-					break;
-				case '+8:45':
-					$zone = 'ACWST';
-
-					break;
-				case '+12:45':
-					$zone = 'CHAST';
-
-					break;
-				case '+13:45':
-					$zone = 'CHADT';
-
-					break;
-				case '-3:30':
-					$zone = 'NST';
-
-					break;
-				case '-2:30':
-					$zone = 'NDT';
-
-					break;
-				case '-9:30':
-					$zone = 'MART';
-
-					break;
-			}
-
-			if ($zone !== false) {
-				$zone = timezone_name_from_abbr($zone);
+				}
 			}
 		}
 
@@ -10470,7 +11126,518 @@ function cacti_time_zone_set(mixed $gmt_offset = null) : void {
 	}
 }
 
+/**
+ * Returns the debounce intervals an administrator can choose for an
+ * Administrative Notification, in seconds.  An interval of 0 sends every
+ * occurrence.
+ *
+ * @return array Interval seconds keyed to their display text.
+ */
+function admin_notification_intervals() {
+	return [
+		0      => __('Always Notify'),
+		600    => __('%d Minutes', 10),
+		1200   => __('%d Minutes', 20),
+		1800   => __('%d Minutes', 30),
+		3600   => __('1 Hour'),
+		7200   => __('%d Hours', 2),
+		14400  => __('%d Hours', 4),
+		28800  => __('%d Hours', 8),
+		43200  => __('%d Hours', 12),
+		86400  => __('1 Day'),
+		604800 => __('1 Week'),
+	];
+}
+
+/**
+ * Returns the known core Administrative Notifications, so that each one is
+ * listed before it is first raised.  A pattern that ends in '*' matches every
+ * notification id that begins with the text before the '*'.
+ *
+ * @return array Notification Patterns keyed to their English description and default debounce interval.
+ */
+function admin_notification_known() {
+	return [
+		'poller_heartbeat_*'          => ['Data Collector in Heartbeat Mode', 1800],
+		'poller_down:*'               => ['Data Collector Hostname Not Resolvable', 7200],
+		'poller_connect_down:*'       => ['Remote Data Collector Agent Unreachable', 7200],
+		'poller_out_of_sync:*'        => ['Data Collector Out of Sync with the Poller Interval', 0],
+		'poller_overrun_processes:*'  => ['Data Collector Processes Overrunning the Polling Cycle', 0],
+		'poller_output_not_empty:*'   => ['Data Collector Poller Output Table Not Empty', 3600],
+		'poller_spine_path_invalid:*' => ['Data Collector Spine Path Invalid', 0],
+		'poller_max_runtime:*'        => ['Data Collector Maximum Runtime Exceeded', 0],
+		'poller_cycle_exceeded:*'     => ['Data Collector Polling Cycle Exceeded the Poller Interval', 3600],
+		'poller_runtime_average:*'    => ['Data Collector 24 Hour Average Run Time Threshold Breached', 0],
+		'poller_runtime_threshold:*'  => ['Data Collector Hourly Run Time Threshold Breached', 0],
+		'poller_cores_changed:*'      => ['Data Collector CPU Cores Changed', 0],
+		'poller_default_processes:*'  => ['Data Collector Using Default Processes', 0],
+		'poller_default_threads:*'    => ['Data Collector Using Default Processes and Threads', 0],
+		'poller_processes_too_high:*' => ['Data Collector Processes Too High', 0],
+		'poller_interval_mismatch'    => ['Data Source Step Lower than the Poller Interval', 0],
+		'rrdtool_command_crash'       => ['RRDtool Process Crashed and Restarted', 7200],
+		'boost_auto_enabled'          => ['Boost Enabled Automatically for Multiple Data Collectors', 0],
+		'boost_overrun'               => ['Boost Poller Overrun Detected', 0],
+		'cactid_started:*'            => ['Cacti Daemon Started', 0],
+		'cactid_terminated:*'         => ['Cacti Daemon Terminated', 0],
+		'db_offline'                  => ['Main Cacti Database Offline or in Recovery', 7200],
+		'missing:*'                   => ['Key Cacti Include File Missing', 7200],
+		'page_error_*'                => ['Cacti Page Generated a Fatal Error', 7200],
+		'plugin_disabled:*'           => ['Plugin Disabled Due to an Error', 0],
+		'mpf_*'                       => ['Plugin Hook Function Missing', 7200],
+		'ldap_search_account'         => ['LDAP Search Account Rejected or Not Configured', 3600],
+	];
+}
+
+/**
+ * Splits a Notification Pattern into the text it matches and how it matches.
+ * A trailing '*' matches every id that begins with the text, otherwise the
+ * id must match exactly.  An id too long to store is matched by its start.
+ *
+ * @param string $pattern The Notification Pattern.
+ *
+ * @return array The text to match, and 'prefix' or 'exact'.
+ */
+function admin_notification_parse_pattern($pattern) {
+	$pattern = trim((string) $pattern);
+
+	if (substr($pattern, -1) == '*') {
+		return [substr(rtrim($pattern, '*'), 0, 255), 'prefix'];
+	}
+
+	if (strlen($pattern) > 255) {
+		return [substr($pattern, 0, 255), 'prefix'];
+	}
+
+	return [$pattern, 'exact'];
+}
+
+/**
+ * Returns the Notification Pattern as it is shown and entered.
+ *
+ * @param string $pattern    The text the pattern matches.
+ * @param string $match_type 'prefix' or 'exact'.
+ *
+ * @return string The pattern, ending in '*' when it matches by prefix.
+ */
+function admin_notification_format_pattern($pattern, $match_type) {
+	return $pattern . ($match_type == 'prefix' ? '*' : '');
+}
+
+/**
+ * Finds the known core Administrative Notification an id belongs to.
+ *
+ * @param string $id The notification id.
+ *
+ * @return array|false The Notification Pattern, English description and default interval, or false.
+ */
+function admin_notification_known_entry($id) {
+	$id = (string) $id;
+
+	foreach (admin_notification_known() as $pattern => $details) {
+		[$text, $match_type] = admin_notification_parse_pattern($pattern);
+
+		if (($match_type == 'exact' && $id === $text) || ($match_type == 'prefix' && strncmp($id, $text, strlen($text)) === 0)) {
+			return ['pattern' => $pattern, 'name' => $details[0], 'frequency' => $details[1]];
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Returns the id of the Data Collector this process runs on.
+ *
+ * @return int The poller id, 1 for the main Cacti server.
+ */
+function admin_notification_poller_id() : int {
+	global $config;
+
+	return (int) ($config['poller_id'] ?? 1);
+}
+
+/**
+ * Returns the database connection the Administrative Notifications use.  A
+ * remote Data Collector that is online uses the main Cacti database, so that
+ * the settings, totals and Reset of Console > Configuration > Admin
+ * Notifications apply to it.  Otherwise, including a remote Data Collector
+ * that is offline, the default connection is used.
+ *
+ * @return mixed The connection, or false for the default connection.
+ */
+function admin_notification_db() {
+	global $config, $remote_db_cnn_id;
+
+	// an upgrade works on the database it upgrades
+	if (defined('IN_CACTI_INSTALL')) {
+		return false;
+	}
+
+	if (($config['poller_id'] ?? 1) > 1 && ($config['connection'] ?? '') == 'online' && (function_exists('_cacti_is_real_db_conn') ? _cacti_is_real_db_conn($remote_db_cnn_id) : is_object($remote_db_cnn_id))) {
+		return $remote_db_cnn_id;
+	}
+
+	return false;
+}
+
+/**
+ * Returns the key of a notification id in admin_notifications_state.  It is
+ * an index key, not a security control.
+ *
+ * @param string $id The notification id.
+ *
+ * @return string A 32 character key.
+ */
+function admin_notification_hash($id) {
+	return hash('xxh128', (string) $id);
+}
+
+/**
+ * Reports whether a plugin pattern would capture an id Cacti raises: one a
+ * core pattern matches, or a prefix that covers a core pattern.  Patterns
+ * compare without regard to case, as the database compares them.
+ *
+ * @param string $text       The text of the pattern.
+ * @param string $match_type 'exact' or 'prefix'.
+ *
+ * @return bool True when the pattern is reserved for Cacti.
+ */
+function admin_notification_is_reserved($text, $match_type) {
+	$text = strtolower((string) $text);
+
+	if (admin_notification_known_entry($text) !== false) {
+		return true;
+	}
+
+	if ($match_type == 'prefix') {
+		foreach (array_keys(admin_notification_known()) as $known) {
+			$known_text = strtolower(admin_notification_parse_pattern($known)[0]);
+
+			if (strncmp($known_text, $text, strlen($text)) === 0) {
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Reports whether the Administrative Notification tables are present.  They
+ * are absent while the code is newer than the database, during an upgrade.
+ *
+ * @param bool $reset Forget the cached answers.
+ *
+ * @return bool True when the tables exist.
+ */
+function admin_notifications_available($reset = false) {
+	static $available = [];
+
+	if ($reset) {
+		$available = [];
+	}
+
+	$db  = admin_notification_db();
+	$key = is_object($db) ? 'main' : 'default';
+
+	if (!isset($available[$key])) {
+		// asked directly, as db_table_exists() keeps an answer from before an upgrade created the tables
+		$available[$key] = db_fetch_cell("SHOW TABLES LIKE 'admin_notifications'", '', false, $db) && db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'", '', false, $db);
+	}
+
+	return $available[$key];
+}
+
+/**
+ * Determines what raised a notification: the directory name of the plugin
+ * whose file called debounce_run_notification(), or core.
+ *
+ * @param array $trace A backtrace whose first frame is the call to debounce_run_notification().
+ *
+ * @return string The plugin name, or 'core'.
+ */
+function admin_notification_caller_source($trace) {
+	$file = str_replace('\\', '/', (string) ($trace[0]['file'] ?? ''));
+
+	if ($file !== '' && preg_match('#/plugins/([A-Za-z0-9_\-]+)/#', $file, $matches)) {
+		return $matches[1];
+	}
+
+	return 'core';
+}
+
+/**
+ * Reports whether the name and pattern of a notification are fixed, and it
+ * can not be deleted: those Cacti registers itself.
+ *
+ * @param array $notification The admin_notifications row.
+ *
+ * @return bool True for a registered core notification.
+ */
+function admin_notification_is_fixed($notification) {
+	return ($notification['source'] ?? '') == 'core' && ($notification['discovered'] ?? '') != 'on';
+}
+
+/**
+ * Registers an Administrative Notification Pattern if it is not yet
+ * registered.  A pattern another source already owns is left alone, unless
+ * it was only discovered and the administrator has not changed it.
+ * Settings an administrator has changed are never replaced.
+ *
+ * @param string $pattern    The notification id, or a pattern ending in '*' that matches every id beginning with it.
+ * @param string $name       The English description, empty for 'Discovered Debounce'.
+ * @param int    $frequency  The debounce interval in seconds, 0 to send every occurrence.
+ * @param string $source     'core' or the plugin name.
+ * @param bool   $enabled    Whether the notification is sent.
+ * @param bool   $replace    Replace the name and interval of a registration the administrator has not changed.
+ * @param bool   $discovered The pattern is an id discovered when it was raised, rather than a registration.
+ *
+ * @return bool True when the pattern is registered to the source.
+ */
+function admin_notification_register($pattern, $name = '', $frequency = 0, $source = 'core', $enabled = true, $replace = false, $discovered = false) {
+	[$text, $match_type] = admin_notification_parse_pattern($pattern);
+
+	if ($text === '' || !admin_notifications_available()) {
+		return false;
+	}
+
+	$db     = admin_notification_db();
+	$name   = substr($name === '' ? 'Discovered Debounce' : (string) $name, 0, 128);
+	$source = substr((string) $source, 0, 64);
+
+	db_execute_prepared('INSERT IGNORE INTO admin_notifications
+		(pattern, match_type, name, source, enabled, frequency, discovered)
+		VALUES (?, ?, ?, ?, ?, ?, ?)',
+		[$text, $match_type, $name, $source, $enabled ? 'on' : '', max(0, (int) $frequency), $discovered ? 'on' : ''],
+		true, $db);
+
+	if (db_affected_rows($db) > 0) {
+		return true;
+	}
+
+	$existing = db_fetch_row_prepared('SELECT id, source, discovered, custom
+		FROM admin_notifications
+		WHERE pattern = ?
+		AND match_type = ?',
+		[$text, $match_type], true, $db);
+
+	$found     = is_array($existing) && cacti_sizeof($existing);
+	$unclaimed = $found && $existing['discovered'] == 'on' && $existing['custom'] != 'on';
+
+	// a pattern that was not stored, or that core or another plugin owns, is never taken over
+	if (!$found || ($existing['source'] != $source && !($unclaimed && !$discovered))) {
+		return false;
+	}
+
+	if ($replace && !$discovered) {
+		db_execute_prepared('UPDATE admin_notifications
+			SET name = IF(custom = "on", name, ?),
+				frequency = IF(custom = "on", frequency, ?),
+				source = ?,
+				discovered = ""
+			WHERE id = ?',
+			[$name, max(0, (int) $frequency), $source, $existing['id']],
+			true, $db);
+	}
+
+	return true;
+}
+
+/**
+ * Registers every known core Administrative Notification that is not yet
+ * registered.
+ *
+ * @return void No value is returned.
+ */
+function admin_notification_register_known() {
+	foreach (admin_notification_known() as $pattern => $details) {
+		admin_notification_register($pattern, $details[0], $details[1], 'core');
+	}
+}
+
+/**
+ * Finds the Administrative Notification Pattern that matches an id.  An
+ * exact pattern is preferred, then the longest matching prefix.
+ *
+ * @param string $id The notification id.
+ *
+ * @return array The id, enabled and frequency of the pattern, or an empty array.
+ */
+function admin_notification_find($id) {
+	$notification = db_fetch_row_prepared('SELECT id, enabled, frequency
+		FROM admin_notifications
+		WHERE (match_type = "exact" AND pattern = ?)
+		OR (match_type = "prefix" AND pattern != "" AND LEFT(?, CHAR_LENGTH(pattern)) = pattern)
+		ORDER BY match_type = "exact" DESC, CHAR_LENGTH(pattern) DESC
+		LIMIT 1',
+		[(string) $id, (string) $id], true, admin_notification_db());
+
+	return is_array($notification) ? $notification : [];
+}
+
+/**
+ * Decides whether an Administrative Notification is sent now.  The id is
+ * matched to its Notification Pattern, whose status and debounce interval
+ * an administrator sets under Console > Configuration > Admin
+ * Notifications.  An id that no pattern matches is registered as a
+ * 'Discovered Debounce' with the caller's interval.  Each id is debounced
+ * separately, so a notification for one Data Collector does not suppress
+ * the same notification for another.
+ *
+ * @param mixed $id        The notification id.
+ * @param int   $frequency The debounce interval in seconds used when the id is first registered.  0 sends every occurrence.
+ *
+ * @return bool True when the notification should be sent, false otherwise.
+ */
 function debounce_run_notification(mixed $id, int $frequency = 7200) : bool {
+	$id = (string) $id;
+
+	if (!admin_notifications_available()) {
+		return debounce_run_notification_legacy($id, $frequency);
+	}
+
+	$db           = admin_notification_db();
+	$now          = time();
+	$notification = admin_notification_find($id);
+
+	if (!cacti_sizeof($notification)) {
+		$known = admin_notification_known_entry($id);
+
+		if ($known !== false) {
+			admin_notification_register($known['pattern'], $known['name'], $known['frequency'], 'core');
+		} else {
+			$source = admin_notification_caller_source(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1));
+
+			admin_notification_register($id, '', $frequency, $source, true, false, true);
+		}
+
+		$notification = admin_notification_find($id);
+
+		// the database is unavailable, so keep the notification flowing
+		if (!cacti_sizeof($notification)) {
+			return true;
+		}
+	}
+
+	db_execute_prepared('UPDATE admin_notifications
+		SET total_logged = total_logged + 1, last_logged = ?
+		WHERE id = ?',
+		[$now, $notification['id']], true, $db);
+
+	$hash      = admin_notification_hash($id);
+	$frequency = (int) $notification['frequency'];
+
+	// a remote Data Collector that can not reach the main database keeps its counts for poller_recovery.php to send
+	$pending = ($db === false && admin_notification_poller_id() > 1) ? 1 : 0;
+
+	// every id the pattern matches is recorded, so its instances can be counted
+	$recorded = db_execute_prepared('INSERT INTO admin_notifications_state
+		(hash, notification_id, instance, last_logged, pending_logged)
+		VALUES (?, ?, ?, ?, ?)
+		ON DUPLICATE KEY UPDATE notification_id = VALUES(notification_id), last_logged = VALUES(last_logged),
+			pending_logged = pending_logged + VALUES(pending_logged)',
+		[$hash, $notification['id'], substr($id, 0, 1024), $now, $pending], true, $db);
+
+	if ($notification['enabled'] != 'on') {
+		return false;
+	}
+
+	// an id whose state could not be written sends, as a failed lookup does
+	if ($recorded === false) {
+		return true;
+	}
+
+	// claim the send atomically, so concurrent processes send it once per interval
+	$claimed = db_execute_prepared('UPDATE admin_notifications_state
+		SET last_sent = ?
+		WHERE hash = ?
+		AND (? <= 0 OR last_sent = 0 OR CAST(last_sent AS SIGNED) < CAST(? AS SIGNED) - ?)',
+		[$now, $hash, $frequency, $now, $frequency], true, $db);
+
+	// a claim that could not be written sends, as a failed lookup does
+	$send = $frequency <= 0 || $claimed === false || db_affected_rows($db) > 0;
+
+	if ($send) {
+		db_execute_prepared('UPDATE admin_notifications
+			SET total_sent = total_sent + 1, last_sent = ?
+			WHERE id = ?',
+			[$now, $notification['id']], true, $db);
+
+		db_execute_prepared('UPDATE admin_notifications_state
+			SET pending_sent = pending_sent + ?
+			WHERE hash = ?',
+			[$pending, $hash], true, $db);
+	}
+
+	return $send;
+}
+
+/**
+ * Removes Administrative Notification Patterns, and the debounce state of
+ * their ids.
+ *
+ * @param array $ids The admin_notifications ids.
+ *
+ * @return void No value is returned.
+ */
+function admin_notification_delete($ids) {
+	$ids = array_values(array_filter(array_map('intval', (array) $ids)));
+
+	if (!cacti_sizeof($ids)) {
+		return;
+	}
+
+	$db     = admin_notification_db();
+	$sql_in = implode(',', array_fill(0, cacti_sizeof($ids), '?'));
+
+	db_execute_prepared("DELETE FROM admin_notifications_state
+		WHERE notification_id IN ($sql_in)",
+		$ids, true, $db);
+
+	db_execute_prepared("DELETE FROM admin_notifications
+		WHERE id IN ($sql_in)",
+		$ids, true, $db);
+}
+
+/**
+ * Removes the Administrative Notification Patterns a plugin registered or
+ * that were discovered from its files.
+ *
+ * @param string $source  The plugin name.
+ * @param string $pattern A single Notification Pattern, or empty for all of them.
+ *
+ * @return void No value is returned.
+ */
+function admin_notification_unregister($source, $pattern = '') {
+	if ($source === '' || $source === 'core' || !admin_notifications_available()) {
+		return;
+	}
+
+	$db = admin_notification_db();
+
+	if ($pattern !== '') {
+		[$text, $match_type] = admin_notification_parse_pattern($pattern);
+
+		$ids = db_fetch_assoc_prepared('SELECT id
+			FROM admin_notifications
+			WHERE BINARY source = ?
+			AND pattern = ?
+			AND match_type = ?',
+			[$source, $text, $match_type], true, $db);
+	} else {
+		$ids = db_fetch_assoc_prepared('SELECT id
+			FROM admin_notifications
+			WHERE BINARY source = ?',
+			[$source], true, $db);
+	}
+
+	admin_notification_delete(is_array($ids) ? array_column($ids, 'id') : []);
+}
+
+/**
+ * The settings based debounce used until the database is upgraded with the
+ * admin_notifications tables.
+ */
+function debounce_run_notification_legacy(mixed $id, int $frequency = 7200) : bool {
 	$key = 'debounce_' . md5($id);
 
 	// debounce admin emails
@@ -10510,9 +11677,6 @@ function debounce_run_notification(mixed $id, int $frequency = 7200) : bool {
 /**
  * Return an array of sorted and unique IDs
  *
- * @param mixed $ids
- * @param bool  $shouldExplode
- *
  * @return array<int>
  */
 function cacti_unique_ids(mixed $ids, bool $shouldExplode = true) : array {
@@ -10524,7 +11688,7 @@ function cacti_unique_ids(mixed $ids, bool $shouldExplode = true) : array {
 		$ids = [$ids];
 	}
 
-	$ids = array_map('intval', array_filter(array_unique($ids)));
+	$ids = array_map(intval(...), array_filter(array_unique($ids)));
 	sort($ids);
 
 	return $ids;
@@ -10534,8 +11698,6 @@ function cacti_unique_ids(mixed $ids, bool $shouldExplode = true) : array {
  * Record a log of depreciated use
  *
  * @param string $text text to insert
- *
- * @return void
  */
 function cacti_depreciated(string $text) : void {
 	cacti_debug_backtrace('WARN Depreciated use of ' . $text . ' at ');
@@ -10554,11 +11716,14 @@ function substring_index(string $subject, string $delim, int $count) : string {
 }
 
 function cacti_format_ipv6_colon(string $address) : string {
-	if (!filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+	if (str_contains($address, '[')) {
 		return $address;
 	}
 
-	if (str_contains($address, '[')) {
+	// validate a link-local address without its zone index, fe80::1%eth0
+	$ip_only = preg_match('/^(.+)%[A-Za-z0-9_.-]+$/', $address, $matches) ? $matches[1] : $address;
+
+	if (!filter_var($ip_only, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return $address;
 	}
 
@@ -10628,7 +11793,7 @@ function text_substitute_line(string $source, string $regex, callable $parser, a
 	return $result;
 }
 
-function text_get_regex_array(mixed $extraSubstitutions = []) : array {
+function text_get_regex_array(mixed $extraSubstitutions = null) : array {
 	static $regex_array = [];
 	static $regex_extra = [];
 
@@ -10659,6 +11824,35 @@ function text_get_regex_array(mixed $extraSubstitutions = []) : array {
 	}
 
 	return array_merge($regex_array, $regex_extra);
+}
+
+/**
+ * _text_regex_replace_ids - links or names every id listed in a text_regex match
+ *
+ * Internal helper shared by the text_regex_*() linkers whose names come from a
+ * cache the caller already holds.  An empty id list returns the whole match.
+ *
+ * @param array  $matches The four match groups: whole match, prefix, ids, suffix
+ * @param mixed  $link    Whether to render each id as a link
+ * @param string $url     The sprintf() pattern of the edit page, relative to the Cacti URL
+ * @param mixed  $cache   The id => name cache of the calling linker
+ *
+ * @return string The replacement text
+ */
+function _text_regex_replace_ids(array $matches, mixed $link, string $url, mixed $cache) : string {
+	$result = $matches[0];
+
+	$ids = cacti_unique_ids($matches[2]);
+
+	if (cacti_sizeof($ids)) {
+		$result = '';
+
+		foreach ($ids as $id) {
+			$result .= text_regex_replace($id, $link, $url, $matches, $cache);
+		}
+	}
+
+	return $result;
 }
 
 function text_regex_replace(int $id, string $link, string $url, array $matches, array $cache) : string {
@@ -10817,19 +12011,7 @@ function text_regex_poller(array $matches, mixed $link = false) : string {
 		);
 	}
 
-	$result = $matches[0];
-
-	$poller_ids = cacti_unique_ids($matches[2]);
-
-	if (cacti_sizeof($poller_ids)) {
-		$result = '';
-
-		foreach ($poller_ids as $poller_id) {
-			$result .= text_regex_replace($poller_id, $link, 'pollers.php?action=edit&id=%s', $matches, $poller_cache);
-		}
-	}
-
-	return $result;
+	return _text_regex_replace_ids($matches, $link, 'pollers.php?action=edit&id=%s', $poller_cache);
 }
 
 function text_regex_dataquery(array $matches, mixed $link = false) : string {
@@ -10844,19 +12026,7 @@ function text_regex_dataquery(array $matches, mixed $link = false) : string {
 		);
 	}
 
-	$result = $matches[0];
-
-	$query_ids = cacti_unique_ids($matches[2]);
-
-	if (cacti_sizeof($query_ids)) {
-		$result = '';
-
-		foreach ($query_ids as $query_id) {
-			$result .= text_regex_replace($query_id, $link, 'data_queries.php?action=edit&id=%s', $matches, $query_cache);
-		}
-	}
-
-	return $result;
+	return _text_regex_replace_ids($matches, $link, 'data_queries.php?action=edit&id=%s', $query_cache);
 }
 
 function text_regex_rra(array $matches, mixed $link = false) : string {
@@ -10911,7 +12081,7 @@ function text_regex_graphs(array $matches, mixed $link = false) : string {
 		if ($link) {
 			$result .= $matches[1] . "<a href='" . htmle($graph_add) . '\'>' . $title . '</a>' . $matches[3];
 		} else {
-			$result .= $title . $matches[3];
+			$result .= $matches[1] . $title . $matches[3];
 		}
 	}
 
@@ -10930,19 +12100,7 @@ function text_regex_graphtemplates(array $matches, mixed $link = false) : string
 		);
 	}
 
-	$result = $matches[0];
-
-	$ids = cacti_unique_ids($matches[2]);
-
-	if (cacti_sizeof($ids)) {
-		$result = '';
-
-		foreach ($ids as $id) {
-			$result .= text_regex_replace($id, $link, 'graph_templates.php?action=template_edit&id=%s', $matches, $templates_cache);
-		}
-	}
-
-	return $result;
+	return _text_regex_replace_ids($matches, $link, 'graph_templates.php?action=template_edit&id=%s', $templates_cache);
 }
 
 function text_regex_users(array $matches, mixed $link = false) : string {
@@ -10984,19 +12142,7 @@ function text_regex_rule(array $matches, mixed $link = false) : string {
 		);
 	}
 
-	$result = $matches[0];
-
-	$dev_ids = cacti_unique_ids($matches[2]);
-
-	if (cacti_sizeof($dev_ids)) {
-		$result = '';
-
-		foreach ($dev_ids as $rule_id) {
-			$result .= text_regex_replace($rule_id, $link, 'automation_graph_rules.php?action=edit&id=%s', $matches, $rules_cache);
-		}
-	}
-
-	return $result;
+	return _text_regex_replace_ids($matches, $link, 'automation_graph_rules.php?action=edit&id=%s', $rules_cache);
 }
 
 function get_keyup_delay() : int {
@@ -11102,9 +12248,9 @@ function cacti_normalize_windows_path(mixed $path) : string {
 	 * preserved for UNC share comparison; then strip bare \\?\ which only
 	 * wraps drive-letter paths for filesystem APIs.
 	 */
-	if (strpos($lower, '\\\\?\\unc\\') === 0) {
+	if (str_starts_with($lower, '\\\\?\\unc\\')) {
 		$lower = '\\\\' . substr($lower, 8);
-	} elseif (strpos($lower, '\\\\?\\') === 0) {
+	} elseif (str_starts_with($lower, '\\\\?\\')) {
 		$lower = substr($lower, 4);
 	}
 
@@ -11145,7 +12291,9 @@ function cacti_path_is_within(string $candidate, string $base, ?bool $windows = 
 		$base_resolved = cacti_normalize_windows_path($base_resolved);
 	}
 
-	return strpos($resolved, $base_resolved . '/') === 0 || $resolved === $base_resolved;
+	/* rtrim() so a filesystem root ('/') is a prefix of everything below it
+	 * instead of being compared as '//'. */
+	return str_starts_with($resolved, rtrim($base_resolved, '/') . '/') || $resolved === $base_resolved;
 }
 
 /**
@@ -11163,7 +12311,7 @@ function cacti_path_is_within(string $candidate, string $base, ?bool $windows = 
  * @return mixed The validated absolute path, or false when invalid
  */
 function validate_relative_path_within(mixed $path, string $base_dir) : mixed {
-	if (!is_string($path) || $path === '' || strpos($path, "\0") !== false) {
+	if (!is_string($path) || $path === '' || str_contains($path, "\0")) {
 		return false;
 	}
 
@@ -11220,6 +12368,192 @@ function validate_relative_path_within(mixed $path, string $base_dir) : mixed {
 	$resolved = realpath($deepest_existing);
 
 	return $resolved !== false && cacti_path_is_within($resolved, $base_real) ? $candidate : false;
+}
+
+/**
+ * cacti_path_root - returns the root of a '/'-separated path
+ *
+ * A leading '/' (POSIX, or a UNC path once its backslashes are folded) is the
+ * root '/'.  A drive letter followed by '/' or ending the string is a Windows
+ * root such as 'C:/'.  Drive roots are recognised on every platform, so a
+ * Windows-style absolute path supplied on POSIX is treated as absolute and
+ * fails containment rather than being read as a relative directory 'C:'.
+ *
+ * @param string $path A path with '/' separators
+ *
+ * @return string The root ('/', 'C:/') or '' for a relative path
+ */
+function cacti_path_root(string $path) : string {
+	if (str_starts_with($path, '/')) {
+		return '/';
+	}
+
+	if (preg_match('#^[A-Za-z]:(/|$)#', $path)) {
+		return substr($path, 0, 2) . '/';
+	}
+
+	return '';
+}
+
+/**
+ * cacti_path_canonicalize - lexically canonicalizes a path
+ *
+ * Backslashes become '/', repeated separators collapse, '.' segments are
+ * dropped and '..' removes the preceding segment.  A relative path keeps any
+ * leading '..' it cannot resolve; an absolute path drops '..' at the root, so
+ * '/a/../../b' is '/b'.  The result has no trailing slash except for a bare
+ * root.  The filesystem is never consulted, so symlinks are not resolved and
+ * '~' is an ordinary name.
+ *
+ * @param string $path The path to canonicalize
+ *
+ * @return string The canonical path, or '' for an empty path
+ */
+function cacti_path_canonicalize(string $path) : string {
+	$path = str_replace('\\', '/', $path);
+	$root = cacti_path_root($path);
+	$rest = (string) substr($path, strlen(rtrim($root, '/')));
+
+	$parts = [];
+
+	foreach (explode('/', $rest) as $part) {
+		if ($part === '' || $part === '.') {
+			continue;
+		}
+
+		if ($part === '..' && $parts !== [] && end($parts) !== '..') {
+			array_pop($parts);
+
+			continue;
+		}
+
+		if ($part !== '..' || $root === '') {
+			$parts[] = $part;
+		}
+	}
+
+	return $root . implode('/', $parts);
+}
+
+/**
+ * cacti_path_is_base_path - lexically tests whether a path lies under a base
+ *
+ * Both paths are canonicalized first.  The comparison appends a separator so
+ * '/base/foobar' is not under '/base/foo', and is case sensitive.  A path is
+ * under itself.
+ *
+ * @param string $base The base path
+ * @param string $path The path to test
+ *
+ * @return bool True when $path equals $base or lies below it
+ */
+function cacti_path_is_base_path(string $base, string $path) : bool {
+	$base = cacti_path_canonicalize($base);
+	$path = cacti_path_canonicalize($path);
+
+	if ($base === '' || $path === '') {
+		return false;
+	}
+
+	return str_starts_with($path . '/', rtrim($base, '/') . '/');
+}
+
+/**
+ * cacti_path_within - resolves an untrusted path against a trusted base
+ *
+ * Containment is checked twice.  The candidate is first resolved against the
+ * base lexically with cacti_path_canonicalize(), and anything that climbs out
+ * with '..' or names an unrelated absolute path is rejected.  The deepest part
+ * of the result that exists is then resolved with realpath(), following every
+ * symlink, and must still lie inside the real base (cacti_path_is_within()).
+ * A symlink whose target stays inside the base is accepted; one that leads out
+ * is rejected, and so is a dangling symlink, whose eventual target is unknown.
+ * Segments that do not exist yet are allowed, so the helper also suits a file
+ * that is about to be written.
+ *
+ * Unlike validate_relative_path_within(), the candidate may be absolute or
+ * contain '.' and '..', and in-base symlinks are followed rather than refused.
+ * The return value is the physical location that was checked, with '/'
+ * separators, so the caller uses that rather than a path through a symlink
+ * that could be repointed after the check.
+ *
+ * @param string $base      The trusted absolute base directory, which must exist
+ * @param string $candidate An untrusted path, relative to $base or absolute
+ *
+ * @return string|false The contained physical path, or false when the
+ *                      candidate escapes the base or either input is invalid
+ */
+function cacti_path_within(string $base, string $candidate) : string|false {
+	/* A null byte throws a ValueError from the filesystem functions, and a
+	 * stream wrapper is never a contained local path. */
+	foreach ([$base, $candidate] as $path) {
+		if ($path === '' || str_contains($path, "\0") || str_contains($path, '://')) {
+			return false;
+		}
+	}
+
+	$abs_base = cacti_path_canonicalize($base);
+
+	if (cacti_path_root($abs_base) === '') {
+		return false;
+	}
+
+	$candidate = str_replace('\\', '/', $candidate);
+	$abs_cand  = cacti_path_canonicalize(cacti_path_root($candidate) !== '' ? $candidate : $abs_base . '/' . $candidate);
+
+	if (!cacti_path_is_base_path($abs_base, $abs_cand)) {
+		return false;
+	}
+
+	/* Resolve the base as given, not its lexical form.  Canonicalizing folds a
+	 * UNC root (\\server\share) to '/server/share', which Windows reads as a
+	 * directory on the current drive, so the walk starts from the native
+	 * resolved base instead. */
+	$real_base = realpath($base);
+
+	if ($real_base === false || !is_dir($real_base)) {
+		return false;
+	}
+
+	$relative = ltrim(substr($abs_cand, strlen($abs_base)), '/');
+	$existing = $real_base;
+	$missing  = [];
+
+	if ($relative !== '') {
+		$walk = rtrim($real_base, '/\\');
+
+		foreach (explode('/', $relative) as $segment) {
+			$walk .= '/' . $segment;
+
+			if ($missing === [] && file_exists($walk)) {
+				$existing = $walk;
+
+				continue;
+			}
+
+			/* file_exists() follows a link and is false for a dangling one,
+			 * whose target cannot be checked and could later lie anywhere. */
+			if (is_link($walk)) {
+				return false;
+			}
+
+			$missing[] = $segment;
+		}
+	}
+
+	$real_target = realpath($existing);
+
+	if ($real_target === false || !cacti_path_is_within($real_target, $real_base)) {
+		return false;
+	}
+
+	$real_target = str_replace('\\', '/', $real_target);
+
+	if ($missing === []) {
+		return $real_target;
+	}
+
+	return rtrim($real_target, '/') . '/' . implode('/', $missing);
 }
 
 /**

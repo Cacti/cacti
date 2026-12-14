@@ -52,3 +52,32 @@ it('returns false without throwing when MySQL is unreachable', function () {
 
 	expect($result)->toBe(false);
 });
+
+it('builds the SSL driver options before failing on an unreachable MySQL', function (string $ca, string $capath) {
+	if (!extension_loaded('pdo_mysql')) {
+		test()->markTestSkipped('pdo_mysql extension not loaded; SSL options cannot be exercised.');
+	}
+
+	// Any existing file or directory satisfies the existence checks; the
+	// connection is refused before TLS, so their contents never matter.
+	$result = db_connect_real(
+		'127.0.0.1',
+		'invalid_user',
+		'invalid_pass',
+		'invalid_db',
+		'mysql',
+		1,
+		0,
+		true,
+		__FILE__,
+		__FILE__,
+		$ca,
+		$capath,
+		true
+	);
+
+	expect($result)->toBe(false);
+})->with([
+	'CA file' => [__FILE__, ''],
+	'CA path' => ['', __DIR__],
+]);

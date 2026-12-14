@@ -44,7 +44,7 @@ test('data_query_edit confines the XML existence check with cacti_path_is_within
 });
 
 test('data_query_edit rejects a NUL byte before the filesystem call', function () use ($src) {
-	expect($src)->toContain('strpos($xml_filename, "\0") === false');
+	expect($src)->toContain('!str_contains($xml_filename, "\0")');
 });
 
 test('data_query_edit reads existence via is_file on the confined filename', function () use ($src) {
@@ -56,7 +56,7 @@ test('data_query_edit no longer uses a raw case-sensitive prefix comparison', fu
 });
 
 test('NUL-byte guard precedes the cacti_path_is_within() call', function () use ($src) {
-	$nul_pos    = strpos($src, 'strpos($xml_filename, "\0") === false');
+	$nul_pos    = strpos($src, '!str_contains($xml_filename, "\0")');
 	$within_pos = strpos($src, 'cacti_path_is_within($xml_filename, CACTI_PATH_BASE)');
 
 	expect($nul_pos)->not->toBeFalse()

@@ -76,12 +76,15 @@ include/themes/custom.css
 !include/themes/classic/*
 !include/themes/dark/*
 !include/themes/deepness/*
+!include/themes/emerald/*
 !include/themes/modern/*
 !include/themes/paper-plane/*
 !include/themes/paw/*
 !include/themes/raspberry/*
 !include/themes/sunrise/*
 !include/themes/midwinter/*
+!include/themes/canvas/*
+!include/themes/daybreak/*
 
 # Ignore any mac DS_Store files
 .DS_Store
@@ -163,3 +166,8 @@ verify_task*.php
 /include/js/lzjs.js
 /include/js/screenfull.js
 /include/js/select2.js
+
+# Pinned first-party plugin checkouts for theme browser fixtures
+.theme-plugins/
+
+__pycache__/

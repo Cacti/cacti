@@ -32,8 +32,6 @@
  * @param int   $curr_time       The base date (time since epoch)
  * @param int   $timespan_given  The timespan as given by global_arrays.php($graph_timespans)
  * @param int   $first_weekdayid The first weekday (numeric representation)
- *
- * @return void
  */
 function get_timespan(array &$span, int $curr_time, int $timespan_given, int $first_weekdayid) : void {
 	// unless changed later, $span['end_now'] is always $curr_time
@@ -247,8 +245,6 @@ function shift_right_boundary(array &$span, string $direction, mixed $shift_size
  * @param array  &$span      A given timespan (start/end time as time-since-epoch and human readable)
  * @param string $direction  The direction either "-" for shifting left, "+" for shifting right
  * @param mixed  $shift_size An amount of shifting
- *
- * @return void
  */
 function shift_time(array &$span, string $direction, mixed $shift_size) : void {
 	// move left/right according to $direction

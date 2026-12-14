@@ -18,29 +18,29 @@ require_once __DIR__ . '/../../../lib/functions.php';
 
 // --- get_current_script_name ---
 
-test('get_current_script_name function exists', function () {
+test('get_current_script_name function exists', function (): void {
 	expect(function_exists('get_current_script_name'))->toBeTrue();
 });
 
-test('get_current_script_name returns a string', function () {
+test('get_current_script_name returns a string', function (): void {
 	$_SERVER['SCRIPT_NAME'] = '/cacti/index.php';
 
 	expect(get_current_script_name())->toBeString();
 });
 
-test('get_current_script_name returns basename from SCRIPT_NAME', function () {
+test('get_current_script_name returns basename from SCRIPT_NAME', function (): void {
 	$_SERVER['SCRIPT_NAME'] = '/cacti/index.php';
 
 	expect(get_current_script_name())->toBe('index.php');
 });
 
-test('get_current_script_name strips leading path segments', function () {
+test('get_current_script_name strips leading path segments', function (): void {
 	$_SERVER['SCRIPT_NAME'] = '/var/www/html/cacti/graph_view.php';
 
 	expect(get_current_script_name())->toBe('graph_view.php');
 });
 
-test('get_current_script_name returns empty string when no server vars set', function () {
+test('get_current_script_name returns empty string when no server vars set', function (): void {
 	unset($_SERVER['SCRIPT_NAME'], $_SERVER['SCRIPT_FILENAME']);
 
 	expect(get_current_script_name())->toBe('');

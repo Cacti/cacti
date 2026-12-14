@@ -1,0 +1,1 @@
+Do not flag a data source as an orphan while the device still reports its index, and clear that state on re-index

@@ -35,47 +35,64 @@
 function get_rrdfile_names(int $thread_id = 1, int $max_threads = 1) : array {
 	static $dsrows = [];
 
-	if ($max_threads == 1) {
-		return db_fetch_assoc('SELECT dtd.local_data_id, data_source_path, rrd_num AS dsses, GROUP_CONCAT(DISTINCT data_source_name) AS dsnames
+	$slice = $thread_id . ':' . $max_threads;
+
+	// Stream data sources are written by a receiver and never have poller items
+	$sql_polled = '(pi.local_data_id IS NOT NULL OR di.type_id IN (' . DATA_INPUT_TYPE_STREAM . ', ' . DATA_INPUT_TYPE_STREAM_QUERY . '))';
+
+	if ($max_threads === 1) {
+		return db_fetch_assoc('SELECT dtd.local_data_id, dtd.data_source_path, dtd.rrd_step,
+			COUNT(DISTINCT dtr.data_source_name) AS dsses, GROUP_CONCAT(DISTINCT dtr.data_source_name) AS dsnames
 			FROM data_template_data AS dtd
 			INNER JOIN data_template_rrd AS dtr
 			ON dtd.local_data_id = dtr.local_data_id
 			LEFT JOIN poller_item AS pi
 			ON pi.local_data_id = dtd.local_data_id
-			WHERE pi.local_data_id IS NOT NULL
-			AND data_source_path != ""
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
+			WHERE ' . $sql_polled . '
+			AND dtd.data_source_path != ""
 			AND dtd.local_data_id != 0
 			GROUP BY dtd.local_data_id');
 	}
 
-	if (cacti_sizeof($dsrows)) {
-		return $dsrows;
+	if (cacti_sizeof($dsrows[$slice] ?? [])) {
+		return $dsrows[$slice];
 	} else {
 		$dsses_total = db_fetch_cell('SELECT COUNT(DISTINCT dtd.local_data_id)
 			FROM data_template_data AS dtd
 			LEFT JOIN poller_item AS pi
 			ON pi.local_data_id = dtd.local_data_id
-			WHERE pi.local_data_id IS NOT NULL
-			AND data_source_path != ""
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
+			WHERE ' . $sql_polled . '
+			AND dtd.data_source_path != ""
 			AND dtd.local_data_id != 0');
 
-		$split_size = ceil($dsses_total / $max_threads);
-		$start      = (($thread_id - 1) * $split_size) + 1;
+		/**
+		 * LIMIT takes a zero based offset, and only a stable order keeps the
+		 * slices of the parallel workers disjoint and complete.
+		 */
+		$split_size = (int) ceil($dsses_total / $max_threads);
+		$offset     = ($thread_id - 1) * $split_size;
 
-		$rows = db_fetch_assoc("SELECT dtd.local_data_id, data_source_path,
-			rrd_num AS dsses, GROUP_CONCAT(DISTINCT data_source_name) AS dsnames
+		$rows = db_fetch_assoc("SELECT dtd.local_data_id, dtd.data_source_path, dtd.rrd_step,
+			COUNT(DISTINCT dtr.data_source_name) AS dsses, GROUP_CONCAT(DISTINCT dtr.data_source_name) AS dsnames
 			FROM data_template_data AS dtd
 			INNER JOIN data_template_rrd AS dtr
 			ON dtd.local_data_id = dtr.local_data_id
 			LEFT JOIN poller_item AS pi
 			ON pi.local_data_id = dtd.local_data_id
-			WHERE pi.local_data_id IS NOT NULL
-			AND data_source_path != ''
+			LEFT JOIN data_input AS di
+			ON di.id = dtd.data_input_id
+			WHERE $sql_polled
+			AND dtd.data_source_path != ''
 			AND dtd.local_data_id != 0
 			GROUP BY dtd.local_data_id
-			LIMIT $start, $split_size");
+			ORDER BY dtd.local_data_id
+			LIMIT $offset, $split_size");
 
-		$dsrows = $rows;
+		$dsrows[$slice] = $rows;
 
 		if (cacti_sizeof($rows)) {
 			return $rows;
@@ -90,8 +107,6 @@ function get_rrdfile_names(int $thread_id = 1, int $max_threads = 1) : array {
  * when running in debug mode.
  *
  * @param string $message The message to display
- *
- * @return void
  */
 function dsstats_debug($message) : void {
 	global $debug;
@@ -109,8 +124,6 @@ function dsstats_debug($message) : void {
  * @param string $interval  Either 'daily', 'weekly', 'monthly', or 'yearly'
  * @param string $type      The statistics type to store
  * @param int    $thread_id The dsstats parallel thread id
- *
- * @return void
  */
 function dsstats_get_and_store_ds_avgpeak_values(string $interval, string $type, int $thread_id = 1) : void {
 	global $total_user, $total_system, $total_real, $total_dsses;
@@ -125,7 +138,7 @@ function dsstats_get_and_store_ds_avgpeak_values(string $interval, string $type,
 
 	$max_threads = read_config_option('dsstats_parallel');
 	$mode        = read_config_option('dsstats_mode');
-	$peak        = read_config_option('dsstats_peak') == 'on' ? true : false;
+	$peak        = read_config_option('dsstats_peak') == 'on';
 
 	if (empty($max_threads)) {
 		$max_threads = 1;
@@ -141,7 +154,7 @@ function dsstats_get_and_store_ds_avgpeak_values(string $interval, string $type,
 	$stats      = [];
 	$rrd_files += cacti_sizeof($rrdfiles);
 
-	$use_proxy  = (read_config_option('storage_location') > 0 ? true : false);
+	$use_proxy  = (read_config_option('storage_location') > 0);
 
 	// open a pipe to rrdtool for writing and reading
 	if ($use_proxy) {
@@ -169,7 +182,14 @@ function dsstats_get_and_store_ds_avgpeak_values(string $interval, string $type,
 				$local_data_id = $file['local_data_id'];
 				$dsnames       = explode(',', $file['dsnames']);
 
-				$stats[$local_data_id] = dsstats_obtain_data_source_avgpeak_values($local_data_id, $rrdfile, $interval, $mode, $peak, $rrd_process);
+				$stats[$local_data_id] = dsstats_obtain_data_source_avgpeak_values($local_data_id, $rrdfile, $interval, $mode, $peak, $rrd_process, (int) ($file['rrd_step'] ?? 300));
+
+				// write as we go, so a large slice is not held in memory until the end
+				if (cacti_sizeof($stats) >= 1000) {
+					dsstats_write_buffer($stats, $interval, $mode);
+
+					$stats = [];
+				}
 			} else {
 				$data_source_name = db_fetch_cell_prepared('SELECT name_cache
 					FROM data_template_data
@@ -212,8 +232,6 @@ function dsstats_get_and_store_ds_avgpeak_values(string $interval, string $type,
  * @param string $interval    'daily', 'weekly', 'monthly', and 'yearly'.  Used for determining the table to
  *                            update during the dumping of the buffer.
  * @param int    $mode        The mode of collection legacy '0' or advanced '1'
- *
- * @return void
  */
 function dsstats_write_buffer(array &$stats_array, string $interval, int $mode) : void {
 	$outbuf     = '';
@@ -222,7 +240,7 @@ function dsstats_write_buffer(array &$stats_array, string $interval, int $mode) 
 	$max_packet = 256000;
 
 	// Format $stats[ldi][avg|max][rrd_name][metric] = $value
-	if ($mode == 1) {
+	if ($mode === 1) {
 		$sql_prefix = "INSERT INTO data_source_stats_$interval
 			(local_data_id, rrd_name, cf, average, peak, p95n, p90n, p75n, p50n, p25n, sum, stddev, lslslope, lslint, lslcorrel) VALUES";
 
@@ -247,6 +265,12 @@ function dsstats_write_buffer(array &$stats_array, string $interval, int $mode) 
 			peak=VALUES(peak)';
 	}
 
+	if ($mode === 1) {
+		$metrics = ['avg', 'peak', 'p95n', 'p90n', 'p75n', 'p50n', 'p25n', 'sum', 'stddev', 'lslslope', 'lslint', 'lslcorrel'];
+	} else {
+		$metrics = ['avg', 'peak'];
+	}
+
 	$overhead = strlen($sql_prefix) + strlen($sql_suffix);
 
 	// don't attempt to process an empty array
@@ -262,33 +286,20 @@ function dsstats_write_buffer(array &$stats_array, string $interval, int $mode) 
 					}
 
 					foreach ($cf_stats as $rrd_name => $stats) {
-						if ($mode == 0) {
-							$outbuf .= ($i == 1 ? ' ' : ', ') . "('" .
-								$local_data_id . "','" .
-								$rrd_name . "','" .
-								$mycf . "','" .
-								$stats['avg'] . "','" .
-								$stats['peak'] . "')";
-						} else {
-							$outbuf .= ($i == 1 ? ' ' : ', ') . "('" .
-								$local_data_id . "','" .
-								$rrd_name . "','" .
-								$mycf . "','" .
-								$stats['avg'] . "','" .
-								$stats['peak'] . "','" .
-								$stats['p95n'] . "','" .
-								$stats['p90n'] . "','" .
-								$stats['p75n'] . "','" .
-								$stats['p50n'] . "','" .
-								$stats['p25n'] . "','" .
-								$stats['sum'] . "','" .
-								$stats['stddev'] . "','" .
-								$stats['lslslope'] . "','" .
-								$stats['lslint'] . "','" .
-								$stats['lslcorrel'] . "')";
+						$values = [];
+
+						foreach ($metrics as $metric) {
+							$values[] = dsstats_sql_value($stats[$metric] ?? 'NULL');
 						}
 
-						$out_length += strlen($outbuf);
+						$outbuf .= ($i === 1 ? ' ' : ', ') . "('" .
+							$local_data_id . "','" .
+							$rrd_name . "','" .
+							$mycf . "'," .
+							implode(',', $values) . ')';
+
+						// $outbuf holds the whole batch, so its length is the batch size
+						$out_length = strlen($outbuf);
 
 						if (($out_length + $overhead) > $max_packet) {
 							db_execute($sql_prefix . $outbuf . $sql_suffix);
@@ -319,6 +330,23 @@ function dsstats_write_buffer(array &$stats_array, string $interval, int $mode) 
 }
 
 /**
+ * dsstats_sql_value - formats one statistic for the bulk insert.  Unknown
+ * values must be written as SQL NULL.  A quoted 'NULL' or '' is coerced to 0
+ * by MySQL outside of strict mode, which records a false zero.
+ *
+ * @param mixed $value The parsed RRDtool value, or 'NULL' for unknown
+ *
+ * @return string An unquoted number or NULL
+ */
+function dsstats_sql_value(mixed $value) : string {
+	if (is_numeric($value)) {
+		return trim((string) $value);
+	}
+
+	return 'NULL';
+}
+
+/**
  * dsstats_obtain_data_source_avgpeak_values - this routine, given the rrdfile name, interval and RRDtool process
  * pipes, will obtain the average a peak values from the RRDfile.  It does this in two steps:
  *
@@ -339,10 +367,11 @@ function dsstats_write_buffer(array &$stats_array, string $interval, int $mode) 
  * @param int    $mode          If we should be collecting legacy stats or not
  * @param bool   $peak          If the peak should be take from the max cf
  * @param array  $rrd_process   Pipes to the background RRDtool process
+ * @param int    $rrd_step      The step of the RRDfile in seconds
  *
  * @return array An array of AVERAGE, and MAX values in an RRDfile by Data Source name
  */
-function dsstats_obtain_data_source_avgpeak_values(int $local_data_id, string $rrdfile, string $interval, int $mode, bool $peak, array $rrd_process) : array {
+function dsstats_obtain_data_source_avgpeak_values(int $local_data_id, string $rrdfile, string $interval, int $mode, bool $peak, array $rrd_process, int $rrd_step = 300) : array {
 	global $user_time, $system_time, $real_time;
 
 	$use_proxy = (read_config_option('storage_location') ? true : false);
@@ -363,12 +392,14 @@ function dsstats_obtain_data_source_avgpeak_values(int $local_data_id, string $r
 			WHERE local_data_id = ?',
 			[$local_data_id]);
 
-		if ($stats_command == '') {
+		if (trim((string) $stats_command) == '') {
 			$stats_command = dsstats_get_stats_command($local_data_id, $rrdfile, $use_proxy, $mode, $peak, $rrd_process);
 		}
 
 		if ($stats_command !== false) {
-			// change the interval to something RRDtool understands
+			// change the interval to something RRDtool understands, and note its longest length
+			$seconds = 86400;
+
 			switch($interval) {
 				case 'daily':
 					$interval = 'day';
@@ -376,20 +407,35 @@ function dsstats_obtain_data_source_avgpeak_values(int $local_data_id, string $r
 					break;
 				case 'weekly':
 					$interval = 'week';
+					$seconds  = 7 * 86400;
 
 					break;
 				case 'monthly':
 					$interval = 'month';
+					$seconds  = 31 * 86400;
 
 					break;
 				case 'yearly':
 					$interval = 'year';
+					$seconds  = 366 * 86400;
 
 					break;
 			}
 
+			/**
+			 * RRDtool reads the RRA whose resolution best matches one pixel, and
+			 * a graph is 400 pixels wide by default, about 1512 seconds a pixel
+			 * for a week.  One pixel per step selects the finest RRA that still
+			 * covers the whole range.  Nothing is drawn, so the width is free.
+			 */
+			if ($rrd_step <= 0) {
+				$rrd_step = 300;
+			}
+
+			$width = (int) ceil($seconds / $rrd_step);
+
 			// now execute the graph command
-			$stats_cmd = 'graph x --start now-1' . $interval . ' --end now ' . trim($stats_command);
+			$stats_cmd = 'graph x --start now-1' . $interval . ' --end now --width=' . $width . ' ' . trim($stats_command);
 
 			// print $stats_cmd . PHP_EOL . PHP_EOL;
 
@@ -440,12 +486,13 @@ function dsstats_obtain_data_source_avgpeak_values(int $local_data_id, string $r
 								break;
 							} else {
 								// Get the rrd_name and the remainder
-								$parts    = explode('-', $line);
+								// RRD names cannot contain '-', but negative values do
+								$parts    = explode('-', $line, 2);
 								$rrd_name = $parts[0];
 								$namvalpt = $parts[1];
 
 								// Get the combined variable and value
-								$parts    = explode('=', $namvalpt);
+								$parts    = explode('=', $namvalpt, 2);
 								$variable = $parts[0];
 								$value    = $parts[1];
 
@@ -467,7 +514,7 @@ function dsstats_obtain_data_source_avgpeak_values(int $local_data_id, string $r
 				}
 			}
 		}
-	} elseif (($interval == 'daily') || ($interval == 'day')) {
+	} elseif (($interval === 'daily') || ($interval === 'day')) {
 		// only alarm if performing the 'daily' averages
 		cacti_log("WARNING: File does not exist!  DS[$local_data_id], FILE[" . $rrdfile . ']', false, 'DSSTATS');
 	}
@@ -484,14 +531,6 @@ function dsstats_get_stats_command(int $local_data_id, string $rrdfile, bool $us
 	} else {
 		$info = dsstats_rrdtool_execute('info ' . cacti_escapeshellarg($rrdfile), $rrd_process);
 	}
-
-	/**
-	 * Get the current values of stats and peak settings to see if there is any change to purge the cache
-	 */
-	$temp_mode = read_config_option('dsstats_mode');
-	$temp_peak = read_config_option('dsstats_peak');
-	set_config_option('dsstats_temp_mode', $temp_mode);
-	set_config_option('dsstats_temp_peak', $temp_peak);
 
 	$length = strlen($info);
 
@@ -567,7 +606,7 @@ function dsstats_get_stats_command(int $local_data_id, string $rrdfile, bool $us
 					$i++;
 				}
 
-				if ($mode == 1) {
+				if ($mode === 1) {
 					$pt = ['95', '90', '75', '50', '25'];
 
 					if ($average) {
@@ -620,6 +659,11 @@ function dsstats_get_stats_command(int $local_data_id, string $rrdfile, bool $us
 			}
 		}
 
+		// an info response without data sources is not cacheable
+		if (!cacti_sizeof($dsnames)) {
+			return false;
+		}
+
 		$command = trim($def) . ' ' . $command;
 
 		db_execute_prepared('REPLACE INTO data_source_stats_command_cache
@@ -638,8 +682,6 @@ function dsstats_get_stats_command(int $local_data_id, string $rrdfile, bool $us
  * table so that the statistics can be graphed as well.
  *
  * @param string $type The type of statistics to log, either 'HOURLY', 'DAILY', 'BOOST' or 'MAJOR'.
- *
- * @return void
  */
 function dsstats_log_statistics(string $type) : void {
 	global $start;
@@ -661,7 +703,7 @@ function dsstats_log_statistics(string $type) : void {
 	// take time and log performance data
 	$end = microtime(true);
 
-	if ($sub_type != '') {
+	if ($sub_type !== '') {
 		$totals     = dsstats_fetch_statistics_totals('%' . $sub_type . '%');
 		$rrd_user   = $totals['rrd_user'];
 		$rrd_system = $totals['rrd_system'];
@@ -697,8 +739,6 @@ function dsstats_log_statistics(string $type) : void {
  * @param string $type       The type of child, MAJOR, DAILY, BOOST
  * @param int    $thread_id  The parallel thread id
  * @param float  $total_time The total time to collect date
- *
- * @return void
  */
 function dsstats_log_child_stats(string $type, int $thread_id, float $total_time) : void {
 	$totals     = dsstats_fetch_statistics_totals('%' . $type . '_' . $thread_id . '%');
@@ -827,8 +867,6 @@ function dsstats_error_handler(int $errno, string $errmsg, string $filename, int
  * chose this method.
  *
  * @param mixed $rrd_update_array The output from the poller output table to be processed by dsstats
- *
- * @return void
  */
 function dsstats_poller_output(mixed &$rrd_update_array) : void {
 	static $ds_types = [];
@@ -981,11 +1019,16 @@ function dsstats_poller_output(mixed &$rrd_update_array) : void {
 									} else {
 										$max_value = $ds_metadata['rrd_maximum'] ?? 'U';
 
-										// possible overflow, see if its 32bit or 64bit
+										/**
+										 * Possible overflow, see if its 32bit or 64bit.  A counter
+										 * wraps at 2^n, so the delta is 2^n - last + current.  2^64
+										 * is a float, and subtracting the last value first keeps the
+										 * small delta of a real wrap exact.
+										 */
 										if ($ds_last > 4294967295) {
-											$currentval = (18446744073709551615 - $ds_last) + $result['output'];
+											$currentval = ((2 ** 64) - $ds_last) + $result['output'];
 										} else {
-											$currentval = (4294967295 - $ds_last) + $result['output'];
+											$currentval = ((2 ** 32) - $ds_last) + $result['output'];
 										}
 
 										if ($max_value != 'U' && $currentval > $max_value) {
@@ -1013,7 +1056,7 @@ function dsstats_poller_output(mixed &$rrd_update_array) : void {
 									// get the last values from the database for COUNTER and DERIVE data sources
 									$ds_last = $last_values[(int) $result['local_data_id']][$result['rrd_name']] ?? false;
 
-									if ($ds_last == '') {
+									if ($ds_last == '' || $ds_last == 'NULL') {
 										$currentval = 'NULL';
 									} elseif ($result['output'] != 'NULL') {
 										$currentval = ($result['output'] - $ds_last) / $polling_interval;
@@ -1146,8 +1189,6 @@ function dsstats_poller_output(mixed &$rrd_update_array) : void {
  * checks the output from the rrdfile column and returns false if it's unknown data
  *
  * @param string $value - The rrdtool value data
- *
- * @return bool
  */
 function dsstats_is_unknown_data(string $value) : bool {
 	if ($value != 'NULL' && $value != 'U' && cacti_strtolower($value) != 'nan') {
@@ -1161,29 +1202,18 @@ function dsstats_is_unknown_data(string $value) : bool {
  * dsstats_boost_bottom - this routine accommodates mass updates after the boost process
  * has completed.  The use of boost will require boost version 2.5 or above.  The idea
  * if that daily averages will be updated on the boost cycle.
- *
- * @return void
  */
 function dsstats_boost_bottom() : void {
-	global $total_user, $total_system, $total_real, $total_dsses;
-
-	$total_user   = 0;
-	$total_system = 0;
-	$total_real   = 0;
-	$total_dsses  = 0;
-
 	if (read_config_option('dsstats_enable') == 'on') {
 		include_once(CACTI_PATH_LIBRARY . '/rrd.php');
 
 		// run the daily stats. log to database to prevent secondary runs
 		set_config_option('dsstats_last_daily_run_time', date('Y-m-d G:i:s', time()));
 
-		// run the daily stats
+		// run the daily stats, one bchild per thread collects each slice
 		$expected_children = dsstats_launch_children('bmaster');
 
 		dsstats_wait_for_children('bmaster', $expected_children);
-
-		dsstats_get_and_store_ds_avgpeak_values('daily', 'child', 1);
 
 		dsstats_log_statistics('DAILY');
 	}
@@ -1201,8 +1231,6 @@ function dsstats_boost_bottom() : void {
  *
  * @param string $type              The process type (e.g. 'bmaster')
  * @param int    $expected_children Number of children dsstats_launch_children() launched
- *
- * @return void
  */
 function dsstats_wait_for_children(string $type, int $expected_children) : void {
 	if ($expected_children <= 0) {
@@ -1230,8 +1258,6 @@ function dsstats_wait_for_children(string $type, int $expected_children) : void 
  * dsstats_memory_limit - this routine increases/decreases the memory available for the script
  * It is divided into two functions as the main dsstats poller calls this function directly
  * as opposed to the call during the processing of poller output in the main cacti poller.
- *
- * @return void
  */
 function dsstats_memory_limit() : void {
 	ini_set('memory_limit', read_config_option('dsstats_poller_mem_limit') . 'M');
@@ -1241,8 +1267,6 @@ function dsstats_memory_limit() : void {
  * dsstats_poller_bottom - This routine launches the main dsstats poller so that it might
  * calculate the Hourly, Daily, Weekly, Monthly, and Yearly averages.  It is forked independently
  * to the Cacti poller after all polling has finished.
- *
- * @return void
  */
 function dsstats_poller_bottom() : void {
 	if (read_config_option('dsstats_enable') == 'on') {
@@ -1323,13 +1347,14 @@ function dsstats_rrdtool_init() : array {
  *
  * @param string $command     The rrdtool command to execute
  * @param array  $rrd_process An array of stdin and stdout pipes to read and write data from
+ * @param int    $timeout     Seconds to wait for more output before RRDtool is given up
  *
  * @return string The output from RRDtool
  */
-function dsstats_rrdtool_execute(string $command, array $rrd_process) : string {
+function dsstats_rrdtool_execute(string $command, array $rrd_process, int $timeout = 60) : string {
 	static $broken = false;
 
-	$use_proxy = (intval(read_config_option('storage_location')) > 0 ? true : false);
+	$use_proxy = (intval(read_config_option('storage_location')) > 0);
 
 	if ($use_proxy) {
 		$stdout = rrdtool_execute($command, false, RRDTOOL_OUTPUT_STDOUT, $rrd_process, 'DSSTATS');
@@ -1346,16 +1371,17 @@ function dsstats_rrdtool_execute(string $command, array $rrd_process) : string {
 		$return_code = fwrite($pipes[0], $command);
 
 		if (is_resource($pipes[1])) {
-			while (!feof($pipes[1])) {
-				$stdout .= fgets($pipes[1], 4096);
+			$stdout = cacti_rrdtool_read_answer($pipes[1], $timeout, 'The remaining Data Sources of this DSStats process are skipped.', 'DSSTATS');
 
-				if (str_contains($stdout, 'OK')) {
-					break;
+			// end an RRDtool that has gone silent, the remaining files of this worker get no statistics
+			if ($stdout === null) {
+				if (is_resource($rrd_process[0])) {
+					proc_terminate($rrd_process[0]);
 				}
 
-				if (str_contains($stdout, 'ERROR')) {
-					break;
-				}
+				$broken = true;
+
+				return '';
 			}
 		} elseif (!$broken) {
 			cacti_log('ERROR: RRDtool was unable to fork.  Likely RRDtool can not be found or system out of resources.  Blocking subsequent messages.', false, 'POLLER');
@@ -1369,10 +1395,6 @@ function dsstats_rrdtool_execute(string $command, array $rrd_process) : string {
 /**
  * dsstats_rrdtool_close - this routine closes the RRDtool process thus also
  * closing the pipes.
- *
- * @param array $rrd_process
- *
- * @return void
  */
 function dsstats_rrdtool_close(array $rrd_process) : void {
 	proc_terminate($rrd_process[0]);
@@ -1424,24 +1446,17 @@ function dsstats_launch_children(string $type) : int {
  * @return string - The sub type
  */
 function dsstats_get_subtype(string $type) : string {
-	switch($type) {
-		case 'master':
-		case 'pmaster':
-			return 'child';
-		case 'bmaster':
-			return 'bchild';
-		case 'dmaster':
-			return 'dchild';
-	}
-
-	return 'false';
+	return match ($type) {
+		'master', 'pmaster' => 'child',
+		'bmaster'           => 'bchild',
+		'dmaster'           => 'dchild',
+		default             => 'false',
+	};
 }
 
 /**
  * dsstats_kill_running_processes - this function is part of an interrupt
  * handler to kill children processes when the parent is killed
- *
- * @return void
  */
 function dsstats_kill_running_processes() : void {
 	global $type;
@@ -1468,7 +1483,7 @@ function dsstats_kill_running_processes() : void {
 	}
 
 	if (cacti_sizeof($processes)) {
-		foreach ($processes as $p) {
+		foreach (cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running((int) $p['pid'])) {
 				cacti_log(sprintf('WARNING: Killing DSStats %s PID %d due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'BOOST');
 				cacti_process_kill((int) $p['pid'], SIGTERM, 'BOOST');
@@ -1489,6 +1504,8 @@ function dsstats_kill_running_processes() : void {
  */
 function dsstats_processes_running(string $type) : int {
 	$sub_type = dsstats_get_subtype($type);
+
+	cacti_process_registry_retire_expired_foreign('dsstats', $sub_type);
 
 	$running = db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM processes
@@ -1523,7 +1540,7 @@ function dsstats_get_best_partition(int $start_time, int $end_time = 0) : string
 
 	if ($days <= 1) {
 		// Daily partition
-		$desired_suffix = '_v' . date('Y', $start_time) . substr('000' . date('z'), -3);
+		$desired_suffix = '_v' . date('Y', $start_time) . substr('000' . date('z', $start_time), -3);
 		$current_suffix = '_v' . date('Y', $cur_time) . substr('000' . date('z', $cur_time), -3);
 
 		if ($desired_suffix == $current_suffix) {
@@ -1537,8 +1554,9 @@ function dsstats_get_best_partition(int $start_time, int $end_time = 0) : string
 		}
 	} elseif ($days > 1 && $days <= 7) {
 		// Weekly partition
-		$desired_suffix = '_v' . date('Y', $start_time) . substr('000' . date('W'), -3);
-		$current_suffix = '_v' . date('Y', $cur_time) . substr('000' . date('W', $cur_time), -3);
+		// weekly partitions are named by the ISO year of the ISO week
+		$desired_suffix = '_v' . date('o', $start_time) . substr('000' . date('W', $start_time), -3);
+		$current_suffix = '_v' . date('o', $cur_time) . substr('000' . date('W', $cur_time), -3);
 
 		if ($desired_suffix == $current_suffix) {
 			return 'data_source_stats_weekly';
@@ -1551,7 +1569,7 @@ function dsstats_get_best_partition(int $start_time, int $end_time = 0) : string
 		}
 	} elseif ($days > 7 && $days <= 30) {
 		// Monthly partition
-		$desired_suffix = '_v' . date('Y', $start_time) . substr('000' . date('m'), -3);
+		$desired_suffix = '_v' . date('Y', $start_time) . substr('000' . date('m', $start_time), -3);
 		$current_suffix = '_v' . date('Y', $cur_time) . substr('000' . date('m', $cur_time), -3);
 
 		if ($desired_suffix == $current_suffix) {

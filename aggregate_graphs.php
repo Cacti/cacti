@@ -56,6 +56,7 @@ set_default_action();
 
 switch (grv('action')) {
 	case 'save':
+		csrf_require_post();
 		form_save();
 
 		break;
@@ -236,7 +237,7 @@ function form_save() : void {
 						WHERE aggregate_graph_id = ?
 						ORDER BY sequence', [$aggregate_graph_id]),
 					'graph_templates_item_id',
-					['aggregate_graph_id', 'graph_templates_item_id', 'sequence', 'color_template', 't_graph_type_id', 'graph_type_id', 't_cdef_id', 'cdef_id', 'item_skip', 'item_total']
+					['aggregate_graph_id', 'graph_templates_item_id', 'sequence', 'color_template', 't_graph_type_id', 'graph_type_id', 't_cdef_id', 'cdef_id', 't_text_format', 'text_format', 't_legend', 'legend', 'item_skip', 'item_total']
 				);
 
 				// update graph template item values with posted values
@@ -251,7 +252,7 @@ function form_save() : void {
 					$item_new['aggregate_graph_id']      = $aggregate_graph_id;
 					$item_new['graph_templates_item_id'] = $item_id;
 
-					$item_new['color_template'] = isset($data['color_template']) ? $data['color_template'] : 0;
+					$item_new['color_template'] = $data['color_template'] ?? 0;
 					$item_new['item_skip']      = isset($data['item_skip']) ? 'on' : '';
 					$item_new['item_total']     = isset($data['item_total']) ? 'on' : '';
 					$item_new['sequence']       = $sequence;
@@ -353,20 +354,20 @@ function form_save() : void {
 			$save['local_graph_template_item_id'] = gfrv('local_graph_template_item_id');
 			$save['local_graph_id']               = gfrv('local_graph_id');
 			$save['task_item_id']                 = form_input_validate(gfrv('task_item_id'), 'task_item_id', '', true, 3);
-			$save['color_id']                     = form_input_validate((isset($item['color_id']) ? $item['color_id'] : gfrv('color_id')), 'color_id', '', true, 3);
+			$save['color_id']                     = form_input_validate(($item['color_id'] ?? gfrv('color_id')), 'color_id', '', true, 3);
 
 			// if alpha is disabled, use invisible_alpha instead
 			if (!isrv('alpha')) {
 				srv('alpha', gnrv('invisible_alpha'));
 			}
 
-			$save['alpha']                        = form_input_validate((isset($item['alpha']) ? $item['alpha'] : gnrv('alpha')), 'alpha', '', true, 3);
-			$save['graph_type_id']                = form_input_validate((isset($item['graph_type_id']) ? $item['graph_type_id'] : gfrv('graph_type_id')), 'graph_type_id', '', true, 3);
+			$save['alpha']                        = form_input_validate(($item['alpha'] ?? gnrv('alpha')), 'alpha', '', true, 3);
+			$save['graph_type_id']                = form_input_validate(($item['graph_type_id'] ?? gfrv('graph_type_id')), 'graph_type_id', '', true, 3);
 			$save['cdef_id']                      = form_input_validate(gfrv('cdef_id'), 'cdef_id', '', true, 3);
-			$save['consolidation_function_id']    = form_input_validate((isset($item['consolidation_function_id']) ? $item['consolidation_function_id'] : gfrv('consolidation_function_id')), 'consolidation_function_id', '', true, 3);
-			$save['text_format']                  = form_input_validate((isset($item['text_format']) ? $item['text_format'] : gnrv('text_format')), 'text_format', '', true, 3);
+			$save['consolidation_function_id']    = form_input_validate(($item['consolidation_function_id'] ?? gfrv('consolidation_function_id')), 'consolidation_function_id', '', true, 3);
+			$save['text_format']                  = form_input_validate(($item['text_format'] ?? gnrv('text_format')), 'text_format', '', true, 3);
 			$save['value']                        = form_input_validate(gnrv('value'), 'value', '', true, 3);
-			$save['hard_return']                  = form_input_validate(((isset($item['hard_return']) ? $item['hard_return'] : (isrv('hard_return') ? gnrv('hard_return') : ''))), 'hard_return', '', true, 3);
+			$save['hard_return']                  = form_input_validate((($item['hard_return'] ?? (isrv('hard_return') ? gnrv('hard_return') : ''))), 'hard_return', '', true, 3);
 			$save['gprint_id']                    = form_input_validate(gfrv('gprint_id'), 'gprint_id', '', true, 3);
 			$save['sequence']                     = gfrv('sequence');
 
@@ -401,6 +402,8 @@ function form_save() : void {
  * Inserting new items here is not possible. Just editing existing ones.
  */
 function form_save_aggregate() : mixed {
+	global $graph_item_types;
+
 	if (!isrv('save_component_item')) {
 		return false;
 	}
@@ -421,30 +424,52 @@ function form_save_aggregate() : mixed {
 
 	// only some properties can be saved here
 	$save                    = [];
-	$save['t_graph_type_id'] = form_input_validate((isrv('t_graph_type_id') ? gnrv('t_graph_type_id') : ''), 't_graph_type_id', '', true, 3);
-	$save['graph_type_id']   = form_input_validate((($save['t_graph_type_id']) ? gfrv('graph_type_id') : 0), 'graph_type_id', '', true, 3);
-	$save['t_cdef_id']       = form_input_validate((isrv('t_cdef_id') ? gnrv('t_cdef_id') : ''), 't_cdef_id', '', true, 3);
+	$save['t_graph_type_id'] = isrv('t_graph_type_id') ? 'on' : '';
+	$graph_type_id_is_array  = $save['t_graph_type_id'] && is_array(gnrv('graph_type_id'));
+	$save['graph_type_id']   = form_input_validate((($save['t_graph_type_id'] && !$graph_type_id_is_array) ? gfrv('graph_type_id') : 0), 'graph_type_id', '', true, 3);
+	$save['t_cdef_id']       = isrv('t_cdef_id') ? 'on' : '';
 	$save['cdef_id']         = form_input_validate((($save['t_cdef_id']) ? gfrv('cdef_id') : 0), 'cdef_id', '', true, 3);
 
+	foreach (['text_format' => 255, 'legend' => 30] as $field => $length) {
+		$save['t_' . $field] = isrv('t_' . $field) ? 'on' : '';
+		$value               = $save['t_' . $field] === 'on' ? gnrv($field, '') : '';
+		$save[$field]        = is_string($value) ? $value : '';
+
+		if (!is_string($value) || mb_strlen($value) > $length) {
+			$_SESSION[SESS_ERROR_FIELDS][$field] = 2;
+			raise_message(2);
+		}
+	}
+
+	if ($save['t_graph_type_id'] && ($graph_type_id_is_array || !isset($graph_item_types[$save['graph_type_id']]) || in_array($save['graph_type_id'], [GRAPH_ITEM_TYPE_LEGEND, GRAPH_ITEM_TYPE_LEGEND_CAMM], true))) {
+		$_SESSION[SESS_ERROR_FIELDS]['graph_type_id'] = 2;
+		raise_message(2);
+	}
+
+	if ($save['t_cdef_id'] && $save['cdef_id'] > 0 && !db_fetch_cell_prepared('SELECT id FROM cdef WHERE id = ?', [$save['cdef_id']])) {
+		$_SESSION[SESS_ERROR_FIELDS]['cdef_id'] = 2;
+		raise_message(2);
+	}
+
 	if (!is_error_message()) {
-		// sql_save will not give useful return values when row key is
-		// composed from multiple columns. need to manually build query
-		$sql_set = 'SET ';
+		$parent_id    = $save_to === 'aggregate_graph_templates_item' ? gfrv('aggregate_template_id') : gfrv('aggregate_graph_id');
+		$parent_table = $save_to === 'aggregate_graph_templates_item' ? 'aggregate_graph_templates' : 'aggregate_graphs';
+		$parent       = db_fetch_row_prepared("SELECT * FROM $parent_table WHERE id = ?", [$parent_id]);
+		$item         = db_fetch_row_prepared('SELECT id, sequence FROM graph_templates_item WHERE id = ? AND local_graph_id = 0 AND graph_template_id = ?', [gfrv('graph_template_item_id'), $parent['graph_template_id'] ?? 0]);
 
-		foreach ($save as $key => $value) {
-			$sql_set .= $key . '=' . db_qstr($value) . ', ';
+		if (!is_array($parent) || !$parent || !is_array($item) || !$item || ($save_to === 'aggregate_graphs_graph_item' && (int) $parent['aggregate_template_id'] !== 0)) {
+			raise_message(2);
+			cacti_redirect($save_to === 'aggregate_graph_templates_item' ? 'aggregate_templates.php' : 'aggregate_graphs.php');
 		}
-		$sql_set = substr($sql_set, 0, -2);
 
-		$sql_where = 'graph_templates_item_id = ' . gfrv('graph_template_item_id') . ' AND ';
-
-		if ($save_to == 'aggregate_graph_templates_item') {
-			$sql_where .= 'aggregate_template_id=' . gfrv('aggregate_template_id');
-		} else {
-			$sql_where .= 'aggregate_graph_id=' . gfrv('aggregate_graph_id');
+		if ($save_to === 'aggregate_graphs_graph_item') {
+			srv('local_graph_id', $parent['local_graph_id']);
+			$location_success = 'aggregate_graphs.php?action=edit&id=' . $parent['local_graph_id'];
 		}
-		$sql     = "UPDATE $save_to $sql_set WHERE $sql_where LIMIT 1";
-		$success = db_execute($sql);
+		$key     = $key_cols[0];
+		$columns = array_keys($save);
+		$updates = implode(', ', array_map(static fn ($column) => "$column = VALUES($column)", $columns));
+		$success = db_execute_prepared("INSERT INTO $save_to ($key, graph_templates_item_id, sequence, color_template, item_skip, item_total, " . implode(', ', $columns) . ") VALUES (?, ?, ?, 0, '', '', " . implode(', ', array_fill(0, count($columns), '?')) . ") ON DUPLICATE KEY UPDATE $updates", [$parent_id, $item['id'], $item['sequence'], ...array_values($save)]);
 
 		if ($success) {
 			raise_message(1);
@@ -453,11 +478,11 @@ function form_save_aggregate() : mixed {
 		}
 
 		// update existing graphs with the changes to this item
-		if ($save_to == 'aggregate_graphs_graph_item') {
+		if ($save_to === 'aggregate_graphs_graph_item') {
 			if (!push_out_aggregates(0, gfrv('local_graph_id'))) {
 				raise_message(2);
 			}
-		} elseif ($save_to == 'aggregate_graph_templates_item') {
+		} elseif ($save_to === 'aggregate_graph_templates_item') {
 			if (!push_out_aggregates(gfrv('aggregate_template_id'))) {
 				raise_message(2);
 			}
@@ -560,6 +585,18 @@ function item_edit() : void {
 			[grv('id')]);
 	}
 
+	$parent_table = $id_field === 'aggregate_template_id' ? 'aggregate_graph_templates' : 'aggregate_graphs';
+	$parent       = db_fetch_row_prepared("SELECT * FROM $parent_table WHERE id = ?", [grv($id_field)]);
+
+	if (!is_array($parent) || !$parent || !is_array($template_item) || !$template_item || (int) $template_item['local_graph_id'] !== 0 || (int) $template_item['graph_template_id'] !== (int) $parent['graph_template_id'] || ($id_field === 'aggregate_graph_id' && (int) $parent['aggregate_template_id'] !== 0)) {
+		raise_message(2);
+		cacti_redirect($page_name);
+	}
+
+	if ($id_field === 'aggregate_graph_id') {
+		srv('local_graph_id', $parent['local_graph_id']);
+	}
+
 	// override some template_item values from aggregate tables
 	$item_overrides = db_fetch_row_prepared("SELECT *
 		FROM $table_name
@@ -567,25 +604,8 @@ function item_edit() : void {
 		AND graph_templates_item_id = ?",
 		[grv($id_field), grv('id')]);
 
-	if (cacti_sizeof($item_overrides) == 0) {
-		/* this item is not currently in aggregate tables
-		 * item editor will not work in this case, so let's
-		 * save it now
-		 */
-		$item_new = [
-			$id_field                 => grv($id_field),
-			'graph_templates_item_id' => grv('id'),
-			'sequence'                => $template_item['sequence'] ?? 1
-		];
-
-		aggregate_graph_items_save([$item_new], $table_name);
-
-		$item_overrides = db_fetch_row_prepared("SELECT *
-			FROM $table_name
-			WHERE $id_field = ?
-			AND graph_templates_item_id = ?",
-			[grv($id_field), grv('id')]);
-	}
+	$item_overrides = is_array($item_overrides) ? $item_overrides : [];
+	$item_overrides += ['t_graph_type_id' => '', 't_cdef_id' => '', 't_text_format' => '', 't_legend' => ''];
 
 	if (cacti_sizeof($template_item)) {
 		foreach (array_keys($template_item) as $field_name) {
@@ -600,11 +620,12 @@ function item_edit() : void {
 		}
 	}
 
+	form_start('aggregate_graphs.php', 'aggregate_item_form');
 	html_start_box(__('Override Values for Graph Item'), '100%', true, 3, 'center', '');
 
 	$form_array = [];
 
-	foreach ($struct_graph_item as $field_name => $field_array) {
+	foreach (['graph_type_id', 'cdef_id', 'text_format', 'legend'] as $field_name) {
 		$form_array += [$field_name => $struct_graph_item[$field_name]];
 
 		// should we draw an override checkbox
@@ -617,6 +638,10 @@ function item_edit() : void {
 			];
 		}
 
+		if ($field_name === 'graph_type_id') {
+			unset($form_array[$field_name]['array'][GRAPH_ITEM_TYPE_LEGEND], $form_array[$field_name]['array'][GRAPH_ITEM_TYPE_LEGEND_CAMM]);
+		}
+
 		$form_array[$field_name]['value']   = (cacti_sizeof($template_item) ? $template_item[$field_name] : '');
 		$form_array[$field_name]['form_id'] = (cacti_sizeof($template_item) ? $template_item['id'] : '0');
 	}
@@ -624,7 +649,7 @@ function item_edit() : void {
 	draw_edit_form(
 		[
 			'config' => [
-				'post_to' => CACTI_PATH_URL . 'aggregate_graphs.php'
+				'no_form_tag' => true
 			],
 			'fields' => $form_array
 		]
@@ -637,36 +662,22 @@ function item_edit() : void {
 	form_hidden_box('sequence', (cacti_sizeof($template_item) ? $template_item['sequence'] : '0'), '');
 	form_hidden_box('_graph_type_id', (cacti_sizeof($template_item) ? $template_item['graph_type_id'] : '0'), '');
 	form_hidden_box('save_component_item', '1', '');
-	form_hidden_box('invisible_alpha', $form_array['alpha']['value'], 'FF');
+	form_hidden_box('invisible_alpha', 'FF', 'FF');
 	form_hidden_box('rrdtool_version', get_rrdtool_version(), '');
 	form_hidden_box('aggregate_graph_id', grv('aggregate_graph_id'), '0');
 	form_hidden_box('aggregate_template_id', grv('aggregate_template_id'), '0');
 
 	html_end_box(true, true);
 
-	form_save_button(CACTI_PATH_URL . "$page_name?action=edit&id=" . gfrv('local_graph_id'));
+	form_save_button(cacti_url($page_name, ['action' => 'edit', 'id' => $id_field === 'aggregate_template_id' ? grv($id_field) : grv('local_graph_id')]));
 
 	// Now we need some javascript to make it dynamic
 	?>
 	<script type='text/javascript'>
 
 	$(function() {
-		dynamic();
 		setFieldsDisabled();
 	});
-
-	function dynamic() {
-		$('#alpha').prop('disabled', true);
-		if ($('#color_id').val() != 0) {
-			$('#alpha').prop('disabled', true);
-		}
-	}
-
-	function changeColorId() {
-		if ($('#color_id').attr('selectedIndex') != 0) {
-			$('#alpha').prop('disabled', true);
-		}
-	}
 
 	// disable all items with sub-checkboxes except
 	// where sub-checkbox checked
@@ -687,7 +698,7 @@ function item_edit() : void {
 
 	// enable or disable form field based on state of corresponding checkbox
 	function toggleFieldEnabled(toggleFieldId) {
-		fieldId  = toggleFieldId.substr(2);
+		const fieldId = toggleFieldId.substr(2);
 
 		if ($('#'+fieldId).hasClass('ui-state-disabled')) {
 			$('#'+fieldId).prop('disabled', false).removeClass('ui-state-disabled');
@@ -721,6 +732,8 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
 		if ($selected_items != false) {
@@ -1200,7 +1213,8 @@ function graph_edit() : bool {
 		</tr>
 		<?php
 		if (isset($_SESSION['graph_debug_mode']) && isrv('id')) {
-			$graph_data_array['output_flag']  = RRDTOOL_OUTPUT_STDERR;
+			// RRDtool's error text repeats graph item text, so it is returned and escaped, not printed
+			$graph_data_array['output_flag']  = RRDTOOL_OUTPUT_RETURN_STDERR;
 			$graph_data_array['print_source'] = 1;
 
 			$null_param = [];
@@ -1211,7 +1225,7 @@ function graph_edit() : bool {
 						<span class='textInfo'><?php print __('RRDtool Command:'); ?></span><br>
 						<pre class='monoSpace tableRow left'><?php print htmle(@rrdtool_function_graph(grv('id'), 1, $graph_data_array, '', $null_param, $_SESSION[SESS_USER_ID])); ?></pre>
 						<span class='textInfo'><?php print __('RRDtool Says:'); ?></span><br><?php unset($graph_data_array['print_source']); ?>
-						<pre class='monoSpace tableRow left'><?php print(POLLER_ID == 1 ? htmle(@rrdtool_function_graph(grv('id'), 1, $graph_data_array, '', $null_param, $_SESSION[SESS_USER_ID])) : __esc('Not Checked')); ?></pre>
+						<pre class='monoSpace tableRow left'><?php print(POLLER_ID == 1 ? htmle((string) @rrdtool_function_graph(grv('id'), 1, $graph_data_array, '', $null_param, $_SESSION[SESS_USER_ID])) : __esc('Not Checked')); ?></pre>
 					</div>
 					<script type='text/javascript'>
 						$(function() {
@@ -1421,12 +1435,12 @@ function graph_edit() : bool {
 				function changeTotalsType() {
 					if ($('#total_type').val() == '<?php print AGGREGATE_TOTAL_TYPE_SIMILAR; ?>') {
 						if ($('#total_prefix').val() == '' && $('#id').val() == 0) {
-							$('#total_prefix').attr('value', '<?php print __('Total'); ?>');
+							$('#total_prefix').attr('value', <?php print json_encode(__('Total')); ?>);
 						}
 					} else if ($('#total_type').val() == '<?php print AGGREGATE_TOTAL_TYPE_ALL; ?>') {
 						if ($('#total_prefix').val() == '' && $('#id').val() == 0) {
 							if ($('#total_prefix').val() == '') {
-								$('#total_prefix').attr('value', '<?php print __('All Items'); ?>');
+								$('#total_prefix').attr('value', <?php print json_encode(__('All Items')); ?>);
 							}
 						}
 					}
@@ -1494,7 +1508,7 @@ function graph_edit() : bool {
 			});
 
 			$('#toggle_items').click(function() {
-				if ($('#toggle_items').is(":contains('<?php print __('Show'); ?>')")) {
+				if ($('#toggle_items').text().indexOf(<?php print json_encode(__('Show')); ?>) !== -1) {
 					$('#local_graph_template_graph_id').next('table').css('display', '');
 					$('#toggle_items').text(<?php print json_encode(__('Hide Item Details')); ?>);
 				} else {
@@ -1809,7 +1823,7 @@ function aggregate_items() : void {
 }
 
 function aggregate_make_sql_where(string $sql_where, array $items, string $field) : string {
-	if ($sql_where != '') {
+	if ($sql_where !== '') {
 		$sql_where .= ' AND (';
 	} else {
 		$sql_where  = 'WHERE (';
@@ -1822,7 +1836,7 @@ function aggregate_make_sql_where(string $sql_where, array $items, string $field
 		foreach ($items as $i) {
 			$i = trim($i);
 
-			while (substr($i, 0, 1) == '(') {
+			while (str_starts_with($i, '(')) {
 				$indentation++;
 				$termcount = 0;
 				$sql_where .= '(';
@@ -1850,7 +1864,7 @@ function aggregate_make_sql_where(string $sql_where, array $items, string $field
 			}
 
 			if ($end != '') {
-				while (substr($end, 0, 1) == ')') {
+				while (str_starts_with($end, ')')) {
 					$indentation--;
 					$termcount = 0;
 					$sql_where .= ')';
@@ -2007,7 +2021,7 @@ function aggregate_graph() : void {
 
 	// form the 'where' clause for our main sql query
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . '(gtg.title_cache LIKE ? OR ag.title_format LIKE ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . '(gtg.title_cache LIKE ? OR ag.title_format LIKE ?';
 
 		$sql_params[] = '%' . grv('filter') . '%';
 		$sql_params[] = '%' . grv('filter') . '%';
@@ -2021,9 +2035,9 @@ function aggregate_graph() : void {
 	}
 
 	if (grv('template_id') == '0') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . '(ag.aggregate_template_id = 0 OR ag.aggregate_template_id IS NULL)';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . '(ag.aggregate_template_id = 0 OR ag.aggregate_template_id IS NULL)';
 	} elseif (grv('template_id') > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'ag.aggregate_template_id= ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'ag.aggregate_template_id= ?';
 		$sql_params[] = grv('template_id');
 	}
 

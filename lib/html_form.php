@@ -28,8 +28,6 @@
  * @param array $array An array that contains all of the information needed to draw
  *                     the html form. see the arrays contained in include/global_settings.php
  *                     for the extract syntax of this array
- *
- * @return void
  */
 function draw_edit_form(array $array) : void {
 	$fields_array = [];
@@ -179,8 +177,6 @@ function draw_edit_form(array $array) : void {
  * @param array  $field_array - An array containing data for this
  *                            control. see include/global_form.php
  *                            for more specific syntax.
- *
- * @return void
  */
 function draw_edit_control(string $field_name, array &$field_array) : void {
 	switch ($field_array['method']) {
@@ -222,10 +218,26 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
 
 			break;
 		case 'textbox_password':
+			$password_field  = $field_array;
+			$password_stored = false;
+
+			if (!empty($field_array['secret'])) {
+				// A stored secret is never written into the page. The save code
+				// reads it back with form_secret_value(), so a blank field keeps it.
+				$password_stored = form_secret_is_stored($field_array['value'], ($field_array['default'] ?? ''), ($field_array['form_id'] ?? ''));
+
+				$password_field['value']   = '';
+				$password_field['default'] = '';
+
+				unset($_SESSION[SESS_FIELD_VALUES][$field_name]);
+				unset($_SESSION[SESS_FIELD_VALUES][$field_name . '_confirm']);
+				unset($_SESSION[SESS_FIELD_VALUES][$field_name . '_clear']);
+			}
+
 			form_text_box(
 				$field_name,
-				$field_array['value'],
-				($field_array['default'] ?? ''),
+				$password_field['value'],
+				($password_field['default'] ?? ''),
 				$field_array['max_length'],
 				($field_array['size'] ?? '40'),
 				'password',
@@ -238,14 +250,20 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
 
 				form_text_box(
 					$field_name . '_confirm',
-					$field_array['value'],
-					($field_array['default'] ?? ''),
+					$password_field['value'],
+					($password_field['default'] ?? ''),
 					$field_array['max_length'],
 					($field_array['size'] ?? '40'),
 					'password',
 					($field_array['form_id'] ?? ''),
 					'********'
 				);
+			}
+
+			if ($password_stored) {
+				print '<br><span class="formSecretStored">' . __esc('A value is stored. Leave the field blank to keep it.') . '</span> ';
+
+				form_checkbox($field_name . '_clear', '', __('Clear the stored value'), '', 0, '', '', __('Clear the stored value'), true);
 			}
 
 			break;
@@ -515,7 +533,7 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
 
 			break;
 		case 'template_drop_array':
-			print '<em>' . $field_array['array'][$field_array['value']] . '</em>';
+			print '<em>' . htmle($field_array['array'][$field_array['value']]) . '</em>';
 
 			form_hidden_box($field_name, $field_array['value'], '', true);
 
@@ -579,8 +597,6 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
  * @param string $value     - The display value for the button
  * @param string $title     - The hover title for the button
  * @param mixed  $action    - The onClick action for the button
- *
- * @return void
  */
 function form_button(string $form_name, string $value, string $title = '', mixed $action = '') : void {
 	print "<button type='button' class='ui-button ui-corner-all ui-widget' " .
@@ -598,8 +614,6 @@ function form_button(string $form_name, string $value, string $title = '', mixed
  * @param string $value     - The display text of the submit button.
  * @param string $title     - The title attribute for the submit button.
  * @param mixed  $action    - JavaScript code to execute on button click.
- *
- * @return void
  */
 function form_submit(string $form_name, string $value, string $title = '', mixed $action = '') : void {
 	print "<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' " .
@@ -616,12 +630,10 @@ function form_submit(string $form_name, string $value, string $title = '', mixed
  * @param string $form_name   - The name and ID of the file input element.
  * @param int    $form_size   - The size attribute of the file input element. Default is 30.
  * @param string $form_accept - The accept attribute of the file input element, specifying the types of files that the server accepts. Default is an empty string.
- *
- * @return void
  */
 function form_file(string $form_name, int $form_size = 30, string $form_accept = '') : void {
 	print '<div>';
-	print "<label class='import_label' for='$form_name'>" . __('Select a File') . '</label>';
+	print "<label class='import_label' for='" . html_escape_attr($form_name) . "'>" . __('Select a File') . '</label>';
 	print "<input type='file'";
 
 	if (isset($_SESSION[SESS_ERROR_FIELDS]) && !empty($_SESSION[SESS_ERROR_FIELDS][$form_name])) {
@@ -631,7 +643,7 @@ function form_file(string $form_name, int $form_size = 30, string $form_accept =
 		print " class='import_button ui-state-default ui-corner-all'";
 	}
 
-	print " id='$form_name' name='$form_name' size='$form_size'" . ($form_accept != '' ? " accept='$form_accept'" : '') . '>';
+	print " id='" . html_escape_attr($form_name) . "' name='" . html_escape_attr($form_name) . "' size='$form_size'" . ($form_accept != '' ? " accept='" . html_escape_attr($form_accept) . "'" : '') . '>';
 	print "<span class='import_text'></span>";
 	print '</div>';
 }
@@ -651,8 +663,6 @@ function form_file(string $form_name, int $form_size = 30, string $form_accept =
  *                            a current value does exist
  * @param mixed  $data        Array containing 'text' element for display and if
  *                            'error' element present, shows failure
- *
- * @return void
  */
 
 function form_filepath_box(string $form_name, mixed $prev_val, mixed $default_val, mixed $max_length,
@@ -727,8 +737,6 @@ function form_filepath_box(string $form_name, mixed $prev_val, mixed $default_va
  * @param mixed  $current_id  Used to determine if a current value for this form element
  *                            exists or not. a $current_id of '0' indicates that no current value exists,
  *                            a non-zero value indicates that a current value does exist
- *
- * @return void
  */
 function form_dirpath_box(string $form_name, mixed $prev_val, mixed $default_val, mixed $max_length,
 	mixed $form_size = 30, string $type = 'text', mixed $current_id = 0) : void {
@@ -780,8 +788,6 @@ function form_dirpath_box(string $form_name, mixed $prev_val, mixed $default_val
  * @param mixed  $default_val  The value to check for a stored certificate when there is no current value
  * @param int    $form_rows    The number of rows for the textarea
  * @param int    $form_columns The number of columns for the textarea
- *
- * @return void
  */
 function form_cert_box(string $form_name, mixed $stored_val, mixed $default_val, int $form_rows, int $form_columns) : void {
 	if ($stored_val == '') {
@@ -838,8 +844,6 @@ function form_cert_box(string $form_name, mixed $stored_val, mixed $default_val,
  *                             presence is used, its content is never displayed
  * @param int    $form_rows    The number of rows for the textarea
  * @param int    $form_columns The number of columns for the textarea
- *
- * @return void
  */
 function form_privkey_box(string $form_name, mixed $stored_val, int $form_rows, int $form_columns) : void {
 	$error_class = '';
@@ -881,8 +885,6 @@ function form_privkey_box(string $form_name, mixed $stored_val, int $form_rows, 
  *                            a non-zero value indicates that a current value does exist
  * @param string $placeholder Place a placeholder over an empty field
  * @param string $title       Use a title attribute when hovering over the textbox
- *
- * @return void
  */
 function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, mixed $max_length,
 	mixed $form_size = 30, string $type = 'text', mixed $current_id = 0, string $placeholder = '', string $title = '') : void {
@@ -890,7 +892,7 @@ function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, m
 		$prev_val = $default_val;
 	}
 
-	print "<input type='$type' " . ($type == 'password' || $type == 'password_confirm' ? 'autocomplete="off" readonly onfocus="this.removeAttribute(\'readonly\');"' : '') . ($title != '' ? ' title="' . htmle($title) . '"' : '');
+	print "<input type='$type' " . ($type === 'password' || $type === 'password_confirm' ? 'autocomplete="off" readonly onfocus="this.removeAttribute(\'readonly\');"' : '') . ($title != '' ? ' title="' . htmle($title) . '"' : '');
 
 	if (isset($_SESSION[SESS_ERROR_FIELDS])) {
 		if (!empty($_SESSION[SESS_ERROR_FIELDS][$form_name])) {
@@ -913,14 +915,46 @@ function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, m
 }
 
 /**
+ * Reports whether a password field drawn with 'secret' set has a stored value,
+ * using the same value/default rule as form_text_box().
+ *
+ * @param mixed $value      The stored value of the field
+ * @param mixed $default    The value used when there is no stored value
+ * @param mixed $current_id Non-empty when the record being edited already exists
+ */
+function form_secret_is_stored(mixed $value, mixed $default, mixed $current_id) : bool {
+	if ((string) $value === '' && empty($current_id)) {
+		$value = $default;
+	}
+
+	return (string) $value !== '';
+}
+
+/**
+ * Returns the value to save for a password field drawn with 'secret' set.
+ * The page never holds the stored value, so a blank submission keeps it, a
+ * typed value replaces it, and only the field's '_clear' checkbox blanks it.
+ *
+ * @param string $field_name The name of the password field
+ * @param string $stored     The value currently stored for the field
+ */
+function form_secret_value(string $field_name, string $stored) : string {
+	// no-validation: a password is an arbitrary secret with no format to enforce
+	$submitted = (string) gnrv($field_name);
+
+	if ($submitted !== '') {
+		return $submitted;
+	}
+
+	return isrv($field_name . '_clear') ? '' : $stored;
+}
+
+/**
  * Draws a standard html hidden element
  *
  * @param string $form_name   The name of this form element
  * @param mixed  $prev_val    The current value of this form element
  * @param mixed  $default_val The value of this form element to use if there is no current value available
- * @param mixed  $in_form
- *
- * @return void
  */
 function form_hidden_box(string $form_name, mixed $prev_val, mixed $default_val, mixed $in_form = false) : void {
 	if ($prev_val == '') {
@@ -953,13 +987,11 @@ function form_hidden_box(string $form_name, mixed $prev_val, mixed $default_val,
  * @param string $class          any css that needs to be applied to this form element
  * @param string $on_change      The onChange modifier
  * @param string $display_name   The display name for this form object
- *
- * @return void
  */
 function form_dropdown(string $form_name, array $form_data, string $column_display, mixed $column_id,
 	mixed $prev_val, string $none_entry, mixed $default_val, string $class = '',
 	string $on_change = '', string $display_name = '') : void {
-	global $form_id;
+	global $form_id, $form_open;
 
 	if ($prev_val == '') {
 		$prev_val = $default_val;
@@ -967,7 +999,7 @@ function form_dropdown(string $form_name, array $form_data, string $column_displ
 
 	if (isset($_SESSION[SESS_ERROR_FIELDS])) {
 		if (!empty($_SESSION[SESS_ERROR_FIELDS][$form_name])) {
-			$class .= ($class != '' ? ' ' : '') . 'txtErrorTextBox';
+			$class .= ($class !== '' ? ' ' : '') . 'txtErrorTextBox';
 			unset($_SESSION[SESS_ERROR_FIELDS][$form_name]);
 		}
 	}
@@ -984,18 +1016,23 @@ function form_dropdown(string $form_name, array $form_data, string $column_displ
 		$display = '';
 	}
 
-	if ($class != '') {
-		$class = " class='$class' ";
+	if ($class !== '') {
+		$class = " class='" . htmle($class) . "' ";
 	}
 
-	if ($on_change != '') {
-		$on_change = " onChange='$on_change' ";
+	if ($on_change !== '') {
+		$on_change = " onChange='" . htmle($on_change) . "' ";
 	}
 
-	print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . $display . $class . $on_change . ' form="' . $form_id . '">';
+	// A select drawn outside form_start() and form_end(), as on the action
+	// confirmation pages, has no form to name; form="" would detach it from the
+	// form it is printed in. form_end() leaves $form_id set, so check $form_open.
+	$form = (!empty($form_open) && $form_id != '' ? ' form="' . htmle($form_id) . '"' : '');
+
+	print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . $display . $class . $on_change . $form . '>'; // NOSONAR every value is encoded with htmle() above; the selected value is written by html_create_list()
 
 	if (!empty($none_entry)) {
-		print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . ">$none_entry</option>";
+		print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . '>' . htmle($none_entry) . '</option>';
 	}
 
 	html_create_list($form_data, $column_display, $column_id, $prev_val);
@@ -1031,8 +1068,6 @@ function form_dropdown(string $form_name, array $form_data, string $column_displ
  * @param string $class          Any css that needs to be applied to this form element
  * @param string $on_change      The onChange modifier
  * @param string $class          The CSS Class for the object
- *
- * @return void
  */
 function form_dropicon(string $form_name, array $form_data, string $column_display, string $column_id,
 	mixed $prev_val, string $none_entry, mixed $default_val, string $class = '', string $on_change = '') : void {
@@ -1042,7 +1077,7 @@ function form_dropicon(string $form_name, array $form_data, string $column_displ
 
 	if (isset($_SESSION[SESS_ERROR_FIELDS])) {
 		if (!empty($_SESSION[SESS_ERROR_FIELDS][$form_name])) {
-			$class .= ($class != '' ? ' ' : '') . 'txtErrorTextBox';
+			$class .= ($class !== '' ? ' ' : '') . 'txtErrorTextBox';
 			unset($_SESSION[SESS_ERROR_FIELDS][$form_name]);
 		}
 	}
@@ -1053,20 +1088,20 @@ function form_dropicon(string $form_name, array $form_data, string $column_displ
 		}
 	}
 
-	if ($class != '') {
+	if ($class !== '') {
 		$class = " class='drop-icon $class' ";
 	} else {
 		$class = " class='drop-icon' ";
 	}
 
-	if ($on_change != '') {
+	if ($on_change !== '') {
 		$on_change = " onChange='$on_change' ";
 	}
 
 	print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . $class . $on_change . '>';
 
 	if (!empty($none_entry)) {
-		print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . ">$none_entry</option>";
+		print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . '>' . htmle($none_entry) . '</option>';
 	}
 
 	html_create_list($form_data, '', '', htmle($prev_val));
@@ -1085,8 +1120,6 @@ function form_dropicon(string $form_name, array $form_data, string $column_displ
  * @param mixed  $default_val    The default value if no previous value is set.
  * @param string $class          Optional. Additional CSS classes for the select element.
  * @param string $on_change      Optional. JavaScript code to execute on change event.
- *
- * @return void
  */
 function form_droplanguage(string $form_name, string $column_display, string $column_id,
 	mixed  $prev_val, string $none_entry, mixed $default_val, string $class = '',
@@ -1097,7 +1130,7 @@ function form_droplanguage(string $form_name, string $column_display, string $co
 
 	if (isset($_SESSION[SESS_ERROR_FIELDS])) {
 		if (!empty($_SESSION[SESS_ERROR_FIELDS][$form_name])) {
-			$class .= ($class != '' ? ' ' : '') . 'txtErrorTextBox';
+			$class .= ($class !== '' ? ' ' : '') . 'txtErrorTextBox';
 			unset($_SESSION[SESS_ERROR_FIELDS][$form_name]);
 		}
 	}
@@ -1108,11 +1141,11 @@ function form_droplanguage(string $form_name, string $column_display, string $co
 		}
 	}
 
-	if ($class != '') {
+	if ($class !== '') {
 		$class = " class='$class' ";
 	}
 
-	if ($on_change != '') {
+	if ($on_change !== '') {
 		$on_change = " onChange='$on_change' ";
 	}
 
@@ -1157,8 +1190,6 @@ function form_droplanguage(string $form_name, string $column_display, string $co
  * @param string $on_change      Optional. JavaScript function to call on form element change.
  * @param string $display_name   Optional. The display name for the column.
  * @param string $request_vars   Optional. The the request variables to include in the action
- *
- * @return void
  */
 function form_callback(string $form_name, string $classic_sql, string $column_display, string $column_id,
 	mixed $action, string $previous_id, mixed $prev_val, string $none_entry, mixed $default_val,
@@ -1178,10 +1209,10 @@ function form_callback(string $form_name, string $classic_sql, string $column_di
 	 * plain <select>; every other case uses the ajax-backed select2 lookup that
 	 * replaced the old .drop-callback autocomplete widget. */
 	if (read_config_option('autocomplete') > 0 && !preg_match('/(^|\s)select2-callback(\s|$)/', $class)) {
-		print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . ($class != '' ? " class='$class'" : '') . '>';
+		print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . ($class != '' ? " class='" . html_escape_attr($class) . "'" : '') . '>';
 
 		if (!empty($none_entry)) {
-			print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . ">$none_entry</option>";
+			print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . '>' . htmle($none_entry) . '</option>';
 		}
 
 		$form_data = db_fetch_assoc($classic_sql);
@@ -1229,8 +1260,6 @@ function form_callback(string $form_name, string $classic_sql, string $column_di
  * @param string $on_change    Specify a javascript onchange action
  * @param string $title        Specify a title for the checkbox on hover
  * @param bool   $show_label   Show the form caption in the checkbox
- *
- * @return void
  */
 
 function form_checkbox(string $form_name, mixed $prev_val, string $form_caption, mixed $default_val,
@@ -1245,11 +1274,11 @@ function form_checkbox(string $form_name, mixed $prev_val, string $form_caption,
 		}
 	}
 
-	if ($class != '') {
+	if ($class !== '') {
 		$class = ' ' . trim($class);
 	}
 
-	if ($on_change != '') {
+	if ($on_change !== '') {
 		$on_change = " onChange='$on_change'";
 	}
 
@@ -1281,8 +1310,6 @@ function form_checkbox(string $form_name, mixed $prev_val, string $form_caption,
  * @param mixed  $default_val  The value of this form element to use if there is
  * @param string $class        The object class for customization
  * @param string $on_change    An onChange event to attach to the form object no current value available
- *
- * @return void
  */
 function form_radio_button(string $form_name, mixed $prev_val, mixed $current_val,
 	string $form_caption, mixed $default_val, string $class = '', string $on_change = '') : void {
@@ -1296,11 +1323,11 @@ function form_radio_button(string $form_name, mixed $prev_val, mixed $current_va
 		}
 	}
 
-	if ($class != '') {
+	if ($class !== '') {
 		$class = " $class";
 	}
 
-	if ($on_change != '') {
+	if ($on_change !== '') {
 		$on_change = " onChange='$on_change' ";
 	}
 
@@ -1331,8 +1358,6 @@ function form_radio_button(string $form_name, mixed $prev_val, mixed $current_va
  * @param string $class        Additional CSS classes to apply to the textarea element. Default is an empty string.
  * @param string $on_change    JavaScript code to execute when the textarea value changes. Default is an empty string.
  * @param string $placeholder  Placeholder text for the textarea element. Default is an empty string.
- *
- * @return void
  */
 function form_text_area(string $form_name, mixed $prev_val, int $form_rows, int $form_columns,
 	mixed $default_val, string $class = '', string $on_change = '', string $placeholder = '') : void {
@@ -1342,7 +1367,7 @@ function form_text_area(string $form_name, mixed $prev_val, int $form_rows, int 
 
 	if (isset($_SESSION[SESS_ERROR_FIELDS])) {
 		if (!empty($_SESSION[SESS_ERROR_FIELDS][$form_name])) {
-			$class .= ($class != '' ? ' ' : '') . 'txtErrorTextBox';
+			$class .= ($class !== '' ? ' ' : '') . 'txtErrorTextBox';
 			unset($_SESSION[SESS_ERROR_FIELDS][$form_name]);
 		}
 	}
@@ -1353,7 +1378,7 @@ function form_text_area(string $form_name, mixed $prev_val, int $form_rows, int 
 		}
 	}
 
-	if ($on_change != '') {
+	if ($on_change !== '') {
 		$on_change = " onChange='$on_change' ";
 	}
 
@@ -1383,8 +1408,6 @@ function form_text_area(string $form_name, mixed $prev_val, int $form_rows, int 
  *                                  after the selected count (e.g. '3 <suffix>').
  * @param string $select_all_value  - Optional. For class 'select2-multi-count', the option value that
  *                                  represents "all" and takes priority over showing a count.
- *
- * @return void
  */
 function form_multi_dropdown(string $form_name, array $array_display, mixed $prev_vals,
 	string $column_id, string $class = '', string $on_change = '', string $select_all_text = '',
@@ -1431,7 +1454,7 @@ function form_multi_dropdown(string $form_name, array $array_display, mixed $pre
 		$class = trim('select2-multi-count ' . $class);
 	}
 
-	if ($on_change != '') {
+	if ($on_change !== '') {
 		$on_change = " onChange='$on_change' ";
 	}
 
@@ -1449,10 +1472,10 @@ function form_multi_dropdown(string $form_name, array $array_display, mixed $pre
 		$select2Attrs .= " data-select-all-value='" . html_escape_attr($select_all_value) . "'";
 	}
 
-	print "<select style='height:20px;' size='1' class='$class'$select2Attrs id='$form_name' name='$form_name" . "[]' multiple>";
+	print "<select style='height:20px;' size='1' class='" . html_escape_attr($class) . "'$select2Attrs id='" . html_escape_attr($form_name) . "' name='" . html_escape_attr($form_name) . "[]' multiple>";
 
 	foreach (array_keys($array_display) as $id) {
-		print "<option value='" . $id . "'";
+		print "<option value='" . html_escape_attr($id) . "'";
 
 		if (cacti_sizeof($prev_vals)) {
 			for ($i = 0; ($i < cacti_count($prev_vals)); $i++) {
@@ -1480,8 +1503,6 @@ function form_multi_dropdown(string $form_name, array $array_display, mixed $pre
  * @param mixed  $default_val The value of this form element to use if there is no current value available
  * @param string $class       Additional CSS classes for the dropdown.
  * @param string $on_change   JavaScript code to execute on change event.
- *
- * @return void
  */
 function form_color_dropdown(string $form_name, mixed $prev_val, string $none_entry, mixed $default_val,
 	string $class = '', string $on_change = '') : void {
@@ -1489,7 +1510,7 @@ function form_color_dropdown(string $form_name, mixed $prev_val, string $none_en
 		$prev_val = $default_val;
 	}
 
-	if ($class != '') {
+	if ($class !== '') {
 		$class = " class='colordropdown $class' ";
 	} else {
 		$class = " class='colordropdown'";
@@ -1501,24 +1522,22 @@ function form_color_dropdown(string $form_name, mixed $prev_val, string $none_en
 		[$prev_val]
 	);
 
-	if ($on_change != '') {
+	if ($on_change !== '') {
 		$on_change = ' ' . $on_change . ';';
 	}
 
 	$on_change = " onChange='this.style.backgroundColor=this.options[this.selectedIndex].style.backgroundColor;$on_change'";
 
+	// red, then green, then blue: the six digit hex sorts in that order by itself
 	$colors_sql = 'SELECT *
 		FROM colors
-		ORDER BY
-			SUBSTRING(hex,0,2) ASC,
-			SUBSTRING(hex,2,2) ASC,
-			SUBSTRING(hex,4,2) ASC';
+		ORDER BY hex ASC';
 
 	$colors_list = db_fetch_assoc($colors_sql);
 
-	print "<select style='background-color: #$current_color;' id='$form_name' name='$form_name'" . $class . $on_change . '>';
+	print "<select style='background-color: #" . html_escape($current_color) . ";' id='$form_name' name='$form_name'" . $class . $on_change . '>';
 
-	if ($none_entry != '') {
+	if ($none_entry !== '') {
 		print "<option value='0'>$none_entry</option>";
 	}
 
@@ -1530,7 +1549,7 @@ function form_color_dropdown(string $form_name, mixed $prev_val, string $none_en
 				$display = $color['name'] . ' (' . $color['hex'] . ')';
 			}
 
-			print "<option data-color='" . $color['hex'] . "' style='background-color: #" . $color['hex'] . ";' value='" . $color['id'] . "'";
+			print "<option data-color='" . htmle($color['hex']) . "' style='background-color: #" . htmle($color['hex']) . ";' value='" . $color['id'] . "'";
 
 			if ($prev_val == $color['id']) {
 				print ' selected';
@@ -1560,8 +1579,6 @@ function form_color_dropdown(string $form_name, mixed $prev_val, string $none_en
  *                            a non-zero value indicates that a current
  *                            value does exist.
  * @param string $placeholder The placeholder text for the input element. Default is an empty string.
- *
- * @return void
  */
 function form_font_box(string $form_name, mixed $prev_val, mixed $default_val,
 	mixed $max_length, mixed $form_size = 30, string $type = 'text', mixed $current_id = 0,
@@ -1869,25 +1886,21 @@ function form_continue_confirmation(array $form_data, string $plugin_hook = '', 
 	print "<input type='hidden' name='action' value='actions' form='action_confirm'>";
 
 	if (isset($form_data['general']['eaction'])) {
-		if (!isset($form_data['general']['eactionid'])) {
-			$form_data['eactionid'] = 1;
-		}
+		$form_data['general']['eactionid'] ??= 1;
 
-		print "<input type='hidden' name='{$form_data['general']['eaction']}' value='{$form_data['general']['eactionid']}' form='action_confirm'>";
+		print "<input type='hidden' name='" . html_escape_attr($form_data['general']['eaction']) . "' value='" . html_escape_attr($form_data['general']['eactionid']) . "' form='action_confirm'>";
 	}
 
 	if (isset($data['eaction'])) {
-		if (!isset($data['eactionid'])) {
-			$data['eactionid'] = 1;
-		}
+		$data['eactionid'] ??= 1;
 
-		print "<input type='hidden' name='{$data['eaction']}' value='{$data['eactionid']}' form='action_confirm'>";
+		print "<input type='hidden' name='" . html_escape_attr($data['eaction']) . "' value='" . html_escape_attr($data['eactionid']) . "' form='action_confirm'>";
 	}
 
-	print "<input type='hidden' name='selected_items' form='action_confirm' value='" . (isset($iarray) ? serialize($iarray) : '') . "'>";
+	print "<input type='hidden' name='selected_items' form='action_confirm' value='" . (isset($iarray) ? html_escape_attr(serialize($iarray)) : '') . "'>";
 	print "<input type='hidden' name='drp_action' form='action_confirm' value='" . htmle($drpval) . "'>";
-	print "<button type='button' class='ui-button ui-corner-all ui-widget' value='cancel' onClick='cactiReturnTo(\"$page\")' title='" . __('Return to previous page') . "'>" . __esc('Cancel') . '</button>';
-	print "<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' value='continue' title='$title' form='action_confirm'>" . __esc('Continue') . '</button>';
+	print "<button type='button' class='ui-button ui-corner-all ui-widget' value='cancel' onClick='cactiReturnTo(" . html_escape_attr(cacti_js_encode($page)) . ")' title='" . __esc('Return to previous page') . "'>" . __esc('Cancel') . '</button>';
+	print "<button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' value='continue' title='" . html_escape_attr($title) . "' form='action_confirm'>" . __esc('Continue') . '</button>';
 	print '</div>';
 
 	html_end_box(false, true);
@@ -1904,8 +1917,6 @@ function form_continue_confirmation(array $form_data, string $plugin_hook = '', 
  * @param string $body_text  The text to prompt the user with on this form
  * @param mixed  $cancel_url The url to go to when the user clicks 'cancel'
  * @param mixed  $action_url The url to go to when the user clicks 'delete'
- *
- * @return void
  */
 function form_confirm(string $title_text, string $body_text, mixed $cancel_url, $action_url) : void { ?>
 	<br>
@@ -1935,8 +1946,6 @@ function form_confirm(string $title_text, string $body_text, mixed $cancel_url, 
  *
  * @param string $cancel_url - The url to go to when the user clicks 'cancel'
  * @param mixed  $action_url - The url to go to when the user clicks 'delete'
- *
- * @return void
  */
 function form_confirm_buttons(mixed $action_url, string $cancel_url) : void {
 	?>
@@ -1959,8 +1968,6 @@ function form_confirm_buttons(mixed $action_url, string $cancel_url) : void {
  *                            this field should be properly auto-detected
  * @param string  $key_field  The name of the key field in the form
  * @param boolean $ajax       Whether or not to use ajax for the return
- *
- * @return void
  */
 function form_save_button(mixed $cancel_url, mixed $force_type = '',
 	string $key_field = 'id', bool $ajax = true) : void {
@@ -2047,8 +2054,6 @@ function form_save_button(mixed $cancel_url, mixed $force_type = '',
  * @param string $force_type For the type of the button to this
  * @param string $key_field  The id of the key field.
  * @param bool   $ajax       Handle the return with ajax or a page load
- *
- * @return void
  */
 function form_save_buttons(array $buttons, mixed $cancel_url = '', string $force_type = '',
 	string $key_field = 'id', bool $ajax = true) : void {
@@ -2065,32 +2070,32 @@ function form_save_buttons(array $buttons, mixed $cancel_url = '', string $force
 		}
 	}
 
-	if (empty($force_type) || $force_type == 'return') {
+	if (empty($force_type) || $force_type === 'return') {
 		if (ierv($key_field)) {
 			$alt = __esc('Create');
 		} else {
 			$alt = __esc('Save');
 
-			if ($force_type != '') {
+			if ($force_type !== '') {
 				$catp   = 'return';
 				$calt   = __esc('Return');
 			} else {
 				$calt   = __esc('Cancel');
 			}
 		}
-	} elseif ($force_type == 'save') {
+	} elseif ($force_type === 'save') {
 		$alt = __esc('Save');
-	} elseif ($force_type == 'create') {
+	} elseif ($force_type === 'create') {
 		$alt = __esc('Create');
-	} elseif ($force_type == 'close') {
+	} elseif ($force_type === 'close') {
 		$alt = __esc('Close');
-	} elseif ($force_type == 'import') {
+	} elseif ($force_type === 'import') {
 		$alt = __esc('Import');
-	} elseif ($force_type == 'export') {
+	} elseif ($force_type === 'export') {
 		$alt = __esc('Export');
 	}
 
-	if ($force_type != 'import' && $force_type != 'export' && $force_type != 'save' && $force_type != 'close' && $cancel_url != '') {
+	if ($force_type !== 'import' && $force_type !== 'export' && $force_type !== 'save' && $force_type !== 'close' && $cancel_url != '') {
 		$cancel_action = "<button type='button' class='ui-button ui-corner-all ui-widget' onClick='cactiReturnTo(\"" . htmle($cancel_url) . "\")' value='" . $catp . "'>" . $calt . '</button>';
 	} else {
 		$cancel_action = '';
@@ -2164,14 +2169,12 @@ function form_save_buttons(array $buttons, mixed $cancel_url = '', string $force
  * @param mixed  $action    A mandatory php file URI
  * @param string $id        An optional id, if empty, one will be generated
  * @param bool   $multipart Whether or not to use multipart encoding
- *
- * @return void
  */
 function form_start(mixed $action, string $id = '', bool $multipart = false) : void {
-	global $form_id, $form_action;
+	global $form_id, $form_action, $form_open;
 	static $counter = 1;
 
-	if ($id == '') {
+	if ($id === '') {
 		$form_id = 'form' . $counter;
 		$counter++;
 	} else {
@@ -2179,6 +2182,7 @@ function form_start(mixed $action, string $id = '', bool $multipart = false) : v
 	}
 
 	$form_action = $action;
+	$form_open   = true;
 
 	print "<form class='cactiFormStart' id='$form_id' name='$form_id' action='" . html_escape_url($form_action) . "' autocomplete='off' method='post'" . ($multipart ? " enctype='multipart/form-data'" : '') . '>';
 }
@@ -2190,13 +2194,13 @@ function form_start(mixed $action, string $id = '', bool $multipart = false) : v
  * includes JavaScript to handle unsaved form data warnings and form validation.
  *
  * @param bool $ajax Whether to include AJAX handling JavaScript. Default true.
- *
- * @return void
  */
 function form_end(bool $ajax = true) : void {
-	global $form_id, $form_action;
+	global $form_id, $form_action, $form_open;
 
 	print '</form>' . PHP_EOL;
+
+	$form_open = false;
 
 	if ($ajax) {
 		if ($form_id == null) {
@@ -2212,8 +2216,8 @@ function form_end(bool $ajax = true) : void {
 			function warningMessage(href, type, scroll_or_id) {
 				title = '<?php print __esc('Warning Unsaved Form Data'); ?>';
 				returnStr = '<div id="messageContainer" style="display:none">' +
-					'<h4><?php print __('Unsaved Changes Detected'); ?></h4>' +
-					'<p style="display:table-cell;overflow:auto"><?php print __esc("You have unsaved changes on this form.  If you press 'Continue' these changes will be discarded.  Press 'Cancel' to continue editing the form."); ?></p>' +
+					'<h4>' + <?php print json_encode(__esc('Unsaved Changes Detected')); ?> + '</h4>' +
+					'<p style="display:table-cell;overflow:auto">' + <?php print json_encode(__esc("You have unsaved changes on this form.  If you press 'Continue' these changes will be discarded.  Press 'Cancel' to continue editing the form.")); ?> + '</p>' +
 					'</div>';
 
 				$('#messageContainer').remove();

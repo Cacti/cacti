@@ -1,0 +1,1 @@
+Use Cacti's translation function for the form validation message, so a failed field no longer ends in a fatal error when PHP's gettext extension is not loaded

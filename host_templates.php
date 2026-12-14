@@ -208,6 +208,8 @@ function form_actions() : void {
 
 	// if we are to save this form, instead of display it
 	if (isrv('selected_items')) {
+		csrf_require_post();
+
 		if (gnrv('action_type') == 'templates') {
 			$selected_items = sanitize_unserialize_selected_items(gnrv('selected_items'));
 
@@ -246,7 +248,7 @@ function form_actions() : void {
 						}
 
 						$(function() {
-							DownloadStart(\'host_templates.php?action=download&action_type=templates&ids=' . implode(',', $selected_items) . '\');
+							DownloadStart(' . cacti_js_encode(cacti_url('host_templates.php', ['action' => 'download', 'action_type' => 'templates', 'ids' => implode(',', $selected_items)])) . ');
 						});
 					</script>
 					<iframe id="download_iframe" style="display:none;"></iframe>';
@@ -285,7 +287,7 @@ function form_actions() : void {
 						}
 
 						$(function() {
-							DownloadStart(\'host_templates.php?action=download&action_type=archives&ids=' . implode(',', $selected_items) . '\');
+							DownloadStart(' . cacti_js_encode(cacti_url('host_templates.php', ['action' => 'download', 'action_type' => 'archives', 'ids' => implode(',', $selected_items)])) . ');
 						});
 					</script>
 					<iframe id="download_iframe" style="display:none;"></iframe>';
@@ -347,7 +349,8 @@ function form_actions() : void {
 								'method'  => 'textbox',
 								'title'   => __('Title Format'),
 								'default' => '<template_title> (1)',
-								'width'   => 25
+								'width'   => 255,
+								'size'    => 30
 							]
 						]
 					],
@@ -454,8 +457,8 @@ function template_item_remove_gt_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				host_template_id: <?php print grv('host_template_id'); ?>,
-				id: <?php print grv('id'); ?>
+				host_template_id: <?php print gfrv('host_template_id'); ?>,
+				id: <?php print gfrv('id'); ?>
 			}
 
 			postUrl(options, data);
@@ -520,8 +523,8 @@ function template_item_remove_dq_confirm() : void {
 
 			var data = {
 				__csrf_magic: csrfMagicToken,
-				host_template_id: <?php print grv('host_template_id'); ?>,
-				id: <?php print grv('id'); ?>
+				host_template_id: <?php print gfrv('host_template_id'); ?>,
+				id: <?php print gfrv('id'); ?>
 			}
 
 			postUrl(options, data);
@@ -620,7 +623,7 @@ function template_edit() : void {
 					<strong><?php print $i; ?>)</strong> <?php print htmle($item['name']); ?>
 				</td>
 				<td class='right'>
-					<a class='delete deleteMarker ti ti-x' title='<?php print __esc('Delete'); ?>' href='<?php print htmle('host_templates.php?action=item_remove_gt_confirm&id=' . $item['id'] . '&host_template_id=' . grv('id')); ?>'></a>
+					<a class='delete deleteMarker ti ti-x' title='<?php print __esc('Delete'); ?>' href='<?php print htmle('host_templates.php?action=item_remove_gt_confirm&id=' . $item['id'] . '&host_template_id=' . gfrv('id')); ?>'></a>
 				</td>
 				<?php
 				form_end_row();
@@ -678,7 +681,7 @@ function template_edit() : void {
 					<strong><?php print $i; ?>)</strong> <?php print htmle($item['name']); ?>
 				</td>
 				<td class='right'>
-					<a class='delete deleteMarker ti ti-x' title='<?php print __esc('Delete'); ?>' href='<?php print htmle('host_templates.php?action=item_remove_dq_confirm&id=' . $item['id'] . '&host_template_id=' . grv('id')); ?>'></a>
+					<a class='delete deleteMarker ti ti-x' title='<?php print __esc('Delete'); ?>' href='<?php print htmle('host_templates.php?action=item_remove_dq_confirm&id=' . $item['id'] . '&host_template_id=' . gfrv('id')); ?>'></a>
 				</td>
 				<?php
 				form_end_row();
@@ -964,17 +967,17 @@ function device_templates() : void {
 	$sql_join   = '';
 
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'ht.name LIKE ?';
+		$sql_where .= 'WHERE ht.name LIKE ?';
 		$sql_params[] = '%' . grv('filter') . '%';
 	}
 
 	if (grv('class') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'ht.class = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'ht.class = ?';
 		$sql_params[] = grv('class');
 	}
 
 	if (grv('graph_template') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'gt_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'gt_id = ?';
 		$sql_params[] = grv('graph_template');
 
 		$sql_join   = 'INNER JOIN (
@@ -1365,24 +1368,24 @@ function device_archives() : void {
 	$sql_join   = '';
 
 	if (grv('filter') != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'ht.name LIKE ? OR ht.archive_note LIKE ?';
+		$sql_where .= 'WHERE ht.name LIKE ? OR ht.archive_note LIKE ?';
 
 		$sql_params[] = '%' . grv('filter') . '%';
 		$sql_params[] = '%' . grv('filter') . '%';
 	}
 
 	if (grv('class') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'ht.class = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'ht.class = ?';
 		$sql_params[] = grv('class');
 	}
 
 	if (grv('host_template') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'ht.host_template_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'ht.host_template_id = ?';
 		$sql_params[] = grv('host_template');
 	}
 
 	if (grv('graph_template') != '-1') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'gt_id = ?';
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'gt_id = ?';
 		$sql_params[] = grv('graph_template');
 
 		$sql_join   = 'INNER JOIN (

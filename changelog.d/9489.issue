@@ -1,0 +1,1 @@
+Scope the write tokens of the automation workflows to their jobs, keep checkout credentials out of the scripts they run, and pin setup-php to its release
