@@ -1,0 +1,180 @@
+<?php
+// Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
+
+/*
+ * Drives cacti_http()'s 'deny_private' option and its address helpers, and
+ * the help.php and ss_weatherbug.php calls that turn it on, without network
+ * access. The unchanged cacti_http() runs in a namespace whose
+ * file_get_contents() records the URL and context it is given; the call sites
+ * run in namespaces whose cacti_http() records its arguments.
+ */
+
+namespace CactiHttpDestinationProbe {
+	/**
+	 * Records the request cacti_http() would make instead of making it.
+	 *
+	 * @param string $url The URL to open.
+	 * @param bool $use_include_path Unused.
+	 * @param resource $context The stream context.
+	 *
+	 * @return string The recorded response body.
+	 */
+	function file_get_contents($url, $use_include_path, $context) {
+		$GLOBALS['probe_requests'][] = array($url, stream_context_get_options($context));
+
+		return 'body';
+	}
+
+	/**
+	 * Answers settings for the sliced cacti_http().
+	 *
+	 * @param string $name The setting.
+	 *
+	 * @return string An empty value.
+	 */
+	function read_config_option($name) {
+		return '';
+	}
+}
+
+namespace CactiHttpDestinationCallers {
+	/**
+	 * Records a call site's arguments.
+	 *
+	 * @param string $url The URL.
+	 * @param int $timeout The timeout.
+	 * @param array $allowlist The host allowlist.
+	 * @param mixed &$status The status.
+	 * @param array $options The options.
+	 *
+	 * @return bool Always false, as an unreachable destination.
+	 */
+	function cacti_http($url, $timeout = 10, array $allowlist = array(), &$status = 0, array $options = array()) {
+		$GLOBALS['probe_calls'][] = array($url, $allowlist, $options);
+
+		return false;
+	}
+
+	/**
+	 * Answers settings for the help.php block.
+	 *
+	 * @param string $name The setting.
+	 *
+	 * @return string An empty value, so the documentation site is asked.
+	 */
+	function read_config_option($name) {
+		return '';
+	}
+}
+
+namespace {
+	if (php_sapi_name() !== 'cli') {
+		http_response_code(404);
+		exit;
+	}
+
+	require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
+	require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+	require_once dirname(__DIR__, 3) . '/lib/functions.php';
+
+	$root = dirname(__DIR__, 3);
+
+	/**
+	 * Throws when a probe result differs from the expected one.
+	 *
+	 * @param string $name The case name.
+	 * @param mixed $actual The result.
+	 * @param mixed $expected The expected result.
+	 *
+	 * @return void
+	 */
+	function probe_expect($name, $actual, $expected) {
+		if ($actual !== $expected) {
+			throw new RuntimeException($name . ': got ' . var_export($actual, true));
+		}
+
+		$GLOBALS['probe_passed']++;
+	}
+
+	$probe_passed = 0;
+	$lookup       = static function ($name, $type) {
+		return array(
+			array('type' => 'CNAME', 'target' => 'alias.example'),
+			array('type' => 'A', 'ip' => '8.8.8.8'),
+			array('type' => 'AAAA', 'ipv6' => '2606:4700:4700::1111'),
+		);
+	};
+
+	foreach (array(
+		'not an address' => array('bogus', false),
+		'mapped private' => array('::ffff:10.0.0.1', false),
+		'mapped public'  => array('::ffff:8.8.8.8', true),
+		'v6 special'     => array('2001:db8::1', false),
+		'v6 outside'     => array('fd00::1', false),
+		'v6 public'      => array('2606:4700:4700::1111', true),
+		'v4 special'     => array('100.64.0.1', false),
+		'v4 public'      => array('8.8.8.8', true),
+	) as $name => [$ip, $public]) {
+		probe_expect($name, cacti_http_is_public_address($ip), $public);
+	}
+
+	foreach (array(
+		'bracketed' => array('[::1]', true),
+		'ipv4'      => array('127.0.0.1', true),
+		'percent'   => array('a%2eb', false),
+		'numeric'   => array('0x7f.1', false),
+		'name'      => array('docs.cacti.net', true),
+	) as $name => [$host, $canonical]) {
+		probe_expect('host ' . $name, cacti_http_is_canonical_host($host), $canonical);
+	}
+
+	probe_expect('literal', cacti_http_public_addresses('[2606:4700:4700::1111]'), array('2606:4700:4700::1111'));
+	probe_expect('lookup', cacti_http_public_addresses('docs.example', $lookup), array('8.8.8.8', '2606:4700:4700::1111'));
+	probe_expect('private literal', cacti_http_public_addresses('10.0.0.1'), array());
+	probe_expect('failed lookup', cacti_http_public_addresses('docs.example', static fn () => false), array());
+
+	cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_http', 'CactiHttpDestinationProbe');
+
+	$probe_requests = array();
+	$status         = 0;
+
+	probe_expect('user info', CactiHttpDestinationProbe\cacti_http('http://u:p@docs.example/', 1, array(), $status, array('deny_private' => true)), false);
+	probe_expect('shorthand', CactiHttpDestinationProbe\cacti_http('http://2130706433/', 1, array(), $status, array('deny_private' => true)), false);
+	probe_expect('loopback', CactiHttpDestinationProbe\cacti_http('http://127.0.0.1/', 1, array(), $status, array('deny_private' => true)), false);
+	probe_expect('nothing requested', $probe_requests, array());
+
+	CactiHttpDestinationProbe\cacti_http('https://docs.example:8443/a?b=1', 1, array(), $status, array('deny_private' => true, 'lookup' => $lookup));
+	CactiHttpDestinationProbe\cacti_http('http://docs.example/', 1, array(), $status, array('deny_private' => true, 'lookup' => $lookup));
+	CactiHttpDestinationProbe\cacti_http('http://192.168.100.1/cgibin/opcfg', 1);
+
+	probe_expect('pinned https url', $probe_requests[0][0], 'https://8.8.8.8:8443/a?b=1');
+	probe_expect('pinned https host', $probe_requests[0][1]['http']['header'], "Accept: */*\r\nConnection: close\r\nHost: docs.example:8443\r\n");
+	probe_expect('pinned https peer', $probe_requests[0][1]['ssl']['peer_name'], 'docs.example');
+	probe_expect('pinned http url', $probe_requests[1][0], 'http://8.8.8.8:80/');
+	probe_expect('pinned http host', $probe_requests[1][1]['http']['header'], "Accept: */*\r\nConnection: close\r\nHost: docs.example\r\n");
+	probe_expect('pinned ipv6', cacti_http_pin_request(parse_url('http://h'), '::2', array('http' => array('header' => '')))[0], 'http://[::2]:80/');
+	probe_expect('option off', $probe_requests[2][0], 'http://192.168.100.1/cgibin/opcfg');
+	probe_expect('no proxy', isset($probe_requests[2][1]['http']['proxy']), false);
+
+	$probe_calls = array();
+
+	cacti_fixture_source_function($root . '/scripts/ss_weatherbug.php', 'ss_weatherbug_collect', 'CactiHttpDestinationCallers');
+
+	// loads the parse and format helpers without running the command line entry point
+	$called_by_script_server = true;
+
+	require_once $root . '/scripts/ss_weatherbug.php';
+
+	// the modem scripts keep the option off; loading them records their unchanged calls
+	require_once $root . '/scripts/ss_3com_cable_modem.php';
+	require_once $root . '/scripts/ss_motorola_surfboard_SB6141.php';
+
+	CactiHttpDestinationCallers\ss_weatherbug_collect();
+
+	cacti_fixture_source_block($root . '/help.php', 'CactiHttpDestinationCallers', '/\n\t(if \(read_config_option\(\'local_documentation\'\) != \'on\'\) \{.*?\n\t\}\n)/s', array('page' => 'Graphs.md'));
+
+	probe_expect('weatherbug', $probe_calls[0][2], array('deny_private' => true));
+	probe_expect('help', array_slice($probe_calls[1], 1), array(array('docs.cacti.net'), array('deny_private' => true)));
+
+	print json_encode(array('passed' => $probe_passed), JSON_THROW_ON_ERROR) . "\n";
+}
