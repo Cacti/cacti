@@ -1058,7 +1058,7 @@ final class CactiDatabaseQueueTransport implements CactiQueueTransportInterface,
 			return []; // @pest-mutate-ignore: RemoveEarlyReturn
 		}
 
-		$row = db_fetch_row_prepared('SELECT * FROM queue_messages WHERE id = ? AND reservation_token = ? AND status = ?', [$id, $token, 'reserved']);
+		$row = db_fetch_row_prepared('SELECT id, message_id, queue_name, message_type, payload, metadata, priority, attempts, max_attempts FROM queue_messages WHERE id = ? AND reservation_token = ? AND status = ?', [$id, $token, 'reserved']);
 
 		// The row can only change here through an out-of-band edit or delete
 		// between the committed claim and this token-scoped read.

@@ -107,7 +107,7 @@ One installation may route different queues to different providers at the same t
 
 ## Verification
 
-The PHP 8.3 CI job runs the queue unit and MySQL 8.4 integration suites with Xdebug, publishes a text report, and enforces 100% line coverage for `lib/api_queue.php`.
+The PHP 8.3 CI job runs the queue unit suite and the database integration suite on MariaDB 10.11 and MySQL 8.4 with Xdebug, publishes a text report, and enforces 100% line coverage for `lib/api_queue.php`.
 
 Run the full producer-to-worker path in disposable PHP and MySQL 8.4 containers with:
 
