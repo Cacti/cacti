@@ -767,12 +767,6 @@ function discoverDevices($network_id, $thread) {
 								$host_id = automation_add_device($device);
 
 								if (!empty($host_id)) {
-									/* every graph of a device added just now was created by this run */
-									$count_graph += (int) db_fetch_cell_prepared('SELECT COUNT(*)
-										FROM graph_local
-										WHERE host_id = ?',
-										array($host_id));
-
 									if (isset($device['snmp_sysDescr']) && $device['snmp_sysDescr'] != '') {
 										db_execute_prepared('UPDATE host
 											SET snmp_sysDescr = ?
@@ -816,6 +810,12 @@ function discoverDevices($network_id, $thread) {
 									}
 
 									automation_update_device($host_id);
+
+									/* every graph of a device added just now was created by this run */
+									$count_graph += (int) db_fetch_cell_prepared('SELECT COUNT(*)
+										FROM graph_local
+										WHERE host_id = ?',
+										array($host_id));
 								}
 
 								$stats['added']++;
