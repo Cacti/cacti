@@ -48,7 +48,7 @@ if (!function_exists('cacti_test_signed_package')) {
 	function cacti_test_package_reader_slices(): array {
 		$slices = array();
 
-		foreach (array('import_package', 'import_read_package_data', 'import_package_get_details', 'import_package_get_public_key', 'import_package_within_size_limit', 'import_package_max_bytes', 'import_validate_signature') as $function) {
+		foreach (array('import_package', 'import_read_package_data', 'import_package_check_contents', 'import_package_get_details', 'import_package_get_public_key', 'import_package_within_size_limit', 'import_package_max_bytes', 'import_validate_signature') as $function) {
 			$slices[] = array('lib/import.php', $function);
 		}
 

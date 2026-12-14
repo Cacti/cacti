@@ -43,6 +43,17 @@ foreach (array('html_graph_validate_preview_request_vars', 'html_graph_validate_
 	\cacti_fixture_source_function($root . '/lib/html_graph.php', $function, __NAMESPACE__);
 }
 
+foreach (array('html_graph_pagination', 'html_graph_normalize_filters') as $function) {
+	\cacti_fixture_source_function($root . '/lib/html_utility.php', $function, __NAMESPACE__);
+}
+
+function get_request_var($name) {
+	return $GLOBALS['probe']['filters'][$name]['default'];
+}
+
+function set_request_var($name, $value) {
+}
+
 function __($text) {
 	return $text;
 }

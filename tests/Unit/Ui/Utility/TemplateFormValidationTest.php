@@ -70,6 +70,70 @@ test('a graph item line width must be a plain decimal number', function () {
 	}
 });
 
+test('a graph item takes values that RRDtool accepts', function (string $case) {
+	$request = ['graph_type_id' => '4', 'cdef_id' => '0', 'vdef_id' => '0', 'consolidation_function_id' => '1', 'text_format' => '', 'value' => '', 'gprint_id' => '0'];
+
+	$rejected = [
+		[['dashes' => '5,x'], 'dashes'],
+		[['dashes' => '5,'], 'dashes'],
+		[['dashes' => '5 ,2'], 'dashes'],
+		[['dashes' => '.,2'], 'dashes'],
+		[['dashes' => '5,2 '], 'dashes'],
+		[['graph_type_id' => '2', 'dashes' => 'dotted'], 'dashes'],
+		[['textalign' => 'middle'], 'textalign'],
+		[['graph_type_id' => '30', 'value' => 'half'], 'value'],
+		[['graph_type_id' => '30', 'value' => '.'], 'value'],
+		[['shift' => 'on', 'value' => '1 day'], 'value'],
+		[['shift' => 'on', 'value' => '.5'], 'value'],
+		[['hard_return' => '1'], 'hard_return'],
+	];
+
+	foreach ($rejected as [$item, $field]) {
+		expect(template_form_probe($case, $item + $request)['errors'])->toBe([$field]);
+	}
+
+	$accepted = [
+		[],
+		['dashes' => '5,2.5,1'],
+		['dashes' => '.5,2'],
+		['dashes' => '5, 2,  .5'],
+		['dashes' => ' 5.,2'],
+		['dashes' => '2.5'],
+		['graph_type_id' => '7', 'dashes' => 'dotted'],
+		['textalign' => 'justified'],
+		['graph_type_id' => '30', 'value' => '0.1'],
+		['graph_type_id' => '30', 'value' => '.1'],
+		['graph_type_id' => '30', 'value' => '-.1'],
+		['graph_type_id' => '30', 'value' => '1e-1'],
+		['graph_type_id' => '30', 'value' => ' 0.1 '],
+		['graph_type_id' => '1', 'shift' => 'on', 'value' => 'Legend:'],
+		['graph_type_id' => '9', 'shift' => 'on', 'value' => 'Status'],
+		['graph_type_id' => '7', 'shift' => 'on', 'value' => ' 3600 '],
+		['shift' => 'on', 'value' => ''],
+		['graph_type_id' => '2', 'shift' => 'on', 'value' => '|query_ifSpeed|'],
+		['shift' => 'on', 'value' => '-86400'],
+		['value' => 'text', 'hard_return' => 'on'],
+	];
+
+	foreach ($accepted as $item) {
+		expect(template_form_probe($case, $item + $request)['errors'])->toBe([]);
+	}
+})->with(['graph_item_fields', 'graph_template_item_fields']);
+
+test('the value of a shifted graph item is visible, so that its error can be seen', function (string $file) {
+	$source = file_get_contents(dirname(__DIR__, 4) . '/' . $file);
+	$cases  = array_filter(preg_split("/\n\t+break;/", substr($source, strpos($source, 'function setRowVisibility()'))), function ($case) {
+		return strpos($case, "$('#row_shift').show();") !== false;
+	});
+
+	expect($cases)->not->toBeEmpty();
+
+	foreach ($cases as $case) {
+		expect($case)->toContain("$('#row_value').toggle($('#shift').is(':checked'));")
+			->and($case)->not->toContain("$('#row_value').hide();");
+	}
+})->with(['graphs_items.php', 'graph_templates_items.php']);
+
 function data_template_request(array $item): array {
 	return $item + ['save_component_template' => '1', 'data_template_id' => '4', 'data_template_data_id' => '5',
 		'data_template_rrd_id' => '0', 'data_input_id' => '1', 'template_name' => 'probe', 'name' => 'probe',

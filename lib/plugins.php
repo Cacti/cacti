@@ -1254,7 +1254,7 @@ function api_plugin_replicate_config() {
 
 	include_once($config['base_path'] . '/lib/poller.php');
 
-	$gone_time = read_config_option('poller_interval') * 2;
+	$gone_time = 2 * read_poller_interval();
 
 	$pollers = array_rekey(
 		db_fetch_assoc('SELECT
@@ -1291,7 +1291,7 @@ function api_plugin_drop_remote_table($table) {
 		return;
 	}
 
-	$gone_time = read_config_option('poller_interval') * 2;
+	$gone_time = 2 * read_poller_interval();
 
 	$pollers = array_rekey(
 		db_fetch_assoc('SELECT

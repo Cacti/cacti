@@ -310,6 +310,107 @@ function cacti_snmp_session($hostname, $community, $version, $auth_user = '', $a
 }
 
 /**
+ * Replaces the SNMP credentials in a message from the SNMP extension before it is logged.
+ *
+ * Each non-empty credential is replaced wherever it appears, which covers the quoted form the
+ * extension writes ("pass phrase '<value>'") as well as its escaped form. Any quoted value that
+ * still follows "pass phrase" is replaced too, so a pass phrase that does not match the
+ * credentials given here never reaches the log either. The HTML-escaped forms are replaced too,
+ * since PHP escapes warning text when html_errors is on.
+ *
+ * @param string $message The message to redact.
+ * @param array  $secrets The community and the SNMPv3 authentication and privacy pass phrases.
+ *
+ * @return string The message with each credential replaced by `[REDACTED]`.
+ */
+function cacti_snmp_redact_secrets($message, $secrets = array()) {
+	$message = (string) $message;
+	$forms   = array();
+
+	foreach ($secrets as $secret) {
+		$secret = (string) $secret;
+
+		if ($secret !== '') {
+			$forms[] = addslashes($secret);
+			$forms[] = htmlspecialchars($secret, ENT_COMPAT);
+			$forms[] = htmlspecialchars($secret, ENT_QUOTES);
+			$forms[] = $secret;
+		}
+	}
+
+	/* longest first, so a credential that contains another one is replaced whole */
+	$forms = array_unique($forms);
+
+	usort($forms, function($a, $b) {
+		return strlen($b) - strlen($a);
+	});
+
+	foreach ($forms as $form) {
+		$message = str_replace($form, '[REDACTED]', $message);
+	}
+
+	/* the extension writes "pass phrase '<value>': <reason>"; the value may itself hold a quote,
+	 * so replace up to the last quote before ": ", or to the end when there is none */
+	$message = preg_replace('/(pass\s*phrase\s*)([\'"]).*\2(:\s|$)/is', '$1$2[REDACTED]$2$3', $message);
+	$message = preg_replace('/(pass\s*phrase\s*)([\'"])(?!\[REDACTED\]\2).*$/is', '$1$2[REDACTED]', $message);
+
+	return str_replace(array("\r", "\n"), ' ', $message);
+}
+
+/**
+ * Turns a failure message from the SNMP extension into the reason written to the Cacti log.
+ *
+ * A recognised failure is logged as a fixed reason, so nothing the extension copied into its
+ * message, such as a pass phrase it could not turn into a key, is logged. Any other message is
+ * logged with the credentials replaced by cacti_snmp_redact_secrets().
+ *
+ * @param string $message The warning or exception message from the SNMP extension.
+ * @param array  $secrets The community and the SNMPv3 authentication and privacy pass phrases.
+ *
+ * @return string The reason to log, or '' when there is no message.
+ */
+function cacti_snmp_failure_reason($message, $secrets = array()) {
+	/* classify with only the quoted pass phrase removed: replacing a short credential
+	 * such as 'e' would garble the extension's own words and hide a known reason */
+	$classify = cacti_snmp_redact_secrets($message);
+
+	if (preg_match('/Error generating a key for (authentication|privacy) pass phrase/i', $classify, $matches)) {
+		$which = strtolower($matches[1]);
+
+		if (stripos($classify, 'too short') !== false) {
+			return "The SNMPv3 $which pass phrase is shorter than the 8 characters SNMPv3 requires";
+		}
+
+		return "Unable to generate a key from the SNMPv3 $which pass phrase";
+	}
+
+	$known = array(
+		'Authentication failure'         => 'Authentication failure (incorrect password, community or key)',
+		'Unknown user name'              => 'Unknown user name',
+		'Unknown Engine ID'              => 'Unknown engine ID',
+		'Not in time window'             => 'Not in time window',
+		'Decryption error'               => 'Decryption error',
+		'Unsupported security level'     => 'Unsupported security level',
+		'No response from'               => 'No response from the device',
+		'Timeout'                        => 'Timeout',
+		'Unknown host'                   => 'Unknown host',
+		'getaddrinfo'                    => 'Unknown host',
+		'Name or service not known'      => 'Unknown host',
+		'Name does not resolve'          => 'Unknown host',
+		'Invalid object identifier'      => 'Invalid object identifier',
+		'Could not open snmp connection' => 'Unable to open the SNMP session',
+	);
+
+	foreach ($known as $match => $reason) {
+		if (stripos($classify, $match) !== false) {
+			return $reason;
+		}
+	}
+
+	return trim(cacti_snmp_redact_secrets($message, $secrets));
+}
+
+/**
  * Gets a single SNMP value through the native extension or configured binary. Used as part of
  * Cacti's lib functionality.
  *
@@ -415,7 +516,9 @@ function cacti_snmp_get($hostname, $community, $oid, $version, $auth_user = '', 
 			if ($absent) {
 				cacti_log("SNMP: Object not present, Device:'$hostname', OID:'$oid'", false, $environ, POLLER_VERBOSITY_DEBUG);
 			} else {
-				cacti_log("WARNING: SNMP Error:'" . ($warning !== '' ? $warning : $snmp_error) . "', Device:'$hostname', OID:'$oid'", false, $environ);
+				$reason = cacti_snmp_failure_reason($warning !== '' ? $warning : $snmp_error, array($community, $auth_pass, $priv_pass));
+
+				cacti_log("WARNING: SNMP Error:'$reason', Device:'$hostname', OID:'$oid'", false, $environ);
 			}
 
 			$snmp_value = 'U';
@@ -535,7 +638,9 @@ function cacti_snmp_get_raw($hostname, $community, $oid, $version, $auth_user = 
 		}
 
 		if ($snmp_value === false) {
-			cacti_log("WARNING: SNMP Error:'$snmp_error', Device:'$hostname', OID:'$oid'", false);
+			$reason = cacti_snmp_failure_reason($snmp_error, array($community, $auth_pass, $priv_pass));
+
+			cacti_log("WARNING: SNMP Error:'$reason', Device:'$hostname', OID:'$oid'", false);
 			$snmp_value = 'U';
 		}
 	} else {
@@ -621,9 +726,9 @@ function cacti_snmp_getnext($hostname, $community, $oid, $version, $auth_user = 
 
 		try {
 			if ($version == '1') {
-				$snmp_value = @snmpgetnext($hostname . ':' . $port, $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmpgetnext(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} elseif ($version == '2') {
-				$snmp_value = @snmp2_getnext($hostname . ':' . $port, $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmp2_getnext(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} else {
 				if ($priv_proto == '[None]' || $priv_pass == '') {
 					if ($auth_pass == '' || $auth_proto == '[None]') {
@@ -644,7 +749,9 @@ function cacti_snmp_getnext($hostname, $community, $oid, $version, $auth_user = 
 		}
 
 		if ($snmp_value === false) {
-			cacti_log("WARNING: SNMP Error:'$snmp_error', Device:'$hostname', OID:'$oid'", false);
+			$reason = cacti_snmp_failure_reason($snmp_error, array($community, $auth_pass, $priv_pass));
+
+			cacti_log("WARNING: SNMP Error:'$reason', Device:'$hostname', OID:'$oid'", false);
 			$snmp_value = 'U';
 		} else {
 			$snmp_value = format_snmp_string($snmp_value, false, $value_output_format);
@@ -1479,9 +1586,9 @@ function cacti_snmp_walk($hostname, $community, $oid, $version, $auth_user = '',
 		snmp_set_quick_print(0);
 
 		if ($version == '1') {
-			$temp_array = snmprealwalk($hostname . ':' . $port, $community, $oid, $timeout_us, $retries);
+			$temp_array = snmprealwalk(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 		} elseif ($version == 2) {
-			$temp_array = snmp2_real_walk($hostname . ':' . $port, $community, $oid, $timeout_us, $retries);
+			$temp_array = snmp2_real_walk(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 		} else {
 			if ($priv_proto == '[None]' || $priv_pass == '') {
 				if ($auth_pass == '') {
@@ -1494,7 +1601,7 @@ function cacti_snmp_walk($hostname, $community, $oid, $version, $auth_user = '',
 				$sec_level = 'authPriv';
 			}
 
-			$temp_array = @snmp3_real_walk($hostname . ':' . $port, $auth_user, $sec_level, $auth_proto, $auth_pass, $priv_proto, $priv_pass, $oid, $timeout_us, $retries);
+			$temp_array = @snmp3_real_walk(snmp_format_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
 		}
 
 		/* check for bad entries */
@@ -1850,6 +1957,11 @@ function snmp_format_target($hostname, $port) {
 		$hostname = str_replace('%', '', $hostname);
 	}
 
+	/* an explicit transport is kept as configured */
+	if (preg_match('/^(udp6?|tcp6?|unix):/i', $hostname)) {
+		return cacti_escapeshellarg(snmp_format_target_arg($hostname, $port));
+	}
+
 	if (strpos($hostname, ':') !== false) {
 		/* IPv6: force udp6: transport and bracket-encapsulate */
 		$clean = str_replace(array('[', ']'), '', $hostname);
@@ -1870,6 +1982,17 @@ function snmp_format_target($hostname, $port) {
  * @return string The resulting string.
  */
 function snmp_format_target_arg($hostname, $port) {
+	if (preg_match('/^(udp6?|tcp6?|unix):(.+)$/i', $hostname, $matches)) {
+		/* a socket path has no port, and a port in the hostname is kept */
+		if (strtolower($matches[1]) == 'unix' || preg_match('/^(\[.+\]|[^:]+):[0-9]+$/', $matches[2])) {
+			return $hostname;
+		}
+
+		$clean = trim($matches[2], '[]');
+
+		return $matches[1] . ':' . (strpos($clean, ':') !== false ? '[' . $clean . ']' : $clean) . ':' . $port;
+	}
+
 	if (strpos($hostname, ':') !== false) {
 		$clean = str_replace(array('[', ']'), '', $hostname);
 
@@ -1927,7 +2050,8 @@ function snmp_format_agent($hostname, $port) {
 		return preg_match('/\]:\d+$/', $hostname) ? $hostname : $hostname . ':' . $port;
 	}
 
-	if (filter_var($hostname, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+	/* FILTER_VALIDATE_IP rejects a zone ID, as in fe80::1%eth0, so test the address alone */
+	if (filter_var(explode('%', $hostname, 2)[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return '[' . $hostname . ']:' . $port;
 	}
 

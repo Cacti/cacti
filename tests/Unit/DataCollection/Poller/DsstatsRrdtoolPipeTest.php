@@ -24,6 +24,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
 // the code is lib/dsstats.php from this checkout
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/dsstats.php', 'dsstats_rrdtool_execute', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', 'cacti_rrdtool_read_answer', __NAMESPACE__);
 
 /**
  * RRDtool pipes whose output already holds the given answers.  The output is
