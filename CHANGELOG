@@ -108,6 +108,13 @@ Cacti CHANGELOG
 -issue#9623: Return U from cacti_snmp_get() without a warning when the SNMP extension reports an absent object, which stops the MikroTik templates filling the Cacti log on devices that lack a polled object
 -issue#9598: Stop a CSRF timeout, a stale history entry or the Data Query graph mapping delete dialog from requesting a POST-only action by GET and leaving a blank page
 -issue#9597: Colour the Automation Matching Objects highlight and the report preview text through the theme so they stay readable in dark themes, and stop Emerald and Deepness padding sortable table headers twice
+-issue: Bandwidth totals and percentiles in graph legends use the graph base and count each data source once, and RRDcheck reads complete RRDtool answers
+-issue: Storing a setting no longer leaves a broken settings cache; path, percentile, size unit, reverse DNS and IPv6 host helpers return correct results
+-issue: Graph views and graph items handle out-of-range values, and policy update addresses opened directly return to the list page
+-issue: Midwinter shows preformatted text in the intended color, and an unused PHPMailer setup script is no longer shipped
+-issue: Correct hourly statistics for data sources that share a name, keep good samples when one Boost value is unusable, and keep a data collector in recovery when its Boost rows cannot be read
+-issue: Keep replication to data collectors within the packet size, remove stale poller items during a full synchronization, and limit the lock wait of structure_rra_paths.php
+-issue: Correct SNMP targets with IPv6 zones or an explicit transport, and repair rewrite_index and rewrite_value in data query XML files
 -issue: Center the Device Status column in the Automation matching Devices, Graphs, Objects and Tree Items tables
 -issue#9351: Remove the SNMP input data cacti.sql shipped for data templates it does not include, which a data template created later with the same id inherited and Export Templates then referenced without defining, and clean it from existing installs on upgrade
 -issue#9351: Apply the session SQL mode and time zone to the connection db_connect_real() opens, so a remote Data Collector's connection to the main server is no longer left in strict mode
