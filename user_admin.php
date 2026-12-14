@@ -1968,6 +1968,29 @@ function settings_edit($header_label) {
     User Administration
    -------------------------- */
 /**
+ * Prepare the Authentication Realm of the user form.  A browser submits the first realm when none is
+ * selected, so a realm that is no longer offered is listed as well, and the realm chosen before a
+ * refused save is selected again.
+ *
+ * @param array $fields The form fields.
+ * @param array $user The stored user, or an empty array for a new one.
+ *
+ * @return array The form fields.
+ */
+function user_edit_realm_fields($fields, $user) {
+	if (isset($user['realm']) && !isset($fields['realm']['array'][$user['realm']])) {
+		$fields['realm']['array'][$user['realm']] = __('Unavailable');
+	}
+
+	/* form_dropdown() passes over a kept value of 0, which is Local */
+	if (isset($_SESSION['sess_field_values']['realm'])) {
+		$fields['realm']['value'] = (string) $_SESSION['sess_field_values']['realm'];
+	}
+
+	return $fields;
+}
+
+/**
  * -------------------------- User Administration --------------------------. Used as part of
  * Cacti's user admin functionality.
  *
@@ -2054,7 +2077,7 @@ function user_edit() {
 		draw_edit_form(
 			array(
 				'config' => array('no_form_tag' => true),
-				'fields' => inject_form_variables($fields_user_user_edit_host, (isset($user) ? $user : array()))
+				'fields' => inject_form_variables(user_edit_realm_fields($fields_user_user_edit_host, (isset($user) ? $user : array())), (isset($user) ? $user : array()))
 			)
 		);
 
