@@ -545,32 +545,64 @@ function api_device_snmpv3_short_passphrases(string $auth_passphrase, string $au
 
 /**
  * Applies the SNMPv3 pass phrase length checks of the Device form to a Change Device
- * Settings submission.  The checks only apply when the submission changes a pass phrase
- * and does not move the Devices away from SNMP version 3.
+ * Settings submission.  Each selected Device is checked as it will be after the change:
+ * a field that is not ticked keeps the Device's stored value, so a short privacy pass
+ * phrase is allowed on a Device whose privacy protocol is [None], and a Device that is
+ * not SNMP version 3 is skipped.  One Device that would end up with a short pass phrase
+ * that is in use refuses the whole submission.
  *
- * @param array $post An array representing the $_POST variable.
+ * @param array $device_ids An array of device ids.
+ * @param array $post       An array representing the $_POST variable.
  *
  * @return bool True when the submission may be applied, false when a message was raised.
  */
-function api_device_change_snmpv3_valid(array $post) : bool {
-	if (isset($post['t_snmp_version']) && gnrv('snmp_version') != 3) {
+function api_device_change_snmpv3_valid(array $device_ids, array $post) : bool {
+	$pairs = ['snmp_password' => 'snmp_auth_protocol', 'snmp_priv_passphrase' => 'snmp_priv_protocol'];
+
+	$ticked = static function (string $field) use ($post) : bool {
+		return isset($post["t_$field"]);
+	};
+
+	if (!$ticked('snmp_password') && !$ticked('snmp_auth_protocol') && !$ticked('snmp_priv_passphrase') && !$ticked('snmp_priv_protocol')) {
 		return true;
 	}
 
-	$value = static function (string $field) use ($post) : string {
-		return isset($post["t_$field"]) ? (string) gnrv($field) : '';
-	};
+	if ($ticked('snmp_version') && gnrv('snmp_version') != 3) {
+		return true;
+	}
 
-	$short = api_device_snmpv3_short_passphrases(
-		$value('snmp_password'), $value('snmp_auth_protocol'),
-		$value('snmp_priv_passphrase'), $value('snmp_priv_protocol')
-	);
+	$short = [];
 
-	if (in_array('snmp_password', $short, true)) {
+	foreach ($device_ids as $device_id) {
+		$stored = db_fetch_row_prepared("SELECT snmp_version, snmp_password, snmp_auth_protocol, snmp_priv_passphrase, snmp_priv_protocol
+			FROM host
+			WHERE id = ?
+			AND deleted = ''",
+			[$device_id]);
+
+		if (!cacti_sizeof($stored) || (!$ticked('snmp_version') && $stored['snmp_version'] != 3)) {
+			continue;
+		}
+
+		$value = static function (string $field) use ($ticked, $stored) : string {
+			return (string) ($ticked($field) ? gnrv($field) : $stored[$field]);
+		};
+
+		foreach (api_device_snmpv3_short_passphrases(
+			$value('snmp_password'), $value('snmp_auth_protocol'),
+			$value('snmp_priv_passphrase'), $value('snmp_priv_protocol')
+		) as $field) {
+			if ($ticked($field) || $ticked($pairs[$field])) {
+				$short[$field] = true;
+			}
+		}
+	}
+
+	if (isset($short['snmp_password'])) {
 		raise_message(32);
 	}
 
-	if (in_array('snmp_priv_passphrase', $short, true)) {
+	if (isset($short['snmp_priv_passphrase'])) {
 		raise_message('snmp_priv_length', __('SNMPv3 Privacy Passphrases must be 8 characters or greater.'), MESSAGE_LEVEL_ERROR);
 	}
 
@@ -584,7 +616,7 @@ function api_device_change_snmpv3_valid(array $post) : bool {
  * @param array $post       An associative array containing the POST data with the new options.
  */
 function api_device_change_options(array $device_ids, array $post) : void {
-	if (!api_device_change_snmpv3_valid($post)) {
+	if (!api_device_change_snmpv3_valid($device_ids, $post)) {
 		return;
 	}
 
