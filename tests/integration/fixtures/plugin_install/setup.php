@@ -39,6 +39,8 @@ function plugin_e2efixture_install() : bool {
 	return true;
 }
 
+// @UPGRADE@
+
 /**
  * Uninstalls the plugin.
  */

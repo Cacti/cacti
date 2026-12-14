@@ -40,6 +40,7 @@ $actions = [
 	'uninstall'      => __('Uninstall'),
 	'check'          => __('Check Configuration'),
 	'confirm'        => __('Install Prompt Confirmation'),
+	'upgrade'        => __('Upgrade'),
 
 	// removed plugin data handling
 	'remove_data'    => __('Remove Plugin Data'),
@@ -195,7 +196,7 @@ if (in_array(grv('action'), [
 	'disable', 'enable', 'check',
 	'moveup', 'movedown', 'remote_enable',
 	'remote_disable', 'restore', 'delete',
-	'archive', 'ajax_dnd',
+	'archive', 'ajax_dnd', 'upgrade',
 ], true)) {
 	csrf_require_post();
 }
@@ -211,7 +212,8 @@ switch($action) {
 
 		break;
 	case 'load':
-		plugin_raise_result(plugin_installer()->load($plugin, (string) gnrv('tag')), 'plugin_load');
+		// A downgrade needs the confirmation its dialog sends.
+		plugin_raise_result(plugin_installer()->load($plugin, (string) gnrv('tag'), gnrv('downgrade') === '1'), 'plugin_load');
 
 		header('Location: plugins.php');
 
@@ -262,6 +264,12 @@ switch($action) {
 		} else {
 			header('Location: plugins.php');
 		}
+
+		break;
+	case 'upgrade':
+		plugin_raise_result(plugin_installer()->upgrade($plugin), 'plugin_upgrade');
+
+		header('Location: plugins.php');
 
 		break;
 	case 'uninstall':
@@ -339,18 +347,7 @@ switch($action) {
 
 		break;
 	case 'check':
-		$response = api_plugin_check_config($plugin);
-
-		if ($response === true) {
-			// A successful recheck makes an installed plugin ready to enable.
-			db_execute_prepared('UPDATE plugin_config
-				SET status = 4
-				WHERE directory = ?
-				AND status = 2',
-				[$plugin]);
-
-			raise_message('plugin_good', __('Plugin \'%s\' passed its configuration check and can be enabled.', $plugin), MESSAGE_LEVEL_INFO);
-		}
+		plugin_check_configuration($plugin);
 
 		header('Location: plugins.php');
 
@@ -678,8 +675,10 @@ function update_show_current() : void {
 	$rmdata_msg   = __esc('Removing Plugin Data and Settings for will remove all Plugin Data and Settings.  If you really want to Remove Data and Settings for this Plugin, click \'Remove Data\' below.  Otherwise click \'Cancel\'.');
 	$rmdata_title = __('Are you sure you want to Remove all Plugin Data and Settings?');
 
-	$resarchive_msg   = __esc('Restoring this Plugin Archive will overwrite the current Plugin directory.  If you really want to Restore this Plugin Archive, click \'Restore\' below.  Otherwise click \'Cancel\'.');
-	$resarchive_title = __('Are you sure you want to Restore this Archive?');
+	// Restoring an archive and loading an older release both replace the
+	// plugin's files with an older copy, so they share this confirmation.
+	$resarchive_msg   = __esc('This replaces the current Plugin directory with an archived or older copy.  Database changes made by the newer version are not reverted, so the older version may not work with them.  If you really want to continue, click \'Replace Files\' below.  Otherwise click \'Cancel\'.');
+	$resarchive_title = __('Are you sure you want to replace this Plugin\'s files?');
 
 	$rmarchive_msg   = __esc('Deleting this Plugin Archive is not reversible without a table restore.  If you really want to Delete the Plugin Archive, click \'Delete\' below.  Otherwise click \'Cancel\'.');
 	$rmarchive_title = __('Are you sure you want to Delete this Archive?');
@@ -943,7 +942,7 @@ function update_show_current() : void {
 					var dialogTitle    = <?php print json_encode($resarchive_title); ?>;
 					var dialogMessage  = <?php print json_encode($resarchive_msg); ?>;
 					var dialogForm     = '';
-					var buttonContinue = <?php print json_encode(__('Restore Archive')); ?>;
+					var buttonContinue = <?php print json_encode(__('Replace Files')); ?>;
 					var buttonCancel   = <?php print json_encode(__('Cancel')); ?>;
 					var url            = $(this).attr('href');
 
@@ -1673,7 +1672,7 @@ function format_available_plugin_row(array $plugin, string $table) : string {
 				$row .= "<a class='piload' href='" . htmle(CACTI_PATH_URL . 'plugins.php?action=load&plugin=' . $plugin['plugin'] . '&tag=' . $plugin['avail_tag_name']) . "' title='" . __esc('Upgrade this Plugin from the available Cacti Plugins') . "' class='linkEditMain'><i class='ti ti-download deviceDown'></i></a>";
 				$status = __('Compatible, Upgrade');
 			} elseif (cacti_version_compare($avail_version, $plugin['version'], '<')) {
-				$row .= "<a class='piload' href='" . htmle(CACTI_PATH_URL . 'plugins.php?action=load&plugin=' . $plugin['plugin'] . '&tag=' . $plugin['avail_tag_name']) . "' title='" . __esc('Downgrade this Plugin from the available Cacti Plugins') . "' class='linkEditMain'><i class='ti ti-download deviceRecovering'></i></a>";
+				$row .= "<a class='pirestore' href='" . htmle(CACTI_PATH_URL . 'plugins.php?action=load&downgrade=1&plugin=' . $plugin['plugin'] . '&tag=' . $plugin['avail_tag_name']) . "' title='" . __esc('Downgrade this Plugin from the available Cacti Plugins') . "' class='linkEditMain'><i class='ti ti-download deviceRecovering'></i></a>";
 				$status = __('Compatible, Downgrade');
 			} elseif (cacti_version_compare($avail_version, $plugin['version'], '=')) {
 				$row .= "<a class='piload' href='" . htmle(CACTI_PATH_URL . 'plugins.php?action=load&plugin=' . $plugin['plugin'] . '&tag=' . $plugin['avail_tag_name']) . "' title='" . __esc('Replace Plugin from the available Cacti Plugins') . "' class='linkEditMain'><i class='ti ti-download deviceUp'></i></a>";
@@ -2038,6 +2037,14 @@ function plugin_actions(array $plugin, string $table) : string {
 			} else {
 				$link .= "<a href='" . htmle(CACTI_PATH_URL . 'plugins.php?action=archive&plugin=' . $plugin['plugin']) . "' title='" . __esc('Archive the Plugin in its current state') . "' class='piarchive linkEditMain'><i class='ti ti-package-export deviceUnknown'></i></a>";
 			}
+
+			break;
+		case '3':	// Files changed version; the upgrade has not run yet
+			$link .= "<a href='" . htmle(CACTI_PATH_URL . 'plugins.php?action=upgrade&plugin=' . $plugin['plugin']) . "' title='" . __esc('Run the Plugin Upgrade to finish installing the new version') . "' class='piinstall linkEditMain'><i class='ti ti-arrow-big-up-lines deviceRecovering'></i></a>";
+
+			$link .= "<a href='#' class='pidisable'><i class='ti ti-settings-filled' style='color:transparent'></i></a>";
+
+			$link .= "<a href='#' title='" . __esc('Plugin can not be archived while its Upgrade is pending') . "' class='piarchive linkEditMain'><i class='ti ti-package-export deviceDisabled'></i></a>";
 
 			break;
 		case '7':	// Installed but errored

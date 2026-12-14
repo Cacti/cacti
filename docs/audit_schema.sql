@@ -1263,6 +1263,7 @@ INSERT INTO `table_columns` VALUES ('user_auth',24,'lastfail','int(10) unsigned'
 INSERT INTO `table_columns` VALUES ('user_auth',25,'reset_perms','int(10) unsigned','NO','','0','');
 INSERT INTO `table_columns` VALUES ('user_auth',26,'tfa_enabled','char(3)','NO','','','');
 INSERT INTO `table_columns` VALUES ('user_auth',27,'tfa_secret','char(50)','NO','','','');
+INSERT INTO `table_columns` VALUES ('user_auth',28,'disabled_reason','varchar(20)','NO','','','');
 INSERT INTO `table_columns` VALUES ('user_auth_cache',1,'id','int(10) unsigned','NO','PRI',NULL,'auto_increment');
 INSERT INTO `table_columns` VALUES ('user_auth_cache',2,'user_id','int(10) unsigned','NO','MUL','0','');
 INSERT INTO `table_columns` VALUES ('user_auth_cache',3,'hostname','varchar(100)','NO','MUL','','');

@@ -63,7 +63,7 @@ final class PluginArchive {
 	 *
 	 * @throws PluginException When the archive is malformed, too large or holds an unsupported entry.
 	 *
-	 * @return list<array{path: string, type: string, data: string}> Entries in archive order; type is 'file' or 'dir'.
+	 * @return list<array{path: string, type: string, data: string, mode: int}> Entries in archive order; type is 'file' or 'dir', mode the recorded permission bits.
 	 */
 	public static function entries(string $archive, int $maxExpanded = self::MAX_EXPANDED_BYTES, int $maxEntries = self::MAX_ENTRIES) : array {
 		if (strlen($archive) > self::MAX_ARCHIVE_BYTES) {
@@ -103,6 +103,8 @@ final class PluginArchive {
 
 			$name = rtrim(substr($header, 0, 100), "\0");
 			$size = self::octal(substr($header, 124, 12));
+			$mode = trim(substr($header, 100, 8), "\0 ");
+			$mode = preg_match('/^[0-7]{1,8}$/D', $mode) ? (int) octdec($mode) & 0777 : -1;
 			$type = $header[156];
 
 			// POSIX ustar only; a GNU header keeps other fields where ustar has the prefix.
@@ -167,7 +169,7 @@ final class PluginArchive {
 				throw new PluginException(__('The plugin archive contains too many entries.'));
 			}
 
-			$entries[] = ['path' => $path, 'type' => $kind, 'data' => $data];
+			$entries[] = ['path' => $path, 'type' => $kind, 'data' => $data, 'mode' => $mode >= 0 ? $mode : ($kind === 'dir' ? 0755 : 0644)];
 		}
 
 		return $entries;
@@ -206,7 +208,7 @@ final class PluginArchive {
 			}
 
 			if ($file->isDir()) {
-				$tar .= self::header($relative . '/', '5', 0, 0755);
+				$tar .= self::header($relative . '/', '5', 0, $file->getPerms() & 0777);
 			} elseif ($file->isFile()) {
 				$data = file_get_contents($file->getPathname());
 
@@ -214,7 +216,7 @@ final class PluginArchive {
 					throw new PluginException(__('A plugin file could not be read.'));
 				}
 
-				$tar .= self::header($relative, '0', strlen($data), 0644) . $data . self::padding(strlen($data));
+				$tar .= self::header($relative, '0', strlen($data), $file->getPerms() & 0777) . $data . self::padding(strlen($data));
 			}
 		}
 
