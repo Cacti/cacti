@@ -872,8 +872,21 @@ function api_tree_rename_node($tree_id, $node_id = '', $title = '') {
 				WHERE graph_tree_id = ?
 				AND id = ?', array($title, $tree_id, $leaf_id));
 
-			/* a sorted branch places the renamed item by its new title */
-			api_tree_sort_branch($leaf_id, $tree_id, true, false);
+			/* a sorted branch places the renamed item by its new title, a manual one keeps its order */
+			if (cacti_sizeof($branch)) {
+				if ($branch['parent'] > 0) {
+					$ordering = api_tree_get_branch_ordering($branch['parent']);
+				} else {
+					$ordering = db_fetch_cell_prepared('SELECT sort_type
+						FROM graph_tree
+						WHERE id = ?',
+						array($tree_id));
+				}
+
+				if ($ordering != TREE_ORDERING_NONE) {
+					api_tree_sort_branch($leaf_id, $tree_id, true, false);
+				}
+			}
 		}
 	}
 

@@ -156,6 +156,30 @@ test('renaming a branch re-sorts a sorted level and keeps a manual one', functio
 	'manual'     => [TREE_ORDERING_NONE, ['Z', 'D']],
 ]);
 
+test('renaming a branch keeps a manually ordered mix of devices and branches in place', function (int $parent) {
+	// a manual tree root, or a manual branch D(4) under it
+	TreeSqliteFixture::$pdo->exec('UPDATE graph_tree_items SET sort_children_type = ' . TREE_ORDERING_NONE . ' WHERE id = 4');
+	TreeSqliteFixture::$pdo->exec("INSERT INTO host (id, description) VALUES (5, 'a device'), (6, 'b device')");
+	TreeSqliteFixture::items([
+		['id' => 40, 'parent' => $parent, 'position' => 11, 'graph_tree_id' => 1, 'host_id' => 5],
+		['id' => 41, 'parent' => $parent, 'position' => 12, 'graph_tree_id' => 1, 'title' => 'b1'],
+		['id' => 42, 'parent' => $parent, 'position' => 13, 'graph_tree_id' => 1, 'host_id' => 6],
+		['id' => 43, 'parent' => $parent, 'position' => 14, 'graph_tree_id' => 1, 'title' => 'b2'],
+	]);
+
+	$order = fn () => TreeSqliteFixture::$pdo->query("SELECT id FROM graph_tree_items WHERE parent = $parent AND graph_tree_id = 1 ORDER BY position, id")->fetchAll(\PDO::FETCH_COLUMN);
+	$before = $order();
+
+	ob_start();
+	api_tree_rename_node(1, 'tbranch:41', 'b9');
+	ob_end_clean();
+
+	expect($order())->toBe($before);
+})->with([
+	'manual tree root'   => [0],
+	'manual branch'      => [4],
+]);
+
 test('a valid move still reparents the branch', function () {
 	api_tree_move_node(1, 'tbranch:2', 'tbranch:4', 0);
 
