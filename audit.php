@@ -165,7 +165,7 @@ function audit_render_event_details(array $data): string {
 	$width  = 'wide';
 	$output = '<table style="width:100%" class="' . $width . '"><tr><td>';
 	$output .= '<span><b>' . __('Page:') . '</b>  <i>' . html_escape($data['page']) . '</i></span>';
-	$output .= '<br><span><b>' . __('User:') . '</b>  <i>' . html_escape($data['action'] == 'cli' ? $data['user_agent'] : get_username($data['user_id'])) . '</i></span>';
+	$output .= '<br><span><b>' . __('User:') . '</b>  <i>' . html_escape(audit_event_username($data)) . '</i></span>';
 	$output .= '<br><span><b>' . __('IP Address:') . '</b>  <i>' . html_escape($data['ip_address']) . '</i></span>';
 	$output .= '<br><span><b>' . __('Date:') . '</b>  <i>' . html_escape($data['event_time']) . '</i></span>';
 	$output .= '<br><span><b>' . __('Action:') . '</b>  <i>' . html_escape($data['action']) . '</i></span>';
@@ -260,6 +260,23 @@ function audit_render_event_details(array $data): string {
 	}
 
 	return $output . '</table></td></tr></table>';
+}
+
+/**
+ * The user an event belongs to, for the event-details view: the operating
+ * system account of a CLI event, the Cacti user of a user event, or N/A.
+ * get_username() of user id 0 would name the current session user.
+ *
+ * @param array<string,mixed> $data The audit_log row.
+ *
+ * @return string
+ */
+function audit_event_username(array $data): string {
+	if ($data['action'] == 'cli') {
+		return (string) $data['user_agent'];
+	}
+
+	return $data['user_id'] > 0 ? get_username($data['user_id']) : __('N/A');
 }
 
 /**
@@ -454,7 +471,7 @@ function audit_export_row($output, array $event): void {
 		$event['severity'],
 		$event['page'],
 		$event['user_id'],
-		get_username($event['user_id']),
+		$event['user_id'] > 0 ? get_username($event['user_id']) : '',
 		$event['action'],
 		$event['request_status'],
 		$event['operation_outcome'],

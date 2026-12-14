@@ -72,6 +72,22 @@ test('the CSV export reads the log in bounded batches up to a fixed last id', fu
 	expect(strpos($body, '$last_id ='))->toBeLessThan(strpos($body, "audit_record_event('audit.log.exported'"));
 });
 
+test('an anonymous or CLI event is never shown as the viewing user', function () use ($controller) {
+	// get_username(0) returns the current session user
+	expect($controller)->toContain("return \$data['user_id'] > 0 ? get_username(\$data['user_id']) : __('N/A');")
+		->toContain("\$event['user_id'] > 0 ? get_username(\$event['user_id']) : '',")
+		->not->toContain('get_username($data[\'user_id\'])),');
+});
+
+test('plugin_manage.php refuses an integrated plugin before loading it', function () use ($root) {
+	$source = file_get_contents($root . '/cli/plugin_manage.php');
+	$guard  = strpos($source, 'if (in_array($plugin, $plugins_integrated, true)) {');
+
+	expect($guard)->not->toBeFalse()
+		->and($guard)->toBeLessThan(strpos($source, 'api_plugin_install($plugin)'))
+		->and($guard)->toBeLessThan(strpos($source, 'api_plugin_uninstall($plugin)'));
+});
+
 test('audit.php is a core page that loads its script from include/js', function () use ($controller) {
 	expect($controller)->toContain("require('./include/auth.php');")
 		->toContain("get_md5_include_js('include/js/audit.js')")
