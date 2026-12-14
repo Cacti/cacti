@@ -417,6 +417,7 @@ Cacti CHANGELOG
 -issue: Validate Data Source Profile step, heartbeat and X-Files Factor values
 -issue: Validate LDAP domain numeric fields before saving the domain
 -issue: Validate request values several pages read without input validation
+-issue#9630: Rotate card series through sixteen colours and separate Emerald's series 1 and 3
 -feature#7246: It should be possible to change the Device of a Graph if both Devices include the Data Query
 -feature#7364: Allow Users to Choose to Hide Graph Template on Site Trees
 -feature#7388: Allow admin to pass CSV file to change device script for bulk changes

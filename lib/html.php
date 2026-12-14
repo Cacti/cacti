@@ -3396,7 +3396,8 @@ function card_donut($segments, $center_label = '', $sub_label = '', $legend = fa
 	foreach ((array) $segments as $seg) {
 		$pct  = max(0.0, min(100.0 - $offset, card_finite($seg['percent'] ?? 0) ?? 0.0));
 		$lbl  = (string) ($seg['label'] ?? '');
-		$tone = isset($seg['severity']) ? card_severity($seg['severity']) : 's' . (($series++ % 6) + 1);
+		// the sixteen series colours of include/css/card-widgets.css; later segments start again at s1
+		$tone = isset($seg['severity']) ? card_severity($seg['severity']) : 's' . (($series++ % 16) + 1);
 		$dash = number_format($pct, 2, '.', '');
 
 		if ($dash !== '0.00') {
@@ -3599,7 +3600,8 @@ function card_multiline($series, $label, $legend = true) {
 		$values = (array) ($entry['values'] ?? []);
 		$points = card_samples($values, true);
 		$slots  = max($slots, count($values));
-		$class  = 's' . (($tone++ % 6) + 1);
+		// the sixteen series colours of include/css/card-widgets.css; later series start again at s1
+		$class  = 's' . (($tone++ % 16) + 1);
 		$name   = (string) ($entry['label'] ?? '');
 
 		if (count($points) < 2) {

@@ -250,3 +250,33 @@ test('the waffle fills one cell per whole percent', function () {
 		->and(substr_count(card_waffle(INF, 'none'), 'ccWaffleCell--'))->toBe(0)
 		->and(substr_count(card_waffle(100, 'all'), 'ccWaffleCell--none'))->toBe(100);
 });
+
+test('series take the sixteen palette colours before starting again at s1', function () {
+	$donut = card_donut(array_fill(0, 17, ['percent' => 5]));
+
+	expect($donut)->toContain('ccDonutSeg--s16"')
+		->and(substr_count($donut, 'ccDonutSeg--s1"'))->toBe(2);
+
+	$lines = card_multiline(array_map(fn ($n) => ['values' => [1, $n], 'label' => 'S' . $n], range(1, 17)), 'T');
+
+	expect($lines)->toContain('ccSparkLine--s16"')
+		->and(substr_count($lines, 'ccSparkLine--s1"'))->toBe(2)
+		->and($lines)->toContain('ccStackChip--s16"></span>S16');
+});
+
+test('the stylesheet colours all sixteen series tokens, and Emerald sets sixteen distinct colours', function () {
+	$root = dirname(__DIR__, 3);
+	$css  = (string) file_get_contents($root . '/include/css/card-widgets.css');
+
+	foreach (range(1, 16) as $n) {
+		foreach (['ccSparkLine', 'ccDonutSeg', 'ccStackChip'] as $widget) {
+			expect($css)->toContain('.' . $widget . '--s' . $n . ' { ')
+				->and($css)->toContain('var(--cc-series-' . $n . ', #');
+		}
+	}
+
+	preg_match_all('/--cc-series-(\d+):\s*(#[0-9a-f]{6});/i', (string) file_get_contents($root . '/include/themes/emerald/main.css'), $match);
+
+	expect(array_map('intval', $match[1]))->toBe(range(1, 16))
+		->and(array_unique(array_map('strtolower', $match[2])))->toHaveCount(16);
+});
