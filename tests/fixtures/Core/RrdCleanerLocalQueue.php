@@ -148,11 +148,11 @@ try {
 	run_queue([['double.rrd', '1', 0], ['sub/inner.rrd', '3', 0], ['blank.rrd', '1', 0]]);
 	$result['spelled'] = $GLOBALS['reasons'];
 
-	// The twenty-sixth file starts the second batch. The last file of the second run is in the first batch.
-	$GLOBALS['saved_after'] = [25 => ['<path_rra>/late.rrd', 0]];
-	run_queue(array_merge(array_map(fn ($number) => ["absent$number.rrd", '1', 0], range(1, 25)), [['late.rrd', '1', 0]]));
+	// The file after these 100 starts the second batch. The last file of the second run is in the first batch.
+	$GLOBALS['saved_after'] = [100 => ['<path_rra>/late.rrd', 0]];
+	run_queue(array_merge(array_map(fn ($number) => ["absent$number.rrd", '1', 0], range(1, 100)), [['late.rrd', '1', 0]]));
 	$result['late']         = $GLOBALS['reasons'];
-	$GLOBALS['saved_after'] = [1 => ['<path_rra>/slow.rrd', 1100000]];
+	$GLOBALS['saved_after'] = [1 => ['<path_rra>/slow.rrd', 300000]];
 	run_queue([['absent.rrd', '1', 0], ['slow.rrd', '1', 0]]);
 	$result['slow']         = $GLOBALS['reasons'];
 	$GLOBALS['saved_after'] = [];

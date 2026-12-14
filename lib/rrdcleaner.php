@@ -131,7 +131,8 @@ function rrdclean_store_batch(array $rows, string $columns, int $batch) : void {
  * @param string                              $root    Configured RRA directory
  */
 function rrdclean_publish_inventory(iterable $entries, string $root) : void {
-	$lock = 'rrdclean:' . sha1((string) db_fetch_cell('SELECT DATABASE()'));
+	// MySQL limits a lock name to 64 characters
+	$lock = 'rrdclean:' . substr(hash('sha256', (string) db_fetch_cell('SELECT DATABASE()')), 0, 40);
 
 	if ((int) db_fetch_cell_prepared('SELECT GET_LOCK(?, 0)', [$lock]) !== 1) {
 		throw new RuntimeException('Another RRD scan is in progress or the database is unavailable');
@@ -416,14 +417,14 @@ function rrdclean_apply_local_action(string $source, string $root, string $archi
 		return false;
 	}
 
-	return rrdclean_archive_file($source, $target);
+	return rrdclean_archive_file($source, $target, $archive);
 }
 
 /**
  * Move a file into the archive. A file that is already there is kept, and the new one gets a number.
  * A copy between file systems gets its final name only when it is complete.
  */
-function rrdclean_archive_file(string $source, string $target) : bool {
+function rrdclean_archive_file(string $source, string $target, string $archive) : bool {
 	$before = stat($source);
 	$parent = stat(dirname($target));
 
@@ -433,7 +434,7 @@ function rrdclean_archive_file(string $source, string $target) : bool {
 	$ready = $source;
 
 	if ($before['dev'] !== $parent['dev']) {
-		$ready = dirname($target) . '/.rrdclean-' . bin2hex(random_bytes(8)) . '.tmp';
+		$ready = $archive . '/.rrdclean-' . bin2hex(random_bytes(8)) . '.tmp';
 
 		if (!rrdclean_copy_file($source, $ready, $before)) {
 			if (is_file($ready)) {
@@ -444,18 +445,15 @@ function rrdclean_archive_file(string $source, string $target) : bool {
 		}
 	}
 
-	// Creating the final name first makes sure that no other file has it
+	// Creating the final name first makes sure that no other file has it. PHP would follow a link.
 	$final  = $target;
 	$number = 0;
+	$made   = false;
 
-	do {
-		while (file_exists($final) || is_link($final)) {
-			$number++;
-			$final = substr($target, 0, -4) . '.' . $number . substr($target, -4);
-		}
-		$made = @fopen($final, 'x');
-		clearstatcache();
-	} while ($made === false && (file_exists($final) || is_link($final)));
+	while (is_link($final) || (($made = @fopen($final, 'x')) === false && file_exists($final))) {
+		$number++;
+		$final = substr($target, 0, -4) . '.' . $number . substr($target, -4);
+	}
 
 	if ($made !== false) {
 		fclose($made);
@@ -470,7 +468,9 @@ function rrdclean_archive_file(string $source, string $target) : bool {
 	}
 
 	if (!$moved) {
-		if ($made !== false && is_file($source)) {
+		// No other run writes to a name that this run created, so an empty file is only the reserved name.
+		// A copy with data stays when another run took the source.
+		if ($made !== false && is_file($final) && (filesize($final) === 0 || is_file($source))) {
 			unlink($final);
 		}
 
@@ -486,6 +486,29 @@ function rrdclean_archive_file(string $source, string $target) : bool {
 	}
 
 	return true;
+}
+
+/**
+ * Remove the copies that a stopped run left in the archive.
+ *
+ * @param int $before Remove copies whose last change is older than this time
+ */
+function rrdclean_remove_old_copies(string $archive, int $before) : void {
+	$handle = is_dir($archive) ? opendir($archive) : false;
+
+	if ($handle === false) {
+		return;
+	}
+
+	while (($entry = readdir($handle)) !== false) {
+		$file = $archive . '/' . $entry;
+
+		// The change time also covers a copy that already has the modification time of its source
+		if (preg_match('/^\.rrdclean-[0-9a-f]{16}\.tmp$/D', $entry) === 1 && !is_link($file) && is_file($file) && filectime($file) < $before) {
+			@unlink($file);
+		}
+	}
+	closedir($handle);
 }
 
 /**

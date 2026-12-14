@@ -89,6 +89,21 @@ test('local cleanup rechecks the queued source and the archive destination', fun
 	expect($apply())->toBeFalse()->and(file_exists($this->tmp . '/absent'))->toBeFalse();
 	unlink("$archive/nested");
 
+	// A link to another file of the RRA directory is neither deleted nor archived
+	symlink($file, "$root/link.rrd");
+
+	foreach ([1, 3] as $action) {
+		expect(rrdclean_apply_local_action("$root/link.rrd", $root, $archive, $action))->toBeFalse()
+			->and(is_link("$root/link.rrd"))->toBeTrue();
+	}
+
+	// Nothing is created behind a link in the archive
+	mkdir("$root/linked/deep", 0700, true);
+	file_put_contents("$root/linked/deep/item.rrd", 'sample');
+	symlink($this->tmp . '/outside', "$archive/linked");
+	expect(rrdclean_apply_local_action("$root/linked/deep/item.rrd", $root, $archive, 3))->toBeFalse()
+		->and(is_dir($this->tmp . '/outside/deep'))->toBeFalse();
+
 	expect($apply())->toBeTrue()->and(file_exists($file))->toBeFalse()
 		->and(file_get_contents("$archive/nested/item.rrd"))->toBe('sample')
 		->and(rrdclean_apply_local_action("$archive/nested/item.rrd", $root, $archive, 1))->toBeFalse();
@@ -160,6 +175,30 @@ test('a stored path gives one name for every spelling of a file', function (stri
 	["h/item.rrd\0", []],
 	['', []],
 ]);
+
+test('old copies of a stopped run are removed from the archive and nothing else', function () {
+	$name  = '.rrdclean-0123456789abcdef.tmp';
+	$other = ['.rrdclean-0123456789abcdef.tmp.rrd', '.rrdclean-0123456789abcde.tmp', 'rrdclean-0123456789abcdef.tmp', '.rrdclean-0123456789ABCDEF.tmp', 'item.rrd'];
+	mkdir($this->archive . '/sub', 0700, true);
+	mkdir($this->archive . '/.rrdclean-00000000000000aa.tmp');
+	symlink($this->archive . '/item.rrd', $this->archive . '/.rrdclean-00000000000000bb.tmp');
+
+	foreach (array_merge([$name, 'sub/' . $name], $other) as $file) {
+		file_put_contents($this->archive . '/' . $file, 'sample');
+		// A finished copy has the old modification time of its source
+		touch($this->archive . '/' . $file, 1700000000);
+	}
+	rrdclean_remove_old_copies($this->archive, time() - 60);
+	expect(is_file($this->archive . '/' . $name))->toBeTrue();
+
+	rrdclean_remove_old_copies($this->archive, time() + 60);
+	$left = array_values(array_diff(scandir($this->archive), ['.', '..']));
+	$kept = array_merge($other, ['sub', '.rrdclean-00000000000000aa.tmp', '.rrdclean-00000000000000bb.tmp']);
+	sort($left);
+	sort($kept);
+	expect($left)->toBe($kept)->and(is_file($this->archive . '/sub/' . $name))->toBeTrue();
+	rrdclean_remove_old_copies($this->archive . '/absent', time());
+});
 
 test('an archive on another file system gets complete files only', function () {
 	if (!is_dir('/dev/shm') || !is_writable('/dev/shm') || stat('/dev/shm')['dev'] === stat($this->root)['dev']) {

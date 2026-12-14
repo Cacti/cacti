@@ -199,8 +199,8 @@ fs_write	./lib/poller.php									if (file_put_contents($tmpfile, $contents) !==
 fs_write	./lib/poller.php								file_put_contents($mypath, $contents);
 fs_write	./lib/poller_script.php		$stream = @fopen($url, 'rb', false, $context);
 fs_write	./lib/rrd.php			$written = file_put_contents($temporary, $contents, LOCK_EX);
-fs_write	./lib/rrdcleaner.php			$made = @fopen($final, 'x');
 fs_write	./lib/rrdcleaner.php		$handle = fopen($copy, 'r+');
+fs_write	./lib/rrdcleaner.php		while (is_link($final) || (($made = @fopen($final, 'x')) === false && file_exists($final))) {
 fs_write	./lib/spikekill.php			return @file_put_contents($xmlfile, $output);
 fs_write	./package_import.php							file_put_contents($xmlfile, $data);
 fs_write	./package_import.php						file_put_contents($xmlfile, $data);
