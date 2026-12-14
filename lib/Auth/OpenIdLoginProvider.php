@@ -768,9 +768,10 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	 * user_auth row is locked first, and the check and the delete are one
 	 * statement in the same transaction; linkIdentity() links only under a
 	 * shared lock on that row, so a concurrent link either waits and finds no
-	 * account or is seen by the check. After the commit, user_remove() clears
-	 * the rows the template copy created and tells plugins, outside the
-	 * transaction.
+	 * account or is seen by the check. The rows the template copy created are
+	 * deleted in the same transaction, so none outlives the account under an id
+	 * the database may hand out again; plugins are told after the commit, so a
+	 * plugin statement cannot end the transaction early.
 	 *
 	 * @param int $userId The user_auth.id that user_copy() returned.
 	 *
@@ -781,7 +782,12 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			return false;
 		}
 
-		db_fetch_cell_prepared('SELECT id FROM user_auth WHERE id = ? FOR UPDATE', [$userId]);
+		// Without the row lock, for example after a lock wait timeout, nothing is removed.
+		if ((int) db_fetch_cell_prepared('SELECT id FROM user_auth WHERE id = ? FOR UPDATE', [$userId]) !== $userId) {
+			self::rollbackQuietly();
+
+			return false;
+		}
 
 		$deleted = db_execute_prepared('DELETE FROM user_auth
 			WHERE id = ?
@@ -789,20 +795,41 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			[$userId, $userId]) !== false && (int) db_affected_rows() === 1;
 
 		if (!$deleted) {
-			db_rollback_transaction();
+			self::rollbackQuietly();
 
 			return false;
 		}
 
-		if (!db_commit_transaction()) {
+		user_remove_rows($userId);
+
+		try {
+			$committed = db_commit_transaction();
+		} catch (\PDOException) {
+			$committed = false;
+		}
+
+		if (!$committed) {
+			self::rollbackQuietly();
+
 			return false;
 		}
 
-		// The user_auth row is gone, so user_remove() reads no username and
-		// only clears the account's other rows and tells plugins.
-		user_remove($userId);
+		api_plugin_hook_function('user_remove', $userId);
 
 		return true;
+	}
+
+	/**
+	 * Roll back the open transaction, if the database still has one.
+	 *
+	 * A lock wait timeout can already have rolled it back, and PDO then throws
+	 * on a second rollback.
+	 */
+	private static function rollbackQuietly(): void {
+		try {
+			db_rollback_transaction();
+		} catch (\PDOException) {
+		}
 	}
 
 	/**

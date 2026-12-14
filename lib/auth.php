@@ -711,6 +711,21 @@ function user_remove(int $user_id) : void {
 		}
 	}
 
+	user_remove_rows($user_id);
+
+	api_plugin_hook_function('user_remove', $user_id);
+}
+
+/**
+ * Deletes a user's account row and every row that belongs to it.
+ *
+ * user_remove() calls this and then tells plugins. A caller that removes an
+ * account inside a transaction calls it there and runs the plugin hook after
+ * the commit, so no row of the account outlives it under a reusable id.
+ *
+ * @param int $user_id The ID of the user whose rows are deleted.
+ */
+function user_remove_rows(int $user_id) : void {
 	db_execute_prepared('DELETE FROM user_auth WHERE id = ?', [$user_id]);
 	db_execute_prepared('DELETE FROM user_auth_realm WHERE user_id = ?', [$user_id]);
 	db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$user_id]);
@@ -723,8 +738,6 @@ function user_remove(int $user_id) : void {
 	db_execute_prepared('DELETE FROM settings_tree WHERE user_id = ?', [$user_id]);
 	db_execute_prepared('DELETE FROM user_layouts WHERE user_id = ?', [$user_id]);
 	db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', [$user_id]);
-
-	api_plugin_hook_function('user_remove', $user_id);
 }
 
 /**

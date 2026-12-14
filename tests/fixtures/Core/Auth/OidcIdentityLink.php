@@ -145,7 +145,44 @@ function cacti_log(string $message, mixed ...$rest) : void {
 	$GLOBALS['oidc_fixture_log'][] = $message;
 }
 
-$database = new \FakeMySQLPDO();
+/**
+ * The fixture database, able to fail the next commit the way a lost
+ * connection or a lock wait timeout that already rolled back would.
+ */
+final class OidcFixturePDO extends \FakeMySQLPDO {
+	/** @var bool Whether commit() and rollBack() fail. */
+	public bool $failCommit = false;
+
+	/**
+	 * Commit, or fail when asked to.
+	 *
+	 * @return bool True when committed.
+	 */
+	public function commit() : bool {
+		if ($this->failCommit) {
+			throw new \PDOException('There is no active transaction');
+		}
+
+		return parent::commit();
+	}
+
+	/**
+	 * Roll back, then fail when asked to, as a second rollback would.
+	 *
+	 * @return bool True when rolled back.
+	 */
+	public function rollBack() : bool {
+		parent::rollBack();
+
+		if ($this->failCommit) {
+			throw new \PDOException('There is no active transaction');
+		}
+
+		return true;
+	}
+}
+
+$database = new OidcFixturePDO();
 $database->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
 $database->exec("CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, realm INTEGER, enabled TEXT DEFAULT 'on', locked TEXT DEFAULT '')");
 $database->exec('CREATE TABLE user_auth_identity (provider_id INTEGER, issuer TEXT, subject TEXT, user_id INTEGER, created TEXT, PRIMARY KEY (provider_id, issuer, subject), UNIQUE (provider_id, issuer, user_id))');
@@ -338,6 +375,7 @@ $database->exec('INSERT INTO user_auth_identity_legacy VALUES (2, 22)');
 // user_remove() runs as written; only its template and guest checks are stubbed.
 eval('namespace CactiOidcUserRemove; function is_template_account(mixed $id) : bool { return false; } function get_guest_account() : int { return 0; }');
 cacti_fixture_source_function($root . '/lib/auth.php', 'user_remove', 'CactiOidcUserRemove');
+cacti_fixture_source_function($root . '/lib/auth.php', 'user_remove_rows', 'CactiOidcUserRemove');
 
 $window   = OpenIdLoginProvider::legacyLinkWindow(true, []);
 $legacy   = new class(['id' => 1, 'name' => 'fixture', 'type' => PROVIDER_TYPE_OPENID, 'enabled' => 'on', 'parameters' => json_encode($window)]) extends OpenIdLoginProvider {
@@ -380,6 +418,18 @@ $checks['a linked account is never removed']           = OpenIdLoginProvider::re
 $checks['an unlinked new account is removed entirely'] = OpenIdLoginProvider::removeUnlinkedAccount(41) === true && $accounts() === [40]
 	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_realm WHERE user_id = 41')->fetchColumn() === 0
 	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_realm WHERE user_id = 40')->fetchColumn() === 1;
+$checks['a missing account removes nothing'] = OpenIdLoginProvider::removeUnlinkedAccount(999) === false && !$database->inTransaction();
+
+// A commit that fails leaves the account and its rows in place.
+$database->exec("INSERT INTO user_auth (id, username, realm) VALUES (42, 'uncommitted', 1001)");
+$database->exec('INSERT INTO user_auth_realm (realm_id, user_id) VALUES (7, 42)');
+$database->failCommit = true;
+$removed              = OpenIdLoginProvider::removeUnlinkedAccount(42);
+$database->failCommit = false;
+
+$checks['a failed commit removes nothing'] = $removed === false && !$database->inTransaction()
+	&& (int) $database->query('SELECT COUNT(*) FROM user_auth WHERE id = 42')->fetchColumn() === 1
+	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_realm WHERE user_id = 42')->fetchColumn() === 1;
 
 foreach ($checks as $expectation => $held) {
 	if (!$held) {

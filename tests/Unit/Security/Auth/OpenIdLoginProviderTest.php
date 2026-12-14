@@ -1296,7 +1296,7 @@ namespace {
 			->and($errors)->toBe('')
 			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe($passed);
 	})->with([
-		'link and linkIdentity()'                     => ['all', 20],
+		'link and linkIdentity()'                     => ['all', 22],
 		'subject linked to another user'              => ['conflict', 1],
 		'identity that cannot be stored'              => ['unlinkable', 1],
 		'disabled account'                            => ['disabled', 1],
