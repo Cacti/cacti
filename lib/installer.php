@@ -1478,6 +1478,11 @@ class Installer implements JsonSerializable {
 		$default_template = read_config_option('default_template', true);
 		log_install_always('templates', 'getDefaultTemplate(): Default Device Template is \'' . $default_template . '\'');
 
+		/* keep a Device Template the administrator chose, as long as it still exists */
+		if (!empty($default_template) && db_fetch_cell_prepared('SELECT id FROM host_template WHERE id = ?', array($default_template))) {
+			return $default_template;
+		}
+
 		$sysDescrMatch = $config['cacti_server_os'] == 'win32' ? 'Windows' : 'Linux';
 		foreach ($this->defaultAutomation as $item) {
 			if ($item['sysDescrMatch'] == $sysDescrMatch || !empty($default_template)) {
