@@ -84,6 +84,8 @@ test('every username splice in the Ldap class escapes for its own context', func
 	expect($src)->toContain("\$templates = ['(userPrincipalName=<dn>)', '(|(uid=<dn>)(cn=<dn>))'];")
 		->and($src)->toContain("cacti_ldap_filter(\$template, ['dn' => \$this->dn, 'account' => \$account])")
 		->and($src)->toContain("cacti_ldap_filter('(sAMAccountName=<account>)', ['account' => \$account])")
+		->and($src)->toContain('cacti_ldap_filter($own, $name)')
+		->and($src)->toContain('cacti_ldap_filter($other, $name)')
 		->and($src)->toContain("cacti_ldap_filter('(&(objectClass=crossRef)(nETBIOSName=<domain>))', ['domain' => \$domain])")
 		->and($src)->not->toContain("'(|(uid=' . \$this->dn . ')");
 });

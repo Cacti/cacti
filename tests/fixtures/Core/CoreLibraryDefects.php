@@ -353,7 +353,7 @@ function ldap_error(...$arguments) : string {
 	return 'Invalid credentials';
 }
 function ldap_escape(string $value, string $ignore = '', int $flags = 0) : string {
-	return $value;
+	return \ldap_escape($value, $ignore, $flags);
 }
 function cacti_debug_backtrace(...$arguments) : string {
 	return '';
@@ -442,7 +442,7 @@ foreach (['<username>@example.test', 'CORP\<username>'] as $name) {
 			'compare'       => $answers,
 		]);
 		$logged               = implode("\n", preg_grep('/group membership/', $GLOBALS['cld_log']));
-		$bound                = str_replace('<username>', 'jane', $name);
+		$bound                = str_replace(['<username>', '\\'], ['jane', '\\5c'], $name);
 		$filters              = array_column(array_column(array_values(array_filter($calls, static fn (array $call) : bool => $call[0] === 'search')), 1), 2);
 		cld_check($name . ' with ' . $label, [$result['error_num'], $reason === '' ? $logged === '' : str_contains($logged, $reason)], [$expected_error, true]);
 		cld_check($name . ' filters with ' . $label, $filters, array_slice(["(userPrincipalName=$bound)", "(|(uid=$bound)(cn=$bound))"], 0, $searches));
@@ -457,16 +457,23 @@ $jane    = 'CN=jane,OU=People,DC=corp,DC=test';
 $away    = 'CN=jane,OU=People,DC=other,DC=corp,DC=test';
 $nothing = 'no directory entry was found for the bind name';
 
-/** Sign in against a forest with the domains CORP and OTHER. */
-$forest = static function (string $name, string|false $identity, array $accounts, array $members, int $errno = 0, array $principals = []) use ($group) : array {
+/**
+ * Sign in against a forest with the domains CORP and OTHER. $own and $taken are
+ * the attributes in which the bound entry and another entry hold the user name,
+ * and $failed is the LDAP error of the search for that other entry.
+ */
+$forest = static function (string $name, string|false $identity, array $accounts, array $members, int $errno = 0, array $principals = [], array $own = [], array $taken = [], int $failed = 0, string $user = 'jane') use ($group) : array {
 	$GLOBALS['cld_log']   = [];
 	$filters              = static fn () : array => array_column(array_column(array_values(array_filter($GLOBALS['cld_ldap']['calls'], static fn (array $call) : bool => $call[0] === 'search')), 1), 2);
 	$last                 = static fn () : string => (string) (array_slice($filters(), -1)[0] ?? '');
-	[$result, $calls]     = cld_ldap_run('Authenticate', ['dn' => $name] + $group, [
+	$step                 = static fn () : array => array_slice(array_values(array_filter($GLOBALS['cld_ldap']['calls'], static fn (array $call) : bool => $call[0] === 'read' || $call[0] === 'search')), -1)[0];
+	// the bound entry is read before the search for another entry with the user name
+	$checked                  = static fn () : bool => array_filter(array_column(array_column(array_filter($GLOBALS['cld_ldap']['calls'], static fn (array $call) : bool => $call[0] === 'read'), 1), 1)) !== [];
+	[$result, $calls, , $raw] = cld_ldap_run('Authenticate', ['dn' => $name, 'username' => $user] + $group, [
 		'whoami'        => $identity,
 		'read'          => new LDAP\Result(),
-		'search'        => static fn () : ?object => $errno === 1 && str_starts_with($last(), '(sAMAccountName') ? null : new LDAP\Result(),
-		'errno'         => static fn () : int => str_starts_with($last(), '(sAMAccountName') ? $errno : 0,
+		'search'        => static fn () : ?object => ($checked() ? $failed === 1 : $errno === 1 && str_starts_with($last(), '(sAMAccountName')) ? null : new LDAP\Result(),
+		'errno'         => static fn () : int => $checked() ? $failed : (str_starts_with($last(), '(sAMAccountName') ? $errno : 0),
 		'get_entries'   => static function () use ($last, $accounts) : array {
 			if ($last() === '') {
 				return ['count' => 1, 0 => ['configurationnamingcontext' => ['count' => 1, 0 => 'CN=Configuration,DC=corp,DC=test']]];
@@ -480,13 +487,13 @@ $forest = static function (string $name, string|false $identity, array $accounts
 
 			return ['count' => count($accounts)] + array_map(static fn (string $dn) : array => ['dn' => $dn], $accounts);
 		},
-		'count_entries' => count($principals),
+		'count_entries' => static fn () : int => $checked() ? preg_match('/\((' . implode('|', $step()[0] === 'read' ? $own : $taken) . ')=jane\)/', $step()[1][2]) : count($principals),
 		'first_entry'   => 'entry',
 		'get_dn'        => $principals[0] ?? null,
 		'compare'       => $members,
 	]);
 
-	return [$result['error_num'], implode("\n", preg_grep('/group membership/', $GLOBALS['cld_log'])), $filters(), $calls];
+	return [$result['error_num'], implode("\n", preg_grep('/group membership/', $GLOBALS['cld_log'])), $filters(), $calls, array_column(array_column(array_filter($raw, static fn (array $call) : bool => $call[0] === 'read'), 1), 2)];
 };
 
 foreach (['<username>@example.test', 'CORP\<username>', '<username>'] as $name) {
@@ -504,8 +511,8 @@ foreach (['<username>@example.test', 'CORP\<username>', '<username>'] as $name) 
 		'no entry and a listed name'                => [['u:CORP\jane', [], ['jane' => true]], 0, ''],
 		'an unknown domain'                         => [['u:FAR\jane', [$jane], [$jane => true]], 8, $nothing],
 		'an unknown domain and a principal name'    => [['u:FAR\jane', [$away], [$jane => true], 0, [$jane]], 0, ''],
-		'a DN'                                      => [['dn:' . $jane, [], [$jane => true]], 0, ''],
-		'a DN outside the group'                    => [['dn:' . $away, [$jane], [$jane => true]], 8, ''],
+		'a DN'                                      => [['dn:' . $jane, [], [$jane => true], 0, [], ['sAMAccountName']], 0, ''],
+		'a DN outside the group'                    => [['dn:' . $away, [$jane], [$jane => true], 0, [], ['sAMAccountName']], 8, ''],
 		'an empty answer and a principal name'      => [['', [], [$jane => true], 0, [$jane]], 0, ''],
 		'an empty DN and a principal name'          => [['dn:', [], [$jane => true], 0, [$jane]], 0, ''],
 		'a name without a domain'                   => [['u:jane', [$jane], [$jane => true]], 8, $nothing],
@@ -518,11 +525,48 @@ foreach (['<username>@example.test', 'CORP\<username>', '<username>'] as $name) 
 
 // A bare name that belongs to another account, such as its display name.
 foreach ([
-	'the entry of the other account' => [['CN=mallory,DC=corp,DC=test'], ''],
+	'the entry of the other account' => [['CN=mallory,DC=corp,DC=test'], 'the user name is not a name of the entry that signed in'],
 	'no entry'                       => [[], $nothing],
 ] as $label => [$accounts, $reason]) {
 	[$error_num, $logged] = $forest('<username>', 'u:CORP\mallory', $accounts, ['jane' => true]);
-	cld_check('a listed name used by another account with ' . $label, [$error_num, $reason === '' ? $logged === '' : str_contains($logged, $reason)], [8, true]);
+	cld_check('a listed name used by another account with ' . $label, [$error_num, str_contains($logged, $reason)], [8, true]);
+}
+
+// A bare name of another account counts only when it is the account name, uid or cn
+// of the bound entry. An account name of another entry wins over the uid and cn.
+$bound  = 'CN=mallory,DC=corp,DC=test';
+$entry  = [$bound => true];
+$reason = 'the user name is not a name of the entry that signed in';
+
+foreach (['u:CORP\mallory', 'dn:' . $bound] as $identity) {
+	foreach ([
+		'another attribute, such as a display name'       => [[], [], 0, $entry + ['jane' => true], 8],
+		'its account name in another spelling'            => [['sAMAccountName'], ['sAMAccountName'], 0, $entry, 0],
+		'its uid'                                         => [['uid'], ['uid'], 0, $entry, 0],
+		'its uid, the account name of another entry'      => [['uid'], ['sAMAccountName'], 0, $entry, 8],
+		'its cn'                                          => [['cn'], ['cn'], 0, $entry, 0],
+		'its cn, with the group listing the user name'    => [['cn'], [], 0, ['jane' => true], 0],
+		'its cn, the account name of another entry'       => [['cn'], ['sAMAccountName'], 0, $entry, 8],
+		'its cn, the uid of another entry'                => [['cn'], ['uid'], 0, $entry, 8],
+		'its cn, with a partial search for another entry' => [['cn'], [], 4, $entry, 8],
+		'its cn, with a failed search for another entry'  => [['cn'], [], 1, $entry, 8],
+	] as $label => [$own, $taken, $failed, $members, $expected_error]) {
+		[$error_num, $logged, , $calls] = $forest('<username>', $identity, [$bound], $members, 0, [], $own, $taken, $failed);
+		cld_check($identity . ' with ' . $label, [$error_num, $expected_error === 0 ? $logged === '' : str_contains($logged, $reason) && !in_array('compare', $calls, true)], [$expected_error, true]);
+	}
+}
+
+// The bind name holds the user name escaped, which can add a backslash.
+foreach (['Doe, Jane', 'jane ', ' jane', 'ja(ne)*'] as $user) {
+	[$error_num, $logged, , , $reads] = $forest('<username>', 'u:CORP\mallory', [$bound], $entry, 0, [], [], [], 0, $user);
+	cld_check('the bare name "' . $user . '"', [$error_num, str_contains($logged, $reason)], [8, true]);
+}
+
+cld_check('the user name is escaped when it is compared with the entry', $reads, ['(objectClass=*)', '(sAMAccountName=ja\28ne\29\2a)', '(uid=ja\28ne\29\2a)', '(cn=ja\28ne\29\2a)']);
+
+foreach ([['<username>', 'jane@example.test'], ['<username>', 'CORP\jane'], ['<username>@example.test', 'jane'], ['CORP\<username>', 'jane']] as [$name, $user]) {
+	[$error_num, , , , $reads] = $forest($name, 'u:CORP\mallory', [$bound], $entry, 0, [], [], [], 0, $user);
+	cld_check($name . ' is not compared with the entry for ' . $user, [$error_num, $reads], [0, ['(objectClass=*)']]);
 }
 
 [$error_num] = $forest('<username>@example.test', 'u:CORP\jdoe', ['CN=jdoe,DC=corp,DC=test'], ['CN=jdoe,DC=corp,DC=test' => true]);
