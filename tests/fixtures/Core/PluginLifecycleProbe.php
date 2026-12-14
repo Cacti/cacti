@@ -188,6 +188,8 @@ make_plugin('tholdx', "compat = 1.2.0\nrequires = tholdextra", "<?php\n");
 make_plugin('thold', 'compat = 1.2.0', "<?php\n");
 make_plugin('dep', "compat = 1.2.0\nrequires = missing:1.0 old:2.0", "<?php\n");
 make_plugin('newer', 'compat = 9.9.9', "<?php\n");
+/* its INFO file names another plugin, the setup functions match the directory */
+make_plugin('mismatch', "compat = 1.2.0\nname = other", "<?php\nfunction plugin_mismatch_install() {}\n");
 make_plugin('scoped', 'compat = 1.2.0', "<?php\n\$GLOBALS['probe']['scoped'] = isset(\$config) ? \$config['url_path'] : null;\n");
 
 $config = array('url_path' => '/cacti/');

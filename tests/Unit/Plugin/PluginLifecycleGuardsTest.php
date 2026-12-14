@@ -107,6 +107,14 @@ describe('plugins.php actions', function () {
 			->and($verdict['redirect'])->toBe('Location: plugins.php');
 	});
 
+	test('refuse to install a plugin whose INFO file names another directory', function () {
+		$verdict = plugin_lifecycle_probe('page', 'install', 'mismatch');
+
+		expect($verdict['calls'])->toBe(array())
+			->and($verdict['messages']['plugin_not_compatible'])->toBe("Plugin mismatch can not be installed.  It is not compatible, Plugin directory is not correct.  Should be 'other' but is 'mismatch'")
+			->and($verdict['redirect'])->toBe('Location: plugins.php');
+	});
+
 	test('install a compatible plugin', function () {
 		expect(plugin_lifecycle_probe('page', 'install', 'good')['calls'])->toBe(array('api_plugin_install'));
 	});

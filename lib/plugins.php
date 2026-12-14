@@ -1970,7 +1970,12 @@ function plugin_is_compatible($plugin) {
 	$info = ($info_file !== false) ? plugin_load_info_file($info_file) : false;
 
 	if ($info !== false) {
-		if (!isset($info['compat']) || cacti_version_compare(CACTI_VERSION, $info['compat'], '<')) {
+		/* a broken INFO file or directory name is refused, as the Plugins page lists it */
+		if (isset($info['status']) && $info['status'] == -3) {
+			return array('compat' => false, 'requires' => __('Plugin directories can not include spaces'));
+		} elseif (isset($info['status']) && $info['status'] == -2) {
+			return array('compat' => false, 'requires' => __('Plugin directory is not correct.  Should be \'%s\' but is \'%s\'', strtolower($info['name']), $info['directory']));
+		} elseif (!isset($info['compat']) || cacti_version_compare(CACTI_VERSION, $info['compat'], '<')) {
 			return array('compat' => false, 'requires' => __('Requires: Cacti >= %s', $info['compat']));
 		}
 	} else {

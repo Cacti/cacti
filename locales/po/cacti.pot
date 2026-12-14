@@ -17456,11 +17456,11 @@ msgstr ""
 msgid "Plugin is not compatible (Pre-1.x)"
 msgstr ""
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 msgid "Plugin directories can not include spaces"
 msgstr ""
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 #, php-format
 msgid "Plugin directory is not correct.  Should be '%s' but is '%s'"
 msgstr ""
