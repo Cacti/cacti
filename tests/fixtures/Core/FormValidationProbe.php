@@ -145,7 +145,7 @@ function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options =
 	$value = $GLOBALS['probe']['req'][$name] ?? '';
 
 	if ($filter != FILTER_VALIDATE_INT) {
-		return filter_var($value, $filter);
+		return filter_var($value, $filter, $options);
 	}
 
 	if ($value !== '' && !is_numeric($value)) {
@@ -166,6 +166,7 @@ function sql_save($save, $table, $key = 'id', $autoinc = true) {
 }
 
 function form_start($action, $id = '') {
+	$GLOBALS['probe_form_action'] = $action;
 }
 
 function html_start_box($label, ...$args) {
@@ -301,11 +302,230 @@ try {
 			$pdo->exec('INSERT INTO graph_tree VALUES (3, 1)');
 
 			probe_load('tree.php', 'form_save');
-			probe_request(array('save_component_tree' => '1', 'id' => '3', 'sequence' => '1', 'name' => '', 'sort_type' => '1'));
+
+			if ($variant == 'sort') {
+				function api_tree_sort_branch(...$args) {
+					$GLOBALS['probe']['out']['sorted'][] = $args;
+				}
+
+				probe_request(array('save_component_tree' => '1', 'id' => '3', 'sequence' => '1', 'name' => 'probe', 'sort_type' => '2'));
+			} else {
+				probe_request(array('save_component_tree' => '1', 'id' => '3', 'sequence' => '1', 'name' => '', 'sort_type' => '1'));
+			}
+
 			\FormProbe\form_save();
 
 			break;
+		case 'tree_delete':
+			function sanitize_unserialize_selected_items($items) {
+				return array('5', '6');
+			}
+
+			probe_load('tree.php', 'form_actions');
+			probe_request(array('selected_items' => 'x', 'drp_action' => '1'));
+			\FormProbe\form_actions();
+
+			break;
+		case 'host_template':
+			function get_hash_host_template($id) {
+				return 'hash';
+			}
+
+			function sanitize_unserialize_selected_items($items) {
+				return array('30');
+			}
+
+			function cacti_count($value) {
+				return cacti_sizeof($value);
+			}
+
+			function api_device_template_sync_template($template) {
+				$GLOBALS['probe']['out']['synced'][] = $template;
+			}
+
+			$GLOBALS['device_classes'] = array('linux' => 'Linux Related', 'unassigned' => 'Unassigned');
+
+			$pdo->exec('CREATE TABLE graph_templates (id INTEGER)');
+			$pdo->exec('CREATE TABLE snmp_query (id INTEGER)');
+			$pdo->exec('CREATE TABLE host (id INTEGER, host_template_id INTEGER, status INTEGER)');
+			$pdo->exec('INSERT INTO graph_templates VALUES (4)');
+			$pdo->exec('INSERT INTO snmp_query VALUES (6)');
+			$pdo->exec('INSERT INTO host VALUES (1, 30, 3), (2, 30, 0), (3, 30, 1), (4, 31, 0)');
+
+			probe_load('host_templates.php', array('form_save', 'form_actions', 'template_item_add_gt', 'template_item_add_dq'));
+
+			$runs = array(
+				'class_bogus'  => array('form_save', array('save_component_template' => '1', 'id' => '30', 'name' => 'probe', 'class' => 'r3o_bogus<b>x</b>')),
+				'class_linux'  => array('form_save', array('save_component_template' => '1', 'id' => '30', 'name' => 'probe', 'class' => 'linux')),
+				'gt_empty'     => array('template_item_add_gt', array('host_template_id' => '30', 'graph_template_id' => '')),
+				'gt_missing'   => array('template_item_add_gt', array('host_template_id' => '30', 'graph_template_id' => '99')),
+				'gt_valid'     => array('template_item_add_gt', array('host_template_id' => '30', 'graph_template_id' => '4')),
+				'dq_empty'     => array('template_item_add_dq', array('host_template_id' => '30', 'snmp_query_id' => '')),
+				'dq_valid'     => array('template_item_add_dq', array('host_template_id' => '30', 'snmp_query_id' => '6')),
+			);
+
+			foreach ($runs as $name => $run) {
+				probe_request($run[1]);
+				$GLOBALS['probe']['messages'] = $GLOBALS['probe']['saves'] = $GLOBALS['probe']['executes'] = array();
+
+				call_user_func('FormProbe\\' . $run[0]);
+
+				$GLOBALS['probe']['out'][$name] = array(
+					'messages' => $GLOBALS['probe']['messages'],
+					'saves'    => array_column($GLOBALS['probe']['saves'], 'save'),
+					'executes' => cacti_sizeof($GLOBALS['probe']['executes']),
+					'errors'   => array_keys($_SESSION['sess_error_fields'] ?? array()),
+				);
+			}
+
+			/* the sync action ends with exit, so it runs last */
+			$GLOBALS['probe']['messages'] = array();
+			probe_request(array('selected_items' => 'x', 'drp_action' => '3'));
+			\FormProbe\form_actions();
+
+			break;
+		case 'field_remove_confirm':
+			function html_end_box(...$args) {
+			}
+
+			function form_end(...$args) {
+			}
+
+			$pdo->exec('CREATE TABLE data_input_fields (id INTEGER, data_name TEXT, name TEXT)');
+			$pdo->exec("INSERT INTO data_input_fields VALUES (9, 'load_1min', '1 Minute Average')");
+
+			probe_load('data_input.php', 'field_remove_confirm');
+			probe_request(array('id' => '9', 'data_input_id' => '63'));
+
+			ob_start();
+			\FormProbe\field_remove_confirm();
+			$GLOBALS['probe']['out']['html'] = ob_get_clean();
+			$GLOBALS['probe']['out']['form_action'] = $GLOBALS['probe_form_action'];
+
+			break;
+		case 'gt_item':
+		case 'graph_item':
+		case 'gt_input':
+			function get_sequence($id, $field, $table, $where) {
+				return 20;
+			}
+
+			function get_hash_graph_template($id, $type = '') {
+				return 'hash';
+			}
+
+			function push_out_graph_item(...$args) {
+			}
+
+			function push_out_graph_input(...$args) {
+			}
+
+			function graph_template_input_column_is_allowed($column) {
+				return true;
+			}
+
+			function graph_template_input_relationships_are_valid(...$args) {
+				return true;
+			}
+
+			function db_fetch_insert_id() {
+				return 8;
+			}
+
+			$GLOBALS['graph_item_types']  = array(4 => 'LINE1', 7 => 'AREA', 9 => 'GPRINT', 10 => 'LEGEND', 15 => 'LEGEND_CAMM');
+			$GLOBALS['graph_color_alpha'] = array('FF' => '100%');
+
+			/* item 380 belongs to graph template 40, item 11522 to template 380 and item 5 to graph 9 */
+			$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER, graph_template_id INTEGER, local_graph_id INTEGER, task_item_id INTEGER)');
+			$pdo->exec('INSERT INTO graph_templates_item VALUES (380, 40, 0, 1), (11522, 380, 0, 1), (5, 0, 9, 1)');
+
+			$item = array('save_component_item' => '1', 'sequence' => '3', 'task_item_id' => '1', '_task_item_id' => '1',
+				'color_id' => '0', 'alpha' => 'FF', 'graph_type_id' => '7', 'cdef_id' => '0', 'vdef_id' => '0',
+				'consolidation_function_id' => '1', 'text_format' => 'probe', 'value' => '', 'gprint_id' => '2');
+
+			$requests = array(
+				'gt_item:error'      => $item + array('graph_template_item_id' => '11522', 'graph_template_id' => '380', 'dashes' => 'abc'),
+				'gt_item:mismatch'   => $item + array('graph_template_item_id' => '380', 'graph_template_id' => '0'),
+				'gt_item:legend'     => array('graph_type_id' => '10', 'graph_template_item_id' => '11522', 'graph_template_id' => '380') + $item,
+				'gt_item:new_legend' => array('graph_type_id' => '10', 'graph_template_item_id' => '0', 'graph_template_id' => '380') + $item,
+				'graph_item:error'   => array('color_id' => 'x', 'graph_template_item_id' => '5', 'local_graph_id' => '9', 'graph_template_id' => '0', 'local_graph_template_item_id' => '0') + $item,
+				'graph_item:legend'  => array('graph_type_id' => '15', 'graph_template_item_id' => '5', 'local_graph_id' => '9', 'graph_template_id' => '0', 'local_graph_template_item_id' => '0') + $item,
+				'gt_input:error'     => array('save_component_input' => '1', 'graph_template_input_id' => '1001', 'graph_template_id' => '380', 'name' => ''),
+			);
+
+			$files = array('gt_item' => 'graph_templates_items.php', 'graph_item' => 'graphs_items.php', 'gt_input' => 'graph_templates_inputs.php');
+
+			probe_load($files[$case], 'form_save');
+			probe_request($requests[$scenario]);
+			\FormProbe\form_save();
+
+			break;
+		case 'gt_item_edit':
+			function validate_store_request_vars($filters, $prefix) {
+			}
+
+			$GLOBALS['struct_graph_item'] = array('graph_type_id' => array('method' => 'drop_array', 'array' => array(4 => 'LINE1', 10 => 'LEGEND', 15 => 'LEGEND_CAMM')),
+				'task_item_id' => array('method' => 'drop_sql'));
+
+			$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER, graph_template_id INTEGER, local_graph_id INTEGER, task_item_id INTEGER, graph_type_id INTEGER, sequence INTEGER)');
+			$pdo->exec('INSERT INTO graph_templates_item VALUES (11522, 380, 0, 1, 7, 1)');
+
+			probe_load('graph_templates_items.php', 'item_edit');
+
+			foreach (array('existing' => '11522', 'new' => '0') as $name => $id) {
+				probe_request(array('id' => $id, 'graph_template_id' => '380'));
+
+				try {
+					\FormProbe\item_edit();
+				} catch (ProbeStop $e) {
+				}
+
+				$GLOBALS['probe']['out'][$name] = array_keys($GLOBALS['probe']['out']['fields']['graph_type_id']['array']);
+			}
+
+			break;
+		case 'in_use':
+			function sanitize_unserialize_selected_items($items) {
+				return array('1', '2');
+			}
+
+			function cacti_count($value) {
+				return cacti_sizeof($value);
+			}
+
+			function api_data_input_remove($id) {
+				$GLOBALS['probe']['out']['removed'][] = $id;
+			}
+
+			function data_query_remove($id) {
+				$GLOBALS['probe']['out']['removed'][] = $id;
+			}
+
+			/* item 1 is in use everywhere, item 2 nowhere */
+			$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER, gprint_id INTEGER, vdef_id INTEGER)');
+			$pdo->exec('CREATE TABLE data_template_data (id INTEGER, data_source_profile_id INTEGER, data_input_id INTEGER)');
+			$pdo->exec('CREATE TABLE graph_local (id INTEGER, snmp_query_id INTEGER)');
+			$pdo->exec('INSERT INTO graph_templates_item VALUES (11523, 1, 1)');
+			$pdo->exec('INSERT INTO data_template_data VALUES (5, 1, 1)');
+			$pdo->exec('INSERT INTO graph_local VALUES (7, 1)');
+
+			$pages = array(
+				'gprint'   => array('gprint_presets.php', 'form_actions'),
+				'profile'  => array('data_source_profiles.php', 'form_actions'),
+				'vdef'     => array('vdef.php', 'vdef_form_actions'),
+				'input'    => array('data_input.php', 'form_actions'),
+				'query'    => array('data_queries.php', 'form_actions'),
+			);
+
+			probe_load($pages[$variant][0], $pages[$variant][1]);
+			probe_request(array('selected_items' => 'x', 'drp_action' => '1'));
+			call_user_func('FormProbe\\' . $pages[$variant][1]);
+
+			break;
 		case 'tree_rename':
+			function api_tree_sort_branch(...$args) {
+			}
+
 			$pdo->exec('CREATE TABLE graph_tree_items (id INTEGER, graph_tree_id INTEGER, parent INTEGER, title TEXT)');
 			$pdo->exec("INSERT INTO graph_tree_items VALUES (10, 1, 0, 'Servers'), (11, 1, 0, 'Network'), (12, 1, 10, 'Network')");
 
@@ -407,6 +627,10 @@ try {
 			function reports_tabs($id) {
 			}
 
+			function get_selected_theme() {
+				return 'modern';
+			}
+
 			$item_types = $graph_timespans = $alignment = array();
 
 			$pdo->exec('CREATE TABLE reports (id INTEGER, name TEXT, alignment INTEGER, font_size INTEGER)');
@@ -443,8 +667,25 @@ try {
 			function reports_item_resequence($report_id) {
 			}
 
+			/* the probe user may view every graph, device, graph template and tree */
+			function is_graph_allowed($id) {
+				return true;
+			}
+
+			function is_device_allowed($id) {
+				return true;
+			}
+
+			function is_graph_template_allowed($id) {
+				return true;
+			}
+
+			function is_tree_allowed($id) {
+				return true;
+			}
+
 			cacti_fixture_source_function($root . '/lib/functions.php', 'split_emaildetail', '');
-			probe_load('lib/html_reports.php', 'reports_form_save');
+			probe_load('lib/html_reports.php', array('reports_form_save', 'reports_item_object_allowed'));
 
 			try {
 				probe_load('lib/html_reports.php', 'reports_email_list_valid');
@@ -500,6 +741,24 @@ try {
 
 			cacti_fixture_source_function($root . '/lib/functions.php', 'sanitize_search_string', '');
 			probe_load('automation_tree_rules.php', 'automation_tree_rules_edit');
+
+			if ($variant == 'tree') {
+				$pdo->exec('CREATE TABLE graph_tree (id INTEGER, name TEXT)');
+				$pdo->exec("INSERT INTO graph_tree VALUES (1, 'Default Tree')");
+
+				foreach (array('deleted' => '5', 'present' => '1') as $name => $tree_id) {
+					probe_request(array('id' => '', 'name' => 'probe', 'tree_id' => $tree_id));
+
+					try {
+						\FormProbe\automation_tree_rules_edit();
+					} catch (ProbeStop $e) {
+					}
+
+					$GLOBALS['probe']['out'][$name] = $GLOBALS['probe']['out']['fields']['tree_id']['none_value'] ?? null;
+				}
+
+				break;
+			}
 
 			probe_request(array('id' => '', 'name' => 'Linux <b>&"Hosts"', 'tree_id' => '1'));
 

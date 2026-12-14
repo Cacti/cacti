@@ -1726,7 +1726,7 @@ tr>td.textInfo.right {
 
 .tableHeader th.sortable {
 	cursor: pointer !important;
-	line-height: 10px;
+	line-height: normal;
 }
 
 .tableHeader th, .tableHeader td {
@@ -2604,6 +2604,7 @@ tr#realtime td:first-child {
 
 .hostInfoHeader {
 	background: none repeat scroll 0 0 #fbfdff;
+	color: #333333;
 }
 
 .ui-autocomplete {

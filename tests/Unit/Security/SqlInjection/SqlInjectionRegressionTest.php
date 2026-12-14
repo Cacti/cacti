@@ -114,7 +114,7 @@ test('GHSA-72vr: html_reports does not concatenate raw sort_direction into ORDER
 
 // GHSA-gp82: unanchored FILTER_VALIDATE_REGEXP for graph_view.php 'thumbnails'.
 test('GHSA-gp82: graph_view.php thumbnails regex is anchored', function () use ($graphViewSource) {
-	expect($graphViewSource)->toContain("'regexp' => '^(true|false)\$'");
+	expect($graphViewSource)->toContain("'regexp' => '/^(true|false)\$/'");
 	expect($graphViewSource)->not->toMatch("/'regexp' => '\\(true\\|false\\)'/");
 });
 

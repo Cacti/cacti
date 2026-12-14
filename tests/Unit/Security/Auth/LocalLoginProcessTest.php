@@ -20,7 +20,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 function local_login_probe(string $password, array $user = array(), array $options = array()) : array {
-	$user += array('id' => 7, 'username' => 'probe', 'lastfail' => 0, 'failed_attempts' => 0, 'locked' => '', 'enabled' => 'on', 'password' => 'hash:Passw0rd!');
+	$user += array('id' => 7, 'username' => 'probe', 'lastfail' => 0, 'failed_attempts' => 0, 'locked' => '', 'enabled' => 'on', 'password' => 'hash:Passw0rd!', 'password_change' => 'on');
 
 	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/LocalLoginProcessProbe.php', array(json_encode(array(
 		'password' => $password,

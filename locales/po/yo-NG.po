@@ -869,10 +869,6 @@ msgstr "Pa Àwọn Dátà Àdáni rẹ́ pẹ̀lú ìwọ̀n Òpó."
 msgid "Logout Everywhere"
 msgstr "Jáde ní Ibi Gbogbo"
 
-#: auth_profile.php
-msgid "Clear all your Login Session Tokens."
-msgstr "Pa gbogbo Àmì Ìgbà Ìwọlé rẹ rẹ́."
-
 #: auth_profile.php user_admin.php user_group_admin.php
 msgid "User Settings"
 msgstr "Àwọn Ètò Olùlò"
@@ -1098,10 +1094,6 @@ msgstr "Tẹ 'Tẹ̀síwájú' láti ṣe ẹ̀dà àwọn Òfin tí ó tẹ̀l�
 #: automation_graph_rules.php automation_tree_rules.php graphs.php
 msgid "Title Format"
 msgstr "Ìrísí Àkọlé"
-
-#: automation_graph_rules.php automation_tree_rules.php
-msgid "rule_name"
-msgstr "orúkọ_òfin"
 
 #: automation_graph_rules.php automation_tree_rules.php
 msgid "Click 'Continue' to enable the following Rule(s)."
@@ -1829,10 +1821,6 @@ msgstr "Tẹ 'Tẹ̀síwájú' láti ṣe ẹ̀dà àwọn Àṣàyàn SNMP tí 
 #: automation_snmp.php
 msgid "Name Format"
 msgstr "Ìlànà Orúkọ"
-
-#: automation_snmp.php
-msgid "name"
-msgstr "orúkọ"
 
 #: automation_snmp.php
 msgid "Automation SNMP Options has been Duplicated."
@@ -3890,10 +3878,6 @@ msgid "Click 'Continue' to duplicate the following Data Template(s). You can opt
 msgstr "Tẹ 'Tẹ̀síwájú' láti ṣe àdàkọ Àwọn Àdàkọ Dátà wọ̀nyí. O lè yí ìṣètò àkọlé padà fún Àwọn Àdàkọ Dátà tuntun náà bí o bá fẹ́."
 
 #: data_templates.php
-msgid "template_title"
-msgstr "template_title"
-
-#: data_templates.php
 msgid "Duplicate Data Template(s)"
 msgstr "Ṣe Àdàkọ Àwọn Àdàkọ Dátà"
 
@@ -4635,20 +4619,12 @@ msgid "Click 'Continue' to duplicate the following Graph(s). You can optionally 
 msgstr "Tẹ 'Tẹ̀síwájú' láti ṣe ẹ̀dà àwọn Àwòrán wọ̀nyí. O lè yí ìṣètò àkọlé padà fún àwọn Àwòrán tuntun bí o bá fẹ́."
 
 #: graphs.php
-msgid "<graph_title> (1)"
-msgstr "<graph_title> (1)"
-
-#: graphs.php
 msgid "Duplicate Graph(s)"
 msgstr "Ṣe Ẹ̀dà Àwọn Àwòrán"
 
 #: graphs.php
 msgid "Click 'Continue' to convert the following Graph(s) into Graph Template(s).  You can optionally change the title format for the new Graph Template(s)."
 msgstr "Tẹ 'Tẹ̀síwájú' láti yí àwọn Àwòrán wọ̀nyí padà sí Àdàkọ Àwòrán. O lè yí ìṣètò àkọlé padà fún àwọn Àdàkọ Àwòrán tuntun bí o bá fẹ́."
-
-#: graphs.php
-msgid "<graph_title> Template"
-msgstr "<graph_title> Àdàkọ"
 
 #: graphs.php
 msgid "Click 'Continue' to place the following Graph(s) under the Tree Branch selected below."
@@ -20379,6 +20355,107 @@ msgstr ""
 #: lib/timespan_settings.php:139
 msgid "The custom date range is not valid.  The previous range is still shown."
 msgstr ""
+
+#: auth_profile.php
+#, fuzzy
+#| msgid "Clear all your Login Session Tokens."
+msgid "End all of your login sessions and clear your Login Session Tokens."
+msgstr "Pa gbogbo Àmì Ìgbà Ìwọlé rẹ rẹ́."
+
+#: data_input.php
+#, fuzzy
+#| msgid "One or more CDEFs are in use and cannot be deleted."
+msgid "One or more Data Input Methods are in use and cannot be deleted."
+msgstr "Ọ̀kan tàbí jù bẹ́ẹ̀ lọ lára àwọn CDEF wà ní ìlò, a kò sì lè pa wọ́n rẹ́."
+
+#: data_queries.php
+#, fuzzy
+#| msgid "One or more CDEFs are in use and cannot be deleted."
+msgid "One or more Data Queries are in use and cannot be deleted."
+msgstr "Ọ̀kan tàbí jù bẹ́ẹ̀ lọ lára àwọn CDEF wà ní ìlò, a kò sì lè pa wọ́n rẹ́."
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "One or more CDEFs are in use and cannot be deleted."
+msgid "One or more Data Source Profiles are in use and cannot be deleted."
+msgstr "Ọ̀kan tàbí jù bẹ́ẹ̀ lọ lára àwọn CDEF wà ní ìlò, a kò sì lè pa wọ́n rẹ́."
+
+#: gprint_presets.php
+#, fuzzy
+#| msgid "One or more CDEFs are in use and cannot be deleted."
+msgid "One or more GPRINT Presets are in use and cannot be deleted."
+msgstr "Ọ̀kan tàbí jù bẹ́ẹ̀ lọ lára àwọn CDEF wà ní ìlò, a kò sì lè pa wọ́n rẹ́."
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item does not belong to this Graph Template."
+msgstr "Orúkọ Àdàkọ Àwòrán yìí."
+
+#: graph_templates_items.php graphs_items.php
+msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."
+msgstr ""
+
+#: graph_view.php
+#, fuzzy
+#| msgid "YOU DO NOT HAVE RIGHTS FOR TREE VIEW"
+msgid "YOU DO NOT HAVE RIGHTS FOR ANY GRAPH VIEW"
+msgstr "O KÒ NÍ Ẹ̀TỌ́ FÚN ÌWÒ IGI"
+
+#: host_templates.php
+#, fuzzy
+#| msgid "Delete Data Query"
+#| msgid_plural "Delete Data Queries"
+msgid "Select a Data Query to add."
+msgstr "Pa Ìbéèrè Dátà rẹ́"
+
+#: host_templates.php
+#, fuzzy
+#| msgid "Selected Graph Template"
+msgid "Select a Graph Template to add."
+msgstr "Àdàkọ Àwòrán tí a Yàn"
+
+#: host_templates.php
+#, php-format
+msgid "%d Device(s) that are not Up or Recovering were not synchronized.  Use the Devices action 'Sync to Device Template' to synchronize them."
+msgstr ""
+
+#: lib/rrd.php
+#, fuzzy, php-format
+#| msgid "RRD minimum for Data Source '%s' should be '%s'"
+msgid "RRD maximum for Data Source '%s' should be '%s'"
+msgstr "Ìwọ̀n RRD tó kéré jù fún Orísun Dátà '%1$s' yẹ kí ó jẹ́ '%2$s'"
+
+#: user_admin.php
+#, fuzzy
+#| msgid "You are not allowed to delete the current login account"
+msgid "You are not allowed to Batch Copy over the current login account or the Primary Admin account"
+msgstr "A kò gbà ọ́ láyè láti pa àkántì ìwọlé lọ́wọ́lọ́wọ́ rẹ́"
+
+#: user_group_admin.php
+msgid "The Group Prefix is not valid."
+msgstr ""
+
+#: vdef.php
+#, fuzzy
+#| msgid "One or more CDEFs are in use and cannot be deleted."
+msgid "One or more VDEFs are in use and cannot be deleted."
+msgstr "Ọ̀kan tàbí jù bẹ́ẹ̀ lọ lára àwọn CDEF wà ní ìlò, a kò sì lè pa wọ́n rẹ́."
+
+#~ msgid "rule_name"
+#~ msgstr "orúkọ_òfin"
+
+#~ msgid "name"
+#~ msgstr "orúkọ"
+
+#~ msgid "template_title"
+#~ msgstr "template_title"
+
+#~ msgid "<graph_title> (1)"
+#~ msgstr "<graph_title> (1)"
+
+#~ msgid "<graph_title> Template"
+#~ msgstr "<graph_title> Àdàkọ"
 
 #, php-format
 #~ msgid "Color Template Items [edit Report Item: %s]"
