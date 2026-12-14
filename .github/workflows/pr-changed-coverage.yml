@@ -38,6 +38,7 @@ on:
       - 'tests/fixtures/Installer/**'
       - 'include/css/graph_drilldown.css'
       - 'include/themes/**/main.css'
+      - 'include/themes/classic.js'
       - 'tests/Helpers/FixtureCoverage.php'
       - 'tests/Helpers/RequestCoverage.php'
       - 'tests/Helpers/SourceSlice.php'
