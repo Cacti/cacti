@@ -1875,6 +1875,20 @@ function getMenuState() {
 	}
 }
 
+/** formFieldMaxWidth - The widest a text field can be in the value column of a
+ *  form.  It leaves room for the padding of the form cell, which some themes
+ *  widen, and for the padding and border of the field itself. */
+function formFieldMaxWidth($field, $column) {
+	var $cell    = $field.closest('.formData');
+	var maxField = $column.prop('clientWidth') - ($cell.length ? $cell.outerWidth() - $cell.width() : 0);
+
+	if ($field.css('box-sizing') != 'border-box') {
+		maxField -= $field.outerWidth() - $field.width();
+	}
+
+	return maxField;
+}
+
 function responsiveUI(event) {
 	var tree = false;
 
@@ -1920,8 +1934,11 @@ function responsiveUI(event) {
 				$(this).css('max-width', (mainWidth - offset)+'px');
 			}
 
-			if ($(this).parents('.formColumnRight').is(":visible") && $(this).width() > $(this).parents('.formColumnRight').prop('clientWidth')) {
-				$(this).css('max-width', ($(this).parents('.formColumnRight').prop('clientWidth'))+'px');
+			var $column  = $(this).parents('.formColumnRight');
+			var maxField = formFieldMaxWidth($(this), $column);
+
+			if ($column.is(":visible") && $(this).width() > maxField) {
+				$(this).css('max-width', maxField+'px');
 			} else {
 				$(this).css('max-width', '');
 			}
@@ -4519,11 +4536,33 @@ function stripCsrfTimeoutMarker(url) {
 	return path + (query !== '' ? '?' + query : '') + fragment;
 }
 
+/* Remove the one-shot clear parameter of a filter reset from a URL.  Sorting
+ * and paging do not update the address bar, so a kept clear=1 would reset
+ * them again on the next browser refresh. */
+function stripClearFilterMarker(url) {
+	if (typeof url != 'string' || !/[?&]clear=/.test(url)) {
+		return url;
+	}
+
+	var hashIndex       = url.indexOf('#');
+	var fragment        = hashIndex >= 0 ? url.slice(hashIndex) : '';
+	var withoutFragment = hashIndex >= 0 ? url.slice(0, hashIndex) : url;
+	var queryIndex      = withoutFragment.indexOf('?');
+
+	var path   = withoutFragment.slice(0, queryIndex);
+	var params = new URLSearchParams(withoutFragment.slice(queryIndex + 1));
+	params.delete('clear');
+
+	var query = params.toString();
+
+	return path + (query !== '' ? '?' + query : '') + fragment;
+}
+
 function pushState(myTitle, myHref) {
 	if (myHref.indexOf('nostate') < 0) {
 		if (statePushed == false) {
 			if (typeof window.history.pushState != 'undefined') {
-				var myObject = { Page: myTitle, Url: cleanHeader(myHref) };
+				var myObject = { Page: myTitle, Url: stripClearFilterMarker(cleanHeader(myHref)) };
 				window.history.pushState(myObject, myObject.Page, myObject.Url);
 			}
 		}

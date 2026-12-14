@@ -254,6 +254,12 @@ function api_networks_save($post) {
 		$save['ping_timeout']  = form_input_validate($post['ping_timeout'], 'ping_timeout', '^[0-9]+$', false, 3);
 		$save['ping_retries']  = form_input_validate($post['ping_retries'], 'ping_retries', '^[0-9]+$', false, 3);
 
+		/* a TCP or UDP ping needs a port that exists, as on the device form */
+		if (is_numeric($save['ping_port']) && $save['ping_port'] > 65535) {
+			raise_message(3);
+			$_SESSION['sess_error_fields']['ping_port'] = 'ping_port';
+		}
+
 		/* discovery schedule settings */
 		$save['sched_type']    = form_input_validate($post['sched_type'], 'sched_type', '^[0-9]+$', false, 3);
 		$save['start_at']      = form_input_validate($post['start_at'], 'start_at', '', false, 3);
@@ -314,6 +320,8 @@ function api_networks_save($post) {
 				} else {
 					$continue = false;
 					$_SESSION['automation_message'] = __esc('ERROR: Network \'%s\' is Invalid.', $net);
+					/* mark the field, which also keeps the other entered values on the form */
+					$_SESSION['sess_error_fields']['subnet_range'] = 'subnet_range';
 					raise_message('automation_message');
 					break;
 				}

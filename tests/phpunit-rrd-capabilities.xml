@@ -16,6 +16,8 @@
             <file>Unit/Core/ManagementSaveTest.php</file>
             <file>Unit/Core/StreamDeviceSupportTest.php</file>
             <file>Unit/Ui/PostActionLinksTest.php</file>
+            <file>Unit/Ui/FormErrorRetentionTest.php</file>
+            <file>Unit/Ui/ExternalLinkTitleTest.php</file>
             <file>Unit/Core/PushOutHostChangeLogTest.php</file>
             <file>Unit/Scripts/DeviceStatsUptimeTest.php</file>
             <file>Unit/Scripts/ScriptCliEntryOrderTest.php</file>

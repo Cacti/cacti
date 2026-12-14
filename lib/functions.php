@@ -5256,8 +5256,8 @@ function draw_navigation_text($type = 'url') {
 	} elseif ($current_page == 'link.php' && preg_match('#link.php\?id=(\d+)#', $_SERVER['REQUEST_URI'], $matches) &&
 		cacti_sizeof($externalLinks = db_fetch_row_prepared('SELECT title, style FROM external_links WHERE id = ?', array($matches[1])))) {
 		/* only the External Link page itself is named after its link */
-		$title = $externalLinks['title'];
-		$style = $externalLinks['style'];
+		$link_title = $externalLinks['title'];
+		$style      = $externalLinks['style'];
 
 		if ($style == 'CONSOLE') {
 			$current_nav = "<ul id='breadcrumbs'>
@@ -5265,12 +5265,11 @@ function draw_navigation_text($type = 'url') {
 					<a id='nav_0' href='" . $config['url_path'] . "index.php'>" . __('Console') . '</a>' . (get_selected_theme() == 'classic' ? ' > ':'') .
 				'</li>';
 
-			$current_nav .= "<li><a id='nav_1' href='#'>" . __('Link %s', html_escape($title)) . '</a></li>';
+			$current_nav .= "<li><a id='nav_1' href='#'>" . __('Link %s', html_escape($link_title)) . '</a></li>';
 		} else {
-			$current_nav = "<ul id='breadcrumbs'><li><a id='nav_0'>" . html_escape($title) . '</a></li>';
+			$current_nav = "<ul id='breadcrumbs'><li><a id='nav_0'>" . html_escape($link_title) . '</a></li>';
 		}
 
-		$title      = html_escape($title) . ' ';
 		$tree_title = '';
 	} else {
 		$tree_title = '';
@@ -5279,6 +5278,11 @@ function draw_navigation_text($type = 'url') {
 	// Finally create a navigation title
 	if (isset($current_array['title'])) {
 		$title .= html_escape(resolve_navigation_variables($current_array['title']) . ' ' . $tree_title);
+	}
+
+	/* an External Link page is named after its link */
+	if (isset($link_title)) {
+		$title .= html_escape($link_title);
 	}
 
 	$current_nav .= '</ul>';
