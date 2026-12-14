@@ -127,7 +127,7 @@ function form_save() {
 		$save['name']  = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
 		/* only a known class can be shown and edited again */
 		$class         = get_nfilter_request_var('class');
-		$save['class'] = form_input_validate(isset($device_classes[$class]) ? $class : '', 'class', '', false, 3);
+		$save['class'] = form_input_validate(is_string($class) && isset($device_classes[$class]) ? $class : '', 'class', '', false, 3);
 
 		if (!is_error_message()) {
 			$host_template_id = sql_save($save, 'host_template');

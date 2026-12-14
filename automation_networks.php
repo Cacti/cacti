@@ -74,6 +74,10 @@ default:
 function form_save() {
 	csrf_require_post();
 
+	/* ================= input validation ================= */
+	get_filter_request_var('id');
+	/* ==================================================== */
+
 	if (isset_request_var('save_component_network')) {
 		$network_id = api_networks_save($_POST);
 

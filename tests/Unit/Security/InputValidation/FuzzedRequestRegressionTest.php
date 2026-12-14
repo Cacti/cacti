@@ -24,7 +24,8 @@ test('graph zoom treats an empty graph_start or graph_end as not given', functio
 
 test('the remove actions without a handler function are gone', function () use ($root) {
 	expect(file_get_contents($root . '/data_sources.php'))->not->toContain("case 'ds_remove':")
-		->and(file_get_contents($root . '/data_templates.php'))->not->toContain("case 'template_remove':");
+		->and(file_get_contents($root . '/data_templates.php'))->not->toContain("case 'template_remove':")
+		->and(file_get_contents($root . '/color_templates_items.php'))->not->toContain("case 'item':");
 });
 
 test('the rule edit pages validate the name they echo back', function ($file, $function) use ($root) {
@@ -57,4 +58,30 @@ test('the utilities log viewer validates the file name before basename()', funct
 	$source = file_get_contents($root . '/utilities.php');
 
 	expect($source)->toContain("\tget_filter_request_var('filename', FILTER_DEFAULT);\n\n\t\$logfile = basename(get_nfilter_request_var('filename'));");
+});
+test('the graph image endpoints validate image_format before strtolower()', function ($file) use ($root) {
+	$source = file_get_contents($root . '/' . $file);
+
+	expect($source)->toContain("switch(strtolower(get_filter_request_var('image_format', FILTER_DEFAULT))) {")
+		->and($source)->not->toContain("strtolower(get_nfilter_request_var('image_format'))");
+})->with(array('graph_image.php', 'graph_json.php', 'graph_realtime.php'));
+
+test('the save forms do not hand an array field to strlen() or isset()', function () use ($root) {
+	$templates = file_get_contents($root . '/graph_templates.php');
+	$devices   = file_get_contents($root . '/host_templates.php');
+
+	expect($templates)->not->toContain("strlen(get_nfilter_request_var('upper_limit'))")
+		->and($templates)->not->toContain("strlen(get_nfilter_request_var('lower_limit'))")
+		->and($templates)->toContain("get_nfilter_request_var('upper_limit') === ''")
+		->and($templates)->toContain("(empty(\$graph_template_id) ? \$request_template_id : \$graph_template_id)")
+		->and($devices)->toContain("is_string(\$class) && isset(\$device_classes[\$class])");
+});
+
+test('the network save validates the id it redirects to', function () use ($root) {
+	$source = file_get_contents($root . '/automation_networks.php');
+
+	preg_match('/\nfunction form_save\(.*?\n}\n/s', $source, $match);
+
+	expect($match[0])->toContain("get_filter_request_var('id');")
+		->and(strpos($match[0], "get_filter_request_var('id');"))->toBeLessThan(strpos($match[0], "header('Location: automation_networks.php"));
 });
