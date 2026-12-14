@@ -234,7 +234,7 @@ function manager() {
 			form_end_row();
 		}
 	} else {
-		print '<tr><td><em>' . __('No SNMP Notification Receivers') . '</em></td></tr>';
+		print "<tr><td colspan='" . (cacti_sizeof($display_text) + 1) . "'><em>" . __('No SNMP Notification Receivers') . '</em></td></tr>';
 	}
 
 	html_end_box(false);
