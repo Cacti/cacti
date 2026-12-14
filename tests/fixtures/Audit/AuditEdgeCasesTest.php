@@ -387,3 +387,33 @@ it('leaves a settings request that saves nothing to settings.php', function () {
 		$_SERVER = $server;
 	}
 });
+
+it('gives a log file root creates the owner and group of its directory, writable by that group when the directory is', function (int $mode, int $expected) {
+	$directory = CACTI_PATH_BASE . '/log/audit-adopt-' . getmypid();
+
+	mkdir($directory);
+	chmod($directory, $mode);
+
+	try {
+		$path = $directory . '/audit.log';
+
+		expect(audit_external_log_ready($path))->toBeTrue();
+
+		touch($directory . '/root.log');
+		audit_external_log_adopt_directory($directory . '/root.log', 0);
+
+		clearstatcache();
+
+		foreach ([$path, $directory . '/root.log'] as $file) {
+			expect(fileperms($file) & 0777)->toBe($expected)
+				->and(fileowner($file))->toBe(fileowner($directory))
+				->and(filegroup($file))->toBe(filegroup($directory));
+		}
+	} finally {
+		array_map('unlink', glob($directory . '/*.log'));
+		rmdir($directory);
+	}
+})->with([
+	'group may write the directory' => [0775, 0660],
+	'only its owner may'            => [0755, 0600],
+]);

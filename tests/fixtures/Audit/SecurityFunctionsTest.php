@@ -604,7 +604,8 @@ it('marks a finished event failed rather than writing to a refused or linked ext
 			'Destination is not a regular file or is a symbolic link.',
 		])->and(file_exists($refused))->toBeFalse()
 			->and(is_file($missing))->toBeTrue()
-			->and(fileperms($missing) & 0777)->toBe(0600);
+			// Its group may write it when the group may write the log directory
+			->and(fileperms($missing) & 0777)->toBe((fileperms(dirname($missing)) & 0020) ? 0660 : 0600);
 	} finally {
 		unlink($linked);
 		unlink($missing);

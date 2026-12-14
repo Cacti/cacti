@@ -1310,11 +1310,37 @@ function audit_external_log_ready(string $path): bool {
 
 		if ($file !== false) {
 			fclose($file);
-			@chmod($path, 0600);
+			audit_external_log_adopt_directory($path);
 		}
 	}
 
 	return is_file($path) && !is_link($path);
+}
+
+/**
+ * Gives a log file just created the owner and group of its directory when
+ * root created it, so a CLI run as root does not leave a file the web server
+ * that owns the log directory can no longer write.  The file is readable by
+ * its owner alone, and by its group too when the directory lets that group
+ * write.
+ *
+ * @param string   $path The new log file.
+ * @param int|null $euid The effective user, read from POSIX when null.
+ *
+ * @return void
+ */
+function audit_external_log_adopt_directory(string $path, ?int $euid = null): void {
+	$euid ??= function_exists('posix_geteuid') ? posix_geteuid() : -1;
+
+	// The file was just created there, so its directory can be read
+	$directory = stat(dirname($path));
+
+	if ($euid === 0 && is_array($directory)) {
+		@chown($path, $directory['uid']);
+		@chgrp($path, $directory['gid']);
+	}
+
+	@chmod($path, is_array($directory) && ($directory['mode'] & 0020) ? 0660 : 0600);
 }
 
 /**
