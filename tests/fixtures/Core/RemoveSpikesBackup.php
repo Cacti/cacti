@@ -203,7 +203,6 @@ foreach ($cases as $name => [$arguments, $spike, $folder, $expected, $repaired, 
 		chmod($command, 0700);
 	}
 	[$status, $output] = remove_spikes_backup_process(array_merge([PHP_BINARY, __FILE__, '--run', $command, $backups, '--rrdfile=' . $file], $arguments));
-	$output            = html_entity_decode($output, ENT_QUOTES);
 	$left              = is_dir($backups) ? array_values(array_diff(scandir($backups), ['.', '..'])) : [];
 	$context           = $name . ': ' . json_encode($left) . "\n" . $output;
 
