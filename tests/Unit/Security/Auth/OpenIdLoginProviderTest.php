@@ -1050,11 +1050,7 @@ namespace {
 
 		$on = OpenIdLoginProvider::legacyLinkWindow(true, []);
 
-		// A provider saved for the first time has created no account; one left
-		// in its realm belongs to a deleted provider that had the same id.
-		expect(OpenIdLoginProvider::recordLegacyAccounts(1, [], $on))->toBeTrue()
-			->and($recorded(1))->toBe([])
-			->and(OpenIdLoginProvider::recordLegacyAccounts(1, ['link_legacy' => ''], $on))->toBeTrue()
+		expect(OpenIdLoginProvider::recordLegacyAccounts(1, ['link_legacy' => ''], $on))->toBeTrue()
 			->and($recorded(1))->toBe([5, 6]);
 
 		// Saving again with the window kept records no account created since.
@@ -1300,7 +1296,7 @@ namespace {
 			->and($errors)->toBe('')
 			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe($passed);
 	})->with([
-		'link and linkIdentity()'                     => ['all', 18],
+		'link and linkIdentity()'                     => ['all', 20],
 		'subject linked to another user'              => ['conflict', 1],
 		'identity that cannot be stored'              => ['unlinkable', 1],
 		'disabled account'                            => ['disabled', 1],
@@ -1308,6 +1304,8 @@ namespace {
 		'local account of the same name'              => ['local', 1],
 		'new account refused after creation'          => ['provision', 1],
 		'new account whose identity cannot be stored' => ['provision-unlinkable', 1],
+		'copy failed after a concurrent sign-in'      => ['provision-copy-failed', 1],
+		'new account linked first by another subject' => ['provision-linked-race', 1],
 	]);
 
 	test('refusals are logged when provider debugging is on', function (string $claimed, string $logged) {
@@ -1339,7 +1337,10 @@ namespace {
 	]);
 
 	test('collectParameters() stores each OpenID Connect checkbox as on or blank, so a new provider starts with all off', function (string $field, string $key) {
-		$_REQUEST = [$field => 'on'];
+		// Provider 3 exists with nothing stored yet.
+		$this->oidcDb->exec('CREATE TABLE login_providers (id INTEGER PRIMARY KEY, parameters TEXT)');
+		$this->oidcDb->exec("INSERT INTO login_providers VALUES (3, '{}')");
+		$_REQUEST = [$field => 'on', 'id' => '3'];
 
 		expect(OpenIdLoginProvider::collectParameters()[$key])->toBe('on');
 
@@ -1351,6 +1352,15 @@ namespace {
 		'Private Network'        => ['oidc_private_network', 'private_network'],
 		'legacy linking'         => ['oidc_link_legacy', 'link_legacy'],
 	]);
+
+	test('a provider saved for the first time cannot turn legacy linking on', function () {
+		// Accounts already in its realm belong to a deleted provider whose id was reused.
+		$_REQUEST = ['oidc_link_legacy' => 'on', 'id' => '0'];
+
+		expect(OpenIdLoginProvider::collectParameters())->toMatchArray(['link_legacy' => '', 'link_legacy_since' => 0]);
+
+		$_REQUEST = [];
+	});
 
 	// -----------------------------------------------------------------------
 	// Private Network: the issuer's origin may use a private address
@@ -1426,7 +1436,7 @@ namespace {
 
 		expect(proc_close($process))->toBe(0)
 			->and($errors)->toBe('')
-			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(5);
+			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(6);
 	});
 
 	test('saving a security setting is logged only when it changes', function (array $before, array $saved, array $logged) {

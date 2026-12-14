@@ -210,12 +210,12 @@ function login_sso_complete(RedirectLoginProviderInterface $provider, int $realm
 			exit;
 		}
 
-		user_copy($template['username'], $result->username, 0, $realm, false, [
+		$createdId = user_copy($template['username'], $result->username, 0, $realm, false, [
 			'full_name'     => $result->claims['full_name'] ?? '',
 			'email_address' => $result->claims['email'] ?? '',
 		]);
 
-		$user = db_fetch_row_prepared('SELECT *
+		$user = $createdId === false ? [] : db_fetch_row_prepared('SELECT *
 			FROM user_auth
 			WHERE username = ?
 			AND realm = ?',
@@ -223,14 +223,26 @@ function login_sso_complete(RedirectLoginProviderInterface $provider, int $realm
 
 		$user = is_array($user) ? $user : [];
 
+		// Only the account this request created may continue. A failed copy, or
+		// a lookup that finds another account of that name, as a concurrent
+		// first sign-in can create, is refused without changing any account.
+		if (!cacti_sizeof($user) || (int) $user['id'] !== (int) $createdId) {
+			cacti_log(sprintf("LOGIN FAILED: User '%s' could not be created from the template of SSO Provider '%s'.", $result->username, $provider->getName()), false, 'AUTH');
+
+			auth_display_custom_error_message(__('Access Denied!  Login Failed.'));
+
+			exit;
+		}
+
 		// The account was just made for this OpenID Connect identity, so it is
 		// linked now: if a check below refuses the sign-in, the account must not
 		// be left unlinked for another identity to claim later.
-		if (cacti_sizeof($user) && $provider instanceof OpenIdLoginProvider && !$provider->linkIdentity((int) $user['id'], $result->claims)) {
-			cacti_log(sprintf("LOGIN FAILED: User '%s' could not be linked to the identity asserted by SSO Provider '%s', so the new account is removed.", $user['username'], $provider->getName()), false, 'AUTH');
+		if ($provider instanceof OpenIdLoginProvider && !$provider->linkIdentity((int) $user['id'], $result->claims)) {
+			// Left in place, the unlinked account could be claimed by username
+			// later. It is removed only while no identity is linked to it.
+			$removed = OpenIdLoginProvider::removeUnlinkedAccount((int) $user['id']);
 
-			// Left in place, the unlinked account could be claimed by username later.
-			user_remove((int) $user['id']);
+			cacti_log(sprintf("LOGIN FAILED: User '%s' could not be linked to the identity asserted by SSO Provider '%s'%s.", $user['username'], $provider->getName(), $removed ? ', so the new account is removed' : ''), false, 'AUTH');
 
 			auth_display_custom_error_message(__('Access Denied!  Login Failed.'));
 

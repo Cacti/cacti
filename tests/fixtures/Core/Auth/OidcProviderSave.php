@@ -193,17 +193,18 @@ cacti_fixture_source_function($root . '/login_providers.php', 'form_save', __NAM
 $_SESSION[SESS_USER_ID] = 1;
 
 /**
- * Save provider 4 with the given checkboxes ticked and return what was logged.
+ * Save a provider with the given checkboxes ticked and return what was logged.
  *
  * @param array<int, string> $checked The checkbox fields to submit.
+ * @param int                $id      The provider id, or 0 for a new provider.
  *
  * @return array<int, string> The log lines written by the save.
  */
-function oidc_save_provider(array $checked) : array {
+function oidc_save_provider(array $checked, int $id = 4) : array {
 	$GLOBALS['oidc_save_log']     = [];
 	$GLOBALS['oidc_save_request'] = [
 		'save_component_provider' => '1',
-		'id'                      => 4,
+		'id'                      => $id,
 		'type'                    => PROVIDER_TYPE_OPENID,
 		'user_id'                 => 2,
 		'name'                    => 'Corporate IdP',
@@ -238,10 +239,18 @@ $database->setAttribute(\PDO::ATTR_STATEMENT_CLASS, [OidcSaveFailingStatement::c
 $GLOBALS['oidc_save_messages'] = [];
 oidc_save_provider(['oidc_link_legacy']);
 $database->setAttribute(\PDO::ATTR_STATEMENT_CLASS, [\PDOStatement::class]);
+$failureMessages = $GLOBALS['oidc_save_messages'];
 
-$checks['a failure to record the accounts is shown as an error'] = cacti_sizeof($GLOBALS['oidc_save_messages']) === 1
-	&& $GLOBALS['oidc_save_messages'][0][0] === 'oidc_link_legacy'
-	&& ($GLOBALS['oidc_save_messages'][0][2] ?? null) === MESSAGE_LEVEL_ERROR;
+// A provider saved for the first time cannot turn legacy linking on: accounts
+// left in its realm would belong to a deleted provider that had its id.
+$database->exec("INSERT INTO user_auth (id, username, realm) VALUES (6, 'leftover', 1000)");
+oidc_save_provider(['oidc_link_legacy'], 0);
+$checks['a new provider is saved with legacy linking off'] = (json_decode((string) $database->query('SELECT parameters FROM login_providers WHERE id = 0')->fetchColumn(), true)['link_legacy'] ?? null) === ''
+	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_identity_legacy WHERE provider_id = 0')->fetchColumn() === 0;
+
+$checks['a failure to record the accounts is shown as an error'] = cacti_sizeof($failureMessages) === 1
+	&& $failureMessages[0][0] === 'oidc_link_legacy'
+	&& ($failureMessages[0][2] ?? null) === MESSAGE_LEVEL_ERROR;
 
 foreach ($checks as $expectation => $held) {
 	if (!$held) {

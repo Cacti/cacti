@@ -26,7 +26,7 @@
  * covers only the accounts recorded when it was turned on, and user_remove()
  * and deleting the provider forget them.
  *
- * Usage: php OidcIdentityLink.php [all|conflict|unlinkable|disabled|locked|local|provision|provision-unlinkable]
+ * Usage: php OidcIdentityLink.php [all|conflict|unlinkable|disabled|locked|local|provision|provision-unlinkable|provision-copy-failed|provision-linked-race]
  *
  * This runs in its own process because Pest files stub the database helpers
  * in the Cacti\Auth namespace, which would shadow the real ones here.
@@ -95,7 +95,13 @@ function cacti_redirect(mixed ...$args) : never {
 
 /**
  * Create the provisioned account as an enabled-less copy of the template, so
- * the sign-in is refused after the account exists.
+ * the sign-in is refused after the account exists. The copy also grants a
+ * realm, which removing the account must clear.
+ *
+ * In provision-copy-failed mode a concurrent first sign-in creates the account
+ * first, links it, and the copy fails as user_copy() does for an existing name.
+ * In provision-linked-race mode a concurrent sign-in links the new account to
+ * another subject before this request can.
  *
  * @param string $template  The template username.
  * @param string $username  The new username.
@@ -103,18 +109,27 @@ function cacti_redirect(mixed ...$args) : never {
  * @param int    $realm     The new account's realm.
  * @param bool   $overwrite Whether to overwrite.
  * @param array  $data      The profile fields.
- */
-function user_copy(string $template, string $username, int $from, int $realm, bool $overwrite, array $data) : void {
-	$GLOBALS['oidc_fixture_database']->prepare("INSERT INTO user_auth (id, username, realm, enabled) VALUES (24, ?, ?, '')")->execute([$username, $realm]);
-}
-
-/**
- * Remove an account, as user_remove() does for the table this fixture has.
  *
- * @param int $userId The user_auth.id.
+ * @return int|false The new account id, or false when the copy failed.
  */
-function user_remove(int $userId) : void {
-	$GLOBALS['oidc_fixture_database']->prepare('DELETE FROM user_auth WHERE id = ?')->execute([$userId]);
+function user_copy(string $template, string $username, int $from, int $realm, bool $overwrite, array $data) : int|false {
+	$database = $GLOBALS['oidc_fixture_database'];
+
+	if ($GLOBALS['oidc_fixture_mode'] === 'provision-copy-failed') {
+		$database->prepare("INSERT INTO user_auth (id, username, realm) VALUES (25, ?, ?)")->execute([$username, $realm]);
+		$database->exec("INSERT INTO user_auth_identity (provider_id, issuer, subject, user_id) VALUES (1, 'https://idp.example.test', 'other-subject', 25)");
+
+		return false;
+	}
+
+	$database->prepare("INSERT INTO user_auth (id, username, realm, enabled) VALUES (24, ?, ?, '')")->execute([$username, $realm]);
+	$database->exec('INSERT INTO user_auth_realm (realm_id, user_id) VALUES (7, 24)');
+
+	if ($GLOBALS['oidc_fixture_mode'] === 'provision-linked-race') {
+		$database->exec("INSERT INTO user_auth_identity (provider_id, issuer, subject, user_id) VALUES (1, 'https://idp.example.test', 'other-subject', 24)");
+	}
+
+	return 24;
 }
 
 /**
@@ -132,6 +147,14 @@ $database->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
 $database->exec("CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, realm INTEGER, enabled TEXT DEFAULT 'on', locked TEXT DEFAULT '')");
 $database->exec('CREATE TABLE user_auth_identity (provider_id INTEGER, issuer TEXT, subject TEXT, user_id INTEGER, created TEXT, PRIMARY KEY (provider_id, issuer, subject), UNIQUE (provider_id, issuer, user_id))');
 $database->exec('CREATE TABLE user_auth_identity_legacy (provider_id INTEGER, user_id INTEGER, PRIMARY KEY (provider_id, user_id))');
+$database->exec('CREATE TABLE login_providers (id INTEGER PRIMARY KEY, user_id INTEGER)');
+$database->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, auto_assignments TEXT)');
+$database->exec('CREATE TABLE user_auth_group_realm (group_id INTEGER, realm_id INTEGER)');
+
+// The rest of the tables user_remove() clears.
+foreach (['user_auth_realm', 'user_auth_cache', 'user_auth_perms', 'user_auth_row_cache', 'user_auth_group_members', 'settings_user', 'settings_tree', 'user_layouts', 'sessions'] as $table) {
+	$database->exec("CREATE TABLE $table (user_id INTEGER, realm_id INTEGER, group_id INTEGER)");
+}
 $database->exec("INSERT INTO user_auth (id, username, realm) VALUES (21, 'alice', 1001), (22, 'bob', 1001), (23, 'carol', 0), (99, 'template', 0)");
 $database_sessions["$database_hostname:$database_port:$database_default"] = $database;
 $GLOBALS['oidc_fixture_database']                                         = $database;
@@ -184,6 +207,10 @@ if ($GLOBALS['oidc_fixture_mode'] !== 'all') {
 		'provision'  => 'User account disabled',
 		// The new account is refused at once when its identity cannot be stored.
 		'provision-unlinkable' => 'could not be linked',
+		// A copy that fails changes no account, even one a concurrent sign-in made.
+		'provision-copy-failed' => 'could not be created',
+		// An account another identity linked first is never removed.
+		'provision-linked-race' => 'could not be linked',
 	];
 	$expected = $refusals[$GLOBALS['oidc_fixture_mode']] ?? throw new RuntimeException('Unknown mode.');
 	// Only the conflict mode starts with a link, which must be left alone.
@@ -205,6 +232,10 @@ if ($GLOBALS['oidc_fixture_mode'] !== 'all') {
 		$GLOBALS['oidc_fixture_username'] = 'dave';
 		$GLOBALS['oidc_fixture_claims']   = ['issuer' => 'https://idp.example.test', 'subject' => 'dave-subject', 'link' => OpenIdLoginProvider::LINK_NEW];
 		$links                            = 1;
+	} elseif (in_array($GLOBALS['oidc_fixture_mode'], ['provision-copy-failed', 'provision-linked-race'], true)) {
+		$GLOBALS['oidc_fixture_username'] = 'dave';
+		$GLOBALS['oidc_fixture_claims']   = ['issuer' => 'https://idp.example.test', 'subject' => 'dave-subject', 'link' => OpenIdLoginProvider::LINK_NEW];
+		$links                            = 1;
 	} elseif ($GLOBALS['oidc_fixture_mode'] === 'provision-unlinkable') {
 		$GLOBALS['oidc_fixture_username'] = 'dave';
 		$GLOBALS['oidc_fixture_claims']   = ['issuer' => 'https://idp.example.test/' . str_repeat('i', 240), 'subject' => 'dave-subject', 'link' => OpenIdLoginProvider::LINK_NEW];
@@ -215,10 +246,17 @@ if ($GLOBALS['oidc_fixture_mode'] !== 'all') {
 
 	register_shutdown_function(static function () use ($expected, $database, $links) : void {
 		$written = (int) $database->query('SELECT COUNT(*) FROM user_auth_identity')->fetchColumn();
-		// A new account that could not be linked is removed, not left unlinked.
-		$leftUnlinked = $GLOBALS['oidc_fixture_mode'] === 'provision-unlinkable' && (int) $database->query("SELECT COUNT(*) FROM user_auth WHERE username = 'dave'")->fetchColumn() !== 0;
+		// A new account that could not be linked is removed with its realms, not
+		// left unlinked; an account linked to anyone stays.
+		$daves     = (int) $database->query("SELECT COUNT(*) FROM user_auth WHERE username = 'dave'")->fetchColumn();
+		$realms    = (int) $database->query('SELECT COUNT(*) FROM user_auth_realm WHERE user_id = 24')->fetchColumn();
+		$accountOk = match ($GLOBALS['oidc_fixture_mode']) {
+			'provision-unlinkable'                           => $daves === 0 && $realms === 0,
+			'provision-copy-failed', 'provision-linked-race' => $daves === 1,
+			default                                          => true,
+		};
 
-		if (empty($GLOBALS['oidc_fixture_denied']) || !str_contains(implode("\n", $GLOBALS['oidc_fixture_log'] ?? []), $expected) || $written !== $links || $leftUnlinked) {
+		if (empty($GLOBALS['oidc_fixture_denied']) || !str_contains(implode("\n", $GLOBALS['oidc_fixture_log'] ?? []), $expected) || $written !== $links || !$accountOk) {
 			fwrite(STDERR, 'The sign-in was not refused with "' . $expected . '" before linking.' . "\n");
 
 			exit(1);
@@ -284,8 +322,6 @@ $database->exec("INSERT INTO user_auth_identity (provider_id, issuer, subject, u
 $checks['a link left by a removed account is replaced'] = $plain->linkIdentity(22, ['subject' => 'orphan-subject'] + $alice) === true;
 
 // Deleting the provider removes its links and leaves another provider's alone.
-$database->exec('CREATE TABLE login_providers (id INTEGER PRIMARY KEY)');
-$database->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, auto_assignments TEXT)');
 $database->exec("INSERT INTO user_auth_identity (provider_id, issuer, subject, user_id) VALUES (2, 'https://idp.example.test', 'other-provider', 30)");
 OpenIdLoginProvider::deleteById(1);
 $checks['deleting a provider removes only its links'] = $database->query('SELECT provider_id FROM user_auth_identity')->fetchAll(\PDO::FETCH_COLUMN) === [2];
@@ -293,10 +329,6 @@ $checks['deleting a provider removes only its links'] = $database->query('SELECT
 // Link Accounts Created Before Identity Linking covers the accounts recorded
 // when it was turned on. Removing an account forgets it, so a new account that
 // reuses the id is not covered; deleting the provider forgets all of them.
-foreach (['user_auth_realm', 'user_auth_cache', 'user_auth_perms', 'user_auth_row_cache', 'user_auth_group_members', 'settings_user', 'settings_tree', 'user_layouts', 'sessions'] as $table) {
-	$database->exec("CREATE TABLE $table (user_id INTEGER, realm_id INTEGER, group_id INTEGER)");
-}
-$database->exec('CREATE TABLE user_auth_group_realm (group_id INTEGER, realm_id INTEGER)');
 $database->exec('DELETE FROM user_auth_identity');
 $database->exec('INSERT INTO user_auth_identity_legacy VALUES (2, 22)');
 
@@ -333,6 +365,18 @@ $checks['re-saving the window records no new account'] = OpenIdLoginProvider::re
 $database->exec('INSERT INTO user_auth_identity_legacy VALUES (2, 30)');
 OpenIdLoginProvider::deleteById(1);
 $checks['deleting the provider forgets only its accounts'] = $recorded(1) === [] && $recorded(2) === [30];
+
+// removeUnlinkedAccount() keeps an account any identity is linked to, and
+// removes an unlinked one with the rows its template copy created.
+$database->exec("INSERT INTO user_auth (id, username, realm) VALUES (40, 'linked', 1001), (41, 'fresh', 1001)");
+$database->exec("INSERT INTO user_auth_identity (provider_id, issuer, subject, user_id) VALUES (3, 'https://idp.example.test', 'linked-subject', 40)");
+$database->exec('INSERT INTO user_auth_realm (realm_id, user_id) VALUES (7, 40), (7, 41)');
+$accounts = static fn () : array => array_map('intval', $database->query('SELECT id FROM user_auth WHERE id IN (40, 41) ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN));
+
+$checks['a linked account is never removed']           = OpenIdLoginProvider::removeUnlinkedAccount(40) === false && $accounts() === [40, 41];
+$checks['an unlinked new account is removed entirely'] = OpenIdLoginProvider::removeUnlinkedAccount(41) === true && $accounts() === [40]
+	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_realm WHERE user_id = 41')->fetchColumn() === 0
+	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_realm WHERE user_id = 40')->fetchColumn() === 1;
 
 foreach ($checks as $expectation => $held) {
 	if (!$held) {

@@ -80,7 +80,10 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	];
 
 	public static function collectParameters(): array {
-		return self::legacyLinkWindow(isrv('oidc_link_legacy'), self::storedParameters((int) gnrv('id'))) + [
+		// A provider saved for the first time has created no account, so the
+		// setting stays off until it exists. Any account already in its realm
+		// belongs to a deleted provider whose id the database handed out again.
+		return self::legacyLinkWindow(isrv('oidc_link_legacy') && (int) gnrv('id') > 0, self::storedParameters((int) gnrv('id'))) + [
 			// no-validation: OAuth2 client identifier issued by the IdP, free text
 			'client_id'       => form_input_validate(gnrv('client_id'), 'client_id', '', true, 3),
 			// The form never renders the stored secret: blank keeps it, '_clear' blanks it.
@@ -135,23 +138,18 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	 * even one that reuses a deleted id. Turning the setting off forgets them.
 	 * A window kept from before the save keeps its accounts.
 	 *
-	 * A provider saved for the first time records nothing: it has created no
-	 * account yet, and any account left in its realm belongs to a deleted
-	 * provider whose id the database handed out again.
-	 *
 	 * The window is stored before the accounts are recorded, so a sign-in in
 	 * between finds no recorded account and is refused rather than allowed.
 	 *
 	 * @param int   $id     The saved login_providers.id.
-	 * @param array $before The parameters stored before the save, or [] for a
-	 *                      new provider.
+	 * @param array $before The parameters stored before the save.
 	 * @param array $saved  The parameters just saved.
 	 *
 	 * @return bool False when the accounts could not be recorded.
 	 */
 	public static function recordLegacyAccounts(int $id, array $before, array $saved): bool {
 		$wasOn = ($before['link_legacy'] ?? '') === 'on';
-		$isOn  = ($saved['link_legacy'] ?? '')  === 'on' && $before !== [];
+		$isOn  = ($saved['link_legacy'] ?? '')  === 'on';
 
 		if ($isOn === $wasOn && (!$isOn || (int) ($saved['link_legacy_since'] ?? 0) === (int) ($before['link_legacy_since'] ?? 0))) {
 			return true;
@@ -754,6 +752,41 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 		}
 
 		return $linked;
+	}
+
+	/**
+	 * Remove an account this sign-in just created when it could not be linked.
+	 *
+	 * The account is removed only while no identity is linked to it. The check
+	 * and the removal of the user_auth row are one statement inside one
+	 * transaction, so an identity linked by a concurrent sign-in keeps its
+	 * account. user_remove() then clears the rows the template copy created.
+	 *
+	 * @param int $userId The user_auth.id that user_copy() returned.
+	 *
+	 * @return bool True when the account was removed.
+	 */
+	public static function removeUnlinkedAccount(int $userId): bool {
+		if ($userId <= 0 || !db_begin_transaction()) {
+			return false;
+		}
+
+		$deleted = db_execute_prepared('DELETE FROM user_auth
+			WHERE id = ?
+			AND NOT EXISTS (SELECT 1 FROM user_auth_identity WHERE user_id = ?)',
+			[$userId, $userId]) !== false && (int) db_affected_rows() === 1;
+
+		if (!$deleted) {
+			db_rollback_transaction();
+
+			return false;
+		}
+
+		// The user_auth row is gone, so user_remove() reads no username and
+		// only clears the account's other rows and tells plugins.
+		user_remove($userId);
+
+		return db_commit_transaction();
 	}
 
 	/**
