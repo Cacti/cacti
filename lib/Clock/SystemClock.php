@@ -25,7 +25,7 @@ use DateTimeZone;
  * Wall time can jump when the host's clock is set or synchronised. Measure
  * durations with MonotonicClock instead.
  */
-final class NativeClock implements ClockInterface {
+final class SystemClock implements ClockInterface {
 	private DateTimeZone $timezone;
 
 	/**

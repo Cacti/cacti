@@ -23,7 +23,7 @@ use Psr\Clock\ClockInterface as PsrClockInterface;
 /**
  * The process-wide clock, and a clock that reads it.
  *
- * Clock::get() returns the clock Cacti reads the time from: a NativeClock
+ * Clock::get() returns the clock Cacti reads the time from: a SystemClock
  * unless Clock::set() has replaced it. DatePoint and now() read it, so a
  * test that sets a MockClock controls every time they report.
  *
@@ -44,10 +44,10 @@ final class Clock implements ClockInterface {
 	}
 
 	/**
-	 * @return ClockInterface The global clock; a NativeClock until set() is called.
+	 * @return ClockInterface The global clock; a SystemClock until set() is called.
 	 */
 	public static function get() : ClockInterface {
-		return self::$globalClock ??= new NativeClock();
+		return self::$globalClock ??= new SystemClock();
 	}
 
 	/**
@@ -97,7 +97,7 @@ final class Clock implements ClockInterface {
 		if ($clock instanceof ClockInterface) {
 			$clock->sleep($seconds);
 		} else {
-			(new NativeClock())->sleep($seconds);
+			(new SystemClock())->sleep($seconds);
 		}
 	}
 

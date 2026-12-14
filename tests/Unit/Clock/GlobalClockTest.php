@@ -19,7 +19,7 @@ use Cacti\Clock\ClockAwareTrait;
 use Cacti\Clock\ClockInterface;
 use Cacti\Clock\DatePoint;
 use Cacti\Clock\MockClock;
-use Cacti\Clock\NativeClock;
+use Cacti\Clock\SystemClock;
 use Cacti\Tests\Helpers\Clock\ClockSensitiveTrait;
 use Psr\Clock\ClockInterface as PsrClockInterface;
 use function Cacti\Clock\now;
@@ -67,7 +67,7 @@ function clock_test_aware() : object {
 }
 
 describe('the global clock', function () {
-	it('is a NativeClock until it is replaced', function () {
+	it('is a SystemClock until it is replaced', function () {
 		$property = new ReflectionProperty(Clock::class, 'globalClock');
 		$saved    = $property->getValue();
 
@@ -76,7 +76,7 @@ describe('the global clock', function () {
 
 			$clock = Clock::get();
 
-			expect($clock)->toBeInstanceOf(NativeClock::class)
+			expect($clock)->toBeInstanceOf(SystemClock::class)
 				->and(Clock::get())->toBe($clock);
 		} finally {
 			$property->setValue(null, $saved);

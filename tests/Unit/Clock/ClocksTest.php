@@ -18,7 +18,7 @@ use Cacti\Clock\ClockInterface;
 use Cacti\Clock\DatePoint;
 use Cacti\Clock\MockClock;
 use Cacti\Clock\MonotonicClock;
-use Cacti\Clock\NativeClock;
+use Cacti\Clock\SystemClock;
 use Cacti\Clock\Time;
 use Cacti\Tests\Helpers\Clock\ClockSensitiveTrait;
 use Psr\Clock\ClockInterface as PsrClockInterface;
@@ -27,7 +27,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/Clock/ClockSensitiveTrait.php';
 
 uses(ClockSensitiveTrait::class);
 
-mutates(NativeClock::class, MonotonicClock::class, MockClock::class, Time::class);
+mutates(SystemClock::class, MonotonicClock::class, MockClock::class, Time::class);
 
 describe('Time', function () {
 	it('resolves zones from objects, names and the PHP default', function () {
@@ -79,9 +79,9 @@ describe('Time', function () {
 	});
 });
 
-describe('NativeClock', function () {
+describe('SystemClock', function () {
 	it('is a PSR-20 clock that reads the host time', function () {
-		$clock  = new NativeClock('UTC');
+		$clock  = new SystemClock('UTC');
 		$before = microtime(true);
 		$now    = $clock->now();
 		$after  = microtime(true);
@@ -98,33 +98,33 @@ describe('NativeClock', function () {
 		try {
 			date_default_timezone_set('Australia/Sydney');
 
-			expect((new NativeClock())->now()->getTimezone()->getName())->toBe('Australia/Sydney')
-				->and((new NativeClock('Europe/Berlin'))->now()->getTimezone()->getName())->toBe('Europe/Berlin')
-				->and((new NativeClock(new DateTimeZone('-03:00')))->now()->getTimezone()->getName())->toBe('-03:00');
+			expect((new SystemClock())->now()->getTimezone()->getName())->toBe('Australia/Sydney')
+				->and((new SystemClock('Europe/Berlin'))->now()->getTimezone()->getName())->toBe('Europe/Berlin')
+				->and((new SystemClock(new DateTimeZone('-03:00')))->now()->getTimezone()->getName())->toBe('-03:00');
 		} finally {
 			date_default_timezone_set($default);
 		}
 	});
 
 	it('changes zone in a copy and leaves the original alone', function () {
-		$clock = new NativeClock('UTC');
+		$clock = new SystemClock('UTC');
 		$paris = $clock->withTimeZone('Europe/Paris');
 		$tokyo = $clock->withTimeZone(new DateTimeZone('Asia/Tokyo'));
 
 		expect($paris)->not->toBe($clock)
-			->and($paris)->toBeInstanceOf(NativeClock::class)
+			->and($paris)->toBeInstanceOf(SystemClock::class)
 			->and($paris->now()->getTimezone()->getName())->toBe('Europe/Paris')
 			->and($tokyo->now()->getTimezone()->getName())->toBe('Asia/Tokyo')
 			->and($clock->now()->getTimezone()->getName())->toBe('UTC');
 	});
 
 	it('refuses an unknown zone', function () {
-		expect(fn () => new NativeClock('Nowhere/Land'))->toThrow(InvalidArgumentException::class)
-			->and(fn () => (new NativeClock('UTC'))->withTimeZone('Nowhere/Land'))->toThrow(InvalidArgumentException::class);
+		expect(fn () => new SystemClock('Nowhere/Land'))->toThrow(InvalidArgumentException::class)
+			->and(fn () => (new SystemClock('UTC'))->withTimeZone('Nowhere/Land'))->toThrow(InvalidArgumentException::class);
 	});
 
 	it('sleeps for the requested duration', function () {
-		$clock = new NativeClock('UTC');
+		$clock = new SystemClock('UTC');
 		$start = hrtime(true);
 
 		$clock->sleep(0.02);
@@ -134,7 +134,7 @@ describe('NativeClock', function () {
 	});
 
 	it('returns at once for a duration that is not positive', function () {
-		$clock = new NativeClock('UTC');
+		$clock = new SystemClock('UTC');
 		$start = hrtime(true);
 
 		$clock->sleep(0);

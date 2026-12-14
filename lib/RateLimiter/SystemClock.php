@@ -22,6 +22,9 @@ use Cacti\Clock\ClockInterface;
 /**
  * The limiters' view of a Cacti clock, in seconds as a float.
  *
+ * Not to be confused with Cacti\Clock\SystemClock, the host's wall clock: this
+ * class adapts any Cacti\Clock\ClockInterface to the limiters' Clock.
+ *
  * By default it reads the global clock at each call, so Clock::set() and a
  * test that mocks the time reach every limiter built with the default clock.
  */

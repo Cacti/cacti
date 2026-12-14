@@ -25,7 +25,7 @@ use DateTimeZone;
  * It reads the wall clock once, when it is created, and from then on advances
  * only with the host's monotonic timer, so setting the system time does not
  * move it. Two readings from the same instance never go backwards. Over hours
- * it can drift from the wall clock, so use NativeClock to show the time.
+ * it can drift from the wall clock, so use SystemClock to show the time.
  */
 final class MonotonicClock implements ClockInterface {
 	/** The wall-clock time, in microseconds, at which the monotonic timer read zero. */
@@ -50,7 +50,7 @@ final class MonotonicClock implements ClockInterface {
 
 	#[\Override]
 	public function sleep(float|int $seconds) : void {
-		(new NativeClock())->sleep($seconds);
+		(new SystemClock())->sleep($seconds);
 	}
 
 	#[\Override]
