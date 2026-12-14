@@ -17940,6 +17940,16 @@ msgstr "Tidpunkten då datainsamlaren senast synkroniserades fullständigt med C
 msgid "No Data Collectors Found"
 msgstr "Inga datainsamlare hittades"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Inga datainsamlare hittades"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "RRD-kontroll"

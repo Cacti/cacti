@@ -582,6 +582,12 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 		/* the destination's Logout Everywhere mark still applies to its own sessions */
 		db_execute_prepared('DELETE FROM settings_user WHERE user_id = ? AND name != ?', array($user_exist['id'], 'logout_everywhere'));
 		db_execute_prepared('DELETE FROM settings_tree WHERE user_id = ?', array($user_exist['id']));
+
+		/* an overwritten user ends up in the template's groups only; a user
+		   copied onto itself keeps them, as they are read after this point */
+		if ($user_exist['id'] != $template_id) {
+			db_execute_prepared('DELETE FROM user_auth_group_members WHERE user_id = ?', array($user_exist['id']));
+		}
 	}
 
 	$user_auth_perms = db_fetch_assoc_prepared('SELECT *
@@ -4838,7 +4844,7 @@ function secpass_check_pass($password) {
 		return __('Your password must contain at least 1 numerical character!');
 	}
 
-	if (read_config_option('secpass_reqmixcase') == 'on' && strtolower($password) == $password) {
+	if (read_config_option('secpass_reqmixcase') == 'on' && (strtolower($password) == $password || strtoupper($password) == $password)) {
 		return __('Your password must contain a mix of lower case and upper case characters!');
 	}
 

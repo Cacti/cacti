@@ -18055,6 +18055,16 @@ msgstr "Das letzte Mal, als dieser Datensammler vollständig mit der Hauptseite 
 msgid "No Data Collectors Found"
 msgstr "Keine Datensammler gefunden"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Keine Datensammler gefunden"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Laufprüfung"
