@@ -158,7 +158,7 @@ $fields_poller_edit = array(
 		'description' => __('The user password to use to connect to the remote database.'),
 		'value' => '|arg1:dbpass|',
 		'size' => '40',
-		'default' => $database_password,
+		'default' => '',
 		'secret' => true,
 		'max_length' => '64'
 	),
@@ -337,6 +337,20 @@ function form_save() {
 				raise_message('dupe_dbhost', __('You have already used this database hostname \'%s\'.  Please enter a non-duplicate database hostname.', $save['dbhost']), MESSAGE_LEVEL_ERROR);
 				$error = true;
 			}
+		}
+
+		/* A blank password keeps the saved one.  As in the connection test, it
+		   is kept for the saved target only, so that it is never sent to a
+		   different one.  Without a saved password there is nothing to keep,
+		   and a blank field means a connection without one. */
+		$blank = isset($save['dbhost']) && (string) get_nfilter_request_var('dbpass') === '' && !isset_request_var('dbpass_clear');
+
+		if ((int) $save['id'] < 0) {
+			raise_message('poller_id', __('The Data Collector id is not valid.'), MESSAGE_LEVEL_ERROR);
+			$error = true;
+		} elseif ($blank && poller_stored_dbpass($save['id']) !== '' && poller_saved_test_dbpass($save['id'], $save) === null) {
+			raise_message('poller_dbpass', __('Enter the database password to save a changed connection.'), MESSAGE_LEVEL_ERROR);
+			$error = true;
 		}
 
 		if (isset($save['dbhost']) && $save['dbhost'] == 'localhost' && $save['id'] > 1) {
@@ -816,21 +830,19 @@ function poller_edit() {
  */
 /**
  * The remote database password the edit form does not render: the saved one
- * for an existing data collector, or the main database password that a new
- * data collector's form uses as its default.
+ * for an existing data collector.  A new data collector has none, so its
+ * password is never taken from anywhere but the form.
  *
  * @param int $id The data collector id, 0 for a new one
  *
  * @return string
  */
 function poller_stored_dbpass($id) {
-	global $database_password;
-
 	if ($id > 0) {
 		return (string) db_fetch_cell_prepared('SELECT dbpass FROM poller WHERE id = ?', array($id));
 	}
 
-	return (string) $database_password;
+	return '';
 }
 
 /**
