@@ -4696,13 +4696,13 @@ function secpass_login_process($username) {
 	}
 
 	if (db_column_exists('user_auth', 'lastfail')) {
-		$user = db_fetch_row_prepared("SELECT id, username, lastfail, failed_attempts, `locked`, enabled, password
+		$user = db_fetch_row_prepared("SELECT id, username, lastfail, failed_attempts, `locked`, enabled, password, password_change
 			FROM user_auth
 			WHERE username = ?
 			AND realm = 0",
 			array($username));
 	} else {
-		$user = db_fetch_row_prepared("SELECT id, username, password, enabled
+		$user = db_fetch_row_prepared("SELECT id, username, password, enabled, password_change
 			FROM user_auth
 			WHERE username = ?
 			AND realm = 0",
@@ -4790,7 +4790,17 @@ function secpass_login_process($username) {
 				AND enabled = 'on'",
 				array($username));
 
-			/* the login completes and the forced change sends the user to the change password form */
+			/* an account that may not change its password can not meet the new rules, so it may not sign in */
+			if (($user['password_change'] ?? '') != 'on') {
+				$error     = true;
+				$error_msg = __('Access Denied!  Your password does not meet the password requirements and you are not allowed to change it.  Contact your Cacti administrator.');
+
+				cacti_log(sprintf('LOGIN FAILED: User %s password does not meet the forced password rules and the account may not change it', $username), false, 'AUTH');
+
+				return array();
+			}
+
+			/* the login completes and the forced change, kept in user_auth, sends the user to the change password form */
 			raise_message('forced_password', __('Your Cacti administrator has forced complex passwords for logins and your current Cacti password does not match the new requirements.  Therefore, you must change your password now.'), MESSAGE_LEVEL_WARN);
 		}
 	}
@@ -5020,6 +5030,34 @@ function auth_session_revoked($user_id) {
 		array($user_id, 'logout_everywhere'));
 
 	return intval($revoked) > intval($_SESSION['sess_auth_time'] ?? 0);
+}
+
+/**
+ * Checks whether a local account still has to change its password before it
+ * may use Cacti. The answer comes from user_auth, not from the session, so it
+ * holds for a session restored from a remember-me cookie as well as for the
+ * session the sign in form started. Used as part of Cacti's lib functionality.
+ *
+ * @param int $user_id The id of the current user.
+ *
+ * @return bool True if the user must change the password first, otherwise false.
+ */
+function auth_password_change_pending($user_id) {
+	if ((int) $user_id <= 0 || (int) $user_id === (int) get_guest_account()) {
+		return false;
+	}
+
+	/* the same rule the sign in form applies: only a local account that may
+	 * change its password is sent to the change password form */
+	$pending = db_fetch_cell_prepared("SELECT COUNT(*)
+		FROM user_auth
+		WHERE id = ?
+		AND realm = 0
+		AND must_change_password = 'on'
+		AND password_change = 'on'",
+		array($user_id));
+
+	return intval($pending) > 0;
 }
 
 /**
