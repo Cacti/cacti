@@ -85,6 +85,25 @@ if (cacti_sizeof($parms)) {
 		'help'
 	];
 
+	// getopt() skips an option that it does not know, and stops at the first word
+	// without dashes. A filter would be lost, and more graphs removed.
+	foreach ($parms as $parameter) {
+		$known = preg_match('/^-[VvHh]+$/D', $parameter) === 1;
+
+		foreach ($longopts as $option) {
+			$name  = '--' . rtrim($option, ':');
+			$known = $known || (str_ends_with($option, ':') ? str_starts_with($parameter, $name . '=') && $parameter !== $name . '=' : $parameter === $name);
+		}
+
+		if (!$known) {
+			print "ERROR: Invalid Argument: ($parameter)" . PHP_EOL . PHP_EOL;
+
+			display_help();
+
+			exit(1);
+		}
+	}
+
 	$options = getopt($shortopts, $longopts);
 
 	foreach ($options as $arg => $value) {
@@ -268,6 +287,11 @@ if ($listGraphTemplates) {
 
 	if (cacti_sizeof($host_ids) && $all === false) {
 		$sql_where .= ' AND gl.host_id IN (' . implode(',', $host_ids) . ')';
+		$all_option = false;
+	}
+
+	if (cacti_sizeof($graph_ids) && $all === false) {
+		$sql_where .= ' AND gl.id IN (' . implode(',', $graph_ids) . ')';
 		$all_option = false;
 	}
 
