@@ -457,6 +457,69 @@ function api_device_enable_devices($device_ids) {
 }
 
 /**
+ * Tells which SNMPv3 pass phrases are too short for net-snmp, which needs at least 8
+ * characters for both.  An empty pass phrase is not checked here, and neither is a
+ * pass phrase whose protocol is [None].
+ *
+ * @param string $auth_passphrase The SNMPv3 authentication pass phrase.
+ * @param string $auth_protocol   The SNMPv3 authentication protocol.
+ * @param string $priv_passphrase The SNMPv3 privacy pass phrase.
+ * @param string $priv_protocol   The SNMPv3 privacy protocol.
+ *
+ * @return array The form fields whose pass phrase is 1 to 7 characters long.
+ */
+function api_device_snmpv3_short_passphrases($auth_passphrase, $auth_protocol, $priv_passphrase, $priv_protocol) {
+	$short = array();
+
+	$auth_passphrase = preg_replace('/[\x00-\x1f\x7f]/', '', (string) $auth_passphrase);
+	$priv_passphrase = preg_replace('/[\x00-\x1f\x7f]/', '', (string) $priv_passphrase);
+
+	if ($auth_passphrase != '' && strlen($auth_passphrase) < 8 && $auth_protocol != '[None]') {
+		$short[] = 'snmp_password';
+	}
+
+	if ($priv_passphrase != '' && strlen($priv_passphrase) < 8 && $priv_protocol != '[None]') {
+		$short[] = 'snmp_priv_passphrase';
+	}
+
+	return $short;
+}
+
+/**
+ * Applies the SNMPv3 pass phrase length checks of the Device form to a Change Device
+ * Settings submission.  The checks only apply when the submission changes a pass phrase
+ * and does not move the Devices away from SNMP version 3.
+ *
+ * @param array $post An array representing the $_POST variable.
+ *
+ * @return bool True when the submission may be applied, false when a message was raised.
+ */
+function api_device_change_snmpv3_valid($post) {
+	if (isset($post['t_snmp_version']) && get_nfilter_request_var('snmp_version') != 3) {
+		return true;
+	}
+
+	$value = static function ($field) use ($post) {
+		return isset($post["t_$field"]) ? get_nfilter_request_var($field) : '';
+	};
+
+	$short = api_device_snmpv3_short_passphrases(
+		$value('snmp_password'), $value('snmp_auth_protocol'),
+		$value('snmp_priv_passphrase'), $value('snmp_priv_protocol')
+	);
+
+	if (in_array('snmp_password', $short, true)) {
+		raise_message(32);
+	}
+
+	if (in_array('snmp_priv_passphrase', $short, true)) {
+		raise_message('snmp_priv_length', __('SNMPv3 Privacy Passphrases must be 8 characters or greater.'), MESSAGE_LEVEL_ERROR);
+	}
+
+	return !cacti_sizeof($short);
+}
+
+/**
  * Given an array of device ids and the post variable, update a series of Device settings. Used as
  * part of Cacti's lib functionality.
  *
@@ -466,6 +529,10 @@ function api_device_enable_devices($device_ids) {
  * @return void No value is returned.
  */
 function api_device_change_options($device_ids, $post) {
+	if (!api_device_change_snmpv3_valid($post)) {
+		return;
+	}
+
 	global $config, $fields_host_edit;
 
 	$previous_poller = -1;
