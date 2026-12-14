@@ -112,6 +112,27 @@ test('the item form keeps the saved tree and branch', function (array $item, arr
 	'an item of a graph'  => array(array('item_type' => 1, 'tree_id' => 1, 'branch_id' => 7), array(), array()),
 ));
 
+test('the branch list of another tree is sent with the item form', function (int $tree_id, array $options) {
+	$dom = new DOMDocument();
+	$dom->loadHTML(report_item_probe(array('mode' => 'reload', 'tree_id' => $tree_id))['result']);
+
+	$select = $dom->getElementsByTagName('select')->item(0);
+	$found  = array();
+
+	foreach ($select->getElementsByTagName('option') as $option) {
+		$found[$option->getAttribute('value')] = $option->textContent;
+	}
+
+	/* a browser sends a field only when it has a name */
+	expect($select->getAttribute('name'))->toBe('branch_id')
+		->and($select->getAttribute('id'))->toBe('branch_id')
+		->and($found)->toBe($options);
+})->with(array(
+	'one tree'              => array(4, array(0 => 'All', 5 => 'Branch')),
+	'a tree without branch' => array(3, array(0 => 'All')),
+	'no tree'               => array(0, array(0 => 'All', 5 => 'Branch', 10 => 'Other Branch')),
+));
+
 test('the item form names only objects the user may view', function () {
 	expect(report_item_probe(array('mode' => 'prefill', 'item' => array('host_id' => 65, 'graph_template_id' => 9, 'local_graph_id' => 1)))['result'])
 		->toBe(array('Restricted', 'Restricted', 'Restricted'))

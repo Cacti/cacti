@@ -22,6 +22,8 @@
  *   choices - the Device, Graph Template and Graph fields of the item form,
  *             for the "theme"
  *   keep    - the tree and branch lists of the item form for the saved "item"
+ *   reload  - the branch list that replaces the one in the item form when the
+ *             user picks the tree "tree_id"
  *
  *   php ReportItemPermissionsProbe.php '{"mode":"...", ...}'
  */
@@ -91,6 +93,12 @@ function get_allowed_graph_templates() {
 
 function get_allowed_graphs() {
 	return array(array('local_graph_id' => 7, 'title_cache' => 'valma01 - Polling Time'));
+}
+
+function get_allowed_branches($sql_where = '') {
+	$branches = array('gt.id=4' => array(array('id' => 5, 'name' => 'Branch')), '' => array(array('id' => 5, 'name' => 'Branch'), array('id' => 10, 'name' => 'Other Branch')));
+
+	return $branches[$sql_where] ?? array();
 }
 
 function get_selected_theme() {
@@ -264,6 +272,13 @@ switch ($scenario['mode']) {
 			array('report_item' => $scenario['item'], 'trees' => array(4 => 'r3p_tree'), 'branches' => array(5 => 'Branch')));
 
 		$result = array($vars['trees'], $vars['branches']);
+
+		break;
+	case 'reload':
+		\cacti_fixture_source_function($root . '/lib/functions.php', 'array_rekey', __NAMESPACE__);
+		\cacti_fixture_source_function($root . '/lib/html_reports.php', 'reports_get_branch_select', __NAMESPACE__);
+
+		$result = reports_get_branch_select($scenario['tree_id']);
 
 		break;
 	case 'prefill':

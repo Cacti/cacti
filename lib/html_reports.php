@@ -2867,7 +2867,7 @@ function reports_get_branch_select($tree_id) {
 		'id', 'name'
 	);
 
-	$output = '<select id="branch_id">';
+	$output = '<select id="branch_id" name="branch_id">';
 
 	$output .= '<option value="0">' . __('All') . '</option>';
 
