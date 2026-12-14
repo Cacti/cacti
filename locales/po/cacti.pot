@@ -6383,6 +6383,15 @@ msgstr ""
 msgid "Data Collectors"
 msgstr ""
 
+#: pollers.php
+#, php-format
+msgid "Data Collector [edit: %s]"
+msgstr ""
+
+#: pollers.php
+msgid "Data Collector [new]"
+msgstr ""
+
 #: include/global_arrays.php
 msgid "Aggregate"
 msgstr ""
@@ -17685,12 +17694,12 @@ msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr ""
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr ""
 
