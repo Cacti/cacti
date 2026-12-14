@@ -2956,6 +2956,10 @@ msgid "Input Whitelisting is in effect.  Changes in this Data Input Method requi
 msgstr ""
 
 #: data_input.php
+msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
+msgstr ""
+
+#: data_input.php
 #, php-format
 msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr ""

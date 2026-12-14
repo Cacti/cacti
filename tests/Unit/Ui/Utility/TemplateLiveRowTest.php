@@ -171,6 +171,7 @@ test('a child row is only moved or removed through its own parent', function (st
 	}
 
 	yield 'data source profile rra remove' => array('data_source_profiles.php', 'profile_item_remove', array('id' => 1, 'profile_id' => 1), array('gone' => array('data_source_profiles_rra:1')), array(array('id' => 2), array('id' => 77)));
+	yield 'data input field remove'        => array('data_input.php', 'field_remove', array('id' => 1, 'data_input_id' => 1), array('gone' => array('data_input_fields:1')), array(array('id' => 2), array('id' => 77)));
 	yield 'data query graph template remove' => array('data_queries.php', 'data_query_item_remove', array('id' => 1, 'snmp_query_id' => 1),
 		array('gone' => array('snmp_query_graph:1', 'snmp_query_graph_sv:1', 'snmp_query_graph_rrd_sv:1')), array(array('id' => 2), array('id' => 77)));
 	yield 'color template item down'   => array('color_templates_items.php', 'aggregate_color_item_movedown', array('color_template_id' => 1, 'color_template_item_id' => 1), array('moved' => array(1, 3)),
@@ -223,6 +224,7 @@ $child_items = array(
 	'vdef item'               => array('vdef.php', 'vdef_form_save', array('save_component_item' => '1', 'id' => '1', 'vdef_id' => '1', 'type' => '1', 'value' => '1'), 'vdef_items', 'id'),
 	'data source profile rra' => array('data_source_profiles.php', 'form_save', array('save_component_rra' => '1', 'id' => '1', 'profile_id' => '1', 'steps' => '1', 'rows' => '10', 'timespan' => '60'), 'data_source_profiles_rra', 'id'),
 	'automation snmp item'    => array('automation_snmp.php', 'form_automation_snmp_save', $snmp_item, 'automation_snmp_items', 'item_id'),
+	'data input field'        => array('data_input.php', 'form_save', array('save_component_field' => '1', 'id' => '1', 'data_input_id' => '1', 'input_output' => 'out', 'data_name' => 'probe', 'sequence' => '1'), 'data_input_fields', 'id'),
 );
 
 test('a child item is saved only for the parent it belongs to', function (string $page, string $handler, array $request, string $table, string $key) {
