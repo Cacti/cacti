@@ -4,8 +4,18 @@ set -euo pipefail
 project="cacti-queue-e2e-${GITHUB_RUN_ID:-local}-$$"
 compose=(docker compose --project-name "$project" --file tests/e2e/queue/compose.yml)
 
+# compose.yml bind-mounts a file onto include/config.php. When the checkout has
+# none, Docker leaves a root-owned placeholder there that later suites would
+# take for a real configuration.
+config_existed=0
+[[ -e include/config.php ]] && config_existed=1
+
 cleanup() {
 	"${compose[@]}" down --volumes --remove-orphans
+
+	if [[ "$config_existed" == 0 ]]; then
+		rm -rf include/config.php
+	fi
 }
 
 trap cleanup EXIT
