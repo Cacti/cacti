@@ -25,10 +25,10 @@ function cacti_log_safe_value(string $value) : string {
 }
 
 function stat(string $path) : array|false {
-	$stat = \stat($path);
+	$stat = @\stat($path);
 
 	// Another device number makes the archive a different file system
-	if ($stat !== false && is_dir($path) && in_array($GLOBALS['case'], ['copied', 'stuck'], true)) {
+	if ($stat !== false && is_dir($path) && in_array($GLOBALS['case'], ['copied', 'stuck', 'full', 'unsynced', 'refused'], true)) {
 		$stat['dev']++;
 	}
 
@@ -44,6 +44,14 @@ function rrdclean_create_path(string $path) : bool {
 	return is_dir($path);
 }
 
+function copy(string $from, string $to) : bool {
+	return \copy($from, $to) && $GLOBALS['case'] !== 'full';
+}
+
+function fsync(mixed $handle) : bool {
+	return $GLOBALS['case'] !== 'unsynced';
+}
+
 function fopen(string $path, string $mode) : mixed {
 	if ($GLOBALS['case'] === 'name' && !file_exists($path) && basename($path) === 'item.rrd') {
 		file_put_contents($path, 'other');
@@ -57,7 +65,7 @@ function rename(string $from, string $to) : bool {
 		\unlink($from);
 	}
 
-	return @\rename($from, $to);
+	return $GLOBALS['case'] !== 'refused' && @\rename($from, $to);
 }
 
 function unlink(string $path) : bool {
@@ -80,9 +88,28 @@ function read_config_option(string $name, bool $force = false) : string {
 	return $name === 'storage_location' ? $GLOBALS['storage'] : $GLOBALS['archive'];
 }
 
-// The queue is empty
 function db_fetch_cell(string $sql) : string {
-	return '0';
+	return $GLOBALS['queued'];
+}
+
+function db_fetch_assoc(string $sql) : array {
+	return [['id' => 1, 'name' => 'item.rrd', 'local_data_id' => 0, 'action' => '1']];
+}
+
+function cacti_sizeof(array $rows) : int {
+	return count($rows);
+}
+
+function set_config_option(string $name, mixed $value) : void {
+}
+
+// The Data Sources cannot be read, so the worker stops
+function remove_files(array $rows) : bool {
+	if (++$GLOBALS['batches'] > 1) {
+		throw new \RuntimeException('The purge loop did not end');
+	}
+
+	return false;
 }
 
 function maint_debug(string $message) : void {
@@ -96,7 +123,7 @@ foreach (['rrdclean_archive_path', 'rrdclean_path_within_rra', 'rrdclean_path_ha
 \cacti_fixture_source_function($root . '/poller_maintenance.php', 'rrdfile_purge', __NAMESPACE__);
 $result = [];
 
-foreach (['taken', 'copied', 'stuck', 'name', 'link', 'folder'] as $case) {
+foreach (['taken', 'copied', 'stuck', 'name', 'link', 'folder', 'gone', 'full', 'unsynced', 'refused'] as $case) {
 	$directory         = realpath(sys_get_temp_dir()) . '/cacti-archive-' . bin2hex(random_bytes(8));
 	$GLOBALS['case']   = $case;
 	$name              = $case === 'folder' ? 'sub/item.rrd' : 'item.rrd';
@@ -109,8 +136,12 @@ foreach (['taken', 'copied', 'stuck', 'name', 'link', 'folder'] as $case) {
 	if ($case === 'link') {
 		symlink($directory . '/absent', $archive . '/item.rrd');
 	}
-	// A link that is there from the start is refused earlier, so this case starts one step later
-	$moved = $case === 'link' ? rrdclean_archive_file($GLOBALS['source'], $archive . '/' . $name, $archive) :
+	if ($case === 'gone') {
+		\unlink($GLOBALS['source']);
+	}
+
+	// These are refused earlier when they are there from the start, so start one step later
+	$moved = in_array($case, ['link', 'gone'], true) ? rrdclean_archive_file($GLOBALS['source'], $archive . '/' . $name, $archive) :
 		rrdclean_apply_local_action($GLOBALS['source'], $directory . '/rra', $archive, 3);
 	clearstatcache();
 	$result[$case] = ['moved' => $moved, 'source' => is_file($GLOBALS['source']), 'archive' => []];
@@ -143,6 +174,8 @@ mkdir($GLOBALS['archive'], 0700);
 file_put_contents($copy, 'sample');
 \touch($copy, 1700000000);
 
+$GLOBALS['queued'] = '0';
+
 foreach (['recent' => [86000, ''], 'proxy' => [90000, '1'], 'old' => [90000, '']] as $case => [$GLOBALS['later'], $GLOBALS['storage']]) {
 	rrdfile_purge(false);
 	clearstatcache();
@@ -153,4 +186,9 @@ if (is_file($copy)) {
 	\unlink($copy);
 }
 rmdir($GLOBALS['archive']);
+
+$GLOBALS['queued']  = '1';
+$GLOBALS['batches'] = $GLOBALS['purged'] = $GLOBALS['archived'] = $GLOBALS['poller_start'] = 0;
+rrdfile_purge(false);
+$result['batches'] = $GLOBALS['batches'];
 print json_encode($result, JSON_THROW_ON_ERROR) . "\n";

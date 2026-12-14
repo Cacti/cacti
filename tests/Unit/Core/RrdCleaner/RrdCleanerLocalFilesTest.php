@@ -101,6 +101,11 @@ test('local cleanup rechecks the queued source and the archive destination', fun
 			->and(is_link("$root/link.rrd"))->toBeTrue();
 	}
 
+	// Neither a name with a parent part nor a root that is gone gives a file
+	expect(rrdclean_apply_local_action("$root/nested/../nested/item.rrd", $root, $archive, 1))->toBeFalse()
+		->and(rrdclean_apply_local_action($this->tmp . '/gone/item.rrd', $this->tmp . '/gone', $archive, 1))->toBeFalse()
+		->and(rrdclean_names_in_use([], $root))->toBe([]);
+
 	// Nothing is created behind a link in the archive
 	mkdir("$root/linked/deep", 0700, true);
 	file_put_contents("$root/linked/deep/item.rrd", 'sample');

@@ -12,7 +12,10 @@ if (PHP_SAPI !== 'cli') {
  * and can fail at one step.
  */
 $root = dirname(__DIR__, 3);
-require $root . '/tests/Helpers/FixtureCoverage.php';
+
+if (($argv[1] ?? '') !== 'interrupted') {
+	require $root . '/tests/Helpers/FixtureCoverage.php';
+}
 require $root . '/tests/Helpers/SourceSlice.php';
 require $root . '/include/global_constants.php';
 
@@ -157,8 +160,10 @@ $GLOBALS['sources'] = [];
 if (($argv[1] ?? '') === 'interrupted') {
 	$GLOBALS['fail']        = '';
 	$GLOBALS['interrupted'] = true;
-	rrdclean_publish_inventory((static function () : Generator {
+	rrdclean_publish_inventory((static function () use ($root) : Generator {
 		yield ['first.rrd', 1, 1700000000];
+		// Loaded here, the coverage report is written after the lock is released
+		require $root . '/tests/Helpers/FixtureCoverage.php';
 		exit(0);
 	})(), '/rra');
 }
@@ -267,6 +272,15 @@ try {
 	sort($found);
 	sort($expected);
 	$result['changing'] = ['listed' => $found === $expected, 'logs' => $GLOBALS['logs']];
+
+	// More files than one INSERT holds
+	$GLOBALS['published'] = [];
+	rrdclean_publish_inventory((static function () : Generator {
+		for ($number = 0; $number < 401; $number++) {
+			yield ["file$number.rrd", 1, 1700000000];
+		}
+	})(), '/rra');
+	$result['batches'] = count($GLOBALS['published']);
 
 	$GLOBALS['rra_path']         = '/rra/';
 	$GLOBALS['settings']         = ['storage_location' => '1'];

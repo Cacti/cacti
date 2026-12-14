@@ -482,11 +482,13 @@ function rrdclean_apply_local_action($source, $root, $archive, $action) {
 	}
 
 	/* the configured archive directory is created and resolved once as well */
-	if (!rrdclean_create_path($archive)) {
+	$resolved = rrdclean_create_path($archive) ? realpath($archive) : false;
+
+	if ($resolved === false) {
 		return false;
 	}
 
-	$archive = rtrim(str_replace(DIRECTORY_SEPARATOR, '/', (string) realpath($archive)), '/');
+	$archive = rtrim(str_replace(DIRECTORY_SEPARATOR, '/', $resolved), '/');
 	$target  = $archive . '/' . $relative;
 
 	if (rrdclean_path_has_link($target, $archive) || is_dir($target) || !rrdclean_create_path(dirname($target))) {

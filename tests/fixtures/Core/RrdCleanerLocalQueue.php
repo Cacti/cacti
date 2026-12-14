@@ -175,6 +175,12 @@ try {
 	rmdir($other);
 	$GLOBALS['archive'] = '';
 
+	// The archive cannot be created below a file
+	$GLOBALS['archive'] = $rra . '/kept.rrd/archive';
+	run_queue([['kept.rrd', '3', 0]]);
+	$result['no-archive'] = ['kept' => is_file($rra . '/kept.rrd'), 'archived' => $GLOBALS['archived'], 'logs' => count($GLOBALS['reasons'])];
+	$GLOBALS['archive']   = '';
+
 	$GLOBALS['query_fails'] = true;
 	run_queue([['kept.rrd', '1', 0], ['used.rrd', '1', 0]]);
 	$result['unreadable'] = ['kept' => is_file($rra . '/kept.rrd'), 'finished' => $GLOBALS['finished'], 'dequeued' => $GLOBALS['dequeued'],
