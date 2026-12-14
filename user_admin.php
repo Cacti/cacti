@@ -1803,8 +1803,8 @@ function settings_edit(string $header_label) : void {
 
 /**
  * Prepare the Authentication Realm of the user form.  A browser submits the first realm when none is
- * selected, so a realm that is no longer offered is listed as well, and the realm chosen before a
- * refused save is selected again.
+ * selected, so a realm the list leaves out is added: a provider that signs in by redirect, or one
+ * that is disabled, under its own name.  The realm chosen before a refused save is selected again.
  *
  * @param array<string, array<string, mixed>> $fields The form fields
  * @param array<string, mixed>                $user   The stored user, or an empty array for a new one
@@ -1812,8 +1812,10 @@ function settings_edit(string $header_label) : void {
  * @return array<string, array<string, mixed>> The form fields
  */
 function user_edit_realm_fields(array $fields, array $user) : array {
-	if (isset($user['realm'])) {
-		$fields['realm']['array'][$user['realm']] ??= __('Unavailable');
+	if (isset($user['realm']) && !isset($fields['realm']['array'][$user['realm']])) {
+		$name = $user['realm'] > 1000 ? db_fetch_cell_prepared('SELECT name FROM login_providers WHERE id = ?', [$user['realm'] - 1000]) : '';
+
+		$fields['realm']['array'][$user['realm']] = is_string($name) && $name !== '' ? $name : __('Unavailable');
 	}
 
 	// form_dropdown() passes over a kept value of 0, which is Local

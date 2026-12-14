@@ -27,6 +27,12 @@ if (!function_exists(__NAMESPACE__ . '\__')) {
 	}
 }
 
+if (!function_exists(__NAMESPACE__ . '\db_fetch_cell_prepared')) {
+	function db_fetch_cell_prepared($sql, $params = []) {
+		return $params === [9] ? 'Company sign-in' : '';
+	}
+}
+
 beforeAll(function () : void {
 	// Start request coverage before the source slices load so their lines are credited to the real files.
 	require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
@@ -54,6 +60,10 @@ test('a realm that is no longer offered stays in the list', function () : void {
 
 	expect($fields['realm']['array'])->toBe([0 => 'Local', 3 => 'LDAP', 1007 => 'Unavailable'])
 		->and($fields['realm']['value'])->toBe('|arg1:realm|');
+});
+
+test('a provider the list leaves out is shown by its name', function () : void {
+	expect(user_edit_realm_fields($this->fields, ['realm' => '1009'])['realm']['array'][1009])->toBe('Company sign-in');
 });
 
 test('the realm chosen before a refused save is kept, Local included', function ($realm) : void {
