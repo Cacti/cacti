@@ -601,6 +601,13 @@ function api_device_change_options($device_ids, $post) {
 
 					// Update the local device and replicate
 					if ($old_poller !=  get_nfilter_request_var($field_name) && get_nfilter_request_var($field_name) > 1) {
+						/* a purge queued while the device left this collector must not run now that it is back */
+						db_execute_prepared('DELETE FROM poller_command
+							WHERE poller_id = ?
+							AND action = ?
+							AND command = ?',
+							array(get_nfilter_request_var($field_name), POLLER_COMMAND_PURGE, $device_id));
+
 						api_device_replicate_out($device_id, get_nfilter_request_var($field_name));
 					}
 				}
@@ -1305,6 +1312,15 @@ function api_device_save($id, $device_template_id, $description, $hostname, $snm
 		if ($device_id) {
 			if ($save['disabled'] == 'on') {
 				api_device_disable_devices(array($device_id));
+			}
+
+			/* a purge queued while the device left this collector must not run now that it is back */
+			if ($poller_id > 1) {
+				db_execute_prepared('DELETE FROM poller_command
+					WHERE poller_id = ?
+					AND action = ?
+					AND command = ?',
+					array($poller_id, POLLER_COMMAND_PURGE, $device_id));
 			}
 
 			if ($previous_poller > 1 && $poller_id != $previous_poller) {

@@ -205,6 +205,10 @@ if (str_starts_with($scenario, 'device-')) {
 	if ($scenario === 'device-migrate-down') {
 		$db->exec("UPDATE host SET poller_id = '2'");
 	}
+	// A device moved off a down collector and assigned back before it reconnects cancels the queued purge
+	if ($scenario === 'device-return') {
+		$db->exec("INSERT INTO poller_command VALUES (2, '2026-01-01 00:00:00', 3, '7'), (3, '2026-01-01 00:00:00', 3, '7'), (2, '2026-01-01 00:00:00', 1, '7:1')");
+	}
 	// The Remote Data Collector runs a queued purge against itself, its own status row is only a stale copy
 	if ($scenario === 'device-purge-self') {
 		$remote->exec('CREATE TABLE host_graph (host_id INTEGER)');
@@ -222,8 +226,8 @@ if (str_starts_with($scenario, 'device-')) {
 		$db->exec("UPDATE host SET poller_id = '2'");
 		$remote->exec("INSERT INTO host (id, poller_id, notes) VALUES (7, '2', '')");
 	}
-	$poller = in_array($scenario, ['device-migrate', 'device-stream', 'device-remote-plugin'], true) ? 2 : 1;
-	$disabled = in_array($scenario, ['device-migrate', 'device-unchanged', 'device-stream', 'device-remote-plugin'], true) ? '' : 'on';
+	$poller = in_array($scenario, ['device-migrate', 'device-stream', 'device-remote-plugin', 'device-return'], true) ? 2 : 1;
+	$disabled = in_array($scenario, ['device-migrate', 'device-unchanged', 'device-stream', 'device-remote-plugin', 'device-return'], true) ? '' : 'on';
 	$notes = $scenario === 'device-remote-plugin' ? 'Remote notes' : '';
 	$result = api_device_save(7, 0, 'Device', 'router.example', '', 2, '', '', 161, 500, $disabled, 1, 3, 23, $scenario === 'device-invalid' ? 'invalid-timeout' : 500, 1, $notes, '', '', '', '', '', 5, 1, $poller);
 	$state = db_fetch_row_prepared('SELECT disabled, status FROM host WHERE id = 7');
@@ -239,6 +243,8 @@ if (str_starts_with($scenario, 'device-')) {
 		check($result === 7 && !$replicated && db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = 7') === '1', 'A save moved a Stream Device to another Data Collector');
 	} elseif ($scenario === 'device-migrate-down') {
 		check($result === 7 && db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_command WHERE poller_id = 2 AND action = 3 AND command = ?', ['7']) === 1, 'A device moved off a down Remote Data Collector left it polling the device');
+	} elseif ($scenario === 'device-return') {
+		check($result === 7 && db_fetch_assoc_prepared('SELECT poller_id, action, command FROM poller_command ORDER BY poller_id, action') === [['poller_id' => 2, 'action' => 1, 'command' => '7:1'], ['poller_id' => 3, 'action' => 3, 'command' => '7']], 'A device assigned back to its collector kept the purge queued for it');
 	} elseif ($scenario === 'device-remote-plugin') {
 		check($result === 7 && db_fetch_cell_prepared('SELECT notes FROM host WHERE id = 7', [], '', true, $remote) === 'Remote notes', 'A plugin host column stopped the edit reaching the Remote Data Collector');
 	} elseif ($scenario === 'device-unchanged') {
