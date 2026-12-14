@@ -680,11 +680,11 @@ function poller_edit() {
 			WHERE id = ?',
 			array(get_request_var('id')));
 
-		$header_label = __esc('Site [edit: %s]', $poller['name']);
+		$header_label = __esc('Data Collector [edit: %s]', $poller['name']);
 	} else {
 		$poller = array();
 
-		$header_label = __('Site [new]');
+		$header_label = __('Data Collector [new]');
 	}
 
 	form_start('pollers.php', 'poller');
@@ -1029,7 +1029,7 @@ function pollers() {
 
 			function applyFilter() {
 				strURL  = 'pollers.php?header=false';
-				strURL += '&filter='+$('#filter').val();
+				strURL += '&filter='+encodeURIComponent($('#filter').val());
 				strURL += '&refresh='+$('#refresh').val();
 				strURL += '&rows='+$('#rows').val();
 				loadPageNoHeader(strURL);
@@ -1083,7 +1083,7 @@ function pollers() {
 		$sql_order
 		$sql_limit");
 
-	$nav = html_nav_bar('pollers.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 5, __('Pollers'), 'page', 'main');
+	$nav = html_nav_bar('pollers.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 5, __('Pollers'), 'page', 'main');
 
 	form_start('pollers.php', 'chk');
 

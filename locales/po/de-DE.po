@@ -228,8 +228,14 @@ msgstr "Aggregatname:"
 msgid "New Aggregate"
 msgstr "Neues Aggregat"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "Klicken Sie auf 'Weiter', um die ausgewählten Diagramme zum Bericht unten hinzuzufügen."
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "Klicken Sie auf 'Weiter', um die ausgewählten Diagramme zum Bericht unten hinzuzufügen."
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2570,7 +2576,7 @@ msgstr[1] "Farbvorlagen synchronisieren"
 msgid "Color Template Items [new]"
 msgstr "Farbvorlagen-Elemente[neu]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "Farbvorlagenelemente [bearbeiten: %s]"
@@ -2637,14 +2643,10 @@ msgid "Remove Color Item"
 msgstr "Farbelement entfernen"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "Farbvorlagen-Elemente[Berichtselement bearbeiten: %s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "Farbvorlagenelemente[neues Berichtselement: %s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "Farbvorlagen-Elemente[neu]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2984,6 +2986,22 @@ msgstr ""
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "Der Suchbegriff \"%s\" ist nicht gültig. Fehler ist %s"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "Geben Sie dieser Dateneingabe-Methode einen aussagekräftigen Namen."
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3170,6 +3188,10 @@ msgstr "Die Methode, mit der Informationen für diese Dateneingabemethode gesamm
 #: data_input.php
 msgid "No Data Input Methods Found"
 msgstr "Keine Dateneingabemethoden gefunden"
+
+#: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
 
 #: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
@@ -3360,6 +3382,10 @@ msgid "No Data Queries Found"
 msgstr "Keine Datenabfragen gefunden"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Wenn Sie den Herzschlag auf dieser Seite ändern, ändert sich der Herzschlag für Ihre vorhandenen Datenquellen nicht.  Verwenden Sie die \"Tune\" -Funktion von RRDtool, um diese Änderung an Ihren vorhandenen RRDfiles-Herzschlägen vorzunehmen, oder führen Sie das CLI-Dienstprogramm update_heartbeat.php aus, um dies zu korrigieren.<br>"
 
@@ -3416,6 +3442,12 @@ msgstr "(Einige Elemente können nur gelesen werden)"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [Bearbeiten: %s %s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[Neu]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3895,6 +3927,11 @@ msgstr "Keine Aggregate"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Profil anpassen"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -5738,6 +5775,12 @@ msgstr "Grafik nicht gefunden.  Entweder wurde sie gelöscht oder Ihre Datenbank
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "SNMPv3 Auth Passphrasen müssen mindestens 8 Zeichen lang sein."
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "SNMPv3 Auth Passphrasen müssen mindestens 8 Zeichen lang sein."
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "Einige Grafiken wurden nicht aktualisiert. Das Gerät kann nicht für Datenabfrage-basierte Grafiken gewechselt werden."
@@ -6431,6 +6474,18 @@ msgstr "Datensammlung"
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
 msgstr "Datenkollektoren"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "Farben (Bearbeiten: %s)"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
+msgstr "Feldrechner"
 
 #: include/global_arrays.php
 msgid "Aggregate"
@@ -10076,7 +10131,9 @@ msgid "Exclusion Regex"
 msgstr "Ausschluss Regex"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "Alle Zeichenketten, die diesem regulären Ausdruck entsprechen, werden aus der Benutzeranzeige ausgeschlossen. <strong>Wenn Sie beispielsweise alle Protokollzeilen ausschließen möchten, die die Wörter 'Admin' oder 'Login' enthalten, geben Sie '(Admin || Login)' ein</strong>"
 
 #: include/global_settings.php
@@ -10927,7 +10984,9 @@ msgid "Search Filter"
 msgstr "Suche-Filter"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "Suchfilter, mit dem der Benutzer im LDAP-Verzeichnis gefunden werden kann, z. B. für Windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*)))'</i> oder für OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt)))'</i>.  &lt;Benutzername&gt' wird durch den Benutzernamen ersetzt, der bei der Anmeldeaufforderung angegeben wurde. "
 
 #: include/global_settings.php user_domains.php
@@ -14558,6 +14617,28 @@ msgstr "Abhängigkeit gefunden:"
 msgid "Unmet Dependency:"
 msgstr "Ungelöste Abhängigkeit gefunden:"
 
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "Keine Datei ausgewählt"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "ist leer"
+
 #: lib/installer.php
 msgid "Path was not writable"
 msgstr "Pfad war nicht beschreibbar"
@@ -16951,8 +17032,10 @@ msgid "Sort for Ordering"
 msgstr "Für die Bestellung sortieren"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "Keine Seiten gefunden"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "Externe Links"
 
 #: links.php
 msgid "Console Menu"
@@ -17011,7 +17094,9 @@ msgid "Web URL Location"
 msgstr "Web-URL-Standort"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "Die gültige URL, die für diesen externen Link verwendet werden soll.  Muss den Typ enthalten, z.B. http://www.cacti.net.  Beachten Sie, dass viele Websites es nicht zulassen, dass sie in einen Iframe von einer fremden Website eingebettet werden, und daher funktioniert der externe Link möglicherweise nicht."
 
 #: links.php
@@ -17346,6 +17431,32 @@ msgstr "Ersetzen Sie Datenquellen- und Diagrammvorlagen-Vorschlagswertdatensätz
 #: package_import.php
 msgid "Package Import"
 msgstr "Daten importieren"
+
+#: package_import.php
+#, fuzzy
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Package file could not be read"
+msgstr "Die Dokumentenseite '%s' wird lokal nicht erreicht."
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "Von dort aus können Sie weitere Informationen erhalten."
+
+#: package_import.php
+#, fuzzy, php-format
+#| msgid "The package \"%s\" download or validation failed"
+msgid "The Package \"%s\" validation failed"
+msgstr "Der Download oder die Validierung des Pakets \"%s\" ist fehlgeschlagen"
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr ""
 
 #: plugins.php
 msgid "Uninstall"
@@ -17847,12 +17958,12 @@ msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] "Statistiken für den Datensammler löschen"
 msgstr[1] "Statistiken für die Datensammler löschen"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "Website (bearbeiten: %s)"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "Seite[neu]"
 
@@ -18134,7 +18245,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr "Nachdem Sie das Diagramm-Berechtigungsmodell geändert haben, sollten Sie Ihre Berechtigung Benutzer und Benutzergruppen Effektives Diagramm überprüfen, um sicherzustellen, dass Sie immer noch eine angemessene Kontrolle über Ihre Diagramme haben.  HINWEIS: Wenn Sie alle Diagramme im Berechtigungsmodell für Geräte- oder Diagrammvorlagendiagramme einschränken möchten, sollte die Standarddiagrammrichtlinie auf \"Verweigern\" festgelegt werden."
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "Poller-Intervall muss kleiner als Cron-Intervall sein"
 
 #: settings.php
@@ -18417,10 +18530,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "Wählen Sie den Vorlagentyp aus, den Sie aus Cacti exportieren möchten."
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "Gerätevorlage für den Export"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "Wählen Sie die Vorlage für den Export nach XML."
 
@@ -18456,6 +18565,18 @@ msgstr "Speichern als lokale Datei"
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "Verfügbare Vorlagen[%s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "SCHWERWIEGENDER FEHLER: Datei '%s' existiert nicht."
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "Exportieren"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18524,6 +18645,12 @@ msgstr "FEHLER"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "Der Zugriff auf den temporären Ordner ist fehlgeschlagen, die Importfunktionalität ist deaktiviert"
+
+#: templates_import.php
+#, fuzzy
+#| msgid "The Template XML file \"%s\" validation failed"
+msgid "The Template XML file could not be read"
+msgstr "Die Validierung der XML-Vorlagendatei \"%s\" ist fehlgeschlagen"
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20448,6 +20575,38 @@ msgstr "Gesamttyp"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Die Dateneingabemethode, mit der Daten für Datenquellen gesammelt werden, die dieser Datenabfrage zugeordnet sind."
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "Benutzername ist bereits in Verwendung."
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "Farbvorlagen-Elemente[Berichtselement bearbeiten: %s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "Farbvorlagenelemente[neues Berichtselement: %s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "Keine Seiten gefunden"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "Gerätevorlage für den Export"
 
 #~ msgid "Color Name:"
 #~ msgstr "Farb Name:"

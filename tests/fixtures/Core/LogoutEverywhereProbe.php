@@ -38,6 +38,18 @@ function session_id() {
 	return 'current-session-id';
 }
 
+function microtime($as_float = false) {
+	return 1700000000.5;
+}
+
+function reset_user_perms($user_id) {
+	$GLOBALS['queries'][] = array('reset_user_perms', array($user_id));
+}
+
+function db_fetch_cell_prepared($sql, $params = array()) {
+	return 'new-perms-key';
+}
+
 function get_guest_account() {
 	return $GLOBALS['guest_account'];
 }
@@ -52,7 +64,7 @@ function logout_everywhere($user_id, $guest_account = 0) {
 
 	api_auth_logout_everywhere();
 
-	return $GLOBALS['queries'];
+	return array('queries' => $GLOBALS['queries'], 'session' => $_SESSION);
 }
 
 print json_encode(logout_everywhere(...json_decode($argv[1], true)), JSON_THROW_ON_ERROR);

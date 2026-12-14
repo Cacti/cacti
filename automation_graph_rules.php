@@ -612,11 +612,6 @@ function automation_graph_rules_edit() {
 	get_filter_request_var('show_rule');
 	/* ==================================================== */
 
-	/* clean up rule name */
-	if (isset_request_var('name')) {
-		set_request_var('name', sanitize_search_string(get_request_var('name')));
-	}
-
 	/* handle show_rule mode */
 	if (isset_request_var('show_rule')) {
 		if (get_request_var('show_rule') == '0') {
@@ -920,7 +915,7 @@ function automation_graph_rules() {
 		function applyFilter() {
 			strURL = 'automation_graph_rules.php' +
 				'?status='        + $('#status').val()+
-				'&filter='        + $('#filter').val()+
+				'&filter='        + encodeURIComponent($('#filter').val())+
 				'&rows='          + $('#rows').val()+
 				'&snmp_query_id=' + $('#snmp_query_id').val()+
 				'&header=false';
@@ -1001,7 +996,7 @@ function automation_graph_rules() {
 		$sql_order
 		$sql_limit");
 
-	$nav = html_nav_bar('automation_graph_rules.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 7, __('Graph Rules'), 'page', 'main');
+	$nav = html_nav_bar('automation_graph_rules.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 7, __('Graph Rules'), 'page', 'main');
 
 	form_start('automation_graph_rules.php', 'chk');
 

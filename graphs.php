@@ -46,7 +46,16 @@ $graph_actions = array(
 	1  => __('Delete'),
 );
 
-if ((get_nfilter_request_var('template_id') != '' && get_nfilter_request_var('template_id') != '-1' && get_nfilter_request_var('template_id') != '0') || get_nfilter_request_var('drp_action') == 2) {
+/* the template filter restored from the session counts as well as a requested one */
+if (isset_request_var('template_id')) {
+	$template_filter = get_nfilter_request_var('template_id');
+} elseif (!isset_request_var('clear')) {
+	$template_filter = $_SESSION['sess_graph_template_id'] ?? '';
+} else {
+	$template_filter = '';
+}
+
+if (($template_filter != '' && $template_filter != '-1' && $template_filter != '0') || get_nfilter_request_var('drp_action') == 2) {
 	$graph_actions += array(
 		2  => __('Change Graph Template'),
 	);
@@ -326,7 +335,7 @@ function form_save() {
 		$save2['auto_padding']         = form_input_validate((isset_request_var('auto_padding') ? get_nfilter_request_var('auto_padding') : ''), 'auto_padding', '', true, 3);
 		$save2['base_value']           = form_input_validate(get_nfilter_request_var('base_value'), 'base_value', '^[0-9]+$', false, 3);
 		$save2['unit_value']           = form_input_validate(get_nfilter_request_var('unit_value'), 'unit_value', '', true, 3);
-		$save2['unit_exponent_value']  = form_input_validate(get_nfilter_request_var('unit_exponent_value'), 'unit_exponent_value', '^-?[0-9]+$', true, 3);
+		$save2['unit_exponent_value']  = form_input_validate(get_nfilter_request_var('unit_exponent_value'), 'unit_exponent_value', '^-?[0-9]{1,2}$', true, 3);
 		$save2['alt_y_grid']           = form_input_validate((isset_request_var('alt_y_grid') ? get_nfilter_request_var('alt_y_grid') : ''), 'alt_y_grid', '', true, 3);
 		$save2['right_axis']           = form_input_validate((isset_request_var('right_axis') ? get_nfilter_request_var('right_axis') : ''), 'right_axis', '^-?([0-9]+(\.[0-9]*)?|\.[0-9]+):-?([0-9]+(\.[0-9]*)?|\.[0-9]+)$', true, 3);
 		$save2['right_axis_label']     = form_input_validate((isset_request_var('right_axis_label') ? get_nfilter_request_var('right_axis_label') : ''), 'right_axis_label', '', true, 3);
@@ -981,6 +990,10 @@ function form_actions() {
 					$ag_data['total_type']            = $template_data['total_type'];
 					$ag_data['total_prefix']          = $template_data['total_prefix'];
 					$ag_data['order_type']            = $template_data['order_type'];
+				}
+
+				if (is_error_message()) {
+					cacti_redirect('graphs.php');
 				}
 
 				$original_local_graph_id = $local_graph_id;
@@ -2248,6 +2261,7 @@ function validate_graph_request_vars() {
 		),
 		'rfilter' => array(
 			'filter' => FILTER_VALIDATE_IS_REGEX,
+			'rlike' => true,
 			'pageset' => true,
 			'default' => '',
 		),
@@ -2323,7 +2337,7 @@ function graph_management() {
 			'&rows=' + $('#rows').val() +
 			'&source=' + $('#source').val() +
 			'&orphans=' + $('#orphans').is(':checked') +
-			'&rfilter=' + base64_encode($('#rfilter').val()) +
+			'&rfilter=' + encodeURIComponent(base64_encode($('#rfilter').val())) +
 			'&template_id=' + $('#template_id').val() +
 			'&header=false';
 		loadPageNoHeader(strURL);

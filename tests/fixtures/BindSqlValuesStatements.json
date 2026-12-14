@@ -3270,7 +3270,7 @@
 			]
 		},
 		"function": "db_execute_prepared",
-		"sql": "UPDATE graph_tree SET enabled='off', last_modified=NOW(), modified_by = ? WHERE id IN (?,?,?)",
+		"sql": "UPDATE graph_tree SET enabled='', last_modified=NOW(), modified_by = ? WHERE id IN (?,?,?)",
 		"params": [
 			7,
 			101,

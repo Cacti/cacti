@@ -92,6 +92,16 @@ if (!isset($data_template_id)) {
 	exit(1);
 }
 
+if ($host_id != 0 && !db_fetch_cell_prepared('SELECT id FROM host WHERE id = ?', array($host_id))) {
+	print "ERROR: Unknown Host Id ($host_id)\n";
+	exit(1);
+}
+
+if (!db_fetch_cell_prepared('SELECT id FROM data_template WHERE id = ?', array($data_template_id))) {
+	print "ERROR: Unknown Data Template Id ($data_template_id)\n";
+	exit(1);
+}
+
 //Following code was copied from data_sources.php->function form_save->save_component_data_source_new
 
 $save["id"] = "0";

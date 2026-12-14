@@ -695,13 +695,94 @@ for (const name of ['classic', ...maintainedThemes, 'midwinter light', 'midwinte
     });
 }
 
-for (const theme of ['deepness', 'emerald']) {
+// Emerald leaves room for the absolutely positioned sort arrow, so right-aligned titles do not run into it.
+for (const [theme, padding] of [['deepness', '8px'], ['emerald', '14px']]) {
     test(`${theme} sortable table headers pad their label once`, async ({ page }) => {
         await stylesheet(page, `${theme}/main.css`);
         await page.locator('body').evaluate(body => body.insertAdjacentHTML('beforeend',
             '<table class="cactiTable"><thead><tr class="tableHeader"><th class="sortable left">' +
             '<div class="sortinfo"><div class="textSubHeaderDark">User ID<i class="fa fa-sort"></i></div></div></th></tr></thead></table>'));
-        expect(await style(page, '.sortinfo', 'paddingRight')).toBe('8px');
+        expect(await style(page, '.sortinfo', 'paddingRight')).toBe(padding);
         expect(await style(page, '.sortinfo .textSubHeaderDark', 'paddingRight')).toBe('0px');
     });
 }
+
+// Loads a theme stylesheet ahead of main.css, the order lib/html.php uses.
+async function themeSheetBeforeMain(page, file) {
+    await page.evaluate(async (href) => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = href;
+        const loaded = new Promise((resolve, reject) => {
+            link.addEventListener('load', resolve, { once: true });
+            link.addEventListener('error', reject, { once: true });
+        });
+        Array.from(document.querySelectorAll('link')).find(main => main.href.endsWith('/main.css')).before(link);
+        await loaded;
+    }, '/include/themes/' + file);
+}
+
+test('midwinter light buttons, inputs, links, pager and selected tree node stay readable', async ({ page }) => {
+    await accessibilityFixture(page, 'midwinter', 'Devices', 'light');
+    await themeSheetBeforeMain(page, 'midwinter/default/style.css');
+    await page.locator('main').evaluate(main => main.insertAdjacentHTML('beforeend',
+        '<input id="go" type="button" class="ui-button ui-corner-all ui-widget" value="Go">' +
+        '<input id="filter" type="text" class="ui-state-default ui-corner-all" value="router">' +
+        '<a id="edit" class="linkEditMain" href="#edit">router-01</a>' +
+        '<div class="tabs"><nav><ul><li><a id="tab" href="#general">General</a></li></ul></nav></div>' +
+        '<div class="ui-dialog ui-widget ui-widget-content"><div class="ui-dialog-titlebar ui-widget-header">' +
+        '<span id="dialog-title" class="ui-dialog-title">Action failed</span></div></div>' +
+        '<ul class="pagination"><li><a id="page" class="active" href="#page1">1</a></li></ul>' +
+        '<div class="cactiTreeNavigationArea" style="display:block"><div class="jstree jstree-default"><ul class="jstree-wholerow-ul jstree-container-ul">' +
+        '<li class="jstree-node"><div class="jstree-wholerow jstree-wholerow-clicked"></div>' +
+        '<a id="clicked" class="jstree-anchor jstree-clicked deviceUp" href="#n1">Local Linux Machine</a></li>' +
+        '<li class="jstree-node"><a id="up" class="jstree-anchor deviceUp" href="#n2">r2L_dev1</a></li></ul></div></div>'));
+    for (const selector of ['#go', '#filter', '#edit', '#tab', '#dialog-title', '#page', '#clicked', '#up']) {
+        expect(await page.locator(selector).evaluate(textContrast), selector).toBeGreaterThanOrEqual(4.5);
+    }
+});
+
+for (const theme of ['classic', 'paper-plane']) {
+    test(`${theme} date picker days keep their own background over .ui-state-default`, async ({ page }) => {
+        await accessibilityFixture(page, theme, 'Graph Filters');
+        await themeSheetBeforeMain(page, `${theme}/jquery.timepicker.css`);
+        await page.locator('main').evaluate(main => main.insertAdjacentHTML('beforeend',
+            '<div class="ui-datepicker ui-widget ui-widget-content"><table class="ui-datepicker-calendar"><tbody><tr>' +
+            '<td><a id="day" class="ui-state-default" href="#d11">11</a></td>' +
+            '<td class="ui-datepicker-current-day"><a id="active" class="ui-state-default ui-state-active" href="#d12">12</a></td>' +
+            '<td class="ui-datepicker-today"><a id="today" class="ui-state-default ui-state-highlight" href="#d13">13</a></td>' +
+            '</tr></tbody></table></div>'));
+        for (const selector of ['#day', '#active', '#today']) {
+            expect(await page.locator(selector).evaluate(textContrast), selector).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+}
+
+for (const theme of ['classic', 'modern', 'paw']) {
+    test(`${theme} up device tree nodes stay readable`, async ({ page }) => {
+        await accessibilityFixture(page, theme, 'Tree');
+        await themeSheetBeforeMain(page, `${theme}/default/style.css`);
+        await page.locator('main').evaluate(main => main.insertAdjacentHTML('beforeend',
+            '<div class="cactiTreeNavigationArea"><div class="jstree jstree-default"><ul class="jstree-wholerow-ul jstree-container-ul">' +
+            '<li class="jstree-node"><a id="up" class="jstree-anchor deviceUp" href="#n1">r2L_dev1</a></li>' +
+            '<li class="jstree-node"><div class="jstree-wholerow jstree-wholerow-clicked"></div>' +
+            '<a id="clicked" class="jstree-anchor jstree-clicked deviceUp" href="#n2">Local Linux Machine</a></li></ul></div></div>'));
+        expect(await page.locator('#up').evaluate(textContrast)).toBeGreaterThanOrEqual(4.5);
+        if (theme === 'paw') {
+            // the selected node's text sits on the blue whole-row highlight
+            await expect(page.locator('#clicked')).toHaveCSS('color', 'rgb(255, 255, 255)');
+        }
+    });
+}
+
+test('linklight graph template item groups keep dark rows under light text', async ({ page }) => {
+    await accessibilityFixture(page, 'linklight', 'Graph Template Items');
+    await page.locator('tbody').evaluate(body => {
+        body.innerHTML = '<tr class="tableRowGraph bold graphItem"><td><a id="item1" class="linkEditMain" href="#i1">Item # 1</a></td>' +
+            '<td id="source1">Inbound</td></tr><tr class="tableRowGraph bold graphItemAlternate">' +
+            '<td><a id="item2" class="linkEditMain" href="#i2">Item # 2</a></td><td id="source2">Outbound</td></tr>';
+    });
+    for (const selector of ['#item1', '#source1', '#item2', '#source2']) {
+        expect(await page.locator(selector).evaluate(textContrast), selector).toBeGreaterThanOrEqual(4.5);
+    }
+});

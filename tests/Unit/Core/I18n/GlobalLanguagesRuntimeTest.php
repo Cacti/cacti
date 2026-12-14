@@ -128,6 +128,6 @@ test('translated JS strings in 1.2.x pages are emitted via json_encode', functio
 	['data_templates.php', "json_encode(__('Custom Data Warning Message'))"],
 	['host.php', "json_encode(__('Delete Item from Device'))"],
 	['plugins.php', 'json_encode(html_escape($uninstall_msg))'],
-	['settings.php', "json_encode(__esc('Poller Interval must be less than Cron Interval'))"],
+	['settings.php', "json_encode(__esc('The Cron Interval must not be less than the Poller Interval.'))"],
 	['settings.php', "json_encode(__esc('Send a Test Email'))"],
 ]);

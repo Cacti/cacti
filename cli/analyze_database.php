@@ -71,9 +71,9 @@ print "NOTE: Analyzing All Cacti Database Tables\n";
 if (!$local && $config['poller_id'] > 1) {
 	db_switch_remote_to_main();
 
-	print "NOTE: Repairing Tables for Main Database" . PHP_EOL;
+	print "NOTE: Analyzing Tables for Main Database" . PHP_EOL;
 } else {
-	print "NOTE: Repairing Tables for Local Database" . PHP_EOL;
+	print "NOTE: Analyzing Tables for Local Database" . PHP_EOL;
 }
 
 $tables = db_fetch_assoc('SHOW TABLES FROM `' . $database_default . '`');

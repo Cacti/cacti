@@ -117,7 +117,7 @@ if (strtolower($host_id) == 'all') {
 	print 'ERROR: You must specify either a host_id or \'all\' to proceed.' . PHP_EOL;
 
 	display_help();
-	exit;
+	exit(1);
 }
 
 /* determine data queries to rerun */
@@ -130,7 +130,7 @@ if (strtolower($query_id) == 'all') {
 	print 'ERROR: You must specify either a query_id or \'all\' to proceed.' . PHP_EOL;
 
 	display_help();
-	exit;
+	exit(1);
 }
 
 /* allow for additional filtering on host description */
@@ -156,7 +156,7 @@ debug("There are '" . cacti_sizeof($data_queries) . "' data queries to run");
 if (!$force) {
 	if (!register_process_start('reindex', 'master', 0, 86400)) {
 		print "FATAL: Detected an already running process.  Use --force to override" . PHP_EOL;
-		exit(0);
+		exit(1);
 	}
 }
 
@@ -205,8 +205,11 @@ if (cacti_sizeof($data_queries)) {
 	}
 
 	set_config_option('reindex_last_run_time', time());
-	unregister_process('reindex', 'master');
+}
 
+/* only release the registration this run made */
+if (!$force) {
+	unregister_process('reindex', 'master');
 }
 
 /**
@@ -232,6 +235,7 @@ function display_help () {
 	print '--qid=query_id           - Only index on a specific data query id; defaults to \'all\'' . PHP_EOL;
 	print '--host-descr=description - The host description to filter by (SQL filters acknowledged)' . PHP_EOL;
 	print '--force                  - Force Graph and Data Source Suggested Name Re-mapping for all items' . PHP_EOL;
+	print '                           and run even if another reindex is already running' . PHP_EOL;
 	print '--debug                  - Display verbose output during execution' . PHP_EOL;
 }
 

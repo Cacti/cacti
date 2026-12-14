@@ -134,9 +134,24 @@ function process_user_input(&$timespan, $timeshift) {
 		if (isset_request_var('date1')) {
 			/* the dates have changed, therefore, I am now custom */
 			if (($_SESSION['sess_current_date1'] != get_nfilter_request_var('date1') || $_SESSION['sess_current_date2'] != get_nfilter_request_var('date2') || isset_request_var('custom'))) {
-				$timespan['current_value_date1']   = sanitize_search_string(get_nfilter_request_var('date1'));
+				$date1 = sanitize_search_string(get_nfilter_request_var('date1'));
+				$date2 = sanitize_search_string(get_nfilter_request_var('date2'));
+
+				/* a date that can not be read keeps the range shown before */
+				if (strtotime($date1) === false || strtotime($date2) === false) {
+					raise_message('custom_dates', __('The custom date range is not valid.  The previous range is still shown.'), MESSAGE_LEVEL_ERROR);
+
+					$timespan['current_value_date1'] = $_SESSION['sess_current_date1'];
+					$timespan['current_value_date2'] = $_SESSION['sess_current_date2'];
+					$timespan['begin_now']           = $_SESSION['sess_current_timespan_begin_now'];
+					$timespan['end_now']             = $_SESSION['sess_current_timespan_end_now'];
+
+					return;
+				}
+
+				$timespan['current_value_date1']   = $date1;
 				$timespan['begin_now']             = strtotime($timespan['current_value_date1']);
-				$timespan['current_value_date2']   = sanitize_search_string(get_nfilter_request_var('date2'));
+				$timespan['current_value_date2']   = $date2;
 				$timespan['end_now']               = strtotime($timespan['current_value_date2']);
 
 				$_SESSION['sess_current_timespan'] = GT_CUSTOM;

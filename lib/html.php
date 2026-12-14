@@ -581,6 +581,15 @@ function graph_drilldown_icons($local_graph_id, $type = 'graph_buttons', $tree_i
 function html_nav_bar($base_url, $max_pages, $current_page, $rows_per_page, $total_rows, $colspan=30, $object = '', $page_var = 'page', $return_to = '', $page_count = true) {
 	if ($object == '') $object = __('Rows');
 
+	/* a page past the last one, from a stale link or a narrower filter, is drawn as the
+	 * last page and the browser is told to load that page's rows */
+	$restore = '';
+
+	if ($page_count && $rows_per_page > 0 && $total_rows > 0 && $current_page > ceil($total_rows / $rows_per_page)) {
+		$current_page = (int) ceil($total_rows / $rows_per_page);
+		$restore      = "<a class='navBarNavigationRestore' hidden data-url='" . html_escape(trim($base_url) . (strpos($base_url, '?') === false ? '?' : '&') . $page_var . '=' . $current_page) . "' data-return='" . html_escape($return_to) . "' href='#'></a>";
+	}
+
 	if ($total_rows > $rows_per_page && $page_count) {
 		if (substr_count($base_url, '?') == 0) {
 			$base_url = trim($base_url) . '?';
@@ -598,7 +607,7 @@ function html_nav_bar($base_url, $max_pages, $current_page, $rows_per_page, $tot
 				" . (($current_page > 1) ? "<a data-url='" . html_escape($base_url . $page_var . "=" . $prev_page) . "' data-return='" . html_escape($return_to) . "' href='#'><i class='fa fa-angle-double-left previous'></i>" . __('Previous'). '</a>':'') . "
 			</div>
 			<div class='navBarNavigationCenter'>
-				" . __('%d to %d of %s [ %s ]', (($rows_per_page*($current_page-1))+1), (($total_rows < $rows_per_page) || ($total_rows < ($rows_per_page*$current_page)) ? $total_rows : $rows_per_page*$current_page), $total_rows, $url_page_select) . "
+				" . __('%d to %d of %s [ %s ]', (($rows_per_page*($current_page-1))+1), (($total_rows < $rows_per_page) || ($total_rows < ($rows_per_page*$current_page)) ? $total_rows : $rows_per_page*$current_page), $total_rows, $url_page_select) . $restore . "
 			</div>
 			<div class='navBarNavigationNext'>
 				" . (($current_page*$rows_per_page) < $total_rows ? "<a data-url='" . html_escape($base_url . $page_var . "=" . $next_page) . "' data-return='" . html_escape($return_to) . "' href='#'>" . __('Next'). "<i class='fa fa-angle-double-right next'></i></a>":'') . "
@@ -608,7 +617,7 @@ function html_nav_bar($base_url, $max_pages, $current_page, $rows_per_page, $tot
 		if ($page_count || ($total_rows < $rows_per_page && $current_page == 1)) {
 			$nav = "<div class='navBarNavigation'>
 				<div class='navBarNavigationNone'>
-					" . __('All %d %s', $total_rows, $object) . "
+					" . __('All %d %s', $total_rows, $object) . $restore . "
 				</div>
 			</div>";
 		} else {
@@ -3396,7 +3405,8 @@ function card_donut($segments, $center_label = '', $sub_label = '', $legend = fa
 	foreach ((array) $segments as $seg) {
 		$pct  = max(0.0, min(100.0 - $offset, card_finite($seg['percent'] ?? 0) ?? 0.0));
 		$lbl  = (string) ($seg['label'] ?? '');
-		$tone = isset($seg['severity']) ? card_severity($seg['severity']) : 's' . (($series++ % 6) + 1);
+		// the sixteen series colours of include/css/card-widgets.css; later segments start again at s1
+		$tone = isset($seg['severity']) ? card_severity($seg['severity']) : 's' . (($series++ % 16) + 1);
 		$dash = number_format($pct, 2, '.', '');
 
 		if ($dash !== '0.00') {
@@ -3599,7 +3609,8 @@ function card_multiline($series, $label, $legend = true) {
 		$values = (array) ($entry['values'] ?? []);
 		$points = card_samples($values, true);
 		$slots  = max($slots, count($values));
-		$class  = 's' . (($tone++ % 6) + 1);
+		// the sixteen series colours of include/css/card-widgets.css; later series start again at s1
+		$class  = 's' . (($tone++ % 16) + 1);
 		$name   = (string) ($entry['label'] ?? '');
 
 		if (count($points) < 2) {

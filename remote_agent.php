@@ -667,7 +667,7 @@ function run_remote_discovery() {
 	$poller_id = cacti_escapeshellarg($config['poller_id']);
 	$network   = cacti_escapeshellarg(get_filter_request_var('network'));
 	$php       = cacti_escapeshellcmd(read_config_option('path_php_binary'));
-	$path      = cacti_escapeshellarg(read_config_option('path_webroot') . '/poller_automation.php');
+	$path      = cacti_escapeshellarg($config['base_path'] . '/poller_automation.php');
 
 	$options   = ' --poller=' . $poller_id . ' --network=' . $network . ' --force';
 	if (isset_request_var('debug')) {

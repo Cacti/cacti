@@ -85,10 +85,11 @@
 	opacity: 0.7;
 }
 
-/* Day cells */
+/* Day cells: main.css paints every .ui-state-default with a light
+   background !important, so the dark popup's cells must override it. */
 .ui-datepicker td a.ui-state-default,
 .ui-datepicker td span.ui-state-default {
-	background: transparent;
+	background: transparent !important;
 	border: 1px solid transparent;
 	color: #d9e9f7;
 	text-align: center;
@@ -96,19 +97,19 @@
 }
 .ui-datepicker td a.ui-state-hover,
 .ui-datepicker td a.ui-state-focus {
-	background: #2f3b47;
+	background: #2f3b47 !important;
 	border: 1px solid transparent;
 	color: #d9e9f7;
 }
 .ui-datepicker td.ui-datepicker-today a.ui-state-highlight,
 .ui-datepicker td.ui-datepicker-today a {
-	background: transparent;
+	background: transparent !important;
 	border: 1px solid #93ceff;
 	color: #d9e9f7;
 }
 .ui-datepicker td a.ui-state-active,
 .ui-datepicker td.ui-datepicker-current-day a.ui-state-active {
-	background: #93ceff;
+	background: #93ceff !important;
 	border: 1px solid #93ceff;
 	color: #0a2740;
 }

@@ -94,7 +94,8 @@ function form_save() {
 			array($save['id'])) == 'on';
 
 		if (!$read_only) {
-			$save['name']      = get_filter_request_var('name', FILTER_SANITIZE_SPECIAL_CHARS);
+			/* the stock colors are unnamed, so a name stays optional */
+			$save['name']      = form_input_validate(get_nfilter_request_var('name'), 'name', '', true, 3);
 			$save['hex']       = form_input_validate(get_nfilter_request_var('hex'),  'hex',  '^[a-fA-F0-9]{6}\z' , false, 3);
 
 			/* hex is a unique key, so saving one that another color has would change that color or nothing */
@@ -624,7 +625,7 @@ function color() {
 			<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 			function applyFilter() {
 				strURL  = 'color.php?header=false';
-				strURL += '&filter='+$('#filter').val();
+				strURL += '&filter='+encodeURIComponent($('#filter').val());
 				strURL += '&rows='+$('#rows').val();
 				strURL += '&has_graphs='+$('#has_graphs').is(':checked');
 				strURL += '&named='+$('#named').is(':checked');
@@ -732,7 +733,7 @@ function color() {
 		$sql_order
 		$sql_limit");
 
-    $nav = html_nav_bar('color.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('Colors'), 'page', 'main');
+    $nav = html_nav_bar('color.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('Colors'), 'page', 'main');
 
 	form_start('color.php', 'chk');
 
@@ -777,7 +778,7 @@ function color() {
 			form_end_row();
 		}
 	} else {
-		print "<tr class='tableRow'><td colspan='7'><em>" . __('No Colors Found') . "</em></td></tr>\n";
+		print "<tr class='tableRow'><td colspan='" . (cacti_sizeof($display_text) + 1) . "'><em>" . __('No Colors Found') . "</em></td></tr>\n";
 	}
 
 	html_end_box(false);

@@ -467,7 +467,7 @@ function template() {
 			<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 			function applyFilter() {
 				strURL = 'automation_templates.php' +
-					'?filter='     + $('#filter').val() +
+					'?filter='     + encodeURIComponent($('#filter').val()) +
 					'&rows='       + $('#rows').val() +
 					'&has_graphs=' + $('#has_graphs').is(':checked') +
 					'&header=false';

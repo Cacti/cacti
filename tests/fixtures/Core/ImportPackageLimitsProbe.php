@@ -52,16 +52,25 @@ function xml_to_array($xml) {
 	return json_decode(json_encode($xml), true);
 }
 
-foreach (array('import_package_max_bytes', 'import_package_within_size_limit', 'import_package_get_details', 'import_package_get_public_key', 'import_read_package_data') as $function) {
+foreach (array('import_package_max_bytes', 'import_package_within_size_limit', 'import_package_get_details', 'import_package_get_public_key', 'import_read_package_data', 'import_validate_signature') as $function) {
 	\cacti_fixture_source_function($root . '/lib/import.php', $function, __NAMESPACE__);
 }
 
 function import_package_limits($mode, $file, $limit = null) {
-	$GLOBALS['log']  = array();
-	$GLOBALS['keys'] = array();
+	$GLOBALS['log']      = array();
+	$GLOBALS['keys']     = array();
+	$GLOBALS['warnings'] = array();
+
+	set_error_handler(function ($number, $message) {
+		$GLOBALS['warnings'][] = $message;
+
+		return true;
+	});
 
 	if ($mode == 'limit') {
 		$result = array('max' => import_package_max_bytes(), 'within' => import_package_within_size_limit($file, $limit));
+	} elseif ($mode == 'signature') {
+		$result = array('trusted' => import_validate_signature($file));
 	} elseif ($mode == 'details') {
 		$result = array('details' => import_package_get_details($file), 'key' => import_package_get_public_key($file));
 	} else {
@@ -70,7 +79,7 @@ function import_package_limits($mode, $file, $limit = null) {
 		$result = array('read' => import_read_package_data($file, $public_key), 'public_key' => $public_key);
 	}
 
-	return $result + array('log' => $GLOBALS['log'], 'keys' => $GLOBALS['keys']);
+	return $result + array('log' => $GLOBALS['log'], 'keys' => $GLOBALS['keys'], 'warnings' => $GLOBALS['warnings']);
 }
 
 print json_encode(import_package_limits(...json_decode($argv[1], true)), JSON_THROW_ON_ERROR);

@@ -217,8 +217,14 @@ msgstr "Назив збирног графикона:"
 msgid "New Aggregate"
 msgstr "Нови агрегат"
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr "Кликните на 'Настави' да бисте додали изабране графиконе у извештај испод."
+
+#: host.php
+#, fuzzy
+#| msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr "Кликните на 'Настави' да бисте додали изабране графиконе у извештај испод."
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php
@@ -2560,7 +2566,7 @@ msgstr[2] "Синхронизуј шаблоне боја"
 msgid "Color Template Items [new]"
 msgstr "Ставке шаблона боје [ново]"
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr "Ставке шаблона боје [измена: %s]"
@@ -2627,14 +2633,10 @@ msgid "Remove Color Item"
 msgstr "Уклони ставку боје"
 
 #: color_templates_items.php
-#, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr "Ставке шаблона боје [измена ставке извештаја: %s]"
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
-msgstr "Ставке шаблона боје [нова ставка извештаја: %s]"
+#, fuzzy, php-format
+#| msgid "Color Template Items [new]"
+msgid "Color Template Items [new: %s]"
+msgstr "Ставке шаблона боје [ново]"
 
 #: data_debug.php
 msgid "Run Check"
@@ -2974,6 +2976,22 @@ msgstr "Улазно поље <%s> захтева посебан код типа
 
 #: data_input.php
 #, fuzzy
+#| msgid "The regular expression \"%s\" is not valid. Error is %s"
+msgid "The Regular Expression Match is not a valid regular expression."
+msgstr "Регуларни израз \"%s\" није важећи. Грешка је %s"
+
+#: data_input.php
+msgid "Output Field names may only contain letters, numbers, underscores and dashes."
+msgstr ""
+
+#: data_input.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another field of this Data Input Method already uses the name \"%s\"."
+msgstr "Назив овог метода уноса података."
+
+#: data_input.php
+#, fuzzy
 #| msgid "Click 'Continue' to delete the following Data Input Method"
 #| msgid_plural "Click 'Continue' to delete the following Data Input Method"
 msgid "Click 'Continue' to delete the following Data Input Method"
@@ -3162,6 +3180,10 @@ msgstr "Метод који се користи за прикупљање инф
 #: data_input.php
 msgid "No Data Input Methods Found"
 msgstr "Није пронађен ниједан метод уноса података"
+
+#: data_queries.php
+msgid "The XML Path must be an existing file under the Cacti resource directory."
+msgstr ""
 
 #: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
@@ -3356,6 +3378,10 @@ msgid "No Data Queries Found"
 msgstr "Нису пронађени упити података"
 
 #: data_source_profiles.php
+msgid "The Heartbeat must not be smaller than the Step."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Промена вредности Heartbeat на овој страници не мења Heartbeat за ваше постојеће изворе података. Користите RRDtool функцију 'tune' да бисте извршили ту промену на постојећим RRD датотекама или покрените CLI алатку update_heartbeat.php ради исправке.<br>"
 
@@ -3416,6 +3442,12 @@ msgstr "(Неки елементи су само за читање)"
 #, php-format
 msgid "RRA [edit: %s %s]"
 msgstr "RRA [измена: %s %s]"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "[new]"
+msgid "RRA [new]"
+msgstr "[ново]"
 
 #: data_source_profiles.php
 #, php-format
@@ -3906,6 +3938,11 @@ msgstr "Нема агрегата"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Промени профил"
+
+#: data_templates.php
+#, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
 
 #: data_templates.php
 #, php-format
@@ -5744,6 +5781,12 @@ msgstr "Графикон није пронађен. Или је обрисан �
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr "SNMPv3 приступне фразе за аутентификацију морају имати 8 или више знакова."
 
+#: automation_snmp.php
+#, fuzzy
+#| msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr "SNMPv3 приступне фразе за аутентификацију морају имати 8 или више знакова."
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr "Неки графикони нису ажурирани. Није могуће променити уређај за графиконе засноване на упиту података."
@@ -6434,6 +6477,18 @@ msgstr "Прикупљање података"
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
 msgstr "Прикупљачи података"
+
+#: pollers.php
+#, fuzzy, php-format
+#| msgid "Colors [edit: %s]"
+msgid "Data Collector [edit: %s]"
+msgstr "Боје [измена: %s]"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector"
+msgid "Data Collector [new]"
+msgstr "Прикупљач података"
 
 #: include/global_arrays.php
 msgid "Aggregate"
@@ -10059,7 +10114,9 @@ msgid "Exclusion Regex"
 msgstr "Регуларни израз за изузимање"
 
 #: include/global_settings.php
-msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+#, fuzzy
+#| msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin || Login)'</strong>"
+msgid "Any strings that match this regex will be excluded from the user display.  <strong>For example, if you want to exclude all log lines that include the words 'Admin' or 'Login' you would type '(Admin|Login)'</strong>"
 msgstr "Сви низови знакова који се подударају са овим регуларним изразом биће искључени из корисничког приказа. <strong>На пример, ако желите да искључите све редове дневника који садрже речи 'Admin' или 'Login', унесите '(Admin || Login)'</strong>"
 
 #: include/global_settings.php
@@ -10904,7 +10961,9 @@ msgid "Search Filter"
 msgstr "Филтер претраге"
 
 #: include/global_settings.php
-msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+#, fuzzy
+#| msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>.  '&lt;username&gt' is replaced with the username that was supplied at the login prompt. "
+msgid "Search filter to use to locate the user in the LDAP directory, such as for windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> or for OpenLDAP: <i>'(&amp;(objectClass=account)(uid=&lt;username&gt;))'</i>.  '&lt;username&gt;' is replaced with the username that was supplied at the login prompt. "
 msgstr "Филтер претраге који се користи за проналажење корисника у LDAP директоријуму, као што је за Windows: <i>'(&amp;(objectclass=user)(objectcategory=user)(userPrincipalName=&lt;username&gt;*))'</i> или за OpenLDAP: <i>'(&(objectClass=account)(uid=&lt;username&gt))'</i>. '&lt;username&gt' се замењује корисничким именом које је унето приликом пријављивања. "
 
 #: include/global_settings.php user_domains.php
@@ -14524,6 +14583,28 @@ msgstr "Пронађена зависност:"
 msgid "Unmet Dependency:"
 msgstr "Неиспуњена зависност:"
 
+#: lib/import.php
+#, php-format
+msgid "The file is larger than the upload limit of %s."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "No file selected"
+msgid "No file was uploaded."
+msgstr "Није изабрана датотека"
+
+#: lib/import.php
+#, php-format
+msgid "The file upload failed with error code %d."
+msgstr ""
+
+#: lib/import.php
+#, fuzzy
+#| msgid "is empty"
+msgid "The file is empty."
+msgstr "је празно"
+
 #: lib/installer.php
 msgid "Path was not writable"
 msgstr "Путања није била доступна за упис"
@@ -16885,8 +16966,10 @@ msgid "Sort for Ordering"
 msgstr "Сортирај за редослед"
 
 #: links.php
-msgid "No Pages Found"
-msgstr "Ниједна страница није пронађена"
+#, fuzzy
+#| msgid "External Links"
+msgid "No External Links Found"
+msgstr "Спољне везе"
 
 #: links.php
 msgid "Console Menu"
@@ -16945,7 +17028,9 @@ msgid "Web URL Location"
 msgstr "Локација веб URL-а"
 
 #: links.php
-msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+#, fuzzy
+#| msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work."
+msgid "The valid URL to use for this external link.  Must include the type, for example http://www.cacti.net.  Note that many websites do not allow them to be embedded in an iframe from a foreign site, and therefore External Linking may not work.  The site must also be listed in the Content-Security Alternate Sources Setting, or the browser will not show it."
 msgstr "Исправан URL који се користи за ову спољну везу. Мора укључивати тип, на пример http://www.cacti.net. Имајте на уму да многи веб-сајтови не дозвољавају уграђивање у iframe са страног сајта, због чега спољно повезивање можда неће радити."
 
 #: links.php
@@ -17282,6 +17367,34 @@ msgstr "Замените записе предложених вредности 
 #: package_import.php
 msgid "Package Import"
 msgstr "Увоз пакета"
+
+#: package_import.php
+#, fuzzy
+#| msgid "The Document page '%s' count not be reached locally."
+msgid "The Package file could not be read"
+msgstr "Страница документације '%s' није могла бити локално учитана."
+
+#: package_import.php
+#, fuzzy
+#| msgid "From there you can get more information."
+msgid "See the cacti.log for more information."
+msgstr "Одатле можете добити више информација."
+
+#: package_import.php
+#, fuzzy, php-format
+#| msgid "The package \"%s\" download or validation failed"
+msgid "The Package \"%s\" validation failed"
+msgstr "Преузимање или провера пакета \"%s\" није успела"
+
+#: package_import.php
+msgid "The Package is damaged or has been tampered with.  See the cacti.log for more information."
+msgstr ""
+
+#: package_import.php templates_import.php
+#, fuzzy
+#| msgid "The RRDfile could not be read, so no repairs were performed."
+msgid "The file could not be previewed.  See the cacti.log for more information."
+msgstr "RRD датотека није могла бити прочитана, па поправке нису извршене."
 
 #: plugins.php
 msgid "Uninstall"
@@ -17780,12 +17893,12 @@ msgstr[0] "Очисти статистику за сакупљач подата�
 msgstr[1] "Очисти статистику за сакупљаче података"
 msgstr[2] "Очисти статистику за сакупљаче података"
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr "Локација [уреди: %s]"
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr "Локација [нова]"
 
@@ -18067,7 +18180,9 @@ msgid "After you change the Graph Permission Model you should audit your Users a
 msgstr "Након промене модела дозвола за графиконе, требало би да проверите ефективне дозволе за графиконе ваших корисника и корисничких група како бисте били сигурни да и даље имате одговарајућу контролу над графиконима. НАПОМЕНА: Ако желите да ограничите све графиконе у моделу дозвола за графиконе по уређају или шаблону графикона, подразумевана политика за графиконе треба да буде постављена на 'Одбиј'."
 
 #: settings.php
-msgid "Poller Interval must be less than Cron Interval"
+#, fuzzy
+#| msgid "Poller Interval must be less than Cron Interval"
+msgid "The Cron Interval must not be less than the Poller Interval."
 msgstr "Интервал испитивача мора бити мањи од Cron интервала"
 
 #: settings.php
@@ -18352,10 +18467,6 @@ msgid "Select the Template type that you wish to export from Cacti."
 msgstr "Изаберите тип шаблона који желите да извезете из алата Cacti."
 
 #: templates_export.php
-msgid "Device Template to Export"
-msgstr "Шаблон уређаја за извоз"
-
-#: templates_export.php
 msgid "Choose the Template to export to XML."
 msgstr "Изаберите шаблон за извоз у XML."
 
@@ -18391,6 +18502,18 @@ msgstr "Сачувај датотеку локално"
 #, php-format
 msgid "Available Templates [%s]"
 msgstr "Доступни шаблони [%s]"
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "FATAL: File '%s' does not exist."
+msgid "The selected %s does not exist."
+msgstr "ФАТАЛНО: Датотека '%s' не постоји."
+
+#: templates_export.php
+#, fuzzy, php-format
+#| msgid "Export"
+msgid "%s to Export"
+msgstr "Извези"
 
 #: templates_import.php
 msgid "The Template Import Succeeded."
@@ -18459,6 +18582,12 @@ msgstr "ГРЕШКА"
 #: templates_import.php
 msgid "Failed to access temporary folder, import functionality is disabled"
 msgstr "Приступ привременој фасцикли није успео, функционалност увоза је онемогућена"
+
+#: templates_import.php
+#, fuzzy
+#| msgid "The Template XML file \"%s\" validation failed"
+msgid "The Template XML file could not be read"
+msgstr "Валидација XML датотеке шаблона \"%s\" није успела"
 
 #: tree.php
 msgctxt "dropdown action"
@@ -20394,6 +20523,38 @@ msgstr "Тип сумирања"
 #| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
 msgid "The Data Input Method type used to collect data for this Data Source."
 msgstr "Метод уноса података који се користи за прикупљање података за изворе података повезане са овим упитом података."
+
+#: user_group_admin.php
+#, fuzzy
+#| msgid "Username already in use."
+msgid "Group name already in use."
+msgstr "Корисничко име је већ у употреби."
+
+#: user_admin.php
+msgid "An enabled local user must have a password."
+msgstr ""
+
+#: user_admin.php
+msgid "The new username is not valid."
+msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
+
+#, php-format
+#~ msgid "Color Template Items [edit Report Item: %s]"
+#~ msgstr "Ставке шаблона боје [измена ставке извештаја: %s]"
+
+#, php-format
+#~ msgid "Color Template Items [new Report Item: %s]"
+#~ msgstr "Ставке шаблона боје [нова ставка извештаја: %s]"
+
+#~ msgid "No Pages Found"
+#~ msgstr "Ниједна страница није пронађена"
+
+#~ msgid "Device Template to Export"
+#~ msgstr "Шаблон уређаја за извоз"
 
 #~ msgid "Color Name:"
 #~ msgstr "Назив боје:"

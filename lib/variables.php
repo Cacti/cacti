@@ -509,8 +509,8 @@ function substitute_snmp_query_data($string, $host_id, $snmp_query_id, $snmp_ind
 					$data['field_value'] = '';
 				}
 
-				if ($max_chars > 0) {
-					$data['field_value'] = substr($data['field_value'], 0, $max_chars);
+				if ((int) $max_chars > 0) {
+					$data['field_value'] = substr($data['field_value'], 0, (int) $max_chars);
 				}
 
 				$string = stri_replace('|query_' . $data['field_name'] . '|', $data['field_value'], $string);
