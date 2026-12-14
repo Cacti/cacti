@@ -420,6 +420,28 @@ it('redacts secrets from CLI arguments, including inline and URI-embedded creden
 	expect(implode(' ', $arguments))->not->toContain('secret-');
 });
 
+it('redacts the secrets of copy_user.php, whose option names do not say they are secrets', function () {
+	$arguments = audit_redact_cli_arguments([
+		'/var/www/html/cacti/cli/copy_user.php',
+		'template',
+		'newuser',
+		'-p=salt-secret',
+		'-T=tfa-secret',
+		'-f=Full Name',
+	]);
+
+	expect($arguments)->toBe([
+		'/var/www/html/cacti/cli/copy_user.php',
+		'template',
+		'newuser',
+		'-p=[REDACTED]',
+		'-T=[REDACTED]',
+		'-f=Full Name',
+	])
+		// Another script's -p is left alone
+		->and(audit_redact_cli_arguments(['cli/add_device.php', '-p=public'])[1])->toBe('-p=public');
+});
+
 it('hashes a whole-second event time the same with or without a zero fraction', function () {
 	$event = ['event_uuid' => 'u', 'user_id' => '1', 'action' => 'save', 'event_time' => '2026-01-01 10:00:00'];
 

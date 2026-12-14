@@ -1759,14 +1759,12 @@ function upgrade_audit_schema_1_3_0() : void {
 
 	// Markers are keyed on user_log.id, since user_log can now hold two rows
 	// for one user and second.  The plugin's markers keep source_id 0 and still
-	// suppress their rows; an unfinished one is dropped, so its row is read
-	// again under the new key.
+	// suppress their rows.  An unfinished one is kept, and the poller gives it
+	// its row's id once that row is back in user_log, so its event is retried
+	// however old the row is.
 	db_install_add_column('audit_user_log_state', ['name' => 'source_id', 'type' => 'bigint(20)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'processed_time']);
 	db_install_add_key('audit_user_log_state', 'INDEX', 'source_identity', ['source_username', 'source_user_id', 'source_epoch']);
 	db_install_add_key('audit_user_log_state', 'KEY', 'PRIMARY', ['source_id', 'source_username', 'source_user_id', 'source_epoch']);
-	db_install_execute('DELETE FROM audit_user_log_state
-		WHERE source_id = 0
-		AND audit_id = 0');
 
 	// Authentication auditing reads user_log through these, which the plugin only created on request
 	if (db_table_exists('user_log', false)) {

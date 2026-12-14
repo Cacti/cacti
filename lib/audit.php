@@ -473,6 +473,19 @@ function audit_bound_log_data(mixed $data, int $depth = 0, ?object $state = null
 }
 
 /**
+ * Options of particular CLI scripts that carry a secret under a name that
+ * does not say so, by script file name.
+ *
+ * @return array<string,list<string>>
+ */
+function audit_cli_secret_options(): array {
+	return [
+		// The password salt and the Two-Factor secret of the new account
+		'copy_user.php' => ['-p', '-P', '-t', '-T'],
+	];
+}
+
+/**
  * Redacts CLI argument values that look like credentials, handling
  * '--flag=value', separate '--flag value' and setting-in-value
  * '--snmp=SnmpCommunity:value' forms, and masks any
@@ -486,11 +499,25 @@ function audit_bound_log_data(mixed $data, int $depth = 0, ?object $state = null
 function audit_redact_cli_arguments(array $arguments): array {
 	$redacted    = [];
 	$redact_next = false;
+	$secrets     = audit_cli_secret_options()[basename((string) ($arguments[0] ?? ''))] ?? [];
 
 	foreach ($arguments as $argument) {
 		if ($redact_next) {
 			$redacted[]  = '[REDACTED]';
 			$redact_next = false;
+
+			continue;
+		}
+
+		$option = explode('=', (string) $argument, 2);
+
+		if (in_array($option[0], $secrets, true)) {
+			if (isset($option[1])) {
+				$redacted[] = $option[0] . '=[REDACTED]';
+			} else {
+				$redacted[]  = $argument;
+				$redact_next = true;
+			}
 
 			continue;
 		}
@@ -2028,6 +2055,49 @@ function audit_task_unlock(string $task, int $taskid): void {
 }
 
 /**
+ * Give each unfinished marker the plugin wrote the user_log id of its row,
+ * so the retry, which reads rows by id, finishes the event however far
+ * below the replay floor the row is.  The plugin named a row by user, user
+ * id and second, and a row the upgrade is still copying back into user_log
+ * is matched on a later cycle.  Of two rows in the same second, the first
+ * that no marker names yet is taken.
+ *
+ * @return void
+ */
+function audit_user_log_rekey_legacy_markers(): void {
+	$markers = db_fetch_assoc_prepared('SELECT legacy.source_username, legacy.source_user_id,
+			legacy.source_epoch, MIN(ul.id) AS source_id
+		FROM audit_user_log_state AS legacy
+		INNER JOIN user_log AS ul
+			ON ul.username = legacy.source_username
+			AND ul.user_id = legacy.source_user_id
+			AND ul.time = FROM_UNIXTIME(legacy.source_epoch)
+		LEFT JOIN audit_user_log_state AS keyed
+			ON keyed.source_id = ul.id
+		WHERE legacy.source_id = 0
+		AND legacy.audit_id = 0
+		AND keyed.source_id IS NULL
+		GROUP BY legacy.source_username, legacy.source_user_id, legacy.source_epoch
+		LIMIT 100',
+		[]);
+
+	if (!is_array($markers)) {
+		return;
+	}
+
+	foreach ($markers as $marker) {
+		db_execute_prepared('UPDATE audit_user_log_state
+			SET source_id = ?
+			WHERE source_id = 0
+			AND audit_id = 0
+			AND source_username = ?
+			AND source_user_id = ?
+			AND source_epoch = ?',
+			[(int) $marker['source_id'], (string) $marker['source_username'], (int) $marker['source_user_id'], (int) $marker['source_epoch']]);
+	}
+}
+
+/**
  * Atomically move the authentication auditing state from the value this
  * caller observed to a new one; true only when this update made the change.
  * A missing state row is created with the observed value first.
@@ -2220,6 +2290,9 @@ function audit_poll_user_log(): void {
 	$lower_bound      = max($retention_epoch, $replay_floor, $activation_floor);
 	$max_retries      = 5;
 	$pending_limit    = $batch_size > 1 ? max(1, intdiv($batch_size, 2)) : 1;
+
+	audit_user_log_rekey_legacy_markers();
+
 	// MySQL LIMIT placeholders may be string-bound under emulated prepares.
 	// These integers are fixed or clamped above before interpolation.
 	$pending_rows    = db_fetch_assoc_prepared(

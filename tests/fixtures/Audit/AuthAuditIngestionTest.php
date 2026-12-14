@@ -203,6 +203,18 @@ function &audit_auth_test_environment(): array {
 			return true;
 		}
 
+		if (str_contains($sql, 'UPDATE audit_user_log_state') && str_contains($sql, 'SET source_id = ?')) {
+			foreach ($state['state_rows'] as $key => $marker) {
+				if (($marker['source_id'] ?? null) === 0 && (int) $marker['audit_id'] === 0 && $marker['source_username'] === $params[1]
+					&& (int) $marker['source_user_id'] === $params[2] && (int) $marker['source_epoch'] === $params[3]) {
+					unset($state['state_rows'][$key]);
+					$state['state_rows'][(string) $params[0]] = array_merge($marker, ['source_id' => $params[0]]);
+				}
+			}
+
+			return true;
+		}
+
 		if (str_contains($sql, 'UPDATE audit_user_log_state')) {
 			$is_finalize  = str_contains($sql, 'SET audit_id = ?');
 			$is_retry_add = str_contains($sql, 'retry_count = retry_count + ?');
@@ -369,6 +381,34 @@ function &audit_auth_test_environment(): array {
 	audit_test_mock_db('db_fetch_assoc_prepared', '', function ($sql, $params) use (&$state) {
 		if (str_contains($sql, 'information_schema.STATISTICS')) {
 			return $state['identity_ok'] ? [['COLUMN_NAME' => 'id']] : [];
+		}
+
+		// The plugin's unfinished markers, with the id of the row each names
+		if (str_contains($sql, 'MIN(ul.id) AS source_id')) {
+			$markers = [];
+
+			foreach ($state['state_rows'] as $marker) {
+				if (($marker['source_id'] ?? null) !== 0 || (int) $marker['audit_id'] !== 0) {
+					continue;
+				}
+
+				foreach ($state['user_log_rows'] as $row) {
+					$epoch = isset($row['source_epoch']) ? (int) $row['source_epoch'] : (int) strtotime((string) $row['time'] . ' UTC');
+					$id    = (int) ($row['id'] ?? audit_auth_test_row_id((string) $row['username'], (int) $row['user_id'], $epoch));
+
+					if ((string) $row['username'] === $marker['source_username'] && (int) $row['user_id'] === (int) $marker['source_user_id']
+						&& $epoch === (int) $marker['source_epoch'] && !isset($state['state_rows'][(string) $id])) {
+						$markers[] = [
+							'source_username' => $marker['source_username'], 'source_user_id' => $marker['source_user_id'],
+							'source_epoch'    => $marker['source_epoch'], 'source_id' => $id,
+						];
+
+						break;
+					}
+				}
+			}
+
+			return $markers;
 		}
 
 		if (!str_contains($sql, 'user_log AS ul')) {
@@ -580,6 +620,31 @@ it('does not ingest again a row the plugin already recorded before user_log had 
 	audit_poll_user_log();
 
 	expect($state['recorded_events'])->toBe([]);
+});
+
+it('finishes an event the plugin left unfinished, however far below the replay floor its row is', function () {
+	$state = &audit_auth_test_environment();
+
+	$epoch = (int) strtotime('2026-07-25 08:00:00 UTC');
+
+	// The watermark is well past the row, so only the retry can reach it
+	audit_test_set_config_option('audit_user_log_watermark_epoch', (string) ($epoch + 3600));
+
+	$state['state_rows']['legacy'] = [
+		'source_id'      => 0, 'source_username' => 'carol', 'source_user_id' => 7, 'source_epoch' => $epoch,
+		'source_time'    => $epoch, 'audit_id' => 0, 'retry_count' => 1,
+		'processed_time' => '2026-07-25 00:00:00',
+	];
+	$state['user_log_rows'] = [
+		['id' => 901, 'username' => 'carol', 'user_id' => 7, 'result' => 1, 'ip' => '10.0.0.7', 'time' => '2026-07-25 08:00:00', 'source_epoch' => $epoch],
+	];
+	$state['retry_claims_ready'] = true;
+
+	audit_poll_user_log();
+
+	expect($state['recorded_events'])->toHaveCount(1)
+		->and($state['state_rows'])->not->toHaveKey('legacy')
+		->and($state['state_rows']['901']['audit_id'])->toBe(1);
 });
 
 it('keeps the marker open when the Syslog delivery of a new event cannot be queued', function () {
