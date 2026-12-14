@@ -5371,8 +5371,13 @@ function rrdtool_tune_execute(string $rrd_file, array $diff, ?callable $executor
 
 	if (isset($diff['resize']) && cacti_sizeof($diff['resize'])) {
 		foreach ($diff['resize'] as $line) {
-			$executor("resize $line", true, RRDTOOL_OUTPUT_STDOUT);
-			rename(dirname($rrd_file) . '/resize.rrd', $rrd_file);
+			// a local rrdtool writes resize.rrd to this process's working directory
+			$resized = (read_config_option('storage_location') ? dirname($rrd_file) : getcwd()) . '/resize.rrd';
+
+			// a file left by an earlier run must not replace the RRDfile when this resize fails
+			if ($executor("resize $line", true, RRDTOOL_OUTPUT_STDOUT) !== false) {
+				rename($resized, $rrd_file);
+			}
 		}
 	}
 }
