@@ -148,3 +148,48 @@ test('a new graph, graph template or child item still saves', function (string $
 	'tree rule match item'      => array('automation_tree_rules.php', 'automation_tree_rules_form_save', array('save_component_automation_match_item' => '1', 'item_id' => '0') + $rule_item, array(1)),
 	'tree rule item'            => array('automation_tree_rules.php', 'automation_tree_rules_form_save', array('save_component_automation_tree_rule_item' => '1', 'item_id' => '0') + $rule_item, array(1)),
 ));
+
+$snmp_item = array('save_component_automation_snmp_item' => '1', 'id' => '1', 'item_id' => '1', 'sequence' => '1', 'snmp_version' => '2', 'snmp_auth_protocol' => '', 'snmp_priv_protocol' => '');
+
+$child_items = array(
+	'cdef item'               => array('cdef.php', 'form_save', array('save_component_item' => '1', 'id' => '1', 'cdef_id' => '1', 'type' => '1', 'value' => '1'), 'cdef_items', 'id'),
+	'vdef item'               => array('vdef.php', 'vdef_form_save', array('save_component_item' => '1', 'id' => '1', 'vdef_id' => '1', 'type' => '1', 'value' => '1'), 'vdef_items', 'id'),
+	'data source profile rra' => array('data_source_profiles.php', 'form_save', array('save_component_rra' => '1', 'id' => '1', 'profile_id' => '1', 'steps' => '1', 'rows' => '10', 'timespan' => '60'), 'data_source_profiles_rra', 'id'),
+	'automation snmp item'    => array('automation_snmp.php', 'form_automation_snmp_save', $snmp_item, 'automation_snmp_items', 'item_id'),
+);
+
+test('a child item is saved only for the parent it belongs to', function (string $page, string $handler, array $request, string $table, string $key) {
+	expect(template_live_row_probe($page, $handler, $request)['saved'])->toBe(array($table . ':1'));
+
+	foreach (array('2', '77') as $other) {
+		$refused = template_live_row_probe($page, $handler, array($key => $other) + $request);
+
+		expect($refused['saved'])->toBe(array())
+			->and($refused['messages'])->toHaveCount(1);
+	}
+
+	$new = template_live_row_probe($page, $handler, array($key => '0') + $request);
+
+	expect($new['saved'])->toBe(array())
+		->and($new['messages'])->toBe(array(1));
+})->with($child_items);
+
+test('a child item is removed only from the parent it belongs to', function (string $page, string $handler, string $parent, string $key, string $table) {
+	expect(template_live_row_probe($page, $handler, array($parent => '1', $key => '1'))['gone'])->toBe(array($table . ':1'))
+		->and(template_live_row_probe($page, $handler, array($parent => '1', $key => '2'))['gone'])->toBe(array());
+})->with(array(
+	'cdef item'            => array('cdef.php', 'cdef_item_remove', 'cdef_id', 'id', 'cdef_items'),
+	'vdef item'            => array('vdef.php', 'vdef_item_remove', 'vdef_id', 'id', 'vdef_items'),
+	'automation snmp item' => array('automation_snmp.php', 'automation_snmp_item_remove', 'id', 'item_id', 'automation_snmp_items'),
+));
+
+test('a data source item is added only to a data source that exists', function () {
+	expect(template_live_row_probe('data_sources.php', 'ds_rrd_add', array('id' => '11'))['created'])->toBe(array('data_template_rrd:11:0'));
+
+	foreach (array('0', '77') as $missing) {
+		$refused = template_live_row_probe('data_sources.php', 'ds_rrd_add', array('id' => $missing));
+
+		expect($refused['created'])->toBe(array())
+			->and($refused['messages'])->toHaveCount(1);
+	}
+});

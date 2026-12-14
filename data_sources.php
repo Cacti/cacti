@@ -832,6 +832,14 @@ function ds_rrd_add() {
 	get_filter_request_var('id');
 	/* ==================================================== */
 
+	if (!db_fetch_cell_prepared('SELECT COUNT(*) FROM data_local WHERE id = ?', array(get_request_var('id')))) {
+		raise_message('data_source_missing', __('The Data Source no longer exists.'), MESSAGE_LEVEL_ERROR);
+
+		header('Location: data_sources.php?header=false');
+
+		return;
+	}
+
 	db_execute_prepared("INSERT INTO data_template_rrd
 		(local_data_id, rrd_maximum, rrd_minimum, rrd_heartbeat, data_source_type_id, data_source_name)
 		VALUES (?, 100, 0, 600, 1, 'ds')",

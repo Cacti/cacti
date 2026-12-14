@@ -551,6 +551,10 @@ try {
 				'valid'         => array(),
 			);
 
+			/* item 4 belongs to SNMP option 2 */
+			$pdo->exec('CREATE TABLE automation_snmp_items (id INTEGER, snmp_id INTEGER)');
+			$pdo->exec('INSERT INTO automation_snmp_items VALUES (4, 2)');
+
 			probe_load('automation_snmp.php', 'form_automation_snmp_save');
 
 			foreach ($changes as $name => $change) {

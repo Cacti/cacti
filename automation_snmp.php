@@ -135,6 +135,17 @@ function form_automation_snmp_save() {
 		get_filter_request_var('id');
 		/* ==================================================== */
 
+		/* a stale or altered form must not overwrite the row of another parent */
+		if (!isempty_request_var('item_id') && (int) db_fetch_cell_prepared('SELECT snmp_id
+			FROM automation_snmp_items
+			WHERE id = ?',
+			array(get_request_var('item_id'))) !== (int) get_request_var('id')) {
+			raise_message('snmp_item_mismatch', __('The SNMP Option Item no longer exists or does not belong to this SNMP Option.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: automation_snmp.php?header=false&action=edit&id=' . get_request_var('id'));
+			exit;
+		}
+
 		$save = array();
 		$save['id']                   = form_input_validate(get_nfilter_request_var('item_id'), '', '^[0-9]+$', false, 3);
 		$save['snmp_id']              = form_input_validate(get_nfilter_request_var('id'), 'snmp_id', '^[0-9]+$', false, 3);
@@ -478,9 +489,13 @@ function automation_snmp_item_remove_confirm() {
 function automation_snmp_item_remove() {
 	/* ================= input validation ================= */
 	get_filter_request_var('item_id');
+	get_filter_request_var('id');
 	/* ==================================================== */
 
-	db_execute_prepared('DELETE FROM automation_snmp_items WHERE id = ?', array(get_request_var('item_id')));
+	db_execute_prepared('DELETE FROM automation_snmp_items
+		WHERE id = ?
+		AND snmp_id = ?',
+		array(get_request_var('item_id'), get_request_var('id')));
 }
 
 /**

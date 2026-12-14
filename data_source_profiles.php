@@ -225,6 +225,17 @@ function form_save() {
 		get_filter_request_var('profile_id');
 		/* ==================================================== */
 
+		/* a stale or altered form must not overwrite the row of another parent */
+		if (!isempty_request_var('id') && (int) db_fetch_cell_prepared('SELECT data_source_profile_id
+			FROM data_source_profiles_rra
+			WHERE id = ?',
+			array(get_request_var('id'))) !== (int) get_request_var('profile_id')) {
+			raise_message('profile_rra_mismatch', __('The RRA no longer exists or does not belong to this Data Source Profile.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: data_source_profiles.php?header=false&action=edit&id=' . get_request_var('profile_id'));
+			exit;
+		}
+
 		$sampling_interval = db_fetch_cell_prepared('SELECT step
 			FROM data_source_profiles
 			WHERE id = ?',

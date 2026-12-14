@@ -1814,6 +1814,10 @@ msgid "Clear Filtered"
 msgstr ""
 
 #: automation_snmp.php
+msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
+msgstr ""
+
+#: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr ""
 
@@ -2205,6 +2209,10 @@ msgstr ""
 
 #: cdef.php
 msgid "Invalid CDEF"
+msgstr ""
+
+#: cdef.php
+msgid "The CDEF Item no longer exists or does not belong to this CDEF."
 msgstr ""
 
 #: cdef.php
@@ -3356,6 +3364,10 @@ msgid "Changing the Heartbeat from this page, does not change the Heartbeat for 
 msgstr ""
 
 #: data_source_profiles.php
+msgid "The RRA no longer exists or does not belong to this Data Source Profile."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile"
 msgid_plural "Click 'Continue' to delete following Data Source Profiles"
 msgstr[0] ""
@@ -3685,6 +3697,10 @@ msgstr ""
 
 #: data_sources.php data_templates.php
 msgid "No Input Fields for the Selected Data Input Source"
+msgstr ""
+
+#: data_sources.php
+msgid "The Data Source no longer exists."
 msgstr ""
 
 #: data_sources.php
@@ -20214,6 +20230,10 @@ msgstr ""
 #: utilities.php
 #, php-format
 msgid "Severity Level: %s"
+msgstr ""
+
+#: vdef.php
+msgid "The VDEF Item no longer exists or does not belong to this VDEF."
 msgstr ""
 
 #: vdef.php

@@ -63,7 +63,8 @@ $pdo->exec('CREATE TABLE data_template (id INTEGER PRIMARY KEY)');
 $pdo->exec('INSERT INTO data_template VALUES (1), (2)');
 
 foreach (array('color_template_items' => 'color_template_id', 'snmp_query_graph' => 'snmp_query_id', 'automation_graph_rule_items' => 'rule_id',
-	'automation_match_rule_items' => 'rule_id', 'automation_tree_rule_items' => 'rule_id', 'graph_template_input' => 'graph_template_id') as $table => $parent) {
+	'automation_match_rule_items' => 'rule_id', 'automation_tree_rule_items' => 'rule_id', 'graph_template_input' => 'graph_template_id',
+	'cdef_items' => 'cdef_id', 'vdef_items' => 'vdef_id', 'data_source_profiles_rra' => 'data_source_profile_id', 'automation_snmp_items' => 'snmp_id') as $table => $parent) {
 	$key = $table === 'color_template_items' ? 'color_template_item_id' : 'id';
 
 	$pdo->exec("CREATE TABLE $table ($key INTEGER PRIMARY KEY, $parent INTEGER, rule_type INTEGER DEFAULT " . AUTOMATION_RULE_TYPE_GRAPH_MATCH . ')');
@@ -85,8 +86,10 @@ register_shutdown_function(function () {
 		}
 	}
 
-	foreach (array_diff(array(1, 2), $pdo->query('SELECT id FROM graph_template_input')->fetchAll(PDO::FETCH_COLUMN)) as $id) {
-		$gone[] = 'graph_template_input:' . $id;
+	foreach (array('graph_template_input', 'cdef_items', 'vdef_items', 'automation_snmp_items') as $table) {
+		foreach (array_diff(array(1, 2), $pdo->query("SELECT id FROM $table")->fetchAll(PDO::FETCH_COLUMN)) as $id) {
+			$gone[] = $table . ':' . $id;
+		}
 	}
 
 	print json_encode(array('messages' => $messages, 'saved' => $saved, 'created' => $created, 'moved' => $moved, 'gone' => $gone), JSON_THROW_ON_ERROR);
@@ -166,8 +169,10 @@ function db_fetch_assoc_prepared($sql, $params = array()) {
 }
 
 function db_execute_prepared($sql, $params = array()) {
-	if (preg_match('/^DELETE FROM (graph_templates_item|data_template_rrd|graph_template_input)\b/', $sql)) {
+	if (preg_match('/^DELETE FROM (graph_templates_item|data_template_rrd|graph_template_input|cdef_items|vdef_items|automation_snmp_items)\b/', $sql)) {
 		probe_query($sql, $params);
+	} elseif (preg_match('/^INSERT INTO data_template_rrd\b/', $sql)) {
+		$GLOBALS['created'][] = 'data_template_rrd:' . $params[0] . ':0';
 	}
 
 	return true;
@@ -211,7 +216,7 @@ function cacti_automation_is_sensitive_host_field($field) {
 	return false;
 }
 
-foreach (array('get_hash_graph_template', 'get_hash_data_query', 'get_next_sequence', 'push_out_graph', 'update_graph_title_cache', 'parse_validate_graph_template_id',
+foreach (array('get_hash_cdef', 'get_hash_vdef', 'db_fetch_insert_id', 'get_hash_graph_template', 'get_hash_data_query', 'get_next_sequence', 'push_out_graph', 'update_graph_title_cache', 'parse_validate_graph_template_id',
 	'db_column_exists', 'db_begin_transaction', 'db_commit_transaction', 'db_rollback_transaction', 'get_hash_data_template', 'get_sequence', 'set_config_option', 'push_out_host', 'push_out_data_source',
 	'push_out_data_source_item', 'push_out_data_source_custom_data', 'update_data_source_data_query_cache', 'generate_data_source_path', 'change_data_template',
 	'update_data_source_title_cache', 'update_poller_cache', 'resequence_graphs_simple', 'cacti_log', 'array_rekey') as $function) {
@@ -219,9 +224,11 @@ foreach (array('get_hash_graph_template', 'get_hash_data_query', 'get_next_seque
 }
 
 $tracked           = array_fill_keys(array('graph_templates_graph', 'graph_templates_item', 'data_template_data', 'data_template_rrd', 'color_template_items', 'snmp_query_graph',
-	'automation_graph_rule_items', 'automation_match_rule_items', 'automation_tree_rule_items', 'graph_template_input'), true);
+	'automation_graph_rule_items', 'automation_match_rule_items', 'automation_tree_rule_items', 'graph_template_input', 'cdef_items', 'vdef_items', 'data_source_profiles_rra', 'automation_snmp_items'), true);
 $graph_item_types  = array(1 => 'COMMENT');
 $graph_color_alpha = array('FF' => '100%');
+$vdef_item_types   = array(1 => 'Function');
+$vdef_functions    = array(1 => 'MAXIMUM');
 
 if (strpos(file_get_contents($root . '/lib/template.php'), 'function template_row_belongs_to(') !== false) {
 	cacti_fixture_source_function($root . '/lib/template.php', 'template_row_belongs_to', '');
