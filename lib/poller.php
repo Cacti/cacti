@@ -392,7 +392,7 @@ function script_server_process_descriptors() : array {
  *
  * @param string     $environment     cmd, spine, realtime, or other
  * @param int|string $poller_id       Data collector or real-time request identifier
- * @param string     $connection_mode online or offline
+ * @param string     $connection_mode online, offline or recovery (started as online)
  * @param float      $timeout         Startup deadline, or zero for script_timeout
  *
  * @return array{0: mixed, 1: array|false, 2: bool} Process, pipes, and ready state
@@ -525,7 +525,7 @@ function script_server_close(mixed &$process, array|false &$pipes, bool $gracefu
  * @param bool        $using_process   Whether the replacement is ready
  * @param string      $environment     cmd, spine, realtime, or other
  * @param int|string  $poller_id       Data collector or real-time request identifier
- * @param string      $connection_mode online or offline
+ * @param string      $connection_mode online, offline or recovery (started as online)
  * @param float       $timeout         Startup deadline, or zero for script_timeout
  *
  * @return bool True when the replacement worker is ready

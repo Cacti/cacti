@@ -713,7 +713,6 @@ test('a collector in recovery mode starts a Script Server that serves requests',
 	expect($banner)->toBe('PHP Script Server has Started - Parent is cmd')
 		->and(exec_poll_php($request, true, $this->pipes, $this->process, 3.0, $healthy))->toBe('recovered')
 		->and($healthy)->toBeTrue();
-
 });
 
 test('script_server_open starts a worker for a collector in recovery mode', function () {
