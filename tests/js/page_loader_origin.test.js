@@ -190,7 +190,7 @@ function loaderContext() {
 		return {reject() { state.rejected = true; return this; }, promise() { return state; }};
 	};
 
-	const context = load(['basename', 'sanitizeAjaxOptions', 'cactiIsSameOrigin', 'loadUrl', 'postUrl'], {
+	const context = load(['basename', 'sanitizeAjaxOptions', 'cactiIsSameOrigin', 'loadUrl', 'postUrl', 'cactiParseUrl', 'cactiSameOriginPath', 'cactiIsViewAction', 'cactiMovePostActionToBody'], {
 		$,
 		setCactiTabCookie() { calls.setup++; },
 		clearAllTimeouts() { calls.setup++; },

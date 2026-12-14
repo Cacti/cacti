@@ -89,4 +89,5 @@ jobs:
           PR_DIFF_FILE: ${{ runner.temp }}/cacti-security-review/pr.diff
           GREP_HITS_FILE: ${{ runner.temp }}/cacti-security-review/grep_hits.txt
           HOTSPOT_FILE: ${{ runner.temp }}/cacti-security-review/hotspot_contents.txt
+          COLLECTION_STATUS_FILE: ${{ runner.temp }}/cacti-security-review/collection.json
         run: python3 .github/scripts/security_review.py

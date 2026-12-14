@@ -121,6 +121,10 @@ $disable_log_rotation = false;
  */
 //$config['cache_dir'] = '/var/www/html/cacti/cache';
 
+// Optional JSON Lines copy of file log events. Pre-create a private local
+// directory outside the web root. See docs/STRUCTURED_LOGGING.md.
+//$config['log_json_dir'] = '/var/log/cacti-json';
+
 /*
  * Optional parameter to define a data input whitelist command string. This
  * whitelist file will help protect cacti from unauthorized changes to Cacti
