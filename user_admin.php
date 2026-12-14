@@ -588,12 +588,6 @@ function form_save() {
 			$password = $old_password;
 		} else {
 			$password = compat_password_hash(get_nfilter_request_var('password'), PASSWORD_DEFAULT);
-
-			if ($password != $old_password) {
-				db_execute_prepared('DELETE FROM user_auth_cache
-					WHERE user_id = ?',
-					array(get_nfilter_request_var('id')));
-			}
 		}
 
 		/* check duplicate username */
@@ -696,6 +690,18 @@ function form_save() {
 			$user_id = sql_save($save, 'user_auth');
 
 			if ($user_id) {
+				/* revoke only once the new password is stored, and keep the session
+				   of an administrator who is changing their own password */
+				if (!$is_new_user && $save['password'] !== $old_password) {
+					db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', array($user_id));
+
+					if (isset($_SESSION['sess_user_id']) && (int) $_SESSION['sess_user_id'] === (int) $user_id && session_id() !== '') {
+						db_execute_prepared('DELETE FROM sessions WHERE user_id = ? AND id != ?', array($user_id, session_id()));
+					} else {
+						db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', array($user_id));
+					}
+				}
+
 				log_user_action($save['username'], $is_new_user ? 'created' : 'edited');
 
 				if (!$is_new_user) {
