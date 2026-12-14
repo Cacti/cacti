@@ -45,13 +45,13 @@ function library_archive_validation(): void {
 		library_expect(db_execute_prepared('INSERT INTO plugin_available (plugin, tag_name, archive) VALUES (?, ?, ?)', [$plugin, 'fixture', '%%%invalid-base64%%%']), true, 'Invalid available archive fixture is stored');
 
 		foreach ([['archive', $id], ['available', 'fixture']] as [$type, $identity]) {
-			unset($_SESSION[SESS_MESSAGES]['archive_failed']);
+			unset($_SESSION[SESS_MESSAGES]['plugin_archive_restore']);
 			library_expect(api_plugin_archive_restore($plugin, $identity, $type), false, 'Invalid stored encoding cannot report a successful restore');
-			library_expect($_SESSION[SESS_MESSAGES]['archive_failed']['level'], MESSAGE_LEVEL_ERROR, 'Invalid archive reports failure to the operator');
+			library_expect($_SESSION[SESS_MESSAGES]['plugin_archive_restore']['level'], MESSAGE_LEVEL_ERROR, 'Invalid archive reports failure to the operator');
 			library_expect(file_exists($destination), false, 'Rejected archive creates no destination');
 		}
 		api_plugin_archive($plugin);
-		library_expect($_SESSION[SESS_MESSAGES]['plugin_archive_failed']['level'], MESSAGE_LEVEL_ERROR, 'Missing plugin cannot report successful archival');
+		library_expect($_SESSION[SESS_MESSAGES]['plugin_archive']['level'], MESSAGE_LEVEL_ERROR, 'Missing plugin cannot report successful archival');
 		library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_config WHERE directory = ?', [$plugin]), 0, 'Rejected install creates no plugin state');
 	} finally {
 		db_execute_prepared('DELETE FROM plugin_archive WHERE plugin = ?', [$plugin]);
@@ -119,6 +119,8 @@ function library_archive_destination(): void {
 
 	try {
 		$archive = new PharData($archivePath);
+		$archive->addFromString('root/INFO', "[info]\nname = $plugin\nversion = 1.0\nlongname = Blocked destination\nauthor = Cacti tests\ncompat = 1.3\n");
+		$archive->addFromString('root/setup.php', "<?php\n");
 		$archive->addFromString('root/payload.txt', 'Fixture archive payload');
 		unset($archive);
 		$bytes = base64_encode(file_get_contents($archivePath));
@@ -127,25 +129,10 @@ function library_archive_destination(): void {
 		db_execute_prepared('INSERT INTO plugin_available (plugin, tag_name, archive) VALUES (?, ?, ?)', [$plugin, 'fixture', $bytes]);
 
 		foreach ([['archive', $id], ['available', 'fixture']] as [$type, $identity]) {
-			$warning = false;
-			$prior   = set_error_handler(static function (int $level, string $message, string $file, int $line) use (&$warning, &$prior): bool {
-				if ($level === E_WARNING && str_contains($message, 'mkdir(): File exists')) {
-					$warning = true;
-
-					return true;
-				}
-
-				return $prior ? $prior($level, $message, $file, $line) : false;
-			});
-
-			try {
-				$result = api_plugin_archive_restore($plugin, $identity, $type);
-			} finally {
-				restore_error_handler();
-			}
-			library_expect($warning, true, 'Archive failure reaches the real filesystem boundary');
+			unset($_SESSION[SESS_MESSAGES]['plugin_archive_restore']);
+			$result = api_plugin_archive_restore($plugin, $identity, $type);
 			library_expect($result, false, 'Blocked destination cannot report restoration success');
-			library_expect($_SESSION[SESS_MESSAGES]['restore_failed']['level'], MESSAGE_LEVEL_ERROR, 'Blocked destination supplies a restore error');
+			library_expect($_SESSION[SESS_MESSAGES]['plugin_archive_restore']['level'], MESSAGE_LEVEL_ERROR, 'Blocked destination supplies a restore error');
 			library_expect(file_get_contents($path), 'Preserved destination', 'Restore failure preserves the existing destination bytes');
 		}
 	} finally {

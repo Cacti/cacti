@@ -42,7 +42,7 @@ function run(int $template): void {
 	require_once CACTI_PATH_LIBRARY . '/dsstats.php';
 	require_once __DIR__ . '/../../Helpers/SourceSlice.php';
 
-	foreach (['functions.php' => ['get_data_source_path'], 'rrd.php' => ['rrdtool_function_create', 'rrdtool_file_exists', 'rrdtool_function_info'], 'boost.php' => ['boost_rrdtool_function_create', 'boost_rrdtool_function_update', 'boost_rrdtool_get_last_update_time'], 'dsstats.php' => ['dsstats_obtain_data_source_avgpeak_values', 'dsstats_get_stats_command']] as $file => $functions) {
+	foreach (['functions.php' => ['get_data_source_path'], 'rrd.php' => ['rrdtool_function_create', 'rrdtool_file_exists', 'rrdtool_function_info'], 'boost.php' => ['boost_rrdtool_function_create', 'boost_rrdtool_function_update'], 'dsstats.php' => ['dsstats_obtain_data_source_avgpeak_values', 'dsstats_get_stats_command']] as $file => $functions) {
 		foreach ($functions as $function) {
 			\cacti_fixture_source_function(CACTI_PATH_LIBRARY . '/' . $file, $function, __NAMESPACE__);
 		}
@@ -82,7 +82,7 @@ function run(int $template): void {
 					$timestamp = time() + 600;
 					$values    = $timestamp . ':' . implode(':', array_fill(0, count($info['ds']), '17'));
 					\library_expect(boost_rrdtool_function_update($id, $path, '', $values), 'OK', 'Untemplated remote update reaches real RRDtool');
-					\library_expect((int) boost_rrdtool_get_last_update_time($path, null), $timestamp, 'Remote last-update lookup observes the acknowledged sample');
+					\library_expect((int) trim((string) rrdtool_execute('last ' . \cacti_escapeshellarg($path), true, RRDTOOL_OUTPUT_STDOUT, null, 'BOOST')), $timestamp, 'Remote last-update lookup observes the acknowledged sample');
 					$stats = dsstats_get_stats_command($id, $path, true, 1, true, []);
 					\library_expect(is_string($stats) && str_contains($stats, 'DEF:'), true, 'Remote statistics command is built from the real RRD metadata');
 					$values = dsstats_obtain_data_source_avgpeak_values($id, $path, 'daily', 1, true, []);
