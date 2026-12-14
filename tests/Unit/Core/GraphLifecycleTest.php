@@ -31,3 +31,14 @@ test('a duplicated data query graph keeps its data query graph id', function () 
 		'snmp_index'          => '1',
 	]);
 });
+
+test('changing the device of a graph moves its data sources through the data source API', function () {
+	$result = graph_lifecycle_probe('change_device');
+
+	expect($result['missing_query'])->toBeFalse()
+		->and($result['calls_after_missing'])->toBe([])
+		->and($result['moved'])->toBeTrue()
+		->and($result['host_id'])->toBe(2)
+		->and($result['calls']['change_host'])->toBe([[[30, 31], 2]])
+		->and($result['calls']['title'])->toBe([20]);
+});

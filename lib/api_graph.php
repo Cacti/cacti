@@ -790,29 +790,23 @@ function api_graph_change_device($local_graph_id, $host_id) {
 			WHERE id = ?',
 			array($host_id, $local_graph_id));
 
-		update_graph_title_cache($local_graph_id);
-
-		/* update the data sources as well */
-		$data_ids = db_fetch_assoc_prepared('SELECT DISTINCT dtr.local_data_id
-			FROM graph_templates_item AS gti
-			INNER JOIN data_template_rrd AS dtr
-			ON gti.task_item_id = dtr.id
-			WHERE gti.local_graph_id = ?',
-			array($local_graph_id));
+		/* move the data sources too, rebuilding their poller items and titles for the new device */
+		$data_ids = array_rekey(
+			db_fetch_assoc_prepared('SELECT DISTINCT dtr.local_data_id
+				FROM graph_templates_item AS gti
+				INNER JOIN data_template_rrd AS dtr
+				ON gti.task_item_id = dtr.id
+				WHERE gti.local_graph_id = ?
+				AND dtr.local_data_id > 0',
+				array($local_graph_id)),
+			'local_data_id', 'local_data_id'
+		);
 
 		if (cacti_sizeof($data_ids)) {
-			foreach($data_ids as $data_id) {
-				db_execute_prepared('UPDATE data_local
-					SET host_id = ?
-					WHERE id = ?',
-					array($host_id, $data_id['local_data_id']));
-
-				db_execute_prepared('UPDATE poller_item
-					SET host_id = ?
-					WHERE local_data_id = ?',
-					array($host_id, $data_id['local_data_id']));
-			}
+			api_data_source_change_host(array_values($data_ids), $host_id);
 		}
+
+		update_graph_title_cache($local_graph_id);
 
 		return true;
 	}

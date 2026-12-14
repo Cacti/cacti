@@ -103,6 +103,19 @@ switch ($scenario) {
 		$result['copy'] = $rows("SELECT graph_template_id, host_id, snmp_query_id, snmp_query_graph_id, snmp_index FROM graph_local WHERE id = $copy")[0];
 
 		break;
+	case 'change_device':
+		$pdo->exec("INSERT INTO graph_local (id, graph_template_id, host_id, snmp_query_id, snmp_query_graph_id, snmp_index) VALUES (20, 5, 1, 16, 36, '2')");
+		$pdo->exec('INSERT INTO host_snmp_query (host_id, snmp_query_id) VALUES (2, 16)');
+		$pdo->exec("INSERT INTO data_template_rrd (id, local_data_id, data_template_id, data_source_name) VALUES (100, 30, 1, 'traffic_in'), (101, 30, 1, 'traffic_out'), (102, 31, 1, 'errors')");
+		$pdo->exec('INSERT INTO graph_templates_item (local_graph_id, graph_template_id, task_item_id) VALUES (20, 5, 100), (20, 5, 101), (20, 5, 102), (20, 5, 0)');
+
+		$result['missing_query'] = api_graph_change_device(20, 3);
+		$result['calls_after_missing'] = $GLOBALS['calls'];
+		$result['moved'] = api_graph_change_device(20, 2);
+		$result['calls'] = $GLOBALS['calls'];
+		$result['host_id'] = (int) $rows('SELECT host_id FROM graph_local WHERE id = 20')[0]['host_id'];
+
+		break;
 	default:
 		fwrite(STDERR, "unknown scenario '$scenario'\n");
 
