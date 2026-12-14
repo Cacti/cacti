@@ -59,7 +59,10 @@ $root = dirname(__DIR__, 3);
 // global namespace, so the escaping functions load there.
 \cacti_fixture_source_function($root . '/lib/html.php', 'html_escape', '');
 \cacti_fixture_source_function($root . '/lib/html.php', 'htmle', '');
-\cacti_fixture_source_function($root . '/lib/html_validate.php', 'die_html_input_error', __NAMESPACE__);
+
+foreach (['html_validation_secret_field', 'html_validation_mask_request', 'html_validation_request_summary', 'die_html_input_error'] as $function) {
+	\cacti_fixture_source_function($root . '/lib/html_validate.php', $function, __NAMESPACE__);
+}
 
 // die_html_input_error() ends the process, so the page is checked on the way out.
 ob_start();
