@@ -4252,13 +4252,14 @@ function auth_throttle_identity(string $account, string $realm, ?int $userId = n
  * - address: every attempt from one client address;
  * - account: attempts for one identity (see auth_throttle_identity()) from
  *   one client address;
- * - user (second factor only): codes for one account from any address. Only
- *   a session that has already passed the password step can try a code, so
- *   no one else can use this count against the account.
+ * - user (second factor and identity confirmation only): attempts for one
+ *   account from any address. Only a session that has already passed the
+ *   password step can make one, so no one else can use this count against
+ *   the account.
  *
  * A limit of 0 disables that count.
  *
- * @param string                     $action   login, 2fa or reset; each has its own counts.
+ * @param string                     $action   login, 2fa, confirm or reset; each has its own counts.
  * @param string                     $address  The resolved client address.
  * @param string                     $identity The identity, from auth_throttle_identity().
  * @param \Cacti\RateLimiter\Storage $storage  Where the counts are kept.
@@ -4273,7 +4274,7 @@ function auth_throttle_limiters(string $action, string $address, string $identit
 		'account' => [$unit . "\0" . $identity, 'auth_throttle_account_limit'],
 	];
 
-	if ($action === '2fa') {
+	if ($action === '2fa' || $action === 'confirm') {
 		$counts['user'] = [$identity, 'auth_throttle_2fa_limit'];
 	}
 
@@ -4331,7 +4332,7 @@ function auth_throttle_unavailable(\Throwable $problem, string $outcome) : void 
  * attempt proceeds and the problem is logged once for the request. The
  * account lockout still applies.
  *
- * @param string                          $action  login, 2fa or reset.
+ * @param string                          $action  login, 2fa, confirm or reset.
  * @param string                          $account The account name the attempt is for.
  * @param string                          $realm   Realm token for the log: local, ldap or domain.
  * @param \Cacti\RateLimiter\Storage|null $storage Where the counts are kept; the database by default.
@@ -4391,7 +4392,7 @@ function auth_throttle_attempt(string $action, string $account, string $realm, ?
  * someone who mistyped a few times and then succeeded starts again from
  * zero. The per-address count is kept.
  *
- * @param string                          $action  login, 2fa or reset.
+ * @param string                          $action  login, 2fa, confirm or reset.
  * @param string                          $account The account name that succeeded.
  * @param string                          $realm   Realm token: local, ldap or domain.
  * @param \Cacti\RateLimiter\Storage|null $storage Where the counts are kept; the database by default.
