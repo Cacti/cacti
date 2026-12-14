@@ -192,6 +192,9 @@ class CactiFilesystem implements CactiFilesystemInterface {
 	 * before its entries are removed, and checked to be the same directory (not a link
 	 * swapped in meanwhile) before every removal, so a link put in the tree during the removal
 	 * is taken off, never followed. A link is removed, not entered.
+	 * Some window remains between the last check and the removal that follows it: the directory
+	 * cannot be renamed to a private place first, because its parent is not necessarily one only
+	 * this process can write to. Where that matters, keep the tree out of reach of other users.
 	 *
 	 * @param string $path    the path
 	 * @param bool   $windows whether Windows rules apply
@@ -203,7 +206,9 @@ class CactiFilesystem implements CactiFilesystemInterface {
 			$identity = $this->identity($path);
 			$names    = @scandir($path);
 
-			if ($names === false) {
+			// The directory is checked again after it is read: a link swapped in before the
+			// listing is caught here, and one swapped in later by the check before each removal.
+			if ($names === false || $identity === 'link-or-missing' || $this->identity($path) !== $identity) {
 				throw new CactiFilesystemException("Unable to remove $path", $path, 'remove');
 			}
 
@@ -223,6 +228,8 @@ class CactiFilesystem implements CactiFilesystemInterface {
 
 	/** The device and inode of a path without following a link; empty where the system has none. */
 	protected function identity(string $path): string {
+		// PHP caches stat results; a stale answer would hide the very swap this looks for.
+		clearstatcache(true, $path);
 		$stat = @lstat($path);
 
 		return $stat === false || is_link($path) ? 'link-or-missing' : $stat['dev'] . ':' . $stat['ino'];
@@ -307,7 +314,7 @@ class CactiFilesystem implements CactiFilesystemInterface {
 		$now  = @lstat($path);
 
 		if ($open === false || $now === false || is_link($path) || ($open['ino'] !== 0 && ($open['ino'] !== $now['ino'] || $open['dev'] !== $now['dev']))) {
-			throw new CactiFilesystemException("Temporary file $path was replaced", $path, 'write');
+			throw new CactiFilesystemException("File $path was replaced while it was open", $path, 'write');
 		}
 	}
 
@@ -425,11 +432,14 @@ class CactiFilesystem implements CactiFilesystemInterface {
 		if ($mode !== null && !file_exists($filename)) {
 			$handle = $this->withUmask(~$mode & 0777, static fn () => @fopen($filename, 'xb'));
 
-			if ($handle) {
-				fclose($handle);
-				// fopen() never makes execute bits; set them when the file is new.
+			// fopen() never makes execute bits. Set them only while the file is still open and
+			// the name still leads to it, so a link swapped in meanwhile is not chmodded.
+			if ($handle && ($mode & 0111)) {
+				$this->checkTemporary($handle, $filename);
 				$this->setMode($filename, $mode);
 			}
+
+			is_resource($handle) && fclose($handle);
 		}
 
 		if (@file_put_contents($filename, $content, FILE_APPEND | ($lock ? LOCK_EX : 0)) === false) {

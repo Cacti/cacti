@@ -501,7 +501,7 @@ it('refuses a directory that changes while it is being emptied', function () {
 
 		#[\Override]
 		protected function identity(string $path): string {
-			return 'identity-' . $this->calls++;
+			return ++$this->calls <= 2 ? 'same' : 'swapped';
 		}
 	};
 
@@ -548,4 +548,75 @@ it('creates an executable append target and reads with a limit of any size', fun
 
 	expect(fileperms($this->root . '/run.sh') & 0777)->toBe(0755)
 		->and(CactiFilesystem::readFile($this->root . '/data', PHP_INT_MAX))->toBe('abc');
+});
+
+it('refuses to remove a directory that is a link or missing when it is first checked', function () {
+	mkdir($this->root . '/tree');
+	touch($this->root . '/tree/a');
+
+	$filesystem = new class () extends CactiFilesystem {
+		#[\Override]
+		protected function identity(string $path): string {
+			return 'link-or-missing';
+		}
+	};
+
+	expect(fn () => $filesystem->delete($this->root . '/tree'))->toThrow(CactiFilesystemException::class, 'Unable to remove')
+		->and(file_exists($this->root . '/tree/a'))->toBeTrue();
+});
+
+it('refuses a directory swapped after it was listed, before the first removal', function () {
+	mkdir($this->root . '/tree');
+	touch($this->root . '/tree/a');
+
+	// Same on the baseline and the first look, different on the one after the listing.
+	$filesystem = new class () extends CactiFilesystem {
+		private int $calls = 0;
+
+		#[\Override]
+		protected function identity(string $path): string {
+			return ++$this->calls === 1 ? 'same' : 'swapped';
+		}
+	};
+
+	expect(fn () => $filesystem->delete($this->root . '/tree'))->toThrow(CactiFilesystemException::class, 'Unable to remove')
+		->and(file_exists($this->root . '/tree/a'))->toBeTrue();
+});
+
+it('sees a directory replaced by a link even when stat results were cached', function () {
+	mkdir($this->root . '/one');
+	mkdir($this->root . '/two');
+	$identity = Closure::bind(fn (string $path) => $this->identity($path), new CactiFilesystem(), CactiFilesystem::class);
+	$first    = $identity($this->root . '/one');
+
+	rmdir($this->root . '/one');
+	symlink($this->root . '/two', $this->root . '/one');
+
+	expect($first)->toMatch('~^\d+:\d+$~')
+		->and($identity($this->root . '/one'))->toBe('link-or-missing');
+});
+
+it('does not chmod a link swapped in after an executable file was created', function () {
+	$other = $this->root . '/victim';
+	touch($other);
+	chmod($other, 0600);
+
+	// Swap the file for a link to the victim once it exists, before the mode is set.
+	$filesystem = new class ($other) extends CactiFilesystem {
+		public function __construct(private string $victim) {
+		}
+
+		#[\Override]
+		protected function identity(string $path): string {
+			return '';
+		}
+	};
+	$check = Closure::bind(fn ($handle, string $path) => $this->checkTemporary($handle, $path), $filesystem, CactiFilesystem::class);
+	$path  = $this->root . '/run.sh';
+	$h     = fopen($path, 'xb');
+	unlink($path);
+	symlink($other, $path);
+
+	expect(fn () => $check($h, $path))->toThrow(CactiFilesystemException::class, 'was replaced')
+		->and(fileperms($other) & 0777)->toBe(0600);
 });
