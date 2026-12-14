@@ -1991,8 +1991,10 @@ function is_error_message() : bool {
 
 /**
  * Get the level for the current message
+ *
+ * @param mixed $current_message The message, MESSAGE_LEVEL_NONE when it is plain text
  */
-function get_message_level(array $current_message) : int {
+function get_message_level(mixed $current_message) : int {
 	$current_level = MESSAGE_LEVEL_NONE;
 
 	if (isset($current_message['level'])) {
@@ -2015,8 +2017,10 @@ function get_message_level(array $current_message) : int {
 
 /**
  * Get the title for the current message
+ *
+ * @param mixed $current_message The message, null when it is plain text
  */
-function get_message_title(array $current_message) : mixed {
+function get_message_title(mixed $current_message) : mixed {
 	$current_title = null;
 
 	if (isset($current_message['title'])) {
@@ -2084,7 +2088,8 @@ function get_message_max_type(mixed $output_messages = null) : int {
 
 	if (is_array($output_messages)) {
 		foreach ($output_messages as $current_message_id => $current_message) {
-			$current_level = get_message_level($current_message);
+			// display_output_messages() shows a plain-text message as an error
+			$current_level = is_array($current_message) ? get_message_level($current_message) : MESSAGE_LEVEL_ERROR;
 
 			if ($current_level == MESSAGE_LEVEL_NONE && isset($messages[$current_message_id])) {
 				$current_level = get_message_level($messages[$current_message_id]);
