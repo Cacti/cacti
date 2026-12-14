@@ -1079,6 +1079,12 @@ msgstr "Włącz"
 msgid "Disable"
 msgstr "Wyłącz"
 
+#: automation_graph_rules.php automation_tree_rules.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Rule Item no longer exists or does not belong to this Rule."
+msgstr "Nazwa tego szablonu wykresu."
+
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr ""
@@ -1817,6 +1823,10 @@ msgid "Clear Filtered"
 msgstr "Przezroczysty, filtrowany"
 
 #: automation_snmp.php
+msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
+msgstr ""
+
+#: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr "Kliknij \"Continue\" (Kontynuuj), aby usunąć następujące opcje SNMP."
 
@@ -2213,6 +2223,10 @@ msgid "Invalid CDEF"
 msgstr "Nieprawidłowa"
 
 #: cdef.php
+msgid "The CDEF Item no longer exists or does not belong to this CDEF."
+msgstr ""
+
+#: cdef.php
 msgid "One or more CDEFs are in use and cannot be deleted."
 msgstr ""
 
@@ -2605,6 +2619,12 @@ msgid "No Color Templates Found"
 msgstr "Nie znaleziono szablonów kolorów"
 
 #: color_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Color Template Item no longer exists or does not belong to this Color Template."
+msgstr "Nazwa tego szablonu wykresu."
+
+#: color_templates_items.php
 msgid "Color Template or Item not found."
 msgstr "Nie znaleziono szablonu kolorów ani elementu."
 
@@ -2969,6 +2989,12 @@ msgid "Input Whitelisting is in effect.  Changes in this Data Input Method requi
 msgstr ""
 
 #: data_input.php
+#, fuzzy
+#| msgid "The method used to gather information for this Data Input Method."
+msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
+msgstr "Metoda używana do zbierania informacji dla tej metody wprowadzania danych."
+
+#: data_input.php
 #, php-format
 msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr ""
@@ -3185,6 +3211,12 @@ msgid "The XML Path must be an existing file under the Cacti resource directory.
 msgstr ""
 
 #: data_queries.php
+#, fuzzy
+#| msgid "The number of Graphs Templates using this Data Query."
+msgid "The associated Graph Template no longer exists or does not belong to this Data Query."
+msgstr "Liczba szablonów wykresów wykorzystujących to zapytanie o dane."
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "Kliknij 'Kontynuuj', aby usunąć poniższe zapytanie o dane."
@@ -3215,6 +3247,12 @@ msgid_plural "Duplicate Data Queries"
 msgstr[0] "Duplikuj zapytanie o dane"
 msgstr[1] "Duplikuj zapytania o dane"
 msgstr[2] "Duplikuj zapytania o dane"
+
+#: data_queries.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
+msgstr "Nazwa tego szablonu wykresu."
 
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
@@ -3383,6 +3421,12 @@ msgstr ""
 #: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Zmiana tętna na tej stronie nie zmienia tętna dla istniejących źródeł danych.  Użyj funkcji „Tune” RRDtool, aby wprowadzić tę zmianę w istniejących biciach serca RRDfiles, lub uruchom narzędzie CLI update_heartbeat.php, aby poprawić.<br>"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The RRA no longer exists or does not belong to this Data Source Profile."
+msgstr "Nazwa tego szablonu wykresu."
 
 #: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile"
@@ -3615,6 +3659,12 @@ msgid "Reapply Suggested Names"
 msgstr "Ponownie zastosuj sugerowane nazwy"
 
 #: data_sources.php
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Source Item no longer exists or does not belong to this Data Source."
+msgstr "Metoda wprowadzania danych stosowana do gromadzenia danych dla źródeł danych powiązanych z zapytaniem o dane."
+
+#: data_sources.php
 msgid "Click 'Continue' to delete the following Data Source"
 msgid_plural "Click 'Continue' to delete following Data Sources"
 msgstr[0] "Kliknij 'Kontynuuj', aby usunąć poniższe źródło danych"
@@ -3730,6 +3780,12 @@ msgstr "Nic nie zostało wprowadzone"
 #: data_sources.php data_templates.php
 msgid "No Input Fields for the Selected Data Input Source"
 msgstr "Brak pól wejściowych dla wybranego źródła danych wejściowych"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Data Source does not exist."
+msgid "The Data Source no longer exists."
+msgstr "Źródło danych nie istnieje."
 
 #: data_sources.php
 msgid "The RRDfile could not be read, so no repairs were performed."
@@ -3937,6 +3993,12 @@ msgstr "Brak agregatów"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Zmiana ustawień konta"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Data Source Item no longer exists or does not belong to this Data Template."
+msgstr "Nazwa tego szablonu wykresu."
 
 #: data_templates.php
 #, php-format
@@ -4276,6 +4338,10 @@ msgid "Quick Sync Graphs"
 msgstr "Wykresy synchronizacji"
 
 #: graph_templates.php
+msgid "The Graph Template no longer exists or does not match this form."
+msgstr ""
+
+#: graph_templates.php
 #, php-format
 msgid "Sync of Graph Template '%s' Resulted in %s Repairs!"
 msgstr "Synchronizacja szablonu wykresu '%s' zaowocowała naprawami %s!"
@@ -4413,6 +4479,12 @@ msgid "The Graph Item Input relationship is invalid."
 msgstr ""
 
 #: graph_templates_inputs.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item Input no longer exists or does not belong to this Graph Template."
+msgstr "Nazwa tego szablonu wykresu."
+
+#: graph_templates_inputs.php
 #, php-format
 msgid "Graph Item Inputs [edit graph: %s]"
 msgstr "Wejścia elementów wykresu [edytuj wykres: %s]"
@@ -4441,6 +4513,12 @@ msgstr "Max:"
 #: graph_templates_items.php graphs_items.php
 msgid "Min:"
 msgstr "Min:"
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph Template."
+msgstr "Nazwa tego szablonu wykresu."
 
 #: graph_templates_items.php
 #, php-format
@@ -4652,6 +4730,12 @@ msgstr "Utworzony wykres: %s"
 #: graphs.php lib/template.php
 msgid "ERROR: No Data Source associated. Check Template"
 msgstr "ERROR: Brak źródła danych. Szablon kontrolny"
+
+#: graphs.php
+#, fuzzy
+#| msgid "The Graph you requested does not exist."
+msgid "The Graph no longer exists or does not match this form."
+msgstr "Żądany wykres nie istnieje."
 
 #: graphs.php
 msgid "A Graph Item Input contains an invalid field or value."
@@ -4875,6 +4959,12 @@ msgstr "Wewnętrzny identyfikator bazy danych dla tego wykresu.  Przydatne podcz
 #: graphs.php
 msgid "Empty Graph"
 msgstr "Pusty wykres"
+
+#: graphs_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph."
+msgstr "Nazwa tego szablonu wykresu."
 
 #: graphs_items.php
 msgid "Data Sources [No Device]"
@@ -20431,6 +20521,10 @@ msgid "Severity Level: %s"
 msgstr "Poziom dotkliwości: %s"
 
 #: vdef.php
+msgid "The VDEF Item no longer exists or does not belong to this VDEF."
+msgstr ""
+
+#: vdef.php
 msgid "VDEF not found."
 msgstr "Nie znaleziono VDEF."
 
@@ -20621,12 +20715,6 @@ msgstr "Jeśli to źródło danych nie jest długo używane przez Graphs, można
 #: gprint_presets.php
 msgid "One or more GPRINT Presets are in use and cannot be deleted."
 msgstr ""
-
-#: graph_templates_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
-msgid "The Graph Item does not belong to this Graph Template."
-msgstr "Nazwa tego szablonu wykresu."
 
 #: graph_templates_items.php graphs_items.php
 msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."
