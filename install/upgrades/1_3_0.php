@@ -88,7 +88,7 @@ function upgrade_to_1_3_0() : void {
 	db_install_add_column('poller', ['name' => 'dbsslcapath', 'type' => 'varchar(255)', 'after' => 'dbsslca']);
 	db_install_add_column('poller', ['name' => 'dbsslverifyservercert', 'type' => 'char(3)', 'after' => 'dbsslcapath', 'default' => 'on']);
 
-	db_install_add_column('host', ['name' => 'created', 'type' => 'timestamp', 'default' => 'CURRENT_TIMESTAMP']);
+	db_install_add_column('host', ['name' => 'created', 'type' => 'timestamp', 'NULL' => false, 'default' => 'CURRENT_TIMESTAMP']);
 	db_install_add_column('host', ['name' => 'snmp_options', 'type' => 'tinyint(3)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'external_id']);
 	db_install_add_column('host', ['name' => 'status_options_date', 'type' => 'timestamp', 'NULL' => false, 'default' => '0000-00-00', 'after' => 'status_rec_date']);
 	db_install_add_column('host', ['name' => 'snmp_retries', 'type' => 'tinyint(3) unsigned', 'NULL' => false, 'default' => '3', 'after' => 'snmp_timeout']);
@@ -242,12 +242,22 @@ function upgrade_to_1_3_0() : void {
 	$data['columns'][]  = ['name' => 'changelog', 'type' => 'blob', 'NULL' => true];
 	$data['columns'][]  = ['name' => 'archive', 'type' => 'longblob', 'NULL' => true];
 	$data['columns'][]  = ['name' => 'last_updated', 'type' => 'timestamp', 'NULL' => true, 'default' => 'CURRENT_TIMESTAMP'];
+	$data['columns'][]  = ['name' => 'is_branch', 'unsigned' => true, 'type' => 'tinyint(1)', 'NULL' => false, 'default' => '0'];
 	$data['primary']    = 'plugin`,`tag_name';
 	$data['type']       = 'InnoDB';
 	$data['charset']    = 'utf8mb4';
 	$data['collate']    = 'utf8mb4_unicode_ci';
 	$data['row_format'] = 'Dynamic';
+	$had_branch_flag    = db_column_exists('plugin_available', 'is_branch');
+
 	db_install_update_table('plugin_available', $data);
+
+	// Rows fetched before is_branch existed do not record whether they came
+	// from a branch, and their archives were requested by an ambiguous ref.
+	// They are a download cache, so drop them once; the next fetch rebuilds them.
+	if (!$had_branch_flag) {
+		db_install_execute('DELETE FROM plugin_available');
+	}
 
 	$data               = [];
 	$data['columns'][]  = ['name' => 'id', 'unsigned' => true, 'type' => 'mediumint(8)', 'NULL' => false, 'auto_increment' => true];
@@ -515,6 +525,8 @@ function upgrade_to_1_3_0() : void {
 
 	upgrade_input_data_1_3_0();
 
+	upgrade_user_auth_disabled_reason_1_3_0();
+
 	// the database connection of each registered process, so a process killed for running too
 	// long does not leave its statement running on the server
 	db_install_add_column('processes', ['name' => 'connection_id', 'type' => 'bigint(20)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'timeout']);
@@ -686,6 +698,38 @@ function upgrade_to_1_3_0() : void {
 	$data['comment']    = 'Holds Scheduled Reports';
 	$data['row_format'] = 'Dynamic';
 	db_install_update_table('reports_queued', $data);
+
+	$data               = [];
+	$data['columns'][]  = ['name' => 'id', 'unsigned' => true, 'type' => 'bigint(20)', 'NULL' => false, 'auto_increment' => true];
+	$data['columns'][]  = ['name' => 'message_id', 'type' => 'char(32)', 'NULL' => false];
+	$data['columns'][]  = ['name' => 'queue_name', 'type' => 'varchar(64)', 'NULL' => false];
+	$data['columns'][]  = ['name' => 'topic', 'type' => 'varchar(128)', 'NULL' => false];
+	$data['columns'][]  = ['name' => 'message_type', 'type' => 'varchar(191)', 'NULL' => false];
+	$data['columns'][]  = ['name' => 'payload', 'type' => 'longblob', 'NULL' => false];
+	$data['columns'][]  = ['name' => 'metadata', 'type' => 'blob', 'NULL' => false];
+	$data['columns'][]  = ['name' => 'status', 'type' => 'varchar(16)', 'NULL' => false, 'default' => 'pending'];
+	$data['columns'][]  = ['name' => 'priority', 'unsigned' => true, 'type' => 'tinyint(3)', 'NULL' => false, 'default' => '50'];
+	$data['columns'][]  = ['name' => 'available_at', 'type' => 'timestamp', 'NULL' => false, 'default' => 'CURRENT_TIMESTAMP'];
+	$data['columns'][]  = ['name' => 'reserved_until', 'type' => 'timestamp', 'NULL' => true];
+	$data['columns'][]  = ['name' => 'reservation_token', 'type' => 'char(48)', 'NULL' => true];
+	$data['columns'][]  = ['name' => 'attempts', 'unsigned' => true, 'type' => 'smallint(5)', 'NULL' => false, 'default' => '0'];
+	$data['columns'][]  = ['name' => 'max_attempts', 'unsigned' => true, 'type' => 'smallint(5)', 'NULL' => false, 'default' => '5'];
+	$data['columns'][]  = ['name' => 'last_error', 'type' => 'text', 'NULL' => true];
+	$data['columns'][]  = ['name' => 'created_at', 'type' => 'timestamp', 'NULL' => false, 'default' => 'CURRENT_TIMESTAMP'];
+	$data['columns'][]  = ['name' => 'completed_at', 'type' => 'timestamp', 'NULL' => true];
+	$data['primary']    = 'id';
+	$data['keys'][]     = ['name' => 'message_id', 'columns' => ['message_id'], 'unique' => true];
+	$data['keys'][]     = ['name' => 'queue_ready', 'columns' => ['queue_name', 'status', 'priority', 'available_at', 'id']];
+	$data['keys'][]     = ['name' => 'queue_terminal', 'columns' => ['queue_name', 'status', 'completed_at']];
+	$data['keys'][]     = ['name' => 'status_completed', 'columns' => ['status', 'completed_at']];
+	$data['keys'][]     = ['name' => 'reservation_token', 'columns' => ['reservation_token']];
+	$data['keys'][]     = ['name' => 'queue_reap', 'columns' => ['queue_name', 'status', 'reserved_until']];
+	$data['type']       = 'InnoDB';
+	$data['charset']    = 'utf8mb4';
+	$data['collate']    = 'utf8mb4_unicode_ci';
+	$data['comment']    = 'Cacti asynchronous queue messages';
+	$data['row_format'] = 'Dynamic';
+	db_install_update_table('queue_messages', $data);
 
 	$data               = [];
 	$data['columns'][]  = ['name' => 'host_id', 'unsigned' => true, 'type' => 'mediumint(8)', 'NULL' => false, 'default' => '0'];
@@ -1596,4 +1640,13 @@ function upgrade_input_data_1_3_0() : void {
 			WHERE dtd.id = data_input_data.data_template_data_id
 			AND dif.id = data_input_data.data_input_field_id
 		)');
+}
+
+/**
+ * Adds user_auth.disabled_reason, which marks an account the inactive account
+ * policy disabled so User Management can tell it from one an administrator
+ * disabled. Adding the column again is a no-op, so the upgrade can be rerun.
+ */
+function upgrade_user_auth_disabled_reason_1_3_0() : void {
+	db_install_add_column('user_auth', ['name' => 'disabled_reason', 'type' => 'varchar(20)', 'NULL' => false, 'default' => '', 'after' => 'tfa_secret']);
 }

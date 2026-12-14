@@ -2,6 +2,15 @@
 declare(strict_types = 1);
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
+/** Fetch through cacti_http(), which refuses loopback addresses unless their origin is named. */
+function library_catalog_fetcher(string $base): Cacti\Plugin\PluginFetcher {
+	return new Cacti\Plugin\PluginFetcher(
+		static fn (string $method, string $url, array $options = []): array => cacti_http($method, $url, $options + ['private_network_origins' => [cacti_http_origin($base)]]),
+		static fn (string $host): array => [$host],
+		true
+	);
+}
+
 /** Exercise the catalog's actual HTTP, archive, and database boundaries. */
 function library_plugin_catalog(): void {
 	require_once __DIR__ . '/../../Helpers/SourceSlice.php';
@@ -16,12 +25,14 @@ function library_plugin_catalog(): void {
 	$session  = $_SESSION;
 	$previous = [];
 
-	foreach (['github_repository', 'github_user', 'github_access_token'] as $option) {
+	foreach (['github_repository', 'github_user', 'github_access_token', 'github_allow_http'] as $option) {
 		$previous[$option] = read_config_option($option);
 	}
 
 	try {
 		$archive = new PharData($directory . '/fixture.tar');
+		$archive->addFromString('repository-root/INFO', "[info]\nname = $plugin\nversion = 1\nlongname = Catalog fixture\nauthor = Cacti tests\ncompat = 1.3.0\n");
+		$archive->addFromString('repository-root/setup.php', "<?php\n");
 		$archive->addFromString('repository-root/payload.txt', 'Original catalog payload');
 		$archive->addFromString('repository-root/nested/readme.txt', 'Nested file');
 		$archive->addFromString('repository-root/.github/secret.txt', 'Excluded metadata');
@@ -49,14 +60,14 @@ if ($path === '/rate-limit') {
 } elseif (str_ends_with($path, '/releases')) {
     echo json_encode($mode === 'releases' ? false : [['tag_name' => 'v1', 'published_at' => '2026-01-02T03:04:05Z', 'body' => 'Fixture release notes']]);
 } elseif (str_contains($path, '/contents/')) {
-    if ($mode === 'contents' || ($mode === 'branchcontents' && ($_GET['ref'] ?? '') === 'main')) {
+    if ($mode === 'contents' || ($mode === 'branchcontents' && ($_GET['ref'] ?? '') === 'refs/heads/main')) {
         echo 'false';
     } else {
-        $text = basename($path) === 'INFO' ? "compat = 1.3\nrequires = dependency\nlongname = Catalog fixture\nhomepage = https://example.invalid/catalog\nauthor = Cacti tests\n" : 'Fixture ' . basename($path);
+        $text = basename($path) === 'INFO' ? "[info]\ncompat = 1.3\nrequires = dependency\nlongname = Catalog fixture\nhomepage = https://example.invalid/catalog\nauthor = Cacti tests\n" : 'Fixture ' . basename($path);
         echo json_encode(['content' => base64_encode($text)]);
     }
-} elseif (str_ends_with($path, '/tarball')) {
-    if ($mode === 'tarball' || ($mode === 'branchtarball' && ($_GET['ref'] ?? '') === 'main')) {
+} elseif (str_contains($path, '/tarball/')) {
+    if ($mode === 'tarball' || ($mode === 'branchtarball' && str_ends_with(rawurldecode($path), '/tarball/refs/heads/main'))) {
         http_response_code(429);
     } else {
         readfile(__DIR__ . '/fixture.tar.gz');
@@ -94,13 +105,19 @@ PHP;
 		set_config_option('github_repository', $base);
 		set_config_option('github_user', 'fixture');
 		set_config_option('github_access_token', '');
-		library_expect(plugin_make_github_request($base . '/auth'), ['authorized' => false], 'Unauthenticated repository requests omit credentials');
+		set_config_option('github_allow_http', 'on');
+		unset($_SESSION[SESS_MESSAGES]['curl_error']);
+		library_expect(plugin_make_github_request($base . '/auth'), false, 'A repository on a loopback address is refused');
+		library_expect(str_contains($_SESSION[SESS_MESSAGES]['curl_error']['message'] ?? '', 'disallowed address'), true, 'The refusal names the disallowed address');
+		library_expect(plugin_make_github_request($base . '/auth', 'json', library_catalog_fetcher($base)), ['authorized' => false], 'Unauthenticated repository requests omit credentials');
 		set_config_option('github_access_token', bin2hex(random_bytes(16)));
-		library_expect(plugin_make_github_request($base . '/auth'), ['authorized' => true], 'Configured credentials reach only the isolated repository');
-		library_expect(plugin_make_github_request($base . '/raw', 'raw'), 'Fixture raw bytes', 'Raw repository responses preserve their bytes');
-		library_expect(plugin_make_github_request($base . '/rate-limit'), false, 'Rate-limited repository cannot report success');
+		$fetcher = library_catalog_fetcher($base);
+		library_expect(in_array('Authorization: Bearer ' . read_config_option('github_access_token'), $fetcher->headers(), true), true, 'The fetcher holds the configured credentials');
+		library_expect(plugin_make_github_request($base . '/auth', 'json', $fetcher), ['authorized' => false], 'Credentials are never sent over plain HTTP');
+		library_expect(plugin_make_github_request($base . '/raw', 'raw', $fetcher), 'Fixture raw bytes', 'Raw repository responses preserve their bytes');
+		library_expect(plugin_make_github_request($base . '/rate-limit', 'json', $fetcher), false, 'Rate-limited repository cannot report success');
 		library_expect($_SESSION[SESS_MESSAGES]['rate_limited']['message'], 'Fixture rate limit', 'Rate-limit message reaches the operator');
-		$plugins = plugin_fetch_latest_plugins();
+		$plugins = plugin_fetch_latest_plugins($fetcher);
 		library_expect(array_keys($plugins), [$plugin], 'Catalog ignores unrelated repositories');
 		$rows = db_fetch_assoc_prepared('SELECT * FROM plugin_available WHERE plugin = ? ORDER BY tag_name', [$plugin]);
 		library_expect(array_column($rows, 'tag_name'), ['main', 'v1'], 'Catalog stores the actual default branch and release');
@@ -113,7 +130,7 @@ PHP;
 			library_expect(base64_decode($row['readme'], true), 'Fixture README.md', 'Stored readme retains its original bytes');
 		}
 		$before = count(file($directory . '/requests.log'));
-		plugin_fetch_latest_plugins();
+		plugin_fetch_latest_plugins($fetcher);
 		library_expect(count(file($directory . '/requests.log')) - $before, 3, 'Unchanged release and branch avoid content and archive downloads');
 		library_expect(db_fetch_assoc_prepared('SELECT * FROM plugin_available WHERE plugin = ? ORDER BY tag_name', [$plugin]), $rows, 'Unchanged catalog does not rewrite stored metadata');
 		library_expect(db_execute_prepared('INSERT INTO plugin_config (directory, name, status) VALUES (?, ?, ?)', [$plugin, 'Catalog restore fixture', 4]), true, 'Archive fixture owns its disabled plugin record');
@@ -131,7 +148,7 @@ PHP;
 			ob_start();
 
 			try {
-				$result = plugin_fetch_latest_plugins();
+				$result = plugin_fetch_latest_plugins($fetcher);
 				$output = ob_get_contents();
 			} finally {
 				ob_end_clean();
@@ -141,13 +158,13 @@ PHP;
 			library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_available WHERE plugin = ?', [$plugin]), str_starts_with($mode, 'branch') ? 1 : 0, 'Only completely fetched entries survive a later catalog failure');
 		}
 		file_put_contents($directory . '/mode', 'ok');
-		library_expect(isset(plugin_fetch_latest_plugins()[$plugin]['main']), true, 'Catalog retry recovers the missing branch');
+		library_expect(isset(plugin_fetch_latest_plugins($fetcher)[$plugin]['main']), true, 'Catalog retry recovers the missing branch');
 		library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_available WHERE plugin = ?', [$plugin]), 2, 'Catalog retry restores both complete entries');
 		file_put_contents($directory . '/mode', 'empty');
 		unset($_SESSION[SESS_MESSAGES]['plugins_fetched'], $_SESSION[SESS_MESSAGES]['rate_limited']);
-		library_expect(plugin_fetch_latest_plugins(), [], 'A repository owner without plugin repositories yields an empty catalog');
+		library_expect(plugin_fetch_latest_plugins($fetcher), [], 'A repository owner without plugin repositories yields an empty catalog');
 		library_expect($_SESSION[SESS_MESSAGES]['plugins_fetched']['level'] ?? null, MESSAGE_LEVEL_WARN, 'An empty catalog is reported as a warning');
-		library_expect(plugin_make_github_request($base . '/rate-limit-plain'), false, 'A rate limit without a message cannot report success');
+		library_expect(plugin_make_github_request($base . '/rate-limit-plain', 'json', $fetcher), false, 'A rate limit without a message cannot report success');
 		library_expect(str_contains($_SESSION[SESS_MESSAGES]['rate_limited']['message'] ?? '', 'personal access token'), true, 'A rate limit without a message suggests an access token');
 		library_plugin_catalog_web($directory, $plugin);
 	} finally {
@@ -195,7 +212,8 @@ cacti_fixture_source_function(CACTI_PATH_CLI . '/fetch_plugins.php', 'debug', ''
 register_shutdown_function(static function (): void {
     print json_encode($_SESSION[SESS_MESSAGES] ?? [], JSON_UNESCAPED_SLASHES);
 });
-var_export(plugin_fetch_latest_plugins());
+require_once CACTI_PATH_BASE . '/tests/fixtures/Core/LibraryPluginCatalog.php';
+var_export(plugin_fetch_latest_plugins(library_catalog_fetcher((string) read_config_option('github_repository'))));
 PHP;
 	library_expect(file_put_contents($directory . '/cacti.php', $router), strlen($router), 'Catalog web router is written completely');
 	library_expect(mkdir($directory . '/coverage', 0700), true, 'Catalog web server owns its coverage directory');

@@ -29,6 +29,18 @@
  */
 
 /**
+ * Formats one numeric reading without turning missing or malformed data into
+ * zero. Keep numeric strings intact so large counters do not lose precision.
+ */
+function poller_script_numeric_value(mixed $value) : string {
+	if (!is_numeric($value) || !is_finite((float) $value)) {
+		return 'U';
+	}
+
+	return trim((string) $value);
+}
+
+/**
  * Returns the directories searched for the system utilities the data input
  * scripts run. This is the PATH the Perl data input scripts set for
  * themselves, so a poller started with an unusual PATH finds the same tools.

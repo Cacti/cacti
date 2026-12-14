@@ -86,6 +86,11 @@ function db_fetch_cell_prepared($sql, $params = []) {
 		}
 	}
 
+	// secpass_login_expiry_check() reads the account again before the cookie signs it in
+	if (str_starts_with($sql, 'SELECT enabled FROM user_auth WHERE id = ?')) {
+		return $GLOBALS['auth_integration_users'][$params[0]]['enabled'] ?? '';
+	}
+
 	if (str_contains($sql, 'FROM user_auth') && str_contains($sql, 'WHERE username')) {
 		return $GLOBALS['auth_integration_usernames'][$params[0]] ?? 0;
 	}

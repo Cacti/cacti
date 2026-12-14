@@ -64,8 +64,8 @@ test('the save validator and the path resolver both apply the check', function (
 
 	expect($save)->toContain('!data_source_path_is_clean($value)');
 
-	$body = substr($lib, strpos($lib, 'function get_data_source_path('), 2500);
+	$body = substr($lib, strpos($lib, 'function get_data_source_path('), 2800);
 
-	expect($body)->toContain('!data_source_path_within_rra($data_source_path) || !data_source_path_is_clean($data_source_path)')
+	expect($body)->toContain('!data_source_path_in_unavailable_folder($data_source_path)) || !data_source_path_is_clean($data_source_path)')
 		->and($body)->toContain('generate_data_source_path($local_data_id)');
 });

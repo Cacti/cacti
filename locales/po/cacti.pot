@@ -1757,11 +1757,11 @@ msgid "IP Addresses to Ignore"
 msgstr ""
 
 #: automation_networks.php
-msgid "Enter valid comma separated list command of IP Addresses from this range to ignore."
+msgid "Enter a comma separated list of IP Addresses or CIDR blocks such as 192.168.1.0/28 from this range to ignore."
 msgstr ""
 
 #: automation_networks.php
-msgid "Comma delimited list of IP Addresses to not scan"
+msgid "Comma delimited list of IP Addresses or CIDR blocks to not scan"
 msgstr ""
 
 #: automation_networks.php
@@ -1810,7 +1810,7 @@ msgstr ""
 msgid "After the selected Run Limit, the discovery process will be terminated."
 msgstr ""
 
-#: automation_networks.php lib/html_filter.php
+#: automation_networks.php include/global_settings.php lib/html_filter.php
 #, php-format
 msgid "%d Minute"
 msgstr ""
@@ -1822,6 +1822,7 @@ msgid "%d Minutes"
 msgstr ""
 
 #: automation_networks.php include/global_arrays.php
+#: include/global_settings.php
 #, php-format
 msgid "%d Hour"
 msgstr ""
@@ -8179,7 +8180,7 @@ msgstr ""
 msgid "After Boost"
 msgstr ""
 
-#: include/global_arrays.php
+#: include/global_arrays.php include/global_settings.php
 #, php-format
 msgid "%d MBytes"
 msgstr ""
@@ -10671,6 +10672,10 @@ msgid "Device Defaults"
 msgstr ""
 
 #: include/global_settings.php
+msgid "Queue"
+msgstr ""
+
+#: include/global_settings.php
 msgid "Scheduler"
 msgstr ""
 
@@ -12380,6 +12385,63 @@ msgid "24 Hour Guarded Poller Ratio average/max Runtime"
 msgstr ""
 
 #: include/global_settings.php
+msgid "Asynchronous Queue"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Default Queue Transport"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The registered transport used when a queue has no explicit route."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Queue Transport Routes"
+msgstr ""
+
+#: include/global_settings.php
+msgid "A JSON object mapping queue names to registered transport names."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Queue Visibility Lease"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The default number of seconds a database message remains reserved."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Maximum Message Size"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The largest encoded message body that producers may queue and workers will decode."
+msgstr ""
+
+#: include/global_settings.php
+#, php-format
+msgid "%d KBytes"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Completed Message Retention"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The number of days completed database messages are retained."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Dead Message Retention"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The number of days dead-letter database messages are retained."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Max Running Tasks"
 msgstr ""
 
@@ -12757,8 +12819,6 @@ msgid "Expire Inactive Accounts"
 msgstr ""
 
 #: include/global_settings.php
-msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
-msgstr ""
 
 #: include/global_settings.php
 msgid "Expire Password"
@@ -13374,12 +13434,7 @@ msgid "Add Missing Data Sources"
 msgstr ""
 
 #: include/global_settings.php
-msgid ""
-"When an RRDfile update fails because the RRDfile does not contain a Data "
-"Source that its Data Template defines, add the missing Data Source to the "
-"RRDfile with 'rrdtool tune' and retry the update.  Each Data Source added is "
-"logged as a WARNING.  When disabled, the update failure is logged and the "
-"RRDfile is left unchanged.  Requires RRDtool 1.5 or later."
+msgid "When an RRDfile update fails because the RRDfile does not contain a Data Source that its Data Template defines, add the missing Data Source to the RRDfile with 'rrdtool tune' and retry the update.  Each Data Source added is logged as a WARNING.  When disabled, the update failure is logged and the RRDfile is left unchanged.  Requires RRDtool 1.5 or later."
 msgstr ""
 
 #: include/global_settings.php
@@ -13429,6 +13484,14 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "RRDtool Proxy Server"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Additional RRDfile Folders"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Cacti creates and updates RRDfiles only in its RRA folder.  If some of your RRDfiles are stored elsewhere, for example through a symbolic link to another disk, enter each of those folders here as an absolute path, one per line."
 msgstr ""
 
 #: include/global_settings.php
@@ -14499,6 +14562,16 @@ msgid "Added by Cacti Automation"
 msgstr ""
 
 #: lib/api_automation.php
+#, php-format
+msgid "ERROR: Network '%s' is Invalid.  Wildcards must be the trailing octets, such as 10.1.*.*."
+msgstr ""
+
+#: lib/api_automation.php
+#, php-format
+msgid "ERROR: Network '%s' is Invalid."
+msgstr ""
+
+#: lib/api_automation.php
 msgid "ERROR: IP ranges in the form of range1-range2 are no longer supported."
 msgstr ""
 
@@ -14684,16 +14757,6 @@ msgstr ""
 
 #: lib/api_automation.php
 #, php-format
-msgid "ERROR: Network '%s' is Invalid.  Wildcards must be the trailing octets, such as 10.1.*.*."
-msgstr ""
-
-#: lib/api_automation.php
-#, php-format
-msgid "ERROR: Network '%s' is Invalid."
-msgstr ""
-
-#: lib/api_automation.php
-#, php-format
 msgid "ERROR: The Subnet Ranges contain %s IP Addresses, more than the Automation limit of %s.  Split the Network or raise 'Maximum Addresses per Network' under Configuration > Settings > General."
 msgstr ""
 
@@ -14759,6 +14822,10 @@ msgstr ""
 #: lib/api_device.php
 #, php-format
 msgid "%d Stream Device(s) kept their Data Collector.  A Stream Device moves itself to the Data Collector that receives its data."
+msgstr ""
+
+#: lib/api_device.php
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
 msgstr ""
 
 #: lib/api_device.php
@@ -18590,6 +18657,15 @@ msgid "Disabled because the plugin is incompatible"
 msgstr ""
 
 #: lib/installer.php
+msgid "Important Upgrade Notice"
+msgstr ""
+
+#: lib/installer.php
+#, php-format
+msgid "Before you continue, change the crontab entry of Cacti to run %s instead of %s."
+msgstr ""
+
+#: lib/installer.php
 msgid "Confirm Upgrade"
 msgstr ""
 
@@ -19272,10 +19348,6 @@ msgid "default"
 msgstr ""
 
 #: lib/ping.php
-msgid "IPv6 support seems to be missing!"
-msgstr ""
-
-#: lib/ping.php
 #, php-format
 msgid "UDP ping error: %s"
 msgstr ""
@@ -19311,6 +19383,10 @@ msgstr ""
 
 #: lib/ping.php
 msgid "Ping not performed due to setting."
+msgstr ""
+
+#: lib/ping.php
+msgid "IPv6 support seems to be missing!"
 msgstr ""
 
 #: lib/plugins.php
@@ -19378,56 +19454,6 @@ msgstr ""
 
 #: lib/plugins.php
 #, php-format
-msgid "Restore failed!  The Plugin '%s' archive Restore failed.  Unable to create directory '%s'."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Restore failed!  The available Plugin '%s' Load failed.  Unable to create directory '%s'."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Restore failed!  The archived Plugin '%s' Restore failed. Unable to create directory %s"
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Load failed!  The available Plugin '%s' Load failed. Unable to create directory %s"
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Restore succeeded!  The archived Plugin '%s' Restore succeeded."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Load succeeded!  The available Plugin '%s' Load succeeded."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Restore failed!  The archived Plugin '%s' Restore failed.  Check the cacti.log for warnings."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Load failed!  The available Plugin '%s' Load failed.  Check the cacti.log for warnings."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Restore failed!  Unable to locate the archive record for Plugin '%s' in the database."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Load failed!  Unable to locate the available record for Plugin '%s' in the database."
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
 msgid "The Plugin '%s' has been archived successfully."
 msgstr ""
 
@@ -19443,11 +19469,6 @@ msgstr ""
 
 #: lib/plugins.php plugins.php
 msgid "Plugins"
-msgstr ""
-
-#: lib/plugins.php
-#, php-format
-msgid "Requires: Cacti >= %s"
 msgstr ""
 
 #: lib/plugins.php
@@ -19493,10 +19514,6 @@ msgstr ""
 #: lib/plugins.php
 #, php-format
 msgid "Unable to reach The Cacti Groups GitHub site.  No plugin data retrieved in %0.2f seconds."
-msgstr ""
-
-#: lib/plugins.php
-msgid "You have been rate limited by Google.  Please create yourself a personal access token before trying this again"
 msgstr ""
 
 #: lib/reports.php
@@ -22251,14 +22268,6 @@ msgid "Are you sure you want to Remove all Plugin Data and Settings?"
 msgstr ""
 
 #: plugins.php
-msgid "Restoring this Plugin Archive will overwrite the current Plugin directory.  If you really want to Restore this Plugin Archive, click 'Restore' below.  Otherwise click 'Cancel'."
-msgstr ""
-
-#: plugins.php
-msgid "Are you sure you want to Restore this Archive?"
-msgstr ""
-
-#: plugins.php
 msgid "Deleting this Plugin Archive is not reversible without a table restore.  If you really want to Delete the Plugin Archive, click 'Delete' below.  Otherwise click 'Cancel'."
 msgstr ""
 
@@ -22336,10 +22345,6 @@ msgstr ""
 
 #: plugins.php
 msgid "To enable fetching of plugins, set your credentials under Console > Configuration > Settings > General"
-msgstr ""
-
-#: plugins.php
-msgid "Restore Archive"
 msgstr ""
 
 #: plugins.php
@@ -23007,6 +23012,14 @@ msgstr ""
 #: pollers.php
 #, php-format
 msgid "You have already used this database hostname '%s'.  Please enter a non-duplicate database hostname."
+msgstr ""
+
+#: pollers.php
+msgid "The Data Collector id is not valid."
+msgstr ""
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
 msgstr ""
 
 #: pollers.php
@@ -24984,6 +24997,10 @@ msgid "User Settings %s"
 msgstr ""
 
 #: user_admin.php user_group_admin.php
+msgid "Unavailable"
+msgstr ""
+
+#: user_admin.php user_group_admin.php
 msgid "Permissions"
 msgstr ""
 
@@ -25066,10 +25083,6 @@ msgstr ""
 
 #: user_admin.php user_group_admin.php
 msgid "Template Policy"
-msgstr ""
-
-#: user_admin.php user_group_admin.php
-msgid "Unavailable"
 msgstr ""
 
 #: user_admin.php
@@ -25263,6 +25276,10 @@ msgstr ""
 
 #: user_group_admin.php
 msgid "Disable User Groups"
+msgstr ""
+
+#: user_group_admin.php
+msgid "Group name already in use."
 msgstr ""
 
 #: user_group_admin.php
@@ -25949,4 +25966,373 @@ msgstr ""
 
 #: vdef.php
 msgid "No VDEFs"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The number of days a local account may go without signing in before it is disabled, or 0 to never disable inactive accounts.  The Primary Admin, the Guest User, every user template account and the last enabled account with User Management rights are excluded from this policy.  An account that has never signed in starts its period at the next maintenance run."
+msgstr ""
+
+#: include/global_settings.php
+msgid "Warn Before Expiring Inactive Accounts"
+msgstr ""
+
+#: include/global_settings.php
+msgid "When a user signs in to an account that was within this number of days of being disabled for inactivity, warn them that unused accounts are disabled.  Use 0 to never warn."
+msgstr ""
+
+#: lib/Auth/LocalAuthLoginProvider.php
+msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
+msgstr ""
+
+#: lib/auth.php
+#, php-format
+msgid "Your account had not been used for %d days.  Accounts that are not used for %d days are disabled."
+msgstr ""
+
+#: user_admin.php
+msgid "Disabled for Inactivity"
+msgstr ""
+
+#: user_admin.php
+msgid "No (Inactive)"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Allow HTTP Plugin Repository"
+msgstr ""
+
+#: include/global_settings.php
+msgid "The Base API Repository URL must use HTTPS. Check this only for a lab mirror that cannot offer HTTPS; plugin archives are then fetched without transport encryption, and the Personal Access Token is not sent to it."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin archive is larger than the size limit."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin archive could not be decompressed or expands past the size limit."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin archive expands past the size limit."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin archive is truncated."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin archive contains a link or special file, which is not allowed."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin archive contains too many entries."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin directory is missing."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "A plugin file could not be read."
+msgstr ""
+
+#: lib/Plugin/PluginArchive.php
+msgid "The plugin archive is corrupt."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' was not loaded. Its downloaded archive could not be found."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' was not loaded. Installing from a development branch is disabled; enable Unsafe Plugin Installs under Configuration > Settings > General to allow it."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' was not restored. The archive could not be found."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' cannot be installed. %s"
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' installation failed. Review the Cacti log."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' has been installed."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' could not be uninstalled. Check the Cacti log."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' has been uninstalled."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "The plugin archive contains version %s, not release %s."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin directory is a symbolic link and was not replaced."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Automatic archive before replacing version %s"
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' files were updated from %s to %s."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin name is not valid."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Another operation on Plugin '%s' is in progress. Try again shortly."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' could not be updated. The current files were left in place. Check the Cacti log."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin archive does not have the expected layout."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin staging directory is a symbolic link."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin archive contains a path outside the plugin directory."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "The plugin archive does not contain the required file %s."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "The plugin archive is for a plugin named '%s', not '%s'."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin archive does not match its recorded checksum and was not restored."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' is too large to archive, so it was not changed. Move its data out of the plugin directory first."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "A local plugin file could not be kept."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The current plugin directory could not be moved aside."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "The new plugin directory could not be moved into place, and the previous one could not be put back. Its files are in %s; move them to %s by hand."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The new plugin directory could not be moved into place."
+msgstr ""
+
+#: lib/Plugin/PluginPreflight.php
+#, php-format
+msgid "The plugin requires Cacti %s, but this is Cacti %s."
+msgstr ""
+
+#: lib/Plugin/PluginPreflight.php
+#, php-format
+msgid "The plugin requires PHP %s, but this is PHP %s."
+msgstr ""
+
+#: lib/Plugin/PluginPreflight.php
+#, php-format
+msgid "The plugin requires the PHP extension '%s', which is not loaded."
+msgstr ""
+
+#: lib/Plugin/PluginPreflight.php
+#, php-format
+msgid "The plugin requires the plugin '%s', which is not installed."
+msgstr ""
+
+#: lib/Plugin/PluginPreflight.php
+#, php-format
+msgid "The plugin requires '%s' %s, but version %s is installed."
+msgstr ""
+
+#: lib/Plugin/PluginPreflight.php
+msgid "The plugins directory is not writable by Cacti."
+msgstr ""
+
+#: lib/Plugin/PluginPreflight.php
+msgid "There is not enough free disk space to stage the plugin."
+msgstr ""
+
+#: lib/plugins.php
+#, php-format
+msgid "Requires: Cacti %s"
+msgstr ""
+
+#: lib/plugins.php
+msgid "(no version declared)"
+msgstr ""
+
+#: lib/plugins.php
+msgid "You have been rate limited by GitHub.  Please create yourself a personal access token before trying this again"
+msgstr ""
+
+#: lib/plugins.php
+#, php-format
+msgid "The plugin repository request failed: %s"
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The Upgrade could not be scheduled; check the Cacti log and run Upgrade from the command line."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' is not installed, so it cannot be upgraded."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' is already at version %s."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The new version was not recorded."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' was upgraded from %s to %s."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Run Upgrade to finish moving Plugin '%s' to version %s."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin upgrade step must take no arguments or the old and new versions."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin upgrade step reported a failure."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' upgrade from %s to %s failed at step '%s'."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin was disabled; check its directory before enabling it."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "The previous files could not be restored from archive %d."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "There was no archive of the previous files to restore."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "Its database may be partially upgraded. "
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The plugin was left disabled with the new files in place; fix the cause and run Upgrade again, or restore an archive."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Files added since the upgrade was scheduled are in archive %d."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The previous files were restored, but the plugin's database changes are not rolled back, so it may be partially upgraded and was left disabled. Plugin upgrade steps should be safe to run again; fix the cause, then load the new version again or re-enable the plugin."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The previous files and status were restored."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' could not be switched off before its files changed."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' %s is older than the installed %s. Confirm the downgrade to continue; database changes made by the newer version are not reverted."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+msgid "The restored plugin directory does not match its archive."
+msgstr ""
+
+#: lib/plugins.php
+#, php-format
+msgid "The Archive for Plugin '%s' is needed to roll back its pending Upgrade and was not removed."
+msgstr ""
+
+#: lib/plugins.php
+#, php-format
+msgid "Plugin '%s' could not be locked for this change. Check the database connection and the Cacti log."
+msgstr ""
+
+#: lib/plugins.php
+#, php-format
+msgid "Plugin '%s' is Awaiting Upgrade. Run its Upgrade before enabling, disabling or checking it."
+msgstr ""
+
+#: plugins.php
+msgid "This replaces the current Plugin directory with an archived or older copy.  Database changes made by the newer version are not reverted, so the older version may not work with them.  If you really want to continue, click 'Replace Files' below.  Otherwise click 'Cancel'."
+msgstr ""
+
+#: plugins.php
+msgid "Are you sure you want to replace this Plugin's files?"
+msgstr ""
+
+#: plugins.php
+msgid "Replace Files"
+msgstr ""
+
+#: plugins.php
+msgid "Run the Plugin Upgrade to finish installing the new version"
+msgstr ""
+
+#: plugins.php
+msgid "Plugin can not be archived while its Upgrade is pending"
 msgstr ""

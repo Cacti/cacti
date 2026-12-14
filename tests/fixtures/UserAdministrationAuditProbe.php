@@ -83,6 +83,9 @@ function sanitize_unserialize_selected_items($value) {
 function cacti_sizeof($value) {
 	return is_countable($value) ? count($value) : 0;
 }
+function secpass_check_pass($password) {
+	return 'ok';
+}
 function compat_password_hash($password, $algorithm) {
 	return password_hash($password, $algorithm);
 }

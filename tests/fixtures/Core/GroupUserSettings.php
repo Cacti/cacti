@@ -139,6 +139,14 @@ function cacti_sizeof(mixed $value) : int {
 	return is_countable($value) ? count($value) : 0;
 }
 
+// cacti_auth_transition() rotates the CSRF token, which this probe does not check.
+function csrf_guard() : object {
+	return new class() {
+		public function rotate() : void {
+		}
+	};
+}
+
 function check(bool $condition, string $label) : void {
 	if (!$condition) {
 		throw new RuntimeException('Failed: ' . $label);
@@ -169,7 +177,7 @@ function seed(int $user_id, string $custom, ?string $value, array $groups, strin
 	}
 }
 
-foreach (['read_user_group_setting', 'read_user_setting', 'get_selected_theme'] as $function) {
+foreach (['read_user_group_setting', 'read_user_setting', 'get_selected_theme', 'cacti_is_theme_name'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/functions.php', $function, __NAMESPACE__);
 }
 

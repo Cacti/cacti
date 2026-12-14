@@ -44,6 +44,28 @@ function db_execute_prepared(string $sql, array $params = []) : bool {
 		return true;
 	}
 
+	// An UPDATE touches the row only while it exists.
+	if (preg_match('/^UPDATE sessions\s+SET (.*?)\s+WHERE id = \?\s+AND user_id = \?$/s', trim($sql), $match)) {
+		$owner = array_pop($params);
+		$id    = array_pop($params);
+
+		if (isset($GLOBALS['sessions_table'][$id]) && (int) $GLOBALS['sessions_table'][$id]['user_id'] === (int) $owner) {
+			foreach (array_map('trim', explode(',', $match[1])) as $assignment) {
+				[$column, $value] = array_map('trim', explode('=', $assignment, 2));
+
+				if ($value === '?') {
+					$GLOBALS['sessions_table'][$id][$column] = array_shift($params);
+				} elseif ($value === $column . ' + 1') {
+					$GLOBALS['sessions_table'][$id][$column]++;
+				} else {
+					throw new \RuntimeException('Unexpected assignment: ' . $assignment);
+				}
+			}
+		}
+
+		return true;
+	}
+
 	if (!preg_match('/INSERT INTO sessions\s*\(([^)]*)\)\s*VALUES\s*\([^)]*\)\s*ON DUPLICATE KEY UPDATE(.*)$/s', $sql, $match)) {
 		throw new \RuntimeException('Unexpected query: ' . $sql);
 	}
@@ -74,8 +96,10 @@ function db_execute_prepared(string $sql, array $params = []) : bool {
 	return true;
 }
 
-function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
-	return $GLOBALS['sessions_table'][$params[0]]['data'] ?? false;
+function db_fetch_row_prepared(string $sql, array $params = []) : array {
+	$row = $GLOBALS['sessions_table'][$params[0]] ?? null;
+
+	return $row === null ? [] : ['data' => $row['data'], 'user_id' => $row['user_id']];
 }
 
 function check(bool $test, string $message) : void {
@@ -84,7 +108,7 @@ function check(bool $test, string $message) : void {
 	}
 }
 
-foreach (['cacti_db_session_read', 'cacti_db_session_write'] as $function) {
+foreach (['cacti_db_session_owner', 'cacti_db_session_read', 'cacti_db_session_write'] as $function) {
 	\cacti_fixture_source_function($root . '/include/session.php', $function, __NAMESPACE__);
 }
 
@@ -121,6 +145,47 @@ unset($_SESSION[SESS_USER_ID]);
 
 check(cacti_db_session_write('anonymous', $anonymous), 'writing a session that lost its user id failed');
 check((int) $GLOBALS['sessions_table']['anonymous']['user_id'] === 0, 'a session without a user id kept the previous user id');
+
+// A session whose row is deleted while one of its requests is still running
+// (a sign-out elsewhere, a revocation) stays deleted when that request ends.
+$_SESSION[SESS_USER_ID] = 7;
+
+check(cacti_db_session_write('revoked', $signed_in), 'writing a new signed-in session failed');
+check(cacti_db_session_read('revoked') === $signed_in, 'the signed-in session was not stored');
+
+unset($GLOBALS['sessions_table']['revoked']);
+
+check(cacti_db_session_write('revoked', $signed_in), 'writing a revoked session failed');
+check(!isset($GLOBALS['sessions_table']['revoked']), 'a session deleted during the request was stored again when the request ended');
+
+// Nor does that request take over a sign-in session that a later request
+// without a valid session started under the same id.
+check(cacti_db_session_read('revoked') === '', 'a deleted session did not read as empty');
+check(cacti_db_session_write('revoked', $signed_in), 'writing a session under a freed id failed');
+check(cacti_db_session_read('revoked') === $signed_in, 'a signed-in session could not be stored under a freed id');
+
+$GLOBALS['sessions_table']['revoked'] = ['data' => $anonymous, 'user_id' => 0] + $GLOBALS['sessions_table']['revoked'];
+
+check(cacti_db_session_write('revoked', $signed_in), 'writing over a replaced session failed');
+check((int) $GLOBALS['sessions_table']['revoked']['user_id'] === 0 && $GLOBALS['sessions_table']['revoked']['data'] === $anonymous,
+	'a request of a deleted session signed in the session that replaced it');
+
+unset($GLOBALS['sessions_table']['revoked']);
+
+// The same holds for a sign-in session that was deleted before sign-in.
+unset($_SESSION[SESS_USER_ID]);
+
+check(cacti_db_session_read('anonymous') === $anonymous, 'the sign-in session was not stored');
+
+unset($GLOBALS['sessions_table']['anonymous']);
+
+check(cacti_db_session_write('anonymous', $anonymous), 'writing a deleted sign-in session failed');
+check(!isset($GLOBALS['sessions_table']['anonymous']), 'a sign-in session deleted during the request was stored again');
+
+// A request that then starts over with the same id finds no row and may store one.
+check(cacti_db_session_read('anonymous') === '', 'a deleted session did not read as empty');
+check(cacti_db_session_write('anonymous', $anonymous), 'writing a session under a freed id failed');
+check(isset($GLOBALS['sessions_table']['anonymous']), 'a session read as missing could not be stored');
 
 session_abort();
 

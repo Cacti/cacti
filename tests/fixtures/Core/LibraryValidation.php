@@ -45,13 +45,13 @@ function library_archive_validation(): void {
 		library_expect(db_execute_prepared('INSERT INTO plugin_available (plugin, tag_name, archive) VALUES (?, ?, ?)', [$plugin, 'fixture', '%%%invalid-base64%%%']), true, 'Invalid available archive fixture is stored');
 
 		foreach ([['archive', $id], ['available', 'fixture']] as [$type, $identity]) {
-			unset($_SESSION[SESS_MESSAGES]['archive_failed']);
+			unset($_SESSION[SESS_MESSAGES]['plugin_archive_restore']);
 			library_expect(api_plugin_archive_restore($plugin, $identity, $type), false, 'Invalid stored encoding cannot report a successful restore');
-			library_expect($_SESSION[SESS_MESSAGES]['archive_failed']['level'], MESSAGE_LEVEL_ERROR, 'Invalid archive reports failure to the operator');
+			library_expect($_SESSION[SESS_MESSAGES]['plugin_archive_restore']['level'], MESSAGE_LEVEL_ERROR, 'Invalid archive reports failure to the operator');
 			library_expect(file_exists($destination), false, 'Rejected archive creates no destination');
 		}
 		api_plugin_archive($plugin);
-		library_expect($_SESSION[SESS_MESSAGES]['plugin_archive_failed']['level'], MESSAGE_LEVEL_ERROR, 'Missing plugin cannot report successful archival');
+		library_expect($_SESSION[SESS_MESSAGES]['plugin_archive']['level'], MESSAGE_LEVEL_ERROR, 'Missing plugin cannot report successful archival');
 		library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_config WHERE directory = ?', [$plugin]), 0, 'Rejected install creates no plugin state');
 	} finally {
 		db_execute_prepared('DELETE FROM plugin_archive WHERE plugin = ?', [$plugin]);
@@ -112,47 +112,48 @@ function library_archive_destination(): void {
 	$path        = CACTI_PATH_PLUGINS . '/' . $plugin;
 	$archivePath = sys_get_temp_dir() . '/' . $plugin . '.tar';
 	$session     = $_SESSION;
-	$stream      = fopen($path, 'x');
-	library_expect(is_resource($stream), true, 'Archive destination fixture owns its conflicting file');
-	fwrite($stream, 'Preserved destination');
-	fclose($stream);
+	$info        = "[info]\nname = $plugin\nversion = 1.0\nlongname = Blocked destination\nauthor = Cacti tests\ncompat = 1.3\n";
+	library_expect(mkdir($path, 0700), true, 'Archive destination fixture owns its plugin directory');
 
 	try {
+		file_put_contents($path . '/INFO', $info);
+		file_put_contents($path . '/setup.php', "<?php\n");
+		api_plugin_archive($plugin, 'Blocked destination');
+		$id = (string) db_fetch_cell_prepared('SELECT id FROM plugin_archive WHERE plugin = ?', [$plugin]);
+		library_expect($id !== '', true, 'Archive destination fixture owns a real backup');
+		unlink($path . '/INFO');
+		unlink($path . '/setup.php');
+		rmdir($path);
+		library_expect(file_put_contents($path, 'Preserved destination'), 21, 'A file takes the place of the plugin directory');
 		$archive = new PharData($archivePath);
+		$archive->addFromString('root/INFO', $info);
+		$archive->addFromString('root/setup.php', "<?php\n");
 		$archive->addFromString('root/payload.txt', 'Fixture archive payload');
 		unset($archive);
 		$bytes = base64_encode(file_get_contents($archivePath));
-		db_execute_prepared('INSERT INTO plugin_archive (plugin, archive) VALUES (?, ?)', [$plugin, $bytes]);
-		$id = (string) db_fetch_insert_id();
-		db_execute_prepared('INSERT INTO plugin_available (plugin, tag_name, archive) VALUES (?, ?, ?)', [$plugin, 'fixture', $bytes]);
+		db_execute_prepared('INSERT INTO plugin_available (plugin, tag_name, archive) VALUES (?, ?, ?)', [$plugin, '1.0', $bytes]);
 
-		foreach ([['archive', $id], ['available', 'fixture']] as [$type, $identity]) {
-			$warning = false;
-			$prior   = set_error_handler(static function (int $level, string $message, string $file, int $line) use (&$warning, &$prior): bool {
-				if ($level === E_WARNING && str_contains($message, 'mkdir(): File exists')) {
-					$warning = true;
-
-					return true;
-				}
-
-				return $prior ? $prior($level, $message, $file, $line) : false;
-			});
-
-			try {
-				$result = api_plugin_archive_restore($plugin, $identity, $type);
-			} finally {
-				restore_error_handler();
-			}
-			library_expect($warning, true, 'Archive failure reaches the real filesystem boundary');
+		foreach ([['archive', $id], ['available', '1.0']] as [$type, $identity]) {
+			unset($_SESSION[SESS_MESSAGES]['plugin_archive_restore']);
+			$result = api_plugin_archive_restore($plugin, $identity, $type);
 			library_expect($result, false, 'Blocked destination cannot report restoration success');
-			library_expect($_SESSION[SESS_MESSAGES]['restore_failed']['level'], MESSAGE_LEVEL_ERROR, 'Blocked destination supplies a restore error');
+			library_expect($_SESSION[SESS_MESSAGES]['plugin_archive_restore']['level'], MESSAGE_LEVEL_ERROR, 'Blocked destination supplies a restore error');
+			library_expect(str_contains($_SESSION[SESS_MESSAGES]['plugin_archive_restore']['message'], 'could not be moved into place'), true, 'Blocked destination is the reason given for ' . $type);
 			library_expect(file_get_contents($path), 'Preserved destination', 'Restore failure preserves the existing destination bytes');
 		}
 	} finally {
 		db_execute_prepared('DELETE FROM plugin_archive WHERE plugin = ?', [$plugin]);
 		db_execute_prepared('DELETE FROM plugin_available WHERE plugin = ?', [$plugin]);
-		unlink($archivePath);
-		unlink($path);
+
+		foreach ([$archivePath, $path . '/INFO', $path . '/setup.php', $path] as $owned) {
+			if (is_file($owned)) {
+				unlink($owned);
+			}
+		}
+
+		if (is_dir($path)) {
+			rmdir($path);
+		}
 		$_SESSION = $session;
 	}
 }

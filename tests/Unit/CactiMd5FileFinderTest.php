@@ -12,34 +12,32 @@
  +-------------------------------------------------------------------------+
 */
 
-use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Component\Finder\Exception\DirectoryNotFoundException;
-
+require_once(CACTI_PATH_LIBRARY . '/CactiFilesystem.php');
 require_once(CACTI_PATH_LIBRARY . '/CactiMd5FileFinder.php');
 
 beforeEach(function () {
-	$this->filesystem = new Filesystem();
+	$this->filesystem = new CactiFilesystem();
 	$this->directory  = sys_get_temp_dir() . '/cacti-finder-' . bin2hex(random_bytes(8));
 	$this->outside    = $this->directory . '-sibling';
-	$this->filesystem->mkdir([
+	$this->filesystem->ensureDirectory([
 		$this->directory . '/nested',
 		$this->directory . '/nested/deeper',
 		$this->directory . '/cache',
 		$this->directory . '/nested/plugins',
 		$this->outside,
 	]);
-	$this->filesystem->dumpFile($this->directory . '/visible.php', 'visible');
-	$this->filesystem->dumpFile($this->directory . '/.env', 'hidden');
-	$this->filesystem->dumpFile($this->directory . '/ignored.log', 'log');
-	$this->filesystem->dumpFile($this->directory . '/nested/file.php', 'nested');
-	$this->filesystem->dumpFile($this->directory . '/nested/deeper/file.php', 'deeper');
-	$this->filesystem->dumpFile($this->directory . '/cache/cache.php', 'cache');
-	$this->filesystem->dumpFile($this->directory . '/nested/plugins/plugin.php', 'plugin');
-	$this->filesystem->dumpFile($this->outside . '/outside.php', 'outside');
+	$this->filesystem->writeFile($this->directory . '/visible.php', 'visible');
+	$this->filesystem->writeFile($this->directory . '/.env', 'hidden');
+	$this->filesystem->writeFile($this->directory . '/ignored.log', 'log');
+	$this->filesystem->writeFile($this->directory . '/nested/file.php', 'nested');
+	$this->filesystem->writeFile($this->directory . '/nested/deeper/file.php', 'deeper');
+	$this->filesystem->writeFile($this->directory . '/cache/cache.php', 'cache');
+	$this->filesystem->writeFile($this->directory . '/nested/plugins/plugin.php', 'plugin');
+	$this->filesystem->writeFile($this->outside . '/outside.php', 'outside');
 });
 
 afterEach(function () {
-	$this->filesystem->remove([$this->directory, $this->outside]);
+	$this->filesystem->delete([$this->directory, $this->outside]);
 });
 
 function cactiFinderIgnoreRegex() : string {
@@ -98,7 +96,7 @@ test('findHashes rejects a missing root directory', function () {
 	$finder = new CactiMd5FileFinder();
 
 	expect(fn () => $finder->findHashes($this->directory . '/missing', cactiFinderIgnoreRegex()))
-		->toThrow(DirectoryNotFoundException::class);
+		->toThrow(RuntimeException::class);
 });
 
 test('findHashes rejects an unreadable root directory', function () {
@@ -118,7 +116,7 @@ test('findHashes rejects an unreadable root directory', function () {
 		$finder = new CactiMd5FileFinder();
 
 		expect(fn () => $finder->findHashes($this->directory, cactiFinderIgnoreRegex()))
-			->toThrow(DirectoryNotFoundException::class);
+			->toThrow(RuntimeException::class);
 	} finally {
 		chmod($this->directory, 0700);
 	}
@@ -134,7 +132,6 @@ test('findHashes rejects an ignore pattern that is not a valid regex', function 
 
 test('the manifest comparator treats identical paths as equal', function () {
 	$comparator = new ReflectionMethod(CactiMd5FileFinder::class, 'compareManifestPaths');
-	$comparator->setAccessible(true);
 
 	expect($comparator->invoke(null, 'nested/file.php', 'nested/file.php'))->toBe(0);
 });
