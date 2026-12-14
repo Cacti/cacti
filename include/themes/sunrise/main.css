@@ -3589,31 +3589,38 @@ select.select2-multi-count.select2-hidden-accessible + .select2-container:not(.s
 .ccToolbar,
 .ccGrid,
 .ccDialogBody {
-	color: #e8e8e8;
-	--cc-surface: transparent;
 	--cc-card: rgba(0,0,0,0.35);
 	--cc-text: #e8e8e8;
 	--cc-border: rgba(255,255,255,0.2);
 	--cc-header-bg: rgba(0,0,0,0.25);
 	--cc-header-image: linear-gradient(to right, rgba(0,0,0,0.5), rgba(0,0,0,0.1));
 	--cc-header-fg: #FFAA00;
+	/* status pills draw white text; the brighter Sunrise severity colours need a darker mix to keep 4.5:1 */
+	--cc-pill-mix: 50%;
+	color: var(--cc-text);
 }
 
+/* Severity and series colours for the widgets inside a card. All sixteen series are set so
+   none falls back to the light-card colours, which are too dark over the Sunrise gradient. */
 .ccCardBody,
 .ccDialogBody {
 	--cc-sev-up: #5cc46a;
 	--cc-sev-warn: #ffab52;
 	--cc-sev-down: #ff6b6b;
-	--cc-series-1: #4fb3ff;
-	--cc-series-2: #ffaa00;
-	--cc-series-3: #5cc46a;
+	--cc-series-1: #6fe05f;
+	--cc-series-2: #4fd8e8;
+	--cc-series-3: #f2d45c;
 	--cc-series-4: #e8a0d0;
-	--cc-series-5: #93ceff;
-	--cc-series-6: #ff8a50;
+	--cc-series-5: #8fb6e8;
+	--cc-series-6: #ffaa00;
+	--cc-series-7: #e847f0;
+	--cc-series-8: #f25e6d;
+	--cc-series-9: #8c7ff5;
+	--cc-series-10: #e9d1b4;
+	--cc-series-11: #f151b0;
+	--cc-series-12: #3eefba;
+	--cc-series-13: #cff8a5;
+	--cc-series-14: #c7ee2b;
+	--cc-series-15: #d9867d;
+	--cc-series-16: #ee652b;
 }
-
-/* Status pills draw white text on the severity colour mixed with black; the brighter Sunrise
-   severity colours need a darker mix to keep 4.5:1 */
-:is(.ccGrid, .ccDialogBody) .ccPill--up   { background: color-mix(in srgb, var(--cc-sev-up,   #3c9a5f) 50%, #000); }
-:is(.ccGrid, .ccDialogBody) .ccPill--warn { background: color-mix(in srgb, var(--cc-sev-warn, #d9830f) 50%, #000); }
-:is(.ccGrid, .ccDialogBody) .ccPill--down { background: color-mix(in srgb, var(--cc-sev-down, #cc0000) 50%, #000); }

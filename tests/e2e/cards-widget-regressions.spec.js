@@ -713,3 +713,38 @@ test('add-control binds once across re-initialised grids for pointer and keyboar
 	await expect(page.locator('#grid_three .ccCard[data-card="disk"]')).toHaveCount(1);
 	expect(errors).toEqual([]);
 });
+
+// Dark card themes darken the status pills through one --cc-pill-mix token instead of
+// repeating the card-widgets.css pill rules; without it the pills keep the 70% mix.
+for (const [theme, mix] of [['', '70%'], ['emerald', '50%'], ['sunrise', '50%']]) {
+	test(`${theme || 'unthemed'} card pills mix their severity colour ${mix} with black`, async ({ page }) => {
+		await loadHarness(page);
+		if (theme) {
+			await page.addStyleTag({ url: `/include/themes/${theme}/main.css` });
+		}
+
+		const severities = ['up', 'warn', 'down'];
+		const pills = await page.evaluate(([severities, mix]) => {
+			const fallback = { up: '#3c9a5f', warn: '#d9830f', down: '#cc0000' };
+			const grid = document.createElement('div');
+			grid.className = 'ccGrid';
+			grid.innerHTML = '<section class="ccCard"><div class="ccCardBody"></div></section>';
+			document.body.appendChild(grid);
+			const body = grid.querySelector('.ccCardBody');
+
+			return severities.map((severity) => {
+				const pill = document.createElement('span');
+				const reference = document.createElement('span');
+				pill.className = 'ccPill ccPill--' + severity;
+				reference.style.background = `color-mix(in srgb, var(--cc-sev-${severity}, ${fallback[severity]}) ${mix}, #000)`;
+				body.append(pill, reference);
+
+				return [severity, getComputedStyle(pill).backgroundColor, getComputedStyle(reference).backgroundColor];
+			});
+		}, [severities, mix]);
+
+		for (const [severity, actual, expected] of pills) {
+			expect(actual, `${severity} pill`).toBe(expected);
+		}
+	});
+}
