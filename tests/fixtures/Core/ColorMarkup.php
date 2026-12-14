@@ -215,6 +215,7 @@ function assert_text(string $html, string $value, string $label) : void {
 foreach ([
 	[$root . '/lib/html_form.php', 'form_color_dropdown'],
 	[$root . '/lib/html.php', 'draw_graph_items_list'],
+	[$root . '/lib/api_aggregate.php', 'aggregate_apply_item_legend'],
 	[$root . '/lib/api_aggregate.php', 'draw_aggregate_graph_items_list'],
 	[$root . '/color_templates.php', 'draw_color_template_items_list'],
 	[$root . '/color.php', 'form_actions'],
