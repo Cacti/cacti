@@ -83,12 +83,23 @@ final readonly class MarkupFilter {
 
 	/**
 	 * A '<' that cannot start a tag, end tag, comment, doctype or processing
-	 * instruction. The WHATWG parser reads it as text, but libxml's HTML
-	 * parser drops it and everything after it up to the next '<', so such a
-	 * '<' becomes '&lt;' before parsing. A reference is always text, so this
-	 * cannot make the parser see markup that it did not see before.
+	 * instruction. The WHATWG parser reads it as text, but some libxml 2.9
+	 * builds drop it and everything after it up to the next '<', and libxml
+	 * before 2.14 reads '<_x' or '<:x' as an element; such a '<' becomes
+	 * '&lt;' before parsing (see escapeBareLessThan()). The reference is
+	 * always text, so the '<' itself never becomes markup. Markup after it
+	 * that libxml used to drop is then parsed as a browser parses it, and the
+	 * policy filters it like any other markup.
 	 */
 	private const string BARE_LESS_THAN = '/<(?![A-Za-z\/!?])/';
+
+	/**
+	 * libxml 2.14 tokenizes HTML as the WHATWG parser does: it keeps such a
+	 * '<' as text by itself and does not decode references in raw text
+	 * elements (xmp, iframe, noembed, noframes), where '&lt;' would be shown
+	 * literally. The rewrite is applied only before this version.
+	 */
+	private const int LIBXML_HTML5_TOKENIZER = 21400;
 
 	/** Attribute and element names the filter is prepared to emit. */
 	private const string NAME_PATTERN = '/^[a-z][a-z0-9_:-]*$/';
@@ -149,9 +160,10 @@ final readonly class MarkupFilter {
 	 * 4. Body and head: replace NUL and numeric references libxml cannot hold
 	 *    with U+FFFD (the WHATWG parser does the same for NUL, surrogates and
 	 *    code points beyond U+10FFFF), so libxml does not cut a value short at
-	 *    them; write each '<' that cannot open markup as '&lt;', so libxml
-	 *    keeps it as text (see BARE_LESS_THAN); then parse and rebuild until
-	 *    the output is a fixed point.
+	 *    them; then parse and rebuild until the output is a fixed point. Before
+	 *    libxml 2.14, each '<' that cannot open markup is written as '&lt;'
+	 *    first, per prefix in step 5, so libxml keeps it as text (see
+	 *    BARE_LESS_THAN).
 	 * 5. Output longer than the limit (encoding lengthens it) is replaced by the
 	 *    output of a shorter input prefix that fits (see fittingPrefix() for
 	 *    its cost; fragments within the setting forms' caps of 512 and 1024
@@ -175,8 +187,6 @@ final readonly class MarkupFilter {
 			// preg_replace_callback() returns null only on a PCRE failure, impossible
 			// for this constant non-UTF-8-mode pattern; the coalesce satisfies the type.
 			$html = preg_replace_callback(self::CHARACTER_REFERENCE, self::characterReference(...), str_replace("\0", "\u{FFFD}", $html)) ?? ''; // @pest-mutate-ignore: EmptyStringToNotEmpty
-			// As above, a PCRE failure is impossible for this constant pattern.
-			$html = preg_replace(self::BARE_LESS_THAN, '&lt;', $html) ?? ''; // @pest-mutate-ignore: EmptyStringToNotEmpty
 		}
 
 		$output = $this->render($html, $context);
@@ -227,7 +237,24 @@ final readonly class MarkupFilter {
 	 * Produces the output for one (already normalised) input.
 	 */
 	private function render(string $html, SanitizerContext $context): string {
-		return $context === SanitizerContext::Text ? HtmlEncoder::encode($html) : $this->settle($html, $context);
+		return $context === SanitizerContext::Text ? HtmlEncoder::encode($html) : $this->settle(self::escapeBareLessThan($html), $context);
+	}
+
+	/**
+	 * Writes each '<' that cannot open markup as '&lt;' on libxml before 2.14
+	 * (see BARE_LESS_THAN). It runs on each prefix that fittingPrefix() tries,
+	 * so a prefix never ends inside an inserted '&lt;'.
+	 *
+	 * @param string $html Normalised markup.
+	 */
+	private static function escapeBareLessThan(string $html): string {
+		if (LIBXML_VERSION >= self::LIBXML_HTML5_TOKENIZER) {
+			return $html;
+		}
+
+		// preg_replace() returns null only on a PCRE failure, impossible for this
+		// constant non-UTF-8-mode pattern; the coalesce satisfies the type.
+		return preg_replace(self::BARE_LESS_THAN, '&lt;', $html) ?? ''; // @pest-mutate-ignore: EmptyStringToNotEmpty
 	}
 
 	/**

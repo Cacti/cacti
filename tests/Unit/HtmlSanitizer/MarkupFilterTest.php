@@ -358,10 +358,14 @@ describe('input handling', function (): void {
 		'before non-ASCII'    => ["a <\u{00E9} b", "a &lt;\u{00E9} b"],
 	]);
 
-	it('sanitises tags, attributes and comments beside a less-than sign as before', function (): void {
+	it('sanitises tags, attributes and comments beside a less-than sign', function (): void {
 		$input = 'a <= b <b title="x < y" onclick="alert(1)">bold</b><!-- <i>hidden</i> --> <script>alert(1)</script>c';
 
 		expect(safe_filter()->clean($input))->toBe('a &lt;= b <b title="x &lt; y">bold</b> c');
+	});
+
+	it('never cuts the output of a less-than sign in half at the length limit', function (): void {
+		expect(clean_with((new SanitizerPolicy())->limitInputBytes(5), '<<<<<'))->toBe('&lt;');
 	});
 
 	it('never turns an escaped less-than sign into markup', function (string $input, string $expected): void {
