@@ -46,41 +46,102 @@ function mikrotik_snmp_native() {
 	return $native['result'];
 }
 
+/**
+ * Stand-in for snmp2_get() that answers with the queued result.
+ *
+ * @return mixed The queued result.
+ */
 function snmp2_get() {
 	return mikrotik_snmp_native();
 }
 
+/**
+ * Stand-in that accepts every SNMP option.
+ *
+ * @return bool Always true.
+ */
 function cacti_snmp_options_sanitize() {
 	return true;
 }
 
+/**
+ * Stand-in that selects the PHP SNMP extension.
+ *
+ * @return int The PHP method constant.
+ */
 function snmp_get_method() {
 	return SNMP_METHOD_PHP;
 }
 
+/**
+ * Stand-in for the extension's quick print switch.
+ *
+ * @return void No value is returned.
+ */
 function snmp_set_quick_print() {
 }
 
+/**
+ * Stand-in that returns the agent name unchanged.
+ *
+ * @param string $hostname The hostname.
+ *
+ * @return string The agent name.
+ */
 function snmp_format_agent($hostname) {
 	return $hostname;
 }
 
+/**
+ * Stand-in that trims the value like the real formatter does for plain values.
+ *
+ * @param string $string The value.
+ *
+ * @return string The trimmed value.
+ */
 function format_snmp_string($string) {
 	return trim($string);
 }
 
+/**
+ * Record a log entry together with its verbosity level.
+ *
+ * @param string $message The message.
+ * @param bool   $output Unused.
+ * @param string $environ Unused.
+ * @param mixed  $level The verbosity level, empty for a default entry.
+ *
+ * @return void No value is returned.
+ */
 function cacti_log($message, $output = false, $environ = '', $level = '') {
 	$GLOBALS['mikrotik_snmp_logs'][] = array($message, $level);
 }
 
+/**
+ * Count an array.
+ *
+ * @param mixed $value The value.
+ *
+ * @return int The number of elements.
+ */
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
 
+/**
+ * Stand-in for the SNMP retries setting.
+ *
+ * @return int Always zero.
+ */
 function read_config_option() {
 	return 0;
 }
 
+/**
+ * Return the device row the script reads.
+ *
+ * @return array The device row.
+ */
 function db_fetch_row_prepared() {
 	return array(
 		'hostname' => '192.0.2.1', 'snmp_community' => 'public', 'snmp_version' => '2',
@@ -170,11 +231,21 @@ test('a real failure still reads U and is logged as a warning', function (string
 	'no message'     => array('')
 ));
 
+test('every banned-strings list recognises the extension wording for the end of the MIB', function () {
+	$root = dirname(__DIR__, 3);
+
+	foreach (array('/lib/snmp.php', '/include/global_arrays.php') as $file) {
+		$source = file_get_contents($root . $file);
+
+		expect(preg_match("/\\\$banned_snmp_strings\\s*=\\s*array\\([^)]*'No more'/", $source))->toBe(1, $file);
+	}
+});
+
 test('the SNMP warning handler is removed after each request', function () {
 	mikrotik_snmpget_poll(false, 'snmp2_get(): No Such Object available on this agent at this OID');
 
 	$seen    = array();
-	$handler = set_error_handler(function($level, $message) use (&$seen) {
+	set_error_handler(function($level, $message) use (&$seen) {
 		$seen[] = $message;
 
 		return true;
