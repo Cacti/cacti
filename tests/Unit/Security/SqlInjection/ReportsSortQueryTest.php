@@ -60,13 +60,15 @@ function reports_sort_query_rows(string $column, string $direction) : array {
 
 	$db->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
 	$db->exec('CREATE TABLE plugin_config (directory TEXT, status INTEGER)');
-	$db->exec('CREATE TABLE user_auth (id INTEGER, username TEXT, full_name TEXT, enabled TEXT, reset_perms INTEGER)');
+	$db->exec('CREATE TABLE user_auth (id INTEGER, username TEXT, full_name TEXT, enabled TEXT, reset_perms INTEGER, graph_settings TEXT)');
 	$db->exec('CREATE TABLE user_auth_realm (user_id INTEGER, realm_id INTEGER)');
-	$db->exec('CREATE TABLE user_auth_group (id INTEGER, enabled TEXT)');
+	$db->exec('CREATE TABLE user_auth_group (id INTEGER, enabled TEXT, graph_settings TEXT)');
 	$db->exec('CREATE TABLE user_auth_group_realm (group_id INTEGER, realm_id INTEGER)');
 	$db->exec('CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)');
+	// db_table_exists() remembers a table for the whole process, so an earlier test can make the page read this one
+	$db->exec('CREATE TABLE settings_user_group (group_id INTEGER, name TEXT, value TEXT)');
 	$db->exec("INSERT INTO plugin_config VALUES ('reportit', 1)");
-	$db->exec("INSERT INTO user_auth VALUES (1, 'admin', 'Zed Admin', 'on', 0), (2, 'alice', 'Alice Owner', 'on', 0), (3, 'mia', 'Mia Owner', 'on', 0)");
+	$db->exec("INSERT INTO user_auth VALUES (1, 'admin', 'Zed Admin', 'on', 0, 'on'), (2, 'alice', 'Alice Owner', 'on', 0, 'on'), (3, 'mia', 'Mia Owner', 'on', 0, 'on')");
 
 	$columns = 'id INTEGER, user_id INTEGER, name TEXT, enabled TEXT, sched_type INTEGER, last_runtime REAL, last_started TEXT, run_limit INTEGER, next_start TEXT';
 	$db->exec("CREATE TABLE reports ($columns, from_email TEXT, from_name TEXT, email TEXT, bcc TEXT, notify_list TEXT)");
