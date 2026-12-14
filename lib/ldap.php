@@ -781,24 +781,18 @@ class Ldap {
 						$ldap_group_response = Ldap::isUserInLDAPGroup($ldap_conn, $this->search_base, $this->group_dn, $this->dn);
 					}
 				} elseif ($this->group_member_type == 2) {
-					$filter_user    = ldap_escape($this->username, '', LDAP_ESCAPE_FILTER);
-					$true_dn_result = ldap_search($ldap_conn, $this->search_base, '(|(uid=' . $filter_user . ')(cn=' . $filter_user . ')(userPrincipalName=' . $filter_user . '))', ['dn']);
-					$first_entry    = ($true_dn_result instanceof LDAP\Result) ? ldap_first_entry($ldap_conn, $true_dn_result) : false;
+					$member_dn = $this->ResolveGroupMemberDn($ldap_conn);
 
-					if ($first_entry !== false) {
-						$true_dn = ldap_get_dn($ldap_conn, $first_entry);
-
-						if ($true_dn !== false) {
-							$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $true_dn);
-
-							// DN-valued attributes can reject a plain username as invalid syntax.
-							// Keep the original nonmember result unless the username matches.
-							if ($ldap_group_response === false) {
-								$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $this->username) === true;
-							}
-						}
-					} else {
+					if ($member_dn === '') {
 						$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $this->username);
+					} elseif ($member_dn !== false) {
+						$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $member_dn);
+
+						// DN-valued attributes can reject a plain username as invalid syntax.
+						// Keep the original nonmember result unless the username matches.
+						if ($ldap_group_response === false) {
+							$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $this->username) === true;
+						}
 					}
 				}
 
@@ -862,6 +856,65 @@ class Ldap {
 		$this->RestoreCactiHandler();
 
 		return $output;
+	}
+
+	/**
+	 * Name the entry whose group membership decides the login of the bound user.
+	 *
+	 * A bind name that is a DN is that entry. Any other name, such as
+	 * user@domain, is looked up as it was used for the bind. A directory keeps
+	 * userPrincipalName unique, so one entry with that name is the user even
+	 * when the rest of the search was cut short. The uid and cn of an entry are
+	 * not unique, so they count only when the search completed and found one
+	 * entry.
+	 *
+	 * @param mixed $ldap_conn The LDAP connection the user is bound on.
+	 *
+	 * @return string|false The DN, '' when no entry carries the bind name, or
+	 *                      false when the entry cannot be told, which is logged.
+	 */
+	protected function ResolveGroupMemberDn($ldap_conn) : string|false {
+		$parts = ldap_explode_dn($this->dn, 0);
+
+		if (is_array($parts) && $parts['count'] > 0) {
+			return $this->dn;
+		}
+
+		$reason = '';
+
+		foreach (['(userPrincipalName=<dn>)', '(|(uid=<dn>)(cn=<dn>))'] as $template) {
+			$search  = ldap_search($ldap_conn, $this->search_base, cacti_ldap_filter($template, ['dn' => $this->dn]), ['dn']);
+			$errno   = ldap_errno($ldap_conn);
+			$matches = !($search instanceof LDAP\Result) ? 0 : ldap_count_entries($ldap_conn, $search);
+			$unique  = $template === '(userPrincipalName=<dn>)';
+
+			if ($matches === 1 && ($unique || $errno === 0)) {
+				$entry = ldap_first_entry($ldap_conn, $search);
+				$dn    = $entry !== false ? ldap_get_dn($ldap_conn, $entry) : false;
+
+				if ($dn !== false) {
+					return $dn;
+				}
+
+				$reason = 'the entry has no readable DN';
+			} elseif ($matches > 1) {
+				$reason = 'more than one directory entry matches';
+			} elseif (!($search instanceof LDAP\Result) || $errno !== 0) {
+				$reason = sprintf('the search did not complete, LDAP error %d', $errno);
+			}
+
+			if ($reason !== '') {
+				break;
+			}
+		}
+
+		if ($reason === '') {
+			return '';
+		}
+
+		cacti_log(sprintf("WARNING: LDAP group membership of user '%s' was refused on Server (%s): %s.  Bind with a full DN, for example with Specific Searching, to check the group without this search.", $this->username, $this->host, $reason), false, 'AUTH');
+
+		return false;
 	}
 
 	public function GetMask() : int {
