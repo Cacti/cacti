@@ -105,13 +105,6 @@ test('handlers bound on every page load replace their earlier copies', () => {
 
 			if (!selectors.includes(call.selector)) continue;
 
-			// dark and modern keep on() for the graph type: its handler only enables #alpha, and the
-			// Select2 browser spec runs that block on its own, without layout.js and rebind()
-			if (call.selector === '#graph_type_id' && (name === 'dark' || name === 'modern')) {
-				assert.equal(call.method, 'on', `${name}: graph type handler`);
-				continue;
-			}
-
 			assert.equal(call.method, 'rebind', `${name}: ${event} on ${call.selector}`);
 			assert.match(String(call.args[0]), /\.theme$/, `${name}: only the theme's own handler is replaced`);
 		}
@@ -128,4 +121,58 @@ test('external links in the classic themes carry well-formed target and rel attr
 			assert.ok(line.includes('target="_blank" rel="noopener"'), `${name}: ${line.trim()}`);
 		}
 	}
+});
+
+test('menu labels that are already HTML-escaped render as their characters in every classic theme', () => {
+	// The translated labels reach the page as HTML (for example &#039;), so the menus must insert them as markup.
+	// With .text() a label would show the escape code, which is what emerald's own builders did.
+	const labels = {treeView: 'Vue d&#039;arbre', listView: 'Liste &amp; filtres', previewView: 'Aper&ccedil;u',
+		cactiHome: 'Cacti &amp; Co', cactiProjectPage: 'Page d&#039;accueil', cactiCommunityForum: 'Forum',
+		cactiDocumentation: 'Docs', reportABug: 'Signaler un bug', aboutCacti: '&Agrave; propos'};
+
+	for (const name of classicThemes) {
+		const markup = [];
+		const textCalls = [];
+		const chain = new Proxy({}, {get: (_, property) => (...args) => {
+			if (property === 'text') textCalls.push(args[0]);
+			return chain;
+		}});
+		const $ = (selector) => {
+			if (typeof selector === 'string') markup.push(selector);
+			return chain;
+		};
+		const noop = () => {};
+		const context = new Proxy({$, window: {}, document: {}, urlPath: '/', ...labels}, {
+			has: () => true,
+			get: (target, property) => (property in target ? target[property] : (property === Symbol.unscopables ? undefined : noop))
+		});
+
+		vm.runInNewContext(read(shared) + '\n' + read(`include/themes/${name}/main.js`), vm.createContext(context));
+
+		const theme = {graphIds: name === 'emerald' ? true : undefined};
+		context.classicThemeGraphMenu(theme);
+		context.classicThemeHelpMenu();
+
+		const html = markup.join('\n');
+
+		for (const label of Object.values(labels)) {
+			assert.ok(html.includes('>' + label + '<'), `${name}: ${label} is inserted as markup`);
+		}
+
+		assert.deepEqual(textCalls, [], `${name}: no label is set with text()`);
+	}
+
+	// emerald uses the shared builders instead of its own copies
+	const emerald = read('include/themes/emerald/main.js');
+	assert.doesNotMatch(emerald, /\.text\(/);
+	assert.doesNotMatch(emerald, /graphMenu|helpMenu/);
+});
+
+test('cacti and raspberry share one theme script body', () => {
+	for (const name of ['cacti', 'raspberry']) {
+		assert.match(read(`include/themes/${name}/main.js`), /classicThemePawReady\(\{\}\)/);
+	}
+
+	assert.doesNotMatch(read('include/themes/cacti/main.js'), /cactiLoginLogo/);
+	assert.doesNotMatch(read('include/themes/raspberry/main.js'), /cactiLoginLogo/);
 });

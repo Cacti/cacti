@@ -90,10 +90,15 @@ for (const theme of ['modern', 'dark']) {
 		// The theme hands its page setup to the shared plain layout in classic.js.
 		expect(readFileSync(resolve(root, `include/themes/${theme}/main.js`), 'utf8')).toContain('classicThemePlainReady(');
 		const source = readFileSync(resolve(root, 'include/themes/classic.js'), 'utf8');
-		const start = source.indexOf("$('#graph_type_id').on('change', function()");
+		const start = source.indexOf("$('#graph_type_id').rebind('change.theme', function()");
 		const end = source.indexOf('\n\t});', start);
 		expect(start).toBeGreaterThan(0);
 		expect(end).toBeGreaterThan(start);
+		// layout.js is not loaded here; rebind() is off() then on() for the same events.
+		await page.evaluate(() => {
+			const browser = window as any;
+			browser.$.fn.rebind = function (event: string, handler: () => void) { return this.off(event).on(event, handler); };
+		});
 		await page.addScriptTag({ content: source.slice(start, end + '\n\t});'.length) });
 		await page.evaluate(() => {
 			const browser = window as any;

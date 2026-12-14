@@ -157,6 +157,21 @@ function classicThemeKeepWindowSize() {
 }
 
 /**
+ * Sets up the cacti, raspberry and paw themes: the paw login logo, then the
+ * tab bar with the window layout re-run once the menus are in place.
+ *
+ * @param {object} theme Further options for classicThemeReady()
+ *
+ * @return {void}
+ */
+function classicThemePawReady(theme) {
+	//login page
+	$('.cactiLoginLogo').html("<i class='ti ti-paw'/>").css('font-size', '20px');
+
+	classicThemeReady({resize: true, ...theme});
+}
+
+/**
  * Sets up a classic theme page that keeps the plain layout, without the top
  * tab bar, as dark and modern do.
  *
@@ -189,7 +204,7 @@ function classicThemePlainReady(layout) {
 	});
 
 	// Only enables #alpha, so a repeated binding after applySkin() is harmless
-	$('#graph_type_id').on('change', function() {
+	$('#graph_type_id').rebind('change.theme', function() {
 		switch($(this).val()) {
 		case '4':
 		case '5':

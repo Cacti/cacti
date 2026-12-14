@@ -23,13 +23,9 @@
 
 // The shared page setup is in include/themes/classic.js
 function themeReady() {
-	//login page
-	$('.cactiLoginLogo').html("<i class='ti ti-paw'/>").css('font-size', '20px');
-
-	classicThemeReady({
+	classicThemePawReady({
 		graphIds: true,
-		loggedInAs: true,
-		resize: true
+		loggedInAs: true
 	});
 }
 
