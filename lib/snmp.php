@@ -350,12 +350,10 @@ function cacti_snmp_get($hostname, $community, $oid, $version, $auth_user = '', 
 	if (snmp_get_method('get', $version, $context, $engineid, $value_output_format, $auth_proto, $priv_proto) == SNMP_METHOD_PHP) {
 		/* make sure snmp* is verbose so we can see what types of data
 		we are getting back */
-		if ($native_get === null) {
-			snmp_set_quick_print(0);
+		snmp_set_quick_print(0);
 
-			if (function_exists('snmp_set_enum_print')) {
-				snmp_set_enum_print(true);
-			}
+		if (function_exists('snmp_set_enum_print')) {
+			snmp_set_enum_print(true);
 		}
 
 		$timeout_us = (int) ($timeout_ms * 1000);
