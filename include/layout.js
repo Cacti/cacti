@@ -1875,6 +1875,20 @@ function getMenuState() {
 	}
 }
 
+/** formFieldMaxWidth - The widest a text field can be in the value column of a
+ *  form.  It leaves room for the padding of the form cell, which some themes
+ *  widen, and for the padding and border of the field itself. */
+function formFieldMaxWidth($field, $column) {
+	var $cell    = $field.closest('.formData');
+	var maxField = $column.prop('clientWidth') - ($cell.length ? $cell.outerWidth() - $cell.width() : 0);
+
+	if ($field.css('box-sizing') != 'border-box') {
+		maxField -= $field.outerWidth() - $field.width();
+	}
+
+	return maxField;
+}
+
 function responsiveUI(event) {
 	var tree = false;
 
@@ -1920,8 +1934,11 @@ function responsiveUI(event) {
 				$(this).css('max-width', (mainWidth - offset)+'px');
 			}
 
-			if ($(this).parents('.formColumnRight').is(":visible") && $(this).width() > $(this).parents('.formColumnRight').prop('clientWidth')) {
-				$(this).css('max-width', ($(this).parents('.formColumnRight').prop('clientWidth'))+'px');
+			var $column  = $(this).parents('.formColumnRight');
+			var maxField = formFieldMaxWidth($(this), $column);
+
+			if ($column.is(":visible") && $(this).width() > maxField) {
+				$(this).css('max-width', maxField+'px');
 			} else {
 				$(this).css('max-width', '');
 			}
