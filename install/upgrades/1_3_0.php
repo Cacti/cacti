@@ -1597,7 +1597,7 @@ function upgrade_audit_schema_1_3_0() : void {
 		`id` bigint(20) unsigned NOT NULL auto_increment,
 		`page` varchar(40) default NULL,
 		`user_id` int(10) unsigned default NULL,
-		`action` varchar(20) default NULL,
+		`action` varchar(64) default NULL,
 		`request_status` varchar(20) NOT NULL default 'unknown',
 		`ip_address` varchar(40) default NULL,
 		`user_agent` varchar(256) default NULL,
@@ -1698,6 +1698,9 @@ function upgrade_audit_schema_1_3_0() : void {
 	foreach ($columns as $column) {
 		db_install_add_column('audit_log', $column);
 	}
+
+	// The plugin kept 20 characters of a request's action, which cut longer ones short
+	db_install_change_column('audit_log', ['name' => 'action', 'type' => 'varchar(64)', 'NULL' => true]);
 
 	// Audit 1.2 recorded a CLI run only as action cli by user 0, with no event
 	// uuid, so it gets the type and target core recognises a CLI run by

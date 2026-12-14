@@ -208,7 +208,7 @@ CREATE TABLE `audit_log` (
   `id` bigint(20) unsigned NOT NULL auto_increment,
   `page` varchar(40) default NULL,
   `user_id` int(10) unsigned default NULL,
-  `action` varchar(20) default NULL,
+  `action` varchar(64) default NULL,
   `request_status` varchar(20) NOT NULL default 'unknown',
   `ip_address` varchar(40) default NULL,
   `user_agent` varchar(256) default NULL,

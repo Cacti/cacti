@@ -182,7 +182,7 @@ INSERT INTO `table_columns` VALUES ('aggregate_graphs_items',3,'sequence','mediu
 INSERT INTO `table_columns` VALUES ('audit_log',1,'id','bigint(20) unsigned','NO','PRI',NULL,'auto_increment');
 INSERT INTO `table_columns` VALUES ('audit_log',2,'page','varchar(40)','YES','MUL',NULL,'');
 INSERT INTO `table_columns` VALUES ('audit_log',3,'user_id','int(10) unsigned','YES','MUL',NULL,'');
-INSERT INTO `table_columns` VALUES ('audit_log',4,'action','varchar(20)','YES','MUL',NULL,'');
+INSERT INTO `table_columns` VALUES ('audit_log',4,'action','varchar(64)','YES','MUL',NULL,'');
 INSERT INTO `table_columns` VALUES ('audit_log',5,'request_status','varchar(20)','NO','','unknown','');
 INSERT INTO `table_columns` VALUES ('audit_log',6,'ip_address','varchar(40)','YES','MUL',NULL,'');
 INSERT INTO `table_columns` VALUES ('audit_log',7,'user_agent','varchar(256)','YES','',NULL,'');
