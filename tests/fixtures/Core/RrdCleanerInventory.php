@@ -34,7 +34,7 @@ function db_fetch_cell(string $sql) : string {
 
 function db_fetch_cell_prepared(string $sql, array $params = []) : int {
 	if (str_contains($sql, 'RELEASE_LOCK') && isset($GLOBALS['interrupted'])) {
-		print 'released';
+		print 'released ' . $params[0];
 	}
 
 	return str_contains($sql, 'GET_LOCK') && failing('lock') ? 0 : 1;
@@ -204,10 +204,12 @@ try {
 		file_put_contents($spelled . '/' . $name . '.rrd', 'fixture');
 	}
 	symlink($spelled . '/real', $spelled . '/alias');
+	file_put_contents($spelled . '/behind.rrd', 'fixture');
+	symlink($spelled . '/behind.rrd', $spelled . '/link.rrd');
 	$GLOBALS['rra_path'] = $spelled . '/';
 	$GLOBALS['settings'] = ['rrd_archive' => ''];
 	$GLOBALS['sources']  = ['<path_rra>//double.rrd', '<path_rra>/h//inner.rrd', $spelled . '//full.rrd', '<path_cacti>/..' . $spelled . '/cacti.rrd',
-		'<path_rra>/blank.rrd ', '<path_rra>/./dot.rrd', '<path_rra>/h/../x/parent.rrd', 'h\\back.rrd', '<path_rra>/alias/linked.rrd', 'used.rrd',
+		'<path_rra>/blank.rrd ', '<path_rra>/./dot.rrd', '<path_rra>/h/../x/parent.rrd', 'h\\back.rrd', '<path_rra>/alias/linked.rrd', 'used.rrd', 'link.rrd',
 		'/elsewhere/free.rrd', '', "<path_rra>/free.rrd\0"];
 	$result['spelled']  = scan();
 	$GLOBALS['sources'] = [];

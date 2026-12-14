@@ -323,7 +323,12 @@ function authcache_purge() {
  * @return void No value is returned.
  */
 function rrdfile_purge($force) {
-	global $archived, $purged, $poller_start;
+	global $config, $archived, $purged, $poller_start;
+
+	/* a copy does not take a day, so this keeps the copy of another run that still works */
+	if (!read_config_option('storage_location')) {
+		rrdclean_remove_old_copies(rrdclean_archive_path($config['rra_path'], (string) read_config_option('rrd_archive', true), $config['base_path']), time() - 86400);
+	}
 
 	/* are my tables already present? */
 	$purge = db_fetch_cell('SELECT COUNT(*)
@@ -667,11 +672,11 @@ function remove_files($file_array) {
 
 	/* now scan the files */
 	foreach ($file_array as $index => $file) {
-		/* A Data Source can be saved at any time, so ask again after 25 files or one second. Each
+		/* A Data Source can be saved at any time, so ask again after 100 files or 0.25 seconds. Each
 		   query reads all Data Sources, so a query for every file would take too long. */
-		if ($index >= $next || microtime(true) - $checked > 1) {
-			$in_use  = rrdclean_names_in_use(array_column(array_slice($file_array, $index, 25), 'name'), $rra_path);
-			$next    = $index + 25;
+		if ($index >= $next || microtime(true) - $checked > 0.25) {
+			$in_use  = rrdclean_names_in_use(array_column(array_slice($file_array, $index, 100), 'name'), $rra_path);
+			$next    = $index + 100;
 			$checked = microtime(true);
 
 			if ($in_use === null) {
