@@ -4879,12 +4879,6 @@ parameters:
 			path: poller_boost.php
 
 		-
-			message: '#^Cannot access offset mixed on 0\|array\<float\|int\|string\>\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 9
-			path: poller_boost.php
-
-		-
 			message: '#^Parameter \#3 \$last_run_time of function boost_time_to_run expects int, float\|int\|string\|false given\.$#'
 			identifier: argument.type
 			count: 1
@@ -5019,7 +5013,7 @@ parameters:
 		-
 			message: '#^Cannot access offset ''id'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 3
+			count: 2
 			path: pollers.php
 
 		-
