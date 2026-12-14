@@ -411,3 +411,35 @@ test('a recorded CLI run is finalized on the connection it was written to', func
 
 	expect(audit_core_test_called('db_fetch_insert_id'))->toHaveCount(1);
 });
+
+test('the Audit settings guard reads the tab settings.php saves, whatever the request order', function (array $request, bool $denied) {
+	$GLOBALS['__test_realms'][32]        = false;
+	$GLOBALS['audit_event_schema_ready'] = true;
+	audit_test_set_config_option('audit_enabled', 'on');
+
+	$saved = [$_GET, $_POST, $_REQUEST];
+
+	$_SERVER['SCRIPT_NAME']    = '/cacti/settings.php';
+	$_SERVER['REQUEST_METHOD'] = 'POST';
+
+	// The body and the query string name different tabs; request_order decides which $_REQUEST holds
+	$_GET     = ['tab' => 'audit'];
+	$_POST    = ['action' => 'save', 'tab' => 'general', 'audit_enabled' => 'on'];
+	$_REQUEST = $request;
+
+	$redirect = null;
+
+	try {
+		audit_enforce_syslog_settings_request();
+	} catch (AuditTestRedirect $exception) {
+		$redirect = $exception->getMessage();
+	} finally {
+		[$_GET, $_POST, $_REQUEST] = $saved;
+		unset($GLOBALS['__test_realms'][32], $GLOBALS['audit_event_schema_ready']);
+	}
+
+	expect($redirect !== null)->toBe($denied);
+})->with([
+	'query string last (PG)' => [['action' => 'save', 'tab' => 'audit', 'audit_enabled' => 'on'], true],
+	'body last (GP)'         => [['action' => 'save', 'tab' => 'general', 'audit_enabled' => 'on'], false],
+]);

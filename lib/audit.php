@@ -2959,10 +2959,10 @@ function audit_settings_field_groups(array $post): array {
  * generic request-capture flow, before Cacti core processes the
  * settings save.
  *
- * @param array|null $post  The submitted POST fields; read from the request
- *                          when null.
- * @param array|null $query The query string fields; read from the request
- *                          when null.
+ * @param array|null $post  The submitted POST fields, given with $query in
+ *                          place of the request.
+ * @param array|null $query The query string fields, given with $post in
+ *                          place of the request.
  *
  * @return void
  */
@@ -2974,13 +2974,13 @@ function audit_enforce_syslog_settings_request(?array $post = null, ?array $quer
 		return;
 	}
 
-	$post ??= filter_input_array(INPUT_POST, FILTER_UNSAFE_RAW);
-	$post = is_array($post) ? $post : [];
-
-	// settings.php reads its action, tab and fields from the whole request,
-	// with the body taking precedence over the query string
-	$query ??= filter_input_array(INPUT_GET, FILTER_UNSAFE_RAW);
-	$post  = array_merge(is_array($query) ? $query : [], $post);
+	// settings.php reads its action, tab and fields from $_REQUEST, which
+	// request_order fills, so the same source decides what is being saved
+	if ($post === null && $query === null) {
+		$post = $_REQUEST;
+	} else {
+		$post = array_merge($query ?? [], $post ?? []);
+	}
 
 	// set_default_action() takes element 0 of an array action, whatever the
 	// key order, and settings.php passes the tab through
