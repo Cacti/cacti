@@ -13,15 +13,12 @@
 */
 
 /*
- * "Log out everywhere" removes the user's stored login tokens, ends the
- * user's other database-backed sessions, and marks the time so sessions kept
- * in files end once their reset permissions are checked. The session making
- * the request is kept so its reply can be sent.
+ * "Log out everywhere" removes the user's stored login tokens and ends the
+ * user's other database-backed sessions. The session making the request is
+ * kept so its reply can be sent.
  *
  * The probe runs the unchanged api_auth_logout_everywhere() from
  * auth_profile.php and records the statements it sends to the database.
- * tests/fixtures/Core/SessionRevokeProbe.php runs the checks that end the
- * other sessions.
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
@@ -30,53 +27,19 @@ function logout_everywhere(...$arguments) {
 	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/LogoutEverywhereProbe.php', array(json_encode($arguments)));
 }
 
-function session_revoke_probe(array $scenario) {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/SessionRevokeProbe.php', array(json_encode($scenario)));
-}
-
 test('the login tokens and the other sessions of the user are removed', function () {
 	expect(logout_everywhere(7))->toBe(array(
-		'queries' => array(
-			array('REPLACE INTO settings_user (user_id, name, value) VALUES (?, ?, ?)', array(7, 'logout_everywhere', 1700000000500000)),
-			array('reset_user_perms', array(7)),
-			array('DELETE FROM sessions WHERE user_id = ? AND id != ?', array(7, 'current-session-id')),
-		),
-		'session' => array('sess_user_id' => 7, 'sess_auth_time' => 1700000000500000, 'sess_user_perms_key' => 'new-perms-key'),
+		array('DELETE FROM user_auth_cache WHERE user_id = ?', array(7)),
+		array('DELETE FROM sessions WHERE user_id = ? AND id != ?', array(7, 'current-session-id')),
 	));
 });
 
 test('the shared guest account cannot remove sessions', function () {
-	expect(logout_everywhere(7, '7')['queries'])->toBe(array());
+	expect(logout_everywhere(7, '7'))->toBe(array());
 });
 
 test('nothing is removed without a logged in user', function () {
-	expect(logout_everywhere(0)['queries'])->toBe(array());
-});
-
-test('a session that signed in before Logout Everywhere ends when its permissions are reset', function () {
-	$before = session_revoke_probe(array('mode' => 'realm', 'revoked' => '1700000000500000', 'auth_time' => 1600000000000000));
-	$legacy = session_revoke_probe(array('mode' => 'realm', 'revoked' => '1700000000500000'));
-	$after  = session_revoke_probe(array('mode' => 'realm', 'revoked' => '1700000000500000', 'auth_time' => 1700000000500000));
-	$never  = session_revoke_probe(array('mode' => 'realm', 'revoked' => ''));
-
-	expect($before['output'])->toContain('cactiLoginSuspend')
-		->and($before['session'])->not->toHaveKey('sess_user_id')
-		->and($legacy['output'])->toContain('cactiLoginSuspend')
-		->and($after['output'])->toContain('cactiRedirect')
-		->and($after['session']['sess_user_id'])->toBe(7)
-		->and($never['output'])->toContain('cactiRedirect');
-});
-
-test('a sign in records the time Logout Everywhere is compared with', function () {
-	$result = session_revoke_probe(array('mode' => 'transition'));
-
-	expect($result['session']['sess_auth_time'])->toBeInt()->toBeGreaterThan(1700000000000000);
-});
-
-test('clearing the user settings keeps the Logout Everywhere mark', function () {
-	expect(session_revoke_probe(array('mode' => 'clear'))['queries'])->toBe(array(
-		array('DELETE FROM settings_user WHERE user_id = ? AND name != ?', array(7, 'logout_everywhere')),
-	));
+	expect(logout_everywhere(0))->toBe(array());
 });
 
 test('the sessions table has the columns the query uses', function () {
