@@ -165,6 +165,17 @@ function form_save() {
 		get_filter_request_var('type');
 		/* ==================================================== */
 
+		/* a stale or altered form must not overwrite the row of another parent */
+		if (!isempty_request_var('id') && (int) db_fetch_cell_prepared('SELECT cdef_id
+			FROM cdef_items
+			WHERE id = ?',
+			array(get_request_var('id'))) !== (int) get_request_var('cdef_id')) {
+			raise_message('cdef_item_mismatch', __('The CDEF Item no longer exists or does not belong to this CDEF.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: cdef.php?header=false&action=edit&id=' . get_request_var('cdef_id'));
+			exit;
+		}
+
 		$sequence = get_sequence(get_nfilter_request_var('id'), 'sequence', 'cdef_items', 'cdef_id=' . get_nfilter_request_var('cdef_id'));
 
 		$save['id']       = form_input_validate(get_nfilter_request_var('id'), 'id', '^[0-9]+$', false, 3);
@@ -424,6 +435,10 @@ function item_movedown() {
 	get_filter_request_var('cdef_id');
 	/* ==================================================== */
 
+	if (!item_belongs_to_parent('cdef_items', get_request_var('id'), array('cdef_id' => get_request_var('cdef_id')), __('The CDEF Item no longer exists or does not belong to this CDEF.'))) {
+		return;
+	}
+
 	move_item_down('cdef_items', get_request_var('id'), 'cdef_id=' . get_request_var('cdef_id'));
 }
 
@@ -438,6 +453,10 @@ function item_moveup() {
 	get_filter_request_var('cdef_id');
 	/* ==================================================== */
 
+	if (!item_belongs_to_parent('cdef_items', get_request_var('id'), array('cdef_id' => get_request_var('cdef_id')), __('The CDEF Item no longer exists or does not belong to this CDEF.'))) {
+		return;
+	}
+
 	move_item_up('cdef_items', get_request_var('id'), 'cdef_id=' . get_request_var('cdef_id'));
 }
 
@@ -451,6 +470,10 @@ function cdef_item_remove() {
 	get_filter_request_var('id');
 	get_filter_request_var('cdef_id');
 	/* ==================================================== */
+
+	if (!item_belongs_to_parent('cdef_items', get_request_var('id'), array('cdef_id' => get_request_var('cdef_id')), __('The CDEF Item no longer exists or does not belong to this CDEF.'))) {
+		return;
+	}
 
 	db_execute_prepared('DELETE FROM cdef_items
 		WHERE cdef_id = ?
@@ -622,8 +645,9 @@ function cdef_item_dnd() {
 
 				db_execute_prepared('UPDATE cdef_items
 					SET sequence = ?
-					WHERE id = ?',
-					array($sequence, $cdef_id));
+					WHERE id = ?
+					AND cdef_id = ?',
+					array($sequence, $cdef_id, get_request_var('id')));
 
 				$sequence++;
 			}

@@ -24,6 +24,7 @@
 
 include('./include/auth.php');
 include_once('./lib/poller.php');
+include_once('./lib/template.php');
 include_once('./lib/utility.php');
 
 /* set default action */
@@ -108,6 +109,37 @@ function form_save() {
 		get_filter_request_var('graph_template_id');
 		get_filter_request_var('local_graph_template_item_id');
 		/* ==================================================== */
+
+		/* a stale or altered form must not overwrite an item of a template or another graph */
+		if (!isempty_request_var('graph_template_item_id') && !template_row_belongs_to('graph_templates_item', get_request_var('graph_template_item_id'), get_request_var('local_graph_id'), true)) {
+			raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: graphs.php?header=false&action=graph_edit&id=' . get_request_var('local_graph_id'));
+			exit;
+		}
+
+		/* the existing item, or the graph of a new one, says which template is in use */
+		if (!isempty_request_var('graph_template_item_id')) {
+			$source = db_fetch_row_prepared('SELECT graph_template_id, local_graph_template_item_id
+				FROM graph_templates_item
+				WHERE id = ?',
+				array(get_request_var('graph_template_item_id')));
+		} else {
+			$source = db_fetch_row_prepared('SELECT graph_template_id, 0 AS local_graph_template_item_id
+				FROM graph_local
+				WHERE id = ?',
+				array(get_request_var('local_graph_id')));
+		}
+
+		if (!cacti_sizeof($source)) {
+			raise_message('graph_mismatch', __('The Graph no longer exists or does not match this form.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: graphs.php?header=false');
+			exit;
+		}
+
+		set_request_var('graph_template_id', $source['graph_template_id']);
+		set_request_var('local_graph_template_item_id', $source['local_graph_template_item_id']);
 
 		$items[0] = array();
 
@@ -273,6 +305,12 @@ function item_movedown() {
 	get_filter_request_var('local_graph_id');
 	/* ==================================================== */
 
+	if (!template_row_belongs_to('graph_templates_item', get_request_var('id'), get_request_var('local_graph_id'), true)) {
+		raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
+
 	$arr = get_graph_group(get_request_var('id'));
 	$next_id = get_graph_parent(get_request_var('id'), 'next');
 
@@ -296,6 +334,12 @@ function item_moveup() {
 	get_filter_request_var('local_graph_id');
 	/* ==================================================== */
 
+	if (!template_row_belongs_to('graph_templates_item', get_request_var('id'), get_request_var('local_graph_id'), true)) {
+		raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
+
 	$arr = get_graph_group(get_request_var('id'));
 	$previous_id = get_graph_parent(get_request_var('id'), 'previous');
 
@@ -314,7 +358,14 @@ function item_moveup() {
 function item_remove() {
 	/* ================= input validation ================= */
 	get_filter_request_var('id');
+	get_filter_request_var('local_graph_id');
 	/* ==================================================== */
+
+	if (!template_row_belongs_to('graph_templates_item', get_request_var('id'), get_request_var('local_graph_id'), true)) {
+		raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
 
 	db_execute_prepared('DELETE FROM graph_templates_item WHERE id = ?', array(get_request_var('id')));
 }

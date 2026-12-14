@@ -83,7 +83,7 @@ function boost_child_process_still_running($pid) {
 	return $GLOBALS['boost_poller_coordination']['running'][$pid] ?? false;
 }
 
-function posix_kill($pid, $signal) {
+function cacti_process_kill($pid, $signal, $environ) {
 	return $GLOBALS['boost_poller_coordination']['signals'][$pid] ?? true;
 }
 

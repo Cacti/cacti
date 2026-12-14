@@ -65,8 +65,8 @@ test('a collector at a public or private address is requested at that address', 
 	'172.16/12'    => array('172.16.4.4', '172.16.4.4'),
 	'192.168/16'   => array('192.168.1.10', '192.168.1.10'),
 	'public'       => array('192.0.2.10', '192.0.2.10'),
-	// PHP 8.2 counts the documentation range as reserved, so an ordinary address is used
-	'IPv6'         => array('2a00::10', '[2a00::10]'),
+	/* not 2001:db8::/32: PHP 8.2 counts the documentation range as reserved, PHP 8.3 does not */
+	'IPv6'         => array('2600:db8::10', '[2600:db8::10]'),
 	'IPv6 private' => array('fd00::10', '[fd00::10]'),
 ));
 

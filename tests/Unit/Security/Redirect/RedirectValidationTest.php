@@ -7,6 +7,20 @@
 
 require_once dirname(__DIR__, 4) . '/lib/html_utility.php';
 
+beforeEach(function () {
+	global $_CACTI_REQUEST;
+
+	/* the action of the current request is part of a graph view address */
+	$this->request_state = array($_REQUEST, $_CACTI_REQUEST);
+	unset($_REQUEST['action'], $_CACTI_REQUEST['action']);
+});
+
+afterEach(function () {
+	global $_CACTI_REQUEST;
+
+	[$_REQUEST, $_CACTI_REQUEST] = $this->request_state;
+});
+
 test('validate_redirect_url allows safe local URLs', function () {
 	expect(validate_redirect_url('index.php'))->toBe('index.php');
 	expect(validate_redirect_url('/graph_view.php?action=tree&id=1'))->toBe('/graph_view.php?action=tree&id=1');
@@ -14,6 +28,24 @@ test('validate_redirect_url allows safe local URLs', function () {
 	expect(validate_redirect_url('/graph_view.php?id=1'))->toBe('/graph_view.php?id=1&action=');
 	expect(validate_redirect_url('host.php'))->toBe('host.php');
 });
+
+test('validate_redirect_url adds only a graph view mode to a graph view address', function ($action, $expected) {
+	if ($action !== null) {
+		$_REQUEST['action'] = $action;
+	}
+
+	expect(validate_redirect_url('/graph_view.php?page=2'))->toBe($expected);
+})->with(array(
+	'no action'           => array(null, '/graph_view.php?page=2'),
+	'empty action'        => array('', '/graph_view.php?page=2'),
+	'login form'          => array('login', '/graph_view.php?page=2'),
+	'another page action' => array('changepassword', '/graph_view.php?page=2'),
+	'list of actions'     => array(array('tree'), '/graph_view.php?page=2'),
+	'tree'                => array('tree', '/graph_view.php?page=2&action=tree'),
+	'tree content'        => array('tree_content', '/graph_view.php?page=2&action=tree_content'),
+	'list'                => array('list', '/graph_view.php?page=2&action=list'),
+	'preview'             => array('preview', '/graph_view.php?page=2&action=preview'),
+));
 
 test('validate_redirect_url rejects protocol-relative URLs', function () {
 	expect(validate_redirect_url('//evil.com'))->toBe('index.php');

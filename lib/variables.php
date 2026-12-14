@@ -273,6 +273,27 @@ function null_out_substitutions($string) {
 }
 
 /**
+ * Makes a value plain text before it replaces a variable. Text can be searched
+ * for variables more than once, for example when an aggregate stores a legend
+ * and a graph shows it later. Without the opening pipe, a value that looks like
+ * a variable stays text. Used as part of Cacti's lib functionality.
+ *
+ * @param string $value The value of a variable.
+ * @param string $families The kinds of variables to look for, separated by a pipe.
+ *
+ * @return string The value without the start of any variable.
+ */
+function plain_variable_value($value, $families = 'host|query|input') {
+	$value = (string) $value;
+
+	if (strpos($value, '|') === false) {
+		return $value;
+	}
+
+	return (string) preg_replace('/\|+(?=(?:' . $families . ')_)/i', '', $value);
+}
+
+/**
  * Removes the device credential variables from text that people see, such as
  * graph and data source titles and graph legends.  Data input methods still
  * receive these values through substitute_host_data(). Used as part of Cacti's
@@ -284,7 +305,7 @@ function null_out_substitutions($string) {
  */
 function strip_credential_variables($text) {
 	$text    = (string) $text;
-	$pattern = '/\\|host_snmp_(?:community|username|password|priv_passphrase|context|engine_id)\\|/i';
+	$pattern = '/\\|(?:host|input)_snmp_(?:community|username|password|priv_passphrase|context|engine_id)\\|/i';
 
 	/* Strip to a fixed point: deleting one token can leave its neighbours
 	 * adjacent and so form a fresh token, which a single pass would miss and
@@ -361,10 +382,11 @@ function substitute_script_query_path($path) {
  * @param string $l_escape_string The character used to escape each variable on the left side.
  * @param string $r_escape_string The character used to escape each variable on the right side.
  * @param int $host_id (int) the host ID to match.
+ * @param bool $exact Insert each value unchanged, for script arguments. Text for people leaves this off.
  *
  * @return string The original string with all of the variable substitutions made.
  */
-function substitute_host_data($string, $l_escape_string, $r_escape_string, $host_id) {
+function substitute_host_data($string, $l_escape_string, $r_escape_string, $host_id, $exact = false) {
 	if (!empty($host_id)) {
 		$host = db_fetch_row_prepared('SELECT ' . SQL_NO_CACHE . ' h.*, s.name AS site_name
 			FROM host AS h
@@ -458,6 +480,12 @@ function substitute_host_data($string, $l_escape_string, $r_escape_string, $host
 		 * contain a |host_snmp_*| token.  Sequential str_replace() would expand
 		 * that injected token on a later pass and leak the credential, so the
 		 * substituted values must never be scanned again. */
+		if (!$exact) {
+			foreach ($replace as $index => $value) {
+				$replace[$index] = plain_variable_value($value);
+			}
+		}
+
 		$string = strtr($string, array_combine($search, $replace));
 
 		$temp = api_plugin_hook_function(
@@ -513,7 +541,7 @@ function substitute_snmp_query_data($string, $host_id, $snmp_query_id, $snmp_ind
 					$data['field_value'] = substr($data['field_value'], 0, (int) $max_chars);
 				}
 
-				$string = stri_replace('|query_' . $data['field_name'] . '|', $data['field_value'], $string);
+				$string = stri_replace('|query_' . $data['field_name'] . '|', plain_variable_value($data['field_value']), $string);
 
 				if (strpos($string, 'query_') === false) {
 					break;
@@ -533,10 +561,12 @@ function substitute_snmp_query_data($string, $host_id, $snmp_query_id, $snmp_ind
  * @param array $graph The local data id to match.
  * @param int $local_data_id (int) the local data id to match.
  * @param int $max_chars The maximum number of characters to substitute.
+ * @param bool $plain Keep every variable in a value as text. A title still resolves device
+ *   and data query variables.
  *
  * @return string The original string with all of the variable substitutions made.
  */
-function substitute_data_input_data($string, $graph, $local_data_id, $max_chars = 0) {
+function substitute_data_input_data($string, $graph, $local_data_id, $max_chars = 0, $plain = false) {
 	if (empty($local_data_id)) {
 		if (isset($graph['local_graph_id'])) {
 			$local_data_ids = array_rekey(db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' DISTINCT local_data_id
@@ -565,7 +595,7 @@ function substitute_data_input_data($string, $graph, $local_data_id, $max_chars 
 
 	if (!empty($data_template_data_id)) {
 		$data = db_fetch_assoc_prepared("SELECT " . SQL_NO_CACHE . "
-			dif.data_name, did.value
+			dif.data_name, dif.type_code, did.value
 			FROM data_input_fields AS dif
 			INNER JOIN data_input_data AS did
 			ON dif.id = did.data_input_field_id
@@ -575,12 +605,16 @@ function substitute_data_input_data($string, $graph, $local_data_id, $max_chars 
 
 		if (cacti_sizeof($data)) {
 			foreach ($data as $item) {
-				if ($item['value'] != '') {
+				/* this text is shown to people, so a credential field, by name or type, keeps its variable */
+				$credential = strip_credential_variables('|input_' . $item['data_name'] . '|') == '' || strip_credential_variables('|input_' . $item['type_code'] . '|') == '';
+
+				if ($item['value'] != '' && !$credential) {
 					if ($max_chars > 0) {
-						$item['value'] = substr($item['field_value'], 0, $max_chars);
+						$item['value'] = substr($item['value'], 0, $max_chars);
 					}
 
-					$string = stri_replace('|input_' . $item['data_name'] . '|', $item['value'], $string);
+					$value  = $plain ? plain_variable_value($item['value']) : plain_variable_value($item['value'], 'input');
+					$string = stri_replace('|input_' . $item['data_name'] . '|', $value, $string);
 				}
 			}
 		}

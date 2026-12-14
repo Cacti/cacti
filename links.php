@@ -74,12 +74,14 @@ case 'save':
 	if (get_nfilter_request_var('filename') == '0') {
 		$fileurl = get_nfilter_request_var('fileurl');
 
+		/* keep the entered URL on the form when another field fails */
+		$_SESSION['sess_field_values']['fileurl'] = $fileurl;
+
 		/* a Web URL must be an absolute http(s) or ftp URL, never a stale or rewritten file name */
 		if (preg_match('/^(ht|f)tps?:\/\/\S+$/i', $fileurl) && filter_var($fileurl, FILTER_VALIDATE_URL)) {
 			$save['contentfile'] = $fileurl;
 		} else {
 			$_SESSION['sess_error_fields']['fileurl'] = 'fileurl';
-			$_SESSION['sess_field_values']['fileurl'] = $fileurl;
 			raise_message('badurl', __('Your contentfile is not a valid URL.  Please enter a value URL'), MESSAGE_LEVEL_ERROR);
 		}
 	} else {

@@ -149,6 +149,22 @@ function vdef_form_save() {
 
 		header('Location: vdef.php?action=edit&header=false&id=' . (empty($vdef_id) ? get_request_var('id') : $vdef_id));
 	} elseif (isset_request_var('save_component_item')) {
+		/* ================= input validation ================= */
+		get_filter_request_var('id');
+		get_filter_request_var('vdef_id');
+		/* ==================================================== */
+
+		/* a stale or altered form must not overwrite the row of another parent */
+		if (!isempty_request_var('id') && (int) db_fetch_cell_prepared('SELECT vdef_id
+			FROM vdef_items
+			WHERE id = ?',
+			array(get_request_var('id'))) !== (int) get_request_var('vdef_id')) {
+			raise_message('vdef_item_mismatch', __('The VDEF Item no longer exists or does not belong to this VDEF.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: vdef.php?header=false&action=edit&id=' . get_request_var('vdef_id'));
+			exit;
+		}
+
 		$sequence = get_sequence(get_filter_request_var('id'), 'sequence', 'vdef_items', 'vdef_id=' . get_filter_request_var('vdef_id'));
 
 		$save['id']       = get_filter_request_var('id');
@@ -452,6 +468,10 @@ function vdef_item_remove() {
 	get_filter_request_var('vdef_id');
 	/* ==================================================== */
 
+	if (!item_belongs_to_parent('vdef_items', get_request_var('id'), array('vdef_id' => get_request_var('vdef_id')), __('The VDEF Item no longer exists or does not belong to this VDEF.'))) {
+		return;
+	}
+
 	db_execute_prepared('DELETE FROM vdef_items
 		WHERE id = ?
 		AND vdef_id = ?',
@@ -608,6 +628,10 @@ function item_movedown() {
 	get_filter_request_var('vdef_id');
 	/* ==================================================== */
 
+	if (!item_belongs_to_parent('vdef_items', get_request_var('id'), array('vdef_id' => get_request_var('vdef_id')), __('The VDEF Item no longer exists or does not belong to this VDEF.'))) {
+		return;
+	}
+
 	move_item_down('vdef_items', get_request_var('id'), 'vdef_id=' . get_request_var('vdef_id'));
 }
 
@@ -621,6 +645,10 @@ function item_moveup() {
 	get_filter_request_var('id');
 	get_filter_request_var('vdef_id');
 	/* ==================================================== */
+
+	if (!item_belongs_to_parent('vdef_items', get_request_var('id'), array('vdef_id' => get_request_var('vdef_id')), __('The VDEF Item no longer exists or does not belong to this VDEF.'))) {
+		return;
+	}
 
 	move_item_up('vdef_items', get_request_var('id'), 'vdef_id=' . get_request_var('vdef_id'));
 }
@@ -648,8 +676,9 @@ function vdef_item_dnd() {
 
 				db_execute_prepared('UPDATE vdef_items
 					SET sequence = ?
-					WHERE id = ?',
-					array($sequence, $vdef_id));
+					WHERE id = ?
+					AND vdef_id = ?',
+					array($sequence, $vdef_id, get_request_var('id')));
 
 				$sequence++;
 			}

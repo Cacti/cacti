@@ -122,6 +122,16 @@ if (cacti_sizeof($parms)) {
 				 * and command injection via crafted --poller argument */
 				$poller_id = (int)$value;
 
+				/* an unknown id would add a Data Collector row when the statistics are saved */
+				if ((string) $poller_id !== $value || $poller_id < 1 || !db_fetch_cell_prepared('SELECT id
+					FROM poller
+					WHERE id = ?',
+					array($poller_id), '', true, $poller_db_cnn_id)) {
+					print "ERROR: The Data Collector ($value) does not exist" . PHP_EOL . PHP_EOL;
+					display_help();
+					exit(1);
+				}
+
 				break;
 			case '-d':
 			case '--debug':
@@ -1108,7 +1118,7 @@ function poller_replicate_check() {
 		AND dbhost NOT IN ('localhost', '127.0.0.1', '')
 		AND disabled = ''
 		AND sync_interval != 0
-		AND (last_sync = '0000-00-00 00:00:00' OR requires_sync = 'on'
+		AND (last_sync = '0000-00-00 00:00:00' OR requires_sync IN ('on', 'go')
 		OR (UNIX_TIMESTAMP()-UNIX_TIMESTAMP(last_sync) >= IFNULL(sync_interval, ?)))",
 		array($sync_interval));
 

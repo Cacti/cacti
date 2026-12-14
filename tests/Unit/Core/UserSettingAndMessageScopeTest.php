@@ -94,7 +94,7 @@ test('sanitize_uri leaves an address as it was', function ($name, $expected) {
 test('sanitize_uri takes no action from a list', function ($name, $expected) {
 	expect(user_setting_and_message_scope()['uri'][$name])->toBe($expected);
 })->with(array(
-	'list'       => array('action list', '/cacti/graph_view.php?action='),
-	'empty list' => array('action empty list', '/cacti/graph_view.php?action='),
+	'list'       => array('action list', '/cacti/graph_view.php'),
+	'empty list' => array('action empty list', '/cacti/graph_view.php'),
 	'text'       => array('action text', '/cacti/graph_view.php?action=tree'),
 ));

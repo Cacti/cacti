@@ -805,6 +805,12 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 		return false;
 	}
 
+	/* a user copied onto itself, as Batch Copy allows, already has the template's rights,
+	   and removing them below would leave it with none to read back */
+	if (cacti_sizeof($user_exist) && $user_exist['id'] == $template_id) {
+		return $new_id;
+	}
+
 	/* Create/Update permissions and settings */
 	if (cacti_sizeof($user_exist) && $overwrite) {
 		db_execute_prepared('DELETE FROM user_auth_perms WHERE user_id = ?', array($user_exist['id']));
@@ -813,11 +819,8 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 		db_execute_prepared('DELETE FROM settings_user WHERE user_id = ? AND name != ?', array($user_exist['id'], 'logout_everywhere'));
 		db_execute_prepared('DELETE FROM settings_tree WHERE user_id = ?', array($user_exist['id']));
 
-		/* an overwritten user ends up in the template's groups only; a user
-		   copied onto itself keeps them, as they are read after this point */
-		if ($user_exist['id'] != $template_id) {
-			db_execute_prepared('DELETE FROM user_auth_group_members WHERE user_id = ?', array($user_exist['id']));
-		}
+		/* an overwritten user ends up in the template's groups only */
+		db_execute_prepared('DELETE FROM user_auth_group_members WHERE user_id = ?', array($user_exist['id']));
 	}
 
 	$user_auth_perms = db_fetch_assoc_prepared('SELECT *
