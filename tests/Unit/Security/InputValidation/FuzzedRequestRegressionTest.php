@@ -198,3 +198,14 @@ test('the device filter of the graph views ignores a graph template list sent as
 
 	expect($source)->toContain("if (isset_request_var('graph_template_id') && is_string(get_nfilter_request_var('graph_template_id'))) {\n\t\t\$ids = array();\n\n\t\tforeach (explode(',', get_nfilter_request_var('graph_template_id')) as \$id) {");
 });
+test('lookups tolerate a missing session device, an array search and a missing file', function () use ($root) {
+	$host    = file_get_contents($root . '/host.php');
+	$view    = file_get_contents($root . '/graph_view.php');
+	$package = file_get_contents($root . '/package_import.php');
+
+	expect($host)->toContain("\$host_id = \$_SESSION['cur_device_id'] ?? 0;")
+		->and($host)->toContain("if (read_config_option('site_location_filter') && \$host_id) {")
+		->and($view)->toContain("\$str = is_string(\$str) ? \$str : '';")
+		->and($view)->not->toContain("(string) get_nfilter_request_var('str')")
+		->and($package)->toContain("\$oldfile = is_file(\$validated_path) ? file_get_contents(\$validated_path) : false;");
+});

@@ -52,7 +52,8 @@ initialize_realtime_step_and_window();
  * @return void No value is returned.
  */
 function get_matching_nodes() {
-	$str = (string) get_nfilter_request_var('str');
+	$str = get_nfilter_request_var('str');
+	$str = is_string($str) ? $str : '';
 
 	header('Content-Type: application/json; charset=utf-8');
 

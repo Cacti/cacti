@@ -378,7 +378,7 @@ function package_diff_file() {
 		$newfile = explode("\n", $newfile);
 	}
 
-	$oldfile = file_get_contents($validated_path);
+	$oldfile = is_file($validated_path) ? file_get_contents($validated_path) : false;
 
 	if ($oldfile !== false) {
 		$oldfile = str_replace("\n\r", "\n", $oldfile);

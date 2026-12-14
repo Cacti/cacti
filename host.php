@@ -247,12 +247,13 @@ function add_tree_names_to_actions_array() {
 function get_site_locations() {
 	$return  = array();
 	$term    = get_filter_request_var('term', FILTER_DEFAULT);
-	$host_id = $_SESSION['cur_device_id'];
+	/* the lookup can come before any device was opened in this session */
+	$host_id = $_SESSION['cur_device_id'] ?? 0;
 
 	$args  = ["%$term%"];
 	$where = '';
 
-	if (read_config_option('site_location_filter') && $_SESSION['cur_device_id']) {
+	if (read_config_option('site_location_filter') && $host_id) {
 		$site_id = db_fetch_cell_prepared('SELECT site_id
 			FROM host
 			WHERE id = ?',
