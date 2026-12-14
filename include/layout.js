@@ -807,7 +807,7 @@ function cactiReturnTo(href) {
 }
 
 function handleTableNav() {
-	$('.navBarNavigationNext, .navBarNavigationCenter, .navBarNavigationPrevious').find('a').each(function() {
+	$('.navBarNavigationNext, .navBarNavigationCenter, .navBarNavigationPrevious, .navBarNavigationNone').find('a').each(function() {
 		$(this).on('click', function(event) {
 			var data_url = $(this).data('url');
 			var returnTo = $(this).data('return');
@@ -832,6 +832,9 @@ function handleTableNav() {
 			}
 		});
 	});
+
+	/* the requested page was past the last one, load the last page instead */
+	$('a.navBarNavigationRestore').first().trigger('click');
 
 	$('.tableSubHeaderCheckbox > input[type="checkbox"]').on('click', function() {
 		var prefix = $(this).data('prefix');
