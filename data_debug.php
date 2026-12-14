@@ -756,9 +756,16 @@ function debug_view() {
 	}
 	$poller_data = implode("\n", $poller_data);
 
-	$rra_updated = '';
+	$rra_updated      = '';
+	$rra_updated_icon = debug_icon('');
 	if (isset($check['info']['rra_timestamp2'])) {
 		$rra_updated = $check['info']['rra_timestamp2'] != '' ? __('Yes') : '';
+
+		if ($rra_updated != '') {
+			$rra_updated_icon = debug_icon(1);
+		} elseif ($check['done'] == 1) {
+			$rra_updated_icon = debug_icon(0);
+		}
 	}
 
 	$rrd_exists = '';
@@ -841,8 +848,8 @@ function debug_view() {
 		array(
 			'name' => 'rra_updated',
 			'title' => __('Was the RRDfile updated?'),
-			'value' => '',
-			'icon' => $rra_updated
+			'value' => $rra_updated,
+			'icon' => $rra_updated_icon
 		),
 		array(
 			'name' => 'rra_timestamp',

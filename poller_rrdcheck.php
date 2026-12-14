@@ -130,10 +130,12 @@ if (!$forcerun) {
 }
 
 // Collect data as determined by the type
+$checked = false;
+
 switch ($type) {
 	case 'pmaster':
 		if (read_config_option('rrdcheck_enable') == 'on' || $forcerun) {
-			rrdcheck_master_handler($forcerun);
+			$checked = rrdcheck_master_handler($forcerun);
 		}
 
 		break;
@@ -145,6 +147,8 @@ switch ($type) {
 			rrdcheck_debug(sprintf('%s Processes Running, Sleeping for 2 seconds.', $running));
 			sleep(2);
 		}
+
+		$checked = true;
 
 		break;
 	case 'child':  // Launched by the master process
@@ -162,7 +166,10 @@ switch ($type) {
 
 rrdcheck_debug('Polling Ending');
 
-set_config_option('rrdcheck_last_run_time', time());
+/* only a completed check restarts the interval */
+if ($checked) {
+	set_config_option('rrdcheck_last_run_time', time());
+}
 
 if (!$forcerun) {
 	unregister_process('rrdcheck', $type, $thread_id);
@@ -175,10 +182,12 @@ exit(0);
  *
  * @param bool $forcerun The forcerun.
  *
- * @return void No value is returned.
+ * @return bool True when a check ran, false otherwise.
  */
 function rrdcheck_master_handler($forcerun) {
 	global $type;
+
+	$checked = false;
 
 	/* read some important settings relative to timing from the database */
 	$run_interval = read_config_option('rrdcheck_interval');
@@ -191,11 +200,11 @@ function rrdcheck_master_handler($forcerun) {
 	/* next let's see if it's time to update the interval */
 	$current_time = time();
 
-	if ($boost_active == 'on') {
+	if ($boost_active == 'on' && !$forcerun) {
 		// boost will spawn the collector
 		rrdcheck_debug('Skipping Periodic Rollup - Boost will handle the Periodic Roll-up Cycle');
 	} else {
-		if ($run_interval == 'boost') {
+		if ($run_interval == 'boost' && $boost_active != 'on') {
 			cacti_log("WARNING: RRDcheck interval set to 'boost' and boost not enabled, resetting to default of 4 hours", false, 'RRDCHECK');
 
 			set_config_option('rrdcheck_interval', 240);
@@ -210,7 +219,7 @@ function rrdcheck_master_handler($forcerun) {
 		}
 
 		// if it's time to check, do so now
-		if ((!empty($last_run) && (($last_run + ($run_interval * 60)) < $current_time)) || $forcerun) {
+		if ($forcerun || (!empty($last_run) && (($last_run + ($run_interval * 60)) < $current_time))) {
 			rrdcheck_launch_children($type);
 
 			// Wait for all processes to continue
@@ -223,8 +232,12 @@ function rrdcheck_master_handler($forcerun) {
 			db_execute('DELETE FROM rrdcheck WHERE test_date < DATE_SUB(NOW(), INTERVAL 7 DAY)');
 
 			rrdcheck_log_statistics('HOURLY');
+
+			$checked = true;
 		}
 	}
+
+	return $checked;
 }
 
 /**

@@ -102,7 +102,7 @@ test('the page scripts send these actions as a POST', function () use ($root) {
 		->toContain("on('click.dsActiveToggle', 'a.dsActiveToggle', function(event) {")
 		->not->toContain("<a class='hyperLink' href='<?php print html_escape('data_sources.php?action=ds_'");
 
-	expect($profile)->toContain("$.post('auth_profile.php?action=clear_user_settings', {__csrf_magic: csrfMagicToken}")
+	expect($profile)->toContain("$.post('auth_profile.php?action=clear_user_settings', {__csrf_magic: csrfMagicToken, tab: currentTab}")
 		->toContain("$.post('auth_profile.php?action=logout_everywhere', {__csrf_magic: csrfMagicToken}")
 		->toContain("&action=reset_default', {__csrf_magic: csrfMagicToken, name: id}")
 		->not->toContain("$.get('auth_profile.php");

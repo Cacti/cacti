@@ -306,7 +306,7 @@ function html_graph_area(&$graph_array, $no_graphs_message = '', $extra_url_args
 						</td><?php } ?>
 					</tr>
 				</table>
-				<div>
+				</div>
 			</td>
 			<?php
 
@@ -2224,6 +2224,11 @@ function html_host_filter($host_id = '-1', $call_back = 'applyFilter', $sql_wher
 		</td>
 		<?php
 	} else {
+		/* a device the user may not see is not named, the classic list does not offer it either */
+		if ($host_id > 0 && !is_device_allowed($host_id)) {
+			$host_id = '-1';
+		}
+
 		if ($host_id > 0) {
 			$hostname = db_fetch_cell_prepared('SELECT description
 				FROM host WHERE id = ?',
@@ -3405,7 +3410,8 @@ function card_donut($segments, $center_label = '', $sub_label = '', $legend = fa
 	foreach ((array) $segments as $seg) {
 		$pct  = max(0.0, min(100.0 - $offset, card_finite($seg['percent'] ?? 0) ?? 0.0));
 		$lbl  = (string) ($seg['label'] ?? '');
-		$tone = isset($seg['severity']) ? card_severity($seg['severity']) : 's' . (($series++ % 6) + 1);
+		// the sixteen series colours of include/css/card-widgets.css; later segments start again at s1
+		$tone = isset($seg['severity']) ? card_severity($seg['severity']) : 's' . (($series++ % 16) + 1);
 		$dash = number_format($pct, 2, '.', '');
 
 		if ($dash !== '0.00') {
@@ -3608,7 +3614,8 @@ function card_multiline($series, $label, $legend = true) {
 		$values = (array) ($entry['values'] ?? []);
 		$points = card_samples($values, true);
 		$slots  = max($slots, count($values));
-		$class  = 's' . (($tone++ % 6) + 1);
+		// the sixteen series colours of include/css/card-widgets.css; later series start again at s1
+		$class  = 's' . (($tone++ % 16) + 1);
 		$name   = (string) ($entry['label'] ?? '');
 
 		if (count($points) < 2) {

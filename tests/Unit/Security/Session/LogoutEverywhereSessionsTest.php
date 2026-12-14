@@ -59,12 +59,45 @@ test('a session that signed in before Logout Everywhere ends when its permission
 	$after  = session_revoke_probe(array('mode' => 'realm', 'revoked' => '1700000000500000', 'auth_time' => 1700000000500000));
 	$never  = session_revoke_probe(array('mode' => 'realm', 'revoked' => ''));
 
-	expect($before['output'])->toContain('cactiLoginSuspend')
+	expect($before['output'])->toContain('cactiRedirect')
 		->and($before['session'])->not->toHaveKey('sess_user_id')
-		->and($legacy['output'])->toContain('cactiLoginSuspend')
+		->and($legacy['output'])->toContain('cactiRedirect')
+		->and($legacy['session'])->not->toHaveKey('sess_user_id')
 		->and($after['output'])->toContain('cactiRedirect')
 		->and($after['session']['sess_user_id'])->toBe(7)
 		->and($never['output'])->toContain('cactiRedirect');
+});
+
+test('a page load after the session ended is sent to the login or logout page, not left blank', function () {
+	$revoked  = session_revoke_probe(array('mode' => 'realm', 'ajax' => false, 'revoked' => '1700000000500000', 'auth_time' => 1600000000000000));
+	$disabled = session_revoke_probe(array('mode' => 'realm', 'ajax' => false, 'enabled' => ''));
+	$ajax     = session_revoke_probe(array('mode' => 'realm', 'enabled' => ''));
+
+	expect($revoked)->toMatchArray(array('output' => '', 'headers' => array('Location: /cacti/index.php')))
+		->and($revoked['session'])->not->toHaveKey('sess_user_id')
+		->and($disabled)->toMatchArray(array('output' => '', 'headers' => array('Location: /cacti/logout.php?action=disabled')))
+		->and($disabled['session'])->not->toHaveKey('sess_user_id')
+		->and($ajax['output'])->toContain('cactiLoginSuspend')
+		->and($ajax['session'])->not->toHaveKey('sess_user_id');
+});
+
+test('a page load after an admin changed the permissions renders with the permissions read again', function () {
+	$result = session_revoke_probe(array('mode' => 'realm', 'ajax' => false, 'revoked' => ''));
+
+	expect($result)->toMatchArray(array('output' => '', 'headers' => array(), 'result' => true))
+		->and($result['session']['sess_user_id'])->toBe(7);
+});
+
+test('ending the sessions of another user keeps the current session and its sign in time', function () {
+	$result = session_revoke_probe(array('mode' => 'revoke', 'user' => 9, 'auth_time' => 1600000000000000));
+
+	expect($result['queries'][0][0])->toBe('REPLACE INTO settings_user (user_id, name, value) VALUES (?, ?, ?)')
+		->and($result['queries'][0][1][0])->toBe(9)
+		->and(array_slice($result['queries'], 1))->toBe(array(
+			array('reset_user_perms', array(9)),
+			array('DELETE FROM sessions WHERE user_id = ? AND id != ?', array(9, '')),
+		))
+		->and($result['session'])->toBe(array('sess_user_id' => 7, 'sess_auth_time' => 1600000000000000));
 });
 
 test('every request ends a session that signed in before Logout Everywhere, whatever its cached permissions', function () {
@@ -101,6 +134,18 @@ test('copying a user over an existing one keeps its Logout Everywhere mark and c
 	expect($queries)->toContain(array('DELETE FROM settings_user WHERE user_id = ? AND name != ?', array(9, 'logout_everywhere')))
 		->and($queries)->toContain(array('sql_save settings_user', array(9, 'selected_theme')))
 		->and($queries)->not->toContain(array('sql_save settings_user', array(9, 'logout_everywhere')));
+});
+
+test('a copied user keeps its own lockout, login and password history, a new one starts without any', function () {
+	$existing = session_revoke_probe(array('mode' => 'copy'));
+	$fresh    = session_revoke_probe(array('mode' => 'copy', 'to' => 'fresh'));
+
+	expect($existing['user_auth'])->toMatchArray(array('id' => 9, 'locked' => '', 'failed_attempts' => 1, 'lastfail' => 200,
+		'lastlogin' => 200, 'lastchange' => 200, 'password_history' => 'own-hashes'))
+		->and($existing['queries'])->toContain(array('reset_user_perms', array(9)))
+		->and($fresh['user_auth'])->toMatchArray(array('id' => 0, 'username' => 'fresh', 'locked' => '', 'failed_attempts' => 0,
+		'lastfail' => 0, 'lastlogin' => -1, 'lastchange' => -1, 'password_history' => '-1'))
+		->and(array_column($fresh['queries'], 0))->not->toContain('reset_user_perms');
 });
 
 test('a sign in records the time Logout Everywhere is compared with', function () {

@@ -713,7 +713,14 @@ function host_reload_query() {
 	get_filter_request_var('host_id');
 	/* ==================================================== */
 
-	run_data_query(get_request_var('host_id'), get_request_var('id'));
+	$result = run_data_query(get_request_var('host_id'), get_request_var('id'));
+
+	/* remember a failed run, so the device page does not report it as a success */
+	if ($result === false) {
+		$_SESSION['sess_dq_failed'][get_request_var('host_id')][get_request_var('id')] = true;
+	} else {
+		unset($_SESSION['sess_dq_failed'][get_request_var('host_id')][get_request_var('id')]);
+	}
 }
 
 /**
@@ -742,7 +749,16 @@ function host_change_query() {
 	get_filter_request_var('reindex_method');
 	/* ==================================================== */
 
-	api_device_dq_change(get_request_var('host_id'), get_request_var('data_query_id'), get_request_var('reindex_method'));
+	/* only change the re-index method of a data query the device already has */
+	$exists = db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM host_snmp_query
+		WHERE host_id = ?
+		AND snmp_query_id = ?',
+		array(get_request_var('host_id'), get_request_var('data_query_id')));
+
+	if (get_request_var('data_query_id') > 0 && $exists > 0) {
+		api_device_dq_change(get_request_var('host_id'), get_request_var('data_query_id'), get_request_var('reindex_method'));
+	}
 }
 
 /**
@@ -1080,7 +1096,7 @@ function host_edit() {
 
 				form_alternate_row("dg$i", true);
 
-				$status = 'success';
+				$status = (isset($_SESSION['sess_dq_failed'][get_request_var('id')][$item['id']]) ? 'fail' : 'success');
 
 				?>
 					<td style='padding:4px;'>

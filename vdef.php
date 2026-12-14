@@ -285,6 +285,20 @@ function vdef_form_actions() {
 				}
 
 				if (isset($vdef_ids)) {
+					/* a vdef that came into use after the list was drawn is kept */
+					$in_use = array_rekey(db_fetch_assoc_prepared('SELECT DISTINCT vdef_id AS id
+						FROM graph_templates_item
+						WHERE vdef_id IN (' . implode(',', array_fill(0, cacti_sizeof($vdef_ids), '?')) . ')',
+						$vdef_ids), 'id', 'id');
+
+					if (cacti_sizeof($in_use)) {
+						raise_message('vdef_in_use', __('One or more VDEFs are in use and cannot be deleted.'), MESSAGE_LEVEL_ERROR);
+
+						$vdef_ids = array_values(array_diff($vdef_ids, $in_use));
+					}
+				}
+
+				if (isset($vdef_ids) && cacti_sizeof($vdef_ids)) {
 					db_execute_prepared('DELETE FROM vdef WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($vdef_ids), '?')) . ')', $vdef_ids);
 					db_execute_prepared('DELETE FROM vdef_items WHERE vdef_id IN (' . implode(',', array_fill(0, cacti_sizeof($vdef_ids), '?')) . ')', $vdef_ids);
 				}
