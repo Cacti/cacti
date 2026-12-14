@@ -54,7 +54,8 @@ final readonly class PluginPreflight {
 	 */
 	public function errors() : array {
 		$errors = [];
-		$compat = trim((string) ($this->info['compat'] ?? ''));
+		// A missing compat key means 1.0.0, as plugin_load_info_defaults() reads it.
+		$compat = trim((string) ($this->info['compat'] ?? '1.0.0'));
 
 		if ($compat === '' || !plugin_valid_version_range($compat, $this->cactiVersion)) {
 			$errors[] = __('The plugin requires Cacti %s, but this is Cacti %s.', plugin_compat_requirement($compat), $this->cactiVersion);

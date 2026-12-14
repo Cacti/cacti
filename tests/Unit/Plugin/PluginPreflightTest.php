@@ -43,7 +43,7 @@ test('each failing check is reported', function (array $info, string $message) u
 	expect(implode("\n", $errors))->toContain($message);
 })->with([
 	'compat range'        => [['compat' => '>=1.4.0 <1.5'], 'requires Cacti >= 1.4.0, < 1.5, but this is Cacti 1.3.0'],
-	'compat missing'      => [['compat' => ''], 'requires Cacti (no version declared)'],
+	'compat empty'        => [['compat' => ''], 'requires Cacti (no version declared)'],
 	'missing dependency'  => [['requires' => 'absent'], 'the plugin \'absent\', which is not installed'],
 	'dependency range'    => [['requires' => 'thold:>=2.0'], 'requires \'thold\' >= 2.0, but version 1.8.2 is installed'],
 	'php floor'           => [['php' => '>=99.0'], 'requires PHP >= 99.0, but this is PHP 8.3.0'],
@@ -120,4 +120,8 @@ test('plugin_valid_dependencies accepts a bare plugin name without a version ran
 	} finally {
 		$h->close();
 	}
+});
+
+test('a missing compat key means 1.0.0, as Cacti reads INFO', function () use ($installed) {
+	expect((new PluginPreflight(['name' => 'fixture'], $installed, '1.3.0'))->errors())->toBe([]);
 });

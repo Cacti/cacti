@@ -52,6 +52,8 @@ switch ($path) {
 	case "/relative": header("Location: /archive", true, 302); break;
 	case "/away": header("Location: http://elsewhere.test:$port/archive", true, 302); break;
 	case "/https": header("Location: https://codeload.test:$port/archive", true, 302); break;
+	case "/porthop": header("Location: http://api.github.test:" . (int) ($_GET["to"] ?? 0) . "/archive", true, 302); break;
+	case "/schemehop": header("Location: http://API.github.test:$port/archive", true, 302); break;
 	case "/twice": header("Location: http://codeload.test:$port/relative", true, 302); break;
 	case "/blocked": header("Location: http://blocked.test:$port/archive", true, 302); break;
 	case "/archive": print "ARCHIVE"; break;
@@ -326,4 +328,36 @@ test('repository URLs name the release or branch by its fully qualified ref', fu
 		'info'      => 'https://api.github.com/repos/cacti/plugin_x/contents/INFO?ref=refs%2Ftags%2Fv1.0',
 		'archive'   => 'https://api.github.com/repos/cacti/plugin_x/tarball/refs%2Ftags%2Fv1.0',
 	])->and(plugin_repository_ref_urls('https://x/r', 'refs/heads/a b')['archive'])->toBe('https://x/r/tarball/refs%2Fheads%2Fa%20b');
+});
+
+test('the token goes only to the exact origin it was configured for', function () {
+	[$second, $port2, $log2] = plugin_fetcher_test_server();
+	$resolver                = static fn (string $host) : array => ['127.0.0.1'];
+	$fetcher                 = new PluginFetcher(null, $resolver, true, 'fixture-token', ['api.github.test'], 1000);
+
+	try {
+		// Same host on another port: allowed by the host list, but a different origin.
+		$response = $fetcher->download($this->base . '/porthop?to=' . $port2);
+
+		expect($response['body'])->toBe('ARCHIVE')
+			->and(file($log2, FILE_IGNORE_NEW_LINES)[0])->toContain('/archive auth=-');
+
+		// The same origin spelled with other letter case keeps the token.
+		file_put_contents($GLOBALS['plugin_fetch_log'], '');
+		$fetcher->download($this->base . '/schemehop');
+
+		expect(file($GLOBALS['plugin_fetch_log'], FILE_IGNORE_NEW_LINES)[1])->toContain('/archive auth=Bearer fixture-token');
+	} finally {
+		proc_terminate($second);
+	}
+});
+
+test('origins and HTTPS downgrades are classified', function () {
+	expect(PluginFetcher::origin('https://API.github.com/x'))->toBe('https://api.github.com:443')
+		->and(PluginFetcher::origin('http://api.github.com/x'))->toBe('http://api.github.com:80')
+		->and(PluginFetcher::origin('https://api.github.com:8443/x'))->toBe('https://api.github.com:8443')
+		->and(PluginFetcher::downgrades('https://api.github.com/a', 'http://api.github.com/b'))->toBeTrue()
+		->and(PluginFetcher::downgrades('https://api.github.com/a', 'https://codeload.github.com/b'))->toBeFalse()
+		->and(PluginFetcher::downgrades('http://mirror/a', 'http://mirror/b'))->toBeFalse()
+		->and(PluginFetcher::downgrades('http://mirror/a', 'https://mirror/b'))->toBeFalse();
 });

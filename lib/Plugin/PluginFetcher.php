@@ -136,11 +136,17 @@ final class PluginFetcher {
 	 * @return array{status: int, body: string, error: string} The response; error is empty on success.
 	 */
 	public function download(string $url) : array {
-		$origin = strtolower((string) parse_url($url, PHP_URL_HOST));
+		$origin = self::origin($url);
 		$result = $this->hop($url, $origin, true);
 
 		if (in_array($result['status'], self::REDIRECTS, true) && $result['location'] !== '') {
-			$result = $this->hop(self::absolute($result['location'], $url), $origin, false);
+			$target = self::absolute($result['location'], $url);
+
+			if (self::downgrades($url, $target)) {
+				return ['status' => 0, 'body' => '', 'error' => 'Redirect from HTTPS to HTTP refused'];
+			}
+
+			$result = $this->hop($target, $origin, false);
 		}
 
 		if ($result['error'] === '' && ($result['status'] < 200 || $result['status'] >= 300)) {
@@ -154,14 +160,15 @@ final class PluginFetcher {
 	 * Checks one download target and transfers it.
 	 *
 	 * @param string $url    The target URL.
-	 * @param string $origin The host of the first request.
+	 * @param string $origin The origin of the first request, from origin().
 	 * @param bool   $first  Whether this is the first request rather than the redirect.
 	 *
 	 * @return array{status: int, body: string, error: string, location: string} The response.
 	 */
 	private function hop(string $url, string $origin, bool $first) : array {
-		$host  = strtolower((string) parse_url($url, PHP_URL_HOST));
-		$error = $this->targetError($url, $first || $host === $origin || in_array($host, $this->redirectHosts, true));
+		$host   = strtolower((string) parse_url($url, PHP_URL_HOST));
+		$same   = self::origin($url) === $origin;
+		$error  = $this->targetError($url, $first || $same || in_array($host, $this->redirectHosts, true));
 
 		// Resolve once and pin the transfer to exactly these addresses.
 		$addresses = $error === '' ? array_values((array) ($this->resolver)($host)) : [];
@@ -174,7 +181,34 @@ final class PluginFetcher {
 			return ['status' => 0, 'body' => '', 'error' => $error, 'location' => ''];
 		}
 
-		return $this->transfer($url, $addresses, $host === $origin);
+		// The token goes only to the exact origin it was configured for.
+		return $this->transfer($url, $addresses, $same);
+	}
+
+	/**
+	 * Whether a redirect leaves HTTPS, which is refused even for a lab mirror.
+	 *
+	 * @param string $from The URL that redirected.
+	 * @param string $to   The redirect target.
+	 *
+	 * @return bool True when $from is HTTPS and $to is not.
+	 */
+	public static function downgrades(string $from, string $to) : bool {
+		return strtolower((string) parse_url($from, PHP_URL_SCHEME)) === 'https' && strtolower((string) parse_url($to, PHP_URL_SCHEME)) !== 'https';
+	}
+
+	/**
+	 * Returns the scheme, host and effective port of a URL.
+	 *
+	 * @param string $url The URL.
+	 *
+	 * @return string The origin, such as 'https://api.github.com:443'.
+	 */
+	public static function origin(string $url) : string {
+		$scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+		$port   = parse_url($url, PHP_URL_PORT) ?? ($scheme === 'https' ? 443 : 80);
+
+		return $scheme . '://' . strtolower((string) parse_url($url, PHP_URL_HOST)) . ':' . $port;
 	}
 
 	/**
