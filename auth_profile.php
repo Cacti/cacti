@@ -493,20 +493,15 @@ function settings() {
 			'description' => __('Clear Private Data including Column sizing.'),
 			'value' => __('Clear Private Data'),
 			'on_click' => 'clearPrivateData()'
+		),
+		'logout_everywhere' => array(
+			'method' => 'button',
+			'friendly_name' => __('Logout Everywhere'),
+			'description' => __('End all of your login sessions and clear your Login Session Tokens.'),
+			'value' => __('Logout Everywhere'),
+			'on_click' => 'logoutEverywhere()'
 		)
 	);
-
-	if (read_config_option('auth_cache_enabled') == 'on') {
-		$fields_user += array(
-			'logout_everywhere' => array(
-				'method' => 'button',
-				'friendly_name' => __('Logout Everywhere'),
-				'description' => __('Clear all your Login Session Tokens.'),
-				'value' => __('Logout Everywhere'),
-				'on_click' => 'logoutEverywhere()'
-	        )
-		);
-	}
 
 	draw_edit_form(
 		array(

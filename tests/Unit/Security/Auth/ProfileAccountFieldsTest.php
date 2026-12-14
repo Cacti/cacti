@@ -51,3 +51,7 @@ test('saving the profile with an invalid field stores neither field and marks it
 		->and($valid['queries'])->toBe(array(array('UPDATE user_auth SET full_name = ?, email_address = ? WHERE id = ?', array('Viewer', 'viewer@example.com', 5))))
 		->and($valid['messages'])->toBe(array(1));
 });
+
+test('Logout Everywhere is offered while Authentication Cookies are off', function () {
+	expect(profile_account_probe(array('mode' => 'fields'))['result'])->toContain('logout_everywhere');
+});
