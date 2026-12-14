@@ -79,8 +79,6 @@ function form_save() {
 		get_filter_request_var('domain_id');
 		get_filter_request_var('type');
 		get_filter_request_var('user_id');
-		get_filter_request_var('port');
-		get_filter_request_var('port_ssl');
 		get_filter_request_var('proto_version');
 		get_filter_request_var('encryption');
 		get_filter_request_var('referrals');
@@ -91,8 +89,29 @@ function form_save() {
 		$save['domain_id']   = get_nfilter_request_var('domain_id');
 		$save['type']        = get_nfilter_request_var('type');
 		$save['user_id']     = get_nfilter_request_var('user_id');
-		$save['domain_name'] = form_input_validate(get_nfilter_request_var('domain_name'), 'domain_name', '', false, 3);
+		$save['domain_name'] = user_domains_validate_name();
 		$save['enabled']     = (isset_request_var('enabled') ? form_input_validate(get_nfilter_request_var('enabled'), 'enabled', '', true,  3):'');
+
+		/* the LDAP settings are checked before anything is saved, so a failure saves nothing */
+		$ldap                      = array();
+		$ldap['server']            = form_input_validate(get_nfilter_request_var('server'), 'server', '', false, 3);
+		$ldap['port']              = user_domains_validate_port('port');
+		$ldap['port_ssl']          = user_domains_validate_port('port_ssl');
+		$ldap['proto_version']     = get_nfilter_request_var('proto_version');
+		$ldap['encryption']        = get_nfilter_request_var('encryption');
+		$ldap['referrals']         = get_nfilter_request_var('referrals');
+		$ldap['mode']              = get_nfilter_request_var('mode');
+		$ldap['group_member_type'] = get_nfilter_request_var('group_member_type');
+		$ldap['dn']                = form_input_validate(get_nfilter_request_var('dn'),                'dn',              '', true, 3);
+		$ldap['group_require']     = isset_request_var('group_require') ? 'on':'';
+		$ldap['group_dn']          = form_input_validate(get_nfilter_request_var('group_dn'),          'group_dn',        '', true, 3);
+		$ldap['group_attrib']      = form_input_validate(get_nfilter_request_var('group_attrib'),      'group_attrib',    '', true, 3);
+		$ldap['search_base']       = form_input_validate(get_nfilter_request_var('search_base'),       'search_base',     '', true, 3);
+		$ldap['search_filter']     = form_input_validate(get_nfilter_request_var('search_filter'),     'search_filter',   '', true, 3);
+		$ldap['specific_dn']       = form_input_validate(get_nfilter_request_var('specific_dn'),       'specific_dn',     '', true, 3);
+		$ldap['specific_password'] = form_secret_value('specific_password', (string) db_fetch_cell_prepared('SELECT specific_password FROM user_domains_ldap WHERE domain_id = ?', array($save['domain_id'])));
+		$ldap['cn_full_name']      = get_nfilter_request_var('cn_full_name');
+		$ldap['cn_email']          = get_nfilter_request_var('cn_email');
 
 		if (!is_error_message()) {
 			$domain_id = sql_save($save, 'user_domains', 'domain_id');
@@ -103,53 +122,15 @@ function form_save() {
 					SET enabled=""
 					WHERE id = ?', array($save['user_id']));
 
-				raise_message(1);
+				$ldap['domain_id'] = $domain_id;
+
+				if (sql_save($ldap, 'user_domains_ldap', 'domain_id', false)) {
+					raise_message(1);
+				} else {
+					raise_message(2);
+				}
 			} else {
 				raise_message(2);
-			}
-
-			if (!is_error_message()) {
-				/* ================= input validation ================= */
-				get_filter_request_var('domain_id');
-				get_filter_request_var('port');
-				get_filter_request_var('port_ssl');
-				get_filter_request_var('proto_version');
-				get_filter_request_var('encryption');
-				get_filter_request_var('referrals');
-				get_filter_request_var('mode');
-				get_filter_request_var('group_member_type');
-				/* ==================================================== */
-
-				$save                      = array();
-				$save['domain_id']         = $domain_id;
-				$save['server']            = form_input_validate(get_nfilter_request_var('server'), 'server', '', false, 3);
-				$save['port']              = get_nfilter_request_var('port');
-				$save['port_ssl']          = get_nfilter_request_var('port_ssl');
-				$save['proto_version']     = get_nfilter_request_var('proto_version');
-				$save['encryption']        = get_nfilter_request_var('encryption');
-				$save['referrals']         = get_nfilter_request_var('referrals');
-				$save['mode']              = get_nfilter_request_var('mode');
-				$save['group_member_type'] = get_nfilter_request_var('group_member_type');
-				$save['dn']                = form_input_validate(get_nfilter_request_var('dn'),                'dn',              '', true, 3);
-				$save['group_require']     = isset_request_var('group_require') ? 'on':'';
-				$save['group_dn']          = form_input_validate(get_nfilter_request_var('group_dn'),          'group_dn',        '', true, 3);
-				$save['group_attrib']      = form_input_validate(get_nfilter_request_var('group_attrib'),      'group_attrib',    '', true, 3);
-				$save['search_base']       = form_input_validate(get_nfilter_request_var('search_base'),       'search_base',     '', true, 3);
-				$save['search_filter']     = form_input_validate(get_nfilter_request_var('search_filter'),     'search_filter',   '', true, 3);
-				$save['specific_dn']         = form_input_validate(get_nfilter_request_var('specific_dn'),         'specific_dn',       '', true, 3);
-				$save['specific_password']   = form_secret_value('specific_password', (string) db_fetch_cell_prepared('SELECT specific_password FROM user_domains_ldap WHERE domain_id = ?', array($domain_id)));
-                                $save['cn_full_name']        = get_nfilter_request_var('cn_full_name');
-                                $save['cn_email']            = get_nfilter_request_var('cn_email');
-
-				if (!is_error_message()) {
-					$insert_id = sql_save($save, 'user_domains_ldap', 'domain_id', false);
-
-					if ($insert_id) {
-						raise_message(1);
-					} else {
-						raise_message(2);
-					}
-				}
 			}
 		}
 	} elseif (isset_request_var('save_component_domain')) {
@@ -160,7 +141,7 @@ function form_save() {
 		/* ==================================================== */
 
 		$save['domain_id']   = get_nfilter_request_var('domain_id');
-		$save['domain_name'] = form_input_validate(get_nfilter_request_var('domain_name'), 'domain_name', '', false, 3);
+		$save['domain_name'] = user_domains_validate_name();
 		$save['type']        = get_nfilter_request_var('type');
 		$save['user_id']     = get_nfilter_request_var('user_id');
 		$save['enabled']     = (isset_request_var('enabled') ? form_input_validate(get_nfilter_request_var('enabled'), 'enabled', '', true,  3):'');
@@ -177,6 +158,40 @@ function form_save() {
 	}
 
 	header('Location: user_domains.php?header=false&action=edit&domain_id=' . (empty($domain_id) ? get_nfilter_request_var('domain_id') : $domain_id));
+}
+
+/**
+ * Validates the posted domain name, which must fit the 20 character column.
+ *
+ * @return string The posted domain name.
+ */
+function user_domains_validate_name() {
+	$name = form_input_validate(get_nfilter_request_var('domain_name'), 'domain_name', '', false, 3);
+
+	if (mb_strlen($name) > 20) {
+		raise_message(3);
+		$_SESSION['sess_error_fields']['domain_name'] = 'domain_name';
+	}
+
+	return $name;
+}
+
+/**
+ * Validates a posted LDAP port number as a field error instead of ending the request.
+ *
+ * @param string $field The port field name.
+ *
+ * @return string The posted port.
+ */
+function user_domains_validate_port($field) {
+	$port = form_input_validate(get_nfilter_request_var($field), $field, '^[0-9]{1,5}$', false, 3);
+
+	if (!isset($_SESSION['sess_error_fields'][$field]) && ($port < 1 || $port > 65535)) {
+		raise_message(3);
+		$_SESSION['sess_error_fields'][$field] = $field;
+	}
+
+	return $port;
 }
 
 /**
@@ -380,7 +395,7 @@ function domain_edit() {
 			'friendly_name' => __('Name'),
 			'description' => __('Enter a meaningful name for this domain. This will be the name that appears in the Login Realm during login.'),
 			'value' => '|arg1:domain_name|',
-			'max_length' => '255',
+			'max_length' => '20',
 			),
 		'type' => array(
 			'method' => 'drop_array',

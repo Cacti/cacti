@@ -1519,7 +1519,7 @@ $fields_user_user_edit_host = array(
 		'friendly_name' => __('User Name'),
 		'description' => __('The login name for this user.'),
 		'value' => '|arg1:username|',
-		'max_length' => '255',
+		'max_length' => '50',
 		'size' => '40',
 		),
 	'full_name' => array(
@@ -1527,7 +1527,7 @@ $fields_user_user_edit_host = array(
 		'friendly_name' => __('Full Name'),
 		'description' => __('A more descriptive name for this user, that can include spaces or special characters.'),
 		'value' => '|arg1:full_name|',
-		'max_length' => '128',
+		'max_length' => '100',
 		'size' => 60
 		),
 	'email_address' => array(

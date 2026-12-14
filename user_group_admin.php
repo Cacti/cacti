@@ -73,7 +73,7 @@ $fields_user_group_edit = array(
 		'friendly_name' => __('Group Name'),
 		'description' => __('The name of this Group.'),
 		'value' => '|arg1:name|',
-		'max_length' => '255'
+		'max_length' => '20'
 		),
 	'description' => array(
 		'method' => 'textbox',
@@ -616,11 +616,12 @@ function form_save() {
 
 		/* check duplicate group */
 		if (cacti_sizeof(db_fetch_row_prepared('SELECT * FROM user_auth_group WHERE name = ? AND id != ?', array(get_nfilter_request_var('name'), get_nfilter_request_var('id'))))) {
-			raise_message(12);
+			raise_message('group_exists', __('Group name already in use.'), MESSAGE_LEVEL_ERROR);
+			$_SESSION['sess_error_fields']['name'] = 'name';
 		}
 
 		$save['id']             = get_nfilter_request_var('id');
-		$save['name']           = form_input_validate(get_nfilter_request_var('name'), 'name', "^[A-Za-z0-9\._\\\@\ -]+$", false, 3);
+		$save['name']           = form_input_validate(get_nfilter_request_var('name'), 'name', "^[A-Za-z0-9\._\\\@\ -]{1,20}$", false, 3);
 		$save['description']    = form_input_validate(get_nfilter_request_var('description'), 'description', '', true, 3);
 		$save['show_tree']      = form_input_validate(get_nfilter_request_var('show_tree', ''), 'show_tree', '', true, 3);
 		$save['show_list']      = form_input_validate(get_nfilter_request_var('show_list', ''), 'show_list', '', true, 3);

@@ -1,0 +1,135 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Runs the unchanged functions that end a session after Logout Everywhere:
+ * the reset permissions check of is_realm_allowed() (mode "realm"), the sign
+ * in transition (mode "transition") and Clear User Settings (mode "clear").
+ * Prints the page output, the session and the statements sent.
+ *
+ *   php SessionRevokeProbe.php '{"mode":"realm","revoked":"...","auth_time":...}'
+ */
+
+namespace CactiSessionRevokeProbe;
+
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+	exit;
+}
+
+require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+
+$root = dirname(__DIR__, 3);
+
+define('POLLER_VERBOSITY_MEDIUM', 3);
+
+$scenario = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR);
+
+$GLOBALS['probe'] = array('scenario' => $scenario, 'queries' => array());
+
+foreach (array('auth_session_revoked', 'is_realm_allowed', 'cacti_auth_transition') as $function) {
+	\cacti_fixture_source_function($root . '/lib/auth.php', $function, __NAMESPACE__);
+}
+
+\cacti_fixture_source_function($root . '/lib/user_setting_validation.php', 'cacti_user_is_guest_account', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/auth_profile.php', 'api_auth_clear_user_settings', __NAMESPACE__);
+
+function read_config_option($name) {
+	return $name == 'auth_method' ? '1' : '';
+}
+
+function is_user_perms_valid($user_id) {
+	return false;
+}
+
+function db_table_exists($table) {
+	return true;
+}
+
+function db_fetch_cell_prepared($sql, $params = array()) {
+	if (strpos($sql, 'settings_user') !== false) {
+		return $GLOBALS['probe']['scenario']['revoked'] ?? '';
+	}
+
+	return strpos($sql, 'enabled') !== false ? 'on' : '';
+}
+
+function db_execute_prepared($sql, $params = array()) {
+	$GLOBALS['probe']['queries'][] = array(preg_replace('/\s+/', ' ', trim($sql)), $params);
+
+	return true;
+}
+
+function get_guest_account() {
+	return 0;
+}
+
+function is_view_allowed($realm) {
+	return true;
+}
+
+function isset_request_var($name) {
+	return $name == 'tab';
+}
+
+function get_nfilter_request_var($name, $default = '') {
+	return $name == 'tab' ? 'general' : $default;
+}
+
+function kill_session_var($name) {
+	unset($_SESSION[$name]);
+}
+
+function auth_clear_session_caches() {
+}
+
+function cacti_log($message) {
+}
+
+function raise_message($id) {
+}
+
+$_SESSION = array('sess_user_id' => 7);
+
+if (isset($scenario['auth_time'])) {
+	$_SESSION['sess_auth_time'] = $scenario['auth_time'];
+}
+
+ob_start();
+
+register_shutdown_function(static function () : void {
+	$output = ob_get_clean();
+
+	print json_encode(array(
+		'output'  => $output,
+		'session' => $_SESSION,
+		'queries' => $GLOBALS['probe']['queries'],
+	));
+});
+
+switch ($scenario['mode']) {
+	case 'realm':
+		is_realm_allowed(8);
+
+		break;
+	case 'transition':
+		cacti_auth_transition(7);
+
+		break;
+	case 'clear':
+		api_auth_clear_user_settings();
+
+		break;
+}

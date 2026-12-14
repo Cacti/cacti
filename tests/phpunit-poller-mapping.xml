@@ -42,6 +42,10 @@
             <file>Unit/Core/Import/TemplateImportPageTest.php</file>
             <file>Unit/Core/Export/TemplateExportTest.php</file>
             <file>Unit/Security/Import/ImportPackageLimitsTest.php</file>
+            <file>Unit/Security/Auth/UserSaveValidationTest.php</file>
+            <file>Unit/Security/Auth/ReservedAccountSettingsTest.php</file>
+            <file>Unit/Security/Auth/LocalLoginProcessTest.php</file>
+            <file>Unit/Security/Auth/ChangePasswordOrderTest.php</file>
         </testsuite>
         <testsuite name="ScriptServer">
             <file>Unit/Scripts/ScriptServerHardeningProbeTest.php</file>

@@ -90,19 +90,18 @@ if ($config['cacti_server_os'] == 'win32') {
 	unset($mail_methods[CACTI_MAIL_SENDMAIL]);
 }
 
-/* cache the admin account */
+/* the primary admin and the current user may not become the guest or template user */
 $admin_account = '0';
 
-if (isset($_SESSION['admin_account']) && isset($_SESSION['sess_user_id'])) {
-	$admin_account = $_SESSION['admin_account'];
-} elseif (isset($_SESSION['sess_user_id'])) {
-	$admin_account = db_fetch_cell('SELECT value FROM settings WHERE name="admin_user"');
+if (isset($_SESSION['sess_user_id'])) {
+	if (!isset($_SESSION['sess_admin_user'])) {
+		/* a missing row means the default admin account, id 1 */
+		$admin_user = db_fetch_cell("SELECT value FROM settings WHERE name = 'admin_user'");
 
-	if (!empty($admin_account)) {
-		$_SESSION['admin_account'] = db_qstr($admin_account) . ', ' . $_SESSION['sess_user_id'];
-	} else {
-		$_SESSION['admin_account'] = $_SESSION['sess_user_id'];
+		$_SESSION['sess_admin_user'] = ($admin_user == '' ? 1 : intval($admin_user));
 	}
+
+	$admin_account = intval($_SESSION['sess_admin_user']) . ', ' . intval($_SESSION['sess_user_id']);
 }
 
 /* setting information */
