@@ -1565,6 +1565,92 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 }
 
 /**
+ * The folders besides the RRA folder that may hold RRDfiles, from the Additional RRDfile Folders
+ * setting, one on each line.  A folder that is missing or not absolute, and the root of a file
+ * system, are left out.
+ *
+ * @param string|null $setting The folders; defaults to the setting
+ *
+ * @return list<string> The resolved folders
+ */
+function rrd_additional_folders(?string $setting = null) : array {
+	$setting ??= (string) read_config_option('rrd_additional_paths');
+
+	$folders = [];
+
+	foreach (preg_split('/\R/', $setting) ?: [] as $folder) {
+		$folder = trim($folder);
+
+		if (preg_match('#^([A-Za-z]:[\\\\/]|/)#', $folder) !== 1) {
+			continue;
+		}
+
+		$real = realpath($folder);
+
+		if ($real !== false && is_dir($real) && dirname($real) !== $real) {
+			$folders[] = $real;
+		}
+	}
+
+	return $folders;
+}
+
+/**
+ * Tell whether a path is one of the files poller_realtime.php keeps.  They are in the realtime cache
+ * directory and not in the RRA folder.  Only user_<session>_<local data id>.rrd directly in that
+ * directory qualifies.
+ *
+ * @param string      $path      The RRDfile path
+ * @param string|null $cache_dir The cache directory; defaults to the realtime_cache_path setting
+ *
+ * @return bool True when the path is a realtime cache file
+ */
+function rrd_is_realtime_cache_file(string $path, ?string $cache_dir = null) : bool {
+	if (!preg_match('/^user_[a-zA-Z0-9_-]{1,64}_[0-9]+\.rrd\z/', basename($path)) || !rrd_check_path($path, '') || is_link($path)) {
+		return false;
+	}
+
+	$cache_dir ??= (string) read_config_option('realtime_cache_path');
+	$cache_real  = $cache_dir !== '' ? realpath($cache_dir) : false;
+
+	return $cache_real !== false && realpath(dirname($path)) === $cache_real;
+}
+
+/**
+ * Tell whether Cacti may write an RRDfile: it must be in the RRA folder or in one of the additional
+ * folders.  The first refusal for a folder is logged, because a poller run can hold thousands of
+ * files from the same one.
+ *
+ * @param string $path   The RRDfile path
+ * @param string $logopt Optional. The log category
+ *
+ * @return bool True when the file may be written
+ */
+function rrd_path_is_writable_location(string $path, string $logopt = 'POLLER') : bool {
+	static $logged = [];
+
+	if (rrd_check_path($path)) {
+		return true;
+	}
+
+	foreach (rrd_additional_folders() as $folder) {
+		if (rrd_check_path($path, $folder)) {
+			return true;
+		}
+	}
+
+	$folder = dirname($path);
+
+	if (!isset($logged[$folder])) {
+		$logged[$folder] = true;
+
+		cacti_log("ERROR: Refusing to write RRDfiles in '" . str_replace(["\r", "\n", "\0"], ' ', $folder) . "', which is outside the RRA folder.  If they belong there, add the folder to Additional RRDfile Folders under Settings > Paths.", false, $logopt);
+	}
+
+	return false;
+}
+
+/**
  * Check a Data Source name against RRDtool's DS grammar.  Names are joined with ':' into the create
  * command and the update template, where they cannot be quoted one at a time.
  *
@@ -1583,9 +1669,7 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 
 	$data_source_path = get_data_source_path($local_data_id, true);
 
-	if (!rrd_check_path($data_source_path)) {
-		cacti_log("ERROR: Refusing unsafe data source path '$data_source_path' for local_data_id $local_data_id", false, 'RRDTOOL');
-
+	if (!rrd_path_is_writable_location($data_source_path, 'RRDTOOL')) {
 		return false;
 	}
 
@@ -1836,6 +1920,11 @@ function rrdtool_function_update(array $update_cache_array, mixed $rrdtool_pipe 
 	$rrds_processed = 0;
 
 	foreach ($update_cache_array as $rrd_path => $rrd_fields) {
+		// a refused file is not reported as updated, so its samples stay queued
+		if (!rrd_is_realtime_cache_file((string) $rrd_path) && !rrd_path_is_writable_location((string) $rrd_path)) {
+			continue;
+		}
+
 		if (cacti_sizeof($rrd_fields['times'])) {
 			$file_exists = rrdtool_file_exists($rrd_path, $rrdtool_pipe);
 
@@ -1934,7 +2023,7 @@ function rrdtool_function_tune(array $rrd_tune_array) : void {
 		$rrd_tune .= ' --data-source-rename ' . cacti_escapeshellarg($data_source_name . ':' . $rrd_tune_array['data-source-rename']);
 	}
 
-	if ($rrd_tune != '') {
+	if ($rrd_tune != '' && rrd_path_is_writable_location($data_source_path, 'WEBLOG')) {
 		if (rrdtool_file_exists($data_source_path)) {
 			$result = rrdtool_execute(
 				'tune ' . cacti_escapeshellarg($data_source_path) . $rrd_tune,
@@ -4427,7 +4516,7 @@ function rrdtool_escape_string(string $text, bool $ignore_percent = true) : stri
 function rrdtool_escape_gprint_text(string $text, string $gprint_text) : string {
 	// %% is a literal and %s is only the unit, so neither supplies the value.  In a time format %s and
 	// %S are the time.
-	$units = str_ends_with($gprint_text, ':strftime') ? ['%%'] : ['%%', '%s', '%S'];
+	$units = preg_match('/:(?:val)?strf(?:time|duration)\z/', $gprint_text) === 1 ? ['%%'] : ['%%', '%s', '%S'];
 
 	if (str_contains(str_replace($units, '', $gprint_text), '%')) {
 		$text = preg_replace('/%%?/', '%%', $text) ?? $text;
