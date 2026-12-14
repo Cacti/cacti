@@ -355,6 +355,30 @@ test('add_device compares a new address with every device using it and checks th
 	expect($output)->toContain('[--template=[ID]] [--location=[S]]');
 });
 
+test('add_device validates threads, ping port and max oids and names the fields the save rejected', function () {
+	clihard_fixture();
+
+	$base  = array('--description=' . CLIHARD_PREFIX . 'range', '--ip=192.0.2.60', '--template=0', '--version=2', '--community=public');
+	$cases = array(
+		array('--threads=0', 'Invalid Device Threads: (0)'),
+		array('--threads=11', 'Invalid Device Threads: (11)'),
+		array('--ping_port=99999', 'Invalid Ping Port: (99999)'),
+		array('--max_oids=100', 'Invalid Max OIDS: (100)'),
+	);
+
+	foreach ($cases as [$arg, $message]) {
+		[$status, $output] = clihard_add_device(array_merge($base, array($arg)));
+		expect($status)->toBe(1, $arg . "\n" . $output)
+			->and($output)->toContain($message);
+	}
+
+	expect((int) clihard_cell('SELECT COUNT(*) FROM host WHERE description = ?', array(CLIHARD_PREFIX . 'range')))->toBe(0);
+
+	[$status, $output] = clihard_add_device(array('--description=' . CLIHARD_PREFIX . 'v3', '--ip=192.0.2.61', '--template=0', '--version=3', '--username=clihard', '--password=short', '--authproto=SHA', '--privproto=AES', '--privpass=clihardpriv'));
+	expect($status)->toBe(1, $output)
+		->and($output)->toContain('Invalid field(s): snmp_password');
+});
+
 test('add_graph_template and apply_automation_rules test SNMP data sources without a fatal error', function () {
 	clihard_fixture();
 
