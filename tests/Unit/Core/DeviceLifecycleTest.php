@@ -29,3 +29,9 @@ test('sync to device template only adds the data queries the device does not hav
 		->and($result['calls']['run_data_query'])->toBe([71])
 		->and($result['calls']['messages'])->toBe(['poller_down_2']);
 });
+
+test('the re-index method change ignores a data query the device does not have', function () {
+	expect(device_lifecycle_probe('query_change')['calls'])->toBe([
+		'dq_change' => [[82, 16, 0]],
+	]);
+});

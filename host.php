@@ -742,7 +742,16 @@ function host_change_query() {
 	get_filter_request_var('reindex_method');
 	/* ==================================================== */
 
-	api_device_dq_change(get_request_var('host_id'), get_request_var('data_query_id'), get_request_var('reindex_method'));
+	/* only change the re-index method of a data query the device already has */
+	$exists = db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM host_snmp_query
+		WHERE host_id = ?
+		AND snmp_query_id = ?',
+		array(get_request_var('host_id'), get_request_var('data_query_id')));
+
+	if (get_request_var('data_query_id') > 0 && $exists > 0) {
+		api_device_dq_change(get_request_var('host_id'), get_request_var('data_query_id'), get_request_var('reindex_method'));
+	}
 }
 
 /**

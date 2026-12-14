@@ -115,6 +115,20 @@ switch ($scenario) {
 		$result['calls']   = $GLOBALS['calls'];
 
 		break;
+	case 'query_change':
+		cacti_fixture_source_function($root . '/host.php', 'host_change_query', '');
+
+		$pdo->exec('INSERT INTO host_snmp_query (host_id, snmp_query_id, reindex_method) VALUES (82, 16, 1)');
+
+		foreach ([['host_id' => 82, 'reindex_method' => 0], ['host_id' => 82, 'data_query_id' => 99, 'reindex_method' => 0], ['host_id' => 82, 'data_query_id' => 16, 'reindex_method' => 0]] as $request) {
+			$GLOBALS['request'] = $request;
+
+			host_change_query();
+		}
+
+		$result['calls'] = $GLOBALS['calls'];
+
+		break;
 	default:
 		fwrite(STDERR, "unknown scenario '$scenario'\n");
 
