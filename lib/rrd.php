@@ -116,9 +116,12 @@ function rrd_init(bool $output_to_term = true) : mixed {
 
 	$local_storage = (isset($config['local_storage']) && $config['local_storage'] === true);
 
-	$function = ($local_storage === false && read_config_option('storage_location')) ? '__rrd_proxy_init' : '__rrd_init';
+	// the proxy takes a logging context, not the arguments for a local process
+	if ($local_storage === false && read_config_option('storage_location')) {
+		return __rrd_proxy_init();
+	}
 
-	return call_user_func_array($function, $args);
+	return call_user_func_array('__rrd_init', $args);
 }
 
 function __rrd_init(bool $output_to_term = true, mixed $lang = false) : mixed {
@@ -135,7 +138,6 @@ function __rrd_init(bool $output_to_term = true, mixed $lang = false) : mixed {
 		return false;
 	}
 
-	$previous_language = getenv('LANG');
 	rrdtool_set_language($lang);
 
 	$descriptors = [
@@ -148,11 +150,7 @@ function __rrd_init(bool $output_to_term = true, mixed $lang = false) : mixed {
 	try {
 		$process = proc_open([$path, '-'], $descriptors, $pipes, null, null, ['bypass_shell' => true]);
 	} finally {
-		if ($previous_language === false) {
-			putenv('LANG');
-		} else {
-			putenv('LANG=' . $previous_language);
-		}
+		rrdtool_reset_language();
 	}
 
 	if (!is_resource($process) || count($pipes) !== 3) {
