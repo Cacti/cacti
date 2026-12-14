@@ -12,6 +12,9 @@
  +-------------------------------------------------------------------------+
 */
 
+require dirname(__DIR__) . '/Helpers/RequestCoverage.php';
+require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
+
 const SNMP_POLLER = 1;
 
 $snmp_value = null;
@@ -54,15 +57,10 @@ function cacti_sizeof(mixed $value) : int {
 	return is_array($value) ? count($value) : 0;
 }
 
-// The script includes lib/snmp.php, which would redeclare the fake above, so
-// load it without its includes.
-$source = file_get_contents(dirname(__DIR__, 2) . '/scripts/ss_host_disk.php');
-$source = preg_replace('/^#!.*\n<\?php/', '', $source);
-$source = preg_replace('/^\s*include_once\(.*\);$/m', '', $source);
-
+// Load only the function from the real script, so its lines are counted as tested.
 $called_by_script_server = true;
 
-eval($source);
+cacti_fixture_source_function(dirname(__DIR__, 2) . '/scripts/ss_host_disk.php', 'ss_host_disk', __NAMESPACE__);
 
 $auth    = '2:161:500:3:10:0:public';
 $results = [];
