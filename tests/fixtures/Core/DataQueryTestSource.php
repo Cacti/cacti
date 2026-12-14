@@ -65,7 +65,7 @@ function get_data_query_array(int $snmp_query_id) : array {
 		'script_path' => '|path_cacti|/scripts/ss_fixture.php',
 		'arg_prepend' => '|host_id|',
 		'arg_get'     => 'get',
-		'fields'      => ['value' => ['query_name' => 'value']],
+		'fields'      => ['value' => ['query_name' => 'value', 'oid' => '.1.3.6.1']],
 	];
 }
 
@@ -75,8 +75,21 @@ function get_script_query_path(string $args, string $script_path, int $host_id) 
 	return '/cacti/scripts/ss_fixture.php ' . $args;
 }
 
+function get_full_test_script_path(int $data_template_id, int $host_id) : string {
+	return '/cacti/scripts/fixture.sh';
+}
+
+// ext-snmp refuses some sessions, for example for a port out of range
+function cacti_snmp_session(mixed ...$args) : bool {
+	return false;
+}
+
 function shell_exec(string $command) : string|false|null {
 	return $GLOBALS['fixture_output'];
+}
+
+foreach (['cacti_snmp_session_get', 'cacti_snmp_session_call'] as $function) {
+	\cacti_fixture_source_function($root . '/lib/snmp.php', $function, __NAMESPACE__);
 }
 
 foreach (['array_rekey', 'is_hexadecimal', 'strip_alpha', 'prepare_validate_result', 'test_data_source'] as $function) {
@@ -113,5 +126,33 @@ check(run_test(" U\n") === false, 'a U value with whitespace fails the data sour
 check(run_test(null) === false, 'a command without output fails the data source test');
 check(run_test('not a number') === false, 'an unusable value fails the data source test');
 check(run_test('-47') === true, 'a numeric value passes the data source test');
+
+/**
+ * Run test_data_source() for a data source without a data query, or with one
+ * when $outputs is given.
+ */
+function run_type(int $type, mixed $output, array $outputs = []) : bool {
+	$host = ['id' => 5, 'hostname' => 'host', 'snmp_oid' => '.1.3.6.1'];
+
+	foreach (['snmp_community', 'snmp_version', 'snmp_username', 'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase',
+		'snmp_priv_protocol', 'snmp_context', 'snmp_engine_id', 'snmp_port', 'snmp_timeout', 'ping_retries', 'max_oids'] as $column) {
+		$host[$column] = '';
+	}
+
+	$GLOBALS['fixture_output'] = $output;
+	$GLOBALS['fixture_rows']   = [
+		['id' => 12, 'type_id' => $type, 'data_template_data_id' => 7, 'data_template_id' => 9, 'active' => 'on', 'rrd_step' => 60, 'name' => 'Fixture'],
+		$host,
+	];
+	$GLOBALS['fixture_assocs'] = $outputs;
+
+	return test_data_source(9, 5, 2, 'wlan1');
+}
+
+check(run_type(DATA_INPUT_TYPE_SCRIPT, "U\n") === false, 'a script that prints U on a line fails the data source test');
+check(run_type(DATA_INPUT_TYPE_SCRIPT, "42\n") === true, 'a script that prints a number passes the data source test');
+check(run_type(DATA_INPUT_TYPE_SCRIPT, "a:1 b:U\n") === false, 'a script with one unknown value keeps its result');
+check(run_type(DATA_INPUT_TYPE_SNMP, null) === false, 'an SNMP session that cannot be opened fails the data source test');
+check(run_type(DATA_INPUT_TYPE_SNMP_QUERY, null, [[['snmp_field_name' => 'value', 'data_template_rrd_id' => 3]]]) === false, 'an SNMP session that cannot be opened fails the data query test');
 
 print json_encode(['passed' => 'data-query-test-source'], JSON_THROW_ON_ERROR) . "\n";

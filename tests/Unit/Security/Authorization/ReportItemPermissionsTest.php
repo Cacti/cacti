@@ -83,6 +83,56 @@ test('the item list shows Restricted for objects the user may not view', functio
 		->and($output)->not->toContain('Default Tree');
 });
 
+test('the item list shows Deleted for objects that are gone', function () {
+	$output = report_item_probe(array('mode' => 'list', 'items' => array(
+		array('id' => 1, 'sequence' => 1, 'item_type' => 1, 'local_graph_id' => 99, 'host_id' => 0, 'graph_template_id' => 0, 'tree_id' => 0, 'branch_id' => 0, 'graph_name_regexp' => '', 'tree_cascade' => '', 'timespan' => 0, 'align' => 0, 'font_size' => 0),
+		array('id' => 2, 'sequence' => 2, 'item_type' => 5, 'local_graph_id' => 0, 'host_id' => 99, 'graph_template_id' => 98, 'tree_id' => 0, 'branch_id' => 0, 'graph_name_regexp' => '', 'tree_cascade' => '', 'timespan' => 0, 'align' => 0, 'font_size' => 0),
+		array('id' => 3, 'sequence' => 3, 'item_type' => 3, 'local_graph_id' => 0, 'host_id' => 0, 'graph_template_id' => 0, 'tree_id' => 99, 'branch_id' => 98, 'graph_name_regexp' => '', 'tree_cascade' => '', 'timespan' => 0, 'align' => 0, 'font_size' => 0),
+		array('id' => 4, 'sequence' => 4, 'item_type' => 3, 'local_graph_id' => 0, 'host_id' => 0, 'graph_template_id' => 0, 'tree_id' => 4, 'branch_id' => 98, 'graph_name_regexp' => '', 'tree_cascade' => '', 'timespan' => 0, 'align' => 0, 'font_size' => 0),
+	)))['result'];
+
+	expect($output)->toContain('Graph: Deleted')
+		->and($output)->toContain('Device: Deleted, Graph Template: Deleted')
+		->and($output)->toContain('Tree: Deleted, Branch: Deleted')
+		->and($output)->toContain('Tree: r3p_tree, Branch: Deleted')
+		->and($output)->not->toContain('Restricted');
+});
+
+test('the item form keeps the saved tree and branch', function (array $item, array $trees, array $branches) {
+	expect(report_item_probe(array('mode' => 'keep', 'item' => $item + array('id' => 1, 'item_type' => 3)))['result'])
+		->toBe(array(array(4 => 'r3p_tree') + $trees, array(5 => 'Branch') + $branches));
+})->with(array(
+	'both in the lists'   => array(array('tree_id' => 4, 'branch_id' => 5), array(), array()),
+	'the whole tree'      => array(array('tree_id' => 4, 'branch_id' => 0), array(), array()),
+	'a restricted branch' => array(array('tree_id' => 4, 'branch_id' => 6), array(), array(6 => 'Restricted')),
+	'a deleted branch'    => array(array('tree_id' => 4, 'branch_id' => 98), array(), array(98 => 'Deleted')),
+	'a restricted tree'   => array(array('tree_id' => 1, 'branch_id' => 7), array(1 => 'Restricted'), array(7 => 'Restricted')),
+	'a deleted tree'      => array(array('tree_id' => 99, 'branch_id' => 98), array(99 => 'Deleted'), array(98 => 'Deleted')),
+	'a new item'          => array(array('id' => 0, 'tree_id' => 1, 'branch_id' => 7), array(), array()),
+	'an item of a graph'  => array(array('item_type' => 1, 'tree_id' => 1, 'branch_id' => 7), array(), array()),
+));
+
+test('the branch list of another tree is sent with the item form', function (int $tree_id, array $options) {
+	$dom = new DOMDocument();
+	$dom->loadHTML(report_item_probe(array('mode' => 'reload', 'tree_id' => $tree_id))['result']);
+
+	$select = $dom->getElementsByTagName('select')->item(0);
+	$found  = array();
+
+	foreach ($select->getElementsByTagName('option') as $option) {
+		$found[$option->getAttribute('value')] = $option->textContent;
+	}
+
+	/* a browser sends a field only when it has a name */
+	expect($select->getAttribute('name'))->toBe('branch_id')
+		->and($select->getAttribute('id'))->toBe('branch_id')
+		->and($found)->toBe($options);
+})->with(array(
+	'one tree'              => array(4, array(0 => 'All', 5 => 'Branch')),
+	'a tree without branch' => array(3, array(0 => 'All')),
+	'no tree'               => array(0, array(0 => 'All', 5 => 'Branch', 10 => 'Other Branch')),
+));
+
 test('the item form names only objects the user may view', function () {
 	expect(report_item_probe(array('mode' => 'prefill', 'item' => array('host_id' => 65, 'graph_template_id' => 9, 'local_graph_id' => 1)))['result'])
 		->toBe(array('Restricted', 'Restricted', 'Restricted'))

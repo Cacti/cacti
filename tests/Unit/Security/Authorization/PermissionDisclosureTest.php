@@ -110,6 +110,11 @@ test('the tree search matches no device, branch or site the tree hides', functio
 		array('matches' => array(array('id' => 30, 'parent' => 21, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 0, 'site_id' => 1, 'title_match' => 0, 'site_match' => 1))),
 		array('tree_anchor-4', 'tbranch-21'),
 	),
+	'branch with an allowed device next to a site' => array(
+		array('items' => array(50 => array('parent' => 0, 'title' => 'match'), 51 => array('parent' => 50, 'site_id' => 2), 52 => array('parent' => 50, 'host_id' => 2)),
+			'matches' => array(array('id' => 50, 'parent' => 0, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 0, 'site_id' => 0, 'title_match' => 1, 'site_match' => 0))),
+		array('tree_anchor-4'),
+	),
 	'allowed graph' => array(
 		array('matches' => array(array('id' => 40, 'parent' => 21, 'graph_tree_id' => 4, 'local_graph_id' => 7, 'host_id' => 0, 'site_id' => 0, 'title_match' => 0, 'site_match' => 0))),
 		array('tree_anchor-4', 'tbranch-21'),
