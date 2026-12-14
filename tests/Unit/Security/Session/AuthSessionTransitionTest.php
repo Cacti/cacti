@@ -37,9 +37,9 @@ test('the transition helper issues a new session id', function () use ($authSour
 		->toBeLessThan(strpos($authSource, 'kill_session_var(SESS_USER_REALMS);'));
 });
 
-test('the transition helper fails closed for a missing or locked account', function () use ($authSource) {
-	expect($authSource)->toContain("if (\$locked === false || \$locked == 'on') {");
-	expect($authSource)->toContain('SECURITY: auth transition blocked for unavailable or locked user');
+test('the transition helper fails closed for a missing, locked or disabled account', function () use ($authSource) {
+	expect($authSource)->toContain("if (!is_array(\$account) || \$account === [] || \$account['locked'] == 'on' || \$account['enabled'] != 'on') {");
+	expect($authSource)->toContain('SECURITY: auth transition blocked for unavailable, locked or disabled user');
 });
 
 test('the transition helper drops the cached permissions', function () use ($authSource) {
@@ -67,7 +67,7 @@ test('the remember-me restore transitions before trusting the cookie', function 
 
 test('remember-me authentication rejects locked users before rotation and clears a raced cookie', function () use ($authSource, $includeSource) {
 	expect($authSource)->toContain("(\$user_info['locked'] ?? '') == 'on'")
-		->and($authSource)->toContain('if (!auth_cookie_user_currently_allowed($user_info))')
+		->and($authSource)->toContain('if (!auth_cookie_user_currently_allowed($user_info) || !secpass_login_expiry_check(')
 		->and($authSource)->toContain('set_auth_cookie($user_info);')
 		->and(strpos($authSource, 'auth_cookie_user_currently_allowed($user_info)'))
 		->toBeLessThan(strpos($authSource, 'set_auth_cookie($user_info);'))

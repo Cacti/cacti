@@ -12,15 +12,41 @@
  +-------------------------------------------------------------------------+
 */
 
-test('theme switching stores an allowlisted theme name', function ($requested) {
+test('a newtheme value that is not an installed theme drops the cached theme', function ($requested) {
 	$previous = [$_SESSION, $_REQUEST];
 
 	try {
-		$_REQUEST['newtheme'] = $requested;
+		$_SESSION['selected_theme'] = 'dark';
+		$_REQUEST['newtheme']       = $requested;
 		cacti_apply_newtheme_request();
-		expect($_SESSION['selected_theme'])->toBeString()->not->toContain('..')->not->toContain('/')
-			->and(is_dir(CACTI_PATH_INCLUDE . '/themes/' . $_SESSION['selected_theme']))->toBeTrue();
+		expect($_SESSION)->not->toHaveKey('selected_theme');
 	} finally {
 		[$_SESSION, $_REQUEST] = $previous;
 	}
-})->with(['../themes/modern', '../../../tmp/modern', 'modern', [['modern']]]);
+})->with(['1', '../themes/modern', '../../../tmp/modern', [['modern']]]);
+
+test('an installed theme name switches the session theme', function () {
+	$previous = [$_SESSION, $_REQUEST];
+
+	try {
+		$_SESSION['selected_theme'] = 'dark';
+		$_REQUEST['newtheme']       = 'modern';
+		cacti_apply_newtheme_request();
+		expect($_SESSION['selected_theme'])->toBe('modern');
+	} finally {
+		[$_SESSION, $_REQUEST] = $previous;
+	}
+});
+
+test('without a theme change request the cached theme stays', function () {
+	$previous = [$_SESSION, $_REQUEST];
+
+	try {
+		unset($_REQUEST['newtheme']);
+		$_SESSION['selected_theme'] = 'dark';
+		cacti_apply_newtheme_request();
+		expect($_SESSION['selected_theme'])->toBe('dark');
+	} finally {
+		[$_SESSION, $_REQUEST] = $previous;
+	}
+});

@@ -117,8 +117,9 @@ test('plugin_manage.php refuses an integrated plugin before loading it', functio
 	$guard  = strpos($source, 'if (in_array($plugin, $plugins_integrated, true)) {');
 
 	expect($guard)->not->toBeFalse()
-		->and($guard)->toBeLessThan(strpos($source, 'api_plugin_install($plugin)'))
-		->and($guard)->toBeLessThan(strpos($source, 'api_plugin_uninstall($plugin)'));
+		->and($guard)->toBeLessThan(strpos($source, 'plugin_installer()->install($plugin)'))
+		->and($guard)->toBeLessThan(strpos($source, 'plugin_installer()->upgrade($plugin)'))
+		->and($guard)->toBeLessThan(strpos($source, 'plugin_installer()->uninstall($plugin)'));
 });
 
 test('audit.php is a core page that loads its script from include/js', function () use ($controller) {

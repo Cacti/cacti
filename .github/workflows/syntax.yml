@@ -175,6 +175,31 @@ jobs:
     - name: Run unit tests
       run: include/vendor/bin/pest --configuration=tests/phpunit.xml --display-warnings --testsuite=Unit
 
+  architecture:
+    name: Architecture boundaries (advisory)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Setup locked PHP 8.3 dependencies
+      uses: ./.github/actions/setup-php-composer
+      with:
+        php-version: '8.3'
+        coverage: none
+        dependency-mode: locked
+        install-args: --prefer-dist --no-progress --no-interaction
+
+    # Advisory while the layer map in deptrac.yaml is under review: violations
+    # are annotated on the pull request but do not fail the workflow.
+    - name: Check layer dependencies
+      continue-on-error: true
+      run: composer deptrac -- --formatter=github-actions
+
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 60

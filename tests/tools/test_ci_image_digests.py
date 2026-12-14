@@ -92,11 +92,11 @@ class CiImageDigestTest(unittest.TestCase):
                     self.assertIn(name, self.mirror, f'{where} pulls an image ci-images.yml does not copy')
 
     def test_reference_parser(self):
-        line = 'image: ghcr.io/cacti/ci-images/mariadb:11.4@sha256:' + 'a' * 64
+        line = 'image: ghcr.io/cacti/ci-images/mariadb:12.3@sha256:' + 'a' * 64
         path = ROOT / '.github/ci-images.txt'
         match = REFERENCE.search(line)
         assert match is not None, 'a tag@digest reference must parse'
-        self.assertEqual(match['tag'], '11.4')
+        self.assertEqual(match['tag'], '12.3')
         self.assertEqual(key('docker.io/osixia/openldap', '1.5.0'), 'openldap:1.5.0')
         self.assertTrue(path.is_file())
 

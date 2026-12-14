@@ -118,6 +118,11 @@ function build_matching_objects_filter(int $rule_id, int $rule_type) : string {
 	return "h.description LIKE '%router%'";
 }
 
+// the rule's destination exists; the database-backed automation probes cover a missing one
+function api_tree_valid_parent(int $tree_id, int $parent) : bool {
+	return true;
+}
+
 function create_multi_header_node(string $object, array $rule, array $tree_item, int $parent_tree_item_id) : int {
 	$GLOBALS['fixture_targets'][] = $object;
 
@@ -291,9 +296,9 @@ check($GLOBALS['fixture_filters'] === [], 'The header lookup applied the match f
 check(count($GLOBALS['fixture_messages']) === 2 && $GLOBALS['fixture_messages'][0][0] === 'sql_injection', 'A credential header was not refused');
 
 // The tree creation preview reads each header through the same expression.
-$previewBlock = '/^(\t\$source_sql = automation_tree_header_field_sql\(\$item\[\'field\'\], \(int\) \$leaf_type\);\n.*?\n\t\}\n)/ms';
+$previewBlock                = '/^(\t\$source_sql = automation_tree_header_field_sql\(\$item\[\'field\'\], \(int\) \$leaf_type\);\n.*?\n\t\}\n)/ms';
 $GLOBALS['fixture_messages'] = [];
-$preview = \cacti_fixture_source_block($root . '/lib/api_automation.php', __NAMESPACE__, $previewBlock, ['item' => ['field' => 'hsc.ifAlias'], 'leaf_type' => (string) TREE_ITEM_TYPE_GRAPH]);
+$preview                     = \cacti_fixture_source_block($root . '/lib/api_automation.php', __NAMESPACE__, $previewBlock, ['item' => ['field' => 'hsc.ifAlias'], 'leaf_type' => (string) TREE_ITEM_TYPE_GRAPH]);
 check(str_contains($preview['sql_field'], 'hsc_f.snmp_index = gl.snmp_index') && str_ends_with($preview['sql_field'], ' AS source '), 'The preview did not read the cached header from the graph index');
 $preview = \cacti_fixture_source_block($root . '/lib/api_automation.php', __NAMESPACE__, $previewBlock, ['item' => ['field' => 's.snmp_community'], 'leaf_type' => (string) TREE_ITEM_TYPE_HOST]);
 check($preview['sql_field'] === '"SQL Injection" AS source ' && count($GLOBALS['fixture_messages']) === 1, 'The preview did not refuse a credential header');

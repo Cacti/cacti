@@ -32,7 +32,7 @@ services:
       start_period: 15s
 
   mariadb:
-    image: mariadb:10.11@sha256:aed943ea1f5904cc600bc1459fb25fe09b1a4cf76b6c1ef9a65af57a8b9f1738
+    image: mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
     environment:
       MYSQL_ROOT_PASSWORD: cactiroot
       MYSQL_DATABASE: cacti
@@ -41,7 +41,7 @@ services:
     command: >
       --max-allowed-packet=500M
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-pcactiroot"]
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s
       timeout: 3s
       retries: 20

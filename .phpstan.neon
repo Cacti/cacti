@@ -20,6 +20,8 @@ parameters:
            - rector.php
         analyseAndScan:
            - tests/*
+           # Deptrac's copy of the PHP stubs; scanning it overrides PHPStan's own signatures.
+           - include/vendor/jetbrains/phpstorm-stubs/*
     bootstrapFiles:
         - .phpstan-bootstrap.php
         - include/vendor/autoload.php
@@ -43,12 +45,15 @@ parameters:
         - identifier: if.alwaysTrue
         - identifier: while.alwaysTrue
         - identifier: greater.alwaysFalse
-        - identifier: greaterOrEqual.alwaysFalse
         - identifier: identical.alwaysTrue
         - identifier: identical.alwaysFalse
         - identifier: booleanAnd.leftAlwaysTrue
         - identifier: booleanAnd.leftAlwaysFalse
         - identifier: booleanAnd.alwaysFalse
         - identifier: function.alreadyNarrowedType
+# A trait offered to namespaced code and plugins; nothing in core uses it yet,
+# so PHPStan would otherwise skip it with an error.
+        - identifier: trait.unused
+          path: lib/Clock/ClockAwareTrait.php
 # L9       - '/^Parameter #1 \$value of function strval expects bool\|float\|int\|resource\|string\|null, mixed given.$/'
 # L9       - '/^Parameter #1 \$value of function intval expects array\|bool\|float\|int\|resource\|string\|null, mixed given.$/'

@@ -23,6 +23,7 @@
 */
 
 function upgrade_to_1_3_0() : void {
+	upgrade_aggregate_item_overrides();
 	db_install_execute("CREATE TABLE IF NOT EXISTS process_locks (
 		key_id varchar(64) NOT NULL,
 		key_token varchar(44) NOT NULL,
@@ -40,6 +41,34 @@ function upgrade_to_1_3_0() : void {
 		KEY user_id (user_id),
 		KEY page (page)
 	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Stores user defined and published filter layouts'");
+
+	// Opaque OpenID Connect issuer and subject values compare byte for byte,
+	// so they are binary rather than case-insensitive text.
+	db_install_execute("CREATE TABLE IF NOT EXISTS user_auth_identity (
+		provider_id int(10) unsigned NOT NULL,
+		issuer varbinary(255) NOT NULL,
+		subject varbinary(255) NOT NULL,
+		user_id int(10) unsigned NOT NULL,
+		created timestamp NOT NULL default current_timestamp,
+		PRIMARY KEY (provider_id, issuer, subject),
+		UNIQUE KEY provider_user (provider_id, issuer, user_id),
+		KEY user_id (user_id)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Links OpenID Connect issuer and subject pairs to user accounts'");
+
+	// The exact accounts Link Accounts Created Before Identity Linking may
+	// link. Recording ids, not a highest id, keeps an account that reuses a
+	// deleted id out, as MySQL before 8.0 and older MariaDB can after a restart.
+	db_install_execute("CREATE TABLE IF NOT EXISTS user_auth_identity_legacy (
+		provider_id int(10) unsigned NOT NULL,
+		user_id int(10) unsigned NOT NULL,
+		PRIMARY KEY (provider_id, user_id),
+		KEY user_id (user_id)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Accounts an OpenID Connect provider may link automatically by username'");
+
+	// OpenID Connect providers exist only on develop installs, whose
+	// login_providers table is already in place; an upgrade from 1.2.x has no
+	// such provider for login_providers_convert_1_3_0() to bring in.
+	upgrade_oidc_link_legacy_1_3_0();
 
 	upgrade_rate_limiter_state_table();
 
@@ -59,7 +88,7 @@ function upgrade_to_1_3_0() : void {
 	db_install_add_column('poller', ['name' => 'dbsslcapath', 'type' => 'varchar(255)', 'after' => 'dbsslca']);
 	db_install_add_column('poller', ['name' => 'dbsslverifyservercert', 'type' => 'char(3)', 'after' => 'dbsslcapath', 'default' => 'on']);
 
-	db_install_add_column('host', ['name' => 'created', 'type' => 'timestamp', 'default' => 'CURRENT_TIMESTAMP']);
+	db_install_add_column('host', ['name' => 'created', 'type' => 'timestamp', 'NULL' => false, 'default' => 'CURRENT_TIMESTAMP']);
 	db_install_add_column('host', ['name' => 'snmp_options', 'type' => 'tinyint(3)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'external_id']);
 	db_install_add_column('host', ['name' => 'status_options_date', 'type' => 'timestamp', 'NULL' => false, 'default' => '0000-00-00', 'after' => 'status_rec_date']);
 	db_install_add_column('host', ['name' => 'snmp_retries', 'type' => 'tinyint(3) unsigned', 'NULL' => false, 'default' => '3', 'after' => 'snmp_timeout']);
@@ -138,6 +167,7 @@ function upgrade_to_1_3_0() : void {
 	db_install_add_key('automation_ips', 'INDEX', 'network_status_pid', ['network_id', 'status', 'pid'], 'BTREE');
 
 	upgrade_boost_process_table();
+	upgrade_aggregate_automation_schema();
 
 	upgrade_processes_table();
 
@@ -212,12 +242,22 @@ function upgrade_to_1_3_0() : void {
 	$data['columns'][]  = ['name' => 'changelog', 'type' => 'blob', 'NULL' => true];
 	$data['columns'][]  = ['name' => 'archive', 'type' => 'longblob', 'NULL' => true];
 	$data['columns'][]  = ['name' => 'last_updated', 'type' => 'timestamp', 'NULL' => true, 'default' => 'CURRENT_TIMESTAMP'];
+	$data['columns'][]  = ['name' => 'is_branch', 'unsigned' => true, 'type' => 'tinyint(1)', 'NULL' => false, 'default' => '0'];
 	$data['primary']    = 'plugin`,`tag_name';
 	$data['type']       = 'InnoDB';
 	$data['charset']    = 'utf8mb4';
 	$data['collate']    = 'utf8mb4_unicode_ci';
 	$data['row_format'] = 'Dynamic';
+	$had_branch_flag    = db_column_exists('plugin_available', 'is_branch');
+
 	db_install_update_table('plugin_available', $data);
+
+	// Rows fetched before is_branch existed do not record whether they came
+	// from a branch, and their archives were requested by an ambiguous ref.
+	// They are a download cache, so drop them once; the next fetch rebuilds them.
+	if (!$had_branch_flag) {
+		db_install_execute('DELETE FROM plugin_available');
+	}
 
 	$data               = [];
 	$data['columns'][]  = ['name' => 'id', 'unsigned' => true, 'type' => 'mediumint(8)', 'NULL' => false, 'auto_increment' => true];
@@ -485,6 +525,8 @@ function upgrade_to_1_3_0() : void {
 
 	upgrade_input_data_1_3_0();
 
+	upgrade_user_auth_disabled_reason_1_3_0();
+
 	// the database connection of each registered process, so a process killed for running too
 	// long does not leave its statement running on the server
 	db_install_add_column('processes', ['name' => 'connection_id', 'type' => 'bigint(20)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'timeout']);
@@ -658,6 +700,38 @@ function upgrade_to_1_3_0() : void {
 	db_install_update_table('reports_queued', $data);
 
 	$data               = [];
+	$data['columns'][]  = ['name' => 'id', 'unsigned' => true, 'type' => 'bigint(20)', 'NULL' => false, 'auto_increment' => true];
+	$data['columns'][]  = ['name' => 'message_id', 'type' => 'char(32)', 'NULL' => false];
+	$data['columns'][]  = ['name' => 'queue_name', 'type' => 'varchar(64)', 'NULL' => false];
+	$data['columns'][]  = ['name' => 'topic', 'type' => 'varchar(128)', 'NULL' => false];
+	$data['columns'][]  = ['name' => 'message_type', 'type' => 'varchar(191)', 'NULL' => false];
+	$data['columns'][]  = ['name' => 'payload', 'type' => 'longblob', 'NULL' => false];
+	$data['columns'][]  = ['name' => 'metadata', 'type' => 'blob', 'NULL' => false];
+	$data['columns'][]  = ['name' => 'status', 'type' => 'varchar(16)', 'NULL' => false, 'default' => 'pending'];
+	$data['columns'][]  = ['name' => 'priority', 'unsigned' => true, 'type' => 'tinyint(3)', 'NULL' => false, 'default' => '50'];
+	$data['columns'][]  = ['name' => 'available_at', 'type' => 'timestamp', 'NULL' => false, 'default' => 'CURRENT_TIMESTAMP'];
+	$data['columns'][]  = ['name' => 'reserved_until', 'type' => 'timestamp', 'NULL' => true];
+	$data['columns'][]  = ['name' => 'reservation_token', 'type' => 'char(48)', 'NULL' => true];
+	$data['columns'][]  = ['name' => 'attempts', 'unsigned' => true, 'type' => 'smallint(5)', 'NULL' => false, 'default' => '0'];
+	$data['columns'][]  = ['name' => 'max_attempts', 'unsigned' => true, 'type' => 'smallint(5)', 'NULL' => false, 'default' => '5'];
+	$data['columns'][]  = ['name' => 'last_error', 'type' => 'text', 'NULL' => true];
+	$data['columns'][]  = ['name' => 'created_at', 'type' => 'timestamp', 'NULL' => false, 'default' => 'CURRENT_TIMESTAMP'];
+	$data['columns'][]  = ['name' => 'completed_at', 'type' => 'timestamp', 'NULL' => true];
+	$data['primary']    = 'id';
+	$data['keys'][]     = ['name' => 'message_id', 'columns' => ['message_id'], 'unique' => true];
+	$data['keys'][]     = ['name' => 'queue_ready', 'columns' => ['queue_name', 'status', 'priority', 'available_at', 'id']];
+	$data['keys'][]     = ['name' => 'queue_terminal', 'columns' => ['queue_name', 'status', 'completed_at']];
+	$data['keys'][]     = ['name' => 'status_completed', 'columns' => ['status', 'completed_at']];
+	$data['keys'][]     = ['name' => 'reservation_token', 'columns' => ['reservation_token']];
+	$data['keys'][]     = ['name' => 'queue_reap', 'columns' => ['queue_name', 'status', 'reserved_until']];
+	$data['type']       = 'InnoDB';
+	$data['charset']    = 'utf8mb4';
+	$data['collate']    = 'utf8mb4_unicode_ci';
+	$data['comment']    = 'Cacti asynchronous queue messages';
+	$data['row_format'] = 'Dynamic';
+	db_install_update_table('queue_messages', $data);
+
+	$data               = [];
 	$data['columns'][]  = ['name' => 'host_id', 'unsigned' => true, 'type' => 'mediumint(8)', 'NULL' => false, 'default' => '0'];
 	$data['columns'][]  = ['name' => 'poller_id', 'unsigned' => true, 'type' => 'int(10)', 'NULL' => false, 'default' => '1'];
 	$data['columns'][]  = ['name' => 'errors', 'unsigned' => true, 'type' => 'mediumint(8)', 'NULL' => false, 'default' => '0'];
@@ -727,6 +801,79 @@ function upgrade_to_1_3_0() : void {
 }
 
 /**
+ * Lets the OpenID Connect providers that already exist link their accounts on
+ * the next sign-in.
+ *
+ * Their accounts were created before identity links existed and have none,
+ * so without this an upgrade would lock them out. Automatic linking covers
+ * only the accounts recorded here, which are the provider's accounts that
+ * exist now, and stops 90 days from now; OpenIdLoginProvider enforces both
+ * and also leaves out any account with permissions beyond viewing graphs.
+ *
+ * A provider saved since then already stores the setting, on or off, and is
+ * left alone, so the upgrade can run again safely. A provider turned on by an
+ * earlier develop build of this step recorded the highest account id instead
+ * of the accounts; its accounts up to that id are recorded now, keeping its
+ * window. Providers created later default to off.
+ */
+function upgrade_oidc_link_legacy_1_3_0() : void {
+	// Asked directly: db_table_exists() caches its answer for the process.
+	if (!db_fetch_cell_prepared('SHOW TABLES LIKE ?', ['login_providers'])) {
+		return;
+	}
+
+	$providers = db_install_fetch_assoc('SELECT id, name, parameters FROM login_providers WHERE type = ?', [PROVIDER_TYPE_OPENID]);
+
+	foreach ($providers['data'] ?? [] as $provider) {
+		$parameters = json_decode((string) $provider['parameters'], true);
+		$parameters = is_array($parameters) ? $parameters : [];
+		$since      = (int) ($parameters['link_legacy_since'] ?? 0);
+		$maxUser    = $parameters['link_legacy_max_user'] ?? null;
+
+		// A saved choice is kept, and so is a window whose accounts are recorded.
+		if (array_key_exists('link_legacy', $parameters) && ($parameters['link_legacy'] !== 'on' || ($since > 0 && $maxUser === null))) {
+			continue;
+		}
+
+		$converted = $since > 0;
+
+		// A provider turned on without a window by an earlier develop build
+		// gets one now, like a provider that never had the setting.
+		if ($since <= 0) {
+			$since   = time();
+			$maxUser = null;
+		}
+
+		$realm = 1000 + (int) $provider['id'];
+
+		// The accounts are recorded before the window is stored, so a run that
+		// stops in between is repeated in full the next time.
+		db_install_execute('DELETE FROM user_auth_identity_legacy WHERE provider_id = ?', [$provider['id']]);
+
+		$status = $maxUser === null
+			? db_install_execute('INSERT INTO user_auth_identity_legacy (provider_id, user_id) SELECT ?, id FROM user_auth WHERE realm = ?', [$provider['id'], $realm])
+			: db_install_execute('INSERT INTO user_auth_identity_legacy (provider_id, user_id) SELECT ?, id FROM user_auth WHERE realm = ? AND id <= ?', [$provider['id'], $realm, (int) $maxUser]);
+
+		if ($status !== DB_STATUS_SUCCESS) {
+			continue;
+		}
+
+		unset($parameters['link_legacy_max_user']);
+
+		$parameters['link_legacy']       = 'on';
+		$parameters['link_legacy_since'] = $since;
+
+		$status = db_install_execute('UPDATE login_providers SET parameters = ? WHERE id = ?', [json_encode($parameters), $provider['id']]);
+
+		if ($status === DB_STATUS_SUCCESS) {
+			$accounts = (int) db_fetch_cell_prepared('SELECT COUNT(*) FROM user_auth_identity_legacy WHERE provider_id = ?', [$provider['id']]);
+
+			cacti_log(sprintf("SECURITY: Upgrade %s 'Link Accounts Created Before Identity Linking' for Login Provider '%s' (id %d) until %s, for its %d existing accounts", $converted ? 'recorded the accounts covered by' : 'turned on', $provider['name'], $provider['id'], date('Y-m-d', $since + 90 * 86400), $accounts), false, 'AUTH');
+		}
+	}
+}
+
+/**
  * Bring poller_output_boost_processes up to the 1.3.0 layout.
  *
  * Nothing stops cron from starting poller_boost.php while the installer runs,
@@ -758,6 +905,30 @@ function upgrade_boost_process_table() : void {
 	db_install_execute('DELETE FROM poller_output_boost_processes WHERE run_id = ?', ['']);
 
 	db_install_add_key('poller_output_boost_processes', 'UNIQUE', 'run_child', ['run_id', 'child_id']);
+}
+
+/** Install aggregate automation settings and ownership without enabling existing templates. */
+function upgrade_aggregate_automation_schema() : void {
+	$columns = [
+		['name' => 'automation_enabled', 'type' => 'char(2)', 'default' => ''],
+		['name' => 'automation_pattern', 'type' => 'varchar(512)', 'default' => ''],
+		['name' => 'automation_title', 'type' => 'varchar(255)', 'default' => '|host_description| - |aggregate_template_name|'],
+		['name' => 'automation_host_template_id', 'type' => 'int(10)', 'unsigned' => true, 'default' => '0'],
+		['name' => 'automation_max_members', 'type' => 'int(10)', 'unsigned' => true, 'default' => '1000'],
+	];
+
+	foreach ($columns as $column) {
+		$column['NULL'] = false;
+		db_install_add_column('aggregate_graph_templates', $column);
+	}
+	db_install_execute("CREATE TABLE IF NOT EXISTS automation_aggregate_graphs (
+		aggregate_template_id int(10) unsigned NOT NULL,
+		host_id int(10) unsigned NOT NULL,
+		local_graph_id int(10) unsigned NOT NULL,
+		configuration_hash char(64) NOT NULL,
+		PRIMARY KEY (aggregate_template_id, host_id),
+		UNIQUE KEY local_graph_id (local_graph_id)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Aggregate Automation Ownership'");
 }
 
 /**
@@ -1420,6 +1591,30 @@ function upgrade_retired_themes_1_3_0() : void {
 
 	db_install_execute('UPDATE settings SET value = ? WHERE name = ? AND value IN (?, ?)', $params);
 	db_install_execute('UPDATE settings_user SET value = ? WHERE name = ? AND value IN (?, ?)', $params);
+}
+
+/**
+ * Adds persistent legend overrides to both aggregate item editors.
+ *
+ * Earlier releases stored a checked CDEF override set to None as cdef_id 0 and
+ * the rebuild ignored it, so the item kept the template CDEF. The rebuild now
+ * applies a checked None as no CDEF, which is what the editor label says. Rows
+ * saved before the override columns existed are reset to inherit once, so
+ * upgraded graphs render as before; later rows keep an explicit None.
+ *
+ * @return void
+ */
+function upgrade_aggregate_item_overrides() : void {
+	foreach (['aggregate_graph_templates_item', 'aggregate_graphs_graph_item'] as $table) {
+		if (!db_column_exists($table, 't_text_format')) {
+			db_install_execute("UPDATE $table SET t_cdef_id = '' WHERE t_cdef_id = 'on' AND (cdef_id = 0 OR cdef_id IS NULL)");
+		}
+
+		db_install_add_column($table, ['name' => 't_text_format', 'type' => 'char(2)', 'NULL' => false, 'default' => '', 'after' => 'cdef_id']);
+		db_install_add_column($table, ['name' => 'text_format', 'type' => 'varchar(255)', 'NULL' => false, 'default' => '', 'after' => 't_text_format']);
+		db_install_add_column($table, ['name' => 't_legend', 'type' => 'char(2)', 'NULL' => false, 'default' => '', 'after' => 'text_format']);
+		db_install_add_column($table, ['name' => 'legend', 'type' => 'varchar(30)', 'NULL' => false, 'default' => '', 'after' => 't_legend']);
+	}
 }
 
 /**
@@ -2244,4 +2439,13 @@ function upgrade_audit_realms_1_3_0() : void {
 				[$realm_id, $admin]);
 		}
 	}
+}
+
+/**
+ * Adds user_auth.disabled_reason, which marks an account the inactive account
+ * policy disabled so User Management can tell it from one an administrator
+ * disabled. Adding the column again is a no-op, so the upgrade can be rerun.
+ */
+function upgrade_user_auth_disabled_reason_1_3_0() : void {
+	db_install_add_column('user_auth', ['name' => 'disabled_reason', 'type' => 'varchar(20)', 'NULL' => false, 'default' => '', 'after' => 'tfa_secret']);
 }

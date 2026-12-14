@@ -18,7 +18,7 @@ container=$(docker run --detach --pull=never \
 for _ in $(seq 1 60); do
     if result=$(docker exec "$container" mariadb --protocol=TCP --host=127.0.0.1 -ucactiuser -pcactiuser cacti \
         --batch --skip-column-names -e 'SELECT VERSION(); SELECT 1;' 2>/dev/null); then
-        [[ "$result" == 10.6.*$'\n1' ]]
+        [[ "$result" == 12.3.*$'\n1' ]]
         printf 'PASS: pinned MariaDB accepts the configured database credentials\n'
         exit 0
     fi

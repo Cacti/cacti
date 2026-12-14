@@ -13,7 +13,10 @@
 # +-------------------------------------------------------------------------+
 
 # Build a disposable directory on first start, then run slapd in the
-# foreground on ldap:// (no TLS) and ldapi://.
+# foreground on ldap:// (plain, with StartTLS on request), ldaps:// and
+# ldapi://. The server certificate is issued by a CA made on first start;
+# ldap_login_docker.sh copies $TLS_DIR/ca.crt out to test a verified
+# connection.
 #
 # The configuration reproduces the cn=config layout the stack had under
 # osixia/openldap 1.5.0. Keep the olcAccess order on {1}mdb:
@@ -29,15 +32,30 @@ LDAP_SEED_DIR="${LDAP_SEED_DIR:-/ldap/seed}"
 CONFIG_DIR=/etc/ldap/slapd.d
 DATA_DIR=/var/lib/ldap
 RUN_DIR=/var/run/slapd
+TLS_DIR=/etc/ldap/tls
+TLS_HOST="${LDAP_TLS_HOST:-openldap}"
 
-mkdir -p "$CONFIG_DIR" "$DATA_DIR" "$RUN_DIR"
+mkdir -p "$CONFIG_DIR" "$DATA_DIR" "$RUN_DIR" "$TLS_DIR"
 
 # Written only after every slapadd succeeds; without it, a partial earlier
 # attempt is discarded and the directory is built again.
 SEEDED="$DATA_DIR/.seeded"
 
 if [ ! -e "$SEEDED" ]; then
-	find "$CONFIG_DIR" "$DATA_DIR" -mindepth 1 -delete
+	find "$CONFIG_DIR" "$DATA_DIR" "$TLS_DIR" -mindepth 1 -delete
+
+	openssl req -x509 -newkey rsa:2048 -nodes -days 2 \
+		-keyout "$TLS_DIR/ca.key" -out "$TLS_DIR/ca.crt" \
+		-subj '/CN=Cacti LDAP e2e throwaway CA' \
+		-addext 'basicConstraints=critical,CA:TRUE' 2>/dev/null
+	openssl req -newkey rsa:2048 -nodes -keyout "$TLS_DIR/server.key" \
+		-out "$TLS_DIR/server.csr" -subj "/CN=$TLS_HOST" 2>/dev/null
+	printf 'subjectAltName=DNS:%s,DNS:localhost\n' "$TLS_HOST" > "$TLS_DIR/server.ext"
+	openssl x509 -req -in "$TLS_DIR/server.csr" -CA "$TLS_DIR/ca.crt" \
+		-CAkey "$TLS_DIR/ca.key" -CAcreateserial -days 2 \
+		-extfile "$TLS_DIR/server.ext" -out "$TLS_DIR/server.crt" 2>/dev/null
+	rm -f "$TLS_DIR/ca.key" "$TLS_DIR/server.csr" "$TLS_DIR/server.ext" "$TLS_DIR/ca.srl"
+	chown -R openldap:openldap "$TLS_DIR"
 
 	base_dn="dc=$(printf '%s' "$LDAP_DOMAIN" | sed 's/\./,dc=/g')"
 	admin_dn="cn=admin,$base_dn"
@@ -51,6 +69,9 @@ if [ ! -e "$SEEDED" ]; then
 	olcArgsFile: $RUN_DIR/slapd.args
 	olcPidFile: $RUN_DIR/slapd.pid
 	olcToolThreads: 1
+	olcTLSCACertificateFile: $TLS_DIR/ca.crt
+	olcTLSCertificateFile: $TLS_DIR/server.crt
+	olcTLSCertificateKeyFile: $TLS_DIR/server.key
 
 	dn: cn=module{0},cn=config
 	objectClass: olcModuleList
@@ -149,4 +170,4 @@ fi
 
 chown openldap:openldap "$RUN_DIR"
 
-exec slapd -h 'ldap:/// ldapi:///' -u openldap -g openldap -F "$CONFIG_DIR" -d "${LDAP_LOG_LEVEL:-stats}"
+exec slapd -h 'ldap:/// ldaps:/// ldapi:///' -u openldap -g openldap -F "$CONFIG_DIR" -d "${LDAP_LOG_LEVEL:-stats}"

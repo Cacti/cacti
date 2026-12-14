@@ -113,6 +113,21 @@ test('legacy tags retain multiple references and syslog precedence', function ()
 	]);
 });
 
+test('scalar legacy messages reach the mirror like the text log', function () {
+	global $config;
+
+	$config['log_json_dir'] = $this->dir;
+	$dropped                = Dispatcher::dropped();
+
+	foreach ([12, 1.5, true] as $value) {
+		cacti_log($value);
+	}
+
+	expect(Dispatcher::dropped())->toBe($dropped);
+	expect(array_map(fn ($line) => json_decode($line, true)['message'], file($this->json)))->toBe(['12', '1.5', '1']);
+	expect(file($this->text))->toHaveCount(3);
+});
+
 test('structured data is bounded and invalid UTF-8 cannot break framing', function () {
 	$context          = ['device_ids' => range(1, 200), 'count' => INF];
 	$context['cycle'] = &$context;

@@ -1,0 +1,1 @@
+Show mail server errors that are not UTF-8, send readable plain text in administrative e-mails, keep logging after a message fails to write, and use one rule for hashed RRA directories
