@@ -337,3 +337,53 @@ it('purges the expired events once a day, a batch at a time, at the end of a pol
 
 	expect(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_starts_with($call['sql'], 'DELETE FROM audit_log')))->toBe([]);
 });
+
+it('leaves a value that is not a structure as it is', function () {
+	expect(audit_redact_sensitive_data('plain'))->toBe('plain');
+});
+
+it('records no delivery status without the audit_log table', function () {
+	audit_test_mock_db('db_table_exists', 'audit_log', false);
+
+	audit_set_external_status(4, 'delivered');
+
+	expect(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_starts_with($call['sql'], 'UPDATE')))->toBe([]);
+});
+
+it('can not verify a permissions save with a malformed realm or an unreadable realm list', function () {
+	expect(audit_operation_verifier_for_request('user_admin.php', ['save_component_realm_perms' => '1', 'id' => '3', 'section0x' => 'on']))
+		->toBe(['type' => 'invalid', 'outcome_reason' => 'realm_permissions_request_invalid']);
+
+	audit_test_mock_db('db_fetch_cell_prepared', 'FROM user_auth WHERE id', 1);
+	audit_test_mock_db('db_fetch_assoc_prepared', 'FROM user_auth_realm', [['realm_id' => 'x']]);
+
+	expect(audit_verify_operation(['type' => 'user_realm_permissions', 'target_user_id' => 3, 'expected_realm_ids' => [1]]))
+		->toBe(['outcome' => 'unknown', 'reason' => 'realm_permissions_verification_failed']);
+});
+
+it('reports no failed login volume without the user_log table', function () {
+	foreach (['audit_enabled', 'audit_auth_log_enabled', 'audit_brute_force_enabled'] as $name) {
+		audit_test_set_config_option($name, 'on');
+	}
+
+	audit_test_mock_db('db_table_exists', 'user_log', false);
+
+	audit_detect_failed_login_volume();
+
+	expect(array_column($GLOBALS['__test_db_calls'], 'fn'))->toBe(['db_table_exists']);
+});
+
+it('leaves a settings request that saves nothing to settings.php', function () {
+	$server = $_SERVER;
+
+	$_SERVER['SCRIPT_NAME']    = '/cacti/settings.php';
+	$_SERVER['REQUEST_METHOD'] = 'POST';
+
+	try {
+		audit_enforce_syslog_settings_request(['action' => 'save', 'tab' => 'general', 'audit_syslog_enabled' => 'on'], []);
+
+		expect($GLOBALS['__test_db_calls'])->toBe([]);
+	} finally {
+		$_SERVER = $server;
+	}
+});

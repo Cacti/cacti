@@ -342,3 +342,287 @@ it('stops sending once the batch has used its time budget, leaving the rest pend
 	expect($body)->toContain('$deadline = microtime(true) + (int) $config[\'timeout\'];')
 		->and(strpos($body, 'if (microtime(true) >= $deadline) {'))->toBeLessThan(strpos($body, 'audit_syslog_claim_delivery($delivery)'));
 });
+
+/**
+ * A stream that accepts at most a fixed number of bytes per write, without
+ * a warning, as a full socket buffer can.
+ */
+final class AuditSyslogShortStream {
+	public static int $accept = 0;
+
+	public static string $warning = '';
+
+	/** @var resource|null */
+	public $context;
+
+	public function stream_open(string $path, string $mode, int $options, ?string &$opened_path): bool {
+		return true;
+	}
+
+	public function stream_write(string $data): int {
+		if (self::$warning !== '') {
+			trigger_error(self::$warning, E_USER_WARNING);
+		}
+
+		return min(strlen($data), self::$accept);
+	}
+
+	public function stream_close(): void {
+	}
+
+	public function stream_eof(): bool {
+		return false;
+	}
+
+	public function stream_set_option(int $option, int $arg1, ?int $arg2): bool {
+		return false;
+	}
+}
+
+/**
+ * Opens a stream that accepts the given number of bytes per write.
+ *
+ * @return resource
+ */
+function audit_queue_test_short_stream(int $accept, string $warning = '') {
+	if (!in_array('auditshort', stream_get_wrappers(), true)) {
+		stream_wrapper_register('auditshort', AuditSyslogShortStream::class);
+	}
+
+	AuditSyslogShortStream::$accept  = $accept;
+	AuditSyslogShortStream::$warning = $warning;
+
+	return fopen('auditshort://socket', 'w');
+}
+
+/**
+ * Two deliveries due now, as the poller's SELECT returns them.
+ *
+ * @return list<array<string,mixed>>
+ */
+function audit_queue_test_due_deliveries(): array {
+	$rows = [];
+
+	foreach ([21, 22] as $id) {
+		$rows[] = [
+			'delivery_id'         => $id,
+			'attempts'            => 0,
+			'delivery_event_uuid' => '32e0a97d-d9e8-4abc-8f41-2bbbc50793ca',
+			'delivery_node_id'    => 'queue-test-node',
+			'delivery_poller_id'  => '',
+			'id'                  => $id,
+			'event_uuid'          => '32e0a97d-d9e8-4abc-8f41-2bbbc50793ca',
+			'event_time'          => '2026-01-01 00:00:00.000000',
+			'event_type'          => 'cacti.request',
+			'request_status'      => 'completed',
+			'page'                => 'host.php',
+		];
+	}
+
+	return $rows;
+}
+
+/**
+ * The claim UPDATEs the poller made.
+ *
+ * @return list<array>
+ */
+function audit_queue_test_claims(array $calls): array {
+	return array_values(array_filter($calls, fn ($call) => str_contains($call['sql'], "SET state = 'sending'")));
+}
+
+it('rejects out of range numbers, malformed receivers and incomplete Syslog settings', function () {
+	$errors = [];
+
+	expect(audit_syslog_bounded_integer('99', 5, 1, 30, $errors, 'timeout'))->toBe(5)
+		->and($errors)->toBe(['timeout_out_of_range'])
+		->and(audit_syslog_valid_receiver('syslog.example.com.'))->toBeTrue()
+		->and(audit_syslog_valid_receiver('.'))->toBeFalse()
+		->and(audit_syslog_valid_receiver('bad_label.example.com'))->toBeFalse();
+
+	$config = audit_syslog_config(['retry_base' => '600', 'retry_max' => '60', 'transport' => 'tls', 'tls_client_cert' => __FILE__]);
+
+	expect($config['errors'])->toContain('retry_max_less_than_base')
+		->and($config['errors'])->toContain('tls_client_identity_incomplete')
+		->and($config['retry_max'])->toBe(600);
+});
+
+it('formats values it can not read as a time or text the receiver can', function () {
+	expect(audit_syslog_timestamp('not a time'))->toMatch('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$/')
+		->and(audit_syslog_cef_event_field(null))->toBe('')
+		->and(audit_syslog_cef_event_field(true))->toBe('true')
+		->and(audit_syslog_cef_event_field(false))->toBe('false')
+		->and(audit_syslog_cef_event_field(7))->toBe('7')
+		->and(audit_syslog_socket_target(['receiver' => '::1', 'transport' => 'udp', 'port' => 514]))->toBe('udp://[::1]:514');
+});
+
+it('refuses a record larger than a Syslog receiver accepts, for good', function () {
+	$config = audit_syslog_config(['transport' => 'tcp']);
+	$record = audit_syslog_record(['event_uuid' => '32e0a97d-d9e8-4abc-8f41-2bbbc50793ca', 'event_time' => '2026-01-01 00:00:00', 'details' => str_repeat('x', 300000)], $config);
+
+	expect($record['status'])->toBe('failed')
+		->and($record['permanent'])->toBeTrue()
+		->and($record['error_code'])->toBe('message_too_large');
+});
+
+it('turns an exception from a stream operation into a warning', function () {
+	$warning = '';
+
+	expect(audit_syslog_stream_operation(fn () => throw new RuntimeException('receiver gone'), $warning))->toBeFalse()
+		->and($warning)->toBe('receiver gone');
+});
+
+it('offers the client certificate when a TLS receiver asks for one', function () {
+	$closed = stream_socket_server('tcp://127.0.0.1:0');
+	$port   = (int) substr(strrchr(stream_socket_get_name($closed, false), ':'), 1);
+	fclose($closed);
+
+	$config = audit_syslog_config(['transport' => 'tls', 'port' => (string) $port, 'timeout' => '1', 'tls_client_cert' => __FILE__, 'tls_client_key' => __FILE__]);
+
+	expect(audit_syslog_open_socket($config)['error_code'])->toBe('connection_failed');
+});
+
+it('reports a write that has no socket, or that the socket only partly takes', function () {
+	expect(audit_syslog_write(null, 'record', 'udp')['error_code'])->toBe('socket_unavailable');
+
+	// PHP writes again after a partial write, so only a socket that takes nothing stops it
+	$short = audit_queue_test_short_stream(0);
+	expect(audit_syslog_write($short, 'record', 'udp')['error'])->toBe('Unable to write the complete Syslog datagram.');
+	fclose($short);
+
+	$none = audit_queue_test_short_stream(0);
+	expect(audit_syslog_write($none, 'record', 'tcp')['error'])->toBe('Unable to write the complete Syslog record.');
+	fclose($none);
+
+	$refused = audit_queue_test_short_stream(0, 'Connection refused');
+	$result  = audit_syslog_write($refused, 'record', 'udp');
+	fclose($refused);
+
+	expect($result['error_code'])->toBe('write_failed')
+		->and($result['error'])->toBe('Connection refused');
+});
+
+it('closes the socket a failed send leaves behind', function () {
+	$socket = audit_queue_test_short_stream(0);
+	$config = audit_syslog_config(['transport' => 'tcp']);
+	$result = audit_syslog_send_event(audit_queue_test_due_deliveries()[0], $config, $socket);
+
+	expect($result['status'])->toBe('failed')
+		->and($socket)->toBeNull();
+});
+
+it('queues nothing for an event still running, and stops reconciling one without a uuid', function () {
+	$calls = [];
+	audit_queue_test_track_calls($calls);
+
+	audit_test_mock_db('db_fetch_row_prepared', 'request_status', ['id' => 5, 'event_uuid' => 'x', 'request_status' => 'started']);
+	expect(audit_enqueue_syslog_event(5))->toBeTrue()
+		->and($calls)->toBe([]);
+
+	audit_test_mock_db('db_fetch_row_prepared', 'request_status', ['id' => 6, 'event_uuid' => '', 'request_status' => 'completed']);
+	expect(audit_enqueue_syslog_event(6))->toBeTrue()
+		->and($calls[0]['sql'])->toContain("SET syslog_status = 'disabled'")
+		->and($calls[0]['params'])->toBe([6]);
+});
+
+it('sends nothing and reports the queue unhealthy while the Syslog settings are invalid', function () {
+	audit_test_set_config_option('audit_syslog_receiver', '');
+	audit_test_set_config_option('audit_syslog_health_state', 'healthy');
+
+	audit_process_syslog_queue();
+
+	expect(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'FROM audit_syslog_delivery AS d')))->toBe([])
+		->and(implode("\n", $GLOBALS['__test_logs']))->toContain('WARNING: Audit Syslog delivery is unhealthy.')
+		->and($GLOBALS['__test_config_options']['audit_syslog_health_state'])->toBe('unhealthy');
+});
+
+it('sends each claimed delivery to the receiver and closes the socket after the batch', function () {
+	$receiver = stream_socket_server('udp://127.0.0.1:0', $code, $message, STREAM_SERVER_BIND);
+	$port     = (int) substr(strrchr(stream_socket_get_name($receiver, false), ':'), 1);
+	$calls    = [];
+
+	audit_test_set_config_option('audit_syslog_port', (string) $port);
+	audit_queue_test_track_calls($calls);
+	audit_test_mock_db('db_fetch_assoc_prepared', 'FROM audit_syslog_delivery AS d', audit_queue_test_due_deliveries());
+	audit_test_set_affected_rows(1);
+
+	try {
+		audit_process_syslog_queue();
+
+		$first = stream_socket_recvfrom($receiver, 65535);
+	} finally {
+		fclose($receiver);
+	}
+
+	expect(audit_queue_test_claims($calls))->toHaveCount(2)
+		->and($first)->toContain('32e0a97d-d9e8-4abc-8f41-2bbbc50793ca');
+});
+
+it('stops the batch at the first delivery the receiver does not take', function () {
+	$closed = stream_socket_server('tcp://127.0.0.1:0');
+	$port   = (int) substr(strrchr(stream_socket_get_name($closed, false), ':'), 1);
+	fclose($closed);
+
+	$calls = [];
+
+	audit_test_set_config_option('audit_syslog_transport', 'tcp');
+	audit_test_set_config_option('audit_syslog_port', (string) $port);
+	audit_test_set_config_option('audit_syslog_timeout', '1');
+	audit_queue_test_track_calls($calls);
+	audit_test_mock_db('db_fetch_assoc_prepared', 'FROM audit_syslog_delivery AS d', audit_queue_test_due_deliveries());
+	audit_test_set_affected_rows(1);
+
+	audit_process_syslog_queue();
+
+	expect(audit_queue_test_claims($calls))->toHaveCount(1);
+});
+
+it('leaves the rest of the batch pending once its time is used up', function () {
+	$calls = [];
+
+	audit_test_set_config_option('audit_syslog_timeout', '1');
+	audit_queue_test_track_calls($calls);
+	audit_test_mock_db('db_fetch_assoc_prepared', 'FROM audit_syslog_delivery AS d', audit_queue_test_due_deliveries());
+	audit_test_set_affected_rows(1);
+
+	// The first claim takes the whole second the batch has
+	audit_test_mock_db('db_execute_prepared', "SET state = 'sending'", function ($sql, $params) use (&$calls) {
+		$calls[] = ['sql' => $sql, 'params' => $params];
+		usleep(1100000);
+
+		return true;
+	});
+
+	audit_process_syslog_queue();
+
+	expect(audit_queue_test_claims($calls))->toHaveCount(1);
+});
+
+it('reports an empty queue without the delivery table, and bounds a manual retry to 1000 deliveries', function () {
+	audit_test_mock_db('db_table_exists', 'audit_syslog_delivery', false);
+
+	expect(audit_syslog_health()['pending'])->toBe(0)
+		->and(audit_syslog_retry_dead_letters([1]))->toBe(0);
+
+	audit_test_mock_db('db_table_exists', 'audit_syslog_delivery', true);
+
+	$calls = [];
+	audit_queue_test_track_calls($calls);
+
+	audit_syslog_retry_dead_letters(range(1, 1500));
+
+	expect($calls[0]['params'])->toHaveCount(1000);
+});
+
+it('closes the socket of a test delivery', function () {
+	$receiver = stream_socket_server('udp://127.0.0.1:0', $code, $message, STREAM_SERVER_BIND);
+	$port     = (int) substr(strrchr(stream_socket_get_name($receiver, false), ':'), 1);
+
+	audit_test_set_config_option('audit_syslog_port', (string) $port);
+
+	try {
+		expect(audit_syslog_test_delivery()['status'])->toBe('sent_unconfirmed');
+	} finally {
+		fclose($receiver);
+	}
+});
