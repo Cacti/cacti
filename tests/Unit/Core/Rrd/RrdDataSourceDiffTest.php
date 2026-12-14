@@ -75,3 +75,32 @@ test('rrdtool_cacti_compare_ds is silent when the data sources match', function 
 
 	expect($diff)->toBe(array());
 });
+
+test('rrdtool_cacti_compare_max reports a maximum the RRDfile lost and tunes it back', function () {
+	$diff = array();
+
+	rrdtool_cacti_compare_max($diff, '/rra/x.rrd', 'load_1min', array('type' => 'GAUGE', 'min' => 0, 'max' => 'U'), array('max' => '5.0000000000e+02'));
+
+	expect($diff['ds']['load_1min']['max'])->toContain("should be 'U'")
+		->and($diff['tune'])->toBe(array('/rra/x.rrd --maximum load_1min:U'));
+
+	$diff = array();
+
+	rrdtool_cacti_compare_max($diff, '/rra/x.rrd', 'traffic_in', array('type' => 'COUNTER', 'min' => 0, 'max' => '1000000000'), array('max' => 'NaN'));
+
+	expect($diff['tune'])->toBe(array('/rra/x.rrd --maximum traffic_in:1000000000'));
+});
+
+test('rrdtool_cacti_compare_max accepts the maximum the RRDfile was created with', function ($cacti, $file_max) {
+	$diff = array();
+
+	rrdtool_cacti_compare_max($diff, '/rra/x.rrd', 'ds', $cacti, array('max' => $file_max));
+
+	expect($diff)->toBe(array());
+})->with(array(
+	'same number'           => array(array('type' => 'GAUGE', 'min' => 0, 'max' => '100'), '1.0000000000e+02'),
+	'undefined'             => array(array('type' => 'GAUGE', 'min' => 0, 'max' => 'U'), 'NaN'),
+	'gauge 0/0 becomes U'   => array(array('type' => 'GAUGE', 'min' => 0, 'max' => '0'), 'NaN'),
+	'counter 0/0 becomes 1' => array(array('type' => 'COUNTER', 'min' => 0, 'max' => '0'), '1.0000000000e+00'),
+	'unresolved query'      => array(array('type' => 'COUNTER', 'min' => 0, 'max' => '|query_ifSpeed|'), '1.0000000000e+07'),
+));

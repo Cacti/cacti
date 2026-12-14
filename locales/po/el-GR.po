@@ -873,10 +873,6 @@ msgstr "Διαγράψτε τα ιδιωτικά δεδομένα, συμπερ�
 msgid "Logout Everywhere"
 msgstr "Αποσύνδεση παντού"
 
-#: auth_profile.php
-msgid "Clear all your Login Session Tokens."
-msgstr "Καταργήστε όλα τα αναγνωριστικά σύνδεσης σύνδεσης."
-
 #: auth_profile.php user_admin.php user_group_admin.php
 msgid "User Settings"
 msgstr "Ρυθμίσεις Χρήστη"
@@ -1102,10 +1098,6 @@ msgstr "Κάντε κλικ στο κουμπί \"Συνέχεια\" για να
 #: automation_graph_rules.php automation_tree_rules.php graphs.php
 msgid "Title Format"
 msgstr "Μορφή τίτλου"
-
-#: automation_graph_rules.php automation_tree_rules.php
-msgid "rule_name"
-msgstr "Όνομα Κανόνα"
 
 #: automation_graph_rules.php automation_tree_rules.php
 msgid "Click 'Continue' to enable the following Rule(s)."
@@ -1834,10 +1826,6 @@ msgstr "Κάντε κλικ στο κουμπί \"Συνέχεια\" για να
 #: automation_snmp.php
 msgid "Name Format"
 msgstr "Μορφή ονόματος"
-
-#: automation_snmp.php
-msgid "name"
-msgstr "όνομα"
 
 #: automation_snmp.php
 msgid "Automation SNMP Options has been Duplicated."
@@ -3935,10 +3923,6 @@ msgid "Click 'Continue' to duplicate the following Data Template(s). You can opt
 msgstr "Κάντε κλικ στο κουμπί \"Συνέχεια\" για να αντιγράψετε τα παρακάτω πρότυπα δεδομένων. Μπορείτε να αλλάξετε προαιρετικά τη μορφή τίτλου για τα νέα πρότυπα δεδομένων."
 
 #: data_templates.php
-msgid "template_title"
-msgstr "Τίτλος πρότυπου"
-
-#: data_templates.php
 msgid "Duplicate Data Template(s)"
 msgstr "Διπλότυπο πρότυπο δεδομένων"
 
@@ -4689,20 +4673,12 @@ msgid "Click 'Continue' to duplicate the following Graph(s). You can optionally 
 msgstr "Κάντε κλικ στο κουμπί \"Συνέχεια\" για να αντιγράψετε τα παρακάτω γράμματα. Μπορείτε να αλλάξετε προαιρετικά τη μορφή τίτλου για τα νέα γραφήματα."
 
 #: graphs.php
-msgid "<graph_title> (1)"
-msgstr "<graph_title> (1)"
-
-#: graphs.php
 msgid "Duplicate Graph(s)"
 msgstr "Διπλότυπο γράφημα"
 
 #: graphs.php
 msgid "Click 'Continue' to convert the following Graph(s) into Graph Template(s).  You can optionally change the title format for the new Graph Template(s)."
 msgstr "Κάντε κλικ στο κουμπί \"Συνέχεια\" για να μετατρέψετε τους ακόλουθους γραμματιστές σε πρότυπα γραφήματος. Μπορείτε να αλλάξετε προαιρετικά τη μορφή τίτλου για τα νέα πρότυπα γραφήματος."
-
-#: graphs.php
-msgid "<graph_title> Template"
-msgstr "<graph_title> Πρότυπο"
 
 #: graphs.php
 msgid "Click 'Continue' to place the following Graph(s) under the Tree Branch selected below."
@@ -20527,6 +20503,99 @@ msgstr ""
 #: lib/timespan_settings.php:139
 msgid "The custom date range is not valid.  The previous range is still shown."
 msgstr ""
+
+#: auth_profile.php
+#, fuzzy
+#| msgid "Clear all your Login Session Tokens."
+msgid "End all of your login sessions and clear your Login Session Tokens."
+msgstr "Καταργήστε όλα τα αναγνωριστικά σύνδεσης σύνδεσης."
+
+#: data_input.php
+msgid "One or more Data Input Methods are in use and cannot be deleted."
+msgstr ""
+
+#: data_queries.php
+msgid "One or more Data Queries are in use and cannot be deleted."
+msgstr ""
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "If this Data Source is no long in use by Graphs, it can be Deleted."
+msgid "One or more Data Source Profiles are in use and cannot be deleted."
+msgstr "Εάν αυτή η Πηγή Δεδομένων δεν χρησιμοποιείται πολύ από τα Γραφήματα, μπορεί να Διαγραφεί."
+
+#: gprint_presets.php
+msgid "One or more GPRINT Presets are in use and cannot be deleted."
+msgstr ""
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item does not belong to this Graph Template."
+msgstr "Το όνομα αυτού του προτύπου γραφήματος."
+
+#: graph_templates_items.php graphs_items.php
+msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."
+msgstr ""
+
+#: graph_view.php
+#, fuzzy
+#| msgid "YOU DO NOT HAVE RIGHTS FOR TREE VIEW"
+msgid "YOU DO NOT HAVE RIGHTS FOR ANY GRAPH VIEW"
+msgstr "ΔΕΝ ΕΧΕΤΕ ΔΙΚΑΙΩΜΑΤΑ ΓΙΑ ΠΡΟΒΟΛΗ ΔΕΝΤΡΟΥ"
+
+#: host_templates.php
+#, fuzzy
+#| msgid "Delete Data Query"
+#| msgid_plural "Delete Data Queries"
+msgid "Select a Data Query to add."
+msgstr "Διαγραφή ερωτήματος δεδομένων"
+
+#: host_templates.php
+#, fuzzy
+#| msgid "Selected Graph Template"
+msgid "Select a Graph Template to add."
+msgstr "Επιλεγμένο πρότυπο γραφήματος"
+
+#: host_templates.php
+#, php-format
+msgid "%d Device(s) that are not Up or Recovering were not synchronized.  Use the Devices action 'Sync to Device Template' to synchronize them."
+msgstr ""
+
+#: lib/rrd.php
+#, fuzzy, php-format
+#| msgid "RRD minimum for Data Source '%s' should be '%s'"
+msgid "RRD maximum for Data Source '%s' should be '%s'"
+msgstr "Το ελάχιστο RRD για την προέλευση δεδομένων '%s' θα πρέπει να είναι '%s'"
+
+#: user_admin.php
+#, fuzzy
+#| msgid "You are not allowed to delete the current login account"
+msgid "You are not allowed to Batch Copy over the current login account or the Primary Admin account"
+msgstr "Δεν επιτρέπεται να διαγράψετε τον τρέχοντα λογαριασμό σύνδεσης"
+
+#: user_group_admin.php
+msgid "The Group Prefix is not valid."
+msgstr ""
+
+#: vdef.php
+msgid "One or more VDEFs are in use and cannot be deleted."
+msgstr ""
+
+#~ msgid "rule_name"
+#~ msgstr "Όνομα Κανόνα"
+
+#~ msgid "name"
+#~ msgstr "όνομα"
+
+#~ msgid "template_title"
+#~ msgstr "Τίτλος πρότυπου"
+
+#~ msgid "<graph_title> (1)"
+#~ msgstr "<graph_title> (1)"
+
+#~ msgid "<graph_title> Template"
+#~ msgstr "<graph_title> Πρότυπο"
 
 #, php-format
 #~ msgid "Color Template Items [edit Report Item: %s]"

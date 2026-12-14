@@ -1137,21 +1137,33 @@ function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_t
 			set_config_option('boost_next_run_time', $next_run_time);
 		}
 	} else {
-		$pollers = db_fetch_cell('SELECT COUNT(*) FROM pollers WHERE disabled = \'\'');
+		$pollers = db_fetch_cell('SELECT COUNT(*) FROM poller WHERE disabled = \'\'');
+
+		/* while draining, hold off a poller's buffering decision until the flag is settled */
+		$draining  = ($pollers <= 1 && read_config_option('boost_rrd_update_system_enable') == 'on');
+		$lock_name = $draining ? boost_acquire_disabled_drain_lock() : false;
+
+		/* no rotation may run between the table lookup and the row count, or an archive looks empty */
+		$lifecycle_lock = $lock_name !== false ? boost_acquire_archive_lifecycle_lock(0) : false;
+
+		/* we are force to run until boost is finished */
+		$rows            = boost_get_total_rows(1);
+		$queued_failures = boost_failure_table_exists_uncached() ?
+			(bool) db_fetch_cell('SELECT 1 FROM poller_output_boost_failures LIMIT 1') : false;
+		$due_failures    = $queued_failures ?
+			(bool) db_fetch_cell('SELECT 1 FROM poller_output_boost_failures WHERE next_retry <= NOW() LIMIT 1') : false;
 
 		if ($pollers > 1) {
 			boost_debug('Someone attempted to disable boost through there are multiple Data Collectors Defined!');
 
 			set_config_option('boost_rrd_update_system_enable', 'on');
-		} elseif (read_config_option('boost_rrd_update_system_enable') == 'on') {
-			/* turn off the system level updates, we want to disable */
+		} elseif ($lifecycle_lock !== false && $rows == 0 && !$queued_failures) {
+			/* turn off the system level updates once every buffered and queued sample is written */
 			set_config_option('boost_rrd_update_system_enable', '');
 		}
 
-		/* we are force to run until boost is finished */
-		$rows         = boost_get_total_rows(1);
-		$due_failures = boost_failure_table_exists_uncached() ?
-			(bool) db_fetch_cell('SELECT 1 FROM poller_output_boost_failures WHERE next_retry <= NOW() LIMIT 1') : false;
+		boost_release_archive_lifecycle_lock($lifecycle_lock);
+		boost_release_disabled_drain_lock($lock_name);
 
 		if ($rows > 0 || $due_failures) {
 			$run_now = true;

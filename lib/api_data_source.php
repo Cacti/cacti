@@ -560,7 +560,18 @@ function api_data_source_get_interface_speed($data_local) {
  */
 function api_data_source_change_host($data_sources, $device_id) {
 	if (cacti_sizeof($data_sources)) {
+		$new_poller_id = db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = ?', array($device_id));
+		$old_poller_ids = array();
+
 		foreach($data_sources as $data_source) {
+			/* the collector that polled the data source before the move */
+			$old_poller_id = db_fetch_cell_prepared('SELECT h.poller_id
+				FROM data_local AS dl
+				INNER JOIN host AS h
+				ON h.id = dl.host_id
+				WHERE dl.id = ?',
+				array($data_source));
+
 			db_execute_prepared('UPDATE data_local
 				SET host_id = ?
 				WHERE id = ?',
@@ -573,10 +584,43 @@ function api_data_source_change_host($data_sources, $device_id) {
 					array($device_id, $data_source), true, $rcnn_id);
 			}
 
+			if ($old_poller_id > 1 && $old_poller_id != $new_poller_id) {
+				api_data_source_purge_from_remote($data_source, $old_poller_id);
+
+				$old_poller_ids[$old_poller_id] = $old_poller_id;
+			}
+
 			push_out_host($device_id, $data_source);
 
 			update_data_source_title_cache($data_source);
 		}
+
+		foreach($old_poller_ids as $old_poller_id) {
+			api_data_source_cache_crc_update($old_poller_id);
+		}
+	}
+}
+
+/**
+ * Removes a data source that moved to another Data Collector from its previous remote Data
+ * Collector, so that collector stops polling it. Used as part of Cacti's lib functionality.
+ *
+ * @param int $local_data_id The ID of the data source.
+ * @param int $poller_id The ID of the Data Collector that polled it before.
+ *
+ * @return void No value is returned.
+ */
+function api_data_source_purge_from_remote($local_data_id, $poller_id) {
+	if (remote_poller_up($poller_id) && ($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
+		db_execute_prepared('DELETE FROM poller_item
+			WHERE local_data_id = ?',
+			array($local_data_id), true, $rcnn_id);
+
+		db_execute_prepared('DELETE FROM data_local
+			WHERE id = ?',
+			array($local_data_id), true, $rcnn_id);
+	} else {
+		raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 	}
 }
 

@@ -38,6 +38,15 @@ function get_nfilter_request_var(string $name, mixed $default = '') : mixed {
 	return $GLOBALS['tree_search_request'][$name] ?? $default;
 }
 
+function is_view_allowed(string $view) : bool {
+	return true;
+}
+
+/* tests/Unit/Security/Authorization/PermissionDisclosureTest.php covers the items a tree hides */
+function get_matching_nodes_visible(array $matching, array $items, string $filter) : array {
+	return $matching;
+}
+
 function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {
 	return in_array($tree_id, $GLOBALS['tree_search_allowed'], true);
 }

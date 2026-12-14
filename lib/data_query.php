@@ -1154,6 +1154,8 @@ function query_snmp_host($host_id, $snmp_query_id) {
 				return null;
 			}
 
+			query_debug_timer_offset('data_query', __esc('No SNMP data returned'));
+
 			return false;
 		}
 
@@ -2965,7 +2967,14 @@ function get_script_query_path($args, $script_path, $host_id) {
 				}
 			}
 
-			$extra_arguments .= ($index > 0 ? ' ':'') . cacti_escapeshellarg($part);
+			/* an empty substitution still takes its argument position */
+			if ($part === '') {
+				$part = ($config['cacti_server_os'] == 'win32' ? '""' : "''");
+			} else {
+				$part = cacti_escapeshellarg($part);
+			}
+
+			$extra_arguments .= ($index > 0 ? ' ':'') . $part;
 		}
 	} else {
 		$extra_arguments = '';

@@ -737,15 +737,15 @@
 		"file": "cli/add_tree.php",
 		"needles": [
 			[
-				"$parentNodeExists = db_fetch_cell_prepared('SELECT id"
+				"$parentNodeRow = db_fetch_row_prepared('SELECT id, local_graph_id, host_id"
 			]
 		],
 		"locals": {
 			"treeId": 101,
 			"parentNode": 102
 		},
-		"function": "db_fetch_cell_prepared",
-		"sql": "SELECT id FROM graph_tree_items WHERE graph_tree_id = ? AND id = ?",
+		"function": "db_fetch_row_prepared",
+		"sql": "SELECT id, local_graph_id, host_id FROM graph_tree_items WHERE graph_tree_id = ? AND id = ?",
 		"params": [
 			101,
 			102
@@ -1277,7 +1277,7 @@
 			]
 		},
 		"function": "db_fetch_assoc_prepared",
-		"sql": "SELECT DISTINCT poller_id FROM host AS h INNER JOIN data_local AS dl ON dl.host_id=h.id WHERE poller_id > 1 AND id IN (?,?,?)",
+		"sql": "SELECT DISTINCT poller_id FROM host AS h INNER JOIN data_local AS dl ON dl.host_id=h.id WHERE poller_id > 1 AND dl.id IN (?,?,?)",
 		"params": [
 			101,
 			102,

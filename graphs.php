@@ -1314,7 +1314,7 @@ function form_actions() {
 					<p>" . __('Click \'Continue\' to duplicate the following Graph(s). You can optionally change the title format for the new Graph(s).') . "</p>
 					<div class='itemlist'><ul>$graph_list</ul></div>
 					<p>" . __('Title Format') . "<br>";
-			form_text_box('title_format', __('<graph_title> (1)'), '', '255', '30', 'text');
+			form_text_box('title_format', '<graph_title> (1)', '', '255', '30', 'text');
 			print "</p>
 				</td>
 			</tr>";
@@ -1325,7 +1325,7 @@ function form_actions() {
 					<p>" . __('Click \'Continue\' to convert the following Graph(s) into Graph Template(s).  You can optionally change the title format for the new Graph Template(s).') . "</p>
 					<div class='itemlist'><ul>$graph_list</ul></div>
 					<p>" . __('Title Format') . "<br>";
-			form_text_box('title_format', __('<graph_title> Template'), '', '255', '30', 'text');
+			form_text_box('title_format', '<graph_title> ' . __('Template'), '', '255', '30', 'text');
 			print "</p>
 				</td>
 			</tr>";
