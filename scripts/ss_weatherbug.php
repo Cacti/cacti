@@ -111,8 +111,9 @@ function ss_weatherbug_format(array $fields) : string {
 	foreach ($names as $name => $index) {
 		$value = trim($fields[$index] ?? '');
 
-		// Units may follow a reading, but embedded text must not become digits.
-		$value    = preg_replace('/\s*(?:F|C|mph|km\/h|inHg|in|mb|hPa|%)$/iD', '', $value);
+		// Any unit may follow a reading, but text with digits after it must
+		// not become part of the number.
+		$value    = preg_replace('/\s*[^\d\s.+-][^\d]*$/D', '', $value);
 		$output[] = $name . ':' . poller_script_numeric_value($value);
 	}
 

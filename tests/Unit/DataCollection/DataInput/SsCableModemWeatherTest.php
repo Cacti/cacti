@@ -70,3 +70,10 @@ test('weatherbug accepts compact and separated unit suffixes', function (string 
 	expect(ss_weatherbug_format($fields))
 		->toBe('current_temp:58.3 wind_speed:0 barometer:29.92 humidity:65 high_temp:-2.5 low_temp:U dew_point_temp:U wind_chill_temp:U');
 })->with(['', ' ']);
+
+test('weatherbug keeps a reading whatever unit follows it', function (string $reading, string $expected) {
+	expect(ss_weatherbug_format([3 => $reading]))->toStartWith('current_temp:' . $expected . ' ');
+})->with([
+	['58.3°F', '58.3'], ['58.3 &deg;F', '58.3'], ['11 kph', '11'], ['6 kts', '6'], ['29.92"', '29.92'], ['65 percent', '65'],
+	['-10 F', '-10'], ['1e3', '1e3'], ['N/A', 'U'], ['--', 'U'], ['12:30 PM', 'U'], ['0x1F', 'U'], ['6 5', 'U'], ['U', 'U'],
+]);
