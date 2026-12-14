@@ -53,3 +53,11 @@ test('a data template item added to a template in use gets a valid name and the 
 		expect(preg_match('/^[a-zA-Z0-9_]{1,19}$/', $name))->toBe(1);
 	}
 });
+
+test('a single output data source writes to its graphed item, not one added to the template later', function () {
+	expect(data_source_lifecycle_probe('single_output'))->toBe([
+		'graphed'   => 2473,
+		'ungraphed' => 2501,
+		'missing'   => false,
+	]);
+});

@@ -173,6 +173,18 @@ switch ($scenario) {
 		$result['items'] = $rows("SELECT local_data_id, data_source_name, rrd_maximum, rrd_minimum, rrd_heartbeat FROM data_template_rrd WHERE data_source_name != 'ds' ORDER BY data_source_name, local_data_id");
 
 		break;
+	case 'single_output':
+		cacti_fixture_source_function($root . '/lib/utility.php', 'get_single_output_data_source_item_id', '');
+
+		// The template gained an item 'ds' after 'snmp_oid' was graphed.
+		$pdo->exec("INSERT INTO data_template_rrd (id, local_data_id, data_template_id, data_source_name) VALUES (2473, 1439, 433, 'snmp_oid'), (2490, 1439, 433, 'ds'), (2500, 1440, 433, 'snmp_oid'), (2501, 1440, 433, 'ds')");
+		$pdo->exec('INSERT INTO graph_templates_item (local_graph_id, graph_template_id, task_item_id) VALUES (866, 5, 2473)');
+
+		$result['graphed']   = (int) get_single_output_data_source_item_id(1439);
+		$result['ungraphed'] = (int) get_single_output_data_source_item_id(1440);
+		$result['missing']   = get_single_output_data_source_item_id(1441);
+
+		break;
 	default:
 		fwrite(STDERR, "unknown scenario '$scenario'\n");
 
