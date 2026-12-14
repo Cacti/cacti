@@ -58,3 +58,12 @@ test('a range that ends before it begins is replaced by the default range', func
 
 	expect($result)->toBe(array('begin' => '2026-12-07 00:00', 'end' => '2026-12-13 23:59', 'timespan' => 22));
 });
+
+test('the first graph page of a session keeps the preset named in the link', function () {
+	$linked = timespan_preferences_probe(array('now' => '2026-12-13 23:20', 'request' => array('predefined_timespan' => '22')));
+	$plain  = timespan_preferences_probe(array('now' => '2026-12-13 23:20'));
+
+	expect($linked['timespan'])->toBe('22')
+		->and($linked['begin'])->toBe('2026-12-07 00:00')
+		->and($plain['timespan'])->toBe(7);
+});

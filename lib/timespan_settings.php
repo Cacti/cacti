@@ -58,7 +58,12 @@ function initialize_timespan(&$timespan) {
 	/* initialize the default timespan if not set */
 	if ((!isset($_SESSION['sess_current_timespan'])) || (isset_request_var('button_clear'))) {
 		$_SESSION['sess_current_timespan'] = read_user_setting('default_timespan') ?? 7;
-		set_request_var('predefined_timespan', read_user_setting('default_timespan') ?? 7);
+
+		/* a preset named in the request, as by a bookmarked link, is kept */
+		if (isset_request_var('button_clear') || !isset_request_var('predefined_timespan')) {
+			set_request_var('predefined_timespan', read_user_setting('default_timespan') ?? 7);
+		}
+
 		$_SESSION['custom'] = 0;
 	}
 
