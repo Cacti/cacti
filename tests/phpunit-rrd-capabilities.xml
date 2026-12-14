@@ -117,6 +117,7 @@
             <file>Unit/Core/Automation/AutomationTreeRuleTargetTest.php</file>
             <file>Unit/Ui/Html/ReportGraphAreaTest.php</file>
             <file>Unit/Ui/Graph/GraphTemplateDuplicateMappingTest.php</file>
+            <file>Unit/Ui/Graph/RealtimeImageFormatTest.php</file>
             <file>Unit/Core/GraphLifecycleTest.php</file>
             <file>Unit/Core/DataSourceLifecycleTest.php</file>
             <file>integration/GroupPermsDataDebugIntegrationTest.php</file>
