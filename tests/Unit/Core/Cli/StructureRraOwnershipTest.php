@@ -12,6 +12,8 @@
 namespace StructureRraOwnershipFixture;
 
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+// Start request coverage before the functions are compiled, so their lines are credited to cli/structure_rra_paths.php.
+require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 
 foreach (['sp_recursive_chown', 'sp_recursive_chgrp'] as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/cli/structure_rra_paths.php', $function, __NAMESPACE__);
