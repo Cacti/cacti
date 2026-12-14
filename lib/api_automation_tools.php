@@ -107,9 +107,9 @@ function getHostsByDescription($hostTemplateIds = false) {
 	}
 
 	if ($filter['placeholders'] !== '') {
-		$sql_where = 'WHERE h.host_template_id IN (' . $filter['placeholders'] . ')';
+		$sql_where = "WHERE h.host_template_id IN (" . $filter['placeholders'] . ") AND h.deleted = ''";
 	} else {
-		$sql_where = '';
+		$sql_where = "WHERE h.deleted = ''";
 	}
 
 	$tmpArray = db_fetch_assoc_prepared("SELECT h.id, h.description
@@ -240,7 +240,7 @@ function getInputFields($templateId) {
  */
 function getAddresses() {
 	$addresses = array();
-	$tmpArray  = db_fetch_assoc('SELECT id, hostname FROM host ORDER BY hostname, id');
+	$tmpArray  = db_fetch_assoc("SELECT id, hostname FROM host WHERE deleted = '' ORDER BY hostname, id");
 
 	if ($tmpArray !== false && cacti_sizeof($tmpArray)) {
 		foreach ($tmpArray as $tmp) {

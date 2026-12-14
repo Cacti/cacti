@@ -2,86 +2,80 @@
 /*
  +-------------------------------------------------------------------------+
  | Copyright (C) 2004-2026 The Cacti Group                                 |
- |                                                                         |
- | This program is free software; you can redistribute it and/or           |
- | modify it under the terms of the GNU General Public License             |
- | as published by the Free Software Foundation; either version 2          |
- | of the License, or (at your option) any later version.                  |
  +-------------------------------------------------------------------------+
  | Cacti: The Complete RRDtool-based Graphing Solution                     |
  +-------------------------------------------------------------------------+
 */
 
 /*
- * Issue #9375: getHostsByDescription() joined host_template, which dropped
- * every device with host_template_id = 0 (None), so cli/add_device.php did not
- * see them and created duplicates. Devices that share a description or an
- * address also resolved to whichever row came last.
+ * Issue #9375: the device lookups used by cli/add_device.php.
  *
- * The database layer is replaced by stubs that record the SQL and return
- * canned rows, so the helpers run in-process.
+ * getHostsByDescription() joined host_template, so devices without a template
+ * were never found, and duplicate descriptions or addresses resolved to the
+ * last device instead of the lowest id. Soft-deleted devices must not own a
+ * description or an address either: the update in cli/add_device.php only
+ * touches rows with deleted = ''.
+ *
+ * The lookups run in a separate process against an in-memory host table, so
+ * the database function stubs never collide with lib/database.php.
  */
 
-$GLOBALS['host_lookup_rows']    = array();
-$GLOBALS['host_lookup_queries'] = array();
+/**
+ * Runs the host lookup probe in a clean PHP process.
+ *
+ * @return array Decoded probe verdict.
+ */
+function automation_run_host_lookup_probe() {
+	$script  = dirname(__DIR__, 3) . '/fixtures/automation_host_lookup_probe.php';
+	$process = proc_open(array(PHP_BINARY, $script), array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes);
 
-if (!function_exists('cacti_sizeof')) {
-	function cacti_sizeof($value) {
-		return is_array($value) ? count($value) : 0;
+	if (!is_resource($process)) {
+		throw new RuntimeException('Unable to start automation host lookup probe');
 	}
-}
 
-if (!function_exists('db_fetch_assoc')) {
-	function db_fetch_assoc($sql) {
-		$GLOBALS['host_lookup_queries'][] = array($sql, array());
+	$stdout = stream_get_contents($pipes[1]);
+	$stderr = stream_get_contents($pipes[2]);
+	fclose($pipes[1]);
+	fclose($pipes[2]);
 
-		return $GLOBALS['host_lookup_rows'];
+	if (proc_close($process) !== 0) {
+		throw new RuntimeException('Automation host lookup probe failed: ' . trim($stderr));
 	}
-}
 
-if (!function_exists('db_fetch_assoc_prepared')) {
-	function db_fetch_assoc_prepared($sql, $params = array()) {
-		$GLOBALS['host_lookup_queries'][] = array($sql, $params);
+	$verdict = json_decode($stdout, true);
 
-		return $GLOBALS['host_lookup_rows'];
+	if (!is_array($verdict)) {
+		throw new RuntimeException('Automation host lookup probe returned invalid JSON');
 	}
+
+	return $verdict;
 }
-
-require_once dirname(__DIR__, 4) . '/lib/api_automation_tools.php';
-
-beforeEach(function () {
-	$GLOBALS['host_lookup_rows']    = array();
-	$GLOBALS['host_lookup_queries'] = array();
-});
 
 test('device description lookup does not drop devices without a template (#9375)', function () {
-	getHostsByDescription();
+	$verdict = automation_run_host_lookup_probe();
 
-	expect($GLOBALS['host_lookup_queries'][0][0])->not->toContain('host_template AS ht');
+	expect($verdict['queries'][0][0])->not->toContain('host_template AS ht')
+		->and($verdict['descriptions'])->toHaveKey('plain');
 });
 
 test('device description lookup filters on the device template id (#9375)', function () {
-	getHostsByDescription(array(2, 3));
+	$verdict = automation_run_host_lookup_probe();
 
-	expect($GLOBALS['host_lookup_queries'][0][0])->toContain('h.host_template_id IN (?, ?)')
-		->and($GLOBALS['host_lookup_queries'][0][1])->toBe(array(2, 3));
+	expect($verdict['queries'][1][0])->toContain('h.host_template_id IN (?)')
+		->and($verdict['queries'][1][1])->toBe(array(3))
+		->and($verdict['descriptions_template'])->toBe(array('core' => '6', 'edge' => '9'));
 });
 
-test('duplicate descriptions resolve to the lowest device id (#9375)', function () {
-	$GLOBALS['host_lookup_rows'] = array(
-		array('id' => '4', 'description' => 'edge'),
-		array('id' => '9', 'description' => 'edge'),
-		array('id' => '5', 'description' => 'core'),
-	);
+test('duplicate descriptions resolve to the lowest active device id (#9375)', function () {
+	$verdict = automation_run_host_lookup_probe();
 
-	expect(getHostsByDescription())->toBe(array('edge' => '4', 'core' => '5'));
+	// edge: 4 and 9 are both active, the lowest wins; core: 2 is soft-deleted, so 6 owns it
+	expect($verdict['descriptions'])->toBe(array('core' => '6', 'edge' => '4', 'plain' => '5'));
 });
 
-test('duplicate addresses resolve to the lowest device id (#9375)', function () {
-	$GLOBALS['host_lookup_rows'] = array(
-		array('id' => '3', 'hostname' => '192.0.2.7'),
-		array('id' => '8', 'hostname' => '192.0.2.7'),
-	);
+test('duplicate addresses resolve to the lowest active device id (#9375)', function () {
+	$verdict = automation_run_host_lookup_probe();
 
-	expect(getAddresses())->toBe(array('192.0.2.7' => '3'));
+	// 192.0.2.2: device 2 is soft-deleted, so 6 owns the address
+	expect($verdict['addresses'])->toBe(array('192.0.2.1' => '4', '192.0.2.2' => '6', '192.0.2.3' => '5'));
 });
