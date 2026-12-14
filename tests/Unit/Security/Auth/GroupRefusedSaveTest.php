@@ -71,6 +71,10 @@ namespace CactiGroupRefusedSaveFixture {
 	function reset_group_perms($id) {
 	}
 
+	function __($text) {
+		return $text;
+	}
+
 	function raise_message($id) {
 		$GLOBALS['refused_save']['messages'][] = $id;
 	}
@@ -93,6 +97,7 @@ namespace CactiGroupRefusedSaveFixture {
 	beforeAll(function () : void {
 		// Start request coverage before the source slice loads so its lines are credited to user_group_admin.php.
 		require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
+		require_once dirname(__DIR__, 4) . '/include/global_constants.php';
 		\cacti_fixture_source_function(dirname(__DIR__, 4) . '/user_group_admin.php', 'form_save', __NAMESPACE__);
 	});
 
@@ -117,7 +122,7 @@ namespace CactiGroupRefusedSaveFixture {
 	test('a group with the name of another group is not stored', function () : void {
 		$group = ['save_component_group' => '1', 'id' => '4', 'name' => 'Operators'];
 
-		expect(submit($group, ['id' => 9]))->toBe([[12], []])
+		expect(submit($group, ['id' => 9]))->toBe([['group_exists'], []])
 			->and(submit($group))->toBe([[1], ['user_auth_group']]);
 	});
 }

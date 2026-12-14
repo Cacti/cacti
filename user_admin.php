@@ -1801,6 +1801,29 @@ function settings_edit(string $header_label) : void {
 	<?php
 }
 
+/**
+ * Prepare the Authentication Realm of the user form.  A browser submits the first realm when none is
+ * selected, so a realm that is no longer offered is listed as well, and the realm chosen before a
+ * refused save is selected again.
+ *
+ * @param array<string, array<string, mixed>> $fields The form fields
+ * @param array<string, mixed>                $user   The stored user, or an empty array for a new one
+ *
+ * @return array<string, array<string, mixed>> The form fields
+ */
+function user_edit_realm_fields(array $fields, array $user) : array {
+	if (isset($user['realm'])) {
+		$fields['realm']['array'][$user['realm']] ??= __('Unavailable');
+	}
+
+	// form_dropdown() passes over a kept value of 0, which is Local
+	if (isset($_SESSION[SESS_FIELD_VALUES]['realm'])) {
+		$fields['realm']['value'] = (string) $_SESSION[SESS_FIELD_VALUES]['realm'];
+	}
+
+	return $fields;
+}
+
 function user_edit() : void {
 	global $fields_user_edit;
 
@@ -1869,10 +1892,12 @@ function user_edit() : void {
 
 			html_start_box(__esc('User Management %s', $header_label), '100%', false, 3, 'center', '');
 
+			$form_fields = user_edit_realm_fields($fields_user_edit, isset($user) && is_array($user) ? $user : []);
+
 			draw_edit_form(
 				[
 					'config' => ['no_form_tag' => true],
-					'fields' => inject_form_variables($fields_user_edit, ($user ?? []))
+					'fields' => inject_form_variables($form_fields, ($user ?? []))
 				]
 			);
 
