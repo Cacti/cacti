@@ -406,6 +406,14 @@ class spikekill {
 			$bakfile       = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.backup.' . $this->seed . '.rrd';
 		}
 
+		// The dump goes to the same folder first, and its failure would be blamed on the RRDtool path.
+		if ($this->backup && !$this->dryrun && (!is_dir($this->tempdir) || !is_writable($this->tempdir))) {
+			$this->set_error(__esc("FATAL: RRDfile Backup of '%s' to '%s' FAILED!", $this->rrdfile, $bakfile));
+			$this->set_error(__esc("FATAL: File '%s' is not writable by '%s'.", $this->tempdir, get_execution_user()));
+
+			return false;
+		}
+
 		if (!empty($this->out_start) && !$this->dryrun) {
 			$this->strout .= ($this->html ? "<p class='spikekillNote'>" : '') . __('NOTE: Removing Outliers in Range and Replacing with Last') . ($this->html ? "</p>\n" : "\n");
 		}
