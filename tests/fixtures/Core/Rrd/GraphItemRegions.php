@@ -113,4 +113,16 @@ $vdef                  = graph_region('/(\$vdef_string = str_replace\(\'CURRENT_
 	['vdef_string' => 'CURRENT_DATA_SOURCE,MAXIMUM', 'cf_ds_cache' => ['7:1' => 3], 'cf_ds_key' => ':1']);
 $verdict['vdef_none'] = $vdef['vdef_string'];
 
+// each least squares variable uses the DEF of its own item
+$lsl = '/prediction\/trending\n(\t+\$def_name = .*?)\n\n\t+if \(\(str_contains\(\$cdef_string, \'\|query_ifHighSpeed/s';
+
+foreach (['SLOPE', 'INT', 'CORREL', 'FUNCTION'] as $name) {
+	$state = graph_region($lsl, ['cdef_string' => 'CURRENT_DS_LSL' . $name, 'cf_ds_cache' => ['7:1' => 3], 'cf_ds_key' => '7:1', 'graph_vdefs' => [], 'graph_defs' => '', 'special_def' => 1]);
+
+	$verdict['lsl'][$name] = [$state['cdef_string'], $state['graph_defs']];
+}
+
+$state                = graph_region($lsl, ['cdef_string' => 'CURRENT_DS_LSLSLOPE,COUNT,*,CURRENT_DS_LSLINT,+', 'cf_ds_cache' => ['7:1' => 0], 'cf_ds_key' => '7:1', 'graph_vdefs' => [], 'graph_defs' => '', 'special_def' => 1]);
+$verdict['lsl_pair']  = $state['cdef_string'];
+
 print json_encode($verdict, JSON_THROW_ON_ERROR) . "\n";

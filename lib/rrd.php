@@ -3459,7 +3459,6 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 			 * data source of global cdef, but is unique when those two variables combine.
 			 */
 			$cdef_graph_defs = '';
-			$special_def     = 1;
 
 			$cdef_cache_key = "{$graph_item['cdef_id']}:{$graph_item['data_template_rrd_id']}:{$cf_id}";
 
@@ -3689,7 +3688,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 				$cdef_string = str_replace('CURRENT_GRAPH_MAXIMUM_VALUE', (empty($graph['upper_limit']) ? '0' : $graph['upper_limit']), $cdef_string);
 
 				// special data source types for prediction/trending
-				$def_name = generate_graph_def_name($special_def);
+				$def_name = generate_graph_def_name($cf_ds_cache[$cf_ds_key] ?? 0);
 
 				if (preg_match('/CURRENT_DS_LSLSLOPE/', $cdef_string)) {
 					$vdef_name = 'vdef' . $def_name . 'slope';
@@ -3699,9 +3698,9 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 					}
 
 					$cdef_string = str_replace('CURRENT_DS_LSLSLOPE', $vdef_name, $cdef_string);
+				}
 
-					$special_def++;
-				} elseif (preg_match('/CURRENT_DS_LSLINT/', $cdef_string)) {
+				if (preg_match('/CURRENT_DS_LSLINT/', $cdef_string)) {
 					$vdef_name = 'vdef' . $def_name . 'int';
 
 					if (!isset($graph_vdefs[$vdef_name])) {
@@ -3709,9 +3708,9 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 					}
 
 					$cdef_string = str_replace('CURRENT_DS_LSLINT', $vdef_name, $cdef_string);
+				}
 
-					$special_def++;
-				} elseif (preg_match('/CURRENT_DS_LSLCORREL/', $cdef_string)) {
+				if (preg_match('/CURRENT_DS_LSLCORREL/', $cdef_string)) {
 					$vdef_name = 'vdef' . $def_name . 'correl';
 
 					if (!isset($graph_vdefs[$vdef_name])) {
@@ -3719,9 +3718,9 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 					}
 
 					$cdef_string = str_replace('CURRENT_DS_LSLCORREL', $vdef_name, $cdef_string);
+				}
 
-					$special_def++;
-				} elseif (preg_match('/CURRENT_DS_LSLFUNCTION/', $cdef_string)) {
+				if (preg_match('/CURRENT_DS_LSLFUNCTION/', $cdef_string)) {
 					$vdefslope_name = 'vdef' . $def_name . 'slope';
 					$vdefint_name   = 'vdef' . $def_name . 'int';
 
@@ -3734,8 +3733,6 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 					}
 
 					$cdef_string = str_replace('CURRENT_DS_LSLFUNCTION', "$def_name,POP,COUNT,$vdefslope_name,*,$vdefint_name,+" , $cdef_string);
-
-					$special_def++;
 				}
 
 				// generate the custom prediction vdef string

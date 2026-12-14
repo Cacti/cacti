@@ -50,3 +50,16 @@ test('a percent sign in GPRINT text does not add a second conversion', function 
 test('a VDEF item without a data source uses the first DEF', function (): void {
 	expect(rrd_graph_item_regions()['vdef_none'])->toBe('a,MAXIMUM');
 });
+
+test('least squares variables use the DEF of their own item', function (): void {
+	expect(rrd_graph_item_regions()['lsl'])->toBe([
+		'SLOPE'    => ['vdefdslope', "VDEF:vdefdslope=d,LSLSLOPE \\\n"],
+		'INT'      => ['vdefdint', "VDEF:vdefdint=d,LSLINT \\\n"],
+		'CORREL'   => ['vdefdcorrel', "VDEF:vdefdcorrel=d,LSLCORREL \\\n"],
+		'FUNCTION' => ['d,POP,COUNT,vdefdslope,*,vdefdint,+', "VDEF:vdefdslope=d,LSLSLOPE \\\nVDEF:vdefdint=d,LSLINT \\\n"]
+	]);
+});
+
+test('a CDEF can combine least squares variables', function (): void {
+	expect(rrd_graph_item_regions()['lsl_pair'])->toBe('vdefaslope,COUNT,*,vdefaint,+');
+});
