@@ -396,10 +396,7 @@ function rrdclean_apply_local_action(string $source, string $root, string $archi
 	}
 
 	// The configured archive is created and resolved once as well.
-	if (!rrdclean_create_path($archive)) {
-		return false;
-	}
-	$resolved = realpath($archive);
+	$resolved = rrdclean_create_path($archive) ? realpath($archive) : false;
 
 	if ($resolved === false) {
 		return false;

@@ -39,6 +39,7 @@ function rrd_init() : string {
 }
 
 function rrd_close(mixed $pipe) : void {
+	$GLOBALS['closed']++;
 }
 
 function rrdtool_execute(string $command, mixed ...$arguments) : bool {
@@ -50,7 +51,8 @@ function rrdtool_execute(string $command, mixed ...$arguments) : bool {
 }
 
 function db_fetch_assoc_prepared(string $sql, array $params) : array {
-	return str_contains($sql, 'data_template_data') ? [['path' => ''], ['path' => '<path_rra>/late.rrd']] : [];
+	// An empty result is what the real function returns for a query that failed
+	return str_contains($sql, 'data_template_data') && !$GLOBALS['query_fails'] ? [['path' => ''], ['path' => '<path_rra>/late.rrd']] : [];
 }
 
 function api_data_source_remove(mixed $id) : void {
@@ -62,9 +64,11 @@ function api_data_source_remove(mixed $id) : void {
 foreach (['rrdclean_proxy_name_is_allowed', 'remove_files'] as $function) {
 	\cacti_fixture_source_function($root . '/poller_maintenance.php', $function, __NAMESPACE__);
 }
-$GLOBALS['archived'] = $GLOBALS['purged'] = 0;
-$GLOBALS['commands'] = [];
-$queue               = static function (array $names) : array {
+$GLOBALS['archived']    = $GLOBALS['purged'] = 0;
+$GLOBALS['commands']    = [];
+$GLOBALS['closed']      = 0;
+$GLOBALS['query_fails'] = false;
+$queue                  = static function (array $names) : array {
 	$rows = [];
 
 	foreach ($names as $index => [$name, $action]) {
@@ -86,4 +90,9 @@ $result = [
 	'skipped'  => count($GLOBALS['logs']),
 	'logs'     => $GLOBALS['logs'],
 ];
+$GLOBALS['query_fails'] = true;
+$GLOBALS['closed']      = 0;
+$GLOBALS['dequeued']    = [];
+$finished               = remove_files($proxy);
+$result['unreadable']   = [$finished, $GLOBALS['dequeued'], $GLOBALS['closed']];
 print json_encode($result, JSON_THROW_ON_ERROR) . "\n";

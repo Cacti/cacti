@@ -38,6 +38,14 @@ test('a scan does not list the file of a Data Source, whatever spelling its path
 	expect(rrdcleaner_probe('RrdCleanerInventory')['spelled']['listed'])->toBe(['free.rrd', 'h/free.rrd']);
 });
 
+test('the page queues a checked file only when no Data Source uses it', function () {
+	expect(rrdcleaner_probe('RrdCleanerPage'))->toBe(['queue' => [['unused.rrd', 0, '1']], 'left' => [8], 'complete' => true]);
+});
+
+test('a scan stores more files than one statement holds', function () {
+	expect(rrdcleaner_probe('RrdCleanerInventory')['batches'])->toBe(401);
+});
+
 test('a scan that is interrupted gives its lock back', function () {
 	expect(rrdcleaner_probe('RrdCleanerInventory')['interrupted'])->toBe('released rrdclean:' . substr(hash('sha256', 'cacti'), 0, 40));
 });
@@ -163,12 +171,27 @@ test('archiving copes with another run or a link at each step', function (string
 	'source taken after the copy'       => ['copied', ['moved' => false, 'source' => false, 'archive' => ['item.rrd' => 'sample']]],
 	'source that cannot be removed'     => ['stuck', ['moved' => false, 'source' => true, 'archive' => []]],
 	'name taken just before it is used' => ['name', ['moved' => true, 'source' => false, 'archive' => ['item.1.rrd' => 'sample', 'item.rrd' => 'other']]],
+	'source that does not exist'        => ['gone', ['moved' => false, 'source' => false, 'archive' => []]],
+	'copy that fails'                   => ['full', ['moved' => false, 'source' => true, 'archive' => []]],
+	'copy that cannot be written out'   => ['unsynced', ['moved' => false, 'source' => true, 'archive' => []]],
+	'copy that cannot get its name'     => ['refused', ['moved' => false, 'source' => true, 'archive' => []]],
 	'directory replaced by a link'      => ['folder', ['moved' => false, 'source' => true, 'archive' => ['other' => [], 'sub' => 'link']]],
 	'link without a target as the name' => ['link', ['moved' => true, 'source' => false, 'archive' => ['item.1.rrd' => 'sample', 'item.rrd' => 'link']]],
 ]);
 
 test('maintenance removes a copy of a stopped run after a day, also when the queue is empty', function () {
 	expect(rrdcleaner_probe('RrdCleanerArchiveRace')['copy'])->toBe(['recent' => true, 'proxy' => true, 'old' => false]);
+});
+
+test('maintenance ends when the Data Sources cannot be read', function () {
+	expect(rrdcleaner_probe('RrdCleanerArchiveRace')['batches'])->toBe(1);
+});
+
+test('maintenance keeps the file when the archive cannot be created', function () {
+	$result = rrdcleaner_probe('RrdCleanerLocalQueue');
+
+	expect($result['no-archive']['kept'])->toBeTrue()->and($result['no-archive']['archived'])->toBe($result['counts'][1] + 2)
+		->and($result['no-archive']['logs'])->toBe(2);
 });
 
 test('maintenance moves a file to an archive on another file system', function () {

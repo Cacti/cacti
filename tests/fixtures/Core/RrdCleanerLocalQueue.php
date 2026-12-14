@@ -82,7 +82,8 @@ foreach (['cacti_path_is_within', 'data_source_path_within_rra', 'cacti_sizeof',
 cacti_fixture_source_function($root . '/lib/functions.php', 'data_source_path_rra_names', '');
 
 if (is_file($root . '/lib/rrdcleaner.php')) {
-	require $root . '/lib/rrdcleaner.php';
+	define('CACTI_PATH_LIBRARY', $root . '/lib');
+	cacti_fixture_source_block($root . '/poller_maintenance.php', 'Worker', '~^(require_once\(CACTI_PATH_LIBRARY \. ./rrdcleaner\.php.\);)~m');
 } else {
 	cacti_fixture_source_function($root . '/poller_maintenance.php', 'rrdclean_create_path', '');
 }
@@ -177,6 +178,12 @@ try {
 	}
 	rmdir($other);
 	$GLOBALS['archive'] = '';
+
+	// The archive cannot be created below a file
+	$GLOBALS['archive'] = $rra . '/kept.rrd/archive';
+	run_queue([['kept.rrd', '3', 0]]);
+	$result['no-archive'] = ['kept' => is_file($rra . '/kept.rrd'), 'archived' => $GLOBALS['archived'], 'logs' => count($GLOBALS['reasons'])];
+	$GLOBALS['archive']   = '';
 
 	$GLOBALS['query_fails'] = true;
 	run_queue([['kept.rrd', '1', 0], ['used.rrd', '1', 0]]);
