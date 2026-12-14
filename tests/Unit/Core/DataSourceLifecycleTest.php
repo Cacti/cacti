@@ -59,5 +59,17 @@ test('a single output data source writes to its graphed item, not one added to t
 		'graphed'   => 2473,
 		'ungraphed' => 2500,
 		'missing'   => false,
+		'mapped'    => 2510,
+	]);
+});
+
+test('a data source moved to another collector is removed from its old remote collector', function () {
+	expect(data_source_lifecycle_probe('change_host'))->toBe([
+		'host_ids'       => [4, 4, 4],
+		'remote_items'   => [33],
+		'remote_sources' => [33],
+		'crc'            => ['poller_replicate_data_source_cache_crc_2', 'poller_replicate_data_source_cache_crc_3'],
+		'messages'       => ['poller_down_3'],
+		'push_out_host'  => [[4, 30], [4, 31], [4, 32]],
 	]);
 });

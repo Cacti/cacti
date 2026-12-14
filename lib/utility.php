@@ -190,8 +190,9 @@ function update_poller_cache_from_query($host_id, $data_query_id, $local_data_id
 }
 
 /**
- * Returns the data source item that receives the value of a single output data input. An item
- * added later to the data template is not graphed, so a graphed item wins, then the oldest item.
+ * Returns the data source item that receives the value of a single output data input. The item
+ * the poller already writes to keeps the mapping, as it is the one in the RRDfile; otherwise a
+ * graphed item wins, then the oldest item.
  * Used as part of Cacti's lib functionality.
  *
  * @param int $local_data_id The id of the data source.
@@ -203,6 +204,11 @@ function get_single_output_data_source_item_id($local_data_id) {
 		FROM data_template_rrd AS dtr
 		WHERE dtr.local_data_id = ?
 		ORDER BY EXISTS (
+			SELECT 1
+			FROM poller_item AS pi
+			WHERE pi.local_data_id = dtr.local_data_id
+			AND pi.rrd_name = dtr.data_source_name
+		) DESC, EXISTS (
 			SELECT 1
 			FROM graph_templates_item AS gti
 			WHERE gti.task_item_id = dtr.id

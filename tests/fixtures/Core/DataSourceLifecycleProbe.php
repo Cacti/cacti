@@ -6,7 +6,7 @@
  * data template, add a data template item, single output item mapping)
  * against a disposable MariaDB database and prints what changed as JSON.
  *
- *   php DataSourceLifecycleProbe.php <delete_graph_items|change_template|rrd_add|single_output>
+ *   php DataSourceLifecycleProbe.php <delete_graph_items|change_template|rrd_add|single_output|change_host>
  *
  * See tests/Helpers/LifecycleDatabase.php for the database settings. Without a
  * database server the probe reports that it was skipped.
@@ -85,7 +85,21 @@ function snmpagent_data_source_action_bottom($data) {
 function poller_push_to_remote_db_connect($id, $is_poller = false) {
 	$GLOBALS['calls']['remote'][] = [$id, $is_poller];
 
-	return false;
+	return $is_poller ? ($GLOBALS['remotes'][$id] ?? false) : false;
+}
+function remote_poller_up($poller_id) {
+	return isset($GLOBALS['remotes'][$poller_id]);
+}
+function raise_message($id, $text = '', $level = 0) {
+	$GLOBALS['calls']['messages'][] = $id;
+}
+function __($text, ...$args) {
+	return vsprintf($text, $args);
+}
+function push_out_host($host_id, $local_data_id = 0, $data_template_id = 0) {
+	$GLOBALS['calls']['push_out_host'][] = [(int) $host_id, (int) $local_data_id];
+}
+function update_data_source_title_cache($local_data_id) {
 }
 function api_data_source_remove_multi($local_data_ids) {
 	$GLOBALS['calls']['remove'][] = array_map('intval', $local_data_ids);
@@ -101,7 +115,7 @@ foreach (['cacti_sizeof', 'cacti_count', 'cacti_object_hash', 'clean_up_lines', 
 
 $pdo = lifecycle_db_open($root, [
 	'host', 'data_local', 'data_template_data', 'data_template_rrd', 'data_input_data',
-	'data_input_fields', 'data_source_profiles', 'graph_templates_item',
+	'data_input_fields', 'data_source_profiles', 'graph_templates_item', 'poller_item', 'settings',
 ]);
 
 $rows = function ($sql) use ($pdo) {
@@ -184,7 +198,46 @@ switch ($scenario) {
 
 		$result['graphed']   = (int) get_single_output_data_source_item_id(1439);
 		$result['ungraphed'] = (int) get_single_output_data_source_item_id(1440);
-		$result['missing']   = get_single_output_data_source_item_id(1441);
+		$result['missing']   = get_single_output_data_source_item_id(1449);
+
+		// The poller writes 'snmp_oid' to an ungraphed data source, then only the new 'ds_1' is graphed.
+		$pdo->exec("INSERT INTO data_template_rrd (id, local_data_id, data_template_id, data_source_name) VALUES (2510, 1441, 433, 'snmp_oid'), (2511, 1441, 433, 'ds_1')");
+		$pdo->exec('INSERT INTO graph_templates_item (local_graph_id, graph_template_id, task_item_id) VALUES (867, 5, 2511)');
+		$pdo->exec("INSERT INTO poller_item (local_data_id, rrd_name, rrd_path, arg1) VALUES (1441, 'snmp_oid', '/rra/probe_1441.rrd', '.1.3.6.1.2.1.1.3.0')");
+
+		$result['mapped'] = (int) get_single_output_data_source_item_id(1441);
+
+		break;
+	case 'change_host':
+		cacti_fixture_source_function($root . '/lib/api_data_source.php', 'api_data_source_change_host', '');
+		cacti_fixture_source_function($root . '/lib/api_data_source.php', 'api_data_source_purge_from_remote', '');
+		cacti_fixture_source_function($root . '/lib/api_data_source.php', 'api_data_source_cache_crc_update', '');
+
+		// Collector 2 is up and still holds the moved data source; collector 3 is down.
+		$remote = 'cacti_lifecycle_remote_' . bin2hex(random_bytes(6));
+		$pdo->exec("CREATE DATABASE `$remote`"); // NOSONAR: the name is generated above from random_bytes(), not input
+		register_shutdown_function(static function () use ($pdo, $remote) : void {
+			$pdo->exec("DROP DATABASE IF EXISTS `$remote`"); // NOSONAR: the name is generated above from random_bytes(), not input
+		});
+		$pdo->exec("CREATE TABLE `$remote`.poller_item LIKE poller_item");
+		$pdo->exec("CREATE TABLE `$remote`.data_local LIKE data_local");
+		$pdo->exec("INSERT INTO `$remote`.data_local (id, data_template_id, host_id) VALUES (30, 1, 2), (33, 1, 2)");
+		$pdo->exec("INSERT INTO `$remote`.poller_item (local_data_id, rrd_name, host_id, poller_id) VALUES (30, 'a', 2, 2), (33, 'd', 2, 2)");
+
+		$remote_pdo = new PDO($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) . ':host=' . lifecycle_db_env('HOST') . ';port=' . (lifecycle_db_env('PORT') ?: '3306') . ';dbname=' . $remote . ';charset=utf8mb4', lifecycle_db_env('USER') ?: 'root', lifecycle_db_env('PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+		$GLOBALS['remotes'] = [2 => $remote_pdo, 4 => false];
+
+		$pdo->exec("INSERT INTO host (id, poller_id, description, hostname) VALUES (1, 1, 'main', '192.0.2.1'), (2, 2, 'old', '192.0.2.2'), (3, 3, 'down', '192.0.2.3'), (4, 4, 'new', '192.0.2.4')");
+		$pdo->exec('INSERT INTO data_local (id, data_template_id, host_id) VALUES (30, 1, 2), (31, 1, 3), (32, 1, 1), (33, 1, 2)');
+
+		api_data_source_change_host([30, 31, 32], 4);
+
+		$result['host_ids']        = array_map('intval', array_column($rows('SELECT host_id FROM data_local WHERE id IN (30, 31, 32) ORDER BY id'), 'host_id'));
+		$result['remote_items']    = array_map('intval', array_column($remote_pdo->query('SELECT local_data_id FROM poller_item ORDER BY local_data_id')->fetchAll(PDO::FETCH_ASSOC), 'local_data_id'));
+		$result['remote_sources']  = array_map('intval', array_column($remote_pdo->query('SELECT id FROM data_local ORDER BY id')->fetchAll(PDO::FETCH_ASSOC), 'id'));
+		$result['crc']             = array_column($rows("SELECT name FROM settings WHERE name LIKE 'poller_replicate_data_source_cache_crc_%' ORDER BY name"), 'name');
+		$result['messages']        = $GLOBALS['calls']['messages'] ?? [];
+		$result['push_out_host']   = $GLOBALS['calls']['push_out_host'];
 
 		break;
 	default:
