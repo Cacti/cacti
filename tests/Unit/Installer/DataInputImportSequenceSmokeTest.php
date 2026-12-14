@@ -17,6 +17,6 @@
 $importSource = file_get_contents(__DIR__ . '/../../../lib/import.php');
 
 test('data input import regenerates field sequences from decoded input string', function () use ($importSource) {
-	expect($importSource)->toContain("generate_data_input_field_sequences(\$save['input_string'], \$data_input_id);");
+	expect($importSource)->toContain("generate_data_input_field_sequences(\$input_string, \$data_input_id);");
 	expect($importSource)->not->toContain("generate_data_input_field_sequences(\$xml_array['input_string'], \$data_input_id);");
 });
