@@ -2397,18 +2397,27 @@ $settings['authentication'] = [
 	],
 	'secpass_expireaccount' => [
 		'friendly_name' => __('Expire Inactive Accounts'),
-		'description'   => __('This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy.'),
-		'method'        => 'drop_array',
+		'description'   => __('The number of days a local account may go without signing in before it is disabled, or 0 to never disable inactive accounts.  The Primary Admin, the Guest User, every user template account and the last enabled account with User Management rights are excluded from this policy.  An account that has never signed in starts its period at the next maintenance run.'),
+		'method'        => 'textbox',
 		'default'       => '0',
-		'array'         => [
-			'0'   => __('Disabled'),
-			'30'  => __('%d Days', 30),
-			'60'  => __('%d Days', 60),
-			'90'  => __('%d Days', 90),
-			'120' => __('%d Days', 120),
-			'365' => __('%d Year', 1),
-			'730' => __('%d Years', 2)
-		]
+		'max_length'    => '4',
+		'size'          => '5',
+		'constraints'   => [
+			fn (): Assert\Regex => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a non-negative integer.')),
+			fn (): Assert\Range => new Assert\Range(min: 0, max: 3650, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
+		],
+	],
+	'secpass_expirewarn' => [
+		'friendly_name' => __('Warn Before Expiring Inactive Accounts'),
+		'description'   => __('When a user signs in to an account that was within this number of days of being disabled for inactivity, warn them that unused accounts are disabled.  Use 0 to never warn.'),
+		'method'        => 'textbox',
+		'default'       => '0',
+		'max_length'    => '4',
+		'size'          => '5',
+		'constraints'   => [
+			fn (): Assert\Regex => new Assert\Regex(pattern: '/^\d+$/', message: __('must be a non-negative integer.')),
+			fn (): Assert\Range => new Assert\Range(min: 0, max: 3650, notInRangeMessage: __('must be between {{ min }} and {{ max }}.')),
+		],
 	],
 	'secpass_expirepass' => [
 		'friendly_name' => __('Expire Password'),
