@@ -33,7 +33,7 @@ ini_set('memory_limit', '-1');
 ini_set('max_execution_time', '900');
 
 global $logfile_verbosity, $poller_sync_intervals;
-global $database_default, $database_username, $database_port;
+global $database_default, $database_username, $database_password, $database_port;
 global $database_retries, $database_ssl, $database_ssl_key, $database_ssl_cert;
 global $database_ssl_ca, $database_ssl_capath, $database_ssl_verify_server_cert;
 

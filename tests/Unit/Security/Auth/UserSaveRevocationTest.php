@@ -200,6 +200,7 @@ test('a refused save neither stores the account nor removes a session', function
 	'only confirm is filled' => [['password' => '', 'password_confirm' => 'New-pw-1']],
 	'password policy'        => [['password' => 'weak', 'password_confirm' => 'weak']],
 	'duplicate username'     => [['duplicate' => true]],
+	'change not permitted'   => [['password_change' => '']],
 ]);
 
 test('a stored forced change or disabled account removes the sessions and tokens', function ($request) {
