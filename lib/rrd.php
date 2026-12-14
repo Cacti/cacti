@@ -3696,7 +3696,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 						$txt_graph_items .= $graph_item_types[$graph_item['graph_type_id']] . ':' . $data_source_name . $graph_item_color_code . ':' . cacti_escapeshellarg($text_format . $hardreturn[$graph_item_id]) . ' ';
 					}
 
-					if ($graph_item['shift'] == CHECKED && abs($graph_item['value']) > 0) {
+					if ($graph_item['shift'] == CHECKED && (float) $graph_item['value'] != 0) {
 						// create a SHIFT statement (numeric-only to keep it off the rrdtool command line as an option/injection)
 						$txt_graph_items .= RRD_NL . 'SHIFT:' . $data_source_name . ':' . floatval($graph_item['value']);
 					}

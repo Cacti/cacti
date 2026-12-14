@@ -34,3 +34,9 @@ test('a percent sign in GPRINT text does not add a second conversion', function 
 		"GPRINT:a:MIN:'50%% of %8.2lf' "
 	));
 });
+
+test('a shifted item without a numeric shift is drawn unshifted', function () {
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/GraphItemBlocks.php');
+
+	expect($result['shift'])->toBe(array(false, false, true, true));
+});

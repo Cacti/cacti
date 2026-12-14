@@ -79,4 +79,11 @@ foreach (array('AVERAGE', 'LAST', 'MAX', 'MIN') as $cf) {
 	$verdict['gprint'][] = $block['txt_graph_items'];
 }
 
+foreach (array('', '0', '300', '-300') as $value) {
+	$shifted = array('shift' => CHECKED, 'value' => $value) + $item;
+	$block   = cacti_fixture_source_block($source, __NAMESPACE__, '/case GRAPH_ITEM_TYPE_AREA:\n(\t+\$text_format.*?)\n\n\t+break;/s', $locals + array('graph_item' => $shifted));
+
+	$verdict['shift'][] = strpos($block['txt_graph_items'], 'SHIFT:a:' . $value) !== false;
+}
+
 print json_encode($verdict) . "\n";
