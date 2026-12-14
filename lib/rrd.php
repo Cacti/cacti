@@ -4686,6 +4686,50 @@ function rrdtool_tune_ds_add_spec($ds_name, $type, $heartbeat, $min, $max) {
 }
 
 /**
+ * Records a data source maximum that differs between the Cacti definition and the RRDfile into
+ * the supplied diff array. The Cacti maximum is normalized the way rrdtool_function_create()
+ * writes it, and an unresolved data query value is never compared. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @param array &$diff The diff array to populate, passed by reference.
+ * @param string $filename The RRDfile path.
+ * @param string $name The data source name.
+ * @param array $cacti_ds The data source Cacti expects ('type', 'min' and 'max').
+ * @param array $file_ds The data source in the RRDfile ('max').
+ *
+ * @return void No value is returned.
+ */
+function rrdtool_cacti_compare_max(&$diff, $filename, $name, $cacti_ds, $file_ds) {
+	if (!isset($cacti_ds['max']) || !isset($file_ds['max'])) {
+		return;
+	}
+
+	$max = trim((string) $cacti_ds['max']);
+	$min = isset($cacti_ds['min']) ? $cacti_ds['min'] : 0;
+
+	if ($max != 'U') {
+		if (strpos($max, '|') !== false || ($max !== '' && !is_numeric($max))) {
+			return;
+		} elseif ((float) $max <= (float) $min) {
+			$max = (in_array($cacti_ds['type'], array('GAUGE', 'ABSOLUTE'), true) ? 'U' : (float) $min + 1);
+		}
+	}
+
+	$file_max = ($file_ds['max'] == 'NaN' || $file_ds['max'] == 'U') ? 'U' : $file_ds['max'];
+
+	if ($max === 'U' || $file_max === 'U') {
+		$differs = ($max !== $file_max);
+	} else {
+		$differs = abs((float) $max - (float) $file_max) > 1e-9 * max(1, abs((float) $max));
+	}
+
+	if ($differs) {
+		$diff['ds'][$name]['max'] = __("RRD maximum for Data Source '%s' should be '%s'", $name, $max);
+		$diff['tune'][] = $filename . ' ' . '--maximum ' . $name . ':' . $max;
+	}
+}
+
+/**
  * Records data source count, add and remove recommendations between the Cacti definition and the
  * RRDfile into the supplied diff array.  Data sources the Graph requires but the RRDfile lacks are
  * added with 'DS:'; data sources the RRDfile carries but the Graph no longer requires are removed
@@ -4835,6 +4879,8 @@ function rrdtool_cacti_compare($data_source_id, &$info) {
 					$diff['ds'][$data_source_name]['min'] = __("RRD minimum for Data Source '%s' should be '%s'", $data_source_name, $data_source['min']);
 					$diff['tune'][] = $info['filename'] . ' ' . '--minimum ' . $data_source_name . ':' . $data_source['min'];
 				}
+
+				rrdtool_cacti_compare_max($diff, $info['filename'], $data_source_name, $data_source, $info['ds'][$data_source_name]);
 			}
 		}
 

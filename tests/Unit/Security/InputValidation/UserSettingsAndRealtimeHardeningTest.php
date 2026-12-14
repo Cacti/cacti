@@ -408,7 +408,7 @@ test('auth_profile, graph_realtime, graph_view, and html_tree enforce hardening 
 
 	expect($authProfile)->toContain("case 'update_data':\n\t\tcsrf_require_post();");
 	expect($authProfile)->toContain('cacti_user_is_guest_account($user, get_guest_account())');
-	expect($authProfile)->toContain('cacti_validate_user_setting_value($name, $value, $settings[$name])');
+	expect($authProfile)->toContain('cacti_validate_user_setting_value($name, $value, $field)');
 
 	expect($graphRealtime)->toContain("'/^(true|false)$/'");
 	expect($graphRealtime)->toContain('!is_graph_allowed($local_graph_id)');
