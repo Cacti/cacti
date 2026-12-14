@@ -399,21 +399,26 @@ function secpass_expire_inactive_accounts($days, $now, $user_id = 0) {
 	$admins = secpass_user_admin_ids();
 
 	/* a locked account cannot manage users until its lock clears, so it does not count as the
-	   one left; when no unlocked one is left, keep the newest of those being disabled, locked
-	   or not, as a lock clears and a disable does not */
+	   one left; when no unlocked one is left, one of those being disabled is kept, a locked
+	   one only if none is unlocked, as a lock clears and a disable does not */
 	$unlocked = array_keys(array_filter($admins, function ($locked) {
 		return !$locked;
 	}));
 
 	if (cacti_sizeof($admins) && !cacti_sizeof(array_diff($unlocked, array_keys($expire)))) {
-		foreach ($expire as $id => $candidate) {
-			if (isset($admins[$id])) {
-				unset($expire[$id]);
+		/* the newest unlocked administrator, or the newest one if all of them are locked */
+		$keep = null;
 
-				cacti_log(sprintf('NOTE: User %s was not disabled for inactivity because it is the last enabled account with User Management rights', $candidate['username']), false, 'AUTH', POLLER_VERBOSITY_MEDIUM);
-
-				break;
+		foreach (array_keys($expire) as $id) {
+			if (isset($admins[$id]) && ($keep === null || ($admins[$keep] && !$admins[$id]))) {
+				$keep = $id;
 			}
+		}
+
+		if ($keep !== null) {
+			cacti_log(sprintf('NOTE: User %s was not disabled for inactivity because it is the last enabled account with User Management rights', $expire[$keep]['username']), false, 'AUTH', POLLER_VERBOSITY_MEDIUM);
+
+			unset($expire[$keep]);
 		}
 	}
 

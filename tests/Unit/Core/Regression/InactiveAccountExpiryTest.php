@@ -267,10 +267,18 @@ test('a locked administrator is kept when no unlocked one would stay enabled', f
 	expect(secpass_expire_inactive_accounts(90, $this->now))->toBe(array(8))
 		->and(enabled(array(7, 8)))->toBe(array(7 => 'on', 8 => ''));
 
+	/* an older unlocked administrator is kept rather than a newer locked one */
+	db()->exec("UPDATE user_auth SET enabled = 'on', lastlogin = {$this->idle} - 86400 WHERE id = 8");
+	grant_user_admin(8);
+
+	expect(secpass_expire_inactive_accounts(90, $this->now))->toBe(array(7))
+		->and(enabled(array(7, 8)))->toBe(array(7 => '', 8 => 'on'));
+
 	/* with an unlocked administrator left, the locked idle one is disabled */
+	db()->exec("UPDATE user_auth SET enabled = 'on' WHERE id = 7");
 	db()->exec("UPDATE user_auth SET enabled = 'on' WHERE id = 9");
 
-	expect(secpass_expire_inactive_accounts(90, $this->now))->toBe(array(7));
+	expect(secpass_expire_inactive_accounts(90, $this->now))->toBe(array(7, 8));
 });
 
 test('an account that signs in while the policy runs stays enabled', function () {
