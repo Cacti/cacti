@@ -25,6 +25,8 @@
 
 error_reporting(0);
 
+include_once(__DIR__ . '/../lib/poller_script.php');
+
 if (!isset($called_by_script_server)) {
 	include_once(__DIR__ . '/../include/cli_check.php');
 
@@ -35,7 +37,7 @@ if (!isset($called_by_script_server)) {
 
 function ss_cpoller(string $cmd = 'index', string $arg1 = '', string $arg2 = '') : mixed {
 	if ($cmd === 'index') {
-		$collectors = db_fetch_assoc('SELECT id FROM poller ORDER BY id');
+		$collectors = db_fetch_assoc_prepared('SELECT id FROM poller ORDER BY id');
 
 		if (cacti_sizeof($collectors)) {
 			foreach ($collectors as $collector) {
@@ -46,7 +48,7 @@ function ss_cpoller(string $cmd = 'index', string $arg1 = '', string $arg2 = '')
 		$arg = $arg1;
 
 		if ($arg1 === 'pollerId') {
-			$arr = db_fetch_assoc('SELECT id FROM poller ORDER BY id');
+			$arr = db_fetch_assoc_prepared('SELECT id FROM poller ORDER BY id');
 
 			if (cacti_sizeof($arr)) {
 				foreach ($arr as $item) {
@@ -54,7 +56,7 @@ function ss_cpoller(string $cmd = 'index', string $arg1 = '', string $arg2 = '')
 				}
 			}
 		} elseif ($arg1 === 'pollerName') {
-			$arr = db_fetch_assoc('SELECT id, name FROM poller ORDER BY id');
+			$arr = db_fetch_assoc_prepared('SELECT id, name FROM poller ORDER BY id');
 
 			if (cacti_sizeof($arr)) {
 				foreach ($arr as $item) {
@@ -69,25 +71,15 @@ function ss_cpoller(string $cmd = 'index', string $arg1 = '', string $arg2 = '')
 
 		switch($arg) {
 			case 'recacheTime':
-				$value = 'U';
-				$stats = explode(' ', db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?', ['stats_recache_' . $index]));
-
-				foreach ($stats as $_stat) {
-					if (preg_match('/^RecacheTime:/', $_stat)) {
-						$parts = explode(':', $_stat);
-						$value = $parts[1];
-					}
-				}
-
-				break;
 			case 'recacheDevices':
-				$value = 'U';
-				$stats = explode(' ', db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?', ['stats_recache_' . $index]));
+				$key   = $arg === 'recacheTime' ? 'RecacheTime' : 'DevicesRecached';
+				$stats = explode(' ', (string) db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?', ['stats_recache_' . $index]));
 
 				foreach ($stats as $_stat) {
-					if (preg_match('/^DevicesRecached:/', $_stat)) {
-						$parts = explode(':', $_stat);
-						$value = $parts[1];
+					$parts = explode(':', $_stat, 2);
+
+					if ($parts[0] === $key) {
+						$value = $parts[1] ?? 'U';
 					}
 				}
 
@@ -167,7 +159,7 @@ function ss_cpoller(string $cmd = 'index', string $arg1 = '', string $arg2 = '')
 				break;
 		}
 
-		return ($value == '' ? 'U' : $value);
+		return poller_script_numeric_value($value);
 	}
 
 	return 'U';

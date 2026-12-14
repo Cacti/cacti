@@ -1,0 +1,7 @@
+# zizmor configuration for workflow-lint.yml.
+rules:
+  # GitHub's `$/...` self-repository syntax is new (July 2026); the
+  # workflows keep the established `./...` form for local actions and
+  # reusable workflows until the repository adopts it in one change.
+  self-repository:
+    disable: true

@@ -58,23 +58,45 @@ function cacti_db_session_close() : bool {
 	return true;
 }
 
+/**
+ * cacti_db_session_owner - the user id of the row this request read for a session id
+ *
+ * @param string         $id    The session id
+ * @param false|int|null $owner The user id of the row a read found, false when
+ *                              it found none, or null to ask
+ *
+ * @return false|int The user id of the row last read or written, false without one
+ */
+function cacti_db_session_owner(string $id, false|int|null $owner = null) : false|int {
+	static $owners = [];
+
+	if ($owner !== null) {
+		$owners[$id] = $owner;
+	}
+
+	return $owners[$id] ?? false;
+}
+
 function cacti_db_session_read(string $id) : string {
 	db_execute_prepared('UPDATE IGNORE sessions
 		SET access = ?
 		WHERE id = ?',
 		[time(), $id]);
 
-	$session = db_fetch_cell_prepared('SELECT data
+	$row = db_fetch_row_prepared('SELECT data, user_id
 		FROM sessions
 		WHERE id = ?',
 		[$id]);
 
-	// work with PHP 7.1
-	if (empty($session)) {
-		$session = '';
+	if (!is_array($row) || !isset($row['data'])) {
+		cacti_db_session_owner($id, false);
+
+		return '';
 	}
 
-	return $session;
+	cacti_db_session_owner($id, (int) $row['user_id']);
+
+	return (string) $row['data'];
 }
 
 function cacti_db_session_write(string $id, string $data) : bool {
@@ -95,7 +117,27 @@ function cacti_db_session_write(string $id, string $data) : bool {
 	$client_addr = get_client_addr();
 	$user_agent  = $_SERVER['HTTP_USER_AGENT'] ?? 'Unknown';
 
-	if ($user_id > 0) {
+	$owner = cacti_db_session_owner($id);
+
+	if ($owner !== false) {
+		// A row this request read is only updated, and only while it still
+		// belongs to the same user.  If it has been deleted since, by a
+		// sign-out elsewhere or a revocation, it must stay deleted, and a
+		// row another request has stored under the id since is not ours.
+		if ($user_id > 0 || $data !== '') {
+			db_execute_prepared('UPDATE sessions
+				SET data = ?,
+				user_id = ?,
+				access = ?,
+				user_agent = ?,
+				transactions = transactions + 1
+				WHERE id = ?
+				AND user_id = ?',
+				[$data, $user_id, $access, $user_agent, $id, $owner]);
+
+			cacti_db_session_owner($id, $user_id);
+		}
+	} elseif ($user_id > 0) {
 		db_execute_prepared('INSERT INTO sessions
 			(id, remote_addr, access, data, user_id, user_agent)
 			VALUES (?, ?, ?, ?, ?, ?)

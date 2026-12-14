@@ -562,6 +562,16 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 			$user_auth['email_address']        = $user_exist['email_address'];
 			$user_auth['must_change_password'] = $user_exist['must_change_password'];
 			$user_auth['enabled']              = $user_exist['enabled'];
+
+			// The second factor, lock state, password history and activity dates belong to
+			// the account, not to the template its rights are copied from.
+			// The row decides which columns are written, so skip any that a
+			// schema still being upgraded does not have yet.
+			foreach (['lastchange', 'lastlogin', 'password_history', 'locked', 'failed_attempts', 'lastfail', 'tfa_enabled', 'tfa_secret'] as $field) {
+				if (is_array($user_exist) && array_key_exists($field, $user_exist)) {
+					$user_auth[$field] = $user_exist[$field];
+				}
+			}
 		} else {
 			// User already exists, duplicate users are bad
 			raise_message(19);
@@ -583,6 +593,13 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 		$user_auth['password']      = $password;
 		$user_auth['email_address'] = '';
 		$user_auth['realm']         = $new_realm;
+
+		// a new account starts unlocked, with no second factor and no history
+		foreach (['lastchange' => -1, 'lastlogin' => -1, 'password_history' => '-1', 'locked' => '', 'failed_attempts' => 0, 'lastfail' => 0, 'tfa_enabled' => '', 'tfa_secret' => ''] as $field => $value) {
+			if (array_key_exists($field, $user_auth)) {
+				$user_auth[$field] = $value;
+			}
+		}
 	}
 
 	// Update data_override fields
@@ -651,6 +668,12 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 			$row['user_id'] = $new_id;
 			sql_save($row, 'settings_tree', ['user_id', 'graph_tree_item_id'], false);
 		}
+	}
+
+	// an overwritten user ends up in the template's groups only; a user
+	// copied onto itself keeps them, as they are read after this point
+	if ($overwrite === true && is_array($user_exist) && isset($user_exist['id']) && $user_exist['id'] != $template_id) {
+		db_execute_prepared('DELETE FROM user_auth_group_members WHERE user_id = ?', [$user_exist['id']]);
 	}
 
 	// apply group permissions for the user
@@ -867,22 +890,19 @@ function get_auth_realms(bool $login = false) : array {
 			}
 
 			return $new_realms;
-		} else {
-			$new_realms['0'] = [
-				'name'     => __('Local'),
-				'selected' => false
-			];
-
-			return $new_realms;
 		}
+
+		return ['0' => $login ? ['name' => __('Local'), 'selected' => false] : __('Local')];
 	}
 
-	// TODO: Verify this array
-	return [
-		'0' => ['name' => __('Local')],
-		'3' => ['name' => __('LDAP')],
-		'2' => ['name' => __('Web Basic')],
+	// the login page reads a name from each realm, a form dropdown takes the text itself
+	$realms = [
+		'0' => __('Local'),
+		'3' => __('LDAP'),
+		'2' => __('Web Basic'),
 	];
+
+	return $login ? array_map(static fn (string $name) : array => ['name' => $name], $realms) : $realms;
 }
 
 /**
