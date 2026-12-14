@@ -1,0 +1,1 @@
+Redirect a browser reload of a POST-only action URL to the bare page instead of a blank 405, without running the action

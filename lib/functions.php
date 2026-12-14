@@ -1857,8 +1857,14 @@ function get_selective_log_level() : mixed {
 function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPHP', mixed $level = '') : bool {
 	global $database_log;
 
-	static $start = null;
-	static $depth = null;
+	static $start     = null;
+	static $depth     = null;
+	static $rendering = false;
+
+	// A PSR message object may itself try to log during __toString().
+	if ($rendering) {
+		return false;
+	}
 
 	if ($start == null) {
 		$start = microtime(true);
@@ -1878,9 +1884,7 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 
 	$database_log ??= false;
 
-	if (is_array($string)) {
-		$string = json_encode($string);
-	} elseif ($string == '' || trim($string) == '') {
+	if (!is_array($string) && !($string instanceof \Cacti\Logging\LogEvent) && ($string == '' || trim($string) == '')) {
 		// Leave the recursion depth as found so the next call is not read as a loop
 		$depth--;
 
@@ -1919,6 +1923,21 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 
 				return true;
 			}
+		}
+	}
+
+	$original = $string;
+
+	if (is_array($string)) {
+		$string = json_encode($string) ?: '';
+	} elseif ($string instanceof \Cacti\Logging\LogEvent) {
+		$rendering = true;
+
+		try {
+			$original = $string->resolved();
+			$string   = $original->legacyText();
+		} finally {
+			$rendering = false;
 		}
 	}
 
@@ -1967,6 +1986,16 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 			$message = $prefix . $message;
 			@fwrite($fp, $message);
 			fclose($fp);
+		}
+
+		$directory = $GLOBALS['config']['log_json_dir'] ?? '';
+
+		if (is_string($directory) && $directory !== '' && class_exists(\Cacti\Logging\Dispatcher::class)) {
+			\Cacti\Logging\Dispatcher::dispatch(
+				static fn () => new \Cacti\Logging\JsonFile($directory, $logfile),
+				$original,
+				$environ
+			);
 		}
 	}
 
@@ -9433,7 +9462,7 @@ function get_rrdtool_version() : string {
 	static $version = '';
 
 	if ($version == '') {
-		$version = str_replace('rrd-', '', str_replace('.x', '.0', (read_config_option('rrdtool_version') ?: read_default_config_option('rrdtool_version')) ?: '1.4.0'));
+		$version = str_replace('rrd-', '', str_replace('.x', '.0', (read_config_option('rrdtool_version') ?: read_default_config_option('rrdtool_version')) ?: '1.5.0'));
 	}
 
 	return $version;
