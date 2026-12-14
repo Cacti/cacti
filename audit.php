@@ -304,7 +304,7 @@ function audit_purge(): void {
 			SELECT 1
 			FROM audit_syslog_delivery
 			WHERE audit_syslog_delivery.audit_id = audit_log.id
-			AND audit_syslog_delivery.state IN ('pending', 'retry', 'dead_letter')
+			AND audit_syslog_delivery.state IN ('pending', 'retry', 'sending', 'dead_letter')
 		)");
 
 	db_execute("DELETE FROM audit_log
@@ -312,7 +312,7 @@ function audit_purge(): void {
 			SELECT 1
 			FROM audit_syslog_delivery
 			WHERE audit_syslog_delivery.audit_id = audit_log.id
-			AND audit_syslog_delivery.state IN ('pending', 'retry', 'dead_letter')
+			AND audit_syslog_delivery.state IN ('pending', 'retry', 'sending', 'dead_letter')
 		)");
 	$purged = db_affected_rows();
 
@@ -364,80 +364,116 @@ function audit_export_rows(): void {
 		$sql_params[]  = get_request_var('user_id');
 	}
 
-	$sql_where = cacti_sizeof($sql_clauses) ? 'WHERE ' . implode(' AND ', $sql_clauses) : '';
+	$sql_where = cacti_sizeof($sql_clauses) ? 'AND ' . implode(' AND ', $sql_clauses) : '';
 
-	$events = db_fetch_assoc_prepared("SELECT audit_log.*, user_auth.username
+	// The export's own event is recorded below, so the scan stops at the last row that existed before it
+	$last_id = (int) db_fetch_cell('SELECT MAX(id) FROM audit_log');
+
+	$row_count = (int) db_fetch_cell_prepared("SELECT COUNT(*)
 		FROM audit_log
-		LEFT JOIN user_auth
-		ON audit_log.user_id=user_auth.id
+		WHERE id <= ?
 		$sql_where",
-		$sql_params);
+		array_merge([$last_id], $sql_params));
 
 	audit_record_event('audit.log.exported', [
 		'event_category' => 'audit',
 		'action'         => 'export',
 		'target_type'    => 'audit_log',
 		'details'        => [
-			'row_count'  => cacti_sizeof($events),
+			'row_count'  => $row_count,
 			'filter'     => get_request_var('filter'),
 			'event_page' => get_request_var('event_page'),
 			'user_id'    => get_request_var('user_id')
 		]
 	]);
 
-	if (cacti_sizeof($events)) {
-		header('Content-Disposition: attachment; filename=audit_export.csv');
-		header('Content-Type: text/csv; charset=UTF-8');
-		header('X-Content-Type-Options: nosniff');
-
-		$output = fopen('php://output', 'w');
-
-		if ($output !== false) {
-			fputcsv($output, ['event_uuid', 'correlation_id', 'event_type', 'event_category', 'severity', 'page', 'user_id', 'username', 'action', 'request_status', 'operation_outcome', 'outcome_reason', 'target_type', 'target_id', 'external_status', 'external_error', 'ip_address', 'user_agent', 'http_method', 'http_status', 'event_time', 'completed_time', 'duration_ms', 'integrity_hash', 'post', 'details'], ',', '"', '');
-
-			if (is_array($events)) {
-				foreach ($events as $event) {
-					if ($event['action'] == 'cli') {
-						$poster = $event['post'];
-					} else {
-						$post   = audit_json_decode($event['post'], $json_error);
-						$poster = is_array($post) ? json_encode($post, JSON_INVALID_UTF8_SUBSTITUTE) : $event['post'];
-					}
-
-					fputcsv($output, array_map('audit_csv_safe_cell', [
-						$event['event_uuid'],
-						$event['correlation_id'],
-						$event['event_type'],
-						$event['event_category'],
-						$event['severity'],
-						$event['page'],
-					$event['user_id'],
-					get_username($event['user_id']),
-					$event['action'],
-						$event['request_status'],
-						$event['operation_outcome'],
-						$event['outcome_reason'],
-						$event['target_type'],
-						$event['target_id'],
-						$event['external_status'],
-					$event['external_error'],
-					$event['ip_address'],
-						$event['user_agent'],
-						$event['http_method'],
-						$event['http_status'],
-						$event['event_time'],
-						$event['completed_time'],
-						$event['duration_ms'],
-						$event['integrity_hash'],
-						$poster,
-						$event['details']
-					]), ',', '"', '');
-				}
-			}
-
-			fclose($output);
-		}
+	if ($row_count == 0) {
+		return;
 	}
+
+	header('Content-Disposition: attachment; filename=audit_export.csv');
+	header('Content-Type: text/csv; charset=UTF-8');
+	header('X-Content-Type-Options: nosniff');
+
+	$output = fopen('php://output', 'w');
+
+	if ($output === false) {
+		return;
+	}
+
+	fputcsv($output, ['event_uuid', 'correlation_id', 'event_type', 'event_category', 'severity', 'page', 'user_id', 'username', 'action', 'request_status', 'operation_outcome', 'outcome_reason', 'target_type', 'target_id', 'external_status', 'external_error', 'ip_address', 'user_agent', 'http_method', 'http_status', 'event_time', 'completed_time', 'duration_ms', 'integrity_hash', 'post', 'details'], ',', '"', '');
+
+	// Rows carry long request payloads, so they are read and written in batches
+	$batch_size = 1000;
+	$after      = 0;
+
+	do {
+		$events = db_fetch_assoc_prepared("SELECT *
+			FROM audit_log
+			WHERE id > ?
+			AND id <= ?
+			$sql_where
+			ORDER BY id
+			LIMIT $batch_size",
+			array_merge([$after, $last_id], $sql_params));
+
+		$events = is_array($events) ? $events : [];
+
+		foreach ($events as $event) {
+			audit_export_row($output, $event);
+
+			$after = (int) $event['id'];
+		}
+	} while (cacti_sizeof($events) == $batch_size);
+
+	fclose($output);
+}
+
+/**
+ * Writes one audit_log row to the CSV export, with its request attributes
+ * as a JSON blob and every cell neutralised against spreadsheet formulas.
+ *
+ * @param resource             $output The CSV stream.
+ * @param array<string, mixed> $event  The audit_log row.
+ *
+ * @return void
+ */
+function audit_export_row($output, array $event): void {
+	if ($event['action'] == 'cli') {
+		$poster = $event['post'];
+	} else {
+		$post   = audit_json_decode($event['post'], $json_error);
+		$poster = is_array($post) ? json_encode($post, JSON_INVALID_UTF8_SUBSTITUTE) : $event['post'];
+	}
+
+	fputcsv($output, array_map('audit_csv_safe_cell', [
+		$event['event_uuid'],
+		$event['correlation_id'],
+		$event['event_type'],
+		$event['event_category'],
+		$event['severity'],
+		$event['page'],
+		$event['user_id'],
+		get_username($event['user_id']),
+		$event['action'],
+		$event['request_status'],
+		$event['operation_outcome'],
+		$event['outcome_reason'],
+		$event['target_type'],
+		$event['target_id'],
+		$event['external_status'],
+		$event['external_error'],
+		$event['ip_address'],
+		$event['user_agent'],
+		$event['http_method'],
+		$event['http_status'],
+		$event['event_time'],
+		$event['completed_time'],
+		$event['duration_ms'],
+		$event['integrity_hash'],
+		$poster,
+		$event['details']
+	]), ',', '"', '');
 }
 
 /**

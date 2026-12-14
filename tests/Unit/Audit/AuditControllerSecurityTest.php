@@ -50,6 +50,28 @@ test('audit.php keeps the controller security guards', function () use ($control
 		->and(substr_count($controller, 'csrf_check(false)'))->toBeGreaterThanOrEqual(3);
 });
 
+test('a manual purge keeps events whose Syslog delivery is still in flight', function () use ($controller) {
+	$start = strpos($controller, 'function audit_purge(');
+	$body  = substr($controller, $start, strpos($controller, "\n}\n", $start) - $start);
+
+	// A claimed send that fails must stay retryable, as the retention purge in lib/audit.php keeps it
+	expect(substr_count($body, "state IN ('pending', 'retry', 'sending', 'dead_letter')"))->toBe(2);
+});
+
+test('the CSV export reads the log in bounded batches up to a fixed last id', function () use ($controller) {
+	$start = strpos($controller, 'function audit_export_rows(');
+	$body  = substr($controller, $start, strpos($controller, "\n}\n", $start) - $start);
+
+	expect($body)->toContain("\$last_id = (int) db_fetch_cell('SELECT MAX(id) FROM audit_log');")
+		->toContain("WHERE id > ?\n\t\t\tAND id <= ?")
+		->toContain("ORDER BY id\n\t\t\tLIMIT \$batch_size\"")
+		->toContain('} while (cacti_sizeof($events) == $batch_size);')
+		->not->toContain('LEFT JOIN user_auth');
+
+	// The export's own event is recorded after the snapshot, so it is not part of the export
+	expect(strpos($body, '$last_id ='))->toBeLessThan(strpos($body, "audit_record_event('audit.log.exported'"));
+});
+
 test('audit.php is a core page that loads its script from include/js', function () use ($controller) {
 	expect($controller)->toContain("require('./include/auth.php');")
 		->toContain("get_md5_include_js('include/js/audit.js')")
