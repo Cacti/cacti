@@ -302,8 +302,8 @@ function form_actions(): void {
 	print "<tr>
 		<td class='saveRow' colspan='2'>
 			<input type='hidden' name='action' value='actions'>
-			<input type='hidden' name='selected_items' value='" . html_escape(serialize($ids)) . "'>
-			<input type='hidden' name='drp_action' value='" . html_escape($drp_action) . "'>
+			<input type='hidden' name='selected_items' value='" . html_escape_attr(serialize($ids)) . "'>
+			<input type='hidden' name='drp_action' value='" . html_escape_attr($drp_action) . "'>
 			$save_html
 		</td>
 	</tr>";
@@ -366,8 +366,10 @@ function provider_list(): void {
 			'default' => '1',
 		],
 		'filter' => [
-			'filter'  => FILTER_DEFAULT,
+			'filter'  => FILTER_CALLBACK,
+			'pageset' => true,
 			'default' => '',
+			'options' => ['options' => 'sanitize_search_string'],
 		],
 		'sort_column' => [
 			'filter'  => FILTER_CALLBACK,
@@ -460,7 +462,7 @@ function provider_list(): void {
 				<tr>
 					<td><?php print __('Search'); ?></td>
 					<td>
-						<input type='text' class='ui-state-default ui-corner-all' id='filter' size='30' value='<?php print html_escape(get_request_var('filter')); ?>'>
+						<input type='text' class='ui-state-default ui-corner-all' id='filter' size='30' value='<?php print html_escape_attr(get_request_var('filter')); ?>'>
 					</td>
 					<td><?php print __('Providers'); ?></td>
 					<td>
@@ -516,7 +518,7 @@ function provider_list(): void {
 
 			form_alternate_row('line' . $row['id'], true);
 
-			form_selectable_cell('<a class="linkEditMain" href="' . html_escape('credential_providers.php?action=edit&id=' . $row['id']) . '">' . html_escape($row['name']) . '</a>', $row['id']);
+			form_selectable_cell('<a class="linkEditMain" href="' . html_escape_attr('credential_providers.php?action=edit&id=' . $row['id']) . '">' . html_escape($row['name']) . '</a>', $row['id']);
 			form_selectable_cell(html_escape($type_name), $row['id']);
 			form_selectable_cell(html_escape($row['description']), $row['id']);
 			form_selectable_cell($row['enabled'] == 'on' ? __('Yes') : __('No'), $row['id']);
