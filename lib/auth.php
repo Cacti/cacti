@@ -1229,7 +1229,16 @@ function is_tree_item_allowed($item_id) {
 		WHERE id = ?',
 		array($item_id));
 
-	if (!cacti_sizeof($item) || !is_tree_allowed($item['graph_tree_id'])) {
+	if (!cacti_sizeof($item)) {
+		return false;
+	}
+
+	/* without authentication the navigation lists every item, empty branches too */
+	if (read_config_option('auth_method') == 0) {
+		return true;
+	}
+
+	if (!is_tree_allowed($item['graph_tree_id'])) {
 		return false;
 	}
 

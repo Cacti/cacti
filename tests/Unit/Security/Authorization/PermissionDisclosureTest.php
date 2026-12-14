@@ -53,6 +53,14 @@ test('the page title names only a tree, branch or device the user may see', func
 	'allowed tree anchor'    => array('tree_anchor-4', 'graph_view.php', 'Tree Mode r3p_tree'),
 ));
 
+test('without authentication every tree item is visible, as the navigation lists empty branches too', function () {
+	expect(permission_disclosure_probe(array('mode' => 'tree_item', 'auth_method' => '0', 'ids' => array(3, 20, 99)))['output'])->toBe(array(
+		3  => true,
+		20 => true,
+		99 => false,
+	));
+});
+
 test('a tree item is visible by the rules the tree navigation lists it', function () {
 	expect(permission_disclosure_probe(array('mode' => 'tree_item', 'ids' => array(3, 20, 21, 22, 26, 30, 31, 99)))['output'])->toBe(array(
 		3  => false,

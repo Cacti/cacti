@@ -122,7 +122,7 @@ function get_selected_theme() {
 }
 
 function read_config_option($name) {
-	return $name == 'autocomplete_enabled' ? 1 : '';
+	return array('autocomplete_enabled' => 1, 'auth_method' => scenario('auth_method', '1'))[$name] ?? '';
 }
 
 function api_plugin_hook_function($name, $data = null) {
