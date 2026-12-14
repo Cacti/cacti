@@ -1142,6 +1142,63 @@ function form_input_validate($field_value, $field_name, $regexp_match, $allow_nu
 }
 
 /**
+ * The check of the dashes of a graph item: a list of numbers as RRDtool reads them, also .5 and 5.
+ *
+ * @param mixed $graph_type_id The type of the graph item.
+ *
+ * @return string The expression for form_input_validate(). It is empty for types without dashes, as
+ *   their form hides the field but still sends it.
+ */
+function graph_item_dashes_regexp($graph_type_id) {
+	$types = array(
+		GRAPH_ITEM_TYPE_HRULE,
+		GRAPH_ITEM_TYPE_VRULE,
+		GRAPH_ITEM_TYPE_LINE1,
+		GRAPH_ITEM_TYPE_LINE2,
+		GRAPH_ITEM_TYPE_LINE3,
+		GRAPH_ITEM_TYPE_LINESTACK
+	);
+
+	if (!in_array((int) $graph_type_id, $types, true)) {
+		return '';
+	}
+
+	$decimal = '([0-9]+\.?[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)?';
+
+	return '^ *' . $decimal . '(, *' . $decimal . ')*\z';
+}
+
+/**
+ * The check of the value of a graph item: a TICK takes a fraction and the shift of a line or an area
+ * takes whole seconds. The value of a rule can hold a variable, and other types do not use it.
+ *
+ * @param mixed $graph_type_id The type of the graph item.
+ * @param mixed $shift The shift checkbox, 'on' when it is set.
+ *
+ * @return string The expression for form_input_validate(), empty when any value is accepted.
+ */
+function graph_item_value_regexp($graph_type_id, $shift) {
+	$types = array(
+		GRAPH_ITEM_TYPE_LINE1,
+		GRAPH_ITEM_TYPE_LINE2,
+		GRAPH_ITEM_TYPE_LINE3,
+		GRAPH_ITEM_TYPE_LINESTACK,
+		GRAPH_ITEM_TYPE_AREA,
+		GRAPH_ITEM_TYPE_STACK
+	);
+
+	if ($graph_type_id == GRAPH_ITEM_TYPE_TIC) {
+		return '^ *[-+]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)? *\z';
+	}
+
+	if ($shift == 'on' && in_array((int) $graph_type_id, $types, true)) {
+		return '^ *[-+]?[0-9]+ *\z';
+	}
+
+	return '';
+}
+
+/**
  * Determines if a request variable has changed between page loads. Used as part of Cacti's lib
  * functionality.
  *

@@ -67,6 +67,8 @@ $helpers = array(
 	array('lib/functions.php', 'cacti_count'),
 	array('lib/functions.php', 'array_rekey'),
 	array('lib/functions.php', 'form_input_validate'),
+	array('lib/functions.php', 'graph_item_dashes_regexp'),
+	array('lib/functions.php', 'graph_item_value_regexp'),
 	array('lib/functions.php', 'is_error_message'),
 	array('lib/functions.php', 'sanitize_unserialize_selected_items'),
 	array('lib/functions.php', 'filter_value'),
