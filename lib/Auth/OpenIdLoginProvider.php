@@ -427,6 +427,15 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			AND ua.realm = ?',
 			[$username, $this->realm()]);
 
+		// This lookup is all that keeps an existing account from being adopted
+		// or provisioned over, so a query that failed must refuse the sign-in
+		// rather than read as "no such account".
+		if (!is_array($accounts)) {
+			cacti_log(sprintf("OIDC: the account lookup for provider '%s' failed, so the sign-in is refused", $this->getName()), false, 'AUTH');
+
+			return null;
+		}
+
 		$total = cacti_sizeof($accounts);
 
 		if ($total > 1) {
