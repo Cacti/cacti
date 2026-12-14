@@ -8131,7 +8131,7 @@ function cacti_debug_backtrace(string $entry = '', bool $html = false, bool $rec
 function calculate_percentiles(array $data, mixed $percentile = 95, bool $whisker = false) : mixed {
 	if ($percentile > 0 && $percentile < 1) {
 		$p = $percentile;
-	} elseif ($percentile > 1 && $percentile <= 100) {
+	} elseif ($percentile >= 1 && $percentile <= 100) {
 		$p = $percentile * .01;
 	} else {
 		return false;
@@ -10137,29 +10137,30 @@ function recursive_chown(string $path, string|int $uid, string|int $gid) : bool 
 		return false;
 	}
 
-	$success = false;
-
 	while (($file = readdir($d)) !== false) {
-		if ($file != '.' && $file != '..') {
-			$fullpath = $path . '/' . $file;
+		$fullpath = $path . '/' . $file;
 
-			if (filetype($fullpath) == 'dir') {
-				return recursive_chown($fullpath, $uid, $gid);
-			}
+		// a link can lead to a file outside of the path
+		if ($file == '.' || $file == '..' || is_link($fullpath)) {
+			continue;
+		}
 
-			$success = chown($fullpath, $uid);
-
-			if ($success) {
-				$success = chgrp($fullpath, $gid);
-			}
+		if (is_dir($fullpath)) {
+			$success = recursive_chown($fullpath, $uid, $gid);
+		} else {
+			$success = chown($fullpath, $uid) && chgrp($fullpath, $gid);
 		}
 
 		if (!$success) {
+			closedir($d);
+
 			return false;
 		}
 	}
 
-	return true;
+	closedir($d);
+
+	return chown($path, $uid) && chgrp($path, $gid);
 }
 
 /**
