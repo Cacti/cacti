@@ -1553,6 +1553,18 @@ function rrd_check_path(string $path, ?string $rra_base = null) : bool {
 	return str_starts_with($real . DIRECTORY_SEPARATOR, $base);
 }
 
+/**
+ * Check a Data Source name against RRDtool's DS grammar.  Names are joined with ':' into the create
+ * command and the update template, where they cannot be quoted one at a time.
+ *
+ * @param string $name The Data Source name
+ *
+ * @return bool True when RRDtool accepts the name
+ */
+function rrdtool_valid_ds_name(string $name) : bool {
+	return preg_match('/^[a-zA-Z0-9_-]{1,19}\z/', $name) === 1;
+}
+
 function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $rrdtool_pipe = null) : mixed {
 	global $data_source_types, $consolidation_functions, $encryption;
 
@@ -1658,6 +1670,12 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 		foreach ($data_sources as $data_source) {
 			// use the cacti ds name by default or the user defined one, if entered
 			$data_source_name = get_data_source_item_name($data_source['id']);
+
+			if (!rrdtool_valid_ds_name($data_source_name)) {
+				cacti_log("ERROR: Invalid Data Source name for local_data_id $local_data_id", false, 'RRDTOOL');
+
+				return false;
+			}
 
 			// Trim the data source maximum
 			$data_source['rrd_maximum'] = trim($data_source['rrd_maximum']);
@@ -1817,6 +1835,13 @@ function rrdtool_function_update(array $update_cache_array, mixed $rrdtool_pipe 
 				$rrd_update_template = '';
 
 				foreach ($field_array as $field_name => $value) {
+					if (!rrdtool_valid_ds_name((string) $field_name)) {
+						cacti_log('ERROR: Invalid Data Source name in the update for local_data_id ' . $rrd_fields['local_data_id'], false, 'POLLER');
+
+						// the name is wrong for every timestamp, so do not advance this file
+						break 2;
+					}
+
 					if ($rrd_update_template != '') {
 						$rrd_update_template .= ':';
 						$rrd_update_values .= ':';
