@@ -5692,6 +5692,10 @@ msgstr ""
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr ""
 
+#: automation_snmp.php
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr ""
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr ""

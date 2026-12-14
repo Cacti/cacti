@@ -154,6 +154,26 @@ function form_automation_snmp_save() {
 		$save['max_oids']             = form_input_validate(get_nfilter_request_var('max_oids'), 'max_oids', '^[0-9]+$', false, 3);
 		$save['bulk_walk_size']       = form_input_validate(get_nfilter_request_var('bulk_walk_size'), 'bulk_walk_size', '^[\-0-9]+$', false, 3);
 
+		/* the same passphrase rules as the Device form, for the passphrases the security level uses */
+		if ($save['snmp_version'] == 3 && $save['snmp_auth_protocol'] != '[None]') {
+			if ($save['snmp_password'] != get_nfilter_request_var('snmp_password_confirm')) {
+				raise_message(14);
+				$_SESSION['sess_error_fields']['snmp_password'] = 'snmp_password';
+			} elseif (strlen($save['snmp_password']) < 8) {
+				raise_message(32);
+				$_SESSION['sess_error_fields']['snmp_password'] = 'snmp_password';
+			}
+		}
+
+		if ($save['snmp_version'] == 3 && $save['snmp_priv_protocol'] != '[None]') {
+			if ($save['snmp_priv_passphrase'] != get_nfilter_request_var('snmp_priv_passphrase_confirm')) {
+				raise_message(13);
+				$_SESSION['sess_error_fields']['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
+			} elseif (strlen($save['snmp_priv_passphrase']) < 8) {
+				raise_message('snmp_priv_length', __('SNMPv3 Privacy Passphrases must be 8 characters or greater.'), MESSAGE_LEVEL_ERROR);
+				$_SESSION['sess_error_fields']['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
+			}
+		}
 		if (!is_error_message()) {
 			$item_id = sql_save($save, 'automation_snmp_items');
 
@@ -165,7 +185,7 @@ function form_automation_snmp_save() {
 		}
 
 		if (is_error_message()) {
-			header('Location: automation_snmp.php?header=false&action=item_edit&id=' . get_nfilter_request_var('id') . '&item_id=' . (empty($item_id) ? get_filter_request_var('id') : $item_id));
+			header('Location: automation_snmp.php?header=false&action=item_edit&id=' . get_nfilter_request_var('id') . '&item_id=' . (empty($item_id) ? get_filter_request_var('item_id') : $item_id));
 		} else {
 			header('Location: automation_snmp.php?header=false&action=edit&id=' . get_nfilter_request_var('id'));
 		}
