@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: Cacti 1.3.0.-1\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
 "POT-Creation-Date: 2024-12-11 09:12-0500\n"
-"PO-Revision-Date: 2026-12-14 10:43+0000\n"
+"PO-Revision-Date: 2026-12-14 10:49+0000\n"
 "Last-Translator: Ekaterine papava <papava.e@gtu.ge>\n"
 "Language-Team: Georgian <https://translate.cacti.net/projects/cacti/core/ka/>"
 "\n"
@@ -5778,7 +5778,7 @@ msgstr ""
 
 #: graph_view.php:1132 lib/html.php:3119
 msgid "Ok"
-msgstr "OK"
+msgstr "კარგი"
 
 #: graph_xport.php:122 graph_xport.php:161 include/global_form.php:1955
 #: include/global_form.php:2223 lib/html.php:2167 links.php:377
@@ -6773,7 +6773,7 @@ msgstr ""
 
 #: host.php:1838
 msgid "Availability"
-msgstr "წვდომადობა"
+msgstr "ხელმისაწვდომობა"
 
 #: host.php:1841
 msgid "The availability percentage based upon ping results since the counters were cleared for this Device."
@@ -11790,7 +11790,7 @@ msgstr ""
 
 #: include/global_settings.php:957
 msgid "Availability/Reachability"
-msgstr "ხელმისაწვდომობა"
+msgstr "ხელმისაწვდომობა/წვდომდობა"
 
 #: include/global_settings.php:963
 msgid "Default Availability/Reachability for all new Devices.  The method Cacti will use to determine if a Device is available for polling.  <br><i>NOTE: It is recommended that, at a minimum, SNMP always be selected.</i>"
@@ -21794,7 +21794,7 @@ msgstr "NET-SNMP-ის ვერსია"
 
 #: support.php:1218
 msgid "Configured"
-msgstr "მორგებული"
+msgstr "მორგებულია"
 
 #: support.php:1223
 msgid "Found"
