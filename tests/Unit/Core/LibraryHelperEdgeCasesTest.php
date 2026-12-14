@@ -138,3 +138,39 @@ test('a list posted for a field with a pattern fails validation', function () {
 	expect(form_input_validate('12', 'latitude', '^[0-9]+$', true))->toBe('12');
 	expect($_SESSION)->not->toHaveKey(SESS_ERROR_FIELDS);
 });
+
+describe('data source paths', function () {
+	beforeEach(function () {
+		$this->db->exec('CREATE TABLE host (id INTEGER, description TEXT)');
+		$this->db->exec('CREATE TABLE data_local (id INTEGER, host_id INTEGER, snmp_query_id INTEGER)');
+		$this->db->exec('CREATE TABLE data_template_data (local_data_id INTEGER, name TEXT, data_source_path TEXT)');
+		$this->db->exec("INSERT INTO host VALUES (205, 'router')");
+		$this->db->exec('INSERT INTO data_local VALUES (900001, 205, 0)');
+	});
+
+	test('the stored and the expanded path are kept apart', function () {
+		$this->db->exec("INSERT INTO data_template_data VALUES (900002, 'Traffic', '<path_rra>/a.rrd')");
+
+		expect(get_data_source_path(900002, false))->toBe('<path_rra>/a.rrd')
+			->and(get_data_source_path(900002, true))->toBe(CACTI_PATH_RRA . '/a.rrd')
+			->and(get_data_source_path(900002, false))->toBe('<path_rra>/a.rrd');
+
+		// Both answers come from the cache once they have been read
+		$this->db->exec('DELETE FROM data_template_data');
+		expect(get_data_source_path(900002, true))->toBe(CACTI_PATH_RRA . '/a.rrd');
+	});
+
+	test('the number of hash directories is a whole number', function (string $setting, int $directory) {
+		global $config;
+
+		// generate_data_source_path() keeps the layout for the process, so each value runs in a slice
+		$config[OPTIONS_CLI]['extended_paths']        = 'on';
+		$config[OPTIONS_CLI]['extended_paths_type']   = 'hash_device';
+		$config[OPTIONS_CLI]['extended_paths_hashes'] = $setting;
+
+		$namespace = 'HashDirectory' . bin2hex(random_bytes(4));
+		cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', 'generate_data_source_path', $namespace);
+
+		expect(($namespace . '\generate_data_source_path')(900001))->toBe("<path_rra>/$directory/205/900001.rrd");
+	})->with([['0.5', 5], ['2.5', 1], ['20', 5], ['0', 5], ['-3', 5], ['many', 5], ['', 5]]);
+});

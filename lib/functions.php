@@ -3959,8 +3959,8 @@ function get_data_source_path(int $local_data_id, bool $expand_paths) : string {
 		return '';
 	}
 
-	if (isset($data_source_path_cache[$local_data_id])) {
-		return $data_source_path_cache[$local_data_id];
+	if (isset($data_source_path_cache[$expand_paths][$local_data_id])) {
+		return $data_source_path_cache[$expand_paths][$local_data_id];
 	}
 
 	$data_source = db_fetch_row_prepared('SELECT name, data_source_path
@@ -3994,7 +3994,7 @@ function get_data_source_path(int $local_data_id, bool $expand_paths) : string {
 			}
 		}
 
-		$data_source_path_cache[$local_data_id] = $data_source_path;
+		$data_source_path_cache[$expand_paths][$local_data_id] = $data_source_path;
 
 		return $data_source_path;
 	}
@@ -4465,9 +4465,9 @@ function generate_data_source_path($local_data_id) {
 
 	// put it all together using the local_data_id at the end
 	if ($extended_paths == 'on') {
-		$maxdirs = read_config_option('extended_paths_hashes');
+		$maxdirs = intval(read_config_option('extended_paths_hashes'));
 
-		if (empty($maxdirs) || $maxdirs < 0 || !is_numeric($maxdirs)) {
+		if ($maxdirs <= 0) {
 			$maxdirs = 100;
 		}
 
