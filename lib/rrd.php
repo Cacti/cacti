@@ -3942,7 +3942,8 @@ function rrdtool_escape_string($text, $ignore_percent = true) {
  * @return string The escaped text.
  */
 function rrdtool_escape_gprint_text($text, $gprint_text) {
-	if (strpos((string) $gprint_text, '%') !== false) {
+	/* %% is a literal and %s is only the unit, so neither supplies the value */
+	if (strpos(str_replace(array('%%', '%s', '%S'), '', (string) $gprint_text), '%') !== false) {
 		$text = str_replace(array('%%', '%'), array('%', '%%'), (string) $text);
 	}
 
@@ -5089,8 +5090,19 @@ function rrdtool_tune_execute($rrd_file, $diff, $executor = null) {
 			}
 
 			/* a file left by an earlier run must not replace the RRDfile when this resize fails */
-			if ($executor("resize $line", true, RRDTOOL_OUTPUT_STDOUT) !== false) {
+			if (is_file($resize_rrd) && !unlink($resize_rrd)) {
+				cacti_log("ERROR: Unable to remove '$resize_rrd', so '$rrd_file' was not resized", false, 'RRDTOOL');
+
+				continue;
+			}
+
+			$result = $executor("resize $line", true, RRDTOOL_OUTPUT_RETURN_STDERR);
+
+			/* RRDtool reports a failure as text, and a missing executable returns nothing */
+			if (is_string($result) && strpos($result, 'ERROR') === false && is_file($resize_rrd)) {
 				rename($resize_rrd, $rrd_file);
+			} else {
+				cacti_log("ERROR: RRDtool did not resize '$rrd_file'", false, 'RRDTOOL');
 			}
 		}
 	}

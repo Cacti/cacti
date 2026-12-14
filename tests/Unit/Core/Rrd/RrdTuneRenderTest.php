@@ -168,7 +168,7 @@ test('rrdtool_tune_execute runs the commands and relocates the resized file besi
 			file_put_contents($dir . '/resize.rrd', 'resized');
 		}
 
-		return true;
+		return '';
 	};
 
 	$diff = array(
@@ -210,7 +210,7 @@ test('rrdtool_tune_execute relocates the resized file from the working directory
 			file_put_contents('resize.rrd', 'resized');
 		}
 
-		return true;
+		return '';
 	};
 
 	rrdtool_tune_execute($target, array('resize' => array(cacti_escapeshellarg($target) . ' 0 GROW 10')), $executor);

@@ -48,6 +48,10 @@ function rrd_resize_in_directory(callable $run) {
 	}
 }
 
+beforeEach(function () {
+	$GLOBALS['config']['base_path'] = dirname(__DIR__, 4);
+});
+
 test('a resized RRDfile is installed from the working directory', function () {
 	$content = rrd_resize_in_directory(static function ($file) {
 		rrdtool_tune_execute($file, array('resize' => array('x.rrd 0 GROW 10')), static function () {
@@ -62,17 +66,27 @@ test('a resized RRDfile is installed from the working directory', function () {
 	expect($content)->toBe('resized');
 });
 
-test('a failed resize leaves the RRDfile alone', function () {
-	$content = rrd_resize_in_directory(static function ($file) {
+test('a failed resize leaves the RRDfile alone', function ($result, $partial) {
+	$content = rrd_resize_in_directory(static function ($file) use ($result, $partial) {
 		file_put_contents('resize.rrd', 'from an earlier run');
 		file_put_contents(dirname($file) . '/resize.rrd', 'from an earlier run');
 
-		rrdtool_tune_execute($file, array('resize' => array('x.rrd 0 GROW 10')), static function () {
-			return false;
+		rrdtool_tune_execute($file, array('resize' => array('x.rrd 0 GROW 10')), static function () use ($result, $partial) {
+			if ($partial) {
+				file_put_contents('resize.rrd', 'partly written');
+			}
+
+			return $result;
 		});
 
 		return (string) file_get_contents($file);
 	});
 
 	expect($content)->toBe('original');
-});
+})->with(array(
+	'RRDtool error'              => array("ERROR: opening 'x.rrd': No such file or directory", false),
+	'RRDtool error, file begun'  => array('ERROR: short write', true),
+	'missing RRDtool executable' => array(null, false),
+	'failed pipe'                => array(false, false),
+	'no file written'            => array('', false)
+));
