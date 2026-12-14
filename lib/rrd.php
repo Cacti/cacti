@@ -658,6 +658,18 @@ function rrdtool_prepare_stdin_command(string $command_line) : string|false {
 	$length   = strlen($command_line);
 
 	for ($offset = 0; $offset < $length; $offset++) {
+		// RRDtool reads a double-quoted argument as it is, apostrophes included
+		if ($command_line[$offset] === '"') {
+			$quote = strpos($command_line, '"', $offset + 1);
+
+			if ($quote !== false) {
+				$prepared .= substr($command_line, $offset, $quote - $offset + 1);
+				$offset    = $quote;
+
+				continue;
+			}
+		}
+
 		if ($command_line[$offset] !== "'") {
 			$prepared .= $command_line[$offset];
 
