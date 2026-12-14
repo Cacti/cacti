@@ -748,3 +748,22 @@ for (const [theme, mix] of [['', '70%'], ['emerald', '50%'], ['sunrise', '50%']]
 		}
 	});
 }
+// Sunrise sets the card text colour literally: Stream points --cc-text at currentColor on its
+// grid, so a var(--cc-text) colour would inherit the black page text again.
+test('sunrise card grids keep light text when a dashboard points --cc-text at currentColor', async ({ page }) => {
+	await loadHarness(page);
+	await page.addStyleTag({ url: '/include/themes/sunrise/main.css' });
+	await page.addStyleTag({ content: '#stream_dashboard.ccGrid { --cc-card: transparent; --cc-text: currentColor; }' });
+
+	const colours = await page.evaluate(() => {
+		const grid = document.createElement('div');
+		grid.id = 'stream_dashboard';
+		grid.className = 'ccGrid';
+		grid.innerHTML = '<section class="ccCard"><div class="ccCardBody"><span>Stream</span></div></section>';
+		document.body.appendChild(grid);
+
+		return [grid, grid.querySelector('.ccCard'), grid.querySelector('span')].map((element) => getComputedStyle(element).color);
+	});
+
+	expect(colours).toEqual(['rgb(232, 232, 232)', 'rgb(232, 232, 232)', 'rgb(232, 232, 232)']);
+});
