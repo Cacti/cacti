@@ -257,13 +257,15 @@ function auth_cookie_user_currently_allowed(array $user_info) : bool {
  * @return bool False when the account is locked and must not be let in.
  */
 function cacti_auth_transition(int $user_id, string $reason = 'login') : bool {
-	$locked = db_fetch_cell_prepared('SELECT locked
+	// Read the account as the session is bound, so one locked or disabled since
+	// its credential or cookie was checked is not let in
+	$account = db_fetch_row_prepared('SELECT locked, enabled
 		FROM user_auth
 		WHERE id = ?',
 		[$user_id]);
 
-	if ($locked === false || $locked == 'on') {
-		cacti_log(sprintf('SECURITY: auth transition blocked for unavailable or locked user %d, reason %s', $user_id, $reason), false, 'AUTH');
+	if (!cacti_sizeof($account) || $account['locked'] == 'on' || $account['enabled'] != 'on') {
+		cacti_log(sprintf('SECURITY: auth transition blocked for unavailable, locked or disabled user %d, reason %s', $user_id, $reason), false, 'AUTH');
 
 		return false;
 	}
@@ -555,37 +557,42 @@ function secpass_expire_warning(int $user_id, int $now) : string {
  * its password or a remember-me token. A local account past the limit is
  * disabled, as the next maintenance run would do, instead of restarting its
  * clock. An account close to the limit gets a warning message, and the
- * period restarts.
+ * period restarts. The account is read again afterwards, and the sign in is
+ * refused unless it is still enabled.
  *
  * @param int $user_id The id of the account signing in.
  * @param int $now     The current time as a Unix timestamp.
  *
- * @return bool False if the account was disabled and must not sign in, otherwise true.
+ * @return bool False if the account is not enabled and must not sign in, otherwise true.
  */
 function secpass_login_expiry_check(int $user_id, int $now) : bool {
 	$days = (int) read_config_option('secpass_expireaccount');
 
-	if ($days <= 0) {
-		return true;
+	if ($days > 0) {
+		secpass_expire_inactive_accounts($days, $now, $user_id);
+
+		// Read before the period restarts, so it names the days the account was idle
+		$warning = secpass_expire_warning($user_id, $now);
+
+		// Restart the period now, so a sign in that a forced password change
+		// redirects, or a remember-me sign in, still counts as activity
+		db_execute_prepared("UPDATE user_auth
+			SET lastlogin = ?
+			WHERE id = ?
+			AND realm = 0
+			AND enabled = 'on'",
+			[$now, $user_id]);
 	}
 
-	if (secpass_expire_inactive_accounts($days, $now, $user_id) !== []) {
+	// Fail closed: whatever the policy did, and whatever disabled the account
+	// since its credential was checked, only an account still enabled signs in
+	if (db_fetch_cell_prepared('SELECT enabled FROM user_auth WHERE id = ?', [$user_id]) != 'on') {
 		return false;
 	}
 
-	$warning = secpass_expire_warning($user_id, $now);
-
-	if ($warning !== '') {
+	if (($warning ?? '') !== '') {
 		raise_message('secpass_expire_warning', $warning, MESSAGE_LEVEL_WARN);
 	}
-
-	// Restart the period now, so a sign in that a forced password change
-	// redirects, or a remember-me sign in, still counts as activity
-	db_execute_prepared('UPDATE user_auth
-		SET lastlogin = ?
-		WHERE id = ?
-		AND realm = 0',
-		[$now, $user_id]);
 
 	return true;
 }

@@ -37,9 +37,9 @@ test('the transition helper issues a new session id', function () use ($authSour
 		->toBeLessThan(strpos($authSource, 'kill_session_var(SESS_USER_REALMS);'));
 });
 
-test('the transition helper fails closed for a missing or locked account', function () use ($authSource) {
-	expect($authSource)->toContain("if (\$locked === false || \$locked == 'on') {");
-	expect($authSource)->toContain('SECURITY: auth transition blocked for unavailable or locked user');
+test('the transition helper fails closed for a missing, locked or disabled account', function () use ($authSource) {
+	expect($authSource)->toContain("if (!cacti_sizeof(\$account) || \$account['locked'] == 'on' || \$account['enabled'] != 'on') {");
+	expect($authSource)->toContain('SECURITY: auth transition blocked for unavailable, locked or disabled user');
 });
 
 test('the transition helper drops the cached permissions', function () use ($authSource) {

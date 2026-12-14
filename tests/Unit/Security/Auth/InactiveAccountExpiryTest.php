@@ -144,6 +144,11 @@ function db_fetch_assoc(string $sql) : array {
 /** Signs an account in just before the policy disables it, as a concurrent sign in would. */
 class RacingPDO extends FakeMySQLPDO {
 	public function prepare(string $query, array $options = []) : \PDOStatement|false {
+		if (isset($GLOBALS['expiry_disable_before_stamp']) && str_contains($query, 'SET lastlogin = ?') && str_contains($query, "AND enabled = 'on'")) {
+			parent::prepare("UPDATE user_auth SET enabled = '' WHERE id = ?")->execute([$GLOBALS['expiry_disable_before_stamp']]);
+			unset($GLOBALS['expiry_disable_before_stamp']);
+		}
+
 		if (isset($GLOBALS['expiry_sign_in']) && str_contains($query, "SET enabled = '', disabled_reason = 'inactive'")) {
 			parent::prepare('UPDATE user_auth SET lastlogin = ?')->execute([$GLOBALS['expiry_sign_in']]);
 			unset($GLOBALS['expiry_sign_in']);
@@ -163,7 +168,7 @@ function expiry_setting(string $name, string $value) : void {
 
 /** Each account is [username, lastlogin, enabled]; every one is local. */
 function expiry_seed(array $accounts) : FakeMySQLPDO {
-	unset($GLOBALS['expiry_sign_in']);
+	unset($GLOBALS['expiry_sign_in'], $GLOBALS['expiry_disable_before_stamp']);
 
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
@@ -547,12 +552,36 @@ test('sign in refuses an expired account and warns one close to the limit', func
 
 	expiry_setting('secpass_expireaccount', '0');
 
-	expect(\secpass_login_expiry_check(8, $this->now))->toBeTrue()
+	// With the policy off a disabled account is still refused
+	expect(\secpass_login_expiry_check(8, $this->now))->toBeFalse()
 		->and(expiry_enabled([8]))->toBe([8 => '']);
 
 	// A remember-me sign in checks the policy through the same function
 	expect(file_get_contents(expiry_root() . '/lib/auth.php'))
 		->toContain("if (!auth_cookie_user_currently_allowed(\$user_info) || !secpass_login_expiry_check((int) \$user_info['id'], time())) {");
+});
+
+test('an account disabled after the policy check but before the period restarts is refused', function () : void {
+	expiry_seed([8 => ['operator', $this->now - DAY]]);
+
+	$GLOBALS['expiry_disable_before_stamp'] = 8;
+
+	expect(\secpass_login_expiry_check(8, $this->now))->toBeFalse()
+		->and((int) expiry_column(8, 'lastlogin'))->toBe($this->now - DAY);
+});
+
+test('a session is not bound to an account disabled or locked after its credential or cookie was checked', function () : void {
+	expiry_seed([
+		7 => ['active', $this->now - DAY],
+		8 => ['operator', $this->now - DAY, ''],
+		9 => ['locked', $this->now - DAY],
+	]);
+	\db_execute("UPDATE user_auth SET locked = 'on' WHERE id = 9");
+
+	expect(\cacti_auth_transition(7, 'cookie_restore'))->toBeTrue()
+		->and(\cacti_auth_transition(8, 'cookie_restore'))->toBeFalse()
+		->and(\cacti_auth_transition(9, 'cookie_restore'))->toBeFalse()
+		->and(\cacti_auth_transition(99, 'cookie_restore'))->toBeFalse();
 });
 
 test('the settings accept any whole number of days up to ten years, including the old list values', function () : void {
