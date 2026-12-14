@@ -747,9 +747,9 @@ function upgrade_to_1_3_0() : void {
  * so without this an upgrade would lock them out. Automatic linking covers
  * only accounts that exist now (an id up to the current highest), and stops
  * 90 days from now; OpenIdLoginProvider enforces both and also leaves out
- * console and administrator accounts. A provider saved since then already
- * stores the setting, on or off, and is left alone, so the upgrade can run
- * again safely. Providers created later default to off.
+ * any account with permissions beyond viewing graphs. A provider saved since
+ * then already stores the setting, on or off, and is left alone, so the
+ * upgrade can run again safely. Providers created later default to off.
  */
 function upgrade_oidc_link_legacy_1_3_0() : void {
 	// login_providers_convert_1_3_0() has created login_providers.
@@ -760,7 +760,9 @@ function upgrade_oidc_link_legacy_1_3_0() : void {
 		$parameters = json_decode((string) $provider['parameters'], true);
 		$parameters = is_array($parameters) ? $parameters : [];
 
-		if (array_key_exists('link_legacy', $parameters)) {
+		// A saved choice is kept. A provider turned on by an earlier develop
+		// build of this step, which recorded no window, gets one now.
+		if (array_key_exists('link_legacy', $parameters) && ($parameters['link_legacy'] !== 'on' || (int) ($parameters['link_legacy_since'] ?? 0) > 0)) {
 			continue;
 		}
 

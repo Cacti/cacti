@@ -88,7 +88,9 @@ test('existing OpenID Connect providers get a 90-day legacy linking window for c
 		(1, 'Corporate', 4, '{\"client_id\":\"a\"}'),
 		(2, 'Saved', 4, '{\"client_id\":\"b\",\"link_legacy\":\"\"}'),
 		(3, 'Directory', 1, '{\"server\":\"ldap\"}'),
-		(4, 'Broken', 4, 'not json')");
+		(4, 'Broken', 4, 'not json'),
+		(5, 'Windowless', 4, '{\"link_legacy\":\"on\"}'),
+		(6, 'Running', 4, '{\"link_legacy\":\"on\",\"link_legacy_since\":100,\"link_legacy_max_user\":2}')");
 
 	$before = time();
 
@@ -99,7 +101,7 @@ test('existing OpenID Connect providers get a 90-day legacy linking window for c
 
 	$parameters = upgrade_oidc_parameters($this->conn);
 
-	foreach ([1, 4] as $id) {
+	foreach ([1, 4, 5] as $id) {
 		expect($parameters[$id]['link_legacy'])->toBe('on')
 			->and($parameters[$id]['link_legacy_since'])->toBeGreaterThanOrEqual($before)
 			->and($parameters[$id]['link_legacy_max_user'])->toBe(12);
@@ -107,12 +109,13 @@ test('existing OpenID Connect providers get a 90-day legacy linking window for c
 
 	expect($parameters[1]['client_id'])->toBe('a')
 		->and($parameters[2])->toBe(['client_id' => 'b', 'link_legacy' => ''])
-		->and($parameters[3])->toBe(['server' => 'ldap']);
+		->and($parameters[3])->toBe(['server' => 'ldap'])
+		->and($parameters[6])->toBe(['link_legacy' => 'on', 'link_legacy_since' => 100, 'link_legacy_max_user' => 2]);
 
 	$until = date('Y-m-d', $parameters[1]['link_legacy_since'] + 90 * 86400);
 	$log   = (string) file_get_contents($this->log);
 
-	expect(substr_count($log, 'SECURITY: Upgrade turned on'))->toBe(2)
+	expect(substr_count($log, 'SECURITY: Upgrade turned on'))->toBe(3)
 		->and($log)->toContain("SECURITY: Upgrade turned on 'Link Accounts Created Before Identity Linking' for Login Provider 'Corporate' (id 1) until $until, for accounts up to id 12")
 		->and($log)->toContain("Login Provider 'Broken' (id 4)");
 });

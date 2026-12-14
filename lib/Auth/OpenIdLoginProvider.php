@@ -56,11 +56,13 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	public const LEGACY_LINK_DAYS = 90;
 
 	/**
-	 * Realms that make an account an administrator or console user: Console
-	 * Access, Users/Groups, Settings/Utilities and Installation/Upgrades. Such an
-	 * account is never linked automatically.
+	 * The only realms an automatically linked account may hold: View Graphs (7),
+	 * Update Profile (20), External Links (24), Realtime Graphs (25), Show
+	 * Graph Action Icons (27) and Show User Help Links (28), as numbered in
+	 * include/global_arrays.php. Any other core realm, and every plugin realm,
+	 * means the account needs Link Existing Accounts.
 	 */
-	private const ADMIN_REALMS = [8, 1, 15, 26];
+	private const VIEWER_REALMS = [7, 20, 24, 25, 27, 28];
 
 	/**
 	 * Asymmetric ID token signature algorithms and the JWK key types that can
@@ -563,24 +565,26 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			return 'it was created after automatic linking was turned on';
 		}
 
-		$adminRealms = db_fetch_cell_prepared('SELECT COUNT(*) FROM (
+		// Realms from a disabled group count too: re-enabling the group would
+		// otherwise grant them to an account linked to someone else.
+		$otherRealms = db_fetch_cell_prepared('SELECT COUNT(*) FROM (
 			SELECT realm_id
 			FROM user_auth_realm
 			WHERE user_id = ?
-			AND realm_id IN (?, ?, ?, ?)
+			AND realm_id NOT IN (?, ?, ?, ?, ?, ?)
 			UNION ALL
 			SELECT uagr.realm_id
 			FROM user_auth_group_realm AS uagr
 			INNER JOIN user_auth_group_members AS uagm
 			ON uagm.group_id = uagr.group_id
 			WHERE uagm.user_id = ?
-			AND uagr.realm_id IN (?, ?, ?, ?)
-		) AS admin_realms',
-			[$userId, ...self::ADMIN_REALMS, $userId, ...self::ADMIN_REALMS]);
+			AND uagr.realm_id NOT IN (?, ?, ?, ?, ?, ?)
+		) AS other_realms',
+			[$userId, ...self::VIEWER_REALMS, $userId, ...self::VIEWER_REALMS]);
 
-		// A failed lookup counts as an administrator.
-		if ($adminRealms === false || (int) $adminRealms > 0) {
-			return 'it has console or administrator access; use Link Existing Accounts';
+		// A failed lookup counts as holding other realms.
+		if ($otherRealms === false || (int) $otherRealms > 0) {
+			return 'it holds permissions beyond viewing graphs; use Link Existing Accounts';
 		}
 
 		return '';

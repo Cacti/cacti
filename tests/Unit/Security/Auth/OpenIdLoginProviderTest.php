@@ -978,11 +978,14 @@ namespace {
 		'on'                                  => ['on', true],
 	]);
 
-	test('legacy linking refuses accounts outside its window or with administrator access', function (array $parameters, ?string $realmSql, string $logged) {
+	test('legacy linking refuses accounts outside its window or holding any non-viewer realm', function (array $parameters, ?string $realmSql, string $logged) {
 		[$privateKey, $rsaDetails] = oidc_test_keypair();
 		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001)");
 
-		if ($realmSql !== null) {
+		if ($realmSql === 'fail') {
+			// The realm query fails when it runs, as a statement timeout would.
+			$this->oidcDb->setAttribute(PDO::ATTR_STATEMENT_CLASS, [OidcFailingStatement::class, ['AS other_realms']]);
+		} elseif ($realmSql !== null) {
 			$this->oidcDb->exec($realmSql);
 		}
 
@@ -992,18 +995,26 @@ namespace {
 		expect(oidc_test_provider($parameters)->complete()->success)->toBeFalse()
 			->and(implode("\n", $GLOBALS['__oidc_test_log']))->toContain("account 'alice' of provider 'Test OIDC' is not linked automatically because $logged");
 	})->with([
-		'created after the cutoff'     => [oidc_legacy_on(['link_legacy_max_user' => 4]), null, 'it was created after automatic linking was turned on'],
-		'after the 90-day expiry'      => [oidc_legacy_on(['link_legacy_since' => time() - 90 * 86400 - 60]), null, 'the automatic linking window has ended'],
-		'no recorded window'           => [['link_legacy' => 'on'], null, 'the automatic linking window has ended'],
-		'console access'               => [oidc_legacy_on(), 'INSERT INTO user_auth_realm VALUES (8, 5)', 'it has console or administrator access'],
-		'Users/Groups through a group' => [oidc_legacy_on(), 'INSERT INTO user_auth_group_members VALUES (3, 5); INSERT INTO user_auth_group_realm VALUES (3, 1)', 'it has console or administrator access'],
+		'created after the cutoff'        => [oidc_legacy_on(['link_legacy_max_user' => 4]), null, 'it was created after automatic linking was turned on'],
+		'after the 90-day expiry'         => [oidc_legacy_on(['link_legacy_since' => time() - 90 * 86400 - 60]), null, 'the automatic linking window has ended'],
+		'no recorded window'              => [['link_legacy' => 'on'], null, 'the automatic linking window has ended'],
+		'console access'                  => [oidc_legacy_on(), 'INSERT INTO user_auth_realm VALUES (8, 5)', 'it holds permissions beyond viewing graphs'],
+		'Users/Groups through a group'    => [oidc_legacy_on(), 'INSERT INTO user_auth_group_members VALUES (3, 5); INSERT INTO user_auth_group_realm VALUES (3, 1)', 'it holds permissions beyond viewing graphs'],
+		'Data Input Methods with viewing' => [oidc_legacy_on(), 'INSERT INTO user_auth_realm VALUES (7, 5); INSERT INTO user_auth_realm VALUES (2, 5)', 'it holds permissions beyond viewing graphs'],
+		'Sites/Devices/Data'              => [oidc_legacy_on(), 'INSERT INTO user_auth_realm VALUES (3, 5)', 'it holds permissions beyond viewing graphs'],
+		'Log Viewing through a group'     => [oidc_legacy_on(), 'INSERT INTO user_auth_group_members VALUES (4, 5); INSERT INTO user_auth_group_realm VALUES (4, 19)', 'it holds permissions beyond viewing graphs'],
+		'a plugin realm'                  => [oidc_legacy_on(), 'INSERT INTO user_auth_realm VALUES (1043, 5)', 'it holds permissions beyond viewing graphs'],
+		'Plugin Administration'           => [oidc_legacy_on(), 'INSERT INTO user_auth_realm VALUES (101, 5)', 'it holds permissions beyond viewing graphs'],
+		'the realm lookup fails'          => [oidc_legacy_on(), 'fail', 'it holds permissions beyond viewing graphs'],
 	]);
 
-	test('legacy linking still adopts a non-administrator account inside its window', function () {
+	test('legacy linking still adopts a viewer-only account inside its window', function () {
 		[$privateKey, $rsaDetails] = oidc_test_keypair();
 		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001)");
-		// View Graphs is not an administrator realm.
-		$this->oidcDb->exec('INSERT INTO user_auth_realm VALUES (7, 5)');
+		// Every viewer realm, held directly and through a group.
+		$this->oidcDb->exec('INSERT INTO user_auth_realm VALUES (7, 5), (20, 5), (24, 5)');
+		$this->oidcDb->exec('INSERT INTO user_auth_group_members VALUES (2, 5)');
+		$this->oidcDb->exec('INSERT INTO user_auth_group_realm VALUES (2, 25), (2, 27), (2, 28)');
 		oidc_stage_callback(oidc_signed_token(['preferred_username' => 'alice'], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
 
 		expect(oidc_test_provider(oidc_legacy_on(['link_legacy_since' => time() - 89 * 86400, 'link_legacy_max_user' => 5]))->complete()->claims['link'])->toBe(OpenIdLoginProvider::LINK_LEGACY);
