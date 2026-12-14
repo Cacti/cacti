@@ -134,3 +134,17 @@ test('user group settings validate the group id before saving each setting', fun
 		->and(array_count_values($calls)[$save])->toBe(2)
 		->and($calls)->toContain('reset_group_perms:5');
 });
+
+test('duplicate forms prefill the placeholder token the duplicate code replaces, never a translated one', function (string $file, string $field, string $token) {
+	$source = file_get_contents(dirname(__DIR__, 4) . '/' . $file);
+
+	expect($source)->toContain("form_text_box('" . $field . "', '" . $token)
+		->and($source)->not->toMatch("/form_text_box\\('" . $field . "', '?<'? ?\\.? ?__\\(/");
+})->with([
+	'data templates'   => ['data_templates.php', 'title_format', '<template_title> (1)'],
+	'graph rules'      => ['automation_graph_rules.php', 'name_format', '<rule_name> (1)'],
+	'tree rules'       => ['automation_tree_rules.php', 'name_format', '<rule_name> (1)'],
+	'snmp options'     => ['automation_snmp.php', 'name_format', '<name> (1)'],
+	'graph duplicate'  => ['graphs.php', 'title_format', '<graph_title> (1)'],
+	'graph to template' => ['graphs.php', 'title_format', "<graph_title> ' . __('Template')"],
+]);

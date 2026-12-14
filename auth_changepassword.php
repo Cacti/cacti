@@ -226,10 +226,8 @@ case 'changepassword':
 			WHERE user_id = ?",
 			array($_SESSION['sess_user_id']));
 
-		// Delete any user login sessions if using database sessions
-		db_execute_prepared("DELETE FROM sessions
-			WHERE user_id = ?",
-			array($_SESSION['sess_user_id']));
+		// End the user's sessions, also those kept in files, and this one below
+		auth_revoke_user_sessions($_SESSION['sess_user_id']);
 
 		kill_session_var('sess_change_password');
 		kill_session_var('sess_user_id');

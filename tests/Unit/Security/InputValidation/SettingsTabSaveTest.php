@@ -78,3 +78,13 @@ test('the LDAP search filter help shows well formed entities', function () {
 	expect($help)->toContain('(&amp;(objectClass=account)(uid=&lt;username&gt;))')
 		->and($help)->not->toMatch('/&gt(?!;)/');
 });
+
+test('the settings sent to remote Data Collectors name each item of a group with its own value', function () {
+	$log   = $GLOBALS['settings_tab_save']['general_log']['inserts'];
+	$items = $GLOBALS['settings_tab_save']['items']['inserts'];
+
+	expect($log)->toContain("('log_pstats', \"on\")", "('log_pwarn', \"\")", "('log_perror', \"\")")
+		->and($log)->not->toContain("('poller_log', \"on\")")
+		->and($items)->toContain("('probe_group_a', 'x')")
+		->and($items)->not->toContain("('probe_group', 'x')");
+});

@@ -93,11 +93,14 @@ if (!$templates) {
 	$templates = explode(',', $templates);
 }
 
-if (!cacti_sizeof($templates)) {
+/* templates only need to be valid when a run is due */
+$run = timeToRun();
+
+if ($run && !cacti_sizeof($templates)) {
 	print "ERROR: No valid Graph Templates selected\n\n";
 	unregister_process('spikekill', 'master', 0);
 	exit(1);
-} else {
+} elseif ($run) {
 	foreach($templates as $template) {
 		if (!is_numeric($template)) {
 			print "ERROR: Graph Template '" . $template . "' Invalid\n\n";
@@ -107,7 +110,10 @@ if (!cacti_sizeof($templates)) {
 	}
 }
 
-if (timeToRun()) {
+if ($run) {
+	/* record the run only once the configuration is known to be valid */
+	db_execute_prepared('REPLACE INTO settings (name,value) VALUES ("spikekill_lastrun", ?)', array(time()));
+
 	debug('Starting Spikekill Process');
 
 	$start   = microtime(true);
@@ -166,11 +172,9 @@ function timeToRun() {
 
 		if (empty($lastrun) && ($now < $baseupper) && ($now > $baselower)) {
 			debug('Time to Run');
-			db_execute_prepared('REPLACE INTO settings (name,value) VALUES ("spikekill_lastrun", ?)', array(time()));
 			return true;
 		} elseif (($now - $lastrun > $frequency) && ($now < $baseupper) && ($now > $baselower)) {
 			debug('Time to Run');
-			db_execute_prepared('REPLACE INTO settings (name,value) VALUES ("spikekill_lastrun", ?)', array(time()));
 			return true;
 		} else {
 			debug('Not Time to Run');
@@ -178,7 +182,6 @@ function timeToRun() {
 		}
 	} elseif ($forcerun) {
 		debug('Force to Run');
-		db_execute_prepared('REPLACE INTO settings (name,value) VALUES ("spikekill_lastrun", ?)', array(time()));
 		return true;
 	} else {
 		debug('Not time to Run');

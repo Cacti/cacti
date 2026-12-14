@@ -30,7 +30,7 @@ function change_password_order_probe(string $current, string $new) : array {
 }
 
 test('a wrong current password is refused before the new password is checked', function () {
-	$wrong = array('error' => 'Your current password is not correct. Please try again.', 'location' => '');
+	$wrong = array('error' => 'Your current password is not correct. Please try again.', 'location' => '', 'revoked' => array());
 
 	expect(change_password_order_probe('guess', 'Current-Passw0rd'))->toBe($wrong)
 		->and(change_password_order_probe('guess', 'Previous-Passw0rd'))->toBe($wrong)
@@ -39,7 +39,7 @@ test('a wrong current password is refused before the new password is checked', f
 
 test('the right current password reaches the new password checks', function () {
 	expect(change_password_order_probe('Current-Passw0rd', 'Previous-Passw0rd'))
-		->toBe(array('error' => 'You cannot use a previously entered password!', 'location' => ''))
+		->toBe(array('error' => 'You cannot use a previously entered password!', 'location' => '', 'revoked' => array()))
 		->and(change_password_order_probe('Current-Passw0rd', 'Brand-New-Passw0rd'))
-		->toBe(array('error' => '', 'location' => 'Location: logout.php'));
+		->toBe(array('error' => '', 'location' => 'Location: logout.php', 'revoked' => array(5)));
 });

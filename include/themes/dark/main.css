@@ -1856,7 +1856,7 @@ legend {
 
 .tableHeader th.sortable {
 	cursor: pointer !important;
-	line-height: 10px;
+	line-height: normal;
 }
 
 .tableHeader th.primarySort, th.tablesorter-headerDesc, th.tablesorter-headerAsc {
