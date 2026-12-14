@@ -2224,6 +2224,11 @@ function html_host_filter($host_id = '-1', $call_back = 'applyFilter', $sql_wher
 		</td>
 		<?php
 	} else {
+		/* a device the user may not see is not named, the classic list does not offer it either */
+		if ($host_id > 0 && !is_device_allowed($host_id)) {
+			$host_id = '-1';
+		}
+
 		if ($host_id > 0) {
 			$hostname = db_fetch_cell_prepared('SELECT description
 				FROM host WHERE id = ?',

@@ -66,6 +66,15 @@ test('a tree item is visible by the rules the tree navigation lists it', functio
 	));
 });
 
+test('the autocomplete Device filter does not name a device the user may not view', function () {
+	$denied  = permission_disclosure_probe(array('mode' => 'host_filter', 'request' => array('host_id' => 65)))['output'];
+	$allowed = permission_disclosure_probe(array('mode' => 'host_filter', 'request' => array('host_id' => 2)))['output'];
+
+	expect($denied)->not->toContain('ascender')
+		->and($denied)->toContain("<option value='-1' selected>Any</option>")
+		->and($allowed)->toContain("<option value='2' selected>valma01</option>");
+});
+
 test('the tree pane names no device the user may not view from the request', function () {
 	expect(permission_disclosure_probe(array('mode' => 'pane_host', 'request' => array('host_id' => 65)))['output'])->toBe('')
 		->and(permission_disclosure_probe(array('mode' => 'pane_host', 'request' => array('host_id' => 2)))['output'])->toBe('valma01');
