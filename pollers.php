@@ -339,6 +339,14 @@ function form_save() {
 			}
 		}
 
+		/* A blank password keeps the saved one.  As in the connection test, it
+		   is kept for the saved target only, so that it is never sent to a
+		   different one. */
+		if (isset($save['dbhost']) && $save['id'] > 0 && (string) get_nfilter_request_var('dbpass') === '' && !isset_request_var('dbpass_clear') && poller_saved_test_dbpass($save['id'], $save) === null) {
+			raise_message('poller_dbpass', __('Enter the database password to save a changed connection.'), MESSAGE_LEVEL_ERROR);
+			$error = true;
+		}
+
 		if (isset($save['dbhost']) && $save['dbhost'] == 'localhost' && $save['id'] > 1) {
 			raise_message('poller_dbhost');
 		} elseif ($save['id'] > 1 && isset($save['dbhost']) && poller_host_duplicate($save['id'], $save['dbhost'])) {
