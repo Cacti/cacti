@@ -86,6 +86,68 @@ tr.selected a.linkEditMain:hover {
 	color: #dadbe0;
 }
 
+/* Light palette: jquery-ui.midwinter.css and core.css paint buttons, inputs,
+   links and the active pager/tree entries with the dark palette's light text.
+   :where() keeps each base selector's specificity, so the selected row, hover
+   and selected tab rules still take precedence. */
+html[data-theme-color='light'] {
+	--text-color-link-light: hsl(var(--accent2-hue), 64%, 35%);
+}
+
+:where(html[data-theme-color='light']) .ui-button,
+:where(html[data-theme-color='light']) .ui-state-default,
+:where(html[data-theme-color='light']) .ui-widget-content .ui-state-default,
+:where(html[data-theme-color='light']) .ui-widget-header .ui-state-default {
+	color: var(--text-color-light);
+}
+
+:where(html[data-theme-color='light']) .ui-state-hover,
+:where(html[data-theme-color='light']) .ui-widget-content .ui-state-hover,
+:where(html[data-theme-color='light']) .ui-widget-header .ui-state-hover,
+:where(html[data-theme-color='light']) .ui-state-focus,
+:where(html[data-theme-color='light']) .ui-widget-content .ui-state-focus,
+:where(html[data-theme-color='light']) .ui-widget-header .ui-state-focus,
+:where(html[data-theme-color='light']) .ui-button:hover,
+:where(html[data-theme-color='light']) .ui-button:focus,
+:where(html[data-theme-color='light']) .ui-state-active,
+:where(html[data-theme-color='light']) .ui-widget-content .ui-state-active,
+:where(html[data-theme-color='light']) .ui-widget-header .ui-state-active,
+:where(html[data-theme-color='light']) .ui-widget-header,
+:where(html[data-theme-color='light']) .linkEditMain,
+:where(html[data-theme-color='light']) .linkEditMain:visited,
+:where(html[data-theme-color='light']) .linkEditMain:active,
+:where(html[data-theme-color='light']) .tabs a {
+	color: var(--text-color-link-light);
+}
+
+:where(html[data-theme-color='light']) ul.pagination li a.active,
+:where(html[data-theme-color='light']) label.ui-state-active {
+	color: #ffffff;
+}
+
+html[data-theme-color='light'] .jstree-default > .jstree-wholerow-ul .jstree-clicked {
+	color: var(--text-color-lighter) !important;
+}
+
+html[data-theme-color='light'] .jstree-default .jstree-wholerow-clicked {
+	background: hsl(var(--special-hue), 84%, 92%);
+}
+
+html[data-theme-color='light'] .jstree-anchor.deviceUp {
+	color: #1b7a1b !important;
+}
+
+:where(html[data-theme-color='light']) .cactiTreeNavigationArea,
+:where(html[data-theme-color='light']) .jstree-default .jstree-anchor {
+	color: var(--text-color-light);
+}
+
+/* Long tree entries must not scroll the pane sideways (clipping the Search
+   label) when jsTree focuses the selected node. */
+.cactiTreeNavigationArea .jstree {
+	overflow-x: clip;
+}
+
 /* jQuery UI selectmenu (the language dropdown is the only non-select2
    dropdown) - match this theme's select2 controls. This theme's
    jquery-ui.midwinter.css squares every .ui-corner-all with
