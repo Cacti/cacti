@@ -42,9 +42,9 @@ test('GHSA-5v3j: a double-quoted placeholder sheds the quotes so the value canno
 	// cacti_escapeshellarg() wraps the value in single quotes.
 	$esc = "'" . '$(id)' . "'";
 
-	expect(substitute_script_path('"<arg1>"', ['arg1' => $esc]))->toBe($esc)
-		->and(substitute_script_path("'<arg1>'", ['arg1' => $esc]))->toBe($esc)
-		->and(substitute_script_path('<arg1>', ['arg1' => $esc]))->toBe($esc);
+	expect(substitute_script_path('script "<arg1>"', ['arg1' => $esc]))->toBe('script ' . $esc)
+		->and(substitute_script_path("script '<arg1>'", ['arg1' => $esc]))->toBe('script ' . $esc)
+		->and(substitute_script_path('script <arg1>', ['arg1' => $esc]))->toBe('script ' . $esc);
 });
 
 test('GHSA-5v3j: a token embedded in a larger quoted word keeps the value safely quoted', function () {
@@ -52,9 +52,9 @@ test('GHSA-5v3j: a token embedded in a larger quoted word keeps the value safely
 
 	// the template's quoting is closed around the already-escaped value, so an
 	// outer double quote cannot re-enable $(...) / backticks inside it
-	expect(substitute_script_path('"prefix<arg1>"', ['arg1' => $esc]))->toBe('"prefix"' . $esc . '""')
-		->and(substitute_script_path('"<arg1>suffix"', ['arg1' => $esc]))->toBe('""' . $esc . '"suffix"')
-		->and(substitute_script_path('"a<arg1>b"', ['arg1' => $esc]))->toBe('"a"' . $esc . '"b"');
+	expect(substitute_script_path('script "prefix<arg1>"', ['arg1' => $esc]))->toBe('script "prefix"' . $esc . '""')
+		->and(substitute_script_path('script "<arg1>suffix"', ['arg1' => $esc]))->toBe('script ""' . $esc . '"suffix"')
+		->and(substitute_script_path('script "a<arg1>b"', ['arg1' => $esc]))->toBe('script "a"' . $esc . '"b"');
 });
 
 test('GHSA-5v3j: an unknown token is removed and the template keeps its quotes', function () {
@@ -81,19 +81,19 @@ test('GHSA-5v3j: a backslash before a token still substitutes the field (no over
 	// a backslash must not swallow the following <token>; the field still
 	// resolves while an odd backslash run is normalised so it cannot escape the
 	// value's opening quote (\'x' would otherwise leave an unmatched quote)
-	expect(substitute_script_path('\\<arg1>', ['arg1' => $esc]))->toBe($esc)
-		->and(substitute_script_path('\\\\<arg1>', ['arg1' => $esc]))->toBe('\\\\' . $esc)
-		->and(substitute_script_path('"a\\"<arg1>"', ['arg1' => $esc]))->toBe('"a\\""' . $esc . '""');
+	expect(substitute_script_path('script \\<arg1>', ['arg1' => $esc]))->toBe('script ' . $esc)
+		->and(substitute_script_path('script \\\\<arg1>', ['arg1' => $esc]))->toBe('script \\\\' . $esc)
+		->and(substitute_script_path('script "a\\"<arg1>"', ['arg1' => $esc]))->toBe('script "a\\""' . $esc . '""');
 });
 
 test('GHSA-5v3j: substituted templates round-trip through /bin/sh as safe literal arguments', function () {
-	// run a single already-quoted shell word through /bin/sh via `printf %s` and
+	// run `printf %s` with a single already-quoted shell word through /bin/sh and
 	// return [exitCode, stdout]; proves the substitution is a well-formed word
 	// that yields exactly the intended literal and never expands $(...)
-	$sh = static function (string $argument): array {
+	$sh = static function (string $command): array {
 		$spec  = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
 		$pipes = [];
-		$proc  = proc_open('printf %s ' . $argument, $spec, $pipes);
+		$proc  = proc_open($command, $spec, $pipes);
 
 		if (!is_resource($proc)) {
 			return [-1, ''];
@@ -119,7 +119,7 @@ test('GHSA-5v3j: substituted templates round-trip through /bin/sh as safe litera
 	];
 
 	foreach ($templates as $tpl) {
-		[$code, $out] = $sh(substitute_script_path($tpl, ['arg1' => $payload]));
+		[$code, $out] = $sh(substitute_script_path('printf %s ' . $tpl, ['arg1' => $payload]));
 
 		// parses cleanly (no unmatched-quote error) and $(id) stays literal
 		expect($code)->toBe(0)
@@ -134,7 +134,7 @@ test('GHSA-5v3j: substituted templates round-trip through /bin/sh as safe litera
 	$benign    = "'" . $benignRaw . "'";
 
 	foreach (['' => 0, '\\' => 0, '\\\\' => 1, '\\\\\\' => 1] as $prefix => $backslashes) {
-		[$code, $out] = $sh(substitute_script_path($prefix . '<arg1>', ['arg1' => $benign]));
+		[$code, $out] = $sh(substitute_script_path('printf %s ' . $prefix . '<arg1>', ['arg1' => $benign]));
 
 		expect($code)->toBe(0)
 			->and($out)->toBe(str_repeat('\\', $backslashes) . $benignRaw);

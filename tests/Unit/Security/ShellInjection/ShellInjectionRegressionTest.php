@@ -137,6 +137,6 @@ test('GHSA-fq9x: a field whose value is another field token is not re-substitute
 
 test('GHSA-fq9x: unknown tokens are removed and known tokens are replaced once', function () {
 	expect(substitute_script_path('<unknown>', array()))->toBe('');
-	expect(substitute_script_path('<f>-<f>', array('f' => "'v'")))->toBe("'v'-'v'");
+	expect(substitute_script_path('x <f>-<f>', array('f' => "'v'")))->toBe("x 'v'-'v'");
 	expect(substitute_script_path('<a><b>', array('a' => 'X', 'b' => 'Y')))->toBe('XY');
 });

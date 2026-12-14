@@ -3076,9 +3076,9 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
  * contains another field's <token> cannot splice an already-escaped payload into
  * a neighbouring quoted region (second-order breakout, GHSA-fq9x-x3vf-3vf2).
  *
- * The scanner tracks the template's own shell-quoting state so a resolved value -
- * which cacti_escapeshellarg() has already wrapped in its own quotes - is never
- * left sitting inside a quote the template introduced. A self-quoting value the
+ * The quotes of the template are followed, so a resolved value - which
+ * cacti_escapeshellarg() has already wrapped in its own quotes - is never left
+ * sitting inside a quote the template introduced. A self-quoting value the
  * template wraps exactly ("<arg>" or '<arg>') simply sheds that pair; one embedded
  * anywhere else inside a quoted word ("prefix<arg>", "<arg>suffix", "<a><b>") has
  * the template's quoting briefly closed around the value, so $(...)/backticks in
@@ -3091,17 +3091,19 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
  * <path_cacti>/scripts/x.php unquoted for the PHP script server, which resolves the
  * first token as a filesystem path rather than through a shell.
  *
- * A template that holds a field is declined as a whole when it uses syntax that
- * evaluates text again after quotes are removed or that this scanner does not
- * follow; see $declined below. Each field reaches the command as one argument;
- * what the command then does with its arguments is up to the author of the
- * template.
+ * A template that holds a field has to fit a small grammar, see $patterns below:
+ * plain words, quoted strings, $NAME, pipes, ; & && ||, simple redirects, if, for and
+ * while, ( ) and { } around commands, and $(...) around commands of that kind. Each
+ * form in it has one meaning in every shell. A field is an argument or the file of a
+ * redirect: not a command name, not part of an assignment, and not an argument of a
+ * shell command that evaluates it. Everything else declines the template as a whole.
+ * What a command does with its arguments is up to the author of the template.
  *
  * @param string $template The command template containing <field> tokens.
  * @param array $escaped_values Map of field name => already-escaped value.
  *
  * @return string The template with all known tokens substituted once. Tokens
- *   that are unknown or have an empty value are removed.
+ *   that are unknown or have an empty value are removed. Empty if it is declined.
  */
 function substitute_script_path($template, $escaped_values) {
 	$template = (string) $template;
@@ -3109,8 +3111,8 @@ function substitute_script_path($template, $escaped_values) {
 	// A placeholder that has no value, or an empty one, adds nothing to the
 	// finished command. Remove it here first, so the text judged below is the
 	// text the shell receives: it could otherwise join a backslash to the
-	// character after it, or hide an operator such as >& or $( from this
-	// scanner. Repeat until stable because a removal can complete another one.
+	// character after it, or hide an operator such as >& or $(. Repeat until
+	// stable because a removal can complete another one.
 	do {
 		$before   = $template;
 		$template = (string) preg_replace_callback('/<([A-Za-z0-9_]+)>/', function ($match) use ($escaped_values) {
@@ -3121,14 +3123,16 @@ function substitute_script_path($template, $escaped_values) {
 	// Only quoted values need protection. A template with nothing but path
 	// settings in it has no field, so it runs as its author wrote it.
 	$hasField = false;
-	$tokens   = array();
+	$quoted   = [];
+	$tokens   = [];
 
 	foreach ($escaped_values as $name => $value) {
 		$value = (string) $value;
 
 		$tokens['<' . $name . '>'] = $value;
+		$quoted[$name]             = strlen($value) >= 2 && ($value[0] === '"' || $value[0] === "'") && $value[-1] === $value[0];
 
-		if (strlen($value) >= 2 && ($value[0] === '"' || $value[0] === "'") && $value[-1] === $value[0] && strpos($template, '<' . $name . '>') !== false) {
+		if ($quoted[$name] && strpos($template, '<' . $name . '>') !== false) {
 			$hasField = true;
 		}
 	}
@@ -3137,197 +3141,159 @@ function substitute_script_path($template, $escaped_values) {
 		return strtr($template, $tokens);
 	}
 
-	// Plain text and simple variables, the only content accepted where a field
-	// or a nested substitution would need a full shell parser.
-	$name = '[A-Za-z_][A-Za-z0-9_]*';
+	// Every pattern describes text that is accepted, so a pattern that does not
+	// match, for whatever reason, declines the template. First: no control
+	// characters, except for one carriage return at the end.
+	if (preg_match('~\A(?:[^\x00-\x08\x0b-\x1f\x7f]|\r(?=\n*+\z))*+\z~u', $template) !== 1) {
+		return '';
+	}
 
-	// ${name}, and ${name} with an operator that only picks, trims or replaces
-	// text. ${!name}, ${name@...}, ${name[...]} and an offset other than a plain
-	// number evaluate text.
-	$parameter = '~\G\$\{(?:' . $name . '|[0-9]+|[@*?#$!-]|\#' . $name .
-		'|(?:' . $name . '|[0-9]+)(?::(?:[0-9]+| -[0-9]+)(?::-?[0-9]+)?|(?::?[-=+?]|\#\#?|%%?|//?)(?:[A-Za-z0-9_./:,@%+=\~ *?-]|\$' . $name . ')*+))\}~';
+	$name  = '(?:[A-Za-z]|_[A-Za-z0-9_])[A-Za-z0-9_]*+';
+	$field = '<[A-Za-z0-9_]+>';
 
-	// $((...)) with numbers only: a name in it would be evaluated
-	$arithmetic = '~\G\$\(\((?:[0-9 \t+*/%=!&|^\~?:,-]|\([0-9 \t+*/%=!&|^\~?:,-]*+\))*+\)\)~';
+	$patterns = [
+		// text outside quotes, inside double quotes and inside single quotes
+		''         => '~\G(?:[A-Za-z0-9_./:,@%+=\~^*?![\]#\r\x80-\xff-]|\\\\(?!' . $field . ')[\x20-\x7e])++~',
+		'"'        => '~\G(?:(?!' . $field . ')[^"\\\\$`]|\\\\(?!' . $field . ')[^\n])++~',
+		"'"        => '~\G(?:(?!' . $field . ')[^\'])++~',
+		// $NAME, $1, $?, ${NAME}, and ${NAME} with a plain default or a plain pattern to trim
+		'variable' => '~\G\$(?:' . $name . '|[0-9?]|\{' . $name . '(?:(?::?[-+]|\#\#?|%%?)[A-Za-z0-9_./:,@*-]*+)?\})~',
+		// the process id (some shells read $$( as $ and $(...)), and a calculation with numbers only
+		'number'   => '~\G\$(?:\$(?=[A-Za-z0-9_./ \t\r\n;|&)"-]|' . $field . '|\z)|\(\([0-9 +*/%-]++\)\))~',
+		// `command` without a field, a backslash or a double quote
+		'backtick' => '~\G`(?:(?!' . $field . ')[^`\\\\"\n])++`~',
+		// a $ that is a character, as in C$ and "^text$", and $'\t'
+		'dollar'   => '~\G\$(?:(?=[ \t\r\n;|&)/.,:]|\\\\\\\\|\z)|\'\\\\[nt]\')~',
+		'dollar"'  => '~\G\$(?=[ /|),.:;%]|\\\\(?!' . $field . ')|"(?:[ \t\r\n;|&)]|\z))~',
+		// {} and {a,b} as an argument
+		'brace'    => '~\G\{[A-Za-z0-9_.,/-]*+\}(?=[ \t\n;|&)]|\z)~',
+		'for'      => '~\Gfor[ \t]++' . $name . '[ \t]++in(?=[ \t])~',
+		// a file or string test without a field, in front of the next command
+		'test'     => '~\G\[\[ ++-[defhrswxnzL] ++(?:"\$?[A-Za-z0-9_./-]++"|\$?[A-Za-z0-9_./-]++) ++\]\](?= *+(?:&&|\|\||[;\n]|\z))~',
+		'comment'  => '~\G\#[^\'"`$\\\\<>\n]*+(?=\n|\z)~',
+		// descriptor to descriptor, both descriptors to a file, and descriptor to or from a file
+		'copy'     => '~\G[0-9]*+[<>]&[0-9-](?!' . $field . ')(?=[ \t\n;|&)<>]|\z)~',
+		'both'     => '~\G&>>?[ \t]*+[A-Za-z0-9_./-]++(?=[ \t]*+(?:[;\n)]|&&|\|\||\z))~',
+		'redirect' => '~\G[0-9]*+(?!' . $field . ')(?:<>|>>|>\||<<<(?=[ \t"\'])|<(?=' . $field . '|[^<&])|>(?=[^>&|]))[ \t]*+~',
+	];
 
-	// a here-document that holds no placeholder, whose last line is found the
-	// same way by every shell; first with a quoted and then with a plain end word
-	$rest     = '(?:[ \t|;>][A-Za-z0-9_ \t|;>./:,=+-]*+)?\n';
-	$document = array(
-		'~\G<<[ \t]*+([\'"])(' . $name . ')\1' . $rest . '(?:(?!\2(?:\n|\z))(?:[^\n<]|<(?![A-Za-z0-9_]+>))*+\n)*+\2(?=\n|\z)~',
-		'~\G<<[ \t]*+(' . $name . '+)' . $rest . '(?:(?!\1(?:\n|\z))(?:[^\n\\\\`$<]|\$(?=[A-Za-z_])|<(?![A-Za-z0-9_]+>))*+\n)*+\1(?=\n|\z)~',
-	);
+	// Words in front of a command: the next word is still a command name.
+	$prefix = ['!', 'if', 'then', 'elif', 'else', 'fi', 'while', 'until', 'do', 'done', 'time', 'exec', 'command'];
 
-	// [[ ]] with file, string and pattern tests only. Other operators can
-	// evaluate a word as arithmetic or read it as a regular expression.
-	$text = '<[A-Za-z0-9_]+>|\$' . $name . '|[A-Za-z0-9_./:,@%+=*-]';
-	$test = '\[\[(?:[ \t]++(?:!|&&|\|\||-[a-hknprsuwxzGLNOS](?=[ \t])|(?!-|\]\])(?:' . $text . '|"(?:' . $text . '|[ ?])*+"|\'[^\'\n]*+\')++))++[ \t]++\]\](?=[ \t\n;|&]|\z)';
+	// Shell commands that can evaluate an argument, or keep it for a later command
+	// that does. They are accepted, but not with a field.
+	$evaluates = ['.', 'bg', 'bind', 'builtin', 'compgen', 'complete', 'compopt', 'declare', 'disown', 'enable',
+		'eval', 'export', 'fc', 'fg', 'for', 'getopts', 'hash', 'help', 'history', 'jobs', 'let', 'local', 'mapfile', 'popd',
+		'pushd', 'read', 'readarray', 'readonly', 'set', 'shift', 'shopt', 'source', 'trap', 'typeset', 'unalias', 'unset', 'wait'];
 
-	// Unquoted syntax that reads its text again after quotes are removed, or that
-	// has quoting rules this scanner does not follow.
-	$declined = '~\G(?:' . implode('|', [
-		// ((...)) arithmetic
-		'\(\(',
-		// $'...' holding an escaped quote or a field
-		'\$\'(?!(?:(?!<[A-Za-z0-9_]+>)[^\'\\\\]|\\\\(?:[^\'<]|(?=<)))*\')',
-		// [[ ]] unless it has the form above
-		'(?!' . $test . ')\[\[(?=[\s;|&()<>]|\z)',
-		// >& and <& unless a plain word is the whole target
-		'[<>]&(?![ \t]*[A-Za-z0-9_./+:,@%=-]+(?:[ \t\n;|&)]|(?!<[A-Za-z0-9_]+>)[<>](?!\()|\z))',
-		// a comment that is followed by another line, if it has a character in
-		// it that would matter to this scanner but not to the shell
-		'(?:\A|(?<=[ \t\r\n;|&()]))\#(?=[^\n]*[\'"`$\\\\][^\n]*\n)',
-	]) . ')~s';
+	// The command that is being read:
+	//   command          - its name, or null while the next word is a command name
+	//   word             - the current word without its quotes and expansions, or null
+	//   field, expansion - whether the word holds one
+	//   text             - whether the word stays a word when its expansions are empty
+	//   target           - whether the word is the file of a redirect
+	//   known            - whether the word before this one is plain text
+	$idle = ['word' => null, 'field' => false, 'expansion' => false, 'text' => false, 'target' => false];
+	$new  = $idle + ['command' => null, 'known' => false];
+	$now  = $new;
 
-	// An unescaped $ at the end of the output would turn the quotes of a value
-	// placed after it into $'...' quoting, where a backslash escapes a quote. The
-	// output already holds earlier values, so count its backslashes: a pattern can
-	// fail on a long value, and a failed match would read as no $.
-	$dollar = static function ($text) {
-		if (substr($text, -1) !== '$') {
-			return false;
+	// Judges the word that ends here. False declines the template.
+	$finish = static function () use (&$now, $idle, $prefix, $evaluates) {
+		$last = $now;
+		$word = $last['word'];
+		$now  = $idle + $now;
+
+		if ($word === null || $last['target']) {
+			return ($word !== null) === $last['target'];
 		}
 
-		$text = substr($text, 0, -1);
+		$now['known'] = !$last['field'] && !$last['expansion'] && $word !== '-v' && $word !== '-R';
 
-		return (strlen($text) - strlen(rtrim($text, '\\'))) % 2 === 0;
+		if ($last['command'] === null) {
+			$rest = ltrim($word, 'A..Za..z0..9_');
+
+			if (in_array($word, $prefix, true) || strncmp($rest, '=', 1) === 0 || strncmp($rest, '+=', 2) === 0) {
+				return !$last['field'];
+			}
+
+			// an option or an empty expansion leaves the next word as the command name
+			$now['command'] = $last['text'] && strncmp($word, '-', 1) !== 0 ? $word : 'eval';
+
+			// name[...] can be an array element, which has rules of its own
+			return !$last['field'] && ($word === '[' || strpbrk($word, '[]') === false) &&
+				!in_array($word, ['alias', 'case', 'coproc', 'for', 'function', 'select'], true);
+		}
+
+		if ($last['command'] === 'printf') {
+			// the format comes first; the argument after printf -v is evaluated
+			$now['command'] = $now['known'] && strncmp($word, '-', 1) !== 0 ? 'echo' : 'eval';
+
+			return !$last['field'];
+		}
+
+		if ($last['command'] === '[' || $last['command'] === 'test') {
+			// the argument after [ -v is evaluated
+			return !$last['field'] || $last['known'];
+		}
+
+		return !in_array($last['command'], $evaluates, true) || (!$last['field'] && strpos($word, '[') === false);
 	};
 
-	// The shell evaluates the text between the brackets in name[...]=value, in an
-	// element of name=([...]=value) and in {name[...]}>file. A word so far that has
-	// no quoting or expansion in it, and that has one of - / : ? @ % before any
-	// bracket, is an option, a path or a URL and can never become one of those.
-	$ordinary = '~(?:\A|(?<!\\\\)[ \t\n;|&])(?:<[A-Za-z0-9_]+>|[A-Za-z0-9_=+.\x80-\xff])*+' .
-		'[-/:?@%](?:<[A-Za-z0-9_]+>|[-A-Za-z0-9_=+./:?@%[\]\x80-\xff])*+\z~D';
+	// Returns the text at the current position that a pattern accepts, or ''.
+	$i     = 0;
+	$match = static function ($pattern) use (&$i, $template, $patterns) {
+		return preg_match($patterns[$pattern], $template, $m, 0, $i) === 1 ? $m[0] : '';
+	};
 
-	// true once an opening bracket was seen that may start such a subscript
-	$subscript = false;
-
-	// position of the closing bracket of a subscript that is a plain number
-	$number = -1;
-
-	// length of the output right after $$, the process id, where every shell
-	// takes its second $ as complete
-	$process = -1;
-
-	$out = '';
-	$len = strlen($template);
-	$i   = 0;
-
-	// Stack of parsing frames so a command substitution ($(...)) or backtick is
-	// scanned with its own fresh quoting context, exactly as /bin/sh re-parses
-	// it. Without this the scanner would believe an outer double quote still
-	// protects a value that actually sits inside a nested command substitution,
-	// where $(...) and backticks are live again. Each frame:
-	//   quote      - the shell quote this frame currently has open ('', '"', "'")
-	//   quoteEmpty - true while that open quote has emitted no content yet
-	//   kind       - 'top', 'cmdsub' (entered via $(...)), 'backtick', or 'group'
-	//                for a parenthesis inside one of the last two
-	$stack = [['quote' => '', 'quoteEmpty' => false, 'kind' => 'top']];
+	$out   = '';
+	$quote = '';    // the open quote: '', '"' or "'"
+	$outer = null;  // the command and the quote around $(...), which is followed one level deep
+	$count = 0;     // the number of fields so far
+	$group = 0;     // the number of open subshells
+	$len   = strlen($template);
 
 	while ($i < $len) {
-		$top   = count($stack) - 1;
-		$quote = $stack[$top]['quote'];
-		$ch    = $template[$i];
+		$ch   = $template[$i];
+		$next = $template[$i + 1] ?? '';
+		$text = '';
 
-		if ($ch === '<' && preg_match('/\G<([A-Za-z0-9_]+)>/', $template, $m, 0, $i)) {
-			$tokenLen = strlen($m[0]);
-
-			if (array_key_exists($m[1], $escaped_values)) {
-				$value = $escaped_values[$m[1]];
-
-				// a value is self-defending only when it carries its own matched
-				// shell quotes (cacti_escapeshellarg() output); trusted raw path_*
-				// values are not, so they keep whatever quoting the template gave
-				$valLen     = strlen($value);
-				$selfQuoted = $valLen >= 2 && ($value[0] === '"' || $value[0] === "'") && $value[$valLen - 1] === $value[0];
-
-				// Backtick substitutions preprocess their contents before parsing
-				// shell quotes. A backtick in a quoted field can close that outer
-				// substitution. Refuse fields anywhere inside it, including $().
-				if ($selfQuoted) {
-					foreach ($stack as $frame) {
-						if ($frame['kind'] === 'backtick') {
-							return '';
-						}
-					}
-				}
-
-				if (!$selfQuoted) {
-					// trusted raw value (path_* config): substitute in place so the
-					// template's own quotes (if any) survive around the value
-					$out .= $value;
-				} elseif ($quote === '') {
-					// outside any template quote the value stands on its own quotes.
-					// A dangling (odd) run of backslashes right before it would escape
-					// its opening quote (\'x' -> literal quote + unmatched quote); shed
-					// one so the run is even and the quote still opens
-					if ((strlen($out) - strlen(rtrim($out, '\\'))) % 2 === 1) {
-						$out = substr($out, 0, -1);
-					}
-
-					if (strlen($out) !== $process && $dollar($out)) {
-						return '';
-					}
-
-					$out .= $value;
-				} elseif ($stack[$top]['quoteEmpty'] && ($i + $tokenLen) < $len && $template[$i + $tokenLen] === $quote) {
-					// template wrapped the token exactly ("<arg>"): drop the pair
-					// so the already-escaped value stands on its own
-					$out = substr($out, 0, -1);
-
-					if (strlen($out) !== $process && $dollar($out)) {
-						return '';
-					}
-
-					$out .= $value;
-					$i    += 1;
-					$stack[$top]['quote'] = '';
-				} else {
-					// token sits inside a larger quoted word: close the template's
-					// quoting around the value so it cannot be re-interpreted. A
-					// dangling backslash inside double quotes would escape that closing
-					// quote. Inside single quotes every backslash is literal and must stay.
-					if ($quote === '"' && (strlen($out) - strlen(rtrim($out, '\\'))) % 2 === 1) {
-						$out = substr($out, 0, -1);
-					}
-
-					$out .= $quote . $value . $quote;
-				}
-
-				$i                        += $tokenLen;
-				$stack[$top]['quoteEmpty'] = false;
-
-				continue;
-			}
-		}
-
-		// the shell ends a backtick substitution at the next unescaped backtick,
-		// even one that looks quoted or nested, so only a plain close is followed
-		if ($ch === '`' && in_array('backtick', array_column($stack, 'kind'), true) &&
-			($quote !== '' || $stack[$top]['kind'] !== 'backtick')) {
-			return '';
-		}
-
-		// inside single quotes everything is literal until the closing quote;
-		// command substitution and backticks are not active there
-		if ($quote === "'") {
-			if ($ch === "'") {
-				$stack[$top]['quote'] = '';
-			}
-
-			$out .= $ch;
-			$stack[$top]['quoteEmpty'] = false;
+		if ($ch === '\\' && $quote !== "'" && preg_match('/\G\\\\<([A-Za-z0-9_]+)>/', $template, $m, 0, $i) === 1) {
+			// a backslash in front of a field would change the first quote of its value
+			$out .= $quoted[$m[1]] ? '' : $ch;
 			$i++;
+			$ch = '<';
+		}
+
+		if ($ch === '<' && preg_match('/\G<([A-Za-z0-9_]+)>/', $template, $m, 0, $i) === 1 && array_key_exists($m[1], $escaped_values)) {
+			$value = (string) $escaped_values[$m[1]];
+
+			if ($quoted[$m[1]]) {
+				// the value has its own quotes: close the quote of the template around it
+				$out .= $quote . $value . $quote;
+
+				$now['field'] = true;
+				$now['word'] .= '';
+				$count++;
+			} elseif (preg_match('~\A(?! )[A-Za-z0-9_./:\\\\ ()@%+=,\~\x80-\xff-]++(?<!\\\\)\z~', $value) === 1 &&
+				($outer === null || $quote !== '' || strpbrk($value, '()') === false)) {
+				// a path setting keeps the quotes of the template
+				$out .= $value;
+
+				$now['text'] = true;
+				$now['word'] .= $value;
+			} else {
+				return '';
+			}
+
+			$i += strlen($m[0]);
 
 			continue;
 		}
 
-		// The shell removes a backslash and the line break after it, which can join
-		// the text on both sides. Remove it here, and only after a blank, where
-		// there is nothing to join.
-		if ($ch === '\\' && ($template[$i + 1] ?? '') === "\n") {
-			if (!in_array(substr($out, -1), array(' ', "\t"), true)) {
+		if ($ch === '\\' && $next === "\n" && $quote !== "'") {
+			// The shell removes these two, which can join the text around them. Do it
+			// here, and only after a blank, where there is nothing to join.
+			if (($quote === '' && $now['word'] !== null) || !in_array(substr($out, -1), [' ', "\t"], true)) {
 				return '';
 			}
 
@@ -3336,227 +3302,141 @@ function substitute_script_path($template, $escaped_values) {
 			continue;
 		}
 
-		if ($ch === '\\' && substr($template, $i + 1, 2) === "\r\n") {
-			return '';
-		}
-
-		// A here-string is one word that is expanded once. A here-document is read
-		// by line, not by quoting, so copy a simple one as a whole. A < directly
-		// before a placeholder is neither: it reads from the file it names.
-		if ($quote === '' && $ch === '<' && ($template[$i + 1] ?? '') === '<' && preg_match('/\G<<[A-Za-z0-9_]+>/', $template, $unused, 0, $i) !== 1) {
-			// busybox reads <<<( as a here-document that ends at the word <(
-			if (preg_match('/\G<<<(?:\(|[A-Za-z0-9_]+>)/', $template, $unused, 0, $i) !== 0) {
-				return '';
-			}
-
-			if (($template[$i + 2] ?? '') === '<') {
-				$out .= '<<<';
-				$i   += 3;
-
-				continue;
-			}
-
-			if ($top > 0 || strpbrk(substr($template, 0, $i), '(#[') !== false ||
-				(preg_match($document[0], $template, $match, 0, $i) !== 1 && preg_match($document[1], $template, $match, 0, $i) !== 1)) {
-				return '';
-			}
-
-			$out .= $match[0];
-			$i   += strlen($match[0]);
-
-			continue;
-		}
-
-		// $[...] arithmetic reads its text as if it were double-quoted, and bash
-		// pairs the bracket after $$ when it parses but not when it expands
-		if ($ch === '$' && preg_match('/\G\$(?:\[|\$[(\[{])/', $template, $unused, 0, $i) !== 0) {
-			return '';
-		}
-
-		if ($quote === '' && strpbrk($ch, '($[<>#') !== false && preg_match($declined, $template, $unused, 0, $i) !== 0) {
-			return '';
-		}
-
-		if ($quote === '' && ($ch === '[' || $ch === ']')) {
-			$isOrdinary = preg_match($ordinary, substr($template, 0, $i)) === 1;
-
-			if ($ch === '[') {
-				// before version 4.4, bash evaluates the value of an array element
-				// that has any other bracket before its equals sign
-				if (preg_match('/=\((?:.*[ \t\n])?\z/s', substr($template, 0, $i)) !== 0 && preg_match('/\G\[(?:[ \t\n]|\[[ \t\n]|[0-9]*\]\+?=)/', $template, $unused, 0, $i) !== 1) {
+		if ($quote !== '' && $ch === $quote) {
+			$text  = $ch;
+			$quote = '';
+		} elseif ($ch === '$' && $quote !== "'") {
+			if ($next === '(' && ($template[$i + 2] ?? '') !== '(') {
+				if ($outer !== null) {
 					return '';
 				}
 
-				if (preg_match('/\G\[[0-9]*\]/', $template, $match, 0, $i) === 1) {
-					$number = $i + strlen($match[0]) - 1;
-				} elseif (!$isOrdinary) {
-					$subscript = true;
-				}
-			} elseif ($i !== $number && ($subscript || !$isOrdinary) && preg_match('/\G\](?:\+?=|\}[<>])/', $template, $unused, 0, $i) !== 0) {
-				return '';
-			}
-		}
-
-		// $$ is one expansion; its second $ does not start another
-		if ($ch === '$' && ($template[$i + 1] ?? '') === '$') {
-			$out .= '$$';
-			$stack[$top]['quoteEmpty'] = false;
-
-			// before version 5, bash reads $$ and a quoted value after it as $ and
-			// $'...' when it copies the text inside parentheses
-			$process = $top === 0 && strpos(substr($template, 0, $i), '(') === false ? strlen($out) : -1;
-
-			$i += 2;
-
-			continue;
-		}
-
-		if ($ch === '$' && ($template[$i + 1] ?? '') === '{') {
-			if (preg_match($parameter, $template, $variable, 0, $i) !== 1) {
-				return '';
-			}
-
-			$out .= $variable[0];
-			$i += strlen($variable[0]);
-			$stack[$top]['quoteEmpty'] = false;
-
-			continue;
-		}
-
-		if ($ch === '$' && substr($template, $i, 3) === '$((') {
-			if (preg_match($arithmetic, $template, $match, 0, $i) !== 1) {
-				return '';
-			}
-
-			$out .= $match[0];
-			$i   += strlen($match[0]);
-			$stack[$top]['quoteEmpty'] = false;
-
-			continue;
-		}
-
-		// A closing parenthesis ends a substitution, so follow the pairs inside
-		// one. A case pattern has no opening parenthesis and a comment can hide a
-		// closing one: decline those.
-		if ($quote === '' && $stack[$top]['kind'] !== 'top') {
-			if ($ch === '#' && preg_match('~[A-Za-z0-9_$/.:=?%@,+-]~', $template[$i - 1]) !== 1 ||
-				preg_match('/\Gcase(?=\s|$)/', $template, $unused, 0, $i) !== 0 && strpos(" \t\r\n;|&(`", $template[$i - 1]) !== false) {
-				return '';
-			}
-
-			if ($ch === '(') {
-				$out    .= '(';
-				$stack[] = array('quote' => '', 'quoteEmpty' => false, 'kind' => 'group');
-				$i++;
-
-				continue;
-			}
-		}
-
-		// unquoted or inside double quotes: $(...) and backticks start a nested
-		// shell context whose quoting is independent of this frame, so push a
-		// fresh frame and judge any token inside against that context
-		if ($ch === '$' && $i + 1 < $len && $template[$i + 1] === '(') {
-			// the substitution is content of this frame's open quote, so a token
-			// right after its close must not be treated as an exact wrap
-			$stack[$top]['quoteEmpty'] = false;
-
-			$out .= '$(';
-			$i      += 2;
-			$stack[] = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'cmdsub'];
-
-			continue;
-		}
-
-		if ($ch === ')' && $quote === '' && in_array($stack[$top]['kind'], array('cmdsub', 'group'), true)) {
-			array_pop($stack);
-			$out .= ')';
-			$i++;
-
-			continue;
-		}
-
-		if ($ch === '`') {
-			// an unescaped backtick is live command substitution both unquoted and
-			// inside double quotes; only the matching close sits at quote-state ''
-			if ($stack[$top]['kind'] === 'backtick' && $quote === '') {
-				array_pop($stack);
+				$text             = '$(';
+				$now['expansion'] = true;
+				$now['word'] .= '';
+				$outer = [$now, $quote, $count];
+				$now   = $new;
+				$quote = '';
 			} else {
-				$stack[$top]['quoteEmpty'] = false;
-				$stack[]                   = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'backtick'];
-			}
+				// only $NAME and the like have one meaning everywhere inside $(...)
+				$text = $match('variable');
 
-			$out .= '`';
-			$i++;
-
-			continue;
-		}
-
-		if ($quote === '') {
-			if ($ch === '"' || $ch === "'") {
-				$stack[$top]['quote']      = $ch;
-				$stack[$top]['quoteEmpty'] = true;
-				$out .= $ch;
-				$i++;
-
-				continue;
-			}
-
-			if ($ch === '\\' && $i + 1 < $len) {
-				$next = $template[$i + 1];
-
-				// the backslash takes the next character with it, so neither has a
-				// meaning of its own below; only before a <token> is it emitted
-				// alone so \<arg> still substitutes
-				if ($next !== '<' || !preg_match('/\G<[A-Za-z0-9_]+>/', $template, $unused, 0, $i + 1)) {
-					$out .= $ch . $next;
-					$i   += 2;
-
-					continue;
+				if ($text === '' && $outer === null) {
+					$text = $match('number');
 				}
 
-				$out .= $ch;
-				$i++;
-
-				continue;
-			}
-		} elseif ($quote === '"') {
-			if ($ch === '"') {
-				$stack[$top]['quote'] = '';
-				$out .= $ch;
-				$i++;
-
-				continue;
-			}
-
-			if ($ch === '\\' && $i + 1 < $len) {
-				$next = $template[$i + 1];
-
-				// inside double quotes a backslash is literal unless it escapes one
-				// of " ' \ $ ` - escaping $/` keeps a \$(...) or \`...` from being
-				// treated as a live command substitution
-				if ($next === '"' || $next === "'" || $next === '\\' || $next === '$' || $next === '`') {
-					$out .= $ch . $next;
-					$i                        += 2;
-					$stack[$top]['quoteEmpty'] = false;
-
-					continue;
+				if ($text !== '') {
+					$now['expansion'] = true;
+					$now['word'] .= '';
+				} elseif ($outer === null) {
+					$text        = $match('dollar' . $quote);
+					$now['text'] = true;
+					$now['word'] .= '$';
 				}
+			}
+		} elseif ($ch === '`' && $quote !== "'") {
+			$text             = $outer === null ? $match('backtick') : '';
+			$now['expansion'] = true;
+			$now['word'] .= '';
+		} elseif ($quote !== '') {
+			$text = $match($quote);
+			$now['word'] .= str_replace('\\', '', $text);
+		} elseif ($ch === '"' || $ch === "'") {
+			$now['text'] = true;
+			$now['word'] .= '';
 
-				$out .= $ch;
-				$i++;
-				$stack[$top]['quoteEmpty'] = false;
+			if (preg_match('/\G(["\'])<([A-Za-z0-9_]+)>\1/', $template, $m, 0, $i) === 1 && $quoted[$m[2]]) {
+				// the value replaces the quotes of the template
+				$out .= $escaped_values[$m[2]];
+				$i += strlen($m[0]);
+
+				$now['field'] = true;
+				$count++;
 
 				continue;
 			}
+
+			$text = $quote = $ch;
+		} elseif ($ch === ' ' || $ch === "\t") {
+			if ($now['word'] !== null && !$finish()) {
+				return '';
+			}
+
+			$text = $ch;
+		} elseif (strpos(";|&\n", $ch) !== false) {
+			if (!$finish() || ($ch === "\n" && $outer !== null)) {
+				return '';
+			}
+
+			// some shells read &>file as & and >file, so a command has to end after it
+			$text = $ch === '&' && $next === '>' ? $match('both') : $ch;
+			$now  = $new;
+		} elseif ($ch === '(') {
+			// a subshell in place of a command name; (( starts a calculation
+			if ($outer === null && $next !== '(' && $now['command'] === null && $now['word'] === null && !$now['target']) {
+				$text = $ch;
+				$group++;
+			}
+		} elseif ($ch === ')') {
+			if (!$finish() || ($outer === null && $group === 0)) {
+				return '';
+			}
+
+			$text = $ch;
+
+			if ($outer !== null) {
+				[$now, $quote, $earlier] = $outer;
+				$outer                   = null;
+
+				// what a command prints for a field can be assigned, but not run
+				if ($now['command'] === null && $count > $earlier && !$now['target'] && strpos($now['word'], '=') === false) {
+					return '';
+				}
+			} else {
+				$now = $new;
+				$group--;
+			}
+		} elseif (($now['word'] === null || $ch === '<' || $ch === '>') && ($text = $match('copy') . $match('redirect')) !== '') {
+			// digits belong to the redirect only at the start of a word
+			if (!$finish()) {
+				return '';
+			}
+
+			$now['target'] = strpos($text, '&') === false;
+		} elseif ($now['word'] === null && $ch === '#') {
+			$text = $outer === null && !$now['target'] ? $match('comment') : '';
+		} elseif ($ch === '{' || $ch === '}') {
+			if ($now['word'] !== null || $now['target']) {
+				return '';
+			}
+
+			if ($now['command'] !== null) {
+				$text             = $match('brace');
+				$now['expansion'] = true;
+				$now['word']      = $text;
+			} elseif ($ch === '}' || ctype_space($next)) {
+				// a word in front of a command
+				$text = $ch;
+			}
+		} elseif ($now['word'] === null && $now['command'] === null && !$now['target'] && $outer === null && $ch === '[' && $next === '[') {
+			$text = $match('test');
+		} elseif ($now['word'] === null && $now['command'] === null && !$now['target'] && ($text = $match('for')) !== '') {
+			$now['command'] = 'for';
+		} else {
+			$text        = $match('');
+			$now['text'] = true;
+			$now['word'] .= str_replace('\\', '', $text);
 		}
 
-		$out .= $ch;
-		$stack[$top]['quoteEmpty'] = false;
-		$i++;
+		if ($text === '') {
+			return '';
+		}
+
+		$out .= $text;
+		$i += strlen($text);
 	}
 
-	return $out;
+	return $quote === '' && $outer === null && $group === 0 && $finish() ? $out : '';
 }
 
 /**

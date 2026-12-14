@@ -53,12 +53,13 @@ $cases = [
 	['"\\\'"', [], '"\\\'"'],
 	["'a'", [], "'a'"],
 	['"a"', [], '"a"'],
-	['<a>', ['a' => '"safe"'], '"safe"'],
+	['x <a>', ['a' => '"safe"'], 'x "safe"'],
+	['<a>', ['a' => '"safe"'], ''],
 	// command-substitution, backtick and escaped-dollar/backtick template shapes:
 	// the scanner parses $(...) and backticks as nested contexts with their own
 	// quoting and treats \$ / \` as escaped, so a self-quoting value stays literal
-	['"$(printf %s <field>)"', ['field' => "'p'"], '"$(printf %s \'p\')"'],
-	['$(printf %s <field>)', ['field' => "'p'"], '$(printf %s \'p\')'],
+	['x "$(printf %s <field>)"', ['field' => "'p'"], 'x "$(printf %s \'p\')"'],
+	['x $(printf %s <field>)', ['field' => "'p'"], 'x $(printf %s \'p\')'],
 	['"`printf %s <field>`"', ['field' => "'p'"], ''],
 	['`printf %s <field>`', ['field' => "'p'"], ''],
 	['`printf %s <field>`', ['field' => 'configured-path'], '`printf %s configured-path`'],
@@ -70,30 +71,30 @@ $cases = [
 	['"prefix' . "\\\r\n" . '<field>"', ['field' => "'p'"], ''],
 	['"${HOME}" <field>', ['field' => "'p'"], '"${HOME}" \'p\''],
 	['"<<" <field>', ['field' => "'p'"], '"<<" \'p\''],
-	['"\\$(<field>)"', ['field' => "'p'"], '"\\$("\'p\'")"'],
-	['"\\`<field>"', ['field' => "'p'"], '"\\`"\'p\'""'],
-	['\\$(<field>)', ['field' => "'p'"], '\\$(\'p\')'],
-	['\\`<field>', ['field' => "'p'"], '\\`\'p\''],
-	// Nested grammar keeps the field in its own quotes or rejects the template.
-	['"$( (true); printf %s <field>)"', ['field' => "'p'"], '"$( (true); printf %s \'p\')"'],
+	['x "\\$(<field>)"', ['field' => "'p'"], 'x "\\$("\'p\'")"'],
+	['x "\\`<field>"', ['field' => "'p'"], 'x "\\`"\'p\'""'],
+	['x \\$<field>', ['field' => "'p'"], 'x \\$\'p\''],
+	['x \\`<field>', ['field' => "'p'"], 'x \\`\'p\''],
+	// A substitution of plain commands keeps the field in its own quotes or rejects the template.
+	['"$( (true); printf %s <field>)"', ['field' => "'p'"], ''],
 	['"$( ((true)); printf %s <field>)"', ['field' => "'p'"], ''],
 	['"$(case x in x) printf %s <field>;; esac)"', ['field' => "'p'"], ''],
-	['"$(printf %s <field>; (true))"', ['field' => "'p'"], '"$(printf %s \'p\'; (true))"'],
+	['x "$(printf %s <field>; true)"', ['field' => "'p'"], 'x "$(printf %s \'p\'; true)"'],
 	['"$(printf %s <field> # )\n)"', ['field' => "'p'"], ''],
 	['"$(cat <<EOF\n<field>\nEOF\n)"', ['field' => "'p'"], ''],
 	['"`(true); printf %s <field>`"', ['field' => "'p'"], ''],
 	['"$((1 + <field>))"', ['field' => "'p'"], ''],
 	// A field right after a nested substitution is not an exact wrap of the
 	// outer quote; its closing ) or backtick and that quote must survive.
-	['"$(printf x)<field>"', ['field' => "'p'"], '"$(printf x)"\'p\'""'],
-	['"`printf x`<field>"', ['field' => "'p'"], '"`printf x`"\'p\'""'],
+	['x "$(printf x)<field>"', ['field' => "'p'"], 'x "$(printf x)"\'p\'""'],
+	['x "`printf x`<field>"', ['field' => "'p'"], 'x "`printf x`"\'p\'""'],
 	['"$(printf x)<path>"', ['path' => '/space path'], '"$(printf x)/space path"'],
 	// Grouping, redirection and plain ${...} operators cannot evaluate a field.
-	['$(cmd 2>/dev/null) <field>', ['field' => "'p'"], '$(cmd 2>/dev/null) \'p\''],
+	['x $(cmd 2>/dev/null) <field>', ['field' => "'p'"], 'x $(cmd 2>/dev/null) \'p\''],
 	['cmd ${FOO:-x} <field>', ['field' => "'p'"], 'cmd ${FOO:-x} \'p\''],
 	['cmd $((1+2)) <field>', ['field' => "'p'"], 'cmd $((1+2)) \'p\''],
 	// Placeholders without a value are removed before the template is judged.
-	['a\\<gone> "<field>"', ['field' => "'p'"], 'a\\ \'p\''],
+	['x a\\<gone> "<field>"', ['field' => "'p'"], 'x a\\ \'p\''],
 	['a ><gone>& <field>', ['field' => "'p'"], ''],
 	['a "$<empty>[<field>]"', ['field' => "'p'", 'empty' => ''], ''],
 	// The word after >& or <& takes no field, whatever form that word has.
@@ -119,7 +120,7 @@ $cases = [
 	['a "$$(b <field>)"', ['field' => "'p'"], ''],
 	['a "$$" <field>', ['field' => "'p'"], 'a "$$" \'p\''],
 	['a `b \'`c`\' <field>', ['field' => "'p'"], ''],
-	['"$(a \\) <field>)"', ['field' => "'p'"], '"$(a \\) \'p\')"'],
+	['x "$(a \\) <field>)"', ['field' => "'p'"], 'x "$(a \\) \'p\')"'],
 ];
 
 foreach ($cases as $index => [$template, $values, $expected]) {
@@ -134,9 +135,9 @@ $payloads = ['', '0', 'hello world', "single'quote", '"double"', 'line' . "\n" .
 	'; touch ' . escapeshellarg($marker) . '; #', '${HOME}', '* ? [abc]', 'é 日本語'];
 $count = count($cases);
 
-$run_shell = function ($argument, $expected, $label) use ($check, $marker) {
+$run_shell = function ($command, $expected, $label) use ($check, $marker) {
 	$pipes   = [];
-	$process = proc_open(['sh', '-c', 'printf %s ' . $argument], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open(['sh', '-c', $command], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 
 	if (!is_resource($process)) {
 		throw new RuntimeException('Cannot start POSIX shell');
@@ -159,9 +160,9 @@ try {
 					$suffix   = in_array($shape, ['suffix', 'embedded'], true) ? 'suffix' : '';
 					$template = $quote . $prefix . str_repeat('\\', $slashes) . '<field>' . ($shape === 'adjacent' ? '<other>' : '') . $suffix . $quote;
 					$escaped  = $value === '' ? escapeshellarg($value) : cacti_escapeshellarg($value);
-					$argument = substitute_script_path($template, ['field' => $escaped, 'other' => cacti_escapeshellarg('other')]);
+					$command  = substitute_script_path('printf %s ' . $template, ['field' => $escaped, 'other' => cacti_escapeshellarg('other')]);
 					$expected = $prefix . str_repeat('\\', $quote === "'" ? $slashes : intdiv($slashes, 2)) . str_replace(["\r", "\n"], '', $value) . ($shape === 'adjacent' ? 'other' : '') . $suffix;
-					$run_shell($argument, $expected, 'shell ' . $count);
+					$run_shell($command, $expected, 'shell ' . $count);
 					$count++;
 				}
 			}
@@ -171,9 +172,9 @@ try {
 	foreach ($payloads as $value) {
 		foreach (['"$(printf x)<field>"', '"`printf x`<field>"'] as $template) {
 			$escaped  = $value === '' ? escapeshellarg($value) : cacti_escapeshellarg($value);
-			$argument = substitute_script_path($template, ['field' => $escaped]);
+			$command  = substitute_script_path('printf %s ' . $template, ['field' => $escaped]);
 			$expected = 'x' . str_replace(["\r", "\n"], '', $value);
-			$run_shell($argument, $expected, 'nested ' . $count);
+			$run_shell($command, $expected, 'nested ' . $count);
 			$count++;
 		}
 	}
