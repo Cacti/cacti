@@ -40,6 +40,18 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	/** Seconds of clock difference tolerated on exp, nbf and iat. */
 	public const CLOCK_SKEW = 60;
 
+	/** The account is already linked to this issuer and subject. */
+	public const LINK_KEPT = 'kept';
+
+	/** No account of the claimed name exists; one is provisioned. */
+	public const LINK_NEW = 'new';
+
+	/** A never-linked account is linked by Link Accounts Created Before Identity Linking. */
+	public const LINK_LEGACY = 'legacy';
+
+	/** An existing account is adopted by Link Existing Accounts. */
+	public const LINK_EXISTING = 'existing';
+
 	/**
 	 * Asymmetric ID token signature algorithms and the JWK key types that can
 	 * carry them. HMAC algorithms are absent on purpose: a JWKS is public, so a
@@ -71,7 +83,43 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			'group_claim'     => gnrv('oidc_group_claim'),
 			'group_name'      => gnrv('oidc_group_name'),
 			'link_existing'   => isrv('oidc_link_existing') ? 'on' : '',
+			'private_network' => isrv('oidc_private_network') ? 'on' : '',
+			// The 1.3.0 upgrade turns this on for providers that already existed.
+			'link_legacy'     => isrv('oidc_link_legacy') ? 'on' : '',
 		];
+	}
+
+	/**
+	 * Log changes to a provider's security-relevant settings.
+	 *
+	 * login_providers.php calls this after a successful save, so the Cacti log
+	 * records who let a provider reach private addresses or link existing
+	 * accounts, and when.
+	 *
+	 * @param int    $id     The saved login_providers.id.
+	 * @param string $name   The provider's name.
+	 * @param array  $before The parameters stored before the save.
+	 * @param array  $saved  The parameters just saved.
+	 */
+	public static function logSettingChanges(int $id, string $name, array $before, array $saved): void {
+		$settings = [
+			'private_network' => 'Allow a Private Network Address',
+			'link_legacy'     => 'Link Accounts Created Before Identity Linking',
+			'link_existing'   => 'Link Existing Accounts',
+		];
+
+		$user = db_fetch_cell_prepared('SELECT username FROM user_auth WHERE id = ?', [(int) ($_SESSION[SESS_USER_ID] ?? 0)]);
+
+		foreach ($settings as $key => $label) {
+			$after = (string) ($saved[$key] ?? '');
+
+			if ($after === (string) ($before[$key] ?? '')) {
+				continue;
+			}
+
+			cacti_log(sprintf("SECURITY: User '%s' turned %s '%s' for Login Provider '%s' (id %d)",
+				(string) $user, $after === 'on' ? 'on' : 'off', $label, $name, $id), false, 'AUTH');
+		}
 	}
 
 	public function getButtonLabel(): string {
@@ -161,7 +209,7 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 
 		$discovery = $this->discover();
 
-		$token = cacti_http('POST', $discovery['token_endpoint'], [
+		$token = cacti_http('POST', $discovery['token_endpoint'], $this->httpOptions() + [
 			'headers' => ['Content-Type: application/x-www-form-urlencoded'],
 			'body'    => http_build_query([
 				'grant_type'    => 'authorization_code',
@@ -205,7 +253,7 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 		$subject         = (string) $claims['sub'];
 
 		if (!empty($tokens['access_token']) && !empty($discovery['userinfo_endpoint'])) {
-			$userinfo = cacti_http('GET', $discovery['userinfo_endpoint'], [
+			$userinfo = cacti_http('GET', $discovery['userinfo_endpoint'], $this->httpOptions() + [
 				'headers' => ['Authorization: Bearer ' . $tokens['access_token']],
 			]);
 
@@ -242,14 +290,9 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			return LoginResult::failure(__('Access Denied!  Login Failed.'));
 		}
 
-		// An existing account that was never linked would be claimed by its
-		// username alone. That is allowed only when the administrator has said
-		// the username claim is trustworthy enough to adopt existing accounts.
-		if ($linked === null && $this->param('link_existing') !== 'on' && $this->unlinkedAccountExists($issuer, $username)) {
-			if ($this->debugEnabled) {
-				cacti_log('OIDC: username claim for provider \'' . $this->getName() . '\' names an existing account that is not linked, and Link Existing Accounts is off', false, 'AUTH');
-			}
+		$link = $linked === null ? $this->existingAccountLink($issuer, $username) : self::LINK_KEPT;
 
+		if ($link === null) {
 			return LoginResult::failure(__('Access Denied!  Login Failed.'));
 		}
 
@@ -270,6 +313,8 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			// passed the enabled and access checks.
 			'issuer'    => $issuer,
 			'subject'   => $subject,
+			// How the account came to this identity, for the link audit log.
+			'link'      => $link,
 		], (bool) ($saved['remember'] ?? false),
 			$authenticatedAt, $saved['challenge'] ?? '');
 	}
@@ -351,24 +396,75 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	}
 
 	/**
-	 * Tell whether an account in this provider's realm exists with no link at this issuer.
+	 * Decide whether a sign-in with no identity link may use an existing account.
+	 *
+	 * Only accounts in this provider's own realm are considered; a local, LDAP
+	 * or other provider's account is never adopted. With no such account the
+	 * sign-in provisions a new one, and more than one account of that name is
+	 * ambiguous and refused.
+	 *
+	 * An account that has never had an identity link was created before links
+	 * existed. With Link Accounts Created Before Identity Linking on, it is
+	 * linked on this sign-in once login_sso_complete() has applied the enabled,
+	 * locked and access checks. That trusts the username claim once, as Cacti
+	 * did before identity links, so the setting is off for new providers. Any
+	 * other existing account, or a never-linked one with that setting off, is
+	 * adopted only when Link Existing Accounts is on.
+	 *
+	 * Callers have already refused an account linked to another subject at
+	 * this issuer.
 	 *
 	 * @param string $issuer   The verified ID token issuer.
 	 * @param string $username The username the claims resolved to.
 	 *
-	 * @return bool True when the account exists and has no identity link at this issuer.
+	 * @return string|null A LINK_* reason when the sign-in may continue, or null to refuse it.
 	 */
-	protected function unlinkedAccountExists(string $issuer, string $username): bool {
-		return (int) db_fetch_cell_prepared('SELECT COUNT(*)
+	protected function existingAccountLink(string $issuer, string $username): ?string {
+		$accounts = db_fetch_assoc_prepared('SELECT ua.username,
+			CASE WHEN EXISTS (SELECT 1 FROM user_auth_identity AS uai WHERE uai.user_id = ua.id) THEN 1 ELSE 0 END AS linked
 			FROM user_auth AS ua
-			LEFT JOIN user_auth_identity AS uai
-			ON uai.user_id = ua.id
-			AND uai.provider_id = ?
-			AND uai.issuer = ?
 			WHERE ua.username = ?
-			AND ua.realm = ?
-			AND uai.user_id IS NULL',
-			[$this->getId(), $issuer, $username, $this->realm()]) > 0;
+			AND ua.realm = ?',
+			[$username, $this->realm()]);
+
+		$total = cacti_sizeof($accounts);
+
+		if ($total > 1) {
+			cacti_log(sprintf("OIDC: username claim for provider '%s' matches %d accounts in its realm, so none is linked", $this->getName(), $total), false, 'AUTH');
+
+			return null;
+		}
+
+		if ($total === 0) {
+			return self::LINK_NEW;
+		}
+
+		// The column's collation equates names that differ in case, accents,
+		// width or invisible characters, so a different name chosen at the IdP
+		// could otherwise match. Only an exact match may adopt the account.
+		if ((string) $accounts[0]['username'] !== $username) {
+			cacti_log(sprintf("OIDC: username claim for provider '%s' only resembles the account '%s' in its realm, so it is not linked", $this->getName(), $accounts[0]['username']), false, 'AUTH');
+
+			return null;
+		}
+
+		$linked = (int) $accounts[0]['linked'];
+
+		if ($linked === 0 && $this->param('link_legacy') === 'on') {
+			return self::LINK_LEGACY;
+		}
+
+		if ($this->param('link_existing') === 'on') {
+			return self::LINK_EXISTING;
+		}
+
+		if ($linked === 0) {
+			cacti_log(sprintf("OIDC: account '%s' of provider '%s' has never been linked to an identity at issuer '%s'. If the account was created by this provider, turn on Link Accounts Created Before Identity Linking; otherwise turn on Link Existing Accounts for a one-time adoption, but only if users cannot change the Username Claim", $username, $this->getName(), $issuer), false, 'AUTH');
+		} elseif ($this->debugEnabled) {
+			cacti_log('OIDC: username claim for provider \'' . $this->getName() . '\' names an account linked to another identity, and Link Existing Accounts is off', false, 'AUTH');
+		}
+
+		return null;
 	}
 
 	/**
@@ -432,6 +528,16 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 
 		$key = [$this->getId(), $issuer, $subject];
 
+		if ((int) db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM user_auth_identity
+			WHERE provider_id = ?
+			AND issuer = ?
+			AND subject = ?
+			AND user_id = ?',
+			[...$key, $userId]) === 1) {
+			return true;
+		}
+
 		db_execute_prepared('DELETE FROM user_auth_identity
 			WHERE provider_id = ?
 			AND issuer = ?
@@ -444,13 +550,38 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			VALUES (?, ?, ?, ?)',
 			[...$key, $userId]);
 
-		return (int) db_fetch_cell_prepared('SELECT COUNT(*)
+		$linked = (int) db_fetch_cell_prepared('SELECT COUNT(*)
 			FROM user_auth_identity
 			WHERE provider_id = ?
 			AND issuer = ?
 			AND subject = ?
 			AND user_id = ?',
 			[...$key, $userId]) === 1;
+
+		if ($linked) {
+			$reasons = [
+				self::LINK_LEGACY   => ' because Link Accounts Created Before Identity Linking is on',
+				self::LINK_EXISTING => ' because Link Existing Accounts is on',
+			];
+
+			cacti_log(sprintf("SECURITY: OIDC provider '%s' linked account '%s' (id %d) to issuer '%s' and subject '%s'%s",
+				$this->getName(),
+				(string) db_fetch_cell_prepared('SELECT username FROM user_auth WHERE id = ?', [$userId]),
+				$userId, self::logSafe($issuer), self::logSafe($subject), $reasons[$claims['link'] ?? ''] ?? ''), false, 'AUTH');
+		}
+
+		return $linked;
+	}
+
+	/**
+	 * Make an IdP-supplied value safe for one Cacti log line.
+	 *
+	 * @param string $value The value.
+	 *
+	 * @return string The value with control characters replaced by '?'.
+	 */
+	private static function logSafe(string $value): string {
+		return (string) preg_replace('/[\x00-\x1F\x7F]/', '?', $value);
 	}
 
 	/**
@@ -540,7 +671,7 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			return null;
 		}
 
-		$jwks = cacti_http('GET', $discovery['jwks_uri']);
+		$jwks = cacti_http('GET', $discovery['jwks_uri'], $this->httpOptions());
 
 		if (!$jwks['success']) {
 			return null;
@@ -701,6 +832,24 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	}
 
 	/**
+	 * The cacti_http() options for every request to the IdP.
+	 *
+	 * With Private Network on, the configured issuer's origin (scheme, host and
+	 * port) may resolve to a private or loopback address. No other origin may:
+	 * an endpoint the discovery document places on another host still has to
+	 * be public, and cacti_http() never follows a redirect.
+	 *
+	 * @return array The private_network_origins option, or [] when the setting is off.
+	 */
+	protected function httpOptions(): array {
+		if ($this->param('private_network') !== 'on') {
+			return [];
+		}
+
+		return ['private_network_origins' => [cacti_http_origin($this->discoveryUrl())]];
+	}
+
+	/**
 	 * Fetch and validate the IdP's discovery document.
 	 *
 	 * The document's issuer must be the URL it was fetched from, less the
@@ -718,7 +867,7 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			throw new \RuntimeException('OpenID discovery URL must use HTTPS');
 		}
 
-		$response = cacti_http('GET', $discoveryUrl);
+		$response = cacti_http('GET', $discoveryUrl, $this->httpOptions());
 
 		if (!$response['success']) {
 			throw new \RuntimeException('Unable to fetch OpenID discovery document');

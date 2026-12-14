@@ -1,0 +1,203 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Saves an OpenID Connect provider through login_providers.php form_save()
+ * against an in-memory database, and checks that turning Private Network or
+ * an account linking setting on or off is written to the Cacti log with the
+ * administrator's name, while a save that leaves them unchanged logs nothing.
+ *
+ * Usage: php OidcProviderSave.php
+ *
+ * This runs in its own process because it replaces the request helpers in
+ * the Cacti\Auth namespace, where the provider classes resolve them first.
+ */
+
+namespace Cacti\Auth;
+
+use RuntimeException;
+
+$root = dirname(__DIR__, 4);
+// Publishes Xdebug evidence to the changed-line gate, or to the request gate.
+require $root . '/tests/Helpers/FixtureCoverage.php';
+require $root . '/tests/bootstrap-unit.php';
+require $root . '/tests/Helpers/FakeMySQLPDO.php';
+require $root . '/tests/Helpers/SourceSlice.php';
+
+/**
+ * Tell whether the submitted form carries a field.
+ *
+ * @param string $name The field name.
+ *
+ * @return bool True when it was submitted.
+ */
+function isrv(string $name) : bool {
+	return isset($GLOBALS['oidc_save_request'][$name]);
+}
+
+/**
+ * Read a submitted field.
+ *
+ * @param string $name The field name.
+ *
+ * @return mixed The value, or '' when it was not submitted.
+ */
+function gnrv(string $name) : mixed {
+	return $GLOBALS['oidc_save_request'][$name] ?? '';
+}
+
+/**
+ * Accept a request field as already validated.
+ *
+ * @param string $name The field name.
+ */
+function gfrv(string $name) : void {
+}
+
+/**
+ * Accept a form value as valid.
+ *
+ * @param mixed  $value      The submitted value.
+ * @param string $name       The field name.
+ * @param string $regex      The validation pattern.
+ * @param bool   $allowNulls Whether blank is allowed.
+ * @param int    $error      The error number.
+ *
+ * @return mixed The value unchanged.
+ */
+function form_input_validate(mixed $value, string $name, string $regex, bool $allowNulls, int $error) : mixed {
+	return $value;
+}
+
+/**
+ * Keep the stored secret, as a blank secret field does.
+ *
+ * @param string $name   The field name.
+ * @param string $stored The stored value.
+ *
+ * @return string The stored value.
+ */
+function form_secret_value(string $name, string $stored) : string {
+	return $stored;
+}
+
+/**
+ * Report a form with no validation errors.
+ *
+ * @return bool Always false.
+ */
+function is_error_message() : bool {
+	return false;
+}
+
+/**
+ * Ignore the saved message.
+ *
+ * @param mixed ...$args The raise_message() arguments.
+ */
+function raise_message(mixed ...$args) : void {
+}
+
+/**
+ * Ignore the redirect after the save.
+ *
+ * @param string $header The header line.
+ */
+function header(string $header) : void {
+}
+
+/**
+ * Write the provider row and return its id.
+ *
+ * @param array  $save  The row.
+ * @param string $table The table name.
+ * @param string $key   The key column.
+ *
+ * @return int The row id.
+ */
+function sql_save(array $save, string $table, string $key) : int {
+	$GLOBALS['oidc_save_database']->prepare('INSERT OR REPLACE INTO login_providers (id, name, parameters) VALUES (?, ?, ?)')
+		->execute([(int) $save['id'], $save['name'], $save['parameters']]);
+
+	return (int) $save['id'];
+}
+
+/**
+ * Record log lines instead of writing them to the Cacti log.
+ *
+ * @param string $message The log message.
+ * @param mixed  ...$rest The remaining cacti_log() arguments.
+ */
+function cacti_log(string $message, mixed ...$rest) : void {
+	$GLOBALS['oidc_save_log'][] = $message;
+}
+
+$database = new \FakeMySQLPDO();
+$database->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
+$database->exec("CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, realm INTEGER, enabled TEXT DEFAULT 'on')");
+$database->exec('CREATE TABLE login_providers (id INTEGER PRIMARY KEY, name TEXT, parameters TEXT)');
+$database->exec("INSERT INTO user_auth (id, username, realm) VALUES (1, 'admin', 0), (2, 'template', 0)");
+$database_sessions["$database_hostname:$database_port:$database_default"] = $database;
+$GLOBALS['oidc_save_database']                                            = $database;
+
+cacti_fixture_source_function($root . '/login_providers.php', 'form_save', __NAMESPACE__);
+
+$_SESSION[SESS_USER_ID] = 1;
+
+/**
+ * Save provider 4 with the given checkboxes ticked and return what was logged.
+ *
+ * @param array<int, string> $checked The checkbox fields to submit.
+ *
+ * @return array<int, string> The log lines written by the save.
+ */
+function oidc_save_provider(array $checked) : array {
+	$GLOBALS['oidc_save_log']     = [];
+	$GLOBALS['oidc_save_request'] = [
+		'save_component_provider' => '1',
+		'id'                      => 4,
+		'type'                    => PROVIDER_TYPE_OPENID,
+		'user_id'                 => 2,
+		'name'                    => 'Corporate IdP',
+		'client_id'               => 'cacti',
+		'discovery_url'           => 'https://idp.corp.test',
+	] + array_fill_keys($checked, 'on');
+
+	form_save();
+
+	return $GLOBALS['oidc_save_log'];
+}
+
+$stored = static fn () : string => (string) (json_decode((string) $database->query('SELECT parameters FROM login_providers WHERE id = 4')->fetchColumn(), true)['private_network'] ?? 'missing');
+
+$line = static fn (string $state, string $label) : string => "SECURITY: User 'admin' turned $state '$label' for Login Provider 'Corporate IdP' (id 4)";
+
+$checks = [
+	'a new provider saved with all off logs nothing'       => oidc_save_provider([])                                         === [] && $stored() === '',
+	'turning Private Network on is logged'                 => oidc_save_provider(['oidc_private_network'])                   === [$line('on', 'Allow a Private Network Address')] && $stored() === 'on',
+	'saving it unchanged logs nothing'                     => oidc_save_provider(['oidc_private_network'])                   === [],
+	'turning it off and the linking settings on logs each' => oidc_save_provider(['oidc_link_legacy', 'oidc_link_existing']) === [
+		$line('off', 'Allow a Private Network Address'),
+		$line('on', 'Link Accounts Created Before Identity Linking'),
+		$line('on', 'Link Existing Accounts'),
+	] && $stored() === '',
+];
+
+foreach ($checks as $expectation => $held) {
+	if (!$held) {
+		throw new RuntimeException('form_save(): ' . $expectation . '.');
+	}
+}
+
+print json_encode(['passed' => count($checks)]);

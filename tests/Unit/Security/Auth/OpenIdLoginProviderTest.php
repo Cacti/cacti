@@ -17,7 +17,10 @@
  * unqualified call from within that namespace to a same-namespace function
  * before falling back to the real global one, so verifyIdToken()/discover()/
  * complete() transparently hit the canned responses set up per test instead
- * of making a real network call.
+ * of making a real network call. The stub records each request, and a URL
+ * with no canned response can be passed to the real cacti_http() when a test
+ * checks its address policy; those URLs name private or loopback addresses
+ * that are refused, or a closed loopback port, so no traffic leaves the host.
  */
 
 namespace Cacti\Auth {
@@ -32,14 +35,30 @@ namespace Cacti\Auth {
 		\cacti_log(...$args);
 	}
 
+	/**
+	 * Answer an IdP request from the canned responses, or from the real
+	 * cacti_http() when a test enables it, and record the request and result.
+	 *
+	 * @param string $method  The HTTP method.
+	 * @param string $url     The absolute URL.
+	 * @param array  $options The cacti_http() options.
+	 *
+	 * @return array{success: bool, status: int, body: string, error: string}
+	 */
 	function cacti_http(string $method, string $url, array $options = []): array {
 		$responses = $GLOBALS['__oidc_test_http_responses'] ?? [];
 
 		if (isset($responses[$url])) {
-			return $responses[$url];
+			$result = $responses[$url];
+		} elseif (!empty($GLOBALS['__oidc_test_real_http'])) {
+			$result = \cacti_http($method, $url, $options);
+		} else {
+			$result = ['success' => false, 'status' => 0, 'body' => '', 'error' => 'no stub response for ' . $url];
 		}
 
-		return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'no stub response for ' . $url];
+		$GLOBALS['__oidc_test_http_requests'][] = ['url' => $url, 'options' => $options, 'result' => $result];
+
+		return $result;
 	}
 }
 
@@ -231,6 +250,8 @@ namespace {
 
 	beforeEach(function () {
 		$GLOBALS['__oidc_test_http_responses'] = [];
+		$GLOBALS['__oidc_test_http_requests']  = [];
+		$GLOBALS['__oidc_test_real_http']      = false;
 		$_SESSION                              = [];
 		$_REQUEST                              = [];
 
@@ -885,9 +906,66 @@ namespace {
 		expect(oidc_test_provider(['link_existing' => 'on'])->complete()->success)->toBeFalse();
 	});
 
-	test('an existing unlinked account is adopted only when Link Existing Accounts is on', function (string $linkExisting, bool $accepted) {
+	test('a never-linked account in the provider realm is linked only with Link Accounts Created Before Identity Linking on', function (string $linkLegacy, bool $accepted) {
 		[$privateKey, $rsaDetails] = oidc_test_keypair();
+		$jwk                       = oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0];
 		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001), (7, 'alice', 0)");
+		oidc_stage_callback(oidc_signed_token(['preferred_username' => 'alice'], $privateKey), $jwk);
+		$GLOBALS['__oidc_test_log'] = [];
+
+		$provider = oidc_test_provider(['link_legacy' => $linkLegacy]);
+		$result   = $provider->complete();
+
+		expect($result->success)->toBe($accepted);
+
+		if (!$accepted) {
+			expect(implode("\n", $GLOBALS['__oidc_test_log']))->toContain("account 'alice' of provider 'Test OIDC' has never been linked to an identity at issuer 'https://idp.example.test'. If the account was created by this provider, turn on Link Accounts Created Before Identity Linking; otherwise turn on Link Existing Accounts for a one-time adoption");
+
+			return;
+		}
+
+		// login_sso_complete() writes the link once the account passes its checks,
+		// and the link is audited; from then on the subject names the account.
+		expect($result->claims['link'])->toBe(OpenIdLoginProvider::LINK_LEGACY)
+			->and($provider->linkIdentity(5, $result->claims))->toBeTrue()
+			->and(implode("\n", $GLOBALS['__oidc_test_log']))->toContain("SECURITY: OIDC provider 'Test OIDC' linked account 'alice' (id 5) to issuer 'https://idp.example.test' and subject 'user-1' because Link Accounts Created Before Identity Linking is on");
+
+		oidc_stage_callback(oidc_signed_token(['preferred_username' => 'someone-else'], $privateKey), $jwk);
+		$again = $provider->complete();
+
+		expect($again->success)->toBeTrue()->and($again->username)->toBe('alice')->and($again->claims['link'])->toBe(OpenIdLoginProvider::LINK_KEPT);
+	})->with([
+		'off, the default for a new provider' => ['', false],
+		'on'                                  => ['on', true],
+	]);
+
+	test('a user who renames their username claim to match a never-linked account is stopped unless the legacy setting allows it', function (array $parameters, bool $accepted) {
+		[$privateKey, $rsaDetails] = oidc_test_keypair();
+		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001)");
+		oidc_stage_callback(oidc_signed_token(['sub' => 'mallory-subject', 'preferred_username' => 'alice'], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
+
+		expect(oidc_test_provider($parameters)->complete()->success)->toBe($accepted);
+	})->with([
+		'both settings off'                   => [[], false],
+		'legacy linking on, account unlinked' => [['link_legacy' => 'on'], true],
+	]);
+
+	test('the legacy setting never moves an account that has been linked', function (string $issuer, string $subject) {
+		[$privateKey, $rsaDetails] = oidc_test_keypair();
+		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001)");
+		$this->oidcDb->exec("INSERT INTO user_auth_identity (provider_id, issuer, subject, user_id) VALUES (1, '$issuer', '$subject', 5)");
+		oidc_stage_callback(oidc_signed_token(['sub' => 'mallory-subject', 'preferred_username' => 'alice'], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
+
+		expect(oidc_test_provider(['link_legacy' => 'on'])->complete()->success)->toBeFalse();
+	})->with([
+		'linked at this issuer'    => ['https://idp.example.test', 'alice-subject'],
+		'linked at another issuer' => ['https://old-idp.example.test', 'alice-subject'],
+	]);
+
+	test('an account linked under another issuer is adopted only when Link Existing Accounts is on', function (string $linkExisting, bool $accepted) {
+		[$privateKey, $rsaDetails] = oidc_test_keypair();
+		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001)");
+		$this->oidcDb->exec("INSERT INTO user_auth_identity (provider_id, issuer, subject, user_id) VALUES (1, 'https://old-idp.example.test', 'old-subject', 5)");
 		oidc_stage_callback(oidc_signed_token(['preferred_username' => 'alice'], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
 
 		$result = oidc_test_provider(['link_existing' => $linkExisting])->complete();
@@ -896,6 +974,37 @@ namespace {
 	})->with([
 		'off' => ['', false],
 		'on'  => ['on', true],
+	]);
+
+	test('a username claim matching several accounts in the provider realm is refused and logged', function (string $linkExisting) {
+		[$privateKey, $rsaDetails] = oidc_test_keypair();
+		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001), (6, 'alice', 1001)");
+		oidc_stage_callback(oidc_signed_token(['preferred_username' => 'alice'], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
+		$GLOBALS['__oidc_test_log'] = [];
+
+		expect(oidc_test_provider(['link_existing' => $linkExisting])->complete()->success)->toBeFalse()
+			->and(implode("\n", $GLOBALS['__oidc_test_log']))->toContain('matches 2 accounts in its realm');
+	})->with([
+		'Link Existing Accounts off' => [''],
+		'Link Existing Accounts on'  => ['on'],
+	]);
+
+	test('a same-named account in another realm is never linked', function (int $realm) {
+		[$privateKey, $rsaDetails] = oidc_test_keypair();
+		$this->oidcDb->exec("INSERT INTO user_auth VALUES (7, 'alice', $realm)");
+		oidc_stage_callback(oidc_signed_token(['preferred_username' => 'alice'], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
+		$GLOBALS['__oidc_test_log'] = [];
+
+		// The claim names an account still to be provisioned in this provider's
+		// realm: login_sso_complete() looks accounts up in that realm only, so
+		// the other realm's account is neither adopted nor linked.
+		$result = oidc_test_provider(['link_legacy' => 'on'])->complete();
+
+		expect($result->success)->toBeTrue()
+			->and($result->claims['link'])->toBe(OpenIdLoginProvider::LINK_NEW);
+	})->with([
+		'local account'                  => [0],
+		'another login provider account' => [1002],
 	]);
 
 	test('a person with no account resolves to the claimed username for provisioning', function () {
@@ -963,7 +1072,7 @@ namespace {
 	// linkIdentity()
 	// -----------------------------------------------------------------------
 
-	test('the callback links an account, refuses an identity it cannot link, and deleting the provider drops its links', function (string $mode, int $passed) {
+	test('the callback links an account, refuses an identity or account it cannot link, and deleting the provider drops its links', function (string $mode, int $passed) {
 		// The fixture writes to its own in-memory database in a separate process:
 		// other files in this suite stub db_execute_prepared() in Cacti\Auth.
 		$pipes   = [];
@@ -977,15 +1086,19 @@ namespace {
 			->and($errors)->toBe('')
 			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe($passed);
 	})->with([
-		'link and linkIdentity()'         => ['all', 10],
-		'subject linked to another user'  => ['conflict', 1],
-		'identity that cannot be stored'  => ['unlinkable', 1],
+		'link and linkIdentity()'            => ['all', 12],
+		'subject linked to another user'     => ['conflict', 1],
+		'identity that cannot be stored'     => ['unlinkable', 1],
+		'disabled account'                   => ['disabled', 1],
+		'locked account'                     => ['locked', 1],
+		'local account of the same name'     => ['local', 1],
+		'new account refused after creation' => ['provision', 1],
 	]);
 
 	test('refusals are logged when provider debugging is on', function (string $claimed, string $logged) {
 		[$privateKey, $rsaDetails] = oidc_test_keypair();
 		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001), (6, 'bob', 1001)");
-		$this->oidcDb->exec("INSERT INTO user_auth_identity (provider_id, issuer, subject, user_id) VALUES (1, 'https://idp.example.test', 'alice-subject', 5)");
+		$this->oidcDb->exec("INSERT INTO user_auth_identity (provider_id, issuer, subject, user_id) VALUES (1, 'https://idp.example.test', 'alice-subject', 5), (1, 'https://old-idp.example.test', 'bob-subject', 6)");
 		oidc_stage_callback(oidc_signed_token(['preferred_username' => $claimed], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
 
 		$provider = new class(['id' => 1, 'name' => 'Test OIDC', 'type' => PROVIDER_TYPE_OPENID, 'enabled' => 'on', 'debug' => 'on', 'parameters' => json_encode(['client_id' => 'test-client', 'discovery_url' => 'https://idp.example.test'])]) extends OpenIdLoginProvider {
@@ -996,8 +1109,8 @@ namespace {
 		expect($provider->complete()->success)->toBeFalse()
 			->and(implode("\n", $GLOBALS['__oidc_test_log']))->toContain($logged);
 	})->with([
-		'claim names a linked account'    => ['alice', 'linked to a different subject'],
-		'claim names an unlinked account' => ['bob', 'Link Existing Accounts is off'],
+		'claim names a linked account'                       => ['alice', 'linked to a different subject'],
+		'claim names an account linked under another issuer' => ['bob', 'linked to another identity, and Link Existing Accounts is off'],
 	]);
 
 	test('linkIdentity() refuses values that cannot be stored exactly', function (int $userId, array $claims) {
@@ -1010,12 +1123,126 @@ namespace {
 		'long issuer'     => [5, ['issuer' => 'https://idp.example.test/' . str_repeat('i', 240), 'subject' => 's']],
 	]);
 
-	test('collectParameters() stores Link Existing Accounts as on or blank', function (array $request, string $expected) {
-		$_REQUEST = $request;
+	test('collectParameters() stores each OpenID Connect checkbox as on or blank, so a new provider starts with all off', function (string $field, string $key) {
+		$_REQUEST = [$field => 'on'];
 
-		expect(OpenIdLoginProvider::collectParameters()['link_existing'])->toBe($expected);
+		expect(OpenIdLoginProvider::collectParameters()[$key])->toBe('on');
+
+		$_REQUEST = [];
+
+		expect(OpenIdLoginProvider::collectParameters()[$key])->toBe('');
 	})->with([
-		'checked'   => [['oidc_link_existing' => 'on'], 'on'],
-		'unchecked' => [[], ''],
+		'Link Existing Accounts' => ['oidc_link_existing', 'link_existing'],
+		'Private Network'        => ['oidc_private_network', 'private_network'],
+		'legacy linking'         => ['oidc_link_legacy', 'link_legacy'],
+	]);
+
+	// -----------------------------------------------------------------------
+	// Private Network: the issuer's origin may use a private address
+	// -----------------------------------------------------------------------
+
+	test('every IdP request allows a private address for the issuer origin only when Private Network is on', function (string $setting, ?array $origins) {
+		[$privateKey, $rsaDetails] = oidc_test_keypair();
+		oidc_stage_callback(oidc_signed_token(['preferred_username' => 'alice'], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0], ['sub' => 'user-1']);
+
+		expect(oidc_test_provider(['private_network' => $setting])->complete()->success)->toBeTrue();
+
+		$requests = $GLOBALS['__oidc_test_http_requests'];
+
+		expect(array_column($requests, 'url'))->toBe([
+			'https://idp.example.test/.well-known/openid-configuration',
+			'https://idp.example.test/token',
+			'https://idp.example.test/jwks',
+			'https://idp.example.test/userinfo',
+		]);
+
+		foreach ($requests as $request) {
+			expect($request['options']['private_network_origins'] ?? null)->toBe($origins);
+		}
+	})->with([
+		'off' => ['', null],
+		'on'  => ['on', ['https://idp.example.test:443']],
+	]);
+
+	test('a private issuer is refused unless Private Network is on', function (string $setting, bool $refusedForAddress) {
+		$GLOBALS['__oidc_test_real_http'] = true;
+		$provider                         = oidc_test_provider(['discovery_url' => 'https://127.0.0.1:1/realms/cacti', 'private_network' => $setting]);
+		$method                           = new ReflectionMethod($provider, 'discover');
+
+		// Port 1 is closed, so an allowed request fails to connect instead.
+		expect(fn () => $method->invoke($provider))->toThrow(\RuntimeException::class)
+			->and($GLOBALS['__oidc_test_http_requests'][0]['result']['error'] === 'Target host resolves to a disallowed address')->toBe($refusedForAddress);
+	})->with([
+		'off' => ['', true],
+		'on'  => ['on', false],
+	]);
+
+	test('with Private Network on, an endpoint the discovery document puts on another private host is refused', function (string $endpoint, string $url) {
+		[$privateKey, $rsaDetails] = oidc_test_keypair();
+		oidc_stage_callback(oidc_signed_token(['preferred_username' => 'alice'], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
+
+		$discoveryUrl = 'https://idp.example.test/.well-known/openid-configuration';
+		$discovery    = json_decode($GLOBALS['__oidc_test_http_responses'][$discoveryUrl]['body'], true);
+
+		$discovery[$endpoint]                                         = $url;
+		$GLOBALS['__oidc_test_http_responses'][$discoveryUrl]['body'] = json_encode($discovery);
+		$GLOBALS['__oidc_test_real_http']                             = true;
+
+		expect(oidc_test_provider(['private_network' => 'on'])->complete()->success)->toBeFalse();
+
+		$requests = array_column($GLOBALS['__oidc_test_http_requests'], null, 'url');
+
+		expect($requests[$url]['options']['private_network_origins'])->toBe(['https://idp.example.test:443'])
+			->and($requests[$url]['result']['error'])->toBe('Target host resolves to a disallowed address');
+	})->with([
+		'token endpoint' => ['token_endpoint', 'https://10.1.2.3/token'],
+		'JWKS'           => ['jwks_uri', 'https://192.168.5.5/jwks'],
+		'loopback JWKS'  => ['jwks_uri', 'https://127.0.0.1/jwks'],
+	]);
+
+	test('login_providers.php logs a saved change to Private Network', function () {
+		// form_save() runs in its own process with the request helpers replaced.
+		$pipes   = [];
+		$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/Auth/OidcProviderSave.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+		$output  = stream_get_contents($pipes[1]);
+		$errors  = stream_get_contents($pipes[2]);
+		fclose($pipes[1]);
+		fclose($pipes[2]);
+
+		expect(proc_close($process))->toBe(0)
+			->and($errors)->toBe('')
+			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(4);
+	});
+
+	test('saving a security setting is logged only when it changes', function (array $before, array $saved, array $logged) {
+		$this->oidcDb->exec("INSERT INTO user_auth VALUES (1, 'admin', 0)");
+		$_SESSION[SESS_USER_ID]     = 1;
+		$GLOBALS['__oidc_test_log'] = [];
+
+		OpenIdLoginProvider::logSettingChanges(4, 'Corporate IdP', $before, $saved);
+
+		expect($GLOBALS['__oidc_test_log'])->toBe(array_map(static fn (string $change) => "SECURITY: User 'admin' turned $change for Login Provider 'Corporate IdP' (id 4)", $logged));
+	})->with([
+		'Private Network on'   => [[], ['private_network' => 'on'], ["on 'Allow a Private Network Address'"]],
+		'Private Network off'  => [['private_network' => 'on'], ['private_network' => ''], ["off 'Allow a Private Network Address'"]],
+		'type changed'         => [['private_network' => 'on', 'link_legacy' => 'on'], [], ["off 'Allow a Private Network Address'", "off 'Link Accounts Created Before Identity Linking'"]],
+		'linking settings on'  => [['link_legacy' => ''], ['link_legacy' => 'on', 'link_existing' => 'on'], ["on 'Link Accounts Created Before Identity Linking'", "on 'Link Existing Accounts'"]],
+		'unchanged'            => [['private_network' => 'on', 'link_existing' => ''], ['private_network' => 'on', 'link_existing' => ''], []],
+	]);
+
+	test('a username claim that only resembles an account under the database collation never adopts it', function (string $setting) {
+		[$privateKey, $rsaDetails] = oidc_test_keypair();
+		// MySQL compares usernames case- and accent-insensitively; NOCASE stands in for that here.
+		$this->oidcDb->exec('DROP TABLE user_auth');
+		$this->oidcDb->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT COLLATE NOCASE, realm INTEGER)');
+		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'Alice', 1001)");
+		oidc_stage_callback(oidc_signed_token(['preferred_username' => 'alice'], $privateKey), oidc_test_jwks($rsaDetails, 'kid-1')['keys'][0]);
+		$GLOBALS['__oidc_test_log'] = [];
+
+		expect(oidc_test_provider([$setting => 'on'])->complete()->success)->toBeFalse()
+			->and(implode("\n", $GLOBALS['__oidc_test_log']))->toContain("only resembles the account 'Alice' in its realm");
+	})->with([
+		'Link Accounts Created Before Identity Linking' => ['link_legacy'],
+		'Link Existing Accounts'                        => ['link_existing'],
 	]);
 }

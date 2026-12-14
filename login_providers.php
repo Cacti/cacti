@@ -23,6 +23,7 @@ require_once(CACTI_PATH_LIBRARY . '/utility.php');
 
 use Cacti\Auth\AbstractLoginProvider;
 use Cacti\Auth\LoginProviderFactory;
+use Cacti\Auth\OpenIdLoginProvider;
 
 $actions = [
 	1 => __('Delete'),
@@ -91,11 +92,14 @@ function form_save() : void {
 		$save['allow_auth_cookies'] = (isrv('allow_auth_cookies') ? form_input_validate(gnrv('allow_auth_cookies'), 'allow_auth_cookies', '', true, 3) : '');
 
 		$parameters = LoginProviderFactory::collectParameters((int) $save['type']);
+		$before     = AbstractLoginProvider::storedParameters((int) $save['id']);
 
 		if (is_error_message() === false) {
 			$id = AbstractLoginProvider::persist($save, $parameters);
 
 			if ($id) {
+				OpenIdLoginProvider::logSettingChanges((int) $id, (string) $save['name'], $before, $parameters);
+
 				raise_message(1);
 			} else {
 				raise_message(2);
@@ -674,6 +678,13 @@ function provider_edit() : void {
 			'max_length'    => '255',
 			'placeholder'   => __('https://idp.example.com/realms/example')
 		],
+		'oidc_private_network' => [
+			'friendly_name' => __('Allow a Private Network Address'),
+			'description'   => __('Allow Cacti to reach the Issuer URL\'s host when it resolves to a private or loopback address, such as an Identity Provider on the local network. Only the Issuer URL\'s scheme, host and port are allowed; endpoints on any other host must still be public, and redirects are not followed. Turn this on only for an Identity Provider you operate, since it lets this Login Provider send requests into your network.'),
+			'method'        => 'checkbox',
+			'value'         => '|arg1:private_network|',
+			'default'       => ''
+		],
 		'oidc_claims_header' => [
 			'friendly_name' => __('Claims'),
 			'method'        => 'spacer'
@@ -691,6 +702,13 @@ function provider_edit() : void {
 			'description'   => __('Allow the first login of an Identity Provider user to take over an existing Cacti account of this Login Provider whose username matches the Username Claim, and link that account to the user from then on. Leave this off unless the Username Claim is assigned by Identity Provider administrators and cannot be changed by users, otherwise a user could claim another person\'s account.'),
 			'method'        => 'checkbox',
 			'value'         => '|arg1:link_existing|',
+			'default'       => ''
+		],
+		'oidc_link_legacy' => [
+			'friendly_name' => __('Link Accounts Created Before Identity Linking'),
+			'description'   => __('Link an account of this Login Provider that has never been linked to any Identity Provider user on the first login whose Username Claim matches it. Accounts this provider created before Cacti linked accounts by issuer and subject have no link, and stay locked out until they are linked. Warning: this trusts the Username Claim once per account. If users can change that claim, as with preferred_username in many Identity Providers, a user could rename themselves to claim another person\'s unlinked account. Upgrades turn this on for existing providers; turn it off once those users have signed in.'),
+			'method'        => 'checkbox',
+			'value'         => '|arg1:link_legacy|',
 			'default'       => ''
 		],
 		'oidc_claim_full_name' => [

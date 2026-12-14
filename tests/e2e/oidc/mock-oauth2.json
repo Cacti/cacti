@@ -2,7 +2,12 @@
   "interactiveLogin": false,
   "httpServer": {
     "type": "NettyWrapper",
-    "ssl": {}
+    "ssl": {
+      "keystoreFile": "/certs/idp.p12",
+      "keystoreType": "PKCS12",
+      "keystorePassword": "e2e-keystore",
+      "keyPassword": "e2e-keystore"
+    }
   },
   "tokenCallbacks": [
     {

@@ -95,16 +95,26 @@ abstract class AbstractLoginProvider implements LoginProviderInterface {
 	 * @return string The existing value, or '' for a new provider or a missing key.
 	 */
 	protected static function existingParameter(int $id, string $key): string {
+		return (string) (self::storedParameters($id)[$key] ?? '');
+	}
+
+	/**
+	 * Reads the stored parameters of an existing provider row.
+	 *
+	 * @param int $id The login_providers.id, or <= 0 for a new provider.
+	 *
+	 * @return array The decoded parameters, or [] for a new or unknown provider.
+	 */
+	public static function storedParameters(int $id): array {
 		if ($id <= 0) {
-			return '';
+			return [];
 		}
 
 		$parameters = json_decode(
 			(string) db_fetch_cell_prepared('SELECT parameters FROM login_providers WHERE id = ?', [$id]),
 			true);
-		$parameters = is_array($parameters) ? $parameters : [];
 
-		return (string) ($parameters[$key] ?? '');
+		return is_array($parameters) ? $parameters : [];
 	}
 
 	/**

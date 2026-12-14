@@ -735,6 +735,35 @@ function upgrade_to_1_3_0() : void {
 	// Runs last: reads the now schema-complete user_domains/user_domains_ldap
 	// rows (every legacy column above has landed) before dropping them.
 	login_providers_convert_1_3_0();
+
+	upgrade_oidc_link_legacy_1_3_0();
+}
+
+/**
+ * Lets the OpenID Connect providers that already exist link their accounts on
+ * the next sign-in.
+ *
+ * Their accounts were created before identity links existed and have none,
+ * so without this an upgrade would lock them out. A provider saved since then
+ * already stores the setting, on or off, and is left alone, so the upgrade can
+ * run again safely. Providers created later default to off.
+ */
+function upgrade_oidc_link_legacy_1_3_0() : void {
+	// login_providers_convert_1_3_0() has created login_providers.
+	$providers = db_install_fetch_assoc('SELECT id, parameters FROM login_providers WHERE type = ?', [PROVIDER_TYPE_OPENID]);
+
+	foreach ($providers['data'] ?? [] as $provider) {
+		$parameters = json_decode((string) $provider['parameters'], true);
+		$parameters = is_array($parameters) ? $parameters : [];
+
+		if (array_key_exists('link_legacy', $parameters)) {
+			continue;
+		}
+
+		$parameters['link_legacy'] = 'on';
+
+		db_install_execute('UPDATE login_providers SET parameters = ? WHERE id = ?', [json_encode($parameters), $provider['id']]);
+	}
 }
 
 /**

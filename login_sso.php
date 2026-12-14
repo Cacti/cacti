@@ -177,7 +177,11 @@ function login_sso_complete(RedirectLoginProviderInterface $provider, int $realm
 	$user = is_array($user) ? $user : [];
 
 	if ($result->mfaChallenge !== '') {
-		if (!$user || $user['enabled'] !== 'on' || $user['locked'] === 'on' || !auth_user_has_access($user)
+		// A step-up proves the person who signed in; an OpenID Connect identity
+		// that is not already linked to the account proves nothing about it.
+		$unlinked = $provider instanceof OpenIdLoginProvider && ($result->claims['link'] ?? '') !== OpenIdLoginProvider::LINK_KEPT;
+
+		if ($unlinked || !$user || $user['enabled'] !== 'on' || $user['locked'] === 'on' || !auth_user_has_access($user)
 			|| !FreshAuthentication::complete($result->mfaChallenge, (int) $user['id'], $realm, $result->authenticatedAt)) {
 			http_response_code(403);
 			print __esc('Unable to confirm your identity.');
@@ -218,6 +222,17 @@ function login_sso_complete(RedirectLoginProviderInterface $provider, int $realm
 			[$result->username, $realm]);
 
 		$user = is_array($user) ? $user : [];
+
+		// The account was just made for this OpenID Connect identity, so it is
+		// linked now: if a check below refuses the sign-in, the account must not
+		// be left unlinked for another identity to claim later.
+		if (cacti_sizeof($user) && $provider instanceof OpenIdLoginProvider && !$provider->linkIdentity((int) $user['id'], $result->claims)) {
+			cacti_log(sprintf("LOGIN FAILED: User '%s' could not be linked to the identity asserted by SSO Provider '%s'.", $user['username'], $provider->getName()), false, 'AUTH');
+
+			auth_display_custom_error_message(__('Access Denied!  Login Failed.'));
+
+			exit;
+		}
 	}
 
 	if (!cacti_sizeof($user)) {
@@ -253,6 +268,13 @@ function login_sso_complete(RedirectLoginProviderInterface $provider, int $realm
 
 	if (!auth_user_has_access($user)) {
 		auth_display_custom_error_message(__('You do not have access to any area of Cacti.  Contact your administrator.'));
+
+		exit;
+	}
+
+	// A locked account is refused before an identity link is written for it.
+	if (($user['locked'] ?? '') == 'on') {
+		auth_display_custom_error_message(__('Access Denied! User account locked.'));
 
 		exit;
 	}

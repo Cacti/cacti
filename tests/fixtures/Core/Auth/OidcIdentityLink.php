@@ -14,11 +14,17 @@
 
 /*
  * Drives login_sso_complete() for an OpenID Connect sign-in against an
- * in-memory identity table: a first sign-in links the account and reaches the
- * session transition, and a subject already linked to another account is
- * refused before the transition. It then checks linkIdentity() directly.
+ * in-memory account and identity table: a first sign-in links the account and
+ * reaches the session transition, and a subject already linked to another
+ * account, a disabled or locked account, or a name that only exists outside
+ * the provider's realm is refused before any link is written. It then checks
+ * linkIdentity() directly.
  *
- * Usage: php OidcIdentityLink.php [all|conflict|unlinkable]
+ * A new account provisioned from the template is linked as soon as it is
+ * created, and an identity that is not linked to the account cannot answer a
+ * step-up challenge.
+ *
+ * Usage: php OidcIdentityLink.php [all|conflict|unlinkable|disabled|locked|local|provision]
  *
  * This runs in its own process because Pest files stub the database helpers
  * in the Cacti\Auth namespace, which would shadow the real ones here.
@@ -35,18 +41,6 @@ require $root . '/tests/Helpers/FixtureCoverage.php';
 require $root . '/tests/bootstrap-unit.php';
 require $root . '/tests/Helpers/FakeMySQLPDO.php';
 require $root . '/tests/Helpers/SourceSlice.php';
-
-/**
- * Return the signed-in account row the callback looks up by username and realm.
- *
- * @param string $query  The lookup query.
- * @param array  $params The username and realm.
- *
- * @return array The account row, or [] for any other account.
- */
-function db_fetch_row_prepared(string $query, array $params) : array {
-	return $params === ['alice', 1001] ? ['id' => 21, 'username' => 'alice', 'enabled' => 'on', 'locked' => ''] : [];
-}
 
 /**
  * Grant the fixture account access to the console.
@@ -71,6 +65,7 @@ function auth_display_custom_error_message(string $message) : void {
 	}
 
 	$GLOBALS['oidc_fixture_denied'] = true;
+	$GLOBALS['oidc_fixture_log'][]  = $message;
 }
 
 /**
@@ -86,6 +81,32 @@ function cacti_auth_transition(int $userId, string $reason) : never {
 }
 
 /**
+ * Stop the callback where a completed step-up would leave the page.
+ *
+ * @param mixed ...$args The cacti_redirect() arguments.
+ *
+ * @return never
+ */
+function cacti_redirect(mixed ...$args) : never {
+	throw new LogicException('redirect');
+}
+
+/**
+ * Create the provisioned account as an enabled-less copy of the template, so
+ * the sign-in is refused after the account exists.
+ *
+ * @param string $template  The template username.
+ * @param string $username  The new username.
+ * @param int    $from      The template realm.
+ * @param int    $realm     The new account's realm.
+ * @param bool   $overwrite Whether to overwrite.
+ * @param array  $data      The profile fields.
+ */
+function user_copy(string $template, string $username, int $from, int $realm, bool $overwrite, array $data) : void {
+	$GLOBALS['oidc_fixture_database']->prepare("INSERT INTO user_auth (id, username, realm, enabled) VALUES (24, ?, ?, '')")->execute([$username, $realm]);
+}
+
+/**
  * Record log lines instead of writing them to the Cacti log.
  *
  * @param string $message The log message.
@@ -97,21 +118,23 @@ function cacti_log(string $message, mixed ...$rest) : void {
 
 $database = new \FakeMySQLPDO();
 $database->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
-$database->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, realm INTEGER)');
+$database->exec("CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, realm INTEGER, enabled TEXT DEFAULT 'on', locked TEXT DEFAULT '')");
 $database->exec('CREATE TABLE user_auth_identity (provider_id INTEGER, issuer TEXT, subject TEXT, user_id INTEGER, created TEXT, PRIMARY KEY (provider_id, issuer, subject), UNIQUE (provider_id, issuer, user_id))');
-$database->exec("INSERT INTO user_auth VALUES (21, 'alice', 1001), (22, 'bob', 1001)");
+$database->exec("INSERT INTO user_auth (id, username, realm) VALUES (21, 'alice', 1001), (22, 'bob', 1001), (23, 'carol', 0), (99, 'template', 0)");
 $database_sessions["$database_hostname:$database_port:$database_default"] = $database;
+$GLOBALS['oidc_fixture_database']                                         = $database;
 
 cacti_fixture_source_function($root . '/login_sso.php', 'login_sso_complete', __NAMESPACE__);
 
-$provider = new class(['id' => 1, 'name' => 'fixture', 'type' => PROVIDER_TYPE_OPENID, 'enabled' => 'on']) extends OpenIdLoginProvider {
+// Only the provisioning mode has a User Template to copy.
+$provider = new class(['id' => 1, 'name' => 'fixture', 'type' => PROVIDER_TYPE_OPENID, 'enabled' => 'on', 'user_id' => ($argv[1] ?? '') === 'provision' ? 99 : 0]) extends OpenIdLoginProvider {
 	/**
 	 * Return the verified assertion for alice's identity at the fixture issuer.
 	 *
 	 * @return LoginResult The successful result.
 	 */
 	public function complete() : LoginResult {
-		return LoginResult::fromVerifiedAssertion('alice', $GLOBALS['oidc_fixture_claims'], false, time(), '');
+		return LoginResult::fromVerifiedAssertion($GLOBALS['oidc_fixture_username'], $GLOBALS['oidc_fixture_claims'], false, time(), $GLOBALS['oidc_fixture_challenge'] ?? '');
 	}
 };
 
@@ -132,26 +155,52 @@ function oidc_fixture_callback(OpenIdLoginProvider $provider) : string {
 	throw new RuntimeException('The callback returned without a decision.');
 }
 
-$GLOBALS['oidc_fixture_mode']   = $argv[1] ?? 'all';
-$assertions                     = 0;
-$GLOBALS['oidc_fixture_claims'] = ['issuer' => 'https://idp.example.test', 'subject' => 'alice-subject'];
+$GLOBALS['oidc_fixture_mode']     = $argv[1] ?? 'all';
+$assertions                       = 0;
+$GLOBALS['oidc_fixture_username'] = 'alice';
+$GLOBALS['oidc_fixture_claims']   = ['issuer' => 'https://idp.example.test', 'subject' => 'alice-subject'];
 
 // The refusal modes let login_sso_complete() exit as it does in production
 // and check the outcome at shutdown.
 if ($GLOBALS['oidc_fixture_mode'] !== 'all') {
-	$expected = $GLOBALS['oidc_fixture_mode'] === 'conflict' ? 'linked to a different identity' : 'could not be linked';
+	$refusals = [
+		'conflict'   => 'linked to a different identity',
+		'unlinkable' => 'could not be linked',
+		'disabled'   => 'User account disabled',
+		'locked'     => 'User account locked',
+		'local'      => 'has no template and no existing account',
+		'provision'  => 'User account disabled',
+	];
+	$expected = $refusals[$GLOBALS['oidc_fixture_mode']] ?? throw new RuntimeException('Unknown mode.');
+	// Only the conflict mode starts with a link, which must be left alone.
+	$links = 0;
 
 	if ($GLOBALS['oidc_fixture_mode'] === 'conflict') {
 		// The subject is linked to bob, so alice's account cannot take it.
 		$database->exec("INSERT INTO user_auth_identity (provider_id, issuer, subject, user_id) VALUES (1, 'https://idp.example.test', 'alice-subject', 22)");
-	} else {
+		$links = 1;
+	} elseif ($GLOBALS['oidc_fixture_mode'] === 'unlinkable') {
 		// An identity that cannot be stored passes the conflict check but not the link.
 		$GLOBALS['oidc_fixture_claims']['issuer'] = 'https://idp.example.test/' . str_repeat('i', 240);
+	} elseif ($GLOBALS['oidc_fixture_mode'] === 'local') {
+		// carol has only a local account, which the provider must not take over.
+		$GLOBALS['oidc_fixture_username'] = 'carol';
+	} elseif ($GLOBALS['oidc_fixture_mode'] === 'provision') {
+		// dave's new account is refused, but stays linked to the identity it
+		// was made for, so no other identity can claim it later.
+		$GLOBALS['oidc_fixture_username'] = 'dave';
+		$GLOBALS['oidc_fixture_claims']   = ['issuer' => 'https://idp.example.test', 'subject' => 'dave-subject', 'link' => OpenIdLoginProvider::LINK_NEW];
+		$links                            = 1;
+	} else {
+		// alice's never-linked account passes no further than the account checks.
+		$database->exec('UPDATE user_auth SET ' . ($GLOBALS['oidc_fixture_mode'] === 'locked' ? "locked = 'on'" : "enabled = ''") . ' WHERE id = 21');
 	}
 
-	register_shutdown_function(static function () use ($expected) : void {
-		if (empty($GLOBALS['oidc_fixture_denied']) || !str_contains(implode("\n", $GLOBALS['oidc_fixture_log'] ?? []), $expected)) {
-			fwrite(STDERR, 'The sign-in was not refused with: ' . $expected . "\n");
+	register_shutdown_function(static function () use ($expected, $database, $links) : void {
+		$written = (int) $database->query('SELECT COUNT(*) FROM user_auth_identity')->fetchColumn();
+
+		if (empty($GLOBALS['oidc_fixture_denied']) || !str_contains(implode("\n", $GLOBALS['oidc_fixture_log'] ?? []), $expected) || $written !== $links) {
+			fwrite(STDERR, 'The sign-in was not refused with "' . $expected . '" before linking.' . "\n");
 
 			exit(1);
 		}
@@ -168,6 +217,34 @@ if (oidc_fixture_callback($provider) !== 'transition' || (int) $database->query(
 	throw new RuntimeException('A first OpenID Connect sign-in must link the account and continue.');
 }
 $assertions++;
+
+// A step-up challenge for alice's session is answered only by the identity
+// already linked to her account.
+$_SESSION[SESS_USER_ID] = 21;
+
+foreach ([OpenIdLoginProvider::LINK_KEPT => 'redirect', OpenIdLoginProvider::LINK_LEGACY => 'refused'] as $link => $expected) {
+	$GLOBALS['oidc_fixture_challenge'] = FreshAuthentication::begin(21, 1001);
+	$GLOBALS['oidc_fixture_claims']    = ['issuer' => 'https://idp.example.test', 'subject' => 'alice-subject', 'link' => $link];
+
+	ob_start();
+
+	try {
+		login_sso_complete($provider, 1001);
+		$outcome = str_contains((string) ob_get_contents(), 'Unable to confirm your identity') ? 'refused' : 'returned';
+	} catch (LogicException $e) {
+		$outcome = $e->getMessage();
+	}
+
+	ob_end_clean();
+
+	if ($outcome !== $expected) {
+		throw new RuntimeException('A step-up with a ' . $link . ' identity must end ' . $expected . ', not ' . $outcome . '.');
+	}
+	$assertions++;
+}
+
+unset($GLOBALS['oidc_fixture_challenge'], $_SESSION[SESS_USER_ID]);
+$GLOBALS['oidc_fixture_claims'] = ['issuer' => 'https://idp.example.test', 'subject' => 'alice-subject'];
 
 $database->exec('DELETE FROM user_auth_identity');
 $plain = new OpenIdLoginProvider(['id' => 1, 'name' => 'fixture', 'type' => PROVIDER_TYPE_OPENID, 'enabled' => 'on']);

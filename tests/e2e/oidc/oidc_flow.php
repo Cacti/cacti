@@ -17,46 +17,15 @@
  * against a containerised OpenID Connect provider: discovery, the authorize
  * redirect, the code exchange, JWKS signature verification and UserInfo.
  *
- * Only the transport is replaced. cacti_http() refuses private addresses and
- * untrusted certificates, and the IdP here is a container on a private
- * network with a self-signed certificate, so the shim below makes the same
- * requests with plain curl and returns the same result shape.
+ * Requests go through the real cacti_http(). The IdP is a container on a
+ * private Docker network, so the provider reaches it only with its Private
+ * Network setting on; the run checks that it is refused with the setting off.
+ * The driver trusts the IdP's certificate through curl.cainfo.
  *
  * Usage: php oidc_flow.php ISSUER_URL
  */
 
 namespace Cacti\Auth {
-	/**
-	 * Make an HTTP request to the test IdP and return the cacti_http() result shape.
-	 *
-	 * @param string $method  The HTTP method.
-	 * @param string $url     The absolute URL.
-	 * @param array  $options The cacti_http() options: headers and body.
-	 *
-	 * @return array{success: bool, status: int, body: string, error: string}
-	 */
-	function cacti_http(string $method, string $url, array $options = []) : array {
-		$ch = curl_init($url);
-		curl_setopt_array($ch, [
-			CURLOPT_CUSTOMREQUEST  => $method,
-			CURLOPT_RETURNTRANSFER => true,
-			CURLOPT_FOLLOWLOCATION => false,
-			CURLOPT_SSL_VERIFYPEER => false,
-			CURLOPT_SSL_VERIFYHOST => 0,
-			CURLOPT_HTTPHEADER     => $options['headers'] ?? [],
-		]);
-
-		if (isset($options['body'])) {
-			curl_setopt($ch, CURLOPT_POSTFIELDS, $options['body']);
-		}
-
-		$body   = curl_exec($ch);
-		$status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-		$error  = curl_error($ch);
-
-		return ['success' => $body !== false && $status >= 200 && $status < 300, 'status' => $status, 'body' => (string) $body, 'error' => $error];
-	}
-
 	/**
 	 * Capture the authorization redirect instead of sending it.
 	 *
@@ -87,23 +56,25 @@ namespace {
 	/**
 	 * Build the provider under test.
 	 *
-	 * @param string $issuer   The IdP issuer URL.
-	 * @param string $clientId The client ID Cacti presents.
+	 * @param string $issuer         The IdP issuer URL.
+	 * @param string $clientId       The client ID Cacti presents.
+	 * @param string $privateNetwork The Private Network setting, 'on' or ''.
 	 *
 	 * @return OpenIdLoginProvider The provider.
 	 */
-	function e2e_provider(string $issuer, string $clientId = 'cacti-client') : OpenIdLoginProvider {
+	function e2e_provider(string $issuer, string $clientId = 'cacti-client', string $privateNetwork = 'on') : OpenIdLoginProvider {
 		return new OpenIdLoginProvider([
 			'id'         => 1,
 			'name'       => 'e2e',
 			'type'       => PROVIDER_TYPE_OPENID,
 			'enabled'    => 'on',
 			'parameters' => json_encode([
-				'client_id'     => $clientId,
-				'client_secret' => 'e2e-secret',
-				'discovery_url' => $issuer,
-				'group_claim'   => 'groups',
-				'group_name'    => 'cacti-users',
+				'client_id'       => $clientId,
+				'client_secret'   => 'e2e-secret',
+				'discovery_url'   => $issuer,
+				'group_claim'     => 'groups',
+				'group_name'      => 'cacti-users',
+				'private_network' => $privateNetwork,
 			]),
 		]);
 	}
@@ -153,6 +124,18 @@ namespace {
 
 		print 'ok - ' . $message . "\n";
 	}
+
+	$discoveryUrl = $issuer . OpenIdLoginProvider::WELL_KNOWN_PATH;
+
+	e2e_expect(cacti_http('GET', $discoveryUrl)['error'] === 'Target host resolves to a disallowed address', 'cacti_http() refuses the IdP on a private network by default');
+	e2e_expect(cacti_http('GET', $discoveryUrl, ['private_network_origins' => [cacti_http_origin($issuer)]])['success'], 'cacti_http() reaches the IdP when its origin is allowed');
+
+	try {
+		e2e_provider($issuer, 'cacti-client', '')->initiate();
+	} catch (RuntimeException $refused) {
+	}
+
+	e2e_expect(isset($refused) && $refused->getMessage() === 'Unable to fetch OpenID discovery document', 'a provider with Private Network off cannot reach the IdP');
 
 	$provider = e2e_provider($issuer);
 	$sent     = e2e_authorize($provider);
