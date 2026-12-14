@@ -291,7 +291,12 @@ $site = array('save_component_site' => '1', 'id' => '0', 'name' => 'probe', 'lat
 	'zoom' => '23');
 
 $device = array('snmp_version' => '2', 'snmp_port' => '161', 'snmp_timeout' => '500', 'ping_port' => '23',
-	'ping_timeout' => '400', 'ping_retries' => '1');
+	'ping_timeout' => '400', 'ping_retries' => '1', 'snmp_password' => '', 'snmp_auth_protocol' => '',
+	'snmp_priv_passphrase' => '', 'snmp_priv_protocol' => '');
+
+/* an SNMPv3 device with valid credentials, which each v3 case below changes one field of */
+$device_v3 = array('snmp_version' => '3', 'snmp_password' => 'authpass1', 'snmp_auth_protocol' => 'SHA',
+	'snmp_priv_passphrase' => 'privpass1', 'snmp_priv_protocol' => 'AES');
 
 [$case, $variant] = array_pad(explode(':', $scenario, 2), 2, '');
 
@@ -848,20 +853,31 @@ try {
 				'ping_blank'        => array('ping_port' => '', 'ping_timeout' => ''),
 				'edges'             => array('snmp_port' => '65535', 'snmp_timeout' => '16777215', 'ping_port' => '65535', 'ping_retries' => '4294967295'),
 				'valid'             => array(),
+				'v3_valid'          => $device_v3,
+				'v3_auth_short'     => array_merge($device_v3, array('snmp_password' => 'authpw7')),
+				'v3_priv_short'     => array_merge($device_v3, array('snmp_priv_passphrase' => 'privpw7')),
+				'v3_priv_eight'     => array_merge($device_v3, array('snmp_priv_passphrase' => 'privpw78')),
+				'v3_priv_empty'     => array_merge($device_v3, array('snmp_priv_passphrase' => '')),
+				'v3_priv_none'      => array_merge($device_v3, array('snmp_priv_passphrase' => 'p1', 'snmp_priv_protocol' => '[None]')),
 			) as $name => $change) {
 				$values = array_merge($device, $change);
 				probe_request(array());
-				$GLOBALS['probe']['saves'] = array();
+				$GLOBALS['probe']['saves'] = $GLOBALS['probe']['messages'] = array();
 
 				try {
-					\FormProbe\api_device_save(0, 0, 'probe', 'probe.example.com', 'public', $values['snmp_version'], '', '',
+					\FormProbe\api_device_save(0, 0, 'probe', 'probe.example.com', 'public', $values['snmp_version'], 'probe', $values['snmp_password'],
 						$values['snmp_port'], $values['snmp_timeout'], '', AVAIL_PING, PING_TCP, $values['ping_port'],
-						$values['ping_timeout'], $values['ping_retries'], '', '', '', '', '', '', 10, 1, 1, 1, '', '', -1);
+						$values['ping_timeout'], $values['ping_retries'], '', $values['snmp_auth_protocol'], $values['snmp_priv_passphrase'],
+						$values['snmp_priv_protocol'], '', '', 10, 1, 1, 1, '', '', -1);
 				} catch (ProbeStop $e) {
 				}
 
 				$GLOBALS['probe']['out'][$name] = array('saved' => cacti_sizeof($GLOBALS['probe']['saves']),
 					'errors' => array_keys($_SESSION['sess_error_fields'] ?? array()));
+
+				if (strpos($name, 'v3_') === 0) {
+					$GLOBALS['probe']['out'][$name]['messages'] = $GLOBALS['probe']['messages'];
+				}
 			}
 
 			break;
