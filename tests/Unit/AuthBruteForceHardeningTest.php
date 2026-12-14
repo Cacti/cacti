@@ -65,15 +65,3 @@ test('an unknown username costs one check at the cost used for new local passwor
 	expect($missing['verifications'])->toBe(1)
 		->and($missing['costs'])->toBe([password_get_info(compat_password_hash('x', PASSWORD_DEFAULT))['options']['cost']]);
 });
-
-test('the throw-away hash is bcrypt at the running PHP\'s default cost', function () {
-	$hash = auth_throwaway_password_hash();
-	$info = password_get_info($hash);
-
-	// PASSWORD_DEFAULT is bcrypt; its default cost rose from 10 to 12 in PHP 8.4.
-	expect(PASSWORD_DEFAULT)->toBe(PASSWORD_BCRYPT)
-		->and($info['algoName'])->toBe('bcrypt')
-		->and($info['options']['cost'])->toBe(password_get_info(password_hash('x', PASSWORD_DEFAULT))['options']['cost'])
-		->and(auth_throwaway_password_hash())->toBe($hash)
-		->and(password_verify('anything at all', $hash))->toBeFalse();
-});

@@ -4484,8 +4484,9 @@ function auth_login_record_failure(string $username, int $dropdown, int $realm) 
  * handing the password to any provider, in the way a wrong password is
  * refused: the same message, the same records (auth_login_record_failure())
  * and a password hash check of the same cost: like the local provider, only
- * for a non-empty password, against an enabled account's stored hash (the
- * result is discarded), otherwise auth_throwaway_password_hash().
+ * for a non-empty password, through cacti_password_verify_login() against an
+ * enabled account's stored hash (the result is discarded), otherwise
+ * cacti_password_decoy_hash().
  *
  * @param string $username The account name as typed.
  * @param string $password The password as typed.
@@ -4499,11 +4500,12 @@ function auth_login_withhold(string $username, string $password, int $dropdown, 
 
 	if (trim($password) != '') {
 		// Check what the local provider checks for a wrong password, and discard
-		// the result: an enabled account's stored hash, otherwise the shared
-		// throw-away hash at the default cost.
+		// the result: an enabled account's stored hash, otherwise the decoy at
+		// the cost new hashes use. The login verifier fills in the work an older
+		// stored hash lacks, as it does for a wrong password.
 		$stored = (string) db_fetch_cell_prepared("SELECT IF(enabled = 'on', password, '') AS password FROM user_auth WHERE username = ? AND realm = ?", [$username, $realm], 'password', false);
 
-		compat_password_verify($password, $stored !== '' ? $stored : auth_throwaway_password_hash());
+		cacti_password_verify_login($password, $stored !== '' ? $stored : cacti_password_decoy_hash());
 	}
 
 	$error     = true;
@@ -5366,19 +5368,6 @@ function is_user_perms_valid(int $user_id) : bool {
 	$_SESSION[SESS_USER_PERMS_KEY] = $key;
 
 	return $valid;
-}
-
-/**
- * A bcrypt hash of no account's password at the cost password_hash() uses by
- * default on this PHP version (10, or 12 from PHP 8.4), for a check that
- * must take as long as checking a real password.
- *
- * The cost is read from PASSWORD_BCRYPT_DEFAULT_COST rather than made by
- * password_hash(), which would spend a second hash on every request that
- * needs it; checking a hash costs what its cost field says.
- */
-function auth_throwaway_password_hash() : string {
-	return sprintf('$2y$%02d$VWBpVwPd5enH/FIf0bNNxO0d12/V8EZag/sNP.SQqsyYWyOFXvaV.', PASSWORD_BCRYPT_DEFAULT_COST);
 }
 
 /**
