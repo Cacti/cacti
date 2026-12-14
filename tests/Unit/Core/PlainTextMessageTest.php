@@ -14,9 +14,11 @@
 
 /*
  * Plugins may store a message as plain text, in the session or in $messages,
- * instead of the level/message/title array raise_message() builds. The text
- * must be displayed as an error, as plain text in place of the whole message
- * list already is, and must not end the request.
+ * instead of the level/message/title array raise_message() builds. Text stored
+ * in the session, as an entry or in place of the whole list, is displayed as an
+ * error. Text predefined in $messages has no level, so raising it gives an
+ * ordinary notice, as a predefined message without a level always has. None of
+ * them may end the request.
  */
 
 require_once dirname(__DIR__, 2) . '/Helpers/UnitStubs.php';
@@ -58,12 +60,17 @@ test('a plain-text session message is displayed with its own text', function () 
 	])->and($_SESSION)->not->toHaveKey(SESS_MESSAGES);
 });
 
-test('a predefined message stored as plain text can be raised', function () : void {
+test('a predefined message stored as plain text can be raised and is shown as an ordinary notice', function () : void {
 	$GLOBALS['messages']['plugin_saved'] = 'Saved by a plugin';
 
 	expect(raise_message('plugin_saved'))->toBeTrue()
 		->and($_SESSION[SESS_MESSAGES]['plugin_saved'])
-		->toBe(['message' => 'Saved by a plugin', 'level' => MESSAGE_LEVEL_NONE, 'title' => null]);
+		->toBe(['message' => 'Saved by a plugin', 'level' => MESSAGE_LEVEL_NONE, 'title' => null])
+		->and(get_message_max_type($_SESSION[SESS_MESSAGES]))->toBe(MESSAGE_LEVEL_NONE);
+
+	$shown = array_column(json_decode(display_output_messages(), true), 'level', 'id');
+
+	expect($shown['plugin_saved'] ?? null)->toBe(MESSAGE_LEVEL_NONE);
 });
 
 test('the message level matches what is displayed', function (mixed $stored) : void {
@@ -95,4 +102,17 @@ test('the level of a list given to get_message_max_type matches what is displaye
 	'empty text'   => ['', MESSAGE_LEVEL_NONE],
 	'empty entry'  => [['notice' => ''], MESSAGE_LEVEL_NONE],
 	'null entry'   => [['notice' => null], MESSAGE_LEVEL_NONE],
+]);
+
+test('a message raised while plain text is stored for the whole list keeps that text', function (string $stored, array $expected) : void {
+	$_SESSION[SESS_MESSAGES] = $stored;
+
+	expect(raise_message('saved', 'Saved', MESSAGE_LEVEL_INFO))->toBeTrue();
+
+	$levels = array_column(json_decode(display_output_messages(), true), 'level', 'id');
+
+	expect($levels)->toBe($expected);
+})->with([
+	'text'       => ['Saved by a plugin', ['custom_error' => MESSAGE_LEVEL_ERROR, 'saved' => MESSAGE_LEVEL_INFO]],
+	'empty text' => ['', ['saved' => MESSAGE_LEVEL_INFO]],
 ]);

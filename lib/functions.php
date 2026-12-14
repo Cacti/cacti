@@ -1665,6 +1665,11 @@ function raise_message_html(mixed $message_id, string $message = '', int $messag
 		cacti_session_start();
 	}
 
+	// text stored in place of the list is shown as one error, so keep it as an entry
+	if (isset($_SESSION[SESS_MESSAGES]) && !is_array($_SESSION[SESS_MESSAGES])) {
+		$_SESSION[SESS_MESSAGES] = empty($_SESSION[SESS_MESSAGES]) ? [] : ['custom_error' => ['level' => MESSAGE_LEVEL_ERROR, 'message' => $_SESSION[SESS_MESSAGES], 'title' => null]];
+	}
+
 	$_SESSION[SESS_MESSAGES] ??= [];
 
 	$final_message = ['message' => $message, 'level' => $message_level, 'title' => $message_title];
