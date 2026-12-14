@@ -1,0 +1,58 @@
+# +-------------------------------------------------------------------------+
+# | Copyright (C) 2004-2026 The Cacti Group                                 |
+# +-------------------------------------------------------------------------+
+
+name: OpenID Connect login e2e
+
+on:
+  pull_request:
+    paths:
+      - 'lib/Auth/OpenIdLoginProvider.php'
+      - 'lib/Auth/AbstractLoginProvider.php'
+      - 'lib/Auth/LoginResult.php'
+      - 'lib/functions.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/FakeMySQLPDO.php'
+      - 'tests/e2e/Dockerfile'
+      - 'tests/e2e/oidc_login_docker.sh'
+      - 'tests/e2e/oidc/**'
+      - '.github/workflows/oidc-e2e.yml'
+      - '.github/actions/setup-ci-docker/**'
+  push:
+    branches: [develop]
+    paths:
+      - 'lib/Auth/OpenIdLoginProvider.php'
+      - 'lib/Auth/AbstractLoginProvider.php'
+      - 'lib/Auth/LoginResult.php'
+      - 'lib/functions.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/FakeMySQLPDO.php'
+      - 'tests/e2e/Dockerfile'
+      - 'tests/e2e/oidc_login_docker.sh'
+      - 'tests/e2e/oidc/**'
+      - '.github/workflows/oidc-e2e.yml'
+      - '.github/actions/setup-ci-docker/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oidc-e2e-develop-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  oidc-login:
+    name: OpenID Connect code flow against a real IdP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker with the public registry cache
+        uses: ./.github/actions/setup-ci-docker
+
+      - name: Run OpenID Connect login e2e
+        run: tests/e2e/oidc_login_docker.sh

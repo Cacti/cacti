@@ -8,8 +8,8 @@ msgstr ""
 "Project-Id-Version: Cacti 1.3.0.-1\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
 "POT-Creation-Date: 2024-12-11 09:12-0500\n"
-"PO-Revision-Date: 2026-12-11 13:59+0000\n"
-"Last-Translator: Larry Adams <thewitness@cacti.net>\n"
+"PO-Revision-Date: 2026-12-14 09:20+0000\n"
+"Last-Translator: Ekaterine papava <papava.e@gtu.ge>\n"
 "Language-Team: Georgian <https://translate.cacti.net/projects/cacti/core/ka/>"
 "\n"
 "Language: ka-GE\n"
@@ -786,7 +786,7 @@ msgstr "აგრეგირებული შაბლონები"
 #: lib/installer.php:2758 user_admin.php:2894 user_group_admin.php:2479
 #: user_group_admin.php:2482
 msgid "Templates"
-msgstr "ნიმუშები"
+msgstr "შაბლონები"
 
 #: aggregate_templates.php:628 cdef.php:776 color.php:543
 #: color_templates.php:860 gprint_presets.php:266 graph_templates.php:1639
@@ -16860,7 +16860,7 @@ msgstr "(არა-გრაფიკის შაბლონი)"
 
 #: lib/html_utility.php:333
 msgid "Selected"
-msgstr "მონიშნული"
+msgstr "მონიშნულია"
 
 #: lib/html_utility.php:589 lib/html_utility.php:828
 #, php-format

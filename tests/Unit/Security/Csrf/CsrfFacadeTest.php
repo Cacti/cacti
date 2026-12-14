@@ -117,6 +117,7 @@ test('every surviving csrf_ caller still resolves', function () use ($root) {
 
 	$facade = file_get_contents($root . '/include/csrf.php');
 	$lib    = file_get_contents($root . '/lib/csrf.php');
+	$lib .= file_get_contents($root . '/include/csrf_refused_get.php');
 	$seen   = 0;
 
 	foreach ($callers as $caller) {

@@ -39,7 +39,7 @@ register_shutdown_function(function () {
 });
 
 /* Deliberately do not register Composer's autoloader: CSRF protection must
- * work on a tree where include/vendor has not been populated yet. */
+ * not depend on the state of include/vendor. */
 require_once CACTI_PATH_INCLUDE . '/csrf.php';
 
 ini_set('display_errors', 'stderr');

@@ -100,7 +100,7 @@ test('the SSO callback binds confirmation to the active account before any login
 	$probe = dirname(__DIR__, 3) . '/fixtures/MfaSsoCallback.php';
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($probe) . ' ' . escapeshellarg($mode), $output, $status);
 	expect($status)->toBe(0)->and($output)->toBe(['ok']);
-})->with(['success', 'wrong-account', 'stale', 'cancelled', 'failed']);
+})->with(['success', 'wrong-account', 'stale', 'cancelled', 'failed', 'unlinked']);
 
 test('the MFA action gate reads the validated action for every request shape', function (string $mode, int|false $status, bool $passed, bool $confirmed, array $log) {
 	$probe = dirname(__DIR__, 3) . '/fixtures/MfaActionGate.php';

@@ -27,8 +27,8 @@ use Cacti\Csrf\SystemClock;
 use Cacti\Csrf\TokenFormat;
 use Cacti\Csrf\TokenManager;
 
-/* Loaded explicitly rather than through Composer: CSRF protection must work
-   before include/vendor exists, as it does during a fresh install. */
+/* Loaded explicitly rather than through Composer: CSRF protection must not
+   depend on include/vendor, which an interrupted update can leave incomplete. */
 require_once __DIR__ . '/Csrf/Base64Url.php';
 require_once __DIR__ . '/Csrf/Clock.php';
 require_once __DIR__ . '/Csrf/SystemClock.php';

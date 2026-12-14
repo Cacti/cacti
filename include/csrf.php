@@ -23,6 +23,7 @@
 */
 
 require_once(CACTI_PATH_LIBRARY . '/csrf.php');
+require_once(__DIR__ . '/csrf_refused_get.php');
 
 /**
  * The process-wide CSRF guard.
@@ -419,14 +420,7 @@ function csrf_error_callback() : void {
 
 	raise_message('csrf_timeout');
 	ob_end_clean();
-	// sanitize_uri()'s guard models the WHATWG C0/leading-slash normalisation
-	// rule but not Chromium's separate stripping of embedded tabs, so a
-	// target like "/%09/evil.example" still reaches the browser as a
-	// same-origin-looking "//evil.example" once Chromium collapses the tab.
-	// validate_redirect_url() resolves the URL with parse_url() and compares
-	// host/port against the server-configured values instead of pattern
-	// matching known-bad prefixes, so it is not bypassable this way.
-	$redirect_target = validate_redirect_url($_SERVER['REQUEST_URI'] ?? '', 'index.php');
+	$redirect_target = csrf_timeout_redirect_url();
 	header('Location: ' . $redirect_target);
 	csrf_log(__FUNCTION__, 'Timeout, redirecting to ' . $redirect_target);
 
@@ -434,14 +428,59 @@ function csrf_error_callback() : void {
 }
 
 /**
+ * csrf_timeout_redirect_url - the URL a CSRF timeout sends the browser back to.
+ *
+ * The browser follows the redirect with a GET, so for any other method the
+ * action named in the query string is dropped: it can be POST-only, and a GET
+ * of it is answered with an empty 405.
+ *
+ * @return string The validated local URL.
+ */
+function csrf_timeout_redirect_url() : string {
+	// sanitize_uri()'s guard models the WHATWG C0/leading-slash normalisation
+	// rule but not Chromium's separate stripping of embedded tabs, so a
+	// target like "/%09/evil.example" still reaches the browser as a
+	// same-origin-looking "//evil.example" once Chromium collapses the tab.
+	// validate_redirect_url() resolves the URL with parse_url() and compares
+	// host/port against the server-configured values instead of pattern
+	// matching known-bad prefixes, so it is not bypassable this way.
+	$url    = validate_redirect_url($_SERVER['REQUEST_URI'] ?? '', 'index.php');
+	$method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+	$parts  = explode('?', $url, 2);
+
+	if ($method === 'GET' || $method === 'HEAD' || !isset($parts[1])) {
+		return $url;
+	}
+
+	$kept = [];
+
+	foreach (explode('&', $parts[1]) as $pair) {
+		$name = urldecode(explode('=', $pair, 2)[0]);
+
+		if ($pair !== '' && $name !== 'action') {
+			$kept[] = $pair;
+		}
+	}
+
+	return $parts[0] . (cacti_sizeof($kept) ? '?' . implode('&', $kept) : '');
+}
+
+/**
  * csrf_require_post - require a CSRF-protected POST for a state-changing action.
  *
  * State-changing actions reached through a direct action= URL must arrive by
  * POST so they cannot be triggered cross-site with a GET (for example an <img>
- * tag). Reject invalid POST tokens before the action can change state.
+ * tag). Reject invalid POST tokens before the action can change state.  A
+ * browser reload of such a URL is redirected to the bare script instead of
+ * being left on a blank error page; see csrf_redirect_refused_get().
  */
 function csrf_require_post() : void {
 	if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+		// Test fixtures and plugins sometimes load this function on its own.
+		if (function_exists('csrf_redirect_refused_get')) {
+			csrf_redirect_refused_get();
+		}
+
 		header('Allow: POST');
 		http_response_code(405);
 		exit;

@@ -125,8 +125,10 @@
     "prefer-stable": true,
     "autoload": {
         "psr-4": {
+            "Cacti\\Logging\\": "lib/Logging/",
             "Cacti\\Console\\": "lib/Console/",
             "Cacti\\Auth\\": "lib/Auth/",
+            "Cacti\\HtmlSanitizer\\": "lib/HtmlSanitizer/",
             "Cacti\\RateLimiter\\": "lib/RateLimiter/"
         }
     },
@@ -137,12 +139,8 @@
             "php": "8.3.0"
         },
         "platform-check": true,
-        "audit": {
-            "block-insecure": false
-        },
         "allow-plugins": {
-            "pestphp/pest-plugin": true,
-            "infection/extension-installer": true
+            "pestphp/pest-plugin": true
         }
     }
 }

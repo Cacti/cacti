@@ -126,7 +126,7 @@ function mailer(mixed ...$arguments) : void {
 }
 
 function events() : array {
-	$events           = $GLOBALS['events'];
+	$events            = $GLOBALS['events'];
 	$GLOBALS['events'] = [];
 
 	return $events;

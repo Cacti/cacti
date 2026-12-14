@@ -31,6 +31,7 @@ function clean_up_lines($string) {
 }
 
 \cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', 'cacti_log', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', 'cacti_log_write', __NAMESPACE__);
 
 if (PHP_SAPI === 'cli') {
 	ob_start();
