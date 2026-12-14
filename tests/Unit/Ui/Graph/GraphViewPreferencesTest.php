@@ -1,0 +1,44 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * The graph pages read and save the user's graph preferences. The probe runs
+ * the unchanged action blocks of graph_view.php.
+ */
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+function graph_view_action_probe(array $scenario) {
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/GraphViewActionProbe.php', array(json_encode($scenario)));
+}
+
+test('the graph filter Save stores the thumbnail choice of the preview and the tree', function () {
+	$preview = graph_view_action_probe(array('action' => 'save', 'views' => array('graph_settings'),
+		'request' => array('section' => 'preview', 'thumbnails' => 'true', 'columns' => '3', 'graphs' => '20')));
+	$tree    = graph_view_action_probe(array('action' => 'save', 'views' => array('graph_settings'),
+		'request' => array('section' => 'tree', 'thumbnails' => 'false')));
+
+	expect($preview['error'])->toBe('')
+		->and($preview['saved'])->toBe(array('num_columns' => '3', 'preview_graphs_per_page' => '20', 'thumbnail_section_preview' => 'on'))
+		->and($tree['error'])->toBe('')
+		->and($tree['saved'])->toBe(array('thumbnail_section_tree_2' => ''));
+});
+
+test('the graph filter Save still refuses a thumbnail value that is not true or false', function () {
+	$result = graph_view_action_probe(array('action' => 'save', 'views' => array('graph_settings'),
+		'request' => array('section' => 'preview', 'thumbnails' => 'truex')));
+
+	expect($result['error'])->toBe('thumbnails')
+		->and($result['saved'])->toBe(array());
+});
