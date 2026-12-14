@@ -1314,9 +1314,10 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 
 		if (read_config_option('extended_paths') == 'on') {
 			$pattern  = read_config_option('extended_paths_type');
-			$maxdirs  = read_config_option('extended_paths_hashes');
+			$maxdirs  = intval(read_config_option('extended_paths_hashes'));
 
-			if (empty($maxdirs) || $maxdirs < 0 || !is_numeric($maxdirs)) {
+			// The same rule as generate_data_source_path() and cli/structure_rra_paths.php
+			if ($maxdirs <= 0) {
 				$maxdirs = 100;
 			}
 
