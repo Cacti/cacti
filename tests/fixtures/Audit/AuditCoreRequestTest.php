@@ -136,6 +136,23 @@ test('a CLI run whose event insert fails reads no insert id that an earlier even
 	expect(audit_core_test_called('db_fetch_insert_id'))->toBe([]);
 });
 
+test('a posted Syslog or authentication checkbox counts as enabling it, whatever its value', function (array $post) {
+	$GLOBALS['__test_realms'][32] = true;
+
+	$_SERVER['SCRIPT_NAME']    = '/cacti/settings.php';
+	$_SERVER['REQUEST_METHOD'] = 'POST';
+
+	audit_test_mock_db('db_fetch_assoc_prepared', 'information_schema.STATISTICS', []);
+
+	// settings.php stores a posted checkbox as on, so a blank receiver or a missing index must still be refused
+	expect(fn () => audit_enforce_syslog_settings_request(array_merge(['action' => 'save', 'tab' => 'audit'], $post), []))
+		->toThrow(AuditTestRedirect::class, 'settings.php?tab=audit');
+})->with([
+	'syslog with an empty value'         => [['audit_syslog_enabled' => '', 'audit_syslog_receiver' => '']],
+	'syslog with off'                    => [['audit_syslog_enabled' => 'off', 'audit_syslog_receiver' => '']],
+	'authentication with an empty value' => [['audit_auth_log_enabled' => '']],
+]);
+
 test('a save of the Audit settings tab routed through the query string still needs Audit Log Admin', function (array $post, array $query) {
 	$GLOBALS['__test_realms'][32] = false;
 

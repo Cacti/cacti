@@ -28,7 +28,7 @@
  * db_table_exists() from caching a table a scenario renames; IN_CACTI_INSTALL
  * cannot be undefined, so it is defined in this process and not in the suite.
  *
- * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|interrupted|rename_error|count_error|child_count_error|settings|realms
+ * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|interrupted|rename_error|count_error|child_count_error|realms_error|settings|realms
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -58,6 +58,9 @@ class Upgrade130AuditPDO extends FakeMySQLPDO {
 	/** The table whose row count fails with an SQL error */
 	public static string $count_error = '';
 
+	/** Text of a query that fails with an SQL error */
+	public static string $query_error = '';
+
 	public function prepare(string $query, array $options = []): PDOStatement|false {
 		return parent::prepare($this->rename($query), $options);
 	}
@@ -69,7 +72,8 @@ class Upgrade130AuditPDO extends FakeMySQLPDO {
 	}
 
 	private function rename(string $sql): string {
-		if (self::$count_error !== '' && trim($sql) === 'SELECT COUNT(*) FROM `' . self::$count_error . '`') {
+		if ((self::$count_error !== '' && trim($sql) === 'SELECT COUNT(*) FROM `' . self::$count_error . '`')
+			|| (self::$query_error !== '' && str_contains($sql, self::$query_error))) {
 			// Prepares, then overflows on execute
 			return 'SELECT abs(-9223372036854775808)';
 		}
@@ -264,6 +268,27 @@ switch ($scenario) {
 		upgrade_audit_settings_1_3_0();
 
 		$verdict['settings'] = $conn->query("SELECT name, value FROM settings WHERE name != 'install_updated' ORDER BY name")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+		break;
+	case 'realms_error':
+		$conn->exec('CREATE TABLE plugin_realms (id INTEGER PRIMARY KEY, plugin TEXT, file TEXT, display TEXT)');
+		$conn->exec('CREATE TABLE user_auth_realm (realm_id INTEGER, user_id INTEGER, PRIMARY KEY (realm_id, user_id))');
+		$conn->exec('CREATE TABLE user_auth_group_realm (group_id INTEGER, realm_id INTEGER, PRIMARY KEY (group_id, realm_id))');
+		$conn->exec("INSERT INTO plugin_realms VALUES (5, 'audit', 'audit.php', 'Audit Log User')");
+		$conn->exec('INSERT INTO user_auth_realm VALUES (105, 3)');
+
+		Upgrade130AuditPDO::$query_error = 'FROM plugin_realms';
+
+		upgrade_audit_realms_1_3_0();
+
+		$verdict['users']  = $conn->query('SELECT realm_id || ":" || user_id FROM user_auth_realm ORDER BY realm_id, user_id')->fetchAll(PDO::FETCH_COLUMN);
+		$verdict['errors'] = 0;
+
+		foreach ($GLOBALS['database_upgrade_status'] ?? [] as $entries) {
+			foreach (is_array($entries) ? $entries : [] as $entry) {
+				$verdict['errors'] += (is_array($entry) && ($entry['status'] ?? null) === DB_STATUS_ERROR) ? 1 : 0;
+			}
+		}
 
 		break;
 	case 'realms':

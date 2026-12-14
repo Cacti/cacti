@@ -2055,18 +2055,21 @@ function audit_task_unlock(string $task, int $taskid): void {
 }
 
 /**
- * Give each unfinished marker the plugin wrote the user_log id of its row,
- * so the retry, which reads rows by id, finishes the event however far
- * below the replay floor the row is.  The plugin named a row by user, user
- * id and second, and a row the upgrade is still copying back into user_log
- * is matched on a later cycle.  Of two rows in the same second, the first
- * that no marker names yet is taken.
+ * Give each unfinished marker the plugin wrote a marker keyed on the
+ * user_log id of its row, so the retry, which reads rows by id, finishes the
+ * event however far below the replay floor the row is.  The plugin named a
+ * row by user, user id and second, and a row the upgrade is still copying
+ * back into user_log is matched on a later cycle.  Of two rows in the same
+ * second, the first that no marker names yet is taken.  The plugin's marker
+ * stays until the event is finished, as the record that the plugin may
+ * already have recorded the event under its own UUID.
  *
  * @return void
  */
 function audit_user_log_rekey_legacy_markers(): void {
 	$markers = db_fetch_assoc_prepared('SELECT legacy.source_username, legacy.source_user_id,
-			legacy.source_epoch, MIN(ul.id) AS source_id
+			legacy.source_epoch, legacy.source_time, legacy.retry_count, legacy.processed_time,
+			MIN(ul.id) AS source_id
 		FROM audit_user_log_state AS legacy
 		INNER JOIN user_log AS ul
 			ON ul.username = legacy.source_username
@@ -2077,7 +2080,16 @@ function audit_user_log_rekey_legacy_markers(): void {
 		WHERE legacy.source_id = 0
 		AND legacy.audit_id = 0
 		AND keyed.source_id IS NULL
-		GROUP BY legacy.source_username, legacy.source_user_id, legacy.source_epoch
+		AND NOT EXISTS (
+			SELECT 1
+			FROM audit_user_log_state AS rekeyed
+			WHERE rekeyed.source_id > 0
+			AND rekeyed.source_username = legacy.source_username
+			AND rekeyed.source_user_id = legacy.source_user_id
+			AND rekeyed.source_epoch = legacy.source_epoch
+		)
+		GROUP BY legacy.source_username, legacy.source_user_id, legacy.source_epoch,
+			legacy.source_time, legacy.retry_count, legacy.processed_time
 		LIMIT 100',
 		[]);
 
@@ -2086,15 +2098,35 @@ function audit_user_log_rekey_legacy_markers(): void {
 	}
 
 	foreach ($markers as $marker) {
-		db_execute_prepared('UPDATE audit_user_log_state
-			SET source_id = ?
-			WHERE source_id = 0
-			AND audit_id = 0
-			AND source_username = ?
-			AND source_user_id = ?
-			AND source_epoch = ?',
-			[(int) $marker['source_id'], (string) $marker['source_username'], (int) $marker['source_user_id'], (int) $marker['source_epoch']]);
+		db_execute_prepared('INSERT IGNORE INTO audit_user_log_state
+			(source_id, source_username, source_user_id, source_epoch, source_time, audit_id, retry_count, processed_time)
+			VALUES (?, ?, ?, ?, ?, 0, ?, ?)',
+			[
+				(int) $marker['source_id'], (string) $marker['source_username'], (int) $marker['source_user_id'],
+				(int) $marker['source_epoch'], $marker['source_time'], (int) $marker['retry_count'], $marker['processed_time']
+			]);
 	}
+}
+
+/**
+ * Whether the plugin left an unfinished marker for a user_log row, so its
+ * event may already exist under the UUID the plugin gave it.
+ *
+ * @param string $username     The user_log.username value.
+ * @param int    $user_id      The user_log.user_id value.
+ * @param int    $source_epoch The user_log row's Unix timestamp.
+ *
+ * @return bool
+ */
+function audit_user_log_has_legacy_marker(string $username, int $user_id, int $source_epoch): bool {
+	return (bool) db_fetch_cell_prepared('SELECT 1
+		FROM audit_user_log_state
+		WHERE source_id = 0
+		AND audit_id = 0
+		AND source_username = ?
+		AND source_user_id = ?
+		AND source_epoch = ?',
+		[$username, $user_id, $source_epoch]);
 }
 
 /**
@@ -2397,10 +2429,17 @@ function audit_poll_user_log(): void {
 		$descriptor = audit_user_log_event_descriptor($result, $user_id);
 		$event_uuid = audit_user_log_event_uuid($username, $user_id, $source_epoch, $source_id, defined('POLLER_ID') ? (int) POLLER_ID : 1);
 
-		// An event a collector recorded before its uuid named the collector is found by the old one
+		// An event a collector recorded before its uuid named the collector is
+		// found by the old one, and one the plugin recorded for a marker it left
+		// unfinished by the plugin's, which did not include the row id
+		$legacy   = isset($row['state_audit_id']) && audit_user_log_has_legacy_marker($username, $user_id, $source_epoch);
 		$audit_id = (int) db_fetch_cell_prepared(
-			'SELECT id FROM audit_log WHERE event_uuid IN (?, ?) ORDER BY id LIMIT 1',
-			[$event_uuid, audit_user_log_event_uuid($username, $user_id, $source_epoch, $source_id)]
+			'SELECT id FROM audit_log WHERE event_uuid IN (?, ?, ?) ORDER BY id LIMIT 1',
+			[
+				$event_uuid,
+				audit_user_log_event_uuid($username, $user_id, $source_epoch, $source_id),
+				$legacy ? audit_user_log_event_uuid($username, $user_id, $source_epoch) : $event_uuid
+			]
 		);
 
 		if ($audit_id <= 0) {
@@ -2474,6 +2513,17 @@ function audit_poll_user_log(): void {
 			}
 
 			continue;
+		}
+
+		if ($legacy) {
+			db_execute_prepared('UPDATE audit_user_log_state
+				SET audit_id = ?
+				WHERE source_id = 0
+				AND audit_id = 0
+				AND source_username = ?
+				AND source_user_id = ?
+				AND source_epoch = ?',
+				[$audit_id, $username, $user_id, $source_epoch]);
 		}
 
 		db_execute_prepared(
@@ -2796,7 +2846,8 @@ function audit_enforce_syslog_settings_request(?array $post = null, ?array $quer
 		return;
 	}
 
-	$enabling_auth = isset($post['audit_auth_log_enabled']) && $post['audit_auth_log_enabled'] === 'on';
+	// settings.php saves a posted checkbox as on whatever its value
+	$enabling_auth = isset($post['audit_auth_log_enabled']);
 
 	if ($enabling_auth && (!audit_user_log_identity_supported() || !audit_user_log_indexes_available())) {
 		raise_message(
@@ -2841,7 +2892,7 @@ function audit_enforce_syslog_settings_request(?array $post = null, ?array $quer
 	}
 
 	$config      = audit_syslog_config($overrides);
-	$enabling    = isset($post['audit_syslog_enabled']) && $post['audit_syslog_enabled'] === 'on';
+	$enabling    = isset($post['audit_syslog_enabled']);
 	$configuring = trim($overrides['receiver'] ?? '') !== '';
 
 	if (($enabling || $configuring) && !$config['valid']) {

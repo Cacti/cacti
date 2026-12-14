@@ -117,6 +117,25 @@ test('a row count that fails stops the rename before any Audit table is dropped 
 	'queue table'  => ['child_count_error', ['audit_syslog_delivery', 'plugin_audit_syslog_delivery']],
 ]);
 
+test('a failed plugin realm lookup is an upgrade error and grants nothing', function () {
+	$verdict = upgrade_audit_probe('realms_error');
+
+	// The installer keeps the plugin realms while the upgrade reports an error
+	expect($verdict['users'])->toBe(['105:3'])
+		->and($verdict['errors'])->toBeGreaterThan(0);
+});
+
+test('the Audit event time is converted in the zone the plugin wrote it in', function () {
+	$source = file_get_contents(dirname(__DIR__, 3) . '/install/upgrades/1_3_0.php');
+	$start  = strpos($source, 'function upgrade_audit_event_time_1_3_0(');
+	$body   = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	// lib/database.php sets every connection of a collector to its poller's time zone
+	expect($body)->toContain("SELECT timezone\n\t\t\tFROM poller\n\t\t\tWHERE id = ?")
+		->toContain("db_install_execute('SET SESSION time_zone = ?', [\$writer]);")
+		->and(strpos($body, '[$writer]'))->toBeLessThan(strpos($body, 'ALTER TABLE audit_log MODIFY event_time'));
+});
+
 test('plugin_audit settings lose the prefix, an existing audit setting is kept, and plugin-only settings go', function () {
 	expect(upgrade_audit_probe('settings')['settings'])->toBe([
 		'audit_enabled'      => 'on',

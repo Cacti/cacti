@@ -1781,8 +1781,9 @@ function upgrade_audit_schema_1_3_0() : void {
  *
  * The plugin wrote UTC times into a TIMESTAMP column, which MySQL reads as
  * times in the connection's time zone, so the stored instant moved with that
- * zone.  Converting the column in the server's default zone, which the poller
- * and CLI writers used, gives back the UTC times they wrote.  They read back
+ * zone.  Converting the column in the zone the writers' connections used,
+ * which is this collector's poller time zone when one is set and the
+ * server's default zone otherwise, gives back the UTC times they wrote.  They read back
  * with a zero fraction, which audit_event_integrity_hash() leaves out, so
  * the hashes stored with them still verify.
  */
@@ -1799,7 +1800,20 @@ function upgrade_audit_event_time_1_3_0() : void {
 
 	$zone = db_fetch_cell('SELECT @@session.time_zone');
 
-	db_install_execute('SET SESSION time_zone = @@global.time_zone');
+	// Every connection of this collector wrote in its poller's time zone, when one is set
+	$writer = db_column_exists('poller', 'timezone', false)
+		? (string) db_fetch_cell_prepared('SELECT timezone
+			FROM poller
+			WHERE id = ?',
+			[defined('POLLER_ID') ? POLLER_ID : 1])
+		: '';
+
+	if ($writer !== '') {
+		db_install_execute('SET SESSION time_zone = ?', [$writer]);
+	} else {
+		db_install_execute('SET SESSION time_zone = @@global.time_zone');
+	}
+
 	db_install_execute('ALTER TABLE audit_log MODIFY event_time datetime(6) default NULL');
 	db_install_execute('SET SESSION time_zone = ?', [$zone]);
 }
@@ -1853,13 +1867,20 @@ function upgrade_audit_realms_1_3_0() : void {
 
 	if (db_table_exists('plugin_realms', false)) {
 		foreach ($realms as $file => $realm_id) {
-			$plugin_realms = db_fetch_assoc_prepared('SELECT id + 100 AS realm_id
+			// A failed lookup is an upgrade error, so the installer keeps the plugin realms it would otherwise remove
+			$lookup = db_install_fetch_assoc('SELECT id + 100 AS realm_id
 				FROM plugin_realms
 				WHERE plugin = ?
 				AND file = ?',
-				['audit', $file]);
+				['audit', $file], false);
 
-			foreach ($plugin_realms as $plugin_realm) {
+			if ($lookup['status'] !== DB_STATUS_SUCCESS || !is_array($lookup['data'])) {
+				cacti_log(sprintf('ERROR: Unable to read the Audit plugin realm for %s.  Its holders were not granted the Audit Log realm.', $file), false, 'INSTALL');
+
+				return;
+			}
+
+			foreach ($lookup['data'] as $plugin_realm) {
 				db_install_execute('INSERT IGNORE INTO user_auth_realm
 					(realm_id, user_id)
 					SELECT ?, user_id
