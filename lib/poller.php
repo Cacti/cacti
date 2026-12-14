@@ -1511,7 +1511,7 @@ function update_resource_cache($poller_id = 1) {
 				// Skip excluded rows (e.g. plugins/foo/tests/Bar.php) so the
 				// collector never materializes their parent directories before
 				// resource_cache_out() declines to write the files themselves.
-				if (should_ignore_from_replication($path['path'])) {
+				if (should_ignore_from_replication($path['path']) || resource_cache_resolve_path($path['path'], $mpath) === false) {
 					continue;
 				}
 
@@ -1772,6 +1772,33 @@ function poller_cache_resource_file($path, $relative_path, $type) {
 }
 
 /**
+ * Returns the full name of a file in the resource cache. The stored path is
+ * relative to the Cacti directory and has to stay inside it.
+ * Used as part of Cacti's lib functionality.
+ *
+ * @param string $relative_path The path from the resource cache.
+ * @param string $base_path     The Cacti directory.
+ *
+ * @return string|bool The full name, or false when the path is not usable.
+ */
+function resource_cache_resolve_path($relative_path, $base_path) {
+	$normalized = str_replace('\\', '/', (string) $relative_path);
+
+	if (strpos($normalized, "\0") !== false || preg_match('/^[a-zA-Z]:/', $normalized)) {
+		return false;
+	}
+
+	/* an empty part also covers an empty and an absolute path */
+	foreach (explode('/', $normalized) as $part) {
+		if ($part === '' || $part === '.' || $part === '..') {
+			return false;
+		}
+	}
+
+	return $base_path . DIRECTORY_SEPARATOR . $relative_path;
+}
+
+/**
  * Push the cache from the cacti database to the remote database. Check PHP files for errors
  * before placing them on the remote pollers file system. Used as part of Cacti's lib
  * functionality.
@@ -1806,7 +1833,13 @@ function resource_cache_out($type, $path) {
 					continue;
 				}
 
-				$mypath = $config['base_path'] . DIRECTORY_SEPARATOR . $e['path'];
+				$mypath = resource_cache_resolve_path($e['path'], $config['base_path']);
+
+				if ($mypath === false) {
+					cacti_log("WARNING: Ignoring a resource cache entry outside of the Cacti directory", false, 'REPLICATE');
+
+					continue;
+				}
 
 				if (file_exists($mypath)) {
 					$md5sum = md5_file($mypath);
@@ -1815,8 +1848,7 @@ function resource_cache_out($type, $path) {
 				}
 
 				if (!is_dir(dirname($mypath))) {
-					$relative_dir = str_replace($config['base_path'], '', dirname($mypath));
-					mkdir('./' . $relative_dir, 0755, true);
+					mkdir(dirname($mypath), 0755, true);
 				}
 
 				if (is_dir(dirname($mypath))) {
@@ -2082,6 +2114,76 @@ function poller_connect_to_remote($poller_id) {
 }
 
 /**
+ * Remove poller items from a Remote Data Collector that the main server no longer has.
+ * Used as part of Cacti's poller functionality.
+ *
+ * @param mixed $conn The connection of the Remote Data Collector.
+ * @param mixed $data The poller items that the collector must keep, false for a failed read.
+ * @param int $remote_poller_id The ID of the Remote Data Collector.
+ *
+ * @return void No value is returned.
+ */
+function replicate_out_stale_poller_items($conn, $data, $remote_poller_id) {
+	/* replicate_out_table() leaves the table alone after a failed read and clears it when there is nothing to keep */
+	if (!cacti_sizeof($data)) {
+		return;
+	}
+
+	$current = array();
+
+	foreach ($data as $item) {
+		$current[$item['local_data_id'] . ':' . strtolower($item['rrd_name'])] = true;
+	}
+
+	$items = db_fetch_assoc('SELECT local_data_id, rrd_name FROM poller_item', false, $conn);
+	$stale = array();
+
+	if (cacti_sizeof($items)) {
+		foreach ($items as $item) {
+			$key = $item['local_data_id'] . ':' . strtolower($item['rrd_name']);
+
+			if (!isset($current[$key])) {
+				$stale[$key] = $item;
+			}
+		}
+	}
+
+	foreach (array_chunk($stale, 500, true) as $chunk) {
+		/* an item saved since $data was read is not stale, it is stored on the main server before the collector */
+		$saved = db_fetch_assoc_prepared('SELECT local_data_id, rrd_name
+			FROM poller_item
+			WHERE poller_id = ?
+			AND local_data_id IN (' . implode(', ', array_map('intval', array_column($chunk, 'local_data_id'))) . ')',
+			array($remote_poller_id));
+
+		if (!is_array($saved)) {
+			cacti_log('WARNING: Unable to read poller_item, keeping the stale items of Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+
+			return;
+		}
+
+		foreach ($saved as $item) {
+			unset($chunk[$item['local_data_id'] . ':' . strtolower($item['rrd_name'])]);
+		}
+
+		if (!cacti_sizeof($chunk)) {
+			continue;
+		}
+
+		$params = array();
+
+		foreach ($chunk as $item) {
+			$params[] = $item['local_data_id'];
+			$params[] = $item['rrd_name'];
+		}
+
+		db_execute_prepared('DELETE FROM poller_item
+			WHERE (local_data_id, rrd_name) IN (' . implode(', ', array_fill(0, cacti_sizeof($chunk), '(?, ?)')) . ')',
+			$params, true, $conn);
+	}
+}
+
+/**
  * This function sends table changes from the resource cache to the remote database. This happens
  * as a result of a full sync within Cacti. Used as part of Cacti's lib functionality.
  *
@@ -2281,22 +2383,8 @@ function replicate_out($remote_poller_id = 1, $class = 'all') {
 		// rrd_next_step is owned by the Remote Data Collector's poll schedule, never overwrite it
 		replicate_out_table($rcnn_id, $data, 'poller_item', $remote_poller_id, false, array('last_updated', 'rrd_next_step'));
 
-		// Remove anything not updated recently
-		$time = db_fetch_cell('SELECT MAX(UNIX_TIMESTAMP(last_updated)) FROM poller_item', '', false, $rcnn_id);
-
-		if (!empty($time)) {
-			// You must update the last_updated locally
-			db_execute_prepared('UPDATE poller_item
-				SET last_updated = FROM_UNIXTIME(?)
-				WHERE poller_id = ?',
-				array($time, $remote_poller_id));
-
-			db_execute_prepared("DELETE FROM poller_item
-				WHERE last_updated < ?
-				AND last_updated > '0000-00-00'
-				AND last_updated NOT NULL",
-				array(date('Y-m-d H:i:s', $time)), false, $rcnn_id);
-		}
+		// Since we are doing an update, remove stale data
+		replicate_out_stale_poller_items($rcnn_id, $data, $remote_poller_id);
 
 		$data = db_fetch_assoc_prepared('SELECT dl.*
 			FROM data_local AS dl
@@ -2789,18 +2877,21 @@ function replicate_table_to_poller($conn, &$data, $table, $exclude = false) {
 				}
 			}
 			$sql_row .= ')';
-			$sql     .= ($rowcnt > 0 ? ', ':'') . $sql_row;
 
-			$rowcnt++;
-			$sqllen += strlen($sql_row);
-
-			if ($rowcnt > 150000 || ($sqllen + 1000 > $max_packet)) {
+			/* write the rows before this one, when this row does not fit into the same packet */
+			if ($rowcnt > 0 && ($rowcnt >= 150000 || $sqllen + strlen($sql_row) + 1000 > $max_packet)) {
 				db_execute($prefix . $sql . $suffix, true, $conn);
 				$rows_done += db_affected_rows($conn);
 				$sql = '';
 				$rowcnt = 0;
 				$sqllen = $ohead;
 			}
+
+			$sql_row = ($rowcnt > 0 ? ', ':'') . $sql_row;
+			$sql    .= $sql_row;
+
+			$rowcnt++;
+			$sqllen += strlen($sql_row);
 		}
 
 		if ($rowcnt > 0) {
@@ -2941,7 +3032,7 @@ function poller_push_table($db_cnn, $records, $table, $ignore = false, $dupes = 
  * @return bool True if up else false.
  */
 function remote_poller_up($poller_id) {
-	$gone_time = read_config_option('poller_interval') * 2;
+	$gone_time = 2 * read_poller_interval();
 
 	if (empty($poller_id) || $poller_id <= 1) {
 		return false;

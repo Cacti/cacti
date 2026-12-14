@@ -134,7 +134,7 @@ function api_poller_get_rrd_next_step($host_id, $rrd_step, $local_data_id) {
 	static $last_data_id = -1;
 	static $warning_issued = false;
 
-	$poller_interval = read_config_option('poller_interval');
+	$poller_interval = read_poller_interval();
 	$rrd_next_step   = 0;
 
 	if (empty($poller_interval)) {

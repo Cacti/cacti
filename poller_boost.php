@@ -309,7 +309,7 @@ if ($child == false) {
 		$archive_lifecycle_lock = false;
 
 		if ($run_complete) {
-			$failure_depth = (int) read_config_option('boost_failure_queue_depth');
+			$failure_depth = (int) read_config_option('boost_failure_queue_depth', true);
 			$status = 'complete - end time:' . date('Y-m-d H:i:s');
 
 			if ($failure_depth > 0) {

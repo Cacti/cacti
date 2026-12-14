@@ -121,13 +121,13 @@ test('an unknown sample of a rounding type is stored as NULL', function ($type) 
 		->and($result['lasts'])->toBe(array('7:traffic' => 'NULL'));
 })->with(array('DCOUNTER' => 6, 'DDERIVE' => 7));
 
-test('a Data Source without a step has no rate', function ($type) {
+test('a Data Source without a step uses the Poller Interval', function ($type) {
 	$result = run_batch(
 		array(source(8, $type, 0, '1000')),
 		array(array('local_data_id' => 8, 'times' => array(3000 => array('traffic' => '4000'))))
 	);
 
-	expect($result['rates'])->toBe(array('8:traffic:3000' => 'NULL'))
+	expect($result['rates'])->toBe(array('8:traffic:3000' => '10'))
 		->and($result['lasts'])->toBe(array('8:traffic' => '4000'));
 })->with(array('COUNTER' => 2, 'DERIVE' => 3));
 

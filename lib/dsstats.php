@@ -880,6 +880,11 @@ function dsstats_poller_output(&$rrd_update_array) {
 							$max_value        = $ds_types[$data_source['local_data_id']][$ds]['rrd_maximum'];
 							$ds_last          = isset($ds_lasts[$data_source['local_data_id']][$ds_key]) ? $ds_lasts[$data_source['local_data_id']][$ds_key] : '';
 
+							/* a data source without a usable step is divided by the Poller Interval instead of by zero */
+							if ((int) $polling_interval < 1) {
+								$polling_interval = read_poller_interval();
+							}
+
 							switch ($ds_type) {
 							case 2:	// COUNTER
 							case 6:	// DCOUNTER
@@ -910,11 +915,6 @@ function dsstats_poller_output(&$rrd_update_array) {
 									}
 								}
 
-								/* a Data Source without a step has no rate */
-								if ($polling_interval <= 0) {
-									$currentval = 'NULL';
-								}
-
 								if ($currentval != 'NULL') {
 									$currentval = $currentval / $polling_interval;
 
@@ -937,7 +937,7 @@ function dsstats_poller_output(&$rrd_update_array) {
 							case 7:	// DDERIVE
 								if ($ds_last == '') {
 									$currentval = 'NULL';
-								} elseif ($result['output'] != 'NULL' && $polling_interval > 0) {
+								} elseif ($result['output'] != 'NULL') {
 									$currentval = ($result['output'] - $ds_last) / $polling_interval;
 
 									if ($ds_type == 7) {
@@ -1209,66 +1209,12 @@ function dsstats_rrdtool_execute($command, &$pipes, $timeout = 60) {
 	$return_code = fwrite($pipes[0], $command);
 
 	if (is_resource($pipes[1])) {
-		/**
-		 * Each response ends with a status line: 'OK u:...', or a bare 'OK'
-		 * from an RRDtool built without getrusage(), or 'ERROR:'.  Output
-		 * such as 'ds[LOOKUPS].index' also contains 'OK',
-		 * so only a complete line may end the read.  Stopping early leaves
-		 * the rest of the response for the next command to read.
-		 */
-		$line     = '';
-		$deadline = microtime(true) + $timeout;
+		$stdout = cacti_rrdtool_read_answer($pipes[1], $timeout, 'The remaining Data Sources of this DSStats process are skipped.', 'DSSTATS');
 
-		while (!feof($pipes[1])) {
-			$wait = $deadline - microtime(true);
+		if ($stdout === null) {
+			$broken = true;
 
-			/**
-			 * Stop reading from an RRDtool that has gone silent.  Its late answer
-			 * would be read by the next command, so close its output, and the
-			 * remaining files of this worker get no statistics.
-			 */
-			if ($wait <= 0) {
-				cacti_log(sprintf('ERROR: RRDtool did not respond within %d seconds.  The remaining Data Sources of this DSStats process are skipped.', $timeout), false, 'DSSTATS');
-
-				fclose($pipes[1]);
-
-				$broken = true;
-
-				return;
-			}
-
-			/* the pipe is non-blocking, so sleep until RRDtool writes */
-			$read   = array($pipes[1]);
-			$write  = null;
-			$except = null;
-
-			if (stream_select($read, $write, $except, (int) $wait, (int) (fmod($wait, 1) * 1000000)) === false) {
-				break;
-			}
-
-			if (!count($read)) {
-				continue;
-			}
-
-			$chunk = fgets($pipes[1], 4096);
-
-			if ($chunk === false || $chunk === '') {
-				continue;
-			}
-
-			$deadline = microtime(true) + $timeout;
-			$stdout .= $chunk;
-			$line .= $chunk;
-
-			if (substr($line, -1) != "\n") {
-				continue;
-			}
-
-			if (rtrim($line, "\r\n") === 'OK' || strpos($line, 'OK u:') === 0 || strpos($line, 'ERROR:') === 0) {
-				break;
-			}
-
-			$line = '';
+			return;
 		}
 	} elseif (!$broken) {
 		cacti_log('ERROR: RRDtool was unable to fork.  Likely RRDtool can not be found or system out of resources.  Blocking subsequent messages.', false, 'POLLER');

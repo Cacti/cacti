@@ -51,7 +51,8 @@ if (isset_request_var('error')) {
 
 	if (read_config_option('local_documentation') != 'on') {
 		$response_code = 0;
-		$contents      = cacti_http('https://docs.cacti.net/' . $page, 2, array('docs.cacti.net'), $response_code);
+		// the documentation site is public, so internal destinations are refused
+		$contents      = cacti_http('https://docs.cacti.net/' . $page, 2, array('docs.cacti.net'), $response_code, array('deny_private' => true));
 		if ($contents === false && $response_code === 0) {
 			$response_code = 599;
 		}

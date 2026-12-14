@@ -2046,7 +2046,7 @@ function graph_edit() {
 	}
 
 	$graph_start = -86400;
-	$graph_end   = '-' . read_config_option('poller_interval');
+	$graph_end   = '-' . read_poller_interval();
 
 	$graph['src'] = html_escape($config['url_path'] . 'graph_json.php?local_graph_id=' . get_request_var('id') . '&rra_id=0&graph_start=' . $graph_start . '&graph_end=' . $graph_end . '&v=' . mt_rand());
 

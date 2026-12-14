@@ -21,6 +21,10 @@ function read_config_option($name, $force = false) {
 	return ($name == 'dsstats_enable' ? 'on' : 300);
 }
 
+function read_poller_interval($force = false) {
+	return 300;
+}
+
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }

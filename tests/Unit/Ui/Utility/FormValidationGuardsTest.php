@@ -303,6 +303,18 @@ test('device numbers outside their range are refused instead of clamped', functi
 	}
 });
 
+test('an SNMPv3 device with a pass phrase net-snmp cannot use is refused', function () {
+	$out = form_validation_probe('device')['out'];
+
+	expect($out['v3_priv_short'])->toBe(array('saved' => 0, 'errors' => array('snmp_priv_passphrase'), 'messages' => array('snmp_priv_length')))
+		->and($out['v3_auth_short'])->toBe(array('saved' => 0, 'errors' => array('snmp_password'), 'messages' => array(32)));
+
+	/* 8 characters is enough, and an empty privacy pass phrase or the [None] protocol means no privacy */
+	foreach (array('v3_valid', 'v3_priv_eight', 'v3_priv_empty', 'v3_priv_none') as $case) {
+		expect($out[$case])->toBe(array('saved' => 1, 'errors' => array(), 'messages' => array()), $case);
+	}
+});
+
 test('the notification receiver form offers only what it saves', function () {
 	$fields = form_validation_probe('global_form')['out']['manager_fields'];
 

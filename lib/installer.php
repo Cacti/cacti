@@ -2222,6 +2222,8 @@ class Installer implements JsonSerializable {
 				} elseif ($this->mode == Installer::MODE_DOWNGRADE) {
 					$this->buttonNext->Text = __('Downgrade');
 				}
+
+				$this->stepNext = Installer::STEP_INSTALL;
 				break;
 
 			case Installer::STEP_PERMISSION_CHECK:
@@ -2252,16 +2254,6 @@ class Installer implements JsonSerializable {
 					case Installer::MODE_DOWNGRADE:
 						$this->stepPrevious = Installer::STEP_PERMISSION_CHECK;
 						break;
-				}
-				break;
-
-			case Installer::STEP_INSTALL_CONFIRM:
-				/* upgrade - if user upgrades send to settings check */
-				if ($this->isPre_v0_8_UpgradeNeeded()) {
-					/* upgrade - if user runs old version send to upgrade-oldversion */
-					$this->stepNext = Installer::STEP_INSTALL_OLDVERSION;
-				} else {
-					$this->stepNext = Installer::STEP_INSTALL;
 				}
 				break;
 
@@ -3351,6 +3343,21 @@ class Installer implements JsonSerializable {
 	}
 
 	/**
+	 * Cacti 0.8.5a and earlier ran cmd.php from cron. Every later version starts
+	 * its data collectors from poller.php.
+	 *
+	 * @return string The notice, or nothing when the old version already used poller.php.
+	 */
+	private function showCrontabNotice() {
+		if (!$this->isPre_v0_8_UpgradeNeeded()) {
+			return '';
+		}
+
+		return Installer::sectionTitleError(__('Important Upgrade Notice')) .
+			Installer::sectionNormal(__('Before you continue, change the crontab entry of Cacti to run %s instead of %s.', 'poller.php', 'cmd.php'));
+	}
+
+	/**
 	 * Handles the processstepinstallconfirm. Used as part of Cacti's lib functionality.
 	 *
 	 * @return string The resulting string.
@@ -3378,6 +3385,10 @@ class Installer implements JsonSerializable {
 		} else {
 			$output = Installer::sectionTitle($title);
 			$output .= Installer::sectionNormal(__('Your Cacti Server is almost ready.  Please check that you are happy to proceed.'));
+
+			if ($this->mode == Installer::MODE_UPGRADE) {
+				$output .= $this->showCrontabNotice();
+			}
 
 			$output .= Installer::sectionNote(
 				__('Press \'%s\' then click \'%s\' to complete the installation process after selecting your Device Templates.', $title, $button)
