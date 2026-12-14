@@ -184,6 +184,33 @@ function form_save() {
 			raise_message('validation_error', __('Input field <%s> requires Special Type Code "%s".', $save['data_name'], $save['data_name']), MESSAGE_LEVEL_ERROR);
 		}
 
+		/* the match is later run with / delimiters, so it has to compile that way */
+		if ($save['regexp_match'] != '' && @preg_match('/' . $save['regexp_match'] . '/', '') === false) {
+			$_SESSION['sess_error_fields']['regexp_match'] = 'regexp_match';
+			raise_message('regexp_match_invalid', __('The Regular Expression Match is not a valid regular expression.'), MESSAGE_LEVEL_ERROR);
+		}
+
+		/* script output is parsed as space separated name:value pairs */
+		if ($save['input_output'] == 'out' && $save['data_name'] != '' && !preg_match('/^[a-zA-Z0-9_-]+$/', $save['data_name'])) {
+			$_SESSION['sess_error_fields']['data_name'] = 'data_name';
+			raise_message('data_name_invalid', __('Output Field names may only contain letters, numbers, underscores and dashes.'), MESSAGE_LEVEL_ERROR);
+		}
+
+		if (!is_error_message()) {
+			$duplicate = db_fetch_cell_prepared('SELECT id
+				FROM data_input_fields
+				WHERE data_input_id = ?
+				AND input_output = ?
+				AND data_name = ?
+				AND id != ?',
+				array($save['data_input_id'], $save['input_output'], $save['data_name'], $save['id']));
+
+			if ($duplicate > 0) {
+				$_SESSION['sess_error_fields']['data_name'] = 'data_name';
+				raise_message('data_name_in_use', __('Another field of this Data Input Method already uses the name "%s".', $save['data_name']), MESSAGE_LEVEL_ERROR);
+			}
+		}
+
 		if (!is_error_message()) {
 			$data_input_field_id = sql_save($save, 'data_input_fields');
 

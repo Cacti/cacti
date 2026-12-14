@@ -172,7 +172,10 @@ function form_save() {
 		$save['cdef_id']  = form_input_validate(get_nfilter_request_var('cdef_id'), 'cdef_id', '^[0-9]+$', false, 3);
 		$save['sequence'] = $sequence;
 		$save['type']     = form_input_validate(get_nfilter_request_var('type'), 'type', '^[0-9]+$', false, 3);
-		$save['value']    = form_input_validate(get_nfilter_request_var('value'), 'value', '', false, 3);
+
+		/* a custom string is a comma separated list of rpn numbers, names, operators and |variables| */
+		$token            = '(-?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][-+]?[0-9]+)?|[A-Za-z_][A-Za-z0-9_]*(\([A-Za-z0-9_]+\))?|[-+*\/%]|\|[A-Za-z0-9_:]+\|)';
+		$save['value']    = form_input_validate(get_nfilter_request_var('value'), 'value', ($save['type'] == CVDEF_ITEM_TYPE_STRING ? '^' . $token . '(,' . $token . ')*$' : ''), false, 3);
 
 		if (!is_error_message()) {
 			$cdef_item_id = sql_save($save, 'cdef_items');
