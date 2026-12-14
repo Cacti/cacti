@@ -13,6 +13,9 @@ namespace HelperResultsFixture;
 
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
+// Start request coverage before the functions are compiled, so their lines are credited to lib/.
+require_once dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
