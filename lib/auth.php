@@ -165,13 +165,13 @@ function check_auth_cookie() {
 
 		if ($user_id > 0 && $user_id != get_guest_account()) {
 			if ($realm_id == -1) {
-				$user_info = db_fetch_row_prepared('SELECT id, realm, username, enabled
+				$user_info = db_fetch_row_prepared('SELECT id, realm, username, enabled, locked
 					FROM user_auth
 					WHERE id = ?
 					AND realm = 0',
 					array($user_id));
 			} else {
-				$user_info = db_fetch_row_prepared('SELECT id, realm, username, enabled
+				$user_info = db_fetch_row_prepared('SELECT id, realm, username, enabled, locked
 					FROM user_auth
 					WHERE id = ?
 					AND realm = ?',
@@ -204,8 +204,9 @@ function check_auth_cookie() {
 				if (empty($found)) {
 					return false;
 				} else {
-					/* lockout check before logging or rotating the cookie */
-					if (auth_process_lockout_check($user_info['username'], $user_info['realm'])) {
+					/* lockout check before logging or rotating the cookie.  An administrator
+					   can lock an account while the automatic lockout is off */
+					if (auth_process_lockout_check($user_info['username'], $user_info['realm']) || $user_info['locked'] == 'on') {
 						db_execute_prepared('DELETE FROM user_auth_cache
 							WHERE user_id = ?',
 							array($user_info['id']));
