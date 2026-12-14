@@ -180,6 +180,11 @@ test('a copy of an account onto itself leaves its group memberships alone', func
 	expect(groups_of(3))->toBe([2]);
 });
 
+test('a copy of an account onto itself keeps its realms', function () : void {
+	expect(user_copy('template', 'template', 0, 0, true))->toBe(3)
+		->and(array_values(array_filter($GLOBALS['user_copy_state']['user_auth_realm'], static fn ($row) => $row['user_id'] === 3)))->toBe([['realm_id' => 7, 'user_id' => 3]]);
+});
+
 test('a copy over an existing account keeps that account\'s lock state and password history', function () : void {
 	user_copy('template', 'existing', 0, 0, true);
 
