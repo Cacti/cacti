@@ -1178,7 +1178,8 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 			return false;
 		}
 	} else {
-		$site_hosts = array();
+		// a device can sit in the branch next to the sites
+		$site_hosts = $hosts;
 
 		foreach($sites as $site) {
 			$site_hosts += array_rekey(

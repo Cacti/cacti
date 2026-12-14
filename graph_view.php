@@ -298,7 +298,6 @@ function get_matching_nodes_visible($matching, $items, $filter) {
 
 	$graphs       = array();
 	$filled_sites = array();
-	$site_parents = array();
 
 	foreach ($below as $item) {
 		if ($item['local_graph_id'] > 0) {
@@ -309,7 +308,6 @@ function get_matching_nodes_visible($matching, $items, $filter) {
 
 		if ($item['site_id'] > 0) {
 			$filled_sites[(int) $item['site_id']] = false;
-			$site_parents[(int) $item['parent']]  = true;
 		}
 	}
 
@@ -348,15 +346,15 @@ function get_matching_nodes_visible($matching, $items, $filter) {
 	/**
 	 * Mark every branch above something the user may view. A branch is marked
 	 * once, so each walk up ends at the first marked branch, also in a parent
-	 * cycle. As in is_tree_branch_empty(), a branch holding Sites counts their
-	 * Devices instead of its own Device items.
+	 * cycle. As in is_tree_branch_empty(), the Devices of a Site in a branch
+	 * count as well as the Device items of the branch.
 	 */
 	$filled = array();
 
 	foreach ($below as $item) {
 		$branch  = (int) $item['parent'];
 		$content = ($item['local_graph_id'] > 0 && $graphs[(int) $item['local_graph_id']]) ||
-			($item['host_id'] > 0 && !isset($site_parents[$branch]) && $hosts[(int) $item['host_id']]) ||
+			($item['host_id'] > 0 && $hosts[(int) $item['host_id']]) ||
 			($item['site_id'] > 0 && $filled_sites[(int) $item['site_id']]);
 
 		while ($content && $branch != 0 && !isset($filled[$branch])) {
