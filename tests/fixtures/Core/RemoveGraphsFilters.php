@@ -41,7 +41,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 define('POLLER_ID', 1);
 define('COPYRIGHT_YEARS', '');
 
-$GLOBALS['asked'] = ['sql' => null, 'removed' => null];
+$GLOBALS['asked'] = ['sql' => null, 'values' => null, 'removed' => null];
 
 function getGraphTemplates() : array {
 	return [];
@@ -60,11 +60,25 @@ function cacti_sizeof(mixed $value) : int {
 }
 
 function validate_is_regex(string $regex) : bool|string {
-	return true;
+	return @preg_match("'$regex'", '') !== false ? true : 'not valid';
 }
 
 function db_fetch_assoc(string $sql) : array {
-	$GLOBALS['asked']['sql'] = trim((string) preg_replace(['/^.*WHERE /s', '/\s+/'], ['', ' '], $sql));
+	return db_fetch_assoc_prepared($sql);
+}
+
+function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+	$GLOBALS['asked']['sql']    = trim((string) preg_replace(['/^.*WHERE /s', '/\s+/'], ['', ' '], $sql));
+	$GLOBALS['asked']['values'] = $params;
+
+	// the test of the regular expressions gives a database with graphs
+	if (getenv('CACTI_REMOVE_GRAPHS_DSN') !== false) {
+		$server = new PDO(getenv('CACTI_REMOVE_GRAPHS_DSN'), getenv('CACTI_TEST_MYSQL_USER') ?: 'root', getenv('CACTI_TEST_MYSQL_PASS') ?: 'root', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+		$query  = $server->prepare($sql);
+		$query->execute($params);
+
+		return $query->fetchAll(PDO::FETCH_ASSOC);
+	}
 
 	return [['id' => 5, 'title_cache' => 'Load']];
 }
