@@ -52,6 +52,12 @@ final class PluginInstaller {
 	/** The staging directory under the plugins directory. */
 	public const STAGING = '.staging';
 
+	/** The file listing the paths a placed release shipped. */
+	public const MANIFEST = '.cacti_release_files';
+
+	/** Marks a failure the plugin reported before changing anything. */
+	private const REFUSED = 1;
+
 	private \Closure $lockFactory;
 	private LoggerInterface $logger;
 	private \Closure $rename;
@@ -191,6 +197,9 @@ final class PluginInstaller {
 				throw new PluginException(__('Plugin \'%s\' installation failed. Review the Cacti log.', $plugin));
 			}
 
+			// A fresh install records the version on disk; nothing is pending.
+			PluginUpgradePlan::clear($plugin);
+
 			return new PluginResult(true, __('Plugin \'%s\' has been installed.', $plugin), '', (string) ($info['version'] ?? ''));
 		});
 	}
@@ -211,6 +220,7 @@ final class PluginInstaller {
 			$version = $this->installedVersion($plugin) ?? '';
 
 			api_plugin_uninstall($plugin, $tables);
+			PluginUpgradePlan::clear($plugin);
 
 			if ($this->installedVersion($plugin) !== null) {
 				throw new PluginException(__('Plugin \'%s\' could not be uninstalled. Check the Cacti log.', $plugin));
@@ -284,9 +294,9 @@ final class PluginInstaller {
 			}
 
 			$to      = (string) ($this->readInfo($this->pluginsPath . '/' . $plugin)['version'] ?? '');
-			$pending = PluginUpgradePlan::load($plugin);
+			$pending = $this->currentPlan($plugin, $row);
 			$prior   = (int) $row['status'] === 3 ? 4 : (int) $row['status'];
-			$plan    = new PluginUpgradePlan($plugin, $pending->fromVersion ?? (string) $row['version'], $to, $pending->archiveId ?? 0, $pending->priorStatus ?? $prior);
+			$plan    = new PluginUpgradePlan($plugin, (string) $row['version'], $to, $pending->archiveId ?? 0, $pending->priorStatus ?? $prior);
 
 			if ($plan->fromVersion === $plan->toVersion) {
 				PluginUpgradePlan::clear($plugin);
@@ -295,12 +305,14 @@ final class PluginInstaller {
 				return new PluginResult(true, __('Plugin \'%s\' is already at version %s.', $plugin, $to), $to, $to);
 			}
 
-			$report = new PluginUpgradeReport();
-			$before = ($this->schemaSignature)();
-			$step   = 'hook';
+			$report  = new PluginUpgradeReport();
+			$before  = $this->fingerprint();
+			$step    = 'hook';
+			$started = false;
+			$kept    = false;
 
 			try {
-				$style = $this->runUpgradeHook($plugin, $plan);
+				$style = $this->runUpgradeHook($plugin, $plan, $started);
 				$report->record('hook:' . $style, true);
 
 				// A plugin on the older contract records its own version, often
@@ -323,9 +335,18 @@ final class PluginInstaller {
 			} catch (\Throwable $e) {
 				$report->record($step, false);
 
-				throw new PluginException($this->rollBack($plan, $report, ($this->schemaSignature)() !== $before, $e));
+				// Once the plugin's own code has run, its database work cannot be
+				// ruled out unless it refused before changing anything, so the
+				// failure counts as partial. An unknown fingerprint does too.
+				$after   = $this->fingerprint();
+				$refused = $e instanceof PluginException && $e->getCode() === self::REFUSED;
+				$partial = ($started && !$refused) || $before             === '' || $after === '' || $before !== $after;
+
+				throw new PluginException($this->rollBack($plan, $report, $partial, $e, $kept));
 			} finally {
-				PluginUpgradePlan::clear($plugin);
+				if (!$kept) {
+					PluginUpgradePlan::clear($plugin);
+				}
 			}
 
 			$report->finish(PluginUpgradeReport::SUCCEEDED);
@@ -355,7 +376,7 @@ final class PluginInstaller {
 		}
 
 		// Loading twice before upgrading keeps the first plan's rollback point.
-		$pending = PluginUpgradePlan::load($plugin);
+		$pending = $this->currentPlan($plugin, $row);
 
 		// Files back at the recorded version need no upgrade; undo a pending one.
 		if ((string) $row['version'] === $result->toVersion) {
@@ -384,14 +405,15 @@ final class PluginInstaller {
 	/**
 	 * Loads the plugin's new setup.php and runs its upgrade step.
 	 *
-	 * @param string            $plugin The plugin directory name.
-	 * @param PluginUpgradePlan $plan   The versions on either side.
+	 * @param string            $plugin  The plugin directory name.
+	 * @param PluginUpgradePlan $plan    The versions on either side.
+	 * @param bool              $started Set once the plugin's own code starts running.
 	 *
 	 * @throws PluginException When the step reports failure.
 	 *
 	 * @return string Which step ran: contract, legacy, check_config or none.
 	 */
-	private function runUpgradeHook(string $plugin, PluginUpgradePlan $plan) : string {
+	private function runUpgradeHook(string $plugin, PluginUpgradePlan $plan, bool &$started) : string {
 		// Legacy setup.php files read $config at file level.
 		global $config;
 
@@ -401,14 +423,17 @@ final class PluginInstaller {
 			throw new PluginException(__('Plugin setup file not found.'));
 		}
 
+		$started = true;
+
 		require_once $setup;
 
 		$function = 'plugin_' . $plugin . '_upgrade';
 
 		if (function_exists($function)) {
 			if ((new \ReflectionFunction($function))->getNumberOfRequiredParameters() >= 2) {
+				// false is the contract's way to refuse before changing anything.
 				if ($function($plan->fromVersion, $plan->toVersion) === false) {
-					throw new PluginException(__('The plugin upgrade step reported a failure.'));
+					throw new PluginException(__('The plugin upgrade step reported a failure.'), self::REFUSED);
 				}
 
 				return 'contract';
@@ -434,14 +459,21 @@ final class PluginInstaller {
 	/**
 	 * Puts back the previous files and plugin_config row after a failed upgrade.
 	 *
+	 * The archive is restored exactly, without carrying over files from the
+	 * failed version. When it cannot be, the plugin stays Awaiting Upgrade
+	 * with its hooks off and the plan is kept, so the failed version never
+	 * runs and the administrator can retry; a partial upgrade leaves the
+	 * plugin disabled by error.
+	 *
 	 * @param PluginUpgradePlan   $plan    The upgrade that failed.
 	 * @param PluginUpgradeReport $report  The steps so far.
-	 * @param bool                $partial Whether the database columns changed before the failure.
+	 * @param bool                $partial Whether the database may have changed before the failure.
 	 * @param \Throwable          $error   What failed.
+	 * @param bool                $kept    Set when the plan is kept for a retry.
 	 *
 	 * @return string The message for the administrator.
 	 */
-	private function rollBack(PluginUpgradePlan $plan, PluginUpgradeReport $report, bool $partial, \Throwable $error) : string {
+	private function rollBack(PluginUpgradePlan $plan, PluginUpgradeReport $report, bool $partial, \Throwable $error, bool &$kept) : string {
 		$plugin = $plan->plugin;
 		$files  = false;
 
@@ -449,7 +481,7 @@ final class PluginInstaller {
 			$row = db_fetch_row_prepared('SELECT archive, dir_md5sum FROM plugin_archive WHERE plugin = ? AND id = ?', [$plugin, $plan->archiveId]);
 
 			try {
-				$this->place($plugin, (string) base64_decode((string) ($row['archive'] ?? ''), true), false, (string) ($row['dir_md5sum'] ?? ''), null, true);
+				$this->place($plugin, (string) base64_decode((string) ($row['archive'] ?? ''), true), false, (string) ($row['dir_md5sum'] ?? ''), null, true, false);
 				$files = true;
 			} catch (\Throwable) {
 				$files = false;
@@ -460,26 +492,68 @@ final class PluginInstaller {
 
 		db_execute_prepared('UPDATE plugin_config SET version = ? WHERE directory = ?', [$plan->fromVersion, $plugin]);
 
-		$this->restoreStatus($plugin, $partial ? 7 : $plan->priorStatus);
+		if (!$files) {
+			// The failed version's files are still in place; never enable them.
+			$kept = true;
+			$this->restoreStatus($plugin, $partial ? 7 : 3);
+		} else {
+			$this->restoreStatus($plugin, $partial ? 7 : $plan->priorStatus);
+		}
+
 		$report->finish($partial ? PluginUpgradeReport::PARTIAL : PluginUpgradeReport::ROLLED_BACK);
 
 		$this->logger->error(sprintf('Plugin upgrade plugin=%s from=%s to=%s steps=%s state=%s error=%s', $plugin, $plan->fromVersion, $plan->toVersion, $report->summary(), $report->state(), $error::class));
 
 		$message = $error instanceof PluginException ? $error->getMessage() . ' ' : '';
+		$failed  = __('Plugin \'%s\' upgrade from %s to %s failed at step \'%s\'.', $plugin, $plan->fromVersion, $plan->toVersion, $report->failedStep());
+
+		if (!$files) {
+			$restore = $plan->archiveId > 0 ? __('The previous files could not be restored from archive %d.', $plan->archiveId) : __('There was no archive of the previous files to restore.');
+
+			return $message . $failed . ' ' . $restore . ' ' . __('The plugin was left disabled with the new files in place; fix the cause and run Upgrade again, or restore an archive.');
+		}
 
 		if ($partial) {
-			return $message . __('Plugin \'%s\' upgrade from %s to %s failed at step \'%s\' after changing the database. The database is partially upgraded and is not rolled back, so the plugin is disabled. %s', $plugin, $plan->fromVersion, $plan->toVersion, $report->failedStep(), $files ? __('The previous files were restored.') : __('The previous files could not be restored.'));
+			return $message . $failed . ' ' . __('The previous files were restored, but the plugin\'s database changes are not rolled back, so it may be partially upgraded and was left disabled. Plugin upgrade steps should be safe to run again; fix the cause, then load the new version again or re-enable the plugin.');
 		}
 
-		if ($files) {
-			$detail = __('The previous files and status were restored.');
-		} elseif ($plan->archiveId > 0) {
-			$detail = __('The previous status was restored, but the previous files could not be restored from archive %d; restore it from the Archived list.', $plan->archiveId);
-		} else {
-			$detail = __('The previous status was restored, but there was no archive of the previous files to restore.');
+		return $message . $failed . ' ' . __('The previous files and status were restored.');
+	}
+
+	/**
+	 * Returns the stored upgrade plan if it still describes the plugin.
+	 *
+	 * A plan is discarded when the plugin is no longer Awaiting Upgrade or
+	 * the recorded version moved since it was made.
+	 *
+	 * @param string               $plugin The plugin directory name.
+	 * @param array<string, mixed> $row    The plugin_config version and status.
+	 *
+	 * @return PluginUpgradePlan|null The plan, or null when there is none.
+	 */
+	private function currentPlan(string $plugin, array $row) : ?PluginUpgradePlan {
+		$plan = PluginUpgradePlan::load($plugin);
+
+		if ($plan !== null && ((int) $row['status'] !== 3 || $plan->fromVersion !== (string) $row['version'])) {
+			PluginUpgradePlan::clear($plugin);
+
+			return null;
 		}
 
-		return $message . __('Plugin \'%s\' upgrade from %s to %s failed at step \'%s\'. %s', $plugin, $plan->fromVersion, $plan->toVersion, $report->failedStep(), $detail);
+		return $plan;
+	}
+
+	/**
+	 * Fingerprints the database columns, or returns an empty string when it cannot.
+	 *
+	 * @return string The fingerprint.
+	 */
+	private function fingerprint() : string {
+		try {
+			return (string) ($this->schemaSignature)();
+		} catch (\Throwable) {
+			return '';
+		}
 	}
 
 	/**
@@ -511,12 +585,13 @@ final class PluginInstaller {
 	 * @param string|null $expectedChecksum The dir_md5sum the plugin must match, or null to skip that check.
 	 * @param string|null $releaseTag       The release tag the INFO version must match, or null to skip that check.
 	 * @param bool        $allowDowngrade   Whether an older version than the installed one may be placed.
+	 * @param bool        $keepLocal        Whether to keep local files from the current copy; false restores the archive exactly.
 	 *
 	 * @throws PluginException When the archive is refused or cannot be placed.
 	 *
 	 * @return PluginResult The outcome, with the id of the archive taken of the previous files.
 	 */
-	private function place(string $plugin, string $archive, bool $repositoryLayout, ?string $expectedChecksum, ?string $releaseTag, bool $allowDowngrade) : PluginResult {
+	private function place(string $plugin, string $archive, bool $repositoryLayout, ?string $expectedChecksum, ?string $releaseTag, bool $allowDowngrade, bool $keepLocal = true) : PluginResult {
 		$target  = $this->pluginsPath . '/' . $plugin;
 		$from    = $this->readInfo($target)['version'] ?? $this->installedVersion($plugin) ?? '';
 		$staging = '';
@@ -566,11 +641,28 @@ final class PluginInstaller {
 
 			if (is_dir($target)) {
 				$archiveId = $this->archiveCurrent($plugin, __('Automatic archive before replacing version %s', $from !== '' ? $from : __('Unknown')));
-				$this->carryOver($target, $staging);
+
+				if ($keepLocal) {
+					$this->carryOver($target, $staging);
+				}
+			}
+
+			// Record what this release shipped, so the next replacement keeps
+			// only the files that are local rather than this release's own.
+			if ($keepLocal) {
+				$shipped = array_column(array_filter($files, static fn (array $entry) : bool => $entry['type'] === 'file' && $entry['path'] !== self::MANIFEST), 'path');
+				\CactiFilesystem::dumpFile($staging . '/' . self::MANIFEST, implode("\n", $shipped) . "\n");
 			}
 
 			$retired = $this->swap($target, $staging);
 			$staging = '';
+
+			// An exact restore must leave exactly the archived tree in place.
+			require_once CACTI_PATH_LIBRARY . '/poller.php';
+
+			if (!$keepLocal && $expectedChecksum !== null && md5sum_path($target) !== $expectedChecksum) {
+				throw new PluginException(__('The restored plugin directory does not match its archive.'));
+			}
 
 			return new PluginResult(true, __('Plugin \'%s\' files were updated from %s to %s.', $plugin, $from !== '' ? $from : __('none'), $to !== '' ? $to : __('Unknown')), $from, $to, $archiveId);
 		} finally {
@@ -1138,6 +1230,7 @@ final class PluginInstaller {
 	 */
 	private function carryOver(string $current, string $staging) : void {
 		$modes    = [];
+		$shipped  = self::shippedFiles($current);
 		$iterator = new \RecursiveIteratorIterator(
 			new \RecursiveDirectoryIterator($current, \FilesystemIterator::SKIP_DOTS),
 			\RecursiveIteratorIterator::SELF_FIRST
@@ -1153,6 +1246,12 @@ final class PluginInstaller {
 					symlink((string) readlink($file->getPathname()), $destination);
 				}
 
+				continue;
+			}
+
+			// A file the replaced release shipped is not local; the new release
+			// decides whether it exists.
+			if (!$file->isDir() && isset($shipped[$relative])) {
 				continue;
 			}
 
@@ -1177,6 +1276,25 @@ final class PluginInstaller {
 		foreach (array_reverse($modes, true) as $directory => $mode) {
 			chmod($directory, $mode);
 		}
+	}
+
+	/**
+	 * Reads the list of files the release in a plugin directory shipped.
+	 *
+	 * @param string $directory The plugin directory.
+	 *
+	 * @return array<string, true> The shipped relative paths; empty when no list was recorded.
+	 */
+	private static function shippedFiles(string $directory) : array {
+		$file = $directory . '/' . self::MANIFEST;
+
+		if (!is_file($file) || is_link($file)) {
+			return [];
+		}
+
+		$paths = array_filter(explode("\n", (string) file_get_contents($file)), static fn (string $path) : bool => $path !== '');
+
+		return array_fill_keys($paths, true);
 	}
 
 	/**

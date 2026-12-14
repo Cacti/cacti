@@ -47,7 +47,8 @@ test('a repository tarball is staged and swapped into an empty plugins directory
 
 	expect($result->ok)->toBeTrue($result->message)
 		->and($result->toVersion)->toBe('2.0')
-		->and(PluginServiceHarness::tree($h->plugins . '/fixture'))->toBe(['INFO', 'lib', 'lib/helper.php', 'setup.php'])
+		->and(PluginServiceHarness::tree($h->plugins . '/fixture'))->toBe(['.cacti_release_files', 'INFO', 'lib', 'lib/helper.php', 'setup.php'])
+		->and(file($h->plugins . '/fixture/.cacti_release_files', FILE_IGNORE_NEW_LINES))->toBe(['INFO', 'setup.php', 'lib/helper.php'])
 		->and(glob($h->plugins . '/.staging/fixture-*'))->toBe([])
 		->and(file_get_contents($h->plugins . '/.staging/.htaccess'))->toBe("Require all denied\n");
 });

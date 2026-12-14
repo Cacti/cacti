@@ -151,7 +151,13 @@ $result = plugin_installer()->load($plugin, 'v3.0');
 $output = [];
 exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(CACTI_PATH_CLI . '/plugin_manage.php') . ' --plugin=' . $plugin . ' --upgrade 2>&1', $output, $code);
 e2e_check($result->ok && $code === 1 && str_contains(implode(' ', $output), "failed at step 'hook'"), 'a failing upgrade step is reported: ' . implode(' ', $output));
-e2e_check(str_contains((string) file_get_contents($target . '/INFO'), 'version = 2.0') && e2e_status() === 1 && db_fetch_cell_prepared('SELECT version FROM plugin_config WHERE directory = ?', [$plugin]) === '2.0', 'the failed upgrade restored the 2.0 files, version and status');
+// The step threw after the plugin's code ran, so its database work cannot be
+// ruled out: the files and version go back to 2.0 and the plugin stays off.
+e2e_check(str_contains((string) file_get_contents($target . '/INFO'), 'version = 2.0') && e2e_status() === 7 && db_fetch_cell_prepared('SELECT version FROM plugin_config WHERE directory = ?', [$plugin]) === '2.0', 'the failed upgrade restored the 2.0 files and version and left the plugin disabled');
+
+$output = [];
+exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(CACTI_PATH_CLI . '/plugin_manage.php') . ' --plugin=' . $plugin . ' --enable 2>&1', $output, $code);
+e2e_check(e2e_status() === 1, 'an administrator re-enables the plugin: ' . implode(' ', $output));
 
 // 2b. An older release needs the downgrade confirmed.
 e2e_publish('v1.5', e2e_release('1.5'));
