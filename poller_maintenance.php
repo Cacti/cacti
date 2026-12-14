@@ -532,7 +532,9 @@ function rrdfile_purge(bool $force) : void {
 
 			if (cacti_sizeof($file_array) > 0 || $force) {
 				// there's something to do for us now
-				remove_files($file_array);
+				if (!remove_files($file_array)) {
+					break;
+				}
 
 				if ($force) {
 					cleanup_ds_and_graphs();
@@ -891,7 +893,8 @@ function rrdclean_proxy_name_is_allowed(mixed $name) : bool {
 }
 
 // remove_files - remove all unwanted files; the list is given by table data_source_purge_action
-function remove_files(array $file_array) : void {
+// Returns false when the run has to stop and the remaining entries stay in the queue.
+function remove_files(array $file_array) : bool {
 	global $debug, $archived, $purged;
 
 	maint_debug('RRDClean is now running on ' . cacti_sizeof($file_array) . ' items');
@@ -911,14 +914,28 @@ function remove_files(array $file_array) : void {
 		$rrd_archive = rrdclean_archive_path($rra_path, (string) read_config_option('rrd_archive', true), CACTI_PATH_BASE);
 	}
 
-	$in_use = null;
+	$in_use  = [];
+	$next    = 0;
+	$checked = 0.0;
 
 	// now scan the files
 	foreach ($file_array as $index => $file) {
-		// Data Sources can change while the queue is processed. One query for each 100 files keeps
-		// the answer recent without a full read of data_template_data for every file.
-		if ($index % 100 === 0) {
-			$in_use = rrdclean_names_in_use(array_column(array_slice($file_array, $index, 100), 'name'), $rra_path);
+		// A Data Source can be saved at any time, so ask again after 25 files or one second. Each
+		// query reads all Data Sources, so a query for every file would take too long.
+		if ($index >= $next || microtime(true) - $checked > 1) {
+			$in_use  = rrdclean_names_in_use(array_column(array_slice($file_array, $index, 25), 'name'), $rra_path);
+			$next    = $index + 25;
+			$checked = microtime(true);
+
+			if ($in_use === null) {
+				cacti_log('WARNING: RRDfile Maintenance stopped because the Data Sources could not be read. The queued files are kept for the next run.', true, 'MAINT');
+
+				if ($proxy) {
+					rrd_close($rrdtool_pipe);
+				}
+
+				return false;
+			}
 		}
 
 		$real_file = $proxy ? '' : rrdclean_queue_local_source($file['name'], $rra_path);
@@ -927,8 +944,6 @@ function remove_files(array $file_array) : void {
 
 		if ($proxy ? !rrdclean_proxy_name_is_allowed($file['name']) : $real_file === null) {
 			$skipped = 'it is not a path below the RRA directory';
-		} elseif ($in_use === null) {
-			$skipped = 'the Data Sources could not be read';
 		} elseif (isset($in_use[$file['name']])) {
 			$skipped = 'a Data Source uses it';
 		} elseif ($present && !rrdclean_apply_local_action($real_file, $rra_path, $rrd_archive, (int) $file['action'])) {
@@ -1026,6 +1041,8 @@ function remove_files(array $file_array) : void {
 	}
 
 	maint_debug('RRDClean has finished a purge pass of ' . cacti_sizeof($file_array) . ' items');
+
+	return true;
 }
 
 // cleanup_ds_and_graphs - courtesy John Rembo

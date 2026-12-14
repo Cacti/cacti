@@ -28,26 +28,39 @@ test('a scan lists regular RRDfiles outside the archive directory', function () 
 	$scan = rrdcleaner_probe('RrdCleanerInventory')['local'];
 
 	expect($scan['listed'])->toBe(["host's file.rrd", 'plain.rrd', 'sub/archive/valid.rrd'])
+		->and($scan['queue'])->toBe([])
 		->and($scan['status'])->toBe(200)
 		->and($scan['logs'])->toHaveCount(1)
 		->and($scan['logs'][0])->toContain('cannot list 1 file(s)');
+});
+
+test('a scan does not list the file of a Data Source, whatever spelling its path has', function () {
+	expect(rrdcleaner_probe('RrdCleanerInventory')['spelled']['listed'])->toBe(['free.rrd', 'h/free.rrd']);
+});
+
+test('a scan that is interrupted gives its lock back', function () {
+	expect(rrdcleaner_probe('RrdCleanerInventory')['interrupted'])->toBe('released');
 });
 
 test('a scan stops at the archive directory when it is the RRA directory', function () {
 	expect(rrdcleaner_probe('RrdCleanerInventory')['archive-is-rra'])->toBe([]);
 });
 
-test('a scan that cannot finish publishes nothing and reports why', function (string $case, string $reason) {
+test('a scan that cannot finish keeps the list and the queue and reports why', function (string $case, string $reason) {
 	$scan = rrdcleaner_probe('RrdCleanerInventory')['failures'][$case];
 
-	expect($scan['listed'])->toBe([])
+	expect($scan['listed'])->toBe(['stale.rrd'])
+		->and($scan['queue'])->toBe(['queued.rrd'])
 		->and($scan['status'])->toBe(500)
 		->and($scan['logs'][0])->toContain('RRD cleaner scan incomplete')->toContain($reason);
 })->with([
-	['clear', 'Could not clear the previous RRD inventory'],
+	['begin', 'Could not publish the completed RRD inventory'],
+	['clear', 'Could not publish the completed RRD inventory'],
 	['stage', 'Could not initialize the RRD inventory'],
 	['batch', 'Could not store inventory batch 1'],
+	['sources', 'Could not read the Data Sources'],
 	['publish', 'Could not publish the completed RRD inventory'],
+	['commit', 'Could not publish the completed RRD inventory'],
 	['root', 'RRD directory is unavailable'],
 	['proxy', 'RRDproxy inventory is unavailable'],
 ]);
@@ -66,7 +79,7 @@ test('a scan leaves out subdirectories that it cannot read and reports them once
 		->and($scan['logs'][0])->toContain('cannot read 2 subdirectory(ies)')->toMatch('/restricted.+(closed|unsearchable)/');
 });
 
-test('a scan publishes nothing when it cannot read the RRA directory', function () {
+test('a scan changes nothing when it cannot read the RRA directory', function () {
 	$probe = rrdcleaner_probe('RrdCleanerInventory');
 
 	if ($probe['reads-everything']) {
@@ -74,7 +87,7 @@ test('a scan publishes nothing when it cannot read the RRA directory', function 
 	}
 	$scan = $probe['restricted-root'];
 
-	expect($scan['listed'])->toBe([])
+	expect($scan['listed'])->toBe(['stale.rrd'])
 		->and($scan['status'])->toBe(500)
 		->and($scan['logs'])->toHaveCount(1)
 		->and($scan['logs'][0])->toContain('RRD directory is unavailable');
@@ -108,8 +121,9 @@ test('a relative archive setting starts at the Cacti directory', function () {
 test('maintenance deletes and archives queued files below the RRA directory only', function () {
 	$queue = rrdcleaner_probe('RrdCleanerLocalQueue');
 
-	expect($queue['files'])->toBe(['outside/other.rrd', 'rra/Used.rrd', 'rra/absolute.rrd', 'rra/archive/saved.rrd', 'rra/archive/sub/with space.rrd',
-		'rra/blocked/item.rrd', 'rra/kept.rrd', 'rra/notes.txt', 'rra/placeholder.rrd', 'rra/used.rrd'])
+	expect($queue['files'])->toBe(['outside/other.rrd', 'rra/Used.rrd', 'rra/absolute.rrd', 'rra/archive/again.1.rrd', 'rra/archive/again.2.rrd',
+		'rra/archive/again.rrd', 'rra/archive/saved.rrd', 'rra/archive/sub/with space.rrd', 'rra/blank.rrd', 'rra/blocked/item.rrd', 'rra/double.rrd',
+		'rra/kept.rrd', 'rra/late.rrd', 'rra/notes.txt', 'rra/placeholder.rrd', 'rra/slow.rrd', 'rra/sub/inner.rrd', 'rra/used.rrd'])
 		->and($queue['counts'])->toBe([1, 1])
 		->and($queue['outside'])->toBe('outside')
 		->and($queue['links'])->toBe([true, true]);
@@ -126,10 +140,30 @@ test('maintenance takes every entry off the queue and says why it skipped one', 
 		]);
 });
 
-test('maintenance skips the files when it cannot read the Data Sources', function () {
+test('maintenance keeps the file of a Data Source, whatever spelling its path has', function () {
+	expect(rrdcleaner_probe('RrdCleanerLocalQueue')['spelled'])->toBe(['a Data Source uses it' => 3]);
+});
+
+test('maintenance keeps the file of a Data Source that is saved while the queue is processed', function (string $case) {
+	expect(rrdcleaner_probe('RrdCleanerLocalQueue')[$case])->toBe(['a Data Source uses it' => 1]);
+})->with(['after the first batch' => ['late'], 'during a slow batch' => ['slow']]);
+
+test('maintenance does not overwrite an archived file', function () {
+	$again = rrdcleaner_probe('RrdCleanerLocalQueue')['again'];
+
+	expect($again['files'])->toBe(['again.1.rrd' => 'second', 'again.2.rrd' => 'fixture', 'again.rrd' => 'first'])
+		->and($again['log'])->toHaveCount(1)
+		->and($again['log'][0])->toContain('again.rrd')->toContain('again.2.rrd');
+});
+
+test('maintenance moves a file to an archive on another file system', function () {
+	expect(rrdcleaner_probe('RrdCleanerLocalQueue')['other'])->toBe(['moved.rrd' => 'fixture']);
+});
+
+test('maintenance stops and keeps the queue when it cannot read the Data Sources', function () {
 	$queue = rrdcleaner_probe('RrdCleanerLocalQueue');
 
-	expect($queue['unreadable'])->toBe(['kept' => true, 'reasons' => ['the Data Sources could not be read' => 1]]);
+	expect($queue['unreadable'])->toBe(['kept' => true, 'finished' => false, 'dequeued' => [], 'logs' => [1]]);
 });
 
 test('maintenance keeps the cleanup of a Data Source whose file is already gone', function () {

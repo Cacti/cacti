@@ -3999,6 +3999,87 @@ function get_data_source_path(int $local_data_id, bool $expand_paths) : string {
 }
 
 /**
+ * data_source_path_rra_names - the names that a stored path can have below the RRA directory
+ *
+ * A stored path can be relative, start with a placeholder or be absolute, and can
+ * hold repeated slashes, "." or ".." parts, backslashes and surrounding blanks. All
+ * spellings of one file give the same name. The file does not have to exist.
+ *
+ * @param string $path The stored data source path
+ * @param string $root The RRA directory
+ * @param string $base The Cacti installation directory
+ *
+ * @return array<int,string> The names relative to the RRA directory. A path outside of it has none.
+ */
+function data_source_path_rra_names(string $path, string $root, string $base) : array {
+	if (str_contains($path, "\0")) {
+		return [];
+	}
+
+	$path     = str_replace(['<path_rra>', '<path_cacti>'], [$root, $base], trim($path));
+	$resolved = realpath($root);
+	$names    = [];
+
+	// Core joins a path with one or more slashes, so an empty or "." part does not change the file
+	$clean = static function (string $value) : string {
+		$parts = [];
+
+		foreach (explode('/', $value) as $part) {
+			if ($part === '..') {
+				array_pop($parts);
+			} elseif ($part !== '' && $part !== '.') {
+				$parts[] = $part;
+			}
+		}
+
+		return (str_starts_with($value, '/') ? '/' : '') . implode('/', $parts);
+	};
+
+	$roots = [$clean(str_replace(DIRECTORY_SEPARATOR, '/', $root))];
+
+	if ($resolved !== false) {
+		$roots[] = $clean(str_replace(DIRECTORY_SEPARATOR, '/', $resolved));
+	}
+
+	$is_full  = static fn (string $value) : bool => preg_match('~^(?:/|[a-z]:)~i', $value) === 1;
+	$relative = static function (string $value) use ($roots, $is_full) : string {
+		foreach ($roots as $directory) {
+			if (strncasecmp($value, $directory . '/', strlen($directory) + 1) === 0) {
+				return substr($value, strlen($directory) + 1);
+			}
+		}
+
+		return $is_full($value) ? '' : $value;
+	};
+
+	// A backslash separates directories on Windows and can be part of a name elsewhere
+	foreach (array_unique([$path, str_replace('\\', '/', $path)]) as $value) {
+		$value   = $clean($value);
+		$names[] = $relative($value);
+
+		if ($resolved === false || $value === '') {
+			continue;
+		}
+
+		// The path can also reach the file through a link
+		$full      = $is_full($value) ? $value : $roots[0] . '/' . $value;
+		$slash     = (int) strrpos($full, '/');
+		$directory = realpath(substr($full, 0, $slash) . '/');
+
+		if ($directory !== false) {
+			$file = $directory . substr($full, $slash);
+
+			if (is_link($file)) {
+				$file = (string) realpath($file);
+			}
+			$names[] = $relative($clean(str_replace(DIRECTORY_SEPARATOR, '/', $file)));
+		}
+	}
+
+	return array_values(array_unique(array_filter($names, static fn (string $name) : bool => $name !== '')));
+}
+
+/**
  * data_source_path_within_rra - checks that an expanded RRD path stays in the RRA dir
  *
  * Containment is both lexical and realpath-based: the path must sit under

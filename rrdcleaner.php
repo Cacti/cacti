@@ -148,7 +148,7 @@ function get_files() : void {
 
 	$archive = rrdclean_archive_path($rra_path, (string) read_config_option('rrd_archive'), CACTI_PATH_BASE);
 	$entries = read_config_option('storage_location') ? rrdclean_proxy_entries($rra_path) : rrdclean_local_entries($rra_path, $archive);
-	rrdclean_publish_inventory($entries);
+	rrdclean_publish_inventory($entries, $rra_path);
 }
 
 // Display all rrd file entries
