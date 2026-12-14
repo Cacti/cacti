@@ -74,6 +74,7 @@
             <file>Unit/Core/Rrd/RrdTextEscapeTest.php</file>
             <file>Unit/Core/Rrd/RrdTuneOptionsTest.php</file>
             <file>Unit/Core/Rrd/RrdXmlDataSourceTest.php</file>
+            <file>Unit/Core/Rrd/RrdYGridTest.php</file>
             <file>Unit/Core/Rrd/RrdInfoRenderTest.php</file>
             <file>Unit/Core/Rrd/RrdErrorImageAndFetchParseTest.php</file>
             <file>Unit/Security/Xss/DeviceTestPaneEncodingTest.php</file>
@@ -118,6 +119,7 @@
             <file>Unit/Core/Automation/AutomationTreeRuleTargetTest.php</file>
             <file>Unit/Ui/Html/ReportGraphAreaTest.php</file>
             <file>Unit/Ui/Graph/GraphTemplateDuplicateMappingTest.php</file>
+            <file>Unit/Ui/Graph/RealtimeImageFormatTest.php</file>
             <file>Unit/Core/GraphLifecycleTest.php</file>
             <file>Unit/Core/DataSourceLifecycleTest.php</file>
             <file>integration/GroupPermsDataDebugIntegrationTest.php</file>

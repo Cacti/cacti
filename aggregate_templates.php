@@ -114,7 +114,7 @@ function aggregate_template_save(&$id) {
 	$save1['graph_template_id'] = get_filter_request_var('graph_template_id_prev');
 	$save1['gprint_prefix']     = form_input_validate(get_nfilter_request_var('gprint_prefix'), 'gprint_prefix', '', true, 3);
 	$save1['gprint_format']     = isset_request_var('gprint_format') ? 'on':'';
-	$save1['graph_type']        = form_input_validate(get_nfilter_request_var('graph_type'), 'graph_type', '', false, 3);
+	$save1['graph_type']        = aggregate_validate_graph_type(get_nfilter_request_var('graph_type'), 'graph_type');
 	$save1['total']             = form_input_validate(get_nfilter_request_var('total'), 'total', '', false, 3);
 	$save1['total_type']        = form_input_validate(get_nfilter_request_var('total_type'), 'total_type', '', false, 3);
 	$save1['total_prefix']      = form_input_validate(get_nfilter_request_var('total_prefix'), 'total_prefix', '', true, 3);

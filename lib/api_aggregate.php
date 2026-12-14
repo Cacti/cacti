@@ -653,6 +653,21 @@ function aggregate_graph_items_save_rows($items, $table) {
 }
 
 /**
+ * Validate an aggregate graph type against the types that the aggregate forms offer. Any other
+ * value is a validation error. Used as part of Cacti's lib functionality.
+ *
+ * @param mixed $value The posted graph type.
+ * @param string $field_name The name of the form field.
+ *
+ * @return mixed The posted graph type.
+ */
+function aggregate_validate_graph_type($value, $field_name) {
+	global $agg_graph_types;
+
+	return form_input_validate($value, $field_name, '^(' . implode('|', array_keys($agg_graph_types)) . ')$', false, 3);
+}
+
+/**
  * Validate extra graph parameters posted from graph edit form. You can check for validation
  * errors with cacti function is_error_message. Used as part of Cacti's lib functionality.
  *

@@ -26,12 +26,36 @@ test('an aggregate graph is not created when its settings fail validation', func
 		'aggregate_total' => '0', 'aggregate_total_type' => '0', 'aggregate_order_type' => '0'];
 
 	$bad  = template_form_probe('aggregate', $request + ['aggregate_graph_type' => 'abc']);
-	$good = template_form_probe('aggregate', $request + ['aggregate_graph_type' => '1']);
+	$good = template_form_probe('aggregate', $request + ['aggregate_graph_type' => '8']);
 
 	expect($bad['calls'])->toContain('cacti_redirect:graphs.php')
 		->and($bad['calls'])->not->toContain('db_begin_transaction')
 		->and($bad['calls'])->not->toContain('aggregate_graph_save')
 		->and($good['calls'])->toContain('aggregate_graph_save');
+});
+
+test('an aggregate graph type must be one that the aggregate forms offer', function () {
+	$request = ['selected_items' => 'x', 'drp_action' => '9', 'title_format' => 'probe', 'graph_template_id' => '1',
+		'aggregate_total' => '0', 'aggregate_total_type' => '0', 'aggregate_order_type' => '0'];
+
+	/* 7 (AREA) and 20 (LINE STACK) are graph item types that the list does not offer */
+	foreach (['7', '20', '99', '', '1 ', '4|7'] as $type) {
+		$graph = template_form_probe('aggregate', $request + ['aggregate_graph_type' => $type]);
+		$saves = template_form_probe('aggregate_graph_type', ['graph_type' => $type, 'total' => '1', 'total_type' => '1', 'order_type' => '1']);
+
+		expect($graph['errors'])->toBe(['aggregate_graph_type'])
+			->and($graph['calls'])->not->toContain('aggregate_graph_save')
+			->and($saves['errors'])->toBe(['graph_type']);
+	}
+
+	foreach (['0', '50', '8', '4', '5', '6', '51', '52', '53'] as $type) {
+		$graph = template_form_probe('aggregate', $request + ['aggregate_graph_type' => $type]);
+		$saves = template_form_probe('aggregate_graph_type', ['graph_type' => $type, 'total' => '1', 'total_type' => '1', 'order_type' => '1']);
+
+		expect($graph['calls'])->toContain('aggregate_graph_save')
+			->and($saves['errors'])->toBe([])
+			->and($saves['out'])->toBe(['template' => $type, 'graph' => $type]);
+	}
 });
 
 test('a data input field needs a usable regular expression and a unique, parseable output name', function () {
