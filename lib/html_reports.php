@@ -467,8 +467,14 @@ function reports_form_save() {
 			$_SESSION['sess_error_fields']['item_text'] = 'item_text';
 		}
 
-		/* an item may only use what the user may view */
-		foreach (array('local_graph_id' => 'graph', 'host_id' => 'device', 'graph_template_id' => 'graph_template', 'tree_id' => 'tree') as $field => $type) {
+		/* an item may only show what the user may view; its other fields only filter what it shows */
+		$shown = array(
+			REPORTS_ITEM_GRAPH => array('local_graph_id' => 'graph'),
+			REPORTS_ITEM_HOST  => array('host_id' => 'device'),
+			REPORTS_ITEM_TREE  => array('tree_id' => 'tree'),
+		);
+
+		foreach ($shown[$save['item_type']] ?? array() as $field => $type) {
 			if ($save[$field] > 0 && !reports_item_object_allowed($type, $save[$field])) {
 				raise_message(3);
 				$_SESSION['sess_error_fields'][$field] = $field;
@@ -476,7 +482,7 @@ function reports_form_save() {
 		}
 
 		/* a branch must belong to the selected tree and be one the user may see */
-		if ($save['branch_id'] > 0 && !reports_item_branch_allowed($save['tree_id'], $save['branch_id'])) {
+		if ($save['item_type'] == REPORTS_ITEM_TREE && $save['branch_id'] > 0 && !reports_item_branch_allowed($save['tree_id'], $save['branch_id'])) {
 			raise_message(3);
 			$_SESSION['sess_error_fields']['branch_id'] = 'branch_id';
 		}

@@ -30,7 +30,6 @@ require_once dirname(__DIR__) . '/Helpers/TreeSqliteFixture.php';
 TreeSqliteFixture::install(__NAMESPACE__);
 
 cacti_fixture_source_function(dirname(__DIR__, 2) . '/graph_view.php', 'get_matching_nodes', __NAMESPACE__);
-cacti_fixture_source_function(dirname(__DIR__, 2) . '/graph_view.php', 'get_matching_node_visible', __NAMESPACE__);
 
 $GLOBALS['tree_search_request'] = [];
 $GLOBALS['tree_search_allowed'] = [];
@@ -44,8 +43,8 @@ function is_view_allowed(string $view) : bool {
 }
 
 /* tests/Unit/Security/Authorization/PermissionDisclosureTest.php covers the items a tree hides */
-function is_tree_item_allowed(int $item_id) : bool {
-	return true;
+function get_matching_nodes_visible(array $matching, array $items, string $filter) : array {
+	return $matching;
 }
 
 function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {

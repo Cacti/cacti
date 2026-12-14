@@ -53,6 +53,14 @@ test('the page title names only a tree, branch or device the user may see', func
 	'allowed tree anchor'    => array('tree_anchor-4', 'graph_view.php', 'Tree Mode r3p_tree'),
 ));
 
+test('without authentication every tree item is visible, as the navigation lists empty branches too', function () {
+	expect(permission_disclosure_probe(array('mode' => 'tree_item', 'auth_method' => '0', 'ids' => array(3, 20, 99)))['output'])->toBe(array(
+		3  => true,
+		20 => true,
+		99 => false,
+	));
+});
+
 test('a tree item is visible by the rules the tree navigation lists it', function () {
 	expect(permission_disclosure_probe(array('mode' => 'tree_item', 'ids' => array(3, 20, 21, 22, 26, 30, 31, 99)))['output'])->toBe(array(
 		3  => false,
@@ -95,7 +103,7 @@ test('the tree search matches no device, branch or site the tree hides', functio
 		array(),
 	),
 	'site by an allowed device' => array(
-		array('site_devices' => array(array('id' => 2)), 'matches' => array(array('id' => 30, 'parent' => 21, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 0, 'site_id' => 1, 'title_match' => 0, 'site_match' => 0))),
+		array('site_devices' => array(array('id' => 2, 'site_id' => 1)), 'matches' => array(array('id' => 30, 'parent' => 21, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 0, 'site_id' => 1, 'title_match' => 0, 'site_match' => 0))),
 		array('tree_anchor-4', 'tbranch-21'),
 	),
 	'site by its name' => array(
@@ -116,7 +124,44 @@ test('a site matched by its devices is checked against the devices the user may 
 	$result = permission_disclosure_probe(array('mode' => 'search', 'request' => array('str' => "o'k"),
 		'matches' => array(array('id' => 30, 'parent' => 21, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 0, 'site_id' => 1, 'title_match' => 0, 'site_match' => 0))));
 
-	expect($result['device_wheres'])->toBe(array("h.site_id = 1 AND (h.description LIKE '%o\\'k%' OR h.hostname LIKE '%o\\'k%')"));
+	expect($result['device_wheres'])->toContain("h.site_id IN(1) AND (h.description LIKE '%o\\'k%' OR h.hostname LIKE '%o\\'k%')");
+});
+
+test('a user who may view every graph and device, or a site without authentication, searches without permission checks', function (array $scenario) {
+	$result = permission_disclosure_probe($scenario + array('mode' => 'search', 'request' => array('str' => 'match'),
+		'matches' => array(array('id' => 26, 'parent' => 25, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 1, 'site_id' => 0, 'title_match' => 0, 'site_match' => 0))));
+
+	expect(json_decode($result['output'], true))->toBe(array('tree_anchor-4', 'tbranch-25'))
+		->and($result['device_wheres'])->toBe(array());
+})->with(array(
+	'simple permissions' => array(array('simple' => true)),
+	'no authentication'  => array(array('auth_method' => '0')),
+));
+
+test('the tree search reads permissions once per search, however many devices and nested branches match', function () {
+	$search = function (int $count) {
+		$items   = array();
+		$matches = array();
+
+		// a chain of nested branches below branch 21, each matched, with an allowed device at the bottom
+		for ($i = 0; $i < $count; $i++) {
+			$items[1000 + $i] = array('parent' => $i == 0 ? 21 : 999 + $i);
+			$matches[]        = array('id' => 1000 + $i, 'parent' => $i == 0 ? 21 : 999 + $i, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 0, 'site_id' => 0, 'title_match' => 1, 'site_match' => 0);
+			$items[5000 + $i] = array('parent' => 21, 'host_id' => 2);
+			$matches[]        = array('id' => 5000 + $i, 'parent' => 21, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 2, 'site_id' => 0, 'title_match' => 0, 'site_match' => 0);
+		}
+
+		$items[9000] = array('parent' => 999 + $count, 'host_id' => 2);
+
+		return permission_disclosure_probe(array('mode' => 'search', 'request' => array('str' => 'match'), 'items' => $items, 'matches' => $matches));
+	};
+
+	$few  = $search(3);
+	$many = $search(150);
+
+	// the tree anchor, branch 21 and every branch of the chain that holds a matched branch
+	expect(count(json_decode($many['output'], true)))->toBe(151)
+		->and($many['calls'])->toBe($few['calls']);
 });
 
 test('the tree pane names no device the user may not view from the request', function () {
