@@ -22,6 +22,7 @@
  +-------------------------------------------------------------------------+
 */
 
+use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\Transport;
@@ -51,7 +52,10 @@ require_once __DIR__ . '/client_address.php';
  * @param string $url     The absolute http(s) URL to fetch.
  * @param array  $options Optional: 'body' (string), 'headers' (array of 'Name: value'
  *                        strings), 'timeout' (int seconds, default 10), 'allowed_hosts'
- *                        (array restricting the request to those hostnames only).
+ *                        (array restricting the request to those hostnames only),
+ *                        'private_network_origins' (array of cacti_http_origin() values
+ *                        whose host may resolve to a private or loopback address; an
+ *                        administrator must have opted in for each one).
  *
  * @return array{success: bool, status: int, body: string, error: string}
  */
@@ -76,7 +80,11 @@ function cacti_http(string $method, string $url, array $options = []) : array {
 		return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Host not allowed'];
 	}
 
-	$safeIps = cacti_http_resolve_safe_ips($parts['host']);
+	// A private or loopback address is acceptable only for an origin the caller
+	// names. Every other origin, including the target of a redirect (which is
+	// never followed here), keeps the public-address requirement.
+	$allowPrivate = in_array(cacti_http_origin($url), $options['private_network_origins'] ?? [], true);
+	$safeIps      = cacti_http_resolve_safe_ips($parts['host'], $allowPrivate);
 
 	if (empty($safeIps)) {
 		return ['success' => false, 'status' => 0, 'body' => '', 'error' => 'Target host resolves to a disallowed address'];
@@ -139,18 +147,57 @@ function cacti_http(string $method, string $url, array $options = []) : array {
 }
 
 /**
+ * Normalizes a URL to its origin: lowercase scheme and host, and an explicit
+ * port. cacti_http() compares a request's origin with this form of the
+ * origins a caller allows to use private addresses.
+ *
+ * @param string $url An absolute http(s) URL.
+ *
+ * @return string The origin, e.g. "https://idp.example.test:443", or '' when
+ *                $url has no http(s) scheme or no host.
+ */
+function cacti_http_origin(string $url) : string {
+	$parts  = parse_url($url);
+	$scheme = is_array($parts) ? strtolower($parts['scheme'] ?? '') : '';
+
+	if (empty($parts['host']) || !in_array($scheme, ['https', 'http'], true)) {
+		return '';
+	}
+
+	return $scheme . '://' . strtolower($parts['host']) . ':' . ($parts['port'] ?? ($scheme === 'https' ? 443 : 80));
+}
+
+/**
+ * Tells whether an address is in private (RFC 1918 or IPv6 unique local) or
+ * loopback space. Link-local space, which holds cloud metadata services, and
+ * other reserved space are not included, nor is fd00:ec2::/32, the unique
+ * local range of the AWS instance metadata service.
+ *
+ * @param string $ip An IPv4 or IPv6 address.
+ *
+ * @return bool True for a private or loopback address.
+ */
+function cacti_http_private_network_address(string $ip) : bool {
+	return IpUtils::checkIp($ip, ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8', '::1/128', 'fc00::/7'])
+		&& !IpUtils::checkIp($ip, ['fd00:ec2::/32']);
+}
+
+/**
  * Resolves a hostname (or validates an IP literal) once and returns its
  * addresses only when every one of them is public/routable - never
- * loopback/private/link-local/reserved space. Used both to decide whether
+ * loopback/private/link-local/reserved space unless $allowPrivate admits
+ * private and loopback space. Used both to decide whether
  * cacti_http() may proceed and, via CURLOPT_RESOLVE, to pin the connection
  * to these exact addresses so a second, independent DNS lookup at connect
  * time cannot substitute a different (unsafe) address (DNS rebinding).
  *
- * @param string $host The hostname or IP literal from the target URL.
+ * @param string $host         The hostname or IP literal from the target URL.
+ * @param bool   $allowPrivate Also accept private and loopback addresses (see
+ *                             cacti_http_private_network_address()).
  *
  * @return string[] The resolved addresses, or [] if none/any is unsafe.
  */
-function cacti_http_resolve_safe_ips(string $host) : array {
+function cacti_http_resolve_safe_ips(string $host, bool $allowPrivate = false) : array {
 	// parse_url() can hand back an IPv6 literal wrapped in [brackets]; strip
 	// them for validation/DNS purposes, they get re-added (where curl
 	// requires them) when building the CURLOPT_RESOLVE entry below.
@@ -180,6 +227,10 @@ function cacti_http_resolve_safe_ips(string $host) : array {
 		// side while curl still connects via the embedded IPv4 address -
 		// validate that embedded address instead when present.
 		$mapped = cacti_http_ipv4_mapped_address($ip);
+
+		if ($allowPrivate && cacti_http_private_network_address($mapped ?? $ip)) {
+			continue;
+		}
 
 		if (!filter_var($mapped ?? $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
 			return [];

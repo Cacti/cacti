@@ -21208,15 +21208,23 @@ msgid "Settings provided by the external OpenID Connect Identity Provider."
 msgstr ""
 
 #: login_providers.php
-msgid "Discovery URL"
+msgid "Issuer URL"
 msgstr ""
 
 #: login_providers.php
-msgid "The Identity Provider's OpenID Connect discovery document URL, typically ending in \"/.well-known/openid-configuration\"."
+msgid "The Identity Provider's issuer URL, or its full OpenID Connect discovery document URL ending in \"/.well-known/openid-configuration\". The issuer named in the discovery document must match this URL."
 msgstr ""
 
 #: login_providers.php
-msgid "https://idp.example.com/.well-known/openid-configuration"
+msgid "https://idp.example.com/realms/example"
+msgstr ""
+
+#: login_providers.php
+msgid "Allow a Private Network Address"
+msgstr ""
+
+#: login_providers.php
+msgid "Allow Cacti to reach the Issuer URL's host when it resolves to a private or loopback address, such as an Identity Provider on the local network. Only the Issuer URL's scheme, host and port are allowed; endpoints on any other host must still be public, and redirects are not followed. Turn this on only for an Identity Provider you operate, since it lets this Login Provider send requests into your network."
 msgstr ""
 
 #: login_providers.php
@@ -21224,7 +21232,37 @@ msgid "Username Claim"
 msgstr ""
 
 #: login_providers.php
-msgid "The ID Token/UserInfo claim that identifies the Cacti username."
+msgid "The ID Token/UserInfo claim that names a new user's Cacti account. When the Identity Provider does not send it, a verified email address is used, then the subject identifier. After the first login the account stays linked to the Identity Provider's issuer and subject, not to this claim."
+msgstr ""
+
+#: login_providers.php
+msgid "Link Existing Accounts"
+msgstr ""
+
+#: login_providers.php
+msgid "Allow the first login of an Identity Provider user to take over an existing Cacti account of this Login Provider whose username matches the Username Claim, and link that account to the user from then on. Leave this off unless the Username Claim is assigned by Identity Provider administrators and cannot be changed by users, otherwise a user could claim another person's account."
+msgstr ""
+
+#: login_providers.php
+msgid "The Login Provider was saved, but the accounts for Link Accounts Created Before Identity Linking could not be recorded, so none will be linked automatically. See the Cacti log."
+msgstr ""
+
+#: login_providers.php
+msgid "Link Accounts Created Before Identity Linking"
+msgstr ""
+
+#: login_providers.php
+msgid "Link an account of this Login Provider that has never been linked to any Identity Provider user on the first login whose Username Claim matches it. Accounts this provider created before Cacti linked accounts by issuer and subject have no link, and stay locked out until they are linked. Warning: this trusts the Username Claim once per account. If users can change that claim, as with preferred_username in many Identity Providers, a user could rename themselves to claim another person's unlinked account. Only accounts that existed when this was turned on are linked, never accounts with any permission beyond viewing graphs, and only for 90 days; after that, use Link Existing Accounts. Upgrades turn this on for existing providers; turn it off once those users have signed in."
+msgstr ""
+
+#: lib/Auth/OpenIdLoginProvider.php
+#, php-format
+msgid "Automatic linking ended on %s. Use Link Existing Accounts for any account still unlinked."
+msgstr ""
+
+#: lib/Auth/OpenIdLoginProvider.php
+#, php-format
+msgid "Automatic linking covers accounts that existed on %s and stops on %s."
 msgstr ""
 
 #: login_providers.php

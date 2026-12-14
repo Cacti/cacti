@@ -41,6 +41,8 @@ if ($path === '/cmSignalData.htm') {
 	}
 } elseif ($path === '/redirect') {
 	header('Location: /plain', true, 302);
+} elseif ($path === '/redirect-away') {
+	header('Location: http://10.0.0.1/plain', true, 302);
 } else {
 	http_response_code(404);
 	print 'not found';

@@ -50,6 +50,9 @@ class FakeMySQLPDO extends PDO {
 	private function translate(string $sql): string {
 		$trim = ltrim($sql);
 
+		// Row locking clauses have no SQLite equivalent; SQLite locks the database.
+		$trim = preg_replace('/\s+(FOR\s+UPDATE|LOCK\s+IN\s+SHARE\s+MODE)\s*$/i', '', $trim);
+
 		// SQL_NO_CACHE is a MySQL SELECT modifier with no SQLite equivalent.
 		$trim = preg_replace('/^SELECT\s+SQL_NO_CACHE\s+/i', 'SELECT ', $trim);
 

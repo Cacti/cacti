@@ -244,6 +244,8 @@ function upgrade_dsstats() : void {
 }
 function upgrade_retired_themes_1_3_0() : void {
 }
+function upgrade_oidc_link_legacy_1_3_0() : void {
+}
 function db_column_exists($table, $column) {
 	return true;
 }
@@ -262,6 +264,7 @@ require_once $root . '/lib/Installer/DependencyPreflight.php';
 // fullSyncDataCollectors() reads its result; the synchronization itself is unchanged.
 cacti_fixture_source_function($root . '/install/functions.php', 'install_full_sync', __NAMESPACE__);
 cacti_fixture_source_function($root . '/install/functions.php', 'install_verify_schema_columns', __NAMESPACE__);
+
 foreach (['install_record_columns', 'install_record_sql', 'install_recorded_columns', 'install_reset_recorded_columns'] as $recorder) {
 	cacti_fixture_source_function($root . '/install/functions.php', $recorder, __NAMESPACE__);
 }
