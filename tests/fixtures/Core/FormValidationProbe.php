@@ -829,8 +829,15 @@ try {
 
 			probe_load('aggregate_templates.php', array('aggregate_form_save', 'aggregate_template_save'));
 
+			/* the save checks the graph type against the types global_arrays.php offers */
+			$locals = cacti_fixture_source_block($root . '/include/global_arrays.php', 'ProbeAggregateTypes', "/^(\\\$agg_graph_types = array\(.*?\n\);)/ms");
+
+			$GLOBALS['agg_graph_types'] = $locals['agg_graph_types'];
+
+			cacti_fixture_source_function($root . '/lib/api_aggregate.php', 'aggregate_validate_graph_type', '');
+
 			probe_request(array('save_component_template' => '1', 'id' => '0', 'name' => '', 'graph_template_id_prev' => '1',
-				'gprint_prefix' => '', 'graph_type' => '1', 'total' => '0', 'total_type' => '0', 'order_type' => '0'));
+				'gprint_prefix' => '', 'graph_type' => '8', 'total' => '0', 'total_type' => '0', 'order_type' => '0'));
 			\FormProbe\aggregate_form_save();
 
 			break;
