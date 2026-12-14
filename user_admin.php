@@ -2333,10 +2333,10 @@ function user() {
 							<option value='-1'<?php print (get_request_var('group') == '-1' ? ' selected>':'>') . __('All');?></option>
 							<?php
 							$groups = array_rekey(
-								db_fetch_assoc('SELECT id, description
+								db_fetch_assoc('SELECT id, name
 									FROM user_auth_group
-									ORDER BY description'),
-								'id', 'description'
+									ORDER BY name'),
+								'id', 'name'
 							);
 
 							if (cacti_sizeof($groups)) {
