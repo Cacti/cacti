@@ -223,7 +223,7 @@ if ($config['connection'] == 'online') {
 snmp_auth_cache_refresh();
 
 // get number of polling items from the database
-$poller_interval = read_config_option('poller_interval');
+$poller_interval = read_poller_interval();
 
 // retrieve the last time the poller ran
 $poller_lastrun  = read_config_option('poller_lastrun_' . $poller_id);
@@ -944,7 +944,7 @@ while ($poller_runs_completed < $poller_runs) {
  * @return void No value is returned.
  */
 function poller_heartbeat_check() {
-	$poller_interval = read_config_option('poller_interval');
+	$poller_interval = read_poller_interval();
 
 	$heartbeat_pollers = db_fetch_assoc_prepared('SELECT *, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(last_status) AS heartbeat
 		FROM poller

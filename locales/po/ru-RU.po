@@ -18091,6 +18091,16 @@ msgstr "Последний раз этот Сборщик данных был п
 msgid "No Data Collectors Found"
 msgstr "Нет Сборщиков данных Найдено"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Нет Сборщиков данных Найдено"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Проверить"
