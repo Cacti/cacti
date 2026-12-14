@@ -460,13 +460,14 @@ function data_query_local_data($host_id, $snmp_query_id, $old_sort_field, $new_s
 		ON cache.host_id = dl.host_id AND cache.snmp_query_id = dl.snmp_query_id
 		AND cache.field_name = ' . $cache_type . '
 		AND cache.snmp_index = (
-			SELECT identity_cache.snmp_index
+			SELECT COALESCE(
+				MIN(CASE WHEN HEX(identity_cache.field_value) = HEX(' . $cache_identity . ') THEN identity_cache.snmp_index END),
+				MIN(identity_cache.snmp_index)
+			)
 			FROM host_snmp_cache AS identity_cache
 			WHERE identity_cache.host_id = dl.host_id AND identity_cache.snmp_query_id = dl.snmp_query_id
 			AND identity_cache.field_name = ' . $cache_type . '
 			AND identity_cache.field_value = ' . $cache_identity . '
-			ORDER BY HEX(identity_cache.field_value) = HEX(' . $cache_identity . ') DESC, identity_cache.snmp_index
-			LIMIT 1
 		)
 		LEFT JOIN host_snmp_cache AS new_cache
 		ON new_cache.host_id = dl.host_id AND new_cache.snmp_query_id = dl.snmp_query_id
@@ -2247,7 +2248,7 @@ function data_query_index($index_type, $index_value, $host_id, $data_query_id) {
 		AND field_value = ?
 		AND host_id = ?
 		AND snmp_query_id = ?
-		ORDER BY HEX(field_value) = HEX(?) DESC",
+		ORDER BY HEX(field_value) = HEX(?) DESC, snmp_index",
 		array($index_type, $index_value, $host_id, $data_query_id, $index_value));
 }
 
