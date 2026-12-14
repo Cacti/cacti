@@ -101,6 +101,10 @@ function poller_check_duplicate_poller_id($id, $hostname, $column) {
 	return false;
 }
 
+/* the saved row goes to a Remote Data Collector only; Main Poller 1 has none */
+function poller_push_row_to_remote($poller_id) {
+}
+
 function header($location) {
 	$GLOBALS['fer_location'] = $location;
 }
