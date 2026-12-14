@@ -28,7 +28,7 @@ $root = dirname(__DIR__, 3);
 
 require_once $root . '/tests/Helpers/SourceSlice.php';
 
-foreach (['install/functions.php' => ['db_install_add_cache', 'db_install_execute'], 'cli/install_cacti.php' => ['set_install_option', 'debug_install_array']] as $file => $functions) {
+foreach (['install/functions.php' => ['db_install_add_cache', 'db_install_execute', 'install_record_sql'], 'cli/install_cacti.php' => ['set_install_option', 'debug_install_array']] as $file => $functions) {
 	foreach ($functions as $name) {
 		cacti_fixture_source_function($root . '/' . $file, $name, __NAMESPACE__);
 	}

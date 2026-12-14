@@ -22,6 +22,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
+
 test('query_host_partitions.php multiplies numeric sizes and prints U on failed gets', function ($field, $sau, $value, $expected) {
 	$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/QueryHostPartitions.php', array($field, $sau, $value));
 	expect($result['output'])->toBe($expected);
