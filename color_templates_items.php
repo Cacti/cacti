@@ -92,6 +92,17 @@ function aggregate_color_item_form_save() {
 		get_filter_request_var('sequence');
 		/* ==================================================== */
 
+		/* a stale or altered form must not overwrite the row of another parent */
+		if (!isempty_request_var('color_template_item_id') && (int) db_fetch_cell_prepared('SELECT color_template_id
+			FROM color_template_items
+			WHERE color_template_item_id = ?',
+			array(get_request_var('color_template_item_id'))) !== (int) get_request_var('color_template_id')) {
+			raise_message('color_item_mismatch', __('The Color Template Item no longer exists or does not belong to this Color Template.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: color_templates.php?header=false&action=template_edit&color_template_id=' . get_request_var('color_template_id'));
+			exit;
+		}
+
 		$items[0] = array();
 		$sequence = get_nfilter_request_var('sequence');
 
@@ -154,8 +165,9 @@ function color_templates_item_dnd() {
 
 		        db_execute_prepared('UPDATE color_template_items
 					SET sequence = ?
-					WHERE color_template_item_id = ?',
-					array($sequence, $option));
+					WHERE color_template_item_id = ?
+					AND color_template_id = ?',
+					array($sequence, $option, get_request_var('id')));
 
 				$sequence++;
 			}
@@ -180,9 +192,11 @@ function aggregate_color_item_movedown() {
 
 	$current_sequence = db_fetch_row_prepared('SELECT color_template_item_id, sequence
 		FROM color_template_items
-		WHERE color_template_item_id = ?',
-		array(get_request_var('color_template_item_id')));
+		WHERE color_template_item_id = ?
+		AND color_template_id = ?',
+		array(get_request_var('color_template_item_id'), get_request_var('color_template_id')));
 
+	/* an unknown item, or one of another template, has nothing to swap with */
 	if (!cacti_sizeof($current_sequence)) {
 		return;
 	}
@@ -232,9 +246,11 @@ function aggregate_color_item_moveup() {
 
 	$current_sequence = db_fetch_row_prepared('SELECT color_template_item_id, sequence
 		FROM color_template_items
-		WHERE color_template_item_id = ?',
-		array(get_request_var('color_template_item_id')));
+		WHERE color_template_item_id = ?
+		AND color_template_id = ?',
+		array(get_request_var('color_template_item_id'), get_request_var('color_template_id')));
 
+	/* an unknown item, or one of another template, has nothing to swap with */
 	if (!cacti_sizeof($current_sequence)) {
 		return;
 	}
@@ -361,6 +377,15 @@ function aggregate_color_item_remove() {
 	get_filter_request_var('id');
 	get_filter_request_var('color_id');
 	/* ==================================================== */
+
+	if ((int) db_fetch_cell_prepared('SELECT color_template_id
+		FROM color_template_items
+		WHERE color_template_item_id = ?',
+		array(get_request_var('color_id'))) !== (int) get_request_var('id')) {
+		raise_message('color_item_mismatch', __('The Color Template Item no longer exists or does not belong to this Color Template.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
 
 	db_execute_prepared('DELETE FROM color_template_items
 		WHERE color_template_item_id = ?',
