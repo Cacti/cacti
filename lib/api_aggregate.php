@@ -468,7 +468,7 @@ function aggregate_graphs_insert_graph_items(int $_new_graph_id, int $_old_graph
 			}
 
 			if ($save['text_format'] != '') {
-				$save['text_format'] = substitute_host_data($save['text_format'], '|', '|', ($graph_local['host_id'] ?? 0));
+				$save['text_format'] = substitute_host_data(strip_credential_variables($save['text_format']), '|', '|', ($graph_local['host_id'] ?? 0));
 				cacti_log(__FUNCTION__ . ' substituted:' . $save['text_format'], true, 'AGGREGATE', POLLER_VERBOSITY_DEBUG);
 
 				// if this is a data query graph type, try to substitute
