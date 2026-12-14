@@ -18,8 +18,9 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
  * an array where a scalar is expected (?id[]=1), and the page must still name
  * the variable and the value's type instead of failing on the array. A field
  * that carries a credential is named, but its value is neither shown nor logged.
+ * The json mode asks for the JSON answer instead of the page.
  *
- *   ValidationErrorPage.php array|scalar|secret
+ *   ValidationErrorPage.php array|scalar|secret|json
  */
 
 const CACTI_CLI = false;
@@ -30,10 +31,11 @@ $cases = [
 	'array'  => ['id', ['1', '2'], 'Value:array'],
 	'scalar' => ['id', 'abc', 'Value:abc'],
 	'secret' => ['snmp_community', 'hidden-one', 'Value:********'],
+	'json'   => ['snmp_community', 'hidden-one', 'Value:********'],
 ];
 
 if (!isset($cases[$mode])) {
-	fwrite(STDERR, 'Usage: ValidationErrorPage.php array|scalar|secret' . PHP_EOL);
+	fwrite(STDERR, 'Usage: ValidationErrorPage.php array|scalar|secret|json' . PHP_EOL);
 	exit(2);
 }
 
@@ -45,11 +47,14 @@ $logged   = [];
 function security_log_input_validation_failure(mixed $variable) : string {
 	return 'event';
 }
+function __(string $text) : string {
+	return $text;
+}
 function __esc(string $text, mixed ...$args) : string {
 	return html_escape(vsprintf($text, $args));
 }
 function isrv(string $name) : bool {
-	return false;
+	return $name === 'json' && $GLOBALS['mode'] === 'json';
 }
 function get_client_addr() : string {
 	return '127.0.0.1';
@@ -72,9 +77,14 @@ foreach (['html_validation_secret_field', 'html_validation_mask_request', 'html_
 
 // die_html_input_error() ends the process, so the page is checked on the way out.
 ob_start();
-register_shutdown_function(static function () use ($variable, $expected) : void {
+register_shutdown_function(static function () use ($mode, $variable, $expected) : void {
 	$page  = ob_get_clean();
 	$error = error_get_last();
+
+	if ($mode === 'json') {
+		$answer = json_decode($page, true);
+		$page   = is_array($answer) && $answer['status'] === '500' ? $answer['responseText'] : 'Not a JSON answer: ' . $page;
+	}
 
 	if ($error !== null || !str_contains($page, 'Variable:' . $variable) || !str_contains($page, $expected)) {
 		fwrite(STDERR, 'Validation page was not rendered: ' . var_export($error, true) . PHP_EOL . $page . PHP_EOL);
