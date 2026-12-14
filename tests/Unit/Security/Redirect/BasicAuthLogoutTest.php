@@ -161,3 +161,10 @@ test('a session timeout does not redirect to the SLO URL', function () {
 	expect($res['page'])->toContain('<legend>Automatic Logout</legend>')
 		->toContain('<p>Please close your browser or </p><center>[<a href="index.php">Login Again</a>]</center>');
 });
+
+test('the logout after a Remote Data Collector state change explains why the session ended', function () {
+	$res = basic_logout_probe(array('options' => array('auth_method' => '1'), 'action' => 'remote'));
+
+	expect($res['page'])->toContain('<legend>Automatic Logout</legend>')
+		->toContain('<p>You have been logged out of Cacti due to a Remote Data Collector state change</p>');
+});
