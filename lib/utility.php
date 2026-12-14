@@ -2499,9 +2499,7 @@ function utilities_get_system_memory() {
  * @return int The resulting integer value.
  */
 function utility_php_sort_extensions($a, $b) {
-	$name_a = isset($a['name']) ? $a['name'] : '';
-	$name_b = isset($b['name']) ? $b['name'] : '';
-	return strcasecmp($name_a, $name_b);
+	return strcasecmp($a, $b);
 }
 
 
@@ -2638,7 +2636,7 @@ function utility_get_formatted_bytes($input_value, $wanted_type, &$output_value,
 	if ($input_value > 0 && preg_match('/([0-9.]+)([BKMG]){0,1}/i',$input_value,$matches)) {
 		$input_value = $matches[1];
 		if (isset($matches[2])) {
-			$default_type = $matches[2];
+			$default_type = strtoupper($matches[2]);
 		}
 
 		if (isset($multiplier[$default_type])) {

@@ -3536,8 +3536,11 @@ function get_data_source_path($local_data_id, $expand_paths) {
 		return '';
 	}
 
-	if (isset($data_source_path_cache[$local_data_id])) {
-		return $data_source_path_cache[$local_data_id];
+	/* the path with the <path_rra> variable and the expanded path are different values */
+	$cache_key = $local_data_id . ($expand_paths ? ':expanded' : ':variable');
+
+	if (isset($data_source_path_cache[$cache_key])) {
+		return $data_source_path_cache[$cache_key];
 	}
 
 	$data_source = db_fetch_row_prepared('SELECT name, data_source_path
@@ -3571,7 +3574,7 @@ function get_data_source_path($local_data_id, $expand_paths) {
 			}
 		}
 
-		$data_source_path_cache[$local_data_id] = $data_source_path;
+		$data_source_path_cache[$cache_key] = $data_source_path;
 
 		return $data_source_path;
 	}
@@ -7276,9 +7279,15 @@ function cacti_debug_backtrace($entry = '', $html = false, $record = true, $limi
 function calculate_percentiles($data, $percentile = 95, $whisker = false) {
 	if ($percentile > 0 && $percentile < 1) {
 		$p = $percentile;
-	} elseif ($percentile > 1 && $percentile <= 100) {
+	} elseif ($percentile >= 1 && $percentile <= 100) {
 		$p = $percentile * .01;
 	} else {
+		return false;
+	}
+
+	$elements = cacti_sizeof($data);
+
+	if (!$elements) {
 		return false;
 	}
 
@@ -7296,8 +7305,7 @@ function calculate_percentiles($data, $percentile = 95, $whisker = false) {
 		);
 	}
 
-	$results  = array();
-	$elements = cacti_sizeof($data);
+	$results = array();
 
 	/* sort the array to return */
 	sort($data);
@@ -7433,11 +7441,7 @@ function get_daysfromtime($time, $secs = false, $pad = '', $format = DAYS_FORMAT
 function padleft($pad = '', $value = '', $min = 2) {
 	$result = "$value";
 	if (strlen($result) < $min && $pad != '') {
-		$padded = $pad . $result;
-		while ($padded != $result && strlen($result) < $min) {
-			$padded = $pad . $result;
-		}
-		$result = $padded;
+		$result = str_pad($result, $min, $pad, STR_PAD_LEFT);
 	}
 	return $result;
 }
@@ -8828,28 +8832,36 @@ function is_resource_writable($path) {
  * @return bool Bool.
  */
 function recursive_chown($path, $uid, $gid) {
-    $d = opendir($path);
+	$d = opendir($path);
 
-	while(($file = readdir($d)) !== false) {
-		if ($file != '.' && $file != '..') {
-			$fullpath = $path . '/' . $file ;
+	if ($d === false) {
+		return false;
+	}
 
-			if (filetype($fullpath) == 'dir') {
-				return recursive_chown($fullpath, $uid, $gid);
-			}
+	while (($file = readdir($d)) !== false) {
+		$fullpath = $path . '/' . $file;
 
-			$success = chown($fullpath, $uid);
-			if ($success) {
-				$success = chgrp($fullpath, $gid);
-			}
-        }
+		/* a link can lead to a file outside of the path */
+		if ($file == '.' || $file == '..' || is_link($fullpath)) {
+			continue;
+		}
+
+		if (is_dir($fullpath)) {
+			$success = recursive_chown($fullpath, $uid, $gid);
+		} else {
+			$success = chown($fullpath, $uid) && chgrp($fullpath, $gid);
+		}
 
 		if (!$success) {
+			closedir($d);
+
 			return false;
 		}
-    }
+	}
 
-	return true;
+	closedir($d);
+
+	return chown($path, $uid) && chgrp($path, $gid);
 }
 
 /**
