@@ -56,6 +56,13 @@ class FakeMySQLPDO extends PDO {
 		// SQL_NO_CACHE is a MySQL SELECT modifier with no SQLite equivalent.
 		$trim = preg_replace('/^SELECT\s+SQL_NO_CACHE\s+/i', 'SELECT ', $trim);
 
+		// SELECT GET_LOCK(...) / RELEASE_LOCK(...): one in-memory connection never
+		// contends with another, so the lock is granted, as MySQL grants an
+		// uncontended lock. Each placeholder is kept so the bound values still bind.
+		if (preg_match('/^SELECT\s+(?:GET_LOCK|RELEASE_LOCK)\s*\(/i', $trim)) {
+			return 'SELECT 1' . str_repeat(', ?', substr_count($trim, '?'));
+		}
+
 		// FLOOR(RAND() * n), as reset_user_perms() uses it, is a random integer below n.
 		$trim = preg_replace('/FLOOR\(\s*RAND\(\)\s*\*\s*(\d+)\s*\)/i', '(ABS(RANDOM()) % $1)', $trim);
 
