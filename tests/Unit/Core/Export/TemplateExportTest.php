@@ -46,6 +46,38 @@ test('a Data Query field name is written as XML text that the import can read', 
 		->and((string) $xml->xpath('//snmp_field_name')[0])->toBe('ifIn<Octets>&x');
 });
 
+test('a graph template whose CDEF uses other CDEFs exports every used CDEF before the CDEFs that use it', function (array $uses, array $expected) {
+	$cdef_items = array();
+
+	foreach ($uses as $cdef_id => $used) {
+		foreach ($used as $sequence => $value) {
+			$cdef_items[] = array('id' => cacti_sizeof($cdef_items) + 1, 'cdef_id' => $cdef_id, 'sequence' => $sequence + 1, 'type' => 5, 'value' => (string) $value);
+		}
+	}
+
+	$verdict = cacti_import_export_probe(array(
+		'slice'     => array(array('lib/export.php', 'resolve_dependencies'), array('lib/export.php', 'export_cdef_dependency_order')),
+		'schema'    => array(
+			'CREATE TABLE graph_templates_item (id INTEGER PRIMARY KEY, graph_template_id INTEGER, local_graph_id INTEGER DEFAULT 0, task_item_id INTEGER DEFAULT 0, cdef_id INTEGER DEFAULT 0, vdef_id INTEGER DEFAULT 0, gprint_id INTEGER DEFAULT 0)',
+			'CREATE TABLE data_template_rrd (id INTEGER PRIMARY KEY, data_template_id INTEGER)',
+			'CREATE TABLE cdef_items (id INTEGER PRIMARY KEY, cdef_id INTEGER, sequence INTEGER, type INTEGER, value TEXT)',
+		),
+		'db'        => array(
+			'graph_templates_item' => array(array('id' => 1, 'graph_template_id' => 380, 'cdef_id' => 10)),
+			'cdef_items'           => $cdef_items,
+		),
+		'call'      => 'resolve_dependencies',
+		'arguments' => array('graph_template', 380, array()),
+	));
+
+	expect($verdict['error'])->toBeNull()
+		->and(array_keys($verdict['result']['cdef']))->toBe($expected);
+})->with(array(
+	'nested'            => array(array(10 => array(20)), array(20, 10)),
+	'shared dependency' => array(array(10 => array(20, 40), 20 => array(30), 40 => array(50), 50 => array(20)), array(30, 20, 50, 40, 10)),
+	'cycle'             => array(array(10 => array(20), 20 => array(10)), array(20, 10)),
+));
+
 test('a missing VDEF counts as an export error and writes nothing', function () {
 	$verdict = cacti_import_export_probe(array(
 		'slice'        => array(array('lib/export.php', 'vdef_to_xml')),

@@ -235,17 +235,20 @@ $proxy_headers = null;
  * proxy below.  With $proxy_headers enabled, Cacti then treats a request
  * from one of these addresses that carries 'X-Forwarded-Proto: https' or
  * 'X-Forwarded-Ssl: on' as HTTPS: it marks its cookies Secure and sends
- * Strict-Transport-Security.  The same headers from any other address are
- * ignored.  While this list is empty, those headers are honoured from any
- * address whenever $proxy_headers is enabled, as in earlier 1.2.x releases.
+ * Strict-Transport-Security.  Cacti also takes the client address, which
+ * it logs, from the forwarded headers that $proxy_headers names: the last
+ * address in the header that is not a listed proxy.  The same headers from
+ * any other address are ignored.  While this list is empty, the headers are
+ * honoured from any address whenever $proxy_headers is enabled, and the
+ * first address in the header is used, as in earlier 1.2.x releases.
  * Entries may be a plain address or a CIDR range, for example:
  *
  * $trusted_proxies = array('10.0.0.5', '192.168.10.0/24');
  *
  * List the address exactly as the web server reports it: an IPv4 proxy
  * that reaches an IPv6 listener appears as ::ffff:a.b.c.d and must be
- * listed in that form.  Note that $proxy_headers also makes Cacti take
- * the client address from the forwarded headers it names.
+ * listed in that form.  When a request passes several proxies, list each:
+ * a proxy that is missing from the list is recorded as the client.
  */
 $trusted_proxies = array();
 

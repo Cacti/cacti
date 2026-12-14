@@ -66,6 +66,13 @@ function boostScheduleTestFailureTable() {
 	return $GLOBALS['boost_schedule_test_state']['failure_table'];
 }
 
+function boostScheduleTestAcquireLock($timeout = 5) {
+	return 'boost.disabled.drain';
+}
+
+function boostScheduleTestReleaseLock($lock_name) {
+}
+
 function boostScheduleTestLoadFunction($root) {
 	if (function_exists('boostScheduleTestTimeToRun')) {
 		return;
@@ -89,6 +96,10 @@ function boostScheduleTestLoadFunction($root) {
 		'boost_get_total_rows',
 		'boost_get_arch_table_names',
 		'boost_failure_table_exists_uncached',
+		'boost_acquire_disabled_drain_lock',
+		'boost_release_disabled_drain_lock',
+		'boost_acquire_archive_lifecycle_lock',
+		'boost_release_archive_lifecycle_lock',
 		'db_fetch_cell',
 	), array(
 		'boostScheduleTestTimeToRun',
@@ -99,6 +110,10 @@ function boostScheduleTestLoadFunction($root) {
 		'boostScheduleTestRows',
 		'boostScheduleTestArchives',
 		'boostScheduleTestFailureTable',
+		'boostScheduleTestAcquireLock',
+		'boostScheduleTestReleaseLock',
+		'boostScheduleTestAcquireLock',
+		'boostScheduleTestReleaseLock',
 		'boostScheduleTestFetchCell',
 	), $function);
 

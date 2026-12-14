@@ -243,6 +243,7 @@ try {
 			$_SESSION['sess_messages'] = [];
 			query('UPDATE host SET poller_id = ? WHERE id = 7', [$poller]);
 			query('DELETE FROM host_graph WHERE host_id = 7');
+			query('DELETE FROM host_snmp_query WHERE host_id = 7');
 			query('INSERT INTO host_graph (host_id, graph_template_id) VALUES (7, 2)');
 			api_device_update_host_template(7, 1);
 			message('poller_down_' . $poller, 'FullSync', MESSAGE_LEVEL_WARN);

@@ -21,3 +21,10 @@ test('the tree content pane renders only a published tree the user may see', fun
 		->and(cacti_test_isolated_probe($probe, ['unpublished']))->toBe(['denied' => true, 'rendered' => []])
 		->and(cacti_test_isolated_probe($probe, ['forbidden']))->toBe(['denied' => true, 'rendered' => []]);
 });
+
+test('the tree content pane refuses a branch or device the tree navigation hides', function () : void {
+	$probe = dirname(__DIR__, 3) . '/fixtures/Core/TreeContentPublishedProbe.php';
+
+	expect(cacti_test_isolated_probe($probe, ['node']))->toBe(['denied' => false, 'rendered' => [7]])
+		->and(cacti_test_isolated_probe($probe, ['hidden_node']))->toBe(['denied' => true, 'rendered' => []]);
+});

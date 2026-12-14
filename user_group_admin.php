@@ -250,9 +250,18 @@ function user_group_remove($id) {
  * @return bool True if the group, its permissions and its realms were copied.
  */
 function user_group_copy($id, $prefix = 'New Group') {
-	static $count = 1;
+	/* take the first number that gives an unused name of at most 20 characters */
+	for ($count = 1; ; $count++) {
+		$name = $prefix . ' ' . $count;
 
-	$name = $prefix . ' ' . $count;
+		if (strlen($name) > 20) {
+			return false;
+		}
+
+		if (!db_fetch_cell_prepared('SELECT COUNT(*) FROM user_auth_group WHERE name = ?', array($name))) {
+			break;
+		}
+	}
 
 	/* the copy keeps the source policies, and under an allow policy the
 	   permission rows are exclusions, so a group without them grants more
@@ -296,8 +305,6 @@ function user_group_copy($id, $prefix = 'New Group') {
 
 		return false;
 	}
-
-	$count++;
 
 	return db_commit_transaction();
 }
@@ -473,9 +480,16 @@ function form_actions() {
 					api_plugin_hook_function('user_group_remove', $selected_items[$i]);
 				}
 			} elseif (get_nfilter_request_var('drp_action') == '2') { /* copy */
-				for ($i=0;($i<cacti_count($selected_items));$i++) {
-					if (!user_group_copy($selected_items[$i], get_nfilter_request_var('group_prefix'))) {
-						raise_message(2);
+				$prefix = trim((string) get_nfilter_request_var('group_prefix'));
+
+				/* the copies are named as the General tab requires, so they can be saved there */
+				if (!preg_match('/^[A-Za-z0-9\._\\\\@\ -]{1,18}$/', $prefix)) {
+					raise_message('group_prefix', __('The Group Prefix is not valid.'), MESSAGE_LEVEL_ERROR);
+				} else {
+					for ($i=0;($i<cacti_count($selected_items));$i++) {
+						if (!user_group_copy($selected_items[$i], $prefix)) {
+							raise_message(2);
+						}
 					}
 				}
 			} elseif (get_nfilter_request_var('drp_action') == '3') { /* enable */
@@ -1884,6 +1898,12 @@ function group_edit() {
     load_current_session_value('tab', 'sess_ugroup_tab', 'general');
     $current_tab = get_nfilter_request_var('tab');
 
+	/* a new group has only the General tab, whichever tab was viewed last */
+	if (isempty_request_var('id')) {
+		set_request_var('tab', 'general');
+		$current_tab = 'general';
+	}
+
 	if (cacti_sizeof($tabs) && !isempty_request_var('id')) {
 		/* draw the tabs */
 		print "<div class='tabs'><nav><ul role='tablist'>";
@@ -1937,18 +1957,10 @@ function group_edit() {
 
 		break;
 	case 'settings':
-		if (isempty_request_var('id')) {
-			header('Location: user_group_admin.php&header=false');
-		}
-
 		user_group_settings_edit($header_label);
 
 		break;
 	case 'realms':
-		if (isempty_request_var('id')) {
-			header('Location: user_group_admin.php&header=false');
-		}
-
 		user_group_realms_edit($header_label);
 
 		break;
@@ -1956,18 +1968,10 @@ function group_edit() {
 	case 'permsd':
 	case 'permste':
 	case 'permstr':
-		if (isempty_request_var('id')) {
-			header('Location: user_group_admin.php&header=false');
-		}
-
 		user_group_graph_perms_edit(get_request_var('tab'), $header_label);
 
 		break;
 	case 'members':
-		if (isempty_request_var('id')) {
-			header('Location: user_group_admin.php&header=false');
-		}
-
 		user_group_members_edit($header_label);
 
 		break;

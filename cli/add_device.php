@@ -190,7 +190,13 @@ if (cacti_sizeof($parms)) {
 
 			break;
 		case '--threads':
-			$device_threads = $value;
+			if (is_numeric($value) && $value >= 1 && $value <= 10) {
+				$device_threads = $value;
+			} else {
+				print "ERROR: Invalid Device Threads: ($value).  Valid values are from 1-10\n\n";
+				display_help();
+				exit(1);
+			}
 
 			break;
 		case '--avail':
@@ -244,10 +250,10 @@ if (cacti_sizeof($parms)) {
 
 			break;
 		case '--ping_port':
-			if (is_numeric($value) && ($value > 0)) {
+			if (is_numeric($value) && $value >= 1 && $value <= 65534) {
 				$ping_port = $value;
 			} else {
-				print "ERROR: Invalid Ping Port: ($value)\n\n";
+				print "ERROR: Invalid Ping Port: ($value).  Valid values are from 1-65534\n\n";
 				display_help();
 				exit(1);
 			}
@@ -264,10 +270,10 @@ if (cacti_sizeof($parms)) {
 
 			break;
 		case '--max_oids':
-			if (is_numeric($value) && ($value > 0)) {
+			if (is_numeric($value) && $value >= 1 && $value <= 60) {
 				$max_oids = $value;
 			} else {
-				print "ERROR: Invalid Max OIDS: ($value)\n\n";
+				print "ERROR: Invalid Max OIDS: ($value).  Valid values are from 1-60\n\n";
 				display_help();
 				exit(1);
 			}
@@ -468,7 +474,10 @@ if (cacti_sizeof($parms)) {
 		$poller_id, $site_id, $external_id, $location, $bulk_walk_size);
 
 	if (is_error_message()) {
-		print "ERROR: Failed to add this device\n";
+		$error_fields = isset($_SESSION['sess_error_fields']) ? array_keys($_SESSION['sess_error_fields']) : array();
+		$details      = cacti_sizeof($error_fields) ? ' Invalid field(s): ' . implode(', ', $error_fields) . '.' : '';
+
+		print "ERROR: Failed to add this device.$details\n";
 		exit(1);
 	} else {
 		print "Success - new device-id: ($host_id)\n";
@@ -515,7 +524,7 @@ function display_help() {
 	print "    --disable      0, 1 to add this host but to disable checks and 0 to enable it\n";
 	print "    --poller       0, numeric poller id that will perform data collection for the device.\n";
 	print "    --site         0, numeric site id that will be associated with the device.\n";
-	print "    --threads      1, numeric number of threads to poll device with.\n";
+	print "    --threads      1, 1-10, numeric number of threads to poll device with.\n";
 	print "    --avail        pingsnmp, [ping][none, snmp, pingsnmp, pingorsnmp]\n";
 	print "    --ping_method  tcp, icmp|tcp|udp\n";
 	print "    --ping_port    '', 1-65534\n";

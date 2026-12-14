@@ -125,6 +125,7 @@ dynamic_include	./cli/add_device.php:34	require_once($config['base_path'] . '/li
 dynamic_include	./cli/add_device.php:35	require_once($config['base_path'] . '/lib/template.php');
 dynamic_include	./cli/add_device.php:36	require_once($config['base_path'] . '/lib/utility.php');
 dynamic_include	./cli/add_graph_template.php:27	require_once($config['base_path'] . '/lib/api_automation_tools.php');
+dynamic_include	./cli/add_graph_template.php:28	require_once($config['base_path'] . '/lib/snmp.php');
 dynamic_include	./cli/add_graphs.php:27	require_once($config['base_path'] . '/lib/api_automation_tools.php');
 dynamic_include	./cli/add_graphs.php:28	require_once($config['base_path'] . '/lib/api_automation.php');
 dynamic_include	./cli/add_graphs.php:29	require_once($config['base_path'] . '/lib/api_data_source.php');
@@ -150,6 +151,7 @@ dynamic_include	./cli/apply_automation_rules.php:33	require_once($config['base_p
 dynamic_include	./cli/apply_automation_rules.php:34	require_once($config['base_path'] . '/lib/functions.php');
 dynamic_include	./cli/apply_automation_rules.php:35	require_once($config['base_path'] . '/lib/poller.php');
 dynamic_include	./cli/apply_automation_rules.php:36	require_once($config['base_path'] . '/lib/reports.php');
+dynamic_include	./cli/apply_automation_rules.php:37	require_once($config['base_path'] . '/lib/snmp.php');
 dynamic_include	./cli/apply_automation_rules.php:37	require_once($config['base_path'] . '/lib/template.php');
 dynamic_include	./cli/apply_automation_rules.php:38	require_once($config['base_path'] . '/lib/utility.php');
 dynamic_include	./cli/audit_database.php:308							include_once($plugin . '/setup.php');

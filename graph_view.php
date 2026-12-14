@@ -56,8 +56,8 @@ function get_matching_nodes() {
 
 	header('Content-Type: application/json; charset=utf-8');
 
-	// the tree filter only searches from three characters on
-	if (strlen($str) < 3) {
+	// the tree filter only searches from three characters on, and only for a user who may use the tree
+	if (strlen($str) < 3 || !is_view_allowed('show_tree')) {
 		print json_encode(array());
 
 		return;
@@ -65,7 +65,8 @@ function get_matching_nodes() {
 
 	$filter = '%' . $str . '%';
 
-	$matching = db_fetch_assoc_prepared("SELECT gti.parent, gti.graph_tree_id, gti.local_graph_id
+	$matching = db_fetch_assoc_prepared("SELECT gti.id, gti.parent, gti.graph_tree_id, gti.local_graph_id, gti.host_id, gti.site_id,
+		(gti.title LIKE ?) AS title_match, (site.id > 0) AS site_match
 		FROM graph_tree_items AS gti
 		LEFT JOIN host AS h
 		ON h.id = gti.host_id
@@ -95,7 +96,7 @@ function get_matching_nodes() {
 		OR (h2.site_id > 0)
 		OR (gtg.local_graph_id > 0)
 		OR (site.id > 0)",
-		array($filter, $filter, $filter, $filter, $filter, $filter, $filter));
+		array($filter, $filter, $filter, $filter, $filter, $filter, $filter, $filter));
 
 	$allowed = array();
 
@@ -104,6 +105,13 @@ function get_matching_nodes() {
 
 		if (!isset($allowed[$tree_id])) {
 			$allowed[$tree_id] = is_tree_allowed($tree_id);
+		}
+	}
+
+	// a match in a tree the user may not view does not count
+	foreach ($matching as $index => $row) {
+		if (!$allowed[(int) $row['graph_tree_id']]) {
+			unset($matching[$index]);
 		}
 	}
 
@@ -116,10 +124,13 @@ function get_matching_nodes() {
 	}
 
 	// one read of the allowed trees' parent links replaces a query per ancestor
-	$items = db_fetch_assoc_prepared('SELECT id, parent, graph_tree_id
+	$items = db_fetch_assoc_prepared('SELECT id, parent, graph_tree_id, local_graph_id, host_id, site_id
 		FROM graph_tree_items
 		WHERE graph_tree_id IN (' . implode(',', array_fill(0, cacti_sizeof($allowed), '?')) . ')',
 		$allowed);
+
+	// a device, site or branch the tree hides from the user does not match either
+	$matching = get_matching_nodes_visible($matching, $items, $filter);
 
 	$parents = array();
 
@@ -220,6 +231,158 @@ function get_matching_nodes() {
 	print json_encode($fa);
 }
 
+/**
+ * Drops the tree search matches the tree navigation hides from the user: Devices the user may
+ * not view, branches that hold nothing the user may view, Sites below such branches and Sites
+ * matched only through Devices the user may not view. get_matching_nodes() checks the matched
+ * Graphs. The permissions are read once per search, and the content of nested branches is
+ * looked at once however many of them match. Used as part of Cacti's graph view functionality.
+ *
+ * @param array  $matching The matched items of the trees the user may view.
+ * @param array  $items    Every item of those trees.
+ * @param string $filter   The LIKE pattern searched for.
+ *
+ * @return array The matches the user may see.
+ */
+function get_matching_nodes_visible($matching, $items, $filter) {
+	$user_id = $_SESSION['sess_user_id'] ?? 0;
+
+	// without authentication, or for a user who may view every Graph and Device, the tree hides nothing
+	if (read_config_option('auth_method') == 0 || (get_simple_graph_perms($user_id) && get_simple_device_perms($user_id))) {
+		return $matching;
+	}
+
+	$parents  = array();
+	$children = array();
+
+	foreach ($items as $item) {
+		$parents[(int) $item['id']]        = (int) $item['parent'];
+		$children[(int) $item['parent']][] = $item;
+	}
+
+	// matched branches, and the branches holding matched Sites, are shown only when they hold something
+	$needed = array();
+	$hosts  = array();
+	$sites  = array();
+
+	foreach ($matching as $row) {
+		if ($row['local_graph_id'] > 0) {
+			continue;
+		} elseif ($row['host_id'] > 0) {
+			$hosts[(int) $row['host_id']] = false;
+		} elseif ($row['site_id'] > 0) {
+			$needed[(int) $row['parent']] = true;
+
+			if (!$row['title_match'] && !$row['site_match']) {
+				$sites[(int) $row['site_id']] = false;
+			}
+		} else {
+			$needed[(int) $row['id']] = true;
+		}
+	}
+
+	unset($needed[0]);
+
+	// every item below those branches, collected once however the branches nest
+	$below = array();
+	$stack = array_keys($needed);
+
+	while (cacti_sizeof($stack)) {
+		foreach ($children[array_pop($stack)] ?? array() as $child) {
+			if (!isset($below[(int) $child['id']])) {
+				$below[(int) $child['id']] = $child;
+				$stack[]                   = (int) $child['id'];
+			}
+		}
+	}
+
+	$graphs       = array();
+	$filled_sites = array();
+	$site_parents = array();
+
+	foreach ($below as $item) {
+		if ($item['local_graph_id'] > 0) {
+			$graphs[(int) $item['local_graph_id']] = false;
+		} elseif ($item['host_id'] > 0) {
+			$hosts[(int) $item['host_id']] = false;
+		}
+
+		if ($item['site_id'] > 0) {
+			$filled_sites[(int) $item['site_id']] = false;
+			$site_parents[(int) $item['parent']]  = true;
+		}
+	}
+
+	// one permission query per thousand Graphs, Devices or Sites, as for the matched Graphs
+	if (get_simple_graph_perms($user_id)) {
+		$graphs = array_fill_keys(array_keys($graphs), true);
+	} else {
+		foreach (array_chunk(array_keys($graphs), 1000) as $chunk) {
+			foreach (get_allowed_graphs('gl.id IN(' . implode(',', $chunk) . ')', '') as $graph) {
+				$graphs[(int) $graph['local_graph_id']] = true;
+			}
+		}
+	}
+
+	foreach (array_chunk(array_keys($hosts), 1000) as $chunk) {
+		foreach (get_allowed_devices('h.id IN(' . implode(',', $chunk) . ')', '') as $host) {
+			$hosts[(int) $host['id']] = true;
+		}
+	}
+
+	foreach (array_chunk(array_keys($filled_sites), 1000) as $chunk) {
+		foreach (get_allowed_devices('h.site_id IN(' . implode(',', $chunk) . ')', '') as $host) {
+			$filled_sites[(int) $host['site_id']] = true;
+		}
+	}
+
+	// a Site matched only through its Devices needs a matching Device the user may view
+	foreach (array_chunk(array_keys($sites), 1000) as $chunk) {
+		$sql_where = 'h.site_id IN(' . implode(',', $chunk) . ') AND (h.description LIKE ' . db_qstr($filter) . ' OR h.hostname LIKE ' . db_qstr($filter) . ')';
+
+		foreach (get_allowed_devices($sql_where, '') as $host) {
+			$sites[(int) $host['site_id']] = true;
+		}
+	}
+
+	/**
+	 * Mark every branch above something the user may view. A branch is marked
+	 * once, so each walk up ends at the first marked branch, also in a parent
+	 * cycle. As in is_tree_branch_empty(), a branch holding Sites counts their
+	 * Devices instead of its own Device items.
+	 */
+	$filled = array();
+
+	foreach ($below as $item) {
+		$branch  = (int) $item['parent'];
+		$content = ($item['local_graph_id'] > 0 && $graphs[(int) $item['local_graph_id']]) ||
+			($item['host_id'] > 0 && !isset($site_parents[$branch]) && $hosts[(int) $item['host_id']]) ||
+			($item['site_id'] > 0 && $filled_sites[(int) $item['site_id']]);
+
+		while ($content && $branch != 0 && !isset($filled[$branch])) {
+			$filled[$branch] = true;
+			$branch          = $parents[$branch] ?? 0;
+		}
+	}
+
+	foreach ($matching as $index => $row) {
+		if ($row['local_graph_id'] > 0) {
+			continue;
+		} elseif ($row['host_id'] > 0) {
+			$visible = $hosts[(int) $row['host_id']];
+		} elseif ($row['site_id'] > 0) {
+			$visible = ($row['parent'] == 0 || isset($filled[(int) $row['parent']])) && ($row['title_match'] || $row['site_match'] || $sites[(int) $row['site_id']]);
+		} else {
+			$visible = isset($filled[(int) $row['id']]);
+		}
+
+		if (!$visible) {
+			unset($matching[$index]);
+		}
+	}
+
+	return $matching;
+}
 /**
  * Build a SQL WHERE fragment that restricts the Device (host) list to only those devices that
  * have at least one graph of the currently selected Graph Template(s). Used to cross-filter the
@@ -380,7 +543,7 @@ case 'save':
 		get_filter_request_var('predefined_timespan');
 		get_filter_request_var('predefined_timeshift');
 		get_filter_request_var('graphs');
-		get_filter_request_var('thumbnails', FILTER_VALIDATE_REGEXP, array('options' => array('regexp' => '^(true|false)$')));
+		get_filter_request_var('thumbnails', FILTER_VALIDATE_REGEXP, array('options' => array('regexp' => '/^(true|false)$/')));
 
 		if (isset_request_var('predefined_timespan')) {
 			set_graph_config_option('default_timespan', get_request_var('predefined_timespan'));
@@ -415,6 +578,12 @@ case 'save':
 
 	break;
 case 'tree':
+	if (!is_view_allowed('show_tree')) {
+		print "<font class='txtErrorTextBox'>" . __('YOU DO NOT HAVE RIGHTS FOR TREE VIEW') . '</font>';
+		bottom_footer();
+		exit;
+	}
+
 	html_validate_tree_vars();
 
 	if (isset_request_var('tree_id')) {
@@ -425,8 +594,8 @@ case 'tree':
 
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
-	minTreeWidth = <?php print max(0, (int) read_user_setting('min_tree_width', 100));?>;
-	maxTreeWidth = <?php print max(0, (int) read_user_setting('max_tree_width', 300));?>;
+	minTreeWidth = <?php print max(0, (int) read_user_setting('min_tree_width'));?>;
+	maxTreeWidth = <?php print max(0, (int) read_user_setting('max_tree_width'));?>;
 	</script>
 	<?php
 
@@ -577,10 +746,10 @@ case 'tree_content':
 	}
 
 	if ($tree_id > 0) {
-		// an unpublished tree is hidden from the content pane as it is from the navigation
+		// an unpublished tree is hidden from the content pane as it is from the navigation, as is a node the navigation hides
 		$published = db_fetch_cell_prepared("SELECT COUNT(*) FROM graph_tree WHERE id = ? AND enabled = 'on'", array($tree_id));
 
-		if (!is_tree_allowed($tree_id) || !$published) {
+		if (!is_tree_allowed($tree_id) || !$published || ($node_id > 0 && !is_tree_item_allowed($node_id))) {
 			header('Location: permission_denied.php');
 			exit;
 		}
@@ -1324,6 +1493,15 @@ case 'list':
 	});
 	</script>
 	<?php
+
+	bottom_footer();
+
+	break;
+case '':
+	/* set_default_graph_action() found no graph view the user may use */
+	top_graph_header();
+
+	print "<font class='txtErrorTextBox'>" . __('YOU DO NOT HAVE RIGHTS FOR ANY GRAPH VIEW') . '</font>';
 
 	bottom_footer();
 
