@@ -37,10 +37,13 @@ counts as HTTPS when the web server sets `HTTPS` to a value other than empty,
 list the proxy addresses in `$trusted_proxies` in `include/config.php`; a
 request from one of those addresses with `X-Forwarded-Proto: https` or
 `X-Forwarded-Ssl: on` then counts as HTTPS; an explicit `X-Forwarded-Proto`
-decides over `X-Forwarded-Ssl`. The same headers from any other address are
-ignored. While `$trusted_proxies` is empty, the headers are honoured from any
-address whenever `$proxy_headers` is enabled, as in earlier 1.2.x releases;
-list the proxies to stop clients from setting them.
+decides over `X-Forwarded-Ssl`. The client address that Cacti logs comes from
+the same proxies: the last forwarded address that is not a listed proxy. List
+every proxy that a request passes, because one that is missing is recorded as
+the client. These headers from any other address are ignored. While
+`$trusted_proxies` is empty, the headers are honoured from any address whenever
+`$proxy_headers` is enabled, as in earlier 1.2.x releases; list the proxies to
+stop clients from setting them.
 
 ## `'unsafe-inline'` status
 

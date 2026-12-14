@@ -117,6 +117,18 @@ test('a password an administrator sets must meet the password policy', function 
 		->and($strong['saved']['row']['password'])->toBe('hash:Passw0rd!');
 });
 
+test('a password limited to one letter case does not meet the mixed case rule', function () {
+	$policy = array('options' => array('secpass_minlen' => '8', 'secpass_reqnum' => 'on', 'secpass_reqmixcase' => 'on', 'secpass_reqspec' => 'on'));
+
+	foreach (array('passw0rd!', 'PASSW0RD!') as $password) {
+		$result = user_save_probe(array('password' => $password, 'password_confirm' => $password), $policy);
+
+		expect($result['saved'])->toBeNull()
+			->and($result['errors'])->toBe(array('password'))
+			->and($result['messages'])->toBe(array('Your password must contain a mix of lower case and upper case characters!'));
+	}
+});
+
 test('an enabled local user cannot be saved without a password', function () {
 	$blank    = array('password' => '', 'password_confirm' => '');
 	$new      = user_save_probe($blank);
