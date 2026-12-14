@@ -586,7 +586,7 @@ function form_actions() {
 			if (cacti_sizeof($reports)) {
 				print "<tr>
 					<td class='textArea'>
-						<p>" . __('Click \'Continue\' to add the selected Graphs to the Report below.') . "</p>
+						<p>" . __('Click \'Continue\' to add the selected Devices to the Report below.') . "</p>
 						<div class='itemlist'><ul>$host_list</ul></div>
 					</td>
 				</tr>
