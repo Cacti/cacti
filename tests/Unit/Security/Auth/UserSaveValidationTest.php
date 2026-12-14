@@ -222,3 +222,12 @@ test('a batch copy does not overwrite the current login account or the primary a
 	expect($result['copied'])->toBe('taken')
 		->and($result['messages'])->toBe(array($refused, $refused, 1));
 });
+
+test('a new user or group opens on the General tab, whichever tab was viewed last', function (string $page) {
+	$tab = function ($id) use ($page) {
+		return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AccountEditTabProbe.php', array(json_encode(array('page' => $page, 'id' => $id, 'last_tab' => 'settings'))));
+	};
+
+	expect($tab(''))->toBe(array('current_tab' => 'general', 'tab' => 'general'))
+		->and($tab('3'))->toBe(array('current_tab' => 'settings', 'tab' => 'settings'));
+})->with(array('user', 'group'));

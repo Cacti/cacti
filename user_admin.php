@@ -2013,6 +2013,12 @@ function user_edit() {
 	load_current_session_value('tab', 'sess_user_admin_tab', 'general');
 	$current_tab = get_nfilter_request_var('tab');
 
+	/* a new user has only the General tab, whichever tab was viewed last */
+	if (isempty_request_var('id')) {
+		set_request_var('tab', 'general');
+		$current_tab = 'general';
+	}
+
 	if (!isempty_request_var('id')) {
 		$user = db_fetch_row_prepared('SELECT * FROM user_auth WHERE id = ?', array(get_request_var('id')));
 

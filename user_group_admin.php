@@ -1884,6 +1884,12 @@ function group_edit() {
     load_current_session_value('tab', 'sess_ugroup_tab', 'general');
     $current_tab = get_nfilter_request_var('tab');
 
+	/* a new group has only the General tab, whichever tab was viewed last */
+	if (isempty_request_var('id')) {
+		set_request_var('tab', 'general');
+		$current_tab = 'general';
+	}
+
 	if (cacti_sizeof($tabs) && !isempty_request_var('id')) {
 		/* draw the tabs */
 		print "<div class='tabs'><nav><ul role='tablist'>";
@@ -1937,18 +1943,10 @@ function group_edit() {
 
 		break;
 	case 'settings':
-		if (isempty_request_var('id')) {
-			header('Location: user_group_admin.php&header=false');
-		}
-
 		user_group_settings_edit($header_label);
 
 		break;
 	case 'realms':
-		if (isempty_request_var('id')) {
-			header('Location: user_group_admin.php&header=false');
-		}
-
 		user_group_realms_edit($header_label);
 
 		break;
@@ -1956,18 +1954,10 @@ function group_edit() {
 	case 'permsd':
 	case 'permste':
 	case 'permstr':
-		if (isempty_request_var('id')) {
-			header('Location: user_group_admin.php&header=false');
-		}
-
 		user_group_graph_perms_edit(get_request_var('tab'), $header_label);
 
 		break;
 	case 'members':
-		if (isempty_request_var('id')) {
-			header('Location: user_group_admin.php&header=false');
-		}
-
 		user_group_members_edit($header_label);
 
 		break;
