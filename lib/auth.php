@@ -1396,7 +1396,8 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 			return false;
 		}
 	} else {
-		$site_hosts = array();
+		// a device can sit in the branch next to the sites
+		$site_hosts = $hosts;
 
 		foreach($sites as $site) {
 			$site_hosts += array_rekey(
@@ -3163,6 +3164,96 @@ function get_allowed_trees($edit = false, $return_sql = false, $sql_where = '', 
 }
 
 /**
+ * Finds the tree branches that hold something a user may view, at any depth. A
+ * branch is judged as in is_tree_branch_empty(), but the permissions of all the
+ * Graphs, Devices and Sites are read together and for the given user.
+ *
+ * @param array $tree_ids The ids of the trees to look at.
+ * @param int   $user_id  The user.
+ *
+ * @return array The ids of the branches, as keys.
+ */
+function get_filled_tree_branches($tree_ids, $user_id) {
+	$items = array();
+
+	foreach (array_chunk($tree_ids, 1000) as $chunk) {
+		$rows = db_fetch_assoc_prepared('SELECT id, parent, local_graph_id, host_id, site_id
+			FROM graph_tree_items
+			WHERE graph_tree_id IN (' . implode(',', array_fill(0, cacti_sizeof($chunk), '?')) . ')',
+			$chunk);
+
+		$items = array_merge($items, is_array($rows) ? $rows : array());
+	}
+
+	$parents = array();
+	$graphs  = array();
+	$hosts   = array();
+	$sites   = array();
+
+	foreach ($items as $item) {
+		$parents[(int) $item['id']] = (int) $item['parent'];
+
+		if ($item['local_graph_id'] > 0) {
+			$graphs[(int) $item['local_graph_id']] = false;
+		} elseif ($item['host_id'] > 0) {
+			$hosts[(int) $item['host_id']] = false;
+		} elseif ($item['site_id'] > 0) {
+			$sites[(int) $item['site_id']] = false;
+		}
+	}
+
+	if (get_simple_graph_perms($user_id)) {
+		$graphs = array_fill_keys(array_keys($graphs), true);
+	} else {
+		foreach (array_chunk(array_keys($graphs), 1000) as $chunk) {
+			$total_rows = -1;
+
+			foreach (get_allowed_graphs('gl.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows, $user_id) as $graph) {
+				$graphs[(int) $graph['local_graph_id']] = true;
+			}
+		}
+	}
+
+	foreach (array_chunk(array_keys($hosts), 1000) as $chunk) {
+		$total_rows = -1;
+
+		foreach (get_allowed_devices('h.id IN(' . implode(',', $chunk) . ')', '', '', $total_rows, $user_id) as $host) {
+			$hosts[(int) $host['id']] = true;
+		}
+	}
+
+	foreach (array_chunk(array_keys($sites), 1000) as $chunk) {
+		$total_rows = -1;
+
+		foreach (get_allowed_devices('h.site_id IN(' . implode(',', $chunk) . ')', '', '', $total_rows, $user_id) as $host) {
+			$sites[(int) $host['site_id']] = true;
+		}
+	}
+
+	$filled = array();
+
+	foreach ($items as $item) {
+		if ($item['local_graph_id'] > 0) {
+			$allowed = $graphs[(int) $item['local_graph_id']];
+		} elseif ($item['host_id'] > 0) {
+			$allowed = $hosts[(int) $item['host_id']];
+		} else {
+			$allowed = $item['site_id'] > 0 && $sites[(int) $item['site_id']];
+		}
+
+		// every branch above it is filled too; a marked branch ends the walk, also in a parent cycle
+		$branch = (int) $item['parent'];
+
+		while ($allowed && $branch != 0 && !isset($filled[$branch])) {
+			$filled[$branch] = true;
+			$branch          = $parents[$branch] ?? 0;
+		}
+	}
+
+	return $filled;
+}
+
+/**
  * Returns the list of Tree branches that the user is allowed To access. This function is
  * generally intended for both listbox and table displays as well as to build out the tree for a
  * user. Used as part of Cacti's lib functionality.
@@ -3248,6 +3339,29 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
 	}
 
 	if ($auth_method != 0) {
+		// as in the tree view, offer a restricted user only the branches that hold something to view, and the sites in them
+		$sql_filled = '';
+
+		if (!$simple_perms || !get_simple_graph_perms($user_id)) {
+			$tree_ids = array_column($trees, 'id');
+
+			if ($sql_where != '') {
+				// the condition can limit the trees, and only those need to be read
+				$rows = db_fetch_assoc("SELECT DISTINCT gt.id
+					FROM graph_tree AS gt
+					INNER JOIN graph_tree_items AS gti
+					ON gti.graph_tree_id = gt.id
+					LEFT JOIN host AS h
+					ON h.id = gti.host_id
+					WHERE $sql_where");
+
+				$tree_ids = array_values(array_intersect($tree_ids, is_array($rows) ? array_column($rows, 'id') : array()));
+			}
+
+			$filled     = implode(',', array_merge(array(0), array_keys(get_filled_tree_branches($tree_ids, $user_id))));
+			$sql_filled = "AND IF(gti.site_id > 0, gti.parent, gti.id) IN ($filled)";
+		}
+
 		$i          = 0;
 		$sql_join   = '';
 		$sql_where1 = '';
@@ -3277,6 +3391,7 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
 			ON gti.graph_tree_id = gt.id
 			AND gti.host_id = 0
 			AND gti.local_graph_id=0
+			$sql_filled
 			$sql_join
 			$sql_where
 			) UNION (
