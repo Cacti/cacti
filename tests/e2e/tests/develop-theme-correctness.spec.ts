@@ -262,25 +262,28 @@ test('sunrise card dashboards draw light text, Sunrise title bars and readable p
 		+ '<div class="ccCardBody"><span id="cardText">76</span> <span class="ccStatLabel">Active Senders</span> ' + pills + '</div></section>'
 		+ '</div>'
 		+ '<div class="ccDialogBody"><span id="dialogText">Maximized body</span> ' + pills + '</div>'
+		// Stream's stylesheet points --cc-text at currentColor on its grid; the grid must still read light
+		+ '<style>#stream_dashboard.ccGrid { --cc-card: transparent; --cc-text: currentColor; }</style>'
+		+ '<div id="stream_dashboard" class="ccGrid"><section class="ccCard"><div class="ccCardBody"><span id="streamText">Stream</span></div></section></div>'
 		+ '</body></html>');
 	await installThemeCss(page, 'include/css/cards.css');
 	await installThemeCss(page, 'include/css/card-widgets.css');
 	await installThemeCss(page, 'include/themes/sunrise/main.css');
 	await measureSunriseOnBaseColor(page, 'sunrise');
 	const light = 'rgb(232, 232, 232)';
-	for (const selector of ['.ccToolbar', '.ccGrid', '.ccDialogBody', '.ccToolbarLabel', '#cardText', '#dialogText']) {
+	for (const selector of ['.ccToolbar', '.ccGrid >> nth=0', '.ccDialogBody', '.ccToolbarLabel', '#cardText', '#dialogText', '#stream_dashboard', '#streamText']) {
 		expect(await page.locator(selector).evaluate(element => getComputedStyle(element).color), selector).toBe(light);
 	}
-	expect(await page.locator('.ccTitle').evaluate(element => getComputedStyle(element).color)).toBe('rgb(255, 170, 0)');
-	expect(await page.locator('.ccCard').evaluate(element => getComputedStyle(element).borderTopColor)).toBe('rgba(255, 255, 255, 0.2)');
+	expect(await page.locator('.ccTitle').first().evaluate(element => getComputedStyle(element).color)).toBe('rgb(255, 170, 0)');
+	expect(await page.locator('.ccCard').first().evaluate(element => getComputedStyle(element).borderTopColor)).toBe('rgba(255, 255, 255, 0.2)');
 	for (const scope of ['.ccCardBody', '.ccDialogBody']) {
-		const tokens = await page.locator(scope).evaluate(element => {
+		const tokens = await page.locator(scope).first().evaluate(element => {
 			const computed = getComputedStyle(element);
 			return ['--cc-sev-up', '--cc-sev-warn', '--cc-sev-down', '--cc-series-1', '--cc-series-6', '--cc-series-16'].map(name => computed.getPropertyValue(name).trim());
 		});
-		expect(tokens, `${scope} severity and series tokens`).toEqual(['#5cc46a', '#ffab52', '#ff6b6b', '#6fe05f', '#ffaa00', '#ee652b']);
+		expect(tokens, `${scope} severity and series tokens`).toEqual(['#5cc46a', '#ffab52', '#ff6b6b', '#19e619', '#abe3c7', '#ee652b']);
 	}
-	for (const selector of ['#cardText', '.ccStatLabel', '#dialogText', '.ccToolbarLabel']) {
+	for (const selector of ['#cardText', '.ccStatLabel', '#dialogText', '.ccToolbarLabel', '#streamText']) {
 		expect(await page.locator(selector).evaluate(textContrast), selector).toBeGreaterThanOrEqual(4.5);
 	}
 	for (const pill of await page.locator('.ccPill').all()) {
