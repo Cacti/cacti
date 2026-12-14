@@ -5358,6 +5358,9 @@ function draw_navigation_text($type = 'url') {
 			}
 		}
 
+		/* a tree that is not published is not named, as the navigation does not list it */
+		$published = $tree_id > 0 && db_fetch_cell_prepared("SELECT COUNT(*) FROM graph_tree WHERE id = ? AND enabled = 'on'", array($tree_id));
+
 		if ($leaf_id > 0) {
 			$leaf = db_fetch_row_prepared('SELECT host_id, title, graph_tree_id
 				FROM graph_tree_items
@@ -5365,7 +5368,7 @@ function draw_navigation_text($type = 'url') {
 				array($leaf_id));
 
 			/* an item or tree the user may not see is not named */
-			if (cacti_sizeof($leaf) && is_tree_item_allowed($leaf_id)) {
+			if ($published && cacti_sizeof($leaf) && is_tree_item_allowed($leaf_id)) {
 				if ($leaf['host_id'] > 0) {
 					$leaf_name = db_fetch_cell_prepared('SELECT description
 						FROM host
@@ -5410,7 +5413,7 @@ function draw_navigation_text($type = 'url') {
 			$leaf_name = '';
 			$leaf_sub  = '';
 
-			if ($tree_id > 0 && is_tree_allowed($tree_id)) {
+			if ($published && is_tree_allowed($tree_id)) {
 				$tree_name = db_fetch_cell_prepared('SELECT name
 					FROM graph_tree
 					WHERE id = ?',
