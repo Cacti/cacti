@@ -69,13 +69,13 @@ case 'save':
 		} elseif ($field_array['method'] == 'checkbox_group') {
 			foreach ($field_array['items'] as $sub_field_name => $sub_field_array) {
 				if (isset_request_var($sub_field_name)) {
-					$inserts[] = '(' . db_qstr($field_name) . ', "on")';
+					$inserts[] = '(' . db_qstr($sub_field_name) . ', "on")';
 					db_execute_prepared("REPLACE INTO settings
 					(name, value)
 					VALUES (?, 'on')",
 					array($sub_field_name));
 				} else {
-					$inserts[] = '(' . db_qstr($field_name) . ', "on")';
+					$inserts[] = '(' . db_qstr($sub_field_name) . ', "")';
 					db_execute_prepared("REPLACE INTO settings
 					(name, value)
 					VALUES (?, '')",
@@ -175,7 +175,7 @@ case 'save':
 		} elseif ((isset($field_array['items'])) && (is_array($field_array['items']))) {
 			foreach ($field_array['items'] as $sub_field_name => $sub_field_array) {
 				if (isset_request_var($sub_field_name)) {
-					$inserts[] = '(' . db_qstr($field_name) . ', ' . db_qstr(get_nfilter_request_var($sub_field_name)) . ')';
+					$inserts[] = '(' . db_qstr($sub_field_name) . ', ' . db_qstr(get_nfilter_request_var($sub_field_name)) . ')';
 					db_execute_prepared('REPLACE INTO settings
 					(name, value)
 					VALUES (?, ?)',
@@ -518,6 +518,20 @@ default:
 		$form_array['snmp_priv_protocol']['array'] = snmp_priv_protocol_options(read_config_option('snmp_priv_protocol'));
 	}
 
+	/* a version stored outside the list, such as 1.8, is shown as the entry it matches, so a save keeps it */
+	if (isset($form_array['rrdtool_version']['value']) && $form_array['rrdtool_version']['value'] != '' && !isset($form_array['rrdtool_version']['array'][$form_array['rrdtool_version']['value']])) {
+		$supported = get_supported_rrdtool_version($form_array['rrdtool_version']['value'], $form_array['rrdtool_version']['array']);
+
+		if ($supported !== false) {
+			$form_array['rrdtool_version']['value'] = $supported;
+		}
+	}
+
+	/* a Stream Device is set on the device itself, so it is not offered as the default for new devices */
+	if (isset($form_array['availability_method']['array']) && ($form_array['availability_method']['value'] ?? '') != AVAIL_STREAM) {
+		unset($form_array['availability_method']['array'][AVAIL_STREAM]);
+	}
+
 	draw_edit_form(
 		array(
 			'config' => array('no_form_tag' => true),
@@ -586,6 +600,11 @@ default:
 
 			$('#i18n_default_language, #i18n_auto_detection, #i18n_language_support').on('change', function() {
 				langDetectionChanger();
+			});
+
+			initLogDestination();
+			$('#log_destination').on('change', function() {
+				initLogDestination();
 			});
 		} else if (currentTab == 'data') {
 			$('#storage_location').on('change', function() {
@@ -685,7 +704,7 @@ default:
 			});
 
 			initAvail();
-			$('#availability_method').on('change', function() {
+			$('#availability_method, #ping_method').on('change', function() {
 				initAvail();
 			});
 		} else if (currentTab == 'authentication') {
@@ -1309,21 +1328,17 @@ default:
 	function initAvail() {
 		switch($('#availability_method').val()) {
 		case '0':
+		case '7':
 			$('#row_ping_method').hide();
 			$('#row_ping_port').hide();
 			$('#row_ping_timeout').hide();
 			$('#row_ping_retries').hide();
 			break;
 		case '1':
+		case '3':
 		case '4':
 			$('#row_ping_method').show();
-			$('#row_ping_port').show();
-			$('#row_ping_timeout').show();
-			$('#row_ping_retries').show();
-			break;
-		case '3':
-			$('#row_ping_method').show();
-			$('#row_ping_port').show();
+			$('#row_ping_port').toggle($('#ping_method').val() != '1');
 			$('#row_ping_timeout').show();
 			$('#row_ping_retries').show();
 			break;
@@ -1336,6 +1351,11 @@ default:
 			$('#row_ping_retries').show();
 			break;
 		}
+	}
+
+	/* the Syslog/Eventlog items apply only when the log goes to the Syslog/Eventlog */
+	function initLogDestination() {
+		$('#row_poller_log').toggle($('#log_destination').val() != '1');
 	}
 
 	</script>

@@ -160,7 +160,7 @@ test('the profile form save and the single-setting update both use the value che
 	$profile   = file_get_contents($root . '/auth_profile.php');
 
 	expect($functions)->toContain('if (!cacti_user_setting_value_allowed($field_array, $field_value)) {')
-		->and($profile)->toContain('return cacti_user_setting_value_allowed($settings[$name], $value);')
+		->and($profile)->toContain('return $field !== null && cacti_user_setting_value_allowed($field, $value);')
 		->and($profile)->toContain('if (!api_auth_user_setting_allowed($name, $value)) {');
 });
 
