@@ -1784,7 +1784,7 @@ function boost_graph_cache_check($local_graph_id, $rra_id, $rrdtool_pipe, &$grap
 
 					if (file_exists($cache_file)) {
 						$mod_time = filemtime($cache_file);
-						$poller_interval = read_config_option('poller_interval');
+						$poller_interval = read_poller_interval();
 
 						if (!isset($poller_interval)) {
 							$poller_interval = '300';
@@ -2372,8 +2372,10 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 		/* create an array keyed off of each .rrd file */
 		$time           = -1;
 		$outbuf         = '';
+		$time_output    = '';
 		$last_update    = -1;
 		$multi_vals_set = false;
+		$multi_fields   = array();
 
 		$last_item = array(
 			'local_data_id' => -1,
@@ -2443,7 +2445,7 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 			}
 
 			if ($time != $item['timestamp']) {
-				if ($outlen > $upd_string_len) {
+				if ($outlen > $upd_string_len && $vals_in_buffer > 0) {
 					boost_timer('rrdupdate', BOOST_TIMER_START);
 					$return_value = boost_rrdtool_function_update($local_data_id, $rrd_path, $rrd_tmpl, $outbuf, $rrdtool_pipe);
 					boost_timer('rrdupdate', BOOST_TIMER_END);
@@ -2459,129 +2461,108 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 					}
 				}
 
-				if (strpos($value, 'DNP') === false) {
-					$output  = ' ' . $item['timestamp'];
-					$outbuf .= $output;
-					$outlen += strlen($output);
-				}
-
-				$time = $item['timestamp'];
+				/* a timestamp without a value makes RRDtool reject the whole update */
+				$time_output = ' ' . $item['timestamp'];
+				$time        = $item['timestamp'];
 			}
 
 			/* single one value output */
 			if (strpos($value, 'DNP') !== false) {
 				/* continue, bad time */
 			} elseif ((is_numeric($value)) || ($value == 'U' && $item['rrd_name'] != '')) {
-				$output  = ':' . $value;
-				$outbuf .= $output;
-				$outlen += strlen($output);
+				$output      = $time_output . ':' . $value;
+				$outbuf     .= $output;
+				$outlen     += strlen($output);
+				$time_output = '';
 				$vals_in_buffer++;
 			} elseif ((function_exists('is_hexadecimal')) && (is_hexadecimal($value))) {
-				$output  = ':' . hexdec($value);
-				$outbuf .= $output;
-				$outlen += strlen($output);
+				$output      = $time_output . ':' . hexdec($value);
+				$outbuf     .= $output;
+				$outlen     += strlen($output);
+				$time_output = '';
 				$vals_in_buffer++;
-			} elseif (strpos($value, ':') !== false) {
-				$values = preg_split('/\s+/', $value);
-
-				if (!$multi_vals_set) {
-					if ($item['data_template_id'] > 0) {
-						$rrd_field_names          = boost_get_input_field_names($item['local_data_id'], true);
-						$unused_data_source_names = boost_get_unused_data_source_names($item['local_data_id']);
-					} else {
-						$rrd_field_names = boost_get_input_field_names($item['local_data_id'], false);
-						$unused_data_source_names = array();
-					}
-
-					$rrd_tmpl = '';
-				}
-
-				$first_tmpl = true;
-				$multi_ok   = false;
-
-				if (cacti_sizeof($values)) {
-					foreach($values as $value) {
-						$matches = explode(':', $value);
-
-						if (isset($rrd_field_names[$matches[0]])) {
-							$field = $rrd_field_names[$matches[0]];
-
-							if (cacti_sizeof($unused_data_source_names) && isset($unused_data_source_names[$field])) {
-								continue;
-							}
-
-							$multi_ok = true;
-
-							if (!$multi_vals_set) {
-								if (!$first_tmpl) {
-									$rrd_tmpl .= ':';
-								}
-
-								$rrd_tmpl .= $rrd_field_names[$matches[0]];
-								$first_tmpl = false;
-							}
-
-							if (is_numeric($matches[1]) || ($matches[1] == 'U')) {
-								$output  = ':' . $matches[1];
-								$outbuf .= $output;
-								$outlen += strlen($output);
-							} elseif ((function_exists('is_hexadecimal')) && (is_hexadecimal($matches[1]))) {
-								$output  = ':' . hexdec($matches[1]);
-								$outbuf .= $output;
-								$outlen += strlen($output);
-							} else {
-								$output  = ':U';
-								$outbuf .= $output;
-								$outlen += strlen($output);
-							}
-
-							$vals_in_buffer++;
-						}
-					}
-				}
-
-				/* we only want to process the template and gather the fields once */
-				$multi_vals_set = true;
-
-				if ($multi_ok) {
-					$vals_in_buffer++;
-				}
 			} else {
 				if (!$multi_vals_set) {
 					if ($item['data_template_id'] > 0) {
-						$rrd_field_names          = boost_get_input_field_names($item['local_data_id'], true);
-						$unused_data_source_names = boost_get_unused_data_source_names($item['local_data_id']);
+						$rrd_field_names = boost_get_input_field_names($item['local_data_id'], true);
+						$multi_unused    = boost_get_unused_data_source_names($item['local_data_id']);
 					} else {
 						$rrd_field_names = boost_get_input_field_names($item['local_data_id'], false);
-						$unused_data_source_names = array();
-					}
-
-					$rrd_tmpl = '';
-				}
-
-				$expected = '';
-
-				if (cacti_sizeof($rrd_field_names)) {
-					foreach($rrd_field_names as $field) {
-						if (cacti_sizeof($unused_data_source_names) && isset($unused_data_source_names[$field])) {
-							continue;
-						}
-
-						$expected .= ($expected != '' ? ' ':'') . "$field:value";
-
-						if ($reset_template) {
-							$rrd_tmpl .= ($rrd_tmpl != '' ? ':':'') . $field;
-						}
-
-						$tv_tmpl[$field] = 'U';
-						$buflen += 2;
+						$multi_unused    = array();
 					}
 				}
 
-				cacti_log(sprintf('WARNING: Invalid output! MULTI DS[%d] Encountered [%s] Expected [%s]', $item['local_data_id'], $value, $expected), false, 'POLLER');
+				$multi_vals = array();
 
-				$vals_in_buffer++;
-				$multi_vals_set = true;
+				if (strpos($value, ':') !== false) {
+					foreach (preg_split('/\s+/', $value) as $pair) {
+						$matches = explode(':', $pair);
+
+						if (cacti_sizeof($matches) == 2 && isset($rrd_field_names[$matches[0]])) {
+							$field = $rrd_field_names[$matches[0]];
+
+							if (cacti_sizeof($multi_unused) && isset($multi_unused[$field])) {
+								continue;
+							}
+
+							if (is_numeric($matches[1])) {
+								$multi_vals[$field] = $matches[1];
+							} elseif ((function_exists('is_hexadecimal')) && (is_hexadecimal($matches[1]))) {
+								$multi_vals[$field] = hexdec($matches[1]);
+							} else {
+								$multi_vals[$field] = 'U';
+							}
+						}
+					}
+				}
+
+				/* one named value that is not usable */
+				if (!cacti_sizeof($multi_vals) && $item['rrd_name'] != '') {
+					cacti_log(sprintf('WARNING: Invalid output! DS[%d] Encountered [%s] Expected [%s:value]', $item['local_data_id'], $value, $item['rrd_name']), false, 'POLLER');
+
+					$output      = $time_output . ':U';
+					$outbuf     .= $output;
+					$outlen     += strlen($output);
+					$time_output = '';
+					$vals_in_buffer++;
+
+					continue;
+				}
+
+				if (!cacti_sizeof($multi_vals)) {
+					$expected = '';
+
+					if (cacti_sizeof($rrd_field_names)) {
+						foreach($rrd_field_names as $field) {
+							if (cacti_sizeof($multi_unused) && isset($multi_unused[$field])) {
+								continue;
+							}
+
+							$expected .= ($expected != '' ? ' ':'') . "$field:value";
+
+							$multi_vals[$field] = 'U';
+						}
+					}
+
+					cacti_log(sprintf('WARNING: Invalid output! MULTI DS[%d] Encountered [%s] Expected [%s]', $item['local_data_id'], $value, $expected), false, 'POLLER');
+				}
+
+				/* every sample writes all used fields in one order, as a later sample can hold a field that the first one lacks */
+				if (!$multi_vals_set && cacti_sizeof($multi_vals)) {
+					$multi_fields   = array_values(array_diff($rrd_field_names, array_keys($multi_unused)));
+					$rrd_tmpl       = implode(':', $multi_fields);
+					$multi_vals_set = true;
+				}
+
+				if (cacti_sizeof($multi_vals)) {
+					foreach ($multi_fields as $field) {
+						$output      = $time_output . ':' . (isset($multi_vals[$field]) ? $multi_vals[$field] : 'U');
+						$outbuf     .= $output;
+						$outlen     += strlen($output);
+						$time_output = '';
+						$vals_in_buffer++;
+					}
+				}
 			}
 		}
 
@@ -3351,6 +3332,8 @@ function boost_rrdtool_function_update($local_data_id, $rrd_path, $rrd_update_te
 
 		return 'ERROR: Invalid RRD path';
 	}
+
+	rrdtool_warn_outside_rra($rrd_path, 'BOOST');
 
 	// create the rrd if one does not already exist
 	if (read_config_option('storage_location')) {

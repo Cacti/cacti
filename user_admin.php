@@ -39,6 +39,7 @@ if (isset_request_var('update_policy')) {
 	 * the global.php GET/CSRF denylist cannot cover it. csrf_check() only validates
 	 * the token on POST, so require POST before rewriting the user's permission policy. */
 	if (strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+		csrf_redirect_refused_get();
 		header('Allow: POST');
 		http_response_code(405);
 		exit;
@@ -667,6 +668,12 @@ function form_save() {
 		if ($save['realm'] == 0 && $save['enabled'] == 'on' && $password == '') {
 			raise_message('password_required', __('An enabled local user must have a password.'), MESSAGE_LEVEL_ERROR);
 			$_SESSION['sess_error_fields']['password'] = 'password';
+		}
+
+		/* re-enabling a disabled account starts a new inactivity period, or the
+		   inactive account policy disables it again on the next maintenance run */
+		if (!empty($save['id']) && $save['enabled'] == 'on' && ($original_user['enabled'] ?? '') != 'on') {
+			$save['lastlogin'] = time();
 		}
 
 		$save['email_address']        = form_input_validate(get_nfilter_request_var('email_address', ''), 'email_address', '', true, 3);

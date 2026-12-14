@@ -65,7 +65,7 @@ function db_execute_prepared($sql, $params = array()) {
 function db_fetch_assoc($sql) {
 	if (strpos($sql, 'FROM data_template_rrd') !== false) {
 		return array(
-			array('data_source_name' => 'traffic_in', 'data_source_type_id' => 1),
+			array('local_data_id' => 101, 'data_source_name' => 'traffic_in', 'data_source_type_id' => 1, 'rrd_step' => 300, 'rrd_maximum' => 'U', 'last_value' => null),
 		);
 	}
 	return array();
@@ -192,6 +192,10 @@ function read_config_option($name, $force = false) {
 		return 40;
 	}
 	return '';
+}
+
+function read_poller_interval($force = false) {
+	return 300;
 }
 
 function set_config_option($name, $value) {

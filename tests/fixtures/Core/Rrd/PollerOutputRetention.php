@@ -48,6 +48,9 @@ function db_execute($sql, $log = true, $db_conn = false) {
 }
 function cacti_log($message, $echo = false, $subsystem = 'SYSTEM', $verbosity = 2) {
 }
+function rrdtool_warn_outside_rra($path, $logopt = 'POLLER') {
+	return false;
+}
 function dsstats_poller_output(&$data) {
 }
 function dsdebug_poller_output(&$data) {

@@ -490,6 +490,7 @@ dynamic_include	./poller_maintenance.php:28	require_once($config['library_path']
 dynamic_include	./poller_maintenance.php:29	require_once($config['library_path'] . '/api_graph.php');
 dynamic_include	./poller_maintenance.php:30	include_once($config['library_path'] . '/poller.php');
 dynamic_include	./poller_maintenance.php:31	require_once($config['library_path'] . '/rrd.php');
+dynamic_include	./poller_maintenance.php:32	require_once($config['library_path'] . '/rrdcleaner.php');
 dynamic_include	./poller_maintenance.php:32	require_once($config['library_path'] . '/utility.php');
 dynamic_include	./poller_realtime.php:207		include_once($config['library_path'] . '/rrd.php');
 dynamic_include	./poller_realtime.php:27	require_once($config['base_path'] . '/lib/poller.php');
@@ -528,6 +529,7 @@ dynamic_include	./reports_user.php:28	include_once($config['library_path'] . '/t
 dynamic_include	./rrdcheck.php:26	include_once ($config['library_path'] . '/functions.php');
 dynamic_include	./rrdcleaner.php:26	include_once ($config['library_path'] . '/functions.php');
 dynamic_include	./rrdcleaner.php:27	include_once ($config['library_path'] . '/rrd.php');
+dynamic_include	./rrdcleaner.php:28	include_once ($config['library_path'] . '/rrdcleaner.php');
 dynamic_include	./script_server.php:351					include_once($include_file);
 dynamic_include	./scripts/ss_mikrotik_snmpget.php:45		include_once($config['base_path'] . '/lib/snmp.php');
 dynamic_include	./scripts/ss_netsnmp_lmsensors.php:24		include($config['base_path'] . '/lib/snmp.php');
@@ -585,6 +587,8 @@ fs_write	./lib/poller.php:1792									if (file_put_contents($tmpfile, $contents
 fs_write	./lib/poller.php:1804												file_put_contents($mypath, $contents);
 fs_write	./lib/poller.php:1833								file_put_contents($mypath, $contents);
 fs_write	./lib/rrd.php:3525					if ($fp = fopen($graph_data_array['export_realtime'], 'w')) {
+fs_write	./lib/rrdcleaner.php:545		while (is_link($final) || (($made = @fopen($final, 'x')) === false && file_exists($final))) {
+fs_write	./lib/rrdcleaner.php:629		$handle = fopen($copy, 'r+');
 fs_write	./lib/spikekill.php:893			return @file_put_contents($xmlfile, $output);
 fs_write	./package_import.php:108		if (file_put_contents($xmlfile, $_SESSION['sess_import_package']) === false) {
 fs_write	./package_import.php:417					file_put_contents($xmlfile, $data);
