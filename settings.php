@@ -527,6 +527,11 @@ default:
 		}
 	}
 
+	/* a Stream Device is set on the device itself, so it is not offered as the default for new devices */
+	if (isset($form_array['availability_method']['array']) && ($form_array['availability_method']['value'] ?? '') != AVAIL_STREAM) {
+		unset($form_array['availability_method']['array'][AVAIL_STREAM]);
+	}
+
 	draw_edit_form(
 		array(
 			'config' => array('no_form_tag' => true),
@@ -595,6 +600,11 @@ default:
 
 			$('#i18n_default_language, #i18n_auto_detection, #i18n_language_support').on('change', function() {
 				langDetectionChanger();
+			});
+
+			initLogDestination();
+			$('#log_destination').on('change', function() {
+				initLogDestination();
 			});
 		} else if (currentTab == 'data') {
 			$('#storage_location').on('change', function() {
@@ -694,7 +704,7 @@ default:
 			});
 
 			initAvail();
-			$('#availability_method').on('change', function() {
+			$('#availability_method, #ping_method').on('change', function() {
 				initAvail();
 			});
 		} else if (currentTab == 'authentication') {
@@ -1318,21 +1328,17 @@ default:
 	function initAvail() {
 		switch($('#availability_method').val()) {
 		case '0':
+		case '7':
 			$('#row_ping_method').hide();
 			$('#row_ping_port').hide();
 			$('#row_ping_timeout').hide();
 			$('#row_ping_retries').hide();
 			break;
 		case '1':
+		case '3':
 		case '4':
 			$('#row_ping_method').show();
-			$('#row_ping_port').show();
-			$('#row_ping_timeout').show();
-			$('#row_ping_retries').show();
-			break;
-		case '3':
-			$('#row_ping_method').show();
-			$('#row_ping_port').show();
+			$('#row_ping_port').toggle($('#ping_method').val() != '1');
 			$('#row_ping_timeout').show();
 			$('#row_ping_retries').show();
 			break;
@@ -1345,6 +1351,11 @@ default:
 			$('#row_ping_retries').show();
 			break;
 		}
+	}
+
+	/* the Syslog/Eventlog items apply only when the log goes to the Syslog/Eventlog */
+	function initLogDestination() {
+		$('#row_poller_log').toggle($('#log_destination').val() != '1');
 	}
 
 	</script>

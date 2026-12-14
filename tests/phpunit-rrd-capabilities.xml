@@ -96,6 +96,7 @@
             <file>Unit/Ui/Utility/UserProfileSettingsTest.php</file>
             <file>Unit/Ui/Graph/GraphViewPreferencesTest.php</file>
             <file>Unit/Core/Rrd/RrdtoolVersionSettingTest.php</file>
+            <file>Unit/Ui/Utility/SettingsAvailabilityDefaultTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>
