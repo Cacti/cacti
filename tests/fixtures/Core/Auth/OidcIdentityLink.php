@@ -418,7 +418,7 @@ $checks['a linked account is never removed']           = OpenIdLoginProvider::re
 $checks['an unlinked new account is removed entirely'] = OpenIdLoginProvider::removeUnlinkedAccount(41) === true && $accounts() === [40]
 	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_realm WHERE user_id = 41')->fetchColumn() === 0
 	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_realm WHERE user_id = 40')->fetchColumn() === 1;
-$checks['a missing account removes nothing'] = OpenIdLoginProvider::removeUnlinkedAccount(999) === false && !$database->inTransaction();
+$checks['a missing account removes nothing'] = OpenIdLoginProvider::removeUnlinkedAccount(999) === false && OpenIdLoginProvider::removeUnlinkedAccount(0) === false && !$database->inTransaction();
 
 // A commit that fails leaves the account and its rows in place.
 $database->exec("INSERT INTO user_auth (id, username, realm) VALUES (42, 'uncommitted', 1001)");
