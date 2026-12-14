@@ -54,6 +54,18 @@ test('a database this Cacti knows is upgraded', function () {
 		->and($result['output'])->toBe('the upgrade can proceed');
 });
 
+test('a forced starting version is checked only after the database version', function ($db, $status, $message) {
+	[$exit, $result] = upgrade_database_cli(array('mode' => 'check', 'db' => $db, 'force' => '1.2.31'));
+
+	expect($exit)->toBe($status)
+		->and($result['output'])->toStartWith($message);
+})->with(array(
+	'newer database'       => array('9.9.9', 1, 'The database is at v9.9.9, which is newer than this Cacti v1.2.32.'),
+	'not installed'        => array('new_install', 1, 'This database has not been installed yet.'),
+	'rerun on the release' => array('1.2.32', 0, 'the upgrade can proceed'),
+	'older database'       => array('1.2.31', 0, 'the upgrade can proceed'),
+));
+
 test('a failed upgrade step is reported and the version stops at the last good step', function () {
 	/* 0 is DB_STATUS_ERROR */
 	[$exit, $result] = upgrade_database_cli(array('mode' => 'loop', 'old' => '7.0.0', 'db' => '7.0.0', 'statuses' => array('7.0.3' => 0)));

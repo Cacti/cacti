@@ -19,6 +19,7 @@
  * versions it recorded as JSON.
  *
  *   php UpgradeDatabaseCliProbe.php '{"mode":"check","old":"9.9.9"}'
+ *   php UpgradeDatabaseCliProbe.php '{"mode":"check","db":"9.9.9","force":"1.2.31"}'
  *   php UpgradeDatabaseCliProbe.php '{"mode":"loop","old":"7.0.0","db":"7.0.0","statuses":{"7.0.3":1}}'
  */
 
@@ -46,7 +47,8 @@ function cacti_version_compare($version1, $version2, $operator = '>') {
 }
 
 function get_cacti_version() {
-	return $GLOBALS['scenario']['db'] ?? '';
+	/* the check reads the database at "old" unless a --forcever "force" is given with its own "db" */
+	return $GLOBALS['scenario']['db'] ?? ($GLOBALS['scenario']['mode'] == 'check' ? $GLOBALS['scenario']['old'] : '');
 }
 
 function db_install_errors($version) {
@@ -87,8 +89,8 @@ register_shutdown_function(static function () use ($base) : void {
 });
 
 if ($scenario['mode'] == 'check') {
-	\cacti_fixture_source_block($script, __NAMESPACE__, '/^(\$problem = upgrade_database_version_problem.*?\n\}\n)/ms', array(
-		'old_cacti_version'   => $scenario['old'],
+	\cacti_fixture_source_block($script, __NAMESPACE__, '/^(\$old_cacti_version = get_cacti_version\(\);\n.*?^if \(\$problem !== false\) \{\n.*?\n\}\n)/ms', array(
+		'forcever'            => $scenario['force'] ?? '',
 		'cacti_version_codes' => array('1.2.31' => '', '1.2.32' => ''),
 	));
 

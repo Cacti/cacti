@@ -92,15 +92,16 @@ if (!$local && $config['poller_id'] > 1) {
 	print 'NOTE: Repairing Tables for Local Database' . PHP_EOL;
 }
 
-/* we need to rerun the upgrade, force the current version */
-if ($forcever == '') {
-	$old_cacti_version = get_cacti_version();
-} else {
-	$old_cacti_version = $forcever;
-}
+/* the database must be one this Cacti can upgrade, or already at this release
+   for a rerun, whatever version a --forcever rerun starts from */
+$old_cacti_version = get_cacti_version();
+$problem           = upgrade_database_version_problem($old_cacti_version, $cacti_version_codes);
 
-/* try to find current (old) version in the array */
-$problem = upgrade_database_version_problem($old_cacti_version, $cacti_version_codes);
+/* we need to rerun the upgrade, force the current version */
+if ($forcever != '' && ($problem === false || $old_cacti_version == CACTI_VERSION)) {
+	$old_cacti_version = $forcever;
+	$problem           = upgrade_database_version_problem($old_cacti_version, $cacti_version_codes);
+}
 
 /* do a version check */
 if ($problem !== false) {
