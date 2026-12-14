@@ -241,7 +241,7 @@ if ($master) {
 
 			if (api_automation_is_time_to_start($network['id']) || $force) {
 				automation_debug("Launching Network Master for '" . $network['name'] . "'\n");
-				$argv = array('-q', read_config_option('path_webroot') . '/poller_automation.php', '--poller=' . (int)$poller_id, '--network=' . (int)$network['id']);
+				$argv = array('-q', $config['base_path'] . '/poller_automation.php', '--poller=' . (int)$poller_id, '--network=' . (int)$network['id']);
 				if ($force) {
 					$argv[] = '--force';
 				}
@@ -296,7 +296,12 @@ if (!$master && $thread == 0) {
 
 	registerTask($network_id, getmypid(), $poller_id, 'tmaster');
 
-	cacti_log(automation_get_pid() . " Network Discover is now running for Subnet Range '$network_id'", true, 'AUTOM8');
+	$subnet_range = db_fetch_cell_prepared('SELECT subnet_range
+		FROM automation_networks
+		WHERE id = ?',
+		array($network_id));
+
+	cacti_log(automation_get_pid() . " Network Discover is now running for Subnet Range '$subnet_range'", true, 'AUTOM8');
 
 	$preexisting_devices = getNetworkDevices($network_id);
 
@@ -330,7 +335,7 @@ if (!$master && $thread == 0) {
 	$curthread = 1;
 	while($curthread <= $threads) {
 		automation_debug("Launching Thread $curthread\n");
-		$argv = array('-q', read_config_option('path_webroot') . '/poller_automation.php', '--poller=' . (int)$poller_id, '--thread=' . (int)$curthread, '--network=' . (int)$network_id);
+		$argv = array('-q', $config['base_path'] . '/poller_automation.php', '--poller=' . (int)$poller_id, '--thread=' . (int)$curthread, '--network=' . (int)$network_id);
 		if ($force) {
 			$argv[] = '--force';
 		}
@@ -805,6 +810,12 @@ function discoverDevices($network_id, $thread) {
 									}
 
 									automation_update_device($host_id);
+
+									/* every graph of a device added just now was created by this run */
+									$count_graph += (int) db_fetch_cell_prepared('SELECT COUNT(*)
+										FROM graph_local
+										WHERE host_id = ?',
+										array($host_id));
 								}
 
 								$stats['added']++;

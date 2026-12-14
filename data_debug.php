@@ -364,6 +364,7 @@ function validate_request_vars() {
 			),
 		'rfilter' => array(
 			'filter' => FILTER_VALIDATE_IS_REGEX,
+			'rlike' => true,
 			'pageset' => true,
 			'default' => '',
 			'options' => array('options' => 'sanitize_search_string')
@@ -1214,7 +1215,7 @@ function data_debug_filter() {
 			strURL  = 'data_debug.php' +
 				'?host_id=' + $('#host_id').val() +
 				'&site_id=' + $('#site_id').val() +
-				'&rfilter=' + base64_encode($('#rfilter').val()) +
+				'&rfilter=' + encodeURIComponent(base64_encode($('#rfilter').val())) +
 				'&rows=' + $('#rows').val() +
 				'&status=' + $('#status').val() +
 				'&refresh=' + $('#refresh').val() +

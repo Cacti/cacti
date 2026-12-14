@@ -468,8 +468,9 @@ tr.selectable:hover .newObject {
 	display: block;
 }
 
+/* matches .deviceStatus.deviceUp; the brighter green fails contrast on light surfaces */
 .deviceUp {
-	color: rgba(40, 180, 40, 1.0) !important;
+	color: #1b7a1b !important;
 }
 
 .deviceDown {

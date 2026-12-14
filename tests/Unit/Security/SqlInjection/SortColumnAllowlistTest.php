@@ -49,7 +49,7 @@ function sort_requests(string $script, array $requests) : array {
 
 function sort_clause(string $column, string $direction) : string {
 	if (in_array($column, ['hostname', 'ip', 'ip_address'], true)) {
-		return 'ORDER BY INET_ATON(' . $column . ') ' . $direction;
+		return 'ORDER BY INET_ATON(' . $column . ') ' . $direction . ', `' . $column . '` ' . $direction;
 	}
 
 	return 'ORDER BY `' . implode('`.`', explode('.', $column)) . '` ' . $direction;

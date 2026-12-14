@@ -87,6 +87,8 @@ cacti_fixture_source_function($root . '/include/csrf.php', 'csrf_require_post', 
 cacti_fixture_source_function($root . '/pollers.php', 'poller_stored_dbpass', '');
 cacti_fixture_source_function($root . '/pollers.php', 'form_save', 'SecretCollectorSave');
 cacti_fixture_source_function($root . '/user_domains.php', 'form_save', 'SecretDomainSave');
+cacti_fixture_source_function($root . '/user_domains.php', 'user_domains_validate_name', 'SecretDomainSave');
+cacti_fixture_source_function($root . '/user_domains.php', 'user_domains_validate_port', 'SecretDomainSave');
 
 $database_hostname = getenv('SECRET_DB_HOST') ?: '127.0.0.1';
 $database_port = getenv('SECRET_DB_PORT') ?: '3306';

@@ -110,7 +110,7 @@ function display_matching_hosts($rule, $rule_type, $url) {
 		strURL  = '<?php print $url;?>' + '&host_status=' + $('#host_status').val();
 		strURL += '&host_template_id=' + $('#host_template_id').val();
 		strURL += '&rowsd=' + $('#rowsd').val();
-		strURL += '&filterd=' + $('#filterd').val();
+		strURL += '&filterd=' + encodeURIComponent($('#filterd').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -408,7 +408,7 @@ function display_matching_graphs($rule, $rule_type, $url) {
 	function applyFilter() {
 		strURL  = '<?php print $url;?>' + '&host_id=' + $('#host_id').val();
 		strURL += '&rows=' + $('#rows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&template_id=' + $('#template_id').val();
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
@@ -699,7 +699,7 @@ function display_new_graphs($rule, $url) {
 	function applyObjectFilter() {
 		strURL  = '<?php print $url;?>';
 		strURL += '&rows=' + $('#orows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -1076,7 +1076,7 @@ function display_matching_trees($rule_id, $rule_type, $item, $url) {
 		strURL  = '<?php print $url;?>' + '&host_status=' + $('#host_status').val();
 		strURL += '&host_template_id=' + $('#host_template_id').val();
 		strURL += '&rows=' + $('#rows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -2969,13 +2969,7 @@ function create_dq_graphs($host_id, $snmp_query_id, $rule) {
 
 				if ($return_array !== false) {
 					if (cacti_sizeof($return_array) && array_key_exists('local_graph_id', $return_array) && array_key_exists('local_data_id', $return_array)) {
-						$data_source_id = db_fetch_cell_prepared('SELECT
-							data_template_rrd.local_data_id
-							FROM graph_templates_item, data_template_rrd
-							WHERE graph_templates_item.local_graph_id = ?
-							AND graph_templates_item.task_item_id = data_template_rrd.id
-							LIMIT 1',
-							array($return_array['local_graph_id']));
+						$data_source_id = '';
 
 						foreach($return_array['local_data_id'] as $item) {
 							push_out_host($host_id, $item);
@@ -3904,6 +3898,12 @@ function automation_valid_snmp_device(&$device) {
 	$device['snmp_status'] = HOST_DOWN;
 	$device['ping_status'] = 0;
 
+	/* the options tried are only kept when one of them answers */
+	$credential_fields = array('snmp_id', 'snmp_version', 'snmp_port', 'snmp_timeout', 'snmp_retries', 'snmp_community',
+		'snmp_username', 'snmp_password', 'snmp_auth_protocol', 'snmp_priv_passphrase', 'snmp_priv_protocol',
+		'snmp_context', 'snmp_engine_id', 'max_oids', 'bulk_walk_size');
+	$original = $device;
+
 	/* force php to return numeric oid's */
 	cacti_oid_numeric_format();
 
@@ -4019,6 +4019,10 @@ function automation_valid_snmp_device(&$device) {
 			$session->close();
 		} else {
 			automation_debug('No response');
+
+			foreach ($credential_fields as $field) {
+				$device[$field] = $original[$field] ?? '';
+			}
 		}
 	}
 

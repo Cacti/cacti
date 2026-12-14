@@ -848,7 +848,7 @@ function vdef_filter() {
 
 			function applyFilter() {
 				strURL  = 'vdef.php?header=false';
-				strURL += '&filter='+$('#filter').val();
+				strURL += '&filter='+encodeURIComponent($('#filter').val());
 				strURL += '&rows='+$('#rows').val();
 				strURL += '&has_graphs='+$('#has_graphs').is(':checked');
 				loadPageNoHeader(strURL);
@@ -1001,7 +1001,7 @@ function vdef($refresh = true) {
 
 	$vdefs = get_vdef_records($total_rows, $rows);
 
-	$nav = html_nav_bar('vdef.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 5, __('VDEFs'), 'page', 'main');
+	$nav = html_nav_bar('vdef.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 5, __('VDEFs'), 'page', 'main');
 
 	form_start('vdef.php', 'chk');
 

@@ -100,6 +100,7 @@ foreach($parms as $parameter) {
 }
 
 if (!$show_sql && !$execute) {
+	print "ERROR: You must specify either --show-sql or --execute\n\n";
 	display_help();
 	exit(1);
 }

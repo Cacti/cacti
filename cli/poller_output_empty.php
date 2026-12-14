@@ -65,9 +65,21 @@ $start = microtime(true);
 $rrdtool_pipe = rrd_init();
 
 $rrds_processed = 0;
+$remaining      = (int) db_fetch_cell('SELECT COUNT(*) FROM poller_output');
 
-while (db_fetch_cell('SELECT count(*) FROM poller_output') > 0) {
-	$rrds_processed = $rrds_processed + process_poller_output($rrdtool_pipe, false);
+/* stop once a pass leaves as many rows as it found, as those cannot be written now */
+while ($remaining > 0) {
+	$rrds_processed += process_poller_output($rrdtool_pipe, false);
+
+	$left = (int) db_fetch_cell('SELECT COUNT(*) FROM poller_output');
+
+	if ($left >= $remaining) {
+		print "WARNING: $left rows remain in the poller output table that could not be processed\n";
+
+		break;
+	}
+
+	$remaining = $left;
 }
 
 print "There were $rrds_processed RRD updates made this pass\n";

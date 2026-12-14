@@ -148,6 +148,12 @@ function form_save() {
 				raise_message(3);
 				$_SESSION['sess_error_fields']['x_files_factor'] = 'x_files_factor';
 			}
+
+			/* a heartbeat shorter than the step leaves every primary data point unknown */
+			if (!isset($_SESSION['sess_error_fields']['step']) && !isset($_SESSION['sess_error_fields']['heartbeat']) && $save['heartbeat'] < $save['step']) {
+				raise_message('heartbeat_below_step', __('The Heartbeat must not be smaller than the Step.'), MESSAGE_LEVEL_ERROR);
+				$_SESSION['sess_error_fields']['heartbeat'] = 'heartbeat';
+			}
 		}
 
 		if (isset_request_var('default')) {
@@ -225,7 +231,7 @@ function form_save() {
 			array(get_request_var('profile_id')));
 
 		$save['id']                      = form_input_validate(get_request_var('id'), 'id', '^[0-9]+$', false, 3);
-		$save['name']                    = form_input_validate(get_nfilter_request_var('name'), 'name', '', true, 3);
+		$save['name']                    = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
 		$save['data_source_profile_id']  = form_input_validate(get_request_var('profile_id'), 'profile_id', '^[0-9]+$', false, 3);
 		$save['timespan']                = form_input_validate(get_nfilter_request_var('timespan'), 'timespan', '^[0-9]+$', false, 3);
 
@@ -238,7 +244,7 @@ function form_save() {
 		}
 
 		if (isset_request_var('rows')) {
-			$save['rows'] = form_input_validate(get_nfilter_request_var('rows'), 'rows', '^[0-9]+$', false, 3);
+			$save['rows'] = form_input_validate(get_nfilter_request_var('rows'), 'rows', '^0*[1-9][0-9]*$', false, 3);
 		}
 
 		if (!is_error_message()) {
@@ -557,12 +563,18 @@ function item_edit() {
 
 	form_start('data_source_profiles.php', 'form_rra');
 
-	$name = db_fetch_cell_prepared('SELECT name
-		FROM data_source_profiles_rra
-		WHERE id = ?',
-		array(get_request_var('id')));
+	if (isempty_request_var('id')) {
+		$header_label = __esc('RRA [new]');
+	} else {
+		$name = db_fetch_cell_prepared('SELECT name
+			FROM data_source_profiles_rra
+			WHERE id = ?',
+			array(get_request_var('id')));
 
-	html_start_box(__esc('RRA [edit: %s %s]', $name, ($readonly ? __('(Some Elements Read Only)'):'')), '100%', true, '3', 'center', '');
+		$header_label = __esc('RRA [edit: %s %s]', $name, ($readonly ? __('(Some Elements Read Only)'):''));
+	}
+
+	html_start_box($header_label, '100%', true, '3', 'center', '');
 
 	draw_edit_form(array(
 		'config' => array('no_form_tag' => true),
@@ -1009,7 +1021,7 @@ function profile() {
 
 			function applyFilter() {
 				strURL  = 'data_source_profiles.php?header=false';
-				strURL += '&filter='+$('#filter').val();
+				strURL += '&filter='+encodeURIComponent($('#filter').val());
 				strURL += '&rows='+$('#rows').val();
 				strURL += '&has_data='+$('#has_data').is(':checked');
 				loadPageNoHeader(strURL);
@@ -1139,7 +1151,7 @@ function profile() {
 		)
 	);
 
-	$nav = html_nav_bar('data_source_profiles.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Profiles'), 'page', 'main');
+	$nav = html_nav_bar('data_source_profiles.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Profiles'), 'page', 'main');
 
 	form_start('data_source_profiles.php', 'chk');
 

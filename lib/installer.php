@@ -4065,9 +4065,18 @@ class Installer implements JsonSerializable {
 					}
 
 					$this->setProgress(Installer::PROGRESS_DEVICE_TREE);
-					log_install_always('', __('Adding Device to Default Tree'));
 					$php_binary = (string) read_config_option('path_php_binary');
-					if (!empty($php_binary) && is_executable($php_binary) && preg_match('/^php[0-9.]*(?:-cgi|-fpm)?(?:\.exe)?$/i', basename($php_binary)) === 1) {
+
+					/* the automation tree rules may have placed the device already */
+					$in_tree = db_fetch_cell_prepared('SELECT COUNT(*)
+						FROM graph_tree_items
+						WHERE graph_tree_id = 1
+						AND host_id = ?',
+						array($host_id));
+
+					if (!$in_tree && !empty($php_binary) && is_executable($php_binary) && preg_match('/^php[0-9.]*(?:-cgi|-fpm)?(?:\.exe)?$/i', basename($php_binary)) === 1) {
+						log_install_always('', __('Adding Device to Default Tree'));
+
 						$tree_out = array();
 						cacti_exec($php_binary, array(
 							'-q',
@@ -4087,11 +4096,25 @@ class Installer implements JsonSerializable {
 		}
 
 		/* just in case we have hard drive graphs to deal with */
-		$host_id = db_fetch_cell("SELECT id FROM host WHERE hostname='127.0.0.1'");
+		$host_id = db_fetch_cell_prepared('SELECT id
+			FROM host
+			WHERE hostname = ?
+			AND description = ?',
+			array($ip, $description));
 
 		if (!empty($host_id)) {
-			log_install_always('', __('Running first-time data query for local host'));
-		        run_data_query($host_id, 6);
+			$data_queries = db_fetch_assoc_prepared('SELECT snmp_query_id
+				FROM host_snmp_query
+				WHERE host_id = ?',
+				array($host_id));
+
+			if (cacti_sizeof($data_queries)) {
+				log_install_always('', __('Running first-time data query for local host'));
+
+				foreach ($data_queries as $data_query) {
+					run_data_query($host_id, $data_query['snmp_query_id']);
+				}
+			}
 		}
 
 		/* it's always a good idea to re-populate

@@ -484,6 +484,10 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 	input_validate_input_number($new_realm);
 	/* ==================================================== */
 
+	if (trim((string) $new_user) === '') {
+		return false;
+	}
+
 	/* Check get template users array */
 	$user_auth = db_fetch_row_prepared('SELECT *
 		FROM user_auth
@@ -557,7 +561,8 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 	if (cacti_sizeof($user_exist) && $overwrite) {
 		db_execute_prepared('DELETE FROM user_auth_perms WHERE user_id = ?', array($user_exist['id']));
 		db_execute_prepared('DELETE FROM user_auth_realm WHERE user_id = ?', array($user_exist['id']));
-		db_execute_prepared('DELETE FROM settings_user WHERE user_id = ?', array($user_exist['id']));
+		/* the destination's Logout Everywhere mark still applies to its own sessions */
+		db_execute_prepared('DELETE FROM settings_user WHERE user_id = ? AND name != ?', array($user_exist['id'], 'logout_everywhere'));
 		db_execute_prepared('DELETE FROM settings_tree WHERE user_id = ?', array($user_exist['id']));
 	}
 
@@ -585,10 +590,12 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 		}
 	}
 
+	/* the template's Logout Everywhere mark belongs to the template's sessions only */
 	$settings_user = db_fetch_assoc_prepared('SELECT *
 		FROM settings_user
-		WHERE user_id = ?',
-		array($template_id));
+		WHERE user_id = ?
+		AND name != ?',
+		array($template_id, 'logout_everywhere'));
 
 	if (cacti_sizeof($settings_user)) {
 		foreach ($settings_user as $row) {
@@ -1233,7 +1240,7 @@ function is_realm_allowed($realm, $check_user = false) {
 						WHERE id = ?',
 						array($_SESSION['sess_user_id']));
 
-					if ($enabled == '' && get_guest_account() !== $_SESSION['sess_user_id']) {
+					if (($enabled == '' && get_guest_account() !== $_SESSION['sess_user_id']) || auth_session_revoked($_SESSION['sess_user_id'])) {
 						db_execute_prepared('DELETE FROM user_auth_cache
 							WHERE user_id = ?',
 							array($_SESSION['sess_user_id']));
@@ -4683,6 +4690,14 @@ function secpass_login_process($username) {
 		return array();
 	}
 
+	/* the failed login count only covers failures since the last good login */
+	if (!empty($user['failed_attempts'])) {
+		db_execute_prepared('UPDATE user_auth
+			SET failed_attempts = 0, lastfail = 0
+			WHERE id = ?',
+			array($user['id']));
+	}
+
 	/**
 	 * Check if old password doesn't meet specifications and must be changed
 	 * This only applies to local logins where we store the actual hashed
@@ -4699,11 +4714,8 @@ function secpass_login_process($username) {
 				AND enabled = 'on'",
 				array($username));
 
-			$error_msg = __('Your Cacti administrator has forced complex passwords for logins and your current Cacti password does not match the new requirements.  Therefore, you must change your password now.');
-
-			raise_message('forced_password', $error_msg, MESSAGE_LEVEL_INFO);
-			header('Location: auth_changepassword.php?header=false');
-			exit;
+			/* the login completes and the forced change sends the user to the change password form */
+			raise_message('forced_password', __('Your Cacti administrator has forced complex passwords for logins and your current Cacti password does not match the new requirements.  Therefore, you must change your password now.'), MESSAGE_LEVEL_WARN);
 		}
 	}
 
@@ -4909,6 +4921,29 @@ function is_user_perms_valid($user_id) {
 	$_SESSION['sess_user_perms_key'] = $key;
 
 	return $valid;
+}
+
+/**
+ * Checks whether the user chose Logout Everywhere after the current session
+ * signed in. Used as part of Cacti's lib functionality.
+ *
+ * @param int $user_id The id of the current user.
+ *
+ * @return bool True if the session must end, otherwise false.
+ */
+function auth_session_revoked($user_id) {
+	/* the shared guest account can not use Logout Everywhere, so a mark kept from before it became the guest is ignored */
+	if ((int) $user_id === (int) get_guest_account()) {
+		return false;
+	}
+
+	$revoked = db_fetch_cell_prepared('SELECT value
+		FROM settings_user
+		WHERE user_id = ?
+		AND name = ?',
+		array($user_id, 'logout_everywhere'));
+
+	return intval($revoked) > intval($_SESSION['sess_auth_time'] ?? 0);
 }
 
 /**
@@ -5425,6 +5460,9 @@ function cacti_auth_transition($user_id, $reason = 'login') {
 	if (session_status() === PHP_SESSION_ACTIVE) {
 		session_regenerate_id(true);
 	}
+
+	/* compared with the time of a later Logout Everywhere */
+	$_SESSION['sess_auth_time'] = (int) (microtime(true) * 1000000);
 
 	/* invalidate cached permissions so fresh checks occur */
 	kill_session_var('sess_user_realms');

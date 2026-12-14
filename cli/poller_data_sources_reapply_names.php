@@ -93,7 +93,7 @@ $where = cacti_reapply_data_source_names_where($host_id, $filter);
 if ($where === false) {
 	print "ERROR: You must specify either a host_id or 'all' to proceed.\n";
 	display_help();
-	exit;
+	exit(1);
 }
 
 [$sql_where, $sql_params] = $where;

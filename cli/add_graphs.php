@@ -282,7 +282,7 @@ if (cacti_sizeof($parms)) {
 			$graphTemplates = getGraphTemplatesByHostTemplate($hostTemplateId);
 			if (!cacti_sizeof($graphTemplates)) {
 				print "ERROR: You must supply a valid --host-template-id before you can list its graph templates\n";
-				print "Try --list-graph-template-id --host-template-id=[ID]\n";
+				print "Try --list-graph-templates --host-template-id=[ID]\n";
 				exit(1);
 			}
 		}
@@ -293,7 +293,7 @@ if (cacti_sizeof($parms)) {
 	}
 
 	if ($listInputFields) {
-		if ($template_id > 0) {
+		if (is_numeric($template_id) && $template_id > 0) {
 			$input_fields = getInputFields($template_id, $quietMode);
 			displayInputFields($input_fields, $quietMode);
 		} else {
@@ -318,6 +318,12 @@ if (cacti_sizeof($parms)) {
 		exit(0);
 	}
 
+	if ($listQueryTypes && $dsGraph['snmpQueryId'] == '') {
+		print "ERROR: You must supply a --snmp-query-id before you can list its query types\n";
+		print "Try --list-snmp-queries\n";
+		exit(1);
+	}
+
 	/* Some sanity checking... */
 	if ($dsGraph['snmpQueryId'] != '') {
 		if (!isset($snmpQueries[$dsGraph['snmpQueryId']])) {
@@ -339,6 +345,18 @@ if (cacti_sizeof($parms)) {
 				print 'ERROR: Unknown snmp-query-type-id (' . $dsGraph['snmpQueryType'] . ")\n";
 				print 'Try --snmp-query-id=' . $dsGraph['snmpQueryId'] . " --list-query-types\n";
 				exit(1);
+			}
+
+			if ($graph_type == 'ds') {
+				$query_template_id = db_fetch_cell_prepared('SELECT graph_template_id
+					FROM snmp_query_graph
+					WHERE id = ?',
+					array($dsGraph['snmpQueryType']));
+
+				if ($query_template_id != $template_id) {
+					print 'ERROR: graph-template-id (' . $template_id . ') does not match the graph template (' . $query_template_id . ') of snmp-query-type-id (' . $dsGraph['snmpQueryType'] . ")\n";
+					exit(1);
+				}
 			}
 		}
 
@@ -385,7 +403,7 @@ if (cacti_sizeof($parms)) {
 	}
 
 	/* process the snmp fields */
-	if ($graph_type == 'dq' || $listSNMPFields || $listSNMPValues) {
+	if ($graph_type == 'ds' || $listSNMPFields || $listSNMPValues) {
 		$snmpFields = getSNMPFields($host_id, $dsGraph['snmpQueryId']);
 
 		if ($listSNMPFields) {
@@ -425,7 +443,7 @@ if (cacti_sizeof($parms)) {
 		foreach($dsGraph['snmpField'] as $snmpField) {
 			if ($snmpField != '') {
 				if (!isset($snmpFields[$snmpField] )) {
-					print 'ERROR: Unknown snmp-field ' . $dsGraph['snmpField'] . " for host $host_id\n";
+					print 'ERROR: Unknown snmp-field ' . $snmpField . " for host $host_id\n";
 					print "Try --list-snmp-fields\n";
 					exit(1);
 				}
@@ -436,9 +454,9 @@ if (cacti_sizeof($parms)) {
 			$snmpValue      = '';
 			$snmpValueRegex = '';
 
-			if ($dsGraph['snmpValue']) {
+			if (isset($dsGraph['snmpValue'][$index_filter])) {
 				$snmpValue 	= $dsGraph['snmpValue'][$index_filter];
-			} else {
+			} elseif (isset($dsGraph['snmpValueRegex'][$index_filter])) {
 				$snmpValueRegex = $dsGraph['snmpValueRegex'][$index_filter];
 			}
 
@@ -461,14 +479,15 @@ if (cacti_sizeof($parms)) {
 				$ok = false;
 
 				foreach ($snmpValues as $snmpValueKnown => $snmpValueSet) {
-					if (preg_match("/$snmpValueRegex/i", $snmpValueKnown)) {
+					/* the same delimiter validate_is_regex() checked the expression with */
+					if (preg_match("'" . $snmpValueRegex . "'i", $snmpValueKnown)) {
 						$ok = true;
 						break;
 					}
 				}
 
 				if (!$ok) {
-					print "ERROR: Unknown snmp-value for field $snmpField - $snmpValue\n";
+					print "ERROR: Unknown snmp-value for field $snmpField - $snmpValueRegex\n";
 					print "Try --snmp-field=$snmpField --list-snmp-values\n";
 					exit(1);
 				}
@@ -486,7 +505,7 @@ if (cacti_sizeof($parms)) {
 
 			if (cacti_sizeof($dsGraph['snmpField'])) {
 				foreach($dsGraph['snmpField'] as $snmpField) {
-					if ($snmpField = "") {
+					if ($snmpField == '') {
 						print "ERROR: You must supply a valid snmp-field before you can list its values\n";
 						print "Try --list-snmp-fields\n";
 						exit(1);
@@ -550,6 +569,11 @@ if (cacti_sizeof($parms)) {
 				if (!$field_found) {
 					print 'ERROR: Unknown input-field (' . $field_name . ")\n";
 					print "Try --list-input-fields\n";
+					exit(1);
+				}
+
+				if (!isset($option_value[1])) {
+					print 'ERROR: You must supply a value for input-field (' . $field_name . ")\n";
 					exit(1);
 				}
 
@@ -711,13 +735,7 @@ if (cacti_sizeof($parms)) {
 						update_graph_title_cache($returnArray['local_graph_id']);
 					}
 
-					$dataSourceId = db_fetch_cell_prepared('SELECT dtr.local_data_id
-						FROM graph_templates_item AS gti
-						INNER JOIN data_template_rrd AS dtr
-						ON gti.task_item_id = dtr.id
-						WHERE gti.local_graph_id = ?
-						LIMIT 1',
-						array($returnArray['local_graph_id']));
+					$dataSourceId = '';
 
 					foreach($returnArray['local_data_id'] as $item) {
 						push_out_host($host_id, $item);

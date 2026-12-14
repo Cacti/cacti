@@ -19,7 +19,11 @@ namespace NetworksReportsExportTest;
 
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
-$GLOBALS['export_types'] = array('1' => array());
+$GLOBALS['export_types'] = array('1' => array('name' => 'Device Template', 'title_sql' => 'SELECT name FROM host_template WHERE id=|id|'));
+
+function db_fetch_cell_prepared($sql, $params = array()) {
+	return 'Router';
+}
 
 function get_filter_request_var($name) {
 }

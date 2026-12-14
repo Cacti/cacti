@@ -1053,10 +1053,11 @@ function push_out_host($host_id, $local_data_id = 0, $data_template_id = 0) {
 								AND data_template_data_id = ?',
 								array($template_field['id'], $data_source['id']));
 
-							if (isset($old_data['value']) && $old_data['value'] != $host[$field]) {
+							/* a value filled in for the first time is not a change worth a warning */
+							if (isset($old_data['value']) && $old_data['value'] !== '' && $old_data['value'] != $host[$field]) {
 								$old_log = cacti_redact_value($field, $old_data['value']);
 								$new_log = cacti_redact_value($field, $host[$field]);
-								cacti_log("WARNING: Poller Cache updated Device[{$host['id']}], Field[$field], Old[$old_log], New[$new_log]", false, 'PCACHE', POLLER_VERBOSITY_MEDIUM);
+								cacti_log("WARNING: Poller Cache updated Device[{$host['id']}], DS[{$data_source['local_data_id']}], Field[$field], Old[$old_log], New[$new_log]", false, 'PCACHE', POLLER_VERBOSITY_MEDIUM);
 							}
 
 							db_execute_prepared('REPLACE INTO data_input_data
