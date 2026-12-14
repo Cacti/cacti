@@ -1799,18 +1799,39 @@ function upgrade_audit_schema_1_3_0() : void {
  * hash verifies in and given that time.
  */
 function upgrade_audit_event_time_1_3_0() : void {
-	$type = db_fetch_cell("SELECT DATA_TYPE
-		FROM information_schema.COLUMNS
-		WHERE TABLE_SCHEMA = SCHEMA()
-		AND TABLE_NAME = 'audit_log'
-		AND COLUMN_NAME = 'event_time'");
+	$type = upgrade_audit_event_time_type_1_3_0();
 
-	if (strcasecmp((string) $type, 'timestamp') == 0) {
+	if ($type === null) {
+		return;
+	}
+
+	if ($type === 'timestamp') {
 		upgrade_audit_convert_event_time_1_3_0();
 	}
 
 	// Repairs staged by an attempt that stopped after the conversion are finished here
 	upgrade_audit_apply_time_repairs_1_3_0();
+}
+
+/**
+ * The type of audit_log.event_time, lower case, or null when it could not
+ * be read, which is an upgrade error so the step is retried.
+ */
+function upgrade_audit_event_time_type_1_3_0() : ?string {
+	$lookup = db_install_fetch_cell('SELECT DATA_TYPE
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = SCHEMA()
+		AND TABLE_NAME = ?
+		AND COLUMN_NAME = ?',
+		['audit_log', 'event_time'], false);
+
+	if ($lookup['status'] !== DB_STATUS_SUCCESS) {
+		cacti_log('ERROR: Unable to read the type of audit_log.event_time.  It was left for the next upgrade attempt.', false, 'INSTALL');
+
+		return null;
+	}
+
+	return strtolower((string) $lookup['data']);
 }
 
 /**
@@ -1907,14 +1928,8 @@ function upgrade_audit_apply_time_repairs_1_3_0() : void {
 		return;
 	}
 
-	$type = db_fetch_cell("SELECT DATA_TYPE
-		FROM information_schema.COLUMNS
-		WHERE TABLE_SCHEMA = SCHEMA()
-		AND TABLE_NAME = 'audit_log'
-		AND COLUMN_NAME = 'event_time'");
-
-	// Restoring a time into the TIMESTAMP column would move it again
-	if (strcasecmp((string) $type, 'timestamp') == 0) {
+	// Restoring a time into a column that is not yet DATETIME would move it again
+	if (upgrade_audit_event_time_type_1_3_0() !== 'datetime') {
 		return;
 	}
 

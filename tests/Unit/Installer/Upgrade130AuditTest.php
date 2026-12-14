@@ -152,6 +152,7 @@ test('event times staged before the conversion are restored after it, and kept u
 	$verdict = upgrade_audit_probe('time_repairs');
 
 	expect($verdict['staged'])->toBe(['2' => '2026-01-01 10:00:00'])
+		->and($verdict['unconfirmed'])->toBe(['2026-01-01 08:00:00', '2026-01-01 08:00:00'])
 		->and($verdict['kept'])->toBe(['audit_log', 'audit_log_time_repair'])
 		->and($verdict['times'])->toBe(['2026-01-01 08:00:00', '2026-01-01 10:00:00'])
 		->and($verdict['tables'])->toBe(['audit_log']);

@@ -323,7 +323,9 @@ function audit_render_value(mixed $value): string {
  * @return void
  */
 function audit_purge(): void {
-	// An event still waiting to be queued for Syslog is kept as well
+	// An event still waiting to be queued for Syslog is kept as well, including
+	// a request still running.  One left started for a day was cut short and is
+	// never queued, so it does not hold the purge back.
 	$awaiting_syslog = audit_syslog_enabled() ? 1 : 0;
 
 	$protected = db_fetch_cell_prepared("SELECT COUNT(*)
@@ -334,7 +336,7 @@ function audit_purge(): void {
 			WHERE audit_syslog_delivery.audit_id = audit_log.id
 			AND audit_syslog_delivery.state IN ('pending', 'retry', 'sending', 'dead_letter')
 		)
-		OR (? = 1 AND syslog_status = 'pending' AND request_status <> 'started')",
+		OR (? = 1 AND syslog_status = 'pending' AND (request_status <> 'started' OR event_time > DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 DAY)))",
 		[$awaiting_syslog]);
 
 	db_execute_prepared("DELETE FROM audit_log
@@ -344,7 +346,7 @@ function audit_purge(): void {
 			WHERE audit_syslog_delivery.audit_id = audit_log.id
 			AND audit_syslog_delivery.state IN ('pending', 'retry', 'sending', 'dead_letter')
 		)
-		AND NOT (? = 1 AND syslog_status = 'pending' AND request_status <> 'started')",
+		AND NOT (? = 1 AND syslog_status = 'pending' AND (request_status <> 'started' OR event_time > DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 DAY)))",
 		[$awaiting_syslog]);
 	$purged = db_affected_rows();
 
@@ -391,7 +393,7 @@ function audit_export_rows(): void {
 		$sql_params[]  = get_request_var('event_page');
 	}
 
-	if (!isempty_request_var('user_id') && get_request_var('user_id') > '-1') {
+	if (get_request_var('user_id') != '-1') {
 		$sql_clauses[] = 'user_id = ?';
 		$sql_params[]  = get_request_var('user_id');
 	}
@@ -586,7 +588,7 @@ function audit_log(): void {
 	audit_process_request_vars();
 	$has_filters = get_request_var('filter') != '' ||
 		get_request_var('event_page')           != '-1' ||
-		(!isempty_request_var('user_id') && get_request_var('user_id') > '-1');
+		(get_request_var('user_id') != '-1');
 	audit_record_event($has_filters ? 'audit.log.searched' : 'audit.log.viewed', [
 		'event_category' => 'audit',
 		'action'         => $has_filters ? 'search' : 'view',
@@ -722,7 +724,7 @@ function audit_log(): void {
 		$sql_params[]  = get_request_var('event_page');
 	}
 
-	if (!isempty_request_var('user_id') && get_request_var('user_id') > '-1') {
+	if (get_request_var('user_id') != '-1') {
 		$sql_clauses[] = 'user_id = ?';
 		$sql_params[]  = get_request_var('user_id');
 	}

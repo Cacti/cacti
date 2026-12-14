@@ -3414,7 +3414,7 @@ function audit_poller_bottom(): void {
 					WHERE audit_syslog_delivery.audit_id = audit_log.id
 					AND audit_syslog_delivery.state IN ('pending', 'retry', 'sending', 'dead_letter')
 				)
-				AND NOT (? = 1 AND syslog_status = 'pending' AND request_status <> 'started')",
+				AND NOT (? = 1 AND syslog_status = 'pending' AND (request_status <> 'started' OR event_time > DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 DAY)))",
 				[$cutoff->format('Y-m-d H:i:s'), audit_syslog_enabled() ? 1 : 0]);
 			$rows = db_affected_rows();
 			cacti_log('NOTE: Purged ' . $rows . ' Audit Log Records from Cacti', false, 'POLLER');

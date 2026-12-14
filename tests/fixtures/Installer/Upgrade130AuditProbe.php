@@ -343,6 +343,10 @@ switch ($scenario) {
 
 		$verdict['staged'] = $conn->query('SELECT id, event_time FROM audit_log_time_repair')->fetchAll(PDO::FETCH_KEY_PAIR);
 
+		// This database cannot report the column type, so nothing is restored on a guess
+		upgrade_audit_apply_time_repairs_1_3_0();
+		$verdict['unconfirmed'] = $conn->query('SELECT event_time FROM audit_log ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+
 		// A restore that fails keeps the staged times for the next attempt
 		Upgrade130AuditPDO::$query_error = 'SET event_time = (';
 		upgrade_audit_restore_time_repairs_1_3_0();

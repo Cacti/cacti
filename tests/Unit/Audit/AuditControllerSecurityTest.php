@@ -58,16 +58,22 @@ test('a manual purge keeps events whose Syslog delivery is still in flight', fun
 	expect(substr_count($body, "state IN ('pending', 'retry', 'sending', 'dead_letter')"))->toBe(2);
 });
 
-test('the manual and retention purges keep completed events still waiting to be queued for Syslog', function () use ($controller) {
+test('selecting the cli user filters the list, the export and the search on user 0', function () use ($controller) {
+	// isempty_request_var() takes 0 for empty, which left the cli choice unfiltered
+	expect(substr_count($controller, "get_request_var('user_id') != '-1'"))->toBe(3)
+		->and($controller)->not->toContain("isempty_request_var('user_id')");
+});
+
+test('the manual and retention purges keep events still waiting to be queued for Syslog, running requests included', function () use ($controller) {
 	$start = strpos($controller, 'function audit_purge(');
 	$body  = substr($controller, $start, strpos($controller, "\n}\n", $start) - $start);
 	$lib   = file_get_contents(CACTI_PATH_BASE . '/lib/audit.php');
 
 	// An enqueue that failed leaves only syslog_status for the poller to reconcile from
-	expect($body)->toContain("OR (? = 1 AND syslog_status = 'pending' AND request_status <> 'started')")
-		->toContain("AND NOT (? = 1 AND syslog_status = 'pending' AND request_status <> 'started')")
+	expect($body)->toContain("OR (? = 1 AND syslog_status = 'pending' AND (request_status <> 'started' OR event_time > DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 DAY)))")
+		->toContain("AND NOT (? = 1 AND syslog_status = 'pending' AND (request_status <> 'started' OR event_time > DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 DAY)))")
 		->toContain('$awaiting_syslog = audit_syslog_enabled() ? 1 : 0;')
-		->and($lib)->toContain("AND NOT (? = 1 AND syslog_status = 'pending' AND request_status <> 'started')\",\n\t\t\t\t[\$cutoff->format('Y-m-d H:i:s'), audit_syslog_enabled() ? 1 : 0]);");
+		->and($lib)->toContain("AND NOT (? = 1 AND syslog_status = 'pending' AND (request_status <> 'started' OR event_time > DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 DAY)))\",\n\t\t\t\t[\$cutoff->format('Y-m-d H:i:s'), audit_syslog_enabled() ? 1 : 0]);");
 });
 
 test('the CSV export reads the log in bounded batches up to a fixed last id', function () use ($controller) {
