@@ -1143,6 +1143,13 @@ function api_device_save(int $id, int $device_template_id, string $description, 
 			raise_message(32);
 			$_SESSION[SESS_ERROR_FIELDS]['snmp_password'] = 'snmp_password';
 		}
+
+		// net-snmp cannot make a key from a privacy pass phrase shorter than 8 characters, so
+		// every SNMPv3 request to the device would fail; an empty one means no privacy
+		if ($save['snmp_priv_passphrase'] != '' && strlen($save['snmp_priv_passphrase']) < 8 && $snmp_priv_protocol != '[None]') {
+			raise_message('snmp_priv_length', __('SNMPv3 Privacy Passphrases must be 8 characters or greater.'), MESSAGE_LEVEL_ERROR);
+			$_SESSION[SESS_ERROR_FIELDS]['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
+		}
 	} else {
 		$save['snmp_username']        = '';
 		$save['snmp_password']        = '';
