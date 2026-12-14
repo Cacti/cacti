@@ -211,7 +211,7 @@ function audit_render_event_details(array $data): string {
 	}
 	$output .= '<hr>';
 
-	if ($data['action'] == 'cli') {
+	if (audit_event_is_cli($data)) {
 		$output .= '<span><b>' . __('Script:') . '</b>  <i>' . html_escape($data['post']) . '</i></span>';
 
 		return $output . '</td></tr></table>';
@@ -462,7 +462,7 @@ function audit_export_rows(): void {
  * @return void
  */
 function audit_export_row($output, array $event): void {
-	if ($event['action'] == 'cli') {
+	if (audit_event_is_cli($event)) {
 		$poster = $event['post'];
 	} else {
 		$post   = audit_json_decode($event['post'], $json_error);
@@ -796,7 +796,7 @@ function audit_log(): void {
 	if (cacti_sizeof($events)) {
 		if (is_array($events)) {
 			foreach ($events as $e) {
-				if ($e['action'] == 'cli') {
+				if (audit_event_is_cli($e)) {
 					form_alternate_row('line' . $e['id'], false);
 					form_selectable_ecell($e['page'], $e['id']);
 					form_selectable_ecell($e['user_agent'], $e['id']);

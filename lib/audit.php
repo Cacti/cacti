@@ -671,6 +671,19 @@ function audit_event_integrity_hash(array $event): string {
 }
 
 /**
+ * Whether an event records a CLI script run.  The request's action can be
+ * chosen by a browser, so only the event type and target the CLI capture
+ * writes identify one.
+ *
+ * @param array<string,mixed> $event The audit_log row.
+ *
+ * @return bool
+ */
+function audit_event_is_cli(array $event): bool {
+	return ($event['event_type'] ?? '') === 'cacti.cli.executed' && ($event['target_type'] ?? '') === 'cli_command';
+}
+
+/**
  * The name of whoever an event belongs to: the operating system account of a
  * CLI event, otherwise the Cacti user, or '' when there is none. A
  * user_auth.username already joined into $event is used instead of a lookup.
@@ -681,7 +694,7 @@ function audit_event_integrity_hash(array $event): string {
  * @return string
  */
 function audit_event_actor_name(array $event): string {
-	if (($event['action'] ?? '') == 'cli') {
+	if (audit_event_is_cli($event)) {
 		return (string) ($event['user_agent'] ?? '');
 	}
 

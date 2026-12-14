@@ -106,6 +106,17 @@ test('a failed Audit event table rename stops the rename before any queue moves'
 		->and((int) $verdict['delivery'])->toBe(1);
 });
 
+test('a row count that fails stops the rename before any Audit table is dropped or emptied', function (string $scenario, array $tables) {
+	$verdict = upgrade_audit_probe($scenario);
+
+	expect($verdict['renamed'])->toBeFalse()
+		->and($verdict['tables'])->toBe($tables)
+		->and((int) $verdict['delivery'])->toBe(1);
+})->with([
+	'event table'  => ['count_error', ['audit_log', 'audit_syslog_delivery', 'plugin_audit_log', 'plugin_audit_syslog_delivery']],
+	'queue table'  => ['child_count_error', ['audit_syslog_delivery', 'plugin_audit_syslog_delivery']],
+]);
+
 test('plugin_audit settings lose the prefix, an existing audit setting is kept, and plugin-only settings go', function () {
 	expect(upgrade_audit_probe('settings')['settings'])->toBe([
 		'audit_enabled'      => 'on',

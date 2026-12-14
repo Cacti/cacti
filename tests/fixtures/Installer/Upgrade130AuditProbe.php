@@ -28,7 +28,7 @@
  * db_table_exists() from caching a table a scenario renames; IN_CACTI_INSTALL
  * cannot be undefined, so it is defined in this process and not in the suite.
  *
- * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|interrupted|rename_error|settings|realms
+ * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|interrupted|rename_error|count_error|child_count_error|settings|realms
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -55,6 +55,9 @@ class Upgrade130AuditPDO extends FakeMySQLPDO {
 	/** Fail those renames with an SQL error, which the installer only records */
 	public static bool $renames_error = false;
 
+	/** The table whose row count fails with an SQL error */
+	public static string $count_error = '';
+
 	public function prepare(string $query, array $options = []): PDOStatement|false {
 		return parent::prepare($this->rename($query), $options);
 	}
@@ -66,6 +69,11 @@ class Upgrade130AuditPDO extends FakeMySQLPDO {
 	}
 
 	private function rename(string $sql): string {
+		if (self::$count_error !== '' && trim($sql) === 'SELECT COUNT(*) FROM `' . self::$count_error . '`') {
+			// Prepares, then overflows on execute
+			return 'SELECT abs(-9223372036854775808)';
+		}
+
 		if (preg_match('/^RENAME TABLE `(\w+)` TO `(\w+)`$/', trim($sql), $matches)) {
 			if (self::$renames_allowed-- <= 0) {
 				if (self::$renames_error) {
@@ -217,6 +225,27 @@ switch ($scenario) {
 		Upgrade130AuditPDO::$renames_allowed = PHP_INT_MAX;
 
 		$verdict['retried']  = upgrade_audit_rename_tables_1_3_0();
+		$verdict['tables']   = audit_probe_tables($conn);
+		$verdict['delivery'] = $conn->query('SELECT COUNT(*) FROM audit_syslog_delivery')->fetchColumn();
+
+		break;
+	case 'count_error':
+	case 'child_count_error':
+		$parent = $scenario === 'count_error';
+
+		$conn->exec('CREATE TABLE audit_syslog_delivery (audit_id INTEGER, state TEXT)');
+		$conn->exec("INSERT INTO audit_syslog_delivery VALUES (1, 'pending')");
+		$conn->exec('CREATE TABLE plugin_audit_syslog_delivery (audit_id INTEGER, state TEXT)');
+
+		if ($parent) {
+			$conn->exec('CREATE TABLE audit_log (id INTEGER PRIMARY KEY, page TEXT)');
+			$conn->exec("INSERT INTO audit_log VALUES (1, 'graphs.php')");
+			$conn->exec('CREATE TABLE plugin_audit_log (id INTEGER PRIMARY KEY, page TEXT)');
+		}
+
+		Upgrade130AuditPDO::$count_error = $parent ? 'audit_log' : 'audit_syslog_delivery';
+
+		$verdict['renamed']  = upgrade_audit_rename_tables_1_3_0();
 		$verdict['tables']   = audit_probe_tables($conn);
 		$verdict['delivery'] = $conn->query('SELECT COUNT(*) FROM audit_syslog_delivery')->fetchColumn();
 

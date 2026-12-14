@@ -1501,7 +1501,13 @@ function upgrade_audit_rename_tables_1_3_0() : bool {
 	$family = in_array('audit_log', $legacy, true);
 
 	if ($family) {
-		if (db_table_exists('audit_log', false) && db_fetch_cell('SELECT COUNT(*) FROM `audit_log`') > 0) {
+		$events = db_table_exists('audit_log', false) ? upgrade_audit_row_count_1_3_0('audit_log') : 0;
+
+		if ($events === null) {
+			return false;
+		}
+
+		if ($events > 0) {
 			$names = array_map(fn ($table) => 'plugin_' . $table, $legacy);
 
 			cacti_log(sprintf('WARNING: Both plugin_audit_log and audit_log exist and hold rows.  audit_log is used and %s were left in place for review.', implode(', ', $names)), false, 'INSTALL');
@@ -1522,7 +1528,13 @@ function upgrade_audit_rename_tables_1_3_0() : bool {
 		$prefixed = 'plugin_' . $table;
 
 		if (db_table_exists($table, false)) {
-			if (!$family && db_fetch_cell('SELECT COUNT(*) FROM `' . $table . '`') > 0) {
+			$rows = $family ? 0 : upgrade_audit_row_count_1_3_0($table);
+
+			if ($rows === null) {
+				return false;
+			}
+
+			if ($rows > 0) {
 				cacti_log(sprintf('WARNING: Both %s and %s exist and hold rows.  %s is used and %s was left in place for review.', $prefixed, $table, $table, $prefixed), false, 'INSTALL');
 
 				continue;
@@ -1552,6 +1564,22 @@ function upgrade_audit_rename_tables_1_3_0() : bool {
 	}
 
 	return true;
+}
+
+/**
+ * The number of rows in an Audit table, or null when it could not be counted,
+ * which the caller must not mistake for an empty table it may drop.
+ */
+function upgrade_audit_row_count_1_3_0(string $table) : ?int {
+	$count = db_install_fetch_cell('SELECT COUNT(*) FROM `' . $table . '`', [], false);
+
+	if ($count['status'] !== DB_STATUS_SUCCESS || !is_numeric($count['data'])) {
+		cacti_log(sprintf('ERROR: Unable to count the rows of %s.  The Audit tables were left for the next upgrade attempt.', $table), false, 'INSTALL');
+
+		return null;
+	}
+
+	return (int) $count['data'];
 }
 
 /**

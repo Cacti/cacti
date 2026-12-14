@@ -431,7 +431,12 @@ it('hashes a whole-second event time the same with or without a zero fraction', 
 it('names the operating system account of a CLI event and the Cacti user of any other', function () {
 	audit_test_mock_db('db_fetch_cell_prepared', 'FROM user_auth', 'operator');
 
-	expect(audit_event_actor_name(['action' => 'cli', 'user_id' => 0, 'user_agent' => 'cacti']))->toBe('cacti')
+	$cli = ['event_type' => 'cacti.cli.executed', 'target_type' => 'cli_command', 'action' => 'cli', 'user_id' => 0, 'user_agent' => 'cacti'];
+
+	expect(audit_event_actor_name($cli))->toBe('cacti')
+		// A browser can post action=cli and choose its User-Agent
+		->and(audit_event_actor_name(['event_type' => 'cacti.host.cli', 'target_type' => 'host', 'action' => 'cli', 'user_id' => 3, 'username' => 'admin', 'user_agent' => 'root']))->toBe('admin')
+		->and(audit_event_is_cli(['event_type' => 'cacti.host.cli', 'target_type' => 'host', 'action' => 'cli']))->toBeFalse()
 		->and(audit_event_actor_name(['action' => 'login', 'user_id' => 0, 'user_agent' => 'Mozilla']))->toBe('')
 		->and(audit_event_actor_name(['action' => 'save', 'user_id' => 3, 'username' => 'joined']))->toBe('joined')
 		->and(audit_event_actor_name(['action' => 'save', 'user_id' => 3]))->toBe('operator');
