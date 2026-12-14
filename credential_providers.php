@@ -699,8 +699,9 @@ function provider_edit(): void {
 
 	html_start_box($header, '100%', true, 3, 'center', '');
 
+	// form_start() above opens the form, so draw_edit_form() must not open a second one
 	draw_edit_form([
-		'config' => [],
+		'config' => ['no_form_tag' => true],
 		'fields' => $fields,
 	]);
 
@@ -807,7 +808,10 @@ function provider_edit(): void {
 			});
 		}
 
-		initProviderForm();
+		// bind after cactiReady(), which unbinds the form controls on a full page load
+		$(function() {
+			initProviderForm();
+		});
 	})();
 	</script>
 	<?php
