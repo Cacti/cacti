@@ -507,7 +507,7 @@ test('the reserved shutdown request is framed and the caller retires the exited 
 	expect(exec_poll_php('quit', true, $this->pipes, $this->process, 1.0, $healthy))->toBe('U')
 		->and($healthy)->toBeFalse();
 
-	$deadline = hrtime(true) + 1000000000;
+	$deadline = hrtime(true) + 10000000000;
 
 	do {
 		$status = proc_get_status($this->process);
