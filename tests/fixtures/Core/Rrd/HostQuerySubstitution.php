@@ -28,6 +28,7 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
+require_once dirname(__DIR__, 3) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
 function substitute_host_data(string $text, string $left, string $right, int $host_id) : string {

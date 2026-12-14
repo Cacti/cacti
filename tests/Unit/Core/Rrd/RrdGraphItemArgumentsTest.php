@@ -34,6 +34,14 @@ test('a legend name is escaped when the graph has no legend', function (): void 
 	expect(rrd_graph_item_regions()['legend'])->toBe("AREA:a#000000FF:'In\\: 5 &amp; up'");
 });
 
+test('a stacked area and the line types escape a legend name and record it for an export', function (): void {
+	expect(rrd_graph_item_regions()['drawn'])->toBe([
+		'stack'     => ["AREA:a#000000FF:'In\\: 5 &amp; up':STACK", ['legend' => ['In 5 amp up' => '#000000FF']]],
+		'line'      => ["LINE2:a#000000FF:'In\\: 5 &amp; up'", ['legend' => ['In 5 amp up' => '#000000FF']]],
+		'linestack' => ["LINE2:a#000000FF:'In\\: 5 &amp; up':STACK", ['legend' => ['In 5 amp up' => '#000000FF']]]
+	]);
+});
+
 test('a shifted item without a numeric shift is drawn unshifted', function (): void {
 	expect(rrd_graph_item_regions()['shift'])->toBe(['.' => false, '0.' => false, '300.' => true, '-300.' => true]);
 });

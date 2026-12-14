@@ -62,3 +62,18 @@ test('every archive gets a preparation area for the new Data Source', function (
 		expect($cdp_prep->getElementsByTagName('ds')->length)->toBe(2);
 	}
 });
+
+test('a Data Source is not inserted into an object that is not an RRD document', function (): void {
+	$other = new stdClass();
+
+	expect(rrd_insert_ds($other, ['name' => 'new']))->toBe($other);
+});
+
+test('a Data Source is not inserted into a document without an archive', function (): void {
+	$dom = new DOMDocument();
+
+	$dom->loadXML('<rrd><version> 0003 </version><ds><name> old </name></ds></rrd>');
+	$before = $dom->saveXML();
+
+	expect(rrd_insert_ds($dom, ['name' => 'new'])->saveXML())->toBe($before);
+});

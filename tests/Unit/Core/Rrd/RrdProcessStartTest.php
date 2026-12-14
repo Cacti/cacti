@@ -48,6 +48,7 @@ test('starting RRDtool restores the caller language and number format', function
 
 test('the proxy connection logs under its default context', function (): void {
 	$script = <<<'PHP'
+	require $argv[1] . '/tests/Helpers/RequestCoverage.php';
 	require $argv[1] . '/tests/Helpers/SourceSlice.php';
 	function read_config_option(string $name) : string { return '1'; }
 	function __rrd_proxy_init(string $logopt = 'WEBLOG') : string { return $logopt; }
@@ -58,5 +59,21 @@ test('the proxy connection logs under its default context', function (): void {
 	$process = proc_open([PHP_BINARY, '-r', $script, dirname(__DIR__, 4)], [1 => ['pipe', 'w']], $pipes);
 
 	expect(stream_get_contents($pipes[1]))->toBe('WEBLOGWEBLOG')
+		->and(proc_close($process))->toBe(0);
+});
+
+test('a local start passes its arguments on to the RRDtool process', function (): void {
+	$script = <<<'PHP'
+	require $argv[1] . '/tests/Helpers/RequestCoverage.php';
+	require $argv[1] . '/tests/Helpers/SourceSlice.php';
+	function read_config_option(string $name) : string { return ''; }
+	function __rrd_init(bool $output_to_term = true, mixed $lang = false) : string { return json_encode(func_get_args()); }
+	cacti_fixture_source_function($argv[1] . '/lib/rrd.php', 'rrd_init', '');
+	print rrd_init(false) . rrd_init(true, 'en');
+	PHP;
+
+	$process = proc_open([PHP_BINARY, '-r', $script, dirname(__DIR__, 4)], [1 => ['pipe', 'w']], $pipes);
+
+	expect(stream_get_contents($pipes[1]))->toBe('[false][true,"en"]')
 		->and(proc_close($process))->toBe(0);
 });

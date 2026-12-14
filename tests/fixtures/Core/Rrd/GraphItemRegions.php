@@ -31,6 +31,7 @@ if (PHP_SAPI !== 'cli') {
 // Runs the argument building steps of rrdtool_function_graph() on single graph items.
 
 $root = dirname(__DIR__, 4);
+require_once $root . '/tests/Helpers/FixtureCoverage.php';
 require_once $root . '/tests/Helpers/SourceSlice.php';
 require_once $root . '/include/global_constants.php';
 define('RRD_NL', " \\\n");
@@ -99,6 +100,20 @@ $verdict = ['legend' => graph_region($area, $base + ['graph_item' => $item])['tx
 foreach (['', '0', '300', '-300'] as $value) {
 	$shifted                        = ['shift' => CHECKED, 'value' => $value] + $item;
 	$verdict['shift'][$value . '.'] = str_contains(graph_region($area, $base + ['graph_item' => $shifted])['txt_graph_items'], 'SHIFT:a:' . $value);
+}
+
+// the other drawing types escape a legend name and record it for an export the same way
+$drawn = [
+	'stack'     => [GRAPH_ITEM_TYPE_STACK, 'STACK', '/case GRAPH_ITEM_TYPE_STACK:\n(\t+if \(\$graph_variables.*?)\n\n\t+break;\n\t+case GRAPH_ITEM_TYPE_LINE1:/s'],
+	'line'      => [GRAPH_ITEM_TYPE_LINE2, 'LINE2', '/case GRAPH_ITEM_TYPE_LINE3:\n(\t+if \(\$graph_variables.*?)\n\n\t+break;\n\t+case GRAPH_ITEM_TYPE_LINESTACK:/s'],
+	'linestack' => [GRAPH_ITEM_TYPE_LINESTACK, 'LINE2', '/case GRAPH_ITEM_TYPE_LINESTACK:\n(\t+if \(\$graph_variables.*?)\n\n\t+break;\n\t+case GRAPH_ITEM_TYPE_TIC:/s']
+];
+
+foreach ($drawn as $name => [$type, $keyword, $region]) {
+	$locals = ['graph_item_types' => [$type => $keyword], 'dash' => '', 'graph_item' => ['graph_type_id' => $type, 'line_width' => '2'] + $item] + $base;
+	$state  = graph_region($region, $locals);
+
+	$verdict['drawn'][$name] = [$state['txt_graph_items'], $state['xport_meta']];
 }
 
 foreach (['AVERAGE', 'LAST', 'MAX', 'MIN'] as $cf) {

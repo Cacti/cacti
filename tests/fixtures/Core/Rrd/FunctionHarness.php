@@ -32,6 +32,8 @@ namespace {
 		exit;
 	}
 
+	// Started before the slices load, so the changed-line gates credit the lines these fixtures run to lib/rrd.php.
+	require_once dirname(__DIR__, 3) . '/Helpers/FixtureCoverage.php';
 	require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 	require_once dirname(__DIR__, 4) . '/include/global_constants.php';
 
