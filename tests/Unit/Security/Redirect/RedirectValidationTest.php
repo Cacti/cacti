@@ -39,3 +39,16 @@ test('validate_redirect_url handles url-encoded input', function () {
 	$encoded_local = urlencode('/index.php?id=1');
 	expect(validate_redirect_url($encoded_local))->toBe('/index.php?id=1');
 });
+
+test('validate_redirect_url refuses a result that still holds control characters', function (string $url) {
+	expect(validate_redirect_url($url, 'fallback.php'))->toBe('fallback.php');
+})->with(array(
+	'twice encoded tab'          => array('/graph%2509view.php'),
+	'twice encoded vertical tab' => array('host.php?filter=a%250bb'),
+	'twice encoded delete'       => array('host.php?filter=a%257fb'),
+));
+
+test('validate_redirect_url keeps printable and multibyte characters', function () {
+	expect(validate_redirect_url('host.php?filter=a%20b&page=2'))->toBe('host.php?filter=a b&page=2')
+		->and(validate_redirect_url('host.php?filter=r%C3%A9seau'))->toBe("host.php?filter=r\u{e9}seau");
+});

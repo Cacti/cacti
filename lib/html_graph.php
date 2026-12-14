@@ -159,7 +159,7 @@ function html_graph_validate_page_size($value) {
  * @return void No value is returned.
  */
 function html_graph_validate_preview_request_vars() {
-	$default_graphs = html_graph_validate_page_size(read_user_setting('preview_graphs_per_page', 20));
+	$default_graphs = html_graph_validate_page_size(read_user_setting('preview_graphs_per_page'));
 	if ($default_graphs === false || $default_graphs < 1) {
 		$default_graphs = 20;
 	}
@@ -204,7 +204,7 @@ function html_graph_validate_preview_request_vars() {
 		'thumbnails' => array(
 			'filter' => FILTER_VALIDATE_REGEXP,
 			'options' => array('options' => array('regexp' => '(true|false)')),
-			'default' => read_user_setting('thumbnail_section_preview', '') == 'on' ? 'true':'false'
+			'default' => read_user_setting('thumbnail_section_preview') == 'on' ? 'true':'false'
 			),
 		'graph_list' => array(
 			'filter' => FILTER_VALIDATE_IS_NUMERIC_LIST,
@@ -471,7 +471,7 @@ function html_graph_preview_filter($page, $action, $devices_where = '', $templat
 						<span id='countdown'></span>
 					</td>
 					<td>
-						<input id='future' type='hidden' value='<?php print read_config_option('allow_graph_dates_in_future');?>'></input>
+						<input id='future' type='hidden' value='<?php print html_escape(read_user_setting('allow_graph_dates_in_future'));?>'></input>
 					</td>
 				</tr>
 			</table>

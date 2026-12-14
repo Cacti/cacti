@@ -587,6 +587,16 @@ if (cacti_sizeof($parms)) {
 	$returnArray = array();
 
 	if ($graph_type == 'cg') {
+		$dq_graphs = db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM snmp_query_graph
+			WHERE graph_template_id = ?',
+			array($template_id));
+
+		if ($dq_graphs > 0) {
+			print "ERROR: Graph Template ($template_id) belongs to a Data Query, use --graph-type=ds instead\n";
+			exit(1);
+		}
+
 		$existsAlready = db_fetch_cell_prepared('SELECT gl.id
 			FROM graph_local AS gl
 			INNER JOIN graph_templates AS gt

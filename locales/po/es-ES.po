@@ -872,10 +872,6 @@ msgstr "Borrar datos privados, incluyendo tamaño de columna."
 msgid "Logout Everywhere"
 msgstr "Cerrar sesión en todas partes"
 
-#: auth_profile.php
-msgid "Clear all your Login Session Tokens."
-msgstr "Borrar todos tus tokens de inicio de sesión."
-
 #: auth_profile.php user_admin.php user_group_admin.php
 msgid "User Settings"
 msgstr "Configuraciones de Usuario"
@@ -1101,10 +1097,6 @@ msgstr "Haga click en 'Continuar' para duplicar la(s) siguiente(s) Regla(s). Opc
 #: automation_graph_rules.php automation_tree_rules.php graphs.php
 msgid "Title Format"
 msgstr "Formato de título"
-
-#: automation_graph_rules.php automation_tree_rules.php
-msgid "rule_name"
-msgstr "nombre_regla"
 
 #: automation_graph_rules.php automation_tree_rules.php
 msgid "Click 'Continue' to enable the following Rule(s)."
@@ -1834,10 +1826,6 @@ msgstr "Haga clic en 'Continuar' para duplicar las siguientes opciones SNMP. Opc
 #: automation_snmp.php
 msgid "Name Format"
 msgstr "Formato del nombre"
-
-#: automation_snmp.php
-msgid "name"
-msgstr "Nombre"
 
 #: automation_snmp.php
 msgid "Automation SNMP Options has been Duplicated."
@@ -3935,10 +3923,6 @@ msgid "Click 'Continue' to duplicate the following Data Template(s). You can opt
 msgstr "Haga click en 'Continuar' para duplicar la(s) siguiente(s) Plantilla(s) de datos. Opcionalmente puedes cambiar el formato del título para la(s) nueva(s) Plantilla(s) de datos."
 
 #: data_templates.php
-msgid "template_title"
-msgstr "template_title"
-
-#: data_templates.php
 msgid "Duplicate Data Template(s)"
 msgstr "Duplicar Plantilla(s) de datos"
 
@@ -4685,20 +4669,12 @@ msgid "Click 'Continue' to duplicate the following Graph(s). You can optionally 
 msgstr "Haga click en 'Continuar' para duplicar el/los siguiente(s) gráfico(s). Opcionalmente, puedes cambiar el formato del título para el/los nuevo(s) gráfico(s)."
 
 #: graphs.php
-msgid "<graph_title> (1)"
-msgstr "<graph_title> (1)"
-
-#: graphs.php
 msgid "Duplicate Graph(s)"
 msgstr "Duplicar gráfico(?)"
 
 #: graphs.php
 msgid "Click 'Continue' to convert the following Graph(s) into Graph Template(s).  You can optionally change the title format for the new Graph Template(s)."
 msgstr "Haga click en 'Continuar' para convertir el/los siguiente(s) gráficos en plantilla(s) de gráfico(s). Opcionalmente puedes cambiar el formato del título para la(s) nueva(s) Plantilla(s) de gráfico(s)."
-
-#: graphs.php
-msgid "<graph_title> Template"
-msgstr "<graph_title> Plantilla"
 
 #: graphs.php
 msgid "Click 'Continue' to place the following Graph(s) under the Tree Branch selected below."
@@ -20530,6 +20506,99 @@ msgstr ""
 #: lib/timespan_settings.php:139
 msgid "The custom date range is not valid.  The previous range is still shown."
 msgstr ""
+
+#: auth_profile.php
+#, fuzzy
+#| msgid "Clear all your Login Session Tokens."
+msgid "End all of your login sessions and clear your Login Session Tokens."
+msgstr "Borrar todos tus tokens de inicio de sesión."
+
+#: data_input.php
+msgid "One or more Data Input Methods are in use and cannot be deleted."
+msgstr ""
+
+#: data_queries.php
+msgid "One or more Data Queries are in use and cannot be deleted."
+msgstr ""
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "If this Data Source is no long in use by Graphs, it can be Deleted."
+msgid "One or more Data Source Profiles are in use and cannot be deleted."
+msgstr "Si este Data Source no está en uso por gráficos, puede ser eliminado."
+
+#: gprint_presets.php
+msgid "One or more GPRINT Presets are in use and cannot be deleted."
+msgstr ""
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item does not belong to this Graph Template."
+msgstr "El nombre de esta plantilla de gráficos."
+
+#: graph_templates_items.php graphs_items.php
+msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."
+msgstr ""
+
+#: graph_view.php
+#, fuzzy
+#| msgid "YOU DO NOT HAVE RIGHTS FOR TREE VIEW"
+msgid "YOU DO NOT HAVE RIGHTS FOR ANY GRAPH VIEW"
+msgstr "NO TIENES PERMISOS PARA LA VISTA DE ARBOL"
+
+#: host_templates.php
+#, fuzzy
+#| msgid "Delete Data Query"
+#| msgid_plural "Delete Data Queries"
+msgid "Select a Data Query to add."
+msgstr "Eliminar consulta de datos"
+
+#: host_templates.php
+#, fuzzy
+#| msgid "Selected Graph Template"
+msgid "Select a Graph Template to add."
+msgstr "Plantilla de gráfico seleccionada"
+
+#: host_templates.php
+#, php-format
+msgid "%d Device(s) that are not Up or Recovering were not synchronized.  Use the Devices action 'Sync to Device Template' to synchronize them."
+msgstr ""
+
+#: lib/rrd.php
+#, fuzzy, php-format
+#| msgid "RRD minimum for Data Source '%s' should be '%s'"
+msgid "RRD maximum for Data Source '%s' should be '%s'"
+msgstr "RRD minimo para Data Source '%s' deberia ser '%s'"
+
+#: user_admin.php
+#, fuzzy
+#| msgid "You are not allowed to delete the current login account"
+msgid "You are not allowed to Batch Copy over the current login account or the Primary Admin account"
+msgstr "No tiene permiso para eliminar la cuenta de inicio de sesión actual"
+
+#: user_group_admin.php
+msgid "The Group Prefix is not valid."
+msgstr ""
+
+#: vdef.php
+msgid "One or more VDEFs are in use and cannot be deleted."
+msgstr ""
+
+#~ msgid "rule_name"
+#~ msgstr "nombre_regla"
+
+#~ msgid "name"
+#~ msgstr "Nombre"
+
+#~ msgid "template_title"
+#~ msgstr "template_title"
+
+#~ msgid "<graph_title> (1)"
+#~ msgstr "<graph_title> (1)"
+
+#~ msgid "<graph_title> Template"
+#~ msgstr "<graph_title> Plantilla"
 
 #, php-format
 #~ msgid "Color Template Items [edit Report Item: %s]"

@@ -62,6 +62,17 @@ function get_guest_account() {
 	return 0;
 }
 
+/**
+ * The account in these tests has no pending forced password change.
+ *
+ * @param int $user_id The user signing in.
+ *
+ * @return bool Always false.
+ */
+function auth_password_change_pending($user_id) {
+	return false;
+}
+
 function set_auth_cookie($user) {
 	$GLOBALS['locked_login_calls'][] = 'cookie';
 }

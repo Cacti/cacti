@@ -101,6 +101,15 @@ function get_timespan(&$span, $curr_time, $timespan_given, $first_weekdayid) {
 			# take this day, start and end time fetched from config_settings
 			$span['begin_now'] = strtotime(date('Y-m-d', $curr_time) . ' ' . read_user_setting('day_shift_start'));
 			$span['end_now']   = strtotime(date('Y-m-d', $curr_time) . ' ' . read_user_setting('day_shift_end'));
+
+			# a night shift ends on the next day, so take the shift that is running or starts today
+			if ($span['end_now'] <= $span['begin_now']) {
+				if ($curr_time < $span['end_now']) {
+					$span['begin_now'] = strtotime('-1 day', $span['begin_now']);
+				} else {
+					$span['end_now'] = strtotime('+1 day', $span['end_now']);
+				}
+			}
 			break;
 		case GT_THIS_DAY:
 			# return Year-Month-Day for given 'time since epoch'

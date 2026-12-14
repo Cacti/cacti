@@ -7,15 +7,16 @@
 // (node_modules/screenfull/dist/screenfull.js) loads as a classic <script>
 // without any rewrite, so no post-copy transform is required.
 //
-// jquery and jquery-ui are deliberately NOT synced here: include/js/jquery.js
-// is left on the committed 3.7.1 build, and include/js/jquery-ui.js keeps its
-// `$.uiBackCompat = true;` build that the upstream dist omits. jquery is still
-// pinned in package.json so npm can resolve select2/jstree peer dependencies.
+// jquery is copied from npm too, so a Dependabot bump of the pinned version
+// reaches include/js/jquery.js. jquery-ui is deliberately NOT synced here:
+// include/js/jquery-ui.js keeps its `$.uiBackCompat = true;` build that the
+// upstream dist omits.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const assetMap = Object.freeze({
+	'node_modules/jquery/dist/jquery.js':                             'include/js/jquery.js',
 	'node_modules/d3/dist/d3.js':                                     'include/js/d3.js',
 	'node_modules/screenfull/dist/screenfull.js':                     'include/js/screenfull.js',
 	'node_modules/dompurify/dist/purify.js':                          'include/js/purify.js',
