@@ -23,9 +23,12 @@ function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = '') 
 }
 
 if (!function_exists(__NAMESPACE__ . '\\get_full_script_path')) {
+	\cacti_fixture_source_function($root . '/lib/functions.php', 'log_unsupported_data_input', __NAMESPACE__);
 	\cacti_fixture_source_function($root . '/lib/functions.php', 'get_full_script_path', __NAMESPACE__);
 	\cacti_fixture_source_function($root . '/lib/functions.php', 'get_full_test_script_path', __NAMESPACE__);
 }
+
+const SCRIPT_PATH_REJECTION_REASON = 'The input string uses shell syntax that is not supported together with input fields, such as a field inside backticks, $((...)) or an array subscript.  Put the command in a wrapper script and call that script from the input string.';
 
 beforeEach(function () {
 	$GLOBALS['script_path_rejection_config'] = $GLOBALS['config'];
@@ -42,17 +45,17 @@ afterEach(function () {
 	$GLOBALS['config'] = $GLOBALS['script_path_rejection_config'];
 });
 
-function script_path_rejection_poller($input_string) {
+function script_path_rejection_poller($input_string, $data_input_id = 3) {
 	$GLOBALS['script_path_rejection']['rows'] = array(
-		array('id' => 7, 'data_input_id' => 3, 'type_id' => 1, 'input_string' => $input_string),
+		array('id' => 7, 'data_input_id' => $data_input_id, 'data_input_name' => 'Load', 'type_id' => 1, 'input_string' => $input_string),
 	);
 
 	return get_full_script_path(42);
 }
 
-function script_path_rejection_test($input_string) {
+function script_path_rejection_test($input_string, $data_input_id = 3) {
 	$GLOBALS['script_path_rejection']['rows'] = array(
-		array('id' => 7, 'data_input_id' => 3, 'type_id' => 1, 'input_string' => $input_string),
+		array('id' => 7, 'data_input_id' => $data_input_id, 'data_input_name' => 'Load', 'type_id' => 1, 'input_string' => $input_string),
 		array('id' => 5, 'hostname' => 'host'),
 	);
 
@@ -60,21 +63,46 @@ function script_path_rejection_test($input_string) {
 }
 
 test('rejected input strings are logged and return false instead of an empty command', function (string $template) {
-	expect(script_path_rejection_poller($template))->toBeFalse()
+	static $id = 100;
+
+	expect(script_path_rejection_poller($template, ++$id))->toBeFalse()
 		->and($GLOBALS['script_path_rejection']['logs'])->toHaveCount(1)
-		->and($GLOBALS['script_path_rejection']['logs'][0])->toStartWith('WARNING: Data Input[3] for Data Source[42] produced an empty command');
+		->and($GLOBALS['script_path_rejection']['logs'][0])->toBe("WARNING: Data Input Method[$id] 'Load' cannot run, first seen for Data Source[42].  " . SCRIPT_PATH_REJECTION_REASON);
 
 	$GLOBALS['script_path_rejection']['logs'] = array();
 
-	expect(script_path_rejection_test($template))->toBeFalse()
+	expect(script_path_rejection_test($template, ++$id))->toBeFalse()
 		->and($GLOBALS['script_path_rejection']['logs'])->toHaveCount(1)
-		->and($GLOBALS['script_path_rejection']['logs'][0])->toStartWith('WARNING: Data Input[3] for Data Template[9] and Device[5] produced an empty command');
+		->and($GLOBALS['script_path_rejection']['logs'][0])->toBe("WARNING: Data Input Method[$id] 'Load' cannot run, first seen for Data Template[9] and Device[5].  " . SCRIPT_PATH_REJECTION_REASON);
 })->with(array(
 	'redirection in a substitution' => array('<path_php_binary> $(cmd 2>/dev/null) <field>'),
 	'${...} operator'               => array('cmd ${FOO:-x} <field>'),
 	'arithmetic expansion'          => array('cmd $((1+2)) <field>'),
 	'field inside backticks'        => array('`printf %s <field>`'),
 ));
+
+test('a method is logged once per process until its input string changes', function () {
+	$logs = &$GLOBALS['script_path_rejection']['logs'];
+
+	foreach (['cmd `printf %s <field>`', 'cmd `printf %s <field>`', 'cmd $((<field>))', 'cmd $((<field>))'] as $template) {
+		expect(script_path_rejection_poller($template, 90))->toBeFalse();
+	}
+
+	expect($logs)->toHaveCount(2);
+
+	script_path_rejection_poller('cmd `printf %s <field>`', 91);
+
+	expect($logs)->toHaveCount(3)->and(implode('', $logs))->not->toContain("'v'");
+});
+
+test('an input string without a command is reported as empty', function () {
+	expect(script_path_rejection_poller('', 92))->toBeFalse()
+		->and(script_path_rejection_poller('<gone>', 93))->toBeFalse()
+		->and($GLOBALS['script_path_rejection']['logs'])->toBe([
+			"WARNING: Data Input Method[92] 'Load' cannot run, first seen for Data Source[42].  The input string gives an empty command.",
+			"WARNING: Data Input Method[93] 'Load' cannot run, first seen for Data Source[42].  The input string gives an empty command.",
+		]);
+});
 
 test('accepted input strings are substituted without logging', function () {
 	expect(script_path_rejection_poller('<path_php_binary> -q <path_cacti>/scripts/ss.php "$(printf x)<field>" <unset>'))

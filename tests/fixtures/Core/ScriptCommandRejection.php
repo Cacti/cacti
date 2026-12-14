@@ -92,7 +92,7 @@ function poller_update_poller_cache_from_buffer(array $local_data_ids, array &$p
 	$GLOBALS['fixture_flushes'][] = [$local_data_ids, $poller_items, $poller_id];
 }
 
-foreach (['substitute_script_path', 'get_full_script_path', 'get_full_test_script_path', 'test_data_source'] as $function) {
+foreach (['substitute_script_path', 'data_input_template_is_supported', 'log_unsupported_data_input', 'get_full_script_path', 'get_full_test_script_path', 'test_data_source'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/functions.php', $function, __NAMESPACE__);
 }
 \cacti_fixture_source_function($root . '/lib/utility.php', 'update_poller_cache', __NAMESPACE__);
@@ -108,10 +108,10 @@ function reset_fixture(array $rows, array $assocs) : void {
 	$GLOBALS['fixture_flushes'] = [];
 }
 
-function poller_rows(string $input_string) : array {
+function poller_rows(string $input_string, int $data_input_id = 3) : array {
 	return [
 		['id' => 3, 'type_id' => 1, 'data_template_data_id' => 7, 'data_template_id' => 9, 'active' => 'on', 'rrd_step' => 300],
-		['id' => 7, 'data_input_id' => 3, 'type_id' => 1, 'input_string' => $input_string],
+		['id' => 7, 'data_input_id' => $data_input_id, 'data_input_name' => "Fixture\nmethod", 'type_id' => 1, 'input_string' => $input_string],
 	];
 }
 
@@ -119,12 +119,22 @@ $source = ['id' => 42, 'host_id' => 5, 'poller_id' => 1, 'data_template_id' => 9
 
 // a rejected command is skipped, logged once, and a commit removes the old command
 foreach ([false, true] as $commit) {
-	reset_fixture(poller_rows($rejected), [$fields, []]);
+	reset_fixture(poller_rows($rejected, $commit ? 4 : 3), [$fields, []]);
 	$items = update_poller_cache($source, $commit);
 	check($items === ($commit ? null : []), 'rejected command stores no poller item');
-	check(count($GLOBALS['fixture_logs']) === 1 && str_starts_with($GLOBALS['fixture_logs'][0], 'WARNING: Data Input[3] for Data Source[42] produced an empty command'), 'rejected poller command logged');
+	check(count($GLOBALS['fixture_logs']) === 1 && str_starts_with($GLOBALS['fixture_logs'][0], 'WARNING: Data Input Method[' . ($commit ? 4 : 3) . "] 'Fixture method' cannot run, first seen for Data Source[42]."), 'rejected poller command logged');
 	check($GLOBALS['fixture_flushes'] === ($commit ? [[[42], [], 1]] : []), 'rejected command flushes only on commit');
 }
+
+// a rebuild that meets the same method again, for any number of sources, adds no line
+$before = memory_get_usage();
+
+for ($i = 0; $i < 2000; $i++) {
+	reset_fixture(poller_rows($rejected), [$fields, []]);
+	update_poller_cache(['id' => 100 + $i] + $source, false);
+	check($GLOBALS['fixture_logs'] === [], 'rejected method logged once');
+}
+check(memory_get_usage() - $before < 65536, 'log bookkeeping does not grow with the number of sources');
 
 // an accepted command is stored and committed as before
 foreach ([false, true] as $commit) {
@@ -139,10 +149,10 @@ foreach ([false, true] as $commit) {
 reset_fixture([
 	['id' => 3, 'type_id' => 1, 'data_template_data_id' => 7, 'data_template_id' => 9, 'active' => 'on', 'rrd_step' => 300, 'name' => 'Fixture'],
 	['id' => 5, 'hostname' => 'host'],
-	['id' => 7, 'data_input_id' => 3, 'type_id' => 1, 'input_string' => $rejected],
+	['id' => 7, 'data_input_id' => 6, 'data_input_name' => 'Fixture', 'type_id' => 1, 'input_string' => $rejected],
 	['id' => 5, 'hostname' => 'host'],
 ], [$fields]);
 check(test_data_source(9, 5) === false, 'data source test refuses a rejected command');
-check(count($GLOBALS['fixture_logs']) === 1 && str_starts_with($GLOBALS['fixture_logs'][0], 'WARNING: Data Input[3] for Data Template[9] and Device[5] produced an empty command'), 'rejected test command logged');
+check(count($GLOBALS['fixture_logs']) === 1 && str_starts_with($GLOBALS['fixture_logs'][0], "WARNING: Data Input Method[6] 'Fixture' cannot run, first seen for Data Template[9] and Device[5]."), 'rejected test command logged');
 
 print json_encode(['passed' => 'script-command-rejection'], JSON_THROW_ON_ERROR) . "\n";

@@ -3093,9 +3093,9 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
  *
  * A template that holds a field is declined as a whole when it uses syntax that
  * evaluates text again after quotes are removed or that this scanner does not
- * follow; see $declined below. What a command does with its own arguments is out
- * of reach here: eval, let, test -v, printf -v, declare -i and sh -c evaluate a
- * field they are given, as do shell variables such as RANDOM, OPTIND and PS4.
+ * follow; see $declined below. Each field reaches the command as one argument;
+ * what the command then does with its arguments is up to the author of the
+ * template.
  *
  * @param string $template The command template containing <field> tokens.
  * @param array $escaped_values Map of field name => already-escaped value.
@@ -3452,6 +3452,56 @@ function substitute_script_path($template, $escaped_values) {
 }
 
 /**
+ * data_input_template_is_supported - checks whether a command can be built from the input string
+ * of a Data Input Method once its fields have values
+ *
+ * @param string $input_string The input string of the Data Input Method
+ *
+ * @return bool True if substitute_script_path() accepts the input string, or if it is empty
+ */
+function data_input_template_is_supported($input_string) {
+	$values = array('path_cacti' => 'path', 'path_snmpget' => 'path', 'path_php_binary' => 'path');
+
+	preg_match_all('/<([A-Za-z0-9_]+)>/', $input_string, $matches);
+
+	foreach ($matches[1] as $name) {
+		$values += array($name => "'value'");
+	}
+
+	return trim($input_string) === '' || substitute_script_path($input_string, $values) !== '';
+}
+
+/**
+ * log_unsupported_data_input - logs why no command could be built from the input string of a Data
+ * Input Method. A site can have thousands of Data Sources that use one method, so each input string
+ * is logged once per process, with the first item that needed it. Field values are never logged.
+ *
+ * @param array  $data_source The row with data_input_id, data_input_name and input_string
+ * @param string $affected    The Data Source, or Data Template and Device, that needed the command
+ *
+ * @return void
+ */
+function log_unsupported_data_input($data_source, $affected) {
+	static $logged = array();
+
+	$id = (int) $data_source['data_input_id'];
+
+	if (isset($logged[$id]) && $logged[$id] === $data_source['input_string']) {
+		return;
+	}
+
+	$logged[$id] = $data_source['input_string'];
+
+	if (trim((string) preg_replace('/<[A-Za-z0-9_]+>/', '', (string) $data_source['input_string'])) === '') {
+		$reason = 'The input string gives an empty command.';
+	} else {
+		$reason = 'The input string uses shell syntax that is not supported together with input fields, such as a field inside backticks, $((...)) or an array subscript.  Put the command in a wrapper script and call that script from the input string.';
+	}
+
+	cacti_log(sprintf("WARNING: Data Input Method[%d] '%s' cannot run, first seen for %s.  %s", $id, str_replace(array("\r", "\n"), ' ', $data_source['data_input_name']), $affected, $reason), false);
+}
+
+/**
  * Gets the full path to the script to execute to obtain data for a given data template for
  * testing. this function does not work on SNMP actions, only script-based actions. Used as part
  * of Cacti's lib functionality.
@@ -3467,6 +3517,7 @@ function get_full_test_script_path($data_template_id, $host_id) {
 	$data_source = db_fetch_row_prepared('SELECT ' . SQL_NO_CACHE . '
 		dtd.id,
 		dtd.data_input_id,
+		di.name AS data_input_name,
 		di.type_id,
 		di.input_string
 		FROM data_template_data AS dtd
@@ -3531,7 +3582,7 @@ function get_full_test_script_path($data_template_id, $host_id) {
 	$full_path = substitute_script_path($full_path, $escaped_values);
 
 	if ($full_path === '') {
-		cacti_log(sprintf('WARNING: Data Input[%d] for Data Template[%d] and Device[%d] produced an empty command, its input string is empty or uses shell syntax that cannot be substituted safely', $data_source['data_input_id'], $data_template_id, $host_id), false);
+		log_unsupported_data_input($data_source, sprintf('Data Template[%d] and Device[%d]', $data_template_id, $host_id));
 
 		return false;
 	}
@@ -3552,7 +3603,7 @@ function get_full_script_path($local_data_id) {
 	global $config;
 
 	$data_source = db_fetch_row_prepared('SELECT ' . SQL_NO_CACHE . ' dtd.id, dtd.data_input_id,
-		di.type_id, di.input_string
+		di.name AS data_input_name, di.type_id, di.input_string
 		FROM data_template_data AS dtd
 		INNER JOIN data_input AS di
 		ON dtd.data_input_id = di.id
@@ -3607,7 +3658,7 @@ function get_full_script_path($local_data_id) {
 	$full_path = substitute_script_path($full_path, $escaped_values);
 
 	if ($full_path === '') {
-		cacti_log(sprintf('WARNING: Data Input[%d] for Data Source[%d] produced an empty command, its input string is empty or uses shell syntax that cannot be substituted safely', $data_source['data_input_id'], $local_data_id), false);
+		log_unsupported_data_input($data_source, sprintf('Data Source[%d]', $local_data_id));
 
 		return false;
 	}

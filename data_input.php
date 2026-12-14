@@ -143,6 +143,10 @@ function form_save() {
 			if ($data_input_id) {
 				data_input_save_message($data_input_id);
 
+				if (in_array((int) $save['type_id'], array(DATA_INPUT_TYPE_SCRIPT, DATA_INPUT_TYPE_PHP_SCRIPT_SERVER), true) && !data_input_template_is_supported((string) $save['input_string'])) {
+					raise_message('data_input_unsupported', __('The input string uses shell syntax that is not supported together with input fields, such as a field inside backticks, $((...)) or an array subscript.  Put the command in a wrapper script and call that script from the input string.'), MESSAGE_LEVEL_WARN);
+				}
+
 				/* get a list of each field so we can note their sequence of occurrence in the database */
 				if (!isempty_request_var('id')) {
 					db_execute_prepared('UPDATE data_input_fields SET sequence = 0 WHERE data_input_id = ?', array(get_nfilter_request_var('id')));

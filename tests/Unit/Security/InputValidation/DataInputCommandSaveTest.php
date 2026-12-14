@@ -21,3 +21,18 @@ test('data-input form rejects shell syntax and control characters and keeps quot
 	['echo "$HOME"', false],
 	['echo (label)', false],
 ]);
+
+test('saving an input string that cannot be run still saves it and warns the administrator', function (string $command, int $type, bool $warned) {
+	$result  = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/DataInputCommand.php', ['form', base64_encode($command), (string) $type]);
+	$warning = 'The input string uses shell syntax that is not supported together with input fields, such as a field inside backticks, $((...)) or an array subscript.  Put the command in a wrapper script and call that script from the input string.';
+
+	expect($result['writes'])->toBe(1)
+		->and($result['blocked'])->toBeFalse()
+		->and($result['warnings'])->toBe($warned ? [$warning] : []);
+})->with([
+	'script'                => ['name[<field>]=1', 1, true],
+	'script server'         => ['[[ <field> -eq 1 ]]', 5, true],
+	'method without script' => ['name[<field>]=1', 2, false],
+	'supported'             => ['<path_php_binary> -q <path_cacti>/scripts/query.php --x[0]=<field>', 1, false],
+	'empty'                 => ['', 1, false],
+]);
