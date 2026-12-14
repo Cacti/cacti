@@ -2867,7 +2867,7 @@ function prepare_validate_result(string &$result) : mixed {
  */
 function strip_alpha(mixed $string) : mixed {
 	// strip all non numeric data
-	$string = trim(preg_replace('/[^0-9,.+-]/', '', $string));
+	$string = trim((string) preg_replace('/[^0-9,.+-]/', '', $string ?? ''));
 
 	// check the easy cases first
 	// it has no delimiters, and no space, therefore, must be numeric
