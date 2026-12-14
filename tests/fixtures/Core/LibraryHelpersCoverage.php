@@ -197,10 +197,11 @@ namespace {
 	 * @param string              $debug     The provider debug flag
 	 * @param array<string,mixed> $discovery The discovery document the IdP serves
 	 * @param array<string,mixed> $responses Further scripted responses by URL
+	 * @param array<string,mixed> $settings  Further provider settings, such as link_existing
 	 *
 	 * @return Cacti\Auth\LoginResult The login outcome
 	 */
-	function helpers_oidc_login(string $debug, array $discovery, array $responses = []) : Cacti\Auth\LoginResult {
+	function helpers_oidc_login(string $debug, array $discovery, array $responses = [], array $settings = []) : Cacti\Auth\LoginResult {
 		$discovery_url = 'https://idp.example.test/.well-known/openid-configuration';
 		$provider      = new HelpersOpenIdProvider([
 			'id'                 => 4,
@@ -211,7 +212,7 @@ namespace {
 			'user_id'            => 0,
 			'button_label'       => '',
 			'debug'              => $debug,
-			'parameters'         => json_encode(['client_id' => 'fixture-client', 'client_secret' => 'fixture-secret', 'discovery_url' => $discovery_url]),
+			'parameters'         => json_encode(['client_id' => 'fixture-client', 'client_secret' => 'fixture-secret', 'discovery_url' => $discovery_url] + $settings),
 		]);
 
 		$GLOBALS['helpers_http']       = [$discovery_url => ['success' => true, 'body' => json_encode($discovery), 'error' => '']] + $responses;
@@ -259,12 +260,19 @@ namespace {
 	helpers_expect([$login->success, $login->username], [true, 'linked-user'], 'A linked account is signed in whatever the username claim says');
 
 	// A username claim naming an account linked to another subject is refused.
+	// Link Existing Accounts is on, so only that check can refuse it.
 	$GLOBALS['helpers_claims'] = ['iss' => 'https://idp.example.test', 'sub' => 'subject-4', 'preferred_username' => 'linked-user'];
-	helpers_expect(helpers_oidc_login('', $endpoints, $tokens)->success, false, 'An account linked to another subject is not taken over');
+	helpers_expect(helpers_oidc_login('', $endpoints, $tokens, ['link_existing' => 'on'])->success, false, 'An account linked to another subject is not taken over');
 
-	// An unlinked account that exists is not adopted unless the provider allows it.
+	// An account in another realm is never adopted: the sign-in provisions a new account instead.
 	$GLOBALS['helpers_claims'] = ['iss' => 'https://idp.example.test', 'sub' => 'subject-5', 'preferred_username' => 'local-user'];
-	helpers_expect(helpers_oidc_login('', $endpoints, $tokens)->success, true, 'A username outside the provider realm provisions a new account');
+	helpers_expect(helpers_oidc_login('', $endpoints, $tokens)->success, true, 'A username held outside the provider realm provisions a new account');
+
+	// An account in the provider's realm that was never linked is refused until Link Existing Accounts is on.
+	$connection->exec("INSERT INTO user_auth (id, username, realm) VALUES (3, 'unlinked-user', 1004)");
+	$GLOBALS['helpers_claims'] = ['iss' => 'https://idp.example.test', 'sub' => 'subject-6', 'preferred_username' => 'unlinked-user'];
+	helpers_expect(helpers_oidc_login('', $endpoints, $tokens)->success, false, 'An account that was never linked is not adopted by default');
+	helpers_expect(helpers_oidc_login('', $endpoints, $tokens, ['link_existing' => 'on'])->success, true, 'An account that was never linked is adopted when Link Existing Accounts is on');
 
 	// A discovery document without its required endpoints is refused.
 	foreach (['authorization_endpoint', 'token_endpoint', 'jwks_uri'] as $missing) {

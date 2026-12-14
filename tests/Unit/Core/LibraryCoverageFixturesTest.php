@@ -13,7 +13,7 @@ test('library coverage fixtures pass every assertion', function (string $fixture
 	$lines = explode("\n", trim($output));
 	expect(json_decode(end($lines), true, 512, JSON_THROW_ON_ERROR))->toBe(['passed' => $passed]);
 })->with([
-	'helpers'           => ['LibraryHelpersCoverage.php', [], 44],
+	'helpers'           => ['LibraryHelpersCoverage.php', [], 46],
 	'helpers no vendor' => ['LibraryHelpersCoverage.php', ['no-vendor'], 1],
 	'aggregate'         => ['AggregateLibraryCoverage.php', [], 40],
 	'scheduler'         => ['SchedulerLibraryCoverage.php', [], 23],
