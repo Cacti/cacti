@@ -114,7 +114,7 @@ function manager() {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	function applyFilter() {
 		strURL  = 'managers.php';
-		strURL += '?filter=' + $('#filter').val();
+		strURL += '?filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
@@ -441,9 +441,9 @@ function manager_notifications($id, $header_label) {
 
 	function applyFilter() {
 		strURL  = 'managers.php?action=edit&tab=notifications&id=<?php print $id; ?>';
-		strURL += '&mib=' + $('#mib').val();
+		strURL += '&mib=' + encodeURIComponent($('#mib').val());
 		strURL += '&rows=' + $('#rows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 
 		loadPageNoHeader(strURL);
@@ -679,7 +679,7 @@ function manager_logs($id, $header_label) {
 
 	function applyFilter(objForm) {
 		strURL  = '?header=false&severity=' + $('#severity').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&action=edit&tab=logs&id=<?php print get_filter_request_var('id'); ?>';
 		loadPageNoHeader(strURL);
 	}
@@ -726,7 +726,8 @@ function manager_logs($id, $header_label) {
 			applyFilter();
 		});
 
-		$('#form_snmpagent_manager_logs').on('submit', function() {
+		$('#form_snmpagent_manager_logs').on('submit', function(event) {
+			event.preventDefault();
 			applyFilter();
 		});
 	});
@@ -734,7 +735,7 @@ function manager_logs($id, $header_label) {
 	</script>
 	<tr class='even'>
 		<td>
-			<form name='form_snmpagent_manager_logs' action='managers.php'>
+			<form id='form_snmpagent_manager_logs' name='form_snmpagent_manager_logs' action='managers.php'>
 				<table class='filterTable'>
 					<tr>
 						<td>
@@ -812,7 +813,7 @@ function manager_logs($id, $header_label) {
 		__('Varbinds')
 	);
 
-	$nav = html_nav_bar('managers.php?action=exit&id=' . $id . '&tab=logs&mib=' . get_request_var('mib') . '&filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text), __('Receivers'), 'page', 'main');
+	$nav = html_nav_bar('managers.php?action=edit&id=' . $id . '&tab=logs&filter=' . rawurlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text), __('Log Entries'), 'page', 'main');
 
 	print $nav;
 

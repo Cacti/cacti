@@ -177,6 +177,12 @@ function utilities_view_tech() {
 
 	/* set the default tab */
 	load_current_session_value('tab', 'sess_ts_tabs', 'summary');
+
+	if (!isset($tabs[get_nfilter_request_var('tab')])) {
+		set_request_var('tab', 'summary');
+		$_SESSION['sess_ts_tabs'] = 'summary';
+	}
+
 	$current_tab = get_nfilter_request_var('tab');
 
 	$page = 'utilities.php?action=view_tech&header=false&tab=' . $current_tab;
@@ -3357,7 +3363,7 @@ function snmpagent_utilities_run_eventlog(){
 		strURL += '&severity=' + $('#severity').val();
 		strURL += '&receiver=' + $('#receiver').val();
 		strURL += '&rows=' + $('#rows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -3464,26 +3470,28 @@ function snmpagent_utilities_run_eventlog(){
 
 	html_end_box();
 
-	$sql_where = ' 1';
+	$sql_where  = 'WHERE 1';
+	$sql_params = array();
 
-	/* filter by severity */
-	if(get_request_var('receiver') != '-1') {
-		$sql_where .= " AND snl.manager_id='" . get_request_var('receiver') . "'";
+	/* filter by receiver */
+	if (get_request_var('receiver') != '-1') {
+		$sql_where   .= ' AND snl.manager_id = ?';
+		$sql_params[] = get_request_var('receiver');
 	}
 
 	/* filter by severity */
 	if (get_request_var('severity') == '-1') {
 	/* Show all items */
 	} elseif (!isempty_request_var('severity')) {
-		$sql_where .= " AND snl.severity='" . get_request_var('severity') . "'";
+		$sql_where   .= ' AND snl.severity = ?';
+		$sql_params[] = get_request_var('severity');
 	}
 
 	/* filter by search string */
 	if (get_request_var('filter') != '') {
-		$sql_where .= ' AND (`varbinds` LIKE ' . db_qstr('%' . get_request_var('filter') . '%');
+		$sql_where   .= ' AND snl.varbinds LIKE ?';
+		$sql_params[] = '%' . get_request_var('filter') . '%';
 	}
-
-	$sql_where .= ' ORDER by `time` DESC';
 
 	$sql_query  = "SELECT snl.*, sm.hostname, sc.description
 		FROM snmpagent_notifications_log AS snl
@@ -3491,20 +3499,22 @@ function snmpagent_utilities_run_eventlog(){
 		ON sm.id = snl.manager_id
 		LEFT JOIN snmpagent_cache AS sc
 		ON sc.name = snl.notification
-		WHERE $sql_where
+		$sql_where
+		ORDER BY snl.time DESC
 		LIMIT " . ($rows*(get_request_var('page')-1)) . ',' . $rows;
 
-	$total_rows = db_fetch_cell("SELECT COUNT(*)
+	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*)
 		FROM snmpagent_notifications_log AS snl
 		INNER JOIN snmpagent_managers AS sm
 		ON sm.id = snl.manager_id
 		LEFT JOIN snmpagent_cache AS sc
 		ON sc.name = snl.notification
-		WHERE $sql_where");
+		$sql_where",
+		$sql_params);
 
-	$logs = db_fetch_assoc($sql_query);
+	$logs = db_fetch_assoc_prepared($sql_query, $sql_params);
 
-	$nav = html_nav_bar('utilities.php?action=view_snmpagent_events&severity='. get_request_var('severity').'&receiver='. get_request_var('receiver').'&filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Log Entries'), 'page', 'main');
+	$nav = html_nav_bar('utilities.php?action=view_snmpagent_events&severity='. get_request_var('severity').'&receiver='. get_request_var('receiver').'&filter=' . rawurlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Log Entries'), 'page', 'main');
 
 	form_start('managers.php', 'chk');
 
