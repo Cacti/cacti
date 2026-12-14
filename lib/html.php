@@ -306,7 +306,7 @@ function html_graph_area(&$graph_array, $no_graphs_message = '', $extra_url_args
 						</td><?php } ?>
 					</tr>
 				</table>
-				<div>
+				</div>
 			</td>
 			<?php
 

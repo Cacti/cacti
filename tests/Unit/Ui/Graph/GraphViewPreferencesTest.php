@@ -100,3 +100,10 @@ test('the zoom reads the user\'s Allow Graph to extend to Future choice', functi
 	expect($default)->toBe(array('lib/html_graph.php' => 'on', 'lib/html_tree.php' => 'on'))
 		->and($off)->toBe(array('lib/html_graph.php' => '', 'lib/html_tree.php' => ''));
 });
+
+test('every graph of the preview without thumbnails closes its wrapper div', function () {
+	$markup = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/GraphAreaProbe.php')['markup'];
+
+	expect(substr_count($markup, '<div'))->toBe(4)
+		->and(substr_count($markup, '</div>'))->toBe(4);
+});
