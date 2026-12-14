@@ -608,6 +608,34 @@ function boost_release_rrd_path_lock($lock_name) {
 }
 
 /**
+ * Acquire the lock that orders the poller's buffering decision and insert against Boost clearing
+ * its system flag, while a disabled Boost drains what it buffered.
+ *
+ * @param int $timeout Maximum seconds to wait.
+ *
+ * @return string|false Lock name on success, false on timeout.
+ */
+function boost_acquire_disabled_drain_lock($timeout = 5) {
+	$lock_name = 'boost.disabled.drain';
+	$locked    = db_fetch_cell_prepared('SELECT GET_LOCK(?, ?)', array($lock_name, max(0, (int) $timeout)));
+
+	return $locked ? $lock_name : false;
+}
+
+/**
+ * Release a lock returned by boost_acquire_disabled_drain_lock().
+ *
+ * @param string|false $lock_name Lock name, or false when acquisition failed.
+ *
+ * @return void No value is returned.
+ */
+function boost_release_disabled_drain_lock($lock_name) {
+	if ($lock_name !== false) {
+		db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', array($lock_name));
+	}
+}
+
+/**
  * Acquire exclusive ownership of archive rotation, draining, and on-demand deletion.
  *
  * The lock is connection scoped, so an unexpected process exit releases it automatically. Live
@@ -1282,12 +1310,29 @@ function boost_poller_on_demand(&$results) {
 		error_reporting($previous_error_reporting);
 
 		return $return_value;
-	} elseif ($config['poller_id'] == 1 && read_config_option('boost_rrd_update_system_enable') == 'on' && (boost_get_total_rows(1) > 0 || boost_failure_queue_pending())) {
+	} elseif ($config['poller_id'] == 1 && read_config_option('boost_rrd_update_system_enable') == 'on') {
 		/**
 		 * Boost was turned off with samples still buffered or queued for retry.  Keep buffering until
 		 * poller_boost.php has written them, as an RRDfile that receives a newer sample first drops
-		 * the older ones.
+		 * the older ones.  The lock keeps poller_boost.php from finding the buffer empty and clearing
+		 * the system flag between this decision and the insert.
 		 */
+		$lock_name = boost_acquire_disabled_drain_lock();
+
+		if ($lock_name === false) {
+			cacti_log('WARNING: Boost could not lock the drain of a disabled Boost; samples stay in poller_output for a retry.', false, 'BOOST');
+
+			$results = array();
+
+			return false;
+		}
+
+		if (boost_get_total_rows(1) == 0 && !boost_failure_queue_pending()) {
+			boost_release_disabled_drain_lock($lock_name);
+
+			return true;
+		}
+
 		$value_tuples = array();
 
 		foreach ($results as $result) {
@@ -1300,6 +1345,8 @@ function boost_poller_on_demand(&$results) {
 
 			$results = array();
 		}
+
+		boost_release_disabled_drain_lock($lock_name);
 
 		return false;
 	} else {

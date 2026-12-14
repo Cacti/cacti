@@ -21,8 +21,13 @@ require $root . '/tests/Helpers/SourceSlice.php';
 $config = ['poller_id' => 1, 'connection' => 'online', 'library_path' => __DIR__ . '/BoostDisableDrain', 'base_path' => $root, 'cacti_server_os' => 'unix'];
 $state  = [];
 
-function boost_drain_reset(array $settings, int $rows, array $execute = [], bool $queued = false) {
-	$GLOBALS['state'] = ['settings' => $settings, 'rows' => $rows, 'row_checks' => 0, 'execute' => $execute, 'sql' => [], 'launched' => [], 'queued' => $queued, 'logs' => []];
+function boost_drain_reset(array $settings, int $rows, array $execute = [], bool $queued = false, bool $lock = true) {
+	$GLOBALS['state'] = ['settings' => $settings, 'rows' => $rows, 'row_checks' => 0, 'execute' => $execute, 'sql' => [], 'launched' => [], 'queued' => $queued, 'logs' => [], 'lock' => $lock, 'events' => []];
+}
+function db_fetch_cell_prepared($sql, $params = [], $col_name = '', $log = true, $db_conn = false) {
+	$GLOBALS['state']['events'][] = str_contains($sql, 'RELEASE_LOCK') ? 'release' : 'lock';
+
+	return str_contains($sql, 'GET_LOCK') ? (int) $GLOBALS['state']['lock'] : 1;
 }
 function boost_failure_table_exists_uncached() {
 	return true;
@@ -38,6 +43,7 @@ function set_config_option($name, $value) {
 }
 function boost_get_total_rows($stop_after = 0) {
 	$GLOBALS['state']['row_checks']++;
+	$GLOBALS['state']['events'][] = 'rows';
 
 	return $GLOBALS['state']['rows'];
 }
@@ -48,7 +54,8 @@ function db_fetch_row($sql, $log = true, $db_conn = false) {
 	return ['Value' => 1048576];
 }
 function db_execute($sql, $log = true, $db_conn = false) {
-	$GLOBALS['state']['sql'][] = $sql;
+	$GLOBALS['state']['sql'][]    = $sql;
+	$GLOBALS['state']['events'][] = 'insert';
 
 	return array_key_exists(0, $GLOBALS['state']['execute']) ? array_shift($GLOBALS['state']['execute']) : true;
 }
@@ -71,7 +78,7 @@ function exec_background($command, $args, $redirect = '') {
 
 cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_sizeof', '');
 
-foreach (['boost_poller_on_demand', 'boost_failure_queue_pending', 'boost_flush_output_batch', 'boost_poller_bottom'] as $function) {
+foreach (['boost_poller_on_demand', 'boost_acquire_disabled_drain_lock', 'boost_release_disabled_drain_lock', 'boost_failure_queue_pending', 'boost_flush_output_batch', 'boost_poller_bottom'] as $function) {
 	cacti_fixture_source_function($root . '/lib/boost.php', $function, '');
 }
 
@@ -85,11 +92,16 @@ $verdict = [];
 // Boost was just turned off and its buffer still holds samples: keep buffering.
 boost_drain_reset(['boost_rrd_update_enable' => '', 'boost_rrd_update_system_enable' => 'on'], 1453);
 $results = $samples;
-$verdict['buffered'] = ['direct' => boost_poller_on_demand($results), 'sql' => $GLOBALS['state']['sql']];
+$verdict['buffered'] = ['direct' => boost_poller_on_demand($results), 'sql' => $GLOBALS['state']['sql'], 'events' => $GLOBALS['state']['events']];
 
 // The buffer is empty: write directly again.
 boost_drain_reset(['boost_rrd_update_enable' => '', 'boost_rrd_update_system_enable' => 'on'], 0);
-$verdict['drained'] = ['direct' => boost_poller_on_demand($results), 'sql' => $GLOBALS['state']['sql']];
+$verdict['drained'] = ['direct' => boost_poller_on_demand($results), 'sql' => $GLOBALS['state']['sql'], 'events' => $GLOBALS['state']['events']];
+
+// Boost holds the drain lock while it decides on the flag: keep the samples for the next pass.
+boost_drain_reset(['boost_rrd_update_enable' => '', 'boost_rrd_update_system_enable' => 'on'], 1453, [], false, false);
+$results = $samples;
+$verdict['lock_busy'] = ['direct' => boost_poller_on_demand($results), 'acknowledged' => count($results), 'events' => $GLOBALS['state']['events']];
 
 // Boost has been off for a while: no buffer lookup at all.
 boost_drain_reset(['boost_rrd_update_enable' => '', 'boost_rrd_update_system_enable' => ''], 1453);
