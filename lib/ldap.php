@@ -896,10 +896,26 @@ class Ldap {
 		$reason    = '';
 		$member_dn = $this->ResolveGroupMemberDn($ldap_conn, $account, $reason);
 
-		// The user name counts as well, for groups that list user names. A bare name that
-		// the server bound to an account of another name, such as a display name, does not.
-		// When the entry cannot be told, the server must have named the account.
-		$named = $account === '' ? $reason === '' : (strcasecmp($account, $this->username) === 0 || strpbrk($this->dn, '@\\') !== false);
+		// The user name counts as well, for groups that list user names. When the entry
+		// cannot be told, the server must have named the account.
+		$named = $account === '' ? $reason === '' : strcasecmp($account, $this->username) === 0;
+
+		// A server can accept a bare name that is no account name, such as a display name,
+		// while Cacti signs in the account of that name. So it must name the bound entry.
+		// The bind name holds the user name escaped, which can add a backslash.
+		if ($account !== '' && !$named) {
+			$template = str_replace(ldap_escape($this->username, '', LDAP_ESCAPE_DN), '', $this->dn);
+			$named    = strpbrk($this->username . $template, '@\\') !== false;
+
+			if (!$named && $member_dn !== '') {
+				$named = $this->IsNameOfEntry($ldap_conn, $member_dn);
+
+				if (!$named) {
+					$member_dn = '';
+					$reason    = 'the user name is not a name of the entry that signed in';
+				}
+			}
+		}
 
 		if ($member_dn !== '') {
 			$response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $member_dn);
@@ -923,6 +939,45 @@ class Ldap {
 	}
 
 	/**
+	 * Check that the user name is a name of this entry: its account name, uid or cn.
+	 *
+	 * An account name wins: a uid or cn does not count when another entry has the
+	 * user name as its account name.
+	 *
+	 * @param resource|LDAP\Connection $ldap_conn The LDAP connection the user is bound on.
+	 * @param string $entry_dn The DN of the entry.
+	 *
+	 * @return bool True when the entry has that name and no other entry owns it.
+	 */
+	protected function IsNameOfEntry($ldap_conn, $entry_dn) {
+		// the filter for the entry, and the one for another entry that owns the name
+		$filters = array(
+			'(sAMAccountName=<name>)' => '',
+			'(uid=<name>)'            => '(sAMAccountName=<name>)',
+			'(cn=<name>)'             => '(|(sAMAccountName=<name>)(uid=<name>))',
+		);
+		$name    = array('name' => $this->username);
+
+		foreach ($filters as $own => $other) {
+			$search = ldap_read($ldap_conn, $entry_dn, cacti_ldap_filter($own, $name), array('dn'));
+
+			if ($search === false || ldap_count_entries($ldap_conn, $search) !== 1) {
+				continue;
+			}
+
+			if ($other === '') {
+				return true;
+			}
+
+			$search = ldap_search($ldap_conn, $this->search_base, cacti_ldap_filter($other, $name), array('dn'));
+
+			return $search !== false && ldap_errno($ldap_conn) === 0 && ldap_count_entries($ldap_conn, $search) === 0;
+		}
+
+		return false;
+	}
+
+	/**
 	 * Name the entry whose group membership decides the login of the bound user.
 	 *
 	 * A bind name that is a DN is that entry. For any other name the server is
@@ -934,7 +989,7 @@ class Ldap {
 	 * found one entry.
 	 *
 	 * @param resource|LDAP\Connection $ldap_conn The LDAP connection the user is bound on.
-	 * @param string $account Set to the account name when the server names one.
+	 * @param string $account Set to the account name or DN when the server names one.
 	 * @param string $reason Set when the entry cannot be told.
 	 *
 	 * @return string The DN, or '' when no entry was found or it cannot be told.
@@ -951,7 +1006,9 @@ class Ldap {
 		$templates = array('(userPrincipalName=<dn>)', '(|(uid=<dn>)(cn=<dn>))');
 
 		if (strncasecmp($identity, 'dn:', 3) === 0 && strlen($identity) > 3) {
-			return substr($identity, 3);
+			$account = substr($identity, 3);
+
+			return $account;
 		}
 
 		if (preg_match('/^u:([^\\\\]+)\\\\(.+)$/is', $identity, $matches)) {
