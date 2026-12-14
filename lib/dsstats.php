@@ -853,6 +853,11 @@ function dsstats_poller_output(&$rrd_update_array) {
 								$ds_type          = $ds_types[$result['rrd_name']]['data_source_type_id'];
 							}
 
+							/* a data source without a usable step is divided by the Poller Interval instead of by zero */
+							if ((int) $polling_interval < 1) {
+								$polling_interval = read_poller_interval();
+							}
+
 							switch ($ds_type) {
 							case 2:	// COUNTER
 							case 6:	// DCOUNTER

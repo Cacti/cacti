@@ -65,6 +65,7 @@ function db_fetch_cell_prepared(\$sql, \$params = array(), \$col = '', \$log = t
 function db_fetch_assoc_prepared(\$sql, \$params = array()) { return array(); }
 function db_fetch_assoc(\$sql) { return array(); }
 function read_config_option(\$name, \$force = false) { return 300; }
+function read_poller_interval(\$force = false) { return 300; }
 function cacti_sizeof(\$v) { return is_array(\$v) ? count(\$v) : 0; }
 function array_rekey(\$arr, \$k, \$v) { return array(); }
 function db_execute_prepared(\$sql, \$params = array()) {

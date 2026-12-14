@@ -70,6 +70,12 @@ fi
 if [[ -f tests/fixtures/Core/StoredTextAndPasswordHint.php ]]; then
 	run_probe StoredTextAndPasswordHint.php stored-text-password-hint
 fi
+if [[ -f tests/fixtures/Core/PollerIntervalReaders.php ]]; then
+	run_probe PollerIntervalReaders.php poller-interval-readers > /dev/null
+fi
+if [[ -f tests/fixtures/Core/UserSettingAndMessageScope.php ]]; then
+	run_probe UserSettingAndMessageScope.php user-setting-and-message-scope > /dev/null
+fi
 if [[ -f tests/fixtures/Core/TableColumnSizing.php ]]; then
 	case_number=0
 	for request in '{}' '{"action":"go"}' '{"action":"change","tab":"devices"}' '{"action":"reset","report":"summary"}' '{"action":"edit"}'; do
