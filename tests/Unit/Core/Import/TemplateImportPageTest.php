@@ -81,6 +81,49 @@ test('the import previews pre-select new templates whether or not a files box co
 		->and($source)->toMatch('/\$\((\'#contents\'\)\.find\()?\'tr\[id\^="line_import_new_"\]\'\)\.each\(function\(event\) \{\s*selectUpdateRow\(event, \$\(this\)\);/');
 })->with(array('templates_import.php', 'package_import.php'));
 
+test('a selective import also imports the new objects the selected template references', function () {
+	$hash = fn (string $code, string $c) => 'hash_' . $code . '0103' . str_repeat($c, 32);
+
+	$tables = array('graph_templates', 'graph_templates_item', 'graph_template_input', 'data_template', 'data_template_rrd', 'host_template',
+		'data_input', 'data_input_fields', 'snmp_query', 'snmp_query_graph', 'snmp_query_graph_sv', 'snmp_query_graph_rrd_sv',
+		'graph_templates_gprint', 'cdef', 'cdef_items', 'vdef', 'vdef_items', 'data_source_profiles');
+
+	$schema = array_map(fn ($table) => "CREATE TABLE $table (id INTEGER PRIMARY KEY, hash TEXT DEFAULT '')", $tables);
+	$schema[] = "CREATE TABLE data_source_profiles_rra (id INTEGER PRIMARY KEY, name TEXT DEFAULT '')";
+
+	/* the graph template uses new CDEF c, which uses new CDEF d, and existing CDEF e; new CDEF f is not used */
+	$xml = array(
+		$hash('00', 'a') => array('name' => 'Traffic', 'items' => array($hash('10', '1') => array('cdef_id' => $hash('05', 'c'))),
+			'other' => array($hash('10', '2') => array('cdef_id' => $hash('05', 'e')))),
+		$hash('05', 'c') => array('name' => 'c', 'items' => array($hash('14', '3') => array('value' => $hash('05', 'd')))),
+		$hash('05', 'd') => array('name' => 'd'),
+		$hash('05', 'e') => array('name' => 'e'),
+		$hash('05', 'f') => array('name' => 'f'),
+	);
+
+	$verdict = cacti_import_export_probe(array(
+		'slice'     => array(array('lib/import.php', 'import_xml_data'), array('lib/import.php', 'import_new_dependencies'), array('lib/import.php', 'parse_xml_hash'),
+			array('lib/import.php', 'check_hash_type'), array('lib/import.php', 'check_hash_version'), array('lib/import.php', 'import_hash_type_order')),
+		'schema'    => $schema,
+		'db'        => array('cdef' => array(array('id' => 4, 'hash' => str_repeat('e', 32)))),
+		'globals'   => array('preview_only' => true),
+		'returns'   => array('xml2array' => $xml, 'xml_to_graph_template' => array(), 'xml_to_cdef' => array(), 'graph_template_input_xml_preflight' => true),
+		'call'      => 'import_xml_data',
+		'arguments' => array('<xml/>', false, 1, false, false, array(str_repeat('a', 32))),
+	));
+
+	$imported = array();
+
+	foreach ($verdict['calls'] as $call) {
+		if (in_array($call[0], array('xml_to_cdef', 'xml_to_graph_template'), true)) {
+			$imported[] = $call[0] . ':' . $call[1][0][0];
+		}
+	}
+
+	expect($verdict['error'])->toBeNull()
+		->and($imported)->toBe(array('xml_to_cdef:c', 'xml_to_cdef:d', 'xml_to_graph_template:a'));
+});
+
 test('the preview keeps the dependencies of each template for the Dependencies column', function () {
 	$dep = 'hash_050103' . str_repeat('d', 32);
 
