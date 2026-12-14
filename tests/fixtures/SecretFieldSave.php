@@ -36,6 +36,9 @@ function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options =
 function read_config_option($name, $force = false) {
 	return $name === 'poller_interval' ? 300 : '';
 }
+function read_poller_interval($force = false) {
+	return (int) read_config_option('poller_interval', $force);
+}
 function is_realm_allowed($realm, $check_user = false) {
 	return $GLOBALS['settings_realm'] ?? true;
 }
