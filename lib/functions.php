@@ -6038,7 +6038,12 @@ function sanitize_uri($uri) {
 	if (strpos($uri, 'graph_view.php')) {
 		if (!strpos($uri, 'action=')) {
 			$action = get_nfilter_request_var('action');
-			$uri    = $uri . (strpos($uri, '?') ? '&':'?') . 'action=' . (is_array($action) ? '' : $action);
+
+			/* Keep the view mode of the current page.  Any other action, such as
+			 * 'login' from the login form, is not a view and gives an empty page. */
+			if (in_array($action, array('tree', 'tree_content', 'list', 'preview'), true)) {
+				$uri .= (strpos($uri, '?') ? '&':'?') . 'action=' . $action;
+			}
 		}
 	}
 
