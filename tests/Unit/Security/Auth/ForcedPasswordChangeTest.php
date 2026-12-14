@@ -67,10 +67,11 @@ test('a signed in session without the change flag is still sent to the change pa
 		->and($result['session']['sess_change_password'])->toBeTrue();
 });
 
-test('a session whose change flag is already set is sent to the change password form', function () use ($changeForm) {
+test('a change flag the database no longer holds is cleared and the session continues to the page', function () {
 	$result = forced_password_change_probe(forced_password_change_request('', 'on', array('session' => array('sess_user_id' => 7, 'sess_change_password' => true))));
 
-	expect($result['location'])->toBe($changeForm);
+	expect($result['location'])->toBe('')
+		->and($result['session'])->toBe(array('sess_user_id' => 7));
 });
 
 test('a restored session without a pending change continues to the page', function () {
@@ -93,12 +94,18 @@ test('only a local account that may change its password is sent to the change pa
 		->and($nobody['session'])->toBe(array());
 });
 
-test('the sign in does not issue a remember-me cookie while a change is pending', function () {
-	$pending = forced_password_change_probe(array('mode' => 'cookie', 'user' => array('id' => 7, 'must_change_password' => 'on'), 'options' => array('auth_cache_enabled' => 'on')));
-	$clear   = forced_password_change_probe(array('mode' => 'cookie', 'user' => array('id' => 7, 'must_change_password' => ''), 'options' => array('auth_cache_enabled' => 'on')));
+test('the sign in does not issue a remember-me cookie while the change password form is pending', function () {
+	$cookie = function (int $id, string $must_change, string $password_change) : bool {
+		$scenario = forced_password_change_request($must_change, $password_change, array('mode' => 'cookie', 'user' => array('id' => $id), 'options' => array('auth_cache_enabled' => 'on')));
 
-	expect($pending['cookie'])->toBeFalse()
-		->and($clear['cookie'])->toBeTrue();
+		return forced_password_change_probe($scenario)['cookie'];
+	};
+
+	expect($cookie(7, 'on', 'on'))->toBeFalse()
+		->and($cookie(7, '', 'on'))->toBeTrue()
+		/* a flag that never sends the user to the change password form does not cost the cookie */
+		->and($cookie(7, 'on', ''))->toBeTrue()
+		->and($cookie(8, 'on', 'on'))->toBeTrue();
 });
 
 test('a password below the forced rules is refused when the account may not change it', function () {

@@ -88,6 +88,9 @@ if ($auth_method != 0) {
 		 * restored from a remember-me cookie can not skip it before any page runs */
 		if (!empty($_SESSION['sess_user_id']) && auth_password_change_pending($_SESSION['sess_user_id'])) {
 			$_SESSION['sess_change_password'] = true;
+		} else {
+			/* the database decides, so a change an administrator withdrew no longer applies */
+			unset($_SESSION['sess_change_password']);
 		}
 
 		if (isset($_SESSION['sess_change_password'])) {
