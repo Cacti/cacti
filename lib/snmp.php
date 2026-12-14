@@ -329,15 +329,16 @@ function cacti_snmp_session($hostname, $community, $version, $auth_user = '', $a
  * @param mixed $environ The environ.
  * @param mixed $engineid The engineid.
  * @param int $value_output_format The value output format.
+ * @param callable|null $native_get Optional replacement for the extension call, used by tests.
  *
  * @return string Formatted SNMP value, or `U` when the request fails.
  */
 function cacti_snmp_get($hostname, $community, $oid, $version, $auth_user = '', $auth_pass = '',
 	$auth_proto = '', $priv_pass = '', $priv_proto = '', $context = '',
 	$port = 161, $timeout_ms = 500, $retries = 0, $environ = 'SNMP',
-	$engineid = '', $value_output_format = SNMP_STRING_OUTPUT_GUESS) {
+	$engineid = '', $value_output_format = SNMP_STRING_OUTPUT_GUESS, $native_get = null) {
 
-	global $config, $snmp_error;
+	global $config, $snmp_error, $banned_snmp_strings;
 
 	$max_oids   = 1;
 	$snmp_error = '';
@@ -357,9 +358,23 @@ function cacti_snmp_get($hostname, $community, $oid, $version, $auth_user = '', 
 
 		$timeout_us = (int) ($timeout_ms * 1000);
 		$snmp_value = 'U';
+		$warning    = '';
+
+		/* keep the extension's warning: it is the only place a device that
+		 * does not implement the object ("No Such Object", "No Such Instance",
+		 * "No more variables") is told apart from a real failure */
+		set_error_handler(function($level, $message) use (&$warning) {
+			if ($warning === '') {
+				$warning = $message;
+			}
+
+			return true;
+		}, E_WARNING | E_USER_WARNING);
 
 		try {
-			if ($version == '1') {
+			if ($native_get !== null) {
+				$snmp_value = $native_get();
+			} elseif ($version == '1') {
 				$snmp_value = @snmpget(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} elseif ($version == '2') {
 				$snmp_value = @snmp2_get(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
@@ -380,10 +395,29 @@ function cacti_snmp_get($hostname, $community, $oid, $version, $auth_user = '', 
 			}
 		} catch (\Throwable $ex) {
 			$snmp_error = $ex->getMessage();
+		} finally {
+			restore_error_handler();
 		}
 
 		if ($snmp_value === false) {
-			cacti_log("WARNING: SNMP Error:'$snmp_error', Device:'$hostname', OID:'$oid'", false, $environ);
+			$absent = false;
+
+			/* a device that lacks the object is not a failure: report U with a debug
+			 * log only. The binary method instead gets '' back from format_snmp_string(),
+			 * which blanks any value containing a banned string, and logs nothing. */
+			foreach ($banned_snmp_strings as $item) {
+				if (strpos($warning, $item) !== false) {
+					$absent = true;
+					break;
+				}
+			}
+
+			if ($absent) {
+				cacti_log("SNMP: Object not present, Device:'$hostname', OID:'$oid'", false, $environ, POLLER_VERBOSITY_DEBUG);
+			} else {
+				cacti_log("WARNING: SNMP Error:'" . ($warning !== '' ? $warning : $snmp_error) . "', Device:'$hostname', OID:'$oid'", false, $environ);
+			}
+
 			$snmp_value = 'U';
 		} else {
 			$snmp_value = format_snmp_string($snmp_value, false, $value_output_format);
