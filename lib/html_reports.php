@@ -1090,8 +1090,23 @@ function reports_item_branch_allowed($tree_id, $branch_id) {
 }
 
 /**
- * Names the graph, device, graph template or tree a report item uses, or Restricted when the
- * current user may not view it. Used as part of Cacti's lib functionality.
+ * Checks whether the branch of a report item is still in a tree. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @param int $branch_id The id of the branch.
+ *
+ * @return bool True when the branch exists.
+ */
+function reports_item_branch_exists($branch_id) {
+	return db_fetch_cell_prepared('SELECT id
+		FROM graph_tree_items
+		WHERE id = ?',
+		array($branch_id)) > 0;
+}
+
+/**
+ * Names the graph, device, graph template or tree a report item uses, Restricted when the
+ * current user may not view it, or Deleted when it is gone. Used as part of Cacti's lib functionality.
  *
  * @param string $type The object type: graph, device, graph_template or tree.
  * @param int    $id   The id of the object.
@@ -1099,6 +1114,10 @@ function reports_item_branch_allowed($tree_id, $branch_id) {
  * @return string The name to show.
  */
 function reports_item_object_name($type, $id) {
+	if ($id <= 0) {
+		return $id == -1 ? __('Any') : __('None');
+	}
+
 	$sql = array(
 		'graph'          => 'SELECT title_cache FROM graph_templates_graph WHERE local_graph_id = ?',
 		'device'         => 'SELECT description FROM host WHERE id = ?',
@@ -1106,7 +1125,13 @@ function reports_item_object_name($type, $id) {
 		'tree'           => 'SELECT name FROM graph_tree WHERE id = ?',
 	);
 
-	return reports_item_object_allowed($type, $id) ? db_fetch_cell_prepared($sql[$type], array($id)) : __('Restricted');
+	$name = db_fetch_cell_prepared($sql[$type], array($id));
+
+	if ($name === false || $name === null) {
+		return __('Deleted');
+	}
+
+	return reports_item_object_allowed($type, $id) ? $name : __('Restricted');
 }
 
 /**
@@ -1231,6 +1256,17 @@ function reports_item_edit() {
 		);
 	} else {
 		$branches = array();
+	}
+
+	/* keep a saved tree or branch that is not in the list, or the form would select another one by itself */
+	if ($report_item['item_type'] == REPORTS_ITEM_TREE && !empty($report_item['id'])) {
+		if ($report_item['tree_id'] > 0 && !isset($trees[$report_item['tree_id']])) {
+			$trees[$report_item['tree_id']] = reports_item_object_name('tree', $report_item['tree_id']);
+		}
+
+		if ($report_item['branch_id'] > 0 && !isset($branches[$report_item['branch_id']])) {
+			$branches[$report_item['branch_id']] = reports_item_branch_exists($report_item['branch_id']) ? __('Restricted') : __('Deleted');
+		}
 	}
 
 	/* the classic theme lists every choice of a callback field, so list only those the user may view */
@@ -1985,7 +2021,7 @@ function display_reports_items($report_id) {
 		foreach ($items as $item) {
 			switch ($item['item_type']) {
 			case REPORTS_ITEM_GRAPH:
-				$item_details = __('Graph: %s', is_graph_allowed($item['local_graph_id']) ? get_graph_title($item['local_graph_id']) : __('Restricted'));
+				$item_details = __('Graph: %s', reports_item_object_name('graph', $item['local_graph_id']));
 
 				if ($css == 'on') {
 					$align = __('Using CSS');
@@ -2062,7 +2098,7 @@ function display_reports_items($report_id) {
 						}
 					}
 				} elseif ($item['branch_id'] > 0) {
-					$item_details .= __(', Branch: %s', __('Restricted'));
+					$item_details .= __(', Branch: %s', cacti_sizeof($branch_details) ? __('Restricted') : __('Deleted'));
 				}
 
 				if ($item['graph_name_regexp'] != '') {
