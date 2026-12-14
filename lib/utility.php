@@ -2317,10 +2317,7 @@ function utilities_get_system_memory() : array {
 }
 
 function utility_php_sort_extensions(mixed $a, mixed $b) : int {
-	$name_a = $a['name'] ?? '';
-	$name_b = $b['name'] ?? '';
-
-	return strcasecmp($name_a, $name_b);
+	return strcasecmp((string) $a, (string) $b);
 }
 
 function utility_php_extensions() : array {
@@ -2410,7 +2407,7 @@ function utility_get_formatted_bytes(mixed $input_value, string $wanted_type, mi
 		$input_value = floatval($matches[1]);
 
 		if (isset($matches[2])) {
-			$default_type = $matches[2];
+			$default_type = cacti_strtoupper($matches[2]);
 		}
 
 		if (isset($multiplier[$default_type])) {
