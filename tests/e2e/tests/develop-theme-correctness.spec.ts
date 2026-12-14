@@ -1057,7 +1057,7 @@ test('emerald card body colours all sixteen series distinctly', async ({ page })
 	const strokes = await page.locator('.ccSparkLine').evaluateAll(lines => lines.map(line => getComputedStyle(line).stroke));
 	expect(strokes).toHaveLength(16);
 	expect(new Set(strokes).size).toBe(16);
-	expect(strokes[0]).toBe('rgb(111, 224, 95)');
+	expect(strokes[0]).toBe('rgb(25, 230, 25)');
 	expect(strokes[2]).toBe('rgb(242, 212, 92)');
 	expect(strokes[15]).toBe('rgb(238, 101, 43)');
 });
