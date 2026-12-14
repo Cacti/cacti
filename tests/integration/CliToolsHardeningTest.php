@@ -521,6 +521,17 @@ test('add_graphs ds mode only uses the graph template of the data query graph ty
 	expect((int) clihard_cell('SELECT COUNT(*) FROM graph_local WHERE host_id = ?', array($fixture['host'])))->toBe(2);
 });
 
+test('add_graphs cg mode rejects a graph template that belongs to a data query', function () {
+	$fixture = clihard_fixture();
+	$count   = static fn (): int => (int) clihard_cell('SELECT COUNT(*) FROM graph_local WHERE host_id = ?', array($fixture['host']));
+	$before  = $count();
+
+	[$status, $output] = clihard_run('cli/add_graphs.php', array('--graph-type=cg', '--graph-template-id=' . $fixture['gt_dq'], '--host-id=' . $fixture['host']));
+	expect($status)->toBe(1, $output)
+		->and($output)->toContain('belongs to a Data Query, use --graph-type=ds');
+	expect($count())->toBe($before);
+});
+
 test('copy_user requires a new user name and exits non-zero when it copies nothing', function () {
 	clihard_fixture();
 
