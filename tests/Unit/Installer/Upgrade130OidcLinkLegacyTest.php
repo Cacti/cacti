@@ -119,3 +119,14 @@ test('existing OpenID Connect providers get a 90-day legacy linking window for c
 		->and($log)->toContain("SECURITY: Upgrade turned on 'Link Accounts Created Before Identity Linking' for Login Provider 'Corporate' (id 1) until $until, for accounts up to id 12")
 		->and($log)->toContain("Login Provider 'Broken' (id 4)");
 });
+
+test('an upgrade from a release without login providers changes nothing', function () {
+	$this->conn->exec('DROP TABLE login_providers');
+
+	ob_start();
+	upgrade_oidc_link_legacy_1_3_0();
+	ob_end_clean();
+
+	expect((string) file_get_contents($this->log))->not->toContain('SECURITY')
+		->and($this->conn->query("SELECT COUNT(*) FROM sqlite_master WHERE name = 'login_providers'")->fetchColumn())->toBe(0);
+});

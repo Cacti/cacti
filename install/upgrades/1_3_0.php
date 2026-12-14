@@ -54,6 +54,11 @@ function upgrade_to_1_3_0() : void {
 		KEY user_id (user_id)
 	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Links OpenID Connect issuer and subject pairs to user accounts'");
 
+	// OpenID Connect providers exist only on develop installs, whose
+	// login_providers table is already in place; an upgrade from 1.2.x has no
+	// such provider for login_providers_convert_1_3_0() to bring in.
+	upgrade_oidc_link_legacy_1_3_0();
+
 	upgrade_rate_limiter_state_table();
 
 	db_install_change_column('version', ['name' => 'cacti', 'type' => 'char(30)', 'NULL' => false, 'default' => '']);
@@ -735,8 +740,6 @@ function upgrade_to_1_3_0() : void {
 	// Runs last: reads the now schema-complete user_domains/user_domains_ldap
 	// rows (every legacy column above has landed) before dropping them.
 	login_providers_convert_1_3_0();
-
-	upgrade_oidc_link_legacy_1_3_0();
 }
 
 /**
@@ -752,7 +755,11 @@ function upgrade_to_1_3_0() : void {
  * upgrade can run again safely. Providers created later default to off.
  */
 function upgrade_oidc_link_legacy_1_3_0() : void {
-	// login_providers_convert_1_3_0() has created login_providers.
+	// Asked directly: db_table_exists() caches its answer for the process.
+	if (!db_fetch_cell_prepared('SHOW TABLES LIKE ?', ['login_providers'])) {
+		return;
+	}
+
 	$providers = db_install_fetch_assoc('SELECT id, name, parameters FROM login_providers WHERE type = ?', [PROVIDER_TYPE_OPENID]);
 	$max_user  = db_install_fetch_cell('SELECT MAX(id) FROM user_auth');
 
