@@ -259,7 +259,7 @@ $fields_profile_edit = [
 		'description'   => __('How long can data be missing before RRDtool records unknown data.  Increase this value if your Data Source is unstable and you wish to carry forward old data rather than show gaps in your graphs.  This value is multiplied by the X-Files Factor to determine the actual amount of time.'),
 		'array'         => $heartbeats,
 		'value'         => '|arg1:heartbeat|',
-		'default'       => (read_config_option('poller_interval') * 2),
+		'default'       => 2 * ((int) read_config_option('poller_interval') ?: 300),
 	],
 	'x_files_factor' => [
 		'method'        => 'textbox',
