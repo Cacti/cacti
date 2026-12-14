@@ -763,9 +763,9 @@ require_once(CACTI_PATH_LIBRARY . '/aggregate.php');
 require_once(CACTI_PATH_LIBRARY . '/api_automation.php');
 require_once(CACTI_PATH_INCLUDE . '/domain.php');
 
-// The CSRF guard resolves Symfony classes as include/csrf.php is evaluated,
-// so the autoloader has to be registered first.  During a fresh install the
-// vendor directory may not exist yet; CactiCsrfGuard degrades in that case.
+// The check near the top of this file already stopped a request without
+// include/vendor.  The CSRF guard below does not depend on it either way; it
+// loads its own classes from lib/Csrf.
 if (is_file($vendor_autoload)) {
 	require_once($vendor_autoload);
 }
