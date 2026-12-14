@@ -1,0 +1,1 @@
+Add Cacti's own clock component under lib/Clock on the PSR-20 interface, with native, monotonic and mock clocks, a global clock that DatePoint and now() read, and the rate limiter reading the time through it

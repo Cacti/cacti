@@ -188,7 +188,9 @@ function check_auth_cookie() : int|false {
 					return false;
 				}
 
-				if (!auth_cookie_user_currently_allowed($user_info)) {
+				// A remember-me sign in also counts as activity for the inactive
+				// account policy, which disables an account past the limit instead
+				if (!auth_cookie_user_currently_allowed($user_info) || !secpass_login_expiry_check((int) $user_info['id'], time())) {
 					db_execute_prepared('DELETE FROM user_auth_cache
 						WHERE user_id = ?',
 						[$user_info['id']]);
@@ -255,13 +257,15 @@ function auth_cookie_user_currently_allowed(array $user_info) : bool {
  * @return bool False when the account is locked and must not be let in.
  */
 function cacti_auth_transition(int $user_id, string $reason = 'login') : bool {
-	$locked = db_fetch_cell_prepared('SELECT locked
+	// Read the account as the session is bound, so one locked or disabled since
+	// its credential or cookie was checked is not let in
+	$account = db_fetch_row_prepared('SELECT locked, enabled
 		FROM user_auth
 		WHERE id = ?',
 		[$user_id]);
 
-	if ($locked === false || $locked == 'on') {
-		cacti_log(sprintf('SECURITY: auth transition blocked for unavailable or locked user %d, reason %s', $user_id, $reason), false, 'AUTH');
+	if (!is_array($account) || $account === [] || $account['locked'] == 'on' || $account['enabled'] != 'on') {
+		cacti_log(sprintf('SECURITY: auth transition blocked for unavailable, locked or disabled user %d, reason %s', $user_id, $reason), false, 'AUTH');
 
 		return false;
 	}
@@ -288,6 +292,9 @@ function cacti_auth_transition(int $user_id, string $reason = 'login') : bool {
 	// the theme and language cached before sign-in belong to no user
 	kill_session_var('selected_theme');
 	kill_session_var(SESS_USER_LANGUAGE);
+
+	// Forms rendered for the previous identity must not post as the new one.
+	csrf_guard()->rotate();
 
 	cacti_log(sprintf('NOTE: auth transition completed for user %d, reason %s', $user_id, $reason), false, 'AUTH', POLLER_VERBOSITY_MEDIUM);
 
@@ -341,6 +348,256 @@ function is_template_account(null|int|string $user_id) : bool {
 	}
 
 	return false;
+}
+
+/**
+ * Checks whether the inactive account policy has to leave an account enabled.
+ * Account 1, the Primary Admin, the guest account and every account used as a
+ * user template are exempt, so the policy can neither lock out the
+ * administrator nor break guest access or new user creation. The guest and
+ * template settings may hold either an id or a username, as
+ * get_guest_account() and get_template_account() accept.
+ *
+ * @param int $user_id The id of the account.
+ *
+ * @return bool True if the account is exempt, otherwise false.
+ */
+function secpass_expire_exempt(int $user_id) : bool {
+	// Account 1 is the original admin account and stays exempt whoever the Primary Admin is
+	if ($user_id <= 1 || (int) read_config_option('admin_user') === $user_id) {
+		return true;
+	}
+
+	foreach (['guest_user', 'user_template'] as $setting) {
+		$value = read_config_option($setting);
+
+		if ($value != '' && $value != '0') {
+			$account = db_fetch_cell_prepared('SELECT id
+				FROM user_auth
+				WHERE username = ?
+				OR id = ?',
+				[$value, $value]);
+
+			if ((int) $account === $user_id) {
+				return true;
+			}
+		}
+	}
+
+	// Login provider templates and accounts a plugin reports as a template
+	return is_template_account($user_id);
+}
+
+/**
+ * Returns the enabled local accounts that hold User Management rights,
+ * either directly or through an enabled user group. Accounts of other realms
+ * are not counted, as they cannot sign in once Cacti uses local
+ * authentication again.
+ *
+ * @return array<int, bool> Whether each account, by id, is locked.
+ */
+function secpass_user_admin_ids() : array {
+	$accounts = db_fetch_assoc("SELECT DISTINCT ua.id, ua.locked
+		FROM user_auth AS ua
+		LEFT JOIN user_auth_realm AS uar
+		ON uar.user_id = ua.id
+		AND uar.realm_id = 1
+		LEFT JOIN user_auth_group_members AS uagm
+		ON uagm.user_id = ua.id
+		LEFT JOIN user_auth_group AS uag
+		ON uag.id = uagm.group_id
+		AND uag.enabled = 'on'
+		LEFT JOIN user_auth_group_realm AS uagr
+		ON uagr.group_id = uag.id
+		AND uagr.realm_id = 1
+		WHERE ua.enabled = 'on'
+		AND ua.realm = 0
+		AND (uar.user_id IS NOT NULL OR uagr.group_id IS NOT NULL)");
+
+	$admins = [];
+
+	foreach (is_array($accounts) ? $accounts : [] as $account) {
+		$admins[(int) $account['id']] = $account['locked'] == 'on';
+	}
+
+	return $admins;
+}
+
+/**
+ * Disables the enabled local accounts that have not signed in for the given
+ * number of days, and marks them as disabled for inactivity. Exempt accounts
+ * are skipped, and when no unlocked local account with User Management
+ * rights would stay enabled, the newest of them being disabled stays enabled,
+ * preferring an unlocked one. An
+ * account that has never signed in (lastlogin -1) is left alone; poller
+ * maintenance stamps it first so it gets a full period. Each disabled account
+ * is logged with its idle days.
+ *
+ * @param int $days    The number of days an account may go without signing in.
+ * @param int $now     The current time as a Unix timestamp.
+ * @param int $user_id Check only this account, or 0 to check every account.
+ *
+ * @return array<int> The ids of the accounts that were disabled.
+ */
+function secpass_expire_inactive_accounts(int $days, int $now, int $user_id = 0) : array {
+	// Most recently active first, so the account kept for User Management is the
+	// newest one. The id range is the one account to check, or every account.
+	$candidates = db_fetch_assoc_prepared("SELECT id, username, lastlogin
+		FROM user_auth
+		WHERE realm = 0
+		AND enabled = 'on'
+		AND lastlogin >= 0
+		AND lastlogin < ?
+		AND id BETWEEN ? AND ?
+		ORDER BY lastlogin DESC, id",
+		[$now - $days * 86400, $user_id, $user_id > 0 ? $user_id : 4294967295]);
+
+	$expire = [];
+
+	foreach (is_array($candidates) ? $candidates : [] as $candidate) {
+		if (!secpass_expire_exempt((int) $candidate['id'])) {
+			$expire[(int) $candidate['id']] = $candidate;
+		}
+	}
+
+	if ($expire === []) {
+		return [];
+	}
+
+	$admins = secpass_user_admin_ids();
+
+	// A locked account cannot manage users until its lock clears, so it does not
+	// count as the one left; when no unlocked one is left, one of those being
+	// disabled is kept, a locked one only if none is unlocked, as a lock clears
+	// and a disable does not
+	$unlocked = array_keys(array_filter($admins, fn (bool $locked) : bool => !$locked));
+
+	if ($admins !== [] && array_diff($unlocked, array_keys($expire)) === []) {
+		// The newest unlocked administrator, or the newest one if all of them are locked
+		$keep = null;
+
+		foreach (array_keys($expire) as $id) {
+			if (isset($admins[$id]) && ($keep === null || ($admins[$keep] && !$admins[$id]))) {
+				$keep = $id;
+			}
+		}
+
+		if ($keep !== null) {
+			cacti_log(sprintf('NOTE: User %s was not disabled for inactivity because it is the last enabled account with User Management rights', $expire[$keep]['username']), false, 'AUTH', POLLER_VERBOSITY_MEDIUM);
+
+			unset($expire[$keep]);
+		}
+	}
+
+	$disabled = [];
+
+	foreach ($expire as $id => $candidate) {
+		// A sign in since the accounts were read moves lastlogin, and then the account stays enabled
+		db_execute_prepared("UPDATE user_auth
+			SET enabled = '', disabled_reason = 'inactive'
+			WHERE id = ?
+			AND enabled = 'on'
+			AND lastlogin = ?",
+			[$id, $candidate['lastlogin']]);
+
+		if (db_affected_rows() > 0) {
+			$disabled[] = $id;
+
+			// Revoke remember-me tokens and open sessions as user_disable() does
+			db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$id]);
+			db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', [$id]);
+			db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', [$id]);
+
+			reset_user_perms($id);
+
+			cacti_log(sprintf('NOTE: User %s disabled for inactivity after %d days without signing in', $candidate['username'], intdiv($now - (int) $candidate['lastlogin'], 86400)), false, 'AUTH');
+		}
+	}
+
+	return $disabled;
+}
+
+/**
+ * Returns the warning for a local account that signs in after coming within
+ * the configured number of days of being disabled for inactivity, or an empty
+ * string when there is nothing to warn about. Signing in restarts the period,
+ * so the warning tells the user how close the account came.
+ *
+ * @param int $user_id The id of the account signing in.
+ * @param int $now     The current time as a Unix timestamp.
+ *
+ * @return string The warning, or an empty string.
+ */
+function secpass_expire_warning(int $user_id, int $now) : string {
+	$days = (int) read_config_option('secpass_expireaccount');
+	$warn = (int) read_config_option('secpass_expirewarn');
+
+	if ($days <= 0 || $warn <= 0 || secpass_expire_exempt($user_id)) {
+		return '';
+	}
+
+	$lastlogin = db_fetch_cell_prepared('SELECT lastlogin
+		FROM user_auth
+		WHERE id = ?
+		AND realm = 0',
+		[$user_id]);
+
+	if (!is_numeric($lastlogin) || $lastlogin < 0) {
+		return '';
+	}
+
+	$idle = intdiv($now - (int) $lastlogin, 86400);
+
+	if ($days - $idle > $warn) {
+		return '';
+	}
+
+	return __('Your account had not been used for %d days.  Accounts that are not used for %d days are disabled.', $idle, $days);
+}
+
+/**
+ * Applies the inactive account policy to an account that has just proved
+ * its password or a remember-me token. A local account past the limit is
+ * disabled, as the next maintenance run would do, instead of restarting its
+ * clock. An account close to the limit gets a warning message, and the
+ * period restarts. The account is read again afterwards, and the sign in is
+ * refused unless it is still enabled.
+ *
+ * @param int $user_id The id of the account signing in.
+ * @param int $now     The current time as a Unix timestamp.
+ *
+ * @return bool False if the account is not enabled and must not sign in, otherwise true.
+ */
+function secpass_login_expiry_check(int $user_id, int $now) : bool {
+	$days = (int) read_config_option('secpass_expireaccount');
+
+	if ($days > 0) {
+		secpass_expire_inactive_accounts($days, $now, $user_id);
+
+		// Read before the period restarts, so it names the days the account was idle
+		$warning = secpass_expire_warning($user_id, $now);
+
+		// Restart the period now, so a sign in that a forced password change
+		// redirects, or a remember-me sign in, still counts as activity
+		db_execute_prepared("UPDATE user_auth
+			SET lastlogin = ?
+			WHERE id = ?
+			AND realm = 0
+			AND enabled = 'on'",
+			[$now, $user_id]);
+	}
+
+	// Fail closed: whatever the policy did, and whatever disabled the account
+	// since its credential was checked, only an account still enabled signs in
+	if (db_fetch_cell_prepared('SELECT enabled FROM user_auth WHERE id = ?', [$user_id]) != 'on') {
+		return false;
+	}
+
+	if (($warning ?? '') !== '') {
+		raise_message('secpass_expire_warning', $warning, MESSAGE_LEVEL_WARN);
+	}
+
+	return true;
 }
 
 /**
@@ -562,6 +819,16 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 			$user_auth['email_address']        = $user_exist['email_address'];
 			$user_auth['must_change_password'] = $user_exist['must_change_password'];
 			$user_auth['enabled']              = $user_exist['enabled'];
+
+			// The second factor, lock state, password history, activity dates and the
+			// inactivity mark belong to the account, not to the template its rights are
+			// copied from. The row decides which columns are written, so skip any that a
+			// schema still being upgraded does not have yet.
+			foreach (['lastchange', 'lastlogin', 'password_history', 'locked', 'failed_attempts', 'lastfail', 'tfa_enabled', 'tfa_secret', 'disabled_reason'] as $field) {
+				if (is_array($user_exist) && array_key_exists($field, $user_exist)) {
+					$user_auth[$field] = $user_exist[$field];
+				}
+			}
 		} else {
 			// User already exists, duplicate users are bad
 			raise_message(19);
@@ -583,6 +850,14 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 		$user_auth['password']      = $password;
 		$user_auth['email_address'] = '';
 		$user_auth['realm']         = $new_realm;
+
+		// a new account starts unlocked, with no second factor, no history, and was
+		// never disabled for inactivity
+		foreach (['lastchange' => -1, 'lastlogin' => -1, 'password_history' => '-1', 'locked' => '', 'failed_attempts' => 0, 'lastfail' => 0, 'tfa_enabled' => '', 'tfa_secret' => '', 'disabled_reason' => ''] as $field => $value) {
+			if (array_key_exists($field, $user_auth)) {
+				$user_auth[$field] = $value;
+			}
+		}
 	}
 
 	// Update data_override fields
@@ -596,6 +871,11 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 
 	// Save the user
 	$new_id = sql_save($user_auth, 'user_auth');
+
+	// false, or '0' when the save assigned no id
+	if (empty($new_id)) {
+		return false;
+	}
 
 	// Create/Update permissions and settings
 	if (cacti_sizeof($user_exist) && $overwrite === true) {
@@ -653,6 +933,12 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 		}
 	}
 
+	// an overwritten user ends up in the template's groups only; a user
+	// copied onto itself keeps them, as they are read after this point
+	if ($overwrite === true && is_array($user_exist) && isset($user_exist['id']) && $user_exist['id'] != $template_id) {
+		db_execute_prepared('DELETE FROM user_auth_group_members WHERE user_id = ?', [$user_exist['id']]);
+	}
+
 	// apply group permissions for the user
 	$groups = db_fetch_assoc_prepared('SELECT group_id
 		FROM user_auth_group_members
@@ -691,24 +977,11 @@ function user_remove(int $user_id) : void {
 	input_validate_input_number($user_id, 'user_id');
 	// ====================================================
 
-	// check for guest or template user
-	$username = db_fetch_cell_prepared('SELECT username
-		FROM user_auth
-		WHERE id = ?',
-		[$user_id]);
+	// the template and guest accounts are in use by the login process
+	if (is_template_account($user_id) || $user_id === get_guest_account()) {
+		raise_message(21);
 
-	if ($username != gnrv('username')) {
-		if (is_template_account($user_id)) {
-			raise_message(21);
-
-			return;
-		}
-
-		if ($user_id === get_guest_account()) {
-			raise_message(21);
-
-			return;
-		}
+		return;
 	}
 
 	user_remove_rows($user_id);
@@ -768,6 +1041,9 @@ function user_enable(int $user_id) : void {
 	input_validate_input_number($user_id, 'user_id');
 	// ====================================================
 
+	// Re-enabling a disabled account clears the inactivity mark and starts a new
+	// period, or the inactive account policy disables it again on the next run
+	db_execute_prepared("UPDATE user_auth SET lastlogin = ?, disabled_reason = '' WHERE id = ? AND enabled != 'on'", [time(), $user_id]);
 	db_execute_prepared("UPDATE user_auth SET enabled = 'on' WHERE id = ?", [$user_id]);
 
 	reset_user_perms($user_id);
@@ -867,22 +1143,19 @@ function get_auth_realms(bool $login = false) : array {
 			}
 
 			return $new_realms;
-		} else {
-			$new_realms['0'] = [
-				'name'     => __('Local'),
-				'selected' => false
-			];
-
-			return $new_realms;
 		}
+
+		return ['0' => $login ? ['name' => __('Local'), 'selected' => false] : __('Local')];
 	}
 
-	// TODO: Verify this array
-	return [
-		'0' => ['name' => __('Local')],
-		'3' => ['name' => __('LDAP')],
-		'2' => ['name' => __('Web Basic')],
+	// the login page reads a name from each realm, a form dropdown takes the text itself
+	$realms = [
+		'0' => __('Local'),
+		'3' => __('LDAP'),
+		'2' => __('Web Basic'),
 	];
+
+	return $login ? array_map(static fn (string $name) : array => ['name' => $name], $realms) : $realms;
 }
 
 /**
@@ -4500,8 +4773,9 @@ function auth_login_record_failure(string $username, int $dropdown, int $realm) 
  * handing the password to any provider, in the way a wrong password is
  * refused: the same message, the same records (auth_login_record_failure())
  * and a password hash check of the same cost: like the local provider, only
- * for a non-empty password, against an enabled account's stored hash (the
- * result is discarded), otherwise auth_throwaway_password_hash().
+ * for a non-empty password, against an enabled account's stored hash,
+ * otherwise cacti_password_decoy_hash(). The result is discarded, so the work
+ * is the same whether or not the password matches.
  *
  * @param string $username The account name as typed.
  * @param string $password The password as typed.
@@ -4515,11 +4789,16 @@ function auth_login_withhold(string $username, string $password, int $dropdown, 
 
 	if (trim($password) != '') {
 		// Check what the local provider checks for a wrong password, and discard
-		// the result: an enabled account's stored hash, otherwise the shared
-		// throw-away hash at the default cost.
+		// the result: an enabled account's stored hash, otherwise the decoy at
+		// the cost new hashes use. The work an older stored hash lacks is filled
+		// in as for a wrong password, and also when the password matches: the
+		// attempt is refused either way and must not answer sooner for a match.
 		$stored = (string) db_fetch_cell_prepared("SELECT IF(enabled = 'on', password, '') AS password FROM user_auth WHERE username = ? AND realm = ?", [$username, $realm], 'password', false);
 
-		compat_password_verify($password, $stored !== '' ? $stored : auth_throwaway_password_hash());
+		$hash = $stored !== '' ? $stored : cacti_password_decoy_hash();
+
+		compat_password_verify($password, $hash);
+		cacti_password_fill_login_work($password, $hash);
 	}
 
 	$error     = true;
@@ -5385,22 +5664,76 @@ function is_user_perms_valid(int $user_id) : bool {
 }
 
 /**
- * A bcrypt hash of no account's password at the cost password_hash() uses by
- * default on this PHP version (10, or 12 from PHP 8.4), for a check that
- * must take as long as checking a real password.
+ * cacti_password_algorithm - the algorithm and options for new local passwords
  *
- * The cost is read from PASSWORD_BCRYPT_DEFAULT_COST rather than made by
- * password_hash(), which would spend a second hash on every request that
- * needs it; checking a hash costs what its cost field says.
+ * Always bcrypt at cost 12, so every PHP build can verify a stored hash, which
+ * matters when a remote data collector verifies against the same user_auth
+ * rows.  The cost is pinned rather than inherited from PHP's default so that a
+ * PHP upgrade does not silently change it, and so the login decoy can match
+ * the cost a real verification pays.
+ *
+ * @return array{0: string|int, 1: array<string, int>} The password_hash()
+ *                                                     algorithm and options
  */
-function auth_throwaway_password_hash() : string {
-	return sprintf('$2y$%02d$VWBpVwPd5enH/FIf0bNNxO0d12/V8EZag/sNP.SQqsyYWyOFXvaV.', PASSWORD_BCRYPT_DEFAULT_COST);
+function cacti_password_algorithm() : array {
+	return [PASSWORD_BCRYPT, ['cost' => 12]];
 }
 
 /**
- * If the secure function exists, verify against that first.
- * If that checks fails or does not exist, check against older md5 version.
- * If the md5 function is missing, we will go with sha256.
+ * cacti_password_decoy_for - builds a hash that no password matches
+ *
+ * The hash carries the given bcrypt cost with a random salt and digest, so
+ * verifying against it costs the same as verifying a real hash written with
+ * that cost.  It is assembled rather than produced by password_hash(), which
+ * costs as much as a verification and would make the decoy path slower than
+ * the real one.
+ *
+ * @param string|int         $algo    The algorithm from cacti_password_algorithm()
+ * @param array<string, int> $options The options from cacti_password_algorithm()
+ *
+ * @return string The decoy hash
+ */
+function cacti_password_decoy_for(string|int $algo, array $options) : string {
+	$alphabet = './ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+	$body     = '';
+
+	// 22 salt characters followed by 31 digest characters
+	for ($i = 0; $i < 53; $i++) {
+		$body .= $alphabet[random_int(0, 63)];
+	}
+
+	return sprintf('$2y$%02d$%s', $options['cost'], $body);
+}
+
+/**
+ * cacti_password_decoy_hash - the decoy for login paths with no stored hash
+ *
+ * An unknown username is verified against this so its response time matches
+ * a known one.  It tracks cacti_password_algorithm(), so it never drifts from
+ * the cost of freshly written hashes.
+ *
+ * @return string The decoy hash, constant for the life of the process
+ */
+function cacti_password_decoy_hash() : string {
+	static $decoy = null;
+
+	if ($decoy === null) {
+		[$algo, $options] = cacti_password_algorithm();
+
+		$decoy = cacti_password_decoy_for($algo, $options);
+	}
+
+	return $decoy;
+}
+
+/**
+ * compat_password_verify - verifies a password against a stored hash
+ *
+ * Accepts any password_hash() format (bcrypt, or Argon2 hashes written elsewhere) and the unsalted
+ * md5 and sha256 hex digests that very old releases stored.  The legacy
+ * digests are compared with hash_equals() so the comparison does not leak
+ * how much of the digest matched.  compat_password_needs_rehash() reports
+ * every legacy digest, so a successful login replaces it.
  *
  * @param string $password The password to verify.
  * @param string $hash     The hash to verify against.
@@ -5408,26 +5741,82 @@ function auth_throwaway_password_hash() : string {
  * @return bool Returns true if the password matches the hash, false otherwise.
  */
 function compat_password_verify(string $password, string $hash) : bool {
+	if ($hash === '') {
+		return false;
+	}
+
 	if (password_verify($password, $hash)) {
 		return true;
 	}
 
-	if (function_exists('md5')) {
-		$md5 = md5($password);
-
-		if ($md5 === $hash) {
-			return true;
-		}
+	if (strlen($hash) === 32 && ctype_xdigit($hash) && function_exists('md5')) {
+		return hash_equals($hash, md5($password));
 	}
 
-	$sha256 = hash('sha256', $password);
+	if (strlen($hash) === 64 && ctype_xdigit($hash)) {
+		return hash_equals($hash, hash('sha256', $password));
+	}
 
-	return ($sha256 === $hash);
+	return false;
 }
 
 /**
- * If the secure function exists, hash using that.
- * If that does not exist, hash older md5 function instead
+ * Verify a local login, doing at least the current bcrypt work on failure.
+ *
+ * Existing bcrypt hashes can have a lower cost until their next successful
+ * login. Fill the missing work with decoys at each intervening cost:
+ * 2^stored + 2^stored + ... + 2^(current-1) equals 2^current.
+ * This bounds the number of extra verifications by the cost difference.
+ * Other hash formats retain their verifier and receive the current decoy
+ * work on failure. Hashes costlier than the current policy are not reduced.
+ *
+ * @param string $password The submitted password.
+ * @param string $hash     The stored hash or the unknown-user decoy.
+ *
+ * @return bool Whether the stored hash matches.
+ */
+function cacti_password_verify_login(string $password, string $hash) : bool {
+	if (compat_password_verify($password, $hash)) {
+		return true;
+	}
+
+	cacti_password_fill_login_work($password, $hash);
+
+	return false;
+}
+
+/**
+ * Do the bcrypt work that verifying against $hash leaves short of the
+ * current cost, as described at cacti_password_verify_login().
+ *
+ * A caller that discards the verification result calls this whether or not
+ * the password matched, so that the work does not depend on the match.
+ *
+ * @param string $password The submitted password.
+ * @param string $hash     The stored hash or the unknown-user decoy.
+ *
+ * @return void
+ */
+function cacti_password_fill_login_work(string $password, string $hash) : void {
+	[$algo, $options] = cacti_password_algorithm();
+	$info             = password_get_info($hash);
+
+	if ($info['algo'] === PASSWORD_BCRYPT) {
+		for ($cost = $info['options']['cost']; $cost < $options['cost']; $cost++) {
+			password_verify($password, cacti_password_decoy_for($algo, ['cost' => $cost]));
+		}
+	} else {
+		password_verify($password, cacti_password_decoy_hash());
+	}
+}
+
+/**
+ * compat_password_hash - hashes a new or changed password
+ *
+ * The default algorithm, which every Cacti caller requests, uses
+ * cacti_password_algorithm(): bcrypt at cost 12.
+ * PASSWORD_BCRYPT has the same value as PASSWORD_DEFAULT, so it is treated
+ * the same.  Passing options selects exactly the requested algorithm.
  *
  * @param string     $password The password to be hashed.
  * @param string|int $algo     The algorithm to use for hashing. Refer to the `password_hash` documentation for supported algorithms.
@@ -5436,6 +5825,10 @@ function compat_password_verify(string $password, string $hash) : bool {
  * @return string The hashed password.
  */
 function compat_password_hash(string $password, string|int $algo, array $options = []) : string {
+	if ($algo === PASSWORD_DEFAULT && cacti_sizeof($options) == 0) {
+		[$algo, $options] = cacti_password_algorithm();
+	}
+
 	// Check if options array has anything, only pass when required
 	return (cacti_sizeof($options) > 0) ?
 		password_hash($password, $algo, $options) :
@@ -5443,8 +5836,12 @@ function compat_password_hash(string $password, string|int $algo, array $options
 }
 
 /**
- * If the secure function exists, check hash using that.
- * If that does not exist, return false as md5 doesn't need a rehash
+ * compat_password_needs_rehash - whether a stored hash should be replaced
+ *
+ * For the default algorithm the stored hash is compared with
+ * cacti_password_algorithm(), so a legacy md5 or sha256 digest, a bcrypt hash
+ * below cost 12, or a hash of another algorithm is reported and
+ * replaced on the next successful login.
  *
  * @param string     $password The hashed password to check.
  * @param string|int $algo     algorithm to use (PASSWORD_DEFAULT)
@@ -5453,6 +5850,10 @@ function compat_password_hash(string $password, string|int $algo, array $options
  * @return bool Returns true if the password needs to be rehashed, false otherwise.
  */
 function compat_password_needs_rehash(string $password, string|int $algo, array $options = []) : bool {
+	if ($algo === PASSWORD_DEFAULT && cacti_sizeof($options) == 0) {
+		[$algo, $options] = cacti_password_algorithm();
+	}
+
 	// Check if options array has anything, only pass when required
 	return (cacti_sizeof($options) > 0) ?
 		password_needs_rehash($password, $algo, $options) :

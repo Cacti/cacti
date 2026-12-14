@@ -19,7 +19,8 @@ runs:
         CACTI_DIRECTORY: ${{ inputs.cacti-directory }}
         CORE_DEV: ${{ inputs.install-core-dev }}
         ACTION_DIRECTORY: ${{ github.action_path }}
-      run: |
+      # CACTI_PEST_BIN is built from the regex-checked directory name and runner paths.
+      run: | # zizmor: ignore[github-env]
         set -euo pipefail
         [[ "$CACTI_DIRECTORY" =~ ^[a-zA-Z0-9_-]+$ ]]
         [[ "$CORE_DEV" == 'true' || "$CORE_DEV" == 'false' ]]

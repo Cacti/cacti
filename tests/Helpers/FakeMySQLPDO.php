@@ -90,7 +90,11 @@ class FakeMySQLPDO extends PDO {
 
 		// INSERT ... ON DUPLICATE KEY UPDATE ...  -> INSERT OR REPLACE INTO ...
 		if (preg_match('/^INSERT\s+INTO\s+`?([A-Za-z0-9_]+)`?\s*\(([^)]+)\)\s*VALUES\s*(.+?)\s+ON\s+DUPLICATE\s+KEY\s+UPDATE\b.*$/is', $trim, $m)) {
-			return "INSERT OR REPLACE INTO `{$m[1]}` ({$m[2]}) VALUES {$m[3]}";
+			// An id of 0 asks MySQL for the next AUTO_INCREMENT value; sqlite
+			// takes NULL for that and would store the 0 itself.
+			$values = preg_match('/^\s*`?id`?\s*,/i', $m[2]) ? preg_replace('/^\(\s*0\s*,/', '(NULL,', $m[3]) : $m[3];
+
+			return "INSERT OR REPLACE INTO `{$m[1]}` ({$m[2]}) VALUES {$values}";
 		}
 
 		// INSERT IGNORE INTO ...  -> INSERT OR IGNORE INTO ...

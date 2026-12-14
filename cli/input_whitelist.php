@@ -179,7 +179,7 @@ if ($audit) {
 		try {
 			$filesystem = new CactiFilesystem();
 			$filesystem->writeFile($config['input_whitelist'], json_encode($input));
-		} catch (Symfony\Component\Filesystem\Exception\IOExceptionInterface) {
+		} catch (CactiFilesystemException) {
 			print 'ERROR: Data Input Whitelist file \'' . $config['input_whitelist'] . '\' could not be updated.' . PHP_EOL;
 
 			exit(1);

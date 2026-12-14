@@ -16,20 +16,34 @@ declare(strict_types = 1);
 
 namespace Cacti\RateLimiter;
 
+use Cacti\Clock\Clock as GlobalClock;
+use Cacti\Clock\ClockInterface;
+
 /**
- * The wall clock of this host.
+ * The limiters' view of a Cacti clock, in seconds as a float.
+ *
+ * Not to be confused with Cacti\Clock\SystemClock, the host's wall clock: this
+ * class adapts any Cacti\Clock\ClockInterface to the limiters' Clock.
+ *
+ * By default it reads the global clock at each call, so Clock::set() and a
+ * test that mocks the time reach every limiter built with the default clock.
  */
 final class SystemClock implements Clock {
+	/**
+	 * @param ClockInterface|null $clock The clock to read and pause with; null for the global clock.
+	 */
+	public function __construct(private readonly ?ClockInterface $clock = null) {
+	}
+
 	#[\Override]
 	public function now() : float {
-		return microtime(true);
+		return Time::toFloat(($this->clock ?? GlobalClock::get())->now());
 	}
 
 	#[\Override]
 	public function sleep(float $seconds) : void {
-		// usleep(0) and a one-microsecond difference are not observable.
-		if ($seconds > 0) { // @pest-mutate-ignore: GreaterToGreaterOrEqual
-			usleep((int) ceil($seconds * 1_000_000)); // @pest-mutate-ignore: CeilToFloor,CeilToRound,DecrementInteger,IncrementInteger
+		if ($seconds > 0) {
+			($this->clock ?? GlobalClock::get())->sleep($seconds);
 		}
 	}
 }

@@ -147,7 +147,7 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 
 				$valid_pass = false;
 			} else {
-				$valid_pass = compat_password_verify($password, $user['password']);
+				$valid_pass = cacti_password_verify_login($password, $user['password']);
 			}
 
 			cacti_log('DEBUG: User \'' . $username . '\' valid password = ' . $valid_pass, false, 'AUTH', POLLER_VERBOSITY_DEBUG);
@@ -167,19 +167,21 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 				return [];
 			}
 		} else {
-			// Run a throw-away verification against a fixed bcrypt hash so an unknown
+			// Run a throw-away verification against a decoy hash so an unknown
 			// username costs the same as a known one. Without this, the valid-user path
-			// runs bcrypt (tens of ms) while the unknown-user path returns immediately,
-			// and the response-time delta lets an attacker enumerate valid usernames.
-			// The verify result is discarded; this fixed hash is tied to no account.
+			// runs the password hash (tens of ms) while the unknown-user path returns
+			// immediately, and the response-time delta lets an attacker enumerate valid
+			// usernames. The decoy carries the algorithm and cost that new hashes use,
+			// so it cannot drift from them the way a fixed literal did. The verify
+			// result is discarded; the decoy is tied to no account.
 			//
 			// Gate the dummy verify on the same non-empty condition the known-user
-			// path uses: that branch skips compat_password_verify() when the password
+			// path uses: that branch skips cacti_password_verify_login() when the password
 			// is empty, so the dummy verify must skip it too. Otherwise an empty
 			// password would expose a reversed timing distinction (known user fast,
 			// unknown user slow) and still leak username validity.
 			if (trim($password) != '') {
-				compat_password_verify((string) $password, auth_throwaway_password_hash());
+				cacti_password_verify_login((string) $password, cacti_password_decoy_hash());
 			}
 
 			// error
@@ -195,6 +197,15 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 			return [];
 		}
 
+		// Sign in applies the inactive account policy too, or an expired account
+		// could restart its clock before the next maintenance run disables it.
+		if (!secpass_login_expiry_check((int) $user['id'], time())) {
+			$error     = true;
+			$error_msg = __('Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator.');
+
+			return [];
+		}
+
 		$this->enforcePasswordPolicy($username, $password);
 
 		return $user;
@@ -202,7 +213,8 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 
 	/**
 	 * Forces a password change when the stored password no longer meets the
-	 * configured complexity rules, and records the last-login timestamp.
+	 * configured complexity rules. secpass_login_expiry_check() records the
+	 * last-login timestamp before this runs.
 	 * Ported from secpass_login_process()'s tail. Exits directly (as the
 	 * original did) when a forced change redirect is required.
 	 */
@@ -225,16 +237,6 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 
 				exit;
 			}
-		}
-
-		// Set the last Login time
-		if (read_config_option('secpass_expireaccount') > 0) {
-			db_execute_prepared("UPDATE user_auth
-				SET lastlogin = ?
-				WHERE username = ?
-				AND realm = 0
-				AND enabled = 'on'",
-				[time(), $username]);
 		}
 	}
 

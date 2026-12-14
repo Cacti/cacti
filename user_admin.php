@@ -446,6 +446,7 @@ function form_save() : void {
 		// check duplicate username
 		if (cacti_sizeof(db_fetch_row_prepared('SELECT * FROM user_auth WHERE realm = ? AND username = ? AND id != ?', [gnrv('realm'), gnrv('username'), gnrv('id')]))) {
 			raise_message(12);
+			$_SESSION[SESS_ERROR_FIELDS]['username'] = 'username';
 		}
 
 		// check for guest or template user
@@ -455,17 +456,34 @@ function form_save() : void {
 		// check to make sure the passwords match; if not error
 		if (gnrv('password') != gnrv('password_confirm')) {
 			raise_message(4);
+			$_SESSION[SESS_ERROR_FIELDS]['password_confirm'] = 'password_confirm';
+		} elseif (gnrv('password') != '') {
+			// a password an administrator sets is held to the same policy as one the user sets
+			$policy = secpass_check_pass(gnrv('password'));
+
+			if ($policy != 'ok') {
+				raise_message('password_policy', $policy, MESSAGE_LEVEL_ERROR);
+				$_SESSION[SESS_ERROR_FIELDS]['password'] = 'password';
+			}
 		}
 
-		if (gnrv('must_change_password') == 'on' && gnrv('password_change') != 'on') {
+		// only a local account has a password to change here, and the form does
+		// not submit the Change Password box for any other realm
+		$must_change_password = gnrv('realm', 0) == 0 ? gnrv('must_change_password', '') : '';
+
+		// keep the chosen realm when the save is refused
+		$_SESSION[SESS_FIELD_VALUES]['realm'] = gnrv('realm', 0);
+
+		if ($must_change_password == 'on' && gnrv('password_change') != 'on') {
 			raise_message('password_change');
+			$_SESSION[SESS_ERROR_FIELDS]['must_change_password'] = 'must_change_password';
 		}
 
 		$save['id']                   = gnrv('id');
 		$save['username']             = form_input_validate(gnrv('username'), 'username', "^[A-Za-z0-9\._\\\@\ -]+$", false, 3);
 		$save['full_name']            = form_input_validate(gnrv('full_name'), 'full_name', '', true, 3);
 		$save['password']             = $password;
-		$save['must_change_password'] = form_input_validate(gnrv('must_change_password', ''), 'must_change_password', '', true, 3);
+		$save['must_change_password'] = form_input_validate($must_change_password, 'must_change_password', '', true, 3);
 		$save['password_change']      = form_input_validate(gnrv('password_change', ''), 'password_change', '', true, 3);
 		$save['show_tree']            = form_input_validate(gnrv('show_tree', ''), 'show_tree', '', true, 3);
 		$save['show_list']            = form_input_validate(gnrv('show_list', ''), 'show_list', '', true, 3);
@@ -494,18 +512,11 @@ function form_save() : void {
 			$save['failed_attempts'] = 0;
 		}
 
-		// remove any stored tokens in case of account take over
-		if ($save['must_change_password'] == 'on') {
-			db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$save['id']]);
-			db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', [$save['id']]);
-		}
-
-		// disabling here has to revoke like user_disable() does, or the account
-		// keeps its remember-me token and stays logged in on its current session
-		if (!empty($save['id']) && $save['enabled'] != 'on') {
-			db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$save['id']]);
-			db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', [$save['id']]);
-			db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', [$save['id']]);
+		// re-enabling a disabled account clears the inactivity mark and starts a new
+		// period, or the inactive account policy disables it again on the next run
+		if (!empty($save['id']) && $save['enabled'] == 'on' && ($original_user['enabled'] ?? '') != 'on') {
+			$save['lastlogin']       = time();
+			$save['disabled_reason'] = '';
 		}
 
 		$is_new_user = empty($save['id']);
@@ -526,6 +537,14 @@ function form_save() : void {
 					} else {
 						db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', [$user_id]);
 					}
+				}
+
+				// a forced password change or a disabled account revokes every session and
+				// remember-me token, like user_disable() does, but only once it is stored
+				if (!$is_new_user && ($save['must_change_password'] == 'on' || $save['enabled'] != 'on')) {
+					db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$user_id]);
+					db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', [$user_id]);
+					db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', [$user_id]);
 				}
 
 				$saved_user = db_fetch_row_prepared('SELECT id, username, password, enabled, locked FROM user_auth WHERE id = ?', [$user_id]);
@@ -1792,6 +1811,31 @@ function settings_edit(string $header_label) : void {
 	<?php
 }
 
+/**
+ * Prepare the Authentication Realm of the user form.  A browser submits the first realm when none is
+ * selected, so a realm the list leaves out is added: a provider that signs in by redirect, or one
+ * that is disabled, under its own name.  The realm chosen before a refused save is selected again.
+ *
+ * @param array<string, array<string, mixed>> $fields The form fields
+ * @param array<string, mixed>                $user   The stored user, or an empty array for a new one
+ *
+ * @return array<string, array<string, mixed>> The form fields
+ */
+function user_edit_realm_fields(array $fields, array $user) : array {
+	if (isset($user['realm']) && !isset($fields['realm']['array'][$user['realm']])) {
+		$name = $user['realm'] > 1000 ? db_fetch_cell_prepared('SELECT name FROM login_providers WHERE id = ?', [$user['realm'] - 1000]) : '';
+
+		$fields['realm']['array'][$user['realm']] = is_string($name) && $name !== '' ? $name : __('Unavailable');
+	}
+
+	// form_dropdown() passes over a kept value of 0, which is Local
+	if (isset($_SESSION[SESS_FIELD_VALUES]['realm'])) {
+		$fields['realm']['value'] = (string) $_SESSION[SESS_FIELD_VALUES]['realm'];
+	}
+
+	return $fields;
+}
+
 function user_edit() : void {
 	global $fields_user_edit;
 
@@ -1860,10 +1904,12 @@ function user_edit() : void {
 
 			html_start_box(__esc('User Management %s', $header_label), '100%', false, 3, 'center', '');
 
+			$form_fields = user_edit_realm_fields($fields_user_edit, isset($user) && is_array($user) ? $user : []);
+
 			draw_edit_form(
 				[
 					'config' => ['no_form_tag' => true],
-					'fields' => inject_form_variables($fields_user_edit, ($user ?? []))
+					'fields' => inject_form_variables($form_fields, ($user ?? []))
 				]
 			);
 
@@ -2004,6 +2050,13 @@ function create_user_filter() : array {
 		'6' => __esc('Never')
 	];
 
+	$statuses = [
+		'-1' => __('Any'),
+		'1'  => __('Enabled'),
+		'2'  => __('Disabled'),
+		'3'  => __('Disabled for Inactivity')
+	];
+
 	$realms = [
 		'-1' => __('All'),
 		'0'  => __('Local'),
@@ -2052,6 +2105,15 @@ function create_user_filter() : array {
 					'pageset'       => true,
 					'array'         => $realms,
 					'value'         => '0'
+				],
+				'status' => [
+					'method'        => 'drop_array',
+					'friendly_name' => __('Status'),
+					'filter'        => FILTER_VALIDATE_INT,
+					'default'       => '-1',
+					'pageset'       => true,
+					'array'         => $statuses,
+					'value'         => '-1'
 				],
 				'rows' => [
 					'method'        => 'drop_array',
@@ -2127,6 +2189,14 @@ function user() : void {
 		$sql_params[] = grv('group');
 	}
 
+	if (grv('status') == 1) {
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . " ua.enabled = 'on'";
+	} elseif (grv('status') == 2) {
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . " ua.enabled = ''";
+	} elseif (grv('status') == 3) {
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . " ua.enabled = '' AND ua.disabled_reason = 'inactive'";
+	}
+
 	if (grv('login') > 0) {
 		if (grv('login') == 1) {
 			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' time > DATE_SUB(NOW(), INTERVAL 1 WEEK)';
@@ -2184,7 +2254,7 @@ function user() : void {
 	$sql_limit = ' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows;
 
 	$user_list = db_fetch_assoc_prepared("SELECT ua.id, ua.username, ua.full_name,
-		ua.realm, ua.enabled, ua.policy_graphs, ua.policy_hosts, ua.policy_graph_templates,
+		ua.realm, ua.enabled, ua.disabled_reason, ua.lastlogin, ua.policy_graphs, ua.policy_hosts, ua.policy_graph_templates,
 		time, MAX(UNIX_TIMESTAMP(time)) as dtime
 		FROM user_auth AS ua
 		LEFT JOIN (
@@ -2258,8 +2328,15 @@ function user() : void {
 				$last_login = date('l, F d, Y H:i:s ', $user['dtime']);
 			}
 
+			// The days the inactive account policy counts; lastlogin only moves while it is on
+			if ($user['lastlogin'] > 0 && read_config_option('secpass_expireaccount') > 0) {
+				$last_login .= ' (' . __('%d Days', intdiv(time() - (int) $user['lastlogin'], 86400)) . ')';
+			}
+
 			if ($user['enabled'] == 'on') {
 				$enabled = __('Yes');
+			} elseif ($user['disabled_reason'] == 'inactive') {
+				$enabled = __('No (Inactive)');
 			} else {
 				$enabled = __('No');
 			}

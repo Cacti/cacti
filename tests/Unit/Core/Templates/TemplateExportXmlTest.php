@@ -48,7 +48,7 @@ function template_export_seed() : TemplateExchangePDO {
 	$conn->exec('CREATE TABLE cdef_items (id INTEGER PRIMARY KEY, hash TEXT, cdef_id INTEGER, sequence INTEGER, type INTEGER, value TEXT)');
 	$conn->exec('CREATE TABLE vdef_items (id INTEGER PRIMARY KEY, hash TEXT, vdef_id INTEGER, sequence INTEGER, type INTEGER, value TEXT)');
 	$conn->exec('CREATE TABLE graph_templates_gprint (id INTEGER PRIMARY KEY, hash TEXT, name TEXT)');
-	$conn->exec('CREATE TABLE data_source_profiles (id INTEGER PRIMARY KEY, hash TEXT, name TEXT)');
+	$conn->exec('CREATE TABLE data_source_profiles (id INTEGER PRIMARY KEY, hash TEXT, name TEXT, `default` TEXT)');
 	$conn->exec('CREATE TABLE data_source_profiles_cf (data_source_profile_id INTEGER, consolidation_function_id INTEGER)');
 	$conn->exec('CREATE TABLE data_source_profiles_rra (id INTEGER PRIMARY KEY, data_source_profile_id INTEGER, steps INTEGER)');
 	$conn->exec('CREATE TABLE host_template (id INTEGER PRIMARY KEY, hash TEXT, name TEXT)');

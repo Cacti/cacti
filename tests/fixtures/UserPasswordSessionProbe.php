@@ -153,6 +153,10 @@ namespace Cacti\Test\UserPasswordSessions {
 		return $text;
 	}
 
+	function secpass_check_pass($password) {
+		return 'ok';
+	}
+
 	function compat_password_hash($password, $algorithm) {
 		return password_hash($password, $algorithm);
 	}

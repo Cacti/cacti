@@ -678,7 +678,8 @@ $snmp_priv_protocols = [
 
 $banned_snmp_strings = [
 	'End of MIB',
-	'No Such'
+	'No Such',
+	'No more',
 ];
 
 $logfile_options = [
