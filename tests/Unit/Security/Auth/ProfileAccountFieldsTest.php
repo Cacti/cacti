@@ -55,3 +55,12 @@ test('saving the profile with an invalid field stores neither field and marks it
 test('Logout Everywhere is offered while Authentication Cookies are off', function () {
 	expect(profile_account_probe(array('mode' => 'fields'))['result'])->toContain('logout_everywhere');
 });
+
+test('the profile of a user without any graph view offers no default view and raises no warning', function () {
+	$none = profile_account_probe(array('mode' => 'views'));
+	$tree = profile_account_probe(array('mode' => 'views', 'views' => array('show_tree')));
+
+	expect($none['result'])->toBe(array('graph_views' => array(), 'default_view_mode' => false))
+		->and($none['warnings'])->toBe(array())
+		->and($tree['result'])->toBe(array('graph_views' => array(1 => 'Tree View'), 'default_view_mode' => true));
+});

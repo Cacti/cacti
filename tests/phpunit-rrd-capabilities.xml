@@ -95,6 +95,7 @@
             <file>Unit/Security/Auth/ChangePasswordOrderTest.php</file>
             <file>Unit/Security/Auth/UserGroupCopyTest.php</file>
             <file>Unit/Security/Auth/ProfileAccountFieldsTest.php</file>
+            <file>Unit/Security/Authorization/PermissionDisclosureTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

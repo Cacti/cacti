@@ -436,6 +436,8 @@ function settings() {
 
 	// Set the graph views the user has permission to
 	unset($graph_views);
+	$graph_views = array();
+
 	if (is_view_allowed('show_tree')) {
 		$graph_views[1] = __('Tree View');
 	}

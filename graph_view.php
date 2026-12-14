@@ -1328,5 +1328,14 @@ case 'list':
 	bottom_footer();
 
 	break;
+case '':
+	/* set_default_graph_action() found no graph view the user may use */
+	top_graph_header();
+
+	print "<font class='txtErrorTextBox'>" . __('YOU DO NOT HAVE RIGHTS FOR ANY GRAPH VIEW') . '</font>';
+
+	bottom_footer();
+
+	break;
 }
 
