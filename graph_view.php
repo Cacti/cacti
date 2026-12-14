@@ -577,10 +577,10 @@ case 'tree_content':
 	}
 
 	if ($tree_id > 0) {
-		// an unpublished tree is hidden from the content pane as it is from the navigation
+		// an unpublished tree is hidden from the content pane as it is from the navigation, as is a node the navigation hides
 		$published = db_fetch_cell_prepared("SELECT COUNT(*) FROM graph_tree WHERE id = ? AND enabled = 'on'", array($tree_id));
 
-		if (!is_tree_allowed($tree_id) || !$published) {
+		if (!is_tree_allowed($tree_id) || !$published || ($node_id > 0 && !is_tree_item_allowed($node_id))) {
 			header('Location: permission_denied.php');
 			exit;
 		}

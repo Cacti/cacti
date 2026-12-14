@@ -4955,7 +4955,8 @@ function draw_navigation_text($type = 'url') {
 				WHERE id = ?',
 				array($leaf_id));
 
-			if (cacti_sizeof($leaf)) {
+			/* an item or tree the user may not see is not named */
+			if (cacti_sizeof($leaf) && is_tree_item_allowed($leaf_id)) {
 				if ($leaf['host_id'] > 0) {
 					$leaf_name = db_fetch_cell_prepared('SELECT description
 						FROM host
@@ -5000,7 +5001,7 @@ function draw_navigation_text($type = 'url') {
 			$leaf_name = '';
 			$leaf_sub  = '';
 
-			if ($tree_id > 0) {
+			if ($tree_id > 0 && is_tree_allowed($tree_id)) {
 				$tree_name = db_fetch_cell_prepared('SELECT name
 					FROM graph_tree
 					WHERE id = ?',

@@ -1114,7 +1114,7 @@ function grow_right_pane_tree($tree_id, $leaf_id, $host_group_data) {
 	}
 
 	/* the tree root shows no device or site, whatever the last one viewed was */
-	if (!empty($leaf_id) && isset_request_var('host_id') && get_request_var('host_id') > 0 && $host_name == '') {
+	if (!empty($leaf_id) && isset_request_var('host_id') && get_request_var('host_id') > 0 && $host_name == '' && is_device_allowed(get_request_var('host_id'))) {
 		$host_name = db_fetch_cell_prepared('SELECT description
 			FROM host
 			WHERE id = ?',

@@ -40,6 +40,37 @@ test('the graph page title names only a graph the user may view', function () {
 		->and(permission_disclosure_probe(array('mode' => 'nav_graph', 'request' => array('local_graph_id' => 7)))['output'])->toBe('Graph title 7');
 });
 
+test('the page title names only a tree, branch or device the user may see', function (string $node, string $page, string $title) {
+	$action = $page == 'auth_profile.php' ? 'edit' : 'tree';
+
+	expect(permission_disclosure_probe(array('mode' => 'nav_tree', 'page' => $page, 'request' => array('action' => $action, 'node' => $node)))['output'])->toBe($title);
+})->with(array(
+	'denied tree and device' => array('tbranch-3', 'auth_profile.php', 'User Profile (Edit)  (Leaf)'),
+	'denied tree anchor'     => array('tree_anchor-1', 'graph_view.php', 'Tree Mode '),
+	'hidden branch'          => array('tbranch-20', 'graph_view.php', 'Tree Mode  (Leaf)'),
+	'allowed device'         => array('tbranch-22', 'graph_view.php', 'Tree Mode r3p_tree (valma01)'),
+	'allowed branch'         => array('tbranch-21', 'graph_view.php', 'Tree Mode r3p_tree (Visible branch)'),
+	'allowed tree anchor'    => array('tree_anchor-4', 'graph_view.php', 'Tree Mode r3p_tree'),
+));
+
+test('a tree item is visible by the rules the tree navigation lists it', function () {
+	expect(permission_disclosure_probe(array('mode' => 'tree_item', 'ids' => array(3, 20, 21, 22, 26, 30, 31, 99)))['output'])->toBe(array(
+		3  => false,
+		20 => false,
+		21 => true,
+		22 => true,
+		26 => false,
+		30 => true,
+		31 => false,
+		99 => false,
+	));
+});
+
+test('the tree pane names no device the user may not view from the request', function () {
+	expect(permission_disclosure_probe(array('mode' => 'pane_host', 'request' => array('host_id' => 65)))['output'])->toBe('')
+		->and(permission_disclosure_probe(array('mode' => 'pane_host', 'request' => array('host_id' => 2)))['output'])->toBe('valma01');
+});
+
 test('graph_view.php tells a user without any graph view so instead of showing a blank page', function () {
 	expect(permission_disclosure_probe(array('mode' => 'no_view')))->toMatchArray(array(
 		'output' => "<font class='txtErrorTextBox'>YOU DO NOT HAVE RIGHTS FOR ANY GRAPH VIEW</font>",

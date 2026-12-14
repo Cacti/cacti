@@ -1215,6 +1215,37 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 }
 
 /**
+ * Checks whether the current user may see an item of a tree, by the rules the tree navigation
+ * uses to list it: the tree is allowed, a device is an allowed device and a branch holds
+ * something the user may view. Used as part of Cacti's lib functionality.
+ *
+ * @param int $item_id The id of the tree item.
+ *
+ * @return bool True if the user may see the item, otherwise false.
+ */
+function is_tree_item_allowed($item_id) {
+	$item = db_fetch_row_prepared('SELECT graph_tree_id, parent, host_id, site_id
+		FROM graph_tree_items
+		WHERE id = ?',
+		array($item_id));
+
+	if (!cacti_sizeof($item) || !is_tree_allowed($item['graph_tree_id'])) {
+		return false;
+	}
+
+	if ($item['host_id'] > 0) {
+		return is_device_allowed($item['host_id']);
+	}
+
+	/* a site is listed under any branch the user sees */
+	if ($item['site_id'] > 0) {
+		return $item['parent'] == 0 || !is_tree_branch_empty($item['graph_tree_id'], $item['parent']);
+	}
+
+	return !is_tree_branch_empty($item['graph_tree_id'], $item_id);
+}
+
+/**
  * Clears the session caches of the current user's permissions and of the settings derived from
  * them, so the next lookup reads them again. The theme and language are included because a
  * User Group can supply them. Used as part of Cacti's lib functionality.
