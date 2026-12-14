@@ -19,6 +19,7 @@
  * Plugins page actions can be exercised without a database.
  *
  *   include                  api_plugin_include_setup() on a good, broken and missing setup.php
+ *   include_scope            api_plugin_include_setup() of a setup.php that reads $config at file scope
  *   uninstall_broken         api_plugin_uninstall() of a plugin whose setup.php does not parse
  *   check_config_broken      api_plugin_check_config() of the same plugin
  *   can_install              api_plugin_can_install() with a missing and an old dependency
@@ -175,6 +176,9 @@ make_plugin('tholdx', "compat = 1.2.0\nrequires = tholdextra", "<?php\n");
 make_plugin('thold', 'compat = 1.2.0', "<?php\n");
 make_plugin('dep', "compat = 1.2.0\nrequires = missing:1.0 old:2.0", "<?php\n");
 make_plugin('newer', 'compat = 9.9.9', "<?php\n");
+make_plugin('scoped', 'compat = 1.2.0', "<?php\n\$GLOBALS['probe']['scoped'] = isset(\$config) ? \$config['url_path'] : null;\n");
+
+$config = array('url_path' => '/cacti/');
 
 foreach (array('api_plugin_include_setup', 'api_plugin_check_config', 'api_plugin_get_dependencies', 'api_plugin_installed', 'api_plugin_minimum_version', 'api_plugin_required_by') as $function) {
 	cacti_fixture_source_function($lib, $function, __NAMESPACE__);
@@ -185,6 +189,11 @@ switch ($case) {
 		$verdict['good']    = api_plugin_include_setup('good');
 		$verdict['broken']  = api_plugin_include_setup('broken');
 		$verdict['missing'] = api_plugin_include_setup('nothere');
+
+		break;
+	case 'include_scope':
+		$verdict['loaded'] = api_plugin_include_setup('scoped');
+		$verdict['config'] = $GLOBALS['probe']['scoped'];
 
 		break;
 	case 'uninstall_broken':

@@ -837,6 +837,9 @@ function api_plugin_required_by($plugin) {
  * @return bool|null True when loaded, false when the file failed to load, null when it is missing.
  */
 function api_plugin_include_setup($plugin) {
+	/* setup.php is included in this scope, and plugins read $config at file scope */
+	global $config;
+
 	$plugin_setup = cacti_plugin_path($plugin, 'setup.php');
 
 	if ($plugin_setup === false || !file_exists($plugin_setup)) {
