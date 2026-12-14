@@ -17,6 +17,7 @@
             <file>Unit/Installer/InstallerRemotePollerStepTest.php</file>
             <file>Unit/Core/RemoteCollectorTimezoneTest.php</file>
             <file>Unit/DataCollection/Poller/RemoteCollectorStatsTest.php</file>
+            <file>Unit/Core/Cli/RemoteReindexCopyTest.php</file>
             <file>Unit/Core/StreamDeviceSupportTest.php</file>
             <file>Unit/Ui/PostActionLinksTest.php</file>
             <file>Unit/Ui/FormErrorRetentionTest.php</file>
