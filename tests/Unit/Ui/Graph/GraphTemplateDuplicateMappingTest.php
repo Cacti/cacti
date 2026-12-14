@@ -28,7 +28,7 @@ function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
 }
 
 function db_fetch_cell_prepared(string $sql, array $params = []) : string {
-	return 'Copy of Traffic';
+	return $GLOBALS['dq_template_name'] ?? 'Copy of Traffic';
 }
 
 function db_execute_prepared(string $sql, array $params = []) : bool {
@@ -67,4 +67,19 @@ test('copied data query graph mappings keep names that tell them apart', functio
 
 test('a single copied data query graph mapping is named after the new graph template', function () {
 	expect(dq_mapping_copy([['id' => 1, 'snmp_query_id' => 1, 'name' => 'In/Out Bits']]))->toBe(['Copy of Traffic']);
+});
+
+test('copied mapping names fit the column and keep the suffix that tells them apart', function () {
+	$GLOBALS['dq_template_name'] = str_repeat('é', 95);
+
+	$names = dq_mapping_copy([
+		['id' => 1, 'snmp_query_id' => 1, 'name' => 'Traffic In'],
+		['id' => 2, 'snmp_query_id' => 1, 'name' => 'Traffic Out'],
+	]);
+
+	unset($GLOBALS['dq_template_name']);
+
+	expect(array_map('mb_strlen', $names))->toBe([100, 100])
+		->and($names[0])->toEndWith(' (Traffic In)')
+		->and($names[1])->toEndWith(' (Traffic Out)');
 });
