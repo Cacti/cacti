@@ -14824,6 +14824,10 @@ msgid "%d Stream Device(s) kept their Data Collector.  A Stream Device moves its
 msgstr ""
 
 #: lib/api_device.php
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr ""
+
+#: lib/api_device.php
 msgid "ERROR: Device ID is Blank"
 msgstr ""
 
