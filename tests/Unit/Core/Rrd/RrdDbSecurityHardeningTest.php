@@ -44,6 +44,14 @@ test('rrdtool_function_create hands the ownership to the permission helpers', fu
 		->and($body)->toContain('rrdtool_apply_file_permissions(');
 });
 
+test('the permission helpers set owner and group without a shell', function () use ($rrdSource) {
+	foreach (array('rrdtool_create_structured_directory', 'rrdtool_apply_file_permissions') as $function) {
+		expect(preg_match('/^function ' . $function . '\(.*?^\}/ms', $rrdSource, $body))->toBe(1)
+			->and($body[0])->toMatch('/\bchown\(\$\w+, \$owner_id\) && chgrp\(\$\w+, \$group_id\)/')
+			->and($body[0])->not->toMatch('/\b(?:shell_exec|exec|system|passthru)\(/');
+	}
+});
+
 test('a new RRDfile and its directory get the owner and group of the parent directory', function () {
 	if (!function_exists('posix_getuid') || posix_getuid() !== 0) {
 		$this->markTestSkipped('Only root can give a file to another owner.');

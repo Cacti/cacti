@@ -41,6 +41,7 @@ function raise_message($id, $message = '', $level = 0) {
  */
 function special_type_check($data_name, $type_code, $input_output = 'in') {
 	$GLOBALS['special_type_messages'] = array();
+	$session                          = $_SESSION ?? array();
 	$_SESSION                         = array();
 
 	\cacti_fixture_source_block(
@@ -50,7 +51,10 @@ function special_type_check($data_name, $type_code, $input_output = 'in') {
 		array('save' => array('data_name' => $data_name, 'type_code' => $type_code, 'input_output' => $input_output))
 	);
 
-	return array($GLOBALS['special_type_messages'], array_keys($_SESSION['sess_error_fields'] ?? array()));
+	$fields   = array_keys($_SESSION['sess_error_fields'] ?? array());
+	$_SESSION = $session;
+
+	return array($GLOBALS['special_type_messages'], $fields);
 }
 
 test('a host field without a special type code is refused', function ($data_name) {

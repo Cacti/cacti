@@ -98,8 +98,8 @@ test('the strip_env flag removes %VAR% for hostname-class values only', function
 test('the snmp hostname strip and the ping hostname opt into the percent strip', function () {
 	global $config;
 
-	if (!function_exists('snmp_format_target')) {
-		cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/snmp.php', 'snmp_format_target', '');
+	if (!function_exists('CmdMetacharHelperTest\snmp_format_target')) {
+		cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/snmp.php', 'snmp_format_target', 'CmdMetacharHelperTest');
 	}
 
 	$ping = file_get_contents(dirname(__DIR__, 4) . '/lib/ping.php');
@@ -107,11 +107,11 @@ test('the snmp hostname strip and the ping hostname opt into the percent strip',
 
 	try {
 		$config['cacti_server_os'] = 'win32';
-		expect(snmp_format_target('router" & %PATH% | (x) ^<y>', 161))->toBe('"router  PATH  x y":161');
+		expect(\CmdMetacharHelperTest\snmp_format_target('router" & %PATH% | (x) ^<y>', 161))->toBe('"router  PATH  x y":161');
 
 		// on Unix the percent sign names the interface of an IPv6 address
 		$config['cacti_server_os'] = 'unix';
-		expect(snmp_format_target('fe80::1%eth0', 161))->toBe("'udp6:[fe80::1%eth0]:161'");
+		expect(\CmdMetacharHelperTest\snmp_format_target('fe80::1%eth0', 161))->toBe("'udp6:[fe80::1%eth0]:161'");
 	} finally {
 		$config['cacti_server_os'] = $old;
 	}

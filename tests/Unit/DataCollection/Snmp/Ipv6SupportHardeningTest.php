@@ -33,13 +33,14 @@ test('cacti_snmp_session brackets IPv6 before port append', function ($hostname,
 
 	global $config;
 
+	$support                     = $config['php_snmp_support'] ?? false;
 	$config['php_snmp_support']  = true;
 	$GLOBALS['ipv6_snmp_target'] = '';
 
 	try {
 		cacti_snmp_session($hostname, 'public', '2', '', '', '', '', '', '', '', 1161);
 	} finally {
-		unset($config['php_snmp_support']);
+		$config['php_snmp_support'] = $support;
 	}
 
 	expect($GLOBALS['ipv6_snmp_target'])->toBe($target);
