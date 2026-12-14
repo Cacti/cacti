@@ -630,18 +630,11 @@ function set_config_option($config_name, $value, $remote = false) {
 		}
 	}
 
-	$config_array = array();
+	// Empty the cache, as long-running processes read changes of other processes after a write
 	if ($config['is_web']) {
-		$sess = true;
+		$_SESSION['sess_config_array']  = array();
 	} else {
-		$sess = false;
-	}
-
-	// Store the array back for later retrieval
-	if ($sess) {
-		$_SESSION['sess_config_array']  = $value;
-	} else {
-		$config['config_options_array'] = $value;
+		$config['config_options_array'] = array();
 	}
 
 	if (!empty($config['DEBUG_SET_CONFIG_OPTION'])) {
