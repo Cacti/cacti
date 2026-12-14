@@ -83,3 +83,12 @@ test('copied mapping names fit the column and keep the suffix that tells them ap
 		->and($names[0])->toEndWith(' (Traffic In)')
 		->and($names[1])->toEndWith(' (Traffic Out)');
 });
+
+test('mapping names too long to wrap are copied as they are', function () {
+	$long = [str_repeat('x', 99) . 'A', str_repeat('x', 99) . 'B'];
+
+	expect(dq_mapping_copy([
+		['id' => 1, 'snmp_query_id' => 1, 'name' => $long[0]],
+		['id' => 2, 'snmp_query_id' => 1, 'name' => $long[1]],
+	]))->toBe($long);
+});

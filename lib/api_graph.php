@@ -661,10 +661,16 @@ function api_duplicate_graph($_local_graph_id, $_graph_template_id, $graph_title
 				$save['hash']              = get_hash_data_query(0, 'data_query_graph');
 				$save['snmp_query_id']     = $dqg['snmp_query_id'];
 				/* several mappings keep their own names so that they can still be told apart,
-				 * so a long template name is shortened to fit the column before the suffix is */
+				 * so a long template name is shortened to fit the column before the suffix is,
+				 * and a mapping name too long to wrap is kept as it is */
 				if (cacti_sizeof($data_query_graphs) > 1) {
-					$suffix       = ' (' . $dqg['name'] . ')';
-					$save['name'] = mb_substr(mb_substr($name, 0, max(0, 100 - mb_strlen($suffix))) . $suffix, 0, 100);
+					$suffix = ' (' . $dqg['name'] . ')';
+
+					if (mb_strlen($suffix) >= 100) {
+						$save['name'] = $dqg['name'];
+					} else {
+						$save['name'] = mb_substr($name, 0, 100 - mb_strlen($suffix)) . $suffix;
+					}
 				} else {
 					$save['name'] = $name;
 				}
