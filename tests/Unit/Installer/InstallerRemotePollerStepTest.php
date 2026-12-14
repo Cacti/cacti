@@ -72,3 +72,15 @@ test('the remote poller permission page shows an unwritable install path', funct
 	'remote poller' => [Installer::MODE_POLLER, true],
 	'new install'   => [Installer::MODE_INSTALL, false],
 ]);
+
+test('install log timestamps are shown in the local time zone', function () : void {
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('America/Detroit');
+
+	try {
+		expect(Installer::dateFromMicrotime('1797273305.0147')->format('Y-m-d H:i:s'))->toBe('2026-12-14 13:35:05')
+			->and(Installer::dateFromMicrotime('1797273305')->format('Y-m-d H:i:s'))->toBe('2026-12-14 13:35:05');
+	} finally {
+		date_default_timezone_set($zone);
+	}
+});

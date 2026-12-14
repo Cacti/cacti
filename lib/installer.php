@@ -4417,7 +4417,12 @@ class Installer implements JsonSerializable {
 			$date = DateTime::createFromFormat('U', (string) (int) $value);
 		}
 
-		return $date === false ? new DateTime() : $date;
+		if ($date === false) {
+			return new DateTime();
+		}
+
+		/* a Unix timestamp parses as UTC, the install log is written in local time */
+		return $date->setTimezone(new DateTimeZone(date_default_timezone_get()));
 	}
 
 	/**
