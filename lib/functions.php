@@ -2793,31 +2793,41 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 
 			dsv_log('data_source_item_name', $data_source_item_name);
 
-			if ($action == POLLER_ACTION_SCRIPT) {
-				dsv_log('script_path', $script_path);
+			/* a script reporting the change since its previous run, such as ss_net_snmp_disk_io,
+			 * has nothing to report on its first run, so run it once more */
+			for ($attempt = 1; $attempt <= 2; $attempt++) {
+				if ($action == POLLER_ACTION_SCRIPT) {
+					dsv_log('script_path', $script_path);
 
-				$output = shell_exec($script_path);
-			} else {
-				// Script server is a bit more complicated
-				$php   = cacti_escapeshellcmd(read_config_option('path_php_binary'));
-				$parts = explode(' ', $script_path);
-
-				dsv_log('parts', $parts);
-
-				if (file_exists($parts[0])) {
-					unset($parts[1]);
-
-					$script = implode(' ', $parts);
-
-					dsv_log('script', $script);
-
-					$output = shell_exec($php . ' -q ' . $script);
-
-					if ($output == '' || $output == false) {
-						$output = 'U';
-					}
+					$output = shell_exec($script_path);
 				} else {
-					$output = 'U';
+					// Script server is a bit more complicated
+					$php   = cacti_escapeshellcmd(read_config_option('path_php_binary'));
+					$parts = explode(' ', $script_path);
+
+					dsv_log('parts', $parts);
+
+					if (file_exists($parts[0])) {
+						unset($parts[1]);
+
+						$script = implode(' ', $parts);
+
+						dsv_log('script', $script);
+
+						$output = shell_exec($php . ' -q ' . $script);
+
+						if ($output == '' || $output == false) {
+							$output = 'U';
+						}
+					} else {
+						$output = 'U';
+
+						break;
+					}
+				}
+
+				if (is_numeric($output) || ($output != 'U' && strpos((string) $output, ':U') === false)) {
+					break;
 				}
 			}
 
