@@ -16,12 +16,23 @@
  * Loads the unchanged Log Viewer name and search functions into a namespace with a
  * fixture inventory: devices 1 'router-a' (allowed) and 2 'secret-b' (denied), graphs
  * 10 (allowed) and 20 (denied), graph templates 5 (allowed) and 6 (denied), data sources
- * 100 on device 1 and 200 on device 2.
+ * 100 on device 1 and 200 on device 2. Runs the calls in the JSON argument as user 4,
+ * each as [function, arguments, admin], and prints their results.
+ *
+ *   php ClogNamePermissionProbe.php '[["clog_regex_device", [[" Device[1]", " Device[", "1", "]"]], false]]'
  */
 
 namespace CactiClogNamePermission;
 
-require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+	exit;
+}
+
+require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+
+$_SESSION['sess_user_id'] = 4;
 
 $GLOBALS['clog_probe_admin'] = false;
 $GLOBALS['config']           = array('url_path' => '/cacti/');
@@ -130,3 +141,20 @@ foreach (array('clog_name_allowed', 'clog_get_datasource_titles', 'clog_regex_de
 foreach (array('tail_file', 'determine_display_log_entry') as $function) {
 	\cacti_fixture_source_function($root . '/lib/functions.php', $function, __NAMESPACE__);
 }
+
+$results = array();
+
+foreach (json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR) as [$function, $args, $admin]) {
+	$GLOBALS['clog_probe_admin'] = $admin;
+
+	/* tail_file() takes the page and the row count by reference */
+	$params = array();
+
+	foreach (array_keys($args) as $key) {
+		$params[$key] = &$args[$key];
+	}
+
+	$results[] = call_user_func_array(__NAMESPACE__ . '\\' . $function, $params);
+}
+
+print json_encode($results);

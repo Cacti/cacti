@@ -14,12 +14,21 @@
 
 /*
  * Loads the unchanged html_show_tabs_left() into a namespace whose user holds the
- * realms in $GLOBALS['tabs_probe_realms'].
+ * realms in $GLOBALS['tabs_probe_realms'], and prints what it shows for the realms in
+ * the JSON argument.
+ *
+ *   php TabsLeftProbe.php '[7, 20]'
  */
 
 namespace CactiTabsLeft;
 
-require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+	exit;
+}
+
+require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 $GLOBALS['tabs_probe_realms'] = array();
 
@@ -95,3 +104,5 @@ function tabs_left(array $realms) : array {
 
 	return array('output' => $output, 'warnings' => $warnings);
 }
+
+print json_encode(tabs_left(json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR)));

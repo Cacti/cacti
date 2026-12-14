@@ -131,6 +131,7 @@
             <file>Unit/Core/Clog/ClogNamePermissionTest.php</file>
             <file>Unit/Security/Authorization/ExternalLinkTitleTest.php</file>
             <file>Unit/Ui/Html/TabsLeftNoRealmTest.php</file>
+            <file>Unit/Security/Auth/UserCopyAccountStateTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

@@ -17,10 +17,14 @@
  * raised "foreach() argument must be of type array|object, null given" twice.
  */
 
-require_once dirname(__DIR__, 3) . '/fixtures/Core/TabsLeftProbe.php';
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+function tabs_left_probe(array $realms) : array {
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/TabsLeftProbe.php', array(json_encode($realms)));
+}
 
 test('a user without any main tab gets an empty tab bar and no warning', function () {
-	$result = CactiTabsLeft\tabs_left(array(20));
+	$result = tabs_left_probe(array(20));
 
 	expect($result['warnings'])->toBe(array())
 		->and($result['output'])->toContain("<ul role='tablist'>")
@@ -28,7 +32,7 @@ test('a user without any main tab gets an empty tab bar and no warning', functio
 });
 
 test('a user with the View Graphs realm still gets the Graphs tab', function () {
-	$result = CactiTabsLeft\tabs_left(array(7, 20));
+	$result = tabs_left_probe(array(7, 20));
 
 	expect($result['warnings'])->toBe(array())
 		->and($result['output'])->toContain("id='tab-graphs'");

@@ -18,19 +18,15 @@
  * user may not view. A user now sees the id of an object the user may not view.
  */
 
-require_once dirname(__DIR__, 3) . '/fixtures/Core/ClogNamePermissionProbe.php';
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
-beforeEach(function () {
-	$GLOBALS['clog_probe_admin'] = false;
-	$_SESSION['sess_user_id']    = 4;
-});
-
-afterEach(function () {
-	unset($_SESSION['sess_user_id']);
-});
+/* runs each [function, arguments, admin] call of the Log Viewer as user 4 and returns the results */
+function clog_name_probe(array ...$calls) : array {
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/ClogNamePermissionProbe.php', array(json_encode($calls)));
+}
 
 test('a user sees the name of an allowed device and the id of a denied one', function () {
-	$out = CactiClogNamePermission\clog_regex_device(array(' Device[1, 2]', ' Device[', '1, 2', ']'));
+	[$out] = clog_name_probe(array('clog_regex_device', array(array(' Device[1, 2]', ' Device[', '1, 2', ']')), false));
 
 	expect($out)->toContain('>router-a</a>')
 		->and($out)->toContain('>2</a>')
@@ -38,9 +34,11 @@ test('a user sees the name of an allowed device and the id of a denied one', fun
 });
 
 test('a user sees graph, graph template and data source names only for what the user may view', function () {
-	$graphs = CactiClogNamePermission\clog_regex_graphs(array(' Graphs[10,20]', ' Graphs[', '10,20', ']'));
-	$ds     = CactiClogNamePermission\clog_regex_datasource(array(' DS[100,200]', ' DS[', '100,200', ']'));
-	$gt     = CactiClogNamePermission\clog_regex_graphtemplates(array(' GT[5,6]', ' GT[', '5,6', ']'));
+	[$graphs, $ds, $gt] = clog_name_probe(
+		array('clog_regex_graphs', array(array(' Graphs[10,20]', ' Graphs[', '10,20', ']')), false),
+		array('clog_regex_datasource', array(array(' DS[100,200]', ' DS[', '100,200', ']')), false),
+		array('clog_regex_graphtemplates', array(array(' GT[5,6]', ' GT[', '5,6', ']')), false)
+	);
 
 	expect($graphs)->toContain('router-a - Traffic, 20')
 		->and($ds)->toContain('>router-a - Traffic</a>, ')
@@ -51,21 +49,23 @@ test('a user sees graph, graph template and data source names only for what the 
 });
 
 test('a Log Viewer administrator sees every name', function () {
-	$GLOBALS['clog_probe_admin'] = true;
+	[$out] = clog_name_probe(array('clog_regex_device', array(array(' Device[2]', ' Device[', '2', ']')), true));
 
-	expect(CactiClogNamePermission\clog_regex_device(array(' Device[2]', ' Device[', '2', ']')))->toContain('>secret-b</a>');
+	expect($out)->toContain('>secret-b</a>');
+});
+
+test('a user never sees the name of an unknown kind of object', function () {
+	expect(clog_name_probe(array('clog_name_allowed', array('unknown', 1), false), array('clog_name_allowed', array('device', 1), false)))->toBe(array(false, true));
 });
 
 test('a user search matches the description of an allowed device only', function () {
-	$file  = dirname(__DIR__, 3) . '/fixtures/Core/clog_name_permission.log';
-	$page  = 1;
-	$total = 0;
+	$file = dirname(__DIR__, 3) . '/fixtures/Core/clog_name_permission.log';
 
-	$denied  = CactiClogNamePermission\tail_file($file, 10, -1, 'secret-b', $page, $total);
-	$allowed = CactiClogNamePermission\tail_file($file, 10, -1, 'router-a', $page, $total);
-
-	$GLOBALS['clog_probe_admin'] = true;
-	$admin = CactiClogNamePermission\tail_file($file, 10, -1, 'secret-b', $page, $total);
+	[$denied, $allowed, $admin] = clog_name_probe(
+		array('tail_file', array($file, 10, -1, 'secret-b', 1, 0), false),
+		array('tail_file', array($file, 10, -1, 'router-a', 1, 0), false),
+		array('tail_file', array($file, 10, -1, 'secret-b', 1, 0), true)
+	);
 
 	expect($denied)->toBe(array())
 		->and(array_values($allowed))->toHaveCount(1)

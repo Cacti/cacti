@@ -22,64 +22,46 @@
  +-------------------------------------------------------------------------+
 */
 
-namespace Cacti\Test\TestDataSourceDelta;
+/*
+ * A script reporting the change since its previous run has nothing to report on
+ * its first run. tests/fixtures/Core/TestDataSourceDeltaProbe.php runs the unchanged
+ * test_data_source() with the script outputs of each run.
+ */
 
-require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 
-foreach (array('SQL_NO_CACHE' => '', 'DATA_INPUT_TYPE_SCRIPT' => 1, 'DATA_INPUT_TYPE_SNMP' => 2, 'DATA_INPUT_TYPE_SNMP_QUERY' => 3,
-	'DATA_INPUT_TYPE_SCRIPT_QUERY' => 4, 'DATA_INPUT_TYPE_PHP_SCRIPT_SERVER' => 5, 'DATA_INPUT_TYPE_QUERY_SCRIPT_SERVER' => 6,
-	'POLLER_ACTION_SCRIPT' => 1, 'POLLER_ACTION_SCRIPT_PHP' => 2) as $name => $value) {
-	if (!defined($name)) {
-		define($name, $value);
-	}
+function test_data_source_delta(string $type, array ...$runs) : array {
+	return test_data_source_delta_probe(array('type' => $type, 'runs' => $runs));
 }
 
-\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', 'test_data_source', __NAMESPACE__);
-
-function db_fetch_row_prepared($sql, $params = array()) {
-	return str_contains($sql, 'FROM host') ? array('id' => 1) : array('id' => 7, 'type_id' => $GLOBALS['tds_type'],
-		'data_template_data_id' => 3, 'data_template_id' => 2, 'active' => 'on', 'rrd_step' => 300, 'name' => 'fixture');
+function test_data_source_delta_probe(array $scenario) : array {
+	return cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/TestDataSourceDeltaProbe.php', array(json_encode($scenario)));
 }
-function db_fetch_assoc_prepared($sql, $params = array()) { return array(array('id' => 1), array('id' => 2)); }
-function db_fetch_cell_prepared($sql, $params = array()) { return 0; }
-function get_full_test_script_path($data_template_id, $host_id) { return '/cacti/scripts/ss_delta.php ss_delta 1'; }
-function read_config_option($name) { return '/usr/bin/php'; }
-function cacti_escapeshellcmd($value) { return $value; }
-function cacti_sizeof($value) { return is_array($value) ? count($value) : 0; }
-function dsv_log($label, $value, $level = 0) {}
-function file_exists($path) { return true; }
-function prepare_validate_result(&$result) { return (bool) preg_match('/^(\w+:-?[\d.]+\s*)+$/', $result); }
-function shell_exec($command) {
-	$GLOBALS['tds_commands'][] = $command;
-
-	return array_shift($GLOBALS['tds_outputs']);
-}
-
-beforeEach(function () {
-	$GLOBALS['tds_commands'] = array();
-});
 
 test('a script without a sample on its first run is run once more', function ($type, $first, $command) {
-	$GLOBALS['tds_type']    = $type;
-	$GLOBALS['tds_outputs'] = array($first, 'reads:0 writes:12');
+	[$run] = test_data_source_delta($type, array($first, 'reads:0 writes:12'));
 
-	expect(test_data_source(2, 1))->toBeTrue()
-		->and($GLOBALS['tds_commands'])->toBe(array($command, $command));
+	expect($run['result'])->toBeTrue()
+		->and($run['commands'])->toBe(array($command, $command));
 })->with(array(
-	'script server' => array(DATA_INPUT_TYPE_PHP_SCRIPT_SERVER, 'reads:U writes:U', '/usr/bin/php -q /cacti/scripts/ss_delta.php 1'),
-	'script'        => array(DATA_INPUT_TYPE_SCRIPT, 'U', '/cacti/scripts/ss_delta.php ss_delta 1'),
+	'script server' => array('DATA_INPUT_TYPE_PHP_SCRIPT_SERVER', 'reads:U writes:U', '/usr/bin/php -q /cacti/scripts/ss_delta.php 1'),
+	'silent script server' => array('DATA_INPUT_TYPE_PHP_SCRIPT_SERVER', '', '/usr/bin/php -q /cacti/scripts/ss_delta.php 1'),
+	'script'        => array('DATA_INPUT_TYPE_SCRIPT', 'U', '/cacti/scripts/ss_delta.php ss_delta 1'),
 ));
 
 test('a valid first sample is not taken twice, and a second U still fails', function () {
-	$GLOBALS['tds_type']    = DATA_INPUT_TYPE_PHP_SCRIPT_SERVER;
-	$GLOBALS['tds_outputs'] = array('reads:3 writes:4');
+	[$valid, $unknown] = test_data_source_delta('DATA_INPUT_TYPE_PHP_SCRIPT_SERVER',
+		array('reads:3 writes:4'),
+		array('reads:U writes:U', 'reads:U writes:U', 'reads:1 writes:1'));
 
-	expect(test_data_source(2, 1))->toBeTrue()
-		->and($GLOBALS['tds_commands'])->toHaveCount(1);
+	expect($valid['result'])->toBeTrue()
+		->and($valid['commands'])->toHaveCount(1)
+		->and($unknown['result'])->toBeFalse()
+		->and($unknown['commands'])->toHaveCount(2);
+});
 
-	$GLOBALS['tds_commands'] = array();
-	$GLOBALS['tds_outputs']  = array('reads:U writes:U', 'reads:U writes:U', 'reads:1 writes:1');
+test('a script server script that does not exist is not run again', function () {
+	[$run] = test_data_source_delta_probe(array('type' => 'DATA_INPUT_TYPE_PHP_SCRIPT_SERVER', 'missing' => true, 'runs' => array(array('reads:0 writes:12'))));
 
-	expect(test_data_source(2, 1))->toBeFalse()
-		->and($GLOBALS['tds_commands'])->toHaveCount(2);
+	expect($run)->toBe(array('result' => false, 'commands' => array()));
 });

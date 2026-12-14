@@ -14,12 +14,22 @@
 
 /*
  * Loads the unchanged draw_navigation_text() into a namespace with one External Link,
- * id 2 'Ops <Board>', so a test can request any page with any address.
+ * id 2 'Ops <Board>' shown as a tab and id 3 'Ops <Console>' shown in the console, and
+ * prints what it returns for the page, address and type in the JSON argument, with the
+ * number of link queries and PHP warnings.
+ *
+ *   php ExternalLinkTitleProbe.php '["link.php", "/cacti/link.php?id=2", "title"]'
  */
 
 namespace CactiExternalLinkTitle;
 
-require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+	exit;
+}
+
+require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 $GLOBALS['link_probe'] = array('page' => 'link.php', 'request' => array(), 'queries' => 0);
 
@@ -58,7 +68,7 @@ function get_selected_theme() {
 function db_fetch_row_prepared($sql, $params = array()) {
 	$GLOBALS['link_probe']['queries']++;
 
-	return $params[0] == 2 ? array('title' => 'Ops <Board>', 'style' => 'TAB') : array();
+	return array(2 => array('title' => 'Ops <Board>', 'style' => 'TAB'), 3 => array('title' => 'Ops <Console>', 'style' => 'CONSOLE'))[$params[0]] ?? array();
 }
 
 function cacti_sizeof($value) {
@@ -79,9 +89,9 @@ $root = dirname(__DIR__, 3);
 \cacti_fixture_source_function($root . '/lib/functions.php', 'draw_navigation_text', __NAMESPACE__);
 
 /**
- * Returns the page title draw_navigation_text() gives a request for the page and address.
+ * Returns the page title or breadcrumb draw_navigation_text() gives a request for the page and address.
  */
-function link_title($page, $uri) {
+function link_title($page, $uri, $type) {
 	global $navigation, $config;
 
 	$config     = array('url_path' => '/cacti/');
@@ -94,5 +104,17 @@ function link_title($page, $uri) {
 	$GLOBALS['link_probe']['queries'] = 0;
 	$_SERVER['REQUEST_URI']           = $uri;
 
-	return draw_navigation_text('title');
+	return draw_navigation_text($type);
 }
+
+$warnings = 0;
+
+set_error_handler(function () use (&$warnings) {
+	$warnings++;
+
+	return true;
+});
+
+$text = link_title(...json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR));
+
+print json_encode(array('text' => $text, 'queries' => $GLOBALS['link_probe']['queries'], 'warnings' => $warnings));

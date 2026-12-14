@@ -18,32 +18,32 @@
  * raised a PHP warning. The link title was also printed in the page title unescaped.
  */
 
-require_once dirname(__DIR__, 3) . '/fixtures/Core/ExternalLinkTitleProbe.php';
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+/* returns the page title or breadcrumb of the page at the address, with the link queries and warnings */
+function external_link_title(string $page, string $uri, string $type = 'title') : array {
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/ExternalLinkTitleProbe.php', array(json_encode(array($page, $uri, $type))));
+}
 
 test('another page is not named after an External Link in its address', function () {
-	$title = CactiExternalLinkTitle\link_title('about.php', '/cacti/about.php?x=link.php?id=2');
+	$title = external_link_title('about.php', '/cacti/about.php?x=link.php?id=2');
 
-	expect($title)->toBe('About Cacti ')
-		->and($GLOBALS['link_probe']['queries'])->toBe(0);
+	expect($title['text'])->toBe('About Cacti ')
+		->and($title['queries'])->toBe(0);
 });
 
 test('the External Link page is named after its link, escaped', function () {
-	expect(CactiExternalLinkTitle\link_title('link.php', '/cacti/link.php?id=2'))->toBe('External Link Ops &lt;Board&gt;');
+	expect(external_link_title('link.php', '/cacti/link.php?id=2')['text'])->toBe('External Link Ops &lt;Board&gt;');
+});
+
+test('the breadcrumb of an External Link names its link, escaped', function () {
+	expect(external_link_title('link.php', '/cacti/link.php?id=2', 'url')['text'])->toContain("<a id='nav_0'>Ops &lt;Board&gt;</a>")
+		->and(external_link_title('link.php', '/cacti/link.php?id=3', 'url')['text'])->toContain("<a id='nav_1' href='#'>Link Ops &lt;Console&gt;</a>");
 });
 
 test('a missing External Link raises no warning', function () {
-	$warnings = 0;
+	$title = external_link_title('link.php', '/cacti/link.php?id=99');
 
-	set_error_handler(function () use (&$warnings) {
-		$warnings++;
-
-		return true;
-	});
-
-	$title = CactiExternalLinkTitle\link_title('link.php', '/cacti/link.php?id=99');
-
-	restore_error_handler();
-
-	expect($warnings)->toBe(0)
-		->and($title)->toBe('External Link ');
+	expect($title['warnings'])->toBe(0)
+		->and($title['text'])->toBe('External Link ');
 });
