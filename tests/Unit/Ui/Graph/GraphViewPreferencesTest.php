@@ -42,3 +42,23 @@ test('the graph filter Save still refuses a thumbnail value that is not true or 
 	expect($result['error'])->toBe('thumbnails')
 		->and($result['saved'])->toBe(array());
 });
+
+function tree_navigation_probe(array $scenario) {
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/TreeNavigationProbe.php', array(json_encode($scenario)));
+}
+
+test('the Default Tree opens when there is no tree history', function () {
+	$result = tree_navigation_probe(array('settings' => array('default_tree_id' => '5'), 'allowed' => array(5)));
+
+	expect($result['nodes'])->toBe("var nodes = [];if (localStorage.getItem('graph_tree_history') === null) { nodes = ['tree_anchor-5_anchor']; }");
+});
+
+test('no tree is opened without a Default Tree the user may see', function () {
+	$unset  = tree_navigation_probe(array('settings' => array('default_tree_id' => '0'), 'allowed' => array(5)));
+	$denied = tree_navigation_probe(array('settings' => array('default_tree_id' => '5'), 'allowed' => array(1)));
+	$linked = tree_navigation_probe(array('settings' => array('default_tree_id' => '5'), 'allowed' => array(5), 'request' => array('hyper' => 'true')));
+
+	expect($unset['nodes'])->toBe('var nodes = [];')
+		->and($denied['nodes'])->toBe('var nodes = [];')
+		->and($linked['nodes'])->toBe('var nodes = ["tree_anchor-2_anchor"];');
+});
