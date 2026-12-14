@@ -580,7 +580,7 @@ function api_device_change_snmpv3_valid(array $device_ids, array $post) : bool {
 			AND deleted = ''",
 			[$device_id]);
 
-		if (!cacti_sizeof($stored) || (!$ticked('snmp_version') && $stored['snmp_version'] != 3)) {
+		if (!is_array($stored) || !cacti_sizeof($stored) || (!$ticked('snmp_version') && $stored['snmp_version'] != 3)) {
 			continue;
 		}
 

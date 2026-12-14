@@ -249,7 +249,7 @@ describe('MockClock', function () {
 	});
 
 	it('starts from the global clock when given no time', function () {
-		$this->mockTime('2030-05-05 05:05:05');
+		$this->mockTime('2030-05-05 05:05:05 UTC');
 
 		expect((new MockClock())->now()->format('Y-m-d H:i:s'))->toBe('2030-05-05 05:05:05');
 	});
