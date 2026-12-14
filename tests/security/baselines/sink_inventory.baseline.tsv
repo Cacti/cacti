@@ -480,11 +480,15 @@ header_redirect	./include/themes/cacti/default/index.php	header('Location:../ind
 header_redirect	./include/themes/cacti/images/128/index.php	header('Location:../index.php');
 header_redirect	./include/themes/cacti/images/index.php	header('Location:../index.php');
 header_redirect	./include/themes/cacti/index.php	header('Location:../index.php');
+header_redirect	./include/themes/canvas/css/index.php	header('Location:../index.php');
+header_redirect	./include/themes/canvas/css/pre/index.php	header('Location:../index.php');
 header_redirect	./include/themes/canvas/index.php	header('Location:../index.php');
 header_redirect	./include/themes/dark/default/index.php	header('Location:../index.php');
 header_redirect	./include/themes/dark/images/128/index.php	header('Location:../index.php');
 header_redirect	./include/themes/dark/images/index.php	header('Location:../index.php');
 header_redirect	./include/themes/dark/index.php	header('Location:../index.php');
+header_redirect	./include/themes/daybreak/css/index.php	header('Location:../index.php');
+header_redirect	./include/themes/daybreak/css/pre/index.php	header('Location:../index.php');
 header_redirect	./include/themes/daybreak/index.php	header('Location:../index.php');
 header_redirect	./include/themes/deepness/default/index.php	header('Location:../index.php');
 header_redirect	./include/themes/deepness/images/128/index.php	header('Location:../index.php');

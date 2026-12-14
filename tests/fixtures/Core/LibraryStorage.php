@@ -47,7 +47,7 @@ function library_storage(int $template): void {
 			library_expect(boost_flush_output_batch($tuples), true, 'Boost stages every sample');
 			library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_output_boost WHERE local_data_id = ?', [$id]), count($tuples), 'Staging persists every exact timestamp and field');
 			library_expect(boost_process_poller_output($id), count($tuples), 'Boost drains staged samples through RRDtool');
-			library_expect((int) boost_rrdtool_get_last_update_time($path, null), $end - $step, 'RRDtool acknowledges the last staged sample');
+			library_expect(library_rrd_last_update($path), $end - $step, 'RRDtool acknowledges the last staged sample');
 			library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_output_boost WHERE local_data_id = ?', [$id]), 0, 'Acknowledged samples leave the queue');
 			$fetched = rrdtool_function_fetch($id, $start, $end, $step, true);
 
@@ -72,7 +72,7 @@ function library_storage(int $template): void {
 				rename($backup, $path);
 			}
 			library_expect(boost_process_poller_output($id), count($retry), 'Restored RRD accepts the retained samples');
-			library_expect((int) boost_rrdtool_get_last_update_time($path, null), $end, 'Retry advances the real RRD');
+			library_expect(library_rrd_last_update($path), $end, 'Retry advances the real RRD');
 			library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_output_boost WHERE local_data_id = ?', [$id]), 0, 'Successful retry clears staging');
 			library_expect(boost_process_poller_output($id), 0, 'An empty retry is idempotent');
 			library_boost_recovery($id, $path, array_keys($info['ds']), $end, $step);
@@ -147,7 +147,7 @@ function library_boost_recovery(int $id, string $path, array $names, int $last, 
 			$processed = boost_process_poller_output($id);
 		});
 		library_expect($processed, count($names), 'Boost stores the archived sample that precedes the poll boundary');
-		library_expect((int) boost_rrdtool_get_last_update_time($path, null), $last + 3, 'The archived sample reaches the RRD');
+		library_expect(library_rrd_last_update($path), $last + 3, 'The archived sample reaches the RRD');
 		library_expect(str_contains($log, 'ignored ' . count($names) . ' of ' . count($names) . ' duplicate sample keys for Local Data ID ' . $id), true, 'Archive forwarding reports the colliding open-cycle samples');
 		library_expect(db_fetch_assoc_prepared('SELECT DISTINCT output FROM poller_output_boost WHERE local_data_id = ?', [$id]), [['output' => '37']], 'The first staged open-cycle sample is kept');
 		library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM `' . $archive . '` WHERE local_data_id = ?', [$id]), 0, 'Forwarded archive rows are released');
@@ -176,7 +176,7 @@ function library_boost_recovery(int $id, string $path, array $names, int $last, 
 
 	try {
 		library_expect(boost_process_poller_output($id), 2 * count($names), 'The restored RRD accepts the retained replay one timestamp at a time');
-		library_expect((int) boost_rrdtool_get_last_update_time($path, null), $last + 5, 'The replay advances the RRD to its final sample');
+		library_expect(library_rrd_last_update($path), $last + 5, 'The replay advances the RRD to its final sample');
 	} finally {
 		set_config_option('boost_rrd_update_string_length', $length);
 	}
@@ -187,12 +187,12 @@ function library_boost_recovery(int $id, string $path, array $names, int $last, 
 			boost_process_poller_output($id);
 		});
 		library_expect(str_contains($log, 'Invalid output! MULTI DS[' . $id . '] Encountered [unparsable]'), true, 'A sample that is neither a number nor a field list is reported');
-		library_expect((int) boost_rrdtool_get_last_update_time($path, null), $last + 5, 'An unparsable sample is never stored as a reading');
+		library_expect(library_rrd_last_update($path), $last + 5, 'An unparsable sample is never stored as a reading');
 	} finally {
 		db_execute_prepared('DELETE FROM poller_output_boost WHERE local_data_id = ?', [$id]);
 	}
 	\CactiLibraryBoostDuplicateFixture\run($id, $names, $last + 7);
-	library_expect((int) boost_rrdtool_get_last_update_time($path, null), $last + 7, 'A repeated sample is stored once');
+	library_expect(library_rrd_last_update($path), $last + 7, 'A repeated sample is stored once');
 }
 
 /** Creation, tuning and repair refuse to act on an RRD they cannot trust. */

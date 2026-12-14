@@ -151,8 +151,8 @@ if ($mode === 'auth-transition') {
 	define('OPTIONS_WEB', 'ow');
 	define('POLLER_VERBOSITY_MEDIUM', 3);
 
-	function db_fetch_cell_prepared(string $sql, array $params = []) : string {
-		return '';
+	function db_fetch_row_prepared(string $sql, array $params = []) : array {
+		return ['locked' => '', 'enabled' => 'on'];
 	}
 
 	function kill_session_var(string $name) : void {
