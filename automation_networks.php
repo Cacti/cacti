@@ -971,6 +971,7 @@ function network_edit() {
 			break;
 		case '2':
 		case '3':
+		case '5':
 			$('#row_ping_port').show();
 			$('#row_ping_timeout').show();
 			$('#row_ping_retries').show();
