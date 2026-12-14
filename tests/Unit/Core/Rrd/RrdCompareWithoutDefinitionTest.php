@@ -31,3 +31,9 @@ test('a Data Source without a definition is compared without warnings', function
 		->and($result['unknown'])->toBe(array())
 		->and($result['step'])->toBeTrue();
 });
+
+test('an archive missing from the RRDfile is reported as such', function () {
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/CompareWithoutDefinition.php');
+
+	expect($result['missing'])->toBe(array('cacti_1' => array('error' => "The RRA '1' missing in the existing Cacti RRDfile")));
+});

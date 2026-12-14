@@ -34,7 +34,14 @@ require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 require_once dirname(__DIR__, 4) . '/include/global_constants.php';
 
 function rrdtool_function_info_from_ds($id) {
-	return $id === 0 ? array() : array('step' => 300);
+	if ($id === 0) {
+		return array();
+	}
+
+	return array('step' => 300, 'rra' => array(
+		array('cf' => 'AVERAGE', 'steps' => 1, 'xff' => 0.5, 'rows' => 600),
+		array('cf' => 'MAX', 'steps' => 1, 'xff' => 0.5, 'rows' => 600)
+	));
 }
 
 function db_fetch_cell_prepared($sql, $params) {
@@ -57,10 +64,12 @@ cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', 'cacti
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrd.php', 'rrdtool_cacti_compare_ds', __NAMESPACE__);
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrd.php', 'rrdtool_cacti_compare', __NAMESPACE__);
 
-$info    = array('filename' => 'x.rrd', 'step' => 60, 'rra' => array());
+$info    = array('filename' => 'x.rrd', 'step' => 60, 'rra' => array(array('cf' => 'AVERAGE', 'pdp_per_row' => 1, 'xff' => 0.5, 'rows' => 600)));
 $unknown = $info;
 $verdict = array('unknown' => rrdtool_cacti_compare(0, $unknown), 'warnings' => $warnings);
 
-$verdict['step'] = isset(rrdtool_cacti_compare(1, $info)['step']);
+$diff               = rrdtool_cacti_compare(1, $info);
+$verdict['step']    = isset($diff['step']);
+$verdict['missing'] = $diff['rra'];
 
 print json_encode($verdict) . "\n";

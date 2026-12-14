@@ -4852,6 +4852,7 @@ function rrdtool_cacti_compare($data_source_id, &$info) {
 					$info['rra']['cacti_' . $cacti_rra_id]['steps'] = $cacti_rra['steps'];
 					$info['rra']['cacti_' . $cacti_rra_id]['xff']   = $cacti_rra['xff'];
 					$info['rra']['cacti_' . $cacti_rra_id]['rows']  = $cacti_rra['rows'];
+					$info['rra']['cacti_' . $cacti_rra_id]['seen']  = true;
 					$diff['rra']['cacti_' . $cacti_rra_id]['error'] = __("The RRA '%s' missing in the existing Cacti RRDfile", $cacti_rra_id);
 				}
 			}
