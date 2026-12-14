@@ -22,6 +22,20 @@ foreach (['form_save', 'form_actions', 'credentials_list', 'credentials_edit'] a
 }
 $dispatch = \cacti_fixture_source_region($page, '/^(\$actions = \[\n.*?^\}\n)/ms', __NAMESPACE__);
 
+// A child process runs one whole request through the unchanged page.
+if (($argv[1] ?? '') === 'page') {
+	seed();
+	\cp_page_begin($argv[2], $argv[3]);
+
+	try {
+		require $page;
+	} catch (\CredentialPageRedirect $redirect) {
+		$GLOBALS['cp_page_redirect'] = $redirect;
+	}
+
+	exit;
+}
+
 function seed() : void {
 	$GLOBALS['cp_users']  = [3 => 'alice', 7 => 'admin'];
 	$GLOBALS['cp_tables'] = [
@@ -232,5 +246,21 @@ function edit(array $request) : array {
 
 [$fields] = edit(['id' => '1', 'provider_id' => '3']);
 \cp_assert(str_contains($fields['password']['friendly_name'], '(reference)'), 'a provider without a driver uses the generic label');
+
+// Whole requests through the unchanged page, from the authentication boundary on.
+$report = \cp_run_page(__FILE__, [], 'GET');
+\cp_assert(str_starts_with($report['output'], '<!-- top_header -->') && str_contains($report['output'], 'Router &lt;a&gt;') && str_ends_with($report['output'], '<!-- bottom_footer -->'), 'a plain request lists the credentials');
+
+$report = \cp_run_page(__FILE__, ['action' => 'edit', 'id' => '1'], 'GET');
+\cp_assert($report['form'] && str_contains($report['output'], 'credentialsInitTypeWarning();'), 'the edit action renders the form');
+
+$report = \cp_run_page(__FILE__, ['action' => 'save'], 'GET');
+\cp_assert($report['redirect'] === ['credentials.php', []] && $report['output'] === '', 'a GET save is refused by the page');
+
+$report = \cp_run_page(__FILE__, ['action' => 'actions', 'chk_1' => 'on', 'drp_action' => '2'], 'POST');
+\cp_assert($report['redirect'] === null && $report['confirmation']['general']['item_array'] === [1] && $report['confirmation']['general']['actions'][2] === 'Enable', 'a bulk action asks for confirmation and ends the request');
+
+$report = \cp_run_page(__FILE__, ['action' => 'actions', 'selected_items' => serialize([1]), 'drp_action' => '3'], 'POST');
+\cp_assert($report['redirect'] === ['credentials.php', []], 'a confirmed bulk action returns to the list');
 
 print json_encode(['passed' => $GLOBALS['cp_passed']], JSON_THROW_ON_ERROR) . "\n";

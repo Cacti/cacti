@@ -29,6 +29,7 @@ use Cacti\Credentials\Providers\AwsSecretsManagerProvider;
 use Cacti\Credentials\Providers\AzureKeyVaultProvider;
 use Cacti\Credentials\Providers\ConjurProvider;
 use Cacti\Credentials\Providers\GcpSecretManagerProvider;
+use Cacti\Credentials\Providers\VaultProvider;
 
 require_once dirname(__DIR__, 3) . '/lib/credentials.php';
 
@@ -62,7 +63,11 @@ class CredentialsQueuedAws extends AwsSecretsManagerProvider {
 	use CredentialsQueuedHttp;
 }
 
-/** Exposes the real cURL wrapper; only its local refusals are exercised. */
+class CredentialsQueuedVault extends VaultProvider {
+	use CredentialsQueuedHttp;
+}
+
+/** Exposes the real cURL wrapper to the transport tests. */
 class CredentialsHttpProbe extends AbstractProvider {
 	public function type() : string {
 		return 'probe';
@@ -384,4 +389,72 @@ it('reads AWS secrets with static keys and reports each failure', function () {
 			->and($value)->toBeNull()
 			->and($error)->toContain($message);
 	}
+});
+
+it('returns the status and body of a loopback HTTP answer', function () {
+	$socket = stream_socket_server('tcp://127.0.0.1:0');
+	$port   = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
+	fclose($socket);
+
+	$router = dirname(__DIR__, 2) . '/fixtures/Credentials/http-echo.php';
+	$server = proc_open([PHP_BINARY, '-n', '-S', '127.0.0.1:' . $port, $router], [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+
+	try {
+		for ($attempt = 0; $attempt < 250 && ($connection = @fsockopen('127.0.0.1', $port)) === false; $attempt++) {
+			usleep(20000);
+		}
+		fclose($connection);
+
+		[$status, $body, $error] = (new CredentialsHttpProbe())->request(['timeout' => '5'], 'put', 'http://127.0.0.1:' . $port . '/v1/x', ['X-Probe: yes'], 'payload');
+
+		expect($status)->toBe(201)
+			->and($error)->toBe('')
+			->and(json_decode($body, true))->toBe(['method' => 'PUT', 'body' => 'payload', 'probe' => 'yes']);
+	} finally {
+		proc_terminate($server);
+		proc_close($server);
+	}
+});
+
+it('reports each failed step of a Vault token or AppRole request', function () {
+	$token   = ['address' => 'https://vault.example/', 'token' => 's.token'];
+	$approle = ['address' => 'https://vault.example', 'auth_method' => 'approle', 'role_id' => 'role', 'secret_id' => 'secret'];
+
+	expect((new CredentialsQueuedVault())->test(['address' => 'https://vault.example'])[1])->toContain('token is required for Token authentication')
+		->and(credentials_queue(new CredentialsQueuedVault(), [[null, '', 'refused']])->test($token))->toBe([false, 'refused'])
+		->and(credentials_queue(new CredentialsQueuedVault(), [[null, '', 'reset']])->resolve($token, 'app#k'))->toBe([false, null, 'reset'])
+		->and((new CredentialsQueuedVault())->test(['secret_id' => ''] + $approle)[1])->toContain('requires both a RoleID and a SecretID')
+		->and((new CredentialsQueuedVault())->test(['role_id' => "bad\xff"] + $approle)[1])->toContain('could not be encoded')
+		->and(credentials_queue(new CredentialsQueuedVault(), [[null, '', 'dns']])->resolve($approle, 'app#k'))->toBe([false, null, 'dns']);
+
+	$vault = credentials_queue(new CredentialsQueuedVault(), [[200, '{"data":{"k":"v"}}', '']]);
+
+	expect($vault->resolve($token + ['kv_version' => '1', 'mount' => '/'], 'app'))->toBe([true, 'v', ''])
+		->and($vault->requests[0]['url'])->toBe('https://vault.example/v1//app');
+});
+
+it('fails an AWS secret id that cannot be encoded before signing', function () {
+	$aws = new CredentialsQueuedAws();
+
+	expect($aws->resolve(['region' => 'eu-west-1', 'access_key_id' => 'AKIA', 'secret_access_key' => 's'], "app\xff"))->toBe([false, null, 'Unable to encode the AWS request.'])
+		->and($aws->requests)->toBe([]);
+});
+
+it('fails a Secret Manager assertion whose key cannot sign RS256', function () {
+	$process = proc_open(['openssl', 'genpkey', '-algorithm', 'ed25519'], [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+	$pem     = stream_get_contents($pipes[1]);
+	fclose($pipes[1]);
+
+	expect(proc_close($process))->toBe(0);
+
+	$gcp = new CredentialsQueuedSecretManager();
+
+	expect($gcp->test(['project_id' => 'demo', 'service_account_json' => json_encode(['client_email' => 'svc@demo.iam', 'private_key' => $pem])]))->toBe([false, 'The service account JWT could not be signed.'])
+		->and($gcp->requests)->toBe([]);
+});
+
+it('fails an Azure secret read that answers with an empty body', function () {
+	$principal = ['vault_url' => 'https://kv.example', 'tenant_id' => 't', 'client_id' => 'c', 'client_secret' => 's'];
+
+	expect(credentials_queue(new CredentialsQueuedAzureVault(), [[200, '{"access_token":"sp"}', ''], [200, '', '']])->resolve($principal, 'db')[2])->toContain('unexpected response reading the secret');
 });

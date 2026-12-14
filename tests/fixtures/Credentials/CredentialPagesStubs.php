@@ -453,3 +453,53 @@ function cp_assert(bool $ok, string $message) : void {
 function cp_statements() : array {
 	return array_column($GLOBALS['cp_sql'], 0);
 }
+
+/*
+ * A whole request through an unchanged page runs in a child process of its
+ * probe: the page declares its functions globally and some requests end with
+ * exit.  The child starts in page-root, whose include/auth.php stands in for
+ * the authentication boundary the page requires, and CACTI_PATH_LIBRARY points
+ * at page-root/lib, whose credentials.php marks the library as required (the
+ * probe has already loaded the real library functions).  At shutdown the
+ * child prints what the request produced as JSON.
+ */
+function cp_page_begin(string $request, string $method) : void {
+	cp_request(json_decode($request, true, 512, JSON_THROW_ON_ERROR), $method);
+	$_SESSION['sess_user_id'] = 7;
+	define('CACTI_PATH_LIBRARY', __DIR__ . '/page-root/lib');
+	chdir(__DIR__ . '/page-root');
+	ob_start();
+	register_shutdown_function(static function () : void {
+		$output   = ob_get_clean();
+		$redirect = $GLOBALS['cp_page_redirect'] ?? null;
+
+		print json_encode([
+			'auth'         => $GLOBALS['cp_auth_entered'] ?? false,
+			'library'      => $GLOBALS['cp_library_entered'] ?? false,
+			'output'       => $output,
+			'redirect'     => $redirect === null ? null : [$redirect->path, $redirect->params],
+			'confirmation' => $GLOBALS['cp_confirmation'],
+			'form'         => $GLOBALS['cp_form'] !== null,
+		], JSON_THROW_ON_ERROR);
+	});
+}
+
+/** Run one request through the whole page in a child process and return its report. */
+function cp_run_page(string $probe, array $request, string $method) : array {
+	$command = [PHP_BINARY, '-d', 'memory_limit=2G'];
+
+	if (getenv('CACTI_PR_XDEBUG_EXTENSION')) {
+		array_push($command, '-d', 'zend_extension=' . getenv('CACTI_PR_XDEBUG_EXTENSION'));
+	}
+	array_push($command, $probe, 'page', json_encode($request, JSON_THROW_ON_ERROR), $method);
+	$process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$output  = stream_get_contents($pipes[1]);
+	$errors  = stream_get_contents($pipes[2]);
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+	cp_assert(proc_close($process) === 0, 'the page request ' . json_encode($request) . " exits cleanly: $errors $output");
+	$report = json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+	cp_assert($report['auth'] === true && $report['library'] === true, 'the page entered the authentication boundary and required the library');
+
+	return $report;
+}

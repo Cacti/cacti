@@ -36,31 +36,25 @@ function seed() : void {
 	];
 }
 
-// A connection test case runs here, in its own process, and ends with exit.
-if (isset($argv[1])) {
-	[$method, $id] = explode(':', $argv[1]);
+// A child process runs one whole request through the unchanged page.
+if (($argv[1] ?? '') === 'page') {
 	seed();
-	\cp_request(['action' => 'ajax_test', 'id' => $id], $method);
-	require $dispatch;
+	\cp_page_begin($argv[2], $argv[3]);
 
-	throw new \RuntimeException('The connection test did not end the request');
+	try {
+		require $page;
+	} catch (\CredentialPageRedirect $redirect) {
+		$GLOBALS['cp_page_redirect'] = $redirect;
+	}
+
+	exit;
 }
 
+/** The connection test prints its JSON answer and ends the request. */
 function ajax(string $method, string $id) : array {
-	$command = [PHP_BINARY, '-d', 'memory_limit=2G'];
+	$report = \cp_run_page(__FILE__, ['action' => 'ajax_test', 'id' => $id], $method);
 
-	if (getenv('CACTI_PR_XDEBUG_EXTENSION')) {
-		array_push($command, '-d', 'zend_extension=' . getenv('CACTI_PR_XDEBUG_EXTENSION'));
-	}
-	array_push($command, __FILE__, $method . ':' . $id);
-	$process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-	$output  = stream_get_contents($pipes[1]);
-	$errors  = stream_get_contents($pipes[2]);
-	fclose($pipes[1]);
-	fclose($pipes[2]);
-	\cp_assert(proc_close($process) === 0, "the $method test of $id exits cleanly: $errors");
-
-	return json_decode($output, true, 512, JSON_THROW_ON_ERROR);
+	return json_decode($report['output'], true, 512, JSON_THROW_ON_ERROR);
 }
 
 /** POST the edit form with the given fields; null drops a field. */
@@ -245,5 +239,18 @@ foreach (array_keys($types) as $type) {
 \cp_assert(ajax('POST', '0') === ['ok' => false, 'message' => 'Save the provider before testing it.'], 'an unsaved provider is not tested');
 \cp_assert(ajax('POST', '1') === ['ok' => true, 'message' => 'Reached the fake store'], 'a saved provider reports its test result');
 \cp_assert(ajax('POST', '3') === ['ok' => false, 'message' => 'The provider could not be found or its type is unknown.'], 'a provider of a removed type cannot be tested');
+
+// Whole requests through the unchanged page, from the authentication boundary on.
+$report = \cp_run_page(__FILE__, [], 'GET');
+\cp_assert(str_starts_with($report['output'], '<!-- top_header -->') && str_contains($report['output'], 'Vault &lt;prod&gt;') && str_ends_with($report['output'], '<!-- bottom_footer -->'), 'a plain request lists the providers');
+
+$report = \cp_run_page(__FILE__, ['action' => 'edit', 'id' => '1'], 'GET');
+\cp_assert($report['form'] && str_contains($report['output'], "id='provider_test'"), 'the edit action renders the form');
+
+$report = \cp_run_page(__FILE__, ['action' => 'save'], 'GET');
+\cp_assert($report['redirect'] === ['credential_providers.php', []] && $report['output'] === '', 'a GET save is refused by the page');
+
+$report = \cp_run_page(__FILE__, ['action' => 'actions', 'chk_2' => 'on', 'drp_action' => '1'], 'POST');
+\cp_assert($report['redirect'] === null && $report['confirmation']['general']['item_array'] === [2], 'a bulk action asks for confirmation and ends the request');
 
 print json_encode(['passed' => $GLOBALS['cp_passed']], JSON_THROW_ON_ERROR) . "\n";
