@@ -3838,7 +3838,30 @@ function get_allowed_graph_items($sql_where, $sql_order = 'name', $sql_limit = 2
 	}
 
 	if ($sql_where != '') {
-		$sql_where = 'WHERE ' . $sql_where;
+		$sql_where = 'WHERE (' . $sql_where . ')';
+	}
+
+	/* the limit has to count permitted items only, so the query needs the permitted devices */
+	if ($user_id !== -1 && read_config_option('auth_method') != 0 && !get_simple_device_perms($user_id)) {
+		$host_rows = -1;
+		$hosts     = get_allowed_devices('', '', '', $host_rows, $user_id);
+
+		if (!cacti_sizeof($hosts)) {
+			return array();
+		}
+
+		/* items without a device are open to a user who may view any device */
+		$host_ids   = array_merge(array(0), array_map('intval', array_column($hosts, 'id')));
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . 'dl.host_id IN (' . implode(', ', $host_ids) . ')';
+	} else {
+		/* a user who may view every device is still not shown these */
+		$visible = "h.deleted = ''";
+
+		if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
+			$visible .= " AND (h.disabled = '' OR h.disabled IS NULL)";
+		}
+
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . "(dl.host_id = 0 OR ($visible))";
 	}
 
 	if ($sql_limit != '' && $sql_limit != -1) {
