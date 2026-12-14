@@ -94,3 +94,25 @@ test('a single value setting posted as an array is refused before the field is p
 	expect($guard)->not->toBeFalse()
 		->and($guard)->toBeLessThan($first);
 });
+test('a path with a NUL byte is never inside a base directory', function () use ($root) {
+	require_once $root . '/lib/functions.php';
+
+	expect(cacti_path_is_within($root . "/resource\0/x.xml", $root))->toBeFalse()
+		->and(cacti_path_is_within(array($root . '/resource'), $root))->toBeFalse()
+		->and(cacti_path_is_within($root . '/resource/snmp_queries', $root))->toBeTrue();
+});
+
+test('the save and lookup handlers keep array values away from trim(), LIKE and redirects', function () use ($root) {
+	$queries = file_get_contents($root . '/data_queries.php');
+	$host    = file_get_contents($root . '/host.php');
+	$groups  = file_get_contents($root . '/user_group_admin.php');
+	$colors  = file_get_contents($root . '/color_templates.php');
+
+	expect($queries)->toContain("form_input_validate(is_string(\$xml_path) ? trim(\$xml_path) : \$xml_path, 'xml_path', '', false, 3);")
+		->and($host)->toContain("trim(is_string(get_nfilter_request_var('hostname')) ? get_nfilter_request_var('hostname') : '')")
+		->and($host)->toContain("\$term    = get_filter_request_var('term', FILTER_DEFAULT);")
+		->and(file_get_contents($root . '/sites.php'))->toContain("array('%' . get_filter_request_var('term', FILTER_DEFAULT) . '%')")
+		->and(file_get_contents($root . '/pollers.php'))->toContain("array('%' . get_filter_request_var('term', FILTER_DEFAULT) . '%')")
+		->and($groups)->toContain("WHERE name = ? AND id != ?', array(\$save['name'], get_nfilter_request_var('id'))")
+		->and(strpos($colors, "get_filter_request_var('color_template_id');"))->toBeLessThan(strpos($colors, "\$save1['color_template_id'] = get_nfilter_request_var('color_template_id');"));
+});

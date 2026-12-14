@@ -10983,6 +10983,11 @@ function cacti_format_ipv6_colon($address) {
  * @return bool True when $candidate is strictly inside $base.
  */
 function cacti_path_is_within($candidate, $base) {
+	/* realpath() throws a ValueError for a NUL byte */
+	if (!is_string($candidate) || strpos($candidate, "\0") !== false) {
+		return false;
+	}
+
 	$resolved = realpath($candidate);
 
 	if ($resolved === false) {
