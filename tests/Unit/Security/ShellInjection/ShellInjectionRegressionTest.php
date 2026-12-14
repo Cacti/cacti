@@ -119,7 +119,8 @@ test('cacti_exec does not run a command name that begins with a dash', function 
 test('cacti_exec takes a command name with blanks as one name, not as shell text', function ($binary) {
 	$result = shell_injection_exec($binary);
 
-	expect($result['status'])->toBe(127);
+	// PHP builds that start the command with posix_spawn() fail to spawn (255), others exit 127
+	expect($result['status'])->toBeIn(array(127, 255));
 	expect($result['ran'])->toBeFalse();
 	expect($result['output'])->toBe(array());
 })->with(array('touch ran', 'true; touch ran', "true\ttouch"));
