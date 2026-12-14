@@ -949,6 +949,11 @@ function api_plugin_uninstall_integrated() : void {
 			WHERE plugin = ?',
 			[$plugin]);
 	}
+
+	// Remote data collectors must forget the registrations too.
+	if (cacti_sizeof($plugins_integrated)) {
+		api_plugin_replicate_config();
+	}
 }
 
 function api_plugin_hooks_found(string $plugin) : mixed {
