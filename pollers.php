@@ -33,7 +33,7 @@ ini_set('memory_limit', '-1');
 ini_set('max_execution_time', '900');
 
 global $logfile_verbosity, $poller_sync_intervals;
-global $database_default, $database_username, $database_password, $database_port;
+global $database_default, $database_username, $database_port;
 global $database_retries, $database_ssl, $database_ssl_key, $database_ssl_cert;
 global $database_ssl_ca, $database_ssl_capath, $database_ssl_verify_server_cert;
 
@@ -184,7 +184,7 @@ $fields_poller_edit = [
 		'description'   => __('The user password to use to connect to the remote database.'),
 		'value'         => '|arg1:dbpass|',
 		'size'          => '40',
-		'default'       => $database_password,
+		'default'       => '',
 		'form_id'       => '|arg1:id|',
 		'secret'        => true,
 		'max_length'    => '64'
@@ -409,10 +409,15 @@ function form_save() : void {
 
 		// A blank password keeps the saved one.  As in the connection test, it
 		// is kept for the saved target only, so that it is never sent to a
-		// different one.
+		// different one.  A new Data Collector has no saved password to keep.
 		// no-validation: only whether a password was typed matters here
-		if (isset($save['dbhost']) && $save['id'] > 0 && (string) gnrv('dbpass') === '' && !isrv('dbpass_clear') && poller_saved_test_dbpass((int) $save['id'], $save) === null) {
-			raise_message('poller_dbpass', __('Enter the database password to save a changed connection.'), MESSAGE_LEVEL_ERROR);
+		$blank = isset($save['dbhost']) && (string) gnrv('dbpass') === '' && !isrv('dbpass_clear');
+
+		if ((int) $save['id'] < 0) {
+			raise_message('poller_id', __('The Data Collector id is not valid.'), MESSAGE_LEVEL_ERROR);
+			$error = true;
+		} elseif ($blank && (empty($save['id']) || poller_saved_test_dbpass((int) $save['id'], $save) === null)) {
+			raise_message('poller_dbpass', __('Enter the database password to save a new or changed connection.'), MESSAGE_LEVEL_ERROR);
 			$error = true;
 		}
 
@@ -935,19 +940,17 @@ function poller_edit() : void {
 
 /**
  * The remote database password the edit form does not render: the saved one
- * for an existing data collector, or the main database password that a new
- * data collector's form uses as its default.
+ * for an existing data collector.  A new data collector has none, so its
+ * password is never taken from anywhere but the form.
  *
  * @param int $id The data collector id, 0 for a new one
  */
 function poller_stored_dbpass(int $id) : string {
-	global $database_password;
-
 	if ($id > 0) {
 		return (string) db_fetch_cell_prepared('SELECT dbpass FROM poller WHERE id = ?', [$id]);
 	}
 
-	return (string) $database_password;
+	return '';
 }
 
 /**
