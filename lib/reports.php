@@ -1444,7 +1444,7 @@ function reports_expand_tree(&$report, $item, $parent, $output, $format_ok, $the
 						$nested_title                            = $title;
 					}
 				}
-			} elseif ($leaf_type == 'graph') {
+			} elseif ($leaf_type == 'graph' && is_graph_allowed($leaf['local_graph_id'], $user)) {
 				$gr_where = '';
 				if ($item['graph_name_regexp'] != '') {
 					$gr_where .= ' AND title_cache ' . db_qstr_rlike($item['graph_name_regexp']);
