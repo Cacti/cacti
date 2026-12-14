@@ -37,8 +37,8 @@ test('a data source moved to another data template has its items linked to that 
 	$result = data_source_lifecycle_probe('change_template');
 
 	expect($result['changed'])->toBe([
-		['id' => 2473, 'local_data_template_rrd_id' => 2481, 'data_template_id' => 433, 'rrd_maximum' => '100', 'rrd_minimum' => '1'],
-		['id' => 2474, 'local_data_template_rrd_id' => 999, 'data_template_id' => 318, 'rrd_maximum' => 'U', 'rrd_minimum' => '0'],
+		['id' => 2473, 'local_data_template_rrd_id' => 2481, 'data_template_id' => 433, 'rrd_maximum' => '100', 'rrd_minimum' => '1', 'rrd_heartbeat' => 1200],
+		['id' => 2474, 'local_data_template_rrd_id' => 999, 'data_template_id' => 318, 'rrd_maximum' => 'U', 'rrd_minimum' => '0', 'rrd_heartbeat' => 600],
 	])->and($result['saved_again'][0]['rrd_minimum'])->toBe('5');
 });
 

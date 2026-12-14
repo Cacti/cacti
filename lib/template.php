@@ -393,6 +393,14 @@ function change_data_template($local_data_id, $data_template_id, $profile = arra
 
 			$template_item_ids = array_column($template_rrds_list, 'id');
 
+			/* the heartbeat follows the data source profile the data source now uses */
+			$profile_heartbeat = db_fetch_cell_prepared('SELECT dsp.heartbeat
+				FROM data_template_data AS dtd
+				INNER JOIN data_source_profiles AS dsp
+				ON dsp.id = dtd.data_source_profile_id
+				WHERE dtd.local_data_id = ?',
+				array($local_data_id));
+
 			foreach ($data_rrds_list as $data_rrd) {
 				if (in_array($data_rrd['local_data_template_rrd_id'], $template_item_ids) || !isset($template_items[$data_rrd['data_source_name']])) {
 					continue;
@@ -407,7 +415,11 @@ function change_data_template($local_data_id, $data_template_id, $profile = arra
 
 				/* the new template owns the fields it does not let a data source override */
 				foreach ($struct_data_source_item as $field_name => $field_array) {
-					if (empty($template_rrd['t_' . $field_name])) {
+					if ($field_name == 'rrd_heartbeat') {
+						if (!empty($profile_heartbeat)) {
+							$save[$field_name] = $profile_heartbeat;
+						}
+					} elseif (empty($template_rrd['t_' . $field_name])) {
 						$save[$field_name] = $template_rrd[$field_name];
 					}
 				}
