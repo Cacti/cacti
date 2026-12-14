@@ -2324,7 +2324,7 @@ ul#nav {
 }
 
 .ui-tooltip {
-	max-width: none !important;
+	max-width: calc(100vw - 32px) !important;
 	width: max-content;
 }
 
