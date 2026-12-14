@@ -160,8 +160,14 @@ fs_write	./install/functions.php					$fh = fopen($file, 'w');
 fs_write	./install/functions.php			file_put_contents($cacheFile, '<[version]> ' . $cacti_upgrade_version . ' <[status]> ' . $status . ' <[sql]> ' . clean_up_lines($sql) . ' <[error]> ' . $database_last_error . PHP_EOL, FILE_APPEND);
 fs_write	./install/functions.php			file_put_contents(CACTI_PATH_LOG . '/' . $logfile . '.log', sprintf($format_log1, $day, $time, $levelname, $data, PHP_EOL), $flags);
 fs_write	./install/functions.php			file_put_contents(CACTI_PATH_LOG . '/install-complete.log', sprintf($format_log2, $day, $time, $sectionname, $levelname, $data, PHP_EOL), $flags);
-fs_write	./lib/CactiFilesystem.php			$this->filesystem->dumpFile($filename, $content);
-fs_write	./lib/CactiFilesystem.php			self::default()->writeFile($filename, $content);
+fs_write	./lib/CactiFilesystem.php				$handle = $this->withUmask(~$mode & 0777, static fn () => @fopen($filename, 'xb'));
+fs_write	./lib/CactiFilesystem.php				// fopen() never makes execute bits. Set them only while the file is still open and
+fs_write	./lib/CactiFilesystem.php			$handle   = is_dir($filename) ? false : @fopen($filename, 'rb');
+fs_write	./lib/CactiFilesystem.php			$handle = $this->withUmask(0177, static fn () => @fopen($path, 'xb'));
+fs_write	./lib/CactiFilesystem.php			$handle = @fopen($dir, 'rb');
+fs_write	./lib/CactiFilesystem.php			$in           = @fopen($originFile, 'rb');
+fs_write	./lib/CactiFilesystem.php			if (@file_put_contents($filename, $content, FILE_APPEND | ($lock ? LOCK_EX : 0)) === false) {
+fs_write	./lib/CactiFilesystem.php			self::default()->writeFile($filename, $content, $fsync);
 fs_write	./lib/Logging/JsonFile.php					$stream = fopen($path, 'x+b');
 fs_write	./lib/Logging/JsonFile.php				$stream = fopen($path, 'r+b');
 fs_write	./lib/api_device.php							if (file_put_contents($new_xmlfile, $data) === false) {
