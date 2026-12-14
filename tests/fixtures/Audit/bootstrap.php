@@ -73,6 +73,7 @@ function audit_test_reset_db_mocks() {
 	$GLOBALS['__test_logs']              = [];
 	$GLOBALS['__test_processes']         = ['registered' => [], 'results' => [true], 'now' => 1000.0, 'paused' => []];
 
+	unset($GLOBALS['audit_log_table_available'], $GLOBALS['audit_event_schema_ready']);
 	unset($GLOBALS['audit_task_registry_ensure'], $GLOBALS['audit_task_registry_hostname'], $GLOBALS['audit_task_registry_converted'], $GLOBALS['audit_task_lock_clock'], $GLOBALS['audit_task_lock_rows']);
 }
 
@@ -288,6 +289,19 @@ if (!function_exists('db_fetch_cell')) {
 		// audit_test_mock_db('db_fetch_cell', 'GET_LOCK', 0) to simulate
 		// lock contention.
 		$default = (stripos($sql, 'GET_LOCK') !== false) ? 1 : '';
+
+		// Schema lookups answer from the db_table_exists() and db_column_exists() fixtures
+		if (preg_match("/^SHOW TABLES LIKE '([^']+)'$/", $sql, $match)) {
+			$table = str_replace('\\', '', $match[1]);
+
+			return audit_test_db_result('db_table_exists', $table, [], true) ? $table : '';
+		}
+
+		if (preg_match("/^SHOW COLUMNS FROM `(\\w+)` LIKE '([^']+)'$/", $sql, $match)) {
+			$column = str_replace('\\', '', $match[2]);
+
+			return audit_test_db_result('db_column_exists', $match[1] . '|' . $column, [], true) ? $column : '';
+		}
 
 		return audit_test_db_result('db_fetch_cell', $sql, [], $default);
 	}

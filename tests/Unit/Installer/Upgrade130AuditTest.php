@@ -89,6 +89,13 @@ test('holders of the plugin realms and the primary administrator receive the cor
 		->and($verdict['groups'])->toBe(['31:2', '32:2']);
 });
 
+test('asking for the Audit schema before the upgrade creates it does not hide the new table from the upgrade', function () {
+	// install_cacti.php loads include/global.php, which asks, and only then upgrades
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Installer/AuditSchemaCacheProbe.php');
+
+	expect($verdict)->toBe(['before' => false, 'core' => true, 'after' => true]);
+});
+
 test('the Audit adoption runs during the 1.3.0 upgrade', function () {
 	$source = file_get_contents(CACTI_PATH_BASE . '/install/upgrades/1_3_0.php');
 

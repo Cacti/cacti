@@ -45,15 +45,20 @@ function audit_user_is_admin(): bool {
  * created. Called throughout Audit's event-recording functions
  * before writing to audit_log.
  *
- * Cacti 1.2.20 and develop both use a request-scoped static cache in
- * lib/database.php::db_table_exists() outside install mode.
+ * db_table_exists() remembers a missing table for the rest of the process,
+ * and every install or upgrade process asks here, through
+ * audit_capture_request(), before it creates audit_log.  That answer would
+ * then hide the new table from the upgrade itself, so the table is looked up
+ * directly and only its presence is remembered.
  *
  * @return bool True when the audit_log table exists.
  */
 function audit_log_table_available(): bool {
-	// Cacti 1.2.20 and develop both use a request-scoped static cache in
-	// lib/database.php::db_table_exists() outside install mode.
-	return function_exists('db_table_exists') && db_table_exists('audit_log');
+	if (empty($GLOBALS['audit_log_table_available'])) {
+		$GLOBALS['audit_log_table_available'] = db_fetch_cell("SHOW TABLES LIKE 'audit_log'", '', false) == 'audit_log';
+	}
+
+	return $GLOBALS['audit_log_table_available'];
 }
 
 /**
@@ -63,13 +68,17 @@ function audit_log_table_available(): bool {
  * upgrade has run; this lets them skip logging cleanly instead of emitting
  * "Unknown column 'request_status'" errors until the upgrade completes.
  * Called from audit_capture_request() and audit_record_event() before inserting.
+ * Like audit_log_table_available(), only a ready schema is remembered.
  *
  * @return bool True when the request_status column is present on audit_log.
  */
 function audit_event_schema_ready(): bool {
-	// Re-evaluated per call so a positive result can't outlive the table it described.
-	return audit_log_table_available() &&
-		function_exists('db_column_exists') && db_column_exists('audit_log', 'request_status');
+	if (empty($GLOBALS['audit_event_schema_ready'])) {
+		$GLOBALS['audit_event_schema_ready'] = audit_log_table_available() &&
+			db_fetch_cell("SHOW COLUMNS FROM `audit_log` LIKE 'request_status'", '', false) == 'request_status';
+	}
+
+	return $GLOBALS['audit_event_schema_ready'];
 }
 
 /**
