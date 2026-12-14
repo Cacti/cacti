@@ -1546,12 +1546,12 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 		if (cacti_sizeof($hierarchy)) {
 			foreach($hierarchy as $h) {
 				if ($h['host_id'] > 0) {
-					if (is_device_allowed($h['host_id'])) {
+					if (is_device_allowed($h['host_id'], $user_id)) {
 						$new_hierarchy[] = $h;
 					}
 				} elseif ($h['id'] == 0) {
 					if (!is_tree_branch_empty($h['tree_id'], $h['id'])) {
-						if (is_tree_allowed($h['tree_id'])) {
+						if (is_tree_allowed($h['tree_id'], $user_id)) {
 							$new_hierarchy[] = $h;
 						}
 					}
@@ -1722,6 +1722,11 @@ function get_allowed_graphs($sql_where = '', $sql_order = 'gtg.title_cache', $sq
 		return array();
 	}
 
+	// keep a filter with alternatives inside the conditions added below
+	if ($sql_where != '') {
+		$sql_where = "($sql_where)";
+	}
+
 	if ($user_id === -1) {
 		$auth_method = 0;
 	} else {
@@ -1823,6 +1828,11 @@ function get_allowed_graphs($sql_where = '', $sql_order = 'gtg.title_cache', $sq
 function get_allowed_aggregate_graphs($sql_where = '', $sql_order = 'gtg.title_cache', $sql_limit = '', &$total_rows = 0, $user_id = 0, $graph_id = 0) {
 	if (!auth_valid_user($user_id)) {
 		return array();
+	}
+
+	// keep a filter with alternatives inside the conditions added below
+	if ($sql_where != '') {
+		$sql_where = "($sql_where)";
 	}
 
 	if ($user_id === -1) {
@@ -2177,6 +2187,11 @@ function get_simple_graph_template_perms($user_id) {
 function get_allowed_graph_templates($sql_where = '', $sql_order = 'gt.name', $sql_limit = '', &$total_rows = 0, $user_id = 0, $graph_template_id = 0) {
 	if (!auth_valid_user($user_id)) {
 		return array();
+	}
+
+	// keep a filter with alternatives inside the conditions added below
+	if ($sql_where != '') {
+		$sql_where = "($sql_where)";
 	}
 
 	if ($user_id === -1) {
@@ -2919,7 +2934,7 @@ function get_allowed_trees($edit = false, $return_sql = false, $sql_where = '', 
 		}
 	} else {
 		if ($sql_where != '') {
-			$sql_where = "WHERE enabled='on' AND $sql_where";
+			$sql_where = "WHERE enabled='on' AND ($sql_where)";
 		} else {
 			$sql_where = "WHERE enabled='on'";
 		}
@@ -3012,7 +3027,7 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
 			INNER JOIN host AS h
 			ON gti.host_id = h.id
 			WHERE gti.host_id > 0" .
-			($sql_where != '' ? " AND $sql_where" : ''), false);
+			($sql_where != '' ? " AND ($sql_where)" : ''), false);
 
 		$tree_hosts = cacti_sizeof($tree_hosts) ? array_rekey($tree_hosts, 'id', 'description') : array();
 		$hosts      = array_intersect_key($hosts, $tree_hosts);
@@ -3076,7 +3091,7 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
 		$total_rows = get_total_row_data($user_id, $sql, array(), 'branch');
 	} else {
 		if ($sql_where != '') {
-			$sql_where = "WHERE gt.enabled='on' AND h.disabled='' AND ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) AND $sql_where";
+			$sql_where = "WHERE gt.enabled='on' AND h.disabled='' AND ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) AND ($sql_where)";
 		} else {
 			$sql_where = "WHERE gt.enabled='on' AND h.disabled='on' AND ((h.id > 0 AND h.deleted = '') OR h.id IS NULL)";
 		}
@@ -3130,6 +3145,11 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
 function get_allowed_devices($sql_where = '', $sql_order = 'description', $sql_limit = '', &$total_rows = 0, $user_id = 0, $device_id = 0) {
 	if (!auth_valid_user($user_id)) {
 		return array();
+	}
+
+	// keep a filter with alternatives inside the conditions added below
+	if ($sql_where != '') {
+		$sql_where = "($sql_where)";
 	}
 
 	if ($user_id === -1) {
@@ -3262,7 +3282,7 @@ function get_allowed_sites($sql_where = '', $sql_order = 'name', $sql_limit = ''
 	}
 
 	if ($sql_where != '') {
-		$sql_where = "WHERE $sql_where";
+		$sql_where = "WHERE ($sql_where)";
 	}
 
 	if ($site_id > 0) {
@@ -3336,6 +3356,11 @@ function get_allowed_sites($sql_where = '', $sql_order = 'name', $sql_limit = ''
 function get_allowed_site_devices($site_id, $sql_where = '', $sql_order = 'description', $sql_limit = '', &$total_rows = 0, $user_id = 0) {
 	if (!auth_valid_user($user_id)) {
 		return array();
+	}
+
+	// keep a filter with alternatives inside the conditions added below
+	if ($sql_where != '') {
+		$sql_where = "($sql_where)";
 	}
 
 	if ($user_id === -1) {
