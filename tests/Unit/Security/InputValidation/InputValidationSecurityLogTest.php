@@ -66,6 +66,12 @@ if (preg_match('/function security_log_input_validation_failure\(.*?^}\R/ms', $s
 
 eval('namespace InputValidationSecurityLogTest;' . $matches[0]);
 
+if (preg_match('/function html_validation_value_text\(.*?^}\R/ms', $source, $matches) !== 1) {
+	throw new \RuntimeException('Unable to extract html_validation_value_text() for the validation security-log test.');
+}
+
+eval('namespace InputValidationSecurityLogTest;' . $matches[0]);
+
 beforeEach(function () {
 	$GLOBALS['validation_security_logs'] = array();
 	$GLOBALS['validation_client_addr']   = '192.0.2.10';
@@ -121,4 +127,19 @@ test('validation diagnostics include the structured event correlation ID', funct
 	expect($source)->toContain('$event_id = security_log_input_validation_failure($variable)')
 		->and(substr_count($source, "'Validation Error, Event: ' . \$event_id"))->toBe(2)
 		->and($source)->toContain("\$source_address = CACTI_CLI ? '' : get_client_addr();");
+});
+
+test('an array request value is shown as text and escaped only once', function () {
+	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/html_validate.php');
+
+	preg_match('/function die_html_input_error\(.*?^}\R/ms', $source, $die);
+
+	expect($die[0])->toContain('$value    = html_validation_value_text($value);')
+		->and($die[0])->not->toContain('$variable, html_escape($value));')
+		->and(strpos($die[0], 'html_validation_value_text'))->toBeLessThan(strpos($die[0], 'html_escape($value)'))
+		->and(html_validation_value_text(array('x', 'a<b>"y')))->toBe('["x","a<b>\"y"]')
+		->and(html_validation_value_text(array('k' => array(1))))->toBe('{"k":[1]}')
+		->and(html_validation_value_text('12'))->toBe('12')
+		->and(html_validation_value_text(7))->toBe('7')
+		->and(html_validation_value_text(null))->toBe('');
 });
