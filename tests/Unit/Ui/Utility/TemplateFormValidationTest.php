@@ -179,14 +179,14 @@ test('a graph template needs a drawable size and a unit exponent rrdtool accepts
 	}
 });
 
-test('a gprint preset needs exactly one rrdtool number format', function () {
+test('a gprint preset needs exactly one rrdtool number format, or a right axis time format', function () {
 	$preset = ['save_component_gprint_presets' => '1', 'id' => '0', 'name' => 'probe'];
 
-	foreach (['abc', '%s%s%s%s', '%8.2f', '%8.2lf %s %s', '%d', '%8.2lf %8.2lf'] as $text) {
+	foreach (['abc', '%s%s%s%s', '%8.2f', '%8.2lf %s %s', '%8.2lf %8.2lf', '%Y %8.2lf'] as $text) {
 		expect(template_form_probe('gprint', $preset + ['gprint_text' => $text])['errors'])->toBe(['gprint_text']);
 	}
 
-	foreach (['%8.2lf %s', '%8.0lf', '%-8.2le%S', '100%% %6.2lf'] as $text) {
+	foreach (['%8.2lf %s', '%8.0lf', '%-8.2le%S', '100%% %6.2lf', '%Y-%m-%d', '%Y-%m-%d %H:%M:%S', '%d days'] as $text) {
 		expect(template_form_probe('gprint', $preset + ['gprint_text' => $text])['calls'])->toContain('sql_save:graph_templates_gprint');
 	}
 });
