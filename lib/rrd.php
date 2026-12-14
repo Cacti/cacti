@@ -377,7 +377,7 @@ function rrdtool_warn_outside_rra($path, $logopt = 'POLLER') {
 	static $checked = array();
 
 	/* the RRDtool proxy keeps the files on its own server */
-	if (read_config_option('storage_location') > 0) {
+	if (empty($config['rra_path']) || read_config_option('storage_location') > 0) {
 		return false;
 	}
 

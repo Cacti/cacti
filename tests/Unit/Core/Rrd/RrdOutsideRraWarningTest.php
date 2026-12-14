@@ -89,3 +89,9 @@ test('realtime graph files and proxied files raise no warning', function () {
 
 	expect(rrdtool_warn_outside_rra($this->root . '/disk2/1.rrd'))->toBeFalse();
 });
+
+test('a process without an RRA folder in its configuration raises no warning', function () {
+	unset($GLOBALS['config']['rra_path']);
+
+	expect(rrdtool_warn_outside_rra($this->root . '/disk2/1.rrd'))->toBeFalse();
+});
