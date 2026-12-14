@@ -249,3 +249,26 @@ test('a disabled Boost keeps its system flag until its buffer is written', funct
 	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeFalse()
 		->and($GLOBALS['boost_poller_drain']['settings']['boost_rrd_update_system_enable'])->toBe('');
 });
+
+test('a disabled Boost keeps its system flag while retries are queued but not yet due', function () {
+	$GLOBALS['boost_poller_drain']['settings'] = array(
+		'boost_rrd_update_enable'        => '',
+		'boost_rrd_update_system_enable' => 'on',
+	);
+	$GLOBALS['boost_poller_drain']['failure_table'] = true;
+	$GLOBALS['boost_poller_drain']['plain_cells']   = array(1, 1, false);
+
+	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeFalse()
+		->and($GLOBALS['boost_poller_drain']['settings']['boost_rrd_update_system_enable'])->toBe('on');
+
+	boostPollerDrainReset();
+	$GLOBALS['boost_poller_drain']['settings'] = array(
+		'boost_rrd_update_enable'        => '',
+		'boost_rrd_update_system_enable' => 'on',
+	);
+	$GLOBALS['boost_poller_drain']['failure_table'] = true;
+	$GLOBALS['boost_poller_drain']['plain_cells']   = array(1, false);
+
+	expect(boost_time_to_run(false, 2000, 1900, 0))->toBeFalse()
+		->and($GLOBALS['boost_poller_drain']['settings']['boost_rrd_update_system_enable'])->toBe('');
+});
