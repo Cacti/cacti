@@ -1,0 +1,1 @@
+Write cacti_log() messages that are not strings, such as numbers and booleans, to the JSON Lines log as well as the text log
