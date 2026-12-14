@@ -286,3 +286,18 @@ test('a relative link is followed from the folder that holds it', function (): v
 	expect(data_source_path_in_unavailable_folder($link . '/1.rrd'))->toBeTrue()
 		->and(data_source_path_in_unavailable_folder($this->root . '/cache/1.rrd'))->toBeFalse();
 });
+
+test('an oddly written broken link neither hides its folder nor covers one that exists', function (): void {
+	$options                         = &rrd_folder_test_options();
+	$link                            = $this->root . '/cache/link.rrd';
+	$options['rrd_additional_paths'] = $link;
+
+	symlink('./.././unmounted', $link);
+
+	expect(data_source_path_in_unavailable_folder($this->root . '/unmounted/1.rrd'))->toBeTrue();
+
+	unlink($link);
+	symlink($this->root . '/missing/../disk2', $link);
+
+	expect(data_source_path_in_unavailable_folder($this->root . '/disk2/1.rrd'))->toBeFalse();
+});

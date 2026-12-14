@@ -4224,7 +4224,9 @@ function data_source_path_link_names(string $path) : array {
 			$target = realpath(dirname($link)) . '/' . $target;
 		}
 
-		// take out each "name/.." pair, because the folders may be missing
+		// take out each "." and "name/.." pair, because the folders may be missing
+		$target = (string) preg_replace('#/\.(?=/|$)#', '', $target);
+
 		do {
 			$target = (string) preg_replace('#/(?!\.\./)[^/]+/\.\.(?=/|$)#', '', $target, 1, $pairs);
 		} while ($pairs > 0);
@@ -4255,6 +4257,11 @@ function data_source_path_in_unavailable_folder(string $path) : bool {
 		}
 
 		foreach (data_source_path_link_names($listed) as $folder) {
+			// a name that does resolve is not the folder that is away
+			if (realpath($folder) !== false) {
+				continue;
+			}
+
 			foreach (data_source_path_link_names($path) as $name) {
 				if (str_starts_with($name, $folder . '/')) {
 					return true;
