@@ -612,11 +612,6 @@ function automation_tree_rules_edit() {
 	get_filter_request_var('show_hosts');
 	/* ==================================================== */
 
-	/* clean up rule name */
-	if (isset_request_var('name')) {
-		set_request_var('name', sanitize_search_string(get_request_var('name')));
-	}
-
 	/* remember these search fields in session vars so we don't have to keep passing them around */
 	load_current_session_value('rows', 'sess_default_rows', read_config_option('num_rows_table'));
 
