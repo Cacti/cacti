@@ -696,24 +696,11 @@ function user_remove(int $user_id) : void {
 	input_validate_input_number($user_id, 'user_id');
 	// ====================================================
 
-	// check for guest or template user
-	$username = db_fetch_cell_prepared('SELECT username
-		FROM user_auth
-		WHERE id = ?',
-		[$user_id]);
+	// the template and guest accounts are in use by the login process
+	if (is_template_account($user_id) || $user_id === get_guest_account()) {
+		raise_message(21);
 
-	if ($username != gnrv('username')) {
-		if (is_template_account($user_id)) {
-			raise_message(21);
-
-			return;
-		}
-
-		if ($user_id === get_guest_account()) {
-			raise_message(21);
-
-			return;
-		}
+		return;
 	}
 
 	user_remove_rows($user_id);
