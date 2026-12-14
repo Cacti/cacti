@@ -26,6 +26,12 @@ function db_execute_prepared(string $sql, array $params = []) : bool {
 	return !$GLOBALS['db_session_clean_fail'];
 }
 
+function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+	$GLOBALS['db_session_exists_sql'] = $sql;
+
+	return $params[0] === 'known-session' ? '1' : false;
+}
+
 function db_affected_rows() : mixed {
 	return $GLOBALS['db_session_clean_affected'];
 }
@@ -41,5 +47,17 @@ $results['non_count'] = cacti_db_session_clean('not a number');
 
 $GLOBALS['db_session_clean_fail'] = true;
 $results['failed']                = $handler->gc(1440);
+
+$results['implements'] = [
+	'id'     => $handler instanceof SessionIdInterface,
+	'update' => $handler instanceof SessionUpdateTimestampHandlerInterface,
+];
+
+$results['valid_known']   = $handler->validateId('known-session');
+$results['valid_unknown'] = $handler->validateId('unknown-session');
+$results['exists_sql']    = str_contains($GLOBALS['db_session_exists_sql'], 'FROM sessions');
+$results['sid']           = $handler->create_sid();
+$results['touched']       = $handler->updateTimestamp('known-session', 'data');
+$results['touch_sql']     = str_contains($GLOBALS['db_session_clean_sql'], 'UPDATE sessions');
 
 print json_encode($results, JSON_THROW_ON_ERROR) . "\n";
