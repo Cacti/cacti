@@ -136,9 +136,9 @@ function seed(array $accounts) {
 	$db->exec('CREATE TABLE user_auth_group_realm (group_id INTEGER, realm_id INTEGER)');
 	$db->exec('CREATE TABLE user_domains (domain_id INTEGER PRIMARY KEY, user_id INTEGER)');
 
-	foreach (array('user_auth_cache', 'user_auth_row_cache', 'sessions') as $table) {
-		$db->exec("CREATE TABLE $table (user_id INTEGER, token TEXT)");
-	}
+	$db->exec('CREATE TABLE user_auth_cache (user_id INTEGER, token TEXT)');
+	$db->exec('CREATE TABLE user_auth_row_cache (user_id INTEGER, token TEXT)');
+	$db->exec('CREATE TABLE sessions (user_id INTEGER, token TEXT)');
 
 	foreach ($accounts as $id => $account) {
 		$db->prepare('INSERT INTO user_auth (id, username, password, realm, enabled, lastlogin) VALUES (?, ?, ?, 0, ?, ?)')
@@ -268,7 +268,7 @@ test('a locked administrator is kept when no unlocked one would stay enabled', f
 		->and(enabled(array(7, 8)))->toBe(array(7 => 'on', 8 => ''));
 
 	/* an older unlocked administrator is kept rather than a newer locked one */
-	db()->exec("UPDATE user_auth SET enabled = 'on', lastlogin = {$this->idle} - 86400 WHERE id = 8");
+	db()->prepare("UPDATE user_auth SET enabled = 'on', lastlogin = ? WHERE id = 8")->execute(array($this->idle - DAY));
 	grant_user_admin(8);
 
 	expect(secpass_expire_inactive_accounts(90, $this->now))->toBe(array(7))
@@ -286,7 +286,7 @@ test('an account that signs in while the policy runs stays enabled', function ()
 
 	$now = $this->now;
 	$GLOBALS['expiry_after_read'] = function () use ($now) {
-		db()->exec("UPDATE user_auth SET lastlogin = $now WHERE id = 8");
+		db()->prepare('UPDATE user_auth SET lastlogin = ? WHERE id = 8')->execute(array($now));
 	};
 
 	expect(secpass_expire_inactive_accounts(90, $this->now))->toBe(array())
@@ -296,17 +296,23 @@ test('an account that signs in while the policy runs stays enabled', function ()
 function revocable_rows($user_id) {
 	$rows = array();
 
-	foreach (array('user_auth_cache', 'user_auth_row_cache', 'sessions') as $table) {
-		$rows[$table] = (int) db_fetch_cell_prepared("SELECT COUNT(*) FROM $table WHERE user_id = ?", array($user_id));
+	$counts = array(
+		'user_auth_cache'     => 'SELECT COUNT(*) FROM user_auth_cache WHERE user_id = ?',
+		'user_auth_row_cache' => 'SELECT COUNT(*) FROM user_auth_row_cache WHERE user_id = ?',
+		'sessions'            => 'SELECT COUNT(*) FROM sessions WHERE user_id = ?',
+	);
+
+	foreach ($counts as $table => $sql) {
+		$rows[$table] = (int) db_fetch_cell_prepared($sql, array($user_id));
 	}
 
 	return $rows;
 }
 
 function seed_session($user_id) {
-	foreach (array('user_auth_cache', 'user_auth_row_cache', 'sessions') as $table) {
-		db()->prepare("INSERT INTO $table (user_id, token) VALUES (?, 'token')")->execute(array($user_id));
-	}
+	db()->prepare("INSERT INTO user_auth_cache (user_id, token) VALUES (?, 'token')")->execute(array($user_id));
+	db()->prepare("INSERT INTO user_auth_row_cache (user_id, token) VALUES (?, 'token')")->execute(array($user_id));
+	db()->prepare("INSERT INTO sessions (user_id, token) VALUES (?, 'token')")->execute(array($user_id));
 }
 
 test('an expired account loses its remember-me tokens and open sessions', function () {
@@ -329,7 +335,7 @@ test('an account that signs in while the policy runs keeps its session', functio
 
 	$now = $this->now;
 	$GLOBALS['expiry_after_read'] = function () use ($now) {
-		db()->exec("UPDATE user_auth SET lastlogin = $now WHERE id = 8");
+		db()->prepare('UPDATE user_auth SET lastlogin = ? WHERE id = 8')->execute(array($now));
 	};
 
 	expect(secpass_expire_inactive_accounts(90, $this->now))->toBe(array())
