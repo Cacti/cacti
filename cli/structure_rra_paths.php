@@ -191,10 +191,15 @@ foreach ($data_sources as $info) {
 	$old_rrd_path  = $info['rrd_path'];
 	$local_data_id = $info['local_data_id'];
 
-    /* acquire lock in order to prevent race conditions */
-    while (!db_fetch_cell_prepared('SELECT GET_LOCK(?, 1)', array('boost.single_ds.' . $local_data_id))) {
-        usleep(50000);
-    }
+	/* acquire lock in order to prevent race conditions, but do not wait forever for it */
+	if (!sp_acquire_data_source_lock($local_data_id)) {
+		$warn_count++;
+
+		print "WARNING: Could not lock Data Source '$local_data_id', Skipping" . PHP_EOL;
+		cacti_log("WARNING: Could not lock Data Source '$local_data_id'; its RRDfile was not moved", false, 'SYSTEM');
+
+		continue;
+	}
 
 	/* Validate destination path stays within RRA root and contains no symlinks */
 	if (!data_source_path_within_rra($new_rrd_path) || strtolower(substr($new_rrd_path, -4)) !== '.rrd') {
@@ -360,6 +365,32 @@ function update_database($info) {
 		array($info['new_data_source_path'], $info['local_data_id']));
 
 	struct_debug("Database Changes Complete for File '" . $info['new_rrd_path'] . "'");
+}
+
+/**
+ * Acquire the lock that Boost uses for one Data Source.
+ *
+ * @param int $local_data_id The Data Source.
+ *
+ * @return bool True when the lock is held, false after about a minute or on a database error.
+ */
+function sp_acquire_data_source_lock($local_data_id) {
+	for ($attempt = 0; $attempt < 60; $attempt++) {
+		$locked = db_fetch_cell_prepared('SELECT GET_LOCK(?, 1)', array('boost.single_ds.' . $local_data_id));
+
+		if ($locked == 1) {
+			return true;
+		}
+
+		/* 0 is a timeout, anything else is an error */
+		if ($locked === null || $locked === false || $locked === '') {
+			return false;
+		}
+
+		usleep(50000);
+	}
+
+	return false;
 }
 
 /**

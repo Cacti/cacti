@@ -36,6 +36,9 @@ function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options =
 function read_config_option($name, $force = false) {
 	return $name === 'poller_interval' ? 300 : '';
 }
+function read_poller_interval($force = false) {
+	return (int) read_config_option('poller_interval', $force);
+}
 function is_realm_allowed($realm, $check_user = false) {
 	return $GLOBALS['settings_realm'] ?? true;
 }
@@ -85,6 +88,7 @@ foreach (['cacti_sizeof', 'cacti_count', 'cacti_object_hash', 'clean_up_lines', 
 cacti_fixture_source_function($root . '/lib/html_form.php', 'form_secret_value', '');
 cacti_fixture_source_function($root . '/include/csrf.php', 'csrf_require_post', '');
 cacti_fixture_source_function($root . '/pollers.php', 'poller_stored_dbpass', '');
+cacti_fixture_source_function($root . '/pollers.php', 'poller_saved_test_dbpass', '');
 cacti_fixture_source_function($root . '/pollers.php', 'form_save', 'SecretCollectorSave');
 cacti_fixture_source_function($root . '/user_domains.php', 'form_save', 'SecretDomainSave');
 cacti_fixture_source_function($root . '/user_domains.php', 'user_domains_validate_name', 'SecretDomainSave');
@@ -140,6 +144,12 @@ foreach (['collector', 'domain'] as $kind) {
 	$modes = ['keep', 'replace', 'clear', 'new', 'invalid'];
 	if ($kind === 'collector') {
 		$modes[] = 'no-settings';
+		// A changed connection: a blank password saves nothing, a typed one saves both.
+		$modes[] = 'moved';
+		$modes[] = 'moved-typed';
+		// A new collector has no saved password: blank or typed is saved as sent, an id below zero is refused.
+		$modes[] = 'new-typed';
+		$modes[] = 'negative';
 	}
 	foreach ($modes as $mode) {
 		$GLOBALS['settings_realm'] = $mode !== 'no-settings';
@@ -147,12 +157,15 @@ foreach (['collector', 'domain'] as $kind) {
 		$_REQUEST = $kind === 'collector' ? $collector : $domain;
 		db_execute_prepared('DELETE FROM ' . $table);
 		$db->exec('DELETE FROM user_domains');
-		if ($mode !== 'new') {
+		if (!in_array($mode, ['new', 'new-typed', 'negative'], true)) {
 			$seed = array_intersect_key($_REQUEST + ['group_require' => ''], db_get_table_column_types($table));
 			$seed[$field] = 'stored-fixture';
 			check(sql_save($seed, $table, $key) !== false, 'Seed failed');
 		}
-		$_REQUEST[$field] = $mode === 'replace' ? "replacement-'fixture" : '';
+		$_REQUEST[$field] = in_array($mode, ['replace', 'moved-typed', 'new-typed', 'negative'], true) ? "replacement-'fixture" : '';
+		if ($mode === 'moved' || $mode === 'moved-typed') {
+			$_REQUEST['dbhost'] = 'moved.example';
+		}
 		if ($mode === 'no-settings') {
 			$_REQUEST[$field] = 'unauthorized-replacement';
 			$_REQUEST['dbhost'] = 'unauthorized.example';
@@ -160,8 +173,11 @@ foreach (['collector', 'domain'] as $kind) {
 		if ($mode === 'clear') {
 			$_REQUEST[$field . '_clear'] = 'on';
 		}
-		if ($mode === 'new') {
+		if ($mode === 'new' || $mode === 'new-typed') {
 			$_REQUEST[$key] = 0;
+		}
+		if ($mode === 'negative') {
+			$_REQUEST[$key] = -5;
 		}
 		if ($mode === 'invalid') {
 			$_REQUEST[$kind === 'collector' ? 'name' : 'server'] = '';
@@ -174,10 +190,23 @@ foreach (['collector', 'domain'] as $kind) {
 		} catch (\SecretCollectorSave\Redirect $redirect) {
 		}
 		$actual = db_fetch_cell_prepared('SELECT ' . $field . ' FROM ' . $table);
-		$expected = $mode === 'replace' ? "replacement-'fixture" : ($mode === 'clear' ? '' : ($mode === 'new' ? ($kind === 'collector' ? $database_password : '') : 'stored-fixture'));
+		// An id below zero is not saved (false); a new collector has no saved password, so blank stays blank.
+		if ($kind === 'collector' && $mode === 'negative') {
+			$expected = false;
+		} elseif (in_array($mode, ['replace', 'moved-typed', 'new-typed'], true)) {
+			$expected = "replacement-'fixture";
+		} else {
+			$expected = $mode === 'clear' || $mode === 'new' ? '' : 'stored-fixture';
+		}
 		check($actual === $expected, $kind . ' ' . $mode . ' save changed the credential incorrectly');
 		if ($mode === 'no-settings') {
 			check(db_fetch_cell_prepared('SELECT dbhost FROM poller') === $collector['dbhost'], 'Collector database host changed without Settings permission');
+		}
+		if ($mode === 'moved') {
+			check(db_fetch_cell_prepared('SELECT dbhost FROM poller') === $collector['dbhost'], 'Collector database host changed while the stored password was kept');
+		}
+		if ($mode === 'moved-typed') {
+			check(db_fetch_cell_prepared('SELECT dbhost FROM poller') === 'moved.example', 'Collector database host did not change with a typed password');
 		}
 		if ($kind === 'domain' && $ldap_uri) {
 			$ldap = ldap_connect($ldap_uri);

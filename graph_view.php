@@ -471,6 +471,45 @@ function graph_view_has_untemplated_graphs($templates_where = '') {
 	return ($total_rows > 0);
 }
 
+/**
+ * Reads the tree and branch ids of a tree content node such as tree_anchor-5 or tbranch-12.
+ * Each id is read with FILTER_VALIDATE_INT and must be at least 1, and that integer is used
+ * from then on: a value such as '5x' compares with 0 differently in PHP than the database
+ * reads it, so the permission check and the content pane could otherwise look at different
+ * items. Used as part of Cacti's graph view functionality.
+ *
+ * @param string $node The node request value.
+ *
+ * @return array|false The tree id and the branch id, 0 for a tree root or a node naming
+ *   neither, or false when the node names a tree or branch without a valid id.
+ */
+function graph_view_tree_content_node($node) {
+	$parts     = explode('-', sanitize_search_string($node));
+	$is_anchor = strpos($node, 'tree_anchor') !== false;
+	$is_branch = !$is_anchor && strpos($node, 'tbranch') !== false;
+
+	if (!$is_anchor && !$is_branch) {
+		return array(0, 0);
+	}
+
+	$id = filter_var($parts[1] ?? '', FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+
+	if ($id === false) {
+		return false;
+	}
+
+	if ($is_anchor) {
+		return array($id, 0);
+	}
+
+	$tree_id = (int) db_fetch_cell_prepared('SELECT graph_tree_id
+		FROM graph_tree_items
+		WHERE id = ?',
+		array($id));
+
+	return array($tree_id, $id);
+}
+
 switch (get_nfilter_request_var('action')) {
 case 'ajax_hosts':
 	get_allowed_ajax_hosts(true, true, graph_view_device_template_where());
@@ -723,20 +762,14 @@ case 'tree_content':
 	$hgdata  = 0;
 
 	if (isset_request_var('node')) {
-		$parts = explode('-', sanitize_search_string(get_request_var('node')));
+		$node = graph_view_tree_content_node(get_nfilter_request_var('node'));
 
-		// Check for tree anchor
-		if (strpos(get_nfilter_request_var('node'), 'tree_anchor') !== false) {
-			$tree_id = $parts[1];
-			$node_id = 0;
-		} elseif (strpos(get_nfilter_request_var('node'), 'tbranch') !== false) {
-			// Check for branch
-			$node_id = $parts[1];
-			$tree_id = db_fetch_cell_prepared('SELECT graph_tree_id
-				FROM graph_tree_items
-				WHERE id = ?',
-				array($node_id));
+		if ($node === false) {
+			header('Location: permission_denied.php');
+			exit;
 		}
+
+		list($tree_id, $node_id) = $node;
 	}
 
 	if (isset_request_var('hgd')) {
@@ -965,6 +998,9 @@ case 'list':
 	} else {
 		$rows = get_request_var('rows');
 	}
+
+	list($page, $rows) = html_graph_pagination(get_request_var('page'), $rows, 30);
+	set_request_var('page', $page);
 
 	/* check to see if site_id and location are mismatched */
 	if (get_request_var('site_id') >= 0) {

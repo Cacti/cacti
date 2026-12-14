@@ -344,11 +344,11 @@ function reports_form_save() {
 		if ($timestamp === false) {
 			/* an unreadable time fails the mailtime validation below rather than becoming now */
 			$timestamp = get_nfilter_request_var('mailtime');
-		} elseif (($timestamp + read_config_option('poller_interval')) < $now) {
+		} elseif (($timestamp + read_poller_interval()) < $now) {
 			$timestamp += 86400;
 
 			/* if the time is far into the past, make it the correct time, but tomorrow */
-			if (($timestamp + read_config_option('poller_interval')) < $now) {
+			if (($timestamp + read_poller_interval()) < $now) {
 				$timestamp = strtotime('12:00am') + 86400 + date('H', $timestamp) * 3600 + date('i', $timestamp) * 60 + date('s', $timestamp);
 			}
 
@@ -1957,8 +1957,7 @@ function reports_edit() {
 		if (($timestamp = strtotime($report['mailtime'])) === false) {
 			$timestamp = time();
 		}
-		$poller_interval = read_config_option('poller_interval');
-		if ($poller_interval == '') $poller_interval = 300;
+		$poller_interval = read_poller_interval();
 
 		$timestamp   = floor($timestamp / $poller_interval) * $poller_interval;
 		$next        = reports_interval_start($report['intrvl'], $report['count'], $report['offset'], $timestamp);

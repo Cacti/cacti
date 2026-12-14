@@ -16,68 +16,37 @@
 
 namespace DsstatsCounterWrapTest;
 
-function read_config_option($name, $force = false) {
-	return ($name == 'dsstats_enable' ? 'on' : 300);
-}
+use function DsstatsPollerOutputFixture\dsstats_poller_output;
 
-function cacti_sizeof($value) {
-	return is_array($value) ? count($value) : 0;
-}
+require_once dirname(__DIR__, 3) . '/fixtures/Core/DsstatsPollerOutput.php';
 
-function cacti_log($message, $output = false, $environ = 'CMDPHP') {
-}
+/* The names of one Data Source with their type and step. */
+function sources($local_data_id, $lasts = array()) {
+	$sources = array();
 
-function dsstats_error_handler($errno, $errmsg, $filename, $linenum, $vars = array()) {
-	return false;
-}
-
-function db_fetch_assoc($sql) {
-	if (strpos($sql, 'data_source_type_id') !== false) {
-		return array(
-			array('data_source_name' => 'ctr32', 'data_source_type_id' => 2, 'rrd_step' => 100, 'rrd_maximum' => 'U'),
-			array('data_source_name' => 'ctr64', 'data_source_type_id' => 2, 'rrd_step' => 1, 'rrd_maximum' => 'U'),
-			array('data_source_name' => 'gauge', 'data_source_type_id' => 1, 'rrd_step' => 300, 'rrd_maximum' => 'U'),
+	foreach (array('ctr32' => array(2, 100), 'ctr64' => array(2, 1), 'gauge' => array(1, 300)) as $name => $properties) {
+		$sources[] = array(
+			'local_data_id'       => $local_data_id,
+			'data_source_name'    => $name,
+			'data_source_type_id' => $properties[0],
+			'rrd_step'            => $properties[1],
+			'rrd_maximum'         => 'U',
+			'last_value'          => $lasts[$name] ?? null,
 		);
 	}
 
-	return array();
-}
-
-function db_fetch_cell_prepared($sql, $params = array()) {
-	return $GLOBALS['dsstats_wrap_last'][$params[1]];
-}
-
-function db_execute($sql) {
-	$GLOBALS['dsstats_wrap_writes'][] = $sql;
-
-	return true;
-}
-
-$source = file_get_contents(dirname(__DIR__, 4) . '/lib/dsstats.php');
-
-if ($source === false || preg_match('/^function dsstats_poller_output\(.*?^}\R/ms', $source, $matches) !== 1) {
-	throw new \RuntimeException('Unable to extract dsstats_poller_output() for the counter wrap test.');
-}
-
-// the code is lib/dsstats.php from this checkout, with the error handler of this namespace
-$temporary = tempnam(sys_get_temp_dir(), 'dsstats-source-');
-file_put_contents($temporary, '<?php namespace DsstatsCounterWrapTest;' . str_replace("set_error_handler('dsstats_error_handler')", "set_error_handler('DsstatsCounterWrapTest\\\\dsstats_error_handler')", $matches[0]));
-
-try {
-	require $temporary;
-} finally {
-	unlink($temporary);
+	return $sources;
 }
 
 test('a wrapped COUNTER adds 2^32 or 2^64 to the delta', function ($rrd_name, $last, $current, $rate) {
-	$GLOBALS['dsstats_wrap_last']   = array($rrd_name => $last);
-	$GLOBALS['dsstats_wrap_writes'] = array();
+	$GLOBALS['dsstats_output_sources'] = sources(7, array($rrd_name => $last));
+	$GLOBALS['dsstats_output_writes']  = array();
 
 	$updates = array(array('local_data_id' => 7, 'times' => array(2000 => array($rrd_name => $current))));
 
 	dsstats_poller_output($updates);
 
-	expect($GLOBALS['dsstats_wrap_writes'][0])->toContain("'$rrd_name', '" . date('Y-m-d H:i:s', 2000) . "', $rate)");
+	expect($GLOBALS['dsstats_output_writes'][0])->toContain("'$rrd_name', '" . date('Y-m-d H:i:s', 2000) . "', $rate)");
 })->with(array(
 	// 2^32 - 4294967000 = 296, plus 704 after the wrap, over 100 seconds
 	array('ctr32', '4294967000', '704', '10'),
@@ -86,21 +55,24 @@ test('a wrapped COUNTER adds 2^32 or 2^64 to the delta', function ($rrd_name, $l
 ));
 
 test('one poll of 5000 samples is written in full batches', function () {
-	$GLOBALS['dsstats_wrap_writes'] = array();
+	$GLOBALS['dsstats_output_sources'] = array();
+	$GLOBALS['dsstats_output_writes']  = array();
 
 	$updates = array();
 
 	for ($local_data_id = 1; $local_data_id <= 5000; $local_data_id++) {
 		$updates[] = array('local_data_id' => $local_data_id, 'times' => array(2000 => array('gauge' => '42')));
+
+		array_push($GLOBALS['dsstats_output_sources'], ...sources($local_data_id));
 	}
 
 	dsstats_poller_output($updates);
 
-	$cache = array_values(array_filter($GLOBALS['dsstats_wrap_writes'], function ($sql) {
+	$cache = array_values(array_filter($GLOBALS['dsstats_output_writes'], function ($sql) {
 		return strpos($sql, 'data_source_stats_hourly_cache') !== false;
 	}));
 
-	$last = array_values(array_filter($GLOBALS['dsstats_wrap_writes'], function ($sql) {
+	$last = array_values(array_filter($GLOBALS['dsstats_output_writes'], function ($sql) {
 		return strpos($sql, 'data_source_stats_hourly_last') !== false;
 	}));
 

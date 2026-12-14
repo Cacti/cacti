@@ -179,6 +179,24 @@ function remote_agent_auth_cache_set($key, $value, $ttl = 30) {
 }
 
 /**
+ * Compare two IP addresses, because IPv6 has several spellings of one address.
+ *
+ * @param string $configured The configured or resolved address.
+ * @param string $client The address of the client.
+ *
+ * @return bool True when both are the same address.
+ */
+function remote_agent_same_address($configured, $client) {
+	if ($configured === $client) {
+		return true;
+	}
+
+	$packed = @inet_pton((string) $configured);
+
+	return $packed !== false && $packed === @inet_pton((string) $client);
+}
+
+/**
  * Handles the remote client authorized. Used as part of Cacti's remote agent functionality.
  *
  * @return bool True on success, false otherwise.
@@ -218,8 +236,8 @@ function remote_client_authorized() {
 			continue;
 		}
 
-		/* Fast-path: exact IP match requires no DNS lookups */
-		if ($poller_host === $client_addr) {
+		/* Fast-path: the same IP address requires no DNS lookups */
+		if (remote_agent_same_address($poller_host, $client_addr)) {
 			return true;
 		}
 
@@ -268,7 +286,7 @@ function remote_client_authorized() {
 		foreach ($forward_records as $record) {
 			$ip = isset($record['ip']) ? $record['ip'] : (isset($record['ipv6']) ? $record['ipv6'] : '');
 
-			if ($ip === $client_addr) {
+			if (remote_agent_same_address($ip, $client_addr)) {
 				$forward_match = true;
 				break;
 			}

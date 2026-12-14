@@ -151,6 +151,11 @@ function input_validate_input_number($value) {
 
 /* user_copy(): user 3 is the template, user 9 the existing destination */
 function db_fetch_row_prepared($sql, $params = array()) {
+	/* cacti_auth_transition(): user 7 is enabled and not locked */
+	if (strpos($sql, 'SELECT locked, enabled') !== false) {
+		return array('locked' => '', 'enabled' => 'on');
+	}
+
 	$state = array('locked' => 'on', 'failed_attempts' => 5, 'lastfail' => 100, 'lastlogin' => 100, 'lastchange' => 100, 'password_history' => 'template-hashes');
 	$users = array('template' => array('id' => 3, 'username' => 'template') + $state, 'existing' => array('id' => 9, 'username' => 'existing',
 		'password' => 'x', 'realm' => 0, 'full_name' => '', 'email_address' => '', 'must_change_password' => '', 'enabled' => 'on',

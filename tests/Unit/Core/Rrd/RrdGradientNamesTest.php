@@ -19,6 +19,11 @@
 
 require_once dirname(__DIR__, 4) . '/lib/rrd.php';
 
+/* cacti_escapeshellarg() asks which system it quotes for */
+beforeEach(function () {
+	$GLOBALS['config']['cacti_server_os'] = 'unix';
+});
+
 function rrdGradientCdefNames($spline) {
 	preg_match_all('/^CDEF:([-_A-Za-z0-9]+)=/m', str_replace(RRD_NL, "\n", $spline), $names);
 
