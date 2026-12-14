@@ -170,7 +170,7 @@ function get_files() {
 		$entries = rrdclean_local_entries($rra_path, rrdclean_archive_path($rra_path, (string) read_config_option('rrd_archive'), $config['base_path']));
 	}
 
-	rrdclean_publish_inventory($entries);
+	rrdclean_publish_inventory($entries, $rra_path);
 }
 
 /**

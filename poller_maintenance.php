@@ -348,7 +348,9 @@ function rrdfile_purge($force) {
 
 			if (cacti_sizeof($file_array) || $force) {
 				/* there's something to do for us now */
-				remove_files($file_array);
+				if (!remove_files($file_array)) {
+					break;
+				}
 
 				if ($force) {
 					cleanup_ds_and_graphs();
@@ -634,7 +636,7 @@ function secpass_check_expired () {
  *
  * @param array $file_array The file array.
  *
- * @return void No value is returned.
+ * @return bool False when the run has to stop and the remaining entries stay in the queue.
  */
 function remove_files($file_array) {
 	global $config, $debug, $archived, $purged;
@@ -659,14 +661,28 @@ function remove_files($file_array) {
 		$rrd_archive = rrdclean_archive_path($rra_path, (string) read_config_option('rrd_archive', true), $config['base_path']);
 	}
 
-	$in_use = null;
+	$in_use  = array();
+	$next    = 0;
+	$checked = 0;
 
 	/* now scan the files */
 	foreach ($file_array as $index => $file) {
-		/* Data Sources can change while the queue is processed. One query for each 100 files keeps
-		   the answer recent without a full read of data_template_data for every file. */
-		if ($index % 100 === 0) {
-			$in_use = rrdclean_names_in_use(array_column(array_slice($file_array, $index, 100), 'name'), $rra_path);
+		/* A Data Source can be saved at any time, so ask again after 25 files or one second. Each
+		   query reads all Data Sources, so a query for every file would take too long. */
+		if ($index >= $next || microtime(true) - $checked > 1) {
+			$in_use  = rrdclean_names_in_use(array_column(array_slice($file_array, $index, 25), 'name'), $rra_path);
+			$next    = $index + 25;
+			$checked = microtime(true);
+
+			if ($in_use === null) {
+				cacti_log('WARNING: RRDfile Maintenance stopped because the Data Sources could not be read. The queued files are kept for the next run.', true, 'MAINT');
+
+				if ($proxy) {
+					rrd_close($rrdtool_pipe);
+				}
+
+				return false;
+			}
 		}
 
 		/* the variables shouldn't be here, but I'm keeping them just in case */
@@ -683,8 +699,6 @@ function remove_files($file_array) {
 			$skipped = 'not a valid RRDproxy path';
 		} elseif (!$proxy && !rrdclean_path_within_rra($real_file, $rra_path)) {
 			$skipped = 'not a path below the RRA directory';
-		} elseif ($in_use === null) {
-			$skipped = 'the Data Sources could not be read';
 		} elseif (isset($in_use[$file['name']])) {
 			$skipped = 'a Data Source uses it';
 		} elseif ($present && !rrdclean_apply_local_action($real_file, $rra_path, $rrd_archive, (int) $file['action'])) {
@@ -782,6 +796,8 @@ function remove_files($file_array) {
 	}
 
 	maint_debug('RRDClean has finished a purge pass of ' . cacti_sizeof($file_array) . ' items');
+
+	return true;
 }
 
 /**

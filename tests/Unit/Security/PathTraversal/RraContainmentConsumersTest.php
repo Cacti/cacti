@@ -47,7 +47,7 @@ foreach (array('remove_files', 'rrdfile_purge') as $function) {
 }
 
 foreach (array('rrdclean_archive_path', 'rrdclean_path_within_rra', 'rrdclean_names_in_use', 'rrdclean_path_has_link', 'rrdclean_source_is_file',
-	'rrdclean_create_path', 'rrdclean_apply_local_action') as $function) {
+	'rrdclean_create_path', 'rrdclean_apply_local_action', 'rrdclean_archive_file', 'rrdclean_copy_file') as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrdcleaner.php', $function, __NAMESPACE__);
 }
 

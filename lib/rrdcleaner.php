@@ -162,22 +162,27 @@ function rrdclean_proxy_entries($root) {
 }
 
 /**
- * Stores one batch of files in the staging table. Used as part of Cacti's rrdcleaner
+ * Stores one batch of rows in the staging table. Used as part of Cacti's rrdcleaner
  * functionality.
  *
- * @param array $values The name, size and modification time of each file, in one flat list.
- * @param int $batch The number of the batch, for the error message.
+ * @param array $rows The values of each row, in the order of the columns.
+ * @param string $columns The column names. The first one is the unique name.
+ * @param int $batch The number of the batch.
  *
  * @return void No value is returned.
  *
  * @throws RuntimeException When the batch cannot be stored.
  */
-function rrdclean_store_batch($values, $batch) {
-	$rows = array_fill(0, intdiv(count($values), 3), '(?, ?, ?, 0)');
+function rrdclean_store_batch($rows, $columns, $batch) {
+	$fields = explode(', ', $columns);
+	$row    = '(' . implode(', ', array_fill(0, count($fields), '?')) . ')';
+	$update = implode(', ', array_map(static function ($field) {
+		return "$field = VALUES($field)";
+	}, array_slice($fields, 1)));
 
-	if (!db_execute_prepared('INSERT INTO rrdclean_scan (name, size, last_mod, in_cacti)
-		VALUES ' . implode(',', $rows) . '
-		ON DUPLICATE KEY UPDATE size=VALUES(size), last_mod=VALUES(last_mod)', $values, false)) {
+	if (!db_execute_prepared("INSERT INTO rrdclean_scan ($columns)
+		VALUES " . implode(', ', array_fill(0, count($rows), $row)) . "
+		ON DUPLICATE KEY UPDATE $update", call_user_func_array('array_merge', $rows), false)) {
 		throw new RuntimeException('Could not store inventory batch ' . $batch);
 	}
 }
@@ -186,38 +191,39 @@ function rrdclean_store_batch($values, $batch) {
  * Replaces the list of the RRD cleaner with the result of a scan. Used as part of Cacti's
  * rrdcleaner functionality.
  *
- * The scan is collected in a temporary table, which belongs to this connection, and is
- * published in one statement. A scan that stops early leaves an empty list.
+ * The scan is collected in a temporary table, which belongs to this connection, so a scan that
+ * stops early leaves the list and the queue as they were. The Data Sources are read last, so a
+ * file that appears with its Data Source during the scan is known.
  *
- * @param iterable $entries The relative name, the size and the modification time of each file.
+ * @param iterable $entries The name, the size and the modification time of each file.
+ * @param string $root The RRA directory.
  *
  * @return void No value is returned.
  *
  * @throws RuntimeException When the scan cannot be completed.
  */
-function rrdclean_publish_inventory($entries) {
+function rrdclean_publish_inventory($entries, $root) {
 	$lock = 'rrdclean:' . sha1((string) db_fetch_cell('SELECT DATABASE()'));
 
 	if ((int) db_fetch_cell_prepared('SELECT GET_LOCK(?, 0)', array($lock)) !== 1) {
 		throw new RuntimeException('Another RRD scan is in progress or the database is unavailable');
 	}
 
-	try {
-		if (!db_execute('DELETE FROM data_source_purge_temp') || !db_execute('DELETE FROM data_source_purge_action')) {
-			throw new RuntimeException('Could not clear the previous RRD inventory');
+	// A persistent connection outlives a fatal error, and "finally" does not run after one
+	$held = true;
+	register_shutdown_function(static function () use (&$held, $lock) {
+		if ($held) {
+			db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', array($lock));
 		}
+	});
 
+	try {
 		if (!db_execute('DROP TEMPORARY TABLE IF EXISTS rrdclean_scan') ||
-			!db_execute('CREATE TEMPORARY TABLE rrdclean_scan LIKE data_source_purge_temp') ||
-			!db_execute("INSERT INTO rrdclean_scan (local_data_id, data_template_id, name_cache, name, in_cacti)
-				SELECT local_data_id, data_template_id, name_cache, REPLACE(data_source_path, '<path_rra>/', ''), 1
-				FROM data_template_data
-				WHERE local_data_id > 0 AND CHAR_LENGTH(REPLACE(data_source_path, '<path_rra>/', '')) <= 128
-				ON DUPLICATE KEY UPDATE local_data_id=VALUES(local_data_id)")) {
+			!db_execute('CREATE TEMPORARY TABLE rrdclean_scan LIKE data_source_purge_temp')) {
 			throw new RuntimeException('Could not initialize the RRD inventory');
 		}
 
-		$values  = array();
+		$rows    = array();
 		$batch   = 1;
 		$skipped = array();
 
@@ -226,36 +232,116 @@ function rrdclean_publish_inventory($entries) {
 
 			// Both tables store 128 characters of UTF-8. A shortened or converted name would
 			// stand for another file, so leave the file out and report it.
-			if (preg_match('/^.{1,128}$/usD', $name) !== 1) {
+			if (!rrdclean_name_fits($name)) {
 				$skipped[] = $name;
 
 				continue;
 			}
+			$rows[] = array($name, $size, date('Y-m-d H:i:s', $mtime));
 
-			array_push($values, $name, $size, date('Y-m-d H:i:s', $mtime));
-
-			if (count($values) === 1200) {
-				rrdclean_store_batch($values, $batch++);
-				$values = array();
+			if (count($rows) === 400) {
+				rrdclean_store_batch($rows, 'name, size, last_mod', $batch++);
+				$rows = array();
 			}
 		}
 
-		if (cacti_sizeof($values)) {
-			rrdclean_store_batch($values, $batch);
+		if ($rows) {
+			rrdclean_store_batch($rows, 'name, size, last_mod', $batch);
 		}
+		rrdclean_store_data_sources($root);
+		rrdclean_replace_list();
 
-		if (!db_execute('INSERT INTO data_source_purge_temp (name_cache, local_data_id, name, size, last_mod, in_cacti, data_template_id)
-			SELECT name_cache, local_data_id, name, size, last_mod, in_cacti, data_template_id FROM rrdclean_scan')) {
-			throw new RuntimeException('Could not publish the completed RRD inventory');
-		}
-
-		if (cacti_sizeof($skipped)) {
-			cacti_log('WARNING: RRD cleaner cannot list ' . cacti_sizeof($skipped) . ' file(s) whose name is longer than 128 characters or is not valid UTF-8. The first is ' . cacti_log_safe_value($skipped[0]), false, 'RRDCLEAN');
+		if ($skipped) {
+			cacti_log('WARNING: RRD cleaner cannot list ' . count($skipped) . ' file(s) whose name is longer than 128 characters or is not valid UTF-8. The first is ' .
+				cacti_log_safe_value($skipped[0]), false, 'RRDCLEAN');
 		}
 	} finally {
 		db_execute('DROP TEMPORARY TABLE IF EXISTS rrdclean_scan');
 		db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', array($lock));
+		$held = false;
 	}
+}
+
+/**
+ * Checks that both tables can store a name unchanged. Used as part of Cacti's rrdcleaner functionality.
+ *
+ * @param string $name The name.
+ *
+ * @return bool True for at most 128 characters of valid UTF-8.
+ */
+function rrdclean_name_fits($name) {
+	return preg_match('/^.{1,128}$/usD', $name) === 1;
+}
+
+/**
+ * Marks the files that a Data Source uses, whatever spelling its path has. Used as part of
+ * Cacti's rrdcleaner functionality.
+ *
+ * @param string $root The RRA directory.
+ *
+ * @return void No value is returned.
+ *
+ * @throws RuntimeException When the Data Sources cannot be read.
+ */
+function rrdclean_store_data_sources($root) {
+	global $config;
+
+	$last = 0;
+
+	do {
+		// The first row is always present, so a result without it means that the query failed
+		$sources = db_fetch_assoc_prepared("SELECT 0 AS id, 0 AS local_data_id, 0 AS data_template_id, '' AS name_cache, '' AS data_source_path
+			UNION ALL
+			(SELECT id, local_data_id, data_template_id, name_cache, data_source_path
+			FROM data_template_data
+			WHERE id > ? AND local_data_id > 0
+			ORDER BY id
+			LIMIT 5000)", array($last));
+
+		if (!is_array($sources) || !$sources) {
+			throw new RuntimeException('Could not read the Data Sources');
+		}
+		$rows = array();
+
+		foreach ($sources as $source) {
+			$last = max($last, (int) $source['id']);
+
+			foreach (data_source_path_rra_names((string) $source['data_source_path'], $root, $config['base_path']) as $name) {
+				if (rrdclean_name_fits($name)) {
+					$rows[] = array($name, $source['local_data_id'], $source['data_template_id'], $source['name_cache'], 1);
+				}
+			}
+		}
+
+		foreach (array_chunk($rows, 400) as $batch => $chunk) {
+			rrdclean_store_batch($chunk, 'name, local_data_id, data_template_id, name_cache, in_cacti', $batch + 1);
+		}
+	} while (count($sources) > 5000);
+}
+
+/**
+ * Replaces the list and empties the queue together, or keeps both. The queue is emptied because
+ * the new list offers its files again. Used as part of Cacti's rrdcleaner functionality.
+ *
+ * @return void No value is returned.
+ *
+ * @throws RuntimeException When the list cannot be replaced.
+ */
+function rrdclean_replace_list() {
+	$started = db_begin_transaction();
+
+	if ($started && db_execute('DELETE FROM data_source_purge_action') && db_execute('DELETE FROM data_source_purge_temp') &&
+		db_execute('INSERT INTO data_source_purge_temp (name_cache, local_data_id, name, size, last_mod, in_cacti, data_template_id)
+			SELECT name_cache, local_data_id, name, size, last_mod, in_cacti, data_template_id FROM rrdclean_scan') &&
+		db_commit_transaction()) {
+		return;
+	}
+
+	if ($started) {
+		db_rollback_transaction();
+	}
+
+	throw new RuntimeException('Could not publish the completed RRD inventory');
 }
 
 /**
@@ -263,6 +349,8 @@ function rrdclean_publish_inventory($entries) {
  * functionality.
  *
  * A Data Source can be added, or pointed at an existing file, after that file was queued.
+ * data_source_path has no index, so one query reads the whole table. It selects every path that
+ * ends like a queued file name, also when slashes or blanks follow. The paths are compared here.
  *
  * @param array $names The queued names.
  * @param string $root The RRA directory.
@@ -272,55 +360,42 @@ function rrdclean_publish_inventory($entries) {
 function rrdclean_names_in_use($names, $root) {
 	global $config;
 
-	$root  = rtrim(str_replace(DIRECTORY_SEPARATOR, '/', $root), '/');
-	$base  = rtrim(str_replace(DIRECTORY_SEPARATOR, '/', $config['base_path']), '/');
-	$roots = array_unique(array_filter(array($root, rtrim(str_replace(DIRECTORY_SEPARATOR, '/', (string) realpath($root)), '/'))));
-	$forms = array();
-	$paths = array();
-
-	/* a Data Source can name one file relative to the RRA directory, with a placeholder or in full */
-	foreach ($names as $name) {
-		$file = str_replace(array('<path_rra>', '<path_cacti>'), array($root, $base), $name);
-
-		foreach ($roots as $directory) {
-			if (strpos($file, $directory . '/') === 0) {
-				$file = substr($file, strlen($directory) + 1);
-			}
-		}
-
-		$forms[$name] = array($file, '<path_rra>/' . $file);
-
-		foreach ($roots as $directory) {
-			$forms[$name][] = $directory . '/' . $file;
-
-			if (strpos($directory . '/', $base . '/') === 0) {
-				$forms[$name][] = '<path_cacti>' . substr($directory, strlen($base)) . '/' . $file;
-			}
-		}
-
-		$paths = array_merge($paths, $forms[$name]);
-	}
-
-	if (!cacti_sizeof($paths)) {
+	if (!$names) {
 		return array();
 	}
+	$files = array();
 
-	/* the first row is always present, so a result without it means that the query failed */
-	$rows = db_fetch_assoc_prepared("SELECT '' AS path UNION ALL
-		SELECT data_source_path FROM data_template_data
-		WHERE local_data_id > 0 AND data_source_path IN (" . implode(',', array_fill(0, count($paths), '?')) . ')', $paths);
-
-	if (!cacti_sizeof($rows)) {
-		return null;
+	foreach ($names as $name) {
+		$files[] = substr($name, (int) strrpos('/' . str_replace('\\', '/', $name), '/'));
 	}
 
-	/* the database compares without regard to case, as some file systems do */
-	$used   = array_fill_keys(array_map('strtolower', array_column($rows, 'path')), true);
+	// A part of each file name that has the same length for all of them, for one comparison in the query
+	$length = min(array_map('mb_strlen', $files));
+	$ends   = array_map(static function ($file) use ($length) {
+		return mb_substr($file, -$length);
+	}, $files);
+
+	// The first row is always present, so a result without it means that the query failed
+	$rows = db_fetch_assoc_prepared("SELECT '' AS path UNION ALL
+		SELECT data_source_path FROM data_template_data
+		WHERE local_data_id > 0 AND SUBSTR(RTRIM(REPLACE(data_source_path, '/', ' ')), ?) IN (" . implode(', ', array_fill(0, count($ends), '?')) . ')', array_merge(array(-$length), $ends));
+
+	if (!is_array($rows) || !$rows) {
+		return null;
+	}
+	$used = array();
+
+	foreach ($rows as $row) {
+		foreach (data_source_path_rra_names((string) $row['path'], $root, $config['base_path']) as $path) {
+			$used[mb_strtolower($path)] = true;
+		}
+	}
 	$in_use = array();
 
-	foreach ($forms as $name => $paths) {
-		foreach ($paths as $path) {
-			if (isset($used[strtolower($path)])) {
+	// Some file systems ignore case, so a name that differs only in case counts as used
+	foreach ($names as $name) {
+		foreach (data_source_path_rra_names($name, $root, $config['base_path']) as $path) {
+			if (isset($used[mb_strtolower($path)])) {
 				$in_use[$name] = true;
 			}
 		}
@@ -423,7 +498,119 @@ function rrdclean_apply_local_action($source, $root, $archive, $action) {
 		return false;
 	}
 
-	return rename($source, $target);
+	return rrdclean_archive_file($source, $target);
+}
+
+/**
+ * Moves a file into the archive. Used as part of Cacti's poller maintenance functionality.
+ *
+ * A file that is already there is kept, and the new one gets a number. A copy between file
+ * systems gets its final name only when it is complete.
+ *
+ * @param string $source The file.
+ * @param string $target The preferred name in the archive.
+ *
+ * @return bool True on success, false otherwise.
+ */
+function rrdclean_archive_file($source, $target) {
+	$before = stat($source);
+	$parent = stat(dirname($target));
+
+	if ($before === false || $parent === false) {
+		return false;
+	}
+	$ready = $source;
+
+	if ($before['dev'] !== $parent['dev']) {
+		$ready = dirname($target) . '/.rrdclean-' . bin2hex(random_bytes(8)) . '.tmp';
+
+		if (!rrdclean_copy_file($source, $ready, $before)) {
+			if (is_file($ready)) {
+				unlink($ready);
+			}
+
+			return false;
+		}
+	}
+
+	// Creating the final name first makes sure that no other file has it
+	$final  = $target;
+	$number = 0;
+
+	do {
+		while (file_exists($final) || is_link($final)) {
+			$number++;
+			$final = substr($target, 0, -4) . '.' . $number . substr($target, -4);
+		}
+		$made = @fopen($final, 'x');
+		clearstatcache();
+	} while ($made === false && (file_exists($final) || is_link($final)));
+
+	if ($made !== false) {
+		fclose($made);
+	}
+
+	$moved = $made !== false && rename($ready, $final);
+	clearstatcache();
+
+	// Keep one file when the original cannot be removed after the copy
+	if ($moved && $ready !== $source && !unlink($source)) {
+		$moved = false;
+	}
+
+	if (!$moved) {
+		if ($made !== false && is_file($source)) {
+			unlink($final);
+		}
+
+		if ($ready !== $source && is_file($ready)) {
+			unlink($ready);
+		}
+
+		return false;
+	}
+
+	if ($final !== $target) {
+		cacti_log('NOTE: RRDfile Maintenance kept the archived file ' . cacti_log_safe_value(basename($target)) . ' and stored the new one as ' . cacti_log_safe_value(basename($final)), true, 'MAINT');
+	}
+
+	return true;
+}
+
+/**
+ * Copies a file and checks the result. The copy fails when the source changed while it was read.
+ * Used as part of Cacti's poller maintenance functionality.
+ *
+ * @param string $source The file.
+ * @param string $copy The name of the copy.
+ * @param array $before The result of stat() for the source.
+ *
+ * @return bool True on success, false otherwise.
+ */
+function rrdclean_copy_file($source, $copy, $before) {
+	if (!copy($source, $copy)) {
+		return false;
+	}
+	$handle = fopen($copy, 'r+');
+
+	// A full disk can become visible only when the data is written out
+	if ($handle === false || !fsync($handle) || !fclose($handle)) {
+		return false;
+	}
+	clearstatcache();
+	$after = stat($source);
+
+	if ($after === false || $after['mtime'] !== $before['mtime'] || $after['size'] !== $before['size'] || filesize($copy) !== $before['size']) {
+		return false;
+	}
+
+	// A move keeps these, so the copy gets them where the system allows it
+	touch($copy, $before['mtime']);
+	@chmod($copy, $before['mode'] & 07777);
+	@chown($copy, $before['uid']);
+	@chgrp($copy, $before['gid']);
+
+	return true;
 }
 
 /**

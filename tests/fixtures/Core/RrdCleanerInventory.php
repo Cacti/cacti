@@ -33,11 +33,51 @@ function db_fetch_cell(string $sql) : string {
 }
 
 function db_fetch_cell_prepared(string $sql, array $params = []) : int {
+	if (str_contains($sql, 'RELEASE_LOCK') && isset($GLOBALS['interrupted'])) {
+		print 'released';
+	}
+
 	return str_contains($sql, 'GET_LOCK') && failing('lock') ? 0 : 1;
+}
+
+function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+	// An empty result is what the caller gets for a query that failed
+	if (failing('sources')) {
+		return [];
+	}
+	$rows = [['id' => 0, 'local_data_id' => 0, 'data_template_id' => 0, 'name_cache' => '', 'data_source_path' => '']];
+
+	foreach ($GLOBALS['sources'] as $index => $path) {
+		if ($index >= $params[0]) {
+			$rows[] = ['id' => $index + 1, 'local_data_id' => $index + 1, 'data_template_id' => 1, 'name_cache' => '', 'data_source_path' => $path];
+		}
+	}
+
+	return $rows;
+}
+
+function db_begin_transaction() : bool {
+	$GLOBALS['before'] = [$GLOBALS['published'], $GLOBALS['queue']];
+
+	return !failing('begin');
+}
+
+function db_commit_transaction() : bool {
+	return !failing('commit');
+}
+
+function db_rollback_transaction() : bool {
+	[$GLOBALS['published'], $GLOBALS['queue']] = $GLOBALS['before'];
+
+	return true;
 }
 
 function db_execute(string $sql) : bool {
 	$sql = trim($sql);
+
+	if (str_starts_with($sql, 'DELETE FROM data_source_purge_action')) {
+		$GLOBALS['queue'] = [];
+	}
 
 	if (str_starts_with($sql, 'DELETE FROM data_source_purge_temp')) {
 		$GLOBALS['published'] = [];
@@ -55,7 +95,7 @@ function db_execute(string $sql) : bool {
 		if (failing('publish')) {
 			return false;
 		}
-		$GLOBALS['published'] = $GLOBALS['staged'];
+		$GLOBALS['published'] = array_keys($GLOBALS['staged'], 0, true);
 	}
 
 	return true;
@@ -66,8 +106,11 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true) 
 		return false;
 	}
 
-	foreach (array_chunk($params, 3) as [$name]) {
-		$GLOBALS['staged'][] = $name;
+	// The rows of Data Sources have five columns and the rows of files have three
+	$columns = str_contains($sql, 'local_data_id') ? 5 : 3;
+
+	foreach (array_chunk($params, $columns) as $row) {
+		$GLOBALS['staged'][$row[0]] = $columns === 5 ? 1 : 0;
 	}
 
 	return true;
@@ -89,6 +132,7 @@ $config = ['base_path' => '/cacti'];
 foreach (['cacti_sizeof', 'cacti_log_safe_value'] as $function) {
 	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
 }
+cacti_fixture_source_function($root . '/lib/functions.php', 'data_source_path_rra_names', '');
 require $root . '/lib/rrdcleaner.php';
 
 foreach (['rrdclean_fill_table', 'get_files'] as $function) {
@@ -99,11 +143,24 @@ function scan(string $fail = '') : array {
 	$GLOBALS['fail']      = $fail;
 	$GLOBALS['logs']      = [];
 	$GLOBALS['published'] = ['stale.rrd'];
+	$GLOBALS['queue']     = ['queued.rrd'];
 	http_response_code(200);
 	rrdclean_fill_table();
 	sort($GLOBALS['published']);
 
-	return ['listed' => $GLOBALS['published'], 'status' => http_response_code(), 'logs' => $GLOBALS['logs']];
+	return ['listed' => $GLOBALS['published'], 'queue' => $GLOBALS['queue'], 'status' => http_response_code(), 'logs' => $GLOBALS['logs']];
+}
+
+$GLOBALS['sources'] = [];
+
+// "exit" ends the process without "finally", as a fatal error does
+if (($argv[1] ?? '') === 'interrupted') {
+	$GLOBALS['fail']        = '';
+	$GLOBALS['interrupted'] = true;
+	rrdclean_publish_inventory((static function () : Generator {
+		yield ['first.rrd', 1, 1700000000];
+		exit(0);
+	})(), '/rra');
 }
 
 $directory = realpath(sys_get_temp_dir()) . '/cacti-scan-' . bin2hex(random_bytes(8));
@@ -126,7 +183,7 @@ try {
 	$GLOBALS['settings'] = ['rrd_archive' => ''];
 	$result              = ['local' => scan()];
 
-	foreach (['lock', 'clear', 'stage', 'batch', 'publish'] as $step) {
+	foreach (['lock', 'begin', 'clear', 'stage', 'batch', 'sources', 'publish', 'commit'] as $step) {
 		$result['failures'][$step] = scan($step);
 	}
 	$GLOBALS['rra_path']        = $directory . '/absent/';
@@ -135,6 +192,25 @@ try {
 	$GLOBALS['rra_path']      = $rra . '/';
 	$GLOBALS['settings']      = ['rrd_archive' => $rra];
 	$result['archive-is-rra'] = scan()['listed'];
+
+	// Every path below is a spelling of a file that a Data Source uses
+	$spelled = $directory . '/spelled';
+
+	foreach (['h', 'real', 'x'] as $name) {
+		mkdir($spelled . '/' . $name, 0700, true);
+	}
+
+	foreach (['double', 'h/inner', 'full', 'cacti', 'blank', 'dot', 'x/parent', 'h/back', 'real/linked', 'used', 'free', 'h/free'] as $name) {
+		file_put_contents($spelled . '/' . $name . '.rrd', 'fixture');
+	}
+	symlink($spelled . '/real', $spelled . '/alias');
+	$GLOBALS['rra_path'] = $spelled . '/';
+	$GLOBALS['settings'] = ['rrd_archive' => ''];
+	$GLOBALS['sources']  = ['<path_rra>//double.rrd', '<path_rra>/h//inner.rrd', $spelled . '//full.rrd', '<path_cacti>/..' . $spelled . '/cacti.rrd',
+		'<path_rra>/blank.rrd ', '<path_rra>/./dot.rrd', '<path_rra>/h/../x/parent.rrd', 'h\\back.rrd', '<path_rra>/alias/linked.rrd', 'used.rrd',
+		'/elsewhere/free.rrd', '', "<path_rra>/free.rrd\0"];
+	$result['spelled']  = scan();
+	$GLOBALS['sources'] = [];
 
 	// Subdirectories that this user cannot read, or can read but not search.
 	$restricted = $directory . '/restricted';
@@ -204,6 +280,7 @@ try {
 	rmdir($directory);
 }
 
+$result['interrupted']   = shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' interrupted');
 $result['archive-paths'] = [];
 
 foreach (['', 'rra/old/', '/data/old', '/', 'D:/old'] as $setting) {
