@@ -130,6 +130,24 @@ function form_save(): never {
 		cacti_redirect('credential_providers.php', ['action' => 'edit', 'id' => $id > 0 ? $id : null, 'type' => $type]);
 	}
 
+	/* a stored secret only stays valid for the destination it was entered for:
+	 * when the address, account, region, auth method or TLS trust changes,
+	 * every stored secret has to be entered again */
+	$destination_fields  = ['address', 'vault_url', 'appliance_url', 'endpoint', 'region', 'account', 'tenant_id', 'project_id', 'namespace', 'auth_method', 'use_instance_role', 'use_instance_sa', 'tls_verify', 'ca_bundle_path'];
+	$destination_changed = false;
+
+	if (cacti_sizeof($prev_props)) {
+		foreach ($destination_fields as $fname) {
+			if (isset($config_fields[$fname])) {
+				$posted = isset_request_var($fname) ? (string) get_nfilter_request_var($fname) : '';
+
+				if ($posted !== (string) ($prev_props[$fname] ?? '')) {
+					$destination_changed = true;
+				}
+			}
+		}
+	}
+
 	$props = [];
 
 	foreach ($config_fields as $fname => $field) {
@@ -158,6 +176,11 @@ function form_save(): never {
 				}
 
 				if (isset($prev_props[$fname]) && $prev_props[$fname] !== '') {
+					if ($destination_changed) {
+						raise_message('prov_reenter_' . $fname, __('The provider destination changed, so \'%s\' must be entered again.', $field['friendly_name']), MESSAGE_LEVEL_ERROR);
+						cacti_redirect('credential_providers.php', ['action' => 'edit', 'id' => $id > 0 ? $id : null, 'type' => $type]);
+					}
+
 					$props[$fname] = $prev_props[$fname];
 				} elseif (!empty($field['required'])) {
 					raise_message('prov_req_' . $fname, __('\'%s\' is required.', $field['friendly_name']), MESSAGE_LEVEL_ERROR);
@@ -317,7 +340,8 @@ function form_actions(): void {
 /**
  * AJAX endpoint: run a saved provider's connectivity/auth self-test and return
  * the outcome as JSON. State-reading but network-touching, so it requires POST
- * (carrying Cacti's CSRF token) and the Users/Groups realm asserted above.
+ * (carrying Cacti's CSRF token) and the Manage Credentials realm, which
+ * include/auth.php enforces for this page.
  *
  * @return never
  */

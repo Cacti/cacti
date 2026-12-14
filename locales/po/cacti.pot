@@ -27692,3 +27692,8 @@ msgstr ""
 #: lib/credentials.php
 msgid "A privacy passphrase is required when an SNMP v3 privacy protocol is selected."
 msgstr ""
+
+#: credential_providers.php
+#, php-format
+msgid "The provider destination changed, so '%s' must be entered again."
+msgstr ""

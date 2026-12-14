@@ -126,11 +126,19 @@ $row      = saved();
 refused(save(['token_confirm' => 'other'] + $fake), 'prov_mismatch', ['action' => 'edit', 'id' => null, 'type' => 'fakestore']);
 
 // A blank secret keeps the stored one; clearing an optional one empties it.
-save(['id' => '1', 'token' => '', 'token_confirm' => '', 'cert' => '', 'token_opt_clear' => 'on', 'enabled' => null] + $fake);
+save(['id' => '1', 'endpoint' => 'https://vault', 'token' => '', 'token_confirm' => '', 'cert' => '', 'token_opt_clear' => 'on', 'enabled' => null] + $fake);
 $row = saved();
 \cp_assert($row['props']['token'] === 'enc:' . base64_encode('root-token') && $row['props']['cert'] === 'enc:' . base64_encode('PEM') && !isset($row['props']['token_opt']) && $row['enabled'] === '', 'blank secrets are kept and the cleared one dropped');
 
 refused(save(['id' => '1', 'token' => '', 'token_confirm' => '', 'token_clear' => 'on'] + $fake), 'prov_req_token', ['action' => 'edit', 'id' => '1', 'type' => 'fakestore']);
+
+// A stored secret never follows the provider to a new destination: changing
+// the endpoint with a secret left blank is refused, and re-entering every
+// stored secret (or clearing the optional one) saves.
+refused(save(['id' => '1', 'endpoint' => 'https://elsewhere', 'token' => '', 'token_confirm' => '', 'cert' => ''] + $fake), 'prov_reenter_token', ['action' => 'edit', 'id' => '1', 'type' => 'fakestore']);
+save(['id' => '1', 'endpoint' => 'https://elsewhere', 'token' => 'n3w', 'token_confirm' => 'n3w', 'cert' => 'NEW PEM', 'token_opt_clear' => 'on'] + $fake);
+$row = saved();
+\cp_assert($row['props']['endpoint'] === 'https://elsewhere' && \cacti_decrypt_secret($row['props']['token']) === 'n3w' && \cacti_decrypt_secret($row['props']['cert']) === 'NEW PEM' && !isset($row['props']['token_opt']), 'secrets entered again with the new endpoint are saved');
 refused(save(['token' => '', 'token_confirm' => ''] + $fake), 'prov_req_token', ['action' => 'edit', 'id' => null, 'type' => 'fakestore']);
 refused(save($fake, ['cp_encrypt_fails']), 'prov_encfail', ['action' => 'edit', 'id' => null, 'type' => 'fakestore']);
 refused(save(['endpoint' => ''] + $fake), 'prov_req_endpoint', ['action' => 'edit', 'id' => null, 'type' => 'fakestore']);
