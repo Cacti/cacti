@@ -234,6 +234,21 @@ it('claims a due delivery atomically and refuses rows another poller claimed', f
 	expect(audit_syslog_claim_delivery(['delivery_id' => 12, 'attempts' => 1]))->toBeNull();
 });
 
+it('does not take a claim whose UPDATE failed, whatever the affected-row count says', function () {
+	// Error logging can run queries of its own and leave a count of 1 behind
+	audit_test_mock_db('db_execute_prepared', 'UPDATE audit_syslog_delivery', false);
+	audit_test_set_affected_rows(1);
+
+	expect(audit_syslog_claim_delivery(['delivery_id' => 12, 'attempts' => 2]))->toBeNull();
+});
+
+it('does not move the authentication auditing state when its UPDATE failed', function () {
+	audit_test_mock_db('db_execute_prepared', 'UPDATE settings', false);
+	audit_test_set_affected_rows(1);
+
+	expect(audit_swap_auth_log_state('off', 'on'))->toBeFalse();
+});
+
 it('reclaims claims left stale by a stopped poller', function () {
 	$calls = [];
 	audit_queue_test_track_calls($calls);

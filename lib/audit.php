@@ -2144,13 +2144,14 @@ function audit_swap_auth_log_state(string $expected, string $state): bool {
 		VALUES (?, ?)',
 		['audit_auth_log_last_state', $expected]);
 
-	db_execute_prepared('UPDATE settings
+	// Error logging can run queries of its own and change the affected-row count
+	$updated = db_execute_prepared('UPDATE settings
 		SET value = ?
 		WHERE name = ?
 		AND value = ?',
 		[$state, 'audit_auth_log_last_state', $expected]);
 
-	return db_affected_rows() > 0;
+	return $updated && db_affected_rows() > 0;
 }
 
 /**

@@ -1266,7 +1266,8 @@ function audit_syslog_update_delivery(array $delivery, array $result, array $con
 function audit_syslog_claim_delivery(array $delivery): ?string {
 	$token = bin2hex(random_bytes(16));
 
-	db_execute_prepared("UPDATE audit_syslog_delivery
+	// Error logging can run queries of its own and change the affected-row count
+	$claimed = db_execute_prepared("UPDATE audit_syslog_delivery
 		SET state = 'sending',
 			attempts = attempts + 1,
 			claim_token = ?,
@@ -1277,7 +1278,7 @@ function audit_syslog_claim_delivery(array $delivery): ?string {
 		AND next_attempt <= UTC_TIMESTAMP(6)",
 		[$token, $delivery['delivery_id'], (int) $delivery['attempts']]);
 
-	return db_affected_rows() === 1 ? $token : null;
+	return $claimed && db_affected_rows() === 1 ? $token : null;
 }
 
 /**
@@ -1488,7 +1489,7 @@ function audit_syslog_retry_dead_letters(array $delivery_ids = []): int {
 
 	if (cacti_sizeof($delivery_ids)) {
 		$placeholders = implode(',', array_fill(0, cacti_sizeof($delivery_ids), '?'));
-		db_execute_prepared("UPDATE audit_syslog_delivery
+		$reset        = db_execute_prepared("UPDATE audit_syslog_delivery
 			SET state = 'pending',
 				attempts = 0,
 				next_attempt = UTC_TIMESTAMP(6),
@@ -1498,7 +1499,7 @@ function audit_syslog_retry_dead_letters(array $delivery_ids = []): int {
 			AND id IN ($placeholders)",
 			$delivery_ids);
 	} else {
-		db_execute("UPDATE audit_syslog_delivery
+		$reset = db_execute("UPDATE audit_syslog_delivery
 			SET state = 'pending',
 				attempts = 0,
 				next_attempt = UTC_TIMESTAMP(6),
@@ -1507,7 +1508,7 @@ function audit_syslog_retry_dead_letters(array $delivery_ids = []): int {
 			WHERE state = 'dead_letter'");
 	}
 
-	return db_affected_rows();
+	return $reset ? db_affected_rows() : 0;
 }
 
 /**

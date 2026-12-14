@@ -28,7 +28,7 @@
  * db_table_exists() from caching a table a scenario renames; IN_CACTI_INSTALL
  * cannot be undefined, so it is defined in this process and not in the suite.
  *
- * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|interrupted|rename_error|count_error|child_count_error|realms_error|settings|realms
+ * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|interrupted|rename_error|count_error|child_count_error|drop_error|settings_error|realms_error|settings|realms
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -268,6 +268,30 @@ switch ($scenario) {
 		upgrade_audit_settings_1_3_0();
 
 		$verdict['settings'] = $conn->query("SELECT name, value FROM settings WHERE name != 'install_updated' ORDER BY name")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+		break;
+	case 'drop_error':
+		$conn->exec('CREATE TABLE audit_log (id INTEGER PRIMARY KEY, page TEXT)');
+		$conn->exec('CREATE TABLE plugin_audit_log (id INTEGER PRIMARY KEY, page TEXT)');
+		$conn->exec("INSERT INTO plugin_audit_log VALUES (1, 'host.php')");
+		$conn->exec('CREATE TABLE audit_syslog_delivery (audit_id INTEGER, state TEXT)');
+		$conn->exec('CREATE TABLE plugin_audit_syslog_delivery (audit_id INTEGER, state TEXT)');
+		$conn->exec("INSERT INTO plugin_audit_syslog_delivery VALUES (1, 'pending')");
+
+		Upgrade130AuditPDO::$query_error = 'DROP TABLE';
+
+		$verdict['renamed'] = upgrade_audit_rename_tables_1_3_0();
+		$verdict['tables']  = audit_probe_tables($conn);
+
+		break;
+	case 'settings_error':
+		$conn->exec("INSERT INTO settings VALUES ('plugin_audit_enabled', 'on')");
+
+		Upgrade130AuditPDO::$query_error = 'WHERE name LIKE ?';
+
+		upgrade_audit_settings_1_3_0();
+
+		$verdict['settings'] = $conn->query("SELECT name, value FROM settings WHERE name LIKE '%audit%' ORDER BY name")->fetchAll(PDO::FETCH_KEY_PAIR);
 
 		break;
 	case 'realms_error':

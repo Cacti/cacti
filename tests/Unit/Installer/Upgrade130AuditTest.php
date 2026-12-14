@@ -117,6 +117,17 @@ test('a row count that fails stops the rename before any Audit table is dropped 
 	'queue table'  => ['child_count_error', ['audit_syslog_delivery', 'plugin_audit_syslog_delivery']],
 ]);
 
+test('a table that cannot be dropped stops the adoption before anything is renamed', function () {
+	$verdict = upgrade_audit_probe('drop_error');
+
+	expect($verdict['renamed'])->toBeFalse()
+		->and($verdict['tables'])->toBe(['audit_log', 'audit_syslog_delivery', 'plugin_audit_log', 'plugin_audit_syslog_delivery']);
+});
+
+test('a failed plugin settings lookup leaves the plugin settings for the next attempt', function () {
+	expect(upgrade_audit_probe('settings_error')['settings'])->toBe(['plugin_audit_enabled' => 'on']);
+});
+
 test('a failed plugin realm lookup is an upgrade error and grants nothing', function () {
 	$verdict = upgrade_audit_probe('realms_error');
 

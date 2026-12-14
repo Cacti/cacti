@@ -1542,8 +1542,14 @@ function upgrade_audit_rename_tables_1_3_0() : bool {
 
 			// An empty audit_log may still be referenced by an audit_syslog_delivery
 			db_install_execute('SET FOREIGN_KEY_CHECKS = 0');
-			db_install_drop_table($table);
+			$dropped = db_install_drop_table($table);
 			db_install_execute('SET FOREIGN_KEY_CHECKS = 1');
+
+			if ($dropped !== DB_STATUS_SUCCESS) {
+				cacti_log(sprintf('ERROR: Unable to drop %s to adopt %s.  The remaining Audit tables were left for the next upgrade attempt.', $table, $prefixed), false, 'INSTALL');
+
+				return false;
+			}
 		}
 
 		$renames[] = $table;
@@ -1839,12 +1845,19 @@ function upgrade_audit_event_time_1_3_0() : void {
  * stored under the new name, and remove the settings only the plugin used.
  */
 function upgrade_audit_settings_1_3_0() : void {
-	$legacy_settings = db_fetch_assoc_prepared('SELECT name
+	// A failed lookup is an upgrade error, so the migration is tried again rather than skipped
+	$lookup = db_install_fetch_assoc('SELECT name
 		FROM settings
 		WHERE name LIKE ?',
-		['plugin_audit_%']);
+		['plugin_audit_%'], false);
 
-	foreach (is_array($legacy_settings) ? $legacy_settings : [] as $setting) {
+	if ($lookup['status'] !== DB_STATUS_SUCCESS || !is_array($lookup['data'])) {
+		cacti_log('ERROR: Unable to read the Audit plugin settings.  They were left for the next upgrade attempt.', false, 'INSTALL');
+
+		return;
+	}
+
+	foreach ($lookup['data'] as $setting) {
 		// LIKE also takes the underscores as wildcards
 		if (!str_starts_with($setting['name'], 'plugin_audit_')) {
 			continue;
