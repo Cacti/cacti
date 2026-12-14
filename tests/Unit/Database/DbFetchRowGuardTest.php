@@ -50,6 +50,11 @@ foreach ($files as $file) {
 			$var = $match[0];
 			$pos = $match[1];
 
+			// An aggregate without GROUP BY always returns one row
+			if (preg_match('/\G\$\w+\s*=\s*db_fetch_row\w*\(\s*["\']SELECT\s+(?:COUNT|MAX|MIN|SUM)\((?:(?!GROUP BY|\);).)*\);/s', $contents, $unused, 0, $pos)) {
+				continue;
+			}
+
 			// Look at next 500 chars
 			$chunk = substr($contents, $pos, 500);
 
@@ -62,7 +67,7 @@ foreach ($files as $file) {
 			$beforeDeref = substr($chunk, 0, $dm[0][1]);
 
 			// Must have a guard
-			$guardPattern = '/cacti_sizeof|isset|empty|!\s*' . preg_quote($var, '/') . '\b/';
+			$guardPattern = '/cacti_sizeof|isset|empty|!\s*' . preg_quote($var, '/') . '\b|\bif\s*\(\s*' . preg_quote($var, '/') . '\s*\)/';
 			expect(preg_match($guardPattern, $beforeDeref))
 				->toBeGreaterThan(0, "$file: $var dereferenced without cacti_sizeof/isset/empty guard");
 		}

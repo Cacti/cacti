@@ -20,6 +20,30 @@
  * so the advisory it guards against remains traceable.
  */
 
+require_once __DIR__ . '/../../../../lib/functions.php';
+
+/**
+ * The ORDER BY columns of every list in a file whose sort column comes from a fixed map.
+ *
+ * @param string $source  The file contents
+ * @param string $request The requested sort column
+ *
+ * @return array The column each list sorts by
+ */
+function sort_map_results($source, $request) {
+	$pattern = '/(\$sort_columns = array\(\n(?:\s*\'\w+\'\s*=> \'[A-Za-z_.()]+\',?\n)+\s*\);)\s*\$sort_column = cacti_validate_sort_column\((?:\(string\) )?get_request_var\(\'sort_column\'\), array_keys\(\$sort_columns\), \'(\w+)\'\);/';
+	$results = array();
+
+	preg_match_all($pattern, $source, $lists, PREG_SET_ORDER);
+
+	foreach ($lists as $list) {
+		$sort_columns = eval(str_replace('$sort_columns =', 'return', $list[1]));
+		$results[]    = $sort_columns[cacti_validate_sort_column($request, array_keys($sort_columns), $list[2])];
+	}
+
+	return $results;
+}
+
 $utilitiesSource      = file_get_contents(__DIR__ . '/../../../../utilities.php');
 $databaseSource       = file_get_contents(__DIR__ . '/../../../../lib/database.php');
 $graphViewSource      = file_get_contents(__DIR__ . '/../../../../graph_view.php');
@@ -32,7 +56,9 @@ $apiAutomationSource  = file_get_contents(__DIR__ . '/../../../../lib/api_automa
 // GHSA-3p6w: cacti_validate_sort_column() allowlist in utilities.php sort_column sites.
 test('GHSA-3p6w: utilities.php contains the 3p6w fix', function () use ($utilitiesSource) {
 	expect($utilitiesSource)->not->toBeFalse();
-	expect($utilitiesSource)->toContain('cacti_validate_sort_column');
+	// the lists take their whole ORDER BY from get_order_string(), which keeps to the listed columns
+	expect(substr_count($utilitiesSource, 'get_order_string()'))->toBe(2);
+	expect($utilitiesSource)->not->toMatch('/ORDER BY[^;]*get_(n?filter_)?request_var\(\'sort_/');
 });
 
 // GHSA-69gg / GHSA-xrh3 / GHSA-gp82 / GHSA-pf37: db_qstr_rlike() hardening.
@@ -82,12 +108,14 @@ test('GHSA-69gg/xrh3/gp82/pf37: aggregate_graphs.php routes rfilter through db_q
 });
 
 // GHSA-72vr: ORDER BY sort_column and sort_direction hardening in lib/html_reports.php.
-test('GHSA-72vr: html_reports ORDER BY uses cacti_validate_sort_column', function () use ($htmlReportsSource) {
-	expect($htmlReportsSource)->toContain('cacti_validate_sort_column(get_request_var(\'sort_column\')');
-});
+test('GHSA-72vr: html_reports ORDER BY uses only the columns of its maps', function ($request) use ($htmlReportsSource) {
+	expect(sort_map_results($htmlReportsSource, $request))->toBe(array('reports.name', 'name'))
+		->and(substr_count($htmlReportsSource, "get_request_var('sort_column')"))->toBe(2 + substr_count($htmlReportsSource, "html_header_sort_checkbox(\$display_text, get_request_var('sort_column')"));
+})->with(array('', 'password', '(SELECT 1)', 'name, (SELECT 1)', 'reports.name; --'));
 
 test('GHSA-72vr: html_reports sort_column allowlist contains expected report columns', function () use ($htmlReportsSource) {
-	expect($htmlReportsSource)->toContain("array('name', 'user_id', 'enabled', 'mailtime', 'lastsent', 'intrvl', 'count')");
+	expect(sort_map_results($htmlReportsSource, 'mailtime'))->toBe(array('reports.mailtime', 'mailtime'))
+		->and(sort_map_results($htmlReportsSource, 'enabled'))->toBe(array('reports.enabled', 'enabled'));
 });
 
 test('GHSA-72vr: html_reports sort_direction is clamped to ASC or DESC', function () use ($htmlReportsSource) {
@@ -188,19 +216,19 @@ test('GHSA-j9jv: managers.php form_actions no longer implodes unsanitized select
 });
 
 // GHSA-q9xg: ORDER BY sort_column and sort_direction hardening in lib/api_automation.php.
-test('GHSA-q9xg: api_automation ORDER BY uses cacti_validate_sort_column at the missed call site', function () use ($apiAutomationSource) {
-	// The fixed function is around line 1210. Verify the helper is called.
-	expect($apiAutomationSource)->toContain("cacti_validate_sort_column(get_request_var('sort_column'), array('h.description', 'h.hostname', 'h.status', 'ht.name'), 'h.description')");
-});
+test('GHSA-q9xg: api_automation ORDER BY uses only the columns of its maps', function ($request) use ($apiAutomationSource) {
+	expect(array_unique(sort_map_results($apiAutomationSource, $request)))->toBe(array('h.description'))
+		->and(count(sort_map_results($apiAutomationSource, $request)))->toBeGreaterThanOrEqual(2);
+})->with(array('', 'snmp_community', '(SELECT 1)', 'h.description, (SELECT 1)'));
 
 test('GHSA-q9xg: api_automation sort_direction is clamped to ASC or DESC at the fixed call site', function () use ($apiAutomationSource) {
 	// Must appear in the block that builds $sql_query after the validate call.
 	expect($apiAutomationSource)->toContain("strtoupper(get_request_var('sort_direction')) === 'DESC' ? 'DESC' : 'ASC'");
 });
 
-test('GHSA-q9xg: api_automation INET_ATON branch uses strict equality', function () use ($apiAutomationSource) {
-	// Fix tightened == to === for the hostname rewrite branch.
-	expect($apiAutomationSource)->toContain("if (\$sortby === 'h.hostname')");
+test('GHSA-q9xg: api_automation sorts addresses by number only for the hostname column', function () use ($apiAutomationSource) {
+	expect(array_unique(sort_map_results($apiAutomationSource, 'hostname')))->toBe(array('INET_ATON(h.hostname)'))
+		->and(array_unique(sort_map_results($apiAutomationSource, 'status')))->toBe(array('h.status'));
 });
 
 test('GHSA-q9xg: api_automation ORDER BY at fixed site does not build sortby from raw request var', function () use ($apiAutomationSource) {
