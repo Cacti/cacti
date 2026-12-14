@@ -120,6 +120,28 @@ test('an invalid move is refused before any write', function (string $node, stri
 	'an item of another tree'       => ['tbranch:10', 'tbranch:4'],
 ]);
 
+test('a move within the same branch lands at the index jstree reports', function (int $id, int $position, array $expected) {
+	// a manually ordered root of D1, B2, A3 and C4, with a gap before C4
+	TreeSqliteFixture::$pdo->exec('DELETE FROM graph_tree_items WHERE graph_tree_id = 1');
+	TreeSqliteFixture::items([
+		['id' => 11, 'parent' => 0, 'position' => 1, 'graph_tree_id' => 1, 'title' => 'D1'],
+		['id' => 12, 'parent' => 0, 'position' => 2, 'graph_tree_id' => 1, 'title' => 'B2'],
+		['id' => 13, 'parent' => 0, 'position' => 3, 'graph_tree_id' => 1, 'title' => 'A3'],
+		['id' => 14, 'parent' => 0, 'position' => 5, 'graph_tree_id' => 1, 'title' => 'C4'],
+	]);
+
+	api_tree_move_node(1, 'tbranch:' . $id, '#', $position);
+
+	expect(TreeSqliteFixture::childTitles(0))->toBe($expected)
+		->and(TreeSqliteFixture::childTitles(0, 2))->toBe(['E']);
+})->with([
+	'down by one'      => [11, 1, ['B2', 'D1', 'A3', 'C4']],
+	'down by two'      => [11, 2, ['B2', 'A3', 'D1', 'C4']],
+	'to the end'       => [11, 3, ['B2', 'A3', 'C4', 'D1']],
+	'up past a gap'    => [14, 1, ['D1', 'C4', 'B2', 'A3']],
+	'to the top'       => [13, 0, ['A3', 'D1', 'B2', 'C4']],
+]);
+
 test('a valid move still reparents the branch', function () {
 	api_tree_move_node(1, 'tbranch:2', 'tbranch:4', 0);
 

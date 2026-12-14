@@ -286,7 +286,7 @@ function db_fetch_row_prepared(\$sql, \$params = []) {
 }
 function db_fetch_assoc_prepared(\$sql, \$params = []) {
 	\$GLOBALS['selects'][] = ['sql' => \$sql, 'params' => \$params];
-	return str_contains(\$sql, 'AND position >= ?') ? [['id' => 20], ['id' => 21]] : [];
+	return str_contains(\$sql, 'AND id != ?') ? [['id' => 20, 'position' => 5], ['id' => 21, 'position' => 6]] : [];
 }
 function db_execute_prepared(\$sql, \$params = []) {
 	\$GLOBALS['updates'][] = ['sql' => \$sql, 'params' => \$params];
@@ -303,7 +303,7 @@ PHP);
 
 	$siblingSelects = array_values(array_filter(
 		$result['selects'],
-		static fn (array $q) : bool => str_contains($q['sql'], 'AND position >= ?')
+		static fn (array $q) : bool => str_contains($q['sql'], 'AND id != ?')
 	));
 	expect($siblingSelects)->toHaveCount(1);
 	expect($siblingSelects[0]['sql'])->toContain('graph_tree_id = ?');

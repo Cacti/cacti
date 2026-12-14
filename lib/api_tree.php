@@ -500,7 +500,9 @@ function api_tree_delete_node_content($tree_id, $leaf_id, $update_cache = true) 
 }
 
 /**
- * Renumber sibling nodes at or after a target position within a single tree.
+ * Renumber the siblings of a moved node within a single tree to 1..n, leaving the moved node's
+ * position free. The position is the moved node's final 1-based slot among all of its siblings,
+ * so a node moved further down its own branch lands after the sibling that held that slot.
  *
  * @param int $tree_id      The tree id.
  * @param int $parent       The parent branch id (0 for root).
@@ -510,26 +512,32 @@ function api_tree_delete_node_content($tree_id, $leaf_id, $update_cache = true) 
  * @return void No value is returned.
  */
 function api_tree_renumber_siblings(int $tree_id, int $parent, int $leaf_id, int $new_position) : void {
-	$others = db_fetch_assoc_prepared('SELECT id
+	$others = db_fetch_assoc_prepared('SELECT id, position
 		FROM graph_tree_items
 		WHERE graph_tree_id = ?
 		AND parent = ?
 		AND id != ?
-		AND position >= ?
-		ORDER BY position ASC',
-		[$tree_id, $parent, $leaf_id, $new_position]);
+		ORDER BY position ASC, id ASC',
+		[$tree_id, $parent, $leaf_id]);
 
 	if (!cacti_sizeof($others)) {
 		return;
 	}
 
-	$position = $new_position + 1;
+	$position = 1;
 	foreach ($others as $other) {
-		db_execute_prepared('UPDATE graph_tree_items
-			SET position = ?
-			WHERE graph_tree_id = ?
-			AND id = ?',
-			[$position, $tree_id, $other['id']]);
+		if ($position == $new_position) {
+			$position++;
+		}
+
+		if ($other['position'] != $position) {
+			db_execute_prepared('UPDATE graph_tree_items
+				SET position = ?
+				WHERE graph_tree_id = ?
+				AND id = ?',
+				[$position, $tree_id, $other['id']]);
+		}
+
 		$position++;
 	}
 }
