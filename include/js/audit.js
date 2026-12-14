@@ -63,6 +63,11 @@ var auditRequest = null;
 var auditRestoring = false;
 
 /**
+ * Whether the details were opened from the keyboard rather than by hovering
+ */
+var auditKeyboard = false;
+
+/**
  * Open dialog to display audit event details
  * @param {string} id - The audit event ID
  */
@@ -99,8 +104,9 @@ function audit_open_dialog(id) {
 		$('#audit').closest('.ui-dialog').hover(function() {
 			clearTimeout(auditTimer);
 		}, function() {
-			// A keyboard user reading the details keeps them open
-			if (!$.contains(this, document.activeElement)) {
+			// A keyboard user reading the details keeps them open; the dialog
+			// takes the focus however it opened, so a hover is not one
+			if (!auditKeyboard || !$.contains(this, document.activeElement)) {
 				auditTimer = setTimeout(audit_close_dialog, 400);
 			}
 		}).on('focusin', function() {
@@ -183,6 +189,8 @@ $(function() {
 
 		audit_close_dialog();
 
+		auditKeyboard = event.type === 'focus';
+
 		var id = $(this).attr('id').replace('event', '');
 
 		if (auditTimer != null) {
@@ -193,6 +201,8 @@ $(function() {
 	}).on('keydown', function(event) {
 		if (event.key === 'Enter' || event.key === ' ') {
 			event.preventDefault();
+
+			auditKeyboard = true;
 
 			if (auditTimer != null) {
 				clearTimeout(auditTimer);
