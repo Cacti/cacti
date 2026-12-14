@@ -149,7 +149,10 @@ function form_actions() : void {
 
 			$overwrite     = [ 'full_name' => gnrv('new_fullname') ];
 
-			if ($new_username != '') {
+			if (!cacti_sizeof($template_user)) {
+				// the template user was removed after the dialog was opened
+				raise_message(2);
+			} elseif ($new_username != '') {
 				if (cacti_sizeof(db_fetch_assoc_prepared('SELECT username FROM user_auth WHERE username = ? AND realm = ?', [$new_username, $new_realm]))) {
 					raise_message(19);
 				} else {
