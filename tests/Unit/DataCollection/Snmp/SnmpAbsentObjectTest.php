@@ -200,14 +200,22 @@ test('the SNMP extension\'s own key warning never puts a pass phrase in the log'
 	);
 
 	/* net-snmp refuses to make a key from a 7 character pass phrase before anything is sent.
-	 * Like Cacti's own error handler, this one honours the @ that get_raw and getnext use. */
-	set_error_handler(function() {
+	 * Like Cacti's IgnoreErrorHandler(), which runs before the @ check, this handler copies a
+	 * warning holding an ignored word such as "Timeout" into $snmp_error; get_raw and getnext
+	 * log $snmp_error, so the pass phrase "Timeout" reaches their log line unless it is redacted. */
+	set_error_handler(function($level, $message) {
+		global $snmp_error;
+
+		if (stripos($message, 'Timeout') !== false) {
+			$snmp_error = $message;
+		}
+
 		return true;
 	});
 
 	try {
 		foreach (array('cacti_snmp_get', 'cacti_snmp_get_raw', 'cacti_snmp_getnext') as $function) {
-			expect($function('127.0.0.1', 'community-dummy', '1.3.6.1.2.1.1.5.0', 3, 'probe', 'authpass1', 'SHA', 'privpw7', 'AES', '', 161, 500, 0))->toBe('U', $function);
+			expect($function('127.0.0.1', 'community-dummy', '1.3.6.1.2.1.1.5.0', 3, 'probe', 'authpass1', 'SHA', 'Timeout', 'AES', '', 161, 500, 0))->toBe('U', $function);
 		}
 	} finally {
 		restore_error_handler();
@@ -215,10 +223,8 @@ test('the SNMP extension\'s own key warning never puts a pass phrase in the log'
 
 	$logged = is_file($log) ? file_get_contents($log) : '';
 
-	/* get_raw and getnext suppress the warning with @, so they have no reason to log */
-	expect($logged)->toContain("WARNING: SNMP Error:'The SNMPv3 privacy pass phrase is shorter than the 8 characters SNMPv3 requires'")
-		->and(substr_count($logged, "WARNING: SNMP Error:'', Device:'127.0.0.1'"))->toBe(2)
-		->and($logged)->not->toContain('privpw7')
+	expect(substr_count($logged, "WARNING: SNMP Error:'The SNMPv3 privacy pass phrase is shorter than the 8 characters SNMPv3 requires', Device:'127.0.0.1'"))->toBe(3)
+		->and($logged)->not->toContain("'Timeout'")
 		->and($logged)->not->toContain('authpass1');
 })->skip(!function_exists('snmp3_get'), 'the SNMP extension is not loaded');
 
