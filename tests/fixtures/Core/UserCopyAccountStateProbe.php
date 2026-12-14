@@ -1,0 +1,169 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Runs the unchanged user_copy() of lib/auth.php with the arguments in the JSON
+ * argument against a set of arrays that understands the statements it issues, and
+ * prints its result and the rows left behind.
+ *
+ *   php UserCopyAccountStateProbe.php '["template", "existing", 0, 0, true]'
+ */
+
+namespace UserCopyAccountStateProbe;
+
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+	exit;
+}
+
+require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/auth.php', 'user_copy', __NAMESPACE__);
+
+function input_validate_input_number($value, $variable = '') : void {
+}
+
+function cacti_sizeof($value) : int {
+	return is_countable($value) ? count($value) : 0;
+}
+
+function raise_message($id) : void {
+}
+
+function cacti_log($message, $output = false, $environ = '', $level = 0) : void {
+}
+
+function compat_password_hash($password, $algo, $options = []) : string {
+	return 'placeholder-hash';
+}
+
+function db_fetch_row_prepared($sql, $params = []) {
+	foreach ($GLOBALS['user_copy_state']['user_auth'] as $row) {
+		if ($row['username'] === $params[0] && $row['realm'] === $params[1]) {
+			return $row;
+		}
+	}
+
+	return [];
+}
+
+function db_fetch_assoc_prepared($sql, $params = []) : array {
+	preg_match('/FROM (\w+)/', $sql, $table);
+
+	return array_values(array_filter($GLOBALS['user_copy_state'][$table[1]] ?? [], static fn ($row) => $row['user_id'] === $params[0]));
+}
+
+function db_execute_prepared($sql, $params = []) : bool {
+	if (preg_match('/^DELETE FROM (\w+) WHERE user_id = \?$/', trim($sql), $table)) {
+		$rows = &$GLOBALS['user_copy_state'][$table[1]];
+		$rows = array_values(array_filter($rows ?? [], static fn ($row) => $row['user_id'] !== $params[0]));
+	}
+
+	return true;
+}
+
+function db_execute($sql) : bool {
+	if (preg_match('/INSERT IGNORE INTO user_auth_group_members\s+\(user_id, group_id\) VALUES (.*)$/s', $sql, $values)) {
+		preg_match_all('/\((\d+), (\d+)\)/', $values[1], $pairs, PREG_SET_ORDER);
+
+		foreach ($pairs as $pair) {
+			$row = ['group_id' => (int) $pair[2], 'user_id' => (int) $pair[1]];
+
+			if (!in_array($row, $GLOBALS['user_copy_state']['user_auth_group_members'], true)) {
+				$GLOBALS['user_copy_state']['user_auth_group_members'][] = $row;
+			}
+		}
+	}
+
+	return true;
+}
+
+function sql_save($row, $table, $keys = 'id', $autoinc = true) {
+	if ($table !== 'user_auth') {
+		$GLOBALS['user_copy_state'][$table][] = $row;
+
+		return 1;
+	}
+
+	$row['id']                                           = $row['id'] ?: 99;
+	$GLOBALS['user_copy_state']['user_auth'][$row['id']] = $row;
+
+	return $row['id'];
+}
+
+function api_plugin_hook_function($name, $data = []) {
+	return $data;
+}
+
+function reset_user_perms($id) : void {
+}
+
+/** @return array<string, mixed> */
+function account(int $id, string $username, array $state = []) : array {
+	return $state + [
+		'id'                   => $id,
+		'username'             => $username,
+		'password'             => 'hash-of-' . $username,
+		'realm'                => 0,
+		'full_name'            => $username,
+		'email_address'        => '',
+		'must_change_password' => '',
+		'enabled'              => 'on',
+		'policy_graphs'        => 1,
+		'lastchange'           => -1,
+		'lastlogin'            => -1,
+		'password_history'     => '-1',
+		'locked'               => '',
+		'failed_attempts'      => 0,
+		'lastfail'             => 0,
+		'reset_perms'          => 0,
+	];
+}
+
+$GLOBALS['user_copy_state'] = [
+	'user_auth' => [
+		3 => account(3, 'template', ['policy_graphs' => 2]),
+		7 => account(7, 'existing', [
+			'lastchange'       => 1690000000,
+			'lastlogin'        => 1695000000,
+			'password_history' => 'existing-history',
+			'locked'           => 'on',
+			'failed_attempts'  => 5,
+			'lastfail'         => 1700000000,
+		]),
+		8 => account(8, 'locked-template', [
+			'lastchange'       => 1600000000,
+			'lastlogin'        => 1600000001,
+			'password_history' => 'template-history',
+			'locked'           => 'on',
+			'failed_attempts'  => 4,
+			'lastfail'         => 1700000001,
+		]),
+	],
+	'user_auth_group_members' => [
+		['group_id' => 2, 'user_id' => 3],
+		['group_id' => 5, 'user_id' => 7],
+		['group_id' => 6, 'user_id' => 7],
+		['group_id' => 5, 'user_id' => 11],
+	],
+	'user_auth_perms' => [],
+	'user_auth_realm' => [['realm_id' => 15, 'user_id' => 7], ['realm_id' => 7, 'user_id' => 3]],
+	'settings_user'   => [],
+	'settings_tree'   => [],
+];
+
+$result = user_copy(...json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR));
+
+print json_encode(array('result' => $result, 'state' => $GLOBALS['user_copy_state']));

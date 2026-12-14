@@ -183,9 +183,13 @@ function aggregate_graph_form_save() {
 		$save['total_prefix']          = get_nfilter_request_var('total_prefix');
 
 		$save['total']                 = get_filter_request_var('total');
-		$save['graph_type']            = get_filter_request_var('graph_type');
+		$save['graph_type']            = aggregate_validate_graph_type(get_nfilter_request_var('graph_type'), 'graph_type');
 		$save['total_type']            = get_filter_request_var('total_type');
 		$save['order_type']            = get_filter_request_var('order_type');
+
+		if (is_error_message()) {
+			return false;
+		}
 
 		/* see if anything changed, if so, we will have to push out the aggregate */
 		if (!empty($aggregate_graph_id)) {

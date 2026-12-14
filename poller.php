@@ -122,6 +122,16 @@ if (cacti_sizeof($parms)) {
 				 * and command injection via crafted --poller argument */
 				$poller_id = (int)$value;
 
+				/* an unknown id would add a Data Collector row when the statistics are saved */
+				if ((string) $poller_id !== $value || $poller_id < 1 || !db_fetch_cell_prepared('SELECT id
+					FROM poller
+					WHERE id = ?',
+					array($poller_id), '', true, $poller_db_cnn_id)) {
+					print "ERROR: The Data Collector ($value) does not exist" . PHP_EOL . PHP_EOL;
+					display_help();
+					exit(1);
+				}
+
 				break;
 			case '-d':
 			case '--debug':

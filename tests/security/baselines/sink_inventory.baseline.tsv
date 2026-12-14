@@ -22,8 +22,8 @@ cmd_exec	./host.php:210		shell_exec(cacti_escapeshellcmd(read_config_option('pat
 cmd_exec	./install/install.php:128			print '<li>' . __('The shell_exec() and/or exec() functions are currently blocked.') . '<br>' . __('See the PHP Manual: <a href="http://php.net/manual/en/ini.core.php#ini.disable-functions">Disable Functions</a>.') .'</li>';
 cmd_exec	./lib/database.php:3068		$process = proc_open(trim($cmd_string), $descriptors, $pipes, null, $env);
 cmd_exec	./lib/dsstats.php:1145		$process = proc_open($command, $fds, $pipes);
-cmd_exec	./lib/functions.php:2514					$output = shell_exec($script_path);
-cmd_exec	./lib/functions.php:2529						$output = shell_exec($php . ' -q ' . $script);
+cmd_exec	./lib/functions.php:2514						$output = shell_exec($script_path);
+cmd_exec	./lib/functions.php:2529							$output = shell_exec($php . ' -q ' . $script);
 cmd_exec	./lib/functions.php:2818							$output = shell_exec($script_path);
 cmd_exec	./lib/functions.php:3156					 * that is ever embedded in a shell_exec()'d command below; strip
 cmd_exec	./lib/functions.php:3832			return exec('whoami');

@@ -10,16 +10,19 @@
 require_once dirname(__DIR__, 4) . '/lib/rrd.php';
 require_once dirname(__DIR__, 4) . '/lib/rrdcheck.php';
 
-$GLOBALS['config']['cacti_server_os'] = (DIRECTORY_SEPARATOR === '\\' ? 'win32' : 'unix');
-$GLOBALS['config']['base_path']       = sys_get_temp_dir();
-$GLOBALS['config']['config_options_array']['path_cactilog']  = tempnam(sys_get_temp_dir(), 'clog');
-$GLOBALS['config']['config_options_array']['log_destination'] = '1';
-$GLOBALS['config']['config_options_array']['log_verbosity']   = '1';
-$GLOBALS['config']['rra_path']                                = sys_get_temp_dir() . '/cacti_rra_test';
+/* other test files loaded later change these values, so each test sets them again */
+beforeEach(function () {
+	$GLOBALS['config']['cacti_server_os'] = (DIRECTORY_SEPARATOR === '\\' ? 'win32' : 'unix');
+	$GLOBALS['config']['base_path']       = sys_get_temp_dir();
+	$GLOBALS['config']['config_options_array']['path_cactilog']   = $GLOBALS['rrdcheck_findings_log'] ??= tempnam(sys_get_temp_dir(), 'clog');
+	$GLOBALS['config']['config_options_array']['log_destination'] = '1';
+	$GLOBALS['config']['config_options_array']['log_verbosity']   = '1';
+	$GLOBALS['config']['rra_path']                                = sys_get_temp_dir() . '/cacti_rra_test';
 
-if (!is_dir($GLOBALS['config']['rra_path'])) {
-	mkdir($GLOBALS['config']['rra_path'], 0777, true);
-}
+	if (!is_dir($GLOBALS['config']['rra_path'])) {
+		mkdir($GLOBALS['config']['rra_path'], 0777, true);
+	}
+});
 
 test('rrdcheck_ds_findings reports an extra RRDfile data source with a DEL spec', function () {
 	$findings = rrdcheck_ds_findings(array('in' => 'in'), array('in' => array(), 'legacy' => array()), array(), '/rra/x.rrd');
