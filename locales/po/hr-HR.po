@@ -2954,6 +2954,10 @@ msgid "Input string contains dangerous shell characters"
 msgstr "Ulazni niz sadrži opasne znakove ljuske"
 
 #: data_input.php
+msgid "The input string uses shell syntax that is not supported together with input fields, such as backticks, $((...)) with variables or a variable as the command name.  Use $(...) for backticks.  Put double quotes around $(...) and variables in [ ] and test.  For anything else, put the command in a wrapper script and call that script from the input string."
+msgstr ""
+
+#: data_input.php
 msgid "Input Whitelisting is in effect.  Changes in this Data Input Method require rerunning of the Input Whitelist CLI script (cli/input_whitelist.php) using both the --audit and --update options before Data Source will be queried again."
 msgstr "Na snazi je popis dopuštenih unosa (Input Whitelisting). Promjene u ovoj metodi unosa podataka zahtijevaju ponovno pokretanje CLI skripte popisa dopuštenih unosa (cli/input_whitelist.php) s opcijama --audit i --update prije nego što se izvor podataka ponovno upita."
 

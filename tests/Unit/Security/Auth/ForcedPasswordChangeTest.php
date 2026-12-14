@@ -120,7 +120,8 @@ test('a password below the forced rules is refused when the account may not chan
 
 		expect($result['user'])->toBe(array())
 			->and($result['error'])->toBeTrue()
-			->and($result['messages'])->toBe(array());
+			->and($result['messages'])->toBe(array())
+			->and($result['queries'])->toContain('DELETE FROM user_auth_cache WHERE user_id = ?');
 	}
 });
 
@@ -137,3 +138,21 @@ test('a password below the forced rules completes the sign in with a pending cha
 		->and($result['messages'])->toBe(array(array('forced_password', 2)))
 		->and($result['queries'])->toBe(array("UPDATE user_auth SET must_change_password = 'on' WHERE username = ? AND realm = 0 AND enabled = 'on'"));
 });
+
+test('a data request gets a refusal in its own format while a change is pending', function (array $request, int $code, string $body) {
+	$result = forced_password_change_probe(forced_password_change_request('on', 'on', $request + array('cookie_user' => 7)));
+
+	expect($result['location'])->toBe('')
+		->and($result['session']['sess_change_password'])->toBeTrue()
+		->and($result['code'])->toBe($code)
+		->and($result['body'])->toContain($body);
+
+	if ($code == 403 || isset($request['auth_json'])) {
+		expect(array_keys(json_decode($result['body'], true, 8, JSON_THROW_ON_ERROR)))->toBe(array('status', 'statusText', 'responseText'));
+	}
+})->with(array(
+	'graph_json.php'    => array(array('auth_json' => true), 200, 'You must change your password'),
+	'graph_image.php'   => array(array('auth_text' => true), 200, 'You must change your password'),
+	'AJAX JSON request' => array(array('ajax' => 'application/json, text/javascript, */*; q=0.01'), 403, 'You must change your password'),
+	'AJAX page load'    => array(array('ajax' => 'text/html, */*; q=0.01'), 200, 'cactiRedirect'),
+));
