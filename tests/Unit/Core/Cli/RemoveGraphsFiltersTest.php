@@ -69,6 +69,10 @@ it('removes nothing when it does not understand a word', function (string $wrong
 	'an empty regex'         => ['--graph-regex=', '--graph-regex='],
 	'two dashes'             => ['--', '--', '--graph-id=5'],
 	'a value for a flag'     => ['--preserve=1', '--preserve=1'],
+	'a value for --force'    => ['--force=no', '--force=no'],
+	'--force without one'    => ['--force=', '--force='],
+	'a value for --all'      => ['--all=0', '--all=0'],
+	'--all without one'      => ['--all=', '--all='],
 ]);
 
 it('still shows its version and its help', function (string $word) : void {
