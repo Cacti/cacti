@@ -292,7 +292,28 @@ foreach (['success', 'empty', 'failure'] as $mode) {
 	};
 }
 
-foreach (['success', 'restore-failure', 'no-repairs'] as $mode) {
+// Fail a real copy after it has written the first block to the backup file.
+final class SpikeMatrixInterruptedRead extends php_user_filter {
+	private bool $started = false;
+
+	public function filter($in, $out, &$consumed, bool $closing): int {
+		while ($bucket = stream_bucket_make_writeable($in)) {
+			if ($this->started) {
+				return PSFS_ERR_FATAL;
+			}
+
+			$this->started = true;
+			$consumed += $bucket->datalen;
+			stream_bucket_append($out, $bucket);
+		}
+
+		return PSFS_PASS_ON;
+	}
+}
+
+stream_filter_register('cacti.spike.interrupted', SpikeMatrixInterruptedRead::class);
+
+foreach (['success', 'restore-failure', 'no-repairs', 'requested-backup', 'partial-backup'] as $mode) {
 	$cases['full-mutation-' . $mode] = static function () use ($mode, $root, $directory): void {
 		global $config;
 		$xml = "<rrd>\n<step>300</step>\n<ds>\n<name>traffic_in</name>\n<min>NaN</min>\n<max>NaN</max>\n</ds>\n<rra>\n<cf>AVERAGE</cf>\n<pdp_per_row>1</pdp_per_row>\n<database>\n";
@@ -310,19 +331,40 @@ foreach (['success', 'restore-failure', 'no-repairs'] as $mode) {
 			$config[$key]['path_rrdtool']        = escapeshellarg($tool);
 			$config[$key]['spikekill_backupdir'] = $directory;
 		}
-		$spiker          = spike_matrix_object();
-		$spiker->rrdfile = $directory . '/original.rrd';
-		file_put_contents($spiker->rrdfile, 'original-data');
-		$file   = $root . '/lib/spikekill.php';
-		$source = file_get_contents($file);
+		$spiker         = spike_matrix_object();
+		$spiker->backup = in_array($mode, ['requested-backup', 'partial-backup'], true);
+		$original       = $directory . '/original.rrd';
+		$contents       = $mode === 'partial-backup' ? str_repeat('original-data', 8192) : 'original-data';
+		file_put_contents($original, $contents);
+		$spiker->rrdfile = $mode === 'partial-backup' ? 'php://filter/read=cacti.spike.interrupted/resource=' . $original : $original;
+		$pattern         = $directory . '/original.backup.*.rrd';
+		$previous        = glob($pattern);
+		$file            = $root . '/lib/spikekill.php';
+		$source          = file_get_contents($file);
 		preg_match('/public function remove_spikes\(\)[^\n]*\{(.*?)\n\t\}/s', $source, $match, PREG_OFFSET_CAPTURE);
 		$body = $match[1][0];
 		// Supply valid initialized fields without connecting to the application DB.
 		// Everything after initialization runs from the actual production method.
-		$body   = preg_replace('/\$this->initialize(?:Spikekill|_spikekill)\(\);/', '', $body);
-		$body   = preg_replace('/cacti_log\([^\n]*;/', '', $body);
-		$probe  = spike_matrix_block($file, $match[1][1], $body, $spiker, '');
-		$result = $probe();
+		$body    = preg_replace('/\$this->initialize(?:Spikekill|_spikekill)\(\);/', '', $body);
+		$body    = preg_replace('/cacti_log\([^\n]*;/', '', $body);
+		$probe   = spike_matrix_block($file, $match[1][1], $body, $spiker, '');
+		$result  = $probe();
+		$current = glob($pattern);
+		$backups = array_values(array_diff($current, $previous));
+		spike_matrix_assert(!array_diff($previous, $current), 'An earlier backup was removed');
+		spike_matrix_assert(file_get_contents($original) === $contents, 'The input RRD was changed');
+
+		if ($mode === 'partial-backup') {
+			spike_matrix_assert(!$result && str_contains($spiker->get_errors(), 'RRDfile Backup'), 'Incomplete backup did not stop the mutation');
+			spike_matrix_assert($backups === [], 'A partial RRD backup was left behind');
+
+			return;
+		}
+
+		if ($mode === 'requested-backup') {
+			spike_matrix_assert(count($backups) === 1 && file_get_contents($backups[0]) === $contents, 'Requested backup was lost or incomplete');
+		}
+
 		spike_matrix_assert($result === ($mode !== 'restore-failure'), 'Complete mutation swallowed restore error');
 		spike_matrix_assert(($spiker->get_errors() === '') === ($mode !== 'restore-failure'), 'Complete mutation has wrong error state');
 	};
