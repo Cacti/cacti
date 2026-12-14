@@ -222,13 +222,7 @@ cacti_log('DEBUG: SERVER: ' . $environ . ' PARENT: ' . $parent_pid, false, 'PHPS
 cacti_log('DEBUG: FILENM: ' . __FILE__, false, 'PHPSVR', POLLER_VERBOSITY_DEBUG);
 
 // if multiple polling intervals are defined, compensate for them
-$polling_interval = read_config_option('poller_interval');
-
-if (!empty($polling_interval)) {
-	define('MAX_POLLER_RUNTIME', $polling_interval);
-} else {
-	define('MAX_POLLER_RUNTIME', 300);
-}
+define('MAX_POLLER_RUNTIME', read_poller_interval());
 
 // Let PHP only run 1 second longer than the max runtime
 ini_set('max_execution_time', MAX_POLLER_RUNTIME + 1);

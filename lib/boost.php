@@ -1079,11 +1079,7 @@ function boost_graph_cache_check(int $local_graph_id, mixed $rra_id, mixed $rrdt
 
 					if (file_exists($cache_file)) {
 						$mod_time        = filemtime($cache_file);
-						$poller_interval = read_config_option('poller_interval');
-
-						if (!isset($poller_interval)) {
-							$poller_interval = '300';
-						}
+						$poller_interval = read_poller_interval();
 
 						if (($mod_time + $poller_interval) > time()) {
 							if ($fileptr = fopen($cache_file, 'rb')) {

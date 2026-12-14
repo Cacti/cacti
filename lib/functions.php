@@ -1338,7 +1338,7 @@ function set_config_option(string $config_name, mixed $value, bool $remote = fal
 		[$config_name, $value]);
 
 	if ($remote && !is_remote_path_setting($config_name)) {
-		$gone_time = 2 * ((int) read_config_option('poller_interval') ?: 300);
+		$gone_time = 2 * read_poller_interval();
 
 		$pollers = array_rekey(
 			db_fetch_assoc('SELECT id,
@@ -1693,6 +1693,24 @@ function read_config_option(string $config_name, bool $force = false) : mixed {
 	}
 
 	return ${$set_var}[$set_key][$config_name];
+}
+
+/**
+ * Finds the Poller Interval in seconds
+ *
+ * The stored value can be empty, text, zero or negative, for example after a
+ * hand edit of the settings table. None of those is an interval, so the
+ * default of the setting applies, which keeps arithmetic and SQL built from
+ * the interval valid.
+ *
+ * @param bool $force Pull the data from the database, as read_config_option() does
+ *
+ * @return int The Poller Interval, always greater than zero
+ */
+function read_poller_interval(bool $force = false) : int {
+	$interval = (int) read_config_option('poller_interval', $force);
+
+	return $interval > 0 ? $interval : 300;
 }
 
 /**
@@ -8832,7 +8850,7 @@ function calculate_percentiles(array $data, mixed $percentile = 95, bool $whiske
 }
 
 function get_timeinstate(array $host, bool $return_as_date = false) : string {
-	$interval = read_config_option('poller_interval');
+	$interval = read_poller_interval();
 
 	if ($host['availability_method'] == 0) {
 		$time = 0;

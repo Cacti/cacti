@@ -2646,7 +2646,7 @@ function graph_edit() : void {
 	}
 
 	$graph_start = -14400;
-	$graph_end   = '-' . read_config_option('poller_interval');
+	$graph_end   = '-' . read_poller_interval();
 
 	$graph['src'] = CACTI_PATH_URL . 'graph_json.php?local_graph_id=' . grv('id') . '&rra_id=0&graph_start=' . $graph_start . '&graph_end=' . $graph_end . '&v=' . mt_rand();
 
