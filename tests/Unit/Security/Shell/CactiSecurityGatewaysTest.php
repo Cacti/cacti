@@ -7,6 +7,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once dirname(__DIR__, 3) . '/Helpers/HttpContextCapture.php';
+
 $functionsSource = file_get_contents(__DIR__ . '/../../../../lib/functions.php');
 $helpSource      = file_get_contents(__DIR__ . '/../../../../help.php');
 $pluginsSource   = file_get_contents(__DIR__ . '/../../../../lib/plugins.php');
@@ -73,13 +75,25 @@ test('cacti_http rejects non-http(s) schemes', function () use ($functionsSource
 	expect($body)->toContain("\$scheme !== 'http' && \$scheme !== 'https'");
 });
 
-test('cacti_http enforces TLS peer verification on https', function () use ($functionsSource) {
-	$start = strpos($functionsSource, 'function cacti_http(');
-	$body  = substr($functionsSource, $start, 2200);
+test('cacti_http verifies the certificate on https when allow_unsafe_https is off', function () {
+	[[$url, $context]] = \HttpContextCapture\http_context('https://docs.cacti.net/index.md', '');
 
-	expect($body)->toContain("'verify_peer'       => true");
-	expect($body)->toContain("'verify_peer_name'  => true");
-	expect($body)->toContain("'allow_self_signed' => false");
+	expect($url)->toBe('https://docs.cacti.net/index.md')
+		->and($context['ssl'])->toBe(array('verify_peer' => true, 'verify_peer_name' => true, 'allow_self_signed' => false));
+});
+
+test('allow_unsafe_https is on by default and is the only setting that relaxes the check', function () use ($functionsSource) {
+	$settings = file_get_contents(__DIR__ . '/../../../../include/global_settings.php');
+
+	expect($settings)->toMatch("/'allow_unsafe_https' => array\((?:(?!=> array\().)*?'default' => 'on',/s");
+
+	[[, $context]] = \HttpContextCapture\http_context('https://docs.cacti.net/index.md', 'on');
+
+	expect($context['ssl'])->toBe(array('verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true));
+
+	// no request switches the check off by itself
+	expect($functionsSource)->not->toMatch("/'verify_peer(?:_name)?'\s*=>\s*(?:false|0)\b/")
+		->and($functionsSource)->not->toMatch("/'allow_self_signed'\s*=>\s*(?:true|1)\b/");
 });
 
 test('cacti_http disables redirect following', function () use ($functionsSource) {
