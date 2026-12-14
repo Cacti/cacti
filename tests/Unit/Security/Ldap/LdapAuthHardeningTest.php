@@ -89,12 +89,12 @@ test('Getcn distinguishes no user from many users', function () use ($ldapSource
 	expect($body)->toContain('LdapError::SearchFoundMultiUser)');
 });
 
-test('username group membership searches uid cn and UPN with the login name', function () use ($ldapSource) {
-	$start = strpos($ldapSource, 'function Authenticate()');
-	$body  = substr($ldapSource, $start, 8000);
+test('username group membership looks the entry up by the name used for the bind', function () use ($ldapSource) {
+	$start = strpos($ldapSource, 'function ResolveGroupMemberDn(');
+	$body  = substr($ldapSource, $start, 3000);
 
-	expect($body)->toContain("cacti_ldap_filter('(|(uid=<username>)(cn=<username>)(userPrincipalName=<username>))'");
-	expect($body)->toContain("'username' => \$this->username");
+	expect($body)->toContain("array('(userPrincipalName=<dn>)', '(|(uid=<dn>)(cn=<dn>))')");
+	expect($body)->toContain("cacti_ldap_filter(\$template, array('dn' => \$this->dn))");
 });
 
 test('bind timeout is gated on LDAP_OPT_TIMEOUT', function () use ($ldapSource) {

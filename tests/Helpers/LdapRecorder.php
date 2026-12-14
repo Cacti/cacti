@@ -21,18 +21,19 @@ final class CactiLdapRecorder {
 	public static array $log = [];
 
 	private const DEFAULTS = [
-		'ldap_connect'     => 'ldap-connection',
-		'ldap_set_option'  => true,
-		'ldap_start_tls'   => true,
-		'ldap_bind'        => true,
-		'ldap_search'      => 'ldap-result',
-		'ldap_first_entry' => 'ldap-entry',
-		'ldap_get_dn'      => 'uid=user,dc=example,dc=test',
-		'ldap_compare'     => true,
-		'ldap_get_entries' => ['count' => 1, 0 => ['dn' => 'uid=user,dc=example,dc=test']],
-		'ldap_errno'       => 0x31,
-		'ldap_error'       => 'Invalid credentials',
-		'ldap_close'       => true,
+		'ldap_connect'       => 'ldap-connection',
+		'ldap_set_option'    => true,
+		'ldap_start_tls'     => true,
+		'ldap_bind'          => true,
+		'ldap_search'        => 'ldap-result',
+		'ldap_count_entries' => 1,
+		'ldap_first_entry'   => 'ldap-entry',
+		'ldap_get_dn'        => 'uid=user,dc=example,dc=test',
+		'ldap_compare'       => true,
+		'ldap_get_entries'   => ['count' => 1, 0 => ['dn' => 'uid=user,dc=example,dc=test']],
+		'ldap_errno'         => 0x31,
+		'ldap_error'         => 'Invalid credentials',
+		'ldap_close'         => true,
 	];
 
 	public static function reset(array $answers = [], array $config = []) : void {
@@ -107,6 +108,7 @@ final class CactiLdapRecorder {
 		}
 
 		$stubs .= 'function ldap_escape($v, $i = "", $f = 0) { return \\ldap_escape($v, $i, $f); }'
+			. 'function ldap_explode_dn($d, $w) { return \\ldap_explode_dn($d, $w); }'
 			. 'function read_config_option($n, $f = false) { return \\CactiLdapRecorder::$config[$n] ?? ""; }'
 			. 'function get_selective_log_level() { return 0; }'
 			. 'function cacti_debug_backtrace($e = "", $h = false, $r = false, $u = 0) { return "backtrace"; }'

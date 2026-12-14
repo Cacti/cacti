@@ -824,18 +824,19 @@ class Ldap {
 						$ldap_group_response = Ldap::isUserInLDAPGroup($ldap_conn, $this->search_base, $this->group_dn, $this->dn);
 					}
 				} elseif ($this->group_member_type == 2) {
-					$filter = cacti_ldap_filter('(|(uid=<username>)(cn=<username>)(userPrincipalName=<username>))', array('username' => $this->username));
-					$true_dn_result = ldap_search($ldap_conn, $this->search_base, $filter, array('dn'));
-					$first_entry    = ($true_dn_result !== false) ? ldap_first_entry($ldap_conn, $true_dn_result) : false;
+					$member_dn = $this->ResolveGroupMemberDn($ldap_conn);
 
-					/* we will test in two ways */
-					if ($first_entry !== false) {
-						$true_dn = ldap_get_dn($ldap_conn, $first_entry);
-						if ($true_dn !== false) {
-							$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $true_dn);
-						}
-					} else {
+					if ($member_dn === '') {
 						$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $this->username);
+					} elseif ($member_dn !== false) {
+						$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $member_dn);
+
+						/* A group can list user names instead of DNs. An attribute that holds DNs can
+						 * reject a plain user name as invalid syntax, which is not a membership.
+						 */
+						if ($ldap_group_response === false) {
+							$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $this->username) === true;
+						}
 					}
 				}
 
@@ -894,6 +895,65 @@ class Ldap {
 		$this->RestoreCactiHandler();
 
 		return $output;
+	}
+
+	/**
+	 * Name the entry whose group membership decides the login of the bound user.
+	 *
+	 * A bind name that is a DN is that entry. Any other name, such as
+	 * user@domain, is looked up as it was used for the bind. A directory keeps
+	 * userPrincipalName unique, so one entry with that name is the user even
+	 * when the rest of the search was cut short. The uid and cn of an entry are
+	 * not unique, so they count only when the search completed and found one
+	 * entry.
+	 *
+	 * @param resource|LDAP\Connection $ldap_conn The LDAP connection the user is bound on.
+	 *
+	 * @return string|false The DN, '' when no entry carries the bind name, or
+	 *                      false when the entry cannot be told, which is logged.
+	 */
+	protected function ResolveGroupMemberDn($ldap_conn) {
+		$parts = ldap_explode_dn($this->dn, 0);
+
+		if (is_array($parts) && $parts['count'] > 0) {
+			return $this->dn;
+		}
+
+		$reason = '';
+
+		foreach (array('(userPrincipalName=<dn>)', '(|(uid=<dn>)(cn=<dn>))') as $template) {
+			$search  = ldap_search($ldap_conn, $this->search_base, cacti_ldap_filter($template, array('dn' => $this->dn)), array('dn'));
+			$errno   = ldap_errno($ldap_conn);
+			$matches = $search === false ? 0 : ldap_count_entries($ldap_conn, $search);
+			$unique  = $template === '(userPrincipalName=<dn>)';
+
+			if ($matches === 1 && ($unique || $errno === 0)) {
+				$entry = ldap_first_entry($ldap_conn, $search);
+				$dn    = $entry !== false ? ldap_get_dn($ldap_conn, $entry) : false;
+
+				if ($dn !== false) {
+					return $dn;
+				}
+
+				$reason = 'the entry has no readable DN';
+			} elseif ($matches > 1) {
+				$reason = 'more than one directory entry matches';
+			} elseif ($search === false || $errno !== 0) {
+				$reason = sprintf('the search did not complete, LDAP error %d', $errno);
+			}
+
+			if ($reason !== '') {
+				break;
+			}
+		}
+
+		if ($reason === '') {
+			return '';
+		}
+
+		cacti_log(sprintf("WARNING: LDAP group membership of user '%s' was refused on Server (%s): %s.  Bind with a full DN, for example with Specific Searching, to check the group without this search.", $this->username, $this->host, $reason), false, 'AUTH');
+
+		return false;
 	}
 
 	/**
