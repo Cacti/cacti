@@ -5075,8 +5075,8 @@ function rrdtool_tune_execute($rrd_file, $diff, $executor = null) {
 
 	if (isset($diff['resize']) && cacti_sizeof($diff['resize'])) {
 		foreach ($diff['resize'] as $line) {
-			if (!cacti_has_control_chars($line)) {
-				$executor("resize $line", true, RRDTOOL_OUTPUT_STDOUT);
+			if (cacti_has_control_chars($line)) {
+				continue;
 			}
 
 			/* when run locally rrdtool writes resize.rrd to the PHP process cwd; under a
@@ -5087,7 +5087,10 @@ function rrdtool_tune_execute($rrd_file, $diff, $executor = null) {
 				$resize_rrd = getcwd() . '/resize.rrd';
 			}
 
-			rename($resize_rrd, $rrd_file);
+			/* a file left by an earlier run must not replace the RRDfile when this resize fails */
+			if ($executor("resize $line", true, RRDTOOL_OUTPUT_STDOUT) !== false) {
+				rename($resize_rrd, $rrd_file);
+			}
 		}
 	}
 }
