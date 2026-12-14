@@ -28,6 +28,8 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
+// Started before the source slice loads, so a run for the changed-line gates credits it to user_admin.php.
+require dirname(__DIR__) . '/Helpers/RequestCoverage.php';
 require dirname(__DIR__) . '/Helpers/SourceSlice.php';
 
 $GLOBALS['probe'] = ['template_exists' => ($argv[1] ?? '') === 'present', 'copies' => [], 'messages' => [], 'redirect' => null];

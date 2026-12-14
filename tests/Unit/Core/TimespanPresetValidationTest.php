@@ -23,7 +23,12 @@
 namespace TimespanPresetValidationTest;
 
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
-cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/timespan_settings.php', 'process_span_shift', __NAMESPACE__);
+
+beforeAll(function () : void {
+	// Start request coverage before the source slice loads so its lines are credited to lib/timespan_settings.php.
+	require_once dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+	cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/timespan_settings.php', 'process_span_shift', __NAMESPACE__);
+});
 
 function read_user_setting(string $name) : string {
 	return $GLOBALS['timespan_default'] ?? '7';
