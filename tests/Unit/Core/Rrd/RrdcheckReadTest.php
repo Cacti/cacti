@@ -28,6 +28,10 @@ function cacti_log($message, $output = false, $environ = '', $level = 0) {
 	$GLOBALS['rrdcheck_read_log'][] = $message;
 }
 
+function read_config_option($name) {
+	return $name == 'path_rrdtool' ? $GLOBALS['rrdcheck_read_rrdtool'] : '';
+}
+
 function db_execute_prepared($sql, $params = array()) {
 	$GLOBALS['rrdcheck_read_messages'][] = explode('.  File', $params[1])[0];
 }
@@ -37,9 +41,11 @@ function db_fetch_assoc_prepared($sql, $params = array()) {
 }
 
 beforeAll(function () {
-	foreach (array('get_rrdfiles', 'rrdcheck_rrdtool_execute', 'rrdcheck_rrdtool_close') as $function) {
+	foreach (array('get_rrdfiles', 'rrdcheck_rrdtool_init', 'rrdcheck_rrdtool_execute', 'rrdcheck_rrdtool_close') as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrdcheck.php', $function, __NAMESPACE__);
 	}
+
+	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', 'cacti_rrdtool_read_answer', __NAMESPACE__);
 });
 
 /* A child process that answers each input line with the next prepared answer. */
@@ -94,6 +100,34 @@ test('a silent RRDtool does not hold up the end of the check', function () {
 	rrdcheck_rrdtool_close($process);
 
 	expect(microtime(true) - $start)->toBeLessThan(3);
+});
+
+test('the end of the check ends a silent RRDtool itself, not only its shell', function () {
+	$GLOBALS['config']['cacti_server_os'] = 'unix';
+
+	/* a second command keeps the shell from replacing itself with RRDtool */
+	$rrdtool = tempnam(sys_get_temp_dir(), 'rrdcheck');
+	file_put_contents($rrdtool, "#!/bin/sh\necho $$\nsleep 20\ntrue\n");
+	chmod($rrdtool, 0700);
+
+	$GLOBALS['rrdcheck_read_rrdtool'] = $rrdtool;
+
+	[$process, $pipes] = rrdcheck_rrdtool_init();
+
+	try {
+		stream_set_blocking($pipes[1], true);
+
+		$pid = (int) fgets($pipes[1]);
+
+		expect($pid)->toBeGreaterThan(0)
+			->and(proc_get_status($process)['pid'])->toBe($pid);
+
+		rrdcheck_rrdtool_close($process);
+
+		expect(posix_kill($pid, 0))->toBeFalse();
+	} finally {
+		unlink($rrdtool);
+	}
 });
 
 test('each worker gets its own files, also when there are fewer files than workers', function () {

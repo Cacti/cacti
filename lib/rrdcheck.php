@@ -948,6 +948,11 @@ function rrdcheck_rrdtool_init() {
 
 	$command = read_config_option('path_rrdtool') . ' - ';
 
+	/* replace the shell, so that rrdcheck_rrdtool_close() ends RRDtool itself */
+	if ($config['cacti_server_os'] == 'unix') {
+		$command = 'exec ' . $command;
+	}
+
 	$process = proc_open($command, $fds, $pipes);
 
 	/* make stdin/stdout/stderr non-blocking */
@@ -1001,60 +1006,12 @@ function rrdcheck_rrdtool_execute($command, &$pipes, $timeout = 60) {
 	$return_code = fwrite($pipes[0], $command);
 
 	if (is_resource($pipes[1])) {
-		/**
-		 * Each response ends with a status line, as in dsstats_rrdtool_execute().
-		 * A Data Source name can also contain 'OK', so only a complete line may
-		 * end the read.  The rest would be read as the answer to the next command.
-		 */
-		$line     = '';
-		$deadline = microtime(true) + $timeout;
+		$stdout = cacti_rrdtool_read_answer($pipes[1], $timeout, 'The remaining RRDfiles of this RRDcheck process are skipped.', 'RRDCHECK');
 
-		while (!feof($pipes[1])) {
-			$wait = $deadline - microtime(true);
+		if ($stdout === null) {
+			$broken = true;
 
-			/* a late answer would be read by the next command, so stop using this RRDtool */
-			if ($wait <= 0) {
-				cacti_log(sprintf('ERROR: RRDtool did not respond within %d seconds.  The remaining RRDfiles of this RRDcheck process are skipped.', $timeout), false, 'RRDCHECK');
-
-				fclose($pipes[1]);
-
-				$broken = true;
-
-				return;
-			}
-
-			/* the pipe is non-blocking, so sleep until RRDtool writes */
-			$read   = array($pipes[1]);
-			$write  = null;
-			$except = null;
-
-			if (stream_select($read, $write, $except, (int) $wait, (int) (fmod($wait, 1) * 1000000)) === false) {
-				break;
-			}
-
-			if (!count($read)) {
-				continue;
-			}
-
-			$chunk = fgets($pipes[1], 4096);
-
-			if ($chunk === false || $chunk === '') {
-				continue;
-			}
-
-			$deadline = microtime(true) + $timeout;
-			$stdout  .= $chunk;
-			$line    .= $chunk;
-
-			if (substr($line, -1) != "\n") {
-				continue;
-			}
-
-			if (rtrim($line, "\r\n") === 'OK' || strpos($line, 'OK u:') === 0 || strpos($line, 'ERROR:') === 0) {
-				break;
-			}
-
-			$line = '';
+			return;
 		}
 	} elseif (!$broken) {
 		cacti_log("ERROR: RRDtool was unable to fork.  Likely RRDtool can not be found or system out of resources.  Blocking subsequent messages.", false, 'POLLER');
