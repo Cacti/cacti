@@ -618,7 +618,7 @@ function settings_javascript() {
 	var authMethod   = <?php print json_encode((string) read_config_option('auth_method'));?>;
 
 	function clearUserSettings() {
-		$.post('auth_profile.php?action=clear_user_settings', {__csrf_magic: csrfMagicToken}, function() {
+		$.post('auth_profile.php?action=clear_user_settings', {__csrf_magic: csrfMagicToken, tab: currentTab}, function() {
 			document.location = 'auth_profile.php?newtheme=1';
 			$('#clear_settings').blur();
 		});
