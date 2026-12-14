@@ -2974,7 +2974,7 @@ function get_script_query_path($args, $script_path, $host_id) {
 			 * contain one, so they keep their value unmodified. */
 			$strip_env = (strpos($part, '|host_hostname|') !== false || strpos($part, '|host_management_ip|') !== false);
 
-			$part = substitute_host_data($part, '|', '|', $host_id);
+			$part = substitute_host_data($part, '|', '|', $host_id, true);
 
 			/* GHSA-rjvj-r52f-8v5q: on Windows the data-query script runs through
 			 * cmd.exe, which ignores the \" escape and toggles quoting on every
