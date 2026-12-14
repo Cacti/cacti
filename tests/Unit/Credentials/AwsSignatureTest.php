@@ -94,3 +94,11 @@ it('selects the correct Secrets Manager endpoint per AWS partition', function ()
 		->and($host->invoke($driver, array('endpoint' => 'https://vpce-abc.secretsmanager.us-east-1.vpce.amazonaws.com'), 'us-east-1'))
 			->toBe('vpce-abc.secretsmanager.us-east-1.vpce.amazonaws.com');
 });
+
+it('names an AWS API error with or without a qualified exception type', function () {
+	$error = new ReflectionMethod(AwsSecretsManagerProvider::class, 'apiError');
+	$aws   = new AwsSecretsManagerProvider();
+
+	expect($error->invoke($aws, 400, json_encode(['__type' => 'com.amazonaws.secretsmanager#ResourceNotFoundException'])))->toContain('ResourceNotFoundException (HTTP 400)')
+		->and($error->invoke($aws, 400, json_encode(['__type' => 'AccessDeniedException'])))->toContain(': AccessDeniedException (HTTP 400)');
+});

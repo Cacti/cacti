@@ -495,7 +495,11 @@ class AwsSecretsManagerProvider extends AbstractProvider {
 
 		if (is_array($decoded) && isset($decoded['__type'])) {
 			$type = (string) $decoded['__type'];
-			$type = substr($type, (int) strrpos($type, '#') + 1);
+			$hash = strrpos($type, '#');
+
+			if ($hash !== false) {
+				$type = substr($type, $hash + 1);
+			}
 
 			return __('AWS Secrets Manager error: %s (HTTP %d).', $type, $status);
 		}
