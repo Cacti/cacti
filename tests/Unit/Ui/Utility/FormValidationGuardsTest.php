@@ -48,6 +48,125 @@ test('a tree that fails validation is shown again instead of a new tree', functi
 		->and($res['saves'])->toBe(array());
 });
 
+test('deleting a tree disables the tree rules that target it', function () {
+	$res = form_validation_probe('tree_delete');
+
+	expect($res['executes'])->toContain(array("UPDATE automation_tree_rules SET enabled = '' WHERE tree_id IN (?,?)", array('5', '6')))
+		->and($res['headers'])->toBe(array('Location: tree.php?header=false'));
+});
+
+test('a tree rule whose tree was deleted shows no tree instead of the first one', function () {
+	$res = form_validation_probe('tree_rule_edit:tree');
+
+	expect($res['out']['deleted'])->toBe('None')
+		->and($res['out']['present'])->toBeNull();
+});
+
+test('a device template keeps a known class and adds only existing graph templates and data queries', function () {
+	$res = form_validation_probe('host_template');
+	$out = $res['out'];
+
+	expect($out['class_bogus']['errors'])->toBe(['class'])
+		->and($out['class_bogus']['saves'])->toBe([])
+		->and($out['class_linux']['saves'][0]['class'])->toBe('linux');
+
+	foreach (['gt_empty' => 'host_template_no_gt', 'gt_missing' => 'host_template_no_gt', 'dq_empty' => 'host_template_no_dq'] as $case => $message) {
+		expect($out[$case]['messages'])->toBe([$message], $case)
+			->and($out[$case]['executes'])->toBe(0, $case);
+	}
+
+	expect($out['gt_valid']['messages'])->toBe([41])
+		->and($out['gt_valid']['executes'])->toBe(1)
+		->and($out['dq_valid']['messages'])->toBe([41])
+		->and($out['dq_valid']['executes'])->toBe(1);
+});
+
+test('syncing a device template says how many devices that are not up were skipped', function () {
+	$res = form_validation_probe('host_template');
+
+	expect($res['out']['synced'])->toBe(['30'])
+		->and($res['messages'])->toBe(['host_template_sync_skipped'])
+		->and($res['headers'])->toContain('Location: host_templates.php?header=false');
+});
+
+test('the delete data input field dialog posts back to its method and closes on cancel', function () {
+	$out = form_validation_probe('field_remove_confirm')['out'];
+
+	expect($out['form_action'])->toBe('data_input.php?action=edit&id=63')
+		->and($out['html'])->toMatch("/\\\$\\('#cancel'\\)\\.on\\('click', function\\(\\) \\{\\s*\\\$\\('#cdialog'\\)\\.dialog\\('close'\\);/");
+});
+
+test('a graph item that fails validation is edited again, not the item whose id is the graph template id', function () {
+	$template = form_validation_probe('gt_item:error');
+	$graph    = form_validation_probe('graph_item:error');
+	$input    = form_validation_probe('gt_input:error');
+
+	expect($template['headers'])->toBe(['Location: graph_templates_items.php?header=false&action=item_edit&id=11522&graph_template_id=380'])
+		->and($template['saves'])->toBe([])
+		->and($graph['headers'])->toBe(['Location: graphs_items.php?header=false&action=item_edit&id=5&local_graph_id=9'])
+		->and($graph['saves'])->toBe([])
+		->and($input['headers'])->toBe(['Location: graph_templates_inputs.php?header=false&action=input_edit&id=1001&graph_template_id=380'])
+		->and($input['saves'])->toBe([]);
+});
+
+test('a graph template item of another graph template is not overwritten', function () {
+	$res = form_validation_probe('gt_item:mismatch');
+
+	expect($res['messages'])->toBe(['graph_item_template_mismatch'])
+		->and($res['saves'])->toBe([])
+		->and($res['headers'])->toBe(['Location: graph_templates.php?header=false&action=template_edit&id=0']);
+});
+
+test('the legend item types only add new graph items', function () {
+	foreach (['gt_item:legend' => 'graph_templates_items.php?header=false&action=item_edit&id=11522&graph_template_id=380',
+		'graph_item:legend' => 'graphs_items.php?header=false&action=item_edit&id=5&local_graph_id=9'] as $scenario => $location) {
+		$res = form_validation_probe($scenario);
+
+		expect($res['messages'])->toBe(['graph_item_legend_existing'], $scenario)
+			->and($res['errors'])->toBe(['graph_type_id'], $scenario)
+			->and($res['saves'])->toBe([], $scenario)
+			->and($res['headers'])->toBe(['Location: ' . $location], $scenario);
+	}
+
+	$new = form_validation_probe('gt_item:new_legend');
+
+	expect(array_column(array_column($new['saves'], 'save'), 'text_format'))->toBe(['Cur:', 'Avg:', 'Max:'])
+		->and(array_unique(array_column(array_column($new['saves'], 'save'), 'id')))->toBe(['0']);
+
+	$edit = form_validation_probe('gt_item_edit')['out'];
+
+	expect($edit['existing'])->toBe([4])
+		->and($edit['new'])->toBe([4, 10, 15]);
+});
+
+test('an object that came into use after the list was drawn is not deleted', function (string $page, string $message, string $deleted) {
+	$res = form_validation_probe('in_use:' . $page);
+
+	$deletes = array_values(array_filter($res['executes'], fn ($execute) => str_starts_with($execute[0], 'DELETE FROM')));
+
+	expect($res['messages'])->toBe([$message]);
+
+	if ($deleted == 'removed') {
+		expect($res['out']['removed'])->toBe(['2'])
+			->and($deletes)->toBe([]);
+	} else {
+		expect($deletes[0])->toBe([$deleted, ['2']]);
+	}
+})->with([
+	'gprint preset'       => ['gprint', 'gprint_in_use', 'DELETE FROM graph_templates_gprint WHERE id IN (?)'],
+	'data source profile' => ['profile', 'profile_in_use', 'DELETE FROM data_source_profiles WHERE id IN (?)'],
+	'vdef'                => ['vdef', 'vdef_in_use', 'DELETE FROM vdef WHERE id IN (?)'],
+	'data input method'   => ['input', 'data_input_in_use', 'removed'],
+	'data query'          => ['query', 'data_query_in_use', 'removed'],
+]);
+
+test('changing the sort type of a tree sorts the whole tree from its root level', function () {
+	$res = form_validation_probe('tree_save:sort');
+
+	expect($res['out']['sorted'])->toBe(array(array(0, 7)))
+		->and($res['headers'])->toBe(array('Location: tree.php?header=false&action=edit&id=7'));
+});
+
 test('a tree branch cannot be renamed to nothing or to a sibling name', function () {
 	$res = form_validation_probe('tree_rename');
 

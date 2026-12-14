@@ -801,10 +801,11 @@ function import_display_package_data($templates, $files, $package_name, $xmlfile
 	}
 
 	$(function() {
-		if ($('#package_import_save2_child').length) {
+		/* the templates table is the first or second box, depending on whether files are listed */
+		if ($('tr[id^="line_import_"]').length) {
 			applySelectorVisibilityAndActions();
 
-			$('#package_import_save2_child').find('tr[id^="line_import_new_"]').each(function(event) {
+			$('tr[id^="line_import_new_"]').each(function(event) {
 				selectUpdateRow(event, $(this));
 			});
 		}

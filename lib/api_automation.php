@@ -2751,8 +2751,10 @@ function automation_execute_device_create_tree($host_id) {
 	$sql = "SELECT atr.id, atr.name, atr.tree_id, atr.tree_item_id,
 		atr.leaf_type, atr.host_grouping_type
 		FROM automation_tree_rules AS atr
-		WHERE enabled='on'
-		AND leaf_type=" . TREE_ITEM_TYPE_HOST;
+		INNER JOIN graph_tree AS gt
+		ON gt.id = atr.tree_id
+		WHERE atr.enabled='on'
+		AND atr.leaf_type=" . TREE_ITEM_TYPE_HOST;
 
 	$rules = db_fetch_assoc($sql);
 
@@ -2811,8 +2813,10 @@ function automation_execute_graph_create_tree($graph_id) {
 	$sql = "SELECT atr.id, atr.name, atr.tree_id, atr.tree_item_id,
 		atr.leaf_type, atr.host_grouping_type
 		FROM automation_tree_rules AS atr
-		WHERE enabled='on'
-		AND leaf_type=" . TREE_ITEM_TYPE_GRAPH;
+		INNER JOIN graph_tree AS gt
+		ON gt.id = atr.tree_id
+		WHERE atr.enabled='on'
+		AND atr.leaf_type=" . TREE_ITEM_TYPE_GRAPH;
 
 	$rules = db_fetch_assoc($sql);
 

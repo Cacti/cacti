@@ -13,8 +13,9 @@
 */
 
 /*
- * Runs the unchanged api_auth_logout_everywhere() from auth_profile.php in
- * its own process and prints the statements it sends to the database.
+ * Runs the unchanged api_auth_logout_everywhere() from auth_profile.php, with
+ * auth_revoke_user_sessions() from lib/auth.php, in its own process and
+ * prints the statements it sends to the database.
  */
 
 namespace CactiLogoutEverywhereFixture;
@@ -56,6 +57,7 @@ function get_guest_account() {
 
 \cacti_fixture_source_function($root . '/lib/user_setting_validation.php', 'cacti_user_is_guest_account', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/auth_profile.php', 'api_auth_logout_everywhere', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/auth.php', 'auth_revoke_user_sessions', __NAMESPACE__);
 
 function logout_everywhere($user_id, $guest_account = 0) {
 	$GLOBALS['guest_account'] = $guest_account;

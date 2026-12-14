@@ -442,7 +442,7 @@ function reports_form_save() {
 			$save['sequence'] = form_input_validate(get_nfilter_request_var('sequence'), 'sequence', '^[0-9]+$', false, 3);
 		}
 
-		$save['item_type']         = form_input_validate(get_nfilter_request_var('item_type'), 'item_type', '^[-0-9]+$', false, 3);
+		$save['item_type']         = (int) form_input_validate(get_nfilter_request_var('item_type'), 'item_type', '^[-0-9]+$', false, 3);
 		$save['tree_id']           = (isset_request_var('tree_id') ? form_input_validate(get_nfilter_request_var('tree_id'), 'tree_id', '^[-0-9]+$', true, 3) : 0);
 		$save['branch_id']         = (isset_request_var('branch_id') ? form_input_validate(get_nfilter_request_var('branch_id'), 'branch_id', '^[-0-9]+$', true, 3) : 0);
 		$save['tree_cascade']      = (isset_request_var('tree_cascade') ? 'on':'');
@@ -465,6 +465,26 @@ function reports_form_save() {
 		} elseif ($save['item_type'] == REPORTS_ITEM_TEXT && trim($save['item_text']) == '') {
 			raise_message(3);
 			$_SESSION['sess_error_fields']['item_text'] = 'item_text';
+		}
+
+		/* an item may only show what the user may view; its other fields only filter what it shows */
+		$shown = array(
+			REPORTS_ITEM_GRAPH => array('local_graph_id' => 'graph'),
+			REPORTS_ITEM_HOST  => array('host_id' => 'device'),
+			REPORTS_ITEM_TREE  => array('tree_id' => 'tree'),
+		);
+
+		foreach ($shown[$save['item_type']] ?? array() as $field => $type) {
+			if ($save[$field] > 0 && !reports_item_object_allowed($type, $save[$field])) {
+				raise_message(3);
+				$_SESSION['sess_error_fields'][$field] = $field;
+			}
+		}
+
+		/* a branch must belong to the selected tree and be one the user may see */
+		if ($save['item_type'] == REPORTS_ITEM_TREE && $save['branch_id'] > 0 && !reports_item_branch_allowed($save['tree_id'], $save['branch_id'])) {
+			raise_message(3);
+			$_SESSION['sess_error_fields']['branch_id'] = 'branch_id';
 		}
 
 		if (!is_error_message()) {
@@ -1030,6 +1050,66 @@ function reports_item_validate() {
 }
 
 /**
+ * Checks whether the current user may view the graph, device, graph template or tree a report
+ * item uses. Used as part of Cacti's lib functionality.
+ *
+ * @param string $type The object type: graph, device, graph_template or tree.
+ * @param int    $id   The id of the object.
+ *
+ * @return bool True when the user may view the object.
+ */
+function reports_item_object_allowed($type, $id) {
+	switch ($type) {
+		case 'graph':
+			return is_graph_allowed($id);
+		case 'device':
+			return is_device_allowed($id);
+		case 'graph_template':
+			return is_graph_template_allowed($id);
+		default:
+			return is_tree_allowed($id);
+	}
+}
+
+/**
+ * Checks whether a report item's branch belongs to the item's tree and is one the current user
+ * may see in that tree. Used as part of Cacti's lib functionality.
+ *
+ * @param int $tree_id   The id of the item's tree.
+ * @param int $branch_id The id of the item's branch.
+ *
+ * @return bool True when the branch may be used and named.
+ */
+function reports_item_branch_allowed($tree_id, $branch_id) {
+	$branch_tree = db_fetch_cell_prepared('SELECT graph_tree_id
+		FROM graph_tree_items
+		WHERE id = ?',
+		array($branch_id));
+
+	return $branch_tree !== false && (int) $branch_tree === (int) $tree_id && is_tree_item_allowed($branch_id);
+}
+
+/**
+ * Names the graph, device, graph template or tree a report item uses, or Restricted when the
+ * current user may not view it. Used as part of Cacti's lib functionality.
+ *
+ * @param string $type The object type: graph, device, graph_template or tree.
+ * @param int    $id   The id of the object.
+ *
+ * @return string The name to show.
+ */
+function reports_item_object_name($type, $id) {
+	$sql = array(
+		'graph'          => 'SELECT title_cache FROM graph_templates_graph WHERE local_graph_id = ?',
+		'device'         => 'SELECT description FROM host WHERE id = ?',
+		'graph_template' => 'SELECT name FROM graph_templates WHERE id = ?',
+		'tree'           => 'SELECT name FROM graph_tree WHERE id = ?',
+	);
+
+	return reports_item_object_allowed($type, $id) ? db_fetch_cell_prepared($sql[$type], array($id)) : __('Restricted');
+}
+
+/**
  * Edit a report item. This function handles the editing of a report item, including fetching
  * existing data, initializing form fields, and rendering the form for editing. Used as part of
  * Cacti's lib functionality.
@@ -1108,17 +1188,11 @@ function reports_item_edit() {
 		} else {
 			switch($check) {
 				case 'graph_template_id':
-					$graph_template_description = db_fetch_cell_prepared('SELECT name
-						FROM graph_templates
-						WHERE id = ?',
-						array($report_item[$check]));
+					$graph_template_description = reports_item_object_name('graph_template', $report_item[$check]);
 
 					break;
 				case 'host_id':
-					$host_description = db_fetch_cell_prepared('SELECT description
-						FROM host
-						WHERE id = ?',
-						array($report_item[$check]));
+					$host_description = reports_item_object_name('device', $report_item[$check]);
 
 					break;
 			}
@@ -1126,10 +1200,7 @@ function reports_item_edit() {
 	}
 
 	if ($report_item['local_graph_id'] > 0) {
-		$title_cache = db_fetch_cell_prepared('SELECT title_cache
-			FROM graph_templates_graph
-			WHERE local_graph_id = ?',
-			array($report_item['local_graph_id']));
+		$title_cache = reports_item_object_name('graph', $report_item['local_graph_id']);
 	} else {
 		$title_cache = __('None');
 	}
@@ -1160,6 +1231,19 @@ function reports_item_edit() {
 		);
 	} else {
 		$branches = array();
+	}
+
+	/* the classic theme lists every choice of a callback field, so list only those the user may view */
+	$choices = array('host' => array(-1), 'graph_template' => array(-1), 'graph' => array(-1));
+
+	if (get_selected_theme() == 'classic' || read_config_option('autocomplete') > 0) {
+		$choices['host']           = array_merge($choices['host'], array_column(get_allowed_devices(), 'id'));
+		$choices['graph_template'] = array_merge($choices['graph_template'], array_column(get_allowed_graph_templates(), 'id'));
+		$choices['graph']          = array_merge($choices['graph'], array_column(get_allowed_graphs(), 'local_graph_id'));
+	}
+
+	foreach ($choices as $choice => $ids) {
+		$choices[$choice] = implode(',', array_map('intval', $ids));
 	}
 
 	// Prepare the form with all data
@@ -1220,7 +1304,7 @@ function reports_item_edit() {
 			'friendly_name' => __('Device'),
 			'method' => 'drop_callback',
 			'description' => __('Select a Device to be used to filter for of select for Graphs in the case of a Device Type.'),
-			'sql' => 'SELECT id, description as name FROM host ORDER BY name',
+			'sql' => 'SELECT id, description as name FROM host WHERE id IN (' . $choices['host'] . ') ORDER BY name',
 			'action' => 'ajax_hosts',
 			'none_value' => __('None'),
 			'on_change' => 'changeDevice()',
@@ -1231,7 +1315,7 @@ function reports_item_edit() {
 			'friendly_name' => __('Graph Template'),
 			'method' => 'drop_callback',
 			'description' => __('Select a Graph Template for the Device to be used to filter for or select Graphs in the case of a Device Type.'),
-			'sql' => 'SELECT id, name FROM graph_templates ORDER BY name',
+			'sql' => 'SELECT id, name FROM graph_templates WHERE id IN (' . $choices['graph_template'] . ') ORDER BY name',
 			'action' => 'ajax_graph_template',
 			'none_value' => __('None'),
 			'on_change' => 'changeGraphTemplate()',
@@ -1251,7 +1335,7 @@ function reports_item_edit() {
 			'friendly_name' => __('Graph Name'),
 			'method' => 'drop_callback',
 			'description' => __('The Graph to use for this report item.'),
-			'sql' => 'SELECT local_graph_id AS id, title_cache AS name FROM graph_templates_graph WHERE local_graph_id > 0 ORDER BY title_cache',
+			'sql' => 'SELECT local_graph_id AS id, title_cache AS name FROM graph_templates_graph WHERE local_graph_id IN (' . $choices['graph'] . ') ORDER BY title_cache',
 			'action' => 'ajax_graphs',
 			'none_value' => __('None'),
 			'on_change' => 'changeGraph()',
@@ -1901,7 +1985,7 @@ function display_reports_items($report_id) {
 		foreach ($items as $item) {
 			switch ($item['item_type']) {
 			case REPORTS_ITEM_GRAPH:
-				$item_details = __('Graph: %s', get_graph_title($item['local_graph_id']));
+				$item_details = __('Graph: %s', is_graph_allowed($item['local_graph_id']) ? get_graph_title($item['local_graph_id']) : __('Restricted'));
 
 				if ($css == 'on') {
 					$align = __('Using CSS');
@@ -1914,15 +1998,12 @@ function display_reports_items($report_id) {
 
 				break;
 			case REPORTS_ITEM_HOST:
-				$item_details = __('Device: %s', db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array($item['host_id'])));
+				$item_details = __('Device: %s', reports_item_object_name('device', $item['host_id']));
 
 				if ($item['graph_template_id'] == -1) {
 					$item_details .= __(', Graph Template: All Templates');
 				} else {
-					$item_details .= __(', Graph Template: %s', db_fetch_cell_prepared('SELECT name
-						FROM graph_templates
-						WHERE id = ?',
-						array($item['graph_template_id'])));
+					$item_details .= __(', Graph Template: %s', reports_item_object_name('graph_template', $item['graph_template_id']));
 				}
 
 				if ($item['graph_name_regexp'] != '') {
@@ -1963,18 +2044,12 @@ function display_reports_items($report_id) {
 					$branch_details = array();
 				}
 
-				$tree_name = db_fetch_cell_prepared('SELECT name
-					FROM graph_tree
-					WHERE id = ?',
-					array($item['tree_id']));
+				$tree_name = reports_item_object_name('tree', $item['tree_id']);
 
 				$item_details = __('Tree: %s', $tree_name);
-				if ($item['branch_id'] > 0) {
+				if ($item['branch_id'] > 0 && reports_item_branch_allowed($item['tree_id'], $item['branch_id'])) {
 					if ($branch_details['host_id'] > 0) {
-						$description = db_fetch_cell_prepared('SELECT description
-							FROM host
-							WHERE id = ?',
-							array($branch_details['host_id']));
+						$description = reports_item_object_name('device', $branch_details['host_id']);
 
 						$item_details .= __(', Device: %s', $description);
 					} else {
@@ -1986,6 +2061,8 @@ function display_reports_items($report_id) {
 							$item_details .= ' ' . __('(Current Branch)');
 						}
 					}
+				} elseif ($item['branch_id'] > 0) {
+					$item_details .= __(', Branch: %s', __('Restricted'));
 				}
 
 				if ($item['graph_name_regexp'] != '') {

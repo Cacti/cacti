@@ -109,6 +109,9 @@ function sql_save($save, $table) {
 function log_user_action($username, $action) {
 }
 
+function reset_user_perms($user_id) {
+}
+
 function header($header) {
 }
 
@@ -118,6 +121,7 @@ function session_id() {
 
 if (!function_exists(__NAMESPACE__ . '\\form_save')) {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/user_admin.php', 'form_save', __NAMESPACE__);
+	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', 'auth_revoke_user_sessions', __NAMESPACE__);
 }
 
 /** Statements that remove sessions, as array(sql, params) pairs. */
@@ -146,7 +150,7 @@ beforeEach(function () {
 });
 
 afterEach(function () {
-	unset($_SESSION['sess_user_id'], $_SESSION['sess_error_fields']);
+	unset($_SESSION['sess_user_id'], $_SESSION['sess_error_fields'], $_SESSION['sess_auth_time'], $_SESSION['sess_user_perms_key']);
 });
 
 test('a stored password change removes the account\'s sessions and tokens', function () {
@@ -154,7 +158,8 @@ test('a stored password change removes the account\'s sessions and tokens', func
 
 	$statements = array_column($GLOBALS['revocation']['sql'], 1, 0);
 
-	expect(session_deletes())->toBe(array(array('DELETE FROM sessions WHERE user_id = ?', array(4))))
+	expect(session_deletes())->toBe(array(array('DELETE FROM sessions WHERE user_id = ? AND id != ?', array(4, ''))))
+		->and($statements)->toHaveKey('REPLACE INTO settings_user (user_id, name, value) VALUES (?, ?, ?)')
 		->and($statements)->toHaveKey('DELETE FROM user_auth_cache WHERE user_id = ?');
 });
 

@@ -66,7 +66,7 @@ function clihard_pdo(): ?PDO {
 	return $pdo;
 }
 
-function clihard_run(string $script, array $args = array()): array {
+function clihard_run(string $script, array $args = array(), string $stdin = ''): array {
 	$root    = clihard_root();
 	$command = array(PHP_BINARY);
 	$raw     = getenv('CACTI_PR_RAW_COVERAGE');
@@ -83,6 +83,7 @@ function clihard_run(string $script, array $args = array()): array {
 	}
 
 	$process = proc_open($command, array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => array('redirect', 1)), $pipes, $root);
+	fwrite($pipes[0], $stdin);
 	fclose($pipes[0]);
 	$output = stream_get_contents($pipes[1]);
 	fclose($pipes[1]);
@@ -355,6 +356,61 @@ test('add_device compares a new address with every device using it and checks th
 	expect($output)->toContain('[--template=[ID]] [--location=[S]]');
 });
 
+test('add_device validates threads, ping port and max oids and names the fields the save rejected', function () {
+	clihard_fixture();
+
+	$base  = array('--description=' . CLIHARD_PREFIX . 'range', '--ip=192.0.2.60', '--template=0', '--version=2', '--community=public');
+	$cases = array(
+		array('--threads=0', 'Invalid Device Threads: (0)'),
+		array('--threads=11', 'Invalid Device Threads: (11)'),
+		array('--ping_port=99999', 'Invalid Ping Port: (99999)'),
+		array('--max_oids=100', 'Invalid Max OIDS: (100)'),
+	);
+
+	foreach ($cases as [$arg, $message]) {
+		[$status, $output] = clihard_add_device(array_merge($base, array($arg)));
+		expect($status)->toBe(1, $arg . "\n" . $output)
+			->and($output)->toContain($message);
+	}
+
+	expect((int) clihard_cell('SELECT COUNT(*) FROM host WHERE description = ?', array(CLIHARD_PREFIX . 'range')))->toBe(0);
+
+	[$status, $output] = clihard_add_device(array('--description=' . CLIHARD_PREFIX . 'v3', '--ip=192.0.2.61', '--template=0', '--version=3', '--username=clihard', '--password=short', '--authproto=SHA', '--privproto=AES', '--privpass=clihardpriv'));
+	expect($status)->toBe(1, $output)
+		->and($output)->toContain('Invalid field(s): snmp_password');
+});
+
+test('add_graph_template and apply_automation_rules test SNMP data sources without a fatal error', function () {
+	clihard_fixture();
+
+	$hash = static fn (): string => bin2hex(random_bytes(16));
+	$dt   = clihard_insert('data_template', array('hash' => $hash(), 'name' => CLIHARD_PREFIX . 'dt_snmp'));
+	$dtd  = clihard_insert('data_template_data', array('local_data_id' => 0, 'data_template_id' => $dt, 'data_input_id' => 1, 'name' => CLIHARD_PREFIX . 'dt_snmp', 'active' => 'on'));
+	clihard_insert('data_input_data', array('data_input_field_id' => 6, 'data_template_data_id' => $dtd, 't_value' => '', 'value' => '.1.3.6.1.2.1.1.3.0'));
+	$dtr  = clihard_insert('data_template_rrd', array('hash' => $hash(), 'local_data_id' => 0, 'data_template_id' => $dt, 'data_source_name' => 'clihard_snmp'));
+	$gt   = clihard_insert('graph_templates', array('hash' => $hash(), 'name' => CLIHARD_PREFIX . 'gt_snmp', 'test_source' => 'on'));
+	clihard_insert('graph_templates_graph', array('local_graph_id' => 0, 'graph_template_id' => $gt, 'title' => '|host_description| - clihard snmp'));
+	clihard_insert('graph_templates_item', array('hash' => $hash(), 'local_graph_id' => 0, 'graph_template_id' => $gt, 'task_item_id' => $dtr, 'graph_type_id' => 4));
+
+	$host    = clihard_new_device('snmpt', '192.0.2.70', array('--timeout=100'));
+	$enabled = clihard_cell("SELECT value FROM settings WHERE name = 'automation_graphs_enabled'");
+
+	try {
+		clihard_setting('automation_graphs_enabled', 'on');
+
+		[$status, $output] = clihard_run('cli/add_graph_template.php', array('--host-id=' . $host, '--graph-template-id=' . $gt));
+		expect($output)->not->toContain('cacti_snmp_session')
+			->and($status)->toBe(0, $output)
+			->and($output)->toContain('Success: Graph Template associated');
+
+		[$status, $output] = clihard_run('cli/apply_automation_rules.php', array('--ids=' . $host));
+		expect($output)->not->toContain('cacti_snmp_session')
+			->and($status)->toBe(0, $output);
+	} finally {
+		clihard_setting('automation_graphs_enabled', $enabled === false ? null : $enabled);
+	}
+});
+
 test('install_cacti keeps the installer state when nothing is installed', function () {
 	$saved   = clihard_pdo()->query('SELECT name, value FROM settings')->fetchAll();
 	$version = trim(file_get_contents(clihard_root() . '/include/cacti_version'));
@@ -490,6 +546,17 @@ test('add_graphs ds mode only uses the graph template of the data query graph ty
 	expect((int) clihard_cell('SELECT COUNT(*) FROM graph_local WHERE host_id = ?', array($fixture['host'])))->toBe(2);
 });
 
+test('add_graphs cg mode rejects a graph template that belongs to a data query', function () {
+	$fixture = clihard_fixture();
+	$count   = static fn (): int => (int) clihard_cell('SELECT COUNT(*) FROM graph_local WHERE host_id = ?', array($fixture['host']));
+	$before  = $count();
+
+	[$status, $output] = clihard_run('cli/add_graphs.php', array('--graph-type=cg', '--graph-template-id=' . $fixture['gt_dq'], '--host-id=' . $fixture['host']));
+	expect($status)->toBe(1, $output)
+		->and($output)->toContain('belongs to a Data Query, use --graph-type=ds');
+	expect($count())->toBe($before);
+});
+
 test('copy_user requires a new user name and exits non-zero when it copies nothing', function () {
 	clihard_fixture();
 
@@ -543,6 +610,41 @@ test('add_tree validates the tree and parent node and reports nodes it did not a
 		->and($output)->toContain('You must supply a tree_id');
 
 	expect((int) clihard_cell('SELECT COUNT(*) FROM graph_tree_items WHERE graph_tree_id = ?', array($tree)))->toBe(1);
+});
+
+test('add_tree refuses children under device nodes and lists site nodes', function () {
+	$fixture = clihard_fixture();
+
+	[$status, $output] = clihard_run('cli/add_tree.php', array('--type=tree', '--name=' . CLIHARD_PREFIX . 'leaftree', '--sort-method=manual'));
+	expect(preg_match('/tree-id: \((\d+)\)/', $output, $matches))->toBe(1, $output);
+	$tree = $matches[1];
+
+	[$status, $output] = clihard_run('cli/add_tree.php', array('--type=node', '--node-type=host', '--tree-id=' . $tree, '--host-id=' . $fixture['host']));
+	expect(preg_match('/node-id: \((\d+)\)/', $output, $matches))->toBe(1, $output);
+	$leaf = $matches[1];
+
+	[$status, $output] = clihard_run('cli/add_tree.php', array('--type=node', '--node-type=header', '--tree-id=' . $tree, '--parent-node=' . $leaf, '--name=' . CLIHARD_PREFIX . 'child'));
+	expect($status)->toBe(1, $output)
+		->and($output)->toContain("parent-node $leaf is a Graph or Device node");
+
+	$site = clihard_insert('sites', array('name' => CLIHARD_PREFIX . 'site'));
+
+	try {
+		[$status, $output] = clihard_run('cli/add_tree.php', array('--type=node', '--node-type=site', '--tree-id=' . $tree, '--site-id=' . $site));
+		expect(preg_match('/node-id: \((\d+)\)/', $output, $matches))->toBe(1, $output);
+		$node = $matches[1];
+
+		[$status, $output] = clihard_run('cli/add_tree.php', array('--list-nodes', '--tree-id=' . $tree));
+		expect($status)->toBe(0, $output)
+			->and($output)->toContain("Site\t$node\tN/A\t" . CLIHARD_PREFIX . 'site');
+	} finally {
+		clihard_exec('DELETE FROM graph_tree_items WHERE site_id = ?', array($site));
+		clihard_exec('DELETE FROM sites WHERE id = ?', array($site));
+	}
+
+	[$status, $output] = clihard_run('cli/add_tree.php', array('--list-nodes', '--tree-id=999999'));
+	expect($status)->toBe(1, $output)
+		->and($output)->toContain('No such tree-id (999999)');
 });
 
 test('add_perms reports the right ids, requires a user and lists with exit status 0', function () {
@@ -629,6 +731,20 @@ test('repair_database converts row formats with --dynamic without a fatal error'
 
 	[, $output] = clihard_run('cli/repair_database.php', array('--help'));
 	expect($output)->toContain('Even without --force');
+});
+
+test('repair_database skips data sources whose device no longer exists', function () {
+	$fixture = clihard_fixture();
+
+	$local = clihard_insert('data_local', array('data_template_id' => $fixture['dt_plain'], 'host_id' => 999999, 'snmp_query_id' => 0, 'snmp_index' => ''));
+	$dtd   = clihard_insert('data_template_data', array('local_data_template_data_id' => 0, 'local_data_id' => $local, 'data_template_id' => $fixture['dt_plain'], 'data_input_id' => 1, 'name' => CLIHARD_PREFIX . 'orphan'));
+	clihard_insert('data_input_data', array('data_input_field_id' => 1, 'data_template_data_id' => $dtd, 't_value' => '', 'value' => ''));
+
+	[$status, $output] = clihard_run('cli/repair_database.php');
+	expect($status)->toBe(0, $output)
+		->and($output)->toContain('Skipped 1 Data Sources entries whose Device no longer exists')
+		->and($output)->not->toContain('Warning')
+		->and($output)->not->toContain('Pushing out Device  ()');
 });
 
 test('poller_reindex_hosts releases only its own registration and fails on bad input', function () {
@@ -776,4 +892,97 @@ test('cli tools print the right banners and exit non-zero on errors', function (
 	} finally {
 		clihard_setting('boost_rrd_update_enable', $boost === false ? null : $boost);
 	}
+});
+
+test('script_server reads the environment from --environ', function () {
+	clihard_fixture();
+
+	[, $output] = clihard_run('script_server.php', array('--environ=realtime', '--poller=1'), "quit\n");
+	expect($output)->toContain('Parent is realtime');
+});
+
+test('batchgapfix and poller_recovery exit non-zero on invalid parameters', function () {
+	clihard_fixture();
+
+	foreach (array('cli/batchgapfix.php', 'poller_recovery.php') as $script) {
+		[$status, $output] = clihard_run($script, array('--bogus'));
+		expect($status)->toBe(1, $script . "\n" . $output)
+			->and($output)->toContain('Invalid Parameter');
+	}
+
+	[, $output] = clihard_run('poller_recovery.php', array('--version'));
+	expect($output)->toContain('Cacti Poller Recovery Utility')
+		->and($output)->not->toContain('Boost');
+});
+
+test('removespikes prints plain text errors and accepts a path relative to the current directory', function () {
+	clihard_fixture();
+
+	$dir = clihard_tmpdir();
+
+	[$status, $output] = clihard_run('cli/removespikes.php', array("--rrdfile=$dir/missing.rrd", '--dryrun'));
+	expect($status)->toBe(1, $output)
+		->and($output)->toContain("FATAL: File '$dir/missing.rrd' does not exist.\n")
+		->and($output)->not->toContain('&#039;');
+
+	$name = CLIHARD_PREFIX . getmypid() . '.rrd';
+	touch(clihard_root() . '/rra/' . $name);
+
+	try {
+		[, $output] = clihard_run('cli/removespikes.php', array('--rrdfile=rra/' . $name, '--dryrun'));
+		expect($output)->not->toContain('outside the RRA directory');
+	} finally {
+		unlink(clihard_root() . '/rra/' . $name);
+	}
+});
+
+test('poller_spikekill only checks the graph templates when a run is due', function () {
+	clihard_fixture();
+
+	$saved = array();
+
+	foreach (array('spikekill_batch', 'spikekill_templates', 'spikekill_lastrun', 'spikekill_basetime') as $name) {
+		$saved[$name] = clihard_cell('SELECT value FROM settings WHERE name = ?', array($name));
+		clihard_setting($name, null);
+	}
+
+	try {
+		[$status, $output] = clihard_run('poller_spikekill.php');
+		expect($status)->toBe(0, $output)
+			->and($output)->not->toContain('ERROR');
+
+		[$status, $output] = clihard_run('poller_spikekill.php', array('--force'));
+		expect($status)->toBe(1, $output)
+			->and($output)->toContain('No valid Graph Templates selected');
+
+		/* a scheduled run that fails validation must not use up the interval */
+		clihard_setting('spikekill_batch', '1');
+		clihard_setting('spikekill_basetime', date('H:i'));
+
+		[$status, $output] = clihard_run('poller_spikekill.php');
+		expect($status)->toBe(1, $output)
+			->and($output)->toContain('No valid Graph Templates selected');
+		expect(clihard_cell("SELECT value FROM settings WHERE name = 'spikekill_lastrun'"))->toBeFalse();
+
+		clihard_setting('spikekill_templates', '999999');
+
+		[$status, $output] = clihard_run('poller_spikekill.php');
+		expect($status)->toBe(0, $output);
+		expect((int) clihard_cell("SELECT value FROM settings WHERE name = 'spikekill_lastrun'"))->toBeGreaterThan(0);
+	} finally {
+		foreach ($saved as $name => $value) {
+			clihard_setting($name, $value === false ? null : $value);
+		}
+
+		clihard_exec("DELETE FROM processes WHERE tasktype = 'spikekill'");
+	}
+});
+
+test('poller_automation reports a network that does not exist', function () {
+	clihard_fixture();
+
+	[$status, $output] = clihard_run('poller_automation.php', array('--network=999999'));
+	expect($status)->toBe(1, $output)
+		->and($output)->toContain('The Network ID: 999999 does not exist')
+		->and($output)->not->toContain('is disabled');
 });
