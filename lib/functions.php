@@ -4195,6 +4195,47 @@ function data_source_path_in_additional_folder(string $path) : bool {
 }
 
 /**
+ * List the names a path has when the links in it are followed one at a time, the path itself first.
+ * Unlike realpath() this works when the target is missing.
+ *
+ * @param string $path An absolute path
+ *
+ * @return list<string> The names
+ */
+function data_source_path_link_names(string $path) : array {
+	$names = [];
+
+	// a path goes through one or two links in practice; the limit ends a link that points into itself
+	while (data_source_path_is_plain($path) && !in_array($path, $names, true) && cacti_sizeof($names) < 10) {
+		$names[] = $path;
+		$link    = $path;
+
+		while (!is_link($link)) {
+			if (dirname($link) === $link) {
+				return $names;
+			}
+
+			$link = dirname($link);
+		}
+
+		$target = (string) readlink($link);
+
+		if (preg_match('#^([A-Za-z]:[\\\\/]|/)#', $target) !== 1) {
+			$target = realpath(dirname($link)) . '/' . $target;
+		}
+
+		// take out each "name/.." pair, because the folders may be missing
+		do {
+			$target = (string) preg_replace('#/(?!\.\./)[^/]+/\.\.(?=/|$)#', '', $target, 1, $pairs);
+		} while ($pairs > 0);
+
+		$path   = rtrim($target, '/') . substr($path, strlen($link));
+	}
+
+	return $names;
+}
+
+/**
  * Tell whether a file belongs to a listed folder that cannot be reached now, such as a disk that is
  * not mounted or a folder this user may not enter.  The file may not be written, but its path and
  * its samples must be kept.
@@ -4204,36 +4245,21 @@ function data_source_path_in_additional_folder(string $path) : bool {
  * @return bool True when the path, or a link it goes through, leads into such a folder
  */
 function data_source_path_in_unavailable_folder(string $path) : bool {
-	if (!data_source_path_is_plain($path) || read_config_option('storage_location') > 0) {
+	if (read_config_option('storage_location') > 0) {
 		return false;
 	}
 
-	$missing = array_filter(rrd_listed_folders(), static fn (string $folder) : bool => realpath($folder) === false);
-
-	// a path goes through one or two links in practice; the limit ends a loop of links
-	for ($links = 0; $missing !== [] && $links < 10; $links++) {
-		foreach ($missing as $folder) {
-			if (str_starts_with($path, $folder . '/')) {
-				return true;
-			}
+	foreach (rrd_listed_folders() as $listed) {
+		if (realpath($listed) !== false) {
+			continue;
 		}
 
-		$link = $path;
-
-		while (!is_link($link)) {
-			if (dirname($link) === $link) {
-				return false;
+		foreach (data_source_path_link_names($listed) as $folder) {
+			foreach (data_source_path_link_names($path) as $name) {
+				if (str_starts_with($name, $folder . '/')) {
+					return true;
+				}
 			}
-
-			$link = dirname($link);
-		}
-
-		$target = (string) readlink($link);
-		$target = str_starts_with($target, '/') ? $target : dirname($link) . '/' . $target;
-		$path   = rtrim($target, '/') . substr($path, strlen($link));
-
-		if (!data_source_path_is_plain($path)) {
-			return false;
 		}
 	}
 

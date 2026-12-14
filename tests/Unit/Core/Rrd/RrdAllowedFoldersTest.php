@@ -250,3 +250,39 @@ test('with an RRDtool proxy the listed folders are compared by name', function (
 		->and(data_source_path_is_allowed('/only/on/proxy/../1.rrd'))->toBeFalse()
 		->and(data_source_path_in_unavailable_folder('/only/on/proxy/1.rrd'))->toBeFalse();
 });
+
+test('a listed link to a folder that cannot be reached covers both of its names', function (): void {
+	$options = &rrd_folder_test_options();
+	$alias   = $this->root . '/cache/link.rrd';
+
+	symlink($this->root . '/unmounted', $alias);
+
+	foreach ([$alias, $alias . '/rra'] as $listed) {
+		$options['rrd_additional_paths'] = $listed;
+		$target                          = str_replace($alias, $this->root . '/unmounted', $listed);
+
+		expect(data_source_path_in_unavailable_folder($listed . '/1.rrd'))->toBeTrue()
+			->and(data_source_path_in_unavailable_folder($target . '/1.rrd'))->toBeTrue()
+			->and(data_source_path_in_unavailable_folder($target . '2/1.rrd'))->toBeFalse()
+			->and(data_source_path_in_unavailable_folder($this->root . '/disk2/1.rrd'))->toBeFalse();
+	}
+});
+
+test('following links ends when they form a loop', function (): void {
+	$loop = $this->root . '/cache/link.rrd';
+
+	symlink($loop, $loop);
+
+	expect(data_source_path_link_names($loop . '/1.rrd'))->toBe([$loop . '/1.rrd']);
+});
+
+test('a relative link is followed from the folder that holds it', function (): void {
+	$options                         = &rrd_folder_test_options();
+	$options['rrd_additional_paths'] = $this->root . '/unmounted';
+	$link                            = $this->root . '/cache/link.rrd';
+
+	symlink('../disk22/../unmounted', $link);
+
+	expect(data_source_path_in_unavailable_folder($link . '/1.rrd'))->toBeTrue()
+		->and(data_source_path_in_unavailable_folder($this->root . '/cache/1.rrd'))->toBeFalse();
+});
