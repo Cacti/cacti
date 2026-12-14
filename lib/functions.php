@@ -234,7 +234,7 @@ function cacti_http_bracket_ipv6(string $host) : string {
  *                the original string
  */
 function title_trim(string $text, int $max_length) : string {
-	if (strlen($text) > $max_length) {
+	if (mb_strlen($text) > $max_length) {
 		return mb_substr($text, 0, $max_length) . '...';
 	} else {
 		return $text;
@@ -5037,7 +5037,7 @@ function get_sequence(mixed $id, string $field, string $table_name, string|array
 			WHERE id = ?",
 			[$id]);
 
-		return is_array($data) ? $data[$field] : 0;
+		return is_array($data) ? ($data[$field] ?? 0) : 0;
 	}
 }
 
@@ -5517,7 +5517,7 @@ function get_associated_rras(int $local_graph_id, string $sql_where = '') : mixe
 function get_nearest_timespan(int $timespan) : int {
 	global $timespans;
 
-	$last = end($timespans);
+	$last = array_key_first($timespans);
 
 	foreach ($timespans as $index => $name) {
 		if ($timespan > $index) {
@@ -7863,6 +7863,10 @@ function calculate_percentiles(array $data, mixed $percentile = 95, bool $whiske
 	$results  = [];
 	$elements = cacti_sizeof($data);
 
+	if ($elements == 0) {
+		return false;
+	}
+
 	// sort the array to return
 	sort($data);
 
@@ -7986,14 +7990,8 @@ function get_daysfromtime(mixed $time, bool $secs = false, string $pad = '', int
 function padleft(string $pad = '', string $value = '', int $min = 2) : string {
 	$result = $value;
 
-	if (strlen($result) < $min && $pad !== '') {
-		$padded = $pad . $result;
-
-		while ($padded != $result && strlen($result) < $min) {
-			$padded = $pad . $result;
-		}
-
-		$result = $padded;
+	while ($pad !== '' && strlen($result) < $min) {
+		$result = $pad . $result;
 	}
 
 	return $result;
@@ -8969,23 +8967,16 @@ function get_last_line(string $file) : string {
 		return '';
 	}
 
-	fseek($f, $cursor, SEEK_END);
-
-	$char = fgetc($f);
-
-	// Trim trailing newline characters in the file
-	while ($char === '' || $char === "\r" || $char === "\n") {
-		fseek($f, $cursor--, SEEK_END);
-		$char = fgetc($f);
+	// Read backwards, skipping the newlines that end the file, up to the previous newline
+	while (fseek($f, $cursor--, SEEK_END) === 0 && ($char = fgetc($f)) !== false) {
+		if ($char !== "\r" && $char !== "\n") {
+			$line = $char . $line;
+		} elseif ($line !== '') {
+			break;
+		}
 	}
 
-	// Read until the next line of the file begins or the first newline char
-	while ($char !== false && $char !== '' && $char !== "\r" && $char !== "\n") {
-		// Prepend the new character
-		$line = $char . $line;
-		fseek($f, $cursor--, SEEK_END);
-		$char = fgetc($f);
-	}
+	fclose($f);
 
 	return $line;
 }
@@ -10072,7 +10063,7 @@ function cacti_pton(string $ipaddr) : mixed {
 			return false;
 		}
 
-		if ($subnet > $len) {
+		if ($subnet < 0 || $subnet > $len) {
 			return false;
 		}
 	}
@@ -10437,6 +10428,13 @@ function cacti_time_zone_set(mixed $gmt_offset = null) : void {
 			return;
 		}
 	}
+
+	// The cookie is set by the browser, so ignore anything that is not an offset in minutes
+	if (!is_numeric($gmt_offset) || abs((float) $gmt_offset) > 1440) {
+		return;
+	}
+
+	$gmt_offset = (int) $gmt_offset;
 
 	// Truncate toward zero so -210 splits into -3 hours and -30 minutes
 	$hours     = (int) ($gmt_offset / 60);
