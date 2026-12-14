@@ -935,3 +935,30 @@ test('removespikes prints plain text errors and accepts a path relative to the c
 		unlink(clihard_root() . '/rra/' . $name);
 	}
 });
+
+test('poller_spikekill only checks the graph templates when a run is due', function () {
+	clihard_fixture();
+
+	$saved = array();
+
+	foreach (array('spikekill_batch', 'spikekill_templates', 'spikekill_lastrun') as $name) {
+		$saved[$name] = clihard_cell('SELECT value FROM settings WHERE name = ?', array($name));
+		clihard_setting($name, null);
+	}
+
+	try {
+		[$status, $output] = clihard_run('poller_spikekill.php');
+		expect($status)->toBe(0, $output)
+			->and($output)->not->toContain('ERROR');
+
+		[$status, $output] = clihard_run('poller_spikekill.php', array('--force'));
+		expect($status)->toBe(1, $output)
+			->and($output)->toContain('No valid Graph Templates selected');
+	} finally {
+		foreach ($saved as $name => $value) {
+			clihard_setting($name, $value === false ? null : $value);
+		}
+
+		clihard_exec("DELETE FROM processes WHERE tasktype = 'spikekill'");
+	}
+});

@@ -93,11 +93,14 @@ if (!$templates) {
 	$templates = explode(',', $templates);
 }
 
-if (!cacti_sizeof($templates)) {
+/* templates only need to be valid when a run is due */
+$run = timeToRun();
+
+if ($run && !cacti_sizeof($templates)) {
 	print "ERROR: No valid Graph Templates selected\n\n";
 	unregister_process('spikekill', 'master', 0);
 	exit(1);
-} else {
+} elseif ($run) {
 	foreach($templates as $template) {
 		if (!is_numeric($template)) {
 			print "ERROR: Graph Template '" . $template . "' Invalid\n\n";
@@ -107,7 +110,7 @@ if (!cacti_sizeof($templates)) {
 	}
 }
 
-if (timeToRun()) {
+if ($run) {
 	debug('Starting Spikekill Process');
 
 	$start   = microtime(true);
