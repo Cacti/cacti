@@ -30,6 +30,16 @@ on:
         required: false
         type: number
         default: 100
+      dependency-mode:
+        description: Composer download cache namespace passed to setup-php-composer.
+        required: false
+        type: string
+        default: locked
+      timeout-minutes:
+        description: Job timeout in minutes.
+        required: false
+        type: number
+        default: 15
 
 permissions:
   contents: read
@@ -41,7 +51,7 @@ jobs:
   coverage:
     name: ${{ inputs.job-name }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: ${{ inputs.timeout-minutes }}
 
     steps:
       - name: Checkout
@@ -55,7 +65,7 @@ jobs:
           php-version: ${{ inputs.php-version }}
           coverage: xdebug
           extensions: ${{ inputs.extensions }}
-          dependency-mode: locked
+          dependency-mode: ${{ inputs.dependency-mode }}
           install-args: --prefer-dist --no-progress --no-interaction
 
       - name: Enforce line coverage

@@ -13436,12 +13436,7 @@ msgid "Add Missing Data Sources"
 msgstr ""
 
 #: include/global_settings.php
-msgid ""
-"When an RRDfile update fails because the RRDfile does not contain a Data "
-"Source that its Data Template defines, add the missing Data Source to the "
-"RRDfile with 'rrdtool tune' and retry the update.  Each Data Source added is "
-"logged as a WARNING.  When disabled, the update failure is logged and the "
-"RRDfile is left unchanged.  Requires RRDtool 1.5 or later."
+msgid "When an RRDfile update fails because the RRDfile does not contain a Data Source that its Data Template defines, add the missing Data Source to the RRDfile with 'rrdtool tune' and retry the update.  Each Data Source added is logged as a WARNING.  When disabled, the update failure is logged and the RRDfile is left unchanged.  Requires RRDtool 1.5 or later."
 msgstr ""
 
 #: include/global_settings.php
@@ -14561,6 +14556,16 @@ msgid "Added by Cacti Automation"
 msgstr ""
 
 #: lib/api_automation.php
+#, php-format
+msgid "ERROR: Network '%s' is Invalid.  Wildcards must be the trailing octets, such as 10.1.*.*."
+msgstr ""
+
+#: lib/api_automation.php
+#, php-format
+msgid "ERROR: Network '%s' is Invalid."
+msgstr ""
+
+#: lib/api_automation.php
 msgid "ERROR: IP ranges in the form of range1-range2 are no longer supported."
 msgstr ""
 
@@ -14742,16 +14747,6 @@ msgstr ""
 
 #: lib/api_automation.php
 msgid "Automation Device Rule Import data is either for another object type or not JSON formatted."
-msgstr ""
-
-#: lib/api_automation.php
-#, php-format
-msgid "ERROR: Network '%s' is Invalid.  Wildcards must be the trailing octets, such as 10.1.*.*."
-msgstr ""
-
-#: lib/api_automation.php
-#, php-format
-msgid "ERROR: Network '%s' is Invalid."
 msgstr ""
 
 #: lib/api_automation.php
@@ -19338,10 +19333,6 @@ msgid "default"
 msgstr ""
 
 #: lib/ping.php
-msgid "IPv6 support seems to be missing!"
-msgstr ""
-
-#: lib/ping.php
 #, php-format
 msgid "UDP ping error: %s"
 msgstr ""
@@ -19377,6 +19368,10 @@ msgstr ""
 
 #: lib/ping.php
 msgid "Ping not performed due to setting."
+msgstr ""
+
+#: lib/ping.php
+msgid "IPv6 support seems to be missing!"
 msgstr ""
 
 #: lib/plugins.php
@@ -23076,6 +23071,14 @@ msgid "You have already used this database hostname '%s'.  Please enter a non-du
 msgstr ""
 
 #: pollers.php
+msgid "The Data Collector id is not valid."
+msgstr ""
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
+#: pollers.php
 msgid "Data Collector Statistics cleared."
 msgstr ""
 
@@ -25050,6 +25053,10 @@ msgid "User Settings %s"
 msgstr ""
 
 #: user_admin.php user_group_admin.php
+msgid "Unavailable"
+msgstr ""
+
+#: user_admin.php user_group_admin.php
 msgid "Permissions"
 msgstr ""
 
@@ -25132,10 +25139,6 @@ msgstr ""
 
 #: user_admin.php user_group_admin.php
 msgid "Template Policy"
-msgstr ""
-
-#: user_admin.php user_group_admin.php
-msgid "Unavailable"
 msgstr ""
 
 #: user_admin.php
@@ -25329,6 +25332,10 @@ msgstr ""
 
 #: user_group_admin.php
 msgid "Disable User Groups"
+msgstr ""
+
+#: user_group_admin.php
+msgid "Group name already in use."
 msgstr ""
 
 #: user_group_admin.php

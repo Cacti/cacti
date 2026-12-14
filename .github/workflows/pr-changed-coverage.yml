@@ -90,7 +90,7 @@ jobs:
     services:
       mariadb:
         # The data query coverage needs a disposable database; copied by ci-images.yml.
-        image: ghcr.io/cacti/ci-images/mariadb:11.4@sha256:611a2fcc5fa7c6ceb8644c6f74b25ede004ff6c3a6b38c8f8c23d3bbf6c26430
+        image: ghcr.io/cacti/ci-images/mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
         credentials:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}

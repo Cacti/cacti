@@ -25,6 +25,8 @@
 
 error_reporting(0);
 
+include_once(__DIR__ . '/../lib/poller_script.php');
+
 if (!isset($called_by_script_server)) {
 	include_once(__DIR__ . '/../include/cli_check.php');
 
@@ -69,7 +71,7 @@ function ss_hstats(int $host_id = 0, string $stat = '') : string {
 			[$host_id]
 		);
 
-		return ($value == '' ? 'U' : $value);
+		return poller_script_numeric_value($value);
 	}
 
 	return 'U';
