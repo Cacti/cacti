@@ -24,7 +24,6 @@ function maint_debug($message) {}
 function cacti_log($string, $output = false, $environ = 'CMDPHP', $level = '') { $GLOBALS['maint_logs'][] = $string; }
 function cacti_log_safe_value($value) { return $value; }
 function cacti_sizeof($array) { return is_array($array) ? count($array) : 0; }
-function rrdclean_create_path($path) { return is_dir($path) || mkdir($path, 0777, true); }
 function set_config_option($name, $value) {}
 function db_fetch_cell($sql) { return count($GLOBALS['maint_queue']); }
 function db_fetch_assoc($sql) {
@@ -34,15 +33,22 @@ function db_fetch_assoc($sql) {
 
 	return array_values($GLOBALS['maint_queue']);
 }
-function db_fetch_assoc_prepared($sql, $params = array()) { return array(); }
+function db_fetch_assoc_prepared($sql, $params = array()) {
+	return strpos($sql, 'data_template_data') !== false ? array(array('path' => '')) : array();
+}
 function db_execute_prepared($sql, $params = array()) {
 	unset($GLOBALS['maint_queue'][$params[0]]);
 
 	return true;
 }
 
-foreach (array('rrdclean_path_within_rra', 'remove_files', 'rrdfile_purge') as $function) {
+foreach (array('remove_files', 'rrdfile_purge') as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/poller_maintenance.php', $function, __NAMESPACE__);
+}
+
+foreach (array('rrdclean_archive_path', 'rrdclean_path_within_rra', 'rrdclean_names_in_use', 'rrdclean_path_has_link', 'rrdclean_source_is_file',
+	'rrdclean_create_path', 'rrdclean_apply_local_action', 'rrdclean_archive_file', 'rrdclean_copy_file', 'rrdclean_remove_old_copies') as $function) {
+	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrdcleaner.php', $function, __NAMESPACE__);
 }
 
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', 'cacti_path_is_within', __NAMESPACE__);
