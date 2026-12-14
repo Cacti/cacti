@@ -89,7 +89,7 @@ it('remembers in the session that the Audit Log schema is ready', function () {
 	$saved = $_SESSION ?? [];
 
 	session_set_save_handler(new AuditTestMemorySession(), true);
-	session_start(['use_cookies' => 0, 'use_only_cookies' => 0, 'cache_limiter' => '']);
+	session_start(['use_cookies' => 0, 'cache_limiter' => '']);
 
 	try {
 		audit_test_mock_db('db_table_exists', 'audit_log', true);
