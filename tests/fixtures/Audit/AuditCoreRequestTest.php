@@ -253,3 +253,161 @@ test('authentication auditing reads user_log through the core Audit indexes', fu
 		->and(audit_user_log_indexes_available(1))->toBeFalse()
 		->and(implode(',', audit_core_test_called('db_index_exists')))->not->toContain('plugin_audit');
 });
+
+/**
+ * Sets up a signed-in web request to a Cacti page, with the Audit Log on.
+ *
+ * @param string $page    The page, as a file name.
+ * @param array  $post    The request body.
+ * @param array  $request The request variables Cacti reads.
+ *
+ * @return void
+ */
+function audit_core_test_web_request(string $page, array $post, array $request = []): void {
+	global $action;
+
+	$action = null;
+
+	unset($_SERVER['argv']);
+	$_SERVER['SCRIPT_NAME']    = '/cacti/' . $page;
+	$_SERVER['REQUEST_METHOD'] = 'POST';
+	$_POST                     = $post;
+	$_SESSION['sess_user_id']  = 1;
+
+	$GLOBALS['audit_event_schema_ready']   = true;
+	$GLOBALS['user_auth_realm_filenames'] = ['host.php' => 3, 'automation_devices.php' => 23, 'data_sources.php' => 3];
+
+	audit_test_set_request($request);
+	audit_test_set_config_option('audit_enabled', 'on');
+}
+
+/**
+ * The INSERT the capture made, if any.
+ *
+ * @return array|null
+ */
+function audit_core_test_insert(): ?array {
+	foreach ($GLOBALS['__test_db_calls'] as $call) {
+		if (str_starts_with($call['sql'], 'INSERT INTO audit_log')) {
+			return $call;
+		}
+	}
+
+	return null;
+}
+
+afterEach(function () {
+	$_POST = [];
+
+	unset($_SESSION['sess_user_id'], $GLOBALS['audit_event_schema_ready'], $GLOBALS['user_auth_realm_filenames']);
+	audit_test_set_request([]);
+});
+
+test('a bulk action on devices and discovered devices is recorded under the action it took', function (string $page, string $drop, string $expected) {
+	audit_core_test_web_request($page, ['drp_action' => $drop, 'selected_items' => serialize(['7'])]);
+
+	audit_capture_request();
+
+	expect(audit_core_test_insert()['params'][2])->toBe($expected);
+})->with([
+	'enable devices'          => ['host.php', '2', 'Host Enabled'],
+	'disable devices'         => ['host.php', '3', 'Host Disabled'],
+	'another device action'   => ['host.php', '4', 'bulk_4'],
+	'add discovered device'   => ['automation_devices.php', '1', 'Create Device'],
+	'delete discovered device' => ['automation_devices.php', '2', 'Delete Device'],
+]);
+
+test('a request is recorded under its action variable, or as none without one', function (array $request, string $expected) {
+	audit_core_test_web_request('data_sources.php', ['id' => '3'], $request);
+
+	audit_capture_request();
+
+	expect(audit_core_test_insert()['params'][2])->toBe($expected);
+})->with([
+	'action variable'   => [['action' => 'ds_edit'], 'ds_edit'],
+	'no action variable' => [[], 'none'],
+]);
+
+test('a request is not recorded until the Audit Log schema is ready', function () {
+	audit_core_test_web_request('data_sources.php', ['id' => '3']);
+	unset($GLOBALS['audit_event_schema_ready'], $_SESSION['audit_event_schema_ready']);
+
+	audit_test_mock_db('db_column_exists', 'audit_log|syslog_status', false);
+
+	audit_capture_request();
+
+	expect(audit_core_test_insert())->toBeNull();
+});
+
+test('a request whose event insert fails registers nothing to finalize', function () {
+	audit_core_test_web_request('data_sources.php', ['id' => '3']);
+	audit_test_set_config_option('audit_log_external', 'on');
+	audit_test_mock_db('db_execute_prepared', 'INSERT INTO audit_log', false);
+
+	audit_capture_request();
+
+	expect(audit_core_test_called('db_fetch_insert_id'))->toBe([])
+		->and($GLOBALS['__test_config_options']['audit_log_external_path'] ?? '')->toBe('');
+});
+
+test('external logging without a path writes to log/audit.log, creating it', function () {
+	$path    = CACTI_PATH_BASE . '/log/audit.log';
+	$existed = file_exists($path);
+
+	audit_core_test_web_request('data_sources.php', ['id' => '3']);
+	audit_test_set_config_option('audit_log_external', 'on');
+	audit_test_set_config_option('audit_log_external_path', '');
+	audit_test_mock_db('db_fetch_insert_id', '', 12);
+
+	try {
+		audit_capture_request();
+
+		expect($GLOBALS['__test_config_options']['audit_log_external_path'])->toBe($path)
+			->and(is_file($path))->toBeTrue();
+	} finally {
+		if (!$existed && file_exists($path)) {
+			unlink($path);
+		}
+	}
+});
+
+test('a log path that can not be created is reported and its event marked failed', function () {
+	$path = CACTI_PATH_BASE . '/log/audit-dangling-' . getmypid() . '.log';
+
+	// A dangling link does not exist to file_exists(), yet blocks creating the file
+	symlink(CACTI_PATH_BASE . '/log/audit-missing-' . getmypid() . '/target', $path);
+
+	audit_core_test_web_request('data_sources.php', ['id' => '3']);
+	audit_test_set_config_option('audit_log_external', 'on');
+	audit_test_set_config_option('audit_log_external_path', $path);
+	audit_test_mock_db('db_table_exists', 'audit_log', true);
+	audit_test_mock_db('db_fetch_insert_id', '', 13);
+
+	set_error_handler(fn () => true);
+
+	try {
+		audit_capture_request();
+	} finally {
+		restore_error_handler();
+		unlink($path);
+	}
+
+	$logs = implode("\n", $GLOBALS['__test_logs']);
+
+	expect($logs)->toContain('does not exist.  Creating it.')
+		->and($logs)->toContain('Unable to create Audit Log file')
+		->and($logs)->toContain('is not a regular file or is a symbolic link');
+});
+
+test('a recorded CLI run is finalized on the connection it was written to', function () {
+	audit_test_set_config_option('audit_enabled', 'on');
+	audit_test_mock_db('db_fetch_insert_id', '', 14);
+
+	unset($_SERVER['REQUEST_METHOD']);
+	$_SERVER['SCRIPT_NAME'] = '/var/www/html/cacti/cli/add_device.php';
+	$_SERVER['argv']        = ['/var/www/html/cacti/cli/add_device.php', '--description=x'];
+
+	audit_capture_request();
+
+	expect(audit_core_test_called('db_fetch_insert_id'))->toHaveCount(1);
+});

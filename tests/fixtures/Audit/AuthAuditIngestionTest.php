@@ -1509,3 +1509,31 @@ describe('auth log activation lock', function () use ($activation_outcomes) {
 			->and(audit_test_task_releases())->toBe([[41, 'audit', 'auth_log_activation', 0]]);
 	});
 });
+it('keeps the poll batch between 1 and 5000 rows and retention at 90 days when unset', function (string $configured, string $limit) {
+	audit_auth_test_environment();
+
+	audit_test_set_config_option('audit_user_log_batch_size', $configured);
+	audit_test_set_config_option('audit_retention', '0');
+
+	audit_poll_user_log();
+
+	$pending = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'WHERE auls.audit_id = 0')));
+	$new     = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_contains($call['sql'], 'WHERE ul.time > FROM_UNIXTIME(?)')));
+
+	expect($pending[0]['sql'])->toContain('LIMIT ' . $limit)
+		->and((int) $new[0]['params'][0])->toBeGreaterThanOrEqual(time() - 91 * 86400)
+		->and((int) $new[0]['params'][0])->toBeLessThanOrEqual(time() - 89 * 86400);
+})->with([
+	'no batch size'  => ['0', '500'],
+	'too large'      => ['9999', '2500'],
+]);
+
+it('reports ingestion unavailable while the audit_user_log_state table is missing', function () {
+	$state = &audit_auth_test_environment();
+
+	$state['missing_tables'] = ['audit_user_log_state'];
+
+	audit_poll_user_log();
+
+	expect(implode("\n", $GLOBALS['__test_logs']))->toContain('audit_user_log_state_missing');
+});
