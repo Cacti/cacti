@@ -38,7 +38,7 @@ test('the transition helper issues a new session id', function () use ($authSour
 });
 
 test('the transition helper fails closed for a missing, locked or disabled account', function () use ($authSource) {
-	expect($authSource)->toContain("if (!cacti_sizeof(\$account) || \$account['locked'] == 'on' || \$account['enabled'] != 'on') {");
+	expect($authSource)->toContain("if (!is_array(\$account) || \$account === [] || \$account['locked'] == 'on' || \$account['enabled'] != 'on') {");
 	expect($authSource)->toContain('SECURITY: auth transition blocked for unavailable, locked or disabled user');
 });
 

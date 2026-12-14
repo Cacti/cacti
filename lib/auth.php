@@ -264,7 +264,7 @@ function cacti_auth_transition(int $user_id, string $reason = 'login') : bool {
 		WHERE id = ?',
 		[$user_id]);
 
-	if (!cacti_sizeof($account) || $account['locked'] == 'on' || $account['enabled'] != 'on') {
+	if (!is_array($account) || $account === [] || $account['locked'] == 'on' || $account['enabled'] != 'on') {
 		cacti_log(sprintf('SECURITY: auth transition blocked for unavailable, locked or disabled user %d, reason %s', $user_id, $reason), false, 'AUTH');
 
 		return false;
@@ -413,7 +413,7 @@ function secpass_user_admin_ids() : array {
 
 	$admins = [];
 
-	foreach ($accounts as $account) {
+	foreach (is_array($accounts) ? $accounts : [] as $account) {
 		$admins[(int) $account['id']] = $account['locked'] == 'on';
 	}
 
@@ -451,7 +451,7 @@ function secpass_expire_inactive_accounts(int $days, int $now, int $user_id = 0)
 
 	$expire = [];
 
-	foreach ($candidates as $candidate) {
+	foreach (is_array($candidates) ? $candidates : [] as $candidate) {
 		if (!secpass_expire_exempt((int) $candidate['id'])) {
 			$expire[(int) $candidate['id']] = $candidate;
 		}
@@ -819,7 +819,7 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 
 			// The inactivity clock and mark belong to the account, not to its template
 			foreach (['lastlogin', 'disabled_reason'] as $field) {
-				if (array_key_exists($field, $user_exist)) {
+				if (is_array($user_exist) && array_key_exists($field, $user_exist)) {
 					$user_auth[$field] = $user_exist[$field];
 				}
 			}
