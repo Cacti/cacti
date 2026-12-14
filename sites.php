@@ -202,7 +202,7 @@ switch (get_request_var('action')) {
 			WHERE Name LIKE ?
 			ORDER BY Name
 			LIMIT ' . read_config_option('autocomplete_rows'),
-			array('%' . get_nfilter_request_var('term') . '%')));
+			array('%' . get_filter_request_var('term', FILTER_DEFAULT) . '%')));
 
 		break;
 	case 'edit':

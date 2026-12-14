@@ -67,11 +67,6 @@ switch (get_request_var('action')) {
 		aggregate_color_item_edit();
 		bottom_footer();
 		break;
-	case 'item':
-		top_header();
-		aggregate_color_item();
-		bottom_footer();
-		break;
 }
 
 /* --------------------------

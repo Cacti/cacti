@@ -129,6 +129,25 @@ function security_log_input_validation_failure($variable) {
 }
 
 /**
+ * Returns the text form of a rejected request value for the validation error
+ * message. A value sent as param[]=x arrives as an array, which html_escape()
+ * cannot take, so it is shown as JSON instead of ending in a TypeError.
+ *
+ * @param mixed $value The rejected value.
+ *
+ * @return string The value as text.
+ */
+function html_validation_value_text($value) {
+	if (is_scalar($value) || $value === null) {
+		return (string) $value;
+	}
+
+	$text = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+	return $text === false ? gettype($value) : $text;
+}
+
+/**
  * Terminates the script execution and outputs an error message for HTML input validation errors.
  * Used as part of Cacti's lib functionality.
  *
@@ -141,9 +160,10 @@ function security_log_input_validation_failure($variable) {
 function die_html_input_error($variable = '', $value = '', $message = '') {
 	global $config;
 	$event_id = security_log_input_validation_failure($variable);
+	$value    = html_validation_value_text($value);
 
 	if ($message == '') {
-		$message = __esc('Validation error for variable %s with a value of %s.  See backtrace below for more details.', $variable, html_escape($value));
+		$message = __esc('Validation error for variable %s with a value of %s.  See backtrace below for more details.', $variable, $value);
 	}
 
 	if (isset_request_var('json')) {

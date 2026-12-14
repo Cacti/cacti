@@ -20,6 +20,8 @@
             <file>Unit/Core/Cli/RemoteReindexCopyTest.php</file>
             <file>Unit/Core/StreamDeviceSupportTest.php</file>
             <file>Unit/Ui/PostActionLinksTest.php</file>
+            <file>Unit/Ui/EditMissingRecordRedirectTest.php</file>
+            <file>Unit/Security/InputValidation/FuzzedRequestRegressionTest.php</file>
             <file>Unit/Ui/FormErrorRetentionTest.php</file>
             <file>Unit/Core/PushOutHostChangeLogTest.php</file>
             <file>Unit/Scripts/DeviceStatsUptimeTest.php</file>

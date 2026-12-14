@@ -22,6 +22,13 @@
  +-------------------------------------------------------------------------+
 */
 
+/* this file only runs from include/auth.php, never as a page of its own */
+if (!function_exists('set_default_action')) {
+	http_response_code(404);
+
+	exit;
+}
+
 /* include ldap support */
 include_once(__DIR__ . '/lib/ldap.php');
 

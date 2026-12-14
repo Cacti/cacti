@@ -595,6 +595,15 @@ function automation_snmp_edit() {
 	$snmp_group = array();
 	if (!isempty_request_var('id')) {
 		$snmp_group = db_fetch_row_prepared('SELECT * FROM automation_snmp where id = ?', array(get_request_var('id')));
+
+		if (!cacti_sizeof($snmp_group)) {
+			raise_message('snmp_option_not_found', __('SNMP Option Set not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_header('automation_snmp.php');
+
+			exit;
+		}
+
 		# setup header
 		$header_label = __esc('SNMP Option Set [edit: %s]', $snmp_group['name']);
 	} else {

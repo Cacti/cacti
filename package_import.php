@@ -378,7 +378,7 @@ function package_diff_file() {
 		$newfile = explode("\n", $newfile);
 	}
 
-	$oldfile = file_get_contents($validated_path);
+	$oldfile = is_file($validated_path) ? file_get_contents($validated_path) : false;
 
 	if ($oldfile !== false) {
 		$oldfile = str_replace("\n\r", "\n", $oldfile);
@@ -414,7 +414,12 @@ function package_get_details() {
 
 	$repo = json_decode(get_repo_manifest_file($package_location), true);
 
-	$manifest = $repo['manifest'];
+	$manifest = (is_array($repo) && isset($repo['manifest']) && is_array($repo['manifest'])) ? $repo['manifest'] : array();
+
+	/* a package that is not in the repository manifest can not be shown */
+	if ($package_ids != '' && cacti_sizeof(array_diff(explode(',', $package_ids), array_keys($manifest)))) {
+		$package_ids = '';
+	}
 
 	if ($package_ids != '') {
 		$package_ids = explode(',', $package_ids);

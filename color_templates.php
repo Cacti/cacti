@@ -151,6 +151,8 @@ function aggregate_color_form_save() {
 	csrf_require_post();
 
 	if (isset_request_var('save_component_color')) {
+		get_filter_request_var('color_template_id');
+
 		if (isset_request_var('color_template_id')) {
 			$save1['color_template_id'] = get_nfilter_request_var('color_template_id');
 		} else {

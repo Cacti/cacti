@@ -35,6 +35,14 @@ test('an invalid range marks the subnet field, so the other values stay on the f
 	expect($save['saved'])->toBe(array());
 });
 
+test('a field posted as an array is refused instead of being saved', function () {
+	$save = form_error_save_network(array('name' => array('x', 'y')));
+
+	expect($save['session']['sess_error_fields'])->toBe(array('name' => 'name'));
+	expect($save['session']['sess_field_values']['name'])->toBe('');
+	expect($save['saved'])->toBe(array());
+});
+
 test('a ping port above 65535 is refused and a valid one is saved', function () {
 	$save = form_error_save_network(array('ping_port' => '99999'));
 

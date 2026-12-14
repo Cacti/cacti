@@ -243,7 +243,7 @@ switch (get_request_var('action')) {
 			WHERE Name LIKE ?
 			ORDER BY Name
 			LIMIT ' . read_config_option('autocomplete_rows'),
-			array('%' . get_nfilter_request_var('term') . '%')));
+			array('%' . get_filter_request_var('term', FILTER_DEFAULT) . '%')));
 
 		break;
 	case 'ping':
@@ -721,6 +721,14 @@ function poller_edit() {
 			FROM poller
 			WHERE id = ?',
 			array(get_request_var('id')));
+
+		if (!cacti_sizeof($poller)) {
+			raise_message('poller_not_found', __('Data Collector not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_header('pollers.php');
+
+			exit;
+		}
 
 		$header_label = __esc('Data Collector [edit: %s]', $poller['name']);
 	} else {

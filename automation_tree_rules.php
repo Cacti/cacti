@@ -610,6 +610,7 @@ function automation_tree_rules_edit() {
 	get_filter_request_var('host_grouping_type');
 	get_filter_request_var('tree_item_id');
 	get_filter_request_var('show_hosts');
+	get_filter_request_var('name', FILTER_DEFAULT);
 	/* ==================================================== */
 
 	/* remember these search fields in session vars so we don't have to keep passing them around */

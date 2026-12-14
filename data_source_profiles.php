@@ -683,6 +683,14 @@ function profile_edit() {
 			WHERE id = ?',
 			array(get_request_var('id')));
 
+		if (!cacti_sizeof($profile)) {
+			raise_message('profile_not_found', __('Data Source Profile not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_header('data_source_profiles.php');
+
+			exit;
+		}
+
 		$readonly     = db_fetch_cell_prepared('SELECT COUNT(*)
 			FROM data_template_data AS dtd
 			WHERE data_source_profile_id = ?

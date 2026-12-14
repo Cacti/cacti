@@ -270,6 +270,15 @@ function manager_edit() {
 
 	if ($id) {
 		$manager = db_fetch_row_prepared('SELECT * FROM snmpagent_managers WHERE id = ?', array(get_request_var('id')));
+
+		if (!cacti_sizeof($manager)) {
+			raise_message('manager_not_found', __('SNMP Notification Receiver not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_header('managers.php');
+
+			exit;
+		}
+
 		$header_label = __esc('SNMP Notification Receiver [edit: %s]', $manager['description']);
 	} else {
 		$header_label = __('SNMP Notification Receiver [new]');

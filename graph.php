@@ -39,6 +39,7 @@ get_filter_request_var('local_graph_id');
 get_filter_request_var('graph_end');
 get_filter_request_var('graph_start');
 get_filter_request_var('view_type', FILTER_VALIDATE_REGEXP, array('options' => array('regexp' => '/^([a-zA-Z0-9]+)$/')));
+get_filter_request_var('thumbnails', FILTER_DEFAULT);
 /* ==================================================== */
 
 api_plugin_hook_function('graph');
@@ -378,13 +379,14 @@ case 'zoom':
 
 	$now = time();
 
-	if (isset_request_var('graph_end') && (get_request_var('graph_end') <= $now - $seconds_between_graph_updates)) {
+	/* an empty graph_end or graph_start passes validation and means "not given" */
+	if (!isempty_request_var('graph_end') && (get_request_var('graph_end') <= $now - $seconds_between_graph_updates)) {
 		$graph_end = get_request_var('graph_end');
 	} else {
 		$graph_end = $now - $seconds_between_graph_updates;
 	}
 
-	if (isset_request_var('graph_start')) {
+	if (!isempty_request_var('graph_start')) {
 		if (($graph_end - get_request_var('graph_start'))>$max_timespan) {
 			$graph_start = $now - $max_timespan;
 		}else {

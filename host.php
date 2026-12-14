@@ -246,13 +246,14 @@ function add_tree_names_to_actions_array() {
  */
 function get_site_locations() {
 	$return  = array();
-	$term    = get_nfilter_request_var('term');
-	$host_id = $_SESSION['cur_device_id'];
+	$term    = get_filter_request_var('term', FILTER_DEFAULT);
+	/* the lookup can come before any device was opened in this session */
+	$host_id = $_SESSION['cur_device_id'] ?? 0;
 
 	$args  = ["%$term%"];
 	$where = '';
 
-	if (read_config_option('site_location_filter') && $_SESSION['cur_device_id']) {
+	if (read_config_option('site_location_filter') && $host_id) {
 		$site_id = db_fetch_cell_prepared('SELECT site_id
 			FROM host
 			WHERE id = ?',
@@ -311,7 +312,7 @@ function form_save() {
 			get_filter_request_var('host_template_id');
 
 			$host_id = api_device_save(get_nfilter_request_var('id'), get_nfilter_request_var('host_template_id'), get_nfilter_request_var('description'),
-				trim(get_nfilter_request_var('hostname')), get_nfilter_request_var('snmp_community'), get_nfilter_request_var('snmp_version'),
+				trim(is_string(get_nfilter_request_var('hostname')) ? get_nfilter_request_var('hostname') : ''), get_nfilter_request_var('snmp_community'), get_nfilter_request_var('snmp_version'),
 				get_nfilter_request_var('snmp_username'), get_nfilter_request_var('snmp_password'),
 				get_nfilter_request_var('snmp_port'), get_nfilter_request_var('snmp_timeout'),
 				(isset_request_var('disabled') ? get_nfilter_request_var('disabled') : ''),

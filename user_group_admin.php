@@ -629,14 +629,15 @@ function form_save() {
 		get_filter_request_var('realm');
 		/* ==================================================== */
 
+		$save['id']             = get_nfilter_request_var('id');
+		$save['name']           = form_input_validate(get_nfilter_request_var('name'), 'name', "^[A-Za-z0-9\._\\\@\ -]{1,20}$", false, 3);
+
 		/* check duplicate group */
-		if (cacti_sizeof(db_fetch_row_prepared('SELECT * FROM user_auth_group WHERE name = ? AND id != ?', array(get_nfilter_request_var('name'), get_nfilter_request_var('id'))))) {
+		if (cacti_sizeof(db_fetch_row_prepared('SELECT * FROM user_auth_group WHERE name = ? AND id != ?', array($save['name'], get_nfilter_request_var('id'))))) {
 			raise_message('group_exists', __('Group name already in use.'), MESSAGE_LEVEL_ERROR);
 			$_SESSION['sess_error_fields']['name'] = 'name';
 		}
 
-		$save['id']             = get_nfilter_request_var('id');
-		$save['name']           = form_input_validate(get_nfilter_request_var('name'), 'name', "^[A-Za-z0-9\._\\\@\ -]{1,20}$", false, 3);
 		$save['description']    = form_input_validate(get_nfilter_request_var('description'), 'description', '', true, 3);
 		$save['show_tree']      = form_input_validate(get_nfilter_request_var('show_tree', ''), 'show_tree', '', true, 3);
 		$save['show_list']      = form_input_validate(get_nfilter_request_var('show_list', ''), 'show_list', '', true, 3);
@@ -1890,7 +1891,16 @@ function group_edit() {
 
 	if (!isempty_request_var('id')) {
 		$group = db_fetch_row_prepared('SELECT * FROM user_auth_group WHERE id = ?', array(get_request_var('id')));
-		$header_label = cacti_sizeof($group) ? __esc('User Group Management [edit: %s]', $group['name']) : __('User Group Management [new]');
+
+		if (!cacti_sizeof($group)) {
+			raise_message('group_not_found', __('User Group not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_header('user_group_admin.php');
+
+			exit;
+		}
+
+		$header_label = __esc('User Group Management [edit: %s]', $group['name']);
 	} else {
 		$header_label = __('User Group Management [new]');
 	}

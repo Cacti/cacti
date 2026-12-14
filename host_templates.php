@@ -127,7 +127,7 @@ function form_save() {
 		$save['name']  = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
 		/* only a known class can be shown and edited again */
 		$class         = get_nfilter_request_var('class');
-		$save['class'] = form_input_validate(isset($device_classes[$class]) ? $class : '', 'class', '', false, 3);
+		$save['class'] = form_input_validate(is_string($class) && isset($device_classes[$class]) ? $class : '', 'class', '', false, 3);
 
 		if (!is_error_message()) {
 			$host_template_id = sql_save($save, 'host_template');
@@ -539,6 +539,14 @@ function template_edit() {
 			FROM host_template
 			WHERE id = ?',
 			array(get_request_var('id')));
+
+		if (!cacti_sizeof($host_template)) {
+			raise_message('host_template_not_found', __('Device Template not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_header('host_templates.php');
+
+			exit;
+		}
 
 		$header_label = __esc('Device Templates [edit: %s]', $host_template['name']);
 	} else {
