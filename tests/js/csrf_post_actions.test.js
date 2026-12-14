@@ -298,6 +298,14 @@ test('a POST built from a URL carries the action in the body, not the URL', () =
 	assert.equal(new URLSearchParams(plain.data).get('host_id'), '9');
 });
 
+test('a repeated URL action keeps the last value PHP would dispatch', () => {
+	const moved = context.cactiMovePostActionToBody('/cacti/host.php?action=edit&id=27&action=save', 'description=router');
+
+	assert.equal(moved.url, '/cacti/host.php?id=27');
+	assert.deepEqual(new URLSearchParams(moved.data).getAll('action'), ['save']);
+	assert.equal(new URLSearchParams(moved.data).get('description'), 'router');
+});
+
 test('an action already in the body wins over the one in the URL', () => {
 	const moved = context.cactiMovePostActionToBody('/cacti/host_templates.php?action=edit&id=5', 'action=save&id=5');
 

@@ -362,6 +362,23 @@ if ($case === 'line_width_template' || $case === 'line_width_graph') {
 	exit;
 }
 
+if ($case === 'graph_item_fields' || $case === 'graph_template_item_fields') {
+	foreach (array('HRULE' => 2, 'VRULE' => 3, 'LINE1' => 4, 'LINE2' => 5, 'LINE3' => 6, 'AREA' => 7, 'STACK' => 8, 'LINESTACK' => 20, 'TIC' => 30) as $type => $id) {
+		define('GRAPH_ITEM_TYPE_' . $type, $id);
+	}
+
+	cacti_fixture_source_function($root . '/lib/functions.php', 'graph_item_dashes_regexp', '');
+	cacti_fixture_source_function($root . '/lib/functions.php', 'graph_item_value_regexp', '');
+
+	$file = $root . ($case === 'graph_item_fields' ? '/graphs_items.php' : '/graph_templates_items.php');
+	$save = array('graph_type_id' => get_nfilter_request_var('graph_type_id'));
+
+	/* the statements from the dashes to the hard return, without the save */
+	cacti_fixture_source_block($file, 'ProbeGraphItemFields', "/^(\t+\\\$save\['dashes'\].*?\\\$save\['hard_return'\][^\n]*\n)/ms", array('item' => array(), 'save' => $save));
+
+	exit;
+}
+
 cacti_fixture_source_function($root . '/' . $sources[$case][0], $sources[$case][1], '');
 
 $GLOBALS['fields_automation_graph_rules_edit1'] = array();

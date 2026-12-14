@@ -10667,8 +10667,8 @@ msgid "Expire Inactive Accounts"
 msgstr "Tài khoản không hoạt động hết hạn"
 
 #: include/global_settings.php
-msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
-msgstr "Đây là số ngày tối đa trước khi tài khoản không hoạt động bị vô hiệu hóa. Tài khoản quản trị được loại trừ khỏi chính sách này."
+msgid "This is maximum number of days a local account may go without signing in before it is disabled.  The Primary Admin, the Guest User, every user template account and the last enabled account with User Management rights are excluded from this policy.  An account that has never signed in starts its period at the next maintenance run."
+msgstr ""
 
 #: include/global_settings.php
 msgid "Expire Password"
@@ -15310,6 +15310,15 @@ msgid "All your tables appear to be UTF8 and Dynamic row format compliant"
 msgstr "Tất cả các bảng của bạn dường như đều tuân thủ định dạng UTF8 và hàng Dynamic"
 
 #: lib/installer.php
+msgid "Important Upgrade Notice"
+msgstr ""
+
+#: lib/installer.php
+#, php-format
+msgid "Before you continue, change the crontab entry of Cacti to run %s instead of %s."
+msgstr ""
+
+#: lib/installer.php
 msgid "Confirm Upgrade"
 msgstr "Xác nhận nâng cấp"
 
@@ -17953,6 +17962,16 @@ msgstr "Lần cuối cùng Bộ thu thập dữ liệu này được đồng b�
 msgid "No Data Collectors Found"
 msgstr "Không tìm thấy người thu thập dữ liệu"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Không tìm thấy người thu thập dữ liệu"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Kiểm tra RRD"
@@ -20505,6 +20524,15 @@ msgstr ""
 #: vdef.php
 msgid "One or more VDEFs are in use and cannot be deleted."
 msgstr ""
+
+#: lib/auth.php
+#, fuzzy
+#| msgid "Access Denied!  Template user id %s does not exist.  Please contact your Administrator."
+msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
+msgstr "Truy cập bị từ chối, vui lòng liên hệ với bạn Quản trị viên Cacti."
+
+#~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
+#~ msgstr "Đây là số ngày tối đa trước khi tài khoản không hoạt động bị vô hiệu hóa. Tài khoản quản trị được loại trừ khỏi chính sách này."
 
 #~ msgid "rule_name"
 #~ msgstr "Tên quy tắc"

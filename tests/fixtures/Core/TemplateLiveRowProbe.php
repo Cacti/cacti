@@ -260,6 +260,7 @@ $vdef_functions    = array(1 => 'MAXIMUM');
 
 /* the tests also have to run, and fail, on a tree without these helpers */
 foreach (array('template_row_belongs_to' => 'lib/template.php', 'build_where_from_array' => 'lib/functions.php', 'item_belongs_to_parent' => 'lib/functions.php',
+	'graph_item_dashes_regexp' => 'lib/functions.php', 'graph_item_value_regexp' => 'lib/functions.php',
 	'automation_rule_item_belongs_to' => 'lib/api_automation.php', 'data_query_suggested_value_belongs_to' => 'data_queries.php') as $function => $file) {
 	if (strpos(file_get_contents($root . '/' . $file), 'function ' . $function . '(') !== false) {
 		cacti_fixture_source_function($root . '/' . $file, $function, '');

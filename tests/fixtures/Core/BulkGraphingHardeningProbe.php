@@ -194,6 +194,10 @@ function read_config_option($name, $force = false) {
 	return '';
 }
 
+function read_poller_interval($force = false) {
+	return 300;
+}
+
 function set_config_option($name, $value) {
 }
 

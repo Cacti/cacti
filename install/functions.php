@@ -1570,7 +1570,7 @@ function install_full_sync() {
 
 	include_once($config['base_path'] . '/lib/poller.php');
 
-	$pinterval = read_config_option('poller_interval');
+	$pinterval = read_poller_interval();
 	$gap_time  = $pinterval * 2;
 
 	/* counter arrays */

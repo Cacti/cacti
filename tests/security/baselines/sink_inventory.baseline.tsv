@@ -21,20 +21,20 @@ cmd_exec	./graph_realtime.php:241		shell_exec($php_binary . ' -q ' . $script_pat
 cmd_exec	./host.php:210		shell_exec(cacti_escapeshellcmd(read_config_option('path_php_binary')) . ' -q ' . cacti_escapeshellarg($config['base_path'] . '/cli/poller_reindex_hosts.php') . ' --qid=all --id=' . cacti_escapeshellarg((string) $host_id));
 cmd_exec	./install/install.php:128			print '<li>' . __('The shell_exec() and/or exec() functions are currently blocked.') . '<br>' . __('See the PHP Manual: <a href="http://php.net/manual/en/ini.core.php#ini.disable-functions">Disable Functions</a>.') .'</li>';
 cmd_exec	./lib/database.php:3070		$process = proc_open(trim($cmd_string), $descriptors, $pipes, null, $env);
-cmd_exec	./lib/dsstats.php:1154		$process = proc_open($command, $fds, $pipes);
-cmd_exec	./lib/functions.php:2736					$output = shell_exec($script_path);
-cmd_exec	./lib/functions.php:2751						$output = shell_exec($php . ' -q ' . $script);
-cmd_exec	./lib/functions.php:3040							$output = shell_exec($script_path);
-cmd_exec	./lib/functions.php:3381					 * that is ever embedded in a shell_exec()'d command below; strip
-cmd_exec	./lib/functions.php:4057			return exec('whoami');
-cmd_exec	./lib/functions.php:4761		exec($command_line,$out,$err);
-cmd_exec	./lib/functions.php:5963	 * Escape an argument that will reach cmd.exe on Windows. On Windows, exec()/shell_exec()/popen()
-cmd_exec	./lib/functions.php:8686				$shell = shell_exec(cacti_escapeshellarg($rrdtool) . ' -v 2>&1');
-cmd_exec	./lib/functions.php:8974				exec('id -nu', $o, $r);
-cmd_exec	./lib/functions.php:8984				exec(sprintf('grep :%s: /etc/passwd | cut -d: -f1', (int) $uid), $o, $r);
-cmd_exec	./lib/functions.php:9642	 * use exec_with_timeout() when migrating legacy shell_exec() callers that already assemble the
-cmd_exec	./lib/functions.php:9702		$process = proc_open($argv, $descriptors, $pipes);
-cmd_exec	./lib/functions.php:9819	 * callers that previously used shell_exec() and expect a string return value.
+cmd_exec	./lib/dsstats.php:1159		$process = proc_open($command, $fds, $pipes);
+cmd_exec	./lib/functions.php:10066	 * callers that previously used shell_exec() and expect a string return value.
+cmd_exec	./lib/functions.php:2799					$output = shell_exec($script_path);
+cmd_exec	./lib/functions.php:2814						$output = shell_exec($php . ' -q ' . $script);
+cmd_exec	./lib/functions.php:3103							$output = shell_exec($script_path);
+cmd_exec	./lib/functions.php:3444					 * that is ever embedded in a shell_exec()'d command below; strip
+cmd_exec	./lib/functions.php:4207			return exec('whoami');
+cmd_exec	./lib/functions.php:4980		exec($command_line,$out,$err);
+cmd_exec	./lib/functions.php:6183	 * Escape an argument that will reach cmd.exe on Windows. On Windows, exec()/shell_exec()/popen()
+cmd_exec	./lib/functions.php:8925				$shell = shell_exec(cacti_escapeshellarg($rrdtool) . ' -v 2>&1');
+cmd_exec	./lib/functions.php:9221				exec('id -nu', $o, $r);
+cmd_exec	./lib/functions.php:9231				exec(sprintf('grep :%s: /etc/passwd | cut -d: -f1', (int) $uid), $o, $r);
+cmd_exec	./lib/functions.php:9889	 * use exec_with_timeout() when migrating legacy shell_exec() callers that already assemble the
+cmd_exec	./lib/functions.php:9949		$process = proc_open($argv, $descriptors, $pipes);
 cmd_exec	./lib/ping.php:235					$result = shell_exec('ping ' . cacti_escapeshellarg($this->host['hostname']));
 cmd_exec	./lib/ping.php:237					$result = shell_exec('ping -m ' . ceil($this->timeout/1000) . ' -n ' . $this->retries . ' ' . cacti_escapeshellarg($this->host['hostname']));
 cmd_exec	./lib/ping.php:239					$result = shell_exec('ping -t ' . ceil($this->timeout/1000) . ' -c ' . $this->retries . ' ' . cacti_escapeshellarg($this->host['hostname']));
@@ -69,9 +69,9 @@ cmd_exec	./lib/poller.php:66	 * @param resource $proc_fd The file descriptor ret
 cmd_exec	./lib/poller_script.php:110		$process = @proc_open($command, $descriptors, $pipes, null, $env);
 cmd_exec	./lib/rrd.php:144		return popen($command, 'w');
 cmd_exec	./lib/rrd.php:174		$process = proc_open(array($binary, '-'), $descriptors, $pipes);
-cmd_exec	./lib/rrd.php:1951					$fp = popen($rrdtool_cmd, 'r');
-cmd_exec	./lib/rrd.php:909				$process = proc_open(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' - ' . $debug, $descriptorspec, $pipes);
-cmd_exec	./lib/rrdcheck.php:938		$process = proc_open($command, $fds, $pipes);
+cmd_exec	./lib/rrd.php:2017					$fp = popen($rrdtool_cmd, 'r');
+cmd_exec	./lib/rrd.php:962				$process = proc_open(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' - ' . $debug, $descriptorspec, $pipes);
+cmd_exec	./lib/rrdcheck.php:956		$process = proc_open($command, $fds, $pipes);
 cmd_exec	./lib/snmpagent.php:767		/* add pollers of a distributed system (future) */
 cmd_exec	./lib/spikekill.php:523			exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' dump ' . cacti_escapeshellarg($this->rrdfile) . ' 2>&1 > ' . cacti_escapeshellarg($xmlfile), $dump_output, $dump_status);
 cmd_exec	./lib/spikekill.php:871			exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' restore -f -r ' . cacti_escapeshellarg($xmlfile) . ' ' . cacti_escapeshellarg($rrdfile) . ' 2>&1', $response, $status);
@@ -83,11 +83,11 @@ cmd_exec	./lib/utility.php:2429			exec('wmic os get SizeStoredInPagingFiles', $m
 cmd_exec	./lib/utility.php:2430			exec('wmic os get TotalVirtualMemorySize', $memInfo['TotalVirtualMemorySize']);
 cmd_exec	./lib/utility.php:2431			exec('wmic os get TotalVisibleMemorySize', $memInfo['TotalVisibleMemorySize']);
 cmd_exec	./lib/utility.php:2463				exec('/usr/bin/free', $output, $exit_code);
-cmd_exec	./lib/utility.php:2527		$json     = shell_exec($php . ' -q ' . $php_file);
-cmd_exec	./lib/utility.php:2608		$json     = shell_exec($php . ' -q ' . $php_file);
-cmd_exec	./lib/utility.php:2774		$json     = shell_exec($php . ' -q ' . $php_file);
+cmd_exec	./lib/utility.php:2525		$json     = shell_exec($php . ' -q ' . $php_file);
+cmd_exec	./lib/utility.php:2606		$json     = shell_exec($php . ' -q ' . $php_file);
+cmd_exec	./lib/utility.php:2772		$json     = shell_exec($php . ' -q ' . $php_file);
 cmd_exec	./poller_spikekill.php:276				$response = exec(cacti_escapeshellcmd(read_config_option('path_php_binary')) . ' -q ' .
-cmd_exec	./remote_agent.php:596								$cactiphp = proc_open($php_bin . ' -q ' . $srv_path . ' realtime ' . cacti_escapeshellarg($poller_id), $cactides, $pipes);
+cmd_exec	./remote_agent.php:614								$cactiphp = proc_open($php_bin . ' -q ' . $srv_path . ' realtime ' . cacti_escapeshellarg($poller_id), $cactides, $pipes);
 cmd_exec	./script_server.php:209					exec("TASKLIST /FO LIST /FI \"PID eq $parent_pid\"", $out);
 cmd_exec	./snmpagent_mibcache.php:50			popen('start "CactiSNMPCacheChild" /I ' . $php . ' ' . $extra_args, 'r');
 cmd_exec	./snmpagent_mibcache.php:52			exec($php . ' ' . $extra_args . ' > /dev/null &');
@@ -98,8 +98,8 @@ cmd_exec	./utilities.php:250					exec(cacti_escapeshellcmd(read_config_option('p
 cmd_exec	./utilities.php:268				$snmp_version = shell_exec(cacti_escapeshellcmd(read_config_option('path_snmpget')) . ' -V 2>&1');
 cmd_exec	./utilities.php:288				exec(cacti_escapeshellcmd(read_config_option('path_spine')) . ' --version', $out_array);
 deserialize	./lib/cache.php:577			$data = @unserialize($wire, array('allowed_classes' => false));
-deserialize	./lib/functions.php:10488		return @unserialize($strobj, array('allowed_classes' => false));
-deserialize	./lib/functions.php:5821				$items = unserialize($unstripped, array('allowed_classes' => false));
+deserialize	./lib/functions.php:10735		return @unserialize($strobj, array('allowed_classes' => false));
+deserialize	./lib/functions.php:6041				$items = unserialize($unstripped, array('allowed_classes' => false));
 dynamic_include	./automation_tree_rules.php:639		include_once($config['base_path'].'/lib/html_tree.php');
 dynamic_include	./cli/add_data_query.php:27	require_once($config['base_path'] . '/lib/api_automation_tools.php');
 dynamic_include	./cli/add_data_query.php:28	require_once($config['base_path'] . '/lib/api_automation.php');
@@ -347,48 +347,48 @@ dynamic_include	./lib/api_aggregate.php:789		include_once($config['base_path'] .
 dynamic_include	./lib/api_automation.php:2675		include_once($config['base_path'] . '/lib/template.php');
 dynamic_include	./lib/api_automation.php:2676		include_once($config['base_path'] . '/lib/api_automation_tools.php');
 dynamic_include	./lib/api_automation.php:2677		include_once($config['base_path'] . '/lib/utility.php');
-dynamic_include	./lib/api_device.php:1068		include_once($config['base_path'] . '/lib/utility.php');
-dynamic_include	./lib/api_device.php:1069		include_once($config['base_path'] . '/lib/variables.php');
-dynamic_include	./lib/api_device.php:1070		include_once($config['base_path'] . '/lib/data_query.php');
+dynamic_include	./lib/api_device.php:1167		include_once($config['base_path'] . '/lib/utility.php');
+dynamic_include	./lib/api_device.php:1168		include_once($config['base_path'] . '/lib/variables.php');
+dynamic_include	./lib/api_device.php:1169		include_once($config['base_path'] . '/lib/data_query.php');
 dynamic_include	./lib/boost.php:1428			include_once($config['library_path'] . '/poller.php');
 dynamic_include	./lib/boost.php:1687		include_once($config['library_path'] . '/poller.php');
 dynamic_include	./lib/boost.php:2250		include_once($config['library_path'] . '/rrd.php');
 dynamic_include	./lib/boost.php:3137		include($config['include_path'] . '/global_arrays.php');
-dynamic_include	./lib/boost.php:3462			include_once($config['library_path'] . '/poller.php');
-dynamic_include	./lib/data_query.php:1067		include_once($config['library_path'] . '/snmp.php');
+dynamic_include	./lib/boost.php:3464			include_once($config['library_path'] . '/poller.php');
+dynamic_include	./lib/data_query.php:1082		include_once($config['library_path'] . '/snmp.php');
 dynamic_include	./lib/data_query.php:113		include_once($config['library_path'] . '/poller.php');
 dynamic_include	./lib/data_query.php:114		include_once($config['library_path'] . '/api_data_source.php');
 dynamic_include	./lib/data_query.php:115		include_once($config['library_path'] . '/utility.php');
-dynamic_include	./lib/data_query.php:2491		include_once($config['library_path'] . '/sort.php');
-dynamic_include	./lib/data_query.php:2941		include_once($config['library_path'] . '/variables.php');
+dynamic_include	./lib/data_query.php:2514		include_once($config['library_path'] . '/sort.php');
+dynamic_include	./lib/data_query.php:2964		include_once($config['library_path'] . '/variables.php');
 dynamic_include	./lib/data_query.php:739		include_once($config['library_path'] . '/xml.php');
 dynamic_include	./lib/database.php:264			include($config['base_path'] . '/include/config.php');
-dynamic_include	./lib/dsstats.php:1062			include_once($config['base_path'] . '/lib/rrd.php');
-dynamic_include	./lib/dsstats.php:1103			include_once($config['library_path'] . '/poller.php');
+dynamic_include	./lib/dsstats.php:1067			include_once($config['base_path'] . '/lib/rrd.php');
+dynamic_include	./lib/dsstats.php:1108			include_once($config['library_path'] . '/poller.php');
 dynamic_include	./lib/export.php:492		include_once($config['library_path'] . '/vdef.php');
-dynamic_include	./lib/functions.php:586		include_once($config['base_path'] . '/lib/poller.php');
-dynamic_include	./lib/functions.php:6030		include_once($config['base_path'] . '/include/global_session.php');
-dynamic_include	./lib/functions.php:6033			include_once($config['base_path'] . '/include/bottom_footer.php');
-dynamic_include	./lib/functions.php:6063			include_once($config['base_path'] . '/include/top_header.php');
-dynamic_include	./lib/functions.php:6075			include_once($config['base_path'] . '/include/top_graph_header.php');
-dynamic_include	./lib/functions.php:6087			include_once($config['base_path'] . '/include/top_general_header.php');
-dynamic_include	./lib/functions.php:6290		require_once($config['include_path'] . '/vendor/phpmailer/src/Exception.php');
-dynamic_include	./lib/functions.php:6291		require_once($config['include_path'] . '/vendor/phpmailer/src/PHPMailer.php');
-dynamic_include	./lib/functions.php:6292		require_once($config['include_path'] . '/vendor/phpmailer/src/SMTP.php');
-dynamic_include	./lib/functions.php:6874	    require_once($config['include_path'] . '/vendor/phpmailer/src/Exception.php');
-dynamic_include	./lib/functions.php:6875	    require_once($config['include_path'] . '/vendor/phpmailer/src/PHPMailer.php');
-dynamic_include	./lib/functions.php:6876	    require_once($config['include_path'] . '/vendor/phpmailer/src/SMTP.php');
+dynamic_include	./lib/functions.php:578		include_once($config['base_path'] . '/lib/poller.php');
+dynamic_include	./lib/functions.php:6250		include_once($config['base_path'] . '/include/global_session.php');
+dynamic_include	./lib/functions.php:6253			include_once($config['base_path'] . '/include/bottom_footer.php');
+dynamic_include	./lib/functions.php:6283			include_once($config['base_path'] . '/include/top_header.php');
+dynamic_include	./lib/functions.php:6295			include_once($config['base_path'] . '/include/top_graph_header.php');
+dynamic_include	./lib/functions.php:6307			include_once($config['base_path'] . '/include/top_general_header.php');
+dynamic_include	./lib/functions.php:6510		require_once($config['include_path'] . '/vendor/phpmailer/src/Exception.php');
+dynamic_include	./lib/functions.php:6511		require_once($config['include_path'] . '/vendor/phpmailer/src/PHPMailer.php');
+dynamic_include	./lib/functions.php:6512		require_once($config['include_path'] . '/vendor/phpmailer/src/SMTP.php');
+dynamic_include	./lib/functions.php:7094	    require_once($config['include_path'] . '/vendor/phpmailer/src/Exception.php');
+dynamic_include	./lib/functions.php:7095	    require_once($config['include_path'] . '/vendor/phpmailer/src/PHPMailer.php');
+dynamic_include	./lib/functions.php:7096	    require_once($config['include_path'] . '/vendor/phpmailer/src/SMTP.php');
 dynamic_include	./lib/graph_variables.php:76		include_once($config['library_path'] . '/rrd.php');
 dynamic_include	./lib/html.php:1182		include($config['include_path'] . '/global_arrays.php');
-dynamic_include	./lib/html_tree.php:1015		include($config['include_path'] . '/global_arrays.php');
-dynamic_include	./lib/html_tree.php:1016		include_once($config['library_path'] . '/data_query.php');
-dynamic_include	./lib/html_tree.php:1017		include_once($config['library_path'] . '/html_utility.php');
+dynamic_include	./lib/html_tree.php:1016		include($config['include_path'] . '/global_arrays.php');
+dynamic_include	./lib/html_tree.php:1017		include_once($config['library_path'] . '/data_query.php');
+dynamic_include	./lib/html_tree.php:1018		include_once($config['library_path'] . '/html_utility.php');
 dynamic_include	./lib/html_tree.php:124		include_once($config['library_path'] . '/data_query.php');
 dynamic_include	./lib/html_tree.php:521		include_once($config['base_path'] . '/lib/data_query.php');
-dynamic_include	./lib/import.php:2482		include_once($config['library_path'] . '/vdef.php');
+dynamic_include	./lib/import.php:2630		include_once($config['library_path'] . '/vdef.php');
 dynamic_include	./lib/import.php:42		include_once($config['library_path'] . '/xml.php');
-dynamic_include	./lib/installer.php:3751			require_once($config['base_path'] . '/install/upgrades/1_2_32.php');
-dynamic_include	./lib/installer.php:4234					include_once($upgrade_file);
+dynamic_include	./lib/installer.php:3762			require_once($config['base_path'] . '/install/upgrades/1_2_32.php');
+dynamic_include	./lib/installer.php:4245					include_once($upgrade_file);
 dynamic_include	./lib/plugins.php:1036				include_once($plugin_setup);
 dynamic_include	./lib/plugins.php:1255		include_once($config['base_path'] . '/lib/poller.php');
 dynamic_include	./lib/plugins.php:1288		include_once($config['base_path'] . '/lib/poller.php');
@@ -415,21 +415,21 @@ dynamic_include	./lib/reports.php:480		include_once($config['base_path'] . '/lib
 dynamic_include	./lib/reports.php:481		include_once($config['base_path'] . '/lib/html_reports.php');
 dynamic_include	./lib/reports.php:755		include_once($config['library_path'] . '/html_tree.php');
 dynamic_include	./lib/reports.php:840		include_once($config['base_path'] . '/lib/time.php');
-dynamic_include	./lib/rrd.php:1269		include ($config['include_path'] . '/global_arrays.php');
-dynamic_include	./lib/rrd.php:1920		include($config['include_path'] . '/global_arrays.php');
-dynamic_include	./lib/rrd.php:2087		include_once($config['library_path'] . '/boost.php');
-dynamic_include	./lib/rrd.php:2149		include($config['include_path'] . '/global_arrays.php');
-dynamic_include	./lib/rrd.php:2704		include_once($config['library_path'] . '/cdef.php');
-dynamic_include	./lib/rrd.php:2705		include_once($config['library_path'] . '/vdef.php');
-dynamic_include	./lib/rrd.php:2706		include_once($config['library_path'] . '/graph_variables.php');
-dynamic_include	./lib/rrd.php:2707		include_once($config['library_path'] . '/boost.php');
-dynamic_include	./lib/rrd.php:2708		include_once($config['library_path'] . '/xml.php');
-dynamic_include	./lib/rrd.php:2709		include($config['include_path'] . '/global_arrays.php');
-dynamic_include	./lib/rrd.php:4078			include($rrdtheme);
-dynamic_include	./lib/rrd.php:4907		include_once($config['library_path'] . '/time.php');
-dynamic_include	./lib/rrd.php:5789			include($themefile);
-dynamic_include	./lib/rrdcheck.php:854			include_once($config['base_path'] . '/lib/rrd.php');
-dynamic_include	./lib/rrdcheck.php:886			include_once($config['library_path'] . '/poller.php');
+dynamic_include	./lib/rrd.php:1333		include ($config['include_path'] . '/global_arrays.php');
+dynamic_include	./lib/rrd.php:1986		include($config['include_path'] . '/global_arrays.php');
+dynamic_include	./lib/rrd.php:2153		include_once($config['library_path'] . '/boost.php');
+dynamic_include	./lib/rrd.php:2215		include($config['include_path'] . '/global_arrays.php');
+dynamic_include	./lib/rrd.php:2770		include_once($config['library_path'] . '/cdef.php');
+dynamic_include	./lib/rrd.php:2771		include_once($config['library_path'] . '/vdef.php');
+dynamic_include	./lib/rrd.php:2772		include_once($config['library_path'] . '/graph_variables.php');
+dynamic_include	./lib/rrd.php:2773		include_once($config['library_path'] . '/boost.php');
+dynamic_include	./lib/rrd.php:2774		include_once($config['library_path'] . '/xml.php');
+dynamic_include	./lib/rrd.php:2775		include($config['include_path'] . '/global_arrays.php');
+dynamic_include	./lib/rrd.php:4172			include($rrdtheme);
+dynamic_include	./lib/rrd.php:5000		include_once($config['library_path'] . '/time.php');
+dynamic_include	./lib/rrd.php:5858			include($themefile);
+dynamic_include	./lib/rrdcheck.php:867			include_once($config['base_path'] . '/lib/rrd.php');
+dynamic_include	./lib/rrdcheck.php:899			include_once($config['library_path'] . '/poller.php');
 dynamic_include	./lib/snmpagent.php:1017				include_once($config['library_path'] . '/poller.php');
 dynamic_include	./lib/template.php:1696		include_once($config['library_path'] . '/data_query.php');
 dynamic_include	./lib/timespan_settings.php:32	include_once($config['base_path'] . '/lib/time.php');
@@ -484,13 +484,14 @@ dynamic_include	./poller_commands.php:52	require_once($config['base_path'] . '/l
 dynamic_include	./poller_dsstats.php:35	require_once($config['base_path'] . '/lib/poller.php');
 dynamic_include	./poller_dsstats.php:36	require_once($config['base_path'] . '/lib/rrd.php');
 dynamic_include	./poller_dsstats.php:37	require_once($config['base_path'] . '/lib/dsstats.php');
-dynamic_include	./poller_maintenance.php:202		include_once($config['library_path'] . '/snmp.php');
+dynamic_include	./poller_maintenance.php:203		include_once($config['library_path'] . '/snmp.php');
 dynamic_include	./poller_maintenance.php:27	require_once($config['library_path'] . '/api_data_source.php');
 dynamic_include	./poller_maintenance.php:28	require_once($config['library_path'] . '/api_device.php');
 dynamic_include	./poller_maintenance.php:29	require_once($config['library_path'] . '/api_graph.php');
 dynamic_include	./poller_maintenance.php:30	include_once($config['library_path'] . '/poller.php');
 dynamic_include	./poller_maintenance.php:31	require_once($config['library_path'] . '/rrd.php');
-dynamic_include	./poller_maintenance.php:32	require_once($config['library_path'] . '/utility.php');
+dynamic_include	./poller_maintenance.php:32	require_once($config['library_path'] . '/rrdcleaner.php');
+dynamic_include	./poller_maintenance.php:33	require_once($config['library_path'] . '/utility.php');
 dynamic_include	./poller_realtime.php:207		include_once($config['library_path'] . '/rrd.php');
 dynamic_include	./poller_realtime.php:27	require_once($config['base_path'] . '/lib/poller.php');
 dynamic_include	./poller_realtime.php:28	require_once($config['base_path'] . '/lib/data_query.php');
@@ -528,6 +529,7 @@ dynamic_include	./reports_user.php:28	include_once($config['library_path'] . '/t
 dynamic_include	./rrdcheck.php:26	include_once ($config['library_path'] . '/functions.php');
 dynamic_include	./rrdcleaner.php:26	include_once ($config['library_path'] . '/functions.php');
 dynamic_include	./rrdcleaner.php:27	include_once ($config['library_path'] . '/rrd.php');
+dynamic_include	./rrdcleaner.php:28	include_once ($config['library_path'] . '/rrdcleaner.php');
 dynamic_include	./script_server.php:351					include_once($include_file);
 dynamic_include	./scripts/ss_mikrotik_snmpget.php:45		include_once($config['base_path'] . '/lib/snmp.php');
 dynamic_include	./scripts/ss_netsnmp_lmsensors.php:24		include($config['base_path'] . '/lib/snmp.php');
@@ -558,7 +560,7 @@ fs_write	./install/functions.php:1067		$stream = fopen($path, 'r+b');
 fs_write	./install/functions.php:1486			file_put_contents($config['base_path'] . '/log/' . $logfile . '.log', sprintf($format_log1, $day, $time, $levelname, $data, PHP_EOL), $flags);
 fs_write	./install/functions.php:1487			file_put_contents($config['base_path'] . '/log/install-complete.log', sprintf($format_log2, $day, $time, $sectionname, $levelname, $data, PHP_EOL), $flags);
 fs_write	./install/functions.php:490			file_put_contents($cacheFile, '<[version]> ' . $cacti_upgrade_version . ' <[status]> ' . $status . ' <[sql]> ' . clean_up_lines($sql) . ' <[error]> ' . $error . PHP_EOL, FILE_APPEND);
-fs_write	./lib/api_device.php:2812							file_put_contents($new_xmlfile, $data);
+fs_write	./lib/api_device.php:2918							file_put_contents($new_xmlfile, $data);
 fs_write	./lib/boost.php:1569		$fileptr = fopen($temp_file, 'wb');
 fs_write	./lib/boost.php:1794								if ($fileptr = fopen($cache_file, 'rb')) {
 fs_write	./lib/cache.php:122			if ($blob === false || @file_put_contents($tmp, $blob, LOCK_EX) === false) {
@@ -569,22 +571,24 @@ fs_write	./lib/csp_report_endpoint.php:332		$fh = @fopen($bucket, 'c+');
 fs_write	./lib/database.php:219					file_put_contents(sys_get_temp_dir() . '/cacti-option.log',
 fs_write	./lib/database.php:2920		file_put_contents(sys_get_temp_dir() . '/cacti-sql.log', get_debug_prefix() . $line, FILE_APPEND);
 fs_write	./lib/database.php:74					file_put_contents(sys_get_temp_dir() . '/cacti-option.log',
-fs_write	./lib/functions.php:1708			$fp = @fopen($logfile, 'a');
-fs_write	./lib/functions.php:1791		$fp = fopen($file_name, 'r');
-fs_write	./lib/functions.php:648			file_put_contents(sys_get_temp_dir() . '/cacti-option.log', get_debug_prefix() . cacti_debug_backtrace($config_name, false, false, 0, 1) . "\n", FILE_APPEND);
-fs_write	./lib/functions.php:8832			if (($f = @fopen($path, 'a'))) {
-fs_write	./lib/functions.php:8841		if (($f = @fopen($path, 'w'))) {
-fs_write	./lib/functions.php:8951				file_put_contents($tmp_file, 'cacti');
-fs_write	./lib/functions.php:919			file_put_contents(sys_get_temp_dir() . '/cacti-option.log', get_debug_prefix() . cacti_debug_backtrace($config_name, false, false, 0, 1) . "\n", FILE_APPEND);
-fs_write	./lib/functions.php:931				file_put_contents(sys_get_temp_dir() . '/cacti-option.log', get_debug_prefix() .
-fs_write	./lib/functions.php:940					file_put_contents(sys_get_temp_dir() . '/cacti-option.log', get_debug_prefix() .
-fs_write	./lib/import.php:679		$f   = fopen($filename, 'r');
-fs_write	./lib/import.php:925							$file = fopen($filename, 'wb');
-fs_write	./lib/installer.php:3550				$file = fopen($cacheFile, "r");
-fs_write	./lib/poller.php:1857									if (file_put_contents($tmpfile, $contents) !== false) {
-fs_write	./lib/poller.php:1869												file_put_contents($mypath, $contents);
-fs_write	./lib/poller.php:1898								file_put_contents($mypath, $contents);
-fs_write	./lib/rrd.php:3847					if ($fp = fopen($graph_data_array['export_realtime'], 'w')) {
+fs_write	./lib/functions.php:1771			$fp = @fopen($logfile, 'a');
+fs_write	./lib/functions.php:1854		$fp = fopen($file_name, 'r');
+fs_write	./lib/functions.php:633			file_put_contents(sys_get_temp_dir() . '/cacti-option.log', get_debug_prefix() . cacti_debug_backtrace($config_name, false, false, 0, 1) . "\n", FILE_APPEND);
+fs_write	./lib/functions.php:904			file_put_contents(sys_get_temp_dir() . '/cacti-option.log', get_debug_prefix() . cacti_debug_backtrace($config_name, false, false, 0, 1) . "\n", FILE_APPEND);
+fs_write	./lib/functions.php:9071			if (($f = @fopen($path, 'a'))) {
+fs_write	./lib/functions.php:9080		if (($f = @fopen($path, 'w'))) {
+fs_write	./lib/functions.php:916				file_put_contents(sys_get_temp_dir() . '/cacti-option.log', get_debug_prefix() .
+fs_write	./lib/functions.php:9198				file_put_contents($tmp_file, 'cacti');
+fs_write	./lib/functions.php:925					file_put_contents(sys_get_temp_dir() . '/cacti-option.log', get_debug_prefix() .
+fs_write	./lib/import.php:1038							$file = fopen($filename, 'wb');
+fs_write	./lib/import.php:756		$f   = fopen($filename, 'r');
+fs_write	./lib/installer.php:3561				$file = fopen($cacheFile, "r");
+fs_write	./lib/poller.php:1889									if (file_put_contents($tmpfile, $contents) !== false) {
+fs_write	./lib/poller.php:1901												file_put_contents($mypath, $contents);
+fs_write	./lib/poller.php:1930								file_put_contents($mypath, $contents);
+fs_write	./lib/rrd.php:3913					if ($fp = fopen($graph_data_array['export_realtime'], 'w')) {
+fs_write	./lib/rrdcleaner.php:545		while (is_link($final) || (($made = @fopen($final, 'x')) === false && file_exists($final))) {
+fs_write	./lib/rrdcleaner.php:629		$handle = fopen($copy, 'r+');
 fs_write	./lib/spikekill.php:893			return @file_put_contents($xmlfile, $output);
 fs_write	./package_import.php:108		if (file_put_contents($xmlfile, $_SESSION['sess_import_package']) === false) {
 fs_write	./package_import.php:442					file_put_contents($xmlfile, $data);
@@ -609,7 +613,7 @@ header_redirect	./aggregate_templates.php:75			header('Location: aggregate_templ
 header_redirect	./aggregate_templates.php:89		header('Location: aggregate_templates.php?header=false&action=edit&id=' . ($success ? $id : get_nfilter_request_var('id')));
 header_redirect	./auth_changepassword.php:116		header('Location: graph_view.php');
 header_redirect	./auth_changepassword.php:238			header('Location: logout.php');
-header_redirect	./auth_changepassword.php:331			header('Location:index.php');
+header_redirect	./auth_changepassword.php:329			header('Location:index.php');
 header_redirect	./automation_devices.php:151			header('Location: automation_devices.php?header=false');
 header_redirect	./automation_devices.php:243			header('Location: automation_devices.php?header=false');
 header_redirect	./automation_devices.php:746		header('Location: automation_devices.php?header=false');
@@ -803,9 +807,10 @@ header_redirect	./graph_templates_items.php:371				header('Location: graph_templ
 header_redirect	./graph_templates_items.php:77			header('Location: graph_templates.php?action=template_edit&id=' . get_request_var('graph_template_id'));
 header_redirect	./graph_templates_items.php:84			header('Location: graph_templates.php?action=template_edit&id=' . get_request_var('graph_template_id'));
 header_redirect	./graph_templates_items.php:91			header('Location: graph_templates.php?action=template_edit&id=' . get_request_var('graph_template_id'));
-header_redirect	./graph_view.php:532		header('Location: graph_view.php?action=list&header=false');
-header_redirect	./graph_view.php:661			header('Location: permission_denied.php');
-header_redirect	./graph_view.php:753				header('Location: permission_denied.php');
+header_redirect	./graph_view.php:571		header('Location: graph_view.php?action=list&header=false');
+header_redirect	./graph_view.php:700			header('Location: permission_denied.php');
+header_redirect	./graph_view.php:770				header('Location: permission_denied.php');
+header_redirect	./graph_view.php:786				header('Location: permission_denied.php');
 header_redirect	./graphs.php:1013						header('Location: aggregate_graphs.php');
 header_redirect	./graphs.php:1031						header('Location: aggregate_graphs.php');
 header_redirect	./graphs.php:1079							header('Location: aggregate_graphs.php');
@@ -927,17 +932,17 @@ header_redirect	./include/themes/sunrise/images/index.php:25	header("Location:..
 header_redirect	./include/themes/sunrise/index.php:25	header("Location:../index.php");
 header_redirect	./include/vendor/index.php:25	header("Location:../index.php");
 header_redirect	./install/upgrades/index.php:25	header("Location:../../index.php");
-header_redirect	./lib/auth.php:1318								header('Location: ' . $config['url_path'] . ($disabled ? 'logout.php?action=disabled' : 'index.php'));
-header_redirect	./lib/auth.php:5439					header('Location: ' . $referer);
-header_redirect	./lib/auth.php:5443					header('Location: graph_view.php');
-header_redirect	./lib/auth.php:5447					header('Location: index.php');
-header_redirect	./lib/auth.php:5453					header('Location: ' . $config['url_path'] . 'graph_view.php' . ($newtheme ? '?newtheme=1':''));
-header_redirect	./lib/auth.php:5455					header('Location: ' . $config['url_path'] . 'index.php' . ($newtheme ? '?newtheme=1':''));
-header_redirect	./lib/auth.php:5460				header('Location: ' . $config['url_path'] . 'graph_view.php' . ($newtheme ? '?newtheme=1':''));
+header_redirect	./lib/auth.php:1536								header('Location: ' . $config['url_path'] . ($disabled ? 'logout.php?action=disabled' : 'index.php'));
+header_redirect	./lib/auth.php:5657					header('Location: ' . $referer);
+header_redirect	./lib/auth.php:5661					header('Location: graph_view.php');
+header_redirect	./lib/auth.php:5665					header('Location: index.php');
+header_redirect	./lib/auth.php:5671					header('Location: ' . $config['url_path'] . 'graph_view.php' . ($newtheme ? '?newtheme=1':''));
+header_redirect	./lib/auth.php:5673					header('Location: ' . $config['url_path'] . 'index.php' . ($newtheme ? '?newtheme=1':''));
+header_redirect	./lib/auth.php:5678				header('Location: ' . $config['url_path'] . 'graph_view.php' . ($newtheme ? '?newtheme=1':''));
 header_redirect	./lib/clog_webapi.php:150			header('Location: ' . get_current_page());
-header_redirect	./lib/functions.php:10601		header('Location: ' . $save_url);
-header_redirect	./lib/functions.php:10622		header('Location: ' . $safe_url, true, $status);
-header_redirect	./lib/html_graph.php:639			header('Location: ' . $page . '?host_id=' . $host_id . '&header=false');
+header_redirect	./lib/functions.php:10848		header('Location: ' . $save_url);
+header_redirect	./lib/functions.php:10869		header('Location: ' . $safe_url, true, $status);
+header_redirect	./lib/html_graph.php:640			header('Location: ' . $page . '?host_id=' . $host_id . '&header=false');
 header_redirect	./lib/html_reports.php:1142				header('Location: ' . get_reports_page());
 header_redirect	./lib/html_reports.php:1148				header('Location: ' . get_reports_page());
 header_redirect	./lib/html_reports.php:1792				header('Location: ' . get_reports_page());
@@ -965,11 +970,11 @@ header_redirect	./locales/index.php:25	header("Location:../index.php");
 header_redirect	./log/index.php:25	header("Location:../index.php");
 header_redirect	./logout.php:137		header('Location: index.php');
 header_redirect	./logout.php:64		header('Location: ' . $slo_url);
-header_redirect	./managers.php:1020				header('Location: managers.php?action=edit&id=' . get_nfilter_request_var('id') . '&tab=notifications&header=false');
-header_redirect	./managers.php:1064					header('Location: managers.php?header=false');
+header_redirect	./managers.php:1022				header('Location: managers.php?action=edit&id=' . get_nfilter_request_var('id') . '&tab=notifications&header=false');
+header_redirect	./managers.php:1066					header('Location: managers.php?header=false');
 header_redirect	./managers.php:899				header('Location: managers.php?action=edit&tab=notifications&id=' . get_request_var('id'));
-header_redirect	./managers.php:952		header('Location: managers.php?action=edit&header=false&id=' . (empty($manager_id) ? get_nfilter_request_var('id') : $manager_id) );
-header_redirect	./managers.php:986				header('Location: managers.php');
+header_redirect	./managers.php:954		header('Location: managers.php?action=edit&header=false&id=' . (empty($manager_id) ? get_nfilter_request_var('id') : $manager_id) );
+header_redirect	./managers.php:988				header('Location: managers.php');
 header_redirect	./mibs/index.php:25	header("Location:../index.php");
 header_redirect	./package_import.php:154					header('Location: package_import.php');
 header_redirect	./package_import.php:185				header('Location: package_import.php?package_location=0');
@@ -986,9 +991,9 @@ header_redirect	./plugins.php:236				header('Location: plugins.php' . ($option !
 header_redirect	./plugins.php:256				header('Location: plugins.php' . ($option != '' ? '&' . $option:''));
 header_redirect	./plugins.php:88					header('Location: plugins.php?state=5' . ($option != '' ? '&' . $option:''));
 header_redirect	./plugins.php:90					header('Location: plugins.php' . ($option != '' ? '?' . $option:''));
-header_redirect	./pollers.php:356			header('Location: pollers.php?header=false&action=edit&id=' . (empty($poller_id) ? get_nfilter_request_var('id') : $poller_id));
-header_redirect	./pollers.php:564			header('Location: pollers.php?header=false');
-header_redirect	./pollers.php:640			header('Location: pollers.php?header=false');
+header_redirect	./pollers.php:370			header('Location: pollers.php?header=false&action=edit&id=' . (empty($poller_id) ? get_nfilter_request_var('id') : $poller_id));
+header_redirect	./pollers.php:578			header('Location: pollers.php?header=false');
+header_redirect	./pollers.php:654			header('Location: pollers.php?header=false');
 header_redirect	./reports_admin.php:139			header('Location: reports_admin.php?action=edit&tab=items&id=' . get_request_var('id'));
 header_redirect	./reports_admin.php:146			header('Location: reports_admin.php?action=edit&tab=items&id=' . get_request_var('id'));
 header_redirect	./reports_admin.php:153			header('Location: reports_admin.php?action=edit&tab=items&id=' . get_request_var('id'));
@@ -1035,38 +1040,38 @@ header_redirect	./tree.php:726			header('Location: tree.php?header=false&action=
 header_redirect	./tree.php:824			header('Location: tree.php?header=false');
 header_redirect	./tree.php:891			header('Location: tree.php?header=false');
 header_redirect	./tree.php:97			header('Location: tree.php?header=false');
-header_redirect	./user_admin.php:1085				header('Location: user_admin.php&header=false');
-header_redirect	./user_admin.php:111		header('Location: user_admin.php?action=user_edit&header=false&tab=' .  get_nfilter_request_var('tab') . '&id=' . get_filter_request_var('id'));
-header_redirect	./user_admin.php:1182				header('Location: user_admin.php&header=false');
-header_redirect	./user_admin.php:1347				header('Location: user_admin.php&header=false');
-header_redirect	./user_admin.php:148			header('Location: user_admin.php?action=user_edit&header=false&tab=permsd&id=' . get_nfilter_request_var('id'));
-header_redirect	./user_admin.php:1491				header('Location: user_admin.php&header=false');
-header_redirect	./user_admin.php:174			header('Location: user_admin.php?action=user_edit&header=false&tab=permsg&id=' . get_nfilter_request_var('id'));
-header_redirect	./user_admin.php:200			header('Location: user_admin.php?action=user_edit&header=false&tab=permste&id=' . get_nfilter_request_var('id'));
-header_redirect	./user_admin.php:225			header('Location: user_admin.php?action=user_edit&header=false&tab=permsgr&id=' . get_nfilter_request_var('id'));
-header_redirect	./user_admin.php:251			header('Location: user_admin.php?action=user_edit&header=false&tab=permstr&id=' . get_nfilter_request_var('id'));
-header_redirect	./user_admin.php:353			header('Location: user_admin.php?header=false');
-header_redirect	./user_admin.php:480			header('Location: user_admin.php?header=false');
-header_redirect	./user_admin.php:570				header('Location: user_admin.php?action=user_edit&header=false&tab=graph_perms_edit&id=' . get_nfilter_request_var('id'));
-header_redirect	./user_admin.php:803		header('Location: user_admin.php?action=user_edit&header=false&id=' . (empty($user_id) ? get_filter_request_var('id') : $user_id));
-header_redirect	./user_admin.php:845		header('Location: user_admin.php?action=user_edit&header=false&tab=graph_perms_edit&id=' . get_request_var('user_id'));
-header_redirect	./user_admin.php:887				header('Location: user_admin.php&header=false');
+header_redirect	./user_admin.php:1093				header('Location: user_admin.php&header=false');
+header_redirect	./user_admin.php:112		header('Location: user_admin.php?action=user_edit&header=false&tab=' .  get_nfilter_request_var('tab') . '&id=' . get_filter_request_var('id'));
+header_redirect	./user_admin.php:1190				header('Location: user_admin.php&header=false');
+header_redirect	./user_admin.php:1355				header('Location: user_admin.php&header=false');
+header_redirect	./user_admin.php:149			header('Location: user_admin.php?action=user_edit&header=false&tab=permsd&id=' . get_nfilter_request_var('id'));
+header_redirect	./user_admin.php:1499				header('Location: user_admin.php&header=false');
+header_redirect	./user_admin.php:175			header('Location: user_admin.php?action=user_edit&header=false&tab=permsg&id=' . get_nfilter_request_var('id'));
+header_redirect	./user_admin.php:201			header('Location: user_admin.php?action=user_edit&header=false&tab=permste&id=' . get_nfilter_request_var('id'));
+header_redirect	./user_admin.php:226			header('Location: user_admin.php?action=user_edit&header=false&tab=permsgr&id=' . get_nfilter_request_var('id'));
+header_redirect	./user_admin.php:252			header('Location: user_admin.php?action=user_edit&header=false&tab=permstr&id=' . get_nfilter_request_var('id'));
+header_redirect	./user_admin.php:354			header('Location: user_admin.php?header=false');
+header_redirect	./user_admin.php:481			header('Location: user_admin.php?header=false');
+header_redirect	./user_admin.php:571				header('Location: user_admin.php?action=user_edit&header=false&tab=graph_perms_edit&id=' . get_nfilter_request_var('id'));
+header_redirect	./user_admin.php:811		header('Location: user_admin.php?action=user_edit&header=false&id=' . (empty($user_id) ? get_filter_request_var('id') : $user_id));
+header_redirect	./user_admin.php:853		header('Location: user_admin.php?action=user_edit&header=false&tab=graph_perms_edit&id=' . get_request_var('user_id'));
+header_redirect	./user_admin.php:895				header('Location: user_admin.php&header=false');
 header_redirect	./user_domains.php:160		header('Location: user_domains.php?header=false&action=edit&domain_id=' . (empty($domain_id) ? get_nfilter_request_var('domain_id') : $domain_id));
 header_redirect	./user_domains.php:235			header('Location: user_domains.php?header=false');
 header_redirect	./user_domains.php:301			header('Location: user_domains.php?header=false');
-header_redirect	./user_group_admin.php:328		header('Location: user_group_admin.php?action=edit&header=false&tab=' .  get_nfilter_request_var('tab') . '&id=' . get_filter_request_var('id'));
-header_redirect	./user_group_admin.php:365			header('Location: user_group_admin.php?action=edit&header=false&tab=permsd&id=' . get_nfilter_request_var('id'));
-header_redirect	./user_group_admin.php:391			header('Location: user_group_admin.php?action=edit&header=false&tab=permsg&id=' . get_nfilter_request_var('id'));
-header_redirect	./user_group_admin.php:417			header('Location: user_group_admin.php?action=edit&header=false&tab=permste&id=' . get_nfilter_request_var('id'));
-header_redirect	./user_group_admin.php:443			header('Location: user_group_admin.php?action=edit&header=false&tab=permstr&id=' . get_nfilter_request_var('id'));
-header_redirect	./user_group_admin.php:468			header('Location: user_group_admin.php?action=edit&header=false&tab=members&id=' . get_nfilter_request_var('id'));
-header_redirect	./user_group_admin.php:506			header('Location: user_group_admin.php?header=false');
-header_redirect	./user_group_admin.php:589			header('Location: user_group_admin.php?header=false');
-header_redirect	./user_group_admin.php:661			header('Location: user_group_admin.php?action=edit&header=false&tab=general&id=' . (isset($group_id) && $group_id > 0 ? $group_id : get_nfilter_request_var('id')));
-header_redirect	./user_group_admin.php:678			header('Location: user_group_admin.php?action=edit&header=false&tab=realms&id=' . get_request_var('id'));
-header_redirect	./user_group_admin.php:699			header('Location: user_group_admin.php?action=edit&header=false&tab=settings&id=' . get_nfilter_request_var('id'));
-header_redirect	./user_group_admin.php:706		header('Location: user_group_admin.php?action=edit&header=false&tab=general&id=' .  get_nfilter_request_var('id'));
-header_redirect	./user_group_admin.php:737		header('Location: user_group_admin.php?action=edit&header=false&tab=gperms&id=' . get_request_var('group_id'));
+header_redirect	./user_group_admin.php:329		header('Location: user_group_admin.php?action=edit&header=false&tab=' .  get_nfilter_request_var('tab') . '&id=' . get_filter_request_var('id'));
+header_redirect	./user_group_admin.php:366			header('Location: user_group_admin.php?action=edit&header=false&tab=permsd&id=' . get_nfilter_request_var('id'));
+header_redirect	./user_group_admin.php:392			header('Location: user_group_admin.php?action=edit&header=false&tab=permsg&id=' . get_nfilter_request_var('id'));
+header_redirect	./user_group_admin.php:418			header('Location: user_group_admin.php?action=edit&header=false&tab=permste&id=' . get_nfilter_request_var('id'));
+header_redirect	./user_group_admin.php:444			header('Location: user_group_admin.php?action=edit&header=false&tab=permstr&id=' . get_nfilter_request_var('id'));
+header_redirect	./user_group_admin.php:469			header('Location: user_group_admin.php?action=edit&header=false&tab=members&id=' . get_nfilter_request_var('id'));
+header_redirect	./user_group_admin.php:507			header('Location: user_group_admin.php?header=false');
+header_redirect	./user_group_admin.php:590			header('Location: user_group_admin.php?header=false');
+header_redirect	./user_group_admin.php:662			header('Location: user_group_admin.php?action=edit&header=false&tab=general&id=' . (isset($group_id) && $group_id > 0 ? $group_id : get_nfilter_request_var('id')));
+header_redirect	./user_group_admin.php:679			header('Location: user_group_admin.php?action=edit&header=false&tab=realms&id=' . get_request_var('id'));
+header_redirect	./user_group_admin.php:700			header('Location: user_group_admin.php?action=edit&header=false&tab=settings&id=' . get_nfilter_request_var('id'));
+header_redirect	./user_group_admin.php:707		header('Location: user_group_admin.php?action=edit&header=false&tab=general&id=' .  get_nfilter_request_var('id'));
+header_redirect	./user_group_admin.php:738		header('Location: user_group_admin.php?action=edit&header=false&tab=gperms&id=' . get_request_var('group_id'));
 header_redirect	./utilities.php:107			header('Location: utilities.php');
 header_redirect	./utilities.php:113			header('Location: utilities.php?action=view_snmpagent_cache');exit;
 header_redirect	./utilities.php:1335			header('Location: utilities.php?action=view_logfile&filename=' . rawurlencode($logbase));
@@ -1082,5 +1087,5 @@ header_redirect	./vdef.php:59			header('Location: vdef.php?header=false&action=e
 header_redirect	./vdef.php:67			header('Location: vdef.php?header=false&action=edit&id=' . get_request_var('vdef_id'));
 header_redirect	./vdef.php:688		header('Location: vdef.php?action=edit&header=false&id=' . get_request_var('id'));
 xml_parse	./install/functions.php:674				$xmlget = simplexml_load_string($xml);
-xml_parse	./lib/import.php:578		$xmlget = simplexml_load_string($data);
-xml_parse	./lib/import.php:753		$xmlget = simplexml_load_string($xml);
+xml_parse	./lib/import.php:655		$xmlget = simplexml_load_string($data);
+xml_parse	./lib/import.php:835		$xmlget = simplexml_load_string($xml);
