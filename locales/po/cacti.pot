@@ -20352,3 +20352,7 @@ msgstr ""
 #: user_admin.php
 msgid "The new username is not valid."
 msgstr ""
+
+#: lib/timespan_settings.php:139
+msgid "The custom date range is not valid.  The previous range is still shown."
+msgstr ""
