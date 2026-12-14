@@ -89,6 +89,13 @@ test('syncing a device template says how many devices that are not up were skipp
 		->and($res['headers'])->toContain('Location: host_templates.php?header=false');
 });
 
+test('the delete data input field dialog posts back to its method and closes on cancel', function () {
+	$out = form_validation_probe('field_remove_confirm')['out'];
+
+	expect($out['form_action'])->toBe('data_input.php?action=edit&id=63')
+		->and($out['html'])->toMatch("/\\\$\\('#cancel'\\)\\.on\\('click', function\\(\\) \\{\\s*\\\$\\('#cdialog'\\)\\.dialog\\('close'\\);/");
+});
+
 test('changing the sort type of a tree sorts the whole tree from its root level', function () {
 	$res = form_validation_probe('tree_save:sort');
 

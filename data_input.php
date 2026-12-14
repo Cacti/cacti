@@ -386,7 +386,7 @@ function field_remove_confirm() {
 	get_filter_request_var('data_input_id');
 	/* ==================================================== */
 
-	form_start('data_input.php?action=edit&id' . get_request_var('data_input_id'));
+	form_start('data_input.php?action=edit&id=' . get_request_var('data_input_id'));
 
 	html_start_box('', '100%', '', '3', 'center', '');
 
@@ -418,6 +418,11 @@ function field_remove_confirm() {
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	$(function() {
+		$('#cancel').on('click', function() {
+			$('#cdialog').dialog('close');
+			$('.delete').blur();
+		});
+
 		$('#continue').on('click', function(data) {
 			$.post('data_input.php?action=field_remove', {
 				__csrf_magic: csrfMagicToken,

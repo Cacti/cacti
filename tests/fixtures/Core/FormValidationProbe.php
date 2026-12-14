@@ -166,6 +166,7 @@ function sql_save($save, $table, $key = 'id', $autoinc = true) {
 }
 
 function form_start($action, $id = '') {
+	$GLOBALS['probe_form_action'] = $action;
 }
 
 function html_start_box($label, ...$args) {
@@ -381,6 +382,25 @@ try {
 			$GLOBALS['probe']['messages'] = array();
 			probe_request(array('selected_items' => 'x', 'drp_action' => '3'));
 			\FormProbe\form_actions();
+
+			break;
+		case 'field_remove_confirm':
+			function html_end_box(...$args) {
+			}
+
+			function form_end(...$args) {
+			}
+
+			$pdo->exec('CREATE TABLE data_input_fields (id INTEGER, data_name TEXT, name TEXT)');
+			$pdo->exec("INSERT INTO data_input_fields VALUES (9, 'load_1min', '1 Minute Average')");
+
+			probe_load('data_input.php', 'field_remove_confirm');
+			probe_request(array('id' => '9', 'data_input_id' => '63'));
+
+			ob_start();
+			\FormProbe\field_remove_confirm();
+			$GLOBALS['probe']['out']['html'] = ob_get_clean();
+			$GLOBALS['probe']['out']['form_action'] = $GLOBALS['probe_form_action'];
 
 			break;
 		case 'tree_rename':
