@@ -22,10 +22,6 @@ function db_fetch_cell($sql, $column = '', $log = true, $connection = false) {
 	return $GLOBALS['db_reconnect_connection_is_healthy'] ? 1 : false;
 }
 
-function db_close(&$connection = false) {
-	return true;
-}
-
 function db_connect_real(...$args) {
 	return $GLOBALS['db_reconnect_replacement'];
 }
@@ -36,11 +32,13 @@ if ($source === false) {
 	throw new \RuntimeException('Unable to read lib/database.php for the reconnect integration test.');
 }
 
-if (preg_match('/function db_check_reconnect\(.*?^}\R/ms', $source, $matches) !== 1) {
-	throw new \RuntimeException('Unable to extract db_check_reconnect() for the reconnect integration test.');
-}
+foreach (array('db_current_connection', 'db_check_reconnect') as $function) {
+	if (preg_match('/function ' . $function . '\(.*?^}\R/ms', $source, $matches) !== 1) {
+		throw new \RuntimeException('Unable to extract ' . $function . '() for the reconnect integration test.');
+	}
 
-eval('namespace DbReconnectHandleIntegrationTest;' . $matches[0]); // nosemgrep: php.lang.security.eval-use.eval-use
+	eval('namespace DbReconnectHandleIntegrationTest; use WeakMap;' . $matches[0]); // nosemgrep: php.lang.security.eval-use.eval-use
+}
 
 beforeEach(function () {
 	$old_connection = new \stdClass();
