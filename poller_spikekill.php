@@ -212,48 +212,117 @@ function debug(string $message) : void {
 }
 
 /**
- * Checks whether a file in the backup folder is one that Spikekill made. The
- * folder is a setting, so it can also hold other files, or be the RRA folder.
+ * Lists the RRDfiles that Data Sources use, with one query for the whole run.
  *
- * @param string $directory The backup folder.
- * @param string $file      The name of the file in it.
+ * A path is read as get_data_source_path() and the poller read it: a name without
+ * a folder is in the RRA folder. Other spellings of a path, and links, lead to the
+ * same file.
  *
- * @return bool True when Spikekill made the file.
+ * @return array|false The real paths of the files and the file names of all paths, as lower case
+ *                     keys because some file systems ignore case, or false when the query failed.
  */
-function is_spike_backup(string $directory, string $file) : bool {
-	// before 1.2.32 the seed was a decimal number
-	$seed = '([0-9a-f]{16}|[0-9]{1,10})';
-
-	if (preg_match('/\.backup\.' . $seed . '\.rrd$/D', $file) || preg_match('/\.rrd\.' . $seed . '$/D', $file)) {
-		return true;
-	}
-
-	if (preg_match('/\.dump\.' . $seed . '$/D', $file, $matches)) {
-		// a decimal number can also end the name of some other dump, such as a date
-		return strlen($matches[1]) == 16 || str_contains((string) @file_get_contents($directory . '/' . $file, false, null, 0, 1024), '<!DOCTYPE rrd');
-	}
-
-	if (!str_ends_with($file, '.rrd')) {
-		return false;
-	}
-
-	// the first copy has the name of the RRDfile of a Data Source, so do not take the RRDfile itself for its copy
-	$paths = db_fetch_assoc_prepared('SELECT data_source_path
+function get_used_rrdfiles() : array|false {
+	// the first row is always present, so a result without it means that the query failed
+	$paths = db_fetch_assoc('SELECT "" AS path
+		UNION ALL
+		SELECT data_source_path
 		FROM data_template_data
-		WHERE SUBSTRING_INDEX(data_source_path, "/", -1) = ?',
-		[$file]);
+		WHERE local_data_id > 0
+		UNION ALL
+		SELECT rrd_path
+		FROM poller_item');
 
-	if (!cacti_sizeof($paths)) {
+	if (!is_array($paths) || !cacti_sizeof($paths)) {
 		return false;
 	}
 
-	foreach ($paths as $path) {
-		if (realpath(str_replace('<path_rra>', CACTI_PATH_RRA, $path['data_source_path'])) === realpath($directory . '/' . $file)) {
-			return false;
+	$used = ['files' => [], 'names' => []];
+
+	// PHP removes the double paths, because MariaDB takes names that differ only in case for equal
+	foreach (array_unique(array_column($paths, 'path')) as $path) {
+		$path = str_replace(['<path_rra>', '<path_cacti>'], [CACTI_PATH_RRA, CACTI_PATH_BASE], trim((string) $path));
+
+		if ($path === '') {
+			continue;
+		}
+
+		// a backslash separates folders on Windows and can be part of a name elsewhere
+		foreach (array_unique([$path, str_replace('\\', '/', $path)]) as $file) {
+			if (!preg_match('~^(?:[/\\\\]|[a-z]:)~i', $file)) {
+				$file = CACTI_PATH_RRA . '/' . $file;
+			}
+
+			$used['names'][strtolower(basename($file))] = true;
+
+			$file = realpath($file);
+
+			if ($file !== false) {
+				$used['files'][strtolower($file)] = true;
+			}
 		}
 	}
 
-	return true;
+	return $used;
+}
+
+/**
+ * Checks whether the number in the name of a file is one that Spikekill gives.
+ *
+ * Until 1.2.31 it was a decimal random number. Only numbers of nine or ten digits are
+ * accepted, which nearly all were, and none that reads as a date or is close to the time
+ * of the file, because an administrator can name a copy like that.
+ *
+ * @param string $seed  The number.
+ * @param int    $mtime The modification time of the file.
+ *
+ * @return bool True when Spikekill can have given the number.
+ */
+function is_spike_seed(string $seed, int $mtime) : bool {
+	if (preg_match('/^[0-9a-f]{16}$/D', $seed)) {
+		return true;
+	}
+
+	return preg_match('/^[1-9][0-9]{8,9}$/D', $seed) && (int) $seed <= 2147483647 && abs((int) $seed - $mtime) > 86400 &&
+		!preg_match('/^20[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])([01][0-9]|2[0-3])$/D', $seed);
+}
+
+/**
+ * Checks whether a file in the backup folder is one that Spikekill made. The
+ * folder is a setting, so it can also hold other files, or be the RRA folder.
+ *
+ * @param string     $filepath The path of the file.
+ * @param int        $mtime    The modification time of the file.
+ * @param array|null $used     The result of get_used_rrdfiles(), read when a file needs it.
+ *
+ * @return bool True when Spikekill made the file.
+ */
+function is_spike_backup(string $filepath, int $mtime, array|false|null &$used) : bool {
+	$file = basename($filepath);
+
+	if (preg_match('/\.dump\.([0-9a-f]+)$/D', $file, $matches)) {
+		$made = is_spike_seed($matches[1], $mtime) &&
+			(strlen($matches[1]) == 16 || str_contains((string) @file_get_contents($filepath, false, null, 0, 1024), '<!DOCTYPE rrd'));
+	} elseif (preg_match('/\.backup\.([0-9a-f]+)\.rrd$/D', $file, $matches) || preg_match('/\.rrd\.([0-9a-f]+)$/D', $file, $matches)) {
+		$made = is_spike_seed($matches[1], $mtime);
+	} else {
+		$made = str_ends_with($file, '.rrd');
+	}
+
+	if (!$made) {
+		return false;
+	}
+
+	if ($used === null) {
+		$used = get_used_rrdfiles();
+	}
+
+	// whatever its name is, a file that a Data Source uses is not a copy
+	if ($used === false || isset($used['files'][strtolower((string) realpath($filepath))])) {
+		return false;
+	}
+
+	// the first copy of an RRDfile has the same name as the RRDfile
+	return isset($matches[1]) || isset($used['names'][strtolower($file)]);
 }
 
 function purge_spike_backups() : mixed {
@@ -261,6 +330,7 @@ function purge_spike_backups() : mixed {
 	$retention = intval(read_config_option('spikekill_purge'));
 
 	$purges = 0;
+	$used   = null;
 
 	if (empty($retention)) {
 		return false;
@@ -275,10 +345,10 @@ function purge_spike_backups() : mixed {
 			foreach ($files as $file) {
 				$filepath = $directory . '/' . $file;
 
-				if (is_file($filepath)) {
+				if (is_file($filepath) && !is_link($filepath)) {
 					$mtime = filemtime($filepath);
 
-					if ($mtime < $earlytime && is_spike_backup($directory, $file)) {
+					if ($mtime !== false && $mtime < $earlytime && is_spike_backup($filepath, $mtime, $used)) {
 						if (is_writable($filepath)) {
 							unlink($filepath);
 							$purges++;
