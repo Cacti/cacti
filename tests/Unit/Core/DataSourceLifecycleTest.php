@@ -41,3 +41,15 @@ test('a data source moved to another data template has its items linked to that 
 		['id' => 2474, 'local_data_template_rrd_id' => 999, 'data_template_id' => 318, 'rrd_maximum' => 'U', 'rrd_minimum' => '0'],
 	])->and($result['saved_again'][0]['rrd_minimum'])->toBe('5');
 });
+
+test('a data template item added to a template in use gets a valid name and the template defaults', function () {
+	$items = data_source_lifecycle_probe('rrd_add')['items'];
+
+	expect(array_column($items, 'data_source_name'))->toBe(['ds_1', 'ds_1', 'ds_1', 'ds_2', 'ds_2', 'ds_2'])
+		->and(array_unique(array_column($items, 'rrd_maximum')))->toBe(['U'])
+		->and(array_column($items, 'rrd_heartbeat'))->toBe([1200, 120, 1200, 1200, 120, 1200]);
+
+	foreach (array_unique(array_column($items, 'data_source_name')) as $name) {
+		expect(preg_match('/^[a-zA-Z0-9_]{1,19}$/', $name))->toBe(1);
+	}
+});

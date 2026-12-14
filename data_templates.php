@@ -610,7 +610,7 @@ function template_rrd_add() {
 			break;
 		} else {
 			$i++;
-			$dsname = 'ds (' . $i . ')';
+			$dsname = 'ds_' . $i;
 
 			if ($i > 100) {
 				break;
@@ -618,25 +618,40 @@ function template_rrd_add() {
 		}
 	}
 
+	/* new items start with the heartbeat of the data source profile */
+	$heartbeat = db_fetch_cell_prepared('SELECT dsp.heartbeat
+		FROM data_template_data AS dtd
+		INNER JOIN data_source_profiles AS dsp
+		ON dsp.id = dtd.data_source_profile_id
+		WHERE dtd.data_template_id = ?
+		AND dtd.local_data_id = 0',
+		array(get_request_var('id')));
+
+	if (empty($heartbeat)) {
+		$heartbeat = 600;
+	}
+
 	db_execute_prepared('INSERT IGNORE INTO data_template_rrd
 		(hash, data_template_id, rrd_maximum, rrd_minimum, rrd_heartbeat, data_source_type_id, data_source_name)
-	    VALUES (?, ?, "U", 0, 600, 1, ?)', array($hash, get_request_var('id'), $dsname));
+	    VALUES (?, ?, "U", 0, ?, 1, ?)', array($hash, get_request_var('id'), $heartbeat, $dsname));
 
 	$data_template_rrd_id = db_fetch_insert_id();
 
 	/* add this data template item to each data source using this data template */
-	$children = db_fetch_assoc_prepared('SELECT local_data_id
-		FROM data_template_data
-		WHERE data_template_id = ?
-		AND local_data_id > 0',
+	$children = db_fetch_assoc_prepared('SELECT dtd.local_data_id, dsp.heartbeat
+		FROM data_template_data AS dtd
+		LEFT JOIN data_source_profiles AS dsp
+		ON dsp.id = dtd.data_source_profile_id
+		WHERE dtd.data_template_id = ?
+		AND dtd.local_data_id > 0',
 		array(get_request_var('id')));
 
 	if (cacti_sizeof($children)) {
 		foreach ($children as $item) {
 			db_execute_prepared('INSERT IGNORE INTO data_template_rrd
 				(local_data_template_rrd_id, local_data_id, data_template_id, rrd_maximum, rrd_minimum, rrd_heartbeat, data_source_type_id, data_source_name)
-				VALUES (?, ?, ?, 0, 0, 600, 1, ?)',
-				array($data_template_rrd_id, $item['local_data_id'], get_request_var('id'), $dsname));
+				VALUES (?, ?, ?, "U", 0, ?, 1, ?)',
+				array($data_template_rrd_id, $item['local_data_id'], get_request_var('id'), (empty($item['heartbeat']) ? $heartbeat : $item['heartbeat']), $dsname));
 		}
 	}
 

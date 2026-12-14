@@ -158,6 +158,21 @@ switch ($scenario) {
 		$result['saved_again'] = $items();
 
 		break;
+	case 'rrd_add':
+		cacti_fixture_source_function($root . '/data_templates.php', 'template_rrd_add', '');
+
+		$pdo->exec("INSERT INTO data_source_profiles (id, hash, name, step, heartbeat) VALUES (2, 'p2', 'template', 300, 1200), (3, 'p3', 'fast', 60, 120)");
+		$pdo->exec("INSERT INTO data_template_data (local_data_template_data_id, local_data_id, data_template_id, data_input_id, name, data_source_profile_id) VALUES (0, 0, 433, 2, 'copy', 2), (1, 1439, 433, 2, 'one', 3), (1, 1440, 433, 2, 'two', 0)");
+		$pdo->exec("INSERT INTO data_template_rrd (local_data_template_rrd_id, local_data_id, data_template_id, rrd_maximum, data_source_name) VALUES (0, 0, 433, 'U', 'ds')");
+
+		$GLOBALS['request'] = ['id' => 433];
+
+		template_rrd_add();
+		template_rrd_add();
+
+		$result['items'] = $rows("SELECT local_data_id, data_source_name, rrd_maximum, rrd_minimum, rrd_heartbeat FROM data_template_rrd WHERE data_source_name != 'ds' ORDER BY data_source_name, local_data_id");
+
+		break;
 	default:
 		fwrite(STDERR, "unknown scenario '$scenario'\n");
 
