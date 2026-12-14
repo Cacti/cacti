@@ -2057,12 +2057,6 @@ th.sortable {
 	padding-right: 8px;
 }
 
-/* The sort arrow sits 3px in from the cell edge and is about 7px wide, so
-   leave room for it; otherwise right-aligned titles run into the arrow. */
-.tableHeader th.sortable > div {
-	padding-right: 14px;
-}
-
 .tableHeaderColumnSelected {
 	background: var(--dp-accent-soft);
 }
