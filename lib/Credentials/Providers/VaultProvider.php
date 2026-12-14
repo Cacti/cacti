@@ -289,7 +289,7 @@ class VaultProvider extends AbstractProvider {
 
 			$decoded = $this->decodeJson($body);
 
-			if ($decoded === null || !isset($decoded['auth']['client_token'])) {
+			if ($decoded === null || !is_string($decoded['auth']['client_token'] ?? null)) {
 				return [null, __('%s AppRole login returned no client token.', $this->product())];
 			}
 

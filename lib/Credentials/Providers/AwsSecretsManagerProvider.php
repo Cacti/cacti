@@ -273,7 +273,7 @@ class AwsSecretsManagerProvider extends AbstractProvider {
 
 		$decoded = $this->decodeJson($body);
 
-		if ($decoded === null || !isset($decoded['AccessKeyId'], $decoded['SecretAccessKey'])) {
+		if ($decoded === null || !is_string($decoded['AccessKeyId'] ?? null) || !is_string($decoded['SecretAccessKey'] ?? null) || !is_string($decoded['Token'] ?? '')) {
 			return [null, __('The ECS credentials endpoint returned no usable credentials.')];
 		}
 
@@ -382,7 +382,7 @@ class AwsSecretsManagerProvider extends AbstractProvider {
 
 		$decoded = $this->decodeJson($cbody);
 
-		if ($decoded === null || !isset($decoded['AccessKeyId'], $decoded['SecretAccessKey'])) {
+		if ($decoded === null || !is_string($decoded['AccessKeyId'] ?? null) || !is_string($decoded['SecretAccessKey'] ?? null) || !is_string($decoded['Token'] ?? '')) {
 			return [null, __('The instance metadata service returned no usable credentials.')];
 		}
 

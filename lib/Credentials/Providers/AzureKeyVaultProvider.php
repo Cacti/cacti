@@ -175,7 +175,7 @@ class AzureKeyVaultProvider extends AbstractProvider {
 
 		$decoded = $this->decodeJson($body);
 
-		if ($decoded === null || !isset($decoded['value'])) {
+		if ($decoded === null || !is_string($decoded['value'] ?? null)) {
 			return [false, null, __('Azure returned an unexpected response reading the secret.')];
 		}
 
@@ -222,7 +222,7 @@ class AzureKeyVaultProvider extends AbstractProvider {
 
 		$decoded = $this->decodeJson($resp);
 
-		if ($decoded === null || !isset($decoded['access_token'])) {
+		if ($decoded === null || !is_string($decoded['access_token'] ?? null)) {
 			return [null, __('Azure token request returned no access token.')];
 		}
 
@@ -253,7 +253,7 @@ class AzureKeyVaultProvider extends AbstractProvider {
 
 		$decoded = $this->decodeJson($resp);
 
-		if ($decoded === null || !isset($decoded['access_token'])) {
+		if ($decoded === null || !is_string($decoded['access_token'] ?? null)) {
 			return [null, __('The Managed Identity endpoint returned no access token.')];
 		}
 

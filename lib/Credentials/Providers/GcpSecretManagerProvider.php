@@ -148,7 +148,7 @@ class GcpSecretManagerProvider extends AbstractProvider {
 
 		$decoded = $this->decodeJson($body);
 
-		if ($decoded === null || !isset($decoded['payload']['data'])) {
+		if ($decoded === null || !is_string($decoded['payload']['data'] ?? null)) {
 			return [false, null, __('Google Cloud returned an unexpected response reading the secret.')];
 		}
 
@@ -225,7 +225,7 @@ class GcpSecretManagerProvider extends AbstractProvider {
 
 		$decoded = $this->decodeJson($resp);
 
-		if ($decoded === null || !isset($decoded['access_token'])) {
+		if ($decoded === null || !is_string($decoded['access_token'] ?? null)) {
 			return [null, __('Google Cloud token request returned no access token.')];
 		}
 
@@ -275,7 +275,7 @@ class GcpSecretManagerProvider extends AbstractProvider {
 
 		$decoded = $this->decodeJson($resp);
 
-		if ($decoded === null || !isset($decoded['access_token'])) {
+		if ($decoded === null || !is_string($decoded['access_token'] ?? null)) {
 			return [null, __('The GCE metadata server returned no access token.')];
 		}
 
