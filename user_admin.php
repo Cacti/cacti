@@ -2212,7 +2212,7 @@ function user() : void {
 	$sql_limit = ' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows;
 
 	$user_list = db_fetch_assoc_prepared("SELECT ua.id, ua.username, ua.full_name,
-		ua.realm, ua.enabled, ua.disabled_reason, ua.policy_graphs, ua.policy_hosts, ua.policy_graph_templates,
+		ua.realm, ua.enabled, ua.disabled_reason, ua.lastlogin, ua.policy_graphs, ua.policy_hosts, ua.policy_graph_templates,
 		time, MAX(UNIX_TIMESTAMP(time)) as dtime
 		FROM user_auth AS ua
 		LEFT JOIN (
@@ -2284,7 +2284,11 @@ function user() : void {
 				$last_login = __('N/A');
 			} else {
 				$last_login = date('l, F d, Y H:i:s ', $user['dtime']);
-				$last_login .= '(' . __('%d Days', intdiv(time() - (int) $user['dtime'], 86400)) . ')';
+			}
+
+			// The days the inactive account policy counts, from the last successful sign in
+			if ($user['lastlogin'] > 0) {
+				$last_login .= ' (' . __('%d Days', intdiv(time() - (int) $user['lastlogin'], 86400)) . ')';
 			}
 
 			if ($user['enabled'] == 'on') {

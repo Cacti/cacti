@@ -536,13 +536,23 @@ test('sign in refuses an expired account and warns one close to the limit', func
 
 	expect($allowed->success)->toBeTrue()
 		->and(json_encode($_SESSION))->toContain('Your account had not been used for 85 days.')
-		->and(expiry_enabled([7]))->toBe([7 => 'on']);
+		->and(expiry_enabled([7]))->toBe([7 => 'on'])
+		->and((int) expiry_column(7, 'lastlogin'))->toBeGreaterThanOrEqual($this->now);
 
-	expect(\secpass_login_expiry_check(7, $this->now))->toBeTrue();
+	// The period restarts before the forced password check, which may redirect
+	\db_execute_prepared('UPDATE user_auth SET lastlogin = ? WHERE id = 7', [$this->now - 50 * DAY]);
+
+	expect(\secpass_login_expiry_check(7, $this->now))->toBeTrue()
+		->and((int) expiry_column(7, 'lastlogin'))->toBe($this->now);
 
 	expiry_setting('secpass_expireaccount', '0');
 
-	expect(\secpass_login_expiry_check(8, $this->now))->toBeTrue();
+	expect(\secpass_login_expiry_check(8, $this->now))->toBeTrue()
+		->and(expiry_enabled([8]))->toBe([8 => '']);
+
+	// A remember-me sign in checks the policy through the same function
+	expect(file_get_contents(expiry_root() . '/lib/auth.php'))
+		->toContain("if (!auth_cookie_user_currently_allowed(\$user_info) || !secpass_login_expiry_check((int) \$user_info['id'], time())) {");
 });
 
 test('the settings accept any whole number of days up to ten years, including the old list values', function () : void {
@@ -602,9 +612,9 @@ test('User Management marks and filters accounts disabled for inactivity and sho
 	$GLOBALS['expiry_request']   = ['filter' => '', 'realm' => -1, 'group' => -1, 'login' => 0, 'status' => $status, 'rows' => 30, 'page' => 1, 'sort_column' => 'username', 'sort_direction' => 'ASC'];
 	$GLOBALS['expiry_cells']     = [];
 	$GLOBALS['expiry_list_rows'] = [
-		['id' => 7, 'username' => 'idle', 'full_name' => '', 'realm' => 0, 'enabled' => '', 'disabled_reason' => 'inactive', 'policy_graphs' => 1, 'policy_hosts' => 1, 'policy_graph_templates' => 1, 'dtime' => $this->now - 100 * DAY],
-		['id' => 8, 'username' => 'manual', 'full_name' => '', 'realm' => 0, 'enabled' => '', 'disabled_reason' => '', 'policy_graphs' => 1, 'policy_hosts' => 1, 'policy_graph_templates' => 1, 'dtime' => null],
-		['id' => 9, 'username' => 'active', 'full_name' => '', 'realm' => 0, 'enabled' => 'on', 'disabled_reason' => '', 'policy_graphs' => 1, 'policy_hosts' => 1, 'policy_graph_templates' => 1, 'dtime' => $this->now - 2 * DAY],
+		['id' => 7, 'username' => 'idle', 'full_name' => '', 'realm' => 0, 'enabled' => '', 'disabled_reason' => 'inactive', 'lastlogin' => $this->now - 100 * DAY, 'policy_graphs' => 1, 'policy_hosts' => 1, 'policy_graph_templates' => 1, 'dtime' => $this->now - 100 * DAY],
+		['id' => 8, 'username' => 'manual', 'full_name' => '', 'realm' => 0, 'enabled' => '', 'disabled_reason' => '', 'lastlogin' => -1, 'policy_graphs' => 1, 'policy_hosts' => 1, 'policy_graph_templates' => 1, 'dtime' => null],
+		['id' => 9, 'username' => 'active', 'full_name' => '', 'realm' => 0, 'enabled' => 'on', 'disabled_reason' => '', 'lastlogin' => $this->now - 2 * DAY, 'policy_graphs' => 1, 'policy_hosts' => 1, 'policy_graph_templates' => 1, 'dtime' => $this->now - 2 * DAY],
 	];
 
 	user();
@@ -617,8 +627,8 @@ test('User Management marks and filters accounts disabled for inactivity and sho
 		->and($GLOBALS['expiry_cells'][7][3])->toBe('No (Inactive)')
 		->and($GLOBALS['expiry_cells'][8][3])->toBe('No')
 		->and($GLOBALS['expiry_cells'][9][3])->toBe('Yes')
-		->and($GLOBALS['expiry_cells'][7][8])->toEndWith('(100 Days)')
-		->and($GLOBALS['expiry_cells'][9][8])->toEndWith('(2 Days)')
+		->and($GLOBALS['expiry_cells'][7][8])->toEndWith(' (100 Days)')
+		->and($GLOBALS['expiry_cells'][9][8])->toEndWith(' (2 Days)')
 		->and($GLOBALS['expiry_cells'][8][8])->toBe('N/A');
 
 	if ($where === '') {

@@ -211,7 +211,8 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 
 	/**
 	 * Forces a password change when the stored password no longer meets the
-	 * configured complexity rules, and records the last-login timestamp.
+	 * configured complexity rules. secpass_login_expiry_check() records the
+	 * last-login timestamp before this runs.
 	 * Ported from secpass_login_process()'s tail. Exits directly (as the
 	 * original did) when a forced change redirect is required.
 	 */
@@ -234,16 +235,6 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 
 				exit;
 			}
-		}
-
-		// Set the last Login time
-		if (read_config_option('secpass_expireaccount') > 0) {
-			db_execute_prepared("UPDATE user_auth
-				SET lastlogin = ?
-				WHERE username = ?
-				AND realm = 0
-				AND enabled = 'on'",
-				[time(), $username]);
 		}
 	}
 

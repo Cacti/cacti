@@ -188,7 +188,9 @@ function check_auth_cookie() : int|false {
 					return false;
 				}
 
-				if (!auth_cookie_user_currently_allowed($user_info)) {
+				// A remember-me sign in also counts as activity for the inactive
+				// account policy, which disables an account past the limit instead
+				if (!auth_cookie_user_currently_allowed($user_info) || !secpass_login_expiry_check((int) $user_info['id'], time())) {
 					db_execute_prepared('DELETE FROM user_auth_cache
 						WHERE user_id = ?',
 						[$user_info['id']]);
@@ -549,10 +551,11 @@ function secpass_expire_warning(int $user_id, int $now) : string {
 }
 
 /**
- * Applies the inactive account policy to a local account that has just
- * proved its password. An account past the limit is disabled, as the next
- * maintenance run would do, instead of restarting its clock. An account close
- * to the limit gets a warning message.
+ * Applies the inactive account policy to an account that has just proved
+ * its password or a remember-me token. A local account past the limit is
+ * disabled, as the next maintenance run would do, instead of restarting its
+ * clock. An account close to the limit gets a warning message, and the
+ * period restarts.
  *
  * @param int $user_id The id of the account signing in.
  * @param int $now     The current time as a Unix timestamp.
@@ -575,6 +578,14 @@ function secpass_login_expiry_check(int $user_id, int $now) : bool {
 	if ($warning !== '') {
 		raise_message('secpass_expire_warning', $warning, MESSAGE_LEVEL_WARN);
 	}
+
+	// Restart the period now, so a sign in that a forced password change
+	// redirects, or a remember-me sign in, still counts as activity
+	db_execute_prepared('UPDATE user_auth
+		SET lastlogin = ?
+		WHERE id = ?
+		AND realm = 0',
+		[$now, $user_id]);
 
 	return true;
 }
