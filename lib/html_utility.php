@@ -932,11 +932,14 @@ function cacti_build_sort_fragment($column, $direction) {
 		return '';
 	}
 
+	$direction = cacti_normalize_sort_direction($direction);
+
+	/* INET_ATON() is NULL for a DNS name, so names are sorted by the name itself */
 	if ($column === 'hostname' || $column === 'ip' || $column === 'ip_address') {
-		return 'INET_ATON(' . $column . ') ' . cacti_normalize_sort_direction($direction);
+		return 'INET_ATON(' . $column . ') ' . $direction . ', `' . $column . '` ' . $direction;
 	}
 
-	return '`' . implode('`.`', explode('.', $column)) . '` ' . cacti_normalize_sort_direction($direction);
+	return '`' . implode('`.`', explode('.', $column)) . '` ' . $direction;
 }
 
 /**
