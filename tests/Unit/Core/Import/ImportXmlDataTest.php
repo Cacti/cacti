@@ -35,6 +35,7 @@ function import_xml_data_scenario(array $objects, array $returns = array(), bool
 		'slice'     => array(
 			array('lib/import.php', 'import_xml_data'),
 			array('lib/import.php', 'import_hash_type_order'),
+			array('lib/import.php', 'import_nested_hashes_are_valid'),
 			array('lib/import.php', 'parse_xml_hash'),
 			array('lib/import.php', 'check_hash_type'),
 			array('lib/import.php', 'check_hash_version'),

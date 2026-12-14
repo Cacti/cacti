@@ -18007,6 +18007,16 @@ msgstr "Bu Veri Toplayıcı'nın en son ana Cacti sitesiyle tam olarak eşitlend
 msgid "No Data Collectors Found"
 msgstr "Veri Toplayıcı Bulunamadı"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Veri Toplayıcı Bulunamadı"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "RRD denetimi"

@@ -21,6 +21,8 @@ sql "$schema" < cacti.sql
 version=$(cat include/cacti_version)
 [[ $version =~ ^[0-9a-zA-Z._-]+$ ]]
 sql "$schema" -e "UPDATE version SET cacti = '$version' WHERE cacti = 'new_install'"
+# The fixture signs in as the stock admin, which is held on the change password form until a new password is set.
+sql "$schema" -e "UPDATE user_auth SET must_change_password = '' WHERE id = 1"
 cp include/config.php.dist include/config.php
 cat >> include/config.php <<'PHP'
 
