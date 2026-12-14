@@ -309,6 +309,11 @@ function rrdtool_execute(string $command, bool $show_output, int $output_flag, m
 	return 'OK u:0.00 s:0.00 r:0.00';
 }
 
+/** The folder of the RRDfile is not what this probe is about. */
+function rrd_path_is_writable_location(string $path, string $logopt = 'POLLER') : bool {
+	return true;
+}
+
 /**
  * Fail the probe with a message when a condition does not hold.
  *

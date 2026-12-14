@@ -13489,6 +13489,14 @@ msgid "RRDtool Proxy Server"
 msgstr ""
 
 #: include/global_settings.php
+msgid "Additional RRDfile Folders"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Cacti creates and updates RRDfiles only in its RRA folder.  If some of your RRDfiles are stored elsewhere, for example through a symbolic link to another disk, enter each of those folders here as an absolute path, one per line."
+msgstr ""
+
+#: include/global_settings.php
 msgid "Structure RRDfile Paths"
 msgstr ""
 
