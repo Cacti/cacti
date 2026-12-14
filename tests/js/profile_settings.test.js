@@ -56,3 +56,82 @@ test('Clear User Settings names the tab the server clears', () => {
 	assert.equal(posts[0].url, 'auth_profile.php?action=clear_user_settings');
 	assert.deepEqual(posts[0].data, { __csrf_magic: 'token', tab: 'general' });
 });
+
+/* a jQuery stand-in for one text field, whose posts succeed unless refused */
+function profileField(value, refused) {
+	const field = { id: 'min_tree_width', value, data: {}, classes: new Set() };
+	const posts = [];
+
+	const $ = (element) => ({
+		attr: (name) => (name === 'id' ? field.id : 'text'),
+		val: () => field.value,
+		is: () => false,
+		data: (key, set) => {
+			if (set === undefined) {
+				return field.data[key];
+			}
+
+			field.data[key] = set;
+		},
+		addClass: (name) => field.classes.add(name),
+		removeClass: (name) => field.classes.delete(name),
+	});
+
+	$.post = (url, data) => {
+		posts.push(data);
+
+		const reply = {
+			done: (callback) => {
+				if (!refused) {
+					callback();
+				}
+
+				return reply;
+			},
+			fail: (callback) => {
+				if (refused) {
+					callback();
+				}
+
+				return reply;
+			},
+		};
+
+		return reply;
+	};
+
+	const save = new Function('$', 'csrfMagicToken', 'currentTab',
+		`${extractProfileFunction('profileSettingValue')}; ${extractProfileFunction('saveProfileSetting')}; return saveProfileSetting;`)($, 'token', 'general');
+
+	return { field, posts, save };
+}
+
+test('a field that has not changed is not stored again', () => {
+	const form = profileField('170', false);
+
+	form.field.data.savedValue = '170';
+	form.save(form.field);
+
+	assert.equal(form.posts.length, 0);
+
+	form.field.value = '200';
+	form.save(form.field);
+	form.save(form.field);
+
+	assert.deepEqual(form.posts.map((post) => post.value), ['200']);
+});
+
+test('a refused value marks the field until a value is stored', () => {
+	const form = profileField('25x', true);
+
+	form.save(form.field);
+
+	assert.ok(form.field.classes.has('txtErrorTextBox'));
+
+	const fixed = profileField('25', false);
+
+	fixed.field.classes.add('txtErrorTextBox');
+	fixed.save(fixed.field);
+
+	assert.ok(!fixed.field.classes.has('txtErrorTextBox'));
+});
