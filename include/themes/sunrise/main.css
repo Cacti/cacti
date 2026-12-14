@@ -2462,6 +2462,7 @@ ul#nav {
 
 .ui-tooltip {
 	max-width: 500px;
+	width: max-content;
 	word-break: break-word;
 }
 

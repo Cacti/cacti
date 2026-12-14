@@ -44,7 +44,7 @@
 
 /* extensions & addons */
 @import url('billboard.midwinter.css?e442c55720734e56c33de67e26a596de');
-@import url('jquery-ui.midwinter.css?bfebc20584143af821ba418aa6b5d6c3');
+@import url('jquery-ui.midwinter.css?788fa8843a46006ce42ef6fa3b279b70');
 
 /* The maintenance titlebar and selected rows keep a dark surface in both palettes. */
 .cactiTableTitleRow {
