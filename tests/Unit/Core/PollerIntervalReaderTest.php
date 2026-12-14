@@ -151,6 +151,10 @@ const UNUSABLE = [
 	'negative' => ['-5'],
 ];
 
+beforeAll(function () : void {
+	require_once dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+});
+
 beforeEach(function () : void {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
 
