@@ -30,7 +30,7 @@ run_probe() {
 	done
 }
 
-for fixture in ScriptSubstitutionMatrix PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup TranslatedJavaScriptStrings CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug SpikekillCliStatistics DnsPtrResponseMatrix CactiLogOutputProbe FollowupSinkMarkup RrdInfoHtmlEscape EscapingSinks LmSensorsFailedReading MailerBinaryAttachment RrdRestoreFileOwnership CactiHttpDestinationMatrix BulkSnmpv3Passphrase SnmpSessionSetupFailure; do
+for fixture in ScriptSubstitutionMatrix ScriptCommandRejection PackageManifestMatrix PackageSaveMatrix ConstantTimeGuardMatrix GraphDrilldownMarkup TranslatedJavaScriptStrings CardWidgetMarkup SpikekillMutationMatrix SpikekillFloatDebug SpikekillCliStatistics DnsPtrResponseMatrix CactiLogOutputProbe FollowupSinkMarkup RrdInfoHtmlEscape EscapingSinks LmSensorsFailedReading MailerBinaryAttachment RrdRestoreFileOwnership CactiHttpDestinationMatrix BulkSnmpv3Passphrase SnmpSessionSetupFailure; do
 	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
