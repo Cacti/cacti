@@ -313,7 +313,8 @@ function rrdtool_proxy_read_frame(Socket $socket, string $terminator, int $max_s
 			return substr($input, 0, $position);
 		}
 
-		if (strlen($input) > $max_size) {
+		// the terminator of a frame of exactly $max_size bytes can arrive in two reads
+		if (strlen($input) >= $max_size + strlen($terminator)) {
 			return false;
 		}
 	}
