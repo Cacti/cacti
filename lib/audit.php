@@ -663,6 +663,37 @@ function audit_event_integrity_hash(array $event): string {
 }
 
 /**
+ * The name of whoever an event belongs to: the operating system account of a
+ * CLI event, otherwise the Cacti user, or '' when there is none. A
+ * user_auth.username already joined into $event is used instead of a lookup.
+ * get_username() is not used, because user id 0 names the session user.
+ *
+ * @param array<string,mixed> $event The audit_log row.
+ *
+ * @return string
+ */
+function audit_event_actor_name(array $event): string {
+	if (($event['action'] ?? '') == 'cli') {
+		return (string) ($event['user_agent'] ?? '');
+	}
+
+	$user_id = (int) ($event['user_id'] ?? 0);
+
+	if ($user_id <= 0) {
+		return '';
+	}
+
+	if (array_key_exists('username', $event)) {
+		return (string) $event['username'];
+	}
+
+	return (string) db_fetch_cell_prepared('SELECT username
+		FROM user_auth
+		WHERE id = ?',
+		[$user_id]);
+}
+
+/**
  * Derives a normalized dotted event-type identifier (e.g.
  * 'cacti.host_php.save') from a request's page filename and action/mode
  * value, for use as an audit_log.event_type when no more specific type

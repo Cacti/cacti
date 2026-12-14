@@ -272,11 +272,9 @@ function audit_render_event_details(array $data): string {
  * @return string
  */
 function audit_event_username(array $data): string {
-	if ($data['action'] == 'cli') {
-		return (string) $data['user_agent'];
-	}
+	$name = audit_event_actor_name($data);
 
-	return $data['user_id'] > 0 ? get_username($data['user_id']) : __('N/A');
+	return $name !== '' ? $name : __('N/A');
 }
 
 /**
@@ -479,7 +477,7 @@ function audit_export_row($output, array $event): void {
 		$event['severity'],
 		$event['page'],
 		$event['user_id'],
-		$event['user_id'] > 0 ? get_username($event['user_id']) : '',
+		audit_event_actor_name($event),
 		$event['action'],
 		$event['request_status'],
 		$event['operation_outcome'],
@@ -598,7 +596,7 @@ function audit_log(): void {
 	?>
 	<tr class='even'>
 		<td>
-			<form id='form_audit' action='audit.php'>
+			<form id='form_audit' action='audit.php' data-details-title='<?php print html_escape_attr(__('Audit Event Details')); ?>'>
 			<table class='filterTable' role='presentation'>
 				<tr>
 					<td>
@@ -812,7 +810,7 @@ function audit_log(): void {
 				} else {
 					form_alternate_row('line' . $e['id'], false);
 					form_selectable_cell(filter_value($e['page'], get_request_var('filter')), $e['id']);
-					form_selectable_ecell($e['username'], $e['id']);
+					form_selectable_ecell(($e['username'] ?? '') !== '' ? $e['username'] : __('N/A'), $e['id']);
 					form_selectable_cell('<span id="event' . (int) $e['id'] . '" class="linkEditMain">' . html_escape(ucfirst($e['action'])) . '</span>', $e['id']);
 					form_selectable_ecell($e['request_status'], $e['id']);
 					form_selectable_ecell($e['external_status'], $e['id']);

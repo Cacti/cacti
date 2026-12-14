@@ -576,15 +576,16 @@ function audit_syslog_cef_payload(array $event, array $config): string {
 	$header   = [
 		'CEF:0',
 		'Cacti',
-		'Audit Plugin',
-		'1.5',
+		'Audit Log',
+		defined('CACTI_VERSION') ? CACTI_VERSION : '',
 		$event['event_type'] ?? 'cacti.audit',
 		$event['action'] ?? 'audit',
 		$severity
 	];
 	$extension = [
 		'externalId' => $event['event_uuid'] ?? '',
-		'suser'      => $event['user_id'] ?? '',
+		'suid'       => $event['user_id'] ?? '',
+		'suser'      => audit_event_actor_name($event),
 		'src'        => $event['ip_address'] ?? '',
 		'act'        => $event['action'] ?? '',
 		'outcome'    => $event['operation_outcome'] ?? '',

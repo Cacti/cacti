@@ -274,7 +274,9 @@ it('covers Syslog configuration, RFC 5424/CEF/JSON formatting, framing, and UDP/
 
 	$cef_config = audit_syslog_test_config(['format' => 'cef']);
 	$cef        = audit_syslog_record($event, $cef_config);
-	expect($cef['record'])->toContain('CEF:0|Cacti|Audit Plugin|1.5|cacti.user_admin.save|save|3|');
+	expect($cef['record'])->toMatch('/^.*CEF:0\|Cacti\|Audit Log\|[^|]*\|cacti\.user_admin\.save\|save\|3\|/');
+	expect($cef['record'])->not->toContain('Audit Plugin');
+	expect($cef['record'])->toContain('suid=' . $event['user_id'] . ' ');
 	expect($cef['record'])->toContain('externalId=32e0a97d-d9e8-4abc-8f41-2bbbc50793ca');
 	expect($cef['record'])->toContain('cs4Label=Submitted Data cs4={"id":4,"description":"new value","password":"[REDACTED]"}');
 	expect($cef['record'])->toContain('cs5Label=Object Data cs5=[{"id":4,"description":"old value"}]');

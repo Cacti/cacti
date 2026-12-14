@@ -420,6 +420,15 @@ it('redacts secrets from CLI arguments, including inline and URI-embedded creden
 	expect(implode(' ', $arguments))->not->toContain('secret-');
 });
 
+it('names the operating system account of a CLI event and the Cacti user of any other', function () {
+	audit_test_mock_db('db_fetch_cell_prepared', 'FROM user_auth', 'operator');
+
+	expect(audit_event_actor_name(['action' => 'cli', 'user_id' => 0, 'user_agent' => 'cacti']))->toBe('cacti')
+		->and(audit_event_actor_name(['action' => 'login', 'user_id' => 0, 'user_agent' => 'Mozilla']))->toBe('')
+		->and(audit_event_actor_name(['action' => 'save', 'user_id' => 3, 'username' => 'joined']))->toBe('joined')
+		->and(audit_event_actor_name(['action' => 'save', 'user_id' => 3]))->toBe('operator');
+});
+
 it('neutralizes spreadsheet formulas in CSV cells', function () {
 	expect(audit_csv_safe_cell('=1+1'))->toBe("'=1+1");
 });

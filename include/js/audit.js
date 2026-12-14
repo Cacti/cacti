@@ -22,9 +22,7 @@
 */
 
 /**
- * Audit Plugin JavaScript Functions
- * 
- * This file contains all JavaScript functions for the Audit plugin
+ * Audit Log page functions
  */
 
 /**
@@ -50,30 +48,49 @@ function audit_clearFilter() {
 }
 
 /**
- * Global variable to store audit timer
+ * Timer that opens or closes the event details
  */
 var auditTimer = null;
 
 /**
+ * The event whose details are wanted, or null once the pointer has left it
+ */
+var auditRequest = null;
+
+/**
  * Open dialog to display audit event details
- * @param {number} id - The audit event ID
+ * @param {string} id - The audit event ID
  */
 function audit_open_dialog(id) {
-	$.get('audit.php?action=getdata&id='+id, function(data) {
-		var width;
-		if (data.indexOf('narrow') > 0) {
-			width = 400;
-		} else {
-			width = 700;
+	auditRequest = id;
+
+	$.get('audit.php?action=getdata&id='+encodeURIComponent(id), function(data) {
+		// The pointer left the event while its details were loading
+		if (auditRequest !== id) {
+			return;
 		}
-		$('body').append('<div id="audit" style="display:block;display:none;" title="Audit Event Details">'+data+'</div>');
-		$('#audit').dialog({
-			minWidth: width,
-			position: {
-				my: 'left',
-				at: 'right',
-				of: $('span[id="event'+id+'"]')
-			}
+
+		audit_close_dialog();
+
+		var width = data.indexOf('narrow') > 0 ? 400 : 700;
+
+		$('<div id="audit" style="display:none;"></div>')
+			.attr('title', $('#form_audit').data('details-title'))
+			.html(data)
+			.appendTo('body')
+			.dialog({
+				minWidth: width,
+				position: {
+					my: 'left',
+					at: 'right',
+					of: $('span[id="event'+id+'"]')
+				}
+			});
+
+		$('#audit').closest('.ui-dialog').hover(function() {
+			clearTimeout(auditTimer);
+		}, function() {
+			auditTimer = setTimeout(audit_close_dialog, 400);
 		});
 	});
 }
@@ -83,9 +100,10 @@ function audit_open_dialog(id) {
  */
 function audit_close_dialog() {
 	if ($('#audit').length) {
-		if (typeof $('#audit').dialog() === 'function') {
-			$('#audit').dialog('close');
+		if ($('#audit').dialog('instance')) {
+			$('#audit').dialog('destroy');
 		}
+
 		$('#audit').remove();
 	}
 }
@@ -96,10 +114,6 @@ function audit_close_dialog() {
 $(function() {
 	// Filter change event handlers
 	$('#event_page, #user_id, #rows').change(function() {
-		audit_applyFilter();
-	});
-
-	$('#refresh').click(function() {
 		audit_applyFilter();
 	});
 
@@ -140,6 +154,7 @@ $(function() {
 			'&user_id='+encodeURIComponent($('#user_id').val());
 	});
 
+	// Go is the form's submit button, so the submit handler alone applies the filter
 	$('#form_audit').submit(function(event) {
 		event.preventDefault();
 		audit_applyFilter();
@@ -158,14 +173,13 @@ $(function() {
 		auditTimer = setTimeout(function() { audit_open_dialog(id); }, 400);
 	},
 	function() {
+		auditRequest = null;
+
 		if (auditTimer != null) {
 			clearTimeout(auditTimer);
 		}
 
-		$('#dialog').hover(function() {
-			clearTimeout(auditTimer);
-		}, function() {
-			auditTimer = setTimeout(function() { audit_close_dialog(); }, 400);
-		});
+		// Time to move onto the details, whose hover handler keeps them open
+		auditTimer = setTimeout(audit_close_dialog, 400);
 	});
 });

@@ -85,10 +85,11 @@ test('the CSV export reads the log in bounded batches up to a fixed last id', fu
 });
 
 test('an anonymous or CLI event is never shown as the viewing user', function () use ($controller) {
-	// get_username(0) returns the current session user
-	expect($controller)->toContain("return \$data['user_id'] > 0 ? get_username(\$data['user_id']) : __('N/A');")
-		->toContain("\$event['user_id'] > 0 ? get_username(\$event['user_id']) : '',")
-		->not->toContain('get_username($data[\'user_id\'])),');
+	// get_username(0) returns the current session user, so events name their user through audit_event_actor_name()
+	expect($controller)->toContain('$name = audit_event_actor_name($data);')
+		->toContain("\t\taudit_event_actor_name(\$event),\n")
+		->not->toContain("get_username(\$data['user_id'])")
+		->not->toContain("get_username(\$event['user_id'])");
 });
 
 test('plugin_manage.php refuses an integrated plugin before loading it', function () use ($root) {
@@ -156,6 +157,17 @@ test('include/js/audit.js only changes state with POST requests', function () us
 		->toContain("loadPageUsingPost('audit.php?action=purge")
 		->toContain("loadPageUsingPost('audit.php?action=syslog_test")
 		->toContain("loadPageUsingPost('audit.php?action=syslog_retry");
+});
+
+test('include/js/audit.js applies the filter once and keeps the event details open while hovered', function () use ($javascript) {
+	// Go is a submit button, so a click handler of its own sent a second request
+	expect($javascript)->not->toContain("$('#refresh').click(")
+		->toContain("$('#form_audit').submit(function(event) {")
+		->not->toContain("$('#dialog')")
+		->toContain("$('#audit').closest('.ui-dialog').hover(")
+		->toContain('if (auditRequest !== id) {')
+		->toContain("encodeURIComponent(id)")
+		->not->toContain('title="Audit Event Details"');
 });
 
 test('a non-admin save of the Audit settings tab is refused even when it posts no Audit fields', function () use ($functions) {
