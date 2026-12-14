@@ -182,6 +182,10 @@ namespace {
 		}
 	}
 
+	// complete() looks for an account linked to the issuer and subject, then for an account of that name.
+	$connection->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, realm INTEGER)');
+	$connection->exec('CREATE TABLE user_auth_identity (provider_id INTEGER, issuer TEXT, subject TEXT, user_id INTEGER)');
+
 	$oidc_log = tempnam(sys_get_temp_dir(), 'cacti-oidc-log-');
 
 	foreach (['log_destination' => 1, 'log_verbosity' => POLLER_VERBOSITY_LOW, 'path_cactilog' => $oidc_log, 'selective_debug' => '', 'selective_plugin_debug' => ''] as $name => $value) {
@@ -239,11 +243,11 @@ namespace {
 		'https://idp.example.test/token'    => ['success' => true, 'body' => json_encode(['id_token' => 'fixture.id.token', 'access_token' => 'fixture-access']), 'error' => ''],
 		'https://idp.example.test/userinfo' => ['success' => true, 'body' => json_encode(['sub' => 'subject-1', 'preferred_username' => 'userinfo-user']), 'error' => ''],
 	];
-	$GLOBALS['helpers_claims'] = ['sub' => 'subject-1'];
+	$GLOBALS['helpers_claims'] = ['iss' => $endpoints['issuer'], 'sub' => 'subject-1'];
 	$login                     = helpers_oidc_login('', $endpoints, $tokens);
 	helpers_expect([$login->success, $login->username], [true, 'userinfo-user'], 'Matching UserInfo claims are merged');
 	helpers_expect(in_array(['POST', 'https://idp.example.test/token'], $GLOBALS['helpers_http_calls'], true), true, 'The code is exchanged at the token endpoint');
-	$GLOBALS['helpers_claims'] = ['sub' => 'subject-2'];
+	$GLOBALS['helpers_claims'] = ['iss' => $endpoints['issuer'], 'sub' => 'subject-2'];
 	$login                     = helpers_oidc_login('', $endpoints, $tokens);
 	helpers_expect([$login->success, $login->username], [true, 'subject-2'], 'UserInfo for another subject is ignored');
 
