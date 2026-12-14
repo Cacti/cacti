@@ -1756,7 +1756,9 @@ function upgrade_audit_schema_1_3_0() : void {
  * The plugin wrote UTC times into a TIMESTAMP column, which MySQL reads as
  * times in the connection's time zone, so the stored instant moved with that
  * zone.  Converting the column in the server's default zone, which the poller
- * and CLI writers used, gives back the UTC times they wrote.
+ * and CLI writers used, gives back the UTC times they wrote.  They read back
+ * with a zero fraction, which audit_event_integrity_hash() leaves out, so
+ * the hashes stored with them still verify.
  */
 function upgrade_audit_event_time_1_3_0() : void {
 	$type = db_fetch_cell("SELECT DATA_TYPE

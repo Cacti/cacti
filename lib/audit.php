@@ -639,20 +639,28 @@ function audit_utc_time(?float $microtime = null): string {
  * identifying fields (uuid, correlation id, type, user, action, time,
  * outcome, target, details), so tampering with a stored event can later
  * be detected. Called from audit_record_event() before an event is
- * inserted into audit_log.
+ * inserted into audit_log. A whole-second event_time is hashed without a
+ * fraction, so an event the plugin stored in a TIMESTAMP column still
+ * verifies once that column is datetime(6).
  *
  * @param array<string,mixed> $event The event fields to hash.
  *
  * @return string The computed SHA-256 hex hash.
  */
 function audit_event_integrity_hash(array $event): string {
+	$event_time = $event['event_time'] ?? '';
+
+	if (is_string($event_time)) {
+		$event_time = preg_replace('/\.0+$/', '', $event_time) ?? $event_time;
+	}
+
 	$material = [
 		'event_uuid'       => $event['event_uuid'] ?? '',
 		'correlation_id'   => $event['correlation_id'] ?? '',
 		'event_type'       => $event['event_type'] ?? '',
 		'user_id'          => $event['user_id'] ?? 0,
 		'action'           => $event['action'] ?? '',
-		'event_time'       => $event['event_time'] ?? '',
+		'event_time'       => $event_time,
 		'operation_outcome'=> $event['operation_outcome'] ?? '',
 		'target_type'      => $event['target_type'] ?? '',
 		'target_id'        => $event['target_id'] ?? '',
@@ -2995,7 +3003,7 @@ function audit_capture_request(): void {
 		$user_id    = 0;
 		$action     = 'cli';
 		$ip_address = gethostbyname(php_uname('n'));
-		$user_agent = get_current_user();
+		$user_agent = get_execution_user();
 		$event_time = audit_utc_time($started_at);
 		$post       = implode(' ', $arguments);
 

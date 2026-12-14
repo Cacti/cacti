@@ -107,13 +107,18 @@ test('a CLI script is audited with its secrets redacted while the Audit Log is e
 	$_SERVER['SCRIPT_NAME'] = '/var/www/html/cacti/cli/add_device.php';
 	$_SERVER['argv']        = ['/var/www/html/cacti/cli/add_device.php', '--community=secret'];
 
+	$GLOBALS['__test_execution_user'] = 'cacti-runner';
+
 	audit_capture_request();
+
+	unset($GLOBALS['__test_execution_user']);
 
 	$inserts = array_values(array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_starts_with($call['sql'], 'INSERT INTO audit_log')));
 
 	expect($inserts)->toHaveCount(1)
 		->and($inserts[0]['params'][0])->toBe('add_device.php')
 		->and($inserts[0]['params'][2])->toBe('cli')
+		->and($inserts[0]['params'][5])->toBe('cacti-runner')
 		->and($inserts[0]['params'][7])->not->toContain('secret');
 });
 

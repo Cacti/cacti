@@ -740,6 +740,17 @@ if (!function_exists('sanitize_search_string')) {
 class AuditTestRedirect extends RuntimeException {
 }
 
+if (!function_exists('get_execution_user')) {
+	/**
+	 * Stand-in for the lib/functions.php account lookup.
+	 *
+	 * @return string
+	 */
+	function get_execution_user(): string {
+		return $GLOBALS['__test_execution_user'] ?? 'cacti';
+	}
+}
+
 if (!function_exists('cacti_redirect')) {
 	/**
 	 * @param string $path

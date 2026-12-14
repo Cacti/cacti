@@ -420,6 +420,14 @@ it('redacts secrets from CLI arguments, including inline and URI-embedded creden
 	expect(implode(' ', $arguments))->not->toContain('secret-');
 });
 
+it('hashes a whole-second event time the same with or without a zero fraction', function () {
+	$event = ['event_uuid' => 'u', 'user_id' => '1', 'action' => 'save', 'event_time' => '2026-01-01 10:00:00'];
+
+	// A plugin TIMESTAMP reads back with a .000000 fraction once the column is datetime(6)
+	expect(audit_event_integrity_hash(array_merge($event, ['event_time' => '2026-01-01 10:00:00.000000'])))->toBe(audit_event_integrity_hash($event))
+		->and(audit_event_integrity_hash(array_merge($event, ['event_time' => '2026-01-01 10:00:00.500000'])))->not->toBe(audit_event_integrity_hash($event));
+});
+
 it('names the operating system account of a CLI event and the Cacti user of any other', function () {
 	audit_test_mock_db('db_fetch_cell_prepared', 'FROM user_auth', 'operator');
 
