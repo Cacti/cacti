@@ -1739,7 +1739,10 @@ function is_console_page($url) {
 		return true;
 	}
 
-	if (api_plugin_hook_function('is_console_page', $url) != $url) {
+	$result = api_plugin_hook_function('is_console_page', $url);
+
+	/* a plugin answers with a changed url, though some answer true or false */
+	if ($result === true || (is_string($result) && $result != $url)) {
 		return true;
 	}
 

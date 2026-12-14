@@ -108,3 +108,13 @@ describe('plugins.php actions', function () {
 		expect(plugin_lifecycle_probe('page', 'movedown', 'good', 'header')['redirect'])->toBe('Location: plugins.php?header=false');
 	});
 });
+
+test('is_console_page() takes a boolean answer from a plugin at its word', function () {
+	expect(plugin_lifecycle_probe('console_page'))->toMatchArray(array(
+		'false'   => false,
+		'null'    => false,
+		'true'    => true,
+		'same'    => false,
+		'changed' => true
+	));
+});

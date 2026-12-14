@@ -24,6 +24,7 @@
  *   can_install              api_plugin_can_install() with a missing and an old dependency
  *   required_by              api_plugin_required_by() reading the INFO requirements
  *   required_installed       plugins.php plugin_required_installed() for a capitalised name
+ *   console_page             is_console_page() with each kind of plugin answer
  *   page <mode> <id> [header] the plugins.php action block
  */
 
@@ -153,6 +154,9 @@ function sanitize_search_string($string) {
 }
 function csrf_require_post() {
 }
+function api_plugin_hook_function($name, $data = null) {
+	return array_key_exists('answer', $GLOBALS['probe']) ? $GLOBALS['probe']['answer'] : $data;
+}
 class Redirect extends \RuntimeException {
 }
 function header($value, $replace = true, $response_code = 0) {
@@ -213,6 +217,15 @@ switch ($case) {
 		cacti_fixture_source_function($page, 'plugin_required_installed', __NAMESPACE__);
 		$GLOBALS['probe']['config'] = array();
 		$verdict['message'] = plugin_required_installed(array('directory' => 'monitor', 'infoname' => 'Monitor'), 'temp');
+
+		break;
+	case 'console_page':
+		$GLOBALS['menu'] = array();
+		cacti_fixture_source_function($root . '/lib/html.php', 'is_console_page', __NAMESPACE__);
+		foreach (array('false' => false, 'null' => null, 'true' => true, 'same' => 'clog.php', 'changed' => 'index.php') as $label => $answer) {
+			$GLOBALS['probe']['answer'] = $answer;
+			$verdict[$label] = is_console_page('clog.php');
+		}
 
 		break;
 	case 'page':
