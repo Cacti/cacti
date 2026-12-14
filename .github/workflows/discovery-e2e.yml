@@ -46,7 +46,11 @@ on:
       - 'build/**'
       - 'patches/**'
       - '.github/actions/setup-php-composer/**'
+      - '.github/actions/setup-ci-docker/**'
       - '.github/workflows/discovery-e2e.yml'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   push:
     branches: [develop, 1.2.x]
     paths:
@@ -92,7 +96,11 @@ on:
       - 'build/**'
       - 'patches/**'
       - '.github/actions/setup-php-composer/**'
+      - '.github/actions/setup-ci-docker/**'
       - '.github/workflows/discovery-e2e.yml'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
 
 permissions:
   contents: read
@@ -105,9 +113,16 @@ jobs:
   native:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
     services:
       mariadb:
-        image: mariadb:10.11@sha256:0d0945c57f75b3a3b9ebe71aedaaad005fa5305054e8fca3d2e42a8c92b43b5e
+        # Copied by ci-images.yml; services pull before any step can set a mirror.
+        image: ghcr.io/cacti/ci-images/mariadb:10.11@sha256:aed943ea1f5904cc600bc1459fb25fe09b1a4cf76b6c1ef9a65af57a8b9f1738
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
         env:
           MARIADB_ROOT_PASSWORD: discovery-fixture
           MARIADB_DATABASE: discovery_fixture
@@ -117,7 +132,7 @@ jobs:
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=5s --health-timeout=3s --health-retries=20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-php-composer
@@ -147,7 +162,7 @@ jobs:
           php -r '$x=simplexml_load_file("discovery-scheduling.xml"); if (!$x) { exit(1); } $n=0; foreach ($x->xpath("//testsuite[not(testsuite)]") as $s) { $n+=(int)$s["tests"]; if ((int)$s["skipped"] || (int)$s["failures"] || (int)$s["errors"]) { exit(1); } } if (!$n) { exit(1); }'
       - name: Preserve native evidence
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: discovery-native
           path: tests/discovery-*.xml
@@ -156,12 +171,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: '26'
       - name: SNMP form regression tests
         run: node --test tests/js/snmp_controls.test.js
       - name: Install Chromium system dependencies
@@ -170,6 +185,8 @@ jobs:
           set -euo pipefail
           npm ci --ignore-scripts
           node node_modules/@playwright/test/cli.js install --with-deps chromium
+      - name: Set up Docker with the public registry cache
+        uses: ./.github/actions/setup-ci-docker
       - name: Actual UI and isolated SNMP discovery
         env:
           HOST_PORT: '18093'
@@ -177,7 +194,7 @@ jobs:
         run: tests/e2e/discovery/run.sh
       - name: Preserve browser evidence
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: discovery-browser
           path: |

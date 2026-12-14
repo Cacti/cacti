@@ -1,0 +1,1 @@
+Fix the automation rules' Matching Devices search, status and template filters, which returned no rows or were ignored

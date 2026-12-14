@@ -12,6 +12,9 @@ on:
       - 'scripts/ss_entity_sensor.php'
       - 'tests/phpunit-entity-sensor.xml'
       - 'tests/Unit/DataCollection/Scripts/EntitySensorTest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   pull_request:
     branches: [develop]
     paths:
@@ -23,6 +26,9 @@ on:
       - 'scripts/ss_entity_sensor.php'
       - 'tests/phpunit-entity-sensor.xml'
       - 'tests/Unit/DataCollection/Scripts/EntitySensorTest.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   workflow_dispatch:
 
 permissions:

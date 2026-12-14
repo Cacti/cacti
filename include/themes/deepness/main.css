@@ -1907,8 +1907,14 @@ th.sortable {
 
 .tableHeader th div {
 	display: block;
-	padding-right: 8px;
+	padding-right: 0px;
 	font-size: 11px;
+}
+
+/* Only the header's own wrapper gets the gap; sortable headers nest
+   .textSubHeaderDark in .sortinfo, and padding both added 16px per column. */
+.tableHeader th > div {
+	padding-right: 8px;
 }
 
 .tableHeaderColumnSelected {
@@ -2495,7 +2501,7 @@ input[type="checkbox"].checkbox {
 }
 
 #nav li ul li a {
-	padding: 2px 4px 2px 5px;
+	padding: 2px 4px 2px 32px;
 	background: var(--dp-sidebar);
 }
 

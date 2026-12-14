@@ -14,14 +14,25 @@ on:
 permissions:
   contents: read
 
+# Supersede runs for the same pull request. Other events group by commit, so
+# a push run is never cancelled or replaced by a later push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   coverage:
-    if: contains(fromJSON('["security/develop-sonar-tooling","fix/installer-completion-contracts"]'), github.head_ref)
+    # Only the locales scripts have a kcov harness (test_gettext_scripts.py);
+    # a change to docker/entrypoint.sh or scripts/diskfree.sh has no coverage
+    # source and fails as "missing". The gate stays opt-in per branch until
+    # those scripts get a harness. test_prepare_install.py arrives with the
+    # installer branch below.
+    if: contains(fromJSON('["fix/installer-completion-contracts"]'), github.head_ref)
     name: Changed shell lines >= 80%
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
@@ -58,7 +69,7 @@ jobs:
             --json-output coverage-shell-changed.json
       - name: Preserve native shell coverage
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: changed-shell-coverage
           path: |

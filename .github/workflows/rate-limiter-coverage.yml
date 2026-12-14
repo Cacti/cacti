@@ -20,6 +20,9 @@ on:
       - 'tests/fixtures/LoginThrottleProbe.php'
       - 'tests/integration/LoginThrottleDatabaseTest.php'
       - 'lib/auth.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   pull_request:
     branches: [develop]
     paths:
@@ -39,6 +42,9 @@ on:
       - 'tests/fixtures/LoginThrottleProbe.php'
       - 'tests/integration/LoginThrottleDatabaseTest.php'
       - 'lib/auth.php'
+      - 'tests/bootstrap-unit.php'
+      - 'tests/Helpers/CactiStubs.php'
+      - 'tests/Helpers/UnitStubs.php'
   workflow_dispatch:
 
 permissions:
