@@ -150,13 +150,14 @@ function remove_spikes_backup_rrd(string $rrdtool, bool $real, string $file, boo
 	file_put_contents($file, $xml . "</database>\n</rra>\n</rrd>\n");
 }
 
-// name => [arguments, spike in the file, kind of backup folder, exit status, file is repaired, pattern of the one file left in the folder]
+// name => [arguments, spike in the file, kind of backup folder or 'failing' for a failing restore, exit status, file is changed, pattern of the one file left in the folder]
 $cases = [
 	'backup-repaired'         => [['--backup'], true, 'usable', 0, true, '/^t\.backup\.[0-9a-f]{16}\.rrd$/'],
 	'backup-nothing-found'    => [['--backup'], false, 'usable', 0, false, '/^t\.backup\.[0-9a-f]{16}\.rrd$/'],
 	'no-backup-repaired'      => [[], true, 'usable', 0, true, '/^t\.rrd$/'],
 	'no-backup-nothing-found' => [[], false, 'usable', 0, false, ''],
 	'backup-dryrun'           => [['--backup', '--dryrun'], true, 'usable', 0, false, ''],
+	'backup-failed-restore'   => [['--backup'], true, 'failing', 1, true, '/^t\.backup\.[0-9a-f]{16}\.rrd$/'],
 	'backup-missing-folder'   => [['--backup'], true, 'missing', 1, false, ''],
 ];
 
@@ -185,8 +186,16 @@ foreach ($cases as $name => [$arguments, $spike, $folder, $expected, $repaired, 
 		mkdir($backups, $folder === 'readonly' ? 0500 : 0700);
 	}
 	remove_spikes_backup_rrd($rrdtool, $real, $file, $spike);
-	$original          = file_get_contents($file);
-	[$status, $output] = remove_spikes_backup_process(array_merge([PHP_BINARY, __FILE__, '--run', $rrdtool, $backups, '--rrdfile=' . $file], $arguments));
+	$original = file_get_contents($file);
+	$command  = $rrdtool;
+
+	// A restore that damages the file before it fails leaves the copy as the only good one.
+	if ($folder === 'failing') {
+		$command = $directory . '/rrdtool-failing';
+		file_put_contents($command, "#!/bin/sh\nif [ \"\$1\" = restore ]; then echo damaged > \"\$5\"; echo 'ERROR: restore failed'; exit 1; fi\nexec " . escapeshellarg($rrdtool) . " \"\$@\"\n");
+		chmod($command, 0700);
+	}
+	[$status, $output] = remove_spikes_backup_process(array_merge([PHP_BINARY, __FILE__, '--run', $command, $backups, '--rrdfile=' . $file], $arguments));
 	$output            = html_entity_decode($output, ENT_QUOTES);
 	$left              = is_dir($backups) ? array_values(array_diff(scandir($backups), ['.', '..'])) : [];
 	$context           = $name . ': ' . json_encode($left) . "\n" . $output;
@@ -201,7 +210,9 @@ foreach ($cases as $name => [$arguments, $spike, $folder, $expected, $repaired, 
 		remove_spikes_backup_assert(file_get_contents($backups . '/' . $left[0]) === $original, 'The copy differs from the original file in ' . $context);
 	}
 
-	if ($expected === 1) {
+	if ($folder === 'failing') {
+		remove_spikes_backup_assert(str_contains($output, "NOTE: RRDfile '$file' backed up to '$backups/$left[0]'"), 'The error does not name the copy in ' . $context);
+	} elseif ($expected === 1) {
 		remove_spikes_backup_assert(str_contains($output, "FATAL: RRDfile Backup of '$file' to '$backups/t.backup.") && str_contains($output, "FATAL: File '$backups' is not writable by "), 'The error does not name the backup folder in ' . $context);
 		remove_spikes_backup_assert(!str_contains($output, 'RRDtool path'), 'The error blames RRDtool in ' . $context);
 	}
