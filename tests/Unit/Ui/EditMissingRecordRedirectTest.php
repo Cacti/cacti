@@ -26,6 +26,7 @@ dataset('edit_pages', array(
 	'data collector'     => array('pollers.php', 'poller_edit', '$poller', 'poller_not_found', '$poller[\'name\']'),
 	'cdef'               => array('cdef.php', 'cdef_edit', '$cdef', 'cdef_not_found', '$cdef[\'name\']'),
 	'user group'         => array('user_group_admin.php', 'group_edit', '$group', 'group_not_found', '$group[\'name\']'),
+	'notification receiver' => array('managers.php', 'manager_edit', '$manager', 'manager_not_found', '$manager[\'description\']'),
 ));
 
 test('an edit page returns to its list when the record does not exist', function ($file, $function, $var, $key, $first_use) use ($root) {

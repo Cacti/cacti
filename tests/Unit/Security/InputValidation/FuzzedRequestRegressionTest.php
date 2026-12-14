@@ -182,3 +182,14 @@ test('the data source debug view only starts a check for an existing data source
 		->and($guard)->toBeLessThan(strpos($source, "\$debug_status = debug_process_status(\$id);"))
 		->and(substr($source, $guard, 200))->toContain('raise_message(11);');
 });
+test('the data source input editor returns to the list for an unknown data source', function () use ($root) {
+	$source = file_get_contents($root . '/data_sources.php');
+
+	preg_match('/\nfunction data_edit\(.*?\n}\n/s', $source, $match);
+
+	$guard = strpos($match[0], "if (!cacti_sizeof(\$data)) {");
+
+	expect($guard)->not->toBeFalse()
+		->and($guard)->toBeLessThan(strpos($match[0], "array(\$data['data_template_id'])"))
+		->and(substr($match[0], $guard, 150))->toContain('raise_message(11);');
+});
