@@ -44,10 +44,24 @@ CREATE TABLE `aggregate_graph_templates` (
   `created` timestamp NOT NULL default CURRENT_TIMESTAMP,
   `user_id` int(10) unsigned NOT NULL,
   `graphs` int(10) unsigned NOT NULL default '0',
+  `automation_enabled` char(2) NOT NULL default '',
+  `automation_pattern` varchar(512) NOT NULL default '',
+  `automation_title` varchar(255) NOT NULL default '|host_description| - |aggregate_template_name|',
+  `automation_host_template_id` int(10) unsigned NOT NULL default '0',
+  `automation_max_members` int(10) unsigned NOT NULL default '1000',
   PRIMARY KEY (`id`),
   KEY `graph_template_id` (`graph_template_id`),
   KEY `user_id` (`user_id`)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Template Definitions for Aggregate Graphs';
+
+CREATE TABLE `automation_aggregate_graphs` (
+  `aggregate_template_id` int(10) unsigned NOT NULL,
+  `host_id` int(10) unsigned NOT NULL,
+  `local_graph_id` int(10) unsigned NOT NULL,
+  `configuration_hash` char(64) NOT NULL,
+  PRIMARY KEY (`aggregate_template_id`,`host_id`),
+  UNIQUE KEY `local_graph_id` (`local_graph_id`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Aggregate Automation Ownership';
 
 --
 -- Table structure for table `aggregate_graph_templates_graph`
@@ -139,6 +153,10 @@ CREATE TABLE `aggregate_graph_templates_item` (
   `graph_type_id` tinyint(3) unsigned NOT NULL default '0',
   `t_cdef_id` char(2) default '',
   `cdef_id` mediumint(8) unsigned default NULL,
+  `t_text_format` char(2) NOT NULL default '',
+  `text_format` varchar(255) NOT NULL default '',
+  `t_legend` char(2) NOT NULL default '',
+  `legend` varchar(30) NOT NULL default '',
   `item_skip` char(2) NOT NULL,
   `item_total` char(2) NOT NULL,
   PRIMARY KEY (`aggregate_template_id`,`graph_templates_item_id`)
@@ -184,6 +202,10 @@ CREATE TABLE `aggregate_graphs_graph_item` (
   `graph_type_id` tinyint(3) unsigned NOT NULL default '0',
   `t_cdef_id` char(2) default '',
   `cdef_id` mediumint(8) unsigned default NULL,
+  `t_text_format` char(2) NOT NULL default '',
+  `text_format` varchar(255) NOT NULL default '',
+  `t_legend` char(2) NOT NULL default '',
+  `legend` varchar(30) NOT NULL default '',
   `item_skip` char(2) NOT NULL,
   `item_total` char(2) NOT NULL,
   PRIMARY KEY (`aggregate_graph_id`,`graph_templates_item_id`)
@@ -1593,7 +1615,7 @@ CREATE TABLE `data_template` (
   `name` varchar(150) NOT NULL default '',
   `data_sources` int(10) unsigned NOT NULL default '0',
   `templates` int(10) unsigned NOT NULL default '0',
-  `last_updated` timestamp default CURRENT_TIMESTAMP,
+  `last_updated` timestamp NOT NULL default CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY `name` (`name`)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
@@ -1745,7 +1767,7 @@ CREATE TABLE `graph_templates` (
   `multiple` char(2) NOT NULL default '',
   `test_source` char(2) NOT NULL default '',
   `graphs` int(10) unsigned NOT NULL default '0',
-  `last_updated` timestamp default CURRENT_TIMESTAMP,
+  `last_updated` timestamp NOT NULL default CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `multiple_name` (`multiple`, `name`),
   KEY `name` (`name`)
@@ -2033,8 +2055,8 @@ CREATE TABLE `host` (
   total_polls int(10) unsigned default '0',
   failed_polls int(10) unsigned default '0',
   availability decimal(8,5) NOT NULL default '100.00000',
-  last_updated timestamp default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  created timestamp default CURRENT_TIMESTAMP,
+  last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  created timestamp NOT NULL default CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY poller_id_disabled (poller_id, disabled),
   KEY host_template_id (host_template_id),
@@ -2094,7 +2116,7 @@ CREATE TABLE `host_snmp_cache` (
   snmp_index varchar(255) NOT NULL default '',
   oid TEXT NOT NULL,
   present tinyint(3) unsigned NOT NULL default '1',
-  last_updated timestamp default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (host_id, snmp_query_id, field_name, snmp_index),
   KEY host_id (host_id, field_name),
   KEY snmp_index (snmp_index),
@@ -2137,7 +2159,7 @@ CREATE TABLE `host_value_cache` (
   dimension varchar(40) NOT NULL default '',
   value varchar(8192) NOT NULL default '',
   time_to_live int(11) NOT NULL default '-1',
-  last_updated TIMESTAMP default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  last_updated TIMESTAMP NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (host_id, dimension)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
 
@@ -2309,6 +2331,7 @@ CREATE TABLE `plugin_available` (
   `changelog` blob default NULL,
   `archive` longblob default NULL,
   `last_updated` timestamp NULL default current_timestamp() ON UPDATE current_timestamp(),
+  `is_branch` tinyint(1) unsigned NOT NULL default '0',
   PRIMARY KEY (`plugin`,`tag_name`)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
 
@@ -2435,7 +2458,7 @@ CREATE TABLE `poller_command` (
   time timestamp NOT NULL default '0000-00-00 00:00:00',
   action tinyint(3) unsigned NOT NULL default '0',
   command varchar(191) NOT NULL default '',
-  last_updated timestamp default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (poller_id, action, command),
   KEY poller_id_last_updated (poller_id, last_updated)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
@@ -2462,7 +2485,7 @@ CREATE TABLE `poller_item` (
   `host_id` mediumint(8) unsigned NOT NULL default '0',
   `action` tinyint(3) unsigned NOT NULL default '1',
   `present` tinyint(3) unsigned NOT NULL default '1',
-  `last_updated` timestamp default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `last_updated` timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `hostname` varchar(100) NOT NULL default '',
   `snmp_community` varchar(100) NOT NULL default '',
   `snmp_version` tinyint(3) unsigned NOT NULL default '0',
@@ -2785,6 +2808,37 @@ CREATE TABLE `reports_queued` (
 ) ENGINE=InnoDB COMMENT='Holds Scheduled Reports';
 
 --
+-- Table structure for table `queue_messages`
+--
+
+CREATE TABLE `queue_messages` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `message_id` char(32) NOT NULL,
+  `queue_name` varchar(64) NOT NULL,
+  `topic` varchar(128) NOT NULL,
+  `message_type` varchar(191) NOT NULL,
+  `payload` longblob NOT NULL,
+  `metadata` blob NOT NULL,
+  `status` varchar(16) NOT NULL default 'pending',
+  `priority` tinyint(3) unsigned NOT NULL default 50,
+  `available_at` timestamp NOT NULL default current_timestamp(),
+  `reserved_until` timestamp NULL default NULL,
+  `reservation_token` char(48) default NULL,
+  `attempts` smallint(5) unsigned NOT NULL default 0,
+  `max_attempts` smallint(5) unsigned NOT NULL default 5,
+  `last_error` text,
+  `created_at` timestamp NOT NULL default current_timestamp(),
+  `completed_at` timestamp NULL default NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `message_id` (`message_id`),
+  KEY `queue_ready` (`queue_name`,`status`,`priority`,`available_at`,`id`),
+  KEY `queue_terminal` (`queue_name`,`status`,`completed_at`),
+  KEY `status_completed` (`status`,`completed_at`),
+  KEY `reservation_token` (`reservation_token`),
+  KEY `queue_reap` (`queue_name`,`status`,`reserved_until`)
+) ENGINE=InnoDB COMMENT='Cacti asynchronous queue messages';
+
+--
 -- Table structure for table `settings`
 --
 
@@ -2859,7 +2913,7 @@ CREATE TABLE `snmp_query` (
   `data_input_id` mediumint(8) unsigned NOT NULL default '0',
   `graphs` int(10) unsigned NOT NULL default '0',
   `templates` int(10) unsigned NOT NULL default '0',
-  `last_updated` timestamp default CURRENT_TIMESTAMP,
+  `last_updated` timestamp NOT NULL default CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY name (name)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
@@ -2976,6 +3030,7 @@ CREATE TABLE `user_auth` (
   `reset_perms` int(10) unsigned NOT NULL default '0',
   `tfa_enabled` char(3) NOT NULL default '',
   `tfa_secret` char(50) NOT NULL default '',
+  `disabled_reason` varchar(20) NOT NULL default '',
   PRIMARY KEY (`id`),
   KEY `username` (`username`),
   KEY `realm` (`realm`),
@@ -2986,8 +3041,8 @@ CREATE TABLE `user_auth` (
 -- Dumping data for table `user_auth`
 --
 
-INSERT INTO user_auth VALUES (1,'admin','21232f297a57a5a743894a0e4a801fc3',0,'Administrator','','on','on','on','on','on','on',2,1,1,1,1,'on',-1,-1,'-1','',0,0,0,'','');
-INSERT INTO user_auth VALUES (3,'guest','43e9a4ab75570f5b',0,'Guest Account','','on','on','on','on','on',3,1,1,1,1,1,'',-1,-1,'-1','',0,0,0,'','');
+INSERT INTO user_auth VALUES (1,'admin','21232f297a57a5a743894a0e4a801fc3',0,'Administrator','','on','on','on','on','on','on',2,1,1,1,1,'on',-1,-1,'-1','',0,0,0,'','','');
+INSERT INTO user_auth VALUES (3,'guest','43e9a4ab75570f5b',0,'Guest Account','','on','on','on','on','on',3,1,1,1,1,1,'',-1,-1,'-1','',0,0,0,'','','');
 
 --
 -- Table structure for table `user_auth_cache`
@@ -3095,6 +3150,40 @@ CREATE TABLE `user_auth_group_realm` (
 
 --
 -- Dumping data for table `user_auth_group_realm`
+--
+
+--
+-- Table structure for table `user_auth_identity`
+--
+
+CREATE TABLE `user_auth_identity` (
+  `provider_id` int(10) unsigned NOT NULL,
+  `issuer` varbinary(255) NOT NULL,
+  `subject` varbinary(255) NOT NULL,
+  `user_id` int(10) unsigned NOT NULL,
+  `created` timestamp NOT NULL default current_timestamp,
+  PRIMARY KEY (`provider_id`,`issuer`,`subject`),
+  UNIQUE KEY `provider_user` (`provider_id`,`issuer`,`user_id`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Links OpenID Connect issuer and subject pairs to user accounts';
+
+--
+-- Dumping data for table `user_auth_identity`
+--
+
+--
+-- Table structure for table `user_auth_identity_legacy`
+--
+
+CREATE TABLE `user_auth_identity_legacy` (
+  `provider_id` int(10) unsigned NOT NULL,
+  `user_id` int(10) unsigned NOT NULL,
+  PRIMARY KEY (`provider_id`,`user_id`),
+  KEY `user_id` (`user_id`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Accounts an OpenID Connect provider may link automatically by username';
+
+--
+-- Dumping data for table `user_auth_identity_legacy`
 --
 
 --

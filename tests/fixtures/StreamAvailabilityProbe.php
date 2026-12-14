@@ -14,6 +14,7 @@ require dirname(__DIR__) . '/Helpers/SourceSlice.php';
 $root = realpath(dirname(__DIR__, 2));
 
 require $root . '/include/global_constants.php';
+require $root . '/lib/Repository/DeviceRepository.php';
 
 /*
  * Stream Availability combines a polled Device's own check with its Stream
@@ -185,3 +186,15 @@ $GLOBALS['fixture_columns'] = [];
 $result['columns'] = $GLOBALS['fixture_columns'];
 
 print json_encode($result, JSON_THROW_ON_ERROR);
+
+namespace Cacti\Repository;
+
+// update_host_status() loads the Device through DeviceRepository::find(),
+// whose unqualified db_* calls resolve in this namespace first.
+function db_fetch_row_prepared(string $sql, array $params = []) : mixed {
+	return \Cacti\Test\StreamAvailability\db_fetch_row_prepared($sql, $params);
+}
+
+function cacti_sizeof(mixed $value) : int {
+	return \Cacti\Test\StreamAvailability\cacti_sizeof($value);
+}

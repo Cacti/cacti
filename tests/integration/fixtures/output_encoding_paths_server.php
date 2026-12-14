@@ -277,6 +277,13 @@ function send_json(array $payload, int $status = 200) : void {
 \cacti_fixture_source_function($root . '/lib/functions.php', 'data_source_path_is_clean', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/functions.php', 'get_data_source_path', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/functions.php', 'data_source_path_within_rra', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/functions.php', 'rrd_listed_folders', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/functions.php', 'rrd_additional_folders', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/functions.php', 'data_source_path_is_plain', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/functions.php', 'data_source_path_in_additional_folder', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/functions.php', 'data_source_path_link_names', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/functions.php', 'data_source_path_in_unavailable_folder', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/functions.php', 'data_source_path_is_allowed', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_path_is_within', __NAMESPACE__);
 
 $GLOBALS['logfile_actions']       = [LOG_ACTION_PURGE => 'Purge', LOG_ACTION_ROTATE => 'Rotate'];

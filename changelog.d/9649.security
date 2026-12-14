@@ -1,0 +1,1 @@
+Harden RRDtool arguments, the ownership and resizing of RRDfiles, and graph text, and fix PHP 8 errors for empty shifts, font sizes and error image sizes. RRDfiles outside the RRA folder are updated only when their folder is listed in the new Additional RRDfile Folders setting

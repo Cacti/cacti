@@ -3253,7 +3253,7 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 			'limits.')); ?>;
 		var testFailed = '<?php print __esc('Connection Failed'); ?>';
 		var testSuccessful = '<?php print __esc('Connection Successful'); ?>';
-		var theme = '<?php print $selectedTheme; ?>';
+		var theme = <?php print cacti_js_encode((string) $selectedTheme); ?>;
 		var timeGraphView = '<?php print __esc('Time Graph View'); ?>';
 		var treeView = '<?php print __esc('Tree View'); ?>';
 		var usePreferredColorTheme = '<?php print __esc('Use System Color'); ?>';
@@ -3320,7 +3320,6 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 	print get_md5_include_css('include/css/', theme: $selectedTheme, file: 'pace.css');
 	print get_md5_include_css('include/css/', theme: $selectedTheme, file: 'Diff.css');
 	print get_md5_include_css('include/css/', theme: $selectedTheme, file: 'jquery.toast.css');
-	print get_md5_include_css('include/css/', theme: $selectedTheme, file: 'main.css');
 
 	// Global styles
 	print get_md5_include_css('include/themes/' . $selectedTheme . '/main.css');
@@ -3372,7 +3371,9 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 	print get_md5_include_js('include/js/lzjs.js');
 	print get_md5_include_js('include/js/big.js');
 
-	// Main theme based scripts (included last to allow overrides)
+	// Main theme based scripts (included last to allow overrides). classic.js
+	// only declares the page setup that the classic themes' main.js calls.
+	print get_md5_include_js('include/themes/classic.js');
 	print get_md5_include_js('include/css/', theme: $selectedTheme, file: 'main.js');
 
 	// Language based scripts
@@ -3928,7 +3929,8 @@ function card_donut($segments, $center_label = '', $sub_label = '', $legend = fa
 	foreach ((array) $segments as $seg) {
 		$pct  = max(0.0, min(100.0 - $offset, card_finite($seg['percent'] ?? 0) ?? 0.0));
 		$lbl  = (string) ($seg['label'] ?? '');
-		$tone = isset($seg['severity']) ? card_severity($seg['severity']) : 's' . (($series++ % 6) + 1);
+		// the sixteen series colours of include/css/card-widgets.css; later segments start again at s1
+		$tone = isset($seg['severity']) ? card_severity($seg['severity']) : 's' . (($series++ % 16) + 1);
 		$dash = number_format($pct, 2, '.', '');
 
 		if ($dash !== '0.00') {
@@ -4129,7 +4131,8 @@ function card_multiline($series, $label, $legend = true) {
 		$values = (array) ($entry['values'] ?? []);
 		$points = card_samples($values, true);
 		$slots  = max($slots, count($values));
-		$class  = 's' . (($tone++ % 6) + 1);
+		// the sixteen series colours of include/css/card-widgets.css; later series start again at s1
+		$class  = 's' . (($tone++ % 16) + 1);
 		$name   = (string) ($entry['label'] ?? '');
 
 		if (count($points) < 2) {

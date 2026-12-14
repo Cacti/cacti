@@ -192,6 +192,25 @@ def inline_browser_coverage(name, lines, added, browser):
     return executable, covered, instrumented
 
 
+def css_imports_loaded(name, lines, added, entries):
+    """Return the added @import lines whose stylesheet the same session loaded.
+
+    Chromium reports no used range for an @import rule itself, so the only
+    evidence that the rule ran is the imported sheet appearing in the session
+    that also loaded the importing file.
+    """
+    loaded = {re.sub(r'[?#].*$', '', entry.get('url', '')) for entry in entries}
+    covered = set()
+    for number in added:
+        match = re.match(r'\s*@import\s+(?:url\(\s*)?[\'"]([^\'"?#]+)', lines[number - 1])
+        if not match:
+            continue
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(name), match.group(1)))
+        if any(url.endswith('/' + target) for url in loaded):
+            covered.add(number)
+    return covered
+
+
 PHP_DECLARATION = re.compile(
     r'(?:<\?php|[{}]|namespace\s+[\w\\]+\s*;|use\s+[\w\\]+(?:\s+as\s+\w+)?\s*;'
     r'|(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+\w+[^{;]*(?:\{\s*\}|\{)?'
@@ -334,6 +353,13 @@ def main():
                     continue
                 if number not in evidence and number not in strings and re.match(r'^\s*(?:\$|return\b|throw\b|if\b|elseif\b|foreach\b|while\b|for\b|[A-Za-z_\\][\w\\]*\()', lines[number - 1]):
                     executable.add(number)
+            # PHPUnit's analyser counts a CLI script's shebang and the opening
+            # tag after it as inline HTML, but the CLI skips the shebang and
+            # neither line compiles to an opcode Xdebug could report.
+            if lines and lines[0].startswith('#!'):
+                executable.discard(1)
+                if len(lines) > 1 and lines[1].strip() == '<?php':
+                    executable.discard(2)
             # An interface, or a class that only declares typed properties,
             # compiles to no opcodes, so no analyser reports it. Treat it as
             # measured only when every added line is a declaration; any
@@ -375,6 +401,8 @@ def main():
                             continue
                         ranges = [dict(startOffset=r['start'], endOffset=r['end'], count=1) for r in entry['ranges']]
                     instrumented = True
+                    if file.suffix == '.css':
+                        covered |= css_imports_loaded(name, lines, added, entries)
                     content_lines = content.splitlines(keepends=True)
                     content_offsets = [0]
                     for text in content_lines:

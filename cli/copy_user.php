@@ -126,20 +126,26 @@ if ($salt !== '') {
 $user_auth = db_fetch_row_prepared('SELECT * FROM user_auth WHERE username = ? AND realm = 0', [$template_user]);
 
 if (!cacti_sizeof($user_auth)) {
-	die(PHP_EOL . 'Error: Template user does not exist!' . PHP_EOL . PHP_EOL);
+	print PHP_EOL . 'Error: Template user does not exist!' . PHP_EOL . PHP_EOL;
+
+	exit(1);
 }
 
 print PHP_EOL . 'Copying User...: ' . (cacti_sizeof($data) - (isset($data['password']) ? 3 : 2)) . ' extra option(s)';
 print PHP_EOL . '        Salt...: ' . ($salt !== '' ? $salt : 'none, set a password before the user signs in') . PHP_EOL;
 
 if (user_copy($template_user, $new_user, 0, 0, false, $data) === false) {
-	die(PHP_EOL . 'Error: User not copied!' . PHP_EOL . PHP_EOL);
+	print PHP_EOL . 'Error: User not copied!' . PHP_EOL . PHP_EOL;
+
+	exit(1);
 }
 
 $user_auth = db_fetch_row_prepared('SELECT * FROM user_auth WHERE username = ? AND realm = 0', [$new_user]);
 
 if (!cacti_sizeof($user_auth)) {
-	die(PHP_EOL . 'Error: User missing!' . PHP_EOL . PHP_EOL);
+	print PHP_EOL . 'Error: User missing!' . PHP_EOL . PHP_EOL;
+
+	exit(1);
 }
 
 print PHP_EOL . 'User copied successfully' . PHP_EOL;

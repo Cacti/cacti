@@ -37,5 +37,6 @@ test('a top-level element that is not an object hash raises no PHP warning (#922
 	}
 
 	expect($warnings)->toBe([]);
-	expect($result)->toBeArray()->toBeEmpty();
+	// A rejected template must stop installation rather than look like an empty success.
+	expect($result)->toBeFalse();
 });

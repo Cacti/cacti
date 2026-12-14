@@ -17,22 +17,30 @@ if ($requestCoverageDirectory !== false && $requestCoverageDirectory !== '') {
 		}
 		$data = xdebug_get_code_coverage();
 
+		foreach ($GLOBALS['cacti_fixture_request_coverage'] ?? [] as $file => $lines) {
+			foreach ($lines as $line => $hits) {
+				$data[$file][$line] = max($hits, $data[$file][$line] ?? -2);
+			}
+		}
+
 		foreach ($GLOBALS['cacti_fixture_source_map'] ?? [] as $temporary => $original) {
 			foreach ($data[$temporary] ?? [] as $line => $hits) {
 				$data[$original][$line] = max($hits, $data[$original][$line] ?? -2);
 			}
 			unset($data[$temporary]);
 		}
-		$root      = realpath(dirname(__DIR__, 2));
+		$root      = str_replace('\\', '/', realpath(dirname(__DIR__, 2)));
 		$hashes    = [];
 		$htmlSpans = [];
+		$portable  = [];
 
 		foreach ($data as $file => $lines) {
-			if (!str_starts_with($file, $root . '/') || str_contains($file, '/vendor/')) {
-				unset($data[$file]);
+			$file = str_replace('\\', '/', $file);
 
+			if (!str_starts_with($file, $root . '/') || str_contains($file, '/vendor/')) {
 				continue;
 			}
+			$portable[$file]  = $lines;
 			$hashes[$file]    = hash_file('sha256', $file);
 			$htmlSpans[$file] = [];
 
@@ -43,6 +51,7 @@ if ($requestCoverageDirectory !== false && $requestCoverageDirectory !== '') {
 				}
 			}
 		}
+		$data = $portable;
 
 		if ($contract !== null) {
 			$contract['hashes'] = [];

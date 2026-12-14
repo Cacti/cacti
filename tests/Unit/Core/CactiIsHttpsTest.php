@@ -76,3 +76,74 @@ test('returns false when HTTPS is not set', function (): void {
 	unset($_SERVER['HTTPS']);
 	expect(cacti_is_https())->toBeFalse();
 });
+
+describe('behind a TLS-terminating proxy', function (): void {
+	beforeEach(function (): void {
+		global $config;
+
+		$this->server = $_SERVER;
+		$this->config = $config ?? null;
+
+		unset($_SERVER['HTTPS'], $_SERVER['HTTP_X_FORWARDED_PROTO'], $_SERVER['HTTP_X_FORWARDED_SSL']);
+
+		$config['proxy_headers']   = ['HTTP_X_FORWARDED_FOR'];
+		$config['trusted_proxies'] = ['10.9.9.9', '2001:db8::/32'];
+	});
+
+	afterEach(function (): void {
+		global $config;
+
+		$_SERVER = $this->server;
+		$config  = $this->config;
+	});
+
+	test('forwarded headers from an address outside $trusted_proxies are ignored', function (): void {
+		$_SERVER['REMOTE_ADDR']            = '198.51.100.7';
+		$_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
+		$_SERVER['HTTP_X_FORWARDED_SSL']   = 'on';
+
+		expect(cacti_is_https())->toBeFalse();
+	});
+
+	test('a trusted proxy reports HTTPS through X-Forwarded-Proto', function (string $remote): void {
+		$_SERVER['REMOTE_ADDR']            = $remote;
+		$_SERVER['HTTP_X_FORWARDED_PROTO'] = 'HTTPS';
+
+		expect(cacti_is_https())->toBeTrue();
+	})->with(['10.9.9.9', '2001:db8:0:1::5']);
+
+	test('the proto added by the nearest proxy decides', function (string $proto, bool $https): void {
+		$_SERVER['REMOTE_ADDR']            = '10.9.9.9';
+		$_SERVER['HTTP_X_FORWARDED_PROTO'] = $proto;
+
+		expect(cacti_is_https())->toBe($https);
+	})->with([
+		['https, http', false],
+		['http, https', true],
+	]);
+
+	test('X-Forwarded-Ssl counts only when the proxy sent no proto', function (): void {
+		$_SERVER['REMOTE_ADDR']          = '10.9.9.9';
+		$_SERVER['HTTP_X_FORWARDED_SSL'] = 'on';
+
+		expect(cacti_is_https())->toBeTrue();
+
+		$_SERVER['HTTP_X_FORWARDED_PROTO'] = 'http';
+
+		expect(cacti_is_https())->toBeFalse();
+	});
+
+	test('an empty $trusted_proxies keeps honouring the headers when $proxy_headers is set', function (): void {
+		global $config;
+
+		$config['trusted_proxies']         = [];
+		$_SERVER['REMOTE_ADDR']            = '198.51.100.7';
+		$_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
+
+		expect(cacti_is_https())->toBeTrue();
+
+		$config['proxy_headers'] = [];
+
+		expect(cacti_is_https())->toBeFalse();
+	});
+});

@@ -63,7 +63,7 @@ test('native updates retain timestamp order and acknowledgement across two RRD f
 		// Replace only the external executable; Cacti's command and transport code remain native.
 		file_put_contents($binary, '#!' . PHP_BINARY . "\n<?php\nwhile ((\$line = fgets(STDIN)) !== false) { file_put_contents(" . var_export($log, true) . ", \$line, FILE_APPEND); echo \"OK u:0.0 s:0.0 r:0.0\\n\"; flush(); }\n");
 		chmod($binary, 0700);
-		$options               = ['path_rrdtool' => $binary, 'storage_location' => '', 'path_rrdtool_default_font' => ''];
+		$options               = ['path_rrdtool' => $binary, 'storage_location' => '', 'path_rrdtool_default_font' => '', 'rrd_additional_paths' => $directory];
 		$config[OPTIONS_CLI]   = array_replace($config[OPTIONS_CLI] ?? [], $options);
 		$_SESSION[OPTIONS_WEB] = array_replace($_SESSION[OPTIONS_WEB] ?? [], $options);
 		$pipe                  = __rrd_init(false);
@@ -119,7 +119,7 @@ test('Boost updates always skip past samples and report a rejected update', func
 		file_put_contents($binary, '#!' . PHP_BINARY . "\n<?php\nwhile ((\$line = fgets(STDIN)) !== false) { file_put_contents(" . var_export($log, true) . ", \$line, FILE_APPEND); echo \"ERROR: ds.rrd: illegal attempt to update using time 1700000060 when last update time is 1700000060 (minimum one second step)\\n\"; flush(); }\n");
 		chmod($binary, 0700);
 		touch($path);
-		$options               = ['path_rrdtool' => $binary, 'storage_location' => '', 'path_rrdtool_default_font' => ''];
+		$options               = ['path_rrdtool' => $binary, 'storage_location' => '', 'path_rrdtool_default_font' => '', 'rrd_additional_paths' => $directory];
 		$config[OPTIONS_CLI]   = array_replace($config[OPTIONS_CLI] ?? [], $options);
 		$_SESSION[OPTIONS_WEB] = array_replace($_SESSION[OPTIONS_WEB] ?? [], $options);
 		$pipe                  = __rrd_init(false);

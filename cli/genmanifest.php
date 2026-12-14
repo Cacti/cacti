@@ -200,7 +200,7 @@ if (cacti_sizeof($directory)) {
 			try {
 				$filesystem = new CactiFilesystem();
 				$filesystem->writeFile("$dir/package.manifest", json_encode($package_manifest, JSON_PRETTY_PRINT));
-			} catch (Symfony\Component\Filesystem\Exception\IOExceptionInterface) {
+			} catch (CactiFilesystemException) {
 				print "FATAL: Unable to write $dir/package.manifest" . PHP_EOL;
 
 				continue;

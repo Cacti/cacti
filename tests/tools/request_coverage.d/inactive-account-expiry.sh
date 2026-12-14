@@ -1,0 +1,2 @@
+# dispatch: lib/auth.php lib/Auth/LocalAuthLoginProvider.php poller_maintenance.php user_admin.php install/upgrades/1_3_0.php include/global_settings.php
+run_pest_probe tests/Unit/Security/Auth/InactiveAccountExpiryTest.php '^(lib/auth\.php|lib/Auth/LocalAuthLoginProvider\.php|poller_maintenance\.php|user_admin\.php|install/upgrades/1_3_0\.php|include/global_settings\.php|tests/Unit/Security/Auth/InactiveAccountExpiryTest\.php)$'
