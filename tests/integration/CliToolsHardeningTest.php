@@ -962,3 +962,12 @@ test('poller_spikekill only checks the graph templates when a run is due', funct
 		clihard_exec("DELETE FROM processes WHERE tasktype = 'spikekill'");
 	}
 });
+
+test('poller_automation reports a network that does not exist', function () {
+	clihard_fixture();
+
+	[$status, $output] = clihard_run('poller_automation.php', array('--network=999999'));
+	expect($status)->toBe(1, $output)
+		->and($output)->toContain('The Network ID: 999999 does not exist')
+		->and($output)->not->toContain('is disabled');
+});

@@ -209,13 +209,18 @@ if (!$master && !$network_id) {
 
 // Simple check for a disabled network
 if (!$master && $thread == 0) {
-	$status = db_fetch_cell_prepared('SELECT enabled
+	$network_row = db_fetch_row_prepared('SELECT enabled
 		FROM automation_networks
 		WHERE id = ?
 		AND poller_id = ?',
 		array($network_id, $poller_id));
 
-	if ($status != 'on' && !$force) {
+	if (!cacti_sizeof($network_row)) {
+		cacti_log(automation_get_pid() . " ERROR: The Network ID: $network_id does not exist on Data Collector $poller_id.", true, 'AUTOM8');
+		exit(1);
+	}
+
+	if ($network_row['enabled'] != 'on' && !$force) {
 		cacti_log(automation_get_pid() . " WARNING: The Network ID: $network_id is disabled.  You must use the 'force' option to force it's execution.", true, 'AUTOM8');
 		exit(1);
 	}
