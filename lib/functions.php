@@ -285,7 +285,7 @@ function cacti_http_bracket_ipv6(string $host) : string {
  *                the original string
  */
 function title_trim(string $text, int $max_length) : string {
-	if (strlen($text) > $max_length) {
+	if (mb_strlen($text) > $max_length) {
 		return mb_substr($text, 0, $max_length) . '...';
 	} else {
 		return $text;
@@ -1327,6 +1327,11 @@ function form_input_validate(mixed $field_value, string $field_name, string $reg
 
 	if ($allow_nulls === false && $field_value == '') {
 		$report_message = __("Form Validation Failed: Variable '%s' does not allow nulls and variable is null", $field_name);
+	} elseif ($regexp_match != '' && is_array($field_value)) {
+		// The form shows the retained value again, so do not keep the array for it
+		$_SESSION[SESS_FIELD_VALUES][$field_name] = '';
+
+		$report_message = __("Form Validation Failed: Variable '%s' with Value '%s' Failed REGEX '%s'", $field_name, 'array', $regexp_match);
 	} elseif ($regexp_match != '' && !preg_match('/' . $regexp_match . '/', $field_value)) {
 		$report_message = __("Form Validation Failed: Variable '%s' with Value '%s' Failed REGEX '%s'", $field_name, $field_value, $regexp_match);
 	}
@@ -1690,7 +1695,7 @@ function display_output_messages() : mixed {
 			if (!is_array($current_message)) {
 				$current_message = [
 					'level'   => MESSAGE_LEVEL_ERROR,
-					'message' => $_SESSION[SESS_MESSAGES],
+					'message' => $current_message,
 					'title'   => null,
 				];
 			}
@@ -1910,10 +1915,17 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 
 	static $start     = null;
 	static $depth     = null;
+	/** @var bool $rendering */
 	static $rendering = false;
 
 	// A PSR message object may itself try to log during __toString().
 	if ($rendering) {
+		return false;
+	}
+
+	// Checked before the recursion depth changes, so a value that cannot be read as
+	// text does not make the next call look like a loop
+	if (!is_array($string) && !($string instanceof \Cacti\Logging\LogEvent) && ($string == '' || trim($string) == '')) {
 		return false;
 	}
 
@@ -1935,15 +1947,31 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 
 	$database_log ??= false;
 
-	if (!is_array($string) && !($string instanceof \Cacti\Logging\LogEvent) && ($string == '' || trim($string) == '')) {
-		// Leave the recursion depth as found so the next call is not read as a loop
-		$depth--;
-
-		return false;
-	}
-
 	$last_log     = $database_log;
 	$database_log = false;
+
+	try {
+		return cacti_log_write($string, $output, $environ, $level, $start, $rendering);
+	} finally {
+		// Also after an exception, or the next call would be read as a loop
+		$database_log = $last_log;
+		$depth--;
+	}
+}
+
+/**
+ * Writes a message for cacti_log(), which guards against recursion
+ *
+ * @param mixed  $string    The message, not empty
+ * @param bool   $output    Whether to print the message as well
+ * @param string $environ   The name shown before the message
+ * @param mixed  $level     The level the message is logged at
+ * @param float  $start     The time of the first logged message
+ * @param bool   $rendering Set while a PSR message object is read as text
+ *
+ * @return bool true if the message was handled
+ */
+function cacti_log_write(mixed $string, bool $output, string $environ, mixed $level, float $start, bool &$rendering) : bool {
 	$force_level  = get_selective_log_level();
 	$oprefix      = '';
 	$omessage     = '';
@@ -1960,18 +1988,10 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 			if ($logVerbosity == POLLER_VERBOSITY_DEVDBG) {
 				if ($level != POLLER_VERBOSITY_DEVDBG) {
 					if ($level > POLLER_VERBOSITY_LOW) {
-						$database_log = $last_log;
-
-						$depth--;
-
 						return true;
 					}
 				}
 			} elseif ($level > $logVerbosity) {
-				$database_log = $last_log;
-
-				$depth--;
-
 				return true;
 			}
 		}
@@ -2089,8 +2109,6 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 		print $omessage;
 	}
 
-	$database_log = $last_log;
-
 	$proceed = false;
 
 	if ($proceed) {
@@ -2133,8 +2151,6 @@ function cacti_log(mixed $string, bool $output = false, string $environ = 'CMDPH
 
 		error_log($message . '-----------------' . $s);
 	}
-
-	$depth--;
 
 	return true;
 }
@@ -4006,8 +4022,8 @@ function get_data_source_path(int $local_data_id, bool $expand_paths) : string {
 		return '';
 	}
 
-	if (isset($data_source_path_cache[$local_data_id])) {
-		return $data_source_path_cache[$local_data_id];
+	if (isset($data_source_path_cache[$expand_paths][$local_data_id])) {
+		return $data_source_path_cache[$expand_paths][$local_data_id];
 	}
 
 	$data_source = db_fetch_row_prepared('SELECT name, data_source_path
@@ -4041,7 +4057,7 @@ function get_data_source_path(int $local_data_id, bool $expand_paths) : string {
 			}
 		}
 
-		$data_source_path_cache[$local_data_id] = $data_source_path;
+		$data_source_path_cache[$expand_paths][$local_data_id] = $data_source_path;
 
 		return $data_source_path;
 	}
@@ -4512,9 +4528,9 @@ function generate_data_source_path($local_data_id) {
 
 	// put it all together using the local_data_id at the end
 	if ($extended_paths == 'on') {
-		$maxdirs = read_config_option('extended_paths_hashes');
+		$maxdirs = intval(read_config_option('extended_paths_hashes'));
 
-		if (empty($maxdirs) || $maxdirs < 0 || !is_numeric($maxdirs)) {
+		if ($maxdirs <= 0) {
 			$maxdirs = 100;
 		}
 
@@ -5089,7 +5105,7 @@ function get_sequence(mixed $id, string $field, string $table_name, string|array
 			WHERE id = ?",
 			[$id]);
 
-		return is_array($data) ? $data[$field] : 0;
+		return is_array($data) ? ($data[$field] ?? 0) : 0;
 	}
 }
 
@@ -5569,7 +5585,7 @@ function get_associated_rras(int $local_graph_id, string $sql_where = '') : mixe
 function get_nearest_timespan(int $timespan) : int {
 	global $timespans;
 
-	$last = end($timespans);
+	$last = array_key_first($timespans);
 
 	foreach ($timespans as $index => $name) {
 		if ($timespan > $index) {
@@ -6625,13 +6641,21 @@ function admin_email(string $subject, string $message) : bool {
 	$server_name = gethostname() ?: 'localhost';
 	$server_addr = gethostbyname((string) $server_name);
 
+	// htmle() returns '' for invalid UTF-8, for example an error from a server in another encoding
+	$subject = mb_scrub($subject, 'UTF-8');
+	$message = mb_scrub($message, 'UTF-8');
+
+	// Decoded once, because a caller may pass a message it has already escaped
+	$fin_text = html_entity_decode("Cacti Admin Notification\n\n$subject\n\nCacti Server: $server_name\nServer IP: $server_addr\n\n" .
+		"The Cacti Server below generated an error that needs to be addressed.\n\n$message\n", ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
 	$fin_message  = '<h1>Cacti Admin Notification</h1>';
-	$fin_message .= "<h2>$subject</h2>";
+	$fin_message .= '<h2>' . htmle($subject) . '</h2>';
 	$fin_message .= "<div class='cactiTable'>";
-	$fin_message .= "<p>Cacti Server: $server_name</p>";
+	$fin_message .= '<p>Cacti Server: ' . htmle($server_name) . '</p>';
 	$fin_message .= "<p>Server IP: $server_addr</p>";
 	$fin_message .= '<p><b>The Cacti Server below generated an error that needs to be addressed.</b></p>';
-	$fin_message .= "<p>$message</p>";
+	$fin_message .= '<p>' . htmle($message) . '</p>';
 	$fin_message .= '</div>';
 
 	if (read_config_option('admin_user') > 0) {
@@ -6664,6 +6688,7 @@ function admin_email(string $subject, string $message) : bool {
 						'email' => [
 							'from'       => $from,
 							'html'       => true,
+							'text'       => $fin_text,
 							'expand_ids' => true,
 						],
 					]);
@@ -7119,6 +7144,9 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 			'inline'     => ($graph_mode || $graph_ids) ? 'inline' : 'attachment',
 			// Encoding type, normally base64
 			'encoding'   => 'base64',
+			// Graph and timespan whose <GRAPH:id:timespan> tag the attachment replaces
+			'local_graph_id' => '',
+			'timespan'       => '',
 		];
 
 		foreach ($attachments as $attachment) {
@@ -7306,7 +7334,7 @@ function mailer(array|string $from, array|string $to, null|array|string $cc = nu
 	cacti_log($message, false, 'MAILER');
 
 	if ($result == false) {
-		$backtrace = cacti_debug_backtrace($rtype);
+		$backtrace = cacti_debug_backtrace($rtype, false, false);
 
 		if ($backtrace != '') {
 			cacti_log($backtrace, false, 'MAILER');
@@ -7370,7 +7398,12 @@ function parse_email_details(mixed $emails, int $max_records = 0, array $details
 
 	$update = [];
 
-	foreach ($emails as $check_email) {
+	foreach ($emails as $address => $check_email) {
+		if (is_string($address) && str_contains($address, '@') && !is_array($check_email)) {
+			// address => name
+			$check_email = [$address, $check_email];
+		}
+
 		if (!empty($check_email)) {
 			if (!is_array($check_email)) {
 				$emails = explode(',', $check_email);
@@ -7392,7 +7425,9 @@ function parse_email_details(mixed $emails, int $max_records = 0, array $details
 					$email = array_key_exists(0, $check_email) ? $check_email[0] : '';
 				}
 
-				$details[mb_strtolower($email)] = ['name' => $name, 'email' => mb_strtolower($email)];
+				$email = mb_strtolower((string) $email);
+
+				$details[$email] = ['name' => (string) $name, 'email' => $email];
 			}
 		}
 	}
@@ -7518,6 +7553,8 @@ function ping_mail_server(string $host, int $port, string $user, string $passwor
 }
 
 function email_test() : void {
+	global $mail_methods;
+
 	$message =  __('This is a test message generated from Cacti.  This message was sent to test the configuration of your Mail Settings.') . '<br><br>';
 	$message .= __('Your email settings are currently set as follows') . '<br><br>';
 	$message .= '<b>' . __('Method') . '</b>: ';
@@ -7528,7 +7565,7 @@ function email_test() : void {
 	$how          = read_config_option('settings_how');
 	$mail         = '';
 
-	if ($how < 0 || $how > 2) {
+	if ($how < 0 || $how > 3) {
 		$how = 0;
 	}
 
@@ -7537,25 +7574,27 @@ function email_test() : void {
 	} elseif ($how == 1) {
 		$mail     = __('Sendmail') . '<br><b>' . __('Sendmail Path') . '</b>: ';
 		$sendmail = read_config_option('settings_sendmail_path');
-		$mail .= $sendmail;
+		$mail .= htmle($sendmail);
+	} elseif ($how == 3) {
+		$mail = $mail_methods[3];
 	} elseif ($how == 2) {
 		print __('Method: SMTP') . '<br>';
 		$mail          = __('SMTP') . '<br>';
-		$smtp_host     = read_config_option('settings_smtp_host');
+		$smtp_host     = (string) read_config_option('settings_smtp_host');
 		$smtp_port     = intval(read_config_option('settings_smtp_port'));
-		$smtp_username = read_config_option('settings_smtp_username');
-		$smtp_password = read_config_option('settings_smtp_password');
-		$smtp_secure   = read_config_option('settings_smtp_secure');
+		$smtp_username = (string) read_config_option('settings_smtp_username');
+		$smtp_password = (string) read_config_option('settings_smtp_password');
+		$smtp_secure   = (string) read_config_option('settings_smtp_secure');
 		$smtp_timeout  = intval(read_config_option('settings_smtp_timeout'));
 
-		$mail .= '<b>' . __('Device') . "</b>: $smtp_host<br>";
+		$mail .= '<b>' . __('Device') . '</b>: ' . htmle($smtp_host) . '<br>';
 		$mail .= '<b>' . __('Port') . "</b>: $smtp_port<br>";
 
 		if ($smtp_username != '' && $smtp_password != '') {
 			$mail .= '<b>' . __('Authentication') . '</b>: true<br>';
-			$mail .= '<b>' . __('Username') . "</b>: $smtp_username<br>";
+			$mail .= '<b>' . __('Username') . '</b>: ' . htmle($smtp_username) . '<br>';
 			$mail .= '<b>' . __('Password') . '</b>: (' . __('Not Shown for Security Reasons') . ')<br>';
-			$mail .= '<b>' . __('Security') . "</b>: $smtp_secure<br>";
+			$mail .= '<b>' . __('Security') . '</b>: ' . htmle($smtp_secure) . '<br>';
 		} else {
 			$mail .= '<b>' . __('Authentication') . '</b>: false<br>';
 		}
@@ -7563,10 +7602,15 @@ function email_test() : void {
 		if (read_config_option('settings_ping_mail') == 0) {
 			$ping_results = ping_mail_server($smtp_host, $smtp_port, $smtp_username, $smtp_password, $smtp_timeout, $smtp_secure);
 
-			print __('Ping Results:') . ' ' . ($ping_results == 1 ? __('Success') : $ping_results) . '<br>';
+			if ($ping_results != 1) {
+				// htmle() returns '' for a server reply that is not UTF-8
+				$ping_results = mb_scrub((string) $ping_results, 'UTF-8');
+			}
+
+			print __('Ping Results:') . ' ' . ($ping_results == 1 ? __('Success') : htmle($ping_results)) . '<br>';
 
 			if ($ping_results != 1) {
-				$mail .= '<b>' . __('Ping Results') . '</b>: ' . $ping_results . '<br>';
+				$mail .= '<b>' . __('Ping Results') . '</b>: ' . htmle($ping_results) . '<br>';
 			} else {
 				$mail .= '<b>' . __('Ping Results') . '</b>: ' . __('Success') . '<br>';
 			}
@@ -7584,22 +7628,25 @@ function email_test() : void {
 	if ($ping_results == 1) {
 		print __('Creating Message Text...') . '<br><br>';
 		print '<center><table><tr><td>';
-		print "<table style='width:100%;'><tr><td>$message</td><tr></table></table></center><br>";
+		print "<table style='width:100%;'><tr><td>$message</td></tr></table></td></tr></table></center><br>";
 		print __('Sending Message...') . '<br><br>';
 
-		$global_alert_address = read_config_option('settings_test_email');
+		$global_alert_address = (string) read_config_option('settings_test_email');
 
 		$errors = send_mail($global_alert_address, subject: __('Cacti Test Message'), body: $message, html: true);
 
 		if ($errors == '') {
 			$errors = __('Success!');
+		} else {
+			// Show the error as text, but keep the plain line breaks and emphasis of Cacti's own messages
+			$errors = preg_replace('~&lt;(/?(?:b|br|i))&gt;~', '<$1>', htmle(mb_scrub($errors, 'UTF-8')));
 		}
 	} else {
 		print __('Message Not Sent due to ping failure.') . '<br><br>';
 	}
 
 	print '<center><table><tr><td>';
-	print "<table><tr><td>$errors</td><tr></table></table></center>";
+	print "<table><tr><td>$errors</td></tr></table></td></tr></table></center>";
 }
 
 /**
@@ -7903,6 +7950,10 @@ function calculate_percentiles(array $data, mixed $percentile = 95, bool $whiske
 	$results  = [];
 	$elements = cacti_sizeof($data);
 
+	if ($elements == 0) {
+		return false;
+	}
+
 	// sort the array to return
 	sort($data);
 
@@ -8026,14 +8077,8 @@ function get_daysfromtime(mixed $time, bool $secs = false, string $pad = '', int
 function padleft(string $pad = '', string $value = '', int $min = 2) : string {
 	$result = $value;
 
-	if (strlen($result) < $min && $pad !== '') {
-		$padded = $pad . $result;
-
-		while ($padded != $result && strlen($result) < $min) {
-			$padded = $pad . $result;
-		}
-
-		$result = $padded;
+	while ($pad !== '' && strlen($result) < $min) {
+		$result = $pad . $result;
 	}
 
 	return $result;
@@ -9009,23 +9054,16 @@ function get_last_line(string $file) : string {
 		return '';
 	}
 
-	fseek($f, $cursor, SEEK_END);
-
-	$char = fgetc($f);
-
-	// Trim trailing newline characters in the file
-	while ($char === '' || $char === "\r" || $char === "\n") {
-		fseek($f, $cursor--, SEEK_END);
-		$char = fgetc($f);
+	// Read backwards, skipping the newlines that end the file, up to the previous newline
+	while (fseek($f, $cursor--, SEEK_END) === 0 && ($char = fgetc($f)) !== false) {
+		if ($char !== "\r" && $char !== "\n") {
+			$line = $char . $line;
+		} elseif ($line !== '') {
+			break;
+		}
 	}
 
-	// Read until the next line of the file begins or the first newline char
-	while ($char !== false && $char !== '' && $char !== "\r" && $char !== "\n") {
-		// Prepend the new character
-		$line = $char . $line;
-		fseek($f, $cursor--, SEEK_END);
-		$char = fgetc($f);
-	}
+	fclose($f);
 
 	return $line;
 }
@@ -10126,7 +10164,7 @@ function cacti_pton(string $ipaddr) : mixed {
 			return false;
 		}
 
-		if ($subnet > $len) {
+		if ($subnet < 0 || $subnet > $len) {
 			return false;
 		}
 	}
@@ -10492,6 +10530,13 @@ function cacti_time_zone_set(mixed $gmt_offset = null) : void {
 		}
 	}
 
+	// The cookie is set by the browser, so ignore anything that is not an offset in minutes
+	if (!is_numeric($gmt_offset) || abs((float) $gmt_offset) > 1440) {
+		return;
+	}
+
+	$gmt_offset = (int) $gmt_offset;
+
 	// Truncate toward zero so -210 splits into -3 hours and -30 minutes
 	$hours     = (int) ($gmt_offset / 60);
 	$remaining = $gmt_offset % 60;
@@ -10709,7 +10754,7 @@ function text_substitute_line(string $source, string $regex, callable $parser, a
 	return $result;
 }
 
-function text_get_regex_array(mixed $extraSubstitutions = []) : array {
+function text_get_regex_array(mixed $extraSubstitutions = null) : array {
 	static $regex_array = [];
 	static $regex_extra = [];
 
@@ -10997,7 +11042,7 @@ function text_regex_graphs(array $matches, mixed $link = false) : string {
 		if ($link) {
 			$result .= $matches[1] . "<a href='" . htmle($graph_add) . '\'>' . $title . '</a>' . $matches[3];
 		} else {
-			$result .= $title . $matches[3];
+			$result .= $matches[1] . $title . $matches[3];
 		}
 	}
 

@@ -174,6 +174,7 @@ function display_version() : void {
 }
 
 \cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_log', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_log_write', __NAMESPACE__);
 // html_header_sort() and html_header_sort_checkbox() record their sortable columns.
 \cacti_fixture_source_function($root . '/lib/html.php', 'html_header_sort_register', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/html.php', 'html_header_sort', __NAMESPACE__);
