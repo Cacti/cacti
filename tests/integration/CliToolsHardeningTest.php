@@ -32,7 +32,8 @@ function clihard_pdo(): ?PDO {
 	$pdo  = null;
 	$file = clihard_root() . '/include/config.php';
 
-	if (!is_readable($file)) {
+	/* the tools repair, rewrite and delete data, so only a database marked disposable is used */
+	if (getenv('CACTI_CLI_DISPOSABLE_DB') !== '1' || !is_readable($file)) {
 		return null;
 	}
 
@@ -293,7 +294,7 @@ function clihard_cleanup(): void {
 
 beforeEach(function () {
 	if (clihard_pdo() === null) {
-		$this->markTestSkipped('include/config.php must point at a disposable database loaded from cacti.sql');
+		$this->markTestSkipped('set CACTI_CLI_DISPOSABLE_DB=1 and point include/config.php at a disposable database loaded from cacti.sql');
 	}
 });
 

@@ -110,6 +110,8 @@ jobs:
           BOOST_DB_NAME: cacti_boost_contract
           BOOST_DB_USER: root
           BOOST_DB_PASSWORD: cactiroot
+          # the cacti database of this job is disposable, so the CLI tool contracts may change it
+          CACTI_CLI_DISPOSABLE_DB: '1'
         run: |
           set -euo pipefail
           mkdir -p "$CACTI_PR_RAW_COVERAGE"
