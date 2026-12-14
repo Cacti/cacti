@@ -41,6 +41,11 @@ function dns_get_record($name, $type) {
 	return array(array('ipv6' => '2001:DB8:0:0:0:0:0:5'));
 }
 
+/* the system resolver, which also reads the hosts file */
+function gethostbynamel($name) {
+	return $GLOBALS['same_address_hosts'] ?? false;
+}
+
 beforeAll(function () {
 	$file = dirname(__DIR__, 4) . '/remote_agent.php';
 
@@ -54,7 +59,7 @@ beforeAll(function () {
 });
 
 afterEach(function () {
-	unset($_SERVER['REMOTE_ADDR']);
+	unset($_SERVER['REMOTE_ADDR'], $GLOBALS['same_address_hosts']);
 });
 
 test('a collector address is accepted in any spelling', function ($registered, $client, $name, $allowed) {
@@ -70,4 +75,17 @@ test('a collector address is accepted in any spelling', function ($registered, $
 	'name with IPv6'    => array('collector.example', '2001:db8::5', 'collector.example', true),
 	'name elsewhere'    => array('collector.example', '2001:db8::6', 'collector.example', false),
 	'not an address'    => array('', '2001:db8::5', false, false),
+));
+
+test('a collector named only in the hosts file is confirmed by the system resolver', function ($hosts, $allowed) {
+	$GLOBALS['same_address_poller'] = 'collector.example';
+	$GLOBALS['same_address_name']   = 'collector.example';
+	$GLOBALS['same_address_hosts']  = $hosts;
+	$_SERVER['REMOTE_ADDR']         = '192.0.2.9';
+
+	expect(remote_client_authorized())->toBe($allowed);
+})->with(array(
+	'resolves to the client'   => array(array('192.0.2.9'), true),
+	'resolves elsewhere'       => array(array('192.0.2.10'), false),
+	'does not resolve at all'  => array(false, false),
 ));
