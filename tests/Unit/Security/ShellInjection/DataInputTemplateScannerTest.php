@@ -207,6 +207,46 @@ test('a long earlier value does not change how a template is judged', function (
 	'invalid UTF-8'   => [str_repeat("\xE3\\", 32000)],
 ]);
 
+test('commands that can evaluate an earlier field are declined', function (string $template) {
+	expect(substitute_script_path($template, ['field' => escapeshellarg('device value')]))->toBe('');
+})->with([
+	'text behind a brace'         => ["{ script; }# ; alias run=eval\nrun <field>"],
+	'calculation behind a brace'  => ["{ script; }# ; ((\nx = <field>\n}# ))"],
+	'here-string to source'       => ['. /dev/stdin <<< <field>'],
+	'here-string to read'         => ['read NAME <<< <field>'],
+	'here-string before the name' => ['<<< <field> read NAME'],
+	'here-string to a group'      => ['{ read NAME; script; } <<< "<field>"'],
+	'here-string to a subshell'   => ['(read NAME; script) <<< <field>'],
+	'here-string to a loop'       => ['while read NAME; do script; done <<< <field>'],
+	'here-string to a variable'   => ['$NAME <<< <field>'],
+	'calculation'                 => ['script <field>; let _'],
+	'number variable'             => ['script <field>; declare -i x=_'],
+	'typeset'                     => ['script <field>; typeset -i x=_'],
+	'behind an option'            => ['script <field>; command -p let _'],
+	'behind builtin'              => ['script <field>; builtin let _'],
+	'behind a variable'           => ['script <field>; $NAME let _'],
+	'printf that sets a variable' => ['printf "%s%n" <field>'],
+	'printf with a modifier'      => ['printf %5ln <field>'],
+	'tenth argument as a name'    => ['$10 <field>'],
+	'wildcard as a name'          => ['ev?l <field>'],
+	'wildcard and a new file'     => ['* > <field>'],
+	'wildcard in a test'          => ['[ -? <field> ]'],
+]);
+
+test('braces, here-strings and formats that stay text remain usable', function (string $template) {
+	$value = escapeshellarg('device value');
+	expect(substitute_script_path($template, ['field' => $value]))->toBe(str_replace('<field>', $value, $template));
+})->with([
+	'curl format'         => ['curl -s -w %{http_code} <field>'],
+	'xargs marker'        => ['script <field> | xargs -I{} next {}'],
+	'here-string'         => ['bc -l <<< <field>'],
+	'group with redirect' => ['{ script <field>; } 2>/dev/null; (script <field>)>/tmp/x'],
+	'group in a line'     => ['if script; then { next <field>; }; fi'],
+	'command lookup'      => ['command -v next >/dev/null && next <field>'],
+	'printf percent'      => ['printf "%s%%\n" <field>'],
+	'printf line'         => ['printf "%5.1f\n" <field>'],
+]);
+
 test('a path setting cannot complete the name of a variable', function () {
 	$values = ['field' => escapeshellarg('device value'), 'path' => 'php', 'full' => '/usr/bin/php'];
 

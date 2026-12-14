@@ -3153,11 +3153,11 @@ function substitute_script_path($template, $escaped_values) {
 
 	$patterns = [
 		// text outside quotes, inside double quotes and inside single quotes
-		''         => '~\G(?:[A-Za-z0-9_./:,@%+=\~^*?![\]#\r\x80-\xff-]|\\\\(?!' . $field . ')[\x20-\x7e])++~',
+		''         => '~\G(?:\{[a-z_]*+\}|[A-Za-z0-9_./:,@%+=\~^*?![\]#\r\x80-\xff-]|\\\\(?!' . $field . ')[\x20-\x7e])++~',
 		'"'        => '~\G(?:(?!' . $field . ')[^"\\\\$`]|\\\\(?!' . $field . ')[^\n])++~',
 		"'"        => '~\G(?:(?!' . $field . ')[^\'])++~',
 		// $NAME, $1, $?, ${NAME}, and ${NAME} with a plain default or a plain pattern to trim
-		'variable' => '~\G\$(?:' . $name . '|[0-9?]|\{' . $name . '(?:(?::?[-+]|\#\#?|%%?)[A-Za-z0-9_./:,@*-]*+)?\})~',
+		'variable' => '~\G\$(?:' . $name . '|[0-9](?![0-9])|\?|\{' . $name . '(?:(?::?[-+]|\#\#?|%%?)[A-Za-z0-9_./:,@*-]*+)?\})~',
 		// the process id (some shells read $$( as $ and $(...)), and a calculation with numbers only
 		'number'   => '~\G\$(?:\$(?=[A-Za-z0-9_./ \t\r\n;|&)"-]|' . $field . '|\z)|\(\([0-9 +*/%-]++\)\))~',
 		// `command` without a field, a backslash or a double quote
@@ -3180,11 +3180,15 @@ function substitute_script_path($template, $escaped_values) {
 	// Words in front of a command: the next word is still a command name.
 	$prefix = ['!', 'if', 'then', 'elif', 'else', 'fi', 'while', 'until', 'do', 'done', 'time', 'exec', 'command'];
 
+	// Words that are not followed here, and commands that calculate with the value of
+	// a variable: it can be a field, because bash keeps the last argument in $_.
+	$refused = ['alias', 'case', 'coproc', 'declare', 'for', 'function', 'let', 'local', 'select', 'typeset'];
+
 	// Shell commands that can evaluate an argument, or keep it for a later command
 	// that does. They are accepted, but not with a field.
-	$evaluates = ['.', 'bg', 'bind', 'builtin', 'compgen', 'complete', 'compopt', 'declare', 'disown', 'enable',
-		'eval', 'export', 'fc', 'fg', 'for', 'getopts', 'hash', 'help', 'history', 'jobs', 'let', 'local', 'mapfile', 'popd',
-		'pushd', 'read', 'readarray', 'readonly', 'set', 'shift', 'shopt', 'source', 'trap', 'typeset', 'unalias', 'unset', 'wait'];
+	$evaluates = ['.', 'bg', 'bind', 'builtin', 'compgen', 'complete', 'compopt', 'disown', 'enable',
+		'eval', 'export', 'fc', 'fg', 'for', 'getopts', 'hash', 'help', 'history', 'jobs', 'mapfile', 'popd',
+		'pushd', 'read', 'readarray', 'readonly', 'set', 'shift', 'shopt', 'source', 'trap', 'unalias', 'unset', 'wait'];
 
 	// The command that is being read:
 	//   command          - its name, or null while the next word is a command name
@@ -3192,22 +3196,25 @@ function substitute_script_path($template, $escaped_values) {
 	//   field, expansion - whether the word holds one
 	//   text             - whether the word stays a word when its expansions are empty
 	//   target           - whether the word is the file of a redirect
+	//   string           - whether the word is a here-string
 	//   known            - whether the word before this one is plain text
-	$idle = ['word' => null, 'field' => false, 'expansion' => false, 'text' => false, 'target' => false];
+	$idle = ['word' => null, 'field' => false, 'expansion' => false, 'text' => false, 'target' => false, 'string' => false];
 	$new  = $idle + ['command' => null, 'known' => false];
 	$now  = $new;
 
 	// Judges the word that ends here. False declines the template.
-	$finish = static function (array &$now) use ($idle, $prefix, $evaluates) {
+	$finish = static function (array &$now) use ($idle, $prefix, $refused, $evaluates) {
 		$last = $now;
 		$word = $last['word'];
 		$now  = $idle + $now;
 
 		if ($word === null || $last['target']) {
-			return ($word !== null) === $last['target'];
+			// a command that reads a field has to be known, and must not evaluate it
+			return ($word !== null) === $last['target'] &&
+				(!$last['string'] || !$last['field'] || ($last['command'] !== null && !in_array($last['command'], $evaluates, true)));
 		}
 
-		$now['known'] = !$last['field'] && !$last['expansion'] && $word !== '-v' && $word !== '-R';
+		$now['known'] = !$last['field'] && !$last['expansion'] && $word !== '-v' && $word !== '-R' && strpbrk($word, '*?') === false;
 
 		if ($last['command'] === null) {
 			$rest = ltrim($word, 'A..Za..z0..9_');
@@ -3219,16 +3226,17 @@ function substitute_script_path($template, $escaped_values) {
 			// an option or an empty expansion leaves the next word as the command name
 			$now['command'] = $last['text'] && strncmp($word, '-', 1) !== 0 ? $word : 'eval';
 
-			// name[...] can be an array element, which has rules of its own
-			return !$last['field'] && ($word === '[' || strpbrk($word, '[]') === false) &&
-				!in_array($word, ['alias', 'case', 'coproc', 'for', 'function', 'select'], true);
+			// name[...] can be an array element, and a wildcard can stand for any name
+			return !$last['field'] && ($word === '[' || strpbrk($word, '[]*?') === false) &&
+				!in_array($word, $refused, true);
 		}
 
 		if ($last['command'] === 'printf') {
 			// the format comes first; the argument after printf -v is evaluated
 			$now['command'] = $now['known'] && strncmp($word, '-', 1) !== 0 ? 'echo' : 'eval';
 
-			return !$last['field'];
+			// %n stores a number in the variable that the argument names
+			return !$last['field'] && preg_match('~%[^A-Za-z]*+[hjlLtz]*+n~', str_replace('%%', '', $word)) === 0;
 		}
 
 		if ($last['command'] === '[' || $last['command'] === 'test') {
@@ -3236,7 +3244,8 @@ function substitute_script_path($template, $escaped_values) {
 			return !$last['field'] || $last['known'];
 		}
 
-		return !in_array($last['command'], $evaluates, true) || (!$last['field'] && strpos($word, '[') === false);
+		return !in_array($last['command'], $evaluates, true) ||
+			(!$last['field'] && strpos($word, '[') === false && !in_array($word, $refused, true));
 	};
 
 	// Returns the text at the current position that a pattern accepts, or ''.
@@ -3408,6 +3417,7 @@ function substitute_script_path($template, $escaped_values) {
 			}
 
 			$now['target'] = strpos($text, '&') === false;
+			$now['string'] = strpos($text, '<<<') !== false;
 		} elseif ($now['word'] === null && $ch === '#') {
 			$text = $outer === null && !$now['target'] ? $match('comment') : '';
 		} elseif ($ch === '{' || $ch === '}') {
@@ -3419,8 +3429,8 @@ function substitute_script_path($template, $escaped_values) {
 				$text             = $match('brace');
 				$now['expansion'] = true;
 				$now['word']      = $text;
-			} elseif ($ch === '}' || ctype_space($next)) {
-				// a word in front of a command
+			} elseif ($next === '' || strpos($ch === '{' ? " \t\n" : " \t\n;|&)<>", $next) !== false) {
+				// a word in front of a command; }# would be one word, not a comment
 				$text = $ch;
 			}
 		} elseif ($now['word'] === null && $now['command'] === null && !$now['target'] && $outer === null && $ch === '[' && $next === '[') {
