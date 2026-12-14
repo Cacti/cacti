@@ -25853,7 +25853,7 @@ msgid "Allow HTTP Plugin Repository"
 msgstr ""
 
 #: include/global_settings.php
-msgid "The Base API Repository URL must use HTTPS. Check this only for a lab mirror that cannot offer HTTPS; plugin archives are then fetched without transport encryption."
+msgid "The Base API Repository URL must use HTTPS. Check this only for a lab mirror that cannot offer HTTPS; plugin archives are then fetched without transport encryption, and the Personal Access Token is not sent to it."
 msgstr ""
 
 #: lib/Plugin/PluginArchive.php
@@ -25924,6 +25924,11 @@ msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
 #, php-format
+msgid "Plugin '%s' has been uninstalled."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
 msgid "The plugin archive contains version %s, not release %s."
 msgstr ""
 
@@ -25982,11 +25987,21 @@ msgid "The plugin archive does not match its recorded checksum and was not resto
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' is too large to archive, so it was not changed. Move its data out of the plugin directory first."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
 msgid "A local plugin file could not be kept."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
 msgid "The current plugin directory could not be moved aside."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "The new plugin directory could not be moved into place, and the previous one could not be put back. Its files are in %s; move them to %s by hand."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php

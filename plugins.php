@@ -105,6 +105,14 @@ db_execute("CREATE TABLE IF NOT EXISTS `plugin_available` (
 	ENGINE=InnoDB
 	ROW_FORMAT=DYNAMIC");
 
+// Installs that reached 1.3.0 before is_branch existed get it here. Their
+// cached rows do not record whether they are branches, so they are dropped
+// and the next fetch rebuilds them.
+if (!db_column_exists('plugin_available', 'is_branch')) {
+	db_execute('ALTER TABLE plugin_available ADD COLUMN is_branch tinyint(1) unsigned NOT NULL DEFAULT 0');
+	db_execute('DELETE FROM plugin_available');
+}
+
 db_execute("CREATE TABLE IF NOT EXISTS `plugin_archive` (
 	`id` mediumint(8) unsigned NOT NULL AUTO_INCREMENT,
 	`plugin` varchar(32) NOT NULL DEFAULT '',
@@ -259,7 +267,7 @@ switch($action) {
 	case 'uninstall':
 		define('IN_PLUGIN_INSTALL', 1);
 
-		api_plugin_uninstall($plugin);
+		plugin_raise_result(plugin_installer()->uninstall($plugin), 'plugin_uninstall');
 
 		header('Location: plugins.php');
 
@@ -300,7 +308,7 @@ switch($action) {
 
 		define('IN_PLUGIN_INSTALL', 1);
 
-		api_plugin_uninstall($plugin, true);
+		plugin_raise_result(plugin_installer()->uninstall($plugin, true), 'plugin_remove');
 
 		/* The plugin's directory is gone, so api_plugin_uninstall() can not set
 		   $plugin_found and skips its own final replication; replicate here so

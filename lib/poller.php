@@ -3493,10 +3493,11 @@ function cacti_process_registry_retire(array $r) : bool {
  * @param string $tasktype The task type.
  * @param string $taskname The task name.
  * @param int    $taskid   The task id.
+ * @param int    $ttl      Seconds the lock lasts.
  *
  * @return CactiProcessLock|false The lock, or false when it cannot be created.
  */
-function cacti_process_registry_lock(string $tasktype, string $taskname, int $taskid) : CactiProcessLock|false {
+function cacti_process_registry_lock(string $tasktype, string $taskname, int $taskid, int $ttl = CactiProcessLock::TTL) : CactiProcessLock|false {
 	global $database_default, $database_hostname, $database_port, $database_sessions;
 
 	$key        = "$database_hostname:$database_port:$database_default";
@@ -3509,7 +3510,7 @@ function cacti_process_registry_lock(string $tasktype, string $taskname, int $ta
 	}
 
 	try {
-		return CactiProcessLock::fromPdo($connection, $tasktype, $taskname, $taskid);
+		return CactiProcessLock::fromPdo($connection, $tasktype, $taskname, $taskid, $ttl);
 	} catch (Throwable $e) {
 		cacti_log(sprintf('ERROR: Unable to create process registry lock! (%s, %s, %s): %s', $tasktype, $taskname, $taskid, $e->getMessage()), false, 'POLLER');
 

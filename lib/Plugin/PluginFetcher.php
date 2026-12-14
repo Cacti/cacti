@@ -113,7 +113,7 @@ final class PluginFetcher {
 			return ['status' => 0, 'body' => '', 'error' => 'The repository URL must use HTTPS'];
 		}
 
-		$result = ($this->http)('GET', $url, ['headers' => $this->headers(), 'timeout' => self::API_TIMEOUT]);
+		$result = ($this->http)('GET', $url, ['headers' => $this->headers(self::sendsToken(self::origin($url), $url)), 'timeout' => self::API_TIMEOUT]);
 		$status = (int) ($result['status'] ?? 0);
 		$body   = (string) ($result['body'] ?? '');
 
@@ -181,8 +181,22 @@ final class PluginFetcher {
 			return ['status' => 0, 'body' => '', 'error' => $error, 'location' => ''];
 		}
 
-		// The token goes only to the exact origin it was configured for.
-		return $this->transfer($url, $addresses, $same);
+		return $this->transfer($url, $addresses, self::sendsToken($origin, $url));
+	}
+
+	/**
+	 * Whether a request may carry the access token.
+	 *
+	 * The token goes only to the exact origin it was configured for, and
+	 * never over plain HTTP.
+	 *
+	 * @param string $origin The origin of the first request, from origin().
+	 * @param string $url    The request URL.
+	 *
+	 * @return bool True when the token may be sent.
+	 */
+	public static function sendsToken(string $origin, string $url) : bool {
+		return self::origin($url) === $origin && str_starts_with($origin, 'https://');
 	}
 
 	/**
@@ -288,6 +302,8 @@ final class PluginFetcher {
 			CURLOPT_NOPROGRESS       => false,
 			CURLOPT_XFERINFOFUNCTION => self::sizeGuard($state, $this->maxBytes),
 			CURLOPT_HEADERFUNCTION   => self::locationRecorder($state),
+			// A proxy would resolve the host itself and bypass the pinned addresses.
+			CURLOPT_PROXY            => '',
 		]);
 
 		$body   = curl_exec($ch);

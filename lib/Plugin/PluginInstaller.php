@@ -55,12 +55,14 @@ final class PluginInstaller {
 	private \Closure $rename;
 
 	/**
-	 * @param string               $pluginsPath The plugins directory.
-	 * @param \Closure|null        $lockFactory Returns the lock for a plugin name, or false.
-	 * @param LoggerInterface|null $logger      The audit logger.
-	 * @param \Closure|null        $rename      Replaces rename() for the swap, so tests can fail it.
+	 * @param string               $pluginsPath     The plugins directory.
+	 * @param \Closure|null        $lockFactory     Returns the lock for a plugin name, or false.
+	 * @param LoggerInterface|null $logger          The audit logger.
+	 * @param \Closure|null        $rename          Replaces rename() for the swap, so tests can fail it.
+	 * @param int                  $maxPluginBytes  The largest plugin directory that is archived before it is replaced.
+	 * @param int                  $maxArchiveBytes The largest compressed archive kept, so every archive can be restored.
 	 */
-	public function __construct(private string $pluginsPath = CACTI_PATH_PLUGINS, ?\Closure $lockFactory = null, ?LoggerInterface $logger = null, ?\Closure $rename = null) {
+	public function __construct(private string $pluginsPath = CACTI_PATH_PLUGINS, ?\Closure $lockFactory = null, ?LoggerInterface $logger = null, ?\Closure $rename = null, private int $maxPluginBytes = PluginArchive::MAX_EXPANDED_BYTES, private int $maxArchiveBytes = PluginArchive::MAX_ARCHIVE_BYTES) {
 		$this->lockFactory = $lockFactory ?? plugin_operation_lock(...);
 		$this->logger      = $logger ?? new \Cacti\Logging\Logger('PLUGIN');
 		$this->rename      = $rename ?? static fn (string $from, string $to) : bool => @rename($from, $to);
@@ -196,6 +198,25 @@ final class PluginInstaller {
 	}
 
 	/**
+	 * Uninstalls a plugin under its lock, so it cannot run while the plugin's
+	 * files are being replaced.
+	 *
+	 * @param string $plugin The plugin directory name.
+	 * @param bool   $tables Whether to drop the tables the plugin created.
+	 *
+	 * @return PluginResult The outcome.
+	 */
+	public function uninstall(string $plugin, bool $tables = true) : PluginResult {
+		return $this->locked('uninstall', $plugin, 'directory', function () use ($plugin, $tables) : PluginResult {
+			$version = $this->installedVersion($plugin) ?? '';
+
+			api_plugin_uninstall($plugin, $tables);
+
+			return new PluginResult(true, __('Plugin \'%s\' has been uninstalled.', $plugin), $version);
+		});
+	}
+
+	/**
 	 * Stages, checks and swaps in a plugin archive.
 	 *
 	 * @param string      $plugin           The plugin directory name.
@@ -281,6 +302,18 @@ final class PluginInstaller {
 		}
 
 		try {
+			// A read-only directory copied from the plugin cannot be emptied
+			// until its owner may write to it again.
+			if (is_dir($directory) && !is_link($directory)) {
+				foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::SELF_FIRST) as $file) {
+					if ($file->isDir() && !$file->isLink()) {
+						@chmod($file->getPathname(), ($file->getPerms() & 0777) | 0700);
+					}
+				}
+
+				@chmod($directory, (fileperms($directory) & 0777) | 0700);
+			}
+
 			\CactiFilesystem::remove($directory);
 		} catch (\Throwable $e) {
 			$this->logger->warning(sprintf('Plugin staging copy %s could not be removed: %s', basename($directory), $e::class));
@@ -453,16 +486,43 @@ final class PluginInstaller {
 		\CactiFilesystem::mkdir($root, 0700);
 
 		// The staging area sits under the web root; deny it to web clients.
+		if (is_link($root . '/.htaccess')) {
+			throw new PluginException(__('The plugin staging directory is a symbolic link.'));
+		}
+
 		if (!file_exists($root . '/.htaccess')) {
 			\CactiFilesystem::dumpFile($root . '/.htaccess', "Require all denied\n");
 		}
+
+		$this->sweepStaging($root);
 
 		$directory = $root . '/' . $plugin . '-' . bin2hex(random_bytes(16));
 
 		\CactiFilesystem::mkdir($directory, 0700);
 		chmod($directory, 0700);
 
+		// A fatal error skips finally blocks; remove the copy at shutdown too.
+		register_shutdown_function(fn () => $this->removeLeftover($directory));
+
 		return $directory;
+	}
+
+	/**
+	 * Removes staging copies an interrupted operation left behind.
+	 *
+	 * Every operation holds its plugin's lock for at most an hour, so a copy
+	 * older than that belongs to no running operation.
+	 *
+	 * @param string $root The staging root.
+	 */
+	private function sweepStaging(string $root) : void {
+		foreach (glob($root . '/*') ?: [] as $leftover) {
+			$changed = @lstat($leftover);
+
+			if (is_array($changed) && $changed['mtime'] < time() - PLUGIN_OPERATION_LOCK_TTL) {
+				$this->removeLeftover($leftover);
+			}
+		}
 	}
 
 	/**
@@ -599,11 +659,22 @@ final class PluginInstaller {
 		require_once CACTI_PATH_LIBRARY . '/poller.php';
 
 		$directory = $this->pluginsPath . '/' . $plugin;
-		$checksum  = is_link($directory) ? false : md5sum_path($directory);
 
-		if ($checksum === false) {
+		if (is_link($directory) || !is_dir($directory)) {
 			throw new PluginException(__('The Plugin \'%s\' archiving process has failed due to the plugin directory being missing.', $plugin));
 		}
+
+		if (self::treeSize($directory) > $this->maxPluginBytes) {
+			throw new PluginException(__('Plugin \'%s\' is too large to archive, so it was not changed. Move its data out of the plugin directory first.', $plugin));
+		}
+
+		$archive = PluginArchive::build($directory);
+
+		if (strlen($archive) > $this->maxArchiveBytes) {
+			throw new PluginException(__('Plugin \'%s\' is too large to archive, so it was not changed. Move its data out of the plugin directory first.', $plugin));
+		}
+
+		$checksum = $this->archiveChecksum($plugin, $archive);
 
 		$info   = $this->readInfo($directory);
 		$config = db_fetch_row_prepared('SELECT name, author, webpage, version
@@ -627,7 +698,7 @@ final class PluginInstaller {
 				$checksum,
 				date('Y-m-d H:i:s'),
 				$note,
-				base64_encode(PluginArchive::build($directory)),
+				base64_encode($archive),
 			]);
 
 		if (!$saved) {
@@ -635,6 +706,49 @@ final class PluginInstaller {
 		}
 
 		return (int) db_fetch_insert_id();
+	}
+
+	/**
+	 * Returns the checksum a restore of this archive will produce.
+	 *
+	 * The archive leaves out links, and the checksum depends on the order the
+	 * files were written, so it is taken from the archive extracted the way a
+	 * restore extracts it rather than from the live directory.
+	 *
+	 * @param string $plugin  The plugin directory name.
+	 * @param string $archive The archive bytes.
+	 *
+	 * @return string The checksum.
+	 */
+	private function archiveChecksum(string $plugin, string $archive) : string {
+		$copy = $this->createStaging($plugin);
+
+		try {
+			$this->extract(PluginArchive::entries($archive), $copy);
+
+			return (string) md5sum_path($copy);
+		} finally {
+			$this->removeLeftover($copy);
+		}
+	}
+
+	/**
+	 * Adds up the size of the regular files under a directory, ignoring links.
+	 *
+	 * @param string $directory The directory.
+	 *
+	 * @return int The size in bytes.
+	 */
+	private static function treeSize(string $directory) : int {
+		$size = 0;
+
+		foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS)) as $file) {
+			if ($file->isFile() && !$file->isLink()) {
+				$size += $file->getSize();
+			}
+		}
+
+		return $size;
 	}
 
 	/**
@@ -718,8 +832,11 @@ final class PluginInstaller {
 		}
 
 		if (!($this->rename)($staging, $target)) {
-			if ($retired !== '') {
-				($this->rename)($retired, $target);
+			if ($retired !== '' && !($this->rename)($retired, $target)) {
+				// Both copies are intact; say where the previous one is.
+				$this->logger->critical(sprintf('Plugin %s could not be put back; its previous files are in %s', basename($target), $retired));
+
+				throw new PluginException(__('The new plugin directory could not be moved into place, and the previous one could not be put back. Its files are in %s; move them to %s by hand.', $retired, $target));
 			}
 
 			throw new PluginException(__('The new plugin directory could not be moved into place.'));

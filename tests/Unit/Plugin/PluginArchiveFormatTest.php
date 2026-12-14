@@ -142,3 +142,13 @@ test('build reports a file it cannot read', function () {
 test('a pax record without a separator ends the header', function () {
 	expect(array_column(PluginArchive::entries(PluginServiceHarness::tarball([['h', 'nospace', 'x'], ['plain', 'P']])), 'path'))->toBe(['plain']);
 });
+
+test('a GNU header is not read as having a ustar prefix', function () {
+	$raw = gzdecode(PluginServiceHarness::tarball([['file.txt', 'F']]));
+	$raw = substr_replace($raw, "ustar  \0", 257, 8);
+	$raw = substr_replace($raw, str_pad('junk', 155, "\0"), 345, 155);
+	$raw = substr_replace($raw, '        ', 148, 8);
+	$raw = substr_replace($raw, sprintf("%06o\0 ", array_sum(array_map(ord(...), str_split(substr($raw, 0, 512))))), 148, 8);
+
+	expect(array_column(PluginArchive::entries($raw), 'path'))->toBe(['file.txt']);
+});

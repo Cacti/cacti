@@ -679,7 +679,7 @@ $settings['general'] = [
 	],
 	'github_allow_http' => [
 		'friendly_name' => __('Allow HTTP Plugin Repository'),
-		'description'   => __('The Base API Repository URL must use HTTPS. Check this only for a lab mirror that cannot offer HTTPS; plugin archives are then fetched without transport encryption.'),
+		'description'   => __('The Base API Repository URL must use HTTPS. Check this only for a lab mirror that cannot offer HTTPS; plugin archives are then fetched without transport encryption, and the Personal Access Token is not sent to it.'),
 		'method'        => 'checkbox',
 		'default'       => '',
 	],

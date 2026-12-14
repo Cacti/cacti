@@ -99,7 +99,8 @@ final class PluginArchive {
 			$size = self::octal(substr($header, 124, 12));
 			$type = $header[156];
 
-			if (substr($header, 257, 5) === 'ustar') {
+			// POSIX ustar only; a GNU header keeps other fields where ustar has the prefix.
+			if (substr($header, 257, 8) === "ustar\x0000") {
 				$prefix = rtrim(substr($header, 345, 155), "\0");
 
 				if ($prefix !== '') {

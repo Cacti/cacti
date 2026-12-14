@@ -119,16 +119,16 @@ test('a GitHub tarball download follows the redirect to codeload without the tok
 
 	expect($response)->toBe(['status' => 200, 'body' => 'ARCHIVE', 'error' => ''])
 		->and(file($GLOBALS['plugin_fetch_log'], FILE_IGNORE_NEW_LINES))->toBe([
-			"api.github.test:$port/repos/cacti/plugin_fixture/tarball?ref=v1.0 auth=Bearer fixture-token api=2022-11-28",
+			"api.github.test:$port/repos/cacti/plugin_fixture/tarball?ref=v1.0 auth=- api=2022-11-28",
 			"codeload.test:$port/archive auth=- api=2022-11-28",
 		]);
 });
 
-test('a relative redirect stays on the same host and keeps the token', function () {
+test('a relative redirect stays on the same host, and plain HTTP never carries the token', function () {
 	$response = plugin_fetcher_test_client()->download($this->base . '/relative');
 
 	expect($response['body'])->toBe('ARCHIVE')
-		->and(file($GLOBALS['plugin_fetch_log'], FILE_IGNORE_NEW_LINES)[1])->toContain('/archive auth=Bearer fixture-token');
+		->and(implode("\n", file($GLOBALS['plugin_fetch_log'], FILE_IGNORE_NEW_LINES)))->not->toContain('Bearer');
 });
 
 test('a download is refused when it leaves the allowed hosts, schemes or sizes', function (string $path, string $error, bool $allowHttp = true) {
@@ -330,26 +330,43 @@ test('repository URLs name the release or branch by its fully qualified ref', fu
 	])->and(plugin_repository_ref_urls('https://x/r', 'refs/heads/a b')['archive'])->toBe('https://x/r/tarball/refs%2Fheads%2Fa%20b');
 });
 
-test('the token goes only to the exact origin it was configured for', function () {
+test('a redirect to the same host on another port is followed without the token', function () {
 	[$second, $port2, $log2] = plugin_fetcher_test_server();
 	$resolver                = static fn (string $host) : array => ['127.0.0.1'];
 	$fetcher                 = new PluginFetcher(null, $resolver, true, 'fixture-token', ['api.github.test'], 1000);
 
 	try {
-		// Same host on another port: allowed by the host list, but a different origin.
 		$response = $fetcher->download($this->base . '/porthop?to=' . $port2);
 
 		expect($response['body'])->toBe('ARCHIVE')
 			->and(file($log2, FILE_IGNORE_NEW_LINES)[0])->toContain('/archive auth=-');
 
-		// The same origin spelled with other letter case keeps the token.
-		file_put_contents($GLOBALS['plugin_fetch_log'], '');
-		$fetcher->download($this->base . '/schemehop');
-
-		expect(file($GLOBALS['plugin_fetch_log'], FILE_IGNORE_NEW_LINES)[1])->toContain('/archive auth=Bearer fixture-token');
+		expect($fetcher->download($this->base . '/schemehop')['body'])->toBe('ARCHIVE');
 	} finally {
 		proc_terminate($second);
 	}
+});
+
+test('the token goes only to the exact HTTPS origin it was configured for', function () {
+	$origin = PluginFetcher::origin('https://api.github.com/repos/x/tarball');
+
+	expect(PluginFetcher::sendsToken($origin, 'https://API.github.com/archive'))->toBeTrue()
+		->and(PluginFetcher::sendsToken($origin, 'https://api.github.com:443/a'))->toBeTrue()
+		->and(PluginFetcher::sendsToken($origin, 'https://api.github.com:8443/a'))->toBeFalse()
+		->and(PluginFetcher::sendsToken($origin, 'http://api.github.com/a'))->toBeFalse()
+		->and(PluginFetcher::sendsToken($origin, 'https://codeload.github.com/a'))->toBeFalse()
+		->and(PluginFetcher::sendsToken(PluginFetcher::origin('http://mirror/a'), 'http://mirror/b'))->toBeFalse();
+
+	$calls = [];
+	$http  = static function (string $method, string $url, array $options) use (&$calls) : array {
+		$calls[] = $options['headers'];
+
+		return ['success' => true, 'status' => 200, 'body' => '{}', 'error' => ''];
+	};
+	$fetcher = new PluginFetcher($http, null, true, 'secret-token');
+	$fetcher->request('http://mirror.lab/x');
+
+	expect($calls[0])->not->toContain('Authorization: Bearer secret-token');
 });
 
 test('origins and HTTPS downgrades are classified', function () {

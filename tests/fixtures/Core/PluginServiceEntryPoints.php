@@ -221,6 +221,15 @@ function db_column_exists(string $table, string $column) : bool {
 }
 
 /**
+ * Stub for db_execute().
+ *
+ * @param string $sql The SQL.
+ */
+function db_execute(string $sql) : void {
+	$GLOBALS['fixture_calls'][] = ['execute', $sql];
+}
+
+/**
  * Stub for db_install_update_table().
  *
  * @param string       $table The table.
@@ -244,13 +253,24 @@ $page = $root . '/plugins.php';
 // The Plugins page actions call the plugin service.
 $GLOBALS['fixture_vars'] = ['tag' => 'v1.0', 'id' => '7', 'archive_note' => 'note'];
 
-foreach (['->load(' => ['load', 'thold', 'v1.0'], '->install(' => ['install', 'thold'], '->restore(' => ['restore', 'thold', 7], '->archive(' => ['archive', 'thold', 'note']] as $marker => $expected) {
+foreach (['->load(' => ['load', 'thold', 'v1.0'], '->install(' => ['install', 'thold'], '->restore(' => ['restore', 'thold', 7], '->archive(' => ['archive', 'thold', 'note'], '->uninstall($plugin)' => ['uninstall', 'thold'], '->uninstall($plugin, true)' => ['uninstall', 'thold', true]] as $marker => $expected) {
 	$GLOBALS['fixture_calls'] = [];
 	$line                     = line_of($page, 'plugin_installer()' . $marker);
 
 	cacti_fixture_map_fragment($page, $line, $line, '$plugin = "thold";');
 	check($GLOBALS['fixture_calls'][0] === $expected, 'plugins.php did not call the service for ' . $expected[0]);
 	check($GLOBALS['fixture_calls'][1][0] === 'raise', 'plugins.php did not report ' . $expected[0]);
+}
+
+// An install that reached 1.3.0 without is_branch gets it, and its unflagged cache is dropped.
+$from = line_of($page, "if (!db_column_exists('plugin_available', 'is_branch')) {");
+
+foreach ([false, true] as $has) {
+	$GLOBALS['fixture_has_column'] = $has;
+	$GLOBALS['fixture_calls']      = [];
+
+	cacti_fixture_map_fragment($page, $from, $from + 3, '');
+	check(count($GLOBALS['fixture_calls']) === ($has ? 0 : 2), 'The is_branch column check ran ' . count($GLOBALS['fixture_calls']) . ' statements');
 }
 
 // The Available list filters branches by the stored flag.

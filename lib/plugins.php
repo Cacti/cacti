@@ -1781,6 +1781,9 @@ function plugin_raise_result(PluginResult $result, string $id) : void {
 	raise_message($id, $result->message, $result->ok ? MESSAGE_LEVEL_INFO : MESSAGE_LEVEL_ERROR);
 }
 
+// Seconds a plugin operation holds its lock.
+const PLUGIN_OPERATION_LOCK_TTL = 3600;
+
 /**
  * Creates the lock held while a plugin's files or installation change.
  *
@@ -1791,7 +1794,9 @@ function plugin_raise_result(PluginResult $result, string $id) : void {
 function plugin_operation_lock(string $plugin) : CactiProcessLock|false {
 	require_once CACTI_PATH_LIBRARY . '/poller.php';
 
-	return cacti_process_registry_lock('plugin', $plugin, 0);
+	// Archiving and staging a large plugin can take minutes, so the lock
+	// outlasts any one operation rather than expiring partway through it.
+	return cacti_process_registry_lock('plugin', $plugin, 0, PLUGIN_OPERATION_LOCK_TTL);
 }
 
 /**

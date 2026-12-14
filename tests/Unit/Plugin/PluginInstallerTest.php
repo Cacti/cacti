@@ -445,7 +445,7 @@ test('a new plugin directory gets a readable default mode', function () {
 	expect(fileperms($h->plugins . '/fixture') & 0777)->toBe(0755);
 });
 
-test('a retired copy that cannot be removed is logged without failing the operation', function () {
+test('a retired copy with read-only directories is still removed', function () {
 	$h = $this->harness;
 	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php // v1', 'locked/file.txt' => 'x']);
 	chmod($h->plugins . '/fixture/locked', 0555);
@@ -456,16 +456,13 @@ test('a retired copy that cannot be removed is logged without failing the operat
 			'setup.php' => '<?php // v2',
 		]), 'test', true);
 	} finally {
-		foreach (glob($h->plugins . '/.staging/*/locked') ?: [] as $directory) {
-			chmod($directory, 0755);
-		}
-
 		@chmod($h->plugins . '/fixture/locked', 0755);
 	}
 
 	expect($result->ok)->toBeTrue($result->message)
-		->and(implode("\n", array_column($h->logger->lines, 1)))->toContain('could not be removed');
-})->skip(fn () => function_exists('posix_geteuid') && posix_geteuid() === 0, 'root ignores directory permissions');
+		->and(glob($h->plugins . '/.staging/fixture-*'))->toBe([])
+		->and(implode("\n", array_column($h->logger->lines, 1)))->not->toContain('could not be removed');
+});
 
 test('load refuses a stored row whose archive is empty or not base64', function (string $archive) {
 	$h = $this->harness;
@@ -618,4 +615,110 @@ test('INFO is read from its [info] section exactly as Cacti reads it', function 
 
 	expect($result->ok)->toBeFalse()
 		->and($result->message)->toContain('named \'\'');
+});
+
+test('a swap whose rollback also fails names where the previous files are', function () {
+	$h = $this->harness;
+	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php // v1']);
+
+	$calls     = 0;
+	$rename    = static function (string $from, string $to) use (&$calls) : bool {
+		return ++$calls === 1 && rename($from, $to);
+	};
+	$installer = new Cacti\Plugin\PluginInstaller($h->plugins, fn (string $plugin) => $h->lock($plugin), $h->logger, $rename);
+
+	$result  = $installer->deploy('fixture', PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('fixture', '2.0'), 'setup.php' => '<?php // v2']), 'test', true);
+	$retired = glob($h->plugins . '/.staging/fixture-*.old');
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('by hand')
+		->and($retired)->toHaveCount(1)
+		->and($result->message)->toContain($retired[0])
+		->and(file_get_contents($retired[0] . '/setup.php'))->toBe('<?php // v1')
+		->and(array_column($h->logger->lines, 0))->toContain('critical');
+});
+
+test('the plugin lock lasts long enough for a large plugin', function () {
+	$h    = $this->harness;
+	$lock = plugin_operation_lock('fixture');
+
+	expect($lock)->toBeInstanceOf(CactiProcessLock::class)
+		->and($lock->acquire())->toBeTrue();
+
+	$expires = (int) $h->db->query('SELECT MAX(key_expiration) FROM process_locks')->fetchColumn();
+	$lock->release();
+
+	expect($expires - time())->toBeGreaterThan(PLUGIN_OPERATION_LOCK_TTL - 60);
+});
+
+test('a plugin with a symbolic link restores from its archive', function () {
+	$h = $this->harness;
+	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php // v1', 'target.txt' => 't']);
+	symlink('target.txt', $h->plugins . '/fixture/alias.txt');
+
+	expect($h->installer()->archive('fixture')->ok)->toBeTrue();
+
+	$result = $h->installer()->restore('fixture', 1);
+
+	expect($result->ok)->toBeTrue($result->message)
+		->and(readlink($h->plugins . '/fixture/alias.txt'))->toBe('target.txt');
+});
+
+test('a plugin too large to archive is not replaced', function (int $maxPlugin, int $maxArchive) {
+	$h = $this->harness;
+	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php // v1', 'data.bin' => random_bytes(4096)]);
+
+	$installer = new Cacti\Plugin\PluginInstaller($h->plugins, fn (string $plugin) => $h->lock($plugin), $h->logger, null, $maxPlugin, $maxArchive);
+	$result    = $installer->deploy('fixture', PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('fixture', '2.0'), 'setup.php' => '<?php // v2']), 'test', true);
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('too large to archive')
+		->and(file_get_contents($h->plugins . '/fixture/setup.php'))->toBe('<?php // v1');
+})->with(['expanded size' => [1024, 1 << 20], 'archive size' => [1 << 20, 1024]]);
+
+test('staging copies older than the lock lifetime are swept', function () {
+	$h     = $this->harness;
+	$stale = $h->plugins . '/.staging/fixture-' . str_repeat('a', 32);
+	$fresh = $h->plugins . '/.staging/other-' . str_repeat('b', 32);
+	mkdir($stale . '/sub', 0700, true);
+	mkdir($fresh, 0700, true);
+	touch($stale, time() - PLUGIN_OPERATION_LOCK_TTL - 10);
+
+	$h->installer()->deploy('fixture', PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('fixture'), 'setup.php' => '<?php']), 'test', true);
+
+	expect(file_exists($stale))->toBeFalse()
+		->and(is_dir($fresh))->toBeTrue();
+});
+
+test('a planted .htaccess link in the staging root is refused', function () {
+	$h = $this->harness;
+	mkdir($h->plugins . '/.staging', 0700);
+	symlink($h->root . '/elsewhere', $h->plugins . '/.staging/.htaccess');
+
+	$result = $h->installer()->deploy('fixture', PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('fixture'), 'setup.php' => '<?php']), 'test', true);
+
+	expect($result->ok)->toBeFalse()
+		->and(file_exists($h->root . '/elsewhere'))->toBeFalse();
+});
+
+test('uninstall runs under the plugin lock', function () {
+	$h = $this->harness;
+	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php']);
+	$h->db->exec('CREATE TABLE plugin_hooks (id INTEGER PRIMARY KEY, name TEXT, hook TEXT, file TEXT, function TEXT, status INTEGER)');
+	$h->db->exec('CREATE TABLE plugin_realms (id INTEGER PRIMARY KEY, plugin TEXT, file TEXT, display TEXT)');
+	$h->db->exec('CREATE TABLE plugin_db_changes (id INTEGER PRIMARY KEY, plugin TEXT, `table` TEXT, `column` TEXT, method TEXT)');
+	$h->db->exec('CREATE TABLE poller (id INTEGER, last_status TEXT, disabled TEXT)');
+	$held = $h->lock('fixture');
+	$held->acquire();
+
+	try {
+		expect($h->installer()->uninstall('fixture')->message)->toContain('in progress');
+	} finally {
+		$held->release();
+	}
+
+	$result = $h->installer()->uninstall('fixture');
+
+	expect($result->ok)->toBeTrue($result->message)
+		->and((int) $h->db->query("SELECT COUNT(*) FROM plugin_config WHERE directory = 'fixture'")->fetchColumn())->toBe(0);
 });
