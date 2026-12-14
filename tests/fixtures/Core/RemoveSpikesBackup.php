@@ -96,8 +96,8 @@ function remove_spikes_backup_process(array $command): array {
 	return [proc_close($process), $output];
 }
 
-// The usual mask would give a new file to every reader.
-umask(0022);
+// This mask would give the group of a new file more than the original has.
+umask(0007);
 
 $directory = sys_get_temp_dir() . '/cacti-remove-spikes-' . bin2hex(random_bytes(6));
 mkdir($directory);
