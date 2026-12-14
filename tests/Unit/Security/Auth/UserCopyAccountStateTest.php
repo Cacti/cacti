@@ -14,7 +14,8 @@
 
 /*
  * A copy onto an existing account replaces that account's rights with the
- * template's, group memberships included.
+ * template's, group memberships included, and leaves the account's own
+ * sign-in state alone.  A copy to a new account starts that state afresh.
  * The database is a set of arrays that understands the statements
  * user_copy() issues, so the assertions are on the rows left behind.
  */
@@ -171,4 +172,42 @@ test('a copy over an existing account leaves it with the group memberships of th
 		->and(groups_of(7))->toBe([2])
 		->and(groups_of(3))->toBe([2])
 		->and(groups_of(11))->toBe([5]);
+});
+
+test('a copy over an existing account keeps that account\'s second factor, lock state and password history', function () : void {
+	user_copy('template', 'existing', 0, 0, true);
+
+	$existing = $GLOBALS['user_copy_state']['user_auth'][7];
+
+	expect(array_intersect_key($existing, array_flip(['tfa_enabled', 'tfa_secret', 'locked', 'failed_attempts', 'lastfail', 'password_history'])))->toBe([
+		'password_history' => 'existing-history',
+		'locked'           => 'on',
+		'failed_attempts'  => 5,
+		'lastfail'         => 1700000000,
+		'tfa_enabled'      => 'on',
+		'tfa_secret'       => 'EXISTINGSECRET',
+	])
+		// the template's settings still arrive
+		->and($existing['policy_graphs'])->toBe(2);
+});
+
+test('a new account does not inherit the template\'s second factor, lock state or password history', function () : void {
+	expect(user_copy('enrolled-template', 'fresh'))->toBe(99);
+
+	$fresh = $GLOBALS['user_copy_state']['user_auth'][99];
+
+	expect(array_intersect_key($fresh, array_flip(['tfa_enabled', 'tfa_secret', 'locked', 'failed_attempts', 'lastfail', 'password_history'])))->toBe([
+		'password_history' => '-1',
+		'locked'           => '',
+		'failed_attempts'  => 0,
+		'lastfail'         => 0,
+		'tfa_enabled'      => '',
+		'tfa_secret'       => '',
+	]);
+});
+
+test('a caller can still set those columns for a new account through the override', function () : void {
+	user_copy('enrolled-template', 'fresh', 0, 0, false, ['locked' => 'on']);
+
+	expect($GLOBALS['user_copy_state']['user_auth'][99]['locked'])->toBe('on');
 });

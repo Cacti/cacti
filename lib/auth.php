@@ -562,6 +562,16 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 			$user_auth['email_address']        = $user_exist['email_address'];
 			$user_auth['must_change_password'] = $user_exist['must_change_password'];
 			$user_auth['enabled']              = $user_exist['enabled'];
+
+			// The second factor, lock state and password history belong to
+			// the account, not to the template its rights are copied from.
+			// The row decides which columns are written, so skip any that a
+			// schema still being upgraded does not have yet.
+			foreach (['password_history', 'locked', 'failed_attempts', 'lastfail', 'tfa_enabled', 'tfa_secret'] as $field) {
+				if (isset($user_exist[$field])) {
+					$user_auth[$field] = $user_exist[$field];
+				}
+			}
 		} else {
 			// User already exists, duplicate users are bad
 			raise_message(19);
@@ -583,6 +593,13 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 		$user_auth['password']      = $password;
 		$user_auth['email_address'] = '';
 		$user_auth['realm']         = $new_realm;
+
+		// a new account starts unlocked, with no second factor and no history
+		foreach (['password_history' => '-1', 'locked' => '', 'failed_attempts' => 0, 'lastfail' => 0, 'tfa_enabled' => '', 'tfa_secret' => ''] as $field => $value) {
+			if (array_key_exists($field, $user_auth)) {
+				$user_auth[$field] = $value;
+			}
+		}
 	}
 
 	// Update data_override fields
