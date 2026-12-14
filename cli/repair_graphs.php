@@ -138,7 +138,22 @@ if (cacti_sizeof($graph)) {
 		if (!cacti_sizeof($ds)) {
 			continue;
 		}
-		$ds = $ds[0];
+
+		// A device has one data source for each index of a data query.
+		$fit = array();
+
+		foreach ($ds as $source) {
+			if ($source['snmp_query_id'] == $g['snmp_query_id'] && (string) $source['snmp_index'] === (string) $g['snmp_index']) {
+				$fit[] = $source;
+			}
+		}
+
+		if (cacti_sizeof($fit) != 1) {
+			print 'Host ' . $g['host_id'] . ', graph ' . $g['id'] . ' was not checked: ' . cacti_sizeof($fit) . ' data sources fit' . PHP_EOL;
+			continue;
+		}
+
+		$ds = $fit[0];
 
 		// Get rrd for found datasource
 		$rrd_data = db_fetch_assoc_prepared('SELECT * FROM data_template_rrd WHERE local_data_id = ?', array($ds['id']));
@@ -209,5 +224,7 @@ function display_help() {
 	print "--host-id=id - The host_id to repair or leave empty to process all hosts\n";
 	print "--data-template-id=id - The numerical ID of the data template to be fixed\n";
 	print "--graph-template-id=id - The numerical ID of the graph template to be fixed\n";
+	print "\nA graph gets the data source with the same data query and index.  The script does not\n";
+	print "change a graph when no data source, or more than one, fits.\n";
 }
 
