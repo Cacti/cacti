@@ -116,7 +116,7 @@ if (strtolower($query_id) == 'all') {
 /* get all object that have to be scanned */
 $data_queries = db_fetch_assoc("SELECT data_local.host_id, data_local.snmp_query_id,
 	data_local.snmp_index, data_template_data.local_data_id, data_template_data.data_input_id,
-	data_input_data.data_template_data_id, data_input_data.data_input_field_id, data_input_data.value
+	data_template_data.id AS data_template_data_id, data_input_data.data_input_field_id, data_input_data.value
 	FROM data_local
 	LEFT JOIN data_template_data
 	ON data_local.id=data_template_data.local_data_id
