@@ -137,6 +137,31 @@ html[data-theme-color='light'] .jstree-anchor.deviceUp {
 	color: #1b7a1b !important;
 }
 
+/* the device status pills use light text for the dark surfaces, so the light surfaces need darker text */
+html[data-theme-color='light'] .deviceStatus.deviceUp {
+	color: #176317 !important;
+}
+
+html[data-theme-color='light'] .deviceStatus.deviceDown {
+	color: #a8201a !important;
+}
+
+html[data-theme-color='light'] .deviceStatus.deviceRecovering {
+	color: #6e5200 !important;
+}
+
+html[data-theme-color='light'] .deviceStatus.deviceError {
+	color: #7a4300 !important;
+}
+
+html[data-theme-color='light'] .deviceStatus.deviceUnknown {
+	color: #285296 !important;
+}
+
+html[data-theme-color='light'] .deviceStatus.deviceDisabled {
+	color: #555555 !important;
+}
+
 :where(html[data-theme-color='light']) .cactiTreeNavigationArea,
 :where(html[data-theme-color='light']) .jstree-default .jstree-anchor {
 	color: var(--text-color-light);

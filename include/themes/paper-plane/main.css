@@ -2604,6 +2604,7 @@ tr#realtime td:first-child {
 
 .hostInfoHeader {
 	background: none repeat scroll 0 0 #fbfdff;
+	color: #333333;
 }
 
 .ui-autocomplete {
