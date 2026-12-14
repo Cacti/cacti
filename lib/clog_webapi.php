@@ -23,54 +23,6 @@
 */
 
 /**
- * Checks whether a log line may show the name of an object. A Log Viewer administrator sees every
- * name. Any other user sees the name of a device, graph, graph template or data source only if the
- * user may view it, and the id otherwise. Used as part of Cacti's lib functionality.
- *
- * @param string $type One of 'device', 'graph', 'template' or 'datasource'.
- * @param int $id The id of the object.
- *
- * @return bool True if the name may be shown, otherwise false.
- */
-function clog_name_allowed($type, $id) {
-	static $allowed = array();
-
-	if (clog_admin()) {
-		return true;
-	}
-
-	if (!isset($allowed[$type][$id])) {
-		switch ($type) {
-			case 'device':
-				$allowed[$type][$id] = is_device_allowed($id);
-
-				break;
-			case 'graph':
-				$allowed[$type][$id] = is_graph_allowed($id);
-
-				break;
-			case 'template':
-				$allowed[$type][$id] = is_graph_template_allowed($id);
-
-				break;
-			case 'datasource':
-				$host_id = db_fetch_cell_prepared('SELECT host_id
-					FROM data_local
-					WHERE id = ?',
-					array($id));
-
-				$allowed[$type][$id] = ($host_id !== false && ($host_id == 0 || clog_name_allowed('device', $host_id)));
-
-				break;
-			default:
-				$allowed[$type][$id] = false;
-		}
-	}
-
-	return $allowed[$type][$id];
-}
-
-/**
  * Retrieves the titles of data sources based on the provided local data IDs. Used as part of
  * Cacti's lib functionality.
  *
@@ -935,7 +887,7 @@ function clog_regex_device($matches) {
 			}
 
 			if ($id != 0) {
-				$result .= $matches[1] . '<a href=\'' . html_escape($config['url_path'] . 'host.php?action=edit&id=' . $id) . '\'>' . (isset($host_cache[$id]) && clog_name_allowed('device', $id) ? html_escape($host_cache[$id]):$id) . '</a>' . $matches[3];
+				$result .= $matches[1] . '<a href=\'' . html_escape($config['url_path'] . 'host.php?action=edit&id=' . $id) . '\'>' . (isset($host_cache[$id]) ? html_escape($host_cache[$id]):$id) . '</a>' . $matches[3];
 			} else {
 				$result .= $matches[1] . (isset($host_cache[$id]) ? html_escape($host_cache[$id]):$id) . $matches[3];
 			}
@@ -1005,7 +957,7 @@ function clog_regex_datasource($matches) {
 
 		foreach($ds_ids as $ds_id) {
 			$ds_title = $ds_id;
-			if (array_key_exists($ds_id, $ds_titles) && clog_name_allowed('datasource', $ds_id)) {
+			if (array_key_exists($ds_id, $ds_titles)) {
 				$ds_title = $ds_titles[$ds_id];
 			}
 			$result .= ($i == 0 ? '':', ') . "<a href='" . html_escape($config['url_path'] . 'data_sources.php?action=ds_edit&id=' . $ds_id) . "'>" . html_escape($ds_title) . '</a>';
@@ -1193,7 +1145,7 @@ function clog_regex_graphs($matches) {
 		$i = 0;
 		foreach ($graph_ids as $id) {
 			$graph_add .= ($i > 0 ? '%2C' : '') . $id;
-			$title     .= ($title != '' ? ', ':'') . html_escape((isset($graph_cache[$id]) && clog_name_allowed('graph', $id) ? html_escape($graph_cache[$id]):$id));
+			$title     .= ($title != '' ? ', ':'') . html_escape((isset($graph_cache[$id]) ? html_escape($graph_cache[$id]):$id));
 			$i++;
 		}
 
@@ -1234,7 +1186,7 @@ function clog_regex_graphtemplates($matches) {
 		$result = '';
 
 		foreach ($ids as $id) {
-			$result .= $matches[1] . '<a href=\'' . html_escape($config['url_path'] . 'graph_templates.php?action=template_edit&id=' . $id) . '\'>' . (isset($templates_cache[$id]) && clog_name_allowed('template', $id) ? html_escape($templates_cache[$id]):$id) . '</a>' . $matches[3];
+			$result .= $matches[1] . '<a href=\'' . html_escape($config['url_path'] . 'graph_templates.php?action=template_edit&id=' . $id) . '\'>' . (isset($templates_cache[$id]) ? html_escape($templates_cache[$id]):$id) . '</a>' . $matches[3];
 		}
 	}
 

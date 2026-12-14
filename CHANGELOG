@@ -456,7 +456,6 @@ Cacti CHANGELOG
 -issue: Keep External Links in order when edited, refuse an empty or invalid Web URL and give the Link form a Cancel button
 -issue: Keep install_cacti.php from clearing the installer state and settings when it does not install
 -issue: Keep invalid field highlights on edit forms that draw several sections
--issue: Keep names of objects the user may not view out of the user log viewer and its search
 -issue: Keep only the SNMP credentials of the option that answered when discovering a Device
 -issue: Keep report items to the Graphs and Devices the user may view
 -issue: Keep the Change Graph Template action after a reload while a Graph Template filter is set

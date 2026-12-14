@@ -1848,13 +1848,7 @@ function tail_file($file_name, $number_of_lines, $message_type = -1, $filter = '
 	$host_descriptions = array();
 
 	if ($filter != '') {
-		if (!isset($_SESSION['sess_user_id']) || clog_admin()) {
-			$host_descriptions = array_rekey(db_fetch_assoc('SELECT id, description FROM host'), 'id', 'description');
-		} else {
-			/* a user Log Viewer matches the description of a device the user may view only */
-			$host_rows         = -1;
-			$host_descriptions = array_rekey(get_allowed_devices('', '', '', $host_rows), 'id', 'description');
-		}
+		$host_descriptions = array_rekey(db_fetch_assoc('SELECT id, description FROM host'), 'id', 'description');
 	}
 
 	$fp = fopen($file_name, 'r');
