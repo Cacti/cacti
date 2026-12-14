@@ -367,8 +367,9 @@ function cacti_snmp_get(string $hostname, mixed $community, string $oid, mixed $
 		if ($snmp_value === false) {
 			$absent = false;
 
-			// a device that lacks the object is not a failure: report U quietly, the same
-			// way the binary method does through format_snmp_string()
+			// a device that lacks the object is not a failure: report U with a debug log
+			// only. The binary method instead gets '' back from format_snmp_string(), which
+			// blanks any value containing a banned string, and logs nothing.
 			foreach ($banned_snmp_strings as $item) {
 				if (str_contains($warning, $item)) {
 					$absent = true;
@@ -380,7 +381,7 @@ function cacti_snmp_get(string $hostname, mixed $community, string $oid, mixed $
 			if ($absent) {
 				cacti_log("SNMP: Object not present, Device:'$hostname', OID:'$oid'", false, $environ, POLLER_VERBOSITY_DEBUG);
 			} else {
-				cacti_log("WARNING: SNMP Error:'$snmp_error', Device:'$hostname', OID:'$oid'", false, $environ);
+				cacti_log("WARNING: SNMP Error:'" . ($snmp_error !== '' ? $snmp_error : $warning) . "', Device:'$hostname', OID:'$oid'", false, $environ);
 			}
 
 			$snmp_value = 'U';

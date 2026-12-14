@@ -510,7 +510,7 @@ test('a native value is returned unchanged and a real failure is still logged as
 
 		expect($value)->toBe('U')
 			->and($logs)->toHaveCount(1)
-			->and($logs[0][0])->toStartWith('WARNING: SNMP Error:')
+			->and($logs[0][0])->toStartWith("WARNING: SNMP Error:'" . $warning . "', Device:'192.0.2.1'")
 			->and($logs[0][3])->toBe(0);
 	}
 });
