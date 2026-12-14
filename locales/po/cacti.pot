@@ -3881,6 +3881,11 @@ msgstr ""
 
 #: data_templates.php
 #, php-format
+msgid "Another Data Source Item of this Data Template already uses the name \"%s\"."
+msgstr ""
+
+#: data_templates.php
+#, php-format
 msgid "Field \"%s\" is missing an Output Field"
 msgstr ""
 
