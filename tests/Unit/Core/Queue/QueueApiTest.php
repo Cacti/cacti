@@ -1043,6 +1043,27 @@ it('acknowledges handled deliveries and rejects failed ones with the failure rea
 		->and($GLOBALS['cacti_queue_test_log'])->toBe(['Queue message failed: handler broke']);
 });
 
+it('takes a retry delay only from a recoverable failure', function () {
+	api_queue_register_handler('reports.recover', static function () : void {
+		throw new CactiQueueRecoverableException('busy', 21);
+	});
+	api_queue_register_handler('reports.other', static function () : void {
+		// A failure that is not recoverable must not lend its own delay to the retry.
+		throw new class('other failure') extends RuntimeException {
+			public ?int $retry_delay = 99;
+		};
+	});
+	$recover                   = new CactiQueueEnvelope(new CactiQueueMessage('reports.recover', []), [new CactiQueueStamp('reports')]);
+	$other                     = new CactiQueueEnvelope(new CactiQueueMessage('reports.other', []), [new CactiQueueStamp('reports')]);
+	$this->transport->received = [$recover, $other];
+
+	(new CactiQueueWorker(new CactiQueueReceiver('reports', $this->transport)))->run(true);
+
+	expect($this->transport->rejected)->toHaveCount(2)
+		->and($this->transport->rejected[0]->last(CactiQueueFailureStamp::class)->retry_delay)->toBe(21)
+		->and($this->transport->rejected[1]->last(CactiQueueFailureStamp::class)->retry_delay)->toBeNull();
+});
+
 it('heartbeats its registered process once per poll', function () {
 	$beats  = 0;
 	$worker = new CactiQueueWorker($this->transport, static function () use (&$beats) : void {
@@ -1661,6 +1682,12 @@ it('routes a publish to the queue it names and uses the first topic segment othe
 	expect(api_queue_stamp($other->sent[0])->queue())->toBe('archive')
 		->and(api_queue_stamp($this->transport->sent[0])->queue())->toBe('single')
 		->and(api_queue_topic_queue('single'))->toBe('single');
+});
+
+it('names the queue after the first segment of a dotted topic', function () {
+	expect(api_queue_topic_queue('reports.generate'))->toBe('reports')
+		->and(api_queue_topic_queue('reports.generate.daily'))->toBe('reports')
+		->and(api_queue_topic_queue('a.b'))->toBe('a');
 });
 
 it('adds a delay stamp only for a positive delay', function () {
