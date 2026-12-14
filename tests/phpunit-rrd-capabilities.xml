@@ -14,6 +14,7 @@
             <file>Unit/Core/ScriptQueryPathTest.php</file>
             <file>Unit/Core/Php85CompatibilityTest.php</file>
             <file>Unit/Core/ManagementSaveTest.php</file>
+            <file>Unit/Installer/InstallerRemotePollerStepTest.php</file>
             <file>Unit/Core/StreamDeviceSupportTest.php</file>
             <file>Unit/Ui/PostActionLinksTest.php</file>
             <file>Unit/Ui/FormErrorRetentionTest.php</file>
