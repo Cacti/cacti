@@ -26084,7 +26084,7 @@ msgid "Event Time"
 msgstr ""
 
 #: audit.php
-msgid "The time the Event took place."
+msgid "The time the Event took place, in UTC."
 msgstr ""
 
 #: audit.php

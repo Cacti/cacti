@@ -1510,7 +1510,7 @@ function upgrade_audit_schema_1_3_0() : void {
 		`request_status` varchar(20) NOT NULL default 'unknown',
 		`ip_address` varchar(40) default NULL,
 		`user_agent` varchar(256) default NULL,
-		`event_time` timestamp default CURRENT_TIMESTAMP,
+		`event_time` datetime(6) default NULL,
 		`post` longblob,
 		`object_data` longblob,
 		`external_status` varchar(20) NOT NULL default 'unknown',
@@ -1602,6 +1602,8 @@ function upgrade_audit_schema_1_3_0() : void {
 		db_install_add_column('audit_log', $column);
 	}
 
+	upgrade_audit_event_time_1_3_0();
+
 	db_install_add_key('audit_log', 'UNIQUE INDEX', 'event_uuid', ['event_uuid']);
 
 	foreach (['user_id', 'page', 'ip_address', 'event_time', 'action', 'correlation_id', 'event_type', 'operation_outcome', 'external_status'] as $key) {
@@ -1671,6 +1673,32 @@ function upgrade_audit_schema_1_3_0() : void {
 		db_install_add_key('user_log', 'INDEX', 'audit_time', ['time', 'username', 'user_id']);
 		db_install_add_key('user_log', 'INDEX', 'audit_result_time', ['result', 'time']);
 	}
+}
+
+/**
+ * Store audit_log.event_time as a UTC DATETIME.
+ *
+ * The plugin wrote UTC times into a TIMESTAMP column, which MySQL reads as
+ * times in the connection's time zone, so the stored instant moved with that
+ * zone.  Converting the column in the server's default zone, which the poller
+ * and CLI writers used, gives back the UTC times they wrote.
+ */
+function upgrade_audit_event_time_1_3_0() : void {
+	$type = db_fetch_cell("SELECT DATA_TYPE
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = SCHEMA()
+		AND TABLE_NAME = 'audit_log'
+		AND COLUMN_NAME = 'event_time'");
+
+	if (strcasecmp((string) $type, 'timestamp') != 0) {
+		return;
+	}
+
+	$zone = db_fetch_cell('SELECT @@session.time_zone');
+
+	db_install_execute('SET SESSION time_zone = @@global.time_zone');
+	db_install_execute('ALTER TABLE audit_log MODIFY event_time datetime(6) default NULL');
+	db_install_execute('SET SESSION time_zone = ?', [$zone]);
 }
 
 /**

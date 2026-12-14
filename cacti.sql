@@ -212,7 +212,7 @@ CREATE TABLE `audit_log` (
   `request_status` varchar(20) NOT NULL default 'unknown',
   `ip_address` varchar(40) default NULL,
   `user_agent` varchar(256) default NULL,
-  `event_time` timestamp default CURRENT_TIMESTAMP,
+  `event_time` datetime(6) default NULL,
   `post` longblob,
   `object_data` longblob,
   `external_status` varchar(20) NOT NULL default 'unknown',

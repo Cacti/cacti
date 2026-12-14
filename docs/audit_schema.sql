@@ -186,7 +186,7 @@ INSERT INTO `table_columns` VALUES ('audit_log',4,'action','varchar(20)','YES','
 INSERT INTO `table_columns` VALUES ('audit_log',5,'request_status','varchar(20)','NO','','unknown','');
 INSERT INTO `table_columns` VALUES ('audit_log',6,'ip_address','varchar(40)','YES','MUL',NULL,'');
 INSERT INTO `table_columns` VALUES ('audit_log',7,'user_agent','varchar(256)','YES','',NULL,'');
-INSERT INTO `table_columns` VALUES ('audit_log',8,'event_time','timestamp','NO','MUL','current_timestamp()','');
+INSERT INTO `table_columns` VALUES ('audit_log',8,'event_time','datetime(6)','YES','MUL',NULL,'');
 INSERT INTO `table_columns` VALUES ('audit_log',9,'post','longblob','YES','',NULL,'');
 INSERT INTO `table_columns` VALUES ('audit_log',10,'object_data','longblob','YES','',NULL,'');
 INSERT INTO `table_columns` VALUES ('audit_log',11,'external_status','varchar(20)','NO','MUL','unknown','');

@@ -762,7 +762,7 @@ function audit_log(): void {
 			'display' => __('Event Time'),
 			'align'   => 'right',
 			'sort'    => 'DESC',
-			'tip'     => __('The time the Event took place.')
+			'tip'     => __('The time the Event took place, in UTC.')
 		]
 	];
 
