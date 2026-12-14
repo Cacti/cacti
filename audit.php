@@ -574,16 +574,16 @@ function audit_log(): void {
 	<tr class='even'>
 		<td>
 			<form id='form_audit' action='audit.php'>
-			<table class='filterTable'>
+			<table class='filterTable' role='presentation'>
 				<tr>
 					<td>
-						<?php print __('Search'); ?>
+						<label for='filter'><?php print __('Search'); ?></label>
 					</td>
 					<td>
 						<input id='filter' type='text' size='25' value='<?php print html_escape_attr(get_request_var('filter')); ?>'>
 					</td>
 					<td>
-						<?php print __('Page'); ?>
+						<label for='event_page'><?php print __('Page'); ?></label>
 					</td>
 					<td>
 						<select id='event_page'>
@@ -604,7 +604,7 @@ function audit_log(): void {
 						</select>
 					</td>
 					<td>
-						<?php print __('User'); ?>
+						<label for='user_id'><?php print __('User'); ?></label>
 					</td>
 					<td>
 						<select id='user_id'>
@@ -629,7 +629,7 @@ function audit_log(): void {
 						</select>
 					</td>
 					<td>
-						<?php print __('Events'); ?>
+						<label for='rows'><?php print __('Events'); ?></label>
 					</td>
 					<td>
 						<select id='rows'>

@@ -80,6 +80,12 @@ test('audit.php is a core page that loads its script from include/js', function 
 });
 
 test('audit.php sanitizes the filter and escapes values written into attributes', function () use ($controller, $functions) {
+	// Each filter control has a label and the layout table is presentational
+	expect($controller)->toContain("<table class='filterTable' role='presentation'>")
+		->toContain("<label for='filter'>")
+		->toContain("<label for='event_page'>")
+		->toContain("<label for='user_id'>")
+		->toContain("<label for='rows'>");
 	expect($controller)->toContain("'filter'  => FILTER_CALLBACK,\n\t\t\t'pageset' => true,\n\t\t\t'default' => '',\n\t\t\t'options' => ['options' => 'sanitize_search_string']")
 		->toContain("value='<?php print html_escape_attr(get_request_var('filter')); ?>'")
 		->toContain("print \"<option value='\" . html_escape_attr(\$page) . \"'\";")
