@@ -66,7 +66,7 @@ function clihard_pdo(): ?PDO {
 	return $pdo;
 }
 
-function clihard_run(string $script, array $args = array()): array {
+function clihard_run(string $script, array $args = array(), string $stdin = ''): array {
 	$root    = clihard_root();
 	$command = array(PHP_BINARY);
 	$raw     = getenv('CACTI_PR_RAW_COVERAGE');
@@ -83,6 +83,7 @@ function clihard_run(string $script, array $args = array()): array {
 	}
 
 	$process = proc_open($command, array(0 => array('pipe', 'r'), 1 => array('pipe', 'w'), 2 => array('redirect', 1)), $pipes, $root);
+	fwrite($pipes[0], $stdin);
 	fclose($pipes[0]);
 	$output = stream_get_contents($pipes[1]);
 	fclose($pipes[1]);
@@ -842,4 +843,11 @@ test('cli tools print the right banners and exit non-zero on errors', function (
 	} finally {
 		clihard_setting('boost_rrd_update_enable', $boost === false ? null : $boost);
 	}
+});
+
+test('script_server reads the environment from --environ', function () {
+	clihard_fixture();
+
+	[, $output] = clihard_run('script_server.php', array('--environ=realtime', '--poller=1'), "quit\n");
+	expect($output)->toContain('Parent is realtime');
 });
