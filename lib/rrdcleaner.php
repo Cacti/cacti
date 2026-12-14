@@ -52,56 +52,79 @@ function rrdclean_archive_path($root, $archive, $base) {
  * Lists the regular RRDfiles below the RRA directory. Symbolic links and the archive
  * directory are left out. Used as part of Cacti's rrdcleaner functionality.
  *
+ * Files come and go while this runs, and a separate file system has a lost+found that only root
+ * can read. An entry that is gone is ignored. A subdirectory that cannot be read is left out and
+ * reported once for the whole scan.
+ *
  * @param string $root The RRA directory.
  * @param string $archive The archive directory.
  *
  * @return Generator The relative name, the size and the modification time of each file.
  *
- * @throws RuntimeException When a directory cannot be read.
+ * @throws RuntimeException When the RRA directory cannot be read.
  */
 function rrdclean_local_entries($root, $archive) {
 	$resolved = realpath($root);
 
-	if ($resolved === false || !is_dir($resolved) || !is_readable($resolved)) {
+	if ($resolved === false) {
 		throw new RuntimeException('RRD directory is unavailable: ' . $root);
 	}
 
-	$root     = $resolved;
 	$excluded = realpath($archive);
 
-	if ($excluded === $root) {
+	if ($excluded === $resolved) {
 		return;
 	}
 
-	$visit = static function ($entry) use ($excluded) {
-		if ($entry->isLink()) {
-			return false;
-		}
+	$base    = rtrim($resolved, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+	$pending = array('');
+	$skipped = array();
 
-		if ($entry->isDir()) {
-			if ($excluded !== false && $entry->getRealPath() === $excluded) {
-				return false;
+	while (cacti_sizeof($pending)) {
+		$directory = array_pop($pending);
+		$path      = rtrim($base . $directory, DIRECTORY_SEPARATOR);
+
+		clearstatcache();
+
+		$handle = is_readable($base . $directory) ? @opendir($base . $directory) : false;
+
+		// Reading the entries needs search permission too, and a link can have replaced the directory.
+		if ($handle === false || !file_exists($base . $directory . '.') || ($directory !== '' && is_link($path))) {
+			if ($handle !== false) {
+				closedir($handle);
 			}
 
-			if (!$entry->isReadable()) {
-				throw new RuntimeException('Unreadable directory ' . $entry->getPathname());
+			if ($directory === '') {
+				throw new RuntimeException('RRD directory is unavailable: ' . $root);
 			}
-		}
 
-		return true;
-	};
+			$skipped[] = $path;
 
-	$directory = new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS);
-	$files     = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator($directory, $visit));
-
-	foreach ($files as $entry) {
-		if ($entry->isLink() || !$entry->isFile() || substr($entry->getFilename(), -4) !== '.rrd') {
 			continue;
 		}
 
-		$name = substr($entry->getPathname(), strlen(rtrim($root, DIRECTORY_SEPARATOR)) + 1);
+		while (($entry = readdir($handle)) !== false) {
+			$name   = $directory . $entry;
+			$status = $entry === '.' || $entry === '..' ? false : @lstat($base . $name);
 
-		yield array(str_replace(DIRECTORY_SEPARATOR, '/', $name), $entry->getSize(), $entry->getMTime());
+			if ($status === false) {
+				continue;
+			}
+
+			$type = $status['mode'] & 0170000;
+
+			if ($type === 0040000 && ($excluded === false || realpath($base . $name) !== $excluded)) {
+				$pending[] = $name . DIRECTORY_SEPARATOR;
+			} elseif ($type === 0100000 && substr($entry, -4) === '.rrd') {
+				yield array(str_replace(DIRECTORY_SEPARATOR, '/', $name), $status['size'], $status['mtime']);
+			}
+		}
+
+		closedir($handle);
+	}
+
+	if (cacti_sizeof($skipped)) {
+		cacti_log('WARNING: RRD cleaner cannot read ' . cacti_sizeof($skipped) . ' subdirectory(ies) of the RRA directory. The first is ' . cacti_log_safe_value($skipped[0]), false, 'RRDCLEAN');
 	}
 }
 

@@ -52,6 +52,42 @@ test('a scan that cannot finish publishes nothing and reports why', function (st
 	['proxy', 'RRDproxy inventory is unavailable'],
 ]);
 
+test('a scan leaves out subdirectories that it cannot read and reports them once', function () {
+	$probe = rrdcleaner_probe('RrdCleanerInventory');
+
+	if ($probe['reads-everything']) {
+		$this->markTestSkipped('This user can read mode 0000');
+	}
+	$scan = $probe['restricted'];
+
+	expect($scan['listed'])->toBe(['open/item.rrd'])
+		->and($scan['status'])->toBe(200)
+		->and($scan['logs'])->toHaveCount(1)
+		->and($scan['logs'][0])->toContain('cannot read 2 subdirectory(ies)')->toMatch('/restricted.+(closed|unsearchable)/');
+});
+
+test('a scan publishes nothing when it cannot read the RRA directory', function () {
+	$probe = rrdcleaner_probe('RrdCleanerInventory');
+
+	if ($probe['reads-everything']) {
+		$this->markTestSkipped('This user can read mode 0000');
+	}
+	$scan = $probe['restricted-root'];
+
+	expect($scan['listed'])->toBe([])
+		->and($scan['status'])->toBe(500)
+		->and($scan['logs'])->toHaveCount(1)
+		->and($scan['logs'][0])->toContain('RRD directory is unavailable');
+});
+
+test('a scan continues when files and directories are removed or replaced while it runs', function () {
+	$scan = rrdcleaner_probe('RrdCleanerInventory')['changing'];
+
+	expect($scan['listed'])->toBeTrue()
+		->and($scan['logs'])->toHaveCount(1)
+		->and($scan['logs'][0])->toContain('cannot read 2 subdirectory(ies)');
+});
+
 test('a second scan leaves the list to the scan that is running', function () {
 	$scan = rrdcleaner_probe('RrdCleanerInventory')['failures']['lock'];
 
