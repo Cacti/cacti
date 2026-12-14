@@ -395,6 +395,7 @@ Cacti CHANGELOG
 -issue: Do not save a User or User Group that failed validation, and keep the primary admin out of the Guest User and User Template lists
 -issue: Draw each realm once on the User Permissions tab instead of repeating Console Access
 -issue: Draw graph errors and denied graphs as an error image instead of text sent as an image
+-issue: Encode search text and filters in list page requests and paging links so &, #, + and % are kept
 -issue: End the other file based sessions of a User on Logout Everywhere
 -issue: Escape Automation rule Graph Template names once and show None as markup
 -issue: Escape the uploaded file name in the template import error and report unreadable, empty or tampered uploads
@@ -409,6 +410,7 @@ Cacti CHANGELOG
 -issue: Fix the SNMP Agent notification log and RRDfile Checker searches, the SNMP receiver Logs tab search and paging, and the External Links Enabled sort
 -issue: Fix typos and stray markup in the Device Template, Color Template and import confirmation and preview pages
 -issue: Fix wrong exit codes, banners, messages and option handling in several CLI maintenance scripts
+-issue: Give form text boxes a valid autocomplete attribute
 -issue: Graph an unknown uptime for a Device that never reported one instead of zero
 -issue: Hold passwords set in User Management to the password policy and refuse enabled local users without a password
 -issue: Keep a custom graph date range that can not be read from replacing the range shown
@@ -418,10 +420,12 @@ Cacti CHANGELOG
 -issue: Keep install_cacti.php from clearing the installer state and settings when it does not install
 -issue: Keep invalid field highlights on edit forms that draw several sections
 -issue: Keep only the SNMP credentials of the option that answered when discovering a Device
+-issue: Keep the Change Graph Template action after a reload while a Graph Template filter is set
 -issue: Keep the non-admin log viewer paging on its own page, and drop excluded log lines before paging
 -issue: Keep the Package import orphan and suggested value options off unless they are ticked
 -issue: Keep zoom controls on the correct archive panel and prevent scroll jumps while refreshing graphs
 -issue: Limit form text fields to the size of their database columns
+-issue: List group names in the Users page Group filter
 -issue: List only Graph Templates graphing the same Data Templates when changing the Graph Template of a Graph
 -issue: Log only real poller cache changes and name the Data Source they belong to
 -issue: Make the Actions Go button follow the jQuery UI button state
@@ -438,6 +442,7 @@ Cacti CHANGELOG
 -issue: Refresh the tree editor after creating a branch only when the server renamed it, so the new branch can be named in place
 -issue: Refuse blank or duplicate Tree branch and Tree Rule names and keep the Tree on a failed save
 -issue: Refuse Device port, timeout, retry, Site location and Graph Template size values outside their range
+-issue: Refuse regular expression searches containing characters the database search removes instead of silently dropping them
 -issue: Refuse to create an Aggregate Graph without a Graph Title
 -issue: Remove the SNMP Timeout and Context fields the notification receiver never saves
 -issue: Remove the unrecognized interest-cohort feature from the Permissions-Policy header
@@ -445,18 +450,23 @@ Cacti CHANGELOG
 -issue: Reset the failed login count after a successful local login
 -issue: Return an account whose password Cacti does not manage from the Change Password page to its saved return page, and correct a mistyped variable in the page's return address check
 -issue: Save the rest of a settings tab when only its password confirmation does not match
+-issue: Say Devices in the Place Device on Report confirmation
 -issue: Send Reports with their configured From Name
 -issue: Show an error when the Cron Interval is below the Poller Interval and hide the Boost failure queue settings when Boost is off
 -issue: Show Max Device Hash Directories only for the hash Directory Patterns
 -issue: Show NaN values in the graph data table as gaps instead of unexpected values
 -issue: Show one error when an Aggregate Template fails validation and stop creating an Aggregate Graph when its settings fail validation
+-issue: Show the last page of a list instead of an impossible range when the page asked for is past the end
 -issue: Show the paper-plane welcome and confirmation text and the midwinter selected Settings tab in readable colors
 -issue: Show the Ping Port row for the TCP Ping Closed method
 -issue: Show the spike-removal Variance percentage with a single percent sign; the translatable text used %%%, so PHP 8 sprintf() stopped with an unknown format specifier error
 -issue: Show the Technical Support Summary for an unknown tab and stop the fatal error page throwing a script error
+-issue: Sort Device lists by host name as well as by address so DNS names sort
+-issue: Span the empty list row across the whole table on the SNMP Notification Receivers, RRD Cleaner and Colors pages
 -issue: Spawn network discovery from the Cacti base path so it works before the first poller run
 -issue: Stop adding a second separator to paging links
 -issue: Stop poller_output_empty.php when a pass leaves rows it can not process
+-issue: Store an unpublished Tree as not enabled instead of a truncated value
 -issue: Store Color and Color Template names as typed
 -issue: Title the Data Collector edit page and the Color Template items correctly and list None once in the report item Device Template list
 -issue: Treat a numeric Graph Template filter on the Graphs page as a Graph Template id
