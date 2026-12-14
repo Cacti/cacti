@@ -620,3 +620,45 @@ test('concurrent refreshes serialize and readers never see the mark phase', func
 		}
 	}
 })->repeat(10);
+
+function renumbered_fixture($index_order, $stored) {
+	if (!function_exists(__NAMESPACE__ . '\\calculate_or_set_index_order')) {
+		load_functions($GLOBALS['dq_source_root'] . '/lib/data_query.php', array('calculate_or_set_index_order'));
+	}
+
+	unset($GLOBALS['xml']['index_order']);
+
+	if ($index_order !== null) {
+		$GLOBALS['xml']['index_order'] = $index_order;
+	}
+
+	$GLOBALS['xml']['fields']['ifIndex'] = array('name' => 'Index', 'direction' => 'input', 'source' => 'index', 'query_name' => 'ifIndex');
+	$GLOBALS['script']['query ifIndex']  = array('1!1', '2!2');
+	calculate_or_set_index_order($GLOBALS['xml']);
+	sql('UPDATE host_snmp_query SET sort_field=?', array($stored));
+}
+
+test('a re-index chooses the sort field of the device', function ($index_order, $stored, $expected) {
+	renumbered_fixture($index_order, $stored);
+
+	expect(run_data_query(1, 1))->toBeTrue()
+		->and(sql('SELECT sort_field FROM host_snmp_query')->fetchColumn())->toBe($expected);
+})->with(array(
+	'no index_order, field in use'     => array(null, 'ifName', 'ifName'),
+	'no index_order, new device'       => array(null, '', 'ifIndex'),
+	'no index_order, field not in XML' => array(null, 'ifGone', 'ifIndex'),
+	'index_order names another field'  => array('ifIndex', 'ifName', 'ifIndex'),
+));
+
+test('data sources follow their interface when the device renumbers', function ($index_order) {
+	renumbered_fixture($index_order, 'ifName');
+
+	expect(run_data_query(1, 1))->toBeTrue();
+
+	$GLOBALS['script']['query ifName']  = array('1!port2', '2!port1');
+	$GLOBALS['script']['query ifDescr'] = array('1!description2', '2!description1');
+
+	expect(run_data_query(1, 1))->toBeTrue()
+		->and(sql('SELECT id,snmp_index FROM data_local ORDER BY id')->fetchAll(\PDO::FETCH_NUM))->toBe(array(array(1, '2'), array(2, '1')))
+		->and(sql('SELECT value FROM data_input_data WHERE data_input_field_id=1 ORDER BY data_template_data_id')->fetchAll(\PDO::FETCH_COLUMN))->toBe(array('port1', 'port2'));
+})->with(array('with index_order' => array('ifName:ifDescr'), 'without index_order' => array(null)));
