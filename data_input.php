@@ -512,6 +512,17 @@ function field_edit() {
 			array(get_request_var('id')));
 	}
 
+	/* a field needs its Data Input Method, and an existing field or a field type */
+	if (!db_fetch_cell_prepared('SELECT COUNT(*) FROM data_input WHERE id = ?', array(get_request_var('data_input_id'))) ||
+		(!isempty_request_var('id') && !cacti_sizeof($field)) ||
+		(isempty_request_var('id') && isempty_request_var('type'))) {
+		raise_message('data_input_field_not_found', __('Data Input Method or Field not found.'), MESSAGE_LEVEL_ERROR);
+
+		cacti_header('data_input.php');
+
+		exit;
+	}
+
 	if (!isempty_request_var('type')) {
 		$current_field_type = get_request_var('type');
 	} else {

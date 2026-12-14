@@ -2125,6 +2125,8 @@ function tree_edit($partial = false) {
  * @return void No value is returned.
  */
 function display_sites() {
+	get_filter_request_var('filter', FILTER_DEFAULT);
+
 	if (get_nfilter_request_var('filter') != '') {
 		$sql_where = 'WHERE
 			name LIKE '       . db_qstr('%' . get_nfilter_request_var('filter') . '%') . '
@@ -2150,6 +2152,8 @@ function display_sites() {
  * @return void No value is returned.
  */
 function display_hosts() {
+	get_filter_request_var('filter', FILTER_DEFAULT);
+
 	$sql_where = '';
 
 	$site_ids = get_filter_request_var('site_id', FILTER_VALIDATE_IS_NUMERIC_LIST);
@@ -2178,6 +2182,8 @@ function display_hosts() {
  * @return void No value is returned.
  */
 function display_graphs() {
+	get_filter_request_var('filter', FILTER_DEFAULT);
+
 	$sql_where = '';
 
 	$site_ids = get_filter_request_var('site_id', FILTER_VALIDATE_IS_NUMERIC_LIST);

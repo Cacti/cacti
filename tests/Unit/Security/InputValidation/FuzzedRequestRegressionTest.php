@@ -117,6 +117,7 @@ test('the save and lookup handlers keep array values away from trim(), LIKE and 
 		->and(file_get_contents($root . '/sites.php'))->toContain("array('%' . get_filter_request_var('term', FILTER_DEFAULT) . '%')")
 		->and(file_get_contents($root . '/pollers.php'))->toContain("array('%' . get_filter_request_var('term', FILTER_DEFAULT) . '%')")
 		->and($groups)->toContain("WHERE name = ? AND id != ?', array(\$save['name'], get_nfilter_request_var('id'))")
+		->and(strpos($colors, "get_filter_request_var('color_template_id');"))->not->toBeFalse()
 		->and(strpos($colors, "get_filter_request_var('color_template_id');"))->toBeLessThan(strpos($colors, "\$save1['color_template_id'] = get_nfilter_request_var('color_template_id');"));
 });
 test('the package details refuse a package that is not in the manifest', function () use ($root) {
@@ -125,4 +126,27 @@ test('the package details refuse a package that is not in the manifest', functio
 	expect($source)->toContain("\$manifest = (is_array(\$repo) && isset(\$repo['manifest']) && is_array(\$repo['manifest'])) ? \$repo['manifest'] : array();")
 		->and($source)->toContain("cacti_sizeof(array_diff(explode(',', \$package_ids), array_keys(\$manifest)))")
 		->and($source)->not->toContain("\$manifest = \$repo['manifest'];");
+});
+test('the tree item pickers validate the filter before they build LIKE clauses', function ($function) use ($root) {
+	$source = file_get_contents($root . '/tree.php');
+
+	preg_match('/\nfunction ' . $function . '\(\) \{\n(.*?)\n}\n/s', $source, $match);
+
+	$check = strpos($match[1], "get_filter_request_var('filter', FILTER_DEFAULT);");
+
+	expect($check)->not->toBeFalse()
+		->and($check)->toBeLessThan(strpos($match[1], "db_qstr('%' . get_nfilter_request_var('filter')"));
+})->with(array('display_sites', 'display_hosts', 'display_graphs'));
+
+test('the input field editor returns to the list for an unknown method or field', function () use ($root) {
+	$source = file_get_contents($root . '/data_input.php');
+
+	preg_match('/\nfunction field_edit\(\) \{\n(.*?)\n}\n/s', $source, $match);
+
+	$guard = strpos($match[1], "raise_message('data_input_field_not_found'");
+
+	expect($guard)->not->toBeFalse()
+		->and($guard)->toBeLessThan(strpos($match[1], "\$current_field_type = \$field['input_output'];"))
+		->and($match[1])->toContain("(!isempty_request_var('id') && !cacti_sizeof(\$field))")
+		->and($match[1])->toContain("cacti_header('data_input.php');");
 });
