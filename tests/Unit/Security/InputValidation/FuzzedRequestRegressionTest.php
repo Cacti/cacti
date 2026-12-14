@@ -85,3 +85,12 @@ test('the network save validates the id it redirects to', function () use ($root
 	expect($match[0])->toContain("get_filter_request_var('id');")
 		->and(strpos($match[0], "get_filter_request_var('id');"))->toBeLessThan(strpos($match[0], "header('Location: automation_networks.php"));
 });
+test('a single value setting posted as an array is refused before the field is processed', function () use ($root) {
+	$source = file_get_contents($root . '/settings.php');
+
+	$guard = strpos($source, "in_array(\$field_array['method'], array('textbox', 'textbox_password', 'textarea', 'filepath', 'dirpath', 'drop_array', 'drop_sql', 'drop_language', 'font', 'hidden'), true) &&\n\t\t\tis_array(get_nfilter_request_var(\$field_name))");
+	$first = strpos($source, "} elseif (\$field_array['method'] == 'dirpath') {");
+
+	expect($guard)->not->toBeFalse()
+		->and($guard)->toBeLessThan($first);
+});

@@ -48,6 +48,11 @@ case 'save':
 	foreach ($settings[get_request_var('tab')] as $field_name => $field_array) {
 		if (($field_array['method'] == 'header') || ($field_array['method'] == 'spacer' )){
 			/* do nothing */
+		} elseif (in_array($field_array['method'], array('textbox', 'textbox_password', 'textarea', 'filepath', 'dirpath', 'drop_array', 'drop_sql', 'drop_language', 'font', 'hidden'), true) &&
+			is_array(get_nfilter_request_var($field_name))) {
+			/* these fields post one value, an array would reach is_dir(), file_exists() or the password store */
+			$_SESSION['sess_error_fields'][$field_name] = $field_name;
+			$errors[3] = 3;
 		} elseif (($field_name == 'guest_user' || $field_name == 'user_template') && in_array(intval(get_nfilter_request_var($field_name)), $reserved_accounts, true)) {
 			$_SESSION['sess_error_fields'][$field_name] = $field_name;
 			$_SESSION['sess_field_values'][$field_name] = get_nfilter_request_var($field_name);
