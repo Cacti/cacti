@@ -443,6 +443,7 @@ function form_save() : void {
 		// check duplicate username
 		if (cacti_sizeof(db_fetch_row_prepared('SELECT * FROM user_auth WHERE realm = ? AND username = ? AND id != ?', [gnrv('realm'), gnrv('username'), gnrv('id')]))) {
 			raise_message(12);
+			$_SESSION[SESS_ERROR_FIELDS]['username'] = 'username';
 		}
 
 		// check for guest or template user
@@ -452,10 +453,20 @@ function form_save() : void {
 		// check to make sure the passwords match; if not error
 		if (gnrv('password') != gnrv('password_confirm')) {
 			raise_message(4);
+			$_SESSION[SESS_ERROR_FIELDS]['password_confirm'] = 'password_confirm';
+		} elseif (gnrv('password') != '') {
+			// a password an administrator sets is held to the same policy as one the user sets
+			$policy = secpass_check_pass(gnrv('password'));
+
+			if ($policy != 'ok') {
+				raise_message('password_policy', $policy, MESSAGE_LEVEL_ERROR);
+				$_SESSION[SESS_ERROR_FIELDS]['password'] = 'password';
+			}
 		}
 
 		if (gnrv('must_change_password') == 'on' && gnrv('password_change') != 'on') {
 			raise_message('password_change');
+			$_SESSION[SESS_ERROR_FIELDS]['must_change_password'] = 'must_change_password';
 		}
 
 		$save['id']                   = gnrv('id');
@@ -491,20 +502,6 @@ function form_save() : void {
 			$save['failed_attempts'] = 0;
 		}
 
-		// remove any stored tokens in case of account take over
-		if ($save['must_change_password'] == 'on') {
-			db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$save['id']]);
-			db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', [$save['id']]);
-		}
-
-		// disabling here has to revoke like user_disable() does, or the account
-		// keeps its remember-me token and stays logged in on its current session
-		if (!empty($save['id']) && $save['enabled'] != 'on') {
-			db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$save['id']]);
-			db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', [$save['id']]);
-			db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', [$save['id']]);
-		}
-
 		$is_new_user = empty($save['id']);
 
 		$save = api_plugin_hook_function('user_admin_setup_sql_save', $save);
@@ -523,6 +520,14 @@ function form_save() : void {
 					} else {
 						db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', [$user_id]);
 					}
+				}
+
+				// a forced password change or a disabled account revokes every session and
+				// remember-me token, like user_disable() does, but only once it is stored
+				if (!$is_new_user && ($save['must_change_password'] == 'on' || $save['enabled'] != 'on')) {
+					db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', [$user_id]);
+					db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', [$user_id]);
+					db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', [$user_id]);
 				}
 
 				$saved_user = db_fetch_row_prepared('SELECT id, username, password, enabled, locked FROM user_auth WHERE id = ?', [$user_id]);
