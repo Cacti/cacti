@@ -2832,7 +2832,7 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 					}
 				}
 
-				if (is_numeric($output) || ($output != 'U' && strpos((string) $output, ':U') === false)) {
+				if (is_numeric($output) || (trim((string) $output) != 'U' && strpos((string) $output, ':U') === false)) {
 					break;
 				}
 			}

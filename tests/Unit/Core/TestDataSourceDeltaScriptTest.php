@@ -47,6 +47,7 @@ test('a script without a sample on its first run is run once more', function ($t
 	'script server' => array('DATA_INPUT_TYPE_PHP_SCRIPT_SERVER', 'reads:U writes:U', '/usr/bin/php -q /cacti/scripts/ss_delta.php 1'),
 	'silent script server' => array('DATA_INPUT_TYPE_PHP_SCRIPT_SERVER', '', '/usr/bin/php -q /cacti/scripts/ss_delta.php 1'),
 	'script'        => array('DATA_INPUT_TYPE_SCRIPT', 'U', '/cacti/scripts/ss_delta.php ss_delta 1'),
+	'script with a newline' => array('DATA_INPUT_TYPE_SCRIPT', "U\n", '/cacti/scripts/ss_delta.php ss_delta 1'),
 ));
 
 test('a valid first sample is not taken twice, and a second U still fails', function () {
