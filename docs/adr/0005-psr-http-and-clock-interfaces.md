@@ -72,10 +72,10 @@ adopt PSR-20 for time in namespaced code with a clock Cacti owns.
 4. **The other three sites move onto the factory**, one pull request each, with
    the options each one needs stated at the call site (for example redirects
    for GitHub archives, which the middleware then checks hop by hop).
-   `cli/add_site.php` accepts a proxy on its command line, and the factory drops
-   proxies set in code, so the factory needs a way to take an administrator's
-   proxy before that site moves. Its pull request also has to follow #9321,
-   which changes the same command.
+   The factory uses only the proxy set in Cacti's settings and ignores proxy
+   environment variables. `cli/add_site.php` accepts a proxy on its command
+   line, so the factory needs a way to take that one before the site moves. Its
+   pull request also has to follow #9321, which changes the same command.
 5. **PSR-20.** Add `psr/clock`. `Cacti\Clock\SystemClock` implements
    `Psr\Clock\ClockInterface`, and tests use a frozen clock. New namespaced code
    takes the interface. `Cacti\RateLimiter\Clock` keeps `sleep()`, which PSR-20
@@ -138,7 +138,9 @@ upgrade owner for these packages is named when this record is accepted.
 - Neutral: plugins call `cacti_http()` as before. Requests carry a `User-Agent`
   of `Cacti` and use HTTP/1.1, where cURL could negotiate HTTP/2. A transport
   failure reports status 0 where cURL sometimes reported a partial status.
-  Guzzle ignores proxy environment variables under a Windows web server.
+- Proxy: `cacti_http()` uses the proxy in Cacti's settings and no longer
+  honours `http_proxy`, `https_proxy` or `no_proxy`. A site that relies on
+  those variables must enter its proxy under Settings > Mail/Reporting/DNS/Proxy.
 
 ## Delivery
 
