@@ -154,7 +154,7 @@ if (cacti_sizeof($parms)) {
 	exit(1);
 }
 
-$poller_interval = read_config_option('poller_interval');
+$poller_interval = read_poller_interval();
 
 if ($poller_interval * 2.0 > $new_heartbeat) {
 	printf('ERROR: Your new heartbeat must be greater or equal than %.0f' . PHP_EOL, $poller_interval * 2);
