@@ -636,6 +636,12 @@ test('a swap whose rollback also fails names where the previous files are', func
 		->and($result->message)->toContain($retired[0])
 		->and(file_get_contents($retired[0] . '/setup.php'))->toBe('<?php // v1')
 		->and(array_column($h->logger->lines, 0))->toContain('critical');
+
+	// A later operation's sweep keeps the only copy, however old it looks.
+	touch($retired[0], time() - PLUGIN_OPERATION_LOCK_TTL - 10);
+	$h->installer()->deploy('other', PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('other'), 'setup.php' => '<?php']), 'test', true);
+
+	expect(file_get_contents($retired[0] . '/setup.php'))->toBe('<?php // v1');
 });
 
 test('the plugin lock lasts long enough for a large plugin', function () {
@@ -676,18 +682,56 @@ test('a plugin too large to archive is not replaced', function (int $maxPlugin, 
 		->and(file_get_contents($h->plugins . '/fixture/setup.php'))->toBe('<?php // v1');
 })->with(['expanded size' => [1024, 1 << 20], 'archive size' => [1 << 20, 1024]]);
 
-test('staging copies older than the lock lifetime are swept', function () {
+test('only stale staging copies whose plugin is not locked are swept, never retired copies', function () {
+	$h      = $this->harness;
+	$root   = $h->plugins . '/.staging';
+	$old    = time() - PLUGIN_OPERATION_LOCK_TTL - 10;
+	$copies = [
+		'own'     => $root . '/fixture-' . str_repeat('a', 32),
+		'free'    => $root . '/other-' . str_repeat('b', 32),
+		'locked'  => $root . '/busy-' . str_repeat('c', 32),
+		'fresh'   => $root . '/other-' . str_repeat('d', 32),
+		'retired' => $root . '/other-' . str_repeat('e', 32) . '.old',
+		'unknown' => $root . '/notes',
+	];
+
+	foreach ($copies as $label => $copy) {
+		mkdir($copy . '/sub', 0700, true);
+		file_put_contents($copy . '/sub/setup.php', $label);
+
+		if ($label !== 'fresh') {
+			touch($copy, $old);
+		}
+	}
+
+	$busy = $h->lock('busy');
+	$busy->acquire();
+
+	try {
+		$h->installer()->deploy('fixture', PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('fixture'), 'setup.php' => '<?php']), 'test', true);
+	} finally {
+		$busy->release();
+	}
+
+	expect(file_exists($copies['own']))->toBeFalse()
+		->and(file_exists($copies['free']))->toBeFalse()
+		->and(is_dir($copies['locked']))->toBeTrue()
+		->and(is_dir($copies['fresh']))->toBeTrue()
+		->and(file_get_contents($copies['retired'] . '/sub/setup.php'))->toBe('retired')
+		->and(is_dir($copies['unknown']))->toBeTrue();
+});
+
+test('a lock that cannot be created leaves another plugin\'s staging copy in place', function () {
 	$h     = $this->harness;
-	$stale = $h->plugins . '/.staging/fixture-' . str_repeat('a', 32);
-	$fresh = $h->plugins . '/.staging/other-' . str_repeat('b', 32);
-	mkdir($stale . '/sub', 0700, true);
-	mkdir($fresh, 0700, true);
+	$stale = $h->plugins . '/.staging/other-' . str_repeat('b', 32);
+	mkdir($stale, 0700, true);
 	touch($stale, time() - PLUGIN_OPERATION_LOCK_TTL - 10);
 
-	$h->installer()->deploy('fixture', PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('fixture'), 'setup.php' => '<?php']), 'test', true);
+	$installer = new Cacti\Plugin\PluginInstaller($h->plugins, fn (string $plugin) => $plugin === 'other' ? throw new RuntimeException('no database') : $h->lock($plugin), $h->logger);
+	$installer->deploy('fixture', PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('fixture'), 'setup.php' => '<?php']), 'test', true);
 
-	expect(file_exists($stale))->toBeFalse()
-		->and(is_dir($fresh))->toBeTrue();
+	expect(is_dir($stale))->toBeTrue()
+		->and(implode("\n", array_column($h->logger->lines, 1)))->toContain('was not swept');
 });
 
 test('a planted .htaccess link in the staging root is refused', function () {

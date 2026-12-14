@@ -283,8 +283,11 @@ final class PluginInstaller {
 			} finally {
 				// The staging copy goes whether the swap happened or not; the
 				// retired copy goes only after the new copy is in place.
-				foreach ([$staging, $retired] as $leftover) {
-					$this->removeLeftover($leftover);
+				$this->removeLeftover($staging);
+
+				// The retired copy goes only while the new copy is in place.
+				if (is_dir($target) && !is_link($target)) {
+					$this->removeLeftover($retired);
 				}
 			}
 		}, $hash);
@@ -494,7 +497,7 @@ final class PluginInstaller {
 			\CactiFilesystem::dumpFile($root . '/.htaccess', "Require all denied\n");
 		}
 
-		$this->sweepStaging($root);
+		$this->sweepStaging($root, $plugin);
 
 		$directory = $root . '/' . $plugin . '-' . bin2hex(random_bytes(16));
 
@@ -510,17 +513,45 @@ final class PluginInstaller {
 	/**
 	 * Removes staging copies an interrupted operation left behind.
 	 *
-	 * Every operation holds its plugin's lock for at most an hour, so a copy
-	 * older than that belongs to no running operation.
+	 * Only staging copies (<plugin>-<32 hex digits>) are swept. A retired
+	 * copy (.old) is never swept: after a failed rollback it can be the only
+	 * copy of the previous plugin, and a rename keeps its original age. A
+	 * staging copy goes only when it is older than the lock lifetime and its
+	 * plugin's lock is free, so no running operation still owns it.
 	 *
-	 * @param string $root The staging root.
+	 * @param string $root    The staging root.
+	 * @param string $current The plugin whose lock this operation already holds.
 	 */
-	private function sweepStaging(string $root) : void {
+	private function sweepStaging(string $root, string $current) : void {
 		foreach (glob($root . '/*') ?: [] as $leftover) {
+			if (!preg_match('/^([A-Za-z0-9_]{1,64})-[0-9a-f]{32}$/D', basename($leftover), $match)) {
+				continue;
+			}
+
 			$changed = @lstat($leftover);
 
-			if (is_array($changed) && $changed['mtime'] < time() - PLUGIN_OPERATION_LOCK_TTL) {
+			if (!is_array($changed) || $changed['mtime'] >= time() - PLUGIN_OPERATION_LOCK_TTL) {
+				continue;
+			}
+
+			if ($match[1] === $current) {
 				$this->removeLeftover($leftover);
+
+				continue;
+			}
+
+			try {
+				$lock = ($this->lockFactory)($match[1]);
+
+				if ($lock instanceof \CactiProcessLock && $lock->acquire()) {
+					try {
+						$this->removeLeftover($leftover);
+					} finally {
+						$lock->release();
+					}
+				}
+			} catch (\Throwable $e) {
+				$this->logger->warning(sprintf('Plugin staging copy %s was not swept: %s', basename($leftover), $e::class));
 			}
 		}
 	}
