@@ -1043,6 +1043,22 @@ namespace {
 			->and(implode("\n", $GLOBALS['__oidc_test_log']))->toContain("the account lookup for provider 'Test OIDC' failed");
 	});
 
+	test('a failed conflict lookup is treated as a conflict', function () {
+		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001)");
+		$this->oidcDb->setAttribute(PDO::ATTR_STATEMENT_CLASS, [OidcFailingStatement::class, ['uai.subject != ?']]);
+
+		$provider = oidc_test_provider();
+		$method   = new ReflectionMethod($provider, 'usernameLinkedToOtherSubject');
+
+		expect($provider->identityConflicts(5, ['issuer' => 'https://idp.example.test', 'subject' => 'alice-subject']))->toBeTrue()
+			->and($method->invoke($provider, 'https://idp.example.test', 'alice-subject', 'alice'))->toBeTrue();
+
+		$this->oidcDb->setAttribute(PDO::ATTR_STATEMENT_CLASS, [PDOStatement::class]);
+
+		expect($provider->identityConflicts(5, ['issuer' => 'https://idp.example.test', 'subject' => 'alice-subject']))->toBeFalse()
+			->and($method->invoke($provider, 'https://idp.example.test', 'alice-subject', 'alice'))->toBeFalse();
+	});
+
 	test('a person with no account resolves to the claimed username for provisioning', function () {
 		[$privateKey, $rsaDetails] = oidc_test_keypair();
 		// A same-named local account outside this provider's realm is not adopted or blocking.

@@ -380,10 +380,11 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	 * @param string $subject  The verified ID token subject.
 	 * @param string $username The username the claims resolved to.
 	 *
-	 * @return bool True when the account exists and is linked to a different subject at this issuer.
+	 * @return bool True when the account exists and is linked to a different
+	 *              subject at this issuer, or when the lookup failed.
 	 */
 	protected function usernameLinkedToOtherSubject(string $issuer, string $subject, string $username): bool {
-		return (int) db_fetch_cell_prepared('SELECT COUNT(*)
+		$linked = db_fetch_cell_prepared('SELECT COUNT(*)
 			FROM user_auth_identity AS uai
 			INNER JOIN user_auth AS ua
 			ON ua.id = uai.user_id
@@ -392,7 +393,10 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			AND uai.subject != ?
 			AND ua.username = ?
 			AND ua.realm = ?',
-			[$this->getId(), $issuer, $subject, $username, $this->realm()]) > 0;
+			[$this->getId(), $issuer, $subject, $username, $this->realm()]);
+
+		// A query that failed must not read as "linked to nobody else".
+		return $linked === false || (int) $linked > 0;
 	}
 
 	/**
@@ -498,10 +502,11 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	 * @param array $claims The LoginResult claims, carrying issuer and subject.
 	 *
 	 * @return bool True when the subject belongs to another account or the
-	 *              account to another subject at this issuer.
+	 *              account to another subject at this issuer, or when the
+	 *              lookup failed.
 	 */
 	public function identityConflicts(int $userId, array $claims): bool {
-		return (int) db_fetch_cell_prepared('SELECT COUNT(*)
+		$conflicts = db_fetch_cell_prepared('SELECT COUNT(*)
 			FROM user_auth_identity AS uai
 			INNER JOIN user_auth AS ua
 			ON ua.id = uai.user_id
@@ -510,7 +515,11 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 			AND ua.realm = ?
 			AND ((uai.subject = ? AND uai.user_id != ?) OR (uai.subject != ? AND uai.user_id = ?))',
 			[$this->getId(), (string) ($claims['issuer'] ?? ''), $this->realm(),
-				(string) ($claims['subject'] ?? ''), $userId, (string) ($claims['subject'] ?? ''), $userId]) > 0;
+				(string) ($claims['subject'] ?? ''), $userId, (string) ($claims['subject'] ?? ''), $userId]);
+
+		// A query that failed must not let the account's groups change before
+		// linkIdentity() refuses the sign-in.
+		return $conflicts === false || (int) $conflicts > 0;
 	}
 
 	/**
