@@ -1,7 +1,8 @@
-# dispatch: lib/rrd.php
+# dispatch: lib/rrd.php lib/boost.php
 # These fixtures also run under Pest, in a child process whose line hits the
 # request coverage helper they load credits to lib/rrd.php.
 for fixture in CompareArchives CreateOwnership DataSourceBounds DataSourceNames GraphItemRegions HostQuerySubstitution TuneOptions; do
 	run_php_probe "tests/fixtures/Core/Rrd/$fixture.php" "^(lib/rrd\.php|tests/fixtures/Core/Rrd/($fixture|FunctionHarness)\.php)\$"
 done
 run_pest_probe tests/Unit/Core/Rrd/RrdProcessStartTest.php '^(lib/rrd\.php|tests/Unit/Core/Rrd/RrdProcessStartTest\.php)$'
+run_pest_probe tests/Unit/Core/Rrd/RrdAllowedFoldersTest.php '^(lib/(rrd|boost)\.php|tests/Unit/Core/Rrd/RrdAllowedFoldersTest\.php)$'

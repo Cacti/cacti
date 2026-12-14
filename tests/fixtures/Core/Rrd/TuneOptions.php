@@ -32,7 +32,7 @@ if (PHP_SAPI !== 'cli') {
 
 require __DIR__ . '/FunctionHarness.php';
 
-load_rrd_functions('rrdtool_file_exists', 'rrdtool_function_tune');
+load_rrd_functions('rrd_check_path', 'rrd_additional_folders', 'rrd_is_realtime_cache_file', 'rrd_path_is_writable_location', 'rrdtool_file_exists', 'rrdtool_function_tune');
 
 $warnings = [];
 

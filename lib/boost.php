@@ -2321,9 +2321,7 @@ function boost_rrdtool_function_create(int $local_data_id, bool $show_source, mi
 
 	$data_source_path = get_data_source_path($local_data_id, true);
 
-	if (!rrd_check_path($data_source_path)) {
-		cacti_log("ERROR: Refusing unsafe data source path '$data_source_path' for local_data_id $local_data_id", false, 'BOOST');
-
+	if (!rrd_path_is_writable_location($data_source_path, 'BOOST')) {
 		return false;
 	}
 
@@ -2543,6 +2541,10 @@ function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, str
 	 */
 	if ($rrd_path == '') {
 		return 'OK';
+	}
+
+	if (!rrd_path_is_writable_location($rrd_path, 'BOOST')) {
+		return 'ERROR: The RRDfile is outside the allowed folders';
 	}
 
 	// create the rrd if one does not already exist
