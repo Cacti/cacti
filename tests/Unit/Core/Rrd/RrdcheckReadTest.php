@@ -37,7 +37,7 @@ function db_fetch_assoc_prepared($sql, $params = array()) {
 }
 
 beforeAll(function () {
-	foreach (array('get_rrdfiles', 'rrdcheck_rrdtool_execute') as $function) {
+	foreach (array('get_rrdfiles', 'rrdcheck_rrdtool_execute', 'rrdcheck_rrdtool_close') as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrdcheck.php', $function, __NAMESPACE__);
 	}
 });
@@ -81,6 +81,19 @@ test('a silent RRDtool is given up after the time limit', function () {
 	} finally {
 		proc_terminate($process);
 	}
+});
+
+test('a silent RRDtool does not hold up the end of the check', function () {
+	$process = proc_open(array(PHP_BINARY, '-r', 'echo "ready\n"; sleep(6);'), array(1 => array('pipe', 'w')), $pipes);
+
+	/* the process runs once it has written */
+	fgets($pipes[1]);
+
+	$start = microtime(true);
+
+	rrdcheck_rrdtool_close($process);
+
+	expect(microtime(true) - $start)->toBeLessThan(3);
 });
 
 test('each worker gets its own files, also when there are fewer files than workers', function () {
