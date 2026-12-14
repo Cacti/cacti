@@ -129,7 +129,7 @@ cacti_fixture_source_block($root . '/poller_maintenance.php', __NAMESPACE__, '~^
 function seed(array $accounts) {
 	$db = new \PDO('sqlite::memory:');
 	$db->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-	$db->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, password TEXT, realm INTEGER, enabled TEXT, lastlogin INTEGER, lastchange INTEGER DEFAULT -1, must_change_password TEXT DEFAULT \'\')');
+	$db->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, password TEXT, realm INTEGER, enabled TEXT, lastlogin INTEGER, lastchange INTEGER DEFAULT -1, must_change_password TEXT DEFAULT \'\', locked TEXT DEFAULT \'\')');
 	$db->exec('CREATE TABLE user_auth_realm (user_id INTEGER, realm_id INTEGER)');
 	$db->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, enabled TEXT)');
 	$db->exec('CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)');
@@ -238,6 +238,14 @@ test('the last enabled account with User Management rights stays enabled', funct
 		->and(secpass_expire_inactive_accounts(90, $this->now))->toBe(array(9, 7))
 		->and(enabled(array(7, 8, 9)))->toBe(array(7 => '', 8 => 'on', 9 => ''))
 		->and($GLOBALS['expiry_logs'][0])->toBe('NOTE: User newer was not disabled for inactivity because it is the last enabled account with User Management rights');
+
+	/* an account of another realm or a locked account cannot stand in for the last one */
+	db()->exec("INSERT INTO user_auth (id, username, password, realm, enabled, lastlogin) VALUES (20, 'ldapadmin', '', 3, 'on', -1)");
+	db()->exec("INSERT INTO user_auth (id, username, password, realm, enabled, lastlogin, locked) VALUES (21, 'lockedadmin', '', 0, 'on', -1, 'on')");
+	grant_user_admin(20);
+	grant_user_admin(21);
+
+	expect(secpass_user_admin_ids())->toBe(array(8));
 
 	/* the kept account is still the last one on the next run */
 	expect(secpass_expire_inactive_accounts(90, $this->now))->toBe(array());
@@ -359,7 +367,21 @@ test('re-enabling an account restarts its inactivity period', function () {
 });
 
 test('the user edit form restarts the inactivity period only when it enables an account', function () {
-	$source = file_get_contents(dirname(__DIR__, 4) . '/user_admin.php');
+	require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
-	expect($source)->toContain("if (!empty(\$save['id']) && \$save['enabled'] == 'on' && (\$original_user['enabled'] ?? '') != 'on') {\n\t\t\t\$save['lastlogin'] = time();");
+	$run = function ($enabled) {
+		return cacti_test_isolated_probe(dirname(__DIR__, 4) . '/tests/fixtures/Core/UserSaveValidationProbe.php', array(json_encode(array(
+			'page'     => 'user',
+			'function' => 'form_save',
+			'request'  => array('save_component_user' => '1', 'id' => '3', 'realm' => '0', 'username' => 'taken', 'password' => '', 'password_confirm' => '', 'enabled' => 'on', 'password_change' => 'on', 'login_opts' => '1'),
+			'users'    => array(array('id' => 3, 'username' => 'taken', 'realm' => 0, 'password' => 'hash:Old-Passw0rd', 'password_history' => '-1', 'enabled' => $enabled, 'locked' => '')),
+		))));
+	};
+
+	$reenabled = $run('');
+	$edited    = $run('on');
+
+	expect($reenabled['saved']['row']['enabled'])->toBe('on')
+		->and($reenabled['saved']['row']['lastlogin'])->toBeGreaterThanOrEqual(time() - 60)
+		->and($edited['saved']['row'])->not->toHaveKey('lastlogin');
 });

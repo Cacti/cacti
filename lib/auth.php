@@ -317,8 +317,9 @@ function secpass_expire_exempt($user_id) {
 }
 
 /**
- * Returns the enabled accounts that hold User Management rights, either directly or through an
- * enabled user group. Used as part of Cacti's lib functionality.
+ * Returns the enabled, unlocked local accounts that hold User Management rights, either directly
+ * or through an enabled user group. Accounts of other realms are not counted, as they cannot sign
+ * in once Cacti uses local authentication again. Used as part of Cacti's lib functionality.
  *
  * @return array The ids of the accounts.
  */
@@ -337,6 +338,8 @@ function secpass_user_admin_ids() {
 		ON uagr.group_id = uag.id
 		AND uagr.realm_id = 1
 		WHERE ua.enabled = 'on'
+		AND ua.realm = 0
+		AND ua.locked != 'on'
 		AND (uar.user_id IS NOT NULL OR uagr.group_id IS NOT NULL)");
 
 	return array_map('intval', array_column(cacti_sizeof($accounts) ? $accounts : array(), 'id'));
@@ -395,7 +398,7 @@ function secpass_expire_inactive_accounts($days, $now, $user_id = 0) {
 			if (in_array($id, $admins, true)) {
 				unset($expire[$id]);
 
-				cacti_log(sprintf('NOTE: User %s was not disabled for inactivity because it is the last enabled account with User Management rights', $candidate['username']), false, 'AUTH');
+				cacti_log(sprintf('NOTE: User %s was not disabled for inactivity because it is the last enabled account with User Management rights', $candidate['username']), false, 'AUTH', POLLER_VERBOSITY_MEDIUM);
 
 				break;
 			}
