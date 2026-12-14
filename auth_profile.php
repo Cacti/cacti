@@ -212,7 +212,8 @@ function api_auth_clear_user_setting($name) {
 
 	$user = $_SESSION['sess_user_id'] ?? 0;
 
-	if (empty($user) || cacti_user_is_guest_account($user, get_guest_account()) || !is_view_allowed('graph_settings')) {
+	/* the Logout Everywhere mark is not a setting and is kept, as Clear User Settings keeps it */
+	if (empty($user) || $name == 'logout_everywhere' || cacti_user_is_guest_account($user, get_guest_account()) || !is_view_allowed('graph_settings')) {
 		http_response_code(403);
 
 		return;

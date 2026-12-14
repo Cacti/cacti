@@ -45,6 +45,23 @@ foreach (array('auth_session_revoked', 'is_realm_allowed', 'cacti_auth_transitio
 
 \cacti_fixture_source_function($root . '/lib/user_setting_validation.php', 'cacti_user_is_guest_account', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/auth_profile.php', 'api_auth_clear_user_settings', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/auth_profile.php', 'api_auth_clear_user_setting', __NAMESPACE__);
+
+/* runs the unchanged revocation block that starts with $anchor in $file, as that page would */
+function run_revocation_block($file, $anchor) {
+	$source = file_get_contents($file);
+	$start  = strpos($source, $anchor);
+	$indent = str_repeat("\t", strlen($anchor) - strlen(ltrim($anchor, "\t")));
+	$end    = strpos($source, "\n" . $indent . "}\n", $start) + strlen($indent) + 2;
+
+	$slice = tempnam(sys_get_temp_dir(), 'cacti-session-revoke-');
+
+	file_put_contents($slice, '<?php namespace ' . __NAMESPACE__ . ';' . str_repeat("\n", substr_count(substr($source, 0, $start), "\n")) . substr($source, $start, $end - $start) . "\n");
+	$GLOBALS['cacti_fixture_source_map'][$slice] = realpath($file);
+
+	include $slice;
+	unlink($slice);
+}
 
 function read_config_option($name) {
 	return $name == 'auth_method' ? '1' : '';
@@ -73,7 +90,7 @@ function db_execute_prepared($sql, $params = array()) {
 }
 
 function get_guest_account() {
-	return 0;
+	return $GLOBALS['probe']['scenario']['guest'] ?? 0;
 }
 
 function is_view_allowed($realm) {
@@ -134,16 +151,18 @@ switch ($scenario['mode']) {
 		break;
 	case 'bootstrap':
 		/* the revocation check include/auth.php runs on every request, unchanged */
-		$source = file_get_contents($root . '/include/auth.php');
-		$start  = strpos($source, "\tif (!empty(\$_SESSION['sess_user_id']) && auth_session_revoked(");
-		$end    = strpos($source, "\n\t}\n", $start) + 3;
-		$slice  = tempnam(sys_get_temp_dir(), 'cacti-session-revoke-');
+		run_revocation_block($root . '/include/auth.php', "\tif (!empty(\$_SESSION['sess_user_id']) && auth_session_revoked(");
 
-		file_put_contents($slice, '<?php namespace ' . __NAMESPACE__ . ';' . str_repeat("\n", substr_count(substr($source, 0, $start), "\n")) . substr($source, $start, $end - $start) . "\n");
-		$GLOBALS['cacti_fixture_source_map'][$slice] = realpath($root . '/include/auth.php');
+		break;
+	case 'changepassword':
+		/* the same check auth_changepassword.php runs before its actions */
+		run_revocation_block($root . '/auth_changepassword.php', "\t\tif (isset(\$_SESSION['sess_user_id']) && auth_session_revoked(");
 
-		include $slice;
-		unlink($slice);
+		break;
+	case 'reset_one':
+		$GLOBALS['settings_user'] = array('general' => array('logout_everywhere' => array('default' => '')));
+
+		api_auth_clear_user_setting($scenario['name']);
 
 		break;
 }

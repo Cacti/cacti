@@ -41,6 +41,12 @@ switch ($action) {
 
 		break;
 	default:
+		/* a session ended by Logout Everywhere may not change the password */
+		if (isset($_SESSION['sess_user_id']) && auth_session_revoked($_SESSION['sess_user_id'])) {
+			kill_session_var('sess_user_id');
+			auth_clear_session_caches();
+		}
+
 		/**
 		 * If the user is not logged in, redirect back to the page they came
 		 * of the login page.

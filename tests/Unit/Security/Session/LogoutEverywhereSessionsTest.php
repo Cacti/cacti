@@ -77,6 +77,24 @@ test('every request ends a session that signed in before Logout Everywhere, what
 		->and($never['session']['sess_user_id'])->toBe(7);
 });
 
+test('the change password page ends a revoked session before it changes anything', function () {
+	$before = session_revoke_probe(array('mode' => 'changepassword', 'revoked' => '1700000000500000', 'auth_time' => 1600000000000000));
+	$after  = session_revoke_probe(array('mode' => 'changepassword', 'revoked' => '1700000000500000', 'auth_time' => 1700000000500000));
+
+	expect($before['session'])->not->toHaveKey('sess_user_id')
+		->and($after['session']['sess_user_id'])->toBe(7);
+});
+
+test('the guest account is never revoked by a mark kept from before it became the guest', function () {
+	$guest = session_revoke_probe(array('mode' => 'bootstrap', 'revoked' => '1700000000500000', 'guest' => 7));
+
+	expect($guest['session']['sess_user_id'])->toBe(7);
+});
+
+test('resetting a single setting can not remove the Logout Everywhere mark', function () {
+	expect(session_revoke_probe(array('mode' => 'reset_one', 'name' => 'logout_everywhere'))['queries'])->toBe(array());
+});
+
 test('a sign in records the time Logout Everywhere is compared with', function () {
 	$result = session_revoke_probe(array('mode' => 'transition'));
 

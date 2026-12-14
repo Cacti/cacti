@@ -4929,6 +4929,11 @@ function is_user_perms_valid($user_id) {
  * @return bool True if the session must end, otherwise false.
  */
 function auth_session_revoked($user_id) {
+	/* the shared guest account can not use Logout Everywhere, so a mark kept from before it became the guest is ignored */
+	if ((int) $user_id === (int) get_guest_account()) {
+		return false;
+	}
+
 	$revoked = db_fetch_cell_prepared('SELECT value
 		FROM settings_user
 		WHERE user_id = ?
