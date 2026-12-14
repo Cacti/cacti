@@ -75,6 +75,50 @@ test('the autocomplete Device filter does not name a device the user may not vie
 		->and($allowed)->toContain("<option value='2' selected>valma01</option>");
 });
 
+test('the tree search matches no device, branch or site the tree hides', function (array $scenario, array $nodes) {
+	expect(json_decode(permission_disclosure_probe(array('mode' => 'search', 'request' => array('str' => 'match')) + $scenario)['output'], true))->toBe($nodes);
+})->with(array(
+	'denied device' => array(
+		array('matches' => array(array('id' => 26, 'parent' => 25, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 1, 'site_id' => 0, 'title_match' => 0, 'site_match' => 0))),
+		array(),
+	),
+	'hidden branch' => array(
+		array('matches' => array(array('id' => 20, 'parent' => 0, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 0, 'site_id' => 0, 'title_match' => 1, 'site_match' => 0))),
+		array(),
+	),
+	'allowed device' => array(
+		array('matches' => array(array('id' => 22, 'parent' => 21, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 2, 'site_id' => 0, 'title_match' => 0, 'site_match' => 0))),
+		array('tree_anchor-4', 'tbranch-21'),
+	),
+	'site by a denied device' => array(
+		array('matches' => array(array('id' => 30, 'parent' => 21, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 0, 'site_id' => 1, 'title_match' => 0, 'site_match' => 0))),
+		array(),
+	),
+	'site by an allowed device' => array(
+		array('site_devices' => array(array('id' => 2)), 'matches' => array(array('id' => 30, 'parent' => 21, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 0, 'site_id' => 1, 'title_match' => 0, 'site_match' => 0))),
+		array('tree_anchor-4', 'tbranch-21'),
+	),
+	'site by its name' => array(
+		array('matches' => array(array('id' => 30, 'parent' => 21, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 0, 'site_id' => 1, 'title_match' => 0, 'site_match' => 1))),
+		array('tree_anchor-4', 'tbranch-21'),
+	),
+	'allowed graph' => array(
+		array('matches' => array(array('id' => 40, 'parent' => 21, 'graph_tree_id' => 4, 'local_graph_id' => 7, 'host_id' => 0, 'site_id' => 0, 'title_match' => 0, 'site_match' => 0))),
+		array('tree_anchor-4', 'tbranch-21'),
+	),
+	'no tree view' => array(
+		array('view' => false, 'matches' => array(array('id' => 22, 'parent' => 21, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 2, 'site_id' => 0, 'title_match' => 0, 'site_match' => 0))),
+		array(),
+	),
+));
+
+test('a site matched by its devices is checked against the devices the user may view', function () {
+	$result = permission_disclosure_probe(array('mode' => 'search', 'request' => array('str' => "o'k"),
+		'matches' => array(array('id' => 30, 'parent' => 21, 'graph_tree_id' => 4, 'local_graph_id' => 0, 'host_id' => 0, 'site_id' => 1, 'title_match' => 0, 'site_match' => 0))));
+
+	expect($result['device_wheres'])->toBe(array("h.site_id = 1 AND (h.description LIKE '%o\\'k%' OR h.hostname LIKE '%o\\'k%')"));
+});
+
 test('the tree pane names no device the user may not view from the request', function () {
 	expect(permission_disclosure_probe(array('mode' => 'pane_host', 'request' => array('host_id' => 65)))['output'])->toBe('')
 		->and(permission_disclosure_probe(array('mode' => 'pane_host', 'request' => array('host_id' => 2)))['output'])->toBe('valma01');

@@ -96,7 +96,11 @@ function get_simple_graph_perms($user_id) {
 }
 
 function get_allowed_graphs($sql_where = '') {
-	return array();
+	preg_match_all('/\d+/', $sql_where, $ids);
+
+	return array_map(function ($id) {
+		return array('local_graph_id' => $id);
+	}, array_values(array_intersect(array_map('intval', $ids[0]), $GLOBALS['fixture']['graphs'])));
 }
 
 function get_allowed_devices($sql_where = '', $sql_order = 'description', $sql_limit = '') {

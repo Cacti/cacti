@@ -56,8 +56,8 @@ function get_matching_nodes() {
 
 	header('Content-Type: application/json; charset=utf-8');
 
-	// the tree filter only searches from three characters on
-	if (strlen($str) < 3) {
+	// the tree filter only searches from three characters on, and only for a user who may use the tree
+	if (strlen($str) < 3 || !is_view_allowed('show_tree')) {
 		print json_encode(array());
 
 		return;
@@ -65,7 +65,8 @@ function get_matching_nodes() {
 
 	$filter = '%' . $str . '%';
 
-	$matching = db_fetch_assoc_prepared("SELECT gti.parent, gti.graph_tree_id, gti.local_graph_id
+	$matching = db_fetch_assoc_prepared("SELECT gti.id, gti.parent, gti.graph_tree_id, gti.local_graph_id, gti.host_id, gti.site_id,
+		(gti.title LIKE ?) AS title_match, (site.id > 0) AS site_match
 		FROM graph_tree_items AS gti
 		LEFT JOIN host AS h
 		ON h.id = gti.host_id
@@ -95,7 +96,7 @@ function get_matching_nodes() {
 		OR (h2.site_id > 0)
 		OR (gtg.local_graph_id > 0)
 		OR (site.id > 0)",
-		array($filter, $filter, $filter, $filter, $filter, $filter, $filter));
+		array($filter, $filter, $filter, $filter, $filter, $filter, $filter, $filter));
 
 	$allowed = array();
 
@@ -104,6 +105,13 @@ function get_matching_nodes() {
 
 		if (!isset($allowed[$tree_id])) {
 			$allowed[$tree_id] = is_tree_allowed($tree_id);
+		}
+	}
+
+	// a device, site or branch the tree hides from the user does not match either
+	foreach ($matching as $index => $row) {
+		if (!$allowed[(int) $row['graph_tree_id']] || !get_matching_node_visible($row, $filter)) {
+			unset($matching[$index]);
 		}
 	}
 
@@ -218,6 +226,36 @@ function get_matching_nodes() {
 	}
 
 	print json_encode($fa);
+}
+
+/**
+ * Checks whether a tree item the tree search matched is one the tree navigation shows the user,
+ * so the search confirms nothing about the devices, sites and branches it hides. Used as part
+ * of Cacti's graph view functionality.
+ *
+ * @param array  $row    The matched tree item.
+ * @param string $filter The LIKE pattern searched for.
+ *
+ * @return bool True when the item may match.
+ */
+function get_matching_node_visible($row, $filter) {
+	// get_matching_nodes() checks a matched graph itself
+	if ($row['local_graph_id'] > 0) {
+		return true;
+	}
+
+	if (!is_tree_item_allowed($row['id'])) {
+		return false;
+	}
+
+	// a site matched only through its devices needs a matching device the user may see
+	if ($row['site_id'] > 0 && !$row['title_match'] && !$row['site_match']) {
+		$sql_where = 'h.site_id = ' . (int) $row['site_id'] . ' AND (h.description LIKE ' . db_qstr($filter) . ' OR h.hostname LIKE ' . db_qstr($filter) . ')';
+
+		return cacti_sizeof(get_allowed_devices($sql_where, 'description', '1')) > 0;
+	}
+
+	return true;
 }
 
 /**
