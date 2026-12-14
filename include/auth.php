@@ -72,11 +72,6 @@ if ($auth_method != 0) {
 	 * handle change password dialog and auth cookie if not using basic auth
 	 */
 	if ($auth_method != 2) {
-		if (isset($_SESSION['sess_change_password'])) {
-			header ('Location: ' . $config['url_path'] . 'auth_changepassword.php?ref=' . rawurlencode(validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php')));
-			exit;
-		}
-
 		/* check for remember me functionality */
 		if (!isset($_SESSION['sess_user_id'])) {
 			$cookie_user = check_auth_cookie();
@@ -87,6 +82,17 @@ if ($auth_method != 0) {
 					$_SESSION['sess_user_id'] = $cookie_user;
 				}
 			}
+		}
+
+		/* a forced password change is read from user_auth on every request, so a session
+		 * restored from a remember-me cookie can not skip it before any page runs */
+		if (!empty($_SESSION['sess_user_id']) && auth_password_change_pending($_SESSION['sess_user_id'])) {
+			$_SESSION['sess_change_password'] = true;
+		}
+
+		if (isset($_SESSION['sess_change_password'])) {
+			header ('Location: ' . $config['url_path'] . 'auth_changepassword.php?ref=' . rawurlencode(validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php')));
+			exit;
 		}
 	}
 

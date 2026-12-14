@@ -230,8 +230,10 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 
 				/* a locked account falls through to the sign-in form below, which shows $error_msg */
 				if (!$error) {
-					/* Mint a persistent credential only after the login transition succeeds. */
+					/* Mint a persistent credential only after the login transition succeeds,
+					 * and not while a forced password change is still pending. */
 					if ($auth_method != 2 && $user['id'] !== get_guest_account()
+						&& ($user['must_change_password'] ?? '') != 'on'
 						&& isset_request_var('remember_me')
 						&& read_config_option('auth_cache_enabled') == 'on') {
 						set_auth_cookie($user);

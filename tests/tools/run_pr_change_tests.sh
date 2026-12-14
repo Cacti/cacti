@@ -55,6 +55,17 @@ if [[ -f tests/fixtures/Core/RraContainmentMatrix.php ]]; then
 	run_probe RraContainmentMatrix.php rra-normal normal
 	run_probe RraContainmentMatrix.php rra-missing missing
 fi
+if [[ -f tests/fixtures/Core/ForcedPasswordChangeProbe.php ]]; then
+	forced_users='"users":[{"id":7,"realm":0,"must_change_password":"on","password_change":"on"}]'
+	forced_login='"password":"Passw0rd!","options":{"secpass_forceold":"on","secpass_minlen":"12"}'
+	forced_account='"id":7,"username":"probe","enabled":"on","password":"hash:Passw0rd!"'
+	run_probe ForcedPasswordChangeProbe.php forced-request-cookie "{\"mode\":\"request\",\"cookie_user\":7,$forced_users}" > /dev/null
+	run_probe ForcedPasswordChangeProbe.php forced-request-guest "{\"mode\":\"request\",\"guest\":7,\"session\":{\"sess_user_id\":7},$forced_users}" > /dev/null
+	run_probe ForcedPasswordChangeProbe.php forced-cookie '{"mode":"cookie","user":{"id":7,"must_change_password":"on"}}' > /dev/null
+	run_probe ForcedPasswordChangeProbe.php forced-login-change "{\"mode\":\"login\",$forced_login,\"user\":{$forced_account,\"password_change\":\"on\"}}" > /dev/null
+	run_probe ForcedPasswordChangeProbe.php forced-login-refused "{\"mode\":\"login\",$forced_login,\"user\":{$forced_account,\"password_change\":\"\"}}" > /dev/null
+	run_probe ForcedPasswordChangeProbe.php forced-login-refused-nolastfail "{\"mode\":\"login\",\"lastfail\":false,$forced_login,\"user\":{$forced_account,\"password_change\":\"\"}}" > /dev/null
+fi
 if [[ -f tests/fixtures/Core/StoredTextAndPasswordHint.php ]]; then
 	run_probe StoredTextAndPasswordHint.php stored-text-password-hint
 fi
