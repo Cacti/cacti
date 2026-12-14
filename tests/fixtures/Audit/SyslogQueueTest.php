@@ -298,6 +298,34 @@ it('manually retries de-duplicated positive dead-letter delivery IDs and reports
 	expect($calls[0]['sql'])->toContain("WHERE state = 'dead_letter'");
 });
 
+it('retries no dead letter when a selection holds no valid id, and every one only when nothing was selected', function () {
+	$calls = [];
+	audit_queue_test_track_calls($calls);
+	audit_test_set_affected_rows(3);
+
+	expect(audit_syslog_retry_dead_letters([0, -1, 'x']))->toBe(0)
+		->and($calls)->toBe([]);
+
+	expect(audit_syslog_retry_dead_letters())->toBe(3)
+		->and($calls[0]['sql'])->not->toContain('AND id IN');
+});
+
+it('fails a TCP write that would run past the batch deadline', function () {
+	$pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+
+	try {
+		$result = audit_syslog_write($pair[0], 'record', 'tcp', microtime(true) - 1);
+
+		expect($result['status'])->toBe('failed')
+			->and($result['error'])->toBe('Syslog write timed out.');
+
+		expect(audit_syslog_write($pair[0], 'record', 'tcp', microtime(true) + 5)['status'])->toBe('sent_unconfirmed');
+	} finally {
+		fclose($pair[0]);
+		fclose($pair[1]);
+	}
+});
+
 it('stops poller batches after one transient receiver failure to bound outage latency', function () {
 	$syslog_source = audit_test_read_source('lib/audit_syslog.php');
 

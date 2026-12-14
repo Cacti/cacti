@@ -863,11 +863,12 @@ function audit_syslog_open_socket(array $config): array {
 		$flags,
 		$context
 	) {
+		// A connection made during a batch waits no longer than the batch has left
 		return stream_socket_client(
 			audit_syslog_socket_target($config),
 			$error_number,
 			$error_message,
-			$config['timeout'],
+			isset($config['deadline']) ? max(0.001, min((float) $config['timeout'], $config['deadline'] - microtime(true))) : $config['timeout'],
 			$flags,
 			$context
 		);
@@ -938,7 +939,7 @@ function audit_syslog_fwrite(mixed $socket, string $message, string &$warning = 
  *                             ('sent_unconfirmed' or 'failed'),
  *                             'error_code', and 'error'.
  */
-function audit_syslog_write(mixed $socket, string $message, string $transport): array {
+function audit_syslog_write(mixed $socket, string $message, string $transport, ?float $deadline = null): array {
 	if (!is_resource($socket)) {
 		return ['status' => 'failed', 'error_code' => 'socket_unavailable', 'error' => 'Syslog socket is unavailable.'];
 	}
@@ -959,6 +960,17 @@ function audit_syslog_write(mixed $socket, string $message, string $transport): 
 		$offset = 0;
 
 		while ($offset < $length) {
+			// Each wait is held to what is left of the batch's time
+			if ($deadline !== null) {
+				$remaining = $deadline - microtime(true);
+
+				if ($remaining <= 0) {
+					return ['status' => 'failed', 'error_code' => 'write_failed', 'error' => 'Syslog write timed out.'];
+				}
+
+				stream_set_timeout($socket, (int) $remaining, (int) (($remaining - floor($remaining)) * 1000000));
+			}
+
 			$stream_warning = '';
 			$written        = audit_syslog_fwrite($socket, substr($message, $offset), $stream_warning);
 
@@ -1023,7 +1035,7 @@ function audit_syslog_send_event(array $event, array $config, mixed &$socket = n
 	}
 
 	$message             = audit_syslog_frame($formatted['record'], $config['transport']);
-	$result              = audit_syslog_write($socket, $message, $config['transport']);
+	$result              = audit_syslog_write($socket, $message, $config['transport'], $config['deadline'] ?? null);
 	$result['permanent'] = false;
 
 	if ($result['status'] !== 'sent_unconfirmed' && is_resource($socket)) {
@@ -1376,8 +1388,9 @@ function audit_process_syslog_queue(): void {
 				continue;
 			}
 
-			$delivery_config = audit_syslog_delivery_config($config, $delivery);
-			$result          = audit_syslog_send_event($delivery, $delivery_config, $socket);
+			$delivery_config             = audit_syslog_delivery_config($config, $delivery);
+			$delivery_config['deadline'] = $deadline;
+			$result                      = audit_syslog_send_event($delivery, $delivery_config, $socket);
 			audit_syslog_update_delivery($delivery, $result, $delivery_config);
 
 			if ($result['status'] !== 'sent_unconfirmed' && empty($result['permanent'])) {
@@ -1497,6 +1510,7 @@ function audit_syslog_retry_dead_letters(array $delivery_ids = []): int {
 	}
 
 	$normalized_ids = [];
+	$selected       = cacti_sizeof($delivery_ids) > 0;
 
 	foreach ($delivery_ids as $delivery_id) {
 		$delivery_id = (int) $delivery_id;
@@ -1506,6 +1520,11 @@ function audit_syslog_retry_dead_letters(array $delivery_ids = []): int {
 		}
 	}
 	$delivery_ids = array_values(array_unique($normalized_ids));
+
+	// Only an empty selection means every dead letter; one with no valid id means none
+	if ($selected && !cacti_sizeof($delivery_ids)) {
+		return 0;
+	}
 
 	if (cacti_sizeof($delivery_ids) > 1000) {
 		$delivery_ids = array_slice($delivery_ids, 0, 1000);
