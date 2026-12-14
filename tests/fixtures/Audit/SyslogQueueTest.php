@@ -305,3 +305,12 @@ it('stops poller batches after one transient receiver failure to bound outage la
 		"\$result['status'] !== 'sent_unconfirmed' && empty(\$result['permanent'])"
 	);
 });
+
+it('stops sending once the batch has used its time budget, leaving the rest pending', function () {
+	$source = file_get_contents(CACTI_PATH_BASE . '/lib/audit_syslog.php');
+	$start  = strpos($source, 'function audit_process_syslog_queue(');
+	$body   = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	expect($body)->toContain('$deadline = microtime(true) + (int) $config[\'timeout\'];')
+		->and(strpos($body, 'if (microtime(true) >= $deadline) {'))->toBeLessThan(strpos($body, 'audit_syslog_claim_delivery($delivery)'));
+});

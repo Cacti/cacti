@@ -668,3 +668,12 @@ it('writes a stored payload whole to the external log, without spending the logg
 	expect($record['details'])->toHaveCount(990)
 		->and($record)->not->toHaveKey('audit_truncated');
 });
+
+it('looks up at most 100 items of a bulk action and counts the rest', function () {
+	audit_test_mock_db('db_fetch_assoc_prepared', 'FROM host', fn ($sql, $params) => [['host_id' => $params[0], 'description' => 'device']]);
+
+	$objects = json_decode(audit_process_page_data('host.php', '1', range(1, 105)), true);
+
+	expect(array_filter($GLOBALS['__test_db_calls'], fn ($call) => $call['fn'] === 'db_fetch_assoc_prepared'))->toHaveCount(100)
+		->and($objects[0])->toBe(['audit_omitted_items' => 5]);
+});

@@ -1360,8 +1360,16 @@ function audit_process_syslog_queue(): void {
 		[]);
 	$socket = null;
 
+	// A slow receiver must not hold the poller for a whole batch of timeouts;
+	// what is left stays pending for the next cycle
+	$deadline = microtime(true) + (int) $config['timeout'];
+
 	if (is_array($deliveries)) {
 		foreach ($deliveries as $delivery) {
+			if (microtime(true) >= $deadline) {
+				break;
+			}
+
 			$delivery['claim_token'] = audit_syslog_claim_delivery($delivery);
 
 			if ($delivery['claim_token'] === null) {

@@ -123,6 +123,15 @@ function audit_process_page_data(string $page, mixed $drop_action, array $select
 		return audit_json_encode($objects);
 	}
 
+	// Each item is one lookup, and the stored record keeps 1,000 fields in all,
+	// so a large bulk action looks up its first items and counts the rest
+	$limit   = 100;
+	$omitted = max(0, cacti_sizeof($selected_items) - $limit);
+
+	if ($omitted > 0) {
+		$selected_items = array_slice($selected_items, 0, $limit);
+	}
+
 	if ($drop_action !== false) {
 		switch ($page) {
 			case 'host.php':
@@ -242,6 +251,10 @@ function audit_process_page_data(string $page, mixed $drop_action, array $select
 
 				break;
 		}
+	}
+
+	if ($omitted > 0 && cacti_sizeof($objects)) {
+		array_unshift($objects, ['audit_omitted_items' => $omitted]);
 	}
 
 	return audit_json_encode($objects);
@@ -3096,8 +3109,9 @@ function audit_capture_request(): void {
 	audit_enforce_syslog_settings_request();
 
 	// This runs for every request and CLI process, so the cheap checks come
-	// before any schema lookup.
-	if (read_config_option('audit_enabled') != 'on' || audit_cli_request_excluded()) {
+	// before any schema lookup, and a data collection process, which needs
+	// no query at all to be excluded, is excluded first.
+	if (audit_cli_request_excluded() || read_config_option('audit_enabled') != 'on') {
 		return;
 	}
 
