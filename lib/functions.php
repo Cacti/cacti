@@ -1338,7 +1338,7 @@ function set_config_option(string $config_name, mixed $value, bool $remote = fal
 		[$config_name, $value]);
 
 	if ($remote && !is_remote_path_setting($config_name)) {
-		$gone_time = read_config_option('poller_interval') * 2;
+		$gone_time = 2 * ((int) read_config_option('poller_interval') ?: 300);
 
 		$pollers = array_rekey(
 			db_fetch_assoc('SELECT id,
