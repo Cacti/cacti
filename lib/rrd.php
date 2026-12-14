@@ -1746,7 +1746,8 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 			}
 		} elseif (!is_dir(dirname($data_source_path))) {
 			if (CACTI_WEB == false || is_writable(CACTI_PATH_RRA)) {
-				if (mkdir(dirname($data_source_path), 0775, true)) {
+				// another process may create the directory between the check and this call
+				if (@mkdir(dirname($data_source_path), 0775, true) || is_dir(dirname($data_source_path))) {
 					if (CACTI_SERVER_OS != 'win32' && posix_getuid() == 0) {
 						$success  = true;
 						$paths    = explode('/', str_replace(CACTI_PATH_RRA, '/', dirname($data_source_path)));
@@ -1763,11 +1764,11 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 							$pgroup_id = filegroup(CACTI_PATH_RRA . $spath);
 
 							if ($powner_id !== false && $owner_id !== false && $powner_id != $owner_id) {
-								$success = chown(CACTI_PATH_RRA . $spath, $owner_id);
+								$success = lchown(CACTI_PATH_RRA . $spath, $owner_id);
 							}
 
 							if ($pgroup_id !== false && $group_id !== false && $pgroup_id != $group_id && $success) {
-								$success = chgrp(CACTI_PATH_RRA . $spath, $group_id);
+								$success = lchgrp(CACTI_PATH_RRA . $spath, $group_id);
 							}
 
 							if (!$success) {
@@ -1792,9 +1793,18 @@ function rrdtool_function_create(int $local_data_id, bool $show_source, mixed $r
 		$success = rrdtool_execute('create ' . cacti_escapeshellarg($data_source_path) . " $create_ds$create_rra", true, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'POLLER');
 
 		if (CACTI_SERVER_OS != 'win32' && posix_getuid() == 0) {
-			if (file_exists($data_source_path)) {
-				chown($data_source_path, (int) $owner_id);
-				chgrp($data_source_path, (int) $group_id);
+			clearstatcache(true, $data_source_path);
+
+			$stat = @lstat($data_source_path);
+
+			if ($stat !== false) {
+				// only change the file RRDtool created, never what a link at that path points to
+				if (($stat['mode'] & 0170000) === 0100000 && $stat['nlink'] === 1 && $owner_id !== false && $group_id !== false) {
+					lchown($data_source_path, $owner_id);
+					lchgrp($data_source_path, $group_id);
+				} else {
+					cacti_log("WARNING: The owner of '$data_source_path' was not set because it is not a regular file or the RRA directory could not be read.", false, 'POLLER');
+				}
 			} else {
 				cacti_log('WARNING: RRDCreate failed for ' . rrdtool_command_log_context('create ' . $data_source_path), false, 'POLLER');
 			}
