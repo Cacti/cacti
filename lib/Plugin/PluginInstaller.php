@@ -260,8 +260,11 @@ final class PluginInstaller {
 			try {
 				$result = $this->place($plugin, $archive, $repositoryLayout, $expectedChecksum, $releaseTag, $allowDowngrade, true, fn (string $to) => $held['status'] = $this->holdForUpgrade($plugin, $to));
 			} catch (\Throwable $e) {
-				// The files were not replaced; give the plugin back its status.
-				if ($held['status'] !== null) {
+				if ($e instanceof PluginException && $e->getCode() === self::DIRECTORY_MISSING) {
+					// The plugin directory is gone; nothing may run until it is back.
+					$this->restoreStatus($plugin, 7);
+				} elseif ($held['status'] !== null) {
+					// The files were not replaced; give the plugin back its status.
 					$this->restoreStatus($plugin, (int) $held['status']);
 				}
 
@@ -501,16 +504,17 @@ final class PluginInstaller {
 	 * @return string The message for the administrator.
 	 */
 	private function rollBack(PluginUpgradePlan $plan, PluginUpgradeReport $report, bool $partial, \Throwable $error, bool &$kept) : string {
-		$plugin = $plan->plugin;
-		$files  = false;
-		$stuck  = null;
+		$plugin        = $plan->plugin;
+		$files         = false;
+		$stuck         = null;
+		$failedArchive = 0;
 
 		if ($plan->archiveId > 0) {
 			$row = db_fetch_row_prepared('SELECT archive, dir_md5sum FROM plugin_archive WHERE plugin = ? AND id = ?', [$plugin, $plan->archiveId]);
 
 			try {
-				$this->place($plugin, (string) base64_decode((string) ($row['archive'] ?? ''), true), false, (string) ($row['dir_md5sum'] ?? ''), null, true, false);
-				$files = true;
+				$failedArchive = $this->place($plugin, (string) base64_decode((string) ($row['archive'] ?? ''), true), false, (string) ($row['dir_md5sum'] ?? ''), null, true, false)->archiveId;
+				$files         = true;
 			} catch (PluginException $e) {
 				$stuck = in_array($e->getCode(), [self::DIRECTORY_MISSING, self::UNVERIFIED], true) ? $e : null;
 			} catch (\Throwable) {
@@ -554,11 +558,15 @@ final class PluginInstaller {
 			return $message . $failed . ' ' . $restore . ' ' . $state . __('The plugin was left disabled with the new files in place; fix the cause and run Upgrade again, or restore an archive.');
 		}
 
+		// The exact restore drops files added while the upgrade was pending;
+		// the archive taken of the failed version still holds them.
+		$kept_in = $failedArchive > 0 ? ' ' . __('Files added since the upgrade was scheduled are in archive %d.', $failedArchive) : '';
+
 		if ($partial) {
-			return $message . $failed . ' ' . __('The previous files were restored, but the plugin\'s database changes are not rolled back, so it may be partially upgraded and was left disabled. Plugin upgrade steps should be safe to run again; fix the cause, then load the new version again or re-enable the plugin.');
+			return $message . $failed . $kept_in . ' ' . __('The previous files were restored, but the plugin\'s database changes are not rolled back, so it may be partially upgraded and was left disabled. Plugin upgrade steps should be safe to run again; fix the cause, then load the new version again or re-enable the plugin.');
 		}
 
-		return $message . $failed . ' ' . __('The previous files and status were restored.');
+		return $message . $failed . $kept_in . ' ' . __('The previous files and status were restored.');
 	}
 
 	/**
@@ -712,6 +720,15 @@ final class PluginInstaller {
 
 			$archiveId = 0;
 
+			// A release's directories get their default mode before local files
+			// come in, so carryOver() can give directories in both copies their
+			// live mode. A snapshot's recorded modes go on afterwards, so a
+			// read-only directory it recorded can still receive local files.
+			if ($repositoryLayout) {
+				self::applyDirectoryModes($directoryModes);
+				$directoryModes = [];
+			}
+
 			if (is_dir($target)) {
 				$archiveId = $this->archiveCurrent($plugin, __('Automatic archive before replacing version %s', $from !== '' ? $from : __('Unknown')));
 
@@ -729,7 +746,6 @@ final class PluginInstaller {
 				\CactiFilesystem::dumpFile($staging . '/' . self::MANIFEST, implode("\n", $shipped) . "\n");
 			}
 
-			// Directory modes go on once local files have been carried in.
 			self::applyDirectoryModes($directoryModes);
 
 			if ($beforeSwap !== null) {

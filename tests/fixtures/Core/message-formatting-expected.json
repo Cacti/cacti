@@ -136,6 +136,7 @@
     ["missing_data & settings.xml", 3, "A Critical Template file &apos;data &amp; settings.xml&apos; is missing.  Please locate this file before packaging"]
   ],
   "lib/plugins.php": [
+    ["plugin_good", 1, "Plugin &apos;test_plugin&apos; passed its configuration check and can be enabled."],
     ["directory_error", 3, "The Plugin directory &apos;test_plugin&apos; needs to be renamed to remove &apos;plugin_&apos; from the name before it can be installed."],
     ["install_error", 3, "Plugin test_plugin installation failed. Its hooks are disabled. Review the plugin setup and Cacti log before enabling it."],
     ["install_error", 3, "The Plugin in the directory &apos;test_plugin&apos; does not include an install function &apos;plugin_test_version()&apos;.  This function must exist for the plugin to be installed."],
@@ -211,8 +212,7 @@
     ["force_remove_present", 3, "Plugin &apos;test_plugin&apos; can not be Force Uninstalled because its directory is still present.  Use the normal Uninstall action instead."],
     ["force_remove_required", 3, "Plugin &apos;test_plugin&apos; can not be Force Uninstalled because it is still required by: &apos;Monitor&apos;"],
     ["invalid_plugin", 3, "The action &apos;Enable&apos; on Plugin &apos;test_plugin&apos; can not be performed due to the Plugin in it&apos;s current state."],
-    ["invalid_plugin_action", 3, "The action &apos;Enable&apos; on Plugin &apos;test_plugin&apos; can not be taken as the Plugin is integrated."],
-    ["plugin_good", 1, "Plugin &apos;test_plugin&apos; passed its configuration check and can be enabled."]
+    ["invalid_plugin_action", 3, "The action &apos;Enable&apos; on Plugin &apos;test_plugin&apos; can not be taken as the Plugin is integrated."]
   ],
   "pollers.php": [
     ["dupe_dbhost", 3, "You have already used this database hostname &apos;db.edge.example&apos;.  Please enter a non-duplicate database hostname."],

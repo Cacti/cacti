@@ -240,6 +240,41 @@ function htmle(string $value) : string {
 }
 
 /**
+ * Stub for api_plugin_enable().
+ *
+ * @param string $plugin The plugin.
+ *
+ * @return bool The configured outcome.
+ */
+function api_plugin_enable(string $plugin) : bool {
+	return $GLOBALS['fixture_ok'] ?? true;
+}
+
+/**
+ * Stub for api_plugin_disable().
+ *
+ * @param string $plugin The plugin.
+ *
+ * @return bool The configured outcome.
+ */
+function api_plugin_disable(string $plugin) : bool {
+	return $GLOBALS['fixture_ok'] ?? true;
+}
+
+/**
+ * Stub for plugin_check_configuration().
+ *
+ * @param string $plugin The plugin.
+ *
+ * @return bool True.
+ */
+function plugin_check_configuration(string $plugin) : bool {
+	$GLOBALS['fixture_calls'][] = ['check', $plugin];
+
+	return true;
+}
+
+/**
  * Stub for plugin_awaiting_upgrade().
  *
  * @param string $plugin The plugin.
@@ -282,6 +317,11 @@ $page = $root . '/plugins.php';
 
 // The Plugins page actions call the plugin service.
 $GLOBALS['fixture_vars'] = ['tag' => 'v1.0', 'id' => '7', 'archive_note' => 'note'];
+
+$GLOBALS['fixture_calls'] = [];
+$line                     = line_of($page, 'plugin_check_configuration($plugin);');
+cacti_fixture_map_fragment($page, $line, $line, '$plugin = "thold";');
+check($GLOBALS['fixture_calls'] === [['check', 'thold']], 'plugins.php did not run the locked configuration check');
 
 foreach (['->upgrade(' => ['upgrade', 'thold'], '->load(' => ['load', 'thold', 'v1.0', false], '->install(' => ['install', 'thold'], '->restore(' => ['restore', 'thold', 7], '->archive(' => ['archive', 'thold', 'note'], '->uninstall($plugin)' => ['uninstall', 'thold'], '->uninstall($plugin, true)' => ['uninstall', 'thold', true]] as $marker => $expected) {
 	$GLOBALS['fixture_calls'] = [];
@@ -381,9 +421,9 @@ check(in_array('upgrade', $GLOBALS['fixture_longopts'], true), 'cli/plugin_manag
 $from = line_of($cli, '$upgrade = true;');
 cacti_fixture_map_fragment($cli, $from, $from, '');
 
-$from = line_of($cli, 'if ($upgrade && ($install || $uninstall)) {');
+$from = line_of($cli, 'if ($upgrade && ($install || $uninstall || $enable || $disable)) {');
 ob_start();
-cacti_fixture_map_fragment($cli, $from, $from + 4, '$upgrade = true; $install = true; $uninstall = false;', [$from + 3 => "\$GLOBALS['fixture_exit'] = 1;\n"]);
+cacti_fixture_map_fragment($cli, $from, $from + 4, '$upgrade = true; $install = false; $uninstall = false; $enable = false; $disable = true;', [$from + 3 => "\$GLOBALS['fixture_exit'] = 1;\n"]);
 check(str_contains((string) ob_get_clean(), '--upgrade can not be combined') && ($GLOBALS['fixture_exit'] ?? 0) === 1, 'cli/plugin_manage.php allowed --upgrade with --install');
 
 $from = line_of($cli, '$outcome = plugin_installer()->upgrade($plugin);');
@@ -400,6 +440,19 @@ cacti_fixture_source_function($cli, 'display_help', '');
 ob_start();
 display_help();
 check(str_contains((string) ob_get_clean(), '--upgrade    - Finish the upgrade'), 'The CLI help does not describe --upgrade');
+
+// cli/plugin_manage.php reports an Enable or Disable the plugin lock refused.
+foreach (['api_plugin_disable($plugin)', 'api_plugin_enable($plugin)'] as $call) {
+	$from = line_of($cli, 'if (!' . $call . ') {');
+
+	foreach ([true, false] as $ok) {
+		$GLOBALS['fixture_ok'] = $ok;
+		ob_start();
+		cacti_fixture_map_fragment($cli, $from, $from + 3, '$plugin = "thold"; $success = true;', [$from + 3 => "}\n\$GLOBALS['fixture_success'] = \$success;\n"]);
+		$printed = (string) ob_get_clean();
+		check($GLOBALS['fixture_success'] === $ok && ($ok ? $printed === '' : str_starts_with($printed, 'ERROR:')), 'cli/plugin_manage.php reported ' . $call . ' as ' . $printed);
+	}
+}
 
 // cli/plugin_manage.php refuses --enable and --disable while an upgrade is pending.
 $from = line_of($cli, 'if (($disable || $enable) && plugin_awaiting_upgrade($plugin)) {');

@@ -26115,6 +26115,11 @@ msgid "The plugin was left disabled with the new files in place; fix the cause a
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Files added since the upgrade was scheduled are in archive %d."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
 msgid "The previous files were restored, but the plugin's database changes are not rolled back, so it may be partially upgraded and was left disabled. Plugin upgrade steps should be safe to run again; fix the cause, then load the new version again or re-enable the plugin."
 msgstr ""
 
@@ -26143,7 +26148,12 @@ msgstr ""
 
 #: lib/plugins.php
 #, php-format
-msgid "Plugin '%s' is Awaiting Upgrade. Run its Upgrade before enabling or disabling it."
+msgid "Plugin '%s' could not be locked for this change. Check the database connection and the Cacti log."
+msgstr ""
+
+#: lib/plugins.php
+#, php-format
+msgid "Plugin '%s' is Awaiting Upgrade. Run its Upgrade before enabling, disabling or checking it."
 msgstr ""
 
 #: plugins.php

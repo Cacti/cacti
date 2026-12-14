@@ -347,18 +347,7 @@ switch($action) {
 
 		break;
 	case 'check':
-		$response = api_plugin_check_config($plugin);
-
-		if ($response === true) {
-			// A successful recheck makes an installed plugin ready to enable.
-			db_execute_prepared('UPDATE plugin_config
-				SET status = 4
-				WHERE directory = ?
-				AND status = 2',
-				[$plugin]);
-
-			raise_message('plugin_good', __('Plugin \'%s\' passed its configuration check and can be enabled.', $plugin), MESSAGE_LEVEL_INFO);
-		}
+		plugin_check_configuration($plugin);
 
 		header('Location: plugins.php');
 

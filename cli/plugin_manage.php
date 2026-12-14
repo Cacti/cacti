@@ -113,8 +113,8 @@ if (cacti_sizeof($parms)) {
 		exit(1);
 	}
 
-	if ($upgrade && ($install || $uninstall)) {
-		print 'FATAL: Option --upgrade can not be combined with --install or --uninstall' . PHP_EOL;
+	if ($upgrade && ($install || $uninstall || $enable || $disable)) {
+		print 'FATAL: Option --upgrade can not be combined with --install, --uninstall, --enable or --disable' . PHP_EOL;
 
 		exit(1);
 	}
@@ -239,7 +239,11 @@ if (cacti_sizeof($plugins)) {
 
 			if ($disable) {
 				print "NOTE: Disabling Plugin $plugin." . PHP_EOL;
-				api_plugin_disable($plugin);
+
+				if (!api_plugin_disable($plugin)) {
+					$success = false;
+					print "ERROR: Plugin '$plugin' could not be disabled. Review the Cacti log." . PHP_EOL;
+				}
 			}
 
 			if ($uninstall) {
@@ -255,7 +259,11 @@ if (cacti_sizeof($plugins)) {
 
 			if ($enable) {
 				print "NOTE: Enabling Plugin $plugin." . PHP_EOL;
-				api_plugin_enable($plugin);
+
+				if (!api_plugin_enable($plugin)) {
+					$success = false;
+					print "ERROR: Plugin '$plugin' could not be enabled. Review the plugin settings and Cacti log." . PHP_EOL;
+				}
 			}
 		}
 	}

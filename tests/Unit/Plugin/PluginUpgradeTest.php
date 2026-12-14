@@ -152,6 +152,7 @@ test('a step that refuses before changing anything restores the previous files, 
 		->and($result->message)->toContain("failed at step 'hook'")
 		->and($result->message)->toContain('reported a failure')
 		->and($result->message)->toContain('previous files and status were restored')
+		->and($result->message)->toContain('Files added since the upgrade was scheduled are in archive ' . $this->harness->db->query('SELECT MAX(id) FROM plugin_archive')->fetchColumn() . '.')
 		->and(file_get_contents(CACTI_PATH_PLUGINS . '/' . $this->name . '/setup.php'))->toStartWith('<?php // 1.0')
 		->and(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 1, 'hooks' => 1])
 		->and(PluginUpgradePlan::load($this->name))->toBeNull()
@@ -694,3 +695,136 @@ test('a snapshot with a read-only directory restores with local files carried in
 		@chmod($h->plugins . '/fixture/ro', 0755);
 	}
 })->skip(fn () => function_exists('posix_geteuid') && posix_geteuid() === 0, 'root ignores directory permissions');
+
+test('a load that leaves the plugin directory missing disables the plugin', function () {
+	$name = $this->name;
+	$dir  = CACTI_PATH_PLUGINS . '/' . $name;
+	mkdir($dir);
+	file_put_contents($dir . '/INFO', PluginServiceHarness::info($name, '1.0'));
+	file_put_contents($dir . '/setup.php', upgrade_fixture_setup($name, '1.0', ''));
+	$this->harness->db->prepare('INSERT INTO plugin_config (directory, name, author, webpage, version, status) VALUES (?, ?, ?, ?, ?, 1)')->execute([$name, 'Fixture', '', '', '1.0']);
+	$this->harness->db->prepare('INSERT INTO plugin_hooks (name, hook, file, function, status) VALUES (?, ?, ?, ?, 1)')->execute([$name, 'config_arrays', 'setup.php', 'x']);
+
+	// The live copy moves aside, then neither copy can be moved into place.
+	$calls     = 0;
+	$rename    = static function (string $from, string $to) use (&$calls) : bool {
+		return ++$calls === 1 && rename($from, $to);
+	};
+	$installer = new PluginInstaller(CACTI_PATH_PLUGINS, fn (string $plugin) => $this->harness->lock($plugin), $this->harness->logger, $rename);
+
+	try {
+		$result = $installer->deploy($name, PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info($name, '2.0'), 'setup.php' => upgrade_fixture_setup($name, '2.0', '')]), 'test', true);
+
+		expect($result->ok)->toBeFalse()
+			->and($result->message)->toContain('by hand')
+			->and(is_dir($dir))->toBeFalse()
+			->and(upgrade_fixture_state($this))->toBe(['version' => '1.0', 'status' => 7, 'hooks' => 0]);
+	} finally {
+		foreach (glob(CACTI_PATH_PLUGINS . '/.staging/' . $name . '-*.old') ?: [] as $retired) {
+			rename($retired, $dir);
+		}
+	}
+});
+
+test('a release keeps the live mode of a directory both copies have', function () {
+	$h         = $this->harness;
+	$installer = new PluginInstaller($h->plugins, fn (string $plugin) => $h->lock($plugin), $h->logger);
+	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php', 'lib/a.php' => '<?php']);
+	// 0711 is never what a release's default directory mode becomes under any umask.
+	chmod($h->plugins . '/fixture/lib', 0711);
+
+	$result = $installer->deploy('fixture', PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('fixture', '2.0'), 'setup.php' => '<?php', 'lib/a.php' => '<?php // 2']), 'test', true);
+	clearstatcache();
+
+	expect($result->ok)->toBeTrue($result->message)
+		->and(fileperms($h->plugins . '/fixture/lib') & 0777)->toBe(0711);
+});
+
+test('a snapshot restore keeps its own mode for a local file both copies have', function () {
+	$h         = $this->harness;
+	$installer = new PluginInstaller($h->plugins, fn (string $plugin) => $h->lock($plugin), $h->logger);
+	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php', 'config.php' => '<?php // archived']);
+	chmod($h->plugins . '/fixture/config.php', 0600);
+	$archived = $installer->archive('fixture');
+	chmod($h->plugins . '/fixture/config.php', 0644);
+
+	$result = $installer->restore('fixture', (int) substr($archived->toVersion, 8));
+	clearstatcache();
+
+	expect($result->ok)->toBeTrue($result->message)
+		->and(fileperms($h->plugins . '/fixture/config.php') & 0777)->toBe(0600);
+});
+
+test('enabling, disabling, checking and removing an archive wait for the plugin lock', function () {
+	upgrade_fixture_load($this, '');
+	$this->installer->upgrade($this->name);
+
+	// These run outside the service, so they take the lock from Cacti's own connection.
+	$held = plugin_operation_lock($this->name);
+	expect($held->acquire())->toBeTrue();
+	$_SESSION[SESS_MESSAGES] = [];
+
+	try {
+		api_plugin_disable($this->name);
+		api_plugin_archive_remove($this->name, '1');
+
+		expect(plugin_check_configuration($this->name))->toBeFalse()
+			->and(upgrade_fixture_state($this)['status'])->toBe(1)
+			->and((int) $this->harness->db->query('SELECT COUNT(*) FROM plugin_archive WHERE id = 1')->fetchColumn())->toBe(1)
+			->and($_SESSION[SESS_MESSAGES]['plugin_locked']['message'])->toContain('in progress');
+
+		$this->harness->db->prepare('UPDATE plugin_config SET status = 4 WHERE directory = ?')->execute([$this->name]);
+		api_plugin_enable($this->name);
+
+		expect(upgrade_fixture_state($this)['status'])->toBe(4);
+	} finally {
+		$held->release();
+	}
+
+	api_plugin_enable($this->name);
+	api_plugin_archive_remove($this->name, '1');
+
+	expect(upgrade_fixture_state($this)['status'])->toBe(1)
+		->and((int) $this->harness->db->query('SELECT COUNT(*) FROM plugin_archive WHERE id = 1')->fetchColumn())->toBe(0);
+
+	api_plugin_disable($this->name);
+
+	expect(upgrade_fixture_state($this)['status'])->toBe(4);
+});
+
+test('the configuration check is refused while a plugin is awaiting upgrade and runs otherwise', function () {
+	upgrade_fixture_load($this, 'function plugin_NAME_check_config() { return true; }');
+	$_SESSION[SESS_MESSAGES] = [];
+
+	expect(plugin_check_configuration($this->name))->toBeFalse()
+		->and($_SESSION[SESS_MESSAGES]['plugin_awaiting_upgrade']['message'])->toContain('checking it')
+		->and(upgrade_fixture_state($this)['status'])->toBe(3);
+
+	$this->installer->upgrade($this->name);
+	$this->harness->db->prepare('UPDATE plugin_config SET status = 2 WHERE directory = ?')->execute([$this->name]);
+
+	expect(plugin_check_configuration($this->name))->toBeTrue()
+		->and(upgrade_fixture_state($this)['status'])->toBe(4);
+});
+
+test('a status change is refused when the plugin lock cannot be created', function () {
+	upgrade_fixture_load($this, '');
+	$this->installer->upgrade($this->name);
+	$sessions                = $GLOBALS['database_sessions'];
+	$_SESSION[SESS_MESSAGES] = [];
+
+	// Without a database connection there is no lock to take.
+	$GLOBALS['database_sessions'] = [];
+
+	try {
+		$disabled = api_plugin_disable($this->name);
+	} finally {
+		$GLOBALS['database_sessions'] = $sessions;
+	}
+
+	expect($disabled)->toBeFalse()
+		->and($_SESSION[SESS_MESSAGES]['plugin_locked']['message'])->toContain('could not be locked')
+		->and(upgrade_fixture_state($this)['status'])->toBe(1)
+		->and(api_plugin_disable($this->name))->toBeTrue()
+		->and(api_plugin_enable($this->name))->toBeTrue();
+});
