@@ -160,3 +160,25 @@ test('the input field editor returns to the list for an unknown method or field'
 		->and($match[1])->toContain("(!isempty_request_var('id') && !cacti_sizeof(\$field))")
 		->and($match[1])->toContain("cacti_header('data_input.php');");
 });
+test('auth_login.php opened on its own stops before it needs the Cacti runtime', function () use ($root) {
+	$pipes   = array();
+	$process = proc_open(array(PHP_BINARY, '-d', 'display_errors=stderr', $root . '/auth_login.php'), array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes);
+	$stdout  = stream_get_contents($pipes[1]);
+	$stderr  = stream_get_contents($pipes[2]);
+
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+
+	expect(proc_close($process))->toBe(0)
+		->and($stdout . $stderr)->not->toContain('Fatal');
+});
+
+test('the data source debug view only starts a check for an existing data source', function () use ($root) {
+	$source = file_get_contents($root . '/data_debug.php');
+
+	$guard = strpos($source, "if (!db_fetch_cell_prepared('SELECT id FROM data_local WHERE id = ?', array(\$id))) {");
+
+	expect($guard)->not->toBeFalse()
+		->and($guard)->toBeLessThan(strpos($source, "\$debug_status = debug_process_status(\$id);"))
+		->and(substr($source, $guard, 200))->toContain('raise_message(11);');
+});

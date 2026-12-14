@@ -86,6 +86,15 @@ switch (get_request_var('action')) {
 	case 'view':
 		$id = get_filter_request_var('id');
 
+		/* only an existing Data Source can be debugged */
+		if (!db_fetch_cell_prepared('SELECT id FROM data_local WHERE id = ?', array($id))) {
+			raise_message(11);
+
+			header('Location: data_debug.php?header=false');
+
+			exit;
+		}
+
 		$debug_status = debug_process_status($id);
 
 		if ($debug_status == 'notset') {
