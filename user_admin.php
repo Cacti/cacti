@@ -668,20 +668,6 @@ function form_save() {
 			$save['failed_attempts'] = 0;
 		}
 
-		/* remove any stored tokens in case of account take over */
-		if ($save['must_change_password'] == 'on') {
-			db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', array($save['id']));
-			db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', array($save['id']));
-		}
-
-		/* disabling here has to revoke like user_disable() does, or the account
-		   keeps its remember-me token and stays logged in on its current session */
-		if (!empty($save['id']) && $save['enabled'] != 'on') {
-			db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', array($save['id']));
-			db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', array($save['id']));
-			db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', array($save['id']));
-		}
-
 		$is_new_user = empty($save['id']);
 
 		$save = api_plugin_hook_function('user_admin_setup_sql_save', $save);
@@ -700,6 +686,14 @@ function form_save() {
 					} else {
 						db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', array($user_id));
 					}
+				}
+
+				/* a forced password change or a disabled account revokes every session and
+				   remember-me token, like user_disable() does, but only once it is stored */
+				if (!$is_new_user && ($save['must_change_password'] == 'on' || $save['enabled'] != 'on')) {
+					db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', array($user_id));
+					db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', array($user_id));
+					db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', array($user_id));
 				}
 
 				log_user_action($save['username'], $is_new_user ? 'created' : 'edited');

@@ -51,7 +51,7 @@ function db_fetch_row_prepared($sql, $params = array()) {
 	}
 
 	// the duplicate username check
-	return array();
+	return isset($GLOBALS['revocation']['duplicate']) ? $GLOBALS['revocation']['duplicate'] : array();
 }
 
 function db_fetch_cell_prepared($sql, $params = array()) {
@@ -69,7 +69,7 @@ function db_execute_prepared($sql, $params = array()) {
 }
 
 function secpass_check_pass($password) {
-	return 'ok';
+	return $password === 'weak' ? 'Password is too weak' : 'ok';
 }
 
 function compat_password_hash($password, $algo, $options = array()) {
@@ -97,7 +97,7 @@ function raise_message($id, $message = '', $level = 0) {
 }
 
 function is_error_message() {
-	return array_diff($GLOBALS['revocation']['messages'], array(1)) !== array();
+	return !empty($_SESSION['sess_error_fields']);
 }
 
 function sql_save($save, $table) {
@@ -134,7 +134,9 @@ function save_user(array $request, $signed_in_as = 1) {
 	);
 	$GLOBALS['revocation']['sql']      = array();
 	$GLOBALS['revocation']['messages'] = array();
+	unset($GLOBALS['revocation']['saved']);
 	$_SESSION['sess_user_id']          = $signed_in_as;
+	$_SESSION['sess_error_fields']     = array();
 
 	form_save();
 }
@@ -144,7 +146,7 @@ beforeEach(function () {
 });
 
 afterEach(function () {
-	unset($_SESSION['sess_user_id']);
+	unset($_SESSION['sess_user_id'], $_SESSION['sess_error_fields']);
 });
 
 test('a stored password change removes the account\'s sessions and tokens', function () {
@@ -179,3 +181,27 @@ test('an administrator changing their own password keeps the current session', f
 
 	expect(session_deletes())->toBe(array(array('DELETE FROM sessions WHERE user_id = ? AND id != ?', array(4, 'current-session'))));
 });
+
+test('a refused save neither stores the account nor removes a session', function ($request) {
+	$GLOBALS['revocation']['duplicate'] = isset($request['duplicate']) ? array('id' => 9) : array();
+
+	save_user($request + array('must_change_password' => 'on', 'enabled' => ''));
+
+	expect($GLOBALS['revocation'])->not->toHaveKey('saved')
+		->and($GLOBALS['revocation']['sql'])->toBe(array());
+})->with(array(
+	'passwords differ'       => array(array('password' => 'New-pw-1', 'password_confirm' => 'different')),
+	'only confirm is filled' => array(array('password' => '', 'password_confirm' => 'New-pw-1')),
+	'password policy'        => array(array('password' => 'weak', 'password_confirm' => 'weak')),
+	'duplicate username'     => array(array('duplicate' => true)),
+));
+
+test('a stored forced change or disabled account removes the sessions and tokens', function ($request) {
+	save_user($request);
+
+	expect(session_deletes())->toContain(array('DELETE FROM sessions WHERE user_id = ?', array(4)))
+		->and(array_column($GLOBALS['revocation']['sql'], 1, 0))->toHaveKey('DELETE FROM user_auth_cache WHERE user_id = ?');
+})->with(array(
+	'must change password' => array(array('must_change_password' => 'on')),
+	'disabled'             => array(array('enabled' => '')),
+));
