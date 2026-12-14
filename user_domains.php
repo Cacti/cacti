@@ -743,7 +743,7 @@ function domains() {
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 		function applyFilter() {
 			strURL  = 'user_domains.php?rows=' + $('#rows').val();
-			strURL += '&filter=' + $('#filter').val();
+			strURL += '&filter=' + encodeURIComponent($('#filter').val());
 			strURL += '&header=false';
 			loadPageNoHeader(strURL);
 		}

@@ -860,7 +860,7 @@ function cdef() {
 
 			function applyFilter() {
 				strURL  = 'cdef.php?header=false';
-				strURL += '&filter='+$('#filter').val();
+				strURL += '&filter='+encodeURIComponent($('#filter').val());
 				strURL += '&rows='+$('#rows').val();
 				strURL += '&has_graphs='+$('#has_graphs').is(':checked');
 				loadPageNoHeader(strURL);
@@ -949,7 +949,7 @@ function cdef() {
 		$sql_order
 		$sql_limit");
 
-	$nav = html_nav_bar('cdef.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 5, __('CDEFs'), 'page', 'main');
+	$nav = html_nav_bar('cdef.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 5, __('CDEFs'), 'page', 'main');
 
 	form_start('cdef.php', 'chk');
 

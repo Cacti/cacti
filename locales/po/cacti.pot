@@ -219,8 +219,12 @@ msgstr ""
 msgid "New Aggregate"
 msgstr ""
 
-#: aggregate_graphs.php graphs.php host.php
+#: aggregate_graphs.php graphs.php
 msgid "Click 'Continue' to add the selected Graphs to the Report below."
+msgstr ""
+
+#: host.php
+msgid "Click 'Continue' to add the selected Devices to the Report below."
 msgstr ""
 
 #: aggregate_graphs.php graph_view.php graphs.php host.php lib/html_reports.php

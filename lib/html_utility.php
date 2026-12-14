@@ -770,7 +770,8 @@ function validate_store_request_vars($filters, $sess_prefix = '', $sort_columns 
 						$_REQUEST[$variable] = mb_convert_encoding(base64_decode($_REQUEST[$variable]), 'UTF-8');
 					}
 
-					$valid = validate_is_regex($_REQUEST[$variable]);
+					/* an RLIKE filter is told about the characters db_qstr_rlike() would drop */
+					$valid = empty($options['rlike']) ? validate_is_regex($_REQUEST[$variable]) : validate_is_rlike_regex($_REQUEST[$variable]);
 					if ($valid === true) {
 						$value = $_REQUEST[$variable];
 					} else {
@@ -932,11 +933,14 @@ function cacti_build_sort_fragment($column, $direction) {
 		return '';
 	}
 
+	$direction = cacti_normalize_sort_direction($direction);
+
+	/* INET_ATON() is NULL for a DNS name, so names are sorted by the name itself */
 	if ($column === 'hostname' || $column === 'ip' || $column === 'ip_address') {
-		return 'INET_ATON(' . $column . ') ' . cacti_normalize_sort_direction($direction);
+		return 'INET_ATON(' . $column . ') ' . $direction . ', `' . $column . '` ' . $direction;
 	}
 
-	return '`' . implode('`.`', explode('.', $column)) . '` ' . cacti_normalize_sort_direction($direction);
+	return '`' . implode('`.`', explode('.', $column)) . '` ' . $direction;
 }
 
 /**

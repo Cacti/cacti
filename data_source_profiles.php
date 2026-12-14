@@ -1021,7 +1021,7 @@ function profile() {
 
 			function applyFilter() {
 				strURL  = 'data_source_profiles.php?header=false';
-				strURL += '&filter='+$('#filter').val();
+				strURL += '&filter='+encodeURIComponent($('#filter').val());
 				strURL += '&rows='+$('#rows').val();
 				strURL += '&has_data='+$('#has_data').is(':checked');
 				loadPageNoHeader(strURL);
@@ -1151,7 +1151,7 @@ function profile() {
 		)
 	);
 
-	$nav = html_nav_bar('data_source_profiles.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Profiles'), 'page', 'main');
+	$nav = html_nav_bar('data_source_profiles.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Profiles'), 'page', 'main');
 
 	form_start('data_source_profiles.php', 'chk');
 

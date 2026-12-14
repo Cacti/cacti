@@ -29,6 +29,7 @@
             <file>Unit/Core/Rrd/RrdCreateItemsTest.php</file>
             <file>Unit/Core/DataQueryFieldLengthTest.php</file>
             <file>Unit/Ui/Utility/UiRegressionGuardsTest.php</file>
+            <file>Unit/Ui/Utility/ListPageRegressionsTest.php</file>
             <file>Unit/Ui/Utility/TemplateFormValidationTest.php</file>
             <file>Unit/Ui/Utility/FormValidationGuardsTest.php</file>
             <file>Unit/Core/Rrd/RrdGraphItemColorTest.php</file>

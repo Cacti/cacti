@@ -1118,6 +1118,7 @@ function aggregate_items() {
 			),
 		'rfilter' => array(
 			'filter'  => FILTER_VALIDATE_IS_REGEX,
+			'rlike'   => true,
 			'pageset' => true,
 			'default' => ''
 			),
@@ -1239,7 +1240,7 @@ function aggregate_items() {
 		strURL = 'aggregate_graphs.php' +
 			'?action=edit&tab=items&id='+$('#id').val() +
 			'&rows=' + $('#rows').val() +
-			'&rfilter=' + base64_encode($('#rfilter').val()) +
+			'&rfilter=' + encodeURIComponent(base64_encode($('#rfilter').val())) +
 			'&matching=' + $('#matching').is(':checked') +
 			'&header=false';
 		loadPageNoHeader(strURL);
@@ -1542,7 +1543,7 @@ function aggregate_graph() {
 	function applyFilter() {
 		strURL  = 'aggregate_graphs.php';
 		strURL += '?rows=' + $('#rows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&template_id=' + $('#template_id').val();
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);

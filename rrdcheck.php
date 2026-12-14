@@ -290,7 +290,7 @@ function filter() {
 			<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 			function refreshForm() {
 				strURL = 'rrdcheck.php?header=false'+
-					'&filter='+$('#filter').val()+
+					'&filter='+encodeURIComponent($('#filter').val())+
 					'&age='+$('#age').val()+
 					'&rows='+$('#rows').val();
 				loadPageNoHeader(strURL);

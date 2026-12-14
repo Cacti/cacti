@@ -905,7 +905,7 @@ function data() {
 
 		function applyFilter() {
 			strURL  = 'data_input.php?header=false';
-			strURL += '&filter='+$('#filter').val();
+			strURL += '&filter='+encodeURIComponent($('#filter').val());
 			strURL += '&rows='+$('#rows').val();
 			loadPageNoHeader(strURL);
 		}
@@ -966,7 +966,7 @@ function data() {
 		$sql_order
 		$sql_limit");
 
-	$nav = html_nav_bar('data_input.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 6, __('Input Methods'), 'page', 'main');
+	$nav = html_nav_bar('data_input.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 6, __('Input Methods'), 'page', 'main');
 
 	form_start('data_input.php', 'chk');
 

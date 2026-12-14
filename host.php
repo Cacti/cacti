@@ -586,7 +586,7 @@ function form_actions() {
 			if (cacti_sizeof($reports)) {
 				print "<tr>
 					<td class='textArea'>
-						<p>" . __('Click \'Continue\' to add the selected Graphs to the Report below.') . "</p>
+						<p>" . __('Click \'Continue\' to add the selected Devices to the Report below.') . "</p>
 						<div class='itemlist'><ul>$host_list</ul></div>
 					</td>
 				</tr>
@@ -1911,9 +1911,9 @@ function host() {
 			strURL += '&host_template_id=' + $('#host_template_id').val();
 			strURL += '&site_id=' + $('#site_id').val();
 			strURL += '&poller_id=' + $('#poller_id').val();
-			strURL += '&location=' + $('#location').val();
+			strURL += '&location=' + encodeURIComponent($('#location').val());
 			strURL += '&rows=' + $('#rows').val();
-			strURL += '&filter=' + $('#filter').val();
+			strURL += '&filter=' + encodeURIComponent($('#filter').val());
 			strURL += '&header=false';
 			loadPageNoHeader(strURL);
 		}
@@ -2035,7 +2035,7 @@ function host() {
 
 	$hosts = get_device_records($total_rows, $rows);
 
-	$nav = html_nav_bar('host.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Devices'), 'page', 'main');
+	$nav = html_nav_bar('host.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Devices'), 'page', 'main');
 
 	form_start('host.php', 'chk');
 

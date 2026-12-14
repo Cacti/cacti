@@ -1454,6 +1454,7 @@ function validate_data_source_vars() {
 			),
 		'rfilter' => array(
 			'filter' => FILTER_VALIDATE_IS_REGEX,
+			'rlike' => true,
 			'pageset' => true,
 			'default' => '',
 			'options' => array('options' => 'sanitize_search_string')
@@ -1539,7 +1540,7 @@ function ds() {
 		strURL  = 'data_sources.php' +
 			'?host_id=' + $('#host_id').val() +
 			'&site_id=' + $('#site_id').val() +
-			'&rfilter=' + base64_encode($('#rfilter').val()) +
+			'&rfilter=' + encodeURIComponent(base64_encode($('#rfilter').val())) +
 			'&rows=' + $('#rows').val() +
 			'&status=' + $('#status').val() +
 			'&profile=' + $('#profile').val() +

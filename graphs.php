@@ -46,7 +46,16 @@ $graph_actions = array(
 	1  => __('Delete'),
 );
 
-if ((get_nfilter_request_var('template_id') != '' && get_nfilter_request_var('template_id') != '-1' && get_nfilter_request_var('template_id') != '0') || get_nfilter_request_var('drp_action') == 2) {
+/* the template filter restored from the session counts as well as a requested one */
+if (isset_request_var('template_id')) {
+	$template_filter = get_nfilter_request_var('template_id');
+} elseif (!isset_request_var('clear')) {
+	$template_filter = $_SESSION['sess_graph_template_id'] ?? '';
+} else {
+	$template_filter = '';
+}
+
+if (($template_filter != '' && $template_filter != '-1' && $template_filter != '0') || get_nfilter_request_var('drp_action') == 2) {
 	$graph_actions += array(
 		2  => __('Change Graph Template'),
 	);
@@ -2252,6 +2261,7 @@ function validate_graph_request_vars() {
 		),
 		'rfilter' => array(
 			'filter' => FILTER_VALIDATE_IS_REGEX,
+			'rlike' => true,
 			'pageset' => true,
 			'default' => '',
 		),
@@ -2327,7 +2337,7 @@ function graph_management() {
 			'&rows=' + $('#rows').val() +
 			'&source=' + $('#source').val() +
 			'&orphans=' + $('#orphans').is(':checked') +
-			'&rfilter=' + base64_encode($('#rfilter').val()) +
+			'&rfilter=' + encodeURIComponent(base64_encode($('#rfilter').val())) +
 			'&template_id=' + $('#template_id').val() +
 			'&header=false';
 		loadPageNoHeader(strURL);

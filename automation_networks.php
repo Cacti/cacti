@@ -1349,7 +1349,7 @@ function networks_filter() {
 			<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 			function applyFilter() {
 				strURL  = '?rows=' + $('#rows').val();
-				strURL += '&filter=' + $('#filter').val();
+				strURL += '&filter=' + encodeURIComponent($('#filter').val());
 				strURL += '&refresh=' + $('#refresh').val();
 				strURL += '&header=false';
 

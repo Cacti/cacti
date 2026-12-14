@@ -685,7 +685,7 @@ function form_save() {
 		$save['name']          = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
 		$save['sort_type']     = form_input_validate(get_nfilter_request_var('sort_type'), 'sort_type', '', true, 3);
 		$save['last_modified'] = date('Y-m-d H:i:s', time());
-		$save['enabled']       = in_array(get_nfilter_request_var('enabled'), array('true', 'on'), true) ? 'on':'off';
+		$save['enabled']       = in_array(get_nfilter_request_var('enabled'), array('true', 'on'), true) ? 'on':'';
 		$save['modified_by']   = $_SESSION['sess_user_id'];
 
 		if (isempty_request_var('sequence')) {
@@ -848,7 +848,7 @@ function form_actions() {
 				set_config_option('time_last_change_branch', time());
 			} elseif (get_nfilter_request_var('drp_action') == '3') { // un-publish
 				db_execute_prepared("UPDATE graph_tree
-					SET enabled='off',
+					SET enabled='',
 					last_modified=NOW(),
 					modified_by = ?
 					WHERE id IN (" . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
@@ -2323,7 +2323,7 @@ function tree() {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	function applyFilter() {
 		strURL  = 'tree.php?rows=' + $('#rows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -2461,7 +2461,7 @@ function tree() {
 
 	$total_rows = get_total_row_data($_SESSION['sess_user_id'], $sql, array(), 'tree');
 
-	$nav = html_nav_bar('tree.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Trees'), 'page', 'main');
+	$nav = html_nav_bar('tree.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Trees'), 'page', 'main');
 
 	form_start('tree.php', 'chk');
 
