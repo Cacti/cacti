@@ -1969,8 +1969,8 @@ function settings_edit($header_label) {
    -------------------------- */
 /**
  * Prepare the Authentication Realm of the user form.  A browser submits the first realm when none is
- * selected, so a realm that is no longer offered is listed as well, and the realm chosen before a
- * refused save is selected again.
+ * selected, so a realm the list leaves out, such as a disabled domain, is added. The realm chosen
+ * before a refused save is selected again.
  *
  * @param array $fields The form fields.
  * @param array $user The stored user, or an empty array for a new one.
@@ -1978,8 +1978,15 @@ function settings_edit($header_label) {
  * @return array The form fields.
  */
 function user_edit_realm_fields($fields, $user) {
+	/* there is no list at all when domains are used and none is enabled */
+	if (!is_array($fields['realm']['array'])) {
+		$fields['realm']['array'] = array(0 => __('Local'));
+	}
+
 	if (isset($user['realm']) && !isset($fields['realm']['array'][$user['realm']])) {
-		$fields['realm']['array'][$user['realm']] = __('Unavailable');
+		$name = $user['realm'] > 1000 ? db_fetch_cell_prepared('SELECT domain_name FROM user_domains WHERE domain_id = ?', array($user['realm'] - 1000)) : '';
+
+		$fields['realm']['array'][$user['realm']] = !empty($name) ? $name : __('Unavailable');
 	}
 
 	/* form_dropdown() passes over a kept value of 0, which is Local */
