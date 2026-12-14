@@ -2040,6 +2040,8 @@ class Installer implements JsonSerializable {
 					$this->buttonNext->Text = __('Downgrade');
 				}
 
+				$this->stepNext = Installer::STEP_INSTALL;
+
 				break;
 			case Installer::STEP_PERMISSION_CHECK:
 				switch ($this->mode) {
@@ -2071,16 +2073,6 @@ class Installer implements JsonSerializable {
 						$this->stepPrevious = Installer::STEP_PERMISSION_CHECK;
 
 						break;
-				}
-
-				break;
-			case Installer::STEP_INSTALL_CONFIRM:
-				// upgrade - if user upgrades send to settings check
-				if ($this->isPre_v0_8_UpgradeNeeded()) {
-					// upgrade - if user runs old version send to upgrade-oldversion
-					$this->stepNext = Installer::STEP_INSTALL_OLDVERSION;
-				} else {
-					$this->stepNext = Installer::STEP_INSTALL;
 				}
 
 				break;
@@ -3233,6 +3225,21 @@ class Installer implements JsonSerializable {
 			array_map('intval', array_column($collectors, 'id')));
 	}
 
+	/**
+	 * Cacti 0.8.5a and earlier ran cmd.php from cron. Every later version starts
+	 * its data collectors from poller.php.
+	 *
+	 * @return string The notice, or nothing when the old version already used poller.php.
+	 */
+	private function showCrontabNotice() : string {
+		if (!$this->isPre_v0_8_UpgradeNeeded()) {
+			return '';
+		}
+
+		return Installer::sectionTitleError(__('Important Upgrade Notice')) .
+			Installer::sectionNormal(__('Before you continue, change the crontab entry of Cacti to run %s instead of %s.', 'poller.php', 'cmd.php'));
+	}
+
 	public function processStepInstallConfirm() : string {
 		switch ($this->mode) {
 			case Installer::MODE_UPGRADE:
@@ -3266,6 +3273,7 @@ class Installer implements JsonSerializable {
 			$output .= Installer::showInstallOptions();
 
 			if ($this->mode == Installer::MODE_UPGRADE) {
+				$output .= $this->showCrontabNotice();
 				$output .= Installer::sectionTitle(__('Upgrade plan'));
 				$plan = $this->getUpgradePlan();
 
