@@ -1,0 +1,49 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Any page whose address contained "link.php?id=N" took the title and breadcrumb of
+ * External Link N, also for a user without the realm of that link, and a missing link
+ * raised a PHP warning. The link title was also printed in the page title unescaped.
+ */
+
+require_once dirname(__DIR__, 3) . '/fixtures/Core/ExternalLinkTitleProbe.php';
+
+test('another page is not named after an External Link in its address', function () {
+	$title = CactiExternalLinkTitle\link_title('about.php', '/cacti/about.php?x=link.php?id=2');
+
+	expect($title)->toBe('About Cacti ')
+		->and($GLOBALS['link_probe']['queries'])->toBe(0);
+});
+
+test('the External Link page is named after its link, escaped', function () {
+	expect(CactiExternalLinkTitle\link_title('link.php', '/cacti/link.php?id=2'))->toBe('Ops &lt;Board&gt; External Link ');
+});
+
+test('a missing External Link raises no warning', function () {
+	$warnings = 0;
+
+	set_error_handler(function () use (&$warnings) {
+		$warnings++;
+
+		return true;
+	});
+
+	$title = CactiExternalLinkTitle\link_title('link.php', '/cacti/link.php?id=99');
+
+	restore_error_handler();
+
+	expect($warnings)->toBe(0)
+		->and($title)->toBe('External Link ');
+});

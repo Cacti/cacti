@@ -1848,7 +1848,13 @@ function tail_file($file_name, $number_of_lines, $message_type = -1, $filter = '
 	$host_descriptions = array();
 
 	if ($filter != '') {
-		$host_descriptions = array_rekey(db_fetch_assoc('SELECT id, description FROM host'), 'id', 'description');
+		if (!isset($_SESSION['sess_user_id']) || clog_admin()) {
+			$host_descriptions = array_rekey(db_fetch_assoc('SELECT id, description FROM host'), 'id', 'description');
+		} else {
+			/* a user Log Viewer matches the description of a device the user may view only */
+			$host_rows         = -1;
+			$host_descriptions = array_rekey(get_allowed_devices('', '', '', $host_rows), 'id', 'description');
+		}
 	}
 
 	$fp = fopen($file_name, 'r');
@@ -5237,8 +5243,9 @@ function draw_navigation_text($type = 'url') {
 		if ($tree_title != '') {
 			$current_nav .= "<li><a id='nav_title' href='#'>" . html_escape($tree_title) . '</a></li>';
 		}
-	} elseif (preg_match('#link.php\?id=(\d+)#', $_SERVER['REQUEST_URI'], $matches)) {
-		$externalLinks = db_fetch_row_prepared('SELECT title, style FROM external_links WHERE id = ?', array($matches[1]));
+	} elseif ($current_page == 'link.php' && preg_match('#link.php\?id=(\d+)#', $_SERVER['REQUEST_URI'], $matches) &&
+		cacti_sizeof($externalLinks = db_fetch_row_prepared('SELECT title, style FROM external_links WHERE id = ?', array($matches[1])))) {
+		/* only the External Link page itself is named after its link */
 		$title = $externalLinks['title'];
 		$style = $externalLinks['style'];
 
@@ -5253,6 +5260,7 @@ function draw_navigation_text($type = 'url') {
 			$current_nav = "<ul id='breadcrumbs'><li><a id='nav_0'>" . html_escape($title) . '</a></li>';
 		}
 
+		$title      = html_escape($title) . ' ';
 		$tree_title = '';
 	} else {
 		$tree_title = '';
