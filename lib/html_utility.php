@@ -1387,7 +1387,8 @@ function cacti_redirect_host_key($host) {
  * @return string The validated URL, or the provided $default if invalid.
  */
 function validate_redirect_url($url = '', $default = 'index.php') {
-	if ($url === '') {
+	/* a URL sent as returnto[]=x is no URL at all */
+	if ($url === '' || !is_string($url)) {
 		return $default;
 	}
 

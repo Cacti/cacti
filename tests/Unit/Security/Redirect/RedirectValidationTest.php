@@ -27,6 +27,11 @@ test('validate_redirect_url allows safe local URLs', function () {
 	expect(validate_redirect_url('host.php'))->toBe('host.php');
 });
 
+test('validate_redirect_url falls back to the default for a URL sent as an array', function () {
+	expect(validate_redirect_url(array('host.php'), 'graphs_new.php'))->toBe('graphs_new.php')
+		->and(validate_redirect_url(null, 'host.php'))->toBe('host.php');
+});
+
 test('validate_redirect_url adds only a graph view mode to a graph view address', function ($action, $expected) {
 	if ($action !== null) {
 		$_REQUEST['action'] = $action;

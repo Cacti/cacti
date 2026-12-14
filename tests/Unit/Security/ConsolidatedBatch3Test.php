@@ -38,13 +38,14 @@ test('GHSA-w3qw: the GET action guard fails closed on an array action', function
 	expect($guard)->toBeLessThan($loop);
 });
 
-/* An array-form tab[], report[] or id[] reached the page chrome (tab bar, table
- * ids, sort order key) raw and produced array-to-string warnings on every page. */
+/* An array-form tab[], report[], id[] or node[] reached the page chrome (tab bar,
+ * breadcrumbs, table ids, sort order key) raw and produced array-to-string
+ * warnings or a TypeError on every page. */
 test('the page chrome parameters are refused in array form before any page runs', function () use ($root) {
 	$source = file_get_contents($root . '/include/global.php');
 
 	$web   = strpos($source, "if (\$config['is_web']) {", strpos($source, 'csrf.php'));
-	$guard = strpos($source, "foreach (array('tab', 'report', 'id') as \$scalar_var) {");
+	$guard = strpos($source, "foreach (array('tab', 'report', 'id', 'node') as \$scalar_var) {");
 
 	expect($guard)->not->toBeFalse()
 		->and($guard)->toBeGreaterThan($web)
