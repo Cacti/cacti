@@ -163,15 +163,20 @@ it('claims a due delivery atomically and refuses rows another poller claimed', f
 	audit_queue_test_track_calls($calls);
 	audit_test_set_affected_rows(1);
 
-	expect(audit_syslog_claim_delivery(['delivery_id' => 12]))->toBeTrue();
-	expect($calls[0]['params'])->toBe([12]);
+	expect(audit_syslog_claim_delivery(['delivery_id' => 12, 'attempts' => 2]))->toBeTrue();
+	expect($calls[0]['params'])->toBe([12, 2]);
 	expect($calls[0]['sql'])->toContain("state = 'sending'");
 	expect($calls[0]['sql'])->toContain("state IN ('pending', 'retry')");
 	expect($calls[0]['sql'])->toContain('next_attempt <= UTC_TIMESTAMP(6)');
 
+	// A poller that selected the row before another poller's failed attempt
+	// counted must not claim it: its result would rewrite attempts from the
+	// stale count, undoing the backoff and the attempt limit.
+	expect($calls[0]['sql'])->toContain('AND attempts = ?');
+
 	audit_test_set_affected_rows(0);
 
-	expect(audit_syslog_claim_delivery(['delivery_id' => 12]))->toBeFalse();
+	expect(audit_syslog_claim_delivery(['delivery_id' => 12, 'attempts' => 1]))->toBeFalse();
 });
 
 it('reclaims claims left stale by a stopped poller', function () {
@@ -207,7 +212,7 @@ it('skips a delivery when another poller wins the atomic claim', function () {
 	}));
 
 	expect($claim_calls)->toHaveCount(1);
-	expect($claim_calls[0]['params'])->toBe([12]);
+	expect($claim_calls[0]['params'])->toBe([12, 0]);
 	expect($calls)->toHaveCount(2, 'The poller must skip sending and updating when it loses the claim.');
 });
 

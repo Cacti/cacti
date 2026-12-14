@@ -1184,9 +1184,10 @@ function audit_syslog_claim_delivery(array $delivery): bool {
 			attempts = attempts + 1,
 			updated_time = UTC_TIMESTAMP(6)
 		WHERE id = ?
+		AND attempts = ?
 		AND state IN ('pending', 'retry')
 		AND next_attempt <= UTC_TIMESTAMP(6)",
-		[$delivery['delivery_id']]);
+		[$delivery['delivery_id'], (int) $delivery['attempts']]);
 
 	return db_affected_rows() === 1;
 }
