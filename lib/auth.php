@@ -927,6 +927,9 @@ function auth_augment_roles_byname($role_name, $auth_name) {
  * Determines whether the current user is allowed to view a certain graph tree. Used as part of
  * Cacti's lib functionality.
  *
+ * This is the permission only, and tree management relies on it for trees that are not published.
+ * Code that shows a tree must also check that it is enabled, as get_allowed_trees() does.
+ *
  * @param int $tree_id The ID of the graph tree to check permissions for.
  * @param int $user_id If checking a user, specify the user_id otherwise for the current user
  *   leave blank.
@@ -934,93 +937,80 @@ function auth_augment_roles_byname($role_name, $auth_name) {
  * @return bool Whether the current user is allowed the view the specified graph tree or not.
  */
 function is_tree_allowed($tree_id, $user_id = 0) {
-	if ($user_id === -1) {
+	$user_id = (int) $user_id;
+
+	if ($user_id === -1 || read_config_option('auth_method') == 0) {
 		return true;
 	}
 
-	if (isset($_SESSION['sess_tree_perms'][$tree_id])) {
+	$session_user = (int) ($_SESSION['sess_user_id'] ?? 0);
+
+	if ($user_id === 0) {
+		$user_id = $session_user;
+	}
+
+	if ($user_id === 0) {
+		return false;
+	}
+
+	/* the session remembers answers for the signed-in user only */
+	if ($user_id === $session_user) {
+		if (!isset($_SESSION['sess_tree_perms'][$tree_id])) {
+			$_SESSION['sess_tree_perms'][$tree_id] = auth_tree_permitted($tree_id, $user_id);
+		}
+
 		return $_SESSION['sess_tree_perms'][$tree_id];
 	}
 
-	if (read_config_option('auth_method') != 0) {
-		if ($user_id === 0) {
-			if (isset($_SESSION['sess_user_id'])) {
-				$user_id = $_SESSION['sess_user_id'];
-			} else {
-				$_SESSION['sess_tree_perms'][$tree_id] = false;
+	return auth_tree_permitted($tree_id, $user_id);
+}
 
-				return false;
-			}
-		}
+/**
+ * Evaluates the tree policies of a user and of the user's groups for one tree.
+ *
+ * @param int $tree_id The ID of the graph tree to check permissions for.
+ * @param int $user_id The ID of the user to check permissions for.
+ *
+ * @return bool True if the user or one of the user's groups grants the tree, false otherwise.
+ */
+function auth_tree_permitted($tree_id, $user_id) {
+	$policy = db_fetch_cell_prepared('SELECT policy_trees
+		FROM user_auth
+		WHERE id = ?',
+		array($user_id));
 
-		$policy = db_fetch_cell_prepared('SELECT policy_trees
-			FROM user_auth
-			WHERE id = ?',
-			array($user_id));
+	$trees  = db_fetch_assoc_prepared('SELECT user_id
+		FROM user_auth_perms
+		WHERE user_id = ?
+		AND type = 2
+		AND item_id = ?',
+		array($user_id, $tree_id));
 
-		$trees  = db_fetch_assoc_prepared('SELECT user_id
-			FROM user_auth_perms
-			WHERE user_id = ?
-			AND type = 2
-			AND item_id = ?',
-			array($user_id, $tree_id));
-
-		if (auth_check_perms($trees, $policy)) {
-			$_SESSION['sess_tree_perms'][$tree_id] = true;
-
-			return true;
-		}
-
-		/* check for group perms */
-		$groups = db_fetch_assoc_prepared("SELECT uag.policy_trees
-			FROM user_auth_group AS uag
-			INNER JOIN user_auth_group_members AS uagm
-			ON uag.id = uagm.group_id
-			WHERE uag.enabled = 'on'
-			AND uagm.user_id = ?",
-			array($user_id));
-
-		if (!cacti_sizeof($groups)) {
-			$_SESSION['sess_tree_perms'][$tree_id] = false;
-
-			return false;
-		}
-
-		foreach ($groups as $g) {
-			if (auth_check_perms($trees, $g['policy_trees'])) {
-				$_SESSION['sess_tree_perms'][$tree_id] = true;
-
-				return true;
-			}
-		}
-
-		/* check for group trees */
-		$gtrees = db_fetch_assoc_prepared("SELECT uagm.user_id
-			FROM user_auth_group AS uag
-			INNER JOIN user_auth_group_members AS uagm
-			ON uag.id = uagm.group_id
-			INNER JOIN user_auth_group_perms as uagp
-			ON uagp.group_id = uag.id
-			WHERE uag.enabled = 'on'
-			AND uagm.user_id = ?
-			AND uagp.item_id = ?",
-			array($user_id, $tree_id));
-
-		foreach ($groups as $g) {
-			if (auth_check_perms($gtrees, $g['policy_trees'])) {
-				$_SESSION['sess_tree_perms'][$tree_id] = true;
-				return true;
-			}
-		}
-
-		$_SESSION['sess_tree_perms'][$tree_id] = false;
-
-		return false;
-	} else {
-		$_SESSION['sess_tree_perms'][$tree_id] = true;
-
+	if (auth_check_perms($trees, $policy)) {
 		return true;
 	}
+
+	/* each group decides with its own policy and its own exception for this tree */
+	$groups = db_fetch_assoc_prepared("SELECT uag.policy_trees, COUNT(uagp.item_id) AS exceptions
+		FROM user_auth_group AS uag
+		INNER JOIN user_auth_group_members AS uagm
+		ON uag.id = uagm.group_id
+		LEFT JOIN user_auth_group_perms AS uagp
+		ON uagp.group_id = uag.id
+		AND uagp.type = 2
+		AND uagp.item_id = ?
+		WHERE uag.enabled = 'on'
+		AND uagm.user_id = ?
+		GROUP BY uag.id, uag.policy_trees",
+		array($tree_id, $user_id));
+
+	foreach ($groups as $g) {
+		if (auth_check_perms($g['exceptions'] > 0 ? array($g) : array(), $g['policy_trees'])) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 /**
@@ -5660,6 +5650,7 @@ function cacti_auth_transition($user_id, $reason = 'login') {
 
 	/* invalidate cached permissions so fresh checks occur */
 	kill_session_var('sess_user_realms');
+	kill_session_var('sess_tree_perms');
 	kill_session_var('sess_user_config_array');
 	kill_session_var('sess_config_array');
 
