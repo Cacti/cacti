@@ -207,6 +207,19 @@ check($poller['html'] === 'in = ' . str_repeat('a', 94) . '&amp;', 'long value s
 check($poller['title'] === 'in = ' . str_repeat('a', 94) . '&amp;bc', 'tooltip keeps the whole value');
 check($values['repair']['html'] === 'Waiting on Data Source Check to Complete', 'running check still waits for repairs');
 check($values['Issues']['html'] === 'Waiting on analysis and RRDfile update', 'running check reports it is waiting');
+check($values['Was the RRDfile updated?']['icon'] === '[icon:]', 'running check waits for the RRDfile update');
+
+/* RRDfile update result: the icon carries the result, the value the text. */
+foreach (array(array(1, 2000, 'Yes', '[icon:1]'), array(1, '', '', '[icon:0]'), array(0, '', '', '[icon:]')) as $case) {
+	seed_check(16, array(
+		'done'  => $case[0],
+		'issue' => '',
+		'info'  => serialize(array('rra_timestamp' => 1000, 'rra_timestamp2' => $case[1]))
+	));
+
+	$updated = view_datasource(16, $case[0] ? 'complete' : 'analysis')['Was the RRDfile updated?'];
+	check($updated['html'] === $case[2] && $updated['icon'] === $case[3], 'RRDfile update shown as ' . $case[3]);
+}
 
 /* 3. dsdebug_poller_bottom() finishes a clean check with empty issue string in SQLite, then debug_view() renders it. */
 $tmpDir = sys_get_temp_dir() . '/cacti-dsdebug-probe-' . getmypid();
