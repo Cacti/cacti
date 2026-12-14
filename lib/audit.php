@@ -265,20 +265,28 @@ function audit_process_page_data(string $page, mixed $drop_action, array $select
  * (password, token, API key, community string, etc.), based on a
  * case-insensitive keyword match. A Cacti custom data input value, posted
  * as value_<field id>, is judged by its data input field's name instead,
- * since the posted name says nothing about it. Called from
+ * since the posted name says nothing about it.  One posted as
+ * value_<data name>, as a Data Template does, is judged by the field of that
+ * data name, and is redacted when that field is not known. Called from
  * audit_redact_sensitive_data() to decide which fields to redact before
  * logging request data.
  *
- * @param mixed $key The field name to check.
+ * @param mixed              $key   The field name to check.
+ * @param array<string,bool> $named Sensitivity of the data names posted with it,
+ *                                  from audit_named_input_sensitivity().
  *
  * @return int|false The number of regex matches (1 when sensitive), or
  *                   false on a regex engine error.
  */
-function audit_is_sensitive_key(mixed $key): int|false {
+function audit_is_sensitive_key(mixed $key, array $named = []): int|false {
 	$key = (string) $key;
 
 	if (preg_match('/^value_([0-9]+)$/', $key, $matches)) {
 		return audit_is_sensitive_input_field((int) $matches[1]) ? 1 : 0;
+	}
+
+	if (preg_match('/^value_(.+)$/s', $key, $matches)) {
+		return ($named[$matches[1]] ?? true) ? 1 : 0;
 	}
 
 	return audit_is_sensitive_name($key);
@@ -393,15 +401,18 @@ function audit_input_fields_sensitivity(array $ids): array {
  * log. Called from audit_record_event() and Audit's CLI/request
  * capture functions before storing submitted data.
  *
- * @param mixed $data     The data to redact; non-array values are returned
- *                        unchanged.
- * @param bool  $resolved Whether the data input fields named anywhere in
- *                        $data were already looked up; true on recursion.
+ * @param mixed              $data     The data to redact; non-array values are
+ *                                     returned unchanged.
+ * @param bool               $resolved Whether the data input fields named anywhere
+ *                                     in $data were already looked up; true on
+ *                                     recursion.
+ * @param array<string,bool> $named    On recursion, the sensitivity of the data
+ *                                     names posted in the whole tree.
  *
  * @return mixed The redacted data, or the original value when $data is
  *               not an array.
  */
-function audit_redact_sensitive_data(mixed $data, bool $resolved = false): mixed {
+function audit_redact_sensitive_data(mixed $data, bool $resolved = false, array $named = []): mixed {
 	if (!is_array($data)) {
 		return $data;
 	}
@@ -414,15 +425,17 @@ function audit_redact_sensitive_data(mixed $data, bool $resolved = false): mixed
 		if ($input_ids !== []) {
 			audit_input_fields_sensitivity($input_ids);
 		}
+
+		$named = audit_named_input_sensitivity($data);
 	}
 
 	$redacted = [];
 
 	foreach ($data as $key => $value) {
-		if (audit_is_sensitive_key($key)) {
+		if (audit_is_sensitive_key($key, $named)) {
 			$redacted[$key] = '[REDACTED]';
 		} elseif (is_array($value)) {
-			$redacted[$key] = audit_redact_sensitive_data($value, true);
+			$redacted[$key] = audit_redact_sensitive_data($value, true, $named);
 		} else {
 			$redacted[$key] = audit_redact_sensitive_value($value);
 		}
@@ -452,6 +465,63 @@ function audit_input_field_ids(array $data): array {
 	}
 
 	return $ids;
+}
+
+/**
+ * The data names of every value_<data name> key anywhere in a tree.
+ *
+ * @param array $data The submitted data.
+ *
+ * @return list<string>
+ */
+function audit_input_data_names(array $data): array {
+	$names = [];
+
+	foreach ($data as $key => $value) {
+		if (preg_match('/^value_(.+)$/s', (string) $key, $matches) && !ctype_digit($matches[1])) {
+			$names[] = $matches[1];
+		}
+
+		if (is_array($value)) {
+			array_push($names, ...audit_input_data_names($value));
+		}
+	}
+
+	return $names;
+}
+
+/**
+ * Whether each custom data input value posted by data name holds a
+ * credential, judged by the field of that data name in the posted
+ * data_input_id's data input method, in one query for at most 1000 names.
+ * A name that is not looked up, or not found, is left out, so its value is
+ * redacted.
+ *
+ * @param array $data The submitted data.
+ *
+ * @return array<string,bool> Sensitivity keyed by data name.
+ */
+function audit_named_input_sensitivity(array $data): array {
+	$names    = array_slice(array_values(array_unique(audit_input_data_names($data))), 0, 1000);
+	$input_id = is_scalar($data['data_input_id'] ?? null) ? (int) $data['data_input_id'] : 0;
+	$named    = [];
+
+	if ($names === [] || $input_id <= 0) {
+		return $named;
+	}
+
+	$rows = db_fetch_assoc_prepared('SELECT name, data_name
+		FROM data_input_fields
+		WHERE data_input_id = ?
+		AND data_name IN (' . implode(', ', array_fill(0, count($names), '?')) . ')',
+		array_merge([$input_id], $names));
+
+	foreach (is_array($rows) ? $rows : [] as $row) {
+		$named[(string) $row['data_name']] = audit_is_sensitive_name((string) $row['data_name']) !== 0
+			|| audit_is_sensitive_name((string) ($row['name'] ?? '')) !== 0;
+	}
+
+	return $named;
 }
 
 /**
