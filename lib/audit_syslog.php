@@ -1066,13 +1066,22 @@ function audit_enqueue_syslog_event(int $audit_id): bool {
 	$state  = $config['valid'] ? 'pending' : 'dead_letter';
 	$error  = $config['valid'] ? null : audit_syslog_bounded_error('configuration_invalid: ' . implode(',', $config['errors']));
 
+	// An event has one delivery.  One queued before the destination changed
+	// is reused, and its attempts move it to the new destination.
 	$queued = (bool) db_execute_prepared('INSERT IGNORE INTO audit_syslog_delivery (
 			audit_id, event_uuid, destination_fingerprint, node_id, poller_id, state, attempts,
 			next_attempt, last_error, created_time, updated_time
-		) VALUES (?, ?, ?, ?, ?, ?, 0, UTC_TIMESTAMP(6), ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))',
+		)
+		SELECT ?, ?, ?, ?, ?, ?, 0, UTC_TIMESTAMP(6), ?, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6)
+		FROM DUAL
+		WHERE NOT EXISTS (
+			SELECT 1
+			FROM audit_syslog_delivery
+			WHERE audit_id = ?
+		)',
 		[
 			$event['id'], $event['event_uuid'], $config['fingerprint'],
-			$config['node_id'], $config['poller_id'], $state, $error
+			$config['node_id'], $config['poller_id'], $state, $error, $event['id']
 		]);
 
 	if ($queued) {

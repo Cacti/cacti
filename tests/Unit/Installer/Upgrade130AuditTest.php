@@ -131,9 +131,11 @@ test('the Audit event time is converted in the zone the plugin wrote it in', fun
 	$body   = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 
 	// lib/database.php sets every connection of a collector to its poller's time zone
-	expect($body)->toContain("SELECT timezone\n\t\t\tFROM poller\n\t\t\tWHERE id = ?")
-		->toContain("db_install_execute('SET SESSION time_zone = ?', [\$writer]);")
-		->and(strpos($body, '[$writer]'))->toBeLessThan(strpos($body, 'ALTER TABLE audit_log MODIFY event_time'));
+	expect($body)->toContain("\$lookup = db_install_fetch_cell('SELECT timezone\n\t\t\tFROM poller\n\t\t\tWHERE id = ?'")
+		->toContain("if (\$lookup['status'] !== DB_STATUS_SUCCESS) {")
+		->toContain("db_install_execute('SET SESSION time_zone = ?', [\$writer])")
+		->toContain("if (\$zoned === DB_STATUS_SUCCESS) {")
+		->and(strpos($body, "if (\$lookup['status'] !== DB_STATUS_SUCCESS) {"))->toBeLessThan(strpos($body, 'ALTER TABLE audit_log MODIFY event_time'));
 });
 
 test('plugin_audit settings lose the prefix, an existing audit setting is kept, and plugin-only settings go', function () {

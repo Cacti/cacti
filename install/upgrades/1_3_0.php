@@ -1800,21 +1800,34 @@ function upgrade_audit_event_time_1_3_0() : void {
 
 	$zone = db_fetch_cell('SELECT @@session.time_zone');
 
-	// Every connection of this collector wrote in its poller's time zone, when one is set
-	$writer = db_column_exists('poller', 'timezone', false)
-		? (string) db_fetch_cell_prepared('SELECT timezone
+	// Every connection of this collector wrote in its poller's time zone, when
+	// one is set.  A failed lookup stops here, since a conversion in the wrong
+	// zone could not be undone once the column is a DATETIME.
+	$writer = '';
+
+	if (db_column_exists('poller', 'timezone', false)) {
+		$lookup = db_install_fetch_cell('SELECT timezone
 			FROM poller
 			WHERE id = ?',
-			[defined('POLLER_ID') ? POLLER_ID : 1])
-		: '';
+			[defined('POLLER_ID') ? POLLER_ID : 1], false);
 
-	if ($writer !== '') {
-		db_install_execute('SET SESSION time_zone = ?', [$writer]);
-	} else {
-		db_install_execute('SET SESSION time_zone = @@global.time_zone');
+		if ($lookup['status'] !== DB_STATUS_SUCCESS) {
+			cacti_log('ERROR: Unable to read the poller time zone.  audit_log.event_time was left for the next upgrade attempt.', false, 'INSTALL');
+
+			return;
+		}
+
+		$writer = (string) $lookup['data'];
 	}
 
-	db_install_execute('ALTER TABLE audit_log MODIFY event_time datetime(6) default NULL');
+	$zoned = $writer !== ''
+		? db_install_execute('SET SESSION time_zone = ?', [$writer])
+		: db_install_execute('SET SESSION time_zone = @@global.time_zone');
+
+	if ($zoned === DB_STATUS_SUCCESS) {
+		db_install_execute('ALTER TABLE audit_log MODIFY event_time datetime(6) default NULL');
+	}
+
 	db_install_execute('SET SESSION time_zone = ?', [$zone]);
 }
 

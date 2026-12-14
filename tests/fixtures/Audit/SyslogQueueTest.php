@@ -97,6 +97,10 @@ it('enqueues a Syslog delivery row with the event, uuid, node identity, and pend
 
 	expect($calls)->toHaveCount(2, 'Finalization must enqueue one Syslog delivery row and mark the event queued.');
 	expect($calls[1]['sql'])->toContain("SET syslog_status = 'queued'");
+
+	// A delivery queued before the destination changed is reused, not joined by a second one
+	expect($calls[0]['sql'])->toContain("WHERE NOT EXISTS (\n\t\t\tSELECT 1\n\t\t\tFROM audit_syslog_delivery\n\t\t\tWHERE audit_id = ?\n\t\t)")
+		->and(end($calls[0]['params']))->toBe(42);
 	expect($calls[0]['sql'])->toContain('INSERT IGNORE INTO audit_syslog_delivery');
 	expect($calls[0]['params'][0])->toBe(42, 'Queue insertion must retain the audit event ID.');
 	expect($calls[0]['params'][1])->toBe('32e0a97d-d9e8-4abc-8f41-2bbbc50793ca', 'Queue insertion must retain the stable event UUID.');
