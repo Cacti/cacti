@@ -471,7 +471,7 @@ function html_graph_preview_filter($page, $action, $devices_where = '', $templat
 						<span id='countdown'></span>
 					</td>
 					<td>
-						<input id='future' type='hidden' value='<?php print read_config_option('allow_graph_dates_in_future');?>'></input>
+						<input id='future' type='hidden' value='<?php print html_escape(read_user_setting('allow_graph_dates_in_future'));?>'></input>
 					</td>
 				</tr>
 			</table>

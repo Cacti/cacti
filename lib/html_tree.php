@@ -1398,7 +1398,7 @@ function grow_right_pane_tree($tree_id, $leaf_id, $host_group_data) {
 						<span id='countdown'></span>
 					</td>
 					<td>
-						<input id='future' type='hidden' value='<?php print read_config_option('allow_graph_dates_in_future');?>'></input>
+						<input id='future' type='hidden' value='<?php print html_escape(read_user_setting('allow_graph_dates_in_future'));?>'></input>
 					</td>
 				</tr>
 			</table>

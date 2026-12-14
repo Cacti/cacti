@@ -92,3 +92,11 @@ test('the preview uses the defaults the profile shows when the user has none', f
 	expect($defaults)->toBe(array('graphs' => 20, 'thumbnails' => 'true'))
 		->and($stored)->toBe(array('graphs' => 8, 'thumbnails' => 'false'));
 });
+
+test('the zoom reads the user\'s Allow Graph to extend to Future choice', function () {
+	$default = user_setting_defaults_probe(array('mode' => 'future'));
+	$off     = user_setting_defaults_probe(array('mode' => 'future', 'stored' => array('allow_graph_dates_in_future' => '')));
+
+	expect($default)->toBe(array('lib/html_graph.php' => 'on', 'lib/html_tree.php' => 'on'))
+		->and($off)->toBe(array('lib/html_graph.php' => '', 'lib/html_tree.php' => ''));
+});

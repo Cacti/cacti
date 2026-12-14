@@ -72,6 +72,10 @@ function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
 
+function html_escape($value) {
+	return htmlspecialchars((string) $value, ENT_QUOTES);
+}
+
 function validate_store_request_vars($filters, $session_prefix = '') {
 	$GLOBALS['probe']['filters'] = $filters;
 }
@@ -120,6 +124,17 @@ switch ($GLOBALS['probe']['mode']) {
 
 		foreach ($GLOBALS['probe']['names'] as $name) {
 			$result[$name] = read_user_setting($name);
+		}
+
+		break;
+	case 'future':
+		/* the value of the hidden #future input that include/js/jquery.zoom.js reads */
+		$result = array();
+
+		foreach (array('lib/html_graph.php', 'lib/html_tree.php') as $file) {
+			preg_match("/<input id='future' type='hidden' value='<\?php print (.*?);\?>'>/", file_get_contents($root . '/' . $file), $match);
+
+			$result[$file] = eval('namespace ' . __NAMESPACE__ . '; return ' . $match[1] . ';');
 		}
 
 		break;
