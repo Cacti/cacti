@@ -31,7 +31,9 @@ declare(strict_types = 1);
  */
 function remove_graphs_run(string ...$words) : array {
 	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/RemoveGraphsFilters.php';
-	$process = proc_open([PHP_BINARY, '-d', 'xdebug.mode=off', $fixture, ...$words], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	// The request coverage run keeps Xdebug on, so the script's lines are credited to cli/remove_graphs.php.
+	$xdebug  = getenv('CACTI_PR_RAW_COVERAGE') === false || getenv('CACTI_PR_RAW_COVERAGE') === '' ? ['-d', 'xdebug.mode=off'] : [];
+	$process = proc_open([PHP_BINARY, ...$xdebug, $fixture, ...$words], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	$output  = explode(PHP_EOL, trim((string) stream_get_contents($pipes[1])));
 	$error   = (string) stream_get_contents($pipes[2]);
 	$asked   = (string) array_pop($output);
