@@ -259,6 +259,8 @@ function probe_request(array $request) {
 
 cacti_fixture_source_function($root . '/lib/functions.php', 'form_input_validate', '');
 cacti_fixture_source_function($root . '/lib/functions.php', 'is_error_message', '');
+cacti_fixture_source_function($root . '/lib/functions.php', 'graph_item_dashes_regexp', '');
+cacti_fixture_source_function($root . '/lib/functions.php', 'graph_item_value_regexp', '');
 
 /* ---------- scenarios ---------- */
 
@@ -444,7 +446,7 @@ try {
 				'consolidation_function_id' => '1', 'text_format' => 'probe', 'value' => '', 'gprint_id' => '2');
 
 			$requests = array(
-				'gt_item:error'      => $item + array('graph_template_item_id' => '11522', 'graph_template_id' => '380', 'dashes' => 'abc'),
+				'gt_item:error'      => array('graph_type_id' => '4', 'graph_template_item_id' => '11522', 'graph_template_id' => '380', 'dashes' => 'abc') + $item,
 				'gt_item:mismatch'   => $item + array('graph_template_item_id' => '380', 'graph_template_id' => '0'),
 				'gt_item:legend'     => array('graph_type_id' => '10', 'graph_template_item_id' => '11522', 'graph_template_id' => '380') + $item,
 				'gt_item:new_legend' => array('graph_type_id' => '10', 'graph_template_item_id' => '0', 'graph_template_id' => '380') + $item,

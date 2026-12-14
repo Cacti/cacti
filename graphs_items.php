@@ -219,10 +219,7 @@ function form_save() {
 				}
    			}
 
-			/* a decimal number as RRDtool reads it, also .5 and 5. */
-			$decimal = '([0-9]+\.?[0-9]*|\.[0-9]+)';
-
-			$save['dashes']         = form_input_validate((isset_request_var('dashes') ? get_nfilter_request_var('dashes') : ''), 'dashes', '^ *' . $decimal . '(, *' . $decimal . ')*\z', true, 3);
+			$save['dashes']         = form_input_validate((isset_request_var('dashes') ? get_nfilter_request_var('dashes') : ''), 'dashes', graph_item_dashes_regexp($save['graph_type_id']), true, 3);
 			$save['dash_offset']    = form_input_validate((isset_request_var('dash_offset') ? get_nfilter_request_var('dash_offset') : ''), 'dash_offset', '^[0-9]+$', true, 3);
 			$save['cdef_id']        = form_input_validate(get_nfilter_request_var('cdef_id'), 'cdef_id', '^[0-9]+$', true, 3);
 			$save['vdef_id']        = form_input_validate(get_nfilter_request_var('vdef_id'), 'vdef_id', '^[0-9]+$', true, 3);
@@ -230,17 +227,7 @@ function form_save() {
 			$save['consolidation_function_id'] = form_input_validate((isset($item['consolidation_function_id']) ? $item['consolidation_function_id'] : get_nfilter_request_var('consolidation_function_id')), 'consolidation_function_id', '^[0-9]+$', true, 3);
 			$save['textalign']      = form_input_validate((isset_request_var('textalign') ? get_nfilter_request_var('textalign') : ''), 'textalign', '^(left|right|justified|center)\z', true, 3);
 			$save['text_format']    = form_input_validate((isset($item['text_format']) ? $item['text_format'] : get_nfilter_request_var('text_format')), 'text_format', '', true, 3);
-
-			/* TICK takes a fraction and SHIFT a whole number of seconds, the value of a rule can hold a variable */
-			if ($save['graph_type_id'] == GRAPH_ITEM_TYPE_TIC) {
-				$value_regexp = '^ *[-+]?' . $decimal . '\z';
-			} elseif ($save['shift'] == 'on' && $save['graph_type_id'] != GRAPH_ITEM_TYPE_HRULE && $save['graph_type_id'] != GRAPH_ITEM_TYPE_VRULE) {
-				$value_regexp = '^ *[-+]?[0-9]+\z';
-			} else {
-				$value_regexp = '';
-			}
-
-			$save['value']          = form_input_validate(get_nfilter_request_var('value'), 'value', $value_regexp, true, 3);
+			$save['value']          = form_input_validate(get_nfilter_request_var('value'), 'value', graph_item_value_regexp($save['graph_type_id'], $save['shift']), true, 3);
 			$save['hard_return']    = form_input_validate(((isset($item['hard_return']) ? $item['hard_return'] : (isset_request_var('hard_return') ? get_nfilter_request_var('hard_return') : ''))), 'hard_return', '^on\z', true, 3);
 			$save['gprint_id']      = form_input_validate(get_nfilter_request_var('gprint_id'), 'gprint_id', '^[0-9]+$', true, 3);
 			$save['sequence']       = $sequence;
@@ -761,7 +748,7 @@ function item_edit() {
 			$('#row_consolidation_function_id').show();
 			$('#row_cdef_id').show();
 			$('#row_vdef_id').hide();
-			$('#row_value').hide();
+			$('#row_value').toggle($('#shift').is(':checked'));
 			$('#row_gprint_id').hide();
 			$('#row_text_format').show();
 			$('#row_hard_return').show();
@@ -779,7 +766,7 @@ function item_edit() {
 			$('#row_consolidation_function_id').show();
 			$('#row_cdef_id').show();
 			$('#row_vdef_id').hide();
-			$('#row_value').hide();
+			$('#row_value').toggle($('#shift').is(':checked'));
 			$('#row_gprint_id').hide();
 			$('#row_text_format').show();
 			$('#row_hard_return').show();
