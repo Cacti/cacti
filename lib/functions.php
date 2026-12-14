@@ -4819,6 +4819,75 @@ function move_item_up($table_name, $current_id, $group_query = '') {
 }
 
 /**
+ * Read one answer from an RRDtool process that takes its commands from a pipe.
+ *
+ * Each answer ends with a status line: 'OK u:...', or a bare 'OK' from an RRDtool built without
+ * getrusage(), or 'ERROR:'. Output such as 'ds[LOOKUPS].index' also contains 'OK', so only a
+ * complete line may end the read. Stopping early leaves the rest of the answer for the next command
+ * to read.
+ *
+ * @param resource $pipe The non-blocking output pipe of RRDtool. It is closed when RRDtool does not
+ *   answer, because a late answer would be read by the next command.
+ * @param int $timeout The number of seconds to wait for more output.
+ * @param string $consequence The sentence that is added to the log message when RRDtool does not answer.
+ * @param string $environ The log environment of the caller.
+ *
+ * @return string|null The answer, or null when RRDtool did not answer in time.
+ */
+function cacti_rrdtool_read_answer($pipe, $timeout, $consequence, $environ) {
+	$stdout   = '';
+	$line     = '';
+	$deadline = microtime(true) + $timeout;
+
+	while (!feof($pipe)) {
+		$wait = $deadline - microtime(true);
+
+		if ($wait <= 0) {
+			cacti_log(sprintf('ERROR: RRDtool did not respond within %d seconds.  %s', $timeout, $consequence), false, $environ);
+
+			fclose($pipe);
+
+			return null;
+		}
+
+		/* the pipe is non-blocking, so sleep until RRDtool writes */
+		$read   = array($pipe);
+		$write  = null;
+		$except = null;
+
+		if (stream_select($read, $write, $except, (int) $wait, (int) (fmod($wait, 1) * 1000000)) === false) {
+			break;
+		}
+
+		if (!count($read)) {
+			continue;
+		}
+
+		$chunk = fgets($pipe, 4096);
+
+		if ($chunk === false || $chunk === '') {
+			continue;
+		}
+
+		$deadline = microtime(true) + $timeout;
+		$stdout  .= $chunk;
+		$line    .= $chunk;
+
+		if (substr($line, -1) != "\n") {
+			continue;
+		}
+
+		if (rtrim($line, "\r\n") === 'OK' || strpos($line, 'OK u:') === 0 || strpos($line, 'ERROR:') === 0) {
+			break;
+		}
+
+		$line = '';
+	}
+
+	return $stdout;
+}
+
+/**
  * Executes a command and puts each line of its output into an array. Used as part of Cacti's lib
  * functionality.
  *
