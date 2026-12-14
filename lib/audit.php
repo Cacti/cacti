@@ -2768,6 +2768,20 @@ function audit_request_selected_items(array $post, string $page): array {
 }
 
 /**
+ * Reports whether the current process is a command-line run whose
+ * arguments may be audited. A web SAPI can populate $_SERVER['argv'] from
+ * the query string when register_argc_argv is on, so only the CLI SAPI
+ * qualifies.
+ *
+ * @param string $sapi The server API name, normally PHP_SAPI.
+ *
+ * @return bool True for a CLI process with at least one argument.
+ */
+function audit_cli_arguments_capturable(string $sapi = PHP_SAPI): bool {
+	return $sapi === 'cli' && isset($_SERVER['argv']) && is_array($_SERVER['argv']) && cacti_sizeof($_SERVER['argv']);
+}
+
+/**
  * Request-capture entry point: enforces Audit Settings save
  * protections, then (for otherwise-eligible requests) builds and inserts
  * an in-flight audit_log event from the current page/action/POST data
@@ -2933,7 +2947,7 @@ function audit_capture_request(): void {
 			audit_set_external_status($audit_id, 'failed', $error);
 			cacti_log(sprintf('ERROR: Audit Log file \'%s\' is not a regular file or is a symbolic link.', $audit_log), false, 'AUDIT');
 		}
-	} elseif (isset($_SERVER['argv']) && cacti_sizeof($_SERVER['argv'])) {
+	} elseif (audit_cli_arguments_capturable()) {
 		$started_at = microtime(true);
 		$arguments  = audit_redact_cli_arguments($_SERVER['argv']);
 		$page       = basename($arguments[0]);

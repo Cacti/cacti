@@ -76,6 +76,18 @@ test('administrative scripts are audited even when their name mentions the polle
 	'outside Cacti'  => ['/usr/local/bin/poller.php'],
 ]);
 
+test('a web request never takes the CLI capture path even when argv is populated from the query string', function () {
+	$_SERVER['argv'] = ['key=reset-token-value'];
+
+	expect(audit_cli_arguments_capturable('apache2handler'))->toBeFalse()
+		->and(audit_cli_arguments_capturable('fpm-fcgi'))->toBeFalse()
+		->and(audit_cli_arguments_capturable('cli'))->toBeTrue();
+
+	$_SERVER['argv'] = [];
+
+	expect(audit_cli_arguments_capturable('cli'))->toBeFalse();
+});
+
 test('a CLI script is not audited while the Audit Log is disabled', function () {
 	audit_test_set_config_option('audit_enabled', '');
 

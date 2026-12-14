@@ -1028,7 +1028,8 @@ function audit_syslog_send_event(array $event, array $config, mixed &$socket = n
  *
  * @param int $audit_id The audit_log.id to enqueue for delivery.
  *
- * @return bool False only when the delivery row could not be written.
+ * @return bool False when the event could not be read or the delivery row
+ *              could not be written, so the caller can retry.
  */
 function audit_enqueue_syslog_event(int $audit_id): bool {
 	if (!audit_syslog_enabled() ||
@@ -1042,7 +1043,11 @@ function audit_enqueue_syslog_event(int $audit_id): bool {
 		WHERE id = ?',
 		[$audit_id]);
 
-	if (!is_array($event) || $event['request_status'] === 'started' || $event['event_uuid'] === '') {
+	if (!is_array($event) || !cacti_sizeof($event)) {
+		return false;
+	}
+
+	if ($event['request_status'] === 'started' || $event['event_uuid'] === '') {
 		return true;
 	}
 

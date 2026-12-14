@@ -103,6 +103,19 @@ it('enqueues a Syslog delivery row with the event, uuid, node identity, and pend
 	expect($calls[0]['params'][5])->toBe('pending', 'A valid enabled destination must enqueue in pending state.');
 });
 
+it('reports failure and queues nothing when the event lookup fails, so ingestion retries', function ($lookup) {
+	$calls = [];
+	audit_queue_test_track_calls($calls);
+
+	audit_test_mock_db('db_fetch_row_prepared', '', fn () => $lookup);
+
+	expect(audit_enqueue_syslog_event(42))->toBeFalse()
+		->and($calls)->toBe([]);
+})->with([
+	'query failure' => [false],
+	'missing row'   => [[]],
+]);
+
 it('captures the retry node/poller identity and computes bounded exponential retry delay', function () {
 	$config         = audit_syslog_config();
 	$retry_identity = audit_syslog_delivery_config($config, [
