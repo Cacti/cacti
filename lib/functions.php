@@ -2104,10 +2104,24 @@ function get_message_max_type(mixed $output_messages = null) : int {
 		$output_messages = $_SESSION[SESS_MESSAGES];
 	}
 
+	// display_output_messages() shows text in place of the whole list as one error message
+	if ($output_messages !== null && !is_array($output_messages)) {
+		$output_messages = ['custom_error' => ['level' => MESSAGE_LEVEL_ERROR, 'message' => $output_messages]];
+	}
+
 	if (is_array($output_messages)) {
 		foreach ($output_messages as $current_message_id => $current_message) {
 			// display_output_messages() shows a plain-text message as an error
-			$current_level = is_array($current_message) ? get_message_level($current_message) : MESSAGE_LEVEL_ERROR;
+			if (!is_array($current_message)) {
+				$current_message = ['level' => MESSAGE_LEVEL_ERROR, 'message' => $current_message];
+			}
+
+			// and shows no message that has no text
+			if (empty($current_message['message'])) {
+				continue;
+			}
+
+			$current_level = get_message_level($current_message);
 
 			if ($current_level == MESSAGE_LEVEL_NONE && isset($messages[$current_message_id])) {
 				$current_level = get_message_level($messages[$current_message_id]);

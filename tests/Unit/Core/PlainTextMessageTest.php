@@ -65,3 +65,34 @@ test('a predefined message stored as plain text can be raised', function () : vo
 		->and($_SESSION[SESS_MESSAGES]['plugin_saved'])
 		->toBe(['message' => 'Saved by a plugin', 'level' => MESSAGE_LEVEL_NONE, 'title' => null]);
 });
+
+test('the message level matches what is displayed', function (mixed $stored) : void {
+	$_SESSION[SESS_MESSAGES] = $stored;
+
+	$levels = array_unique(array_column(json_decode(display_output_messages(), true), 'level'));
+
+	// MESSAGE_LEVEL_NONE when nothing is displayed, the level when all agree, else mixed
+	$expected = $levels === [] ? MESSAGE_LEVEL_NONE : (count($levels) === 1 ? $levels[0] : MESSAGE_LEVEL_MIXED);
+
+	$_SESSION[SESS_MESSAGES] = $stored;
+
+	expect(get_message_max_type())->toBe($expected);
+})->with([
+	'text in place of the list'  => ['Saved by a plugin'],
+	'empty text for the list'    => [''],
+	'empty entry'                => [['notice' => '']],
+	'null entry'                 => [['notice' => null]],
+	'empty entry beside a shown' => [['notice' => '', 'saved' => ['message' => 'Saved', 'level' => MESSAGE_LEVEL_INFO]]],
+	'entry without text'         => [['notice' => ['level' => MESSAGE_LEVEL_ERROR, 'message' => '']]],
+	'text beside an entry'       => [['notice' => 'Saved by a plugin', 'saved' => ['message' => 'Saved', 'level' => MESSAGE_LEVEL_INFO]]],
+	'two errors'                 => [['one' => 'First', 'two' => ['message' => 'Second', 'level' => MESSAGE_LEVEL_ERROR]]],
+]);
+
+test('the level of a list given to get_message_max_type matches what is displayed', function (mixed $list, int $level) : void {
+	expect(get_message_max_type($list))->toBe($level);
+})->with([
+	'text'         => ['Saved by a plugin', MESSAGE_LEVEL_ERROR],
+	'empty text'   => ['', MESSAGE_LEVEL_NONE],
+	'empty entry'  => [['notice' => ''], MESSAGE_LEVEL_NONE],
+	'null entry'   => [['notice' => null], MESSAGE_LEVEL_NONE],
+]);
