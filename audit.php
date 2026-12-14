@@ -415,6 +415,18 @@ function audit_export_rows(): void {
 		return;
 	}
 
+	// A browser that cancels the download, or a request that runs out of
+	// memory, ends the export here; its result is still recorded
+	$export           = new stdClass();
+	$export->written  = 0;
+	$export->recorded = false;
+
+	register_shutdown_function(static function () use ($export, $row_count): void {
+		if (!$export->recorded) {
+			audit_export_record($row_count, $export->written, false, 'export_interrupted');
+		}
+	});
+
 	header('Content-Disposition: attachment; filename=audit_export.csv');
 	header('Content-Type: text/csv; charset=UTF-8');
 	header('X-Content-Type-Options: nosniff');
@@ -427,6 +439,7 @@ function audit_export_rows(): void {
 	$output = fopen('php://output', 'w');
 
 	if ($output === false) {
+		$export->recorded = true;
 		audit_export_record($row_count, 0, false);
 
 		return;
@@ -438,7 +451,6 @@ function audit_export_rows(): void {
 	// kept to 100 rows, which bounds the memory a batch takes as well
 	$batch_size = 100;
 	$after      = 0;
-	$written    = 0;
 	$complete   = true;
 
 	do {
@@ -464,36 +476,39 @@ function audit_export_rows(): void {
 			audit_export_row($output, $event);
 
 			$after = (int) $event['id'];
-			$written++;
+			$export->written++;
 		}
 	} while (cacti_sizeof($events) == $batch_size);
 
 	// A file cut short says so in its last line, rather than passing for the whole export
 	if (!$complete) {
-		fputcsv($output, ['# EXPORT INCOMPLETE: ' . $written . ' of ' . $row_count . ' events were written.'], ',', '"', '');
+		fputcsv($output, ['# EXPORT INCOMPLETE: ' . $export->written . ' of ' . $row_count . ' events were written.'], ',', '"', '');
 	}
 
 	fclose($output);
 
-	audit_export_record($row_count, $written, $complete);
+	$export->recorded = true;
+	audit_export_record($row_count, $export->written, $complete);
 }
 
 /**
- * Records an export once it has finished, with how many events it wrote.
+ * Records an export once it has finished, or once the request that ran it
+ * ended, with how many events it wrote.
  *
- * @param int  $row_count The events the filter matched.
- * @param int  $written   The events written to the file.
- * @param bool $complete  Whether every matched event was written.
+ * @param int    $row_count The events the filter matched.
+ * @param int    $written   The events written to the file.
+ * @param bool   $complete  Whether every matched event was written.
+ * @param string $reason    Why an incomplete export stopped.
  *
  * @return void
  */
-function audit_export_record(int $row_count, int $written, bool $complete): void {
+function audit_export_record(int $row_count, int $written, bool $complete, string $reason = 'export_incomplete'): void {
 	audit_record_event('audit.log.exported', [
 		'event_category'    => 'audit',
 		'action'            => 'export',
 		'target_type'       => 'audit_log',
 		'operation_outcome' => $complete ? 'success' : 'failure',
-		'outcome_reason'    => $complete ? null : 'export_incomplete',
+		'outcome_reason'    => $complete ? null : $reason,
 		'details'           => [
 			'row_count'     => $row_count,
 			'written_count' => $written,

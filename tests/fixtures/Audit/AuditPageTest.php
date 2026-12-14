@@ -170,3 +170,13 @@ it('records an export it could not write as failed', function () {
 		->and($page['events'])->toBe(['audit.log.exported'])
 		->and($page['outcomes'])->toBe(['failure']);
 });
+
+it('records an export the request ended before it finished, with the events it wrote', function () {
+	$page = audit_page_probe('export_cancelled');
+
+	expect($page['events'])->toBe(['audit.log.exported'])
+		->and($page['outcomes'])->toBe(['failure'])
+		->and($page['reasons'])->toBe(['export_interrupted'])
+		->and($page['details'][0]['row_count'])->toBe(300)
+		->and($page['details'][0]['written_count'])->toBe(100);
+});

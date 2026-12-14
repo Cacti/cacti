@@ -216,6 +216,25 @@ switch ($scenario) {
 		stream_wrapper_register('php', AuditPageOutputStream::class);
 
 		break;
+	case 'export_cancelled':
+		// The browser goes away after the first batch, which ends the request
+		$GLOBALS['__test_request'] = ['action' => 'export'];
+		audit_test_mock_db('db_fetch_cell', 'MAX(id)', 300);
+		audit_test_mock_db('db_fetch_cell_prepared', 'COUNT(*)', 300);
+		audit_test_mock_db('db_fetch_assoc_prepared', 'SELECT audit_log.*', function () {
+			static $batches = 0;
+
+			if ($batches++ > 0) {
+				exit;
+			}
+
+			return array_map(fn ($id) => audit_page_event(['id' => $id]), range(1, 100));
+		});
+
+		stream_wrapper_unregister('php');
+		stream_wrapper_register('php', AuditPageOutputStream::class);
+
+		break;
 	case 'export_empty':
 		$GLOBALS['__test_request'] = ['action' => 'export'];
 		audit_test_mock_db('db_fetch_cell', 'MAX(id)', 0);
@@ -272,8 +291,8 @@ switch ($scenario) {
 		exit(2);
 }
 
-// The page may exit, so what it did is reported on shutdown
-register_shutdown_function(static function (): void {
+// The page may exit, so what it did is reported on shutdown, after the page's own shutdown work
+register_shutdown_function(static fn () => register_shutdown_function(static function (): void {
 	$output = '';
 
 	while (ob_get_level() > 0) {
@@ -290,9 +309,11 @@ register_shutdown_function(static function (): void {
 		'export'   => $GLOBALS['audit_page_export'] ?? '',
 		'events'   => array_values(array_map(fn ($call) => $call['params'][12] ?? null, array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_starts_with($call['sql'], 'INSERT INTO audit_log')))),
 		'outcomes' => array_values(array_map(fn ($call) => $call['params'][18] ?? null, array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_starts_with($call['sql'], 'INSERT INTO audit_log')))),
+		'reasons'  => array_values(array_map(fn ($call) => $call['params'][19] ?? null, array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_starts_with($call['sql'], 'INSERT INTO audit_log')))),
+		'details'  => array_values(array_map(fn ($call) => json_decode((string) ($call['params'][24] ?? ''), true), array_filter($GLOBALS['__test_db_calls'], fn ($call) => str_starts_with($call['sql'], 'INSERT INTO audit_log')))),
 		'sql'      => array_values(array_map(fn ($call) => $call['fn'] . ' ' . preg_replace('/\s+/', ' ', $call['sql']), $GLOBALS['__test_db_calls'])),
 	]);
-});
+}));
 
 ob_start();
 chdir(__DIR__ . '/page-root');
