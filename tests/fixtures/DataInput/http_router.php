@@ -29,7 +29,7 @@ if ($path === '/cmSignalData.htm') {
 } elseif ($path === '/echo') {
 	// reports what reached the server, for the cacti_http() address pinning tests
 	header('Content-Type: text/plain');
-	print ($_SERVER['HTTP_HOST'] ?? '') . ' ' . $_SERVER['REQUEST_URI'];
+	print htmlspecialchars(($_SERVER['HTTP_HOST'] ?? '') . ' ' . $_SERVER['REQUEST_URI'], ENT_QUOTES);
 } elseif ($path === '/redirect') {
 	header('Location: /plain', true, 302);
 } else {

@@ -20,8 +20,9 @@
  * goes through a proxy taken from the environment.
  *
  * Name lookups are answered by a callable passed in the options, so no DNS
- * query is made. Requests that do connect go to the PHP built-in web server
- * on a loopback port.
+ * query is made, except by the one test of the default lookup, which resolves
+ * localhost. Requests that do connect go to the PHP built-in web server on a
+ * loopback port.
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/DataInputHttpServer.php';
@@ -35,7 +36,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/DataInputHttpServer.php';
  * @return callable The lookup.
  */
 function cacti_http_test_lookup(array $ips) {
-	return static function ($name, $type) use ($ips) {
+	return static function ($name) use ($ips) {
 		$records = array(array('host' => $name, 'type' => 'CNAME', 'target' => 'alias.example'));
 
 		foreach ($ips as $ip) {
@@ -156,22 +157,77 @@ test('only canonical host spellings are accepted', function ($host, $canonical) 
 	'name too long'     => array(str_repeat('a.', 127) . 'ab', false),
 ));
 
-test('with deny_private a private destination is refused before connecting', function ($url, $lookup) {
+test('with deny_private a destination that resolves to the test server is refused', function ($host, $lookup) {
+	$server = $GLOBALS['cacti_http_test_server'];
+
+	if ($server === null) {
+		$this->markTestSkipped('the PHP built-in web server could not start');
+	}
+
+	$port    = explode(':', $server['address'])[1];
+	$url     = 'http://' . $host . ':' . $port . '/plain'; // NOSONAR local plain-HTTP fixture server
 	$status  = -1;
 	$options = array('deny_private' => true, 'lookup' => cacti_http_test_lookup($lookup));
 
+	// each host reaches the loopback test server when nothing refuses it
 	expect(cacti_http($url, 2, array(), $status, $options))->toBeFalse()
 		->and($status)->toBe(0);
 })->with(array(
-	'loopback literal'          => array('http://127.0.0.1/', array()),
-	'ipv6 loopback literal'     => array('http://[::1]/', array()),
-	'mapped loopback literal'   => array('http://[::ffff:127.0.0.1]/', array()),
-	'name to metadata address'  => array('http://metadata.example/latest', array('169.254.169.254')),
-	'name to mixed addresses'   => array('https://docs.example/', array('8.8.8.8', '192.168.1.1')),
-	'name with no address'      => array('https://docs.example/', array()),
-	'decimal host'              => array('http://2130706433/', array('8.8.8.8')),
-	'user info'                 => array('http://user:pass@docs.example/', array('8.8.8.8')),
+	'loopback literal'        => array('127.0.0.1', array()),
+	'mapped loopback literal' => array('[::ffff:127.0.0.1]', array()),
+	'name to loopback'        => array('docs.example', array('127.0.0.1')),
+	'name to loopback first' => array('docs.example', array('127.0.0.1', '8.8.8.8')),
+	'name to loopback last'   => array('docs.example', array('8.8.8.8', '127.0.0.1')),
 ));
+
+test('with deny_private a bad host spelling or user info is refused before any lookup', function ($url) {
+	$calls   = 0;
+	$status  = -1;
+	$options = array('deny_private' => true, 'lookup' => static function () use (&$calls) {
+		$calls++;
+
+		return array(array('ip' => '8.8.8.8'));
+	});
+
+	expect(cacti_http($url, 2, array(), $status, $options))->toBeFalse()
+		->and($status)->toBe(0)
+		->and($calls)->toBe(0);
+})->with(array(
+	'decimal host'    => array('http://2130706433/'), // NOSONAR plain-HTTP test URL, no request is made
+	'octal host'      => array('http://0177.0.0.1/'), // NOSONAR plain-HTTP test URL, no request is made
+	'percent encoded' => array('http://docs%2eexample/'), // NOSONAR plain-HTTP test URL, no request is made
+	'user info'       => array('http://user:pass@docs.example/'), // NOSONAR plain-HTTP test URL, no request is made
+));
+
+test('the default lookup uses the system resolver, so hosts file names are judged', function () {
+	expect(array_column(cacti_http_lookup('localhost'), 'ip'))->toContain('127.0.0.1')
+		->and(cacti_http_public_addresses('localhost'))->toBe(array());
+});
+
+test('a pinned request falls through to the next address only when one cannot be reached', function () {
+	$server = $GLOBALS['cacti_http_test_server'];
+
+	if ($server === null) {
+		$this->markTestSkipped('the PHP built-in web server could not start');
+	}
+
+	$probe  = stream_socket_server('tcp://127.0.0.1:0');
+	$closed = 'http://' . stream_socket_get_name($probe, false) . '/plain'; // NOSONAR closed loopback port
+
+	fclose($probe);
+
+	$base    = 'http://' . $server['address']; // NOSONAR local plain-HTTP fixture server
+	$options = array('http' => array('timeout' => 2, 'ignore_errors' => true));
+
+	expect(cacti_http_open(array(array($closed, $options), array($base . '/plain', $options)), $headers))->toBe("line one\nline two\n")
+		->and($headers[0])->toContain('200');
+
+	expect(cacti_http_open(array(array($base . '/missing', $options), array($base . '/plain', $options)), $headers))->toBe('not found')
+		->and($headers[0])->toContain('404');
+
+	expect(cacti_http_open(array(array($closed, $options)), $headers))->toBeFalse()
+		->and($headers)->toBe(array());
+});
 
 test('with deny_private the loopback test server is not reached', function () {
 	$server = $GLOBALS['cacti_http_test_server'];
@@ -197,9 +253,9 @@ test('a pinned request connects to the checked address and keeps the name', func
 		->and($pinned['http']['header'])->toBe("Accept: */*\r\nHost: docs.example:8443\r\n")
 		->and($pinned['ssl'])->toBe(array('verify_peer' => true, 'peer_name' => 'docs.example'));
 
-	[$url, $pinned] = cacti_http_pin_request(parse_url('http://[2606:4700::1]'), '2606:4700::1', array('http' => array('header' => '')));
+	[$url, $pinned] = cacti_http_pin_request(parse_url('http://[2606:4700::1]'), '2606:4700::1', array('http' => array('header' => ''))); // NOSONAR plain-HTTP test URL, no request leaves the host
 
-	expect($url)->toBe('http://[2606:4700::1]:80/')
+	expect($url)->toBe('http://[2606:4700::1]:80/') // NOSONAR plain-HTTP test URL, no request leaves the host
 		->and($pinned['http']['header'])->toBe("Host: [2606:4700::1]\r\n")
 		->and($pinned)->not->toHaveKey('ssl');
 });
@@ -214,7 +270,7 @@ test('a pinned request reaches the pinned address with the original Host header'
 	[$ip, $port] = explode(':', $server['address']);
 
 	// the name does not resolve; only the pinned address can be reached
-	$parts   = parse_url('http://cacti-pin-test.invalid:' . $port . '/echo?x=1');
+	$parts   = parse_url('http://cacti-pin-test.invalid:' . $port . '/echo?x=1'); // NOSONAR plain-HTTP test URL, no request leaves the host
 	$options = array('http' => array('timeout' => 2, 'header' => "Accept: */*\r\n"), 'ssl' => array());
 
 	[$url, $pinned] = cacti_http_pin_request($parts, $ip, $options);

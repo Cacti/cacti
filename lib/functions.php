@@ -10818,23 +10818,23 @@ function cacti_http_is_public_address($ip) {
 
 	if (strlen($binary) === 16) {
 		// mapped ::ffff:0:0/96, translated ::ffff:0:0:0/96 and NAT64 64:ff9b::/96 connect to the IPv4 tail
-		if (cacti_https_proxy_trusted($ip, array('::ffff:0:0/96', '::ffff:0:0:0/96', '64:ff9b::/96'))) {
+		if (cacti_https_proxy_trusted($ip, array('::ffff:0:0/96', '::ffff:0:0:0/96', '64:ff9b::/96'))) { // NOSONAR special-purpose ranges to refuse, not hosts to connect to
 			return cacti_http_is_public_address((string) inet_ntop(substr($binary, 12, 4)));
 		}
 
 		$special = array(
-			'::/96', '100::/64', '100:0:0:1::/64', '64:ff9b:1::/48', '2001::/23', '2001:db8::/32',
-			'2002::/16', '3fff::/20', '5f00::/16', 'fc00::/7', 'fe80::/10', 'ff00::/8',
+			'::/96', '100::/64', '100:0:0:1::/64', '64:ff9b:1::/48', '2001::/23', '2001:db8::/32', // NOSONAR special-purpose ranges to refuse, not hosts to connect to
+			'2002::/16', '3fff::/20', '5f00::/16', 'fc00::/7', 'fe80::/10', 'ff00::/8', // NOSONAR special-purpose ranges to refuse, not hosts to connect to
 		);
 
-		if (!cacti_https_proxy_trusted($ip, array('2000::/3')) || cacti_https_proxy_trusted($ip, $special)) {
+		if (!cacti_https_proxy_trusted($ip, array('2000::/3')) || cacti_https_proxy_trusted($ip, $special)) { // NOSONAR special-purpose ranges to refuse, not hosts to connect to
 			return false;
 		}
 	} else {
 		$special = array(
-			'0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12',
-			'192.0.0.0/24', '192.0.2.0/24', '192.88.99.0/24', '192.168.0.0/16', '198.18.0.0/15',
-			'198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4',
+			'0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', // NOSONAR special-purpose ranges to refuse, not hosts to connect to
+			'192.0.0.0/24', '192.0.2.0/24', '192.88.99.0/24', '192.168.0.0/16', '198.18.0.0/15', // NOSONAR special-purpose ranges to refuse, not hosts to connect to
+			'198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4', // NOSONAR special-purpose ranges to refuse, not hosts to connect to
 		);
 
 		if (cacti_https_proxy_trusted($ip, $special)) {
@@ -10878,13 +10878,33 @@ function cacti_http_is_canonical_host($host) {
 }
 
 /**
+ * Looks up a name's addresses for cacti_http_public_addresses(). IPv4 addresses come from the
+ * system resolver, so names set in the hosts file resolve as they do for any other request; IPv6
+ * addresses come from DNS. One family failing does not lose the other. Used as part of Cacti's
+ * lib functionality.
+ *
+ * @param string $name The name to look up.
+ *
+ * @return array Records in the dns_get_record() shape, with an 'ip' or 'ipv6' key.
+ */
+function cacti_http_lookup($name) {
+	$records = array();
+
+	foreach (@gethostbynamel($name) ?: array() as $ip) {
+		$records[] = array('type' => 'A', 'ip' => $ip);
+	}
+
+	return array_merge($records, @dns_get_record($name, DNS_AAAA) ?: array());
+}
+
+/**
  * Resolves a URL host once and returns its addresses when every one of them is public. A host
  * that answers with both a public and an internal address is refused as a whole. Used as part of
  * Cacti's lib functionality.
  *
  * @param string $host The host from parse_url(); an IPv6 literal keeps its brackets.
  * @param callable|null $lookup Returns dns_get_record() style records for a name; null uses
- *                              dns_get_record(). Tests pass their own so no DNS query is made.
+ *                              cacti_http_lookup(). Tests pass their own so no DNS query is made.
  *
  * @return array The public addresses, or an empty array when there are none or any is not public.
  */
@@ -10894,8 +10914,8 @@ function cacti_http_public_addresses($host, $lookup = null) {
 	if (filter_var($bare, FILTER_VALIDATE_IP) !== false) {
 		$ips = array($bare);
 	} else {
-		$lookup  = ($lookup === null) ? 'dns_get_record' : $lookup;
-		$records = @call_user_func($lookup, $bare, DNS_A | DNS_AAAA);
+		$lookup  = ($lookup === null) ? 'cacti_http_lookup' : $lookup;
+		$records = @call_user_func($lookup, $bare);
 		$ips     = array();
 
 		foreach (is_array($records) ? $records : array() as $record) {
@@ -10947,6 +10967,35 @@ function cacti_http_pin_request(array $parts, $ip, array $options) {
 }
 
 /**
+ * Opens the first of a list of requests that gets a response. A request that gets no response
+ * at all, because the address cannot be reached, falls through to the next one; a request that
+ * gets any HTTP response, including an error status, ends the list. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @param array $targets Pairs of the URL to open and its stream context options.
+ * @param mixed &$headers By-ref response headers of the request that answered, or an empty array.
+ *
+ * @return string|false The response body, or false when no request got a response.
+ */
+function cacti_http_open(array $targets, &$headers) {
+	$headers = array();
+	$body    = false;
+
+	foreach ($targets as [$target, $options]) {
+		function_exists('http_clear_last_response_headers') && http_clear_last_response_headers();
+
+		$body    = @file_get_contents($target, false, stream_context_create($options));
+		$headers = function_exists('http_get_last_response_headers') ? (array) http_get_last_response_headers() : (isset($http_response_header) ? $http_response_header : array());
+
+		if (!empty($headers)) {
+			return $body;
+		}
+	}
+
+	return $body;
+}
+
+/**
  * SSRF-hardened HTTP GET. Wraps file_get_contents() with a stream context that enables TLS peer
  * verification, disables redirect-following, and rejects non-http(s) schemes. Callers may pass an
  * optional host allowlist; if set, only matching hostnames pass. Used as part of Cacti's lib
@@ -10954,7 +11003,7 @@ function cacti_http_pin_request(array $parts, $ip, array $options) {
  *
  * With the 'deny_private' option, the host must be spelled canonically, carry no user name or
  * password, and resolve only to public addresses (see cacti_http_is_public_address()); the request
- * is then pinned to the checked address. The option is off by default because data input scripts
+ * is then pinned to each checked address in turn until one answers. The option is off by default because data input scripts
  * use this function to reach devices on the local network.
  *
  * The request never goes through a proxy: PHP's http stream wrapper ignores the http_proxy family
@@ -10966,7 +11015,7 @@ function cacti_http_pin_request(array $parts, $ip, array $options) {
  * @param array $allowlist Optional case-insensitive list of allowed hostnames (exact match).
  * @param mixed &$status By-ref HTTP status code, or 0 on transport failure.
  * @param array $options Optional: 'deny_private' (bool) refuses non-public destinations;
- *                       'lookup' (callable) replaces dns_get_record() for tests.
+ *                       'lookup' (callable) replaces cacti_http_lookup() for tests.
  *
  * @return mixed Response body string on 2xx, false on any failure.
  */
@@ -11023,12 +11072,16 @@ function cacti_http($url, $timeout = 10, array $allowlist = array(), &$status = 
 			return false;
 		}
 
-		[$url, $context] = cacti_http_pin_request($parts, $addresses[0], $context);
+		$targets = array();
+
+		foreach ($addresses as $address) {
+			$targets[] = cacti_http_pin_request($parts, $address, $context);
+		}
+	} else {
+		$targets = array(array($url, $context));
 	}
 
-	$ctx = stream_context_create($context);
-
-	$body = @file_get_contents($url, false, $ctx);
+	$body = cacti_http_open($targets, $http_response_header);
 
 	if (version_compare(PHP_VERSION, '8.4.0', '>=')) {
 		$http_response_header = http_get_last_response_headers();

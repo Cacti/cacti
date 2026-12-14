@@ -3,26 +3,31 @@
 
 /*
  * Drives cacti_http()'s 'deny_private' option and its address helpers, and
- * the help.php and ss_weatherbug.php calls that turn it on, without network
- * access. The unchanged cacti_http() runs in a namespace whose
- * file_get_contents() records the URL and context it is given; the call sites
- * run in namespaces whose cacti_http() records its arguments.
+ * the help.php and ss_weatherbug.php calls that turn it on. The unchanged
+ * cacti_http() runs in a namespace whose cacti_http_open() records the
+ * requests it is given; the call sites run in a namespace whose cacti_http()
+ * records its arguments. cacti_http_open() itself runs against the PHP
+ * built-in web server on a loopback port, and the default lookup resolves
+ * localhost.
  */
 
 namespace CactiHttpDestinationProbe {
 	/**
-	 * Records the request cacti_http() would make instead of making it.
+	 * Records the requests cacti_http() would make instead of making them.
 	 *
-	 * @param string $url The URL to open.
-	 * @param bool $use_include_path Unused.
-	 * @param resource $context The stream context.
+	 * @param array $targets Pairs of the URL to open and its stream context options.
+	 * @param mixed &$headers By-ref response headers, left empty as no request is made.
 	 *
-	 * @return string The recorded response body.
+	 * @return bool Always false, as no request is made.
 	 */
-	function file_get_contents($url, $use_include_path, $context) {
-		$GLOBALS['probe_requests'][] = array($url, stream_context_get_options($context));
+	function cacti_http_open(array $targets, &$headers) {
+		$headers = array();
 
-		return 'body';
+		foreach ($targets as $target) {
+			$GLOBALS['probe_requests'][] = $target;
+		}
+
+		return false;
 	}
 
 	/**
@@ -75,6 +80,7 @@ namespace {
 
 	require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 	require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+	require_once dirname(__DIR__, 2) . '/Helpers/DataInputHttpServer.php';
 	require_once dirname(__DIR__, 3) . '/lib/functions.php';
 
 	$root = dirname(__DIR__, 3);
@@ -97,7 +103,7 @@ namespace {
 	}
 
 	$probe_passed = 0;
-	$lookup       = static function ($name, $type) {
+	$lookup       = static function ($name) {
 		return array(
 			array('type' => 'CNAME', 'target' => 'alias.example'),
 			array('type' => 'A', 'ip' => '8.8.8.8'),
@@ -139,22 +145,38 @@ namespace {
 	$status         = 0;
 
 	probe_expect('user info', CactiHttpDestinationProbe\cacti_http('http://u:p@docs.example/', 1, array(), $status, array('deny_private' => true)), false);
-	probe_expect('shorthand', CactiHttpDestinationProbe\cacti_http('http://2130706433/', 1, array(), $status, array('deny_private' => true)), false);
+	probe_expect('shorthand', CactiHttpDestinationProbe\cacti_http('http://2130706433/', 1, array(), $status, array('deny_private' => true)), false); // NOSONAR plain-HTTP test URL, no request leaves the host
 	probe_expect('loopback', CactiHttpDestinationProbe\cacti_http('http://127.0.0.1/', 1, array(), $status, array('deny_private' => true)), false);
 	probe_expect('nothing requested', $probe_requests, array());
 
 	CactiHttpDestinationProbe\cacti_http('https://docs.example:8443/a?b=1', 1, array(), $status, array('deny_private' => true, 'lookup' => $lookup));
 	CactiHttpDestinationProbe\cacti_http('http://docs.example/', 1, array(), $status, array('deny_private' => true, 'lookup' => $lookup));
-	CactiHttpDestinationProbe\cacti_http('http://192.168.100.1/cgibin/opcfg', 1);
+	CactiHttpDestinationProbe\cacti_http('http://192.168.100.1/cgibin/opcfg', 1); // NOSONAR plain-HTTP test URL, no request leaves the host
 
 	probe_expect('pinned https url', $probe_requests[0][0], 'https://8.8.8.8:8443/a?b=1');
 	probe_expect('pinned https host', $probe_requests[0][1]['http']['header'], "Accept: */*\r\nConnection: close\r\nHost: docs.example:8443\r\n");
 	probe_expect('pinned https peer', $probe_requests[0][1]['ssl']['peer_name'], 'docs.example');
-	probe_expect('pinned http url', $probe_requests[1][0], 'http://8.8.8.8:80/');
-	probe_expect('pinned http host', $probe_requests[1][1]['http']['header'], "Accept: */*\r\nConnection: close\r\nHost: docs.example\r\n");
-	probe_expect('pinned ipv6', cacti_http_pin_request(parse_url('http://h'), '::2', array('http' => array('header' => '')))[0], 'http://[::2]:80/');
-	probe_expect('option off', $probe_requests[2][0], 'http://192.168.100.1/cgibin/opcfg');
-	probe_expect('no proxy', isset($probe_requests[2][1]['http']['proxy']), false);
+	probe_expect('pinned http url', $probe_requests[2][0], 'http://8.8.8.8:80/'); // NOSONAR plain-HTTP test URL, no request leaves the host
+	probe_expect('pinned http host', $probe_requests[2][1]['http']['header'], "Accept: */*\r\nConnection: close\r\nHost: docs.example\r\n");
+	probe_expect('pinned ipv6', cacti_http_pin_request(parse_url('http://h'), '::2', array('http' => array('header' => '')))[0], 'http://[::2]:80/'); // NOSONAR plain-HTTP test URL, no request leaves the host
+	probe_expect('pinned second address', $probe_requests[1][0], 'https://[2606:4700:4700::1111]:8443/a?b=1');
+	probe_expect('option off', $probe_requests[4][0], 'http://192.168.100.1/cgibin/opcfg'); // NOSONAR plain-HTTP test URL, no request leaves the host
+
+	probe_expect('default lookup', cacti_http_public_addresses('localhost'), array());
+
+	$server  = data_input_http_server_start();
+	$probe   = stream_socket_server('tcp://127.0.0.1:0');
+	$closed  = 'http://' . stream_socket_get_name($probe, false) . '/plain'; // NOSONAR closed loopback port
+	$context = array('http' => array('timeout' => 2, 'ignore_errors' => true));
+
+	fclose($probe);
+
+	try {
+		probe_expect('fall through', cacti_http_open(array(array($closed, $context), array('http://' . $server['address'] . '/plain', $context)), $headers), "line one\nline two\n"); // NOSONAR local plain-HTTP fixture server
+		probe_expect('unreachable', cacti_http_open(array(array($closed, $context)), $headers), false);
+	} finally {
+		data_input_http_server_stop($server);
+	}
 
 	$probe_calls = array();
 
@@ -165,7 +187,7 @@ namespace {
 
 	require_once $root . '/scripts/ss_weatherbug.php';
 
-	// the modem scripts keep the option off; loading them records their unchanged calls
+	// the modem scripts keep the option off and only gained comments; loading them gives the coverage report evidence for those files
 	require_once $root . '/scripts/ss_3com_cable_modem.php';
 	require_once $root . '/scripts/ss_motorola_surfboard_SB6141.php';
 
