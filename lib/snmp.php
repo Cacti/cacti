@@ -300,9 +300,21 @@ function cacti_snmp_session($hostname, $community, $version, $auth_user = '', $a
 		$sec_level = 'authPriv';
 	}
 
+	/* setSecurity() can warn when it rejects the settings; capture the warning with the
+	 * session helper so only the fixed message below is reported */
+	$warning = '';
+
 	try {
-		$session->setSecurity($sec_level, $auth_proto, $auth_pass, $priv_proto, $priv_pass, $context, $engineid);
+		$secured = cacti_snmp_session_call($session, 'setSecurity', array($sec_level, $auth_proto, $auth_pass, $priv_proto, $priv_pass, $context, $engineid), $warning);
 	} catch (\Throwable $e) {
+		return false;
+	}
+
+	if ($secured === false) {
+		global $snmp_error;
+
+		$snmp_error = 'SNMPv3 security parameters were rejected, check the authentication and privacy settings';
+
 		return false;
 	}
 
