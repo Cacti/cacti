@@ -1891,16 +1891,7 @@ function group_edit() {
 
 	if (!isempty_request_var('id')) {
 		$group = db_fetch_row_prepared('SELECT * FROM user_auth_group WHERE id = ?', array(get_request_var('id')));
-
-		if (!cacti_sizeof($group)) {
-			raise_message('group_not_found', __('User Group not found.'), MESSAGE_LEVEL_ERROR);
-
-			cacti_header('user_group_admin.php');
-
-			exit;
-		}
-
-		$header_label = __esc('User Group Management [edit: %s]', $group['name']);
+		$header_label = cacti_sizeof($group) ? __esc('User Group Management [edit: %s]', $group['name']) : __('User Group Management [new]');
 	} else {
 		$header_label = __('User Group Management [new]');
 	}

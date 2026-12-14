@@ -20479,7 +20479,3 @@ msgstr ""
 #: pollers.php
 msgid "Data Collector not found."
 msgstr ""
-
-#: user_group_admin.php
-msgid "User Group not found."
-msgstr ""

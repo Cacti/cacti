@@ -67,6 +67,13 @@ describe('a plugin setup.php that does not parse', function () {
 	});
 });
 
+test('a plugin setup.php sees $config at file scope, as it did in the callers', function () {
+	$verdict = plugin_lifecycle_probe('include_scope');
+
+	expect($verdict['loaded'])->toBeTrue()
+		->and($verdict['config'])->toBe('/cacti/');
+});
+
 describe('plugin dependencies', function () {
 	test('name a missing plugin as not installed and an old one by version', function () {
 		$verdict = plugin_lifecycle_probe('can_install');
@@ -80,6 +87,10 @@ describe('plugin dependencies', function () {
 
 		expect($verdict['thold'])->toBe(array('monitor'))
 			->and($verdict['monitor'])->toBe(array());
+	});
+
+	test('count a dependent awaiting configuration or upgrade as installed', function () {
+		expect(plugin_lifecycle_probe('required_by_status')['thold'])->toBe(array('awaitcfg', 'awaitupg'));
 	});
 
 	test('are checked on the Plugins page by directory, not by the displayed name', function () {

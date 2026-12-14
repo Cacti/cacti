@@ -25,7 +25,6 @@ dataset('edit_pages', array(
 	'automation template' => array('automation_templates.php', 'template_edit', '$host_template', 'automation_template_not_found', '$host_template[\'host_template\']'),
 	'data collector'     => array('pollers.php', 'poller_edit', '$poller', 'poller_not_found', '$poller[\'name\']'),
 	'cdef'               => array('cdef.php', 'cdef_edit', '$cdef', 'cdef_not_found', '$cdef[\'name\']'),
-	'user group'         => array('user_group_admin.php', 'group_edit', '$group', 'group_not_found', '$group[\'name\']'),
 	'notification receiver' => array('managers.php', 'manager_edit', '$manager', 'manager_not_found', '$manager[\'description\']'),
 ));
 
@@ -51,16 +50,29 @@ test('an edit page returns to its list when the record does not exist', function
 		->and($guard)->toContain('exit;');
 })->with('edit_pages');
 
-test('the CDEF and User Group editors return to their list for a record that does not exist', function ($case, $key, $page) {
+test('the CDEF editor returns to its list for a record that does not exist', function () {
 	require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/FuzzedRequestProbe.php', array(json_encode(array('case' => $case, 'request' => array('id' => '99')))));
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/FuzzedRequestProbe.php', array(json_encode(array('case' => 'cdef_edit', 'request' => array('id' => '99')))));
 
-	expect($result['messages'])->toBe(array($key))
-		->and($result['headers'])->toBe(array('cacti_header: ' . $page))
+	expect($result['messages'])->toBe(array('cdef_not_found'))
+		->and($result['headers'])->toBe(array('cacti_header: cdef.php'))
 		->and($result['finished'])->toBeFalse()
 		->and($result['warnings'])->toBe(array());
-})->with(array(
-	'cdef'       => array('cdef_edit', 'cdef_not_found', 'cdef.php'),
-	'user group' => array('group_edit', 'group_not_found', 'user_group_admin.php'),
-));
+});
+
+/*
+ * A missing user group id opens the new group form instead (#9345, checked by
+ * tests/e2e/users_groups_http.py), without reading the columns of the empty row.
+ */
+test('a missing user group opens the new group form without a redirect or warning', function () {
+	require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
+
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/FuzzedRequestProbe.php', array(json_encode(array('case' => 'group_edit', 'request' => array('id' => '99', 'tab' => 'general')))));
+
+	expect($result['messages'])->toBe(array())
+		->and($result['headers'])->toBe(array())
+		->and($result['finished'])->toBeTrue()
+		->and($result['warnings'])->toBe(array())
+		->and($result['output'])->toContain('User Group Management [new]');
+});

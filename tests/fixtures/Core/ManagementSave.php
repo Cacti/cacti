@@ -207,9 +207,9 @@ if (str_starts_with($scenario, 'device-')) {
 	}
 	// The Remote Data Collector runs a queued purge against itself, its own status row is only a stale copy
 	if ($scenario === 'device-purge-self') {
-		foreach (['host_graph', 'graph_tree_items', 'reports_items'] as $table) {
-			$remote->exec('CREATE TABLE ' . $table . ' (host_id INTEGER)');
-		}
+		$remote->exec('CREATE TABLE host_graph (host_id INTEGER)');
+		$remote->exec('CREATE TABLE graph_tree_items (host_id INTEGER)');
+		$remote->exec('CREATE TABLE reports_items (host_id INTEGER)');
 		$remote->exec("INSERT INTO host (id, poller_id) VALUES (7, '2')");
 		$config['poller_id'] = 2;
 		api_device_purge_from_remote(7, 2);

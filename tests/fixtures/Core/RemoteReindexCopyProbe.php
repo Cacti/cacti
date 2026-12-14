@@ -14,10 +14,11 @@
 
 /*
  * Runs the unchanged reindex loop of cli/poller_reindex_hosts.php on the
- * Data Collector given and prints the data queries it ran and the copies it
+ * Data Collector given, for a device on the second collector given (2 by
+ * default), and prints the data queries it ran and the copies it
  * sent to the collector's own database.
  *
- *   php RemoteReindexCopyProbe.php 2
+ *   php RemoteReindexCopyProbe.php 2 [3]
  */
 
 namespace CactiRemoteReindexCopyProbe;
@@ -60,7 +61,7 @@ function set_config_option($name, $value) {
 	'/^\$i = 1;\n(.*?^\tset_config_option\(\'reindex_last_run_time\', time\(\)\);\n\})/ms',
 	array(
 		'config'          => array('poller_id' => (int) $argv[1]),
-		'data_queries'    => array(array('host_id' => 82, 'snmp_query_id' => 16, 'description' => 'collector device')),
+		'data_queries'    => array(array('host_id' => 82, 'snmp_query_id' => 16, 'description' => 'collector device', 'poller_id' => (int) ($argv[2] ?? 2))),
 		'debug'           => true,
 		'force'           => false,
 		'total_start'     => microtime(true),

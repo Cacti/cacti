@@ -19,11 +19,13 @@
  * Plugins page actions can be exercised without a database.
  *
  *   include                  api_plugin_include_setup() on a good, broken and missing setup.php
+ *   include_scope            api_plugin_include_setup() of a setup.php that reads $config at file scope
  *   uninstall_broken         api_plugin_uninstall() of a plugin whose setup.php does not parse
  *   install_broken           api_plugin_install() of the same plugin
  *   check_config_broken      api_plugin_check_config() of the same plugin
  *   can_install              api_plugin_can_install() with a missing and an old dependency
  *   required_by              api_plugin_required_by() reading the INFO requirements
+ *   required_by_status       api_plugin_required_by() with dependents awaiting configuration or upgrade
  *   required_installed       plugins.php plugin_required_installed() for a capitalised name
  *   console_page             is_console_page() with each kind of plugin answer
  *   page <mode> <id> [header] the plugins.php action block
@@ -100,9 +102,18 @@ function cacti_plugin_path($plugin, $relative = '') {
 	return file_exists($path) ? $path : false;
 }
 function db_fetch_assoc($sql) {
+	/* apply the query's status condition, so a narrower one is noticed */
+	if (preg_match('/status >= (-?\d+)/', $sql, $match)) {
+		$matches = function ($status) use ($match) { return $status >= (int) $match[1]; };
+	} elseif (preg_match('/status IN \(([^)]*)\)/', $sql, $match)) {
+		$matches = function ($status) use ($match) { return in_array($status, array_map('intval', explode(',', $match[1])), true); };
+	} else {
+		throw new \RuntimeException('Unexpected plugin_config query');
+	}
+
 	$rows = array();
 	foreach ($GLOBALS['probe']['config'] as $directory => $status) {
-		if (in_array($status, array(1, 4), true)) {
+		if ($matches($status)) {
 			$rows[] = array('directory' => $directory);
 		}
 	}
@@ -177,6 +188,9 @@ make_plugin('tholdx', "compat = 1.2.0\nrequires = tholdextra", "<?php\n");
 make_plugin('thold', 'compat = 1.2.0', "<?php\n");
 make_plugin('dep', "compat = 1.2.0\nrequires = missing:1.0 old:2.0", "<?php\n");
 make_plugin('newer', 'compat = 9.9.9', "<?php\n");
+make_plugin('scoped', 'compat = 1.2.0', "<?php\n\$GLOBALS['probe']['scoped'] = isset(\$config) ? \$config['url_path'] : null;\n");
+
+$config = array('url_path' => '/cacti/');
 
 foreach (array('api_plugin_include_setup', 'api_plugin_check_config', 'api_plugin_get_dependencies', 'api_plugin_installed', 'api_plugin_minimum_version', 'api_plugin_required_by') as $function) {
 	cacti_fixture_source_function($lib, $function, __NAMESPACE__);
@@ -187,6 +201,11 @@ switch ($case) {
 		$verdict['good']    = api_plugin_include_setup('good');
 		$verdict['broken']  = api_plugin_include_setup('broken');
 		$verdict['missing'] = api_plugin_include_setup('nothere');
+
+		break;
+	case 'include_scope':
+		$verdict['loaded'] = api_plugin_include_setup('scoped');
+		$verdict['config'] = $GLOBALS['probe']['scoped'];
 
 		break;
 	case 'uninstall_broken':
@@ -218,6 +237,14 @@ switch ($case) {
 		$GLOBALS['probe']['config'] = array('monitor' => 1, 'tholdx' => 4, 'good' => 1, 'thold' => 1);
 		$verdict['thold']   = api_plugin_required_by('thold');
 		$verdict['monitor'] = api_plugin_required_by('monitor');
+
+		break;
+	case 'required_by_status':
+		make_plugin('awaitcfg', "compat = 1.2.0\nrequires = thold", "<?php\n");
+		make_plugin('awaitupg', "compat = 1.2.0\nrequires = thold", "<?php\n");
+		make_plugin('notinst', "compat = 1.2.0\nrequires = thold", "<?php\n");
+		$GLOBALS['probe']['config'] = array('awaitcfg' => 2, 'awaitupg' => 3, 'notinst' => 0, 'thold' => 1);
+		$verdict['thold'] = api_plugin_required_by('thold');
 
 		break;
 	case 'required_installed':

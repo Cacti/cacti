@@ -72,6 +72,12 @@ function poller_connect_to_remote($id) {
 	$GLOBALS['replicated'][] = $id;
 	return $GLOBALS['remote'];
 }
+function remote_poller_up($id) {
+	return true;
+}
+function replicate_table_to_poller($cnn_id, $data, $table) {
+	$GLOBALS['pushed'][] = [$table, $data];
+}
 function kill_session_var($name) {
 	unset($_SESSION[$name]);
 }
@@ -89,6 +95,7 @@ cacti_fixture_source_function($root . '/lib/html_form.php', 'form_secret_value',
 cacti_fixture_source_function($root . '/include/csrf.php', 'csrf_require_post', '');
 cacti_fixture_source_function($root . '/pollers.php', 'poller_stored_dbpass', '');
 cacti_fixture_source_function($root . '/pollers.php', 'poller_saved_test_dbpass', '');
+cacti_fixture_source_function($root . '/pollers.php', 'poller_push_row_to_remote', '');
 cacti_fixture_source_function($root . '/pollers.php', 'form_save', 'SecretCollectorSave');
 cacti_fixture_source_function($root . '/user_domains.php', 'form_save', 'SecretDomainSave');
 cacti_fixture_source_function($root . '/user_domains.php', 'user_domains_validate_name', 'SecretDomainSave');
@@ -153,7 +160,7 @@ foreach (['collector', 'domain'] as $kind) {
 	}
 	foreach ($modes as $mode) {
 		$GLOBALS['settings_realm'] = $mode !== 'no-settings';
-		$_SESSION = [];
+		$_SESSION = $pushed = [];
 		$_REQUEST = $kind === 'collector' ? $collector : $domain;
 		db_execute_prepared('DELETE FROM ' . $table);
 		$db->exec('DELETE FROM user_domains');
@@ -207,6 +214,10 @@ foreach (['collector', 'domain'] as $kind) {
 		}
 		if ($mode === 'moved-typed') {
 			check(db_fetch_cell_prepared('SELECT dbhost FROM poller') === 'moved.example', 'Collector database host did not change with a typed password');
+		}
+		if ($kind === 'collector' && $mode === 'replace') {
+			// A saved collector row, with its time zone, is sent to the collector's own database.
+			check(count($pushed) === 1 && $pushed[0][0] === 'poller' && $pushed[0][1][0]['timezone'] === 'UTC', 'Saved collector row was not sent to the collector');
 		}
 		if ($kind === 'domain' && $ldap_uri) {
 			$ldap = ldap_connect($ldap_uri);

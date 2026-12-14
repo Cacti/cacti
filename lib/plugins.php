@@ -812,9 +812,11 @@ function api_plugin_can_install($plugin, &$message) {
 function api_plugin_required_by($plugin) {
 	$required_by = array();
 
+	/* every status from 1 up is installed, as in api_plugin_installed(), including
+	   Awaiting Configuration (2) and Awaiting Upgrade (3) */
 	$installed = db_fetch_assoc('SELECT directory
 		FROM plugin_config
-		WHERE status IN (1, 4)
+		WHERE status >= 1
 		ORDER BY directory');
 
 	foreach ($installed as $row) {
@@ -837,6 +839,9 @@ function api_plugin_required_by($plugin) {
  * @return bool|null True when loaded, false when the file failed to load, null when it is missing.
  */
 function api_plugin_include_setup($plugin) {
+	/* setup.php is included in this scope, and plugins read $config at file scope */
+	global $config;
+
 	$plugin_setup = cacti_plugin_path($plugin, 'setup.php');
 
 	if ($plugin_setup === false || !file_exists($plugin_setup)) {

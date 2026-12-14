@@ -54,23 +54,10 @@ function cacti_log($message, $output, $environ) {
 	return true;
 }
 
-$source = file_get_contents(dirname(__DIR__, 4) . '/lib/html_validate.php');
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
-if ($source === false) {
-	throw new \RuntimeException('Unable to read lib/html_validate.php for the validation security-log test.');
-}
-
-if (preg_match('/function security_log_input_validation_failure\(.*?^}\R/ms', $source, $matches) !== 1) {
-	throw new \RuntimeException('Unable to extract security_log_input_validation_failure() for the validation security-log test.');
-}
-
-eval('namespace InputValidationSecurityLogTest;' . $matches[0]);
-
-if (preg_match('/function html_validation_value_text\(.*?^}\R/ms', $source, $matches) !== 1) {
-	throw new \RuntimeException('Unable to extract html_validation_value_text() for the validation security-log test.');
-}
-
-eval('namespace InputValidationSecurityLogTest;' . $matches[0]);
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html_validate.php', 'security_log_input_validation_failure', __NAMESPACE__);
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/html_validate.php', 'html_validation_value_text', __NAMESPACE__);
 
 beforeEach(function () {
 	$GLOBALS['validation_security_logs'] = array();

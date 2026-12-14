@@ -42,6 +42,12 @@ namespace FuzzedRequestProbe {
 			};
 		}
 	}
+
+	class CactiSecureHeaders {
+		public static function getNonceAttribute() {
+			return '';
+		}
+	}
 }
 
 namespace {
@@ -177,7 +183,10 @@ function validate_relative_path_within($file, $base) {
 	return $GLOBALS['probe']['scenario']['path'];
 }
 
-function package_file_get_contents($file) {
+function package_file_get_contents($file, &$listed_name = null) {
+	/* the package lists the file, as package_diff_file() reads only such a file */
+	$listed_name = 'scripts/fuzzed.php';
+
 	return "new\nfile";
 }
 
@@ -290,6 +299,27 @@ switch ($scenario['case']) {
 
 		break;
 	case 'group_edit':
+		/* the page helpers the General tab of a new group draws with */
+		function api_plugin_hook($name) {
+		}
+		function form_start($action) {
+		}
+		function html_start_box($title, ...$args) {
+			print $title;
+		}
+		function draw_edit_form($form) {
+		}
+		function html_end_box(...$args) {
+		}
+		function form_save_button(...$args) {
+		}
+		function is_user_group_realm_allowed($realm, $group_id) {
+			return false;
+		}
+
+		$config['url_path']     = '/cacti/';
+		$fields_user_group_edit = array('name' => array('method' => 'textbox', 'value' => '|arg1:name|'));
+
 		probe_function('user_group_admin.php', 'group_edit');
 
 		break;

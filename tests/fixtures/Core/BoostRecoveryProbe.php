@@ -17,7 +17,8 @@
  * Collector whose database answers the reads given in order, with false as
  * db_fetch_cell() and db_fetch_assoc_prepared() answer on error. "owned" lists
  * the Data Sources the main server still assigns to the collector, or is false
- * when that could not be read. Prints whether the transfer failed, how often
+ * when that could not be read. The reads also answer the check of the others'
+ * data_local rows and Device collectors. Prints whether the transfer failed, how often
  * the collector was set online, and the rows sent and removed.
  *
  *   php BoostRecoveryProbe.php '{"reads":["2026-01-01 00:00:00",[...],null],"owned":[11]}'
@@ -96,6 +97,8 @@ function recovery_delete_acknowledged_rows($rows, $conn) {
 
 	return true;
 }
+
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/poller_recovery.php', 'recovery_reassigned_local_data_ids', __NAMESPACE__);
 
 $result = \cacti_fixture_source_block(
 	dirname(__DIR__, 3) . '/poller_recovery.php',
