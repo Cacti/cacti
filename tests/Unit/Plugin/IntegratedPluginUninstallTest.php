@@ -30,6 +30,7 @@
 test('integrated plugins are forgotten without running their own uninstall', function () {
 	$root = sys_get_temp_dir() . '/cacti_ipu_' . getmypid() . '_' . uniqid();
 	mkdir($root . '/plugins/probe', 0755, true);
+	file_put_contents($root . '/poller.php', '<?php');
 
 	$marker = $root . '/uninstalled';
 
@@ -43,6 +44,7 @@ function plugin_probe_uninstall() {
 <?php
 define('CACTI_PATH_BASE', $argv[2]);
 define('CACTI_PATH_PLUGINS', $argv[2] . '/plugins');
+define('CACTI_PATH_LIBRARY', $argv[2]);
 
 $GLOBALS['plugins_integrated'] = ['probe'];
 $GLOBALS['statements']         = [];
@@ -50,12 +52,30 @@ $GLOBALS['statements']         = [];
 function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = 0) {
 }
 
+function cacti_sizeof($array) {
+	return is_countable($array) ? count($array) : 0;
+}
+
 function get_username($user = 0) {
 	return 'admin';
 }
 
+function read_config_option($name, $force = false) {
+	return 300;
+}
+
+function array_rekey($array, $key, $value) {
+	return [];
+}
+
 function db_fetch_cell_prepared($sql, $params = [], $col = '', $log = true) {
 	return 0;
+}
+
+function db_fetch_assoc($sql, $log = true) {
+	$GLOBALS['statements'][] = 'replicate: ' . (str_contains($sql, 'FROM poller') ? 'poller' : $sql);
+
+	return [];
 }
 
 function db_execute_prepared($sql, $params = [], $log = true) {
@@ -92,6 +112,7 @@ PHP;
 	}
 
 	unlink($root . '/plugins/probe/setup.php');
+	unlink($root . '/poller.php');
 	rmdir($root . '/plugins/probe');
 	rmdir($root . '/plugins');
 	rmdir($root);
@@ -102,5 +123,6 @@ PHP;
 	expect(json_decode(implode("\n", $output), true))->toBe([
 		'DELETE FROM plugin_config WHERE directory = ? [probe]',
 		'DELETE FROM plugin_db_changes WHERE plugin = ? [probe]',
+		'replicate: poller',
 	]);
 });
