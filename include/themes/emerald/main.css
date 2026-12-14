@@ -1909,6 +1909,12 @@ th.sortable {
 	padding-right: 8px;
 }
 
+/* The sort arrow sits 3px in from the cell edge and is about 7px wide, so
+   leave room for it; otherwise right-aligned titles run into the arrow. */
+.tableHeader th.sortable > div {
+	padding-right: 14px;
+}
+
 .tableHeaderColumnSelected {
 	background: var(--dp-accent-soft);
 }
@@ -3765,12 +3771,22 @@ text.bb-chart-arcs-gauge-title {
 	--cc-sev-up: #5cc46a;
 	--cc-sev-warn: #ffab52;
 	--cc-sev-down: #ff6b6b;
-	--cc-series-1: #6fe05f;
+	--cc-series-1: #19e619;
 	--cc-series-2: #4fd8e8;
-	--cc-series-3: #b1e356;
+	--cc-series-3: #f2d45c;
 	--cc-series-4: #e8a0d0;
 	--cc-series-5: #8fb6e8;
-	--cc-series-6: #ffab52;
+	--cc-series-6: #abe3c7;
+	--cc-series-7: #e847f0;
+	--cc-series-8: #f292fc;
+	--cc-series-9: #8c7ff5;
+	--cc-series-10: #e9d1b4;
+	--cc-series-11: #f151b0;
+	--cc-series-12: #3eefba;
+	--cc-series-13: #cff8a5;
+	--cc-series-14: #c7ee2b;
+	--cc-series-15: #d9867d;
+	--cc-series-16: #ee652b;
 }
 /* Status pills draw white 11px text on the severity colour mixed with black; the brighter Emerald
    severity colours need a darker mix to keep 4.5:1 */
