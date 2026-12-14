@@ -46,43 +46,118 @@ function mikrotik_snmp_native() : mixed {
 	return $native['result'];
 }
 
+/**
+ * Stand-in for snmp2_get() that answers with the queued result.
+ *
+ * @param mixed ...$args Ignored.
+ *
+ * @return mixed The queued result.
+ */
 function snmp2_get(mixed ...$args) : mixed {
 	return mikrotik_snmp_native();
 }
 
+/**
+ * Stand-in that accepts every SNMP option.
+ *
+ * @param mixed ...$args Ignored.
+ *
+ * @return bool Always true.
+ */
 function cacti_snmp_options_sanitize(mixed ...$args) : bool {
 	return true;
 }
 
+/**
+ * Stand-in that selects the PHP SNMP extension.
+ *
+ * @param mixed ...$args Ignored.
+ *
+ * @return int The PHP method constant.
+ */
 function snmp_get_method(mixed ...$args) : int {
 	return SNMP_METHOD_PHP;
 }
 
+/**
+ * Stand-in for the extension's quick print switch.
+ *
+ * @param mixed ...$args Ignored.
+ *
+ * @return void No value is returned.
+ */
 function snmp_set_quick_print(mixed ...$args) : void {
 }
 
+/**
+ * Stand-in that returns the agent name unchanged.
+ *
+ * @param string $hostname The hostname.
+ * @param mixed  ...$args  Ignored.
+ *
+ * @return string The agent name.
+ */
 function snmp_format_agent(string $hostname, mixed ...$args) : string {
 	return $hostname;
 }
 
+/**
+ * Stand-in that trims the value like the real formatter does for plain values.
+ *
+ * @param string $string  The value.
+ * @param mixed  ...$args Ignored.
+ *
+ * @return string The trimmed value.
+ */
 function format_snmp_string(string $string, mixed ...$args) : string {
 	return trim($string);
 }
 
+/**
+ * Record a log entry together with its verbosity level.
+ *
+ * @param string $message The message.
+ * @param bool   $output  Unused.
+ * @param string $environ Unused.
+ * @param mixed  $level   The verbosity level, empty for a default entry.
+ *
+ * @return bool Always true.
+ */
 function cacti_log(string $message, bool $output = false, string $environ = '', mixed $level = '') : bool {
 	$GLOBALS['mikrotik_snmp_logs'][] = [$message, $level];
 
 	return true;
 }
 
+/**
+ * Count an array.
+ *
+ * @param mixed $value The value.
+ *
+ * @return int The number of elements.
+ */
 function cacti_sizeof(mixed $value) : int {
 	return is_array($value) ? count($value) : 0;
 }
 
+/**
+ * Stand-in for the SNMP retries setting.
+ *
+ * @param mixed ...$args Ignored.
+ *
+ * @return int Always zero.
+ */
 function read_config_option(mixed ...$args) : int {
 	return 0;
 }
 
+/**
+ * Return the device row the script reads.
+ *
+ * @param mixed ...$args Ignored.
+ *
+ * @return array The device row.
+ */
 function db_fetch_row_prepared(mixed ...$args) : array {
 	return [
 		'hostname'             => '192.0.2.1', 'snmp_community' => 'public', 'snmp_version' => '2',
@@ -164,3 +239,13 @@ test('a real failure still reads U and is logged as a warning', function (string
 	'authentication' => ['snmp2_get(): Authentication failure (incorrect password, community or key)'],
 	'no message'     => [''],
 ]);
+
+test('every banned-strings list recognises the extension wording for the end of the MIB', function () {
+	$root = dirname(__DIR__, 3);
+
+	foreach (['/lib/snmp.php', '/include/global_arrays.php'] as $file) {
+		$source = file_get_contents($root . $file);
+
+		expect(preg_match("/\\\$banned_snmp_strings\\s*=\\s*\\[[^\\]]*'No more'/", $source))->toBe(1, $file);
+	}
+});
