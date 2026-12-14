@@ -14,38 +14,9 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
-
-const layoutSource = fs.readFileSync(
-	path.join(__dirname, '..', '..', 'include', 'layout.js'),
-	'utf8'
-);
-
-function extractFunction(name) {
-	const start = layoutSource.indexOf(`function ${name}(`);
-
-	assert.notEqual(start, -1, `${name}() must exist`);
-
-	const bodyStart = layoutSource.indexOf('{', start);
-	let depth = 0;
-
-	for (let offset = bodyStart; offset < layoutSource.length; offset++) {
-		if (layoutSource[offset] === '{') {
-			depth++;
-		} else if (layoutSource[offset] === '}') {
-			depth--;
-
-			if (depth === 0) {
-				return layoutSource.slice(start, offset + 1);
-			}
-		}
-	}
-
-	throw new Error(`Unable to extract ${name}()`);
-}
+const { extractLayoutFunction: extractFunction } = require('./layout_source');
 
 /* runs raiseMessage() with the given pending message and returns what was displayed and left pending */
 function raise(pending) {
