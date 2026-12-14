@@ -2096,6 +2096,10 @@ msgid "Export SNMP Options"
 msgstr ""
 
 #: automation_snmp.php
+msgid "The duplicated SNMP option name cannot exceed 100 characters."
+msgstr ""
+
+#: automation_snmp.php
 msgid "SNMP Options has been Duplicated."
 msgstr ""
 
