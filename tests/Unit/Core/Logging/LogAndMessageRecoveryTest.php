@@ -52,6 +52,13 @@ test('logging continues after a message that could not be logged', function () {
 	expect($result)->toBe(['thrown' => 'TypeError', 'logged' => true, 'lines' => ['TEST after'], 'database_log' => true]);
 });
 
+test('an empty message is not logged and does not affect the next one', function () {
+	expect(cacti_log(''))->toBeFalse()
+		->and(cacti_log("  \n"))->toBeFalse()
+		->and(cacti_log('after', false, 'TEST'))->toBeTrue();
+	expect(file($this->log))->toHaveCount(1);
+});
+
 test('a message stored as plain text is displayed', function () {
 	$_SESSION[SESS_MESSAGES] = ['notice' => 'Saved by a plugin', 'other' => ['message' => 'Second', 'level' => MESSAGE_LEVEL_INFO]];
 
