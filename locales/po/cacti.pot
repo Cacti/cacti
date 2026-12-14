@@ -13326,12 +13326,7 @@ msgid "Add Missing Data Sources"
 msgstr ""
 
 #: include/global_settings.php
-msgid ""
-"When an RRDfile update fails because the RRDfile does not contain a Data "
-"Source that its Data Template defines, add the missing Data Source to the "
-"RRDfile with 'rrdtool tune' and retry the update.  Each Data Source added is "
-"logged as a WARNING.  When disabled, the update failure is logged and the "
-"RRDfile is left unchanged.  Requires RRDtool 1.5 or later."
+msgid "When an RRDfile update fails because the RRDfile does not contain a Data Source that its Data Template defines, add the missing Data Source to the RRDfile with 'rrdtool tune' and retry the update.  Each Data Source added is logged as a WARNING.  When disabled, the update failure is logged and the RRDfile is left unchanged.  Requires RRDtool 1.5 or later."
 msgstr ""
 
 #: include/global_settings.php
@@ -13381,6 +13376,14 @@ msgstr ""
 
 #: include/global_settings.php
 msgid "RRDtool Proxy Server"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Additional RRDfile Folders"
+msgstr ""
+
+#: include/global_settings.php
+msgid "Cacti creates and updates RRDfiles only in its RRA folder.  If some of your RRDfiles are stored elsewhere, for example through a symbolic link to another disk, enter each of those folders here as an absolute path, one per line."
 msgstr ""
 
 #: include/global_settings.php
@@ -14455,6 +14458,16 @@ msgid "Added by Cacti Automation"
 msgstr ""
 
 #: lib/api_automation.php
+#, php-format
+msgid "ERROR: Network '%s' is Invalid.  Wildcards must be the trailing octets, such as 10.1.*.*."
+msgstr ""
+
+#: lib/api_automation.php
+#, php-format
+msgid "ERROR: Network '%s' is Invalid."
+msgstr ""
+
+#: lib/api_automation.php
 msgid "ERROR: IP ranges in the form of range1-range2 are no longer supported."
 msgstr ""
 
@@ -14636,16 +14649,6 @@ msgstr ""
 
 #: lib/api_automation.php
 msgid "Automation Device Rule Import data is either for another object type or not JSON formatted."
-msgstr ""
-
-#: lib/api_automation.php
-#, php-format
-msgid "ERROR: Network '%s' is Invalid.  Wildcards must be the trailing octets, such as 10.1.*.*."
-msgstr ""
-
-#: lib/api_automation.php
-#, php-format
-msgid "ERROR: Network '%s' is Invalid."
 msgstr ""
 
 #: lib/api_automation.php
@@ -19266,10 +19269,6 @@ msgid "default"
 msgstr ""
 
 #: lib/ping.php
-msgid "IPv6 support seems to be missing!"
-msgstr ""
-
-#: lib/ping.php
 #, php-format
 msgid "UDP ping error: %s"
 msgstr ""
@@ -19305,6 +19304,10 @@ msgstr ""
 
 #: lib/ping.php
 msgid "Ping not performed due to setting."
+msgstr ""
+
+#: lib/ping.php
+msgid "IPv6 support seems to be missing!"
 msgstr ""
 
 #: lib/plugins.php
