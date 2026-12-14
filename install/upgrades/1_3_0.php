@@ -719,6 +719,8 @@ function upgrade_to_1_3_0() : void {
 		db_install_execute('ALTER TABLE  user_domains_ldap ADD COLUMN bind_timeout INT unsigned NOT NULL default 2 AFTER network_timeout');
 	}
 
+	upgrade_audit_1_3_0();
+
 	// Runs last: reads the now schema-complete user_domains/user_domains_ldap
 	// rows (every legacy column above has landed) before dropping them.
 	login_providers_convert_1_3_0();
@@ -1445,4 +1447,313 @@ function upgrade_input_data_1_3_0() : void {
 			WHERE dtd.id = data_input_data.data_template_data_id
 			AND dif.id = data_input_data.data_input_field_id
 		)');
+}
+
+/**
+ * Adopt the tables, settings and permissions of the Audit plugin, now that
+ * the Audit Log is part of Cacti.
+ *
+ * Existing tables are kept as they are, so no audit history is lost.  Columns
+ * and indexes that an older plugin release lacked are added, a table carrying
+ * a plugin_ prefix is renamed, and the user_log indexes the plugin created on
+ * request become core indexes.  This runs before the installer removes the
+ * plugin's realms, so their holders are granted the core realms first.
+ */
+function upgrade_audit_1_3_0() : void {
+	upgrade_audit_rename_tables_1_3_0();
+	upgrade_audit_schema_1_3_0();
+	upgrade_audit_settings_1_3_0();
+	upgrade_audit_realms_1_3_0();
+}
+
+/**
+ * Drop the plugin_ prefix from any Audit table that carries it.  When both
+ * names exist, the prefixed table replaces the other only while that one is
+ * empty; otherwise both are kept and the prefixed one is reported.
+ */
+function upgrade_audit_rename_tables_1_3_0() : void {
+	// Children first, so that an empty audit_log is no longer referenced when it is replaced
+	foreach (['audit_syslog_delivery', 'audit_user_log_state', 'audit_log'] as $table) {
+		$legacy = 'plugin_' . $table;
+
+		if (!db_table_exists($legacy, false)) {
+			continue;
+		}
+
+		if (db_table_exists($table, false)) {
+			if (db_fetch_cell('SELECT COUNT(*) FROM `' . $table . '`') > 0) {
+				cacti_log(sprintf('WARNING: Both %s and %s exist and hold rows.  %s is used and %s was left in place for review.', $legacy, $table, $table, $legacy), false, 'INSTALL');
+
+				continue;
+			}
+
+			// An empty audit_log may still be referenced by an audit_syslog_delivery
+			db_install_execute('SET FOREIGN_KEY_CHECKS = 0');
+			db_install_drop_table($table);
+			db_install_execute('SET FOREIGN_KEY_CHECKS = 1');
+		}
+
+		db_install_rename_table($legacy, $table);
+	}
+}
+
+/**
+ * Create the Audit tables, or bring the ones an older plugin release created
+ * up to the current layout, and add the user_log indexes Audit reads through.
+ */
+function upgrade_audit_schema_1_3_0() : void {
+	db_install_execute("CREATE TABLE IF NOT EXISTS `audit_log` (
+		`id` bigint(20) unsigned NOT NULL auto_increment,
+		`page` varchar(40) default NULL,
+		`user_id` int(10) unsigned default NULL,
+		`action` varchar(20) default NULL,
+		`request_status` varchar(20) NOT NULL default 'unknown',
+		`ip_address` varchar(40) default NULL,
+		`user_agent` varchar(256) default NULL,
+		`event_time` timestamp default CURRENT_TIMESTAMP,
+		`post` longblob,
+		`object_data` longblob,
+		`external_status` varchar(20) NOT NULL default 'unknown',
+		`external_error` varchar(1024) default NULL,
+		`event_uuid` char(36) default NULL,
+		`correlation_id` char(36) default NULL,
+		`event_type` varchar(100) NOT NULL default 'cacti.request',
+		`event_category` varchar(40) NOT NULL default 'configuration',
+		`severity` varchar(12) NOT NULL default 'info',
+		`actor_type` varchar(20) NOT NULL default 'user',
+		`target_type` varchar(64) default NULL,
+		`target_id` varchar(128) default NULL,
+		`operation_outcome` varchar(20) NOT NULL default 'unknown',
+		`outcome_reason` varchar(255) default NULL,
+		`http_method` varchar(10) default NULL,
+		`http_status` smallint(5) unsigned default NULL,
+		`completed_time` datetime(6) default NULL,
+		`duration_ms` bigint(20) unsigned default NULL,
+		`details` longblob,
+		`previous_hash` char(64) default NULL,
+		`integrity_hash` char(64) default NULL,
+		`external_attempts` int(10) unsigned NOT NULL default '0',
+		`external_last_attempt` datetime(6) default NULL,
+		`external_delivered_time` datetime(6) default NULL,
+		PRIMARY KEY (`id`),
+		UNIQUE KEY `event_uuid` (`event_uuid`),
+		KEY `user_id` (`user_id`),
+		KEY `page` (`page`),
+		KEY `ip_address` (`ip_address`),
+		KEY `event_time` (`event_time`),
+		KEY `action` (`action`),
+		KEY `correlation_id` (`correlation_id`),
+		KEY `event_type` (`event_type`),
+		KEY `operation_outcome` (`operation_outcome`),
+		KEY `external_status` (`external_status`)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Audit Log for all GUI activities'");
+
+	// Early plugin releases recorded the request state in an outcome column
+	db_install_add_column('audit_log', ['name' => 'object_data', 'type' => 'longblob', 'NULL' => true]);
+
+	if (db_column_exists('audit_log', 'outcome', false)) {
+		if (!db_column_exists('audit_log', 'request_status', false)) {
+			db_install_execute("ALTER TABLE audit_log CHANGE COLUMN outcome request_status varchar(20) NOT NULL default 'unknown'");
+		} else {
+			db_install_execute("UPDATE audit_log
+				SET request_status = outcome
+				WHERE request_status = 'unknown'");
+
+			db_install_drop_column('audit_log', 'outcome');
+		}
+	} else {
+		db_install_add_column('audit_log', ['name' => 'request_status', 'type' => 'varchar(20)', 'NULL' => false, 'default' => 'unknown', 'after' => 'action']);
+	}
+
+	db_install_execute("UPDATE audit_log
+		SET request_status = CASE request_status
+			WHEN 'attempted' THEN 'started'
+			WHEN 'request_completed' THEN 'completed'
+			WHEN 'request_failed' THEN 'failed'
+			ELSE request_status END
+		WHERE request_status IN ('attempted', 'request_completed', 'request_failed')");
+
+	$columns = [
+		['name' => 'external_status', 'type' => 'varchar(20)', 'NULL' => false, 'default' => 'unknown', 'after' => 'object_data'],
+		['name' => 'external_error', 'type' => 'varchar(1024)', 'NULL' => true, 'after' => 'external_status'],
+		['name' => 'event_uuid', 'type' => 'char(36)', 'NULL' => true],
+		['name' => 'correlation_id', 'type' => 'char(36)', 'NULL' => true],
+		['name' => 'event_type', 'type' => 'varchar(100)', 'NULL' => false, 'default' => 'cacti.request'],
+		['name' => 'event_category', 'type' => 'varchar(40)', 'NULL' => false, 'default' => 'configuration'],
+		['name' => 'severity', 'type' => 'varchar(12)', 'NULL' => false, 'default' => 'info'],
+		['name' => 'actor_type', 'type' => 'varchar(20)', 'NULL' => false, 'default' => 'user'],
+		['name' => 'target_type', 'type' => 'varchar(64)', 'NULL' => true],
+		['name' => 'target_id', 'type' => 'varchar(128)', 'NULL' => true],
+		['name' => 'operation_outcome', 'type' => 'varchar(20)', 'NULL' => false, 'default' => 'unknown'],
+		['name' => 'outcome_reason', 'type' => 'varchar(255)', 'NULL' => true],
+		['name' => 'http_method', 'type' => 'varchar(10)', 'NULL' => true],
+		['name' => 'http_status', 'type' => 'smallint(5)', 'unsigned' => true, 'NULL' => true],
+		['name' => 'completed_time', 'type' => 'datetime(6)', 'NULL' => true],
+		['name' => 'duration_ms', 'type' => 'bigint(20)', 'unsigned' => true, 'NULL' => true],
+		['name' => 'details', 'type' => 'longblob', 'NULL' => true],
+		['name' => 'previous_hash', 'type' => 'char(64)', 'NULL' => true],
+		['name' => 'integrity_hash', 'type' => 'char(64)', 'NULL' => true],
+		['name' => 'external_attempts', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0'],
+		['name' => 'external_last_attempt', 'type' => 'datetime(6)', 'NULL' => true],
+		['name' => 'external_delivered_time', 'type' => 'datetime(6)', 'NULL' => true],
+	];
+
+	foreach ($columns as $column) {
+		db_install_add_column('audit_log', $column);
+	}
+
+	db_install_add_key('audit_log', 'UNIQUE INDEX', 'event_uuid', ['event_uuid']);
+
+	foreach (['user_id', 'page', 'ip_address', 'event_time', 'action', 'correlation_id', 'event_type', 'operation_outcome', 'external_status'] as $key) {
+		db_install_add_key('audit_log', 'INDEX', $key, [$key]);
+	}
+
+	db_install_execute("CREATE TABLE IF NOT EXISTS `audit_syslog_delivery` (
+		`id` bigint(20) unsigned NOT NULL auto_increment,
+		`audit_id` bigint(20) unsigned NOT NULL,
+		`event_uuid` char(36) NOT NULL,
+		`destination_fingerprint` char(64) NOT NULL,
+		`node_id` varchar(255) NOT NULL default 'cacti',
+		`poller_id` varchar(64) default NULL,
+		`state` varchar(20) NOT NULL default 'pending',
+		`attempts` int(10) unsigned NOT NULL default '0',
+		`next_attempt` datetime(6) NOT NULL,
+		`last_attempt` datetime(6) default NULL,
+		`sent_time` datetime(6) default NULL,
+		`last_error` varchar(1024) default NULL,
+		`created_time` datetime(6) NOT NULL,
+		`updated_time` datetime(6) NOT NULL,
+		PRIMARY KEY (`id`),
+		UNIQUE KEY `audit_destination` (`audit_id`, `destination_fingerprint`),
+		KEY `event_uuid` (`event_uuid`),
+		KEY `state_next_attempt` (`state`, `next_attempt`),
+		KEY `destination_state` (`destination_fingerprint`, `state`),
+		CONSTRAINT `fk_audit_syslog_event` FOREIGN KEY (`audit_id`) REFERENCES `audit_log` (`id`) ON DELETE CASCADE
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Remote Syslog delivery queue for audit events'");
+
+	db_install_add_column('audit_syslog_delivery', ['name' => 'node_id', 'type' => 'varchar(255)', 'NULL' => false, 'default' => 'cacti', 'after' => 'destination_fingerprint']);
+	db_install_add_column('audit_syslog_delivery', ['name' => 'poller_id', 'type' => 'varchar(64)', 'NULL' => true, 'after' => 'node_id']);
+
+	// The plugin created node_id without a default when it created the table
+	db_install_execute("ALTER TABLE audit_syslog_delivery ALTER COLUMN node_id SET DEFAULT 'cacti'");
+
+	db_install_execute("CREATE TABLE IF NOT EXISTS `audit_user_log_state` (
+		`source_username` varchar(50) NOT NULL default '0',
+		`source_user_id` mediumint(8) NOT NULL default '0',
+		`source_epoch` bigint(20) unsigned NOT NULL,
+		`source_time` timestamp NOT NULL default CURRENT_TIMESTAMP,
+		`audit_id` bigint(20) unsigned NOT NULL,
+		`retry_count` int(10) unsigned NOT NULL default '0',
+		`processed_time` datetime(6) NOT NULL,
+		PRIMARY KEY (`source_username`, `source_user_id`, `source_epoch`),
+		KEY `pending_retry` (`audit_id`, `retry_count`, `processed_time`),
+		KEY `source_time` (`source_time`)
+	) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Durable deduplication state for user_log ingestion'");
+
+	// audit_id is deliberately not a foreign key, so the state outlives purged audit_log rows
+	$foreign_key = db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM information_schema.TABLE_CONSTRAINTS
+		WHERE CONSTRAINT_SCHEMA = DATABASE()
+		AND TABLE_NAME = ?
+		AND CONSTRAINT_NAME = ?
+		AND CONSTRAINT_TYPE = ?',
+		['audit_user_log_state', 'fk_audit_user_log_state_event', 'FOREIGN KEY']);
+
+	if ($foreign_key > 0) {
+		db_install_execute('ALTER TABLE audit_user_log_state DROP FOREIGN KEY fk_audit_user_log_state_event');
+	}
+
+	// Authentication auditing reads user_log through these, which the plugin only created on request
+	if (db_table_exists('user_log', false)) {
+		db_install_drop_key('user_log', 'INDEX', 'plugin_audit_time');
+		db_install_drop_key('user_log', 'INDEX', 'plugin_audit_result_time');
+
+		db_install_add_key('user_log', 'INDEX', 'audit_time', ['time', 'username', 'user_id']);
+		db_install_add_key('user_log', 'INDEX', 'audit_result_time', ['result', 'time']);
+	}
+}
+
+/**
+ * Drop the plugin_ prefix from Audit settings, keeping a setting already
+ * stored under the new name, and remove the settings only the plugin used.
+ */
+function upgrade_audit_settings_1_3_0() : void {
+	$legacy_settings = db_fetch_assoc_prepared('SELECT name
+		FROM settings
+		WHERE name LIKE ?',
+		['plugin_audit_%']);
+
+	foreach ($legacy_settings as $setting) {
+		// LIKE also takes the underscores as wildcards
+		if (!str_starts_with($setting['name'], 'plugin_audit_')) {
+			continue;
+		}
+
+		$name = substr($setting['name'], strlen('plugin_'));
+
+		if (db_fetch_cell_prepared('SELECT COUNT(*) FROM settings WHERE name = ?', [$name]) > 0) {
+			db_install_execute('DELETE FROM settings
+				WHERE name = ?',
+				[$setting['name']]);
+		} else {
+			db_install_execute('UPDATE settings
+				SET name = ?
+				WHERE name = ?',
+				[$name, $setting['name']]);
+		}
+	}
+
+	// Core owns the user_log indexes and has no install step to finish
+	db_install_execute('DELETE FROM settings
+		WHERE name IN (?, ?)',
+		['audit_user_log_indexes_owned', 'audit_install_incomplete']);
+}
+
+/**
+ * Grant the core Audit realms to every user and group that held the matching
+ * plugin realm, and to the primary administrator.  The installer removes the
+ * plugin realms after the upgrade, so this has to run first.
+ */
+function upgrade_audit_realms_1_3_0() : void {
+	$realms = [
+		'audit.php'        => 31,
+		'audit_manage.php' => 32
+	];
+
+	if (db_table_exists('plugin_realms', false)) {
+		foreach ($realms as $file => $realm_id) {
+			$plugin_realms = db_fetch_assoc_prepared('SELECT id + 100 AS realm_id
+				FROM plugin_realms
+				WHERE plugin = ?
+				AND file = ?',
+				['audit', $file]);
+
+			foreach ($plugin_realms as $plugin_realm) {
+				db_install_execute('INSERT IGNORE INTO user_auth_realm
+					(realm_id, user_id)
+					SELECT ?, user_id
+					FROM user_auth_realm
+					WHERE realm_id = ?',
+					[$realm_id, $plugin_realm['realm_id']]);
+
+				db_install_execute('INSERT IGNORE INTO user_auth_group_realm
+					(group_id, realm_id)
+					SELECT group_id, ?
+					FROM user_auth_group_realm
+					WHERE realm_id = ?',
+					[$realm_id, $plugin_realm['realm_id']]);
+			}
+		}
+	}
+
+	$admin = read_config_option('admin_user');
+
+	if ($admin > 0) {
+		foreach ($realms as $realm_id) {
+			db_install_execute('REPLACE INTO user_auth_realm
+				(realm_id, user_id)
+				VALUES (?, ?)',
+				[$realm_id, $admin]);
+		}
+	}
 }

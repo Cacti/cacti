@@ -126,6 +126,12 @@ function header($line) {
 function api_plugin_hook($name) {
 }
 
+function audit_logout_pre_session_destroy() {
+}
+
+function audit_logout_post_session_destroy() {
+}
+
 function api_plugin_hook_function($name, $data = null) {
 	return $data;
 }
