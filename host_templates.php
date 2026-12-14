@@ -540,6 +540,14 @@ function template_edit() {
 			WHERE id = ?',
 			array(get_request_var('id')));
 
+		if (!cacti_sizeof($host_template)) {
+			raise_message('host_template_not_found', __('Device Template not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_header('host_templates.php');
+
+			exit;
+		}
+
 		$header_label = __esc('Device Templates [edit: %s]', $host_template['name']);
 	} else {
 		$header_label = __('Device Templates [new]');

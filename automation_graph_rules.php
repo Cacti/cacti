@@ -649,6 +649,14 @@ function automation_graph_rules_edit() {
 	if (!isempty_request_var('id')) {
 		$rule = db_fetch_row_prepared('SELECT * FROM automation_graph_rules where id = ?', array(get_request_var('id')));
 
+		if (!cacti_sizeof($rule)) {
+			raise_message('rule_not_found', __('Graph Rule not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_header('automation_graph_rules.php');
+
+			exit;
+		}
+
 		if (!isempty_request_var('graph_type_id')) {
 			$rule['graph_type_id'] = get_request_var('graph_type_id'); # set query_type for display
 		}

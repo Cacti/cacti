@@ -647,6 +647,14 @@ function cdef_edit() {
 
 	if (!isempty_request_var('id')) {
 		$cdef = db_fetch_row_prepared('SELECT * FROM cdef WHERE id = ?', array(get_request_var('id')));
+
+		if (!cacti_sizeof($cdef)) {
+			raise_message('cdef_not_found', __('CDEF not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_header('cdef.php');
+
+			exit;
+		}
 		$header_label = __esc('CDEF [edit: %s]', $cdef['name']);
 	} else {
 		$header_label = __('CDEF [new]');

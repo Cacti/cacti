@@ -694,6 +694,14 @@ function poller_edit() {
 			WHERE id = ?',
 			array(get_request_var('id')));
 
+		if (!cacti_sizeof($poller)) {
+			raise_message('poller_not_found', __('Data Collector not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_header('pollers.php');
+
+			exit;
+		}
+
 		$header_label = __esc('Data Collector [edit: %s]', $poller['name']);
 	} else {
 		$poller = array();
