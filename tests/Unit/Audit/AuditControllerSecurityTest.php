@@ -58,6 +58,16 @@ test('a manual purge keeps events whose Syslog delivery is still in flight', fun
 	expect(substr_count($body, "state IN ('pending', 'retry', 'sending', 'dead_letter')"))->toBe(2);
 });
 
+test('the list reads only the columns it shows, not the request data or details', function () use ($controller) {
+	$start = strpos($controller, 'function audit_log(');
+	$body  = substr($controller, $start, strpos($controller, "\n}\n", $start) - $start);
+
+	expect($body)->not->toContain('SELECT audit_log.*')
+		->toContain('audit_log.event_type, audit_log.target_type, user_auth.username')
+		->not->toContain('audit_log.post')
+		->not->toContain('audit_log.details');
+});
+
 test('selecting the cli user filters the list, the export and the search on user 0', function () use ($controller) {
 	// isempty_request_var() takes 0 for empty, which left the cli choice unfiltered
 	expect(substr_count($controller, "get_request_var('user_id') != '-1'"))->toBe(3)

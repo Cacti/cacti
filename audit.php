@@ -742,7 +742,11 @@ function audit_log(): void {
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows * (get_request_var('page') - 1)) . ',' . $rows;
 
-	$events = db_fetch_assoc_prepared("SELECT audit_log.*, user_auth.username
+	// Only what the list shows: the request data and details can be large, and the details view reads them
+	$events = db_fetch_assoc_prepared("SELECT audit_log.id, audit_log.page, audit_log.user_id,
+			audit_log.action, audit_log.request_status, audit_log.external_status,
+			audit_log.user_agent, audit_log.ip_address, audit_log.event_time,
+			audit_log.event_type, audit_log.target_type, user_auth.username
 		FROM audit_log
 		LEFT JOIN user_auth
 		ON audit_log.user_id=user_auth.id
