@@ -67,6 +67,18 @@ test('a session that signed in before Logout Everywhere ends when its permission
 		->and($never['output'])->toContain('cactiRedirect');
 });
 
+test('ending the sessions of another user keeps the current session and its sign in time', function () {
+	$result = session_revoke_probe(array('mode' => 'revoke', 'user' => 9, 'auth_time' => 1600000000000000));
+
+	expect($result['queries'][0][0])->toBe('REPLACE INTO settings_user (user_id, name, value) VALUES (?, ?, ?)')
+		->and($result['queries'][0][1][0])->toBe(9)
+		->and(array_slice($result['queries'], 1))->toBe(array(
+			array('reset_user_perms', array(9)),
+			array('DELETE FROM sessions WHERE user_id = ? AND id != ?', array(9, '')),
+		))
+		->and($result['session'])->toBe(array('sess_user_id' => 7, 'sess_auth_time' => 1600000000000000));
+});
+
 test('every request ends a session that signed in before Logout Everywhere, whatever its cached permissions', function () {
 	$before = session_revoke_probe(array('mode' => 'bootstrap', 'revoked' => '1700000000500000', 'auth_time' => 1600000000000000));
 	$after  = session_revoke_probe(array('mode' => 'bootstrap', 'revoked' => '1700000000500000', 'auth_time' => 1700000000500000));

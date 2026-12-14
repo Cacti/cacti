@@ -145,29 +145,8 @@ function api_auth_logout_everywhere() {
 		return;
 	}
 
-	$now = (int) (microtime(true) * 1000000);
-
-	/* sessions kept in files cannot be listed, so each checks this mark once its permissions are reset */
-	db_execute_prepared('REPLACE INTO settings_user
-		(user_id, name, value)
-		VALUES (?, ?, ?)',
-		array($user, 'logout_everywhere', $now));
-
-	$_SESSION['sess_auth_time'] = $now;
-
-	reset_user_perms($user);
-
-	/* the session making the request has seen the reset */
-	$_SESSION['sess_user_perms_key'] = db_fetch_cell_prepared('SELECT reset_perms
-		FROM user_auth
-		WHERE id = ?',
-		array($user));
-
 	/* the user's other sessions end too, this one stays so the reply can be sent */
-	db_execute_prepared('DELETE FROM sessions
-		WHERE user_id = ?
-		AND id != ?',
-		array($user, session_id()));
+	auth_revoke_user_sessions($user);
 }
 
 /**

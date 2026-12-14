@@ -4947,6 +4947,44 @@ function auth_session_revoked($user_id) {
 }
 
 /**
+ * Ends the sessions of a user that signed in before now, as Logout Everywhere does. Sessions
+ * kept in files end at their next request through auth_session_revoked(), sessions kept in the
+ * database are removed. The session making the request stays signed in when it belongs to the
+ * user. Used as part of Cacti's lib functionality.
+ *
+ * @param int $user_id The id of the user whose sessions end.
+ *
+ * @return void No value is returned.
+ */
+function auth_revoke_user_sessions($user_id) {
+	$now = (int) (microtime(true) * 1000000);
+	$own = (int) ($_SESSION['sess_user_id'] ?? 0) === (int) $user_id;
+
+	/* sessions kept in files cannot be listed, so each compares this mark with its sign in time */
+	db_execute_prepared('REPLACE INTO settings_user
+		(user_id, name, value)
+		VALUES (?, ?, ?)',
+		array($user_id, 'logout_everywhere', $now));
+
+	reset_user_perms($user_id);
+
+	if ($own) {
+		$_SESSION['sess_auth_time'] = $now;
+
+		/* the session making the request has seen the reset */
+		$_SESSION['sess_user_perms_key'] = db_fetch_cell_prepared('SELECT reset_perms
+			FROM user_auth
+			WHERE id = ?',
+			array($user_id));
+	}
+
+	db_execute_prepared('DELETE FROM sessions
+		WHERE user_id = ?
+		AND id != ?',
+		array($user_id, $own ? session_id() : ''));
+}
+
+/**
  * Build a bcrypt hash that no password verifies against, at the cost that
  * password_hash(PASSWORD_DEFAULT) uses on this PHP, so verifying an unknown
  * user does the same work as verifying a hash stored at that cost. A hash

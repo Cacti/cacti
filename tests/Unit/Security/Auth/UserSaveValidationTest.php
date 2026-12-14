@@ -190,3 +190,19 @@ test('an LDAP domain is saved only when both its domain and LDAP settings are va
 	expect(user_save_probe(array('save_component_domain_ldap' => null, 'save_component_domain' => '1', 'domain_name' => str_repeat('d', 21)), $domain))
 		->toMatchArray(array('tables' => array(), 'errors' => array('domain_name')));
 });
+
+test('locking a user, setting a new password or forcing a password change ends the sessions the user has open', function () {
+	$user = array('id' => 3, 'username' => 'taken', 'realm' => 0, 'password' => 'hash:Old-Passw0rd', 'password_history' => '-1', 'enabled' => 'on', 'locked' => '', 'must_change_password' => '');
+	$edit = array('id' => '3', 'username' => 'taken', 'password' => '', 'password_confirm' => '');
+
+	$revoked = function (array $request, array $stored = array()) use ($user) {
+		return user_save_probe($request, array('users' => array($stored + $user)))['revoked'];
+	};
+
+	expect($revoked($edit + array('locked' => 'on')))->toBe(array(99))
+		->and($revoked(array('id' => '3', 'username' => 'taken')))->toBe(array(99))
+		->and($revoked($edit + array('must_change_password' => 'on')))->toBe(array(99))
+		->and($revoked($edit))->toBe(array())
+		->and($revoked($edit + array('locked' => 'on'), array('locked' => 'on')))->toBe(array())
+		->and($revoked($edit + array('must_change_password' => 'on'), array('must_change_password' => 'on')))->toBe(array());
+});

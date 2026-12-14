@@ -45,6 +45,7 @@ $GLOBALS['probe'] = array(
 	'tables'   => array(),
 	'copied'   => null,
 	'messages' => array(),
+	'revoked'  => array(),
 );
 
 $_SESSION = array('sess_user_id' => 1);
@@ -173,7 +174,7 @@ function form_secret_value($name, $stored) {
 	return $stored;
 }
 
-function user_copy($template, $username, $template_realm, $realm, $overwrite_settings, $overwrite) {
+function user_copy($template, $username, $template_realm, $realm, $overwrite_settings, $overwrite = array()) {
 	$GLOBALS['probe']['copied'] = $username;
 
 	return $username == 'copyfail' ? false : 99;
@@ -195,12 +196,31 @@ function reset_user_perms($id) {
 function header($header) {
 }
 
+function auth_revoke_user_sessions($user_id) {
+	$GLOBALS['probe']['revoked'][] = $user_id;
+}
+
+function sanitize_unserialize_selected_items($items) {
+	return array_map('intval', explode(',', $items));
+}
+
+function cacti_count($value) {
+	return count($value);
+}
+
+function user_group_copy($id, $prefix) {
+	$GLOBALS['probe']['copied'] = $prefix;
+
+	return true;
+}
+
 register_shutdown_function(static function () : void {
 	print json_encode(array(
 		'saved'    => $GLOBALS['probe']['saved'],
 		'tables'   => $GLOBALS['probe']['tables'],
 		'copied'   => $GLOBALS['probe']['copied'],
 		'messages' => $GLOBALS['probe']['messages'],
+		'revoked'  => $GLOBALS['probe']['revoked'],
 		'errors'   => array_values($_SESSION['sess_error_fields'] ?? array()),
 	));
 });

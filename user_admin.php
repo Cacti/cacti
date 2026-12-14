@@ -574,7 +574,7 @@ function form_save() {
 		get_filter_request_var('policy_graph_templates');
 		/* ==================================================== */
 
-		$original_user = db_fetch_row_prepared('SELECT username, enabled, locked
+		$original_user = db_fetch_row_prepared('SELECT username, enabled, locked, must_change_password
 			FROM user_auth
 			WHERE id = ?',
 			array(get_nfilter_request_var('id')));
@@ -710,6 +710,13 @@ function form_save() {
 
 					if ($was_locked !== $is_locked) {
 						log_user_action($save['username'], $is_locked ? 'locked' : 'unlocked');
+					}
+
+					$must_change = ($original_user['must_change_password'] ?? '') !== 'on' && $save['must_change_password'] === 'on';
+
+					/* a lock, a new password or a forced password change ends the sessions the user has open */
+					if ((!$was_locked && $is_locked) || $password != $old_password || $must_change) {
+						auth_revoke_user_sessions($user_id);
 					}
 				}
 
