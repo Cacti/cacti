@@ -1061,7 +1061,12 @@ function grow_right_pane_tree($tree_id, $leaf_id, $host_group_data) {
 			$leaf_names = array();
 		}
 
-		while ($parent != 0) {
+		$visited = array($leaf_id => true);
+
+		// stop at the root, a missing parent, or a stored parent cycle
+		while ($parent != 0 && !isset($visited[$parent])) {
+			$visited[$parent] = true;
+
 			$pleaf = db_fetch_row_prepared('SELECT * FROM graph_tree_items
 				WHERE id = ?',
 				array($parent));

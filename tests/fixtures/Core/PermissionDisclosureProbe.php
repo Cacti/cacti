@@ -25,6 +25,7 @@
  *   tree_item   - is_tree_item_allowed() for each item in "ids"
  *   host_filter - the autocomplete Device filter
  *   search      - the tree search of graph_view.php
+ *   pane_heading - the branches the tree pane names above a device
  *   no_view     - graph_view.php for a user without any graph view
  *
  *   php PermissionDisclosureProbe.php '{"mode":"...","request":{...}}'
@@ -344,6 +345,16 @@ switch ($scenario['mode']) {
 		$vars = \cacti_fixture_source_block($root . '/lib/html_tree.php', __NAMESPACE__, '/^(\t\/\* the tree root shows no device or site.*?^\t\}\n)/ms', array('leaf_id' => 21, 'host_name' => ''));
 
 		$GLOBALS['probe']['result'] = $vars['host_name'];
+
+		break;
+	case 'pane_heading':
+		/* a walk that does not end fails soon */
+		set_time_limit(5);
+
+		$leaf = db_fetch_row_prepared('', array(scenario('id')));
+		$vars = \cacti_fixture_source_block($root . '/lib/html_tree.php', __NAMESPACE__, '/^(\tif \(cacti_sizeof\(\$leaf\) && \$leaf\[\'parent\'\] != 0\) \{\n.*?^\t\}\n)/ms', array('leaf_id' => scenario('id'), 'leaf' => $leaf, 'leaf_type' => 'host', 'leaf_names' => array()));
+
+		$GLOBALS['probe']['result'] = $vars['leaf_names'];
 
 		break;
 	case 'pane_site':

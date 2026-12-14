@@ -176,6 +176,17 @@ test('the tree pane names no site the user may not view from the request', funct
 		->and(permission_disclosure_probe(array('mode' => 'pane_site', 'request' => array('site_id' => 1)))['output'])->toBe('Site');
 });
 
+test('the tree pane names the branches above a device once, also in a stored parent loop', function () {
+	$loop = array(
+		70 => array('parent' => 71, 'title' => 'First'),
+		71 => array('parent' => 70, 'title' => 'Second'),
+		72 => array('parent' => 70, 'host_id' => 2),
+	);
+
+	expect(permission_disclosure_probe(array('mode' => 'pane_heading', 'id' => 22))['output'])->toBe(array('Visible branch'))
+		->and(permission_disclosure_probe(array('mode' => 'pane_heading', 'id' => 72, 'items' => $loop))['output'])->toBe(array('Second', 'First'));
+});
+
 test('graph_view.php tells a user without any graph view so instead of showing a blank page', function () {
 	expect(permission_disclosure_probe(array('mode' => 'no_view')))->toMatchArray(array(
 		'output' => "<font class='txtErrorTextBox'>YOU DO NOT HAVE RIGHTS FOR ANY GRAPH VIEW</font>",
