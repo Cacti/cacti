@@ -37,6 +37,8 @@ if (PHP_SAPI !== 'cli') {
 }
 
 $root = dirname(__DIR__, 2);
+// Credits replicate_out_settings() to the changed-line coverage gates when they run this probe
+require_once $root . '/tests/Helpers/RequestCoverage.php';
 require $root . '/tests/bootstrap-unit.php';
 require_once $root . '/tests/Helpers/FakeMySQLPDO.php';
 require_once CACTI_PATH_LIBRARY . '/poller.php';
