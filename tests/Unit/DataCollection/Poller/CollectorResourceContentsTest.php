@@ -162,6 +162,39 @@ test('collector preserves an existing file after a failed or damaged read and in
 	}
 });
 
+test('collector creates a missing directory inside Cacti and ignores paths that leave it', function () {
+	$fixture = &$GLOBALS['cache_fixture'];
+	$paths   = array('files/new/deep/a.txt', 'files/../../' . basename($this->root) . '-outside.txt', '/files/b.txt', 'files//c.txt', 'C:/files/d.txt');
+	$cwd     = getcwd();
+
+	foreach ($paths as $id => $path) {
+		$fixture['payloads'][$id] = base64_encode('new');
+		$fixture['entries'][]     = array('id' => $id, 'path' => $path, 'attributes' => 0, 'md5sum' => md5('new')); // NOSONAR: content checksum fixture, not a security control
+	}
+
+	/* the working directory is not always the Cacti directory */
+	mkdir($this->root . '/files/elsewhere', 0700);
+	chdir($this->root . '/files/elsewhere');
+
+	try {
+		resource_cache_out('scripts', array('path' => $this->root . '/files', 'recursive' => true));
+	} finally {
+		chdir($cwd);
+	}
+
+	$outside = file_exists($this->root . '-outside.txt');
+
+	if ($outside) {
+		unlink($this->root . '-outside.txt');
+	}
+
+	expect(\file_get_contents($this->root . '/files/new/deep/a.txt'))->toBe('new')
+		->and($outside)->toBeFalse()
+		->and(file_exists($this->root . '/files/b.txt'))->toBeFalse()
+		->and(file_exists($this->root . '/files/c.txt'))->toBeFalse()
+		->and(glob($this->root . '/files/elsewhere/*'))->toBe(array());
+});
+
 test('cache producer retries a failed read and stores the checksum of the bytes it saves (#9243)', function ($directory) {
 	$fixture = &$GLOBALS['cache_fixture'];
 	$file = $this->root . '/files/input.txt';

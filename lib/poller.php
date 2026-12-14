@@ -1511,7 +1511,7 @@ function update_resource_cache($poller_id = 1) {
 				// Skip excluded rows (e.g. plugins/foo/tests/Bar.php) so the
 				// collector never materializes their parent directories before
 				// resource_cache_out() declines to write the files themselves.
-				if (should_ignore_from_replication($path['path'])) {
+				if (should_ignore_from_replication($path['path']) || resource_cache_resolve_path($path['path'], $mpath) === false) {
 					continue;
 				}
 
@@ -1772,6 +1772,33 @@ function poller_cache_resource_file($path, $relative_path, $type) {
 }
 
 /**
+ * Returns the full name of a file in the resource cache. The stored path is
+ * relative to the Cacti directory and has to stay inside it.
+ * Used as part of Cacti's lib functionality.
+ *
+ * @param string $relative_path The path from the resource cache.
+ * @param string $base_path     The Cacti directory.
+ *
+ * @return string|bool The full name, or false when the path is not usable.
+ */
+function resource_cache_resolve_path($relative_path, $base_path) {
+	$normalized = str_replace('\\', '/', (string) $relative_path);
+
+	if (strpos($normalized, "\0") !== false || preg_match('/^[a-zA-Z]:/', $normalized)) {
+		return false;
+	}
+
+	/* an empty part also covers an empty and an absolute path */
+	foreach (explode('/', $normalized) as $part) {
+		if ($part === '' || $part === '.' || $part === '..') {
+			return false;
+		}
+	}
+
+	return $base_path . DIRECTORY_SEPARATOR . $relative_path;
+}
+
+/**
  * Push the cache from the cacti database to the remote database. Check PHP files for errors
  * before placing them on the remote pollers file system. Used as part of Cacti's lib
  * functionality.
@@ -1806,7 +1833,13 @@ function resource_cache_out($type, $path) {
 					continue;
 				}
 
-				$mypath = $config['base_path'] . DIRECTORY_SEPARATOR . $e['path'];
+				$mypath = resource_cache_resolve_path($e['path'], $config['base_path']);
+
+				if ($mypath === false) {
+					cacti_log("WARNING: Ignoring a resource cache entry outside of the Cacti directory", false, 'REPLICATE');
+
+					continue;
+				}
 
 				if (file_exists($mypath)) {
 					$md5sum = md5_file($mypath);
@@ -1815,8 +1848,7 @@ function resource_cache_out($type, $path) {
 				}
 
 				if (!is_dir(dirname($mypath))) {
-					$relative_dir = str_replace($config['base_path'], '', dirname($mypath));
-					mkdir('./' . $relative_dir, 0755, true);
+					mkdir(dirname($mypath), 0755, true);
 				}
 
 				if (is_dir(dirname($mypath))) {
