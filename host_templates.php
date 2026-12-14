@@ -256,6 +256,17 @@ function form_actions() {
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
 					api_device_template_sync_template($selected_items[$i]);
 				}
+
+				/* the template sync leaves out devices that are not up, so say how many were skipped */
+				$skipped = db_fetch_cell_prepared('SELECT COUNT(*)
+					FROM host
+					WHERE status NOT IN (2,3)
+					AND host_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+					$selected_items);
+
+				if ($skipped > 0) {
+					raise_message('host_template_sync_skipped', __('%d Device(s) that are not Up or Recovering were not synchronized.  Use the Devices action \'Sync to Device Template\' to synchronize them.', $skipped), MESSAGE_LEVEL_WARN);
+				}
 			}
 		}
 

@@ -338,6 +338,10 @@ try {
 				return cacti_sizeof($value);
 			}
 
+			function api_device_template_sync_template($template) {
+				$GLOBALS['probe']['out']['synced'][] = $template;
+			}
+
 			$GLOBALS['device_classes'] = array('linux' => 'Linux Related', 'unassigned' => 'Unassigned');
 
 			$pdo->exec('CREATE TABLE graph_templates (id INTEGER)');
@@ -372,6 +376,11 @@ try {
 					'errors'   => array_keys($_SESSION['sess_error_fields'] ?? array()),
 				);
 			}
+
+			/* the sync action ends with exit, so it runs last */
+			$GLOBALS['probe']['messages'] = array();
+			probe_request(array('selected_items' => 'x', 'drp_action' => '3'));
+			\FormProbe\form_actions();
 
 			break;
 		case 'tree_rename':

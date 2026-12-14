@@ -81,6 +81,14 @@ test('a device template keeps a known class and adds only existing graph templat
 		->and($out['dq_valid']['executes'])->toBe(1);
 });
 
+test('syncing a device template says how many devices that are not up were skipped', function () {
+	$res = form_validation_probe('host_template');
+
+	expect($res['out']['synced'])->toBe(['30'])
+		->and($res['messages'])->toBe(['host_template_sync_skipped'])
+		->and($res['headers'])->toContain('Location: host_templates.php?header=false');
+});
+
 test('changing the sort type of a tree sorts the whole tree from its root level', function () {
 	$res = form_validation_probe('tree_save:sort');
 
