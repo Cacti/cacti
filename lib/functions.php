@@ -7408,11 +7408,15 @@ function sanitize_uri(string $uri) : string {
 		 * as having none and picked up a second one, and a URI beginning '?'
 		 * was given another '?' instead of an '&'. */
 		if (!str_contains($uri, 'action=')) {
-			$uri = $uri . (str_contains($uri, '?') ? '&' : '?') . 'action=' . gnrv('action');
+			$action = gnrv('action');
+			$uri    = $uri . (str_contains($uri, '?') ? '&' : '?') . 'action=' . (is_array($action) ? '' : $action);
 		}
 	}
 
 	$uri = str_replace($drop_char_match, $drop_char_replace, strip_tags($uri));
+
+	// no address needs a control character, and browsers drop tabs and line breaks anywhere in one
+	$uri = preg_replace('/[\x00-\x1F\x7F]+/', '', $uri) ?? $uri;
 
 	/* a network-path reference (//host or /\host) would redirect off-site.
 	 * Browsers strip leading C0 controls and whitespace (WHATWG: tab, LF, FF,
