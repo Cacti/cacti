@@ -402,12 +402,22 @@ it('redacts secrets from CLI arguments, including inline and URI-embedded creden
 		'https://user:secret-three@example.com/path',
 		'--description=test',
 		'--proxy=http://operator:secret-four@proxy.example:8080',
+		'--snmp=SnmpCommunity:secret-five',
+		'--snmp=SnmpAuthPassphrase:secret-six',
+		'--snmp=Version:2',
+		'--snmp',
+		'Community:secret-seven',
 	]);
 
 	expect($arguments[1])->toBe('--password=[REDACTED]');
 	expect($arguments[3])->toBe('[REDACTED]');
 	expect($arguments[4])->toBe('https://user:[REDACTED]@example.com/path');
 	expect($arguments[6])->toBe('--proxy=http://operator:[REDACTED]@proxy.example:8080');
+	expect($arguments[7])->toBe('--snmp=SnmpCommunity:[REDACTED]');
+	expect($arguments[8])->toBe('--snmp=SnmpAuthPassphrase:[REDACTED]');
+	expect($arguments[9])->toBe('--snmp=Version:2');
+	expect($arguments[11])->toBe('Community:[REDACTED]');
+	expect(implode(' ', $arguments))->not->toContain('secret-');
 });
 
 it('neutralizes spreadsheet formulas in CSV cells', function () {

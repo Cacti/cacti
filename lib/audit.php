@@ -473,8 +473,9 @@ function audit_bound_log_data(mixed $data, int $depth = 0, ?object $state = null
 }
 
 /**
- * Redacts CLI argument values that look like credentials, handling both
- * '--flag=value' and separate '--flag value' forms, and masks any
+ * Redacts CLI argument values that look like credentials, handling
+ * '--flag=value', separate '--flag value' and setting-in-value
+ * '--snmp=SnmpCommunity:value' forms, and masks any
  * embedded userinfo password in URL-like arguments. Called when logging
  * a CLI script's invocation arguments to the audit log.
  *
@@ -503,6 +504,13 @@ function audit_redact_cli_arguments(array $arguments): array {
 		if (preg_match('/^--?[^=]*(?:pass(?:word)?|phrase|token|secret|api[_-]?key|private[_-]?key|community|credential|authorization|authentication)/i', $argument)) {
 			$redacted[]  = $argument;
 			$redact_next = true;
+
+			continue;
+		}
+
+		// A setting named inside the value, as in --snmp=SnmpCommunity:public
+		if (preg_match('/^((?:--?[^=]*=)?[\w.-]*(?:pass(?:word)?|phrase|token|secret|api[_-]?key|private[_-]?key|community|credential|authorization|authentication)[\w.-]*):(.*)$/i', $argument, $matches)) {
+			$redacted[] = $matches[1] . ':[REDACTED]';
 
 			continue;
 		}
