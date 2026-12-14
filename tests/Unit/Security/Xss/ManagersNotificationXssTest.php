@@ -13,6 +13,11 @@ test('snmp notification fallback output is html escaped', function () use ($mana
 	expect($managersSource)->toContain("print '<td>' . html_escape(\$item['notification']) . '</td>';");
 });
 
+test('both confirmation forms read the action as a number', function () use ($managersSource) {
+	expect(substr_count($managersSource, "name='drp_action' value='\" . get_filter_request_var('drp_action') . \"'>"))->toBe(2)
+		->and($managersSource)->not->toMatch("/value='\" \. get_(?:nfilter_)?request_var\('drp_action'\)/");
+});
+
 require_once __DIR__ . '/../../../Helpers/IsolatedProbe.php';
 
 test('notification confirmation posts back plain selections unchanged', function () {
@@ -30,10 +35,12 @@ test('notification confirmation keeps quoted names inside the hidden input', fun
 		->and($verdict['value'])->toBe($verdict['expected']);
 });
 
-test('notification confirmation preserves quoted action values without adding event attributes', function () {
-	$verdict = cacti_test_isolated_probe(__DIR__ . '/../../../fixtures/Core/ManagersNotificationConfirmationProbe.php', array('action-quoted'));
+test('notification confirmation adds no event attributes and refuses an action that is not a number', function () {
+	$probe   = __DIR__ . '/../../../fixtures/Core/ManagersNotificationConfirmationProbe.php';
+	$verdict = cacti_test_isolated_probe($probe, array('quoted'));
 
-	expect($verdict['inputs'])->toBe(1)
-		->and($verdict['action'])->toBe($verdict['expected_action'])
+	expect($verdict['action'])->toBe('2')
 		->and($verdict['event_attributes'])->toBe(0);
+
+	expect(cacti_test_isolated_probe($probe, array('action-quoted')))->toBe(array('refused' => 'drp_action'));
 });

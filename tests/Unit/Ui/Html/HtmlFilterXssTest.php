@@ -12,30 +12,81 @@
  +-------------------------------------------------------------------------+
 */
 
-$htmlFilterSource = file_get_contents(dirname(__DIR__, 4) . '/lib/html_filter.php');
+/*
+ * CactiTableFilter writes its form id and form action into the form tag and
+ * into an inline script. FilterActionOutputTest covers the action in the script.
+ */
 
-test('form_id is escaped with htmlspecialchars in create_filter', function () use ($htmlFilterSource) {
-	expect(str_contains($htmlFilterSource, 'htmlspecialchars($this->form_id'))
-		->toBeTrue();
-});
+namespace HtmlFilterXssTest;
 
-test('form_action is escaped with htmlspecialchars in create_filter', function () use ($htmlFilterSource) {
-	expect(str_contains($htmlFilterSource, 'htmlspecialchars($this->form_action'))
-		->toBeTrue();
-});
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
-test('form_id escaping uses ENT_QUOTES and UTF-8', function () use ($htmlFilterSource) {
-	expect(str_contains($htmlFilterSource, "htmlspecialchars(\$this->form_id, ENT_QUOTES, 'UTF-8')"))
-		->toBeTrue();
-});
+class CactiSecureHeaders {
+	public static function getNonceAttribute() {
+		return '';
+	}
+}
 
-test('form_action escaping uses ENT_QUOTES and UTF-8', function () use ($htmlFilterSource) {
-	expect(str_contains($htmlFilterSource, "htmlspecialchars(\$this->form_action, ENT_QUOTES, 'UTF-8')"))
-		->toBeTrue();
-});
+function __($text) {
+	return $text;
+}
 
-test('form_id is also escaped in create_javascript', function () use ($htmlFilterSource) {
-	// The JS section also prints form_id for the jQuery selector
-	$count = substr_count($htmlFilterSource, 'htmlspecialchars($this->form_id');
-	expect($count)->toBeGreaterThanOrEqual(2);
+function html_start_box(...$arguments) {
+}
+
+function html_end_box(...$arguments) {
+}
+
+\cacti_fixture_source_block(dirname(__DIR__, 4) . '/lib/html_filter.php', __NAMESPACE__, '/^(class CactiTableFilter \{.*?^\})/ms');
+
+/**
+ * Run one of the private output methods of a table filter.
+ *
+ * @param string $method  The method name
+ * @param string $form_id The form id
+ * @param string $action  The form action
+ *
+ * @return string The output
+ */
+function html_filter_output($method, $form_id, $action) {
+	$filter = new CactiTableFilter('Header', $action, $form_id);
+	$filter->set_filter_array(array('rows' => array(array('filter' => array('method' => 'timespan')))));
+
+	$level = ob_get_level();
+	ob_start();
+
+	try {
+		(new \ReflectionMethod($filter, $method))->invoke($filter);
+	} finally {
+		$output = '';
+
+		while (ob_get_level() > $level) {
+			$output = ob_get_clean() . $output;
+		}
+	}
+
+	return $output;
+}
+
+test('form_id and form_action stay inside their attributes', function ($value) {
+	$html = html_filter_output('create_filter', $value, $value);
+
+	expect($html)->not->toContain('<b id=injected>')
+		->and(preg_match("/<form id='([^']*)' action='([^']*)'>/", $html, $matches))->toBe(1)
+		->and(html_entity_decode($matches[1], ENT_QUOTES | ENT_HTML5))->toBe($value)
+		->and(html_entity_decode($matches[2], ENT_QUOTES | ENT_HTML5))->toBe($value);
+})->with(array(
+	'ordinary'      => 'graphs.php',
+	'single quote'  => "x' onsubmit='alert(1)",
+	'double quote'  => 'x" onsubmit="alert(1)',
+	'markup'        => "x'><b id=injected>",
+	'not ASCII'     => "r\u{e9}seau",
+));
+
+test('form_id stays inside the selector of the script', function () {
+	$html = html_filter_output('create_javascript', "x');alert(1);//</script><b id=injected>", 'graphs.php');
+
+	expect($html)->not->toContain("x');alert(1)")
+		->and($html)->not->toContain('<b id=injected>')
+		->and(substr_count($html, '</script>'))->toBe(1);
 });

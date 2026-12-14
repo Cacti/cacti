@@ -44,7 +44,16 @@ function get_nfilter_request_var($name, $default = '') {
 	return $name === 'drp_action' ? $confirmationAction : ($name === 'id' ? '1' : $default);
 }
 function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = array()) {
-	return get_nfilter_request_var($name);
+	$value = get_nfilter_request_var($name);
+
+	// like the real function, which ends the page with an input error
+	if (filter_var($value, $filter, $options) === false) {
+		ob_end_clean();
+		print json_encode(array('refused' => $name)) . "\n";
+		exit;
+	}
+
+	return (int) $value;
 }
 function escape_page_action($actions, $action) {
 	return '';

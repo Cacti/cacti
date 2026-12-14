@@ -18,6 +18,14 @@
  * so the advisory it guards against remains traceable.
  */
 
+require_once __DIR__ . '/../../../Helpers/SourceSlice.php';
+
+if (!function_exists('__')) {
+	function __($text) {
+		return $text;
+	}
+}
+
 $reportsSource         = file_get_contents(__DIR__ . '/../../../../lib/reports.php');
 $managersSource        = file_get_contents(__DIR__ . '/../../../../managers.php');
 $graphXportSource      = file_get_contents(__DIR__ . '/../../../../graph_xport.php');
@@ -68,16 +76,34 @@ test('GHSA-977w: HTML preview escapes each legend column', function () use ($gra
 	expect($graphXportSource)->toContain("html_escape(\$xport_array['meta']['legend']['col' . \$i])");
 });
 
-test('GHSA-977w: CSV legend export applies RFC 4180 quote doubling', function () use ($graphXportSource) {
-	// CR/LF get flattened to spaces and embedded double-quotes are
-	// doubled so the CSV cell cannot be terminated early.
-	expect($graphXportSource)->toContain('str_replace(array("\r", "\n", \'"\'), array(\' \', \' \', \'""\'), $legend)');
+test('GHSA-977w: CSV legend export keeps each column name in one cell of one line', function () {
+	$stream = fopen('php://temp', 'w+');
+	$names  = array("eth0\r\nnext", 'say "hi"', 'a,b', '=1+1', '@name', 'plain');
+	$legend = array();
+
+	foreach ($names as $key => $name) {
+		$legend['col' . ($key + 1)] = $name;
+	}
+
+	cacti_fixture_source_block(
+		__DIR__ . '/../../../../graph_xport.php',
+		'XssRegressionTest',
+		'/(\$header = array\(__\(\'Date\'\)\);.*?cacti_csv_write_row\(\$csv_stream, \$header\);)/s',
+		array('csv_stream' => $stream, 'xport_array' => array('meta' => array('columns' => count($names), 'legend' => $legend)))
+	);
+
+	rewind($stream);
+	$csv = stream_get_contents($stream);
+
+	expect(substr_count($csv, "\n"))->toBe(1)
+		->and($csv)->toContain('"say ""hi""' . '"')
+		->and(str_getcsv(trim($csv), ',', '"', ''))->toBe(array('Date', 'eth0  next', 'say "hi"', 'a,b', "'=1+1", "'@name", 'plain'));
 });
 
-test('GHSA-977w: CSV cells are wrapped in quotes after sanitisation', function () use ($graphXportSource) {
-	// The defensive escape only works if the final field is actually
-	// emitted as a quoted CSV cell.
-	expect($graphXportSource)->toContain('$header .= \',"\' . str_replace(array("\r", "\n", \'"\'), array(\' \', \' \', \'""\'), $legend) . \'"\';');
+test('GHSA-977w: every CSV line of the export goes through cacti_csv_write_row', function () use ($graphXportSource) {
+	expect($graphXportSource)->not->toContain('fputcsv(')
+		->and($graphXportSource)->not->toMatch('/fwrite\(\$csv_stream|fputs\(\$csv_stream/')
+		->and(substr_count($graphXportSource, 'cacti_csv_write_row($csv_stream, '))->toBeGreaterThanOrEqual(10);
 });
 
 // GHSA-m544: session referer echoed into a JS context without json_encode.
