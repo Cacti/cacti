@@ -67,7 +67,7 @@ function graph_template_to_xml($graph_template_id) {
 	if ((empty($graph_template['id'])) || (empty($graph_template_graph['id']))) {
 		$export_errors++;
 		raise_message(30);
-		cacti_log('ERROR: Invalid Graph Template found in Database for Template ' . $graph_template['name'] . '[' . $graph_template['id'] . '] GTGid: ' . $graph_template_graph['id'] . '.  Please run database repair script to identify and/or correct.', false, 'WEBUI');
+		cacti_log('ERROR: Invalid Graph Template found in Database for Template id ' . $graph_template_id . '.  Please run database repair script to identify and/or correct.', false, 'WEBUI');
 		return;
 	}
 
@@ -115,7 +115,7 @@ function graph_template_to_xml($graph_template_id) {
 							$xml_text .= "\t\t\t<$field_name>hash_" . get_hash_version('gprint_preset') . get_hash_gprint($item[$field_name]) . "</$field_name>\n";
 							break;
 						case 'color_id':
-							$xml_text .= "\t\t\t<$field_name>" . db_fetch_cell_prepared('SELECT hex FROM colors WHERE id = ?', array($item[$field_name])) . "</$field_name>\n";
+							$xml_text .= "\t\t\t<$field_name>" . xml_character_encode(db_fetch_cell_prepared('SELECT hex FROM colors WHERE id = ?', array($item[$field_name]))) . "</$field_name>\n";
 							break;
 						default:
 							$xml_text .= "\t\t\t<$field_name>" . xml_character_encode($item[$field_name]) . "</$field_name>\n";
@@ -487,7 +487,7 @@ function cdef_to_xml($cdef_id) {
  * @return string XML text of encoded VDEF.
  */
 function vdef_to_xml($vdef_id) {
-	global $config;
+	global $config, $export_errors;
 
 	include_once($config['library_path'] . '/vdef.php');
 
@@ -506,8 +506,9 @@ function vdef_to_xml($vdef_id) {
 		array($vdef_id));
 
 	if (empty($vdef['id'])) {
-		$err_msg = 'Invalid VDEF.';
-		return $err_msg;
+		$export_errors++;
+		cacti_log('ERROR: Invalid VDEF found in Graph Template.  Please run database repair script to identify and/or correct.', false, 'WEBUI');
+		return;
 	}
 
 	$xml_text .= '<hash_' . $hash['vdef'] . ">\n";
@@ -856,7 +857,7 @@ function data_query_to_xml($data_query_id) {
 				foreach ($snmp_query_graph_rrd as $item2) {
 					$xml_text .= "\t\t\t\t<item_" . str_pad(strval($i), 3, '0', STR_PAD_LEFT) . ">\n";
 
-					$xml_text .= "\t\t\t\t\t<snmp_field_name>" . $item2['snmp_field_name'] . "</snmp_field_name>\n";
+					$xml_text .= "\t\t\t\t\t<snmp_field_name>" . xml_character_encode($item2['snmp_field_name']) . "</snmp_field_name>\n";
 					$xml_text .= "\t\t\t\t\t<data_template_id>hash_" . get_hash_version('data_template') . get_hash_data_template($item2['data_template_id']) . "</data_template_id>\n";
 					$xml_text .= "\t\t\t\t\t<data_template_rrd_id>hash_" . get_hash_version('data_template_item') . get_hash_data_template($item2['data_template_rrd_id'], 'data_template_item') . "</data_template_rrd_id>\n";
 
@@ -929,6 +930,51 @@ function data_query_to_xml($data_query_id) {
 }
 
 /**
+ * Orders CDEFs and the CDEFs they use so that every used CDEF comes before the CDEFs that use
+ * it. A CDEF that is still being visited is not entered again, so a loop ends, while a CDEF
+ * shared by several others is placed once, before its first user.
+ *
+ * @param array $cdef_ids The ids of the CDEFs to export.
+ *
+ * @return array The CDEF ids, each after the CDEFs it uses.
+ */
+function export_cdef_dependency_order($cdef_ids) {
+	$order    = array();
+	$visiting = array();
+
+	$visit = function ($cdef_id) use (&$visit, &$order, &$visiting) {
+		$cdef_id = (int) $cdef_id;
+
+		if (isset($order[$cdef_id]) || isset($visiting[$cdef_id])) {
+			return;
+		}
+
+		$visiting[$cdef_id] = true;
+
+		$used = db_fetch_assoc_prepared('SELECT value
+			FROM cdef_items
+			WHERE cdef_id = ?
+			AND type = 5
+			ORDER BY sequence',
+			array($cdef_id));
+
+		foreach ($used as $item) {
+			$visit($item['value']);
+		}
+
+		unset($visiting[$cdef_id]);
+
+		$order[$cdef_id] = $cdef_id;
+	};
+
+	foreach ($cdef_ids as $cdef_id) {
+		$visit($cdef_id);
+	}
+
+	return array_values($order);
+}
+
+/**
  * Handles the resolve dependencies. Used as part of Cacti's lib functionality.
  *
  * @param string $type The type.
@@ -971,43 +1017,10 @@ function resolve_dependencies($type, $id, $dep_array) {
 			AND cdef_id > 0
 			GROUP BY cdef_id', array($id));
 
-		$recursive = true;
-		/* in the first turn, search all inherited cdef items related to all cdef's known on highest recursion level */
-		$search_cdef_items = array_rekey($cdef_items, 'cdef_id', 'cdef_id');
-		if (cacti_sizeof($cdef_items) > 0) {
-			while ($recursive) {
-				/* are there any inherited cdef's within those referenced by any graph item?
-				 * search for all cdef_items of type = 5 (inherited cdef)
-				 * but fetch only those related to already given cdef's */
-				$sql = 'SELECT value as cdef_id ' .
-					'FROM cdef_items ' .
-					'WHERE type = 5 ' .
-					'AND ' . array_to_sql_or($search_cdef_items, 'cdef_id');
-
-				$inherited_cdef_items = db_fetch_assoc($sql);
-
-				/* in case we found any */
-				if (cacti_sizeof($inherited_cdef_items) > 0) {
-					/* join all cdef's found
-					 * ATTENTION!
-					 * sequence of parameters matters!
-					 * we must place the newly found inherited items first
-					 * reason is, that during import, the leaves have to be tackled first,
-					 * that is, the inherited items must be placed first so that they are "resolved" (decoded)
-					 * first during re-import */
-					$cdef_items = array_merge_recursive($inherited_cdef_items, $cdef_items);
-					/* for the next turn, search only new cdef's */
-					$search_cdef_items = $inherited_cdef_items;
-				} else {
-					/* else stop recursion */
-					$recursive = false;
-				}
-			}
-
-			foreach ($cdef_items as $item) {
-				if (!isset($dep_array['cdef'][$item['cdef_id']])) {
-					$dep_array = resolve_dependencies('cdef', $item['cdef_id'], $dep_array);
-				}
+		/* the CDEFs used by other CDEFs come first, an import creates them before their users */
+		foreach (export_cdef_dependency_order(array_column($cdef_items, 'cdef_id')) as $cdef_id) {
+			if (!isset($dep_array['cdef'][$cdef_id])) {
+				$dep_array = resolve_dependencies('cdef', $cdef_id, $dep_array);
 			}
 		}
 

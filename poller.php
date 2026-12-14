@@ -122,6 +122,16 @@ if (cacti_sizeof($parms)) {
 				 * and command injection via crafted --poller argument */
 				$poller_id = (int)$value;
 
+				/* an unknown id would add a Data Collector row when the statistics are saved */
+				if ((string) $poller_id !== $value || $poller_id < 1 || !db_fetch_cell_prepared('SELECT id
+					FROM poller
+					WHERE id = ?',
+					array($poller_id), '', true, $poller_db_cnn_id)) {
+					print "ERROR: The Data Collector ($value) does not exist" . PHP_EOL . PHP_EOL;
+					display_help();
+					exit(1);
+				}
+
 				break;
 			case '-d':
 			case '--debug':
@@ -223,7 +233,7 @@ if ($config['connection'] == 'online') {
 snmp_auth_cache_refresh();
 
 // get number of polling items from the database
-$poller_interval = read_config_option('poller_interval');
+$poller_interval = read_poller_interval();
 
 // retrieve the last time the poller ran
 $poller_lastrun  = read_config_option('poller_lastrun_' . $poller_id);
@@ -494,8 +504,9 @@ while ($poller_runs_completed < $poller_runs) {
 			WHERE poller_id = ?
 			AND disabled = ""
 			AND deleted = ""
+			AND availability_method != ?
 			ORDER BY id',
-			array($poller_id));
+			array($poller_id, AVAIL_STREAM));
 
 		if (cacti_sizeof($polling_hosts)) {
 			$polling_hosts = array_merge(array(0 => array('id' => '0')), $polling_hosts);
@@ -508,8 +519,9 @@ while ($poller_runs_completed < $poller_runs) {
 			WHERE poller_id = ?
 			AND disabled = ""
 			AND deleted = ""
+			AND availability_method != ?
 			ORDER BY id',
-			array($poller_id));
+			array($poller_id, AVAIL_STREAM));
 	}
 
 	$hosts_per_process = 0;
@@ -942,7 +954,7 @@ while ($poller_runs_completed < $poller_runs) {
  * @return void No value is returned.
  */
 function poller_heartbeat_check() {
-	$poller_interval = read_config_option('poller_interval');
+	$poller_interval = read_poller_interval();
 
 	$heartbeat_pollers = db_fetch_assoc_prepared('SELECT *, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(last_status) AS heartbeat
 		FROM poller
@@ -1106,7 +1118,7 @@ function poller_replicate_check() {
 		AND dbhost NOT IN ('localhost', '127.0.0.1', '')
 		AND disabled = ''
 		AND sync_interval != 0
-		AND (last_sync = '0000-00-00 00:00:00' OR requires_sync = 'on'
+		AND (last_sync = '0000-00-00 00:00:00' OR requires_sync IN ('on', 'go')
 		OR (UNIX_TIMESTAMP()-UNIX_TIMESTAMP(last_sync) >= IFNULL(sync_interval, ?)))",
 		array($sync_interval));
 

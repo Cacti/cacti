@@ -35,34 +35,36 @@
 function get_rrdfile_names($thread_id = 1, $max_threads = 1) {
 	static $newrows = array();
 
+	/* Stream data sources are written by a receiver and never have poller items */
+	$sql_polled = '(pi.local_data_id IS NOT NULL OR di.type_id IN (' . DATA_INPUT_TYPE_STREAM . ', ' . DATA_INPUT_TYPE_STREAM_QUERY . '))';
+
+	/* a Data Source has one poller item for each of its OIDs, but one RRDfile; every worker needs the same order to take its own part */
+	$sql = 'SELECT dtd.local_data_id, data_source_path, MAX(rrd_num) AS dsses
+		FROM data_template_data AS dtd
+		LEFT JOIN poller_item AS pi
+		ON pi.local_data_id = dtd.local_data_id
+		LEFT JOIN data_input AS di
+		ON di.id = dtd.data_input_id
+		WHERE ' . $sql_polled . '
+		AND data_source_path != ""
+		AND dtd.local_data_id != 0
+		GROUP BY dtd.local_data_id, data_source_path
+		ORDER BY dtd.local_data_id, data_source_path';
+
 	if ($max_threads == 1) {
-		return db_fetch_assoc('SELECT dtd.local_data_id, data_source_path, rrd_num AS dsses
-			FROM data_template_data AS dtd
-			LEFT JOIN poller_item AS pi
-			ON pi.local_data_id = dtd.local_data_id
-			WHERE pi.local_data_id IS NOT NULL
-			AND data_source_path != ""
-			AND dtd.local_data_id != 0');
+		return db_fetch_assoc($sql);
 	} elseif (cacti_sizeof($newrows)) {
-		return $newrows[$thread_id];
+		return isset($newrows[$thread_id]) ? $newrows[$thread_id] : array();
 	} else {
-		$dsses_total = db_fetch_cell('SELECT SUM(rrd_num)
-			FROM data_template_data AS dtd
-			LEFT JOIN poller_item AS pi
-			ON pi.local_data_id = dtd.local_data_id
-			WHERE pi.local_data_id IS NOT NULL
-			AND data_source_path != ""
-			AND dtd.local_data_id != 0');
+		$rows = db_fetch_assoc($sql);
+
+		if (!cacti_sizeof($rows)) {
+			return array();
+		}
+
+		$dsses_total = array_sum(array_column($rows, 'dsses'));
 
 		$split_size = ceil($dsses_total / $max_threads);
-
-		$rows = db_fetch_assoc('SELECT dtd.local_data_id, data_source_path, rrd_num AS dsses
-			FROM data_template_data AS dtd
-			LEFT JOIN poller_item AS pi
-			ON pi.local_data_id = dtd.local_data_id
-			WHERE pi.local_data_id IS NOT NULL
-			AND data_source_path != ""
-			AND dtd.local_data_id != 0');
 
 		$thread  = 1;
 		$dsses   = 0;
@@ -203,7 +205,44 @@ function dsstats_get_and_store_ds_avgpeak_values($interval, $type, $thread_id = 
  *
  * @return void NULL.
  */
+/**
+ * Validates and formats a numeric metric value for SQL bulk inserts.
+ *
+ * @param mixed $value Raw metric value.
+ *
+ * @return string Safe SQL literal (numeric string or NULL).
+ */
+function dsstats_format_sql_numeric($value) {
+	if ($value === null || $value === '' || $value === '-') {
+		return 'NULL';
+	}
+
+	if (is_int($value) || is_float($value)) {
+		return is_finite((float) $value) ? (string) $value : 'NULL';
+	}
+
+	if (!is_string($value)) {
+		return 'NULL';
+	}
+
+	$trimmed = trim($value);
+	if ($trimmed === '' || $trimmed === '-' || strcasecmp($trimmed, 'U') === 0 || strcasecmp($trimmed, 'NaN') === 0 || strcasecmp($trimmed, '-nan') === 0 || strcasecmp($trimmed, 'NULL') === 0) {
+		return 'NULL';
+	}
+
+	if (is_numeric($trimmed)) {
+		$float_val = (float) $trimmed;
+		return is_finite($float_val) ? $trimmed : 'NULL';
+	}
+
+	return 'NULL';
+}
+
 function dsstats_write_buffer(&$stats_array, $interval) {
+	if (!in_array($interval, array('daily', 'weekly', 'monthly', 'yearly'), true)) {
+		return;
+	}
+
 	/* initialize some variables */
 	$sql_prefix = "INSERT INTO data_source_stats_$interval (local_data_id, rrd_name, average, peak) VALUES";
 	$sql_suffix = ' ON DUPLICATE KEY UPDATE average=VALUES(average), peak=VALUES(peak)';
@@ -219,10 +258,12 @@ function dsstats_write_buffer(&$stats_array, $interval) {
 			/* some additional sanity checking */
 			if (is_array($stats) && cacti_sizeof($stats)) {
 				foreach($stats as $rrd_name => $avgpeak_stats) {
-					$row = ($i == 1 ? ' ':', ') . "('" . $local_data_id . "','" .
-						$rrd_name . "','" .
-						$avgpeak_stats['AVG'] . "','" .
-						$avgpeak_stats['MAX'] . "')";
+					$avg = dsstats_format_sql_numeric(isset($avgpeak_stats['AVG']) ? $avgpeak_stats['AVG'] : null);
+					$max = dsstats_format_sql_numeric(isset($avgpeak_stats['MAX']) ? $avgpeak_stats['MAX'] : null);
+					$row = ($i == 1 ? ' ':', ') . '(' . (int) $local_data_id . ',' .
+						db_qstr((string) $rrd_name) . ',' .
+						$avg . ',' .
+						$max . ')';
 
 					/* count only the row just appended to the batch */
 					$outbuf     .= $row;
@@ -471,9 +512,19 @@ function dsstats_obtain_data_source_avgpeak_values($local_data_id, $rrdfile, $in
 
 								break;
 							} else {
-								if (isset($position[$index]) && cacti_sizeof($position[$index])) {
-									foreach($position[$index] as $dsname => $stat) {
-										$dsvalues[$dsname][$stat] = trim($line);
+								$trimmed_line = trim($line);
+								if (stripos($trimmed_line, 'ERROR:') === 0) {
+									continue;
+								}
+
+								if (is_numeric($trimmed_line) ||
+									strcasecmp($trimmed_line, 'nan') === 0 ||
+									strcasecmp($trimmed_line, '-nan') === 0 ||
+									strcasecmp($trimmed_line, 'u') === 0) {
+									if (isset($position[$index]) && cacti_sizeof($position[$index])) {
+										foreach($position[$index] as $dsname => $stat) {
+											$dsvalues[$dsname][$stat] = $trimmed_line;
+										}
 									}
 								}
 							}
@@ -690,7 +741,6 @@ function dsstats_error_handler($errno, $errmsg, $filename, $linenum, $vars = [])
 function dsstats_poller_output(&$rrd_update_array) {
 	global $config;
 
-	static $ds_types = array();
 	static $ds_multi = array();
 
 	/* suppress warnings */
@@ -718,16 +768,40 @@ function dsstats_poller_output(&$rrd_update_array) {
 			$overhead         = strlen($sql_cache_prefix) + strlen($sql_suffix);
 			$overhead_last    = strlen($sql_last_prefix) + strlen($sql_last_suffix);
 
-			/* determine the keyvalue pairs to decide on how to store data */
-			if (!cacti_sizeof($ds_types)) {
-				$ds_types = array_rekey(
-					db_fetch_assoc('SELECT DISTINCT data_source_name, data_source_type_id, rrd_step, rrd_maximum
-						FROM data_template_rrd AS dtr
-						INNER JOIN data_template_data AS dtd
-						ON dtd.local_data_id = dtr.local_data_id
-						WHERE dtd.local_data_id > 0'),
-					'data_source_name', array('data_source_type_id', 'rrd_step', 'rrd_maximum')
-				);
+			/**
+			 * Two Data Sources can use the same name with a different type, step or
+			 * maximum, so the properties and the last value belong to the pair of
+			 * Data Source and name.
+			 */
+			$ds_types = array();
+			$ds_lasts = array();
+
+			$local_data_ids = array_unique(array_map('intval', array_column($rrd_update_array, 'local_data_id')));
+
+			foreach (array_chunk($local_data_ids, 1000) as $chunk) {
+				$rows = db_fetch_assoc('SELECT SQL_NO_CACHE dtr.local_data_id, dtr.data_source_name,
+					dtr.data_source_type_id, dtd.rrd_step, dtr.rrd_maximum
+					FROM data_template_rrd AS dtr
+					INNER JOIN data_template_data AS dtd
+					ON dtd.local_data_id = dtr.local_data_id
+					WHERE dtr.local_data_id IN (' . implode(', ', $chunk) . ')');
+
+				if (cacti_sizeof($rows)) {
+					foreach ($rows as $row) {
+						$ds_types[$row['local_data_id']][$row['data_source_name']] = $row;
+					}
+				}
+
+				/* not joined by name, as the two name columns can have different collations */
+				$rows = db_fetch_assoc('SELECT SQL_NO_CACHE local_data_id, rrd_name, `value`
+					FROM data_source_stats_hourly_last
+					WHERE local_data_id IN (' . implode(', ', $chunk) . ')');
+
+				if (cacti_sizeof($rows)) {
+					foreach ($rows as $row) {
+						$ds_lasts[$row['local_data_id']][strtolower($row['rrd_name'])] = $row['value'];
+					}
+				}
 			}
 
 			/* make the association between the multi-part name value pairs and the RRDfile internal
@@ -778,33 +852,42 @@ function dsstats_poller_output(&$rrd_update_array) {
 									'Please check your script or data input method for errors.');
 							}
 
-							$lastval = '';
+							$currentval = 'NULL';
+							$lastval    = '';
 
-							if (!isset($ds_types[$result['rrd_name']]['data_source_type_id'])) {
-								$polling_interval = db_fetch_cell_prepared('SELECT rrd_step
-									FROM data_template_data
-									WHERE local_data_id = ?',
-									array($data_source['local_data_id']));
+							if (!isset($ds_types[$data_source['local_data_id']][$ds])) {
+								/* not found by the exact name, so let the database compare it */
+								$row = db_fetch_row_prepared('SELECT dtr.data_source_type_id, dtd.rrd_step, dtr.rrd_maximum
+									FROM data_template_rrd AS dtr
+									INNER JOIN data_template_data AS dtd
+									ON dtd.local_data_id = dtr.local_data_id
+									WHERE dtr.local_data_id = ?
+									AND dtr.data_source_name = ?
+									LIMIT 1',
+									array($data_source['local_data_id'], $ds));
 
-								$ds_type = db_fetch_cell_prepared('SELECT data_source_type_id
-									FROM data_template_rrd
-									WHERE local_data_id = ?',
-									array($data_source['local_data_id']));
-							} else {
-								$polling_interval = $ds_types[$result['rrd_name']]['rrd_step'];
-								$ds_type          = $ds_types[$result['rrd_name']]['data_source_type_id'];
+								if (!cacti_sizeof($row)) {
+									$row = array('data_source_type_id' => '', 'rrd_step' => 0, 'rrd_maximum' => 'U');
+								}
+
+								$ds_types[$data_source['local_data_id']][$ds] = $row;
+							}
+
+							$ds_key = strtolower($ds);
+
+							$polling_interval = $ds_types[$data_source['local_data_id']][$ds]['rrd_step'];
+							$ds_type          = $ds_types[$data_source['local_data_id']][$ds]['data_source_type_id'];
+							$max_value        = $ds_types[$data_source['local_data_id']][$ds]['rrd_maximum'];
+							$ds_last          = isset($ds_lasts[$data_source['local_data_id']][$ds_key]) ? $ds_lasts[$data_source['local_data_id']][$ds_key] : '';
+
+							/* a data source without a usable step is divided by the Poller Interval instead of by zero */
+							if ((int) $polling_interval < 1) {
+								$polling_interval = read_poller_interval();
 							}
 
 							switch ($ds_type) {
 							case 2:	// COUNTER
 							case 6:	// DCOUNTER
-								/* get the last values from the database for COUNTER and DERIVE data sources */
-								$ds_last = db_fetch_cell_prepared('SELECT SQL_NO_CACHE `value`
-									FROM data_source_stats_hourly_last
-									WHERE local_data_id = ?
-									AND rrd_name = ?',
-									array($result['local_data_id'], $result['rrd_name']));
-
 								if ($ds_last == '' || $ds_last == 'NULL') {
 									$currentval = 'NULL';
 								} elseif ($result['output'] == 'NULL') {
@@ -813,8 +896,6 @@ function dsstats_poller_output(&$rrd_update_array) {
 									/* everything is normal */
 									$currentval = $result['output'] - $ds_last;
 								} else {
-									$max_value = $ds_types[$result['rrd_name']]['rrd_maximum'];
-
 									/**
 									 * Possible overflow, see if its 32bit or 64bit.  A counter
 									 * wraps at 2^n, so the delta is 2^n - last + current.  2^64
@@ -844,19 +925,16 @@ function dsstats_poller_output(&$rrd_update_array) {
 
 								$lastval = $result['output'];
 
-								if ($ds_type == 6) {
+								if ($ds_type == 6 && $lastval != 'NULL') {
 									$lastval = round($lastval, 0);
 								}
+
+								/* the next sample in this batch starts from this one */
+								$ds_lasts[$result['local_data_id']][$ds_key] = ($lastval == 'NULL' ? '' : $lastval);
 
 								break;
 							case 3:	// DERIVE
 							case 7:	// DDERIVE
-								// get the last values from the database for COUNTER and DERIVE data sources
-								$ds_last = db_fetch_cell_prepared('SELECT SQL_NO_CACHE `value`
-									FROM data_source_stats_hourly_last
-									WHERE local_data_id = ?
-									AND rrd_name = ?', [$result['local_data_id'], $result['rrd_name']]);
-
 								if ($ds_last == '') {
 									$currentval = 'NULL';
 								} elseif ($result['output'] != 'NULL') {
@@ -871,9 +949,12 @@ function dsstats_poller_output(&$rrd_update_array) {
 
 								$lastval = $result['output'];
 
-								if ($ds_type == 7) {
+								if ($ds_type == 7 && $lastval != 'NULL') {
 									$lastval = round($lastval, 0);
 								}
+
+								/* the next sample in this batch starts from this one */
+								$ds_lasts[$result['local_data_id']][$ds_key] = ($lastval == 'NULL' ? '' : $lastval);
 
 								break;
 							case 4:	// ABSOLUTE
@@ -901,7 +982,7 @@ function dsstats_poller_output(&$rrd_update_array) {
 
 								break;
 							default:
-								cacti_log("WARNING: Unknown RRDtool Data Type '" . $ds_types[$result['rrd_name']]['data_source_type_id'] . "', For '" . $result['rrd_name'] . "'", false, 'DSSTATS');
+								cacti_log("WARNING: Unknown RRDtool Data Type '" . $ds_type . "', For '" . $result['rrd_name'] . "'", false, 'DSSTATS');
 
 								break;
 							}
@@ -919,16 +1000,14 @@ function dsstats_poller_output(&$rrd_update_array) {
 								$last_delim = ', ';
 							}
 
-							if ($currentval == '' || $currentval == '-') {
-								$currentval = 'NULL';
-							}
+							$currentval = dsstats_format_sql_numeric($currentval);
 
 							/* setup the output buffer for the cache first, counting only the row just appended */
 							$row =
 								$cache_delim . '(' .
-								$result['local_data_id'] . ", '" .
-								$result['rrd_name'] . "', '" .
-								$result['time'] . "', " .
+								(int) $result['local_data_id'] . ', ' .
+								db_qstr((string) $result['rrd_name']) . ', ' .
+								db_qstr((string) $result['time']) . ', ' .
 								$currentval . ')';
 
 							$cachebuf   .= $row;
@@ -936,11 +1015,12 @@ function dsstats_poller_output(&$rrd_update_array) {
 
 							/* now do the last value, if applicable */
 							if ($lastval != '') {
+								$safe_lastval = dsstats_format_sql_numeric($lastval);
 								$row =
 									$last_delim . '(' .
-									$result['local_data_id'] . ", '" .
-									$result['rrd_name'] . "', " .
-									$lastval . ', ' .
+									(int) $result['local_data_id'] . ', ' .
+									db_qstr((string) $result['rrd_name']) . ', ' .
+									$safe_lastval . ', ' .
 									$currentval . ')';
 
 								$lastbuf     .= $row;
@@ -1094,6 +1174,11 @@ function dsstats_rrdtool_init() {
 
 	$command = cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' - ';
 
+	/* replace the shell, so that dsstats_rrdtool_close() ends RRDtool itself */
+	if ($config['cacti_server_os'] == 'unix') {
+		$command = 'exec ' . $command;
+	}
+
 	$process = proc_open($command, $fds, $pipes);
 
 	/* make stdin/stdout/stderr non-blocking */
@@ -1129,66 +1214,12 @@ function dsstats_rrdtool_execute($command, &$pipes, $timeout = 60) {
 	$return_code = fwrite($pipes[0], $command);
 
 	if (is_resource($pipes[1])) {
-		/**
-		 * Each response ends with a status line: 'OK u:...', or a bare 'OK'
-		 * from an RRDtool built without getrusage(), or 'ERROR:'.  Output
-		 * such as 'ds[LOOKUPS].index' also contains 'OK',
-		 * so only a complete line may end the read.  Stopping early leaves
-		 * the rest of the response for the next command to read.
-		 */
-		$line     = '';
-		$deadline = microtime(true) + $timeout;
+		$stdout = cacti_rrdtool_read_answer($pipes[1], $timeout, 'The remaining Data Sources of this DSStats process are skipped.', 'DSSTATS');
 
-		while (!feof($pipes[1])) {
-			$wait = $deadline - microtime(true);
+		if ($stdout === null) {
+			$broken = true;
 
-			/**
-			 * Stop reading from an RRDtool that has gone silent.  Its late answer
-			 * would be read by the next command, so close its output, and the
-			 * remaining files of this worker get no statistics.
-			 */
-			if ($wait <= 0) {
-				cacti_log(sprintf('ERROR: RRDtool did not respond within %d seconds.  The remaining Data Sources of this DSStats process are skipped.', $timeout), false, 'DSSTATS');
-
-				fclose($pipes[1]);
-
-				$broken = true;
-
-				return;
-			}
-
-			/* the pipe is non-blocking, so sleep until RRDtool writes */
-			$read   = array($pipes[1]);
-			$write  = null;
-			$except = null;
-
-			if (stream_select($read, $write, $except, (int) $wait, (int) (fmod($wait, 1) * 1000000)) === false) {
-				break;
-			}
-
-			if (!count($read)) {
-				continue;
-			}
-
-			$chunk = fgets($pipes[1], 4096);
-
-			if ($chunk === false || $chunk === '') {
-				continue;
-			}
-
-			$deadline = microtime(true) + $timeout;
-			$stdout .= $chunk;
-			$line .= $chunk;
-
-			if (substr($line, -1) != "\n") {
-				continue;
-			}
-
-			if (rtrim($line, "\r\n") === 'OK' || strpos($line, 'OK u:') === 0 || strpos($line, 'ERROR:') === 0) {
-				break;
-			}
-
-			$line = '';
+			return;
 		}
 	} elseif (!$broken) {
 		cacti_log('ERROR: RRDtool was unable to fork.  Likely RRDtool can not be found or system out of resources.  Blocking subsequent messages.', false, 'POLLER');

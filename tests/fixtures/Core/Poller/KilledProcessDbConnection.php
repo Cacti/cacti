@@ -59,9 +59,18 @@ function db_fetch_row_prepared($sql, $params = [], $log = true, $db_conn = false
 }
 
 function db_fetch_row($sql, $log = true, $db_conn = false) {
+	/* the registry table is already InnoDB with its unique task key */
+	if (strpos($sql, 'information_schema.TABLES') !== false) {
+		return ['engine' => 'InnoDB', 'task_key' => 3];
+	}
+
 	record($sql);
 
 	return $GLOBALS['uptime'] === null ? [] : ['Variable_name' => 'Uptime', 'Value' => $GLOBALS['uptime']];
+}
+
+function db_affected_rows($db_conn = false) {
+	return 1;
 }
 
 function db_fetch_assoc_prepared($sql, $params = [], $log = true, $db_conn = false) {

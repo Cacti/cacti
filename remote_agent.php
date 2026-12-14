@@ -179,6 +179,24 @@ function remote_agent_auth_cache_set($key, $value, $ttl = 30) {
 }
 
 /**
+ * Compare two IP addresses, because IPv6 has several spellings of one address.
+ *
+ * @param string $configured The configured or resolved address.
+ * @param string $client The address of the client.
+ *
+ * @return bool True when both are the same address.
+ */
+function remote_agent_same_address($configured, $client) {
+	if ($configured === $client) {
+		return true;
+	}
+
+	$packed = @inet_pton((string) $configured);
+
+	return $packed !== false && $packed === @inet_pton((string) $client);
+}
+
+/**
  * Handles the remote client authorized. Used as part of Cacti's remote agent functionality.
  *
  * @return bool True on success, false otherwise.
@@ -218,8 +236,8 @@ function remote_client_authorized() {
 			continue;
 		}
 
-		/* Fast-path: exact IP match requires no DNS lookups */
-		if ($poller_host === $client_addr) {
+		/* Fast-path: the same IP address requires no DNS lookups */
+		if (remote_agent_same_address($poller_host, $client_addr)) {
 			return true;
 		}
 
@@ -268,7 +286,7 @@ function remote_client_authorized() {
 		foreach ($forward_records as $record) {
 			$ip = isset($record['ip']) ? $record['ip'] : (isset($record['ipv6']) ? $record['ipv6'] : '');
 
-			if ($ip === $client_addr) {
+			if (remote_agent_same_address($ip, $client_addr)) {
 				$forward_match = true;
 				break;
 			}
@@ -286,6 +304,27 @@ function remote_client_authorized() {
 	remote_agent_auth_cache_set($cache_key, true);
 
 	return true;
+}
+
+/**
+ * Checks that the user a Remote Agent graph request is made for is an existing, enabled user.
+ * Used as part of Cacti's remote agent functionality.
+ *
+ * @param mixed $user_id The user id from the request.
+ *
+ * @return int|false The user id, or false when there is no such enabled user.
+ */
+function remote_agent_validate_effective_user($user_id) {
+	if (!is_numeric($user_id) || $user_id < 1) {
+		return false;
+	}
+
+	$enabled = db_fetch_cell_prepared('SELECT enabled
+		FROM user_auth
+		WHERE id = ?',
+		array($user_id));
+
+	return $enabled == 'on' ? (int) $user_id : false;
 }
 
 /**
@@ -349,9 +388,21 @@ function get_graph_data() {
 		$graph_data_array['graph_theme'] = cacti_validate_theme(get_request_var('graph_theme'));
 	}
 
-	/* set the theme */
+	/* validate the effective user when authentication is active */
 	if (isset_request_var('effective_user')) {
-		$user = get_request_var('effective_user');
+		$user = remote_agent_validate_effective_user(get_request_var('effective_user'));
+
+		if ($user === false) {
+			http_response_code(403);
+			cacti_log('WARNING: Rejected a Remote Agent graph request for an unknown or disabled effective user.', false, 'SECURITY');
+
+			return false;
+		}
+	} elseif (read_config_option('auth_method') != 0) {
+		http_response_code(403);
+		cacti_log('WARNING: Rejected a Remote Agent graph request missing an effective user.', false, 'SECURITY');
+
+		return false;
 	} else {
 		$user = 0;
 	}
@@ -634,7 +685,7 @@ function run_remote_discovery() {
 	$poller_id = cacti_escapeshellarg($config['poller_id']);
 	$network   = cacti_escapeshellarg(get_filter_request_var('network'));
 	$php       = cacti_escapeshellcmd(read_config_option('path_php_binary'));
-	$path      = cacti_escapeshellarg(read_config_option('path_webroot') . '/poller_automation.php');
+	$path      = cacti_escapeshellarg($config['base_path'] . '/poller_automation.php');
 
 	$options   = ' --poller=' . $poller_id . ' --network=' . $network . ' --force';
 	if (isset_request_var('debug')) {

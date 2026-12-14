@@ -23,6 +23,7 @@
 */
 
 require_once($config['include_path'] .'/vendor/csrf/csrf-conf.php');
+require_once(__DIR__ . '/csrf_refused_get.php');
 
 /**
  * Cross site request forgery library. Used as part of Cacti's include functionality.
@@ -210,32 +211,6 @@ function cacti_csrf_external_path_is_safe($path) {
 }
 
 /**
- * Handles the cacti session cookie failure. Used as part of Cacti's include functionality.
- *
- * @param bool $write_log The write log.
- *
- * @return mixed The result of the operation, or false on failure.
- */
-function cacti_session_cookie_failure($write_log = true) {
-	global $config;
-
-	if ($write_log) {
-		cacti_log('ERROR: Browser did not return the Cacti session cookie during CSRF validation; verify url_path and cacti_cookie_domain.', false, 'AUTH');
-		csrf_log(__FUNCTION__, 'Session cookie missing; refusing to redirect into a login loop');
-	}
-
-	while (ob_get_level()) {
-		ob_end_clean();
-	}
-
-	http_response_code(403);
-	header('Content-Type: text/plain; charset=UTF-8');
-	print __('The browser did not return the Cacti session cookie. Ensure cookies are enabled and verify the configured URL path and cookie domain.') . PHP_EOL;
-	print __('Return to Cacti: %s', $config['url_path'] . 'index.php') . PHP_EOL;
-	exit;
-}
-
-/**
  * Handle a request that failed CSRF validation. The installer runs its steps over JSON, so a
  * plain redirect leaves it stuck on a dead XHR. That branch answers with a scoped payload
  * carrying a fresh token instead, which install.js retries against once. See issue #7343. Used as
@@ -244,16 +219,6 @@ function cacti_session_cookie_failure($write_log = true) {
  * @return void No value is returned.
  */
 function csrf_error_callback() {
-	$session_name = session_name();
-
-	// A clean browser may return no cookies when it rejects a mis-scoped session
-	// cookie. Refuse the redirect loop in that case as well, but only write the
-	// diagnostic log when the client returned some other cookie so anonymous
-	// cookie-less requests cannot amplify cacti.log.
-	if ($session_name !== '' && !isset($_COOKIE[$session_name])) {
-		cacti_session_cookie_failure(!empty($_COOKIE));
-	}
-
 	// Resolve session fixation for PHP 5.4
 	if (session_status() === PHP_SESSION_ACTIVE) {
 		session_regenerate_id(true);
@@ -281,20 +246,59 @@ function csrf_error_callback() {
 
 	raise_message('csrf_timeout');
 	ob_end_clean();
-	header('Location: ' . validate_redirect_url($_SERVER['REQUEST_URI']));
-	csrf_log(__FUNCTION__, 'Timeout, redirecting to ' . validate_redirect_url($_SERVER['REQUEST_URI']));
+
+	$url = csrf_timeout_redirect_url();
+
+	header('Location: ' . $url);
+	csrf_log(__FUNCTION__, 'Timeout, redirecting to ' . $url);
 	exit;
 }
 
 /**
- * Reject state changes transported through a URL or an unsupported method. csrf-magic validates
- * the token before page dispatch for every POST request. Used as part of Cacti's include
+ * Returns the URL a CSRF timeout sends the browser back to. The browser follows the redirect
+ * with a GET, so for any other method the action named in the query string is dropped: it can be
+ * POST-only, and a GET of it is answered with an empty 405. Used as part of Cacti's include
  * functionality.
+ *
+ * @return string The validated local URL.
+ */
+function csrf_timeout_redirect_url() {
+	$url    = validate_redirect_url($_SERVER['REQUEST_URI']);
+	$method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string) $_SERVER['REQUEST_METHOD']) : 'GET';
+	$parts  = explode('?', $url, 2);
+
+	if ($method === 'GET' || $method === 'HEAD' || !isset($parts[1])) {
+		return $url;
+	}
+
+	$kept = array();
+
+	foreach (explode('&', $parts[1]) as $pair) {
+		$name = urldecode(explode('=', $pair, 2)[0]);
+
+		if ($pair !== '' && $name !== 'action') {
+			$kept[] = $pair;
+		}
+	}
+
+	return $parts[0] . (cacti_sizeof($kept) ? '?' . implode('&', $kept) : '');
+}
+
+/**
+ * Reject state changes transported through a URL or an unsupported method. csrf-magic validates
+ * the token before page dispatch for every POST request. A browser reload of such a URL is
+ * redirected to the bare script instead of being left on a blank error page; see
+ * csrf_redirect_refused_get(). Used as part of Cacti's include functionality.
  *
  * @return void No value is returned.
  */
 function csrf_require_post() {
 	if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+		/* Test fixtures and plugins sometimes load this function on its own. */
+		if (function_exists('csrf_redirect_refused_get')) {
+			csrf_redirect_refused_get();
+		}
+
 		header('Allow: POST');
 		http_response_code(405);
 		exit;

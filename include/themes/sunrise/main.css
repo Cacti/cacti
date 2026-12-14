@@ -356,7 +356,13 @@ label.ui-state-hover > span {
 }
 
 .newObject {
-	color: blue;
+	color: #8fb6e8;
+}
+
+/* Selected and hovered rows recolour their text; highlighted text follows it so it stays readable. */
+tr.selected .newObject,
+tr.selectable:hover .newObject {
+	color: inherit;
 }
 
 .updateObject {
@@ -490,7 +496,7 @@ label.ui-state-hover > span {
 }
 
 .deviceUnknown {
-	color: #0000ff !important;
+	color: #8fb6e8 !important;
 }
 
 .deviceDisabled {
@@ -891,11 +897,8 @@ label.ui-state-hover > span {
 	width: 100%;
 	padding: 0px;
 	border-color: rgba(255,255,255,0.2);
-	*/
 	box-shadow: inset 0 1px 0 rgba(255,255,255,.09);
-	*/
 	background-color: #000000;
-	*/
 	background-image: -webkit-gradient(linear, left 0%, left 100%, from(#3a3b3c), to(#000000));
 	background-image: -webkit-linear-gradient(top, #3a3b3c 0%, #000000 100%);
 	background-image: -moz-linear-gradient(top, #3a3b3c 0%, #000000 100%);
@@ -1807,7 +1810,7 @@ table.cactiTable {
 
 .tableHeader th.sortable {
 	cursor: pointer !important;
-	line-height: 10px;
+	line-height: normal;
 }
 
 .tableHeader th {
@@ -1875,7 +1878,7 @@ table.cactiTable {
 }
 
 .graphSubHeaderColumn {
-	color: #white;
+	color: white;
 	font-size: 12px;
 	vertical-align: middle;
 	text-align: left;
@@ -3578,4 +3581,48 @@ select.select2-multi-count.select2-hidden-accessible + .select2-container:not(.s
 	--cacti-dd-panel-bg: rgba(24,18,12,0.90);
 	--cacti-dd-border: rgba(242,233,223,0.16);
 	--cacti-dd-accent: #e0922a;
+}
+
+/* Card API (include/css/cards.css, include/css/card-widgets.css): the card widgets derive their
+   text, rings, legends and captions from currentColor, so give the grid, toolbar and maximize
+   dialog Sunrise's light text and native title bar chrome instead of the light-theme defaults */
+.ccToolbar,
+.ccGrid,
+.ccDialogBody {
+	--cc-card: rgba(0,0,0,0.35);
+	--cc-text: #e8e8e8;
+	--cc-border: rgba(255,255,255,0.2);
+	--cc-header-bg: rgba(0,0,0,0.25);
+	--cc-header-image: linear-gradient(to right, rgba(0,0,0,0.5), rgba(0,0,0,0.1));
+	--cc-header-fg: #FFAA00;
+	/* status pills draw white text; the brighter Sunrise severity colours need a darker mix to keep 4.5:1 */
+	--cc-pill-mix: 50%;
+	/* a literal colour, not var(--cc-text): dashboards such as Stream set --cc-text: currentColor
+	   on the grid, which would make it inherit the black page text */
+	color: #e8e8e8;
+}
+
+/* Severity and series colours for the widgets inside a card. All sixteen series are set so
+   none falls back to the light-card colours, which are too dark over the Sunrise gradient. */
+.ccCardBody,
+.ccDialogBody {
+	--cc-sev-up: #5cc46a;
+	--cc-sev-warn: #ffab52;
+	--cc-sev-down: #ff6b6b;
+	--cc-series-1: #19e619;
+	--cc-series-2: #4fd8e8;
+	--cc-series-3: #f2d45c;
+	--cc-series-4: #e8a0d0;
+	--cc-series-5: #8fb6e8;
+	--cc-series-6: #abe3c7;
+	--cc-series-7: #e847f0;
+	--cc-series-8: #f292fc;
+	--cc-series-9: #8c7ff5;
+	--cc-series-10: #e9d1b4;
+	--cc-series-11: #f151b0;
+	--cc-series-12: #3eefba;
+	--cc-series-13: #cff8a5;
+	--cc-series-14: #c7ee2b;
+	--cc-series-15: #d9867d;
+	--cc-series-16: #ee652b;
 }

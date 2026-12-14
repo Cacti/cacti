@@ -108,7 +108,7 @@ function sqltable_to_php($table, $create, $plugin = '') {
 		}
 	} else {
 		print "ERROR: Obtaining list of tables from $database_default\n";
-		exit;
+		exit(1);
 	}
 
 	if (in_array($table, $tables)) {
@@ -156,7 +156,7 @@ function sqltable_to_php($table, $create, $plugin = '') {
 			}
 		} else {
 			print "ERROR: Obtaining list of columns from $table\n";
-			exit;
+			exit(1);
 		}
 
 		$result = db_fetch_assoc("SHOW INDEX FROM $table");
@@ -215,8 +215,11 @@ function sqltable_to_php($table, $create, $plugin = '') {
 			}
 		} else {
 			print "ERROR: Unable to get tables details from Information Schema\n";
-			exit;
+			exit(1);
 		}
+	} else {
+		print "ERROR: Table $table does not exist in $database_default\n";
+		exit(1);
 	}
 
 	return $text;

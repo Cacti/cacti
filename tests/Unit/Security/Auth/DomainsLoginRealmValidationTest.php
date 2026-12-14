@@ -68,17 +68,36 @@ test('a search that returns no LDAP row fails closed without page diagnostics', 
 
 	expect($result['error'])->toBeTrue()
 		->and($result['error_msg'])->toBe('Access Denied!  Login Failed.')
-		->and($result['error_msg'])->not->toContain('Unable to find');
+		->and($result['error_msg'])->not->toContain('Unable to find')
+		->and($result['lockout_calls'])->toBe(0);
 });
 
-test('a failed DN search fails closed without leaking the directory error', function () {
+test('a username the DN search cannot find fails closed without counting toward lockout', function () {
 	$result = cacti_test_run_domains_login_process_1_2([
 		'request'   => ['realm' => '1001', 'login_password' => 'x'],
 		'search_ok' => false,
 	]);
 
 	expect($result['error'])->toBeTrue()
-		->and($result['error_msg'])->toBe('Access Denied!  Login Failed.');
+		->and($result['error_msg'])->toBe('Access Denied!  Login Failed.')
+		->and($result['lockout_calls'])->toBe(0)
+		->and($result['alert_calls'])->toBe(0);
+});
+
+test('a rejected or missing search account alerts the administrator instead of locking the user out', function () {
+	foreach (['1', '16'] as $error_num) {
+		$result = cacti_test_run_domains_login_process_1_2([
+			'request'          => ['realm' => '1001', 'login_password' => 'x'],
+			'search_ok'        => false,
+			'search_error_num' => $error_num,
+		]);
+
+		expect($result['error'])->toBeTrue()
+			->and($result['error_msg'])->toBe('contact support')
+			->and($result['lockout_calls'])->toBe(0)
+			->and($result['alert_calls'])->toBe(1)
+			->and($result['ldap_calls'])->toBe(1);
+	}
 });
 
 test('a valid domain login still authenticates and returns the account', function () {

@@ -66,11 +66,11 @@ function api_delete_graphs(&$local_graph_ids, $delete_type) {
 					ON dtd.local_data_id=dtr.local_data_id
 					INNER JOIN graph_templates_item AS gti
 					ON dtr.id=gti.task_item_id
-					WHERE dtd.local_data_id > 0
+					WHERE ' . array_to_sql_or($all_data_sources, 'dtd.local_data_id') . '
+					AND dtd.local_data_id > 0
 					AND gti.local_graph_id NOT IN(SELECT local_graph_id FROM aggregate_graphs)
 					GROUP BY dtd.local_data_id
-					HAVING graphs = 1
-					AND ' . array_to_sql_or($all_data_sources, 'local_data_id')),
+					HAVING graphs = 1'),
 				'local_data_id', 'local_data_id'
 			);
 
@@ -80,18 +80,23 @@ function api_delete_graphs(&$local_graph_ids, $delete_type) {
 
 			api_graph_remove_multi($local_graph_ids);
 
-			/* Remove orphaned data sources */
+			/* Remove data sources that no surviving non-aggregate graph uses through any of their items */
 			$data_sources = array_rekey(
-				db_fetch_assoc('SELECT DISTINCT dtd.local_data_id
+				db_fetch_assoc('SELECT dtd.local_data_id
 					FROM data_template_data AS dtd
 					INNER JOIN data_template_rrd AS dtr
 					ON dtd.local_data_id=dtr.local_data_id
 					LEFT JOIN graph_templates_item AS gti
 					ON dtr.id=gti.task_item_id
+					AND NOT EXISTS (
+						SELECT 1
+						FROM aggregate_graphs AS ag
+						WHERE ag.local_graph_id = gti.local_graph_id
+					)
 					WHERE ' . array_to_sql_or($all_data_sources, 'dtd.local_data_id') . '
-					AND gti.local_graph_id IS NULL
-					AND gti.local_graph_id NOT IN(SELECT local_graph_id FROM aggregate_graphs)
-					AND dtd.local_data_id > 0'),
+					AND dtd.local_data_id > 0
+					GROUP BY dtd.local_data_id
+					HAVING COUNT(gti.local_graph_id) = 0'),
 				'local_data_id', 'local_data_id'
 			);
 
@@ -197,17 +202,20 @@ function api_graph_remove_aggregate_items($local_graph_ids) {
 	}
 
 	foreach($local_graph_ids as $lgid) {
+		/* api_aggregate_disassociate() takes the aggregate's graph id and a list of member graphs */
 		$aggregate_graphs = array_rekey(
-			db_fetch_assoc_prepared('SELECT DISTINCT aggregate_graph_id
-				FROM aggregate_graphs_items
-				WHERE local_graph_id = ?',
+			db_fetch_assoc_prepared('SELECT DISTINCT ag.local_graph_id
+				FROM aggregate_graphs_items AS agi
+				INNER JOIN aggregate_graphs AS ag
+				ON ag.id = agi.aggregate_graph_id
+				WHERE agi.local_graph_id = ?',
 				array($lgid)),
-			'aggregate_graph_id', 'aggregate_graph_id'
+			'local_graph_id', 'local_graph_id'
 		);
 
 		if (cacti_sizeof($aggregate_graphs)) {
 			foreach($aggregate_graphs as $ag) {
-				api_aggregate_disassociate($ag, $lgid);
+				api_aggregate_disassociate($ag, array($lgid));
 			}
 		}
 	}
@@ -440,6 +448,7 @@ function api_duplicate_graph($_local_graph_id, $_graph_template_id, $graph_title
 		$save['graph_template_id'] = $graph_local['graph_template_id'];
 		$save['host_id']           = $graph_local['host_id'];
 		$save['snmp_query_id']     = $graph_local['snmp_query_id'];
+		$save['snmp_query_graph_id'] = $graph_local['snmp_query_graph_id'];
 		$save['snmp_index']        = $graph_local['snmp_index'];
 
 		$transaction_started = db_begin_transaction();
@@ -651,7 +660,20 @@ function api_duplicate_graph($_local_graph_id, $_graph_template_id, $graph_title
 				$save['id']                = 0;
 				$save['hash']              = get_hash_data_query(0, 'data_query_graph');
 				$save['snmp_query_id']     = $dqg['snmp_query_id'];
-				$save['name']              = $name;
+				/* several mappings keep their own names so that they can still be told apart,
+				 * so a long template name is shortened to fit the column before the suffix is,
+				 * and a mapping name too long to wrap is kept as it is */
+				if (cacti_sizeof($data_query_graphs) > 1) {
+					$suffix = ' (' . $dqg['name'] . ')';
+
+					if (mb_strlen($suffix) >= 100) {
+						$save['name'] = $dqg['name'];
+					} else {
+						$save['name'] = mb_substr($name, 0, 100 - mb_strlen($suffix)) . $suffix;
+					}
+				} else {
+					$save['name'] = $name;
+				}
 				$save['graph_template_id'] = $graph_template_id;
 
 				$snmp_query_graph_id = sql_save($save, 'snmp_query_graph');
@@ -784,29 +806,23 @@ function api_graph_change_device($local_graph_id, $host_id) {
 			WHERE id = ?',
 			array($host_id, $local_graph_id));
 
-		update_graph_title_cache($local_graph_id);
-
-		/* update the data sources as well */
-		$data_ids = db_fetch_assoc_prepared('SELECT DISTINCT dtr.local_data_id
-			FROM graph_templates_item AS gti
-			INNER JOIN data_template_rrd AS dtr
-			ON gti.task_item_id = dtr.id
-			WHERE gti.local_graph_id = ?',
-			array($local_graph_id));
+		/* move the data sources too, rebuilding their poller items and titles for the new device */
+		$data_ids = array_rekey(
+			db_fetch_assoc_prepared('SELECT DISTINCT dtr.local_data_id
+				FROM graph_templates_item AS gti
+				INNER JOIN data_template_rrd AS dtr
+				ON gti.task_item_id = dtr.id
+				WHERE gti.local_graph_id = ?
+				AND dtr.local_data_id > 0',
+				array($local_graph_id)),
+			'local_data_id', 'local_data_id'
+		);
 
 		if (cacti_sizeof($data_ids)) {
-			foreach($data_ids as $data_id) {
-				db_execute_prepared('UPDATE data_local
-					SET host_id = ?
-					WHERE id = ?',
-					array($host_id, $data_id['local_data_id']));
-
-				db_execute_prepared('UPDATE poller_item
-					SET host_id = ?
-					WHERE local_data_id = ?',
-					array($host_id, $data_id['local_data_id']));
-			}
+			api_data_source_change_host(array_values($data_ids), $host_id);
 		}
+
+		update_graph_title_cache($local_graph_id);
 
 		return true;
 	}

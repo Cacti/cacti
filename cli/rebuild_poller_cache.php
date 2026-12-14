@@ -110,7 +110,7 @@ foreach ($parms as $parameter) {
 
 			break;
 		case '--threads':
-			if (!is_numeric(trim($value))) {
+			if (!is_numeric(trim($value)) || trim($value) < 1) {
 				print 'ERROR: You must supply a valid Number of Treads or skip this parameter for default value (' . $threads . ')' . PHP_EOL;
 				exit(1);
 			}
@@ -206,16 +206,16 @@ switch ($type) {
 		$sql_params = array();
 
 		if ($host_id !== false) {
-			$sql_where .= 'AND id = ?';
+			$sql_where .= ' AND h.id = ?';
 			$sql_params[] = $host_id;
 		}
 
 		if ($host_template_id !== false) {
-			$sql_where .= 'AND host_template_id = ?';
+			$sql_where .= ' AND h.host_template_id = ?';
 			$sql_params[] = $host_template_id;
 		}
 
-		$rows = db_fetch_cell_prepared("SELECT count(id) FROM host WHERE disabled='' " . $sql_where, $sql_params);
+		$rows = db_fetch_cell_prepared("SELECT count(h.id) FROM host AS h WHERE h.disabled='' " . $sql_where, $sql_params);
 
 		$hosts_per_process = ceil($rows/$threads);
 
@@ -336,7 +336,7 @@ function pushout_master_handler($forcerun, $host_id, $host_template_id, $data_te
  * @return void NULL.
  */
 function pushout_launch_child($thread_id, $threads) {
-	global $config, $debug, $host_template_id, $data_template_id;
+	global $config, $debug, $host_id, $host_template_id, $data_template_id;
 
 	$php_binary = read_config_option('path_php_binary');
 
@@ -344,7 +344,30 @@ function pushout_launch_child($thread_id, $threads) {
 
 	cacti_log(sprintf('NOTE: Launching Push out hosts Number %s for Type %s', $thread_id, 'child'), true, 'PUSHOUT', POLLER_VERBOSITY_MEDIUM);
 
-	exec_background($php_binary, $config['base_path'] . "/cli/push_out_hosts.php --type=child --threads=$threads --child=$thread_id " . ($debug ? " --debug":"") . ($host_template_id ? " --host-template-id=$host_template_id":"") . ($data_template_id ? " --data-template-id=$data_template_id":""));
+	$args = array(
+		$config['base_path'] . '/cli/rebuild_poller_cache.php',
+		'--type=child',
+		'--threads=' . (int) $threads,
+		'--child=' . (int) $thread_id
+	);
+
+	if ($debug) {
+		$args[] = '--debug';
+	}
+
+	if ($host_id !== false) {
+		$args[] = '--host-id=' . (int) $host_id;
+	}
+
+	if ($host_template_id) {
+		$args[] = '--host-template-id=' . (int) $host_template_id;
+	}
+
+	if ($data_template_id) {
+		$args[] = '--data-template-id=' . (int) $data_template_id;
+	}
+
+	exec_background($php_binary, $args);
 }
 
 /**

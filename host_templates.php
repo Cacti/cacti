@@ -110,6 +110,8 @@ switch (get_request_var('action')) {
  */
 
 function form_save() {
+	global $device_classes;
+
 	csrf_require_post();
 
 	/* ================= input validation ================= */
@@ -123,7 +125,9 @@ function form_save() {
 		$save['id']    = get_nfilter_request_var('id');
 		$save['hash']  = get_hash_host_template(get_nfilter_request_var('id'));
 		$save['name']  = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
-		$save['class'] = form_input_validate(get_nfilter_request_var('class'), 'class', '', false, 3);
+		/* only a known class can be shown and edited again */
+		$class         = get_nfilter_request_var('class');
+		$save['class'] = form_input_validate(isset($device_classes[$class]) ? $class : '', 'class', '', false, 3);
 
 		if (!is_error_message()) {
 			$host_template_id = sql_save($save, 'host_template');
@@ -155,6 +159,13 @@ function template_item_add_dq() {
 	get_filter_request_var('snmp_query_id');
 	/* ==================================================== */
 
+	/* an empty dropdown posts no data query, which must not become a phantom id 0 */
+	if (!db_fetch_cell_prepared('SELECT id FROM snmp_query WHERE id = ?', array(get_request_var('snmp_query_id')))) {
+		raise_message('host_template_no_dq', __('Select a Data Query to add.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
+
 	db_execute_prepared('REPLACE INTO host_template_snmp_query
 		(host_template_id, snmp_query_id)
 		VALUES (?, ?)',
@@ -173,6 +184,13 @@ function template_item_add_gt() {
 	get_filter_request_var('host_template_id');
 	get_filter_request_var('graph_template_id');
 	/* ==================================================== */
+
+	/* an empty dropdown posts no graph template, which must not become a phantom id 0 */
+	if (!db_fetch_cell_prepared('SELECT id FROM graph_templates WHERE id = ?', array(get_request_var('graph_template_id')))) {
+		raise_message('host_template_no_gt', __('Select a Graph Template to add.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
 
 	db_execute_prepared('REPLACE INTO host_template_graph
 		(host_template_id, graph_template_id)
@@ -202,12 +220,34 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') { // delete
-				db_execute('DELETE FROM host_template WHERE ' . array_to_sql_or($selected_items, 'id'));
-				db_execute('DELETE FROM host_template_snmp_query WHERE ' . array_to_sql_or($selected_items, 'host_template_id'));
-				db_execute('DELETE FROM host_template_graph WHERE ' . array_to_sql_or($selected_items, 'host_template_id'));
+				$in_use_rows = db_fetch_assoc_prepared('SELECT DISTINCT host_template_id
+					FROM host
+					WHERE deleted = ""
+					AND host_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
-				/* "undo" any device that is currently using this template */
-				db_execute('UPDATE host SET host_template_id = 0 WHERE deleted = "" AND ' . array_to_sql_or($selected_items, 'host_template_id'));
+				$in_use_ids = array();
+				if (cacti_sizeof($in_use_rows)) {
+					foreach ($in_use_rows as $row) {
+						$in_use_ids[(int) $row['host_template_id']] = true;
+					}
+				}
+
+				$deletable_items = array();
+				foreach ($selected_items as $item_id) {
+					if (!isset($in_use_ids[(int) $item_id])) {
+						$deletable_items[] = (int) $item_id;
+					}
+				}
+
+				if (cacti_sizeof($in_use_ids)) {
+					raise_message('host_template_in_use', __('One or more selected Device Templates are in use by existing Devices and cannot be deleted.'), MESSAGE_LEVEL_ERROR);
+				}
+
+				if (cacti_sizeof($deletable_items)) {
+					db_execute_prepared('DELETE FROM host_template WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($deletable_items), '?')) . ')', $deletable_items);
+					db_execute_prepared('DELETE FROM host_template_snmp_query WHERE host_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($deletable_items), '?')) . ')', $deletable_items);
+					db_execute_prepared('DELETE FROM host_template_graph WHERE host_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($deletable_items), '?')) . ')', $deletable_items);
+				}
 			} elseif (get_nfilter_request_var('drp_action') == '2') { // duplicate
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
 					api_duplicate_device_template($selected_items[$i], get_nfilter_request_var('title_format'));
@@ -215,6 +255,17 @@ function form_actions() {
 			} elseif (get_nfilter_request_var('drp_action') == '3') { // sync
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
 					api_device_template_sync_template($selected_items[$i]);
+				}
+
+				/* the template sync leaves out devices that are not up, so say how many were skipped */
+				$skipped = db_fetch_cell_prepared('SELECT COUNT(*)
+					FROM host
+					WHERE status NOT IN (2,3)
+					AND host_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+					$selected_items);
+
+				if ($skipped > 0) {
+					raise_message('host_template_sync_skipped', __('%d Device(s) that are not Up or Recovering were not synchronized.  Use the Devices action \'Sync to Device Template\' to synchronize them.', $skipped), MESSAGE_LEVEL_WARN);
 				}
 			}
 		}
@@ -333,7 +384,7 @@ function template_item_remove_gt_confirm() {
 	<tr>
 		<td class='topBoxAlt'>
 			<p><?php print __('Click \'Continue\' to delete the following Graph Template will be disassociated from the Device Template.');?></p>
-			<p><?php print __('Graph Template Name: %s', html_escape($template['name']));?>'<br>
+			<p><?php print __('Graph Template Name: %s', html_escape($template['name']));?><br>
 		</td>
 	</tr>
 	<tr>
@@ -358,8 +409,8 @@ function template_item_remove_gt_confirm() {
 		$('#continue').on('click', function(data) {
 			$.post('host_templates.php?action=item_remove_gt', {
 				__csrf_magic: csrfMagicToken,
-				host_template_id: <?php print get_request_var('host_template_id');?>,
-				id: <?php print get_request_var('id');?>
+				host_template_id: <?php print get_filter_request_var('host_template_id');?>,
+				id: <?php print get_filter_request_var('id');?>
 			}, function(data) {
 				$('#cdialog').dialog('close');
 				$('div[class^="ui-"]').remove();
@@ -413,7 +464,7 @@ function template_item_remove_dq_confirm() {
 	<tr>
 		<td class='topBoxAlt'>
 			<p><?php print __('Click \'Continue\' to delete the following Data Queries will be disassociated from the Device Template.');?></p>
-			<p><?php print __('Data Query Name: %s', html_escape($query['name']));?>'<br>
+			<p><?php print __('Data Query Name: %s', html_escape($query['name']));?><br>
 		</td>
 	</tr>
 	<tr>
@@ -438,8 +489,8 @@ function template_item_remove_dq_confirm() {
 		$('#continue').on('click', function(data) {
 			$.post('host_templates.php?action=item_remove_dq', {
 				__csrf_magic: csrfMagicToken,
-				host_template_id: <?php print get_request_var('host_template_id');?>,
-				id: <?php print get_request_var('id');?>
+				host_template_id: <?php print get_filter_request_var('host_template_id');?>,
+				id: <?php print get_filter_request_var('id');?>
 			}, function(data) {
 				$('#cdialog').dialog('close');
 				$('div[class^="ui-"]').remove();
@@ -532,7 +583,7 @@ function template_edit() {
 						<strong><?php print $i;?>)</strong> <?php print html_escape($item['name']);?>
 					</td>
 					<td class='right'>
-						<a class='delete deleteMarker fa fa-times' title='<?php print __esc('Delete');?>' href='<?php print html_escape('host_templates.php?action=item_remove_gt_confirm&id=' . $item['id'] . '&host_template_id=' . get_request_var('id'));?>'></a>
+						<a class='delete deleteMarker fa fa-times' title='<?php print __esc('Delete');?>' href='<?php print html_escape('host_templates.php?action=item_remove_gt_confirm&id=' . $item['id'] . '&host_template_id=' . get_filter_request_var('id'));?>'></a>
 					</td>
 				<?php
 				form_end_row();
@@ -589,7 +640,7 @@ function template_edit() {
 						<strong><?php print $i;?>)</strong> <?php print html_escape($item['name']);?>
 					</td>
 					<td class='right'>
-						<a class='delete deleteMarker fa fa-times' title='<?php print __esc('Delete');?>' href='<?php print html_escape('host_templates.php?action=item_remove_dq_confirm&id=' . $item['id'] . '&host_template_id=' . get_request_var('id'));?>'></a>
+						<a class='delete deleteMarker fa fa-times' title='<?php print __esc('Delete');?>' href='<?php print html_escape('host_templates.php?action=item_remove_dq_confirm&id=' . $item['id'] . '&host_template_id=' . get_filter_request_var('id'));?>'></a>
 					</td>
 				<?php
 				form_end_row();
@@ -855,7 +906,7 @@ function template() {
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 		function applyFilter() {
 			strURL  = 'host_templates.php?header=false';
-			strURL += '&filter='+$('#filter').val();
+			strURL += '&filter='+encodeURIComponent($('#filter').val());
 			strURL += '&class='+$('#class').val();
 			strURL += '&rows='+$('#rows').val();
 			strURL += '&graph_template='+$('#graph_template').val();
@@ -992,7 +1043,7 @@ function template() {
 		)
 	);
 
-	$nav = html_nav_bar('host_templates.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Device Templates'), 'page', 'main');
+	$nav = html_nav_bar('host_templates.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Device Templates'), 'page', 'main');
 
 	form_start('host_templates.php', 'chk');
 
@@ -1014,7 +1065,7 @@ function template() {
 			form_alternate_row('line' . $template['id'], true, $disabled);
 			form_selectable_cell(filter_value($template['name'], get_request_var('filter'), 'host_templates.php?action=edit&id=' . $template['id']), $template['id']);
 
-			if ($template['class'] != '') {
+			if (isset($device_classes[$template['class']])) {
 				form_selectable_cell($device_classes[$template['class']], $template['id']);
 			} else {
 				form_selectable_cell(__('Unassigned'), $template['id']);

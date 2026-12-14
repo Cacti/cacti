@@ -177,6 +177,12 @@ function utilities_view_tech() {
 
 	/* set the default tab */
 	load_current_session_value('tab', 'sess_ts_tabs', 'summary');
+
+	if (!isset($tabs[get_nfilter_request_var('tab')])) {
+		set_request_var('tab', 'summary');
+		$_SESSION['sess_ts_tabs'] = 'summary';
+	}
+
 	$current_tab = get_nfilter_request_var('tab');
 
 	$page = 'utilities.php?action=view_tech&header=false&tab=' . $current_tab;
@@ -398,28 +404,28 @@ function utilities_view_tech() {
 		print '</td>';
 		form_end_row();
 
-		$processes = db_fetch_cell('SELECT
-			GROUP_CONCAT(
-				CONCAT("' . __('Name: ') . '", name, ", ' . __('Procs: ') . '", processes) SEPARATOR "<br>"
-			) AS poller
+		$pollers = db_fetch_assoc('SELECT name, processes, threads
 			FROM poller
-			WHERE disabled=""');
+			WHERE disabled=""
+			ORDER BY id');
 
-		$threads = db_fetch_cell('SELECT
-			GROUP_CONCAT(
-				CONCAT("' . __('Name: ') . '", name, ", ' . __('Threads: ') . '", threads) SEPARATOR "<br>"
-			) AS poller
-			FROM poller
-			WHERE disabled=""');
+		$processes = array();
+		$threads   = array();
+
+		// Data Collector names are stored text, so print them as text
+		foreach ($pollers as $poller) {
+			$processes[] = __('Name: ') . html_escape($poller['name']) . ', ' . __('Procs: ') . html_escape($poller['processes']);
+			$threads[]   = __('Name: ') . html_escape($poller['name']) . ', ' . __('Threads: ') . html_escape($poller['threads']);
+		}
 
 		form_alternate_row();
 		print '<td>' . __('Concurrent Processes') . '</td>';
-		print '<td>' . $processes . '</td>';
+		print '<td>' . implode('<br>', $processes) . '</td>';
 		form_end_row();
 
 		form_alternate_row();
 		print '<td>' . __('Max Threads') . '</td>';
-		print '<td>' . $threads . '</td>';
+		print '<td>' . implode('<br>', $threads) . '</td>';
 		form_end_row();
 
 		$script_servers = read_config_option('php_servers');
@@ -452,10 +458,11 @@ function utilities_view_tech() {
 			$max_local_connections = 0;
 		}
 
-		$total_dc_threads = db_fetch_cell("SELECT
-			SUM((processes * threads) + (processes * $script_servers)) AS threads
+		$total_dc_threads = db_fetch_cell_prepared("SELECT
+			SUM((processes * threads) + (processes * ?)) AS threads
 			FROM poller
-			WHERE disabled = ''");
+			WHERE disabled = ''",
+			array($script_servers));
 
 		$recommend_mc = $total_dc_threads + 100;
 
@@ -677,6 +684,7 @@ function utilities_view_tech() {
 				form_end_row();
 				form_alternate_row();
 				print '<td></td>';
+				/* xgettext:no-php-format */
 				print '<td>' . __('Reduce MySQL/MariaDB Memory to less than 80% of System Memory.  Preserve additional Cache Memory for RRDfiles if the Database is on the same system as the RRDfiles.  See Core and Client Totals below for explanation of calculation method.') . '</td>';
 				form_end_row();
 			} else {
@@ -1324,7 +1332,7 @@ function utilities_view_logfile() {
 
 	if (!clog_validate_filename($logfile, $logpath, $logname, true)) {
 		raise_message('clog_invalid');
-		header('Location: utilities.php?action=view_logfile&filename=' . $logbase);
+		header('Location: utilities.php?action=view_logfile&filename=' . rawurlencode($logbase));
 		exit(0);
 	} else {
 		$logfile = $logpath . '/' . $logfile;
@@ -1342,7 +1350,7 @@ function utilities_view_logfile() {
 			'default' => '-1'
 			),
 		'rfilter' => array(
-			'filter'  => FILTER_VALIDATE_IS_REGEX,
+			'filter'  => FILTER_UNSAFE_RAW,
 			'pageset' => true,
 			'default' => ''
 			),
@@ -1367,7 +1375,7 @@ function utilities_view_logfile() {
 	$page_nr = get_request_var('page');
 
 	$page = 'utilities.php?action=view_logfile&header=false';
-	$page .= '&filename=' . basename($logfile) . '&page=' . $page_nr;
+	$page .= '&filename=' . rawurlencode(basename($logfile)) . '&page=' . $page_nr;
 
 	$refresh = array(
 		'seconds' => get_request_var('refresh'),
@@ -1383,7 +1391,7 @@ function utilities_view_logfile() {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
 	function purgeLog() {
-		strURL = urlPath+'utilities.php?action=purge_logfile&header=false&filename='+$('#filename').val();
+		strURL = urlPath+'utilities.php?action=purge_logfile&header=false&filename='+encodeURIComponent($('#filename').val());
 		loadPageUsingPostUrl(strURL, 'main');
 	}
 
@@ -1412,8 +1420,8 @@ function utilities_view_logfile() {
 			'&message_type=' + $('#message_type').val() +
 			'&refresh=' + $('#refresh').val() +
 			'&reverse=' + $('#reverse').val() +
-			'&rfilter=' + base64_encode($('#rfilter').val()) +
-			'&filename=' + $('#filename').val() +
+			'&rfilter=' + encodeURIComponent($('#rfilter').val()) +
+			'&filename=' + encodeURIComponent($('#filename').val()) +
 			'&action=view_logfile' +
 			'&header=false';
 		refreshMSeconds=$('#refresh').val()*1000;
@@ -1492,12 +1500,11 @@ function utilities_view_logfile() {
 					</td>
 					<td>
 						<select id='message_type'>
-							<option value='-1'<?php if (get_request_var('message_type') == '-1') {?> selected<?php }?>><?php print __('All');?></option>
-							<option value='1'<?php if (get_request_var('message_type') == '1') {?> selected<?php }?>><?php print __('Stats');?></option>
-							<option value='2'<?php if (get_request_var('message_type') == '2') {?> selected<?php }?>><?php print __('Warnings');?></option>
-							<option value='3'<?php if (get_request_var('message_type') == '3') {?> selected<?php }?>><?php print __('Errors');?></option>
-							<option value='4'<?php if (get_request_var('message_type') == '4') {?> selected<?php }?>><?php print __('Debug');?></option>
-							<option value='5'<?php if (get_request_var('message_type') == '5') {?> selected<?php }?>><?php print __('SQL Calls');?></option>
+							<?php
+							foreach (clog_message_types() as $index => $type) {
+								print "<option value='" . $index . "'" . (get_request_var('message_type') == $index ? ' selected' : '') . '>' . $type . '</option>';
+							}
+							?>
 						</select>
 					</td>
 					<td>
@@ -1543,7 +1550,7 @@ function utilities_view_logfile() {
 
 	/* read logfile into an array and display */
 	$total_rows      = 0;
-	$number_of_lines = get_request_var('tail_lines') < 0 ? read_config_option('max_display_rows') : get_request_var('tail_lines');
+	$number_of_lines = clog_display_lines(get_request_var('tail_lines'));
 
 	$logcontents = tail_file($logfile, $number_of_lines, get_request_var('message_type'), get_request_var('rfilter'), $page_nr, $total_rows);
 
@@ -1562,7 +1569,7 @@ function utilities_view_logfile() {
 	$refreshTime  = get_request_var('refresh');
 	$message_type = get_request_var('message_type');
 	$tail_lines   = get_request_var('tail_lines');
-	$base_url     = 'utilities.php?action=view_logfile&filename='.basename($logfile);
+	$base_url     = 'utilities.php?action=view_logfile&filename='.rawurlencode(basename($logfile));
 
 	$nav = html_nav_bar($base_url, MAX_DISPLAY_PAGES, $page_nr, $number_of_lines, $total_rows, 13, __('Entries'), 'page', 'main');
 
@@ -2858,7 +2865,7 @@ function boost_display_run_status() {
 		} else {
 			$max_length = '0';
 		}
-		db_execute("REPLACE INTO settings (name, value) VALUES ('boost_max_output_length', '" . time() . ':' . $max_length . "')");
+		db_execute_prepared("REPLACE INTO settings (name, value) VALUES ('boost_max_output_length', ?)", array(time() . ':' . $max_length));
 	} else {
 		$max_length = $parts[1];
 	}
@@ -3292,8 +3299,14 @@ function snmpagent_utilities_run_eventlog(){
 	/* ================= input validation ================= */
 	get_filter_request_var('receiver');
 
-	if(!in_array(get_request_var('severity'), array_keys($severity_levels)) && get_request_var('severity') != '-1' && get_request_var('severity') != '') {
-		die_html_input_error();
+	if (isset_request_var('severity')) {
+		$severity = get_nfilter_request_var('severity');
+
+		if (!in_array($severity, array_keys($severity_levels)) && $severity != '-1' && $severity != '') {
+			die_html_input_error();
+		}
+
+		set_request_var('severity', $severity);
 	}
 	/* ==================================================== */
 
@@ -3350,7 +3363,7 @@ function snmpagent_utilities_run_eventlog(){
 		strURL += '&severity=' + $('#severity').val();
 		strURL += '&receiver=' + $('#receiver').val();
 		strURL += '&rows=' + $('#rows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}
@@ -3457,26 +3470,28 @@ function snmpagent_utilities_run_eventlog(){
 
 	html_end_box();
 
-	$sql_where = ' 1';
+	$sql_where  = 'WHERE 1';
+	$sql_params = array();
 
-	/* filter by severity */
-	if(get_request_var('receiver') != '-1') {
-		$sql_where .= " AND snl.manager_id='" . get_request_var('receiver') . "'";
+	/* filter by receiver */
+	if (get_request_var('receiver') != '-1') {
+		$sql_where   .= ' AND snl.manager_id = ?';
+		$sql_params[] = get_request_var('receiver');
 	}
 
 	/* filter by severity */
 	if (get_request_var('severity') == '-1') {
 	/* Show all items */
 	} elseif (!isempty_request_var('severity')) {
-		$sql_where .= " AND snl.severity='" . get_request_var('severity') . "'";
+		$sql_where   .= ' AND snl.severity = ?';
+		$sql_params[] = get_request_var('severity');
 	}
 
 	/* filter by search string */
 	if (get_request_var('filter') != '') {
-		$sql_where .= ' AND (`varbinds` LIKE ' . db_qstr('%' . get_request_var('filter') . '%');
+		$sql_where   .= ' AND snl.varbinds LIKE ?';
+		$sql_params[] = '%' . get_request_var('filter') . '%';
 	}
-
-	$sql_where .= ' ORDER by `time` DESC';
 
 	$sql_query  = "SELECT snl.*, sm.hostname, sc.description
 		FROM snmpagent_notifications_log AS snl
@@ -3484,20 +3499,22 @@ function snmpagent_utilities_run_eventlog(){
 		ON sm.id = snl.manager_id
 		LEFT JOIN snmpagent_cache AS sc
 		ON sc.name = snl.notification
-		WHERE $sql_where
+		$sql_where
+		ORDER BY snl.time DESC
 		LIMIT " . ($rows*(get_request_var('page')-1)) . ',' . $rows;
 
-	$total_rows = db_fetch_cell("SELECT COUNT(*)
+	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*)
 		FROM snmpagent_notifications_log AS snl
 		INNER JOIN snmpagent_managers AS sm
 		ON sm.id = snl.manager_id
 		LEFT JOIN snmpagent_cache AS sc
 		ON sc.name = snl.notification
-		WHERE $sql_where");
+		$sql_where",
+		$sql_params);
 
-	$logs = db_fetch_assoc($sql_query);
+	$logs = db_fetch_assoc_prepared($sql_query, $sql_params);
 
-	$nav = html_nav_bar('utilities.php?action=view_snmpagent_events&severity='. get_request_var('severity').'&receiver='. get_request_var('receiver').'&filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Log Entries'), 'page', 'main');
+	$nav = html_nav_bar('utilities.php?action=view_snmpagent_events&severity='. get_request_var('severity').'&receiver='. get_request_var('receiver').'&filter=' . rawurlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Log Entries'), 'page', 'main');
 
 	form_start('managers.php', 'chk');
 

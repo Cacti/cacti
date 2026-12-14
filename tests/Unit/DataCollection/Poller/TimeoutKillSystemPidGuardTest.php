@@ -59,6 +59,6 @@ test('timeout_kill_registered_processes gates posix_kill behind is_system_pid', 
 	// is_system_pid() check has excluded the reserved range, and it goes out
 	// through the shared guard rather than a bare posix_kill().
 	expect(strpos($body, 'if (is_system_pid($pid))'))->not->toBeFalse();
-	expect(preg_match('/}\s*elseif\s*\(\s*cacti_process_still_running\s*\(\s*\$pid\s*\)\s*\)\s*{/', $body))->toBe(1);
+	expect(preg_match('/}\s*elseif\s*\(\s*cacti_process_registrant_running\s*\(\s*\$r\s*\)\s*\)\s*{/', $body))->toBe(1);
 	expect(strpos($body, 'cacti_process_kill($pid, SIGTERM)'))->not->toBeFalse();
 });

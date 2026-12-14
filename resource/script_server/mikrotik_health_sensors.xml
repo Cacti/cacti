@@ -1,0 +1,34 @@
+<query>
+	<name>Get MikroTik Health Sensors</name>
+	<description>Queries the RouterOS 7 health sensors (temperatures, voltages, fans and power supplies) of a MikroTik Router</description>
+	<script_path>|path_cacti|/scripts/ss_mikrotik_health_sensors.php</script_path>
+	<script_function>ss_mikrotik_health_sensors</script_function>
+	<script_server>php</script_server>
+	<arg_prepend>|host_id|</arg_prepend>
+	<arg_index>index</arg_index>
+	<arg_query>query</arg_query>
+	<arg_get>get</arg_get>
+	<arg_num_indexes>num_indexes</arg_num_indexes>
+	<output_delimeter>!</output_delimeter>
+	<index_order>sensorName</index_order>
+	<index_order_type>alphabetic</index_order_type>
+	<index_title_format>|chosen_order_field|</index_title_format>
+
+	<fields>
+		<sensorName>
+			<name>Sensor Name</name>
+			<direction>input</direction>
+			<query_name>sensorName</query_name>
+		</sensorName>
+		<sensorUnit>
+			<name>Unit</name>
+			<direction>input</direction>
+			<query_name>sensorUnit</query_name>
+		</sensorUnit>
+		<sensorValue>
+			<name>Value</name>
+			<direction>output</direction>
+			<query_name>sensorValue</query_name>
+		</sensorValue>
+	</fields>
+</query>

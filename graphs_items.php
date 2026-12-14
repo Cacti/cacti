@@ -98,7 +98,7 @@ switch (get_request_var('action')) {
 
 function form_save() {
 	if (isset_request_var('save_component_item')) {
-		global $graph_item_types;
+		global $graph_item_types, $graph_color_alpha;
 
 		/* ================= input validation ================= */
 		get_filter_request_var('sequence');
@@ -173,6 +173,14 @@ function form_save() {
 
 		$sequence = get_nfilter_request_var('sequence');
 
+		/* the legend types add a set of new items, they cannot replace an existing one */
+		if (get_request_var('graph_template_item_id') > 0 && in_array(get_request_var('graph_type_id'), array(GRAPH_ITEM_TYPE_LEGEND, GRAPH_ITEM_TYPE_LEGEND_CAMM))) {
+			raise_message('graph_item_legend_existing', __('LEGEND and LEGEND_CAMM can only be used to add new Graph Items.'), MESSAGE_LEVEL_ERROR);
+			$_SESSION['sess_error_fields']['graph_type_id'] = 'graph_type_id';
+
+			$items = array();
+		}
+
 		foreach ($items as $item) {
 			/* generate a new sequence if needed */
 			if (empty($sequence)) {
@@ -190,11 +198,11 @@ function form_save() {
 				set_request_var('alpha', get_nfilter_request_var('invisible_alpha'));
 			}
 
-			$save['alpha']          = form_input_validate((isset($item['alpha']) ? $item['alpha'] : get_nfilter_request_var('alpha')), 'alpha', '', true, 3);
+			$save['alpha']          = form_input_validate(strtoupper((string) (isset($item['alpha']) ? $item['alpha'] : get_nfilter_request_var('alpha'))), 'alpha', '^(' . implode('|', array_keys($graph_color_alpha)) . ')\z', true, 3);
 			$save['graph_type_id']  = form_input_validate((isset($item['graph_type_id']) ? $item['graph_type_id'] : get_nfilter_request_var('graph_type_id')), 'graph_type_id', '^[0-9]+$', true, 3);
 
 			if (isset_request_var('line_width') || isset($item['line_width'])) {
-				$save['line_width'] = form_input_validate((isset($item['line_width']) ? $item['line_width'] : get_nfilter_request_var('line_width')), 'line_width', '(^[0-9]+[\.,0-9]+$|^[0-9]+$)', true, 3);
+				$save['line_width'] = form_input_validate((isset($item['line_width']) ? $item['line_width'] : get_nfilter_request_var('line_width')), 'line_width', '^[0-9]+(\.[0-9]+)?$', true, 3);
 			} else { # make sure to transfer old LINEx style into line_width on save
 				switch ($save['graph_type_id']) {
 				case GRAPH_ITEM_TYPE_LINE1:
@@ -211,16 +219,16 @@ function form_save() {
 				}
    			}
 
-			$save['dashes']         = form_input_validate((isset_request_var('dashes') ? get_nfilter_request_var('dashes') : ''), 'dashes', '', true, 3);
+			$save['dashes']         = form_input_validate((isset_request_var('dashes') ? get_nfilter_request_var('dashes') : ''), 'dashes', graph_item_dashes_regexp($save['graph_type_id']), true, 3);
 			$save['dash_offset']    = form_input_validate((isset_request_var('dash_offset') ? get_nfilter_request_var('dash_offset') : ''), 'dash_offset', '^[0-9]+$', true, 3);
 			$save['cdef_id']        = form_input_validate(get_nfilter_request_var('cdef_id'), 'cdef_id', '^[0-9]+$', true, 3);
 			$save['vdef_id']        = form_input_validate(get_nfilter_request_var('vdef_id'), 'vdef_id', '^[0-9]+$', true, 3);
 			$save['shift']          = form_input_validate((isset_request_var('shift') ? get_nfilter_request_var('shift') : ''), 'shift', '^((on)|)$', true, 3);
 			$save['consolidation_function_id'] = form_input_validate((isset($item['consolidation_function_id']) ? $item['consolidation_function_id'] : get_nfilter_request_var('consolidation_function_id')), 'consolidation_function_id', '^[0-9]+$', true, 3);
-			$save['textalign']      = form_input_validate((isset_request_var('textalign') ? get_nfilter_request_var('textalign') : ''), 'textalign', '^[a-z]+$', true, 3);
+			$save['textalign']      = form_input_validate((isset_request_var('textalign') ? get_nfilter_request_var('textalign') : ''), 'textalign', '^(left|right|justified|center)\z', true, 3);
 			$save['text_format']    = form_input_validate((isset($item['text_format']) ? $item['text_format'] : get_nfilter_request_var('text_format')), 'text_format', '', true, 3);
-			$save['value']          = form_input_validate(get_nfilter_request_var('value'), 'value', '', true, 3);
-			$save['hard_return']    = form_input_validate(((isset($item['hard_return']) ? $item['hard_return'] : (isset_request_var('hard_return') ? get_nfilter_request_var('hard_return') : ''))), 'hard_return', '', true, 3);
+			$save['value']          = form_input_validate(get_nfilter_request_var('value'), 'value', graph_item_value_regexp($save['graph_type_id'], $save['shift']), true, 3);
+			$save['hard_return']    = form_input_validate(((isset($item['hard_return']) ? $item['hard_return'] : (isset_request_var('hard_return') ? get_nfilter_request_var('hard_return') : ''))), 'hard_return', '^on\z', true, 3);
 			$save['gprint_id']      = form_input_validate(get_nfilter_request_var('gprint_id'), 'gprint_id', '^[0-9]+$', true, 3);
 			$save['sequence']       = $sequence;
 
@@ -238,7 +246,7 @@ function form_save() {
 		}
 
 		if (is_error_message()) {
-			header('Location: graphs.php?header=false&action=item_edit&graph_template_item_id=' . (empty($graph_template_item_id) ? get_nfilter_request_var('graph_template_item_id') : $graph_template_item_id) . '&id=' . get_nfilter_request_var('local_graph_id'));
+			header('Location: graphs_items.php?header=false&action=item_edit&id=' . (empty($graph_template_item_id) ? get_nfilter_request_var('graph_template_item_id') : $graph_template_item_id) . '&local_graph_id=' . get_nfilter_request_var('local_graph_id'));
 			exit;
 		} else {
 			header('Location: graphs.php?header=false&action=graph_edit&id=' . get_nfilter_request_var('local_graph_id'));
@@ -544,6 +552,11 @@ function item_edit() {
 		$form_array[$field_name]['form_id'] = (isset($template_item['id']) ? $template_item['id'] : '0');
 	}
 
+	/* the legend types only add new items */
+	if (!empty($template_item)) {
+		unset($form_array['graph_type_id']['array'][GRAPH_ITEM_TYPE_LEGEND], $form_array['graph_type_id']['array'][GRAPH_ITEM_TYPE_LEGEND_CAMM]);
+	}
+
 	draw_edit_form(
 		array(
 			'config' => array('no_form_tag' => true),
@@ -735,7 +748,7 @@ function item_edit() {
 			$('#row_consolidation_function_id').show();
 			$('#row_cdef_id').show();
 			$('#row_vdef_id').hide();
-			$('#row_value').hide();
+			$('#row_value').toggle($('#shift').is(':checked'));
 			$('#row_gprint_id').hide();
 			$('#row_text_format').show();
 			$('#row_hard_return').show();
@@ -753,7 +766,7 @@ function item_edit() {
 			$('#row_consolidation_function_id').show();
 			$('#row_cdef_id').show();
 			$('#row_vdef_id').hide();
-			$('#row_value').hide();
+			$('#row_value').toggle($('#shift').is(':checked'));
 			$('#row_gprint_id').hide();
 			$('#row_text_format').show();
 			$('#row_hard_return').show();

@@ -115,6 +115,9 @@ function header($value, $replace = true, $response_code = 0) {
 function cacti_authorize_resource($user_id, $id, $type) {
 	return true;
 }
+function is_realm_allowed($realm, $check_user = false) {
+	return true;
+}
 function get_graph_title($id) {
 	return $GLOBALS['name'];
 }
@@ -182,7 +185,7 @@ try {
 	if (($argv[1] ?? 'api') !== 'api') {
 		require __DIR__ . '/MessagePages.php';
 	} else {
-		foreach (['api_device_purge_from_remote', 'api_device_disable_devices', 'api_device_enable_devices', 'api_device_change_options', 'api_device_clear_statistics', 'api_device_dq_add', 'api_device_dq_remove', 'api_device_dq_change', 'api_device_gt_remove'] as $function) {
+		foreach (['api_device_purge_from_remote', 'api_device_disable_devices', 'api_device_enable_devices', 'api_device_change_snmpv3_valid', 'api_device_change_options', 'api_device_clear_statistics', 'api_device_dq_add', 'api_device_dq_remove', 'api_device_dq_change', 'api_device_gt_remove'] as $function) {
 			cacti_fixture_source_function($root . '/lib/api_device.php', $function, __NAMESPACE__);
 		}
 		$fields_host_edit = ['description' => []];
@@ -240,6 +243,7 @@ try {
 			$_SESSION['sess_messages'] = [];
 			query('UPDATE host SET poller_id = ? WHERE id = 7', [$poller]);
 			query('DELETE FROM host_graph WHERE host_id = 7');
+			query('DELETE FROM host_snmp_query WHERE host_id = 7');
 			query('INSERT INTO host_graph (host_id, graph_template_id) VALUES (7, 2)');
 			api_device_update_host_template(7, 1);
 			message('poller_down_' . $poller, 'FullSync', MESSAGE_LEVEL_WARN);

@@ -13,7 +13,7 @@ early in the pipeline, so every authenticated page gets the same policy.
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Permissions-Policy` | `camera=(), geolocation=(), interest-cohort=(), microphone=(), payment=(), usb=()` |
-| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` (HTTPS only) |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` (HTTPS only; see below) |
 | `Cross-Origin-Opener-Policy` | `same-origin` |
 | `Cross-Origin-Resource-Policy` | `same-origin` |
 | `P3P` | `CP="CAO PSA OUR"` (legacy IE cookie handling) |
@@ -23,6 +23,27 @@ early in the pipeline, so every authenticated page gets the same policy.
 settings table; leave it empty unless a plugin needs to load assets from a
 whitelisted CDN. `content_security_policy_script=unsafe-eval` adds
 `'unsafe-eval'` to `script-src`; leave it off unless a plugin needs it.
+
+Graph images, graph JSON and graph exports replace the `no-store` above with
+`Cache-Control: private, max-age=15`: the browser may reuse a graph for 15
+seconds, and shared caches must not store it.
+
+## HTTPS detection
+
+HSTS and the `Secure` flag on the session, remember-me (`cacti_remembers`)
+and CSRF cookies follow `cacti_is_https()` in `lib/functions.php`. A request
+counts as HTTPS when the web server sets `HTTPS` to a value other than empty,
+`off` or `0`. When TLS ends at a reverse proxy, enable `$proxy_headers` and
+list the proxy addresses in `$trusted_proxies` in `include/config.php`; a
+request from one of those addresses with `X-Forwarded-Proto: https` or
+`X-Forwarded-Ssl: on` then counts as HTTPS; an explicit `X-Forwarded-Proto`
+decides over `X-Forwarded-Ssl`. The client address that Cacti logs comes from
+the same proxies: the last forwarded address that is not a listed proxy. List
+every proxy that a request passes, because one that is missing is recorded as
+the client. These headers from any other address are ignored. While
+`$trusted_proxies` is empty, the headers are honoured from any address whenever
+`$proxy_headers` is enabled, as in earlier 1.2.x releases; list the proxies to
+stop clients from setting them.
 
 ## `'unsafe-inline'` status
 
@@ -46,9 +67,11 @@ and styles are handled. It accepts four values:
   plugins that need `eval()` or similar dynamic code execution.
 - `nonce-report`: enables nonce-based CSP but delivers it via the
   `Content-Security-Policy-Report-Only` header. The page renders normally but
-  the browser reports violations to the configured report URI without blocking
-  any content. This mode is useful for testing nonce deployment before
-  enforcement.
+  the browser reports nonce violations to the configured report URI. The
+  inline policy (as in `unsafe-eval` mode) is still sent as
+  `Content-Security-Policy` and enforced, so only the nonce trial is
+  report-only. This mode is useful for testing nonce
+  deployment before enforcement.
 - `nonce`: enforcing nonce-based CSP. Every inline `<script>` must include a
   `nonce` attribute matching the request nonce, or the browser blocks it.
 
@@ -57,8 +80,10 @@ and `'unsafe-eval'`. `'strict-dynamic'` lets a nonced page script transitively
 trust scripts it inserts via DOM manipulation (jQuery `.html()`, `.append()`,
 etc.), which would otherwise fail because injected `<script>` tags don't carry
 a nonce. `'unsafe-eval'` covers jQuery's `globalEval` and `new Function()`
-paths. Without these two keywords most jQuery-driven UIs and Cacti plugins
-break under nonce mode. Browser support: Chrome 52+, Firefox 60+,
+paths. It is kept deliberately for jQuery's string-eval compatibility, so nonce
+mode does not block string evaluation such as `eval()`, `new Function()` or
+`setTimeout()` with a string. Without these two keywords most jQuery-driven UIs
+and Cacti plugins break under nonce mode. Browser support: Chrome 52+, Firefox 60+,
 Safari 15.4+.
 
 The `style-src` directive keeps `'unsafe-inline'` in nonce modes because
@@ -93,7 +118,11 @@ violation reports are sent. Reports are POSTed to `<url_path>/csp_report.php`
 by default, where `<url_path>` is the value of `$url_path` in
 `include/config.php` (root installs use `/csp_report.php`). The endpoint
 accepts `application/csp-report` or `application/json` bodies up to 16 KB and logs each violation
-via `cacti_log()` using the `CSP-REPORT` facility.
+via `cacti_log()` using the `CSP-REPORT` facility, at most 30 a minute per
+client address. The counters live in a `cacti_csp` directory under the PHP
+temporary directory that only the web server user may access; when that
+cannot be ensured, including on Windows where file ownership is not
+available, reports are accepted but not logged.
 
 The public API for nonce handling:
 
@@ -159,25 +188,22 @@ are not covered by this nonce reporting because the policy keeps
 surface and jQuery `.css()` and the legacy inline `style=""` attributes
 across Cacti pages depend on it).
 
-Plugin sources are cloned into the PHP image at build time via the
-`PLUGIN_THOLD_REPO`, `PLUGIN_THOLD_REF`, `PLUGIN_MONITOR_REPO`, and
-`PLUGIN_MONITOR_REF` build args. Defaults track `develop-1.2.x` on both
-plugins. The container entrypoint copies the cloned trees into
-`plugins/<dir>` and seeds `plugin_config` rows with `status=1` (installed,
-not active). Status 1 is enough for `plugins.php?plugin=<dir>` to render
-the plugin's UI hooks, which is where most CSP-relevant inline tags
-surface; full activation is intentionally not done because thold and
-monitor's install hooks reach into rrdtool and poller paths the harness
-does not seed.
+The PHP and nginx images share a build stage that installs thold and monitor
+under `plugins/`. The build uses each plugin’s local checkout if present.
+Otherwise it uses the source selected by `PLUGIN_THOLD_REPO`, `PLUGIN_THOLD_REF`,
+`PLUGIN_MONITOR_REPO`, and `PLUGIN_MONITOR_REF`. Both refs default to pinned commits.
 
-To add another plugin to the matrix:
+At startup the PHP entrypoint seeds each plugin’s `plugin_config` row with
+`status=1`. This lets the suite visit the plugin UI without running installation
+hooks that depend on poller and rrdtool services.
 
-1. Extend `tests/e2e/Dockerfile` with a `git clone` for the plugin into
-   `/opt/cacti-plugins/<dir>` plus matching `ARG` lines so CI can pin the
-   ref.
-2. Pass the build args from `tests/e2e/docker-compose.yml`.
-3. Add a `plugin_config` insert and a stage-from-image copy in
-   `tests/e2e/entrypoint.sh`.
+To add a plugin to the matrix, update these files.
+
+1. In the shared stage of `tests/e2e/Dockerfile`, fetch the plugin into
+   `/opt/cacti-plugins/<dir>` and include it in the loop that populates
+   `plugins/` before the PHP and nginx stages split.
+2. Pass its repository and ref from `tests/e2e/docker-compose.yml`.
+3. Seed its `plugin_config` row in `tests/e2e/entrypoint.sh`.
 4. Add a `PluginWalk` entry to `tests/e2e/tests/csp-plugins.spec.ts`
    listing the URLs the spec should walk. Start with
    `/plugins.php?plugin=<dir>`; add plugin-specific pages once you confirm

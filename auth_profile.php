@@ -24,6 +24,7 @@
 
 $guest_account = true;
 include('./include/auth.php');
+include_once('./lib/user_setting_validation.php');
 
 /* set default action */
 set_default_action();
@@ -47,16 +48,26 @@ switch (get_request_var('action')) {
 		csrf_require_post();
 		$name  = get_nfilter_request_var('name');
 
-		api_auth_clear_user_setting($name);
+		/* a setting is named by one string; a list in the request is refused */
+		if (is_string($name) && $name !== '') {
+			api_auth_clear_user_setting($name);
+		} else {
+			http_response_code(400);
+		}
 
 		break;
 	case 'update_data':
+		csrf_require_post();
 		$name  = get_nfilter_request_var('name');
 		$value = get_nfilter_request_var('value');
 
 		$current_tab = get_nfilter_request_var('tab');
 		if ($current_tab == 'general') {
-			api_auth_update_user_setting($name, $value);
+			if (is_string($name) && is_string($value)) {
+				api_auth_update_user_setting($name, $value);
+			} else {
+				http_response_code(400);
+			}
 		} else {
 			api_plugin_hook_function('auth_profile_update_data', $current_tab);
 		}
@@ -126,13 +137,16 @@ switch (get_request_var('action')) {
  */
 
 function api_auth_logout_everywhere() {
-	$user = $_SESSION['sess_user_id'];
+	$user = $_SESSION['sess_user_id'] ?? 0;
 
-	if (!empty($user)) {
-		db_execute_prepared('DELETE FROM user_auth_cache
-			WHERE user_id = ?',
-			array($user));
+	if (empty($user) || cacti_user_is_guest_account($user, get_guest_account())) {
+		http_response_code(403);
+
+		return;
 	}
+
+	/* the user's other sessions end too, this one stays so the reply can be sent */
+	auth_revoke_user_sessions($user);
 }
 
 /**
@@ -142,21 +156,26 @@ function api_auth_logout_everywhere() {
  * @return void No value is returned.
  */
 function api_auth_clear_user_settings() {
-	$user = $_SESSION['sess_user_id'];
+	$user = $_SESSION['sess_user_id'] ?? 0;
 
-	if (!empty($user)) {
-		if (isset_request_var('tab') && get_nfilter_request_var('tab') == 'general') {
-			db_execute_prepared('DELETE FROM settings_user
-				WHERE user_id = ?',
-				array($user));
+	if (empty($user) || cacti_user_is_guest_account($user, get_guest_account()) || !is_view_allowed('graph_settings')) {
+		http_response_code(403);
 
-			kill_session_var('sess_user_config_array');
-		} elseif (isset_request_var('tab')) {
-			api_plugin_hook('auth_profile_reset');
-		}
-
-		raise_message('37');
+		return;
 	}
+
+	if (isset_request_var('tab') && get_nfilter_request_var('tab') == 'general') {
+		db_execute_prepared('DELETE FROM settings_user
+			WHERE user_id = ?
+			AND name != ?',
+			array($user, 'logout_everywhere'));
+
+		kill_session_var('sess_user_config_array');
+	} elseif (isset_request_var('tab')) {
+		api_plugin_hook('auth_profile_reset');
+	}
+
+	raise_message('37');
 }
 
 /**
@@ -170,38 +189,38 @@ function api_auth_clear_user_settings() {
 function api_auth_clear_user_setting($name) {
 	global $settings_user;
 
-	$user = $_SESSION['sess_user_id'];
+	$user = $_SESSION['sess_user_id'] ?? 0;
 
-	if (read_config_option('client_timezone_support') == '0') {
-		unset($settings_user['client_timezone_support']);
+	/* the Logout Everywhere mark is not a setting and is kept, as Clear User Settings keeps it */
+	if (empty($user) || $name == 'logout_everywhere' || cacti_user_is_guest_account($user, get_guest_account()) || !is_view_allowed('graph_settings')) {
+		http_response_code(403);
+
+		return;
 	}
 
-	if (!empty($user)) {
-		if (isset_request_var('tab') && get_nfilter_request_var('tab') == 'general') {
-			db_execute_prepared('DELETE FROM settings_user
-				WHERE user_id = ?
-				AND name = ?',
-				array($user, $name));
+	auth_profile_hide_disabled_settings();
 
-			foreach($settings_user as $tab => $settings) {
-				if (isset($settings[$name])) {
-					if (isset($settings[$name]['default'])) {
-						db_execute_prepared('INSERT INTO settings_user
-							(name, value, user_id)
-							VALUES (?, ?, ?)',
-							array($name, $settings[$name]['default'], $user));
+	if (isset_request_var('tab') && get_nfilter_request_var('tab') == 'general') {
+		db_execute_prepared('DELETE FROM settings_user
+			WHERE user_id = ?
+			AND name = ?',
+			array($user, $name));
 
-						print $settings[$name]['default'];
+		/* the field may also be an item of a checkbox group, such as the thumbnail sections */
+		$field = cacti_user_setting_field($name);
 
-						kill_session_var('sess_user_config_array');
+		if (isset($field['default'])) {
+			db_execute_prepared('INSERT INTO settings_user
+				(name, value, user_id)
+				VALUES (?, ?, ?)',
+				array($name, $field['default'], $user));
 
-						break;
-					}
-				}
-			}
-		} else {
-			api_plugin_hook_function('auth_profile_reset_value', $name);
+			print html_escape($field['default']);
 		}
+
+		kill_session_var('sess_user_config_array');
+	} else {
+		api_plugin_hook_function('auth_profile_reset_value', $name);
 	}
 }
 
@@ -214,33 +233,101 @@ function api_auth_clear_user_setting($name) {
  *
  * @return void No value is returned.
  */
+/**
+ * api_auth_user_setting_allowed - decides whether the current user may store
+ *   a value for one of their own settings
+ *
+ * The settings form is shown and saved only with the graph settings
+ * permission, so the single-setting update follows the same rule. The
+ * horizontal scroll toggle is the exception: the page layout offers it to
+ * every user. The value itself is checked by
+ * cacti_user_setting_value_allowed().
+ *
+ * @param  string $name  - the setting name
+ * @param  mixed  $value - the value to store
+ *
+ * @return bool   true when the value may be stored
+ */
+function api_auth_user_setting_allowed($name, $value) {
+	if ($name !== 'enable_hscroll' && !is_view_allowed('graph_settings')) {
+		return false;
+	}
+
+	/* the field may also be an item of a checkbox group, such as the thumbnail sections */
+	$field = cacti_user_setting_field($name);
+
+	return $field !== null && cacti_user_setting_value_allowed($field, $value);
+}
+
 function api_auth_update_user_setting($name, $value) {
 	global $settings_user;
 
-	$user = $_SESSION['sess_user_id'];
+	$user = $_SESSION['sess_user_id'] ?? 0;
 
-	if (!empty($user)) {
-		if ($name == 'full_name' || $name == 'email_address') {
-			db_execute_prepared("UPDATE user_auth
-				SET $name = ?
-				WHERE id = ?",
-				array($value, $user));
-		} else {
-			foreach($settings_user as $tab => $settings) {
-				if (isset($settings[$name])) {
-					db_execute_prepared('REPLACE INTO settings_user
-						(name, value, user_id)
-						VALUES (?, ?, ?)',
-						array($name, $value, $user));
+	if (empty($user) || cacti_user_is_guest_account($user, get_guest_account())) {
+		http_response_code(403);
 
-					kill_session_var('sess_user_config_array');
-					kill_session_var('selected_theme');
-					kill_session_var('sess_user_language');
+		return;
+	}
 
-					break;
-				}
-			}
+	if ($name == 'full_name' || $name == 'email_address') {
+		if (!cacti_user_account_value_valid($name, $value)) {
+			http_response_code(400);
+
+			return;
 		}
+
+		db_execute_prepared("UPDATE user_auth
+			SET $name = ?
+			WHERE id = ?",
+			array($value, $user));
+
+		return;
+	}
+
+	if (!api_auth_user_setting_allowed($name, $value)) {
+		http_response_code(403);
+
+		return;
+	}
+
+	$field = cacti_user_setting_field($name);
+
+	if ($field !== null) {
+		$validated = cacti_validate_user_setting_value($name, $value, $field);
+
+		if ($validated === false) {
+			http_response_code(400);
+
+			return;
+		}
+
+		db_execute_prepared('REPLACE INTO settings_user
+			(name, value, user_id)
+			VALUES (?, ?, ?)',
+			array($name, $validated, $user));
+
+		kill_session_var('sess_user_config_array');
+		kill_session_var('selected_theme');
+		kill_session_var('sess_user_language');
+	}
+}
+
+/**
+ * Removes the user settings that the administrator has turned off for every user, so that the
+ * profile does not offer a choice that has no effect.
+ *
+ * @return void No value is returned.
+ */
+function auth_profile_hide_disabled_settings() {
+	global $settings_user;
+
+	if (empty(read_config_option('client_timezone_support'))) {
+		unset($settings_user['general']['client_timezone_support']);
+	}
+
+	if ((string) read_config_option('i18n_language_support') === '0') {
+		unset($settings_user['general']['user_language']);
 	}
 }
 
@@ -254,23 +341,43 @@ function form_save() {
 
 	global $settings_user;
 
-	// Save the users profile information
-	if (isset_request_var('full_name') && isset_request_var('email_address') && isset($_SESSION['sess_user_id'])) {
-		db_execute_prepared("UPDATE user_auth
-			SET full_name = ?, email_address = ?
-			WHERE id = ?",
-			array(
-				get_nfilter_request_var('full_name'),
-				get_nfilter_request_var('email_address'),
-				$_SESSION['sess_user_id']
-			)
-		);
+	$user = $_SESSION['sess_user_id'] ?? 0;
+
+	if (empty($user) || cacti_user_is_guest_account($user, get_guest_account())) {
+		http_response_code(403);
+
+		return;
 	}
 
 	$errors = array();
 
+	// Save the users profile information
+	if (isset_request_var('full_name') && isset_request_var('email_address')) {
+		/* stored only as User Management would store them, so the admin can still save the user */
+		foreach (array('full_name', 'email_address') as $field) {
+			if (!cacti_user_account_value_valid($field, get_nfilter_request_var($field))) {
+				$errors[] = 3;
+				$_SESSION['sess_error_fields'][$field] = $field;
+			}
+		}
+
+		if (!cacti_sizeof($errors)) {
+			db_execute_prepared("UPDATE user_auth
+				SET full_name = ?, email_address = ?
+				WHERE id = ?",
+				array(
+					get_nfilter_request_var('full_name'),
+					get_nfilter_request_var('email_address'),
+					$user
+				)
+			);
+		}
+	}
+
 	// Save the users graph settings if they have permission
 	if (is_view_allowed('graph_settings') == true && isset_request_var('tab') && get_nfilter_request_var('tab') == 'general') {
+		auth_profile_hide_disabled_settings();
+
 		save_user_settings($_SESSION['sess_user_id']);
 	} elseif (isset_request_var('tab')) {
 		api_plugin_hook('auth_profile_save');
@@ -311,6 +418,8 @@ function settings() {
 		return;
 	}
 
+	auth_profile_hide_disabled_settings();
+
 	$referer = validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'graph_view.php');
 
 	if (strpos($referer, 'auth_profile.php') === false) {
@@ -337,6 +446,8 @@ function settings() {
 
 	// Set the graph views the user has permission to
 	unset($graph_views);
+	$graph_views = array();
+
 	if (is_view_allowed('show_tree')) {
 		$graph_views[1] = __('Tree View');
 	}
@@ -346,7 +457,7 @@ function settings() {
 	}
 
 	if (is_view_allowed('show_preview')) {
-		$graph_views[2] = __('Preview View');
+		$graph_views[3] = __('Preview View');
 	}
 
 	if (cacti_sizeof($graph_views)) {
@@ -370,7 +481,7 @@ function settings() {
 			'friendly_name' => __('Full Name'),
 			'description' => __('A more descriptive name for this user, that can include spaces or special characters.'),
 			'value' => '|arg1:full_name|',
-			'max_length' => '120',
+			'max_length' => '100',
 			'size' => '60'
 		),
 		'email_address' => array(
@@ -394,20 +505,15 @@ function settings() {
 			'description' => __('Clear Private Data including Column sizing.'),
 			'value' => __('Clear Private Data'),
 			'on_click' => 'clearPrivateData()'
+		),
+		'logout_everywhere' => array(
+			'method' => 'button',
+			'friendly_name' => __('Logout Everywhere'),
+			'description' => __('End all of your login sessions and clear your Login Session Tokens.'),
+			'value' => __('Logout Everywhere'),
+			'on_click' => 'logoutEverywhere()'
 		)
 	);
-
-	if (read_config_option('auth_cache_enabled') == 'on') {
-		$fields_user += array(
-			'logout_everywhere' => array(
-				'method' => 'button',
-				'friendly_name' => __('Logout Everywhere'),
-				'description' => __('Clear all your Login Session Tokens.'),
-				'value' => __('Logout Everywhere'),
-				'on_click' => 'logoutEverywhere()'
-	        )
-		);
-	}
 
 	draw_edit_form(
 		array(
@@ -503,14 +609,50 @@ function settings_javascript() {
 
 	var themeFonts   = <?php print read_config_option('font_method');?>;
 	var currentTab   = <?php print json_encode((string) get_nfilter_request_var('tab'));?>;
-	var currentTheme = '<?php print get_selected_theme();?>';
-	var currentLang  = '<?php print read_config_option('user_language');?>';
-	var authMethod   = '<?php print read_config_option('auth_method');?>';
+	var currentTheme = <?php print json_encode((string) get_selected_theme());?>;
+	var currentLang  = <?php print json_encode((string) read_config_option('user_language'));?>;
+	var authMethod   = <?php print json_encode((string) read_config_option('auth_method'));?>;
 
 	function clearUserSettings() {
-		$.post('auth_profile.php?action=clear_user_settings', {__csrf_magic: csrfMagicToken}, function() {
+		$.post('auth_profile.php?action=clear_user_settings', {__csrf_magic: csrfMagicToken, tab: currentTab}, function() {
 			document.location = 'auth_profile.php?newtheme=1';
 			$('#clear_settings').blur();
+		});
+	}
+
+	function profileSettingValue(element) {
+		if ($(element).attr('type') == 'checkbox') {
+			return $(element).is(':checked') ? 'on' : '';
+		}
+
+		return $(element).val();
+	}
+
+	/* stores a setting that changed, and marks the field when the value is refused */
+	function saveProfileSetting(element, done) {
+		var name  = $(element).attr('id');
+		var value = profileSettingValue(element);
+
+		if ($(element).data('savedValue') === value) {
+			return;
+		}
+
+		$(element).data('savedValue', value);
+
+		$.post('auth_profile.php?tab='+currentTab+'&action=update_data', {
+			__csrf_magic: csrfMagicToken,
+			name: name,
+			value: value
+		}).done(function() {
+			$(element).removeClass('txtErrorTextBox');
+
+			if (done) {
+				done(name);
+			}
+		}).fail(function() {
+			/* the value was not stored, so the same value may be sent again */
+			$(element).data('savedValue', null);
+			$(element).addClass('txtErrorTextBox');
 		});
 	}
 
@@ -647,6 +789,8 @@ function settings_javascript() {
 												$('#'+id).trigger('change.select2');
 											}
 										}
+
+										$('#'+id).data('savedValue', profileSettingValue($('#'+id))).removeClass('txtErrorTextBox');
 									} else {
 										document.location = 'auth_profile.php?action=edit';
 									}
@@ -661,40 +805,21 @@ function settings_javascript() {
 			}
 		});
 
-		$('select, input[type!="button"]').on('keyup', function() {
-			name  = $(this).attr('id');
-			if ($(this).attr('type') == 'checkbox') {
-				if ($(this).is(':checked')) {
-					value = 'on';
-				} else {
-					value = '';
-				}
-			} else {
-				value = $(this).val();
-			}
+		$('select, input[type!="button"]').each(function() {
+			$(this).data('savedValue', profileSettingValue(this));
+		}).on('keyup', function() {
+			/* a pause in typing saves the field, so a partly typed value is not stored */
+			var element = this;
 
-			$.post('auth_profile.php?tab='+currentTab+'&action=update_data', {
-				__csrf_magic: csrfMagicToken,
-				name: name,
-				value: value
-			});
+			clearTimeout($(element).data('saveTimer'));
+
+			$(element).data('saveTimer', setTimeout(function() {
+				saveProfileSetting(element);
+			}, 750));
 		}).on('change', function() {
-			name  = $(this).attr('id');
-			if ($(this).attr('type') == 'checkbox') {
-				if ($(this).is(':checked')) {
-					value = 'on';
-				} else {
-					value = '';
-				}
-			} else {
-				value = $(this).val();
-			}
+			clearTimeout($(this).data('saveTimer'));
 
-			$.post('auth_profile.php?tab='+currentTab+'&action=update_data', {
-				__csrf_magic: csrfMagicToken,
-				name: name,
-				value: value
-				}, function() {
+			saveProfileSetting(this, function(name) {
 				if (name == 'selected_theme' || name == 'user_language' || name == 'enable_hscroll') {
 					document.location = 'auth_profile.php?action=edit';
 				}

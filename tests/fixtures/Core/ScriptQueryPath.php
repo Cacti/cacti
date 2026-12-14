@@ -39,12 +39,19 @@ $config = array(
 	'library_path' => $root . '/lib',
 	'cacti_server_os' => $argv[1],
 	'is_web' => false,
-	'config_options_array' => array('path_php_binary' => $argv[1] === 'win32' ? 'C:\\PHP\\php.exe' : '/usr/bin/php')
+	'config_options_array' => array('path_php_binary' => $argv[4] ?? ($argv[1] === 'win32' ? 'C:\\PHP\\php.exe' : '/usr/bin/php'))
 );
 $messages = array();
 
 function cacti_log($message, $echo = false, $subsystem = 'SYSTEM', $verbosity = 2) {
 	$GLOBALS['messages'][] = $message;
+}
+
+/* optional host values, as a JSON object of placeholder => value */
+$substitutions = json_decode($argv[5] ?? '{}', true);
+
+function substitute_host_data($string, $l_escape_string, $r_escape_string, $host_id) {
+	return strtr($string, $GLOBALS['substitutions']);
 }
 
 cacti_fixture_source_function($root . '/lib/data_query.php', 'get_script_query_path', __NAMESPACE__);

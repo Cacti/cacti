@@ -190,6 +190,34 @@ function update_poller_cache_from_query($host_id, $data_query_id, $local_data_id
 }
 
 /**
+ * Returns the data source item that receives the value of a single output data input. The item
+ * the poller already writes to keeps the mapping, as it is the one in the RRDfile; otherwise a
+ * graphed item wins, then the oldest item.
+ * Used as part of Cacti's lib functionality.
+ *
+ * @param int $local_data_id The id of the data source.
+ *
+ * @return int|false The data_template_rrd id, or false when the data source has no items.
+ */
+function get_single_output_data_source_item_id($local_data_id) {
+	return db_fetch_cell_prepared('SELECT ' . SQL_NO_CACHE . ' dtr.id
+		FROM data_template_rrd AS dtr
+		WHERE dtr.local_data_id = ?
+		ORDER BY EXISTS (
+			SELECT 1
+			FROM poller_item AS pi
+			WHERE pi.local_data_id = dtr.local_data_id
+			AND pi.rrd_name = dtr.data_source_name
+		) DESC, EXISTS (
+			SELECT 1
+			FROM graph_templates_item AS gti
+			WHERE gti.task_item_id = dtr.id
+		) DESC, dtr.id
+		LIMIT 1',
+		array($local_data_id));
+}
+
+/**
  * Rebuilds the poller cache entries for a single data source. Used as part of Cacti's lib
  * functionality.
  *
@@ -304,17 +332,17 @@ function update_poller_cache($data_source, $commit = false) {
 				}
 
 				if ($num_output_fields == 1) {
-					$data_template_rrd_id = db_fetch_cell_prepared('SELECT ' . SQL_NO_CACHE . ' id
-						FROM data_template_rrd
-						WHERE local_data_id = ?',
-						array($data_source['id']));
+					$data_template_rrd_id = get_single_output_data_source_item_id($data_source['id']);
 
 					$data_source_item_name = get_data_source_item_name($data_template_rrd_id);
 				} else {
 					$data_source_item_name = '';
 				}
 
-				$poller_items[] = api_poller_cache_item_add($data_source['host_id'], array(), $data_source['id'], $data_input['rrd_step'], $action, $data_source_item_name, 1, $script_path);
+				// get_full_script_path() has already logged why no command could be built
+				if ($script_path !== false) {
+					$poller_items[] = api_poller_cache_item_add($data_source['host_id'], array(), $data_source['id'], $data_input['rrd_step'], $action, $data_source_item_name, 1, $script_path);
+				}
 			} elseif ($data_input['type_id'] == DATA_INPUT_TYPE_SNMP) {
 				/* get the host override fields */
 				if (!isset($data_source['data_template_id'])) {
@@ -385,10 +413,7 @@ function update_poller_cache($data_source, $commit = false) {
 					$host_fields = $data_template_fields;
 				}
 
-				$data_template_rrd_id = db_fetch_cell_prepared('SELECT ' . SQL_NO_CACHE . ' id
-					FROM data_template_rrd
-					WHERE local_data_id = ?',
-					array($data_source['id']));
+				$data_template_rrd_id = get_single_output_data_source_item_id($data_source['id']);
 
 				$poller_items[] = api_poller_cache_item_add($data_source['host_id'], $host_fields, $data_source['id'], $data_input['rrd_step'], 0, get_data_source_item_name($data_template_rrd_id), 1, (isset($host_fields['snmp_oid']) ? $host_fields['snmp_oid'] : ''));
 			} elseif ($data_input['type_id'] == DATA_INPUT_TYPE_SNMP_QUERY) {
@@ -579,7 +604,7 @@ function update_poller_cache($data_source, $commit = false) {
 							}
 						}
 
-						if (isset($script_path)) {
+						if (isset($script_path) && $script_path !== false) {
 							$poller_items[] = api_poller_cache_item_add($data_source['host_id'], $host_fields, $data_source['id'], $data_input['rrd_step'], $action, get_data_source_item_name($output['data_template_rrd_id']), cacti_sizeof($outputs), $script_path);
 						}
 					}
@@ -899,6 +924,36 @@ function poller_update_poller_cache_from_buffer($local_data_ids, &$poller_items,
 }
 
 /**
+ * Returns the host table column that push_out_host() copies into a data source
+ * input field. A host field follows the device unless the data template enables
+ * 'Use Per-Data Source Value' and also supplies a value. A per-data source field
+ * that the template leaves empty, such as <ip> in the packaged 'Unix - Ping Host'
+ * template, still follows the device.
+ *
+ * @param array $template_field The data template input field, with its type_code,
+ *   t_value and value.
+ *
+ * @return string The host column to copy, or an empty string to leave the field alone.
+ */
+function push_out_host_field_column($template_field) {
+	$type_code = strtolower((string) (isset($template_field['type_code']) ? $template_field['type_code'] : ''));
+
+	if (!preg_match('/^' . VALID_HOST_FIELDS . '$/i', $type_code)) {
+		return '';
+	}
+
+	if ($type_code == 'host_id') {
+		return 'id';
+	}
+
+	if ((isset($template_field['t_value']) ? $template_field['t_value'] : '') == 'on' && (string) (isset($template_field['value']) ? $template_field['value'] : '') !== '') {
+		return '';
+	}
+
+	return $type_code;
+}
+
+/**
  * For a given data template, update all input data and the poller cache. Used as part of Cacti's
  * lib functionality.
  *
@@ -985,45 +1040,30 @@ function push_out_host($host_id, $local_data_id = 0, $data_template_id = 0) {
 			/**
 			 * get field information FROM the data template
 			 */
-			if (!isset($template_fields[$data_source['local_data_template_data_id']])) {
-				$template_fields[$data_source['local_data_template_data_id']] = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . '
+			$template_key = $data_source['local_data_template_data_id'] . ':' . $data_source['data_input_id'];
+
+			if ($data_source['local_data_template_data_id'] > 0 && !isset($template_fields[$template_key])) {
+				$template_fields[$template_key] = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . "
 					did.value, did.t_value, dif.id, dif.type_code
 					FROM data_input_fields AS dif
-					INNER JOIN data_input_data AS did
+					LEFT JOIN data_input_data AS did
 					ON dif.id = did.data_input_field_id
-					WHERE dif.data_input_id = ?
 					AND did.data_template_data_id = ?
-					AND (did.t_value = "" OR did.t_value IS NULL OR (did.t_value = "on" AND did.value = ""))
-					AND dif.input_output = "in"',
-					array($data_source['data_input_id'], $data_source['local_data_template_data_id']));
+					WHERE dif.data_input_id = ?
+					AND (did.t_value = '' OR did.t_value IS NULL OR (did.t_value = 'on' AND did.value = '') OR LOWER(dif.type_code) = 'host_id')
+					AND dif.input_output = 'in'",
+					array($data_source['local_data_template_data_id'], $data_source['data_input_id']));
 			}
 
 			/**
 			 * loop through each field contained in the data template and push out a host value if:
-			 * - the field is a valid "host field" and it's not set to be over-written
-			 * - in other words the t_value is not checked
+			 * - the field is a valid "host field" and the data template does not supply
+			 *   its own per-data source value for it
 			 */
-			if (cacti_sizeof($template_fields[$data_source['local_data_template_data_id']])) {
-				foreach ($template_fields[$data_source['local_data_template_data_id']] as $template_field) {
-					$update = false;
-					$field  = '';
-
-					// handle special case type_code
-					if ($template_field['type_code'] == 'host_id') {
-						$field = 'id';
-					}
-
-					// Only override if the template value is null as this point
-					if (preg_match('/^' . VALID_HOST_FIELDS . '$/i', $template_field['type_code'])) {
-						if ($template_field['t_value'] != 'on') {
-							// It's a valid host type-code
-							$update = true;
-
-							if ($template_field['type_code'] != 'host_id') {
-								$field = $template_field['type_code'];
-							}
-						}
-					}
+			if (!empty($template_fields[$template_key])) {
+				foreach ($template_fields[$template_key] as $template_field) {
+					$field  = push_out_host_field_column($template_field);
+					$update = ($field !== '');
 
 					if ($update) {
 						// Don't mess with a field that does not exist
@@ -1035,10 +1075,11 @@ function push_out_host($host_id, $local_data_id = 0, $data_template_id = 0) {
 								AND data_template_data_id = ?',
 								array($template_field['id'], $data_source['id']));
 
-							if (isset($old_data['value']) && $old_data['value'] != $host[$field]) {
+							/* a value filled in for the first time is not a change worth a warning */
+							if (isset($old_data['value']) && $old_data['value'] !== '' && $old_data['value'] != $host[$field]) {
 								$old_log = cacti_redact_value($field, $old_data['value']);
 								$new_log = cacti_redact_value($field, $host[$field]);
-								cacti_log("WARNING: Poller Cache updated Device[{$host['id']}], Field[$field], Old[$old_log], New[$new_log]", false, 'PCACHE', POLLER_VERBOSITY_MEDIUM);
+								cacti_log("WARNING: Poller Cache updated Device[{$host['id']}], DS[{$data_source['local_data_id']}], Field[$field], Old[$old_log], New[$new_log]", false, 'PCACHE', POLLER_VERBOSITY_MEDIUM);
 							}
 
 							db_execute_prepared('REPLACE INTO data_input_data
@@ -1367,6 +1408,7 @@ function utilities_mysql_variable_capabilities() {
 		),
 		'innodb_buffer_pool_size' => array(
 			'description' => __('Total memory InnoDB uses to cache table and index data.'),
+			/* xgettext:no-php-format */
 			'settings'    => __('Bytes; commonly 25%-80% of total system memory.'),
 			'MariaDB'     => array(),
 			'MySQL'       => array(),
@@ -2225,7 +2267,7 @@ function utilities_get_mysql_recommendations() {
 				$recommendation = $maxConnections > 0 ? $remainingMem / $maxConnections : 0;
 
 				$compare = '<=';
-				$passed = ($variables[$name] >= ($recommendation/1024/1024)) && $recommendation > 0;
+				$passed = ($variables[$name] <= $recommendation) && $recommendation > 0;
 				$value_display = round($variables[$name]/1024/1024, 2) . ' M';
 				$value_recommend = round($recommendation/1024/1024, 2) . ' M';
 
@@ -2457,9 +2499,7 @@ function utilities_get_system_memory() {
  * @return int The resulting integer value.
  */
 function utility_php_sort_extensions($a, $b) {
-	$name_a = isset($a['name']) ? $a['name'] : '';
-	$name_b = isset($b['name']) ? $b['name'] : '';
-	return strcasecmp($name_a, $name_b);
+	return strcasecmp($a, $b);
 }
 
 
@@ -2596,7 +2636,7 @@ function utility_get_formatted_bytes($input_value, $wanted_type, &$output_value,
 	if ($input_value > 0 && preg_match('/([0-9.]+)([BKMG]){0,1}/i',$input_value,$matches)) {
 		$input_value = $matches[1];
 		if (isset($matches[2])) {
-			$default_type = $matches[2];
+			$default_type = strtoupper($matches[2]);
 		}
 
 		if (isset($multiplier[$default_type])) {
@@ -2640,7 +2680,11 @@ function utility_php_verify_recommends(&$recommends, $source) {
 	$execute_time   = ini_get('max_execution_time');
 	$timezone       = ini_get('date.timezone');
 
-	$cfg_values     = parse_ini_file(get_cfg_var('cfg_file_path'));
+	$config_file    = get_cfg_var('cfg_file_path');
+	$cfg_values     = (is_string($config_file) && $config_file !== '' && is_file($config_file) && is_readable($config_file))
+		? parse_ini_file($config_file)
+		: array();
+	$cfg_values     = is_array($cfg_values) ? $cfg_values : array();
 	$cfg_mem_limit  = empty($cfg_values['memory_limit']) ? '' : $cfg_values['memory_limit'];
 	$cfg_timezone   = empty($cfg_values['date.timezone']) ? '' : $cfg_values['date.timezone'];
 	$cfg_max_exec   = empty($cfg_values['max_execution_time']) ? '' : $cfg_values['max_execution_time'];

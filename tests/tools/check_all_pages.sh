@@ -630,6 +630,7 @@ FILTERED_LOG="$(grep -v \
   -e "REINDEX Poller" \
   -e "DSDEBUG Bad Data" \
   -e "PUSHOUT Child Started" \
+  -e "SECURITY WARNING: Plugin 'package' attempted to register reserved realm filename 'package_import.php'" \
   -e "Creating new partition" \
   -e "Removing old partition" \
   "$CACTI_LOG")" || true

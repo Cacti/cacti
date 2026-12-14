@@ -183,7 +183,7 @@ function form_actions() {
 
 			$availability_method = 0;
 			$host_template = 0;
-			$devices = db_fetch_assoc('SELECT id, sysName, sysDescr FROM automation_devices WHERE id IN (' . implode(',', $device_array) . ')');
+			$devices = db_fetch_assoc_prepared('SELECT id, sysName, sysDescr FROM automation_devices WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($device_array), '?')) . ')', $device_array);
 			foreach ($devices as $device) {
 				$os = automation_find_os($device['sysDescr'], '', $device['sysName']);
 				if (isset($os['host_template']) && $os['host_template'] > 0) {
@@ -299,8 +299,8 @@ function display_discovery_page() {
 		'sysDescr'    => array('display' => __('Description'), 'align' => 'left', 'sort' => 'ASC'),
 		'os'          => array('display' => __('OS'),          'align' => 'left', 'sort' => 'ASC'),
 		'time'        => array('display' => __('Uptime'),      'align' => 'right', 'sort' => 'DESC'),
-		'snmp'        => array('display' => __('SNMP'),        'align' => 'right', 'sort' => 'DESC'),
-		'up'          => array('display' => __('Status'),      'align' => 'right', 'sort' => 'ASC'),
+		'snmp'        => array('display' => __('SNMP'),        'align' => 'center', 'sort' => 'DESC'),
+		'up'          => array('display' => __('Status'),      'align' => 'center', 'sort' => 'ASC'),
 		'mytime'      => array('display' => __('Last Check'),  'align' => 'right', 'sort' => 'DESC'));
 
 	html_header_sort_checkbox($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), false);
@@ -314,7 +314,7 @@ function display_discovery_page() {
 	$ping_method         = read_config_option('ping_method');
 	$availability_method = read_config_option('availability_method');
 
-	$status = array("<span class='deviceDown'>" . __('Down') . '</span>',"<span class='deviceUp'>" . __('Up') . '</span>');
+	$status = array("<span class='deviceStatus deviceDown'>" . __('Down') . '</span>',"<span class='deviceStatus deviceUp'>" . __('Up') . '</span>');
 	if (cacti_sizeof($results)) {
 		foreach($results as $host) {
 			form_alternate_row('line' . base64_encode($host['ip']), true);
@@ -331,8 +331,8 @@ function display_discovery_page() {
 			form_selectable_cell(filter_value(snmp_data($host['sysDescr']), get_request_var('filter')), $host['id'], '', 'text-align:left;white-space:normal;');
 			form_selectable_cell(filter_value(snmp_data($host['os']), get_request_var('filter')), $host['id'], '', 'text-align:left');
 			form_selectable_cell(snmp_data(get_uptime($host)), $host['id'], '', 'text-align:right');
-			form_selectable_cell($status[$host['snmp']], $host['id'], '', 'text-align:right');
-			form_selectable_cell($status[$host['up']], $host['id'], '', 'text-align:right');
+			form_selectable_cell($status[$host['snmp']], $host['id'], '', 'center');
+			form_selectable_cell($status[$host['up']], $host['id'], '', 'center');
 			form_selectable_cell(substr($host['mytime'],0,16), $host['id'], '', 'text-align:right');
 			form_checkbox_cell($host['ip'], $host['id']);
 			form_end_row();
@@ -659,7 +659,7 @@ function draw_filter() {
 			strURL += '&network=' + $('#network').val();
 			strURL += '&snmp=' + $('#snmp').val();
 			strURL += '&os=' + $('#os').val();
-			strURL += '&filter=' + $('#filter').val();
+			strURL += '&filter=' + encodeURIComponent($('#filter').val());
 			strURL += '&rows=' + $('#rows').val();
 
 			loadPageNoHeader(strURL);
@@ -682,32 +682,51 @@ function export_discovery_results() {
 
 	header('Content-type: application/csv');
 	header('Content-Disposition: attachment; filename=discovery_results.csv');
-	print "Host,IP,System Name,System Location,System Contact,System Description,OS,Uptime,SNMP,Status\n";
+
+	$stdout = fopen('php://output', 'w');
+	if ($stdout === false) {
+		return;
+	}
+
+	cacti_csv_write_row($stdout, array(
+		'Host',
+		'IP',
+		'System Name',
+		'System Location',
+		'System Contact',
+		'System Description',
+		'OS',
+		'Uptime',
+		'SNMP',
+		'Status',
+	));
 
 	if (cacti_sizeof($results)) {
-	foreach ($results as $host) {
-		if ($host['sysUptime'] != 0) {
-			$days = intval($host['sysUptime']/8640000);
-			$hours = intval(($host['sysUptime'] - ($days * 8640000)) / 360000);
-			$uptime = $days . ' days ' . $hours . ' hours';
-		} else {
-			$uptime = '';
+		foreach ($results as $host) {
+			if ($host['sysUptime'] != 0) {
+				$days   = intval($host['sysUptime'] / 8640000);
+				$hours  = intval(($host['sysUptime'] - ($days * 8640000)) / 360000);
+				$uptime = $days . ' days ' . $hours . ' hours';
+			} else {
+				$uptime = '';
+			}
+
+			cacti_csv_write_row($stdout, array(
+				$host['hostname'] == '' ? __('Not Detected') : $host['hostname'],
+				$host['ip'],
+				export_data($host['sysName']),
+				export_data($host['sysLocation']),
+				export_data($host['sysContact']),
+				export_data($host['sysDescr']),
+				export_data($host['os']),
+				export_data($uptime),
+				$host['snmp'] == 1 ? __('Up') : __('Down'),
+				$host['up'] == 1 ? __('Up') : __('Down'),
+			));
 		}
-		foreach($host as $h=>$r) {
-			$host[$h] = str_replace(',', '', (string) $r);
-		}
-		print ($host['hostname'] == '' ? __('Not Detected'):cacti_csv_safe($host['hostname'])) . ',';
-		print cacti_csv_safe($host['ip']) . ',';
-		print export_data($host['sysName']) . ',';
-		print export_data($host['sysLocation']) . ',';
-		print export_data($host['sysContact']) . ',';
-		print export_data($host['sysDescr']) . ',';
-		print export_data($host['os']) . ',';
-		print export_data($uptime) . ',';
-		print ($host['snmp'] == 1 ? __('Up'):__('Down')) . ',';
-		print ($host['up'] == 1 ? __('Up'):__('Down')) . "\n";
 	}
-	}
+
+	fclose($stdout);
 }
 
 /**
@@ -754,7 +773,7 @@ function snmp_data($item) {
 function export_data($item) {
 	if ($item == '') {
 		return 'N/A';
-	} else {
-		return cacti_csv_safe($item);
 	}
+
+	return (string) $item;
 }

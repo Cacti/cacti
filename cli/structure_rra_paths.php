@@ -89,25 +89,25 @@ $start = microtime(true);
 if (read_config_option('boost_rrd_update_enable') !== 'on') {
 	print PHP_EOL . 'FATAL: Cacti\'s Performance Booster required to run this utility.'. PHP_DEOL;
 	display_help();
-	exit -1;
+	exit(1);
 }
 
 if ($host_id !== false && ($host_id <= 0 || !is_numeric($host_id))) {
 	print PHP_EOL . 'FATAL: When specifying a Device ID, you must pick on greater or equal than zero.' . PHP_DEOL;
 	display_help();
-	exit -1;
+	exit(1);
 }
 
 if ($host_template_id !== false && ($host_template_id <= 0 || !is_numeric($host_template_id))) {
 	print PHP_EOL . 'FATAL: When specifying a Device Template ID, you must pick on greater or equal than zero.' . PHP_DEOL;
 	display_help();
-	exit -1;
+	exit(1);
 }
 
 if ($proceed == false) {
 	print PHP_EOL . 'FATAL: You Must Explicitly Instruct This Script to Proceed with the \'--proceed\' Option' . PHP_DEOL;
 	display_help();
-	exit -1;
+	exit(1);
 }
 
 /* check ownership of the current base path */
@@ -126,7 +126,7 @@ if (empty($maxdirs) || $maxdirs < 0 || !is_numeric($maxdirs)) {
 
 if ($pattern == '' || $pattern == 'device') {
 	$pattern1  = "CONCAT('<path_rra>/', host_id, '/', local_data_id, '.rrd') AS new_data_source_path,";
-	$pattern2  = "REPLACE(CONCAT('<path_rra>/', '/', host_id, '/', local_data_id, '.rrd'), '<path_rra>', '$base_rra_path') AS new_rrd_path";
+	$pattern2  = "REPLACE(CONCAT('<path_rra>/', host_id, '/', local_data_id, '.rrd'), '<path_rra>', '$base_rra_path') AS new_rrd_path";
 	$sql_where = "WHERE dtd.data_source_path != CONCAT('<path_rra>/', dl.host_id, '/', dtd.local_data_id, '.rrd')";
 } elseif ($pattern == 'device_dq') {
 	$pattern1  = "CONCAT('<path_rra>/', host_id, '/', snmp_query_id, '/', local_data_id, '.rrd') AS new_data_source_path,";
@@ -191,10 +191,26 @@ foreach ($data_sources as $info) {
 	$old_rrd_path  = $info['rrd_path'];
 	$local_data_id = $info['local_data_id'];
 
-    /* acquire lock in order to prevent race conditions */
-    while (!db_fetch_cell("SELECT GET_LOCK('boost.single_ds.$local_data_id', 1)")) {
-        usleep(50000);
-    }
+	/* acquire lock in order to prevent race conditions, but do not wait forever for it */
+	if (!sp_acquire_data_source_lock($local_data_id)) {
+		$warn_count++;
+
+		print "WARNING: Could not lock Data Source '$local_data_id', Skipping" . PHP_EOL;
+		cacti_log("WARNING: Could not lock Data Source '$local_data_id'; its RRDfile was not moved", false, 'SYSTEM');
+
+		continue;
+	}
+
+	/* Validate destination path stays within RRA root and contains no symlinks */
+	if (!data_source_path_within_rra($new_rrd_path) || strtolower(substr($new_rrd_path, -4)) !== '.rrd') {
+		$warn_count++;
+
+		print "WARNING: Destination RRD Path '$new_rrd_path' is outside the RRA directory or is a symlink, Skipping" . PHP_EOL;
+
+		db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . $local_data_id));
+
+		continue;
+	}
 
 	/* create one subfolder for every host */
 	if (!is_dir($new_base_path)) {
@@ -208,13 +224,13 @@ foreach ($data_sources as $info) {
 				} else {
 					print "FATAL: Could not Set Permissions for Directory '$new_base_path'" . PHP_EOL;
 
-					exit -5;
+					exit(5);
 				}
 			}
 		} else {
 			print "FATAL: Could NOT Make New Directory '$new_base_path'" . PHP_EOL;
 
-			exit -1;
+			exit(1);
 		}
 	}
 
@@ -262,7 +278,7 @@ foreach ($data_sources as $info) {
 
 		print "WARNING: RRD Path '$old_rrd_path' is not an RRD file inside the RRA directory, Skipping" . PHP_EOL;
 
-		db_fetch_cell("SELECT RELEASE_LOCK('boost.single_ds.$local_data_id')");
+		db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . $local_data_id));
 
 		continue;
 	}
@@ -283,7 +299,7 @@ foreach ($data_sources as $info) {
 						struct_debug("Permissions set for '$new_rrd_path'");
 					} else {
 						print "FATAL: Could not Set Permissions for File '$new_rrd_path'" . PHP_EOL;
-						exit -6;
+						exit(6);
 					}
 				}
 
@@ -291,7 +307,7 @@ foreach ($data_sources as $info) {
 				update_database($info);
 			} else {
 				print "FATAL: Could not Move RRD File '$old_rrd_path' to '$new_rrd_path'" . PHP_EOL;
-				exit -3;
+				exit(3);
 			}
 		} else {
 			if ($info['rrd_path'] != $old_rrd_path) {
@@ -301,7 +317,7 @@ foreach ($data_sources as $info) {
 		}
 	}
 
-    db_fetch_cell("SELECT RELEASE_LOCK('boost.single_ds.$local_data_id')");
+    db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . $local_data_id));
 }
 
 $end = microtime(true);
@@ -352,6 +368,32 @@ function update_database($info) {
 }
 
 /**
+ * Acquire the lock that Boost uses for one Data Source.
+ *
+ * @param int $local_data_id The Data Source.
+ *
+ * @return bool True when the lock is held, false after about a minute or on a database error.
+ */
+function sp_acquire_data_source_lock($local_data_id) {
+	for ($attempt = 0; $attempt < 60; $attempt++) {
+		$locked = db_fetch_cell_prepared('SELECT GET_LOCK(?, 1)', array('boost.single_ds.' . $local_data_id));
+
+		if ($locked == 1) {
+			return true;
+		}
+
+		/* 0 is a timeout, anything else is an error */
+		if ($locked === null || $locked === false || $locked === '') {
+			return false;
+		}
+
+		usleep(50000);
+	}
+
+	return false;
+}
+
+/**
  * Recursively chown on a path. Used as part of Cacti's CLI functionality.
  *
  * @param string $path The path.
@@ -362,17 +404,34 @@ function update_database($info) {
 function sp_recursive_chown($path, $user) {
 	$directory = rtrim($path, '/');
 
-	if ($items = glob($path . '/*')) {
+	if (is_link($directory)) {
+		return false;
+	}
+
+	$ok = true;
+
+	if (is_dir($directory) && ($items = glob($directory . '/*'))) {
 		foreach ($items as $item) {
+			if (is_link($item)) {
+				$ok = false;
+				continue;
+			}
+
 			if (is_dir($item)) {
-				return sp_recursive_chown($item, $user);
-			} else {
-				return chown($item, $user);
+				if (!sp_recursive_chown($item, $user)) {
+					$ok = false;
+				}
+			} elseif (!chown($item, $user)) {
+				$ok = false;
 			}
 		}
 	}
 
-	return chown($path, $user);
+	if (is_link($directory)) {
+		return false;
+	}
+
+	return chown($directory, $user) && $ok;
 }
 
 /**
@@ -386,17 +445,34 @@ function sp_recursive_chown($path, $user) {
 function sp_recursive_chgrp($path, $group) {
 	$directory = rtrim($path, '/');
 
-	if ($items = glob($path . '/*')) {
+	if (is_link($directory)) {
+		return false;
+	}
+
+	$ok = true;
+
+	if (is_dir($directory) && ($items = glob($directory . '/*'))) {
 		foreach ($items as $item) {
+			if (is_link($item)) {
+				$ok = false;
+				continue;
+			}
+
 			if (is_dir($item)) {
-				return sp_recursive_chgrp($item, $group);
-			} else {
-				return chgrp($item, $group);
+				if (!sp_recursive_chgrp($item, $group)) {
+					$ok = false;
+				}
+			} elseif (!chgrp($item, $group)) {
+				$ok = false;
 			}
 		}
 	}
 
-	return chgrp($path, $group);
+	if (is_link($directory)) {
+		return false;
+	}
+
+	return chgrp($directory, $group) && $ok;
 }
 
 /**

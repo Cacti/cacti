@@ -339,7 +339,9 @@ function ss_netsnmp_lmsensors($host_id = '', $sensor_type = '', $cacti_request =
 						# if no useful data was returned, null the results
 						#
 						if ((isset($scratch) == false) || (substr($scratch, 0, 16) == 'No Such Instance') || (is_numeric($scratch) == false) || ($scratch == '')) {
-							$scratch = '';
+							$sensor_array[$sensor_count]['reading'] = '';
+
+							break;
 						}
 
 						#

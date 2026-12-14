@@ -40,6 +40,7 @@ array_shift($parms);
 
 $debug		= false;
 $host_id	= 'all';
+$query_id	= 'all';
 $host_descr	= '';
 
 if (cacti_sizeof($parms)) {
@@ -98,22 +99,24 @@ if (strtolower($host_id) == 'all') {
 } else {
 	print "ERROR: You must specify either a host_id or 'all' to proceed.\n";
 	display_help();
-	exit;
+	exit(1);
 }
 
 /* determine data queries to rerun */
-if (is_numeric($query_id)) {
+if (strtolower($query_id) == 'all') {
+	/* NOP */
+} elseif (is_numeric($query_id)) {
 	$sql_where .= ($sql_where != '' ? ' AND ' : ' WHERE ' ) . 'data_local.snmp_query_id= ' . $query_id;
 } else {
 	print "ERROR: You must specify either a query_id or 'all' to proceed.\n";
 	display_help();
-	exit;
+	exit(1);
 }
 
 /* get all object that have to be scanned */
 $data_queries = db_fetch_assoc("SELECT data_local.host_id, data_local.snmp_query_id,
 	data_local.snmp_index, data_template_data.local_data_id, data_template_data.data_input_id,
-	data_input_data.data_template_data_id, data_input_data.data_input_field_id, data_input_data.value
+	data_template_data.id AS data_template_data_id, data_input_data.data_input_field_id, data_input_data.value
 	FROM data_local
 	LEFT JOIN data_template_data
 	ON data_local.id=data_template_data.local_data_id
@@ -166,12 +169,12 @@ function display_version() {
 function display_help () {
 	display_version();
 
-	print "\nusage: reorder_data_query.php --host-id=[id|all] [--qid=[query_id]] [--debug|-d]\n\n";
+	print "\nusage: reorder_data_query.php --host-id=[id|all] [--qid=[query_id|all]] [--debug|-d]\n\n";
 	print "A utility to Re-order Cacti Data Queries for a Device or system in batch mode.\n\n";
 	print "Required:\n";
 	print "    --host-id=N    - The Device id to be reindexed; defaults to 'all' to reindex all Devices.\n\n";
 	print "Optional:\n";
-	print "    --qid=query_id - Only index on a specific data query id\n";
+	print "    --qid=query_id - Only index on a specific data query id; defaults to 'all'\n";
 	print "    --debug | -d   - Display verbose output during execution\n\n";
 }
 

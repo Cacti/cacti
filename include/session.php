@@ -77,6 +77,24 @@ function cacti_db_session_close() {
 }
 
 /**
+ * The user id of the row this request read for a session id.
+ *
+ * @param string         $id    The session id.
+ * @param int|false|null $owner The user id of the row a read found, false when it found none, or null to ask.
+ *
+ * @return int|false The user id of the row last read, false without one.
+ */
+function cacti_db_session_owner($id, $owner = null) {
+	static $owners = array();
+
+	if ($owner !== null) {
+		$owners[$id] = $owner;
+	}
+
+	return isset($owners[$id]) ? $owners[$id] : false;
+}
+
+/**
  * Handles the cacti DB session read. Used as part of Cacti's include functionality.
  *
  * @param string $id The ID.
@@ -84,15 +102,37 @@ function cacti_db_session_close() {
  * @return string The resulting string.
  */
 function cacti_db_session_read($id) {
-	db_execute_prepared('UPDATE IGNORE sessions
-		SET access = ?
-		WHERE id = ?',
-		array(time(), $id));
+	$now         = time();
+	$maxlifetime = max(1, (int) ini_get('session.gc_maxlifetime'));
+	$cutoff      = $now - $maxlifetime;
 
-	$session = db_fetch_cell_prepared('SELECT data
+	$row = db_fetch_row_prepared('SELECT data, access, user_id
 		FROM sessions
 		WHERE id = ?',
 		array($id));
+
+	cacti_db_session_owner($id, false);
+
+	if (!cacti_sizeof($row)) {
+		return '';
+	}
+
+	if ((int) $row['access'] < $cutoff) {
+		db_execute_prepared('DELETE FROM sessions
+			WHERE id = ?',
+			array($id));
+
+		return '';
+	}
+
+	cacti_db_session_owner($id, isset($row['user_id']) ? (int) $row['user_id'] : 0);
+
+	db_execute_prepared('UPDATE IGNORE sessions
+		SET access = ?
+		WHERE id = ?',
+		array($now, $id));
+
+	$session = isset($row['data']) ? $row['data'] : '';
 
 	// work with PHP 7.1
 	if (empty($session)) {
@@ -128,7 +168,24 @@ function cacti_db_session_write($id, $data) {
 	$client_addr = get_client_addr();
 	$user_agent  = isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT']:'Unknown';
 
-	if ($user_id > 0) {
+	$owner = cacti_db_session_owner($id);
+
+	if ($owner !== false) {
+		/* A row this request read is only updated, and only while it still
+		   belongs to the same user.  If it has been deleted since, by a
+		   sign-out elsewhere or a revocation, it must stay deleted, and a
+		   row another request has stored under the id since is not ours. */
+		if ($user_id > 0 || strpos($data, 'sess_user_id') !== false) {
+			db_execute_prepared('UPDATE sessions
+				SET data = ?,
+				access = ?,
+				user_agent = ?,
+				transactions = transactions + 1
+				WHERE id = ?
+				AND user_id = ?',
+				array($data, $access, $user_agent, $id, $owner));
+		}
+	} elseif ($user_id > 0) {
 		db_execute_prepared('INSERT INTO sessions
 			(id, remote_addr, access, data, user_id, user_agent)
 			VALUES (?, ?, ?, ?, ?, ?)
@@ -138,7 +195,7 @@ function cacti_db_session_write($id, $data) {
 				user_agent = VALUES(user_agent),
 				transactions = transactions + 1',
 			array($id, $client_addr, $access, $data, $user_id, $user_agent));
-	} elseif (strpos($data, 'ses_user_id') !== false) {
+	} elseif (strpos($data, 'sess_user_id') !== false) {
 		db_execute_prepared('INSERT INTO sessions
 			(id, remote_addr, access, data, user_agent)
 			VALUES (?, ?, ?, ?, ?)

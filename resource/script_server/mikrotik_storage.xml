@@ -1,0 +1,39 @@
+<query>
+	<name>Get MikroTik Storage</name>
+	<description>Queries the storage entries (memory and disks) of a MikroTik Router</description>
+	<script_path>|path_cacti|/scripts/ss_mikrotik_storage.php</script_path>
+	<script_function>ss_mikrotik_storage</script_function>
+	<script_server>php</script_server>
+	<arg_prepend>|host_id|</arg_prepend>
+	<arg_index>index</arg_index>
+	<arg_query>query</arg_query>
+	<arg_get>get</arg_get>
+	<arg_num_indexes>num_indexes</arg_num_indexes>
+	<output_delimeter>!</output_delimeter>
+	<index_order>storageDescription:storageIndex</index_order>
+	<index_order_type>alphabetic</index_order_type>
+	<index_title_format>|chosen_order_field|</index_title_format>
+
+	<fields>
+		<storageIndex>
+			<name>Index</name>
+			<direction>input</direction>
+			<query_name>storageIndex</query_name>
+		</storageIndex>
+		<storageDescription>
+			<name>Description</name>
+			<direction>input</direction>
+			<query_name>storageDescription</query_name>
+		</storageDescription>
+		<storageSize>
+			<name>Total Size (bytes)</name>
+			<direction>output</direction>
+			<query_name>storageSize</query_name>
+		</storageSize>
+		<storageUsed>
+			<name>Used Space (bytes)</name>
+			<direction>output</direction>
+			<query_name>storageUsed</query_name>
+		</storageUsed>
+	</fields>
+</query>

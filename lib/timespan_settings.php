@@ -36,10 +36,12 @@ $timespan = array();
 
 /* set variables for first time use */
 initialize_timespan($timespan);
-$timeshift = set_timeshift();
 
 /* if the user does not want to see timespan selectors */
 process_html_variables();
+
+/* read the timeshift after the posted one is stored, so a changed shift applies right away */
+$timeshift = set_timeshift();
 process_user_input($timespan, $timeshift);
 
 /* save session variables */
@@ -56,7 +58,12 @@ function initialize_timespan(&$timespan) {
 	/* initialize the default timespan if not set */
 	if ((!isset($_SESSION['sess_current_timespan'])) || (isset_request_var('button_clear'))) {
 		$_SESSION['sess_current_timespan'] = read_user_setting('default_timespan') ?? 7;
-		set_request_var('predefined_timespan', read_user_setting('default_timespan') ?? 7);
+
+		/* a preset named in the request, as by a bookmarked link, is kept */
+		if (isset_request_var('button_clear') || !isset_request_var('predefined_timespan')) {
+			set_request_var('predefined_timespan', read_user_setting('default_timespan') ?? 7);
+		}
+
 		$_SESSION['custom'] = 0;
 	}
 
@@ -132,9 +139,24 @@ function process_user_input(&$timespan, $timeshift) {
 		if (isset_request_var('date1')) {
 			/* the dates have changed, therefore, I am now custom */
 			if (($_SESSION['sess_current_date1'] != get_nfilter_request_var('date1') || $_SESSION['sess_current_date2'] != get_nfilter_request_var('date2') || isset_request_var('custom'))) {
-				$timespan['current_value_date1']   = sanitize_search_string(get_nfilter_request_var('date1'));
+				$date1 = sanitize_search_string(get_nfilter_request_var('date1'));
+				$date2 = sanitize_search_string(get_nfilter_request_var('date2'));
+
+				/* a date that can not be read keeps the range shown before */
+				if (strtotime($date1) === false || strtotime($date2) === false) {
+					raise_message('custom_dates', __('The custom date range is not valid.  The previous range is still shown.'), MESSAGE_LEVEL_ERROR);
+
+					$timespan['current_value_date1'] = $_SESSION['sess_current_date1'];
+					$timespan['current_value_date2'] = $_SESSION['sess_current_date2'];
+					$timespan['begin_now']           = $_SESSION['sess_current_timespan_begin_now'];
+					$timespan['end_now']             = $_SESSION['sess_current_timespan_end_now'];
+
+					return;
+				}
+
+				$timespan['current_value_date1']   = $date1;
 				$timespan['begin_now']             = strtotime($timespan['current_value_date1']);
-				$timespan['current_value_date2']   = sanitize_search_string(get_nfilter_request_var('date2'));
+				$timespan['current_value_date2']   = $date2;
 				$timespan['end_now']               = strtotime($timespan['current_value_date2']);
 
 				$_SESSION['sess_current_timespan'] = GT_CUSTOM;
@@ -156,6 +178,17 @@ function process_user_input(&$timespan, $timeshift) {
 				/* time shifter: shift right                                          */
 				if (isset_request_var('move_right_x')) {
 					shift_time($timespan, '+', $timeshift);
+
+					/* a range that may not reach the future stops at now and keeps its length */
+					$now = time();
+
+					if ($timespan['end_now'] > $now && read_user_setting('allow_graph_dates_in_future') == '') {
+						$timespan['begin_now'] -= $timespan['end_now'] - $now;
+						$timespan['end_now']    = $now;
+
+						$timespan['current_value_date1'] = date('Y-m-d H:i', $timespan['begin_now']);
+						$timespan['current_value_date2'] = date('Y-m-d H:i', $timespan['end_now']);
+					}
 				}
 
 				/* custom display refresh */
@@ -251,9 +284,10 @@ function finalize_timespan(&$timespan) {
 
 	/* correct bad dates on calendar */
 	if ($timespan['end_now'] < $timespan['begin_now']) {
-		set_preset_timespan($timespan);
-
+		/* the default range replaces the bad one, so it must be set before the range is worked out */
 		$_SESSION['sess_current_timespan'] = read_user_setting('default_timespan');
+
+		set_preset_timespan($timespan);
 
 		$timespan['current_value_date1'] = date('Y-m-d H:i', $timespan['begin_now']);
 		$timespan['current_value_date2'] = date('Y-m-d H:i', $timespan['end_now']);

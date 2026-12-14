@@ -608,6 +608,34 @@ function boost_release_rrd_path_lock($lock_name) {
 }
 
 /**
+ * Acquire the lock that orders the poller's buffering decision and insert against Boost clearing
+ * its system flag, while a disabled Boost drains what it buffered.
+ *
+ * @param int $timeout Maximum seconds to wait.
+ *
+ * @return string|false Lock name on success, false on timeout.
+ */
+function boost_acquire_disabled_drain_lock($timeout = 5) {
+	$lock_name = 'boost.disabled.drain';
+	$locked    = db_fetch_cell_prepared('SELECT GET_LOCK(?, ?)', array($lock_name, max(0, (int) $timeout)));
+
+	return $locked ? $lock_name : false;
+}
+
+/**
+ * Release a lock returned by boost_acquire_disabled_drain_lock().
+ *
+ * @param string|false $lock_name Lock name, or false when acquisition failed.
+ *
+ * @return void No value is returned.
+ */
+function boost_release_disabled_drain_lock($lock_name) {
+	if ($lock_name !== false) {
+		db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', array($lock_name));
+	}
+}
+
+/**
  * Acquire exclusive ownership of archive rotation, draining, and on-demand deletion.
  *
  * The lock is connection scoped, so an unexpected process exit releases it automatically. Live
@@ -668,6 +696,19 @@ function boost_failure_retry_destination_is_current($local_data_id, $rrd_path) {
 
 	if ($current_path === false) {
 		return null;
+	}
+
+	/* Stream data sources are fed by a receiver and never have poller items */
+	if ((string) $current_path === '') {
+		$stream = boost_get_stream_rrd_metadata(array($local_data_id));
+
+		if ($stream === false) {
+			return null;
+		}
+
+		if (isset($stream[(int) $local_data_id])) {
+			$current_path = $stream[(int) $local_data_id]['rrd_path'];
+		}
 	}
 
 	return (string) $current_path === (string) $rrd_path;
@@ -1189,6 +1230,31 @@ function boost_validate_poller_ownership($results, $poller_id, $conn = false) {
 		$assigned_ids = array_merge($assigned_ids, array_map('intval', array_column($assigned, 'local_data_id')));
 	}
 
+	/* Stream data sources have no poller items, they belong to the poller of their Device */
+	$unassigned = array_values(array_diff($local_data_ids, $assigned_ids));
+
+	foreach (array_chunk($unassigned, 1000) as $chunk) {
+		$placeholders = implode(',', array_fill(0, cacti_sizeof($chunk), '?'));
+		$params       = array_merge(array($poller_id, DATA_INPUT_TYPE_STREAM, DATA_INPUT_TYPE_STREAM_QUERY), $chunk);
+		$streamed     = db_fetch_assoc_prepared("SELECT DISTINCT dl.id AS local_data_id
+			FROM data_local AS dl
+			INNER JOIN host AS h
+			ON h.id = dl.host_id
+			INNER JOIN data_template_data AS dtd
+			ON dtd.local_data_id = dl.id
+			INNER JOIN data_input AS di
+			ON di.id = dtd.data_input_id
+			WHERE h.poller_id = ?
+			AND di.type_id IN (?, ?)
+			AND dl.id IN ($placeholders)", $params, true, $conn);
+
+		if ($streamed === false) {
+			return false;
+		}
+
+		$assigned_ids = array_merge($assigned_ids, array_map('intval', array_column($streamed, 'local_data_id')));
+	}
+
 	sort($assigned_ids);
 	sort($local_data_ids);
 
@@ -1244,9 +1310,71 @@ function boost_poller_on_demand(&$results) {
 		error_reporting($previous_error_reporting);
 
 		return $return_value;
+	} elseif ($config['poller_id'] == 1 && read_config_option('boost_rrd_update_system_enable') == 'on') {
+		/**
+		 * Boost was turned off with samples still buffered or queued for retry.  Keep buffering until
+		 * poller_boost.php has written them, as an RRDfile that receives a newer sample first drops
+		 * the older ones.  The lock keeps poller_boost.php from finding the buffer empty and clearing
+		 * the system flag between this decision and the insert.
+		 */
+		$lock_name = boost_acquire_disabled_drain_lock();
+
+		if ($lock_name === false) {
+			cacti_log('WARNING: Boost could not lock the drain of a disabled Boost; samples stay in poller_output for a retry.', false, 'BOOST');
+
+			$results = array();
+
+			return false;
+		}
+
+		/**
+		 * The archive lifecycle lock keeps Boost from rotating the live table between the table
+		 * lookup and the row count.  Taken after the drain lock, the order poller_boost.php uses.
+		 * When a Boost run holds it, an archive is being written, so keep buffering.
+		 */
+		$lifecycle_lock = boost_acquire_archive_lifecycle_lock(0);
+
+		if ($lifecycle_lock !== false) {
+			$drained = (boost_get_total_rows(1) == 0 && !boost_failure_queue_pending());
+
+			boost_release_archive_lifecycle_lock($lifecycle_lock);
+
+			if ($drained) {
+				boost_release_disabled_drain_lock($lock_name);
+
+				return true;
+			}
+		}
+
+		$value_tuples = array();
+
+		foreach ($results as $result) {
+			$value_tuples[] = '(' . (int) $result['local_data_id'] . ', ' . db_qstr($result['rrd_name']) . ', ' . db_qstr($result['time']) . ', ' . db_qstr($result['output']) . ')';
+		}
+
+		if (!boost_flush_output_batch($value_tuples, $conn)) {
+			/* neither write nor acknowledge them, so poller_output keeps the samples for the next pass */
+			cacti_log('WARNING: Boost could not buffer samples while draining a disabled Boost; they stay in poller_output for a retry.', false, 'BOOST');
+
+			$results = array();
+		}
+
+		boost_release_disabled_drain_lock($lock_name);
+
+		return false;
 	} else {
 		return true;
 	}
+}
+
+/**
+ * Checks whether the Boost RRD failure queue still holds samples, due or not. Used as part of
+ * Cacti's lib functionality.
+ *
+ * @return bool True when at least one queued retry remains.
+ */
+function boost_failure_queue_pending() {
+	return boost_failure_table_exists_uncached() && (bool) db_fetch_cell('SELECT 1 FROM poller_output_boost_failures LIMIT 1');
 }
 
 /**
@@ -1398,8 +1526,17 @@ function boost_graph_cache_filename($cache_directory, $local_graph_id, $rra_id, 
 		}
 	}
 
+	// the image differs by the theme it was drawn with and by that theme's
+	// color mode, so both belong in the key
+	$color_mode = '';
+
+	if (isset($_COOKIE['CactiColorMode']) && in_array($_COOKIE['CactiColorMode'], array('dark', 'light', 'dark-dimmed'), true)) {
+		$color_mode = $_COOKIE['CactiColorMode'];
+	}
+
 	$cache_key = serialize(array(
-		'theme'          => get_selected_theme(),
+		'theme'          => cacti_validate_theme(isset($graph_data_array['graph_theme']) ? $graph_data_array['graph_theme'] : get_selected_theme()),
+		'color_mode'     => $color_mode,
 		'local_graph_id' => (int) $local_graph_id,
 		'rra_id'         => (int) $rra_id,
 		'timespan'       => (int) $timespan,
@@ -1647,7 +1784,7 @@ function boost_graph_cache_check($local_graph_id, $rra_id, $rrdtool_pipe, &$grap
 
 					if (file_exists($cache_file)) {
 						$mod_time = filemtime($cache_file);
-						$poller_interval = read_config_option('poller_interval');
+						$poller_interval = read_poller_interval();
 
 						if (!isset($poller_interval)) {
 							$poller_interval = '300';
@@ -2235,8 +2372,10 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 		/* create an array keyed off of each .rrd file */
 		$time           = -1;
 		$outbuf         = '';
+		$time_output    = '';
 		$last_update    = -1;
 		$multi_vals_set = false;
+		$multi_fields   = array();
 
 		$last_item = array(
 			'local_data_id' => -1,
@@ -2264,6 +2403,14 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 				FROM poller_item
 				WHERE local_data_id = ?',
 				array($local_data_id));
+		}
+
+		/* without a file, an update would report OK and the rows would be deleted unwritten */
+		if ((string) $rrd_path === '') {
+			cacti_log("WARNING: Boost could not resolve the RRD file of Local Data ID '$local_data_id'; its rows were retained.", false, 'BOOST');
+
+			$updates_ok = false;
+			$results    = array();
 		}
 
 		cacti_log('The RRDpath is ' . $rrd_path, false, 'BOOST', POLLER_VERBOSITY_MEDIUM);
@@ -2298,7 +2445,7 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 			}
 
 			if ($time != $item['timestamp']) {
-				if ($outlen > $upd_string_len) {
+				if ($outlen > $upd_string_len && $vals_in_buffer > 0) {
 					boost_timer('rrdupdate', BOOST_TIMER_START);
 					$return_value = boost_rrdtool_function_update($local_data_id, $rrd_path, $rrd_tmpl, $outbuf, $rrdtool_pipe);
 					boost_timer('rrdupdate', BOOST_TIMER_END);
@@ -2314,129 +2461,108 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 					}
 				}
 
-				if (strpos($value, 'DNP') === false) {
-					$output  = ' ' . $item['timestamp'];
-					$outbuf .= $output;
-					$outlen += strlen($output);
-				}
-
-				$time = $item['timestamp'];
+				/* a timestamp without a value makes RRDtool reject the whole update */
+				$time_output = ' ' . $item['timestamp'];
+				$time        = $item['timestamp'];
 			}
 
 			/* single one value output */
 			if (strpos($value, 'DNP') !== false) {
 				/* continue, bad time */
 			} elseif ((is_numeric($value)) || ($value == 'U' && $item['rrd_name'] != '')) {
-				$output  = ':' . $value;
-				$outbuf .= $output;
-				$outlen += strlen($output);
+				$output      = $time_output . ':' . $value;
+				$outbuf     .= $output;
+				$outlen     += strlen($output);
+				$time_output = '';
 				$vals_in_buffer++;
 			} elseif ((function_exists('is_hexadecimal')) && (is_hexadecimal($value))) {
-				$output  = ':' . hexdec($value);
-				$outbuf .= $output;
-				$outlen += strlen($output);
+				$output      = $time_output . ':' . hexdec($value);
+				$outbuf     .= $output;
+				$outlen     += strlen($output);
+				$time_output = '';
 				$vals_in_buffer++;
-			} elseif (strpos($value, ':') !== false) {
-				$values = preg_split('/\s+/', $value);
-
-				if (!$multi_vals_set) {
-					if ($item['data_template_id'] > 0) {
-						$rrd_field_names          = boost_get_input_field_names($item['local_data_id'], true);
-						$unused_data_source_names = boost_get_unused_data_source_names($item['local_data_id']);
-					} else {
-						$rrd_field_names = boost_get_input_field_names($item['local_data_id'], false);
-						$unused_data_source_names = array();
-					}
-
-					$rrd_tmpl = '';
-				}
-
-				$first_tmpl = true;
-				$multi_ok   = false;
-
-				if (cacti_sizeof($values)) {
-					foreach($values as $value) {
-						$matches = explode(':', $value);
-
-						if (isset($rrd_field_names[$matches[0]])) {
-							$field = $rrd_field_names[$matches[0]];
-
-							if (cacti_sizeof($unused_data_source_names) && isset($unused_data_source_names[$field])) {
-								continue;
-							}
-
-							$multi_ok = true;
-
-							if (!$multi_vals_set) {
-								if (!$first_tmpl) {
-									$rrd_tmpl .= ':';
-								}
-
-								$rrd_tmpl .= $rrd_field_names[$matches[0]];
-								$first_tmpl = false;
-							}
-
-							if (is_numeric($matches[1]) || ($matches[1] == 'U')) {
-								$output  = ':' . $matches[1];
-								$outbuf .= $output;
-								$outlen += strlen($output);
-							} elseif ((function_exists('is_hexadecimal')) && (is_hexadecimal($matches[1]))) {
-								$output  = ':' . hexdec($matches[1]);
-								$outbuf .= $output;
-								$outlen += strlen($output);
-							} else {
-								$output  = ':U';
-								$outbuf .= $output;
-								$outlen += strlen($output);
-							}
-
-							$vals_in_buffer++;
-						}
-					}
-				}
-
-				/* we only want to process the template and gather the fields once */
-				$multi_vals_set = true;
-
-				if ($multi_ok) {
-					$vals_in_buffer++;
-				}
 			} else {
 				if (!$multi_vals_set) {
 					if ($item['data_template_id'] > 0) {
-						$rrd_field_names          = boost_get_input_field_names($item['local_data_id'], true);
-						$unused_data_source_names = boost_get_unused_data_source_names($item['local_data_id']);
+						$rrd_field_names = boost_get_input_field_names($item['local_data_id'], true);
+						$multi_unused    = boost_get_unused_data_source_names($item['local_data_id']);
 					} else {
 						$rrd_field_names = boost_get_input_field_names($item['local_data_id'], false);
-						$unused_data_source_names = array();
-					}
-
-					$rrd_tmpl = '';
-				}
-
-				$expected = '';
-
-				if (cacti_sizeof($rrd_field_names)) {
-					foreach($rrd_field_names as $field) {
-						if (cacti_sizeof($unused_data_source_names) && isset($unused_data_source_names[$field])) {
-							continue;
-						}
-
-						$expected .= ($expected != '' ? ' ':'') . "$field:value";
-
-						if ($reset_template) {
-							$rrd_tmpl .= ($rrd_tmpl != '' ? ':':'') . $field;
-						}
-
-						$tv_tmpl[$field] = 'U';
-						$buflen += 2;
+						$multi_unused    = array();
 					}
 				}
 
-				cacti_log(sprintf('WARNING: Invalid output! MULTI DS[%d] Encountered [%s] Expected [%s]', $item['local_data_id'], $value, $expected), false, 'POLLER');
+				$multi_vals = array();
 
-				$vals_in_buffer++;
-				$multi_vals_set = true;
+				if (strpos($value, ':') !== false) {
+					foreach (preg_split('/\s+/', $value) as $pair) {
+						$matches = explode(':', $pair);
+
+						if (cacti_sizeof($matches) == 2 && isset($rrd_field_names[$matches[0]])) {
+							$field = $rrd_field_names[$matches[0]];
+
+							if (cacti_sizeof($multi_unused) && isset($multi_unused[$field])) {
+								continue;
+							}
+
+							if (is_numeric($matches[1])) {
+								$multi_vals[$field] = $matches[1];
+							} elseif ((function_exists('is_hexadecimal')) && (is_hexadecimal($matches[1]))) {
+								$multi_vals[$field] = hexdec($matches[1]);
+							} else {
+								$multi_vals[$field] = 'U';
+							}
+						}
+					}
+				}
+
+				/* one named value that is not usable */
+				if (!cacti_sizeof($multi_vals) && $item['rrd_name'] != '') {
+					cacti_log(sprintf('WARNING: Invalid output! DS[%d] Encountered [%s] Expected [%s:value]', $item['local_data_id'], $value, $item['rrd_name']), false, 'POLLER');
+
+					$output      = $time_output . ':U';
+					$outbuf     .= $output;
+					$outlen     += strlen($output);
+					$time_output = '';
+					$vals_in_buffer++;
+
+					continue;
+				}
+
+				if (!cacti_sizeof($multi_vals)) {
+					$expected = '';
+
+					if (cacti_sizeof($rrd_field_names)) {
+						foreach($rrd_field_names as $field) {
+							if (cacti_sizeof($multi_unused) && isset($multi_unused[$field])) {
+								continue;
+							}
+
+							$expected .= ($expected != '' ? ' ':'') . "$field:value";
+
+							$multi_vals[$field] = 'U';
+						}
+					}
+
+					cacti_log(sprintf('WARNING: Invalid output! MULTI DS[%d] Encountered [%s] Expected [%s]', $item['local_data_id'], $value, $expected), false, 'POLLER');
+				}
+
+				/* every sample writes all used fields in one order, as a later sample can hold a field that the first one lacks */
+				if (!$multi_vals_set && cacti_sizeof($multi_vals)) {
+					$multi_fields   = array_values(array_diff($rrd_field_names, array_keys($multi_unused)));
+					$rrd_tmpl       = implode(':', $multi_fields);
+					$multi_vals_set = true;
+				}
+
+				if (cacti_sizeof($multi_vals)) {
+					foreach ($multi_fields as $field) {
+						$output      = $time_output . ':' . (isset($multi_vals[$field]) ? $multi_vals[$field] : 'U');
+						$outbuf     .= $output;
+						$outlen     += strlen($output);
+						$time_output = '';
+						$vals_in_buffer++;
+					}
+				}
 			}
 		}
 
@@ -2484,7 +2610,7 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 	}
 
 	if (cacti_version_compare(get_rrdtool_version(), '1.5', '<')) {
-		db_execute("SELECT RELEASE_LOCK('boost.single_ds.$local_data_id')");
+		db_execute_prepared('SELECT RELEASE_LOCK(?)', array('boost.single_ds.' . $local_data_id));
 	}
 
 	/* restore original error handler */
@@ -2695,7 +2821,32 @@ function boost_prime_rrd_metadata_cache($local_data_ids, $chunk_size = 500) {
 			}
 		}
 
+		/* Stream data sources are fed by a receiver and never have poller items */
+		$unresolved = array();
+
 		foreach($build as $local_data_id => $metadata) {
+			if ($metadata['rrd_path'] === '') {
+				$unresolved[] = $local_data_id;
+			}
+		}
+
+		$stream = boost_get_stream_rrd_metadata($unresolved);
+
+		if ($stream === false) {
+			return false;
+		}
+
+		foreach($build as $local_data_id => $metadata) {
+			if (isset($stream[$local_data_id])) {
+				$boost_rrd_metadata_cache[$local_data_id] = array(
+					'rrd_path'     => $stream[$local_data_id]['rrd_path'],
+					'rrd_template' => $stream[$local_data_id]['rrd_template'],
+				);
+				$boost_unused_data_source_cache[$local_data_id] = $stream[$local_data_id]['unused'];
+
+				continue;
+			}
+
 			$template = cacti_sizeof($metadata['ds_nnull']) ? $metadata['ds_nnull'] : $metadata['ds_null'];
 			$boost_rrd_metadata_cache[$local_data_id] = array(
 				'rrd_path'     => $metadata['rrd_path'],
@@ -2762,6 +2913,27 @@ function boost_get_rrd_filename_and_template($local_data_id) {
 			array($local_data_id));
 	}
 
+	/* Stream data sources are fed by a receiver and never have poller items */
+	if (!cacti_sizeof($ds_names)) {
+		$stream = boost_get_stream_rrd_metadata(array($local_data_id));
+
+		/* a failed lookup is not a data source without a file; cache nothing so the rows are retried */
+		if ($stream === false) {
+			return array();
+		}
+
+		if (isset($stream[$local_data_id])) {
+			$metadata = array(
+				'rrd_path'     => $stream[$local_data_id]['rrd_path'],
+				'rrd_template' => $stream[$local_data_id]['rrd_template']
+			);
+
+			$boost_rrd_metadata_cache[$local_data_id] = $metadata;
+
+			return $metadata;
+		}
+	}
+
 	if (cacti_sizeof($ds_names)) {
 		foreach($ds_names as $ds_name) {
 			if ($rrd_path == '') {
@@ -2787,6 +2959,137 @@ function boost_get_rrd_filename_and_template($local_data_id) {
 	$boost_rrd_metadata_cache[$local_data_id] = $metadata;
 
 	return $metadata;
+}
+
+/**
+ * Retrieves the RRD path and update template of Stream data sources.
+ *
+ * Stream data sources (DATA_INPUT_TYPE_STREAM and DATA_INPUT_TYPE_STREAM_QUERY) are written to
+ * poller_output_boost by a Stream receiver and never have poller_item rows, so their metadata
+ * comes from the data source itself. Like the poller_item based lookup, a templated data source
+ * leaves the data source items without a graph item out of its update template.
+ *
+ * @param array $local_data_ids The local data ids to resolve.
+ *
+ * @return array|false Keyed by local_data_id, each entry containing: - 'rrd_path' (string): The path
+ *   to the RRD file. - 'rrd_template' (string): The RRD update template. - 'unused' (array): The
+ *   data source names without a graph item. Data sources that are not Stream data sources are
+ *   omitted. False on a database failure.
+ */
+function boost_get_stream_rrd_metadata($local_data_ids) {
+	$ids = array();
+
+	foreach((array) $local_data_ids as $local_data_id) {
+		if ((int) $local_data_id > 0) {
+			$ids[(int) $local_data_id] = (int) $local_data_id;
+		}
+	}
+
+	if (!cacti_sizeof($ids)) {
+		return array();
+	}
+
+	$placeholders = implode(',', array_fill(0, cacti_sizeof($ids), '?'));
+
+	$rows = db_fetch_assoc_prepared("SELECT dl.id AS local_data_id, dl.data_template_id, dtr.data_source_name,
+		MAX(dtd.data_source_path) AS data_source_path,
+		MIN(CASE WHEN gti.task_item_id IS NULL THEN 1 ELSE 0 END) AS unused
+		FROM data_local AS dl
+		INNER JOIN data_template_data AS dtd
+		ON dtd.local_data_id = dl.id
+		INNER JOIN data_input AS di
+		ON di.id = dtd.data_input_id
+		INNER JOIN data_template_rrd AS dtr
+		ON dtr.local_data_id = dl.id
+		LEFT JOIN graph_templates_item AS gti
+		ON gti.task_item_id = dtr.id
+		WHERE dl.id IN ($placeholders)
+		AND di.type_id IN (?, ?)
+		AND dtd.active = 'on'
+		GROUP BY dl.id, dl.data_template_id, dtr.data_source_name
+		ORDER BY dl.id, dtr.data_source_name",
+		array_merge(array_values($ids), array(DATA_INPUT_TYPE_STREAM, DATA_INPUT_TYPE_STREAM_QUERY)));
+
+	if ($rows === false) {
+		return false;
+	}
+
+	if (!cacti_sizeof($rows)) {
+		return array();
+	}
+
+	$build = array();
+
+	foreach($rows as $row) {
+		$local_data_id = (int) $row['local_data_id'];
+
+		if (!isset($build[$local_data_id])) {
+			$build[$local_data_id] = array(
+				'path'   => (string) $row['data_source_path'],
+				'names'  => array(),
+				'unused' => array()
+			);
+		}
+
+		if ((int) $row['unused'] === 1) {
+			$build[$local_data_id]['unused'][$row['data_source_name']] = $row['data_source_name'];
+
+			if ((int) $row['data_template_id'] > 0) {
+				continue;
+			}
+		}
+
+		$build[$local_data_id]['names'][] = $row['data_source_name'];
+	}
+
+	$metadata = array();
+
+	foreach($build as $local_data_id => $item) {
+		$rrd_path = boost_expand_stream_rrd_path($local_data_id, $item['path']);
+
+		/* a path that cannot be resolved is a failure, so Boost retains the rows instead of dropping them */
+		if (!is_string($rrd_path) || $rrd_path === '') {
+			return false;
+		}
+
+		$metadata[$local_data_id] = array(
+			'rrd_path'     => $rrd_path,
+			'rrd_template' => implode(':', $item['names']),
+			'unused'       => $item['unused']
+		);
+	}
+
+	return $metadata;
+}
+
+/**
+ * Expands the data_source_path read with a batch of Stream data sources the way
+ * get_data_source_path() does, without a query per data source or its unbounded
+ * per-process cache. A generated path or one that escapes the RRA directory is
+ * left to get_data_source_path(), which generates or contains it.
+ *
+ * @param int    $local_data_id The data source.
+ * @param string $stored        Its data_template_data.data_source_path.
+ *
+ * @return string|null The RRD file, '' or null when it cannot be resolved.
+ */
+function boost_expand_stream_rrd_path($local_data_id, $stored) {
+	global $config;
+
+	$stored = (string) $stored;
+
+	if ($stored === '') {
+		return get_data_source_path($local_data_id, true);
+	}
+
+	$path = strpos($stored, '/') === false ? '<path_rra>/' . $stored : $stored;
+	$path = str_replace('<path_rra>/', $config['rra_path'] . '/', $path);
+
+	if (!data_source_path_within_rra($path)) {
+		return get_data_source_path($local_data_id, true);
+	}
+
+	return $path;
 }
 
 /**
@@ -3030,6 +3333,8 @@ function boost_rrdtool_function_update($local_data_id, $rrd_path, $rrd_update_te
 		return 'ERROR: Invalid RRD path';
 	}
 
+	rrdtool_warn_outside_rra($rrd_path, 'BOOST');
+
 	// create the rrd if one does not already exist
 	if (read_config_option('storage_location')) {
 		$file_exists = rrdtool_execute_path_command('file_exists', $rrd_path, '', true, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, 'BOOST');
@@ -3074,7 +3379,7 @@ function boost_rrdtool_function_update($local_data_id, $rrd_path, $rrd_update_te
 
 			cacti_log("update $rrd_path $update_options --template $rrd_update_template $rrd_update_values", true, 'BOOST', ($debug ? POLLER_VERBOSITY_NONE : POLLER_VERBOSITY_HIGH));
 
-			$result = rrdtool_execute("update $rrd_path $update_options --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_RETURN_STDERR, $rrdtool_pipe, 'BOOST');
+			$command = "update $rrd_path $update_options --template $rrd_update_template $rrd_update_values";
 		} else {
 			if (cacti_has_control_chars($rrd_update_values)) {
 				cacti_log("ERROR: Invalid RRD update value set for local_data_id: $local_data_id.", false, 'BOOST');
@@ -3084,12 +3389,16 @@ function boost_rrdtool_function_update($local_data_id, $rrd_path, $rrd_update_te
 
 			cacti_log("update $rrd_path $update_options $rrd_update_values", true, 'BOOST', ($debug ? POLLER_VERBOSITY_NONE : POLLER_VERBOSITY_HIGH));
 
-			$result = rrdtool_execute("update $rrd_path $update_options $rrd_update_values", false, RRDTOOL_OUTPUT_RETURN_STDERR, $rrdtool_pipe, 'BOOST');
+			$command = "update $rrd_path $update_options $rrd_update_values";
 		}
 
-		if (!is_string($result) ||
-			preg_match('/(?:^|\n)OK(?: |\r?\n|$)/', $result) !== 1 ||
-			preg_match('/(?:^|\b)(?:ERROR|Error)(?::|\b)/', trim($result))) {
+		$result = rrdtool_execute($command, false, RRDTOOL_OUTPUT_RETURN_STDERR, $rrdtool_pipe, 'BOOST');
+
+		if (!rrdtool_response_ok($result) && rrdtool_add_missing_ds($local_data_id, $rrd_path, $rrd_update_template, $result, 'BOOST')) {
+			$result = rrdtool_execute($command, false, RRDTOOL_OUTPUT_RETURN_STDERR, $rrdtool_pipe, 'BOOST');
+		}
+
+		if (!rrdtool_response_ok($result)) {
 			return is_string($result) && $result !== '' ? $result : 'ERROR: RRDtool did not acknowledge the update';
 		}
 
@@ -3131,7 +3440,8 @@ function boost_memory_limit() {
 function boost_poller_bottom() {
 	global $config;
 
-	if (read_config_option('boost_rrd_update_enable') == 'on') {
+	/* after Boost is turned off, keep launching it until the buffered samples are written */
+	if (read_config_option('boost_rrd_update_enable') == 'on' || read_config_option('boost_rrd_update_system_enable') == 'on') {
 		include_once($config['library_path'] . '/poller.php');
 
 		chdir($config['base_path']);

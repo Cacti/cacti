@@ -51,7 +51,8 @@ if (isset_request_var('error')) {
 
 	if (read_config_option('local_documentation') != 'on') {
 		$response_code = 0;
-		$contents      = cacti_http('https://docs.cacti.net/' . $page, 2, array('docs.cacti.net'), $response_code);
+		// the documentation site is public, so internal destinations are refused
+		$contents      = cacti_http('https://docs.cacti.net/' . $page, 2, array('docs.cacti.net'), $response_code, array('deny_private' => true));
 		if ($contents === false && $response_code === 0) {
 			$response_code = 599;
 		}
@@ -69,7 +70,7 @@ if (isset_request_var('error')) {
 		print json_encode(
 			array(
 				'status' => 'Not Reachable',
-				'message' => __('The Document page \'%s\' count not be reached.  The Cacti Documentation site is not reachable.  The http error was \'%s\'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally.', $page, $response_code)
+				'message' => __('The Document page \'%s\' could not be reached.  The Cacti Documentation site is not reachable.  The http error was \'%s\'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally.', $page, $response_code)
 			)
 		);
 	} elseif ($contents != '' && !preg_match('/does not appear to exist/i', $contents)) {
@@ -97,7 +98,7 @@ if (isset_request_var('error')) {
 		print json_encode(
 			array(
 				'status' => 'Not Reachable',
-				'message' => __('The Document page \'%s\' count not be reached locally.', $page, $response_code)
+				'message' => __('The Document page \'%s\' could not be reached locally.', $page)
 			)
 		);
 	}

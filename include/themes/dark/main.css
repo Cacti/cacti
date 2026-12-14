@@ -300,6 +300,12 @@ label {
 	color: yellow;
 }
 
+/* Selected and hovered rows recolour their text; highlighted text follows it so it stays readable. */
+tr.selected .newObject,
+tr.selectable:hover .newObject {
+	color: inherit;
+}
+
 .updateObject {
 	color: grey;
 }
@@ -430,7 +436,7 @@ label {
 }
 
 .deviceUnknown {
-	color: #0000ff !important;
+	color: #74b4e2 !important;
 }
 
 .deviceDisabled {
@@ -442,7 +448,7 @@ label {
 }
 
 .deviceError {
-	color: #750F7D !important;
+	color: #cf8fd6 !important;
 }
 
 /* Device status pills - rounded translucent badges per state (get_colored_device_status) */
@@ -1850,7 +1856,7 @@ legend {
 
 .tableHeader th.sortable {
 	cursor: pointer !important;
-	line-height: 10px;
+	line-height: normal;
 }
 
 .tableHeader th.primarySort, th.tablesorter-headerDesc, th.tablesorter-headerAsc {
@@ -2117,7 +2123,7 @@ legend {
 .moveArrow {
 	color: #00438C !important;
 	display: inline-block;
-	width: 11.75px; !important;
+	width: 11.75px !important;
 	font-size: 14px !important;
 	vertical-align: middle;
 	text-decoration: none !important;

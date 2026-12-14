@@ -24,6 +24,7 @@
 */
 
 require(__DIR__ . '/../include/cli_check.php');
+require_once(__DIR__ . '/../lib/maintenance_cli.php');
 
 $parms     = $_SERVER['argv'];
 $install   = false;
@@ -32,6 +33,8 @@ $disable   = false;
 $uninstall = false;
 $allperms  = false;
 $plugins   = array();
+
+array_shift($parms);
 
 if (cacti_sizeof($parms)) {
 	$shortopts = 'VvHh';
@@ -46,6 +49,15 @@ if (cacti_sizeof($parms)) {
 		'version',
 		'help'
 	);
+
+	/* getopt() silently discards unknown options, so a typo would act on nothing */
+	foreach($parms as $parameter) {
+		if (!cacti_remove_graphs_parameter_is_valid($parameter, $shortopts, $longopts)) {
+			print "ERROR: Invalid Argument: ($parameter)" . PHP_EOL . PHP_EOL;
+			display_help();
+			exit(1);
+		}
+	}
 
 	$options = getopt($shortopts, $longopts);
 
@@ -253,7 +265,7 @@ function plugin_manage_install_allrealms($plugin) {
  */
 function display_version() {
 	$version = get_cacti_cli_version();
-	print "Cacti Install Utility, Version $version, " . COPYRIGHT_YEARS . PHP_EOL;
+	print "Cacti Plugin Manage Utility, Version $version, " . COPYRIGHT_YEARS . PHP_EOL;
 }
 
 /**

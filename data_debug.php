@@ -129,6 +129,7 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'runall':
+		csrf_require_post();
 		debug_runall_filtered();
 	default:
 		$refresh = array(
@@ -363,6 +364,7 @@ function validate_request_vars() {
 			),
 		'rfilter' => array(
 			'filter' => FILTER_VALIDATE_IS_REGEX,
+			'rlike' => true,
 			'pageset' => true,
 			'default' => '',
 			'options' => array('options' => 'sanitize_search_string')
@@ -741,7 +743,7 @@ function debug_view() {
 		array($id));
 
 	if (cacti_sizeof($dtd)) {
-		$real_path = html_escape(str_replace('<path_rra>', $config['rra_path'], $dtd['data_source_path']));
+		$real_path = str_replace('<path_rra>', $config['rra_path'], $dtd['data_source_path']);
 	} else {
 		$real_path = __('Not Found');
 	}
@@ -752,11 +754,18 @@ function debug_view() {
 			$poller_data[] = "$a = $l";
 		}
 	}
-	$poller_data = implode('<br>', $poller_data);
+	$poller_data = implode("\n", $poller_data);
 
-	$rra_updated = '';
+	$rra_updated      = '';
+	$rra_updated_icon = debug_icon('');
 	if (isset($check['info']['rra_timestamp2'])) {
 		$rra_updated = $check['info']['rra_timestamp2'] != '' ? __('Yes') : '';
+
+		if ($rra_updated != '') {
+			$rra_updated_icon = debug_icon(1);
+		} elseif ($check['done'] == 1) {
+			$rra_updated_icon = debug_icon(0);
+		}
 	}
 
 	$rrd_exists = '';
@@ -839,8 +848,8 @@ function debug_view() {
 		array(
 			'name' => 'rra_updated',
 			'title' => __('Was the RRDfile updated?'),
-			'value' => '',
-			'icon' => $rra_updated
+			'value' => $rra_updated,
+			'icon' => $rra_updated_icon
 		),
 		array(
 			'name' => 'rra_timestamp',
@@ -855,7 +864,7 @@ function debug_view() {
 		array(
 			'name' => 'convert_name',
 			'title' => __('Were we able to convert the title?'),
-			'value' => html_escape(get_data_source_title($check['datasource']))
+			'value' => get_data_source_title($check['datasource'])
 		),
 		array(
 			'name' => 'rrd_match',
@@ -908,17 +917,15 @@ function debug_view() {
 		}
 
 		if (array_key_exists('value', $field)) {
-			$value = html_escape($field['value']);
+			$value = $field['value'];
 		}
 
 		if (array_key_exists('icon', $field)) {
 			$icon = $field['icon'];
 		}
 
-		$value_title = $value;
-		if (strlen($value) > 100) {
-			$value = substr($value, 0, 100);
-		}
+		/* values are plain text, escaped once here, where line breaks become tags */
+		[$value, $value_title] = dsdebug_format_value($value);
 
 		form_selectable_cell($value, $i, '', '', $value_title);
 		form_selectable_cell($icon, $i);
@@ -983,7 +990,7 @@ function debug_view() {
 	} else {
 		html_start_box(__('Data Source Repair Recommendations'), '', '', '2', 'center', '');
 		form_alternate_row('line3_0', true);
-		form_selectable_cell(__('Waiting on Data Source Check to Complete'), 'line3_0');
+		form_selectable_cell(dsdebug_repair_status($check), 'line3_0');
 		form_end_row();
 		html_end_box();
 	}
@@ -1215,7 +1222,7 @@ function data_debug_filter() {
 			strURL  = 'data_debug.php' +
 				'?host_id=' + $('#host_id').val() +
 				'&site_id=' + $('#site_id').val() +
-				'&rfilter=' + base64_encode($('#rfilter').val()) +
+				'&rfilter=' + encodeURIComponent(base64_encode($('#rfilter').val())) +
 				'&rows=' + $('#rows').val() +
 				'&status=' + $('#status').val() +
 				'&refresh=' + $('#refresh').val() +
@@ -1238,7 +1245,7 @@ function data_debug_filter() {
 
 		function runallFilter() {
 			strURL = 'data_debug.php?action=runall&debug=-1&header=false';
-			loadPageNoHeader(strURL);
+			loadPageUsingPostUrl(strURL);
 		}
 
 		$(function() {

@@ -23,14 +23,14 @@
 
 /* prerequisites  */
 @import url('./css/pre/fonts.css?a23648e6dc13c913f9ae2e993735631b');
-@import url('./css/pre/colors.css?6a3d4dc1567013fda818848070dd9939');
-@import url('./css/pre/keyframes.css?6d1d6a79b3c3bf783d25ff4a0cb83d59');
+@import url('./css/pre/colors.css?2a285d700cdbf91097b683f96105f78b');
+@import url('./css/pre/keyframes.css?6c26e9e08052b2cdc6451623dfb09a66');
 
 /* Cacti core */
-@import url('./css/media/core.css?4866290090432c6765d9dc1e88990887') all;
+@import url('./css/media/core.css?110b12fac3e647748c35f795ae16d80f') all;
 @import url('./css/media/core-portrait.css?1b6db673b2a1f9c4ec954843f2e76ca5') screen and (max-width: 600px);
 @import url('./css/media/core-landscape.css?e0d3497d8324f1695738d1ad40328d39') screen and (min-width: 601px);
-@import url('./css/media/print.css?128a573aaa8b4140be2a13afc092db2a') print;
+@import url('./css/media/print.css?bd0a2239910ffdb6a5e428dffa177775') print;
 
 /* standard mode */
 @import url('./css/media/standard.css?2458dd4d97dd94d3891b48e239ff6dd8') screen;
@@ -39,12 +39,12 @@
 
 /* compact mode */
 @import url('./css/media/compact.css?0bda9f47e7be64d1c2709f24cd70ba00') screen;
-@import url('./css/media/compact-portrait.css?675a729d0536e2b789cd45c991ad506d') screen and (max-width: 600px);
-@import url('./css/media/compact-landscape.css?ce95d6c0a3041f8db65365a6d0dad1ca') screen and (min-width: 601px);
+@import url('./css/media/compact-portrait.css?b3be6a0870b0733bcc5e5a9b0a29c6c8') screen and (max-width: 600px);
+@import url('./css/media/compact-landscape.css?e23b4179a586de2a253f5d483dda8f70') screen and (min-width: 601px);
 
 /* extensions & addons */
 @import url('billboard.midwinter.css?e442c55720734e56c33de67e26a596de');
-@import url('jquery-ui.midwinter.css?7c0c69ff83d0a0d9fc7d54b737c7f9d3');
+@import url('jquery-ui.midwinter.css?bfebc20584143af821ba418aa6b5d6c3');
 
 /* The maintenance titlebar and selected rows keep a dark surface in both palettes. */
 .cactiTableTitleRow {
@@ -84,6 +84,93 @@ tr.selected a,
 tr.selected a.linkEditMain:visited,
 tr.selected a.linkEditMain:hover {
 	color: #dadbe0;
+}
+
+/* Light palette: jquery-ui.midwinter.css and core.css paint buttons, inputs,
+   links and the active pager/tree entries with the dark palette's light text.
+   :where() keeps each base selector's specificity, so the selected row, hover
+   and selected tab rules still take precedence. */
+html[data-theme-color='light'] {
+	--text-color-link-light: hsl(var(--accent2-hue), 64%, 35%);
+}
+
+:where(html[data-theme-color='light']) .ui-button,
+:where(html[data-theme-color='light']) .ui-state-default,
+:where(html[data-theme-color='light']) .ui-widget-content .ui-state-default,
+:where(html[data-theme-color='light']) .ui-widget-header .ui-state-default {
+	color: var(--text-color-light);
+}
+
+:where(html[data-theme-color='light']) .ui-state-hover,
+:where(html[data-theme-color='light']) .ui-widget-content .ui-state-hover,
+:where(html[data-theme-color='light']) .ui-widget-header .ui-state-hover,
+:where(html[data-theme-color='light']) .ui-state-focus,
+:where(html[data-theme-color='light']) .ui-widget-content .ui-state-focus,
+:where(html[data-theme-color='light']) .ui-widget-header .ui-state-focus,
+:where(html[data-theme-color='light']) .ui-button:hover,
+:where(html[data-theme-color='light']) .ui-button:focus,
+:where(html[data-theme-color='light']) .ui-state-active,
+:where(html[data-theme-color='light']) .ui-widget-content .ui-state-active,
+:where(html[data-theme-color='light']) .ui-widget-header .ui-state-active,
+:where(html[data-theme-color='light']) .ui-widget-header,
+:where(html[data-theme-color='light']) .linkEditMain,
+:where(html[data-theme-color='light']) .linkEditMain:visited,
+:where(html[data-theme-color='light']) .linkEditMain:active,
+:where(html[data-theme-color='light']) .tabs a {
+	color: var(--text-color-link-light);
+}
+
+:where(html[data-theme-color='light']) ul.pagination li a.active,
+:where(html[data-theme-color='light']) label.ui-state-active {
+	color: #ffffff;
+}
+
+html[data-theme-color='light'] .jstree-default > .jstree-wholerow-ul .jstree-clicked {
+	color: var(--text-color-lighter) !important;
+}
+
+html[data-theme-color='light'] .jstree-default .jstree-wholerow-clicked {
+	background: hsl(var(--special-hue), 84%, 92%);
+}
+
+html[data-theme-color='light'] .jstree-anchor.deviceUp {
+	color: #1b7a1b !important;
+}
+
+/* the device status pills use light text for the dark surfaces, so the light surfaces need darker text */
+html[data-theme-color='light'] .deviceStatus.deviceUp {
+	color: #176317 !important;
+}
+
+html[data-theme-color='light'] .deviceStatus.deviceDown {
+	color: #a8201a !important;
+}
+
+html[data-theme-color='light'] .deviceStatus.deviceRecovering {
+	color: #6e5200 !important;
+}
+
+html[data-theme-color='light'] .deviceStatus.deviceError {
+	color: #7a4300 !important;
+}
+
+html[data-theme-color='light'] .deviceStatus.deviceUnknown {
+	color: #285296 !important;
+}
+
+html[data-theme-color='light'] .deviceStatus.deviceDisabled {
+	color: #555555 !important;
+}
+
+:where(html[data-theme-color='light']) .cactiTreeNavigationArea,
+:where(html[data-theme-color='light']) .jstree-default .jstree-anchor {
+	color: var(--text-color-light);
+}
+
+/* Long tree entries must not scroll the pane sideways (clipping the Search
+   label) when jsTree focuses the selected node. */
+.cactiTreeNavigationArea .jstree {
+	overflow-x: clip;
 }
 
 /* jQuery UI selectmenu (the language dropdown is the only non-select2

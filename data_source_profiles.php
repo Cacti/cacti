@@ -121,6 +121,8 @@ function form_save() {
 		set_request_var('profile_id', 0);
 	}
 
+	get_filter_request_var('heartbeat');
+
 	if (get_request_var('id') > 0) {
 		$prev_heartbeat = db_fetch_cell_prepared('SELECT heartbeat
 			FROM data_source_profiles
@@ -137,17 +139,32 @@ function form_save() {
 		$save['name']           = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
 
 		if (isset_request_var('step')) {
-			$save['step']           = form_input_validate(get_nfilter_request_var('step'), 'step', '', false, 3);
-			$save['heartbeat']      = form_input_validate(get_nfilter_request_var('heartbeat'), 'heartbeat', '', false, 3);
+			$save['step']           = form_input_validate(get_nfilter_request_var('step'), 'step', '^[0-9]+$', false, 3);
+			$save['heartbeat']      = form_input_validate(get_nfilter_request_var('heartbeat'), 'heartbeat', '^[0-9]+$', false, 3);
 			$save['x_files_factor'] = form_input_validate(get_nfilter_request_var('x_files_factor'), 'x_files_factor', '', false, 3);
+
+			/* a number between 0 and 1, which may come back in scientific notation */
+			if (!is_numeric($save['x_files_factor']) || $save['x_files_factor'] < 0 || $save['x_files_factor'] > 1) {
+				raise_message(3);
+				$_SESSION['sess_error_fields']['x_files_factor'] = 'x_files_factor';
+			}
+
+			/* a heartbeat shorter than the step leaves every primary data point unknown */
+			if (!isset($_SESSION['sess_error_fields']['step']) && !isset($_SESSION['sess_error_fields']['heartbeat']) && $save['heartbeat'] < $save['step']) {
+				raise_message('heartbeat_below_step', __('The Heartbeat must not be smaller than the Step.'), MESSAGE_LEVEL_ERROR);
+				$_SESSION['sess_error_fields']['heartbeat'] = 'heartbeat';
+			}
 		}
 
 		if (isset_request_var('default')) {
-			$save['default'] = (isset_request_var('default') ? 'on':'');
-			db_execute('UPDATE data_source_profiles SET `default` = ""');
+			$save['default'] = 'on';
 		}
 
 		if (!is_error_message()) {
+			if (isset($save['default'])) {
+				db_execute('UPDATE data_source_profiles SET `default` = ""');
+			}
+
 			$profile_id = sql_save($save, 'data_source_profiles');
 
 			if ($profile_id) {
@@ -214,7 +231,7 @@ function form_save() {
 			array(get_request_var('profile_id')));
 
 		$save['id']                      = form_input_validate(get_request_var('id'), 'id', '^[0-9]+$', false, 3);
-		$save['name']                    = form_input_validate(get_nfilter_request_var('name'), 'name', '', true, 3);
+		$save['name']                    = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
 		$save['data_source_profile_id']  = form_input_validate(get_request_var('profile_id'), 'profile_id', '^[0-9]+$', false, 3);
 		$save['timespan']                = form_input_validate(get_nfilter_request_var('timespan'), 'timespan', '^[0-9]+$', false, 3);
 
@@ -227,7 +244,7 @@ function form_save() {
 		}
 
 		if (isset_request_var('rows')) {
-			$save['rows'] = form_input_validate(get_nfilter_request_var('rows'), 'rows', '^[0-9]+$', false, 3);
+			$save['rows'] = form_input_validate(get_nfilter_request_var('rows'), 'rows', '^0*[1-9][0-9]*$', false, 3);
 		}
 
 		if (!is_error_message()) {
@@ -273,9 +290,23 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_request_var('drp_action') == '1') { // delete
-				db_execute('DELETE FROM data_source_profiles WHERE ' . array_to_sql_or($selected_items, 'id'));
-				db_execute('DELETE FROM data_source_profiles_rra WHERE ' . array_to_sql_or($selected_items, 'data_source_profile_id'));
-				db_execute('DELETE FROM data_source_profiles_cf WHERE ' . array_to_sql_or($selected_items, 'data_source_profile_id'));
+				/* a profile that came into use after the list was drawn is kept */
+				$in_use = array_rekey(db_fetch_assoc_prepared('SELECT DISTINCT data_source_profile_id AS id
+					FROM data_template_data
+					WHERE data_source_profile_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+					$selected_items), 'id', 'id');
+
+				if (cacti_sizeof($in_use)) {
+					raise_message('profile_in_use', __('One or more Data Source Profiles are in use and cannot be deleted.'), MESSAGE_LEVEL_ERROR);
+
+					$selected_items = array_values(array_diff($selected_items, $in_use));
+				}
+
+				if (cacti_sizeof($selected_items)) {
+					db_execute_prepared('DELETE FROM data_source_profiles WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+					db_execute_prepared('DELETE FROM data_source_profiles_rra WHERE data_source_profile_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+					db_execute_prepared('DELETE FROM data_source_profiles_cf WHERE data_source_profile_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				}
 			} elseif (get_request_var('drp_action') == '2') { // duplicate
 				duplicate_data_source_profile($selected_items, get_nfilter_request_var('title_format'));
 			}
@@ -321,7 +352,7 @@ function form_actions() {
 		} elseif (get_request_var('drp_action') == '2') { // duplicate
 			print "<tr>
 				<td class='textArea' class='odd'>
-					<p>" . __n('Click \'Continue\' to duplicate the following Data Source Profile. You can optionally change the title format for the new Data Source Profile', 'Click \'Continue\' to duplicate following Data Source Profiles. You can optionally change the title format for the new Data Source Profiles.', cacti_sizeof($profile_array)) . "</p>
+					<p>" . __n('Click \'Continue\' to duplicate the following Data Source Profile. You can optionally change the title format for the new Data Source Profile.', 'Click \'Continue\' to duplicate following Data Source Profiles. You can optionally change the title format for the new Data Source Profiles.', cacti_sizeof($profile_array)) . "</p>
 					<div class='itemlist'><ul>$profile_list</ul></div>
 					<p>" . __('Title Format:') . "<br>"; form_text_box('title_format', '<profile_title> (1)', '', '255', '30', 'text'); print "</p>
 				</td>
@@ -453,7 +484,7 @@ function profile_item_remove_confirm() {
 			<input type='button' class='ui-button ui-corner-all ui-widget' id='cancel' value='<?php print __esc('Cancel');?>' onClick='$("#cdialog").dialog("close");' name='cancel'>
 			<input type='button' class='ui-button ui-corner-all ui-widget' id='continue' value='<?php print __esc('Continue');?>' title='<?php print __esc('Remove Data Source Profile RRA');?>'>
 			<input type='hidden' id='rra_profile_id' value='<?php print $profile['data_source_profile_id'];?>'>
-			<input type='hidden' id='rra_id' value='<?php print get_request_var('id');?>'>
+			<input type='hidden' id='rra_id' value='<?php print get_filter_request_var('id');?>'>
 		</td>
 	</tr>
 	<?php
@@ -546,12 +577,18 @@ function item_edit() {
 
 	form_start('data_source_profiles.php', 'form_rra');
 
-	$name = db_fetch_cell_prepared('SELECT name
-		FROM data_source_profiles_rra
-		WHERE id = ?',
-		array(get_request_var('id')));
+	if (isempty_request_var('id')) {
+		$header_label = __esc('RRA [new]');
+	} else {
+		$name = db_fetch_cell_prepared('SELECT name
+			FROM data_source_profiles_rra
+			WHERE id = ?',
+			array(get_request_var('id')));
 
-	html_start_box(__esc('RRA [edit: %s %s]', $name, ($readonly ? __('(Some Elements Read Only)'):'')), '100%', true, '3', 'center', '');
+		$header_label = __esc('RRA [edit: %s %s]', $name, ($readonly ? __('(Some Elements Read Only)'):''));
+	}
+
+	html_start_box($header_label, '100%', true, '3', 'center', '');
 
 	draw_edit_form(array(
 		'config' => array('no_form_tag' => true),
@@ -568,7 +605,7 @@ function item_edit() {
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
-	var profile_id=<?php print get_request_var('profile_id') != '' ? get_request_var('profile_id'):0;?>;
+	var profile_id=<?php print get_filter_request_var('profile_id');?>;
 	var rows_to = false;
 	var readonly = <?php print ($readonly ? 'true':'false');?>;
 
@@ -728,7 +765,7 @@ function profile_edit() {
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
-	var profile_id=<?php print get_request_var('id') != '' ? get_request_var('id'):0;?>;
+	var profile_id=<?php print get_filter_request_var('id');?>;
 
 	$(function() {
 		$('.cdialog').remove();
@@ -998,7 +1035,7 @@ function profile() {
 
 			function applyFilter() {
 				strURL  = 'data_source_profiles.php?header=false';
-				strURL += '&filter='+$('#filter').val();
+				strURL += '&filter='+encodeURIComponent($('#filter').val());
 				strURL += '&rows='+$('#rows').val();
 				strURL += '&has_data='+$('#has_data').is(':checked');
 				loadPageNoHeader(strURL);
@@ -1128,7 +1165,7 @@ function profile() {
 		)
 	);
 
-	$nav = html_nav_bar('data_source_profiles.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Profiles'), 'page', 'main');
+	$nav = html_nav_bar('data_source_profiles.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Profiles'), 'page', 'main');
 
 	form_start('data_source_profiles.php', 'chk');
 

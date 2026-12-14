@@ -289,6 +289,12 @@ label {
 	color: blue;
 }
 
+/* Selected and hovered rows recolour their text; highlighted text follows it so it stays readable. */
+tr.selected .newObject,
+tr.selectable:hover .newObject {
+	color: inherit;
+}
+
 .updateObject {
 	color: grey;
 }
@@ -462,8 +468,9 @@ label {
 	display: block;
 }
 
+/* matches .deviceStatus.deviceUp; the brighter green fails contrast on light surfaces */
 .deviceUp {
-	color: rgba(40, 180, 40, 1.0) !important;
+	color: #1b7a1b !important;
 }
 
 .deviceDown {

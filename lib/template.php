@@ -112,30 +112,34 @@ function push_out_data_source_custom_data($data_template_id) {
 		AND (dtd.local_data_template_data_id = ?)",
 		array($data_template_data['id']));
 
+	$input_fields_by_dtd = [];
+	if (cacti_sizeof($input_fields)) {
+		foreach ($input_fields as $input_field) {
+			if (isset($template_input_fields[$input_field['id']])) {
+				$input_fields_by_dtd[$input_field['data_template_data_id']][] = $input_field;
+			}
+		}
+	}
+
 	$ds_cnt    = 0;
 	$did_cnt   = 0;
 	$ds_in_str = '';
 	$did_vals  = '';
 	if (cacti_sizeof($data_sources)) {
 		foreach ($data_sources as $data_source) {
-			if (cacti_sizeof($input_fields)) {
-				foreach ($input_fields as $input_field) {
-					if ($data_source['id'] == $input_field['data_template_data_id'] &&
-						isset($template_input_fields[$input_field['id']])) {
-						/**
-						 * do not push out 'host fields'.  This list should never match as we have already
-						 * excluded these special types codes.  However, we will maintain for reference.
-						 */
-						if (!preg_match('/^' . VALID_HOST_FIELDS . '$/i', $input_field['type_code'])) {
-							/* this is not a 'host field', so we should either push out the value if it is templated */
-							$did_vals .= ($did_cnt == 0 ? '':',') . '(' . $input_field['id'] . ', ' . $data_source['id'] . ', ' . db_qstr($template_input_fields[$input_field['id']]['value']) . ')';
-							$did_cnt++;
-						} elseif ($template_input_fields[$input_field['id']]['value'] != $input_field['value']) {
-							/* templated input field deviates from current data source, so update required */
-							$did_vals .= ($did_cnt == 0 ? '':',') . '(' . $input_field['id'] . ', ' . $data_source['id'] . ', ' . db_qstr($template_input_fields[$input_field['id']]['value']) . ')';
-							$did_cnt++;
-						}
-					}
+			foreach ($input_fields_by_dtd[$data_source['id']] ?? [] as $input_field) {
+				/**
+				 * do not push out 'host fields'.  This list should never match as we have already
+				 * excluded these special types codes.  However, we will maintain for reference.
+				 */
+				if (!preg_match('/^' . VALID_HOST_FIELDS . '$/i', $input_field['type_code'])) {
+					/* this is not a 'host field', so we should either push out the value if it is templated */
+					$did_vals .= ($did_cnt == 0 ? '':',') . '(' . $input_field['id'] . ', ' . $data_source['id'] . ', ' . db_qstr($template_input_fields[$input_field['id']]['value']) . ')';
+					$did_cnt++;
+				} elseif ($template_input_fields[$input_field['id']]['value'] != $input_field['value']) {
+					/* templated input field deviates from current data source, so update required */
+					$did_vals .= ($did_cnt == 0 ? '':',') . '(' . $input_field['id'] . ', ' . $data_source['id'] . ', ' . db_qstr($template_input_fields[$input_field['id']]['value']) . ')';
+					$did_cnt++;
 				}
 			}
 
@@ -378,7 +382,51 @@ function change_data_template($local_data_id, $data_template_id, $profile = arra
 	}
 
 	if (cacti_sizeof($data_rrds_list)) {
-		/* this data source already has 'child' items */
+		/* this data source already has 'child' items; re-link any that still point at another
+		data template to the new template's item of the same name */
+		if ($data_template_id > 0 && cacti_sizeof($template_rrds_list)) {
+			$template_items = array();
+
+			foreach ($template_rrds_list as $template_rrd) {
+				$template_items[$template_rrd['data_source_name']] = $template_rrd;
+			}
+
+			$template_item_ids = array_column($template_rrds_list, 'id');
+
+			/* the heartbeat follows the data source profile the data source now uses */
+			$profile_heartbeat = db_fetch_cell_prepared('SELECT dsp.heartbeat
+				FROM data_template_data AS dtd
+				INNER JOIN data_source_profiles AS dsp
+				ON dsp.id = dtd.data_source_profile_id
+				WHERE dtd.local_data_id = ?',
+				array($local_data_id));
+
+			foreach ($data_rrds_list as $data_rrd) {
+				if (in_array($data_rrd['local_data_template_rrd_id'], $template_item_ids) || !isset($template_items[$data_rrd['data_source_name']])) {
+					continue;
+				}
+
+				$template_rrd = $template_items[$data_rrd['data_source_name']];
+
+				$save = array();
+				$save['id']                         = $data_rrd['id'];
+				$save['local_data_template_rrd_id'] = $template_rrd['id'];
+				$save['data_template_id']           = $data_template_id;
+
+				/* the new template owns the fields it does not let a data source override */
+				foreach ($struct_data_source_item as $field_name => $field_array) {
+					if ($field_name == 'rrd_heartbeat') {
+						if (!empty($profile_heartbeat)) {
+							$save[$field_name] = $profile_heartbeat;
+						}
+					} elseif (empty($template_rrd['t_' . $field_name])) {
+						$save[$field_name] = $template_rrd[$field_name];
+					}
+				}
+
+				sql_save($save, 'data_template_rrd');
+			}
+		}
 	} else {
 		/* this data source does NOT have 'child' items; loop through each item in the template
 		and write it exactly to each item */
@@ -821,10 +869,11 @@ function resequence_graphs_simple($graph_template_id) {
  * @param int $graph_template_id The graph template ID.
  * @param int $local_graph_id The local graph ID.
  * @param bool $force The force.
+ * @param bool $log_mismatch Log an item count mismatch as a warning; a template change expects one.
  *
  * @return bool True on success, false otherwise.
  */
-function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = false) {
+function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = false, $log_mismatch = true) {
 	static $repairs = 0;
 	static $template_item_ids = array();
 
@@ -858,18 +907,18 @@ function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = fal
 			}
 		}
 
-		foreach($local_graphs as $local_graph_id) {
-			if ($local_graph_id > 0 && $force) {
+		foreach($local_graphs as $lgid) {
+			if ($lgid > 0 && $force) {
 				$graph_items = db_fetch_assoc_prepared('SELECT *
 					FROM graph_templates_item
 					WHERE local_graph_id = ?
 					ORDER BY sequence, id',
-					array($local_graph_id));
+					[$lgid]);
 
 				$deletes = array();
 
 				if (cacti_sizeof($graph_items) != cacti_sizeof($template_items)) {
-					cacti_log(sprintf('WARNING: Graph Item Issue for Graph: %s, Template: %s, Items: %s/%s', $local_graph_id, $graph_template_id, cacti_sizeof($graph_items), cacti_sizeof($template_items)), false);
+					cacti_log(sprintf('%sGraph Item Issue for Graph: %s, Template: %s, Items: %s/%s', ($log_mismatch ? 'WARNING: ' : ''), $lgid, $graph_template_id, cacti_sizeof($graph_items), cacti_sizeof($template_items)), false, 'CMDPHP', ($log_mismatch ? '' : POLLER_VERBOSITY_DEBUG));
 
 					// First search the graph_items list for items that don't exist in the template
 					foreach($graph_items as $gitem) {
@@ -907,7 +956,7 @@ function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = fal
 						db_execute_prepared('DELETE FROM graph_templates_item
 							WHERE id IN (' . implode(',', $deletes) . ')
 							AND local_graph_id = ?',
-							array($local_graph_id));
+							[$lgid]);
 					}
 				}
 			}
@@ -1244,7 +1293,10 @@ function change_graph_template($local_graph_id, $graph_template_id, $force = fal
 	}
 
 	if ($new_save == false && $force) {
-		resequence_graphs($graph_template_id, $local_graph_id, $force);
+		/* moving to another template adds its items before the old ones are pruned */
+		$template_changed = cacti_sizeof($graph_list) && $graph_list['graph_template_id'] != $graph_template_id;
+
+		resequence_graphs($graph_template_id, $local_graph_id, $force, !$template_changed);
 	}
 
 	/* handle changes in data template if there are any */
@@ -1461,6 +1513,13 @@ function update_graph_template_items($graph_template_id, $graph_template_item_id
  * @return void No value is returned.
  */
 function graph_to_graph_template($local_graph_id, $graph_title) {
+	/* the graph goes away, so drop its aggregate and report memberships like a graph delete */
+	api_graph_remove_aggregate_items(array($local_graph_id));
+
+	db_execute_prepared('DELETE FROM reports_items
+		WHERE local_graph_id = ?',
+		array($local_graph_id));
+
 	/* create a new graph template entry */
 	$title_template = db_fetch_cell_prepared('SELECT title
 		FROM graph_templates_graph WHERE local_graph_id = ?',
@@ -1659,6 +1718,11 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 	/* suggested values: graph, passed from parent */
 	if (isset($suggested_vals[$graph_template_id]['graph_template'])) {
 		foreach ($suggested_vals[$graph_template_id]['graph_template'] as $field_name => $field_value) {
+			if (!template_suggested_field_is_allowed('graph_templates_graph', $field_name, $field_value)) {
+				cacti_log(sprintf('WARNING: Rejected disallowed graph_templates_graph field "%s" in create_complete_graph_from_template().', (string) $field_name), false, 'SECURITY');
+				continue;
+			}
+
 			db_execute_prepared("UPDATE graph_templates_graph
 				SET $field_name = ?
 				WHERE local_graph_id = ?",
@@ -1670,11 +1734,20 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 	if (isset($suggested_vals[$graph_template_id]['graph_template_item'])) {
 		foreach ($suggested_vals[$graph_template_id]['graph_template_item'] as $graph_template_item_id => $field_array) {
 			foreach ($field_array as $field_name => $field_value) {
+				if (!template_suggested_field_is_allowed('graph_templates_item', $field_name, $field_value)) {
+					cacti_log(sprintf('WARNING: Rejected disallowed graph_templates_item field "%s" in create_complete_graph_from_template().', (string) $field_name), false, 'SECURITY');
+					continue;
+				}
+
 				$graph_item_id = db_fetch_cell_prepared('SELECT id
 					FROM graph_templates_item
 					WHERE local_graph_template_item_id = ?
 					AND local_graph_id = ?',
 					array($graph_template_item_id, $cache_array['local_graph_id']));
+
+				if (empty($graph_item_id)) {
+					continue;
+				}
 
 				db_execute_prepared("UPDATE graph_templates_item
 					SET $field_name = ?
@@ -1843,6 +1916,11 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 				/* suggested values: data source, passed from parent */
 				if (isset($suggested_vals[$graph_template_id]['data_template'][$data_template['id']])) {
 					foreach ($suggested_vals[$graph_template_id]['data_template'][$data_template['id']] as $field_name => $field_value) {
+						if (!template_suggested_field_is_allowed('data_template_data', $field_name, $field_value)) {
+							cacti_log(sprintf('WARNING: Rejected disallowed data_template_data field "%s" in create_complete_graph_from_template().', (string) $field_name), false, 'SECURITY');
+							continue;
+						}
+
 						db_execute_prepared("UPDATE data_template_data
 							SET $field_name = ?
 							WHERE local_data_id = ?",
@@ -1854,11 +1932,20 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 				if (isset($suggested_vals[$graph_template_id]['data_template_item'])) {
 					foreach ($suggested_vals[$graph_template_id]['data_template_item'] as $data_template_item_id => $field_array) {
 						foreach ($field_array as $field_name => $field_value) {
+							if (!template_suggested_field_is_allowed('data_template_rrd', $field_name, $field_value)) {
+								cacti_log(sprintf('WARNING: Rejected disallowed data_template_rrd field "%s" in create_complete_graph_from_template().', (string) $field_name), false, 'SECURITY');
+								continue;
+							}
+
 							$data_source_item_id = db_fetch_cell_prepared('SELECT id
 								FROM data_template_rrd
 								WHERE local_data_template_rrd_id = ?
 								AND local_data_id = ?',
 								array($data_template_item_id, $cache_array['local_data_id'][$data_template['id']]));
+
+							if (empty($data_source_item_id)) {
+								continue;
+							}
 
 							db_execute_prepared("UPDATE data_template_rrd
 								SET $field_name = ?
@@ -1871,10 +1958,29 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 				/* suggested values: custom data, passed from parent */
 				if (isset($suggested_vals[$graph_template_id]['custom_data'][$data_template['id']])) {
 					foreach ($suggested_vals[$graph_template_id]['custom_data'][$data_template['id']] as $data_input_field_id => $field_value) {
+						$allowed_input_field = db_fetch_cell_prepared("SELECT dif.id
+							FROM data_template_data AS dtd_tpl
+							INNER JOIN data_input_fields AS dif
+							ON dif.data_input_id = dtd_tpl.data_input_id
+							INNER JOIN data_input_data AS did_tpl
+							ON did_tpl.data_template_data_id = dtd_tpl.id
+							AND did_tpl.data_input_field_id = dif.id
+							WHERE dtd_tpl.data_template_id = ?
+							AND dtd_tpl.local_data_id = 0
+							AND dif.id = ?
+							AND dif.input_output = 'in'
+							AND did_tpl.t_value = 'on'",
+							array($data_template['id'], (int) $data_input_field_id));
+
+						if (empty($allowed_input_field)) {
+							cacti_log(sprintf('WARNING: Rejected non-overridable custom data_input_field_id %d for data_template_id %d.', (int) $data_input_field_id, (int) $data_template['id']), false, 'SECURITY');
+							continue;
+						}
+
 						db_execute_prepared('REPLACE INTO data_input_data
 							(data_input_field_id, data_template_data_id, t_value, value)
 							VALUES (?, ?, "", ?)',
-							array($data_input_field_id, $data_template_data_id, $field_value));
+							array((int) $data_input_field_id, $data_template_data_id, $field_value));
 					}
 				}
 
@@ -2260,7 +2366,9 @@ function create_save_graph($host_id, $form_type, $form_id1, $form_array2, $value
 			$params2 = array();
 		}
 
-		if (test_data_sources($graph_template_id, $host_id, 0, '', $params1)) {
+		if (!graph_template_whitelist_check($graph_template_id)) {
+			debug_log_insert('new_graphs', __esc('ERROR: Whitelist Validation Failed. Check Data Input Method'));
+		} elseif (test_data_sources($graph_template_id, $host_id, 0, '', $params1)) {
 			$return_array = create_complete_graph_from_template($graph_template_id, $host_id, $snmp_query_array, $params2);
 
 			if ($return_array !== false) {
@@ -2294,7 +2402,9 @@ function create_save_graph($host_id, $form_type, $form_id1, $form_array2, $value
 		foreach ($snmp_index_array as $snmp_index => $true) {
 			$snmp_query_array['snmp_index'] = decode_data_query_index($snmp_index, $snmp_query_array['snmp_query_id'], $host_id);
 
-			if (test_data_sources($graph_template_id, $host_id, $snmp_query_array['snmp_query_id'], $snmp_query_array['snmp_index'])) {
+			if (!graph_template_whitelist_check($graph_template_id)) {
+				debug_log_insert('new_graphs', __esc('ERROR: Whitelist Validation Failed. Check Data Input Method'));
+			} elseif (test_data_sources($graph_template_id, $host_id, $snmp_query_array['snmp_query_id'], $snmp_query_array['snmp_index'])) {
 				$return_array = create_complete_graph_from_template($graph_template_id, $host_id, $snmp_query_array, $values['sg'][$snmp_query_array['snmp_query_id']]);
 
 				if ($return_array !== false) {
@@ -2486,6 +2596,77 @@ function verify_data_input_whitelist($hash, $input_string) {
  *
  * @return bool True on success, false otherwise.
  */
+/**
+ * Validates that a suggested-value field update targets an explicitly allowed
+ * non-structural column and acceptable value shape for the target template table.
+ *
+ * @param string $table Target table name.
+ * @param mixed $field_name Candidate column name.
+ * @param mixed $field_value Candidate column value.
+ *
+ * @return bool True if permitted, false otherwise.
+ */
+function template_suggested_field_is_allowed($table, $field_name, $field_value) {
+	global $config;
+
+	if (!is_string($table) || !is_string($field_name) || !is_scalar($field_value)) {
+		return false;
+	}
+
+	$value = (string) $field_value;
+	if (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $value)) {
+		return false;
+	}
+
+	switch ($table) {
+		case 'graph_templates_graph':
+			$allowed_graph_columns = array_flip(explode(',', 'title,vertical_label,image_format_id,height,width,base_value,slope_mode,auto_scale,auto_scale_opts,auto_scale_log,scale_log_units,auto_scale_rigid,upper_limit,lower_limit,unit_value,unit_exponent_value,unit_length,no_gridfit,alt_y_grid,right_axis,right_axis_label,right_axis_format,right_axis_formatter,left_axis_formatter,auto_padding,dynamic_labels,force_rules_legend,tab_width,legend_position,legend_direction'));
+
+			return isset($allowed_graph_columns[$field_name]) && strlen($value) <= 255;
+
+		case 'graph_templates_item':
+			if ($field_name === 'task_item_id') {
+				return false;
+			}
+
+			if (!function_exists('graph_template_input_column_is_allowed')) {
+				include_once(__DIR__ . '/graph_template_input.php');
+			}
+
+			return function_exists('graph_template_input_value_is_allowed')
+				&& graph_template_input_value_is_allowed($field_name, $field_value);
+
+		case 'data_template_data':
+			switch ($field_name) {
+				case 'name':
+					return strlen($value) <= 250;
+				case 'active':
+					return in_array($value, array('', 'on'), true);
+				case 'data_source_profile_id':
+					return preg_match('/^[0-9]{1,10}$/D', $value) === 1;
+				case 'rrd_step':
+					return preg_match('/^[1-9][0-9]{0,9}$/D', $value) === 1;
+				default:
+					return false;
+			}
+
+		case 'data_template_rrd':
+			switch ($field_name) {
+				case 'rrd_minimum':
+				case 'rrd_maximum':
+					return $value === 'U' || is_numeric($value);
+				case 'rrd_heartbeat':
+				case 'data_source_type_id':
+					return preg_match('/^[1-9][0-9]{0,9}$/D', $value) === 1;
+				default:
+					return false;
+			}
+
+		default:
+			return false;
+	}
+}
+
 function graph_template_whitelist_check($graph_template_id) {
 	global $config;
 
@@ -2503,12 +2684,13 @@ function graph_template_whitelist_check($graph_template_id) {
 	}
 
 	// load whitelist, but only once within process execution
-	if ($data_input_whitelist == null) {
-		$data_input_whitelist = json_decode(file_get_contents($config['input_whitelist']), true);
-		if ($data_input_whitelist === null) {
+	if ($data_input_whitelist === null) {
+		$decoded = json_decode((string) file_get_contents($config['input_whitelist']), true);
+		if (!is_array($decoded)) {
 			cacti_log('ERROR: Failed to parse input whitelist file: ' . $config['input_whitelist']);
-			return true;
+			return false;
 		}
+		$data_input_whitelist = $decoded;
 	}
 
 	$valid = true;
@@ -2531,15 +2713,22 @@ function graph_template_whitelist_check($graph_template_id) {
 				WHERE id = ?',
 				array($dii['data_input_id']));
 
+			if (!cacti_sizeof($data_input)) {
+				$valid = false;
+				continue;
+			}
+
 			if (isset($data_input_whitelist[$data_input['hash']])) {
 				$found = true;
 
 				if ($data_input_whitelist[$data_input['hash']] != $data_input['input_string']) {
 					$valid = false;
 				}
+			} elseif (trim((string) $data_input['input_string']) !== '') {
+				$valid = false;
 			}
 
-			if (!$found && !isset($notified[$dii['data_input_id']])) {
+			if (!$found && trim((string) $data_input['input_string']) !== '' && !isset($notified[$dii['data_input_id']])) {
 				cacti_log('WARNING: Data input script not found in input whitelist file: ' . $config['input_whitelist']);
 				$notified[$dii['data_input_id']] = true;
 			}

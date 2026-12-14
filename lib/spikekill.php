@@ -229,9 +229,16 @@ class spikekill {
 	 * @return bool True on success, false otherwise.
 	 */
 	private function initialize_spikekill() {
+		global $config;
+
 		/* additional error check */
 		if ($this->rrdfile == '') {
 			$this->set_error(__("FATAL: You must specify an RRDfile!"));
+		} elseif ($this->rrdfile[0] === '-' || strpos($this->rrdfile, "\0") !== false || preg_match('/[\r\n]/', $this->rrdfile)) {
+			$this->set_error(__esc("FATAL: File '%s' is not a valid RRDfile path.", $this->rrdfile));
+		} elseif (!empty($config['rra_path']) && function_exists('data_source_path_within_rra') &&
+			(!data_source_path_within_rra($this->rrdfile) || strtolower(substr($this->rrdfile, -4)) !== '.rrd')) {
+			$this->set_error(__esc("FATAL: File '%s' is outside the RRA directory.", $this->rrdfile));
 		}
 
 		if (!file_exists($this->rrdfile)) {
@@ -334,12 +341,12 @@ class spikekill {
 				break;
 		}
 
-		if ($this->method == 'float' || $this->method == 'fill') {
-			if (!is_numeric($this->out_start)) {
+		if ($this->method == SPIKE_METHOD_FLOAT || $this->method == SPIKE_METHOD_FILL) {
+			if ($this->out_start != '' && !is_numeric($this->out_start)) {
 				$this->out_start = strtotime($this->out_start);
 			}
 
-			if (!is_numeric($this->out_end)) {
+			if ($this->out_end != '' && !is_numeric($this->out_end)) {
 				$this->out_end = strtotime($this->out_end);
 			}
 
@@ -360,7 +367,7 @@ class spikekill {
 			}
 		}
 
-		if (!$this->numspike != '') {
+		if ($this->numspike != '') {
 			if (!is_numeric($this->numspike) || ($this->numspike < 1)) {
 				$this->set_error(__("FATAL: Number of spikes to remove must be a positive integer"));
 			}
@@ -414,7 +421,7 @@ class spikekill {
 		if ($this->method == SPIKE_METHOD_STDDEV) {
 			$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') . __esc('Standard Devs: %s', $this->stddev) . ($this->html ? '</p>': PHP_EOL);
 		} elseif ($this->method == SPIKE_METHOD_VARIANCE) {
-			$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') . __esc('Variance %%%:    %s %%%', number_format_i18n($this->percent * 100, 2)) . ($this->html ? '</p>': PHP_EOL);
+			$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') . __esc('Variance %%:    %s %%', number_format_i18n($this->percent * 100, 2)) . ($this->html ? '</p>': PHP_EOL);
 		}
 
 		if ($this->out_start > 0) {
@@ -447,8 +454,15 @@ class spikekill {
 			return false;
 		}
 
-		/* determine the temporary file name */
-		$this->seed = mt_rand();
+		/* determine the temporary file name; the suffix comes from the system
+		 * random source so the dump and backup paths can not be guessed */
+		try {
+			$this->seed = bin2hex(random_bytes(8));
+		} catch (Exception $e) {
+			$this->set_error(__('FATAL: Unable to generate a random temporary file name.  Check the system entropy source!'));
+
+			return false;
+		}
 
 		if ($config['cacti_server_os'] == 'win32') {
 			$this->tempdir  = read_config_option('spikekill_backupdir');
@@ -458,6 +472,13 @@ class spikekill {
 			$this->tempdir = read_config_option('spikekill_backupdir');
 			$xmlfile = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.dump.' . $this->seed;
 			$bakfile = $this->tempdir . '/' . str_replace('.rrd', '', basename($this->rrdfile)) . '.backup.' . $this->seed . '.rrd';
+		}
+
+		/* the dump goes to the same folder first, and its failure would be blamed on the RRDtool path */
+		if ($this->backup && !$this->dryrun && (!is_dir($this->tempdir) || !is_writable($this->tempdir))) {
+			$this->set_error(__esc("FATAL: RRDfile Backup of '%s' to '%s' FAILED!", $this->rrdfile, $bakfile));
+			$this->set_error(__esc("FATAL: File '%s' is not writable by '%s'.", $this->tempdir, get_execution_user()));
+			return false;
 		}
 
 		if (!empty($this->out_start) && !$this->dryrun) {
@@ -497,6 +518,13 @@ class spikekill {
 			cacti_log($mes, false, 'SPIKEKILL');
 		}
 
+		if ($this->rrdfile === '' || $this->rrdfile[0] === '-' || $xmlfile === '' || $xmlfile[0] === '-' ||
+			(isset($config['cacti_server_os']) && $config['cacti_server_os'] == 'win32' &&
+			(preg_match('/["&|^<>()%]/', $this->rrdfile) || preg_match('/["&|^<>()%]/', $xmlfile)))) {
+			$this->set_error(__('FATAL: Invalid RRDfile or temporary XML path.'));
+			return false;
+		}
+
 		$dump_output = [];
 		$dump_status = 0;
 		exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' dump ' . cacti_escapeshellarg($this->rrdfile) . ' 2>&1 > ' . cacti_escapeshellarg($xmlfile), $dump_output, $dump_status);
@@ -517,9 +545,14 @@ class spikekill {
 
 		/* backup the rrdfile if requested */
 		if ($this->backup && !$this->dryrun) {
-			if (copy($this->rrdfile, $bakfile)) {
+			if ($this->copyRRDFile($this->rrdfile, $bakfile)) {
 				$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') . "NOTE: RRDfile '$this->rrdfile' backed up to '$bakfile'" . ($this->html ? "</p>\n":"\n");
 			} else {
+				/* only a partial copy is disposable, a requested backup must survive cleanup */
+				if (file_exists($bakfile)) {
+					unlink($bakfile);
+				}
+
 				$this->set_error(__esc("FATAL: RRDfile Backup of '%s' to '%s' FAILED!", $this->rrdfile, $bakfile));
 				return false;
 			}
@@ -786,7 +819,7 @@ class spikekill {
 			if ($continue) {
 				if ($output == true && $new_output != '') {
 					if ($this->writeXMLFile($new_output, $xmlfile)) {
-						if ($this->backupRRDFile($this->rrdfile)) {
+						if ($this->backup || $this->backupRRDFile($this->rrdfile)) {
 							if ($this->createRRDFileFromXML($xmlfile, $this->rrdfile)) {
 							$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') .
 								__('NOTE: Spikes Found and Remediated.  Total Spikes %s', $this->total_kills) . ($this->html ? "</p>\n":"\n");
@@ -816,8 +849,9 @@ class spikekill {
 			unlink($xmlfile);
 		}
 
-		if (file_exists($bakfile)) {
-			unlink($bakfile);
+		// The normal output is not shown after an error, so name the copy that can replace the file.
+		if ($this->backup && $this->is_error_set() && file_exists($bakfile)) {
+			$this->set_error(__esc("NOTE: RRDfile '%s' backed up to '%s'", $this->rrdfile, $bakfile));
 		}
 
 		return !$this->is_error_set();
@@ -832,6 +866,15 @@ class spikekill {
 	 * @return bool True when RRDtool restored the file successfully.
 	 */
 	private function createRRDFileFromXML($xmlfile, $rrdfile) {
+		global $config;
+
+		if ($xmlfile === '' || $xmlfile[0] === '-' || $rrdfile === '' || $rrdfile[0] === '-' ||
+			(isset($config['cacti_server_os']) && $config['cacti_server_os'] == 'win32' &&
+			(preg_match('/["&|^<>()%]/', $xmlfile) || preg_match('/["&|^<>()%]/', $rrdfile)))) {
+			$this->set_error(__('FATAL: Invalid XML or RRDfile path.'));
+			return false;
+		}
+
 		/* execute the dump command */
 		$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') .
 			__esc("NOTE: Re-Importing '%s' to '%s'", $xmlfile, $rrdfile) . ($this->html ? "</p>\n":"\n");
@@ -886,7 +929,37 @@ class spikekill {
 		$this->strout .= ($this->html ? "<p class='spikekillNote'>":'') .
 			__esc("NOTE: Backing Up '%s' to '%s/%s'", $rrdfile, $backupdir, $newfile) . ($this->html ? "</p>\n":"\n");
 
-		return @copy($rrdfile, $backupdir . "/" . $newfile);
+		return $this->copyRRDFile($rrdfile, $backupdir . '/' . $newfile);
+	}
+
+	/**
+	 * Copies an RRDfile and gives the copy the mode of the original, so that the
+	 * copy has no more readers than the original.
+	 *
+	 * @param string $rrdfile The RRDfile.
+	 * @param string $newfile The path of the copy.
+	 *
+	 * @return bool True when the copy was made.
+	 */
+	private function copyRRDFile($rrdfile, $newfile) {
+		$mode = @fileperms($rrdfile);
+
+		/* close the copy to other users before it holds any data */
+		if ($mode === false || !@touch($newfile)) {
+			return false;
+		}
+
+		@chmod($newfile, 0600);
+
+		if (!@copy($rrdfile, $newfile)) {
+			@unlink($newfile);
+
+			return false;
+		}
+
+		@chmod($newfile, $mode & 0777);
+
+		return true;
 	}
 
 	/**
@@ -934,6 +1007,43 @@ class spikekill {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Fills in statistics that are missing or not numeric, which happens when an RRA
+	 * holds only NaN samples, so they print as N/A instead of failing in round().
+	 *
+	 * @param array $ds The statistics for one RRA data source.
+	 *
+	 * @return array The statistics with every printed field set.
+	 */
+	private function normalizeStatistics($ds) {
+		foreach (array('average', 'stddev', 'variance_avg', 'max_value', 'min_value', 'max_cutoff', 'min_cutoff', 'stddev_killed', 'variance_killed', 'outwind_samples', 'outwind_killed') as $key) {
+			if (!isset($ds[$key]) || !is_numeric($ds[$key])) {
+				$ds[$key] = 'N/A';
+			}
+		}
+
+		foreach (array('totalsamples', 'numsamples') as $key) {
+			if (!isset($ds[$key]) || !is_numeric($ds[$key])) {
+				$ds[$key] = 0;
+			}
+		}
+
+		return $ds;
+	}
+
+	/**
+	 * Picks the scientific notation format only for large numeric values.
+	 *
+	 * @param mixed  $value The statistic value.
+	 * @param string $plain The format for regular values.
+	 * @param string $sci   The format for large values.
+	 *
+	 * @return string The format to use.
+	 */
+	private function statFormat($value, $plain, $sci) {
+		return (is_numeric($value) && $value >= 1E6) ? $sci : $plain;
 	}
 
 	/**
@@ -1134,13 +1244,15 @@ class spikekill {
 				foreach($rra as $rra_key => $dses) {
 					if (cacti_sizeof($dses)) {
 						foreach($dses as $dskey => $ds) {
+							$ds = $this->normalizeStatistics($ds);
+
 							$this->strout .= sprintf('%10s %16s %10s %7s %7s ' .
-								($ds['average']    < 1E6 ? '%10s ' : ' %10.2e ') .
-								($ds['stddev']     < 1E6 ? '%10s ' : ' %10.2e ') .
-								($ds['max_value']  < 1E6 ? '%10s ' : ' %10.2e ') .
-								($ds['min_value']  < 1E6 ? '%10s ' : ' %10.2e ') .
-								($ds['max_cutoff'] < 1E6 ? '%10s ' : ' %10.2e ') .
-								($ds['min_cutoff'] < 1E6 ? '%10s ' : ' %10.2e ') .
+								$this->statFormat($ds['average'], '%10s ', ' %10.2e ') .
+								$this->statFormat($ds['stddev'], '%10s ', ' %10.2e ') .
+								$this->statFormat($ds['max_value'], '%10s ', ' %10.2e ') .
+								$this->statFormat($ds['min_value'], '%10s ', ' %10.2e ') .
+								$this->statFormat($ds['max_cutoff'], '%10s ', ' %10.2e ') .
+								$this->statFormat($ds['min_cutoff'], '%10s ', ' %10.2e ') .
 								'%10s %10s %10s %12s %10s' . PHP_EOL,
 								$this->displayTime($this->rra_pdp[$rra_key]),
 								$this->ds_name[$dskey],
@@ -1171,19 +1283,21 @@ class spikekill {
 				foreach($rra as $rra_key => $dses) {
 					if (cacti_sizeof($dses)) {
 						foreach($dses as $dskey => $ds) {
+							$ds = $this->normalizeStatistics($ds);
+
 							$this->strout .= sprintf('<tr>' .
 								'<td class="nowrap">%s</td>' .
 								'<td>%s</td>' .
 								'<td class="right">%s</td>' .
 								'<td class="right">%s</td>' .
 								'<td class="right">%s</td>' .
-								($ds['average']      < 1000000 ? '<td class="right">%s</td>' : '<td class="right">%.2e</td>') .
-								($ds['stddev']       < 1000000 ? '<td class="right">%s</td>' : '<td class="right">%.2e</td>') .
-								($ds['variance_avg'] < 1000000 ? '<td class="right">%s</td>' : '<td class="right">%.2e</td>') .
-								($ds['max_value']    < 1000000 ? '<td class="right">%s</td>' : '<td class="right">%.2e</td>') .
-								($ds['min_value']    < 1000000 ? '<td class="right">%s</td>' : '<td class="right">%.2e</td>') .
-								($ds['max_cutoff']   < 1000000 ? '<td class="right">%s</td>' : '<td class="right">%.2e</td>') .
-								($ds['min_cutoff']   < 1000000 ? '<td class="right">%s</td>' : '<td class="right">%.2e</td>') .
+								$this->statFormat($ds['average'], '<td class="right">%s</td>', '<td class="right">%.2e</td>') .
+								$this->statFormat($ds['stddev'], '<td class="right">%s</td>', '<td class="right">%.2e</td>') .
+								$this->statFormat($ds['variance_avg'], '<td class="right">%s</td>', '<td class="right">%.2e</td>') .
+								$this->statFormat($ds['max_value'], '<td class="right">%s</td>', '<td class="right">%.2e</td>') .
+								$this->statFormat($ds['min_value'], '<td class="right">%s</td>', '<td class="right">%.2e</td>') .
+								$this->statFormat($ds['max_cutoff'], '<td class="right">%s</td>', '<td class="right">%.2e</td>') .
+								$this->statFormat($ds['min_cutoff'], '<td class="right">%s</td>', '<td class="right">%.2e</td>') .
 								'<td class="right">%s</td>' .
 								'<td class="right">%s</td>' .
 								'<td class="right">%s</td>' .

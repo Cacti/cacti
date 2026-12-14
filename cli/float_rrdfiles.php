@@ -186,7 +186,13 @@ if (!is_numeric($end_time)) {
 
 /* validate the start and end times are sane */
 if ($start_time >= $end_time) {
-	printf('ERROR: The Start Time \'%s\' is equal or grater to the End Time \'%s\' is not a valid date/time' . PHP_EOL, date('Y-m-d H:i:s', $start_time), date('Y-m-d H:i:s', $end_time));
+	printf('ERROR: The Start Time \'%s\' is equal to or greater than the End Time \'%s\'' . PHP_EOL, date('Y-m-d H:i:s', $start_time), date('Y-m-d H:i:s', $end_time));
+	exit(1);
+}
+
+/* without a thread no RRDfile is processed, yet the run would report success */
+if (!is_numeric($threads) || $threads != (int) $threads || $threads < 1) {
+	printf('ERROR: The value of %s for --threads is invalid!' . PHP_EOL, $threads);
 	exit(1);
 }
 
@@ -308,10 +314,15 @@ exit(0);
  * @return bool True if successful otherwise false.
  */
 function float_rrdfile($rrd_path, $local_data_id, $step, $start_time, $end_time) {
-	global $seebug;
+	global $config, $seebug;
 
 	static $rrdtool_bin = false;
 	static $tmp_dir     = false;
+
+	if (!data_source_path_within_rra($rrd_path) || strtolower(substr($rrd_path, -4)) !== '.rrd') {
+		cacti_log(sprintf('WARNING: Refusing to float RRDfile outside RRA directory: %s', (string) $rrd_path), false, 'RFLOAT');
+		return false;
+	}
 
 	if ($rrdtool_bin === false) {
 		$rrdtool_bin = (string) read_config_option('path_rrdtool');
@@ -328,7 +339,11 @@ function float_rrdfile($rrd_path, $local_data_id, $step, $start_time, $end_time)
 	$delta_time = $end_time - $start_time;
 	$return     = 0;
 	$output     = array();
-	$command    = cacti_escapeshellarg($rrdtool_bin) . ' dump ' . cacti_escapeshellarg($rrd_path);
+	if (isset($config['cacti_server_os']) && $config['cacti_server_os'] == 'win32') {
+		$command = cacti_escapeshellarg_cmd($rrdtool_bin) . ' dump ' . cacti_escapeshellarg_cmd($rrd_path);
+	} else {
+		$command = cacti_escapeshellarg($rrdtool_bin) . ' dump ' . cacti_escapeshellarg($rrd_path);
+	}
 	$db_prefix  = '                       ';
 
 	if (file_exists($rrd_path)) {
@@ -448,7 +463,11 @@ function float_rrdfile($rrd_path, $local_data_id, $step, $start_time, $end_time)
 				/* restore the file */
 				$return  = 0;
 				$output  = array();
-				$command = cacti_escapeshellarg($rrdtool_bin) . ' restore -f ' . cacti_escapeshellarg($tmp_file) . ' ' . cacti_escapeshellarg($rrd_path);
+				if (isset($config['cacti_server_os']) && $config['cacti_server_os'] == 'win32') {
+					$command = cacti_escapeshellarg_cmd($rrdtool_bin) . ' restore -f ' . cacti_escapeshellarg_cmd($tmp_file) . ' ' . cacti_escapeshellarg_cmd($rrd_path);
+				} else {
+					$command = cacti_escapeshellarg($rrdtool_bin) . ' restore -f ' . cacti_escapeshellarg($tmp_file) . ' ' . cacti_escapeshellarg($rrd_path);
+				}
 
 				$response = exec($command, $output, $return);
 

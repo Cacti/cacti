@@ -79,13 +79,39 @@ function form_save() {
 		get_filter_request_var('domain_id');
 		get_filter_request_var('type');
 		get_filter_request_var('user_id');
+		get_filter_request_var('proto_version');
+		get_filter_request_var('encryption');
+		get_filter_request_var('referrals');
+		get_filter_request_var('mode');
+		get_filter_request_var('group_member_type');
 		/* ==================================================== */
 
 		$save['domain_id']   = get_nfilter_request_var('domain_id');
 		$save['type']        = get_nfilter_request_var('type');
 		$save['user_id']     = get_nfilter_request_var('user_id');
-		$save['domain_name'] = form_input_validate(get_nfilter_request_var('domain_name'), 'domain_name', '', false, 3);
+		$save['domain_name'] = user_domains_validate_name();
 		$save['enabled']     = (isset_request_var('enabled') ? form_input_validate(get_nfilter_request_var('enabled'), 'enabled', '', true,  3):'');
+
+		/* the LDAP settings are checked before anything is saved, so a failure saves nothing */
+		$ldap                      = array();
+		$ldap['server']            = form_input_validate(get_nfilter_request_var('server'), 'server', '', false, 3);
+		$ldap['port']              = user_domains_validate_port('port');
+		$ldap['port_ssl']          = user_domains_validate_port('port_ssl');
+		$ldap['proto_version']     = get_nfilter_request_var('proto_version');
+		$ldap['encryption']        = get_nfilter_request_var('encryption');
+		$ldap['referrals']         = get_nfilter_request_var('referrals');
+		$ldap['mode']              = get_nfilter_request_var('mode');
+		$ldap['group_member_type'] = get_nfilter_request_var('group_member_type');
+		$ldap['dn']                = form_input_validate(get_nfilter_request_var('dn'),                'dn',              '', true, 3);
+		$ldap['group_require']     = isset_request_var('group_require') ? 'on':'';
+		$ldap['group_dn']          = form_input_validate(get_nfilter_request_var('group_dn'),          'group_dn',        '', true, 3);
+		$ldap['group_attrib']      = form_input_validate(get_nfilter_request_var('group_attrib'),      'group_attrib',    '', true, 3);
+		$ldap['search_base']       = form_input_validate(get_nfilter_request_var('search_base'),       'search_base',     '', true, 3);
+		$ldap['search_filter']     = form_input_validate(get_nfilter_request_var('search_filter'),     'search_filter',   '', true, 3);
+		$ldap['specific_dn']       = form_input_validate(get_nfilter_request_var('specific_dn'),       'specific_dn',     '', true, 3);
+		$ldap['specific_password'] = form_secret_value('specific_password', (string) db_fetch_cell_prepared('SELECT specific_password FROM user_domains_ldap WHERE domain_id = ?', array($save['domain_id'])));
+		$ldap['cn_full_name']      = get_nfilter_request_var('cn_full_name');
+		$ldap['cn_email']          = get_nfilter_request_var('cn_email');
 
 		if (!is_error_message()) {
 			$domain_id = sql_save($save, 'user_domains', 'domain_id');
@@ -96,53 +122,15 @@ function form_save() {
 					SET enabled=""
 					WHERE id = ?', array($save['user_id']));
 
-				raise_message(1);
+				$ldap['domain_id'] = $domain_id;
+
+				if (sql_save($ldap, 'user_domains_ldap', 'domain_id', false)) {
+					raise_message(1);
+				} else {
+					raise_message(2);
+				}
 			} else {
 				raise_message(2);
-			}
-
-			if (!is_error_message()) {
-				/* ================= input validation ================= */
-				get_filter_request_var('domain_id');
-				get_filter_request_var('port');
-				get_filter_request_var('port_ssl');
-				get_filter_request_var('proto_version');
-				get_filter_request_var('encryption');
-				get_filter_request_var('referrals');
-				get_filter_request_var('mode');
-				get_filter_request_var('group_member_type');
-				/* ==================================================== */
-
-				$save                      = array();
-				$save['domain_id']         = $domain_id;
-				$save['server']            = form_input_validate(get_nfilter_request_var('server'), 'server', '', false, 3);
-				$save['port']              = get_nfilter_request_var('port');
-				$save['port_ssl']          = get_nfilter_request_var('port_ssl');
-				$save['proto_version']     = get_nfilter_request_var('proto_version');
-				$save['encryption']        = get_nfilter_request_var('encryption');
-				$save['referrals']         = get_nfilter_request_var('referrals');
-				$save['mode']              = get_nfilter_request_var('mode');
-				$save['group_member_type'] = get_nfilter_request_var('group_member_type');
-				$save['dn']                = form_input_validate(get_nfilter_request_var('dn'),                'dn',              '', true, 3);
-				$save['group_require']     = isset_request_var('group_require') ? 'on':'';
-				$save['group_dn']          = form_input_validate(get_nfilter_request_var('group_dn'),          'group_dn',        '', true, 3);
-				$save['group_attrib']      = form_input_validate(get_nfilter_request_var('group_attrib'),      'group_attrib',    '', true, 3);
-				$save['search_base']       = form_input_validate(get_nfilter_request_var('search_base'),       'search_base',     '', true, 3);
-				$save['search_filter']     = form_input_validate(get_nfilter_request_var('search_filter'),     'search_filter',   '', true, 3);
-				$save['specific_dn']         = form_input_validate(get_nfilter_request_var('specific_dn'),         'specific_dn',       '', true, 3);
-				$save['specific_password']   = form_secret_value('specific_password', (string) db_fetch_cell_prepared('SELECT specific_password FROM user_domains_ldap WHERE domain_id = ?', array($domain_id)));
-                                $save['cn_full_name']        = get_nfilter_request_var('cn_full_name');
-                                $save['cn_email']            = get_nfilter_request_var('cn_email');
-
-				if (!is_error_message()) {
-					$insert_id = sql_save($save, 'user_domains_ldap', 'domain_id', false);
-
-					if ($insert_id) {
-						raise_message(1);
-					} else {
-						raise_message(2);
-					}
-				}
 			}
 		}
 	} elseif (isset_request_var('save_component_domain')) {
@@ -153,7 +141,7 @@ function form_save() {
 		/* ==================================================== */
 
 		$save['domain_id']   = get_nfilter_request_var('domain_id');
-		$save['domain_name'] = form_input_validate(get_nfilter_request_var('domain_name'), 'domain_name', '', false, 3);
+		$save['domain_name'] = user_domains_validate_name();
 		$save['type']        = get_nfilter_request_var('type');
 		$save['user_id']     = get_nfilter_request_var('user_id');
 		$save['enabled']     = (isset_request_var('enabled') ? form_input_validate(get_nfilter_request_var('enabled'), 'enabled', '', true,  3):'');
@@ -173,6 +161,40 @@ function form_save() {
 }
 
 /**
+ * Validates the posted domain name, which must fit the 20 character column.
+ *
+ * @return string The posted domain name.
+ */
+function user_domains_validate_name() {
+	$name = form_input_validate(get_nfilter_request_var('domain_name'), 'domain_name', '', false, 3);
+
+	if (mb_strlen($name) > 20) {
+		raise_message(3);
+		$_SESSION['sess_error_fields']['domain_name'] = 'domain_name';
+	}
+
+	return $name;
+}
+
+/**
+ * Validates a posted LDAP port number as a field error instead of ending the request.
+ *
+ * @param string $field The port field name.
+ *
+ * @return string The posted port.
+ */
+function user_domains_validate_port($field) {
+	$port = form_input_validate(get_nfilter_request_var($field), $field, '^[0-9]{1,5}$', false, 3);
+
+	if (!isset($_SESSION['sess_error_fields'][$field]) && ($port < 1 || $port > 65535)) {
+		raise_message(3);
+		$_SESSION['sess_error_fields'][$field] = $field;
+	}
+
+	return $port;
+}
+
+/**
  * Handles the form actions. Used as part of Cacti's user domains functionality.
  *
  * @return void No value is returned.
@@ -182,6 +204,8 @@ function form_actions() {
 
 	/* if we are to save this form, instead of display it */
 	if (isset_request_var('selected_items')) {
+		csrf_require_post();
+
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		if ($selected_items != false) {
@@ -256,16 +280,16 @@ function form_actions() {
 		}else if (get_nfilter_request_var('drp_action') == '3') { // enable
 			print "<tr>
 				<td class='textArea'>
-					<p>" . __('Click \'Continue\' to enable the following User Domain.', 'Click \'Continue\' to enable following User Domains.', cacti_sizeof($d_array)) . "</p>
+					<p>" . __n('Click \'Continue\' to enable the following User Domain.', 'Click \'Continue\' to enable the following User Domains.', cacti_sizeof($d_array)) . "</p>
 					<div class='itemlist'><ul>$d_list</ul></div>
 				</td>
 			</tr>\n";
 
-			$save_html = "<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' value='" . __esc('Cancel') . "'>&nbsp;<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue') . "' title='" . __n('Enabled User Domain', 'Enable User Domains', cacti_sizeof($d_array)) . "'>";
+			$save_html = "<input type='button' class='ui-button ui-corner-all ui-widget cactiReturnTo' value='" . __esc('Cancel') . "'>&nbsp;<input type='submit' class='ui-button ui-corner-all ui-widget' value='" . __esc('Continue') . "' title='" . __n('Enable User Domain', 'Enable User Domains', cacti_sizeof($d_array)) . "'>";
 		}else if (get_nfilter_request_var('drp_action') == '4') { // default
 			print "<tr>
 				<td class='textArea'>
-					<p>" . __('Click \'Continue\' to make the following the following User Domain the default one.') . "</p>
+					<p>" . __('Click \'Continue\' to make the following User Domain the default one.') . "</p>
 					<div class='itemlist'><ul>$d_list</ul></div>
 				</td>
 			</tr>\n";
@@ -359,7 +383,7 @@ function domain_edit() {
 
 	if (!isempty_request_var('domain_id')) {
 		$domain = db_fetch_row_prepared('SELECT * FROM user_domains WHERE domain_id = ?', array(get_request_var('domain_id')));
-		$header_label = __esc('User Domain [edit: %s]', $domain['domain_name']);
+		$header_label = cacti_sizeof($domain) ? __esc('User Domain [edit: %s]', $domain['domain_name']) : __('User Domain [new]');
 	} else {
 		$header_label = __('User Domain [new]');
 	}
@@ -371,7 +395,7 @@ function domain_edit() {
 			'friendly_name' => __('Name'),
 			'description' => __('Enter a meaningful name for this domain. This will be the name that appears in the Login Realm during login.'),
 			'value' => '|arg1:domain_name|',
-			'max_length' => '255',
+			'max_length' => '20',
 			),
 		'type' => array(
 			'method' => 'drop_array',
@@ -458,7 +482,7 @@ function domain_edit() {
 			),
 		'mode' => array(
 			'friendly_name' => __('Mode'),
-			'description' => __('Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the users Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the users Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user\'s password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user\'s single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.'),
+			'description' => __('Mode which cacti will attempt to authenticate against the LDAP server.<blockquote><i>No Searching</i> - No Distinguished Name (DN) searching occurs, just attempt to bind with the provided Distinguished Name (DN) format.<br><br><i>Anonymous Searching</i> - Attempts to search for username against LDAP directory via anonymous binding to locate the user\'s Distinguished Name (DN).<br><br><i>Specific Searching</i> - Attempts search for username against LDAP directory via Specific Distinguished Name (DN) and Specific Password for binding to locate the user\'s Distinguished Name (DN).<br><br><i>One-Time Passwords (OTP/MFA)</i> - Cacti binds the user\'s password only once, during final authentication.  <i>No Searching</i> performs no directory lookup and binds directly using the Distinguished Name (DN) template, so it is safe for OTP when the DN template alone identifies the user.  When a directory lookup is required to resolve the DN, use <i>Specific Searching</i> with a dedicated service account (or <i>Anonymous Searching</i> where the directory permits it) so the lookup never consumes the user\'s single-use code.  For resilient OTP deployments use a single DNS load balancer name in the Server(s) field rather than a space delimited multi-server list, which would re-attempt the bind with an already-consumed one-time password.</blockquote>'),
 			'method' => 'drop_array',
 			'value' => '|arg1:mode|',
 			'array' => $ldap_modes
@@ -719,7 +743,7 @@ function domains() {
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 		function applyFilter() {
 			strURL  = 'user_domains.php?rows=' + $('#rows').val();
-			strURL += '&filter=' + $('#filter').val();
+			strURL += '&filter=' + encodeURIComponent($('#filter').val());
 			strURL += '&header=false';
 			loadPageNoHeader(strURL);
 		}
@@ -768,7 +792,7 @@ function domains() {
 		" . get_order_string() . "
 		LIMIT " . ($rows*(get_request_var('page')-1)) . ',' . $rows, $params);
 
-	$nav = html_nav_bar('user_user_domains.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('User Domains'), 'page', 'main');
+	$nav = html_nav_bar('user_domains.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('User Domains'), 'page', 'main');
 
 	form_start('user_domains.php', 'chk');
 
@@ -781,8 +805,9 @@ function domains() {
 		'type'         => array(__('Domain Type'), 'ASC'),
 		'defdomain'    => array(__('Default'), 'ASC'),
 		'user_id'      => array(__('Effective User'), 'ASC'),
-		'cn_full_name' => array(__('CN FullName'), 'ASC'),
-		'cn_email'     => array(__('CN eMail'), 'ASC'),
+		/* the list is read from user_domains alone, so the CN columns cannot sort it */
+		'nosort1'      => array(__('CN FullName'), 'ASC'),
+		'nosort2'      => array(__('CN eMail'), 'ASC'),
 		'enabled'      => array(__('Enabled'), 'ASC'));
 
 	html_header_sort_checkbox($display_text, get_request_var('sort_column'), get_request_var('sort_direction'), false);

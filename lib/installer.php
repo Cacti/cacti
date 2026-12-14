@@ -957,15 +957,22 @@ class Installer implements JsonSerializable {
 	 * @return void Errors: will add an error at STEP_BINARY_LOCATIONS if invalid version was detected.
 	 */
 	private function setRRDVersion($param_rrdver = '', $prefix = '') {
-		global $config;
+		global $config, $rrdtool_versions;
 		if (isset($param_rrdver) && strlen($param_rrdver)) {
 			$rrdver = $this->sanitizeRRDVersion($param_rrdver,'');
 			if (empty($rrdver)) {
 				$this->addError(Installer::STEP_BINARY_LOCATIONS, 'RRDVersion', 'setRRDVersion()', __('Failed to set specified %sRRDTool version: %s', $prefix, $param_rrdver));
 			} else {
-				$this->paths['rrdtool_version']['default'] = $param_rrdver;
-				set_install_config_option('install_rrdtool_version', $param_rrdver);
-				set_install_config_option('rrdtool_version', $param_rrdver);
+				/* the setting is chosen from a list, so store the entry the version matches */
+				$supported = is_array($rrdtool_versions) ? get_supported_rrdtool_version($rrdver, $rrdtool_versions) : false;
+
+				if ($supported !== false) {
+					$rrdver = $supported;
+				}
+
+				$this->paths['rrdtool_version']['default'] = $rrdver;
+				set_install_config_option('install_rrdtool_version', $rrdver);
+				set_install_config_option('rrdtool_version', $rrdver);
 			}
 		}
 	}
@@ -1124,15 +1131,19 @@ class Installer implements JsonSerializable {
 					}
 
 					if ($should_set && $name == 'path_php_binary') {
-						$input = mt_rand(2,64);
-						$output = shell_exec(
-							cacti_escapeshellcmd($path) . ' -q ' .
-							cacti_escapeshellarg($config['base_path'] .  '/install/cli_test.php') .
-							' ' . $input);
-
-						if ($output != $input * $input) {
-							$this->addError(Installer::STEP_BINARY_LOCATIONS, 'Paths', $name, __('PHP did not return expected result'));
+						if (!is_executable($path) || preg_match('/^php[0-9.]*(?:-cgi|-fpm)?(?:\.exe)?$/i', basename($path)) !== 1) {
+							$this->addError(Installer::STEP_BINARY_LOCATIONS, 'Paths', $name, __('PHP binary path is not an executable PHP binary'));
 							$should_set = false;
+						} else {
+							$input = mt_rand(2,64);
+							$cli_output = array();
+							cacti_exec($path, array('-q', $config['base_path'] . '/install/cli_test.php', (string) $input), $cli_output);
+							$output = trim(implode("\n", $cli_output));
+
+							if ($output != $input * $input) {
+								$this->addError(Installer::STEP_BINARY_LOCATIONS, 'Paths', $name, __('PHP did not return expected result'));
+								$should_set = false;
+							}
 						}
 					}
 
@@ -1337,14 +1348,18 @@ class Installer implements JsonSerializable {
 			$param_array = explode(",", $param_range);
 
 			if (cacti_sizeof($param_array)) {
+				$valid_range = true;
 				foreach ($param_array as $param_network) {
 					$ip_details = automation_get_network_info($param_network);
 					if ($ip_details === false) {
+						$valid_range = false;
 						$this->addError(Installer::STEP_PROFILE_AND_AUTOMATION, 'Automation', 'Range', __('Failed to apply \'%s\' as Automation Range', $param_network));
 					}
 				}
-				$this->automationRange = $param_range;
-				set_install_config_option('install_automation_range', $param_range);
+				if ($valid_range) {
+					$this->automationRange = $param_range;
+					set_install_config_option('install_automation_range', $param_range);
+				}
 			}
 		} else {
 			$param_range = '';
@@ -2137,7 +2152,7 @@ class Installer implements JsonSerializable {
 		$output  = Installer::sectionTitleError();
 		$output .= Installer::sectionNormal(__('You are attempting to install Cacti %s onto a 0.6.x database. Unfortunately, this can not be performed.', CACTI_VERSION));
 		$output .= Installer::sectionNormal(__('To be able continue, you <b>MUST</b> create a new database, import "cacti.sql" into it:', CACTI_VERSION));
-		$output .= Installer::sectionCode(sprintf("mysql -u %s -p [new_database] < cacti.sql", $database_username, $database_default));
+		$output .= Installer::sectionCode(sprintf("mysql -u %s -p [new_database] < cacti.sql", html_escape((string) $database_username), html_escape((string) $database_default)));
 		$output .= Installer::sectionNormal(__('You <b>MUST</b> then update "include/config.php" to point to the new database.'));
 		$output .= Installer::sectionNormal(__('NOTE: Your existing data will not be modified, nor will it or any history be available to the new install'));
 		return $output;
@@ -2207,6 +2222,8 @@ class Installer implements JsonSerializable {
 				} elseif ($this->mode == Installer::MODE_DOWNGRADE) {
 					$this->buttonNext->Text = __('Downgrade');
 				}
+
+				$this->stepNext = Installer::STEP_INSTALL;
 				break;
 
 			case Installer::STEP_PERMISSION_CHECK:
@@ -2237,16 +2254,6 @@ class Installer implements JsonSerializable {
 					case Installer::MODE_DOWNGRADE:
 						$this->stepPrevious = Installer::STEP_PERMISSION_CHECK;
 						break;
-				}
-				break;
-
-			case Installer::STEP_INSTALL_CONFIRM:
-				/* upgrade - if user upgrades send to settings check */
-				if ($this->isPre_v0_8_UpgradeNeeded()) {
-					/* upgrade - if user runs old version send to upgrade-oldversion */
-					$this->stepNext = Installer::STEP_INSTALL_OLDVERSION;
-				} else {
-					$this->stepNext = Installer::STEP_INSTALL;
 				}
 				break;
 
@@ -2501,9 +2508,9 @@ class Installer implements JsonSerializable {
 				}
 
 				form_alternate_row('php_' . $recommend['name'],true);
-				form_selectable_cell($recommend['name'], '');
-				form_selectable_cell($recommend['current'], '');
-				form_selectable_cell('>= ' . $recommend['value'], '');
+				form_selectable_cell(html_escape((string) $recommend['name']), '');
+				form_selectable_cell(html_escape((string) $recommend['current']), '');
+				form_selectable_cell('>= ' . html_escape((string) $recommend['value']), '');
 				form_selectable_cell("<font color='$status_font'>$status_text</font>", '');
 				form_selectable_cell($recommend['description'], '');
 				form_end_row();
@@ -3319,7 +3326,7 @@ class Installer implements JsonSerializable {
 
 				if ($show_warning) {
 					$output .= Installer::sectionWarning(__('One or more tables are too large to convert during the installation.  You should use the cli/convert_tables.php script to perform the conversion, then refresh this page. For example: '));
-					$output .= Installer::sectionCode(read_config_option('path_php_binary') . ' -q ' . $config['base_path'] . '/cli/convert_tables.php -u -i');
+					$output .= Installer::sectionCode(html_escape((string) read_config_option('path_php_binary')) . ' -q ' . html_escape((string) $config['base_path']) . '/cli/convert_tables.php -u -i');
 				}
 
 				$output .= Installer::sectionNormal(__('The following tables should be converted to UTF8 and InnoDB with a Dynamic row format.  Please select the tables that you wish to convert during the installation process.'));
@@ -3333,6 +3340,21 @@ class Installer implements JsonSerializable {
 
 		$this->stepData = array('Tables' => $this->tables);
 		return $output;
+	}
+
+	/**
+	 * Cacti 0.8.5a and earlier ran cmd.php from cron. Every later version starts
+	 * its data collectors from poller.php.
+	 *
+	 * @return string The notice, or nothing when the old version already used poller.php.
+	 */
+	private function showCrontabNotice() {
+		if (!$this->isPre_v0_8_UpgradeNeeded()) {
+			return '';
+		}
+
+		return Installer::sectionTitleError(__('Important Upgrade Notice')) .
+			Installer::sectionNormal(__('Before you continue, change the crontab entry of Cacti to run %s instead of %s.', 'poller.php', 'cmd.php'));
 	}
 
 	/**
@@ -3363,6 +3385,10 @@ class Installer implements JsonSerializable {
 		} else {
 			$output = Installer::sectionTitle($title);
 			$output .= Installer::sectionNormal(__('Your Cacti Server is almost ready.  Please check that you are happy to proceed.'));
+
+			if ($this->mode == Installer::MODE_UPGRADE) {
+				$output .= $this->showCrontabNotice();
+			}
 
 			$output .= Installer::sectionNote(
 				__('Press \'%s\' then click \'%s\' to complete the installation process after selecting your Device Templates.', $title, $button)
@@ -4014,15 +4040,27 @@ class Installer implements JsonSerializable {
 			$this->setProgress(Installer::PROGRESS_DEVICE_TEMPLATE);
 			log_install_always('', __('Device Template for First Cacti Device is %s', $host_template_id));
 
-			$results = shell_exec(cacti_escapeshellcmd(read_config_option('path_php_binary')) . ' -q ' .
-				cacti_escapeshellarg($config['base_path'] . '/cli/add_device.php') .
-				' --description=' . cacti_escapeshellarg($description) .
-				' --ip=' . cacti_escapeshellarg($ip) .
-				' --template=' . $host_template_id .
-				' --notes=' . cacti_escapeshellarg('Initial Cacti Device') .
-				' --poller=1 --site=0 --avail=' . cacti_escapeshellarg($avail) .
-				' --version=' . $version .
-				' --community=' . cacti_escapeshellarg($community));
+			$php_binary = (string) read_config_option('path_php_binary');
+			$results    = '';
+			if (!empty($php_binary) && is_executable($php_binary) && preg_match('/^php[0-9.]*(?:-cgi|-fpm)?(?:\.exe)?$/i', basename($php_binary)) === 1) {
+				$cli_out = array();
+				cacti_exec($php_binary, array(
+					'-q',
+					$config['base_path'] . '/cli/add_device.php',
+					'--description=' . $description,
+					'--ip=' . $ip,
+					'--template=' . (int) $host_template_id,
+					'--notes=Initial Cacti Device',
+					'--poller=1',
+					'--site=0',
+					'--avail=' . $avail,
+					'--version=' . $version,
+					'--community=' . $community
+				), $cli_out);
+				$results = implode("\n", $cli_out);
+			} else {
+				log_install_always('', __('ERROR: Invalid or non-executable PHP binary path configured; skipping default device creation.'));
+			}
 
 			$host_id = db_fetch_cell_prepared('SELECT id
 				FROM host
@@ -4045,13 +4083,28 @@ class Installer implements JsonSerializable {
 					}
 
 					$this->setProgress(Installer::PROGRESS_DEVICE_TREE);
-					log_install_always('', __('Adding Device to Default Tree'));
-					shell_exec(cacti_escapeshellcmd(read_config_option('path_php_binary')) . ' -q ' .
-						cacti_escapeshellarg($config['base_path'] . '/cli/add_tree.php') .
-						' --type=node' .
-						' --node-type=host' .
-						' --tree-id=1' .
-						' --host-id=' . $host_id);
+					$php_binary = (string) read_config_option('path_php_binary');
+
+					/* the automation tree rules may have placed the device already */
+					$in_tree = db_fetch_cell_prepared('SELECT COUNT(*)
+						FROM graph_tree_items
+						WHERE graph_tree_id = 1
+						AND host_id = ?',
+						array($host_id));
+
+					if (!$in_tree && !empty($php_binary) && is_executable($php_binary) && preg_match('/^php[0-9.]*(?:-cgi|-fpm)?(?:\.exe)?$/i', basename($php_binary)) === 1) {
+						log_install_always('', __('Adding Device to Default Tree'));
+
+						$tree_out = array();
+						cacti_exec($php_binary, array(
+							'-q',
+							$config['base_path'] . '/cli/add_tree.php',
+							'--type=node',
+							'--node-type=host',
+							'--tree-id=1',
+							'--host-id=' . (int) $host_id
+						), $tree_out);
+					}
 				} else {
 					log_install_always('', __('No templated graphs for Default Device were found'));
 				}
@@ -4061,11 +4114,25 @@ class Installer implements JsonSerializable {
 		}
 
 		/* just in case we have hard drive graphs to deal with */
-		$host_id = db_fetch_cell("SELECT id FROM host WHERE hostname='127.0.0.1'");
+		$host_id = db_fetch_cell_prepared('SELECT id
+			FROM host
+			WHERE hostname = ?
+			AND description = ?',
+			array($ip, $description));
 
 		if (!empty($host_id)) {
-			log_install_always('', __('Running first-time data query for local host'));
-		        run_data_query($host_id, 6);
+			$data_queries = db_fetch_assoc_prepared('SELECT snmp_query_id
+				FROM host_snmp_query
+				WHERE host_id = ?',
+				array($host_id));
+
+			if (cacti_sizeof($data_queries)) {
+				log_install_always('', __('Running first-time data query for local host'));
+
+				foreach ($data_queries as $data_query) {
+					run_data_query($host_id, $data_query['snmp_query_id']);
+				}
+			}
 		}
 
 		/* it's always a good idea to re-populate
@@ -4107,10 +4174,20 @@ class Installer implements JsonSerializable {
 				$name = $table['value'];
 				if (!empty($name)) {
 					log_install_always('', __('Converting Table #%s \'%s\'', $i, $name), true);
-					$results = shell_exec(cacti_escapeshellcmd(read_config_option('path_php_binary')) . ' -q ' .
-						cacti_escapeshellarg($config['base_path'] . '/cli/convert_tables.php') .
-						' --table=' . cacti_escapeshellarg($name) .
-						' --utf8 --innodb --dynamic');
+					$php_binary = (string) read_config_option('path_php_binary');
+					$results    = '';
+					if (!empty($php_binary) && is_executable($php_binary) && preg_match('/^php[0-9.]*(?:-cgi|-fpm)?(?:\.exe)?$/i', basename($php_binary)) === 1) {
+						$convert_out = array();
+						cacti_exec($php_binary, array(
+							'-q',
+							$config['base_path'] . '/cli/convert_tables.php',
+							'--table=' . $name,
+							'--utf8',
+							'--innodb',
+							'--dynamic'
+						), $convert_out);
+						$results = implode("\n", $convert_out);
+					}
 
 					set_install_config_option('install_updated', microtime(true));
 					log_install_debug('convert', sprintf('Convert table #%s \'%s\' results: %s', $i, $name, $results), true);

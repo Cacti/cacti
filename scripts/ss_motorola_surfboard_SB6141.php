@@ -76,6 +76,7 @@ function ss_motorola_surfboard_SB6141_collect($category = '', $host = '') {
 		return array('U', 1, 'category and hostname or IP of the modem are required!' . PHP_EOL . $usage);
 	}
 
+	// the modem is a device on the local network, so private destinations stay allowed
 	$page = cacti_http('http://' . $host . '/cmSignalData.htm', 10);
 
 	if ($page === false) {

@@ -141,7 +141,7 @@ function form_save() {
 
 		$save3['t_rrd_maximum']         = form_input_validate((isset_request_var('t_rrd_maximum') ? get_nfilter_request_var('t_rrd_maximum') : ''), 't_rrd_maximum', '', true, 3);
 
-		$save3['rrd_maximum']           = form_input_validate(get_nfilter_request_var('rrd_maximum'), 'rrd_maximum', '^((-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)|U|\|query_ifSpeed\|)$', (isset_request_var('t_rrd_maximum') ? true : false), 3);
+		$save3['rrd_maximum']           = form_input_validate(get_nfilter_request_var('rrd_maximum'), 'rrd_maximum', '^((-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)|U|\|query_ifSpeed\||\|query_ifHighSpeed\|)$', (isset_request_var('t_rrd_maximum') ? true : false), 3);
 
 		$save3['t_rrd_minimum']         = form_input_validate((isset_request_var('t_rrd_minimum') ? get_nfilter_request_var('t_rrd_minimum') : ''), 't_rrd_minimum', '', true, 3);
 
@@ -161,7 +161,7 @@ function form_save() {
 
 		$save3['data_input_field_id']   = form_input_validate((isset_request_var('data_input_field_id') ? get_nfilter_request_var('data_input_field_id') : '0'), 'data_input_field_id', '', true, 3);
 
-		if ($save3['rrd_minimum'] != 'U' && $save3['rrd_maximum'] != 'U') {
+		if (is_numeric($save3['rrd_minimum']) && is_numeric($save3['rrd_maximum'])) {
 			if ($save3['rrd_minimum'] >= $save3['rrd_maximum']) {
 				raise_message(43);
 
@@ -169,6 +169,23 @@ function form_save() {
 
 				header('Location: data_templates.php?header=false&action=template_edit&id=' . (empty($data_template_id) ? get_request_var('data_template_id') : $data_template_id) . (isempty_request_var('current_rrd') ? '' : '&view_rrd=' . (get_nfilter_request_var('current_rrd') ? get_nfilter_request_var('current_rrd') : get_request_var('data_template_rrd_id'))));
 				exit;
+			}
+		}
+
+		/* the rrd file key is unique per template, so a second item with the name fails to save */
+		if ($save3['data_source_name'] != '') {
+			$duplicate = db_fetch_cell_prepared('SELECT id
+				FROM data_template_rrd
+				WHERE data_template_id = ?
+				AND local_data_id = 0
+				AND data_source_name = ?
+				AND id != ?',
+				array(get_request_var('data_template_id'), $save3['data_source_name'], $save3['id']));
+
+			if ($duplicate > 0) {
+				raise_message('data_source_name_in_use', __('Another Data Source Item of this Data Template already uses the name "%s".', $save3['data_source_name']), MESSAGE_LEVEL_ERROR);
+
+				$_SESSION['sess_error_fields']['data_source_name'] = 'data_source_name';
 			}
 		}
 
@@ -383,33 +400,35 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') { // delete
-				$data_template_data_ids = db_fetch_cell('SELECT GROUP_CONCAT(id)
+				$data_template_data_ids = db_fetch_cell_prepared('SELECT GROUP_CONCAT(id)
 					FROM data_template_data
-					WHERE ' . array_to_sql_or($selected_items, 'data_template_id') . '
-					AND local_data_id=0');
+					WHERE data_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')
+					AND local_data_id=0', $selected_items);
 
-				db_execute('DELETE FROM data_template_data WHERE ' . array_to_sql_or($selected_items, 'data_template_id') . ' AND local_data_id=0');
-				db_execute('DELETE FROM data_template_rrd WHERE ' . array_to_sql_or($selected_items, 'data_template_id') . ' AND local_data_id=0');
-				db_execute('DELETE FROM snmp_query_graph_rrd WHERE ' . array_to_sql_or($selected_items, 'data_template_id'));
-				db_execute('DELETE FROM snmp_query_graph_rrd_sv WHERE ' . array_to_sql_or($selected_items, 'data_template_id'));
-				db_execute('DELETE FROM data_template WHERE ' . array_to_sql_or($selected_items, 'id'));
+				db_execute_prepared('DELETE FROM data_template_data WHERE data_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ') AND local_data_id=0', $selected_items);
+				db_execute_prepared('DELETE FROM data_template_rrd WHERE data_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ') AND local_data_id=0', $selected_items);
+				db_execute_prepared('DELETE FROM snmp_query_graph_rrd WHERE data_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('DELETE FROM snmp_query_graph_rrd_sv WHERE data_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('DELETE FROM data_template WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				/* "undo" any graph that is currently using this template */
-				db_execute('UPDATE data_template_data
+				db_execute_prepared('UPDATE data_template_data
 					SET local_data_template_data_id = 0, data_template_id = 0
-					WHERE ' . array_to_sql_or($selected_items, 'data_template_id'));
+					WHERE data_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
-				db_execute('UPDATE data_template_rrd
+				db_execute_prepared('UPDATE data_template_rrd
 					SET local_data_template_rrd_id = 0, data_template_id = 0
-					WHERE ' . array_to_sql_or($selected_items, 'data_template_id'));
+					WHERE data_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
-				db_execute('UPDATE data_local
+				db_execute_prepared('UPDATE data_local
 					SET data_template_id = 0
-					WHERE ' . array_to_sql_or($selected_items, 'data_template_id'));
+					WHERE data_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				/* delete data_input_data information */
 				if ($data_template_data_ids != '') {
-					db_execute('DELETE FROM data_input_data WHERE data_template_data_id IN(' . $data_template_data_ids . ')');
+					$data_template_data_ids = explode(',', $data_template_data_ids);
+
+					db_execute_prepared('DELETE FROM data_input_data WHERE data_template_data_id IN(' . implode(',', array_fill(0, cacti_sizeof($data_template_data_ids), '?')) . ')', $data_template_data_ids);
 				}
 			} elseif (get_nfilter_request_var('drp_action') == '2') { // duplicate
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
@@ -487,7 +506,7 @@ function form_actions() {
 				<td class='textArea'>
 					<p>" . __('Click \'Continue\' to duplicate the following Data Template(s). You can optionally change the title format for the new Data Template(s).') . "</p>
 					<div class='itemlist'><ul>$ds_list</ul></div>
-					<p>" . __('Title Format:') . '<br>'; form_text_box('title_format', '<' . __('template_title') . '> (1)', '', '255', '30', 'text'); print "</p>
+					<p>" . __('Title Format:') . '<br>'; form_text_box('title_format', '<template_title> (1)', '', '255', '30', 'text'); print "</p>
 				</td>
 			</tr>\n";
 
@@ -591,7 +610,7 @@ function template_rrd_add() {
 			break;
 		} else {
 			$i++;
-			$dsname = 'ds (' . $i . ')';
+			$dsname = 'ds_' . $i;
 
 			if ($i > 100) {
 				break;
@@ -599,25 +618,40 @@ function template_rrd_add() {
 		}
 	}
 
+	/* new items start with the heartbeat of the data source profile */
+	$heartbeat = db_fetch_cell_prepared('SELECT dsp.heartbeat
+		FROM data_template_data AS dtd
+		INNER JOIN data_source_profiles AS dsp
+		ON dsp.id = dtd.data_source_profile_id
+		WHERE dtd.data_template_id = ?
+		AND dtd.local_data_id = 0',
+		array(get_request_var('id')));
+
+	if (empty($heartbeat)) {
+		$heartbeat = 600;
+	}
+
 	db_execute_prepared('INSERT IGNORE INTO data_template_rrd
 		(hash, data_template_id, rrd_maximum, rrd_minimum, rrd_heartbeat, data_source_type_id, data_source_name)
-	    VALUES (?, ?, "U", 0, 600, 1, ?)', array($hash, get_request_var('id'), $dsname));
+	    VALUES (?, ?, "U", 0, ?, 1, ?)', array($hash, get_request_var('id'), $heartbeat, $dsname));
 
 	$data_template_rrd_id = db_fetch_insert_id();
 
 	/* add this data template item to each data source using this data template */
-	$children = db_fetch_assoc_prepared('SELECT local_data_id
-		FROM data_template_data
-		WHERE data_template_id = ?
-		AND local_data_id > 0',
+	$children = db_fetch_assoc_prepared('SELECT dtd.local_data_id, dsp.heartbeat
+		FROM data_template_data AS dtd
+		LEFT JOIN data_source_profiles AS dsp
+		ON dsp.id = dtd.data_source_profile_id
+		WHERE dtd.data_template_id = ?
+		AND dtd.local_data_id > 0',
 		array(get_request_var('id')));
 
 	if (cacti_sizeof($children)) {
 		foreach ($children as $item) {
 			db_execute_prepared('INSERT IGNORE INTO data_template_rrd
 				(local_data_template_rrd_id, local_data_id, data_template_id, rrd_maximum, rrd_minimum, rrd_heartbeat, data_source_type_id, data_source_name)
-				VALUES (?, ?, ?, 0, 0, 600, 1, ?)',
-				array($data_template_rrd_id, $item['local_data_id'], get_request_var('id'), $dsname));
+				VALUES (?, ?, ?, "U", 0, ?, 1, ?)',
+				array($data_template_rrd_id, $item['local_data_id'], get_request_var('id'), (empty($item['heartbeat']) ? $heartbeat : $item['heartbeat']), $dsname));
 		}
 	}
 
@@ -782,7 +816,7 @@ function template_edit() {
 			print "<div class='tabs' style='float:left;'><nav><ul role='tablist'>\n";
 
 			foreach ($template_data_rrds as $template_data_rrd) {
-				print "<li class='subTab'><a " . (($template_data_rrd['id'] == get_request_var('view_rrd')) ? "class='pic selected'" : "class='pic'") . " href='" . html_escape('data_templates.php?action=template_edit&id=' . get_request_var('id') . '&view_rrd=' . $template_data_rrd['id']) . "'>" . ($i + 1) . ': ' . html_escape($template_data_rrd['data_source_name']) . '</a>' . ($template_data['data_sources'] == 0 ? "<a class='pic deleteMarker fa fa-times cactiPostAction' title='" . __esc('Delete') . "' href='#' data-url='" . html_escape('data_templates.php?action=rrd_remove&id=' . $template_data_rrd['id'] . '&data_template_id=' . get_request_var('id')) . "'></a>" : "<a class='deleteMarkerDisabled fa fa-times' href='#' title='" . __esc('Data Templates in use can not be modified') . "'></a>") . "</li>\n";
+				print "<li class='subTab'><a " . (($template_data_rrd['id'] == get_filter_request_var('view_rrd')) ? "class='pic selected'" : "class='pic'") . " href='" . html_escape('data_templates.php?action=template_edit&id=' . get_filter_request_var('id') . '&view_rrd=' . $template_data_rrd['id']) . "'>" . ($i + 1) . ': ' . html_escape($template_data_rrd['data_source_name']) . '</a>' . ($template_data['data_sources'] == 0 ? "<a class='pic deleteMarker fa fa-times cactiPostAction' title='" . __esc('Delete') . "' href='#' data-url='" . html_escape('data_templates.php?action=rrd_remove&id=' . $template_data_rrd['id'] . '&data_template_id=' . get_filter_request_var('id')) . "'></a>" : "<a class='deleteMarkerDisabled fa fa-times' href='#' title='" . __esc('Data Templates in use can not be modified') . "'></a>") . "</li>\n";
 
 				$i++;
 			}
@@ -806,7 +840,7 @@ function template_edit() {
 	}
 
 	if (!$isSNMPGet && !$readOnly) {
-		html_start_box(__('Data Source Item [%s]', (isset($template_rrd) ? html_escape($template_rrd['data_source_name']) : '')), '100%', true, '0', 'center', (!isempty_request_var('id') ? 'data_templates.php?action=rrd_add&id=' . get_request_var('id'):''), __('New'));
+		html_start_box(__('Data Source Item [%s]', (isset($template_rrd) ? html_escape($template_rrd['data_source_name']) : '')), '100%', true, '0', 'center', (!isempty_request_var('id') ? array(array('post_url' => 'data_templates.php?action=rrd_add&id=' . get_request_var('id'))):''), __('New'));
 	} else {
 		html_start_box(__('Data Source Item [%s]', (isset($template_rrd) ? html_escape($template_rrd['data_source_name']) : '')), '100%', true, '0', 'center', '', '');
 	}
@@ -884,7 +918,7 @@ function template_edit() {
 
 				// Data Query Key fields
 				if (data_input_field_always_checked($field['id'])) {
-					$message = __esc('This value is disabled due to it either it value being derived from the Device or special Data Query object that keeps track of critical data Data Query associations.');
+					$message = __esc('This value is disabled due to its value being derived from the Device or a special Data Query object that keeps track of critical Data Query associations.');
 
 					if (cacti_sizeof($data_input_data)) {
 						$old_value  = $data_input_data['value'];
@@ -1000,7 +1034,7 @@ function template_edit() {
 
 		$('.customDataCheckbox').find('input').on('change', function() {
 			if ($(this).prop('checked') == false) {
-				mixedReasonTitle = '<?php print __('Custom Data Warning Message');?>';
+				mixedReasonTitle = <?php print json_encode(__('Custom Data Warning Message'));?>;
 				mixedOnPage      = '<?php print __esc('WARNING: Data Loss can Occur');?>';
 				sessionMessage   = {
 					message: '<?php print __esc('After you uncheck this checkbox and then Save the Data Template, any existing Data Sources based on this Data Template will loose their Custom Data.  This can result in broken Data Collection and Graphs');?>',
@@ -1117,7 +1151,7 @@ function template() {
 		<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 		function applyFilter() {
 			strURL  = 'data_templates.php?header=false';
-			strURL += '&filter='+$('#filter').val();
+			strURL += '&filter='+encodeURIComponent($('#filter').val());
 			strURL += '&rows='+$('#rows').val();
 			strURL += '&profile='+$('#profile').val();
 			strURL += '&has_data='+$('#has_data').is(':checked');
@@ -1251,7 +1285,7 @@ function template() {
 		)
 	);
 
-	$nav = html_nav_bar('data_templates.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Data Templates'), 'page', 'main');
+	$nav = html_nav_bar('data_templates.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Data Templates'), 'page', 'main');
 
 	form_start('data_templates.php', 'chk');
 

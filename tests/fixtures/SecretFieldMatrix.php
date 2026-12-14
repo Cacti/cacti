@@ -94,8 +94,8 @@ $slices = array(
 	fixture_source($root . '/pollers.php', '/^function test_database_connection\(.*?^\}/ms'),
 	'function settings_password_branch($field_name, $field_array) { global $errors, $inserts; do { if (false) {' .
 	fixture_source($root . '/settings.php', "/\} elseif \(\\\$field_array\['method'\] == 'textbox_password'\) \{.*?(?=\} elseif \(\(isset\(\\\$field_array\['items'\]\)\))/s") . '} } while (false); }',
-	'function user_domains_password($domain_id) { $save = array();' .
-	fixture_source($root . '/user_domains.php', "/\\\$save\['specific_password'\]\s*=.*?;\n/") . ' return $save[\'specific_password\']; }',
+	'function user_domains_password($domain_id) { $save = array(\'domain_id\' => $domain_id); $ldap = array();' .
+	fixture_source($root . '/user_domains.php', "/\\\$ldap\['specific_password'\]\s*=.*?;\n/") . ' return $ldap[\'specific_password\']; }',
 );
 
 $slice_file = tempnam(sys_get_temp_dir(), 'cacti-secret-fixture');
@@ -161,11 +161,11 @@ foreach ($cases as $case => $data) {
 	check((isset($GLOBALS['writes']['settings_smtp_password']) ? $GLOBALS['writes']['settings_smtp_password'] : null) === $data[2], 'settings ' . $case);
 }
 
-// pollers.php: the saved password, or the main one for a new data collector, backs a blank save.
+// pollers.php: only the saved password backs a blank save; a new data collector has none.
 $GLOBALS['database_password'] = 'main-db-secret';
 $GLOBALS['stored']            = array(2 => 'remote-secret');
 
-check(poller_stored_dbpass(2) === 'remote-secret' && poller_stored_dbpass(0) === 'main-db-secret', 'poller stored');
+check(poller_stored_dbpass(2) === 'remote-secret' && poller_stored_dbpass(0) === '' && poller_stored_dbpass(-5) === '', 'poller stored');
 
 // pollers.php connection test: a blank password only reuses the saved one for the saved target.
 $target = array('dbhost' => 'db.example', 'dbuser' => 'cacti', 'dbdefault' => 'cacti', 'dbport' => '3306', 'dbretries' => '2', 'dbsslkey' => '', 'dbsslcert' => '', 'dbsslca' => '');

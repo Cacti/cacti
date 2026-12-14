@@ -18,7 +18,9 @@ require_once __DIR__ . '/../../../Helpers/IsolatedProbe.php';
 test('notification confirmation posts back plain selections unchanged', function () {
 	$verdict = cacti_test_isolated_probe(__DIR__ . '/../../../fixtures/Core/ManagersNotificationConfirmationProbe.php', array('plain'));
 
-	expect($verdict['inputs'])->toBe(1)
+	expect($verdict['refused'])->toBeNull()
+		->and($verdict['inputs'])->toBe(1)
+		->and($verdict['action'])->toBe('2')
 		->and($verdict['value'])->toBe(serialize(array('IF-MIB' => array('linkDown' => 1, 'linkUp' => 1))));
 });
 
@@ -30,10 +32,11 @@ test('notification confirmation keeps quoted names inside the hidden input', fun
 		->and($verdict['value'])->toBe($verdict['expected']);
 });
 
-test('notification confirmation preserves quoted action values without adding event attributes', function () {
+test('notification confirmation refuses an action that is not a number', function () {
 	$verdict = cacti_test_isolated_probe(__DIR__ . '/../../../fixtures/Core/ManagersNotificationConfirmationProbe.php', array('action-quoted'));
 
-	expect($verdict['inputs'])->toBe(1)
-		->and($verdict['action'])->toBe($verdict['expected_action'])
+	expect($verdict['refused'])->toBe('drp_action')
+		->and($verdict['inputs'])->toBe(0)
+		->and($verdict['action'])->toBeNull()
 		->and($verdict['event_attributes'])->toBe(0);
 });

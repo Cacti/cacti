@@ -77,7 +77,9 @@ function form_save() {
 		$save['id']          = get_request_var('id');
 		$save['hash']        = get_hash_gprint(get_request_var('id'));
 		$save['name']        = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
-		$save['gprint_text'] = form_input_validate(get_nfilter_request_var('gprint_text'), 'gprint_text', '', false, 3);
+		/* rrdtool wants one numeric conversion and at most one unit conversion, or a right axis
+		 * timestamp or duration format made of strftime conversions */
+		$save['gprint_text'] = form_input_validate(get_nfilter_request_var('gprint_text'), 'gprint_text', '^(([^%]|%%)*%[-+ 0#]?[0-9]*(\.[0-9]+)?l[eEfFgG]([^%]|%%)*(%[sS])?([^%]|%%)*|([^%]|%%)*(%[-+ 0#]?[0-9]*(\.[0-9]+)?[aAbBcCdDeFGhHIjkmMnprRStTuUVwWxXyYzZ]([^%]|%%)*)+)$', false, 3);
 
 		if (!is_error_message()) {
 			$gprint_preset_id = sql_save($save, 'graph_templates_gprint');
@@ -125,7 +127,21 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') { /* delete */
-				db_execute('DELETE FROM graph_templates_gprint WHERE ' . array_to_sql_or($selected_items, 'id'));
+				/* a preset that came into use after the list was drawn is kept */
+				$in_use = array_rekey(db_fetch_assoc_prepared('SELECT DISTINCT gprint_id AS id
+					FROM graph_templates_item
+					WHERE gprint_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+					$selected_items), 'id', 'id');
+
+				if (cacti_sizeof($in_use)) {
+					raise_message('gprint_in_use', __('One or more GPRINT Presets are in use and cannot be deleted.'), MESSAGE_LEVEL_ERROR);
+
+					$selected_items = array_values(array_diff($selected_items, $in_use));
+				}
+
+				if (cacti_sizeof($selected_items)) {
+					db_execute_prepared('DELETE FROM graph_templates_gprint WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				}
 			}
 		}
 
@@ -314,7 +330,7 @@ function gprint_presets() {
 
 			function applyFilter() {
 				strURL  = 'gprint_presets.php?header=false';
-				strURL += '&filter='+$('#filter').val();
+				strURL += '&filter='+encodeURIComponent($('#filter').val());
 				strURL += '&rows='+$('#rows').val();
 				strURL += '&has_graphs='+$('#has_graphs').is(':checked');
 				loadPageNoHeader(strURL);
@@ -428,7 +444,7 @@ function gprint_presets() {
 		)
 	);
 
-	$nav = html_nav_bar('gprint_presets.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('GPRINTs'), 'page', 'main');
+	$nav = html_nav_bar('gprint_presets.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('GPRINTs'), 'page', 'main');
 
 	form_start('gprint_presets.php', 'chk');
 

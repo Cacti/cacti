@@ -45,6 +45,17 @@ api_plugin_hook_function('graph');
 
 include_once('./lib/html_tree.php');
 
+$local_graph_id = db_fetch_cell_prepared('SELECT local_graph_id
+	FROM graph_templates_graph
+	WHERE local_graph_id = ?',
+	array(get_request_var('local_graph_id')));
+
+/* take graph permissions into account before the page header shows the graph title */
+if ($local_graph_id && !is_graph_allowed($local_graph_id)) {
+	header('Location: permission_denied.php');
+	exit;
+}
+
 top_graph_header();
 
 if (!isset_request_var('rra_id')) {
@@ -57,21 +68,10 @@ if (get_request_var('rra_id') == 'all' || isempty_request_var('rra_id')) {
 	$sql_where = ' AND dspr.id=' . get_request_var('rra_id');
 }
 
-$local_graph_id = db_fetch_cell_prepared('SELECT local_graph_id
-	FROM graph_templates_graph
-	WHERE local_graph_id = ?',
-	array(get_request_var('local_graph_id')));
-
 /* make sure the graph requested exists (sanity) */
 if (!$local_graph_id) {
 	print '<strong><font class="txtErrorTextBox">' . __('GRAPH DOES NOT EXIST') . '</font></strong>';
 	bottom_footer();
-	exit;
-}
-
-/* take graph permissions into account here */
-if (!is_graph_allowed(get_request_var('local_graph_id'))) {
-	header('Location: permission_denied.php');
 	exit;
 }
 
@@ -165,7 +165,7 @@ case 'view':
 					<table role='presentation' class='graphWrapperOuter graphDrillTable' data-disabled='<?php print ($graph['disabled'] == 'on' ? 'true':'false');?>'>
 						<tr>
 							<td>
-								<div class='graphWrapper' id='wrapper_<?php print $graph['local_graph_id'] ?>' graph_id='<?php print $graph['local_graph_id'];?>' rra_id='<?php print $rra['id'];?>' graph_width='<?php print $graph['width'];?>' graph_height='<?php print $graph['height'];?>' graph_start='<?php print $graph_start;?>' graph_end='<?php print $graph_end;?>' title_font_size='<?php print ((read_user_setting('custom_fonts') == 'on') ? read_user_setting('title_size') : read_config_option('title_size'));?>'></div>
+								<div class='graphWrapper' id='wrapper_<?php print $graph['local_graph_id'] ?>' graph_id='<?php print $graph['local_graph_id'];?>' rra_id='<?php print $rra['id'];?>' graph_width='<?php print $graph['width'];?>' graph_height='<?php print $graph['height'];?>' graph_start='<?php print $graph_start;?>' graph_end='<?php print $graph_end;?>' title_font_size='<?php print html_escape((read_user_setting('custom_fonts') == 'on') ? read_user_setting('title_size') : read_config_option('title_size'));?>'></div>
 							</td>
 
 							<?php if (is_realm_allowed(27)) { ?><td id='dd<?php print html_escape($graph['local_graph_id']);?>' class='graphDrillDown <?php print graph_drilldown_display_class();?> noprint'>
@@ -299,7 +299,7 @@ case 'view':
 				'&graph_end='+graph_end)
 				.done(function(data) {
 					$('#main').html(data);
-					$('#breadcrumbs').append('<li><a id="nav_util" href="#"><?php print __('Utility View');?></a></li>');
+					$('#breadcrumbs').append('<li><a id="nav_util" href="#"><?php print __esc('Utility View');?></a></li>');
 					applySkin();
 				})
 				.fail(function(data) {
@@ -431,7 +431,7 @@ case 'zoom':
 			<table role='presentation' class='graphWrapperOuter graphDrillTable' data-disabled='<?php print ($graph['disabled'] == 'on' ? 'true':'false');?>'>
 				<tr>
 					<td class='center'>
-						<div class='graphWrapper' id='wrapper_<?php print $graph['local_graph_id']?>' graph_id='<?php print $graph['local_graph_id'];?>' rra_id='<?php print $rra['id'];?>' graph_width='<?php print $graph['width'];?>' graph_height='<?php print $graph['height'];?>' title_font_size='<?php print ((read_user_setting('custom_fonts') == 'on') ? read_user_setting('title_size') : read_config_option('title_size'));?>'></div>
+						<div class='graphWrapper' id='wrapper_<?php print $graph['local_graph_id']?>' graph_id='<?php print $graph['local_graph_id'];?>' rra_id='<?php print $rra['id'];?>' graph_width='<?php print $graph['width'];?>' graph_height='<?php print $graph['height'];?>' title_font_size='<?php print html_escape((read_user_setting('custom_fonts') == 'on') ? read_user_setting('title_size') : read_config_option('title_size'));?>'></div>
 					</td>
 					<?php if (is_realm_allowed(27)) { ?><td id='dd<?php print html_escape($graph['local_graph_id']);?>' class='graphDrillDown <?php print graph_drilldown_display_class();?> noprint'>
 						<span class='graphDrillDownMenu noprint' role='button' tabindex='0' aria-haspopup='true' aria-expanded='false' aria-label='<?php print __esc('Graph Actions');?>'><i class='fa fa-bars'></i></span>
@@ -502,7 +502,11 @@ case 'zoom':
 		$.get(urlPath+'graph_xport.php?local_graph_id='+graph_id+'&rra_id=0&format=table&graph_start='+$('#graph_start').val()+'&graph_end='+$('#graph_end').val())
 			.done(function(data) {
 				$('#data').html(data);
-				resizeWrapper();
+
+				/* only an export with rows defines resizeWrapper() */
+				if (typeof resizeWrapper == 'function') {
+					resizeWrapper();
+				}
 
 				$('.download').on('click', function(event) {
 					event.preventDefault();
@@ -613,6 +617,16 @@ case 'zoom':
 
 	break;
 case 'properties':
+	if (!is_realm_allowed(27)) {
+		if (!headers_sent()) {
+			http_response_code(403);
+		}
+
+		print '<strong><font class="txtErrorTextBox">' . __('You are not permitted to access this section of Cacti.') . '</font></strong>';
+
+		exit;
+	}
+
 	$graph_data_array['print_source'] = true;
 
 	/* override: graph start time (unix time) */

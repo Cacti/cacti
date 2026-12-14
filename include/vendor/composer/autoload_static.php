@@ -22,7 +22,13 @@ class ComposerStaticInitdc6b32dad13fa4041cc9058b131d1519
         ),
         'P' =>
         array (
+            'Psr\\Log\\' => 8,
+            'PhpMqtt\\Client\\' => 15,
             'ParagonIE\\ConstantTime\\' => 23,
+        ),
+        'M' =>
+        array (
+            'MyCLabs\\Enum\\' => 13,
         ),
         'J' =>
         array (
@@ -40,9 +46,21 @@ class ComposerStaticInitdc6b32dad13fa4041cc9058b131d1519
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-php82',
         ),
+        'Psr\\Log\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/psr/log/src',
+        ),
+        'PhpMqtt\\Client\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/php-mqtt/client/src',
+        ),
         'ParagonIE\\ConstantTime\\' =>
         array (
             0 => __DIR__ . '/..' . '/paragonie/constant_time_encoding/src',
+        ),
+        'MyCLabs\\Enum\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/myclabs/php-enum/src',
         ),
         'Jfcherng\\Utility\\' =>
         array (
@@ -77,6 +95,7 @@ class ComposerStaticInitdc6b32dad13fa4041cc9058b131d1519
         'Random\\RandomException' => __DIR__ . '/..' . '/symfony/polyfill-php82/Resources/stubs/Random/RandomException.php',
         'SensitiveParameter' => __DIR__ . '/..' . '/symfony/polyfill-php82/Resources/stubs/SensitiveParameter.php',
         'SensitiveParameterValue' => __DIR__ . '/..' . '/symfony/polyfill-php82/Resources/stubs/SensitiveParameterValue.php',
+        'Stringable' => __DIR__ . '/..' . '/myclabs/php-enum/stubs/Stringable.php',
     );
 
     public static function getInitializer(ClassLoader $loader)

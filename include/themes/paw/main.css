@@ -259,6 +259,12 @@ label {
 	color: blue;
 }
 
+/* Selected and hovered rows recolour their text; highlighted text follows it so it stays readable. */
+tr.selected .newObject,
+tr.selectable:hover .newObject {
+	color: inherit;
+}
+
 .updateObject {
 	color: grey;
 }
@@ -367,7 +373,18 @@ label {
 	width: 100%;
 }
 
+/* matches .deviceStatus.deviceUp; the brighter green fails contrast on light surfaces */
 .deviceUp {
+	color: #1b7a1b !important;
+}
+
+/* the selected tree node sits on a blue row; keep its white text over the status colour */
+.jstree-default > .jstree-wholerow-ul .jstree-clicked {
+	color: #ffffff !important;
+}
+
+/* selected table rows are black */
+tr.selected .deviceUp:not(.deviceStatus) {
 	color: rgba(40, 180, 40, 1.0) !important;
 }
 
@@ -489,7 +506,7 @@ label {
 }
 
 .beingGraphed {
-	color: rgba(148, 179, 107, 0.8);
+	color: #4a7020;
 }
 
 .notBeingGraphed {
@@ -1634,7 +1651,7 @@ legend {
 
 th.sortable {
 	cursor: pointer;
-	line-height: 10px;
+	line-height: normal;
 }
 
 .tableHeader th {

@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 15
     services:
       mysql:
-        image: mariadb:10.6
+        image: mariadb:10.6@sha256:2fdc84794931c0abde9ba6a8c9cb5a4635a02d851a103f0301a8b606dfc5cd98
         env:
           MYSQL_DATABASE: cacti_boost_contract
           MYSQL_USER: cactiuser
@@ -53,9 +53,11 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
 
     - name: Install PHP 8.2
-      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
       with:
         php-version: '8.2'
         extensions: pdo_mysql
@@ -82,13 +84,29 @@ jobs:
         SECRET_DB_PASSWORD: cactiroot
       run: php vendor/bin/pest --configuration=phpunit.xml integration/SecretFieldSaveMariaDbTest.php Unit/Ui/Html/FormSecretFieldTest.php --colors=never
 
+    - name: Run plugin database helper contracts
+      working-directory: tests
+      env:
+        HELPER_DB_HOST: 127.0.0.1
+        HELPER_DB_USER: root
+        HELPER_DB_PASSWORD: cactiroot
+      run: php vendor/bin/pest --configuration=phpunit.xml integration/DbPluginHelpersMariaDbTest.php Unit/Database/DbInParamsTest.php Unit/Database/DbInsertBatchTest.php Unit/Database/DbInClauseLikeEscapeTest.php Unit/Core/ConfigOptionSharedStateTest.php --colors=never
+
     - name: Run database process termination contracts
       working-directory: tests
       env:
         PROCESS_DB_HOST: 127.0.0.1
         PROCESS_DB_USER: root
         PROCESS_DB_PASSWORD: cactiroot
-      run: php vendor/bin/pest --configuration=phpunit.xml integration/KilledProcessMariaDbTest.php --colors=never
+      run: php vendor/bin/pest --configuration=phpunit.xml integration/KilledProcessMariaDbTest.php integration/ProcessRegistryMariaDbTest.php integration/TimeoutKillRegisteredAgeMariaDbTest.php integration/PollerReplicateMariaDbTest.php --colors=never
+
+    - name: Run bound SQL value contracts
+      working-directory: tests
+      env:
+        BIND_DB_HOST: 127.0.0.1
+        BIND_DB_USER: root
+        BIND_DB_PASSWORD: cactiroot
+      run: php vendor/bin/pest --configuration=phpunit.xml integration/BindSqlValuesMariaDbTest.php --colors=never
 
   boost-contracts:
     name: Boost contracts
@@ -97,9 +115,11 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
 
     - name: Install PHP 8.2
-      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
       with:
         php-version: '8.2'
         coverage: none
@@ -120,6 +140,10 @@ jobs:
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit-permission-display.xml --colors=never
 
+    - name: Run change password return contracts
+      working-directory: tests
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Security/Auth/ChangePasswordReturnTest.php --colors=never
+
     - name: Run spike-removal regression tests
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/Ui/Spikekill/ --colors=never
@@ -132,6 +156,22 @@ jobs:
       working-directory: tests
       run: php vendor/bin/pest --configuration=phpunit.xml Unit/DataCollection/Snmp/SnmpWalkEmptyOidTest.php Unit/DataCollection/Snmp/SnmpFormatAgentTest.php --colors=never
 
+    - name: Run name reapplication selector and link target contracts
+      working-directory: tests
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/Cli/ReapplyDataSourceNamesWhereTest.php Unit/Core/Cli/RemoveGraphsArgumentGuardTest.php Unit/Security/Xss/FilterValueHrefTest.php --colors=never
+
+    - name: Run network actions, locked sign-in, report redirect, device delete and export regressions
+      working-directory: tests
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/Regression/ --colors=never
+
+    - name: Run CSV export hardening contracts
+      working-directory: tests
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/CsvSecurityHardeningTest.php Unit/CsvExportContractTest.php Unit/ChangeDeviceCsvParserTest.php integration/CsvRoundTripApplicationTest.php mutation/CsvExportContractMutationTest.php mutation/CsvSecurityHardeningMutationTest.php --colors=never
+
+    - name: Run HTTPS detection contracts
+      working-directory: tests
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/CactiIsHttpsTest.php --colors=never
+
   javascript-contracts:
     name: JavaScript contracts
     runs-on: ubuntu-22.04
@@ -139,14 +179,31 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
 
     - name: Install Node.js
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
       with:
         node-version: '22'
 
     - name: Test JavaScript contracts
       run: node --test tests/js/*.test.js
+
+    # include/js is committed on 1.2.x. Reinstall from the lockfile, run the
+    # project's own postinstall (patch-package, then build/sync-js.mjs) and fail
+    # when the regenerated files differ from the committed ones.
+    - name: Verify bundled JavaScript matches package.json
+      run: |
+        npm ci --ignore-scripts
+        npm run postinstall
+        changed="$(git status --porcelain --untracked-files=all -- include/js)"
+        if [ -n "$changed" ]; then
+          echo "::error title=Bundled JavaScript is out of sync::include/js does not match package.json and package-lock.json. Run 'npm ci' (its postinstall regenerates include/js) and commit the changed files."
+          printf '%s\n' "$changed"
+          git --no-pager diff --stat -- include/js
+          exit 1
+        fi
 
   check:
     runs-on: ${{ matrix.os }}
@@ -156,21 +213,18 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04]
-        php: ['8.2', '8.3', '8.4']
+        php: ['8.2', '8.3', '8.4', '8.6']
         experimental: [false]
         include:
-          # PHP 8.5 and 8.6 run as non-blocking (experimental) legs because
-          # their packages can lag on the runners and in Ondřej Surý's PPA.
+          # PHP 8.5 runs as a non-blocking (experimental) leg because its
+          # packages can lag on the runners and in Ondřej Surý's repository.
           - os: ubuntu-24.04
             php: '8.5'
-            experimental: true
-          - os: ubuntu-24.04
-            php: '8.6'
             experimental: true
         
     services:
       mysql:
-        image: mariadb:10.6
+        image: mariadb:10.6@sha256:2fdc84794931c0abde9ba6a8c9cb5a4635a02d851a103f0301a8b606dfc5cd98
         env:
           MYSQL_DATABASE: cacti
           MYSQL_HOST: 127.0.0.1
@@ -185,51 +239,16 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
 
     - name: Install PHP ${{ matrix.php }}
-      if: matrix.php != '8.6'
       uses: ./.github/actions/setup-php-composer
       with:
         php-version: ${{ matrix.php }}
         extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring #optional
         ini-values: "post_max_size=256M, max_execution_time=60, date.timezone=America/New_York" #optional
         dependency-mode: locked-integration
-
-    # PHP 8.6 is still pre-release. shivammathur/setup-php ships a nightly
-    # 8.6.0-dev build whose bundled extensions are ABI-skewed against their own
-    # core (undefined symbol: smart_str_ferealloc / _safe_femalloc), so every
-    # extension fails to load and the CLI install dies. Ondřej Surý's PPA
-    # provides a coherent 8.6 RC build - the very same one the Apache mod_php
-    # handler below installs - so this experimental leg provisions the CLI from
-    # there instead, keeping the CLI and Apache on one ABI-matched PHP build.
-    - name: Install PHP 8.6 toolchain from Ondřej Surý's PPA
-      if: matrix.php == '8.6'
-      run: |
-        set -euo pipefail
-        sudo add-apt-repository -y ppa:ondrej/php
-        sudo apt-get update
-        sudo apt-get install -y \
-          php8.6-cli php8.6-common \
-          php8.6-intl php8.6-mysql php8.6-gd php8.6-ldap \
-          php8.6-gmp php8.6-xml php8.6-curl php8.6-mbstring \
-          php8.6-snmp php8.6-sqlite3
-        # Make the Ondřej 8.6 CLI the default `php` so composer and the tests
-        # run under the same ABI-coherent build as Apache mod_php.
-        sudo update-alternatives --install /usr/bin/php php /usr/bin/php8.6 86
-        sudo update-alternatives --set php /usr/bin/php8.6
-        # Mirror the ini values the other legs receive via setup-php.
-        printf '%s\n' \
-          'post_max_size=256M' \
-          'max_execution_time=60' \
-          'date.timezone=America/New_York' \
-          | sudo tee /etc/php/8.6/cli/conf.d/99-cacti-ci.ini >/dev/null
-        # setup-php normally provides Composer; it is skipped for this leg, so
-        # make sure a Composer binary is available for the dependency steps.
-        if ! command -v composer >/dev/null 2>&1; then
-          sudo apt-get install -y composer
-        fi
-        php -v
-        composer --version
 
     - name: Check PHP version
       run: php -v
@@ -238,6 +257,9 @@ jobs:
       run: |
         php -d sendmail_path=tests/fixtures/Core/admin-alert-sendmail.sh tests/Unit/Core/AdminAlert/admin_alert_test.php
         php tests/Unit/Core/AdminAlert/cactid_startup_test.php
+
+    - name: Test mail attachments given as image data or a file path
+      run: php tests/fixtures/Core/MailerBinaryAttachment.php
 
     # Install as the runner before Apache setup transfers ownership to www-data.
     - name: Validate composer.json and composer.lock
@@ -325,10 +347,18 @@ jobs:
 
     - name: Install and enable the Apache PHP ${{ matrix.php }} handler
       run: |
-        # Make sure Ondřej Surý's PHP repository is available so the versioned
-        # Apache module and MySQL extension resolve for every matrix PHP
-        # version, including 8.5/8.6 which are not in the base Ubuntu archive.
-        sudo add-apt-repository -y ppa:ondrej/php
+        # setup-php only provides the CLI, so the versioned Apache module and
+        # MySQL extension come from Ondřej Surý's PHP repository for every
+        # matrix PHP version (none of them ship in the Ubuntu 24.04 archive
+        # except 8.3). The Launchpad PPA (ppa:ondrej/php) is frozen; the
+        # packages are now published at packages.sury.org. setup-php may have
+        # added the PPA itself, so drop it to keep apt off Launchpad.
+        sudo grep -rlZ 'launchpadcontent.net/ondrej/php\|ppa.launchpad.net/ondrej/php' /etc/apt/sources.list.d | xargs -0r sudo rm -f
+        curl --proto '=https' --tlsv1.2 -fsSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
+        echo "7511384559c9ddf1d5ce5f60be429ae9d4e7d01d9480d6f1b7a30c0810cf8b60  /tmp/debsuryorg-archive-keyring.deb" | sha256sum -c -
+        sudo dpkg -i /tmp/debsuryorg-archive-keyring.deb
+        echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" \
+          | sudo tee /etc/apt/sources.list.d/php.list >/dev/null
         sudo apt-get update
         sudo apt-get install -y \
           libapache2-mod-php${{ matrix.php }} \
@@ -428,6 +458,18 @@ jobs:
         cd ${{ github.workspace }}
         sudo php cli/install_cacti.php --accept-eula --install --force
 
+    - name: Check security headers and cookie flags over HTTP
+      run: |
+        set -euo pipefail
+        # include/global.php exits 0 when it cannot reach the database,
+        # so require the summary line as well as a zero exit.
+        # The CLI install above ran as root; the fixture runs as the runner
+        # user and needs to write the Cacti log.
+        sudo touch log/cacti.log
+        sudo chmod a+rw log/cacti.log
+        bash tests/tools/check_security_headers.sh | tee "$RUNNER_TEMP/security-headers.log"
+        grep -qx 'ALL PASS' "$RUNNER_TEMP/security-headers.log"
+
     - name: Audit the Installation Schema
       run: |
         cd ${{ github.workspace }}
@@ -439,6 +481,14 @@ jobs:
         plugins='--plugin=thold --plugin=intropage --plugin=mactrack --plugin=audit --plugin=flowview --plugin=syslog'
         plugins="$plugins --plugin=monitor"
         sudo php cli/plugin_manage.php $plugins --install --enable --allperms
+
+    - name: Check output escaping against the installed schema
+      run: |
+        set -euo pipefail
+        # include/global.php exits 0 when it cannot reach the database,
+        # so require the summary line as well as a zero exit.
+        sudo php tests/integration/HardeningOutputEscapingIntegrationTest.php | tee "$RUNNER_TEMP/output-escaping.log"
+        grep -qx 'ALL PASS' "$RUNNER_TEMP/output-escaping.log"
 
     - name: Add Device for Moc Test, Check CLI scripts for Errors
       run: |

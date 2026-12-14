@@ -135,12 +135,13 @@ test('register_process_start() and timeout_kill_registered_processes() route thr
 	   and the not-yet-timed-out row in register_process_start(), and the row in
 	   timeout_kill_registered_processes(). They name the argument $timeout_pid,
 	   $r['pid'] and $pid, so counting one spelling only ever found one of the
-	   three. Assert the guarded call is present in each function instead. */
-	foreach (array('register_process_start', 'timeout_kill_registered_processes') as $function) {
+	   three. Assert the guarded call is present in each function instead; the
+	   timeout sweep checks its row with cacti_process_registrant_running(). */
+	foreach (array('register_process_start' => 'cacti_process_still_running(', 'timeout_kill_registered_processes' => 'cacti_process_registrant_running(') as $function => $guard) {
 		$start = strpos($src, 'function ' . $function . '(');
 
 		expect($start)->not->toBeFalse();
-		expect(substr($src, $start, 2600))->toContain('cacti_process_still_running(');
+		expect(substr($src, $start, 2600))->toContain($guard);
 	}
 
 	/* Subtract the declaration, which the raw count includes, so this asserts

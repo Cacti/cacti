@@ -1,0 +1,73 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Runs the unchanged test_data_source() for a data source of the input type named in
+ * the JSON argument, once for each list of script outputs, and prints each result with
+ * the commands it ran. With "missing" the script file does not exist.
+ *
+ *   php TestDataSourceDeltaProbe.php '{"type":"DATA_INPUT_TYPE_SCRIPT","runs":[["U","reads:0"]]}'
+ */
+
+namespace CactiTestDataSourceDelta;
+
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+	exit;
+}
+
+require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+
+foreach (array('SQL_NO_CACHE' => '', 'DATA_INPUT_TYPE_SCRIPT' => 1, 'DATA_INPUT_TYPE_SNMP' => 2, 'DATA_INPUT_TYPE_SNMP_QUERY' => 3,
+	'DATA_INPUT_TYPE_SCRIPT_QUERY' => 4, 'DATA_INPUT_TYPE_PHP_SCRIPT_SERVER' => 5, 'DATA_INPUT_TYPE_QUERY_SCRIPT_SERVER' => 6,
+	'POLLER_ACTION_SCRIPT' => 1, 'POLLER_ACTION_SCRIPT_PHP' => 2) as $name => $value) {
+	define($name, $value);
+}
+
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', 'test_data_source', __NAMESPACE__);
+
+function db_fetch_row_prepared($sql, $params = array()) {
+	return str_contains($sql, 'FROM host') ? array('id' => 1) : array('id' => 7, 'type_id' => $GLOBALS['tds_type'],
+		'data_template_data_id' => 3, 'data_template_id' => 2, 'active' => 'on', 'rrd_step' => 300, 'name' => 'fixture');
+}
+function db_fetch_assoc_prepared($sql, $params = array()) { return array(array('id' => 1), array('id' => 2)); }
+function db_fetch_cell_prepared($sql, $params = array()) { return 0; }
+function get_full_test_script_path($data_template_id, $host_id) { return '/cacti/scripts/ss_delta.php ss_delta 1'; }
+function read_config_option($name) { return '/usr/bin/php'; }
+function cacti_escapeshellcmd($value) { return $value; }
+function cacti_sizeof($value) { return is_array($value) ? count($value) : 0; }
+function dsv_log($label, $value, $level = 0) {}
+function file_exists($path) { return empty($GLOBALS['tds_missing']); }
+function prepare_validate_result(&$result) { return (bool) preg_match('/^(\w+:-?[\d.]+\s*)+$/', $result); }
+function shell_exec($command) {
+	$GLOBALS['tds_commands'][] = $command;
+
+	return array_shift($GLOBALS['tds_outputs']);
+}
+
+$scenario = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR);
+$results  = array();
+
+$GLOBALS['tds_type']    = constant($scenario['type']);
+$GLOBALS['tds_missing'] = !empty($scenario['missing']);
+
+foreach ($scenario['runs'] as $outputs) {
+	$GLOBALS['tds_commands'] = array();
+	$GLOBALS['tds_outputs']  = $outputs;
+
+	$results[] = array('result' => test_data_source(2, 1), 'commands' => $GLOBALS['tds_commands']);
+}
+
+print json_encode($results);

@@ -36,18 +36,18 @@ $poller_actions = array(
 	5 => __('Clear Statistics'),
 );
 
-if ($config['poller_id'] == 1) {
+if ($config['poller_id'] == 1 && is_realm_allowed(15)) {
 	$poller_actions += array(4 =>__('Full Sync'));
 }
 
 $poller_status = array(
-	0 => '<div class="deviceUnknown">'    . __('New/Idle')     . '</div>',
-	1 => '<div class="deviceUp">'         . __('Running')      . '</div>',
-	2 => '<div class="deviceRecovering">' . __('Idle')         . '</div>',
-	3 => '<div class="deviceDown">'       . __('Down')         . '</div>',
-	4 => '<div class="deviceDisabled">'   . __('Disabled')     . '</div>',
-	5 => '<div class="deviceDown">'       . __('Recovering')   . '</div>',
-	6 => '<div class="deviceDown">'       . __('Heartbeat')    . '</div>',
+	0 => '<span class="deviceStatus deviceUnknown">'    . __('New/Idle')     . '</span>',
+	1 => '<span class="deviceStatus deviceUp">'         . __('Running')      . '</span>',
+	2 => '<span class="deviceStatus deviceRecovering">' . __('Idle')         . '</span>',
+	3 => '<span class="deviceStatus deviceDown">'       . __('Down')         . '</span>',
+	4 => '<span class="deviceStatus deviceDisabled">'   . __('Disabled')     . '</span>',
+	5 => '<span class="deviceStatus deviceDown">'       . __('Recovering')   . '</span>',
+	6 => '<span class="deviceStatus deviceDown">'       . __('Heartbeat')    . '</span>',
 );
 
 /* file: pollers.php, action: edit */
@@ -158,7 +158,7 @@ $fields_poller_edit = array(
 		'description' => __('The user password to use to connect to the remote database.'),
 		'value' => '|arg1:dbpass|',
 		'size' => '40',
-		'default' => $database_password,
+		'default' => '',
 		'secret' => true,
 		'max_length' => '64'
 	),
@@ -247,7 +247,10 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'ping':
-		test_database_connection();
+		/* the connection test takes the same permission as the fields it tests */
+		if (is_realm_allowed(15)) {
+			test_database_connection();
+		}
 
 		break;
 	case 'edit':
@@ -292,13 +295,19 @@ function form_save() {
 		$save['timezone'] = form_input_validate(get_nfilter_request_var('timezone'), 'timezone', '', false, 3);
 		$save['notes']    = form_input_validate(get_nfilter_request_var('notes'), 'notes', '', true, 3);
 
-		// Process settings
-		$save['processes'] = form_input_validate(get_nfilter_request_var('processes'), 'processes', '^[0-9]+$', false, 3);
-		$save['threads']   = form_input_validate(get_nfilter_request_var('threads'), 'threads', '^[0-9]+$', false, 3);
+		// Process settings, at least one of each as in the Poller settings
+		$save['processes'] = form_input_validate(get_nfilter_request_var('processes'), 'processes', '^[1-9][0-9]*$', false, 3);
+		$save['threads']   = form_input_validate(get_nfilter_request_var('threads'), 'threads', '^[1-9][0-9]*$', false, 3);
 
 		if ($save['id'] != 1) {
 			$save['sync_interval'] = form_input_validate(get_nfilter_request_var('sync_interval'), 'sync_interval', '^[0-9]+$', false, 3);
+		}
 
+		/* The database connection is where Full Sync and the periodic sync send
+		   the main database's tables, including the user and settings tables.
+		   Choosing it is an administrative decision, so it takes the Settings
+		   permission rather than the device management one that opens this page. */
+		if ($save['id'] != 1 && is_realm_allowed(15)) {
 			// Database settings
 			$save['dbdefault']     = form_input_validate(get_nfilter_request_var('dbdefault'), 'dbdefault', '', true, 3);
 			$save['dbhost']        = form_input_validate(get_nfilter_request_var('dbhost'),    'dbhost',    '', true, 3);
@@ -325,14 +334,28 @@ function form_save() {
 
 		if (isset($save['dbhost'])) {
 			if (poller_check_duplicate_poller_id($save['id'], $save['dbhost'], 'dbhost')) {
-				raise_message('dupe_dbhost', __('You have already used this database hostname \'%s\'.  Please enter a non-duplicate database hostname.', $save['hostname']), MESSAGE_LEVEL_ERROR);
+				raise_message('dupe_dbhost', __('You have already used this database hostname \'%s\'.  Please enter a non-duplicate database hostname.', $save['dbhost']), MESSAGE_LEVEL_ERROR);
 				$error = true;
 			}
 		}
 
+		/* A blank password keeps the saved one.  As in the connection test, it
+		   is kept for the saved target only, so that it is never sent to a
+		   different one.  Without a saved password there is nothing to keep,
+		   and a blank field means a connection without one. */
+		$blank = isset($save['dbhost']) && (string) get_nfilter_request_var('dbpass') === '' && !isset_request_var('dbpass_clear');
+
+		if ((int) $save['id'] < 0) {
+			raise_message('poller_id', __('The Data Collector id is not valid.'), MESSAGE_LEVEL_ERROR);
+			$error = true;
+		} elseif ($blank && poller_stored_dbpass($save['id']) !== '' && poller_saved_test_dbpass($save['id'], $save) === null) {
+			raise_message('poller_dbpass', __('Enter the database password to save a changed connection.'), MESSAGE_LEVEL_ERROR);
+			$error = true;
+		}
+
 		if (isset($save['dbhost']) && $save['dbhost'] == 'localhost' && $save['id'] > 1) {
 			raise_message('poller_dbhost');
-		} elseif ($save['id'] > 1 && poller_host_duplicate($save['id'], $save['dbhost'])) {
+		} elseif ($save['id'] > 1 && isset($save['dbhost']) && poller_host_duplicate($save['id'], $save['dbhost'])) {
 			raise_message('poller_nodupe');
 		} elseif (!is_error_message() && $error == false) {
 			$poller_id = sql_save($save, 'poller');
@@ -364,10 +387,9 @@ function poller_check_duplicate_poller_id($poller_id, $hostname, $column) {
 	if (is_ipaddress($hostname)) {
 		$address = @gethostbyaddr($hostname);
 
-		if ($address != $hostname) {
+		/* a failed reverse lookup returns false, which is not a name to match */
+		if ($address !== false && $address != $hostname) {
 			$ip_hostnames[$address] = $address;
-		} else {
-			$ip_addresses[$address] = $address;
 		}
 
 		$ip_addresses[$hostname] = $hostname;
@@ -397,7 +419,7 @@ function poller_check_duplicate_poller_id($poller_id, $hostname, $column) {
 			}
 		}
 	} else {
-		$ip_hostname[$hostname] = $hostname;
+		$ip_hostnames[$hostname] = $hostname;
 
 		$address = @gethostbyname($hostname);
 
@@ -406,33 +428,26 @@ function poller_check_duplicate_poller_id($poller_id, $hostname, $column) {
 		}
 	}
 
-	$sql_where1 = '';
+	/* $column is one of the literal column names passed by form_save(),
+	   every looked up name or address is bound */
+	$sql_where  = array();
+	$sql_params = array($poller_id);
+
 	if (cacti_sizeof($ip_addresses)) {
-		$sql_where1 = "$column IN ('" . implode("','", $ip_addresses) . "')";
+		$sql_where[] = "$column IN (" . implode(', ', array_fill(0, cacti_sizeof($ip_addresses), '?')) . ')';
+		$sql_params  = array_merge($sql_params, array_values($ip_addresses));
 	}
 
-	$sql_where2 = '';
-	if (cacti_sizeof($ip_hostnames)) {
-		foreach($ip_hostnames as $host) {
-			$parts = explode('.', $host);
-			$sql_where2 .= ($sql_where2 != '' ? ' OR ':' (') .
-				"($column = " . db_qstr($parts[0]) .
-				" OR $column = " . db_qstr($host) . ")";
-		}
-		$sql_where2 .= ')';
+	foreach($ip_hostnames as $host) {
+		$parts = explode('.', $host);
+		$sql_where[]  = "($column = ? OR $column = ?)";
+		$sql_params[] = $parts[0];
+		$sql_params[] = $host;
 	}
 
-	if ($sql_where1 != '' || $sql_where2 != '') {
-		$sql_where = ' AND (' . $sql_where1 . ($sql_where1 != '' && $sql_where2 != '' ? ' OR ':'') . $sql_where2 . ')';
-	} else {
-		$sql_where = '';
-	}
+	$sql = 'SELECT id FROM poller WHERE id != ?' . (cacti_sizeof($sql_where) ? ' AND (' . implode(' OR ', $sql_where) . ')' : '');
 
-	$duplicate = db_fetch_cell_prepared("SELECT id
-		FROM poller
-		WHERE id != ?
-		$sql_where",
-		array($poller_id));
+	$duplicate = db_fetch_cell_prepared($sql, $sql_params);
 
 	if (empty($duplicate)) {
 		return false;
@@ -457,7 +472,7 @@ function poller_host_duplicate($poller_id, $host) {
 			FROM poller
 			WHERE dbhost LIKE ?
 			AND id != ?',
-			array($host . '%', $poller_id));
+			array(db_like_escape($host) . '%', $poller_id));
 	}
 }
 
@@ -481,24 +496,26 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_nfilter_request_var('drp_action') == '1') { // delete
-				db_execute('DELETE FROM poller WHERE ' . array_to_sql_or($selected_items, 'id'));
-				db_execute('UPDATE host SET poller_id=1 WHERE deleted="" AND ' . array_to_sql_or($selected_items, 'poller_id'));
-				db_execute('UPDATE automation_networks SET poller_id=1 WHERE ' . array_to_sql_or($selected_items, 'poller_id'));
-				db_execute('UPDATE automation_processes SET poller_id=1 WHERE ' . array_to_sql_or($selected_items, 'poller_id'));
-				db_execute('UPDATE poller_command SET poller_id=1 WHERE ' . array_to_sql_or($selected_items, 'poller_id'));
-				db_execute('UPDATE poller_item SET poller_id=1 WHERE ' . array_to_sql_or($selected_items, 'poller_id'));
-				db_execute('UPDATE poller_output_realtime SET poller_id=1 WHERE ' . array_to_sql_or($selected_items, 'poller_id'));
-				db_execute('UPDATE poller_time SET poller_id=1 WHERE ' . array_to_sql_or($selected_items, 'poller_id'));
+				db_execute_prepared('DELETE FROM poller WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('UPDATE host SET poller_id=1 WHERE deleted="" AND poller_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('UPDATE automation_networks SET poller_id=1 WHERE poller_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('UPDATE automation_processes SET poller_id=1 WHERE poller_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('UPDATE poller_command SET poller_id=1 WHERE poller_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('UPDATE poller_item SET poller_id=1 WHERE poller_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('UPDATE poller_output_realtime SET poller_id=1 WHERE poller_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
+				db_execute_prepared('UPDATE poller_time SET poller_id=1 WHERE poller_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				cacti_log('NOTE: The poller(s) with the id(s): ' . implode(',', $selected_items) . ' deleted by user ' . $_SESSION['sess_user_id'], false, 'WEBUI');
 			} elseif (get_request_var('drp_action') == '2') { // disable
-				db_execute('UPDATE poller SET disabled="on" WHERE ' . array_to_sql_or($selected_items, 'id'));
+				db_execute_prepared('UPDATE poller SET disabled="on" WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				cacti_log('NOTE: The poller(s) with the id(s): ' . implode(',', $selected_items) . ' disabled by user ' . $_SESSION['sess_user_id'], false, 'WEBUI');
 			} elseif (get_request_var('drp_action') == '3') { // enable
-				db_execute('UPDATE poller SET disabled="" WHERE ' . array_to_sql_or($selected_items, 'id'));
+				db_execute_prepared('UPDATE poller SET disabled="" WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				cacti_log('NOTE: The poller(s) with the id(s): ' . implode(',', $selected_items) . ' enabled by user ' . $_SESSION['sess_user_id'], false, 'WEBUI');
+			} elseif (get_request_var('drp_action') == '4' && !is_realm_allowed(15)) { // full sync
+				raise_message('poller_sync_permission', __('Full Sync requires the Settings permission.'), MESSAGE_LEVEL_ERROR);
 			} elseif (get_request_var('drp_action') == '4') { // full sync
 				cacti_session_close();
 
@@ -677,33 +694,30 @@ function poller_edit() {
 			WHERE id = ?',
 			array(get_request_var('id')));
 
-		$header_label = __esc('Site [edit: %s]', $poller['name']);
+		$header_label = __esc('Data Collector [edit: %s]', $poller['name']);
 	} else {
 		$poller = array();
 
-		$header_label = __('Site [new]');
+		$header_label = __('Data Collector [new]');
 	}
 
 	form_start('pollers.php', 'poller');
 
 	html_start_box($header_label, '100%', true, '3', 'center', '');
 
-	if (cacti_sizeof($poller)) {
-		if ($poller['id'] == 1) {
-			unset($fields_poller_edit['sync_interval']);
-			unset($fields_poller_edit['spacer_remotedb']);
-			unset($fields_poller_edit['dbdefault']);
-			unset($fields_poller_edit['dbhost']);
-			unset($fields_poller_edit['dbuser']);
-			unset($fields_poller_edit['dbpass']);
-			unset($fields_poller_edit['dbport']);
-			unset($fields_poller_edit['dbretries']);
-			unset($fields_poller_edit['dbssl']);
-			unset($fields_poller_edit['dbsslkey']);
-			unset($fields_poller_edit['dbsslcert']);
-			unset($fields_poller_edit['dbsslca']);
-		}
+	if (cacti_sizeof($poller) && $poller['id'] == 1) {
+		unset($fields_poller_edit['sync_interval']);
+	}
 
+	/* only users with the Settings permission see or change the remote
+	   database connection, see form_save() */
+	if ((cacti_sizeof($poller) && $poller['id'] == 1) || !is_realm_allowed(15)) {
+		foreach (array('spacer_remotedb', 'dbdefault', 'dbhost', 'dbuser', 'dbpass', 'dbport', 'dbretries', 'dbssl', 'dbsslkey', 'dbsslcert', 'dbsslca') as $field) {
+			unset($fields_poller_edit[$field]);
+		}
+	}
+
+	if (cacti_sizeof($poller)) {
 		if ($poller['timezone'] == '') {
 			$poller['timezone'] = ini_get('date.timezone');
 		}
@@ -816,21 +830,19 @@ function poller_edit() {
  */
 /**
  * The remote database password the edit form does not render: the saved one
- * for an existing data collector, or the main database password that a new
- * data collector's form uses as its default.
+ * for an existing data collector.  A new data collector has none, so its
+ * password is never taken from anywhere but the form.
  *
  * @param int $id The data collector id, 0 for a new one
  *
  * @return string
  */
 function poller_stored_dbpass($id) {
-	global $database_password;
-
 	if ($id > 0) {
 		return (string) db_fetch_cell_prepared('SELECT dbpass FROM poller WHERE id = ?', array($id));
 	}
 
-	return (string) $database_password;
+	return '';
 }
 
 /**
@@ -1029,7 +1041,7 @@ function pollers() {
 
 			function applyFilter() {
 				strURL  = 'pollers.php?header=false';
-				strURL += '&filter='+$('#filter').val();
+				strURL += '&filter='+encodeURIComponent($('#filter').val());
 				strURL += '&refresh='+$('#refresh').val();
 				strURL += '&rows='+$('#rows').val();
 				loadPageNoHeader(strURL);
@@ -1083,7 +1095,7 @@ function pollers() {
 		$sql_order
 		$sql_limit");
 
-	$nav = html_nav_bar('pollers.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 5, __('Pollers'), 'page', 'main');
+	$nav = html_nav_bar('pollers.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 5, __('Pollers'), 'page', 'main');
 
 	form_start('pollers.php', 'chk');
 

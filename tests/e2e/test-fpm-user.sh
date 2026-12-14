@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Verify the actual FPM master and workers use the configured checkout UID.
+# Verify the actual FPM master and workers use the unprivileged image account.
 set -euo pipefail
 image=$1
-expected_uid=$2
 container="cacti-fpm-user-test-$$"
 cleanup() { docker rm -f "$container" >/dev/null; }
 trap cleanup EXIT
 
-test "$expected_uid" -gt 0
-test "$(docker image inspect --format '{{.Config.User}}' "$image")" = cacti
+test "$(docker image inspect --format '{{.Config.User}}' "$image")" = www-data
 docker run -d --name "$container" --entrypoint php-fpm "$image" -F >/dev/null
+expected_uid=$(docker exec "$container" id -u www-data)
+test "$expected_uid" -gt 0
 test "$(docker exec "$container" id -u)" = "$expected_uid"
 docker exec "$container" php-fpm --test
 # shellcheck disable=SC2016
@@ -26,4 +26,4 @@ docker exec "$container" php -r '
     }
     exit($found >= 2 ? 0 : 1);
 ' "$expected_uid"
-printf 'PASS: FPM master and workers run as checkout UID %s\n' "$expected_uid"
+printf 'PASS: FPM master and workers run as image UID %s\n' "$expected_uid"

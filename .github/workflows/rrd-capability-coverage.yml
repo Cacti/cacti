@@ -23,6 +23,8 @@ on:
       - 'tests/fixtures/Core/Rrd/**'
       - 'tests/fixtures/Core/ScriptQueryPath.php'
       - 'tests/fixtures/Core/TranslatedJavaScriptStrings.php'
+      - 'tests/fixtures/Core/EscapingSinks.php'
+      - 'tests/fixtures/Core/RrdInfoHtmlEscape.php'
       - 'tests/Unit/Core/ScriptQueryPathTest.php'
       - 'tests/Helpers/RequestCoverage.php'
       - 'tests/integration/BoostProcessTableMariaDbTest.php'
@@ -47,7 +49,7 @@ jobs:
     timeout-minutes: 20
     services:
       mysql:
-        image: mariadb:10.6
+        image: mariadb:10.6@sha256:2fdc84794931c0abde9ba6a8c9cb5a4635a02d851a103f0301a8b606dfc5cd98
         env:
           MARIADB_DATABASE: cacti
           MARIADB_USER: cactiuser
@@ -108,6 +110,8 @@ jobs:
           BOOST_DB_NAME: cacti_boost_contract
           BOOST_DB_USER: root
           BOOST_DB_PASSWORD: cactiroot
+          # the cacti database of this job is disposable, so the CLI tool contracts may change it
+          CACTI_CLI_DISPOSABLE_DB: '1'
         run: |
           set -euo pipefail
           mkdir -p "$CACTI_PR_RAW_COVERAGE"
@@ -160,6 +164,16 @@ jobs:
           XDEBUG_MODE: coverage
           CACTI_PR_RAW_COVERAGE: ${{ runner.temp }}/request-coverage
         run: php tests/fixtures/Core/TranslatedJavaScriptStrings.php
+      - name: Exercise output encoding sinks
+        env:
+          XDEBUG_MODE: coverage
+          CACTI_PR_RAW_COVERAGE: ${{ runner.temp }}/request-coverage
+        run: |
+          set -euo pipefail
+          php tests/fixtures/Core/EscapingSinks.php
+          php tests/fixtures/Core/RrdInfoHtmlEscape.php
+          php tests/fixtures/Core/PollerIntervalReaders.php > /dev/null
+          php tests/fixtures/Core/UserSettingAndMessageScope.php > /dev/null
       - name: Require at least 80 percent of changed executable PHP lines
         env:
           BASE_COMMIT: ${{ github.event.pull_request.base.sha }}

@@ -114,7 +114,7 @@ function manager() {
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	function applyFilter() {
 		strURL  = 'managers.php';
-		strURL += '?filter=' + $('#filter').val();
+		strURL += '?filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
@@ -208,7 +208,7 @@ function manager() {
 	);
 
 	/* generate page list */
-	$nav = html_nav_bar('managers.php?filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Receivers'), 'page', 'main');
+	$nav = html_nav_bar('managers.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 11, __('Receivers'), 'page', 'main');
 
 	form_start('managers.php', 'chk');
 
@@ -234,7 +234,7 @@ function manager() {
 			form_end_row();
 		}
 	} else {
-		print '<tr><td><em>' . __('No SNMP Notification Receivers') . '</em></td></tr>';
+		print "<tr><td colspan='" . (cacti_sizeof($display_text) + 1) . "'><em>" . __('No SNMP Notification Receivers') . '</em></td></tr>';
 	}
 
 	html_end_box(false);
@@ -287,7 +287,7 @@ function manager_edit() {
 			} else {
 				print "<li class='subTab'><a " . (($tab_short_name == get_request_var('tab')) ? "class='selected'" : '') .
 					" href='" . html_escape($config['url_path'] .
-					'managers.php?action=edit&id=' . get_request_var('id') .
+					'managers.php?action=edit&id=' . get_filter_request_var('id') .
 					'&tab=' . $tab_short_name) .
 					"'>" . $tabs_manager_edit[$tab_short_name] . '</a></li>';
 			}
@@ -441,9 +441,9 @@ function manager_notifications($id, $header_label) {
 
 	function applyFilter() {
 		strURL  = 'managers.php?action=edit&tab=notifications&id=<?php print $id; ?>';
-		strURL += '&mib=' + $('#mib').val();
+		strURL += '&mib=' + encodeURIComponent($('#mib').val());
 		strURL += '&rows=' + $('#rows').val();
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 
 		loadPageNoHeader(strURL);
@@ -550,7 +550,7 @@ function manager_notifications($id, $header_label) {
 	);
 
 	/* generate page list */
-	$nav = html_nav_bar('managers.php?action=edit&id=' . $id . '&tab=notifications&mib=' . get_request_var('mib') . '&filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text)+1, __('Notifications'), 'page', 'main');
+	$nav = html_nav_bar('managers.php?action=edit&id=' . $id . '&tab=notifications&mib=' . get_request_var('mib') . '&filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text)+1, __('Notifications'), 'page', 'main');
 
 	print $nav;
 
@@ -586,7 +586,7 @@ function manager_notifications($id, $header_label) {
 	}
 
 	?>
-	<input type='hidden' name='id' value='<?php print get_request_var('id'); ?>'>
+	<input type='hidden' name='id' value='<?php print get_filter_request_var('id'); ?>'>
 	<?php
 
 	html_end_box(false);
@@ -679,8 +679,8 @@ function manager_logs($id, $header_label) {
 
 	function applyFilter(objForm) {
 		strURL  = '?header=false&severity=' + $('#severity').val();
-		strURL += '&filter=' + $('#filter').val();
-		strURL += '&action=edit&tab=logs&id=<?php print get_request_var('id'); ?>';
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
+		strURL += '&action=edit&tab=logs&id=<?php print get_filter_request_var('id'); ?>';
 		loadPageNoHeader(strURL);
 	}
 
@@ -690,7 +690,21 @@ function manager_logs($id, $header_label) {
 		div.style.backgroundColor = '#EFFCF0';
 		div.style.border = 'solid 1px grey';
 		div.style.padding = '10px';
-		div.innerHTML = '<b>' + title + '</b><div style="padding-left:10px; padding-right:5px;"><pre>' + desc + '</pre></div>';
+		div.textContent = '';
+
+		var titleEl = document.createElement('b');
+		titleEl.textContent = title;
+		div.appendChild(titleEl);
+
+		var wrapEl = document.createElement('div');
+		wrapEl.style.paddingLeft = '10px';
+		wrapEl.style.paddingRight = '5px';
+
+		var preEl = document.createElement('pre');
+		preEl.textContent = desc;
+		wrapEl.appendChild(preEl);
+		div.appendChild(wrapEl);
+
 		div.style.left = e.clientX + 15 + 'px';
 		div.style.top = e.clientY + 15 + 'px';
 	}
@@ -712,7 +726,8 @@ function manager_logs($id, $header_label) {
 			applyFilter();
 		});
 
-		$('#form_snmpagent_manager_logs').on('submit', function() {
+		$('#form_snmpagent_manager_logs').on('submit', function(event) {
+			event.preventDefault();
 			applyFilter();
 		});
 	});
@@ -720,7 +735,7 @@ function manager_logs($id, $header_label) {
 	</script>
 	<tr class='even'>
 		<td>
-			<form name='form_snmpagent_manager_logs' action='managers.php'>
+			<form id='form_snmpagent_manager_logs' name='form_snmpagent_manager_logs' action='managers.php'>
 				<table class='filterTable'>
 					<tr>
 						<td>
@@ -753,7 +768,7 @@ function manager_logs($id, $header_label) {
 				</table>
 				<input type='hidden' name='action' value='edit'>
 				<input type='hidden' name='tab' value='logs'>
-				<input type='hidden' id='id' value='<?php print get_request_var('id'); ?>'>
+				<input type='hidden' id='id' value='<?php print get_filter_request_var('id'); ?>'>
 			</form>
 		</td>
 	</tr>
@@ -798,7 +813,7 @@ function manager_logs($id, $header_label) {
 		__('Varbinds')
 	);
 
-	$nav = html_nav_bar('managers.php?action=exit&id=' . $id . '&tab=logs&mib=' . get_request_var('mib') . '&filter=' . get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text), __('Receivers'), 'page', 'main');
+	$nav = html_nav_bar('managers.php?action=edit&id=' . $id . '&tab=logs&filter=' . rawurlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text), __('Log Entries'), 'page', 'main');
 
 	print $nav;
 
@@ -816,14 +831,10 @@ function manager_logs($id, $header_label) {
 			print "<td class='nowrap'>" . date('Y/m/d H:i:s', $item['time']) . '</td>';
 
 			if ($item['description']) {
-				$description = '';
 				$lines = preg_split('/\r\n|\r|\n/', $item['description']);
+				$description = implode("\n", array_map('trim', $lines));
 
-				foreach ($lines as $line) {
-					$description .= html_escape(trim($line)) . '<br>';
-				}
-
-				print '<td><a href="#" onMouseOut="hideTooltip(snmpagentTooltip)" onMouseMove="showTooltip(event, snmpagentTooltip, \'' . html_escape($item['notification']) . '\', \'' . $description . '\')">' . html_escape($item['notification']) . '</a></td>';
+				print '<td><a href="#" class="snmpagent-log-tooltip" data-tooltip-title="' . html_escape($item['notification']) . '" data-tooltip-desc="' . html_escape($description) . '">' . html_escape($item['notification']) . '</a></td>';
 			} else {
 				print '<td>' . html_escape($item['notification']) . '</td>';
 			}
@@ -845,6 +856,20 @@ function manager_logs($id, $header_label) {
 	?>
 	<input type='hidden' name='id' value='<?php print get_filter_request_var('id'); ?>'>
 	<div style='display:none' id='snmpagentTooltip'></div>
+	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
+	$(function() {
+		var tooltipDiv = document.getElementById('snmpagentTooltip');
+		if (tooltipDiv) {
+			$(document).off('mousemove.snmpagentTooltip mouseout.snmpagentTooltip', '.snmpagent-log-tooltip')
+				.on('mousemove.snmpagentTooltip', '.snmpagent-log-tooltip', function(e) {
+					showTooltip(e, tooltipDiv, $(this).attr('data-tooltip-title') || '', $(this).attr('data-tooltip-desc') || '');
+				})
+				.on('mouseout.snmpagentTooltip', '.snmpagent-log-tooltip', function() {
+					hideTooltip(tooltipDiv);
+				});
+		}
+	});
+	</script>
 	<?php
 }
 
@@ -877,6 +902,10 @@ function form_save() {
 			$save['id']                       = get_request_var('id');
 			$save['description']              = form_input_validate(trim(get_nfilter_request_var('description')), 'description', '', false, 3);
 			$save['hostname']                 = form_input_validate(trim(get_nfilter_request_var('hostname')), 'hostname', '', false, 3);
+			if ($save['hostname'] !== '' && ($save['hostname'][0] === '-' || preg_match('/[\x00-\x1f\x7f\s]/', $save['hostname']))) {
+				raise_message(3);
+				$_SESSION['sess_error_fields']['hostname'] = 'hostname';
+			}
 			$save['disabled']                 = form_input_validate(get_nfilter_request_var('disabled'), 'disabled', '^on$', true, 3);
 			$save['max_log_size']             = get_nfilter_request_var('max_log_size');
 
@@ -906,10 +935,12 @@ function form_save() {
 
 			if ($save['snmp_version'] == 3 && ($save['snmp_password'] != get_nfilter_request_var('snmp_password_confirm'))) {
 				raise_message(4);
+				$_SESSION['sess_error_fields']['snmp_password'] = 'snmp_password';
 			}
 
 			if ($save['snmp_version'] == 3 && ($save['snmp_priv_passphrase'] != get_nfilter_request_var('snmp_priv_passphrase_confirm'))) {
 				raise_message(4);
+				$_SESSION['sess_error_fields']['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
 			}
 
 			$manager_id = 0;
@@ -942,16 +973,16 @@ function form_actions() {
 			}
 
 			if (is_array($selected_items) && count($selected_items) > 0) {
-				$ids = implode(',', $selected_items);
+				$ids = implode(',', array_fill(0, cacti_sizeof($selected_items), '?'));
 
 				if (get_filter_request_var('drp_action') == '1') { // delete
-					db_execute('DELETE FROM snmpagent_managers WHERE id IN (' . $ids . ')');
-					db_execute('DELETE FROM snmpagent_managers_notifications WHERE manager_id IN (' . $ids . ')');
-					db_execute('DELETE FROM snmpagent_notifications_log WHERE manager_id IN (' . $ids . ')');
+					db_execute_prepared('DELETE FROM snmpagent_managers WHERE id IN (' . $ids . ')', $selected_items);
+					db_execute_prepared('DELETE FROM snmpagent_managers_notifications WHERE manager_id IN (' . $ids . ')', $selected_items);
+					db_execute_prepared('DELETE FROM snmpagent_notifications_log WHERE manager_id IN (' . $ids . ')', $selected_items);
 				} elseif (get_filter_request_var('drp_action') == '2') { // enable
-					db_execute("UPDATE snmpagent_managers SET disabled = '' WHERE id IN (" . $ids . ')');
+					db_execute_prepared("UPDATE snmpagent_managers SET disabled = '' WHERE id IN (" . $ids . ')', $selected_items);
 				} elseif (get_filter_request_var('drp_action') == '3') { // disable
-					db_execute("UPDATE snmpagent_managers SET disabled = 'on' WHERE id IN (" . $ids . ')');
+					db_execute_prepared("UPDATE snmpagent_managers SET disabled = 'on' WHERE id IN (" . $ids . ')', $selected_items);
 				}
 			}
 			header('Location: managers.php');
@@ -1040,7 +1071,7 @@ function form_actions() {
 				<td class='saveRow'>
 				<input type='hidden' name='action' value='actions'>
 				<input type='hidden' name='action_receivers' value='1'>
-				<input type='hidden' name='selected_items' value='" . (isset($selected_items) ? serialize($selected_items) : '') . "'>
+				<input type='hidden' name='selected_items' value='" . (isset($selected_items) ? htmlspecialchars(serialize($selected_items), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '') . "'>
 				<input type='hidden' name='drp_action' value='" . get_filter_request_var('drp_action') . "'>
 				$save_html
 				</td>

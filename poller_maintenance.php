@@ -29,6 +29,7 @@ require_once($config['library_path'] . '/api_device.php');
 require_once($config['library_path'] . '/api_graph.php');
 include_once($config['library_path'] . '/poller.php');
 require_once($config['library_path'] . '/rrd.php');
+require_once($config['library_path'] . '/rrdcleaner.php');
 require_once($config['library_path'] . '/utility.php');
 
 /* let PHP run just as long as it has to */
@@ -96,6 +97,9 @@ if (!$force) {
 		exit(0);
 	}
 }
+
+// Remove process registry rows whose process is no longer running
+cacti_process_registry_prune();
 
 if ($config['poller_id'] == 1) {
 	rrdfile_purge($force);
@@ -319,7 +323,12 @@ function authcache_purge() {
  * @return void No value is returned.
  */
 function rrdfile_purge($force) {
-	global $archived, $purged, $poller_start;
+	global $config, $archived, $purged, $poller_start;
+
+	/* a copy does not take a day, so this keeps the copy of another run that still works */
+	if (!read_config_option('storage_location')) {
+		rrdclean_remove_old_copies(rrdclean_archive_path($config['rra_path'], (string) read_config_option('rrd_archive', true), $config['base_path']), time() - 86400);
+	}
 
 	/* are my tables already present? */
 	$purge = db_fetch_cell('SELECT COUNT(*)
@@ -344,7 +353,9 @@ function rrdfile_purge($force) {
 
 			if (cacti_sizeof($file_array) || $force) {
 				/* there's something to do for us now */
-				remove_files($file_array);
+				if (!remove_files($file_array)) {
+					break;
+				}
 
 				if ($force) {
 					cleanup_ds_and_graphs();
@@ -592,15 +603,7 @@ function secpass_check_expired () {
 			AND enabled = 'on'",
 			array($t));
 
-		$t = $t - (intval($e) * 86400);
-
-		db_execute_prepared("UPDATE user_auth
-			SET enabled = ''
-			WHERE realm = 0
-			AND enabled = 'on'
-			AND lastlogin < ?
-			AND id > 1",
-			array($t));
+		secpass_expire_inactive_accounts($e, $t);
 	}
 
 	$e = read_config_option('secpass_expirepass');
@@ -630,7 +633,7 @@ function secpass_check_expired () {
  *
  * @param array $file_array The file array.
  *
- * @return void No value is returned.
+ * @return bool False when the run has to stop and the remaining entries stay in the queue.
  */
 function remove_files($file_array) {
 	global $config, $debug, $archived, $purged;
@@ -644,24 +647,41 @@ function remove_files($file_array) {
 		$rra_path = $config['base_path'] . '/rra';
 	}
 
-	if (read_config_option('storage_location')) {
+	$rra_path = rtrim($rra_path, '/\\');
+	$proxy    = (bool) read_config_option('storage_location');
+
+	if ($proxy) {
 		$rrdtool_pipe = rrd_init();
 
 		rrdtool_execute('setcnn timeout off', false, RRDTOOL_OUTPUT_NULL, $rrdtool_pipe, $logopt = 'POLLER');
 	} else {
-		/* let's prepare the archive directory */
-		$rrd_archive = read_config_option('rrd_archive', true);
-
-		if ($rrd_archive == '') {
-			$rrd_archive = $rra_path . '/archive';
-		}
-
-		$rrd_archive = rtrim($rrd_archive, '/');
-		rrdclean_create_path($rrd_archive);
+		$rrd_archive = rrdclean_archive_path($rra_path, (string) read_config_option('rrd_archive', true), $config['base_path']);
 	}
 
+	$in_use  = array();
+	$next    = 0;
+	$checked = 0;
+
 	/* now scan the files */
-	foreach ($file_array as $file) {
+	foreach ($file_array as $index => $file) {
+		/* A Data Source can be saved at any time, so ask again after 100 files or 0.25 seconds. Each
+		   query reads all Data Sources, so a query for every file would take too long. */
+		if ($index >= $next || microtime(true) - $checked > 0.25) {
+			$in_use  = rrdclean_names_in_use(array_column(array_slice($file_array, $index, 100), 'name'), $rra_path);
+			$next    = $index + 100;
+			$checked = microtime(true);
+
+			if ($in_use === null) {
+				cacti_log('WARNING: RRDfile Maintenance stopped because the Data Sources could not be read. The queued files are kept for the next run.', true, 'MAINT');
+
+				if ($proxy) {
+					rrd_close($rrdtool_pipe);
+				}
+
+				return false;
+			}
+		}
+
 		/* the variables shouldn't be here, but I'm keeping them just in case */
 		$real_file = str_replace('<path_rra>', $rra_path, $file['name']);
 		$real_file = str_replace('<path_cacti>', $config['base_path'], $real_file);
@@ -669,48 +689,39 @@ function remove_files($file_array) {
 			$real_file= $rra_path . '/' . $file['name'];
 		}
 
-		$base_file = str_replace('<path_rra>', '', $file['name']);
-		$base_file = str_replace('<path_cacti>', '', $base_file);
+		$present = !$proxy && (file_exists($real_file) || is_link($real_file));
+		$skipped = '';
 
-		if (read_config_option('storage_location') == 0) {
-			switch ($file['action']) {
-				case '1' :
-					if (file_exists($real_file) && strtolower(pathinfo($real_file, PATHINFO_EXTENSION)) === 'rrd') {
-						if (unlink($real_file)) {
-							maint_debug('Deleted: ' . $real_file);
-							$purged++;
-						} else {
-							cacti_log("WARNING: RRDfile Maintenance is unable to remove $real_file from $rra_path!", true, 'MAINT');
-						}
-					}
+		if ($proxy && !cacti_rrdtool_valid_path($file['name'])) {
+			$skipped = 'not a valid RRDproxy path';
+		} elseif (!$proxy && !rrdclean_path_within_rra($real_file, $rra_path)) {
+			$skipped = 'not a path below the RRA directory';
+		} elseif (isset($in_use[$file['name']])) {
+			$skipped = 'a Data Source uses it';
+		} elseif ($present && !rrdclean_apply_local_action($real_file, $rra_path, $rrd_archive, (int) $file['action'])) {
+			$skipped = 'not a regular RRDfile, or it could not be deleted or archived';
+		}
 
-					break;
-				case '3' :
-					$target_file = $rrd_archive . '/' . $base_file;
-					$target_dir = dirname($target_file);
+		if ($skipped !== '') {
+			cacti_log('WARNING: RRDfile Maintenance skipped ' . cacti_log_safe_value($file['name']) . ': ' . $skipped, true, 'MAINT');
 
-					if (!is_dir($target_dir)) {
-						rrdclean_create_path($target_dir);
-					}
+			/* drop the entry, or the purge would fetch it again forever */
+			db_execute_prepared('DELETE FROM `data_source_purge_action`
+				WHERE name = ?',
+				array($file['name']));
 
-					if (file_exists($real_file)) {
-						if (rename($real_file, $target_file)) {
-							maint_debug("Moved: $real_file to: $target_file");
-							$archived++;
-						} else {
-							cacti_log("WARNING: RRDfile Maintenance is unable to move $real_file to $target_file!", true, 'MAINT');
-						}
-					}
+			continue;
+		}
 
-					break;
+		if ($present) {
+			if ((int) $file['action'] === 1) {
+				maint_debug('Deleted: ' . $real_file);
+				$purged++;
+			} else {
+				maint_debug("Moved: $real_file to: $rrd_archive");
+				$archived++;
 			}
-		} else {
-			if (!cacti_rrdtool_valid_path($file['name'])) {
-				cacti_log('WARNING RRDfile Maintenance rejected invalid RRDproxy path ' . cacti_log_safe_value($file['name']) . '!', true, 'MAINT');
-
-				break;
-			}
-
+		} elseif ($proxy) {
 			switch($file['action']) {
 				case '1':
 					if (rrdtool_execute_path_command('unlink', $file['name'], '', false, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, $logopt = 'MAINT')) {
@@ -777,41 +788,13 @@ function remove_files($file_array) {
 		}
 	}
 
-	if (read_config_option('storage_location')) {
+	if ($proxy) {
 		rrd_close($rrdtool_pipe);
 	}
 
 	maint_debug('RRDClean has finished a purge pass of ' . cacti_sizeof($file_array) . ' items');
-}
 
-/**
- * Handles the rrdclean create path. Used as part of Cacti's poller maintenance functionality.
- *
- * @param string $path The path.
- *
- * @return bool True on success, false otherwise.
- */
-function rrdclean_create_path($path) {
-	global $config;
-
-	if (!is_dir($path)) {
-		if (mkdir($path, 0775, true)) {
-			if ($config['cacti_server_os'] != 'win32') {
-				$owner_id      = fileowner($config['rra_path']);
-				$group_id      = filegroup($config['rra_path']);
-
-				// NOTE: chown/chgrp fails for non-root users, checking their
-				// result is therefore irrelevant
-				@chown($path, $owner_id);
-				@chgrp($path, $group_id);
-			}
-		} else {
-			cacti_log("ERROR: RRDfile Maintenance unable to create directory '" . $path . "'", false, 'MAINT');
-		}
-	}
-
-	// if path existed, we can return true
-	return is_dir($path) && is_writable($path);
+	return true;
 }
 
 /**
@@ -853,7 +836,7 @@ function cleanup_ds_and_graphs() {
 
 	maint_debug('Processing Graphs');
 	//fetch all local_graph_id's according to filtered rrds
-	$lgis = db_fetch_assoc('SELECT DISTINCT gl.id
+	$lgis = db_fetch_assoc_prepared('SELECT DISTINCT gl.id
 		FROM graph_local AS gl
 		INNER JOIN graph_templates_item AS gti
 		ON gl.id=gti.local_graph_id
@@ -861,7 +844,7 @@ function cleanup_ds_and_graphs() {
 		ON dtr.id=gti.task_item_id
 		INNER JOIN data_local AS dl
 		ON dtr.local_data_id=dl.id
-		WHERE (' . array_to_sql_or($remove_ldis, 'local_data_id') . ')');
+		WHERE (local_data_id IN (' . implode(',', array_fill(0, cacti_sizeof($remove_ldis), '?')) . '))', $remove_ldis);
 
 	foreach ($lgis as $item) {
 		$remove_lgis[] = $item['id'];

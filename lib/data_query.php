@@ -34,8 +34,9 @@
  *   Default is false.
  * @param bool $force Whether to force the re-indexing and cache updates. Default is false.
  *
- * @return mixed Returns false if the query fails or the host is down/disabled. Returns true or
- *   the result of the query execution otherwise.
+ * @return mixed Returns false if the query fails. Returns null when an SNMP, script or script
+ *   server query completed successfully but legitimately returned no indexes. Returns true when the
+ *   host is down/disabled, or the result of the query execution otherwise.
  *
  * @global array $config      Global configuration array.
  * @global array $input_types Global array of input types.
@@ -62,7 +63,7 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 	if (!cacti_sizeof($status)) {
 		return false;
 	} elseif ($status['status'] == HOST_DOWN || $status['disabled'] == 'on') {
-		return false;
+		return true;
 	}
 
 	$poller_id = $status['poller_id'];
@@ -84,8 +85,14 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 				$_SESSION['debug_log']['data_query'] = $response['data_query'];
 			}
 
-			if (isset($response['result'])) {
+			if (is_array($response) && array_key_exists('result', $response)) {
 				$result = $response['result'];
+
+				/* the remote poller ran the query cleanly, but there was nothing to index */
+				if ($result === null) {
+					return null;
+				}
+
 				if (!$result) {
 					return false;
 				}
@@ -148,8 +155,13 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 		}
 	}
 
-	// If re-indexing fails, don't continue
+	// If re-indexing fails, or there is legitimately nothing to index, don't continue
 	if (!$result) {
+		if ($result === null) {
+			data_query_remote_result(null);
+			return null;
+		}
+
 		return false;
 	}
 
@@ -198,9 +210,10 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 		return false;
 	}
 
-	$changed_ids  = array();
-	$orphaned_ids = array();
-	$push_out     = array();
+	$changed_ids    = array();
+	$orphaned_ids   = array();
+	$push_out       = array();
+	$cached_indexes = null;
 
 	if (cacti_sizeof($local_data)) {
 		query_debug_timer_offset('data_query', __esc('Found %s Local Data ID\'s to Verify', cacti_sizeof($local_data)));
@@ -226,6 +239,17 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 
 					$changed_ids[] = $data_source['local_data_id'];
 				} elseif ($data_source['orphan'] == 1) {
+					db_execute_prepared('UPDATE data_local
+						SET orphan = 0
+						WHERE id = ?',
+						array($data_source['local_data_id']));
+
+					$push_out[$data_source['local_data_id']] = $data_source['local_data_id'];
+				}
+			} elseif ($data_source['snmp_index'] != '' && data_query_index_cached($host_id, $snmp_query_id, $data_source['snmp_index'], $cached_indexes)) {
+				// The identity value no longer matches, but the device still reports this index and
+				// the data source still collects from it, so it is not an orphan.
+				if ($data_source['orphan'] == 1) {
 					db_execute_prepared('UPDATE data_local
 						SET orphan = 0
 						WHERE id = ?',
@@ -349,15 +373,7 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 		api_plugin_hook_function('run_data_query', array('host_id' => $host_id, 'snmp_query_id' => $snmp_query_id));
 		query_debug_timer_offset('data_query', __esc('Plugin Hooks complete'));
 
-		if (!isset($_SESSION)) {
-			$config['debug_log']['result'] = $result;
-			print json_encode($config['debug_log']);
-		} else {
-			$_SESSION['debug_log']['result'] = $result;
-			print json_encode($_SESSION['debug_log']);
-
-			kill_session_var('debug_log');
-		}
+		data_query_remote_result($result);
 	}
 
 	// Remove orphans only if the data query expressly calls for it
@@ -370,6 +386,32 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
 }
 
 /**
+ * Prints the data query result for the main poller when this online remote poller ran the
+ * data query on its behalf. Used as part of Cacti's lib functionality.
+ *
+ * @param mixed $result The result of the data query, null when it legitimately found nothing.
+ *
+ * @return void No value is returned.
+ */
+function data_query_remote_result($result) {
+	global $config;
+
+	if ($config['poller_id'] == 1 || !isset($config['connection']) || $config['connection'] != 'online') {
+		return;
+	}
+
+	if (!isset($_SESSION)) {
+		$config['debug_log']['result'] = $result;
+		print json_encode($config['debug_log']);
+	} else {
+		$_SESSION['debug_log']['result'] = $result;
+		print json_encode($_SESSION['debug_log']);
+
+		kill_session_var('debug_log');
+	}
+}
+
+/**
  * Fetches every data source of a device and data query with the cached index that currently
  * holds its identity value. Used as part of Cacti's lib functionality.
  *
@@ -379,8 +421,8 @@ function run_data_query($host_id, $snmp_query_id, $automation = false, $force = 
  * data_input_data and host_snmp_cache differ, as they can after a partial character set
  * conversion, so the data source side is converted to the cache column's character set and
  * collation. The cache column stays bare, so its field_value index remains usable, and no index
- * hint is given because upgraded installs can lack that index. MIN() selects one stable match
- * when cached identities are duplicated.
+ * hint is given because upgraded installs can lack that index. When several cached
+ * identities match, one with the same upper and lower case comes first, then the lowest index.
  *
  * @param int    $host_id        The id of the device that owns the data sources.
  * @param int    $snmp_query_id  The id of the data query that owns the data sources.
@@ -418,7 +460,10 @@ function data_query_local_data($host_id, $snmp_query_id, $old_sort_field, $new_s
 		ON cache.host_id = dl.host_id AND cache.snmp_query_id = dl.snmp_query_id
 		AND cache.field_name = ' . $cache_type . '
 		AND cache.snmp_index = (
-			SELECT MIN(identity_cache.snmp_index)
+			SELECT COALESCE(
+				MIN(CASE WHEN HEX(identity_cache.field_value) = HEX(' . $cache_identity . ') THEN identity_cache.snmp_index END),
+				MIN(identity_cache.snmp_index)
+			)
 			FROM host_snmp_cache AS identity_cache
 			WHERE identity_cache.host_id = dl.host_id AND identity_cache.snmp_query_id = dl.snmp_query_id
 			AND identity_cache.field_name = ' . $cache_type . '
@@ -429,6 +474,34 @@ function data_query_local_data($host_id, $snmp_query_id, $old_sort_field, $new_s
 		AND new_cache.field_name = ? AND new_cache.snmp_index = cache.snmp_index
 		WHERE dif.data_name = "index_value" AND dl.snmp_query_id = ? AND dl.host_id = ?',
 		array($old_sort_field, $old_sort_field, $old_sort_field, $new_sort_field, $snmp_query_id, $host_id));
+}
+
+/**
+ * Checks whether the device's data query cache still holds an index. Used as part of Cacti's
+ * lib functionality.
+ *
+ * The cached indexes are read once, on the first data source whose identity value is not in the
+ * cache, so a re-index where every identity matches does not run the query.
+ *
+ * @param int        $host_id        The id of the device that owns the cache.
+ * @param int        $snmp_query_id  The id of the data query that owns the cache.
+ * @param string     $snmp_index     The index to look for.
+ * @param array|null $cached_indexes The lookup of cached indexes, built on first use.
+ *
+ * @return bool True when the cache holds the index.
+ */
+function data_query_index_cached($host_id, $snmp_query_id, $snmp_index, &$cached_indexes) {
+	if ($cached_indexes === null) {
+		$indexes = db_fetch_assoc_prepared('SELECT DISTINCT snmp_index
+			FROM host_snmp_cache
+			WHERE host_id = ?
+			AND snmp_query_id = ?',
+			array($host_id, $snmp_query_id));
+
+		$cached_indexes = data_query_index_lookup(cacti_sizeof($indexes) ? array_column($indexes, 'snmp_index') : array());
+	}
+
+	return data_query_index_exists($snmp_index, $cached_indexes);
 }
 
 /**
@@ -627,9 +700,10 @@ function data_query_update_input_method($snmp_query_id, $previous_input_id, $new
 
 	if (cacti_sizeof($data_templates)) {
 		// Look for messed up templates
-		$data_inputs = db_fetch_assoc('SELECT DISTINCT data_input_id
+		$data_inputs = db_fetch_assoc_prepared('SELECT DISTINCT data_input_id
 			FROM data_template_data
-			WHERE data_template_id IN (' . implode(', ', array_keys($data_templates)) . ')');
+			WHERE data_template_id IN (' . implode(', ', array_fill(0, cacti_sizeof($data_templates), '?')) . ')',
+			array_keys($data_templates));
 
 		if (cacti_sizeof($data_inputs) > 1) {
 			$change_data_input = true;
@@ -715,7 +789,9 @@ function get_data_query_array($snmp_query_id) {
  * @param int $host_id The ID of the host for which the data query is executed.
  * @param int $snmp_query_id The ID of the SNMP query associated with the data query.
  *
- * @return bool Returns true on successful execution and data retrieval, or false on failure.
+ * @return bool|null Returns true on successful execution and data retrieval, null when the
+ *   index script exits with code 0 without returning any indexes, or false on failure,
+ *   including any script that exits with a non-zero code.
  */
 function query_script_host($host_id, $snmp_query_id) {
 	global $data_query_rewrite_indexes_cache;
@@ -750,6 +826,10 @@ function query_script_host($host_id, $snmp_query_id) {
 	if (isset($script_queries['arg_num_indexes'])) {
 		$script_path = get_script_query_path((isset($script_queries['arg_prepend']) ? $script_queries['arg_prepend'] . ' ': '') . $script_queries['arg_num_indexes'], $script_queries['script_path'], $host_id);
 
+		if ($script_path === false) {
+			return false;
+		}
+
 		/* fetch specified index at specified OID */
 		$script_num_index_array = exec_into_array($script_path);
 
@@ -775,12 +855,25 @@ function query_script_host($host_id, $snmp_query_id) {
 	/* provide data for index, mandatory */
 	$script_path = get_script_query_path((isset($script_queries['arg_prepend']) ? $script_queries['arg_prepend'] . ' ': '') . $script_queries['arg_index'], $script_queries['script_path'], $host_id);
 
-	/* fetch specified index */
-	$script_index_array = exec_into_array($script_path);
-
-	if (!cacti_sizeof($script_index_array)) {
-		query_debug_timer_offset('data_query', __esc('ERROR: Data Query returned no indexes.'));
+	if ($script_path === false) {
 		return false;
+	}
+
+	/* fetch specified index */
+	$exit_code          = 0;
+	$script_index_array = exec_into_array($script_path, $exit_code);
+
+	/* a non-zero exit is a failure even when the script printed some indexes */
+	if ($exit_code != 0) {
+		cacti_log(sprintf('WARNING: Device[%s] DQ[%s] index script exited with code %s.  Retaining the previous data query cache.', $host_id, $snmp_query_id, $exit_code), false, 'REINDEX');
+		query_debug_timer_offset('data_query', __esc('ERROR: Data Query index script exited with code %s.', $exit_code));
+		return false;
+	}
+
+	/* a clean exit with no output means the device has nothing to index, not a failure */
+	if (!cacti_sizeof($script_index_array)) {
+		query_debug_timer_offset('data_query', __esc('Data Query returned no indexes.'));
+		return null;
 	}
 
 	query_debug_timer_offset('data_query', __esc('Executing script for list of indexes \'%s\', Index Count: %s', $script_path, cacti_sizeof($script_index_array)));
@@ -803,9 +896,21 @@ function query_script_host($host_id, $snmp_query_id) {
 			$rewrite_value = isset($field_array['rewrite_value']) ? $field_array['rewrite_value'] : null;
 			$script_path = get_script_query_path((isset($script_queries['arg_prepend']) ? $script_queries['arg_prepend'] . ' ': '') . $script_queries['arg_query'] . ' ' . $field_array['query_name'], $script_queries['script_path'], $host_id);
 
+			if ($script_path === false) {
+				return false;
+			}
+
 			debug_log_insert_section_start('data_query', __esc('Click to show Data Query output for field \'%s\'', $field_name), true);
 
-			$script_data_array = exec_into_array($script_path);
+			$exit_code         = 0;
+			$script_data_array = exec_into_array($script_path, $exit_code);
+
+			if ($exit_code != 0) {
+				debug_log_insert_section_end('data_query');
+				cacti_log(sprintf('WARNING: Device[%s] DQ[%s] query script for field [%s] exited with code %s.  Retaining the previous data query cache.', $host_id, $snmp_query_id, $field_name, $exit_code), false, 'REINDEX');
+				query_debug_timer_offset('data_query', __esc('ERROR: Data Query script for field %s exited with code %s.', $field_name, $exit_code));
+				return false;
+			}
 
 			if (!cacti_sizeof($script_data_array) && $field_name == $sort_field) {
 				query_debug_timer_offset('data_query', __esc('Sort field returned no data for field name %s, skipping', $field_name));
@@ -910,13 +1015,67 @@ function query_debug_timer_stop($section, $message) {
 }
 
 /**
+ * An empty index walk is ambiguous: the table may be empty, or the walk may have
+ * failed.  Inspect the status the walk left on the session and report an empty
+ * table only when the agent replied without error, or replied that the index OID
+ * has no instances or lies past the end of its MIB view.  The binary compatibility
+ * session cannot report a walk status, so its empty walks remain failures.
+ *
+ * @param object $session The SNMP session used for the index walk.
+ *
+ * @return bool True when the agent confirmed the index table is empty.
+ */
+function data_query_snmp_walk_empty($session) {
+	if (get_parent_class($session) === false) {
+		return false;
+	}
+
+	$errno = $session->getErrno();
+
+	/* the native SNMP class constants are unavailable without php-snmp; their values are stable */
+	if ($errno == (class_exists('SNMP') ? \SNMP::ERRNO_NOERROR : 0)) {
+		return true;
+	}
+
+	if ($errno != (class_exists('SNMP') ? \SNMP::ERRNO_ERROR_IN_REPLY : 8)) {
+		return false;
+	}
+
+	$error = strtolower((string) $session->getError());
+
+	foreach (array('no such instance', 'no such object', 'nosuchname', 'end of mib', 'no more variables') as $reply) {
+		if (strpos($error, $reply) !== false) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Shorten an IP address that was parsed from an OID. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @param string $ip_value The address to shorten.
+ * @param string $value The value to keep when the address has no binary form.
+ *
+ * @return string The short form, or $value for an address such as one with a zone.
+ */
+function data_query_shorten_ip($ip_value, $value) {
+	$packed = @inet_pton($ip_value);
+
+	return $packed === false ? $value : inet_ntop($packed);
+}
+
+/**
  * Queries SNMP data for a specific host and SNMP query ID. Used as part of Cacti's lib
  * functionality.
  *
  * @param int $host_id The ID of the host to query.
  * @param int $snmp_query_id The ID of the SNMP query to execute.
  *
- * @return bool Returns true on success, or false on failure.
+ * @return bool|null Returns true on success, null when the agent responded but the index
+ *   table is empty, or false on failure.
  *
  * @throws Exception If there are issues with the SNMP session or query execution.
  */
@@ -964,6 +1123,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 		$low_total  = INF;
 		$selected_session = false;
 		$selected_indexes = array();
+		$index_table_empty = false;
 
 		query_debug_timer_offset('data_query', __esc('Auto Bulk Walk Size Selected.'));
 
@@ -988,6 +1148,10 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 			$total = $end - $start;
 			if (!cacti_sizeof($snmp_indexes) || $total > $low_total) {
+				if ($selected_session === false && !cacti_sizeof($snmp_indexes)) {
+					$index_table_empty = data_query_snmp_walk_empty($session);
+				}
+
 				$session->close();
 				break;
 			} else {
@@ -1002,6 +1166,14 @@ function query_snmp_host($host_id, $snmp_query_id) {
 		}
 
 		if ($selected_session === false) {
+			if ($index_table_empty) {
+				query_debug_timer_offset('data_query', __esc('No SNMP data returned, the agent reports an empty index table.  Nothing to index.'));
+
+				return null;
+			}
+
+			query_debug_timer_offset('data_query', __esc('No SNMP data returned'));
+
 			return false;
 		}
 
@@ -1040,6 +1212,9 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 		/* fetch specified index at specified OID */
 		$snmp_indexes = cacti_snmp_session_walk($session, $snmp_queries['oid_index']);
+
+		/* read the walk status before another request replaces it */
+		$index_table_empty = !cacti_sizeof($snmp_indexes) && data_query_snmp_walk_empty($session);
 	}
 
 	/* provide data for oid_num_indexes, if given */
@@ -1055,8 +1230,16 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 	/* no data found; get out */
 	if (!cacti_sizeof($snmp_indexes)) {
-		query_debug_timer_offset('data_query', __esc('No SNMP data returned'));
 		$session->close();
+
+		if ($index_table_empty) {
+			query_debug_timer_offset('data_query', __esc('No SNMP data returned, the agent reports an empty index table.  Nothing to index.'));
+
+			return null;
+		}
+
+		query_debug_timer_offset('data_query', __esc('No SNMP data returned'));
+
 		return false;
 	} else {
 		/* show list of indices found */
@@ -1250,7 +1433,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 						// Check for ip address and shorten
 						if (is_ipaddress($ip_value)) {
-							$value = inet_ntop(inet_pton($ip_value));
+							$value = data_query_shorten_ip($ip_value, $value);
 						}
 					}
 
@@ -1546,7 +1729,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 
 						// Check for ip address and shorten
 						if (is_ipaddress($ip_value)) {
-							$parse_value = inet_ntop(inet_pton($ip_value));
+							$parse_value = data_query_shorten_ip($ip_value, $parse_value);
 						}
 
 						debug_log_insert('data_query', __esc('Found item [%s=\'%s\'] index: %s [from regexp oid parse]', $field_name, $parse_value, $snmp_index));
@@ -1800,75 +1983,94 @@ function data_query_ctype_print_unicode($value) {
  * @return bool Whether the cache update succeeded.
  */
 function data_query_update_host_cache_from_buffer($host_id, $snmp_query_id, &$output_array, &$empty_types) {
-	$started = false;
-	try {
-		if (!db_begin_transaction()) {
-			return false;
-		}
-		$started = true;
+	global $database_last_error;
 
-		// Serialize replacements even when the cache does not contain any rows yet.
-		if (!db_fetch_cell_prepared('SELECT host_id FROM host_snmp_query
-			WHERE host_id = ? AND snmp_query_id = ? FOR UPDATE',
-			array($host_id, $snmp_query_id), '', false)) {
-			throw new RuntimeException('Data query association is unavailable');
-		}
+	$attempts = 3;
 
-		// Do not retry an individual statement after InnoDB rolls back a deadlock.
-		if (!db_execute_prepared('UPDATE host_snmp_cache SET present = 0
-			WHERE host_id = ? AND snmp_query_id = ?', array($host_id, $snmp_query_id), false)) {
-			throw new RuntimeException('Unable to mark cache rows');
-		}
+	for ($attempt = 1; $attempt <= $attempts; $attempt++) {
+		$database_last_error = '';
+		$started             = false;
 
-		$sql_prefix = 'INSERT INTO host_snmp_cache (host_id, snmp_query_id, field_name, field_value, snmp_index, oid, present) VALUES';
-		$sql_suffix = ' ON DUPLICATE KEY UPDATE field_value=VALUES(field_value), oid=VALUES(oid), present=VALUES(present)';
-		$max_packet = 256000 - 1024;
-		$overhead   = strlen($sql_prefix) + strlen($sql_suffix);
-		$buffer     = '';
+		try {
+			if (!db_begin_transaction()) {
+				return false;
+			}
+			$started = true;
 
-		foreach ($output_array as $record) {
-			$delim = $buffer === '' ? ' ' : ', ';
-			if ($buffer !== '' && $overhead + strlen($buffer) + strlen($delim) + strlen($record) > $max_packet) {
-				if (!db_execute($sql_prefix . $buffer . $sql_suffix, false)) {
-					throw new RuntimeException('Unable to write cache batch');
+			// Serialize replacements even when the cache does not contain any rows yet.
+			if (!db_fetch_cell_prepared('SELECT host_id FROM host_snmp_query
+				WHERE host_id = ? AND snmp_query_id = ? FOR UPDATE',
+				array($host_id, $snmp_query_id), '', false)) {
+				throw new RuntimeException('Data query association is unavailable');
+			}
+
+			// Do not retry an individual statement after InnoDB rolls back a deadlock.
+			if (!db_execute_prepared('UPDATE host_snmp_cache SET present = 0
+				WHERE host_id = ? AND snmp_query_id = ?', array($host_id, $snmp_query_id), false)) {
+				throw new RuntimeException('Unable to mark cache rows');
+			}
+
+			$sql_prefix = 'INSERT INTO host_snmp_cache (host_id, snmp_query_id, field_name, field_value, snmp_index, oid, present) VALUES';
+			$sql_suffix = ' ON DUPLICATE KEY UPDATE field_value=VALUES(field_value), oid=VALUES(oid), present=VALUES(present)';
+			$max_packet = 256000 - 1024;
+			$overhead   = strlen($sql_prefix) + strlen($sql_suffix);
+			$buffer     = '';
+
+			foreach ($output_array as $record) {
+				$delim = $buffer === '' ? ' ' : ', ';
+				if ($buffer !== '' && $overhead + strlen($buffer) + strlen($delim) + strlen($record) > $max_packet) {
+					if (!db_execute($sql_prefix . $buffer . $sql_suffix, false)) {
+						throw new RuntimeException('Unable to write cache batch');
+					}
+					$buffer = '';
+					$delim  = ' ';
 				}
-				$buffer = '';
-				$delim  = ' ';
+				$buffer .= $delim . $record;
 			}
-			$buffer .= $delim . $record;
-		}
 
-		if ($buffer !== '' && !db_execute($sql_prefix . $buffer . $sql_suffix, false)) {
-			throw new RuntimeException('Unable to write cache batch');
-		}
-
-		foreach ($empty_types as $field) {
-			if (!db_execute_prepared('UPDATE host_snmp_cache SET present = 1
-				WHERE host_id = ? AND snmp_query_id = ? AND field_name = ?',
-				array($host_id, $snmp_query_id, $field), false)) {
-				throw new RuntimeException('Unable to retain cache field');
+			if ($buffer !== '' && !db_execute($sql_prefix . $buffer . $sql_suffix, false)) {
+				throw new RuntimeException('Unable to write cache batch');
 			}
-		}
 
-		if (!db_execute_prepared('DELETE FROM host_snmp_cache
-			WHERE host_id = ? AND snmp_query_id = ? AND present = 0',
-			array($host_id, $snmp_query_id), false) || !db_commit_transaction()) {
-			throw new RuntimeException('Unable to commit cache replacement');
-		}
-	} catch (Throwable $e) {
-		if ($started) {
-			try {
-				db_rollback_transaction();
-			} catch (Throwable $rollback_error) {
-				// A deadlock or disconnected server can already have rolled it back.
+			foreach ($empty_types as $field) {
+				if (!db_execute_prepared('UPDATE host_snmp_cache SET present = 1
+					WHERE host_id = ? AND snmp_query_id = ? AND field_name = ?',
+					array($host_id, $snmp_query_id, $field), false)) {
+					throw new RuntimeException('Unable to retain cache field');
+				}
 			}
-		}
-		cacti_log("ERROR: Device[$host_id] DQ[" . $snmp_query_id . '] host_snmp_cache refresh failed: ' . $e->getMessage(), false, 'REINDEX');
 
-		return false;
+			if (!db_execute_prepared('DELETE FROM host_snmp_cache
+				WHERE host_id = ? AND snmp_query_id = ? AND present = 0',
+				array($host_id, $snmp_query_id), false) || !db_commit_transaction()) {
+				throw new RuntimeException('Unable to commit cache replacement');
+			}
+
+			return true;
+		} catch (Throwable $e) {
+			if ($started) {
+				try {
+					db_rollback_transaction();
+				} catch (Throwable $rollback_error) {
+					// A deadlock or disconnected server can already have rolled it back.
+				}
+			}
+
+			// Parallel discovery of neighbouring devices can deadlock on gap locks; run the whole transaction again.
+			$retry = $attempt < $attempts && preg_match('/(?:Error|error:|failure:) (?:1205|1213)\b/', (string) $database_last_error);
+
+			cacti_log(($retry ? 'WARNING' : 'ERROR') . ": Device[$host_id] DQ[" . $snmp_query_id . '] host_snmp_cache refresh failed: ' . $e->getMessage() .
+				($retry ? " (lock conflict, retrying, attempt $attempt of $attempts)" : ''), false, 'REINDEX');
+
+			if (!$retry) {
+				return false;
+			}
+
+			usleep(random_int(100000, 300000) * $attempt);
+		}
 	}
 
-	return true;
+	return false;
 }
 
 /**
@@ -1913,9 +2115,9 @@ function data_query_rewrite_indexes(&$errmsg, $host_id, $snmp_query_id, $rewrite
 					$hash =  "$host_id@$snmp_query_id@$iv";
 					if (!isset($data_query_rewrite_indexes_cache[$hash])) {
 						$data_query_rewrite_indexes_cache[$hash] = array();
-						$iv = db_qstr($iv);
 
-						$field_values = db_fetch_assoc_prepared("SELECT snmp_index, field_value
+						/* the table still holds the last run, so a field that returned nothing in this run has no values */
+						$field_values = is_array($fields_processed) ? array() : db_fetch_assoc_prepared("SELECT snmp_index, field_value
 							FROM host_snmp_cache
 							WHERE host_id = ?
 							AND snmp_query_id = ?
@@ -1923,8 +2125,8 @@ function data_query_rewrite_indexes(&$errmsg, $host_id, $snmp_query_id, $rewrite
 							array($host_id, $snmp_query_id, $iv));
 
 						if (cacti_sizeof($field_values)) {
-							foreach ($field_values as $item) {
-								$data_query_rewrite_indexes_cache[$hash][$item['snmp_index']] = $item['field_value'];
+							foreach ($field_values as $field_item) {
+								$data_query_rewrite_indexes_cache[$hash][$field_item['snmp_index']] = $field_item['field_value'];
 							}
 						} else {
 							$errmsg[] = " field '$iv' was not found either in cache nor in DB";
@@ -2017,10 +2219,18 @@ function rewrite_snmp_enum_value($field_name, $value = null, $map = null) {
 				if ($matches[1] == 'NC') {
 					$src = '/' . str_replace('/', '\/', $matches[2]) . '/i';
 				} else {
-					$src = '/' . str_replace('/', '\/', $matches[1]) . '/';
+					$src = '/' . str_replace('/', '\/', $matches[2]) . '/';
 				}
 			} else {
-				$src = '/^' . str_replace('/^', '\/', $src) . '$/';
+				/* the text itself always matches, and older XML files also use it as an expression */
+				$literal = preg_quote($src, '/');
+				$pattern = str_replace('/', '\/', $src);
+
+				if (@preg_match('/^(?:' . $pattern . ')$/', '') === false) {
+					$src = '/^' . $literal . '$/';
+				} else {
+					$src = '/^(?:' . $pattern . '|' . $literal . ')$/';
+				}
 			}
 
 			$mapcache[$field_name][$src] = $dst;
@@ -2056,8 +2266,9 @@ function data_query_index($index_type, $index_value, $host_id, $data_query_id) {
 		WHERE field_name = ?
 		AND field_value = ?
 		AND host_id = ?
-		AND snmp_query_id = ?",
-		array($index_type, $index_value, $host_id, $data_query_id));
+		AND snmp_query_id = ?
+		ORDER BY HEX(field_value) = HEX(?) DESC, snmp_index",
+		array($index_type, $index_value, $host_id, $data_query_id, $index_value));
 }
 
 /**
@@ -2429,7 +2640,8 @@ function calculate_or_set_index_order(&$raw_xml) {
 	if (!isset($raw_xml['index_order']) && isset($raw_xml['fields']) && is_array($raw_xml['fields'])) {
 		foreach($raw_xml['fields'] as $name => $attribs) {
 			if (isset($attribs['source']) && $attribs['source'] == 'index') {
-				$raw_xml['index_order'] = $name;
+				$raw_xml['index_order']         = $name;
+				$raw_xml['index_order_derived'] = true;
 				break;
 			}
 		}
@@ -2662,6 +2874,21 @@ function update_data_query_sort_cache($host_id, $data_query_id) {
 		$sort_field = $valid_index_types[0];
 	}
 
+	/* An index_order that the XML file does not name is only a first choice.
+	 * The data sources of a device are tied to the field that it already uses,
+	 * and they follow another object after a renumbering when it changes. */
+	if (!empty($raw_xml['index_order_derived'])) {
+		$stored_field = (string) db_fetch_cell_prepared('SELECT sort_field
+			FROM host_snmp_query
+			WHERE host_id = ?
+			AND snmp_query_id = ?',
+			array($host_id, $data_query_id));
+
+		if (isset($raw_xml['fields'][$stored_field])) {
+			$sort_field = $stored_field;
+		}
+	}
+
 	/* substitute variables */
 	if (cacti_sizeof($raw_xml) && isset($raw_xml['index_title_format'])) {
 		$title_format = str_replace('|chosen_order_field|', "|query_$sort_field|", $raw_xml['index_title_format']);
@@ -2786,7 +3013,7 @@ function get_script_query_path($args, $script_path, $host_id) {
 			 * contain one, so they keep their value unmodified. */
 			$strip_env = (strpos($part, '|host_hostname|') !== false || strpos($part, '|host_management_ip|') !== false);
 
-			$part = substitute_host_data($part, '|', '|', $host_id);
+			$part = substitute_host_data($part, '|', '|', $host_id, true);
 
 			/* GHSA-rjvj-r52f-8v5q: on Windows the data-query script runs through
 			 * cmd.exe, which ignores the \" escape and toggles quoting on every
@@ -2802,7 +3029,14 @@ function get_script_query_path($args, $script_path, $host_id) {
 				}
 			}
 
-			$extra_arguments .= ($index > 0 ? ' ':'') . cacti_escapeshellarg($part);
+			/* an empty substitution still takes its argument position */
+			if ($part === '') {
+				$part = ($config['cacti_server_os'] == 'win32' ? '""' : "''");
+			} else {
+				$part = cacti_escapeshellarg($part);
+			}
+
+			$extra_arguments .= ($index > 0 ? ' ':'') . $part;
 		}
 	} else {
 		$extra_arguments = '';
@@ -2811,28 +3045,22 @@ function get_script_query_path($args, $script_path, $host_id) {
 	/* SECURITY: The base script path MUST be sanitized to prevent RCE from malicious templates */
 	$parsed_script_path = substitute_script_query_path($script_path);
 
-	/* cacti_escapeshellcmd() neutralizes shell metacharacters by replacing
-	 * each one with a space. On Windows that replacement set includes the
-	 * backslash path separator, so a path such as
-	 * 'C:\Apache24\htdocs\cacti\scripts\ss_host_disk.php' is turned into
-	 * 'C: Apache24 htdocs cacti scripts ss_host_disk.php'. The script server
-	 * then splits the include file at the first space, leaving only 'C:',
-	 * which the path containment check rejects as outside the base path. A
-	 * Windows script path never legitimately contains shell metacharacters,
-	 * so strip them while preserving the backslash path separator. '%' is
-	 * stripped as well because cmd.exe expands %VAR% even inside quotes.
-	 * Double quotes are kept so a path containing spaces can be quoted. On
-	 * other platforms escapeshellcmd() is safe for the forward-slash paths
-	 * used there, so it is retained. */
+	/* Deleting punctuation could select a different script. Keep Windows
+	 * command text intact, including quoted paths with spaces and parentheses. */
 	if ($config['cacti_server_os'] == 'win32') {
-		$safe_script_path = str_replace(array('#', '&', ';', '`', '|', '*', '?', '<', '>', '^', '(', ')', '[', ']', '{', '}', '$', '%'), '', $parsed_script_path);
+		$unquoted = preg_replace('/"[^"]*"/', '', $parsed_script_path);
+		if (preg_match('/[\x00-\x1f\x7f&|<>^%!;$`#*?\[\]{}]/', $parsed_script_path)
+			|| strpbrk($unquoted, '()"') !== false) {
+			cacti_log('ERROR: Invalid Data Query script path rejected.', false, 'REINDEX');
+			return false;
+		}
+
+		$safe_script_path = $parsed_script_path;
 	} else {
 		$safe_script_path = cacti_escapeshellcmd($parsed_script_path);
 	}
 
-	/* Validate the final path because removing metacharacters can join path
-	 * components. Check a copy without double quotes, since the shell drops
-	 * them and '."".' would arrive as '..'; the quoted path is returned as is. */
+	/* The shell removes quotes, so validate the path it will see. */
 	if (strpos(str_replace('"', '', $safe_script_path), '..') !== false) {
 		cacti_log('FATAL: Malicious path traversal detected in Data Query script path: ' . $parsed_script_path, true, 'REINDEX');
 
@@ -2917,21 +3145,29 @@ function update_snmp_index_order($local_data) {
 			array($local_data['host_id'], $local_data['snmp_query_id'], $local_data['snmp_index_on'], $local_data['snmp_index']));
 
 		/* only update data source index if there actually *is* an index returned from host_snmp_cache */
-		if (!empty($snmp_cache_value)) {
+		if (!empty($snmp_cache_value) && !empty($local_data['data_template_data_id'])) {
+			$values = array(
+				/* the field to index on (ie. ifindex, ifip, etc) */
+				'index_type'  => $local_data['snmp_index_on'],
+				/* the actual value (ie. 3, 192.168.1.101, etc) */
+				'index_value' => $snmp_cache_value
+			);
+
+			/* the expected output type (ie. bytes, errors, packets); a data source without one stays without */
+			if (isset($local_data['snmp_query_graph_id'])) {
+				$values['output_type'] = $local_data['snmp_query_graph_id'];
+			}
+
+			$params = array();
+
+			foreach ($values as $type_code => $value) {
+				array_push($params, $data_input_field[$type_code], $local_data['data_template_data_id'], $value);
+			}
+
 			db_execute_prepared('REPLACE INTO data_input_data
 				(data_input_field_id, data_template_data_id, t_value, value)
-				VALUES
-				(?, ?, "", ?),
-				(?, ?, "", ?),
-				(?, ?, "", ?)',
-				array(
-					/* save the value to index on (ie. ifindex, ifip, etc) */
-					$data_input_field['index_type'], $local_data['data_template_data_id'], $local_data['snmp_index_on'],
-					/* save the actual value (ie. 3, 192.168.1.101, etc) */
-					$data_input_field['index_value'], $local_data['data_template_data_id'], $snmp_cache_value,
-					/* set the expected output type (ie. bytes, errors, packets) */
-					$data_input_field['output_type'], $local_data['data_template_data_id'], $local_data['snmp_query_graph_id']
-				)
+				VALUES ' . implode(', ', array_fill(0, count($values), '(?, ?, "", ?)')),
+				$params
 			);
 		}
 

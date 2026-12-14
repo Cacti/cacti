@@ -1,0 +1,15 @@
+# Directories the Cacti web UI writes to: RRD files, logs, the boost,
+# realtime and MIB caches, and the data query and script files that
+# package import installs.
+/var/www/html/cacti/cache(/.*)?		gen_context(system_u:object_r:httpd_sys_rw_content_t,s0)
+/var/www/html/cacti/log(/.*)?		gen_context(system_u:object_r:httpd_sys_rw_content_t,s0)
+/var/www/html/cacti/resource(/.*)?	gen_context(system_u:object_r:httpd_sys_rw_content_t,s0)
+/var/www/html/cacti/rra(/.*)?		gen_context(system_u:object_r:httpd_sys_rw_content_t,s0)
+/var/www/html/cacti/scripts(/.*)?	gen_context(system_u:object_r:httpd_sys_rw_content_t,s0)
+
+# MariaDB's own packages install the server as /usr/sbin/mariadbd.  The
+# stock policy has a rule for that path, but on EL10 /usr/sbin is an
+# equivalence of /usr/bin, so the rule never matches and mariadbd runs
+# unconfined, where httpd_t cannot connect to its socket.  Label it
+# through the merged path instead.
+/usr/bin/mariadbd	--	gen_context(system_u:object_r:mysqld_exec_t,s0)

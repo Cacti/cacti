@@ -25,6 +25,7 @@
 include_once ('./include/auth.php');
 include_once ($config['library_path'] . '/functions.php');
 include_once ($config['library_path'] . '/rrd.php');
+include_once ($config['library_path'] . '/rrdcleaner.php');
 
 $ds_actions = array (
 	1 => __x('dropdown action', 'Delete'),
@@ -83,23 +84,12 @@ default :
  * @return void No value is returned.
  */
 function rrdclean_fill_table() {
- 	global $config, $rra_path;
-
- 	/* suppress warnings */
- 	error_reporting(0);
-
- 	/* install the rrdclean error handler */
- 	set_error_handler('rrdclean_error_handler');
-
-	/* delete old file names table */
-	rrdclean_truncate_tables();
-
-	get_files();
-
-	clearstatcache();
-
-	/* restore original error handler */
-	restore_error_handler();
+	try {
+		get_files();
+	} catch (Throwable $e) {
+		cacti_log('ERROR: RRD cleaner scan incomplete: ' . cacti_log_safe_value($e->getMessage()), false, 'RRDCLEAN');
+		http_response_code(500);
+	}
 }
 
 /**
@@ -114,31 +104,6 @@ function rrdcleaner_lastupdate() {
 	if (cacti_sizeof($status)) {
 		return $status['Update_time'];
 	}
-}
-
-/**
- * Delete RRDCleaner's intermediate tables. Used as part of Cacti's rrdcleaner functionality.
- *
- * @return void No value is returned.
- */
-function rrdclean_truncate_tables() {
-	global $config;
-
-	/* suppress warnings */
-	error_reporting(0);
-
-	/* install the rrdclean error handler */
-	set_error_handler('rrdclean_error_handler');
-
-	$sql = 'TRUNCATE TABLE `data_source_purge_temp`';
-	db_execute($sql);
-
-	/* clear old data_source_purge_action table */
-	$sql = 'TRUNCATE TABLE `data_source_purge_action`';
-	db_execute($sql);
-
-	/* restore original error handler */
-	restore_error_handler();
 }
 
 /**
@@ -199,91 +164,13 @@ function rrdclean_error_handler($errno, $errmsg, $filename, $linenum, $vars = []
 function get_files() {
 	global $config, $rra_path;
 
-	/* suppress warnings */
-	error_reporting(0);
-
-	/* install the rrdclean error handler */
-	set_error_handler('rrdclean_error_handler');
-
-	$files_unused = array();
-	$arc_path = read_config_option('rrd_archive');
-	if (substr_count($arc_path, $rra_path)) {
-		$archive = true;
-		$arcbase = basename($arc_path);
+	if (read_config_option('storage_location')) {
+		$entries = rrdclean_proxy_entries($rra_path);
 	} else {
-		$archive = false;
-		$arcbase = '';
+		$entries = rrdclean_local_entries($rra_path, rrdclean_archive_path($rra_path, (string) read_config_option('rrd_archive'), $config['base_path']));
 	}
 
-	/* insert the files into the table from cacti */
-	db_execute("INSERT INTO data_source_purge_temp
-		(local_data_id, data_template_id, name_cache, name, in_cacti)
-		SELECT local_data_id, data_template_id, name_cache, replace(data_source_path, '<path_rra>/', '') AS file, '1' AS in_cacti
-		FROM data_template_data
-		WHERE local_data_id>0
-		ON DUPLICATE KEY UPDATE local_data_id=VALUES(local_data_id)");
-
-	$size = 0;
-	$sql  = array();
-
-	if(read_config_option('storage_location')) {
-
-		$rrdtool_pipe = rrd_init();
-		rrdtool_execute('setcnn timeout off', false, RRDTOOL_OUTPUT_NULL, $rrdtool_pipe, $logopt = 'POLLER');
-		$scan = rrdtool_execute('rrd-list', false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, $logopt = 'POLLER');
-		rrd_close($rrdtool_pipe);
-
-		if($scan){
-			$files = explode("\r\n", $scan);
-			foreach($files as $file) {
-				[$pathname, $size, $mtime] = explode(',', $file);
-				$sql[] = "('" . str_replace($rra_path, '', $pathname) . "', " . $size . ", '" . date('Y-m-d H:i:s', $mtime) . "',0)";
-				$size++;
-
-				if ($size == 400) {
-					db_execute('INSERT INTO data_source_purge_temp
-					(name, size, last_mod, in_cacti)
-					VALUES ' . implode(',', $sql) . '
-					ON DUPLICATE KEY UPDATE size=VALUES(size), last_mod=VALUES(last_mod)');
-
-					$size = 0;
-					$sql = array();
-				}
-			}
-		}
-
-	} else {
-
-		$dir_iterator = new RecursiveDirectoryIterator($rra_path);
-		$iterator = new RecursiveIteratorIterator($dir_iterator, RecursiveIteratorIterator::SELF_FIRST);
-
-		foreach ($iterator as $file) {
-			if (substr($file->getPathname(), -3) == 'rrd' && !($archive && strstr($file->getPathname(), $arcbase . '/') !== false)) {
-				$sql[] = "('" . str_replace($rra_path, '', $file->getPathname()) . "', " . $file->getSize() . ", '" . date('Y-m-d H:i:s', $file->getMTime()) . "',0)";
-				$size++;
-
-				if ($size == 400) {
-					db_execute('INSERT INTO data_source_purge_temp
-					(name, size, last_mod, in_cacti)
-					VALUES ' . implode(',', $sql) . '
-					ON DUPLICATE KEY UPDATE size=VALUES(size), last_mod=VALUES(last_mod)');
-
-					$size = 0;
-					$sql = array();
-				}
-			}
-		}
-	}
-
-	if ($size > 0) {
-		db_execute('INSERT INTO data_source_purge_temp
-			(name, size, last_mod, in_cacti)
-			VALUES ' . implode(',', $sql) . '
-			ON DUPLICATE KEY UPDATE size=VALUES(size), last_mod=VALUES(last_mod)');
-	}
-
-	/* restore original error handler */
-	restore_error_handler();
+	rrdclean_publish_inventory($entries, $rra_path);
 }
 
 /**
@@ -388,7 +275,7 @@ function list_rrd() {
 		$sql_order
 		$sql_limit");
 
-	$nav = html_nav_bar($config['url_path'] . 'rrdcleaner.php?filter'. get_request_var('filter'), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('RRD Files'), 'page', 'main');
+	$nav = html_nav_bar($config['url_path'] . 'rrdcleaner.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, 8, __('RRD Files'), 'page', 'main');
 
 	form_start('rrdcleaner.php');
 
@@ -423,7 +310,7 @@ function list_rrd() {
 			form_end_row();
 		}
 	} else {
-		print "<tr><td><em>" . __('No unused RRD Files') . "</em></td></tr>\n";
+		print "<tr><td colspan='" . (cacti_sizeof($display_text) + 1) . "'><em>" . __('No unused RRD Files') . "</em></td></tr>\n";
 	}
 
 	html_end_box(false);
@@ -510,7 +397,8 @@ function do_rrd() {
 			/* recreate the file name */
 			$unused_file = db_fetch_row_prepared('SELECT id, name, local_data_id
 				FROM data_source_purge_temp
-				WHERE id = ?', array($matches[1]));
+				WHERE id = ?
+				AND in_cacti = 0', array($matches[1]));
 
 			if (!cacti_sizeof($unused_file)) {
 				continue;
@@ -604,7 +492,7 @@ function filter() {
 			<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 			function refreshForm() {
 				strURL = 'rrdcleaner.php?header=false'+
-					'&filter='+$('#filter').val()+
+					'&filter='+encodeURIComponent($('#filter').val())+
 					'&age='+$('#age').val()+
 					'&rows='+$('#rows').val();
 				loadPageNoHeader(strURL);

@@ -520,7 +520,7 @@ function aggregate_graphs_insert_graph_items($_new_graph_id, $_old_graph_id, $_g
 			}
 
 			if ($save['text_format'] != '') {
-				$save['text_format'] = substitute_host_data($save['text_format'], '|', '|', (isset($graph_local['host_id']) ? $graph_local['host_id']:0));
+				$save['text_format'] = substitute_host_data(strip_credential_variables($save['text_format']), '|', '|', (isset($graph_local['host_id']) ? $graph_local['host_id']:0));
 				cacti_log(__FUNCTION__ . ' substituted:' . $save['text_format'], true, 'AGGREGATE', POLLER_VERBOSITY_DEBUG);
 
 				/* if this is a data query graph type, try to substitute */
@@ -650,6 +650,21 @@ function aggregate_graph_items_save_rows($items, $table) {
 	} else {
 		return false;
 	}
+}
+
+/**
+ * Validate an aggregate graph type against the types that the aggregate forms offer. Any other
+ * value is a validation error. Used as part of Cacti's lib functionality.
+ *
+ * @param mixed $value The posted graph type.
+ * @param string $field_name The name of the form field.
+ *
+ * @return mixed The posted graph type.
+ */
+function aggregate_validate_graph_type($value, $field_name) {
+	global $agg_graph_types;
+
+	return form_input_validate($value, $field_name, '^(' . implode('|', array_keys($agg_graph_types)) . ')$', false, 3);
 }
 
 /**
@@ -869,7 +884,7 @@ function aggregate_reorder_ds_graph($base, $graph_template_id, $aggregate, $reor
 			array($aggregate));
 
 		$list = array_rekey(
-			db_fetch_assoc_prepared("SELECT DISTINCT dtr.local_data_id
+			db_fetch_assoc_prepared("SELECT DISTINCT dtr.local_data_id, $sql_order, agi.sequence AS member_sequence, agi.local_graph_id
 				FROM data_template_rrd AS dtr
 				INNER JOIN graph_templates_item AS gti
 				ON gti.task_item_id = dtr.id
@@ -878,7 +893,7 @@ function aggregate_reorder_ds_graph($base, $graph_template_id, $aggregate, $reor
 				INNER JOIN graph_templates_graph AS gtg
 				ON gtg.local_graph_id = gti.local_graph_id
 				WHERE agi.aggregate_graph_id = ?
-				ORDER BY $sql_order",
+				ORDER BY $sql_order, member_sequence, agi.local_graph_id, dtr.local_data_id",
 				array($aggregate_graph_id)),
 			'local_data_id', 'local_data_id'
 		);
@@ -2040,8 +2055,8 @@ function draw_aggregate_graph_items_list($_graph_id = 0, $_graph_template_id = 0
 			print "<td style='$this_row_style'>" . $consolidation_functions[$item['consolidation_function_id']] . "</td>";
 
 			/* column 'Item Color' */
-			print "<td style='width:1%;" . ((!empty($item['hex'])) ? 'background-color:#' . $item['hex'] . ";'" : "'") . ">&nbsp;</td>";
-			print "<td style='$this_row_style'>" . $item['hex'] . "</td>";
+			print "<td style='width:1%;" . ((!empty($item['hex'])) ? 'background-color:#' . html_escape($item['hex']) . ";'" : "'") . ">&nbsp;</td>";
+			print "<td style='$this_row_style'>" . html_escape($item['hex']) . "</td>";
 
 			/* column 'Color Template' */
 			print '<td>';
@@ -2104,7 +2119,8 @@ function draw_aggregate_template_graph_config($aggregate_template_id, $graph_tem
 
 	$graph_templates_graph = db_fetch_row_prepared('SELECT *
 		FROM graph_templates_graph
-		WHERE graph_template_id = ?',
+		WHERE graph_template_id = ?
+		AND local_graph_id = 0',
 		array($graph_template_id));
 
 	$form_array = array();

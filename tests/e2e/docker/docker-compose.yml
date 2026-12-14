@@ -3,14 +3,18 @@
 
 services:
   openldap:
-    image: osixia/openldap:1.5.0
+    image: osixia/openldap:1.5.0@sha256:18742e9c449c9c1afe129d3f2f3ee15fb34cc43e5f940a20f3399728f41d7c28
     container_name: cacti-e2e-openldap
     command: --copy-service
     environment:
       LDAP_ORGANISATION: Cacti E2E
       LDAP_DOMAIN: example.org
       LDAP_ADMIN_PASSWORD: adminpassword
-      LDAP_TLS: "false"
+      # TLS serves ldaps:// on 636 and StartTLS on 389; plain binds on 389
+      # stay allowed. tests/09-ldap-server-forms.sh installs a fresh
+      # certificate for the openldap service name.
+      LDAP_TLS: "true"
+      LDAP_TLS_VERIFY_CLIENT: "never"
     volumes:
       - ./ldap/50-e2e.ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom/50-e2e.ldif:ro
     healthcheck:
@@ -23,7 +27,7 @@ services:
       - cacti-e2e
 
   cacti-db:
-    image: mariadb:10.11
+    image: mariadb:10.11@sha256:aed943ea1f5904cc600bc1459fb25fe09b1a4cf76b6c1ef9a65af57a8b9f1738
     container_name: cacti-e2e-db
     environment:
       MARIADB_ROOT_PASSWORD: cacti-e2e-root
@@ -96,7 +100,6 @@ services:
     volumes:
       - cacti-poller-state:/var/cacti-state
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsSk https://127.0.0.1/index.php > /dev/null || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 30

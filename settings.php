@@ -38,9 +38,20 @@ case 'save':
 	$errors = array();
 	$inserts = array();
 
+	/* the primary admin, also one chosen in this save, and the signed in user may not become the guest or template user */
+	$reserved_accounts = array_diff(array(
+		intval(read_config_option('admin_user')),
+		intval(isset_request_var('admin_user') ? get_nfilter_request_var('admin_user') : 0),
+		intval($_SESSION['sess_user_id'] ?? 0)
+	), array(0));
+
 	foreach ($settings[get_request_var('tab')] as $field_name => $field_array) {
 		if (($field_array['method'] == 'header') || ($field_array['method'] == 'spacer' )){
 			/* do nothing */
+		} elseif (($field_name == 'guest_user' || $field_name == 'user_template') && in_array(intval(get_nfilter_request_var($field_name)), $reserved_accounts, true)) {
+			$_SESSION['sess_error_fields'][$field_name] = $field_name;
+			$_SESSION['sess_field_values'][$field_name] = get_nfilter_request_var($field_name);
+			$errors[3] = 3;
 		} elseif ($field_array['method'] == 'checkbox') {
 			if (isset_request_var($field_name)) {
 				$inserts[] = '(' . db_qstr($field_name) . ', "on")';
@@ -58,13 +69,13 @@ case 'save':
 		} elseif ($field_array['method'] == 'checkbox_group') {
 			foreach ($field_array['items'] as $sub_field_name => $sub_field_array) {
 				if (isset_request_var($sub_field_name)) {
-					$inserts[] = '(' . db_qstr($field_name) . ', "on")';
+					$inserts[] = '(' . db_qstr($sub_field_name) . ', "on")';
 					db_execute_prepared("REPLACE INTO settings
 					(name, value)
 					VALUES (?, 'on')",
 					array($sub_field_name));
 				} else {
-					$inserts[] = '(' . db_qstr($field_name) . ', "on")';
+					$inserts[] = '(' . db_qstr($sub_field_name) . ', "")';
 					db_execute_prepared("REPLACE INTO settings
 					(name, value)
 					VALUES (?, '')",
@@ -91,9 +102,11 @@ case 'save':
 				}
 			}
 		} elseif ($field_array['method'] == 'filepath') {
+			/* the Sendmail path is hidden and not used with another mail service, so it is kept as it is */
 			if (isset($field_array['file_type']) &&
 				$field_array['file_type'] == 'binary' &&
 				get_nfilter_request_var($field_name) != '' &&
+				!($field_name == 'settings_sendmail_path' && get_nfilter_request_var('settings_how') != '1') &&
 				file_exists(get_nfilter_request_var($field_name)) === false) {
 				$_SESSION['sess_error_fields'][$field_name] = $field_name;
 				$_SESSION['sess_field_values'][$field_name] = get_nfilter_request_var($field_name);
@@ -113,11 +126,18 @@ case 'save':
 						$_SESSION['sess_field_values'][$field_name] = get_nfilter_request_var($field_name);
 						$errors[9] = 9;
 						$continue = false;
+					} elseif (preg_match('/[\x00-\x1f\x7f<>"\'`]/', get_nfilter_request_var($field_name))) {
+						/* a log file name is shown in the log viewer, so keep markup and control characters out of it */
+						$_SESSION['sess_error_fields'][$field_name] = $field_name;
+						$_SESSION['sess_field_values'][$field_name] = get_nfilter_request_var($field_name);
+						$errors[36] = 36;
+						$continue = false;
 					}
 				} elseif (get_nfilter_request_var($field_name) != '' && !is_valid_pathname(get_nfilter_request_var($field_name))) {
 					$_SESSION['sess_error_fields'][$field_name] = $field_name;
 					$_SESSION['sess_field_values'][$field_name] = get_nfilter_request_var($field_name);
 					$errors[36] = 36;
+					$continue = false;
 				}
 
 				if ($continue) {
@@ -140,7 +160,7 @@ case 'save':
 				$_SESSION['sess_error_fields'][$field_name] = $field_name;
 				$_SESSION['sess_field_values'][$field_name] = get_nfilter_request_var($field_name);
 				$errors[4] = 4;
-				break;
+				continue;
 			}
 
 			$stored = (string) db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?', array($field_name));
@@ -157,7 +177,7 @@ case 'save':
 		} elseif ((isset($field_array['items'])) && (is_array($field_array['items']))) {
 			foreach ($field_array['items'] as $sub_field_name => $sub_field_array) {
 				if (isset_request_var($sub_field_name)) {
-					$inserts[] = '(' . db_qstr($field_name) . ', ' . db_qstr(get_nfilter_request_var($sub_field_name)) . ')';
+					$inserts[] = '(' . db_qstr($sub_field_name) . ', ' . db_qstr(get_nfilter_request_var($sub_field_name)) . ')';
 					db_execute_prepared('REPLACE INTO settings
 					(name, value)
 					VALUES (?, ?)',
@@ -187,7 +207,9 @@ case 'save':
 					array($field_name));
 			}
 		} elseif (isset_request_var($field_name)) {
-			if ($field_array['method'] == 'textbox' && isset($field_array['filter'])) {
+			/* an empty value stays allowed for a setting that is empty by default */
+			if (($field_array['method'] == 'textbox' || $field_array['method'] == 'textarea') && isset($field_array['filter']) &&
+				(get_nfilter_request_var($field_name) !== '' || ($field_array['default'] ?? '') !== '')) {
 				if (isset($field_array['options'])) {
 					$value = filter_var(get_nfilter_request_var($field_name), $field_array['filter'], $field_array['options']);
 				} else {
@@ -239,7 +261,7 @@ case 'save':
 	}
 
 	// Disable template user from being able to login
-	if (isset_request_var('user_template')) {
+	if (isset_request_var('user_template') && !in_array(intval(get_nfilter_request_var('user_template')), $reserved_accounts, true)) {
 		db_execute_prepared('UPDATE user_auth
 			SET enabled=""
 			WHERE id = ?',
@@ -251,7 +273,7 @@ case 'save':
 
 	api_plugin_hook_function('global_settings_update');
 
-	$gone_time = read_config_option('poller_interval') * 2;
+	$gone_time = 2 * read_poller_interval();
 
 	$pollers = array_rekey(
 		db_fetch_assoc('SELECT
@@ -316,6 +338,7 @@ case 'save':
 
 	break;
 case 'send_test':
+	csrf_require_post();
 	email_test();
 	break;
 default:
@@ -497,6 +520,20 @@ default:
 		$form_array['snmp_priv_protocol']['array'] = snmp_priv_protocol_options(read_config_option('snmp_priv_protocol'));
 	}
 
+	/* a version stored outside the list, such as 1.8, is shown as the entry it matches, so a save keeps it */
+	if (isset($form_array['rrdtool_version']['value']) && $form_array['rrdtool_version']['value'] != '' && !isset($form_array['rrdtool_version']['array'][$form_array['rrdtool_version']['value']])) {
+		$supported = get_supported_rrdtool_version($form_array['rrdtool_version']['value'], $form_array['rrdtool_version']['array']);
+
+		if ($supported !== false) {
+			$form_array['rrdtool_version']['value'] = $supported;
+		}
+	}
+
+	/* a Stream Device is set on the device itself, so it is not offered as the default for new devices */
+	if (isset($form_array['availability_method']['array']) && ($form_array['availability_method']['value'] ?? '') != AVAIL_STREAM) {
+		unset($form_array['availability_method']['array'][AVAIL_STREAM]);
+	}
+
 	draw_edit_form(
 		array(
 			'config' => array('no_form_tag' => true),
@@ -521,9 +558,9 @@ default:
 	var smtpPath       = '';
 	var currentTab     = <?php print json_encode($current_tab);?>;
 	var dataCollectors = <?php print json_encode($data_collectors);?>;
-	var permsTitle     = '<?php print __esc('Changing Permission Model Warning');?>';
-	var permsHeader    = '<?php print __esc('Changing Permission Model will alter a users effective Graph permissions.');?>';
-	var permsMessage   = '<?php print __esc('After you change the Graph Permission Model you should audit your Users and User Groups Effective Graph permission to ensure that you still have adequate control of your Graphs.  NOTE: If you want to restrict all Graphs at the Device or Graph Template Graph Permission Model, the default Graph Policy should be set to \'Deny\'.');?>';
+	var permsTitle     = <?php print json_encode(__('Changing Permission Model Warning'));?>;
+	var permsHeader    = <?php print json_encode(__esc('Changing Permission Model will alter a users effective Graph permissions.'));?>;
+	var permsMessage   = <?php print json_encode(__esc('After you change the Graph Permission Model you should audit your Users and User Groups Effective Graph permission to ensure that you still have adequate control of your Graphs.  NOTE: If you want to restrict all Graphs at the Device or Graph Template Graph Permission Model, the default Graph Policy should be set to \'Deny\'.'));?>;
 
 	$(function() {
 		$('.subTab').find('a').on('click', function(event) {
@@ -537,9 +574,7 @@ default:
 			event.preventDefault();
 
 			if (parseInt($('#cron_interval').val()) < parseInt($('#poller_interval').val())) {
-				$('#message_container').html('<div id="message" class="textError messageBox"><?php print __('Poller Interval must be less than Cron Interval');?></div>').show().delay(4000).slideUp('fast', function() {
-					$('#message_container').empty();
-				});
+				raiseMessage(errorReasonTitle, errorOnPage, <?php print json_encode(__esc('The Cron Interval must not be less than the Poller Interval.'));?>, MESSAGE_LEVEL_ERROR);
 				return false;
 			}
 
@@ -568,6 +603,11 @@ default:
 			$('#i18n_default_language, #i18n_auto_detection, #i18n_language_support').on('change', function() {
 				langDetectionChanger();
 			});
+
+			initLogDestination();
+			$('#log_destination').on('change', function() {
+				initLogDestination();
+			});
 		} else if (currentTab == 'data') {
 			$('#storage_location').on('change', function() {
 				if ($(this).val() == '0') {
@@ -593,15 +633,16 @@ default:
 				}
 			}).trigger('change');
 
-			$('#extended_paths').on('change', function() {
-				if ($(this).is(':checked')) {
-					$('#row_extended_paths_type').show();
-				} else {
-					$('#row_extended_paths_type').hide();
-				}
-			}).trigger('change');
+			$('#extended_paths, #extended_paths_type').on('change', function() {
+				var structured = $('#extended_paths').is(':checked');
+
+				$('#row_extended_paths_type').toggle(structured);
+				$('#row_extended_paths_hashes').toggle(structured && $('#extended_paths_type').val().indexOf('hash') === 0);
+			});
+
+			$('#extended_paths').trigger('change');
 		} else if (currentTab == 'mail') {
-			$('#row_settings_email_header div.formHeaderText').append('<div id="emailtest" class="emailtest"><?php print __('Send a Test Email');?></div>');
+			$('#row_settings_email_header div.formHeaderText').append('<div id="emailtest" class="emailtest">' + <?php print json_encode(__esc('Send a Test Email'));?> + '</div>');
 
 			initMail();
 
@@ -610,9 +651,9 @@ default:
 			});
 
 			$('#emailtest').on('click', function() {
-				$.get('settings.php?action=send_test')
+				$.post('settings.php?action=send_test', {__csrf_magic: csrfMagicToken})
 					.done(function(data) {
-						$('body').append('<div id="testmail" title="<?php print __esc('Test Email Results');?>"></div>');
+						$('body').append($('<div id="testmail"></div>').attr('title', <?php print json_encode(__('Test Email Results'));?>));
 						$('#testmail').html(data);
 
 						$('#testmail').dialog({
@@ -665,7 +706,7 @@ default:
 			});
 
 			initAvail();
-			$('#availability_method').on('change', function() {
+			$('#availability_method, #ping_method').on('change', function() {
 				initAvail();
 			});
 		} else if (currentTab == 'authentication') {
@@ -675,6 +716,10 @@ default:
 
 			$('#auth_method').on('change', function() {
 				initAuth();
+			});
+
+			$('#basic_auth_logout').on('change', function() {
+				initBasicLogout();
 			});
 
 			$('#ldap_mode').on('change', function() {
@@ -727,7 +772,6 @@ default:
 
 			switch($('#settings_how').val()) {
 			case '0':
-				$('#settings_sendmail_path').val('');
 				$('#row_settings_sendmail_header').hide();
 				$('#row_settings_sendmail_path').hide();
 				$('#row_settings_smtp_header').hide();
@@ -754,7 +798,6 @@ default:
 				$('#row_settings_smtp_timeout').hide();
 				break;
 			case '2':
-				$('#settings_sendmail_path').val('');
 				$('#row_settings_sendmail_header').hide();
 				$('#row_settings_sendmail_path').hide();
 				$('#row_settings_smtp_header').show();
@@ -787,6 +830,10 @@ default:
 			$('#row_boost_rrd_update_string_length').show();
 			$('#row_boost_poller_mem_limit').show();
 			$('#row_boost_rrd_update_max_runtime').show();
+			$('#row_boost_failure_queue_max_records').show();
+			$('#row_boost_failure_retry_budget').show();
+			$('#row_boost_failure_max_retries').show();
+			$('#row_boost_failure_max_age_days').show();
 		} else {
 			$('#row_boost_rrd_update_interval').hide();
 			$('#row_boost_parallel').hide();
@@ -796,6 +843,10 @@ default:
 			$('#row_boost_rrd_update_string_length').hide();
 			$('#row_boost_poller_mem_limit').hide();
 			$('#row_boost_rrd_update_max_runtime').hide();
+			$('#row_boost_failure_queue_max_records').hide();
+			$('#row_boost_failure_retry_budget').hide();
+			$('#row_boost_failure_max_retries').hide();
+			$('#row_boost_failure_max_age_days').hide();
 		}
 	}
 
@@ -942,6 +993,14 @@ default:
 		}
 	}
 
+	function initBasicLogout() {
+		if ($('#basic_auth_logout').is(':checked')) {
+			$('#row_basic_auth_logout_url').show();
+		} else {
+			$('#row_basic_auth_logout_url').hide();
+		}
+	}
+
 	function initAuth() {
 		switch($('#auth_method').val()) {
 		case '0': // None
@@ -990,6 +1049,8 @@ default:
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1040,6 +1101,8 @@ default:
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1091,6 +1154,8 @@ default:
 			$('#row_basic_header').show();
 			$('#row_basic_auth_fail_message').show();
 			$('#row_path_basic_mapfile').show();
+			$('#row_basic_auth_logout').show();
+			initBasicLogout();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1142,6 +1207,8 @@ default:
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').show();
 			$('#row_ldap_bind_timeout').show();
 			$('#row_ldap_tls_certificate').show();
@@ -1193,6 +1260,8 @@ default:
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').show();
 			$('#row_ldap_bind_timeout').show();
 			$('#row_ldap_tls_certificate').show();
@@ -1246,6 +1315,8 @@ default:
 			$('#row_basic_header').hide();
 			$('#row_basic_auth_fail_message').hide();
 			$('#row_path_basic_mapfile').hide();
+			$('#row_basic_auth_logout').hide();
+			$('#row_basic_auth_logout_url').hide();
 			$('#row_ldap_network_timeout').hide();
 			$('#row_ldap_bind_timeout').hide();
 			$('#row_ldap_tls_certificate').hide();
@@ -1257,21 +1328,17 @@ default:
 	function initAvail() {
 		switch($('#availability_method').val()) {
 		case '0':
+		case '7':
 			$('#row_ping_method').hide();
 			$('#row_ping_port').hide();
 			$('#row_ping_timeout').hide();
 			$('#row_ping_retries').hide();
 			break;
 		case '1':
+		case '3':
 		case '4':
 			$('#row_ping_method').show();
-			$('#row_ping_port').show();
-			$('#row_ping_timeout').show();
-			$('#row_ping_retries').show();
-			break;
-		case '3':
-			$('#row_ping_method').show();
-			$('#row_ping_port').show();
+			$('#row_ping_port').toggle($('#ping_method').val() != '1');
 			$('#row_ping_timeout').show();
 			$('#row_ping_retries').show();
 			break;
@@ -1284,6 +1351,11 @@ default:
 			$('#row_ping_retries').show();
 			break;
 		}
+	}
+
+	/* the Syslog/Eventlog items apply only when the log goes to the Syslog/Eventlog */
+	function initLogDestination() {
+		$('#row_poller_log').toggle($('#log_destination').val() != '1');
 	}
 
 	</script>

@@ -107,21 +107,21 @@ function getHostsByDescription($hostTemplateIds = false) {
 	}
 
 	if ($filter['placeholders'] !== '') {
-		$sql_where = 'WHERE ht.id IN (' . $filter['placeholders'] . ')';
+		$sql_where = "WHERE h.host_template_id IN (" . $filter['placeholders'] . ") AND h.deleted = ''";
 	} else {
-		$sql_where = '';
+		$sql_where = "WHERE h.deleted = ''";
 	}
 
 	$tmpArray = db_fetch_assoc_prepared("SELECT h.id, h.description
 		FROM host AS h
-		INNER JOIN host_template AS ht
-		ON h.host_template_id = ht.id
 		$sql_where
-		ORDER BY h.description", $filter['params']);
+		ORDER BY h.description, h.id", $filter['params']);
 
 	if ($tmpArray !== false && cacti_sizeof($tmpArray)) {
 		foreach ($tmpArray as $tmp) {
-			$hosts[$tmp['description']] = $tmp['id'];
+			if (!isset($hosts[$tmp['description']])) {
+				$hosts[$tmp['description']] = $tmp['id'];
+			}
 		}
 	}
 
@@ -240,11 +240,13 @@ function getInputFields($templateId) {
  */
 function getAddresses() {
 	$addresses = array();
-	$tmpArray  = db_fetch_assoc('SELECT id, hostname FROM host ORDER BY hostname');
+	$tmpArray  = db_fetch_assoc("SELECT id, hostname FROM host WHERE deleted = '' ORDER BY hostname, id");
 
 	if ($tmpArray !== false && cacti_sizeof($tmpArray)) {
 		foreach ($tmpArray as $tmp) {
-			$addresses[$tmp['hostname']] = $tmp['id'];
+			if (!isset($addresses[$tmp['hostname']])) {
+				$addresses[$tmp['hostname']] = $tmp['id'];
+			}
 		}
 	}
 
@@ -268,11 +270,12 @@ function getSNMPFields($hostId, $snmp_query_id = '') {
 		$sql_where = '';
 	}
 
-	$tmpArray   = db_fetch_assoc('SELECT DISTINCT field_name
+	$tmpArray   = db_fetch_assoc_prepared("SELECT DISTINCT field_name
 		FROM host_snmp_cache
-		WHERE host_id = ' . $hostId . "
+		WHERE host_id = ?
 		$sql_where
-		ORDER BY field_name");
+		ORDER BY field_name",
+		array($hostId));
 
 	if ($tmpArray !== false && cacti_sizeof($tmpArray)) {
 		foreach ($tmpArray as $f) {
@@ -301,12 +304,13 @@ function getSNMPValues($hostId, $field, $snmp_query_id = '') {
 		$sql_where = '';
 	}
 
-	$tmpArray = db_fetch_assoc('SELECT field_value
+	$tmpArray = db_fetch_assoc_prepared("SELECT field_value
 		FROM host_snmp_cache
-		WHERE host_id=' . $hostId . "
-		AND field_name='" . $field . "'
+		WHERE host_id = ?
+		AND field_name = ?
 		$sql_where
-		ORDER BY field_value");
+		ORDER BY field_value",
+		array($hostId, $field));
 
 	if ($tmpArray !== false && cacti_sizeof($tmpArray)) {
 		foreach ($tmpArray as $v) {
@@ -718,7 +722,7 @@ function displayTreeNodes($tree_id, $nodeType = '', $parentNode = 0, $quietMode 
 	$parentID = 0;
 
 	$nodes = db_fetch_assoc_prepared('SELECT id, local_graph_id, title,
-		host_id, host_grouping_type, sort_children_type
+		host_id, site_id, host_grouping_type, sort_children_type
 		FROM graph_tree_items
 		WHERE graph_tree_id = ?
 		AND parent = ?
@@ -726,6 +730,18 @@ function displayTreeNodes($tree_id, $nodeType = '', $parentNode = 0, $quietMode 
 
 	if (cacti_sizeof($nodes)) {
 		foreach ($nodes as $node) {
+			if ($node['site_id'] > 0 && $node['local_graph_id'] == 0 && $node['host_id'] == 0) {
+				if ($nodeType == '' || $nodeType == 'site') {
+					$site_name = db_fetch_cell_prepared('SELECT name FROM sites WHERE id = ?', array($node['site_id']));
+
+					print __('Site') . "\t" . $node['id'] . "\t" . ($parentNode == 0 ? 'N/A' : $parentNode) . "\t" . $site_name . "\t" . PHP_EOL;
+				}
+
+				displayTreeNodes($tree_id, $nodeType, $node['id'], $quietMode);
+
+				continue;
+			}
+
 			/* taken from tree.php, function item_edit() */
 			$current_type = TREE_ITEM_TYPE_HEADER;
 			if ($node['local_graph_id'] > 0) { $current_type = TREE_ITEM_TYPE_GRAPH; }
