@@ -29,6 +29,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
+require_once dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
 require_once dirname(__DIR__, 2) . '/Helpers/DataDebugFixtureEnv.php';
 
 /*
@@ -249,6 +250,36 @@ try {
 	check($values['Issues']['html'] === '', 'view shows empty issues after poller bottom');
 	check($values['Issues']['icon'] === '[icon:1]', 'view shows ok icon when issue is empty');
 	check($values['repair']['html'] === 'No Repair Recommendations', 'view shows no repair recommendations after poller bottom');
+
+	/* 4. A title that still holds an unresolved |query_*| field is not converted. */
+	seed_check(15, array(
+		'started' => time(),
+		'done'    => 0,
+		'issue'   => '',
+		'info'    => serialize(array(
+			'rrd_folder_writable' => '',
+			'rrd_writable'        => '',
+			'rrd_exists'          => '',
+			'active'              => '',
+			'owner'               => '',
+			'runas_website'       => 'www-data',
+			'runas_poller'        => '',
+			'last_result'         => array('traffic_in' => '42'),
+			'valid_data'          => '',
+			'rra_timestamp'       => 1000,
+			'rra_timestamp2'      => '',
+			'convert_name'        => '',
+			'rrd_match'           => ''
+		))
+	), '<path_rra>/router_traffic_in_14.rrd');
+
+	DataDebugSqliteRuntime::executePrepared('DELETE FROM data_debug WHERE datasource <> ?', array(15));
+	$GLOBALS['title'] = 'Router - Traffic - |query_ifName|';
+	dsdebug_poller_bottom();
+
+	$row  = db_fetch_row_prepared('SELECT info FROM data_debug WHERE datasource = ?', array(15));
+	$info = unserialize($row['info']);
+	check($info['convert_name'] === 0, 'poller bottom flags a title with an unresolved field');
 } finally {
 	if (file_exists($tmpRrd)) {
 		unlink($tmpRrd);

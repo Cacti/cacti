@@ -34,7 +34,7 @@ require_once dirname(__DIR__, 2) . '/lib/dsdebug.php';
 test('DataDebugView probe verifies data_debug.php view rendering and dsdebug_poller_bottom against SQLite', function () {
 	$verdict = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/Core/DataDebugView.php');
 
-	expect($verdict['passed'])->toBe(21);
+	expect($verdict['passed'])->toBe(22);
 });
 
 test('UserGroupGraphPolicy probe verifies lib/auth.php policy helpers against SQLite', function () {

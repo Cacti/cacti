@@ -95,6 +95,7 @@
             <file>Unit/Security/Auth/ChangePasswordOrderTest.php</file>
             <file>Unit/Core/GraphLifecycleTest.php</file>
             <file>Unit/Core/DataSourceLifecycleTest.php</file>
+            <file>integration/GroupPermsDataDebugIntegrationTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>
