@@ -801,6 +801,11 @@ class spikekill {
 			unlink($xmlfile);
 		}
 
+		// The normal output is not shown after an error, so name the copy that can replace the file.
+		if ($this->backup && $this->is_error_set() && file_exists($bakfile)) {
+			$this->set_error(__esc("NOTE: RRDfile '%s' backed up to '%s'", $this->rrdfile, $bakfile));
+		}
+
 		return !$this->is_error_set();
 	}
 
