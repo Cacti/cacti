@@ -413,6 +413,10 @@ function automation_tree_rules_item_movedown() {
 	get_filter_request_var('rule_type');
 	/* ==================================================== */
 
+	if (!automation_rule_item_belongs_to(get_request_var('item_id'), get_request_var('id'), get_request_var('rule_type'))) {
+		return;
+	}
+
 	if (get_request_var('rule_type') == AUTOMATION_RULE_TYPE_TREE_MATCH) {
 		move_item_down('automation_match_rule_items', get_request_var('item_id'), 'rule_id=' . get_request_var('id') . ' AND rule_type=' . get_request_var('rule_type'));
 	} elseif (get_request_var('rule_type') == AUTOMATION_RULE_TYPE_TREE_ACTION) {
@@ -433,6 +437,10 @@ function automation_tree_rules_item_moveup() {
 	get_filter_request_var('rule_type');
 	/* ==================================================== */
 
+	if (!automation_rule_item_belongs_to(get_request_var('item_id'), get_request_var('id'), get_request_var('rule_type'))) {
+		return;
+	}
+
 	if (get_request_var('rule_type') == AUTOMATION_RULE_TYPE_TREE_MATCH) {
 		move_item_up('automation_match_rule_items', get_request_var('item_id'), 'rule_id=' . get_request_var('id') . ' AND rule_type=' . get_request_var('rule_type'));
 	} elseif (get_request_var('rule_type') == AUTOMATION_RULE_TYPE_TREE_ACTION) {
@@ -448,9 +456,14 @@ function automation_tree_rules_item_moveup() {
  */
 function automation_tree_rules_item_remove() {
 	/* ================= input validation ================= */
+	get_filter_request_var('id');
 	get_filter_request_var('item_id');
 	get_filter_request_var('rule_type');
 	/* ==================================================== */
+
+	if (!automation_rule_item_belongs_to(get_request_var('item_id'), get_request_var('id'), get_request_var('rule_type'))) {
+		return;
+	}
 
 	if (get_request_var('rule_type') == AUTOMATION_RULE_TYPE_TREE_MATCH) {
 		db_execute_prepared('DELETE FROM automation_match_rule_items WHERE id = ?', array(get_request_var('item_id')));

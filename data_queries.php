@@ -508,6 +508,20 @@ function form_actions() {
     Data Query Graph Functions
    ---------------------------- */
 /**
+ * Checks that a suggested value belongs to the Graph Template association that a request names,
+ * and tells the user when it does not. Used as part of Cacti's data queries functionality.
+ *
+ * @param string $table The suggested value table, snmp_query_graph_sv or snmp_query_graph_rrd_sv.
+ * @param int $id The suggested value.
+ * @param int $snmp_query_graph_id The association that must own it.
+ *
+ * @return bool True when the association owns the suggested value.
+ */
+function data_query_suggested_value_belongs_to($table, $id, $snmp_query_graph_id) {
+	return item_belongs_to_parent($table, $id, array('snmp_query_graph_id' => $snmp_query_graph_id), __('The Suggested Value no longer exists or does not belong to this Graph Template.'));
+}
+
+/**
  * ---------------------------- Data Query Graph Functions ----------------------------. Used as
  * part of Cacti's data queries functionality.
  *
@@ -519,6 +533,10 @@ function data_query_item_movedown_gsv() {
 	get_filter_request_var('id');
 	get_filter_request_var('snmp_query_graph_id');
 	/* ==================================================== */
+
+	if (!data_query_suggested_value_belongs_to('snmp_query_graph_sv', get_request_var('id'), get_request_var('snmp_query_graph_id'))) {
+		return;
+	}
 
 	move_item_down('snmp_query_graph_sv', get_request_var('id'), array('snmp_query_graph_id' => get_request_var('snmp_query_graph_id'), 'field_name' => get_nfilter_request_var('field_name')));
 }
@@ -534,6 +552,10 @@ function data_query_item_moveup_gsv() {
 	get_filter_request_var('snmp_query_graph_id');
 	/* ==================================================== */
 
+	if (!data_query_suggested_value_belongs_to('snmp_query_graph_sv', get_request_var('id'), get_request_var('snmp_query_graph_id'))) {
+		return;
+	}
+
 	move_item_up('snmp_query_graph_sv', get_request_var('id'), array('snmp_query_graph_id' => get_request_var('snmp_query_graph_id'), 'field_name' => get_nfilter_request_var('field_name')));
 }
 
@@ -545,7 +567,12 @@ function data_query_item_moveup_gsv() {
 function data_query_item_remove_gsv() {
 	/* ================= input validation ================= */
 	get_filter_request_var('id');
+	get_filter_request_var('snmp_query_graph_id');
 	/* ==================================================== */
+
+	if (!data_query_suggested_value_belongs_to('snmp_query_graph_sv', get_request_var('id'), get_request_var('snmp_query_graph_id'))) {
+		return;
+	}
 
 	db_execute_prepared('DELETE FROM snmp_query_graph_sv
 		WHERE id = ?',
@@ -564,6 +591,10 @@ function data_query_item_movedown_dssv() {
 	get_filter_request_var('snmp_query_graph_id');
 	/* ==================================================== */
 
+	if (!data_query_suggested_value_belongs_to('snmp_query_graph_rrd_sv', get_request_var('id'), get_request_var('snmp_query_graph_id'))) {
+		return;
+	}
+
 	move_item_down('snmp_query_graph_rrd_sv', get_request_var('id'), array('data_template_id' => get_request_var('data_template_id'), 'snmp_query_graph_id' => get_request_var('snmp_query_graph_id'), 'field_name' => get_nfilter_request_var('field_name')));
 }
 
@@ -578,6 +609,10 @@ function data_query_item_moveup_dssv() {
 	get_filter_request_var('data_template_id');
 	get_filter_request_var('snmp_query_graph_id');
 	/* ==================================================== */
+
+	if (!data_query_suggested_value_belongs_to('snmp_query_graph_rrd_sv', get_request_var('id'), get_request_var('snmp_query_graph_id'))) {
+		return;
+	}
 
 	move_item_up('snmp_query_graph_rrd_sv', get_request_var('id'), array('data_template_id' => get_request_var('data_template_id'), 'snmp_query_graph_id' => get_request_var('snmp_query_graph_id'), 'field_name' => get_nfilter_request_var('field_name')));
 }
@@ -650,7 +685,12 @@ function data_query_sv_check_sequences($type, $snmp_query_graph_id, $field_name)
 function data_query_item_remove_dssv() {
 	/* ================= input validation ================= */
 	get_filter_request_var('id');
+	get_filter_request_var('snmp_query_graph_id');
 	/* ==================================================== */
+
+	if (!data_query_suggested_value_belongs_to('snmp_query_graph_rrd_sv', get_request_var('id'), get_request_var('snmp_query_graph_id'))) {
+		return;
+	}
 
 	db_execute_prepared('DELETE
 		FROM snmp_query_graph_rrd_sv
@@ -709,7 +749,12 @@ function data_query_item_remove_confirm() {
 function data_query_item_remove() {
 	/* ================= input validation ================= */
 	get_filter_request_var('id');
+	get_filter_request_var('snmp_query_id');
 	/* ==================================================== */
+
+	if (!item_belongs_to_parent('snmp_query_graph', get_request_var('id'), array('snmp_query_id' => get_request_var('snmp_query_id')), __('The associated Graph Template no longer exists or does not belong to this Data Query.'))) {
+		return;
+	}
 
 	db_execute_prepared('DELETE
 		FROM snmp_query_graph

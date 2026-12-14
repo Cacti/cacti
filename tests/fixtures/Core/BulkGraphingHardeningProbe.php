@@ -227,6 +227,10 @@ function get_graph_title($id) {
 function push_out_host($host_id, $item) {
 }
 
+function item_belongs_to_parent($table, $id, $parent, $message) {
+	return true;
+}
+
 function automation_hook_graph_create_tree($save) {
 }
 

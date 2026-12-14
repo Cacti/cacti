@@ -435,6 +435,10 @@ function item_movedown() {
 	get_filter_request_var('cdef_id');
 	/* ==================================================== */
 
+	if (!item_belongs_to_parent('cdef_items', get_request_var('id'), array('cdef_id' => get_request_var('cdef_id')), __('The CDEF Item no longer exists or does not belong to this CDEF.'))) {
+		return;
+	}
+
 	move_item_down('cdef_items', get_request_var('id'), 'cdef_id=' . get_request_var('cdef_id'));
 }
 
@@ -449,6 +453,10 @@ function item_moveup() {
 	get_filter_request_var('cdef_id');
 	/* ==================================================== */
 
+	if (!item_belongs_to_parent('cdef_items', get_request_var('id'), array('cdef_id' => get_request_var('cdef_id')), __('The CDEF Item no longer exists or does not belong to this CDEF.'))) {
+		return;
+	}
+
 	move_item_up('cdef_items', get_request_var('id'), 'cdef_id=' . get_request_var('cdef_id'));
 }
 
@@ -462,6 +470,10 @@ function cdef_item_remove() {
 	get_filter_request_var('id');
 	get_filter_request_var('cdef_id');
 	/* ==================================================== */
+
+	if (!item_belongs_to_parent('cdef_items', get_request_var('id'), array('cdef_id' => get_request_var('cdef_id')), __('The CDEF Item no longer exists or does not belong to this CDEF.'))) {
+		return;
+	}
 
 	db_execute_prepared('DELETE FROM cdef_items
 		WHERE cdef_id = ?
@@ -633,8 +645,9 @@ function cdef_item_dnd() {
 
 				db_execute_prepared('UPDATE cdef_items
 					SET sequence = ?
-					WHERE id = ?',
-					array($sequence, $cdef_id));
+					WHERE id = ?
+					AND cdef_id = ?',
+					array($sequence, $cdef_id, get_request_var('id')));
 
 				$sequence++;
 			}

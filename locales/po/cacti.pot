@@ -3196,6 +3196,10 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: data_queries.php
+msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
+msgstr ""
+
+#: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
 msgstr ""
 

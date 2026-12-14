@@ -115,6 +115,73 @@ test('a save only overwrites the rows of the object it names', function (string 
 		array('item_id' => '2'), array('item_id' => '77')), 'automation_tree_rules_form_save'),
 ));
 
+test('a child row is only moved or removed through its own parent', function (string $page, string $handler, array $request, array $expected, array $mismatches) {
+	$kept = template_live_row_probe($page, $handler, $request);
+
+	expect(array_intersect_key($kept, array('moved' => 1, 'gone' => 1, 'messages' => 1)))->toEqual($expected + array('moved' => array(), 'gone' => array(), 'messages' => array()));
+
+	foreach ($mismatches as $mismatch) {
+		$refused = template_live_row_probe($page, $handler, $mismatch + $request);
+
+		/* the color handlers leave an unknown item alone without a message */
+		expect($refused['gone'])->toBe(array())
+			->and($refused['moved'])->toBe(array())
+			->and($refused['messages'])->toHaveCount(strpos($handler, 'aggregate_color_item_move') === 0 ? 0 : 1);
+	}
+})->with(function () {
+	require_once dirname(__DIR__, 4) . '/include/global_constants.php';
+
+	foreach (array(
+		array('automation_graph_rules.php', 'automation_graph_rules_item', AUTOMATION_RULE_TYPE_GRAPH_ACTION, 'automation_graph_rule_items', 1, array(2, 77)),
+		array('automation_graph_rules.php', 'automation_graph_rules_item', AUTOMATION_RULE_TYPE_GRAPH_MATCH, 'automation_match_rule_items', 1, array(2, 3, 77)),
+		array('automation_tree_rules.php', 'automation_tree_rules_item', AUTOMATION_RULE_TYPE_TREE_ACTION, 'automation_tree_rule_items', 1, array(2, 77)),
+		array('automation_tree_rules.php', 'automation_tree_rules_item', AUTOMATION_RULE_TYPE_TREE_MATCH, 'automation_match_rule_items', 3, array(1, 2, 77))
+	) as list($page, $handler, $rule_type, $table, $own, $others)) {
+		$request    = array('id' => 1, 'item_id' => $own, 'rule_type' => $rule_type);
+		$mismatches = array_map(function ($id) { return array('item_id' => $id); }, $others);
+
+		yield "$page $table down"   => array($page, $handler . '_movedown', $request, array('moved' => array($own)), $mismatches);
+		yield "$page $table up"     => array($page, $handler . '_moveup', $request, array('moved' => array($own)), $mismatches);
+		yield "$page $table remove" => array($page, $handler . '_remove', $request, array('gone' => array("$table:$own")), $mismatches);
+	}
+
+	foreach (array('gsv' => 'snmp_query_graph_sv', 'dssv' => 'snmp_query_graph_rrd_sv') as $type => $table) {
+		$request    = array('id' => 1, 'snmp_query_graph_id' => 1, 'snmp_query_id' => 1, 'data_template_id' => 1, 'field_name' => 'title');
+		$mismatches = array(array('id' => 2), array('id' => 77));
+
+		yield "$table down"   => array('data_queries.php', "data_query_item_movedown_$type", $request, array('moved' => array(1)), $mismatches);
+		yield "$table up"     => array('data_queries.php', "data_query_item_moveup_$type", $request, array('moved' => array(1)), $mismatches);
+		yield "$table remove" => array('data_queries.php', "data_query_item_remove_$type", $request, array('gone' => array("$table:1")), $mismatches);
+	}
+
+	foreach (array(
+		array('cdef.php', 'item_movedown', 'item_moveup', 'cdef_item_remove', 'cdef_item_dnd', 'cdef_item', 'cdef_items', 'cdef_id', 'id'),
+		array('vdef.php', 'item_movedown', 'item_moveup', 'vdef_item_remove', 'vdef_item_dnd', 'vdef_item', 'vdef_items', 'vdef_id', 'id'),
+		array('automation_snmp.php', 'automation_snmp_item_movedown', 'automation_snmp_item_moveup', 'automation_snmp_item_remove', 'automation_snmp_item_dnd', 'snmp_item', 'automation_snmp_items', 'id', 'item_id')
+	) as list($page, $down, $up, $remove, $order, $list, $table, $parent, $key)) {
+		$request    = array($parent => 1, $key => 1);
+		$mismatches = array(array($key => 2), array($key => 77));
+
+		yield "$table down"   => array($page, $down, $request, array('moved' => array(1)), $mismatches);
+		yield "$table up"     => array($page, $up, $request, array('moved' => array(1)), $mismatches);
+		yield "$table remove" => array($page, $remove, $request, array('gone' => array("$table:1")), $mismatches);
+
+		/* the rows of another parent in the new order keep their place */
+		yield "$table order"  => array($page, $order, array('id' => 1, $list => array('line2', 'line1')), array('moved' => array(1)), array());
+	}
+
+	yield 'data source profile rra remove' => array('data_source_profiles.php', 'profile_item_remove', array('id' => 1, 'profile_id' => 1), array('gone' => array('data_source_profiles_rra:1')), array(array('id' => 2), array('id' => 77)));
+	yield 'data query graph template remove' => array('data_queries.php', 'data_query_item_remove', array('id' => 1, 'snmp_query_id' => 1),
+		array('gone' => array('snmp_query_graph:1', 'snmp_query_graph_sv:1', 'snmp_query_graph_rrd_sv:1')), array(array('id' => 2), array('id' => 77)));
+	yield 'color template item down'   => array('color_templates_items.php', 'aggregate_color_item_movedown', array('color_template_id' => 1, 'color_template_item_id' => 1), array('moved' => array(1, 3)),
+		array(array('color_template_item_id' => 2), array('color_template_item_id' => 77)));
+	yield 'color template item up'     => array('color_templates_items.php', 'aggregate_color_item_moveup', array('color_template_id' => 1, 'color_template_item_id' => 3), array('moved' => array(3, 1)),
+		array(array('color_template_item_id' => 2), array('color_template_item_id' => 77)));
+	yield 'color template item order'  => array('color_templates_items.php', 'color_templates_item_dnd', array('id' => 1, 'color_item' => array('line2', 'line1')), array('moved' => array(1)), array());
+	yield 'color template item remove' => array('color_templates_items.php', 'aggregate_color_item_remove', array('id' => 1, 'color_id' => 1), array('gone' => array('color_template_items:1')),
+		array(array('color_id' => 2), array('color_id' => 77)));
+});
+
 test('new objects and templated data sources still save', function () use ($data_template, $data_source, $graph_item) {
 	$new_template = template_live_row_probe('data_templates.php', 'form_save', array('data_template_id' => '0', 'data_template_data_id' => '0', 'data_template_rrd_id' => '0') + $data_template);
 	$new_source   = template_live_row_probe('data_sources.php', 'form_save', array('local_data_id' => '0', 'data_template_data_id' => '0', 'current_rrd' => '0') + $data_source);
@@ -173,15 +240,6 @@ test('a child item is saved only for the parent it belongs to', function (string
 	expect($new['saved'])->toBe(array())
 		->and($new['messages'])->toBe(array(1));
 })->with($child_items);
-
-test('a child item is removed only from the parent it belongs to', function (string $page, string $handler, string $parent, string $key, string $table) {
-	expect(template_live_row_probe($page, $handler, array($parent => '1', $key => '1'))['gone'])->toBe(array($table . ':1'))
-		->and(template_live_row_probe($page, $handler, array($parent => '1', $key => '2'))['gone'])->toBe(array());
-})->with(array(
-	'cdef item'            => array('cdef.php', 'cdef_item_remove', 'cdef_id', 'id', 'cdef_items'),
-	'vdef item'            => array('vdef.php', 'vdef_item_remove', 'vdef_id', 'id', 'vdef_items'),
-	'automation snmp item' => array('automation_snmp.php', 'automation_snmp_item_remove', 'id', 'item_id', 'automation_snmp_items'),
-));
 
 test('a data source item is added only to a data source that exists', function () {
 	expect(template_live_row_probe('data_sources.php', 'ds_rrd_add', array('id' => '11'))['created'])->toBe(array('data_template_rrd:11:0'));

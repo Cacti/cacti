@@ -494,7 +494,7 @@ function profile_item_remove_confirm() {
 		<td class='right'>
 			<input type='button' class='ui-button ui-corner-all ui-widget' id='cancel' value='<?php print __esc('Cancel');?>' onClick='$("#cdialog").dialog("close");' name='cancel'>
 			<input type='button' class='ui-button ui-corner-all ui-widget' id='continue' value='<?php print __esc('Continue');?>' title='<?php print __esc('Remove Data Source Profile RRA');?>'>
-			<input type='hidden' id='rra_profile_id' value='<?php print $profile['data_source_profile_id'];?>'>
+			<input type='hidden' id='rra_profile_id' value='<?php print get_filter_request_var('profile_id');?>'>
 			<input type='hidden' id='rra_id' value='<?php print get_filter_request_var('id');?>'>
 		</td>
 	</tr>
@@ -513,7 +513,12 @@ function profile_item_remove_confirm() {
 function profile_item_remove() {
 	/* ================= input validation ================= */
 	get_filter_request_var('id');
+	get_filter_request_var('profile_id');
 	/* ==================================================== */
+
+	if (!item_belongs_to_parent('data_source_profiles_rra', get_request_var('id'), array('data_source_profile_id' => get_request_var('profile_id')), __('The RRA no longer exists or does not belong to this Data Source Profile.'))) {
+		return;
+	}
 
 	db_execute_prepared('DELETE FROM data_source_profiles_rra WHERE id = ?', array(get_request_var('id')));
 }
@@ -816,7 +821,8 @@ function profile_edit() {
 					$('#continue').rebind('click', function(data) {
 						$.post('data_source_profiles.php?action=item_remove', {
 							__csrf_magic: csrfMagicToken,
-							id: $('#rra_id').val()
+							id: $('#rra_id').val(),
+							profile_id: $('#rra_profile_id').val()
 						}).done(function(data) {
 							$('#cdialog').dialog('close');
 							loadPageNoHeader('data_source_profiles.php?action=edit&header=false&id=' + $('#rra_profile_id').val());

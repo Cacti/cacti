@@ -377,8 +377,9 @@ function automation_snmp_item_dnd() {
 
 			db_execute_prepared('UPDATE automation_snmp_items
 				SET sequence = ?
-				WHERE id = ?',
-				array($sequence, $item));
+				WHERE id = ?
+				AND snmp_id = ?',
+				array($sequence, $item, get_request_var('id')));
 
 			$sequence++;
 		}
@@ -400,6 +401,10 @@ function automation_snmp_item_movedown() {
 	get_filter_request_var('id');
 	/* ==================================================== */
 
+	if (!item_belongs_to_parent('automation_snmp_items', get_request_var('item_id'), array('snmp_id' => get_request_var('id')), __('The SNMP Option Item no longer exists or does not belong to this SNMP Option.'))) {
+		return;
+	}
+
 	move_item_down('automation_snmp_items', get_request_var('item_id'), 'snmp_id=' . get_request_var('id'));
 }
 
@@ -413,6 +418,10 @@ function automation_snmp_item_moveup() {
 	get_filter_request_var('item_id');
 	get_filter_request_var('id');
 	/* ==================================================== */
+
+	if (!item_belongs_to_parent('automation_snmp_items', get_request_var('item_id'), array('snmp_id' => get_request_var('id')), __('The SNMP Option Item no longer exists or does not belong to this SNMP Option.'))) {
+		return;
+	}
 
 	move_item_up('automation_snmp_items', get_request_var('item_id'), 'snmp_id=' . get_request_var('id'));
 }
@@ -491,6 +500,10 @@ function automation_snmp_item_remove() {
 	get_filter_request_var('item_id');
 	get_filter_request_var('id');
 	/* ==================================================== */
+
+	if (!item_belongs_to_parent('automation_snmp_items', get_request_var('item_id'), array('snmp_id' => get_request_var('id')), __('The SNMP Option Item no longer exists or does not belong to this SNMP Option.'))) {
+		return;
+	}
 
 	db_execute_prepared('DELETE FROM automation_snmp_items
 		WHERE id = ?
