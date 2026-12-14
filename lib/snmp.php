@@ -1927,7 +1927,8 @@ function snmp_format_agent($hostname, $port) {
 		return preg_match('/\]:\d+$/', $hostname) ? $hostname : $hostname . ':' . $port;
 	}
 
-	if (filter_var($hostname, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+	/* FILTER_VALIDATE_IP rejects a zone ID, as in fe80::1%eth0, so test the address alone */
+	if (filter_var(explode('%', $hostname, 2)[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		return '[' . $hostname . ']:' . $port;
 	}
 
