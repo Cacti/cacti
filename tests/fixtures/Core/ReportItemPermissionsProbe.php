@@ -51,7 +51,14 @@ $GLOBALS['fixture'] = array(
 	'graph_template' => array(3 => 'Polling Time', 9 => 'Secret Template'),
 	'tree'           => array(1 => 'Default Tree', 4 => 'r3p_tree'),
 	'allowed'        => array('graph' => array(7), 'device' => array(2), 'graph_template' => array(3), 'tree' => array(4)),
+	/* branch => tree; the user sees branches 5 and 10, branch 10 is in another tree */
+	'branches'       => array(5 => 4, 6 => 4, 7 => 1, 10 => 2),
+	'visible'        => array(5, 10),
 );
+
+function is_tree_item_allowed($id) {
+	return in_array((int) $id, $GLOBALS['fixture']['visible'], true);
+}
 
 function fixture_allowed($type, $id) {
 	return in_array((int) $id, $GLOBALS['fixture']['allowed'][$type], true);
@@ -114,6 +121,10 @@ function cacti_sizeof($value) {
 }
 
 function db_fetch_cell_prepared($sql, $params = array()) {
+	if (strpos($sql, 'FROM graph_tree_items') !== false) {
+		return $GLOBALS['fixture']['branches'][(int) $params[0]] ?? false;
+	}
+
 	$tables = array('graph_templates_graph' => 'graph', 'host' => 'device', 'graph_templates' => 'graph_template', 'graph_tree' => 'tree');
 
 	if (preg_match('/FROM (\w+)/', $sql, $match) && isset($tables[$match[1]])) {
@@ -124,7 +135,7 @@ function db_fetch_cell_prepared($sql, $params = array()) {
 }
 
 function db_fetch_row_prepared($sql, $params = array()) {
-	return array('id' => $params[0], 'host_id' => $params[0] == 6 ? 65 : 0, 'title' => 'Branch');
+	return array('id' => $params[0], 'host_id' => $params[0] == 6 ? 65 : 0, 'title' => $params[0] == 5 ? 'Branch' : 'Secret Branch ' . $params[0]);
 }
 
 function db_fetch_assoc_prepared($sql, $params = array()) {
@@ -188,7 +199,7 @@ foreach (array('form_input_validate', 'is_error_message') as $function) {
 	\cacti_fixture_source_function($root . '/lib/functions.php', $function, __NAMESPACE__);
 }
 
-foreach (array('reports_item_object_allowed', 'reports_item_object_name') as $function) {
+foreach (array('reports_item_object_allowed', 'reports_item_object_name', 'reports_item_branch_allowed') as $function) {
 	\cacti_fixture_source_function($root . '/lib/html_reports.php', $function, __NAMESPACE__);
 }
 

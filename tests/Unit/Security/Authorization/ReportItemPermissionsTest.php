@@ -50,6 +50,10 @@ test('a report item is saved only with objects the user may view', function (arr
 	'denied device'          => array(array('item_type' => '5', 'local_graph_id' => '0', 'host_id' => '65'), array('host_id')),
 	'denied graph template'  => array(array('item_type' => '5', 'local_graph_id' => '0', 'host_id' => '2', 'graph_template_id' => '9'), array('graph_template_id')),
 	'denied tree'            => array(array('item_type' => '3', 'local_graph_id' => '0', 'tree_id' => '1'), array('tree_id')),
+	'visible branch'         => array(array('item_type' => '3', 'local_graph_id' => '0', 'branch_id' => '5'), array()),
+	'hidden branch'          => array(array('item_type' => '3', 'local_graph_id' => '0', 'branch_id' => '6'), array('branch_id')),
+	'denied tree branch'     => array(array('item_type' => '3', 'local_graph_id' => '0', 'branch_id' => '7'), array('branch_id')),
+	'other tree branch'      => array(array('item_type' => '3', 'local_graph_id' => '0', 'branch_id' => '10'), array('branch_id')),
 ));
 
 test('the item list shows Restricted for objects the user may not view', function () {
@@ -60,14 +64,17 @@ test('the item list shows Restricted for objects the user may not view', functio
 		array('id' => 4, 'sequence' => 4, 'item_type' => 1, 'local_graph_id' => 7, 'host_id' => 0, 'graph_template_id' => 0, 'tree_id' => 0, 'branch_id' => 0, 'graph_name_regexp' => '', 'tree_cascade' => '', 'timespan' => 0, 'align' => 0, 'font_size' => 0),
 		array('id' => 5, 'sequence' => 5, 'item_type' => 3, 'local_graph_id' => 0, 'host_id' => 0, 'graph_template_id' => 0, 'tree_id' => 4, 'branch_id' => 5, 'graph_name_regexp' => '', 'tree_cascade' => '', 'timespan' => 0, 'align' => 0, 'font_size' => 0),
 		array('id' => 6, 'sequence' => 6, 'item_type' => 3, 'local_graph_id' => 0, 'host_id' => 0, 'graph_template_id' => 0, 'tree_id' => 4, 'branch_id' => 6, 'graph_name_regexp' => '', 'tree_cascade' => '', 'timespan' => 0, 'align' => 0, 'font_size' => 0),
+		array('id' => 7, 'sequence' => 7, 'item_type' => 3, 'local_graph_id' => 0, 'host_id' => 0, 'graph_template_id' => 0, 'tree_id' => 4, 'branch_id' => 7, 'graph_name_regexp' => '', 'tree_cascade' => '', 'timespan' => 0, 'align' => 0, 'font_size' => 0),
+		array('id' => 8, 'sequence' => 8, 'item_type' => 3, 'local_graph_id' => 0, 'host_id' => 0, 'graph_template_id' => 0, 'tree_id' => 4, 'branch_id' => 10, 'graph_name_regexp' => '', 'tree_cascade' => '', 'timespan' => 0, 'align' => 0, 'font_size' => 0),
 	)))['result'];
 
 	expect($output)->toContain('Graph: Restricted')
 		->and($output)->toContain('Device: Restricted, Graph Template: Restricted')
-		->and($output)->toContain('Tree: Restricted</td>')
+		->and($output)->toContain('Tree: Restricted, Branch: Restricted</td>')
 		->and($output)->toContain('Graph: valma01 - Polling Time')
 		->and($output)->toContain('Tree: r3p_tree, Branch: Branch')
-		->and($output)->toContain('Tree: r3p_tree, Device: Restricted')
+		->and(substr_count($output, 'Tree: r3p_tree, Branch: Restricted'))->toBe(3)
+		->and($output)->not->toContain('Secret Branch')
 		->and($output)->not->toContain('Local Linux')
 		->and($output)->not->toContain('ascender')
 		->and($output)->not->toContain('Secret Template')

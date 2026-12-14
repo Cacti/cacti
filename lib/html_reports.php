@@ -475,6 +475,12 @@ function reports_form_save() {
 			}
 		}
 
+		/* a branch must belong to the selected tree and be one the user may see */
+		if ($save['branch_id'] > 0 && !reports_item_branch_allowed($save['tree_id'], $save['branch_id'])) {
+			raise_message(3);
+			$_SESSION['sess_error_fields']['branch_id'] = 'branch_id';
+		}
+
 		if (!is_error_message()) {
 			$item_id = sql_save($save, 'reports_items');
 
@@ -1057,6 +1063,24 @@ function reports_item_object_allowed($type, $id) {
 		default:
 			return is_tree_allowed($id);
 	}
+}
+
+/**
+ * Checks whether a report item's branch belongs to the item's tree and is one the current user
+ * may see in that tree. Used as part of Cacti's lib functionality.
+ *
+ * @param int $tree_id   The id of the item's tree.
+ * @param int $branch_id The id of the item's branch.
+ *
+ * @return bool True when the branch may be used and named.
+ */
+function reports_item_branch_allowed($tree_id, $branch_id) {
+	$branch_tree = db_fetch_cell_prepared('SELECT graph_tree_id
+		FROM graph_tree_items
+		WHERE id = ?',
+		array($branch_id));
+
+	return $branch_tree !== false && (int) $branch_tree === (int) $tree_id && is_tree_item_allowed($branch_id);
 }
 
 /**
@@ -2017,7 +2041,7 @@ function display_reports_items($report_id) {
 				$tree_name = reports_item_object_name('tree', $item['tree_id']);
 
 				$item_details = __('Tree: %s', $tree_name);
-				if ($item['branch_id'] > 0 && is_tree_allowed($item['tree_id'])) {
+				if ($item['branch_id'] > 0 && reports_item_branch_allowed($item['tree_id'], $item['branch_id'])) {
 					if ($branch_details['host_id'] > 0) {
 						$description = reports_item_object_name('device', $branch_details['host_id']);
 
@@ -2031,6 +2055,8 @@ function display_reports_items($report_id) {
 							$item_details .= ' ' . __('(Current Branch)');
 						}
 					}
+				} elseif ($item['branch_id'] > 0) {
+					$item_details .= __(', Branch: %s', __('Restricted'));
 				}
 
 				if ($item['graph_name_regexp'] != '') {
