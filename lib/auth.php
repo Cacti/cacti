@@ -483,6 +483,8 @@ function auth_basic_logout_request_valid() {
  * @return int|bool The new users id, or false on no copy.
  */
 function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 0, $overwrite = false, $data_override = array()) {
+	global $database_last_error;
+
 	/* ================= input validation ================= */
 	input_validate_input_number($template_realm);
 	input_validate_input_number($new_realm);
@@ -577,10 +579,19 @@ function user_copy($template_user, $new_user, $template_realm = 0, $new_realm = 
 	}
 
 	/* Save the user */
+	$database_last_error = '';
+
 	$new_id = sql_save($user_auth, 'user_auth');
 
 	/* false, or '0' when the save assigned no id */
 	if (empty($new_id)) {
+		return false;
+	}
+
+	/* sql_save() returns the id of an existing user also when the statement failed.  The error
+	 * of an attempt that was retried stays recorded, but the retry then reports changed rows.
+	 */
+	if (!empty($database_last_error) && db_affected_rows() < 1) {
 		return false;
 	}
 
