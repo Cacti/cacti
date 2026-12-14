@@ -111,7 +111,7 @@ test('an event whose connection is still open is finalized on it without reconne
 	audit_finalize_on_connection($captured, 6, microtime(true), null, audit_connection_details($captured));
 
 	expect($GLOBALS['__test_connects'])->toBe([])
-		->and(array_unique(array_map('spl_object_hash', array_column($GLOBALS['__test_finalized'], 0))))->toBe([spl_object_hash($captured)])
+		->and(array_unique(array_map('spl_object_id', array_column($GLOBALS['__test_finalized'], 0))))->toBe([spl_object_id($captured)])
 		->and($GLOBALS['database_sessions']['database:3306:cacti'])->toBe($captured)
 		->and(isset($captured->killed))->toBeFalse();
 });
@@ -167,7 +167,7 @@ test('a remote collector event is finalized on its local connection after the sw
 	audit_finalize_on_connection($local, 9, microtime(true), null, $details);
 
 	expect($GLOBALS['__test_connects'])->toBe([])
-		->and(array_unique(array_map('spl_object_hash', array_column($GLOBALS['__test_finalized'], 0))))->toBe([spl_object_hash($local)])
+		->and(array_unique(array_map('spl_object_id', array_column($GLOBALS['__test_finalized'], 0))))->toBe([spl_object_id($local)])
 		->and($GLOBALS['database_sessions']['database:3306:cacti'])->toBe($main)
 		->and(isset($main->killed))->toBeFalse();
 });
@@ -183,7 +183,7 @@ test('a live connection to the same database is used and left open', function ()
 	audit_finalize_on_connection($captured, 10, microtime(true), null, $details);
 
 	expect($GLOBALS['__test_connects'])->toBe([])
-		->and(array_unique(array_map('spl_object_hash', array_column($GLOBALS['__test_finalized'], 0))))->toBe([spl_object_hash($live)])
+		->and(array_unique(array_map('spl_object_id', array_column($GLOBALS['__test_finalized'], 0))))->toBe([spl_object_id($live)])
 		->and($GLOBALS['database_sessions']['database:3306:cacti'])->toBe($live)
 		->and(isset($live->killed))->toBeFalse();
 });

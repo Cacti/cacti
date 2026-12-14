@@ -781,7 +781,8 @@ if (!function_exists('cacti_object_hash')) {
 	 * @return string
 	 */
 	function cacti_object_hash($object) {
-		return spl_object_hash($object);
+		// As lib/functions.php keys a connection
+		return sprintf('%016x0000000000000000', spl_object_id($object));
 	}
 }
 
@@ -800,7 +801,7 @@ function audit_test_open_connection($host = 'database', $port = 3306, $name = 'c
 	$connection = new stdClass();
 
 	$GLOBALS['database_sessions']["$host:$port:$name"] = $connection;
-	$GLOBALS['database_details'][spl_object_hash($connection)] = [
+	$GLOBALS['database_details'][cacti_object_hash($connection)] = [
 		'database_conn'     => $connection,
 		'database_hostname' => $recorded ?? $host,
 		'database_username' => 'cactiuser',
