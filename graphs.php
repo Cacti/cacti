@@ -983,6 +983,10 @@ function form_actions() {
 					$ag_data['order_type']            = $template_data['order_type'];
 				}
 
+				if (is_error_message()) {
+					cacti_redirect('graphs.php');
+				}
+
 				$original_local_graph_id = $local_graph_id;
 
 				if (!db_begin_transaction()) {
