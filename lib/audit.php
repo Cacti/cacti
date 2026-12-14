@@ -2130,6 +2130,19 @@ function audit_user_log_has_legacy_marker(string $username, int $user_id, int $s
 }
 
 /**
+ * Whether the 1.3.0 upgrade is still copying the old user_log back in the
+ * background (lib/log_retention.php), so rows older than those already in
+ * user_log can still arrive.
+ *
+ * @return bool
+ */
+function audit_user_log_copy_pending(): bool {
+	include_once(__DIR__ . '/log_retention.php');
+
+	return db_table_exists(log_retention_old_table('user_log'), false);
+}
+
+/**
  * Atomically move the authentication auditing state from the value this
  * caller observed to a new one; true only when this update made the change.
  * A missing state row is created with the observed value first.
@@ -2351,7 +2364,9 @@ function audit_poll_user_log(): void {
 		return;
 	}
 
-	$remaining = max(0, $batch_size - count($pending_rows));
+	// While the upgrade copies the old user_log back, a live login read now
+	// would raise the floor above rows still to arrive, so only retries run
+	$remaining = audit_user_log_copy_pending() ? 0 : max(0, $batch_size - count($pending_rows));
 	$new_rows  = [];
 
 	if ($remaining > 0) {

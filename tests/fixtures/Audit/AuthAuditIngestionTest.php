@@ -359,6 +359,11 @@ function &audit_auth_test_environment(): array {
 			return false;
 		}
 
+		// The old user_log the upgrade copies back in the background
+		if ($table === 'user_log_pre_1_3_0') {
+			return !empty($state['copying_user_log']);
+		}
+
 		if ($table === 'audit_log') {
 			return $state['log_exists'];
 		}
@@ -698,6 +703,27 @@ it('finds the event the plugin already recorded for its unfinished marker instea
 	expect($state['recorded_events'])->toHaveCount(1)
 		->and($state['state_rows']['902']['audit_id'])->toBe(77)
 		->and($state['state_rows'])->not->toHaveKey('903');
+});
+
+it('waits for the upgrade to copy the old user_log back before reading new logins', function () {
+	$state = &audit_auth_test_environment();
+
+	$state['copying_user_log'] = true;
+	$state['user_log_rows']    = [
+		['id' => 950, 'username' => 'erin', 'user_id' => 9, 'result' => 1, 'ip' => '10.0.0.9', 'time' => audit_auth_test_recent_datetime('12:40:00')],
+	];
+
+	audit_poll_user_log();
+
+	// A live login read now would raise the floor above the rows still to be copied back
+	expect($state['recorded_events'])->toBe([])
+		->and((int) ($GLOBALS['__test_config_options']['audit_user_log_watermark_epoch'] ?? 0))->toBe(0);
+
+	$state['copying_user_log'] = false;
+
+	audit_poll_user_log();
+
+	expect($state['recorded_events'])->toHaveCount(1);
 });
 
 it('keeps the marker open when the Syslog delivery of a new event cannot be queued', function () {

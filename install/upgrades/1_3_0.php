@@ -1888,7 +1888,7 @@ function upgrade_audit_stage_time_repairs_1_3_0(array $repairs) : bool {
 		$stored = db_install_execute('REPLACE INTO audit_log_time_repair
 			(id, event_time)
 			VALUES ' . implode(', ', array_fill(0, cacti_sizeof($chunk), '(?, ?)')),
-			$params, false);
+			$params);
 
 		if ($stored !== DB_STATUS_SUCCESS) {
 			return false;
