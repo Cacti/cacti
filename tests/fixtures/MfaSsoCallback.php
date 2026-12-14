@@ -41,8 +41,9 @@ $challenge              = FreshAuthentication::begin($_SESSION[SESS_USER_ID], 10
 if ($argv[1] === 'cancelled') {
 	unset($_SESSION['sess_mfa_challenge']);
 }
+$claims = $argv[1] === 'unlinked' ? [] : ['link' => OpenIdLoginProvider::LINK_KEPT];
 $result = $argv[1] === 'failed' ? LoginResult::failure('invalid response') :
-	LoginResult::fromVerifiedAssertion('alice', [], false, $argv[1] === 'stale' ? time() - 300 : time(), $challenge);
+	LoginResult::fromVerifiedAssertion('alice', $claims, false, $argv[1] === 'stale' ? time() - 300 : time(), $challenge);
 
 $provider = new class(['id' => 1, 'name' => 'fixture', 'type' => 4, 'enabled' => 'on']) extends OpenIdLoginProvider {
 	public function complete() : LoginResult {
