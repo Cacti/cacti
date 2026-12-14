@@ -18007,6 +18007,16 @@ msgstr "De laatste keer dat deze Dataverzamelaar volledig gesynchroniseerd werd 
 msgid "No Data Collectors Found"
 msgstr "Geen data verzamelaars gevonden"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Geen data verzamelaars gevonden"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "RRD-controle"

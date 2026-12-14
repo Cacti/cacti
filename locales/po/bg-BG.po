@@ -17999,6 +17999,16 @@ msgstr "Последният път, когато този Data Collector е б�
 msgid "No Data Collectors Found"
 msgstr "Не са намерени колектори за данни"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Не са намерени колектори за данни"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Пусни Проверка"
