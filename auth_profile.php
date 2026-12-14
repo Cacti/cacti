@@ -281,7 +281,7 @@ function api_auth_update_user_setting($name, $value) {
 	}
 
 	if ($name == 'full_name' || $name == 'email_address') {
-		if (!is_string($value) || strlen($value) > 255 || preg_match('/[\x00-\x1F\x7F]/', $value) === 1) {
+		if (!cacti_user_account_value_valid($name, $value)) {
 			http_response_code(400);
 
 			return;
@@ -343,20 +343,30 @@ function form_save() {
 		return;
 	}
 
+	$errors = array();
+
 	// Save the users profile information
 	if (isset_request_var('full_name') && isset_request_var('email_address')) {
-		db_execute_prepared("UPDATE user_auth
-			SET full_name = ?, email_address = ?
-			WHERE id = ?",
-			array(
-				get_nfilter_request_var('full_name'),
-				get_nfilter_request_var('email_address'),
-				$user
-			)
-		);
-	}
+		/* stored only as User Management would store them, so the admin can still save the user */
+		foreach (array('full_name', 'email_address') as $field) {
+			if (!cacti_user_account_value_valid($field, get_nfilter_request_var($field))) {
+				$errors[] = 3;
+				$_SESSION['sess_error_fields'][$field] = $field;
+			}
+		}
 
-	$errors = array();
+		if (!cacti_sizeof($errors)) {
+			db_execute_prepared("UPDATE user_auth
+				SET full_name = ?, email_address = ?
+				WHERE id = ?",
+				array(
+					get_nfilter_request_var('full_name'),
+					get_nfilter_request_var('email_address'),
+					$user
+				)
+			);
+		}
+	}
 
 	// Save the users graph settings if they have permission
 	if (is_view_allowed('graph_settings') == true && isset_request_var('tab') && get_nfilter_request_var('tab') == 'general') {
@@ -459,7 +469,7 @@ function settings() {
 			'friendly_name' => __('Full Name'),
 			'description' => __('A more descriptive name for this user, that can include spaces or special characters.'),
 			'value' => '|arg1:full_name|',
-			'max_length' => '120',
+			'max_length' => '100',
 			'size' => '60'
 		),
 		'email_address' => array(
