@@ -182,15 +182,15 @@ test('existing OpenID Connect providers get a 90-day legacy linking window for t
 	$until = date('Y-m-d', $parameters[1]['link_legacy_since'] + 90 * 86400);
 	$log   = (string) file_get_contents($this->log);
 
-	expect(substr_count($log, 'SECURITY: Upgrade turned on'))->toBe(4)
+	expect(substr_count($log, 'SECURITY: Upgrade '))->toBe(4)
 		->and($log)->toContain("SECURITY: Upgrade turned on 'Link Accounts Created Before Identity Linking' for Login Provider 'Corporate' (id 1) until $until, for its 2 existing accounts")
 		->and($log)->toContain("Login Provider 'Broken' (id 4) until $until, for its 0 existing accounts")
-		->and($log)->toContain("Login Provider 'Cutoff' (id 6) until " . date('Y-m-d', 100 + 90 * 86400) . ', for its 1 existing accounts');
+		->and($log)->toContain("SECURITY: Upgrade recorded the accounts covered by 'Link Accounts Created Before Identity Linking' for Login Provider 'Cutoff' (id 6) until " . date('Y-m-d', 100 + 90 * 86400) . ', for its 1 existing accounts');
 });
 
-test('a provider whose accounts cannot be recorded is left unchanged for the next run', function () {
+test('a provider whose accounts or window cannot be stored is left for the next run', function (string $marker) {
 	$this->conn->exec("INSERT INTO login_providers (id, name, type, parameters) VALUES (1, 'Corporate', 4, '{\"client_id\":\"a\"}')");
-	$this->conn->setAttribute(\PDO::ATTR_STATEMENT_CLASS, [FailingStatement::class, ['INSERT INTO user_auth_identity_legacy']]);
+	$this->conn->setAttribute(\PDO::ATTR_STATEMENT_CLASS, [FailingStatement::class, [$marker]]);
 
 	ob_start();
 	upgrade_oidc_link_legacy_1_3_0();
@@ -208,7 +208,10 @@ test('a provider whose accounts cannot be recorded is left unchanged for the nex
 
 	expect(upgrade_oidc_parameters($this->conn)[1]['link_legacy'])->toBe('on')
 		->and(upgrade_oidc_recorded($this->conn))->toBe([1 => [12, 13]]);
-});
+})->with([
+	'the accounts cannot be recorded' => ['INSERT INTO user_auth_identity_legacy'],
+	'the window cannot be stored'     => ['UPDATE login_providers'],
+]);
 
 test('an upgrade from a release without login providers changes nothing', function () {
 	$this->conn->exec('DROP TABLE login_providers');

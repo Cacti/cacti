@@ -135,18 +135,23 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 	 * even one that reuses a deleted id. Turning the setting off forgets them.
 	 * A window kept from before the save keeps its accounts.
 	 *
+	 * A provider saved for the first time records nothing: it has created no
+	 * account yet, and any account left in its realm belongs to a deleted
+	 * provider whose id the database handed out again.
+	 *
 	 * The window is stored before the accounts are recorded, so a sign-in in
 	 * between finds no recorded account and is refused rather than allowed.
 	 *
 	 * @param int   $id     The saved login_providers.id.
-	 * @param array $before The parameters stored before the save.
+	 * @param array $before The parameters stored before the save, or [] for a
+	 *                      new provider.
 	 * @param array $saved  The parameters just saved.
 	 *
 	 * @return bool False when the accounts could not be recorded.
 	 */
 	public static function recordLegacyAccounts(int $id, array $before, array $saved): bool {
 		$wasOn = ($before['link_legacy'] ?? '') === 'on';
-		$isOn  = ($saved['link_legacy'] ?? '')  === 'on';
+		$isOn  = ($saved['link_legacy'] ?? '')  === 'on' && $before !== [];
 
 		if ($isOn === $wasOn && (!$isOn || (int) ($saved['link_legacy_since'] ?? 0) === (int) ($before['link_legacy_since'] ?? 0))) {
 			return true;
@@ -163,7 +168,7 @@ class OpenIdLoginProvider extends AbstractLoginProvider implements RedirectLogin
 		}
 
 		if (!$recorded) {
-			cacti_log(sprintf("SECURITY: the accounts covered by 'Link Accounts Created Before Identity Linking' for Login Provider id %d could not be recorded, so none will be linked automatically. Turn the setting off and on again to retry", $id), false, 'AUTH');
+			cacti_log(sprintf("SECURITY: the accounts covered by 'Link Accounts Created Before Identity Linking' for Login Provider id %d could not be recorded, so none will be linked automatically. Turning the setting off and on again retries, but starts a new 90-day window over the accounts that exist then", $id), false, 'AUTH');
 		}
 
 		return $recorded;

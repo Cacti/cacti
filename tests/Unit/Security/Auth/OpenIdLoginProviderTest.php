@@ -1050,7 +1050,11 @@ namespace {
 
 		$on = OpenIdLoginProvider::legacyLinkWindow(true, []);
 
+		// A provider saved for the first time has created no account; one left
+		// in its realm belongs to a deleted provider that had the same id.
 		expect(OpenIdLoginProvider::recordLegacyAccounts(1, [], $on))->toBeTrue()
+			->and($recorded(1))->toBe([])
+			->and(OpenIdLoginProvider::recordLegacyAccounts(1, ['link_legacy' => ''], $on))->toBeTrue()
 			->and($recorded(1))->toBe([5, 6]);
 
 		// Saving again with the window kept records no account created since.
@@ -1082,7 +1086,7 @@ namespace {
 		$this->oidcDb->exec('DELETE FROM user_auth_identity_legacy');
 		$this->oidcDb->exec("INSERT INTO user_auth VALUES (5, 'alice', 1001), (6, 'bob', 1001)");
 		$on = OpenIdLoginProvider::legacyLinkWindow(true, []);
-		OpenIdLoginProvider::recordLegacyAccounts(1, [], $on);
+		OpenIdLoginProvider::recordLegacyAccounts(1, ['link_legacy' => ''], $on);
 
 		// bob is removed as user_remove() does, and a new account takes his id,
 		// as MySQL before 8.0 and older MariaDB can after a restart.
@@ -1106,7 +1110,7 @@ namespace {
 		$this->oidcDb->setAttribute(PDO::ATTR_STATEMENT_CLASS, [OidcFailingStatement::class, [$marker]]);
 		$GLOBALS['__oidc_test_log'] = [];
 
-		expect(OpenIdLoginProvider::recordLegacyAccounts(1, [], OpenIdLoginProvider::legacyLinkWindow(true, [])))->toBeFalse()
+		expect(OpenIdLoginProvider::recordLegacyAccounts(1, ['link_legacy' => ''], OpenIdLoginProvider::legacyLinkWindow(true, [])))->toBeFalse()
 			->and(implode("\n", $GLOBALS['__oidc_test_log']))->toContain("SECURITY: the accounts covered by 'Link Accounts Created Before Identity Linking' for Login Provider id 1 could not be recorded, so none will be linked automatically");
 	})->with([
 		'the old accounts cannot be cleared' => ['DELETE FROM user_auth_identity_legacy'],
@@ -1422,7 +1426,7 @@ namespace {
 
 		expect(proc_close($process))->toBe(0)
 			->and($errors)->toBe('')
-			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(4);
+			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(5);
 	});
 
 	test('saving a security setting is logged only when it changes', function (array $before, array $saved, array $logged) {

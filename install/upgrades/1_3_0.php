@@ -787,6 +787,8 @@ function upgrade_oidc_link_legacy_1_3_0() : void {
 			continue;
 		}
 
+		$converted = $since > 0;
+
 		// A provider turned on without a window by an earlier develop build
 		// gets one now, like a provider that never had the setting.
 		if ($since <= 0) {
@@ -818,7 +820,7 @@ function upgrade_oidc_link_legacy_1_3_0() : void {
 		if ($status === DB_STATUS_SUCCESS) {
 			$accounts = (int) db_fetch_cell_prepared('SELECT COUNT(*) FROM user_auth_identity_legacy WHERE provider_id = ?', [$provider['id']]);
 
-			cacti_log(sprintf("SECURITY: Upgrade turned on 'Link Accounts Created Before Identity Linking' for Login Provider '%s' (id %d) until %s, for its %d existing accounts", $provider['name'], $provider['id'], date('Y-m-d', $since + 90 * 86400), $accounts), false, 'AUTH');
+			cacti_log(sprintf("SECURITY: Upgrade %s 'Link Accounts Created Before Identity Linking' for Login Provider '%s' (id %d) until %s, for its %d existing accounts", $converted ? 'recorded the accounts covered by' : 'turned on', $provider['name'], $provider['id'], date('Y-m-d', $since + 90 * 86400), $accounts), false, 'AUTH');
 		}
 	}
 }

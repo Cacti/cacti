@@ -107,6 +107,42 @@ function is_error_message() : bool {
  * @param mixed ...$args The raise_message() arguments.
  */
 function raise_message(mixed ...$args) : void {
+	$GLOBALS['oidc_save_messages'][] = $args;
+}
+
+/**
+ * A statement that fails on execute() when its SQL contains a marker, as a
+ * statement stopped by MySQL's statement timeout (error 3024) would.
+ */
+final class OidcSaveFailingStatement extends \PDOStatement {
+	/**
+	 * Remember the marker.
+	 *
+	 * @param string $marker Text of the SQL that fails.
+	 */
+	protected function __construct(private string $marker) {
+	}
+
+	/**
+	 * Fail when the SQL contains the marker, otherwise execute normally.
+	 *
+	 * @param array|null $params The bound values.
+	 *
+	 * @return bool The result.
+	 */
+	public function execute(?array $params = null) : bool {
+		if (str_contains($this->queryString, $this->marker)) {
+			// PDO itself sets the SQLSTATE as the code, which the constructor cannot.
+			$failure            = new class('Query execution was interrupted, maximum statement execution time exceeded') extends \PDOException {
+				protected $code = 'HY000';
+			};
+			$failure->errorInfo = ['HY000', 3024, 'Query execution was interrupted, maximum statement execution time exceeded'];
+
+			throw $failure;
+		}
+
+		return parent::execute($params);
+	}
 }
 
 /**
@@ -194,6 +230,18 @@ $checks = [
 		$line('on', 'Link Existing Accounts'),
 	] && $stored() === '' && $database->query('SELECT provider_id, user_id FROM user_auth_identity_legacy')->fetchAll(\PDO::FETCH_NUM) === [[4, 5]],
 ];
+
+// Turning legacy linking on again while its accounts cannot be recorded tells
+// the administrator instead of reporting a plain save.
+oidc_save_provider([]);
+$database->setAttribute(\PDO::ATTR_STATEMENT_CLASS, [OidcSaveFailingStatement::class, ['INSERT INTO user_auth_identity_legacy']]);
+$GLOBALS['oidc_save_messages'] = [];
+oidc_save_provider(['oidc_link_legacy']);
+$database->setAttribute(\PDO::ATTR_STATEMENT_CLASS, [\PDOStatement::class]);
+
+$checks['a failure to record the accounts is shown as an error'] = cacti_sizeof($GLOBALS['oidc_save_messages']) === 1
+	&& $GLOBALS['oidc_save_messages'][0][0] === 'oidc_link_legacy'
+	&& ($GLOBALS['oidc_save_messages'][0][2] ?? null) === MESSAGE_LEVEL_ERROR;
 
 foreach ($checks as $expectation => $held) {
 	if (!$held) {

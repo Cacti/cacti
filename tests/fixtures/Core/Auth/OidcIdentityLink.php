@@ -109,6 +109,15 @@ function user_copy(string $template, string $username, int $from, int $realm, bo
 }
 
 /**
+ * Remove an account, as user_remove() does for the table this fixture has.
+ *
+ * @param int $userId The user_auth.id.
+ */
+function user_remove(int $userId) : void {
+	$GLOBALS['oidc_fixture_database']->prepare('DELETE FROM user_auth WHERE id = ?')->execute([$userId]);
+}
+
+/**
  * Record log lines instead of writing them to the Cacti log.
  *
  * @param string $message The log message.
@@ -206,8 +215,10 @@ if ($GLOBALS['oidc_fixture_mode'] !== 'all') {
 
 	register_shutdown_function(static function () use ($expected, $database, $links) : void {
 		$written = (int) $database->query('SELECT COUNT(*) FROM user_auth_identity')->fetchColumn();
+		// A new account that could not be linked is removed, not left unlinked.
+		$leftUnlinked = $GLOBALS['oidc_fixture_mode'] === 'provision-unlinkable' && (int) $database->query("SELECT COUNT(*) FROM user_auth WHERE username = 'dave'")->fetchColumn() !== 0;
 
-		if (empty($GLOBALS['oidc_fixture_denied']) || !str_contains(implode("\n", $GLOBALS['oidc_fixture_log'] ?? []), $expected) || $written !== $links) {
+		if (empty($GLOBALS['oidc_fixture_denied']) || !str_contains(implode("\n", $GLOBALS['oidc_fixture_log'] ?? []), $expected) || $written !== $links || $leftUnlinked) {
 			fwrite(STDERR, 'The sign-in was not refused with "' . $expected . '" before linking.' . "\n");
 
 			exit(1);
@@ -309,7 +320,7 @@ $legacy   = new class(['id' => 1, 'name' => 'fixture', 'type' => PROVIDER_TYPE_O
 $recorded = static fn (int $provider) : array => array_map('intval', $database->query("SELECT user_id FROM user_auth_identity_legacy WHERE provider_id = $provider ORDER BY user_id")->fetchAll(\PDO::FETCH_COLUMN));
 $realm    = array_map('intval', $database->query('SELECT id FROM user_auth WHERE realm = 1001 ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN));
 
-$checks['turning it on records the accounts of the realm'] = OpenIdLoginProvider::recordLegacyAccounts(1, [], $window) && in_array(22, $realm, true) && $recorded(1) === $realm;
+$checks['turning it on records the accounts of the realm'] = OpenIdLoginProvider::recordLegacyAccounts(1, ['link_legacy' => ''], $window) && in_array(22, $realm, true) && $recorded(1) === $realm;
 $checks['a recorded account is linked automatically']      = $legacy->linkFor('bob') === OpenIdLoginProvider::LINK_LEGACY;
 
 \CactiOidcUserRemove\user_remove(22);

@@ -99,9 +99,12 @@ function form_save() : void {
 
 			if ($id) {
 				OpenIdLoginProvider::logSettingChanges((int) $id, (string) $save['name'], $before, $parameters);
-				OpenIdLoginProvider::recordLegacyAccounts((int) $id, $before, $parameters);
 
-				raise_message(1);
+				if (OpenIdLoginProvider::recordLegacyAccounts((int) $id, $before, $parameters)) {
+					raise_message(1);
+				} else {
+					raise_message('oidc_link_legacy', __('The Login Provider was saved, but the accounts for Link Accounts Created Before Identity Linking could not be recorded, so none will be linked automatically. See the Cacti log.'), MESSAGE_LEVEL_ERROR);
+				}
 			} else {
 				raise_message(2);
 			}

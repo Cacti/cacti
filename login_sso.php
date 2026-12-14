@@ -227,7 +227,10 @@ function login_sso_complete(RedirectLoginProviderInterface $provider, int $realm
 		// linked now: if a check below refuses the sign-in, the account must not
 		// be left unlinked for another identity to claim later.
 		if (cacti_sizeof($user) && $provider instanceof OpenIdLoginProvider && !$provider->linkIdentity((int) $user['id'], $result->claims)) {
-			cacti_log(sprintf("LOGIN FAILED: User '%s' could not be linked to the identity asserted by SSO Provider '%s'.", $user['username'], $provider->getName()), false, 'AUTH');
+			cacti_log(sprintf("LOGIN FAILED: User '%s' could not be linked to the identity asserted by SSO Provider '%s', so the new account is removed.", $user['username'], $provider->getName()), false, 'AUTH');
+
+			// Left in place, the unlinked account could be claimed by username later.
+			user_remove((int) $user['id']);
 
 			auth_display_custom_error_message(__('Access Denied!  Login Failed.'));
 
