@@ -698,6 +698,20 @@ test('repair_database converts row formats with --dynamic without a fatal error'
 	expect($output)->toContain('Even without --force');
 });
 
+test('repair_database skips data sources whose device no longer exists', function () {
+	$fixture = clihard_fixture();
+
+	$local = clihard_insert('data_local', array('data_template_id' => $fixture['dt_plain'], 'host_id' => 999999, 'snmp_query_id' => 0, 'snmp_index' => ''));
+	$dtd   = clihard_insert('data_template_data', array('local_data_template_data_id' => 0, 'local_data_id' => $local, 'data_template_id' => $fixture['dt_plain'], 'data_input_id' => 1, 'name' => CLIHARD_PREFIX . 'orphan'));
+	clihard_insert('data_input_data', array('data_input_field_id' => 1, 'data_template_data_id' => $dtd, 't_value' => '', 'value' => ''));
+
+	[$status, $output] = clihard_run('cli/repair_database.php');
+	expect($status)->toBe(0, $output)
+		->and($output)->toContain('Skipped 1 Data Sources entries whose Device no longer exists')
+		->and($output)->not->toContain('Warning')
+		->and($output)->not->toContain('Pushing out Device  ()');
+});
+
 test('poller_reindex_hosts releases only its own registration and fails on bad input', function () {
 	clihard_fixture();
 
