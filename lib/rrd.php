@@ -2293,7 +2293,7 @@ function rrd_function_process_graph_options($graph_start, $graph_end, &$graph, &
 	}
 
 	if (rrdtool_y_grid_is_valid($graph['unit_value'])) {
-		$unit_value = '--y-grid=' . cacti_escapeshellarg($graph['unit_value']) . RRD_NL;
+		$unit_value = '--y-grid=' . cacti_escapeshellarg(trim($graph['unit_value'])) . RRD_NL;
 	}
 
 	if (preg_match('/^-?[0-9]+$/', $graph['unit_exponent_value'])) {
@@ -2369,7 +2369,7 @@ function rrd_function_process_graph_options($graph_start, $graph_end, &$graph, &
 			break;
 		case 'unit_value':
 			if (rrdtool_y_grid_is_valid($value)) {
-				$graph_opts .= '--y-grid=' . cacti_escapeshellarg($value) . RRD_NL;
+				$graph_opts .= '--y-grid=' . cacti_escapeshellarg(trim($value)) . RRD_NL;
 			}
 
 			break;

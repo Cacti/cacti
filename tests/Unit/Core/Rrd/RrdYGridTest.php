@@ -45,7 +45,13 @@ test('only a Unit Grid Value that RRDtool accepts is a valid y-grid', function (
 test('graph options leave out a y-grid that RRDtool refuses and keep a valid one', function () {
 	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/YGridOptions.php');
 
-	expect($result['y_grid'])->toBe(array('0' => 0, '10:1' => 2, '' => 0, 'none' => 2, '10:0' => 0));
+	expect($result['y_grid'])->toBe(array('0' => 0, '10:1' => 2, '' => 0, 'none' => 2, '10:0' => 0, ' 10:1' => 2));
+});
+
+test('graph options pass the trimmed Unit Grid Value to RRDtool', function () {
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/YGridOptions.php');
+
+	expect($result['y_grid_argument'][' 10:1'])->toBe("'10:1'");
 });
 
 test('graph options keep a negative Unit Exponent Value', function () {

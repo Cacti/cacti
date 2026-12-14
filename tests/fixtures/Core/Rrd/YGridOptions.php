@@ -87,9 +87,9 @@ foreach (array('rrdtool_y_grid_is_valid', 'rrd_function_process_graph_options') 
 	cacti_fixture_source_function($source, $function, __NAMESPACE__);
 }
 
-$verdict = array('y_grid' => array(), 'units_exponent' => array());
+$verdict = array('y_grid' => array(), 'y_grid_argument' => array(), 'units_exponent' => array());
 
-foreach (array('0', '10:1', '', 'none', '10:0') as $unit_value) {
+foreach (array('0', '10:1', '', 'none', '10:0', ' 10:1') as $unit_value) {
 	$graph = array(
 		'auto_scale'          => '',
 		'auto_scale_opts'     => 2,
@@ -109,6 +109,7 @@ foreach (array('0', '10:1', '', 'none', '10:0') as $unit_value) {
 	$options          = rrd_function_process_graph_options(-86400, 0, $graph, $graph_data_array);
 
 	$verdict['y_grid'][$unit_value] = substr_count($options, '--y-grid=');
+	$verdict['y_grid_argument'][$unit_value] = preg_match("/--y-grid=('[^']*')/", $options, $argument) ? $argument[1] : '';
 }
 
 foreach (array('3', '-6', '', 'k') as $exponent) {
