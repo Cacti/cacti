@@ -1296,6 +1296,7 @@ function device_javascript() {
 				break;
 			case '2': // ping udp
 			case '3': // ping tcp
+			case '5': // ping tcp closed
 				$('#row_ping_method').show();
 				$('#row_ping_port').show();
 				$('#row_ping_timeout').show();

@@ -2547,7 +2547,7 @@ msgstr[1] ""
 msgid "Color Template Items [new]"
 msgstr ""
 
-#: color_templates.php
+#: color_templates.php color_templates_items.php
 #, php-format
 msgid "Color Template Items [edit: %s]"
 msgstr ""
@@ -2613,12 +2613,7 @@ msgstr ""
 
 #: color_templates_items.php
 #, php-format
-msgid "Color Template Items [edit Report Item: %s]"
-msgstr ""
-
-#: color_templates_items.php
-#, php-format
-msgid "Color Template Items [new Report Item: %s]"
+msgid "Color Template Items [new: %s]"
 msgstr ""
 
 #: data_debug.php
@@ -5722,6 +5717,10 @@ msgstr ""
 msgid "SNMPv3 Auth Passphrases must be 8 characters or greater."
 msgstr ""
 
+#: automation_snmp.php
+msgid "SNMPv3 Privacy Passphrases must be 8 characters or greater."
+msgstr ""
+
 #: include/global_arrays.php
 msgid "Some Graphs not updated. Unable to change device for Data Query based Graphs."
 msgstr ""
@@ -6412,6 +6411,15 @@ msgstr ""
 
 #: include/global_arrays.php pollers.php
 msgid "Data Collectors"
+msgstr ""
+
+#: pollers.php
+#, php-format
+msgid "Data Collector [edit: %s]"
+msgstr ""
+
+#: pollers.php
+msgid "Data Collector [new]"
 msgstr ""
 
 #: include/global_arrays.php
@@ -17755,12 +17763,12 @@ msgid_plural "Clear Statistics for Data Collectors"
 msgstr[0] ""
 msgstr[1] ""
 
-#: pollers.php sites.php
+#: sites.php
 #, php-format
 msgid "Site [edit: %s]"
 msgstr ""
 
-#: pollers.php sites.php
+#: sites.php
 msgid "Site [new]"
 msgstr ""
 

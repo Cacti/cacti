@@ -112,7 +112,7 @@ function automation_tree_rules_form_save() {
 		/* ==================================================== */
 
 		$save['id']                 = get_request_var('id');
-		$save['name']               = form_input_validate(get_nfilter_request_var('name'), 'name', '', true, 3);
+		$save['name']               = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
 		$save['tree_id']            = form_input_validate(get_nfilter_request_var('tree_id'), 'tree_id', '^[0-9]+$', false, 3);
 		$save['tree_item_id']       = isset_request_var('tree_item_id') ? form_input_validate(get_nfilter_request_var('tree_item_id'), 'tree_item_id', '^[0-9]+$', false, 3) : 0;
 		$save['leaf_type']          = (isset_request_var('leaf_type')) ? form_input_validate(get_nfilter_request_var('leaf_type'), 'leaf_type', '^[0-9]+$', false, 3) : 0;
@@ -611,11 +611,6 @@ function automation_tree_rules_edit() {
 	get_filter_request_var('tree_item_id');
 	get_filter_request_var('show_hosts');
 	/* ==================================================== */
-
-	/* clean up rule name */
-	if (isset_request_var('name')) {
-		set_request_var('name', sanitize_search_string(get_request_var('name')));
-	}
 
 	/* remember these search fields in session vars so we don't have to keep passing them around */
 	load_current_session_value('rows', 'sess_default_rows', read_config_option('num_rows_table'));

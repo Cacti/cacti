@@ -402,10 +402,10 @@ function aggregate_color_item_edit() {
 	}
 
 	if (isset($template_item)) {
-		$header_label = __esc('Color Template Items [edit Report Item: %s]', $template['name']);
+		$header_label = __esc('Color Template Items [edit: %s]', $template['name']);
 	} else {
 		$template_item = array();
-		$header_label = __esc('Color Template Items [new Report Item: %s]', $template['name']);
+		$header_label = __esc('Color Template Items [new: %s]', $template['name']);
 	}
 
 	form_start('color_templates_items.php', 'aggregate_color_item_edit');

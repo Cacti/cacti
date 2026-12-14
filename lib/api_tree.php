@@ -835,6 +835,30 @@ function api_tree_rename_node($tree_id, $node_id = '', $title = '') {
 		if ($host_id > 0 || $graph_id > 0 || $site_id > 0) {
 			// Ignore.  Need to customize context
 		} else {
+			$branch = db_fetch_row_prepared('SELECT parent, title
+				FROM graph_tree_items
+				WHERE graph_tree_id = ?
+				AND id = ?',
+				array($tree_id, $leaf_id));
+
+			/* a branch needs a name, and one its siblings do not already use */
+			if (cacti_sizeof($branch)) {
+				$duplicate = db_fetch_cell_prepared('SELECT id
+					FROM graph_tree_items
+					WHERE graph_tree_id = ?
+					AND parent = ?
+					AND title = ?
+					AND id != ?',
+					array($tree_id, $branch['parent'], $title, $leaf_id));
+
+				if (trim($title) == '' || $duplicate > 0) {
+					header('Content-Type: application/json; charset=utf-8');
+					print json_encode(array('id' => $node_id, 'result' => 'false', 'text' => $branch['title']));
+
+					return;
+				}
+			}
+
 			db_execute_prepared('UPDATE graph_tree_items
 				SET title = ?
 				WHERE graph_tree_id = ?

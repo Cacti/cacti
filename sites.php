@@ -250,9 +250,17 @@ function form_save() {
 		$save['timezone']     = form_input_validate(get_nfilter_request_var('timezone'), 'timezone', '', true, 3);
 		$save['latitude']     = form_input_validate(get_nfilter_request_var('latitude'), 'latitude', '^-?[0-9]\d*(\.\d+)?$', true, 3);
 		$save['longitude']    = form_input_validate(get_nfilter_request_var('longitude'), 'longitude', '^-?[0-9]\d*(\.\d+)?$', true, 3);
-		$save['zoom']         = form_input_validate(get_nfilter_request_var('zoom'), 'zoom', '^[0-9]+$', true, 3);
+		$save['zoom']         = form_input_validate(get_nfilter_request_var('zoom'), 'zoom', '^([0-9]|1[0-9]|2[0-3])$', true, 3);
 		$save['alternate_id'] = form_input_validate(get_nfilter_request_var('alternate_id'), 'alternate_id', '', true, 3);
 		$save['notes']        = form_input_validate(get_nfilter_request_var('notes'), 'notes', '', true, 3);
+
+		/* a coordinate off the globe cannot be mapped */
+		foreach (array('latitude' => 90, 'longitude' => 180) as $field => $limit) {
+			if ($save[$field] != '' && abs((float) $save[$field]) > $limit) {
+				raise_message(3);
+				$_SESSION['sess_error_fields'][$field] = $field;
+			}
+		}
 
 		if (!is_error_message()) {
 			$previous_name = db_fetch_cell_prepared('SELECT name FROM sites WHERE id = ?', array($save['id']));

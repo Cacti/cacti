@@ -631,7 +631,7 @@ header_redirect	./automation_networks.php:379			header('Location: automation_net
 header_redirect	./automation_networks.php:454			header('Location: automation_networks.php?header=false');
 header_redirect	./automation_networks.php:80			header('Location: automation_networks.php?header=false&action=edit&id=' . (empty($network_id) ? get_nfilter_request_var('id') : $network_id));
 header_redirect	./automation_snmp.php:131			header('Location: automation_snmp.php?header=false&action=edit&id=' . (empty($id) ? get_nfilter_request_var('id') : $id));
-header_redirect	./automation_snmp.php:168				header('Location: automation_snmp.php?header=false&action=item_edit&id=' . get_nfilter_request_var('id') . '&item_id=' . (empty($item_id) ? get_filter_request_var('id') : $item_id));
+header_redirect	./automation_snmp.php:168				header('Location: automation_snmp.php?header=false&action=item_edit&id=' . get_nfilter_request_var('id') . '&item_id=' . (empty($item_id) ? get_filter_request_var('item_id') : $item_id));
 header_redirect	./automation_snmp.php:170				header('Location: automation_snmp.php?header=false&action=edit&id=' . get_nfilter_request_var('id'));
 header_redirect	./automation_snmp.php:174			header('Location: automation_snmp.php?header=false');
 header_redirect	./automation_snmp.php:212			header('Location: automation_snmp.php?header=false');
@@ -1006,7 +1006,7 @@ header_redirect	./tree.php:411		header('Location: tree.php?header=false');
 header_redirect	./tree.php:484							header('Location: tree.php');
 header_redirect	./tree.php:595							header('Location: tree.php');
 header_redirect	./tree.php:671				header('Location: tree.php');
-header_redirect	./tree.php:726			header("Location: tree.php?header=false&action=edit&id=$tree_id");
+header_redirect	./tree.php:726			header('Location: tree.php?header=false&action=edit&id=' . (empty($tree_id) ? get_request_var('id') : $tree_id));
 header_redirect	./tree.php:870			header('Location: tree.php?header=false');
 header_redirect	./tree.php:937			header('Location: tree.php?header=false');
 header_redirect	./tree.php:97			header('Location: tree.php?header=false');
