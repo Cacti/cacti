@@ -2143,7 +2143,7 @@ function api_queue_retry_delay(int $attempt, ?Closure $random = null) : int {
 	// Equivalent above 6: 20 ms * 2^6 already exceeds the one-second cap.
 	$cap     = 6; // @pest-mutate-ignore: IncrementInteger
 	$ceiling = min(1000000, 20000 * 2 ** min($cap, max(0, $attempt - 1)));
-	$random ??= random_int(...);
+	$random  = $random !== null ? $random : random_int(...);
 
 	return $random(intdiv($ceiling, 2), $ceiling);
 }
