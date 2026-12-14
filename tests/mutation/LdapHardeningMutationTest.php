@@ -91,9 +91,11 @@ test('a failed search is not read as entries', function () {
 });
 
 test('a group lookup by user name does not read a failed search or a missing DN', function (array $answers, array $compared, int $error) {
-	CactiLdapRecorder::reset($answers);
+	CactiLdapRecorder::reset($answers + ['ldap_errno' => 0]);
 
+	// a bind name that is not a DN is the one that needs the lookup
 	$output = ldap_hardening_run('Authenticate', [
+		'dn'                => '<username>@example.test',
 		'group_require'     => 1,
 		'group_member_type' => 2,
 		'group_dn'          => 'cn=cacti,dc=example,dc=test',
@@ -105,17 +107,19 @@ test('a group lookup by user name does not read a failed search or a missing DN'
 		->and(ldap_hardening_closed())->toBeTrue();
 })->with([
 	'DN found'       => [[], ['uid=user,dc=example,dc=test'], LdapError::Success],
-	'search fails'   => [['ldap_search' => false], ['user'], LdapError::Success],
-	'no first entry' => [['ldap_first_entry' => false], ['user'], LdapError::Success],
+	'search fails'   => [['ldap_search' => false], [], LdapError::InsufficientAccess],
+	'no entry'       => [['ldap_count_entries' => 0], ['user'], LdapError::Success],
+	'no first entry' => [['ldap_first_entry' => false], [], LdapError::InsufficientAccess],
 	'no DN'          => [['ldap_get_dn' => false], [], LdapError::InsufficientAccess],
 ]);
 
 test('a failed search never reaches ldap_first_entry()', function () {
 	CactiLdapRecorder::reset(['ldap_search' => false]);
 
-	ldap_hardening_run('Authenticate', ['group_require' => 1, 'group_member_type' => 2]);
+	ldap_hardening_run('Authenticate', ['dn' => '<username>@example.test', 'group_require' => 1, 'group_member_type' => 2]);
 
-	expect(CactiLdapRecorder::sequence())->not->toContain('ldap_first_entry');
+	expect(CactiLdapRecorder::sequence())->toContain('ldap_search')
+		->not->toContain('ldap_first_entry');
 });
 
 test('Getcn() reads each configured attribute by its lower-case key', function (array $cn, array $expected) {
