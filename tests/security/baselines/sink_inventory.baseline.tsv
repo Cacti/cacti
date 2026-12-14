@@ -488,6 +488,7 @@ dynamic_include	./poller_maintenance.php:28	require_once($config['library_path']
 dynamic_include	./poller_maintenance.php:29	require_once($config['library_path'] . '/api_graph.php');
 dynamic_include	./poller_maintenance.php:30	include_once($config['library_path'] . '/poller.php');
 dynamic_include	./poller_maintenance.php:31	require_once($config['library_path'] . '/rrd.php');
+dynamic_include	./poller_maintenance.php:32	require_once($config['library_path'] . '/rrdcleaner.php');
 dynamic_include	./poller_maintenance.php:32	require_once($config['library_path'] . '/utility.php');
 dynamic_include	./poller_realtime.php:207		include_once($config['library_path'] . '/rrd.php');
 dynamic_include	./poller_realtime.php:27	require_once($config['base_path'] . '/lib/poller.php');
@@ -526,6 +527,7 @@ dynamic_include	./reports_user.php:28	include_once($config['library_path'] . '/t
 dynamic_include	./rrdcheck.php:26	include_once ($config['library_path'] . '/functions.php');
 dynamic_include	./rrdcleaner.php:26	include_once ($config['library_path'] . '/functions.php');
 dynamic_include	./rrdcleaner.php:27	include_once ($config['library_path'] . '/rrd.php');
+dynamic_include	./rrdcleaner.php:28	include_once ($config['library_path'] . '/rrdcleaner.php');
 dynamic_include	./script_server.php:351					include_once($include_file);
 dynamic_include	./scripts/ss_mikrotik_snmpget.php:45		include_once($config['base_path'] . '/lib/snmp.php');
 dynamic_include	./scripts/ss_netsnmp_lmsensors.php:24		include($config['base_path'] . '/lib/snmp.php');
