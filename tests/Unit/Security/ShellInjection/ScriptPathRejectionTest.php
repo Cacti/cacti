@@ -95,10 +95,20 @@ test('both callers pass an empty field as an empty argument', function () {
 		->and(script_path_rejection_test('perl x.pl <first> <second> <field>'))->toBe("perl x.pl '' '' 'v'");
 });
 
-test('callers skip a script data source whose command could not be built', function () use ($root) {
-	$utility   = file_get_contents($root . '/lib/utility.php');
-	$functions = file_get_contents($root . '/lib/functions.php');
+test('both callers pass a field value that looks like a placeholder unchanged', function () {
+	$GLOBALS['script_path_rejection']['fields'][0]['value'] = 'a<b>c';
 
-	expect($utility)->toMatch('/if \(\$script_path !== false\) \{\s*\$poller_items\[\] = api_poller_cache_item_add\(\$data_source\[\'host_id\'\], array\(\), \$data_source\[\'id\'\], \$data_input\[\'rrd_step\'\], \$action, \$data_source_item_name, 1, \$script_path\);/')
-		->and($functions)->toMatch('/\$script_path = get_full_test_script_path\(\$data_template_id, \$host_id\);\s*dsv_log\(\'script_path\', \$script_path\);\s*if \(\$script_path === false\) \{\s*return false;/');
+	expect(script_path_rejection_poller('perl x.pl <field>'))->toBe("perl x.pl 'a<b>c'")
+		->and(script_path_rejection_test('perl x.pl <field>'))->toBe("perl x.pl 'a<b>c'");
+});
+
+test('callers skip a script data source whose command could not be built', function () use ($root) {
+	$pipes   = [];
+	$process = proc_open([PHP_BINARY, $root . '/tests/fixtures/Core/ScriptCommandRejection.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$output  = stream_get_contents($pipes[1]);
+	$errors  = stream_get_contents($pipes[2]);
+
+	expect(proc_close($process))->toBe(0)
+		->and($errors)->toBe('')
+		->and($output)->toContain('script-command-rejection');
 });

@@ -3082,8 +3082,12 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
  * "<path_php_binary>" validly quoted for the shell and leaves a bare
  * <path_cacti>/scripts/x.php unquoted for the PHP script server, which resolves the
  * first token as a filesystem path rather than through a shell.
- * Unsupported shell grammar inside command substitutions rejects the complete
- * template by returning an empty string, including any previously resolved fields.
+ *
+ * A template that holds a field is declined as a whole when it uses syntax that
+ * evaluates text again after quotes are removed or that this scanner does not
+ * follow; see $declined below. What a command does with its own arguments is out
+ * of reach here: eval, let, test -v, printf -v, declare -i and sh -c evaluate a
+ * field they are given, as do shell variables such as RANDOM, OPTIND and PS4.
  *
  * @param string $template The command template containing <field> tokens.
  * @param array $escaped_values Map of field name => already-escaped value.
@@ -3106,6 +3110,37 @@ function substitute_script_path($template, $escaped_values) {
 		}, $template);
 	} while ($template !== $before);
 
+	// Only quoted values need the checks in $declined; a template with nothing but
+	// path settings in it has no field to protect.
+	$hasField = false;
+
+	foreach ($escaped_values as $name => $value) {
+		if (preg_match('/^([\'"]).*\1$/sD', (string) $value) && strpos($template, '<' . $name . '>') !== false) {
+			$hasField = true;
+		}
+	}
+
+	// Unquoted syntax that reads its text again after quotes are removed, or that
+	// has quoting rules this scanner does not follow.
+	$declined = '~\G(?:' . implode('|', [
+		// ((...)) arithmetic
+		'\(\(',
+		// $'...' holding an escaped quote or a field
+		'\$\'(?!(?:(?!<[A-Za-z0-9_]+>)[^\'\\\\]|\\\\(?:[^\'<]|(?=<)))*\')',
+		// [[ ]] comparisons
+		'\[\[(?=[\s;|&()<>]|\z)',
+		// array subscripts in an assignment or a {name[...]}> redirect
+		'\](?:\+?=|\}[<>])',
+		// >& and <& unless a plain word is the whole target
+		'[<>]&(?![ \t]*[A-Za-z0-9_./+:,@%=-]+(?:[ \t\n;|&)]|(?!<[A-Za-z0-9_]+>)[<>](?!\()|\z))',
+		// a comment that is followed by another line
+		'(?:\A|(?<=[ \t\r\n;|&()]))\#(?=.*\n)',
+	]) . ')~s';
+
+	// an unescaped $ at the end of the output would turn the quotes of a value
+	// placed after it into $'...' quoting, where a backslash escapes a quote
+	$dollar = '/(?<!\\\\)(?:\\\\\\\\)*\$\z/';
+
 	$out = '';
 	$len = strlen($template);
 	$i   = 0;
@@ -3118,7 +3153,7 @@ function substitute_script_path($template, $escaped_values) {
 	//   quote      - the shell quote this frame currently has open ('', '"', "'")
 	//   quoteEmpty - true while that open quote has emitted no content yet
 	//   kind       - 'top', 'cmdsub' (entered via $(...)) or 'backtick'
-	$stack = [['quote' => '', 'quoteEmpty' => false, 'kind' => 'top', 'redir' => 0]];
+	$stack = [['quote' => '', 'quoteEmpty' => false, 'kind' => 'top']];
 
 	while ($i < $len) {
 		$top   = count($stack) - 1;
@@ -3130,12 +3165,6 @@ function substitute_script_path($template, $escaped_values) {
 
 			if (array_key_exists($m[1], $escaped_values)) {
 				$value = $escaped_values[$m[1]];
-
-				// the shell reads a redirect target again after removing quotes, so
-				// a field is not accepted anywhere in that word
-				if ($stack[$top]['redir'] !== 0) {
-					return '';
-				}
 
 				// a value is self-defending only when it carries its own matched
 				// shell quotes (cacti_escapeshellarg() output); trusted raw path_*
@@ -3167,11 +3196,20 @@ function substitute_script_path($template, $escaped_values) {
 						$out = substr($out, 0, -1);
 					}
 
+					if (preg_match($dollar, $out)) {
+						return '';
+					}
+
 					$out .= $value;
 				} elseif ($stack[$top]['quoteEmpty'] && ($i + $tokenLen) < $len && $template[$i + $tokenLen] === $quote) {
 					// template wrapped the token exactly ("<arg>"): drop the pair
 					// so the already-escaped value stands on its own
-					$out   = substr($out, 0, -1);
+					$out = substr($out, 0, -1);
+
+					if (preg_match($dollar, $out)) {
+						return '';
+					}
+
 					$out .= $value;
 					$i    += 1;
 					$stack[$top]['quote'] = '';
@@ -3192,6 +3230,13 @@ function substitute_script_path($template, $escaped_values) {
 
 				continue;
 			}
+		}
+
+		// the shell ends a backtick substitution at the next unescaped backtick,
+		// even one that looks quoted or nested, so only a plain close is followed
+		if ($hasField && $ch === '`' && in_array('backtick', array_column($stack, 'kind'), true) &&
+			($quote !== '' || $stack[$top]['kind'] !== 'backtick')) {
+			return '';
 		}
 
 		// inside single quotes everything is literal until the closing quote;
@@ -3217,28 +3262,30 @@ function substitute_script_path($template, $escaped_values) {
 			return '';
 		}
 
-		// $[...] arithmetic reads its text as if it were double-quoted, so a
-		// field's own quotes do not protect it there
-		if ($ch === '$' && ($template[$i + 1] ?? '') === '[') {
-			return '';
+		if ($hasField) {
+			// $[...] arithmetic reads its text as if it were double-quoted, and bash
+			// pairs the bracket after $$ when it parses but not when it expands
+			if (preg_match('/\G\$(?:\[|\$[(\[{])/', $template, $unused, 0, $i) !== 0) {
+				return '';
+			}
+
+			if ($quote === '' && preg_match($declined, $template, $unused, 0, $i) !== 0) {
+				return '';
+			}
 		}
 
-		// Other syntax whose quoting this scanner does not follow: a ((...))
-		// command reads its text as if double-quoted, $'...' can contain an escaped
-		// quote, and a quote in a comment does not count on the next line
-		if ($quote === '' && (
-			$ch === '(' && ($template[$i + 1] ?? '') === '(' ||
-			$ch === '$' && preg_match('/\G\$\'(?:[^\'\\\\]|\\\\[^\'])*\\\\\'/', $template, $unused, 0, $i) ||
-			$ch === '#' && ($i === 0 || strpos(" \t\r\n;|&()", $template[$i - 1]) !== false) && strpos($template, "\n", $i) !== false)) {
-			return '';
+		// $$ is one expansion; its second $ does not start another
+		if ($ch === '$' && ($template[$i + 1] ?? '') === '$') {
+			$out .= '$$';
+			$i   += 2;
+			$stack[$top]['quoteEmpty'] = false;
+
+			continue;
 		}
 
 		if ($ch === '$' && ($template[$i + 1] ?? '') === '{') {
 			if (!preg_match('/\G\$\{(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]+|[@*?#$!\-])\}/', $template, $variable, 0, $i)) {
 				return '';
-			}
-			if ($stack[$top]['redir'] !== 0) {
-				$stack[$top]['redir'] = 2;
 			}
 
 			$out .= $variable[0];
@@ -3266,13 +3313,9 @@ function substitute_script_path($template, $escaped_values) {
 			// right after its close must not be treated as an exact wrap
 			$stack[$top]['quoteEmpty'] = false;
 
-			if ($stack[$top]['redir'] !== 0) {
-				$stack[$top]['redir'] = 2;
-			}
-
 			$out .= '$(';
 			$i      += 2;
-			$stack[] = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'cmdsub', 'redir' => 0];
+			$stack[] = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'cmdsub'];
 
 			continue;
 		}
@@ -3286,17 +3329,13 @@ function substitute_script_path($template, $escaped_values) {
 		}
 
 		if ($ch === '`') {
-			if ($stack[$top]['redir'] !== 0) {
-				$stack[$top]['redir'] = 2;
-			}
-
 			// an unescaped backtick is live command substitution both unquoted and
 			// inside double quotes; only the matching close sits at quote-state ''
 			if ($stack[$top]['kind'] === 'backtick' && $quote === '') {
 				array_pop($stack);
 			} else {
 				$stack[$top]['quoteEmpty'] = false;
-				$stack[]                   = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'backtick', 'redir' => 0];
+				$stack[]                   = ['quote' => '', 'quoteEmpty' => false, 'kind' => 'backtick'];
 			}
 
 			$out .= '`';
@@ -3305,22 +3344,8 @@ function substitute_script_path($template, $escaped_values) {
 			continue;
 		}
 
-		// an unquoted >& or <& starts a redirect target; see the check above
-		if ($quote === '' && ($ch === '>' || $ch === '<') && ($template[$i + 1] ?? '') === '&') {
-			$out .= $ch . '&';
-			$i   += 2;
-			$stack[$top]['redir']      = 1;
-			$stack[$top]['quoteEmpty'] = false;
-
-			continue;
-		}
-
 		if ($quote === '') {
 			if ($ch === '"' || $ch === "'") {
-				if ($stack[$top]['redir'] !== 0) {
-					$stack[$top]['redir'] = 2;
-				}
-
 				$stack[$top]['quote']      = $ch;
 				$stack[$top]['quoteEmpty'] = true;
 				$out .= $ch;
@@ -3332,21 +3357,10 @@ function substitute_script_path($template, $escaped_values) {
 			if ($ch === '\\' && $i + 1 < $len) {
 				$next = $template[$i + 1];
 
-				// an escaped character is part of a redirect-target word, so an
-				// escaped blank or separator must be consumed with its backslash
-				// or the tracker below would end the word early
-				$inTarget = $stack[$top]['redir'] !== 0;
-
-				if ($inTarget) {
-					$stack[$top]['redir'] = 2;
-				}
-
-				// pair the backslash only with a character whose shell meaning it
-				// must neutralise (a quote that could toggle quote-state, another
-				// backslash, or a $/backtick that would otherwise open a command
-				// substitution); for anything else - notably a <token> start -
-				// emit just the backslash so \<arg> still substitutes
-				if ($next === '"' || $next === "'" || $next === '\\' || $next === '$' || $next === '`' || ($inTarget && $next !== '<')) {
+				// the backslash takes the next character with it, so neither has a
+				// meaning of its own below; only before a <token> is it emitted
+				// alone so \<arg> still substitutes
+				if ($next !== '<' || !preg_match('/\G<[A-Za-z0-9_]+>/', $template, $unused, 0, $i + 1)) {
 					$out .= $ch . $next;
 					$i   += 2;
 
@@ -3386,28 +3400,6 @@ function substitute_script_path($template, $escaped_values) {
 				$stack[$top]['quoteEmpty'] = false;
 
 				continue;
-			}
-		}
-
-		// track the redirect-target word opened by an unquoted >&/<&: unquoted
-		// blanks before the word keep it armed, the word's own characters mark it
-		// active, and an unquoted blank or command separator after the word ends it.
-		// A carriage return is an ordinary word character to the shell.
-		if ($stack[$top]['redir'] !== 0) {
-			// process substitution and $'...' keep the word open in ways this
-			// scanner does not model
-			if ($quote === '' && ($ch === '(' || $ch === '$' && ($template[$i + 1] ?? '') === "'")) {
-				return '';
-			}
-
-			if ($quote === '' && ($ch === ' ' || $ch === "\t")) {
-				if ($stack[$top]['redir'] === 2) {
-					$stack[$top]['redir'] = 0;
-				}
-			} elseif ($quote === '' && ($ch === ';' || $ch === '|' || $ch === '&' || $ch === ')' || $ch === "\n")) {
-				$stack[$top]['redir'] = 0;
-			} else {
-				$stack[$top]['redir'] = 2;
 			}
 		}
 
@@ -3500,11 +3492,7 @@ function get_full_test_script_path($data_template_id, $host_id) {
 		return false;
 	}
 
-	/**
-	 * sometimes a certain input value will not have anything entered... null out these fields
-	 * in the input string so we don't mess up the script
-	 */
-	return preg_replace('/(<[A-Za-z0-9_]+>)+/', '', $full_path);
+	return $full_path;
 }
 
 /**
@@ -3576,9 +3564,7 @@ function get_full_script_path($local_data_id) {
 		return false;
 	}
 
-	/* sometimes a certain input value will not have anything entered... null out these fields
-	in the input string so we don't mess up the script */
-	return preg_replace('/(<[A-Za-z0-9_]+>)+/', '', $full_path);
+	return $full_path;
 }
 
 /**

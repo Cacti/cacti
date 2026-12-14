@@ -42,19 +42,10 @@ test('fields joined to a redirect target by shell word continuation fail closed'
 	'process substitute'  => ['command >&prefix>(true)<field>'],
 ]);
 
-test('an escaped backslash does not extend the redirect target', function () {
-	$value = escapeshellarg('device value');
-
-	expect(substitute_script_path('command >&2\\\\ <field>', array('field' => $value)))->toBe('command >&2\\\\ ' . $value);
-});
-
-// The callers strip placeholders that have no value after the template has been
-// judged, so the shell would otherwise receive a different string from the one
-// the scanner accepted. These run the same trailing cleanup the callers apply.
+// A placeholder that has no value is removed before the template is judged, so
+// the shell receives the string the scanner accepted.
 test('placeholders without a value cannot hide a redirect target from the scanner', function (string $template) {
-	$command = substitute_script_path($template, array('field' => escapeshellarg('device value')));
-
-	expect(preg_replace('/(<[A-Za-z0-9_]+>)+/', '', $command))->toBe('');
+	expect(substitute_script_path($template, array('field' => escapeshellarg('device value'))))->toBe('');
 })->with([
 	'escaped blank after removal'   => ['command >&prefix\\<unused> <field>'],
 	'operator split by placeholder' => ['command ><unused>& <field>'],
@@ -67,7 +58,7 @@ test('placeholders without a value are removed before quoting is decided', funct
 	$value   = escapeshellarg('device value');
 	$command = substitute_script_path($template, array('field' => $value));
 
-	expect(preg_replace('/(<[A-Za-z0-9_]+>)+/', '', $command))->toBe(str_replace('VALUE', $value, $expected));
+	expect($command)->toBe(str_replace('VALUE', $value, $expected));
 })->with([
 	'backslash before a quote'   => ['command "a\\<unused>" <field> "', 'command "a\\" "VALUE" "'],
 	'backslash before the field' => ['command \\<unused><field>', 'command VALUE'],
@@ -141,3 +132,58 @@ test('ordinary fields after a completed descriptor target remain usable', functi
 	$value = escapeshellarg('device value');
 	expect(substitute_script_path($template, array('field' => $value)))->toBe(str_replace('<field>', $value, $template));
 })->with(['command 2>&1 <field>', 'command 2>&1; next <field>', 'command "literal >& text" <field>']);
+
+// Each of these lets the shell read a field again after it has removed the
+// field's quotes, or ends a quoted region where the scanner would not.
+test('syntax that evaluates a field again is declined', function (string $template) {
+	expect(substitute_script_path($template, array('field' => escapeshellarg('device value'), 'raw' => '$')))->toBe('');
+})->with([
+	'dollar before a field'            => ['command $<field>'],
+	'dollar and backslash'             => ['command $\\<field>'],
+	'dollar before a removed token'    => ['command $<unused><field>'],
+	'dollar from a raw value'          => ['command <raw><field>'],
+	'dollar and exact double quotes'   => ['command $"<field>"'],
+	'dollar and exact single quotes'   => ["command $'<field>'"],
+	'inside dollar quotes'             => ["command $'a\\<field>'"],
+	'dollar in a command substitution' => ['command "$(printf %s $<field>)"'],
+	'field nested in a target'         => ['command >&$(printf %s <field>)'],
+	'variable target'                  => ['name=<field>; command >&$name'],
+	'braced variable target'           => ['name=<field>; command 2>& "${name}"'],
+	'positional target'                => ['set -- <field>; command <&$1'],
+	'backtick target'                  => ['name=<field>; command >&`printf %s $name`'],
+	'escape in a target'               => ['command >&2\\\\ <field>'],
+	'array subscript'                  => ['name[<field>]=1'],
+	'array subscript by name'          => ['key=<field>; name[key]+=1'],
+	'compound array subscript'         => ['name=([<field>]=1)'],
+	'redirect variable subscript'      => ['key=<field>; command {name[key]}>/dev/null'],
+	'arithmetic comparison'            => ['[[ <field> -eq 1 ]] && command'],
+	'arithmetic comparison by name'    => ['key=<field>; if [[ key -eq 1 ]]; then command; fi'],
+	'process id before a parenthesis'  => ['command "$$(printf %s <field>)"'],
+	'quoted backtick in backticks'     => ["command `printf '`x`' <field> '"],
+]);
+
+test('complete shell units beside a field remain usable', function (string $template, string $expected) {
+	$value = escapeshellarg('device value');
+
+	expect(substitute_script_path($template, array('field' => $value)))->toBe(str_replace('VALUE', $value, $expected));
+})->with([
+	'escaped close in a substitution' => ['command "$(printf %s \\) <field>)"', 'command "$(printf %s \\) VALUE)"'],
+	'process id'                      => ['command "$$" /tmp/$$.<field>', 'command "$$" /tmp/$$.VALUE'],
+	'escaped dollar'                  => ['command \\$<field>', 'command \\$VALUE'],
+	'double-quoted dollar'            => ['command "$<field>"', 'command "$"VALUE""'],
+	'single-quoted dollar'            => ["command '$'<field>", "command '$'VALUE"],
+	'pipe'                            => ['command <field> | sort | tail -1', 'command VALUE | sort | tail -1'],
+	'file redirects'                  => ['command <field> </dev/null >/tmp/out 2>>/tmp/err', 'command VALUE </dev/null >/tmp/out 2>>/tmp/err'],
+	'joined descriptors'              => ['command <field> >/dev/null 2>&1', 'command VALUE >/dev/null 2>&1'],
+	'closed descriptor'               => ['command <field> 2>&-', 'command VALUE 2>&-'],
+	'assignment'                      => ['LC_ALL=C name=<field> command "$name"', 'LC_ALL=C name=VALUE command "$name"'],
+	'awk program'                     => ["command <field> | awk '{a[$1]=$2} END {print a[\"x\"]}'", "command VALUE | awk '{a[$1]=$2} END {print a[\"x\"]}'"],
+	'sed program'                     => ["command <field> | sed 's/[^0-9]//g'", "command VALUE | sed 's/[^0-9]//g'"],
+	'subshell'                        => ['(cd /tmp && command <field>)', '(cd /tmp && command VALUE)'],
+	'substitution without a field'    => ['command `uname -n` "$(date +%s)" <field>', 'command `uname -n` "$(date +%s)" VALUE'],
+	'test command and glob'           => ['[ -n <field> ] && command /tmp/[a-z]*', '[ -n VALUE ] && command /tmp/[a-z]*'],
+]);
+
+test('a template without a field keeps syntax that only matters beside one', function (string $template) {
+	expect(substitute_script_path($template, array('path' => '/opt/cacti')))->toBe(str_replace('<path>', '/opt/cacti', $template));
+})->with(['[[ -d <path> ]] && command', 'command <path> >&$name', "# note\n<path>/command"]);

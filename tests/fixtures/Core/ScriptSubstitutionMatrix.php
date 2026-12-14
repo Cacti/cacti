@@ -92,6 +92,34 @@ $cases = [
 	['$(cmd 2>/dev/null) <field>', ['field' => "'p'"], ''],
 	['cmd ${FOO:-x} <field>', ['field' => "'p'"], ''],
 	['cmd $((1+2)) <field>', ['field' => "'p'"], ''],
+	// Placeholders without a value are removed before the template is judged.
+	['a\\<gone> "<field>"', ['field' => "'p'"], 'a\\ \'p\''],
+	['a ><gone>& <field>', ['field' => "'p'"], ''],
+	['a "$<empty>[<field>]"', ['field' => "'p'", 'empty' => ''], ''],
+	// The word after >& or <& takes no field, whatever form that word has.
+	['a >& <field>', ['field' => "'p'"], ''],
+	['a >&"<field>"', ['field' => "'p'"], ''],
+	['a >&${x}<field>', ['field' => "'p'"], ''],
+	['a >&$(b)<field>', ['field' => "'p'"], ''],
+	['a >&`b`<field>', ['field' => "'p'"], ''],
+	['a >&2\\ <field>', ['field' => "'p'"], ''],
+	['a >&2>(b)<field>', ['field' => "'p'"], ''],
+	['a 2>&1 <field>', ['field' => "'p'"], 'a 2>&1 \'p\''],
+	['a 2>&1;b <field>', ['field' => "'p'"], 'a 2>&1;b \'p\''],
+	// Dollar quoting may hold no field and no escaped quote.
+	['a $<field>', ['field' => "'p'"], ''],
+	['a $"<field>"', ['field' => "'p'"], ''],
+	['a $\'<field>\'', ['field' => "'p'"], ''],
+	['a $\'\\t\' <field>', ['field' => "'p'"], 'a $\'\\t\' \'p\''],
+	['((<field>))', ['field' => "'p'"], ''],
+	// Other text the shell would read again or bound differently.
+	['a[<field>]=1', ['field' => "'p'"], ''],
+	['[[ <field> -eq 1 ]]', ['field' => "'p'"], ''],
+	['a {b[<field>]}>c', ['field' => "'p'"], ''],
+	['a "$$(b <field>)"', ['field' => "'p'"], ''],
+	['a "$$" <field>', ['field' => "'p'"], 'a "$$" \'p\''],
+	['a `b \'`c`\' <field>', ['field' => "'p'"], ''],
+	['"$(a \\) <field>)"', ['field' => "'p'"], '"$(a \\) \'p\')"'],
 ];
 
 foreach ($cases as $index => [$template, $values, $expected]) {
