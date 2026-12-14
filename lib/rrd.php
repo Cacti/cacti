@@ -4633,28 +4633,29 @@ function rrd_substitute_host_query_data(string $txt_graph_item, array $graph, ar
 		}
 	}
 
-	// replace query variables in graph elements
-	if (str_contains($txt_graph_item, '|input_') && isset($graph_item['local_data_id'])) {
-		return substitute_data_input_data($txt_graph_item, $graph, $graph_item['local_data_id']);
-	}
-
-	if (str_contains($txt_graph_item, '|poller_') && isset($graph_item['local_data_id'])) {
-		return substitute_poller_data($txt_graph_item, $graph, $graph_item['local_data_id']);
-	}
-
-	if (str_contains($txt_graph_item, '|site_') && isset($graph_item['local_data_id'])) {
-		return substitute_site_data($txt_graph_item, $graph, $graph_item['local_data_id']);
-	}
-
-	if (str_contains($txt_graph_item, '|stream_') && isset($graph_item['local_data_id'])) {
-		if (function_exists('stream_substitute_query_data')) {
-			return stream_substitute_query_data($txt_graph_item, $graph, $graph_item['local_data_id']);
-		}
-	} else {
+	if (!isset($graph_item['local_data_id'])) {
 		return $txt_graph_item;
 	}
 
-	return '';
+	// one text can use several of these, so each replacement works on the previous result
+	if (str_contains($txt_graph_item, '|input_')) {
+		$txt_graph_item = substitute_data_input_data($txt_graph_item, $graph, $graph_item['local_data_id']);
+	}
+
+	if (str_contains($txt_graph_item, '|poller_')) {
+		$txt_graph_item = substitute_poller_data($txt_graph_item, $graph, $graph_item['local_data_id']);
+	}
+
+	if (str_contains($txt_graph_item, '|site_')) {
+		$txt_graph_item = substitute_site_data($txt_graph_item, $graph, $graph_item['local_data_id']);
+	}
+
+	if (str_contains($txt_graph_item, '|stream_')) {
+		// without the function the item stays empty, so a CDEF that needs it is skipped
+		return function_exists('stream_substitute_query_data') ? stream_substitute_query_data($txt_graph_item, $graph, $graph_item['local_data_id']) : '';
+	}
+
+	return $txt_graph_item;
 }
 
 function rrdtool_function_get_resstep(mixed $local_data_ids, int $graph_start, int $graph_end, string $type = 'res') : int {
