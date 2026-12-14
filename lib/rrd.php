@@ -1644,7 +1644,7 @@ function rrd_path_is_writable_location(string $path, string $logopt = 'POLLER') 
 	if (!isset($logged[$folder])) {
 		$logged[$folder] = true;
 
-		cacti_log("ERROR: Refusing to write RRDfiles in '" . str_replace(["\r", "\n", "\0"], ' ', $folder) . "', which is outside the RRA folder.  If they belong there, add the folder to Additional RRDfile Folders under Settings > Paths.", false, $logopt);
+		cacti_log("ERROR: Refusing to write RRDfiles in '" . str_replace(["\r", "\n", "\0"], ' ', $folder) . "', which is outside the RRA folder.  If they belong there, add the folder to Additional RRDfile Folders under Settings > Data/Statistics.", false, $logopt);
 	}
 
 	return false;
