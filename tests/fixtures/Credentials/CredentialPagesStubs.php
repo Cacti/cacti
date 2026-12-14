@@ -27,7 +27,8 @@ const MESSAGE_LEVEL_WARN  = 2;
 const MESSAGE_LEVEL_ERROR = 3;
 const MAX_DISPLAY_PAGES   = 21;
 
-foreach (['AwsSecretsManagerProvider', 'AzureKeyVaultProvider', 'ConjurProvider', 'CredentialProvider', 'GcpSecretManagerProvider', 'OpenBaoProvider', 'VaultProvider'] as $class) {
+// the library functions are loaded without their use statements
+foreach (['AbstractProvider', 'AwsSecretsManagerProvider', 'AzureKeyVaultProvider', 'ConjurProvider', 'CredentialProvider', 'DocumentProvider', 'GcpSecretManagerProvider', 'OpenBaoProvider', 'VaultProvider'] as $class) {
 	class_alias('Cacti\\Credentials\\Providers\\' . $class, $class);
 }
 
@@ -45,6 +46,10 @@ class CactiSecureHeaders {
 
 /** A secret store driver with one field of every kind the pages handle. */
 class CredentialPagesFakeProvider extends AbstractProvider {
+	protected function urlFields() : array {
+		return ['endpoint'];
+	}
+
 	public array $testReturn = [true, 'Reached the fake store'];
 
 	public function type() : string {
@@ -385,13 +390,18 @@ function cp_load_credential_types(string $root) : array {
 	return $credential_types;
 }
 
+/** Records a replication to the collectors instead of contacting them. */
+function credentials_replicate_config() : void {
+	$GLOBALS['cp_replicated'] = ($GLOBALS['cp_replicated'] ?? 0) + 1;
+}
+
 /** Load the credential library functions the pages call, unchanged. */
 function cp_load_library(string $root) : void {
 	foreach (['credentials_encrypt', 'credentials_try_encrypt', 'credentials_cross_field_error', 'credentials_decrypt', 'credentials_properties', 'credentials_secret_is_set', 'credentials_types', 'credentials_type_options', 'credentials_get_type'] as $function) {
 		cacti_fixture_source_function($root . '/lib/credentials.php', $function, '');
 	}
 
-	foreach (['credentials_provider_registry', 'credentials_provider_driver', 'credentials_provider_type_options', 'credentials_provider_properties', 'credentials_provider_get', 'credentials_provider_options', 'credentials_provider_test'] as $function) {
+	foreach (['credentials_provider_registry', 'credentials_provider_driver', 'credentials_provider_type_options', 'credentials_provider_properties', 'credentials_provider_get', 'credentials_provider_options', 'credentials_provider_test', 'credentials_provider_validate_config'] as $function) {
 		cacti_fixture_source_function($root . '/lib/credential_providers.php', $function, '');
 	}
 	$GLOBALS['credential_types']           = cp_load_credential_types($root);

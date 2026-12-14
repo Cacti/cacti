@@ -291,6 +291,8 @@ function form_save(): never {
 	}
 
 	if ($new_id) {
+		credentials_replicate_config();
+
 		raise_message('cred_saved', __('Credential saved.'), MESSAGE_LEVEL_INFO);
 		cacti_redirect('credentials.php', ['action' => 'edit', 'id' => $new_id]);
 	}
@@ -331,6 +333,8 @@ function form_actions(): void {
 					db_execute_prepared('UPDATE credentials SET enabled = \'\' WHERE id = ?', [$id]);
 				}
 			}
+
+			credentials_replicate_config();
 		}
 
 		cacti_redirect('credentials.php');

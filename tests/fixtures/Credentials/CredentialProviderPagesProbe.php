@@ -117,13 +117,16 @@ refused(save(['name' => ' '] + $fake), 'prov_noname', ['action' => 'edit', 'id' 
 refused(save($fake, ['cp_no_encryption']), 'prov_noenc', ['action' => 'edit', 'id' => null, 'type' => 'fakestore']);
 
 // A new provider stores its secrets encrypted and constrains its drop-downs.
+$GLOBALS['cp_replicated'] = 0;
 $redirect = save(['mode' => 'zzz'] + $fake);
 $row      = saved();
 \cp_assert($redirect->params === ['action' => 'edit', 'id' => 4], 'a new provider opens its edit page');
 \cp_assert(\cacti_decrypt_secret($row['props']['token']) === 't0k' && \cacti_decrypt_secret($row['props']['cert']) === 'PEM DATA' && !str_contains($row['properties'], 't0k'), 'secrets are stored encrypted');
 \cp_assert($row['props']['mode'] === 'a' && $row['props']['endpoint'] === 'https://store' && !isset($row['props']['token_opt']) && $row['enabled'] === 'on', 'an undeclared mode falls back to its default');
 
+\cp_assert($GLOBALS['cp_replicated'] === 1, 'a saved provider is replicated to the collectors');
 refused(save(['token_confirm' => 'other'] + $fake), 'prov_mismatch', ['action' => 'edit', 'id' => null, 'type' => 'fakestore']);
+\cp_assert($GLOBALS['cp_replicated'] === 1, 'a refused save replicates nothing');
 
 // A blank secret keeps the stored one; clearing an optional one empties it.
 save(['id' => '1', 'endpoint' => 'https://vault', 'token' => '', 'token_confirm' => '', 'cert' => '', 'token_opt_clear' => 'on', 'enabled' => null] + $fake);
@@ -142,6 +145,7 @@ $row = saved();
 refused(save(['token' => '', 'token_confirm' => ''] + $fake), 'prov_req_token', ['action' => 'edit', 'id' => null, 'type' => 'fakestore']);
 refused(save($fake, ['cp_encrypt_fails']), 'prov_encfail', ['action' => 'edit', 'id' => null, 'type' => 'fakestore']);
 refused(save(['endpoint' => ''] + $fake), 'prov_req_endpoint', ['action' => 'edit', 'id' => null, 'type' => 'fakestore']);
+refused(save(['endpoint' => 'http://store'] + $fake), 'prov_invalid_endpoint', ['action' => 'edit', 'id' => null, 'type' => 'fakestore']);
 refused(save(['notes' => "bad\xff"] + $fake), 'prov_encode', ['action' => 'edit', 'id' => null, 'type' => 'fakestore']);
 
 // A provider switched to another type does not inherit the old secrets.
@@ -158,7 +162,9 @@ seed();
 
 seed();
 \cp_request(['selected_items' => serialize([1, '2']), 'drp_action' => '1']);
+$GLOBALS['cp_replicated'] = 0;
 \cp_assert(\cp_expect_redirect(fn () => form_actions())->path === 'credential_providers.php', 'the delete returns to the list');
+\cp_assert($GLOBALS['cp_replicated'] === 1, 'the bulk delete is replicated to the collectors once');
 $providers = $GLOBALS['cp_tables']['credential_providers'];
 \cp_assert(isset($providers[1]) && !isset($providers[2]) && isset($providers[3]), 'only the unused provider is deleted');
 \cp_assert(isset($GLOBALS['cp_messages']['prov_inuse_1']) && $GLOBALS['cp_messages']['prov_inuse_1'][1] === MESSAGE_LEVEL_WARN && !isset($GLOBALS['cp_messages']['prov_inuse_2']), 'the provider in use is reported');
@@ -174,8 +180,9 @@ foreach (['2' => 'on', '3' => ''] as $action => $enabled) {
 
 seed();
 \cp_request(['selected_items' => 'not serialized', 'drp_action' => '1']);
+$GLOBALS['cp_replicated'] = 0;
 \cp_expect_redirect(fn () => form_actions());
-\cp_assert($GLOBALS['cp_sql'] === [], 'an unreadable selection changes nothing');
+\cp_assert($GLOBALS['cp_sql'] === [] && $GLOBALS['cp_replicated'] === 0, 'an unreadable selection changes and replicates nothing');
 
 \cp_request(['chk_1' => 'on', 'chk_404' => 'on', 'drp_action' => '1']);
 form_actions();

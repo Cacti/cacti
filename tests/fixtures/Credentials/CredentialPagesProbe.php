@@ -119,6 +119,7 @@ refused(save($userpass, ['cp_no_encryption']), 'cred_noenc', ['action' => 'edit'
 
 // A new local credential stores the secret encrypted and stamps the owner.
 $_SESSION['sess_user_id'] = 7;
+$GLOBALS['cp_replicated'] = 0;
 $redirect                 = save($userpass);
 $row                      = saved();
 \cp_assert($redirect->params === ['action' => 'edit', 'id' => 5], 'a new credential opens its edit page');
@@ -126,8 +127,10 @@ $row                      = saved();
 \cp_assert(!str_contains($row['properties'], 'hunter2'), 'the plaintext never reaches the stored properties');
 \cp_assert($row['user_id'] === 7 && $row['provider_id'] === 0 && $row['enabled'] === 'on' && $row['props']['username'] === 'bob', 'the new row carries owner, provider and fields');
 \cp_assert(!in_array('START TRANSACTION', \cp_statements(), true), 'a local credential needs no provider lock');
+\cp_assert($GLOBALS['cp_replicated'] === 1, 'a saved credential is replicated to the collectors');
 
 refused(save(['password_confirm' => 'hunter3'] + $userpass), 'cred_mismatch', ['action' => 'edit', 'id' => null, 'type' => 'userpass']);
+\cp_assert($GLOBALS['cp_replicated'] === 1, 'a refused save replicates nothing');
 
 // A blank secret on an unchanged credential keeps the stored ciphertext and owner.
 save(['id' => '1', 'password' => '', 'password_confirm' => '', 'enabled' => null] + $userpass);
@@ -170,15 +173,18 @@ seed();
 foreach (['1' => null, '2' => 'on', '3' => ''] as $action => $enabled) {
 	seed();
 	\cp_request(['selected_items' => serialize(['1', 2]), 'drp_action' => $action]);
+	$GLOBALS['cp_replicated'] = 0;
 	\cp_assert(\cp_expect_redirect(fn () => form_actions())->path === 'credentials.php', "bulk action $action returns to the list");
 	$rows = $GLOBALS['cp_tables']['credentials'];
 	\cp_assert($enabled === null ? !isset($rows[1]) && !isset($rows[2]) && isset($rows[3]) : $rows[1]['enabled'] === $enabled && $rows[2]['enabled'] === $enabled, "bulk action $action applies to exactly the selection");
+	\cp_assert($GLOBALS['cp_replicated'] === 1, "bulk action $action is replicated to the collectors once");
 }
 
 seed();
 \cp_request(['selected_items' => 'O:8:"stdClass":0:{}', 'drp_action' => '1']);
+$GLOBALS['cp_replicated'] = 0;
 \cp_expect_redirect(fn () => form_actions());
-\cp_assert($GLOBALS['cp_sql'] === [], 'an unreadable selection changes nothing');
+\cp_assert($GLOBALS['cp_sql'] === [] && $GLOBALS['cp_replicated'] === 0, 'an unreadable selection changes and replicates nothing');
 
 \cp_request(['chk_1' => 'on', 'chk_404' => 'on', 'drp_action' => '1']);
 form_actions();

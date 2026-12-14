@@ -269,3 +269,29 @@ function credentials_get_type(string $code): array|false {
 
 	return $types[$code] ?? false;
 }
+
+/**
+ * Push the credential and secret provider tables to every remote data
+ * collector that is online, so credentials_get() there sees a change at once
+ * instead of at the next full synchronization.  The secrets stay encrypted.
+ */
+function credentials_replicate_config() : void {
+	include_once(CACTI_PATH_LIBRARY . '/poller.php');
+
+	$gone_time = read_config_option('poller_interval') * 2;
+
+	$pollers = array_rekey(
+		db_fetch_assoc('SELECT id,
+			UNIX_TIMESTAMP() - UNIX_TIMESTAMP(last_status) AS last_polled
+			FROM poller
+			WHERE id > 1
+			AND disabled = ""'),
+		'id', 'last_polled'
+	);
+
+	foreach ($pollers as $poller_id => $last_polled) {
+		if ($last_polled < $gone_time) {
+			replicate_out((int) $poller_id, 'credentials');
+		}
+	}
+}

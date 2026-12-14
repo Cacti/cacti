@@ -130,6 +130,20 @@ function form_save(): never {
 		cacti_redirect('credential_providers.php', ['action' => 'edit', 'id' => $id > 0 ? $id : null, 'type' => $type]);
 	}
 
+	// refuse an address, header value or path the driver would never send
+	$submitted = [];
+
+	foreach ($config_fields as $fname => $field) {
+		$submitted[$fname] = isset_request_var($fname) ? (string) get_nfilter_request_var($fname) : '';
+	}
+
+	$config_errors = credentials_provider_validate_config($type, $submitted);
+
+	if (cacti_sizeof($config_errors)) {
+		raise_message('prov_invalid_' . array_key_first($config_errors), (string) reset($config_errors), MESSAGE_LEVEL_ERROR);
+		cacti_redirect('credential_providers.php', ['action' => 'edit', 'id' => $id > 0 ? $id : null, 'type' => $type]);
+	}
+
 	/* a stored secret only stays valid for the destination it was entered for:
 	 * when the address, account, region, auth method or TLS trust changes,
 	 * every stored secret has to be entered again */
@@ -230,6 +244,8 @@ function form_save(): never {
 	$new_id = sql_save($save, 'credential_providers');
 
 	if ($new_id) {
+		credentials_replicate_config();
+
 		raise_message('prov_saved', __('Secret provider saved.'), MESSAGE_LEVEL_INFO);
 		cacti_redirect('credential_providers.php', ['action' => 'edit', 'id' => $new_id]);
 	}
@@ -286,6 +302,8 @@ function form_actions(): void {
 					db_execute_prepared('UPDATE credential_providers SET enabled = \'\' WHERE id = ?', [$id]);
 				}
 			}
+
+			credentials_replicate_config();
 		}
 
 		cacti_redirect('credential_providers.php');
