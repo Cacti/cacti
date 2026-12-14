@@ -161,3 +161,12 @@ test('the External Link form keeps the entered URL when another field fails', fu
 	expect($keep)->not->toBeFalse();
 	expect($keep)->toBeLessThan($check);
 });
+
+test('the Mail tab keeps the Sendmail path while another mail service is used', function () {
+	$source = file_get_contents(dirname(__DIR__, 3) . '/settings.php');
+	$start  = strpos($source, 'function initMail()');
+	$mail   = substr($source, $start, strpos($source, 'function initBoostCache()') - $start);
+
+	expect($source)->toContain("!(\$field_name == 'settings_sendmail_path' && get_nfilter_request_var('settings_how') != '1') &&");
+	expect($mail)->not->toContain("\$('#settings_sendmail_path').val('');");
+});
