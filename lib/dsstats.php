@@ -1174,6 +1174,11 @@ function dsstats_rrdtool_init() {
 
 	$command = cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' - ';
 
+	/* replace the shell, so that dsstats_rrdtool_close() ends RRDtool itself */
+	if ($config['cacti_server_os'] == 'unix') {
+		$command = 'exec ' . $command;
+	}
+
 	$process = proc_open($command, $fds, $pipes);
 
 	/* make stdin/stdout/stderr non-blocking */
