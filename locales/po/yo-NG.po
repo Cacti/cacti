@@ -17888,6 +17888,16 @@ msgstr "Àkókò tí ó kẹ́yìn tí Olùkójọpọ̀ Dátà yìí bá ibùd�
 msgid "No Data Collectors Found"
 msgstr "Kò Sí Àwọn Olùkójọpọ̀ Dátà Kankan Tí A Rí"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Kò Sí Àwọn Olùkójọpọ̀ Dátà Kankan Tí A Rí"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Àyẹ̀wò RRD"

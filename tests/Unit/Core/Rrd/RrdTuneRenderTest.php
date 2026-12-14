@@ -241,13 +241,14 @@ test('rrdtool_tune_execute honours the control character guard', function () {
 		return true;
 	};
 
-	// a command carrying control characters must never reach the executor, but
-	// the surrounding resize bookkeeping and rename still run
+	// a command carrying control characters must never reach the executor, and
+	// a resize.rrd left by an earlier run must not replace the RRDfile
 	rrdtool_tune_execute($target, array('resize' => array("0 GROW 10\x01")), $executor);
 
 	expect($commands)->toBe(array());
-	expect(file_get_contents($target))->toBe('resized');
+	expect(file_get_contents($target))->toBe('target');
 
+	@unlink($dir . '/resize.rrd');
 	@unlink($target);
 	@rmdir($dir);
 	$GLOBALS['config']['config_options_array']['storage_location'] = 0;
@@ -261,17 +262,18 @@ test('rrdtool_tune dispatches to the execute path when not showing the source', 
 
 	$target = $dir . '/data.rrd';
 	file_put_contents($target, 'target');
-	// control characters keep the real rrdtool_execute from running while the
-	// resize rename is still exercised through the default executor
-	file_put_contents($dir . '/resize.rrd', 'resized');
+	// control characters keep the real rrdtool_execute from running, and unlike
+	// the printers the execute path has no output
 
 	$diff = array(
 		'resize' => array("0 GROW 10\x01"),
 	);
 
+	ob_start();
 	rrdtool_tune($target, $diff, false);
 
-	expect(file_get_contents($target))->toBe('resized');
+	expect(ob_get_clean())->toBe('')
+		->and(file_get_contents($target))->toBe('target');
 
 	@unlink($target);
 	@rmdir($dir);

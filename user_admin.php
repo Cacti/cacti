@@ -595,12 +595,6 @@ function form_save() {
 			$password = $old_password;
 		} else {
 			$password = compat_password_hash(get_nfilter_request_var('password'), PASSWORD_DEFAULT);
-
-			if ($password != $old_password) {
-				db_execute_prepared('DELETE FROM user_auth_cache
-					WHERE user_id = ?',
-					array(get_nfilter_request_var('id')));
-			}
 		}
 
 		/* check duplicate username */
@@ -627,7 +621,14 @@ function form_save() {
 			}
 		}
 
-		if (get_nfilter_request_var('must_change_password') == 'on' && get_nfilter_request_var('password_change') != 'on') {
+		/* only a local account has a password to change here, and the form does
+		   not submit the Change Password box for any other realm */
+		$must_change_password = get_nfilter_request_var('realm', 0) == 0 ? get_nfilter_request_var('must_change_password', '') : '';
+
+		/* keep the chosen realm when the save is refused */
+		$_SESSION['sess_field_values']['realm'] = get_nfilter_request_var('realm', 0);
+
+		if ($must_change_password == 'on' && get_nfilter_request_var('password_change') != 'on') {
 			raise_message('password_change');
 			$_SESSION['sess_error_fields']['must_change_password'] = 'must_change_password';
 		}
@@ -642,7 +643,7 @@ function form_save() {
 		}
 
 		$save['password']             = $password;
-		$save['must_change_password'] = form_input_validate(get_nfilter_request_var('must_change_password', ''), 'must_change_password', '', true, 3);
+		$save['must_change_password'] = form_input_validate($must_change_password, 'must_change_password', '', true, 3);
 		$save['password_change']      = form_input_validate(get_nfilter_request_var('password_change', ''), 'password_change', '', true, 3);
 		$save['show_tree']            = form_input_validate(get_nfilter_request_var('show_tree', ''), 'show_tree', '', true, 3);
 		$save['show_list']            = form_input_validate(get_nfilter_request_var('show_list', ''), 'show_list', '', true, 3);
@@ -668,6 +669,12 @@ function form_save() {
 			$_SESSION['sess_error_fields']['password'] = 'password';
 		}
 
+		/* re-enabling a disabled account starts a new inactivity period, or the
+		   inactive account policy disables it again on the next maintenance run */
+		if (!empty($save['id']) && $save['enabled'] == 'on' && ($original_user['enabled'] ?? '') != 'on') {
+			$save['lastlogin'] = time();
+		}
+
 		$save['email_address']        = form_input_validate(get_nfilter_request_var('email_address', ''), 'email_address', '', true, 3);
 
 		if ($save['email_address'] != '' && filter_var($save['email_address'], FILTER_VALIDATE_EMAIL) === false) {
@@ -681,20 +688,6 @@ function form_save() {
 			$save['failed_attempts'] = 0;
 		}
 
-		/* remove any stored tokens in case of account take over */
-		if ($save['must_change_password'] == 'on') {
-			db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', array($save['id']));
-			db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', array($save['id']));
-		}
-
-		/* disabling here has to revoke like user_disable() does, or the account
-		   keeps its remember-me token and stays logged in on its current session */
-		if (!empty($save['id']) && $save['enabled'] != 'on') {
-			db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', array($save['id']));
-			db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', array($save['id']));
-			db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', array($save['id']));
-		}
-
 		$is_new_user = empty($save['id']);
 
 		$save = api_plugin_hook_function('user_admin_setup_sql_save', $save);
@@ -703,6 +696,20 @@ function form_save() {
 			$user_id = sql_save($save, 'user_auth');
 
 			if ($user_id) {
+				/* drop remember-me tokens only once the new password is stored; the
+				   sessions are ended below */
+				if (!$is_new_user && $save['password'] !== $old_password) {
+					db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', array($user_id));
+				}
+
+				/* a forced password change or a disabled account revokes every session and
+				   remember-me token, like user_disable() does, but only once it is stored */
+				if (!$is_new_user && ($save['must_change_password'] == 'on' || $save['enabled'] != 'on')) {
+					db_execute_prepared('DELETE FROM user_auth_cache WHERE user_id = ?', array($user_id));
+					db_execute_prepared('DELETE FROM user_auth_row_cache WHERE user_id = ?', array($user_id));
+					db_execute_prepared('DELETE FROM sessions WHERE user_id = ?', array($user_id));
+				}
+
 				log_user_action($save['username'], $is_new_user ? 'created' : 'edited');
 
 				if (!$is_new_user) {
@@ -722,7 +729,7 @@ function form_save() {
 					$must_change = ($original_user['must_change_password'] ?? '') !== 'on' && $save['must_change_password'] === 'on';
 
 					/* a lock, a new password or a forced password change ends the sessions the user has open */
-					if ((!$was_locked && $is_locked) || $password != $old_password || $must_change) {
+					if ((!$was_locked && $is_locked) || $save['password'] !== $old_password || $must_change) {
 						auth_revoke_user_sessions($user_id);
 					}
 				}
@@ -1975,6 +1982,36 @@ function settings_edit($header_label) {
     User Administration
    -------------------------- */
 /**
+ * Prepare the Authentication Realm of the user form.  A browser submits the first realm when none is
+ * selected, so a realm the list leaves out, such as a disabled domain, is added. The realm chosen
+ * before a refused save is selected again.
+ *
+ * @param array $fields The form fields.
+ * @param array $user The stored user, or an empty array for a new one.
+ *
+ * @return array The form fields.
+ */
+function user_edit_realm_fields($fields, $user) {
+	/* there is no list at all when domains are used and none is enabled */
+	if (!is_array($fields['realm']['array'])) {
+		$fields['realm']['array'] = array(0 => __('Local'));
+	}
+
+	if (isset($user['realm']) && !isset($fields['realm']['array'][$user['realm']])) {
+		$name = $user['realm'] > 1000 ? db_fetch_cell_prepared('SELECT domain_name FROM user_domains WHERE domain_id = ?', array($user['realm'] - 1000)) : '';
+
+		$fields['realm']['array'][$user['realm']] = !empty($name) ? $name : __('Unavailable');
+	}
+
+	/* form_dropdown() passes over a kept value of 0, which is Local */
+	if (isset($_SESSION['sess_field_values']['realm'])) {
+		$fields['realm']['value'] = (string) $_SESSION['sess_field_values']['realm'];
+	}
+
+	return $fields;
+}
+
+/**
  * -------------------------- User Administration --------------------------. Used as part of
  * Cacti's user admin functionality.
  *
@@ -2064,10 +2101,12 @@ function user_edit() {
 
 		html_start_box(__esc('User Management %s', $header_label), '100%', '', '3', 'center', '');
 
+		$form_fields = user_edit_realm_fields($fields_user_user_edit_host, (isset($user) ? $user : array()));
+
 		draw_edit_form(
 			array(
 				'config' => array('no_form_tag' => true),
-				'fields' => inject_form_variables($fields_user_user_edit_host, (isset($user) ? $user : array()))
+				'fields' => inject_form_variables($form_fields, (isset($user) ? $user : array()))
 			)
 		);
 

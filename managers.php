@@ -935,10 +935,12 @@ function form_save() {
 
 			if ($save['snmp_version'] == 3 && ($save['snmp_password'] != get_nfilter_request_var('snmp_password_confirm'))) {
 				raise_message(4);
+				$_SESSION['sess_error_fields']['snmp_password'] = 'snmp_password';
 			}
 
 			if ($save['snmp_version'] == 3 && ($save['snmp_priv_passphrase'] != get_nfilter_request_var('snmp_priv_passphrase_confirm'))) {
 				raise_message(4);
+				$_SESSION['sess_error_fields']['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
 			}
 
 			$manager_id = 0;

@@ -17984,6 +17984,16 @@ msgstr "पिछली बार इस डेटा कलेक्टर क�
 msgid "No Data Collectors Found"
 msgstr "कोई डेटा संग्राहक नहीं मिला"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "कोई डेटा संग्राहक नहीं मिला"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "चेक चलाएं"

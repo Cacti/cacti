@@ -17939,6 +17939,16 @@ msgstr "Lokacin ƙarshe da aka daidaita wannan Mai Tattara Bayanai gaba ɗaya da
 msgid "No Data Collectors Found"
 msgstr "Ba a Samu Masu Tattara Bayanai Ba"
 
+#: pollers.php
+#, fuzzy
+#| msgid "No Data Collectors Found"
+msgid "The Data Collector id is not valid."
+msgstr "Ba a Samu Masu Tattara Bayanai Ba"
+
+#: pollers.php
+msgid "Enter the database password to save a changed connection."
+msgstr ""
+
 #: rrdcheck.php
 msgid "RRD check"
 msgstr "Binciken RRD"

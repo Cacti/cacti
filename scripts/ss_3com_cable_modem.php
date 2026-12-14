@@ -59,6 +59,7 @@ function ss_3com_cable_modem() {
  * @return array{0: string, 1: int}
  */
 function ss_3com_cable_modem_collect() {
+	// the modem answers on its fixed private address, so private destinations stay allowed
 	$page = cacti_http('http://192.168.100.1/cgibin/opcfg', 10);
 
 	if ($page === false) {

@@ -296,26 +296,18 @@ function set_user_setting($config_name, $value, $user = -1) {
  * @return bool True if a value exists, false if a value does not exist.
  */
 function user_setting_exists($config_name, $user_id) {
-	static $user_setting_values = array();
-
-	if (!isset($user_setting_values[$config_name])) {
-		$value = 0;
-		if (db_table_exists('settings_user')) {
-			$value = db_fetch_cell_prepared('SELECT COUNT(*)
-				FROM settings_user
-				WHERE name = ?
-				AND user_id = ?',
-				array($config_name, $user_id));
-		}
-
-		if ($value !== false && $value > 0) {
-			$user_setting_values[$config_name] = true;
-		} else {
-			$user_setting_values[$config_name] = false;
-		}
+	if (!db_table_exists('settings_user')) {
+		return false;
 	}
 
-	return $user_setting_values[$config_name];
+	/* not cached: the answer depends on the user as well as the name, and a setting can be saved or cleared later in the request */
+	$value = db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM settings_user
+		WHERE name = ?
+		AND user_id = ?',
+		array($config_name, $user_id));
+
+	return ($value !== false && $value > 0);
 }
 
 /**
@@ -595,7 +587,7 @@ function set_config_option($config_name, $value, $remote = false) {
 		array($config_name, $value));
 
 	if ($remote && !is_remote_path_setting($config_name)) {
-		$gone_time = read_config_option('poller_interval') * 2;
+		$gone_time = 2 * read_poller_interval();
 
 		$pollers = array_rekey(
 			db_fetch_assoc('SELECT id,
@@ -985,6 +977,22 @@ function read_config_option($config_name, $force = false) {
 }
 
 /**
+ * Finds the Poller Interval in seconds. The stored value can be empty, text,
+ * zero or negative, for example after a hand edit of the settings table. None
+ * of those is an interval, so the default of the setting applies, which keeps
+ * arithmetic and SQL built from the interval valid.
+ *
+ * @param bool $force Pull the data from the database, as read_config_option() does.
+ *
+ * @return int The Poller Interval, always greater than zero.
+ */
+function read_poller_interval($force = false) {
+	$interval = (int) read_config_option('poller_interval', $force);
+
+	return $interval > 0 ? $interval : 300;
+}
+
+/**
  * Checks the user settings and if the user selected theme is set, returns it otherwise returns
  * the system default. Used as part of Cacti's lib functionality.
  *
@@ -1357,6 +1365,11 @@ function raise_message_html($message_id, $message = '', $message_level = MESSAGE
 
 	if ($need_session) {
 		cacti_session_start();
+	}
+
+	/* text stored in place of the list is shown as one error, so keep it as an entry */
+	if (isset($_SESSION['sess_messages']) && !is_array($_SESSION['sess_messages'])) {
+		$_SESSION['sess_messages'] = empty($_SESSION['sess_messages']) ? array() : array('custom_error' => array('level' => MESSAGE_LEVEL_ERROR, 'message' => $_SESSION['sess_messages']));
 	}
 
 	if (!isset($_SESSION['sess_messages'])) {
@@ -3585,6 +3598,90 @@ function get_data_source_path($local_data_id, $expand_paths) {
 }
 
 /**
+ * data_source_path_rra_names - the names that a stored path can have below the RRA directory
+ *
+ * A stored path can be relative, start with a placeholder or be absolute, and can
+ * hold repeated slashes, "." or ".." parts, backslashes and surrounding blanks. All
+ * spellings of one file give the same name. The file does not have to exist.
+ *
+ * @param string $path The stored data source path
+ * @param string $root The RRA directory
+ * @param string $base The Cacti installation directory
+ *
+ * @return array The names relative to the RRA directory. A path outside of it has none.
+ */
+function data_source_path_rra_names($path, $root, $base) {
+	if (strpos($path, "\0") !== false) {
+		return array();
+	}
+
+	$path     = str_replace(array('<path_rra>', '<path_cacti>'), array($root, $base), trim($path));
+	$resolved = realpath($root);
+	$names    = array();
+
+	// Core joins a path with one or more slashes, so an empty or "." part does not change the file
+	$clean = static function ($value) {
+		$parts = array();
+
+		foreach (explode('/', $value) as $part) {
+			if ($part === '..') {
+				array_pop($parts);
+			} elseif ($part !== '' && $part !== '.') {
+				$parts[] = $part;
+			}
+		}
+
+		return ($value !== '' && $value[0] === '/' ? '/' : '') . implode('/', $parts);
+	};
+
+	$roots = array($clean(str_replace(DIRECTORY_SEPARATOR, '/', $root)));
+
+	if ($resolved !== false) {
+		$roots[] = $clean(str_replace(DIRECTORY_SEPARATOR, '/', $resolved));
+	}
+
+	$is_full  = static function ($value) {
+		return preg_match('~^(?:/|[a-z]:)~i', $value) === 1;
+	};
+
+	$relative = static function ($value) use ($roots, $is_full) {
+		foreach ($roots as $directory) {
+			if (strncasecmp($value, $directory . '/', strlen($directory) + 1) === 0) {
+				return substr($value, strlen($directory) + 1);
+			}
+		}
+
+		return $is_full($value) ? '' : $value;
+	};
+
+	// A backslash separates directories on Windows and can be part of a name elsewhere
+	foreach (array_unique(array($path, str_replace('\\', '/', $path))) as $value) {
+		$value   = $clean($value);
+		$names[] = $relative($value);
+
+		if ($resolved === false || $value === '') {
+			continue;
+		}
+
+		// The path can also reach the file through a link
+		$full      = $is_full($value) ? $value : $roots[0] . '/' . $value;
+		$slash     = (int) strrpos($full, '/');
+		$directory = realpath(substr($full, 0, $slash) . '/');
+
+		if ($directory !== false) {
+			$file = $directory . substr($full, $slash);
+
+			if (is_link($file)) {
+				$file = (string) realpath($file);
+			}
+			$names[] = $relative($clean(str_replace(DIRECTORY_SEPARATOR, '/', $file)));
+		}
+	}
+
+	return array_values(array_unique(array_filter($names, 'strlen')));
+}
+
+/**
  * data_source_path_within_rra - checks that an expanded RRD path stays in the RRA dir
  *
  * Containment is both lexical and realpath-based: the path must sit under the
@@ -5625,7 +5722,8 @@ function sanitize_uri($uri) {
 
 	if (strpos($uri, 'graph_view.php')) {
 		if (!strpos($uri, 'action=')) {
-			$uri = $uri . (strpos($uri, '?') ? '&':'?') . 'action=' . get_nfilter_request_var('action');
+			$action = get_nfilter_request_var('action');
+			$uri    = $uri . (strpos($uri, '?') ? '&':'?') . 'action=' . (is_array($action) ? '' : $action);
 		}
 	}
 
@@ -7343,7 +7441,7 @@ function calculate_percentiles($data, $percentile = 95, $whisker = false) {
  * @return string The resulting string.
  */
 function get_timeinstate($host) {
-	$interval = read_config_option('poller_interval');
+	$interval = read_poller_interval();
 	if ($host['availability_method'] == 0) {
 		$time = 0;
 	} elseif (isset($host['instate'])) {
@@ -10857,19 +10955,230 @@ function escape_page_action(array $actions, $drp_action, string $default = ''): 
 }
 
 /**
+ * Tests whether an address is publicly routable, for cacti_http() callers that must not reach
+ * internal services. Loopback, private (RFC 1918, ULA), link-local, shared address space
+ * (100.64.0.0/10), unspecified, multicast, reserved, benchmarking, documentation and the other
+ * IANA special-purpose ranges are refused. IPv6 is accepted only from global unicast 2000::/3.
+ * An IPv4-mapped, IPv4-translated or NAT64 (64:ff9b::/96) address is judged by the IPv4 address
+ * it carries. IPv4-compatible (::/96) and 6to4 (2002::/16) addresses are refused whatever they
+ * carry, since both are deprecated. The rules match the develop branch's address guard. Used as
+ * part of Cacti's lib functionality.
+ *
+ * @param string $ip An IPv4 or IPv6 address literal, without brackets.
+ *
+ * @return bool True when the address may be connected to.
+ */
+function cacti_http_is_public_address($ip) {
+	$binary = @inet_pton((string) $ip);
+
+	if ($binary === false) {
+		return false;
+	}
+
+	if (strlen($binary) === 16) {
+		// mapped ::ffff:0:0/96, translated ::ffff:0:0:0/96 and NAT64 64:ff9b::/96 connect to the IPv4 tail
+		if (cacti_https_proxy_trusted($ip, array('::ffff:0:0/96', '::ffff:0:0:0/96', '64:ff9b::/96'))) { // NOSONAR special-purpose ranges to refuse, not hosts to connect to
+			return cacti_http_is_public_address((string) inet_ntop(substr($binary, 12, 4)));
+		}
+
+		$special = array(
+			'::/96', '100::/64', '100:0:0:1::/64', '64:ff9b:1::/48', '2001::/23', '2001:db8::/32', // NOSONAR special-purpose ranges to refuse, not hosts to connect to
+			'2002::/16', '3fff::/20', '5f00::/16', 'fc00::/7', 'fe80::/10', 'ff00::/8', // NOSONAR special-purpose ranges to refuse, not hosts to connect to
+		);
+
+		if (!cacti_https_proxy_trusted($ip, array('2000::/3')) || cacti_https_proxy_trusted($ip, $special)) { // NOSONAR special-purpose ranges to refuse, not hosts to connect to
+			return false;
+		}
+	} else {
+		$special = array(
+			'0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', // NOSONAR special-purpose ranges to refuse, not hosts to connect to
+			'192.0.0.0/24', '192.0.2.0/24', '192.88.99.0/24', '192.168.0.0/16', '198.18.0.0/15', // NOSONAR special-purpose ranges to refuse, not hosts to connect to
+			'198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4', // NOSONAR special-purpose ranges to refuse, not hosts to connect to
+		);
+
+		if (cacti_https_proxy_trusted($ip, $special)) {
+			return false;
+		}
+	}
+
+	return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+}
+
+/**
+ * Tests whether a URL host is a plain DNS name or an address literal. Percent-encoding, non-ASCII
+ * bytes, numeric shorthand such as 2130706433 or 0177.0.0.1 and IPv6 zone ids are refused, since
+ * they can be read one way when checked and another way when connected. Internationalized names
+ * must be given in their ASCII (xn--) form. Used as part of Cacti's lib functionality.
+ *
+ * @param string $host The host from parse_url(); an IPv6 literal keeps its brackets.
+ *
+ * @return bool True when the host is in a canonical spelling.
+ */
+function cacti_http_is_canonical_host($host) {
+	$host = (string) $host;
+
+	if (substr($host, 0, 1) === '[' || substr($host, -1) === ']') {
+		return strlen($host) > 2 && $host[0] === '[' && substr($host, -1) === ']'
+			&& filter_var(substr($host, 1, -1), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false;
+	}
+
+	if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+		return true;
+	}
+
+	if (strlen($host) > 253 || preg_match('/^[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?)*$/iD', $host) !== 1) {
+		return false;
+	}
+
+	// a final label that is a number in any base is an address to the resolver, not a name
+	$last = substr($host, (int) strrpos('.' . $host, '.'));
+
+	return preg_match('/^(0x[0-9a-f]*|[0-9]+)$/iD', $last) !== 1;
+}
+
+/**
+ * Looks up a name's addresses for cacti_http_public_addresses(). IPv4 addresses come from the
+ * system resolver, so names set in the hosts file resolve as they do for any other request; IPv6
+ * addresses come from DNS. One family failing does not lose the other. Used as part of Cacti's
+ * lib functionality.
+ *
+ * @param string $name The name to look up.
+ *
+ * @return array Records in the dns_get_record() shape, with an 'ip' or 'ipv6' key.
+ */
+function cacti_http_lookup($name) {
+	$records = array();
+
+	foreach (@gethostbynamel($name) ?: array() as $ip) {
+		$records[] = array('type' => 'A', 'ip' => $ip);
+	}
+
+	return array_merge($records, @dns_get_record($name, DNS_AAAA) ?: array());
+}
+
+/**
+ * Resolves a URL host once and returns its addresses when every one of them is public. A host
+ * that answers with both a public and an internal address is refused as a whole. Used as part of
+ * Cacti's lib functionality.
+ *
+ * @param string $host The host from parse_url(); an IPv6 literal keeps its brackets.
+ * @param callable|null $lookup Returns dns_get_record() style records for a name; null uses
+ *                              cacti_http_lookup(). Tests pass their own so no DNS query is made.
+ *
+ * @return array The public addresses, or an empty array when there are none or any is not public.
+ */
+function cacti_http_public_addresses($host, $lookup = null) {
+	$bare = trim((string) $host, '[]');
+
+	if (filter_var($bare, FILTER_VALIDATE_IP) !== false) {
+		$ips = array($bare);
+	} else {
+		$lookup  = ($lookup === null) ? 'cacti_http_lookup' : $lookup;
+		$records = @call_user_func($lookup, $bare);
+		$ips     = array();
+
+		foreach (is_array($records) ? $records : array() as $record) {
+			if (isset($record['ip'])) {
+				$ips[] = $record['ip'];
+			} elseif (isset($record['ipv6'])) {
+				$ips[] = $record['ipv6'];
+			}
+		}
+	}
+
+	foreach ($ips as $ip) {
+		if (!cacti_http_is_public_address($ip)) {
+			return array();
+		}
+	}
+
+	return $ips;
+}
+
+/**
+ * Rewrites a cacti_http() request so it connects to an address that was already checked, rather
+ * than resolving the name a second time when connecting. The name still goes in the Host header
+ * and is the name the TLS certificate is checked against. This is the pattern the Remote Data
+ * Collector requests use. Used as part of Cacti's lib functionality.
+ *
+ * @param array $parts The parse_url() parts of the requested URL.
+ * @param string $ip The checked address to connect to.
+ * @param array $options The stream context options built for the request.
+ *
+ * @return array The URL to open and the stream context options to open it with.
+ */
+function cacti_http_pin_request(array $parts, $ip, array $options) {
+	$scheme = strtolower($parts['scheme']);
+	$port   = isset($parts['port']) ? (int) $parts['port'] : ($scheme === 'https' ? 443 : 80);
+	$target = (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) ? '[' . $ip . ']' : $ip;
+
+	$url  = $scheme . '://' . $target . ':' . $port;
+	$url .= isset($parts['path']) ? $parts['path'] : '/';
+	$url .= isset($parts['query']) ? '?' . $parts['query'] : '';
+
+	$options['http']['header'] .= 'Host: ' . $parts['host'] . (isset($parts['port']) ? ':' . $port : '') . "\r\n";
+
+	if ($scheme === 'https') {
+		$options['ssl']['peer_name'] = trim($parts['host'], '[]');
+	}
+
+	return array($url, $options);
+}
+
+/**
+ * Opens the first of a list of requests that gets a response. A request that gets no response
+ * at all, because the address cannot be reached, falls through to the next one; a request that
+ * gets any HTTP response, including an error status, ends the list. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @param array $targets Pairs of the URL to open and its stream context options.
+ * @param mixed &$headers By-ref response headers of the request that answered, or an empty array.
+ *
+ * @return string|false The response body, or false when no request got a response.
+ */
+function cacti_http_open(array $targets, &$headers) {
+	$headers = array();
+	$body    = false;
+
+	foreach ($targets as [$target, $options]) {
+		function_exists('http_clear_last_response_headers') && http_clear_last_response_headers();
+
+		$body    = @file_get_contents($target, false, stream_context_create($options));
+		$headers = function_exists('http_get_last_response_headers') ? (array) http_get_last_response_headers() : (isset($http_response_header) ? $http_response_header : array());
+
+		if (!empty($headers)) {
+			return $body;
+		}
+	}
+
+	return $body;
+}
+
+/**
  * SSRF-hardened HTTP GET. Wraps file_get_contents() with a stream context that enables TLS peer
  * verification, disables redirect-following, and rejects non-http(s) schemes. Callers may pass an
  * optional host allowlist; if set, only matching hostnames pass. Used as part of Cacti's lib
  * functionality.
  *
+ * With the 'deny_private' option, the host must be spelled canonically, carry no user name or
+ * password, and resolve only to public addresses (see cacti_http_is_public_address()); the request
+ * is then pinned to each checked address in turn until one answers. The option is off by default because data input scripts
+ * use this function to reach devices on the local network.
+ *
+ * The request never goes through a proxy: PHP's http stream wrapper ignores the http_proxy family
+ * of environment variables, and an explicit context does not inherit a proxy set with
+ * stream_context_set_default(). Cacti 1.2 has no outbound HTTP proxy setting.
+ *
  * @param string $url Absolute http(s) URL to fetch.
  * @param int $timeout Seconds before the request is aborted.
  * @param array $allowlist Optional case-insensitive list of allowed hostnames (exact match).
  * @param mixed &$status By-ref HTTP status code, or 0 on transport failure.
+ * @param array $options Optional: 'deny_private' (bool) refuses non-public destinations;
+ *                       'lookup' (callable) replaces cacti_http_lookup() for tests.
  *
  * @return mixed Response body string on 2xx, false on any failure.
  */
-function cacti_http($url, $timeout = 10, array $allowlist = array(), &$status = 0) {
+function cacti_http($url, $timeout = 10, array $allowlist = array(), &$status = 0, array $options = array()) {
 	$status = 0;
 
 	$parts = parse_url((string) $url);
@@ -10899,7 +11208,7 @@ function cacti_http($url, $timeout = 10, array $allowlist = array(), &$status = 
 		'allow_self_signed' => read_config_option('allow_unsafe_https') == 'on' ? true : false,
 	) : array();
 
-	$ctx = stream_context_create(array(
+	$context = array(
 		'http' => array(
 			'method'          => 'GET',
 			'timeout'         => (int) $timeout,
@@ -10909,9 +11218,29 @@ function cacti_http($url, $timeout = 10, array $allowlist = array(), &$status = 
 			'header'          => "Accept: */*\r\nConnection: close\r\n",
 		),
 		'ssl' => $ssl,
-	));
+	);
 
-	$body = @file_get_contents($url, false, $ctx);
+	if (!empty($options['deny_private'])) {
+		if (isset($parts['user']) || isset($parts['pass']) || !cacti_http_is_canonical_host($parts['host'])) {
+			return false;
+		}
+
+		$addresses = cacti_http_public_addresses($parts['host'], isset($options['lookup']) ? $options['lookup'] : null);
+
+		if (empty($addresses)) {
+			return false;
+		}
+
+		$targets = array();
+
+		foreach ($addresses as $address) {
+			$targets[] = cacti_http_pin_request($parts, $address, $context);
+		}
+	} else {
+		$targets = array(array($url, $context));
+	}
+
+	$body = cacti_http_open($targets, $http_response_header);
 
 	if (version_compare(PHP_VERSION, '8.4.0', '>=')) {
 		$http_response_header = http_get_last_response_headers();
