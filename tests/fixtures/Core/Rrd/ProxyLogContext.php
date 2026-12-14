@@ -28,6 +28,8 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
+// Started before the slices load, so the changed-line gate credits the lines this fixture runs to lib/rrd.php.
+require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 require_once dirname(__DIR__, 4) . '/include/global_constants.php';
 
