@@ -28,7 +28,7 @@ test('another page is not named after an External Link in its address', function
 });
 
 test('the External Link page is named after its link, escaped', function () {
-	expect(CactiExternalLinkTitle\link_title('link.php', '/cacti/link.php?id=2'))->toBe('Ops &lt;Board&gt; External Link ');
+	expect(CactiExternalLinkTitle\link_title('link.php', '/cacti/link.php?id=2'))->toBe('External Link Ops &lt;Board&gt;');
 });
 
 test('a missing External Link raises no warning', function () {

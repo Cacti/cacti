@@ -73,8 +73,8 @@ function link_navigation(string $style, string $type) : string {
 }
 
 test('the page title names the External Link after the page path', function () {
-	expect(link_navigation('TAB', 'title'))->toBe('Console > External Link Wiki & Docs');
-	expect(link_navigation('CONSOLE', 'title'))->toBe('Console > External Link Wiki & Docs');
+	expect(link_navigation('TAB', 'title'))->toBe('Console > External Link Wiki &amp; Docs');
+	expect(link_navigation('CONSOLE', 'title'))->toBe('Console > External Link Wiki &amp; Docs');
 });
 
 test('the breadcrumbs still name the link once', function () {
