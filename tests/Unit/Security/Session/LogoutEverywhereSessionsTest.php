@@ -136,6 +136,18 @@ test('copying a user over an existing one keeps its Logout Everywhere mark and c
 		->and($queries)->not->toContain(array('sql_save settings_user', array(9, 'logout_everywhere')));
 });
 
+test('a copied user keeps its own lockout, login and password history, a new one starts without any', function () {
+	$existing = session_revoke_probe(array('mode' => 'copy'));
+	$fresh    = session_revoke_probe(array('mode' => 'copy', 'to' => 'fresh'));
+
+	expect($existing['user_auth'])->toMatchArray(array('id' => 9, 'locked' => '', 'failed_attempts' => 1, 'lastfail' => 200,
+		'lastlogin' => 200, 'lastchange' => 200, 'password_history' => 'own-hashes'))
+		->and($existing['queries'])->toContain(array('reset_user_perms', array(9)))
+		->and($fresh['user_auth'])->toMatchArray(array('id' => 0, 'username' => 'fresh', 'locked' => '', 'failed_attempts' => 0,
+		'lastfail' => 0, 'lastlogin' => -1, 'lastchange' => -1, 'password_history' => '-1'))
+		->and(array_column($fresh['queries'], 0))->not->toContain('reset_user_perms');
+});
+
 test('a sign in records the time Logout Everywhere is compared with', function () {
 	$result = session_revoke_probe(array('mode' => 'transition'));
 
