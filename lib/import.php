@@ -3059,13 +3059,23 @@ function import_new_dependencies(&$xml_array, $import_hashes, $hash_cache) {
 	$pending  = array_values(array_intersect_key($objects, $selected));
 	$found    = array();
 
+	/* the cache of existing objects keeps the profiles under the table name, not the hash type */
+	$cache_types = array('data_source_profile' => 'data_source_profiles');
+
 	while (cacti_sizeof($pending)) {
 		$object = array_shift($pending);
 
 		preg_match_all('/hash_[a-f0-9]{2}(?:[a-f0-9]{4})?([a-f0-9]{32})/', serialize($xml_array[$object[0]]), $matches);
 
 		foreach (array_unique($matches[1]) as $reference) {
-			if (isset($objects[$reference]) && !isset($selected[$reference]) && !isset($hash_cache[$objects[$reference][1]['type']][$reference])) {
+			if (!isset($objects[$reference]) || isset($selected[$reference])) {
+				continue;
+			}
+
+			$type = $objects[$reference][1]['type'];
+			$type = (isset($cache_types[$type]) ? $cache_types[$type] : $type);
+
+			if (!isset($hash_cache[$type][$reference])) {
 				$selected[$reference] = true;
 				$pending[]            = $objects[$reference];
 				$found[]              = $objects[$reference][1];
