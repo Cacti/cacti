@@ -3966,7 +3966,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 						break;
 					case GRAPH_ITEM_TYPE_GPRINT_AVERAGE:
 						if (!isset($graph_data_array['graph_nolegend'])) {
-							$text_format = rrdtool_escape_string(htmle($graph_variables['text_format'][$graph_item_id]));
+							$text_format = rrdtool_escape_gprint_text(htmle($graph_variables['text_format'][$graph_item_id]), (string) $graph_item['gprint_text']);
 
 							if ($graph_item['vdef_id'] == '0') {
 								$txt_graph_items .= 'GPRINT:' . $data_source_name . ':AVERAGE:' . cacti_escapeshellarg($text_format . $graph_item['gprint_text'] . $hardreturn[$graph_item_id]) . ' ';
@@ -3978,7 +3978,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 						break;
 					case GRAPH_ITEM_TYPE_GPRINT_LAST:
 						if (!isset($graph_data_array['graph_nolegend'])) {
-							$text_format = rrdtool_escape_string(htmle($graph_variables['text_format'][$graph_item_id]));
+							$text_format = rrdtool_escape_gprint_text(htmle($graph_variables['text_format'][$graph_item_id]), (string) $graph_item['gprint_text']);
 
 							if ($graph_item['vdef_id'] == '0') {
 								$txt_graph_items .= 'GPRINT:' . $data_source_name . ':LAST:' . cacti_escapeshellarg($text_format . $graph_item['gprint_text'] . $hardreturn[$graph_item_id]) . ' ';
@@ -3990,7 +3990,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 						break;
 					case GRAPH_ITEM_TYPE_GPRINT_MAX:
 						if (!isset($graph_data_array['graph_nolegend'])) {
-							$text_format = rrdtool_escape_string(htmle($graph_variables['text_format'][$graph_item_id]));
+							$text_format = rrdtool_escape_gprint_text(htmle($graph_variables['text_format'][$graph_item_id]), (string) $graph_item['gprint_text']);
 
 							if ($graph_item['vdef_id'] == '0') {
 								$txt_graph_items .= 'GPRINT:' . $data_source_name . ':MAX:' . cacti_escapeshellarg($text_format . $graph_item['gprint_text'] . $hardreturn[$graph_item_id]) . ' ';
@@ -4002,7 +4002,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 						break;
 					case GRAPH_ITEM_TYPE_GPRINT_MIN:
 						if (!isset($graph_data_array['graph_nolegend'])) {
-							$text_format = rrdtool_escape_string(htmle($graph_variables['text_format'][$graph_item_id]));
+							$text_format = rrdtool_escape_gprint_text(htmle($graph_variables['text_format'][$graph_item_id]), (string) $graph_item['gprint_text']);
 
 							if ($graph_item['vdef_id'] == '0') {
 								$txt_graph_items .= 'GPRINT:' . $data_source_name . ':MIN:' . cacti_escapeshellarg($text_format . $graph_item['gprint_text'] . $hardreturn[$graph_item_id]) . ' ';
@@ -4017,7 +4017,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							$text_format = rrdtool_escape_string(htmle(str_pad($graph_variables['text_format'][$graph_item_id], $pad_number)));
 						} elseif (isset($graph_data_array['graph_nolegend'])) {
 							if (isset($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]])) {
-								$text_format = $legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]];
+								$text_format = rrdtool_escape_string(htmle($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]]));
 							} else {
 								$text_format = '';
 							}
@@ -4051,7 +4051,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							}
 						}
 
-						$text_format                        = trim(preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
+						$text_format                        = trim((string) preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
 						$xport_meta['legend'][$text_format] = $graph_item_color_code;
 
 						break;
@@ -4060,7 +4060,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							$text_format = rrdtool_escape_string(htmle(str_pad($graph_variables['text_format'][$graph_item_id], $pad_number)));
 						} elseif (isset($graph_data_array['graph_nolegend'])) {
 							if (isset($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]])) {
-								$text_format = $legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]];
+								$text_format = rrdtool_escape_string(htmle($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]]));
 							} else {
 								$text_format = '';
 							}
@@ -4086,7 +4086,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							}
 						}
 
-						$text_format                        = trim(preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
+						$text_format                        = trim((string) preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
 						$xport_meta['legend'][$text_format] = $graph_item_color_code;
 
 						break;
@@ -4097,7 +4097,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							$text_format = rrdtool_escape_string(htmle(str_pad($graph_variables['text_format'][$graph_item_id], $pad_number)));
 						} elseif (isset($graph_data_array['graph_nolegend'])) {
 							if (isset($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]])) {
-								$text_format = $legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]];
+								$text_format = rrdtool_escape_string(htmle($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]]));
 							} else {
 								$text_format = '';
 							}
@@ -4115,7 +4115,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							}
 						}
 
-						$text_format                        = trim(preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
+						$text_format                        = trim((string) preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
 						$xport_meta['legend'][$text_format] = $graph_item_color_code;
 
 						break;
@@ -4124,7 +4124,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							$text_format = rrdtool_escape_string(htmle(str_pad($graph_variables['text_format'][$graph_item_id], $pad_number)));
 						} elseif (isset($graph_data_array['graph_nolegend'])) {
 							if (isset($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]])) {
-								$text_format = $legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]];
+								$text_format = rrdtool_escape_string(htmle($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]]));
 							} else {
 								$text_format = '';
 							}
@@ -4143,7 +4143,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 							}
 						}
 
-						$text_format                        = trim(preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
+						$text_format                        = trim((string) preg_replace('/[^a-z0-9 _()]/i', '', $text_format));
 						$xport_meta['legend'][$text_format] = $graph_item_color_code;
 
 						break;
@@ -4384,12 +4384,44 @@ function rrdtool_atomic_write(string $path, string $contents, string $allowed_ro
 	}
 }
 
+/**
+ * Escape graph text for an RRDtool argument.
+ *
+ * RRDtool reads a backslash in front of a colon as an escaped colon and has no escape for the
+ * backslash itself, so text that ends in a backslash would absorb the separator after it.  Graphs
+ * are drawn with --pango-markup, which lets that last backslash be written as a character
+ * reference.  Other backslashes are left alone: \n, \l, \r, \j and \t are alignment codes.
+ *
+ * @param string $text           The text, already escaped for markup
+ * @param bool   $ignore_percent False doubles percent signs for a GPRINT format
+ *
+ * @return string The escaped text
+ */
 function rrdtool_escape_string(string $text, bool $ignore_percent = true) : string {
+	$text = preg_replace('/\\\\(\s*)\z/', '&#92;$1', $text) ?? $text;
+
 	if ($ignore_percent) {
 		return str_replace(['"', ':'], ['\"', '\:'], $text);
 	} else {
 		return str_replace(['"', ':', '%'], ['\"', '\:', '%%'], $text);
 	}
+}
+
+/**
+ * Escape the text in front of a GPRINT preset.  A GPRINT format takes one conversion, so a percent
+ * sign in the text is literal once the preset supplies it; one already written as %% is kept.
+ *
+ * @param string $text        The text, already escaped for markup
+ * @param string $gprint_text The GPRINT preset that follows the text
+ *
+ * @return string The escaped text
+ */
+function rrdtool_escape_gprint_text(string $text, string $gprint_text) : string {
+	if (str_contains($gprint_text, '%')) {
+		$text = preg_replace('/%%?/', '%%', $text) ?? $text;
+	}
+
+	return rrdtool_escape_string($text);
 }
 
 function rrdtool_function_xport(int $local_graph_id, int $rra_id, array $xport_data_array, array &$xport_meta, int $user = 0) : mixed {
