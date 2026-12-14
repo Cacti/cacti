@@ -288,6 +288,10 @@ function generate_data_source_path($local_data_id) {
 function update_data_source_title_cache($local_data_id) {
 }
 
+function template_row_belongs_to($table, $id, $object_id, $live) {
+	return true;
+}
+
 function update_poller_cache($local_data_id, $commit = false) {
 }
 

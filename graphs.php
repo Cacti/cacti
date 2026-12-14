@@ -312,6 +312,14 @@ function form_save() {
 			set_request_var('host_id', '0');
 		}
 
+		/* a stale or altered form must not overwrite the row of a template or another graph */
+		if ((!isempty_request_var('local_graph_id') || !isempty_request_var('graph_template_graph_id')) && !template_row_belongs_to('graph_templates_graph', get_request_var('graph_template_graph_id'), get_request_var('local_graph_id'), true)) {
+			raise_message('graph_mismatch', __('The Graph no longer exists or does not match this form.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: graphs.php?header=false&action=graph_edit&id=' . get_request_var('local_graph_id'));
+			exit;
+		}
+
 		$save1['id']                   = get_nfilter_request_var('local_graph_id');
 		$save1['host_id']              = get_request_var('host_id');
 		$save1['graph_template_id']    = get_nfilter_request_var('graph_template_id');

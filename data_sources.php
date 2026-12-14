@@ -136,6 +136,34 @@ switch (get_request_var('action')) {
 function form_save() {
 	csrf_require_post();
 
+	if (isset_request_var('save_component_data') || isset_request_var('save_component_data_source')) {
+		/* ================= input validation ================= */
+		get_filter_request_var('local_data_id');
+		get_filter_request_var('data_template_data_id');
+		get_filter_request_var('current_rrd');
+		get_filter_request_var('_data_template_id');
+		/* ==================================================== */
+
+		/* the data source itself, and not the form, says whether it uses a template */
+		$template_id = (int) db_fetch_cell_prepared('SELECT dt.id
+			FROM data_local AS dl
+			INNER JOIN data_template AS dt
+			ON dt.id = dl.data_template_id
+			WHERE dl.id = ?',
+			array(get_request_var('local_data_id')));
+
+		/* a stale or altered form must not overwrite the rows of a template or another data source, or add
+		 * a second row to one; the form names its data source item only while no template is in use */
+		if (((!isempty_request_var('local_data_id') || !isempty_request_var('data_template_data_id')) && !template_row_belongs_to('data_template_data', get_request_var('data_template_data_id'), get_request_var('local_data_id'), true)) ||
+			(isset_request_var('save_component_data_source') && (int) get_request_var('_data_template_id') !== $template_id) ||
+			($template_id === 0 && !isempty_request_var('current_rrd') && !template_row_belongs_to('data_template_rrd', get_request_var('current_rrd'), get_request_var('local_data_id'), true))) {
+			raise_message('data_source_mismatch', __('The Data Source Item no longer exists or does not belong to this Data Source.'), MESSAGE_LEVEL_ERROR);
+
+			header('Location: data_sources.php?header=false&action=ds_edit&id=' . get_request_var('local_data_id'));
+			exit;
+		}
+	}
+
 	if ((isset_request_var('save_component_data_source_new')) && (!isempty_request_var('data_template_id'))) {
 		$save['id']               = get_filter_request_var('local_data_id');
 		$save['host_id']          = get_filter_request_var('host_id');
@@ -771,7 +799,16 @@ function data_edit($incform = true) {
 function ds_rrd_remove() {
 	/* ================= input validation ================= */
 	get_filter_request_var('id');
+	get_filter_request_var('local_data_id');
 	/* ==================================================== */
+
+	if (!template_row_belongs_to('data_template_rrd', get_request_var('id'), get_request_var('local_data_id'), true)) {
+		raise_message('data_source_mismatch', __('The Data Source Item no longer exists or does not belong to this Data Source.'), MESSAGE_LEVEL_ERROR);
+
+		header('Location: data_sources.php?header=false&action=ds_edit&id=' . get_request_var('local_data_id'));
+
+		return;
+	}
 
 	db_execute_prepared('DELETE FROM data_template_rrd
 		WHERE id = ?',

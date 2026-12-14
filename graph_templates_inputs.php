@@ -169,6 +169,7 @@ function input_remove() {
 
 	if (!graph_template_input_relationships_are_valid((int) get_request_var('id'), (int) get_request_var('graph_template_id'), array())) {
 		cacti_log('ERROR: Graph input delete refused a cross-template relationship', false, 'SECURITY');
+		raise_message('graph_input_mismatch', __('The Graph Item Input no longer exists or does not belong to this Graph Template.'), MESSAGE_LEVEL_ERROR);
 
 		return;
 	}

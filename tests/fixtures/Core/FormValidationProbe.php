@@ -436,8 +436,8 @@ try {
 			$GLOBALS['graph_color_alpha'] = array('FF' => '100%');
 
 			/* item 380 belongs to graph template 40, item 11522 to template 380 and item 5 to graph 9 */
-			$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER, graph_template_id INTEGER, local_graph_id INTEGER, task_item_id INTEGER)');
-			$pdo->exec('INSERT INTO graph_templates_item VALUES (380, 40, 0, 1), (11522, 380, 0, 1), (5, 0, 9, 1)');
+			$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER, graph_template_id INTEGER, local_graph_id INTEGER, task_item_id INTEGER, local_graph_template_item_id INTEGER DEFAULT 0)');
+			$pdo->exec('INSERT INTO graph_templates_item (id, graph_template_id, local_graph_id, task_item_id) VALUES (380, 40, 0, 1), (11522, 380, 0, 1), (5, 0, 9, 1)');
 
 			$item = array('save_component_item' => '1', 'sequence' => '3', 'task_item_id' => '1', '_task_item_id' => '1',
 				'color_id' => '0', 'alpha' => 'FF', 'graph_type_id' => '7', 'cdef_id' => '0', 'vdef_id' => '0',
@@ -455,6 +455,7 @@ try {
 
 			$files = array('gt_item' => 'graph_templates_items.php', 'graph_item' => 'graphs_items.php', 'gt_input' => 'graph_templates_inputs.php');
 
+			probe_load('lib/template.php', 'template_row_belongs_to');
 			probe_load($files[$case], 'form_save');
 			probe_request($requests[$scenario]);
 			\FormProbe\form_save();
