@@ -900,3 +900,17 @@ test('script_server reads the environment from --environ', function () {
 	[, $output] = clihard_run('script_server.php', array('--environ=realtime', '--poller=1'), "quit\n");
 	expect($output)->toContain('Parent is realtime');
 });
+
+test('batchgapfix and poller_recovery exit non-zero on invalid parameters', function () {
+	clihard_fixture();
+
+	foreach (array('cli/batchgapfix.php', 'poller_recovery.php') as $script) {
+		[$status, $output] = clihard_run($script, array('--bogus'));
+		expect($status)->toBe(1, $script . "\n" . $output)
+			->and($output)->toContain('Invalid Parameter');
+	}
+
+	[, $output] = clihard_run('poller_recovery.php', array('--version'));
+	expect($output)->toContain('Cacti Poller Recovery Utility')
+		->and($output)->not->toContain('Boost');
+});
