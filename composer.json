@@ -55,6 +55,7 @@
         "onelogin/php-saml": "^4.6",
         "php-mqtt/client": "^2.2",
         "phpseclib/phpseclib": "^3.0.59",
+        "psr/clock": "^1.0",
         "psr/log": "^3.0",
         "slim/slim": "^4.14",
         "stevenmaguire/oauth2-keycloak": "^6.1.0",
@@ -128,8 +129,12 @@
             "Cacti\\Logging\\": "lib/Logging/",
             "Cacti\\Console\\": "lib/Console/",
             "Cacti\\Auth\\": "lib/Auth/",
-            "Cacti\\RateLimiter\\": "lib/RateLimiter/"
-        }
+            "Cacti\\RateLimiter\\": "lib/RateLimiter/",
+            "Cacti\\Clock\\": "lib/Clock/"
+        },
+        "files": [
+            "lib/Clock/functions.php"
+        ]
     },
     "config": {
         "sort-packages": true,

@@ -1,0 +1,89 @@
+name: Clock Coverage
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/clock-coverage.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'lib/Clock/**'
+      - 'tests/phpunit-clock.xml'
+      - 'tests/Unit/Clock/**'
+      - 'tests/Helpers/Clock/**'
+      - 'tests/bootstrap-unit.php'
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/clock-coverage.yml'
+      - '.github/actions/setup-php-composer/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'lib/Clock/**'
+      - 'tests/phpunit-clock.xml'
+      - 'tests/Unit/Clock/**'
+      - 'tests/Helpers/Clock/**'
+      - 'tests/bootstrap-unit.php'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clock-coverage-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSER_ALLOW_SUPERUSER: 1
+
+jobs:
+  coverage:
+    name: Clock 100% line and mutation coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # 8.4 adds the DateTimeImmutable methods DatePoint provides on 8.3,
+        # so both versions run the suite.
+        php: ['8.3', '8.4']
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup locked PHP ${{ matrix.php }} dependencies
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: xdebug
+          extensions: intl, mysql, gd, ldap, gmp, xml, curl, json, mbstring
+          dependency-mode: locked-clock-coverage
+          install-args: --prefer-dist --no-progress --no-interaction
+
+      - name: Enforce line coverage
+        env:
+          XDEBUG_MODE: coverage
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest \
+            --configuration=tests/phpunit-clock.xml \
+            --fail-on-skipped \
+            --coverage \
+            --coverage-text \
+            --min=100
+
+      - name: Enforce mutation score
+        env:
+          XDEBUG_MODE: coverage
+        run: |
+          set -euo pipefail
+          include/vendor/bin/pest \
+            --configuration=tests/phpunit-clock.xml \
+            --mutate \
+            --everything \
+            --covered-only \
+            --min=100
