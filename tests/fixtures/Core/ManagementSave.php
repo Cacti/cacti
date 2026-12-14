@@ -222,6 +222,35 @@ if (str_starts_with($scenario, 'device-')) {
 		check(api_device_is_stream(7) && !api_device_is_stream(999), 'A Stream Device was not told apart from other Devices');
 		check(api_device_count_stream([7, '7', 999, 'x']) === 1 && api_device_count_stream([]) === 0, 'Stream Devices were miscounted');
 	}
+
+	// The directory made for a saved Device is the one its data source paths use
+	if ($scenario === 'device-hash-directory') {
+		define('CACTI_PATH_RRA', sys_get_temp_dir() . '/cacti-rra-' . bin2hex(random_bytes(6)));
+		define('CACTI_SERVER_OS', 'unix');
+		mkdir(CACTI_PATH_RRA);
+		$db->exec('UPDATE host SET id = 150 WHERE id = 7');
+		$directories                    = [];
+		$config['config_options_array'] = ['storage_location' => 0, 'extended_paths' => 'on', 'extended_paths_type' => 'hash_device'];
+
+		foreach (['0.5', '2.5', '20', '0', '-3', 'many', '', '1,000', '1'] as $setting) {
+			$config['config_options_array']['extended_paths_hashes'] = $setting;
+
+			$saved = api_device_save(150, 0, 'Device', 'router.example', '', 2, '', '', 161, 500, '', 1, 3, 23, 500, 1, '', '', '', '', '', '', 5, 1, 1);
+			check($saved === 150, 'The Device was not saved');
+
+			foreach (glob(CACTI_PATH_RRA . '/*/150') as $directory) {
+				$directories[] = (int) basename(dirname($directory));
+				rmdir($directory);
+				rmdir(dirname($directory));
+			}
+		}
+
+		rmdir(CACTI_PATH_RRA);
+		check($directories === [50, 0, 10, 50, 50, 50, 50, 0, 0], 'Wrong hash directories: ' . json_encode($directories));
+		print json_encode(['ok' => true]);
+
+		return;
+	}
 	$poller = $scenario === 'device-migrate' || $scenario === 'device-stream' ? 2 : 1;
 	$disabled = $scenario === 'device-migrate' || $scenario === 'device-unchanged' || $scenario === 'device-stream' ? '' : 'on';
 	$result = api_device_save(7, 0, 'Device', 'router.example', '', 2, '', '', 161, 500, $disabled, 1, 3, 23, $scenario === 'device-invalid' ? -1 : 500, 1, '', '', '', '', '', '', 5, 1, $poller);
