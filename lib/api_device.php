@@ -126,6 +126,8 @@ function api_device_remove($device_id) {
  * @return void No value is returned.
  */
 function api_device_purge_from_remote($device_ids, $poller_id = 0) {
+	global $config;
+
 	if (!is_array($device_ids)) {
 		$device_ids = array($device_ids);
 	}
@@ -154,12 +156,15 @@ function api_device_purge_from_remote($device_ids, $poller_id = 0) {
 			raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 		}
 
-		foreach($device_ids as $id) {
-			db_execute_prepared('INSERT INTO poller_command
-				(poller_id, time, action, command)
-				VALUES (?, NOW(), ?, ?)
-				ON DUPLICATE KEY UPDATE time=VALUES(time)',
-				array($poller_id, POLLER_COMMAND_PURGE, $id));
+		/* poller_commands.php on the Remote Data Collector runs this to purge itself, and must not queue it again */
+		if ($config['poller_id'] == 1) {
+			foreach($device_ids as $id) {
+				db_execute_prepared('INSERT INTO poller_command
+					(poller_id, time, action, command)
+					VALUES (?, NOW(), ?, ?)
+					ON DUPLICATE KEY UPDATE time=VALUES(time)',
+					array($poller_id, POLLER_COMMAND_PURGE, $id));
+			}
 		}
 	}
 }
@@ -1302,12 +1307,12 @@ function api_device_save($id, $device_template_id, $description, $hostname, $snm
 			}
 
 			if ($previous_poller > 1 && $poller_id != $previous_poller) {
-				if (remote_poller_up($previous_poller)) {
-					api_device_purge_from_remote($device_id, $previous_poller);
-				} else {
-					raise_message('poller_down_' . $save['id'], __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $previous_poller), MESSAGE_LEVEL_WARN);
+				/* a Remote Data Collector that is down gets a purge command to run once it is back */
+				if (!remote_poller_up($previous_poller)) {
 					$raised = true;
 				}
+
+				api_device_purge_from_remote($device_id, $previous_poller);
 			}
 
 			raise_message(1);

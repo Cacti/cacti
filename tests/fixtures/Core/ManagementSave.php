@@ -9,7 +9,7 @@ $root = dirname(__DIR__, 3);
 require $root . '/include/global_constants.php';
 require $root . '/lib/functions.php';
 require $root . '/lib/html_validate.php';
-$config = ['base_path' => $root, 'library_path' => $root . '/lib', 'is_web' => false, 'config_options_array' => ['storage_location' => 0, 'extended_paths' => '']];
+$config = ['poller_id' => 1, 'base_path' => $root, 'library_path' => $root . '/lib', 'is_web' => false, 'config_options_array' => ['storage_location' => 0, 'extended_paths' => '']];
 $_SESSION = [];
 $_SERVER['REQUEST_METHOD'] = 'POST';
 $db = new \PDO('sqlite::memory:');
@@ -41,6 +41,9 @@ function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false) 
 	if ($GLOBALS['scenario'] === 'site-delete-failure' && str_starts_with($sql, 'DELETE FROM sites')) {
 		return false;
 	}
+
+	// SQLite spells the MySQL upsert of a queued poller command differently
+	$sql = str_replace(array('NOW()', 'ON DUPLICATE KEY UPDATE time=VALUES(time)'), array("datetime('now')", 'ON CONFLICT (poller_id, action, command) DO UPDATE SET time = excluded.time'), $sql);
 
 	return ($db_conn ?: $GLOBALS['db'])->prepare($sql)->execute($params);
 }
@@ -78,6 +81,9 @@ function array_to_sql_or($values, $column) {
 }
 function raise_message($id, $message = '', $level = null) {
 }
+function __($text, ...$args) {
+	return $args ? vsprintf($text, $args) : $text;
+}
 function cacti_log($message, $echo = false, $subsystem = 'SYSTEM', $verbosity = 2) {
 }
 function set_config_option($name, $value) {
@@ -92,7 +98,7 @@ function api_plugin_hook_function($name, $data) {
 	return $data;
 }
 function remote_poller_up($id) {
-	return true;
+	return $GLOBALS['scenario'] !== 'device-migrate-down';
 }
 function poller_connect_to_remote($id) {
 	return $GLOBALS['remote'];
@@ -165,6 +171,7 @@ foreach ([$db, $remote] as $connection) {
 	$connection->exec('CREATE TABLE host_snmp_cache (host_id INTEGER, snmp_query_id INTEGER, field_name TEXT, field_value TEXT)');
 	$connection->exec('CREATE TABLE poller_reindex (host_id INTEGER, data_query_id INTEGER, action INTEGER)');
 	$connection->exec('CREATE TABLE poller (id INTEGER PRIMARY KEY, snmp INTEGER, script INTEGER, server INTEGER)');
+	$connection->exec('CREATE TABLE poller_command (poller_id INTEGER, time TEXT, action INTEGER, command TEXT, PRIMARY KEY (poller_id, action, command))');
 }
 $db->prepare('INSERT INTO host VALUES (
 	:id, :host_template_id, :poller_id, :site_id, :description, :hostname,
@@ -186,7 +193,7 @@ $db->exec('INSERT INTO poller_reindex VALUES (7,1,0)');
 $db->exec('INSERT INTO poller VALUES (2,0,0,0)');
 
 if (str_starts_with($scenario, 'device-')) {
-	foreach (['api_device_save', 'api_device_quick_save', 'api_device_disable_devices', 'api_device_replicate_out', 'api_device_count_stream'] as $function) {
+	foreach (['api_device_save', 'api_device_quick_save', 'api_device_disable_devices', 'api_device_replicate_out', 'api_device_count_stream', 'api_device_purge_from_remote'] as $function) {
 		cacti_fixture_source_function($root . '/lib/api_device.php', $function, __NAMESPACE__);
 	}
 	cacti_fixture_source_function($root . '/lib/database.php', 'db_in_params', __NAMESPACE__);
@@ -194,6 +201,9 @@ if (str_starts_with($scenario, 'device-')) {
 	if ($scenario === 'device-stream') {
 		$db->exec("UPDATE host SET availability_method = '7'");
 		check(api_device_count_stream(array(7, '7', 999, 'x')) === 1 && api_device_count_stream(array()) === 0, 'Stream Devices were miscounted');
+	}
+	if ($scenario === 'device-migrate-down') {
+		$db->exec("UPDATE host SET poller_id = '2'");
 	}
 	if ($scenario === 'device-remote-plugin') {
 		$db->exec('ALTER TABLE host ADD COLUMN thold_send_email TEXT');
@@ -215,6 +225,8 @@ if (str_starts_with($scenario, 'device-')) {
 		check(db_fetch_cell_prepared('SELECT poller_id FROM poller_item', [], '', true, $remote) === 2, 'Collector received stale poller items');
 	} elseif ($scenario === 'device-stream') {
 		check($result === 7 && !$replicated && db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = 7') === '1', 'A save moved a Stream Device to another Data Collector');
+	} elseif ($scenario === 'device-migrate-down') {
+		check($result === 7 && db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_command WHERE poller_id = 2 AND action = 3 AND command = ?', ['7']) === 1, 'A device moved off a down Remote Data Collector left it polling the device');
 	} elseif ($scenario === 'device-remote-plugin') {
 		check($result === 7 && db_fetch_cell_prepared('SELECT notes FROM host WHERE id = 7', [], '', true, $remote) === 'Remote notes', 'A plugin host column stopped the edit reaching the Remote Data Collector');
 	} elseif ($scenario === 'device-unchanged') {
