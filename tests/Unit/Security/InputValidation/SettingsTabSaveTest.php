@@ -71,3 +71,10 @@ test('a password mismatch refuses only the password and the rest of the tab is s
 test('the log exclusion help shows an example that excludes only the words it names', function () {
 	expect($GLOBALS['settings_tab_save']['clog_help'])->toContain("'(Admin|Login)'");
 });
+
+test('the LDAP search filter help shows well formed entities', function () {
+	$help = $GLOBALS['settings_tab_save']['ldap_help'];
+
+	expect($help)->toContain('(&amp;(objectClass=account)(uid=&lt;username&gt;))')
+		->and($help)->not->toMatch('/&gt(?!;)/');
+});

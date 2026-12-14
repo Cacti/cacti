@@ -547,9 +547,7 @@ default:
 			event.preventDefault();
 
 			if (parseInt($('#cron_interval').val()) < parseInt($('#poller_interval').val())) {
-				$('#message_container').html('<div id="message" class="textError messageBox">' + <?php print json_encode(__esc('Poller Interval must be less than Cron Interval'));?> + '</div>').show().delay(4000).slideUp('fast', function() {
-					$('#message_container').empty();
-				});
+				raiseMessage(errorReasonTitle, errorOnPage, <?php print json_encode(__esc('The Cron Interval must not be less than the Poller Interval.'));?>, MESSAGE_LEVEL_ERROR);
 				return false;
 			}
 
@@ -802,6 +800,10 @@ default:
 			$('#row_boost_rrd_update_string_length').show();
 			$('#row_boost_poller_mem_limit').show();
 			$('#row_boost_rrd_update_max_runtime').show();
+			$('#row_boost_failure_queue_max_records').show();
+			$('#row_boost_failure_retry_budget').show();
+			$('#row_boost_failure_max_retries').show();
+			$('#row_boost_failure_max_age_days').show();
 		} else {
 			$('#row_boost_rrd_update_interval').hide();
 			$('#row_boost_parallel').hide();
@@ -811,6 +813,10 @@ default:
 			$('#row_boost_rrd_update_string_length').hide();
 			$('#row_boost_poller_mem_limit').hide();
 			$('#row_boost_rrd_update_max_runtime').hide();
+			$('#row_boost_failure_queue_max_records').hide();
+			$('#row_boost_failure_retry_budget').hide();
+			$('#row_boost_failure_max_retries').hide();
+			$('#row_boost_failure_max_age_days').hide();
 		}
 	}
 
