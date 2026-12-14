@@ -42,7 +42,16 @@ function db_connect_real($device, $user, $pass, $db_name, $db_type = 'mysql', $p
 		return false;
 	}
 
-	return register_connection($device, $port, $db_name);
+	$connection = register_connection($device, $port, $db_name);
+
+	// db_connect_real() checks the schema on the default connection
+	$GLOBALS['audit_close_schema_checked'][] = default_connection() === $connection;
+
+	return $connection;
+}
+
+function default_connection() {
+	return $GLOBALS['database_sessions'][$GLOBALS['database_hostname'] . ':' . $GLOBALS['database_port'] . ':' . $GLOBALS['database_default']] ?? null;
 }
 
 function cacti_log($message, $output = false, $environ = 'CMDPHP') {
@@ -50,7 +59,7 @@ function cacti_log($message, $output = false, $environ = 'CMDPHP') {
 }
 
 function audit_finalize_request($id, $started_at = null, $verifier = null) {
-	$connection = $GLOBALS['database_sessions']['database:3306:cacti'] ?? null;
+	$connection = default_connection();
 
 	$GLOBALS['audit_close_finalized'][] = [$id, $connection, is_object($connection) && empty($connection->killed)];
 }
@@ -79,13 +88,13 @@ foreach (['audit_default_connection', 'audit_connection_details', 'audit_reconne
 
 eval('namespace AuditFinalizeAfterCloseTest;' . $code); // nosemgrep: php.lang.security.eval-use.eval-use
 
-function register_connection($host = 'database', $port = 3306, $name = 'cacti') {
+function register_connection($host = 'database', $port = 3306, $name = 'cacti', $recorded = null) {
 	$connection = new \stdClass();
 
 	$GLOBALS['database_sessions']["$host:$port:$name"] = $connection;
 	$GLOBALS['database_details'][spl_object_hash($connection)] = [
 		'database_conn'     => $connection,
-		'database_hostname' => $host,
+		'database_hostname' => $recorded ?? $host,
 		'database_username' => 'cactiuser',
 		'database_password' => 'secret',
 		'database_default'  => $name,
@@ -129,6 +138,7 @@ beforeEach(function () {
 	$GLOBALS['audit_close_finalized']   = [];
 	$GLOBALS['audit_close_logs']        = [];
 	$GLOBALS['audit_close_unreachable'] = false;
+	$GLOBALS['audit_close_schema_checked'] = [];
 });
 
 afterEach(function () {
@@ -141,7 +151,7 @@ afterEach(function () {
 	}
 
 	unset($GLOBALS['audit_close_saved'], $GLOBALS['audit_close_connects'], $GLOBALS['audit_close_finalized'],
-		$GLOBALS['audit_close_logs'], $GLOBALS['audit_close_unreachable']);
+		$GLOBALS['audit_close_logs'], $GLOBALS['audit_close_unreachable'], $GLOBALS['audit_close_schema_checked']);
 });
 
 test('an event captured before the footer closed the connection is finalized on a new one', function () {
@@ -156,6 +166,7 @@ test('an event captured before the footer closed the connection is finalized on 
 	[$id, $used, $alive] = $GLOBALS['audit_close_finalized'][0];
 
 	expect($GLOBALS['audit_close_connects'])->toBe([['database', 'cactiuser', 'secret', 'cacti', 3306, false]])
+		->and($GLOBALS['audit_close_schema_checked'])->toBe([true])
 		->and($id)->toBe(5)
 		->and($used)->not->toBe($captured)
 		->and($alive)->toBeTrue()
@@ -199,4 +210,60 @@ test('a connection without recorded details has none to reconnect with', functio
 
 	expect(audit_connection_details($captured))->not->toHaveKey('database_conn')
 		->toMatchArray(['database_hostname' => 'database', 'database_default' => 'cacti']);
+});
+
+test('a localhost connection on another port is reached again at the address it was opened on', function () {
+	$GLOBALS['database_hostname'] = 'localhost';
+	$GLOBALS['database_port']     = 3307;
+
+	// db_connect_real() keeps the slot name but records 127.0.0.1 for a TCP port
+	$captured = register_connection('localhost', 3307, 'cacti', '127.0.0.1');
+	$details  = audit_connection_details($captured);
+
+	db_close();
+
+	audit_finalize_on_connection($captured, 8, microtime(true), null, $details);
+
+	[, $used, $alive] = $GLOBALS['audit_close_finalized'][0];
+
+	expect($GLOBALS['audit_close_connects'][0][0])->toBe('127.0.0.1')
+		->and($GLOBALS['audit_close_schema_checked'])->toBe([true])
+		->and($alive)->toBeTrue()
+		->and($used->killed)->toBeTrue()
+		// the default connection names the configured server again
+		->and($GLOBALS['database_hostname'])->toBe('localhost')
+		->and($GLOBALS['database_port'])->toBe(3307)
+		->and($GLOBALS['database_sessions']['localhost:3307:cacti'])->toBeNull()
+		->and($GLOBALS['database_sessions']['127.0.0.1:3307:cacti'])->toBeNull();
+});
+
+test('a remote collector event is finalized on its local connection after the switch to the main database', function () {
+	$local   = register_connection();
+	$details = audit_connection_details($local);
+
+	// db_switch_remote_to_main() replaces the slot without closing the local connection
+	$main = register_connection();
+
+	audit_finalize_on_connection($local, 9, microtime(true), null, $details);
+
+	expect($GLOBALS['audit_close_connects'])->toBe([])
+		->and($GLOBALS['audit_close_finalized'])->toBe([[9, $local, true]])
+		->and($GLOBALS['database_sessions']['database:3306:cacti'])->toBe($main)
+		->and(isset($main->killed))->toBeFalse();
+});
+
+test('a live connection to the same database is used and left open', function () {
+	$captured = register_connection();
+	$details  = audit_connection_details($captured);
+
+	db_close();
+
+	$live = register_connection();
+
+	audit_finalize_on_connection($captured, 10, microtime(true), null, $details);
+
+	expect($GLOBALS['audit_close_connects'])->toBe([])
+		->and($GLOBALS['audit_close_finalized'])->toBe([[10, $live, true]])
+		->and($GLOBALS['database_sessions']['database:3306:cacti'])->toBe($live)
+		->and(isset($live->killed))->toBeFalse();
 });

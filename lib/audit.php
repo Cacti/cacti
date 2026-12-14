@@ -3168,8 +3168,10 @@ function audit_reconnect(array $details): mixed {
  * original connection and the switch is put back afterwards.
  *
  * A page that renders its footer has closed that connection with db_close(),
- * which kills it on the server, so the finalizer opens a new connection to
- * the same server and closes it again when it is done.
+ * which kills it on the server and forgets its details, so the finalizer
+ * reaches the same database again, on a live connection to it or a new one
+ * it closes when it is done.  While it does, the default connection names
+ * that database, so db_connect_real() checks the schema of the new handle.
  *
  * @param mixed      $connection The connection the event was inserted on.
  * @param int        $id         The audit_log.id to finalize.
@@ -3180,23 +3182,39 @@ function audit_reconnect(array $details): mixed {
  * @return void
  */
 function audit_finalize_on_connection(mixed $connection, int $id, ?float $started_at = null, ?array $verifier = null, ?array $details = null): void {
-	global $database_sessions, $database_hostname, $database_port, $database_default;
+	global $database_sessions, $database_details, $database_hostname, $database_port, $database_default;
 
-	$key      = "$database_hostname:$database_port:$database_default";
-	$current  = $database_sessions[$key] ?? null;
-	$opened   = null;
+	$saved  = null;
+	$opened = null;
 
-	// db_close() empties the session slot that owned the connection
-	if ($connection !== null && $details !== null && !in_array($connection, (array) $database_sessions, true)) {
-		$opened = audit_reconnect($details);
+	// A connection switched out of its slot, as on a remote collector, keeps its details
+	if (is_object($connection) && $details !== null && !isset(((array) $database_details)[cacti_object_hash($connection)])) {
+		$saved = [$database_hostname, $database_port, $database_default];
 
-		if (!is_object($opened)) {
-			cacti_log('WARNING: The audit event ' . $id . ' could not be finalized because its database could not be reached again.', false, 'AUDIT');
+		$database_hostname = $details['database_hostname'];
+		$database_port     = $details['database_port'];
+		$database_default  = $details['database_default'];
+	}
 
-			return;
+	$key     = "$database_hostname:$database_port:$database_default";
+	$current = $database_sessions[$key] ?? null;
+
+	if ($saved !== null && $details !== null) {
+		if (is_object($current)) {
+			$connection = $current;
+		} else {
+			$opened = audit_reconnect($details);
+
+			if (!is_object($opened)) {
+				[$database_hostname, $database_port, $database_default] = $saved;
+
+				cacti_log('WARNING: The audit event ' . $id . ' could not be finalized because its database could not be reached again.', false, 'AUDIT');
+
+				return;
+			}
+
+			$connection = $opened;
 		}
-
-		$connection = $opened;
 	}
 
 	if ($connection !== null) {
@@ -3216,6 +3234,10 @@ function audit_finalize_on_connection(mixed $connection, int $id, ?float $starte
 			}
 
 			db_close($opened);
+		}
+
+		if ($saved !== null) {
+			[$database_hostname, $database_port, $database_default] = $saved;
 		}
 	}
 }
@@ -3239,6 +3261,11 @@ function audit_request_body(array $post, int $user_id): string {
 
 	if (strlen($json) > 65536) {
 		$json = audit_json_encode(['audit_truncated' => 'The request body was larger than 64 KiB.', 'fields' => array_keys($post)]);
+	}
+
+	// Long field names can fill the limit on their own
+	if (strlen($json) > 65536) {
+		$json = audit_json_encode(['audit_truncated' => 'The request body was larger than 64 KiB.', 'field_count' => cacti_sizeof($post)]);
 	}
 
 	return $json;

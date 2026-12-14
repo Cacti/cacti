@@ -720,4 +720,16 @@ it('keeps only the field names of a request without a signed-in user, and bounds
 
 	expect($large['audit_truncated'])->toBe('The request body was larger than 64 KiB.')
 		->and($large['fields'])->toBe(['a', 'b']);
+
+	// Long field names alone fill the limit, so only their number is kept
+	$names = [];
+
+	for ($i = 0; $i < 100; $i++) {
+		$names[sprintf('%03d', $i) . str_repeat('n', 800)] = '';
+	}
+
+	$stored = audit_request_body($names, 0);
+
+	expect(strlen($stored))->toBeLessThanOrEqual(65536)
+		->and(json_decode($stored, true))->toBe(['audit_truncated' => 'The request body was larger than 64 KiB.', 'field_count' => 100]);
 });
