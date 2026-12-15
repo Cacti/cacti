@@ -1965,6 +1965,18 @@ function rrdtool_function_update(array $update_cache_array, mixed $rrdtool_pipe 
 	return $rrds_processed;
 }
 
+/** Retry the identical update once if adding a missing data source succeeded. */
+function rrdtool_update_values(int $id, string $path, string $template, string|object $command, mixed $pipe, bool $boost) : mixed {
+	$context = $boost ? 'BOOST' : 'POLLER';
+	$result  = rrdtool_execute($command, !$boost, RRDTOOL_OUTPUT_STDOUT, $pipe, $context);
+
+	if ($result === false && $template !== '' && rrdtool_add_missing_ds($id, $path, $template, $context)) {
+		return rrdtool_execute($command, !$boost, RRDTOOL_OUTPUT_STDOUT, $pipe, $context);
+	}
+
+	return $result;
+}
+
 function rrdtool_function_tune(array $rrd_tune_array) : void {
 	global $data_source_types;
 
