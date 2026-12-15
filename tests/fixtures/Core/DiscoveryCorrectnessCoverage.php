@@ -331,6 +331,8 @@ function db_like_escape(string $value) : string {
 function raise_message(mixed ...$args) : void {
 	record('message', ...$args);
 }
+function csrf_require_post() : void {
+}
 function is_error_message() : bool {
 	return !empty($_SESSION[SESS_ERROR_FIELDS]);
 }

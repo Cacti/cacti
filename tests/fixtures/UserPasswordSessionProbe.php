@@ -141,6 +141,10 @@ namespace Cacti\Test\UserPasswordSessions {
 		return (int) gnrv($name, $default);
 	}
 
+	// form_save() first refuses a request that is not a POST; these cases model an accepted POST
+	function csrf_require_post() : void {
+	}
+
 	function isrv($name) {
 		return isset($GLOBALS['fixture_request'][$name]);
 	}

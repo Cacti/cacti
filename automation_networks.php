@@ -220,6 +220,8 @@ function automation_import_process() : void {
 }
 
 function form_save() : void {
+	csrf_require_post();
+
 	if (isrv('save_component_network')) {
 		$network_id = api_networks_save($_POST);
 
