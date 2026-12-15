@@ -20772,6 +20772,12 @@ msgstr ""
 msgid "Data Collector not found."
 msgstr "Колектор Даних"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Шаблон графіка не знайдено."
+
 #~ msgid "rule_name"
 #~ msgstr "ім'я_правила"
 
