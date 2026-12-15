@@ -20636,6 +20636,12 @@ msgstr "Àfikún '%1$s' kò ṣeé Fi Ipá Yọ Kúrò nítorí pé ó ṣì j�
 msgid "Data Collector not found."
 msgstr "Àlàyé Olùkójọ Dátà"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "A kò rí Àdàkọ Àwòrán."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Èyí ni iye ọjọ́ tí ó pọ̀ jùlọ kí a tó pa àwọn àkọọ́lẹ̀ tí kò ṣiṣẹ́. Àkọọ́lẹ̀ Olùṣàkóso kò sí nínú ìlànà yìí."
 
