@@ -12,6 +12,7 @@ if (PHP_SAPI !== 'cli') {
 
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureStubs.php';
+require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 $root   = dirname(__DIR__, 3);
 $source = $root . '/lib/api_aggregate.php';
@@ -31,6 +32,8 @@ function aggregate_error_handler() : bool {
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 // the real list binder, so each IN list reaches the recorded statement as placeholders
 cacti_fixture_source_function($root . '/lib/database.php', 'db_in_params', '');
+// Keep the real legend filter when installing the recording stubs.
+cacti_fixture_source_function($root . '/lib/variables.php', 'strip_credential_variables', '');
 cacti_fixture_stub_functions(cacti_fixture_called_functions($source, []), '');
 require_once $source;
 
