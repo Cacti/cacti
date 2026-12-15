@@ -17574,11 +17574,11 @@ msgstr "Fódà Àfikún kò sí.  Tẹ̀ ẹ́ láti Fi Ipá Yọ Kúrò kí o s
 msgid "Plugin is not compatible (Pre-1.x)"
 msgstr "Àfikún kò bára mu (Ṣáájú-1.x)"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 msgid "Plugin directories can not include spaces"
 msgstr "Àwọn fódà Àfikún kò gbọdọ̀ ní ààyè òfo nínú"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 #, php-format
 msgid "Plugin directory is not correct.  Should be '%s' but is '%s'"
 msgstr "Fódà Àfikún kò tọ́.  Ó yẹ kí ó jẹ́ '%1$s' ṣùgbọ́n '%2$s' ni ó jẹ́"
@@ -20558,6 +20558,83 @@ msgstr "Ọ̀kan tàbí jù bẹ́ẹ̀ lọ lára àwọn CDEF wà ní ìlò, a
 #| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
 msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
 msgstr "Àṣẹ Ìwọlé Kọ̀!  A kò tíì ṣètò àdàkọ ìbùdó (Domain template).  Jọ̀wọ́ kàn sí Olùṣàkóso rẹ."
+
+#: automation_graph_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Graph Rule not found."
+msgstr "A Kò Rí Àwọn Òfin Igi Kankan"
+
+#: automation_snmp.php
+#, fuzzy
+#| msgid "No SNMP Option Sets Found"
+msgid "SNMP Option Set not found."
+msgstr "A Kò Rí Àwọn Àkójọ Àṣàyàn SNMP Kankan"
+
+#: automation_templates.php
+#, fuzzy
+#| msgid "Color Template not found."
+msgid "Automation Template not found."
+msgstr "A kò rí Àdàkọ Àwọ̀."
+
+#: cdef.php
+#, fuzzy
+#| msgid "VDEF not found."
+msgid "CDEF not found."
+msgstr "A kò rí VDEF."
+
+#: data_input.php
+#, fuzzy
+#| msgid "No Data Input Methods Found"
+msgid "Data Input Method or Field not found."
+msgstr "Kò sí Àwọn Ọ̀nà Àbáwọlé Dátà Tí A Rí"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "No Data Source Profiles Found"
+msgid "Data Source Profile not found."
+msgstr "Kò sí Prófáìlì Orísun Dátà Kankan tí a Rí"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Template not found."
+msgstr "A kò rí Àdàkọ Àwòrán."
+
+#: host_templates.php
+#, fuzzy
+#| msgid "Aggregate Template not found."
+msgid "Device Template not found."
+msgstr "A kò rí Àdàkọ Àpapọ̀."
+
+#: lib/plugins.php
+#, php-format
+msgid "The setup.php of Plugin %s has errors and could not be loaded.  See the Cacti log for details."
+msgstr ""
+
+#: managers.php
+#, fuzzy
+#| msgid "SNMP Notification Receivers"
+msgid "SNMP Notification Receiver not found."
+msgstr "Àwọn Olùgbà Ìfitónilétí SNMP"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin %s can not be installed.  It is not compatible, %s"
+msgstr "Àfikún '%1$s' kò ṣeé Fi Ipá Yọ Kúrò nítorí pé ó ṣì jẹ́ kòṣeémánìí fún: '%2$s'"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin '%s' can not be Uninstalled because it is still required by: '%s'"
+msgstr "Àfikún '%1$s' kò ṣeé Fi Ipá Yọ Kúrò nítorí pé ó ṣì jẹ́ kòṣeémánìí fún: '%2$s'"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector Information"
+msgid "Data Collector not found."
+msgstr "Àlàyé Olùkójọ Dátà"
 
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Èyí ni iye ọjọ́ tí ó pọ̀ jùlọ kí a tó pa àwọn àkọọ́lẹ̀ tí kò ṣiṣẹ́. Àkọọ́lẹ̀ Olùṣàkóso kò sí nínú ìlànà yìí."
