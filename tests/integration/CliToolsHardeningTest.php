@@ -803,7 +803,7 @@ test('poller_reindex_hosts releases only its own registration and fails on bad i
 
 	clihard_exec("DELETE FROM processes WHERE tasktype = 'reindex'");
 
-	foreach (array(array('--id=abc'), array('--id=999999', '--qid=abc')) as $args) {
+	foreach (array(array('--id=abc'), array('--id=999999', '--qid=abc'), array('--id=' . clihard_fixture()['host'] . '.5'), array('--id=999999', '--qid=1.5')) as $args) {
 		[$status, $output] = clihard_run('cli/poller_reindex_hosts.php', $args);
 		expect($status)->toBe(1, $output);
 	}
