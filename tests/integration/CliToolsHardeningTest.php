@@ -752,6 +752,31 @@ test('repair_database skips data sources whose device no longer exists', functio
 		->and($output)->not->toContain('Pushing out Device  ()');
 });
 
+test('repair_database reports invalid CDEFs and only checks the fields of the data input of a data source', function () {
+	$fixture = clihard_fixture();
+
+	/* a data source of Get SNMP Data (Indexed) that still has a row for the community field of Get SNMP Data */
+	$local     = clihard_insert('data_local', array('data_template_id' => $fixture['dt_dq'], 'host_id' => $fixture['host'], 'snmp_query_id' => 0, 'snmp_index' => ''));
+	$dtd       = clihard_insert('data_template_data', array('local_data_template_data_id' => 0, 'local_data_id' => $local, 'data_template_id' => $fixture['dt_dq'], 'data_input_id' => 2, 'name' => CLIHARD_PREFIX . 'stale'));
+	$community = clihard_cell("SELECT id FROM data_input_fields WHERE data_input_id = 1 AND type_code = 'snmp_community'");
+	$hostname  = clihard_cell("SELECT id FROM data_input_fields WHERE data_input_id = 1 AND type_code = 'hostname'");
+	clihard_insert('data_input_data', array('data_input_field_id' => $community, 'data_template_data_id' => $dtd, 't_value' => '', 'value' => ''));
+	clihard_insert('data_input_data', array('data_input_field_id' => $hostname, 'data_template_data_id' => $dtd, 't_value' => '', 'value' => ''));
+	clihard_exec('INSERT INTO cdef_items (hash, cdef_id, sequence, type, value) VALUES (?, 999999, 1, 4, ?)', array(bin2hex(random_bytes(16)), 'CURRENT_DATA_SOURCE'));
+
+	try {
+		[$status, $output] = clihard_run('cli/repair_database.php');
+	} finally {
+		clihard_exec('DELETE FROM cdef_items WHERE cdef_id = 999999');
+	}
+
+	expect($status)->toBe(0, $output)
+		->and($output)->toMatch('/NOTE: Found [1-9]\d* invalid CDEFs in Graph Templates\./')
+		->and($output)->toContain('NOTE: Found 0 Device SNMP issues')
+		->and($output)->not->toContain('Warning');
+	expect(clihard_cell('SELECT value FROM data_input_data WHERE data_template_data_id = ? AND data_input_field_id = ?', array($dtd, $hostname)))->toBe('');
+});
+
 test('poller_reindex_hosts releases only its own registration and fails on bad input', function () {
 	clihard_fixture();
 
