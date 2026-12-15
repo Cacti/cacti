@@ -20700,6 +20700,12 @@ msgstr "Không thể buộc gỡ cài đặt plugin '%1$s' vì nó vẫn đượ
 msgid "Data Collector not found."
 msgstr "Thông tin thu thập dữ liệu"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Không tìm thấy mẫu đồ thị."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Đây là số ngày tối đa trước khi tài khoản không hoạt động bị vô hiệu hóa. Tài khoản quản trị được loại trừ khỏi chính sách này."
 
