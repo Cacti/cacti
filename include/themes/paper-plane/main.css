@@ -1295,6 +1295,13 @@ tr>td.textInfo.right {
 	color: #000000;
 }
 
+/* the links of the light info cells, such as Show Eligible Objects and Create Graphs for this Device */
+tr>td.textInfo a.linkEditMain,
+tr>td.textInfo a.linkEditMain:visited,
+tr>td.textInfo a.linkEditMain:hover {
+	color: #145c2e;
+}
+
 .textHeader {
 	font-size: 12px;
 	font-weight: bold;
