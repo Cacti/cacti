@@ -42,6 +42,7 @@ Backported changes
 -issue#9368: Quote the data source name and output value with db_qstr() when staging poller output into the boost table
 -issue#9414: Ignore disabled User Groups when choosing the page a user lands on after signing in, and correct the Restrictive Graph Permission Method help text
 -issue#9580: Redirect a browser reload of a POST-only action URL to the bare page instead of a blank 405, without running the action
+-issue#9774: Show a graph item that has no data source as unknown in its CDEF and VDEF instead of the values of the first data source
 -issue: Create a user from the template account in the realm of the method that signed them in, not the realm posted with the sign-in form
 -issue: Fix core, import, export and utility defects, keep shipped scripts and resource files when importing bundled packages, and re-read saved settings from the database
 -issue: Pass one URI to ldap_connect() for each LDAP Server(s) entry, keeping a URI or port the entry names and never sending SSL in cleartext; close LDAP connections on every return, guard false LDAP results, read Getcn() attributes by their lower-case keys, pass the LDAP timeouts as integers, and guard the bind timeout on LDAP_OPT_TIMEOUT
