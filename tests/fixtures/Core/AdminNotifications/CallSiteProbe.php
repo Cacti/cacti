@@ -75,8 +75,8 @@ function db_fetch_cell(string $sql, string $column = '', bool $log = true, mixed
 }
 
 // a recovery that could not send every notification recorded offline
-function admin_notifications_recover(mixed $local_conn, mixed $main_conn) : bool {
-	$GLOBALS['recovered'] = [$local_conn, $main_conn];
+function admin_notifications_recover(mixed $local_conn, mixed $main_conn, int $poller_id) : bool {
+	$GLOBALS['recovered'] = [$local_conn, $main_conn, $poller_id];
 
 	return false;
 }
@@ -182,6 +182,7 @@ $GLOBALS['cacti_fixture_source_map'][$temporary] = realpath($root . '/poller_rec
 $transfer_failed                                 = (static function (string $__file) : bool {
 	$local_db_cnn_id  = 'local';
 	$remote_db_cnn_id = 'main';
+	$poller_id        = 2;
 	$transfer_failed  = false;
 
 	require $__file;
@@ -189,7 +190,7 @@ $transfer_failed                                 = (static function (string $__f
 	return $transfer_failed;
 })($temporary);
 unlink($temporary);
-check($GLOBALS['recovered'] === ['local', 'main'], 'recovery did not send from this Data Collector to the main Cacti server');
+check($GLOBALS['recovered'] === ['local', 'main', 2], 'recovery did not send from this Data Collector to the main Cacti server');
 check($transfer_failed, 'a recovery that could not send the notifications left recovery');
 
 // a remote Data Collector with notifications recorded offline starts in recovery, even without Boost rows
