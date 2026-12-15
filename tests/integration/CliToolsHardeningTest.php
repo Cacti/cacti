@@ -66,14 +66,15 @@ function clihard_pdo(): ?PDO {
 	return $pdo;
 }
 
-function clihard_run(string $script, array $args = array(), string $stdin = ''): array {
+/* with $late_coverage the coverage is written after the shutdown functions of the script ran */
+function clihard_run(string $script, array $args = array(), string $stdin = '', bool $late_coverage = false): array {
 	$root    = clihard_root();
 	$command = array(PHP_BINARY);
 	$raw     = getenv('CACTI_PR_RAW_COVERAGE');
 
 	if ($raw !== false && $raw !== '') {
 		$command[] = '-d';
-		$command[] = 'auto_prepend_file=' . $root . '/tests/Helpers/RequestCoverage.php';
+		$command[] = 'auto_prepend_file=' . $root . ($late_coverage ? '/tests/fixtures/Core/LateRequestCoverage.php' : '/tests/Helpers/RequestCoverage.php');
 	}
 
 	$command[] = $root . '/' . $script;
@@ -785,6 +786,35 @@ test('repair_database reports invalid CDEFs and only checks the fields of the da
 	expect(clihard_cell('SELECT value FROM data_input_data WHERE data_template_data_id = ? AND data_input_field_id = ?', array($dtd, $hostname)))->toBe('');
 });
 
+test('repair_database counts only the devices with SNMP issues and reports Data Templates of a missing Data Input', function () {
+	$fixture = clihard_fixture();
+
+	clihard_new_device('snmp_clean', '192.0.2.12');
+
+	/* a Get SNMP Data data source whose community differs from the one of its device */
+	$local     = clihard_insert('data_local', array('data_template_id' => $fixture['dt_plain'], 'host_id' => $fixture['host'], 'snmp_query_id' => 0, 'snmp_index' => ''));
+	$dtd       = clihard_insert('data_template_data', array('local_data_template_data_id' => 0, 'local_data_id' => $local, 'data_template_id' => $fixture['dt_plain'], 'data_input_id' => 1, 'name' => CLIHARD_PREFIX . 'community'));
+	$community = clihard_cell("SELECT id FROM data_input_fields WHERE data_input_id = 1 AND type_code = 'snmp_community'");
+	$orphan    = clihard_insert('data_template_data', array('local_data_template_data_id' => 0, 'local_data_id' => 0, 'data_template_id' => $fixture['dt_plain'], 'data_input_id' => 999999, 'name' => CLIHARD_PREFIX . 'no_input'));
+	clihard_insert('data_input_data', array('data_input_field_id' => $community, 'data_template_data_id' => $dtd, 't_value' => '', 'value' => 'stale'));
+
+	try {
+		[$status, $output]             = clihard_run('cli/repair_database.php');
+		[$force_status, $force_output] = clihard_run('cli/repair_database.php', array('--force'));
+	} finally {
+		clihard_exec('DELETE FROM data_template_data WHERE id = ?', array($orphan));
+	}
+
+	expect($status)->toBe(0, $output)
+		->and($output)->toContain('NOTE: Not repairing 1 Device SNMP issues in 1 Devices.')
+		->and($output)->toMatch('/NOTE: Found [1-9]\d* invalid Data Inputs in Data Templates\./')
+		->and($output)->not->toContain('Warning');
+	expect($force_status)->toBe(0, $force_output)
+		->and($force_output)->toContain('NOTE: Found and repaired 1 Device SNMP issues in 1 Devices.')
+		->and($force_output)->not->toContain('Warning');
+	expect(clihard_cell('SELECT value FROM data_input_data WHERE data_template_data_id = ? AND data_input_field_id = ?', array($dtd, $community)))->toBe('public');
+});
+
 test('poller_reindex_hosts releases only its own registration and fails on bad input', function () {
 	clihard_fixture();
 
@@ -835,8 +865,8 @@ test('splice_rrd defaults the final file to the new RRDfile plus .new', function
 	putenv("TMPDIR=$dir/tmp");
 
 	try {
-		[$status, $output] = clihard_run('cli/splice_rrd.php', array("--oldrrd=$dir/old.rrd", "--newrrd=$dir/new.rrd", '--dryrun'));
-		[$real_status, $real_output] = clihard_run('cli/splice_rrd.php', array("--oldrrd=$dir/old.rrd", "--newrrd=$dir/new.rrd"));
+		[$status, $output] = clihard_run('cli/splice_rrd.php', array("--oldrrd=$dir/old.rrd", "--newrrd=$dir/new.rrd", '--dryrun'), '', true);
+		[$real_status, $real_output] = clihard_run('cli/splice_rrd.php', array("--oldrrd=$dir/old.rrd", "--newrrd=$dir/new.rrd"), '', true);
 	} finally {
 		putenv('TMPDIR');
 		clihard_exec("DELETE FROM settings WHERE name = 'path_rrdtool'");
