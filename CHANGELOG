@@ -5,6 +5,7 @@ Cacti CHANGELOG
 -security#8158: Harden - Reject SHA-1 signatures across every package import path
 -security#8158: Harden - Confine automation sorting and pagination before SQL and HTML rendering
 -security#8158: Harden - Replace sibling password-reset links and revoke authentication state after reset
+-issue: Open page Help straight from www.cacti.net/docs, because docs.cacti.net now refuses Cacti's server-side page check and the Help icon did nothing
 -issue#9709: Configure SNMPv3 security through the warning capture helper, so a session that cannot be configured returns false with a fixed error message and the data source test reports the failure
 -issue#8756: Guard db_fetch_row results before reading offsets, remove dead comparisons flagged by PHPStan 2.3.6, and regenerate the PHPStan baseline so develop CI passes again
 -issue#8689: Register the database session save handler as a SessionHandlerInterface object to resolve the PHP 8.4 deprecation of individual session_set_save_handler() callbacks

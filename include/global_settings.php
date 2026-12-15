@@ -608,7 +608,7 @@ $settings['general'] = [
 	],
 	'local_documentation' => [
 		'friendly_name' => __('Local Page Help Only'),
-		'description'   => __('By default Cacti page help is located at docs.cacti.net.  However, if your system does not have access to the Internet, you may download the documentation locally in HTML format and host it in the \'docs\' location of you Cacti server.  If you choose only to leverage the local location for page help documentation, check this checkbox.'),
+		'description'   => __('By default Cacti page help is located at www.cacti.net/docs.  However, if your system does not have access to the Internet, you may download the documentation locally in HTML format and host it in the \'docs\' location of you Cacti server.  If you choose only to leverage the local location for page help documentation, check this checkbox.'),
 		'default'       => '',
 		'method'        => 'checkbox',
 	],
