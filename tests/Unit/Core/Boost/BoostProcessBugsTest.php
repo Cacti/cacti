@@ -237,12 +237,7 @@ test('non-templated data source query joins graph_templates_item before filterin
 		'/FROM data_template_rrd AS dtr\s+WHERE dtr\.local_data_id = \? AND gti\.task_item_id IS NULL/'
 	);
 
-	// Both fixed sites must have the LEFT JOIN so gti is defined.
-	$join_needle = 'LEFT JOIN graph_templates_item AS gti';
-	$count       = substr_count($contents, $join_needle);
-
-	// Three occurrences: the pre-existing correct one (templated path) plus the two fixes.
-	expect($count)->toBeGreaterThanOrEqual(3);
+	expect($contents)->toMatch('/LEFT JOIN graph_templates_item AS gti\s+ON dtr\.id = gti\.task_item_id\s+WHERE dtr\.local_data_id = \?\s+AND gti\.task_item_id IS NULL/');
 });
 
 test('boost_process_local_data_ids non-templated reset_template branch joins gti', function () use ($boostPollerPath): void {

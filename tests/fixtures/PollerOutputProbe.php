@@ -6,6 +6,7 @@ if (PHP_SAPI !== 'cli') {
 }
 $root = getenv('CACTI_POLLER_SOURCE_ROOT') ?: dirname(__DIR__, 2);
 require dirname(__DIR__, 2) . '/include/vendor/autoload.php';
+require dirname(__DIR__) . '/Helpers/FixtureCoverage.php';
 define('DATA_INPUT_TYPE_SCRIPT', 1);
 define('DATA_INPUT_TYPE_PHP_SCRIPT_SERVER', 5);
 define('DATA_INPUT_TYPE_STREAM', 7);
@@ -215,6 +216,8 @@ if ($scenario === 'partial') {
 	$state['rows'][] = probe_row(1001, $time, 'in', '44');
 } elseif ($scenario === 'mixed') {
 	$state['rows'] = [probe_row(1, $time, 'in', '42'), probe_row(1, $time + 60, 'in', '43'), probe_row(2, $time, 'in', '44')];
+} elseif ($scenario === 'coercion') {
+	$state['rows'] = [probe_row(1, $time, '', 'in:FF out:invalid', 2), probe_row(1, $time + 60, '', 'in:0 out:-42.5', 2)];
 } elseif (str_starts_with($scenario, 'fanout')) {
 	$state['rows'] = [probe_row(1, $time, '', 'value:42', $scenario === 'fanout' ? 2 : 1)];
 } elseif ($scenario === 'boundary' || $scenario === 'boundary-partial' || $scenario === 'boundary-failure' || $scenario === 'backlog') {
