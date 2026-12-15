@@ -82,6 +82,7 @@ function upgrade_1_2_32_admin_notifications() {
 			`enabled` char(2) NOT NULL DEFAULT 'on',
 			`frequency` int(10) NOT NULL DEFAULT '0',
 			`custom` char(2) NOT NULL DEFAULT '',
+			`discovered` char(2) NOT NULL DEFAULT '',
 			`last_logged` int(10) unsigned NOT NULL DEFAULT '0',
 			`last_sent` int(10) unsigned NOT NULL DEFAULT '0',
 			`total_logged` int(10) unsigned NOT NULL DEFAULT '0',
@@ -107,6 +108,11 @@ function upgrade_1_2_32_admin_notifications() {
 			ROW_FORMAT=Dynamic
 			COMMENT='Each id an Administrative Notification Pattern matched, and when it was last sent'");
 	}
+
+	/* a database that ran an earlier build of this release */
+	db_install_add_column('admin_notifications', array('name' => 'discovered', 'type' => 'char(2)', 'NULL' => false, 'default' => '', 'after' => 'custom'));
+	db_install_add_column('admin_notifications_state', array('name' => 'instance', 'type' => 'varchar(1024)', 'NULL' => false, 'default' => '', 'after' => 'notification_id'));
+	db_install_add_column('admin_notifications_state', array('name' => 'last_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'instance'));
 
 	if (!admin_notifications_available(true)) {
 		return;
@@ -153,11 +159,27 @@ function upgrade_1_2_32_admin_notifications() {
 		}
 	}
 
+	/* the LDAP and Boost failure timers that Admin Notifications replaces */
+	$timers = array(
+		'ldap_search_account_alert' => array('ldap_search_account', 3600),
+		'boost_failure_last_alert'  => array('boost_failure:queue', 86400),
+	);
+
+	foreach ($timers as $setting => $timer) {
+		$value = db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?', array($setting));
+
+		if (is_numeric($value) && $value > 0 && (!isset($migrated[$timer[0]]) || $migrated[$timer[0]]['last_sent'] < $value)) {
+			$migrated[$timer[0]] = array('last_sent' => (int) $value, 'frequency' => $timer[1]);
+		}
+
+		db_install_execute('DELETE FROM settings WHERE name = ?', array($setting));
+	}
+
 	foreach ($migrated as $id => $state) {
 		$notification = admin_notification_find($id);
 
 		if (!cacti_sizeof($notification)) {
-			admin_notification_register($id, '', $state['frequency'], 'unknown');
+			admin_notification_register($id, '', $state['frequency'], 'unknown', true, false, true);
 
 			$notification = admin_notification_find($id);
 		}
@@ -166,14 +188,14 @@ function upgrade_1_2_32_admin_notifications() {
 			continue;
 		}
 
-		db_execute_prepared('INSERT INTO admin_notifications_state
+		db_install_execute('INSERT INTO admin_notifications_state
 			(hash, notification_id, instance, last_logged, last_sent)
 			VALUES (?, ?, ?, ?, ?)
 			ON DUPLICATE KEY UPDATE last_sent = GREATEST(last_sent, VALUES(last_sent)),
 				last_logged = GREATEST(last_logged, VALUES(last_logged))',
-			array(md5($id), $notification['id'], substr($id, 0, 1024), $state['last_sent'], $state['last_sent']));
+			array(admin_notification_hash($id), $notification['id'], substr($id, 0, 1024), $state['last_sent'], $state['last_sent']));
 
-		db_execute_prepared('UPDATE admin_notifications
+		db_install_execute('UPDATE admin_notifications
 			SET last_sent = GREATEST(last_sent, ?),
 				last_logged = GREATEST(last_logged, ?),
 				total_sent = total_sent + 1,

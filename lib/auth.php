@@ -4563,16 +4563,10 @@ function auth_ldap_search_account_failed($response) {
 function auth_ldap_search_account_rejected($source, $error_text) {
 	cacti_log(sprintf('CRITICAL: The LDAP search account for %s was rejected or is not configured, so no LDAP user can log in: %s', $source, $error_text), false, 'AUTH');
 
-	/* notify once an hour rather than on every login attempt */
-	$last_alert = (int) read_config_option('ldap_search_account_alert', true);
-
-	if ($last_alert < time() - 3600) {
-		set_config_option('ldap_search_account_alert', time());
-
-		if (debounce_run_notification('ldap_search_account', 0)) {
-			admin_email(__('Cacti LDAP Search Account Error'),
-				__('The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s', html_escape($source), html_escape($error_text)));
-		}
+	/* notify once an hour by default rather than on every login attempt */
+	if (debounce_run_notification('ldap_search_account', 3600)) {
+		admin_email(__('Cacti LDAP Search Account Error'),
+			__('The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s', html_escape($source), html_escape($error_text)));
 	}
 
 	return __('Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support.');

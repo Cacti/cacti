@@ -39,6 +39,7 @@ CREATE TABLE `admin_notifications` (
   `enabled` char(2) NOT NULL DEFAULT 'on',
   `frequency` int(10) NOT NULL DEFAULT '0',
   `custom` char(2) NOT NULL DEFAULT '',
+  `discovered` char(2) NOT NULL DEFAULT '',
   `last_logged` int(10) unsigned NOT NULL DEFAULT '0',
   `last_sent` int(10) unsigned NOT NULL DEFAULT '0',
   `total_logged` int(10) unsigned NOT NULL DEFAULT '0',
