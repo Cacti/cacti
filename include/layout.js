@@ -1969,6 +1969,8 @@ function getCactiHelp(cactiPage) {
 	$.getJSON(url, function(data) {
 		if (data.status == 'Success') {
 			window.open(data.location, '_blank');
+		} else if (data.message) {
+			raiseMessage(data.title, '', data.message, MESSAGE_LEVEL_WARN);
 		}
 	});
 }
