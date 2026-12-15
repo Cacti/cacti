@@ -210,7 +210,7 @@ function form_save() : void {
 	$match_type = $notification['match_type'];
 
 	// a core notification keeps the name and pattern Cacti raises it with
-	if ($notification['source'] != 'core') {
+	if (!admin_notification_is_fixed($notification)) {
 		$name = form_input_validate(trim((string) gnrv('name')), 'name', '', false, 3);
 
 		[$pattern, $match_type] = admin_notification_parse_pattern(form_input_validate(trim((string) gnrv('pattern')), 'pattern', '', false, 3));
@@ -285,7 +285,8 @@ function form_actions() : void {
 					$core = db_fetch_cell_prepared("SELECT COUNT(*)
 						FROM admin_notifications
 						WHERE id IN ($sql_in)
-						AND source = 'core'",
+						AND source = 'core'
+						AND discovered != 'on'",
 						$selected_items);
 
 					if ($core > 0) {
@@ -297,13 +298,13 @@ function form_actions() : void {
 							SELECT id
 							FROM admin_notifications
 							WHERE id IN ($sql_in)
-							AND source != 'core'
+							AND (source != 'core' OR discovered = 'on')
 						)",
 						$selected_items);
 
 					db_execute_prepared("DELETE FROM admin_notifications
 						WHERE id IN ($sql_in)
-						AND source != 'core'",
+						AND (source != 'core' OR discovered = 'on')",
 						$selected_items);
 
 					break;
@@ -351,7 +352,7 @@ function form_actions() : void {
 			input_validate_input_number($matches[1], 'chk[1]');
 			// ====================================================
 
-			$notification = db_fetch_row_prepared('SELECT name, pattern, match_type, source
+			$notification = db_fetch_row_prepared('SELECT name, pattern, match_type, source, discovered
 				FROM admin_notifications
 				WHERE id = ?',
 				[$matches[1]]);
@@ -361,7 +362,7 @@ function form_actions() : void {
 			}
 
 			// only plugin notifications can be deleted
-			if (gnrv('drp_action') == '1' && $notification['source'] == 'core') {
+			if (gnrv('drp_action') == '1' && admin_notification_is_fixed($notification)) {
 				continue;
 			}
 
@@ -452,7 +453,7 @@ function admin_notifications_edit() : void {
 
 	$pattern_help = __('The notification ids this Admin Notification applies to.  A pattern ending in \'*\' matches every id that begins with the text before the \'*\', for example \'thold_breach:*\'.  Each matching id is debounced separately.');
 
-	if ($notification['source'] == 'core') {
+	if (admin_notification_is_fixed($notification)) {
 		$name_field = [
 			'method'        => 'custom',
 			'friendly_name' => __('Name'),
@@ -628,7 +629,8 @@ function admin_notifications() : void {
 	// list every core notification, including those never raised on a new install
 	$core_count = db_fetch_cell('SELECT COUNT(*)
 		FROM admin_notifications
-		WHERE source = "core"');
+		WHERE source = "core"
+		AND discovered != "on"');
 
 	if ($core_count < cacti_sizeof(admin_notification_known())) {
 		admin_notification_register_known();

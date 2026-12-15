@@ -82,13 +82,13 @@ ok(db_fetch_cell('SELECT COUNT(*) FROM admin_notifications') == cacti_sizeof(adm
 db_execute_prepared('UPDATE admin_notifications SET frequency = 0 WHERE id = ?', array($r['id']));
 ok(debounce_run_notification('poller_heartbeat_3', 1800) === true, 'interval changed to Never sends');
 db_execute_prepared('UPDATE admin_notifications SET frequency = 600 WHERE id = ?', array($r['id']));
-db_execute_prepared('UPDATE admin_notifications_state SET last_sent = ? WHERE hash = ?', array(time() - 601, md5('poller_heartbeat_3')));
+db_execute_prepared('UPDATE admin_notifications_state SET last_sent = ? WHERE hash = ?', array(time() - 601, admin_notification_hash('poller_heartbeat_3')));
 ok(debounce_run_notification('poller_heartbeat_3', 1800) === true, 'an expired window sends');
 ok(debounce_run_notification('poller_heartbeat_3', 1800) === false, 'a current window suppresses');
 db_execute_prepared('UPDATE admin_notifications SET enabled = "" WHERE id = ?', array($r['id']));
 ok(debounce_run_notification('poller_heartbeat_9', 0) === false, 'a disabled pattern suppresses every id');
 ok(db_fetch_cell_prepared('SELECT COUNT(*) FROM admin_notifications_state WHERE notification_id = ?', array($r['id'])) == 3, 'a disabled pattern still records each new id');
-ok(db_fetch_cell_prepared('SELECT instance FROM admin_notifications_state WHERE hash = ?', array(md5('poller_heartbeat_9'))) == 'poller_heartbeat_9', 'each instance keeps its id');
+ok(db_fetch_cell_prepared('SELECT instance FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('poller_heartbeat_9'))) == 'poller_heartbeat_9', 'each instance keeps its id');
 
 /* never debounce */
 ok(debounce_run_notification('cactid_started', 0) === true && debounce_run_notification('cactid_started', 0) === true, 'Never sends every occurrence');
@@ -109,44 +109,84 @@ ok(api_plugin_register_notification('core', 'x', 'y') === false, 'a plugin can n
 
 api_plugin_unregister_notification('fakeplug', 'thold_breach:42');
 ok(!cacti_sizeof(pattern_row('thold_breach:42')) && cacti_sizeof(pattern_row('thold_breach:*')), 'unregister removes one pattern');
-ok(db_fetch_cell_prepared('SELECT COUNT(*) FROM admin_notifications_state WHERE hash = ?', array(md5('thold_breach:42'))) == 0, 'unregister removes its state');
+ok(db_fetch_cell_prepared('SELECT COUNT(*) FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('thold_breach:42'))) == 0, 'unregister removes its state');
 api_plugin_unregister_notification('core');
 ok(cacti_sizeof(pattern_row('cactid_started')), 'core patterns can not be unregistered');
 api_plugin_register_notification('fakeplug', 'fakeplug_u', 'U');
 api_plugin_uninstall('fakeplug');
 ok(!cacti_sizeof(pattern_row('fakeplug_u')) && !cacti_sizeof(pattern_row('thold_breach:*')), 'uninstall removes the plugin patterns');
 
+/* a registration never takes over a pattern core or another plugin owns */
+ok(api_plugin_register_notification('otherplug', 'db_offline', 'Mine Now', 60) === false, 'a plugin can not take over a core pattern');
+$r = pattern_row('db_offline');
+ok($r['source'] == 'core' && $r['frequency'] == 7200 && admin_notification_is_fixed($r), 'the core pattern keeps its owner and interval');
+api_plugin_register_notification('firstplug', 'shared_id', 'First', 60);
+ok(api_plugin_register_notification('secondplug', 'shared_id', 'Second', 120) === false && pattern_row('shared_id')['source'] == 'firstplug', 'a plugin can not take over another plugin pattern');
+api_plugin_unregister_notification('secondplug');
+ok(cacti_sizeof(pattern_row('shared_id')), 'uninstalling the other plugin leaves the pattern');
+api_plugin_unregister_notification('firstplug');
+
+/* an id raised by core that no pattern knows is discovered, editable and deletable */
+ok(debounce_run_notification('core_unknown_id', 600) === true, 'a core id no pattern knows sends');
+$r = pattern_row('core_unknown_id');
+ok($r['source'] == 'core' && $r['discovered'] == 'on' && !admin_notification_is_fixed($r), 'a core-origin discovery is not fixed');
+ok(api_plugin_register_notification('claimplug', 'core_unknown_id', 'Claimed', 900) && pattern_row('core_unknown_id')['source'] == 'claimplug' && pattern_row('core_unknown_id')['discovered'] == '', 'a plugin claims an unchanged discovery');
+api_plugin_unregister_notification('claimplug');
+
+/* LDAP is debounced hourly by its pattern, not a separate timer */
+ok(pattern_row('ldap_search_account')['frequency'] == 3600, 'LDAP Search Account defaults to one hour');
+ok(debounce_run_notification('ldap_search_account', 3600) === true && debounce_run_notification('ldap_search_account', 3600) === false, 'LDAP Search Account sends once an hour');
+db_execute('UPDATE admin_notifications_state SET last_sent = 0');
+ok(debounce_run_notification('ldap_search_account', 3600) === true, 'a Reset LDAP Search Account sends again');
+
+/* a remote Data Collector that is online uses the main database, one that is offline its own */
+$saved_poller     = $config['poller_id'];
+$saved_connection = $config['connection'];
+$remote_db_cnn_id = db_connect_real($database_hostname, $database_username, $database_password, $database_default, $database_type, $database_port);
+$config['poller_id']  = 2;
+$config['connection'] = 'online';
+ok(is_object($remote_db_cnn_id) && admin_notification_db() === $remote_db_cnn_id, 'an online remote Data Collector uses the main database');
+ok(debounce_run_notification('poller_down:77', 7200) === true && db_fetch_cell_prepared('SELECT COUNT(*) FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('poller_down:77')), '', true, $remote_db_cnn_id) == 1, 'its notifications are recorded in the main database');
+$config['connection'] = 'offline';
+ok(admin_notification_db() === false, 'an offline remote Data Collector uses its own database');
+$config['poller_id']  = $saved_poller;
+$config['connection'] = $saved_connection;
+$remote_db_cnn_id     = false;
+
 /* the settings based debounce is used before the upgrade */
 db_execute('DROP TABLE admin_notifications, admin_notifications_state');
 admin_notifications_available(true);
 ok(debounce_run_notification('legacy_path', 7200) === true, 'legacy fallback sends');
-ok(db_fetch_cell('SELECT COUNT(*) FROM settings WHERE name = "debounce_' . md5('legacy_path') . '"') == 1, 'legacy fallback stores state in settings');
+ok(db_fetch_cell('SELECT COUNT(*) FROM settings WHERE name = "debounce_ab81930f9046b9eb638e262e4039b162"') == 1, 'legacy fallback stores state in settings');
 
 /* upgrade migration */
 db_execute_prepared('REPLACE INTO settings (name, value) VALUES (?, ?), (?, ?), (?, ?), (?, ?)', array(
-	'debounce_' . md5('poller_down:2'), json_encode(array('id' => 'poller_down:2', 'timestamp' => 1000, 'frequency' => 7200)),
+	'debounce_b40b73e7ae5738f5225e33261c3c6a3d', json_encode(array('id' => 'poller_down:2', 'timestamp' => 1000, 'frequency' => 7200)),
 	'debounce_db_offline', '2000',
 	'debounce_poller_down:2', '3000',
-	'debounce_' . md5('lost'), '4000',
+	'debounce_1c9a44eb2e8eaf3da1eb551da310cce7', '4000',
 ));
 db_execute_prepared('REPLACE INTO settings (name, value) VALUES (?, ?), (?, ?), (?, ?)', array(
 	'poller_output_debounce', '600',
 	'poller_runtime_exceeded', '1200',
-	'debounce_' . md5('poller_output_not_empty'), json_encode(array('id' => 'poller_output_not_empty', 'timestamp' => 5000, 'frequency' => 600)),
+	'debounce_249a3f1ca9e4a39f73d488ceaf8dee62', json_encode(array('id' => 'poller_output_not_empty', 'timestamp' => 5000, 'frequency' => 600)),
 ));
+db_execute("REPLACE INTO settings (name, value) VALUES ('ldap_search_account_alert', '6000')");
 upgrade_admin_notifications_1_3_0();
 ok(admin_notifications_available(true), 'upgrade creates the tables');
 ok(db_fetch_cell('SELECT COUNT(*) FROM settings WHERE name LIKE "debounce\_%"') == 0, 'upgrade deletes the debounce settings');
 $r = pattern_row('poller_down:*');
 ok($r['last_sent'] == 3000 && $r['total_sent'] == 1, 'migrated ids keep their newest send on the pattern');
-ok(db_fetch_cell_prepared('SELECT last_sent FROM admin_notifications_state WHERE hash = ?', array(md5('poller_down:2'))) == 3000, 'migrated id keeps its own window');
+ok(db_fetch_cell_prepared('SELECT last_sent FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('poller_down:2'))) == 3000, 'migrated id keeps its own window');
 $r = pattern_row('legacy_path');
 ok(cacti_sizeof($r) && $r['source'] == 'unknown' && $r['name'] == 'Discovered Debounce', 'an unknown id becomes an exact pattern');
 ok(db_fetch_cell('SELECT COUNT(*) FROM admin_notifications') == cacti_sizeof(admin_notification_known()) + 1, 'an id that can not be recovered is skipped');
+ok(pattern_row('legacy_path')['discovered'] == 'on', 'an unknown migrated id is a discovery');
+ok(db_fetch_cell_prepared('SELECT last_sent FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('ldap_search_account'))) == 6000 && db_fetch_cell('SELECT COUNT(*) FROM settings WHERE name = "ldap_search_account_alert"') == 0, 'the LDAP timer setting moves to its notification');
 ok(debounce_run_notification('db_offline', 7200) === true, 'a migrated window that has expired sends');
 ok(pattern_row('poller_output_not_empty:*')['frequency'] == 600 && pattern_row('poller_cycle_exceeded:*')['frequency'] == 1200, 'the former interval settings become the pattern intervals');
 ok(db_fetch_cell('SELECT COUNT(*) FROM settings WHERE name IN ("poller_output_debounce", "poller_runtime_exceeded")') == 0, 'the former interval settings are deleted');
-ok(db_fetch_cell_prepared('SELECT last_sent FROM admin_notifications_state WHERE hash = ?', array(md5('poller_output_not_empty:1'))) == 5000, 'the former shared id moves to the main Data Collector id');
+ok(db_fetch_cell_prepared('SELECT last_sent FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('poller_output_not_empty:1'))) == 5000, 'the former shared id moves to the main Data Collector id');
 
 print ($fail ? "$fail FAILURES" : 'ALL PASSED') . PHP_EOL;
 
