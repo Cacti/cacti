@@ -22,6 +22,8 @@
  * $assert_fail is reset, and before the action switch.
  */
 
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+
 $source = file_get_contents(__DIR__ . '/../../../../cmd.php');
 
 test('cmd.php parses and still contains the reindex foreach', function () use ($source) {
@@ -42,15 +44,14 @@ test('$output is emptied inside the reindex foreach before the action switch', f
 		->and($body)->toMatch('/^\s*\$output = \'\';$/m');
 });
 
-test('an unhandled action compares an empty value and not the previous one', function () use ($source) {
-	$loopStart   = strpos($source, 'foreach ($reindex as $index_item)');
-	$switchStart = strpos($source, 'switch ($index_item[\'action\'])', $loopStart);
-	$body        = substr($source, $loopStart, $switchStart - $loopStart);
+test('an unhandled action compares an empty value and not the previous one', function () {
+	$state = cacti_fixture_source_block(
+		dirname(__DIR__, 4) . '/cmd.php',
+		'CmdReindexLoopState',
+		'/foreach \(\$reindex as \$index_item\) \{(.*?)\$log_arg1/s',
+		array('output' => '42', 'assert_fail' => true)
+	);
 
-	// run the start of the loop body for an item that follows one with a value
-	$body = substr($body, strpos($body, '{') + 1);
-	$body = substr($body, 0, strpos($body, '$log_arg1'));
-	$run  = eval('return function ($output, $assert_fail) {' . $body . ' return array($output, $assert_fail); };');
-
-	expect($run('42', true))->toBe(array('', false));
+	expect($state['output'])->toBe('')
+		->and($state['assert_fail'])->toBeFalse();
 });

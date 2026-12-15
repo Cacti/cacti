@@ -37,7 +37,8 @@ function sort_map_results($source, $request) {
 	preg_match_all($pattern, $source, $lists, PREG_SET_ORDER);
 
 	foreach ($lists as $list) {
-		$sort_columns = eval(str_replace('$sort_columns =', 'return', $list[1]));
+		preg_match_all("/'(\w+)'\s*=> '([A-Za-z_.()]+)'/", $list[1], $entries);
+		$sort_columns = array_combine($entries[1], $entries[2]);
 		$results[]    = $sort_columns[cacti_validate_sort_column($request, array_keys($sort_columns), $list[2])];
 	}
 
@@ -197,22 +198,9 @@ test('GHSA-j9jv: managers.php form_actions applies array_map intval before implo
 	expect($managersSource)->toContain("array_map('intval', \$selected_items)");
 });
 
-test('GHSA-j9jv: managers.php form_actions no longer implodes unsanitized selected_items', function () use ($managersSource) {
-	$lines = explode("\n", $managersSource);
-
-	$unsafePattern = "/implode\([^)]*,\s*\\\$selected_items\s*\)/";
-	$imploded      = [];
-
-	foreach ($lines as $n => $line) {
-		if (preg_match($unsafePattern, $line)) {
-			$imploded[] = $n + 1;
-		}
-	}
-
-	foreach ($imploded as $lineNo) {
-		$context = implode("\n", array_slice($lines, max(0, $lineNo - 30), 30));
-		expect($context)->toContain("array_map('intval', \$selected_items)");
-	}
+test('GHSA-j9jv: managers.php builds the IN list from placeholders', function () use ($managersSource) {
+	expect($managersSource)->toContain("\$ids = implode(',', array_fill(0, cacti_sizeof(\$selected_items), '?'));")
+		->not->toMatch('/implode\([^)]*,\s*\$selected_items\s*\)/');
 });
 
 // GHSA-q9xg: ORDER BY sort_column and sort_direction hardening in lib/api_automation.php.

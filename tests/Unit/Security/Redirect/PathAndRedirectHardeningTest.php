@@ -9,6 +9,12 @@
 
 namespace PathAndRedirectHardeningTest;
 
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+
+function import_xml_data(&$xml_data, $import_as_new, $profile_id, $remove_orphans = false, $replace_svalues = false, $import_hashes = array(), $class = '') {
+	return array();
+}
+
 function cacti_log(...$arguments) {
 }
 
@@ -16,8 +22,7 @@ function __($text) {
 	return $text;
 }
 
-$functionsSource = file_get_contents(__DIR__ . '/../../../../lib/functions.php');
-$importSource    = file_get_contents(__DIR__ . '/../../../../lib/import.php');
+$functionsSource   = file_get_contents(__DIR__ . '/../../../../lib/functions.php');
 $htmlUtilitySource = file_get_contents(__DIR__ . '/../../../../lib/html_utility.php');
 
 test('cacti_header redirects using validated save_url', function () use ($functionsSource) {
@@ -58,23 +63,36 @@ test('validate_relative_path_within enforces canonical containment checks', func
 	expect($body)->toContain('cacti_path_is_within($parent, $base_real)');
 });
 
-test('import path policy is anchored to scripts/resource prefixes', function ($name, $destination) use ($importSource) {
-	$start = strpos($importSource, "\$normalized_name = str_replace('\\\\', '/', \$name);");
-	$end   = strpos($importSource, '$filename = $validated_path;', (int) $start);
-
-	expect($start)->not->toBeFalse()
-		->and($end)->not->toBeFalse();
-
-	// the checks of one file of a Package, up to the line that accepts its destination
-	$check = eval('namespace ' . __NAMESPACE__ . '; return function ($name, $config) { foreach (array(1) as $once) {' . substr($importSource, $start, $end - $start) . ' return substr($validated_path, strlen(realpath($config["base_path"]))); } } return false; };');
-	$base  = sys_get_temp_dir() . '/cacti_import_' . bin2hex(random_bytes(6));
+test('import path policy is anchored to scripts/resource prefixes', function ($name, $destination) {
+	$base = sys_get_temp_dir() . '/cacti_import_' . bin2hex(random_bytes(6));
 
 	mkdir($base . '/scripts', 0700, true);
 	mkdir($base . '/resource');
 	mkdir($base . '/lib/scripts', 0700, true);
 
 	try {
-		expect($check($name, array('base_path' => $base)))->toBe($destination);
+		// Preview one package file after signature verification, without writing it to disk.
+		$file   = array('data' => base64_encode('demo'), 'name' => $name);
+		$result = \cacti_fixture_source_block(
+			dirname(__DIR__, 4) . '/lib/import.php',
+			__NAMESPACE__,
+			'/(\tforeach \(\$data\[\'files\'\]\[\'file\'\] as \$f\) \{\s*\$fdata = base64_decode.*?^\t\})/ms',
+			array(
+				'config'          => array('base_path' => $base),
+				'data'            => array('files' => array('file' => array($file))),
+				'preview'         => true,
+				'filestatus'      => array(),
+				'profile_id'      => 1,
+				'remove_orphans'  => false,
+				'replace_svalues' => false,
+				'import_hashes'   => array(),
+				'class'           => '',
+				'debug_data'      => array(),
+			)
+		);
+
+		$expected = $destination === false ? array() : array(realpath($base) . $destination);
+		expect(array_keys($result['filestatus']))->toBe($expected);
 	} finally {
 		rmdir($base . '/lib/scripts');
 		rmdir($base . '/lib');
@@ -144,16 +162,8 @@ test('normalizer strips long-path prefixes and handles UNC shares', function () 
 	expect($body)->toContain('strtolower((string) $path)');
 });
 
-test('normalizer behaviour covers drive, UNC and collision cases', function () use ($functionsSource) {
-	// Extract and eval just the function so we can exercise it without
-	// pulling in all of lib/functions.php (which would require a DB).
-	if (!function_exists('cacti_normalize_windows_path')) {
-		if (preg_match('/function cacti_normalize_windows_path.*?^\}/ms', $functionsSource, $m)) {
-			eval($m[0]);
-		}
-	}
-
-	expect(function_exists('cacti_normalize_windows_path'))->toBeTrue();
+test('normalizer behaviour covers drive, UNC and collision cases', function () {
+	require_once dirname(__DIR__, 4) . '/lib/functions.php';
 
 	$within = function ($cand, $base) {
 		$cn = cacti_normalize_windows_path($cand);

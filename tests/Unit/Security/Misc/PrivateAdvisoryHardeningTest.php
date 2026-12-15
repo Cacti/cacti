@@ -7,7 +7,16 @@
  +-------------------------------------------------------------------------+
 */
 
+namespace PrivateAdvisoryFormValidate;
+
 require_once __DIR__ . '/../../../Helpers/SourceSlice.php';
+
+function read_config_option($config_name, $force = false) {
+	return '';
+}
+
+function raise_message($message_id, $message = '', $message_level = MESSAGE_LEVEL_NONE) {
+}
 
 $colorSource         = file_get_contents(__DIR__ . '/../../../../color.php');
 $dataSourcesSource   = file_get_contents(__DIR__ . '/../../../../data_sources.php');
@@ -30,11 +39,7 @@ test('rrd maximum and minimum validators are fully anchored', function () use ($
 test('data source path rejects multiline values at form save', function () use ($dataSourcesSource) {
 	expect(preg_match("/form_input_validate\(get_nfilter_request_var\('data_source_path'\), 'data_source_path', '((?:[^'\\\\]|\\\\.)*)', true, 3\)/", $dataSourcesSource, $matches))->toBe(1);
 
-	if (!function_exists('PrivateAdvisoryFormValidate\raise_message')) {
-		eval('namespace PrivateAdvisoryFormValidate; function raise_message($message_id) {}');
-	}
-
-	cacti_fixture_source_function(__DIR__ . '/../../../../lib/functions.php', 'form_input_validate', 'PrivateAdvisoryFormValidate');
+	cacti_fixture_source_function(__DIR__ . '/../../../../lib/functions.php', 'form_input_validate', __NAMESPACE__);
 
 	$pattern = str_replace("\\'", "'", $matches[1]);
 	$session = $_SESSION ?? array();
@@ -43,7 +48,7 @@ test('data source path rejects multiline values at form save', function () use (
 		foreach (array('<path_rra>/1/2.rrd' => false, "a\nb.rrd" => true, "a\r\nb.rrd" => true, "a.rrd\r" => true, "\na.rrd" => true) as $path => $refused) {
 			$_SESSION = array();
 
-			\PrivateAdvisoryFormValidate\form_input_validate($path, 'data_source_path', $pattern, true, 3);
+			form_input_validate($path, 'data_source_path', $pattern, true, 3);
 
 			expect(isset($_SESSION['sess_error_fields']['data_source_path']))->toBe($refused, json_encode($path));
 		}
