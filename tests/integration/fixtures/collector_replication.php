@@ -132,6 +132,12 @@ try {
 	}
 
 	$local_db_cnn_id->exec("INSERT INTO poller_item (local_data_id, poller_id, rrd_name) VALUES (6, 2, 'stale')");
+	$before = $items();
+	$local_db_cnn_id->exec('RENAME TABLE poller_item TO hidden');
+	replicate_out_stale_poller_items($local_db_cnn_id, 2);
+	$local_db_cnn_id->exec('RENAME TABLE hidden TO poller_item');
+	check_result($before, $items(), 'A failed collector read leaves the existing items intact');
+
 	$source->exec('RENAME TABLE poller_item TO hidden');
 	replicate_out_stale_poller_items($local_db_cnn_id, 2);
 	check_result('1:in,2:Value,4:,5:saved,6:stale', str_replace('2:value', '2:Value', $items()), 'A failed read removes no poller item');
