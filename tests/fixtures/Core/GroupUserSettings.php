@@ -184,6 +184,7 @@ foreach (['read_user_group_setting', 'read_user_setting', 'get_selected_theme', 
 // read_user_i18n_setting() looks the helper up by its global name before calling it
 \cacti_fixture_source_function($root . '/lib/functions.php', 'read_user_group_setting', '');
 \cacti_fixture_source_function($root . '/include/global_languages.php', 'read_user_i18n_setting', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/include/global_languages.php', 'language_request_applies', __NAMESPACE__);
 
 foreach (['auth_clear_session_caches', 'is_realm_allowed', 'cacti_auth_transition'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/auth.php', $function, __NAMESPACE__);
@@ -203,7 +204,7 @@ function cached_session(int $user_id) : void {
 $mode = $argv[1] ?? 'settings';
 
 register_shutdown_function(static function () use (&$mode) : void {
-	if ($mode !== 'settings') {
+	if (!in_array($mode, ['settings', 'language-request'], true)) {
 		check(!isset($_SESSION['selected_theme']), $mode . ' clears the cached theme');
 		check(!isset($_SESSION[SESS_USER_LANGUAGE]), $mode . ' clears the cached language');
 		check(!isset($_SESSION[OPTIONS_USER]), $mode . ' clears the cached user settings');
@@ -269,6 +270,27 @@ switch ($mode) {
 		seed(11, 'on', 'fr-FR', [1 => ['on', '', 'de-DE']], 'user_language');
 		$_SESSION = [SESS_USER_ID => 11];
 		check(read_user_i18n_setting('user_language') === 'fr-FR', 'a user who may keep custom settings keeps their own language');
+
+		break;
+	case 'language-request':
+		seed(30, '', null, [1 => ['on', '', 'de-DE']], 'user_language');
+		$_SESSION = [SESS_USER_ID => 30];
+		check(!language_request_applies(), 'the language selector does not override the group language of a user who may not keep custom settings');
+
+		$GLOBALS['config']['i18n_force_language'] = 'fr-FR';
+		check(language_request_applies(), 'a forced language still applies');
+		$GLOBALS['config']['i18n_force_language'] = '';
+
+		seed(31, 'on', 'fr-FR', [1 => ['on', '', 'de-DE']], 'user_language');
+		$_SESSION = [SESS_USER_ID => 31];
+		check(language_request_applies(), 'a user who may keep custom settings can change their language');
+
+		seed(32, '', null, [1 => ['on', '', null]], 'user_language');
+		$_SESSION = [SESS_USER_ID => 32];
+		check(language_request_applies(), 'a group without a language leaves the selector working');
+
+		$_SESSION = [];
+		check(language_request_applies(), 'the selector works before sign-in');
 
 		break;
 	case 'sign-in':

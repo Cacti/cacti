@@ -247,6 +247,7 @@ test('the probe applies group settings and clears the caches on every refresh pa
 		->and(json_decode(end($lines), true, 512, JSON_THROW_ON_ERROR))->toBe(['mode' => $mode, 'passed' => $passed]);
 })->with([
 	'settings'         => ['settings', 17],
+	'language-request' => ['language-request', 5],
 	'sign-in'          => ['sign-in', 8],
 	'refresh-reload'   => ['refresh-reload', 5],
 	'refresh-redirect' => ['refresh-redirect', 4],
