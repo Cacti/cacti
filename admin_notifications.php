@@ -148,7 +148,7 @@ function admin_notifications_reset() : void {
 		$filter = '';
 	}
 
-	if (!is_string($source) || !preg_match('/^(-1|[A-Za-z0-9_\-]+)$/', $source)) {
+	if (!is_string($source) || !preg_match('/^[A-Za-z0-9_\-]+$/', $source)) {
 		$source = '-1';
 	}
 
@@ -387,6 +387,22 @@ function form_actions() : void {
 
 	$interval_select = ob_get_clean();
 
+	// single and plural message, then single and plural button title
+	$texts = [
+		1 => [__('Click \'Continue\' to Delete the following Admin Notification.  It is registered again the next time it is raised.'), __('Click \'Continue\' to Delete the following Admin Notifications.  They are registered again the next time they are raised.'), __('Delete Admin Notification'), __('Delete Admin Notifications')],
+		2 => [__('Click \'Continue\' to Enable the following Admin Notification.'), __('Click \'Continue\' to Enable the following Admin Notifications.'), __('Enable Admin Notification'), __('Enable Admin Notifications')],
+		3 => [__('Click \'Continue\' to Disable the following Admin Notification.  It will no longer be sent.'), __('Click \'Continue\' to Disable the following Admin Notifications.  They will no longer be sent.'), __('Disable Admin Notification'), __('Disable Admin Notifications')],
+		4 => [__('Click \'Continue\' to change the Debounce Interval of the following Admin Notification.'), __('Click \'Continue\' to change the Debounce Interval of the following Admin Notifications.'), __('Change Debounce Interval'), __('Change Debounce Interval')]
+	];
+
+	$options = [];
+
+	foreach ($texts as $action => $text) {
+		$options[$action] = ['smessage' => $text[0], 'pmessage' => $text[1], 'scont' => $text[2], 'pcont' => $text[3]];
+	}
+
+	$options[4]['header'] = $interval_select;
+
 	$form_data = [
 		'general' => [
 			'page'       => 'admin_notifications.php',
@@ -395,33 +411,7 @@ function form_actions() : void {
 			'item_array' => $iarray,
 			'item_list'  => $ilist
 		],
-		'options' => [
-			1 => [
-				'smessage' => __('Click \'Continue\' to Delete the following Admin Notification.  It is registered again the next time it is raised.'),
-				'pmessage' => __('Click \'Continue\' to Delete the following Admin Notifications.  They are registered again the next time they are raised.'),
-				'scont'    => __('Delete Admin Notification'),
-				'pcont'    => __('Delete Admin Notifications')
-			],
-			2 => [
-				'smessage' => __('Click \'Continue\' to Enable the following Admin Notification.'),
-				'pmessage' => __('Click \'Continue\' to Enable the following Admin Notifications.'),
-				'scont'    => __('Enable Admin Notification'),
-				'pcont'    => __('Enable Admin Notifications')
-			],
-			3 => [
-				'smessage' => __('Click \'Continue\' to Disable the following Admin Notification.  It will no longer be sent.'),
-				'pmessage' => __('Click \'Continue\' to Disable the following Admin Notifications.  They will no longer be sent.'),
-				'scont'    => __('Disable Admin Notification'),
-				'pcont'    => __('Disable Admin Notifications')
-			],
-			4 => [
-				'smessage' => __('Click \'Continue\' to change the Debounce Interval of the following Admin Notification.'),
-				'pmessage' => __('Click \'Continue\' to change the Debounce Interval of the following Admin Notifications.'),
-				'scont'    => __('Change Debounce Interval'),
-				'pcont'    => __('Change Debounce Interval'),
-				'header'   => $interval_select
-			],
-		]
+		'options' => $options
 	];
 
 	form_continue_confirmation($form_data);
@@ -538,13 +528,12 @@ function admin_notifications_edit() : void {
 }
 
 /**
- * Returns the filter of the Admin Notifications list.
+ * Adds the Source filter and the Reset button to the standard filter of the
+ * Admin Notifications list.
  *
- * @return array<string,mixed> The CactiTableFilter definition.
+ * @param CactiTableFilter $pageFilter The page filter.
  */
-function admin_notifications_filter() : array {
-	global $item_rows;
-
+function admin_notifications_filter(CactiTableFilter $pageFilter) : void {
 	$sources = ['-1' => __('All'), 'core' => __('Core')];
 
 	foreach ((array) db_fetch_assoc("SELECT DISTINCT source
@@ -559,66 +548,27 @@ function admin_notifications_filter() : array {
 	$reset_cancel  = json_encode(__('Cancel'));
 	$reset_confirm = json_encode(__('Reset'));
 
-	return [
-		'rows' => [
-			[
-				'filter' => [
-					'method'         => 'textbox',
-					'friendly_name'  => __('Search'),
-					'filter'         => FILTER_CALLBACK,
-					'filter_options' => ['options' => 'sanitize_search_string'],
-					'placeholder'    => __('Enter a search term'),
-					'size'           => '30',
-					'default'        => '',
-					'pageset'        => true,
-					'max_length'     => '120',
-					'value'          => ''
-				],
-				'source' => [
-					'method'         => 'drop_array',
-					'friendly_name'  => __('Source'),
-					'filter'         => FILTER_VALIDATE_REGEXP,
-					'filter_options' => ['options' => ['regexp' => '/^(-1|[A-Za-z0-9_\-]+)$/']],
-					'default'        => '-1',
-					'pageset'        => true,
-					'array'          => $sources,
-					'value'          => '-1'
-				],
-				'rows' => [
-					'method'        => 'drop_array',
-					'friendly_name' => __('Rows'),
-					'filter'        => FILTER_VALIDATE_INT,
-					'default'       => '-1',
-					'pageset'       => true,
-					'array'         => $item_rows,
-					'value'         => '-1'
-				]
-			]
-		],
-		'buttons' => [
-			'go' => [
-				'method'  => 'submit',
-				'display' => __('Go'),
-				'title'   => __('Apply filter to table'),
-			],
-			'clear' => [
-				'method'  => 'button',
-				'display' => __('Clear'),
-				'title'   => __('Reset filter to default values'),
-			],
-			'reset' => [
-				'method'   => 'button',
-				'display'  => __('Reset'),
-				'action'   => 'default',
-				'title'    => __('Clear when the Admin Notifications shown were last sent, so the next occurrence of each is sent'),
-				'callback' => "adminNotificationsReset($reset_title, $reset_text, $reset_cancel, $reset_confirm)"
-			]
-		],
-		'sort' => [
-			'sort_column'    => 'name',
-			'sort_direction' => 'ASC'
-		]
-	];
+	$source = [
+			'method'         => 'drop_array',
+			'friendly_name'  => __('Source'),
+			'filter'         => FILTER_VALIDATE_REGEXP,
+			'filter_options' => ['options' => ['regexp' => '/^[A-Za-z0-9_\-]+$/']],
+			'default'        => '-1',
+			'pageset'        => true,
+			'array'          => $sources,
+			'value'          => '-1'
+		];
+
+	$reset = [
+		'method'   => 'button',
+		'display'  => __('Reset'),
+		'action'   => 'default',
+		'title'    => __('Clear when the Admin Notifications shown were last sent, so the next occurrence of each is sent'),
+		'callback' => "adminNotificationsReset($reset_title, $reset_text, $reset_cancel, $reset_confirm)"
+			];
+
+	$pageFilter->add_row_element(0, 'source', $source);
+	$pageFilter->add_button('reset', $reset);
 }
 
 /**
@@ -640,7 +590,7 @@ function admin_notifications() : void {
 	$pageFilter = new CactiTableFilter(__('Admin Notifications'), 'admin_notifications.php', 'form_notifications', 'sess_admin_notifications');
 
 	$pageFilter->rows_label = __('Admin Notifications');
-	$pageFilter->set_filter_array(admin_notifications_filter());
+	admin_notifications_filter($pageFilter);
 	$pageFilter->render();
 
 	?>
@@ -711,68 +661,25 @@ function admin_notifications() : void {
 		$sql_limit",
 		array_merge([time()], $sql_params));
 
-	$display_text = [
-		'name' => [
-			'display' => __('Name'),
-			'align'   => 'left',
-			'sort'    => 'ASC',
-			'tip'     => __('The name of this Admin Notification.  Only the name of an Admin Notification from a Plugin can be changed.')
-		],
-		'pattern' => [
-			'display' => __('Notification Pattern'),
-			'align'   => 'left',
-			'sort'    => 'ASC',
-			'tip'     => __('The notification ids this Admin Notification applies to.  A pattern ending in \'*\' matches every id that begins with the text before the \'*\'.  Each matching id is debounced separately.')
-		],
-		'source' => [
-			'display' => __('Source'),
-			'align'   => 'left',
-			'sort'    => 'ASC',
-			'tip'     => __('Whether the Admin Notification is raised by Cacti, core, or by the named Plugin.')
-		],
-		'enabled' => [
-			'display' => __('Status'),
-			'align'   => 'left',
-			'sort'    => 'DESC',
-			'tip'     => __('Whether the Admin Notification is sent.')
-		],
-		'frequency' => [
-			'display' => __('Debounce Interval'),
-			'align'   => 'right',
-			'sort'    => 'ASC',
-			'tip'     => __('After the Admin Notification is sent, how long it is suppressed before it can be sent again.')
-		],
-		'instances' => [
-			'display' => __('Instances'),
-			'align'   => 'right',
-			'sort'    => 'DESC',
-			'tip'     => __('The number of different ids this Admin Notification Pattern has matched.  Each is debounced separately.')
-		],
-		'last_sent' => [
-			'display' => __('Last Sent'),
-			'align'   => 'right',
-			'sort'    => 'DESC',
-			'tip'     => __('The last time the Admin Notification was sent.')
-		],
-		'total_logged' => [
-			'display' => __('Total Logged'),
-			'align'   => 'right',
-			'sort'    => 'DESC',
-			'tip'     => __('The number of times the Admin Notification was raised, including the times it was suppressed.')
-		],
-		'total_sent' => [
-			'display' => __('Total Sent'),
-			'align'   => 'right',
-			'sort'    => 'DESC',
-			'tip'     => __('The number of times the Admin Notification was sent.')
-		],
-		'next_send' => [
-			'display' => __('Next Send'),
-			'align'   => 'right',
-			'sort'    => 'ASC',
-			'tip'     => __('The earliest time the Admin Notification is sent again for the id it was last sent for.  Another id that the pattern matches is debounced separately.')
-		]
+	// column, title, alignment, first sort direction and tip
+	$columns = [
+		['name', __('Name'), 'left', 'ASC', __('The name of this Admin Notification.  Only the name of an Admin Notification from a Plugin can be changed.')],
+		['pattern', __('Notification Pattern'), 'left', 'ASC', __('The notification ids this Admin Notification applies to.  A pattern ending in \'*\' matches every id that begins with the text before the \'*\'.  Each matching id is debounced separately.')],
+		['source', __('Source'), 'left', 'ASC', __('Whether the Admin Notification is raised by Cacti, core, or by the named Plugin.')],
+		['enabled', __('Status'), 'left', 'DESC', __('Whether the Admin Notification is sent.')],
+		['frequency', __('Debounce Interval'), 'right', 'ASC', __('After the Admin Notification is sent, how long it is suppressed before it can be sent again.')],
+		['instances', __('Instances'), 'right', 'DESC', __('The number of different ids this Admin Notification Pattern has matched.  Each is debounced separately.')],
+		['last_sent', __('Last Sent'), 'right', 'DESC', __('The last time the Admin Notification was sent.')],
+		['total_logged', __('Total Logged'), 'right', 'DESC', __('The number of times the Admin Notification was raised, including the times it was suppressed.')],
+		['total_sent', __('Total Sent'), 'right', 'DESC', __('The number of times the Admin Notification was sent.')],
+		['next_send', __('Next Send'), 'right', 'ASC', __('The earliest time the Admin Notification is sent again for the id it was last sent for.  Another id that the pattern matches is debounced separately.')]
 	];
+
+	$display_text = [];
+
+	foreach ($columns as $column) {
+		$display_text[$column[0]] = ['display' => $column[1], 'align' => $column[2], 'sort' => $column[3], 'tip' => $column[4]];
+	}
 
 	$nav = html_nav_bar('admin_notifications.php?filter=' . urlencode(grv('filter')), MAX_DISPLAY_PAGES, grv('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Admin Notifications'), 'page', 'main');
 

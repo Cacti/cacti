@@ -2709,6 +2709,36 @@ function poller_item_delete_for_host(int|array $host_ids, mixed $rcnn_id = false
 }
 
 /**
+ * Copies the Admin Notification settings to a Remote Data Collector, for the
+ * times it is offline and uses its own database.  It keeps its own debounce
+ * state, so admin_notifications_state is only created there if it is
+ * missing.
+ *
+ * @param mixed $db_conn          The Remote Data Collector database connection.
+ * @param int   $remote_poller_id The Remote Data Collector id.
+ */
+function replicate_out_admin_notifications(mixed $db_conn, int $remote_poller_id) : void {
+	if (!db_table_exists('admin_notifications', false) || !db_table_exists('admin_notifications_state', false)) {
+		return;
+	}
+
+	// replicate_out_table() empties a table it is given no rows for, so the state table is only created
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'", '', false, $db_conn)) {
+		$create = db_fetch_row('SHOW CREATE TABLE admin_notifications_state');
+
+		if (is_array($create) && isset($create['Create Table'])) {
+			db_execute($create['Create Table'], true, $db_conn);
+		}
+	}
+
+	$data = db_fetch_assoc('SELECT * FROM admin_notifications');
+
+	if (is_array($data)) {
+		replicate_out_table($db_conn, $data, 'admin_notifications', $remote_poller_id);
+	}
+}
+
+/**
  * Copy the built-in tables that use unfiltered reads and full replacement.
  * Core tables belong to the full sync only. Preserve the order within each group.
  */
@@ -2879,6 +2909,8 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 			WHERE name LIKE "path_spine%"
 			AND name="poller_type"');
 		replicate_table_to_poller($rcnn_id, $data, 'settings');
+
+		replicate_out_admin_notifications($rcnn_id, $remote_poller_id);
 	}
 
 	replicate_out_full_tables($rcnn_id, $class, $remote_poller_id);

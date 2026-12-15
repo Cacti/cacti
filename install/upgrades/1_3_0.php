@@ -1700,6 +1700,11 @@ function upgrade_admin_notifications_1_3_0() : void {
 	db_install_add_column('admin_notifications_state', ['name' => 'instance', 'type' => 'varchar(1024)', 'NULL' => false, 'default' => '', 'after' => 'notification_id']);
 	db_install_add_column('admin_notifications_state', ['name' => 'last_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'instance']);
 
+	// an installer loads lib/functions.php; a partial bootstrap only creates the tables
+	if (!function_exists('admin_notification_register_known')) {
+		return;
+	}
+
 	if (!admin_notifications_available(true)) {
 		return;
 	}
