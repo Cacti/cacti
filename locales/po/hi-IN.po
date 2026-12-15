@@ -20767,6 +20767,241 @@ msgstr "डेटा कलेक्टर सूचना"
 msgid "Data Query Graph not found."
 msgstr "ग्राफ़ टेम्पलेट नहीं मिला।"
 
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Cron/Daemon Interval"
+msgid "Change Debounce Interval"
+msgstr "क्रोन अंतराल"
+
+#: admin_notifications.php
+msgid "The Admin Notifications were Reset.  The next occurrence of each will be sent."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "SNMP Notification Receivers"
+msgid "Admin Notification not found."
+msgstr "SNMP सूचना प्राप्तकर्ता"
+
+#: admin_notifications.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another Admin Notification already uses the Notification Pattern %s."
+msgstr "इस डेटा इनपुट विधि का नाम।"
+
+#: admin_notifications.php
+msgid "Core Admin Notifications can not be deleted.  They were skipped."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Click 'Continue' to delete the following Notification Receiver"
+#| msgid_plural "Click 'Continue' to delete following Notification Receiver"
+msgid "Click 'Continue' to Delete the following Admin Notification(s).  They are registered again the next time they are raised."
+msgstr "निम्नलिखित अधिसूचना प्राप्तकर्ता को हटाने के लिए 'जारी रखें' पर क्लिक करें"
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Deletion Verification"
+msgid "Delete Admin Notification(s)"
+msgstr "हटाए जाने का सत्यापन"
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Click 'Continue' to enable the following Notification Receiver"
+#| msgid_plural "Click 'Continue' to enable following Notification Receiver"
+msgid "Click 'Continue' to Enable the following Admin Notification(s)."
+msgstr "निम्नलिखित अधिसूचना प्राप्तकर्ता को सक्षम करने के लिए 'जारी रखें' पर क्लिक करें"
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Disable Notification Objects"
+msgid "Enable Admin Notification(s)"
+msgstr "अधिसूचना ऑब्जेक्ट अक्षम करें"
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Click 'Continue' to disable the following Notification Receiver"
+#| msgid_plural "Click 'Continue' to disable following Notification Receiver"
+msgid "Click 'Continue' to Disable the following Admin Notification(s).  They will no longer be sent."
+msgstr "निम्न अधिसूचना प्राप्तकर्ता को अक्षम करने के लिए 'जारी रखें' पर क्लिक करें"
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Disable Notification Objects"
+msgid "Disable Admin Notification(s)"
+msgstr "अधिसूचना ऑब्जेक्ट अक्षम करें"
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Click 'Continue' to clear the counters for the following Device(s)."
+msgid "Click 'Continue' to change the Debounce Interval of the following Admin Notification(s)."
+msgstr "निम्न डिवाइस (ओं) के लिए काउंटरों को खाली करने के लिए 'जारी रखें' पर क्लिक करें।"
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Cron Interval"
+msgid "Debounce Interval"
+msgstr "क्रोन अंतराल"
+
+#: admin_notifications.php
+msgid "Core Admin Notifications can not be deleted."
+msgstr ""
+
+#: admin_notifications.php
+msgid "The notification ids this Admin Notification applies to.  A pattern ending in '*' matches every id that begins with the text before the '*', for example 'thold_breach:*'.  Each matching id is debounced separately."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "The name of this Color definition."
+msgid "The name of this Admin Notification."
+msgstr "इस रंग परिभाषा का नाम।"
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Notification Settings"
+msgid "Notification Pattern"
+msgstr "अधिसूचना सेटिंग"
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "No Source"
+msgid "Source"
+msgstr "कोई स्रोत नहीं"
+
+#: admin_notifications.php
+msgid "Whether Cacti, core, or the named Plugin raises this Admin Notification."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Core"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Send this Admin Notification.  A disabled Admin Notification is still counted, but never sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "After this Admin Notification is sent, how long to suppress it before it can be sent again.  'Always Notify' sends every occurrence."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy, php-format
+#| msgid "SNMP Notification Receiver [edit: %s]"
+msgid "Admin Notification [edit: %s]"
+msgstr "SNMP अधिसूचना प्राप्तकर्ता [संपादित करें: %s]"
+
+#: admin_notifications.php include/global_arrays.php lib/plugins.php
+#, fuzzy
+#| msgid "Notifications"
+msgid "Admin Notifications"
+msgstr "अधिसूचनाएँ"
+
+#: admin_notifications.php
+msgid "Clear when the Admin Notifications shown were last sent, so the next occurrence of each is sent"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Reset the Admin Notifications shown by the current filter?"
+msgstr ""
+
+#: admin_notifications.php
+msgid "When each of them, and each id their patterns matched, was last sent is cleared, so the next occurrence of each is sent immediately.  Their totals are kept."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Notifications"
+msgid "Reset Admin Notifications"
+msgstr "अधिसूचनाएँ"
+
+#: admin_notifications.php
+msgid "The name of this Admin Notification.  Only the name of an Admin Notification from a Plugin can be changed."
+msgstr ""
+
+#: admin_notifications.php
+msgid "The notification ids this Admin Notification applies to.  A pattern ending in '*' matches every id that begins with the text before the '*'.  Each matching id is debounced separately."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Whether the Admin Notification is raised by Cacti, core, or by the named Plugin."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Whether the Admin Notification is sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "After the Admin Notification is sent, how long it is suppressed before it can be sent again."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Multiple Instances"
+msgid "Instances"
+msgstr "मल्टीपल इंस्टेंसेज़"
+
+#: admin_notifications.php
+msgid "The number of different ids this Admin Notification Pattern has matched.  Each is debounced separately."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Last Sync"
+msgid "Last Sent"
+msgstr "अंतिम सिंक"
+
+#: admin_notifications.php
+msgid "The last time the Admin Notification was sent."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Not Logged In"
+msgid "Total Logged"
+msgstr "लॉग इन नहीं"
+
+#: admin_notifications.php
+msgid "The number of times the Admin Notification was raised, including the times it was suppressed."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Total Type"
+msgid "Total Sent"
+msgstr "कुल प्रकार"
+
+#: admin_notifications.php
+msgid "The number of times the Admin Notification was sent."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Next Run"
+msgid "Next Send"
+msgstr "अगला रन"
+
+#: admin_notifications.php
+msgid "The earliest time the Admin Notification is sent again for the id it was last sent for.  Another id that the pattern matches is debounced separately."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Immediately"
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "No SNMP Notifications"
+msgid "No Admin Notifications Found"
+msgstr "कोई SNMP सूचनाएं नहीं"
+
+#: lib/functions.php
+#, fuzzy
+#| msgid "Always Off"
+msgid "Always Notify"
+msgstr "हमेशा बंद"
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "निष्क्रिय खातों को निष्क्रिय करने से पहले यह अधिकतम दिनों की संख्या है। व्यवस्थापक खाते को इस नीति से बाहर रखा गया है।"
 
