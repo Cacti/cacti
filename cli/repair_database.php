@@ -437,7 +437,7 @@ function detailed_checks() {
 			$total_repairs += $fixes;
 		}
 
-		printf('NOTE: Found ' . ($force ? "and repaired $fixes of ":'') . "$rows invalid CDEFs in Graph Templates." . PHP_EOL);
+		printf('NOTE: Found ' . ($force ? "and repaired $fixes of " : '') . "$rows invalid CDEFs in Graph Templates." . PHP_EOL);
 	} else {
 		printf('NOTE: Found 0 invalid Cacti CDEFs.' . PHP_EOL);
 	}
@@ -500,7 +500,7 @@ function detailed_checks() {
 			$total_repairs += $fixes;
 		}
 
-		printf('NOTE: Found ' . ($force ? "and repaired $fixes of ":'') . "$rows invalid Data Inputs in Data Templates." . PHP_EOL);
+		printf('NOTE: Found ' . ($force ? "and repaired $fixes of " : '') . "$rows invalid Data Inputs in Data Templates." . PHP_EOL);
 	} else {
 		printf('NOTE: Found 0 invalid Cacti Data Inputs.' . PHP_EOL);
 	}
