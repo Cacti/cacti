@@ -125,11 +125,12 @@ done
 jar="$work/cookies"
 get() { curl -s -b "$jar" -c "$jar" "$base/$1"; }
 post() { local path="$1"; shift; curl -s -b "$jar" -c "$jar" --data-urlencode "__csrf_magic=$token" "$@" "$base/$path"; }
+csrf_token() { sed -n "s/.*name='__csrf_magic' value=\"\([^\"]*\)\".*/\1/p" <<< "$(get "$1")" | head -1; }
 
-token="$(grep -o 'sid:[A-Za-z0-9,]*' <<< "$(get index.php)" | head -1)"
+token="$(csrf_token index.php)"
 [[ -n "$token" ]] || fail 'no CSRF token on the login page'
 post index.php --data-urlencode action=login --data-urlencode login_username=admin --data-urlencode login_password=admin > /dev/null
-token="$(grep -o 'sid:[A-Za-z0-9,]*' <<< "$(get admin_notifications.php)" | head -1)"
+token="$(csrf_token admin_notifications.php)"
 
 page="$(get 'admin_notifications.php?header=false')"
 grep -q 'Discovered Debounce' <<< "$page" || fail 'the list did not show a discovered notification'
