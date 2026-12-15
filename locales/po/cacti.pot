@@ -5399,10 +5399,6 @@ msgid "Create Aggregate from Template"
 msgstr ""
 
 #: graphs.php
-msgid "No Device - "
-msgstr ""
-
-#: graphs.php
 #, php-format
 msgid "Created graph: %s"
 msgstr ""
