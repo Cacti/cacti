@@ -27,12 +27,13 @@ use TreeSqliteFixture;
 
 require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
 require_once dirname(__DIR__) . '/Helpers/TreeSqliteFixture.php';
+require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
 
 TreeSqliteFixture::install(__NAMESPACE__);
 
 $root = dirname(__DIR__, 2);
 
-foreach (['api_tree_move_node', 'api_tree_move_allowed', 'api_tree_parse_node_data', 'api_tree_renumber_siblings', 'api_tree_sort_moved_subtree', 'api_tree_sort_branch', 'api_tree_sort_rows', 'api_tree_sort_inheriting_children', 'api_tree_get_branch_ordering', 'api_tree_delete_node_content', 'api_tree_rename_node', 'api_tree_create_node', 'api_tree_copy_node', 'api_tree_parent_allowed', 'api_tree_branch_exists'] as $function) {
+foreach (['api_tree_move_node', 'api_tree_move_allowed', 'api_tree_parse_node_data', 'api_tree_renumber_siblings', 'api_tree_sort_moved_subtree', 'api_tree_sort_branch', 'api_tree_sort_rows', 'api_tree_sort_inheriting_children', 'api_tree_get_branch_ordering', 'api_tree_delete_node_content', 'api_tree_rename_node'] as $function) {
 	cacti_fixture_source_function($root . '/lib/api_tree.php', $function, __NAMESPACE__);
 }
 
@@ -56,18 +57,6 @@ function cacti_log(mixed $message, bool $output = false, string $environ = 'CMDP
 }
 
 function set_config_option(string $name, mixed $value, bool $remote = false) : void {
-}
-
-function sql_save(array $save, string $table) : int {
-	TreeSqliteFixture::items([array_intersect_key($save, array_flip(['parent', 'position', 'graph_tree_id', 'local_graph_id', 'host_id', 'site_id', 'title']))]);
-
-	return (int) TreeSqliteFixture::$pdo->lastInsertId();
-}
-
-function http_response_code(int $code = 0) : int|bool {
-	$GLOBALS['tree_integrity_status'] = $code;
-
-	return true;
 }
 
 function isset_request_var(string $name) : bool {
@@ -119,32 +108,18 @@ function cycle() : void {
 	]);
 }
 
-test('a new item is only added under the root or a branch of the same tree', function (string $action, string $parent, bool $added) {
-	$before = TreeSqliteFixture::parents();
-	$GLOBALS['tree_integrity_status'] = 0;
+test('a new item is only added under the root or a branch of the same tree', function (string $action, string $parent, array $added) {
+	$result = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/Core/TreeParentProbe.php', [json_encode([$action, $parent])]);
 
-	ob_start();
-
-	if ($action === 'create') {
-		api_tree_create_node(1, $parent, 0, 'N');
-	} else {
-		TreeSqliteFixture::$pdo->exec("INSERT INTO host (id, description) VALUES (5, 'a device')");
-		api_tree_copy_node(1, 'thost:5', $parent, 0);
-	}
-
-	ob_end_clean();
-
-	$new = array_diff_key(TreeSqliteFixture::parents(), $before);
-
-	expect(count($new))->toBe($added ? 1 : 0)
-		->and($GLOBALS['tree_integrity_status'])->toBe($added ? 0 : 404);
+	expect($result['added'])->toBe($added)
+		->and($result['status'])->toBe(count($added) ? 0 : 404);
 })->with([
-	'create at the root'              => ['create', '#', true],
-	'create under a branch'           => ['create', 'tbranch:4', true],
-	'create under another tree'       => ['create', 'tbranch:10', false],
-	'create under a deleted branch'   => ['create', 'tbranch:99', false],
-	'copy under a branch'             => ['copy', 'tbranch:4', true],
-	'copy under another tree'         => ['copy', 'tbranch:10', false],
+	'create at the root'              => ['create', '#', [0]],
+	'create under a branch'           => ['create', 'tbranch:4', [4]],
+	'create under another tree'       => ['create', 'tbranch:10', []],
+	'create under a deleted branch'   => ['create', 'tbranch:99', []],
+	'copy under a branch'             => ['copy', 'tbranch:4', [4]],
+	'copy under another tree'         => ['copy', 'tbranch:10', []],
 ]);
 
 test('an invalid move is refused before any write', function (string $node, string $parent) {

@@ -1,0 +1,114 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Runs the unchanged api_tree_create_node() or api_tree_copy_node() against
+ * an SQLite graph tree, tree 1: A(1) > B(2) > C(3), D(4) at the root, and
+ * tree 2: E(10), with device 5. Prints the items added and the HTTP status.
+ *
+ *   php TreeParentProbe.php '["create", "tbranch:4"]'
+ */
+
+namespace CactiTreeParentProbe;
+
+use TreeSqliteFixture;
+
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+	exit;
+}
+
+require dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
+require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+require dirname(__DIR__, 2) . '/Helpers/TreeSqliteFixture.php';
+
+$root = dirname(__DIR__, 3);
+
+require $root . '/include/global_constants.php';
+
+TreeSqliteFixture::install(__NAMESPACE__);
+
+foreach (array('api_tree_create_node', 'api_tree_copy_node', 'api_tree_parent_allowed', 'api_tree_branch_exists', 'api_tree_parse_node_data',
+	'api_tree_sort_branch', 'api_tree_sort_rows', 'api_tree_sort_inheriting_children', 'api_tree_get_branch_ordering') as $function) {
+	\cacti_fixture_source_function($root . '/lib/api_tree.php', $function, __NAMESPACE__);
+}
+
+$GLOBALS['tree_parent_status'] = 0;
+
+function input_validate_input_number($value, $name = '') {
+	if (!is_numeric($value) && $value != '') {
+		throw new \RuntimeException("invalid $name");
+	}
+}
+
+function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = '') {
+	return true;
+}
+
+function set_config_option($name, $value, $remote = false) {
+}
+
+function __($text, ...$args) {
+	return $text;
+}
+
+function header($header, $replace = true, $code = 0) {
+}
+
+function http_response_code($code = 0) {
+	$GLOBALS['tree_parent_status'] = $code;
+
+	return true;
+}
+
+function cacti_sizeof($value) {
+	return is_array($value) || $value instanceof \Countable ? count($value) : 0;
+}
+
+function cacti_count($value) {
+	return cacti_sizeof($value);
+}
+
+function sql_save($save, $table) {
+	TreeSqliteFixture::items(array(array_intersect_key($save, array_flip(array('parent', 'position', 'graph_tree_id', 'local_graph_id', 'host_id', 'site_id', 'title')))));
+
+	return (int) TreeSqliteFixture::$pdo->lastInsertId();
+}
+
+[$action, $parent] = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR);
+
+TreeSqliteFixture::reset(5000);
+TreeSqliteFixture::$pdo->exec("INSERT INTO graph_tree (id, name, sort_type) VALUES (1, 'one', 1), (2, 'two', 1)");
+TreeSqliteFixture::$pdo->exec("INSERT INTO host (id, description) VALUES (5, 'a device')");
+TreeSqliteFixture::items(array(
+	array('id' => 1, 'parent' => 0, 'position' => 1, 'graph_tree_id' => 1, 'title' => 'A'),
+	array('id' => 2, 'parent' => 1, 'position' => 1, 'graph_tree_id' => 1, 'title' => 'B'),
+	array('id' => 3, 'parent' => 2, 'position' => 1, 'graph_tree_id' => 1, 'title' => 'C'),
+	array('id' => 4, 'parent' => 0, 'position' => 2, 'graph_tree_id' => 1, 'title' => 'D'),
+	array('id' => 10, 'parent' => 0, 'position' => 1, 'graph_tree_id' => 2, 'title' => 'E'),
+));
+
+$before = TreeSqliteFixture::parents();
+
+ob_start();
+
+if ($action === 'create') {
+	api_tree_create_node(1, $parent, 0, 'N');
+} else {
+	api_tree_copy_node(1, 'thost:5', $parent, 0);
+}
+
+ob_end_clean();
+
+print json_encode(array('added' => array_values(array_diff_key(TreeSqliteFixture::parents(), $before)), 'status' => $GLOBALS['tree_parent_status']));
