@@ -150,7 +150,7 @@ function admin_notifications_reset() {
 		$filter = '';
 	}
 
-	if (!is_string($source) || !preg_match('/^(-1|[A-Za-z0-9_\-]+)$/', $source)) {
+	if (!is_string($source) || !preg_match('/^[A-Za-z0-9_\-]+$/', $source)) {
 		$source = '-1';
 	}
 
@@ -580,7 +580,7 @@ function admin_notifications() {
 			),
 		'source' => array(
 			'filter' => FILTER_VALIDATE_REGEXP,
-			'options' => array('options' => array('regexp' => '/^(-1|[A-Za-z0-9_\-]+)$/')),
+			'options' => array('options' => array('regexp' => '/^[A-Za-z0-9_\-]+$/')),
 			'pageset' => true,
 			'default' => '-1'
 			),
@@ -758,68 +758,25 @@ function admin_notifications() {
 		$sql_limit",
 		array_merge(array($now), $sql_params));
 
-	$display_text = array(
-		'name' => array(
-			'display' => __('Name'),
-			'align'   => 'left',
-			'sort'    => 'ASC',
-			'tip'     => __('The name of this Admin Notification.  Only the name of an Admin Notification from a Plugin can be changed.')
-		),
-		'pattern' => array(
-			'display' => __('Notification Pattern'),
-			'align'   => 'left',
-			'sort'    => 'ASC',
-			'tip'     => __('The notification ids this Admin Notification applies to.  A pattern ending in \'*\' matches every id that begins with the text before the \'*\'.  Each matching id is debounced separately.')
-		),
-		'source' => array(
-			'display' => __('Source'),
-			'align'   => 'left',
-			'sort'    => 'ASC',
-			'tip'     => __('Whether the Admin Notification is raised by Cacti, core, or by the named Plugin.')
-		),
-		'enabled' => array(
-			'display' => __('Status'),
-			'align'   => 'left',
-			'sort'    => 'DESC',
-			'tip'     => __('Whether the Admin Notification is sent.')
-		),
-		'frequency' => array(
-			'display' => __('Debounce Interval'),
-			'align'   => 'right',
-			'sort'    => 'ASC',
-			'tip'     => __('After the Admin Notification is sent, how long it is suppressed before it can be sent again.')
-		),
-		'instances' => array(
-			'display' => __('Instances'),
-			'align'   => 'right',
-			'sort'    => 'DESC',
-			'tip'     => __('The number of different ids this Admin Notification Pattern has matched.  Each is debounced separately.')
-		),
-		'last_sent' => array(
-			'display' => __('Last Sent'),
-			'align'   => 'right',
-			'sort'    => 'DESC',
-			'tip'     => __('The last time the Admin Notification was sent.')
-		),
-		'total_logged' => array(
-			'display' => __('Total Logged'),
-			'align'   => 'right',
-			'sort'    => 'DESC',
-			'tip'     => __('The number of times the Admin Notification was raised, including the times it was suppressed.')
-		),
-		'total_sent' => array(
-			'display' => __('Total Sent'),
-			'align'   => 'right',
-			'sort'    => 'DESC',
-			'tip'     => __('The number of times the Admin Notification was sent.')
-		),
-		'next_send' => array(
-			'display' => __('Next Send'),
-			'align'   => 'right',
-			'sort'    => 'ASC',
-			'tip'     => __('The earliest time the Admin Notification is sent again for the id it was last sent for.  Another id that the pattern matches is debounced separately.')
-		)
+	/* column, title, alignment, first sort direction and tip */
+	$columns = array(
+		array('name', __('Name'), 'left', 'ASC', __('The name of this Admin Notification.  Only the name of an Admin Notification from a Plugin can be changed.')),
+		array('pattern', __('Notification Pattern'), 'left', 'ASC', __('The notification ids this Admin Notification applies to.  A pattern ending in \'*\' matches every id that begins with the text before the \'*\'.  Each matching id is debounced separately.')),
+		array('source', __('Source'), 'left', 'ASC', __('Whether the Admin Notification is raised by Cacti, core, or by the named Plugin.')),
+		array('enabled', __('Status'), 'left', 'DESC', __('Whether the Admin Notification is sent.')),
+		array('frequency', __('Debounce Interval'), 'right', 'ASC', __('After the Admin Notification is sent, how long it is suppressed before it can be sent again.')),
+		array('instances', __('Instances'), 'right', 'DESC', __('The number of different ids this Admin Notification Pattern has matched.  Each is debounced separately.')),
+		array('last_sent', __('Last Sent'), 'right', 'DESC', __('The last time the Admin Notification was sent.')),
+		array('total_logged', __('Total Logged'), 'right', 'DESC', __('The number of times the Admin Notification was raised, including the times it was suppressed.')),
+		array('total_sent', __('Total Sent'), 'right', 'DESC', __('The number of times the Admin Notification was sent.')),
+		array('next_send', __('Next Send'), 'right', 'ASC', __('The earliest time the Admin Notification is sent again for the id it was last sent for.  Another id that the pattern matches is debounced separately.'))
 	);
+
+	$display_text = array();
+
+	foreach ($columns as $column) {
+		$display_text[$column[0]] = array('display' => $column[1], 'align' => $column[2], 'sort' => $column[3], 'tip' => $column[4]);
+	}
 
 	$nav = html_nav_bar('admin_notifications.php?filter=' . urlencode(get_request_var('filter')), MAX_DISPLAY_PAGES, get_request_var('page'), $rows, $total_rows, cacti_sizeof($display_text) + 1, __('Admin Notifications'), 'page', 'main');
 

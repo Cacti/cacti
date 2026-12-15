@@ -1960,6 +1960,9 @@ function plugin_config_arrays() {
  */
 function plugin_draw_navigation_text($nav) {
 	$nav['plugins.php:'] = array('title' => __('Plugins'), 'mapping' => 'index.php:', 'url' => 'plugins.php', 'level' => '1');
+	$nav['admin_notifications.php:'] = array('title' => __('Admin Notifications'), 'mapping' => 'index.php:', 'url' => 'admin_notifications.php', 'level' => '1');
+	$nav['admin_notifications.php:edit'] = array('title' => __('(Edit)'), 'mapping' => 'index.php:,admin_notifications.php:', 'url' => '', 'level' => '2');
+	$nav['admin_notifications.php:actions'] = array('title' => __('Actions'), 'mapping' => 'index.php:,admin_notifications.php:', 'url' => '', 'level' => '2');
 
 	return $nav;
 }

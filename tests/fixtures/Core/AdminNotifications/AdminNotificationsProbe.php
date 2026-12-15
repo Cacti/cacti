@@ -47,6 +47,13 @@ function pattern_row($pattern) {
 		array($text, $match_type));
 }
 
+/* runs as the given Data Collector, with the given connection mode and main database connection */
+function as_collector($poller_id, $connection, $main) {
+	$GLOBALS['config']['poller_id']  = $poller_id;
+	$GLOBALS['config']['connection'] = $connection;
+	$GLOBALS['remote_db_cnn_id']     = $main;
+}
+
 function create_tables($root) {
 	db_execute('DROP TABLE IF EXISTS admin_notifications, admin_notifications_state');
 
@@ -89,7 +96,8 @@ ok(db_fetch_cell_prepared('SELECT COUNT(*) FROM admin_notifications_state WHERE 
 ok(db_fetch_cell_prepared('SELECT instance FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('poller_heartbeat_9'))) == 'poller_heartbeat_9', 'each instance keeps its id');
 
 /* never debounce */
-ok(debounce_run_notification('cactid_started:1', 0) === true && debounce_run_notification('cactid_started:1', 0) === true, 'Never sends every occurrence');
+ok(debounce_run_notification('cactid_started:1', 0) === true, 'Never sends the first occurrence');
+ok(debounce_run_notification('cactid_started:1', 0) === true, 'Never sends every later occurrence');
 ok(debounce_run_notification('cactid_started:2', 0) === true && db_fetch_cell_prepared('SELECT COUNT(*) FROM admin_notifications_state WHERE notification_id = ?', array(pattern_row('cactid_started:*')['id'])) == 2, 'each Data Collector daemon is its own instance');
 
 /* plugin discovery and registration */
@@ -140,34 +148,53 @@ api_plugin_unregister_notification('claimplug');
 
 /* LDAP is debounced hourly by its pattern, not a separate timer */
 ok(pattern_row('ldap_search_account')['frequency'] == 3600, 'LDAP Search Account defaults to one hour');
-ok(debounce_run_notification('ldap_search_account', 3600) === true && debounce_run_notification('ldap_search_account', 3600) === false, 'LDAP Search Account sends once an hour');
+ok(debounce_run_notification('ldap_search_account', 3600) === true, 'LDAP Search Account sends');
+ok(debounce_run_notification('ldap_search_account', 3600) === false, 'LDAP Search Account sends once an hour');
 db_execute('UPDATE admin_notifications_state SET last_sent = 0');
 ok(debounce_run_notification('ldap_search_account', 3600) === true, 'a Reset LDAP Search Account sends again');
 
 /* a remote Data Collector that is online uses the main database, one that is offline its own */
 $saved_poller     = $config['poller_id'];
 $saved_connection = $config['connection'];
-$remote_db_cnn_id = db_connect_real($database_hostname, $database_username, $database_password, $database_default, $database_type, $database_port);
-$config['poller_id']  = 2;
-$config['connection'] = 'online';
-ok(is_object($remote_db_cnn_id) && admin_notification_db() === $remote_db_cnn_id, 'an online remote Data Collector uses the main database');
-ok(debounce_run_notification('poller_down:77', 7200) === true && db_fetch_cell_prepared('SELECT COUNT(*) FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('poller_down:77')), '', true, $remote_db_cnn_id) == 1, 'its notifications are recorded in the main database');
-$config['connection'] = 'offline';
+$main             = db_connect_real($database_hostname, $database_username, $database_password, $database_default, $database_type, $database_port);
+as_collector(2, 'online', $main);
+ok(is_object($main) && admin_notification_db() === $main, 'an online remote Data Collector uses the main database');
+ok(debounce_run_notification('poller_down:77', 7200) === true && db_fetch_cell_prepared('SELECT COUNT(*) FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('poller_down:77')), '', true, $main) == 1, 'its notifications are recorded in the main database');
+as_collector(2, 'offline', $main);
 ok(admin_notification_db() === false, 'an offline remote Data Collector uses its own database');
-$config['poller_id']  = $saved_poller;
-$config['connection'] = $saved_connection;
-$remote_db_cnn_id     = false;
+as_collector($saved_poller, $saved_connection, false);
+
+/* a Remote Data Collector receives the settings it uses while offline, and keeps its own debounce state */
+if (getenv('CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB')) {
+	include_once($root . '/lib/poller.php');
+
+	$remote = db_connect_real($database_hostname, $database_username, $database_password, getenv('CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB'), $database_type, $database_port);
+
+	db_execute('DROP TABLE IF EXISTS admin_notifications, admin_notifications_state', true, $remote);
+	db_execute('UPDATE admin_notifications SET enabled = "", custom = "on" WHERE pattern = "db_offline"');
+	db_execute('UPDATE admin_notifications SET frequency = 600, custom = "on" WHERE pattern = "missing:"');
+
+	replicate_out_admin_notifications($remote, 2);
+
+	$remote_db = db_fetch_assoc('SELECT pattern, match_type, enabled, frequency FROM admin_notifications ORDER BY id', true, $remote);
+	ok(is_array($remote_db) && $remote_db == db_fetch_assoc('SELECT pattern, match_type, enabled, frequency FROM admin_notifications ORDER BY id'), 'the remote Data Collector receives every pattern with its status and interval');
+	ok((bool) db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'", '', false, $remote), 'the remote Data Collector gets a debounce state table');
+
+	db_execute_prepared('INSERT INTO admin_notifications_state (hash, notification_id, instance, last_sent) VALUES (?, 1, ?, 12345)', array(admin_notification_hash('remote_only'), 'remote_only'), true, $remote);
+	replicate_out_admin_notifications($remote, 2);
+	ok(db_fetch_cell_prepared('SELECT last_sent FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('remote_only')), '', true, $remote) == 12345, 'a sync keeps the remote debounce state');
+
+	db_execute('UPDATE admin_notifications SET enabled = "on", custom = "" WHERE pattern = "db_offline"');
+	db_execute('UPDATE admin_notifications SET frequency = 7200, custom = "" WHERE pattern = "missing:"');
+	db_execute('DROP TABLE IF EXISTS admin_notifications, admin_notifications_state', true, $remote);
+}
 
 define('IN_CACTI_INSTALL', 1);
 
 /* an upgrade works on the database it upgrades, even on an online remote Data Collector */
-$config['poller_id']  = 2;
-$config['connection'] = 'online';
-$remote_db_cnn_id     = db_connect_real($database_hostname, $database_username, $database_password, $database_default, $database_type, $database_port);
+as_collector(2, 'online', $main);
 ok(admin_notification_db() === false, 'an upgrade uses its own database');
-$config['poller_id']  = $saved_poller;
-$config['connection'] = $saved_connection;
-$remote_db_cnn_id     = false;
+as_collector($saved_poller, $saved_connection, false);
 
 /* the settings based debounce is used before the upgrade */
 db_execute('DROP TABLE admin_notifications, admin_notifications_state');
