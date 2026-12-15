@@ -11499,13 +11499,14 @@ function debounce_run_notification(mixed $id, int $frequency = 7200) : bool {
 	}
 
 	// claim the send atomically, so concurrent processes send it once per interval
-	db_execute_prepared('UPDATE admin_notifications_state
+	$claimed = db_execute_prepared('UPDATE admin_notifications_state
 		SET last_sent = ?
 		WHERE hash = ?
 		AND (? <= 0 OR last_sent = 0 OR CAST(last_sent AS SIGNED) < CAST(? AS SIGNED) - ?)',
 		[$now, $hash, $frequency, $now, $frequency], true, $db);
 
-	$send = $frequency <= 0 || db_affected_rows($db) > 0;
+	// a claim that could not be written sends, as a failed lookup does
+	$send = $frequency <= 0 || $claimed === false || db_affected_rows($db) > 0;
 
 	if ($send) {
 		db_execute_prepared('UPDATE admin_notifications
