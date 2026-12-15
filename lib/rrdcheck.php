@@ -991,10 +991,8 @@ function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes, int $tim
 		return null;
 	}
 
-	$command .= "\r\n";
-	$return_code = fwrite($pipes[0], $command);
-
 	if (is_resource($pipes[1])) {
+		fwrite($pipes[0], $command . "\r\n");
 		$stdout = cacti_rrdtool_read_answer($pipes[1], $timeout, 'The remaining RRDfiles of this RRDcheck process are skipped.', 'RRDCHECK');
 
 		if ($stdout === null) {
