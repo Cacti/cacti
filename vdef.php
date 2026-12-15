@@ -205,7 +205,10 @@ function vdef_form_save() {
 		}
 
 		if (is_error_message()) {
-			header('Location: vdef.php?action=item_edit&header=false&vdef_id=' . get_request_var('vdef_id') . '&id=' . (empty($vdef_item_id) ? get_request_var('id') : $vdef_item_id));
+			/* come back to the item type that was posted, with the entered value in its own field */
+			$_SESSION['sess_field_values']['value'] = $save['value'];
+
+			header('Location: vdef.php?action=item_edit&header=false&vdef_id=' . get_request_var('vdef_id') . '&id=' . (empty($vdef_item_id) ? get_request_var('id') : $vdef_item_id) . (array_key_exists($save['type'], $vdef_item_types) ? '&type_select=' . $save['type'] : ''));
 		} else {
 			header('Location: vdef.php?action=edit&header=false&id=' . get_request_var('vdef_id'));
 		}
