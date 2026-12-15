@@ -176,6 +176,15 @@ if (cacti_sizeof($parms) == 0) {
 	/* verify, that a valid userid is provided */
 	$userIds = array();
 
+	foreach (array('--user-id' => $userId ?? '', '--item-id' => $itemId) as $option => $value) {
+		/* the database would turn an id like 1.5 or 1;2 into another row's id */
+		if ($value !== '' && $value !== 0 && !preg_match('/^[0-9]+$/', (string) $value)) {
+			print "ERROR: Invalid $option: ($value)\n\n";
+			display_help();
+			exit(1);
+		}
+	}
+
 	if (isset($userId) && $userId > 0) {
 		/* verify existing user id */
 		if ( db_fetch_cell_prepared('SELECT id FROM user_auth WHERE id = ?', array($userId)) ) {

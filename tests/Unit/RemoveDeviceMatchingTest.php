@@ -126,4 +126,13 @@ PHP;
 		$this->assertStringContainsString('Please use --confirm', $output);
 		$this->assertStringNotContainsString('REMOVED:', $output);
 	}
+
+	public function testIdThatIsNotANumberIsRejected() {
+		foreach (array('--id=1;2', '--id=7,1.5') as $argument) {
+			list($status, $output) = $this->runCommand(array($argument, '--confirm'));
+			$this->assertSame(1, $status);
+			$this->assertStringContainsString('ERROR: Invalid device id', $output);
+			$this->assertStringNotContainsString('REMOVED:', $output);
+		}
+	}
 }

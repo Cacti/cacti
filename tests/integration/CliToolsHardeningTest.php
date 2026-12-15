@@ -678,6 +678,14 @@ test('add_perms reports the right ids, requires a user and lists with exit statu
 	[$status, $output] = clihard_run('cli/add_perms.php', array('--user-id=1', '--item-type=tree', '--item-id=' . $tree));
 	expect($status)->toBe(0, $output)
 		->and($output)->toContain("Success - Permission added for user-id (1) item-type (2) item-id ($tree)");
+
+	foreach (array(array('--user-id=1', '--item-id=' . $tree . '.5'), array('--user-id=1;2', '--item-id=' . $tree)) as $args) {
+		[$status, $output] = clihard_run('cli/add_perms.php', array_merge(array('--item-type=tree'), $args));
+		expect($status)->toBe(1, $output)
+			->and($output)->toContain('ERROR: Invalid --');
+	}
+
+	expect((int) clihard_cell('SELECT COUNT(*) FROM user_auth_perms WHERE type = 2 AND item_id = ?', array($tree + 1)))->toBe(0);
 });
 
 test('rebuild_poller_cache limits a rebuild to the requested device', function () {

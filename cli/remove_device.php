@@ -96,6 +96,14 @@ if (cacti_sizeof($parms)) {
 				$ids_id = array($id);
 			}
 
+			foreach ($ids_id as $device_id) {
+				/* the database would turn an id like 1;2 or 1.5 into another device's id */
+				if (!preg_match('/^[0-9]+$/', trim($device_id))) {
+					print "ERROR: Invalid device id: ($device_id)" . PHP_EOL;
+					exit(1);
+				}
+			}
+
 			break;
 		case '--version':
 		case '-V':
