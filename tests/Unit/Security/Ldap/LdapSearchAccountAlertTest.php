@@ -26,6 +26,7 @@ $calls = json_decode($argv[1], true);
 $GLOBALS['settings'] = ['ldap_search_account_alert' => $calls['last_alert']];
 $GLOBALS['emails']   = [];
 $GLOBALS['logs']     = [];
+$GLOBALS['notification_enabled'] = $calls['enabled'] ?? true;
 
 function __(...$args) {
 	return vsprintf((string) $args[0], array_slice($args, 1));
@@ -51,6 +52,10 @@ function admin_email($subject, $message) {
 	$GLOBALS['emails'][] = [$subject, $message];
 
 	return true;
+}
+
+function debounce_run_notification($id, $frequency = 7200) {
+	return $GLOBALS['notification_enabled'] ?? true;
 }
 
 PHP;
@@ -114,4 +119,11 @@ test('an alert older than an hour is sent again, a recent one is not', function 
 	expect($stale['emails'])->toHaveCount(1)
 		->and($recent['emails'])->toHaveCount(0)
 		->and($recent['logs'])->toHaveCount(1);
+});
+
+test('a disabled Admin Notification is logged but not emailed', function () {
+	$result = ldap_search_account_alert_run(['attempts' => 1, 'last_alert' => '', 'enabled' => false]);
+
+	expect($result['emails'])->toHaveCount(0)
+		->and($result['logs'])->toHaveCount(1);
 });
