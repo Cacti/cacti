@@ -37,6 +37,14 @@ test('a collector is online again only after its rows were read', function ($rea
 	'the rows are unread' => array(array('2026-01-01 00:00:00', false), true, 0),
 ));
 
+test('a collector stays in recovery when its Admin Notifications were not sent', function () {
+	$result = run_recovery(array('reads' => array(null), 'notifications_fail' => true));
+
+	expect($result['failed'])->toBeTrue()
+		->and($result['online'])->toBe(0)
+		->and($result['log'])->toContain('RECOVERY ERROR: Unable to send the Admin Notifications recorded while offline; they will be sent by the next run.');
+});
+
 test('a Data Source moved away while the collector was offline does not hold back the others', function () {
 	/* the main server has Data Source 12 on a Device of collector 3 */
 	$result = run_recovery(array('reads' => array('2026-01-01 00:00:00', recovery_rows(), array(array('local_data_id' => 12, 'poller_id' => 3)), null), 'owned' => array(11)));

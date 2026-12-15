@@ -58,6 +58,10 @@ function db_execute_prepared($sql, $params = array()) {
 function poller_push_reindex_data_to_poller(...$arguments) {
 }
 
+function admin_notifications_recover($local_conn, $main_conn) {
+	return empty($GLOBALS['scenario']['notifications_fail']);
+}
+
 function cacti_log($message, ...$arguments) {
 	$GLOBALS['log'][] = $message;
 }

@@ -108,6 +108,9 @@ function upgrade_1_2_32_admin_notifications() {
 			`last_sent` int(10) unsigned NOT NULL DEFAULT '0',
 			`pending_logged` int(10) unsigned NOT NULL DEFAULT '0',
 			`pending_sent` int(10) unsigned NOT NULL DEFAULT '0',
+			`recovery_batch` char(32) NOT NULL DEFAULT '',
+			`recovery_logged` int(10) unsigned NOT NULL DEFAULT '0',
+			`recovery_sent` int(10) unsigned NOT NULL DEFAULT '0',
 			PRIMARY KEY (`hash`),
 			KEY `notification_id` (`notification_id`))
 			ENGINE=InnoDB
@@ -119,6 +122,20 @@ function upgrade_1_2_32_admin_notifications() {
 		db_install_add_column('admin_notifications_state', array('name' => 'last_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'instance'));
 		db_install_add_column('admin_notifications_state', array('name' => 'pending_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'last_sent'));
 		db_install_add_column('admin_notifications_state', array('name' => 'pending_sent', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'pending_logged'));
+		db_install_add_column('admin_notifications_state', array('name' => 'recovery_batch', 'type' => 'char(32)', 'NULL' => false, 'default' => '', 'after' => 'pending_sent'));
+		db_install_add_column('admin_notifications_state', array('name' => 'recovery_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'recovery_batch'));
+		db_install_add_column('admin_notifications_state', array('name' => 'recovery_sent', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'recovery_logged'));
+	}
+
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_receipts'")) {
+		db_install_execute("CREATE TABLE IF NOT EXISTS `admin_notifications_receipts` (
+			`batch` char(32) NOT NULL DEFAULT '',
+			`received` int(10) unsigned NOT NULL DEFAULT '0',
+			PRIMARY KEY (`batch`),
+			KEY `received` (`received`))
+			ENGINE=InnoDB
+			ROW_FORMAT=Dynamic
+			COMMENT='The batches of notifications Remote Data Collectors sent on recovery'");
 	}
 
 	/* an installer loads lib/functions.php; a partial bootstrap only creates the tables */

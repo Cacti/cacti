@@ -2506,13 +2506,19 @@ function replicate_out_admin_notifications($conn, $remote_poller_id) {
 		}
 	}
 
-	/* a state table created before the pending counts existed gets them, so the Data Collector can keep them while offline */
-	if (!db_fetch_cell("SHOW COLUMNS FROM admin_notifications_state LIKE 'pending_logged'", '', false, $conn)) {
-		db_execute("ALTER TABLE admin_notifications_state ADD COLUMN `pending_logged` int(10) unsigned NOT NULL DEFAULT '0' AFTER `last_sent`", true, $conn);
-	}
+	/* a state table created before the recovery columns existed gets them, so the Data Collector can keep its counts while offline */
+	$columns = array(
+		'pending_logged'  => "ALTER TABLE admin_notifications_state ADD COLUMN `pending_logged` int(10) unsigned NOT NULL DEFAULT '0' AFTER `last_sent`",
+		'pending_sent'    => "ALTER TABLE admin_notifications_state ADD COLUMN `pending_sent` int(10) unsigned NOT NULL DEFAULT '0' AFTER `pending_logged`",
+		'recovery_batch'  => "ALTER TABLE admin_notifications_state ADD COLUMN `recovery_batch` char(32) NOT NULL DEFAULT '' AFTER `pending_sent`",
+		'recovery_logged' => "ALTER TABLE admin_notifications_state ADD COLUMN `recovery_logged` int(10) unsigned NOT NULL DEFAULT '0' AFTER `recovery_batch`",
+		'recovery_sent'   => "ALTER TABLE admin_notifications_state ADD COLUMN `recovery_sent` int(10) unsigned NOT NULL DEFAULT '0' AFTER `recovery_logged`",
+	);
 
-	if (!db_fetch_cell("SHOW COLUMNS FROM admin_notifications_state LIKE 'pending_sent'", '', false, $conn)) {
-		db_execute("ALTER TABLE admin_notifications_state ADD COLUMN `pending_sent` int(10) unsigned NOT NULL DEFAULT '0' AFTER `pending_logged`", true, $conn);
+	foreach ($columns as $column => $sql) {
+		if (!db_fetch_cell_prepared('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = "admin_notifications_state" AND COLUMN_NAME = ?', array($column), '', false, $conn)) {
+			db_execute($sql, true, $conn);
+		}
 	}
 
 	$data = db_fetch_assoc('SELECT * FROM admin_notifications');
@@ -2537,8 +2543,13 @@ function replicate_out_admin_notifications($conn, $remote_poller_id) {
  * keeps its newest send and occurrence on the main Cacti server, so the
  * debounce interval continues across the outage, and its pattern's totals
  * gain the occurrences and sends of the outage.  A pattern discovered while
- * offline is registered on the main Cacti server.  Only what was sent is
- * taken off the Data Collector, so a failure is retried by the next run.
+ * offline is registered on the main Cacti server.
+ *
+ * The pending counts of an instance are first moved into a batch with its
+ * own token.  The main Cacti server records the token with the totals in one
+ * transaction, so a batch that is sent again, after a failed or uncertain
+ * commit or acknowledgement, is not counted twice.  Occurrences recorded
+ * meanwhile wait in the pending counts for the next run.
  *
  * @param object $local_conn The connection to this Data Collector's database.
  * @param object $main_conn The connection to the main Cacti database.
@@ -2546,76 +2557,103 @@ function replicate_out_admin_notifications($conn, $remote_poller_id) {
  * @return bool True when every pending instance was sent, or none were pending.
  */
 function admin_notifications_recover($local_conn, $main_conn) {
-	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'", '', false, $main_conn)
-		|| !db_fetch_cell("SHOW COLUMNS FROM admin_notifications_state LIKE 'pending_logged'", '', false, $local_conn)) {
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_receipts'", '', false, $main_conn)
+		|| !db_fetch_cell("SHOW COLUMNS FROM admin_notifications_state LIKE 'recovery_batch'", '', false, $local_conn)) {
 		return true;
 	}
 
+	/* stage the pending counts of each instance that has no batch in flight */
+	$staged = db_fetch_assoc('SELECT hash
+		FROM admin_notifications_state
+		WHERE recovery_batch = ""
+		AND (pending_logged > 0 OR pending_sent > 0)', false, $local_conn);
+
+	$success = is_array($staged);
+
+	foreach (is_array($staged) ? $staged : array() as $row) {
+		$success = db_execute_prepared('UPDATE admin_notifications_state
+			SET recovery_batch = ?, recovery_logged = pending_logged, recovery_sent = pending_sent,
+				pending_logged = 0, pending_sent = 0
+			WHERE hash = ?
+			AND recovery_batch = ""',
+			array(bin2hex(random_bytes(16)), $row['hash']), true, $local_conn) && $success;
+	}
+
 	$rows = db_fetch_assoc('SELECT ans.hash, ans.instance, ans.last_logged, ans.last_sent,
-			ans.pending_logged, ans.pending_sent, an.pattern, an.match_type, an.name,
-			an.source, an.enabled, an.frequency, an.discovered
+			ans.recovery_batch, ans.recovery_logged, ans.recovery_sent, an.pattern, an.match_type,
+			an.name, an.source, an.enabled, an.frequency, an.discovered
 		FROM admin_notifications_state AS ans
 		LEFT JOIN admin_notifications AS an
 		ON an.id = ans.notification_id
-		WHERE ans.pending_logged > 0
-		OR ans.pending_sent > 0', false, $local_conn);
+		WHERE ans.recovery_batch != ""', false, $local_conn);
 
-	if (!is_array($rows)) {
+	$success = is_array($rows) && $success;
+
+	foreach (is_array($rows) ? $rows : array() as $row) {
+		$success = admin_notifications_recover_batch($row, $main_conn)
+			&& db_execute_prepared('UPDATE admin_notifications_state
+				SET recovery_batch = "", recovery_logged = 0, recovery_sent = 0
+				WHERE hash = ?
+				AND recovery_batch = ?',
+				array($row['hash'], $row['recovery_batch']), true, $local_conn)
+			&& $success;
+	}
+
+	/* a batch older than any retry is forgotten */
+	db_execute_prepared('DELETE FROM admin_notifications_receipts
+		WHERE received < ?',
+		array(time() - 30 * 86400), true, $main_conn);
+
+	return $success;
+}
+
+/**
+ * Adds one staged batch of a remote Data Collector to the main Cacti server,
+ * unless its token shows that it was added before.
+ *
+ * @param array $row The staged instance, with the Data Collector's pattern for it.
+ * @param object $main_conn The connection to the main Cacti database.
+ *
+ * @return bool True when the batch is on the main Cacti server.
+ */
+function admin_notifications_recover_batch($row, $main_conn) {
+	$notification_id = admin_notifications_recover_pattern($row, $main_conn);
+
+	if (!$notification_id || !db_begin_transaction($main_conn)) {
 		return false;
 	}
 
-	$success = true;
+	$saved = db_execute_prepared('INSERT IGNORE INTO admin_notifications_receipts
+		(batch, received)
+		VALUES (?, ?)',
+		array($row['recovery_batch'], time()), true, $main_conn);
 
-	foreach ($rows as $row) {
-		$notification_id = admin_notifications_recover_pattern($row, $main_conn);
-
-		if (!$notification_id) {
-			$success = false;
-
-			continue;
-		}
-
-		db_begin_transaction($main_conn);
-
+	/* a batch whose token is already there was added by an earlier run */
+	if ($saved && db_affected_rows($main_conn) > 0) {
 		$saved = db_execute_prepared('INSERT INTO admin_notifications_state
 			(hash, notification_id, instance, last_logged, last_sent)
 			VALUES (?, ?, ?, ?, ?)
 			ON DUPLICATE KEY UPDATE notification_id = VALUES(notification_id),
 				last_logged = GREATEST(last_logged, VALUES(last_logged)),
 				last_sent = GREATEST(last_sent, VALUES(last_sent))',
-			array($row['hash'], $notification_id, $row['instance'], $row['last_logged'], $row['last_sent']), true, $main_conn);
-
-		if ($saved) {
-			$saved = db_execute_prepared('UPDATE admin_notifications
+			array($row['hash'], $notification_id, $row['instance'], $row['last_logged'], $row['last_sent']), true, $main_conn)
+			&& db_execute_prepared('UPDATE admin_notifications
 				SET total_logged = total_logged + ?,
 					total_sent = total_sent + ?,
 					last_logged = GREATEST(last_logged, ?),
 					last_sent = GREATEST(last_sent, ?)
 				WHERE id = ?',
-				array($row['pending_logged'], $row['pending_sent'], $row['last_logged'], $row['last_sent'], $notification_id), true, $main_conn);
-		}
-
-		if (!$saved) {
-			db_rollback_transaction($main_conn);
-
-			$success = false;
-
-			continue;
-		}
-
-		db_commit_transaction($main_conn);
-
-		/* occurrences recorded while this ran stay pending for the next run */
-		if (!db_execute_prepared('UPDATE admin_notifications_state
-			SET pending_logged = pending_logged - LEAST(pending_logged, ?),
-				pending_sent = pending_sent - LEAST(pending_sent, ?)
-			WHERE hash = ?',
-			array($row['pending_logged'], $row['pending_sent'], $row['hash']), true, $local_conn)) {
-			$success = false;
-		}
+				array($row['recovery_logged'], $row['recovery_sent'], $row['last_logged'], $row['last_sent'], $notification_id), true, $main_conn);
 	}
 
-	return $success;
+	if (!$saved) {
+		db_rollback_transaction($main_conn);
+
+		return false;
+	}
+
+	/* an uncertain commit is retried with the same token, so it is never counted twice */
+	return db_commit_transaction($main_conn);
 }
 
 /**
