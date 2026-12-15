@@ -193,9 +193,9 @@ if (getenv('CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB')) {
 	ok(db_fetch_cell_prepared('SELECT notification_id FROM admin_notifications_state WHERE hash = ?', [admin_notification_hash('poller_down:9')], '', true, $remote) == pattern_row('poller_down:*')['id'], 'a sync points each remote instance at its copied pattern');
 
 	// a state table from before the pending counts gets them at the next sync
-	db_execute('ALTER TABLE admin_notifications_state DROP COLUMN recovery_sent, DROP COLUMN recovery_logged, DROP COLUMN recovery_batch, DROP COLUMN pending_sent, DROP COLUMN pending_logged', true, $remote);
+	db_execute('ALTER TABLE admin_notifications_state DROP COLUMN recovery_sent, DROP COLUMN recovery_logged, DROP COLUMN recovery_generation, DROP COLUMN pending_sent, DROP COLUMN pending_logged', true, $remote);
 	replicate_out_admin_notifications($remote, 2);
-	ok(db_fetch_cell("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admin_notifications_state' AND COLUMN_NAME IN ('pending_logged', 'pending_sent', 'recovery_batch', 'recovery_logged', 'recovery_sent')", '', true, $remote) == 5, 'a sync adds the recovery columns to an older remote state table');
+	ok(db_fetch_cell("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admin_notifications_state' AND COLUMN_NAME IN ('pending_logged', 'pending_sent', 'recovery_generation', 'recovery_logged', 'recovery_sent')", '', true, $remote) == 5, 'a sync adds the recovery columns to an older remote state table');
 
 	// the remote database plays the main Cacti server, which keeps the receipts of the batches it was sent
 	preg_match('/^CREATE TABLE `admin_notifications_receipts`.*?;$/ms', (string) file_get_contents($root . '/cacti.sql'), $receipts);
@@ -228,8 +228,14 @@ if (getenv('CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB')) {
 	ok(db_fetch_cell_prepared('SELECT last_sent FROM admin_notifications_state WHERE hash = ?', [admin_notification_hash('poller_down:88')], '', true, $remote) >= time() - 60, 'the main Cacti server continues the debounce interval of the outage');
 	$discovery = db_fetch_row('SELECT discovered, frequency, total_logged FROM admin_notifications WHERE pattern = "offline_discovery"', true, $remote);
 	ok(is_array($discovery) && cacti_sizeof($discovery) && $discovery['discovered'] == 'on' && $discovery['frequency'] == 600 && $discovery['total_logged'] == 1, 'a notification discovered while offline is registered on the main Cacti server');
-	ok(db_fetch_cell('SELECT SUM(pending_logged + pending_sent + recovery_logged + recovery_sent) FROM admin_notifications_state') == 0 && db_fetch_cell('SELECT COUNT(*) FROM admin_notifications_state WHERE recovery_batch != ""') == 0, 'the remote Data Collector keeps nothing it has sent');
+	ok(db_fetch_cell('SELECT SUM(pending_logged + pending_sent + recovery_logged + recovery_sent) FROM admin_notifications_state') == 0 && db_fetch_cell('SELECT COUNT(*) FROM admin_notifications_state WHERE recovery_logged > 0 OR recovery_sent > 0') == 0, 'the remote Data Collector keeps nothing it has sent');
 	ok(admin_notifications_recover($main, $remote, 2) === true && db_fetch_row($main_totals, true, $remote) == $after, 'a second recovery counts nothing twice');
+
+	// a batch from a recovery that lost its lock, older than the last one applied, is not counted again
+	$generation = db_fetch_cell_prepared('SELECT generation FROM admin_notifications_receipts WHERE poller_id = 2 AND hash = ?', [admin_notification_hash('poller_down:88')], '', true, $remote);
+	db_execute_prepared('UPDATE admin_notifications_state SET recovery_generation = ?, recovery_logged = 5 WHERE hash = ?', [$generation - 1, admin_notification_hash('poller_down:88')]);
+	ok(admin_notifications_recover($main, $remote, 2) === true && db_fetch_row($main_totals, true, $remote) == $after, 'a batch older than the last one applied is not counted again');
+	ok(db_fetch_cell_prepared('SELECT recovery_logged FROM admin_notifications_state WHERE hash = ?', [admin_notification_hash('poller_down:88')]) == 0, 'a batch older than the last one applied is taken off the remote Data Collector');
 
 	// an instance whose pattern the Data Collector no longer has becomes a discovery on the main Cacti server
 	$orphan = 'INSERT INTO admin_notifications_state (hash, notification_id, instance, last_logged, pending_logged) VALUES (?, 999999, ?, 5000, 3)';
@@ -253,9 +259,9 @@ if (getenv('CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB')) {
 
 	// a batch the main Cacti server committed, but the Data Collector could not acknowledge, is not counted again
 	db_execute_prepared($orphan, [admin_notification_hash('recover_unacked'), 'recover_unacked']);
-	db_execute("CREATE TRIGGER probe_recover_unacked BEFORE UPDATE ON admin_notifications_state FOR EACH ROW BEGIN IF NEW.instance = 'recover_unacked' AND NEW.recovery_batch = '' AND OLD.recovery_batch != '' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END");
+	db_execute("CREATE TRIGGER probe_recover_unacked BEFORE UPDATE ON admin_notifications_state FOR EACH ROW BEGIN IF NEW.instance = 'recover_unacked' AND NEW.recovery_logged = 0 AND OLD.recovery_logged > 0 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END");
 	ok(admin_notifications_recover($main, $remote, 2) === false, 'a batch that was not acknowledged is reported');
-	ok(db_fetch_cell('SELECT recovery_logged FROM admin_notifications_state WHERE instance = "recover_unacked" AND recovery_batch != ""') == 3, 'a batch that was not acknowledged stays staged with its counts');
+	ok(db_fetch_cell('SELECT recovery_logged FROM admin_notifications_state WHERE instance = "recover_unacked"') == 3, 'a batch that was not acknowledged stays staged with its counts');
 	db_execute('DROP TRIGGER probe_recover_unacked');
 	ok(admin_notifications_recover($main, $remote, 2) === true && db_fetch_cell('SELECT total_logged FROM admin_notifications WHERE pattern = "recover_unacked"', '', true, $remote) == 3, 'a batch sent again after it was committed is counted once');
 

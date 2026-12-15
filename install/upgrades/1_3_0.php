@@ -1694,7 +1694,7 @@ function upgrade_admin_notifications_1_3_0() : void {
 			`last_sent` int(10) unsigned NOT NULL DEFAULT '0',
 			`pending_logged` int(10) unsigned NOT NULL DEFAULT '0',
 			`pending_sent` int(10) unsigned NOT NULL DEFAULT '0',
-			`recovery_batch` char(32) NOT NULL DEFAULT '',
+			`recovery_generation` int(10) unsigned NOT NULL DEFAULT '0',
 			`recovery_logged` int(10) unsigned NOT NULL DEFAULT '0',
 			`recovery_sent` int(10) unsigned NOT NULL DEFAULT '0',
 			PRIMARY KEY (`hash`),
@@ -1708,8 +1708,8 @@ function upgrade_admin_notifications_1_3_0() : void {
 		db_install_add_column('admin_notifications_state', ['name' => 'last_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'instance']);
 		db_install_add_column('admin_notifications_state', ['name' => 'pending_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'last_sent']);
 		db_install_add_column('admin_notifications_state', ['name' => 'pending_sent', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'pending_logged']);
-		db_install_add_column('admin_notifications_state', ['name' => 'recovery_batch', 'type' => 'char(32)', 'NULL' => false, 'default' => '', 'after' => 'pending_sent']);
-		db_install_add_column('admin_notifications_state', ['name' => 'recovery_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'recovery_batch']);
+		db_install_add_column('admin_notifications_state', ['name' => 'recovery_generation', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'pending_sent']);
+		db_install_add_column('admin_notifications_state', ['name' => 'recovery_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'recovery_generation']);
 		db_install_add_column('admin_notifications_state', ['name' => 'recovery_sent', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'recovery_logged']);
 	}
 
@@ -1717,7 +1717,7 @@ function upgrade_admin_notifications_1_3_0() : void {
 		db_install_execute("CREATE TABLE IF NOT EXISTS `admin_notifications_receipts` (
 			`poller_id` int(10) unsigned NOT NULL DEFAULT '0',
 			`hash` char(32) NOT NULL DEFAULT '',
-			`batch` char(32) NOT NULL DEFAULT '',
+			`generation` int(10) unsigned NOT NULL DEFAULT '0',
 			`received` int(10) unsigned NOT NULL DEFAULT '0',
 			PRIMARY KEY (`poller_id`, `hash`))
 			ENGINE=InnoDB
