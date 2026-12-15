@@ -20717,6 +20717,12 @@ msgstr "Programu-jalizi '%1$s' haiwezi Kuondolewa Usakinishaji kwa Lazima kwa sa
 msgid "Data Collector not found."
 msgstr "Taarifa za Kikusanya Data"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Kigezo cha Grafu hakikupatikana."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Hii ni idadi ya juu zaidi ya siku kabla ya akaunti zisizotumika kuzimwa. Akaunti ya Msimamizi haijumuishwi katika sera hii."
 
