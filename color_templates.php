@@ -219,6 +219,19 @@ function form_save() : void {
 		gfrv('sequence');
 		// ====================================================
 
+		// a stale or altered form must not overwrite the row of another parent
+		if (!ierv('color_template_item_id') && (int) db_fetch_cell_prepared('SELECT color_template_id
+			FROM color_template_items
+			WHERE color_template_item_id = ?',
+			[grv('color_template_item_id')]) !== (int) grv('color_template_id')) {
+			raise_message('color_item_mismatch', __('The Color Template Item no longer exists or does not belong to this Color Template.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_redirect('color_templates.php', [
+				'action'            => 'template_edit',
+				'color_template_id' => grv('color_template_id'),
+			]);
+		}
+
 		$items[0] = [];
 		$sequence = gnrv('sequence');
 
@@ -375,8 +388,9 @@ function color_templates_item_dnd() : void {
 
 				db_execute_prepared('UPDATE color_template_items
 					SET sequence = ?
-					WHERE color_template_item_id = ?',
-					[$sequence, $option]);
+					WHERE color_template_item_id = ?
+					AND color_template_id = ?',
+					[$sequence, $option, grv('id')]);
 
 				$sequence++;
 			}
@@ -565,6 +579,15 @@ function color_item_remove() : void {
 	gfrv('id');
 	gfrv('color_id');
 	// ====================================================
+
+	if ((int) db_fetch_cell_prepared('SELECT color_template_id
+		FROM color_template_items
+		WHERE color_template_item_id = ?',
+		[grv('color_id')]) !== (int) grv('id')) {
+		raise_message('color_item_mismatch', __('The Color Template Item no longer exists or does not belong to this Color Template.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
 
 	db_execute_prepared('DELETE FROM color_template_items
 		WHERE color_template_item_id = ?',

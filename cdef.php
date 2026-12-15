@@ -142,6 +142,14 @@ function form_save() : void {
 		gfrv('type');
 		// ====================================================
 
+		// a stale or altered form must not overwrite the row of another parent
+		if (!ierv('id') && !item_belongs_to_parent('cdef_items', (int) grv('id'), ['cdef_id' => grv('cdef_id')], __('The CDEF Item no longer exists or does not belong to this CDEF.'))) {
+			cacti_redirect('cdef.php', [
+				'action' => 'edit',
+				'id'     => grv('cdef_id'),
+			]);
+		}
+
 		$sequence = get_sequence(gnrv('id'), 'sequence', 'cdef_items', 'cdef_id=' . gnrv('cdef_id'));
 
 		$save['id']       = form_input_validate(gnrv('id'), 'id', '^[0-9]+$', false, 3);
@@ -345,33 +353,6 @@ function cdef_item_remove_confirm() : void {
 	html_end_box();
 
 	form_end();
-
-	?>
-	<script type='text/javascript'>
-	$(function() {
-		$('#continue').click(function(data) {
-			var options = {
-				url:'cdef.php?action=item_remove',
-				funcEnd: 'remoteCdefItemFinalize'
-			}
-
-			var data = {
-				__csrf_magic: csrfMagicToken,
-				cdef_id: <?php print gfrv('cdef_id'); ?>,
-				id: <?php print gfrv('id'); ?>
-			}
-
-			postUrl(options, data);
-		});
-	});
-
-	function removeCdefItemFinalize(data) {
-		$('#cdialog').dialog('close');
-		$('.deleteMarker').blur();
-		loadUrl({url:'cdef.php?action=edit&id=<?php print gfrv('id'); ?>'})
-	};
-	</script>
-	<?php
 }
 
 function item_movedown() : void {
@@ -379,6 +360,10 @@ function item_movedown() : void {
 	gfrv('id');
 	gfrv('cdef_id');
 	// ====================================================
+
+	if (!item_belongs_to_parent('cdef_items', (int) grv('id'), ['cdef_id' => grv('cdef_id')], __('The CDEF Item no longer exists or does not belong to this CDEF.'))) {
+		return;
+	}
 
 	move_item_down('cdef_items', grv('id'), 'cdef_id=' . grv('cdef_id'));
 }
@@ -389,6 +374,10 @@ function item_moveup() : void {
 	gfrv('cdef_id');
 	// ====================================================
 
+	if (!item_belongs_to_parent('cdef_items', (int) grv('id'), ['cdef_id' => grv('cdef_id')], __('The CDEF Item no longer exists or does not belong to this CDEF.'))) {
+		return;
+	}
+
 	move_item_up('cdef_items', grv('id'), 'cdef_id=' . grv('cdef_id'));
 }
 
@@ -397,6 +386,10 @@ function cdef_item_remove() : void {
 	gfrv('id');
 	gfrv('cdef_id');
 	// ====================================================
+
+	if (!item_belongs_to_parent('cdef_items', (int) grv('id'), ['cdef_id' => grv('cdef_id')], __('The CDEF Item no longer exists or does not belong to this CDEF.'))) {
+		return;
+	}
 
 	db_execute_prepared('DELETE FROM cdef_items
 		WHERE cdef_id = ?
@@ -553,8 +546,9 @@ function cdef_item_dnd() : void {
 
 				db_execute_prepared('UPDATE cdef_items
 					SET sequence = ?
-					WHERE id = ?',
-					[$sequence, $cdef_id]);
+					WHERE id = ?
+					AND cdef_id = ?',
+					[$sequence, $cdef_id, grv('id')]);
 
 				$sequence++;
 			}
