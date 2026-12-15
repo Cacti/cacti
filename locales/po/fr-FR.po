@@ -20781,6 +20781,12 @@ msgstr "Le plugin '%1$s' ne peut pas être désinstallé de force car il est tou
 msgid "Data Collector not found."
 msgstr "Information sur le collecteur de données"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Modèle de graphique introuvable."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Il s'agit du nombre maximum de jours avant que les comptes inactifs ne soient désactivés.  Le compte Admin est exclu de cette politique."
 
