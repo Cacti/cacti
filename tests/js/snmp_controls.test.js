@@ -30,6 +30,11 @@ function fixture() {
 	const rows = new Map();
 	let notifications = 0;
 	let throwNext = false;
+	let collapsed = false;
+	const header = {
+		hasClass(name) { return name === 'collapsed' && collapsed; },
+		nextUntil() { return { hide() { for (const name of rows.keys()) rows.set(name, false); return this; } }; },
+	};
 	const context = { snmp_password: '', snmp_auth_protocol: '', snmp_priv_protocol: '',
 		snmp_priv_passphrase: '', snmp_security_initialized: false,
 		defaultSNMPSecurityLevel: 'authPriv', defaultSNMPAuthProtocol: 'SHA', defaultSNMPPrivProtocol: 'AES',
@@ -40,6 +45,7 @@ function fixture() {
 			return {
 				val(value) { if (arguments.length) { values.set(name, value); return this; } return values.get(name) ?? ''; },
 				prop() { return this; }, is() { return false; },
+				prevAll() { return { first() { return header; } }; },
 				hide() { rows.set(name, false); return this; }, show() { rows.set(name, true); return this; },
 				selectmenu() { if (throwNext) { throwNext = false; throw new Error('fixture refresh failure'); } return undefined; },
 				hasClass() { return true; }, delayKeyup() { return this; }, on() { return this; },
@@ -56,8 +62,23 @@ function fixture() {
 	vm.createContext(context);
 	vm.runInContext(['storeSNMPSecurity', 'setSNMPSecurity', 'setSNMP'].map(extract).join('\n'), context);
 	return { context, values, rows, render() { notifications = 0; context.setSNMP(); return notifications; },
-		failRefresh() { throwNext = true; } };
+		failRefresh() { throwNext = true; }, collapse(value) { collapsed = value; } };
 }
+
+test('SNMP rendering keeps a collapsed SNMP section fully hidden (issue #9827)', () => {
+	const f = fixture();
+	f.collapse(true);
+	for (const version of ['1', '2', '3']) {
+		f.values.set('snmp_version', version);
+		f.render();
+		assert.deepEqual([...f.rows].filter(([, visible]) => visible), []);
+	}
+	f.collapse(false);
+	f.values.set('snmp_version', '2');
+	f.render();
+	assert.equal(f.rows.get('row_snmp_community'), true);
+	assert.equal(f.values.get('snmp_community'), 'community-fixture');
+});
 
 test('SNMP rendering bounds nested DOM0 handlers dispatched by Select2 notifications', () => {
 	const f = fixture();
