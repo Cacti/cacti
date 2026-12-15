@@ -20876,6 +20876,12 @@ msgstr "Spraudni '%1$s' nevar piespiedu kārtā atinstalēt, jo tas joprojām ir
 msgid "Data Collector not found."
 msgstr "Informācija par datu savācēju"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Grafika veidne nav atrasta."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Šis ir maksimālais dienu skaits, līdz tiek atspējoti neaktīvie konti. Administratora konts ir izslēgts no šīs politikas."
 
