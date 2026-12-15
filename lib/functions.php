@@ -5518,6 +5518,77 @@ function move_item_up(string $table_name, int $current_id, string|array $group_q
 }
 
 /**
+ * Read one answer from an RRDtool process that takes its commands from a pipe.
+ *
+ * Each answer ends with a status line: 'OK u:...', or a bare 'OK' from an RRDtool
+ * built without getrusage(), or 'ERROR:'.  Output such as 'ds[LOOKUPS].index' also
+ * contains 'OK', so only a complete line may end the read.  Stopping early leaves
+ * the rest of the answer for the next command to read.
+ *
+ * @param resource $pipe        The non-blocking output pipe of RRDtool.  It is closed when
+ *                              RRDtool does not answer, because a late answer would be
+ *                              read by the next command.
+ * @param int      $timeout     The number of seconds to wait for more output.
+ * @param string   $consequence The sentence that is added to the log message on a timeout.
+ * @param string   $environ     The log environment of the caller.
+ *
+ * @return null|string The answer, or null when RRDtool did not answer in time.
+ */
+function cacti_rrdtool_read_answer(mixed $pipe, int $timeout, string $consequence, string $environ) : ?string {
+	$stdout   = '';
+	$line     = '';
+	$deadline = microtime(true) + $timeout;
+
+	while (!feof($pipe)) {
+		$wait = $deadline - microtime(true);
+
+		if ($wait <= 0) {
+			cacti_log(sprintf('ERROR: RRDtool did not respond within %d seconds, stopping it.  %s', $timeout, $consequence), false, $environ);
+
+			fclose($pipe);
+
+			return null;
+		}
+
+		// the pipe is non-blocking, so sleep until RRDtool writes
+		$read   = [$pipe];
+		$write  = null;
+		$except = null;
+		$ready  = stream_select($read, $write, $except, (int) $wait, (int) (fmod($wait, 1) * 1000000));
+
+		if ($ready === false) {
+			break;
+		}
+
+		if ($ready === 0) {
+			continue;
+		}
+
+		$chunk = fgets($pipe, 4096);
+
+		if ($chunk === false || $chunk === '') {
+			continue;
+		}
+
+		$deadline = microtime(true) + $timeout;
+		$stdout .= $chunk;
+		$line .= $chunk;
+
+		if (!str_ends_with($line, "\n")) {
+			continue;
+		}
+
+		if (rtrim($line, "\r\n") === 'OK' || str_starts_with($line, 'OK u:') || str_starts_with($line, 'ERROR:')) {
+			break;
+		}
+
+		$line = '';
+	}
+
+	return $stdout;
+}
+
+/**
  * exec_into_array - executes a command and puts each line of its output into
  * an array
  *
