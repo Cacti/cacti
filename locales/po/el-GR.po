@@ -17673,11 +17673,11 @@ msgstr ""
 msgid "Plugin is not compatible (Pre-1.x)"
 msgstr "Η προσθήκη δεν είναι συμβατή (Pre-1.x)"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 msgid "Plugin directories can not include spaces"
 msgstr "Οι κατάλογοι προσθήκης δεν μπορούν να περιλαμβάνουν κενά"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 #, php-format
 msgid "Plugin directory is not correct.  Should be '%s' but is '%s'"
 msgstr "Ο κατάλογος πρόσθετων δεν είναι σωστός. Θα πρέπει να είναι '%s' αλλά είναι '%s'"
@@ -20699,6 +20699,83 @@ msgstr ""
 msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
 msgstr "Δεν επιτρέπεται η πρόσβαση! Το πρότυπο τομέα δεν έχει ρυθμιστεί. Επικοινωνήστε με τον διαχειριστή σας."
 
+#: automation_graph_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Graph Rule not found."
+msgstr "Δεν βρέθηκαν κανάλια δέντρων"
+
+#: automation_snmp.php
+#, fuzzy
+#| msgid "No SNMP Option Sets Found"
+msgid "SNMP Option Set not found."
+msgstr "Δεν βρέθηκαν σύνολα επιλογών SNMP"
+
+#: automation_templates.php
+#, fuzzy
+#| msgid "Color Template not found."
+msgid "Automation Template not found."
+msgstr "Το πρότυπο χρώματος δεν βρέθηκε."
+
+#: cdef.php
+#, fuzzy
+#| msgid "VDEF not found."
+msgid "CDEF not found."
+msgstr "Το VDEF δεν βρέθηκε."
+
+#: data_input.php
+#, fuzzy
+#| msgid "No Data Input Methods Found"
+msgid "Data Input Method or Field not found."
+msgstr "Δεν βρέθηκαν μέθοδοι εισαγωγής δεδομένων"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "No Data Source Profiles Found"
+msgid "Data Source Profile not found."
+msgstr "Δεν βρέθηκαν προφίλ πηγών δεδομένων"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Template not found."
+msgstr "Το πρότυπο γραφήματος δεν βρέθηκε."
+
+#: host_templates.php
+#, fuzzy
+#| msgid "Aggregate Template not found."
+msgid "Device Template not found."
+msgstr "Το συγκεντρωτικό πρότυπο δεν βρέθηκε."
+
+#: lib/plugins.php
+#, php-format
+msgid "The setup.php of Plugin %s has errors and could not be loaded.  See the Cacti log for details."
+msgstr ""
+
+#: managers.php
+#, fuzzy
+#| msgid "SNMP Notification Receivers"
+msgid "SNMP Notification Receiver not found."
+msgstr "Δέκτες ειδοποίησης SNMP"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin %s can not be installed.  It is not compatible, %s"
+msgstr "Το πρόσθετο '%1$s' δεν μπορεί να απεγκατασταθεί αναγκαστικά επειδή εξακολουθεί να απαιτείται από: '%2$s'"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin '%s' can not be Uninstalled because it is still required by: '%s'"
+msgstr "Το πρόσθετο '%1$s' δεν μπορεί να απεγκατασταθεί αναγκαστικά επειδή εξακολουθεί να απαιτείται από: '%2$s'"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector Information"
+msgid "Data Collector not found."
+msgstr "Πληροφορίες συλλέκτη δεδομένων"
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Αυτός είναι ο μέγιστος αριθμός ημερών πριν απενεργοποιηθούν οι ανενεργοί λογαριασμοί. Ο λογαριασμός διαχειριστή εξαιρείται από αυτήν την πολιτική."
 
@@ -20859,11 +20936,6 @@ msgstr "Δεν επιτρέπεται η πρόσβαση! Το πρότυπο �
 #~| msgid "Data Input Field"
 #~ msgid "Data Input Field not found."
 #~ msgstr "Πεδίο εισαγωγής δεδομένων"
-
-#, fuzzy
-#~| msgid "No Data Input Methods Found"
-#~ msgid "Data Input Method not found."
-#~ msgstr "Δεν βρέθηκαν μέθοδοι εισαγωγής δεδομένων"
 
 #~ msgid "Content-Security Allow Unsafe JavaScript eval() calls"
 #~ msgstr "Να επιτρέπονται μη ασφαλείς κλήσεις JavaScript eval ()"
