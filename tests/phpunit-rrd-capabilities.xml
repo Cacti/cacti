@@ -147,6 +147,7 @@
             <file>Unit/Installer/InstallerUpgradeStampTest.php</file>
             <file>Unit/Installer/InstallerBackgroundContractTest.php</file>
             <file>Unit/Installer/InstallerTemplateInfoTest.php</file>
+            <file>Unit/Core/LogRotationTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>
