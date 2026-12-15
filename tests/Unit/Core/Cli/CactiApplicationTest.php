@@ -91,3 +91,18 @@ it('runs bin/cacti as a program', function (): void {
 	expect($status)->toBe(0)
 		->and($output)->toBe('Cacti ' . trim((string) file_get_contents($root . '/include/cacti_version')) . "\n");
 });
+
+it('keeps raw argv and routes the launcher streams in descriptor order', function (): void {
+	$argv   = ['cacti', '--version'];
+	$input  = console_file('unused');
+	$output = console_file();
+	$errors = console_file();
+	$root   = dirname(__DIR__, 4);
+
+	expect(\Cacti\Console\Input\RawArgvInput::arguments([]))->toBe([])
+		->and(\Cacti\Console\Input\RawArgvInput::arguments(['argv' => [3 => 'cacti', 5 => '--version']]))->toBe($argv)
+		->and(CactiApplication::launch($root, $argv, $input, $output, $errors))->toBe(0)
+		->and(console_read($output))->toBe('Cacti ' . trim((string) file_get_contents($root . '/include/cacti_version')) . "\n")
+		->and(console_read($input))->toBe('unused')
+		->and(console_read($errors))->toBe('');
+});

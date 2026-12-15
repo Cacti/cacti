@@ -18,6 +18,10 @@ use Cacti\Console\Text;
 
 mutates(Text::class);
 
+afterEach(function (): void {
+	Text::setTranslator(null);
+});
+
 describe('Text', function (): void {
 	it('replaces the controls a terminal acts on with U+FFFD', function (string $input, string $shown): void {
 		expect(Text::clean($input))->toBe($shown);
@@ -38,5 +42,25 @@ describe('Text', function (): void {
 
 	it('turns bytes that are not UTF-8 into question marks', function (): void {
 		expect(Text::clean("a\x9b31m\xffb"))->toBe('a?31m?b');
+	});
+
+	it('measures the cleaned width of text in terminal columns', function (): void {
+		expect(Text::width('abc'))->toBe(3)
+			->and(Text::width('日本'))->toBe(4)
+			->and(Text::width("a\e"))->toBe(2);
+	});
+
+	it('translates through Cacti\'s __() when it is loaded', function (): void {
+		expect(Text::__('%s of %d', 'one', 2))->toBe('one of 2')
+			->and(Text::__('100% plain'))->toBe('100% plain')
+			->and(Text::__('100%% done'))->toBe('100% done');
+	});
+
+	it('uses a translator that is set, and formats the message when it declines', function (): void {
+		Text::setTranslator(static fn (string $message, string|int|float ...$args): ?string => $message === 'hello %s' ? 'bonjour ' . $args[0] : null);
+
+		expect(Text::__('hello %s', 'Cacti'))->toBe('bonjour Cacti')
+			->and(Text::__('%d items', 3))->toBe('3 items')
+			->and(Text::__('50% done'))->toBe('50% done');
 	});
 });

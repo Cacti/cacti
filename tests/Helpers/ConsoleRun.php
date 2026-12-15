@@ -3,7 +3,7 @@
 
 declare(strict_types = 1);
 
-use Cacti\Console\Application;
+use Cacti\Console\ScriptApplication;
 
 /**
  * What one command line left behind.
@@ -42,10 +42,42 @@ function console_read(mixed $file): string {
  *
  * @param list<string> $words
  */
-function console_run(Application $application, array $words): ConsoleRun {
+function console_run(ScriptApplication $application, array $words): ConsoleRun {
 	$stdout = console_file();
 	$stderr = console_file();
 	$status = $application->run(['cacti', ...$words], console_file(), $stdout, $stderr);
 
 	return new ConsoleRun($status, console_read($stdout), console_read($stderr));
+}
+
+/**
+ * An input stream that calls $onStart when a child is given it.
+ */
+final class ConsoleSignallingStream {
+	public static ?\Closure $onStart = null;
+
+	/** @var resource|null */
+	public mixed $context = null;
+
+	/** @var resource */
+	private mixed $file;
+
+	public function stream_eof(): bool {
+		return feof($this->file);
+	}
+
+	public function stream_open(): bool {
+		$this->file = console_file();
+
+		return true;
+	}
+
+	/**
+	 * @return resource
+	 */
+	public function stream_cast(): mixed {
+		(self::$onStart)();
+
+		return $this->file;
+	}
 }

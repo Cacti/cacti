@@ -16,7 +16,7 @@ declare(strict_types = 1);
 
 // LegacyScriptCommand runs real PHP children from tests/fixtures/Console/cli.
 
-use Cacti\Console\Application;
+use Cacti\Console\ScriptApplication;
 use Cacti\Console\Command\LegacyScriptCommand;
 use Cacti\Console\Exception\SpecError;
 use Cacti\Console\Signal\PcntlSignalTrap;
@@ -25,44 +25,16 @@ require_once dirname(__DIR__, 2) . '/Helpers/ConsoleRun.php';
 
 mutates(LegacyScriptCommand::class);
 
-function console_fixture_root(): string {
+function console_script_fixture_root(): string {
 	return dirname(__DIR__, 2) . '/fixtures/Console';
-}
-
-/**
- * An input stream that calls $onStart when a child is given it.
- */
-final class ConsoleSignallingStream {
-	public static ?\Closure $onStart = null;
-
-	/** @var resource|null */
-	public mixed $context = null;
-
-	/** @var resource */
-	private mixed $file;
-
-	public function stream_open(): bool {
-		$this->file = console_file();
-
-		return true;
-	}
-
-	/**
-	 * @return resource
-	 */
-	public function stream_cast(): mixed {
-		(self::$onStart)();
-
-		return $this->file;
-	}
 }
 
 /**
  * @param list<string> $words
  */
 function console_run_script(string $script, array $words): ConsoleRun {
-	$application = new Application('Cacti', '1', PcntlSignalTrap::whenAvailable());
-	$application->add(new LegacyScriptCommand($script . ':run', $script, console_fixture_root()));
+	$application = new ScriptApplication('Cacti', '1', PcntlSignalTrap::whenAvailable());
+	$application->add(new LegacyScriptCommand($script . ':run', $script, console_script_fixture_root()));
 
 	return console_run($application, $words);
 }
@@ -145,7 +117,7 @@ it('forwards a termination signal to the script and reports how it ended', funct
 })->with(['SIGTERM' => 15, 'SIGINT' => 2, 'SIGHUP' => 1]);
 
 it('absorbs a signal that comes after the script has ended', function (): void {
-	$command = new LegacyScriptCommand('silent:run', 'silent', console_fixture_root());
+	$command = new LegacyScriptCommand('silent:run', 'silent', console_script_fixture_root());
 	$streams = [console_file(), console_file(), console_file()];
 	$status  = $command->dispatch(['9'], ...$streams);
 
@@ -157,7 +129,7 @@ it('absorbs a signal that comes after the script has ended', function (): void {
 });
 
 it('does not start the script when a signal came before it, and runs the next one normally', function (): void {
-	$command = new LegacyScriptCommand('terminal:run', 'terminal', console_fixture_root());
+	$command = new LegacyScriptCommand('terminal:run', 'terminal', console_script_fixture_root());
 	$runs    = (string) tempnam(sys_get_temp_dir(), 'cacti-terminal-');
 	$streams = [console_file(), console_file(), console_file()];
 
@@ -178,7 +150,7 @@ it('does not start the script when a signal came before it, and runs the next on
 });
 
 it('passes on a signal that came while the script was starting, once it has started', function (): void {
-	$command = new LegacyScriptCommand('silent:run', 'silent', console_fixture_root());
+	$command = new LegacyScriptCommand('silent:run', 'silent', console_script_fixture_root());
 	$started = microtime(true);
 
 	// PHP asks for the file behind this stream while it starts the script

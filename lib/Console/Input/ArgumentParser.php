@@ -19,24 +19,32 @@ namespace Cacti\Console\Input;
 use Cacti\Console\Exception\UsageError;
 use Cacti\Console\Spec\CommandSpec;
 use Cacti\Console\Spec\Option;
+use Cacti\Console\Spec\PositionalList;
+use Cacti\Console\Spec\RepeatableSetting;
+use Cacti\Console\Text;
 
 /**
  * Reads a command line the way GNU getopt_long() does.
  *
  * - "--name" or "--name=value"; a value-taking option without "=" takes the
  *   next word, whatever it looks like.
- * - "-abc" sets the flags a, b and c.
+ * - "-abc" sets the flags a, b and c; a value-taking option inside such a
+ *   group takes the rest of the word ("-p2") or else the next word ("-p 2").
+ *   Cacti's scripts have always been called as "-p=2", so one "=" directly
+ *   after a one-character option is dropped, and "-p=" is an empty value.
  * - Options and positional words may be mixed; "--" ends the options and
  *   a lone "-" is a positional word.
+ * - "-h" or "--help" stops the reading: the command shows its usage instead
+ *   of running, even if later words are wrong.
  *
  * Long options must be written in full; abbreviations are not expanded.
  */
 final class ArgumentParser {
-	/** @var array<string, string> */
+	/** @var array<string, list<string>> */
 	private array $values = [];
 
-	/** @var array<string, true> */
-	private array $flags = [];
+	/** @var array<string, int> how many times each flag was given */
+	private array $counts = [];
 
 	/** @var list<string> */
 	private array $words;
@@ -50,7 +58,7 @@ final class ArgumentParser {
 	 * Read $words, the command line after the command name, for $spec.
 	 *
 	 * @param list<string> $words
-	 * @param bool         $lenient stop at the first word that does not fit, and keep what came before it
+	 * @param bool         $lenient keep the valid prefix when reading a help request
 	 *
 	 * @throws UsageError when the words do not fit the command
 	 */
@@ -64,10 +72,14 @@ final class ArgumentParser {
 			while (($word = $parser->take()) !== null) {
 				if ($word === '--') {
 					array_push($positional, ...$parser->rest());
+				} elseif ($spec->automaticHelp && ($word === '--help' || $word === '-h')) {
+					return new Invocation($spec, help: true);
 				} elseif (str_starts_with($word, '--')) {
 					$parser->long(substr($word, 2));
 				} elseif (strlen($word) > 1 && $word[0] === '-') {
-					$parser->group(self::characters(substr($word, 1)));
+					if ($parser->group(self::characters(substr($word, 1)))) {
+						return new Invocation($spec, help: true);
+					}
 				} else {
 					$positional[] = $word;
 				}
@@ -78,17 +90,9 @@ final class ArgumentParser {
 			}
 		}
 
-		foreach ($spec->positionals() as $parameter) {
-			if ($positional !== []) {
-				$parser->values[$parameter->name] = array_shift($positional);
-			}
-		}
+		$parser->bind($positional, $lenient);
 
-		if ($positional !== [] && !$lenient) {
-			throw $parser->error(sprintf('unexpected argument \'%s\'', $positional[0]));
-		}
-
-		return new Invocation($spec, $parser->values, $parser->flags);
+		return new Invocation($spec, $parser->values, $parser->counts);
 	}
 
 	/**
@@ -107,32 +111,95 @@ final class ArgumentParser {
 		$parts          = explode('=', $word, 2);
 		$value          = $parts[1] ?? null;
 		$form           = '--' . $parts[0];
-		$option         = $this->spec->option($form) ?? throw $this->error(sprintf('unrecognized option \'%s\'', $form));
+		$option         = $this->spec->option($form) ?? throw $this->error(Text::__('unrecognized option \'%s\'', $form));
 
 		if (!$option->takesValue()) {
-			if ($value !== null) {
-				throw $this->error(sprintf('option \'%s\' doesn\'t allow an argument', $form));
-			}
+			$setting = $this->spec->settingBehind($form);
 
-			$this->flags[$option->name()] = true;
+			if ($value === null) {
+				$this->count($option);
+			} elseif ($setting !== null) {
+				$this->record($setting, $value);
+			} else {
+				throw $this->error(Text::__('option \'%s\' doesn\'t allow an argument', $form));
+			}
 
 			return;
 		}
 
-		$this->values[$option->name()] = $value ?? $this->take() ?? throw $this->error(sprintf('option \'%s\' requires an argument', $form));
+		if ($value === null) {
+			$value = $this->take();
+
+			if ($value === null || ($option instanceof RepeatableSetting && !$option->allowSeparateDashValue && str_starts_with($value, '-'))) {
+				throw $this->error(Text::__('option \'%s\' requires an argument', $form));
+			}
+		}
+
+		$this->record($option, $value);
 	}
 
 	/**
-	 * "-abc".
+	 * "-abc", "-p2", "-p=2" or "-p" with the value in the next word.
 	 *
 	 * @param list<string> $characters
+	 *
+	 * @return bool whether -h was among them
 	 */
-	private function group(array $characters): void {
-		foreach ($characters as $character) {
-			$option = $this->spec->option('-' . $character) ?? throw $this->error(sprintf('invalid option -- \'%s\'', $character));
+	private function group(array $characters): bool {
+		foreach ($characters as $offset => $character) {
+			if ($this->spec->automaticHelp && $character === 'h') {
+				return true;
+			}
 
-			$this->flags[$option->name()] = true;
+			$option = $this->spec->option('-' . $character) ?? throw $this->error(Text::__('invalid option -- \'%s\'', $character));
+
+			if (!$option->takesValue()) {
+				$this->count($option);
+
+				continue;
+			}
+
+			$attached = implode('', array_slice($characters, $offset + 1));
+
+			if ($attached === '') {
+				$this->record($option, $this->take() ?? throw $this->error(Text::__('option requires an argument -- \'%s\'', $character)));
+			} else {
+				$this->record($option, str_starts_with($attached, '=') ? substr($attached, 1) : $attached);
+			}
+
+			break;
 		}
+
+		return false;
+	}
+
+	/**
+	 * Hand the positional words to the positional parameters in order.
+	 *
+	 * @param list<string> $words
+	 */
+	private function bind(array $words, bool $lenient): void {
+		foreach ($this->spec->positionals() as $parameter) {
+			$taken = $parameter instanceof PositionalList ? array_splice($words, 0) : array_splice($words, 0, 1);
+
+			if ($taken !== []) {
+				$this->values[$parameter->name] = $taken;
+			} elseif ($parameter->required) {
+				throw $this->error(Text::__('missing argument %s', strtoupper($parameter->name)));
+			}
+		}
+
+		if (!$lenient && $words !== []) {
+			throw $this->error(Text::__('unexpected argument \'%s\'', $words[0]));
+		}
+	}
+
+	private function count(Option $option): void {
+		$this->counts[$option->name()] = ($this->counts[$option->name()] ?? 0) + 1;
+	}
+
+	private function record(Option $option, string $value): void {
+		$this->values[$option->name()][] = $value;
 	}
 
 	private function take(): ?string {

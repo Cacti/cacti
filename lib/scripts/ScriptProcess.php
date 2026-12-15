@@ -15,7 +15,7 @@ use RuntimeException;
  * It stays in the caller's process group, because a terminal sends Ctrl-C to
  * that group and lets only that group read from it.
  */
-final class Process {
+final class ScriptProcess {
 	/** seconds an abandoned child has to end after SIGTERM, and again after SIGKILL */
 	private const GRACE = 1.0;
 
