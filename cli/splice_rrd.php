@@ -268,6 +268,15 @@ if ($tempdir === false || !unlink($tempdir) || !mkdir($tempdir, 0700)) {
 	exit(1);
 }
 
+/* remove the working directory however the run ends */
+register_shutdown_function(function () use ($tempdir) {
+	foreach (glob($tempdir . '/*.dump') ?: array() as $file) {
+		@unlink($file);
+	}
+
+	@rmdir($tempdir);
+});
+
 $oldxmlfile = $tempdir . '/' . str_replace('.rrd', '', basename($oldrrd)) . '.dump';
 $newxmlfile = $tempdir . '/' . str_replace('.rrd', '', basename($newrrd)) . '.dump';
 

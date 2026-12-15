@@ -827,14 +827,29 @@ test('splice_rrd defaults the final file to the new RRDfile plus .new', function
 
 	clihard_setting('path_rrdtool', $rrdtool);
 
+	/* the run leaves no working directory behind */
+	if (!is_dir("$dir/tmp")) {
+		mkdir("$dir/tmp", 0700);
+	}
+
+	putenv("TMPDIR=$dir/tmp");
+
 	try {
 		[$status, $output] = clihard_run('cli/splice_rrd.php', array("--oldrrd=$dir/old.rrd", "--newrrd=$dir/new.rrd", '--dryrun'));
+		[$real_status, $real_output] = clihard_run('cli/splice_rrd.php', array("--oldrrd=$dir/old.rrd", "--newrrd=$dir/new.rrd"));
 	} finally {
+		putenv('TMPDIR');
 		clihard_exec("DELETE FROM settings WHERE name = 'path_rrdtool'");
+
+		$left = glob("$dir/tmp/*");
+		exec('rm -rf ' . escapeshellarg("$dir/tmp"));
 	}
 
 	expect($status)->toBe(0, $output)
 		->and($output)->toContain("$dir/new.rrd.new");
+	expect($real_status)->toBe(0, $real_output)
+		->and(file_exists("$dir/new.rrd.new"))->toBeTrue()
+		->and($left)->toBe(array());
 
 	[, $output] = clihard_run('cli/splice_rrd.php', array('--help'));
 	expect($output)->toContain('--overwrite')
