@@ -57,6 +57,8 @@
         "phpseclib/phpseclib": "^3.0.59",
         "psr/clock": "^1.0",
         "psr/log": "^3.0",
+        "react/dns": "^1.14",
+        "react/event-loop": "^1.6",
         "slim/slim": "^4.14",
         "stevenmaguire/oauth2-keycloak": "^6.1.0",
         "stevenmaguire/oauth2-microsoft": "^2.2",
