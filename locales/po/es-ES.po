@@ -20779,6 +20779,12 @@ msgstr "El complemento '%1$s' no se puede desinstalar de forma forzada porque to
 msgid "Data Collector not found."
 msgstr "Información de la Sonda"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "No se encontró la plantilla de gráfico."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Cantidad máxima de días antes que las cuentas inactivas sean deshabilitadas. La cuenta Admin está excluida de esta política."
 
