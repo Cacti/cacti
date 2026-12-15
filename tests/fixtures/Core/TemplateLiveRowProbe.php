@@ -60,6 +60,16 @@ namespace {
 	$redirect = null;
 	$_POST    = $request;
 
+	// Exercise the save handlers as a validated POST. The request guard
+	// itself is loaded from Cacti, including on branches that share it.
+	$_SERVER['REQUEST_METHOD'] = 'POST';
+
+	function csrf_check(bool $fatal = true) : bool {
+		return $_POST === $GLOBALS['request'];
+	}
+
+	cacti_fixture_source_function($root . '/include/csrf.php', 'csrf_require_post', '');
+
 	require $root . '/include/global_constants.php';
 
 	$shared  = [
