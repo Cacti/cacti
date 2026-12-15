@@ -35,6 +35,7 @@
 
 require_once dirname(__DIR__) . '/Helpers/FakeMySQLPDO.php';
 require_once dirname(__DIR__, 2) . '/lib/api_tree.php';
+require_once dirname(__DIR__, 2) . '/lib/data_query.php';
 require_once dirname(__DIR__, 2) . '/lib/html_tree.php';
 require_once dirname(__DIR__, 2) . '/lib/api_aggregate.php';
 require_once dirname(__DIR__, 2) . '/lib/api_data_source.php';

@@ -12,9 +12,11 @@
 
 namespace RrdInterfaceSpeedQueryTest;
 
-$GLOBALS['interface_speed_queries'] = [];
-$GLOBALS['interface_speed_rows']    = [];
-$GLOBALS['default_interface_speed'] = 0;
+beforeEach(function () {
+	$GLOBALS['interface_speed_queries'] = [];
+	$GLOBALS['interface_speed_rows']    = [];
+	$GLOBALS['default_interface_speed'] = 0;
+});
 
 function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
 	$GLOBALS['interface_speed_queries'][] = [$sql, $params];

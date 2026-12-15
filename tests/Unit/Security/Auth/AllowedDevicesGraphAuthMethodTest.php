@@ -40,6 +40,8 @@ beforeEach(function () {
 	$_SESSION[OPTIONS_USER] = ['hide_disabled' => ''];
 
 	$this->conn = new FakeMySQLPDO();
+	$this->conn->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
+	$config[OPTIONS_CLI]['auth_method'] = AUTH_METHOD_CACTI;
 	$this->conn->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, policy_graphs INTEGER, policy_hosts INTEGER, policy_graph_templates INTEGER, policy_trees INTEGER)');
 	$this->conn->exec('CREATE TABLE user_auth_perms (user_id INTEGER, item_id INTEGER, type INTEGER)');
 	$this->conn->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, name TEXT, enabled TEXT, policy_graphs INTEGER, policy_hosts INTEGER, policy_graph_templates INTEGER, policy_trees INTEGER)');
