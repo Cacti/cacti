@@ -51,12 +51,19 @@ function set_request_var($name, $value) {
 	$GLOBALS['request'][$name] = $value;
 }
 
+function cacti_sizeof($value) {
+	return is_array($value) ? count($value) : 0;
+}
+
 $GLOBALS['probe_last_tab'] = $scenario['last_tab'];
 
 $pages = array('user' => array('user_admin.php', 'sess_user_admin_tab'), 'group' => array('user_group_admin.php', 'sess_ugroup_tab'));
 $page  = $pages[$scenario['page']];
 
+/* an existing group, or none for a new one */
+$group = !empty($scenario['id']) ? array('id' => $scenario['id']) : array();
+
 $vars = \cacti_fixture_source_block($root . '/' . $page[0], __NAMESPACE__,
-	'/^(\s*load_current_session_value\(\'tab\', \'' . $page[1] . '\', \'general\'\);\n.*?^\tif \(isempty_request_var\(\'id\'\)\) \{\n.*?^\t\}\n)/ms');
+	'/^(\s*load_current_session_value\(\'tab\', \'' . $page[1] . '\', \'general\'\);\n.*?^\tif \(isempty_request_var\(\'id\'\)(?: \|\| !cacti_sizeof\(\$group\))?\) \{\n.*?^\t\}\n)/ms', array('group' => $group));
 
 print json_encode(array('current_tab' => $vars['current_tab'], 'tab' => $GLOBALS['request']['tab']), JSON_THROW_ON_ERROR);
