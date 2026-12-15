@@ -80,6 +80,40 @@ PHP;
 		->and($res['ltr_en'])->toBe('ltr');
 });
 
+test('a language chosen with ?language= is saved as the setting that the next sign-in reads', function () use ($root) {
+	$code = <<<'PHP'
+$root = $argv[1];
+$config = array('base_path' => $root, 'include_path' => $root . '/include', 'i18n_force_language' => $argv[2]);
+$_SESSION = array('sess_user_id' => 5);
+$GLOBALS['saved'] = array();
+$GLOBALS['req']   = array('language' => 'de-DE');
+function read_config_option($name, $force = false) {
+	return $name === 'i18n_language_support' ? '1' : '';
+}
+function cacti_log($msg, $out = false, $env = 'CMDPHP', $lvl = 0) {}
+function cacti_sizeof($a) { return is_array($a) ? count($a) : 0; }
+function isempty_request_var($n) { return empty($GLOBALS['req'][$n]); }
+function set_request_var($n, $v) { $GLOBALS['req'][$n] = $v; }
+function get_request_var($n, $d = '') { return $GLOBALS['req'][$n] ?? $d; }
+function set_user_setting($name, $value, $user = -1) { $GLOBALS['saved'][$name] = $value; }
+function db_fetch_cell_prepared($sql, $params = array()) { return ''; }
+function db_fetch_assoc($sql) { return array(); }
+require_once $root . '/include/global_constants.php';
+require_once $root . '/include/global_languages.php';
+
+print json_encode($GLOBALS['saved']);
+PHP;
+
+	$run = function (string $forced) use ($code, $root) {
+		$cmd = escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' ' . escapeshellarg($root) . ' ' . escapeshellarg($forced);
+
+		return json_decode((string) shell_exec($cmd), true);
+	};
+
+	expect($run(''))->toBe(array('user_language' => 'de-DE'))
+		->and($run('fr-FR'))->toBe(array());
+});
+
 test('rrdtool_set_language uses C.UTF-8 with LC_NUMERIC=C and unsets cleanly when previously unset', function () use ($root) {
 	$code = <<<'PHP'
 $root = $argv[1];

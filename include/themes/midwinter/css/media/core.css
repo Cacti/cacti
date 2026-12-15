@@ -319,6 +319,21 @@ label.ui-state-hover > span {
     min-width: 200px;
 }
 
+/* a long realm name wraps next to its switch instead of running under the next one */
+.flexChild > .nowrap {
+    display: flex;
+    align-items: center;
+}
+
+.flexChild .checkboxSwitch {
+    flex: none;
+}
+
+.flexChild .checkboxLabelWanted {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 .usermenudown {
     background: transparent url('./../../../../../images/bullet_arrow_down.png') no-repeat center right;
 }
@@ -1598,6 +1613,7 @@ table.cactiTable {
     cursor: pointer;
     float: left;
     width: 100%;
+    box-sizing: border-box;
     text-align: left;
     line-height: 25px;
     text-transform: none;

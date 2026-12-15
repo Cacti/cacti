@@ -291,6 +291,21 @@ label.ui-state-hover > span {
 	min-width: 200px;
 }
 
+/* a long realm name wraps next to its switch instead of running under the next one */
+.flexChild > .nowrap {
+	display: flex;
+	align-items: center;
+}
+
+.flexChild .checkboxSwitch {
+	flex: none;
+}
+
+.flexChild .checkboxLabelWanted {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
 .usermenudown {
 	background: transparent url('./../../../images/bullet_arrow_down.png') no-repeat center right;
 }
@@ -1183,6 +1198,11 @@ legend {
 }
 
 .treeTable td {
+	color: #e5e1e1;
+}
+
+/* the lock notice of the tree editor has no other colour on the dark page */
+#tree_edit_container td {
 	color: #e5e1e1;
 }
 

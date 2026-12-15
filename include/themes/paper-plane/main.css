@@ -209,6 +209,21 @@ label {
 	min-width: 200px;
 }
 
+/* a long realm name wraps next to its switch instead of running under the next one */
+.flexChild > .nowrap {
+	display: flex;
+	align-items: center;
+}
+
+.flexChild .checkboxSwitch {
+	flex: none;
+}
+
+.flexChild .checkboxLabelWanted {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
 .usermenudown {
 	background: transparent url('./../../../images/bullet_arrow_down.png') no-repeat center right;
 }
@@ -692,6 +707,11 @@ tr.selectable:hover .newObject {
 	padding: 4px 5px !important;
 }
 
+/* the "No ... Found" row of an empty list has no row colour and sits on the dark page */
+tr.tableRow:not(.odd):not(.even):not(.selected) > td > em {
+	color: #9d9d9d;
+}
+
 .saveRow {
 	border-color: #222;
 	text-align: right;
@@ -1093,6 +1113,15 @@ legend {
 	width: 100%;
 }
 
+/* the tree editor panels sit on the dark page, and the lock notice on a light bar */
+.treeTable .jstree {
+	color: #d3d3d3;
+}
+
+#tree_edit_container td {
+	color: #333333;
+}
+
 .treeArea {
 	vertical-align: top;
 }
@@ -1264,6 +1293,13 @@ tr>td.textInfo.left {
 tr>td.textInfo.right {
 	background: #F7F7F7;
 	color: #000000;
+}
+
+/* the links of the light info cells, such as Show Eligible Objects and Create Graphs for this Device */
+tr>td.textInfo a.linkEditMain,
+tr>td.textInfo a.linkEditMain:visited,
+tr>td.textInfo a.linkEditMain:hover {
+	color: #145c2e;
 }
 
 .textHeader {

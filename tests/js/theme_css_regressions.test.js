@@ -232,6 +232,43 @@ test('device status text colours are readable on the dark surfaces', () => {
 	}
 });
 
+test('tree editor, lock notice, empty list rows and info links are readable on sunrise and paper-plane', () => {
+	const cases = [
+		// [file, selector, background, minimum]
+		['paper-plane/main.css', '.treeTable .jstree', '#1d1f21', 4.5],
+		['paper-plane/main.css', '#tree_edit_container td', '#f7f7f7', 4.5],
+		['paper-plane/main.css', 'tr.tableRow:not(.odd):not(.even):not(.selected) > td > em', '#1d1f21', 4.5],
+		['paper-plane/main.css', 'tr>td.textInfo a.linkEditMain,\ntr>td.textInfo a.linkEditMain:visited,\ntr>td.textInfo a.linkEditMain:hover', '#f7f7f7', 4.5],
+		['sunrise/main.css', '#tree_edit_container td', '#000000', 4.5],
+	];
+
+	for (const [file, selector, bg, min] of cases) {
+		const css = stripComments(read(file));
+		const ratio = contrast(declared(css, selector, 'color'), bg);
+
+		assert.ok(ratio >= min, `${file} ${selector}: ${ratio.toFixed(2)}:1 on ${bg}`);
+	}
+});
+
+test('midwinter form section headers fit the form width', () => {
+	const css = stripComments(read('midwinter/css/media/core.css'));
+	const m = /\n\.formHeader\s*\{([^}]*)\}/.exec(css);
+
+	assert.ok(m, '.formHeader rule present');
+	assert.match(m[1], /width:\s*100%;/);
+	assert.match(m[1], /box-sizing:\s*border-box;/, 'the left padding must not widen the header past the page');
+});
+
+test('a long realm name wraps next to its switch in every theme', () => {
+	for (const file of ['classic', 'dark', 'deepness', 'emerald', 'linklight', 'modern', 'paper-plane', 'paw', 'sunrise'].map((t) => `${t}/main.css`).concat(['midwinter/css/media/core.css'])) {
+		const css = stripComments(read(file));
+
+		assert.match(css, /\n\.flexChild > \.nowrap\s*\{[^}]*display:\s*flex;/, `${file}: the switch and its label share a flex row`);
+		assert.match(css, /\n\.flexChild \.checkboxSwitch\s*\{[^}]*flex:\s*none;/, `${file}: the switch keeps its size`);
+		assert.match(css, /\n\.flexChild \.checkboxLabelWanted\s*\{[^}]*white-space:\s*normal;[^}]*overflow-wrap:\s*anywhere;/, `${file}: the label wraps`);
+	}
+});
+
 test('midwinter shows a focus ring for keyboard users on checkboxes', () => {
 	const css = stripComments(read('midwinter/css/media/core.css'));
 	const m = /input\[type="checkbox"\]:focus-visible \+ label:before\s*\{([^}]*)\}/.exec(css);
