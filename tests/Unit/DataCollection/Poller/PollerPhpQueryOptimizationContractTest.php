@@ -39,7 +39,7 @@ test('only the central poller computes and saves global counts', function (int $
 
 		require cacti_fixture_source_region(
 			dirname(__DIR__, 4) . '/poller.php',
-			'~^if \(cacti_sizeof\(\$ds_needing_fixes\)\).*?^\}(.+?)^if \(!empty\(\$poller_interval\)\)~ms',
+			'~^if \(cacti_sizeof\(\$ds_needing_fixes\)\).*?^\}(.+?^\s*\$active_profiles = read_config_option\([^\n]+\);\s*^\})~ms',
 			''
 		);
 
