@@ -20,6 +20,7 @@ namespace CactiAllowedBranchesFixture;
  * the given user, and they are read together, not for each branch.
  */
 
+require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
 define(__NAMESPACE__ . '\SESS_USER_ID', 'sess_user_id');
@@ -142,13 +143,17 @@ function db_fetch_assoc_prepared(string $sql, array $params) : array {
 }
 
 // Answers the list with its branch items, limited as the query asks.
-function db_fetch_assoc(string $sql) : array {
+function db_fetch_assoc(string $sql) : array|false {
 	if (strpos($sql, 'SELECT DISTINCT h.id') !== false) {
 		return [];
 	}
 
 	if (strpos($sql, 'SELECT DISTINCT gt.id') !== false) {
 		return [['id' => '1']];
+	}
+
+	if ($GLOBALS['branch_list_failed']) {
+		return false;
 	}
 
 	$filled = preg_match('/IF\(gti\.site_id > 0, gti\.parent, gti\.id\) IN \(([0-9,]+)\)/', $sql, $ids) ? array_map('intval', explode(',', $ids[1])) : null;
@@ -176,9 +181,16 @@ function allowed_branches_list(int $user_id) : array {
 beforeEach(function () : void {
 	$_SESSION = ['sess_user_id' => 5];
 
-	$GLOBALS['branch_perms']  = ['devices' => false, 'graphs' => false];
-	$GLOBALS['branch_rows']   = [];
-	$GLOBALS['branch_checks'] = 0;
+	$GLOBALS['branch_perms']       = ['devices' => false, 'graphs' => false];
+	$GLOBALS['branch_rows']        = [];
+	$GLOBALS['branch_checks']      = 0;
+	$GLOBALS['branch_list_failed'] = false;
+});
+
+test('a failed branch query offers no selections', function () : void {
+	$GLOBALS['branch_list_failed'] = true;
+
+	expect(allowed_branches_list(6))->toBe([]);
 });
 
 test('a restricted user is offered only the branches the tree view shows', function () : void {

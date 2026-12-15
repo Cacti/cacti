@@ -21,6 +21,7 @@ namespace CactiReportItemNamesFixture;
  * form when the user picks another tree is sent with the form too.
  */
 
+require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
 foreach (['REPORTS_ITEM_GRAPH' => 1, 'REPORTS_ITEM_TEXT' => 2, 'REPORTS_ITEM_TREE' => 3, 'REPORTS_ITEM_HOST' => 5, 'SESS_USER_ID' => 'sess_user_id'] as $name => $value) {
@@ -50,7 +51,11 @@ function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
 	return item_names_query($sql, $params)->fetchAll(\PDO::FETCH_ASSOC);
 }
 
-function db_fetch_row_prepared(string $sql, array $params = []) : array {
+function db_fetch_row_prepared(string $sql, array $params = []) : array|false {
+	if ($GLOBALS['branch_lookup_failed']) {
+		return false;
+	}
+
 	return item_names_query($sql, $params)->fetch(\PDO::FETCH_ASSOC) ?: [];
 }
 
@@ -146,6 +151,7 @@ beforeEach(function () : void {
 	$GLOBALS['item_types'] = [1 => 'Graph', 3 => 'Tree', 5 => 'Device'];
 
 	$GLOBALS['item_names_unrestricted'] = false;
+	$GLOBALS['branch_lookup_failed']    = false;
 
 	$db = new \PDO('sqlite::memory:');
 	$db->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
@@ -167,6 +173,12 @@ beforeEach(function () : void {
 	$GLOBALS['item_names_db'] = $db;
 });
 
+test('a failed branch lookup never displays its saved name', function () : void {
+	$GLOBALS['branch_lookup_failed'] = true;
+
+	expect(item_names_details(['tree_id' => 2, 'branch_id' => 10]))->toBe('Tree: tree-2, Branch: Deleted');
+});
+
 test('the item list names only what the user may view', function (array $item, string $restricted, string $unrestricted) : void {
 	expect(item_names_details($item))->toBe($restricted);
 
@@ -174,6 +186,8 @@ test('the item list names only what the user may view', function (array $item, s
 
 	expect(item_names_details($item))->toBe($unrestricted);
 })->with([
+	'any graph'                 => [['item_type' => 1, 'local_graph_id' => -1], 'Graph: Any', 'Graph: Any'],
+	'no graph'                  => [['item_type' => 1], 'Graph: None', 'Graph: None'],
 	'a permitted graph'         => [['item_type' => 1, 'local_graph_id' => 2], 'Graph: graph-2', 'Graph: graph-2'],
 	'another graph'             => [['item_type' => 1, 'local_graph_id' => 3], 'Graph: Restricted', 'Graph: graph-3'],
 	'a permitted device'        => [['item_type' => 5, 'host_id' => 2, 'graph_template_id' => 2], 'Device: host-2, Graph Template: template-2', 'Device: host-2, Graph Template: template-2'],
