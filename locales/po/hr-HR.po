@@ -20798,6 +20798,12 @@ msgstr "Dodatak '%s' ne može se prisilno deinstalirati jer ga još uvijek zahti
 msgid "Data Collector not found."
 msgstr "Podaci o prikupljaču podataka"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Predložak grafikona nije pronađen."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Ovo je najveći broj dana prije nego što se neaktivni računi onemoguće. Račun Admin izuzet je iz ovog pravila."
 
