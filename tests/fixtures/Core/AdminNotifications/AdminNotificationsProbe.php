@@ -213,7 +213,10 @@ if (getenv('CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB')) {
 	ok($pending['pending_logged'] == 2 && $pending['pending_sent'] == 1, 'an offline remote Data Collector keeps the counts it could not send');
 	as_collector($saved_poller, $saved_connection, false);
 
+	/* without both connections nothing is sent, as the database helpers would read a missing one as the local database */
+	ok(admin_notifications_recover(false, $remote) === false && admin_notifications_recover($main, false) === false, 'recovery without both connections sends nothing and is retried');
 	ok(admin_notifications_recover($main, $remote) === true, 'recovery sends what the remote Data Collector recorded while offline');
+	ok(db_fetch_cell('SELECT COUNT(*) FROM admin_notifications_receipts', '', true, $remote) == 0, 'the receipts of acknowledged batches are removed');
 	$after = db_fetch_row($main_totals, true, $remote);
 	ok($after['total_logged'] == $before['total_logged'] + 2 && $after['total_sent'] == $before['total_sent'] + 1, 'the main Cacti server counts the occurrences and sends of the outage');
 	ok(db_fetch_cell_prepared('SELECT last_sent FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('poller_down:88')), '', true, $remote) >= time() - 60, 'the main Cacti server continues the debounce interval of the outage');
@@ -230,6 +233,7 @@ if (getenv('CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB')) {
 	db_execute("CREATE TRIGGER probe_recover_unacked BEFORE UPDATE ON admin_notifications_state FOR EACH ROW BEGIN IF NEW.instance = 'recover_unacked' AND NEW.recovery_batch = '' AND OLD.recovery_batch != '' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END");
 	ok(admin_notifications_recover($main, $remote) === false, 'a batch that was not acknowledged is reported');
 	ok(db_fetch_cell('SELECT recovery_logged FROM admin_notifications_state WHERE instance = "recover_unacked" AND recovery_batch != ""') == 4, 'a batch that was not acknowledged stays staged with its counts');
+	ok(db_fetch_cell('SELECT COUNT(*) FROM admin_notifications_receipts', '', true, $remote) == 1, 'the receipt of a batch that was not acknowledged is kept');
 	db_execute('DROP TRIGGER probe_recover_unacked');
 	ok(admin_notifications_recover($main, $remote) === true && db_fetch_cell('SELECT total_logged FROM admin_notifications WHERE pattern = "recover_unacked"', '', true, $remote) == 4, 'a batch sent again after it was committed is counted once');
 	ok(db_fetch_cell('SELECT COUNT(*) FROM admin_notifications_state WHERE instance = "recover_unacked" AND recovery_batch = "" AND pending_logged = 0') == 1, 'a batch counted once is then taken off the remote Data Collector');
