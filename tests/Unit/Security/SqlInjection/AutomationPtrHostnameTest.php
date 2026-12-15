@@ -33,3 +33,13 @@ test('an SNMP reply counts the device as up when SNMP Get is the ping method', f
 	expect($start)->not->toBeFalse()
 		->and($branch)->toMatch('/if \(\$bypass_ping\) \{\s*\$stats\[\'ping\'\]\+\+;\s*addUpDevice\(\$network_id, getmypid\(\)\);/');
 });
+test('adding a discovered device keeps its system information and applies the automation rules', function () {
+	$source = file_get_contents(dirname(__DIR__, 4) . '/automation_devices.php');
+	$start  = strpos($source, '$host_id = automation_add_device($d, true);');
+	$branch = substr($source, $start, 900);
+
+	expect($start)->not->toBeFalse()
+		->and($branch)->toContain('SET snmp_sysDescr = ?, snmp_sysName = ?, snmp_sysLocation = ?')
+		->and($branch)->toContain("array(\$d['sysDescr'], \$d['sysName'], \$d['sysLocation'], \$d['sysContact'], (int) \$d['sysUptime'], \$host_id)")
+		->and(strpos($branch, 'automation_update_device($host_id);'))->toBeGreaterThan(strpos($branch, 'SET snmp_sysDescr'));
+});
