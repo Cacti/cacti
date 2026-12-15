@@ -32,9 +32,21 @@ test('remember-me token is denied when must_change_password is enabled', functio
 	$user = [
 		'id'                   => 42,
 		'must_change_password' => 'on',
+		'password_change'      => 'on',
 	];
 
 	expect(RememberMePolicy::canIssueToken($user, AUTH_METHOD_CACTI, 3, false, true, true, true))->toBeFalse();
+});
+
+test('a password flag outside the local change policy does not prevent an otherwise eligible login', function () : void {
+	$user = ['id' => 42, 'must_change_password' => 'on'];
+
+	expect(RememberMePolicy::canIssueToken($user, AUTH_METHOD_CACTI, 3, false, true, true, true))->toBeTrue();
+
+	$user['password_change'] = 'on';
+	$user['realm']           = 2;
+
+	expect(RememberMePolicy::canIssueToken($user, AUTH_METHOD_CACTI, 3, false, true, true, true))->toBeTrue();
 });
 
 test('remember-me token is denied for basic auth, guest accounts, and invalid ids', function () : void {
