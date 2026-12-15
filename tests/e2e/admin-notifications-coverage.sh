@@ -177,7 +177,7 @@ post admin_notifications.php --data-urlencode action=reset --data-urlencode 'sou
 [[ "$(sql 'SELECT COUNT(*) FROM admin_notifications WHERE last_sent > 0')" == 0 ]] || fail 'reset of every notification left one'
 
 printf 'Scenario: requests the page refuses or that change nothing\n'
-save
+post admin_notifications.php --data-urlencode action=save > /dev/null
 save --data-urlencode "id=$discovered" --data-urlencode name='Coverage Renamed' --data-urlencode pattern=db_offline --data-urlencode frequency=1800
 [[ "$(sql "SELECT pattern FROM admin_notifications WHERE id = $discovered")" == 'coverage_renamed' ]] || fail 'a discovery took the pattern of another notification'
 save --data-urlencode "id=$discovered" --data-urlencode name='Coverage Renamed' --data-urlencode 'pattern=coverage_renamed*' --data-urlencode frequency=often
