@@ -213,7 +213,10 @@ function form_save() {
 	/* a core notification keeps the name and pattern Cacti raises it with */
 	if (!admin_notification_is_fixed($notification)) {
 		$name = form_input_validate(trim(get_nfilter_request_var('name')), 'name', '', false, 3);
+	}
 
+	/* only a discovered id becomes a pattern; a registered pattern stays as its plugin registered it */
+	if ($notification['discovered'] == 'on') {
 		list($pattern, $match_type) = admin_notification_parse_pattern(form_input_validate(trim(get_nfilter_request_var('pattern')), 'pattern', '', false, 3));
 
 		if ($pattern === '') {
@@ -501,6 +504,15 @@ function admin_notifications_edit() {
 			'value'         => '|arg1:pattern|',
 			'max_length'    => '256',
 			'size'          => '60'
+		);
+	}
+
+	if ($notification['discovered'] != 'on') {
+		$pattern_field = array(
+			'method'        => 'custom',
+			'friendly_name' => __('Notification Pattern'),
+			'description'   => $pattern_help,
+			'value'         => html_escape($notification['pattern'])
 		);
 	}
 

@@ -72,7 +72,8 @@ function upgrade_to_1_2_32() {
  * @return void
  */
 function upgrade_1_2_32_admin_notifications() {
-	if (!db_table_exists('admin_notifications')) {
+	/* asked directly, as an earlier lookup in this process may have cached the table as missing */
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications'")) {
 		db_install_execute("CREATE TABLE IF NOT EXISTS `admin_notifications` (
 			`id` int(10) unsigned NOT NULL AUTO_INCREMENT,
 			`pattern` varchar(255) NOT NULL DEFAULT '',
@@ -93,9 +94,12 @@ function upgrade_1_2_32_admin_notifications() {
 			ENGINE=InnoDB
 			ROW_FORMAT=Dynamic
 			COMMENT='Administrative Notification Patterns, their settings and totals'");
+	} else {
+		/* a database that ran an earlier build of this release */
+		db_install_add_column('admin_notifications', array('name' => 'discovered', 'type' => 'char(2)', 'NULL' => false, 'default' => '', 'after' => 'custom'));
 	}
 
-	if (!db_table_exists('admin_notifications_state')) {
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'")) {
 		db_install_execute("CREATE TABLE IF NOT EXISTS `admin_notifications_state` (
 			`hash` char(32) NOT NULL DEFAULT '',
 			`notification_id` int(10) unsigned NOT NULL DEFAULT '0',
@@ -107,12 +111,11 @@ function upgrade_1_2_32_admin_notifications() {
 			ENGINE=InnoDB
 			ROW_FORMAT=Dynamic
 			COMMENT='Each id an Administrative Notification Pattern matched, and when it was last sent'");
+	} else {
+		/* a database that ran an earlier build of this release */
+		db_install_add_column('admin_notifications_state', array('name' => 'instance', 'type' => 'varchar(1024)', 'NULL' => false, 'default' => '', 'after' => 'notification_id'));
+		db_install_add_column('admin_notifications_state', array('name' => 'last_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'instance'));
 	}
-
-	/* a database that ran an earlier build of this release */
-	db_install_add_column('admin_notifications', array('name' => 'discovered', 'type' => 'char(2)', 'NULL' => false, 'default' => '', 'after' => 'custom'));
-	db_install_add_column('admin_notifications_state', array('name' => 'instance', 'type' => 'varchar(1024)', 'NULL' => false, 'default' => '', 'after' => 'notification_id'));
-	db_install_add_column('admin_notifications_state', array('name' => 'last_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'instance'));
 
 	/* an installer loads lib/functions.php; a partial bootstrap only creates the tables */
 	if (!function_exists('admin_notification_register_known')) {
@@ -123,7 +126,23 @@ function upgrade_1_2_32_admin_notifications() {
 		return;
 	}
 
-	admin_notification_register_known();
+	/* registered with installer statements, so a failure is recorded against the upgrade */
+	foreach (admin_notification_known() as $pattern => $details) {
+		list($text, $match_type) = admin_notification_parse_pattern($pattern);
+
+		$exists = db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM admin_notifications
+			WHERE pattern = ?
+			AND match_type = ?',
+			array($text, $match_type));
+
+		if (!$exists) {
+			db_install_execute('INSERT INTO admin_notifications
+				(pattern, match_type, name, source, frequency)
+				VALUES (?, ?, ?, "core", ?)',
+				array($text, $match_type, $details[0], $details[1]));
+		}
+	}
 
 	$debounces = db_install_fetch_assoc('SELECT name, value
 		FROM settings
@@ -207,7 +226,12 @@ function upgrade_1_2_32_admin_notifications() {
 		$notification = admin_notification_find($id);
 
 		if (!cacti_sizeof($notification)) {
-			admin_notification_register($id, '', $state['frequency'], 'unknown', true, false, true);
+			list($text, $match_type) = admin_notification_parse_pattern($id);
+
+			db_install_execute('INSERT INTO admin_notifications
+				(pattern, match_type, name, source, frequency, discovered)
+				VALUES (?, ?, "Discovered Debounce", "unknown", ?, "on")',
+				array($text, $match_type, $state['frequency']));
 
 			$notification = admin_notification_find($id);
 		}

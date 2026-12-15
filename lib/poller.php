@@ -2509,6 +2509,17 @@ function replicate_out_admin_notifications($conn, $remote_poller_id) {
 	$data = db_fetch_assoc('SELECT * FROM admin_notifications');
 
 	replicate_out_table($conn, $data, 'admin_notifications', $remote_poller_id);
+
+	/* the copied patterns have the main ids, so each id the collector recorded is matched to its pattern again */
+	db_execute('UPDATE admin_notifications_state AS ans
+		SET ans.notification_id = COALESCE((
+			SELECT an.id
+			FROM admin_notifications AS an
+			WHERE (an.match_type = "exact" AND an.pattern = ans.instance)
+			OR (an.match_type = "prefix" AND an.pattern != "" AND LEFT(ans.instance, CHAR_LENGTH(an.pattern)) = an.pattern)
+			ORDER BY an.match_type = "exact" DESC, CHAR_LENGTH(an.pattern) DESC
+			LIMIT 1
+		), 0)', true, $conn);
 }
 
 /**

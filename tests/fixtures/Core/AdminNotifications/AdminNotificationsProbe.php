@@ -118,6 +118,8 @@ api_plugin_unregister_notification('fakeplug', 'thold_breach:42');
 ok(!cacti_sizeof(pattern_row('thold_breach:42')) && cacti_sizeof(pattern_row('thold_breach:*')), 'unregister removes one pattern');
 ok(db_fetch_cell_prepared('SELECT COUNT(*) FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('thold_breach:42'))) == 0, 'unregister removes its state');
 api_plugin_unregister_notification('core');
+api_plugin_unregister_notification('CORE');
+ok(db_fetch_cell('SELECT COUNT(*) FROM admin_notifications WHERE source = "core"') > 0, 'a source in another case does not unregister core');
 ok(cacti_sizeof(pattern_row('cactid_started:*')), 'core patterns can not be unregistered');
 api_plugin_register_notification('fakeplug', 'fakeplug_u', 'U');
 api_plugin_uninstall('fakeplug');
@@ -128,6 +130,9 @@ db_execute('DELETE FROM admin_notifications WHERE pattern = "db_offline"');
 ok(api_plugin_register_notification('otherplug', 'db_offline', 'Mine', 60) === false && !cacti_sizeof(pattern_row('db_offline')), 'a plugin can not register a core pattern that is not registered yet');
 ok(api_plugin_register_notification('otherplug', 'poller_down:5', 'Mine', 60) === false, 'a plugin can not register an id a core pattern covers');
 ok(api_plugin_register_notification('otherplug', 'db_*', 'Mine', 60, false) === false && !cacti_sizeof(pattern_row('db_*')), 'a plugin can not register a prefix that covers a core pattern');
+ok(api_plugin_register_notification('otherplug', 'DB_OFFLINE', 'Mine', 60, false) === false, 'a plugin can not register a core pattern in another case');
+ok(api_plugin_register_notification('otherplug', 'DB_*', 'Mine', 60, false) === false, 'a plugin can not register a covering prefix in another case');
+ok(api_plugin_register_notification('otherplug', 'POLLER_DOWN:2*', 'Mine', 60, false) === false, 'a plugin can not register a prefix inside a core pattern in another case');
 admin_notification_register_known();
 
 /* a registration never takes over a pattern core or another plugin owns */
@@ -182,8 +187,10 @@ if (getenv('CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB')) {
 	ok((bool) db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'", '', false, $remote), 'the remote Data Collector gets a debounce state table');
 
 	db_execute_prepared('INSERT INTO admin_notifications_state (hash, notification_id, instance, last_sent) VALUES (?, 1, ?, 12345)', array(admin_notification_hash('remote_only'), 'remote_only'), true, $remote);
+	db_execute_prepared('INSERT INTO admin_notifications_state (hash, notification_id, instance, last_sent) VALUES (?, 999999, ?, 54321)', array(admin_notification_hash('poller_down:9'), 'poller_down:9'), true, $remote);
 	replicate_out_admin_notifications($remote, 2);
 	ok(db_fetch_cell_prepared('SELECT last_sent FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('remote_only')), '', true, $remote) == 12345, 'a sync keeps the remote debounce state');
+	ok(db_fetch_cell_prepared('SELECT notification_id FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('poller_down:9')), '', true, $remote) == pattern_row('poller_down:*')['id'], 'a sync points each remote instance at its copied pattern');
 
 	db_execute('UPDATE admin_notifications SET enabled = "on", custom = "" WHERE pattern = "db_offline"');
 	db_execute('UPDATE admin_notifications SET frequency = 7200, custom = "" WHERE pattern = "missing:"');

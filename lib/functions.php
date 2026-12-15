@@ -11035,6 +11035,36 @@ function admin_notification_hash($id) {
 }
 
 /**
+ * Reports whether a plugin pattern would capture an id Cacti raises: one a
+ * core pattern matches, or a prefix that covers a core pattern.  Patterns
+ * compare without regard to case, as the database compares them.
+ *
+ * @param string $text The text of the pattern.
+ * @param string $match_type 'exact' or 'prefix'.
+ *
+ * @return bool True when the pattern is reserved for Cacti.
+ */
+function admin_notification_is_reserved($text, $match_type) {
+	$text = strtolower((string) $text);
+
+	if (admin_notification_known_entry($text) !== false) {
+		return true;
+	}
+
+	if ($match_type == 'prefix') {
+		foreach (array_keys(admin_notification_known()) as $known) {
+			$known_text = strtolower(admin_notification_parse_pattern($known)[0]);
+
+			if (strncmp($known_text, $text, strlen($text)) === 0) {
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
+/**
  * Reports whether the Administrative Notification tables are present.  They
  * are absent while the code is newer than the database, during an upgrade.
  *
@@ -11053,7 +11083,8 @@ function admin_notifications_available($reset = false) {
 	$key = is_object($db) ? 'main' : 'default';
 
 	if (!isset($available[$key])) {
-		$available[$key] = db_table_exists('admin_notifications', false, $db) && db_table_exists('admin_notifications_state', false, $db);
+		/* asked directly, as db_table_exists() keeps an answer from before an upgrade created the tables */
+		$available[$key] = db_fetch_cell("SHOW TABLES LIKE 'admin_notifications'", '', false, $db) && db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'", '', false, $db);
 	}
 
 	return $available[$key];
@@ -11242,7 +11273,7 @@ function debounce_run_notification($id, $frequency = 7200) {
 	$frequency = (int) $notification['frequency'];
 
 	/* every id the pattern matches is recorded, so its instances can be counted */
-	db_execute_prepared('INSERT INTO admin_notifications_state
+	$recorded = db_execute_prepared('INSERT INTO admin_notifications_state
 		(hash, notification_id, instance, last_logged)
 		VALUES (?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE notification_id = VALUES(notification_id), last_logged = VALUES(last_logged)',
@@ -11250,6 +11281,11 @@ function debounce_run_notification($id, $frequency = 7200) {
 
 	if ($notification['enabled'] != 'on') {
 		return false;
+	}
+
+	/* an id whose state could not be written sends, as a failed lookup does */
+	if ($recorded === false) {
+		return true;
 	}
 
 	/* claim the send atomically, so concurrent processes send it once per interval */
@@ -11320,14 +11356,14 @@ function admin_notification_unregister($source, $pattern = '') {
 
 		$ids = db_fetch_assoc_prepared('SELECT id
 			FROM admin_notifications
-			WHERE source = ?
+			WHERE BINARY source = ?
 			AND pattern = ?
 			AND match_type = ?',
 			array($source, $text, $match_type), true, $db);
 	} else {
 		$ids = db_fetch_assoc_prepared('SELECT id
 			FROM admin_notifications
-			WHERE source = ?',
+			WHERE BINARY source = ?',
 			array($source), true, $db);
 	}
 
