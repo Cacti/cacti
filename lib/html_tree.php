@@ -416,10 +416,10 @@ function get_tree_path() : array {
 		$nodes  = [];
 		$nnodes = [];
 		$rnodes = [];
+		$ids    = parse_tree_node(grv('node'));
 
-		if (str_contains(grv('node'), 'tbranch')) {
-			$parts = explode('-', grv('node'));
-			$node  = $parts[1];
+		if ($ids['leaf_id'] > 0) {
+			$node = $ids['leaf_id'];
 
 			$linknode = db_fetch_row_prepared('SELECT *
 				FROM graph_tree_items
@@ -475,15 +475,20 @@ function get_tree_path() : array {
 					}
 				}
 
-				while (true) {
-					if ($linknode['parent'] > 0) {
-						$rnodes[] = 'tbranch-' . $linknode['parent'];
+				$visited = [$node => true];
 
-						$linknode = db_fetch_row_prepared('SELECT *
-							FROM graph_tree_items
-							WHERE id = ?',
-							[$linknode['parent']]);
-					} else {
+				// stop at the root, a missing parent, or a stored parent cycle
+				while ($linknode['parent'] > 0 && !isset($visited[$linknode['parent']])) {
+					$visited[$linknode['parent']] = true;
+
+					$rnodes[] = 'tbranch-' . $linknode['parent'];
+
+					$linknode = db_fetch_row_prepared('SELECT *
+						FROM graph_tree_items
+						WHERE id = ?',
+						[$linknode['parent']]);
+
+					if (!cacti_sizeof($linknode)) {
 						break;
 					}
 				}
@@ -497,9 +502,8 @@ function get_tree_path() : array {
 			if (cacti_sizeof($nnodes)) {
 				$nodes = array_merge($nodes, $nnodes);
 			}
-		} elseif (str_contains(grv('node'), 'tree_anchor')) {
-			$parts   = explode('-', grv('node'));
-			$nodes[] = 'tree_anchor-' . $parts[1] . '_anchor';
+		} elseif ($ids['tree_id'] > 0) {
+			$nodes[] = 'tree_anchor-' . $ids['tree_id'] . '_anchor';
 		}
 
 		return $nodes;
@@ -1151,8 +1155,8 @@ function create_tree_filter() : array {
 				],
 				'node' => [
 					'method'         => 'validate',
-					'filter'         => FILTER_VALIDATE_REGEXP,
-					'filter_options' => ['options' => ['regexp' => '/([_\-a-z:0-9#]+)/']],
+					'filter'         => FILTER_CALLBACK,
+					'filter_options' => ['options' => 'validate_tree_node', 'flags' => FILTER_REQUIRE_SCALAR],
 					'pageset'        => true,
 					'default'        => ''
 				],
@@ -1174,7 +1178,7 @@ function create_tree_filter() : array {
 				'hgd' => [
 					'method'         => 'validate',
 					'filter'         => FILTER_CALLBACK,
-					'filter_options' => ['options' => 'sanitize_search_string'],
+					'filter_options' => ['options' => 'sanitize_search_string', 'flags' => FILTER_REQUIRE_SCALAR],
 					'pageset'        => true,
 					'default'        => '',
 				],
@@ -1325,8 +1329,12 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 	if (($leaf_type == 'site' || $leaf_type == 'host') && $leaf['parent'] != 0) {
 		$parent     = $leaf['parent'];
 		$leaf_names = [];
+		$visited    = [];
 
-		while ($parent != 0) {
+		// stop at the root, a missing parent, or a stored parent cycle
+		while ($parent != 0 && !isset($visited[$parent])) {
+			$visited[$parent] = true;
+
 			$pleaf = db_fetch_row_prepared('SELECT * FROM graph_tree_items
 				WHERE id = ?',
 				[$parent]);
@@ -1352,14 +1360,16 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 			[$leaf['site_id']]);
 	}
 
-	if (isrv('host_id') && gfrv('host_id') > 0 && $host_name == '') {
+	if (isrv('host_id') && gfrv('host_id') > 0 && $host_name == '' && is_device_allowed((int) grv('host_id'))) {
 		$host_name = db_fetch_cell_prepared('SELECT description
 			FROM host
 			WHERE id = ?',
 			[grv('host_id')]);
 	}
 
-	if (isrv('site_id') && gfrv('site_id') > 0 && $site_name == '') {
+	$total_rows = 0;
+
+	if (isrv('site_id') && gfrv('site_id') > 0 && $site_name == '' && cacti_sizeof(get_allowed_sites('', 'name', '', $total_rows, 0, (int) grv('site_id')))) {
 		$site_name = db_fetch_cell_prepared('SELECT name
 			FROM sites
 			WHERE id = ?',
@@ -2181,24 +2191,15 @@ function html_tree_get_content() : void {
 	$hgdata          = '';
 
 	if (isrv('node')) {
-		$parts     = explode('-', sanitize_search_string(grv('node')));
-		$node_part = $parts[1] ?? '';
+		$ids     = parse_tree_node(grv('node'));
+		$tree_id = $ids['tree_id'];
+		$node_id = $ids['leaf_id'];
 
-		// a non-numeric id would raise a TypeError in grow_right_pane_tree()
-		if (!ctype_digit($node_part)) {
-			$node_part = '0';
-		}
-
-		// Check for tree anchor
-		if (str_contains(gnrv('node'), 'tree_anchor')) {
-			$tree_id = (int) $node_part;
-			$node_id = 0;
-		} elseif (str_contains(gnrv('node'), 'tbranch')) {
-			// Check for branch
-			$node_id = (int) $node_part;
-			$tree_id = (int) db_fetch_cell_prepared('SELECT graph_tree_id
-				FROM graph_tree_items
-				WHERE id = ?',
+		// a branch belongs to the tree that holds it
+		if ($node_id > 0) {
+			$tree_id = db_fetch_cell_prepared('SELECT graph_tree_id
+			FROM graph_tree_items
+			WHERE id = ?',
 				[$node_id]);
 		}
 	}
@@ -2208,10 +2209,16 @@ function html_tree_get_content() : void {
 	}
 
 	if ($tree_id > 0) {
-		// an unpublished tree is hidden from the content pane as it is from the navigation
+		// an unpublished tree is hidden from the content pane as it is from the navigation, as is a node the navigation hides
 		$published = db_fetch_cell_prepared("SELECT COUNT(*) FROM graph_tree WHERE id = ? AND enabled = 'on'", [$tree_id]);
 
-		if (!is_tree_allowed($tree_id) || !$published) {
+		if (!is_tree_allowed($tree_id) || !$published || ($node_id > 0 && !is_tree_item_allowed($node_id))) {
+			// do not open the refused node again when a later request names none
+			foreach (['sess_graph', 'sess_tview'] as $prefix) {
+				kill_session_var($prefix . '_node');
+				kill_session_var($prefix . '_hgd');
+			}
+
 			header('Location: permission_denied.php');
 
 			exit;

@@ -5757,6 +5757,39 @@ function draw_login_status(bool $using_guest_account = false) : void {
 }
 
 /**
+ * Reads the tree or the tree branch that a "node" value of the tree view selects, for example
+ * 'tree_anchor-1' or 'tbranch-5-site-2'. Every page reads the value here, so they agree on the
+ * id.
+ *
+ * @param mixed $node The node value.
+ *
+ * @return array{tree_id: int, leaf_id: int} Both 0 when the value selects nothing. A branch value
+ *                                           sets only the leaf_id.
+ */
+function parse_tree_node(mixed $node) : array {
+	$ids = ['tree_id' => 0, 'leaf_id' => 0];
+
+	if (is_string($node) && preg_match('/^(tree_anchor|tbranch)-([0-9]+)(?:[-_].*)?\z/s', $node, $matches)) {
+		$ids[$matches[1] === 'tbranch' ? 'leaf_id' : 'tree_id'] = (int) $matches[2];
+	}
+
+	return $ids;
+}
+
+/**
+ * Request filter for the "node" value of the tree view.
+ *
+ * @param mixed $node The node value.
+ *
+ * @return string The value, or an empty string when it selects no tree or branch.
+ */
+function validate_tree_node(mixed $node) : string {
+	$ids = parse_tree_node($node);
+
+	return $ids['tree_id'] > 0 || $ids['leaf_id'] > 0 ? $node : '';
+}
+
+/**
  * draw_navigation_text - determines the top header navigation text for the current page and displays it to
  *
  * @param string $type Either 'url' or 'title'
@@ -5862,15 +5895,12 @@ function draw_navigation_text(string $type = 'url') : string {
 		$leaf_id = 0;
 
 		if (isrv('node')) {
-			$parts = explode('-', grv('node'));
+			$ids     = parse_tree_node(grv('node'));
+			$tree_id = $ids['tree_id'];
+			$leaf_id = $ids['leaf_id'];
 
-			// Check for tree anchor
-			if (str_contains(grv('node'), 'tree_anchor')) {
-				$tree_id = $parts[1];
-				$leaf_id = 0;
-			} elseif (str_contains(grv('node'), 'tbranch')) {
-				// Check for branch
-				$leaf_id = $parts[1];
+			// a branch belongs to the tree that holds it
+			if ($leaf_id > 0) {
 				$tree_id = db_fetch_cell_prepared('SELECT graph_tree_id
 					FROM graph_tree_items
 					WHERE id = ?',
@@ -5884,7 +5914,8 @@ function draw_navigation_text(string $type = 'url') : string {
 				WHERE id = ?',
 				[$leaf_id]);
 
-			if (cacti_sizeof($leaf)) {
+			// an item or tree the user may not see is not named
+			if (cacti_sizeof($leaf) && is_tree_item_allowed($leaf_id)) {
 				if ($leaf['host_id'] > 0) {
 					$leaf_name = db_fetch_cell_prepared('SELECT description
 						FROM host
@@ -5929,10 +5960,11 @@ function draw_navigation_text(string $type = 'url') : string {
 			$leaf_name = '';
 			$leaf_sub  = '';
 
-			if ($tree_id > 0) {
+			if ($tree_id > 0 && is_tree_allowed($tree_id)) {
 				$tree_name = db_fetch_cell_prepared('SELECT name
 					FROM graph_tree
-					WHERE id = ?',
+					WHERE id = ?
+					AND enabled = "on"',
 					[$tree_id]);
 			} else {
 				$tree_name = '';
