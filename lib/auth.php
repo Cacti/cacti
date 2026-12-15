@@ -3550,7 +3550,7 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 	$tree_rows = -1;
 	$trees     = get_allowed_trees(false, false, '', '', '', $tree_rows, $user_id);
 
-	if (!cacti_sizeof($trees)) {
+	if (!is_array($trees) || !cacti_sizeof($trees)) {
 		$total_rows = 0;
 
 		return [];
@@ -3586,6 +3586,29 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 			: 'AND 1 = 0';
 	}
 
+	// as in the tree view, offer a restricted user only the branches that hold something to view, and the sites in them
+	$sql_filled = '';
+
+	if (!$simple_perms || !get_simple_graph_perms($user_id)) {
+		$tree_ids = array_column($trees, 'id');
+
+		if ($sql_where !== '') {
+			// the condition can limit the trees, and only those need to be read
+			$rows = db_fetch_assoc("SELECT DISTINCT gt.id
+				FROM graph_tree AS gt
+				INNER JOIN graph_tree_items AS gti
+				ON gti.graph_tree_id = gt.id
+				LEFT JOIN host AS h
+				ON h.id = gti.host_id
+				WHERE $sql_where");
+
+			$tree_ids = array_values(array_intersect($tree_ids, is_array($rows) ? array_column($rows, 'id') : []));
+		}
+
+		$filled     = implode(',', array_keys([0 => true] + get_tree_visible_branches($tree_ids, $user_id)));
+		$sql_filled = "AND IF(gti.site_id > 0, gti.parent, gti.id) IN ($filled)";
+	}
+
 	$i          = 0;
 	$sql_join   = '';
 	$sql_where1 = '';
@@ -3615,6 +3638,7 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 		ON gti.graph_tree_id = gt.id
 		AND gti.host_id = 0
 		AND gti.local_graph_id=0
+		$sql_filled
 		$sql_join
 		$sql_where
 		) UNION (
@@ -3640,7 +3664,11 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 
 	$total_rows = get_total_row_data($user_id, $sql, $union_params, 'branch');
 
-	return is_array($branches) ? $branches : [];
+	if (!is_array($branches)) {
+		return [];
+	}
+
+	return $branches;
 }
 
 /**
