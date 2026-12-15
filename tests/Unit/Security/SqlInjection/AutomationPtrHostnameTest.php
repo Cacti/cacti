@@ -25,3 +25,11 @@ test('the discovery notification email escapes device fields', function () use (
 	expect($pollerSource)->toContain("'<tr><td>' . html_escape(\$device['hostname'])")
 		->and($pollerSource)->toContain("html_escape(\$device['sysName'])");
 });
+
+test('an SNMP reply counts the device as up when SNMP Get is the ping method', function () use ($pollerSource) {
+	$start  = strpos($pollerSource, "\$stats['snmp']++;");
+	$branch = substr($pollerSource, $start, 400);
+
+	expect($start)->not->toBeFalse()
+		->and($branch)->toMatch('/if \(\$bypass_ping\) \{\s*\$stats\[\'ping\'\]\+\+;\s*addUpDevice\(\$network_id, getmypid\(\)\);/');
+});
