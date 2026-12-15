@@ -218,6 +218,11 @@ switch ($scenario) {
 		}
 
 		function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+			// the moved item belongs to tree 7, which the move validation reads first
+			if (str_contains($sql, 'SELECT graph_tree_id')) {
+				return 7;
+			}
+
 			return str_contains($sql, 'SELECT sort_type') ? TREE_ORDERING_NONE : 0;
 		}
 
