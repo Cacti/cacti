@@ -20916,6 +20916,12 @@ msgstr "Невозможно принудительно удалить плаг�
 msgid "Data Collector not found."
 msgstr "Информация о сборщике данных"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Шаблон графика не найден."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Это максимальное количество дней до отключения неактивных учетных записей.  Учетная запись администратора исключена из этой политики."
 
