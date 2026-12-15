@@ -17616,11 +17616,11 @@ msgstr "Tsy hita ny lahatahirin'ny Plugin.  Tsindrio mba hanery ny fanalana sy h
 msgid "Plugin is not compatible (Pre-1.x)"
 msgstr "Tsy mifanaraka ny Plugin (Talohan'ny 1.x)"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 msgid "Plugin directories can not include spaces"
 msgstr "Tsy mahazo ahitana elanelana ny lahatahirin'ny Plugin"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 #, php-format
 msgid "Plugin directory is not correct.  Should be '%s' but is '%s'"
 msgstr "Tsy marina ny lahatahirin'ny Plugin.  Tokony ho '%1$s' nefa '%2$s'"
@@ -20639,6 +20639,83 @@ msgstr "Misy CDEF iray na maromaro ampiasaina amin'izao fotoana izao ka tsy azo 
 #| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
 msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
 msgstr "Tsy nahazo alalana! Tsy voalamina ny môdelin'ny sehatra. Azafady mba mifandraisa amin'ny Mpitantana anao."
+
+#: automation_graph_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Graph Rule not found."
+msgstr "Tsy nahitana fitsipika hazo"
+
+#: automation_snmp.php
+#, fuzzy
+#| msgid "No SNMP Option Sets Found"
+msgid "SNMP Option Set not found."
+msgstr "Tsy misy vondrona safidy SNMP hita"
+
+#: automation_templates.php
+#, fuzzy
+#| msgid "Color Template not found."
+msgid "Automation Template not found."
+msgstr "Tsy hita ny Môdely loko."
+
+#: cdef.php
+#, fuzzy
+#| msgid "VDEF not found."
+msgid "CDEF not found."
+msgstr "Tsy hita ny VDEF."
+
+#: data_input.php
+#, fuzzy
+#| msgid "No Data Input Methods Found"
+msgid "Data Input Method or Field not found."
+msgstr "Tsy nisy Fomba fampidirana angona hita"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "No Data Source Profiles Found"
+msgid "Data Source Profile not found."
+msgstr "Tsy nahitana Mombamomba ny Loharanon'angona"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Template not found."
+msgstr "Tsy hita ny Modely grafika."
+
+#: host_templates.php
+#, fuzzy
+#| msgid "Aggregate Template not found."
+msgid "Device Template not found."
+msgstr "Tsy hita ny Modely Fitambarana."
+
+#: lib/plugins.php
+#, php-format
+msgid "The setup.php of Plugin %s has errors and could not be loaded.  See the Cacti log for details."
+msgstr ""
+
+#: managers.php
+#, fuzzy
+#| msgid "SNMP Notification Receivers"
+msgid "SNMP Notification Receiver not found."
+msgstr "Mpandray fampandrenesana SNMP"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin %s can not be installed.  It is not compatible, %s"
+msgstr "Tsy azo esorina an-keriny ny tovana '%1$s' satria mbola ilain'ity manaraka ity: '%2$s'"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin '%s' can not be Uninstalled because it is still required by: '%s'"
+msgstr "Tsy azo esorina an-keriny ny tovana '%1$s' satria mbola ilain'ity manaraka ity: '%2$s'"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector Information"
+msgid "Data Collector not found."
+msgstr "Fampahalalana momba ny Mpanangona angona"
 
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Ity no isa fara fahabetsan'ny andro alohan'ny hanakatonana ny kaonty tsy miasa. Ny kaonty Admin dia tsy tafiditra ao anatin'ity fitsipika ity."
