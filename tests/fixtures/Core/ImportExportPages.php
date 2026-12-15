@@ -189,8 +189,8 @@ function get_item_xml(string $type, mixed $id, bool $follow_deps) : string {
 	return '<xml/>';
 }
 
-function automation_snmp_option_import(array $snmp) : array {
-	return ['success' => ['Imported ' . $snmp['name']]];
+function automation_snmp_option_import(mixed $snmp) : array {
+	return is_array($snmp) ? ['success' => ['Imported ' . $snmp['name']]] : ['failure' => ['Refused']];
 }
 
 function automation_log(string $message, int $level = 0) : void {
@@ -462,6 +462,23 @@ switch ($mode) {
 		form_save();
 
 		check(false, 'An unknown export type ends the request');
+
+		break;
+	case 'snmp-option-other-type':
+		\cacti_fixture_source_function($root . '/automation_snmp.php', 'automation_import_process', __NAMESPACE__);
+
+		$_SESSION                      = [];
+		$GLOBALS['fixture']['request'] = ['import_text' => json_encode(['snmp' => 'other'])];
+
+		register_shutdown_function(static function () : void {
+			check(count($_SESSION['import_debug_info'] ?? []) === 1, 'Data that is not a list of SNMP option sets is reported');
+
+			print "PASS: snmp-option-other-type\n";
+		});
+
+		automation_import_process();
+
+		check(false, 'The import ends the request');
 
 		break;
 	case 'snmp-option-results':

@@ -108,6 +108,7 @@ load_functions($root . '/lib/data_query.php', [
 	'data_query_cache_collations', 'data_query_cache_compare', 'data_query_remote_result',
 	'data_query_snmp_walk_empty', 'oid_index_should_strip_trailing_zero_padding',
 	'oid_index_strip_trailing_zero_padding', 'data_query_rewrite_indexes',
+	'get_formatted_data_query_index', 'data_query_regexp',
 ]);
 load_functions($root . '/lib/api_device.php', ['api_device_dq_remove']);
 load_functions($root . '/lib/poller.php', ['update_reindex_cache', 'poller_update_poller_reindex_from_buffer']);
@@ -262,6 +263,10 @@ function __esc(...$args) {
 
 function __(...$args) {
 	return __esc(...$args);
+}
+
+function substitute_snmp_query_data($string, $host_id, $snmp_query_id, $snmp_index, $max_chars = 0) {
+	return $string . ' ' . $snmp_index;
 }
 
 function query_debug_timer_start() {
@@ -563,7 +568,7 @@ function reset_fixture(int $count = 2) : void {
 		'data_template_data (id,local_data_id,data_input_id)'                                     => [],
 		'data_input_data (data_template_data_id,data_input_field_id,value)'                       => [],
 		'poller_item (local_data_id,poller_id,rrd_name)'                                          => [],
-		'host_snmp_cache (host_id,snmp_query_id,field_name,field_value,snmp_index,oid,present)' => [],
+		'host_snmp_cache (host_id,snmp_query_id,field_name,field_value,snmp_index,oid,present)'   => [],
 	];
 
 	foreach (array_chunk(range(1, max(1, $count)), 1000) as $chunk) {
@@ -579,7 +584,7 @@ function reset_fixture(int $count = 2) : void {
 
 			foreach (['ifName' => 'port', 'ifDescr' => 'description'] as $field => $prefix) {
 				$inserts['host_snmp_cache (host_id,snmp_query_id,field_name,field_value,snmp_index,oid,present)'][] = "(1,1,'$field','$prefix$i','$i','',1)";
-				$GLOBALS['script']['query ' . $field][]                                                            = $i . '!' . $prefix . $i;
+				$GLOBALS['script']['query ' . $field][]                                                             = $i . '!' . $prefix . $i;
 			}
 
 			$GLOBALS['script']['index'][] = (string) $i;

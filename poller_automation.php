@@ -797,35 +797,24 @@ function discoverDevices(int $network_id, int $thread) : bool {
 								}
 
 								if ($fos['description_pattern'] != '') {
-									$sysName     = $device['snmp_sysName'];
-									$ip_address  = $device['ip_address'];
-									$dnsname     = $device['dnsname'];
-									$shortname   = $device['dnsname_short'];
-									$sysLocation = $device['snmp_sysLocation'];
+									// A value the device does not have keeps its placeholder.
+									$values = array_filter([
+										'|sysName|'      => (string) $device['snmp_sysName'],
+										'|ipAddress|'    => (string) $device['ip_address'],
+										'|dnsName|'      => (string) $device['dnsname'],
+										'|dnsShortName|' => (string) $device['dnsname_short'],
+										'|sysLocation|'  => (string) $device['snmp_sysLocation'],
+									], static fn (string $value) : bool => $value !== '');
 
-									// Only reached for a non-empty sysName, so it is always substituted.
-									$pattern = str_replace('|sysName|', $sysName, $fos['description_pattern']);
-
-									if ($ip_address != '') {
-										$pattern = str_replace('|ipAddress|', $ip_address, $pattern);
-									}
-
-									if ($dnsname != '') {
-										$pattern = str_replace('|dnsName|', $dnsname, $pattern);
-									}
-
-									if ($shortname != '') {
-										$pattern = str_replace('|dnsShortName|', $shortname, $pattern);
-									}
-
-									if ($sysLocation != '') {
-										$pattern = str_replace('|sysLocation|', $sysLocation, $pattern);
-									}
-
-									$description = db_fetch_cell_prepared('SELECT ?', [$pattern]);
-
-									if ($description != '') {
-										$device['description'] = $description;
+									/* Only these values are replaced and SQL functions are not evaluated, so a
+									 * pattern with a function for text or any other value is not a usable name.
+									 * The text of the device is not looked at: it may hold such characters.
+									 * Without a description, automation_add_device() uses the system name. */
+									if (preg_match('/\b(?:(?:CONCAT|SUBSTRING|SUBSTRING_INDEX)\s*|CONCAT_WS|SUBSTR|MID|LEFT|RIGHT|UPPER|UCASE|LOWER|LCASE|[LR]?TRIM|[LR]PAD|REPLACE|INSERT|REVERSE|REGEXP_(?:REPLACE|SUBSTR)|IF|IFNULL|NULLIF|COALESCE)\(/i', $fos['description_pattern']) ||
+										preg_match('/\|\w+\|/', str_replace(array_keys($values), ' ', $fos['description_pattern']))) {
+										cacti_log('WARNING: Automation could not apply the Device Description Pattern \'' . $fos['description_pattern'] . '\' to ' . $device['ip_address'] . '.  Using the system name.', false, 'AUTOM8');
+									} else {
+										$device['description'] = strtr($fos['description_pattern'], $values);
 									}
 								}
 
