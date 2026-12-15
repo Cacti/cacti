@@ -199,6 +199,7 @@ $db->exec('CREATE TABLE data_input (id INTEGER PRIMARY KEY, name TEXT, hash TEXT
 $db->exec('CREATE TABLE data_input_fields (id INTEGER PRIMARY KEY, data_input_id INTEGER)');
 $db->exec('CREATE TABLE data_template_data (id INTEGER PRIMARY KEY, local_data_id INTEGER, data_input_id INTEGER, data_source_path TEXT, rrd_num INTEGER)');
 $db->exec('CREATE TABLE data_input_data (data_input_field_id INTEGER, data_template_data_id INTEGER)');
+$db->exec('CREATE TABLE poller_command (poller_id INTEGER, time TEXT, action INTEGER, command TEXT)');
 
 // 7 and 9 are Stream Devices, 8 is polled over SNMP, 10 is SNMP without poller items
 $insert = $db->prepare("INSERT INTO host (id, description, hostname, poller_id, disabled, deleted, availability_method, ping_port, ping_method, ping_retries, ping_timeout)

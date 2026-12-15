@@ -64,6 +64,11 @@ function db_fetch_row($sql, $log = true, $db_conn = false) {
 		return ['engine' => 'InnoDB', 'task_key' => 3];
 	}
 
+	/* the upgrade's schema alignment finds the columns already aligned */
+	if (strpos($sql, 'SHOW COLUMNS') === 0) {
+		return [];
+	}
+
 	record($sql);
 
 	return $GLOBALS['uptime'] === null ? [] : ['Variable_name' => 'Uptime', 'Value' => $GLOBALS['uptime']];
@@ -92,6 +97,12 @@ function db_install_add_column($table, $column) {
 }
 
 function db_install_add_key($table, $type, $key, $columns) {
+}
+
+function db_install_drop_key($table, $type, $key) {
+}
+
+function db_install_drop_table($table) {
 }
 
 function cacti_sizeof($value) {

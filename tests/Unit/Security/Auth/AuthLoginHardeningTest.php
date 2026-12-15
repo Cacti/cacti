@@ -144,9 +144,8 @@ test('auth_login_redirect blocks protocol-relative open redirect', function () u
 	expect($start)->not->toBeFalse();
 
 	$body = substr($authSource, $start, 3000);
-	// The fix checks that $referer[1] === '/' to block //evil.com
-	expect(str_contains($body, "\$referer[1] === '/'"))
-		->toBeTrue();
+	// validate_redirect_url() refuses //evil.com and absolute addresses of other hosts
+	expect($body)->toContain('$referer = validate_redirect_url($redirect_url);');
 });
 
 test('auth_login_redirect validates referer starts with slash', function () use ($authSource) {
@@ -154,9 +153,8 @@ test('auth_login_redirect validates referer starts with slash', function () use 
 	expect($start)->not->toBeFalse();
 
 	$body = substr($authSource, $start, 3000);
-	// Must check $referer[0] to ensure path is relative
-	expect(str_contains($body, "\$referer[0] !== '/'"))
-		->toBeTrue();
+	// The HTTP referer passes the same check as the redirect address
+	expect($body)->toContain("\$referer = validate_redirect_url(\$_SERVER['HTTP_REFERER']);");
 });
 
 test('auth_login performs auth transition hardening on successful login', function () use ($authLoginSource) {
