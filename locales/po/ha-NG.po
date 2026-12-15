@@ -20717,6 +20717,12 @@ msgstr "Ba za a iya Cire Plugin '%1$s' da Ƙarfi ba saboda har yanzu ana buƙata
 msgid "Data Collector not found."
 msgstr "Bayanin Mai Tattara Bayanai"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Ba a sami Samfurin Jadawali ba."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Wannan shi ne mafi yawan adadin kwanaki kafin a kashe asusai marasa aiki. An keɓe asusun Admin daga wannan manufa."
 
