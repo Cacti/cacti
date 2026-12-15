@@ -24,6 +24,10 @@ function cacti_log(string $message, bool $output = false, string $type = '', int
 }
 
 // Model the two filesystem responses without placing package files in the checkout.
+function function_exists(string $name) : bool {
+	return $name !== 'posix_geteuid' && \function_exists($name);
+}
+
 function is_link(string $filename) : bool {
 	return $filename === CACTI_PATH_BASE . '/scripts/sample.txt';
 }
@@ -67,6 +71,21 @@ $directory = package_private_tmpdir();
 
 if (is_dir($directory) || $GLOBALS['messages'] !== ['ERROR: Unable to create private package temporary directory']) {
 	throw new \RuntimeException('Workspace creation failure did not reach the import log');
+}
+
+\cacti_fixture_source_function($root . '/lib/package.php', 'package_tmpdir_is_private', __NAMESPACE__);
+
+if (!package_tmpdir_is_private($root) || package_tmpdir_is_private($directory)) {
+	throw new \RuntimeException('A system without POSIX must still require an existing directory');
+}
+
+$GLOBALS['messages'] = [];
+define(__NAMESPACE__ . '\\CACTI_PATH_BASE', $directory);
+\cacti_fixture_source_function($root . '/lib/package.php', 'find_paths', __NAMESPACE__);
+
+if (find_paths('<path_cacti>/scripts/sample.txt') !== ['paths' => [], 'missing_paths' => []]
+	|| $GLOBALS['messages'] !== ['WARNING: Unable to resolve CACTI_PATH_BASE in find_paths()']) {
+	throw new \RuntimeException('An unavailable Cacti root did not stop dependency discovery');
 }
 
 print "PASS: package import reports an unavailable destination and workspace\n";

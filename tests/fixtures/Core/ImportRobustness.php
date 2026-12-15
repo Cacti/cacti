@@ -88,14 +88,14 @@ function object_hash(string $type, string $digit) : string {
 	return 'hash_' . \get_hash_version($type) . str_repeat($digit, 32);
 }
 
-function package(string $files, string $info = '<name>Demo</name>', int $size = 0) : string {
+function package(string $files, string $info = '<name>Demo</name>', int $size = 0, bool $newline = false) : string {
 	static $key = null;
 
 	$key ??= openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
 	$public = openssl_pkey_get_details($key)['key'];
 
-	$build = static function (string $padding) use ($files, $info, $public) : string {
-		return "<xml>\n<info>$info</info>\n<publickey>" . base64_encode($public) . "</publickey>\n<publickeyname>" . base64_encode('Test') . "</publickeyname>\n<pad>$padding</pad>\n$files\n   <signature></signature>\n</xml>";
+	$build = static function (string $padding) use ($files, $info, $public, $newline) : string {
+		return "<xml>\n<info>$info</info>\n<publickey>" . base64_encode($public) . "</publickey>\n<publickeyname>" . base64_encode('Test') . "</publickeyname>\n<pad>$padding</pad>\n$files\n   <signature></signature>\n</xml>" . ($newline ? "\n" : '');
 	};
 
 	// A 2048 bit signature is 344 characters of base64
@@ -175,6 +175,10 @@ $cases['package-size'] = function () : void {
 		check(strlen((string) gzdecode((string) file_get_contents($file))) === $size, 'The test package has the wrong size');
 		check(is_array(preview($file)), "A package of $size bytes was refused");
 	}
+
+	// A final newline at the read boundary leaves EOF unset until the next fgets().
+	$file = package($files, '<name>Demo</name>', 8192, true);
+	check(is_array(preview($file)), 'A package ending in a newline at the buffer boundary was refused');
 };
 
 $cases['object-shape'] = function () : void {
@@ -204,6 +208,12 @@ $cases['nested-hash'] = function () : void {
 
 	check(\import_xml_data($xml, false, 1) === false, 'A CDEF with an item of an unknown version was reported as imported');
 	check((int) $conn->query('SELECT COUNT(*) FROM cdef')->fetchColumn() === 0, 'A refused file was partly imported');
+
+	// An unversioned item key reaches the CDEF reader during preview.
+	$GLOBALS['preview_only'] = true;
+	$xml                     = str_replace($item, 'item_000', $xml);
+	check(\import_xml_data($xml, false, 1) === false, 'A CDEF with an unversioned item was accepted in preview');
+	$GLOBALS['preview_only'] = false;
 };
 
 $cases['data-query-shape'] = function () : void {
@@ -215,7 +225,7 @@ $cases['data-query-shape'] = function () : void {
 	$graph = object_hash('data_query_graph', 'b');
 	$sv    = object_hash('data_query_sv_graph', 'c');
 
-	foreach (["<$graph/>", "<$graph><rrd>text</rrd></$graph>", "<$graph><rrd><item_000/></rrd></$graph>", "<$graph><rrd/><sv_graph><$sv/></sv_graph></$graph>"] as $graphs) {
+	foreach (['text', "<$graph/>", "<$graph><rrd>text</rrd></$graph>", "<$graph><rrd><item_000/></rrd></$graph>", "<$graph><rrd/><sv_graph><$sv/></sv_graph></$graph>"] as $graphs) {
 		$xml = "<cacti><$hash><name>Demo</name><graphs>$graphs</graphs></$hash></cacti>";
 
 		check(\import_xml_data($xml, false, 1) === false, "A damaged Data Query was not refused: $graphs");
@@ -349,6 +359,33 @@ $cases['xml-path'] = function () : void {
 		$stored = $conn->query("SELECT xml_path FROM snmp_query WHERE hash = '" . str_repeat($digit, 32) . "'")->fetchColumn();
 		check($stored === $saved, "Unexpected stored path for $path: " . var_export($stored, true));
 	}
+
+	// Give the reader a disposable root so a real symlink can be tested without writing to the checkout.
+	$dir = sys_get_temp_dir() . '/cacti-query-' . bin2hex(random_bytes(8));
+	mkdir($dir . '/base', 0700, true);
+	touch($dir . '/query.xml');
+
+	try {
+		symlink($dir . '/query.xml', $dir . '/base/link.xml');
+		define(__NAMESPACE__ . '\\CACTI_PATH_BASE', $dir . '/base');
+		require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+		\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/import.php', 'xml_to_data_query', __NAMESPACE__);
+
+		$cache = [];
+		$files = [];
+		$xml   = ['name' => 'Linked query', 'xml_path' => '<path_cacti>/link.xml', 'graphs' => ''];
+		check(is_array(xml_to_data_query(str_repeat('d', 32), $xml, $cache, $files)), 'The linked Data Query was not imported');
+		check(array_values($files) === ['missing'], 'The linked file outside the base was reported as available');
+		check($conn->query("SELECT xml_path FROM snmp_query WHERE name = 'Linked query'")->fetchColumn() === '', 'An outside link was saved');
+	} finally {
+		if (is_link($dir . '/base/link.xml')) {
+			unlink($dir . '/base/link.xml');
+		}
+
+		unlink($dir . '/query.xml');
+		rmdir($dir . '/base');
+		rmdir($dir);
+	}
 };
 
 $cases['cdef-inherit'] = function () : void {
@@ -359,8 +396,7 @@ $cases['cdef-inherit'] = function () : void {
 	$GLOBALS['fields_cdef_edit'] = ['name' => []];
 	$GLOBALS['preview_only']     = false;
 
-	$import = static function (string $inner) : string {
-		$cache = [];
+	$import = static function (string $inner, array $cache = []) : string {
 		$xml   = ['name' => 'Outer', 'items' => [object_hash('cdef_item', 'e') => ['sequence' => '1', 'type' => '5', 'value' => object_hash('cdef', $inner)]]];
 
 		check(is_array(\xml_to_cdef(str_repeat('c', 32), $xml, $cache)), 'The CDEF was not imported');
@@ -372,12 +408,19 @@ $cases['cdef-inherit'] = function () : void {
 	check((string) $conn->query('SELECT value FROM cdef_items')->fetchColumn() === '7', 'The inherited CDEF was not linked');
 	check($import('f') === 'damaged' && $GLOBALS['import_debug_info']['result'] === 'fail', 'An unknown inherited CDEF was not reported');
 	check((string) $conn->query('SELECT value FROM cdef_items')->fetchColumn() === '7', 'An unknown inherited CDEF replaced the stored one');
+
+	$GLOBALS['preview_only'] = true;
+	check($import('f', ['cdef' => [str_repeat('f', 32) => 0]]) !== 'damaged', 'A CDEF previewed earlier in this file has no ID yet');
+	check($GLOBALS['import_debug_info']['result'] === 'preview', 'An inherited CDEF preview was not successful');
+	$GLOBALS['preview_only'] = false;
 };
 
 $cases['default-profile'] = function () : void {
 	$conn = database(template_tables([
 		'data_source_profiles'                => "id INTEGER PRIMARY KEY, hash TEXT DEFAULT '', name TEXT DEFAULT '', step INTEGER, heartbeat INTEGER, `default` TEXT DEFAULT ''",
 		'data_template_data'                  => 'id INTEGER PRIMARY KEY AUTOINCREMENT, data_template_id INTEGER, local_data_id INTEGER DEFAULT 0, data_source_profile_id INTEGER, rrd_step INTEGER',
+		'data_input_fields'                   => 'id INTEGER PRIMARY KEY, hash TEXT, type_code TEXT',
+		'data_input_data'                     => 'data_template_data_id INTEGER, data_input_field_id INTEGER, data_template_id INTEGER, local_data_id INTEGER, host_id INTEGER, t_value TEXT, value TEXT, PRIMARY KEY (data_template_data_id, data_input_field_id)',
 		'poller_data_template_field_mappings' => 'data_template_id INTEGER PRIMARY KEY, data_name TEXT, data_source_names TEXT, last_updated TEXT',
 	]));
 	$conn->exec("INSERT INTO data_source_profiles VALUES (3, 'x', 'Other', 300, 600, ''), (4, 'y', 'Default', 60, 120, 'on')");
@@ -390,16 +433,28 @@ $cases['default-profile'] = function () : void {
 	$xml   = ['name' => 'Data', 'ds' => ['data_source_profile_id' => 'x'], 'items' => '', 'data' => ''];
 	check(is_array(\xml_to_data_template(str_repeat('a', 32), $xml, $cache, false, 0)), 'The Data Template was not previewed');
 
-	// Only the write to the profile columns matters here, so stop at the first table that is missing
+	// A malformed field must not prevent a later valid input from being stored.
+	$conn->exec("INSERT INTO data_input_fields VALUES (8, '" . str_repeat('b', 32) . "', 'custom')");
+	$cache['data_input_field'][str_repeat('b', 32)] = 8;
+	$xml['data']                                    = [
+		['data_input_field_id' => []],
+		['data_input_field_id' => 'invalid'],
+		['data_input_field_id' => object_hash('data_input_field', 'b'), 'value' => 'saved']
+	];
 	$GLOBALS['preview_only'] = false;
 
 	try {
-		@\xml_to_data_template(str_repeat('a', 32), $xml, $cache, false, 0);
-	} catch (\Throwable) {
+		\xml_to_data_template(str_repeat('a', 32), $xml, $cache, false, 0);
+	} catch (\PDOException $e) {
+		// The final collector mapping query needs the full MySQL schema and ordered GROUP_CONCAT.
+		if (!str_contains($e->getMessage(), 'dtr.data_template_id') && !str_contains($e->getMessage(), 'near "ORDER"')) {
+			throw $e;
+		}
 	}
 
 	$row = $conn->query('SELECT data_source_profile_id, rrd_step FROM data_template_data')->fetch(\PDO::FETCH_NUM);
 	check(is_array($row) && (int) $row[0] === 4 && (int) $row[1] === 60, 'The default profile was not stored: ' . json_encode($row));
+	check($conn->query('SELECT data_input_field_id, value FROM data_input_data')->fetchAll(\PDO::FETCH_KEY_PAIR) === [8 => 'saved'], 'Unexpected Data Template inputs were saved');
 };
 
 $cases['new-profile'] = function () : void {
@@ -447,7 +502,10 @@ $cases['ignorable'] = function () : void {
 	$met     = object_hash('data_input_field', 'b');
 	$unmet   = object_hash('data_input_field', 'c');
 
-	$GLOBALS['ignorable_hashes'] = [$ignored => str_repeat('a', 32)];
+	$GLOBALS['ignorable_hashes'] = [];
+	$xml                         = ['fields' => ['invalid' => ['type_code' => 'snmp_port'], $ignored => ['type_code' => 'snmp_port']]];
+	check(\xml_detect_ignorable_hash_cache('3eb92bb845b9660a7445cf9740726522', $xml), 'The legacy port field was not found');
+	check($GLOBALS['ignorable_hashes'] === [$ignored => str_repeat('a', 32)], 'An invalid field entered the ignored hash cache');
 
 	$show = static function (array $dependencies) : string {
 		ob_start();

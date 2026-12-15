@@ -77,4 +77,17 @@ $GLOBALS['import_results'] = [['vdef' => []], false];
 
 check(import_package('package.xml.gz', 1, false, false, true, false, false) === false, 'A rejected template file fails the package');
 
+// The legacy metadata pass skips entries that do not identify a template.
+require_once $root . '/lib/xml.php';
+\cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_count', '');
+\cacti_fixture_source_function($root . '/lib/import.php', 'parse_xml_hash', __NAMESPACE__);
+$xml = '<cacti><metadata>Legacy</metadata></cacti>';
+openssl_sign($xml, $signature, $private, OPENSSL_ALGO_SHA256);
+$GLOBALS['package_files']   = [['name' => 'legacy.xml', 'type' => 'template', 'data' => base64_encode($xml), 'filesignature' => base64_encode($signature)]];
+$GLOBALS['import_results']  = [['vdef' => [['title' => 'Legacy VDEF']]]];
+$GLOBALS['import_messages'] = [];
+$result                     = import_package('package.xml.gz', limitex: false);
+check($GLOBALS['import_messages'] === [7], 'A malformed legacy metadata key was not reported');
+check($result[0]['vdef'][0]['title'] === 'Legacy VDEF', 'Bad legacy metadata discarded the template import');
+
 print "PASS: package-results\n";

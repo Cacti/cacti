@@ -158,6 +158,15 @@ $cases['directory'] = function () : void {
 };
 
 $cases['no-key'] = function () : void {
+	file_put_contents(CACTI_PATH_PKI . '/package.key', 'invalid');
+	$template = '<cacti/>';
+	$info     = ['name' => 'Bad Key', 'author' => 'Fixture'];
+	$files    = [];
+	$debug    = '';
+	check(@package_template($template, $info, $files, $debug) === false, 'A package was signed with a broken key');
+	check(str_contains($debug, 'Could not sign:'), 'The caller was not told signing failed');
+	check(!file_exists($files['template']['file']) && $GLOBALS['package_file'] === '', 'A failed signature left a package or template behind');
+
 	unlink(CACTI_PATH_PKI . '/package.key');
 	unlink(CACTI_PATH_PKI . '/package.pem');
 
@@ -227,6 +236,14 @@ $cases['metadata-store'] = function () use ($fields) : void {
 
 	$saved = get_packager_metadata($hash);
 	check(is_array($saved) && $saved['author'] === 'x', 'Stored metadata was not returned');
+
+	// A readable database with missing columns fails at statement preparation.
+	unlink(CACTI_PATH_PKI . '/package.db');
+	$db = new SQLite3(CACTI_PATH_PKI . '/package.db');
+	$db->exec('CREATE TABLE package (name TEXT)');
+	$db->close();
+	check(@save_packager_metadata($hash, $info) === false, 'An incomplete metadata table was reported as saved');
+	check(@get_packager_metadata($hash) === false, 'An incomplete metadata table returned data');
 
 	file_put_contents(CACTI_PATH_PKI . '/package.db', str_repeat('not a database', 100));
 	check(@save_packager_metadata($hash, $info) === false, 'A damaged metadata store was reported as saved');
