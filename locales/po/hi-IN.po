@@ -20761,6 +20761,12 @@ msgstr "प्लगइन '%1$s' को बलपूर्वक अनइं�
 msgid "Data Collector not found."
 msgstr "डेटा कलेक्टर सूचना"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "ग्राफ़ टेम्पलेट नहीं मिला।"
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "निष्क्रिय खातों को निष्क्रिय करने से पहले यह अधिकतम दिनों की संख्या है। व्यवस्थापक खाते को इस नीति से बाहर रखा गया है।"
 
