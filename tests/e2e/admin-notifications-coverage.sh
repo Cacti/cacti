@@ -67,14 +67,16 @@ seed_settings() {
 		('ldap_search_account_alert', UNIX_TIMESTAMP() - 30)"
 }
 
-db -e "DROP DATABASE IF EXISTS $main; DROP DATABASE IF EXISTS $remote;
-	CREATE DATABASE $main CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-	CREATE DATABASE $remote CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-
+# the configuration is kept before anything can fail, so cleanup always restores it
 if [[ -f include/config.php ]]; then
 	config_backup="$work/config.php.orig"
 	cp include/config.php "$config_backup"
 fi
+
+db -e "DROP DATABASE IF EXISTS $main; DROP DATABASE IF EXISTS $remote;
+	CREATE DATABASE $main CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+	CREATE DATABASE $remote CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+
 sed -e "s|\$database_default *= *'cacti'|\$database_default = '$main'|" \
 	-e "s|\$database_hostname *= *'localhost'|\$database_hostname = '$db_host'|" \
 	-e "s|\$database_username *= *'cactiuser'|\$database_username = '$db_user'|" \
