@@ -17616,11 +17616,11 @@ msgstr "Isikhombisi sePlagini asikho.  Cofa ukuze unyanzelise ukukhupha kwaye us
 msgid "Plugin is not compatible (Pre-1.x)"
 msgstr "IPlagini ayihambelani (Ngaphambi kwe-1.x)"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 msgid "Plugin directories can not include spaces"
 msgstr "Izikhombisi zeePlagini azinakubandakanya izithuba"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 #, php-format
 msgid "Plugin directory is not correct.  Should be '%s' but is '%s'"
 msgstr "Isikhombisi sePlagini asichanekanga.  Kufuneka ibe ngu-'%1$s' kodwa ngu-'%2$s'"
@@ -20639,6 +20639,83 @@ msgstr "Enye okanye ngaphezulu kwee-CDEF ziyasetyenziswa kwaye azinakucinywa."
 #| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
 msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
 msgstr "Ufikelelo lwaliwe! Isakhelo se-domain asiqwalaselwanga. Nceda uqhagamshelane nomlawuli wakho."
+
+#: automation_graph_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Graph Rule not found."
+msgstr "Akukho Mithetho yoMthi eFunyenweyo"
+
+#: automation_snmp.php
+#, fuzzy
+#| msgid "No SNMP Option Sets Found"
+msgid "SNMP Option Set not found."
+msgstr "Akukho Ziseti Zokhetho lwe-SNMP Zifunyenweyo"
+
+#: automation_templates.php
+#, fuzzy
+#| msgid "Color Template not found."
+msgid "Automation Template not found."
+msgstr "IThempleyithi yoMbala ayifumanekanga."
+
+#: cdef.php
+#, fuzzy
+#| msgid "VDEF not found."
+msgid "CDEF not found."
+msgstr "I-VDEF ayifumanekanga."
+
+#: data_input.php
+#, fuzzy
+#| msgid "No Data Input Methods Found"
+msgid "Data Input Method or Field not found."
+msgstr "Akukho Zindlela Zokufaka Idatha Zifunyenweyo"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "No Data Source Profiles Found"
+msgid "Data Source Profile not found."
+msgstr "Akukho Profayile zeMithombo yeDatha ezifunyenweyo"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Template not found."
+msgstr "Ithempleyithi Yegrafu ayifumanekanga."
+
+#: host_templates.php
+#, fuzzy
+#| msgid "Aggregate Template not found."
+msgid "Device Template not found."
+msgstr "ITempleyithi ye-Aggregate ayifunyenwanga."
+
+#: lib/plugins.php
+#, php-format
+msgid "The setup.php of Plugin %s has errors and could not be loaded.  See the Cacti log for details."
+msgstr ""
+
+#: managers.php
+#, fuzzy
+#| msgid "SNMP Notification Receivers"
+msgid "SNMP Notification Receiver not found."
+msgstr "Abamkeli Bezaziso ze-SNMP"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin %s can not be installed.  It is not compatible, %s"
+msgstr "Iplagini '%1$s' ayinakukhitshwa ngeNyanzelo kuba isafunwa yi: '%2$s'"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin '%s' can not be Uninstalled because it is still required by: '%s'"
+msgstr "Iplagini '%1$s' ayinakukhitshwa ngeNyanzelo kuba isafunwa yi: '%2$s'"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector Information"
+msgid "Data Collector not found."
+msgstr "Ulwazi Lomqokeleli Wedatha"
 
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Eli linani eliphezulu leentsuku phambi kokuba ii-akhawunti ezingasebenziyo zikhubazwe.  I-akhawunti yoMlawuli ayiqukwanga kulo mgaqo-nkqubo."
