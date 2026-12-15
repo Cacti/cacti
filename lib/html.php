@@ -2839,12 +2839,12 @@ function html_common_header($title, $selectedTheme = '') {
 	print get_md5_include_js('include/js/js.storage.js');
 	print get_md5_include_js('include/js/jstree.js');
 	print get_md5_include_js('include/js/jquery.hotkeys.js', true);
-	print get_md5_include_js('include/js/jquery.tablednd.js', true);
-	print get_md5_include_js('include/js/jquery.zoom.js', true);
+	print get_md5_include_js('include/js/jquery.tablednd.js');
+	print get_md5_include_js('include/js/jquery.zoom.js');
 	print get_md5_include_js('include/js/jquery.multiselect.js');
 	print get_md5_include_js('include/js/jquery.multiselect.filter.js');
 	print get_md5_include_js('include/js/jquery.timepicker.js');
-	print get_md5_include_js('include/js/jquery.colorpicker.js', true);
+	print get_md5_include_js('include/js/jquery.colorpicker.js');
 	print get_md5_include_js('include/js/select2.js');
 	print get_md5_include_js('include/js/jquery.tablesorter.js');
 	print get_md5_include_js('include/js/jquery.tablesorter.widgets.js', true);
