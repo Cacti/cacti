@@ -245,10 +245,11 @@ final readonly class MarkupFilter {
 	 * (see BARE_LESS_THAN). It runs on each prefix that fittingPrefix() tries,
 	 * so a prefix never ends inside an inserted '&lt;'.
 	 *
-	 * @param string $html Normalised markup.
+	 * @param string $html          Normalised markup.
+	 * @param int    $libxmlVersion Version of the tokenizer that will read the markup.
 	 */
-	private static function escapeBareLessThan(string $html): string {
-		if (LIBXML_VERSION >= self::LIBXML_HTML5_TOKENIZER) {
+	private static function escapeBareLessThan(string $html, int $libxmlVersion = LIBXML_VERSION): string {
+		if ($libxmlVersion >= self::LIBXML_HTML5_TOKENIZER) {
 			return $html;
 		}
 

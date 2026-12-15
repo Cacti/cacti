@@ -344,6 +344,16 @@ describe('contexts', function (): void {
 });
 
 describe('input handling', function (): void {
+	it('escapes bare less-than signs only before the libxml 2.14 tokenizer', function (): void {
+		// Newer tokenizers display an inserted &lt; literally in raw text.
+		$escape = new ReflectionMethod(MarkupFilter::class, 'escapeBareLessThan');
+		$input  = '<xmp>1 < 2</xmp>';
+
+		expect($escape->invoke(null, $input, 21399))->toBe('<xmp>1 &lt; 2</xmp>')
+			->and($escape->invoke(null, $input, 21400))->toBe($input)
+			->and($escape->invoke(null, $input, 21401))->toBe($input);
+	});
+
 	it('keeps a less-than sign that opens no markup as text', function (string $input, string $expected): void {
 		$filter = safe_filter();
 		$output = $filter->clean($input);
