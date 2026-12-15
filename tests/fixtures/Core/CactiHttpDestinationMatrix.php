@@ -65,10 +65,54 @@ namespace CactiHttpDestinationCallers {
 	 *
 	 * @param string $name The setting.
 	 *
-	 * @return string An empty value, so the documentation site is asked.
+	 * @return string The fixture's Local Page Help Only value, empty by default.
 	 */
 	function read_config_option($name) {
-		return '';
+		return $name == 'local_documentation' ? ($GLOBALS['probe_local_documentation'] ?? '') : '';
+	}
+
+	/**
+	 * Answers the help.php block's page parameter.
+	 *
+	 * @param string $name The request variable.
+	 *
+	 * @return string The fixture's page value.
+	 */
+	function get_request_var($name) {
+		return $GLOBALS['probe_help_page'];
+	}
+
+	/**
+	 * Formats a help.php message without loading the translation layer.
+	 *
+	 * @param string $text The message.
+	 * @param mixed ...$args The message arguments.
+	 *
+	 * @return string The formatted message.
+	 */
+	function __($text, ...$args) {
+		return $args === array() ? $text : vsprintf($text, $args);
+	}
+
+	/**
+	 * Escapes text as the help.php block expects.
+	 *
+	 * @param string $text The text.
+	 *
+	 * @return string The escaped text.
+	 */
+	function html_escape($text) {
+		return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+	}
+
+	/**
+	 * Leaves response headers unset when the help.php block runs on the command line.
+	 *
+	 * @param string $header The header.
+	 *
+	 * @return void
+	 */
+	function header($header) {
 	}
 }
 
@@ -193,10 +237,52 @@ namespace {
 
 	CactiHttpDestinationCallers\ss_weatherbug_collect();
 
-	cacti_fixture_source_block($root . '/help.php', 'CactiHttpDestinationCallers', '/\n\t(if \(read_config_option\(\'local_documentation\'\) != \'on\'\) \{.*?\n\t\}\n)/s', array('page' => 'Graphs.md'));
-
 	probe_expect('weatherbug', $probe_calls[0][2], array('deny_private' => true));
-	probe_expect('help', array_slice($probe_calls[1], 1), array(array('docs.cacti.net'), array('deny_private' => true)));
+
+	/**
+	 * Runs the help.php page block and decodes the JSON it prints.
+	 *
+	 * @param string $page The page parameter.
+	 * @param string $local The Local Page Help Only setting.
+	 * @param array $config The base_path and url_path the block sees.
+	 *
+	 * @return array The decoded response.
+	 */
+	function probe_help($page, $local, array $config) {
+		$GLOBALS['probe_help_page']           = $page;
+		$GLOBALS['probe_local_documentation'] = $local;
+
+		ob_start();
+		cacti_fixture_source_block($GLOBALS['root'] . '/help.php', 'CactiHttpDestinationCallers', '/\n\t(\$page = preg_replace\(.*?\n\t\}\n)/s', array('config' => $config));
+
+		return json_decode(ob_get_clean(), true);
+	}
+
+	$docs_root = sys_get_temp_dir() . '/cacti-help-docs-' . getmypid();
+	$docs      = array('base_path' => $docs_root, 'url_path' => '/cacti/');
+
+	mkdir($docs_root . '/docs', 0700, true);
+	file_put_contents($docs_root . '/docs/Graphs.html', '');
+	file_put_contents($docs_root . '/docs/Graphs.md', '');
+	file_put_contents($docs_root . '/docs/Devices.md', '');
+
+	try {
+		probe_expect('help remote', probe_help('Graphs.html', '', $docs), array('status' => 'Success', 'location' => 'https://www.cacti.net/docs/Graphs.html'));
+		probe_expect('help remote md', probe_help('Graphs.md', '', $docs)['location'], 'https://www.cacti.net/docs/Graphs.html');
+		probe_expect('help remote traversal', probe_help('../../x/Gr<a>phs.html', '', $docs)['location'], 'https://www.cacti.net/docs/Graphs.html');
+		probe_expect('help no page', probe_help('/', '', $docs), array('status' => 'Not Found', 'title' => 'Help Not Found', 'message' => 'This page has no Help page.'));
+		probe_expect('help local html', probe_help('Graphs.md', 'on', $docs), array('status' => 'Success', 'location' => '/cacti/docs/Graphs.html'));
+		probe_expect('help local md', probe_help('Devices.html', 'on', $docs), array('status' => 'Success', 'location' => '/cacti/docs/Devices.md'));
+		probe_expect('help local missing', probe_help('Sites.html', 'on', $docs)['status'], 'Not Found');
+		probe_expect('help local missing page', strpos(probe_help('Sites.html', 'on', $docs)['message'], "'Sites'") !== false, true);
+	} finally {
+		array_map('unlink', glob($docs_root . '/docs/*'));
+		rmdir($docs_root . '/docs');
+		rmdir($docs_root);
+	}
+
+	// help.php only links the documentation, it never requests it
+	probe_expect('help no request', count($probe_calls), 1);
 
 	print json_encode(array('passed' => $probe_passed), JSON_THROW_ON_ERROR) . "\n";
 }

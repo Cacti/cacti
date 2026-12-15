@@ -312,7 +312,7 @@ test('proxy environment variables and a default proxy context are ignored', func
 test('callers whose destination is public opt in, the modem scripts do not', function () {
 	$root = dirname(__DIR__, 4);
 
-	expect(file_get_contents($root . '/help.php'))->toContain("cacti_http('https://docs.cacti.net/' . \$page, 2, array('docs.cacti.net'), \$response_code, array('deny_private' => true))")
+	expect(file_get_contents($root . '/help.php'))->not->toContain('cacti_http(')
 		->and(file_get_contents($root . '/scripts/ss_weatherbug.php'))->toContain("cacti_http(\$url, 10, array(), \$status, array('deny_private' => true))")
 		->and(file_get_contents($root . '/scripts/ss_3com_cable_modem.php'))->toContain("cacti_http('http://192.168.100.1/cgibin/opcfg', 10);")
 		->and(file_get_contents($root . '/scripts/ss_motorola_surfboard_SB6141.php'))->toContain("cacti_http('http://' . \$host . '/cmSignalData.htm', 10);");

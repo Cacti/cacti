@@ -133,8 +133,9 @@ test('cacti_plugin_path routes the relative path through validate_relative_path_
 	expect($body)->toContain('validate_relative_path_within((string) $relative, $plugin_base)');
 });
 
-test('help.php uses cacti_http for the docs fetch', function () use ($helpSource) {
-	expect($helpSource)->toContain("cacti_http('https://docs.cacti.net/' . \$page, 2, array('docs.cacti.net'), \$response_code, array('deny_private' => true))");
+test('help.php links the documentation site instead of fetching it', function () use ($helpSource) {
+	expect($helpSource)->not->toContain('cacti_http(')
+		->and($helpSource)->toContain("'https://www.cacti.net/docs/' . \$page . '.html'");
 });
 
 test('lib/plugins.php routes plugin setup.php includes through cacti_plugin_path', function () use ($pluginsSource) {
