@@ -354,7 +354,9 @@ function api_auth_update_user_setting(string $name, string $value) : void {
 }
 
 function form_save() : void {
-	global $errors, $settings_user;
+	global $errors;
+
+	csrf_require_post();
 
 	auth_profile_deny_guest_write();
 

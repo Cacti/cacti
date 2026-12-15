@@ -143,6 +143,9 @@ function is_error_message() {
 function input_validate_input_number(...$arguments) {
 }
 
+function csrf_require_post() {
+}
+
 function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false, $execute_name = 'Exec', $default_value = true, $return_func = 'no_return_function', $return_params = [], $timeout = 0) {
 	$GLOBALS['permission_writes'][] = [$sql, $params];
 
