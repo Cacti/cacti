@@ -2023,10 +2023,12 @@ function get_allowed_tree_content(int $tree_id, int $parent = 0, string $sql_whe
 					$new_hierarchy[] = $h;
 				}
 			} elseif ($h['id'] == 0) {
-				if (isset($visible[$h_tree][0])) {
-					if (is_tree_allowed($h['tree_id'], $user_id)) {
-						$new_hierarchy[] = $h;
-					}
+				// The permitted tree list is already scoped to the selected user.
+				// Only consult the session tree cache for the signed-in user.
+				$session_view = $user_id === 0 || $user_id === (int) ($_SESSION[SESS_USER_ID] ?? 0);
+
+				if (isset($trees[$h_tree], $visible[$h_tree][0]) && (!$session_view || is_tree_allowed($h_tree, $user_id))) {
+					$new_hierarchy[] = $h;
 				}
 			} elseif ($h['site_id'] > 0) {
 				$new_hierarchy[] = $h;
