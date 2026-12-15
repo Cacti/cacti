@@ -445,6 +445,14 @@ function automation_snmp_item_remove_confirm() {
     $snmp = db_fetch_row_prepared('SELECT * FROM automation_snmp WHERE id = ?', array(get_request_var('id')));
     $item = db_fetch_row_prepared('SELECT * FROM automation_snmp_items WHERE id = ?', array(get_request_var('item_id')));
 
+	if (!cacti_sizeof($snmp) || !cacti_sizeof($item)) {
+		raise_message('snmp_option_not_found', __('SNMP Option Set not found.'), MESSAGE_LEVEL_ERROR);
+
+		cacti_header('automation_snmp.php');
+
+		exit;
+	}
+
     ?>
     <tr>
         <td class='topBoxAlt'>

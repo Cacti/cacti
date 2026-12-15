@@ -154,7 +154,7 @@ function db_fetch_cell_prepared($sql, $params = array()) {
 function db_fetch_row_prepared($sql, $params = array()) {
 	probe_record('queries', array(preg_replace('/\s+/', ' ', trim($sql)), $params));
 
-	return array();
+	return $GLOBALS['probe']['scenario']['row'] ?? array();
 }
 
 function db_fetch_assoc_prepared($sql, $params = array()) {
@@ -325,6 +325,23 @@ switch ($scenario['case']) {
 		$fields_user_group_edit = array('name' => array('method' => 'textbox', 'value' => '|arg1:name|'));
 
 		probe_function('user_group_admin.php', 'group_edit');
+
+		break;
+	case 'remove_confirm':
+		/* a confirm dialog opened for an item that does not exist */
+		function form_start($action) {
+		}
+		function html_start_box($title, ...$args) {
+		}
+
+		$GLOBALS['cdef_functions'] = array();
+
+		probe_function($scenario['file'], $scenario['function']);
+
+		break;
+	case 'graph_zoom_rra':
+		$vars   = probe_block('graph.php', '/^(\t\/\* fetch information for the current RRA.*?\n\t\$rra\[\'timespan\'\] = [^\n]*\n)/ms', array('rras' => $scenario['rras']));
+		$result = $vars['rra'];
 
 		break;
 	case 'redirect':

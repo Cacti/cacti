@@ -417,6 +417,14 @@ function field_remove_confirm() {
 		WHERE id = ?',
 		array(get_request_var('id')));
 
+	if (!cacti_sizeof($field)) {
+		raise_message('data_input_field_not_found', __('Data Input Method or Field not found.'), MESSAGE_LEVEL_ERROR);
+
+		cacti_header('data_input.php');
+
+		exit;
+	}
+
 	?>
 	<tr>
 		<td class='topBoxAlt'>

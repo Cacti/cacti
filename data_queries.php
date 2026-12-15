@@ -721,6 +721,14 @@ function data_query_item_remove_confirm() {
 		WHERE id = ?',
 		array(get_request_var('id')));
 
+	if (!cacti_sizeof($graph_template)) {
+		raise_message('data_query_graph_not_found', __('Data Query Graph not found.'), MESSAGE_LEVEL_ERROR);
+
+		cacti_header('data_queries.php');
+
+		exit;
+	}
+
 	?>
 	<tr>
 		<td class='topBoxAlt'>
