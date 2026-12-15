@@ -1243,7 +1243,9 @@ function read_user_group_setting(string $config_name, mixed $user_id) : string|f
 function read_user_setting(string $config_name, mixed $default = false, bool $force = false, mixed $user = 0) : mixed {
 	global $config;
 
-	// users must have cacti user auth turned on to use this, or the guest account must be active
+	// An omitted request variable is an empty string, which names no other user.
+	$user = $user === '' ? 0 : $user;
+
 	if ($user == 0 && isset($_SESSION[SESS_USER_ID])) {
 		$effective_uid = $_SESSION[SESS_USER_ID];
 	} else {

@@ -24,7 +24,8 @@ use FakeMySQLPDO;
  *
  * The bootstrap leaves db_table_exists() remembering that there is no
  * settings_user table, so the production functions run unchanged in this
- * namespace, where the table exists.
+ * namespace, where the table exists. Keep the group lookup here too so it
+ * does not cache the absence of settings_user_group for later tests.
  */
 
 require_once dirname(__DIR__, 2) . '/Helpers/UnitStubs.php';
@@ -41,7 +42,7 @@ function db_table_exists(string $table) : bool {
 beforeAll(function () : void {
 	require_once dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
 
-	foreach (['read_user_setting', 'set_user_setting', 'user_setting_exists', 'clear_user_setting'] as $function) {
+	foreach (['read_user_group_setting', 'read_user_setting', 'set_user_setting', 'user_setting_exists', 'clear_user_setting'] as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', $function, __NAMESPACE__);
 	}
 });
@@ -94,7 +95,7 @@ test('the signed-in user reads the session copy, named or not, unless forced', f
 
 	expect(read_user_setting('num_columns', false, false, $user))->toBe('6')
 		->and(read_user_setting('num_columns', false, true, $user))->toBe('1');
-})->with([0, 7, '7']);
+})->with([0, '0', '', 7, '7']);
 
 test('without a signed-in user the session copy serves only unnamed reads', function () : void {
 	$_SESSION = [OPTIONS_USER => ['num_columns' => '6']];
@@ -104,6 +105,7 @@ test('without a signed-in user the session copy serves only unnamed reads', func
 	expect(read_user_setting('num_columns', false, false, 8))->toBe('2')
 		->and(read_user_setting('num_columns', false, false, 7))->toBe('4')
 		->and(read_user_setting('num_columns'))->toBe('6')
+		->and(read_user_setting('num_columns', false, false, ''))->toBe('6')
 		->and(read_user_setting('num_columns', false, true))->toBe('3');
 });
 
