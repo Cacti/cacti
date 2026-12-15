@@ -472,15 +472,19 @@ function field_remove() {
 	get_filter_request_var('data_input_id');
 	/* ==================================================== */
 
-	if (!item_belongs_to_parent('data_input_fields', get_request_var('id'), array('data_input_id' => get_request_var('data_input_id')), __('The Data Input Field no longer exists or does not belong to this Data Input Method.'))) {
-		return;
-	}
-
-	/* get information about the field we're going to delete so we can re-order the seqs */
+	/* get information about the field we're going to delete so we can re-order the seqs; a stale or
+	 * altered request must not remove a field of another method */
 	$field = db_fetch_row_prepared('SELECT input_output, data_input_id
 		FROM data_input_fields
-		WHERE id = ?',
-		array(get_request_var('id')));
+		WHERE id = ?
+		AND data_input_id = ?',
+		array(get_request_var('id'), get_request_var('data_input_id')));
+
+	if (!cacti_sizeof($field)) {
+		raise_message('item_parent_mismatch', __('The Data Input Field no longer exists or does not belong to this Data Input Method.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
 
 	db_execute_prepared('DELETE FROM data_input_fields WHERE id = ?', array(get_request_var('id')));
 	db_execute_prepared('DELETE FROM data_input_data WHERE data_input_field_id = ?', array(get_request_var('id')));
@@ -638,15 +642,16 @@ function data_edit() {
 
 	if (!isempty_request_var('id')) {
 		$data_id = get_nonsystem_data_input(get_request_var('id'));
-		if ($data_id == 0 || $data_id == NULL) {
-			header('Location: data_input.php');
-			return;
-		}
 
 		$data_input = db_fetch_row_prepared('SELECT *
 			FROM data_input
 			WHERE id = ?',
 			array(get_request_var('id')));
+
+		if ($data_id == 0 || $data_id == NULL || !cacti_sizeof($data_input)) {
+			header('Location: data_input.php');
+			return;
+		}
 
 		$header_label = __esc('Data Input Method [edit: %s]', $data_input['name']);
 	} else {

@@ -109,3 +109,17 @@ test('graph.php exits after raise_message redirect', function () use ($graphPath
 	// After the redirect header there must be an exit before any $graph usage
 	expect($contents)->toMatch("/raise_message\('graph_not_found'.*?exit;/s");
 });
+
+test('the zoom view leaves for the graph list when the graph is removed meanwhile', function () use ($graphPath) {
+	$GLOBALS['graph_invalid_redirects'] = array();
+
+	try {
+		\cacti_fixture_source_block($graphPath, __NAMESPACE__, '/\n\t\tarray\(get_request_var\(\'local_graph_id\'\)\)\);\n\n\t(if \(!cacti_sizeof\(\$graph\)\) \{(?:(?!\n\t\}).)*\n\t\}\n\n\t\$graph_height[^\n]*)/s', array('graph' => array()));
+		$left = false;
+	} catch (PageLeft $exception) {
+		$left = true;
+	}
+
+	expect($left)->toBeTrue()
+		->and($GLOBALS['graph_invalid_redirects'])->toBe(array('graph_not_found', 'graph_view.php'));
+});
