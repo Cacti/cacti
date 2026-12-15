@@ -225,6 +225,9 @@ function upgrade_1_2_32_admin_notifications() {
 			WHERE hash = ?',
 			array($hash));
 
+		/* the instance and its counters are written together, so a retry neither loses nor repeats them */
+		db_begin_transaction();
+
 		if ($imported) {
 			$status = db_install_execute('INSERT INTO admin_notifications_state
 				(hash, notification_id, instance, last_logged, last_sent)
@@ -245,6 +248,12 @@ function upgrade_1_2_32_admin_notifications() {
 					total_logged = total_logged + ?
 				WHERE id = ?',
 				array($state['last_sent'], $state['last_sent'], $imported ? 1 : 0, $imported ? 1 : 0, $notification['id']));
+		}
+
+		if ($status == DB_STATUS_SUCCESS) {
+			db_commit_transaction();
+		} else {
+			db_rollback_transaction();
 		}
 
 		if ($status == DB_STATUS_SUCCESS) {

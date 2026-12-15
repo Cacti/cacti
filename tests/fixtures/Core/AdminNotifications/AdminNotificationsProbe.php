@@ -127,6 +127,7 @@ ok(!cacti_sizeof(pattern_row('fakeplug_u')) && !cacti_sizeof(pattern_row('thold_
 db_execute('DELETE FROM admin_notifications WHERE pattern = "db_offline"');
 ok(api_plugin_register_notification('otherplug', 'db_offline', 'Mine', 60) === false && !cacti_sizeof(pattern_row('db_offline')), 'a plugin can not register a core pattern that is not registered yet');
 ok(api_plugin_register_notification('otherplug', 'poller_down:5', 'Mine', 60) === false, 'a plugin can not register an id a core pattern covers');
+ok(api_plugin_register_notification('otherplug', 'db_*', 'Mine', 60, false) === false && !cacti_sizeof(pattern_row('db_*')), 'a plugin can not register a prefix that covers a core pattern');
 admin_notification_register_known();
 
 /* a registration never takes over a pattern core or another plugin owns */

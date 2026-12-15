@@ -1990,11 +1990,22 @@ function api_plugin_register_notification($plugin, $pattern, $name, $frequency =
 		return false;
 	}
 
-	list($text) = admin_notification_parse_pattern((string) $pattern);
+	list($text, $match_type) = admin_notification_parse_pattern((string) $pattern);
 
 	/* patterns Cacti raises are reserved, whether or not they are registered yet */
 	if (admin_notification_known_entry($text) !== false) {
 		return false;
+	}
+
+	/* nor may a prefix cover one */
+	if ($match_type == 'prefix') {
+		foreach (array_keys(admin_notification_known()) as $known) {
+			list($known_text) = admin_notification_parse_pattern($known);
+
+			if (strncmp($known_text, $text, strlen($text)) === 0) {
+				return false;
+			}
+		}
 	}
 
 	return admin_notification_register((string) $pattern, (string) $name, (int) $frequency, $plugin, (bool) $enabled, true);
