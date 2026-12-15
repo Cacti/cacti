@@ -1732,6 +1732,21 @@ function xml_to_data_template($hash, &$xml_array, &$hash_cache, $import_as_new, 
 
 	/* import into: data_input_data */
 	if (!$preview_only) {
+		$data_input_id = db_fetch_cell_prepared('SELECT data_input_id
+			FROM data_template_data
+			WHERE id = ?',
+			array($data_template_data_id));
+
+		/* a field of another Data Input Method is never used, so drop rows a previous import left */
+		db_execute_prepared('DELETE FROM data_input_data
+			WHERE data_template_data_id = ?
+			AND data_input_field_id NOT IN (
+				SELECT id
+				FROM data_input_fields
+				WHERE data_input_id = ?
+			)',
+			array($data_template_data_id, $data_input_id));
+
 		if (is_array($xml_array['data'])) {
 			foreach ($xml_array['data'] as $item_hash => $item_array) {
 				if (!is_array($item_array) || !isset($item_array['data_input_field_id']) || !is_string($item_array['data_input_field_id'])) {
@@ -1757,10 +1772,17 @@ function xml_to_data_template($hash, &$xml_array, &$hash_cache, $import_as_new, 
 				 * fix legacy broken input fields for type_code (index_type, index_value, output_type) which
 				 * should always be checked
 				 */
-				$type_code = db_fetch_cell_prepared('SELECT type_code
+				$field = db_fetch_row_prepared('SELECT type_code, data_input_id
 					FROM data_input_fields
 					WHERE id = ?',
 					array($save['data_input_field_id']));
+
+				/* the template may still list the fields of the Data Input Method it used before */
+				if (cacti_sizeof($field) && $field['data_input_id'] != $data_input_id) {
+					continue;
+				}
+
+				$type_code = $field['type_code'] ?? '';
 
 				if ($type_code == 'index_type' || $type_code == 'index_value' || $type_code == 'output_type') {
 					$save['t_value'] = 'on';
