@@ -16,7 +16,7 @@ test('GHSA-6gr7-53g8-vchq: auth login redirect path no longer relies on referer 
 
 	expect($src)->toContain('function auth_login_redirect');
 	expect($src)->toContain('parse_url');
-	expect($src)->toContain('cacti_validate_redirect');
+	expect($src)->toContain('validate_redirect_url');
 });
 
 test('GHSA-84q3-92xc-c3pf: ORDER BY inputs pass through allowlist validation helper', function ($sort_column) {
