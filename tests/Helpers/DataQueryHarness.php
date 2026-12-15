@@ -63,6 +63,8 @@ load_functions($root . '/lib/functions.php', ['cacti_sizeof', 'cacti_count', 'ar
 $GLOBALS['config'] = array('poller_id' => 1, 'library_path' => $root . '/lib', 'php_snmp_support' => false);
 $GLOBALS['input_types'] = array();
 
+require_once dirname(__DIR__) . '/Helpers/DataQueryXmlSource.php';
+
 function record_query($query) {
 	$GLOBALS['dq_calls']++;
 	if (!empty($GLOBALS['dq_capture'])) $GLOBALS['dq_queries'][] = $query;
@@ -113,7 +115,10 @@ function sql($query, $params = array()) {
 	$statement->execute($params);
 	return $statement;
 }
-function get_data_query_array($id) { return $GLOBALS['xml']; }
+function get_data_query_array($id) {
+	/* a test that wrote an XML file reads it as production does */
+	return empty($GLOBALS['dq_xml_file']) ? $GLOBALS['xml'] : Xml\get_data_query_array($id);
+}
 function call_remote_data_collector($poller_id, $url) { return $GLOBALS['dq_remote_response']; }
 function get_script_query_path($args, $script_path, $host_id) {
 	return $script_path === 'unsupported' || $args === ($GLOBALS['dq_reject_args'] ?? null) ? false : $args;
@@ -260,6 +265,7 @@ function reset_fixture($count = 2) {
 	$GLOBALS['dq_binary_session'] = false;
 	unset($GLOBALS['dq_session_failure_size'], $GLOBALS['dq_automation_callback'], $GLOBALS['dq_reject_args']);
 	unset($GLOBALS['benchmark_walks']);
+	$GLOBALS['dq_xml_file'] = false;
 	$inserts = array(
 		'data_local (id,host_id,snmp_query_id,snmp_index,orphan,data_template_id)' => array(),
 		'data_template_data (id,local_data_id,data_input_id)' => array(),

@@ -773,7 +773,7 @@ function get_data_query_array($snmp_query_id) {
 		/* snmp queries doe not require index_order
 		 * get it from the fields if not set
 		 */
-		calculate_or_set_index_order($raw_data);
+		calculate_or_set_index_order($xml_data);
 
 		/* store the array value to the global array for future reference */
 		$data_query_xml_arrays[$snmp_query_id] = $xml_data;
@@ -2639,7 +2639,9 @@ function get_formatted_data_query_index($host_id, $data_query_id, $data_query_in
 function calculate_or_set_index_order(&$raw_xml) {
 	if (!isset($raw_xml['index_order']) && isset($raw_xml['fields']) && is_array($raw_xml['fields'])) {
 		foreach($raw_xml['fields'] as $name => $attribs) {
-			if (isset($attribs['source']) && $attribs['source'] == 'index') {
+			/* only an input field can be a sort field, as verify_index_order() requires */
+			if (isset($attribs['source']) && $attribs['source'] == 'index' &&
+				isset($attribs['direction']) && ($attribs['direction'] == 'input' || $attribs['direction'] == 'input-output')) {
 				$raw_xml['index_order']         = $name;
 				$raw_xml['index_order_derived'] = true;
 				break;
@@ -2677,6 +2679,10 @@ function get_ordered_index_type_list($host_id, $data_query_id) {
 	$oid_index       = false;
 	$avail_indexes   = array();
 
+	/* an index_order that the XML file does not name is only a first choice, so
+	 * every input field is checked, as when the XML file names no order */
+	$derived = !empty($raw_xml['index_order_derived']);
+
 	if (isset($raw_xml['oid_index'])) {
 		$oid_index = $raw_xml['oid_index'];
 	}
@@ -2698,7 +2704,9 @@ function get_ordered_index_type_list($host_id, $data_query_id) {
 
 		}
 
-		if (isset($raw_xml['index_order'])) {
+		if ($derived) {
+			$order_found = false;
+		} elseif (isset($raw_xml['index_order'])) {
 			$avail_indexes = explode(':', $raw_xml['index_order']);
 		}
 
@@ -2844,6 +2852,11 @@ function get_ordered_index_type_list($host_id, $data_query_id) {
 		$return_array = $xml_outputs;
 	}
 
+	/* the derived field stays the first choice when it is suitable */
+	if ($derived && in_array($raw_xml['index_order'], $return_array, true)) {
+		$return_array = array_values(array_unique(array_merge(array($raw_xml['index_order']), $return_array)));
+	}
+
 	return $return_array;
 }
 
@@ -2884,7 +2897,8 @@ function update_data_query_sort_cache($host_id, $data_query_id) {
 			AND snmp_query_id = ?',
 			array($host_id, $data_query_id));
 
-		if (isset($raw_xml['fields'][$stored_field])) {
+		/* only while it is still an input field with a unique value for each index */
+		if (in_array($stored_field, $valid_index_types, true)) {
 			$sort_field = $stored_field;
 		}
 	}
