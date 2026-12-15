@@ -76,6 +76,36 @@ test('a remove confirm dialog for an item that does not exist returns to its lis
 	'snmp option item'    => array('automation_snmp.php', 'automation_snmp_item_remove_confirm', array('id' => '99', 'item_id' => '98'), 'snmp_option_not_found'),
 ));
 
+test('graph zoom leaves for the graph list when the graph is removed meanwhile', function () {
+	$zoom = fuzzed_request('graph_zoom_graph', array('local_graph_id' => '99'));
+
+	expect($zoom['messages'])->toBe(array('graph_not_found'))
+		->and($zoom['headers'])->toBe(array('cacti_header: graph_view.php'))
+		->and($zoom['finished'])->toBeFalse()
+		->and($zoom['warnings'])->toBe(array());
+});
+
+test('a data input field is only removed from the method the request names', function () {
+	$other = fuzzed_request('field_remove', array('id' => '99', 'data_input_id' => '98'));
+
+	expect($other['messages'])->toBe(array('item_parent_mismatch'))
+		->and(array_column($other['queries'], 1))->toBe(array(array(99, 98)))
+		->and($other['warnings'])->toBe(array());
+
+	$own = fuzzed_request('field_remove', array('id' => '99', 'data_input_id' => '98'), array('row' => array('input_output' => 'out', 'data_input_id' => 98)));
+
+	expect($own['messages'])->toBe(array())
+		->and(array_column($own['queries'], 0))->toContain('DELETE FROM data_input_fields WHERE id = ?');
+});
+
+test('the edit page of a data input method that does not exist returns to its list', function () {
+	$result = fuzzed_request('data_edit', array('id' => '99'));
+
+	expect($result['headers'])->toBe(array('Location: data_input.php'))
+		->and($result['finished'])->toBeTrue()
+		->and($result['warnings'])->toBe(array());
+});
+
 test('a value refused by its filter is shown escaped on the Validation Error page', function () {
 	$result = fuzzed_request('graph_input', array('view_type' => '<b>'));
 

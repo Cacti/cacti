@@ -344,6 +344,31 @@ switch ($scenario['case']) {
 		$result = $vars['rra'];
 
 		break;
+	case 'graph_zoom_graph':
+		/* the graph is removed after the zoom page validated its id */
+		probe_block('graph.php', '/^(\t\$graph = db_fetch_row_prepared\(\'SELECT gtg\.local_graph_id, width[^\n]*\n(?:\t\t[^\n]*\n)*\n\tif \(!cacti_sizeof\(\$graph\)\) \{\n\t\traise_message\(\'graph_not_found\'(?:(?!\n\t\}).)*\n\t\}\n\n\t\$graph_height[^\n]*\n)/ms');
+
+		break;
+	case 'field_remove':
+		function db_execute_prepared($sql, $params = array()) {
+			probe_record('queries', array(preg_replace('/\s+/', ' ', trim($sql)), $params));
+		}
+		function update_replication_crc($poller_id, $variable) {
+		}
+
+		$registered_cacti_names = array();
+
+		probe_function('data_input.php', 'field_remove');
+
+		break;
+	case 'data_edit':
+		function get_nonsystem_data_input($id) {
+			return $id;
+		}
+
+		probe_function('data_input.php', 'data_edit');
+
+		break;
 	case 'redirect':
 		$result = validate_redirect_url($_REQUEST['returnto'], 'index.php');
 
