@@ -20847,6 +20847,12 @@ msgstr "Nie można wymusić odinstalowania wtyczki '%1$s', ponieważ jest ona na
 msgid "Data Collector not found."
 msgstr "Informacje dla zbieraczy danych"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Nie znaleziono szablonu wykresu."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Jest to maksymalna liczba dni przed wyłączeniem nieaktywnych kont.  Konto administratora jest wyłączone z tej polityki."
 
