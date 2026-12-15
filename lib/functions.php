@@ -38,6 +38,7 @@ use Symfony\Component\Mime\Part\File;
 require_once __DIR__ . '/remote_agent_transport.php';
 require_once __DIR__ . '/client_address.php';
 require_once __DIR__ . '/ip.php';
+require_once __DIR__ . '/CactiDate.php';
 
 /**
  * Performs an SSRF-hardened outbound HTTP request.
@@ -9440,38 +9441,7 @@ function is_ipaddress(string $ip_address = '') : bool {
  * @return string returns DateTime format
  */
 function date_time_format() : string {
-	$datechar = [
-		GDC_HYPHEN => '-',
-		GDC_SLASH  => '/',
-		GDC_DOT    => '.'
-	];
-
-	// setup date format
-	$date_fmt        = read_config_option('default_date_format');
-	$dateCharSetting = (int) read_config_option('default_datechar');
-
-	if (!isset($datechar[$dateCharSetting])) {
-		$dateCharSetting = GDC_SLASH;
-	}
-
-	$datecharacter = $datechar[$dateCharSetting];
-
-	switch ($date_fmt) {
-		case GD_MO_D_Y:
-			return 'm' . $datecharacter . 'd' . $datecharacter . 'Y H:i:s';
-		case GD_MN_D_Y:
-			return 'M' . $datecharacter . 'd' . $datecharacter . 'Y H:i:s';
-		case GD_D_MO_Y:
-			return 'd' . $datecharacter . 'm' . $datecharacter . 'Y H:i:s';
-		case GD_D_MN_Y:
-			return 'd' . $datecharacter . 'M' . $datecharacter . 'Y H:i:s';
-		case GD_Y_MO_D:
-			return 'Y' . $datecharacter . 'm' . $datecharacter . 'd H:i:s';
-		case GD_Y_MN_D:
-			return 'Y' . $datecharacter . 'M' . $datecharacter . 'd H:i:s';
-		default:
-			return 'Y' . $datecharacter . 'm' . $datecharacter . 'd H:i:s';
-	}
+	return CactiDate::pattern();
 }
 
 function get_last_line(string $file) : string {
