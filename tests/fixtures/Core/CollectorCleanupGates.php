@@ -304,7 +304,7 @@ if ($mode === 'queue-rejection') {
 	\cacti_fixture_source_function($root . '/lib/rrdcleaner.php', 'rrdclean_names_in_use', __NAMESPACE__);
 
 	function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
-		return [['path' => '']];
+		return [['id' => 0, 'path' => '']];
 	}
 
 	check(!rrdclean_proxy_name_is_allowed(['invalid']), 'A proxy target must be a string');
