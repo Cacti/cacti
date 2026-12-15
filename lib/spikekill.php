@@ -164,6 +164,7 @@ class spikekill {
 		return cacti_sizeof($this->errors);
 	}
 
+	// Dynamic messages are escaped once when buffered. Only plain text reverses that escaping.
 	public function get_errors() : string {
 		$output = '';
 
@@ -173,11 +174,11 @@ class spikekill {
 			}
 		}
 
-		return $output;
+		return $this->html ? $output : htmlspecialchars_decode($output, ENT_QUOTES);
 	}
 
 	public function get_output(bool $html = true) : string {
-		return $this->strout;
+		return $this->html ? $this->strout : htmlspecialchars_decode($this->strout, ENT_QUOTES);
 	}
 
 	private function initializeSpikekill() : void {
@@ -820,7 +821,7 @@ class spikekill {
 		// execute the dump command
 		$message = "NOTE: Re-Importing '$xmlfile' to '$rrdfile'";
 		$this->strout .= ($this->html ? "<p class='spikekillNote'>" : '') .
-			($this->html ? htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : $message) . ($this->html ? "</p>\n" : "\n");
+			htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . ($this->html ? "</p>\n" : "\n");
 
 		$response = [];
 		$status   = 0;
@@ -831,7 +832,7 @@ class spikekill {
 
 			if ($response) {
 				$message = implode("\n", $response);
-				$this->set_error($this->html ? htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : $message);
+				$this->set_error(htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
 			}
 
 			return false;
@@ -859,7 +860,7 @@ class spikekill {
 
 		$message = "NOTE: Backing Up '$rrdfile' to '$backupdir/$newfile'";
 		$this->strout .= ($this->html ? "<p class='spikekillNote'>" : '') .
-			($this->html ? htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : $message) . ($this->html ? "</p>\n" : "\n");
+			htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . ($this->html ? "</p>\n" : "\n");
 
 		return $this->copyRRDFile($rrdfile, $backupdir . '/' . $newfile);
 	}

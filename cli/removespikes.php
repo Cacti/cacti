@@ -224,14 +224,13 @@ if ($dryrun) {
 
 $result = $spiker->remove_spikes();
 
-// the library escapes its messages for the web page
 if (!$result) {
 	print 'ERROR: Remove Spikes experienced errors' . PHP_EOL;
-	print $html ? $spiker->get_errors() : html_entity_decode($spiker->get_errors(), ENT_QUOTES);
+	print $spiker->get_errors();
 
 	exit(1);
 } else {
-	print $html ? $spiker->get_output() : html_entity_decode($spiker->get_output(), ENT_QUOTES);
+	print $spiker->get_output();
 
 	exit(0);
 }
