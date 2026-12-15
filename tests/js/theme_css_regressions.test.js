@@ -249,6 +249,15 @@ test('tree editor, lock notice and empty list rows are readable on sunrise and p
 	}
 });
 
+test('midwinter form section headers fit the form width', () => {
+	const css = stripComments(read('midwinter/css/media/core.css'));
+	const m = /\n\.formHeader\s*\{([^}]*)\}/.exec(css);
+
+	assert.ok(m, '.formHeader rule present');
+	assert.match(m[1], /width:\s*100%;/);
+	assert.match(m[1], /box-sizing:\s*border-box;/, 'the left padding must not widen the header past the page');
+});
+
 test('midwinter shows a focus ring for keyboard users on checkboxes', () => {
 	const css = stripComments(read('midwinter/css/media/core.css'));
 	const m = /input\[type="checkbox"\]:focus-visible \+ label:before\s*\{([^}]*)\}/.exec(css);
