@@ -305,15 +305,15 @@ function boost_update_failure_status() {
 
 /**
  * Send a rate-limited administrator warning for persistent Boost data loss or retry state.
+ * The interval, status and Reset of each are managed under Console > Configuration >
+ * Admin Notifications.
  *
  * @param string $message Warning text.
- * @param bool $immediate Use the five-minute urgent interval instead of the one-day interval.
+ * @param bool $immediate Use the five-minute urgent notification instead of the one-day notification.
  *
  * @return void No value is returned.
  */
 function boost_alert_failure_queue($message, $immediate = false) {
-	$last_alert = (int) read_config_option('boost_failure_last_alert');
-	$interval   = $immediate ? 300 : 86400;
 	$diagnostic = substr($message, 0, 512);
 
 	/* Persist every new diagnostic even when email is rate limited. */
@@ -321,12 +321,15 @@ function boost_alert_failure_queue($message, $immediate = false) {
 		set_config_option('boost_failure_last_error', $diagnostic);
 	}
 
-	if ($last_alert > time() - $interval) {
-		return;
+	if ($immediate) {
+		$send = debounce_run_notification('boost_failure:urgent', 300);
+	} else {
+		$send = debounce_run_notification('boost_failure:queue', 86400);
 	}
 
-	set_config_option('boost_failure_last_alert', time());
-	admin_email(__('Cacti System Warning'), $message);
+	if ($send) {
+		admin_email(__('Cacti System Warning'), $message);
+	}
 }
 
 /**

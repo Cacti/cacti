@@ -28,6 +28,13 @@ function admin_email($subject, $message) {
 	$GLOBALS['boost_failure_alert_state']['emails'][] = array($subject, $message);
 }
 
+// Admin Notifications decides whether to send; the test scripts its answer
+function debounce_run_notification($id, $frequency = 7200) {
+	$GLOBALS['boost_failure_alert_state']['debounce'][] = array($id, $frequency);
+
+	return $GLOBALS['boost_failure_alert_state']['send'];
+}
+
 function __($message) {
 	return $message;
 }
@@ -54,29 +61,34 @@ beforeEach(function () use ($root) {
 		'now'      => 200000,
 		'settings' => array(),
 		'emails'   => array(),
+		'debounce' => array(),
+		'send'     => true,
 	);
 });
 
 test('rate-limited warnings still replace the persisted operator diagnostic', function () {
-	$GLOBALS['boost_failure_alert_state']['settings']['boost_failure_last_alert'] = 199999;
+	$GLOBALS['boost_failure_alert_state']['send'] = false;
 
 	boost_alert_failure_queue('new failure detail');
 
 	expect($GLOBALS['boost_failure_alert_state']['settings']['boost_failure_last_error'])->toBe('new failure detail')
-		->and($GLOBALS['boost_failure_alert_state']['settings']['boost_failure_last_alert'])->toBe(199999)
 		->and($GLOBALS['boost_failure_alert_state']['emails'])->toBe(array());
 });
 
-test('urgent failure email has a five-minute flood-control interval', function () {
-	$GLOBALS['boost_failure_alert_state']['settings']['boost_failure_last_alert'] = 199701;
-	boost_alert_failure_queue('first urgent detail', true);
+test('a queue failure is a daily Admin Notification and an urgent one a five-minute one', function () {
+	boost_alert_failure_queue('queue detail');
+	boost_alert_failure_queue('urgent detail', true);
 
-	expect($GLOBALS['boost_failure_alert_state']['emails'])->toBe(array());
+	expect($GLOBALS['boost_failure_alert_state']['debounce'])->toBe(array(
+			array('boost_failure:queue', 86400),
+			array('boost_failure:urgent', 300),
+		))
+		->and($GLOBALS['boost_failure_alert_state']['emails'])->toHaveCount(2)
+		->and($GLOBALS['boost_failure_alert_state']['emails'][1][1])->toBe('urgent detail');
+});
 
-	$GLOBALS['boost_failure_alert_state']['settings']['boost_failure_last_alert'] = 199699;
-	boost_alert_failure_queue('second urgent detail', true);
+test('no separate timer is kept outside Admin Notifications', function () {
+	boost_alert_failure_queue('detail', true);
 
-	expect($GLOBALS['boost_failure_alert_state']['settings']['boost_failure_last_error'])->toBe('second urgent detail')
-		->and($GLOBALS['boost_failure_alert_state']['settings']['boost_failure_last_alert'])->toBe(200000)
-		->and($GLOBALS['boost_failure_alert_state']['emails'])->toHaveCount(1);
+	expect($GLOBALS['boost_failure_alert_state']['settings'])->not->toHaveKey('boost_failure_last_alert');
 });

@@ -35,6 +35,8 @@ on:
       - 'tests/tools/test_check_changed_php_coverage.py'
       - 'tests/phpunit-rrd-capabilities.xml'
       - '.github/workflows/rrd-capability-coverage.yml'
+      - 'admin_notifications.php'
+      - 'tests/e2e/admin-notifications-coverage.sh'
       - 'tests/Helpers/DataQueryHarness.php'
       - 'tests/Unit/DataCollection/DataQuery/**'
       - 'tests/integration/DataQueryReindexTest.php'
@@ -174,6 +176,21 @@ jobs:
           php tests/fixtures/Core/RrdInfoHtmlEscape.php
           php tests/fixtures/Core/PollerIntervalReaders.php > /dev/null
           php tests/fixtures/Core/UserSettingAndMessageScope.php > /dev/null
+      - name: Exercise Admin Notifications when its code changes
+        env:
+          BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
+          XDEBUG_MODE: coverage
+          CACTI_PR_RAW_COVERAGE: ${{ runner.temp }}/request-coverage
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_USER: root
+          DB_PASSWORD: cactiroot
+        run: |
+          set -euo pipefail
+          changed_files=$(git diff --name-only "$BASE_COMMIT"...HEAD)
+          if grep -Eq '^(admin_notifications\.php|tests/e2e/admin-notifications-coverage\.sh|tests/fixtures/Core/AdminNotifications/)' <<< "$changed_files"; then
+            bash tests/e2e/admin-notifications-coverage.sh
+          fi
       - name: Require at least 80 percent of changed executable PHP lines
         env:
           BASE_COMMIT: ${{ github.event.pull_request.base.sha }}

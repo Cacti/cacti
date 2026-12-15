@@ -98,6 +98,9 @@ namespace CactiDaemonStartupTest {
 		$GLOBALS['database_sessions']['fixture:3306:fixture'] = new \stdClass();
 		return true;
 	}
+	function debounce_run_notification($id, $frequency = 3600) {
+		return true;
+	}
 	function sleep($seconds) {
 		\check_startup($seconds === 2, 'Startup delay changed');
 		$GLOBALS['events'][] = 'sleep';

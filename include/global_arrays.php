@@ -1313,6 +1313,7 @@ $user_auth_realm_filenames = array(
 	'rrdcleaner.php' => 15,
 	'rrdcheck.php' => 15,
 	'settings.php' => 15,
+	'admin_notifications.php' => 15,
 	'links.php' => 15,
 	'data_queries.php' => 13,
 	'templates_export.php' => 16,

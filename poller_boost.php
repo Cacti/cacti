@@ -638,7 +638,10 @@ function boost_begin_master_run() {
 		$message = __('WARNING: Detected Poller Boost Overrun, Possible Boost Poller Crash');
 
 		cacti_log($message, true, 'BOOST SVR');
-		admin_email(__('Cacti System Warning'), $message);
+
+		if (debounce_run_notification('boost_overrun', 0)) {
+			admin_email(__('Cacti System Warning'), $message);
+		}
 	}
 
 	set_config_option('boost_poller_status', 'running - start time:' . date('Y-m-d H:i:s'));
@@ -814,7 +817,10 @@ function boost_prepare_process_table($table) {
 			$shared_path['rrd_path']);
 
 		cacti_log($message, true, 'BOOST');
-		admin_email(__('Cacti System Warning'), $message);
+
+		if (debounce_run_notification('boost_shared_rrd_path', 0)) {
+			admin_email(__('Cacti System Warning'), $message);
+		}
 
 		return false;
 	}

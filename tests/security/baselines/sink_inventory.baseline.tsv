@@ -599,6 +599,13 @@ fs_write	./scripts/ss_webhits.php:72		$log = @fopen($log_path, 'rb');
 fs_write	./snmpagent_mibcachechild.php:90		$lock = fopen($path_mibcache_lock, 'w');
 fs_write	./snmpagent_mibcachechild.php:98					if (file_put_contents($tmp_cache, $encoded, LOCK_EX) !== false) {
 fs_write	./utilities.php:1667				$log_fh = fopen($logfile, 'w');
+header_redirect	./admin_notifications.php:175		header('Location: admin_notifications.php?header=false');
+header_redirect	./admin_notifications.php:189			header('Location: admin_notifications.php?header=false');
+header_redirect	./admin_notifications.php:205			header('Location: admin_notifications.php?header=false');
+header_redirect	./admin_notifications.php:256			header('Location: admin_notifications.php?header=false');
+header_redirect	./admin_notifications.php:260		header('Location: admin_notifications.php?header=false&action=edit&id=' . $notification['id']);
+header_redirect	./admin_notifications.php:342			header('Location: admin_notifications.php?header=false');
+header_redirect	./admin_notifications.php:426			header('Location: admin_notifications.php?header=false');
 header_redirect	./aggregate_graphs.php:104			header('Location: aggregate_graphs.php?header=false&action=edit&id=' . get_nfilter_request_var('id'));
 header_redirect	./aggregate_graphs.php:112		header('Location: aggregate_graphs.php?header=false&action=edit&id=' . get_nfilter_request_var('local_graph_id', 0));
 header_redirect	./aggregate_graphs.php:335					header('Location: aggregate_graphs.php?header=false');

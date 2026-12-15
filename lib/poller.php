@@ -2223,6 +2223,8 @@ function replicate_out($remote_poller_id = 1, $class = 'all') {
 			WHERE name LIKE "path_spine%"
 			AND name="poller_type"');
 		replicate_table_to_poller($rcnn_id, $data, 'settings');
+
+		replicate_out_admin_notifications($rcnn_id, $remote_poller_id);
 	}
 
 	// Core tables
@@ -2476,6 +2478,48 @@ function replicate_out($remote_poller_id = 1, $class = 'all') {
 	}
 
 	return true;
+}
+
+
+/**
+ * Copies the Admin Notification settings to a Remote Data Collector, for the
+ * times it is offline and uses its own database.  It keeps its own debounce
+ * state, so admin_notifications_state is only created there if it is
+ * missing.
+ *
+ * @param object $conn The Remote Data Collector database connection.
+ * @param int $remote_poller_id The Remote Data Collector id.
+ *
+ * @return void No value is returned.
+ */
+function replicate_out_admin_notifications($conn, $remote_poller_id) {
+	if (!db_table_exists('admin_notifications', false) || !db_table_exists('admin_notifications_state', false)) {
+		return;
+	}
+
+	/* replicate_out_table() empties a table it is given no rows for, so the state table is only created */
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'", '', false, $conn)) {
+		$create = db_fetch_row('SHOW CREATE TABLE admin_notifications_state');
+
+		if (is_array($create) && isset($create['Create Table'])) {
+			db_execute($create['Create Table'], true, $conn);
+		}
+	}
+
+	$data = db_fetch_assoc('SELECT * FROM admin_notifications');
+
+	replicate_out_table($conn, $data, 'admin_notifications', $remote_poller_id);
+
+	/* the copied patterns have the main ids, so each id the collector recorded is matched to its pattern again */
+	db_execute('UPDATE admin_notifications_state AS ans
+		SET ans.notification_id = COALESCE((
+			SELECT an.id
+			FROM admin_notifications AS an
+			WHERE (an.match_type = "exact" AND an.pattern = ans.instance)
+			OR (an.match_type = "prefix" AND an.pattern != "" AND LEFT(ans.instance, CHAR_LENGTH(an.pattern)) = an.pattern)
+			ORDER BY an.match_type = "exact" DESC, CHAR_LENGTH(an.pattern) DESC
+			LIMIT 1
+		), 0)', true, $conn);
 }
 
 /**

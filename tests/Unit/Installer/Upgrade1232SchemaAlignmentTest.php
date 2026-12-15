@@ -75,5 +75,5 @@ test('the 1.2.32 upgrade runs the alignment before it creates the Boost tables',
 	expect($alignment)->not->toBeFalse()
 		->and($boost)->not->toBeFalse()
 		->and($alignment)->toBeLessThan($boost)
-		->and(end($sql))->toBe('upgrade_1_2_32_input_data()');
+		->and(array_slice($sql, -2))->toBe(array('upgrade_1_2_32_input_data()', 'upgrade_1_2_32_admin_notifications()'));
 });
