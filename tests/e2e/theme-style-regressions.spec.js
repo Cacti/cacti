@@ -695,8 +695,8 @@ for (const name of ['classic', ...maintainedThemes, 'midwinter light', 'midwinte
     });
 }
 
-// Emerald leaves room for the absolutely positioned sort arrow, so right-aligned titles do not run into it.
-for (const [theme, padding] of [['deepness', '8px'], ['emerald', '14px']]) {
+// Both leave room for the absolutely positioned sort arrow, so right-aligned titles do not run into it.
+for (const [theme, padding] of [['deepness', '16px'], ['emerald', '16px']]) {
     test(`${theme} sortable table headers pad their label once`, async ({ page }) => {
         await stylesheet(page, `${theme}/main.css`);
         await page.locator('body').evaluate(body => body.insertAdjacentHTML('beforeend',
