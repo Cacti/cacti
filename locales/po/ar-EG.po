@@ -21041,6 +21041,12 @@ msgstr "لا يمكن فرض إلغاء تثبيت الإضافة '%1$s' لأن�
 msgid "Data Collector not found."
 msgstr "بيانات جامع البيانات"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "لم يتم العثور على قالب الرسم البياني."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "هذا هو الحد الأقصى لعدد الأيام قبل تعطيل الحسابات غير النشطة. يتم استبعاد حساب المشرف من هذه السياسة."
 
