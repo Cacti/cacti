@@ -42,7 +42,7 @@ function run(int $template): void {
 	require_once CACTI_PATH_LIBRARY . '/dsstats.php';
 	require_once __DIR__ . '/../../Helpers/SourceSlice.php';
 
-	foreach (['functions.php' => ['get_data_source_path'], 'rrd.php' => ['rrdtool_function_create', 'rrdtool_file_exists', 'rrdtool_function_info'], 'boost.php' => ['boost_rrdtool_function_create', 'boost_rrdtool_function_update'], 'dsstats.php' => ['dsstats_obtain_data_source_avgpeak_values', 'dsstats_get_stats_command']] as $file => $functions) {
+	foreach (['functions.php' => ['get_data_source_path'], 'rrd.php' => ['rrdtool_function_create', 'rrdtool_create_file', 'rrdtool_update_values', 'rrdtool_file_exists', 'rrdtool_function_info'], 'boost.php' => ['boost_rrdtool_function_create', 'boost_rrdtool_function_update'], 'dsstats.php' => ['dsstats_obtain_data_source_avgpeak_values', 'dsstats_get_stats_command']] as $file => $functions) {
 		foreach ($functions as $function) {
 			\cacti_fixture_source_function(CACTI_PATH_LIBRARY . '/' . $file, $function, __NAMESPACE__);
 		}

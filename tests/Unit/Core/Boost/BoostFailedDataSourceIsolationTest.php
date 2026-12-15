@@ -78,3 +78,12 @@ test('the parent drops archive tables only after the failed data sources are car
 		->and($v['parent_keeps']['logs'])->toContain('WARNING: Boost could not carry failed data sources forward; leaving archive tables in place for the next run to pick up.')
 		->and($v['parent_incomplete']['dropped'])->toBeEmpty();
 });
+
+test('multi-output readings of a templated and an untemplated source reach the update normalized', function (): void {
+	$verdict = $GLOBALS['boost_isolation_verdict'];
+
+	expect($verdict['multi_template']['result'])->toBe(6)
+		->and($verdict['multi_template']['writes'])->toContain('1@1700000000:7', '2@1700000120:7')
+		->and($verdict['multi_nt']['result'])->toBe(6)
+		->and($verdict['multi_nt']['writes'])->toContain('1@1700000000:5', '2@1700000120:5');
+});

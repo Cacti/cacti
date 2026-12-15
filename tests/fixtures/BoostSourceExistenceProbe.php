@@ -30,6 +30,7 @@ function boost_rrdtool_function_create(...$args) {
 function rrd_path_is_writable_location(...$args) {
 	return true;
 }
+probe_load($root . '/lib/rrd.php', 'rrdtool_file_exists');
 probe_load($root . '/lib/boost.php','boost_rrdtool_function_update');
 $values = '1700000000:42';
 $pipe   = null;

@@ -32,3 +32,16 @@ test('bulk Boost drain parks a data source whose RRD lookup fails instead of dro
 
 	expect($r['result'])->toBe(8)->and($r['parked'])->toBe([1])->and($r['deletes'])->toBe(1);
 });
+
+test('bulk Boost drain keeps a named reading printed as a name:value pair, as the poller does', function (): void {
+	$r = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/BoostBulkDrainFailureProbe.php', ['named-pair']);
+
+	expect($r['writes'])->toHaveCount(8)->and($r['writes'][0])->toBe('1@1700000000:42')->and($r['writes'][7])->toBe('2@1700000180:42');
+});
+
+test('bulk Boost drain reports a named reading that is neither a number nor a field list and stores it as unknown', function (): void {
+	$r = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/BoostBulkDrainFailureProbe.php', ['named-invalid']);
+
+	expect($r['writes'])->toHaveCount(8)->and($r['writes'][0])->toBe('1@1700000000:U')
+		->and($r['logs'])->toContain('WARNING: Invalid output! MULTI DS[2] Encountered [broken] Expected [a number]');
+});
