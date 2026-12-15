@@ -6014,6 +6014,13 @@ function setSNMP() {
 
 				break;
 		}
+
+		// The cases above show rows by SNMP version. Keep a collapsed section collapsed,
+		// or only some of its rows reappear (without the SNMP Version row itself).
+		var snmpHeader = $('#row_snmp_version').prevAll('div.spacer').first();
+		if (snmpHeader.hasClass('collapsed')) {
+			snmpHeader.nextUntil('div.spacer', 'div.formRow').hide();
+		}
 	} finally {
 		setSNMP.rendering = false;
 	}
