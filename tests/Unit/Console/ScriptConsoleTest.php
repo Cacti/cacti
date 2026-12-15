@@ -30,6 +30,20 @@ it('writes results to stdout and problems to stderr', function (): void {
 		->and(console_read($err))->toBe("ERROR: broken\ntry this\n");
 });
 
+it('uses the platform line ending on every line of a result', function (): void {
+	$out = console_file();
+	(new ScriptOutput($out, console_file()))->result("one\ntwo");
+	expect(console_read($out))->toBe('one' . PHP_EOL . 'two' . PHP_EOL);
+
+	$run = console_isolated(ScriptOutput::class, <<<'PHP'
+		define(__NAMESPACE__ . '\PHP_EOL', "\r\n");
+		$out = fopen('php://output', 'w');
+		(new ScriptOutput($out, $out))->result("one\ntwo");
+		PHP);
+
+	expect([$run->status, $run->output, $run->errors])->toBe([0, "one\r\ntwo\r\n", '']);
+});
+
 it('leaves out results when quiet, and everything when silent', function (bool $quiet, bool $silent, string $errors): void {
 	$out     = console_file();
 	$err     = console_file();

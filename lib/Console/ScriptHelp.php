@@ -51,20 +51,21 @@ final class ScriptHelp {
 
 	/**
 	 * The "Optional:" block: the options, then the optional arguments.
+	 * Without a command, show the common options of the application.
 	 * An option without a description changes nothing and is left out.
 	 *
 	 * @return list<string>
 	 */
-	public static function options(CommandSpec $spec): array {
+	public static function options(?CommandSpec $spec = null): array {
 		$rows = [];
 
-		foreach ($spec->parameters as $parameter) {
+		foreach ($spec->parameters ?? ScriptBuiltIn::common() as $parameter) {
 			if ($parameter instanceof Option && $parameter->summary() !== '') {
 				$rows[self::label($parameter)] = self::describe($parameter);
 			}
 		}
 
-		foreach ($spec->positionals() as $positional) {
+		foreach ($spec?->positionals() ?? [] as $positional) {
 			$rows[strtoupper($positional->name)] = $positional->summary;
 		}
 
@@ -98,7 +99,11 @@ final class ScriptHelp {
 	 * @return list<string>
 	 */
 	public static function rows(array $rows, string $indent = '    ', string $gap = '  '): array {
-		$width = max([0, ...array_map(strlen(...), array_keys($rows))]);
+		if ($rows === []) {
+			return [];
+		}
+
+		$width = max(array_map(strlen(...), array_keys($rows)));
 		$lines = [];
 
 		foreach ($rows as $label => $text) {
