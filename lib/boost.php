@@ -326,7 +326,10 @@ function boost_alert_failure_queue($message, $immediate = false) {
 	}
 
 	set_config_option('boost_failure_last_alert', time());
-	admin_email(__('Cacti System Warning'), $message);
+
+	if (debounce_run_notification('boost_failure', 0)) {
+		admin_email(__('Cacti System Warning'), $message);
+	}
 }
 
 /**

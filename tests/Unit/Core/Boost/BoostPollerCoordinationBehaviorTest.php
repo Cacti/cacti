@@ -102,6 +102,10 @@ function admin_email($subject, $message) {
 	$GLOBALS['boost_poller_coordination']['emails'][] = array($subject, $message);
 }
 
+function debounce_run_notification($id, $frequency = 7200) {
+	return true;
+}
+
 function __($message) {
 	return $message;
 }

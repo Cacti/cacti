@@ -90,6 +90,10 @@ function upgrade_1_2_32_input_data() {
 	$GLOBALS['sql'][] = 'upgrade_1_2_32_input_data()';
 }
 
+function upgrade_1_2_32_admin_notifications() {
+	$GLOBALS['sql'][] = 'upgrade_1_2_32_admin_notifications()';
+}
+
 $file = dirname(__DIR__, 3) . '/install/upgrades/1_2_32.php';
 
 \cacti_fixture_source_function($file, 'upgrade_1_2_32_schema_alignment', __NAMESPACE__);

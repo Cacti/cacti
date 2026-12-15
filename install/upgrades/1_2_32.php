@@ -60,8 +60,131 @@ function upgrade_to_1_2_32() {
 	upgrade_1_2_32_boost_tables();
 
 	upgrade_1_2_32_input_data();
+
+	upgrade_1_2_32_admin_notifications();
 }
 
+/**
+ * Creates the Administrative Notification tables, registers the known core
+ * Notification Patterns, and moves the debounce state of each notification
+ * out of the settings table.
+ *
+ * @return void
+ */
+function upgrade_1_2_32_admin_notifications() {
+	if (!db_table_exists('admin_notifications')) {
+		db_install_execute("CREATE TABLE IF NOT EXISTS `admin_notifications` (
+			`id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+			`pattern` varchar(255) NOT NULL DEFAULT '',
+			`match_type` varchar(10) NOT NULL DEFAULT 'exact',
+			`name` varchar(128) NOT NULL DEFAULT '',
+			`source` varchar(64) NOT NULL DEFAULT 'core',
+			`enabled` char(2) NOT NULL DEFAULT 'on',
+			`frequency` int(10) NOT NULL DEFAULT '0',
+			`custom` char(2) NOT NULL DEFAULT '',
+			`last_logged` int(10) unsigned NOT NULL DEFAULT '0',
+			`last_sent` int(10) unsigned NOT NULL DEFAULT '0',
+			`total_logged` int(10) unsigned NOT NULL DEFAULT '0',
+			`total_sent` int(10) unsigned NOT NULL DEFAULT '0',
+			PRIMARY KEY (`id`),
+			UNIQUE KEY `pattern_match_type` (`pattern`, `match_type`),
+			KEY `source` (`source`))
+			ENGINE=InnoDB
+			ROW_FORMAT=Dynamic
+			COMMENT='Administrative Notification Patterns, their settings and totals'");
+	}
+
+	if (!db_table_exists('admin_notifications_state')) {
+		db_install_execute("CREATE TABLE IF NOT EXISTS `admin_notifications_state` (
+			`hash` char(32) NOT NULL DEFAULT '',
+			`notification_id` int(10) unsigned NOT NULL DEFAULT '0',
+			`instance` varchar(1024) NOT NULL DEFAULT '',
+			`last_logged` int(10) unsigned NOT NULL DEFAULT '0',
+			`last_sent` int(10) unsigned NOT NULL DEFAULT '0',
+			PRIMARY KEY (`hash`),
+			KEY `notification_id` (`notification_id`))
+			ENGINE=InnoDB
+			ROW_FORMAT=Dynamic
+			COMMENT='Each id an Administrative Notification Pattern matched, and when it was last sent'");
+	}
+
+	if (!admin_notifications_available(true)) {
+		return;
+	}
+
+	admin_notification_register_known();
+
+	$debounces = db_install_fetch_assoc('SELECT name, value
+		FROM settings
+		WHERE name LIKE "debounce\_%"', array(), false);
+
+	$migrated = array();
+
+	foreach ($debounces['data'] ?? array() as $debounce) {
+		$id        = '';
+		$last_sent = 0;
+		$frequency = 7200;
+
+		if (is_numeric($debounce['value'])) {
+			/* the setting name of an older release holds the id, unless it was an md5 */
+			$id        = substr($debounce['name'], strlen('debounce_'));
+			$last_sent = (int) $debounce['value'];
+
+			if (preg_match('/^[a-f0-9]{32}$/', $id)) {
+				$id = '';
+			}
+		} else {
+			$state = json_decode((string) $debounce['value'], true);
+
+			if (is_array($state)) {
+				$id        = (string) ($state['id'] ?? '');
+				$last_sent = (int) ($state['timestamp'] ?? 0);
+				$frequency = (int) ($state['frequency'] ?? 7200);
+			}
+		}
+
+		if ($id === '' || $last_sent <= 0) {
+			continue;
+		}
+
+		/* an id stored under both the legacy and the md5 name keeps its newest send */
+		if (!isset($migrated[$id]) || $migrated[$id]['last_sent'] < $last_sent) {
+			$migrated[$id] = array('last_sent' => $last_sent, 'frequency' => max(0, $frequency));
+		}
+	}
+
+	foreach ($migrated as $id => $state) {
+		$notification = admin_notification_find($id);
+
+		if (!cacti_sizeof($notification)) {
+			admin_notification_register($id, '', $state['frequency'], 'unknown');
+
+			$notification = admin_notification_find($id);
+		}
+
+		if (!cacti_sizeof($notification)) {
+			continue;
+		}
+
+		db_execute_prepared('INSERT INTO admin_notifications_state
+			(hash, notification_id, instance, last_logged, last_sent)
+			VALUES (?, ?, ?, ?, ?)
+			ON DUPLICATE KEY UPDATE last_sent = GREATEST(last_sent, VALUES(last_sent)),
+				last_logged = GREATEST(last_logged, VALUES(last_logged))',
+			array(md5($id), $notification['id'], substr($id, 0, 1024), $state['last_sent'], $state['last_sent']));
+
+		db_execute_prepared('UPDATE admin_notifications
+			SET last_sent = GREATEST(last_sent, ?),
+				last_logged = GREATEST(last_logged, ?),
+				total_sent = total_sent + 1,
+				total_logged = total_logged + 1
+			WHERE id = ?',
+			array($state['last_sent'], $state['last_sent'], $notification['id']));
+	}
+
+	db_install_execute('DELETE FROM settings
+		WHERE name LIKE "debounce\_%"');
+}
 /**
  * Brings older databases in line with cacti.sql where it changed without an
  * upgrade step: the redundant data_input_field_id index 1.2.31 installed, the

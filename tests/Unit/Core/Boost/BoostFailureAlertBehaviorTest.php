@@ -28,6 +28,10 @@ function admin_email($subject, $message) {
 	$GLOBALS['boost_failure_alert_state']['emails'][] = array($subject, $message);
 }
 
+function debounce_run_notification($id, $frequency = 7200) {
+	return true;
+}
+
 function __($message) {
 	return $message;
 }

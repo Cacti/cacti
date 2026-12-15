@@ -1313,6 +1313,7 @@ $user_auth_realm_filenames = array(
 	'rrdcleaner.php' => 15,
 	'rrdcheck.php' => 15,
 	'settings.php' => 15,
+	'admin_notifications.php' => 15,
 	'links.php' => 15,
 	'data_queries.php' => 13,
 	'templates_export.php' => 16,
@@ -2603,6 +2604,24 @@ $navigation = array(
 		'mapping' => 'index.php:',
 		'url' => 'settings.php',
 		'level' => '1'
+	),
+	'admin_notifications.php:' => array(
+		'title' => __('Admin Notifications'),
+		'mapping' => 'index.php:',
+		'url' => 'admin_notifications.php',
+		'level' => '1'
+	),
+	'admin_notifications.php:edit' => array(
+		'title' => __('(Edit)'),
+		'mapping' => 'index.php:,admin_notifications.php:',
+		'url' => '',
+		'level' => '2'
+	),
+	'admin_notifications.php:actions' => array(
+		'title' => __('Actions'),
+		'mapping' => 'index.php:,admin_notifications.php:',
+		'url' => '',
+		'level' => '2'
 	),
 	'link.php:' => array(
 		'title' => __('External Link'),
