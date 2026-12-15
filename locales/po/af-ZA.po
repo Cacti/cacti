@@ -20717,6 +20717,12 @@ msgstr "Inprop '%1$s' kan nie geforseerd gedeïnstalleer word nie omdat dit stee
 msgid "Data Collector not found."
 msgstr "Dataversamelaarinligting"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Grafieksjabloon nie gevind nie."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Dit is die maksimum aantal dae voordat onaktiewe rekeninge gedeaktiveer word. Die Admin-rekening is van hierdie beleid uitgesluit."
 
