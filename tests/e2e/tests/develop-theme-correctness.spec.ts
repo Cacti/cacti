@@ -1214,7 +1214,12 @@ test('card controller lets refreshed markup drive expansion when the user did no
 // extension attaches tooltips to the body, and every theme sizes them to their
 // text within the viewport.
 const tooltipLayout = readFileSync(resolve(root, 'include/layout.js'), 'utf8');
-const tooltipExtension = tooltipLayout.slice(tooltipLayout.indexOf("$.widget('ui.tooltip', $.ui.tooltip, {"), tooltipLayout.indexOf('\n});\n', tooltipLayout.indexOf("$.widget('ui.tooltip', $.ui.tooltip, {")) + 5);
+const tooltipStart = tooltipLayout.indexOf("$.widget('ui.tooltip', $.ui.tooltip, {");
+// Keep the extension on its layout.js line numbers and name it after layout.js,
+// so changed-line coverage credits the lines it runs.
+const tooltipExtension = '\n'.repeat(tooltipLayout.slice(0, tooltipStart).split('\n').length - 1) +
+	tooltipLayout.slice(tooltipStart, tooltipLayout.indexOf('\n});\n', tooltipStart) + 5) +
+	'\n//# sourceURL=http://cacti-theme.test/include/layout.js';
 for (const name of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paw', 'raspberry', 'sunrise', 'paper-plane', 'midwinter light', 'midwinter dark', 'canvas', 'daybreak']) {
 	test(`${name} tooltips attach to the body, fit their text and stay on screen`, async ({ page }) => {
 		const [theme, palette] = name.split(' ');
@@ -1234,7 +1239,7 @@ for (const name of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paw', 'ra
 		if (midwinterFamily) await expect(page.locator('body')).toHaveCSS('opacity', '1');
 		await page.addScriptTag({ url: 'http://cacti-theme.test/include/js/jquery.js' });
 		await page.addScriptTag({ url: 'http://cacti-theme.test/include/js/jquery-ui.js' });
-		await page.addScriptTag({ content: `(function ($) {\n${tooltipExtension}\n})(window.jQuery);` });
+		await page.addScriptTag({ content: tooltipExtension });
 		await page.evaluate(() => {
 			const $ = (window as any).jQuery;
 			$('#settings').dialog({ title: 'Dashboard Settings', width: 300, position: { my: 'right top', at: 'right-8 top+8', of: window } });
