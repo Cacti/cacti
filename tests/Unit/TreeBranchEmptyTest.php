@@ -233,3 +233,15 @@ test('sites beyond the first batch can populate a branch', function () {
 
 	expect(is_tree_branch_empty(2, 20))->toBeFalse();
 });
+
+test('the root of another user does not read or change the session tree decision', function () {
+	allow();
+	TreeSqliteFixture::$pdo->exec('UPDATE user_auth SET policy_trees = 2 WHERE id = 3');
+	TreeSqliteFixture::user(4);
+	$total = 0;
+
+	expect(is_tree_allowed(1, USER))->toBeFalse()
+		->and(array_column(get_allowed_tree_content(0, 0, '', '', '', $total, 4), 'tree_id'))->toEqual([1])
+		->and($_SESSION[SESS_TREE_PERMS][1])->toBeFalse()
+		->and(is_tree_allowed(1, USER))->toBeFalse();
+});
