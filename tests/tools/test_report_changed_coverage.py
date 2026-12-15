@@ -148,7 +148,8 @@ class CoverageEvidenceTest(unittest.TestCase):
 
     def test_analysed_file_without_statements_passes(self):
         # An interface has no statements, so neither Xdebug nor the Clover
-        # report gives it a line; being listed by the analyser is the evidence.
+        # report gives it a line; being listed by the analyser is the evidence,
+        # and a file that compiles to no opcodes needs none.
         interface = '<?php\ninterface Example {\npublic function now() : float;\n}\n'
         self.assertEqual(self.evaluate(None, (2, 3), clover={}, source_text=interface), 0)
         # A declaration-only file needs no evidence even when the report does not list it.
