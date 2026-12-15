@@ -692,6 +692,11 @@ tr.selectable:hover .newObject {
 	padding: 4px 5px !important;
 }
 
+/* the "No ... Found" row of an empty list has no row colour and sits on the dark page */
+tr.tableRow:not(.odd):not(.even):not(.selected) > td > em {
+	color: #9d9d9d;
+}
+
 .saveRow {
 	border-color: #222;
 	text-align: right;

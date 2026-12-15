@@ -232,11 +232,12 @@ test('device status text colours are readable on the dark surfaces', () => {
 	}
 });
 
-test('tree editor panels and lock notice are readable on sunrise and paper-plane', () => {
+test('tree editor, lock notice and empty list rows are readable on sunrise and paper-plane', () => {
 	const cases = [
 		// [file, selector, background, minimum]
 		['paper-plane/main.css', '.treeTable .jstree', '#1d1f21', 4.5],
 		['paper-plane/main.css', '#tree_edit_container td', '#f7f7f7', 4.5],
+		['paper-plane/main.css', 'tr.tableRow:not(.odd):not(.even):not(.selected) > td > em', '#1d1f21', 4.5],
 		['sunrise/main.css', '#tree_edit_container td', '#000000', 4.5],
 	];
 
