@@ -5685,6 +5685,13 @@ $.widget('ui.tooltip', $.ui.tooltip, {
 		}
 		this.disabledTitles = $( [] );
 	},
+	// jQuery UI attaches a tooltip to the nearest .ui-front ancestor, such as a
+	// dialog (jQuery UI #10739). There the dialog squeezes the tooltip width,
+	// and any part outside a non-modal dialog stacks below the page content
+	// next to it, so attach every tooltip to the body instead.
+	_appendTo: function() {
+		return $( this.document[ 0 ].body );
+	},
 	close: function( event ) {
 		var target = $( event ? event.currentTarget : this.element );
 
