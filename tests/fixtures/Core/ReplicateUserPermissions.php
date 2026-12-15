@@ -75,6 +75,9 @@ function db_execute(string $sql, bool $log, mixed $db_conn) : bool {
 function replicate_table_to_poller(mixed $db_conn, array &$data, string $table) : void {
 }
 
+function replicate_out_stale_poller_items(mixed $db_conn, int $remote_poller_id) : void {
+}
+
 function api_plugin_hook_function(string $hook, array $args) : void {
 }
 

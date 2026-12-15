@@ -2792,6 +2792,56 @@ function replicate_out_filtered_table(mixed $db_conn, string $table, int $remote
 }
 
 /**
+ * Removes the poller items from a Remote Data Collector that the main server no longer has.
+ *
+ * The main table is read again directly before each delete, as items can be saved while a
+ * full synchronization runs.  They are stored on the main server before the collector.
+ *
+ * @param mixed $db_conn          The connection of the Remote Data Collector.
+ * @param int   $remote_poller_id The ID of the Remote Data Collector.
+ *
+ * @return void No value is returned.
+ */
+function replicate_out_stale_poller_items(mixed $db_conn, int $remote_poller_id) : void {
+	$items = db_fetch_assoc('SELECT local_data_id, rrd_name FROM poller_item', true, $db_conn);
+
+	if (!is_array($items)) {
+		return;
+	}
+
+	foreach (array_chunk($items, 500) as $chunk) {
+		$current = db_fetch_assoc_prepared('SELECT local_data_id, rrd_name
+			FROM poller_item
+			WHERE poller_id = ?
+			AND local_data_id IN (' . implode(', ', array_unique(array_map(intval(...), array_column($chunk, 'local_data_id')))) . ')',
+			[$remote_poller_id]);
+
+		if (!is_array($current)) {
+			cacti_log('WARNING: Unable to read poller_item, keeping the stale items of Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+
+			return;
+		}
+
+		// rrd_name is compared without case, as the database does
+		$keys   = array_map(static fn (array $item) : string => $item['local_data_id'] . ':' . strtolower($item['rrd_name']), $current);
+		$keys   = array_flip($keys);
+		$params = [];
+
+		foreach ($chunk as $item) {
+			if (!isset($keys[$item['local_data_id'] . ':' . strtolower($item['rrd_name'])])) {
+				array_push($params, $item['local_data_id'], $item['rrd_name']);
+			}
+		}
+
+		if (cacti_sizeof($params)) {
+			db_execute_prepared('DELETE FROM poller_item
+				WHERE (local_data_id, rrd_name) IN (' . implode(', ', array_fill(0, intdiv(cacti_sizeof($params), 2), '(?, ?)')) . ')',
+				$params, true, $db_conn);
+		}
+	}
+}
+
+/**
  * replicate_out - this function sends table changes from the resource
  * cache to the remote database.  This happens as a result of a full
  * sync within Cacti.
@@ -2890,21 +2940,9 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 			FROM poller_item AS pi
 			WHERE pi.poller_id = ?', false, ['last_updated', 'rrd_next_step']);
 
-		// Remove anything not updated recently, unless the items were not copied at all
-		$time = $poller_items ? db_fetch_cell('SELECT MAX(UNIX_TIMESTAMP(last_updated)) FROM poller_item', '', false, $rcnn_id) : false;
-
-		if (!empty($time)) {
-			// You must update the last_updated locally
-			db_execute_prepared('UPDATE poller_item
-				SET last_updated = FROM_UNIXTIME(?)
-				WHERE poller_id = ?',
-				[$time, $remote_poller_id]);
-
-			db_execute_prepared("DELETE FROM poller_item
-				WHERE last_updated < ?
-				AND last_updated > '0000-00-00'
-				AND last_updated NOT NULL",
-				[date('Y-m-d H:i:s', $time)], false, $rcnn_id);
+		// Since we are doing an update, remove stale data, unless the items were not copied at all
+		if ($poller_items) {
+			replicate_out_stale_poller_items($rcnn_id, $remote_poller_id);
 		}
 
 		replicate_out_filtered_table($rcnn_id, 'data_local', $remote_poller_id, 'SELECT dl.*
@@ -3340,18 +3378,21 @@ function replicate_table_to_poller(mixed $db_conn, array &$data, string $table, 
 				}
 			}
 			$sql_row .= ')';
-			$sql .= ($rowcnt > 0 ? ', ' : '') . $sql_row;
 
-			$rowcnt++;
-			$sqllen += strlen($sql_row);
-
-			if ($rowcnt > 150000 || ($sqllen + 1000 > $max_packet)) {
+			// write the rows before this one, when this row does not fit into the same packet
+			if ($rowcnt > 0 && ($rowcnt >= 150000 || $sqllen + strlen($sql_row) + 1000 > $max_packet)) {
 				db_execute($prefix . $sql . $suffix, true, $db_conn);
 				$rows_done += db_affected_rows($db_conn);
 				$sql    = '';
 				$rowcnt = 0;
 				$sqllen = $ohead;
 			}
+
+			$sql_row = ($rowcnt > 0 ? ', ' : '') . $sql_row;
+			$sql .= $sql_row;
+
+			$rowcnt++;
+			$sqllen += strlen($sql_row);
 		}
 
 		if ($rowcnt > 0) {
