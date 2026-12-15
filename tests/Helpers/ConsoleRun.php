@@ -51,6 +51,22 @@ function console_run(ScriptApplication $application, array $words): ConsoleRun {
 }
 
 /**
+ * Run the current class source in a fresh interpreter for process-wide settings.
+ * Pass it on stdin so the child sees exactly the implementation under test.
+ *
+ * @param class-string $class
+ */
+function console_isolated(string $class, string $exercise, string ...$options): ConsoleRun {
+	$source = file_get_contents((new ReflectionClass($class))->getFileName());
+	$stdin  = console_file($source . "\n" . $exercise);
+	$stdout = console_file();
+	$stderr = console_file();
+	$child  = proc_open([PHP_BINARY, '-d', 'auto_prepend_file=' . dirname(__DIR__, 2) . '/include/vendor/autoload.php', ...$options], [$stdin, $stdout, $stderr], $pipes);
+
+	return new ConsoleRun(proc_close($child), console_read($stdout), console_read($stderr));
+}
+
+/**
  * An input stream that calls $onStart when a child is given it.
  */
 final class ConsoleSignallingStream {

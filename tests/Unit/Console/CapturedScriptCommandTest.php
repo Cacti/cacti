@@ -269,6 +269,9 @@ it('relays a signal while handing real descriptors to a script', function (): vo
 
 		expect($command->dispatch(['0', '5000'], $console))->toBe(143)
 			->and(microtime(true) - $before)->toBeLessThan(4.0);
+
+		// A signal already sent to the first child must not cancel the next invocation.
+		expect($command->dispatch(['7'], new Console(Stream::memory(), Stream::memory())))->toBe(7);
 	} finally {
 		stream_wrapper_unregister('cacti-launch');
 	}

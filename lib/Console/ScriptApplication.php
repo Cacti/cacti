@@ -295,7 +295,7 @@ final class ScriptApplication {
 			'',
 			sprintf('usage: %s [OPTIONS] COMMAND [ARGUMENTS]', $program),
 			'',
-			...ScriptHelp::options(new CommandSpec('options', '', automaticHelp: false, parameters: ScriptBuiltIn::common())),
+			...ScriptHelp::options(),
 			'',
 			'Commands:',
 			...ScriptHelp::rows($rows),
@@ -344,7 +344,8 @@ final class ScriptApplication {
 		$groups = [];
 
 		foreach ($names as $name) {
-			$id = str_contains($name, ':') ? (string) strstr($name, ':', true) : '_global';
+			$prefix = strstr($name, ':', true);
+			$id     = $prefix === false ? '_global' : $prefix;
 
 			$groups[$id]['id']         = $id;
 			$groups[$id]['commands'][] = $name;

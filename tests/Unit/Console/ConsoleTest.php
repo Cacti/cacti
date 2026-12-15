@@ -40,6 +40,12 @@ function console_memory(Verbosity $verbosity = Verbosity::Low, ColourMode $colou
 }
 
 describe('streams', function (): void {
+	it('keeps temporary streams in the parent even before they spill to disk', function (): void {
+		$console = new Console(new Stream(fopen('php://temp', 'w+')), new Stream(tmpfile()), new Stream(tmpfile()));
+
+		expect($console->descriptors())->toBeNull();
+	});
+
 	it('collects what is written to memory and reads lines without their ends', function (): void {
 		$stream = Stream::memory("one\r\ntwo\nthree");
 

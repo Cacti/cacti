@@ -186,6 +186,21 @@ describe('running a script', function (): void {
 		'silent for another' => [['probe', '--', '--silent'], 'ERROR: Unable to start ' . PHP_BINARY . ".\n"],
 	]);
 
+	it('reports the exception class when signal setup fails without a message', function (): void {
+		$trap = new class implements SignalTrap {
+			public function catch(array $signals, Closure $handler): void {
+				throw new RuntimeException();
+			}
+
+			public function release(): void {
+			}
+		};
+
+		$run = console_run(console_application($trap), ['probe']);
+		expect($run->status)->toBe(1)
+			->and($run->errors)->toBe("ERROR: RuntimeException\n");
+	});
+
 	it('passes signals on while the script runs, and puts the old handlers back', function (): void {
 		if (!defined('SIGTERM')) {
 			$this->markTestSkipped('ext-pcntl is needed to name the signals.');
@@ -328,7 +343,7 @@ describe('JSON output', function (): void {
 		expect(array_keys($data))->toBe(['application', 'commands', 'namespaces'])
 			->and($data['application'])->toBe(['name' => 'Cacti', 'version' => '1.3.0'])
 			->and(array_column($data['commands'], 'name'))->toBe(['help', 'list', 'database:audit', 'device-template:add', 'device:add', 'device:show', 'group:add', 'group:permissions:add', 'poller:data-sources:reapply'])
-			->and($data['commands'])->toContain($show, $list)
+			->and($data['commands'])->toBeList()->toContain($show, $list)
 			->and($data['namespaces'])->toBe([
 				['id' => '_global', 'commands' => ['help', 'list']],
 				['id' => 'database', 'commands' => ['database:audit']],
@@ -373,6 +388,7 @@ describe('help text', function (): void {
 	it('aligns label rows', function (): void {
 		expect(ScriptHelp::rows(['a' => 'first', 'longer' => 'second']))->toBe(['    a       first', '    longer  second'])
 			->and(ScriptHelp::rows(['a' => ''], '', '   '))->toBe(['a'])
+			->and(ScriptHelp::rows(['' => 'only']))->toBe(['      only'])
 			->and(ScriptHelp::rows([]))->toBe([]);
 	});
 });

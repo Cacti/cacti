@@ -16,6 +16,8 @@ declare(strict_types = 1);
 
 use Cacti\Console\Signal\PcntlSignalTrap;
 
+require_once dirname(__DIR__, 2) . '/Helpers/ConsoleRun.php';
+
 mutates(PcntlSignalTrap::class);
 
 beforeEach(function (): void {
@@ -25,9 +27,12 @@ beforeEach(function (): void {
 });
 
 describe('the pcntl trap', function (): void {
-	it('is available where ext-pcntl is loaded', function (): void {
+	it('requires all three signal functions', function (string $function): void {
 		expect(PcntlSignalTrap::whenAvailable())->toBeInstanceOf(PcntlSignalTrap::class);
-	});
+		$run = console_isolated(PcntlSignalTrap::class, 'exit(PcntlSignalTrap::whenAvailable() === null ? 0 : 1);', '-d', 'disable_functions=' . $function);
+
+		expect([$run->status, $run->output, $run->errors])->toBe([0, '', '']);
+	})->with(['pcntl_signal', 'pcntl_async_signals', 'pcntl_signal_get_handler']);
 
 	it('delivers caught signals as they arrive, then restores the old handlers and delivery mode', function (): void {
 		$previous = static function (int $signal): void {
