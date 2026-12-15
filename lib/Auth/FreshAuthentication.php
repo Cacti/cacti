@@ -26,7 +26,8 @@ final class FreshAuthentication {
 	public static function isFresh(int $userId) : bool {
 		$proof = $_SESSION['sess_fresh_auth'] ?? [];
 
-		return $userId > 0 && ($proof['user'] ?? 0) === $userId && self::recent($proof['time'] ?? 0);
+		return $userId > 0 && isset($proof['user'], $proof['time'])
+			&& $proof['user'] === $userId && self::recent($proof['time']);
 	}
 
 	private static function recent(int $timestamp) : bool {
@@ -61,7 +62,7 @@ final class FreshAuthentication {
 	 */
 	public static function confirmServerAuthenticated(int $userId, string $username, string|false $serverUser,
 		string $tfaSecret = '', string $code = '') : bool {
-		if ($userId <= 0 || $userId !== (int) ($_SESSION[SESS_USER_ID] ?? 0)
+		if ($userId <= 0 || !isset($_SESSION[SESS_USER_ID]) || $userId !== (int) $_SESSION[SESS_USER_ID]
 			|| !is_string($serverUser) || $serverUser === '' || !hash_equals($username, $serverUser)) {
 			return false;
 		}
