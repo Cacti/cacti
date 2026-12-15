@@ -164,10 +164,11 @@ it('connects each closed stream to the null device, and only those', function (s
 	file_put_contents($files[0], "input\n");
 
 	try {
-		// all three are open for reading and writing, so that a mix-up would be seen;
-		// Xdebug 3.5 can open a socket before bin/cacti runs, see the test for sockets
+		// Open each file for reading and writing to expose any mix-up.
+		// The Xdebug control socket and the coverage prepend file can take a
+		// closed descriptor before the launcher runs. Keep this probe free of both.
 		$process = proc_open(
-			['/bin/sh', '-c', 'exec "$@" ' . implode(' ', array_map(static fn (string $number): string => $number . '>&-', str_split($closed))), 'sh', PHP_BINARY, '-d', 'xdebug.control_socket=off', ...$command],
+			['/bin/sh', '-c', 'exec "$@" ' . implode(' ', array_map(static fn (string $number): string => $number . '>&-', str_split($closed))), 'sh', PHP_BINARY, '-d', 'xdebug.control_socket=off', '-d', 'auto_prepend_file=', ...$command],
 			array_map(static fn (string $file): array => ['file', $file, 'r+'], $files),
 			$pipes
 		);
