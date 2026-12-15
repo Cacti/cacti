@@ -8814,7 +8814,10 @@ function CactiErrorHandler(int $level, string $message, string $file, int $line,
 			if ($plugin != '') {
 				api_plugin_disable_all($plugin);
 				cacti_log("ERRORS DETECTED - DISABLING PLUGIN '$plugin'");
-				admin_email(__('Cacti System Warning'), __('Cacti disabled plugin %s due to the following error: %s!  See the Cacti logfile for more details.', $plugin, $error));
+
+				if (debounce_run_notification('plugin_disabled:' . $plugin, 0)) {
+					admin_email(__('Cacti System Warning'), __('Cacti disabled plugin %s due to the following error: %s!  See the Cacti logfile for more details.', $plugin, $error));
+				}
 			}
 
 			break;
@@ -8899,7 +8902,10 @@ function CactiShutdownHandler() : bool {
 				if ($plugin != '') {
 					api_plugin_disable_all($plugin);
 					cacti_log("ERRORS DETECTED - DISABLING PLUGIN '$plugin'");
-					admin_email(__('Cacti System Warning'), __('Cacti disabled plugin %s due to the following error: %s!  See the Cacti logfile for more details.', $plugin, $message));
+
+					if (debounce_run_notification('plugin_disabled:' . $plugin, 0)) {
+						admin_email(__('Cacti System Warning'), __('Cacti disabled plugin %s due to the following error: %s!  See the Cacti logfile for more details.', $plugin, $message));
+					}
 				}
 
 				return false;
@@ -11120,7 +11126,498 @@ function cacti_time_zone_set(mixed $gmt_offset = null) : void {
 	}
 }
 
+/**
+ * Returns the debounce intervals an administrator can choose for an
+ * Administrative Notification, in seconds.  An interval of 0 sends every
+ * occurrence.
+ *
+ * @return array Interval seconds keyed to their display text.
+ */
+function admin_notification_intervals() {
+	return [
+		0      => __('Always Notify'),
+		600    => __('%d Minutes', 10),
+		1200   => __('%d Minutes', 20),
+		1800   => __('%d Minutes', 30),
+		3600   => __('1 Hour'),
+		7200   => __('%d Hours', 2),
+		14400  => __('%d Hours', 4),
+		28800  => __('%d Hours', 8),
+		43200  => __('%d Hours', 12),
+		86400  => __('1 Day'),
+		604800 => __('1 Week'),
+	];
+}
+
+/**
+ * Returns the known core Administrative Notifications, so that each one is
+ * listed before it is first raised.  A pattern that ends in '*' matches every
+ * notification id that begins with the text before the '*'.
+ *
+ * @return array Notification Patterns keyed to their English description and default debounce interval.
+ */
+function admin_notification_known() {
+	return [
+		'poller_heartbeat_*'          => ['Data Collector in Heartbeat Mode', 1800],
+		'poller_down:*'               => ['Data Collector Hostname Not Resolvable', 7200],
+		'poller_connect_down:*'       => ['Remote Data Collector Agent Unreachable', 7200],
+		'poller_out_of_sync:*'        => ['Data Collector Out of Sync with the Poller Interval', 0],
+		'poller_overrun_processes:*'  => ['Data Collector Processes Overrunning the Polling Cycle', 0],
+		'poller_output_not_empty:*'   => ['Data Collector Poller Output Table Not Empty', 3600],
+		'poller_spine_path_invalid:*' => ['Data Collector Spine Path Invalid', 0],
+		'poller_max_runtime:*'        => ['Data Collector Maximum Runtime Exceeded', 0],
+		'poller_cycle_exceeded:*'     => ['Data Collector Polling Cycle Exceeded the Poller Interval', 3600],
+		'poller_runtime_average:*'    => ['Data Collector 24 Hour Average Run Time Threshold Breached', 0],
+		'poller_runtime_threshold:*'  => ['Data Collector Hourly Run Time Threshold Breached', 0],
+		'poller_cores_changed:*'      => ['Data Collector CPU Cores Changed', 0],
+		'poller_default_processes:*'  => ['Data Collector Using Default Processes', 0],
+		'poller_default_threads:*'    => ['Data Collector Using Default Processes and Threads', 0],
+		'poller_processes_too_high:*' => ['Data Collector Processes Too High', 0],
+		'poller_interval_mismatch'    => ['Data Source Step Lower than the Poller Interval', 0],
+		'rrdtool_command_crash'       => ['RRDtool Process Crashed and Restarted', 7200],
+		'boost_auto_enabled'          => ['Boost Enabled Automatically for Multiple Data Collectors', 0],
+		'boost_overrun'               => ['Boost Poller Overrun Detected', 0],
+		'cactid_started:*'            => ['Cacti Daemon Started', 0],
+		'cactid_terminated:*'         => ['Cacti Daemon Terminated', 0],
+		'db_offline'                  => ['Main Cacti Database Offline or in Recovery', 7200],
+		'missing:*'                   => ['Key Cacti Include File Missing', 7200],
+		'page_error_*'                => ['Cacti Page Generated a Fatal Error', 7200],
+		'plugin_disabled:*'           => ['Plugin Disabled Due to an Error', 0],
+		'mpf_*'                       => ['Plugin Hook Function Missing', 7200],
+		'ldap_search_account'         => ['LDAP Search Account Rejected or Not Configured', 3600],
+	];
+}
+
+/**
+ * Splits a Notification Pattern into the text it matches and how it matches.
+ * A trailing '*' matches every id that begins with the text, otherwise the
+ * id must match exactly.  An id too long to store is matched by its start.
+ *
+ * @param string $pattern The Notification Pattern.
+ *
+ * @return array The text to match, and 'prefix' or 'exact'.
+ */
+function admin_notification_parse_pattern($pattern) {
+	$pattern = trim((string) $pattern);
+
+	if (substr($pattern, -1) == '*') {
+		return [substr(rtrim($pattern, '*'), 0, 255), 'prefix'];
+	}
+
+	if (strlen($pattern) > 255) {
+		return [substr($pattern, 0, 255), 'prefix'];
+	}
+
+	return [$pattern, 'exact'];
+}
+
+/**
+ * Returns the Notification Pattern as it is shown and entered.
+ *
+ * @param string $pattern    The text the pattern matches.
+ * @param string $match_type 'prefix' or 'exact'.
+ *
+ * @return string The pattern, ending in '*' when it matches by prefix.
+ */
+function admin_notification_format_pattern($pattern, $match_type) {
+	return $pattern . ($match_type == 'prefix' ? '*' : '');
+}
+
+/**
+ * Finds the known core Administrative Notification an id belongs to.
+ *
+ * @param string $id The notification id.
+ *
+ * @return array|false The Notification Pattern, English description and default interval, or false.
+ */
+function admin_notification_known_entry($id) {
+	$id = (string) $id;
+
+	foreach (admin_notification_known() as $pattern => $details) {
+		[$text, $match_type] = admin_notification_parse_pattern($pattern);
+
+		if (($match_type == 'exact' && $id === $text) || ($match_type == 'prefix' && strncmp($id, $text, strlen($text)) === 0)) {
+			return ['pattern' => $pattern, 'name' => $details[0], 'frequency' => $details[1]];
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Returns the database connection the Administrative Notifications use.  A
+ * remote Data Collector that is online uses the main Cacti database, so that
+ * the settings, totals and Reset of Console > Configuration > Admin
+ * Notifications apply to it.  Otherwise, including a remote Data Collector
+ * that is offline, the default connection is used.
+ *
+ * @return mixed The connection, or false for the default connection.
+ */
+function admin_notification_db() {
+	global $config, $remote_db_cnn_id;
+
+	// an upgrade works on the database it upgrades
+	if (defined('IN_CACTI_INSTALL')) {
+		return false;
+	}
+
+	if (($config['poller_id'] ?? 1) > 1 && ($config['connection'] ?? '') == 'online' && (function_exists('_cacti_is_real_db_conn') ? _cacti_is_real_db_conn($remote_db_cnn_id) : is_object($remote_db_cnn_id))) {
+		return $remote_db_cnn_id;
+	}
+
+	return false;
+}
+
+/**
+ * Returns the key of a notification id in admin_notifications_state.  It is
+ * an index key, not a security control.
+ *
+ * @param string $id The notification id.
+ *
+ * @return string A 32 character key.
+ */
+function admin_notification_hash($id) {
+	return hash('xxh128', (string) $id);
+}
+
+/**
+ * Reports whether a plugin pattern would capture an id Cacti raises: one a
+ * core pattern matches, or a prefix that covers a core pattern.  Patterns
+ * compare without regard to case, as the database compares them.
+ *
+ * @param string $text       The text of the pattern.
+ * @param string $match_type 'exact' or 'prefix'.
+ *
+ * @return bool True when the pattern is reserved for Cacti.
+ */
+function admin_notification_is_reserved($text, $match_type) {
+	$text = strtolower((string) $text);
+
+	if (admin_notification_known_entry($text) !== false) {
+		return true;
+	}
+
+	if ($match_type == 'prefix') {
+		foreach (array_keys(admin_notification_known()) as $known) {
+			$known_text = strtolower(admin_notification_parse_pattern($known)[0]);
+
+			if (strncmp($known_text, $text, strlen($text)) === 0) {
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Reports whether the Administrative Notification tables are present.  They
+ * are absent while the code is newer than the database, during an upgrade.
+ *
+ * @param bool $reset Forget the cached answers.
+ *
+ * @return bool True when the tables exist.
+ */
+function admin_notifications_available($reset = false) {
+	static $available = [];
+
+	if ($reset) {
+		$available = [];
+	}
+
+	$db  = admin_notification_db();
+	$key = is_object($db) ? 'main' : 'default';
+
+	if (!isset($available[$key])) {
+		// asked directly, as db_table_exists() keeps an answer from before an upgrade created the tables
+		$available[$key] = db_fetch_cell("SHOW TABLES LIKE 'admin_notifications'", '', false, $db) && db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'", '', false, $db);
+	}
+
+	return $available[$key];
+}
+
+/**
+ * Determines what raised a notification: the directory name of the plugin
+ * whose file called debounce_run_notification(), or core.
+ *
+ * @param array $trace A backtrace whose first frame is the call to debounce_run_notification().
+ *
+ * @return string The plugin name, or 'core'.
+ */
+function admin_notification_caller_source($trace) {
+	$file = str_replace('\\', '/', (string) ($trace[0]['file'] ?? ''));
+
+	if ($file !== '' && preg_match('#/plugins/([A-Za-z0-9_\-]+)/#', $file, $matches)) {
+		return $matches[1];
+	}
+
+	return 'core';
+}
+
+/**
+ * Reports whether the name and pattern of a notification are fixed, and it
+ * can not be deleted: those Cacti registers itself.
+ *
+ * @param array $notification The admin_notifications row.
+ *
+ * @return bool True for a registered core notification.
+ */
+function admin_notification_is_fixed($notification) {
+	return ($notification['source'] ?? '') == 'core' && ($notification['discovered'] ?? '') != 'on';
+}
+
+/**
+ * Registers an Administrative Notification Pattern if it is not yet
+ * registered.  A pattern another source already owns is left alone, unless
+ * it was only discovered and the administrator has not changed it.
+ * Settings an administrator has changed are never replaced.
+ *
+ * @param string $pattern    The notification id, or a pattern ending in '*' that matches every id beginning with it.
+ * @param string $name       The English description, empty for 'Discovered Debounce'.
+ * @param int    $frequency  The debounce interval in seconds, 0 to send every occurrence.
+ * @param string $source     'core' or the plugin name.
+ * @param bool   $enabled    Whether the notification is sent.
+ * @param bool   $replace    Replace the name and interval of a registration the administrator has not changed.
+ * @param bool   $discovered The pattern is an id discovered when it was raised, rather than a registration.
+ *
+ * @return bool True when the pattern is registered to the source.
+ */
+function admin_notification_register($pattern, $name = '', $frequency = 0, $source = 'core', $enabled = true, $replace = false, $discovered = false) {
+	[$text, $match_type] = admin_notification_parse_pattern($pattern);
+
+	if ($text === '' || !admin_notifications_available()) {
+		return false;
+	}
+
+	$db     = admin_notification_db();
+	$name   = substr($name === '' ? 'Discovered Debounce' : (string) $name, 0, 128);
+	$source = substr((string) $source, 0, 64);
+
+	db_execute_prepared('INSERT IGNORE INTO admin_notifications
+		(pattern, match_type, name, source, enabled, frequency, discovered)
+		VALUES (?, ?, ?, ?, ?, ?, ?)',
+		[$text, $match_type, $name, $source, $enabled ? 'on' : '', max(0, (int) $frequency), $discovered ? 'on' : ''],
+		true, $db);
+
+	if (db_affected_rows($db) > 0) {
+		return true;
+	}
+
+	$existing = db_fetch_row_prepared('SELECT id, source, discovered, custom
+		FROM admin_notifications
+		WHERE pattern = ?
+		AND match_type = ?',
+		[$text, $match_type], true, $db);
+
+	$found     = is_array($existing) && cacti_sizeof($existing);
+	$unclaimed = $found && $existing['discovered'] == 'on' && $existing['custom'] != 'on';
+
+	// a pattern that was not stored, or that core or another plugin owns, is never taken over
+	if (!$found || ($existing['source'] != $source && !($unclaimed && !$discovered))) {
+		return false;
+	}
+
+	if ($replace && !$discovered) {
+		db_execute_prepared('UPDATE admin_notifications
+			SET name = IF(custom = "on", name, ?),
+				frequency = IF(custom = "on", frequency, ?),
+				source = ?,
+				discovered = ""
+			WHERE id = ?',
+			[$name, max(0, (int) $frequency), $source, $existing['id']],
+			true, $db);
+	}
+
+	return true;
+}
+
+/**
+ * Registers every known core Administrative Notification that is not yet
+ * registered.
+ *
+ * @return void No value is returned.
+ */
+function admin_notification_register_known() {
+	foreach (admin_notification_known() as $pattern => $details) {
+		admin_notification_register($pattern, $details[0], $details[1], 'core');
+	}
+}
+
+/**
+ * Finds the Administrative Notification Pattern that matches an id.  An
+ * exact pattern is preferred, then the longest matching prefix.
+ *
+ * @param string $id The notification id.
+ *
+ * @return array The id, enabled and frequency of the pattern, or an empty array.
+ */
+function admin_notification_find($id) {
+	$notification = db_fetch_row_prepared('SELECT id, enabled, frequency
+		FROM admin_notifications
+		WHERE (match_type = "exact" AND pattern = ?)
+		OR (match_type = "prefix" AND pattern != "" AND LEFT(?, CHAR_LENGTH(pattern)) = pattern)
+		ORDER BY match_type = "exact" DESC, CHAR_LENGTH(pattern) DESC
+		LIMIT 1',
+		[(string) $id, (string) $id], true, admin_notification_db());
+
+	return is_array($notification) ? $notification : [];
+}
+
+/**
+ * Decides whether an Administrative Notification is sent now.  The id is
+ * matched to its Notification Pattern, whose status and debounce interval
+ * an administrator sets under Console > Configuration > Admin
+ * Notifications.  An id that no pattern matches is registered as a
+ * 'Discovered Debounce' with the caller's interval.  Each id is debounced
+ * separately, so a notification for one Data Collector does not suppress
+ * the same notification for another.
+ *
+ * @param mixed $id        The notification id.
+ * @param int   $frequency The debounce interval in seconds used when the id is first registered.  0 sends every occurrence.
+ *
+ * @return bool True when the notification should be sent, false otherwise.
+ */
 function debounce_run_notification(mixed $id, int $frequency = 7200) : bool {
+	$id = (string) $id;
+
+	if (!admin_notifications_available()) {
+		return debounce_run_notification_legacy($id, $frequency);
+	}
+
+	$db           = admin_notification_db();
+	$now          = time();
+	$notification = admin_notification_find($id);
+
+	if (!cacti_sizeof($notification)) {
+		$known = admin_notification_known_entry($id);
+
+		if ($known !== false) {
+			admin_notification_register($known['pattern'], $known['name'], $known['frequency'], 'core');
+		} else {
+			$source = admin_notification_caller_source(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1));
+
+			admin_notification_register($id, '', $frequency, $source, true, false, true);
+		}
+
+		$notification = admin_notification_find($id);
+
+		// the database is unavailable, so keep the notification flowing
+		if (!cacti_sizeof($notification)) {
+			return true;
+		}
+	}
+
+	db_execute_prepared('UPDATE admin_notifications
+		SET total_logged = total_logged + 1, last_logged = ?
+		WHERE id = ?',
+		[$now, $notification['id']], true, $db);
+
+	$hash      = admin_notification_hash($id);
+	$frequency = (int) $notification['frequency'];
+
+	// every id the pattern matches is recorded, so its instances can be counted
+	$recorded = db_execute_prepared('INSERT INTO admin_notifications_state
+		(hash, notification_id, instance, last_logged)
+		VALUES (?, ?, ?, ?)
+		ON DUPLICATE KEY UPDATE notification_id = VALUES(notification_id), last_logged = VALUES(last_logged)',
+		[$hash, $notification['id'], substr($id, 0, 1024), $now], true, $db);
+
+	if ($notification['enabled'] != 'on') {
+		return false;
+	}
+
+	// an id whose state could not be written sends, as a failed lookup does
+	if ($recorded === false) {
+		return true;
+	}
+
+	// claim the send atomically, so concurrent processes send it once per interval
+	$claimed = db_execute_prepared('UPDATE admin_notifications_state
+		SET last_sent = ?
+		WHERE hash = ?
+		AND (? <= 0 OR last_sent = 0 OR CAST(last_sent AS SIGNED) < CAST(? AS SIGNED) - ?)',
+		[$now, $hash, $frequency, $now, $frequency], true, $db);
+
+	// a claim that could not be written sends, as a failed lookup does
+	$send = $frequency <= 0 || $claimed === false || db_affected_rows($db) > 0;
+
+	if ($send) {
+		db_execute_prepared('UPDATE admin_notifications
+			SET total_sent = total_sent + 1, last_sent = ?
+			WHERE id = ?',
+			[$now, $notification['id']], true, $db);
+	}
+
+	return $send;
+}
+
+/**
+ * Removes Administrative Notification Patterns, and the debounce state of
+ * their ids.
+ *
+ * @param array $ids The admin_notifications ids.
+ *
+ * @return void No value is returned.
+ */
+function admin_notification_delete($ids) {
+	$ids = array_values(array_filter(array_map('intval', (array) $ids)));
+
+	if (!cacti_sizeof($ids)) {
+		return;
+	}
+
+	$db     = admin_notification_db();
+	$sql_in = implode(',', array_fill(0, cacti_sizeof($ids), '?'));
+
+	db_execute_prepared("DELETE FROM admin_notifications_state
+		WHERE notification_id IN ($sql_in)",
+		$ids, true, $db);
+
+	db_execute_prepared("DELETE FROM admin_notifications
+		WHERE id IN ($sql_in)",
+		$ids, true, $db);
+}
+
+/**
+ * Removes the Administrative Notification Patterns a plugin registered or
+ * that were discovered from its files.
+ *
+ * @param string $source  The plugin name.
+ * @param string $pattern A single Notification Pattern, or empty for all of them.
+ *
+ * @return void No value is returned.
+ */
+function admin_notification_unregister($source, $pattern = '') {
+	if ($source === '' || $source === 'core' || !admin_notifications_available()) {
+		return;
+	}
+
+	$db = admin_notification_db();
+
+	if ($pattern !== '') {
+		[$text, $match_type] = admin_notification_parse_pattern($pattern);
+
+		$ids = db_fetch_assoc_prepared('SELECT id
+			FROM admin_notifications
+			WHERE BINARY source = ?
+			AND pattern = ?
+			AND match_type = ?',
+			[$source, $text, $match_type], true, $db);
+	} else {
+		$ids = db_fetch_assoc_prepared('SELECT id
+			FROM admin_notifications
+			WHERE BINARY source = ?',
+			[$source], true, $db);
+	}
+
+	admin_notification_delete(is_array($ids) ? array_column($ids, 'id') : []);
+}
+
+/**
+ * The settings based debounce used until the database is upgraded with the
+ * admin_notifications tables.
+ */
+function debounce_run_notification_legacy(mixed $id, int $frequency = 7200) : bool {
 	$key = 'debounce_' . md5($id);
 
 	// debounce admin emails
