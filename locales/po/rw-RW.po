@@ -20717,6 +20717,12 @@ msgstr "Icomeka '%1$s' ntirishobora gukurwamo ku ngufu kuko rigikenewe na: '%2$s
 msgid "Data Collector not found."
 msgstr "Amakuru y'ikusanyamakuru"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Inyandikorugero y'Igishushanyo ntiyabonetse."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Uyu ni umubare ntarengwa w'iminsi mbere y'uko konti zidakoreshwa zihagarikwa. Konti ya Admin ntiyarebwa n'iri tegeko."
 
