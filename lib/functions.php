@@ -11177,8 +11177,8 @@ function admin_notification_known() {
 		'rrdtool_command_crash'       => ['RRDtool Process Crashed and Restarted', 7200],
 		'boost_auto_enabled'          => ['Boost Enabled Automatically for Multiple Data Collectors', 0],
 		'boost_overrun'               => ['Boost Poller Overrun Detected', 0],
-		'cactid_started'              => ['Cacti Daemon Started', 0],
-		'cactid_terminated'           => ['Cacti Daemon Terminated', 0],
+		'cactid_started:*'            => ['Cacti Daemon Started', 0],
+		'cactid_terminated:*'         => ['Cacti Daemon Terminated', 0],
 		'db_offline'                  => ['Main Cacti Database Offline or in Recovery', 7200],
 		'missing:*'                   => ['Key Cacti Include File Missing', 7200],
 		'page_error_*'                => ['Cacti Page Generated a Fatal Error', 7200],
@@ -11255,6 +11255,11 @@ function admin_notification_known_entry($id) {
  */
 function admin_notification_db() {
 	global $config, $remote_db_cnn_id;
+
+	// an upgrade works on the database it upgrades
+	if (defined('IN_CACTI_INSTALL')) {
+		return false;
+	}
 
 	if (($config['poller_id'] ?? 1) > 1 && ($config['connection'] ?? '') == 'online' && (function_exists('_cacti_is_real_db_conn') ? _cacti_is_real_db_conn($remote_db_cnn_id) : is_object($remote_db_cnn_id))) {
 		return $remote_db_cnn_id;

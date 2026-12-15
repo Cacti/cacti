@@ -220,9 +220,6 @@ function upgrade_to_1_3_0() : void {
 		INNER JOIN data_local AS dl ON dl.id = dtd.local_data_id
 		SET did.host_id = dl.host_id');
 
-	// remove all the legacy debounce entries
-	db_install_execute('DELETE FROM settings WHERE name LIKE "debounce_%" AND value > 0');
-
 	// the Automatically Trust Signer control is gone; a Package key is only
 	// trusted through the accept action now
 	db_install_execute('DELETE FROM settings WHERE name = "trust_signer"');
@@ -1713,7 +1710,9 @@ function upgrade_admin_notifications_1_3_0() : void {
 		FROM settings
 		WHERE name LIKE "debounce\_%"', [], false);
 
+	// each recoverable id, with the settings it is moved from
 	$migrated = [];
+	$obsolete = [];
 
 	foreach ($debounces['data'] ?? [] as $debounce) {
 		$id        = '';
@@ -1738,14 +1737,50 @@ function upgrade_admin_notifications_1_3_0() : void {
 			}
 		}
 
+		// nothing can be recovered from it
 		if ($id === '' || $last_sent <= 0) {
+			$obsolete[] = $debounce['name'];
+
 			continue;
 		}
 
 		// an id stored under both the legacy and the md5 name keeps its newest send
-		if (!isset($migrated[$id]) || $migrated[$id]['last_sent'] < $last_sent) {
-			$migrated[$id] = ['last_sent' => $last_sent, 'frequency' => max(0, $frequency)];
+		if (!isset($migrated[$id])) {
+			$migrated[$id] = ['last_sent' => 0, 'frequency' => 7200, 'settings' => []];
 		}
+
+		$migrated[$id]['settings'][] = $debounce['name'];
+
+		if ($migrated[$id]['last_sent'] < $last_sent) {
+			$migrated[$id]['last_sent'] = $last_sent;
+			$migrated[$id]['frequency'] = max(0, $frequency);
+		}
+	}
+
+	// the LDAP timer that Admin Notifications replaces
+	$timers = [
+		'ldap_search_account_alert' => ['ldap_search_account', 3600],
+	];
+
+	foreach ($timers as $setting => $timer) {
+		$value = db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?', [$setting]);
+
+		if ($value === false || $value === null) {
+			continue;
+		}
+
+		if (!is_numeric($value) || $value <= 0) {
+			$obsolete[] = $setting;
+
+			continue;
+		}
+
+		if (!isset($migrated[$timer[0]])) {
+			$migrated[$timer[0]] = ['last_sent' => 0, 'frequency' => $timer[1], 'settings' => []];
+		}
+
+		$migrated[$timer[0]]['settings'][]  = $setting;
+		$migrated[$timer[0]]['last_sent']   = max($migrated[$timer[0]]['last_sent'], (int) $value);
 	}
 
 	// ids an earlier develop build raised for every Data Collector, now raised for each one
@@ -1756,11 +1791,18 @@ function upgrade_admin_notifications_1_3_0() : void {
 
 	foreach ($renamed as $old => $new) {
 		if (isset($migrated[$old])) {
-			$migrated[$new] = $migrated[$old];
+			if (!isset($migrated[$new])) {
+				$migrated[$new] = $migrated[$old];
+			} else {
+				$migrated[$new]['settings']  = array_merge($migrated[$new]['settings'], $migrated[$old]['settings']);
+				$migrated[$new]['last_sent'] = max($migrated[$new]['last_sent'], $migrated[$old]['last_sent']);
+			}
+
 			unset($migrated[$old]);
 		}
 	}
 
+	// the interval settings Admin Notifications replaces, kept until they are moved
 	$intervals = [
 		'poller_output_debounce'  => 'poller_output_not_empty:1',
 		'poller_runtime_exceeded' => 'poller_cycle_exceeded:1',
@@ -1769,28 +1811,25 @@ function upgrade_admin_notifications_1_3_0() : void {
 	foreach ($intervals as $setting => $id) {
 		$value = db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?', [$setting]);
 
-		if (is_numeric($value) && $value >= 0) {
-			$notification = admin_notification_find($id);
-
-			if (cacti_sizeof($notification)) {
-				db_install_execute('UPDATE admin_notifications
-					SET frequency = ?
-					WHERE id = ?',
-					[(int) $value, $notification['id']]);
-			}
+		if ($value === false || $value === null) {
+			continue;
 		}
 
-		db_install_execute('DELETE FROM settings WHERE name = ?', [$setting]);
+		if (!is_numeric($value) || $value < 0) {
+			$obsolete[] = $setting;
+
+			continue;
+		}
+
+		$notification = admin_notification_find($id);
+
+		if (cacti_sizeof($notification) && db_install_execute('UPDATE admin_notifications
+			SET frequency = ?
+			WHERE id = ?',
+			[(int) $value, $notification['id']]) == DB_STATUS_SUCCESS) {
+			$obsolete[] = $setting;
+		}
 	}
-
-	// the LDAP timer that Admin Notifications replaces
-	$value = db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?', ['ldap_search_account_alert']);
-
-	if (is_numeric($value) && $value > 0 && (!isset($migrated['ldap_search_account']) || $migrated['ldap_search_account']['last_sent'] < $value)) {
-		$migrated['ldap_search_account'] = ['last_sent' => (int) $value, 'frequency' => 3600];
-	}
-
-	db_install_execute('DELETE FROM settings WHERE name = ?', ['ldap_search_account_alert']);
 
 	foreach ($migrated as $id => $state) {
 		$notification = admin_notification_find($id);
@@ -1801,26 +1840,47 @@ function upgrade_admin_notifications_1_3_0() : void {
 			$notification = admin_notification_find($id);
 		}
 
+		// keep the settings, so that a later run can move them
 		if (!cacti_sizeof($notification)) {
 			continue;
 		}
 
-		db_install_execute('INSERT INTO admin_notifications_state
-			(hash, notification_id, instance, last_logged, last_sent)
-			VALUES (?, ?, ?, ?, ?)
-			ON DUPLICATE KEY UPDATE last_sent = GREATEST(last_sent, VALUES(last_sent)),
-				last_logged = GREATEST(last_logged, VALUES(last_logged))',
-			[admin_notification_hash($id), $notification['id'], substr($id, 0, 1024), $state['last_sent'], $state['last_sent']]);
+		$hash = admin_notification_hash($id);
 
-		db_install_execute('UPDATE admin_notifications
-			SET last_sent = GREATEST(last_sent, ?),
-				last_logged = GREATEST(last_logged, ?),
-				total_sent = total_sent + 1,
-				total_logged = total_logged + 1
-			WHERE id = ?',
-			[$state['last_sent'], $state['last_sent'], $notification['id']]);
+		// one moved by an earlier run is not counted again
+		$imported = !db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM admin_notifications_state
+			WHERE hash = ?',
+			[$hash]);
+
+		if ($imported) {
+			$status = db_install_execute('INSERT INTO admin_notifications_state
+				(hash, notification_id, instance, last_logged, last_sent)
+				VALUES (?, ?, ?, ?, ?)',
+				[$hash, $notification['id'], substr($id, 0, 1024), $state['last_sent'], $state['last_sent']]);
+		} else {
+			$status = db_install_execute('UPDATE admin_notifications_state
+				SET last_sent = GREATEST(last_sent, ?), last_logged = GREATEST(last_logged, ?)
+				WHERE hash = ?',
+				[$state['last_sent'], $state['last_sent'], $hash]);
+		}
+
+		if ($status == DB_STATUS_SUCCESS) {
+			$status = db_install_execute('UPDATE admin_notifications
+				SET last_sent = GREATEST(last_sent, ?),
+					last_logged = GREATEST(last_logged, ?),
+					total_sent = total_sent + ?,
+					total_logged = total_logged + ?
+				WHERE id = ?',
+				[$state['last_sent'], $state['last_sent'], $imported ? 1 : 0, $imported ? 1 : 0, $notification['id']]);
+		}
+
+		if ($status == DB_STATUS_SUCCESS) {
+			$obsolete = array_merge($obsolete, $state['settings']);
+		}
 	}
 
-	db_install_execute('DELETE FROM settings
-		WHERE name LIKE "debounce\_%"');
+	foreach (array_unique($obsolete) as $setting) {
+		db_install_execute('DELETE FROM settings WHERE name = ?', [$setting]);
+	}
 }

@@ -2070,6 +2070,13 @@ function api_plugin_register_notification(string $plugin, string $pattern, strin
 		return false;
 	}
 
+	[$text] = admin_notification_parse_pattern($pattern);
+
+	// patterns Cacti raises are reserved, whether or not they are registered yet
+	if (admin_notification_known_entry($text) !== false) {
+		return false;
+	}
+
 	return admin_notification_register($pattern, $name, $frequency, $plugin, $enabled, true);
 }
 

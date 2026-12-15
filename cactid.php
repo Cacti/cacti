@@ -119,7 +119,7 @@ if (!$foreground) {
 		} else {
 			cacti_log('NOTE: Cacti Daemon PID[' . getmypid() . '] Started on Device[' . gethostname() . ']');
 
-			if (debounce_run_notification('cactid_started', 0)) {
+			if (debounce_run_notification('cactid_started:' . POLLER_ID, 0)) {
 				admin_email(__('Cacti System Notice'),
 					__('Notice: Cacti Daemon PID[' . getmypid() . '] Started on Device[' . gethostname() . ']',
 						true,
@@ -168,7 +168,7 @@ function sig_handler(int $signo) : void {
 				true,
 				'CACTID');
 
-			if (debounce_run_notification('cactid_terminated', 0)) {
+			if (debounce_run_notification('cactid_terminated:' . POLLER_ID, 0)) {
 				admin_email(__('Cacti System Warning'),
 					__('WARNING: Cacti Daemon PID[' . getmypid() . '] Terminated on Device[' . gethostname() . ']',
 						true,

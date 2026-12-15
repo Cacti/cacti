@@ -59,8 +59,6 @@ function create_tables($root) {
 	admin_notifications_available(true);
 }
 
-define('IN_CACTI_INSTALL', 1);
-
 create_tables($root);
 db_execute('DELETE FROM settings WHERE name LIKE "debounce\_%"');
 
@@ -91,7 +89,8 @@ ok(db_fetch_cell_prepared('SELECT COUNT(*) FROM admin_notifications_state WHERE 
 ok(db_fetch_cell_prepared('SELECT instance FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('poller_heartbeat_9'))) == 'poller_heartbeat_9', 'each instance keeps its id');
 
 /* never debounce */
-ok(debounce_run_notification('cactid_started', 0) === true && debounce_run_notification('cactid_started', 0) === true, 'Never sends every occurrence');
+ok(debounce_run_notification('cactid_started:1', 0) === true && debounce_run_notification('cactid_started:1', 0) === true, 'Never sends every occurrence');
+ok(debounce_run_notification('cactid_started:2', 0) === true && db_fetch_cell_prepared('SELECT COUNT(*) FROM admin_notifications_state WHERE notification_id = ?', array(pattern_row('cactid_started:*')['id'])) == 2, 'each Data Collector daemon is its own instance');
 
 /* plugin discovery and registration */
 ok(fakeplug_raise('thold_breach:42', 3600) === true, 'plugin id is discovered and sent');
@@ -111,10 +110,16 @@ api_plugin_unregister_notification('fakeplug', 'thold_breach:42');
 ok(!cacti_sizeof(pattern_row('thold_breach:42')) && cacti_sizeof(pattern_row('thold_breach:*')), 'unregister removes one pattern');
 ok(db_fetch_cell_prepared('SELECT COUNT(*) FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('thold_breach:42'))) == 0, 'unregister removes its state');
 api_plugin_unregister_notification('core');
-ok(cacti_sizeof(pattern_row('cactid_started')), 'core patterns can not be unregistered');
+ok(cacti_sizeof(pattern_row('cactid_started:*')), 'core patterns can not be unregistered');
 api_plugin_register_notification('fakeplug', 'fakeplug_u', 'U');
 api_plugin_uninstall('fakeplug');
 ok(!cacti_sizeof(pattern_row('fakeplug_u')) && !cacti_sizeof(pattern_row('thold_breach:*')), 'uninstall removes the plugin patterns');
+
+/* patterns Cacti raises are reserved, even before they are registered */
+db_execute('DELETE FROM admin_notifications WHERE pattern = "db_offline"');
+ok(api_plugin_register_notification('otherplug', 'db_offline', 'Mine', 60) === false && !cacti_sizeof(pattern_row('db_offline')), 'a plugin can not register a core pattern that is not registered yet');
+ok(api_plugin_register_notification('otherplug', 'poller_down:5', 'Mine', 60) === false, 'a plugin can not register an id a core pattern covers');
+admin_notification_register_known();
 
 /* a registration never takes over a pattern core or another plugin owns */
 ok(api_plugin_register_notification('otherplug', 'db_offline', 'Mine Now', 60) === false, 'a plugin can not take over a core pattern');
@@ -153,6 +158,17 @@ $config['poller_id']  = $saved_poller;
 $config['connection'] = $saved_connection;
 $remote_db_cnn_id     = false;
 
+define('IN_CACTI_INSTALL', 1);
+
+/* an upgrade works on the database it upgrades, even on an online remote Data Collector */
+$config['poller_id']  = 2;
+$config['connection'] = 'online';
+$remote_db_cnn_id     = db_connect_real($database_hostname, $database_username, $database_password, $database_default, $database_type, $database_port);
+ok(admin_notification_db() === false, 'an upgrade uses its own database');
+$config['poller_id']  = $saved_poller;
+$config['connection'] = $saved_connection;
+$remote_db_cnn_id     = false;
+
 /* the settings based debounce is used before the upgrade */
 db_execute('DROP TABLE admin_notifications, admin_notifications_state');
 admin_notifications_available(true);
@@ -187,6 +203,12 @@ ok(debounce_run_notification('db_offline', 7200) === true, 'a migrated window th
 ok(pattern_row('poller_output_not_empty:*')['frequency'] == 600 && pattern_row('poller_cycle_exceeded:*')['frequency'] == 1200, 'the former interval settings become the pattern intervals');
 ok(db_fetch_cell('SELECT COUNT(*) FROM settings WHERE name IN ("poller_output_debounce", "poller_runtime_exceeded")') == 0, 'the former interval settings are deleted');
 ok(db_fetch_cell_prepared('SELECT last_sent FROM admin_notifications_state WHERE hash = ?', array(admin_notification_hash('poller_output_not_empty:1'))) == 5000, 'the former shared id moves to the main Data Collector id');
+
+$totals = db_fetch_assoc('SELECT id, total_sent, total_logged, last_sent FROM admin_notifications ORDER BY id');
+db_execute("REPLACE INTO settings (name, value) VALUES ('debounce_db_offline', '2000')");
+upgrade_admin_notifications_1_3_0();
+ok(db_fetch_assoc('SELECT id, total_sent, total_logged, last_sent FROM admin_notifications ORDER BY id') == $totals, 'running the migration again counts nothing twice');
+ok(db_fetch_cell('SELECT COUNT(*) FROM settings WHERE name LIKE "debounce\\_%"') == 0, 'the repeated migration still removes the moved setting');
 
 print ($fail ? "$fail FAILURES" : 'ALL PASSED') . PHP_EOL;
 
