@@ -152,8 +152,8 @@ test('GHSA-vp35: contract — import file paths are validated with validate_rela
 test('GHSA-pr9x: package_import.php validates filename with validate_relative_path_within', function () use ($packageImportPath) {
 	$contents = file_get_contents($packageImportPath);
 
-	// The fix validates the filename before reading.
-	expect($contents)->toContain('$validated_path = validate_relative_path_within($filename, $config[\'base_path\']);');
+	// The fix validates the name the package lists for the requested file before reading.
+	expect($contents)->toContain('$validated_path = validate_relative_path_within($listed_name, $config[\'base_path\']);');
 	// The old unvalidated file_get_contents must use the validated path.
 	expect($contents)->toContain('file_get_contents($validated_path)');
 });

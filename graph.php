@@ -334,6 +334,11 @@ case 'view':
 
 	break;
 case 'zoom':
+	/* a removed archive matches no archive of the graph, so use all of its archives instead */
+	if (!cacti_sizeof($rras)) {
+		$rras = get_associated_rras(get_request_var('local_graph_id'), ' AND dspr.id IS NOT NULL');
+	}
+
 	/* find the maximum time span a graph can show */
 	$max_timespan=1;
 	if (cacti_sizeof($rras)) {
@@ -344,24 +349,35 @@ case 'zoom':
 		}
 	}
 
-	/* fetch information for the current RRA */
-	if (isset_request_var('rra_id') && get_request_var('rra_id') > 0) {
+	/* fetch information for the current RRA, 'all' or an unknown RRA show the first RRA of the graph */
+	$rra = array();
+
+	if (isset_request_var('rra_id') && is_numeric(get_request_var('rra_id')) && get_request_var('rra_id') > 0) {
 		$rra = db_fetch_row_prepared('SELECT dspr.id, step, steps, dspr.name, `rows`
 			FROM data_source_profiles_rra AS dspr
 			INNER JOIN data_source_profiles AS dsp
 			ON dsp.id=dspr.data_source_profile_id
 			WHERE dspr.id = ?', array(get_request_var('rra_id')));
+	}
 
-		$rra['timespan'] = $rra['steps'] * $rra['step'] * $rra['rows'];
-	} else {
+	if (!cacti_sizeof($rra) && cacti_sizeof($rras)) {
 		$rra = db_fetch_row_prepared('SELECT dspr.id, step, steps, dspr.name, `rows`
 			FROM data_source_profiles_rra AS dspr
 			INNER JOIN data_source_profiles AS dsp
 			ON dsp.id=dspr.data_source_profile_id
 			WHERE dspr.id = ?', array($rras[0]['id']));
-
-		$rra['timespan'] = $rra['steps'] * $rra['step'] * $rra['rows'];
 	}
+
+	if (!cacti_sizeof($rra)) {
+		print '<strong><font class="txtErrorTextBox">' . __('GRAPH DOES NOT EXIST') . '</font></strong>';
+		bottom_footer();
+		exit;
+	}
+
+	/* the zoom script and its links use the archive actually shown */
+	set_request_var('rra_id', $rra['id']);
+
+	$rra['timespan'] = $rra['steps'] * $rra['step'] * $rra['rows'];
 
 	/* define the time span, which decides which rra to use */
 	$timespan = -($rra['timespan']);
@@ -409,6 +425,14 @@ case 'zoom':
 		ON gl.host_id = h.id
 		WHERE gtg.local_graph_id = ?',
 		array(get_request_var('local_graph_id')));
+
+	if (!cacti_sizeof($graph)) {
+		raise_message('graph_not_found', __('The Graph you requested does not exist.'), MESSAGE_LEVEL_ERROR);
+
+		cacti_header('graph_view.php');
+
+		exit;
+	}
 
 	$graph_height      = $graph['height'];
 	$graph_width       = $graph['width'];
@@ -477,7 +501,7 @@ case 'zoom':
 	</tr>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	var graph_id      = <?php print get_request_var('local_graph_id');?>;
-	var rra_id        = <?php print get_request_var('rra_id');?>;
+	var rra_id        = <?php print json_encode((int) get_request_var('rra_id'));?>;
 	var graph_start   = 0;
 	var graph_end     = 0;
 	var graph_height  = 0;

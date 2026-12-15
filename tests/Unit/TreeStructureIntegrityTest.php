@@ -27,6 +27,7 @@ use TreeSqliteFixture;
 
 require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
 require_once dirname(__DIR__) . '/Helpers/TreeSqliteFixture.php';
+require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
 
 TreeSqliteFixture::install(__NAMESPACE__);
 
@@ -106,6 +107,21 @@ function cycle() : void {
 		['id' => 22, 'parent' => 21, 'position' => 2, 'graph_tree_id' => 1, 'title' => 'Z'],
 	]);
 }
+
+test('a new item is only added under the root or a branch of the same tree', function (string $action, string $parent, array $added) {
+	$result = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/Core/TreeParentProbe.php', [json_encode([$action, $parent])]);
+
+	expect($result['added'])->toBe($added)
+		->and($result['status'])->toBe(count($added) ? 0 : 404);
+})->with([
+	'create at the root'              => ['create', '#', [0]],
+	'create under a branch'           => ['create', 'tbranch:4', [4]],
+	'create under another tree'       => ['create', 'tbranch:10', []],
+	'create under a deleted branch'   => ['create', 'tbranch:99', []],
+	'create under a fractional root'  => ['create', 'tbranch:0.9', []],
+	'copy under a branch'             => ['copy', 'tbranch:4', [4]],
+	'copy under another tree'         => ['copy', 'tbranch:10', []],
+]);
 
 test('an invalid move is refused before any write', function (string $node, string $parent) {
 	$before = TreeSqliteFixture::parents();

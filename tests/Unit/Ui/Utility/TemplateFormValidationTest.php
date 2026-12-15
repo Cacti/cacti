@@ -303,3 +303,20 @@ test('a cdef custom string is a list of rpn tokens', function () {
 
 	expect(template_form_probe('cdef', ['type' => '4', 'value' => 'a b'] + $item)['calls'])->toContain('sql_save:cdef_items');
 });
+
+test('a cdef or vdef item that fails validation comes back as the type that was posted', function () {
+	$cdef = template_form_probe('cdef_item_redirect', ['save_component_item' => '1', 'id' => '0', 'cdef_id' => '3', 'type' => '6', 'value' => '8;id']);
+	$vdef = template_form_probe('vdef_item_redirect', ['save_component_item' => '1', 'id' => '0', 'vdef_id' => '3', 'type' => '6', 'value' => "a\tb"]);
+	$bad  = template_form_probe('vdef_item_redirect', ['save_component_item' => '1', 'id' => '0', 'vdef_id' => '3', 'type' => '9', 'value' => 'x']);
+	$list = template_form_probe('vdef_item_redirect', ['save_component_item' => '1', 'id' => '0', 'vdef_id' => '3', 'type' => '6', 'value' => ['x']]);
+
+	expect($cdef['errors'])->toBe(['value'])
+		->and($cdef['out']['location'])->toEndWith('&type_select=6')
+		->and($cdef['out']['value'])->toBe('8;id')
+		->and($vdef['errors'])->toBe(['value'])
+		->and($vdef['out']['location'])->toEndWith('&type_select=6')
+		->and($vdef['out']['value'])->toBe("a\tb")
+		->and($bad['out']['location'])->not->toContain('type_select')
+		->and($list['errors'])->toBe(['value'])
+		->and($list['out']['value'])->toBe('');
+});

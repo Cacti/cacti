@@ -66,14 +66,15 @@ function clihard_pdo(): ?PDO {
 	return $pdo;
 }
 
-function clihard_run(string $script, array $args = array(), string $stdin = ''): array {
+/* with $late_coverage the coverage is written after the shutdown functions of the script ran */
+function clihard_run(string $script, array $args = array(), string $stdin = '', bool $late_coverage = false): array {
 	$root    = clihard_root();
 	$command = array(PHP_BINARY);
 	$raw     = getenv('CACTI_PR_RAW_COVERAGE');
 
 	if ($raw !== false && $raw !== '') {
 		$command[] = '-d';
-		$command[] = 'auto_prepend_file=' . $root . '/tests/Helpers/RequestCoverage.php';
+		$command[] = 'auto_prepend_file=' . $root . ($late_coverage ? '/tests/fixtures/Core/LateRequestCoverage.php' : '/tests/Helpers/RequestCoverage.php');
 	}
 
 	$command[] = $root . '/' . $script;
@@ -509,6 +510,11 @@ test('add_graphs validates data query graph options before creating graphs', fun
 	expect($status)->toBe(1, $output)
 		->and($output)->toContain('You must supply a --snmp-value');
 
+	[$status, $output] = clihard_run('cli/add_graphs.php', array('--graph-type=ds', '--host-id=999999', '--snmp-query-id=' . $fixture['dq'], '--graph-template-id=' . $fixture['gt_dq'], '--snmp-query-type-id=' . $fixture['dqg'], '--snmp-field=ifName', '--snmp-value=eth0'));
+	expect($status)->toBe(1, $output)
+		->and($output)->toContain('Unknown Host ID (999999)');
+	expect((int) clihard_cell('SELECT COUNT(*) FROM host_snmp_query WHERE host_id = 999999'))->toBe(0);
+
 	[$status, $output] = clihard_run('cli/add_graphs.php', array_merge($ds, array('--snmp-field=ifName', '--snmp-value=nosuch')));
 	expect($status)->toBe(1, $output)
 		->and($output)->toContain('Unknown snmp-value for field ifName - nosuch');
@@ -673,6 +679,14 @@ test('add_perms reports the right ids, requires a user and lists with exit statu
 	[$status, $output] = clihard_run('cli/add_perms.php', array('--user-id=1', '--item-type=tree', '--item-id=' . $tree));
 	expect($status)->toBe(0, $output)
 		->and($output)->toContain("Success - Permission added for user-id (1) item-type (2) item-id ($tree)");
+
+	foreach (array(array('--user-id=1', '--item-id=' . $tree . '.5'), array('--user-id=1;2', '--item-id=' . $tree)) as $args) {
+		[$status, $output] = clihard_run('cli/add_perms.php', array_merge(array('--item-type=tree'), $args));
+		expect($status)->toBe(1, $output)
+			->and($output)->toContain('ERROR: Invalid --');
+	}
+
+	expect((int) clihard_cell('SELECT COUNT(*) FROM user_auth_perms WHERE type = 2 AND item_id = ?', array($tree + 1)))->toBe(0);
 });
 
 test('rebuild_poller_cache limits a rebuild to the requested device', function () {
@@ -747,6 +761,60 @@ test('repair_database skips data sources whose device no longer exists', functio
 		->and($output)->not->toContain('Pushing out Device  ()');
 });
 
+test('repair_database reports invalid CDEFs and only checks the fields of the data input of a data source', function () {
+	$fixture = clihard_fixture();
+
+	/* a data source of Get SNMP Data (Indexed) that still has a row for the community field of Get SNMP Data */
+	$local     = clihard_insert('data_local', array('data_template_id' => $fixture['dt_dq'], 'host_id' => $fixture['host'], 'snmp_query_id' => 0, 'snmp_index' => ''));
+	$dtd       = clihard_insert('data_template_data', array('local_data_template_data_id' => 0, 'local_data_id' => $local, 'data_template_id' => $fixture['dt_dq'], 'data_input_id' => 2, 'name' => CLIHARD_PREFIX . 'stale'));
+	$community = clihard_cell("SELECT id FROM data_input_fields WHERE data_input_id = 1 AND type_code = 'snmp_community'");
+	$hostname  = clihard_cell("SELECT id FROM data_input_fields WHERE data_input_id = 1 AND type_code = 'hostname'");
+	clihard_insert('data_input_data', array('data_input_field_id' => $community, 'data_template_data_id' => $dtd, 't_value' => '', 'value' => ''));
+	clihard_insert('data_input_data', array('data_input_field_id' => $hostname, 'data_template_data_id' => $dtd, 't_value' => '', 'value' => ''));
+	clihard_exec('INSERT INTO cdef_items (hash, cdef_id, sequence, type, value) VALUES (?, 999999, 1, 4, ?)', array(bin2hex(random_bytes(16)), 'CURRENT_DATA_SOURCE'));
+
+	try {
+		[$status, $output] = clihard_run('cli/repair_database.php');
+	} finally {
+		clihard_exec('DELETE FROM cdef_items WHERE cdef_id = 999999');
+	}
+
+	expect($status)->toBe(0, $output)
+		->and($output)->toMatch('/NOTE: Found [1-9]\d* invalid CDEFs in Graph Templates\./')
+		->and($output)->toContain('NOTE: Found 0 Device SNMP issues')
+		->and($output)->not->toContain('Warning');
+	expect(clihard_cell('SELECT value FROM data_input_data WHERE data_template_data_id = ? AND data_input_field_id = ?', array($dtd, $hostname)))->toBe('');
+});
+
+test('repair_database counts only the devices with SNMP issues and reports Data Templates of a missing Data Input', function () {
+	$fixture = clihard_fixture();
+
+	clihard_new_device('snmp_clean', '192.0.2.12');
+
+	/* a Get SNMP Data data source whose community differs from the one of its device */
+	$local     = clihard_insert('data_local', array('data_template_id' => $fixture['dt_plain'], 'host_id' => $fixture['host'], 'snmp_query_id' => 0, 'snmp_index' => ''));
+	$dtd       = clihard_insert('data_template_data', array('local_data_template_data_id' => 0, 'local_data_id' => $local, 'data_template_id' => $fixture['dt_plain'], 'data_input_id' => 1, 'name' => CLIHARD_PREFIX . 'community'));
+	$community = clihard_cell("SELECT id FROM data_input_fields WHERE data_input_id = 1 AND type_code = 'snmp_community'");
+	$orphan    = clihard_insert('data_template_data', array('local_data_template_data_id' => 0, 'local_data_id' => 0, 'data_template_id' => $fixture['dt_plain'], 'data_input_id' => 999999, 'name' => CLIHARD_PREFIX . 'no_input'));
+	clihard_insert('data_input_data', array('data_input_field_id' => $community, 'data_template_data_id' => $dtd, 't_value' => '', 'value' => 'stale'));
+
+	try {
+		[$status, $output]             = clihard_run('cli/repair_database.php');
+		[$force_status, $force_output] = clihard_run('cli/repair_database.php', array('--force'));
+	} finally {
+		clihard_exec('DELETE FROM data_template_data WHERE id = ?', array($orphan));
+	}
+
+	expect($status)->toBe(0, $output)
+		->and($output)->toContain('NOTE: Not repairing 1 Device SNMP issues in 1 Devices.')
+		->and($output)->toMatch('/NOTE: Found [1-9]\d* invalid Data Inputs in Data Templates\./')
+		->and($output)->not->toContain('Warning');
+	expect($force_status)->toBe(0, $force_output)
+		->and($force_output)->toContain('NOTE: Found and repaired 1 Device SNMP issues in 1 Devices.')
+		->and($force_output)->not->toContain('Warning');
+	expect(clihard_cell('SELECT value FROM data_input_data WHERE data_template_data_id = ? AND data_input_field_id = ?', array($dtd, $community)))->toBe('public');
+});
+
 test('poller_reindex_hosts releases only its own registration and fails on bad input', function () {
 	clihard_fixture();
 
@@ -765,7 +833,7 @@ test('poller_reindex_hosts releases only its own registration and fails on bad i
 
 	clihard_exec("DELETE FROM processes WHERE tasktype = 'reindex'");
 
-	foreach (array(array('--id=abc'), array('--id=999999', '--qid=abc')) as $args) {
+	foreach (array(array('--id=abc'), array('--id=999999', '--qid=abc'), array('--id=' . clihard_fixture()['host'] . '.5'), array('--id=999999', '--qid=1.5')) as $args) {
 		[$status, $output] = clihard_run('cli/poller_reindex_hosts.php', $args);
 		expect($status)->toBe(1, $output);
 	}
@@ -789,14 +857,29 @@ test('splice_rrd defaults the final file to the new RRDfile plus .new', function
 
 	clihard_setting('path_rrdtool', $rrdtool);
 
+	/* the run leaves no working directory behind */
+	if (!is_dir("$dir/tmp")) {
+		mkdir("$dir/tmp", 0700);
+	}
+
+	putenv("TMPDIR=$dir/tmp");
+
 	try {
-		[$status, $output] = clihard_run('cli/splice_rrd.php', array("--oldrrd=$dir/old.rrd", "--newrrd=$dir/new.rrd", '--dryrun'));
+		[$status, $output] = clihard_run('cli/splice_rrd.php', array("--oldrrd=$dir/old.rrd", "--newrrd=$dir/new.rrd", '--dryrun'), '', true);
+		[$real_status, $real_output] = clihard_run('cli/splice_rrd.php', array("--oldrrd=$dir/old.rrd", "--newrrd=$dir/new.rrd"), '', true);
 	} finally {
+		putenv('TMPDIR');
 		clihard_exec("DELETE FROM settings WHERE name = 'path_rrdtool'");
+
+		$left = glob("$dir/tmp/*");
+		exec('rm -rf ' . escapeshellarg("$dir/tmp"));
 	}
 
 	expect($status)->toBe(0, $output)
 		->and($output)->toContain("$dir/new.rrd.new");
+	expect($real_status)->toBe(0, $real_output)
+		->and(file_exists("$dir/new.rrd.new"))->toBeTrue()
+		->and($left)->toBe(array());
 
 	[, $output] = clihard_run('cli/splice_rrd.php', array('--help'));
 	expect($output)->toContain('--overwrite')

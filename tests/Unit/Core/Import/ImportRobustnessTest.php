@@ -306,6 +306,36 @@ test('a Data Template stores the default profile when none is chosen', function 
 		->and((int) $compared[0][1][0]['rrd_step'])->toBe(60);
 });
 
+test('a Data Template keeps only the fields of its own Data Input Method', function () {
+	$verdict = cacti_import_export_probe(array(
+		'slice'     => array_map(fn ($function) => array('lib/import.php', $function), array('xml_to_data_template', 'parse_xml_hash', 'check_hash_type', 'check_hash_version', 'xml_character_decode')),
+		'schema'    => array(
+			"CREATE TABLE data_template (id INTEGER PRIMARY KEY, hash TEXT, name TEXT)",
+			"CREATE TABLE data_template_data (id INTEGER PRIMARY KEY, data_template_id INTEGER, local_data_id INTEGER DEFAULT 0, data_source_profile_id INTEGER, rrd_step INTEGER, data_input_id INTEGER)",
+			"CREATE TABLE data_source_profiles (id INTEGER PRIMARY KEY, step INTEGER, `default` TEXT DEFAULT '')",
+			"CREATE TABLE data_input_fields (id INTEGER PRIMARY KEY, data_input_id INTEGER, type_code TEXT)",
+			"CREATE TABLE data_input_data (data_template_data_id INTEGER, data_input_field_id INTEGER, t_value TEXT, value TEXT, PRIMARY KEY (data_template_data_id, data_input_field_id))",
+		),
+		'db'        => array(
+			'data_template'      => array(array('id' => 4, 'hash' => str_repeat('a', 32), 'name' => 'Demo')),
+			'data_template_data' => array(array('id' => 5, 'data_template_id' => 4, 'data_source_profile_id' => 1, 'rrd_step' => 300, 'data_input_id' => 1)),
+			'data_input_fields'  => array(array('id' => 11, 'data_input_id' => 2, 'type_code' => 'hostname'), array('id' => 21, 'data_input_id' => 1, 'type_code' => 'hostname'), array('id' => 22, 'data_input_id' => 1, 'type_code' => 'snmp_community')),
+			'data_input_data'    => array(array('data_template_data_id' => 5, 'data_input_field_id' => 21, 't_value' => '', 'value' => '')),
+		),
+		'returns'   => array('resolve_hash_to_id' => array('each' => array(2, 11, 22))),
+		'globals'   => array('preview_only' => false, 'ignorable_hashes' => array(), 'struct_data_source' => array('data_input_id' => array()), 'struct_data_source_item' => array()),
+		'call'      => 'xml_to_data_template',
+		'arguments' => array(str_repeat('a', 32), array('name' => 'Demo', 'ds' => array('data_input_id' => import_robust_hash('03', 'b')), 'items' => '', 'data' => array(
+			'item_000' => array('data_input_field_id' => import_robust_hash('07', 'c'), 't_value' => '', 'value' => ''),
+			'item_001' => array('data_input_field_id' => import_robust_hash('07', 'd'), 't_value' => '', 'value' => 'public'),
+		)), array(), false, 1),
+		'dump'      => array('data_input_data'),
+	));
+
+	expect(array_map(fn ($row) => array((int) $row['data_template_data_id'], (int) $row['data_input_field_id']), $verdict['tables']['data_input_data']))
+		->toBe(array(array(5, 11)));
+});
+
 test('a new profile is given to every Data Template that refers to it', function () {
 	$verdict = import_robust_probe(array('xml_to_data_source_profile'), array(
 		'slice'     => array(),

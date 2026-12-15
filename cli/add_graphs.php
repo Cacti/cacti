@@ -367,6 +367,12 @@ if (cacti_sizeof($parms)) {
 			$listSNMPQueries ||
 			$listInputFields)) {
 
+			if (!isset($hosts[$host_id]) || $host_id == 0) {
+				print "ERROR: Unknown Host ID ($host_id)\n";
+				print "Try --list-hosts\n";
+				exit(1);
+			}
+
 			/* if data query is not yet associated,
 			 * add it and run it once to get the cache filled */
 

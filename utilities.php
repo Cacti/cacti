@@ -2947,25 +2947,20 @@ function boost_display_run_status() {
 		if ($detail_stats == '') {
 			$detail_stats = __('N/A');
 		} else {
-			$values = explode(' ', $detail_stats);
-			$rows   = explode(':', $values[0])[1];
-			$time   = explode(':', $values[1])[1];
-			$recs   = explode(':', $values[2])[1];
-			$rcycle = explode(':', $values[3])[1];
-			$fandt  = explode(':', $values[4])[1];
-			$lastu  = explode(':', $values[5])[1];
-			$update = explode(':', $values[6])[1];
-			$delete = explode(':', $values[7])[1];
+			$values = boost_parse_detail_stats($detail_stats);
+			$stat   = function ($name) use ($values) {
+				return number_format_i18n(isset($values[$name]) ? $values[$name] : 0);
+			};
 
 			$detail_stats = __('Records: %s (ds rows), Time: %s (secs), GetRows: %s (secs), ResultsCycle: %s (secs), FileAndTemplate: %s (secs), LastUpdate: %s (secs), RRDUpdate: %s (secs), Delete: %s (secs)',
-				number_format_i18n($rows),
-				number_format_i18n($time),
-				number_format_i18n($recs),
-				number_format_i18n($rcycle),
-				number_format_i18n($fandt),
-				number_format_i18n($lastu),
-				number_format_i18n($update),
-				number_format_i18n($delete));
+				$stat('RRDUpdates'),
+				$stat('TotalTime'),
+				$stat('get_records'),
+				$stat('results_cycle'),
+				$stat('rrd_filename_and_template'),
+				$stat('rrd_lastupdate'),
+				$stat('rrdupdate'),
+				$stat('delete'));
 		}
 
 		print '<td class="utilityPick">' . __('Previous Runtime Timers:') . '</td><td>' . (($detail_stats != '') ? $detail_stats:__('N/A')) . '</td>';

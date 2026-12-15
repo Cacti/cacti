@@ -31,6 +31,10 @@ function get_nfilter_request_var($name, $default = '') {
 	return isset($GLOBALS['refused_save']['request'][$name]) ? $GLOBALS['refused_save']['request'][$name] : $default;
 }
 
+function form_snmp_secret_value($field_name, $table, $record_id) {
+	return (string) get_nfilter_request_var($field_name);
+}
+
 function get_filter_request_var($name) {
 	return get_nfilter_request_var($name);
 }

@@ -450,8 +450,6 @@ function logrotate_rotatenow() {
 		$cleaned += logrotate_file_clean($name, $log, $date, $days);
 	}
 
-	$cleaned += logrotate_file_clean($name, $log, $date, $days);
-
 	/* record the start time */
 	$poller_end = microtime(true);
 	$string = sprintf('LOGMAINT STATS: Time:%4.4f, Rotated:%d, Removed:%d, Days Retained:%d', ($poller_end - $poller_start), $rotated, $cleaned, $days);
@@ -523,17 +521,19 @@ function logrotate_file_rotate($name, $log, $date) {
  * @param object $date The date.
  * @param int $rotation The rotation.
  *
- * @return bool Bool.
+ * @return int The number of log files removed.
  */
 function logrotate_file_clean($name, $log, $date, $rotation) {
 	global $config;
 
+	$removed = 0;
+
 	if (empty($log)) {
-		return false;
+		return $removed;
 	}
 
 	if ($rotation <= 0) {
-		return false;
+		return $removed;
 	}
 
 	$baselogdir  = dirname($log) . '/';
@@ -553,14 +553,14 @@ function logrotate_file_clean($name, $log, $date, $rotation) {
 			$matches   = false;
 
 			if (strpos($d, $baselogname) !== false) {
-				if ($fileparts > 1) {
+				if (cacti_sizeof($fileparts) > 1) {
 					foreach($fileparts as $p) {
 						// Is it in the form YYYYMMDD?
 						if (is_numeric($p) && strlen($p) == 8) {
 							$matches = true;
 							if ($p < $e) {
-								if (is_writable($baselogdir . $d)) {
-									@unlink($baselogdir . $d);
+								if (is_writable($baselogdir . $d) && @unlink($baselogdir . $d)) {
+									$removed++;
 									cacti_log('Cacti Log Rotation - Purging ' . $name  . ' Log : ' . $d, true, 'MAINT');
 								} else {
 									cacti_log('Cacti Log Rotation - ERROR: Can not purge ' . $name  . ' Log : ' . $d, true, 'MAINT');
@@ -571,15 +571,17 @@ function logrotate_file_clean($name, $log, $date, $rotation) {
 						}
 					}
 				}
-			}
 
-			if ($matches) {
-				cacti_log('Cacti Log Rotation - NOTE: File not in expected naming format, ignoring ' . $name . ' Log : ' . $d, true, 'MAINT', POLLER_VERBOSITY_DEBUG);
+				if (!$matches && $d != $baselogname) {
+					cacti_log('Cacti Log Rotation - NOTE: File not in expected naming format, ignoring ' . $name . ' Log : ' . $d, true, 'MAINT', POLLER_VERBOSITY_DEBUG);
+				}
 			}
 		}
 	}
 
 	clearstatcache();
+
+	return $removed;
 }
 
 /**

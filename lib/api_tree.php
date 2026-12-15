@@ -110,6 +110,12 @@ function api_tree_copy_node($tree_id, $node_id, $new_parent, $new_position) {
 		return;
 	}
 
+	if (!api_tree_parent_allowed($tree_id, $pdata['leaf_id'])) {
+		cacti_log("ERROR: Parent Node '" . $pdata['leaf_id'] . "' is not part of TreeID: '$tree_id', Function copy_node", false);
+		http_response_code(404);
+		return;
+	}
+
 	// Check to see if the node already exists
 	$title = '';
 	if ($data['host'] > 0) {
@@ -246,6 +252,12 @@ function api_tree_create_node($tree_id, $node_id, $position, $title = '') {
 
 	if ($data['leaf_id'] < 0) {
 		cacti_log("ERROR: Invalid BranchID: '" . (isset($data['leaf_id']) ? $data['leaf_id']:'-') . "', Function create_node", false);
+		return;
+	}
+
+	if (!api_tree_parent_allowed($tree_id, $data['leaf_id'])) {
+		cacti_log("ERROR: Parent Node '" . $data['leaf_id'] . "' is not part of TreeID: '$tree_id', Function create_node", false);
+		http_response_code(404);
 		return;
 	}
 
@@ -651,6 +663,33 @@ function api_tree_move_node($tree_id, $node_id, $new_parent, $new_position) {
 	}
 
 	return;
+}
+
+/**
+ * Checks that a new tree item may be placed under a parent: the tree root, or an item of the same
+ * tree. A stale page or an altered request could otherwise add an item under a deleted branch or a
+ * branch of another tree, where no tree shows it.
+ *
+ * @param int $tree_id The ID of the tree.
+ * @param int $parent_id The ID of the parent item, 0 for the tree root.
+ *
+ * @return bool True if the parent is the root or an item of the tree.
+ */
+function api_tree_parent_allowed($tree_id, $parent_id) {
+	/* a fractional id such as 0.9 would be rounded by the parent column */
+	if (!ctype_digit((string) $parent_id)) {
+		return false;
+	}
+
+	if ((int) $parent_id === 0) {
+		return true;
+	}
+
+	return db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM graph_tree_items
+		WHERE id = ?
+		AND graph_tree_id = ?',
+		array($parent_id, $tree_id)) > 0;
 }
 
 /**

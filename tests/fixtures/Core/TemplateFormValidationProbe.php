@@ -379,6 +379,31 @@ if ($case === 'graph_item_fields' || $case === 'graph_template_item_fields') {
 	exit;
 }
 
+if ($case === 'cdef_item_redirect' || $case === 'vdef_item_redirect') {
+	/* the address that an item save returns to after a validation error */
+	require __DIR__ . '/ProbeRedirectHeader.php';
+
+	define('CVDEF_ITEM_TYPE_FUNCTION', 1);
+	define('CVDEF_ITEM_TYPE_SPEC_DS', 4);
+
+	$GLOBALS['cdef_item_types']               = array(1 => 'Function', 2 => 'Operator', 4 => 'Special Data Source', 5 => 'Another CDEF', 6 => 'Custom String');
+	$GLOBALS['vdef_item_types']               = array(1 => 'Function', 4 => 'Special Data Source', 6 => 'Custom String');
+	$GLOBALS['vdef_functions']                = array(1 => 'Maximum');
+	$GLOBALS['custom_vdef_data_source_types'] = array('CURRENT_DATA_SOURCE' => 'Current Data Source');
+
+	if ($case === 'cdef_item_redirect') {
+		cacti_fixture_source_function($root . '/cdef.php', 'form_save', 'ProbeRedirect');
+		\ProbeRedirect\form_save();
+	} else {
+		cacti_fixture_source_function($root . '/vdef.php', 'vdef_form_save', 'ProbeRedirect');
+		\ProbeRedirect\vdef_form_save();
+	}
+
+	$GLOBALS['probe_out']['value'] = $_SESSION['sess_field_values']['value'] ?? null;
+
+	exit;
+}
+
 if (isset($sources[$case])) {
 	cacti_fixture_source_function($root . '/' . $sources[$case][0], $sources[$case][1], '');
 }

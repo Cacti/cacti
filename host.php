@@ -313,13 +313,13 @@ function form_save() {
 
 			$host_id = api_device_save(get_nfilter_request_var('id'), get_nfilter_request_var('host_template_id'), get_nfilter_request_var('description'),
 				trim(is_string(get_nfilter_request_var('hostname')) ? get_nfilter_request_var('hostname') : ''), get_nfilter_request_var('snmp_community'), get_nfilter_request_var('snmp_version'),
-				get_nfilter_request_var('snmp_username'), get_nfilter_request_var('snmp_password'),
+				get_nfilter_request_var('snmp_username'), form_snmp_secret_value('snmp_password', 'host', (int) get_request_var('id')),
 				get_nfilter_request_var('snmp_port'), get_nfilter_request_var('snmp_timeout'),
 				(isset_request_var('disabled') ? get_nfilter_request_var('disabled') : ''),
 				get_nfilter_request_var('availability_method'), get_nfilter_request_var('ping_method'),
 				get_nfilter_request_var('ping_port'), get_nfilter_request_var('ping_timeout'),
 				get_nfilter_request_var('ping_retries'), get_nfilter_request_var('notes'),
-				get_nfilter_request_var('snmp_auth_protocol'), get_nfilter_request_var('snmp_priv_passphrase'),
+				get_nfilter_request_var('snmp_auth_protocol'), form_snmp_secret_value('snmp_priv_passphrase', 'host', (int) get_request_var('id')),
 				get_nfilter_request_var('snmp_priv_protocol'), get_nfilter_request_var('snmp_context'),
 				get_nfilter_request_var('snmp_engine_id'), get_nfilter_request_var('max_oids'),
 				get_nfilter_request_var('device_threads'), get_nfilter_request_var('poller_id'),
@@ -902,6 +902,9 @@ function host_edit() {
 			$fields_host_edit['snmp_priv_protocol']['value'] = 'AES';
 		}
 	}
+
+	/* the SNMPv3 passphrases are not written into the page, a blank field keeps them */
+	form_snmp_secret_fields($fields_host_edit, (isset($host['id']) ? $host['id'] : ''));
 
 	draw_edit_form(
 		array(

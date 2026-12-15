@@ -107,3 +107,47 @@ test('server rendering applies the shared 50 percent default', () => {
 	assert.equal((endpoint.match(/set_request_var\('size', \$size\)/g) || []).length, 2);
 	assert.equal((endpoint.match(/\$_SESSION\['sess_realtime_size'\] = \$size/g) || []).length, 2);
 });
+
+test('turning inline realtime off re-enables zoom on the restored graph image', () => {
+	const layout = fs.readFileSync(path.join(root, 'include', 'layout.js'), 'utf8');
+	const start = layout.indexOf(`$('a[id$="_realtime"]').each(`);
+	const end = layout.indexOf('\n}\n', start);
+	const zoomed = [];
+	let handler = null;
+
+	assert.notEqual(start, -1);
+
+	const chain = selector => {
+		const node = {
+			html: () => node,
+			change: () => node,
+			tooltip: () => node,
+			zoom: () => { zoomed.push(selector); return node; },
+			closest: () => node,
+		};
+
+		return node;
+	};
+	const anchor = {
+		attr: () => 'graph_976_realtime',
+		children: () => ({ on: () => {} }),
+		rebind: (event, callback) => { handler = callback; },
+		closest: () => null,
+	};
+	const $ = selector => (selector && selector.each === undefined && typeof selector === 'string' && selector.startsWith('a[id$=')) ?
+		{ each: callback => callback.call(anchor) } : (selector === anchor ? anchor : chain(selector));
+	const context = vm.createContext({
+		$,
+		realtimeArray: { 976: true },
+		keepRealtime: { 976: '<img id="graph_976">' },
+		setRealtimeLabel: () => {},
+		setFilters: () => {},
+		closeGraphDrilldown: () => {},
+		timeOffset: 0,
+	});
+
+	vm.runInContext(layout.slice(start, end), context);
+	handler.call(anchor, { preventDefault: () => {}, stopPropagation: () => {} });
+
+	assert.deepEqual(zoomed, ['#graph_976']);
+});

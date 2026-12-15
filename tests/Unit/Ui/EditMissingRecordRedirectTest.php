@@ -65,14 +65,15 @@ test('the CDEF editor returns to its list for a record that does not exist', fun
  * A missing user group id opens the new group form instead (#9345, checked by
  * tests/e2e/users_groups_http.py), without reading the columns of the empty row.
  */
-test('a missing user group opens the new group form without a redirect or warning', function () {
+test('a missing user group opens the new group form without a redirect or warning', function ($tab) {
 	require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/FuzzedRequestProbe.php', array(json_encode(array('case' => 'group_edit', 'request' => array('id' => '99', 'tab' => 'general')))));
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/FuzzedRequestProbe.php', array(json_encode(array('case' => 'group_edit', 'request' => array('id' => '99', 'tab' => $tab)))));
 
 	expect($result['messages'])->toBe(array())
 		->and($result['headers'])->toBe(array())
 		->and($result['finished'])->toBeTrue()
 		->and($result['warnings'])->toBe(array())
-		->and($result['output'])->toContain('User Group Management [new]');
-});
+		->and($result['output'])->toContain('User Group Management [new]')
+		->and($result['output'])->not->toContain("class='tabs'");
+})->with(array('general', 'members', 'permsg', 'permsd', 'permste', 'permstr', 'settings'));

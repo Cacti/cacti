@@ -20543,3 +20543,7 @@ msgstr ""
 #: pollers.php
 msgid "Data Collector not found."
 msgstr ""
+
+#: data_queries.php
+msgid "Data Query Graph not found."
+msgstr ""

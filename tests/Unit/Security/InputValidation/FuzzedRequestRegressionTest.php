@@ -39,6 +39,84 @@ test('graph zoom treats an empty graph_start or graph_end as not given', functio
 	expect_validation_error(fuzzed_request('graph_input', array('thumbnails' => array('x'))), 'thumbnails');
 });
 
+test('graph zoom without a numeric rra_id shows the first RRA of the graph', function () {
+	$row = array('id' => 3, 'step' => 300, 'steps' => 6, 'name' => 'Weekly', 'rows' => 700);
+
+	foreach (array(array('rra_id' => 'all'), array()) as $request) {
+		$zoom = fuzzed_request('graph_zoom_rra', $request, array('rras' => array(array('id' => 3, 'steps' => 6, 'rows' => 700, 'rrd_step' => 300)), 'row' => $row));
+
+		expect($zoom['result'])->toBe($row + array('timespan' => 1260000))
+			->and(array_column($zoom['queries'], 1))->toBe(array(array(3)))
+			->and($zoom['rra_id'] ?? null)->toBe(array(3))
+			->and($zoom['warnings'])->toBe(array());
+	}
+});
+
+test('graph zoom for a removed RRA shows the first remaining RRA of the graph', function () {
+	$row  = array('id' => 3, 'step' => 300, 'steps' => 6, 'name' => 'Weekly', 'rows' => 700);
+	$zoom = fuzzed_request('graph_zoom_rra', array('rra_id' => '99', 'local_graph_id' => '7'), array('rras' => array(), 'all_rras' => array(array('id' => 3, 'steps' => 6, 'rows' => 700, 'rrd_step' => 300)), 'rows' => array(3 => $row)));
+
+	expect($zoom['result'])->toBe($row + array('timespan' => 1260000))
+		->and($zoom['calls'])->toBe(array(array('get_associated_rras', '7', ' AND dspr.id IS NOT NULL')))
+		->and($zoom['rra_id'] ?? null)->toBe(array(3))
+		->and($zoom['warnings'])->toBe(array());
+});
+
+test('graph zoom for a graph without an RRA says so instead of reading an empty row', function () {
+	$zoom = fuzzed_request('graph_zoom_rra', array('rra_id' => '99999'), array('rras' => array()));
+
+	expect($zoom['finished'])->toBeFalse()
+		->and($zoom['output'])->toContain('GRAPH DOES NOT EXIST')
+		->and(array_column($zoom['queries'], 1))->toBe(array(array('99999')))
+		->and($zoom['warnings'])->toBe(array());
+});
+
+test('a remove confirm dialog for an item that does not exist returns to its list', function ($file, $function, $request, $message) {
+	$result = fuzzed_request('remove_confirm', $request, array('file' => $file, 'function' => $function));
+
+	expect($result['messages'])->toBe(array($message))
+		->and($result['headers'])->toBe(array('cacti_header: ' . $file))
+		->and($result['finished'])->toBeFalse()
+		->and($result['warnings'])->toBe(array())
+		->and($result['output'])->not->toContain('Click');
+})->with(array(
+	'data input field'    => array('data_input.php', 'field_remove_confirm', array('id' => '99', 'data_input_id' => '98'), 'data_input_field_not_found'),
+	'data query graph'    => array('data_queries.php', 'data_query_item_remove_confirm', array('id' => '99', 'snmp_query_id' => '98'), 'data_query_graph_not_found'),
+	'cdef item'           => array('cdef.php', 'cdef_item_remove_confirm', array('id' => '99', 'cdef_id' => '98'), 'cdef_not_found'),
+	'source profile rra'  => array('data_source_profiles.php', 'profile_item_remove_confirm', array('id' => '99', 'profile_id' => '98'), 'profile_not_found'),
+	'snmp option item'    => array('automation_snmp.php', 'automation_snmp_item_remove_confirm', array('id' => '99', 'item_id' => '98'), 'snmp_option_not_found'),
+));
+
+test('graph zoom leaves for the graph list when the graph is removed meanwhile', function () {
+	$zoom = fuzzed_request('graph_zoom_graph', array('local_graph_id' => '99'));
+
+	expect($zoom['messages'])->toBe(array('graph_not_found'))
+		->and($zoom['headers'])->toBe(array('cacti_header: graph_view.php'))
+		->and($zoom['finished'])->toBeFalse()
+		->and($zoom['warnings'])->toBe(array());
+});
+
+test('a data input field is only removed from the method the request names', function () {
+	$other = fuzzed_request('field_remove', array('id' => '99', 'data_input_id' => '98'));
+
+	expect($other['messages'])->toBe(array('item_parent_mismatch'))
+		->and(array_column($other['queries'], 1))->toBe(array(array(99, 98)))
+		->and($other['warnings'])->toBe(array());
+
+	$own = fuzzed_request('field_remove', array('id' => '99', 'data_input_id' => '98'), array('row' => array('input_output' => 'out', 'data_input_id' => 98)));
+
+	expect($own['messages'])->toBe(array())
+		->and(array_column($own['queries'], 0))->toContain('DELETE FROM data_input_fields WHERE id = ?');
+});
+
+test('the edit page of a data input method that does not exist returns to its list', function () {
+	$result = fuzzed_request('data_edit', array('id' => '99'));
+
+	expect($result['headers'])->toBe(array('Location: data_input.php'))
+		->and($result['finished'])->toBeTrue()
+		->and($result['warnings'])->toBe(array());
+});
+
 test('a value refused by its filter is shown escaped on the Validation Error page', function () {
 	$result = fuzzed_request('graph_input', array('view_type' => '<b>'));
 

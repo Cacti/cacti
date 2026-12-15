@@ -110,7 +110,7 @@ $params = array();
 
 if (strtolower($host_id) == 'all') {
 	$sql_where = '';
-} elseif (is_numeric($host_id) && $host_id > 0) {
+} elseif (ctype_digit((string) $host_id) && $host_id > 0) {
 	$sql_where = 'WHERE host_id = ?';
 	$params[] = $host_id;
 } else {
@@ -123,7 +123,7 @@ if (strtolower($host_id) == 'all') {
 /* determine data queries to rerun */
 if (strtolower($query_id) == 'all') {
 	/* do nothing */
-} elseif (is_numeric($query_id) && $query_id > 0) {
+} elseif (ctype_digit((string) $query_id) && $query_id > 0) {
 	$sql_where .= ($sql_where != '' ? ' AND':'WHERE') . ' snmp_query_id = ?';
 	$params[] = $query_id;
 } else {

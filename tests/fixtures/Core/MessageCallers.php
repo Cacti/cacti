@@ -154,6 +154,8 @@ function snmpagent_api_device_new($save) {
 }
 function automation_execute_device_create_tree($id) {
 }
+function automation_update_device($host_id) {
+}
 function check($condition, $message) {
 	$GLOBALS['checks']++;
 	if (!$condition) {

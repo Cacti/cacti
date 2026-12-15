@@ -59,8 +59,11 @@ if (!isempty_request_var('language') && !empty($lang2locale[get_request_var('lan
 	unset($_SESSION['sess_current_date1']);
 	unset($_SESSION['sess_current_date2']);
 
-	/* save customized language setting (authenticated users only) */
-	set_user_setting('language', $user_locale);
+	/* save customized language setting (authenticated users only), under the name that the next sign-in
+	 * reads; a language that the configuration forces is not the choice of the user */
+	if (empty($config['i18n_force_language'])) {
+		set_user_setting('user_language', $user_locale);
+	}
 } elseif (!empty($_SESSION['sess_user_language']) && !empty($lang2locale[$_SESSION['sess_user_language']])) {
 	/* language definition stored in the SESSION */
 	$user_locale = apply_locale($_SESSION['sess_user_language']);

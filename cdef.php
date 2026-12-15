@@ -130,6 +130,8 @@ function draw_cdef_preview($cdef_id) {
  */
 
 function form_save() {
+	global $cdef_item_types;
+
 	csrf_require_post();
 
 	// make sure ids are numeric
@@ -199,7 +201,8 @@ function form_save() {
 		}
 
 		if (is_error_message()) {
-			header('Location: cdef.php?header=false&action=item_edit&cdef_id=' . get_nfilter_request_var('cdef_id') . '&id=' . (empty($cdef_item_id) ? get_nfilter_request_var('id') : $cdef_item_id));
+			/* come back to the item type that was posted, so the entered value is shown in its own field */
+			header('Location: cdef.php?header=false&action=item_edit&cdef_id=' . get_nfilter_request_var('cdef_id') . '&id=' . (empty($cdef_item_id) ? get_nfilter_request_var('id') : $cdef_item_id) . (isset($cdef_item_types[get_request_var('type')]) ? '&type_select=' . get_request_var('type') : ''));
 		} else {
 			header('Location: cdef.php?header=false&action=edit&id=' . get_nfilter_request_var('cdef_id'));
 		}
@@ -400,6 +403,14 @@ function cdef_item_remove_confirm() {
 
 	$cdef       = db_fetch_row_prepared('SELECT * FROM cdef WHERE id = ?', array(get_request_var('id')));
 	$cdef_item  = db_fetch_row_prepared('SELECT * FROM cdef_items WHERE id = ?', array(get_request_var('cdef_id')));
+
+	if (!cacti_sizeof($cdef) || !cacti_sizeof($cdef_item)) {
+		raise_message('cdef_not_found', __('CDEF not found.'), MESSAGE_LEVEL_ERROR);
+
+		cacti_header('cdef.php');
+
+		exit;
+	}
 
 	?>
 	<tr>

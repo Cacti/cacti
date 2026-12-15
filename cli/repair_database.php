@@ -269,19 +269,13 @@ function simple_checks() {
 		FROM data_input_data AS did
 		INNER JOIN data_input_fields AS dif
 		ON did.data_input_field_id = dif.id
-		WHERE data_input_field_id in (
-			SELECT id
-			FROM data_input_fields
-			WHERE type_code != ''
-		)
-		AND data_template_data_id IN (
-			SELECT id
-			FROM data_template_data
-			WHERE local_data_id > 0
-			AND data_template_id > 0
-		)
-		AND type_code in ('host_id', 'hostname')
-		AND value = ''");
+		INNER JOIN data_template_data AS dtd
+		ON dtd.id = did.data_template_data_id
+		AND dtd.data_input_id = dif.data_input_id
+		WHERE dtd.local_data_id > 0
+		AND dtd.data_template_id > 0
+		AND dif.type_code IN ('host_id', 'hostname')
+		AND did.value = ''");
 
 	$fixes = 0;
 
@@ -443,7 +437,7 @@ function detailed_checks() {
 			$total_repairs += $fixes;
 		}
 
-		printf('NOTE: Found ' . ($force ? 'and repaired ':'') . "$fixes of $rows invalid CDEFs in Graph Templates." . PHP_EOL);
+		printf('NOTE: Found ' . ($force ? "and repaired $fixes of " : '') . "$rows invalid CDEFs in Graph Templates." . PHP_EOL);
 	} else {
 		printf('NOTE: Found 0 invalid Cacti CDEFs.' . PHP_EOL);
 	}
@@ -506,7 +500,7 @@ function detailed_checks() {
 			$total_repairs += $fixes;
 		}
 
-		printf('NOTE: Found ' . ($force ? 'and repaired ':'') . "$fixes of $rows invalid Data Inputs in Data Templates." . PHP_EOL);
+		printf('NOTE: Found ' . ($force ? "and repaired $fixes of " : '') . "$rows invalid Data Inputs in Data Templates." . PHP_EOL);
 	} else {
 		printf('NOTE: Found 0 invalid Cacti Data Inputs.' . PHP_EOL);
 	}
@@ -699,7 +693,8 @@ function snmp_repairs() {
 					INNER JOIN data_local AS dl
 					ON dl.id = dtd.local_data_id
 					WHERE dl.host_id = ?
-					AND di.hash = ?',
+					AND di.hash = ?
+					AND dif.data_input_id = di.id',
 					array($h['id'], $data_input));
 
 				if (cacti_sizeof($fields)) {
@@ -733,11 +728,15 @@ function snmp_repairs() {
 			}
 		}
 
-		if (cacti_sizeof($errors)) {
+		$error_hosts = cacti_sizeof(array_filter($errors));
+
+		$total_errors += $snmp_errors;
+
+		if ($snmp_errors > 0) {
 			if ($force) {
-				printf('NOTE: Found and repaired %s Device SNMP issues in %s Devices.' . PHP_EOL, $snmp_errors, cacti_sizeof($errors));
+				printf('NOTE: Found and repaired %s Device SNMP issues in %s Devices.' . PHP_EOL, $snmp_errors, $error_hosts);
 			} else {
-				printf('NOTE: Not repairing %s Device SNMP issues in %s Devices.' . PHP_EOL, $snmp_errors, cacti_sizeof($errors));
+				printf('NOTE: Not repairing %s Device SNMP issues in %s Devices.' . PHP_EOL, $snmp_errors, $error_hosts);
 			}
 		} else {
 			printf('NOTE: Found 0 Device SNMP issues in %s Devices.' . PHP_EOL, cacti_sizeof($errors));
@@ -779,20 +778,14 @@ function snmp_index_repairs() {
 		FROM data_input_data AS did
 		INNER JOIN data_input_fields AS dif
 		ON did.data_input_field_id = dif.id
-		WHERE data_input_field_id in (
-			SELECT id
-			FROM data_input_fields
-			WHERE type_code != ''
-		)
-		AND data_template_data_id IN (
-			SELECT id
-			FROM data_template_data
-			WHERE local_data_id > 0
-			AND data_template_id > 0
-			AND local_data_id IN (SELECT id FROM data_local)
-		)
-		AND type_code in ('host_id', 'hostname')
-		AND value = ''");
+		INNER JOIN data_template_data AS dtd
+		ON dtd.id = did.data_template_data_id
+		AND dtd.data_input_id = dif.data_input_id
+		WHERE dtd.local_data_id > 0
+		AND dtd.data_template_id > 0
+		AND dtd.local_data_id IN (SELECT id FROM data_local)
+		AND dif.type_code IN ('host_id', 'hostname')
+		AND did.value = ''");
 
 	if (cacti_sizeof($entries)) {
 		printf('NOTE: Found and repairing %s Data Sources with missing host information.' . PHP_EOL, cacti_sizeof($entries));

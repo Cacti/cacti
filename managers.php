@@ -336,6 +336,9 @@ function manager_edit() {
 
 			html_start_box($header_label, '100%', true, '3', 'center', '');
 
+			/* the SNMPv3 passphrases are not written into the page, a blank field keeps them */
+			form_snmp_secret_fields($fields_manager_edit, $id);
+
 			draw_edit_form(
 				array(
 					'config' => array('no_form_tag' => true),
@@ -923,9 +926,9 @@ function form_save() {
 
 			if ($save['snmp_version'] == 3) {
 				$save['snmp_username']        = form_input_validate(get_nfilter_request_var('snmp_username'), 'snmp_username', '', true, 3);
-				$save['snmp_password']        = form_input_validate(get_nfilter_request_var('snmp_password'), 'snmp_password', '', true, 3);
+				$save['snmp_password']        = form_input_validate(form_snmp_secret_value('snmp_password', 'snmpagent_managers', (int) get_request_var('id')), 'snmp_password', '', true, 3);
 				$save['snmp_auth_protocol']   = form_input_validate(get_nfilter_request_var('snmp_auth_protocol'), 'snmp_auth_protocol', "^(?:\[None\]|MD5|SHA|SHA224|SHA256|SHA384|SHA512)$", true, 3);
-				$save['snmp_priv_passphrase'] = form_input_validate(get_nfilter_request_var('snmp_priv_passphrase'), 'snmp_priv_passphrase', '', true, 3);
+				$save['snmp_priv_passphrase'] = form_input_validate(form_snmp_secret_value('snmp_priv_passphrase', 'snmpagent_managers', (int) get_request_var('id')), 'snmp_priv_passphrase', '', true, 3);
 				$save['snmp_priv_protocol']   = form_input_validate(get_nfilter_request_var('snmp_priv_protocol'), 'snmp_priv_protocol', "^(?:\[None\]|DES|AES|AES128|AES192|AES192C|AES256|AES256C)$", true, 3);
 				$save['snmp_engine_id']       = form_input_validate(get_nfilter_request_var('snmp_engine_id'), 'snmp_engine_id', '', false, 3);
 			} else {
@@ -942,12 +945,13 @@ function form_save() {
 			$save['notes']                    = form_input_validate(get_nfilter_request_var('notes'), 'notes', '', true, 3);
 
 
-			if ($save['snmp_version'] == 3 && ($save['snmp_password'] != get_nfilter_request_var('snmp_password_confirm'))) {
+			/* a blank passphrase field keeps the stored passphrase, so only a typed one is confirmed */
+			if ($save['snmp_version'] == 3 && (get_nfilter_request_var('snmp_password') != get_nfilter_request_var('snmp_password_confirm'))) {
 				raise_message(4);
 				$_SESSION['sess_error_fields']['snmp_password'] = 'snmp_password';
 			}
 
-			if ($save['snmp_version'] == 3 && ($save['snmp_priv_passphrase'] != get_nfilter_request_var('snmp_priv_passphrase_confirm'))) {
+			if ($save['snmp_version'] == 3 && (get_nfilter_request_var('snmp_priv_passphrase') != get_nfilter_request_var('snmp_priv_passphrase_confirm'))) {
 				raise_message(4);
 				$_SESSION['sess_error_fields']['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
 			}
