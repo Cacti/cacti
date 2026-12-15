@@ -5,7 +5,7 @@
     </php>
     <source>
         <include>
-            <directory suffix=".php">../lib/Lock</directory>
+            <directory suffix=".php">../lib/NativeLock</directory>
             <file>../lib/CactiProcessLock.php</file>
         </include>
     </source>

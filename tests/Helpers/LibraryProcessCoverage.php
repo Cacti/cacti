@@ -8,7 +8,7 @@ if (PHP_SAPI === 'cli' && getenv('CACTI_LIBRARY_COVERAGE')) {
 	$paths = array_map(static fn ($file) => $root . '/lib/' . $file . '.php', $files);
 	$paths[] = $root . '/install/upgrades/1_3_0.php';
 	// Include the complete lock component in subprocess coverage.
-	$paths[] = $root . '/lib/Lock/';
+	$paths[] = $root . '/lib/NativeLock/';
 	xdebug_set_filter(XDEBUG_FILTER_CODE_COVERAGE, XDEBUG_PATH_INCLUDE, $paths);
 	$directory = getenv('CACTI_LIBRARY_NATIVE_COVERAGE');
 
