@@ -20655,6 +20655,12 @@ msgstr "無法強制解除安裝外掛程式 '%1$s'，因為下列項目仍需�
 msgid "Data Collector not found."
 msgstr "數據收集器信息"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "找不到圖表範本。"
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "這是禁用非活動帳戶之前的最大天數。管理員帳戶已從此政策中排除。"
 
