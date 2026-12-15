@@ -6,12 +6,14 @@
     <source>
         <include>
             <directory suffix=".php">../lib/Console</directory>
+            <directory suffix=".php">../lib/Process</directory>
         </include>
     </source>
     <testsuites>
         <testsuite name="CLI coverage">
             <file>Unit/Core/Cli/CactiApplicationTest.php</file>
             <file>Unit/Core/Cli/CactiEntrypointSecurityTest.php</file>
+            <directory>Unit/Console</directory>
         </testsuite>
     </testsuites>
 </phpunit>
