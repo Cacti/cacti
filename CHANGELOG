@@ -108,6 +108,7 @@ Cacti CHANGELOG
 -issue: Open page Help straight from www.cacti.net/docs, because docs.cacti.net now refuses Cacti's server-side page check and the Help icon did nothing
 -issue#9827: Keep a collapsed SNMP Options section fully hidden on the Device form, so it no longer shows a few SNMP rows without the SNMP Version row
 -issue#9795: Attach jQuery UI tooltips to the page body and size them to their text in every theme, so a tooltip inside a dialog (such as the dialog close button) no longer wraps one letter per line or hides behind the page next to a non-modal dialog
+-issue#9774: Show a graph item that has no data source as unknown in its CDEF and VDEF instead of the values of the first data source
 -issue#9685: Log a fixed reason, or the message with the SNMP community and pass phrases redacted, when an SNMP request fails, and refuse a Device SNMPv3 privacy pass phrase shorter than 8 characters
 -issue#9635: Make card dashboards readable on the Sunrise theme
 -issue#9623: Return U from cacti_snmp_get() without a warning when the SNMP extension reports an absent object, which stops the MikroTik templates filling the Cacti log on devices that lack a polled object
