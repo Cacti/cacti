@@ -124,7 +124,9 @@ function upgrade_1_2_32_admin_notifications() {
 		FROM settings
 		WHERE name LIKE "debounce\_%"', array(), false);
 
+	/* each recoverable id, with the settings it is moved from */
 	$migrated = array();
+	$obsolete = array();
 
 	foreach ($debounces['data'] ?? array() as $debounce) {
 		$id        = '';
@@ -149,13 +151,23 @@ function upgrade_1_2_32_admin_notifications() {
 			}
 		}
 
+		/* nothing can be recovered from it */
 		if ($id === '' || $last_sent <= 0) {
+			$obsolete[] = $debounce['name'];
+
 			continue;
 		}
 
 		/* an id stored under both the legacy and the md5 name keeps its newest send */
-		if (!isset($migrated[$id]) || $migrated[$id]['last_sent'] < $last_sent) {
-			$migrated[$id] = array('last_sent' => $last_sent, 'frequency' => max(0, $frequency));
+		if (!isset($migrated[$id])) {
+			$migrated[$id] = array('last_sent' => 0, 'frequency' => 7200, 'settings' => array());
+		}
+
+		$migrated[$id]['settings'][] = $debounce['name'];
+
+		if ($migrated[$id]['last_sent'] < $last_sent) {
+			$migrated[$id]['last_sent'] = $last_sent;
+			$migrated[$id]['frequency'] = max(0, $frequency);
 		}
 	}
 
@@ -168,11 +180,22 @@ function upgrade_1_2_32_admin_notifications() {
 	foreach ($timers as $setting => $timer) {
 		$value = db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?', array($setting));
 
-		if (is_numeric($value) && $value > 0 && (!isset($migrated[$timer[0]]) || $migrated[$timer[0]]['last_sent'] < $value)) {
-			$migrated[$timer[0]] = array('last_sent' => (int) $value, 'frequency' => $timer[1]);
+		if ($value === false || $value === null) {
+			continue;
 		}
 
-		db_install_execute('DELETE FROM settings WHERE name = ?', array($setting));
+		if (!is_numeric($value) || $value <= 0) {
+			$obsolete[] = $setting;
+
+			continue;
+		}
+
+		if (!isset($migrated[$timer[0]])) {
+			$migrated[$timer[0]] = array('last_sent' => 0, 'frequency' => $timer[1], 'settings' => array());
+		}
+
+		$migrated[$timer[0]]['settings'][] = $setting;
+		$migrated[$timer[0]]['last_sent']   = max($migrated[$timer[0]]['last_sent'], (int) $value);
 	}
 
 	foreach ($migrated as $id => $state) {
@@ -184,28 +207,49 @@ function upgrade_1_2_32_admin_notifications() {
 			$notification = admin_notification_find($id);
 		}
 
+		/* keep the settings, so that a later run can move them */
 		if (!cacti_sizeof($notification)) {
 			continue;
 		}
 
-		db_install_execute('INSERT INTO admin_notifications_state
-			(hash, notification_id, instance, last_logged, last_sent)
-			VALUES (?, ?, ?, ?, ?)
-			ON DUPLICATE KEY UPDATE last_sent = GREATEST(last_sent, VALUES(last_sent)),
-				last_logged = GREATEST(last_logged, VALUES(last_logged))',
-			array(admin_notification_hash($id), $notification['id'], substr($id, 0, 1024), $state['last_sent'], $state['last_sent']));
+		$hash = admin_notification_hash($id);
 
-		db_install_execute('UPDATE admin_notifications
-			SET last_sent = GREATEST(last_sent, ?),
-				last_logged = GREATEST(last_logged, ?),
-				total_sent = total_sent + 1,
-				total_logged = total_logged + 1
-			WHERE id = ?',
-			array($state['last_sent'], $state['last_sent'], $notification['id']));
+		/* one moved by an earlier run is not counted again */
+		$imported = !db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM admin_notifications_state
+			WHERE hash = ?',
+			array($hash));
+
+		if ($imported) {
+			$status = db_install_execute('INSERT INTO admin_notifications_state
+				(hash, notification_id, instance, last_logged, last_sent)
+				VALUES (?, ?, ?, ?, ?)',
+				array($hash, $notification['id'], substr($id, 0, 1024), $state['last_sent'], $state['last_sent']));
+		} else {
+			$status = db_install_execute('UPDATE admin_notifications_state
+				SET last_sent = GREATEST(last_sent, ?), last_logged = GREATEST(last_logged, ?)
+				WHERE hash = ?',
+				array($state['last_sent'], $state['last_sent'], $hash));
+		}
+
+		if ($status == DB_STATUS_SUCCESS) {
+			$status = db_install_execute('UPDATE admin_notifications
+				SET last_sent = GREATEST(last_sent, ?),
+					last_logged = GREATEST(last_logged, ?),
+					total_sent = total_sent + ?,
+					total_logged = total_logged + ?
+				WHERE id = ?',
+				array($state['last_sent'], $state['last_sent'], $imported ? 1 : 0, $imported ? 1 : 0, $notification['id']));
+		}
+
+		if ($status == DB_STATUS_SUCCESS) {
+			$obsolete = array_merge($obsolete, $state['settings']);
+		}
 	}
 
-	db_install_execute('DELETE FROM settings
-		WHERE name LIKE "debounce\_%"');
+	foreach (array_unique($obsolete) as $setting) {
+		db_install_execute('DELETE FROM settings WHERE name = ?', array($setting));
+	}
 }
 /**
  * Brings older databases in line with cacti.sql where it changed without an

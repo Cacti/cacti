@@ -311,14 +311,14 @@ function form_actions() {
 					break;
 				case '2': /* enable */
 					db_execute_prepared("UPDATE admin_notifications
-						SET enabled = 'on'
+						SET enabled = 'on', custom = 'on'
 						WHERE id IN ($sql_in)",
 						$selected_items);
 
 					break;
 				case '3': /* disable */
 					db_execute_prepared("UPDATE admin_notifications
-						SET enabled = ''
+						SET enabled = '', custom = 'on'
 						WHERE id IN ($sql_in)",
 						$selected_items);
 
@@ -518,7 +518,8 @@ function admin_notifications_edit() {
 			'friendly_name' => __('Enabled'),
 			'description'   => __('Send this Admin Notification.  A disabled Admin Notification is still counted, but never sent.'),
 			'value'         => '|arg1:enabled|',
-			'default'       => 'on'
+			'default'       => 'on',
+			'form_id'       => $notification['id']
 		),
 		'frequency' => array(
 			'method'        => 'drop_array',
@@ -708,9 +709,10 @@ function admin_notifications() {
 								click: function() {
 									$(this).dialog('close');
 
+									/* the filter the list was drawn with, not unapplied edits to it */
 									loadPageUsingPostAction('admin_notifications.php?action=reset' +
-										'&filter=' + encodeURIComponent($('#filter').val()) +
-										'&source=' + encodeURIComponent($('#source').val()));
+										'&filter=' + encodeURIComponent(<?php print json_encode((string) get_request_var('filter')); ?>) +
+										'&source=' + encodeURIComponent(<?php print json_encode((string) get_request_var('source')); ?>));
 								}
 							}
 						]
