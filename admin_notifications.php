@@ -649,7 +649,7 @@ function admin_notifications() : void {
 		$('#notificationReset').html(text);
 
 		$('#notificationReset').dialog({
-			modal: true,
+			modal: false,
 			resizable: false,
 			draggable: false,
 			width: 520,
