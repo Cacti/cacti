@@ -17669,11 +17669,11 @@ msgstr ""
 msgid "Plugin is not compatible (Pre-1.x)"
 msgstr "Il plugin non è compatibile (Pre-1.x)"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 msgid "Plugin directories can not include spaces"
 msgstr "Le directory dei plugin non possono includere spazi"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 #, php-format
 msgid "Plugin directory is not correct.  Should be '%s' but is '%s'"
 msgstr "La directory dei plugin non è corretta.  Dovrebbe essere \"%1$s\" ma è \"%2$s\""
@@ -20696,6 +20696,83 @@ msgstr ""
 msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
 msgstr "Accesso negato! Il modello di dominio non è configurato. Contattare l'amministratore."
 
+#: automation_graph_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Graph Rule not found."
+msgstr "Nessuna regola d'albero trovata"
+
+#: automation_snmp.php
+#, fuzzy
+#| msgid "No SNMP Option Sets Found"
+msgid "SNMP Option Set not found."
+msgstr "Nessun set di opzioni SNMP trovato"
+
+#: automation_templates.php
+#, fuzzy
+#| msgid "Color Template not found."
+msgid "Automation Template not found."
+msgstr "Modello di colore non trovato."
+
+#: cdef.php
+#, fuzzy
+#| msgid "VDEF not found."
+msgid "CDEF not found."
+msgstr "VDEF non trovato."
+
+#: data_input.php
+#, fuzzy
+#| msgid "No Data Input Methods Found"
+msgid "Data Input Method or Field not found."
+msgstr "Nessun metodo di inserimento dati trovato"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "No Data Source Profiles Found"
+msgid "Data Source Profile not found."
+msgstr "Nessun profilo di origine dei dati trovato"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Template not found."
+msgstr "Modello di grafico non trovato."
+
+#: host_templates.php
+#, fuzzy
+#| msgid "Aggregate Template not found."
+msgid "Device Template not found."
+msgstr "Modello aggregato non trovato."
+
+#: lib/plugins.php
+#, php-format
+msgid "The setup.php of Plugin %s has errors and could not be loaded.  See the Cacti log for details."
+msgstr ""
+
+#: managers.php
+#, fuzzy
+#| msgid "SNMP Notification Receivers"
+msgid "SNMP Notification Receiver not found."
+msgstr "Ricevitori di notifica SNMP"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin %s can not be installed.  It is not compatible, %s"
+msgstr "Impossibile forzare la disinstallazione del plugin '%1$s' perché è ancora richiesto da: '%2$s'"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin '%s' can not be Uninstalled because it is still required by: '%s'"
+msgstr "Impossibile forzare la disinstallazione del plugin '%1$s' perché è ancora richiesto da: '%2$s'"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector Information"
+msgid "Data Collector not found."
+msgstr "Informazioni sul raccoglitore di dati"
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Questo è il numero massimo di giorni prima che gli account inattivi siano disabilitati.  L'account Admin è escluso da questa politica."
 
@@ -20856,11 +20933,6 @@ msgstr "Accesso negato! Il modello di dominio non è configurato. Contattare l'a
 #~| msgid "Data Input Field"
 #~ msgid "Data Input Field not found."
 #~ msgstr "Campo di inserimento dati"
-
-#, fuzzy
-#~| msgid "No Data Input Methods Found"
-#~ msgid "Data Input Method not found."
-#~ msgstr "Nessun metodo di inserimento dati trovato"
 
 #~ msgid "Content-Security Allow Unsafe JavaScript eval() calls"
 #~ msgstr "Consenti chiamate JavaScript eval () non sicure"
