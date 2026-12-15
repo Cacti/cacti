@@ -449,6 +449,18 @@ foreach (['<username>@example.test', 'CORP\<username>'] as $name) {
 	}
 }
 
+$GLOBALS['cld_log'] = [];
+[$result, $calls]   = cld_ldap_run('Authenticate', ['dn' => '<username>@example.test'] + $group, [
+	'get_dn'  => null,
+	'compare' => $both,
+] + $other);
+cld_check('an unreadable principal entry stops the lookup even for a listed name', [
+	$result['error_num'],
+	count(array_keys($calls, 'search', true)),
+	in_array('compare', $calls, true),
+	str_contains(implode("\n", $GLOBALS['cld_log']), 'the entry has no readable DN'),
+], [8, 1, false, true]);
+
 // Active Directory answers DOMAIN\account when asked who is bound. That account
 // decides, in its own domain: an account name can exist once in every domain of
 // a forest. Each case is the answer, the DNs found for the account name, the
@@ -456,6 +468,19 @@ foreach (['<username>@example.test', 'CORP\<username>'] as $name) {
 $jane    = 'CN=jane,OU=People,DC=corp,DC=test';
 $away    = 'CN=jane,OU=People,DC=other,DC=corp,DC=test';
 $nothing = 'no directory entry was found for the bind name';
+
+[$result, , , $raw] = cld_ldap_run('Authenticate', ['dn' => '<username>@example.test'] + $group, [
+	'whoami'      => 'u:CORP\jane',
+	'read'        => new LDAP\Result(),
+	'get_entries' => ['count' => 1, 0 => ['count' => 0]],
+	'get_dn'      => $jane,
+	'compare'     => [$jane => true],
+] + $other);
+$searches = array_filter($raw, static fn (array $call) : bool => $call[0] === 'search');
+cld_check('without a configuration context the lookup requires both principal and account', [
+	$result['error_num'],
+	array_column(array_column($searches, 1), 2),
+], [0, ['(&(userPrincipalName=jane@example.test)(sAMAccountName=jane))']]);
 
 /**
  * Sign in against a forest with the domains CORP and OTHER. $own and $taken are
