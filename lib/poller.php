@@ -2718,7 +2718,7 @@ function poller_item_delete_for_host(int|array $host_ids, mixed $rcnn_id = false
  * @param int   $remote_poller_id The Remote Data Collector id.
  */
 function replicate_out_admin_notifications(mixed $db_conn, int $remote_poller_id) : void {
-	if (!db_table_exists('admin_notifications', false) || !db_table_exists('admin_notifications_state', false)) {
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications'") || !db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'")) {
 		return;
 	}
 
@@ -2727,7 +2727,9 @@ function replicate_out_admin_notifications(mixed $db_conn, int $remote_poller_id
 		$create = db_fetch_row('SHOW CREATE TABLE admin_notifications_state');
 
 		if (is_array($create) && isset($create['Create Table'])) {
-			db_execute($create['Create Table'], true, $db_conn);
+			$create_sql = (string) $create['Create Table'];
+
+			db_execute($create_sql, true, $db_conn);
 		}
 	}
 
@@ -2735,6 +2737,17 @@ function replicate_out_admin_notifications(mixed $db_conn, int $remote_poller_id
 
 	if (is_array($data)) {
 		replicate_out_table($db_conn, $data, 'admin_notifications', $remote_poller_id);
+
+		// the copied patterns have the main ids, so each id the collector recorded is matched to its pattern again
+		db_execute('UPDATE admin_notifications_state AS ans
+			SET ans.notification_id = COALESCE((
+				SELECT an.id
+				FROM admin_notifications AS an
+				WHERE (an.match_type = "exact" AND an.pattern = ans.instance)
+				OR (an.match_type = "prefix" AND an.pattern != "" AND LEFT(ans.instance, CHAR_LENGTH(an.pattern)) = an.pattern)
+				ORDER BY an.match_type = "exact" DESC, CHAR_LENGTH(an.pattern) DESC
+				LIMIT 1
+			), 0)', true, $db_conn);
 	}
 }
 

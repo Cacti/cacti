@@ -80,6 +80,10 @@ function admin_email(string $subject, string $message) : void {
 	$GLOBALS['fixture_mail'][] = [$subject, $message];
 }
 
+function debounce_run_notification(string $id, int $frequency = 3600) : bool {
+	return true;
+}
+
 function is_trusted_proxy() : bool {
 	return false;
 }

@@ -2073,19 +2073,8 @@ function api_plugin_register_notification(string $plugin, string $pattern, strin
 	[$text, $match_type] = admin_notification_parse_pattern($pattern);
 
 	// patterns Cacti raises are reserved, whether or not they are registered yet
-	if (admin_notification_known_entry($text) !== false) {
+	if (admin_notification_is_reserved($text, $match_type)) {
 		return false;
-	}
-
-	// nor may a prefix cover one
-	if ($match_type == 'prefix') {
-		foreach (array_keys(admin_notification_known()) as $known) {
-			[$known_text] = admin_notification_parse_pattern($known);
-
-			if (str_starts_with($known_text, $text)) {
-				return false;
-			}
-		}
 	}
 
 	return admin_notification_register($pattern, $name, $frequency, $plugin, $enabled, true);

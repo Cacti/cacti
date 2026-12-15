@@ -33,35 +33,25 @@ $notification_actions = [
 
 set_default_action();
 
-switch (grv('action')) {
-	case 'save':
-		form_save();
+// saving, actions and reset redirect, so only the edit form and the list are drawn
+$action = grv('action');
 
-		break;
-	case 'actions':
-		form_actions();
+if ($action == 'save') {
+	form_save();
+} elseif ($action == 'actions') {
+	form_actions();
+} elseif ($action == 'reset') {
+	admin_notifications_reset();
+} else {
+	top_header();
 
-		break;
-	case 'reset':
-		admin_notifications_reset();
-
-		break;
-	case 'edit':
-		top_header();
-
+	if ($action == 'edit') {
 		admin_notifications_edit();
-
-		bottom_footer();
-
-		break;
-	default:
-		top_header();
-
+	} else {
 		admin_notifications();
+	}
 
-		bottom_footer();
-
-		break;
+	bottom_footer();
 }
 
 /**
@@ -211,8 +201,13 @@ function form_save() : void {
 
 	// a core notification keeps the name and pattern Cacti raises it with
 	if (!admin_notification_is_fixed($notification)) {
+		// no-validation: any text is a valid name; it is only ever printed escaped
 		$name = form_input_validate(trim((string) gnrv('name')), 'name', '', false, 3);
+	}
 
+	// only a discovered id becomes a pattern; a registered pattern stays as its plugin registered it
+	if ($notification['discovered'] == 'on') {
+		// no-validation: admin_notification_parse_pattern() reduces any text to a pattern, and an empty one is refused below
 		[$pattern, $match_type] = admin_notification_parse_pattern(form_input_validate(trim((string) gnrv('pattern')), 'pattern', '', false, 3));
 
 		if ($pattern === '') {
@@ -474,6 +469,15 @@ function admin_notifications_edit() : void {
 			'value'         => '|arg1:pattern|',
 			'max_length'    => '256',
 			'size'          => '60'
+		];
+	}
+
+	if ($notification['discovered'] != 'on') {
+		$pattern_field = [
+			'method'        => 'custom',
+			'friendly_name' => __('Notification Pattern'),
+			'description'   => $pattern_help,
+			'value'         => html_escape($notification['pattern'])
 		];
 	}
 

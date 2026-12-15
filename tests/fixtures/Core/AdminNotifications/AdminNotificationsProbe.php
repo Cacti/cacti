@@ -118,6 +118,8 @@ api_plugin_unregister_notification('fakeplug', 'thold_breach:42');
 ok(!cacti_sizeof(pattern_row('thold_breach:42')) && cacti_sizeof(pattern_row('thold_breach:*')), 'unregister removes one pattern');
 ok(db_fetch_cell_prepared('SELECT COUNT(*) FROM admin_notifications_state WHERE hash = ?', [admin_notification_hash('thold_breach:42')]) == 0, 'unregister removes its state');
 api_plugin_unregister_notification('core');
+api_plugin_unregister_notification('CORE');
+ok(db_fetch_cell('SELECT COUNT(*) FROM admin_notifications WHERE source = "core"') > 0, 'a source in another case does not unregister core');
 ok(cacti_sizeof(pattern_row('cactid_started:*')), 'core patterns can not be unregistered');
 api_plugin_register_notification('fakeplug', 'fakeplug_u', 'U');
 api_plugin_uninstall('fakeplug');
@@ -128,6 +130,9 @@ db_execute('DELETE FROM admin_notifications WHERE pattern = "db_offline"');
 ok(api_plugin_register_notification('otherplug', 'db_offline', 'Mine', 60) === false && !cacti_sizeof(pattern_row('db_offline')), 'a plugin can not register a core pattern that is not registered yet');
 ok(api_plugin_register_notification('otherplug', 'poller_down:5', 'Mine', 60) === false, 'a plugin can not register an id a core pattern covers');
 ok(api_plugin_register_notification('otherplug', 'db_*', 'Mine', 60, false) === false && !cacti_sizeof(pattern_row('db_*')), 'a plugin can not register a prefix that covers a core pattern');
+ok(api_plugin_register_notification('otherplug', 'DB_OFFLINE', 'Mine', 60, false) === false, 'a plugin can not register a core pattern in another case');
+ok(api_plugin_register_notification('otherplug', 'DB_*', 'Mine', 60, false) === false, 'a plugin can not register a covering prefix in another case');
+ok(api_plugin_register_notification('otherplug', 'POLLER_DOWN:2*', 'Mine', 60, false) === false, 'a plugin can not register a prefix inside a core pattern in another case');
 admin_notification_register_known();
 
 // a registration never takes over a pattern core or another plugin owns
@@ -182,8 +187,10 @@ if (getenv('CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB')) {
 	ok((bool) db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'", '', false, $remote), 'the remote Data Collector gets a debounce state table');
 
 	db_execute_prepared('INSERT INTO admin_notifications_state (hash, notification_id, instance, last_sent) VALUES (?, 1, ?, 12345)', [admin_notification_hash('remote_only'), 'remote_only'], true, $remote);
+	db_execute_prepared('INSERT INTO admin_notifications_state (hash, notification_id, instance, last_sent) VALUES (?, 999999, ?, 54321)', [admin_notification_hash('poller_down:9'), 'poller_down:9'], true, $remote);
 	replicate_out_admin_notifications($remote, 2);
 	ok(db_fetch_cell_prepared('SELECT last_sent FROM admin_notifications_state WHERE hash = ?', [admin_notification_hash('remote_only')], '', true, $remote) == 12345, 'a sync keeps the remote debounce state');
+	ok(db_fetch_cell_prepared('SELECT notification_id FROM admin_notifications_state WHERE hash = ?', [admin_notification_hash('poller_down:9')], '', true, $remote) == pattern_row('poller_down:*')['id'], 'a sync points each remote instance at its copied pattern');
 
 	db_execute('UPDATE admin_notifications SET enabled = "on", custom = "" WHERE pattern = "db_offline"');
 	db_execute('UPDATE admin_notifications SET frequency = 7200, custom = "" WHERE pattern = "missing:"');
@@ -237,6 +244,44 @@ db_execute("REPLACE INTO settings (name, value) VALUES ('debounce_db_offline', '
 upgrade_admin_notifications_1_3_0();
 ok(db_fetch_assoc('SELECT id, total_sent, total_logged, last_sent FROM admin_notifications ORDER BY id') == $totals, 'running the migration again counts nothing twice');
 ok(db_fetch_cell('SELECT COUNT(*) FROM settings WHERE name LIKE "debounce\\_%"') == 0, 'the repeated migration still removes the moved setting');
+
+// settings that can not be used, an id raised under its former and current name, and ids that can not be stored
+db_execute('DELETE FROM settings WHERE name LIKE "debounce\_%"');
+db_execute_prepared('REPLACE INTO settings (name, value) VALUES (?, ?), (?, ?), (?, ?), (?, ?), (?, ?), (?, ?)', [
+	'ldap_search_account_alert', 'never',
+	'poller_output_debounce', '-1',
+	'debounce_poller_runtime_exeeded', '7000',
+	'debounce_poller_cycle_exceeded:1', '6500',
+	'debounce_probe_unregistrable', '7100',
+	'debounce_probe_unmovable', '7200',
+]);
+db_execute("CREATE TRIGGER probe_unregistrable BEFORE INSERT ON admin_notifications FOR EACH ROW BEGIN IF NEW.pattern = 'probe_unregistrable' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END");
+db_execute("CREATE TRIGGER probe_unmovable BEFORE INSERT ON admin_notifications_state FOR EACH ROW BEGIN IF NEW.instance = 'probe_unmovable' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END");
+upgrade_admin_notifications_1_3_0();
+ok(db_fetch_cell('SELECT COUNT(*) FROM settings WHERE name IN ("ldap_search_account_alert", "poller_output_debounce")') == 0, 'settings whose values can not be used are removed');
+ok(db_fetch_cell_prepared('SELECT last_sent FROM admin_notifications_state WHERE hash = ?', [admin_notification_hash('poller_cycle_exceeded:1')]) >= 7000, 'an id raised under its former and current name keeps the newest send');
+ok(db_fetch_cell('SELECT COUNT(*) FROM settings WHERE name IN ("debounce_probe_unregistrable", "debounce_probe_unmovable")') == 2, 'a setting whose id can not be stored is kept for a later run');
+ok(debounce_run_notification('probe_unmovable', 60) === true && debounce_run_notification('probe_unmovable', 60) === true, 'an id whose state can not be written still sends');
+db_execute('DROP TRIGGER probe_unregistrable');
+db_execute('DROP TRIGGER probe_unmovable');
+
+ok(admin_notification_register('') === false && debounce_run_notification('') === true, 'an id that can not be registered still sends');
+ok(admin_notification_parse_pattern(str_repeat('a', 300)) == [str_repeat('a', 255), 'prefix'], 'an id longer than a pattern becomes the prefix that matches it');
+$count = db_fetch_cell('SELECT COUNT(*) FROM admin_notifications');
+api_plugin_unregister_notification('internal');
+ok(db_fetch_cell('SELECT COUNT(*) FROM admin_notifications') == $count, 'the internal source is never unregistered');
+db_execute('DELETE FROM admin_notifications WHERE pattern = "db_offline" AND match_type = "exact"');
+debounce_run_notification('db_offline', 7200);
+ok(pattern_row('db_offline')['source'] == 'core', 'a core id whose pattern was removed is registered again');
+
+if (getenv('CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB')) {
+	$remote_count = db_fetch_cell('SELECT COUNT(*) FROM admin_notifications', '', true, $remote);
+	db_execute('DELETE FROM admin_notifications WHERE pattern = "db_offline"');
+	db_execute('RENAME TABLE admin_notifications_state TO probe_state_hidden');
+	replicate_out_admin_notifications($remote, 2);
+	db_execute('RENAME TABLE probe_state_hidden TO admin_notifications_state');
+	ok(db_fetch_cell('SELECT COUNT(*) FROM admin_notifications', '', true, $remote) == $remote_count, 'a main database without the tables replicates nothing');
+}
 
 print ($fail ? "$fail FAILURES" : 'ALL PASSED') . PHP_EOL;
 
