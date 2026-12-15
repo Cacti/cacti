@@ -20952,6 +20952,12 @@ msgstr "לא ניתן לבצע הסרה מאולצת של התוסף '%1$s' מכ
 msgid "Data Collector not found."
 msgstr "מידע אספן נתונים"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "לא נמצאה תבנית גרף."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "זהו מספר הימים המרבי לפני שחשבונות לא פעילים מושבתים. חשבון מנהל המערכת אינו נכלל במדיניות זו."
 
