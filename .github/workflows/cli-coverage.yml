@@ -131,4 +131,7 @@ jobs:
           # Pest runs each mutant with pipes for stdio, so the terminal handover
           # test cannot run here and script(1) is not needed; its two lines are
           # excluded from mutation and covered by the coverage job.
-          include/vendor/bin/pest --configuration="$PWD/tests/phpunit-cli-coverage.xml" --mutate --parallel --min=100
+          # Load the completion guard before Pest seals PHPUnit's event facade
+          # in the parallel coordinator. Workers use the same bootstrap via XML.
+          php -d auto_prepend_file="$PWD/tests/bootstrap-unit.php" include/vendor/bin/pest \
+            --configuration="$PWD/tests/phpunit-cli-coverage.xml" --mutate --parallel --min=100

@@ -33,6 +33,14 @@ function cacti_log(string $text, bool $output, string $section): void {
 	$GLOBALS['installerLog'][] = [$section, $text];
 }
 
+function log_install_high(string $section, string $text, bool $background = false): void {
+	$GLOBALS['installerLog'][] = [$section, $text];
+}
+
+function log_install_debug(string $section, string $text, bool $background = false): void {
+	$GLOBALS['installerLog'][] = [$section, $text];
+}
+
 final class InstallerDouble {
 	public const STEP_INSTALL_CONFIRM = 10;
 	public const STEP_COMPLETE        = 98;

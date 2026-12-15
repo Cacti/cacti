@@ -118,6 +118,19 @@ final class NativeInstallerTest extends TestCase {
 		$this->assertSame([['install', 'master', 0]], $GLOBALS['installerReleased']);
 	}
 
+	public function testDebugDiagnosticsKeepOptionValuesOutOfTheLogAndConsole(): void {
+		$marker = 'synthetic-private-value';
+		$file   = $this->root . '/install/options.json';
+		file_put_contents($file, json_encode(['SnmpPassword' => $marker], JSON_THROW_ON_ERROR));
+		$GLOBALS['installerLog'] = [];
+		$run                     = $this->installer()->run(['system:install', '--json=' . $file, '--debug']);
+
+		$this->assertSame(0, $run->status, $run->errors);
+		$this->assertSame($marker, InstallerDouble::$options['SnmpPassword']);
+		$this->assertStringNotContainsString($marker, $run->output . $run->errors);
+		$this->assertStringNotContainsString($marker, json_encode($GLOBALS['installerLog'], JSON_THROW_ON_ERROR));
+	}
+
 	public function testPreviewStopsBeforeInstallation(): void {
 		$file = $this->root . '/install/options.ini';
 		file_put_contents($file, "Profile=7\nTheme=classic\n");

@@ -3,6 +3,7 @@
     "automation_templates.php": 1,
     "cli/audit_database.php": 7,
     "cli/repair_database.php": 1,
+    "cli/structure_rra_paths.php": 2,
     "cmd.php": 3,
     "cmd_realtime.php": 2,
     "data_sources.php": 3,
