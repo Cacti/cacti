@@ -123,18 +123,47 @@ if (cacti_sizeof($pollers)) {
 		exit(0);
 	}
 
+	$failed = 0;
+
 	foreach ($pollers as $poller) {
-		replicate_out($poller['id'], $class);
+		// only a full sync answers a request, 'go' tells it from a new one that is made while the sync runs
+		if ($class == 'all') {
+			db_execute_prepared('UPDATE poller
+				SET requires_sync = "go"
+				WHERE id = ?
+				AND requires_sync = "on"',
+				[$poller['id']]);
+		}
 
-		db_execute_prepared('UPDATE poller
-			SET last_sync = NOW(), requires_sync=""
-			WHERE id = ?',
-			[$poller['id']]);
+		if (replicate_out($poller['id'], $class)) {
+			if ($class == 'all') {
+				db_execute_prepared('UPDATE poller
+					SET last_sync = NOW(), requires_sync = IF(requires_sync = "go", "", requires_sync)
+					WHERE id = ?',
+					[$poller['id']]);
+			}
 
-		cacti_log('STATS: Poller ID ' . $poller['id'] . ' fully Replicated', false, 'POLLER');
+			cacti_log('STATS: Poller ID ' . $poller['id'] . ' fully Replicated', false, 'POLLER');
+		} else {
+			if ($class == 'all') {
+				db_execute_prepared('UPDATE poller
+					SET requires_sync = "on"
+					WHERE id = ?
+					AND requires_sync = "go"',
+					[$poller['id']]);
+			}
+
+			cacti_log('WARNING: Poller ID ' . $poller['id'] . ' was not Replicated', true, 'POLLER');
+
+			$failed++;
+		}
 	}
 
 	unregister_process('psync', "POLLER:$poller_id", 0);
+
+	if ($failed > 0) {
+		exit(1);
+	}
 } else {
 	print 'FATAL: The poller specified ' . $poller_id . ' is either disabled, or does not exist!' . PHP_EOL;
 
