@@ -2777,7 +2777,8 @@ function replicate_out_admin_notifications(mixed $db_conn, int $remote_poller_id
  * The pending counts of an instance are first moved into a batch with its
  * own token.  The main Cacti server records the token with the totals in one
  * transaction, so a batch that is sent again, after a failed or uncertain
- * commit or acknowledgement, is not counted twice.  Occurrences recorded
+ * commit or acknowledgement, is not counted twice.  A receipt is removed
+ * once the Data Collector has dropped its batch.  Occurrences recorded
  * meanwhile wait in the pending counts for the next run.
  *
  * @param mixed $local_conn The connection to this Data Collector's database.
@@ -2786,8 +2787,25 @@ function replicate_out_admin_notifications(mixed $db_conn, int $remote_poller_id
  * @return bool True when every pending instance was sent, or none were pending.
  */
 function admin_notifications_recover(mixed $local_conn, mixed $main_conn) : bool {
-	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_receipts'", '', false, $main_conn)
-		|| !db_fetch_cell("SHOW COLUMNS FROM admin_notifications_state LIKE 'recovery_batch'", '', false, $local_conn)) {
+	// the database helpers read a missing connection as the local database, so nothing is sent without both
+	$receipts = is_object($main_conn) ? db_fetch_assoc('SELECT TABLE_NAME
+		FROM information_schema.TABLES
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME = "admin_notifications_receipts"', false, $main_conn) : false;
+
+	$columns = is_object($local_conn) ? db_fetch_assoc('SELECT COLUMN_NAME
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME = "admin_notifications_state"
+		AND COLUMN_NAME = "recovery_batch"', false, $local_conn) : false;
+
+	// a connection or lookup that failed is retried by the next run
+	if (!is_array($receipts) || !is_array($columns)) {
+		return false;
+	}
+
+	// a database without the recovery tables has nothing to send
+	if (!cacti_sizeof($receipts) || !cacti_sizeof($columns)) {
 		return true;
 	}
 
@@ -2819,19 +2837,22 @@ function admin_notifications_recover(mixed $local_conn, mixed $main_conn) : bool
 	$success = is_array($rows) && $success;
 
 	foreach (is_array($rows) ? $rows : [] as $row) {
-		$success = admin_notifications_recover_batch($row, $main_conn)
+		$sent = admin_notifications_recover_batch($row, $main_conn)
 			&& db_execute_prepared('UPDATE admin_notifications_state
 				SET recovery_batch = "", recovery_logged = 0, recovery_sent = 0
 				WHERE hash = ?
 				AND recovery_batch = ?',
-				[$row['hash'], $row['recovery_batch']], true, $local_conn)
-			&& $success;
-	}
+				[$row['hash'], $row['recovery_batch']], true, $local_conn);
 
-	// a batch older than any retry is forgotten
-	db_execute_prepared('DELETE FROM admin_notifications_receipts
-		WHERE received < ?',
-		[time() - 30 * 86400], true, $main_conn);
+		// a batch the Data Collector no longer holds can not be sent again, so its receipt is no longer needed
+		if ($sent) {
+			db_execute_prepared('DELETE FROM admin_notifications_receipts
+				WHERE batch = ?',
+				[$row['recovery_batch']], true, $main_conn);
+		}
+
+		$success = $sent && $success;
+	}
 
 	return $success;
 }
@@ -2852,10 +2873,11 @@ function admin_notifications_recover_batch(array $row, mixed $main_conn) : bool 
 		return false;
 	}
 
+	// a statement is not retried on its own, as a deadlock rolls back the whole transaction
 	$saved = db_execute_prepared('INSERT IGNORE INTO admin_notifications_receipts
 		(batch, received)
 		VALUES (?, ?)',
-		[$row['recovery_batch'], time()], true, $main_conn);
+		[$row['recovery_batch'], time()], false, $main_conn);
 
 	// a batch whose token is already there was added by an earlier run
 	if ($saved && db_affected_rows($main_conn) > 0) {
@@ -2865,18 +2887,21 @@ function admin_notifications_recover_batch(array $row, mixed $main_conn) : bool 
 			ON DUPLICATE KEY UPDATE notification_id = VALUES(notification_id),
 				last_logged = GREATEST(last_logged, VALUES(last_logged)),
 				last_sent = GREATEST(last_sent, VALUES(last_sent))',
-			[$row['hash'], $notification_id, $row['instance'], $row['last_logged'], $row['last_sent']], true, $main_conn)
+			[$row['hash'], $notification_id, $row['instance'], $row['last_logged'], $row['last_sent']], false, $main_conn)
 			&& db_execute_prepared('UPDATE admin_notifications
 				SET total_logged = total_logged + ?,
 					total_sent = total_sent + ?,
 					last_logged = GREATEST(last_logged, ?),
 					last_sent = GREATEST(last_sent, ?)
 				WHERE id = ?',
-				[$row['recovery_logged'], $row['recovery_sent'], $row['last_logged'], $row['last_sent'], $notification_id], true, $main_conn);
+				[$row['recovery_logged'], $row['recovery_sent'], $row['last_logged'], $row['last_sent'], $notification_id], false, $main_conn);
 	}
 
 	if (!$saved) {
-		db_rollback_transaction($main_conn);
+		// a deadlock has already rolled the transaction back
+		if ($main_conn->inTransaction()) {
+			db_rollback_transaction($main_conn);
+		}
 
 		return false;
 	}
