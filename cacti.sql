@@ -59,6 +59,8 @@ CREATE TABLE `admin_notifications_state` (
   `instance` varchar(1024) NOT NULL DEFAULT '',
   `last_logged` int(10) unsigned NOT NULL DEFAULT '0',
   `last_sent` int(10) unsigned NOT NULL DEFAULT '0',
+  `pending_logged` int(10) unsigned NOT NULL DEFAULT '0',
+  `pending_sent` int(10) unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`hash`),
   KEY `notification_id` (`notification_id`)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Each id an Administrative Notification Pattern matched, and when it was last sent';

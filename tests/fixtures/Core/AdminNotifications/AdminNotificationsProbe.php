@@ -192,9 +192,56 @@ if (getenv('CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB')) {
 	ok(db_fetch_cell_prepared('SELECT last_sent FROM admin_notifications_state WHERE hash = ?', [admin_notification_hash('remote_only')], '', true, $remote) == 12345, 'a sync keeps the remote debounce state');
 	ok(db_fetch_cell_prepared('SELECT notification_id FROM admin_notifications_state WHERE hash = ?', [admin_notification_hash('poller_down:9')], '', true, $remote) == pattern_row('poller_down:*')['id'], 'a sync points each remote instance at its copied pattern');
 
+	// a state table from before the pending counts gets them at the next sync
+	db_execute('ALTER TABLE admin_notifications_state DROP COLUMN pending_sent, DROP COLUMN pending_logged', true, $remote);
+	replicate_out_admin_notifications($remote, 2);
+	ok(db_fetch_cell("SHOW COLUMNS FROM admin_notifications_state LIKE 'pending_sent'", '', true, $remote) == 'pending_sent', 'a sync adds the pending counts to an older remote state table');
+
+	// the default database is the offline Data Collector's own, and the remote database plays the main Cacti server
+	$main_totals = 'SELECT total_logged, total_sent FROM admin_notifications WHERE pattern = "poller_down:" AND match_type = "prefix"';
+	$before      = db_fetch_row($main_totals, true, $remote);
+
+	as_collector(2, 'offline', $main);
+	ok(debounce_run_notification('poller_down:88', 7200) === true && debounce_run_notification('poller_down:88', 7200) === false, 'an offline remote Data Collector debounces on its own');
+	ok(debounce_run_notification('offline_discovery', 600) === true, 'an offline remote Data Collector discovers a notification');
+	$pending = db_fetch_row_prepared('SELECT pending_logged, pending_sent FROM admin_notifications_state WHERE hash = ?', [admin_notification_hash('poller_down:88')]);
+	ok($pending['pending_logged'] == 2 && $pending['pending_sent'] == 1, 'an offline remote Data Collector keeps the counts it could not send');
+	as_collector($saved_poller, $saved_connection, false);
+
+	ok(admin_notifications_recover($main, $remote) === true, 'recovery sends what the remote Data Collector recorded while offline');
+	$after = db_fetch_row($main_totals, true, $remote);
+	ok($after['total_logged'] == $before['total_logged'] + 2 && $after['total_sent'] == $before['total_sent'] + 1, 'the main Cacti server counts the occurrences and sends of the outage');
+	ok(db_fetch_cell_prepared('SELECT last_sent FROM admin_notifications_state WHERE hash = ?', [admin_notification_hash('poller_down:88')], '', true, $remote) >= time() - 60, 'the main Cacti server continues the debounce interval of the outage');
+	$discovery = db_fetch_row('SELECT discovered, frequency, total_logged FROM admin_notifications WHERE pattern = "offline_discovery"', true, $remote);
+	ok(is_array($discovery) && cacti_sizeof($discovery) && $discovery['discovered'] == 'on' && $discovery['frequency'] == 600 && $discovery['total_logged'] == 1, 'a notification discovered while offline is registered on the main Cacti server');
+	ok(db_fetch_cell('SELECT SUM(pending_logged + pending_sent) FROM admin_notifications_state') == 0, 'the remote Data Collector keeps nothing it has sent');
+	ok(admin_notifications_recover($main, $remote) === true && db_fetch_row($main_totals, true, $remote) == $after, 'a second recovery counts nothing twice');
+
+	// an instance whose pattern the Data Collector no longer has becomes a discovery on the main Cacti server
+	$orphan = 'INSERT INTO admin_notifications_state (hash, notification_id, instance, last_logged, pending_logged) VALUES (?, 999999, ?, 5000, 3)';
+	db_execute_prepared($orphan, [admin_notification_hash('orphan_instance'), 'orphan_instance']);
+	ok(admin_notifications_recover($main, $remote) === true && db_fetch_cell('SELECT total_logged FROM admin_notifications WHERE pattern = "orphan_instance" AND discovered = "on"', '', true, $remote) == 3, 'an instance without a pattern is registered as a discovery');
+
+	// what can not be registered, written or taken off stays pending for the next recovery
+	foreach (['recover_unregistrable', 'recover_unsaved', 'recover_unreset'] as $instance) {
+		db_execute_prepared($orphan, [admin_notification_hash($instance), $instance]);
+	}
+	db_execute("CREATE TRIGGER probe_recover_unregistrable BEFORE INSERT ON admin_notifications FOR EACH ROW BEGIN IF NEW.pattern = 'recover_unregistrable' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END", true, $remote);
+	db_execute("CREATE TRIGGER probe_recover_unsaved BEFORE INSERT ON admin_notifications_state FOR EACH ROW BEGIN IF NEW.instance = 'recover_unsaved' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END", true, $remote);
+	db_execute("CREATE TRIGGER probe_recover_unreset BEFORE UPDATE ON admin_notifications_state FOR EACH ROW BEGIN IF NEW.instance = 'recover_unreset' AND NEW.pending_logged < OLD.pending_logged THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END");
+	ok(admin_notifications_recover($main, $remote) === false, 'a recovery that could not send everything reports it');
+	ok(db_fetch_cell('SELECT COUNT(*) FROM admin_notifications_state WHERE pending_logged = 3 AND instance IN ("recover_unregistrable", "recover_unsaved", "recover_unreset")') == 3, 'what was not sent stays pending for the next recovery');
+	ok(db_fetch_cell('SELECT COALESCE(SUM(total_logged), 0) FROM admin_notifications WHERE pattern = "recover_unsaved"', '', true, $remote) == 0, 'an instance whose state was not written adds nothing to the totals');
+	db_execute('DROP TRIGGER probe_recover_unregistrable', true, $remote);
+	db_execute('DROP TRIGGER probe_recover_unsaved', true, $remote);
+	db_execute('DROP TRIGGER probe_recover_unreset');
+	db_execute('DELETE FROM admin_notifications_state WHERE instance IN ("poller_down:88", "offline_discovery", "orphan_instance", "recover_unregistrable", "recover_unsaved", "recover_unreset")');
+	db_execute('DELETE FROM admin_notifications WHERE pattern = "offline_discovery"');
+
 	db_execute('UPDATE admin_notifications SET enabled = "on", custom = "" WHERE pattern = "db_offline"');
 	db_execute('UPDATE admin_notifications SET frequency = 7200, custom = "" WHERE pattern = "missing:"');
 	db_execute('DROP TABLE IF EXISTS admin_notifications, admin_notifications_state', true, $remote);
+	ok(admin_notifications_recover($main, $remote) === true, 'a main Cacti server without the tables has nothing to recover');
 }
 
 define('IN_CACTI_INSTALL', 1);

@@ -1692,6 +1692,8 @@ function upgrade_admin_notifications_1_3_0() : void {
 			`instance` varchar(1024) NOT NULL DEFAULT '',
 			`last_logged` int(10) unsigned NOT NULL DEFAULT '0',
 			`last_sent` int(10) unsigned NOT NULL DEFAULT '0',
+			`pending_logged` int(10) unsigned NOT NULL DEFAULT '0',
+			`pending_sent` int(10) unsigned NOT NULL DEFAULT '0',
 			PRIMARY KEY (`hash`),
 			KEY `notification_id` (`notification_id`))
 			ENGINE=InnoDB
@@ -1701,6 +1703,8 @@ function upgrade_admin_notifications_1_3_0() : void {
 		// a database that ran an earlier build of this release
 		db_install_add_column('admin_notifications_state', ['name' => 'instance', 'type' => 'varchar(1024)', 'NULL' => false, 'default' => '', 'after' => 'notification_id']);
 		db_install_add_column('admin_notifications_state', ['name' => 'last_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'instance']);
+		db_install_add_column('admin_notifications_state', ['name' => 'pending_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'last_sent']);
+		db_install_add_column('admin_notifications_state', ['name' => 'pending_sent', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'pending_logged']);
 	}
 
 	// an installer loads lib/functions.php; a partial bootstrap only creates the tables

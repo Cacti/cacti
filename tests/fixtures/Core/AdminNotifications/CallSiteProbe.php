@@ -65,6 +65,13 @@ function read_config_option(string $name) : string {
 function set_config_option(string $name, mixed $value) : void {
 }
 
+// a recovery that could not send every notification recorded offline
+function admin_notifications_recover(mixed $local_conn, mixed $main_conn) : bool {
+	$GLOBALS['recovered'] = [$local_conn, $main_conn];
+
+	return false;
+}
+
 function html_escape(string $text) : string {
 	return htmlspecialchars($text, ENT_QUOTES);
 }
@@ -156,5 +163,24 @@ foreach ($sites as $file => [$prefixes, $expected]) {
 foreach (['cactid_started:1', 'poller_out_of_sync:1', 'poller_cycle_exceeded:1', 'poller_heartbeat_2', 'boost_overrun', 'poller_cores_changed:1', 'poller_interval_mismatch', 'plugin_disabled:fakeplug'] as $id) {
 	check(in_array($id, $GLOBALS['raised'], true), 'the notification ' . $id . ' was not raised under its id');
 }
+
+// poller_recovery.php sends the notifications recorded offline, and stays in recovery when it could not
+$recovery = file_get_contents($root . '/poller_recovery.php');
+check(preg_match('/^(\t\/\/ the Admin Notifications recorded while offline.*?^\t\})$/ms', $recovery, $block, PREG_OFFSET_CAPTURE) === 1, 'poller_recovery.php does not send the notifications recorded offline');
+$temporary = tempnam(sys_get_temp_dir(), 'cacti-call-site-');
+file_put_contents($temporary, '<?php namespace ' . __NAMESPACE__ . ';' . str_repeat("\n", substr_count(substr($recovery, 0, $block[1][1]), "\n")) . $block[1][0]);
+$GLOBALS['cacti_fixture_source_map'][$temporary] = realpath($root . '/poller_recovery.php');
+$transfer_failed                                 = (static function (string $__file) : bool {
+	$local_db_cnn_id  = 'local';
+	$remote_db_cnn_id = 'main';
+	$transfer_failed  = false;
+
+	require $__file;
+
+	return $transfer_failed;
+})($temporary);
+unlink($temporary);
+check($GLOBALS['recovered'] === ['local', 'main'], 'recovery did not send from this Data Collector to the main Cacti server');
+check($transfer_failed, 'a recovery that could not send the notifications left recovery');
 
 print json_encode(['passed' => count($GLOBALS['raised'])]) . PHP_EOL;
