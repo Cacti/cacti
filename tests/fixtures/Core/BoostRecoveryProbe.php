@@ -58,7 +58,7 @@ function db_execute_prepared($sql, $params = array()) {
 function poller_push_reindex_data_to_poller(...$arguments) {
 }
 
-function admin_notifications_recover($local_conn, $main_conn) {
+function admin_notifications_recover($local_conn, $main_conn, $poller_id) {
 	return empty($GLOBALS['scenario']['notifications_fail']);
 }
 

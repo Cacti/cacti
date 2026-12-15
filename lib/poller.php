@@ -2546,18 +2546,21 @@ function replicate_out_admin_notifications($conn, $remote_poller_id) {
  * offline is registered on the main Cacti server.
  *
  * The pending counts of an instance are first moved into a batch with its
- * own token.  The main Cacti server records the token with the totals in one
- * transaction, so a batch that is sent again, after a failed or uncertain
- * commit or acknowledgement, is not counted twice.  A receipt is removed
- * once the Data Collector has dropped its batch.  Occurrences recorded
- * meanwhile wait in the pending counts for the next run.
+ * own token.  The main Cacti server keeps the last token it applied for each
+ * instance of each Data Collector, in the same transaction as the totals, so
+ * a batch that is sent again, after a failed or uncertain commit or
+ * acknowledgement, is not counted twice.  A Data Collector stages a new batch
+ * of an instance only once the last one is acknowledged, so that token is
+ * all the main Cacti server needs to keep.  Occurrences recorded meanwhile
+ * wait in the pending counts for the next run.
  *
  * @param object $local_conn The connection to this Data Collector's database.
  * @param object $main_conn The connection to the main Cacti database.
+ * @param int   $poller_id  This Data Collector's id.
  *
- * @return bool True when every pending instance was sent, or none were pending.
+ * @return bool True when every pending instance was sent, none were pending, or another recovery is sending them.
  */
-function admin_notifications_recover($local_conn, $main_conn) {
+function admin_notifications_recover($local_conn, $main_conn, $poller_id) {
 	/* the database helpers read a missing connection as the local database, so nothing is sent without both */
 	$receipts = is_object($main_conn) ? db_fetch_assoc('SELECT TABLE_NAME
 		FROM information_schema.TABLES
@@ -2575,8 +2578,9 @@ function admin_notifications_recover($local_conn, $main_conn) {
 		return false;
 	}
 
-	/* a database without the recovery tables has nothing to send */
-	if (!cacti_sizeof($receipts) || !cacti_sizeof($columns)) {
+	/* a database without the recovery tables has nothing to send, and a batch another recovery holds is its to send */
+	if (!cacti_sizeof($receipts) || !cacti_sizeof($columns)
+		|| db_fetch_cell("SELECT GET_LOCK('cacti_admin_notifications_recovery', 0)", '', false, $local_conn) != 1) {
 		return true;
 	}
 
@@ -2608,50 +2612,56 @@ function admin_notifications_recover($local_conn, $main_conn) {
 	$success = is_array($rows) && $success;
 
 	foreach (is_array($rows) ? $rows : array() as $row) {
-		$sent = admin_notifications_recover_batch($row, $main_conn)
+		$success = admin_notifications_recover_batch($row, $main_conn, $poller_id)
 			&& db_execute_prepared('UPDATE admin_notifications_state
 				SET recovery_batch = "", recovery_logged = 0, recovery_sent = 0
 				WHERE hash = ?
 				AND recovery_batch = ?',
-				array($row['hash'], $row['recovery_batch']), true, $local_conn);
-
-		/* a batch the Data Collector no longer holds can not be sent again, so its receipt is no longer needed */
-		if ($sent) {
-			db_execute_prepared('DELETE FROM admin_notifications_receipts
-				WHERE batch = ?',
-				array($row['recovery_batch']), true, $main_conn);
-		}
-
-		$success = $sent && $success;
+				array($row['hash'], $row['recovery_batch']), true, $local_conn)
+			&& $success;
 	}
+
+	db_fetch_cell("SELECT RELEASE_LOCK('cacti_admin_notifications_recovery')", '', false, $local_conn);
 
 	return $success;
 }
 
 /**
  * Adds one staged batch of a remote Data Collector to the main Cacti server,
- * unless its token shows that it was added before.
+ * unless the token it last applied for the instance shows that it was added
+ * before.
  *
- * @param array $row The staged instance, with the Data Collector's pattern for it.
+ * @param array $row       The staged instance, with the Data Collector's pattern for it.
  * @param object $main_conn The connection to the main Cacti database.
+ * @param int   $poller_id This Data Collector's id.
  *
  * @return bool True when the batch is on the main Cacti server.
  */
-function admin_notifications_recover_batch($row, $main_conn) {
+function admin_notifications_recover_batch($row, $main_conn, $poller_id) {
 	$notification_id = admin_notifications_recover_pattern($row, $main_conn);
 
 	if (!$notification_id || !db_begin_transaction($main_conn)) {
 		return false;
 	}
 
-	/* a statement is not retried on its own, as a deadlock rolls back the whole transaction */
-	$saved = db_execute_prepared('INSERT IGNORE INTO admin_notifications_receipts
-		(batch, received)
-		VALUES (?, ?)',
-		array($row['recovery_batch'], time()), false, $main_conn);
+	/* a pattern deleted since it was found rolls the batch back, to be found again by the next run */
+	$pattern = db_fetch_row_prepared('SELECT id
+		FROM admin_notifications
+		WHERE id = ?
+		FOR UPDATE',
+		array($notification_id), false, $main_conn);
 
-	/* a batch whose token is already there was added by an earlier run */
-	if ($saved && db_affected_rows($main_conn) > 0) {
+	$receipt = db_fetch_row_prepared('SELECT batch
+		FROM admin_notifications_receipts
+		WHERE poller_id = ?
+		AND hash = ?
+		FOR UPDATE',
+		array($poller_id, $row['hash']), false, $main_conn);
+
+	$saved = is_array($pattern) && cacti_sizeof($pattern) && is_array($receipt);
+
+	/* a statement is not retried on its own, as a deadlock rolls back the whole transaction */
+	if ($saved && ($receipt['batch'] ?? '') !== $row['recovery_batch']) {
 		$saved = db_execute_prepared('INSERT INTO admin_notifications_state
 			(hash, notification_id, instance, last_logged, last_sent)
 			VALUES (?, ?, ?, ?, ?)
@@ -2665,7 +2675,11 @@ function admin_notifications_recover_batch($row, $main_conn) {
 					last_logged = GREATEST(last_logged, ?),
 					last_sent = GREATEST(last_sent, ?)
 				WHERE id = ?',
-				array($row['recovery_logged'], $row['recovery_sent'], $row['last_logged'], $row['last_sent'], $notification_id), false, $main_conn);
+				array($row['recovery_logged'], $row['recovery_sent'], $row['last_logged'], $row['last_sent'], $notification_id), false, $main_conn)
+			&& db_execute_prepared('REPLACE INTO admin_notifications_receipts
+				(poller_id, hash, batch, received)
+				VALUES (?, ?, ?, ?)',
+				array($poller_id, $row['hash'], $row['recovery_batch'], time()), false, $main_conn);
 	}
 
 	if (!$saved) {

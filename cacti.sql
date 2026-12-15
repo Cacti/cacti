@@ -54,11 +54,12 @@ CREATE TABLE `admin_notifications` (
 --
 
 CREATE TABLE `admin_notifications_receipts` (
+  `poller_id` int(10) unsigned NOT NULL DEFAULT '0',
+  `hash` char(32) NOT NULL DEFAULT '',
   `batch` char(32) NOT NULL DEFAULT '',
   `received` int(10) unsigned NOT NULL DEFAULT '0',
-  PRIMARY KEY (`batch`),
-  KEY `received` (`received`)
-) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='The batches of notifications Remote Data Collectors sent on recovery';
+  PRIMARY KEY (`poller_id`, `hash`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='The last batch of each notification instance a Remote Data Collector sent on recovery';
 
 --
 -- Table structure for table `admin_notifications_state`

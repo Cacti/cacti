@@ -129,13 +129,14 @@ function upgrade_1_2_32_admin_notifications() {
 
 	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_receipts'")) {
 		db_install_execute("CREATE TABLE IF NOT EXISTS `admin_notifications_receipts` (
+			`poller_id` int(10) unsigned NOT NULL DEFAULT '0',
+			`hash` char(32) NOT NULL DEFAULT '',
 			`batch` char(32) NOT NULL DEFAULT '',
 			`received` int(10) unsigned NOT NULL DEFAULT '0',
-			PRIMARY KEY (`batch`),
-			KEY `received` (`received`))
+			PRIMARY KEY (`poller_id`, `hash`))
 			ENGINE=InnoDB
 			ROW_FORMAT=Dynamic
-			COMMENT='The batches of notifications Remote Data Collectors sent on recovery'");
+			COMMENT='The last batch of each notification instance a Remote Data Collector sent on recovery'");
 	}
 
 	/* an installer loads lib/functions.php; a partial bootstrap only creates the tables */
