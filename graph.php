@@ -334,6 +334,11 @@ case 'view':
 
 	break;
 case 'zoom':
+	/* a removed archive matches no archive of the graph, so use all of its archives instead */
+	if (!cacti_sizeof($rras)) {
+		$rras = get_associated_rras(get_request_var('local_graph_id'), ' AND dspr.id IS NOT NULL');
+	}
+
 	/* find the maximum time span a graph can show */
 	$max_timespan=1;
 	if (cacti_sizeof($rras)) {

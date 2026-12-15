@@ -154,7 +154,17 @@ function db_fetch_cell_prepared($sql, $params = array()) {
 function db_fetch_row_prepared($sql, $params = array()) {
 	probe_record('queries', array(preg_replace('/\s+/', ' ', trim($sql)), $params));
 
+	if (isset($GLOBALS['probe']['scenario']['rows'])) {
+		return $GLOBALS['probe']['scenario']['rows'][$params[0]] ?? array();
+	}
+
 	return $GLOBALS['probe']['scenario']['row'] ?? array();
+}
+
+function get_associated_rras($local_graph_id, $sql_where = '') {
+	probe_record('calls', array('get_associated_rras', $local_graph_id, $sql_where));
+
+	return $GLOBALS['probe']['scenario']['all_rras'] ?? array();
 }
 
 function db_fetch_assoc_prepared($sql, $params = array()) {
@@ -340,7 +350,7 @@ switch ($scenario['case']) {
 
 		break;
 	case 'graph_zoom_rra':
-		$vars   = probe_block('graph.php', '/^(\t\/\* fetch information for the current RRA.*?\n\t\$rra\[\'timespan\'\] = [^\n]*\n)/ms', array('rras' => $scenario['rras']));
+		$vars   = probe_block('graph.php', '/^(\t\/\* a removed archive matches no archive.*?\n\t\$rra\[\'timespan\'\] = [^\n]*\n)/ms', array('rras' => $scenario['rras']));
 		$result = $vars['rra'];
 
 		probe_record('rra_id', get_request_var('rra_id'));

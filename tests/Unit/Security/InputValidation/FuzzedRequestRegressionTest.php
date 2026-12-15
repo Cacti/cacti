@@ -43,13 +43,23 @@ test('graph zoom without a numeric rra_id shows the first RRA of the graph', fun
 	$row = array('id' => 3, 'step' => 300, 'steps' => 6, 'name' => 'Weekly', 'rows' => 700);
 
 	foreach (array(array('rra_id' => 'all'), array()) as $request) {
-		$zoom = fuzzed_request('graph_zoom_rra', $request, array('rras' => array(array('id' => 3)), 'row' => $row));
+		$zoom = fuzzed_request('graph_zoom_rra', $request, array('rras' => array(array('id' => 3, 'steps' => 6, 'rows' => 700, 'rrd_step' => 300)), 'row' => $row));
 
 		expect($zoom['result'])->toBe($row + array('timespan' => 1260000))
 			->and(array_column($zoom['queries'], 1))->toBe(array(array(3)))
 			->and($zoom['rra_id'] ?? null)->toBe(array(3))
 			->and($zoom['warnings'])->toBe(array());
 	}
+});
+
+test('graph zoom for a removed RRA shows the first remaining RRA of the graph', function () {
+	$row  = array('id' => 3, 'step' => 300, 'steps' => 6, 'name' => 'Weekly', 'rows' => 700);
+	$zoom = fuzzed_request('graph_zoom_rra', array('rra_id' => '99', 'local_graph_id' => '7'), array('rras' => array(), 'all_rras' => array(array('id' => 3, 'steps' => 6, 'rows' => 700, 'rrd_step' => 300)), 'rows' => array(3 => $row)));
+
+	expect($zoom['result'])->toBe($row + array('timespan' => 1260000))
+		->and($zoom['calls'])->toBe(array(array('get_associated_rras', '7', ' AND dspr.id IS NOT NULL')))
+		->and($zoom['rra_id'] ?? null)->toBe(array(3))
+		->and($zoom['warnings'])->toBe(array());
 });
 
 test('graph zoom for a graph without an RRA says so instead of reading an empty row', function () {

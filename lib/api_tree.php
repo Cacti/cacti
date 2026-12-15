@@ -676,6 +676,11 @@ function api_tree_move_node($tree_id, $node_id, $new_parent, $new_position) {
  * @return bool True if the parent is the root or an item of the tree.
  */
 function api_tree_parent_allowed($tree_id, $parent_id) {
+	/* a fractional id such as 0.9 would be rounded by the parent column */
+	if (!ctype_digit((string) $parent_id)) {
+		return false;
+	}
+
 	if ((int) $parent_id === 0) {
 		return true;
 	}

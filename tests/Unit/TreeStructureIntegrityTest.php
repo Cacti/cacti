@@ -118,6 +118,7 @@ test('a new item is only added under the root or a branch of the same tree', fun
 	'create under a branch'           => ['create', 'tbranch:4', [4]],
 	'create under another tree'       => ['create', 'tbranch:10', []],
 	'create under a deleted branch'   => ['create', 'tbranch:99', []],
+	'create under a fractional root'  => ['create', 'tbranch:0.9', []],
 	'copy under a branch'             => ['copy', 'tbranch:4', [4]],
 	'copy under another tree'         => ['copy', 'tbranch:10', []],
 ]);
