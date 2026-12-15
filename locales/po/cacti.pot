@@ -17520,11 +17520,11 @@ msgstr ""
 msgid "Plugin is not compatible (Pre-1.x)"
 msgstr ""
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 msgid "Plugin directories can not include spaces"
 msgstr ""
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 #, php-format
 msgid "Plugin directory is not correct.  Should be '%s' but is '%s'"
 msgstr ""
@@ -20487,4 +20487,59 @@ msgstr ""
 
 #: lib/auth.php
 msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
+msgstr ""
+
+#: automation_graph_rules.php
+msgid "Graph Rule not found."
+msgstr ""
+
+#: automation_snmp.php
+msgid "SNMP Option Set not found."
+msgstr ""
+
+#: automation_templates.php
+msgid "Automation Template not found."
+msgstr ""
+
+#: cdef.php
+msgid "CDEF not found."
+msgstr ""
+
+#: data_input.php
+msgid "Data Input Method or Field not found."
+msgstr ""
+
+#: data_source_profiles.php
+msgid "Data Source Profile not found."
+msgstr ""
+
+#: data_templates.php
+msgid "Data Template not found."
+msgstr ""
+
+#: host_templates.php
+msgid "Device Template not found."
+msgstr ""
+
+#: lib/plugins.php
+#, php-format
+msgid "The setup.php of Plugin %s has errors and could not be loaded.  See the Cacti log for details."
+msgstr ""
+
+#: managers.php
+msgid "SNMP Notification Receiver not found."
+msgstr ""
+
+#: plugins.php
+#, php-format
+msgid "Plugin %s can not be installed.  It is not compatible, %s"
+msgstr ""
+
+#: plugins.php
+#, php-format
+msgid "Plugin '%s' can not be Uninstalled because it is still required by: '%s'"
+msgstr ""
+
+#: pollers.php
+msgid "Data Collector not found."
 msgstr ""

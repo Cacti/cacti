@@ -33,3 +33,38 @@ test('background installation always releases its lock and propagates failure', 
 	expect($source)->toContain("set_config_option('installer_running', '');");
 	expect($source)->toContain('exit($completed ? 0 : 1);');
 });
+
+require_once $root . '/tests/Helpers/CactiStubs.php';
+require_once $root . '/include/global_constants.php';
+require_once $root . '/lib/functions.php';
+require_once $root . '/install/functions.php';
+require_once $root . '/lib/installer.php';
+
+test('the background installer names no runtime and that is not an error', function () {
+	$installer = (new ReflectionClass(Installer::class))->newInstanceWithoutConstructor();
+
+	$installer->setRuntime();
+	$errors = (new ReflectionProperty(Installer::class, 'errors'))->getValue($installer);
+
+	expect($errors)->toBeEmpty();
+
+	$installer->setRuntime('Bogus');
+
+	expect((new ReflectionProperty(Installer::class, 'errors'))->getValue($installer))->toHaveKey('');
+});
+
+test('install timestamps are reported in the server time zone', function () {
+	$zone = date_default_timezone_get();
+
+	date_default_timezone_set('America/New_York');
+
+	try {
+		$date = Installer::dateFromMicrotime('1797274157.3614');
+
+		expect($date->format('Y-m-d H:i:s'))->toBe('2026-12-14 13:49:17')
+			->and(Installer::dateFromMicrotime('1797274157')->format('H:i:s'))->toBe('13:49:17')
+			->and(Installer::dateFromMicrotime('not a time')->getTimestamp())->toBeGreaterThanOrEqual(time() - 5);
+	} finally {
+		date_default_timezone_set($zone);
+	}
+});

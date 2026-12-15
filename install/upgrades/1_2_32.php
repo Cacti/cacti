@@ -55,9 +55,60 @@ function upgrade_to_1_2_32() {
 	db_install_add_column('host', array('name' => 'stream_state', 'type' => 'tinyint(3)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'stream_availability'));
 	db_install_add_column('host', array('name' => 'stream_state_time', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'stream_state'));
 
+	upgrade_1_2_32_schema_alignment();
+
 	upgrade_1_2_32_boost_tables();
 
 	upgrade_1_2_32_input_data();
+}
+
+/**
+ * Brings older databases in line with cacti.sql where it changed without an
+ * upgrade step: the redundant data_input_field_id index 1.2.31 installed, the
+ * last_updated columns a server with explicit_defaults_for_timestamp created
+ * nullable from the old definitions, and the ON UPDATE clause that made
+ * aggregate_graphs.created track the last change before 1.2.31.  Boost's
+ * MEMORY work table of older releases is dropped so that it is recreated
+ * with the run columns; Boost empties it between runs.
+ *
+ * @return void
+ */
+function upgrade_1_2_32_schema_alignment() {
+	if (db_table_exists('poller_output_boost_local_data_ids') && !db_column_exists('poller_output_boost_local_data_ids', 'run_id')) {
+		db_install_drop_table('poller_output_boost_local_data_ids');
+	}
+
+	if (db_table_exists('data_input_data')) {
+		db_install_drop_key('data_input_data', 'KEY', 'data_input_field_id');
+	}
+
+	foreach (array('host', 'host_snmp_cache', 'poller_command', 'poller_item') as $table) {
+		if (!db_table_exists($table)) {
+			continue;
+		}
+
+		$column = db_fetch_row("SHOW COLUMNS FROM `$table` LIKE 'last_updated'");
+
+		if (!cacti_sizeof($column) || strtoupper($column['Null']) != 'YES') {
+			continue;
+		}
+
+		db_install_execute("UPDATE `$table`
+			SET last_updated = CURRENT_TIMESTAMP
+			WHERE last_updated IS NULL");
+
+		db_install_execute("ALTER TABLE `$table`
+			MODIFY COLUMN `last_updated` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP");
+	}
+
+	if (db_table_exists('aggregate_graphs')) {
+		$column = db_fetch_row("SHOW COLUMNS FROM `aggregate_graphs` LIKE 'created'");
+
+		if (cacti_sizeof($column) && stripos($column['Extra'], 'on update') !== false) {
+			db_install_execute('ALTER TABLE `aggregate_graphs`
+				MODIFY COLUMN `created` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP');
+		}
+	}
 }
 
 /**

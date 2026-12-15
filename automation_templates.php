@@ -384,6 +384,14 @@ function template_edit() {
 			WHERE id = ?',
 			array(get_request_var('id')));
 
+		if (!cacti_sizeof($host_template)) {
+			raise_message('automation_template_not_found', __('Automation Template not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_header('automation_templates.php');
+
+			exit;
+		}
+
 		if (isset($template_names[$host_template['host_template']])) {
 			$header_label = __esc('Automation Templates [edit: %s]', $template_names[$host_template['host_template']]);
 		} else {

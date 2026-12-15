@@ -245,9 +245,23 @@ if ($host_id === false) {
 			case POLLER_COMMAND_PURGE:
 				$device_id = $command['command'];
 
-				api_device_purge_from_remote($device_id, $poller_id);
-				$completed = true;
-				cacti_log("Device[$device_id] PURGE: Purged successfully.", true, 'PCOMMAND', $verbosity);
+				/* a device assigned back to this collector after the purge was queued is kept */
+				$device = db_fetch_row_prepared('SELECT poller_id
+					FROM host
+					WHERE id = ?',
+					array($device_id), true, $poller_db_cnn_id);
+
+				if ($device === false) {
+					$completed = false;
+					cacti_log("Device[$device_id] PURGE: Unable to read the Device assignment, retaining command for retry.", true, 'PCOMMAND', $verbosity);
+				} elseif (cacti_sizeof($device) && $device['poller_id'] == $poller_id) {
+					$completed = true;
+					cacti_log("Device[$device_id] PURGE: Skipped, the Device is assigned to this Data Collector again.", true, 'PCOMMAND', $verbosity);
+				} else {
+					api_device_purge_from_remote($device_id, $poller_id);
+					$completed = true;
+					cacti_log("Device[$device_id] PURGE: Purged successfully.", true, 'PCOMMAND', $verbosity);
+				}
 
 				break;
 			default:

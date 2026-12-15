@@ -66,7 +66,7 @@ if (!isset_request_var('image_format')) {
 		break;
 	}
 } else {
-	switch(strtolower(get_nfilter_request_var('image_format'))) {
+	switch(strtolower(get_filter_request_var('image_format', FILTER_DEFAULT))) {
 	case 'png':
 		$gtype = 'png';
 		break;

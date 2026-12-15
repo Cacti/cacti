@@ -882,23 +882,21 @@
 		"file": "cli/repair_graphs.php",
 		"needles": [
 			[
-				"$graph_templates_items_wrong = db_fetch_assoc_prepared('select id, task_item_id from graph_templates_item WHERE task_item_id != ? and graph_template_id = ? and local_graph_id = ? and local_graph_template_item_id in (select id from graph_templates_item where local_graph_template_item_id=0 and local_graph_id=0 and task_item_id=(select id from data_template_rrd where local_data_template_rrd_id=0 and local_data_id=0 and data_template_id = ?))',"
+				"$graph_templates_items_wrong = db_fetch_assoc_prepared('SELECT gti.id, gti.task_item_id, dtr.id AS correct_id"
 			]
 		],
 		"locals": {
-			"rrd_data": [
-				{
-					"id": 101
-				}
-			],
-			"graph_template_id": 102,
+			"data_template_id": 101,
+			"ds": {
+				"id": 102
+			},
 			"g": {
 				"id": 103
 			},
-			"data_template_id": 104
+			"graph_template_id": 104
 		},
 		"function": "db_fetch_assoc_prepared",
-		"sql": "select id, task_item_id from graph_templates_item WHERE task_item_id != ? and graph_template_id = ? and local_graph_id = ? and local_graph_template_item_id in (select id from graph_templates_item where local_graph_template_item_id=0 and local_graph_id=0 and task_item_id=(select id from data_template_rrd where local_data_template_rrd_id=0 and local_data_id=0 and data_template_id = ?))",
+		"sql": "SELECT gti.id, gti.task_item_id, dtr.id AS correct_id FROM graph_templates_item AS gti INNER JOIN graph_templates_item AS tgi ON tgi.id = gti.local_graph_template_item_id AND tgi.local_graph_id = 0 INNER JOIN data_template_rrd AS trrd ON trrd.id = tgi.task_item_id AND trrd.local_data_id = 0 AND trrd.data_template_id = ? INNER JOIN data_template_rrd AS dtr ON dtr.local_data_template_rrd_id = trrd.id AND dtr.local_data_id = ? WHERE gti.local_graph_id = ? AND gti.graph_template_id = ? AND gti.task_item_id != dtr.id ORDER BY gti.id",
 		"params": [
 			101,
 			102,

@@ -45,6 +45,42 @@ $cases = [
 
 $result = [];
 
+/* a refused value ends the request in production, here it ends the case */
+function die_html_input_error($variable = '', $value = '', $message = '') {
+	throw new RuntimeException('refused ' . $variable . ' ' . (is_array($value) ? json_encode($value) : $value));
+}
+
+/* what validate_store_request_vars() makes of one request, or the refusal */
+function probe_store(array $filters, array $request) {
+	$_SESSION = [];
+	$_REQUEST = $request;
+	$_GET     = $request;
+
+	$GLOBALS['_CACTI_REQUEST'] = [];
+
+	try {
+		validate_store_request_vars($filters, 'sess_arr');
+	} catch (RuntimeException $e) {
+		return $e->getMessage();
+	}
+
+	return get_request_var(array_key_first($filters));
+}
+
+/* what get_filter_request_var() makes of one request, or the refusal */
+function probe_filter(string $name, $value, int $filter = FILTER_VALIDATE_INT, array $options = []) {
+	$_REQUEST = [$name => $value];
+	$_GET     = $_REQUEST;
+
+	$GLOBALS['_CACTI_REQUEST'] = [];
+
+	try {
+		return get_filter_request_var($name, $filter, $options);
+	} catch (RuntimeException $e) {
+		return $e->getMessage();
+	}
+}
+
 /* the row count a page reads after a request, or a stored session value, for $filters */
 function probe_rows(array $filters, ?string $requested, ?string $stored = null) {
 	$_SESSION = ($stored === null ? [] : ['sess_default_rows' => $stored]);
@@ -88,5 +124,16 @@ print json_encode(array_merge($result, [
 		'quote'   => validate_is_regex("Bob's"),
 		'slash'   => validate_is_regex('eth0/1'),
 		'invalid' => validate_is_regex('(unclosed') === true,
+	],
+	'arrays' => [
+		'store_regex'    => probe_store(['rfilter' => ['filter' => FILTER_VALIDATE_IS_REGEX, 'default' => '']], ['rfilter' => ['x']]),
+		'store_list'     => probe_store(['graph_template_id' => ['filter' => FILTER_VALIDATE_IS_NUMERIC_LIST, 'default' => '']], ['graph_template_id' => ['1']]),
+		'store_callback' => probe_store(['sort_direction' => ['filter' => FILTER_CALLBACK, 'default' => 'ASC', 'options' => ['options' => 'sanitize_search_string']]], ['sort_direction' => ['DESC']]),
+		'store_numeric'  => probe_store(['graph_ids' => ['filter' => FILTER_VALIDATE_IS_NUMERIC_ARRAY, 'default' => []]], ['graph_ids' => ['1', '2']]),
+		'store_scalar'   => probe_store(['sort_direction' => ['filter' => FILTER_CALLBACK, 'default' => 'ASC', 'options' => ['options' => 'sanitize_search_string']]], ['sort_direction' => 'DESC']),
+		'get_int'        => probe_filter('id', ['1']),
+		'get_list'       => probe_filter('graph_template_id', ['1'], FILTER_VALIDATE_IS_NUMERIC_LIST),
+		'get_required'   => probe_filter('ids', ['1', '2'], FILTER_VALIDATE_INT, ['flags' => FILTER_REQUIRE_ARRAY]),
+		'get_scalar'     => probe_filter('id', '7'),
 	],
 ]));

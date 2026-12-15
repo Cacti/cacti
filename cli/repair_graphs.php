@@ -162,41 +162,43 @@ if (cacti_sizeof($graph)) {
 			continue;
 		}
 
-		/*
-		// Here we will find graph items that should point to our data template
-		// Get templated rrd id for given data template
-		select id from data_template_rrd where local_data_template_rrd_id=0 and local_data_id=0 and data_template_id=520
-		// Get templated graph->rrd association
-		select id from graph_templates_item where local_graph_template_item_id=0 and local_graph_id=0 and task_item_id=
-		// Get graph associations which corresponds to supplied data template
-		select id from graph_templates_item where local_graph_id=$g["id"] and local_graph_template_item_id in
-		// But I'm too lazy to write such a lot of code, so let's better make one long query below
-		*/
+		/* each item of the graph template names an item of the data template, and the data source has its own copy of that item */
+		$graph_templates_items_wrong = db_fetch_assoc_prepared('SELECT gti.id, gti.task_item_id, dtr.id AS correct_id
+			FROM graph_templates_item AS gti
+			INNER JOIN graph_templates_item AS tgi
+			ON tgi.id = gti.local_graph_template_item_id
+			AND tgi.local_graph_id = 0
+			INNER JOIN data_template_rrd AS trrd
+			ON trrd.id = tgi.task_item_id
+			AND trrd.local_data_id = 0
+			AND trrd.data_template_id = ?
+			INNER JOIN data_template_rrd AS dtr
+			ON dtr.local_data_template_rrd_id = trrd.id
+			AND dtr.local_data_id = ?
+			WHERE gti.local_graph_id = ?
+			AND gti.graph_template_id = ?
+			AND gti.task_item_id != dtr.id
+			ORDER BY gti.id',
+			array($data_template_id, $ds['id'], $g['id'], $graph_template_id));
 
-		$graph_templates_items_wrong = db_fetch_assoc_prepared('select id, task_item_id from graph_templates_item WHERE task_item_id != ? and graph_template_id = ? and local_graph_id = ? and local_graph_template_item_id in (select id from graph_templates_item where local_graph_template_item_id=0 and local_graph_id=0 and task_item_id=(select id from data_template_rrd where local_data_template_rrd_id=0 and local_data_id=0 and data_template_id = ?))', array($rrd_data[0]['id'], $graph_template_id, $g['id'], $data_template_id));
 		if (!cacti_sizeof($graph_templates_items_wrong)) {
 			// Everything correct here.
 			continue;
-		} else {
-			foreach($graph_templates_items_wrong as $graph_templates_item_wrong) {
-				// Here is a list of graph_templates_item ids to be fixed and their wrong task_item_id
-				$graph_templates_item[] = $graph_templates_item_wrong["id"];
-				$task_item_id[] = $graph_templates_item_wrong["task_item_id"];
+		}
+
+		print 'Host ' . $g['host_id'] . ', graph ' . $g['id'] . ', graph item ' . implode(',', array_column($graph_templates_items_wrong, 'id')) . ', task_item_id ' . implode(',', array_column($graph_templates_items_wrong, 'task_item_id')) . '->' . implode(',', array_column($graph_templates_items_wrong, 'correct_id')) . "\n";
+
+		foreach ($graph_templates_items_wrong as $item) {
+			$query = 'UPDATE graph_templates_item SET task_item_id=' . (int) $item['correct_id'] . ' WHERE id=' . (int) $item['id'] . ' AND local_graph_id=' . (int) $g['id'];
+
+			if ($show_sql) {
+				print $query . ";\n";
+			}
+
+			if ($execute) {
+				db_execute($query);
 			}
 		}
-
-		print "Host " . $g["host_id"] . ", graph " . $g["id"] . ", graph item " . implode(",",$graph_templates_item) . ", task_item_id " . implode(",",$task_item_id) . "->" . $rrd_data[0]["id"] . "\n";
-
-		$query = "UPDATE graph_templates_item SET task_item_id=" . $rrd_data[0]["id"] . " WHERE task_item_id!=" . $rrd_data[0]["id"] . " and graph_template_id=" . $graph_template_id . " and local_graph_id=" . $g["id"] . " and id in (" . implode(",",$graph_templates_item) . ")";
-
-		if ($show_sql) {
-			print $query . ";\n";
-		}
-		if ($execute) {
-			db_execute($query);
-		}
-		unset($graph_templates_item);
-		unset($task_item_id);
 	}
 }
 

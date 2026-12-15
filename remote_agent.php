@@ -278,18 +278,30 @@ function remote_client_authorized() {
 		return false;
 	}
 
-	/* Forward-verify PTR result to prevent DNS spoofing */
+	/* Forward-verify PTR result to prevent DNS spoofing.  The reverse lookup
+	 * goes through the system resolver, which also reads the hosts file, so the
+	 * forward lookup must accept its answers as well as those of DNS. */
 	$forward_records = dns_get_record($client_name, DNS_A | DNS_AAAA);
 	$forward_match   = false;
 
-	if (is_array($forward_records)) {
-		foreach ($forward_records as $record) {
-			$ip = isset($record['ip']) ? $record['ip'] : (isset($record['ipv6']) ? $record['ipv6'] : '');
+	if (!is_array($forward_records)) {
+		$forward_records = array();
+	}
 
-			if (remote_agent_same_address($ip, $client_addr)) {
-				$forward_match = true;
-				break;
-			}
+	$resolved = gethostbynamel($client_name);
+
+	if (is_array($resolved)) {
+		foreach ($resolved as $ip) {
+			$forward_records[] = array('ip' => $ip);
+		}
+	}
+
+	foreach ($forward_records as $record) {
+		$ip = isset($record['ip']) ? $record['ip'] : (isset($record['ipv6']) ? $record['ipv6'] : '');
+
+		if (remote_agent_same_address($ip, $client_addr)) {
+			$forward_match = true;
+			break;
 		}
 	}
 

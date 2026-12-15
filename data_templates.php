@@ -57,11 +57,6 @@ switch (get_request_var('action')) {
 		template_rrd_remove();
 
 		break;
-	case 'template_remove':
-		template_remove();
-
-		header('Location: data_templates.php?header=false');
-		break;
 	case 'template_edit':
 		top_header();
 
@@ -707,6 +702,14 @@ function template_edit() {
 			FROM data_template
 			WHERE id = ?',
 			array(get_request_var('id')));
+
+		if (!cacti_sizeof($template)) {
+			raise_message('data_template_not_found', __('Data Template not found.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_header('data_templates.php');
+
+			exit;
+		}
 
 		if (cacti_sizeof($template_data)) {
 			$snmp_data = db_fetch_row_prepared('SELECT *

@@ -1,0 +1,268 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+/*
+ * Requests found by fuzzing the web UI that ended in HTTP 500 or a PHP
+ * warning. Each test fails on the code before the fix.
+ */
+
+$root = dirname(__DIR__, 4);
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+/* runs one case of tests/fixtures/Core/FuzzedRequestProbe.php with the request given */
+function fuzzed_request(string $case, array $request, array $scenario = array()) : array {
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/FuzzedRequestProbe.php', array(json_encode(array('case' => $case, 'request' => $request) + $scenario)));
+}
+
+/* the request ended with the Validation Error page for $variable, before anything used the value */
+function expect_validation_error(array $result, string $variable) : void {
+	expect($result['finished'])->toBeFalse()
+		->and($result['output'])->toContain('Validation error for variable ' . $variable . ' with a value of')
+		->and($result['log'][0])->toContain('"variable":"' . $variable . '"')
+		->and($result['queries'])->toBe(array())
+		->and($result['warnings'])->toBe(array());
+}
+
+test('graph zoom treats an empty graph_start or graph_end as not given', function () {
+	$zoom = fuzzed_request('graph_zoom', array('graph_end' => '', 'graph_start' => ''));
+
+	expect($zoom['result'])->toBe(array('end' => -300, 'start' => -86400))
+		->and($zoom['warnings'])->toBe(array());
+
+	expect_validation_error(fuzzed_request('graph_input', array('thumbnails' => array('x'))), 'thumbnails');
+});
+
+test('a value refused by its filter is shown escaped on the Validation Error page', function () {
+	$result = fuzzed_request('graph_input', array('view_type' => '<b>'));
+
+	expect_validation_error($result, 'view_type');
+	expect($result['output'])->toContain('with a value of &lt;b&gt;.');
+});
+
+test('the remove actions without a handler function are gone', function () use ($root) {
+	expect(file_get_contents($root . '/data_sources.php'))->not->toContain("case 'ds_remove':")
+		->and(file_get_contents($root . '/data_templates.php'))->not->toContain("case 'template_remove':")
+		->and(file_get_contents($root . '/color_templates_items.php'))->not->toContain("case 'item':")
+		->and(file_get_contents($root . '/graph_templates_items.php'))->not->toContain("case 'item':")
+		->and(file_get_contents($root . '/graph_templates.php'))->not->toContain("case 'input_edit':")
+		->and(file_get_contents($root . '/graph_templates.php'))->not->toContain("case 'input_remove':");
+});
+
+test('the rule edit pages validate the name they echo back', function ($file, $function) use ($root) {
+	$source = file_get_contents($root . '/' . $file);
+
+	preg_match('/\nfunction ' . $function . '\(.*?\n}\n/s', $source, $match);
+
+	$check = strpos($match[0], "get_filter_request_var('name', FILTER_DEFAULT);");
+	$use   = strpos($match[0], "\$rule['name'] = get_request_var('name');");
+
+	expect($check)->not->toBeFalse()
+		->and($use)->not->toBeFalse()
+		->and($check)->toBeLessThan($use);
+})->with(array(
+	array('automation_graph_rules.php', 'automation_graph_rules_edit'),
+	array('automation_tree_rules.php', 'automation_tree_rules_edit'),
+));
+
+test('the graph preview validates the external id before it queries with it', function () {
+	expect_validation_error(fuzzed_request('graph_preview', array('external_id' => array('x'))), 'external_id');
+
+	$found = fuzzed_request('graph_preview', array('external_id' => 'ext-1'), array('cell' => '12'));
+
+	expect($found['queries'])->toBe(array(array('SELECT id FROM host WHERE external_id = ?', array('ext-1'))))
+		->and($found['result'])->toBe('12');
+});
+
+test('the utilities log viewer validates the file name before basename()', function () use ($root) {
+	$source = file_get_contents($root . '/utilities.php');
+
+	expect($source)->toContain("\tget_filter_request_var('filename', FILTER_DEFAULT);\n\n\t\$logfile = basename(get_nfilter_request_var('filename'));");
+});
+test('the graph image endpoints validate image_format before strtolower()', function ($case) {
+	expect_validation_error(fuzzed_request($case, array('image_format' => array('svg'))), 'image_format');
+	expect(fuzzed_request($case, array('image_format' => 'SVG'))['result'])->toBe('svg+xml');
+})->with(array('graph_image', 'graph_json'));
+
+test('the realtime graph validates image_format with its other request variables', function () {
+	expect_validation_error(fuzzed_request('graph_realtime_input', array('image_format' => array('png'))), 'image_format');
+	expect(fuzzed_request('graph_realtime_input', array('image_format' => 'png'))['result'])->toBe('validated');
+});
+
+test('the save forms do not hand an array field to strlen() or isset()', function () use ($root) {
+	$templates = file_get_contents($root . '/graph_templates.php');
+	$devices   = file_get_contents($root . '/host_templates.php');
+
+	expect($templates)->not->toContain("strlen(get_nfilter_request_var('upper_limit'))")
+		->and($templates)->not->toContain("strlen(get_nfilter_request_var('lower_limit'))")
+		->and($templates)->toContain("get_nfilter_request_var('upper_limit') === ''")
+		->and($templates)->toContain("(empty(\$graph_template_id) ? \$request_template_id : \$graph_template_id)")
+		->and($devices)->toContain("is_string(\$class) && isset(\$device_classes[\$class])");
+});
+
+test('the network save validates the id it redirects to', function () {
+	expect_validation_error(fuzzed_request('network_save', array('id' => array('1'), 'save_component_network' => '1')), 'id');
+
+	$saved = fuzzed_request('network_save', array('id' => '7', 'save_component_network' => '1'));
+
+	expect($saved['calls'])->toBe(array('api_networks_save'))
+		->and($saved['headers'])->toBe(array('Location: automation_networks.php?header=false&action=edit&id=7'));
+});
+
+test('a page refuses tab, report, id or node sent as an array before it draws anything', function ($variable) {
+	$result = fuzzed_request('global_scalar', array($variable => array('x')));
+
+	expect($result['finished'])->toBeFalse()
+		->and($result['output'])->toBe('Validation Error')
+		->and($result['log'][0])->toContain('"variable":"' . $variable . '"');
+})->with(array('tab', 'report', 'id', 'node'));
+
+test('a page takes tab, report, id and node sent as single values', function () {
+	expect(fuzzed_request('global_scalar', array('tab' => 'general', 'id' => '3'))['result'])->toBe('passed');
+});
+test('a path with a NUL byte is never inside a base directory', function () use ($root) {
+	require_once $root . '/lib/functions.php';
+
+	expect(cacti_path_is_within($root . "/resource\0/x.xml", $root))->toBeFalse()
+		->and(cacti_path_is_within(array($root . '/resource'), $root))->toBeFalse()
+		->and(cacti_path_is_within($root . '/resource/snmp_queries', $root))->toBeTrue();
+});
+
+test('the save and lookup handlers keep array values away from trim(), LIKE and redirects', function () use ($root) {
+	$queries = file_get_contents($root . '/data_queries.php');
+	$host    = file_get_contents($root . '/host.php');
+	$groups  = file_get_contents($root . '/user_group_admin.php');
+	$colors  = file_get_contents($root . '/color_templates.php');
+
+	expect($queries)->toContain("form_input_validate(is_string(\$xml_path) ? trim(\$xml_path) : \$xml_path, 'xml_path', '', false, 3);")
+		->and($host)->toContain("trim(is_string(get_nfilter_request_var('hostname')) ? get_nfilter_request_var('hostname') : '')")
+		->and($host)->toContain("\$term    = get_filter_request_var('term', FILTER_DEFAULT);")
+		->and(file_get_contents($root . '/sites.php'))->toContain("array('%' . get_filter_request_var('term', FILTER_DEFAULT) . '%')")
+		->and(file_get_contents($root . '/pollers.php'))->toContain("array('%' . get_filter_request_var('term', FILTER_DEFAULT) . '%')")
+		->and($groups)->toContain("WHERE name = ? AND id != ?', array(\$save['name'], get_nfilter_request_var('id'))")
+		->and(strpos($colors, "get_filter_request_var('color_template_id');"))->not->toBeFalse()
+		->and(strpos($colors, "get_filter_request_var('color_template_id');"))->toBeLessThan(strpos($colors, "\$save1['color_template_id'] = get_nfilter_request_var('color_template_id');"));
+});
+test('the package details refuse a package that is not in the manifest', function () {
+	$unknown = fuzzed_request('package_details', array('package_ids' => '1,7'));
+	$known   = fuzzed_request('package_details', array('package_ids' => '1'));
+
+	expect($unknown['calls'])->toBe(array())
+		->and($unknown['messages'])->toBe(array('The package download or validation failed'))
+		->and($unknown['warnings'])->toBe(array())
+		->and($known['calls'])->toBe(array('get_repo_file one.xml.gz', 'import_display_package_data'));
+});
+test('the tree item pickers validate the filter before they build LIKE clauses', function ($function) use ($root) {
+	$source = file_get_contents($root . '/tree.php');
+
+	preg_match('/\nfunction ' . $function . '\(\) \{\n(.*?)\n}\n/s', $source, $match);
+
+	$check = strpos($match[1], "get_filter_request_var('filter', FILTER_DEFAULT);");
+
+	expect($check)->not->toBeFalse()
+		->and($check)->toBeLessThan(strpos($match[1], "db_qstr('%' . get_nfilter_request_var('filter')"));
+})->with(array('display_sites', 'display_hosts', 'display_graphs'));
+
+test('the input field editor returns to the list for an unknown method or field', function ($request, $method) {
+	$result = fuzzed_request('field_edit', $request, array('cell' => $method));
+
+	expect($result['messages'])->toBe(array('data_input_field_not_found'))
+		->and($result['headers'])->toBe(array('cacti_header: data_input.php'))
+		->and($result['finished'])->toBeFalse()
+		->and($result['warnings'])->toBe(array());
+})->with(array(
+	'unknown method'      => array(array('data_input_id' => '3', 'id' => '0', 'type' => 'in'), '0'),
+	'unknown field'       => array(array('data_input_id' => '3', 'id' => '99'), '1'),
+	'new field, no type'  => array(array('data_input_id' => '3', 'id' => '0'), '1'),
+));
+
+test('auth_login.php opened on its own stops before it needs the Cacti runtime', function () use ($root) {
+	$command = array(PHP_BINARY, '-d', 'display_errors=stderr');
+	$raw     = getenv('CACTI_PR_RAW_COVERAGE');
+
+	if ($raw !== false && $raw !== '') {
+		$command[] = '-d';
+		$command[] = 'auto_prepend_file=' . $root . '/tests/Helpers/RequestCoverage.php';
+	}
+
+	$command[] = $root . '/auth_login.php';
+
+	$pipes   = array();
+	$process = proc_open($command, array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes);
+	$stdout  = stream_get_contents($pipes[1]);
+	$stderr  = stream_get_contents($pipes[2]);
+
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+
+	expect(proc_close($process))->toBe(0)
+		->and($stdout . $stderr)->toBe('');
+});
+
+test('the data source debug view only starts a check for an existing data source', function () {
+	$missing  = fuzzed_request('data_debug_view', array('id' => '99'), array('cell' => false));
+	$existing = fuzzed_request('data_debug_view', array('id' => '5'), array('cell' => '5'));
+
+	expect($missing['messages'])->toBe(array(11))
+		->and($missing['headers'])->toBe(array('Location: data_debug.php?header=false'))
+		->and($missing['finished'])->toBeFalse()
+		->and($existing['finished'])->toBeTrue()
+		->and($existing['headers'])->toBe(array());
+});
+test('the data source input editor returns to the list for an unknown data source', function () use ($root) {
+	$source = file_get_contents($root . '/data_sources.php');
+
+	preg_match('/\nfunction data_edit\(.*?\n}\n/s', $source, $match);
+
+	$guard = strpos($match[0], "if (!cacti_sizeof(\$data)) {");
+
+	expect($guard)->not->toBeFalse()
+		->and($guard)->toBeLessThan(strpos($match[0], "array(\$data['data_template_id'])"))
+		->and(substr($match[0], $guard, 150))->toContain('raise_message(11);');
+});
+test('the device filter of the graph views ignores a graph template list sent as an array', function () {
+	$array = fuzzed_request('template_where', array('graph_template_id' => array('1')));
+
+	expect($array['result'])->toBe('')
+		->and($array['warnings'])->toBe(array())
+		->and(fuzzed_request('template_where', array('graph_template_id' => '1,a,3'))['result'])->toBe('gl.graph_template_id IN (1,3)');
+});
+test('lookups tolerate a missing session device, an array search and a missing file', function () use ($root) {
+	$view = file_get_contents($root . '/graph_view.php');
+
+	expect($view)->toContain("\$str = is_string(\$str) ? \$str : '';")
+		->and($view)->not->toContain("(string) get_nfilter_request_var('str')");
+
+	$fresh = fuzzed_request('site_locations', array('term' => 'Ra'), array('config' => array('site_location_filter' => 'on')));
+
+	expect($fresh['warnings'])->toBe(array())
+		->and($fresh['queries'])->toBe(array(array("SELECT DISTINCT location FROM host WHERE location LIKE ? AND location != '' AND location IS NOT NULL ORDER BY location", array('%Ra%'))))
+		->and(json_decode($fresh['output'], true)[0]['value'])->toBe('Ra');
+
+	expect_validation_error(fuzzed_request('site_locations', array('term' => array('Ra'))), 'term');
+
+	$diff = fuzzed_request('package_diff', array(), array('path' => $root . '/install'));
+
+	expect($diff['output'])->toBe('Old file does not exist')
+		->and($diff['warnings'])->toBe(array());
+});
+
+test('a return URL sent as an array falls back to the default page', function () {
+	$result = fuzzed_request('redirect', array('returnto' => array('https://example.com/')));
+
+	expect($result['result'])->toBe('index.php')
+		->and($result['warnings'])->toBe(array());
+});
+
+test('a device saved with the hostname sent as an array is saved without one', function () {
+	$result = fuzzed_request('host_save', array('save_component_host' => '1', 'id' => '0', 'hostname' => array('x')));
+
+	expect($result['calls'])->toBe(array(array('api_device_save', 'hostname' => '')))
+		->and($result['warnings'])->toBe(array());
+});

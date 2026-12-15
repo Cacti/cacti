@@ -509,6 +509,26 @@ function get_request_var_request($name, $default = '') {
 }
 
 /**
+ * Tells whether a request filter takes an array value: the numeric array filter, or a
+ * filter_var() filter asked for one with FILTER_REQUIRE_ARRAY or FILTER_FORCE_ARRAY.
+ * Used as part of Cacti's lib functionality.
+ *
+ * @param int $filter The filter mode.
+ * @param mixed $options The filter_var() options, which may hold the flags.
+ *
+ * @return bool True if an array value is expected.
+ */
+function html_filter_accepts_array($filter, $options) {
+	if ($filter == FILTER_VALIDATE_IS_NUMERIC_ARRAY) {
+		return true;
+	}
+
+	$flags = (is_array($options) && isset($options['flags'])) ? (int) $options['flags'] : 0;
+
+	return ($flags & (FILTER_REQUIRE_ARRAY | FILTER_FORCE_ARRAY)) != 0;
+}
+
+/**
  * Returns the current value of a PHP $_REQUEST variable and also sanitizing the value using the
  * filter. It will also optionally return a default value if the request variable does not exist.
  * Used as part of Cacti's lib functionality.
@@ -542,6 +562,12 @@ function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options =
 				return $as_int ? 0 : '';
 			}
 		} else {
+			/* a scalar filter given name[]=x would reach preg_split() or a callback
+			 * as an array and end in a TypeError, so it is refused here */
+			if (is_array($_REQUEST[$name]) && !html_filter_accepts_array($filter, $options)) {
+				die_html_input_error($name, $_REQUEST[$name]);
+			}
+
 			if (get_nfilter_request_var($name) == '0') {
 				$value = '0';
 			} elseif (get_nfilter_request_var($name) == 'undefined') {
@@ -802,6 +828,10 @@ function validate_store_request_vars($filters, $sess_prefix = '', $sort_columns 
 					set_request_var($variable, '');
 				}
 			} else {
+				if (is_array($_REQUEST[$variable]) && !html_filter_accepts_array($options['filter'], $options['options'] ?? array())) {
+					die_html_input_error($variable, $_REQUEST[$variable]);
+				}
+
 				if (get_nfilter_request_var($variable) == '0') {
 					$value = '0';
 				} elseif (get_nfilter_request_var($variable) == 'undefined') {
@@ -1357,7 +1387,8 @@ function cacti_redirect_host_key($host) {
  * @return string The validated URL, or the provided $default if invalid.
  */
 function validate_redirect_url($url = '', $default = 'index.php') {
-	if ($url === '') {
+	/* a URL sent as returnto[]=x is no URL at all */
+	if ($url === '' || !is_string($url)) {
 		return $default;
 	}
 

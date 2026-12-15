@@ -68,6 +68,14 @@ test('a password mismatch refuses only the password and the rest of the tab is s
 		->and($res['saved'])->not->toHaveKey('settings_smtp_password');
 });
 
+test('a single value setting posted as an array is refused and the rest of the tab is saved', function () {
+	$res = $GLOBALS['settings_tab_save']['array'];
+
+	expect($res['refused'])->toContain('path_rrdtool')
+		->and($res['errors'])->toContain(3)
+		->and($res['saved'])->toBe(['logrotate_retain' => '7']);
+});
+
 test('the log exclusion help shows an example that excludes only the words it names', function () {
 	expect($GLOBALS['settings_tab_save']['clog_help'])->toContain("'(Admin|Login)'");
 });

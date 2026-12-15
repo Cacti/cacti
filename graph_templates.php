@@ -53,20 +53,6 @@ switch (get_request_var('action')) {
 		form_actions();
 
 		break;
-	case 'input_remove':
-		get_filter_request_var('graph_template_id');
-
-		input_remove();
-
-		header('Location: graph_templates.php?header=false&action=template_edit&id=' . get_request_var('graph_template_id'));
-		break;
-	case 'input_edit':
-		top_header();
-
-		input_edit();
-
-		bottom_footer();
-		break;
 	case 'template_edit':
 		top_header();
 
@@ -102,6 +88,9 @@ function form_save() {
 	} else {
 		$graph_template_id = get_filter_request_var('graph_template_id');
 	}
+
+	/* the validated id, for the redirect when the save fails */
+	$request_template_id = $graph_template_id;
 
 	if (isset_request_var('save_component_template')) {
 		/* ================= input validation ================= */
@@ -147,9 +136,9 @@ function form_save() {
 		$save2['t_width']                = form_input_validate((isset_request_var('t_width') ? get_nfilter_request_var('t_width') : ''), 't_width', '', true, 3);
 		$save2['width']                  = form_input_validate(get_nfilter_request_var('width'), 'width', '^[1-9][0-9]{0,4}$', (isset_request_var('t_width') ? true : false), 3);
 		$save2['t_upper_limit']          = form_input_validate((isset_request_var('t_upper_limit') ? get_nfilter_request_var('t_upper_limit') : ''), 't_upper_limit', '', true, 3);
-		$save2['upper_limit']            = form_input_validate(get_nfilter_request_var('upper_limit'), 'upper_limit', '^(-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)|U$', ((isset_request_var('t_upper_limit') || (strlen(get_nfilter_request_var('upper_limit')) === 0)) ? true : false), 3);
+		$save2['upper_limit']            = form_input_validate(get_nfilter_request_var('upper_limit'), 'upper_limit', '^(-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)|U$', ((isset_request_var('t_upper_limit') || get_nfilter_request_var('upper_limit') === '') ? true : false), 3);
 		$save2['t_lower_limit']          = form_input_validate((isset_request_var('t_lower_limit') ? get_nfilter_request_var('t_lower_limit') : ''), 't_lower_limit', '', true, 3);
-		$save2['lower_limit']            = form_input_validate(get_nfilter_request_var('lower_limit'), 'lower_limit', '^(-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)|U$', ((isset_request_var('t_lower_limit') || (strlen(get_nfilter_request_var('lower_limit')) === 0)) ? true : false), 3);
+		$save2['lower_limit']            = form_input_validate(get_nfilter_request_var('lower_limit'), 'lower_limit', '^(-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)|U$', ((isset_request_var('t_lower_limit') || get_nfilter_request_var('lower_limit') === '') ? true : false), 3);
 		$save2['t_vertical_label']       = form_input_validate((isset_request_var('t_vertical_label') ? get_nfilter_request_var('t_vertical_label') : ''), 't_vertical_label', '', true, 3);
 		$save2['vertical_label']         = form_input_validate(get_nfilter_request_var('vertical_label'), 'vertical_label', '', true, 3);
 		$save2['t_slope_mode']           = form_input_validate((isset_request_var('t_slope_mode') ? get_nfilter_request_var('t_slope_mode') : ''), 't_slope_mode', '', true, 3);
@@ -223,7 +212,7 @@ function form_save() {
 		}
 	}
 
-	header('Location: graph_templates.php?header=false&action=template_edit&id=' . (empty($graph_template_id) ? get_nfilter_request_var('graph_template_id') : $graph_template_id));
+	header('Location: graph_templates.php?header=false&action=template_edit&id=' . (empty($graph_template_id) ? $request_template_id : $graph_template_id));
 }
 
 /* ------------------------

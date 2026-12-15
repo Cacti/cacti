@@ -786,12 +786,12 @@ function api_plugin_can_install($plugin, &$message) {
 
 	if (is_array($dependencies) && cacti_sizeof($dependencies)) {
 		foreach($dependencies as $dependency => $version) {
-			if (!api_plugin_minimum_version($dependency, $version)) {
-				$message .= __('%s Version %s or above is required for %s. ', ucwords($dependency), $version, ucwords($plugin));
+			if (!api_plugin_installed($dependency)) {
+				$message .= __('%s is required for %s, and it is not installed. ', ucwords($dependency), ucwords($plugin));
 
 				$proceed = false;
-			} else if (!api_plugin_installed($dependency)) {
-				$message .= __('%s is required for %s, and it is not installed. ', ucwords($dependency), ucwords($plugin));
+			} else if (!api_plugin_minimum_version($dependency, $version)) {
+				$message .= __('%s Version %s or above is required for %s. ', ucwords($dependency), $version, ucwords($plugin));
 
 				$proceed = false;
 			}
@@ -799,6 +799,65 @@ function api_plugin_can_install($plugin, &$message) {
 	}
 
 	return $proceed;
+}
+
+/**
+ * List the installed plugins whose INFO file requires a plugin. plugin_config does not keep the
+ * requirements, so they are read from each plugin's INFO file.
+ *
+ * @param string $plugin The plugin directory name.
+ *
+ * @return array The directories of the installed or enabled plugins that require it.
+ */
+function api_plugin_required_by($plugin) {
+	$required_by = array();
+
+	/* every status from 1 up is installed, as in api_plugin_installed(), including
+	   Awaiting Configuration (2) and Awaiting Upgrade (3) */
+	$installed = db_fetch_assoc('SELECT directory
+		FROM plugin_config
+		WHERE status >= 1
+		ORDER BY directory');
+
+	foreach ($installed as $row) {
+		$dependencies = api_plugin_get_dependencies($row['directory']);
+
+		if (is_array($dependencies) && array_key_exists($plugin, $dependencies)) {
+			$required_by[] = $row['directory'];
+		}
+	}
+
+	return $required_by;
+}
+
+/**
+ * Include a plugin's setup.php. A parse error or exception in the file is logged and reported to
+ * the user, so a broken plugin can not stop the page that installs, enables or uninstalls it.
+ *
+ * @param string $plugin The plugin directory name.
+ *
+ * @return bool|null True when loaded, false when the file failed to load, null when it is missing.
+ */
+function api_plugin_include_setup($plugin) {
+	/* setup.php is included in this scope, and plugins read $config at file scope */
+	global $config;
+
+	$plugin_setup = cacti_plugin_path($plugin, 'setup.php');
+
+	if ($plugin_setup === false || !file_exists($plugin_setup)) {
+		return null;
+	}
+
+	try {
+		include_once($plugin_setup);
+	} catch (Throwable $e) {
+		cacti_log(sprintf("ERROR: Plugin '%s' setup.php failed to load: %s in %s on line %d", $plugin, $e->getMessage(), $e->getFile(), $e->getLine()), false, 'PLUGIN');
+		raise_message('plugin_setup_error', __('The setup.php of Plugin %s has errors and could not be loaded.  See the Cacti log for details.', $plugin), MESSAGE_LEVEL_ERROR);
+
+		return false;
+	}
+
+	return true;
 }
 
 /**
@@ -831,10 +890,8 @@ function api_plugin_install($plugin) {
 	}
 
 	if ($plugin !== 'internal') {
-		$plugin_setup = cacti_plugin_path($plugin, 'setup.php');
-
-		if ($plugin_setup !== false && file_exists($plugin_setup)) {
-			include_once($plugin_setup);
+		if (api_plugin_include_setup($plugin) === false) {
+			return false;
 		}
 	}
 
@@ -976,11 +1033,14 @@ function api_plugin_uninstall($plugin, $tables = true) {
 	$plugin_found = false;
 
 	if ($plugin !== 'internal') {
-		$plugin_setup = cacti_plugin_path($plugin, 'setup.php');
+		$loaded = api_plugin_include_setup($plugin);
 
-		if ($plugin_setup !== false && file_exists($plugin_setup)) {
-			include_once($plugin_setup);
+		/* a broken setup.php is kept installed, so its own uninstall can run once it is fixed */
+		if ($loaded === false) {
+			return;
+		}
 
+		if ($loaded) {
 			// Run the Plugin's Uninstall Function first
 			$function = 'plugin_' . $plugin . '_uninstall';
 
@@ -1030,11 +1090,9 @@ function api_plugin_check_config($plugin) {
 	clearstatcache();
 
 	if ($plugin !== 'internal') {
-		$plugin_setup = cacti_plugin_path($plugin, 'setup.php');
+		$loaded = api_plugin_include_setup($plugin);
 
-		if ($plugin_setup !== false && file_exists($plugin_setup)) {
-			include_once($plugin_setup);
-
+		if ($loaded) {
 			$function = 'plugin_' . $plugin . '_check_config';
 
 			if (function_exists($function)) {
@@ -1912,7 +1970,12 @@ function plugin_is_compatible($plugin) {
 	$info = ($info_file !== false) ? plugin_load_info_file($info_file) : false;
 
 	if ($info !== false) {
-		if (!isset($info['compat']) || cacti_version_compare(CACTI_VERSION, $info['compat'], '<')) {
+		/* a broken INFO file or directory name is refused, as the Plugins page lists it */
+		if (isset($info['status']) && $info['status'] == -3) {
+			return array('compat' => false, 'requires' => __('Plugin directories can not include spaces'));
+		} elseif (isset($info['status']) && $info['status'] == -2) {
+			return array('compat' => false, 'requires' => __('Plugin directory is not correct.  Should be \'%s\' but is \'%s\'', strtolower($info['name']), $info['directory']));
+		} elseif (!isset($info['compat']) || cacti_version_compare(CACTI_VERSION, $info['compat'], '<')) {
 			return array('compat' => false, 'requires' => __('Requires: Cacti >= %s', $info['compat']));
 		}
 	} else {

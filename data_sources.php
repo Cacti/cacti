@@ -86,11 +86,6 @@ switch (get_request_var('action')) {
 		csrf_require_post();
 		ds_repair();
 		break;
-	case 'ds_remove':
-		ds_remove();
-
-		header ('Location: data_sources.php');
-		break;
 	case 'ds_edit':
 		ds_edit();
 
@@ -686,6 +681,14 @@ function data_edit($incform = true) {
 			FROM data_template_data
 			WHERE local_data_id = ?',
 			array(get_request_var('id')));
+
+		if (!cacti_sizeof($data)) {
+			raise_message(11);
+
+			cacti_header('data_sources.php');
+
+			exit;
+		}
 
 		$template_data = db_fetch_row_prepared('SELECT id, data_input_id
 			FROM data_template_data

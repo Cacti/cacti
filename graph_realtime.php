@@ -42,6 +42,7 @@ get_filter_request_var('ds_step');
 get_filter_request_var('count');
 get_filter_request_var('top');
 get_filter_request_var('left');
+get_filter_request_var('image_format', FILTER_DEFAULT);
 /* ==================================================== */
 
 if (read_config_option('realtime_enabled') != 'on') {

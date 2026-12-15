@@ -126,12 +126,15 @@ function api_device_remove($device_id) {
  * @return void No value is returned.
  */
 function api_device_purge_from_remote($device_ids, $poller_id = 0) {
+	global $config;
+
 	if (!is_array($device_ids)) {
 		$device_ids = array($device_ids);
 	}
 
 	if ($poller_id > 1) {
-		if (remote_poller_up($poller_id)) {
+		/* a Remote Data Collector running a purge command only has a stale copy of its own status */
+		if ($config['poller_id'] == $poller_id || remote_poller_up($poller_id)) {
 			if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
 				db_execute('DELETE FROM host             WHERE      id IN (' . implode(', ', $device_ids) . ')', true, $rcnn_id);
 				db_execute('DELETE FROM host_graph       WHERE host_id IN (' . implode(', ', $device_ids) . ')', true, $rcnn_id);
@@ -154,12 +157,15 @@ function api_device_purge_from_remote($device_ids, $poller_id = 0) {
 			raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 		}
 
-		foreach($device_ids as $id) {
-			db_execute_prepared('INSERT INTO poller_command
-				(poller_id, time, action, command)
-				VALUES (?, NOW(), ?, ?)
-				ON DUPLICATE KEY UPDATE time=VALUES(time)',
-				array($poller_id, POLLER_COMMAND_PURGE, $id));
+		/* poller_commands.php on the Remote Data Collector runs this to purge itself, and must not queue it again */
+		if ($config['poller_id'] == 1) {
+			foreach($device_ids as $id) {
+				db_execute_prepared('INSERT INTO poller_command
+					(poller_id, time, action, command)
+					VALUES (?, NOW(), ?, ?)
+					ON DUPLICATE KEY UPDATE time=VALUES(time)',
+					array($poller_id, POLLER_COMMAND_PURGE, $id));
+			}
 		}
 	}
 }
@@ -595,6 +601,13 @@ function api_device_change_options($device_ids, $post) {
 
 					// Update the local device and replicate
 					if ($old_poller !=  get_nfilter_request_var($field_name) && get_nfilter_request_var($field_name) > 1) {
+						/* a purge queued while the device left this collector must not run now that it is back */
+						db_execute_prepared('DELETE FROM poller_command
+							WHERE poller_id = ?
+							AND action = ?
+							AND command = ?',
+							array(get_nfilter_request_var($field_name), POLLER_COMMAND_PURGE, $device_id));
+
 						api_device_replicate_out($device_id, get_nfilter_request_var($field_name));
 					}
 				}
@@ -1301,13 +1314,22 @@ function api_device_save($id, $device_template_id, $description, $hostname, $snm
 				api_device_disable_devices(array($device_id));
 			}
 
+			/* a purge queued while the device left this collector must not run now that it is back */
+			if ($poller_id > 1) {
+				db_execute_prepared('DELETE FROM poller_command
+					WHERE poller_id = ?
+					AND action = ?
+					AND command = ?',
+					array($poller_id, POLLER_COMMAND_PURGE, $device_id));
+			}
+
 			if ($previous_poller > 1 && $poller_id != $previous_poller) {
-				if (remote_poller_up($previous_poller)) {
-					api_device_purge_from_remote($device_id, $previous_poller);
-				} else {
-					raise_message('poller_down_' . $save['id'], __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $previous_poller), MESSAGE_LEVEL_WARN);
+				/* a Remote Data Collector that is down gets a purge command to run once it is back */
+				if (!remote_poller_up($previous_poller)) {
 					$raised = true;
 				}
+
+				api_device_purge_from_remote($device_id, $previous_poller);
 			}
 
 			raise_message(1);
@@ -1316,7 +1338,11 @@ function api_device_save($id, $device_template_id, $description, $hostname, $snm
 				if (remote_poller_up($poller_id)) {
 					if (($rcnn_id = poller_push_to_remote_db_connect($device_id)) !== false) {
 						$save['id'] = $device_id;
-						sql_save($save, 'host', 'id', true, $rcnn_id);
+
+						/* plugin columns reach the remote host table only with the next Full Sync */
+						$remote_columns = db_get_table_column_types('host', $rcnn_id);
+
+						sql_save(is_array($remote_columns) ? array_intersect_key($save, $remote_columns) : $save, 'host', 'id', true, $rcnn_id);
 					} elseif (!$raised) {
 						raise_message('poller_down_' . $save['id'], __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 						$raised = true;

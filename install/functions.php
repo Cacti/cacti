@@ -822,8 +822,11 @@ function install_tool_path($name, $defaultPaths) {
 	}
 
 	$which_tool = '';
-	if (config_value_exists('path_' . $name)) {
-		$which_tool = read_config_option('path_' . $name, true);
+	/* the sendmail path is a mail setting and is stored under its own name */
+	$option     = strpos($name, 'settings_') === 0 ? $name : 'path_' . $name;
+
+	if (config_value_exists($option)) {
+		$which_tool = read_config_option($option, true);
 		log_install_high('file', "Using config location: $which_tool");
 	}
 
@@ -927,8 +930,8 @@ function install_file_paths() {
 			'win32' => 'c:/spine/bin/spine.exe'
 		));
 
-	// Workaround to support *BSD systems
-	if ($config['cacti_server_os'] == 'unix') {
+	// Workaround to support *BSD systems when the configured or detected spine does not exist
+	if ($config['cacti_server_os'] == 'unix' && !file_exists($input['path_spine']['default'])) {
 		$paths = array('/usr/local/spine/bin/spine', '/usr/local/bin/spine');
 		foreach($paths as $path) {
 			if (file_exists($path)) {
@@ -1151,10 +1154,11 @@ function remote_update_config_file() {
 			$hostname = php_uname('n');
 		}
 
-		// Check for an existing poller
+		// Check for an existing remote poller, never the Main Poller
 		$poller_id = db_fetch_cell_prepared('SELECT id
 			FROM poller
-			WHERE hostname = ?',
+			WHERE hostname = ?
+			AND id > 1',
 			array($hostname), '', true, $connection);
 
 		if (empty($poller_id)) {

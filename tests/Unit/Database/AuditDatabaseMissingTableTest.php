@@ -85,3 +85,49 @@ test('database audit query failures fail closed', function () {
 		->and($source)->toContain('audit_quote_identifier($after)')
 		->and($source)->toContain('$exit_code = report_audit_results() === false ? 1 : 0;');
 });
+
+/** Column order and type, nullability and default of each column cacti.sql declares for $table. */
+function audit_test_cacti_sql_columns(string $table) : array {
+	$sql = file_get_contents(dirname(__DIR__, 3) . '/cacti.sql');
+
+	expect(preg_match('/^CREATE TABLE `?' . $table . '`? \((.*?)^\)/ms', $sql, $match))->toBe(1);
+	preg_match_all('/^\s*`?(\w+)`?\s+(\w+(?:\(\d+(?:,\d+)?\))?(?: unsigned)?).*?(NOT NULL)?\s*(?:DEFAULT \'?([^\',]*)\'?)?,?$/mi', $match[1], $lines, PREG_SET_ORDER);
+
+	$columns = array();
+
+	foreach ($lines as $line) {
+		if (in_array(strtoupper($line[1]), array('PRIMARY', 'UNIQUE', 'KEY', 'INDEX'), true)) {
+			continue;
+		}
+
+		$columns[] = array($line[1], strtolower($line[2]), stripos($line[0], 'NOT NULL') !== false ? 'NO' : 'YES', $line[4] ?? null);
+	}
+
+	return $columns;
+}
+
+/** The same facts from the table_columns rows of docs/audit_schema.sql. */
+function audit_test_audit_schema_columns(string $table) : array {
+	$sql = file_get_contents(dirname(__DIR__, 3) . '/docs/audit_schema.sql');
+
+	preg_match_all("/VALUES \\('" . $table . "',(\\d+),'(\\w+)','([^']+)','(YES|NO)','\\w*',(?:'([^']*)'|NULL),/", $sql, $rows, PREG_SET_ORDER);
+	usort($rows, fn ($a, $b) => (int) $a[1] <=> (int) $b[1]);
+
+	return array_map(fn ($row) => array($row[2], $row[3], $row[4], $row[5] ?? null), $rows);
+}
+
+test('the audit schema describes the columns cacti.sql creates, in the same order', function (string $table, array $columns) {
+	$expected = audit_test_cacti_sql_columns($table);
+	$audit    = audit_test_audit_schema_columns($table);
+
+	expect(array_column($audit, 0))->toBe(array_column($expected, 0));
+
+	foreach ($columns as $column) {
+		$index = array_search($column, array_column($expected, 0), true);
+
+		expect($audit[$index])->toBe($expected[$index]);
+	}
+})->with(array(
+	'host'      => array('host', array('stream_availability', 'stream_state', 'stream_state_time')),
+	'processes' => array('processes', array('connection_id')),
+));

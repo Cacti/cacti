@@ -141,7 +141,7 @@ if ($host_descr != '') {
 	$params[] = '%' . $host_descr . '%';
 }
 
-$data_queries = db_fetch_assoc_prepared("SELECT description, hostname, host_id, snmp_query_id
+$data_queries = db_fetch_assoc_prepared("SELECT description, hostname, host_id, snmp_query_id, host.poller_id
 	FROM host_snmp_query
 	INNER JOIN host
 	ON host.id = host_snmp_query.host_id
@@ -171,6 +171,13 @@ if (cacti_sizeof($data_queries)) {
 		$start = microtime(true);
 
 		run_data_query($data_query['host_id'], $data_query['snmp_query_id'], false, $force);
+
+		/* the query ran against the main database, which run_data_query() pushes back to the
+		   main database, so a Remote Data Collector refreshes its own copy here, but only
+		   for its own devices, as --id=all also selects those of every other collector */
+		if ($config['poller_id'] > 1 && $data_query['poller_id'] == $config['poller_id']) {
+			poller_push_reindex_data_to_poller($data_query['host_id'], $data_query['snmp_query_id'], true, $local_db_cnn_id);
+		}
 
 		$items = db_fetch_cell_prepared('SELECT COUNT(*)
 			FROM host_snmp_cache

@@ -52,7 +52,8 @@ initialize_realtime_step_and_window();
  * @return void No value is returned.
  */
 function get_matching_nodes() {
-	$str = (string) get_nfilter_request_var('str');
+	$str = get_nfilter_request_var('str');
+	$str = is_string($str) ? $str : '';
 
 	header('Content-Type: application/json; charset=utf-8');
 
@@ -391,7 +392,7 @@ function get_matching_nodes_visible($matching, $items, $filter) {
 function graph_view_device_template_where() {
 	$sql_where = '';
 
-	if (isset_request_var('graph_template_id')) {
+	if (isset_request_var('graph_template_id') && is_string(get_nfilter_request_var('graph_template_id'))) {
 		$ids = array();
 
 		foreach (explode(',', get_nfilter_request_var('graph_template_id')) as $id) {
@@ -799,6 +800,8 @@ case 'preview':
 	}
 
 	if (isset_request_var('external_id')) {
+		get_filter_request_var('external_id', FILTER_DEFAULT);
+
 		$host_id = db_fetch_cell_prepared('SELECT id FROM host WHERE external_id = ?', array(get_nfilter_request_var('external_id')));
 		if (!empty($host_id)) {
 			set_request_var('host_id', $host_id);

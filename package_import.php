@@ -300,11 +300,12 @@ function form_save() {
 /**
  * Handles the package file get contents. Used as part of Cacti's package import functionality.
  *
- * @param string $filename The filename.
+ * @param string $filename    The filename.
+ * @param mixed  $listed_name Set to the name of the file in the package when the package has it.
  *
  * @return mixed The result of the operation, or false on failure.
  */
-function package_file_get_contents($filename) {
+function package_file_get_contents($filename, &$listed_name = null) {
 	if (isset($_SESSION['sess_import_package'])) {
 		$xmlfile = package_import_write_session_file();
 
@@ -323,7 +324,9 @@ function package_file_get_contents($filename) {
 		$fdata = false;
 
 		foreach ($data['files']['file'] as $file) {
-			if ($file['name'] == $filename) {
+			if ((string) $file['name'] === (string) $filename) {
+				$listed_name = (string) $file['name'];
+
 				$binary_signature = base64_decode($file['filesignature']);
 
 				$fdata = base64_decode($file['data']);
@@ -363,7 +366,16 @@ function package_diff_file() {
 		'ignoreCase' => false
 	);
 
-	$validated_path = validate_relative_path_within($filename, $config['base_path']);
+	/* only a script or resource file of the imported package is compared, by the name the
+	   package gives it, as only those are installed */
+	$listed_name = null;
+	$newfile     = package_file_get_contents($filename, $listed_name);
+
+	if ($listed_name === null || !preg_match('#^(scripts|resource)/#', $listed_name)) {
+		$validated_path = false;
+	} else {
+		$validated_path = validate_relative_path_within($listed_name, $config['base_path']);
+	}
 
 	if ($validated_path === false) {
 		print '<h3>' . __('Error: Invalid file path.') . '</h3>';
@@ -371,14 +383,12 @@ function package_diff_file() {
 		return;
 	}
 
-	$newfile = package_file_get_contents($filename);
-
 	if ($newfile !== false) {
 		$newfile = str_replace("\n\r", "\n", $newfile);
 		$newfile = explode("\n", $newfile);
 	}
 
-	$oldfile = file_get_contents($validated_path);
+	$oldfile = is_file($validated_path) ? file_get_contents($validated_path) : false;
 
 	if ($oldfile !== false) {
 		$oldfile = str_replace("\n\r", "\n", $oldfile);
@@ -414,7 +424,12 @@ function package_get_details() {
 
 	$repo = json_decode(get_repo_manifest_file($package_location), true);
 
-	$manifest = $repo['manifest'];
+	$manifest = (is_array($repo) && isset($repo['manifest']) && is_array($repo['manifest'])) ? $repo['manifest'] : array();
+
+	/* a package that is not in the repository manifest can not be shown */
+	if ($package_ids != '' && cacti_sizeof(array_diff(explode(',', $package_ids), array_keys($manifest)))) {
+		$package_ids = '';
+	}
 
 	if ($package_ids != '') {
 		$package_ids = explode(',', $package_ids);

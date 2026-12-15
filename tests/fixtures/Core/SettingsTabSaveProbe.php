@@ -175,6 +175,10 @@ $result = array(
 		'boost_failure_max_age_days' => '31',
 		'boost_failure_max_retries'  => '5',
 	)),
+	'array' => probe_save('path', array(
+		'path_rrdtool'     => array('/usr/bin/rrdtool'),
+		'logrotate_retain' => '7',
+	)),
 	'ldap_help' => $settings['authentication']['ldap_search_filter']['description'],
 	'clog_help' => $settings['visual']['clog_exclude']['description'],
 );

@@ -61,6 +61,12 @@ function repair_graphs_run($options) {
 		$db->exec('INSERT INTO graph_templates_item SELECT id, 1, id, 1, id + 8100 FROM graph_local');
 		$db->exec('UPDATE graph_templates_item SET task_item_id = 8701 WHERE id IN (603, 610)');
 
+		// graph 630 of graph template 2 shows both items of data template 6, which are swapped
+		$db->exec("INSERT INTO graph_local VALUES (630, 2, 12, 0, '')");
+		$db->exec("INSERT INTO data_local VALUES (730, 6, 12, 0, '')");
+		$db->exec('INSERT INTO data_template_rrd VALUES (9000, 0, 0, 6), (9001, 0, 0, 6), (9730, 9000, 730, 6), (9731, 9001, 730, 6)');
+		$db->exec('INSERT INTO graph_templates_item VALUES (2, 0, 0, 2, 9000), (3, 0, 0, 2, 9001), (6301, 2, 630, 2, 9731), (6302, 3, 630, 2, 9730)');
+
 		$config = array('base_path' => '', 'poller_id' => 1);
 
 		define('COPYRIGHT_YEARS', '');
@@ -88,7 +94,7 @@ function repair_graphs_run($options) {
 		register_shutdown_function(function () {
 			global $db, $name;
 
-			$items = $db->query('SELECT local_graph_id, task_item_id FROM graph_templates_item WHERE local_graph_id > 0')->fetchAll(PDO::FETCH_KEY_PAIR);
+			$items = $db->query('SELECT id, task_item_id FROM graph_templates_item WHERE local_graph_id > 0')->fetchAll(PDO::FETCH_KEY_PAIR);
 
 			if (isset($name)) {
 				$db->exec("DROP DATABASE $name");
@@ -112,8 +118,8 @@ function repair_graphs_run($options) {
 	return json_decode($output, true);
 }
 
-/** The data source item of each graph before a repair. */
-const REPAIR_GRAPHS_ITEMS = array(601 => 8701, 602 => 8702, 603 => 8701, 604 => 8704, 605 => 8705, 610 => 8701, 611 => 8711, 612 => 8712, 613 => 8713);
+/** The data source item of each graph item before a repair; the items of graphs 601 to 613 have the number of their graph. */
+const REPAIR_GRAPHS_ITEMS = array(601 => 8701, 602 => 8702, 603 => 8701, 604 => 8704, 605 => 8705, 610 => 8701, 611 => 8711, 612 => 8712, 613 => 8713, 6301 => 9731, 6302 => 9730);
 
 test('only the wrong graphs get another data source', function () {
 	$run = repair_graphs_run(array('--execute'));
@@ -141,4 +147,12 @@ test('the report names the wrong graphs and changes nothing', function () {
 	expect($run['items'])->toBe(REPAIR_GRAPHS_ITEMS);
 	expect($run['output'])->toContain('graph 603, graph item 603, task_item_id 8701->8703', 'graph 610, graph item 610, task_item_id 8701->8710');
 	expect($run['output'])->not->toContain('graph 602', 'graph 605', 'graph 611');
+});
+
+test('each item of a data template with several items gets its own item of the data source', function () {
+	$run = repair_graphs_run(array('--execute', '--show-sql', '--graph-template-id=2', '--data-template-id=6'));
+
+	expect($run['items'])->toBe(array_replace(REPAIR_GRAPHS_ITEMS, array(6301 => 9730, 6302 => 9731)));
+	expect($run['output'])->toContain('Host 12, graph 630, graph item 6301,6302, task_item_id 9731,9730->9730,9731')
+		->toContain('UPDATE graph_templates_item SET task_item_id=9731 WHERE id=6302 AND local_graph_id=630;');
 });

@@ -1316,6 +1316,8 @@ function utilities_clear_user_log() {
 function utilities_view_logfile() {
 	global $log_tail_lines, $page_refresh_interval, $config;
 
+	get_filter_request_var('filename', FILTER_DEFAULT);
+
 	$logfile = basename(get_nfilter_request_var('filename'));
 	$logbase = basename(read_config_option('path_cactilog'));
 

@@ -29,3 +29,15 @@ test('the template package list is read once per request', function () {
 		->and($body)->toContain('if ($cached !== null) {')
 		->and($body)->toContain('$cached = $info;');
 });
+
+require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
+
+test('opening the installer keeps the Default Device Template the administrator chose', function () {
+	/*
+	 * Every wizard page and cli/install_cacti.php replaced any template with
+	 * Net-SNMP Device, so an upgrade silently changed this setting.
+	 */
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Installer/DefaultTemplateProbe.php');
+
+	expect($result)->toBe(['chosen' => '20', 'empty' => '24', 'deleted' => '24']);
+});

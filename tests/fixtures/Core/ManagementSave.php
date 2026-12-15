@@ -9,7 +9,7 @@ $root = dirname(__DIR__, 3);
 require $root . '/include/global_constants.php';
 require $root . '/lib/functions.php';
 require $root . '/lib/html_validate.php';
-$config = ['base_path' => $root, 'library_path' => $root . '/lib', 'is_web' => false, 'config_options_array' => ['storage_location' => 0, 'extended_paths' => '']];
+$config = ['poller_id' => 1, 'base_path' => $root, 'library_path' => $root . '/lib', 'is_web' => false, 'config_options_array' => ['storage_location' => 0, 'extended_paths' => '']];
 $_SESSION = [];
 $_SERVER['REQUEST_METHOD'] = 'POST';
 $db = new \PDO('sqlite::memory:');
@@ -42,6 +42,9 @@ function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false) 
 		return false;
 	}
 
+	// SQLite spells the MySQL time, upsert and string functions of the poller command statements differently
+	$sql = str_replace(array('NOW()', 'ON DUPLICATE KEY UPDATE time=VALUES(time)', 'SUBSTRING_INDEX(command, ":", 1)'), array("datetime('now')", 'ON CONFLICT (poller_id, action, command) DO UPDATE SET time = excluded.time', "(CASE WHEN instr(command, ':') > 0 THEN substr(command, 1, instr(command, ':') - 1) ELSE command END)"), $sql);
+
 	return ($db_conn ?: $GLOBALS['db'])->prepare($sql)->execute($params);
 }
 function db_execute($sql, $log = true, $db_conn = false) {
@@ -52,10 +55,17 @@ function sql_save($data, $table, $key = 'id', $autoinc = true, $db_conn = false)
 		return 0;
 	}
 	$columns = array_keys($data);
+	// The production sql_save() refuses a column the target table does not have
+	if (array_diff($columns, array_keys(db_get_table_column_types($table, $db_conn)))) {
+		return false;
+	}
 	$updates = array_map(static fn($column) => $column . '=excluded.' . $column, $columns);
 	db_execute_prepared('INSERT INTO ' . $table . ' (' . implode(',', $columns) . ') VALUES (' . implode(',', array_fill(0, count($columns), '?')) . ') ON CONFLICT (' . $key . ') DO UPDATE SET ' . implode(',', $updates), array_values($data), true, $db_conn);
 
 	return $data[$key];
+}
+function db_get_table_column_types($table, $db_conn = false) {
+	return array_column(db_fetch_assoc_prepared('PRAGMA table_info(' . $table . ')', [], true, $db_conn), null, 'name');
 }
 function get_nfilter_request_var($name) {
 	return $GLOBALS['request'][$name] ?? null;
@@ -71,16 +81,24 @@ function array_to_sql_or($values, $column) {
 }
 function raise_message($id, $message = '', $level = null) {
 }
+function __($text, ...$args) {
+	return $args ? vsprintf($text, $args) : $text;
+}
 function cacti_log($message, $echo = false, $subsystem = 'SYSTEM', $verbosity = 2) {
 }
 function set_config_option($name, $value) {
 	$GLOBALS['settings'][$name] = $value;
 }
 function api_plugin_hook_function($name, $data) {
+	// A plugin such as thold adds its own host columns to the device save
+	if ($GLOBALS['scenario'] === 'device-remote-plugin' && $name === 'api_device_save') {
+		$data['thold_send_email'] = '1';
+	}
+
 	return $data;
 }
 function remote_poller_up($id) {
-	return true;
+	return !in_array($GLOBALS['scenario'], ['device-migrate-down', 'device-purge-self', 'device-return-down'], true);
 }
 function poller_connect_to_remote($id) {
 	return $GLOBALS['remote'];
@@ -153,6 +171,7 @@ foreach ([$db, $remote] as $connection) {
 	$connection->exec('CREATE TABLE host_snmp_cache (host_id INTEGER, snmp_query_id INTEGER, field_name TEXT, field_value TEXT)');
 	$connection->exec('CREATE TABLE poller_reindex (host_id INTEGER, data_query_id INTEGER, action INTEGER)');
 	$connection->exec('CREATE TABLE poller (id INTEGER PRIMARY KEY, snmp INTEGER, script INTEGER, server INTEGER)');
+	$connection->exec('CREATE TABLE poller_command (poller_id INTEGER, time TEXT, action INTEGER, command TEXT, PRIMARY KEY (poller_id, action, command))');
 }
 $db->prepare('INSERT INTO host VALUES (
 	:id, :host_template_id, :poller_id, :site_id, :description, :hostname,
@@ -174,7 +193,7 @@ $db->exec('INSERT INTO poller_reindex VALUES (7,1,0)');
 $db->exec('INSERT INTO poller VALUES (2,0,0,0)');
 
 if (str_starts_with($scenario, 'device-')) {
-	foreach (['api_device_save', 'api_device_quick_save', 'api_device_disable_devices', 'api_device_replicate_out', 'api_device_count_stream'] as $function) {
+	foreach (['api_device_save', 'api_device_quick_save', 'api_device_disable_devices', 'api_device_replicate_out', 'api_device_count_stream', 'api_device_purge_from_remote'] as $function) {
 		cacti_fixture_source_function($root . '/lib/api_device.php', $function, __NAMESPACE__);
 	}
 	cacti_fixture_source_function($root . '/lib/database.php', 'db_in_params', __NAMESPACE__);
@@ -183,9 +202,46 @@ if (str_starts_with($scenario, 'device-')) {
 		$db->exec("UPDATE host SET availability_method = '7'");
 		check(api_device_count_stream(array(7, '7', 999, 'x')) === 1 && api_device_count_stream(array()) === 0, 'Stream Devices were miscounted');
 	}
-	$poller = $scenario === 'device-migrate' || $scenario === 'device-stream' ? 2 : 1;
-	$disabled = $scenario === 'device-migrate' || $scenario === 'device-unchanged' || $scenario === 'device-stream' ? '' : 'on';
-	$result = api_device_save(7, 0, 'Device', 'router.example', '', 2, '', '', 161, 500, $disabled, 1, 3, 23, $scenario === 'device-invalid' ? 'invalid-timeout' : 500, 1, '', '', '', '', '', '', 5, 1, $poller);
+	if ($scenario === 'device-migrate-down') {
+		$db->exec("UPDATE host SET poller_id = '2'");
+	}
+	// A device moved from collector 2 to 3 and back to 2 before 2 ran its commands, with 2 up or down:
+	// the purge queued for 2 by the first move must not run, the one queued for 3 by the second stays
+	if ($scenario === 'device-return-up' || $scenario === 'device-return-down') {
+		foreach (['host_graph', 'graph_tree_items', 'reports_items'] as $table) {
+			$remote->exec("CREATE TABLE $table (host_id INTEGER)");
+		}
+		$db->exec("UPDATE host SET poller_id = '2'");
+		$db->exec("INSERT INTO poller_command VALUES (2, '2026-01-01 00:00:00', 1, '7:1')");
+		foreach ([3, 2] as $poller) {
+			check(api_device_save(7, 0, 'Device', 'router.example', '', 2, '', '', 161, 500, '', 1, 3, 23, 500, 1, '', '', '', '', '', '', 5, 1, $poller) === 7, 'The device was not saved onto collector ' . $poller);
+			check(db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = 7') === (string) $poller, 'The device is not on collector ' . $poller);
+		}
+		check(db_fetch_assoc_prepared('SELECT poller_id, action, command FROM poller_command ORDER BY poller_id, action') === [['poller_id' => 2, 'action' => 1, 'command' => '7:1'], ['poller_id' => 3, 'action' => 3, 'command' => '7']], 'A device assigned back to its collector kept the purge queued for it');
+		echo json_encode(['scenario' => $scenario, 'ok' => true], JSON_THROW_ON_ERROR), "\n";
+		exit;
+	}
+	// The Remote Data Collector runs a queued purge against itself, its own status row is only a stale copy
+	if ($scenario === 'device-purge-self') {
+		$remote->exec('CREATE TABLE host_graph (host_id INTEGER)');
+		$remote->exec('CREATE TABLE graph_tree_items (host_id INTEGER)');
+		$remote->exec('CREATE TABLE reports_items (host_id INTEGER)');
+		$remote->exec("INSERT INTO host (id, poller_id) VALUES (7, '2')");
+		$config['poller_id'] = 2;
+		api_device_purge_from_remote(7, 2);
+		check(db_fetch_cell_prepared('SELECT COUNT(*) FROM host', [], '', true, $remote) === 0 && db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_command', [], '', true, $remote) === 0, 'The Remote Data Collector skipped or requeued its own purge');
+		echo json_encode(['scenario' => $scenario, 'ok' => true], JSON_THROW_ON_ERROR), "\n";
+		exit;
+	}
+	if ($scenario === 'device-remote-plugin') {
+		$db->exec('ALTER TABLE host ADD COLUMN thold_send_email TEXT');
+		$db->exec("UPDATE host SET poller_id = '2'");
+		$remote->exec("INSERT INTO host (id, poller_id, notes) VALUES (7, '2', '')");
+	}
+	$poller = in_array($scenario, ['device-migrate', 'device-stream', 'device-remote-plugin'], true) ? 2 : 1;
+	$disabled = in_array($scenario, ['device-migrate', 'device-unchanged', 'device-stream', 'device-remote-plugin'], true) ? '' : 'on';
+	$notes = $scenario === 'device-remote-plugin' ? 'Remote notes' : '';
+	$result = api_device_save(7, 0, 'Device', 'router.example', '', 2, '', '', 161, 500, $disabled, 1, 3, 23, $scenario === 'device-invalid' ? 'invalid-timeout' : 500, 1, $notes, '', '', '', '', '', 5, 1, $poller);
 	$state = db_fetch_row_prepared('SELECT disabled, status FROM host WHERE id = 7');
 	if ($scenario === 'device-invalid' || $scenario === 'device-save-failure') {
 		check($result === 0 && $state === ['disabled' => '', 'status' => '3'] && !$titles, 'Rejected save changed the device');
@@ -197,6 +253,10 @@ if (str_starts_with($scenario, 'device-')) {
 		check(db_fetch_cell_prepared('SELECT poller_id FROM poller_item', [], '', true, $remote) === 2, 'Collector received stale poller items');
 	} elseif ($scenario === 'device-stream') {
 		check($result === 7 && !$replicated && db_fetch_cell_prepared('SELECT poller_id FROM host WHERE id = 7') === '1', 'A save moved a Stream Device to another Data Collector');
+	} elseif ($scenario === 'device-migrate-down') {
+		check($result === 7 && db_fetch_cell_prepared('SELECT COUNT(*) FROM poller_command WHERE poller_id = 2 AND action = 3 AND command = ?', ['7']) === 1, 'A device moved off a down Remote Data Collector left it polling the device');
+	} elseif ($scenario === 'device-remote-plugin') {
+		check($result === 7 && db_fetch_cell_prepared('SELECT notes FROM host WHERE id = 7', [], '', true, $remote) === 'Remote notes', 'A plugin host column stopped the edit reaching the Remote Data Collector');
 	} elseif ($scenario === 'device-unchanged') {
 		check($result === 7 && !$replicated, 'Ordinary save unnecessarily replicated the device');
 	} else {

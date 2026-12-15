@@ -97,13 +97,6 @@ switch (get_request_var('action')) {
 
 		bottom_footer();
 		break;
-	case 'item':
-		top_header();
-
-		item();
-
-		bottom_footer();
-		break;
 }
 
 /* --------------------------
