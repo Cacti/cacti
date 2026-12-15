@@ -30,7 +30,7 @@ test('create and update only use Data Source names RRDtool accepts', function ()
 	expect($result['valid'])->toContain("\nDS:traffic_in:GAUGE:600:0:1000 ")
 		->and($result['invalid'])->toBeFalse()
 		->and($result['updated'])->toBe(1)
-		->and($result['command'])->toContain(' --template traffic_in:other-ds 1700000100:5:U')
+		->and($result['command'])->toContain(" '--template' 'traffic_in:other-ds' '1700000100:5:U'")
 		->and($result['rejected'])->toBe(0)
 		->and($result['commands'])->toBe(1);
 });

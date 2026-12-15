@@ -37,6 +37,11 @@ namespace {
 	require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 	require_once dirname(__DIR__, 4) . '/include/global_constants.php';
 
+	// The sliced functions build commands with these classes; the slices skip lib/rrd.php's own requires.
+	foreach (['RrdCommand', 'RrdCommandSerializer', 'DataSource/TuneCommandBuilder', 'DataSource/UpdateCommandBuilder'] as $class) {
+		require_once dirname(__DIR__, 4) . '/lib/Rrd/' . $class . '.php';
+	}
+
 	$probe_root = sys_get_temp_dir() . '/cacti-rrd-harness-' . getmypid();
 
 	mkdir($probe_root . '/rra', 0775, true);
@@ -119,7 +124,12 @@ namespace CactiFixture\Rrd {
 		return escapeshellarg($argument);
 	}
 
-	function rrdtool_execute(string $command, mixed ...$args) : mixed {
+	function rrdtool_execute(string|\Cacti\Rrd\RrdCommand $command, mixed ...$args) : mixed {
+		// record what the product would send, serialized by its own serializer
+		if ($command instanceof \Cacti\Rrd\RrdCommand) {
+			$command = (new \Cacti\Rrd\RrdCommandSerializer())->forLineProtocol($command, cacti_escapeshellarg(...));
+		}
+
 		$GLOBALS['probe']['commands'][] = $command;
 
 		$execute = $GLOBALS['probe']['execute'];

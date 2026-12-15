@@ -191,6 +191,7 @@ foreach (['SQL_NO_CACHE' => '', 'POLLER_VERBOSITY_HIGH' => 4, 'POLLER_VERBOSITY_
 foreach (['cacti_sizeof', 'array_rekey', 'is_hexadecimal'] as $name) {
 	probe_load($root . '/lib/functions.php', $name);
 }
+probe_load($root . '/lib/rrd.php', 'rrdtool_update_values');
 probe_load($root . '/lib/rrd.php', 'rrdtool_valid_ds_name');
 probe_load($root . '/lib/rrd.php', 'rrdtool_function_update');
 probe_load($root . '/lib/rrd.php', 'rrdtool_add_missing_ds');

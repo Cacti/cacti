@@ -43,6 +43,7 @@ $GLOBALS['probe']['names'][1] = 'traffic_in';
 mkdir(dirname($GLOBALS['probe']['path']));
 touch($GLOBALS['probe']['path']);
 
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrd.php', 'rrdtool_update_values', __NAMESPACE__);
 $update = static fn (string $name) : int => rrdtool_function_update([$GLOBALS['probe']['path'] => [
 	'local_data_id' => 1,
 	'times'         => [1700000100 => [$name => '5', 'other-ds' => 'x']]
