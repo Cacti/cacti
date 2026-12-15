@@ -19,6 +19,18 @@
  * DivisionByZeroError, which ends the request instead.
  */
 
+namespace Php8ZeroDivisorGuardTest;
+
+use DivisionByZeroError;
+
+require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
+
+function db_fetch_assoc_prepared($sql, $params = array()) {
+	$GLOBALS['zero_divisor_query'] = array($sql, $params);
+
+	return $GLOBALS['zero_divisor_colors'];
+}
+
 $base = dirname(__DIR__, 2);
 
 test('the sources under test are readable', function () use ($base) {
@@ -33,19 +45,24 @@ test('PHP 8 makes both division and modulo by zero fatal', function () {
 		->and(function () { return 5 / 0; })->toThrow(DivisionByZeroError::class);
 });
 
-test('the aggregate colour round robin checks the template has colours', function () use ($base) {
-	$src = file_get_contents($base . '/lib/api_aggregate.php');
+test('the aggregate colour round robin copes with a template without colours', function ($rows, $index, $color_id) use ($base) {
+	$GLOBALS['zero_divisor_colors'] = $rows;
 
-	expect($src)->not->toContain("WHERE color_template_id=' . \$_color_templates[\$i] . '")
-		->and($src)->toContain('WHERE color_template_id = ?');
+	$result = \cacti_fixture_source_block(
+		$base . '/lib/api_aggregate.php',
+		__NAMESPACE__,
+		'/(\t\t\tif \(isset\(\$_color_templates\[\$i\]\)\) \{\n.*?\n\t\t\t\})/s',
+		array('_color_templates' => array(0 => 4), 'i' => 0, '_selected_graph_index' => $index, 'context' => array('colors' => array()), 'graph_item' => array('color_id' => 9), 'save' => array())
+	);
 
-	$guard = strpos($src, 'if ($num_colors > 0) {');
-	$use   = strpos($src, '$offset = $_selected_graph_index % $num_colors;');
-
-	expect($guard)->not->toBeFalse()
-		->and($use)->not->toBeFalse()
-		->and($guard)->toBeLessThan($use);
-});
+	expect($result['save']['color_id'])->toBe($color_id)
+		->and($GLOBALS['zero_divisor_query'][0])->toContain('color_template_id = ?')
+		->and($GLOBALS['zero_divisor_query'][1])->toBe(array(4));
+})->with(array(
+	'no colours'    => array(array(), 3, 9),
+	'first colour'  => array(array(array('color_id' => 21), array('color_id' => 22)), 0, 21),
+	'starts over'   => array(array(array('color_id' => 21), array('color_id' => 22)), 3, 22),
+));
 
 test('the connection recommendation checks max_connections came back', function () use ($base) {
 	$src = file_get_contents($base . '/lib/utility.php');

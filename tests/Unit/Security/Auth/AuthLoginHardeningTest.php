@@ -12,6 +12,59 @@
  +-------------------------------------------------------------------------+
 */
 
+namespace AuthLoginHardeningTest;
+
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+
+class CactiSecureHeaders {
+	public static function getNonceAttribute() {
+		return '';
+	}
+}
+
+function __($text) {
+	return $text;
+}
+
+function read_config_option($name) {
+	return $GLOBALS['auth_login_options'][$name] ?? '';
+}
+
+function cacti_cookie_logout() {
+	$GLOBALS['auth_login_logout'] = true;
+}
+
+function get_locale_direction() {
+	return 'ltr';
+}
+
+function html_common_header($title) {
+}
+
+if (!defined('CACTI_LOCALE')) {
+	define('CACTI_LOCALE', 'en-US');
+}
+
+\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', 'auth_display_custom_error_message', __NAMESPACE__);
+
+/**
+ * Return the page that is shown for a refused sign-in.
+ *
+ * @param string $message The message of the caller
+ * @param array  $options The settings
+ *
+ * @return string The page
+ */
+function auth_login_error_page($message, array $options) {
+	$GLOBALS['auth_login_options'] = $options;
+	$GLOBALS['auth_login_logout']  = false;
+
+	ob_start();
+	auth_display_custom_error_message($message);
+
+	return ob_get_clean();
+}
+
 $authSource = file_get_contents(dirname(__DIR__, 4) . '/lib/auth.php');
 $authLoginSource = file_get_contents(dirname(__DIR__, 4) . '/auth_login.php');
 
@@ -71,22 +124,19 @@ test('set_auth_cookie fails closed on CSPRNG failure', function () use ($authSou
 		->toBeTrue();
 });
 
-test('auth_display_custom_error_message escapes message with htmlspecialchars', function () use ($authSource) {
-	$start = strpos($authSource, 'function auth_display_custom_error_message(');
-	expect($start)->not->toBeFalse();
+test('auth_display_custom_error_message escapes message', function ($method) {
+	$page = auth_login_error_page('<b title="x">\'name\'</b>', array('auth_method' => $method));
 
-	$body = substr($authSource, $start, 1500);
-	expect(str_contains($body, 'htmlspecialchars($message'))
-		->toBeTrue();
-});
+	expect($page)->toContain('<p>&lt;b title=&quot;x&quot;&gt;&apos;name&apos;&lt;/b&gt;</p>')
+		->and($page)->not->toContain('<b ')
+		->and($GLOBALS['auth_login_logout'])->toBeTrue();
+})->with(array('local' => 1, 'basic' => 2));
 
-test('auth_display_custom_error_message escapes custom_message with htmlspecialchars', function () use ($authSource) {
-	$start = strpos($authSource, 'function auth_display_custom_error_message(');
-	expect($start)->not->toBeFalse();
+test('auth_display_custom_error_message escapes custom_message', function () {
+	$page = auth_login_error_page('Denied', array('auth_method' => 2, 'basic_auth_fail_message' => '<i title="y">contact</i>'));
 
-	$body = substr($authSource, $start, 1500);
-	expect(str_contains($body, 'htmlspecialchars($custom_message'))
-		->toBeTrue();
+	expect($page)->toContain('<p>&lt;i title=&quot;y&quot;&gt;contact&lt;/i&gt;</p>')
+		->and($page)->not->toContain('<i ');
 });
 
 test('auth_login_redirect blocks protocol-relative open redirect', function () use ($authSource) {

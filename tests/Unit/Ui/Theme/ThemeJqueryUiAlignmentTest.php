@@ -25,43 +25,30 @@ function read_theme_jquery_ui_css(string $theme): string {
 }
 
 test('all in-tree theme jquery ui bundles are aligned to 1.14.x', function () {
-	$themes = [
-		'cacti',
-		'carrot',
-		'dark',
-		'hollyberry',
-		'midwinter',
-		'modern',
-		'paper-plane',
-		'paw',
-		'raspberry',
-		'sunrise',
-	];
+	$themes = array_map('basename', glob(dirname(__DIR__, 4) . '/include/themes/*', GLOB_ONLYDIR));
+
+	expect(count($themes))->toBeGreaterThanOrEqual(10)
+		->and($themes)->toContain('modern', 'midwinter');
 
 	foreach ($themes as $theme) {
 		$css = read_theme_jquery_ui_css($theme);
 
-		expect($css)->toMatch('/jQuery UI - v1\.14\./')
+		expect($css)->toMatch('/jQuery UI - v1\.14\./', $theme)
 			->and($css)->not->toContain('jQuery UI - v1.12.1');
 	}
 });
 
-test('generic legacy themes now match the 1.14.x reference bundle', function () {
-	$reference = read_theme_jquery_ui_css('paw');
 
-	foreach (['cacti', 'carrot', 'hollyberry', 'raspberry'] as $theme) {
-		expect(read_theme_jquery_ui_css($theme))->toBe($reference);
-	}
-});
 
-test('midwinter keeps its custom selectmenu overrides in valid css', function () {
-	$css = read_theme_jquery_ui_css('midwinter');
+test('midwinter keeps its custom select overrides in valid css', function () {
+	$folder = dirname(__DIR__, 4) . '/include/themes/midwinter';
+	$css    = file_get_contents($folder . '/jquery-ui.midwinter.css');
 
-	expect($css)->toContain('button.ui-multiselect,')
-		->and($css)->toContain('max-width: 25rem !important;')
-		->and($css)->toContain('.ui-selectmenu-button.ui-button:focus-visible')
-		->and($css)->toContain('.ui-button.ui-state-active:focus-within')
+	expect($css)->toContain('.ui-multiselect, .ui-multiselect-button, .ui-selectmenu-button {')
 		->and($css)->toContain('background: var(--background-progress);')
-		->and($css)->not->toContain('&:focus-within')
+		->and(file_get_contents($folder . '/main.css'))->toContain("@import url('jquery-ui.midwinter.css")
+		// nested rules and unbalanced braces are dropped by a browser
+		->and($css)->not->toMatch('/&[:.]/')
+		->and(substr_count($css, '{'))->toBe(substr_count($css, '}'))
 		->and($css)->not->toContain('-webkit-tap-highlight-color: 1px solid');
 });

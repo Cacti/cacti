@@ -1075,6 +1075,12 @@ msgstr "Koresha"
 msgid "Disable"
 msgstr "Hagarika"
 
+#: automation_graph_rules.php automation_tree_rules.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Rule Item no longer exists or does not belong to this Rule."
+msgstr "Izina ry'iyi Nyandikorugero y'igishushanyo."
+
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr "Habayeho kugerageza kwinjiza amabwiriza ya SQL mu buryo bwikoresha bw'ibishushanyo"
@@ -1812,6 +1818,10 @@ msgid "Clear Filtered"
 msgstr "Siba ibyayunguruwe"
 
 #: automation_snmp.php
+msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
+msgstr ""
+
+#: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr "Kanda 'Komeza' kugira ngo usibe ihitamo/amahitamo ya SNMP akurikira."
 
@@ -2206,6 +2216,10 @@ msgid "Invalid CDEF"
 msgstr "CDEF itemewe"
 
 #: cdef.php
+msgid "The CDEF Item no longer exists or does not belong to this CDEF."
+msgstr ""
+
+#: cdef.php
 msgid "One or more CDEFs are in use and cannot be deleted."
 msgstr "CDEF imwe cyangwa nyinshi ziri gukoreshwa kandi ntizishobora gusibwa."
 
@@ -2586,6 +2600,12 @@ msgid "No Color Templates Found"
 msgstr "Nta Nyandikorugero z'Amabara Zabonetse"
 
 #: color_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Color Template Item no longer exists or does not belong to this Color Template."
+msgstr "Izina ry'iyi Nyandikorugero y'igishushanyo."
+
+#: color_templates_items.php
 msgid "Color Template or Item not found."
 msgstr "Inyandikorugero y'amabara cyangwa Ikintu nticyabonetse."
 
@@ -2949,6 +2969,12 @@ msgid "Input Whitelisting is in effect.  Changes in this Data Input Method requi
 msgstr "Urutonde rwemewe rw'ibyinjizwa rurakora.  Impinduka muri ubu Buryo bwo Kwinjiza Amakuru zisaba kongera gukoresha porogaramu ya CLI y'Urutonde rwemewe rw'ibyinjizwa (cli/input_whitelist.php) ukoresheje amahitamo ya --audit na --update mbere y'uko Inkomoko y'amakuru yongera kubazwa."
 
 #: data_input.php
+#, fuzzy
+#| msgid "The method used to gather information for this Data Input Method."
+msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
+msgstr "Uburyo bukoreshwa mu gukusanya amakuru y'ubu Buryo bwo Kwinjiza Amakuru."
+
+#: data_input.php
 #, php-format
 msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr "Umwanya wo kwinjirizamo <%1$s> usaba Kode y'ubwoko bwihariye \"%2$s\"."
@@ -3163,6 +3189,12 @@ msgid "The XML Path must be an existing file under the Cacti resource directory.
 msgstr ""
 
 #: data_queries.php
+#, fuzzy
+#| msgid "The number of Graphs Templates using this Data Query."
+msgid "The associated Graph Template no longer exists or does not belong to this Data Query."
+msgstr "Umubare w'Ibyitegererezo by'Ibishushanyo bikoresha iri Shakisha ry'Amakuru."
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "Kanda 'Komeza' kugira ngo usibe ishakisha ry'amakuru rikurikira."
@@ -3189,6 +3221,12 @@ msgid "Duplicate Data Query"
 msgid_plural "Duplicate Data Queries"
 msgstr[0] "Kora kopi y'Ishakisha ry'amakuru"
 msgstr[1] "Kora kopi z'Amashakisha y'amakuru"
+
+#: data_queries.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
+msgstr "Izina ry'iyi Nyandikorugero y'igishushanyo."
 
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
@@ -3357,6 +3395,12 @@ msgstr ""
 #: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "Guhindura Heartbeat kuri uru rupapuro ntibihindura Heartbeat ku Nkomoko z'Amakuru zawe zisanzweho. Koresha umukoro wa RRDtool witwa 'tune' kugira ngo ukore iryo hindura kuri Heartbeat z'amadosiye yawe ya RRD asanzweho, cyangwa ukoreshe igikoresho cya CLI cyitwa update_heartbeat.php kugira ngo ubikosore.<br>"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The RRA no longer exists or does not belong to this Data Source Profile."
+msgstr "Izina ry'iyi Nyandikorugero y'igishushanyo."
 
 #: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile"
@@ -3585,6 +3629,12 @@ msgid "Reapply Suggested Names"
 msgstr "Ongera ushyireho amazina ateganyijwe"
 
 #: data_sources.php
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Source Item no longer exists or does not belong to this Data Source."
+msgstr "Uburyo bwo Kwinjiza Amakuru bukoreshwa mu gukusanya amakuru y'Inkomoko z'Amakuru zihujwe n'iri Shakisha ry'Amakuru."
+
+#: data_sources.php
 msgid "Click 'Continue' to delete the following Data Source"
 msgid_plural "Click 'Continue' to delete following Data Sources"
 msgstr[0] "Kanda 'Komeza' kugira ngo usibe inkomoko y'amakuru ikurikira"
@@ -3687,6 +3737,12 @@ msgstr "Nta cyinjijwe"
 #: data_sources.php data_templates.php
 msgid "No Input Fields for the Selected Data Input Source"
 msgstr "Nta myanya yo kwinjirizamo amakuru ihari ku nkomoko y'iyinjizwa ry'amakuru yahiswemo"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Data Source does not exist."
+msgid "The Data Source no longer exists."
+msgstr "Isoko y'amakuru ntibaho."
 
 #: data_sources.php
 msgid "The RRDfile could not be read, so no repairs were performed."
@@ -3894,6 +3950,12 @@ msgstr "Nta byegeranyo"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "Hindura umwirondoro"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Data Source Item no longer exists or does not belong to this Data Template."
+msgstr "Izina ry'iyi Nyandikorugero y'igishushanyo."
 
 #: data_templates.php
 #, php-format
@@ -4228,6 +4290,10 @@ msgid "Quick Sync Graphs"
 msgstr "Huzanya vuba ibishushanyo"
 
 #: graph_templates.php
+msgid "The Graph Template no longer exists or does not match this form."
+msgstr ""
+
+#: graph_templates.php
 #, php-format
 msgid "Sync of Graph Template '%s' Resulted in %s Repairs!"
 msgstr "Guhuzanya inyandikorugero y'igishushanyo '%1$s' byatanze amasanwa %2$s!"
@@ -4365,6 +4431,12 @@ msgid "The Graph Item Input relationship is invalid."
 msgstr "Isano y'ibyinjizwa by'ikintu cy'igishushanyo ntiyemewe."
 
 #: graph_templates_inputs.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item Input no longer exists or does not belong to this Graph Template."
+msgstr "Izina ry'iyi Nyandikorugero y'igishushanyo."
+
+#: graph_templates_inputs.php
 #, php-format
 msgid "Graph Item Inputs [edit graph: %s]"
 msgstr "Ibyinjizwa mu bigize igishushanyo [hindura igishushanyo: %s]"
@@ -4393,6 +4465,12 @@ msgstr "Ntg:"
 #: graph_templates_items.php graphs_items.php
 msgid "Min:"
 msgstr "Nty:"
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph Template."
+msgstr "Izina ry'iyi Nyandikorugero y'igishushanyo."
 
 #: graph_templates_items.php
 #, php-format
@@ -4602,6 +4680,12 @@ msgstr "Igishushanyo cyakozwe: %s"
 #: graphs.php lib/template.php
 msgid "ERROR: No Data Source associated. Check Template"
 msgstr "IKOSA: Nta nkomoko y'amakuru ijyanye ihari. Suzuma icyitegererezo"
+
+#: graphs.php
+#, fuzzy
+#| msgid "The Graph you requested does not exist."
+msgid "The Graph no longer exists or does not match this form."
+msgstr "Igishushanyo wasabye ntikibaho."
 
 #: graphs.php
 msgid "A Graph Item Input contains an invalid field or value."
@@ -4825,6 +4909,12 @@ msgstr "Indangakintu y'imbere mu bubiko bw'amakuru y'iki Gishushanyo. Ni ingirak
 #: graphs.php
 msgid "Empty Graph"
 msgstr "Igishushanyo kirimo ubusa"
+
+#: graphs_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph."
+msgstr "Izina ry'iyi Nyandikorugero y'igishushanyo."
 
 #: graphs_items.php
 msgid "Data Sources [No Device]"
@@ -20299,6 +20389,10 @@ msgid "Severity Level: %s"
 msgstr "Urwego rw'ubukana: %s"
 
 #: vdef.php
+msgid "The VDEF Item no longer exists or does not belong to this VDEF."
+msgstr ""
+
+#: vdef.php
 msgid "VDEF not found."
 msgstr "VDEF ntiyabonetse."
 
@@ -20489,12 +20583,6 @@ msgstr "CDEF imwe cyangwa nyinshi ziri gukoreshwa kandi ntizishobora gusibwa."
 #| msgid "One or more CDEFs are in use and cannot be deleted."
 msgid "One or more GPRINT Presets are in use and cannot be deleted."
 msgstr "CDEF imwe cyangwa nyinshi ziri gukoreshwa kandi ntizishobora gusibwa."
-
-#: graph_templates_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
-msgid "The Graph Item does not belong to this Graph Template."
-msgstr "Izina ry'iyi Nyandikorugero y'igishushanyo."
 
 #: graph_templates_items.php graphs_items.php
 msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."

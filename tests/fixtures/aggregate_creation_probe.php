@@ -184,12 +184,16 @@ if ($mode === 'failure') {
 	$case = $argv[2];
 	$pdo->exec('INSERT INTO graph_local (id,graph_template_id,host_id) VALUES (200,1,1)');
 	$pdo->exec("INSERT INTO graph_templates_item (local_graph_id,graph_template_id,task_item_id,graph_type_id,color_id,text_format,sequence,consolidation_function_id) VALUES (200,1,101,4,1,'new',1,1)");
+	if ($case === 'remove-by-script') {
+		$pdo->exec("UPDATE aggregate_graphs SET user_id=7 WHERE id=$agid");
+		unset($_SESSION['sess_user_id']);
+	}
 	$before = snapshot_aggregate_tables();
 	if ($case === 'failure-add' || $case === 'failure-remove') {
 		$pdo->exec("CREATE TRIGGER aggregate_fail BEFORE INSERT ON graph_templates_item FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='membership rebuild failure'");
 	}
 	try {
-		if ($case === 'remove' || $case === 'failure-remove') {
+		if (in_array($case, ['remove', 'remove-by-script', 'failure-remove'], true)) {
 			$result['returned'] = api_aggregate_disassociate($id, [101]);
 		} else {
 			$result['returned'] = api_aggregate_associate($id, $case === 'duplicate' ? [102] : [200]);
@@ -202,6 +206,7 @@ if ($mode === 'failure') {
 	$result['unchanged'] = snapshot_aggregate_tables() === $before;
 	$result['members'] = $pdo->query("SELECT local_graph_id FROM aggregate_graphs_items WHERE aggregate_graph_id=$agid ORDER BY sequence")->fetchAll(PDO::FETCH_COLUMN);
 	$result['tasks'] = array_column(items($id), 'task_item_id');
+	$result['owner'] = (int) $pdo->query("SELECT user_id FROM aggregate_graphs WHERE id=$agid")->fetchColumn();
 } elseif ($mode === 'matrix') {
 	$attrs['total'] = (int)$argv[2];
 	$attrs['total_type'] = (int)$argv[3];

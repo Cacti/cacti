@@ -12,6 +12,9 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once dirname(__DIR__, 4) . '/lib/rrd.php';
+require_once dirname(__DIR__, 4) . '/lib/html_utility.php';
+
 $rrdSource      = file_get_contents(dirname(__DIR__, 4) . '/lib/rrd.php');
 $dbSource       = file_get_contents(dirname(__DIR__, 4) . '/lib/database.php');
 $htmlUtilSource = file_get_contents(dirname(__DIR__, 4) . '/lib/html_utility.php');
@@ -30,28 +33,56 @@ test('rrdtool_function_create does not use shell_exec with chown', function () u
 		->toBeFalse();
 });
 
-test('rrdtool_function_create uses native chown()', function () use ($rrdSource) {
+test('rrdtool_function_create hands the ownership to the permission helpers', function () use ($rrdSource) {
 	$start = strpos($rrdSource, 'function rrdtool_function_create(');
 	expect($start)->not->toBeFalse();
 
 	$end  = strpos($rrdSource, "\nfunction ", $start + 10);
 	$body = substr($rrdSource, $start, $end - $start);
 
-	// Uses PHP's native chown() function
-	expect(str_contains($body, 'chown('))
-		->toBeTrue();
+	expect($body)->toContain('rrdtool_create_structured_directory(')
+		->and($body)->toContain('rrdtool_apply_file_permissions(');
 });
 
-test('rrdtool_function_create uses native chgrp()', function () use ($rrdSource) {
-	$start = strpos($rrdSource, 'function rrdtool_function_create(');
-	expect($start)->not->toBeFalse();
+test('the permission helpers set owner and group without a shell', function () use ($rrdSource) {
+	foreach (array('rrdtool_create_structured_directory', 'rrdtool_apply_file_permissions') as $function) {
+		expect(preg_match('/^function ' . $function . '\(.*?^\}/ms', $rrdSource, $body))->toBe(1)
+			->and($body[0])->toMatch('/\bchown\(\$\w+, \$owner_id\) && chgrp\(\$\w+, \$group_id\)/')
+			->and($body[0])->not->toMatch('/\b(?:shell_exec|exec|system|passthru)\(/');
+	}
+});
 
-	$end  = strpos($rrdSource, "\nfunction ", $start + 10);
-	$body = substr($rrdSource, $start, $end - $start);
+test('a new RRDfile and its directory get the owner and group of the parent directory', function () {
+	if (!function_exists('posix_getuid') || posix_getuid() !== 0) {
+		$this->markTestSkipped('Only root can give a file to another owner.');
+	}
 
-	// Uses PHP's native chgrp() function
-	expect(str_contains($body, 'chgrp('))
-		->toBeTrue();
+	// a name that a shell would split or expand
+	$base = sys_get_temp_dir() . '/cacti rra $(id); ' . bin2hex(random_bytes(4));
+	$file = $base . '/5/10.rrd';
+
+	mkdir($base);
+	chown($base, 12345);
+	chgrp($base, 12346);
+
+	try {
+		expect(rrdtool_create_structured_directory($base, $base . '/5'))->toBeTrue();
+
+		touch($file);
+
+		expect(fileowner($base . '/5'))->toBe(12345)
+			->and(filegroup($base . '/5'))->toBe(12346)
+			->and(rrdtool_apply_file_permissions($file, 'POLLER', $base))->toBeTrue();
+
+		clearstatcache();
+
+		expect(fileowner($file))->toBe(12345)
+			->and(filegroup($file))->toBe(12346);
+	} finally {
+		@unlink($file);
+		@rmdir($base . '/5');
+		rmdir($base);
+	}
 });
 
 // --- lib/database.php: db_dump_data ---
@@ -127,14 +158,22 @@ test('db_qstr fallback escaping handles SUB character 0x1a', function () use ($d
 
 // --- lib/html_utility.php: validate_redirect_url ---
 
-test('validate_redirect_url prefers SERVER_NAME over HTTP_HOST', function () use ($htmlUtilSource) {
-	// SERVER_NAME must be checked before HTTP_HOST
-	$serverNamePos = strpos($htmlUtilSource, "SERVER_NAME");
-	$httpHostPos   = strpos($htmlUtilSource, "HTTP_HOST");
+test('validate_redirect_url compares the host with SERVER_NAME and not with HTTP_HOST', function () {
+	$server = $_SERVER;
 
-	expect($serverNamePos)->not->toBeFalse();
-	expect($httpHostPos)->not->toBeFalse();
-	expect($serverNamePos)->toBeLessThan($httpHostPos);
+	$_SERVER['SERVER_NAME'] = 'cacti.example.com';
+	$_SERVER['HTTP_HOST']   = 'other.example.net';
+
+	try {
+		expect(validate_redirect_url('https://cacti.example.com/host.php'))->toBe('/host.php')
+			->and(validate_redirect_url('https://other.example.net/host.php'))->toBe('index.php');
+
+		unset($_SERVER['SERVER_NAME']);
+
+		expect(validate_redirect_url('https://other.example.net/host.php'))->toBe('index.php');
+	} finally {
+		$_SERVER = $server;
+	}
 });
 
 test('validate_redirect_url uses strtolower for scheme check', function () use ($htmlUtilSource) {

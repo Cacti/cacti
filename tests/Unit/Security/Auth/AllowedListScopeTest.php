@@ -79,6 +79,10 @@ function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {
 	return true;
 }
 
+function get_filled_tree_branches(array $tree_ids, int $user_id) : array {
+	return [];
+}
+
 function is_tree_branch_empty(int $tree_id, int $parent = 0) : bool {
 	return false;
 }

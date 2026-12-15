@@ -12,7 +12,47 @@
  +-------------------------------------------------------------------------+
  */
 
+namespace ChangeDeviceCsvRegressionTest;
+
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+
 $source = file_get_contents(__DIR__ . '/../../../../cli/change_device.php');
+
+foreach (array('device_editable_fields', 'device_has_requested_changes', 'device_override_definitions', 'csv_column_map', 'convert_override_value', 'is_unsigned_integer', 'is_valid_device_id', 'read_csv_row', 'parse_csv_file') as $function) {
+	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/cli/change_device.php', $function, __NAMESPACE__);
+}
+
+/**
+ * The script passes its validators by name, which PHP looks up in the global namespace.
+ */
+function cacti_csv_validate_device_row($row, $header, $map, $line, &$seen_ids, $id_validator, $value_converter, &$fatal_error, &$warning) {
+	return \cacti_csv_validate_device_row($row, $header, $map, $line, $seen_ids, __NAMESPACE__ . '\\' . $id_validator, __NAMESPACE__ . '\\' . $value_converter, $fatal_error, $warning);
+}
+
+/**
+ * Parse CSV text with the script's own parser.
+ *
+ * @param string $csv The file contents
+ *
+ * @return array The device list or false, the number of skipped rows and the printed text
+ */
+function change_device_parse($csv) {
+	$file = tempnam(sys_get_temp_dir(), 'cacti_csv_');
+	file_put_contents($file, $csv);
+
+	$failed = 0;
+
+	ob_start();
+
+	try {
+		$devices = parse_csv_file($file, $failed);
+	} finally {
+		$output = ob_get_clean();
+		unlink($file);
+	}
+
+	return array('devices' => $devices, 'failed' => $failed, 'output' => $output);
+}
 
 test('legacy id changes do not require interactive confirmation', function () use ($source) {
 	expect($source)->toContain("if (\$file != '' && !\$force)");
@@ -74,11 +114,24 @@ test('preview and save output do not expose SNMP secrets', function () use ($sou
 	expect($output)->not->toContain('snmp_priv_passphrase');
 });
 
-test('CSV structure and duplicate device ids are rejected', function () use ($source) {
-	expect($source)->toContain('cacti_count(array_unique($header))');
-	expect($source)->toContain('cacti_count($row) != cacti_count($header)');
-	expect($source)->toContain('Duplicate device id on line');
-	expect($source)->toContain('substr($header[0], 0, 3)');
+test('CSV structure and duplicate device ids are rejected', function ($csv, $message) {
+	$result = change_device_parse($csv);
+
+	expect($result['devices'])->toBeFalse()
+		->and($result['output'])->toContain($message);
+})->with(array(
+	'repeated column'     => array("id,location,location\n1,a,b\n", 'CSV column names must be unique'),
+	'too few fields'      => array("id,location\n1\n", 'CSV line 2 has 1 field(s); expected 2'),
+	'too many fields'     => array("id,location\n1,a,b\n", 'CSV line 2 has 3 field(s); expected 2'),
+	'duplicate device id' => array("id,location\n1,a\n2,b\n1,c\n", 'Duplicate device id on line 4: (1)'),
+	'invalid device id'   => array("id,location\n1 OR 1,a\n", 'Invalid device id on line 2'),
+));
+
+test('a byte order mark before the header is accepted', function () {
+	$result = change_device_parse("\xEF\xBB\xBFid,location\n1,rack 4\n");
+
+	expect($result['devices'])->toBe(array(array('1', array('location' => 'rack 4'))))
+		->and($result['output'])->toBe('');
 });
 
 test('remote pollers switch administrative changes to the main database', function () use ($source) {
@@ -87,13 +140,32 @@ test('remote pollers switch administrative changes to the main database', functi
 });
 
 test('no-op rows are excluded from device saves', function () use ($source) {
-	expect($source)->toContain('if (!device_has_requested_changes($original, $merged))');
+	$original = array('location' => 'rack 4', 'hostname' => '192.0.2.1', 'snmp_timeout' => '500');
+
+	expect(device_has_requested_changes($original, array('location' => 'rack 4', 'ip' => '192.0.2.1', 'snmp_timeout' => 500)))->toBeFalse()
+		->and(device_has_requested_changes($original, array()))->toBeFalse()
+		->and(device_has_requested_changes($original, array('location' => 'rack 5')))->toBeTrue()
+		->and(device_has_requested_changes($original, array('ip' => '192.0.2.2')))->toBeTrue();
+
+	/* the row is left out of the list that is saved */
+	expect($source)->toMatch('/if \(!device_has_requested_changes\(\$original, \$merged\).*?\$no_change_devices\[\] = \$device_id;\s+continue;.*?\$valid_list\[\] = /s');
 	expect($source)->toContain('already has the requested settings; no changes are needed.');
 	expect($source)->toContain('No devices require changes.');
 });
 
-test('CSV parser uses explicit escape behavior and validates its header', function () use ($source) {
-	expect($source)->toContain("if (\$header[0] !== 'id')");
-	expect($source)->toContain("fgetcsv(\$fh, 0, ',', '\"', '')");
-	expect($source)->toContain("Unknown CSV column '\$column'");
+test('CSV parser uses explicit escape behavior and validates its header', function () {
+	$result = change_device_parse("id,location,notes\n1,\"C:\\\",\"say \"\"hi\"\"\"\n");
+
+	expect($result['devices'])->toBe(array(array('1', array('location' => 'C:\\', 'notes' => 'say "hi"'))))
+		->and($result['failed'])->toBe(0);
+
+	$result = change_device_parse("location,id\na,1\n");
+
+	expect($result['devices'])->toBeFalse()
+		->and($result['output'])->toContain("the first CSV column must be 'id'");
+
+	$result = change_device_parse("id,unknown\n1,a\n");
+
+	expect($result['devices'])->toBeFalse()
+		->and($result['output'])->toContain("Unknown CSV column 'unknown'");
 });

@@ -231,6 +231,10 @@ function get_graph_title($id) {
 function push_out_host($host_id, $item) {
 }
 
+function item_belongs_to_parent($table, $id, $parent, $message) {
+	return true;
+}
+
 function automation_hook_graph_create_tree($save) {
 }
 
@@ -301,6 +305,10 @@ function csrf_require_post() {
 
 function isset_request_var($name) {
 	return isset($GLOBALS['bulk_req'][$name]);
+}
+
+function isempty_request_var($name) {
+	return empty($GLOBALS['bulk_req'][$name]);
 }
 
 function get_request_var($name) {

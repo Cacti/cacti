@@ -32,6 +32,39 @@
  *   whatever row already holds that id and producing ERROR 1062.
  */
 
+namespace PluginMoveorderBugTest;
+
+require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+
+function db_fetch_cell($sql) {
+	return $GLOBALS['moveorder_mode'];
+}
+
+function db_execute($sql) {
+	$GLOBALS['moveorder_calls'][] = array(trim($sql));
+}
+
+function db_execute_prepared($sql, $params = array()) {
+	$GLOBALS['moveorder_calls'][] = array(trim($sql), $params);
+}
+
+/**
+ * Run the statements that copy plugin_config into the temporary table.
+ *
+ * @param string $file     Path of plugins.php
+ * @param string $sql_mode The mode the session has
+ *
+ * @return array The statements in order
+ */
+function plugin_temp_table_copy($file, $sql_mode) {
+	$GLOBALS['moveorder_calls'] = array();
+	$GLOBALS['moveorder_mode']  = $sql_mode;
+
+	\cacti_fixture_source_block($file, __NAMESPACE__, '/(\$orig_sql_mode = db_fetch_cell.*?)\n\t+break;/s', array('table' => 'plugin_temp'));
+
+	return $GLOBALS['moveorder_calls'];
+}
+
 $libPluginsPath = __DIR__ . '/../../../lib/plugins.php';
 $pluginsPath    = __DIR__ . '/../../../plugins.php';
 
@@ -168,29 +201,14 @@ test('plugins_load_temp_table inserts into temp table while NO_AUTO_VALUE_ON_ZER
 	expect($insert_pos)->toBeGreaterThan($nav_pos);
 });
 
-test('plugins_load_temp_table restores original sql_mode after the bulk INSERT', function () use ($pluginsPath) {
-	$source = file_get_contents($pluginsPath);
-
-	$fn_pos       = strpos($source, 'function plugins_load_temp_table()');
-	$insert_pos   = strpos($source, 'INSERT INTO $table SELECT * FROM plugin_config', $fn_pos);
-	$restore_pos  = strpos($source, 'SET SESSION sql_mode = ?', $insert_pos);
-
-	expect($insert_pos)->not->toBeFalse();
-	expect($restore_pos)->not->toBeFalse('sql_mode restore not found in plugins_load_temp_table');
-	// Restore must come after the INSERT.
-	expect($restore_pos)->toBeGreaterThan($insert_pos);
-});
-
-test('plugins_load_temp_table restore uses db_execute_prepared with $orig_sql_mode', function () use ($pluginsPath) {
-	$source = file_get_contents($pluginsPath);
-
-	$fn_pos = strpos($source, 'function plugins_load_temp_table()');
-
-	// The restore call must bind $orig_sql_mode, not a hardcoded string, so
-	// the session mode is returned to exactly what it was before the copy.
-	$insert_pos          = strpos($source, 'INSERT INTO $table SELECT * FROM plugin_config', $fn_pos);
-	$restore_slice_start = strpos($source, 'SET SESSION sql_mode = ?', $insert_pos);
-	$restore_slice       = substr($source, $restore_slice_start, 120);
-
-	expect($restore_slice)->toContain('$orig_sql_mode');
-});
+test('plugins_load_temp_table copies with NO_AUTO_VALUE_ON_ZERO and restores the original sql_mode', function ($before, $during) use ($pluginsPath) {
+	expect(plugin_temp_table_copy($pluginsPath, $before))->toBe(array(
+		array('SET SESSION sql_mode = ?', array($during)),
+		array('INSERT INTO plugin_temp SELECT * FROM plugin_config'),
+		array('SET SESSION sql_mode = ?', array($before)),
+	));
+})->with(array(
+	'the mode is added'   => array('NO_ENGINE_SUBSTITUTION', 'NO_ENGINE_SUBSTITUTION,NO_AUTO_VALUE_ON_ZERO'),
+	'the mode is there'   => array('NO_AUTO_VALUE_ON_ZERO,ANSI', 'NO_AUTO_VALUE_ON_ZERO,ANSI'),
+	'no mode is set'      => array('', 'NO_AUTO_VALUE_ON_ZERO'),
+));

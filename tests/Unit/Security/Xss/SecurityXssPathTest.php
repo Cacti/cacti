@@ -22,6 +22,9 @@
  * GHSA-mjvw: Path traversal via format_file in reports
  */
 
+require_once __DIR__ . '/../../../Helpers/SourceSlice.php';
+require_once __DIR__ . '/../../../../lib/html_utility.php';
+
 $reportsPath         = __DIR__ . '/../../../../lib/reports.php';
 $aggregateGraphsPath = __DIR__ . '/../../../../aggregate_graphs.php';
 $importPath          = __DIR__ . '/../../../../lib/import.php';
@@ -32,47 +35,65 @@ $htmlReportsPath     = __DIR__ . '/../../../../lib/html_reports.php';
 // GHSA-6233: Stored XSS in report tree titles
 // ---------------------------------------------------------------------------
 
-test('GHSA-6233: reports.php escapes all title outputs with htmle()', function () use ($reportsPath) {
+test('GHSA-6233: reports.php escapes every name it puts into a title', function () use ($reportsPath) {
 	$contents = file_get_contents($reportsPath);
 
-	// No raw <h3>$title</h3> interpolation should remain after the fix.
-	$unescapedCount = substr_count($contents, '<h3>$title</h3>');
-	expect($unescapedCount)->toBe(0);
+	expect($contents)->not->toContain('<h3>$title</h3>');
 
-	// All title outputs must use htmle()
-	$escapedCount = substr_count($contents, 'htmle($title)');
-	expect($escapedCount)->toBeGreaterThanOrEqual(7);
+	// every part that is added to a title is a fixed text or an escaped name
+	preg_match_all('/^\s*\$(?:nested_)?title\s*\.?=\s*(.*);$/m', $contents, $matches);
+
+	$parts = array_diff($matches[1], array("''", '$title'));
+
+	expect(count($parts))->toBeGreaterThanOrEqual(5);
+
+	foreach ($parts as $part) {
+		expect($part)->toMatch('/^\$title_delimiter \. (?:__\(\'[A-Za-z]+:\'\) \. )?["\'] ["\'] \. html_escape\(\$\w+\)$/');
+	}
+
+	// and what is printed is that title
+	preg_match_all('/\$outstr \.= "\\\\t+[^"]*\$(\w+)"/', $contents, $matches);
+
+	foreach ($matches[1] as $variable) {
+		expect($variable)->toBeIn(array('title', 'nested_title'));
+	}
 });
 
-test('GHSA-6233: reports.php line 943 uses htmle() for report name (safe pattern exists)', function () use ($reportsPath) {
+test('GHSA-6233: reports.php escapes the report name', function () use ($reportsPath) {
 	$contents = file_get_contents($reportsPath);
 
-	expect($contents)->toContain('<h3>" . htmle($report[\'name\']) . \'</h3>');
+	expect($contents)->toContain('$outstr .= "\t\t\t\t" . html_escape($report[\'name\']) . PHP_EOL;')
+		->and($contents)->not->toMatch('/\$outstr \.=[^;]*(?<!html_escape\()\$report\[\'name\'\]/');
 });
 
 // ---------------------------------------------------------------------------
 // GHSA-fwh3: Reflected XSS via rfilter in aggregate_graphs.php
 // ---------------------------------------------------------------------------
 
-test('GHSA-fwh3: aggregate_graphs.php escapes rfilter with htmlerv in value attribute', function () use ($aggregateGraphsPath) {
-	$contents = file_get_contents($aggregateGraphsPath);
+test('GHSA-fwh3: aggregate_graphs.php keeps rfilter inside its value attribute', function () use ($aggregateGraphsPath) {
+	$value   = '\' onfocus=\'alert(1)"><b id=injected>';
+	$request = $_REQUEST;
 
-	// htmlerv() must be used instead of raw grv() in the value attribute.
-	expect($contents)->toContain("htmlerv('rfilter')");
-	expect($contents)->not->toContain("value='<?php print grv('rfilter'); ?>'");
+	set_request_var('rfilter', $value);
+	ob_start();
+
+	try {
+		cacti_fixture_source_block($aggregateGraphsPath, 'SecurityXssPathTest', '/(?=<input type=\'text\'[^\n]*id=\'rfilter\')(?:[^\n]*?value=\')<\?php (print .*?;)\s*\?>\'>/');
+	} finally {
+		$output   = ob_get_clean();
+		$_REQUEST = $request;
+		unset_request_var('rfilter');
+	}
+
+	expect(strpbrk($output, '\'"<>'))->toBeFalse()
+		->and(html_entity_decode($output, ENT_QUOTES | ENT_HTML5))->toBe($value);
 });
 
-test('GHSA-fwh3: contract — rfilter output in HTML attributes must use htmlerv()', function () use ($aggregateGraphsPath) {
+test('GHSA-fwh3: contract: rfilter output in HTML attributes must be escaped', function () use ($aggregateGraphsPath) {
 	$contents = file_get_contents($aggregateGraphsPath);
 
-	// htmlerv() is the Cacti convention for encoding HTML attribute values
-	// retrieved from request variables. The raw grv() call must be replaced.
-	$hasRaw    = str_contains($contents, "value='<?php print grv('rfilter'); ?>'");
-	$hasSafe   = str_contains($contents, "value='<?php print htmlerv('rfilter'); ?>'");
-
-	// Fails until the advisory is remediated.
-	expect($hasRaw)->toBeFalse('raw grv() must be replaced with htmlerv()');
-	expect($hasSafe)->toBeTrue('htmlerv() must be used for the rfilter value attribute');
+	expect($contents)->not->toMatch('/value=[\'"]<\?php print get_(?:nfilter_|filter_)?request_var\(\'rfilter\'\)/')
+		->and($contents)->toContain("value='<?php print html_escape_request_var('rfilter');?>'");
 });
 
 // ---------------------------------------------------------------------------
@@ -132,7 +153,7 @@ test('GHSA-pr9x: package_import.php validates filename with validate_relative_pa
 	$contents = file_get_contents($packageImportPath);
 
 	// The fix validates the filename before reading.
-	expect($contents)->toContain('validate_relative_path_within($filename, CACTI_PATH_BASE)');
+	expect($contents)->toContain('$validated_path = validate_relative_path_within($filename, $config[\'base_path\']);');
 	// The old unvalidated file_get_contents must use the validated path.
 	expect($contents)->toContain('file_get_contents($validated_path)');
 });
@@ -145,9 +166,9 @@ test('GHSA-mjvw: html_reports.php saves format_file with basename() validation',
 	$contents = file_get_contents($htmlReportsPath);
 
 	// The fix applies basename() to strip directory traversal.
-	expect($contents)->toContain("basename(\$post['format_file'])");
+	expect($contents)->toContain("\$save['format_file']   = basename(get_nfilter_request_var('format_file'));");
 	// The old unvalidated assignment must not exist.
-	expect($contents)->not->toContain("\$save['format_file']   = \$post['format_file']");
+	expect($contents)->not->toMatch('/\$save\[\'format_file\'\]\s*=\s*+(?!basename\()/');
 });
 
 test('GHSA-mjvw: a traversal format_file resolves outside CACTI_PATH_FORMATS', function () {

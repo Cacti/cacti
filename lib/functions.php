@@ -5016,6 +5016,31 @@ function get_sequence($id, $field, $table_name, $group_query) {
 }
 
 /**
+ * Checks that a row belongs to the parent that a request names, and tells the user when it does
+ * not. A stale page can name a row that was deleted or that another parent owns. Used as part of
+ * Cacti's lib functionality.
+ *
+ * @param string $table_name The table that contains the row.
+ * @param int $item_id The id of the row.
+ * @param array $parent The parent columns and their values.
+ * @param string $message The translated message for the user.
+ *
+ * @return bool True when the row belongs to the parent.
+ */
+function item_belongs_to_parent($table_name, $item_id, $parent, $message) {
+	$params = array();
+	$where  = build_where_from_array($parent, $params);
+
+	if (db_fetch_cell_prepared("SELECT COUNT(*) FROM $table_name WHERE $where AND id = ?", array_merge($params, array($item_id))) > 0) {
+		return true;
+	}
+
+	raise_message('item_parent_mismatch', $message, MESSAGE_LEVEL_ERROR);
+
+	return false;
+}
+
+/**
  * Moves an item down by swapping it with the item below it. Used as part of Cacti's lib
  * functionality.
  *

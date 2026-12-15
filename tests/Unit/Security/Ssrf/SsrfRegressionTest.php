@@ -15,18 +15,29 @@
  * so the advisory it guards against remains traceable.
  */
 
-$functionsSource  = file_get_contents(__DIR__ . '/../../../../lib/functions.php');
+require_once dirname(__DIR__, 3) . '/Helpers/HttpContextCapture.php';
+
 $graphImageSource = file_get_contents(__DIR__ . '/../../../../graph_image.php');
 $graphJsonSource  = file_get_contents(__DIR__ . '/../../../../graph_json.php');
 
 // GHSA-23p9: outbound HTTP context must verify_peer, reject self-signed certs, and
 // not auto-follow redirects.
-test('GHSA-23p9: lib/functions.php contains the 23p9 fix', function () use ($functionsSource) {
-	expect($functionsSource)->not->toBeFalse();
-	// Fix-specific assertion anchors below:
-	expect($functionsSource)->toContain("'verify_peer'");
-	expect($functionsSource)->toMatch('/verify_peer.+=>\s*true/');
-	expect($functionsSource)->toContain("'follow_location'");
+test('GHSA-23p9: an outbound request verifies the peer and follows no redirect', function () {
+	// the check of the certificate can be relaxed by a setting, which is switched off here
+	[[, $context]] = \HttpContextCapture\http_context('https://example.net/', '');
+
+	expect($context['ssl'])->toBe(array('verify_peer' => true, 'verify_peer_name' => true, 'allow_self_signed' => false))
+		->and($context['http']['follow_location'])->toBe(0)
+		->and($context['http']['max_redirects'])->toBe(0);
+
+	// redirects are not followed with the setting on either
+	[[, $context]] = \HttpContextCapture\http_context('https://example.net/', 'on');
+
+	expect($context['http']['follow_location'])->toBe(0)
+		->and($context['http']['max_redirects'])->toBe(0);
+
+	// only http and https are requested
+	expect(\HttpContextCapture\http_context('ftp://example.net/', ''))->toBe(array());
 });
 
 // GHSA-9mf9: remote agent URL must rawurlencode() keys and values.

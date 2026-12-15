@@ -241,6 +241,11 @@ function api_aggregate_associate($local_graph_id, $graphs) {
  * @return bool True on success, false on failure.
  */
 function api_aggregate_disassociate($local_graph_id, $graphs) {
+	global $config;
+
+	/* scripts and most pages that remove graphs load only this file */
+	include_once($config['library_path'] . '/api_aggregate.php');
+
 	$success = aggregate_transaction(function () use ($local_graph_id, $graphs) {
 		if (!db_fetch_cell_prepared('SELECT id FROM graph_local WHERE id = ? FOR UPDATE', array($local_graph_id))) {
 			return false;

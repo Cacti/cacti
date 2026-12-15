@@ -15,6 +15,17 @@
 
 $root = dirname(__DIR__, 4);
 
+/**
+ * The pattern of a column that is compared through db_qstr_rlike(), with either kind of quotes.
+ *
+ * @param string $column The column with its table alias
+ *
+ * @return string The pattern
+ */
+function rlike_clause($column) {
+	return '/\\b' . preg_quote($column, '/') . ' (["\'])\\s*\\. db_qstr_rlike\\(get_request_var\\(\'rfilter\'\\)\\)/';
+}
+
 $dataDebug    = file_get_contents($root . '/data_debug.php');
 $dataSources  = file_get_contents($root . '/data_sources.php');
 $graphView    = file_get_contents($root . '/graph_view.php');
@@ -39,25 +50,25 @@ test('migrated files no longer interpolate rfilter into RLIKE literals', functio
 
 test('migrated files do not build RLIKE from double-quoted concat', function () use ($sources) {
 	foreach ($sources as $name => $src) {
-		expect($src)->not->toMatch('/RLIKE\s+"\s*\.\s*\$/');
+		expect($src)->not->toMatch('/RLIKE\s+[\'"]?\s*["\']\s*\.\s*(?:\$|get_)/');
 	}
 });
 
 test('data_debug.php uses db_qstr_rlike for all rfilter RLIKE clauses', function () use ($dataDebug) {
-	expect($dataDebug)->toContain("dtd.name_cache \" . db_qstr_rlike(get_request_var('rfilter'))")
-		->and($dataDebug)->toContain("dtd.local_data_id \" . db_qstr_rlike(get_request_var('rfilter'))")
-		->and($dataDebug)->toContain("dt.name \" . db_qstr_rlike(get_request_var('rfilter'))");
+	expect($dataDebug)->toMatch(rlike_clause('dtd.name_cache'))
+		->and($dataDebug)->toMatch(rlike_clause('dtd.local_data_id'))
+		->and($dataDebug)->toMatch(rlike_clause('dt.name'));
 });
 
 test('data_sources.php uses db_qstr_rlike and casts dl.id to int', function () use ($dataSources) {
-	expect($dataSources)->toContain("dtd.name_cache \" . db_qstr_rlike(get_request_var('rfilter'))")
-		->and($dataSources)->toContain("dtd.local_data_id \" . db_qstr_rlike(get_request_var('rfilter'))")
-		->and($dataSources)->toContain("dt.name \" . db_qstr_rlike(get_request_var('rfilter'))")
-		->and($dataSources)->toContain("dl.id = \" . (int) get_request_var('rfilter')");
+	expect($dataSources)->toMatch(rlike_clause('dtd.name_cache'))
+		->and($dataSources)->toMatch(rlike_clause('dtd.local_data_id'))
+		->and($dataSources)->toMatch(rlike_clause('dt.name'))
+		->and($dataSources)->toMatch('/dl\.id = [\'"] \. \(int\) ?get_request_var\(\'rfilter\'\)/');
 });
 
 test('graph_view.php uses db_qstr_rlike for rfilter RLIKE clauses', function () use ($graphView) {
-	$count = substr_count($graphView, "gtg.title_cache \" . db_qstr_rlike(get_request_var('rfilter'))");
+	$count = preg_match_all(rlike_clause('gtg.title_cache'), $graphView);
 	expect($count)->toBeGreaterThanOrEqual(2);
 });
 

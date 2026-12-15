@@ -13,6 +13,11 @@ test('snmp notification fallback output is html escaped', function () use ($mana
 	expect($managersSource)->toContain("print '<td>' . html_escape(\$item['notification']) . '</td>';");
 });
 
+test('both confirmation forms read the action as a number', function () use ($managersSource) {
+	expect(substr_count($managersSource, "name='drp_action' value='\" . get_filter_request_var('drp_action') . \"'>"))->toBe(2)
+		->and($managersSource)->not->toMatch("/value='\" \. get_(?:nfilter_)?request_var\('drp_action'\)/");
+});
+
 require_once __DIR__ . '/../../../Helpers/IsolatedProbe.php';
 
 test('notification confirmation posts back plain selections unchanged', function () {

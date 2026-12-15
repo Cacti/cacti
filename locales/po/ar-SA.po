@@ -1080,6 +1080,12 @@ msgstr "تفعيل"
 msgid "Disable"
 msgstr "تعطيل"
 
+#: automation_graph_rules.php automation_tree_rules.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Rule Item no longer exists or does not belong to this Rule."
+msgstr "اسم هذا الرسم البياني قالب."
+
 #: automation_graph_rules.php
 msgid "An attempt was made to perform a SQL injection in Graph automation"
 msgstr ""
@@ -1821,6 +1827,10 @@ msgid "Clear Filtered"
 msgstr "مسح تصفيتها"
 
 #: automation_snmp.php
+msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
+msgstr ""
+
+#: automation_snmp.php
 msgid "Click 'Continue' to delete the following SNMP Option(s)."
 msgstr "انقر فوق \"متابعة\" لحذف خيارات (خيارات) SNMP التالية."
 
@@ -2213,6 +2223,10 @@ msgstr "ملاحظة: Cacti Daemon PID ["
 #: cdef.php
 msgid "Invalid CDEF"
 msgstr "CDEF غير صالح"
+
+#: cdef.php
+msgid "The CDEF Item no longer exists or does not belong to this CDEF."
+msgstr ""
 
 #: cdef.php
 msgid "One or more CDEFs are in use and cannot be deleted."
@@ -2643,6 +2657,12 @@ msgid "No Color Templates Found"
 msgstr "لا توجد قوالب اللون"
 
 #: color_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Color Template Item no longer exists or does not belong to this Color Template."
+msgstr "اسم هذا الرسم البياني قالب."
+
+#: color_templates_items.php
 msgid "Color Template or Item not found."
 msgstr "لم يتم العثور على قالب الألوان أو العنصر."
 
@@ -3006,6 +3026,12 @@ msgid "Input Whitelisting is in effect.  Changes in this Data Input Method requi
 msgstr ""
 
 #: data_input.php
+#, fuzzy
+#| msgid "The method used to gather information for this Data Input Method."
+msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
+msgstr "الطريقة المستخدمة لجمع المعلومات من أجل طريقة إدخال البيانات هذه."
+
+#: data_input.php
 #, php-format
 msgid "Input field <%s> requires Special Type Code \"%s\"."
 msgstr ""
@@ -3228,6 +3254,12 @@ msgid "The XML Path must be an existing file under the Cacti resource directory.
 msgstr ""
 
 #: data_queries.php
+#, fuzzy
+#| msgid "The number of Graphs Templates using this Data Query."
+msgid "The associated Graph Template no longer exists or does not belong to this Data Query."
+msgstr "عدد قوالب الرسومات البيانية التي تستخدم هذا الاستعلام عن البيانات."
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgid_plural "Click 'Continue' to Delete following Data Queries."
 msgstr[0] "انقر على 'متابعة' لحذف استعلامات البيانات التالية."
@@ -3270,6 +3302,12 @@ msgstr[2] "تكرار استعلامي البيانات"
 msgstr[3] "تكرار استعلامات البيانات"
 msgstr[4] "تكرار استعلامات البيانات"
 msgstr[5] "تكرار استعلامات البيانات"
+
+#: data_queries.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
+msgstr "اسم هذا الرسم البياني قالب."
 
 #: data_queries.php
 msgid "Click 'Continue' to delete the following Data Query Graph Association."
@@ -3438,6 +3476,12 @@ msgstr ""
 #: data_source_profiles.php
 msgid "Changing the Heartbeat from this page, does not change the Heartbeat for your existing Data Sources.  Use RRDtool's 'tune' function to make that change to your existing RRDfiles heartbeats, or run the CLI utility update_heartbeat.php to correct.<br>"
 msgstr "لا يؤدي تغيير نبضات القلب من هذه الصفحة إلى تغيير نبضات القلب لمصادر البيانات الحالية.  استخدم وظيفة \"الضبط\" في RRDtool لإجراء هذا التغيير على نبضات قلب ملفات RRDfiles الحالية ، أو قم بتشغيل الأداة المساعدة CLI update_heartbeat.php لتصحيحها.<br>"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The RRA no longer exists or does not belong to this Data Source Profile."
+msgstr "اسم هذا الرسم البياني قالب."
 
 #: data_source_profiles.php
 msgid "Click 'Continue' to delete the following Data Source Profile"
@@ -3682,6 +3726,12 @@ msgid "Reapply Suggested Names"
 msgstr "إعادة تطبيق الأسماء المقترحة"
 
 #: data_sources.php
+#, fuzzy
+#| msgid "The Data Input Method used to collect data for Data Sources associated with this Data Query."
+msgid "The Data Source Item no longer exists or does not belong to this Data Source."
+msgstr "طريقة إدخال البيانات المستخدمة لجمع البيانات لمصادر البيانات المرتبطة بطلب البيانات هذا."
+
+#: data_sources.php
 msgid "Click 'Continue' to delete the following Data Source"
 msgid_plural "Click 'Continue' to delete following Data Sources"
 msgstr[0] "انقر على 'متابعة' لحذف مصادر البيانات التالية"
@@ -3836,6 +3886,12 @@ msgstr "لا شيء دخل"
 #: data_sources.php data_templates.php
 msgid "No Input Fields for the Selected Data Input Source"
 msgstr "لا حقول الإدخال لمصدر إدخال البيانات المحددة"
+
+#: data_sources.php
+#, fuzzy
+#| msgid "Data Source does not exist."
+msgid "The Data Source no longer exists."
+msgstr "مصدر البيانات غير موجود."
 
 #: data_sources.php
 msgid "The RRDfile could not be read, so no repairs were performed."
@@ -4045,6 +4101,12 @@ msgstr "لا توجد تجميعات"
 #: data_templates.php
 msgid "Change Profile"
 msgstr "تغيير الملف الشخصي"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Data Source Item no longer exists or does not belong to this Data Template."
+msgstr "اسم هذا الرسم البياني قالب."
 
 #: data_templates.php
 #, php-format
@@ -4395,6 +4457,10 @@ msgid "Quick Sync Graphs"
 msgstr "المزامنة السريعة للرسوم البيانية"
 
 #: graph_templates.php
+msgid "The Graph Template no longer exists or does not match this form."
+msgstr ""
+
+#: graph_templates.php
 #, php-format
 msgid "Sync of Graph Template '%s' Resulted in %s Repairs!"
 msgstr "أسفرت مزامنة قالب الرسم البياني '%1$s' عن %2$s من الإصلاحات!"
@@ -4532,6 +4598,12 @@ msgid "The Graph Item Input relationship is invalid."
 msgstr ""
 
 #: graph_templates_inputs.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item Input no longer exists or does not belong to this Graph Template."
+msgstr "اسم هذا الرسم البياني قالب."
+
+#: graph_templates_inputs.php
 #, php-format
 msgid "Graph Item Inputs [edit graph: %s]"
 msgstr "مدخلات عناصر الرسم البياني [تعديل الرسم البياني: %s]"
@@ -4560,6 +4632,12 @@ msgstr "الحد الأقصى:"
 #: graph_templates_items.php graphs_items.php
 msgid "Min:"
 msgstr "الحد الأدنى:"
+
+#: graph_templates_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph Template."
+msgstr "اسم هذا الرسم البياني قالب."
 
 #: graph_templates_items.php
 #, php-format
@@ -4769,6 +4847,12 @@ msgstr "تم إنشاء الرسم البياني: %s"
 #: graphs.php lib/template.php
 msgid "ERROR: No Data Source associated. Check Template"
 msgstr "خطأ: لا يوجد مصدر بيانات مقترن. تحقق من القالب"
+
+#: graphs.php
+#, fuzzy
+#| msgid "Data Source does not exist."
+msgid "The Graph no longer exists or does not match this form."
+msgstr "مصدر البيانات غير موجود."
 
 #: graphs.php
 msgid "A Graph Item Input contains an invalid field or value."
@@ -4992,6 +5076,12 @@ msgstr "معرف قاعدة البيانات الداخلي لهذا الرسم 
 #: graphs.php
 msgid "Empty Graph"
 msgstr "رسم بياني فارغ"
+
+#: graphs_items.php
+#, fuzzy
+#| msgid "The name of this Graph Template."
+msgid "The Graph Item no longer exists or does not belong to this Graph."
+msgstr "اسم هذا الرسم البياني قالب."
 
 #: graphs_items.php
 msgid "Data Sources [No Device]"
@@ -20675,6 +20765,10 @@ msgid "Severity Level: %s"
 msgstr "مستوى الخطورة: %s"
 
 #: vdef.php
+msgid "The VDEF Item no longer exists or does not belong to this VDEF."
+msgstr ""
+
+#: vdef.php
 msgid "VDEF not found."
 msgstr "لم يتم العثور على VDEF."
 
@@ -20877,12 +20971,6 @@ msgstr "إذا لم يعد مصدر البيانات هذا قيد الاستخ�
 #: gprint_presets.php
 msgid "One or more GPRINT Presets are in use and cannot be deleted."
 msgstr ""
-
-#: graph_templates_items.php
-#, fuzzy
-#| msgid "The name of this Graph Template."
-msgid "The Graph Item does not belong to this Graph Template."
-msgstr "اسم هذا الرسم البياني قالب."
 
 #: graph_templates_items.php graphs_items.php
 msgid "LEGEND and LEGEND_CAMM can only be used to add new Graph Items."
