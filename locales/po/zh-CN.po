@@ -20707,6 +20707,12 @@ msgstr "无法强制卸载插件 '%1$s'，因为以下插件仍依赖它: '%2$s'
 msgid "Data Collector not found."
 msgstr "数据采集器信息"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "未找到图形模板。"
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "这是停用非活动帐户前的最长天数. 管理员帐户被排除在此政策之外。"
 
