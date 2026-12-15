@@ -20717,6 +20717,12 @@ msgstr "ተሰኪ '%1$s' አሁንም በ'%2$s' ስለሚፈለግ በግድ ሊ
 msgid "Data Collector not found."
 msgstr "የመረጃ ሰብሳቢ መረጃ"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "የግራፍ አብነት አልተገኘም."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "ቦዘኔ መለያዎች ከመሰናከላቸው በፊት ያለው ከፍተኛ የቀናት ብዛት ይህ ነው። የአስተዳዳሪው መለያ ከዚህ ፖሊሲ ተገልሏል."
 
