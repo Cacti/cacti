@@ -10999,6 +10999,17 @@ function admin_notification_known_entry($id) {
 }
 
 /**
+ * Returns the id of the Data Collector this process runs on.
+ *
+ * @return int The poller id, 1 for the main Cacti server.
+ */
+function admin_notification_poller_id() {
+	global $config;
+
+	return (int) ($config['poller_id'] ?? 1);
+}
+
+/**
  * Returns the database connection the Administrative Notifications use.  A
  * remote Data Collector that is online uses the main Cacti database, so that
  * the settings, totals and Reset of Console > Configuration > Admin
@@ -11272,12 +11283,16 @@ function debounce_run_notification($id, $frequency = 7200) {
 	$hash      = admin_notification_hash($id);
 	$frequency = (int) $notification['frequency'];
 
+	/* a remote Data Collector that can not reach the main database keeps its counts for poller_recovery.php to send */
+	$pending = ($db === false && admin_notification_poller_id() > 1) ? 1 : 0;
+
 	/* every id the pattern matches is recorded, so its instances can be counted */
 	$recorded = db_execute_prepared('INSERT INTO admin_notifications_state
-		(hash, notification_id, instance, last_logged)
-		VALUES (?, ?, ?, ?)
-		ON DUPLICATE KEY UPDATE notification_id = VALUES(notification_id), last_logged = VALUES(last_logged)',
-		array($hash, $notification['id'], substr($id, 0, 1024), $now), true, $db);
+		(hash, notification_id, instance, last_logged, pending_logged)
+		VALUES (?, ?, ?, ?, ?)
+		ON DUPLICATE KEY UPDATE notification_id = VALUES(notification_id), last_logged = VALUES(last_logged),
+			pending_logged = pending_logged + VALUES(pending_logged)',
+		array($hash, $notification['id'], substr($id, 0, 1024), $now, $pending), true, $db);
 
 	if ($notification['enabled'] != 'on') {
 		return false;
@@ -11303,6 +11318,13 @@ function debounce_run_notification($id, $frequency = 7200) {
 			SET total_sent = total_sent + 1, last_sent = ?
 			WHERE id = ?',
 			array($now, $notification['id']), true, $db);
+
+		if ($pending) {
+			db_execute_prepared('UPDATE admin_notifications_state
+				SET pending_sent = pending_sent + 1
+				WHERE hash = ?',
+				array($hash), true, $db);
+		}
 	}
 
 	return $send;

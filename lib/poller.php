@@ -2506,6 +2506,15 @@ function replicate_out_admin_notifications($conn, $remote_poller_id) {
 		}
 	}
 
+	/* a state table created before the pending counts existed gets them, so the Data Collector can keep them while offline */
+	if (!db_fetch_cell("SHOW COLUMNS FROM admin_notifications_state LIKE 'pending_logged'", '', false, $conn)) {
+		db_execute("ALTER TABLE admin_notifications_state ADD COLUMN `pending_logged` int(10) unsigned NOT NULL DEFAULT '0' AFTER `last_sent`", true, $conn);
+	}
+
+	if (!db_fetch_cell("SHOW COLUMNS FROM admin_notifications_state LIKE 'pending_sent'", '', false, $conn)) {
+		db_execute("ALTER TABLE admin_notifications_state ADD COLUMN `pending_sent` int(10) unsigned NOT NULL DEFAULT '0' AFTER `pending_logged`", true, $conn);
+	}
+
 	$data = db_fetch_assoc('SELECT * FROM admin_notifications');
 
 	replicate_out_table($conn, $data, 'admin_notifications', $remote_poller_id);
@@ -2520,6 +2529,140 @@ function replicate_out_admin_notifications($conn, $remote_poller_id) {
 			ORDER BY an.match_type = "exact" DESC, CHAR_LENGTH(an.pattern) DESC
 			LIMIT 1
 		), 0)', true, $conn);
+}
+
+/**
+ * Sends the Administrative Notifications a remote Data Collector recorded in
+ * its own database while it could not reach the main one.  Each instance
+ * keeps its newest send and occurrence on the main Cacti server, so the
+ * debounce interval continues across the outage, and its pattern's totals
+ * gain the occurrences and sends of the outage.  A pattern discovered while
+ * offline is registered on the main Cacti server.  Only what was sent is
+ * taken off the Data Collector, so a failure is retried by the next run.
+ *
+ * @param object $local_conn The connection to this Data Collector's database.
+ * @param object $main_conn The connection to the main Cacti database.
+ *
+ * @return bool True when every pending instance was sent, or none were pending.
+ */
+function admin_notifications_recover($local_conn, $main_conn) {
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'", '', false, $main_conn)
+		|| !db_fetch_cell("SHOW COLUMNS FROM admin_notifications_state LIKE 'pending_logged'", '', false, $local_conn)) {
+		return true;
+	}
+
+	$rows = db_fetch_assoc('SELECT ans.hash, ans.instance, ans.last_logged, ans.last_sent,
+			ans.pending_logged, ans.pending_sent, an.pattern, an.match_type, an.name,
+			an.source, an.enabled, an.frequency, an.discovered
+		FROM admin_notifications_state AS ans
+		LEFT JOIN admin_notifications AS an
+		ON an.id = ans.notification_id
+		WHERE ans.pending_logged > 0
+		OR ans.pending_sent > 0', false, $local_conn);
+
+	if (!is_array($rows)) {
+		return false;
+	}
+
+	$success = true;
+
+	foreach ($rows as $row) {
+		$notification_id = admin_notifications_recover_pattern($row, $main_conn);
+
+		if (!$notification_id) {
+			$success = false;
+
+			continue;
+		}
+
+		db_begin_transaction($main_conn);
+
+		$saved = db_execute_prepared('INSERT INTO admin_notifications_state
+			(hash, notification_id, instance, last_logged, last_sent)
+			VALUES (?, ?, ?, ?, ?)
+			ON DUPLICATE KEY UPDATE notification_id = VALUES(notification_id),
+				last_logged = GREATEST(last_logged, VALUES(last_logged)),
+				last_sent = GREATEST(last_sent, VALUES(last_sent))',
+			array($row['hash'], $notification_id, $row['instance'], $row['last_logged'], $row['last_sent']), true, $main_conn);
+
+		if ($saved) {
+			$saved = db_execute_prepared('UPDATE admin_notifications
+				SET total_logged = total_logged + ?,
+					total_sent = total_sent + ?,
+					last_logged = GREATEST(last_logged, ?),
+					last_sent = GREATEST(last_sent, ?)
+				WHERE id = ?',
+				array($row['pending_logged'], $row['pending_sent'], $row['last_logged'], $row['last_sent'], $notification_id), true, $main_conn);
+		}
+
+		if (!$saved) {
+			db_rollback_transaction($main_conn);
+
+			$success = false;
+
+			continue;
+		}
+
+		db_commit_transaction($main_conn);
+
+		/* occurrences recorded while this ran stay pending for the next run */
+		if (!db_execute_prepared('UPDATE admin_notifications_state
+			SET pending_logged = pending_logged - LEAST(pending_logged, ?),
+				pending_sent = pending_sent - LEAST(pending_sent, ?)
+			WHERE hash = ?',
+			array($row['pending_logged'], $row['pending_sent'], $row['hash']), true, $local_conn)) {
+			$success = false;
+		}
+	}
+
+	return $success;
+}
+
+/**
+ * Returns the main Cacti server's pattern for an instance a remote Data
+ * Collector recorded while offline, registering the Data Collector's pattern
+ * when the main Cacti server has none that matches it.
+ *
+ * @param array $row The instance, with the Data Collector's pattern for it.
+ * @param object $main_conn The connection to the main Cacti database.
+ *
+ * @return int The admin_notifications id on the main Cacti server, or 0 when it could not be found.
+ */
+function admin_notifications_recover_pattern($row, $main_conn) {
+	$find = 'SELECT id
+		FROM admin_notifications
+		WHERE (match_type = "exact" AND pattern = ?)
+		OR (match_type = "prefix" AND pattern != "" AND LEFT(?, CHAR_LENGTH(pattern)) = pattern)
+		ORDER BY match_type = "exact" DESC, CHAR_LENGTH(pattern) DESC
+		LIMIT 1';
+
+	$id = db_fetch_cell_prepared($find, array($row['instance'], $row['instance']), '', true, $main_conn);
+
+	if (!empty($id)) {
+		return (int) $id;
+	}
+
+	/* a pattern the Data Collector no longer has is registered as the discovery of its instance */
+	if ($row['pattern'] === null) {
+		list($text, $match_type) = admin_notification_parse_pattern($row['instance']);
+
+		$row = array_merge($row, array(
+			'pattern'    => $text,
+			'match_type' => $match_type,
+			'name'       => 'Discovered Debounce',
+			'source'     => 'unknown',
+			'enabled'    => 'on',
+			'frequency'  => 7200,
+			'discovered' => 'on'
+		));
+	}
+
+	db_execute_prepared('INSERT IGNORE INTO admin_notifications
+		(pattern, match_type, name, source, enabled, frequency, discovered)
+		VALUES (?, ?, ?, ?, ?, ?, ?)',
+		array($row['pattern'], $row['match_type'], $row['name'], $row['source'], $row['enabled'], $row['frequency'], $row['discovered']), true, $main_conn);
+
+	return (int) db_fetch_cell_prepared($find, array($row['instance'], $row['instance']), '', true, $main_conn);
 }
 
 /**
