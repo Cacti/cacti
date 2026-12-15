@@ -20783,6 +20783,12 @@ msgstr "Plug-in '%1$s' kan niet geforceerd worden gedeïnstalleerd omdat deze no
 msgid "Data Collector not found."
 msgstr "Informatie over gegevensverzamelaars"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Grafiektemplate niet gevonden."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Dit is het maximum aantal dagen voordat inactieve accounts worden uitgeschakeld.  De Admin account is uitgesloten van dit beleid."
 
