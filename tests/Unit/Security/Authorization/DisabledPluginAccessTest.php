@@ -180,8 +180,6 @@ if (!empty(\$scenario['ajax'])) { \$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpR
 
 function __(\$t, ...\$a) { return \$t; }
 function check_reset_no_authentication(&\$m) {}
-function auth_password_change_pending(\$user_id) { return false; }
-function auth_session_revoked(\$user_id) { return false; }
 function read_config_option(\$name, \$force = false) { return \$name === 'auth_method' ? 1 : ''; }
 function get_current_page() { return basename(\$_SERVER['SCRIPT_NAME']); }
 function is_install_needed() { return false; }
