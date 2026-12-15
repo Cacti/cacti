@@ -355,3 +355,31 @@ test('collector retries fetching contents when the local directory differs from 
 	expect(\file_get_contents($path))->toBe('expected')
 		->and(md5sum_path($directory['path']))->toBe($marker);
 });
+
+test('collector keeps working PHP after a lint failure and installs the corrected script on retry', function () {
+	$fixture = &$GLOBALS['cache_fixture'];
+	$fixture['settings']['path_php_binary'] = PHP_BINARY;
+	$directory = array('path' => $this->root . '/files', 'recursive' => true);
+	$script = $this->root . '/files/first.php';
+	file_put_contents($script, '<?php return 1;');
+
+	// Both payloads have valid checksums. Only the PHP linter should reject the first.
+	foreach (array('<?php return (', '<?php return 2;') as $id => $bytes) {
+		$path = $id === 0 ? 'files/first.php' : 'files/second.php';
+		$fixture['payloads'][$id] = base64_encode($bytes);
+		$fixture['entries'][] = array('id' => $id, 'path' => $path, 'attributes' => 0, 'md5sum' => md5($bytes)); // NOSONAR: content checksum fixture
+	}
+
+	resource_cache_out('scripts', $directory);
+
+	expect(\file_get_contents($script))->toBe('<?php return 1;')
+		->and(\file_get_contents($this->root . '/files/second.php'))->toBe('<?php return 2;')
+		->and(implode("\n", $fixture['log']))->toContain($script, 'checking syntax');
+
+	$fixed = '<?php return 3;';
+	$fixture['payloads'][0] = base64_encode($fixed);
+	$fixture['entries'][0]['md5sum'] = md5($fixed); // NOSONAR: content checksum fixture
+	resource_cache_out('scripts', $directory);
+
+	expect(\file_get_contents($script))->toBe($fixed);
+});
