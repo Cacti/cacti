@@ -83,6 +83,7 @@ PHP;
 test('a language chosen with ?language= is saved as the setting that the next sign-in reads', function () use ($root) {
 	$code = <<<'PHP'
 $root = $argv[1];
+require $root . '/tests/Helpers/RequestCoverage.php';
 $config = array('base_path' => $root, 'include_path' => $root . '/include', 'i18n_force_language' => $argv[2]);
 $_SESSION = array('sess_user_id' => 5);
 $GLOBALS['saved'] = array();
