@@ -179,6 +179,10 @@ function api_device_save(...$args) {
 	return false;
 }
 
+function form_snmp_secret_value($field_name, $table, $record_id) {
+	return (string) get_nfilter_request_var($field_name);
+}
+
 function validate_relative_path_within($file, $base) {
 	return $GLOBALS['probe']['scenario']['path'];
 }

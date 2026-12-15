@@ -153,9 +153,9 @@ function form_automation_snmp_save() {
 		$save['snmp_community']       = form_input_validate(get_nfilter_request_var('snmp_community'), 'snmp_community', '', false, 3);
 		$save['snmp_version']         = form_input_validate(get_nfilter_request_var('snmp_version'), 'snmp_version', '', false, 3);
 		$save['snmp_username']        = form_input_validate(get_nfilter_request_var('snmp_username'), 'snmp_username', '', true, 3);
-		$save['snmp_password']        = form_input_validate(get_nfilter_request_var('snmp_password'), 'snmp_password', '', true, 3);
+		$save['snmp_password']        = form_input_validate(form_snmp_secret_value('snmp_password', 'automation_snmp_items', (int) get_nfilter_request_var('item_id')), 'snmp_password', '', true, 3);
 		$save['snmp_auth_protocol']   = form_input_validate(get_nfilter_request_var('snmp_auth_protocol'), 'snmp_auth_protocol', '', true, 3);
-		$save['snmp_priv_passphrase'] = form_input_validate(get_nfilter_request_var('snmp_priv_passphrase'), 'snmp_priv_passphrase', '', true, 3);
+		$save['snmp_priv_passphrase'] = form_input_validate(form_snmp_secret_value('snmp_priv_passphrase', 'automation_snmp_items', (int) get_nfilter_request_var('item_id')), 'snmp_priv_passphrase', '', true, 3);
 		$save['snmp_priv_protocol']   = form_input_validate(get_nfilter_request_var('snmp_priv_protocol'), 'snmp_priv_protocol', '', true, 3);
 		$save['snmp_context']         = form_input_validate(get_nfilter_request_var('snmp_context'), 'snmp_context', '', true, 3);
 		$save['snmp_engine_id']       = form_input_validate(get_nfilter_request_var('snmp_engine_id'), 'snmp_engine_id', '', true, 3);
@@ -165,9 +165,9 @@ function form_automation_snmp_save() {
 		$save['max_oids']             = form_input_validate(get_nfilter_request_var('max_oids'), 'max_oids', '^[0-9]+$', false, 3);
 		$save['bulk_walk_size']       = form_input_validate(get_nfilter_request_var('bulk_walk_size'), 'bulk_walk_size', '^[\-0-9]+$', false, 3);
 
-		/* the same passphrase rules as the Device form, for the passphrases the security level uses */
+		/* the same passphrase rules as the Device form, for the passphrases the security level uses; a blank field keeps the stored one */
 		if ($save['snmp_version'] == 3 && $save['snmp_auth_protocol'] != '[None]') {
-			if ($save['snmp_password'] != get_nfilter_request_var('snmp_password_confirm')) {
+			if (get_nfilter_request_var('snmp_password') != get_nfilter_request_var('snmp_password_confirm')) {
 				raise_message(14);
 				$_SESSION['sess_error_fields']['snmp_password'] = 'snmp_password';
 			} elseif (strlen($save['snmp_password']) < 8) {
@@ -177,7 +177,7 @@ function form_automation_snmp_save() {
 		}
 
 		if ($save['snmp_version'] == 3 && $save['snmp_priv_protocol'] != '[None]') {
-			if ($save['snmp_priv_passphrase'] != get_nfilter_request_var('snmp_priv_passphrase_confirm')) {
+			if (get_nfilter_request_var('snmp_priv_passphrase') != get_nfilter_request_var('snmp_priv_passphrase_confirm')) {
 				raise_message(13);
 				$_SESSION['sess_error_fields']['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
 			} elseif (strlen($save['snmp_priv_passphrase']) < 8) {
@@ -580,6 +580,9 @@ function automation_snmp_item_edit() {
 			$fields_automation_snmp_item_edit['snmp_priv_protocol']['value'] = 'AES';
 		}
 	}
+
+	/* the SNMPv3 passphrases are not written into the page, a blank field keeps them */
+	form_snmp_secret_fields($fields_automation_snmp_item_edit, (isset($automation_snmp_item['id']) ? $automation_snmp_item['id'] : ''));
 
 	draw_edit_form(array(
 		'config' => array('no_form_tag' => true),
