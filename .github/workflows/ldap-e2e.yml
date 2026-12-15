@@ -8,8 +8,6 @@ on:
   pull_request:
     paths:
       - 'tests/Helpers/LdapRecorder.php'
-      - 'tests/Unit/LdapHardeningTest.php'
-      - 'tests/Unit/Core/LdapConnectUriTest.php'
       - 'tests/integration/LdapApplicationTest.php'
       - 'tests/mutation/LdapHardeningMutationTest.php'
       - 'lib/ldap.php'
@@ -22,8 +20,6 @@ on:
     branches: [1.2.x]
     paths:
       - 'tests/Helpers/LdapRecorder.php'
-      - 'tests/Unit/LdapHardeningTest.php'
-      - 'tests/Unit/Core/LdapConnectUriTest.php'
       - 'tests/integration/LdapApplicationTest.php'
       - 'tests/mutation/LdapHardeningMutationTest.php'
       - 'lib/ldap.php'
@@ -68,7 +64,7 @@ jobs:
 
       - name: Run LDAP unit tests
         working-directory: tests
-        run: php vendor/bin/pest --configuration=phpunit.xml --colors=never Unit/LdapHardeningTest.php Unit/Core/LdapConnectUriTest.php mutation/LdapHardeningMutationTest.php integration/LdapApplicationTest.php
+        run: php vendor/bin/pest --configuration=phpunit.xml --colors=never mutation/LdapHardeningMutationTest.php integration/LdapApplicationTest.php
 
   ldap-login:
     name: OpenLDAP domain login

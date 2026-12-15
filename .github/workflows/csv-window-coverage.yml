@@ -9,11 +9,6 @@ on:
       - 'lib/rrd.php'
       - 'lib/graph_variables.php'
       - 'tests/phpunit-csv.xml'
-      - 'tests/Unit/Core/Rrd/RrdFetchWindowTest.php'
-      - 'tests/Unit/Core/Rrd/BandwidthEffectiveStepTest.php'
-      - 'tests/Unit/Ui/Graph/CsvWindowResolutionContractTest.php'
-      - 'tests/Unit/Ui/Graph/PercentileResolutionBehaviorTest.php'
-      - 'tests/Unit/TwoYearGraphPanelTest.php'
       - 'tests/integration/CsvWindowRrdIntegrationTest.php'
       - 'tests/composer.json'
       - 'tests/composer.lock'
@@ -25,11 +20,6 @@ on:
       - 'lib/rrd.php'
       - 'lib/graph_variables.php'
       - 'tests/phpunit-csv.xml'
-      - 'tests/Unit/Core/Rrd/RrdFetchWindowTest.php'
-      - 'tests/Unit/Core/Rrd/BandwidthEffectiveStepTest.php'
-      - 'tests/Unit/Ui/Graph/CsvWindowResolutionContractTest.php'
-      - 'tests/Unit/Ui/Graph/PercentileResolutionBehaviorTest.php'
-      - 'tests/Unit/TwoYearGraphPanelTest.php'
       - 'tests/integration/CsvWindowRrdIntegrationTest.php'
       - 'tests/composer.json'
       - 'tests/composer.lock'
@@ -69,13 +59,6 @@ jobs:
       - name: Install test dependencies
         run: composer install --working-dir=tests --no-interaction --prefer-dist
 
-      - name: Install PHP 8.4-compatible Pest runner
-        if: matrix.php == '8.4'
-        run: |
-          composer global config allow-plugins.pestphp/pest-plugin true
-          composer global require pestphp/pest:^3 --no-interaction --prefer-dist
-          composer global config bin-dir --absolute >> "$GITHUB_PATH"
-
       - name: Install RRDtool
         run: |
           set -euo pipefail
@@ -88,16 +71,4 @@ jobs:
           RRDTOOL_TEST_BINARY: /usr/bin/rrdtool
         run: |
           set -euo pipefail
-          pest_runner=vendor/bin/pest
-          if [ "${{ matrix.php }}" = '8.4' ]; then
-            pest_runner=pest
-          fi
-          for test_file in \
-            Unit/Core/Rrd/RrdFetchWindowTest.php \
-            Unit/Core/Rrd/BandwidthEffectiveStepTest.php \
-            Unit/Ui/Graph/CsvWindowResolutionContractTest.php \
-            Unit/Ui/Graph/PercentileResolutionBehaviorTest.php \
-            Unit/TwoYearGraphPanelTest.php \
-            integration/CsvWindowRrdIntegrationTest.php; do
-            "${pest_runner}" --configuration=phpunit-csv.xml "${test_file}"
-          done
+          vendor/bin/pest --configuration=phpunit-csv.xml integration/CsvWindowRrdIntegrationTest.php

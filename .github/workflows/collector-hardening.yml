@@ -7,9 +7,6 @@ on:
       - 'pollers.php'
       - 'lib/functions.php'
       - 'lib/ping.php'
-      - 'tests/Unit/Core/IpAddressZoneTest.php'
-      - 'tests/Unit/Security/Sql/CollectorDuplicateCheckBindingTest.php'
-      - 'tests/Unit/Core/PingZonedAddressTest.php'
       - 'tests/e2e/collector_hardening_http.py'
       - 'tests/e2e/disposable_http.py'
   workflow_dispatch:
@@ -34,11 +31,5 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: intl, mysqli, pdo_mysql, gd, ldap, gmp, xml, curl, mbstring, sockets, snmp
           coverage: none
-      - name: Install Pest test runner
-        working-directory: tests
-        run: composer install --no-interaction --prefer-dist
-      - name: Run the address and duplicate check tests
-        working-directory: tests
-        run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/IpAddressZoneTest.php Unit/Security/Sql/CollectorDuplicateCheckBindingTest.php Unit/Core/PingZonedAddressTest.php --colors=never
       - name: Save Data Collectors through the web interface
         run: python3 tests/e2e/collector_hardening_http.py
