@@ -23,7 +23,8 @@ use Cacti\Console\Spec\CommandSpec;
  *
  * The message is shown to the operator after "ERROR: ", followed by the usage
  * of the command $spec describes, or a pointer to bin/cacti's help when it
- * is null.
+ * is null. A command that finds a value it cannot use throws it with
+ * $in->spec.
  */
 final class UsageError extends \RuntimeException implements ConsoleError {
 	public function __construct(string $message, public readonly ?CommandSpec $spec = null) {

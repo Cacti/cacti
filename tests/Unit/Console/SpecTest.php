@@ -20,9 +20,11 @@ use Cacti\Console\Spec\Flag;
 use Cacti\Console\Spec\Names;
 use Cacti\Console\Spec\Parameter;
 use Cacti\Console\Spec\Positional;
+use Cacti\Console\Spec\PositionalList;
+use Cacti\Console\Spec\RepeatableSetting;
 use Cacti\Console\Spec\Setting;
 
-mutates(CommandSpec::class, Flag::class, Names::class, Positional::class, Setting::class);
+mutates(CommandSpec::class, Flag::class, Names::class, Positional::class, PositionalList::class, RepeatableSetting::class, Setting::class);
 
 describe('parameter names', function (): void {
 	it('accepts letters, digits, dashes and underscores after a letter or digit', function (string $name): void {
@@ -62,33 +64,55 @@ describe('parameters', function (): void {
 	});
 
 	it('describes a setting', function (): void {
-		$setting = new Setting('poller', 'Poll as this poller.', 'ID', '1');
+		$setting = new Setting('poller', 'Poll as this poller.', 'ID', '1', ['p']);
 
 		expect($setting->name())->toBe('poller')
 			->and($setting->summary())->toBe('Poll as this poller.')
 			->and($setting->placeholder)->toBe('ID')
 			->and($setting->default)->toBe('1')
-			->and($setting->shortNames())->toBe([])
+			->and($setting->shortNames())->toBe(['p'])
 			->and($setting->takesValue())->toBeTrue()
 			->and($setting->defaultValue())->toBe('1');
 	});
 
-	it('describes a positional parameter', function (): void {
-		$one = new Positional('device', 'The device.');
+	it('describes a repeatable setting', function (): void {
+		$setting = new RepeatableSetting('id', 'A device id.', 'ID', ['i']);
 
-		expect($one->name())->toBe('device')
-			->and($one->summary())->toBe('The device.');
+		expect($setting->name())->toBe('id')
+			->and($setting->summary())->toBe('A device id.')
+			->and($setting->placeholder)->toBe('ID')
+			->and($setting->shortNames())->toBe(['i'])
+			->and($setting->takesValue())->toBeTrue()
+			->and($setting->defaultValue())->toBeNull();
 	});
 
-	it('defaults to no summary, no short names, and a value called VALUE', function (): void {
+	it('describes positional parameters', function (): void {
+		$one  = new Positional('device', 'The device.', false, 'all');
+		$list = new PositionalList('files', 'Files to read.', true);
+
+		expect($one->name())->toBe('device')
+			->and($one->summary())->toBe('The device.')
+			->and($one->required)->toBeFalse()
+			->and($one->default)->toBe('all')
+			->and($list->name())->toBe('files')
+			->and($list->summary())->toBe('Files to read.')
+			->and($list->required)->toBeTrue();
+	});
+
+	it('defaults to no summary, no short names, a value called VALUE and required positionals', function (): void {
 		$flag       = new Flag('force');
 		$setting    = new Setting('poller');
+		$repeatable = new RepeatableSetting('id');
 		$positional = new Positional('device');
+		$list       = new PositionalList('files');
 
-		expect([$flag->summary(), $setting->summary(), $positional->summary()])->toBe(['', '', ''])
-			->and([$flag->shortNames(), $setting->shortNames()])->toBe([[], []])
-			->and($setting->placeholder)->toBe('VALUE')
-			->and($setting->default)->toBeNull();
+		expect([$flag->summary(), $setting->summary(), $repeatable->summary(), $positional->summary(), $list->summary()])->toBe(['', '', '', '', ''])
+			->and([$flag->shortNames(), $setting->shortNames(), $repeatable->shortNames()])->toBe([[], [], []])
+			->and([$setting->placeholder, $repeatable->placeholder])->toBe(['VALUE', 'VALUE'])
+			->and($setting->default)->toBeNull()
+			->and($positional->required)->toBeTrue()
+			->and($positional->default)->toBeNull()
+			->and($list->required)->toBeFalse();
 	});
 
 	it('checks every name it is given', function (\Closure $build, string $message): void {
@@ -97,23 +121,37 @@ describe('parameters', function (): void {
 		'flag'               => [fn () => new Flag('-f'), '"-f" is not a valid parameter name.'],
 		'flag short'         => [fn () => new Flag('force', short: ['ff']), '"ff" is not a valid one-character option name.'],
 		'setting'            => [fn () => new Setting('a b'), '"a b" is not a valid parameter name.'],
+		'setting short'      => [fn () => new Setting('poller', short: ['-']), '"-" is not a valid one-character option name.'],
+		'repeatable'         => [fn () => new RepeatableSetting(''), '"" is not a valid parameter name.'],
+		'repeatable short'   => [fn () => new RepeatableSetting('id', short: ['=']), '"=" is not a valid one-character option name.'],
 		'positional'         => [fn () => new Positional('_x'), '"_x" is not a valid parameter name.'],
+		'positional list'    => [fn () => new PositionalList('x y'), '"x y" is not a valid parameter name.'],
 	]);
 });
 
 describe('command specs', function (): void {
-	it('keeps the name, summary and parameters', function (): void {
+	it('keeps the name, summary, usage, parameters and aliases', function (): void {
 		$force = new Flag('force', short: ['f']);
-		$spec  = new CommandSpec('device:add', 'Add a device.', [$force]);
+		$spec  = new CommandSpec('device:add', 'Add a device.', ['--ip=IP'], [$force], ['add_device']);
 
 		expect($spec->name)->toBe('device:add')
 			->and($spec->summary)->toBe('Add a device.')
+			->and($spec->usage)->toBe(['--ip=IP'])
 			->and($spec->parameters)->toBe([$force])
-			->and((new CommandSpec('list', 'List.'))->parameters)->toBe([]);
+			->and($spec->aliases)->toBe(['add_device']);
+	});
+
+	it('defaults to no usage lines, parameters or aliases', function (): void {
+		$spec = new CommandSpec('list', 'List.');
+
+		expect($spec->usage)->toBe([])
+			->and($spec->parameters)->toBe([])
+			->and($spec->aliases)->toBe([])
+			->and($spec->positionals())->toBe([]);
 	});
 
 	it('finds an option by each of its forms', function (): void {
-		$poller = new Flag('poller', short: ['p', 'P']);
+		$poller = new Setting('poller', short: ['p', 'P']);
 		$spec   = new CommandSpec('poll', 'Poll.', parameters: [new Positional('device'), $poller]);
 
 		expect($spec->option('--poller'))->toBe($poller)
@@ -127,7 +165,7 @@ describe('command specs', function (): void {
 	it('finds any parameter by name and lists the positional ones in order', function (): void {
 		$device = new Positional('device');
 		$force  = new Flag('force');
-		$files  = new Positional('files');
+		$files  = new PositionalList('files');
 		$spec   = new CommandSpec('poll', 'Poll.', parameters: [$device, $force, $files]);
 
 		expect($spec->parameter('device'))->toBe($device)
@@ -136,23 +174,35 @@ describe('command specs', function (): void {
 			->and(fn () => $spec->parameter('nothing'))->toThrow(SpecError::class, 'The command poll has no parameter "nothing".');
 	});
 
-	it('checks the command name', function (): void {
-		expect(fn () => new CommandSpec('Bad', 'x'))->toThrow(SpecError::class, '"Bad" is not a valid command name.');
+	it('refuses a flag that passes its value to anything but a setting of the command', function (array $others): void {
+		expect(fn () => new CommandSpec('poll', 'Poll.', parameters: [new Flag('version', valueFor: 'snmp'), ...$others]))
+			->toThrow(SpecError::class, 'The command poll passes a value of --version to "snmp", which is not a setting.');
+	})->with([
+		'missing' => [[]],
+		'a flag'  => [[new Flag('snmp')]],
+	]);
+
+	it('checks the command name and its aliases', function (): void {
+		expect(fn () => new CommandSpec('Bad', 'x'))->toThrow(SpecError::class, '"Bad" is not a valid command name.')
+			->and(fn () => new CommandSpec('good', 'x', aliases: ['good', 'Bad']))->toThrow(SpecError::class, '"Bad" is not a valid command name.');
 	});
 
-	it('refuses a parameter name used twice', function (array $parameters, string $name): void {
+	it('refuses a parameter name used twice or the reserved name help', function (array $parameters, string $name): void {
 		expect(fn () => new CommandSpec('poll', 'Poll.', parameters: $parameters))
 			->toThrow(SpecError::class, sprintf('The command poll cannot name a parameter "%s": the name is taken.', $name));
 	})->with([
 		'twice'        => [[new Flag('force'), new Positional('force')], 'force'],
+		'help flag'    => [[new Flag('help')], 'help'],
+		'help setting' => [[new Positional('help')], 'help'],
 	]);
 
-	it('refuses an option form used twice', function (array $parameters, string $form): void {
+	it('refuses an option form used twice or the reserved -h', function (array $parameters, string $form): void {
 		expect(fn () => new CommandSpec('poll', 'Poll.', parameters: $parameters))
 			->toThrow(SpecError::class, sprintf('The command poll cannot use the option %s: it is taken.', $form));
 	})->with([
 		'short twice'      => [[new Flag('force', short: ['f']), new Flag('fast', short: ['f'])], '-f'],
 		'short in one'     => [[new Flag('force', short: ['f', 'f'])], '-f'],
+		'reserved -h'      => [[new Setting('host', short: ['h'])], '-h'],
 	]);
 
 	it('refuses parameters of a kind it does not know', function (): void {
@@ -170,9 +220,24 @@ describe('command specs', function (): void {
 			->toThrow(SpecError::class, 'The command poll has a parameter "odd" of an unknown kind.');
 	});
 
-	it('keeps positionals in order, with options anywhere', function (): void {
-		$spec = new CommandSpec('copy', 'Copy.', [new Positional('from'), new Positional('to'), new Flag('x'), new Positional('more')]);
+	it('accepts optional positionals after required ones and a list at the end', function (): void {
+		$spec = new CommandSpec('copy', 'Copy.', parameters: [new Positional('from'), new Positional('to', required: false), new PositionalList('more')]);
 
 		expect(array_map(static fn (Parameter $parameter): string => $parameter->name(), $spec->positionals()))->toBe(['from', 'to', 'more']);
+	});
+
+	it('refuses a required positional after an optional one, and anything after a list', function (array $parameters, string $message): void {
+		expect(fn () => new CommandSpec('copy', 'Copy.', parameters: $parameters))->toThrow(SpecError::class, $message);
+	})->with([
+		'required after optional'      => [[new Positional('a', required: false), new Positional('b')], 'The command copy cannot take "b" after "a".'],
+		'required list after optional' => [[new Positional('a', required: false), new PositionalList('b', required: true)], 'The command copy cannot take "b" after "a".'],
+		'optional after list'          => [[new PositionalList('a'), new Positional('b', required: false)], 'The command copy cannot take "b" after "a".'],
+		'list after list'              => [[new PositionalList('a'), new PositionalList('b')], 'The command copy cannot take "b" after "a".'],
+	]);
+
+	it('accepts an optional list after an optional positional and options anywhere', function (): void {
+		$spec = new CommandSpec('copy', 'Copy.', parameters: [new Positional('a', required: false), new Flag('x'), new PositionalList('b')]);
+
+		expect(count($spec->parameters))->toBe(3);
 	});
 });

@@ -17,22 +17,28 @@ declare(strict_types = 1);
 namespace Cacti\Console\Spec;
 
 /**
- * An option with one value: --poller=2 or --poller 2.
+ * An option with one value: --poller=2, --poller 2, -p2 or -p 2.
  *
  * Given more than once, the last value counts.
  */
 final readonly class Setting implements Option {
+	/** @var list<string> */
+	public array $short;
+
 	/**
-	 * @param string  $placeholder how the help shows the value, such as 'ID'
-	 * @param ?string $default     the value when the option is not given
+	 * @param string       $placeholder how the help shows the value, such as 'ID'
+	 * @param ?string      $default     the value when the option is not given
+	 * @param list<string> $short       one-character forms, such as ['p']
 	 */
 	public function __construct(
 		public string $name,
 		public string $summary = '',
 		public string $placeholder = 'VALUE',
 		public ?string $default = null,
+		array $short = [],
 	) {
 		Names::parameter($name);
+		$this->short = Names::short($short);
 	}
 
 	#[\Override]
@@ -47,7 +53,7 @@ final readonly class Setting implements Option {
 
 	#[\Override]
 	public function shortNames(): array {
-		return [];
+		return $this->short;
 	}
 
 	#[\Override]

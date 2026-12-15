@@ -5,15 +5,15 @@ declare(strict_types = 1);
 
 /*
  * The real bin/cacti, run as a program. A copy of it stands in a directory
- * where cli/version.php is a script from tests/fixtures/Console/cli, so that
- * "bin/cacti version" runs that script. Where it matters the script is also
+ * where cli/queue_worker.php is a script from tests/fixtures/Console/cli, so that
+ * "bin/cacti queue_worker" runs that script. Where it matters the script is also
  * run directly, and both must give the same.
  */
 
 require_once dirname(__DIR__, 2) . '/Helpers/ConsoleRun.php';
 
 /**
- * Install bin/cacti with $fixture as its version script, and return the directory.
+ * Install bin/cacti with $fixture as its queue worker script, and return the directory.
  */
 function console_install(string $fixture): string {
 	$real = dirname(__DIR__, 3);
@@ -27,7 +27,7 @@ function console_install(string $fixture): string {
 		copy($real . '/include/cli_only.php', $root . '/include/cli_only.php');
 		symlink($real . '/include/vendor', $root . '/include/vendor');
 	}
-	symlink($real . '/tests/fixtures/Console/cli/' . $fixture . '.php', $root . '/cli/version.php');
+	symlink($real . '/tests/fixtures/Console/cli/' . $fixture . '.php', $root . '/cli/queue_worker.php');
 
 	return $root;
 }
@@ -35,7 +35,7 @@ function console_install(string $fixture): string {
 afterEach(function (): void {
 	$root = sys_get_temp_dir() . '/cacti-console-' . getmypid();
 
-	foreach (['bin/cacti', 'cli/version.php', 'include/cli_only.php', 'include/vendor'] as $file) {
+	foreach (['bin/cacti', 'cli/queue_worker.php', 'include/cli_only.php', 'include/vendor'] as $file) {
 		if (is_link($root . '/' . $file) || is_file($root . '/' . $file)) {
 			unlink($root . '/' . $file);
 		}
@@ -59,8 +59,8 @@ function console_both(string $fixture, array $arguments = []): array {
 	$root = console_install($fixture);
 
 	return [
-		'direct'   => [$root . '/cli/version.php', ...$arguments],
-		'launcher' => [$root . '/bin/cacti', 'version', ...$arguments],
+		'direct'   => [$root . '/cli/queue_worker.php', ...$arguments],
+		'launcher' => [$root . '/bin/cacti', 'queue_worker', ...$arguments],
 	];
 }
 
@@ -284,6 +284,11 @@ it('keeps the script in the process group and session of its caller, for job con
 
 it('gives the script the environment it was given itself', function (): void {
 	$given = ['PATH' => '/bin', 'CACTI_TEST_VALUE' => "a b\n\$c", 'TZ' => 'Asia/Tokyo'];
+
+	// CoreFoundation adds its text encoding on macOS even to a clean environment.
+	if (PHP_OS_FAMILY === 'Darwin' && getenv('__CF_USER_TEXT_ENCODING') !== false) {
+		$given['__CF_USER_TEXT_ENCODING'] = getenv('__CF_USER_TEXT_ENCODING');
+	}
 
 	foreach (console_both('environment') as $command) {
 		expect(json_decode(console_php($command, null, $given)->output, true))->toBe($given);

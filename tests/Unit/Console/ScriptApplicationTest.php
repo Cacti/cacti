@@ -13,12 +13,12 @@
 */
 
 declare(strict_types = 1);
-use Cacti\Console\Application;
-use Cacti\Console\BuiltIn;
+use Cacti\Console\ScriptApplication;
+use Cacti\Console\ScriptBuiltIn;
 use Cacti\Console\Command\LegacyScriptCommand;
 use Cacti\Console\Exception\SpecError;
 use Cacti\Console\Exception\UsageError;
-use Cacti\Console\Help;
+use Cacti\Console\ScriptHelp;
 use Cacti\Console\Signal\SignalTrap;
 use Cacti\Console\Spec\CommandSpec;
 use Cacti\Console\Spec\Flag;
@@ -27,12 +27,12 @@ use Cacti\Console\Spec\Setting;
 
 require_once dirname(__DIR__, 2) . '/Helpers/ConsoleRun.php';
 
-mutates(Application::class, BuiltIn::class, Help::class, UsageError::class);
+mutates(ScriptApplication::class, ScriptBuiltIn::class, ScriptHelp::class, UsageError::class);
 
 /**
  * A trap that records what it is asked to do, and delivers a signal as soon as it is set.
  */
-final class ConsoleRecordingTrap implements SignalTrap {
+final class ScriptRecordingTrap implements SignalTrap {
 	/** @var list<string> */
 	public array $calls = [];
 
@@ -52,8 +52,8 @@ final class ConsoleRecordingTrap implements SignalTrap {
 	}
 }
 
-function console_application(?SignalTrap $trap = null): Application {
-	$application = new Application('Cacti', '1.3.0', $trap);
+function console_application(?SignalTrap $trap = null): ScriptApplication {
+	$application = new ScriptApplication('Cacti', '1.3.0', $trap);
 	$root        = dirname(__DIR__, 2) . '/fixtures/Console';
 
 	foreach (['device:show' => 'probe', 'device:add' => 'silent', 'device-template:add' => 'pwd', 'database:audit' => 'db_audit', 'group:add' => 'add_group', 'group:permissions:add' => 'add_group_perms', 'poller:data-sources:reapply' => 'reapply'] as $name => $script) {
@@ -132,7 +132,7 @@ describe('finding a command', function () use ($overview): void {
 	]);
 
 	it('counts the built-in commands when a name is ambiguous', function (): void {
-		$application = new Application('Cacti', '1');
+		$application = new ScriptApplication('Cacti', '1');
 		$application->add(new LegacyScriptCommand('hosts', 'hosts_script', '/nonexistent'));
 
 		expect(console_run($application, ['h'])->errors)->toStartWith("ERROR: 'h' could be any of: help, hosts\n");
@@ -148,8 +148,8 @@ describe('finding a command', function () use ($overview): void {
 		expect($application->name())->toBe('Cacti')
 			->and($application->version())->toBe('1.3.0')
 			->and($application->find('probe'))->toBe($application->find('device:show'))
-			->and($application->find('help'))->toBe(BuiltIn::Help)
-			->and($application->find('li'))->toBe(BuiltIn::List);
+			->and($application->find('help'))->toBe(ScriptBuiltIn::Help)
+			->and($application->find('li'))->toBe(ScriptBuiltIn::List);
 	});
 });
 
@@ -191,17 +191,17 @@ describe('running a script', function (): void {
 			$this->markTestSkipped('ext-pcntl is needed to name the signals.');
 		}
 
-		$trap = new ConsoleRecordingTrap();
+		$trap = new ScriptRecordingTrap();
 		expect(console_run(console_application($trap), ['silent', '3'])->status)->toBe(3)
 			->and($trap->calls)->toBe(['catch 15,2,1', 'release']);
 
 		// a signal that comes before the script starts stops it there
-		$early = new ConsoleRecordingTrap(15);
+		$early = new ScriptRecordingTrap(15);
 		expect(console_run(console_application($early), ['silent', '3'])->status)->toBe(143)
 			->and($early->calls)->toBe(['catch 15,2,1', 'release']);
 
 		// built-in commands need no trap
-		$idle = new ConsoleRecordingTrap();
+		$idle = new ScriptRecordingTrap();
 		console_run(console_application($idle), ['list']);
 		expect($idle->calls)->toBe([]);
 	});
@@ -349,15 +349,15 @@ describe('JSON output', function (): void {
 });
 
 describe('help text', function (): void {
-	$spec = new CommandSpec('copy', 'Copy.', [
-		new Positional('from', 'Where from.'),
+	$spec = new CommandSpec('copy', 'Copy.', parameters: [
+		new Positional('from', 'Where from.', required: false),
 		new Flag('force', 'Overwrite.', ['f']),
 		new Flag('unused'),
 		new Setting('mode', 'How.', 'MODE', 'fast'),
 	]);
 
 	it('describes the parameters of a command, without the options that do nothing', function () use ($spec): void {
-		expect(Help::command('cacti', $spec))->toBe([
+		expect(ScriptHelp::command('cacti', $spec))->toBe([
 			'usage: cacti copy [--force] [--mode=MODE] [FROM]',
 			'',
 			'Copy.',
@@ -367,12 +367,12 @@ describe('help text', function (): void {
 			'    --mode=MODE  How. (default: fast)',
 			'    FROM         Where from.',
 		])
-			->and(Help::usage('cacti', new CommandSpec('x', 'X.')))->toBe('usage: cacti x');
+			->and(ScriptHelp::usage('cacti', new CommandSpec('x', 'X.')))->toBe('usage: cacti x');
 	});
 
 	it('aligns label rows', function (): void {
-		expect(Help::rows(['a' => 'first', 'longer' => 'second']))->toBe(['    a       first', '    longer  second'])
-			->and(Help::rows(['a' => ''], '', '   '))->toBe(['a'])
-			->and(Help::rows([]))->toBe([]);
+		expect(ScriptHelp::rows(['a' => 'first', 'longer' => 'second']))->toBe(['    a       first', '    longer  second'])
+			->and(ScriptHelp::rows(['a' => ''], '', '   '))->toBe(['a'])
+			->and(ScriptHelp::rows([]))->toBe([]);
 	});
 });

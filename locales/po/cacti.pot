@@ -18365,6 +18365,41 @@ msgstr ""
 msgid "Unmet Dependency:"
 msgstr ""
 
+#: lib/Console/Input/ArgumentParser.php
+#, php-format
+msgid "unrecognized option '%s'"
+msgstr ""
+
+#: lib/Console/Input/ArgumentParser.php
+#, php-format
+msgid "option '%s' doesn't allow an argument"
+msgstr ""
+
+#: lib/Console/Input/ArgumentParser.php
+#, php-format
+msgid "option '%s' requires an argument"
+msgstr ""
+
+#: lib/Console/Input/ArgumentParser.php
+#, php-format
+msgid "invalid option -- '%s'"
+msgstr ""
+
+#: lib/Console/Input/ArgumentParser.php
+#, php-format
+msgid "option requires an argument -- '%s'"
+msgstr ""
+
+#: lib/Console/Input/ArgumentParser.php
+#, php-format
+msgid "missing argument %s"
+msgstr ""
+
+#: lib/Console/Input/ArgumentParser.php
+#, php-format
+msgid "unexpected argument '%s'"
+msgstr ""
+
 #: lib/installer.php
 msgid "Path was not writable"
 msgstr ""

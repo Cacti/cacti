@@ -21,7 +21,8 @@ use Cacti\Console\Exception\SpecError;
 use Cacti\Console\Exception\UsageError;
 use Cacti\Console\Input\ArgumentParser;
 use Cacti\Console\Input\Invocation;
-use Cacti\Console\Output\Console;
+use Cacti\Console\Input\RawArgvInput;
+use Cacti\Console\Output\ScriptOutput;
 use Cacti\Console\Signal\SignalTrap;
 use Cacti\Console\Spec\CommandSpec;
 
@@ -39,7 +40,7 @@ use Cacti\Console\Spec\CommandSpec;
  * names. Every failure is reported as an "ERROR: " line on stderr and exits
  * with 1, or with 128 plus the signal number when a signal ended the script.
  */
-final class Application {
+final class ScriptApplication {
 	/** @var array<string, LegacyScriptCommand> every name and alias */
 	private array $names = [];
 
@@ -65,7 +66,7 @@ final class Application {
 	 */
 	public function add(LegacyScriptCommand $command): void {
 		foreach (self::namesOf($command) as $key) {
-			if (isset($this->names[$key]) || BuiltIn::tryFrom($key) !== null) {
+			if (isset($this->names[$key]) || ScriptBuiltIn::tryFrom($key) !== null) {
 				throw new SpecError(sprintf('The command name "%s" is taken.', $key));
 			}
 
@@ -87,20 +88,20 @@ final class Application {
 	public function run(array $argv, mixed $stdin = STDIN, mixed $stdout = STDOUT, mixed $stderr = STDERR): int {
 		$program  = basename($argv[0] ?? $this->name);
 		$words    = array_slice($argv, 1);
-		$position = self::position($words);
+		$position = RawArgvInput::position($words);
 		$name     = $words[$position] ?? '';
-		$console  = new Console($stdout, $stderr, self::given($words, '--quiet', '-q'), self::given($words, '--silent'));
+		$console  = new ScriptOutput($stdout, $stderr, RawArgvInput::given($words, '--quiet', '-q'), RawArgvInput::given($words, '--silent'));
 
 		array_splice($words, $position, 1);
 
 		try {
-			$version = self::given($words, '--version', '-V');
+			$version = RawArgvInput::given($words, '--version', '-V');
 
 			try {
-				$command = $name === '' ? BuiltIn::List : $this->find($name);
+				$command = $name === '' ? ScriptBuiltIn::List : $this->find($name);
 			} catch (UsageError $error) {
 				// asked for its version, bin/cacti does not mind a name it cannot place
-				$command = $version ? BuiltIn::List : throw $error;
+				$command = $version ? ScriptBuiltIn::List : throw $error;
 			}
 
 			if ($command instanceof LegacyScriptCommand) {
@@ -114,7 +115,7 @@ final class Application {
 			if ($error->spec === null || $name === '') {
 				$console->fail($error->getMessage(), sprintf('Try \'%s --help\' for more information.', $program));
 			} else {
-				$console->fail($error->getMessage(), Help::usage($program, $error->spec), sprintf('Try \'%s help %s\' for more information.', $program, $error->spec->name));
+				$console->fail($error->getMessage(), ScriptHelp::usage($program, $error->spec), sprintf('Try \'%s help %s\' for more information.', $program, $error->spec->name));
 			}
 		} catch (\Throwable $error) {
 			$console->fail($error->getMessage() !== '' ? $error->getMessage() : $error::class);
@@ -128,8 +129,8 @@ final class Application {
 	 *
 	 * @throws UsageError when it names no command or more than one
 	 */
-	public function find(string $name): LegacyScriptCommand|BuiltIn {
-		$exact = $this->names[$name] ?? BuiltIn::tryFrom($name);
+	public function find(string $name): LegacyScriptCommand|ScriptBuiltIn {
+		$exact = $this->names[$name] ?? ScriptBuiltIn::tryFrom($name);
 
 		if ($exact !== null) {
 			return $exact;
@@ -140,9 +141,9 @@ final class Application {
 		$whole   = false;
 
 		// a command matches when its name or its script name does, and is listed by its name
-		foreach ([...$this->names, ...array_column(BuiltIn::cases(), null, 'value')] as $candidate => $command) {
+		foreach ([...$this->names, ...array_column(ScriptBuiltIn::cases(), null, 'value')] as $candidate => $command) {
 			if (self::abbreviates($wanted, $candidate)) {
-				$matches[$command instanceof BuiltIn ? $command->value : $command->name()] = $command;
+				$matches[$command instanceof ScriptBuiltIn ? $command->value : $command->name()] = $command;
 
 				$whole = $whole || substr_count($candidate, ':') === substr_count($wanted, ':');
 			}
@@ -176,43 +177,6 @@ final class Application {
 	 */
 	private static function namesOf(LegacyScriptCommand $command): array {
 		return [$command->name(), ...$command->aliases()];
-	}
-
-	/**
-	 * Where the command name stands among $words; their number when there is none.
-	 *
-	 * @param list<string> $words
-	 */
-	private static function position(array $words): int {
-		foreach ($words as $position => $word) {
-			if (!str_starts_with($word, '-')) {
-				return $position;
-			}
-		}
-
-		return count($words);
-	}
-
-	/**
-	 * Whether one of bin/cacti's own options stands before any "--".
-	 *
-	 * It counts wherever it stands and whatever else is wrong. The short form
-	 * counts when it begins a word, as in "-Vq".
-	 *
-	 * @param list<string> $words
-	 */
-	private static function given(array $words, string $long, string $short = ''): bool {
-		foreach ($words as $word) {
-			if ($word === '--') {
-				return false;
-			}
-
-			if ($word === $long || str_starts_with($word, $long . '=') || ($short !== '' && str_starts_with($word, $short))) {
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	/**
@@ -255,22 +219,22 @@ final class Application {
 	 *
 	 * @param list<string> $words the command line without the command name
 	 */
-	private function answer(BuiltIn $command, array $words, string $program, bool $bare): string {
-		$help = self::given($words, '--help', '-h');
+	private function answer(ScriptBuiltIn $command, array $words, string $program, bool $bare): string {
+		$help = RawArgvInput::given($words, '--help', '-h');
 
 		if ($help && !$bare) {
-			return implode("\n", Help::command($program, $command->spec()));
+			return implode("\n", ScriptHelp::command($program, $command->spec()));
 		}
 
 		// "cacti --help" shows the list whatever else it was given; "help" overlooks what it does not know
-		$arguments = ArgumentParser::parse($command->spec(), $help ? [] : $words, $command === BuiltIn::Help);
+		$arguments = ArgumentParser::parse($command->spec(), $help ? [] : $words, $command === ScriptBuiltIn::Help);
 		$format    = $arguments->setting('format');
 
 		if ($format !== 'txt' && $format !== 'json') {
 			throw new UsageError(sprintf('invalid argument \'%s\' for \'--format\'; use txt or json', $format), $arguments->spec);
 		}
 
-		return $command === BuiltIn::Help
+		return $command === ScriptBuiltIn::Help
 			? $this->describe($arguments->positional('command') ?? 'help', $format, $program)
 			: $this->list($arguments, $format, $program);
 	}
@@ -285,8 +249,8 @@ final class Application {
 			return self::json($this->record($command));
 		}
 
-		if ($command instanceof BuiltIn) {
-			return implode("\n", Help::command($program, $command->spec()));
+		if ($command instanceof ScriptBuiltIn) {
+			return implode("\n", ScriptHelp::command($program, $command->spec()));
 		}
 
 		return implode("\n", [sprintf('usage: %s %s [ARGUMENTS]', $program, $command->name()), '', $command->summary(), ...$command->help()]);
@@ -297,7 +261,7 @@ final class Application {
 	 */
 	private function list(Invocation $arguments, string $format, string $program): string {
 		$namespace = $arguments->positional('namespace') ?? '';
-		$commands  = [...array_column(BuiltIn::cases(), null, 'value'), ...$this->commands];
+		$commands  = [...array_column(ScriptBuiltIn::cases(), null, 'value'), ...$this->commands];
 
 		if ($namespace !== '') {
 			$namespace = $this->findNamespace($namespace, $arguments->spec);
@@ -317,13 +281,13 @@ final class Application {
 		$rows = [];
 
 		foreach ($commands as $name => $command) {
-			$rows[$name] = $command instanceof BuiltIn
+			$rows[$name] = $command instanceof ScriptBuiltIn
 				? $command->spec()->summary
 				: ($raw ? '' : '[' . implode('|', $command->aliases()) . '] ') . $command->summary();
 		}
 
 		if ($raw) {
-			return implode("\n", Help::rows($rows, '', '   '));
+			return implode("\n", ScriptHelp::rows($rows, '', '   '));
 		}
 
 		return implode("\n", [
@@ -331,10 +295,10 @@ final class Application {
 			'',
 			sprintf('usage: %s [OPTIONS] COMMAND [ARGUMENTS]', $program),
 			'',
-			...Help::options(new CommandSpec('options', '', BuiltIn::common())),
+			...ScriptHelp::options(new CommandSpec('options', '', automaticHelp: false, parameters: ScriptBuiltIn::common())),
 			'',
 			'Commands:',
-			...Help::rows($rows),
+			...ScriptHelp::rows($rows),
 			'',
 			sprintf('Run \'%s COMMAND --help\' to see the options of a command.', $program),
 		]);
@@ -394,11 +358,11 @@ final class Application {
 	 *
 	 * @return array{name: string, description: string, help: string, hidden: bool}
 	 */
-	private function record(LegacyScriptCommand|BuiltIn $command): array {
+	private function record(LegacyScriptCommand|ScriptBuiltIn $command): array {
 		return [
-			'name'        => $command instanceof BuiltIn ? $command->value : $command->name(),
-			'description' => $command instanceof BuiltIn ? $command->spec()->summary : $command->summary(),
-			'help'        => $command instanceof BuiltIn ? $command->spec()->summary : implode(' ', $command->help()),
+			'name'        => $command instanceof ScriptBuiltIn ? $command->value : $command->name(),
+			'description' => $command instanceof ScriptBuiltIn ? $command->spec()->summary : $command->summary(),
+			'help'        => $command instanceof ScriptBuiltIn ? $command->spec()->summary : implode(' ', $command->help()),
 			'hidden'      => false,
 		];
 	}

@@ -19,16 +19,19 @@ namespace Cacti\Console\Spec;
 /**
  * An option without a value: --force, or -f.
  *
- * Giving it more than once, as in -vvv, is the same as giving it once.
+ * Giving it more than once counts, so -vvv reads as three. A flag that
+ * shares its name with an older option that took a value names the setting
+ * which now takes it, so --version shows the version and --version=3 does not.
  */
 final readonly class Flag implements Option {
 	/** @var list<string> */
 	public array $short;
 
 	/**
-	 * @param list<string> $short one-character forms, such as ['f']
+	 * @param list<string> $short    one-character forms, such as ['f']
+	 * @param string       $valueFor the setting that receives VALUE of --name=VALUE, or '' to refuse one
 	 */
-	public function __construct(public string $name, public string $summary = '', array $short = []) {
+	public function __construct(public string $name, public string $summary = '', array $short = [], public string $valueFor = '') {
 		Names::parameter($name);
 		$this->short = Names::short($short);
 	}
