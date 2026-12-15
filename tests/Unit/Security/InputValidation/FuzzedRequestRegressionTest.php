@@ -47,6 +47,7 @@ test('graph zoom without a numeric rra_id shows the first RRA of the graph', fun
 
 		expect($zoom['result'])->toBe($row + array('timespan' => 1260000))
 			->and(array_column($zoom['queries'], 1))->toBe(array(array(3)))
+			->and($zoom['rra_id'] ?? null)->toBe(array(3))
 			->and($zoom['warnings'])->toBe(array());
 	}
 });

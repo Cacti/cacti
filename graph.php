@@ -369,6 +369,9 @@ case 'zoom':
 		exit;
 	}
 
+	/* the zoom script and its links use the archive actually shown */
+	set_request_var('rra_id', $rra['id']);
+
 	$rra['timespan'] = $rra['steps'] * $rra['step'] * $rra['rows'];
 
 	/* define the time span, which decides which rra to use */
@@ -493,7 +496,7 @@ case 'zoom':
 	</tr>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	var graph_id      = <?php print get_request_var('local_graph_id');?>;
-	var rra_id        = <?php print get_request_var('rra_id');?>;
+	var rra_id        = <?php print json_encode((int) get_request_var('rra_id'));?>;
 	var graph_start   = 0;
 	var graph_end     = 0;
 	var graph_height  = 0;

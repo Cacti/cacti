@@ -343,6 +343,8 @@ switch ($scenario['case']) {
 		$vars   = probe_block('graph.php', '/^(\t\/\* fetch information for the current RRA.*?\n\t\$rra\[\'timespan\'\] = [^\n]*\n)/ms', array('rras' => $scenario['rras']));
 		$result = $vars['rra'];
 
+		probe_record('rra_id', get_request_var('rra_id'));
+
 		break;
 	case 'graph_zoom_graph':
 		/* the graph is removed after the zoom page validated its id */
