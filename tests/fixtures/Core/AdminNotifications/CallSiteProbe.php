@@ -65,6 +65,15 @@ function read_config_option(string $name) : string {
 function set_config_option(string $name, mixed $value) : void {
 }
 
+function _cacti_is_real_db_conn(mixed $conn) : bool {
+	return true;
+}
+
+// the counts a remote Data Collector's database answers while it starts
+function db_fetch_cell(string $sql, string $column = '', bool $log = true, mixed $conn = false) : mixed {
+	return array_shift($GLOBALS['cells']);
+}
+
 // a recovery that could not send every notification recorded offline
 function admin_notifications_recover(mixed $local_conn, mixed $main_conn) : bool {
 	$GLOBALS['recovered'] = [$local_conn, $main_conn];
@@ -182,5 +191,25 @@ $transfer_failed                                 = (static function (string $__f
 unlink($temporary);
 check($GLOBALS['recovered'] === ['local', 'main'], 'recovery did not send from this Data Collector to the main Cacti server');
 check($transfer_failed, 'a recovery that could not send the notifications left recovery');
+
+// a remote Data Collector with notifications recorded offline starts in recovery, even without Boost rows
+$global = file_get_contents($root . '/include/global.php');
+check(preg_match('/^(\t\/\/ Check for recovery\n\tif \(_cacti_is_real_db_conn\(\$local_db_cnn_id\)\) \{.*?^\t\})$/ms', $global, $block, PREG_OFFSET_CAPTURE) === 1, 'include/global.php does not check for recovery');
+$temporary = tempnam(sys_get_temp_dir(), 'cacti-call-site-');
+file_put_contents($temporary, '<?php namespace ' . __NAMESPACE__ . ';' . str_repeat("\n", substr_count(substr($global, 0, $block[1][1]), "\n")) . $block[1][0]);
+$GLOBALS['cacti_fixture_source_map'][$temporary] = realpath($root . '/include/global.php');
+$connection                                      = static function (array $cells) use ($temporary) : string {
+	$GLOBALS['cells']    = $cells;
+	$local_db_cnn_id     = 'local';
+	$config              = ['connection' => 'online'];
+
+	require $temporary;
+
+	return $config['connection'];
+};
+check($connection([0, 2]) === 'recovery', 'a Data Collector with notifications recorded offline did not start in recovery');
+check($connection([0, 0]) === 'online', 'a Data Collector with nothing to recover started in recovery');
+check($connection([5]) === 'recovery', 'a Data Collector with Boost rows did not start in recovery');
+unlink($temporary);
 
 print json_encode(['passed' => count($GLOBALS['raised'])]) . PHP_EOL;
