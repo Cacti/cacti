@@ -1250,7 +1250,7 @@ function xml_to_graph_template(string $hash, array &$xml_array, array &$hash_cac
 
 	foreach ($struct_graph as $field_name => $field_array) {
 		// make sure this field exists in the xml array first
-		if (isset($xml_array['graph']['t_' . $field_name])) {
+		if (is_string($xml_array['graph']['t_' . $field_name] ?? null)) {
 			$save['t_' . $field_name] = $xml_array['graph']['t_' . $field_name];
 		}
 
@@ -1631,7 +1631,7 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 
 	foreach ($struct_data_source as $field_name => $field_array) {
 		// make sure this field exists in the xml array first
-		if (isset($xml_array['ds']['t_' . $field_name])) {
+		if (is_string($xml_array['ds']['t_' . $field_name] ?? null)) {
 			$save['t_' . $field_name] = $xml_array['ds']['t_' . $field_name];
 		}
 
@@ -1710,7 +1710,7 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 
 			foreach ($struct_data_source_item as $field_name => $field_array) {
 				// make sure this field exists in the xml array first
-				if (isset($item_array['t_' . $field_name])) {
+				if (is_string($item_array['t_' . $field_name] ?? null)) {
 					$save['t_' . $field_name] = $item_array['t_' . $field_name];
 				}
 
@@ -1819,7 +1819,7 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 				if ($type_code == 'index_type' || $type_code == 'index_value' || $type_code == 'output_type') {
 					$save['t_value'] = 'on';
 				} else {
-					$save['t_value'] = $item_array['t_value'];
+					$save['t_value'] = is_string($item_array['t_value'] ?? null) ? $item_array['t_value'] : '';
 				}
 
 				$save['value'] = xml_character_decode($item_array['value']);

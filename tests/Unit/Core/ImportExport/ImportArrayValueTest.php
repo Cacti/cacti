@@ -187,6 +187,18 @@ test('a data template import skips nested elements (#9223)', function () {
 	expect($saved['data_input_data']['value'])->toBe('');
 });
 
+test('a data template import saves an empty t_value for a nested one (#9223)', function () {
+	$saved = import_saved('xml_to_data_template', [
+		'ds'    => nested('t_description'),
+		'items' => [ITEM => nested('t_value')],
+		'data'  => [['data_input_field_id' => ITEM, 't_value' => NESTED, 'value' => 'x']]
+	], true, 1);
+
+	expect_scalar_rows($saved);
+	expect($saved['data_input_data']['t_value'])->toBe('');
+	expect($saved['data_input_data']['value'])->toBe('x');
+});
+
 test('a data input method import skips nested elements (#9223)', function () {
 	expect_scalar_rows(import_saved('xml_to_data_input_method', nested('description', 'input_string') + [
 		'fields' => [ITEM => nested('description')]
