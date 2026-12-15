@@ -17639,11 +17639,11 @@ msgstr ""
 msgid "Plugin is not compatible (Pre-1.x)"
 msgstr "Plugin không tương thích (Pre-1.x)"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 msgid "Plugin directories can not include spaces"
 msgstr "Thư mục plugin không thể bao gồm dấu cách"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 #, php-format
 msgid "Plugin directory is not correct.  Should be '%s' but is '%s'"
 msgstr "Thư mục plugin không chính xác. Đáng lẽ phải là '%1$s' nhưng hiện là '%2$s'"
@@ -20623,6 +20623,83 @@ msgstr ""
 msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
 msgstr "Truy cập bị từ chối, vui lòng liên hệ với bạn Quản trị viên Cacti."
 
+#: automation_graph_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Graph Rule not found."
+msgstr "Không tìm thấy quy tắc cây"
+
+#: automation_snmp.php
+#, fuzzy
+#| msgid "No SNMP Option Sets Found"
+msgid "SNMP Option Set not found."
+msgstr "Không tìm thấy bộ tùy chọn SNMP"
+
+#: automation_templates.php
+#, fuzzy
+#| msgid "Color Template not found."
+msgid "Automation Template not found."
+msgstr "Không tìm thấy mẫu màu."
+
+#: cdef.php
+#, fuzzy
+#| msgid "VDEF not found."
+msgid "CDEF not found."
+msgstr "Không tìm thấy VDEF."
+
+#: data_input.php
+#, fuzzy
+#| msgid "No Data Input Methods Found"
+msgid "Data Input Method or Field not found."
+msgstr "Không tìm thấy phương thức nhập dữ liệu"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "No Data Source Profiles Found"
+msgid "Data Source Profile not found."
+msgstr "Không tìm thấy hồ sơ nguồn dữ liệu"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Template not found."
+msgstr "Không tìm thấy mẫu đồ thị."
+
+#: host_templates.php
+#, fuzzy
+#| msgid "Aggregate Template not found."
+msgid "Device Template not found."
+msgstr "Không tìm thấy mẫu tổng hợp."
+
+#: lib/plugins.php
+#, php-format
+msgid "The setup.php of Plugin %s has errors and could not be loaded.  See the Cacti log for details."
+msgstr ""
+
+#: managers.php
+#, fuzzy
+#| msgid "SNMP Notification Receivers"
+msgid "SNMP Notification Receiver not found."
+msgstr "Người nhận thông báo SNMP"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin %s can not be installed.  It is not compatible, %s"
+msgstr "Không thể buộc gỡ cài đặt plugin '%1$s' vì nó vẫn được yêu cầu bởi: '%2$s'"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin '%s' can not be Uninstalled because it is still required by: '%s'"
+msgstr "Không thể buộc gỡ cài đặt plugin '%1$s' vì nó vẫn được yêu cầu bởi: '%2$s'"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector Information"
+msgid "Data Collector not found."
+msgstr "Thông tin thu thập dữ liệu"
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Đây là số ngày tối đa trước khi tài khoản không hoạt động bị vô hiệu hóa. Tài khoản quản trị được loại trừ khỏi chính sách này."
 
@@ -20764,11 +20841,6 @@ msgstr "Truy cập bị từ chối, vui lòng liên hệ với bạn Quản tr�
 #~| msgid "Data Input Field"
 #~ msgid "Data Input Field not found."
 #~ msgstr "Trường nhập dữ liệu"
-
-#, fuzzy
-#~| msgid "No Data Input Methods Found"
-#~ msgid "Data Input Method not found."
-#~ msgstr "Không tìm thấy phương thức nhập dữ liệu"
 
 #~ msgid "Content-Security Allow Unsafe JavaScript eval() calls"
 #~ msgstr "Cho phép các lệnh gọi eval () JavaScript không an toàn"
