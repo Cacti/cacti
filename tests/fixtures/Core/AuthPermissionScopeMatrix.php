@@ -142,6 +142,16 @@ function is_tree_branch_empty(mixed $tree_id, mixed $parent) : bool {
 	return false;
 }
 
+function get_tree_visible_branches(int|array $tree_id, int $user_id = 0) : array {
+	if (is_array($tree_id)) {
+		$GLOBALS['fixture_filled_users'][] = $user_id;
+
+		return [20 => true];
+	}
+
+	return [0 => true];
+}
+
 function is_tree_allowed(mixed $tree_id) : bool {
 	return true;
 }
