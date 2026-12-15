@@ -1186,6 +1186,11 @@ legend {
 	color: #e5e1e1;
 }
 
+/* the lock notice of the tree editor has no other colour on the dark page */
+#tree_edit_container td {
+	color: #e5e1e1;
+}
+
 .treeArea {
 	vertical-align: top;
 }

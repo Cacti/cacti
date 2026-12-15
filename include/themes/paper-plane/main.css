@@ -1093,6 +1093,15 @@ legend {
 	width: 100%;
 }
 
+/* the tree editor panels sit on the dark page, and the lock notice on a light bar */
+.treeTable .jstree {
+	color: #d3d3d3;
+}
+
+#tree_edit_container td {
+	color: #333333;
+}
+
 .treeArea {
 	vertical-align: top;
 }

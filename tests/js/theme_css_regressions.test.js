@@ -232,6 +232,22 @@ test('device status text colours are readable on the dark surfaces', () => {
 	}
 });
 
+test('tree editor panels and lock notice are readable on sunrise and paper-plane', () => {
+	const cases = [
+		// [file, selector, background, minimum]
+		['paper-plane/main.css', '.treeTable .jstree', '#1d1f21', 4.5],
+		['paper-plane/main.css', '#tree_edit_container td', '#f7f7f7', 4.5],
+		['sunrise/main.css', '#tree_edit_container td', '#000000', 4.5],
+	];
+
+	for (const [file, selector, bg, min] of cases) {
+		const css = stripComments(read(file));
+		const ratio = contrast(declared(css, selector, 'color'), bg);
+
+		assert.ok(ratio >= min, `${file} ${selector}: ${ratio.toFixed(2)}:1 on ${bg}`);
+	}
+});
+
 test('midwinter shows a focus ring for keyboard users on checkboxes', () => {
 	const css = stripComments(read('midwinter/css/media/core.css'));
 	const m = /input\[type="checkbox"\]:focus-visible \+ label:before\s*\{([^}]*)\}/.exec(css);
