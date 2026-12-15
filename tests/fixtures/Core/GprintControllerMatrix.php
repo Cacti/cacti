@@ -127,7 +127,7 @@ if ($case === 'save') {
 	$GLOBALS['gprint_request'] = ['save_component_gprint_presets' => '1', 'id' => '5', 'name' => 'Renamed', 'gprint_text' => '%8.2lf %s'];
 	$expected                  = [['save', ['id' => '5', 'hash' => 'hash-5', 'name' => 'Renamed', 'gprint_text' => '%8.2lf %s']]];
 	$messages                  = [];
-	$csrf_checks               = 0;
+	$csrf_checks               = 1;
 } else {
 	$GLOBALS['gprint_request'] = ['drp_action' => '1', 'selected_items' => '[5,6]'];
 	$expected                  = [['delete', [5, 6]]];
