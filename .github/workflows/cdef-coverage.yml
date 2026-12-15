@@ -155,7 +155,7 @@ jobs:
 
       - name: Exercise authenticated CDEF browser flows
         env:
-          CACTI_DEFINITION_DB_IMAGE: ghcr.io/cacti/ci-images/mariadb:11.4@sha256:611a2fcc5fa7c6ceb8644c6f74b25ede004ff6c3a6b38c8f8c23d3bbf6c26430
+          CACTI_DEFINITION_DB_IMAGE: ghcr.io/cacti/ci-images/mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
         run: python3 tests/e2e/definition_resolution.py --kind cdef --output "${{ runner.temp }}/cdef-browser"
 
       - name: Preserve browser and PHP request coverage evidence
