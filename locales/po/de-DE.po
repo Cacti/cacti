@@ -20844,6 +20844,12 @@ msgstr "Plugin '%1$s' kann nicht zwangsweise deinstalliert werden, da es noch be
 msgid "Data Collector not found."
 msgstr "Informationen zum Datensammler"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Diagrammvorlage nicht gefunden."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Dies ist die maximale Anzahl von Tagen, bevor inaktive Konten deaktiviert werden.  Das Admin-Konto ist von dieser Richtlinie ausgeschlossen."
 
