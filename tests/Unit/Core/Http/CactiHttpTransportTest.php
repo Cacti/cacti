@@ -107,6 +107,13 @@ test('a host that resolves to an unsafe address is refused before the transport'
 	])->and($mock->count())->toBe(1);
 });
 
+test('an expired request does not start a transfer with unlimited time', function (int $timeout) : void {
+	$mock = cacti_http_test_mock([new Response(200)]);
+
+	expect(cacti_http('GET', 'https://8.8.8.8/', ['timeout' => $timeout])['error'])->toBe('Timed out')
+		->and($mock->getLastRequest())->toBeNull();
+})->with([0, -1]);
+
 test('requests verify TLS, refuse redirects and have finite timeouts', function () : void {
 	$mock = cacti_http_test_mock([new Response(200), new Response(200)]);
 

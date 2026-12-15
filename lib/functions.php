@@ -41,7 +41,7 @@ require_once __DIR__ . '/ip.php';
 
 /**
  * Performs an SSRF-hardened outbound HTTP request. The guarded Guzzle client
- * handles ordinary requests. Poller limits and fractional timeouts use cacti_http_multi().
+ * handles ordinary requests. Poller limits and fractional or expired timeouts use cacti_http_multi().
  *
  * Every outbound fetch of an admin-supplied URL (OpenID discovery documents,
  * JWKS, userinfo, token endpoints, etc.) must go through this function rather
@@ -69,8 +69,10 @@ require_once __DIR__ . '/ip.php';
  */
 function cacti_http(string $method, string $url, array $options = []) : array {
 	// Poller options need the multi transport's per-hop checks and shared deadline.
+	$timeout = (float) ($options['timeout'] ?? 10);
+
 	if (isset($options['max_redirects']) || isset($options['max_bytes']) || isset($options['deadline'])
-		|| isset($options['blocked_subnets']) || (isset($options['timeout']) && (float) $options['timeout'] != (int) $options['timeout'])) {
+		|| isset($options['blocked_subnets']) || $timeout <= 0 || $timeout !== (float) (int) $timeout) {
 		return cacti_http_multi([['method' => $method, 'url' => $url, 'options' => $options]])[0];
 	}
 
