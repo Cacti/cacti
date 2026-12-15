@@ -20717,6 +20717,12 @@ msgstr "Plugin-ka '%1$s' lagama saari karo si khasab ah sababtoo ah waxaa weli u
 msgid "Data Collector not found."
 msgstr "Macluumaadka Ururiyaha Xogta"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Qaabka Garaafka lama helin."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Tani waa tirada ugu badan ee maalmaha ka hor inta aan la damin koontooyinka aan firfircoonayn. Koontada Admin waa laga reebay siyaasaddan."
 
