@@ -28,7 +28,7 @@ function is_link(string $filename) : bool {
 	return $filename === CACTI_PATH_BASE . '/scripts/sample.txt';
 }
 
-function mkdir(string $directory, int $permissions, bool $recursive) : bool {
+function mkdir(string $directory, int $permissions, bool $recursive = false) : bool {
 	return false;
 }
 

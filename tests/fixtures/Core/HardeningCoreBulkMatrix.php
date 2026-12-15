@@ -295,6 +295,20 @@ if ($mode === 'genkey-write-fail') {
 	throw new RuntimeException('genkey write guard did not exit');
 }
 
+if ($mode === 'genkey-info-fail') {
+	expect_exit(static function () : void {
+		check(str_contains((string) ob_get_clean(), "Unable to write '/nonexistent/pki/package.info'"), true, 'genkey info failure printed');
+	});
+	ob_start();
+	slice('cli/genkey.php', 'if (file_put_contents("$keypair_path/package.info", $package_info) !== strlen($package_info)) {', '}', [
+		'keypair_path' => '/nonexistent/pki',
+		'package_info' => 'info',
+	]);
+	$GLOBALS['exit_probe'] = 'fell-through';
+
+	throw new RuntimeException('genkey info guard did not exit');
+}
+
 // ---- 1. RememberMePolicy and auth_login.php ----
 
 $local_user = ['id' => 1, 'must_change_password' => ''];
@@ -466,6 +480,16 @@ try {
 
 	slice('cli/genkey.php', "require_once(CACTI_PATH_LIBRARY . '/package_key_writer.php');", null, []);
 	slice('cli/genkey.php', 'if (!package_key_ensure_directory($keypair_path)) {', '}', ['keypair_path' => $new_pk_dir]);
+
+	slice('cli/genkey.php', '$package_info = package_key_info_file(is_string($author) ? $author : \'\', is_string($homepage) ? $homepage : \'\', is_string($email) ? $email : \'\');', null, ['author' => 'A; author', 'homepage' => 'https://example.com', 'email' => 'a@example.com']);
+	$package_info = \package_key_info_file('A; author', 'https://example.com', 'a@example.com');
+	slice('cli/genkey.php', 'if (file_put_contents("$keypair_path/package.info", $package_info) !== strlen($package_info)) {', '}', [
+		'keypair_path' => $new_pk_dir,
+		'package_info' => $package_info,
+	]);
+	$stored = parse_ini_file($new_pk_dir . '/package.info', true);
+	check($stored['info']['author'] ?? '', 'A; author', 'genkey info file keeps the author');
+	@unlink($new_pk_dir . '/package.info');
 
 	ob_start();
 	slice('cli/genkey.php', '$key_file = "$keypair_path/package.key";', null, ['keypair_path' => $new_pk_dir]);

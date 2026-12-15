@@ -171,7 +171,8 @@ test('a preview of an untrusted package is still readable', function () {
 	$data       = import_read_package_data($this->package, $public_key, true);
 
 	expect($data)->toBeArray();
-	expect($data['files']['file']['name'])->toBe('scripts/planted.php');
+	// One file is returned as a list too, which is how every caller reads it
+	expect(array_column($data['files']['file'], 'name'))->toBe(['scripts/planted.php']);
 });
 
 test('the gate no longer short circuits before it reads the verdict', function () {

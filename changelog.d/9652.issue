@@ -1,0 +1,1 @@
+Import Graph Templates without inputs and packages of any size, read plain input strings as written, resolve CDEFs and VDEFs from the same file, link a new or default profile to every Data Template, refuse packages with an incomplete file list and templates with empty top-level objects or hashes of an unknown version, and build packages whose details contain markup

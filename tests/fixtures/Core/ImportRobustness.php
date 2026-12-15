@@ -1,0 +1,486 @@
+<?php
+declare(strict_types = 1);
+// Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
+
+/*
+ * Runs lib/import.php against an in-memory database and packages signed here.
+ * Run one case by name; it prints PASS or throws.
+ */
+
+namespace Cacti\Test\ImportRobustness;
+
+use FakeMySQLPDO;
+use RuntimeException;
+
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+
+	exit;
+}
+
+$root = dirname(__DIR__, 3);
+
+require $root . '/tests/bootstrap-unit.php';
+require_once $root . '/tests/Helpers/FixtureCoverage.php';
+require_once $root . '/tests/Helpers/FakeMySQLPDO.php';
+require_once $root . '/tests/Helpers/ReplicationCrcStub.php';
+require_once $root . '/lib/graph_template_input.php';
+require_once $root . '/lib/import.php';
+require_once $root . '/lib/vdef.php';
+require_once $root . '/lib/xml.php';
+
+if (empty($GLOBALS['hash_type_codes'])) {
+	[$GLOBALS['hash_type_codes'], $GLOBALS['cacti_version_codes'], $GLOBALS['hash_type_names']] = (static function () : array {
+		require CACTI_PATH_INCLUDE . '/global_arrays.php';
+
+		return [$hash_type_codes, $cacti_version_codes, $hash_type_names];
+	})();
+}
+
+$GLOBALS['registered_cacti_names'] = ['path_cacti'];
+$GLOBALS['preview_only']           = false;
+$GLOBALS['ignorable_hashes']       = [];
+
+// A warning is how most of these defects showed up
+set_error_handler(static function (int $level, string $message, string $file, int $line) : bool {
+	if ((error_reporting() & $level) === 0) {
+		return false;
+	}
+
+	throw new RuntimeException("Unexpected warning: $message in " . basename($file) . ":$line");
+});
+
+function check(bool $ok, string $message) : void {
+	if (!$ok) {
+		throw new RuntimeException($message);
+	}
+}
+
+function database(array $tables) : FakeMySQLPDO {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	$conn = new FakeMySQLPDO();
+
+	foreach ($tables + ['settings' => 'name TEXT PRIMARY KEY, value TEXT'] as $table => $columns) {
+		$conn->exec("CREATE TABLE $table ($columns)");
+	}
+
+	$database_sessions["$database_hostname:$database_port:$database_default"] = $conn;
+
+	return $conn;
+}
+
+function template_tables(array $replace = []) : array {
+	$tables = [];
+
+	foreach (['graph_templates', 'graph_templates_item', 'graph_template_input', 'data_template', 'data_template_rrd', 'host_template',
+		'data_input', 'data_input_fields', 'snmp_query', 'snmp_query_graph', 'snmp_query_graph_sv', 'snmp_query_graph_rrd_sv',
+		'graph_templates_gprint', 'cdef', 'cdef_items', 'vdef', 'vdef_items', 'data_source_profiles'] as $table) {
+		$tables[$table] = "id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT DEFAULT '', name TEXT DEFAULT ''";
+	}
+
+	$tables['data_source_profiles_rra'] = 'id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT';
+
+	return $replace + $tables;
+}
+
+function object_hash(string $type, string $digit) : string {
+	return 'hash_' . \get_hash_version($type) . str_repeat($digit, 32);
+}
+
+function package(string $files, string $info = '<name>Demo</name>', int $size = 0) : string {
+	static $key = null;
+
+	$key ??= openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+	$public = openssl_pkey_get_details($key)['key'];
+
+	$build = static function (string $padding) use ($files, $info, $public) : string {
+		return "<xml>\n<info>$info</info>\n<publickey>" . base64_encode($public) . "</publickey>\n<publickeyname>" . base64_encode('Test') . "</publickeyname>\n<pad>$padding</pad>\n$files\n   <signature></signature>\n</xml>";
+	};
+
+	// A 2048 bit signature is 344 characters of base64
+	$xml = $build($size > 0 ? str_repeat('p', $size - strlen($build('')) - 344) : '');
+
+	openssl_sign($xml, $signature, $key, OPENSSL_ALGO_SHA256);
+
+	$file = (string) tempnam(sys_get_temp_dir(), 'import-robust-');
+	file_put_contents($file, gzencode(str_replace('<signature></signature>', '<signature>' . base64_encode($signature) . '</signature>', $xml)));
+
+	$GLOBALS['package_key'] = $key;
+
+	return $file;
+}
+
+function package_file(string $name, string $bytes) : string {
+	openssl_sign($bytes, $signature, $GLOBALS['package_key'], OPENSSL_ALGO_SHA256);
+
+	return "<file><name>$name</name><data>" . base64_encode($bytes) . '</data><filesignature>' . base64_encode($signature) . '</filesignature></file>';
+}
+
+function preview(string $file) : mixed {
+	try {
+		return \import_package($file, 1, false, false, true, false, false);
+	} finally {
+		unlink($file);
+	}
+}
+
+$cases = [];
+
+$cases['package-shape'] = function () : void {
+	database(template_tables());
+	unlink(package('<files></files>'));
+
+	$good = package_file('scripts/robust_empty.sh', '');
+
+	$result = preview(package("<files>$good</files>"));
+	check(is_array($result) && count($result[1]) === 1, 'A package with one empty script was refused');
+
+	foreach ([
+		'no files element'   => '',
+		'empty files'        => '<files/>',
+		'file without data'  => '<files><file><name>scripts/a</name><filesignature>eA==</filesignature></file></files>',
+		'nested data'        => "<files>$good<file><name>scripts/a</name><data><x>1</x></data><filesignature>eA==</filesignature></file></files>",
+		'nested signature'   => "<files>$good<file><name>scripts/a</name><data>eA==</data><filesignature><x>1</x></filesignature></file></files>",
+		'empty signature'    => "<files>$good<file><name>scripts/a</name><data>eA==</data><filesignature/></file></files>",
+		'empty name'         => "<files>$good<file><name/><data>eA==</data><filesignature>eA==</filesignature></file></files>",
+	] as $label => $files) {
+		check(preview(package($files)) === false, "A package with $label was not refused");
+	}
+};
+
+$cases['package-details'] = function () : void {
+	foreach (['', 'not a package', '<xml><info>text</info></xml>', '<xml><info/><publickey/><publickeyname/></xml>'] as $bytes) {
+		$file = (string) tempnam(sys_get_temp_dir(), 'import-robust-');
+		file_put_contents($file, $bytes);
+
+		try {
+			$details = \import_package_get_details($file);
+			check(($details['public_key'] ?? null) === '', 'A package without a usable key was given one');
+			\import_get_package_info($file);
+			check(\import_validate_signature($file) === false, 'A package without a key was trusted');
+		} finally {
+			unlink($file);
+		}
+	}
+};
+
+$cases['package-size'] = function () : void {
+	database(template_tables());
+	unlink(package('<files></files>'));
+	$files = '<files>' . package_file('scripts/robust_size.sh', 'x') . '</files>';
+
+	foreach ([8191, 8192, 8193, 16384] as $size) {
+		$file = package($files, '<name>Demo</name>', $size);
+		check(strlen((string) gzdecode((string) file_get_contents($file))) === $size, 'The test package has the wrong size');
+		check(is_array(preview($file)), "A package of $size bytes was refused");
+	}
+};
+
+$cases['object-shape'] = function () : void {
+	database(template_tables());
+
+	foreach (['graph_template', 'data_query', 'cdef', 'host_template'] as $type) {
+		$hash = object_hash($type, 'a');
+
+		foreach (["<$hash/>", "<$hash>text</$hash>"] as $body) {
+			$xml = "<cacti>$body</cacti>";
+			check(\import_xml_data($xml, false, 1) === false, "An empty $type was not refused");
+		}
+	}
+
+	foreach (['', 'hello', '<cacti><hash_zz>1</hash_zz></cacti>'] as $xml) {
+		check(\import_xml_data($xml, false, 1) === false, 'A file that is not a template was reported as imported');
+	}
+};
+
+$cases['nested-hash'] = function () : void {
+	$conn                        = database(template_tables());
+	$GLOBALS['fields_cdef_edit'] = ['name' => []];
+
+	$hash = object_hash('cdef', 'a');
+	$item = 'hash_14ffff' . str_repeat('b', 32);
+	$xml  = "<cacti><$hash><name>Demo</name><items><$item><sequence>1</sequence><type>4</type><value>CURRENT</value></$item></items></$hash></cacti>";
+
+	check(\import_xml_data($xml, false, 1) === false, 'A CDEF with an item of an unknown version was reported as imported');
+	check((int) $conn->query('SELECT COUNT(*) FROM cdef')->fetchColumn() === 0, 'A refused file was partly imported');
+};
+
+$cases['data-query-shape'] = function () : void {
+	$conn                                   = database(template_tables());
+	$GLOBALS['fields_data_query_edit']      = ['name' => []];
+	$GLOBALS['fields_data_query_item_edit'] = ['name' => []];
+
+	$hash  = object_hash('data_query', 'a');
+	$graph = object_hash('data_query_graph', 'b');
+	$sv    = object_hash('data_query_sv_graph', 'c');
+
+	foreach (["<$graph/>", "<$graph><rrd>text</rrd></$graph>", "<$graph><rrd><item_000/></rrd></$graph>", "<$graph><rrd/><sv_graph><$sv/></sv_graph></$graph>"] as $graphs) {
+		$xml = "<cacti><$hash><name>Demo</name><graphs>$graphs</graphs></$hash></cacti>";
+
+		check(\import_xml_data($xml, false, 1) === false, "A damaged Data Query was not refused: $graphs");
+		check((int) $conn->query('SELECT COUNT(*) FROM snmp_query')->fetchColumn() === 0, 'A damaged Data Query was partly imported');
+	}
+
+	check(\import_data_query_is_valid(['graphs' => [$graph => ['rrd' => '', 'sv_graph' => '', 'sv_data_source' => '']]]), 'A Data Query with empty lists was refused');
+	check(\import_data_query_is_valid(['name' => 'Demo', 'graphs' => '']), 'A Data Query without graphs was refused');
+};
+
+$cases['device-template-lists'] = function () : void {
+	$conn = database(template_tables([
+		'host_template_graph'      => 'host_template_id INTEGER, graph_template_id INTEGER',
+		'host_template_snmp_query' => 'host_template_id INTEGER, snmp_query_id INTEGER',
+	]));
+	$GLOBALS['fields_cdef_edit']          = ['name' => []];
+	$GLOBALS['fields_host_template_edit'] = ['name' => []];
+
+	$cdef   = object_hash('cdef', 'a');
+	$device = object_hash('host_template', 'b');
+	$file   = static fn (string $graphs, string $queries) : string => "<cacti><$cdef><name>Demo</name><items></items></$cdef>"
+		. "<$device><name>Device</name><graph_templates>$graphs</graph_templates><data_queries>$queries</data_queries></$device></cacti>";
+	$count = static fn (string $table) : int => (int) $conn->query("SELECT COUNT(*) FROM $table")->fetchColumn();
+	$good  = object_hash('graph_template', 'c');
+
+	foreach (['hash_00ffff' . str_repeat('d', 32), 'hash_damaged', '', '<item>text</item>'] as $bad) {
+		foreach (["$good|$bad", $bad] as $list) {
+			if ($list !== '') {
+				foreach ([$file($list, ''), $file('', $list)] as $xml) {
+					check(\import_xml_data($xml, false, 1) === false, "A Device Template with a damaged list was not refused: $list");
+					check($count('cdef') === 0 && $count('host_template') === 0, "A Device Template with a damaged list was partly imported: $list");
+				}
+			}
+		}
+	}
+
+	$xml = $file($good, object_hash('data_query', 'e'));
+	check(is_array(\import_xml_data($xml, false, 1)), 'A Device Template with valid lists was refused');
+	check($count('cdef') === 1 && $count('host_template') === 1, 'A Device Template with valid lists was not imported');
+
+	$xml = $file('', '');
+	check(is_array(\import_xml_data($xml, false, 1)), 'A Device Template with empty lists was refused');
+};
+
+$cases['hash-version'] = function () : void {
+	check(\parse_xml_hash('hash_05ffff' . str_repeat('a', 32)) === false, 'An unknown template version was accepted');
+	check(\parse_xml_hash(object_hash('cdef', 'a'))['hash'] === str_repeat('a', 32), 'A current hash was refused');
+	check(\hash_to_friendly_name('hash_05ffff' . str_repeat('a', 32), true) === __('Unknown Field'), 'An unknown version was named');
+};
+
+$cases['legacy-reset'] = function () : void {
+	database(template_tables(['cdef' => "id INTEGER PRIMARY KEY, hash TEXT DEFAULT '', name TEXT DEFAULT ''"]));
+	$GLOBALS['fields_cdef_edit'] = ['name' => []];
+	$GLOBALS['legacy_template']  = true;
+
+	$hash = object_hash('cdef', 'a');
+	$xml  = "<cacti><$hash><name>Current</name><items></items></$hash></cacti>";
+
+	check(is_array(\import_xml_data($xml, false, 1)), 'The CDEF was not imported');
+	check($GLOBALS['legacy_template'] === false, 'A current template was treated as a legacy one');
+};
+
+$cases['no-inputs'] = function () : void {
+	check(\graph_template_input_xml_preflight(['name' => 'x', 'items' => '', 'inputs' => '']), 'An export without inputs was refused');
+	check(!\graph_template_input_xml_preflight(['name' => 'x', 'items' => '', 'inputs' => 'text']), 'Text in place of inputs was accepted');
+
+	database(template_tables([
+		'graph_templates_graph' => 'id INTEGER PRIMARY KEY AUTOINCREMENT, graph_template_id INTEGER, local_graph_id INTEGER DEFAULT 0',
+	]));
+	$GLOBALS['struct_graph']                     = [];
+	$GLOBALS['struct_graph_item']                = [];
+	$GLOBALS['fields_graph_template_input_edit'] = [];
+	$GLOBALS['preview_only']                     = true;
+
+	$hash  = str_repeat('a', 32);
+	$cache = [];
+	$xml   = ['name' => 'No Inputs', 'graph' => [], 'items' => '', 'inputs' => ''];
+
+	check(is_array(\xml_to_graph_template($hash, $xml, $cache, CACTI_VERSION)), 'A Graph Template without inputs was refused');
+};
+
+$cases['input-string'] = function () : void {
+	foreach (['/usr/bin/myscript', '/usr/bin/abcdefg', 'uptime', 'myscript'] as $plain) {
+		check(!\import_is_base64_encoded($plain), "$plain was taken for base64");
+	}
+
+	// A control character is still decoded, so that the command check sees and refuses it
+	foreach (['<path_cacti>/scripts/a.pl <host>', "perl a.pl\t<x>", 'uptime', 'Überwachung <x>', "run\0<x>"] as $text) {
+		check(\import_is_base64_encoded(base64_encode($text)), 'An exported input string was not recognised');
+	}
+
+	$conn = database(template_tables([
+		'data_input'        => "id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT DEFAULT '', name TEXT DEFAULT '', input_string TEXT DEFAULT ''",
+		'data_input_fields' => "id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT DEFAULT '', data_input_id INTEGER, name TEXT DEFAULT '', data_name TEXT DEFAULT '', input_output TEXT DEFAULT '', sequence INTEGER DEFAULT 0",
+	]));
+	// SQLite keeps an id of 0, so give every row one already
+	$conn->exec("INSERT INTO data_input (id, hash) VALUES (5, '" . str_repeat('a', 32) . "')");
+	$conn->exec("INSERT INTO data_input_fields (id, hash, data_input_id) VALUES (1, '" . str_repeat('b', 32) . "', 5), (2, '" . str_repeat('c', 32) . "', 5)");
+	$GLOBALS['preview_only']                   = false;
+	$GLOBALS['fields_data_input_edit']         = ['name' => [], 'input_string' => []];
+	$GLOBALS['fields_data_input_field_edit']   = ['data_name' => [], 'input_output' => []];
+	$GLOBALS['fields_data_input_field_edit_1'] = [];
+
+	$cache = [];
+	$xml   = ['name' => 'Method', 'input_string' => base64_encode('run <path_cacti> <beta> <alpha>'), 'fields' => [
+		object_hash('data_input_field', 'b') => ['name' => 'A', 'data_name' => 'alpha', 'input_output' => 'in'],
+		object_hash('data_input_field', 'c') => ['name' => 'B', 'data_name' => 'beta', 'input_output' => 'in'],
+	]];
+
+	check(is_array(\xml_to_data_input_method(str_repeat('a', 32), $xml, $cache)), 'The Data Input Method was not imported');
+
+	$sequence = $conn->query('SELECT data_name, sequence FROM data_input_fields')->fetchAll(\PDO::FETCH_KEY_PAIR);
+	check((int) $sequence['beta'] === 1 && (int) $sequence['alpha'] === 2, 'Input fields were not put in the order of the input string');
+};
+
+$cases['xml-path'] = function () : void {
+	$conn = database(template_tables([
+		'snmp_query' => "id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT DEFAULT '', name TEXT DEFAULT '', xml_path TEXT DEFAULT ''",
+	]));
+	$GLOBALS['fields_data_query_edit'] = ['name' => [], 'xml_path' => []];
+	$GLOBALS['preview_only']           = false;
+
+	foreach (['a' => ['/outside/query.xml', ''], 'b' => ['<path_cacti>/resource/../../query.xml', ''], 'c' => ['<path_cacti>/resource/not_installed_yet.xml', '<path_cacti>/resource/not_installed_yet.xml']] as $digit => [$path, $saved]) {
+		$cache = [];
+		$files = [];
+		$xml   = ['name' => 'Query', 'xml_path' => $path, 'graphs' => ''];
+
+		check(is_array(\xml_to_data_query(str_repeat($digit, 32), $xml, $cache, $files)), 'The Data Query was not imported');
+		check(array_values($files) === ['missing'], 'The missing file was not reported');
+
+		$stored = $conn->query("SELECT xml_path FROM snmp_query WHERE hash = '" . str_repeat($digit, 32) . "'")->fetchColumn();
+		check($stored === $saved, "Unexpected stored path for $path: " . var_export($stored, true));
+	}
+};
+
+$cases['cdef-inherit'] = function () : void {
+	$conn = database(template_tables([
+		'cdef_items' => "id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT DEFAULT '', cdef_id INTEGER, sequence INTEGER DEFAULT 0, type INTEGER DEFAULT 0, value TEXT DEFAULT ''",
+	]));
+	$conn->exec("INSERT INTO cdef (id, hash, name) VALUES (7, '" . str_repeat('d', 32) . "', 'Inner')");
+	$GLOBALS['fields_cdef_edit'] = ['name' => []];
+	$GLOBALS['preview_only']     = false;
+
+	$import = static function (string $inner) : string {
+		$cache = [];
+		$xml   = ['name' => 'Outer', 'items' => [object_hash('cdef_item', 'e') => ['sequence' => '1', 'type' => '5', 'value' => object_hash('cdef', $inner)]]];
+
+		check(is_array(\xml_to_cdef(str_repeat('c', 32), $xml, $cache)), 'The CDEF was not imported');
+
+		return $GLOBALS['import_debug_info']['type'];
+	};
+
+	check($import('d') === 'new', 'A new CDEF was not reported as new');
+	check((string) $conn->query('SELECT value FROM cdef_items')->fetchColumn() === '7', 'The inherited CDEF was not linked');
+	check($import('f') === 'damaged' && $GLOBALS['import_debug_info']['result'] === 'fail', 'An unknown inherited CDEF was not reported');
+	check((string) $conn->query('SELECT value FROM cdef_items')->fetchColumn() === '7', 'An unknown inherited CDEF replaced the stored one');
+};
+
+$cases['default-profile'] = function () : void {
+	$conn = database(template_tables([
+		'data_source_profiles'                => "id INTEGER PRIMARY KEY, hash TEXT DEFAULT '', name TEXT DEFAULT '', step INTEGER, heartbeat INTEGER, `default` TEXT DEFAULT ''",
+		'data_template_data'                  => 'id INTEGER PRIMARY KEY AUTOINCREMENT, data_template_id INTEGER, local_data_id INTEGER DEFAULT 0, data_source_profile_id INTEGER, rrd_step INTEGER',
+		'poller_data_template_field_mappings' => 'data_template_id INTEGER PRIMARY KEY, data_name TEXT, data_source_names TEXT, last_updated TEXT',
+	]));
+	$conn->exec("INSERT INTO data_source_profiles VALUES (3, 'x', 'Other', 300, 600, ''), (4, 'y', 'Default', 60, 120, 'on')");
+	$GLOBALS['struct_data_source']      = ['data_source_profile_id' => []];
+	$GLOBALS['struct_data_source_item'] = [];
+	$GLOBALS['preview_only']            = true;
+	$GLOBALS['import_debug_info']       = [];
+
+	$cache = [];
+	$xml   = ['name' => 'Data', 'ds' => ['data_source_profile_id' => 'x'], 'items' => '', 'data' => ''];
+	check(is_array(\xml_to_data_template(str_repeat('a', 32), $xml, $cache, false, 0)), 'The Data Template was not previewed');
+
+	// Only the write to the profile columns matters here, so stop at the first table that is missing
+	$GLOBALS['preview_only'] = false;
+
+	try {
+		@\xml_to_data_template(str_repeat('a', 32), $xml, $cache, false, 0);
+	} catch (\Throwable) {
+	}
+
+	$row = $conn->query('SELECT data_source_profile_id, rrd_step FROM data_template_data')->fetch(\PDO::FETCH_NUM);
+	check(is_array($row) && (int) $row[0] === 4 && (int) $row[1] === 60, 'The default profile was not stored: ' . json_encode($row));
+};
+
+$cases['new-profile'] = function () : void {
+	$conn = database([
+		'data_template_data'      => 'id INTEGER PRIMARY KEY, data_source_profile_id INTEGER, rrd_step INTEGER',
+		// Not a key: SQLite would keep the id of 0 a new row is saved with, and here the row number stands in for it
+		'data_source_profiles'    => "id INTEGER, hash TEXT, name TEXT DEFAULT '', step INTEGER",
+		'data_source_profiles_cf' => 'data_source_profile_id INTEGER, consolidation_function_id INTEGER',
+	]);
+	$conn->exec('INSERT INTO data_template_data VALUES (1, 9, 300), (2, 9, 300), (3, 9, 300)');
+
+	$hash = str_repeat('a', 32);
+
+	$GLOBALS['fields_profile_edit']     = ['name' => [], 'step' => []];
+	$GLOBALS['fields_profile_rra_edit'] = [];
+	$GLOBALS['preview_only']            = false;
+
+	// The first two Data Templates of the file use this profile and the third another one
+	$GLOBALS['import_template_id']       = 2;
+	$GLOBALS['import_template_profiles'] = [1 => object_hash('data_source_profile', 'a'), 2 => object_hash('data_source_profile', 'a'), 3 => object_hash('data_source_profile', 'b')];
+
+	$cache = [];
+	$xml   = ['name' => 'Fast', 'step' => '60', 'cf_items' => '1', 'items' => ''];
+	\xml_to_data_source_profile($hash, $xml, $cache, true, 0);
+
+	$new  = (int) $conn->query("SELECT rowid FROM data_source_profiles WHERE name = 'Fast (imported)'")->fetchColumn();
+	$rows = $conn->query('SELECT data_source_profile_id, rrd_step FROM data_template_data ORDER BY id')->fetchAll(\PDO::FETCH_NUM);
+
+	check(array_map(static fn (array $row) : array => array_map('intval', $row), $rows) === [[$new, 60], [$new, 60], [9, 300]], 'The new profile was not given to the Data Templates that use it: ' . json_encode($rows));
+};
+
+$cases['friendly-names'] = function () : void {
+	database(template_tables());
+
+	foreach (['data_query_graph', 'round_robin_archive', 'data_query_sv_graph'] as $type) {
+		check(str_starts_with(\hash_to_friendly_name(object_hash($type, 'a'), true), '(<em>'), "$type has no name");
+	}
+
+	check(!str_contains(\hash_to_friendly_name(object_hash('cdef_item', 'a'), true), '&lt;em&gt;'), 'The type name was encoded twice');
+};
+
+$cases['ignorable'] = function () : void {
+	database(template_tables());
+	$ignored = object_hash('data_input_field', 'a');
+	$met     = object_hash('data_input_field', 'b');
+	$unmet   = object_hash('data_input_field', 'c');
+
+	$GLOBALS['ignorable_hashes'] = [$ignored => str_repeat('a', 32)];
+
+	$show = static function (array $dependencies) : string {
+		ob_start();
+		\import_display_results(['data_template' => [['type' => 'new', 'title' => 'T', 'result' => 'success', 'dep' => $dependencies]]], [], true);
+
+		return (string) ob_get_clean();
+	};
+
+	check(!str_contains($show([$ignored => 'unmet']), 'unmetDependency'), 'An ignored dependency was reported as unmet');
+
+	$text = $show([$unmet => 'unmet', $ignored => 'unmet', $met => 'met']);
+	check(substr_count($text, 'unmetDependency') === 1 && substr_count($text, 'foundDependency') === 1, 'An ignored dependency took the status of the one before it');
+};
+
+$cases['order'] = function () : void {
+	$order = array_keys(\import_hash_type_order($GLOBALS['hash_type_codes']));
+
+	check(array_search('vdef', $order, true) < array_search('graph_template', $order, true), 'VDEFs are imported after the Graph Templates that use them');
+	check(count($order) === count($GLOBALS['hash_type_codes']), 'A type was lost from the import order');
+};
+
+$case = $argv[1] ?? 'all';
+
+if (!isset($cases[$case]) && $case !== 'all') {
+	throw new RuntimeException('Unknown case ' . $case);
+}
+
+foreach ($cases as $name => $run) {
+	if ($case === 'all' || $case === $name) {
+		// A previewed package leaves this on for the next case
+		$GLOBALS['preview_only'] = false;
+
+		$run();
+		print "PASS: $name\n";
+	}
+}
