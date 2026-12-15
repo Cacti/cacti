@@ -428,6 +428,7 @@ test('the IPv4 address of a mapped literal is still available from the function 
 		->and(cacti_http_ipv4_mapped_address('not an address'))->toBeNull();
 });
 
-test('a string that is not an address literal is not public', function (string $text) : void {
-	expect(AddressGuard::isPublicAddress($text))->toBeFalse();
+test('non-address input is neither a public nor a private network address', function (string $text) : void {
+	expect(AddressGuard::isPublicAddress($text))->toBeFalse()
+		->and(AddressGuard::isPrivateNetworkAddress($text))->toBeFalse();
 })->with(['', 'example.org', '1.2.3', '8.8.8.8/32', '::ffff:', ' 8.8.8.8']);
