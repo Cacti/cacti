@@ -20784,6 +20784,12 @@ msgstr "'%1$s' eklentisi Zorla Kaldırılamaz çünkü şu eklenti tarafından h
 msgid "Data Collector not found."
 msgstr "Veri Toplayıcı Bilgisi"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Grafik Şablonu Bulunamadı."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Bu, etkin olmayan hesapların devre dışı bırakılmasından önceki maksimum gün sayısıdır. Yönetici hesabı bu politikadan hariç tutuldu."
 
