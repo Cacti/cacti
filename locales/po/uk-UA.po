@@ -20778,6 +20778,234 @@ msgstr "Колектор Даних"
 msgid "Data Query Graph not found."
 msgstr "Шаблон графіка не знайдено."
 
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Change Data Source Profile"
+msgid "Change Debounce Interval"
+msgstr "Змінити Профіль Джерела Даних"
+
+#: admin_notifications.php
+msgid "The Admin Notifications were Reset.  The next occurrence of each will be sent."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Notification Enabled"
+msgid "Admin Notification not found."
+msgstr "Сповіщення Увімкнено"
+
+#: admin_notifications.php
+#, fuzzy, php-format
+#| msgid "The name of this Data Input Method."
+msgid "Another Admin Notification already uses the Notification Pattern %s."
+msgstr "Ім'я цього Методу Введення Даних."
+
+#: admin_notifications.php
+msgid "Core Admin Notifications can not be deleted.  They were skipped."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Click 'Continue' to duplicate the following Device Template(s).  Optionally change the title for the new Device Template(s)."
+msgid "Click 'Continue' to Delete the following Admin Notification(s).  They are registered again the next time they are raised."
+msgstr "Клацніть 'Продовжити', щоб скопіювати наступні Шаблони Пристроїв. За бажанням ви можете змінити заголовок для нових Шаблонів Пристроїв."
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Notifications"
+msgid "Delete Admin Notification(s)"
+msgstr "Сповіщення"
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Click 'Continue' to enable the following Network(s)."
+msgid "Click 'Continue' to Enable the following Admin Notification(s)."
+msgstr "Клацніть 'Продовжити' для того, щоб ввімкнути наступну Мережу(і)."
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Notifications"
+msgid "Enable Admin Notification(s)"
+msgstr "Сповіщення"
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Click 'Continue' to disable the following Network(s)."
+msgid "Click 'Continue' to Disable the following Admin Notification(s).  They will no longer be sent."
+msgstr "Клацніть 'Продовжити' для того, щоб вимкнути наступну Мережу(і)."
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Notifications"
+msgid "Disable Admin Notification(s)"
+msgstr "Сповіщення"
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Click 'Continue' to clear the counters for the following Device(s)."
+msgid "Click 'Continue' to change the Debounce Interval of the following Admin Notification(s)."
+msgstr "Клацніть 'Продовжити' щоб очистити лічильники для наступних Пристроїв."
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Poller Interval"
+msgid "Debounce Interval"
+msgstr "Інтервал Поллера"
+
+#: admin_notifications.php
+msgid "Core Admin Notifications can not be deleted."
+msgstr ""
+
+#: admin_notifications.php
+msgid "The notification ids this Admin Notification applies to.  A pattern ending in '*' matches every id that begins with the text before the '*', for example 'thold_breach:*'.  Each matching id is debounced separately."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "The name of this Color definition."
+msgid "The name of this Admin Notification."
+msgstr "Ім'я для визначення цього Кольору."
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Notification Settings"
+msgid "Notification Pattern"
+msgstr "Налаштування Сповіщень"
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Data Source"
+msgid "Source"
+msgstr "Джерело Даних"
+
+#: admin_notifications.php
+msgid "Whether Cacti, core, or the named Plugin raises this Admin Notification."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Core"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Send this Admin Notification.  A disabled Admin Notification is still counted, but never sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "After this Admin Notification is sent, how long to suppress it before it can be sent again.  'Always Notify' sends every occurrence."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy, php-format
+#| msgid "Notification Settings"
+msgid "Admin Notification [edit: %s]"
+msgstr "Налаштування Сповіщень"
+
+#: admin_notifications.php include/global_arrays.php lib/plugins.php
+#, fuzzy
+#| msgid "Notifications"
+msgid "Admin Notifications"
+msgstr "Сповіщення"
+
+#: admin_notifications.php
+msgid "Clear when the Admin Notifications shown were last sent, so the next occurrence of each is sent"
+msgstr ""
+
+#: admin_notifications.php
+msgid "Reset the Admin Notifications shown by the current filter?"
+msgstr ""
+
+#: admin_notifications.php
+msgid "When each of them, and each id their patterns matched, was last sent is cleared, so the next occurrence of each is sent immediately.  Their totals are kept."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Notifications"
+msgid "Reset Admin Notifications"
+msgstr "Сповіщення"
+
+#: admin_notifications.php
+msgid "The name of this Admin Notification.  Only the name of an Admin Notification from a Plugin can be changed."
+msgstr ""
+
+#: admin_notifications.php
+msgid "The notification ids this Admin Notification applies to.  A pattern ending in '*' matches every id that begins with the text before the '*'.  Each matching id is debounced separately."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Whether the Admin Notification is raised by Cacti, core, or by the named Plugin."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Whether the Admin Notification is sent."
+msgstr ""
+
+#: admin_notifications.php
+msgid "After the Admin Notification is sent, how long it is suppressed before it can be sent again."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Instances"
+msgstr ""
+
+#: admin_notifications.php
+msgid "The number of different ids this Admin Notification Pattern has matched.  Each is debounced separately."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Last Started"
+msgid "Last Sent"
+msgstr "Востаннє Запускалось"
+
+#: admin_notifications.php
+msgid "The last time the Admin Notification was sent."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Total Rows"
+msgid "Total Logged"
+msgstr "Всього Рядків"
+
+#: admin_notifications.php
+msgid "The number of times the Admin Notification was raised, including the times it was suppressed."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Total"
+msgid "Total Sent"
+msgstr "Всього"
+
+#: admin_notifications.php
+msgid "The number of times the Admin Notification was sent."
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Next Start"
+msgid "Next Send"
+msgstr "Наступний Запуск"
+
+#: admin_notifications.php
+msgid "The earliest time the Admin Notification is sent again for the id it was last sent for.  Another id that the pattern matches is debounced separately."
+msgstr ""
+
+#: admin_notifications.php
+msgid "Immediately"
+msgstr ""
+
+#: admin_notifications.php
+#, fuzzy
+#| msgid "Notifications"
+msgid "No Admin Notifications Found"
+msgstr "Сповіщення"
+
+#: lib/functions.php
+msgid "Always Notify"
+msgstr ""
+
 #~ msgid "rule_name"
 #~ msgstr "ім'я_правила"
 
