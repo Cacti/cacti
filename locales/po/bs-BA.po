@@ -17658,11 +17658,11 @@ msgstr "Direktorij dodatka nedostaje. Kliknite za prisilnu deinstalaciju i uklan
 msgid "Plugin is not compatible (Pre-1.x)"
 msgstr "Dodatak nije kompatibilan (prije 1.x)"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 msgid "Plugin directories can not include spaces"
 msgstr "Direktoriji dodataka ne mogu sadržavati razmake"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 #, php-format
 msgid "Plugin directory is not correct.  Should be '%s' but is '%s'"
 msgstr "Direktorij dodatka nije ispravan. Treba biti '%s', a jeste '%s'"
@@ -20720,6 +20720,83 @@ msgstr "Jedan ili više CDEF-ova je u upotrebi i ne može se obrisati."
 #| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
 msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
 msgstr "Pristup odbijen! Šablon domene nije konfigurisan. Molimo kontaktirajte svog administratora."
+
+#: automation_graph_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Graph Rule not found."
+msgstr "Nisu pronađena pravila stabla"
+
+#: automation_snmp.php
+#, fuzzy
+#| msgid "No SNMP Option Sets Found"
+msgid "SNMP Option Set not found."
+msgstr "Nije pronađen nijedan skup SNMP opcija"
+
+#: automation_templates.php
+#, fuzzy
+#| msgid "Color Template not found."
+msgid "Automation Template not found."
+msgstr "Šablon boja nije pronađen."
+
+#: cdef.php
+#, fuzzy
+#| msgid "VDEF not found."
+msgid "CDEF not found."
+msgstr "VDEF nije pronađen."
+
+#: data_input.php
+#, fuzzy
+#| msgid "No Data Input Methods Found"
+msgid "Data Input Method or Field not found."
+msgstr "Nije pronađena nijedna metoda unosa podataka"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "No Data Source Profiles Found"
+msgid "Data Source Profile not found."
+msgstr "Nisu pronađeni profili izvora podataka"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Template not found."
+msgstr "Šablon grafikona nije pronađen."
+
+#: host_templates.php
+#, fuzzy
+#| msgid "Aggregate Template not found."
+msgid "Device Template not found."
+msgstr "Agregatni šablon nije pronađen."
+
+#: lib/plugins.php
+#, php-format
+msgid "The setup.php of Plugin %s has errors and could not be loaded.  See the Cacti log for details."
+msgstr ""
+
+#: managers.php
+#, fuzzy
+#| msgid "SNMP Notification Receivers"
+msgid "SNMP Notification Receiver not found."
+msgstr "Primaoci SNMP obavještenja"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin %s can not be installed.  It is not compatible, %s"
+msgstr "Dodatak '%s' ne može biti prisilno deinstaliran jer ga još uvijek zahtijeva: '%s'"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin '%s' can not be Uninstalled because it is still required by: '%s'"
+msgstr "Dodatak '%s' ne može biti prisilno deinstaliran jer ga još uvijek zahtijeva: '%s'"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector Information"
+msgid "Data Collector not found."
+msgstr "Informacije o sakupljaču podataka"
 
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Ovo je maksimalan broj dana prije nego što neaktivni računi budu onemogućeni. Administratorski račun je izuzet iz ove politike."
