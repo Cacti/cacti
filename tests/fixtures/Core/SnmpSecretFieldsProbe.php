@@ -53,6 +53,12 @@ function read_config_option($name, $force = false) {
 	return 'default-' . $name;
 }
 
+function form_input_validate($value, $field_name, $regexp, $allow_nulls, $custom_message = 3) {
+	$GLOBALS['snmp_secret']['errors'][] = $field_name;
+
+	return $value;
+}
+
 foreach (array('form_secret_value', 'form_snmp_secret_fields', 'form_snmp_secret_value') as $function) {
 	\cacti_fixture_source_function($root . '/lib/html_form.php', $function, __NAMESPACE__);
 }
@@ -79,4 +85,4 @@ switch ($scenario['call']) {
 		break;
 }
 
-print json_encode(array('result' => $result, 'fields' => $fields, 'sql' => $GLOBALS['snmp_secret']['sql']));
+print json_encode(array('result' => $result, 'fields' => $fields, 'sql' => $GLOBALS['snmp_secret']['sql'], 'errors' => $GLOBALS['snmp_secret']['errors'] ?? array()));

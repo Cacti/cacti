@@ -60,6 +60,13 @@ test('a new record keeps the global default the form offered', function () {
 		->and($new['sql'])->toBe(array());
 });
 
+test('a passphrase sent as a list is refused and the stored one is kept', function () {
+	$list = snmp_secret_probe(array('call' => 'value', 'args' => array('snmp_priv_passphrase', 'snmpagent_managers', 7), 'request' => array('snmp_priv_passphrase' => array('x'))));
+
+	expect($list['result'])->toBe('stored-pass')
+		->and($list['errors'])->toBe(array('snmp_priv_passphrase'));
+});
+
 test('only the snmpv3 passphrase columns of the three snmp tables are read', function () {
 	$request = array('password' => 'typed');
 	$other   = snmp_secret_probe(array('call' => 'value', 'args' => array('password', 'user_auth', 7), 'request' => $request));

@@ -848,7 +848,16 @@ function form_secret_is_stored($value, $default, $current_id) {
  * @return string
  */
 function form_secret_value($field_name, $stored) {
-	$submitted = (string) get_nfilter_request_var($field_name);
+	$submitted = get_nfilter_request_var($field_name);
+
+	/* a value sent as a list is refused like any other invalid field, and the stored value is kept */
+	if (is_array($submitted)) {
+		form_input_validate('', $field_name, '', false, 3);
+
+		return (string) $stored;
+	}
+
+	$submitted = (string) $submitted;
 
 	if ($submitted !== '') {
 		return $submitted;
