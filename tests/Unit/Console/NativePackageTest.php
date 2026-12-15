@@ -209,11 +209,14 @@ final class NativePackageTest extends TestCase {
 		$start = ['start', 'pfetch', 'master', 0, 900];
 		self::assertSame([$start], State::$actions);
 		State::$lock = true;
-		self::assertStringContainsString('Completed in', $this->command(0, 'plugin:fetch', '--debug')->output);
+		$output      = $this->command(0, 'plugin:fetch', '--debug')->output;
+		self::assertStringContainsString("DEBUG: Queueing Plugin cacti/plugin_fixture\n", $output);
+		self::assertStringContainsString('Completed in', $output);
 		self::assertSame([$start, $start, ['fetch'], ['stop', 'pfetch', 'master', 0]], State::$actions);
 		State::$actions = [];
 		self::assertStringContainsString('being forced', $this->command(0, 'plugin:fetch', '-f', '--debug')->output);
 		self::assertSame([['fetch']], State::$actions);
+		self::assertSame('', $this->command(0, 'plugin:fetch', '--force')->output);
 	}
 
 	public function testImportOptionsAndFailedPackages(): void {

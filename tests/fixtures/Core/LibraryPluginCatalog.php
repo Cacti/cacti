@@ -13,8 +13,6 @@ function library_catalog_fetcher(string $base): Cacti\Plugin\PluginFetcher {
 
 /** Exercise the catalog's actual HTTP, archive, and database boundaries. */
 function library_plugin_catalog(): void {
-	require_once __DIR__ . '/../../Helpers/SourceSlice.php';
-	cacti_fixture_source_function(CACTI_PATH_CLI . '/fetch_plugins.php', 'debug', '');
 	$directory = sys_get_temp_dir() . '/cacti-catalog-' . bin2hex(random_bytes(8));
 	library_expect(mkdir($directory, 0700), true, 'Catalog fixture owns its HTTP files');
 	$plugin      = 'coveragecatalog';
@@ -206,9 +204,6 @@ function library_plugin_catalog_web(string $directory, string $plugin): void {
 // The disposable image may already prepend coverage to a router script; loading it twice would publish two reports per request.
 require_once getenv('CACTI_PATH_BASE') . '/tests/Helpers/RequestCoverage.php';
 require getenv('CACTI_PATH_BASE') . '/include/global.php';
-// The catalog logs through the debug() helper of its only shipped caller, cli/fetch_plugins.php.
-require_once CACTI_PATH_BASE . '/tests/Helpers/SourceSlice.php';
-cacti_fixture_source_function(CACTI_PATH_CLI . '/fetch_plugins.php', 'debug', '');
 register_shutdown_function(static function (): void {
     print json_encode($_SESSION[SESS_MESSAGES] ?? [], JSON_UNESCAPED_SLASHES);
 });

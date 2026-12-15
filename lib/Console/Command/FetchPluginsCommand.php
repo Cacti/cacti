@@ -85,7 +85,11 @@ final class FetchPluginsCommand extends VersionedCommand {
 			$out->line('DEBUG: About to fetch Cacti Plugins from GitHub');
 		}
 
-		plugin_fetch_latest_plugins();
+		plugin_fetch_latest_plugins(null, static function (string $message) use ($debug, $out): void {
+			if ($debug) {
+				$out->line('DEBUG: ' . trim($message));
+			}
+		});
 
 		if (!$force) {
 			unregister_process('pfetch', 'master', 0);

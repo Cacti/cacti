@@ -189,8 +189,12 @@ function unregister_process(string $name, string $task, int $id): void {
 	PackageFixture::$actions[] = ['stop', $name, $task, $id];
 }
 
-function plugin_fetch_latest_plugins(): void {
+function plugin_fetch_latest_plugins(mixed $fetcher = null, ?callable $progress = null): void {
 	PackageFixture::$actions[] = ['fetch'];
+
+	if ($progress !== null) {
+		$progress(' Queueing Plugin cacti/plugin_fixture ');
+	}
 }
 
 function db_fetch_cell(string $sql): int {

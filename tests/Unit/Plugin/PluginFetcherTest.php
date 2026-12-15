@@ -301,7 +301,12 @@ test('fetching the latest plugins records releases and the default branch, follo
 
 		$resolver = static fn (string $host) : array => in_array($host, ['api.github.test', 'codeload.test'], true) ? ['127.0.0.1'] : [];
 		$fetcher  = new PluginFetcher($api, $resolver, true, '', ['codeload.test'], 1000);
-		$found    = plugin_fetch_latest_plugins($fetcher);
+		$progress = [];
+		$found    = plugin_fetch_latest_plugins($fetcher, static function (string $message) use (&$progress) : void {
+			$progress[] = $message;
+		});
+
+		expect($progress)->toBe(['Fetched User cacti with key', 'Queueing Plugin cacti/plugin_fixture']);
 
 		$rows = $h->db->query('SELECT tag_name, is_branch, compat, archive FROM plugin_available ORDER BY tag_name')->fetchAll();
 
