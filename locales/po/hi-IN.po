@@ -17661,11 +17661,11 @@ msgstr ""
 msgid "Plugin is not compatible (Pre-1.x)"
 msgstr "प्लगइन संगत नहीं है (पूर्व 1.x)"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 msgid "Plugin directories can not include spaces"
 msgstr "प्लगइन निर्देशिका में रिक्त स्थान शामिल नहीं हो सकते"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 #, php-format
 msgid "Plugin directory is not correct.  Should be '%s' but is '%s'"
 msgstr "प्लगिन निर्देशिका सही नहीं है। '%s' होना चाहिए, लेकिन '%s' है"
@@ -20684,6 +20684,83 @@ msgstr ""
 msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
 msgstr "एक्सेस अस्वीकृत! डोमेन टेम्पलेट कॉन्फ़िगर नहीं किया गया है। कृपया अपने व्यवस्थापक से संपर्क करें।"
 
+#: automation_graph_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Graph Rule not found."
+msgstr "कोई ट्री नियम नहीं मिला"
+
+#: automation_snmp.php
+#, fuzzy
+#| msgid "No SNMP Option Sets Found"
+msgid "SNMP Option Set not found."
+msgstr "कोई SNMP विकल्प सेट नहीं मिला"
+
+#: automation_templates.php
+#, fuzzy
+#| msgid "Color Template not found."
+msgid "Automation Template not found."
+msgstr "रंग टेम्पलेट नहीं मिला।"
+
+#: cdef.php
+#, fuzzy
+#| msgid "VDEF not found."
+msgid "CDEF not found."
+msgstr "VDEF नहीं मिला।"
+
+#: data_input.php
+#, fuzzy
+#| msgid "No Data Input Methods Found"
+msgid "Data Input Method or Field not found."
+msgstr "कोई डेटा इनपुट विधियाँ नहीं मिलीं"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "No Data Source Profiles Found"
+msgid "Data Source Profile not found."
+msgstr "कोई डेटा स्रोत प्रोफ़ाइल नहीं मिली"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Template not found."
+msgstr "ग्राफ़ टेम्पलेट नहीं मिला।"
+
+#: host_templates.php
+#, fuzzy
+#| msgid "Aggregate Template not found."
+msgid "Device Template not found."
+msgstr "सकल टेम्पलेट नहीं मिला।"
+
+#: lib/plugins.php
+#, php-format
+msgid "The setup.php of Plugin %s has errors and could not be loaded.  See the Cacti log for details."
+msgstr ""
+
+#: managers.php
+#, fuzzy
+#| msgid "SNMP Notification Receivers"
+msgid "SNMP Notification Receiver not found."
+msgstr "SNMP सूचना प्राप्तकर्ता"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin %s can not be installed.  It is not compatible, %s"
+msgstr "प्लगइन '%1$s' को बलपूर्वक अनइंस्टॉल नहीं किया जा सकता क्योंकि यह अभी भी '%2$s' द्वारा आवश्यक है"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin '%s' can not be Uninstalled because it is still required by: '%s'"
+msgstr "प्लगइन '%1$s' को बलपूर्वक अनइंस्टॉल नहीं किया जा सकता क्योंकि यह अभी भी '%2$s' द्वारा आवश्यक है"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector Information"
+msgid "Data Collector not found."
+msgstr "डेटा कलेक्टर सूचना"
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "निष्क्रिय खातों को निष्क्रिय करने से पहले यह अधिकतम दिनों की संख्या है। व्यवस्थापक खाते को इस नीति से बाहर रखा गया है।"
 
@@ -20844,11 +20921,6 @@ msgstr "एक्सेस अस्वीकृत! डोमेन टेम�
 #~| msgid "Data Input Field"
 #~ msgid "Data Input Field not found."
 #~ msgstr "डेटा इनपुट फ़ील्ड"
-
-#, fuzzy
-#~| msgid "No Data Input Methods Found"
-#~ msgid "Data Input Method not found."
-#~ msgstr "कोई डेटा इनपुट विधियाँ नहीं मिलीं"
 
 #~ msgid "Content-Security Allow Unsafe JavaScript eval() calls"
 #~ msgstr "Unsafe JavaScript eval () कॉल की अनुमति दें"
