@@ -8,6 +8,7 @@ $scenario = $argv[1] ?? 'none';
 $writes   = [];
 $deletes  = 0;
 $parked   = [];
+$logs     = [];
 require dirname(__DIR__) . '/Helpers/FixtureCoverage.php';
 require __DIR__ . '/ProbeLoader.php';
 
@@ -23,7 +24,7 @@ function db_fetch_assoc($sql) {
 
 	foreach ([1, 2] as $id) {
 		for ($i = 0; $i < 4; $i++) {
-			$rows[] = ['local_data_id'=>$id, 'data_template_id'=>0, 'timestamp'=>(string) (1700000000 + $i * 60), 'rrd_name'=>'in', 'output'=>'42'];
+			$rows[] = ['local_data_id'=>$id, 'data_template_id'=>0, 'timestamp'=>(string) (1700000000 + $i * 60), 'rrd_name'=>'in', 'output'=>['named-pair' => 'in:42', 'named-invalid' => 'broken'][$GLOBALS['scenario']] ?? '42'];
 		}
 	}
 
@@ -139,8 +140,13 @@ function boost_timer(...$args) {
 function boost_debug(...$args) {
 }
 
-/** No-op stand-in for a Cacti runtime function the drain calls. */
+/**
+ * Record each message the drain logs.
+ *
+ * @param mixed ...$args the message and its log options
+ */
 function cacti_log(...$args) {
+	$GLOBALS['logs'][] = $args[0];
 }
 
 /** No-op stand-in for a Cacti runtime function the drain calls. */
@@ -151,6 +157,8 @@ foreach (['BOOST_TIMER_START'=>0, 'BOOST_TIMER_END'=>1, 'POLLER_VERBOSITY_HIGH'=
 	define($name, $value);
 }
 define('CACTI_PATH_LIBRARY', __DIR__ . '/../performance/fixtures');
+
+probe_load($root . '/lib/poller.php', 'poller_normalize_rrd_value');
 
 foreach (['cacti_sizeof', 'cacti_count', 'array_rekey'] as $name) {
 	probe_load($root . '/lib/functions.php', $name);
@@ -163,4 +171,4 @@ foreach (['boost_process_local_data_ids', 'boost_defer_failed_data_sources', 'bo
 $archive_table = 'poller_output_boost_arch_1';
 $get_memory    = false;
 $result        = boost_process_local_data_ids(2, 0, null);
-print json_encode(['result'=>$result, 'writes'=>$writes, 'deletes'=>$deletes, 'parked'=>$parked], JSON_THROW_ON_ERROR);
+print json_encode(['result'=>$result, 'writes'=>$writes, 'deletes'=>$deletes, 'parked'=>$parked, 'logs'=>$logs], JSON_THROW_ON_ERROR);

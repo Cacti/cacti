@@ -1458,12 +1458,7 @@ function poller_get_unused_data_source_names(int $local_data_id, array &$cache) 
  */
 function poller_get_nt_rrd_field_names(int $local_data_id, array &$cache) : array|false {
 	if (!array_key_exists($local_data_id, $cache)) {
-		$rows = db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name, dif.data_name
-			FROM data_template_rrd AS dtr
-			INNER JOIN data_input_fields AS dif
-			ON dtr.data_input_field_id = dif.id
-			WHERE dtr.local_data_id = ?',
-			[$local_data_id]);
+		$rows = poller_rrd_field_rows($local_data_id);
 
 		if ($rows === false) {
 			return false;
@@ -1477,6 +1472,25 @@ function poller_get_nt_rrd_field_names(int $local_data_id, array &$cache) : arra
 	}
 
 	return $cache[$local_data_id];
+}
+
+/** Keep all destinations until the caller has filtered unused fields for this source. */
+function poller_rrd_field_rows(int $local_data_id) : array|false {
+	return db_fetch_assoc_prepared('SELECT DISTINCT dtr.data_source_name, dif.data_name
+		FROM data_template_rrd AS dtr
+		INNER JOIN data_input_fields AS dif
+		ON dtr.data_input_field_id = dif.id
+		WHERE dtr.local_data_id = ?',
+		[$local_data_id]);
+}
+
+/** Preserve numeric strings, including zero, when decoding a multi-output sample. */
+function poller_normalize_rrd_value(string $value) : string|int|float {
+	if (is_numeric($value) || $value === 'U') {
+		return $value;
+	}
+
+	return function_exists('is_hexadecimal') && is_hexadecimal($value) ? hexdec($value) : 'U';
 }
 
 /**
@@ -1755,13 +1769,7 @@ function process_poller_output_batch(mixed &$rrdtool_pipe, array $results, array
 
 							cacti_log("Parsed MULTI output field '" . $matches[0] . ':' . $matches[1] . "' [map " . $matches[0] . '->' . $field . ']' , true, 'POLLER', ($debug ? POLLER_VERBOSITY_NONE : POLLER_VERBOSITY_HIGH));
 
-							if (is_numeric($matches[1]) || ($matches[1] == 'U')) {
-								$rrd_update_array[$rrd_path]['times'][$unix_time][$field] = $matches[1];
-							} elseif ((function_exists('is_hexadecimal')) && (is_hexadecimal($matches[1]))) {
-								$rrd_update_array[$rrd_path]['times'][$unix_time][$field] = hexdec($matches[1]);
-							} else {
-								$rrd_update_array[$rrd_path]['times'][$unix_time][$field] = 'U';
-							}
+							$rrd_update_array[$rrd_path]['times'][$unix_time][$field] = poller_normalize_rrd_value($matches[1]);
 
 							$rrd_tmpl .= ($rrd_tmpl != '' ? ':' : '') . $field;
 

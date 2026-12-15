@@ -27,6 +27,12 @@ foreach (['cacti_sizeof', 'cacti_count', 'array_rekey', 'is_hexadecimal'] as $fu
 	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
 }
 
+cacti_fixture_source_function($root . '/lib/poller.php', 'poller_normalize_rrd_value', '');
+
+foreach (['rrdtool_file_exists', 'rrdtool_update_values'] as $function) {
+	cacti_fixture_source_function($root . '/lib/rrd.php', $function, '');
+}
+
 require_once $root . '/lib/boost.php';
 
 foreach (['boost_archive_select_sql', 'boost_process_output', 'boost_process_local_data_ids'] as $function) {
