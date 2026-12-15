@@ -68,9 +68,10 @@ if ($fixtureCoveragePath !== false && $fixtureCoveragePath !== '') {
 		$separator = '';
 
 		try {
-			foreach ($data as $file => $coverage) {
+			foreach (array_keys($data) as $file) {
 				fwrite($output, $separator . json_encode($file, JSON_THROW_ON_ERROR) . ':');
-				fwrite($output, json_encode($coverage, JSON_THROW_ON_ERROR));
+				fwrite($output, json_encode($data[$file], JSON_THROW_ON_ERROR));
+				unset($data[$file]);
 				$separator = ',';
 			}
 			fwrite($output, '}');
