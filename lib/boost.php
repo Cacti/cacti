@@ -1115,6 +1115,28 @@ function boost_check_correct_enabled() {
 }
 
 /**
+ * Splits the stored Boost detail statistics into their named values, so a reader does not depend
+ * on the order poller_boost.php writes them in. Used as part of Cacti's lib functionality.
+ *
+ * @param string $detail_stats The stats_detail_boost setting, space separated name:value pairs.
+ *
+ * @return array The values keyed by statistic name.
+ */
+function boost_parse_detail_stats($detail_stats) {
+	$values = array();
+
+	foreach (explode(' ', trim((string) $detail_stats)) as $pair) {
+		$parts = explode(':', $pair, 2);
+
+		if (count($parts) == 2 && $parts[0] != '') {
+			$values[$parts[0]] = $parts[1];
+		}
+	}
+
+	return $values;
+}
+
+/**
  * Writes a batch of pre-built poller_output_boost VALUE tuples, chunking on max_allowed_packet so
  * a single INSERT statement never exceeds it. Shared by cmd.php's boost_redirect writes and
  * boost_poller_on_demand() so the batched-insert logic and the duplicate-key handling live in

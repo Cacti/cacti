@@ -5305,7 +5305,7 @@ function initializeGraphs(disable_cache) {
 				$('#wrapper_'+graph_id).html(keepRealtime[graph_id]).change();
 				setRealtimeLabel(graph_id, false);
 
-				$('graph_id'+graph_id).tooltip().zoom({
+				$('#graph_'+graph_id).tooltip().zoom({
 					inputfieldStartTime : 'date1',
 					inputfieldEndTime : 'date2',
 					serverTimeOffset : timeOffset

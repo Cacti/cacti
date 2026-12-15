@@ -759,6 +759,12 @@ function discoverDevices($network_id, $thread) {
 							$stats['snmp']++;
 							addSNMPDevice($network_id, getmypid());
 
+							/* with SNMP Get as the ping method, the SNMP reply is the availability check */
+							if ($bypass_ping) {
+								$stats['ping']++;
+								addUpDevice($network_id, getmypid());
+							}
+
 							automation_debug(" Responded");
 
 							$fos = automation_find_os($device['snmp_sysDescr'], $device['snmp_sysObjectID'], $device['snmp_sysName']);

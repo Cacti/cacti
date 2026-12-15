@@ -132,6 +132,17 @@ function form_actions() {
 					$description = (trim($d['hostname']) != '' ? $d['hostname'] : $d['ip']);
 
 					if ($host_id) {
+						/* keep the discovered system information, then apply the rules that match on it */
+						db_execute_prepared('UPDATE host
+							SET snmp_sysDescr = ?, snmp_sysName = ?, snmp_sysLocation = ?,
+								snmp_sysContact = ?, snmp_sysUpTimeInstance = ?
+							WHERE id = ?',
+							array($d['sysDescr'], $d['sysName'], $d['sysLocation'], $d['sysContact'], (int) $d['sysUptime'], $host_id));
+
+						automation_update_device($host_id);
+					}
+
+					if ($host_id) {
 						raise_message('automation_msg_' . $i, __('Device %s Added to Cacti', $description), MESSAGE_LEVEL_INFO);
 					} else {
 						raise_message('automation_msg_' . $i, __('Device %s Not Added to Cacti', $description), MESSAGE_LEVEL_ERROR);
