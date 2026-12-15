@@ -20723,6 +20723,12 @@ msgstr "플러그인 '%1$s'은(는) '%2$s'에서 여전히 필요하므로 강�
 msgid "Data Collector not found."
 msgstr "데이터 수집기 정보"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "그래프 템플릿을 찾을 수 없습니다."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "비활성 계정이 비활성화되기 전의 최대 일 수입니다. 관리자 계정은이 정책에서 제외됩니다."
 
