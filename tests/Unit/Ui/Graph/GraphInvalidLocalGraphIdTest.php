@@ -25,6 +25,27 @@
  * dereference $graph before validating it.
  */
 
+namespace GraphInvalidLocalGraphIdTest;
+
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+
+class PageLeft extends \Exception {
+}
+
+function __($text) {
+	return $text;
+}
+
+function raise_message($message_id, ...$arguments) {
+	$GLOBALS['graph_invalid_redirects'][] = $message_id;
+}
+
+function cacti_header($location) {
+	$GLOBALS['graph_invalid_redirects'][] = $location;
+
+	throw new PageLeft();
+}
+
 $graphPath = __DIR__ . '/../../../../graph.php';
 
 test('graph.php checks cacti_sizeof($graph) before dereferencing', function () use ($graphPath) {
@@ -39,13 +60,25 @@ test('graph.php calls raise_message when graph row is empty', function () use ($
 	expect($contents)->toContain("raise_message('graph_not_found'");
 });
 
-test('graph.php redirects via validate_redirect_url on invalid graph', function () use ($graphPath) {
-	$contents = file_get_contents($graphPath);
+test('graph.php leaves for the graph list on an invalid graph', function ($row, $redirects) use ($graphPath) {
+	$GLOBALS['graph_invalid_redirects'] = array();
 
-	// The raise_message block must use validate_redirect_url with HTTP_REFERER
-	// and fall back to graph_view.php
-	expect($contents)->toContain("validate_redirect_url(isset(\$_SERVER['HTTP_REFERER'])");
-	expect($contents)->toContain("'graph_view.php'");
+	try {
+		$result = \cacti_fixture_source_block($graphPath, __NAMESPACE__, '/(if \(!cacti_sizeof\(\$graph\)\) \{\n\t\traise_message\(.*?\n\t\}\n\n\t\$graph_template_id = [^\n]*)/s', array('graph' => $row));
+	} catch (PageLeft $left) {
+		$result = array('graph_template_id' => null);
+	}
+
+	expect($GLOBALS['graph_invalid_redirects'])->toBe($redirects)
+		->and($result['graph_template_id'])->toBe($row['graph_template_id'] ?? null);
+})->with(array(
+	'no such graph' => array(array(), array('graph_not_found', 'graph_view.php')),
+	'false'         => array(false, array('graph_not_found', 'graph_view.php')),
+	'a graph'       => array(array('graph_template_id' => 3), array()),
+));
+
+test('cacti_header checks the address it redirects to', function () {
+	expect(file_get_contents(dirname(__DIR__, 4) . '/lib/functions.php'))->toMatch('/^function cacti_header\([^\n]*\n(?:(?!^\}).)*validate_redirect_url\(/ms');
 });
 
 test('graph.php does not dereference $graph before the size check', function () use ($graphPath) {

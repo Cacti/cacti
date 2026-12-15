@@ -13,6 +13,18 @@
  * four post-fix shapes are present. Runs without Cacti's bootstrap.
  */
 
+namespace PollerCachePushOutSmokeTest;
+
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+
+function cacti_redact_value($field, $value) {
+	return $value;
+}
+
+function cacti_log($message) {
+	$GLOBALS['push_out_log'][] = $message;
+}
+
 $repoRoot = __DIR__ . '/../../../..';
 $utility  = file_get_contents("$repoRoot/lib/utility.php");
 
@@ -63,9 +75,24 @@ test('push_out_host derives poller_id branchwise and groups host_id=0 by poller'
 	expect($slice)->toContain('foreach ($ids_by_poller as $pid => $ldid_set)');
 });
 
-test('push_out_host PCACHE log uses $old_data not $old_value', function () use ($utility) {
-	expect($utility)->toContain("isset(\$old_data['value']) && \$old_data['value'] != \$host[\$field]");
+test('push_out_host PCACHE log compares and shows $old_data', function ($old_data, $logged) use ($utility, $repoRoot) {
+	$GLOBALS['push_out_log'] = array();
+
+	\cacti_fixture_source_block(
+		"$repoRoot/lib/utility.php",
+		__NAMESPACE__,
+		'#(if \(isset\(\$old_data\[\'value\'\]\).*?\n\t{7}\}\n)#s',
+		array('old_data' => $old_data, 'field' => 'hostname', 'host' => array('id' => 3, 'hostname' => '192.0.2.2'), 'data_source' => array('local_data_id' => 5))
+	);
+
+	expect($GLOBALS['push_out_log'])->toBe($logged);
+
 	$matches = [];
 	preg_match_all('/\$old_value\[/', $utility, $matches);
 	expect($matches[0])->toBeEmpty();
-});
+})->with([
+	'the value changes'     => [['value' => '192.0.2.1'], ['WARNING: Poller Cache updated Device[3], DS[5], Field[hostname], Old[192.0.2.1], New[192.0.2.2]']],
+	'the value is the same' => [['value' => '192.0.2.2'], []],
+	'the first value'       => [['value' => ''], []],
+	'no row yet'            => [[], []],
+]);

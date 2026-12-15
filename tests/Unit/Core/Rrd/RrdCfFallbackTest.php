@@ -13,137 +13,110 @@
 */
 
 /*
- * Tests for the CF (consolidation function) fallback selection fix in lib/rrd.php.
+ * Tests for the consolidation function an item of a graph is drawn with.
  *
- * PR #6982: in rrdtool_function_graph(), after the AVERAGE/MAX/MIN/LAST
- * fallback chain that selects $cf_id when no DEF exists for the requested
- * data source/cf combination, there was an unconditional line:
- *
- *   $cf_id = $graph_item['cf_reference'];
- *
- * This overwrote the fallback-selected $cf_id with cf_reference, which
- * may point to a CF that has no DEF. The result was broken graph rendering
- * when the requested CF was unavailable in the RRA.
- *
- * The fix removes that unconditional assignment.
- *
- * These tests verify the fix by scanning the source of lib/rrd.php.
+ * The first loop of rrdtool_function_graph() picks a consolidation function for
+ * each item, remembers it as 'cf_reference' and writes a DEF for it. The second
+ * loop builds the CDEF, VDEF and item lines, which name a DEF by data source and
+ * consolidation function. An RRDfile without the requested function only draws
+ * when both loops agree, so the second loop has to end on a function that has a
+ * DEF.
  */
 
-// --- source scanning helper ---
+namespace RrdCfFallbackTest;
 
-function getRrdCfFallbackSource(): string {
-	$rrdPhp = file_get_contents(__DIR__ . '/../../../../lib/rrd.php');
-	expect($rrdPhp)->not->toBeFalse('Failed to read lib/rrd.php');
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+require_once dirname(__DIR__, 4) . '/include/global_constants.php';
 
-	return $rrdPhp;
+const RRD_SOURCE = __DIR__ . '/../../../../lib/rrd.php';
+
+function generate_graph_best_cf($local_data_id, $requested_cf, $ds_step = 60) {
+	$available = $GLOBALS['rrd_cf_available'];
+
+	return in_array($requested_cf, $available, true) ? $requested_cf : $available[0];
 }
+
+\cacti_fixture_source_function(RRD_SOURCE, 'rrdtool_graph_item_cf', __NAMESPACE__);
 
 /**
- * Extract the GRAPH ITEMS: CDEF section from rrdtool_function_graph.
- * This is the section that contains the CF fallback chain.
+ * Run the items through the function selection of both loops.
+ *
+ * @param array $available The consolidation functions of the RRDfile
+ * @param array $items     The graph item type and requested function of each item
+ *
+ * @return array The functions that have a DEF and the function each item ends on
  */
-function getCfFallbackRegion(): string {
-	$source = getRrdCfFallbackSource();
+function graph_item_functions(array $available, array $items) {
+	$GLOBALS['rrd_cf_available'] = $available;
 
-	// Find the CDEF section marker
-	$marker = 'GRAPH ITEMS: CDEF +++';
-	$start = strpos($source, $marker);
-	expect($start)->not->toBeFalse('GRAPH ITEMS: CDEF section must exist in lib/rrd.php');
+	$last_graph_cf = array();
+	$cf_ds_cache   = array();
+	$graph_items   = array();
 
-	// Grab a region large enough to cover the fallback chain and what follows
-	$region = substr($source, $start, 3000);
+	foreach ($items as $item) {
+		$item = array(
+			'graph_type_id'              => $item[0],
+			'consolidation_function_id'  => $item[1],
+			'local_data_id'              => 5,
+			'data_template_rrd_id'       => 9,
+			'data_source_name'           => 'traffic_in',
+			'local_data_template_rrd_id' => 3,
+		);
 
-	return $region;
+		$item['cf_reference'] = rrdtool_graph_item_cf($item, 300, $last_graph_cf);
+
+		$cf_ds_cache[9][$item['cf_reference']] = '0';
+
+		$graph_items[] = $item;
+	}
+
+	$selected = array();
+
+	foreach ($graph_items as $item) {
+		$result = \cacti_fixture_source_block(
+			RRD_SOURCE,
+			__NAMESPACE__,
+			'#(/\* hack around RRDtool behavior in first RRA \*/.*?)/\* \+{23} GRAPH ITEMS: CDEF START#s',
+			array('graph_item' => $item, 'dtr_id' => 9, 'cf_ds_cache' => $cf_ds_cache, 'rra_seconds' => 300)
+		);
+
+		$selected[] = $result['cf_id'];
+	}
+
+	return array('defs' => array_keys($cf_ds_cache[9]), 'selected' => $selected);
 }
 
-// --- the unconditional cf_reference overwrite must not exist ---
+test('every item ends on a consolidation function that has a DEF', function (array $available, array $items, array $expected) {
+	$result = graph_item_functions($available, $items);
 
-test('no unconditional cf_reference assignment after fallback chain', function () {
-	$region = getCfFallbackRegion();
+	expect($result['selected'])->toBe($expected);
 
-	/*
-	 * The bug was this line appearing after the fallback if/elseif chain:
-	 *   $cf_id = $graph_item['cf_reference'];
-	 *
-	 * This pattern should NOT exist between the fallback chain closing
-	 * brace and the CDEF START marker.
-	 */
-	$fallbackEnd = strpos($region, "\$cf_id = 1; /* CF: AVERAGE */");
-	expect($fallbackEnd)->not->toBeFalse('CF fallback chain must exist');
+	foreach ($result['selected'] as $cf_id) {
+		expect($result['defs'])->toContain($cf_id);
+	}
+})->with(array(
+	'the requested function exists' => array(array(1, 3), array(array(GRAPH_ITEM_TYPE_AREA, 1), array(GRAPH_ITEM_TYPE_LINE1, 3)), array(1, 3)),
+	'LAST is missing, AVERAGE is drawn' => array(array(1, 3), array(array(GRAPH_ITEM_TYPE_AREA, 4)), array(1)),
+	'AVERAGE and LAST are missing, MAX is drawn' => array(array(3), array(array(GRAPH_ITEM_TYPE_AREA, 1), array(GRAPH_ITEM_TYPE_LINE1, 4)), array(3, 3)),
+	'only MIN exists' => array(array(2), array(array(GRAPH_ITEM_TYPE_AREA, 1)), array(2)),
+	'a legend value follows the line before it' => array(array(1, 3), array(array(GRAPH_ITEM_TYPE_LINE1, 3), array(GRAPH_ITEM_TYPE_GPRINT, 1)), array(3, 3)),
+	'a legend value names its own function' => array(array(1, 3), array(array(GRAPH_ITEM_TYPE_LINE1, 1), array(GRAPH_ITEM_TYPE_GPRINT_MAX, 3)), array(1, 3)),
+));
 
-	$cdefStart = strpos($region, 'GRAPH ITEMS: CDEF START');
-	expect($cdefStart)->not->toBeFalse('CDEF START marker must exist');
-
-	// Extract the gap between the fallback chain end and CDEF START
-	$gap = substr($region, $fallbackEnd, $cdefStart - $fallbackEnd);
-
-	// The buggy line assigned cf_reference unconditionally
-	expect(str_contains($gap, "\$cf_id = \$graph_item['cf_reference']"))->toBeFalse(
-		'$cf_id must not be unconditionally overwritten by cf_reference after the fallback chain'
+test('an item without a data source falls back to AVERAGE', function () {
+	$result = \cacti_fixture_source_block(
+		RRD_SOURCE,
+		__NAMESPACE__,
+		'#(/\* hack around RRDtool behavior in first RRA \*/.*?)/\* \+{23} GRAPH ITEMS: CDEF START#s',
+		array('graph_item' => array('local_data_id' => 0, 'consolidation_function_id' => 4), 'dtr_id' => '', 'cf_ds_cache' => array(), 'rra_seconds' => 300)
 	);
+
+	expect($result['cf_id'])->toBe(1);
 });
 
-// --- the fallback chain structure is intact ---
+test('the first loop writes a DEF for the function it remembers', function () {
+	$source = file_get_contents(RRD_SOURCE);
 
-test('CF fallback chain tests AVERAGE, MAX, MIN, LAST in order', function () {
-	$region = getCfFallbackRegion();
-
-	// The fallback chain checks cf_ds_cache entries for CFs 1, 3, 2, 4
-	$avgPos  = strpos($region, '$cf_id = 1; /* CF: AVERAGE */');
-	$maxPos  = strpos($region, '$cf_id = 3; /* CF: MAX */');
-	$minPos  = strpos($region, '$cf_id = 2; /* CF: MIN */');
-	$lastPos = strpos($region, '$cf_id = 4; /* CF: LAST */');
-
-	expect($avgPos)->not->toBeFalse('AVERAGE fallback must exist');
-	expect($maxPos)->not->toBeFalse('MAX fallback must exist');
-	expect($minPos)->not->toBeFalse('MIN fallback must exist');
-	expect($lastPos)->not->toBeFalse('LAST fallback must exist');
-
-	// Verify ordering: AVERAGE < MAX < MIN < LAST
-	expect($avgPos)->toBeLessThan($maxPos, 'AVERAGE must come before MAX');
-	expect($maxPos)->toBeLessThan($minPos, 'MAX must come before MIN');
-	expect($minPos)->toBeLessThan($lastPos, 'MIN must come before LAST');
-});
-
-// --- the primary cf_ds_cache check still exists ---
-
-test('primary cf_ds_cache check assigns consolidation_function_id', function () {
-	$region = getCfFallbackRegion();
-
-	// The primary path: when cf_ds_cache has the requested CF
-	$pattern = '/if\s*\(isset\(\$cf_ds_cache\[\$graph_item\[.data_template_rrd_id.\]\]\[\$graph_cf\]\)\)/';
-
-	expect(preg_match($pattern, $region))->toBe(1,
-		'Primary cf_ds_cache check must exist before fallback chain'
-	);
-
-	expect(str_contains($region, "\$cf_id = \$graph_item['consolidation_function_id']"))->toBeTrue(
-		'Primary path must assign consolidation_function_id to cf_id'
-	);
-});
-
-// --- cf_reference is used legitimately elsewhere (in the column-building loop) ---
-
-test('cf_reference is still assigned in the graph_items column-building loop', function () {
-	$source = getRrdCfFallbackSource();
-
-	// cf_reference is set during the earlier loop that builds graph_items columns
-	expect(str_contains($source, "\$graph_items[\$key]['cf_reference'] = \$graph_cf"))->toBeTrue(
-		'cf_reference must still be assigned in the column-building loop'
-	);
-});
-
-// --- broader negative: cf_reference never overwrites cf_id in the CDEF section ---
-
-test('cf_reference does not appear as cf_id assignment in CDEF section', function () {
-	$region = getCfFallbackRegion();
-
-	// No line like: $cf_id = $graph_item['cf_reference'];
-	// should exist anywhere in the CDEF processing section
-	$pattern = '/\$cf_id\s*=\s*\$graph_item\[.cf_reference.\]/';
-
-	expect(preg_match($pattern, $region))->toBe(0,
-		'cf_reference must never be assigned to cf_id in the CDEF section'
-	);
+	expect($source)->toContain("\$graph_items[\$key]['cf_reference'] = \$graph_cf")
+		->and($source)->toContain('$cf_ds_cache[$dtr_id][$graph_cf] = "$i";');
 });

@@ -7,8 +7,22 @@
  +-------------------------------------------------------------------------+
 */
 
-$functionsSource = file_get_contents(__DIR__ . '/../../../../lib/functions.php');
-$importSource    = file_get_contents(__DIR__ . '/../../../../lib/import.php');
+namespace PathAndRedirectHardeningTest;
+
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+
+function import_xml_data(&$xml_data, $import_as_new, $profile_id, $remove_orphans = false, $replace_svalues = false, $import_hashes = array(), $class = '') {
+	return array();
+}
+
+function cacti_log(...$arguments) {
+}
+
+function __($text) {
+	return $text;
+}
+
+$functionsSource   = file_get_contents(__DIR__ . '/../../../../lib/functions.php');
 $htmlUtilitySource = file_get_contents(__DIR__ . '/../../../../lib/html_utility.php');
 
 test('cacti_header redirects using validated save_url', function () use ($functionsSource) {
@@ -49,9 +63,56 @@ test('validate_relative_path_within enforces canonical containment checks', func
 	expect($body)->toContain('cacti_path_is_within($parent, $base_real)');
 });
 
-test('import path policy is anchored to scripts/resource prefixes', function () use ($importSource) {
-	expect($importSource)->toContain("preg_match('/^(scripts|resource)\\/[A-Za-z0-9._\\/-]+$/', \$normalized_name)");
-});
+test('import path policy is anchored to scripts/resource prefixes', function ($name, $destination) {
+	$base = sys_get_temp_dir() . '/cacti_import_' . bin2hex(random_bytes(6));
+
+	mkdir($base . '/scripts', 0700, true);
+	mkdir($base . '/resource');
+	mkdir($base . '/lib/scripts', 0700, true);
+
+	try {
+		// Preview one package file after signature verification, without writing it to disk.
+		$file   = array('data' => base64_encode('demo'), 'name' => $name);
+		$result = \cacti_fixture_source_block(
+			dirname(__DIR__, 4) . '/lib/import.php',
+			__NAMESPACE__,
+			'/(\tforeach \(\$data\[\'files\'\]\[\'file\'\] as \$f\) \{\s*\$fdata = base64_decode.*?^\t\})/ms',
+			array(
+				'config'          => array('base_path' => $base),
+				'data'            => array('files' => array('file' => array($file))),
+				'preview'         => true,
+				'filestatus'      => array(),
+				'profile_id'      => 1,
+				'remove_orphans'  => false,
+				'replace_svalues' => false,
+				'import_hashes'   => array(),
+				'class'           => '',
+				'debug_data'      => array(),
+			)
+		);
+
+		$expected = $destination === false ? array() : array(realpath($base) . $destination);
+		expect(array_keys($result['filestatus']))->toBe($expected);
+	} finally {
+		rmdir($base . '/lib/scripts');
+		rmdir($base . '/lib');
+		rmdir($base . '/resource');
+		rmdir($base . '/scripts');
+		rmdir($base);
+	}
+})->with(array(
+	'script'                  => array('scripts/ss_demo.php', '/scripts/ss_demo.php'),
+	'resource'                => array('resource/demo.xml', '/resource/demo.xml'),
+	'other directory'         => array('lib/demo.php', false),
+	'scripts below another'   => array('lib/scripts/demo.php', false),
+	'name with the prefix'    => array('scripts_old/demo.php', false),
+	'parent directory'        => array('scripts/../demo.php', false),
+	'backslash parent'        => array('scripts\\..\\demo.php', false),
+	'absolute'                => array('/scripts/demo.php', false),
+	'drive letter'            => array('C:/scripts/demo.php', false),
+	'stream wrapper'          => array('phar://scripts/demo.php', false),
+	'NUL byte'                => array("scripts/demo.php\0.xml", false),
+));
 
 test('validate_redirect_url normalizes backslashes before validation', function () use ($htmlUtilitySource) {
 	$start = strpos($htmlUtilitySource, 'function validate_redirect_url(');
@@ -101,16 +162,8 @@ test('normalizer strips long-path prefixes and handles UNC shares', function () 
 	expect($body)->toContain('strtolower((string) $path)');
 });
 
-test('normalizer behaviour covers drive, UNC and collision cases', function () use ($functionsSource) {
-	// Extract and eval just the function so we can exercise it without
-	// pulling in all of lib/functions.php (which would require a DB).
-	if (!function_exists('cacti_normalize_windows_path')) {
-		if (preg_match('/function cacti_normalize_windows_path.*?^\}/ms', $functionsSource, $m)) {
-			eval($m[0]);
-		}
-	}
-
-	expect(function_exists('cacti_normalize_windows_path'))->toBeTrue();
+test('normalizer behaviour covers drive, UNC and collision cases', function () {
+	require_once dirname(__DIR__, 4) . '/lib/functions.php';
 
 	$within = function ($cand, $base) {
 		$cn = cacti_normalize_windows_path($cand);

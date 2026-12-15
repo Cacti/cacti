@@ -23,6 +23,8 @@
  * so the advisory it guards against remains traceable.
  */
 
+require_once __DIR__ . '/../../../../lib/reports.php';
+
 $reportsSource     = file_get_contents(__DIR__ . '/../../../../lib/reports.php');
 $htmlReportsSource = file_get_contents(__DIR__ . '/../../../../lib/html_reports.php');
 
@@ -90,20 +92,45 @@ test('GHSA-mjvw: basename preserves a legitimate format file name', function () 
 });
 
 test('GHSA-mjvw: html_reports.php sanitizes format_file before save', function () use ($htmlReportsSource) {
-	expect($htmlReportsSource)->toContain("basename((string) \$post['format_file'])");
+	expect($htmlReportsSource)->toContain("\$save['format_file']   = basename(get_nfilter_request_var('format_file'));");
 	expect($htmlReportsSource)->not->toMatch('/\$save\[[\'"]format_file[\'"]\]\s*=\s*\$post\[[\'"]format_file[\'"]\];/');
 });
 
-test('GHSA-mjvw: reports_load_format_file applies basename before concatenation', function () use ($reportsSource) {
-	$openPos = strpos($reportsSource, 'function reports_load_format_file');
-	expect($openPos)->not->toBeFalse();
+test('GHSA-mjvw: reports_load_format_file reads only files of the formats directory', function ($format_file, $loaded) {
+	global $config;
 
-	$slice = substr($reportsSource, $openPos, 1200);
+	$old  = $config;
+	$base = sys_get_temp_dir() . '/cacti_formats_' . bin2hex(random_bytes(6));
 
-	$basenamePos = strpos($slice, 'basename($format_file)');
-	$concatPos   = strpos($slice, 'CACTI_PATH_FORMATS');
+	mkdir($base . '/formats', 0700, true);
+	mkdir($base . '/formats-old');
+	file_put_contents($base . '/formats/my.format', "inside <REPORT>\n");
+	file_put_contents($base . '/outside.format', "outside <REPORT>\n");
+	file_put_contents($base . '/formats-old/my.format', "outside <REPORT>\n");
 
-	expect($basenamePos)->not->toBeFalse();
-	expect($concatPos)->not->toBeFalse();
-	expect($basenamePos)->toBeLessThan($concatPos);
-});
+	$config['base_path'] = $base;
+	$output              = '';
+	$tag                 = false;
+	$theme               = '';
+
+	try {
+		expect(reports_load_format_file(str_replace('<base>', $base, $format_file), $output, $tag, $theme))->toBe($loaded)
+			->and($output)->toBe($loaded ? 'inside <REPORT>' . PHP_EOL : '');
+	} finally {
+		$config = $old;
+
+		foreach (array('/formats/my.format', '/formats-old/my.format', '/outside.format') as $file) {
+			unlink($base . $file);
+		}
+
+		rmdir($base . '/formats');
+		rmdir($base . '/formats-old');
+		rmdir($base);
+	}
+})->with(array(
+	'a file name'          => array('my.format', true),
+	'parent directory'     => array('../outside.format', false),
+	'name in another one'  => array('../formats-old/my.format', true),
+	'absolute path'        => array('<base>/outside.format', false),
+	'no such file'         => array('missing.format', false),
+));

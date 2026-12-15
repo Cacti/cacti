@@ -18,9 +18,11 @@
  * only logs and does not assign $output. Without an explicit reset the
  * assert comparison further down compares the new index against the
  * previous iteration's $output, leading to spurious assert pass/fail
- * decisions. The fix unsets $output at the top of the body, after
+ * decisions. $output is emptied at the top of the body, after
  * $assert_fail is reset, and before the action switch.
  */
+
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
 $source = file_get_contents(__DIR__ . '/../../../../cmd.php');
 
@@ -29,17 +31,27 @@ test('cmd.php parses and still contains the reindex foreach', function () use ($
 	expect($source)->toContain('switch ($index_item[\'action\'])');
 });
 
-test('unset($output) sits inside the reindex foreach before the action switch', function () use ($source) {
+test('$output is emptied inside the reindex foreach before the action switch', function () use ($source) {
 	$loopStart   = strpos($source, 'foreach ($reindex as $index_item)');
 	expect($loopStart)->not->toBeFalse();
 
 	$switchStart = strpos($source, 'switch ($index_item[\'action\'])', $loopStart);
 	expect($switchStart)->not->toBeFalse();
 
-	$unsetPos    = strpos($source, 'unset($output)', $loopStart);
-	expect($unsetPos)->not->toBeFalse('unset($output) must be present inside the reindex body');
-	expect($unsetPos < $switchStart)->toBeTrue('unset($output) must precede the action switch');
+	$body = substr($source, $loopStart, $switchStart - $loopStart);
 
-	/* The assert_fail reset must remain. */
-	expect($source)->toContain('$assert_fail = false;');
+	expect($body)->toMatch('/^\s*\$assert_fail = false;$/m')
+		->and($body)->toMatch('/^\s*\$output = \'\';$/m');
+});
+
+test('an unhandled action compares an empty value and not the previous one', function () {
+	$state = cacti_fixture_source_block(
+		dirname(__DIR__, 4) . '/cmd.php',
+		'CmdReindexLoopState',
+		'/foreach \(\$reindex as \$index_item\) \{(.*?)\$log_arg1/s',
+		array('output' => '42', 'assert_fail' => true)
+	);
+
+	expect($state['output'])->toBe('')
+		->and($state['assert_fail'])->toBeFalse();
 });

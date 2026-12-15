@@ -315,6 +315,7 @@ function get_current_graph_end() {
 	return 1700086400;
 }
 
+\cacti_fixture_source_function($root . '/lib/functions.php', 'array_rekey', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/html_tree.php', 'grow_right_pane_tree', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/html_tree.php', 'get_host_graph_list', __NAMESPACE__);
 

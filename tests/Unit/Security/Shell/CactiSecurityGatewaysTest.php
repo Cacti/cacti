@@ -7,6 +7,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once dirname(__DIR__, 3) . '/Helpers/HttpContextCapture.php';
+
 $functionsSource = file_get_contents(__DIR__ . '/../../../../lib/functions.php');
 $helpSource      = file_get_contents(__DIR__ . '/../../../../help.php');
 $pluginsSource   = file_get_contents(__DIR__ . '/../../../../lib/plugins.php');
@@ -33,18 +35,36 @@ test('cacti_exec uses proc_open with argv array to bypass the shell', function (
 
 test('cacti_exec uses non-blocking I/O with stream_select on stdout and stderr', function () use ($functionsSource) {
 	$start = strpos($functionsSource, 'function cacti_exec(');
-	$body  = substr($functionsSource, $start, 3000);
+	$body  = substr($functionsSource, $start, strpos($functionsSource, "\n}\n", $start) - $start);
 
-	expect($body)->toContain('stream_set_blocking($pipes[1], 0)');
-	expect($body)->toContain('stream_set_blocking($pipes[2], 0)');
+	expect($body)->toContain('stream_set_blocking($pipes[1], false)');
+	expect($body)->toContain('stream_set_blocking($pipes[2], false)');
 	expect($body)->toContain('stream_select($read, $write, $except,');
+
+	// more than a pipe holds, on both channels at once
+	$output = array();
+	$code   = 'for ($i = 0; $i < 300; $i++) { fwrite(STDERR, str_repeat("e", 1024)); fwrite(STDOUT, str_repeat("o", 1023) . "\n"); } exit(3);';
+
+	expect(cacti_exec(PHP_BINARY, array('-r', $code), $output, '', 20))->toBe(3)
+		->and($output)->toHaveCount(300)
+		->and(array_unique(array_map('strlen', $output)))->toBe(array(1023));
 });
 
-test('cacti_exec returns empty array on empty stdout not array with empty string', function () use ($functionsSource) {
-	$start = strpos($functionsSource, 'function cacti_exec(');
-	$body  = substr($functionsSource, $start, 3000);
+test('cacti_exec hands arguments over without a shell', function () {
+	$output = array();
+	$args   = array('a b', '$(id)', '`id`', "it's", '"', '; id', '*');
 
-	expect($body)->toContain("\$output  = (\$stdout === '') ? array() : explode(\"\\n\", \$stdout)");
+	expect(cacti_exec(PHP_BINARY, array_merge(array('-r', 'print json_encode(array_slice($argv, 1));', '--'), $args), $output))->toBe(0)
+		->and(json_decode($output[0], true))->toBe($args);
+});
+
+test('cacti_exec returns empty array on empty stdout not array with empty string', function () {
+	$output = array('left over');
+
+	expect(cacti_exec(PHP_BINARY, array('-r', ''), $output))->toBe(0)
+		->and($output)->toBe(array())
+		->and(cacti_exec(PHP_BINARY, array('-r', 'print "\n";'), $output))->toBe(0)
+		->and($output)->toBe(array());
 });
 
 test('cacti_http rejects non-http(s) schemes', function () use ($functionsSource) {
@@ -55,13 +75,25 @@ test('cacti_http rejects non-http(s) schemes', function () use ($functionsSource
 	expect($body)->toContain("\$scheme !== 'http' && \$scheme !== 'https'");
 });
 
-test('cacti_http enforces TLS peer verification on https', function () use ($functionsSource) {
-	$start = strpos($functionsSource, 'function cacti_http(');
-	$body  = substr($functionsSource, $start, 2200);
+test('cacti_http verifies the certificate on https when allow_unsafe_https is off', function () {
+	[[$url, $context]] = \HttpContextCapture\http_context('https://docs.cacti.net/index.md', '');
 
-	expect($body)->toContain("'verify_peer'       => true");
-	expect($body)->toContain("'verify_peer_name'  => true");
-	expect($body)->toContain("'allow_self_signed' => false");
+	expect($url)->toBe('https://docs.cacti.net/index.md')
+		->and($context['ssl'])->toBe(array('verify_peer' => true, 'verify_peer_name' => true, 'allow_self_signed' => false));
+});
+
+test('allow_unsafe_https is on by default and is the only setting that relaxes the check', function () use ($functionsSource) {
+	$settings = file_get_contents(__DIR__ . '/../../../../include/global_settings.php');
+
+	expect($settings)->toMatch("/'allow_unsafe_https' => array\((?:(?!=> array\().)*?'default' => 'on',/s");
+
+	[[, $context]] = \HttpContextCapture\http_context('https://docs.cacti.net/index.md', 'on');
+
+	expect($context['ssl'])->toBe(array('verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true));
+
+	// no request switches the check off by itself
+	expect($functionsSource)->not->toMatch("/'verify_peer(?:_name)?'\s*=>\s*(?:false|0)\b/")
+		->and($functionsSource)->not->toMatch("/'allow_self_signed'\s*=>\s*(?:true|1)\b/");
 });
 
 test('cacti_http disables redirect following', function () use ($functionsSource) {

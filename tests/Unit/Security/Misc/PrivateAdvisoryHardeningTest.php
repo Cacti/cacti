@@ -7,6 +7,17 @@
  +-------------------------------------------------------------------------+
 */
 
+namespace PrivateAdvisoryFormValidate;
+
+require_once __DIR__ . '/../../../Helpers/SourceSlice.php';
+
+function read_config_option($config_name, $force = false) {
+	return '';
+}
+
+function raise_message($message_id, $message = '', $message_level = MESSAGE_LEVEL_NONE) {
+}
+
 $colorSource         = file_get_contents(__DIR__ . '/../../../../color.php');
 $dataSourcesSource   = file_get_contents(__DIR__ . '/../../../../data_sources.php');
 $dataTemplatesSource = file_get_contents(__DIR__ . '/../../../../data_templates.php');
@@ -26,7 +37,31 @@ test('rrd maximum and minimum validators are fully anchored', function () use ($
 });
 
 test('data source path rejects multiline values at form save', function () use ($dataSourcesSource) {
-	expect($dataSourcesSource)->toContain("'data_source_path', '^[^\\r\\n]*$'");
+	expect(preg_match("/form_input_validate\(get_nfilter_request_var\('data_source_path'\), 'data_source_path', '((?:[^'\\\\]|\\\\.)*)', true, 3\)/", $dataSourcesSource, $matches))->toBe(1);
+
+	cacti_fixture_source_function(__DIR__ . '/../../../../lib/functions.php', 'form_input_validate', __NAMESPACE__);
+
+	$pattern = str_replace("\\'", "'", $matches[1]);
+	$session = $_SESSION ?? array();
+
+	try {
+		foreach (array('<path_rra>/1/2.rrd' => false, "a\nb.rrd" => true, "a\r\nb.rrd" => true, "a.rrd\r" => true, "\na.rrd" => true) as $path => $refused) {
+			$_SESSION = array();
+
+			form_input_validate($path, 'data_source_path', $pattern, true, 3);
+
+			expect(isset($_SESSION['sess_error_fields']['data_source_path']))->toBe($refused, json_encode($path));
+		}
+	} finally {
+		$_SESSION = $session;
+	}
+
+	// the RRDtool calls refuse such a path as well, wherever the line break is
+	require_once __DIR__ . '/../../../../lib/functions.php';
+
+	expect(cacti_rrdtool_valid_path('/rra/1/2.rrd'))->toBeTrue()
+		->and(cacti_rrdtool_valid_path("a\nb.rrd"))->toBeFalse()
+		->and(cacti_rrdtool_valid_path("a.rrd\n"))->toBeFalse();
 });
 
 test('rrdtool stdin command paths and bounds are validated at sinks', function () use ($functionsSource, $rrdSource, $boostSource) {
@@ -93,7 +128,7 @@ test('db_update_table batches schema changes into one alter statement', function
 		->and($body)->not->toContain("\$table_encoding !== '' ? ' ' : 'DEFAULT '")
 		->and($body)->toContain("'ADD ' . \$definition")
 		->and($body)->toContain("'DROP COLUMN `'")
-		->and($body)->toContain("'ADD INDEX `'")
+		->and($body)->toContain("'ADD ' . (\$k['unique'] ? 'UNIQUE ' : '') . 'INDEX `' . \$name . '` ('")
 		->and($body)->not->toContain('db_add_column(')
 		->and($body)->not->toContain('db_remove_column(')
 		->and($body)->not->toContain('db_add_index(');
@@ -107,7 +142,7 @@ test('realtime poller avoids direct rrdtool shell create', function () use ($rea
 });
 
 test('color csv import uses csv parser, prepared statements, and escaped output', function () use ($colorSource) {
-	expect($colorSource)->toContain('str_getcsv($color_line)');
+	expect($colorSource)->toContain('str_getcsv($color_line, \',\', \'"\', \'\')');
 	expect($colorSource)->toContain("preg_match('/^[A-Fa-f0-9]{6}$/', \$hex)");
 	expect($colorSource)->toContain('db_execute_prepared(\'INSERT INTO colors');
 	expect($colorSource)->toContain('db_fetch_row_prepared(\'SELECT *');

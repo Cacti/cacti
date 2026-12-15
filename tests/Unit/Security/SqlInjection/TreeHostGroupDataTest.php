@@ -29,13 +29,16 @@ function tree_hgd_probe(array $payload) {
 	);
 }
 
+// the template filter of the page has one query without any value in it
+const TREE_FILTER_QUERIES = array('SELECT DISTINCT graph_template_id FROM graph_local');
+
 test('grow_right_pane_tree coerces dq identifier to an integer and binds it in get_host_graph_list', function () {
 	$verdict = tree_hgd_probe(array(
 		'mode' => 'pane',
 		'hgd'  => 'dq:5 OR 1=1',
 	));
 
-	expect($verdict['raw_assoc_queries'])->toBeEmpty();
+	expect($verdict['raw_assoc_queries'])->toBe(TREE_FILTER_QUERIES);
 	expect($verdict['assoc_queries'])->toHaveCount(1);
 	expect($verdict['assoc_queries'][0]['sql'])->toContain('WHERE gl.host_id = ? AND sq.id = ?');
 	expect($verdict['assoc_queries'][0]['params'])->toBe(array(12, 5));
@@ -54,7 +57,7 @@ test('grow_right_pane_tree coerces dqi identifier to an integer for formatting a
 		'hgd'  => 'dqi:3 UNION SELECT 1:eth0',
 	));
 
-	expect($verdict['raw_assoc_queries'])->toBeEmpty();
+	expect($verdict['raw_assoc_queries'])->toBe(TREE_FILTER_QUERIES);
 	expect($verdict['assoc_queries'])->toHaveCount(1);
 	expect($verdict['assoc_queries'][0]['params'])->toBe(array(12, 3));
 	expect($verdict['dqi_calls'])->toBe(array(
@@ -80,7 +83,7 @@ test('grow_right_pane_tree coerces gt identifier to an integer', function () {
 	expect($gt_queries)->toHaveCount(1);
 	expect($gt_queries[0]['params'])->toBe(array(7));
 	expect($verdict['allowed_wheres'])->toHaveCount(1);
-	expect($verdict['allowed_wheres'][0])->toContain('gl.graph_template_id IN (7, 0)');
+	expect($verdict['allowed_wheres'][0])->toBe('gl.host_id=12 AND gl.graph_template_id IN (7)');
 });
 
 test('grow_right_pane_tree handles truncated hgd segments without warnings', function (string $hgd, bool $expect_non_query, bool $expect_template_base) {
@@ -89,7 +92,7 @@ test('grow_right_pane_tree handles truncated hgd segments without warnings', fun
 		'hgd'  => $hgd,
 	));
 
-	expect($verdict['raw_assoc_queries'])->toBeEmpty();
+	expect($verdict['raw_assoc_queries'])->toBe(TREE_FILTER_QUERIES);
 	expect($verdict['has_non_query'])->toBe($expect_non_query);
 	expect($verdict['has_template_base'])->toBe($expect_template_base);
 })->with(array(

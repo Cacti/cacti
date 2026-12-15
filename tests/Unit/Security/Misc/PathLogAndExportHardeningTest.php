@@ -135,13 +135,29 @@ test('the discovery and color exports neutralise spreadsheet formulas', function
 	$devices = file_get_contents($root . '/automation_devices.php');
 	$colors  = file_get_contents($root . '/color.php');
 
-	expect($devices)->toContain("cacti_csv_safe(\$host['hostname'])")
-		->toContain("print cacti_csv_safe(\$host['ip']) . ',';")
-		->toContain("\$host[\$h] = str_replace(',', '', (string) \$r);")
-		->not->toContain("\$host['\$h']");
+	// every row of both exports goes through the writer that is run below
+	foreach (array($devices, $colors) as $source) {
+		$start = strpos($source, "fopen('php://output', 'w')");
 
-	expect($colors)->toContain("cacti_csv_safe(\$color['name'])")
-		->toContain("cacti_csv_safe(\$color['hex'])");
+		expect($start)->not->toBeFalse();
+
+		$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+		expect(substr_count($body, 'cacti_csv_write_row($stdout, array('))->toBe(2)
+			->and($body)->not->toContain('print ')
+			->and($body)->not->toContain(' fputcsv(');
+	}
+
+	expect($colors)->toContain("cacti_csv_write_row(\$stdout, array(\$color['name'], \$color['hex']));");
+
+	$output = pathLogExportRun($root, '
+		require_once "lib/functions.php";
+		$handle = fopen("php://output", "w");
+		cacti_csv_write_row($handle, array("=1+1", "+2", "-a", "@b", "\t=3", " =4", "router", "-5", "a,b", "c\"d", null));
+	');
+
+	expect(str_getcsv(trim($output), ',', '"', ''))
+		->toBe(array("'=1+1", '+2', "'-a", "'@b", "'\t=3", "' =4", 'router', '-5', 'a,b', 'c"d', ''));
 });
 
 test('the graph export table escapes every formatted value', function () use ($root) {

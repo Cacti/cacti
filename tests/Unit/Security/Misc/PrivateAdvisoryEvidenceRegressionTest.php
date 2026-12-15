@@ -19,11 +19,28 @@ test('GHSA-6gr7-53g8-vchq: auth login redirect path no longer relies on referer 
 	expect($src)->toContain('cacti_validate_redirect');
 });
 
-test('GHSA-84q3-92xc-c3pf: ORDER BY inputs pass through allowlist validation helper', function () {
+test('GHSA-84q3-92xc-c3pf: ORDER BY inputs pass through allowlist validation helper', function ($sort_column) {
 	$src = file_get_contents(__DIR__ . '/../../../../utilities.php');
 
-	expect($src)->toContain('cacti_validate_sort_column(');
-});
+	// both sorted lists of the page take the whole clause from get_order_string()
+	expect(substr_count($src, 'get_order_string()'))->toBe(2)
+		->and($src)->not->toMatch('/ORDER BY[^;]*get_(n?filter_)?request_var\(\'sort_/');
+
+	require_once __DIR__ . '/../../../../lib/html_utility.php';
+
+	$session  = $_SESSION ?? array();
+	$_SESSION = array('valid_sort_columns' => array(get_current_page(false) => array('username', 'time')));
+
+	try {
+		set_request_var('sort_column', $sort_column);
+		set_request_var('sort_direction', 'ASC, (SELECT 1)');
+
+		expect(get_order_string())->toBe($sort_column === 'username' ? 'ORDER BY `username` ASC' : '');
+	} finally {
+		unset($_REQUEST['sort_column'], $_REQUEST['sort_direction']);
+		$_SESSION = $session;
+	}
+})->with(array('username', 'password', 'username, (SELECT 1)', '(SELECT 1)', 'username` -- '));
 
 test('GHSA-84q3-92xc-c3pf: user_group_admin ORDER BY inputs pass through allowlist validation helper', function () {
 	$src = file_get_contents(__DIR__ . '/../../../../user_group_admin.php');
@@ -61,7 +78,7 @@ test('GHSA-vp35-4h28-r883: package import file write path stays within base path
 test('graph_realtime nolegend filter is anchored to true/false', function () {
 	$src = file_get_contents(__DIR__ . '/../../../../graph_realtime.php');
 
-	expect($src)->toContain("'regexp' => '^(true|false)$'");
+	expect($src)->toContain("get_filter_request_var('graph_nolegend', FILTER_VALIDATE_REGEXP, array('options' => array('regexp' => '/^(true|false)$/')));");
 });
 
 test('GHSA-pf37-v86f-5xwp: reports graph_name_regexp filter uses db_qstr_rlike helper', function () {

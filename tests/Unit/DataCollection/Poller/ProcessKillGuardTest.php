@@ -113,6 +113,17 @@ function process_kill_guard_signals_directly($src) {
 	return strpos(process_kill_guard_code($src), 'posix_kill(') !== false;
 }
 
+/**
+ * Skip a case that sends a real signal where PHP has no posix or pcntl extension.
+ *
+ * @return void
+ */
+function process_kill_guard_need_signals() {
+	if (!function_exists('posix_kill') || !defined('SIGTERM')) {
+		test()->markTestSkipped('posix and pcntl are needed to signal a process');
+	}
+}
+
 test('a pid that cannot name a process is refused and recorded', function () {
 	$zero     = process_kill_guard_refusal(0);
 	$negative = process_kill_guard_refusal(-1);
@@ -237,6 +248,8 @@ test('untrusted pids are safe to include in one log line', function () {
 });
 
 test('an ordinary pid is still signalled', function () {
+	process_kill_guard_need_signals();
+
 	$pipes  = array();
 	$script = dirname(__DIR__, 4) . '/tests/fixtures/process_sleep.php';
 	$handle = proc_open(array(PHP_BINARY, $script), array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes);
@@ -272,6 +285,8 @@ test('an ordinary pid is still signalled', function () {
 });
 
 test('a pid that does not exist reports the kernel refusal, not a guard refusal', function () {
+	process_kill_guard_need_signals();
+
 	// 999999999 is above every platform's pid_max but inside pid_t, so it must
 	// reach posix_kill() and come back ESRCH rather than be refused here.
 	expect(cacti_process_kill(999999999, SIGTERM))->toBeFalse();
@@ -421,6 +436,8 @@ test('automation cancel reaches full network cleanup before exit', function () {
 });
 
 test('a pid that exists but cannot be signalled remains live', function () {
+	process_kill_guard_need_signals();
+
 	$eperm = defined('SOCKET_EPERM') ? SOCKET_EPERM : 1;
 
 	if (posix_kill(1, 0) || posix_get_last_error() !== $eperm) {
@@ -441,6 +458,8 @@ test('a pid that exists but cannot be signalled remains live', function () {
 });
 
 test('cacti_process_kill refuses init behaviourally, not just in source', function () {
+	process_kill_guard_need_signals();
+
 	// Signal 0 delivers nothing, so this asserts the refusal without touching init.
 	expect(process_kill_guard_refusal(1)['result'])->toBeFalse()
 		->and(cacti_process_signalable(getmypid()))->toBeTrue();

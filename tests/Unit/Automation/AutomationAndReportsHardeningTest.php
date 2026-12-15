@@ -212,7 +212,7 @@ describe('automation sensitive host column filtering', function () use ($repoRoo
 			->and($createDqBody)->toContain('WHERE snmp_query_id=\' . (int) $snmp_query_id')
 			->and($createDqBody)->toContain('AND host_id=\' . (int) $host_id');
 
-		$treesBody = automation_reports_function_body($apiSource, 'function display_matching_trees (');
+		$treesBody = automation_reports_function_body($apiSource, 'function display_matching_trees(');
 		expect($treesBody)->toContain('html_escape((string) array_shift($replacement))');
 	});
 });
@@ -355,7 +355,7 @@ describe('automation scheduling, templates, and query counting', function () use
 			->and($objectsBody)->not->toContain("get_request_var('rows')*(get_request_var('page')-1)")
 			->and($objectsBody)->toContain('SELECT COUNT(*) FROM ($rows_query) AS b');
 
-		$treesBody = automation_reports_function_body($apiSource, 'function display_matching_trees (');
+		$treesBody = automation_reports_function_body($apiSource, 'function display_matching_trees(');
 		expect($treesBody)->not->toContain('cacti_sizeof(db_fetch_assoc($rows_query')
 			->and($treesBody)->toContain('SELECT COUNT(*)');
 	});

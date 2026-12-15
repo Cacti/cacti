@@ -337,6 +337,7 @@ dynamic_include	./install/upgrades/0_8_6.php:28	include_once($config["base_path"
 dynamic_include	./install/upgrades/0_8_7h.php:33		require_once($config['base_path'] . '/lib/poller.php');
 dynamic_include	./install/upgrades/1_2_20.php:33		include_once($config['base_path'] . '/lib/data_query.php');
 dynamic_include	./lib/aggregate.php:1115		include_once($config['base_path'] . '/lib/api_graph.php');
+dynamic_include	./lib/aggregate.php:247		include_once($config['library_path'] . '/api_aggregate.php');
 dynamic_include	./lib/aggregate.php:755		include_once($config['base_path'] . '/lib/cdef.php');
 dynamic_include	./lib/aggregate.php:902		include_once($config['base_path'] . '/lib/cdef.php');
 dynamic_include	./lib/api_aggregate.php:1852		include($config['include_path'] . '/global_arrays.php');
