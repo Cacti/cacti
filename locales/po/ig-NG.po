@@ -20636,6 +20636,12 @@ msgstr "Enweghị ike ịmanye iwepụ Ngwa Mgbakwunye '%1$s' n'ihi na ndị a k
 msgid "Data Collector not found."
 msgstr "Ozi Onye Nchịkọta Data"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Ahụghị Ndebiri Eserese."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Nke a bụ ọnụọgụgụ ụbọchị kachasị tupu agbanyụọ akaụntụ ndị anaghị arụ ọrụ. Ewepụrụ akaụntụ Admin n'iwu a."
 
