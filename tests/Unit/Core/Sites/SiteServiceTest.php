@@ -228,12 +228,20 @@ test('the production service removes site branches and refreshes device titles w
 	$GLOBALS['no_http_headers']                                    = true;
 
 	// The signed-in user may edit tree 6, as sites.php requires before it removes a branch.
+	$previousUser                 = $_SESSION[SESS_USER_ID] ?? null;
+	$_SESSION[SESS_USER_ID]       = 1;
 	$_SESSION[SESS_TREE_PERMS][6] = true;
 
 	try {
 		$deleted = site_service()->delete([2]);
 	} finally {
 		unset($_SESSION[SESS_TREE_PERMS][6]);
+
+		if ($previousUser === null) {
+			unset($_SESSION[SESS_USER_ID]);
+		} else {
+			$_SESSION[SESS_USER_ID] = $previousUser;
+		}
 	}
 
 	expect($deleted)->toBeTrue()
