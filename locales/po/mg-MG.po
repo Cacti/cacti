@@ -20717,6 +20717,12 @@ msgstr "Tsy azo esorina an-keriny ny tovana '%1$s' satria mbola ilain'ity manara
 msgid "Data Collector not found."
 msgstr "Fampahalalana momba ny Mpanangona angona"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Tsy hita ny Modely grafika."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Ity no isa fara fahabetsan'ny andro alohan'ny hanakatonana ny kaonty tsy miasa. Ny kaonty Admin dia tsy tafiditra ao anatin'ity fitsipika ity."
 
