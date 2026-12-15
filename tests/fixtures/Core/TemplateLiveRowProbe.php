@@ -109,6 +109,10 @@ function get_nfilter_request_var($name, $default = '') {
 	return get_request_var($name, $default);
 }
 
+function form_snmp_secret_value($field_name, $table, $record_id) {
+	return (string) get_nfilter_request_var($field_name);
+}
+
 function get_filter_request_var($name, $filter = 0, $options = array()) {
 	return get_request_var($name);
 }

@@ -141,6 +141,10 @@ function get_nfilter_request_var($name, $default = '') {
 	return $GLOBALS['probe']['req'][$name] ?? $default;
 }
 
+function form_snmp_secret_value($field_name, $table, $record_id) {
+	return (string) get_nfilter_request_var($field_name);
+}
+
 function set_request_var($name, $value) {
 	$GLOBALS['probe']['req'][$name] = $value;
 }

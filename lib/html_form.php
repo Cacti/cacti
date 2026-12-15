@@ -858,6 +858,53 @@ function form_secret_value($field_name, $stored) {
 }
 
 /**
+ * Draws the SNMPv3 passphrase fields of an SNMP form as secret fields, so a
+ * stored passphrase is never written into the page.
+ *
+ * @param array $fields    The form fields, changed in place
+ * @param mixed $record_id The id of the record being edited, empty for a new one
+ *
+ * @return void
+ */
+function form_snmp_secret_fields(&$fields, $record_id) {
+	foreach (array('snmp_password', 'snmp_priv_passphrase') as $field_name) {
+		if (isset($fields[$field_name])) {
+			$fields[$field_name]['secret']  = true;
+			$fields[$field_name]['form_id'] = (empty($record_id) ? '' : $record_id);
+		}
+	}
+}
+
+/**
+ * Returns the SNMPv3 passphrase to save from a form drawn with
+ * form_snmp_secret_fields(). A new record keeps the default the form offered,
+ * which is the global SNMP setting of the same name.
+ *
+ * @param string $field_name 'snmp_password' or 'snmp_priv_passphrase'
+ * @param string $table      'host', 'automation_snmp_items' or 'snmpagent_managers'
+ * @param int    $record_id  The id of the record being saved, 0 for a new one
+ *
+ * @return string
+ */
+function form_snmp_secret_value($field_name, $table, $record_id) {
+	if (!in_array($field_name, array('snmp_password', 'snmp_priv_passphrase'), true) ||
+		!in_array($table, array('host', 'automation_snmp_items', 'snmpagent_managers'), true)) {
+		return (string) get_nfilter_request_var($field_name);
+	}
+
+	if ($record_id > 0) {
+		$stored = db_fetch_cell_prepared("SELECT $field_name
+			FROM $table
+			WHERE id = ?",
+			array($record_id));
+	} else {
+		$stored = read_config_option($field_name);
+	}
+
+	return form_secret_value($field_name, (string) $stored);
+}
+
+/**
  * Draws a standard html hidden element. Used as part of Cacti's lib functionality.
  *
  * @param string $form_name The name of this form element.

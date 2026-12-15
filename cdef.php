@@ -401,6 +401,14 @@ function cdef_item_remove_confirm() {
 	$cdef       = db_fetch_row_prepared('SELECT * FROM cdef WHERE id = ?', array(get_request_var('id')));
 	$cdef_item  = db_fetch_row_prepared('SELECT * FROM cdef_items WHERE id = ?', array(get_request_var('cdef_id')));
 
+	if (!cacti_sizeof($cdef) || !cacti_sizeof($cdef_item)) {
+		raise_message('cdef_not_found', __('CDEF not found.'), MESSAGE_LEVEL_ERROR);
+
+		cacti_header('cdef.php');
+
+		exit;
+	}
+
 	?>
 	<tr>
 		<td class='topBoxAlt'>
