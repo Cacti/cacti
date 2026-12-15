@@ -345,7 +345,8 @@ if ($config['poller_id'] > 1 || isset($rdatabase_hostname)) {
 				FROM admin_notifications_state
 				WHERE pending_logged > 0
 				OR pending_sent > 0
-				OR recovery_batch != ""', '', false, $local_db_cnn_id);
+				OR recovery_logged > 0
+				OR recovery_sent > 0', '', false, $local_db_cnn_id);
 		}
 
 		if ($boost_records > 0) {

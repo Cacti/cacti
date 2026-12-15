@@ -56,7 +56,7 @@ CREATE TABLE `admin_notifications` (
 CREATE TABLE `admin_notifications_receipts` (
   `poller_id` int(10) unsigned NOT NULL DEFAULT '0',
   `hash` char(32) NOT NULL DEFAULT '',
-  `batch` char(32) NOT NULL DEFAULT '',
+  `generation` int(10) unsigned NOT NULL DEFAULT '0',
   `received` int(10) unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`poller_id`, `hash`)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='The last batch of each notification instance a Remote Data Collector sent on recovery';
@@ -73,7 +73,7 @@ CREATE TABLE `admin_notifications_state` (
   `last_sent` int(10) unsigned NOT NULL DEFAULT '0',
   `pending_logged` int(10) unsigned NOT NULL DEFAULT '0',
   `pending_sent` int(10) unsigned NOT NULL DEFAULT '0',
-  `recovery_batch` char(32) NOT NULL DEFAULT '',
+  `recovery_generation` int(10) unsigned NOT NULL DEFAULT '0',
   `recovery_logged` int(10) unsigned NOT NULL DEFAULT '0',
   `recovery_sent` int(10) unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`hash`),
