@@ -20717,6 +20717,12 @@ msgstr "Iplagini '%1$s' ayinakukhitshwa ngeNyanzelo kuba isafunwa yi: '%2$s'"
 msgid "Data Collector not found."
 msgstr "Ulwazi Lomqokeleli Wedatha"
 
+#: data_queries.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Query Graph not found."
+msgstr "Ithempleyithi Yegrafu ayifumanekanga."
+
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "Eli linani eliphezulu leentsuku phambi kokuba ii-akhawunti ezingasebenziyo zikhubazwe.  I-akhawunti yoMlawuli ayiqukwanga kulo mgaqo-nkqubo."
 
