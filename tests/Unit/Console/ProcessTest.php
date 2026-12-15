@@ -3,20 +3,20 @@
 declare(strict_types = 1);
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
-use Cacti\Process\Process;
+use Cacti\Process\ScriptProcess;
 
-require_once dirname(__DIR__, 3) . '/lib/Process/Process.php';
+require_once dirname(__DIR__, 3) . '/lib/scripts/ScriptProcess.php';
 
 /**
  * Start PHP code on temporary files and return the child with its output file.
  *
  * @param list<string> $arguments
  *
- * @return array{0: Process, 1: resource}
+ * @return array{0: ScriptProcess, 1: resource}
  */
 function console_child(string $code, array $arguments = []): array {
 	$output = tmpfile();
-	$child  = new Process([PHP_BINARY, '-r', $code, ...$arguments], tmpfile(), $output, $output);
+	$child  = new ScriptProcess([PHP_BINARY, '-r', $code, ...$arguments], tmpfile(), $output, $output);
 
 	return [$child, $output];
 }
@@ -71,7 +71,7 @@ it('passes a signal to the child and reports 128 plus its number', function (): 
 });
 
 it('says so when the child cannot be started', function (): void {
-	expect(static fn () => new Process([PHP_BINARY], fopen('php://memory', 'r'), tmpfile(), tmpfile()))->toThrow(RuntimeException::class, 'Unable to start ' . PHP_BINARY . '.');
+	expect(static fn () => new ScriptProcess([PHP_BINARY], fopen('php://memory', 'r'), tmpfile(), tmpfile()))->toThrow(RuntimeException::class, 'Unable to start ' . PHP_BINARY . '.');
 });
 
 it('lets an abandoned child clean up before it ends', function (): void {
@@ -106,8 +106,8 @@ it('ends an abandoned child that ignores SIGTERM', function (): void {
 it('does not wait for ever for a child that cannot be ended', function (): void {
 	// a child of another user, such as a set-user-ID program, refuses both signals
 	$code = 'namespace Cacti\Process; function proc_terminate($process, $signal) { echo $signal, " "; return false; }'
-		. 'require $argv[1]; $child = new Process([PHP_BINARY, "-r", "sleep(6);"], STDIN, STDERR, STDERR); unset($child); echo "left";';
-	[$parent, $output] = console_child($code, [dirname(__DIR__, 3) . '/lib/Process/Process.php']);
+		. 'require $argv[1]; $child = new ScriptProcess([PHP_BINARY, "-r", "sleep(6);"], STDIN, STDERR, STDERR); unset($child); echo "left";';
+	[$parent, $output] = console_child($code, [dirname(__DIR__, 3) . '/lib/scripts/ScriptProcess.php']);
 	$started           = microtime(true);
 
 	expect($parent->awaitExit())->toBe(0)

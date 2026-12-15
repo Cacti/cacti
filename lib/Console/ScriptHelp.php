@@ -32,7 +32,7 @@ use Cacti\Console\Spec\Setting;
  *         --poller=ID  Poll as this poller. (default: 1)
  *         DEVICE       Poll only this device.
  */
-final class Help {
+final class ScriptHelp {
 	/**
 	 * The "usage:" line of a command.
 	 */

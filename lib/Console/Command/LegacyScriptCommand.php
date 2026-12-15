@@ -17,9 +17,9 @@ declare(strict_types = 1);
 namespace Cacti\Console\Command;
 
 use Cacti\Console\Spec\Names;
-use Cacti\Process\Process;
+use Cacti\Process\ScriptProcess;
 
-require_once dirname(__DIR__, 2) . '/Process/Process.php';
+require_once dirname(__DIR__, 2) . '/scripts/ScriptProcess.php';
 
 /**
  * A script under cli/ that bin/cacti runs under a command name.
@@ -33,7 +33,7 @@ require_once dirname(__DIR__, 2) . '/Process/Process.php';
  */
 final class LegacyScriptCommand {
 	/** the script once it has started; bin/cacti dispatches a command at most once per run */
-	private ?Process $running = null;
+	private ?ScriptProcess $running = null;
 
 	/** a signal that came while no script was known to be running */
 	private ?int $pending = null;
@@ -102,7 +102,7 @@ final class LegacyScriptCommand {
 		 * legacy scripts resolve relative path arguments against the cwd with no
 		 * normalization. Anchoring here would send a relative output into the
 		 * web-served root instead of the directory the operator ran it from. */
-		$process = new Process(
+		$process = new ScriptProcess(
 			array_merge([PHP_BINARY, $this->root . '/cli/' . $this->script . '.php'], $arguments),
 			$stdin,
 			$stdout,

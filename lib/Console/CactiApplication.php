@@ -25,9 +25,19 @@ use Cacti\Console\Signal\PcntlSignalTrap;
  * script basename.
  */
 final class CactiApplication {
-	public static function create(string $root): Application {
+	/**
+	 * @param list<string> $argv
+	 * @param resource     $stdin
+	 * @param resource     $stdout
+	 * @param resource     $stderr
+	 */
+	public static function launch(string $root, array $argv, mixed $stdin, mixed $stdout, mixed $stderr): int {
+		return self::create($root)->run($argv, $stdin, $stdout, $stderr);
+	}
+
+	public static function create(string $root): ScriptApplication {
 		$version     = @file_get_contents($root . '/include/cacti_version');
-		$application = new Application('Cacti', $version === false ? 'unknown' : trim($version), PcntlSignalTrap::whenAvailable());
+		$application = new ScriptApplication('Cacti', $version === false ? 'unknown' : trim($version), PcntlSignalTrap::whenAvailable());
 
 		foreach (LegacyCommandMap::commands() as $script => $command) {
 			$application->add(new LegacyScriptCommand($command, $script, $root));

@@ -21,6 +21,8 @@ use Cacti\Console\Spec\CommandSpec;
 use Cacti\Console\Spec\Flag;
 use Cacti\Console\Spec\Parameter;
 use Cacti\Console\Spec\Positional;
+use Cacti\Console\Spec\PositionalList;
+use Cacti\Console\Spec\RepeatableSetting;
 use Cacti\Console\Spec\Setting;
 
 /**
@@ -31,19 +33,27 @@ use Cacti\Console\Spec\Setting;
  */
 final readonly class Invocation {
 	/**
-	 * @param array<string, string> $values the value given to each setting or positional parameter, by name
-	 * @param array<string, true>   $flags  the flags that were given, by name
+	 * @param array<string, list<string>> $values every value given to a setting or positional parameter, by name
+	 * @param array<string, int>          $counts how many times each flag was given, by name
+	 * @param bool                        $help   whether -h or --help came before anything wrong
 	 */
-	public function __construct(public CommandSpec $spec, private array $values = [], private array $flags = []) {
+	public function __construct(public CommandSpec $spec, private array $values = [], private array $counts = [], public bool $help = false) {
 	}
 
 	/**
 	 * Whether a flag was given.
 	 */
 	public function flag(string $name): bool {
+		return $this->count($name) > 0;
+	}
+
+	/**
+	 * How many times a flag was given.
+	 */
+	public function count(string $name): int {
 		$this->expect($name, Flag::class);
 
-		return isset($this->flags[$name]);
+		return $this->counts[$name] ?? 0;
 	}
 
 	/**
@@ -51,17 +61,49 @@ final readonly class Invocation {
 	 */
 	public function setting(string $name): ?string {
 		$setting = $this->expect($name, Setting::class);
+		$values  = $this->values[$name] ?? [$setting->default];
 
-		return $this->values[$name] ?? $setting->default;
+		return $values[count($values) - 1];
 	}
 
 	/**
-	 * The value of a positional parameter, or null.
+	 * Every value of a repeatable setting, in command-line order.
+	 *
+	 * @return list<string>
+	 */
+	public function settings(string $name): array {
+		$this->expect($name, RepeatableSetting::class);
+
+		return $this->values[$name] ?? [];
+	}
+
+	/**
+	 * The value of a positional parameter, or its default.
 	 */
 	public function positional(string $name): ?string {
-		$this->expect($name, Positional::class);
+		$positional = $this->expect($name, Positional::class);
 
-		return $this->values[$name] ?? null;
+		return $this->values[$name][0] ?? $positional->default;
+	}
+
+	/**
+	 * The words a positional list took.
+	 *
+	 * @return list<string>
+	 */
+	public function positionals(string $name): array {
+		$this->expect($name, PositionalList::class);
+
+		return $this->values[$name] ?? [];
+	}
+
+	/**
+	 * Whether the command line gave the parameter at all.
+	 */
+	public function given(string $name): bool {
+		$this->spec->parameter($name);
+
+		return isset($this->values[$name]) || isset($this->counts[$name]);
 	}
 
 	/**

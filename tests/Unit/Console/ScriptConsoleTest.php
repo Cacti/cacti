@@ -13,16 +13,16 @@
 */
 
 declare(strict_types = 1);
-use Cacti\Console\Output\Console;
+use Cacti\Console\Output\ScriptOutput;
 
 require_once dirname(__DIR__, 2) . '/Helpers/ConsoleRun.php';
 
-mutates(Console::class);
+mutates(ScriptOutput::class);
 
 it('writes results to stdout and problems to stderr', function (): void {
 	$out     = console_file();
 	$err     = console_file();
-	$console = new Console($out, $err);
+	$console = new ScriptOutput($out, $err);
 	$console->result('one');
 	$console->fail('broken', 'try this');
 
@@ -33,7 +33,7 @@ it('writes results to stdout and problems to stderr', function (): void {
 it('leaves out results when quiet, and everything when silent', function (bool $quiet, bool $silent, string $errors): void {
 	$out     = console_file();
 	$err     = console_file();
-	$console = new Console($out, $err, $quiet, $silent);
+	$console = new ScriptOutput($out, $err, $quiet, $silent);
 	$console->result('one');
 	$console->fail('broken', 'try this');
 
@@ -44,7 +44,7 @@ it('leaves out results when quiet, and everything when silent', function (bool $
 it('keeps terminal controls out of all it writes', function (): void {
 	$out     = console_file();
 	$err     = console_file();
-	$console = new Console($out, $err);
+	$console = new ScriptOutput($out, $err);
 	$console->result("a\e[2J");
 	$console->fail("b\x07", "c\e]0;title");
 
@@ -54,7 +54,7 @@ it('keeps terminal controls out of all it writes', function (): void {
 
 it('says nothing when a stream cannot be written', function (): void {
 	$closed  = fopen('/dev/null', 'r');
-	$console = new Console($closed, $closed);
+	$console = new ScriptOutput($closed, $closed);
 	error_clear_last();
 	$noticed = [];
 	set_error_handler(static function (int $level, string $message) use (&$noticed): bool {

@@ -24,7 +24,7 @@ use Cacti\Console\Spec\Setting;
 /**
  * The commands the application answers itself.
  */
-enum BuiltIn: string {
+enum ScriptBuiltIn: string {
 	/** "help [--format=FORMAT] [COMMAND]" */
 	case Help = 'help';
 
@@ -35,20 +35,20 @@ enum BuiltIn: string {
 		$format = new Setting('format', 'Output format: txt or json.', 'FORMAT', 'txt');
 
 		if ($this === self::Help) {
-			return new CommandSpec('help', 'Show the usage of a command, or of bin/cacti itself.', [
+			return new CommandSpec('help', 'Show the usage of a command, or of bin/cacti itself.', automaticHelp: false, parameters: [
 				...self::common(),
 				new Flag('raw'),
 				$format,
-				new Positional('command', 'The command to describe.'),
+				new Positional('command', 'The command to describe.', required: false),
 			]);
 		}
 
-		return new CommandSpec('list', 'List the commands.', [
+		return new CommandSpec('list', 'List the commands.', automaticHelp: false, parameters: [
 			...self::common(),
 			new Flag('raw', 'Write only the names and descriptions.'),
 			new Flag('short'),
 			$format,
-			new Positional('namespace', 'Show only the commands in this namespace, such as device.'),
+			new Positional('namespace', 'Show only the commands in this namespace, such as device.', required: false),
 		]);
 	}
 

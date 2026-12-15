@@ -16,6 +16,7 @@
 declare(strict_types = 1);
 
 use Cacti\Console\CactiApplication;
+use Cacti\Console\Input\RawArgvInput;
 
 $root     = dirname(__DIR__);
 $autoload = $root . '/include/vendor/autoload.php';
@@ -33,12 +34,17 @@ require_once $root . '/include/cli_only.php';
  *
  * The control socket of Xdebug 3.5 cannot be told from a socket the caller gave
  * us, and stays in its place. It only listens, so it takes no data either. */
+// On macOS the runtime can open /dev/urandom as descriptor zero before
+// PHP sees a closed stdin. Never pass an unbounded random source to a script.
+$entropy = PHP_OS_FAMILY === 'Darwin' ? @stat('/dev/urandom') : false;
 $self    = stat(__FILE__);
 $streams = [];
 
 foreach ([STDIN, STDOUT, STDERR] as $stream) {
-	$open      = fstat($stream);
-	$closed    = $open === false || ($open['mode'] & 0170000) === 0 || ($open['dev'] === $self['dev'] && $open['ino'] === $self['ino']);
+	$open   = fstat($stream);
+	$closed = $open === false || ($open['mode'] & 0170000) === 0 || ($open['dev'] === $self['dev'] && $open['ino'] === $self['ino'])
+		|| ($stream === STDIN && $entropy !== false && $open['dev'] === $entropy['dev'] && $open['ino'] === $entropy['ino']);
+
 	$streams[] = $closed ? fopen(PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r+') : $stream;
 }
 
@@ -50,4 +56,4 @@ if (!is_file($autoload)) {
 
 require $autoload;
 
-exit(CactiApplication::create($root)->run($_SERVER['argv'], ...$streams));
+exit(CactiApplication::launch($root, RawArgvInput::arguments($_SERVER), ...$streams));

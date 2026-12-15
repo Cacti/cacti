@@ -17,10 +17,14 @@ declare(strict_types = 1);
 namespace Cacti\Console\Spec;
 
 /**
- * One word of the command line that is not an option, taken in order. It may be left out.
+ * One word of the command line that is not an option, taken in order.
  */
 final readonly class Positional implements Parameter {
-	public function __construct(public string $name, public string $summary = '') {
+	/**
+	 * @param bool    $required whether the command line must give it
+	 * @param ?string $default  the value when an optional one is left out
+	 */
+	public function __construct(public string $name, public string $summary = '', public bool $required = true, public ?string $default = null) {
 		Names::parameter($name);
 	}
 
