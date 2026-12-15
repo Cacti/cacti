@@ -15,7 +15,7 @@
 
 declare(strict_types = 1);
 
-use Cacti\Console\CactiApplication;
+use Cacti\Console\NativeApplication as CactiApplication;
 use Cacti\Console\Input\RawArgvInput;
 
 $root     = dirname(__DIR__);

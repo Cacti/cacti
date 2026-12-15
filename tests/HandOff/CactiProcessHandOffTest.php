@@ -29,14 +29,11 @@
  * Each test pins one boundary so a regression in any single hop is loud.
  */
 
-if (!file_exists(dirname(__DIR__, 2) . '/lib/CactiProcess.php')) {
-	test('CactiProcess hand-off: feature not present on this branch', function () {})
-		->skip('lib/CactiProcess.php absent — feature PR #7073 not merged into develop yet');
-	return;
-}
+use Cacti\Process\CactiProcess;
+use Cacti\Process\CactiProcessException;
 
 require_once dirname(__DIR__, 1) . '/Helpers/CactiStubs.php';
-require_once dirname(__DIR__, 2) . '/lib/CactiProcess.php';
+require_once dirname(__DIR__, 2) . '/lib/Process/CactiProcess.php';
 
 test('argv array reaches child as literal args without shell expansion', function () {
 	/*
@@ -46,7 +43,7 @@ test('argv array reaches child as literal args without shell expansion', functio
 	 * directly so there is no /bin/sh layer to blame for substitution.
 	 */
 	$payload = '$(uname);`whoami`;${HOME};*;|';
-	$result  = CactiProcess::run(['printf', '%s\n', $payload]);
+	$result  = CactiProcess::capture(['printf', '%s\n', $payload]);
 
 	expect($result->exitCode())->toBe(0)
 		->and($result->stdout())->toContain($payload);
@@ -57,7 +54,7 @@ test('env allowlist excludes parent secret from child env', function () {
 	putenv($marker . '=top-secret-value');
 
 	try {
-		$result = CactiProcess::run(['/usr/bin/env']);
+		$result = CactiProcess::capture(['/usr/bin/env']);
 
 		expect($result->exitCode())->toBe(0)
 			->and($result->stdout())->not->toContain($marker)
@@ -73,7 +70,7 @@ test('env allowlist forwards parent variable verbatim when opted in', function (
 	putenv($marker . '=' . $value);
 
 	try {
-		$result = CactiProcess::run(['/usr/bin/env'], ['env' => [$marker]]);
+		$result = CactiProcess::capture(['/usr/bin/env'], ['env' => [$marker]]);
 
 		expect($result->exitCode())->toBe(0)
 			->and($result->stdout())->toContain($marker . '=' . $value);
@@ -89,14 +86,14 @@ test('child stdout bytes are preserved byte-for-byte including multibyte UTF-8',
 	 * filters) shows up as a string mismatch.
 	 */
 	$payload = "\xD0\xBF\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82-\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E-\xF0\x9F\x9A\x80";
-	$result  = CactiProcess::run(['printf', '%s', $payload]);
+	$result  = CactiProcess::capture(['printf', '%s', $payload]);
 
 	expect($result->exitCode())->toBe(0)
 		->and($result->stdout())->toBe($payload);
 });
 
 test('child exit code surfaces through CactiProcessResult exitCode', function () {
-	$result = CactiProcess::run(
+	$result = CactiProcess::capture(
 		['/bin/sh', '-c', 'exit 7'],
 		['expected_exit_codes' => [0, 7]]
 	);
@@ -115,18 +112,18 @@ test('outputLines matches the array shape exec() callers expect', function () {
 	$exec_exit = 0;
 	exec($cmd, $exec_out, $exec_exit);
 
-	$result = CactiProcess::run(['/bin/sh', '-c', 'printf "alpha\nbeta\ngamma\n"']);
+	$result = CactiProcess::capture(['/bin/sh', '-c', 'printf "alpha\nbeta\ngamma\n"']);
 
 	expect($result->exitCode())->toBe($exec_exit)
 		->and($result->outputLines())->toBe($exec_out);
 });
 
-test('timeout throws CactiProcessException carrying ProcessTimedOutException as previous', function () {
+test('timeout throws CactiProcessException carrying CactiProcessTimeout as previous', function () {
 	try {
-		CactiProcess::run(['sleep', '5'], ['timeout' => 1]);
+		CactiProcess::capture(['sleep', '5'], ['timeout' => 1]);
 		$this->fail('expected CactiProcessException to be thrown on timeout');
 	} catch (CactiProcessException $e) {
 		expect($e->getPrevious())
-			->toBeInstanceOf(\Symfony\Component\Process\Exception\ProcessTimedOutException::class);
+			->toBeInstanceOf(\Cacti\Process\CactiProcessTimeout::class);
 	}
 });

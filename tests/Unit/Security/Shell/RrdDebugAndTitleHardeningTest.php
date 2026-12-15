@@ -53,11 +53,11 @@ test('titles and graph text do not expand device credentials', function () {
 });
 
 test('the RRA restructure tool only moves RRD files inside the RRA directory', function () {
-	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/cli/structure_rra_paths.php');
-	$guard  = strpos($source, "if (file_exists(\$old_rrd_path) && (!data_source_path_within_rra(\$old_rrd_path) || strtolower(substr(\$old_rrd_path, -4)) !== '.rrd')) {");
+	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/lib/Console/Command/StructureRraPathsCommand.php');
+	$guard  = strpos($source, "if (file_exists(\$oldRrdPath) && (!data_source_path_within_rra(\$oldRrdPath) || strtolower(substr(\$oldRrdPath, -4)) !== '.rrd')) {");
 
 	expect($guard)->not->toBeFalse()
-		->and($guard)->toBeLessThan(strpos($source, 'rename($old_rrd_path, $new_rrd_path)'));
+		->and($guard)->toBeLessThan(strpos($source, 'rename($oldRrdPath, $newRrdPath)'));
 });
 
 /**

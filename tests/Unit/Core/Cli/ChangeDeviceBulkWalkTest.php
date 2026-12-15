@@ -12,12 +12,13 @@
  +-------------------------------------------------------------------------+
 */
 
-test('bulk walk parsing does not fall through to the version action', function (): void {
-	$source = file_get_contents(__DIR__ . '/../../../../cli/change_device.php');
+use Cacti\Console\NativeApplication;
+use Cacti\Console\Testing\ConsoleTester;
 
-	expect($source)->toBeString();
-	expect(preg_match(
-		"/case '--bulk_walk':.*?\\bbreak;\\s*case '--version':/s",
-		$source
-	))->toBe(1);
+test('bulk walk parsing does not fall through to the version action', function (): void {
+	$app = NativeApplication::create(dirname(__DIR__, 4));
+	$run = (new ConsoleTester($app))->run(['device:change', '--bulk_walk=invalid']);
+
+	expect($run->status)->toBe(1)
+		->and($run->errors)->toContain('ERROR: --id is mandatory parameter.');
 });

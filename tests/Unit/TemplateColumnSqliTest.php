@@ -146,7 +146,7 @@ test('input mutations validate ownership and use transactions', function () {
 });
 
 test('integrity audit is read only', function () {
-	$source = file_get_contents(CACTI_PATH_BASE . '/cli/audit_graph_template_inputs.php');
+	$source = file_get_contents(CACTI_PATH_BASE . '/lib/Console/Command/AuditGraphTemplateInputsCommand.php');
 
 	expect($source)
 		->toContain('cross-template definitions')

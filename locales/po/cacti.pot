@@ -1160,8 +1160,8 @@ msgstr ""
 msgid "Poller"
 msgstr ""
 
-#: automation_devices.php host_templates.php include/global_arrays.php
-#: include/global_form.php lib/html_reports.php
+#: automation_devices.php cli/add_device.php host_templates.php
+#: include/global_arrays.php include/global_form.php lib/html_reports.php
 msgid "Device Template"
 msgstr ""
 
@@ -2191,7 +2191,7 @@ msgstr ""
 msgid "Version"
 msgstr ""
 
-#: automation_snmp.php include/global_settings.php
+#: automation_snmp.php cli/add_device.php include/global_settings.php
 msgid "Community"
 msgstr ""
 
@@ -2973,17 +2973,65 @@ msgstr ""
 msgid "Version %s"
 msgstr ""
 
-#: cli/install_cacti.php cli/upgrade_database.php lib/installer.php
-msgid "Before upgrading, stop polling and other writes, and back up the database, configuration, plugins and RRD files. Verify that the backup can be restored. Schema changes cannot generally be rolled back as one transaction. Restore the matching database and files together if recovery is required. See docs/INSTALLER_RECOVERY.md."
+#: cli/add_device.php managers.php
+msgid "Id"
 msgstr ""
 
-#: cli/upgrade_database.php install/functions.php
+#: cli/add_device.php
 #, php-format
-msgid "Columns missing since before this upgrade, which no migration adds: %s"
+msgid "Template %s, poller %s, site %s, availability %s, ping method %s, SNMP port %s, timeout %s ms, %s retries"
 msgstr ""
 
-#: cli/upgrade_database.php
-msgid "Unexpected upgrade failure. Preserve the installer report and follow docs/INSTALLER_RECOVERY.md before retrying."
+#: cli/add_device.php
+msgid "show a list as a table instead of tab-separated text"
+msgstr ""
+
+#: cli/add_device.php
+msgid "Output Options:"
+msgstr ""
+
+#: cli/add_device.php
+msgid "write only errors and the result: the new device id, or the bare list values"
+msgstr ""
+
+#: cli/add_device.php
+msgid "also write the settings the device is added with; -vv and -vvv are accepted"
+msgstr ""
+
+#: cli/add_device.php cli/rebuild_poller_cache.php poller.php
+msgid "Exit status:"
+msgstr ""
+
+#: cli/add_device.php
+msgid "The device was added, or help, the version or a list was shown."
+msgstr ""
+
+#: cli/add_device.php
+msgid "An invalid argument or value, a duplicate device or address, or the device could not be saved."
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "Write only errors; no progress or summary lines"
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "Display the --debug messages as well"
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "Finished, or help or version shown, or another rebuild of the same scope is running."
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "An unknown parameter also exits with 0, after the help."
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "An invalid --host-id, --host-template-id, --data-template-id or --threads value,"
+msgstr ""
+
+#: cli/rebuild_poller_cache.php
+msgid "or the rebuild was interrupted by SIGTERM or SIGINT."
 msgstr ""
 
 #: color.php
@@ -14271,6 +14319,11 @@ msgstr ""
 msgid "Unable to read database column metadata after migration."
 msgstr ""
 
+#: install/functions.php lib/Console/Command/UpgradeDatabaseCommand.php
+#, php-format
+msgid "Columns missing since before this upgrade, which no migration adds: %s"
+msgstr ""
+
 #: install/functions.php
 #, php-format
 msgid "The Cacti database schema is incomplete. Missing required columns: %s"
@@ -14498,6 +14551,1894 @@ msgstr ""
 
 #: lib/CactiValidator.php
 msgid "Invalid RRDtool axis option."
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "invalid argument '%s' for '--color'; use always, never or auto"
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "Try '%s --help' for more information."
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "Try '%s help %s' for more information."
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "'%s' could be any of: %s"
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "unknown command '%s'"
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "unknown command '%s'; did you mean %s?"
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "invalid argument '%s' for '--format'; use txt or json"
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "usage: %s %s [ARGUMENTS]"
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "no command name starts with '%s'"
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "usage: %s [OPTIONS] COMMAND [ARGUMENTS]"
+msgstr ""
+
+#: lib/Console/Application.php
+msgid "Commands:"
+msgstr ""
+
+#: lib/Console/Application.php
+#, php-format
+msgid "Run '%s help COMMAND' to see the options of a command."
+msgstr ""
+
+#: lib/Console/Application.php
+msgid "Show the version."
+msgstr ""
+
+#: lib/Console/Application.php
+msgid "Write only errors and results."
+msgstr ""
+
+#: lib/Console/Application.php
+msgid "Write more; give it two or three times for more still."
+msgstr ""
+
+#: lib/Console/Application.php
+msgid "Colour the output: auto, always or never."
+msgstr ""
+
+#: lib/Console/Application.php
+msgid "Force ANSI output."
+msgstr ""
+
+#: lib/Console/Application.php
+msgid "Disable ANSI output."
+msgstr ""
+
+#: lib/Console/Application.php
+msgid "Ask no questions; take the default answers."
+msgstr ""
+
+#: lib/Console/BuiltIn.php
+msgid "Dump the shell completion script."
+msgstr ""
+
+#: lib/Console/BuiltIn.php
+msgid "The shell type (bash, zsh or fish)."
+msgstr ""
+
+#: lib/Console/BuiltIn.php
+msgid "Show the usage of a command, or of bin/cacti itself."
+msgstr ""
+
+#: lib/Console/BuiltIn.php
+msgid "Output format: txt or json."
+msgstr ""
+
+#: lib/Console/BuiltIn.php
+msgid "The command to describe."
+msgstr ""
+
+#: lib/Console/BuiltIn.php
+msgid "List the commands."
+msgstr ""
+
+#: lib/Console/BuiltIn.php
+msgid "Write only the names, one to a line."
+msgstr ""
+
+#: lib/Console/BuiltIn.php
+msgid "Show only the commands whose name starts with this."
+msgstr ""
+
+#: lib/Console/Command/AddDataQueryCommand.php
+msgid "Associate a Data Query with a Cacti host. If already associated using the same reindex method, the command reports an error and changes nothing. Otherwise the method is updated and the data query is reindexed."
+msgstr ""
+
+#: lib/Console/Command/AddDataQueryCommand.php
+msgid "Numerical ID of the Data Query to add."
+msgstr ""
+
+#: lib/Console/Command/AddDataQueryCommand.php
+msgid "Reindex method: 0|none, 1|uptime, 2|index, or 3|fields."
+msgstr ""
+
+#: lib/Console/Command/AddDataQueryCommand.php
+msgid "List existing Data Queries."
+msgstr ""
+
+#: lib/Console/Command/AddDatasourceCommand.php
+msgid "Add a Cacti data source for a host and data template."
+msgstr ""
+
+#: lib/Console/Command/AddDatasourceCommand.php
+msgid "The numerical ID of the host."
+msgstr ""
+
+#: lib/Console/Command/AddDatasourceCommand.php
+msgid "The numerical ID of the data template."
+msgstr ""
+
+#: lib/Console/Command/AddDeviceCommand.php
+msgid "Add a new device to Cacti."
+msgstr ""
+
+#: lib/Console/Command/AddDeviceCommand.php
+msgid "Output format."
+msgstr ""
+
+#: lib/Console/Command/AddDeviceCommand.php
+msgid "Allow duplicate IP address."
+msgstr ""
+
+#: lib/Console/Command/AddDeviceCommand.php
+msgid "List available device templates."
+msgstr ""
+
+#: lib/Console/Command/AddDeviceCommand.php
+msgid "List known SNMP communities."
+msgstr ""
+
+#: lib/Console/Command/AddDeviceCommand.php
+msgid "List only the values, without headings."
+msgstr ""
+
+#: lib/Console/Command/AddDeviceCommand.php
+msgid "As --quiet, and print only the result when adding."
+msgstr ""
+
+#: lib/Console/Command/AddDeviceCommand.php
+msgid "Also print the settings the device is added with."
+msgstr ""
+
+#: lib/Console/Command/AddGraphTemplateCommand.php
+msgid "Associate a Graph Template with a Cacti host."
+msgstr ""
+
+#: lib/Console/Command/AddGraphTemplateCommand.php
+msgid "Numerical ID of the graph template to add."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "Create Cacti graphs from graph templates or data queries."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "Target host ID."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "Graph type: cg or ds."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "Graph template ID."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "Custom graph title."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "Filter host template ID."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "Custom input fields string."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "SNMP data query ID."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "SNMP query graph type ID."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "Reindex method: none, uptime, index, fields."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "SNMP query field name."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "SNMP query field value."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "SNMP query field value regex."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "SNMP query field name to exclude."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "SNMP query value regex to exclude."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "List existing SNMP queries."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "List SNMP query types."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "List SNMP fields for a host."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "List SNMP values for a host field."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "List input fields for a graph template."
+msgstr ""
+
+#: lib/Console/Command/AddGraphsCommand.php
+msgid "Force creating duplicate graphs."
+msgstr ""
+
+#: lib/Console/Command/AddGroupCommand.php
+msgid "Add a Cacti user group or list existing groups, users, or hosts."
+msgstr ""
+
+#: lib/Console/Command/AddGroupCommand.php
+msgid "Action type: add_group."
+msgstr ""
+
+#: lib/Console/Command/AddGroupCommand.php
+msgid "Existing group ID to verify."
+msgstr ""
+
+#: lib/Console/Command/AddGroupCommand.php
+msgid "Group name."
+msgstr ""
+
+#: lib/Console/Command/AddGroupCommand.php
+msgid "Group description."
+msgstr ""
+
+#: lib/Console/Command/AddGroupCommand.php
+#: lib/Console/Command/PermissionsHelper.php
+msgid "List existing groups."
+msgstr ""
+
+#: lib/Console/Command/AddGroupCommand.php
+#: lib/Console/Command/PermissionsHelper.php
+msgid "List existing users."
+msgstr ""
+
+#: lib/Console/Command/AddGroupCommand.php
+msgid "List existing devices."
+msgstr ""
+
+#: lib/Console/Command/AddGroupPermsCommand.php
+msgid "Grant a Cacti user group permission to a graph, tree, host, or graph template."
+msgstr ""
+
+#: lib/Console/Command/AddGroupPermsCommand.php
+msgid "Target user group ID."
+msgstr ""
+
+#: lib/Console/Command/AddPermsCommand.php
+msgid "Grant a Cacti user permission to a graph, tree, host, or graph template."
+msgstr ""
+
+#: lib/Console/Command/AddPermsCommand.php
+msgid "Target user ID."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Add or update a Cacti site and optionally map matching devices to it."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Site name."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Address line 1."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Address line 2."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "City."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "State or province."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Postal code."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Country."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "PHP timezone identifier."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Site latitude (decimal or DMS)."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Site longitude (decimal or DMS)."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Site alternate name."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Site notes (supports %DATE%, %TIME%, %GOOGLE_MAPS_URL%, %BR%)."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Look up the coordinates of the address with the Google Geocoding API."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "API key for --geocode."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Proxy server for --geocode."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Regex to map matching device descriptions."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "SQL LIKE pattern to map device descriptions."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Regex to map matching device hostnames/IPs."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "SQL LIKE pattern to map device hostnames/IPs."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Execute device-to-site mapping instead of dry-run."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+#: lib/Console/Command/AddTreeCommand.php
+msgid "List existing sites."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Create a new site even if a site with the same name exists."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Suppress output."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Also write output to Cacti log, even with --quiet."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Also show the geocoding request."
+msgstr ""
+
+#: lib/Console/Command/AddSiteCommand.php
+msgid "Also show the geocoding request and its answer."
+msgstr ""
+
+#: lib/Console/Command/AddTreeCommand.php
+msgid "Add a Cacti graph tree or tree node (header, host, site, or graph)."
+msgstr ""
+
+#: lib/Console/Command/AddTreeCommand.php
+msgid "Entity type: tree or node."
+msgstr ""
+
+#: lib/Console/Command/AddTreeCommand.php
+msgid "Tree or header node name."
+msgstr ""
+
+#: lib/Console/Command/AddTreeCommand.php
+msgid "Sort method: manual, alpha, natural, numeric."
+msgstr ""
+
+#: lib/Console/Command/AddTreeCommand.php
+msgid "Parent node ID (0 for root)."
+msgstr ""
+
+#: lib/Console/Command/AddTreeCommand.php
+msgid "Target tree ID."
+msgstr ""
+
+#: lib/Console/Command/AddTreeCommand.php
+msgid "Node type: header, graph, host, or site."
+msgstr ""
+
+#: lib/Console/Command/AddTreeCommand.php
+msgid "Graph ID for graph nodes."
+msgstr ""
+
+#: lib/Console/Command/AddTreeCommand.php
+msgid "Host ID for host nodes or --list-graphs."
+msgstr ""
+
+#: lib/Console/Command/AddTreeCommand.php
+msgid "Site ID for site nodes."
+msgstr ""
+
+#: lib/Console/Command/AddTreeCommand.php
+msgid "Host grouping style: 1 (Graph Template) or 2 (Data Query Index)."
+msgstr ""
+
+#: lib/Console/Command/AddTreeCommand.php
+#: lib/Console/Command/PermissionsHelper.php
+msgid "List existing trees."
+msgstr ""
+
+#: lib/Console/Command/AddTreeCommand.php
+msgid "List nodes in --tree-id."
+msgstr ""
+
+#: lib/Console/Command/AddTreeCommand.php
+#: lib/Console/Command/PermissionsHelper.php
+msgid "List graphs for --host-id."
+msgstr ""
+
+#: lib/Console/Command/AnalyzeDatabaseCommand.php
+msgid "Force an analyze of all Cacti database tables."
+msgstr ""
+
+#: lib/Console/Command/AnalyzeDatabaseCommand.php
+msgid "Perform the action on the local Data Collector only."
+msgstr ""
+
+#: lib/Console/Command/ApplyAutomationRulesCommand.php
+msgid "Execute Cacti automation rules for matching devices."
+msgstr ""
+
+#: lib/Console/Command/ApplyAutomationRulesCommand.php
+msgid "Space-delimited list of device IDs."
+msgstr ""
+
+#: lib/Console/Command/ApplyAutomationRulesCommand.php
+msgid "SQL LIKE or regex pattern of device hostnames."
+msgstr ""
+
+#: lib/Console/Command/ApplyAutomationRulesCommand.php
+msgid "SQL LIKE or regex pattern of device descriptions."
+msgstr ""
+
+#: lib/Console/Command/ApplyAutomationRulesCommand.php
+msgid "Provide verbose output during automation."
+msgstr ""
+
+#: lib/Console/Command/AuditDatabaseCommand.php
+msgid "Audit Cacti database schema against canonical definitions."
+msgstr ""
+
+#: lib/Console/Command/AuditDatabaseCommand.php
+msgid "Create audit schema baseline."
+msgstr ""
+
+#: lib/Console/Command/AuditDatabaseCommand.php
+msgid "Load audit schema metadata."
+msgstr ""
+
+#: lib/Console/Command/AuditDatabaseCommand.php
+msgid "Report schema differences."
+msgstr ""
+
+#: lib/Console/Command/AuditDatabaseCommand.php
+msgid "Update database schema."
+msgstr ""
+
+#: lib/Console/Command/AuditDatabaseCommand.php
+msgid "Repair schema discrepancies."
+msgstr ""
+
+#: lib/Console/Command/AuditDatabaseCommand.php
+msgid "Output ALTER TABLE statements."
+msgstr ""
+
+#: lib/Console/Command/AuditDatabaseCommand.php
+#: lib/Console/Command/CommandOptions.php
+#: lib/Console/Command/GenManifestCommand.php
+msgid "Enable debug output."
+msgstr ""
+
+#: lib/Console/Command/AuditGraphTemplateInputsCommand.php
+msgid "Audit graph template input integrity without changing database state."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Fill gaps in RRDfiles across a time range using parallel workers."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Start datetime (YYYY-MM-DD HH:MM:SS)."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "End datetime (YYYY-MM-DD HH:MM:SS)."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Number of parallel threads (1..40)."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Gap fill method: fill or float."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Replacement value: last or avg."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Comma-delimited list of Device IDs."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Child thread index (internal)."
+msgstr ""
+
+#: lib/Console/Command/BatchGapFixCommand.php
+msgid "Kill any running batch gap fill and restart."
+msgstr ""
+
+#: lib/Console/Command/CapturedScriptCommand.php
+#, php-format
+msgid "Runs the legacy cli/%s.php command."
+msgstr ""
+
+#: lib/Console/Command/CapturedScriptCommand.php
+#, php-format
+msgid "This compatibility command forwards arguments, input, output, and the exit status to cli/%s.php."
+msgstr ""
+
+#: lib/Console/Command/CapturedScriptCommand.php
+#, php-format
+msgid "It also runs as %s."
+msgstr ""
+
+#: lib/Console/Command/CapturedScriptCommand.php
+msgid "Its options are those of the script: run it with --help to see them."
+msgstr ""
+
+#: lib/Console/Command/ChangeDeviceCommand.php
+msgid "Modify properties of an existing Cacti device."
+msgstr ""
+
+#: lib/Console/Command/ChangeDeviceCommand.php
+msgid "Target device ID."
+msgstr ""
+
+#: lib/Console/Command/ChangeDeviceCommand.php
+msgid "Allow adding a second host with the same IP."
+msgstr ""
+
+#: lib/Console/Command/ChangeDeviceCommand.php
+msgid "Suppress verbose output."
+msgstr ""
+
+#: lib/Console/Command/ChangeDeviceCommand.php
+msgid "Enable debug mode."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "Clone a Cacti Device Template and its associated templates/queries."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "Device Template ID to clone."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "Device Template name for the clone."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "Suffix appended to cloned object names."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "List a specific Device Template and its components."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "Graph Templates to include (all or IDs)."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "Data Queries to include (all or IDs)."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "Data Templates to include (all or IDs)."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "Graph Templates to clone (all or IDs)."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "Data Queries to clone (all or IDs)."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "Data Templates to clone (all or IDs)."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "Copy Data Query XML files when cloning Data Queries."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "Copy Data Input scripts when cloning Data Templates."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "List all Device Templates."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "Do not prompt for confirmation."
+msgstr ""
+
+#: lib/Console/Command/CloneDeviceTemplateCommand.php
+msgid "Enable verbose output."
+msgstr ""
+
+#: lib/Console/Command/CommandOptions.php
+#: lib/Console/Command/GenerateKeyCommand.php
+#: lib/Console/Command/InstallCactiCommand.php
+#: lib/Console/Command/PollerOutputEmptyCommand.php
+#: lib/Console/Command/RefreshCsrfCommand.php
+#: lib/Console/Command/ShowPermsCommand.php
+#: lib/Console/Command/UpgradeDatabaseCommand.php
+#: lib/Console/Command/VersionCommand.php
+msgid "Show the command version."
+msgstr ""
+
+#: lib/Console/Command/CommandOptions.php
+#: lib/Console/Command/UpgradeDatabaseCommand.php
+msgid "Display verbose output during execution."
+msgstr ""
+
+#: lib/Console/Command/CommandOptions.php
+#: lib/Console/Command/PermissionsHelper.php
+msgid "List existing hosts."
+msgstr ""
+
+#: lib/Console/Command/CommandOptions.php
+#: lib/Console/Command/PermissionsHelper.php
+msgid "Suppress headers when listing."
+msgstr ""
+
+#: lib/Console/Command/CommandOptions.php
+#: lib/Console/Command/PermissionsHelper.php
+msgid "List existing graph templates."
+msgstr ""
+
+#: lib/Console/Command/CommandOptions.php
+msgid "Numerical ID of the host."
+msgstr ""
+
+#: lib/Console/Command/CommandOptions.php
+msgid "Batch mode output."
+msgstr ""
+
+#: lib/Console/Command/CommandOptions.php
+msgid "Device ID, 'all', or comma-separated IDs."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Convert Cacti database tables to InnoDB, UTF8, or Dynamic row format."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "The name of a single table to change."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Space-separated tables to skip converting to InnoDB."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Maximum table row count to convert."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Convert MyISAM/Aria tables to InnoDB."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Convert non-UTF8 tables to utf8mb4_unicode_ci."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Convert non-latin1 tables to latin1."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Compress/optimize existing InnoDB tables."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+#: lib/Console/Command/RepairDatabaseCommand.php
+msgid "Convert tables to Dynamic row format."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Perform action on local remote collector database."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Proceed regardless of table size."
+msgstr ""
+
+#: lib/Console/Command/ConvertTablesCommand.php
+msgid "Log output via installer logging."
+msgstr ""
+
+#: lib/Console/Command/CopyUserCommand.php
+msgid "Copy a local Cacti user and its settings to a new user."
+msgstr ""
+
+#: lib/Console/Command/CopyUserCommand.php
+msgid "The full name to set."
+msgstr ""
+
+#: lib/Console/Command/CopyUserCommand.php
+msgid "The email address to set."
+msgstr ""
+
+#: lib/Console/Command/CopyUserCommand.php
+msgid "Whether the new user should be locked (yes/no or on/off)."
+msgstr ""
+
+#: lib/Console/Command/CopyUserCommand.php
+msgid "Prefix for the initial password. Without -p the user cannot sign in until a password is set."
+msgstr ""
+
+#: lib/Console/Command/CopyUserCommand.php
+msgid "Whether new password must be changed (yes/no or on/off)."
+msgstr ""
+
+#: lib/Console/Command/CopyUserCommand.php
+msgid "The secret to use for TFA."
+msgstr ""
+
+#: lib/Console/Command/CopyUserCommand.php
+msgid "The template username to copy."
+msgstr ""
+
+#: lib/Console/Command/CopyUserCommand.php
+msgid "The new username to create."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Device description."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Hostname or IP address."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Device template ID."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "SNMP community string."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Device notes."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Device physical location."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Site ID."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Poller ID."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Disable checks (1 or 0)."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "External ID."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "SNMP version: 0, 1, 2, or 3."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "SNMPv3 security level: noAuthNoPriv, authNoPriv, authPriv."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Availability method: none, ping, snmp, pingsnmp, pingorsnmp."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Ping method: icmp, tcp, udp."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Ping port (1-65534)."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Ping retries."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Max OIDs per SNMP Get request."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Bulk walk chunk size (-1 or 1-60)."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "SNMPv3 username."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "SNMPv3 auth password."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "SNMPv3 auth protocol."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "SNMPv3 privacy protocol."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "SNMPv3 privacy passphrase."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "SNMPv3 context."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "SNMPv3 engine ID."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "SNMP port."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "SNMP timeout (ms)."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "SNMP retries."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "SNMP options set ID."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Ping timeout (ms)."
+msgstr ""
+
+#: lib/Console/Command/DeviceOptions.php
+msgid "Device threads."
+msgstr ""
+
+#: lib/Console/Command/FetchPluginsCommand.php
+msgid "Fetch the latest official plugins from the Cacti GitHub organization."
+msgstr ""
+
+#: lib/Console/Command/FetchPluginsCommand.php
+msgid "Force running even if another fetch process is registered."
+msgstr ""
+
+#: lib/Console/Command/FixMediumintCommand.php
+msgid "Increase mediumint Cacti ID columns to unsigned int(10)."
+msgstr ""
+
+#: lib/Console/Command/FixMediumintCommand.php
+msgid "Perform the action on the local remote collector database."
+msgstr ""
+
+#: lib/Console/Command/FloatRrdfilesCommand.php
+msgid "Float RRDfile data gaps across a time range using parallel workers."
+msgstr ""
+
+#: lib/Console/Command/FloatRrdfilesCommand.php
+msgid "Start timestamp or datetime."
+msgstr ""
+
+#: lib/Console/Command/FloatRrdfilesCommand.php
+msgid "End timestamp or datetime."
+msgstr ""
+
+#: lib/Console/Command/FloatRrdfilesCommand.php
+#: lib/Console/Command/PollerReindexHostsCommand.php
+#: lib/Console/Command/PushOutHostsCommand.php
+#: lib/Console/Command/RebuildPollerCacheCommand.php
+msgid "Process role: rmaster or child."
+msgstr ""
+
+#: lib/Console/Command/FloatRrdfilesCommand.php
+msgid "Number of parallel threads."
+msgstr ""
+
+#: lib/Console/Command/FloatRrdfilesCommand.php
+#: lib/Console/Command/PushOutHostsCommand.php
+#: lib/Console/Command/RebuildPollerCacheCommand.php
+msgid "Child thread index."
+msgstr ""
+
+#: lib/Console/Command/FloatRrdfilesCommand.php
+msgid "Filter by host ID."
+msgstr ""
+
+#: lib/Console/Command/FloatRrdfilesCommand.php
+msgid "Filter by host template ID."
+msgstr ""
+
+#: lib/Console/Command/FloatRrdfilesCommand.php
+msgid "Filter by graph template ID."
+msgstr ""
+
+#: lib/Console/Command/FloatRrdfilesCommand.php
+msgid "Comma-separated local graph IDs."
+msgstr ""
+
+#: lib/Console/Command/FloatRrdfilesCommand.php
+msgid "Optional RRD step value."
+msgstr ""
+
+#: lib/Console/Command/FloatRrdfilesCommand.php
+msgid "Force execution."
+msgstr ""
+
+#: lib/Console/Command/FloatRrdfilesCommand.php
+msgid "Resume previous float operation."
+msgstr ""
+
+#: lib/Console/Command/GenManifestCommand.php
+msgid "Generate or inspect a Package Author package.manifest file."
+msgstr ""
+
+#: lib/Console/Command/GenManifestCommand.php
+msgid "Path to a writable directory containing packages."
+msgstr ""
+
+#: lib/Console/Command/GenManifestCommand.php
+msgid "List the values for the manifest file instead of generating."
+msgstr ""
+
+#: lib/Console/Command/GenManifestCommand.php
+msgid "Create the package.manifest file."
+msgstr ""
+
+#: lib/Console/Command/GenerateKeyCommand.php
+msgid "Generate a Package Author certificate and key pair."
+msgstr ""
+
+#: lib/Console/Command/GenerateKeyCommand.php
+msgid "Generate a new key pair."
+msgstr ""
+
+#: lib/Console/Command/GenerateKeyCommand.php
+msgid "Replace the existing key pair."
+msgstr ""
+
+#: lib/Console/Command/GenerateKeyCommand.php
+msgid "Registered Author Name."
+msgstr ""
+
+#: lib/Console/Command/GenerateKeyCommand.php
+msgid "Registered Author Homepage."
+msgstr ""
+
+#: lib/Console/Command/GenerateKeyCommand.php
+msgid "Registered Author Email."
+msgstr ""
+
+#: lib/Console/Command/GenerateKeyCommand.php
+msgid "Registered Author Country."
+msgstr ""
+
+#: lib/Console/Command/GenerateKeyCommand.php
+msgid "Registered Author State or Province."
+msgstr ""
+
+#: lib/Console/Command/GenerateKeyCommand.php
+msgid "Registered Author Organization."
+msgstr ""
+
+#: lib/Console/Command/GenerateKeyCommand.php
+msgid "Registered Author Organizational Unit."
+msgstr ""
+
+#: lib/Console/Command/GenerateKeyCommand.php
+msgid "Certificate validity in days."
+msgstr ""
+
+#: lib/Console/Command/GenerateKeyCommand.php
+msgid "Path to an existing private key."
+msgstr ""
+
+#: lib/Console/Command/GenerateKeyCommand.php
+msgid "Path to an existing public key."
+msgstr ""
+
+#: lib/Console/Command/HostUpdateTemplateCommand.php
+msgid "Update Cacti devices with the latest Device Template."
+msgstr ""
+
+#: lib/Console/Command/HostUpdateTemplateCommand.php
+msgid "The host_id to reapply templates to, or 'all'."
+msgstr ""
+
+#: lib/Console/Command/HostUpdateTemplateCommand.php
+msgid "Device Template ID to refresh."
+msgstr ""
+
+#: lib/Console/Command/HostUpdateTemplateCommand.php
+msgid "Alias for --host-template."
+msgstr ""
+
+#: lib/Console/Command/HostUpdateTemplateCommand.php
+msgid "List all available Device Templates."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+msgid "Import a signed Cacti Package (.xml.gz) from the command line."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+msgid "The name of the gzipped package file to import."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+#: lib/Console/Command/ImportTemplateCommand.php
+msgid "Use a specific Data Source Profile ID when importing."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+msgid "Output the info section of the package without importing."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+msgid "Preview the package import without making changes."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+#: lib/Console/Command/ImportTemplateCommand.php
+msgid "Use the default system Data Source Profile."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+msgid "Use the package Data Source Profile."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+#: lib/Console/Command/ImportTemplateCommand.php
+msgid "Remove orphaned elements not in the new template version."
+msgstr ""
+
+#: lib/Console/Command/ImportPackageCommand.php
+#: lib/Console/Command/ImportTemplateCommand.php
+msgid "Replace Data Query Suggested Value Patterns."
+msgstr ""
+
+#: lib/Console/Command/ImportTemplateCommand.php
+msgid "Import a Cacti XML template from the command line."
+msgstr ""
+
+#: lib/Console/Command/ImportTemplateCommand.php
+msgid "The name of the XML file to import."
+msgstr ""
+
+#: lib/Console/Command/ImportTemplateCommand.php
+msgid "Preview the Template Import without importing."
+msgstr ""
+
+#: lib/Console/Command/InputWhitelistCommand.php
+msgid "Audit or update the Data Input whitelist file."
+msgstr ""
+
+#: lib/Console/Command/InputWhitelistCommand.php
+msgid "Audit but do not update the whitelist file."
+msgstr ""
+
+#: lib/Console/Command/InputWhitelistCommand.php
+msgid "Update the whitelist file with latest information."
+msgstr ""
+
+#: lib/Console/Command/InputWhitelistCommand.php
+msgid "Push out Data Input Methods when input strings change."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Run the Cacti CLI installer or upgrader."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Load install options from an INI file."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Load install options from a JSON file."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Default installer language."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Install mode."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Collection profile ID."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "RRDtool version."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Default UI theme."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Cron interval."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Automation enabled setting."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Automation IP range."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Notify admin (true/false)."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Admin email address."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Path option (key:value)."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "SNMP option (key:value)."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Table check option."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Template option."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Accept the End User License Agreement."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Execute the installation or upgrade."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Force installation even if checks warn."
+msgstr ""
+
+#: lib/Console/Command/InstallCactiCommand.php
+msgid "Enable installer debug logging."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Create or verify MD5 checksums of a Cacti installation."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Base directory to search from."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Create an MD5 checksum file instead of verifying."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Overwrite an existing checksum file when creating."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Log additional output to aid in diagnosing issues."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Return only the exit status."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Show both stored and computed hashes on mismatch."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Alias for --show."
+msgstr ""
+
+#: lib/Console/Command/Md5SumCommand.php
+msgid "Checksum file path (defaults to .md5sum in basedir)."
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Move Cacti devices from one data collector poller to another."
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Source Poller ID to move devices from."
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Destination Poller ID to move devices to."
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Comma-separated host IDs to migrate."
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Migrate all devices off the source poller."
+msgstr ""
+
+#: lib/Console/Command/MigratePollerCommand.php
+msgid "Suppress confirmation prompts and verbose output."
+msgstr ""
+
+#: lib/Console/Command/PermissionsHelper.php
+msgid "Item type: graph, tree, host, or graph_template."
+msgstr ""
+
+#: lib/Console/Command/PermissionsHelper.php
+msgid "Target item ID."
+msgstr ""
+
+#: lib/Console/Command/PermissionsHelper.php
+msgid "Host ID used with --list-graphs."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Install, enable, disable, or uninstall one or more Cacti plugins."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Plugin directory name (repeatable)."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Run a pending plugin upgrade."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Install the plugin(s)."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Enable the plugin(s)."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Disable the plugin(s)."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Uninstall the plugin(s)."
+msgstr ""
+
+#: lib/Console/Command/PluginManageCommand.php
+msgid "Grant all plugin realm permissions to admin accounts."
+msgstr ""
+
+#: lib/Console/Command/PollerDataSourcesReapplyNamesCommand.php
+msgid "Recalculate Data Source names for selected hosts and filters."
+msgstr ""
+
+#: lib/Console/Command/PollerDataSourcesReapplyNamesCommand.php
+msgid "Data Template name or Data Source title filter."
+msgstr ""
+
+#: lib/Console/Command/PollerGraphsReapplyNamesCommand.php
+msgid "Reapply Cacti graph naming rules to existing graphs in bulk."
+msgstr ""
+
+#: lib/Console/Command/PollerGraphsReapplyNamesCommand.php
+msgid "Graph Template name or Graph title filter."
+msgstr ""
+
+#: lib/Console/Command/PollerOutputEmptyCommand.php
+msgid "Process remaining entries in the poller_output table."
+msgstr ""
+
+#: lib/Console/Command/PollerReindexHostsCommand.php
+msgid "Reindex Cacti device data queries in parallel."
+msgstr ""
+
+#: lib/Console/Command/PollerReindexHostsCommand.php
+msgid "Host ID or 'all' to reindex all hosts."
+msgstr ""
+
+#: lib/Console/Command/PollerReindexHostsCommand.php
+msgid "Data Query ID or 'all'."
+msgstr ""
+
+#: lib/Console/Command/PollerReindexHostsCommand.php
+msgid "Filter hosts by description SQL LIKE pattern."
+msgstr ""
+
+#: lib/Console/Command/PollerReindexHostsCommand.php
+#: lib/Console/Command/PushOutHostsCommand.php
+#: lib/Console/Command/RebuildPollerCacheCommand.php
+msgid "Number of worker threads."
+msgstr ""
+
+#: lib/Console/Command/PollerReindexHostsCommand.php
+msgid "Child thread ID."
+msgstr ""
+
+#: lib/Console/Command/PollerReindexHostsCommand.php
+msgid "Force Graph and Data Source Suggested Name re-mapping."
+msgstr ""
+
+#: lib/Console/Command/PollerReplicateCommand.php
+msgid "Synchronize Remote Data Collectors from the main poller."
+msgstr ""
+
+#: lib/Console/Command/PollerReplicateCommand.php
+msgid "Remote poller ID, or 0 for all enabled remote pollers."
+msgstr ""
+
+#: lib/Console/Command/PollerReplicateCommand.php
+msgid "Replication class: all, data, auth or settings."
+msgstr ""
+
+#: lib/Console/Command/PushOutHostsCommand.php
+msgid "Deprecated wrapper that delegates to poller:rebuild-cache."
+msgstr ""
+
+#: lib/Console/Command/PushOutHostsCommand.php
+msgid "Limit rebuild to a specific host ID or comma-separated IDs."
+msgstr ""
+
+#: lib/Console/Command/PushOutHostsCommand.php
+#: lib/Console/Command/RebuildPollerCacheCommand.php
+msgid "Limit rebuild to a device template ID."
+msgstr ""
+
+#: lib/Console/Command/PushOutHostsCommand.php
+#: lib/Console/Command/RebuildPollerCacheCommand.php
+msgid "Limit rebuild to a data template ID."
+msgstr ""
+
+#: lib/Console/Command/PushOutHostsCommand.php
+#: lib/Console/Command/RebuildPollerCacheCommand.php
+msgid "Force rebuild execution."
+msgstr ""
+
+#: lib/Console/Command/PushOutHostsCommand.php
+#: lib/Console/Command/RebuildPollerCacheCommand.php
+msgid "Suppress non-error output."
+msgstr ""
+
+#: lib/Console/Command/ReapplyNameFilter.php
+#: lib/Console/Command/ReorderDataQueryCommand.php
+msgid "Alias for --host-id."
+msgstr ""
+
+#: lib/Console/Command/RebuildPollerCacheCommand.php
+msgid "Rebuild the Cacti poller cache in parallel."
+msgstr ""
+
+#: lib/Console/Command/RebuildPollerCacheCommand.php
+msgid "Limit rebuild to a specific host ID."
+msgstr ""
+
+#: lib/Console/Command/RefreshCsrfCommand.php
+msgid "Display CSRF secret deprecation notice."
+msgstr ""
+
+#: lib/Console/Command/RemoveBrokenGraphsCommand.php
+msgid "Report or remove broken graphs that lack data sources."
+msgstr ""
+
+#: lib/Console/Command/RemoveBrokenGraphsCommand.php
+msgid "Display Graph Templates and counts of broken graphs."
+msgstr ""
+
+#: lib/Console/Command/RemoveBrokenGraphsCommand.php
+msgid "Remove broken graphs reported by --report."
+msgstr ""
+
+#: lib/Console/Command/RemoveDeviceCommand.php
+msgid "Remove Cacti devices matching IDs, hostnames, or descriptions."
+msgstr ""
+
+#: lib/Console/Command/RemoveDeviceCommand.php
+msgid "Host description or regex/substring to match."
+msgstr ""
+
+#: lib/Console/Command/RemoveDeviceCommand.php
+msgid "Hostname/IP or regex/substring to match."
+msgstr ""
+
+#: lib/Console/Command/RemoveDeviceCommand.php
+msgid "Comma-separated list of positive device IDs."
+msgstr ""
+
+#: lib/Console/Command/RemoveDeviceCommand.php
+msgid "Actually remove matched devices instead of dry-run listing."
+msgstr ""
+
+#: lib/Console/Command/RemoveDeviceCommand.php
+msgid "Suppress table output."
+msgstr ""
+
+#: lib/Console/Command/RemoveDeviceCommand.php
+msgid "Enable debug logging."
+msgstr ""
+
+#: lib/Console/Command/RemoveGraphsCommand.php
+msgid "Remove Cacti graphs matching host, template, or regex filters."
+msgstr ""
+
+#: lib/Console/Command/RemoveGraphsCommand.php
+msgid "Device ID to filter (repeatable)."
+msgstr ""
+
+#: lib/Console/Command/RemoveGraphsCommand.php
+msgid "Device Template ID to filter (repeatable)."
+msgstr ""
+
+#: lib/Console/Command/RemoveGraphsCommand.php
+msgid "Graph Template ID to filter (repeatable)."
+msgstr ""
+
+#: lib/Console/Command/RemoveGraphsCommand.php
+msgid "Graph ID to filter (repeatable)."
+msgstr ""
+
+#: lib/Console/Command/RemoveGraphsCommand.php
+msgid "Graph title regex to filter (repeatable)."
+msgstr ""
+
+#: lib/Console/Command/RemoveGraphsCommand.php
+msgid "Remove all graphs regardless of filters."
+msgstr ""
+
+#: lib/Console/Command/RemoveGraphsCommand.php
+msgid "Preserve data sources instead of removing them."
+msgstr ""
+
+#: lib/Console/Command/RemoveGraphsCommand.php
+msgid "Actually remove matching graphs."
+msgstr ""
+
+#: lib/Console/Command/RemoveGraphsCommand.php
+msgid "List matching graphs without removing them."
+msgstr ""
+
+#: lib/Console/Command/RemoveGraphsCommand.php
+msgid "List existing device templates."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Programmatically remove spikes from Cacti RRDfiles."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Path to the RRDfile to de-spike."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Spike removal method: stddev|fill|float|absolute."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Spike replacement method: last|avg|nan."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Allowed standard deviations +/-."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Incident start timestamp or datetime."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Incident end timestamp or datetime."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Maximum number of spikes to remove."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Absolute maximum value to remove."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Filter Data Sources inside the RRDfile."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Report changes without modifying the RRDfile."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Format output for HTML."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Back up the original RRDfile."
+msgstr ""
+
+#: lib/Console/Command/RemoveSpikesCommand.php
+msgid "Deprecated and ignored."
+msgstr ""
+
+#: lib/Console/Command/ReorderDataQueryCommand.php
+msgid "Re-order Cacti Data Queries for a device or system in batch mode."
+msgstr ""
+
+#: lib/Console/Command/ReorderDataQueryCommand.php
+msgid "Device ID to reindex, or 'all'."
+msgstr ""
+
+#: lib/Console/Command/ReorderDataQueryCommand.php
+msgid "Data Query ID to reindex, or 'all'."
+msgstr ""
+
+#: lib/Console/Command/RepairDatabaseCommand.php
+msgid "Repair Cacti database tables and restore orphaned records."
+msgstr ""
+
+#: lib/Console/Command/RepairDatabaseCommand.php
+msgid "Repair database tables."
+msgstr ""
+
+#: lib/Console/Command/RepairDatabaseCommand.php
+msgid "Force repair operations."
+msgstr ""
+
+#: lib/Console/Command/RepairDatabaseCommand.php
+msgid "Run on local remote collector database."
+msgstr ""
+
+#: lib/Console/Command/RepairDatabaseCommand.php
+msgid "Use USE_FRM when repairing tables."
+msgstr ""
+
+#: lib/Console/Command/RepairGraphsCommand.php
+msgid "Repair graph to data source relationships."
+msgstr ""
+
+#: lib/Console/Command/RepairGraphsCommand.php
+msgid "Host ID to repair (empty for all hosts)."
+msgstr ""
+
+#: lib/Console/Command/RepairGraphsCommand.php
+msgid "Data template ID to repair."
+msgstr ""
+
+#: lib/Console/Command/RepairGraphsCommand.php
+msgid "Graph template ID to repair."
+msgstr ""
+
+#: lib/Console/Command/RepairGraphsCommand.php
+msgid "Show SQL statements for the repair."
+msgstr ""
+
+#: lib/Console/Command/RepairGraphsCommand.php
+msgid "Perform the repair."
+msgstr ""
+
+#: lib/Console/Command/RepairTemplatesCommand.php
+msgid "Check or repair damaged Data and Graph Templates missing hashes."
+msgstr ""
+
+#: lib/Console/Command/RepairTemplatesCommand.php
+msgid "Perform the repair instead of checking only."
+msgstr ""
+
+#: lib/Console/Command/RrdresizeCommand.php
+msgid "Resize RRDfiles and reassign Data Templates."
+msgstr ""
+
+#: lib/Console/Command/RrdresizeCommand.php
+msgid "Target Data Template ID."
+msgstr ""
+
+#: lib/Console/Command/RrdresizeCommand.php
+msgid "Backup directory path."
+msgstr ""
+
+#: lib/Console/Command/RrdresizeCommand.php
+msgid "List known Data Templates."
+msgstr ""
+
+#: lib/Console/Command/RrdresizeCommand.php
+msgid "Simulate changes without modifying files."
+msgstr ""
+
+#: lib/Console/Command/ShowPermsCommand.php
+msgid "Audit and display Cacti database permissions."
+msgstr ""
+
+#: lib/Console/Command/ShowPermsCommand.php
+msgid "Output permissions as JSON."
+msgstr ""
+
+#: lib/Console/Command/ShowPermsCommand.php
+msgid "Include raw SQL GRANT statements."
+msgstr ""
+
+#: lib/Console/Command/ShowPermsCommand.php
+msgid "Alias for --grant."
+msgstr ""
+
+#: lib/Console/Command/SpliceRrdCommand.php
+msgid "Splice historical data from an old RRDfile into a new RRDfile."
+msgstr ""
+
+#: lib/Console/Command/SpliceRrdCommand.php
+msgid "Source RRDfile containing historical data."
+msgstr ""
+
+#: lib/Console/Command/SpliceRrdCommand.php
+msgid "Target RRDfile to merge data into."
+msgstr ""
+
+#: lib/Console/Command/SpliceRrdCommand.php
+msgid "Destination output RRDfile path."
+msgstr ""
+
+#: lib/Console/Command/SpliceRrdCommand.php
+msgid "File owner for the resulting RRDfile."
+msgstr ""
+
+#: lib/Console/Command/SpliceRrdCommand.php
+msgid "Create a backup of the new RRDfile."
+msgstr ""
+
+#: lib/Console/Command/SpliceRrdCommand.php
+msgid "Overwrite --newrrd in place."
+msgstr ""
+
+#: lib/Console/Command/SpliceRrdCommand.php
+msgid "Simulate splicing without writing."
+msgstr ""
+
+#: lib/Console/Command/SqlTableToPhpCommand.php
+msgid "Generate Cacti PHP table-creation schema arrays from an existing SQL table."
+msgstr ""
+
+#: lib/Console/Command/SqlTableToPhpCommand.php
+msgid "The table to export."
+msgstr ""
+
+#: lib/Console/Command/SqlTableToPhpCommand.php
+msgid "Plugin name if generating plugin_db_changes_execute() code."
+msgstr ""
+
+#: lib/Console/Command/SqlTableToPhpCommand.php
+msgid "Generate db_update_table() format instead of db_table_create()."
+msgstr ""
+
+#: lib/Console/Command/StructureRraPathsCommand.php
+msgid "Convert Cacti RRDfiles from legacy flat paths to structured RRA paths."
+msgstr ""
+
+#: lib/Console/Command/StructureRraPathsCommand.php
+msgid "Limit restructuring to a single device ID."
+msgstr ""
+
+#: lib/Console/Command/StructureRraPathsCommand.php
+msgid "Limit restructuring to a device template ID."
+msgstr ""
+
+#: lib/Console/Command/StructureRraPathsCommand.php
+msgid "Confirm executing file moves and database updates."
+msgstr ""
+
+#: lib/Console/Command/UpdateHeartbeatCommand.php
+msgid "Update RRDfile heartbeats and matching Cacti database records."
+msgstr ""
+
+#: lib/Console/Command/UpdateHeartbeatCommand.php
+msgid "New heartbeat in seconds."
+msgstr ""
+
+#: lib/Console/Command/UpdateHeartbeatCommand.php
+msgid "Only update data sources with this heartbeat."
+msgstr ""
+
+#: lib/Console/Command/UpdateHeartbeatCommand.php
+msgid "Only update data sources using this template ID."
+msgstr ""
+
+#: lib/Console/Command/UpdateHeartbeatCommand.php
+msgid "List all Data Templates."
+msgstr ""
+
+#: lib/Console/Command/UpdateHeartbeatCommand.php
+msgid "List all supported heartbeats."
+msgstr ""
+
+#: lib/Console/Command/UpdateHeartbeatCommand.php
+msgid "List all Data Source Profiles and heartbeats."
+msgstr ""
+
+#: lib/Console/Command/UpdateHeartbeatCommand.php
+msgid "Also update impacted Data Source Profile heartbeats."
+msgstr ""
+
+#: lib/Console/Command/UpgradeDatabaseCommand.php
+msgid "Upgrade the Cacti database schema to the current version."
+msgstr ""
+
+#: lib/Console/Command/UpgradeDatabaseCommand.php
+msgid "Force the starting Cacti version."
+msgstr ""
+
+#: lib/Console/Command/UpgradeDatabaseCommand.php
+msgid "Perform action on the local remote collector database."
+msgstr ""
+
+#: lib/Console/Command/UpgradeDatabaseCommand.php lib/installer.php
+msgid "Before upgrading, stop polling and other writes, and back up the database, configuration, plugins and RRD files. Verify that the backup can be restored. Schema changes cannot generally be rolled back as one transaction. Restore the matching database and files together if recovery is required. See docs/INSTALLER_RECOVERY.md."
+msgstr ""
+
+#: lib/Console/Command/UpgradeDatabaseCommand.php
+msgid "Unexpected upgrade failure. Preserve the installer report and follow docs/INSTALLER_RECOVERY.md before retrying."
+msgstr ""
+
+#: lib/Console/Command/VersionCommand.php
+msgid "Display Cacti version and upgrade diagnostics."
+msgstr ""
+
+#: lib/Console/Command/VersionCommand.php
+msgid "Show development upgrade version (generated)."
+msgstr ""
+
+#: lib/Console/Command/VersionCommand.php
+msgid "No headers."
+msgstr ""
+
+#: lib/Console/Command/VersionCommand.php
+msgid "Show debug testing and matrix."
+msgstr ""
+
+#: lib/Console/Completion.php
+#, php-format
+msgid "unsupported shell '%s'; use bash, zsh or fish"
+msgstr ""
+
+#: lib/Console/Completion.php
+msgid "could not detect the shell; pass bash, zsh or fish"
+msgstr ""
+
+#: lib/Console/Help.php
+msgid "Required:"
+msgstr ""
+
+#: lib/Console/Help.php
+msgid "Show this help."
+msgstr ""
+
+#: lib/Console/Help.php
+msgid "Optional:"
+msgstr ""
+
+#: lib/Console/Help.php
+#, php-format
+msgid "(default: %s)"
+msgstr ""
+
+#: lib/Console/Help.php
+msgid "(may be repeated)"
+msgstr ""
+
+#: lib/Console/Output/Console.php
+msgid "Please type an answer."
+msgstr ""
+
+#: lib/Console/Output/Console.php
+msgid "Please answer yes or no."
+msgstr ""
+
+#: lib/Console/Output/Console.php
+msgid "Please choose one of the numbers shown."
+msgstr ""
+
+#: lib/Console/Output/Console.php
+#, php-format
+msgid "\"%s\" has no default answer and there is no terminal to ask on."
 msgstr ""
 
 #: lib/Plugin/PluginArchive.php
@@ -21934,10 +23875,6 @@ msgid "SNMP Notification Receivers"
 msgstr ""
 
 #: managers.php
-msgid "Id"
-msgstr ""
-
-#: managers.php
 msgid "No SNMP Notification Receivers"
 msgstr ""
 
@@ -23339,6 +25276,30 @@ msgstr ""
 
 #: poller.php
 msgid "NOTE: A second Cacti data collector has been added.  Therefore, enabling boost automatically!"
+msgstr ""
+
+#: poller.php
+msgid "Do not write the poller wait and timing lines."
+msgstr ""
+
+#: poller.php
+msgid "Write the wait lines at any logging level; -vv and -vvv add the timing lines."
+msgstr ""
+
+#: poller.php
+msgid "The poller ran, or did not need to: help, version, a run too soon after the last,"
+msgstr ""
+
+#: poller.php
+msgid "a database still to be upgraded, or a missing spine binary (logged as an error)."
+msgstr ""
+
+#: poller.php
+msgid "Stopped by SIGTERM or SIGINT, after it ends the polling processes still running."
+msgstr ""
+
+#: poller.php
+msgid "Invalid arguments, or polling is disabled for the system or this poller."
 msgstr ""
 
 #: poller_automation.php

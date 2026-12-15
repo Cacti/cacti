@@ -22,18 +22,15 @@
  +-------------------------------------------------------------------------+
 */
 
-require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+use Cacti\Console\Command\ShowPermsCommand;
+use Cacti\Console\Testing\ConsoleTester;
 
 beforeAll(function () {
-	// Start request coverage before the source slice loads so its lines are credited to cli/show_perms.php.
 	require_once dirname(__DIR__, 2) . '/Helpers/RequestCoverage.php';
-
-	// cli/show_perms.php runs when loaded, so load only its formatting function.
-	cacti_fixture_source_function(dirname(__DIR__, 3) . '/cli/show_perms.php', 'format_permissions', '');
 });
 
 test('format_permissions prints every grant of the nested db_get_permissions() shape', function () {
-	$output = format_permissions([
+	$output = ShowPermsCommand::formatPermissions([
 		'cacti' => ['SELECT' => true, 'INSERT' => false, 'SELECT ON poller_item' => true],
 		'mysql' => ['SELECT' => false],
 	]);
@@ -54,7 +51,7 @@ test('format_permissions prints every grant of the nested db_get_permissions() s
 });
 
 test('format_permissions keeps each permission under its own database', function () {
-	$blocks = array_values(array_filter(preg_split('/^ (?:cacti|mysql)$/m', format_permissions([
+	$blocks = array_values(array_filter(preg_split('/^ (?:cacti|mysql)$/m', ShowPermsCommand::formatPermissions([
 		'cacti' => ['SELECT' => true],
 		'mysql' => ['DELETE' => false],
 	])), 'trim'));
@@ -66,43 +63,22 @@ test('format_permissions keeps each permission under its own database', function
 });
 
 test('format_permissions prints nothing for an empty permission set', function () {
-	expect(format_permissions([]))->toBe('');
+	expect(ShowPermsCommand::formatPermissions([]))->toBe('');
 });
 
-/**
- * Run the unchanged output section of cli/show_perms.php for a permission set
- * and return what it printed.
- *
- * @param array $perms  Permissions as returned by db_get_permissions()
- * @param bool  $json   Whether the --json option was given
- *
- * @return string The printed output
- */
 function show_perms_output(array $perms, bool $json) : string {
-	$region = cacti_fixture_source_region(
-		dirname(__DIR__, 3) . '/cli/show_perms.php',
-		'/^(if \(\$output_json\) \{.*?^\}\n)/ms',
-		''
-	);
+	$command = new ShowPermsCommand(perms_provider: static fn () => $perms);
+	$run     = ConsoleTester::of($command)->run($json ? ['show_perms', '--json'] : ['show_perms']);
 
-	$output_json   = $json;
-	$output_grants = false;
+	expect($run->status)->toBe(0, $run->errors);
 
-	ob_start();
-
-	try {
-		require $region;
-	} finally {
-		$output = ob_get_clean();
-	}
-
-	return $output;
+	return $run->output;
 }
 
 test('the command prints the formatted permissions of every database', function () {
 	$output = show_perms_output(['cacti' => ['SELECT' => true], 'mysql' => ['DELETE' => false]], false);
 
-	expect($output)->toBe(format_permissions(['cacti' => ['SELECT' => true], 'mysql' => ['DELETE' => false]]))
+	expect($output)->toBe(ShowPermsCommand::formatPermissions(['cacti' => ['SELECT' => true], 'mysql' => ['DELETE' => false]]))
 		->and($output)->toContain(' mysql' . PHP_EOL);
 });
 

@@ -19,14 +19,10 @@ require $root . '/tests/Helpers/FixtureCoverage.php';
 require $root . '/include/vendor/autoload.php';
 require $root . '/tests/Helpers/SourceSlice.php';
 
-function db_fetch_cell(string $sql) : int {
-	$GLOBALS['lock_queries'][] = $sql;
-
-	return 1;
-}
+require_once $root . '/lib/CactiPath.php';
 
 function db_fetch_cell_prepared(string $sql, array $params) : int {
-	$GLOBALS['lock_queries'][] = $params[0];
+	$GLOBALS['lock_queries'][] = [$sql, $params];
 
 	return 1;
 }
@@ -60,17 +56,14 @@ try {
 		];
 	}
 
-	ob_start();
+	$errors = \Cacti\Console\Output\Stream::memory();
+	$out    = new \Cacti\Console\Output\Console(\Cacti\Console\Output\Stream::memory(), $errors);
+	$result = cacti_fixture_source_block($root . '/lib/Console/Command/StructureRraPathsCommand.php', __NAMESPACE__,
+		'/^(\t\t\tforeach \(\$dataSources as \$info\) \{.*?^\t\t\t\})/ms',
+		['dataSources' => $rows, 'doneCount' => 0, 'warnCount' => 0, 'skipCount' => 0, 'started' => false, 'out' => $out]);
+	$output = $errors->contents();
 
-	try {
-		$result = cacti_fixture_source_block($root . '/cli/structure_rra_paths.php', __NAMESPACE__,
-			'/^(foreach \(\$data_sources as \$info\) \{.*?^\})/ms',
-			['data_sources' => $rows, 'done_count' => 0, 'warn_count' => 0, 'skip_count' => 0, 'started' => false]);
-	} finally {
-		$output = (string) ob_get_clean();
-	}
-
-	if ($result['skip_count'] !== 3 || $result['warn_count'] !== 1 || $result['done_count'] !== 0) {
+	if ($result['skipCount'] !== 3 || $result['warnCount'] !== 1 || $result['doneCount'] !== 0) {
 		throw new \RuntimeException('Expected both external RRDs and the correctly placed managed RRD to be skipped');
 	}
 
@@ -82,8 +75,10 @@ try {
 		throw new \RuntimeException('Manual files and their proposed destinations must stay untouched');
 	}
 
-	if ($GLOBALS['lock_queries'] !== ["SELECT GET_LOCK('boost.single_ds.3', 1)", "SELECT RELEASE_LOCK('boost.single_ds.3')",
-		"SELECT GET_LOCK('boost.single_ds.4', 1)", 'boost.single_ds.4']) {
+	if ($GLOBALS['lock_queries'] !== [
+		['SELECT GET_LOCK(?, 1)', ['boost.single_ds.3']], ['SELECT RELEASE_LOCK(?)', ['boost.single_ds.3']],
+		['SELECT GET_LOCK(?, 1)', ['boost.single_ds.4']], ['SELECT RELEASE_LOCK(?)', ['boost.single_ds.4']],
+	]) {
 		throw new \RuntimeException('Only managed files should acquire and release a migration lock');
 	}
 } finally {

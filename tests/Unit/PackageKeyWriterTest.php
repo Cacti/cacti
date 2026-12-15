@@ -119,10 +119,10 @@ test('package_key_paths_match and package_key_tighten_permissions handle canonic
 	}
 });
 
-test('cli/genkey.php uses package_key_writer helpers instead of raw file_put_contents on private keys', function () : void {
-	$source = file_get_contents(dirname(__DIR__, 2) . '/cli/genkey.php');
+test('lib/Console/Command/GenerateKeyCommand.php uses package_key_writer helpers instead of raw file_put_contents on private keys', function () : void {
+	$source = file_get_contents(dirname(__DIR__, 2) . '/lib/Console/Command/GenerateKeyCommand.php');
 	expect($source)->not->toBeFalse();
-	expect($source)->toContain("require_once(CACTI_PATH_LIBRARY . '/package_key_writer.php');");
+	expect($source)->toContain("require_once \$root . '/lib/package_key_writer.php';");
 	expect($source)->toContain('package_key_ensure_directory($keypair_path)');
 	expect($source)->toContain('package_key_write_private($privKey, $key_file)');
 	expect($source)->not->toContain('file_put_contents("$keypair_path/package.key"');

@@ -12,7 +12,7 @@ if (PHP_SAPI !== 'cli') {
  * Coverage probe for the account administration hardening (#9017).
  *
  * Runs the checked-in user_group_copy() and the unchanged copy action of
- * user_group_admin.php, the permission grant loop of cli/add_perms.php, the
+ * user_group_admin.php, the permission grant loop of lib/Console/Command/AddPermsCommand.php, the
  * disabled guest session check of include/auth.php and the log path check of
  * settings.php against a fixture database and request.
  *
@@ -177,12 +177,12 @@ $GLOBALS['fixture_log']     = [];
 check($GLOBALS['fixture_messages'] === [2], 'The copy action did not report the group it could not copy');
 check(count(array_keys($GLOBALS['fixture_log'], 'commit', true)) === 2, 'The copy action did not copy the other groups');
 
-// 2. cli/add_perms.php expires the cached permissions of every user it grants an item to.
+// 2. lib/Console/Command/AddPermsCommand.php expires the cached permissions of every user it grants an item to.
 $GLOBALS['fixture_log'] = [];
 \cacti_fixture_source_block(
-	$root . '/cli/add_perms.php',
+	$root . '/lib/Console/Command/AddPermsCommand.php',
 	__NAMESPACE__,
-	'/^(\\tforeach \\(\\$userIds as \\$id\\) \\{\\n.*?\\n\\t\\}\\n)/ms',
+	'/^(\t\tforeach \(\$userIds as \$id\) \{\n.*?\n\t\t\}\n)/ms',
 	['userIds' => ['3', '4'], 'itemId' => 12, 'itemType' => 3]
 );
 check($GLOBALS['fixture_log'] === ['user_auth_perms ["3",12,3]', 'reset 3', 'user_auth_perms ["4",12,3]', 'reset 4'], 'add_perms did not reset each user\'s permissions: ' . json_encode($GLOBALS['fixture_log']));

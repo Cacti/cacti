@@ -24,6 +24,9 @@
 
 namespace CactiInstallerChangedFixture;
 
+use Cacti\Console\Command\InstallCactiCommand;
+use Cacti\Console\Command\UpgradeDatabaseCommand;
+use Cacti\Console\Testing\ConsoleTester;
 use LogicException;
 use RuntimeException;
 use Throwable;
@@ -670,11 +673,12 @@ cacti_fixture_map_require($root . '/install/step_json.php', [
 	42 => "return;\n",
 ]);
 
+// step_json.php already defined IN_CACTI_INSTALL in this process.
+$reportBootstrap                = [25 => '', 26 => '// auth stubbed'];
 $GLOBALS['cacti_realm_allowed'] = false;
 
 try {
-	cacti_fixture_map_require($root . '/install/report.php', [
-		26 => "// auth stubbed\n",
+	cacti_fixture_map_require($root . '/install/report.php', $reportBootstrap + [
 		30 => "throw new RuntimeException('forbidden');\n",
 	]);
 } catch (RuntimeException $error) {
@@ -687,8 +691,7 @@ $GLOBALS['cacti_realm_allowed']                                          = true;
 $GLOBALS['cacti_db']['settings']['maintenance_lastrun_installer_report'] = '';
 
 try {
-	cacti_fixture_map_require($root . '/install/report.php', [
-		26 => "// auth stubbed\n",
+	cacti_fixture_map_require($root . '/install/report.php', $reportBootstrap + [
 		37 => "throw new RuntimeException('not found');\n",
 	]);
 
@@ -700,9 +703,7 @@ try {
 }
 
 $GLOBALS['cacti_db']['settings']['maintenance_lastrun_installer_report'] = '{"ok":true}';
-cacti_fixture_map_require($root . '/install/report.php', [
-	26 => "// auth stubbed\n",
-]);
+cacti_fixture_map_require($root . '/install/report.php', $reportBootstrap);
 
 $preflightCli = [
 	25 => "// skipped production autoload\n",
@@ -746,74 +747,114 @@ try {
 	}
 }
 
-cacti_fixture_map_fragment($root . '/cli/install_cacti.php', 261, 313, <<<'PHP'
-if (!class_exists('Installer', false)) {
-	class Installer {
-		public const MODE_UPGRADE = 3;
-		public const STEP_INSTALL_CONFIRM = 10;
-		public const STEP_INSTALL = 97;
-		public const STEP_COMPLETE = 98;
-		public const STEP_ERROR = 99;
-		public static function beginInstall($time, $installer = null) : bool { return true; }
-		public static function getCompletionWarnings() : array { return ['collector']; }
-	}
-}
-$should_install = true;
-$force_install = false;
-$installer = new class {
-	private int $calls = 0;
-	public function getStep() {
-		$this->calls++;
-		return $this->calls === 1 ? 10 : 98;
-	}
-	public function getMode() { return 3; }
-	public function getUpgradePlan() {
-		return new class {
-			public function encode() { return '{}'; }
-		};
-	}
-	public function getErrors() { return []; }
-};
-PHP);
+// Run both native commands with their real option parsing, control flow and
+// streams. Substitute the Cacti bootstrap and migration dependencies only.
+class CliInstaller {
+	public const MODE_UPGRADE         = 3;
+	public const STEP_INSTALL_CONFIRM = 10;
+	public const STEP_COMPLETE        = 98;
+	private int $step                 = self::STEP_INSTALL_CONFIRM;
 
-// cli/upgrade_database.php loop: the migration function is resolved by line
-// 177 so each run selects a missing, succeeding, or failing-verification path.
-$upgradePrefix = <<<'PHP'
-$cacti_version_codes = ['1.2.22' => 'h', '1.3.0' => 'h'];
-$old_cacti_version = '1.2.22';
-if (!function_exists('cacti_fixture_upgrade_target')) {
-	function cacti_fixture_upgrade_target() : void {}
-	function cacti_fixture_upgrade_throws() : void { throw new RuntimeException('migration-fixture'); }
+	public static function beginInstall($time, $installer) : bool {
+		$installer->step = self::STEP_COMPLETE;
+
+		return true;
+	}
+
+	public static function getCompletionWarnings() : array {
+		return ['collector'];
+	}
+
+	public function getStep() : int {
+		return $this->step;
+	}
+
+	public function getMode() : int {
+		return self::MODE_UPGRADE;
+	}
+
+	public function getUpgradePlan() : \Cacti\Installer\UpgradePlan {
+		return new \Cacti\Installer\UpgradePlan('1.2.22', '1.3.0', ['1.3.0']);
+	}
+
+	public function getErrors() : array {
+		return [];
+	}
 }
+class_alias(CliInstaller::class, 'Installer');
+
+function fixtureMigration() : void {
+	if ($GLOBALS['cacti_fixture_upgrade_case'] === 'thrown migration') {
+		throw new RuntimeException('migration-fixture');
+	}
+}
+
+function fixtureSchema($upgrade, &$drift) : string {
+	return $GLOBALS['cacti_fixture_upgrade_case'] === 'failed verification'
+		? 'schema-fixture'
+		: \install_verify_schema_columns($upgrade, $drift);
+}
+
+foreach (['InstallCactiCommand', 'UpgradeDatabaseCommand'] as $command) {
+	$source       = $root . '/lib/Console/Command/' . $command . '.php';
+	$replacements = [];
+
+	foreach (file($source) as $offset => $line) {
+		$line = trim($line);
+
+		if ($line === 'use Cacti\Console\CactiBootstrap;') {
+			$replacements[$offset + 1] = 'use function CactiInstallerChangedFixture\{register_process_start, db_execute, format_cacti_version, fixtureSchema as install_verify_schema_columns};';
+		} elseif ($line === 'CactiBootstrap::bootCli($root);'
+			|| str_starts_with($line, 'include_once CACTI_PATH_LIBRARY')
+			|| (str_starts_with($line, 'require_once ') && !str_contains($line, '/Installer/'))) {
+			$replacements[$offset + 1] = '';
+		} elseif ($line === 'include $upgradeFile;') {
+			$replacements[$offset + 1] = <<<'PHP'
+$upgradeFunction = $GLOBALS['cacti_fixture_upgrade_case'] === 'missing function' ? 'fixtureMissing' : 'CactiInstallerChangedFixture\fixtureMigration';
 PHP;
+		}
+	}
+	cacti_fixture_map_require($source, $replacements);
+}
+
+$install = ConsoleTester::of(new InstallCactiCommand($root))->run(['system:install', '--install', '--accept-eula']);
+
+if ($install->status !== 0 || !str_contains($install->output, '1.2.22') || !str_contains($install->errors, 'collector')) {
+	throw new RuntimeException('system:install did not report its upgrade plan and completion warning');
+}
+
+$GLOBALS['cacti_version_codes'] = ['1.2.22' => 'h', '1.3.0' => 'h'];
+$upgrade                        = ConsoleTester::of(new UpgradeDatabaseCommand($root));
 
 foreach ([
-	'missing function'        => [[177 => "\$upgrade_function = 'cacti_fixture_upgrade_missing';"], 'failed', ['migration' => false]],
-	'verified upgrade'        => [[177 => "\$upgrade_function = 'cacti_fixture_upgrade_target';"], 'succeeded', ['migration' => true, 'schema' => true, 'authentication' => true, 'version' => true]],
-	'authentication warnings' => [[177 => "\$upgrade_function = 'cacti_fixture_upgrade_target';"], 'completed_with_warnings', ['migration' => true, 'schema' => true, 'authentication' => true, 'version' => true]],
-	'failed verification'     => [[
-		177 => "\$upgrade_function = 'cacti_fixture_upgrade_target';",
-		215 => "\t\t\t\t\$error   = \$operation === 'schema' ? 'schema-fixture' : \$verify();",
-	], 'failed', ['migration' => true, 'schema' => false]],
-	'thrown migration'    => [[177 => "\$upgrade_function = 'cacti_fixture_upgrade_throws';"], 'failed', ['migration' => false]],
-] as $case => [$replacements, $state, $operations]) {
+	'missing function'        => ['failed', ['migration' => false]],
+	'verified upgrade'        => ['succeeded', ['migration' => true, 'schema' => true, 'authentication' => true, 'version' => true]],
+	'authentication warnings' => ['completed_with_warnings', ['migration' => true, 'schema' => true, 'authentication' => true, 'version' => true]],
+	'failed verification'     => ['failed', ['migration' => true, 'schema' => false]],
+	'thrown migration'        => ['failed', ['migration' => false]],
+] as $case => [$state, $operations]) {
+	$GLOBALS['cacti_fixture_upgrade_case']  = $case;
 	$GLOBALS['cacti_fixture_auth_warnings'] = $case === 'authentication warnings' ? ['realms_without_provider' => [1009]] : [];
 	$GLOBALS['cacti_fixture_schema_drift']  = $case === 'authentication warnings' ? ['automation_devices.sysUptime'] : [];
-	ob_start();
-	cacti_fixture_map_fragment($root . '/cli/upgrade_database.php', 146, 275, $upgradePrefix, $replacements);
-	$upgradeOutput = ob_get_clean();
+	unset($GLOBALS['cacti_db']['settings']['maintenance_lastrun_installer_report']);
+	$result        = $upgrade->run(['database:upgrade', '--forcever=1.2.22']);
+	$upgradeOutput = $result->errors;
+
+	if ($result->status !== ($state === 'failed' ? 1 : 0)) {
+		throw new RuntimeException('database:upgrade returned the wrong status for the ' . $case . ' case: ' . $upgradeOutput);
+	}
 
 	if (str_contains($upgradeOutput, 'WARNING: Columns missing since before this upgrade, which no migration adds: automation_devices.sysUptime') !== ($state === 'completed_with_warnings')) {
-		throw new RuntimeException('cli/upgrade_database.php did not print the column drift for the ' . $case . ' case');
+		throw new RuntimeException('database:upgrade did not print the column drift for the ' . $case . ' case');
 	}
 
 	if (str_contains($upgradeOutput, 'WARNING: authentication-fixture') !== ($state === 'completed_with_warnings')) {
-		throw new RuntimeException('cli/upgrade_database.php did not print the authentication repairs for the ' . $case . ' case');
+		throw new RuntimeException('database:upgrade did not print the authentication repairs for the ' . $case . ' case');
 	}
 	$upgradeReport = json_decode($GLOBALS['cacti_db']['settings']['maintenance_lastrun_installer_report'], true);
 
 	if ($upgradeReport['state'] !== $state || array_column($upgradeReport['operations'], 'succeeded', 'operation') !== $operations) {
-		throw new RuntimeException('cli/upgrade_database.php mishandled the ' . $case . ' case');
+		throw new RuntimeException('database:upgrade mishandled the ' . $case . ' case');
 	}
 }
 

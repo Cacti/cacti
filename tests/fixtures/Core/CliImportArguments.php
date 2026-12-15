@@ -2,13 +2,9 @@
 declare(strict_types = 1);
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
-/*
- * Runs the argument handling blocks of cli/import_template.php and
- * cli/import_package.php from the checked-in source with stand-ins for the
- * database and the importer.
- */
-
-namespace Cacti\Test\CliImportArguments;
+use Cacti\Console\Command\ImportPackageCommand;
+use Cacti\Console\Command\ImportTemplateCommand;
+use Cacti\Console\Testing\ConsoleTester;
 
 if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
@@ -18,7 +14,26 @@ if (PHP_SAPI !== 'cli') {
 
 $root = dirname(__DIR__, 3);
 require $root . '/tests/Helpers/FixtureCoverage.php';
-require $root . '/tests/Helpers/SourceSlice.php';
+require $root . '/include/vendor/autoload.php';
+
+$directory = sys_get_temp_dir() . '/cacti-import-' . bin2hex(random_bytes(8));
+mkdir($directory, 0700);
+define('CACTI_PATH_LIBRARY', $directory);
+define('POLLER_ID', 1);
+
+foreach (['import.php', 'poller.php', 'utility.php', 'template.php', 'xml.php'] as $library) {
+	touch($directory . '/' . $library);
+}
+
+register_shutdown_function(static function () use ($directory) : void {
+	foreach (glob($directory . '/*') as $file) {
+		unlink($file);
+	}
+	rmdir($directory);
+});
+
+$file = $directory . '/template.xml';
+file_put_contents($file, '<cacti/>');
 
 function check(bool $condition, string $message) : void {
 	if (!$condition) {
@@ -45,9 +60,6 @@ function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orpha
 	return $info_only ? ['name' => 'Sample'] : false;
 }
 
-function display_help() : void {
-}
-
 /**
  * Stand-in for the importer that returns the result the current mode sets.
  *
@@ -61,6 +73,8 @@ function display_help() : void {
  */
 function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id,
 	bool $remove_orphans = false, bool $replace_svalues = false) : array|false {
+	$GLOBALS['profile'] = $profile_id;
+
 	return $GLOBALS['cli_import_result'];
 }
 
@@ -80,120 +94,47 @@ function import_display_results(array $import_debug_info, array $filestatus, boo
 
 $mode = $argv[1] ?? '';
 
+$tester                       = ConsoleTester::of(new ImportTemplateCommand());
+$args                         = ['template:import', '--filename=' . $file];
+$GLOBALS['cli_import_result'] = ['graph_template' => []];
+
 switch ($mode) {
 	case 'template-profile':
-		$block = '~\n(\tif \(\$profile_id > 0\) \{.*?\n\tif \(empty\(\$id\)\) \{.*?\n\t\})~s';
-
-		ob_start();
-		$locals = \cacti_fixture_source_block($root . '/cli/import_template.php', __NAMESPACE__, $block, ['profile_id' => 7, 'with_profile' => true]);
-		$output = (string) ob_get_clean();
-
-		check((string) $locals['id'] === '7', 'The requested profile is used when --with-profile is also given');
-		check(str_contains($output, "Ignoring '--with-profile'"), 'The conflicting option is reported');
-
-		ob_start();
-		$locals = \cacti_fixture_source_block($root . '/cli/import_template.php', __NAMESPACE__, $block, ['profile_id' => 7, 'with_profile' => false]);
-		ob_end_clean();
-
-		check((string) $locals['id'] === '7', 'The requested profile is used');
-
-		ob_start();
-		$locals = \cacti_fixture_source_block($root . '/cli/import_template.php', __NAMESPACE__, $block, ['profile_id' => 9, 'with_profile' => false]);
-		$output = (string) ob_get_clean();
-
-		check((string) $locals['id'] === '1' && str_contains($output, 'not found'), 'An unknown profile falls back to the default');
-
-		ob_start();
-		\cacti_fixture_source_block($root . '/cli/import_template.php', __NAMESPACE__, '~\n\t\t\tdefault:\n(\t\t\t\tprint .*?Invalid Argument.*?;)~s', ['arg' => '--bogus']);
-		$output = (string) ob_get_clean();
-
-		check(str_contains($output, '(--bogus)'), 'The invalid argument is named');
+		$run = $tester->run([...$args, '--profile-id=7', '--with-profile']);
+		check($run->status === 0 && $GLOBALS['profile'] === 7, 'Explicit profile takes precedence');
+		check(str_contains($run->errors, "Ignoring '--with-profile'"), 'The conflicting option is reported');
+		$run = $tester->run([...$args, '--profile-id=7']);
+		check($run->status === 0 && $GLOBALS['profile'] === 7, 'The requested profile is used');
+		$run = $tester->run([...$args, '--profile-id=9']);
+		check($run->status === 0 && $GLOBALS['profile'] === 1 && str_contains($run->errors, 'not found'), 'Unknown profile falls back to default');
+		$run = $tester->run([...$args, '--bogus']);
+		check($run->status !== 0 && str_contains($run->errors, '--bogus'), 'The invalid argument is named');
 
 		break;
 	case 'template-import-result':
-		$block = '~\n(\t\t\t\$debug_data = import_xml_data\(.*?\n\t\t\timport_display_results\([^\n]*;)~s';
-
-		$GLOBALS['cli_import_result'] = ['graph_template' => []];
-		\cacti_fixture_source_block($root . '/cli/import_template.php', __NAMESPACE__, $block, [
-			'xml_data'        => '<cacti/>',
-			'id'              => 1,
-			'remove_orphans'  => false,
-			'replace_svalues' => false,
-			'preview_only'    => true,
-			'import_messages' => [],
-			'messages'        => [],
-		]);
-
-		check(($GLOBALS['cli_display_call'] ?? null) === ['web' => false, 'preview' => true], 'A preview is printed as command line output, not web output');
-
-		$locals = \cacti_fixture_source_block($root . '/cli/import_template.php', __NAMESPACE__, '~\n(\t\$filename +=.*?\n\t\$profile_id +=[^\n]*;)~s');
-
-		check($locals['preview_only'] === false, 'The preview flag starts as a bool, as import_display_results() requires');
+		$run = $tester->run([...$args, '--preview']);
+		check($run->status === 0 && $GLOBALS['cli_display_call'] === ['web' => false, 'preview' => true], 'Preview is printed for the CLI');
+		$run = $tester->run($args);
+		check($run->status === 0 && $GLOBALS['cli_display_call'] === ['web' => false, 'preview' => false], 'Preview defaults to false');
 
 		break;
 	case 'template-import-failure':
-		$block = '~\n(\t\t\t\$debug_data = import_xml_data\(.*?\n\t\t\timport_display_results\([^\n]*;)~s';
-
-		register_shutdown_function(static function () : void {
-			$output = (string) ob_get_clean();
-
-			// exit() here skips the slicer's own cleanup, so remove its temporary copies
-			foreach (array_keys($GLOBALS['cacti_fixture_source_map'] ?? []) as $temporary) {
-				if (is_file($temporary)) {
-					unlink($temporary);
-				}
-			}
-
-			check(!isset($GLOBALS['cli_display_call']), 'A refused import does not reach the result printer');
-			check(str_contains($output, 'ERROR: The Template import failed'), 'A refused import is reported');
-			check(str_contains($output, 'ERROR: XML parse error.'), 'The reason recorded by the importer is printed');
-			check(substr_count($output, 'ERROR:') === 2, 'Message codes without text are skipped');
-
-			print "PASS: template-import-failure\n";
-
-			// the command line script exits 1 here; the probe runner needs 0 once the checks pass
-			exit(0);
-		});
-
 		$GLOBALS['cli_import_result'] = false;
-
-		ob_start();
-		\cacti_fixture_source_block($root . '/cli/import_template.php', __NAMESPACE__, $block, [
-			'xml_data'        => '<cacti/>',
-			'id'              => 1,
-			'remove_orphans'  => false,
-			'replace_svalues' => false,
-			'preview_only'    => false,
-			'import_messages' => [7, 99],
-			'messages'        => [7 => ['message' => 'XML parse error.']],
-		]);
-
-		check(false, 'A refused import ends the run');
+		$import_messages              = [7, 99];
+		$messages                     = [7 => ['message' => 'XML parse error.']];
+		$run                          = $tester->run($args);
+		check($run->status === 1 && !isset($GLOBALS['cli_display_call']), 'A refused import stops before printing results');
+		check(str_contains($run->errors, 'ERROR: The Template import failed'), 'A refused import is reported');
+		check(str_contains($run->errors, 'ERROR: XML parse error.'), 'The importer reason is printed');
+		check(substr_count($run->errors, 'ERROR:') === 2, 'Message codes without text are skipped');
 
 		break;
 	case 'package-info':
-		$package = tempnam(sys_get_temp_dir(), 'cacti-package-');
-
-		register_shutdown_function(static function () use ($package) : void {
-			$output = (string) ob_get_clean();
-
-			unlink($package);
-
-			check($output === '{"name":"Sample"}', 'The Package information is printed without a profile');
-
-			print "PASS: package-info\n";
-		});
-
-		ob_start();
-		\cacti_fixture_source_block($root . '/cli/import_package.php', __NAMESPACE__, '~\n(\tif \(\$info_only\) \{.*?\n\t\})~s',
-			['info_only' => true, 'filename' => $package, 'profile_id' => '', 'remove_orphans' => false, 'replace_svalues' => false, 'preview_only' => false]);
-
-		check(false, 'The information request ends the run');
+		$run = ConsoleTester::of(new ImportPackageCommand())->run(['package:import', '--filename=' . $file, '--info']);
+		check($run->status === 0 && trim($run->output) === '{"name":"Sample"}', 'Package information is printed without a profile');
 
 		break;
 	default:
-		fwrite(STDERR, "Unknown mode\n");
-
 		exit(2);
 }
 
