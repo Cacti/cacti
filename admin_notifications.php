@@ -689,7 +689,7 @@ function admin_notifications() {
 					);
 
 					$('#notificationReset').dialog({
-						modal: true,
+						modal: false,
 						resizable: false,
 						draggable: false,
 						width: 520,
