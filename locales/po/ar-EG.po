@@ -17784,11 +17784,11 @@ msgstr "دليل المكون الإضافي مفقود. انقر لإلغاء �
 msgid "Plugin is not compatible (Pre-1.x)"
 msgstr "المكون الإضافي غير متوافق (قبل الإصدار 1.x)"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 msgid "Plugin directories can not include spaces"
 msgstr "لا يمكن أن تتضمن أدلة المكونات الإضافية مسافات"
 
-#: plugins.php
+#: lib/plugins.php plugins.php
 #, php-format
 msgid "Plugin directory is not correct.  Should be '%s' but is '%s'"
 msgstr "دليل البرنامج المساعد غير صحيح.  يجب أن تكون \"%1$s\" ولكنها \"%2$s\""
@@ -20963,6 +20963,83 @@ msgstr "عنصر CDEF واحد أو أكثر قيد الاستخدام ولا ي
 #| msgid "Access Denied!  Domain template is not configured.  Please contact your Administrator."
 msgid "Access Denied!  Your account was disabled because it has not been used.  Contact your Cacti administrator."
 msgstr "تم رفض الوصول! قالب النطاق غير مُعدّ. يرجى الاتصال بالمسؤول."
+
+#: automation_graph_rules.php
+#, fuzzy
+#| msgid "No Tree Rules Found"
+msgid "Graph Rule not found."
+msgstr "لم يتم العثور على قواعد شجرة"
+
+#: automation_snmp.php
+#, fuzzy
+#| msgid "No SNMP Option Sets Found"
+msgid "SNMP Option Set not found."
+msgstr "لم يتم العثور على مجموعات خيارات SNMP"
+
+#: automation_templates.php
+#, fuzzy
+#| msgid "Color Template not found."
+msgid "Automation Template not found."
+msgstr "لم يتم العثور على قالب الألوان."
+
+#: cdef.php
+#, fuzzy
+#| msgid "VDEF not found."
+msgid "CDEF not found."
+msgstr "لم يتم العثور على VDEF."
+
+#: data_input.php
+#, fuzzy
+#| msgid "No Data Input Methods Found"
+msgid "Data Input Method or Field not found."
+msgstr "لا توجد طرق إدخال البيانات"
+
+#: data_source_profiles.php
+#, fuzzy
+#| msgid "No Data Source Profiles Found"
+msgid "Data Source Profile not found."
+msgstr "لم يتم العثور على ملفات تعريف مصدر البيانات"
+
+#: data_templates.php
+#, fuzzy
+#| msgid "Graph Template not found."
+msgid "Data Template not found."
+msgstr "لم يتم العثور على قالب الرسم البياني."
+
+#: host_templates.php
+#, fuzzy
+#| msgid "Aggregate Template not found."
+msgid "Device Template not found."
+msgstr "لم يتم العثور على القالب التجميعي."
+
+#: lib/plugins.php
+#, php-format
+msgid "The setup.php of Plugin %s has errors and could not be loaded.  See the Cacti log for details."
+msgstr ""
+
+#: managers.php
+#, fuzzy
+#| msgid "SNMP Notification Receivers"
+msgid "SNMP Notification Receiver not found."
+msgstr "استقبال إشعارات SNMP"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin %s can not be installed.  It is not compatible, %s"
+msgstr "لا يمكن فرض إلغاء تثبيت الإضافة '%1$s' لأنها لا تزال مطلوبة من قِبل: '%2$s'"
+
+#: plugins.php
+#, fuzzy, php-format
+#| msgid "Plugin '%s' can not be Force Uninstalled because it is still required by: '%s'"
+msgid "Plugin '%s' can not be Uninstalled because it is still required by: '%s'"
+msgstr "لا يمكن فرض إلغاء تثبيت الإضافة '%1$s' لأنها لا تزال مطلوبة من قِبل: '%2$s'"
+
+#: pollers.php
+#, fuzzy
+#| msgid "Data Collector Information"
+msgid "Data Collector not found."
+msgstr "بيانات جامع البيانات"
 
 #~ msgid "This is maximum number of days before inactive accounts are disabled.  The Admin account is excluded from this policy."
 #~ msgstr "هذا هو الحد الأقصى لعدد الأيام قبل تعطيل الحسابات غير النشطة. يتم استبعاد حساب المشرف من هذه السياسة."
