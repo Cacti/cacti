@@ -78,7 +78,7 @@ function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {
 function get_tree_visible_branches(int|array $tree_id, int $user_id = 0) : array {
 	$GLOBALS['list_scope_checks'][] = ['visible', $tree_id, $user_id];
 
-	return $user_id === 9 ? [0 => true] : [];
+	return in_array($user_id, [5, 9], true) ? [0 => true] : [];
 }
 
 function db_fetch_assoc(string $sql, bool $log = true) : array {
@@ -132,5 +132,9 @@ test('tree content is checked for the requested user', function () : void {
 
 	get_allowed_tree_content(0, 0, '', '', '', $total, 9);
 
-	expect($GLOBALS['list_scope_checks'])->toBe([['device', 4, 9], ['visible', 1, 9], ['tree', 1, 9]]);
+	expect($GLOBALS['list_scope_checks'])->toBe([['device', 4, 9], ['visible', 1, 9]]);
+
+	$GLOBALS['list_scope_checks'] = [];
+	get_allowed_tree_content(0, 0, '', '', '', $total, 5);
+	expect($GLOBALS['list_scope_checks'])->toBe([['visible', 1, 5], ['tree', 1, 5]]);
 });
