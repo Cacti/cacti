@@ -3462,7 +3462,12 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 					$cdef_string = str_replace('CURRENT_DATA_SOURCE_PI', read_config_option('poller_interval'), $cdef_string);
 				}
 
-				$cdef_string = str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name(strval((isset($cf_ds_cache[$dtr_id][$cf_id]) ? $cf_ds_cache[$dtr_id][$cf_id] : '0'))), $cdef_string);
+				if (isset($cf_ds_cache[$dtr_id][$cf_id])) {
+					$cdef_string = str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name(strval($cf_ds_cache[$dtr_id][$cf_id])), $cdef_string);
+				} else {
+					/* no data source: the item is unknown, not the first data source (a is read and dropped as RRDtool requires a DEF) */
+					$cdef_string = str_replace('CURRENT_DATA_SOURCE', 'a,POP,UNKN', $cdef_string);
+				}
 
 				/* allow automatic rate calculations on raw gauge data */
 				if (isset($graph_item['local_data_id'])) {
@@ -3581,9 +3586,13 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 				if ($graph_item['cdef_id'] != '0') {
 					/* 'calculated' VDEF: use (cached) CDEF as base, only way to get calculations into VDEFs */
 					$vdef_string = 'cdef' . str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name(strval(isset($cdef_cache[$graph_item['cdef_id']][$dtr_id][$cf_id]) ? $cdef_cache[$graph_item['cdef_id']][$dtr_id][$cf_id] : '0')), $vdef_string);
+				} elseif (!isset($cf_ds_cache[$dtr_id][$cf_id])) {
+					/* no data source: a VDEF needs a series name, so give it an unknown one */
+					$vdef_graph_defs .= 'CDEF:nodata' . generate_graph_def_name(strval($i)) . '=a,POP,UNKN' . " \\\n";
+					$vdef_string = str_replace('CURRENT_DATA_SOURCE', 'nodata' . generate_graph_def_name(strval($i)), $vdef_string);
 				} else {
 					/* 'pure' VDEF: use DEF as base */
-					$vdef_string = str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name(strval(isset($cf_ds_cache[$dtr_id][$cf_id]) ? $cf_ds_cache[$dtr_id][$cf_id] : '0')), $vdef_string);
+					$vdef_string = str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name(strval($cf_ds_cache[$dtr_id][$cf_id])), $vdef_string);
 				}
 
 				# TODO: It would be possible to refer to a CDEF, but that's all. So ALL_DATA_SOURCES_NODUPS and stuff can't be used directly!
