@@ -16,134 +16,142 @@ declare(strict_types = 1);
 
 namespace Cacti\Console\Command;
 
-use Cacti\Console\Input\RawArgvInput;
-use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Output\ConsoleOutputInterface;
-use Symfony\Component\Console\Output\OutputInterface;
-use Symfony\Component\Process\Exception\ProcessSignaledException;
-use Symfony\Component\Process\Exception\LogicException as ProcessLogicException;
-use Symfony\Component\Process\Process;
+use Cacti\Console\Spec\Names;
+use Cacti\Process\Process;
 
-final class LegacyScriptCommand extends Command {
-	/** @var \Closure(array<int, string>): Process */
-	private readonly \Closure $process_factory;
-	/** @var \Closure(): bool */
-	private readonly \Closure $tty_probe;
-	/** @var (\Closure(int, callable): void)|null */
-	private readonly ?\Closure $signal_registrar;
+require_once dirname(__DIR__, 2) . '/Process/Process.php';
 
+/**
+ * A script under cli/ that bin/cacti runs under a command name.
+ *
+ * The script reads its own arguments, so bin/cacti parses nothing for it and
+ * hands over every word of the command line except the command name, in the
+ * order given, together with stdin, stdout, stderr, the terminal and the exit
+ * status. While it runs, SIGTERM, SIGINT and SIGHUP
+ * to bin/cacti are passed on to it; one that comes before it has started
+ * stops it from starting.
+ */
+final class LegacyScriptCommand {
+	/** the script once it has started; bin/cacti dispatches a command at most once per run */
+	private ?Process $running = null;
+
+	/** a signal that came while no script was known to be running */
+	private ?int $pending = null;
+
+	/**
+	 * @param string $name   the command name, such as 'device:add'
+	 * @param string $script the basename under cli/, such as 'add_device'; also accepted as a name
+	 * @param string $root   the Cacti directory holding cli/
+	 */
 	public function __construct(
-		string $name,
+		private readonly string $name,
 		private readonly string $script,
 		private readonly string $root,
-		?callable $process_factory = null,
-		?callable $tty_probe = null,
-		callable|false|null $signal_registrar = null,
 	) {
-		parent::__construct($name);
-		$this->process_factory = $process_factory === null
-			? static fn (array $command): Process => new Process($command, null, null, STDIN, null)
-			: \Closure::fromCallable($process_factory);
-		$this->tty_probe = $tty_probe === null
-			? static fn (): bool => defined('STDIN') && defined('STDOUT') && defined('STDERR') && Process::isTtySupported() && stream_isatty(STDIN) && stream_isatty(STDOUT) && stream_isatty(STDERR)
-			: \Closure::fromCallable($tty_probe);
-		$signals_available = function_exists('pcntl_async_signals') && function_exists('pcntl_signal');
-
-		if ($signal_registrar === false || ($signal_registrar === null && !$signals_available)) {
-			$this->signal_registrar = null;
-		} elseif ($signal_registrar !== null) {
-			$this->signal_registrar = \Closure::fromCallable($signal_registrar);
-		} else {
-			$this->signal_registrar = static function (int $signal, callable $handler): void {
-				pcntl_async_signals(true);
-				pcntl_signal($signal, $handler);
-			};
-		}
-		$this->setAliases([$script]);
-		$this->setDescription(sprintf('Runs the legacy cli/%s.php command.', $script));
-		$this->setHelp(sprintf(
-			'This compatibility command forwards arguments, input, output, and the exit status to cli/%s.php.',
-			$script
-		));
-		$this->ignoreValidationErrors();
+		Names::command($name);
 	}
 
-	#[\Override]
-	protected function execute(InputInterface $input, OutputInterface $output): int {
-		if (!$input instanceof RawArgvInput) {
-			throw new \LogicException('Legacy commands require RawArgvInput.');
+	public function name(): string {
+		return $this->name;
+	}
+
+	/**
+	 * @return list<string>
+	 */
+	public function aliases(): array {
+		return [$this->script];
+	}
+
+	public function summary(): string {
+		return sprintf('Runs the legacy cli/%s.php command.', $this->script);
+	}
+
+	/**
+	 * Lines for "cacti help NAME" after the summary.
+	 *
+	 * @return list<string>
+	 */
+	public function help(): array {
+		return [
+			sprintf('This compatibility command forwards arguments, input, output, and the exit status to cli/%s.php.', $this->script),
+			sprintf('It also runs as %s.', $this->script),
+			'Its options are those of the script: run it with --help to see them.',
+		];
+	}
+
+	/**
+	 * Run the script with $arguments and return its exit status.
+	 *
+	 * The script gets the three streams themselves. It prompts, colours, stops
+	 * at a closed pipe and takes Ctrl-C as it does when it is run directly.
+	 *
+	 * @param list<string> $arguments
+	 * @param resource     $stdin     open streams with a file descriptor
+	 * @param resource     $stdout
+	 * @param resource     $stderr
+	 */
+	public function dispatch(array $arguments, mixed $stdin, mixed $stdout, mixed $stderr): int {
+		// stopped before the script started: do not start it
+		$early = $this->takePending();
+
+		if ($early !== null) {
+			return 128 + $early;
 		}
 
-		$arguments = $input->argumentsAfterCommand(array_values(array_merge([$this->getName()], $this->getAliases())));
-		/* Inherit the caller's directory. The script path is absolute, and the
+		/* The script keeps the caller's directory. Its path is absolute, and the
 		 * legacy scripts resolve relative path arguments against the cwd with no
 		 * normalization. Anchoring here would send a relative output into the
 		 * web-served root instead of the directory the operator ran it from. */
-		$process = ($this->process_factory)(
-			array_merge([PHP_BINARY, $this->root . '/cli/' . $this->script . '.php'], $arguments)
+		$process = new Process(
+			array_merge([PHP_BINARY, $this->root . '/cli/' . $this->script . '.php'], $arguments),
+			$stdin,
+			$stdout,
+			$stderr
 		);
-		$process->setTimeout(null);
 
-		$this->forwardSignals($process);
+		/* From here forward() signals the child itself. A signal that came
+		 * while the script started was only recorded, because the child was not
+		 * known yet: hand it on now. */
+		$this->running = $process;
+		$late          = $this->takePending();
 
-		try {
-			/* Several scripts under cli/ prompt with fgets(STDIN). Behind a pipe
-			 * the prompt sits in a buffer while the child blocks on the read, so
-			 * hand the terminal over whenever there is one. */
-			if ($this->canUseTty()) {
-				$process->setTty(true);
-
-				return $process->run();
-			}
-
-			/* Process::buildCallback() appends every byte to a php://temp stream
-			 * as well as calling this callback, and nothing ever reads it back.
-			 * With no timeout, a long poller run spooled its whole output to disk
-			 * for no reader. */
-			$process->disableOutput();
-
-			return $process->run(function (string $type, string $buffer) use ($output): void {
-				$target = $type === Process::ERR && $output instanceof ConsoleOutputInterface
-					? $output->getErrorOutput()
-					: $output;
-				$target->write($buffer, false, OutputInterface::OUTPUT_RAW);
-			});
-		} catch (ProcessSignaledException $exception) {
-			/* A child the kernel killed has no exit code of its own, and Process
-			 * throws rather than returning one. Report it the way a shell does so
-			 * cron and systemd see 137 or 143, not a rendered stack trace. */
-			return 128 + $exception->getSignal();
+		if ($late !== null) {
+			$process->sendSignal($late);
 		}
+
+		return $process->awaitExit();
 	}
 
 	/**
-	 * Whether this invocation owns a terminal it can hand to the child.
+	 * The signal kept by forward(), which can run between any two statements.
+	 *
+	 * @phpstan-impure
 	 */
-	private function canUseTty(): bool {
-		return ($this->tty_probe)();
+	private function takePending(): ?int {
+		$signal        = $this->pending;
+		$this->pending = null;
+
+		return $signal;
 	}
 
 	/**
-	 * Pass a termination signal on to the child.
+	 * Pass a signal on to the running script, or keep it for dispatch().
 	 *
 	 * Without this a SIGTERM to bin/cacti leaves the legacy script running,
-	 * possibly mid-write to the database, with nothing left to reap it.
+	 * possibly mid-write to the database, with nothing left to reap it. This
+	 * runs inside a signal handler, so it never throws and never asks the
+	 * process for its state: until the script has started the signal is only
+	 * recorded, and dispatch() either does not start the script or passes the
+	 * signal on as soon as it has.
 	 */
-	private function forwardSignals(Process $process): void {
-		if ($this->signal_registrar === null) {
+	public function forward(int $signal): void {
+		if ($this->running === null) {
+			$this->pending = $signal;
+
 			return;
 		}
 
-		foreach ([SIGTERM, SIGINT, SIGHUP] as $signal) {
-			($this->signal_registrar)($signal, static function (int $received) use ($process): void {
-				try {
-					$process->signal($received);
-				} catch (ProcessLogicException) {
-					/* The child can exit between signal delivery and Process::signal().
-					 * Its real exit status remains authoritative in that race. */
-				}
-			});
-		}
+		// the child may have just ended: then its own exit status stands
+		$this->running->sendSignal($signal);
 	}
 }
