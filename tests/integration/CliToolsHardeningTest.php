@@ -509,6 +509,11 @@ test('add_graphs validates data query graph options before creating graphs', fun
 	expect($status)->toBe(1, $output)
 		->and($output)->toContain('You must supply a --snmp-value');
 
+	[$status, $output] = clihard_run('cli/add_graphs.php', array('--graph-type=ds', '--host-id=999999', '--snmp-query-id=' . $fixture['dq'], '--graph-template-id=' . $fixture['gt_dq'], '--snmp-query-type-id=' . $fixture['dqg'], '--snmp-field=ifName', '--snmp-value=eth0'));
+	expect($status)->toBe(1, $output)
+		->and($output)->toContain('Unknown Host ID (999999)');
+	expect((int) clihard_cell('SELECT COUNT(*) FROM host_snmp_query WHERE host_id = 999999'))->toBe(0);
+
 	[$status, $output] = clihard_run('cli/add_graphs.php', array_merge($ds, array('--snmp-field=ifName', '--snmp-value=nosuch')));
 	expect($status)->toBe(1, $output)
 		->and($output)->toContain('Unknown snmp-value for field ifName - nosuch');
