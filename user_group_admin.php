@@ -1900,13 +1900,13 @@ function group_edit() {
     load_current_session_value('tab', 'sess_ugroup_tab', 'general');
     $current_tab = get_nfilter_request_var('tab');
 
-	/* a new group has only the General tab, whichever tab was viewed last */
-	if (isempty_request_var('id')) {
+	/* a new or missing group has only the General tab, whichever tab was viewed last */
+	if (!cacti_sizeof($group)) {
 		set_request_var('tab', 'general');
 		$current_tab = 'general';
 	}
 
-	if (cacti_sizeof($tabs) && !isempty_request_var('id')) {
+	if (cacti_sizeof($tabs) && cacti_sizeof($group)) {
 		/* draw the tabs */
 		print "<div class='tabs'><nav><ul role='tablist'>";
 

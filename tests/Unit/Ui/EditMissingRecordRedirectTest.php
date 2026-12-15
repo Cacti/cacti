@@ -76,3 +76,16 @@ test('a missing user group opens the new group form without a redirect or warnin
 		->and($result['warnings'])->toBe(array())
 		->and($result['output'])->toContain('User Group Management [new]');
 });
+
+test('a missing user group opened on a permission tab also opens the new group form', function () {
+	require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
+
+	foreach (array('permsg', 'permsd', 'permste', 'permstr', 'members') as $tab) {
+		$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/FuzzedRequestProbe.php', array(json_encode(array('case' => 'group_edit', 'request' => array('id' => '99', 'tab' => $tab)))));
+
+		expect($result['finished'])->toBeTrue($tab)
+			->and($result['warnings'])->toBe(array())
+			->and($result['output'])->toContain('User Group Management [new]')
+			->and($result['output'])->not->toContain('tab=permsg');
+	}
+});
