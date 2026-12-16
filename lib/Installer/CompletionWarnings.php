@@ -76,7 +76,7 @@ final readonly class CompletionWarnings {
 		$result = [];
 
 		foreach ($keys as $key) {
-			$ids = array_values(array_unique(array_map('intval', $source[$key] ?? [])));
+			$ids = array_values(array_unique(array_map('intval', is_array($source[$key] ?? null) ? $source[$key] : [])));
 
 			if ($ids !== []) {
 				$result[$key] = $ids;

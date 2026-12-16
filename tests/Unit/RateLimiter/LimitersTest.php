@@ -712,3 +712,13 @@ it('is implemented by every limiter', function () {
 
 	expect((new NoLimiter())->book())->toBeInstanceOf(Booking::class);
 });
+
+it('refuses a longest wait that is not a number', function (Limiter $limiter) {
+	$limiter->attempt(3);
+
+	expect(fn () => $limiter->book(1, NAN))->toThrow(InvalidConfigurationException::class);
+})->with([
+	'fixed window'   => fn () => rl_window(3, 60, false),
+	'sliding window' => fn () => rl_window(3, 60, true),
+	'token bucket'   => fn () => new TokenBucketLimiter('k', 3, new Refill(1, 10), new InMemoryStorage(), new ManualClock(T0)),
+]);
