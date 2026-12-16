@@ -1,7 +1,7 @@
 /* Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later. */
 'use strict';
 
-const { test, expect } = require('playwright/test');
+const { test, expect } = require('@playwright/test');
 
 test('a collapsed SNMP section stays hidden after the device form reloads (#9827)', async ({ page }) => {
     await page.route('**/snmp-fixture', route => route.fulfill({
