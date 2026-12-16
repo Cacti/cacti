@@ -117,6 +117,12 @@ test('deep traversal escaping base directory is blocked', function () {
 	removeTempBase($base);
 });
 
+test('a name with .. is blocked even when it stays inside the allowed bases', function () {
+	$base = makeTempBase();
+	expect(importBoundaryAllowed($base, 'scripts/../resource/host.xml'))->toBeFalse();
+	removeTempBase($base);
+});
+
 test('excessive traversal segments are blocked', function () {
 	$base = makeTempBase();
 	$name = 'scripts/' . str_repeat('../', 20) . 'evil.php';
