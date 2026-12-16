@@ -48,7 +48,7 @@ function __(string $text, mixed ...$args) : string {
 	return vsprintf($text, $args);
 }
 
-load_rrd_functions('rrdtool_cacti_compare_ds', 'rrdtool_cacti_compare');
+load_rrd_functions('rrdtool_cacti_compare_ds', 'rrdtool_compare_definitions', 'rrdtool_cacti_compare');
 
 $warnings = [];
 
