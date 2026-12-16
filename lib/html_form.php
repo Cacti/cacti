@@ -976,15 +976,15 @@ function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, m
 	}
 
 	// Legacy controls accept existing entities. Validated controls take literal text.
-	$escape = $validation ? static fn (mixed $text) : string => str_replace('`', '&#96;', htmlspecialchars((string) $text, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5)) : htmle(...);
-	$value  = $escape($prev_val);
-	$name   = htmlspecialchars($form_name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
+	$value = $validation ? str_replace('`', '&#96;', htmlspecialchars((string) $prev_val, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5)) : htmle($prev_val);
+	$name  = htmlspecialchars($form_name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
 
 	$size = htmlspecialchars((string) $form_size, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
 	$max  = !empty($max_length) ? " maxlength='" . htmlspecialchars((string) $max_length, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) . "'" : '';
-	$hint = $placeholder !== '' ? "placeholder='" . $escape($placeholder) . "'" : '';
+	$hint = $validation ? htmlspecialchars($placeholder, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) : htmle($placeholder);
+	$hint = $placeholder !== '' ? "placeholder='$hint'" : '';
 
-	print ($validation ? form_validation_attributes($form_name, $validation) : '') . " id='$name' $hint name='$name' size='$size'$max value='$value'>";
+	print ($validation ? form_validation_attributes($form_name, $validation) : '') . " id='$name' $hint name='$name' size='$size'$max value='$value'>"; // NOSONAR every value is encoded above or in form_validation_attributes()
 
 	if ($type === 'masked') {
 		print " <button type='button' class='ui-button ui-corner-all ui-widget formUnmask' aria-controls='$name' aria-pressed='false' aria-label='" . trim(__esc('Show') . ' ' . htmle($title)) . "' title='" . __esc('Show') . "'><i class='ti ti-eye'></i></button>";
