@@ -45,6 +45,7 @@ $fields_snmp_item = array(
 		'description' => __('Fill in the SNMP read community for this device.'),
 		'value' => '|arg1:snmp_community|',
 		'default' => read_config_option('snmp_community'),
+		'type' => 'masked',
 		'max_length' => '100',
 		'size' => '20'
 		),
