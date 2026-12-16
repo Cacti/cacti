@@ -58,7 +58,7 @@ namespace {
 			return $GLOBALS['capabilities'];
 		}
 
-		function curl_init(string $url): false {
+		function curl_init(?string $url = null): false {
 			if ($url !== 'smtp://[::1]:2525') {
 				throw new RuntimeException('Unexpected IPv6 endpoint.');
 			}
