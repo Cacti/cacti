@@ -398,6 +398,7 @@ Cacti CHANGELOG
 -issue#9652: Import Graph Templates without inputs and packages of any size, read plain input strings as written, link a new or default profile to every Data Template, report every template file of a package, and refuse packages with an incomplete file list and templates with empty top-level objects or hashes of an unknown version
 -issue#9839: Keep Deepness and Emerald sort arrows clear of right-aligned column titles
 -issue#9864: Avoid a PHP 8.5 deprecation when loading the HTTP request helper
+-issue#9872: Apply the output format of a Data Query field that is read with the get method
 -issue#9886: Remove the vendored demos, tests and build files that a library update restored
 -issue#9887: Keep SNMP text from a device that contains 'No more'
 -issue#9898: Try a report whose mail failed three more times, after 5, 15 and 45 minutes, instead of in every poller cycle
