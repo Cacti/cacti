@@ -37,6 +37,6 @@ The Package is described for the last two codes as well. Treat that description 
 
 ## Comparing
 
-`compareWithInstalled()` returns a `CactiPackageCompareResult` that lists the scripts and resource files as `identical`, `different`, `missing` or `refused`. A file is refused when its name leads outside the `scripts` and `resource` directories.
+`compareWithInstalled()` returns a `CactiPackageCompareResult` that lists the scripts and resource files as `identical`, `different`, `missing` or `refused`. It uses the import's own rule, `import_package_file_destination()`, so `refused` lists the files an import would not write: names that lead outside the `scripts` and `resource` directories, and symbolic links. The type a file claims does not matter, except that a file elsewhere which does not claim to be a template is refused as well.
 
 A difference is not an error. The Packages shipped with Cacti can carry older copies of shared scripts, and the installer keeps the newer ones.
