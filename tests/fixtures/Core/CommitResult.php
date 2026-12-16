@@ -205,7 +205,7 @@ function admin_notification_find(string $id) : array {
 }
 
 function admin_notification_hash(string $id) : string {
-	return md5($id);
+	return 'hash of ' . $id;
 }
 
 function csrf_require_post() : void {

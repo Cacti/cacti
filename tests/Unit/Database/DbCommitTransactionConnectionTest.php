@@ -70,6 +70,9 @@ class FakeDbCommitConn {
 beforeEach(function () {
 	global $database_hostname, $database_port, $database_default, $database_sessions;
 
+	// later test files in the same process use these as well
+	$this->previous = array($database_hostname, $database_port, $database_default, $database_sessions);
+
 	$database_hostname = 'default-host';
 	$database_port     = '3306';
 	$database_default  = 'cacti';
@@ -82,6 +85,12 @@ beforeEach(function () {
 	// The connection explicitly passed to db_commit_transaction(): has an
 	// active transaction and must be the one queried/committed.
 	$this->passed_conn = new FakeDbCommitConn(true);
+});
+
+afterEach(function () {
+	global $database_hostname, $database_port, $database_default, $database_sessions;
+
+	list($database_hostname, $database_port, $database_default, $database_sessions) = $this->previous;
 });
 
 test('db_commit_transaction queries the passed connection, not the default one', function () {
