@@ -849,6 +849,7 @@ function ping_and_reindex_check(&$item, $mibs) {
 			cacti_log("Device[$host_id] RECACHE: Processing " . cacti_sizeof($reindex) . " items in the auto reindex cache for '" . $item['hostname'] . "'.", $print_data_to_stdout, 'POLLER', debug_level($host_id, POLLER_VERBOSITY_DEBUG));
 
 			$device_uptime = false;
+			$system_uptime = false;
 
 			foreach ($reindex as $index_item) {
 				$assert_fail = false;
@@ -879,6 +880,11 @@ function ping_and_reindex_check(&$item, $mibs) {
 								}
 							} else {
 								$output = cacti_snmp_session_get($session, $index_item['arg1']);
+
+								// hrSystemUptime, the system rather than the agent uptime
+								if (trim($index_item['arg1']) == '.1.3.6.1.2.1.25.1.1.0' && is_numeric($output) && $output >= 0) {
+									$system_uptime = (int) $output;
+								}
 							}
 						} else {
 							$output = 'U';
@@ -1013,7 +1019,12 @@ function ping_and_reindex_check(&$item, $mibs) {
 			}
 
 			// Uptime Goes Backwards reads the uptime on every poll, so keep the
-			// Device uptime current between the system MIB refreshes
+			// Device uptime current between the system MIB refreshes.  Prefer the
+			// agent uptime, as --mibs does, and fall back to the system uptime
+			if ($device_uptime === false) {
+				$device_uptime = $system_uptime;
+			}
+
 			if ($device_uptime !== false) {
 				cmd_update_device_uptime($host_id, $device_uptime);
 			}

@@ -158,6 +158,24 @@ test('cmd.php also records the uptime on the main server from an online Remote D
 	expect(run_uptime_check(array(uptime_backwards_item()), 2, 'offline', $remote))->toHaveCount(1);
 });
 
+test('cmd.php records the system uptime read by an Uptime Goes Backwards check on hrSystemUptime', function () {
+	$item = array('data_query_id' => 1, 'action' => POLLER_ACTION_SNMP, 'op' => '<', 'assert_value' => '100', 'arg1' => '.1.3.6.1.2.1.25.1.1.0');
+
+	$writes = run_uptime_check(array($item), 1, 'online', false);
+
+	expect($writes)->toHaveCount(1);
+	expect($writes[0][0])->toEqual(array('99999', 7));
+});
+
+test('cmd.php prefers the agent uptime when a Device checks both uptimes', function () {
+	$system = array('data_query_id' => 2, 'action' => POLLER_ACTION_SNMP, 'op' => '<', 'assert_value' => '100', 'arg1' => '.1.3.6.1.2.1.25.1.1.0');
+
+	$writes = run_uptime_check(array($system, uptime_backwards_item()), 1, 'online', false);
+
+	expect($writes)->toHaveCount(1);
+	expect($writes[0][0])->toEqual(array(123400, 7));
+});
+
 test('cmd.php leaves the Device uptime alone without an uptime reindex check', function () {
 	$item = array('data_query_id' => 1, 'action' => POLLER_ACTION_SNMP, 'op' => '=', 'assert_value' => '99999', 'arg1' => '.1.3.6.1.2.1.2.1.0');
 
