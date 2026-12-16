@@ -900,7 +900,7 @@ function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, m
 		print "<input type='$type' " . ($type === 'password' || $type === 'password_confirm' ? 'autocomplete="off" readonly onfocus="this.removeAttribute(\'readonly\');"' : '');
 	}
 
-	print ($title != '' ? ' title="' . htmle($title) . '"' : '');
+	print($title != '' ? ' title="' . htmle($title) . '"' : '');
 
 	if (isset($_SESSION[SESS_ERROR_FIELDS])) {
 		if (!empty($_SESSION[SESS_ERROR_FIELDS][$form_name])) {
