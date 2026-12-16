@@ -2381,6 +2381,8 @@ CREATE TABLE `reports` (
   `graph_columns` smallint(2) unsigned NOT NULL DEFAULT '0',
   `thumbnails` char(2) NOT NULL DEFAULT '',
   `lastsent` bigint(20) unsigned NOT NULL DEFAULT '0',
+  `retry_count` tinyint(3) unsigned NOT NULL DEFAULT '0',
+  `retry_time` bigint(20) unsigned NOT NULL DEFAULT '0',
   `enabled` char(2) DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `mailtime` (`mailtime`)) 

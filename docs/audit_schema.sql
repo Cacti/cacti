@@ -826,7 +826,9 @@ INSERT INTO `table_columns` VALUES ('reports',20,'graph_width','smallint(2) unsi
 INSERT INTO `table_columns` VALUES ('reports',21,'graph_columns','smallint(2) unsigned','NO','','0','');
 INSERT INTO `table_columns` VALUES ('reports',22,'thumbnails','char(2)','NO','','','');
 INSERT INTO `table_columns` VALUES ('reports',23,'lastsent','bigint(20) unsigned','NO','','0','');
-INSERT INTO `table_columns` VALUES ('reports',24,'enabled','char(2)','YES','','','');
+INSERT INTO `table_columns` VALUES ('reports',24,'retry_count','tinyint(3) unsigned','NO','','0','');
+INSERT INTO `table_columns` VALUES ('reports',25,'retry_time','bigint(20) unsigned','NO','','0','');
+INSERT INTO `table_columns` VALUES ('reports',26,'enabled','char(2)','YES','','','');
 INSERT INTO `table_columns` VALUES ('reports_items',1,'id','int(10) unsigned','NO','PRI',NULL,'auto_increment');
 INSERT INTO `table_columns` VALUES ('reports_items',2,'report_id','int(10) unsigned','NO','MUL','0','');
 INSERT INTO `table_columns` VALUES ('reports_items',3,'item_type','tinyint(3) unsigned','NO','','1','');
