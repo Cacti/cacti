@@ -16,10 +16,8 @@ declare(strict_types = 1);
 
 namespace Cacti\Console\Command;
 
+use Cacti\Console\ScriptProcess;
 use Cacti\Console\Spec\Names;
-use Cacti\Process\ScriptProcess;
-
-require_once dirname(__DIR__, 2) . '/scripts/ScriptProcess.php';
 
 /**
  * A script under cli/ that bin/cacti runs under a command name.
