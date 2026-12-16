@@ -3989,7 +3989,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 						if (!isset($graph_data_array['graph_nolegend'])) {
 							$comments = [];
 
-							$comment_arg = rrdtool_resolve_graph_text($graph_variables['text_format'][$graph_item_id], $graph, $graph_item);
+							$comment_arg = $graph_variables['text_format'][$graph_item_id];
 
 							// Check for a wrapping comment
 							$max = read_config_option('max_title_length') - 20;
@@ -4224,10 +4224,10 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 
 						break;
 					case GRAPH_ITEM_TYPE_HRULE:
-						// perform variable substitution; if this does not return a number, rrdtool will FAIL!
-						$substitute = strip_alpha(rrdtool_resolve_graph_text($graph_variables['value'][$graph_item_id], $graph, $graph_item));
+						// the variables are already replaced; if this does not return a number, rrdtool will FAIL!
+						$substitute = strip_alpha($graph_variables['value'][$graph_item_id]);
 
-						$text_format = rrdtool_escape_string(htmle(rrdtool_resolve_graph_text($graph_variables['text_format'][$graph_item_id], $graph, $graph_item)));
+						$text_format = rrdtool_escape_string(htmle($graph_variables['text_format'][$graph_item_id]));
 
 						// don't break rrdtool if the strip_alpha() returns false
 						if ($substitute !== false) {
@@ -4714,7 +4714,7 @@ function rrd_substitute_host_query_data(string $txt_graph_item, array $graph, ar
 
 	// one text can use several of these, so each replacement works on the previous result
 	if (str_contains($txt_graph_item, '|input_')) {
-		$txt_graph_item = substitute_data_input_data($txt_graph_item, $graph, $graph_item['local_data_id']);
+		$txt_graph_item = substitute_data_input_data($txt_graph_item, $graph, $graph_item['local_data_id'], 0, true);
 	}
 
 	if (str_contains($txt_graph_item, '|poller_')) {
