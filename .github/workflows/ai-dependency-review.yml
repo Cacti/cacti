@@ -19,7 +19,7 @@ jobs:
     name: dependency review
     # Dependabot opened the pull request and made the push that triggered
     # this run; a person pushing to its branch does not get a review.
-    if: >-
+    if: >- # zizmor: ignore[bot-conditions] -- the PR author is also required to be Dependabot
       github.actor == 'dependabot[bot]' &&
       github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-24.04

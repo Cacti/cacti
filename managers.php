@@ -732,10 +732,12 @@ function form_save() : void {
 
 			if ($save['snmp_version'] == 3 && ($save['snmp_password'] != gnrv('snmp_password_confirm'))) {
 				raise_message(4);
+				$_SESSION[SESS_ERROR_FIELDS]['snmp_password'] = 'snmp_password';
 			}
 
 			if ($save['snmp_version'] == 3 && ($save['snmp_priv_passphrase'] != gnrv('snmp_priv_passphrase_confirm'))) {
 				raise_message(4);
+				$_SESSION[SESS_ERROR_FIELDS]['snmp_priv_passphrase'] = 'snmp_priv_passphrase';
 			}
 
 			$manager_id = 0;

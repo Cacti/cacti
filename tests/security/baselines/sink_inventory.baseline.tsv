@@ -15,8 +15,6 @@ cmd_exec	./cli/splice_rrd.php	$response = shell_exec(cacti_escapeshellcmd($rrdto
 cmd_exec	./cli/splice_rrd.php	shell_exec(cacti_escapeshellcmd($rrdtool) . ' dump ' . cacti_escapeshellarg($newrrd) . ' > ' . cacti_escapeshellarg($newxmlfile));
 cmd_exec	./cli/splice_rrd.php	shell_exec(cacti_escapeshellcmd($rrdtool) . ' dump ' . cacti_escapeshellarg($oldrrd) . ' > ' . cacti_escapeshellarg($oldxmlfile));
 cmd_exec	./cli/update_heartbeat.php				$result = exec($command, $output, $return_code);
-cmd_exec	./cmd.php			$cactiphp = proc_open($command, $cactides, $pipes);
-cmd_exec	./cmd_realtime.php				$cactiphp = proc_open($command, $cactides, $pipes);
 cmd_exec	./graph_realtime.php			shell_exec($php_binary . ' -q ' . $script_path . ' ' . $args);
 cmd_exec	./host.php		shell_exec(cacti_escapeshellcmd((string) read_config_option('path_php_binary')) . ' -q ' . cacti_escapeshellarg(CACTI_PATH_CLI . '/poller_reindex_hosts.php') . ' --qid=all --id=' . cacti_escapeshellarg((string) $host_id));
 cmd_exec	./install/functions.php				$shell_output       = shell_exec(cacti_escapeshellcmd((string) read_config_option('path_php_binary')) . ' -q ' . cacti_escapeshellarg(CACTI_PATH_CLI . '/import_package.php') . ' --filename=' . cacti_escapeshellarg("/$path/$xmlfile") . ' --info');
@@ -56,17 +54,15 @@ cmd_exec	./lib/ping.php					$result = shell_exec(cacti_escapeshellarg($fping) . 
 cmd_exec	./lib/poller.php										$output = system(cacti_escapeshellcmd($php_path) . ' -l ' . cacti_escapeshellarg($tmpfile), $exit);
 cmd_exec	./lib/poller.php						pclose(popen('start "Cactiplus" /I ' . $filename . ' ' . $args . ' ' . $redirect_args, 'r'));
 cmd_exec	./lib/poller.php						pclose(popen('start "Cactiplus" /I ' . $filename . ' ' . $args, 'r'));
-cmd_exec	./lib/poller.php					$fp = popen($command, 'r');
-cmd_exec	./lib/poller.php					$fp = popen($command, 'rb');
 cmd_exec	./lib/poller.php					exec($safe_filename . ' ' . $args . ' ' . $redirect_args . ' &');
 cmd_exec	./lib/poller.php					exec($safe_filename . ' ' . $args . ' > /dev/null 2>&1 &');
-cmd_exec	./lib/poller.php				$output = shell_exec($command);
 cmd_exec	./lib/poller.php			$setsid_path = trim((string) shell_exec('which setsid 2>/dev/null'));
 cmd_exec	./lib/poller.php		$process = @proc_open($command, $descriptors, $pipes, null, null, ['bypass_shell' => true]);
-cmd_exec	./lib/poller.php		$process = proc_open('exec ' . $cmd_full, $descriptors, $pipes);
-cmd_exec	./lib/poller.php	 *                                    of the proc_open() and proc_close() functions (php 4.3+)
-cmd_exec	./lib/poller.php	 * @param array  $pipes               The array of r/w pipes returned from proc_open()
-cmd_exec	./lib/poller.php	 * @param mixed  $proc_fd             The file descriptor returned from proc_open()
+cmd_exec	./lib/poller.php		$process = @proc_open($command, $descriptors, $pipes, null, null, ['bypass_shell' => true]);
+cmd_exec	./lib/poller.php		$process = proc_open($command, $descriptors, $pipes, null, null, $options);
+cmd_exec	./lib/poller.php	 *                                         of the proc_open() and proc_close() functions (php 4.3+)
+cmd_exec	./lib/poller.php	 * @param array|false $pipes               The array of r/w pipes returned from proc_open()
+cmd_exec	./lib/poller.php	 * @param mixed       $proc_fd             The file descriptor returned from proc_open()
 cmd_exec	./lib/poller_script.php		$process = @proc_open($command, $descriptors, $pipes, null, $env);
 cmd_exec	./lib/rrd.php			$process = proc_open([$path, '-'], $descriptors, $pipes, null, null, ['bypass_shell' => true]);
 cmd_exec	./lib/rrdcheck.php		$process = proc_open($command, $fds, $pipes);
@@ -90,9 +86,7 @@ cmd_exec	./lib/utility.php		$json     = shell_exec($php . ' -q ' . $php_file);
 cmd_exec	./lib/utility.php		$json     = shell_exec($php . ' -q ' . $php_file);
 cmd_exec	./poller_realtime.php	shell_exec("$command_string $extra_args");
 cmd_exec	./poller_spikekill.php				$response = exec(cacti_escapeshellcmd((string) read_config_option('path_php_binary')) . ' -q ' .
-cmd_exec	./remote_agent.php									$cactiphp = proc_open($command, $cactides, $pipes);
 cmd_exec	./script_server.php					exec("TASKLIST /FO LIST /FI \"PID eq $ppid\"", $out);
-cmd_exec	./scripts/ss_netsnmp_lmsensors.php			$virtual = intval(shell_exec('/usr/bin/hostnamectl 2> /dev/null | grep -i virtual | wc -l'));
 cmd_exec	./snmpagent_mibcache.php			exec($php . ' ' . $extra_args . ' > /dev/null &');
 cmd_exec	./snmpagent_mibcache.php			popen('start "CactiSNMPCacheChild" /I ' . $php . ' ' . $extra_args, 'r');
 cmd_exec	./snmpagent_persist.php			exec($php . ' ' . $extra_args . ' > /dev/null &');
@@ -117,6 +111,7 @@ dynamic_include	./include/global_languages.php				require_once($providerFull);
 dynamic_include	./index.php							require_once($file);
 dynamic_include	./lib/Installer/DependencyPreflight.php						require $this->root . '/include/vendor/composer/platform_check.php';
 dynamic_include	./lib/Installer/DependencyPreflight.php					require_once $this->root . '/include/vendor/autoload.php';
+dynamic_include	./lib/Plugin/PluginInstaller.php			require_once $setup;
 dynamic_include	./lib/installer.php					include_once($upgrade_file);
 dynamic_include	./lib/plugins.php						include_once($full_path);
 dynamic_include	./lib/plugins.php			require_once($setup_file);
@@ -161,10 +156,17 @@ fs_write	./install/functions.php			file_put_contents($cacheFile, '<[version]> ' 
 fs_write	./install/functions.php			file_put_contents(CACTI_PATH_LOG . '/' . $logfile . '.log', sprintf($format_log1, $day, $time, $levelname, $data, PHP_EOL), $flags);
 fs_write	./install/functions.php			file_put_contents(CACTI_PATH_LOG . '/install-complete.log', sprintf($format_log2, $day, $time, $sectionname, $levelname, $data, PHP_EOL), $flags);
 fs_write	./install/functions.php		$stream = fopen($path, 'r+b');
-fs_write	./lib/CactiFilesystem.php			$this->filesystem->dumpFile($filename, $content);
-fs_write	./lib/CactiFilesystem.php			self::default()->writeFile($filename, $content);
+fs_write	./lib/CactiFilesystem.php				$handle = $this->withUmask(~$mode & 0777, static fn () => @fopen($filename, 'xb'));
+fs_write	./lib/CactiFilesystem.php				// fopen() never makes execute bits. Set them only while the file is still open and
+fs_write	./lib/CactiFilesystem.php			$handle   = is_dir($filename) ? false : @fopen($filename, 'rb');
+fs_write	./lib/CactiFilesystem.php			$handle = $this->withUmask(0177, static fn () => @fopen($path, 'xb'));
+fs_write	./lib/CactiFilesystem.php			$handle = @fopen($dir, 'rb');
+fs_write	./lib/CactiFilesystem.php			$in           = @fopen($originFile, 'rb');
+fs_write	./lib/CactiFilesystem.php			if (@file_put_contents($filename, $content, FILE_APPEND | ($lock ? LOCK_EX : 0)) === false) {
+fs_write	./lib/CactiFilesystem.php			self::default()->writeFile($filename, $content, $fsync);
 fs_write	./lib/Logging/JsonFile.php					$stream = fopen($path, 'x+b');
 fs_write	./lib/Logging/JsonFile.php				$stream = fopen($path, 'r+b');
+fs_write	./lib/SnmpStateStore.php			$written = file_put_contents($temp, $data, LOCK_EX);
 fs_write	./lib/api_device.php							if (file_put_contents($new_xmlfile, $data) === false) {
 fs_write	./lib/boost.php								if ($fileptr = fopen($cache_file, 'rb')) {
 fs_write	./lib/boost.php		$fileptr = fopen($temp_file, 'wb');
@@ -192,14 +194,13 @@ fs_write	./lib/installer.php				$file          = fopen($cacheFile, 'r');
 fs_write	./lib/package.php		$f = fopen("compress.zlib://$tmpdir/" . $archive_name . '.xml.gz','wb');
 fs_write	./lib/package.php		file_put_contents($xmlfile, $template);
 fs_write	./lib/package_key_writer.php			if (@file_put_contents($temporary, $pem) === false || !@chmod($temporary, 0600) || !@rename($temporary, $destination_path)) {
-fs_write	./lib/plugins.php						file_put_contents($restore_path . '/' . $basefile, $output);
-fs_write	./lib/plugins.php				$fh = fopen($file, 'w');
-fs_write	./lib/plugins.php				file_put_contents($tmpfile, $file_data);
 fs_write	./lib/poller.php												file_put_contents($mypath, $contents);
 fs_write	./lib/poller.php									if (file_put_contents($tmpfile, $contents) !== false) {
 fs_write	./lib/poller.php								file_put_contents($mypath, $contents);
 fs_write	./lib/poller_script.php		$stream = @fopen($url, 'rb', false, $context);
 fs_write	./lib/rrd.php			$written = file_put_contents($temporary, $contents, LOCK_EX);
+fs_write	./lib/rrdcleaner.php		$handle = fopen($copy, 'r+');
+fs_write	./lib/rrdcleaner.php		while (is_link($final) || (($made = @fopen($final, 'x')) === false && file_exists($final))) {
 fs_write	./lib/spikekill.php			return @file_put_contents($xmlfile, $output);
 fs_write	./package_import.php							file_put_contents($xmlfile, $data);
 fs_write	./package_import.php						file_put_contents($xmlfile, $data);
@@ -210,16 +211,23 @@ fs_write	./package_import.php				file_put_contents($xmlfile, $data);
 fs_write	./package_import.php			file_put_contents($xmlfile, $_SESSION['sess_import_package']);
 fs_write	./package_import.php			file_put_contents($xmlfile, $_SESSION['sess_import_package']);
 fs_write	./package_import.php			file_put_contents($xmlfile, $_SESSION['sess_import_package']);
+fs_write	./script_server.php		define('STDERR', fopen('php://stderr', 'w'));
 fs_write	./script_server.php		define('STDIN', fopen('php://stdin', 'r'));
 fs_write	./script_server.php		define('STDOUT', fopen('php://stdout', 'w'));
-fs_write	./scripts/ss_net_snmp_disk_bytes.php				file_put_contents("$tmpdir/$tmpfile", $data);
-fs_write	./scripts/ss_net_snmp_disk_io.php				file_put_contents("$tmpdir/$tmpfile", $data);
 fs_write	./scripts/ss_webhits.php		$log = @fopen($log_path, 'rb');
 fs_write	./snmpagent_mibcachechild.php				file_put_contents($path_mibcache, '<?php $cache = ' . var_export($cache, true) . ';', LOCK_EX);
 fs_write	./snmpagent_mibcachechild.php		$lock = fopen($path_mibcache_lock, 'w');
 fs_write	./support.php		$fp = @fopen($file, 'rb');
 fs_write	./templates_import.php				$fp       = fopen($_FILES['import_file']['tmp_name'],'r');
 fs_write	./utilities.php				$log_fh = fopen($logfile, 'w');
+header_redirect	./admin_notifications.php			header('Location: admin_notifications.php');
+header_redirect	./admin_notifications.php			header('Location: admin_notifications.php');
+header_redirect	./admin_notifications.php			header('Location: admin_notifications.php');
+header_redirect	./admin_notifications.php			header('Location: admin_notifications.php');
+header_redirect	./admin_notifications.php			header('Location: admin_notifications.php');
+header_redirect	./admin_notifications.php			header('Location: admin_notifications.php');
+header_redirect	./admin_notifications.php		header('Location: admin_notifications.php');
+header_redirect	./admin_notifications.php		header('Location: admin_notifications.php?action=edit&id=' . $notification['id']);
 header_redirect	./aggregate_graphs.php							header('Location: aggregate_graphs.php');
 header_redirect	./aggregate_graphs.php						header('Location: aggregate_graphs.php');
 header_redirect	./aggregate_graphs.php						header('Location: aggregate_graphs.php');
@@ -479,12 +487,21 @@ header_redirect	./include/index.php	header('Location:../index.php');
 header_redirect	./include/js/LC_MESSAGES/index.php	header('Location:../index.php');
 header_redirect	./include/js/index.php	header('Location:../index.php');
 header_redirect	./include/themes/cacti/default/index.php	header('Location:../index.php');
+header_redirect	./include/themes/cacti/images/128/index.php	header('Location:../index.php');
 header_redirect	./include/themes/cacti/images/index.php	header('Location:../index.php');
 header_redirect	./include/themes/cacti/index.php	header('Location:../index.php');
+header_redirect	./include/themes/canvas/css/index.php	header('Location:../index.php');
+header_redirect	./include/themes/canvas/css/pre/index.php	header('Location:../index.php');
+header_redirect	./include/themes/canvas/index.php	header('Location:../index.php');
 header_redirect	./include/themes/dark/default/index.php	header('Location:../index.php');
+header_redirect	./include/themes/dark/images/128/index.php	header('Location:../index.php');
 header_redirect	./include/themes/dark/images/index.php	header('Location:../index.php');
 header_redirect	./include/themes/dark/index.php	header('Location:../index.php');
+header_redirect	./include/themes/daybreak/css/index.php	header('Location:../index.php');
+header_redirect	./include/themes/daybreak/css/pre/index.php	header('Location:../index.php');
+header_redirect	./include/themes/daybreak/index.php	header('Location:../index.php');
 header_redirect	./include/themes/deepness/default/index.php	header('Location:../index.php');
+header_redirect	./include/themes/deepness/images/128/index.php	header('Location:../index.php');
 header_redirect	./include/themes/deepness/images/index.php	header("Location:../index.php");
 header_redirect	./include/themes/deepness/index.php	header('Location:../index.php');
 header_redirect	./include/themes/emerald/default/index.php	header('Location:../index.php');
@@ -493,22 +510,32 @@ header_redirect	./include/themes/emerald/images/128/index.php	header('Location:.
 header_redirect	./include/themes/emerald/images/index.php	header("Location:../index.php");
 header_redirect	./include/themes/emerald/index.php	header('Location:../index.php');
 header_redirect	./include/themes/index.php	header('Location:../index.php');
+header_redirect	./include/themes/midwinter/css/index.php	header('Location:../index.php');
+header_redirect	./include/themes/midwinter/css/media/index.php	header('Location:../index.php');
+header_redirect	./include/themes/midwinter/css/pre/index.php	header('Location:../index.php');
 header_redirect	./include/themes/midwinter/default/index.php	header('Location:../index.php');
+header_redirect	./include/themes/midwinter/images/128/index.php	header('Location:../index.php');
 header_redirect	./include/themes/midwinter/images/index.php	header('Location:../index.php');
+header_redirect	./include/themes/midwinter/images/wallpapers/index.php	header('Location:../index.php');
 header_redirect	./include/themes/midwinter/index.php	header('Location:../index.php');
 header_redirect	./include/themes/modern/default/index.php	header('Location:../index.php');
+header_redirect	./include/themes/modern/images/128/index.php	header('Location:../index.php');
 header_redirect	./include/themes/modern/images/index.php	header('Location:../index.php');
 header_redirect	./include/themes/modern/index.php	header('Location:../index.php');
 header_redirect	./include/themes/paper-plane/default/index.php	header('Location:../index.php');
+header_redirect	./include/themes/paper-plane/images/128/index.php	header('Location:../index.php');
 header_redirect	./include/themes/paper-plane/images/index.php	header('Location:../index.php');
 header_redirect	./include/themes/paper-plane/index.php	header('Location:../index.php');
 header_redirect	./include/themes/paw/default/index.php	header('Location:../index.php');
+header_redirect	./include/themes/paw/images/128/index.php	header('Location:../index.php');
 header_redirect	./include/themes/paw/images/index.php	header('Location:../index.php');
 header_redirect	./include/themes/paw/index.php	header('Location:../index.php');
 header_redirect	./include/themes/raspberry/default/index.php	header('Location:../index.php');
+header_redirect	./include/themes/raspberry/images/128/index.php	header('Location:../index.php');
 header_redirect	./include/themes/raspberry/images/index.php	header('Location:../index.php');
 header_redirect	./include/themes/raspberry/index.php	header('Location:../index.php');
 header_redirect	./include/themes/sunrise/default/index.php	header('Location:../index.php');
+header_redirect	./include/themes/sunrise/images/128/index.php	header('Location:../index.php');
 header_redirect	./include/themes/sunrise/images/index.php	header('Location:../index.php');
 header_redirect	./include/themes/sunrise/index.php	header('Location:../index.php');
 header_redirect	./include/vendor/index.php	header("Location:../index.php");
@@ -601,6 +628,7 @@ header_redirect	./plugins.php				header('Location: plugins.php');
 header_redirect	./plugins.php				header('Location: plugins.php');
 header_redirect	./plugins.php				header('Location: plugins.php');
 header_redirect	./plugins.php				header('Location: plugins.php?state=5');
+header_redirect	./plugins.php			header('Location: plugins.php');
 header_redirect	./plugins.php			header('Location: plugins.php');
 header_redirect	./plugins.php			header('Location: plugins.php');
 header_redirect	./plugins.php			header('Location: plugins.php');

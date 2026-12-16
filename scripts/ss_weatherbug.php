@@ -71,15 +71,15 @@ function ss_weatherbug_collect() : array {
 /**
  * Splits a WeatherBug response into its '|' separated fields.
  *
- * Everything other than digits, '-', '.' and '|' is removed first, and
- * trailing empty fields are dropped, as Perl's split does.
+ * Preserve field contents until formatting validates the selected readings.
+ * Stripping arbitrary characters can turn a malformed field into a number.
  *
  * @param string $response The response body.
  *
  * @return array<int,string>
  */
 function ss_weatherbug_parse(string $response) : array {
-	$fields = explode('|', (string) preg_replace('/[^-0-9|.]/', '', $response));
+	$fields = explode('|', $response);
 
 	while (count($fields) && end($fields) === '') {
 		array_pop($fields);
@@ -89,8 +89,8 @@ function ss_weatherbug_parse(string $response) : array {
 }
 
 /**
- * Formats the fields the data input method reads. A field the response did
- * not carry prints empty, as in weatherbug.pl.
+ * Formats the fields the data input method reads. Missing or malformed
+ * readings remain unknown, while the API's optional unit suffix is removed.
  *
  * @param array<int,string> $fields The response fields.
  */
@@ -109,7 +109,12 @@ function ss_weatherbug_format(array $fields) : string {
 	$output = [];
 
 	foreach ($names as $name => $index) {
-		$output[] = $name . ':' . ($fields[$index] ?? '');
+		$value = trim($fields[$index] ?? '');
+
+		// Any unit may follow a reading, but text with digits after it must
+		// not become part of the number.
+		$value    = preg_replace('/\s*[^\d\s.+-][^\d]*$/D', '', $value);
+		$output[] = $name . ':' . poller_script_numeric_value($value);
 	}
 
 	return implode(' ', $output);

@@ -122,7 +122,7 @@ function api_data_source_remove(mixed $id) : void {
 	$GLOBALS['e2e_proxy_removed'][] = (int) $id;
 }
 
-\cacti_fixture_source_function($root . '/lib/rrd.php', 'rrd_strip_control_chars', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/rrdcleaner.php', 'rrdclean_names_in_use', __NAMESPACE__);
 
 foreach (['rrdclean_proxy_name_is_allowed', 'remove_files'] as $fn) {
 	\cacti_fixture_source_function($root . '/poller_maintenance.php', $fn, __NAMESPACE__);

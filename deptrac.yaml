@@ -1,0 +1,175 @@
+# +-------------------------------------------------------------------------+
+# | Copyright (C) 2004-2026 The Cacti Group                                 |
+# |                                                                         |
+# | This program is free software; you can redistribute it and/or           |
+# | modify it under the terms of the GNU General Public License             |
+# | as published by the Free Software Foundation; either version 2          |
+# | of the License, or (at your option) any later version.                  |
+# +-------------------------------------------------------------------------+
+# | Cacti: The Complete RRDtool-based Graphing Solution                     |
+# +-------------------------------------------------------------------------+
+#
+# Architectural dependency rules for Cacti core. Layers are assigned by file
+# path because most of core is procedural: a function belongs to the layer of
+# the file that declares it. Deptrac does not follow include/require or
+# string-dispatched plugin hooks, so those edges are not checked here.
+#
+# Existing violations live in deptrac.baseline.yaml. Fix a violation rather
+# than adding to the baseline; additions need maintainer review.
+
+imports:
+  - deptrac.baseline.yaml
+
+deptrac:
+  paths:
+    - ./
+  exclude_files:
+    - '#^(.*/)?include/vendor/#'
+    - '#^(.*/)?(tests|plugins|locales|docs|cache|log|rra|resource|node_modules)/#'
+    - '#^(.*/)?include/(js|fa|themes)/#'
+    - '#(^|/)\.[^/]+\.php$#'
+    - '#(^|/)rector\.php$#'
+  cache_file: ./.deptrac.cache
+  analyser:
+    types:
+      - class
+      - class_superglobal
+      - use
+      - file
+      - function
+      - function_superglobal
+      - function_call
+  layers:
+    - name: Domain
+      collectors:
+        - type: directory
+          value: ^%projectDirectory%/lib/Domain/.*
+
+    - name: Database
+      collectors:
+        - type: directory
+          value: ^%projectDirectory%/lib/(database|dbparallel)\.php$
+
+    - name: Infrastructure
+      collectors:
+        - type: directory
+          value: ^%projectDirectory%/lib/(snmp|snmpagent|rrd|rrd_graph_axis|rrd_graph_item|ldap|ping|cache|mib_cache|mib_parser|remote_agent_transport|float_rrd_temp|CactiFilesystem|CactiMailerTransport|CactiProcessLock)\.php$
+        # PHP's own database, SNMP and file classes, so the Domain rule also
+        # covers direct use. Deptrac does not report calls to built-in
+        # functions, so only class names are listed.
+        - type: php_internal
+          value: ^(PDO|PDOStatement|PDOException|mysqli|mysqli_stmt|mysqli_result|SQLite3|SNMP|SNMPException|CURLFile|SplFileObject|SplTempFileObject|ZipArchive)$
+
+    - name: Presentation
+      collectors:
+        - type: directory
+          value: ^%projectDirectory%/lib/(html|html_[a-z_]+|htmx|renderer|CactiForm|clog_webapi|timespan_settings|headers_secure|help_error_guard|csp_report_endpoint)\.php$
+        # Pages in the repository root, apart from the poller entry points.
+        - type: bool
+          must:
+            - type: directory
+              value: ^%projectDirectory%/[^/]+\.php$
+          must_not:
+            - type: directory
+              # remote_agent.php is a web endpoint that drives polling; it is left
+              # in no layer until request handling has a layer of its own.
+              value: /(poller(_[a-z]+)?|cmd|cmd_realtime|cactid|script_server|snmpagent_[a-z]+|remote_agent)\.php$
+
+    - name: Poller
+      collectors:
+        - type: directory
+          value: ^%projectDirectory%/lib/(poller|poller_script|boost|dsstats|dsdebug|spikekill|rrdcheck|log_retention)\.php$
+        - type: directory
+          value: ^%projectDirectory%/(poller(_[a-z]+)?|cmd|cmd_realtime|cactid|script_server|snmpagent_[a-z]+)\.php$
+        - type: directory
+          value: ^%projectDirectory%/scripts/.*
+
+    - name: Console
+      collectors:
+        - type: directory
+          value: ^%projectDirectory%/lib/Console/.*
+        - type: directory
+          value: ^%projectDirectory%/cli/.*
+
+    - name: Install
+      collectors:
+        - type: directory
+          value: ^%projectDirectory%/install/.*
+        - type: directory
+          value: ^%projectDirectory%/lib/(installer\.php$|Installer/.*)
+
+    # Everything else first-party: shared helpers, API functions, auth, bootstrap.
+    - name: Core
+      collectors:
+        - type: bool
+          must:
+            - type: directory
+              value: ^%projectDirectory%/(lib|include|api|service|contrib|formats|mibs|images)/.*
+          must_not:
+            - type: directory
+              value: ^%projectDirectory%/lib/(Domain|Console|Installer)/.*
+            - type: directory
+              value: ^%projectDirectory%/lib/(database|dbparallel|installer)\.php$
+            - type: directory
+              value: ^%projectDirectory%/lib/(snmp|snmpagent|rrd|rrd_graph_axis|rrd_graph_item|ldap|ping|cache|mib_cache|mib_parser|remote_agent_transport|float_rrd_temp|CactiFilesystem|CactiMailerTransport|CactiProcessLock)\.php$
+            - type: directory
+              value: ^%projectDirectory%/lib/(html|html_[a-z_]+|htmx|renderer|CactiForm|clog_webapi|timespan_settings|headers_secure|help_error_guard|csp_report_endpoint)\.php$
+            - type: directory
+              value: ^%projectDirectory%/lib/(poller|poller_script|boost|dsstats|dsdebug|spikekill|rrdcheck|log_retention)\.php$
+
+  # The ruleset is an allow-list: a layer may only depend on the layers named.
+  # Enforced today:
+  #   - Database does not depend on Presentation.
+  #   - Poller does not depend on Presentation.
+  #   - Domain depends on nothing but itself.
+  ruleset:
+    Domain: ~
+    Database:
+      - Core
+      - Infrastructure
+    Infrastructure:
+      - Core
+      - Domain
+      - Database
+      - Presentation
+      - Poller
+      - Install
+    # The poller entry points are command-line scripts, so they may use the
+    # console's argument parsing and output helpers.
+    Poller:
+      - Core
+      - Domain
+      - Database
+      - Infrastructure
+      - Install
+      - Console
+    Core:
+      - Domain
+      - Database
+      - Infrastructure
+      - Presentation
+      - Poller
+      - Install
+    Presentation:
+      - Core
+      - Domain
+      - Database
+      - Infrastructure
+      - Poller
+      - Install
+    Console:
+      - Core
+      - Domain
+      - Database
+      - Infrastructure
+      - Presentation
+      - Poller
+      - Install
+    Install:
+      - Core
+      - Domain
+      - Database
+      - Infrastructure
+      - Presentation
+      - Poller
+      - Console

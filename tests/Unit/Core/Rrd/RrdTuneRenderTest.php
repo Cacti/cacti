@@ -124,19 +124,23 @@ test('rrdtool_tune_execute runs the tune and resize commands and relocates the r
 	];
 
 	// a recording executor stands in for rrdtool and, like the real resize,
-	// only produces resize.rrd when the resize command actually runs
+	// only produces resize.rrd, in the working directory, when the command runs
+	$previous = getcwd();
+	chdir($dir);
+
 	$commands = [];
-	$executor = function ($command) use (&$commands, $dir) {
+	$executor = function ($command) use (&$commands) {
 		$commands[] = $command;
 
 		if (strpos($command, 'resize ') === 0) {
-			file_put_contents($dir . '/resize.rrd', 'resized');
+			file_put_contents('resize.rrd', 'resized');
 		}
 
 		return true;
 	};
 
 	rrdtool_tune_execute($target, $diff, $executor);
+	chdir($previous);
 
 	// both commands must have been executed, not just the rename
 	expect($commands)->toHaveCount(2);
@@ -180,17 +184,18 @@ test('rrdtool_tune dispatches to the execute path when not showing the source', 
 
 	$target = $dir . '/data.rrd';
 	file_put_contents($target, 'target');
-	file_put_contents($dir . '/resize.rrd', 'resized');
 
 	$diff = [
 		'resize' => [cacti_escapeshellarg($target) . ' 0 GROW 10'],
 	];
 
-	// no executor is supplied, so the real rrdtool_execute is invoked; it returns
-	// without side effects in this environment while the resize rename still runs
+	// no executor is supplied, so the real rrdtool_execute is invoked; it fails in
+	// this environment, which leaves the RRDfile alone, and prints no command
+	ob_start();
 	rrdtool_tune($target, $diff, false);
 
-	expect(file_get_contents($target))->toBe('resized');
+	expect(ob_get_clean())->not->toContain(' GROW ')
+		->and(file_get_contents($target))->toBe('target');
 
 	@unlink($target);
 	@rmdir($dir);

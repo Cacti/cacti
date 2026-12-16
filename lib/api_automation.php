@@ -24,6 +24,9 @@
 
 use Symfony\Component\Validator\Constraints as Assert;
 
+// automation_primeIPAddressTable() filters the ignore list with the CIDR helpers.
+require_once __DIR__ . '/ip.php';
+
 /**
  * Creates a filter for tree devices.
  *
@@ -4295,14 +4298,15 @@ function automation_primeIPAddressTable(int $network_id) : bool {
 	$total   = 0;
 	$queued  = 0;
 	$invalid = [];
-	$ignored = [];
 
 	if ($ignore_ips != '') {
-		// keyed lookup: in_array() per address made priming O(addresses * ignored)
-		foreach (explode(',', $ignore_ips) as $ip) {
-			$ignored[trim($ip)] = true;
-		}
+		/* ignore_ips is free text; drop and log malformed entries once here
+		 * rather than evaluating them for every address in the sweep. */
+		$ignore_ips = cacti_ip_ranges_filter(explode(',', $ignore_ips), 'the ignore list of automation network ' . $network_id);
+	} else {
+		$ignore_ips = [];
 	}
+	$ignore_ips = cacti_ip_ranges_compile($ignore_ips);
 
 	foreach ($subNets as $subNet) {
 		$total += (int) automation_calculate_total_ips($subNet);
@@ -4331,7 +4335,7 @@ function automation_primeIPAddressTable(int $network_id) : bool {
 			continue;
 		}
 
-		if ($start != '' && !isset($ignored[$start])) {
+		if ($start != '' && !cacti_ip_in_compiled($start, $ignore_ips)) {
 			$sql[] = $start;
 			$queued++;
 		}
@@ -4339,10 +4343,12 @@ function automation_primeIPAddressTable(int $network_id) : bool {
 		while ($count < $subNetTotal) {
 			$ip = automation_get_next_host($start, $subNetTotal, $count, $subNet);
 
-			// advance past ignored addresses too, or the loop never ends
+			/* Advance the offset on every pass. automation_get_next_host()
+			 * derives the address from $count, so an ignored address must
+			 * be skipped rather than retried or the walk never terminates. */
 			$count++;
 
-			if ($ip != '' && !isset($ignored[$ip])) {
+			if ($ip != '' && !cacti_ip_in_compiled($ip, $ignore_ips)) {
 				$sql[] = $ip;
 				$queued++;
 			}

@@ -1,0 +1,1 @@
+Refuse script data query commands that carry control characters, quoted traversal or Windows shell characters, keep Windows paths with parentheses intact, and skip a refused command in every caller

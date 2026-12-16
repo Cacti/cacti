@@ -96,6 +96,8 @@ $operations       = [
 	'api_device_gt_remove'         => [17, 5],
 ];
 
+cacti_fixture_source_function($root . '/lib/api_device.php', 'api_device_change_snmpv3_valid', __NAMESPACE__);
+
 foreach ($operations as $operation => $args) {
 	cacti_fixture_source_function($root . '/lib/api_device.php', $operation, __NAMESPACE__);
 	poller_warning($operation, $args, []);

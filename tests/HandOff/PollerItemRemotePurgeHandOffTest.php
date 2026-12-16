@@ -65,7 +65,7 @@
  * one locally with:
  *   docker run -d --rm --name cacti-handoff-poller-test \
  *     -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=handoff_central \
- *     -p 33071:3306 mariadb:11
+ *     -p 33071:3306 mariadb:12.3
  */
 
 require_once dirname(__DIR__) . '/Helpers/UnitStubs.php';

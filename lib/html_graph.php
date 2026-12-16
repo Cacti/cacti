@@ -260,9 +260,12 @@ function set_default_graph_action() : void {
 	}
 }
 
-function create_graphs_preview_filter(string $session_var) : array {
-	global $item_rows;
-
+/**
+ * Build the shared device row and template choices for graph preview and list views.
+ *
+ * @return array{0: array<string, array<string, mixed>>, 1: array<int|string, string>}
+ */
+function html_graph_device_filters(string $session_var) : array {
 	$all     = ['-1'   => __('All')];
 	$any     = ['-1'   => __('Any')];
 	$none    = ['0'    => __('None')];
@@ -282,14 +285,6 @@ function create_graphs_preview_filter(string $session_var) : array {
 		'location', 'location'
 	);
 	$locations = $any + $none + $locations;
-
-	// unset the ordering if we have a setup that does not support ordering
-	if (isrv('graph_template_id')) {
-		if (str_contains(gnrv('graph_template_id'), ',') || gnrv('graph_template_id') <= 0) {
-			srv('graph_order', '');
-			srv('graph_source', '');
-		}
-	}
 
 	/* The filter array below is what declares host_id, so nothing has validated
 	 * it at this point and get_request_var() would return $_REQUEST untouched.
@@ -328,15 +323,59 @@ function create_graphs_preview_filter(string $session_var) : array {
 		$templates = get_allowed_graph_templates_normalized('', 'name', '', $total_rows);
 	}
 
-	$normalized_templates = [];
+	$normalized_templates = $all + $none + array_column($templates, 'name', 'id');
 
-	if (cacti_sizeof($templates)) {
-		foreach ($templates as $t) {
-			$normalized_templates[$t['id']] = $t['name'];
+	$device_row = [
+		'site_id' => [
+			'method'         => 'drop_array',
+			'friendly_name'  => __('Site'),
+			'filter'         => FILTER_VALIDATE_INT,
+			'default'        => '-1',
+			'pageset'        => true,
+			'array'          => $sites,
+			'value'          => '-1'
+		],
+		'location' => [
+			'method'         => 'drop_array',
+			'friendly_name'  => __('Location'),
+			'filter'         => FILTER_CALLBACK,
+			'filter_options' => ['options' => 'sanitize_search_string'],
+			'default'        => '-1',
+			'pageset'        => true,
+			'array'          => $locations,
+			'value'          => '-1'
+		],
+		'host_id' => [
+			'method'         => 'drop_callback',
+			'friendly_name'  => __('Device'),
+			'filter'         => FILTER_VALIDATE_INT,
+			'default'        => '-1',
+			'class'          => 'select2-callback',
+			'pageset'        => true,
+			'request_vars'   => 'location,site_id,graph_template_id',
+			'sql'            => 'SELECT DISTINCT id, description AS name FROM host ORDER BY description',
+			'action'         => 'ajax_hosts',
+			'id'             => $host_id,
+			'value'          => $hostname,
+			'on_change'      => 'applyGraphFilter()'
+		],
+	];
+
+	return [$device_row, $normalized_templates];
+}
+
+function create_graphs_preview_filter(string $session_var) : array {
+	global $item_rows;
+
+	// unset the ordering if we have a setup that does not support ordering
+	if (isrv('graph_template_id')) {
+		if (str_contains(gnrv('graph_template_id'), ',') || gnrv('graph_template_id') <= 0) {
+			srv('graph_order', '');
+			srv('graph_source', '');
 		}
 	}
 
-	$normalized_templates = $all + $none + $normalized_templates;
+	[$device_row, $normalized_templates] = html_graph_device_filters($session_var);
 
 	$columns = [
 		'1' => __('%d Column', 1),
@@ -368,41 +407,7 @@ function create_graphs_preview_filter(string $session_var) : array {
 
 	$filters = [
 		'rows' => [
-			[
-				'site_id' => [
-					'method'         => 'drop_array',
-					'friendly_name'  => __('Site'),
-					'filter'         => FILTER_VALIDATE_INT,
-					'default'        => '-1',
-					'pageset'        => true,
-					'array'          => $sites,
-					'value'          => '-1'
-				],
-				'location' => [
-					'method'         => 'drop_array',
-					'friendly_name'  => __('Location'),
-					'filter'         => FILTER_CALLBACK,
-					'filter_options' => ['options' => 'sanitize_search_string'],
-					'default'        => '-1',
-					'pageset'        => true,
-					'array'          => $locations,
-					'value'          => '-1'
-				],
-				'host_id' => [
-					'method'         => 'drop_callback',
-					'friendly_name'  => __('Device'),
-					'filter'         => FILTER_VALIDATE_INT,
-					'default'        => '-1',
-					'class'          => 'select2-callback',
-					'pageset'        => true,
-					'request_vars'   => 'location,site_id,graph_template_id',
-					'sql'            => 'SELECT DISTINCT id, description AS name FROM host ORDER BY description',
-					'action'         => 'ajax_hosts',
-					'id'             => $host_id,
-					'value'          => $hostname,
-					'on_change'      => 'applyGraphFilter()'
-				],
-			],
+			$device_row,
 			[
 				'graph_template_id' => [
 					'method'            => 'drop_multi',
@@ -1136,110 +1141,11 @@ function html_graph_preview_view() : void {
 function create_listview_filter(string $session_var) : array {
 	global $item_rows;
 
-	$all     = ['-1'   => __('All')];
-	$any     = ['-1'   => __('Any')];
-	$none    = ['0'    => __('None')];
-
-	$sites   = array_rekey(
-		db_fetch_assoc('SELECT id, name
-			FROM sites
-			ORDER BY name'),
-		'id', 'name'
-	);
-	$sites   = $any + $sites;
-
-	$locations = array_rekey(
-		db_fetch_assoc('SELECT DISTINCT location
-			FROM host
-			ORDER BY location'),
-		'location', 'location'
-	);
-	$locations = $any + $none + $locations;
-
-	/* The filter array below is what declares host_id, so nothing has validated
-	 * it at this point and get_request_var() would return $_REQUEST untouched.
-	 * The value reaches an interpolated SQL fragment further down, and '> 0'
-	 * does not gate it: PHP compares a non-numeric string against an int as a
-	 * string, so '1 AND ...' passes.  Filter it here, at the read. */
-	if (isrv('host_id')) {
-		$host_id = gfrv('host_id');
-	} elseif (isset($_SESSION[$session_var . '_host_id'])) {
-		$host_id = $_SESSION[$session_var . '_host_id'];
-	} else {
-		$host_id = '-1';
-	}
-
-	if ($host_id > 0) {
-		$hostname = db_fetch_cell_prepared('SELECT description
-			FROM host
-			WHERE id = ?',
-			[$host_id]);
-	} elseif ($host_id == '') {
-		$host_id  = '-1';
-		$hostname = __('Any');
-	} elseif ($host_id == 0) {
-		$host_id  = '0';
-		$hostname = __('None');
-	} else {
-		$host_id  = '-1';
-		$hostname = __('Any');
-	}
-
-	if ($host_id == 0) {
-		$templates = get_allowed_graph_templates_normalized('gl.host_id=0', 'name', '', $total_rows);
-	} elseif ($host_id > 0) {
-		$templates = get_allowed_graph_templates_normalized('gl.host_id=' . (int) $host_id, 'name', '', $total_rows);
-	} else {
-		$templates = get_allowed_graph_templates_normalized('', 'name', '', $total_rows);
-	}
-
-	$normalized_templates = [];
-
-	if (cacti_sizeof($templates)) {
-		foreach ($templates as $t) {
-			$normalized_templates[$t['id']] = $t['name'];
-		}
-	}
-
-	$normalized_templates = $all + $none + $normalized_templates;
+	[$device_row, $normalized_templates] = html_graph_device_filters($session_var);
 
 	$filters = [
 		'rows' => [
-			[
-				'site_id' => [
-					'method'         => 'drop_array',
-					'friendly_name'  => __('Site'),
-					'filter'         => FILTER_VALIDATE_INT,
-					'default'        => '-1',
-					'pageset'        => true,
-					'array'          => $sites,
-					'value'          => '-1'
-				],
-				'location' => [
-					'method'         => 'drop_array',
-					'friendly_name'  => __('Location'),
-					'filter'         => FILTER_CALLBACK,
-					'filter_options' => ['options' => 'sanitize_search_string'],
-					'default'        => '-1',
-					'pageset'        => true,
-					'array'          => $locations,
-					'value'          => '-1'
-				],
-				'host_id' => [
-					'method'         => 'drop_callback',
-					'friendly_name'  => __('Device'),
-					'filter'         => FILTER_VALIDATE_INT,
-					'default'        => '-1',
-					'class'          => 'select2-callback',
-					'pageset'        => true,
-					'request_vars'   => 'location,site_id,graph_template_id',
-					'sql'            => 'SELECT DISTINCT id, description AS name FROM host ORDER BY description',
-					'action'         => 'ajax_hosts',
-					'id'             => $host_id,
-					'value'          => $hostname,
-					'on_change'      => 'applyGraphFilter()'
-				]
-			],
+			$device_row,
 			[
 				'rfilter' => [
 					'method'         => 'textbox',

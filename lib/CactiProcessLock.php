@@ -35,18 +35,29 @@ final class CactiProcessLock {
 	private LockInterface $lock;
 	private ?PDO $connection;
 
-	public function __construct(LockFactory $factory, string $tasktype, string $taskname, int $taskid, ?PDO $connection = null) {
-		$this->lock       = $factory->createLock(self::key($tasktype, $taskname, $taskid), self::TTL);
+	public function __construct(LockFactory $factory, string $tasktype, string $taskname, int $taskid, ?PDO $connection = null, int $ttl = self::TTL) {
+		$this->lock       = $factory->createLock(self::key($tasktype, $taskname, $taskid), $ttl);
 		$this->connection = $connection;
 	}
 
-	public static function fromPdo(PDO $connection, string $tasktype, string $taskname, int $taskid) : self {
+	/**
+	 * Creates a lock stored in the process_locks table.
+	 *
+	 * @param PDO    $connection The database connection.
+	 * @param string $tasktype   The task type.
+	 * @param string $taskname   The task name.
+	 * @param int    $taskid     The task id.
+	 * @param int    $ttl        Seconds the lock lasts; longer tasks than the default 30 pass their own.
+	 *
+	 * @return self The lock.
+	 */
+	public static function fromPdo(PDO $connection, string $tasktype, string $taskname, int $taskid, int $ttl = self::TTL) : self {
 		$store = self::withExceptionMode(
 			$connection,
-			static fn () : PdoStore => new PdoStore($connection, ['db_table' => self::TABLE], 0.01, self::TTL)
+			static fn () : PdoStore => new PdoStore($connection, ['db_table' => self::TABLE], 0.01, $ttl)
 		);
 
-		return new self(new LockFactory($store), $tasktype, $taskname, $taskid, $connection);
+		return new self(new LockFactory($store), $tasktype, $taskname, $taskid, $connection, $ttl);
 	}
 
 	public static function key(string $tasktype, string $taskname, int $taskid) : string {

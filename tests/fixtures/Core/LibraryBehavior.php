@@ -115,6 +115,11 @@ function library_expect(mixed $actual, mixed $expected, string $message): void {
 	}
 }
 
+/** Ask RRDtool for the time of the last update in an RRDfile. */
+function library_rrd_last_update(string $path): int {
+	return (int) trim((string) rrdtool_execute('last ' . cacti_escapeshellarg($path), true, RRDTOOL_OUTPUT_STDOUT, null, 'BOOST'));
+}
+
 /** Import only completed child scenarios whose source still matches. */
 function library_import_coverage(array $reports): void {
 	foreach ($reports as $path) {
@@ -580,7 +585,8 @@ $branch = (int) substr($treeJson['id'], strlen('tbranch:'));
 library_expect((int) api_tree_branch_exists($tree, 0, 'Fixture branch'), $branch, 'Tree branch is persisted under the root');
 $treeGraph = api_tree_item_save(0, $tree, TREE_ITEM_TYPE_GRAPH, $branch, '', $graphId, 0, 0, 1, TREE_ORDERING_INHERIT, false);
 library_expect($treeGraph > 0, true, 'A graph can be added under the branch');
-library_expect(api_tree_item_save(0, $tree, TREE_ITEM_TYPE_GRAPH, $branch, '', $graphId, 0, 0, 1, TREE_ORDERING_INHERIT, false), false, 'Duplicate graph leaves are refused');
+library_expect(api_tree_item_save(0, $tree, TREE_ITEM_TYPE_GRAPH, $branch, '', $graphId, 0, 0, 1, TREE_ORDERING_INHERIT, false), $treeGraph, 'Saving a graph leaf again returns the existing one');
+library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_tree_items WHERE graph_tree_id = ? AND local_graph_id = ?', [$tree, $graphId]), 1, 'A graph leaf is stored once');
 library_report_tree($tree, $branch, $graphId);
 require __DIR__ . '/LibraryAccess.php';
 library_access($graphId, $device, $templateId, $tree, $branch);

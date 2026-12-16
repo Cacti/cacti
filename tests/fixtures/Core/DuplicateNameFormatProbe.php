@@ -117,6 +117,23 @@ function get_current_page() : string {
 function get_reports_page() : string {
 	return 'reports.php';
 }
+function generate_hash() : string {
+	return str_repeat('a', 32);
+}
+function sql_save(array $data, string $table) : int {
+	$GLOBALS['savedNames'][] = $data['name'];
+
+	return 8;
+}
+function get_hash_automation(int $id, string $table) : string {
+	return str_repeat('b', 32);
+}
+function db_execute_prepared(string $sql, array $params) : bool {
+	return true;
+}
+function raise_message(string $key, string $text, int $level) : void {
+	$GLOBALS['levels'][] = $level;
+}
 function form_continue_confirmation(array $form_data, string $plugin_hook = '', array $save = []) : void {
 	$fields = [];
 
@@ -124,7 +141,7 @@ function form_continue_confirmation(array $form_data, string $plugin_hook = '', 
 		foreach ($option['extra'] ?? [] as $name => $field) {
 			if (($field['method'] ?? '') === 'textbox') {
 				$fields[] = ['action' => $action, 'name' => $name, 'default' => (string) ($field['default'] ?? ''),
-					'width' => $field['width'] ?? null, 'size' => $field['size'] ?? null];
+					'width'              => $field['width'] ?? null, 'size' => $field['size'] ?? null];
 			}
 		}
 	}
@@ -135,6 +152,22 @@ function form_continue_confirmation(array $form_data, string $plugin_hook = '', 
 }
 
 \cacti_fixture_source_function($root . '/' . $pages[$page]['file'], $pages[$page]['handler'], __NAMESPACE__);
+
+if ($page === 'automation_snmp') {
+	\cacti_fixture_source_function($root . '/automation_snmp.php', 'automation_duplicate_snmp_option', __NAMESPACE__);
+
+	// The source name "Fixture" takes seven characters after expansion.
+	$prefix     = str_repeat('é', 93);
+	$savedNames = [];
+	$levels     = [];
+	automation_duplicate_snmp_option(7, $prefix . '<name>');
+	automation_duplicate_snmp_option(7, $prefix . '<name>1');
+	automation_duplicate_snmp_option(7, str_repeat('x', 101));
+
+	if ($savedNames !== [$prefix . 'Fixture'] || $levels !== [MESSAGE_LEVEL_INFO, MESSAGE_LEVEL_ERROR, MESSAGE_LEVEL_ERROR]) {
+		throw new RuntimeException('Expected only the 100-character SNMP option name to be saved and both longer names to report errors.');
+	}
+}
 
 $handler = __NAMESPACE__ . '\\' . $pages[$page]['handler'];
 

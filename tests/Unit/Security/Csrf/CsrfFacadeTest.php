@@ -117,7 +117,7 @@ test('every surviving csrf_ caller still resolves', function () use ($root) {
 
 	$facade = file_get_contents($root . '/include/csrf.php');
 	$lib    = file_get_contents($root . '/lib/csrf.php');
-	$lib   .= file_get_contents($root . '/include/csrf_refused_get.php');
+	$lib .= file_get_contents($root . '/include/csrf_refused_get.php');
 	$seen   = 0;
 
 	foreach ($callers as $caller) {
@@ -139,18 +139,18 @@ test('the script url points at the moved asset', function () use ($root) {
 	expect($src)->not->toContain('include/vendor/csrf/csrf-magic.js');
 });
 
-// Every web entry point must stop if the CSRF dependency is unavailable.
-test('a deployed web request fails closed when Symfony CSRF is unavailable', function () {
+// Every web entry point must stop if CSRF protection is unavailable.
+test('a deployed web request fails closed when no session can be started', function () {
 	$result = csrf_facade_run_php_fixture('CsrfGuardAvailabilityProbe.php', 'deployed');
 
 	expect($result['exitCode'])->toBe(1)
-		->and($result['stdout'])->toContain('FATAL: CSRF protection is unavailable')
-		->and($result['stderr'])->toContain('log:FATAL: CSRF protection is unavailable')
+		->and($result['stdout'])->toBe('FATAL: CSRF protection is unavailable because no PHP session is active. Check the PHP session configuration and reload this page.')
+		->and($result['stderr'])->toContain('log:FATAL: CSRF protection is unavailable because no PHP session is active.')
 		->toContain('status:500')
 		->not->toContain('enabled:');
 });
 
-test('the installer fails closed before Composer is available', function () {
+test('the installer fails closed when no session can be started', function () {
 	$result = csrf_facade_run_php_fixture('CsrfGuardAvailabilityProbe.php', 'installer');
 
 	expect($result['exitCode'])->toBe(1)
@@ -158,6 +158,23 @@ test('the installer fails closed before Composer is available', function () {
 		->and($result['stderr'])->toContain('status:500')
 		->not->toContain('enabled:');
 });
+
+test('a web request with a session is protected without Composer', function (string $mode) {
+	$result = csrf_facade_run_php_fixture('CsrfGuardAvailabilityProbe.php', $mode);
+
+	expect($result['exitCode'])->toBe(0)
+		->and($result['stdout'])->toBe('')
+		->and($result['stderr'])->toContain('enabled:true')
+		->toContain('token:native')
+		->toContain('valid:true')
+		->toContain('same:true')
+		->toContain('composer:absent')
+		->not->toContain('log:');
+})->with([
+	'session already open' => ['session'],
+	'session started here' => ['started'],
+	'installer'            => ['installer-session'],
+]);
 
 test('the installer creates the legacy secret without world-readable permissions', function () {
 	$result = csrf_facade_run_php_fixture('InstallerCsrfSecretPermissionsProbe.php');

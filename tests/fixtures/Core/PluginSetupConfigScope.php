@@ -95,6 +95,10 @@ function api_plugin_db_changes_remove(string $plugin) : void {
 function api_plugin_disable_hooks_all(string $plugin) : void {
 }
 
+function api_plugin_unregister_notification(string $plugin, string $pattern = '') : void {
+	$GLOBALS['unregistered_notifications'][] = $plugin;
+}
+
 function db_fetch_assoc_prepared(string $query, array $params, bool $log = true) : array {
 	return [];
 }
@@ -135,6 +139,7 @@ try {
 		$plugin = legacy_plugin($label, ' function plugin___PLUGIN___remove_data() { }');
 		(__NAMESPACE__ . '\\' . $function)($plugin);
 		check(($GLOBALS[$plugin . '_base'] ?? null) === $base, $function . ' did not expose $config to setup.php');
+		check($label !== 'uninstall' || in_array($plugin, $GLOBALS['unregistered_notifications'] ?? [], true), 'api_plugin_uninstall did not unregister the plugin notifications');
 	}
 
 	$plugin = legacy_plugin('install', ' function plugin___PLUGIN___version() { return ["longname" => "Scope", "author" => "Cacti", "version" => "1.0"]; }' .

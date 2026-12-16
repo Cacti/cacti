@@ -1,0 +1,1 @@
+Attach jQuery UI tooltips to the page body and size them to their text in every theme, so a tooltip inside a dialog (such as the dialog close button) no longer wraps one letter per line or hides behind the page next to a non-modal dialog

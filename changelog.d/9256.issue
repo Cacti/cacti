@@ -1,0 +1,1 @@
+Fix the Remote Data Collector warning when a device template changes: it was missed after the first write and repeated per data query

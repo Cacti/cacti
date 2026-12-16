@@ -1038,7 +1038,7 @@ function ds_repair() : void {
 
 	$path = get_data_source_path($id, true);
 
-	if (!is_writeable($path)) {
+	if (!rrd_path_is_writable_location($path, 'DSDEBUG') || !is_writeable($path)) {
 		raise_message('ds_repair', __('The RRDfile is not writable by the web server.  Run the suggested commands from the command line instead.'), MESSAGE_LEVEL_ERROR);
 		header('Location: data_sources.php?action=ds_edit&id=' . $id);
 

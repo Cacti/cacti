@@ -27,6 +27,43 @@ SET SESSION sql_mode = @sqlmode;
 ALTER DATABASE default CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 --
+-- Table structure for table `admin_notifications`
+--
+
+CREATE TABLE `admin_notifications` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `pattern` varchar(255) NOT NULL DEFAULT '',
+  `match_type` varchar(10) NOT NULL DEFAULT 'exact',
+  `name` varchar(128) NOT NULL DEFAULT '',
+  `source` varchar(64) NOT NULL DEFAULT 'core',
+  `enabled` char(2) NOT NULL DEFAULT 'on',
+  `frequency` int(10) NOT NULL DEFAULT '0',
+  `custom` char(2) NOT NULL DEFAULT '',
+  `discovered` char(2) NOT NULL DEFAULT '',
+  `last_logged` int(10) unsigned NOT NULL DEFAULT '0',
+  `last_sent` int(10) unsigned NOT NULL DEFAULT '0',
+  `total_logged` int(10) unsigned NOT NULL DEFAULT '0',
+  `total_sent` int(10) unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `pattern_match_type` (`pattern`, `match_type`),
+  KEY `source` (`source`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Administrative Notification Patterns, their settings and totals';
+
+--
+-- Table structure for table `admin_notifications_state`
+--
+
+CREATE TABLE `admin_notifications_state` (
+  `hash` char(32) NOT NULL DEFAULT '',
+  `notification_id` int(10) unsigned NOT NULL DEFAULT '0',
+  `instance` varchar(1024) NOT NULL DEFAULT '',
+  `last_logged` int(10) unsigned NOT NULL DEFAULT '0',
+  `last_sent` int(10) unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`hash`),
+  KEY `notification_id` (`notification_id`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Each id an Administrative Notification Pattern matched, and when it was last sent';
+
+--
 -- Table structure for table `aggregate_graph_templates`
 --
 
@@ -1615,7 +1652,7 @@ CREATE TABLE `data_template` (
   `name` varchar(150) NOT NULL default '',
   `data_sources` int(10) unsigned NOT NULL default '0',
   `templates` int(10) unsigned NOT NULL default '0',
-  `last_updated` timestamp default CURRENT_TIMESTAMP,
+  `last_updated` timestamp NOT NULL default CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY `name` (`name`)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
@@ -1767,7 +1804,7 @@ CREATE TABLE `graph_templates` (
   `multiple` char(2) NOT NULL default '',
   `test_source` char(2) NOT NULL default '',
   `graphs` int(10) unsigned NOT NULL default '0',
-  `last_updated` timestamp default CURRENT_TIMESTAMP,
+  `last_updated` timestamp NOT NULL default CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `multiple_name` (`multiple`, `name`),
   KEY `name` (`name`)
@@ -2055,8 +2092,8 @@ CREATE TABLE `host` (
   total_polls int(10) unsigned default '0',
   failed_polls int(10) unsigned default '0',
   availability decimal(8,5) NOT NULL default '100.00000',
-  last_updated timestamp default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  created timestamp default CURRENT_TIMESTAMP,
+  last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  created timestamp NOT NULL default CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY poller_id_disabled (poller_id, disabled),
   KEY host_template_id (host_template_id),
@@ -2116,7 +2153,7 @@ CREATE TABLE `host_snmp_cache` (
   snmp_index varchar(255) NOT NULL default '',
   oid TEXT NOT NULL,
   present tinyint(3) unsigned NOT NULL default '1',
-  last_updated timestamp default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (host_id, snmp_query_id, field_name, snmp_index),
   KEY host_id (host_id, field_name),
   KEY snmp_index (snmp_index),
@@ -2159,7 +2196,7 @@ CREATE TABLE `host_value_cache` (
   dimension varchar(40) NOT NULL default '',
   value varchar(8192) NOT NULL default '',
   time_to_live int(11) NOT NULL default '-1',
-  last_updated TIMESTAMP default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  last_updated TIMESTAMP NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (host_id, dimension)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
 
@@ -2331,6 +2368,7 @@ CREATE TABLE `plugin_available` (
   `changelog` blob default NULL,
   `archive` longblob default NULL,
   `last_updated` timestamp NULL default current_timestamp() ON UPDATE current_timestamp(),
+  `is_branch` tinyint(1) unsigned NOT NULL default '0',
   PRIMARY KEY (`plugin`,`tag_name`)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC;
 
@@ -2457,7 +2495,7 @@ CREATE TABLE `poller_command` (
   time timestamp NOT NULL default '0000-00-00 00:00:00',
   action tinyint(3) unsigned NOT NULL default '0',
   command varchar(191) NOT NULL default '',
-  last_updated timestamp default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  last_updated timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (poller_id, action, command),
   KEY poller_id_last_updated (poller_id, last_updated)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
@@ -2484,7 +2522,7 @@ CREATE TABLE `poller_item` (
   `host_id` mediumint(8) unsigned NOT NULL default '0',
   `action` tinyint(3) unsigned NOT NULL default '1',
   `present` tinyint(3) unsigned NOT NULL default '1',
-  `last_updated` timestamp default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `last_updated` timestamp NOT NULL default CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `hostname` varchar(100) NOT NULL default '',
   `snmp_community` varchar(100) NOT NULL default '',
   `snmp_version` tinyint(3) unsigned NOT NULL default '0',
@@ -2807,6 +2845,37 @@ CREATE TABLE `reports_queued` (
 ) ENGINE=InnoDB COMMENT='Holds Scheduled Reports';
 
 --
+-- Table structure for table `queue_messages`
+--
+
+CREATE TABLE `queue_messages` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `message_id` char(32) NOT NULL,
+  `queue_name` varchar(64) NOT NULL,
+  `topic` varchar(128) NOT NULL,
+  `message_type` varchar(191) NOT NULL,
+  `payload` longblob NOT NULL,
+  `metadata` blob NOT NULL,
+  `status` varchar(16) NOT NULL default 'pending',
+  `priority` tinyint(3) unsigned NOT NULL default 50,
+  `available_at` timestamp NOT NULL default current_timestamp(),
+  `reserved_until` timestamp NULL default NULL,
+  `reservation_token` char(48) default NULL,
+  `attempts` smallint(5) unsigned NOT NULL default 0,
+  `max_attempts` smallint(5) unsigned NOT NULL default 5,
+  `last_error` text,
+  `created_at` timestamp NOT NULL default current_timestamp(),
+  `completed_at` timestamp NULL default NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `message_id` (`message_id`),
+  KEY `queue_ready` (`queue_name`,`status`,`priority`,`available_at`,`id`),
+  KEY `queue_terminal` (`queue_name`,`status`,`completed_at`),
+  KEY `status_completed` (`status`,`completed_at`),
+  KEY `reservation_token` (`reservation_token`),
+  KEY `queue_reap` (`queue_name`,`status`,`reserved_until`)
+) ENGINE=InnoDB COMMENT='Cacti asynchronous queue messages';
+
+--
 -- Table structure for table `settings`
 --
 
@@ -2881,7 +2950,7 @@ CREATE TABLE `snmp_query` (
   `data_input_id` mediumint(8) unsigned NOT NULL default '0',
   `graphs` int(10) unsigned NOT NULL default '0',
   `templates` int(10) unsigned NOT NULL default '0',
-  `last_updated` timestamp default CURRENT_TIMESTAMP,
+  `last_updated` timestamp NOT NULL default CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY name (name)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic;
@@ -2998,6 +3067,7 @@ CREATE TABLE `user_auth` (
   `reset_perms` int(10) unsigned NOT NULL default '0',
   `tfa_enabled` char(3) NOT NULL default '',
   `tfa_secret` char(50) NOT NULL default '',
+  `disabled_reason` varchar(20) NOT NULL default '',
   PRIMARY KEY (`id`),
   KEY `username` (`username`),
   KEY `realm` (`realm`),
@@ -3008,8 +3078,8 @@ CREATE TABLE `user_auth` (
 -- Dumping data for table `user_auth`
 --
 
-INSERT INTO user_auth VALUES (1,'admin','21232f297a57a5a743894a0e4a801fc3',0,'Administrator','','on','on','on','on','on','on',2,1,1,1,1,'on',-1,-1,'-1','',0,0,0,'','');
-INSERT INTO user_auth VALUES (3,'guest','43e9a4ab75570f5b',0,'Guest Account','','on','on','on','on','on',3,1,1,1,1,1,'',-1,-1,'-1','',0,0,0,'','');
+INSERT INTO user_auth VALUES (1,'admin','21232f297a57a5a743894a0e4a801fc3',0,'Administrator','','on','on','on','on','on','on',2,1,1,1,1,'on',-1,-1,'-1','',0,0,0,'','','');
+INSERT INTO user_auth VALUES (3,'guest','43e9a4ab75570f5b',0,'Guest Account','','on','on','on','on','on',3,1,1,1,1,1,'',-1,-1,'-1','',0,0,0,'','','');
 
 --
 -- Table structure for table `user_auth_cache`
