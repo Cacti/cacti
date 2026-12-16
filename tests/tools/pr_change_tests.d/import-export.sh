@@ -5,7 +5,7 @@ run_probe PackageTemplateResults.php package-template-results
 run_probe PackageMissingFile.php package-missing-file
 run_probe PackageBuildIntegrity.php package-build-integrity
 run_probe ImportRobustness.php import-robustness
-for mode in template-profile package-info template-import-result template-import-failure; do
+for mode in template-profile package-info template-import-library template-import-result template-import-failure; do
 	run_probe CliImportArguments.php "cli-import-$mode" "$mode"
 done
 run_probe ImportExportLibraries.php import-export-libraries

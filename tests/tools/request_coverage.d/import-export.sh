@@ -7,7 +7,7 @@ run_php_probe tests/fixtures/Core/PackageTemplateResults.php '^(lib/import\.php|
 run_php_probe tests/fixtures/Core/PackageMissingFile.php '^(lib/package\.php|tests/fixtures/Core/PackageMissingFile\.php)'
 run_php_probe tests/fixtures/Core/PackageBuildIntegrity.php '^(lib/package(_key_writer)?\.php|tests/fixtures/Core/PackageBuildIntegrity\.php)'
 run_php_probe tests/fixtures/Core/ImportRobustness.php '^(lib/(graph_template_input|import)\.php|tests/fixtures/Core/ImportRobustness\.php)'
-for mode in template-profile package-info template-import-result template-import-failure; do
-	run_php_probe tests/fixtures/Core/CliImportArguments.php '^(cli/import_(template|package)\.php|tests/fixtures/Core/CliImportArguments\.php)' "$mode"
+for mode in template-profile package-info template-import-library template-import-result template-import-failure; do
+	run_php_probe tests/fixtures/Core/CliImportArguments.php '^(templates_import\.php|cli/import_(template|package)\.php|tests/fixtures/Core/CliImportArguments\.php)' "$mode"
 done
 run_php_probe tests/fixtures/Core/ImportExportLibraries.php '^(lib/(api_automation|export|import|package)\.php|tests/fixtures/Core/ImportExportLibraries\.php)'

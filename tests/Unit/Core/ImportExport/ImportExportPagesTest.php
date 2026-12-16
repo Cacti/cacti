@@ -84,6 +84,7 @@ test('command line import arguments are handled', function (string $mode): void 
 	'package information'        => ['package-info'],
 	'template import result'     => ['template-import-result'],
 	'template import failure'    => ['template-import-failure'],
+	'template import library'    => ['template-import-library'],
 ]);
 
 test('the import and export libraries keep their results and encode what they report', function (): void {

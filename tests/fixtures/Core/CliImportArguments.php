@@ -129,11 +129,26 @@ switch ($mode) {
 		check($locals['preview_only'] === false, 'The preview flag starts as a bool, as import_display_results() requires');
 
 		break;
-	case 'template-import-failure':
-		$block = '~\n(\t\t\t\$result = \$preview_only.*?\n\t\t\t\texit\(1\);\n\t\t\t\})~s';
+	case 'template-import-library':
+		define('CACTI_PATH_LIBRARY', $root . '/lib');
 
-		register_shutdown_function(static function () : void {
+		foreach (['cli/import_template.php', 'templates_import.php'] as $file) {
+			\cacti_fixture_source_block("$root/$file", __NAMESPACE__, '~^(require_once\(CACTI_PATH_LIBRARY \. ./CactiTemplate\.php.\);)~m');
+		}
+
+		check(class_exists('\CactiTemplate', false), 'The page and the command load the template import');
+
+		break;
+	case 'template-import-failure':
+		$block = '~\n(\t\t\t\$xml_data = .*?\n\t\t\t\texit\(1\);\n\t\t\t\})~s';
+
+		$template = (string) tempnam(sys_get_temp_dir(), 'cacti-template-');
+		file_put_contents($template, '<cacti/>');
+
+		register_shutdown_function(static function () use ($template) : void {
 			$output = (string) ob_get_clean();
+
+			unlink($template);
 
 			// exit() here skips the slicer's own cleanup, so remove its temporary copies
 			foreach (array_keys($GLOBALS['cacti_fixture_source_map'] ?? []) as $temporary) {
@@ -142,6 +157,7 @@ switch ($mode) {
 				}
 			}
 
+			check(str_contains($output, 'Read 8 bytes of XML data'), 'The file is read');
 			check($GLOBALS['cli_import_call'][0] === 'import', 'Without the preview option the template is imported');
 			check($GLOBALS['cli_import_call'][1] === [1, 'remove_orphans' => true, 'replace_svalues' => true], 'The options reach the import');
 			check(($GLOBALS['cli_display_call'] ?? null) === ['web' => false, 'preview' => false], 'The objects are listed before the error');
@@ -159,7 +175,7 @@ switch ($mode) {
 
 		ob_start();
 		\cacti_fixture_source_block($root . '/cli/import_template.php', __NAMESPACE__, $block, [
-			'xml_data'        => '<cacti/>',
+			'filename'        => $template,
 			'id'              => 1,
 			'remove_orphans'  => true,
 			'replace_svalues' => true,
