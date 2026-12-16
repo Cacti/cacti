@@ -53,7 +53,8 @@ final class RunCompletionGuard {
 	 * @return void
 	 */
 	public static function arm() : void {
-		if (self::$armed) {
+		// An end-to-end script loads the test bootstrap on an install without PHPUnit
+		if (self::$armed || !class_exists(Facade::class)) {
 			return;
 		}
 

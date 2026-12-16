@@ -29,8 +29,8 @@ require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', 'cacti_auth_transition', __NAMESPACE__);
 
-function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
-	return $GLOBALS['csrf_transition_locked'];
+function db_fetch_row_prepared(string $sql, array $params = []) : array|false {
+	return $GLOBALS['csrf_transition_account'];
 }
 
 function kill_session_var(string $name) : void {
@@ -47,8 +47,8 @@ function csrf_guard() : \CactiCsrfGuard {
 beforeEach(function () {
 	$_SESSION = [];
 
-	$GLOBALS['csrf_transition_guard']  = new \CactiCsrfGuard(new TokenManager(new SessionSecretStore()), true);
-	$GLOBALS['csrf_transition_locked'] = '';
+	$GLOBALS['csrf_transition_guard']   = new \CactiCsrfGuard(new TokenManager(new SessionSecretStore()), true);
+	$GLOBALS['csrf_transition_account'] = ['locked' => '', 'enabled' => 'on'];
 });
 
 test('a completed auth transition invalidates tokens rendered before it', function () {
@@ -60,12 +60,16 @@ test('a completed auth transition invalidates tokens rendered before it', functi
 		->and($guard->validate($guard->token()))->toBeTrue();
 });
 
-test('a refused auth transition leaves the session tokens alone', function () {
-	$GLOBALS['csrf_transition_locked'] = 'on';
+test('a refused auth transition leaves the session tokens alone', function (array|false $account) {
+	$GLOBALS['csrf_transition_account'] = $account;
 
 	$guard  = csrf_guard();
 	$before = $guard->token();
 
 	expect(cacti_auth_transition(7, 'login'))->toBeFalse()
 		->and($guard->validate($before))->toBeTrue();
-});
+})->with([
+	'locked account'   => [['locked' => 'on', 'enabled' => 'on']],
+	'disabled account' => [['locked' => '', 'enabled' => '']],
+	'missing account'  => [false],
+]);

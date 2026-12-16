@@ -43,7 +43,6 @@
     "poller_boost.php": 5,
     "poller_dsstats.php": 1,
     "poller_recovery.php": 2,
-    "rrdcleaner.php": 3,
     "tree.php": 3,
     "user_admin.php": 3,
     "user_group_admin.php": 1,

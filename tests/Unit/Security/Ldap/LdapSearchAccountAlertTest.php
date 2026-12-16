@@ -26,6 +26,9 @@ $calls = json_decode($argv[1], true);
 $GLOBALS['settings'] = ['ldap_search_account_alert' => $calls['last_alert']];
 $GLOBALS['emails']   = [];
 $GLOBALS['logs']     = [];
+$GLOBALS['notification_enabled'] = $calls['enabled'] ?? true;
+$GLOBALS['debounce_calls'] = [];
+$GLOBALS['debounce_last'] = ['ldap_search_account' => (int) $calls['last_alert']];
 
 function __(...$args) {
 	return vsprintf((string) $args[0], array_slice($args, 1));
@@ -53,6 +56,25 @@ function admin_email($subject, $message) {
 	return true;
 }
 
+// Admin Notifications: one send per interval for each id, unless disabled
+function debounce_run_notification($id, $frequency = 7200) {
+	$GLOBALS['debounce_calls'][] = [$id, $frequency];
+
+	if (!($GLOBALS['notification_enabled'] ?? true)) {
+		return false;
+	}
+
+	$last = (int) ($GLOBALS['debounce_last'][$id] ?? 0);
+
+	if ($last > 0 && time() - $last <= $frequency) {
+		return false;
+	}
+
+	$GLOBALS['debounce_last'][$id] = time();
+
+	return true;
+}
+
 PHP;
 
 	$harness .= substr($src, $start, $end - $start) . "\n";
@@ -67,6 +89,7 @@ print json_encode([
 	'messages' => $messages,
 	'emails'   => $GLOBALS['emails'],
 	'logs'     => $GLOBALS['logs'],
+	'debounce' => $GLOBALS['debounce_calls'],
 	'failed'   => [
 		auth_ldap_search_account_failed(['error_num' => '1']),
 		auth_ldap_search_account_failed(['error_num' => 16]),
@@ -104,6 +127,7 @@ test('repeated search account failures log each attempt but email the administra
 		->and($result['logs'][0])->toStartWith('CRITICAL: The LDAP search account for Domain 1')
 		->and($result['emails'])->toHaveCount(1)
 		->and($result['emails'][0][1])->toContain('Invalid &lt;credentials&gt;')
+		->and($result['debounce'][0])->toBe(['ldap_search_account', 3600])
 		->and($result['messages'][0])->toContain('Please contact support.');
 });
 
@@ -114,4 +138,11 @@ test('an alert older than an hour is sent again, a recent one is not', function 
 	expect($stale['emails'])->toHaveCount(1)
 		->and($recent['emails'])->toHaveCount(0)
 		->and($recent['logs'])->toHaveCount(1);
+});
+
+test('a disabled Admin Notification is logged but not emailed', function () {
+	$result = ldap_search_account_alert_run(['attempts' => 1, 'last_alert' => '', 'enabled' => false]);
+
+	expect($result['emails'])->toHaveCount(0)
+		->and($result['logs'])->toHaveCount(1);
 });
