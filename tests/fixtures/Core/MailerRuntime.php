@@ -21,6 +21,14 @@ namespace {
 		exit(1);
 	}
 
+	// Composer's PHP 8.4 polyfill checks libcurl while loading on PHP 8.3.
+	// Keep curl_init unavailable until the missing-extension assertion below.
+	if (($argv[1] ?? '') === 'capabilities') {
+		function curl_version(): array {
+			return $GLOBALS['capabilities'] ?? ['version_number' => 0];
+		}
+	}
+
 	$tests = dirname(__DIR__, 2);
 	require_once $tests . '/Helpers/RequestCoverage.php';
 	require_once $tests . '/bootstrap-unit.php';
@@ -53,10 +61,6 @@ namespace {
 	// Replace only the selected PHP extension operations in an isolated CLI process.
 	if (($argv[1] ?? '') === 'capabilities') {
 		check_mail_error('unavailable in cli');
-
-		function curl_version(): array {
-			return $GLOBALS['capabilities'];
-		}
 
 		function curl_init(?string $url = null): false {
 			if ($url !== 'smtp://[::1]:2525') {
