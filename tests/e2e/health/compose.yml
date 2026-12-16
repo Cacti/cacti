@@ -1,0 +1,6 @@
+services:
+  app:
+    environment:
+      CACTI_HEALTH_TEST_DISPOSABLE: '1'
+    volumes:
+      - ../health/healthsample:/var/www/html/cacti/plugins/healthsample:ro
