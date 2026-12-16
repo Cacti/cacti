@@ -125,6 +125,36 @@ function form_save() : void {
 	global $database_last_error;
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
+	if (isrv('save_component_data') || isrv('save_component_data_source')) {
+		// ================= input validation =================
+		gfrv('local_data_id');
+		gfrv('data_template_data_id');
+		gfrv('current_rrd');
+		gfrv('_data_template_id');
+		// ====================================================
+
+		// the data source itself, and not the form, says whether it uses a template
+		$template_id = (int) db_fetch_cell_prepared('SELECT dt.id
+			FROM data_local AS dl
+			INNER JOIN data_template AS dt
+			ON dt.id = dl.data_template_id
+			WHERE dl.id = ?',
+			[grv('local_data_id')]);
+
+		/* a stale or altered form must not overwrite the rows of a template or another data source, or add
+		 * a second row to one; the form names its data source item only while no template is in use */
+		if (((!ierv('local_data_id') || !ierv('data_template_data_id')) && !template_row_belongs_to('data_template_data', (int) grv('data_template_data_id'), (int) grv('local_data_id'), true)) ||
+			(isrv('save_component_data_source') && (int) grv('_data_template_id') !== $template_id) ||
+			($template_id === 0 && !ierv('current_rrd') && !template_row_belongs_to('data_template_rrd', (int) grv('current_rrd'), (int) grv('local_data_id'), true))) {
+			raise_message('data_source_mismatch', __('The Data Source Item no longer exists or does not belong to this Data Source.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_redirect('data_sources.php', [
+				'action' => 'ds_edit',
+				'id'     => grv('local_data_id'),
+			]);
+		}
+	}
+
 	if ((isrv('save_component_data_source_new')) && (!ierv('data_template_id'))) {
 		$save['id']               = gfrv('local_data_id');
 		$save['host_id']          = gfrv('host_id');
@@ -932,7 +962,17 @@ function data_edit(bool $incform = true) : void {
 function ds_rrd_remove() : void {
 	// ================= input validation =================
 	gfrv('id');
+	gfrv('local_data_id');
 	// ====================================================
+
+	if (!template_row_belongs_to('data_template_rrd', (int) grv('id'), (int) grv('local_data_id'), true)) {
+		raise_message('data_source_mismatch', __('The Data Source Item no longer exists or does not belong to this Data Source.'), MESSAGE_LEVEL_ERROR);
+
+		cacti_redirect('data_sources.php', [
+			'action' => 'ds_edit',
+			'id'     => grv('local_data_id'),
+		]);
+	}
 
 	db_execute_prepared('DELETE FROM data_template_rrd
 		WHERE id = ?',
@@ -950,6 +990,14 @@ function ds_rrd_add() : void {
 	// ================= input validation =================
 	gfrv('id');
 	// ====================================================
+
+	if (!db_fetch_cell_prepared('SELECT COUNT(*) FROM data_local WHERE id = ?', [grv('id')])) {
+		raise_message('data_source_missing', __('The Data Source no longer exists.'), MESSAGE_LEVEL_ERROR);
+
+		header('Location: data_sources.php');
+
+		return;
+	}
 
 	db_execute_prepared("INSERT INTO data_template_rrd
 		(local_data_id, rrd_maximum, rrd_minimum, rrd_heartbeat, data_source_type_id, data_source_name)

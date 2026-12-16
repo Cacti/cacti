@@ -157,14 +157,17 @@ $removeConfirm = [
 	'automation tree template'  => ['automation_templates.php', 'automation_remove_ttr_confirm', ['id', 'template_id', 'rule_id'], ['id: 1,', 'template_id: 1,', 'rule_id: 1']],
 	'automation graph template' => ['automation_templates.php', 'automation_remove_agr_confirm', ['template_id', 'rule_id'], ['template_id: 1,', 'rule_id: 1']],
 	'automation tree rule'      => ['automation_templates.php', 'automation_remove_atr_confirm', ['template_id', 'rule_id'], ['template_id: 1,', 'rule_id: 1']],
-	'cdef item'                 => ['cdef.php', 'cdef_item_remove_confirm', ['id', 'cdef_id'], ['cdef_id: 1,', 'id: 1', 'action=edit&id=1']],
+	'cdef item'                 => ['cdef.php', 'cdef_item_remove_confirm', ['id', 'cdef_id'], ["id='my_cdef_id'", "id='my_id'"]],
 	'data input field'          => ['data_input.php', 'field_remove_confirm', ['id', 'data_input_id'], ['data_input_id: 1,', 'id: 1', 'action=edit&id=1']],
-	'data query graph'          => ['data_queries.php', 'data_query_item_remove_confirm', ['id', 'snmp_query_id'], ["value='1'", 'snmp_query_id: 1,', 'id: 1', 'action=edit&id=1']],
-	'data source profile item'  => ['data_source_profiles.php', 'profile_item_remove_confirm', ['id', 'profile_id'], ["name='rra_id' value='1' id='rra_id'", 'id: 1']],
+	'data query graph'          => ['data_queries.php', 'data_query_item_remove_confirm', ['id', 'snmp_query_id'], ["value='1' id='snmp_query_graph_id'"]],
+	'data source profile item'  => ['data_source_profiles.php', 'profile_item_remove_confirm', ['id', 'profile_id'], ["name='rra_id' value='1' id='rra_id'", "name='rra_profile_id' value='1' id='rra_profile_id'"]],
 	'device template graph'     => ['host_templates.php', 'template_item_remove_gt_confirm', ['id', 'host_template_id'], ['host_template_id: 1,', 'id: 1']],
 	'device template query'     => ['host_templates.php', 'template_item_remove_dq_confirm', ['id', 'host_template_id'], ['host_template_id: 1,', 'id: 1']],
 	'vdef item'                 => ['vdef.php', 'vdef_item_remove_confirm', ['id', 'vdef_id'], ['vdef_id: 1,', 'id: 1', 'action=edit&id=1']],
 ];
+
+// The edit page posts these removals. A second handler in the dialog would post them again.
+$postedByPage = ['cdef item', 'data query graph', 'data source profile item'];
 
 $editPages = [
 	'automation snmp'          => ['automation_snmp.php', ['automation_snmp_edit'], [], ['action=ajax_dnd&id=1&']],
@@ -213,7 +216,9 @@ foreach ($cases as $label => [$file, $functions, $args, $request, $expected]) {
 	$output = PageRequestIdFixture::render($namespace . '\\' . $functions[0], $request, $rows, ['drag_and_drop' => 'on', 'graph_auth_method' => 1], $args, $globals);
 	$missed = array_values(array_filter($expected, static fn ($needle) => !str_contains($output, $needle)));
 
-	if (str_contains($output, '<x>') || cacti_sizeof($missed)) {
+	$twice  = in_array($label, $postedByPage, true) && str_contains($output, '#continue');
+
+	if (str_contains($output, '<x>') || $twice || cacti_sizeof($missed)) {
 		$failures[$label] = $missed;
 	} else {
 		$passed++;

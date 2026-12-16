@@ -761,16 +761,6 @@ function create_host_edit_filter(array $host, string $content = '') : array {
 					'method'  => 'content',
 					'filter'  => FILTER_DEFAULT,
 					'content' => $content,
-				],
-				'id' => [
-					'method'  => 'validate',
-					'filter'  => FILTER_VALIDATE_INT,
-					'default' => '',
-				],
-				'host_template_id' => [
-					'method'  => 'validate',
-					'filter'  => FILTER_VALIDATE_INT,
-					'default' => '0'
 				]
 			]
 		],
