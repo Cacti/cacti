@@ -48,6 +48,11 @@ test('the plugin RRD API and procedural callers agree with RRDtool on the same a
 				->and($legacy['values'][0][$start + 240])->toBe('U')
 				->and($legacy['values'][1][$end])->toBeString();
 
+			$automatic = CactiRRD::fetch($id, $start, $end, rrdtool_pipe: $pipe);
+			expect($automatic->resolution)->toBe(0)
+				->and($automatic->step)->toBe(60)
+				->and($automatic->series)->toBe($result->series);
+
 			$max = CactiRRD::fetch($id, $start, $end, 170, 'MAX', false, $pipe);
 			expect($max->resolution)->toBe(170)
 				->and($max->step)->toBe(180)

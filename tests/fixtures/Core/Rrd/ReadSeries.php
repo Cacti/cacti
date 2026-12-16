@@ -35,6 +35,10 @@ function cacti_rrd_read_fixture(callable $run, ?PDO $database = null): void {
 			$pdo->exec('CREATE TEMPORARY TABLE data_template_rrd (id INTEGER PRIMARY KEY, local_data_id INTEGER)');
 			$pdo->exec('CREATE INDEX item_source ON data_template_rrd (local_data_id)');
 			$pdo->prepare('INSERT INTO data_template_rrd VALUES (1, ?), (2, ?)')->execute([$id, $id]);
+			$pdo->exec('CREATE TEMPORARY TABLE data_source_profiles (id INTEGER PRIMARY KEY, step INTEGER)');
+			$pdo->exec('CREATE TEMPORARY TABLE data_source_profiles_rra (data_source_profile_id INTEGER, steps INTEGER, rows INTEGER, timespan INTEGER)');
+			$pdo->exec('INSERT INTO data_source_profiles VALUES (1, 60)');
+			$pdo->exec('INSERT INTO data_source_profiles_rra VALUES (1, 1, 50000000, 3600)');
 			$pdo->exec('CREATE TEMPORARY TABLE settings (name VARCHAR(128) PRIMARY KEY, value VARCHAR(255))');
 		} else {
 			$pdo->beginTransaction();

@@ -68,68 +68,16 @@ final readonly class CactiRRDLastUpdate {
 	}
 }
 
-/** Read a local data source in the current Cacti user and collector context. */
-final class CactiRRD {
+/** @internal Share file resolution, read limits and decoding across Cacti readers. */
+trait CactiRRDReader {
 	private const MAX_SAMPLES = 100000;
 	private const MAX_BYTES   = 8388608;
 
-	/**
-	 * Fetch samples ending in (start_time, end_time]. An empty series is a successful read.
-	 *
-	 * @param int    $local_data_id Local data source ID, never a path.
-	 * @param int    $start_time    Exclusive Unix timestamp in seconds.
-	 * @param int    $end_time      Inclusive Unix timestamp in seconds.
-	 * @param int    $resolution    Requested step in seconds, or zero for Cacti's profile selection.
-	 * @param string $cf            AVERAGE, MIN, MAX or LAST.
-	 * @param bool   $flush         Allow the same on-demand Boost processing as a graph fetch.
-	 * @param mixed  $rrdtool_pipe  Optional caller-owned Cacti RRDtool handle.
-	 *
-	 * @return CactiRRDFetchResult Check error before using series.
-	 */
-	public static function fetch(int $local_data_id, int $start_time, int $end_time, int $resolution = 0,
-		string $cf = 'AVERAGE', bool $flush = true, mixed $rrdtool_pipe = null): CactiRRDFetchResult {
-		$request = [$local_data_id, $start_time, $end_time, $resolution, $cf];
+	/** @var array<int, int> Profile resolutions for this reader's single time window. */
+	private array $resolutions = [];
 
-		if ($local_data_id <= 0 || $start_time <= 0 || $end_time <= $start_time || $resolution < 0 ||
-			!in_array($cf, ['AVERAGE', 'MIN', 'MAX', 'LAST'], true)) {
-			return new CactiRRDFetchResult(...$request, error: 'invalid_request');
-		}
-
-		try {
-			$sources = self::sources([$local_data_id]);
-
-			return self::read($request, $sources, $flush, $rrdtool_pipe);
-		} catch (Exception) {
-			return new CactiRRDFetchResult(...$request, error: 'read_failed');
-		}
-	}
-
-	/**
-	 * Read the file's base step, last update, data sources and archives.
-	 *
-	 * @param int   $local_data_id Local data source ID.
-	 * @param mixed $rrdtool_pipe  Optional caller-owned Cacti RRDtool handle.
-	 * @param bool  $flush         Allow pending Boost updates before reading metadata.
-	 *
-	 * @return CactiRRDInfo The metadata or an error code.
-	 */
-	public static function info(int $local_data_id, mixed $rrdtool_pipe = null, bool $flush = false): CactiRRDInfo {
-		if ($local_data_id <= 0) {
-			return new CactiRRDInfo($local_data_id, 'invalid_request');
-		}
-
-		try {
-			$sources        = self::sources([$local_data_id]);
-			[$path, $error] = self::resolve($local_data_id, $sources, $flush, $rrdtool_pipe);
-
-			if ($error !== null) {
-				return new CactiRRDInfo($local_data_id, $error);
-			}
-
-			return self::metadata($local_data_id, $path, $rrdtool_pipe);
-		} catch (Exception) {
-			return new CactiRRDInfo($local_data_id, 'read_failed');
-		}
+	private static function validWindow(int $start, int $end, int $resolution, string $cf): bool {
+		return $start > 0 && $end > $start && $resolution >= 0 && in_array($cf, ['AVERAGE', 'MIN', 'MAX', 'LAST'], true);
 	}
 
 	/** Fail closed if the legacy helper cached a path before the source moved. */
@@ -149,27 +97,6 @@ final class CactiRRD {
 	}
 
 	/**
-	 * Read the last raw input, before rate conversion and archive consolidation.
-	 *
-	 * @param int   $local_data_id Local data source ID.
-	 * @param mixed $rrdtool_pipe  Optional caller-owned Cacti RRDtool handle.
-	 * @param bool  $flush         Allow pending Boost updates before reading metadata.
-	 *
-	 * @return CactiRRDLastUpdate The last update with one raw value per name, or an error code.
-	 */
-	public static function lastUpdate(int $local_data_id, mixed $rrdtool_pipe = null, bool $flush = false): CactiRRDLastUpdate {
-		$info   = self::info($local_data_id, $rrdtool_pipe, $flush);
-		$values = [];
-
-		foreach ($info->ds as $name => $ds) {
-			$raw           = $ds['last_ds'] ?? null;
-			$values[$name] = is_string($raw) && is_numeric($raw) ? $raw : null;
-		}
-
-		return new CactiRRDLastUpdate($local_data_id, $info->error, $info->last_update, $values);
-	}
-
-	/**
 	 * Load source identities together. An identity never grants access by itself.
 	 *
 	 * @param non-empty-list<int> $ids Local data source IDs.
@@ -178,13 +105,13 @@ final class CactiRRD {
 	 */
 	private static function sources(array $ids): array|false {
 		$marks = implode(', ', array_fill(0, count($ids), '?'));
-		$rows  = db_fetch_assoc_prepared("SELECT dl.id, dl.host_id, h.poller_id, dtd.data_source_path, COUNT(dtr.id) AS width
+		$rows  = db_fetch_assoc_prepared("SELECT dl.id, dl.host_id, h.poller_id, dtd.data_source_path, dtd.data_source_profile_id, COUNT(dtr.id) AS width
 			FROM data_local AS dl
 			LEFT JOIN host AS h ON h.id = dl.host_id
 			LEFT JOIN data_template_data AS dtd ON dtd.local_data_id = dl.id
 			LEFT JOIN data_template_rrd AS dtr ON dtr.local_data_id = dl.id
 			WHERE dl.id IN ($marks)
-			GROUP BY dl.id, dl.host_id, h.poller_id, dtd.data_source_path", $ids);
+			GROUP BY dl.id, dl.host_id, h.poller_id, dtd.data_source_path, dtd.data_source_profile_id", $ids);
 
 		return is_array($rows) ? array_column($rows, null, 'id') : false;
 	}
@@ -194,7 +121,7 @@ final class CactiRRD {
 	 *
 	 * @return array{string, ?string} The resolved path or a stable error code.
 	 */
-	private static function resolve(int $id, array|false $sources, bool $flush, mixed $pipe): array {
+	private function resolve(int $id, array|false $sources, bool $flush, mixed $pipe): array {
 		if (!isset($sources[$id])) {
 			return ['', $sources === false ? 'read_failed' : 'not_found'];
 		}
@@ -206,7 +133,7 @@ final class CactiRRD {
 		// Only a sessionless CLI job runs as the collector. A CLI report can carry a user.
 		$collector = CACTI_CLI && !isset($_SESSION[SESS_USER_ID]);
 
-		if (!$collector && ($user <= 0 || ($host > 0 && !is_device_allowed($host, $user)))) {
+		if (!$collector && ($user <= 0 || ($host > 0 && !$this->deviceAllowed($host, $user)))) {
 			return ['', 'access_denied'];
 		}
 
@@ -253,9 +180,9 @@ final class CactiRRD {
 	 * @param array{int, int, int, int, string}      $request Source, start, end, resolution and CF.
 	 * @param array<int, array<string, mixed>>|false $sources Source identities.
 	 */
-	private static function read(array $request, array|false $sources, bool $flush, mixed $pipe): CactiRRDFetchResult {
+	private function read(array $request, array|false $sources, bool $flush, mixed $pipe): CactiRRDFetchResult {
 		[$id, $start, $end, $resolution, $cf] = $request;
-		[$path, $error]                       = self::resolve($id, $sources, $flush, $pipe);
+		[$path, $error]                       = $this->resolve($id, $sources, $flush, $pipe);
 
 		if ($error !== null) {
 			return new CactiRRDFetchResult(...$request, error: $error);
@@ -281,15 +208,24 @@ final class CactiRRD {
 
 		// The legacy fetch always runs Boost and represents several failures as [].
 		// Keep its resolution choice, transport, parser and upper endpoint.
-		$resolution = $resolution ?: rrdtool_function_get_resstep($id, $start, $end);
-		$command    = ['fetch', $path, $cf, '-s', (string) $start, '-e', (string) $end];
+		if ($resolution === 0) {
+			$profile = (int) ($sources[$id]['data_source_profile_id'] ?? 0);
+
+			if (!isset($this->resolutions[$profile])) {
+				$this->resolutions[$profile] = rrdtool_function_get_resstep($id, $start, $end);
+			}
+
+			$resolution = $this->resolutions[$profile];
+		}
+
+		$command = ['fetch', $path, $cf, '-s', (string) $start, '-e', (string) $end];
 
 		if ($resolution > 0) {
 			$command[] = '-r';
 			$command[] = (string) $resolution;
 		}
 
-		$output = rrdtool_execute($command, false, RRDTOOL_OUTPUT_STDOUT, $pipe);
+		$output = $this->fetchOutput($command, $pipe);
 
 		if (!is_string($output) || !preg_match('/^\s*([\w \t-]+)\r?\n\s*\d+:/', $output, $header)) {
 			return new CactiRRDFetchResult(...$request, error: 'read_failed');
@@ -338,5 +274,98 @@ final class CactiRRD {
 		return new CactiRRDFetchResult(...$request, series: $series, start_time: array_key_first($first),
 			end_time: array_key_last($first), step: $step, observed: $observed,
 			expected: $step ? intdiv($end, $step) - intdiv($start, $step) : null);
+	}
+}
+
+/** Read a local data source in the current Cacti user and collector context. */
+final class CactiRRD {
+	use CactiRRDReader;
+
+	private function deviceAllowed(int $host, int $user): bool {
+		return is_device_allowed($host, $user);
+	}
+
+	/** @param list<string> $command RRDtool fetch arguments. */
+	private function fetchOutput(array $command, mixed $pipe): mixed {
+		return rrdtool_execute($command, false, RRDTOOL_OUTPUT_STDOUT, $pipe);
+	}
+
+	/**
+	 * Fetch samples ending in (start_time, end_time]. An empty series is a successful read.
+	 *
+	 * @param int    $local_data_id Local data source ID, never a path.
+	 * @param int    $start_time    Exclusive Unix timestamp in seconds.
+	 * @param int    $end_time      Inclusive Unix timestamp in seconds.
+	 * @param int    $resolution    Requested step in seconds, or zero for Cacti's profile selection.
+	 * @param string $cf            AVERAGE, MIN, MAX or LAST.
+	 * @param bool   $flush         Allow the same on-demand Boost processing as a graph fetch.
+	 * @param mixed  $rrdtool_pipe  Optional caller-owned Cacti RRDtool handle.
+	 *
+	 * @return CactiRRDFetchResult Check error before using series.
+	 */
+	public static function fetch(int $local_data_id, int $start_time, int $end_time, int $resolution = 0,
+		string $cf = 'AVERAGE', bool $flush = true, mixed $rrdtool_pipe = null): CactiRRDFetchResult {
+		$request = [$local_data_id, $start_time, $end_time, $resolution, $cf];
+
+		if ($local_data_id <= 0 || !self::validWindow($start_time, $end_time, $resolution, $cf)) {
+			return new CactiRRDFetchResult(...$request, error: 'invalid_request');
+		}
+
+		try {
+			$sources = self::sources([$local_data_id]);
+
+			return (new self())->read($request, $sources, $flush, $rrdtool_pipe);
+		} catch (Exception) {
+			return new CactiRRDFetchResult(...$request, error: 'read_failed');
+		}
+	}
+
+	/**
+	 * Read the file's base step, last update, data sources and archives.
+	 *
+	 * @param int   $local_data_id Local data source ID.
+	 * @param mixed $rrdtool_pipe  Optional caller-owned Cacti RRDtool handle.
+	 * @param bool  $flush         Allow pending Boost updates before reading metadata.
+	 *
+	 * @return CactiRRDInfo The metadata or an error code.
+	 */
+	public static function info(int $local_data_id, mixed $rrdtool_pipe = null, bool $flush = false): CactiRRDInfo {
+		if ($local_data_id <= 0) {
+			return new CactiRRDInfo($local_data_id, 'invalid_request');
+		}
+
+		try {
+			$sources        = self::sources([$local_data_id]);
+			[$path, $error] = (new self())->resolve($local_data_id, $sources, $flush, $rrdtool_pipe);
+
+			if ($error !== null) {
+				return new CactiRRDInfo($local_data_id, $error);
+			}
+
+			return self::metadata($local_data_id, $path, $rrdtool_pipe);
+		} catch (Exception) {
+			return new CactiRRDInfo($local_data_id, 'read_failed');
+		}
+	}
+
+	/**
+	 * Read the last raw input, before rate conversion and archive consolidation.
+	 *
+	 * @param int   $local_data_id Local data source ID.
+	 * @param mixed $rrdtool_pipe  Optional caller-owned Cacti RRDtool handle.
+	 * @param bool  $flush         Allow pending Boost updates before reading metadata.
+	 *
+	 * @return CactiRRDLastUpdate The last update with one raw value per name, or an error code.
+	 */
+	public static function lastUpdate(int $local_data_id, mixed $rrdtool_pipe = null, bool $flush = false): CactiRRDLastUpdate {
+		$info   = self::info($local_data_id, $rrdtool_pipe, $flush);
+		$values = [];
+
+		foreach ($info->ds as $name => $ds) {
+			$raw           = $ds['last_ds'] ?? null;
+			$values[$name] = is_string($raw) && is_numeric($raw) ? $raw : null;
+		}
+
+		return new CactiRRDLastUpdate($local_data_id, $info->error, $info->last_update, $values);
 	}
 }
