@@ -32,7 +32,7 @@ use Cacti\Console\Spec\Setting;
  *         --poller=ID  Poll as this poller. (default: 1)
  *         DEVICE       Poll only this device.
  */
-final class ScriptHelp {
+final class Help {
 	/**
 	 * The "usage:" line of a command.
 	 */
@@ -59,7 +59,7 @@ final class ScriptHelp {
 	public static function options(?CommandSpec $spec = null): array {
 		$rows = [];
 
-		foreach ($spec->parameters ?? ScriptBuiltIn::common() as $parameter) {
+		foreach ($spec->parameters ?? BuiltIn::common() as $parameter) {
 			if ($parameter instanceof Option && $parameter->summary() !== '') {
 				$rows[self::label($parameter)] = self::describe($parameter);
 			}

@@ -24,7 +24,7 @@ use Cacti\Console\Text;
  * Every piece of text is passed through Text::clean() first, so a word of the
  * command line cannot drive the terminal.
  */
-final readonly class ScriptOutput {
+final readonly class Console {
 	/**
 	 * @param resource $out
 	 * @param resource $err

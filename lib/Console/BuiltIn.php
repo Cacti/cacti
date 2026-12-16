@@ -24,7 +24,7 @@ use Cacti\Console\Spec\Setting;
 /**
  * The commands the application answers itself.
  */
-enum ScriptBuiltIn: string {
+enum BuiltIn: string {
 	/** "help [--format=FORMAT] [COMMAND]" */
 	case Help = 'help';
 
