@@ -719,3 +719,4 @@ xml_parse	./cli/genmanifest.php							$xmldata = simplexml_load_string($data);
 xml_parse	./cli/rrdresize.php						$rrd_data = json_decode((string) json_encode(simplexml_load_string($file_dump)), true);
 xml_parse	./install/functions.php				$xmlget = simplexml_load_string($xml);
 xml_parse	./lib/import.php		$parsed   = simplexml_load_string($xml);
+xml_parse	./lib/CactiPackage.php			$xml      = simplexml_load_string((string) @file_get_contents("compress.zlib://$path"), options: LIBXML_NONET);
