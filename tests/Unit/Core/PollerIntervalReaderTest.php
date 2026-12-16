@@ -538,7 +538,7 @@ test('the poller derives its run count and limits from the interval', function (
 	$read   = run_block('poller.php', '/(\$poller_interval\s*=\s*read_poller_interval\(\);)/');
 	$locals = run_block(
 		'poller.php',
-		'/(\$poller_runs\s*=\s*intval\(\$cron_interval \/ \$poller_interval\);.*?define\(\'MAX_POLLER_RUNTIME\'[^;]+;)/s',
+		'/(\$poller_runs\s*=\s*max\(1, intval\(\$cron_interval \/ \$poller_interval\)\);.*?define\(\'MAX_POLLER_RUNTIME\'[^;]+;)/s',
 		['poller_interval' => $read['poller_interval'], 'cron_interval' => 300, 'active_profiles' => $active_profiles, 'poller_id' => 1],
 		['define(\'MAX_POLLER_RUNTIME\'' => 'capture_define(\'MAX_POLLER_RUNTIME\'']
 	);
@@ -551,6 +551,21 @@ test('the poller derives its run count and limits from the interval', function (
 			? "WHERE pi.poller_id = 1 AND h.disabled = ''"
 			: "WHERE rrd_next_step <= $interval AND h.disabled = '' AND pi.poller_id = 1");
 })->with(INTERVAL_CASES)->with([0, 1]);
+
+test('the poller runs once when its scheduled task is more frequent than the interval', function () : void {
+	set_interval('');
+
+	$read   = run_block('poller.php', '/(\$poller_interval\s*=\s*read_poller_interval\(\);)/');
+	$locals = run_block(
+		'poller.php',
+		'/(\$poller_runs\s*=\s*[^;]+;.*?define\(\'MAX_POLLER_RUNTIME\'[^;]+;)/s',
+		['poller_interval' => $read['poller_interval'], 'cron_interval' => 60, 'active_profiles' => 1, 'poller_id' => 1],
+		['define(\'MAX_POLLER_RUNTIME\'' => 'capture_define(\'MAX_POLLER_RUNTIME\'']
+	);
+
+	expect($locals['poller_runs'])->toBe(1)
+		->and($GLOBALS['poller_interval_defined']['MAX_POLLER_RUNTIME'])->toBe(298);
+});
 
 test('the profile forms default to the interval', function (string $stored, int $interval) : void {
 	set_interval($stored);
