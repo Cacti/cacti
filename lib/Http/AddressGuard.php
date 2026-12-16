@@ -16,6 +16,8 @@ declare(strict_types = 1);
 
 namespace Cacti\Http;
 
+use React\Dns\Config\HostsFile;
+
 /**
  * Decides which addresses an outbound request may connect to.
  *
@@ -32,7 +34,8 @@ final class AddressGuard {
 	 * @param string                                                           $host   The hostname or IP literal from the target
 	 *                                                                                 URL. An IPv6 literal may be wrapped in brackets.
 	 * @param (callable(string, int): (list<array<string, mixed>>|false))|null $lookup Returns DNS records. Defaults to
-	 *                                                                                 dns_get_record().
+	 *                                                                                 the hosts file, DNS and the system
+	 *                                                                                 resolver, see lookup().
 	 *
 	 * @param bool $allowPrivate Also accept private and loopback addresses, see
 	 *                           isPrivateNetworkAddress().
@@ -42,7 +45,7 @@ final class AddressGuard {
 	 */
 	public static function safeAddresses(string $host, ?callable $lookup = null, bool $allowPrivate = false) : array {
 		$bareHost = trim($host, '[]');
-		$lookup ??= dns_get_record(...);
+		$lookup ??= self::lookup(...);
 
 		if (filter_var($bareHost, FILTER_VALIDATE_IP)) {
 			$ips = [$bareHost];
@@ -66,6 +69,35 @@ final class AddressGuard {
 		$others = $allowPrivate ? array_values(array_filter($ips, static fn (string $ip) : bool => !self::isPrivateNetworkAddress($ip))) : $ips;
 
 		return self::allPublic($others) === $others ? $ips : [];
+	}
+
+	/**
+	 * Look a name up as the rest of the server does.
+	 *
+	 * dns_get_record() alone knows nothing of the hosts file, where a private
+	 * identity provider is often named. An entry there replaces DNS. The system
+	 * resolver covers names that only it can answer.
+	 *
+	 * @param string $host A hostname without brackets.
+	 * @param int    $type The DNS_* record types to ask for.
+	 *
+	 * @return list<array<string, mixed>>
+	 */
+	private static function lookup(string $host, int $type) : array {
+		try {
+			$local = HostsFile::loadFromPathBlocking()->getIpsForHost($host);
+		} catch (\RuntimeException) {
+			$local = [];
+		}
+
+		if ($local !== []) {
+			return array_map(static fn (string $ip) : array => ['ip' => $ip], array_values($local));
+		}
+
+		$records = @dns_get_record($host, $type) ?: [];
+		$system  = array_diff(@gethostbynamel($host) ?: [], array_column($records, 'ip'));
+
+		return array_merge($records, array_map(static fn (string $ip) : array => ['ip' => $ip], array_values($system)));
 	}
 
 	/**

@@ -371,6 +371,25 @@ test('a named origin that also resolves to a reserved address is refused', funct
 	'no records'             => [[], []],
 ]);
 
+test('a name that only the hosts file holds reaches a named private origin', function () : void {
+	$hosts = \React\Dns\Config\HostsFile::loadFromPathBlocking();
+	$names = array_filter(
+		array_merge($hosts->getHostsForIp('127.0.0.1'), $hosts->getHostsForIp('::1')),
+		static fn (string $name) : bool => AddressGuard::isCanonicalHost($name) && !@dns_get_record($name, DNS_A + DNS_AAAA)
+	);
+
+	if ($names === []) {
+		$this->markTestSkipped('DNS answers every loopback name in the hosts file');
+	}
+
+	$name = reset($names);
+	$mock = cacti_http_test_mock([new Response(200)]);
+
+	expect(cacti_http('GET', "http://$name/", ['private_network_origins' => ["http://$name:80"]])['error'])->toBe('')
+		->and($mock->getLastOptions()['curl'][CURLOPT_RESOLVE][0])->toStartWith("$name:80:")
+		->and(AddressGuard::safeAddresses($name))->toBe([]);
+});
+
 test('a redirect from a named origin does not carry its permission along', function () : void {
 	$mock   = new MockHandler([new Response(302, ['Location' => 'https://10.1.2.4/']), new Response(200)]);
 	$client = ClientFactory::create($mock, null, ['allow_redirects' => true], static fn () : string => '');

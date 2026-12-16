@@ -54,7 +54,8 @@ require_once __DIR__ . '/ip.php';
  * @param string $url     The absolute http(s) URL to fetch.
  * @param array  $options Optional: 'body' (string), 'headers' (array of 'Name: value'
  *                        strings), 'timeout' (seconds for the whole request including
- *                        redirects, fractions allowed, default 10), 'allowed_hosts'
+ *                        redirects, fractions allowed, default 10; the guarded client
+ *                        does not count the time its name lookups take), 'allowed_hosts'
  *                        (array restricting the request to those hostnames only),
  *                        'private_network_origins' (origins explicitly allowed to use
  *                        private or loopback addresses, rechecked at each hop),
