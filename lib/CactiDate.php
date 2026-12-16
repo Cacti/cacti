@@ -166,14 +166,35 @@ function cacti_date_format(int $timestamp, string $format = 'medium', DateTimeZo
 	return CactiDate::display($timestamp, $pattern, cacti_timezone($timezone, $user), $locale);
 }
 
+/**
+ * Display the date for a Unix second, including epoch zero.
+ * Pass an explicit zone to override the viewer or site zone. Set $user
+ * to false for site preferences in a web request.
+ *
+ * @throws DateInvalidTimeZoneException For an invalid explicit timezone name.
+ */
 function cacti_date(int $timestamp, DateTimeZone|string|null $timezone = null, bool $user = true) : string {
 	return cacti_date_format($timestamp, 'short', $timezone, user: $user);
 }
 
+/**
+ * Display the 24-hour time including seconds for a Unix second, including epoch zero.
+ * Pass an explicit zone to override the viewer or site zone. Set $user
+ * to false for site preferences in a web request.
+ *
+ * @throws DateInvalidTimeZoneException For an invalid explicit timezone name.
+ */
 function cacti_time(int $timestamp, DateTimeZone|string|null $timezone = null, bool $user = true) : string {
 	return cacti_date_format($timestamp, 'H:i:s', $timezone, user: $user);
 }
 
+/**
+ * Display the date and time for a Unix second, including epoch zero.
+ * Pass an explicit zone to override the viewer or site zone. Set $user
+ * to false for site preferences in a web request.
+ *
+ * @throws DateInvalidTimeZoneException For an invalid explicit timezone name.
+ */
 function cacti_datetime(int $timestamp, DateTimeZone|string|null $timezone = null, bool $user = true) : string {
 	return cacti_date_format($timestamp, 'medium', $timezone, user: $user);
 }
@@ -183,6 +204,10 @@ function cacti_duration(int $seconds) : string {
 	return $seconds <= 0 ? '0s' : get_daysfromtime($seconds, true);
 }
 
+/**
+ * Localized elapsed or remaining time between two Unix seconds.
+ * Omit $now to use the Cacti clock. Equal timestamps use the past label.
+ */
 function cacti_time_ago(int $timestamp, ?int $now = null) : string {
 	$elapsed = ($now ?? cacti_now()) - $timestamp;
 
