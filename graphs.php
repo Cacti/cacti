@@ -454,11 +454,9 @@ function form_save() {
 				}
 
 				if ($transaction_started) {
-					if ($mutation_failed) {
+					if ($mutation_failed || !db_commit_transaction()) {
 						db_rollback_transaction();
 						raise_message('graph_input_update_failed', __('Graph Item Input changes could not be saved.'), MESSAGE_LEVEL_ERROR);
-					} else {
-						db_commit_transaction();
 					}
 				}
 			}
@@ -863,7 +861,9 @@ function form_actions() {
 				}
 			} elseif (get_request_var('drp_action') == '3') { // duplicate
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
-					api_duplicate_graph($selected_items[$i], 0, get_nfilter_request_var('title_format'));
+					if (!api_duplicate_graph($selected_items[$i], 0, get_nfilter_request_var('title_format'))) {
+						raise_message(2);
+					}
 				}
 			} elseif (get_request_var('drp_action') == '4') { // graph -> graph template
 				for ($i=0;($i<cacti_count($selected_items));$i++) {

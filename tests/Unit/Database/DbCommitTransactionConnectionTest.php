@@ -13,7 +13,7 @@
 */
 
 /*
- * Tests for db_commit_transaction() in lib/database.php.
+ * Tests for db_commit_transaction() and db_rollback_transaction() in lib/database.php.
  *
  * The in-transaction check once asked the default pooled connection instead
  * of the connection that was passed in, so a transaction on another connection
@@ -31,6 +31,7 @@ class FakeDbCommitConn {
 	public $asked         = 0;
 	public $prepared      = array();
 	public $commit_called = false;
+	public $rolled_back   = false;
 
 	public function __construct($active) {
 		$this->active = $active;
@@ -53,10 +54,24 @@ class FakeDbCommitConn {
 
 		return true;
 	}
+
+	// PDO throws here when no transaction is active
+	public function rollBack() {
+		if (!$this->active) {
+			throw new PDOException('There is no active transaction');
+		}
+
+		$this->rolled_back = true;
+
+		return true;
+	}
 }
 
 beforeEach(function () {
 	global $database_hostname, $database_port, $database_default, $database_sessions;
+
+	// later test files in the same process use these as well
+	$this->previous = array($database_hostname, $database_port, $database_default, $database_sessions);
 
 	$database_hostname = 'default-host';
 	$database_port     = '3306';
@@ -70,6 +85,12 @@ beforeEach(function () {
 	// The connection explicitly passed to db_commit_transaction(): has an
 	// active transaction and must be the one queried/committed.
 	$this->passed_conn = new FakeDbCommitConn(true);
+});
+
+afterEach(function () {
+	global $database_hostname, $database_port, $database_default, $database_sessions;
+
+	list($database_hostname, $database_port, $database_default, $database_sessions) = $this->previous;
 });
 
 test('db_commit_transaction queries the passed connection, not the default one', function () {
@@ -95,4 +116,13 @@ test('db_commit_transaction does not commit when the passed connection has no ac
 
 	expect($idle_conn->asked)->toBe(1);
 	expect($idle_conn->commit_called)->toBeFalse();
+});
+
+test('db_rollback_transaction rolls back the passed connection', function () {
+	expect(db_rollback_transaction($this->passed_conn))->toBeTrue();
+	expect($this->passed_conn->rolled_back)->toBeTrue();
+});
+
+test('db_rollback_transaction returns false when the server already ended the transaction', function () {
+	expect(db_rollback_transaction(new FakeDbCommitConn(false)))->toBeFalse();
 });

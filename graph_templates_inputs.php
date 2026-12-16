@@ -125,14 +125,13 @@ function form_save() {
 				$mutation_failed = true;
 			}
 
-			if ($mutation_failed) {
+			if ($mutation_failed || !db_commit_transaction()) {
 				if ($transaction_started) {
 					db_rollback_transaction();
 				}
 
 				raise_message(2);
 			} else {
-				db_commit_transaction();
 				raise_message(1);
 			}
 		}
@@ -181,10 +180,9 @@ function input_remove() {
 		$deleted_defs = db_execute_prepared('DELETE FROM graph_template_input_defs WHERE graph_template_input_id = ?', array(get_request_var('id')));
 		$deleted_input = $deleted_defs && db_execute_prepared('DELETE FROM graph_template_input WHERE id = ? AND graph_template_id = ?', array(get_request_var('id'), get_request_var('graph_template_id')));
 
-		if ($deleted_input) {
-			db_commit_transaction();
-		} else {
+		if (!$deleted_input || !db_commit_transaction()) {
 			db_rollback_transaction();
+			raise_message(2);
 		}
 	}
 }

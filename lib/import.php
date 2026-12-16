@@ -307,8 +307,10 @@ function import_xml_data(&$xml_data, $import_as_new, $profile_id, $remove_orphan
 							return false;
 						}
 
-						if ($transaction_started) {
-							db_commit_transaction();
+						if ($transaction_started && !db_commit_transaction()) {
+							db_rollback_transaction();
+
+							return false;
 						}
 
 						break;

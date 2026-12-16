@@ -753,19 +753,15 @@ function api_duplicate_graph($_local_graph_id, $_graph_template_id, $graph_title
 	 */
 	set_config_option('time_last_change_graph', time());
 
-	if ($_local_graph_id > 0) {
-		db_commit_transaction();
-		return $local_graph_id;
-	} elseif ($_graph_template_id > 0) {
-		db_commit_transaction();
-		return $graph_template_id;
-	} else {
-		if ($transaction_started) {
-			db_rollback_transaction();
-		}
-
-		return false;
+	if ($transaction_started && db_commit_transaction()) {
+		return $_local_graph_id > 0 ? $local_graph_id : $graph_template_id;
 	}
+
+	if ($transaction_started) {
+		db_rollback_transaction();
+	}
+
+	return false;
 }
 
 /**

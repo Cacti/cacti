@@ -42,7 +42,7 @@ function import_xml_data_scenario(array $objects, array $returns = array(), bool
 		),
 		'schema'    => array_map(fn ($table) => "CREATE TABLE $table (id INTEGER PRIMARY KEY, hash TEXT DEFAULT '', name TEXT DEFAULT '')", $tables),
 		'globals'   => array('preview_only' => $preview),
-		'returns'   => $returns + array('xml2array' => $xml, 'graph_template_input_xml_preflight' => true, 'db_begin_transaction' => true, 'xml_to_graph_template' => array(), 'xml_to_data_template' => array(), 'xml_to_data_input_method' => array(), 'xml_to_vdef' => array(), 'xml_to_cdef' => array()),
+		'returns'   => $returns + array('xml2array' => $xml, 'graph_template_input_xml_preflight' => true, 'db_begin_transaction' => true, 'db_commit_transaction' => true, 'xml_to_graph_template' => array(), 'xml_to_data_template' => array(), 'xml_to_data_input_method' => array(), 'xml_to_vdef' => array(), 'xml_to_cdef' => array()),
 		'call'      => 'import_xml_data',
 		'arguments' => array('<xml/>', false, 1),
 	));
@@ -74,6 +74,14 @@ test('the objects an importer accepts are still reported', function () {
 	expect($verdict['error'])->toBeNull()
 		->and($verdict['result'])->toBeArray()
 		->and(import_xml_data_importers($verdict))->toBe(array('xml_to_data_input_method', 'xml_to_graph_template'));
+});
+
+test('a Graph Template whose commit fails stops the import', function () {
+	$verdict = import_xml_data_scenario(array('graph_template'), array('db_commit_transaction' => false));
+
+	expect($verdict['error'])->toBeNull()
+		->and($verdict['result'])->toBeFalse()
+		->and(cacti_import_export_called($verdict))->toContain('db_rollback_transaction');
 });
 
 test('the Data Input Method repair runs after an import and not after a preview', function (bool $preview, bool $repaired) {

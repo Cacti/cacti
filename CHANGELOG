@@ -115,6 +115,7 @@ Cacti CHANGELOG
 -issue#9623: Return U from cacti_snmp_get() without a warning when the SNMP extension reports an absent object, which stops the MikroTik templates filling the Cacti log on devices that lack a polled object
 -issue#9598: Stop a CSRF timeout, a stale history entry or the Data Query graph mapping delete dialog from requesting a POST-only action by GET and leaving a blank page
 -issue#9597: Colour the Automation Matching Objects highlight and the report preview text through the theme so they stay readable in dark themes, and stop Emerald and Deepness padding sortable table headers twice
+-issue: Report a failed database commit instead of success for Graph Item Inputs, Graph copies, imported Graph Templates and the SNMP agent cache, and keep the old notification settings in the 1.2.32 upgrade until they are moved
 -issue: Center the Device Status column in the Automation matching Devices, Graphs, Objects and Tree Items tables
 -issue#9351: Remove the SNMP input data cacti.sql shipped for data templates it does not include, which a data template created later with the same id inherited and Export Templates then referenced without defining, and clean it from existing installs on upgrade
 -issue#9351: Apply the session SQL mode and time zone to the connection db_connect_real() opens, so a remote Data Collector's connection to the main server is no longer left in strict mode
