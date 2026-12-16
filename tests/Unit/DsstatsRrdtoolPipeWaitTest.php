@@ -76,3 +76,13 @@ test('an RRDtool that never answers is abandoned after the timeout', function ()
 		->and($again)->toBe('')
 		->and($wait)->toBeLessThan(4.0);
 });
+
+test('DSStats sends no more commands after an incomplete reply', function () {
+	$worker = dsstats_test_rrdtool("123\nOK");
+
+	expect(dsstats_rrdtool_execute('last first.rrd', $worker))->toBe('')
+		->and(dsstats_rrdtool_execute('last next.rrd', $worker))->toBe('')
+		->and(dsstats_test_commands($worker))->toBe(['last first.rrd']);
+
+	fclose($worker[1][0]);
+});

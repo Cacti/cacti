@@ -190,7 +190,7 @@ $db->exec("INSERT INTO settings VALUES ('auth_method', '1'), ('secpass_2fa_enabl
 $db->exec('CREATE TABLE plugin_config (id INTEGER PRIMARY KEY, directory TEXT, name TEXT, status INTEGER, author TEXT, webpage TEXT, version TEXT, last_updated TEXT)');
 $db->exec('CREATE TABLE plugin_realms (id INTEGER PRIMARY KEY, plugin TEXT, file TEXT, display TEXT)');
 $db->exec('CREATE TABLE plugin_hooks (id INTEGER PRIMARY KEY, name TEXT, hook TEXT, file TEXT, function TEXT, status INTEGER)');
-$db->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, enabled TEXT, realm INTEGER, reset_perms INTEGER, tfa_enabled TEXT, graph_settings TEXT, show_tree TEXT, show_list TEXT, show_preview TEXT)');
+$db->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, enabled TEXT, realm INTEGER, reset_perms INTEGER, tfa_enabled TEXT, graph_settings TEXT, show_tree TEXT, show_list TEXT, show_preview TEXT, must_change_password TEXT, password_change TEXT)');
 $db->exec('CREATE TABLE user_auth_realm (realm_id INTEGER, user_id INTEGER)');
 $db->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, enabled TEXT, graph_settings TEXT, show_tree TEXT, show_list TEXT, show_preview TEXT)');
 $db->exec('CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)');
@@ -206,7 +206,7 @@ $db->exec("INSERT INTO plugin_realms VALUES (6, 'thold', 'thold_graph.php', 'Vie
 $db->exec("INSERT INTO plugin_realms VALUES (7, 'spikekill', 'spikekill.php', 'SpikeKill')");
 $db->prepare("INSERT INTO plugin_config VALUES (1, 'monitor', 'Monitor', ?, 'Cacti', '', '2.6', '')")->execute([$scenario['monitor_status']]);
 $db->exec("INSERT INTO plugin_config VALUES (2, 'thold', 'Thresholds', 1, 'Cacti', '', '1.8', '')");
-$db->exec("INSERT INTO user_auth VALUES (1, 'admin', 'on', 0, 0, '', 'on', 'on', 'on', 'on')");
+$db->exec("INSERT INTO user_auth VALUES (1, 'admin', 'on', 0, 0, '', 'on', 'on', 'on', 'on', '', 'on')");
 
 if (!empty($scenario['deny_user'])) {
 	$db->exec('INSERT INTO user_auth_realm VALUES (101, 1), (105, 1), (106, 1), (8, 1)');

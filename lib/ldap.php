@@ -129,9 +129,12 @@ function cacti_ldap_auth(string $username, string $password = '', string $dn = '
 	$response = [];
 
 	foreach (($ldap_servers ?: []) as $ldap_server) {
-		$ldap->host = $ldap_server;
+		// an attempt decodes the credentials in place and keeps a connection
+		// that failed to start, so every server gets its own copy
+		$server_ldap       = clone $ldap;
+		$server_ldap->host = $ldap_server;
 
-		$response = $ldap->Authenticate();
+		$response = $server_ldap->Authenticate();
 
 		if ($response['error_num'] == 0) {
 			return $response;
@@ -253,9 +256,12 @@ function cacti_ldap_search_dn(string $username, string $dn = '', string $host = 
 	$response = [];
 
 	foreach (($ldap_servers ?: []) as $ldap_server) {
-		$ldap->host = $ldap_server;
+		// an attempt decodes the credentials in place and keeps a connection
+		// that failed to start, so every server gets its own copy
+		$server_ldap       = clone $ldap;
+		$server_ldap->host = $ldap_server;
 
-		$response = $ldap->Search();
+		$response = $server_ldap->Search();
 
 		if ($response['error_num'] == 0) {
 			return $response;
@@ -775,25 +781,7 @@ class Ldap {
 						$ldap_group_response = Ldap::isUserInLDAPGroup($ldap_conn, $this->search_base, $this->group_dn, $this->dn);
 					}
 				} elseif ($this->group_member_type == 2) {
-					$filter_user    = ldap_escape($this->username, '', LDAP_ESCAPE_FILTER);
-					$true_dn_result = ldap_search($ldap_conn, $this->search_base, '(|(uid=' . $filter_user . ')(cn=' . $filter_user . ')(userPrincipalName=' . $filter_user . '))', ['dn']);
-					$first_entry    = ($true_dn_result instanceof LDAP\Result) ? ldap_first_entry($ldap_conn, $true_dn_result) : false;
-
-					if ($first_entry !== false) {
-						$true_dn = ldap_get_dn($ldap_conn, $first_entry);
-
-						if ($true_dn !== false) {
-							$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $true_dn);
-
-							// DN-valued attributes can reject a plain username as invalid syntax.
-							// Keep the original nonmember result unless the username matches.
-							if ($ldap_group_response === false) {
-								$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $this->username) === true;
-							}
-						}
-					} else {
-						$ldap_group_response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $this->username);
-					}
+					$ldap_group_response = $this->CompareGroupMember($ldap_conn);
 				}
 
 				if ($ldap_group_response === true) {
@@ -856,6 +844,268 @@ class Ldap {
 		$this->RestoreCactiHandler();
 
 		return $output;
+	}
+
+	/**
+	 * Check the required group, with members as user names, for the bound user.
+	 *
+	 * @param mixed $ldap_conn The LDAP connection the user is bound on.
+	 *
+	 * @return bool|int True for a member, false for anybody else, -1 on a directory error.
+	 */
+	protected function CompareGroupMember($ldap_conn) : bool|int {
+		$account   = '';
+		$reason    = '';
+		$member_dn = $this->ResolveGroupMemberDn($ldap_conn, $account, $reason);
+
+		// The user name counts as well, for groups that list user names. When the entry
+		// cannot be told, the server must have named the account.
+		$named = $account === '' ? $reason === '' : strcasecmp($account, $this->username) === 0;
+
+		// A server can accept a bare name that is no account name, such as a display name,
+		// while Cacti signs in the account of that name. So it must name the bound entry.
+		// The bind name holds the user name escaped, which can add a backslash.
+		if ($account !== '' && !$named) {
+			$template = str_replace(ldap_escape($this->username, '', LDAP_ESCAPE_DN), '', $this->dn);
+			$named    = strpbrk($this->username . $template, '@\\') !== false;
+
+			if (!$named && $member_dn !== '') {
+				$named = $this->IsNameOfEntry($ldap_conn, $member_dn);
+
+				if (!$named) {
+					$member_dn = '';
+					$reason    = 'the user name is not a name of the entry that signed in';
+				}
+			}
+		}
+
+		if ($member_dn !== '') {
+			$response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $member_dn);
+
+			// An attribute that holds DNs can reject a plain user name as invalid syntax,
+			// which is not a membership.
+			if ($response === false && $named) {
+				$response = ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $this->username) === true;
+			}
+
+			return $response;
+		}
+
+		$response = $named ? ldap_compare($ldap_conn, $this->group_dn, $this->group_attrib, $this->username) : false;
+
+		if ($response !== true) {
+			cacti_log(sprintf("WARNING: LDAP group membership of user '%s' was refused on Server (%s): %s.  Bind with a full DN, for example with Specific Searching, to check the group without this search.", $this->username, $this->host, $reason !== '' ? $reason : 'no directory entry was found for the bind name'), false, 'AUTH');
+		}
+
+		return $response;
+	}
+
+	/**
+	 * Check that the user name is a name of this entry: its account name, uid or cn.
+	 *
+	 * An account name wins: a uid or cn does not count when another entry has the
+	 * user name as its account name.
+	 *
+	 * @param mixed  $ldap_conn The LDAP connection the user is bound on.
+	 * @param string $entry_dn  The DN of the entry.
+	 *
+	 * @return bool True when the entry has that name and no other entry owns it.
+	 */
+	protected function IsNameOfEntry($ldap_conn, string $entry_dn) : bool {
+		// the filter for the entry, and the one for another entry that owns the name
+		$filters = [
+			'(sAMAccountName=<name>)' => '',
+			'(uid=<name>)'            => '(sAMAccountName=<name>)',
+			'(cn=<name>)'             => '(|(sAMAccountName=<name>)(uid=<name>))',
+		];
+		$name    = ['name' => $this->username];
+
+		foreach ($filters as $own => $other) {
+			$search = ldap_read($ldap_conn, $entry_dn, cacti_ldap_filter($own, $name), ['dn']);
+
+			if (!$search instanceof LDAP\Result || ldap_count_entries($ldap_conn, $search) !== 1) {
+				continue;
+			}
+
+			if ($other === '') {
+				return true;
+			}
+
+			$search = ldap_search($ldap_conn, $this->search_base, cacti_ldap_filter($other, $name), ['dn']);
+
+			return $search instanceof LDAP\Result && ldap_errno($ldap_conn) === 0 && ldap_count_entries($ldap_conn, $search) === 0;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Name the entry whose group membership decides the login of the bound user.
+	 *
+	 * A bind name that is a DN is that entry. For any other name the server is
+	 * asked who is bound: it answers with a DN, or, as Active Directory does,
+	 * with DOMAIN\account. Without a usable answer the bind name is looked up.
+	 * A directory keeps userPrincipalName unique, so one entry with that name is
+	 * the user even when the rest of the search was cut short. The uid and cn of
+	 * an entry are not unique, so they count only when the search completed and
+	 * found one entry.
+	 *
+	 * @param mixed  $ldap_conn The LDAP connection the user is bound on.
+	 * @param string $account   Set to the account name or DN when the server names one.
+	 * @param string $reason    Set when the entry cannot be told.
+	 *
+	 * @return string The DN, or '' when no entry was found or it cannot be told.
+	 */
+	protected function ResolveGroupMemberDn($ldap_conn, string &$account, string &$reason) : string {
+		$parts = ldap_explode_dn($this->dn, 0);
+
+		if (is_array($parts) && $parts['count'] > 0) {
+			return $this->dn;
+		}
+
+		// Servers without this operation answer false.
+		$identity  = function_exists('ldap_exop_whoami') ? (string) ldap_exop_whoami($ldap_conn) : '';
+		$templates = ['(userPrincipalName=<dn>)', '(|(uid=<dn>)(cn=<dn>))'];
+
+		if (strncasecmp($identity, 'dn:', 3) === 0 && strlen($identity) > 3) {
+			$account = substr($identity, 3);
+
+			return $account;
+		}
+
+		if (preg_match('/^u:([^\\\\]+)\\\\(.+)$/is', $identity, $matches)) {
+			$account   = $matches[2];
+			$domain_dn = $this->ResolveDomainDn($ldap_conn, $matches[1]);
+
+			if ($domain_dn !== '') {
+				return $this->ResolveAccountDn($ldap_conn, $account, $domain_dn, $reason);
+			}
+
+			// The same account name can exist in another domain, so it is not enough here.
+			$templates = ['(&(userPrincipalName=<dn>)(sAMAccountName=<account>))'];
+		}
+
+		foreach ($templates as $template) {
+			$search  = ldap_search($ldap_conn, $this->search_base, cacti_ldap_filter($template, ['dn' => $this->dn, 'account' => $account]), ['dn']);
+			$errno   = ldap_errno($ldap_conn);
+			$matches = !($search instanceof LDAP\Result) ? 0 : ldap_count_entries($ldap_conn, $search);
+			$unique  = str_contains($template, 'userPrincipalName');
+
+			if ($matches === 1 && ($unique || $errno === 0)) {
+				$entry = ldap_first_entry($ldap_conn, $search);
+				$dn    = $entry !== false ? ldap_get_dn($ldap_conn, $entry) : false;
+
+				if ($dn !== false) {
+					return $dn;
+				}
+
+				$reason = 'the entry has no readable DN';
+			} elseif ($matches > 1) {
+				$reason = 'more than one directory entry matches';
+			} elseif (!($search instanceof LDAP\Result) || $errno !== 0) {
+				$reason = sprintf('the search did not complete, LDAP error %d', $errno);
+			}
+
+			if ($reason !== '') {
+				break;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Find the DN of the Active Directory domain with this short name.
+	 *
+	 * @param mixed  $ldap_conn The LDAP connection the user is bound on.
+	 * @param string $domain    The short (NetBIOS) domain name.
+	 *
+	 * @return string The DN, or '' when the directory does not name exactly one domain.
+	 */
+	protected function ResolveDomainDn($ldap_conn, string $domain) : string {
+		$search  = ldap_read($ldap_conn, '', '(objectClass=*)', ['configurationNamingContext']);
+		$entries = $search instanceof LDAP\Result ? ldap_get_entries($ldap_conn, $search) : false;
+
+		if (empty($entries[0]['configurationnamingcontext'][0])) {
+			return '';
+		}
+
+		$filter  = cacti_ldap_filter('(&(objectClass=crossRef)(nETBIOSName=<domain>))', ['domain' => $domain]);
+		$search  = ldap_search($ldap_conn, 'CN=Partitions,' . $entries[0]['configurationnamingcontext'][0], $filter, ['nCName']);
+		$entries = $search instanceof LDAP\Result ? ldap_get_entries($ldap_conn, $search) : false;
+
+		if (!is_array($entries) || $entries['count'] !== 1 || empty($entries[0]['ncname'][0])) {
+			return '';
+		}
+
+		return $this->GetDomainPart($entries[0]['ncname'][0]);
+	}
+
+	/**
+	 * Find the entry of an account in one Active Directory domain.
+	 *
+	 * An account name is unique within its domain only. A search can also return
+	 * entries of other domains, which are another person's and do not count.
+	 *
+	 * @param mixed  $ldap_conn The LDAP connection the user is bound on.
+	 * @param string $account   The account name.
+	 * @param string $domain_dn The DN of the domain, as GetDomainPart() returns it.
+	 * @param string $reason    Set when the entry cannot be told.
+	 *
+	 * @return string The DN, or '' when no entry was found or it cannot be told.
+	 */
+	protected function ResolveAccountDn($ldap_conn, string $account, string $domain_dn, string &$reason) : string {
+		$search  = ldap_search($ldap_conn, $this->search_base, cacti_ldap_filter('(sAMAccountName=<account>)', ['account' => $account]), ['dn']);
+		$errno   = ldap_errno($ldap_conn);
+		$entries = $search instanceof LDAP\Result ? ldap_get_entries($ldap_conn, $search) : false;
+		$found   = [];
+
+		if (is_array($entries)) {
+			foreach ($entries as $entry) {
+				// the first element is the number of entries
+				if (is_array($entry) && $this->GetDomainPart($entry['dn']) === $domain_dn) {
+					$found[] = $entry['dn'];
+				}
+			}
+		}
+
+		if (cacti_sizeof($found) === 1) {
+			return $found[0];
+		}
+
+		if (cacti_sizeof($found) > 1) {
+			$reason = 'more than one directory entry matches';
+		} elseif ($entries === false || $errno !== 0) {
+			$reason = sprintf('the search did not complete, LDAP error %d', $errno);
+		}
+
+		return '';
+	}
+
+	/**
+	 * Get the domain components that end a DN, in lower case.
+	 *
+	 * @param string $dn The DN.
+	 *
+	 * @return string For example dc=example,dc=com, or '' when the DN has none.
+	 */
+	protected function GetDomainPart(string $dn) : string {
+		$parts  = ldap_explode_dn($dn, 0);
+		$domain = [];
+
+		if (is_array($parts)) {
+			unset($parts['count']);
+
+			foreach (array_reverse($parts) as $part) {
+				if (stripos($part, 'DC=') !== 0) {
+					break;
+				}
+
+				array_unshift($domain, strtolower($part));
+			}
+		}
+
+		return implode(',', $domain);
 	}
 
 	public function GetMask() : int {

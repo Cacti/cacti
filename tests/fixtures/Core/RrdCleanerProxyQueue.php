@@ -52,7 +52,7 @@ function rrdtool_execute(string $command, mixed ...$arguments) : bool {
 
 function db_fetch_assoc_prepared(string $sql, array $params) : array {
 	// An empty result is what the real function returns for a query that failed
-	return str_contains($sql, 'data_template_data') && !$GLOBALS['query_fails'] ? [['path' => ''], ['path' => '<path_rra>/late.rrd']] : [];
+	return str_contains($sql, 'data_template_data') && !$GLOBALS['query_fails'] ? [['id' => 0, 'path' => ''], ['id' => 1, 'path' => '<path_rra>/late.rrd']] : [];
 }
 
 function api_data_source_remove(mixed $id) : void {
