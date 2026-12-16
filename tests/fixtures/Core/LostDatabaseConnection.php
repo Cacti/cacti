@@ -42,7 +42,7 @@ require_once $root . '/tests/Helpers/SourceSlice.php';
 require_once $root . '/include/global_constants.php';
 require_once $root . '/lib/database.php';
 
-foreach (['array_rekey', 'cacti_count', 'cacti_sizeof', 'cacti_object_hash', 'clean_up_lines'] as $function) {
+foreach (['array_rekey', 'cacti_count', 'cacti_sizeof', 'clean_up_lines'] as $function) {
 	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
 }
 
@@ -57,6 +57,21 @@ function cacti_log(string $message, bool $output = false, string $facility = 'CM
 	if (str_contains($message, 'connection')) {
 		$GLOBALS['messages'][] = preg_replace('/ server \S+$/', ' server SERVER', $message);
 	}
+}
+
+cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_object_hash', 'LostDatabaseConnection');
+
+// a new connection is first seen here, so this can end it while db_connect_real() sets it up
+function cacti_object_hash(mixed $object) : mixed {
+	global $admin, $lose_after;
+
+	if (isset($lose_after) && $object instanceof PDO && $object !== $lose_after) {
+		$lose_after = null;
+		$admin->exec('KILL ' . $object->query('SELECT CONNECTION_ID()')->fetchColumn());
+		usleep(200000);
+	}
+
+	return LostDatabaseConnection\cacti_object_hash($object);
 }
 
 function cacti_debug_backtrace(mixed ...$arguments) : void {
@@ -217,10 +232,34 @@ try {
 		$lose();
 		$failed            = [db_execute('DELETE FROM note'), db_execute('DELETE FROM note')];
 		$default           = false;
+		$failed[]          = $connect($database_default);
 		$database_password = $password;
 
 		$result['default is back'][$again] = [$failed, $again === 'db_connect_real' ? is_object($connect($database_default)) : db_check_reconnect($default), $where(), $where($holder), count($database_details)];
 	}
+
+	// a batch goes on with the replacement, and counts the rows of both statements
+	$lose($second);
+	$batch = [db_insert_batch('note', ['name'], [['batch'], ['batch']], 1, db_conn: $second), db_affected_rows($second), db_execute("DELETE FROM note WHERE name = 'batch'", true, $second)];
+
+	// an error that is not a lost connection is left to the caller
+	db_begin_transaction($second);
+
+	try {
+		$batch[] = db_begin_transaction($second);
+	} catch (PDOException) {
+		$batch[] = db_rollback_transaction($second);
+	}
+
+	$result['batch insert'] = $batch;
+
+	// the new connection is lost too, before it is ready
+	$lose($second);
+	$lose_after = db_current_connection($second);
+	$failed     = db_execute('DELETE FROM note', true, $second);
+	$handle     = $second;
+
+	$result['lost again'] = [$failed, db_check_reconnect($handle), $where($second)];
 
 	// a remote data collector: the main server is the default connection, in the slot of the local one
 	$config['poller_id'] = 2;
