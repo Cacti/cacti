@@ -243,3 +243,8 @@ test('the SNMP warning handler is removed after each poll', function () {
 
 	expect($seen)->toBe(array('after'));
 });
+
+test('device text that starts like the end of view message is kept', function () {
+	expect(format_snmp_string('STRING: "No more spare ports"', false))->toBe('No more spare ports')
+		->and(format_snmp_string('No more variables left in this MIB View (It is past the end of the MIB tree)', false))->toBe('');
+});
