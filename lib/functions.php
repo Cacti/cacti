@@ -6052,7 +6052,8 @@ function sanitize_search_string($string) {
 /**
  * Cleans up a URI, e.g. from REQUEST_URI and/or QUERY_STRING in case of XSS attack, expect the
  * result to be broken we do NOT sanitize in a way, that attacks are converted to valid HTML it is
- * ok, when the result is broken but the application stays alive. Used as part of Cacti's lib
+ * ok, when the result is broken but the application stays alive. Percent-encoded characters stay
+ * encoded, because decoding them changes the parameters of the uri. Used as part of Cacti's lib
  * functionality.
  *
  * @param string $uri The uri to be sanitized.
@@ -6083,10 +6084,6 @@ function sanitize_uri($uri) {
 		'', '',
 		''
 	);
-
-	if (is_urlencoded($uri)) {
-		$uri = urldecode($uri);
-	}
 
 	if (strpos($uri, 'graph_view.php')) {
 		if (!strpos($uri, 'action=')) {
