@@ -1,3 +1,4 @@
+#!/usr/bin/env php
 <?php
 /*
  +-------------------------------------------------------------------------+
@@ -25,8 +26,18 @@ require_once CACTI_PATH_LIBRARY . '/CactiHealth.php';
 try {
 	$arguments = array_slice($_SERVER['argv'], 1);
 
-	if ($arguments === ['--help'] || $arguments === ['-h']) {
-		fwrite(STDOUT, "Usage: php cli/health.php [--refresh]\nRead the current collector's observations as JSON. Use --refresh from a scheduled task.\n");
+	if (in_array($arguments, [['--version'], ['-v'], ['-V']], true)) {
+		fwrite(STDOUT, 'Cacti Health, Version ' . CACTI_VERSION . ', ' . COPYRIGHT_YEARS . PHP_EOL);
+
+		exit(0);
+	}
+
+	if (in_array($arguments, [['--help'], ['-h'], ['-H']], true)) {
+		fwrite(STDOUT, "Usage: php cli/health.php [--refresh]\n"
+			. "Read the current collector's observations as JSON.\n"
+			. "  --refresh       Collect observations before printing.\n"
+			. "  --version, -v   Show the Cacti version.\n"
+			. "  --help, -h      Display this help.\n");
 
 		exit(0);
 	}

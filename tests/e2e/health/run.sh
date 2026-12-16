@@ -14,6 +14,7 @@ if [[ "${CACTI_TEST_COVERAGE:-0}" == 1 ]]; then
 fi
 
 "${compose[@]}" exec -T app php tests/e2e/health/check.php
+"${compose[@]}" exec -T app php tests/e2e/health/page.php
 
 if [[ "${CACTI_TEST_COVERAGE:-0}" == 1 ]]; then
 	"${compose[@]}" cp app:/tmp/cacti-pr-coverage/. "$CACTI_PR_COVERAGE_OUTPUT"

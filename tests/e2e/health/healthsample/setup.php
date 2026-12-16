@@ -43,7 +43,7 @@ function healthsample_register(CactiHealth $health): CactiHealth {
 		return 'complete';
 	}, $labels);
 
-	$health->register('healthsample.after', static fn (): string => 'complete', $labels);
+	$health->register('healthsample.after', static fn (): string => 'complete', $labels, read_config_option('healthsample_expire') ? 1 : 600);
 
 	return $health;
 }

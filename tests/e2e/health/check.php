@@ -29,6 +29,22 @@ function health_command(string ...$args): array {
 	return array_column(json_decode($command->getOutput(), true, flags: JSON_THROW_ON_ERROR), null, 'id');
 }
 
+foreach (['--help' => ['-h', '-H'], '--version' => ['-v', '-V']] as $option => $aliases) {
+	$expected = null;
+
+	foreach ([$option, ...$aliases] as $argument) {
+		$process = new Process([PHP_BINARY, CACTI_PATH_CLI . '/health.php', $argument]);
+		$process->mustRun();
+		$output   = trim($process->getOutput());
+		$expected = $expected ?? $output;
+		check_health_result($process->getErrorOutput() === '' && $output === $expected &&
+			($option === '--version' ? str_contains($output, 'Version ') && !str_contains($output, "\n") : substr_count($output, "\n") >= 2), $argument);
+	}
+}
+
+$invalid = new Process([PHP_BINARY, CACTI_PATH_CLI . '/health.php', '--invalid']);
+check_health_result($invalid->run() === 2 && $invalid->getOutput() === '' && str_contains($invalid->getErrorOutput(), 'Usage:'), 'invalid argument');
+
 $empty = health_command();
 check_health_result($empty['core.poller']['observed_at'] === null && $empty['core.queue']['reason'] === 'not_observed', 'no fabricated observations');
 db_execute("DELETE FROM settings WHERE name = 'poller_lastrun_1'");
