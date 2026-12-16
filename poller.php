@@ -237,8 +237,9 @@ $boost_enabled   = read_config_option('boost_rrd_update_enable') == 'on';
 // check the last time a mibs run was executed
 $poller_mibsrun  = read_config_option('poller_mibsrun_' . $poller_id);
 
-// collect the system mibs every 4 hours
-if (empty($poller_mibsrun) || ($current_time - $poller_mibsrun > 14400)) {
+// collect the system mibs, including sysUpTime, every 10 minutes, allowing
+// half a polling cycle of slack so start time jitter does not skip a run
+if (empty($poller_mibsrun) || ($current_time - $poller_mibsrun >= 600 - intval($poller_interval) / 2)) {
 	set_config_option('poller_mibsrun_' . $poller_id, $current_time);
 
 	$mibs = true;
