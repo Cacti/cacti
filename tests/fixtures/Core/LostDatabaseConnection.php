@@ -280,8 +280,8 @@ try {
 	$changed = [db_check_reconnect($default), $where()];
 
 	// include/global.php uses the main server for a set $rdatabase_hostname too
-	$config['poller_id'] = 1;
-	$rdatabase_hostname  = $database_hostname;
+	$config             = array_replace($config, ['poller_id' => 1]);
+	$rdatabase_hostname = $database_hostname;
 	$lose();
 	array_push($changed, db_check_reconnect($default), $where());
 
