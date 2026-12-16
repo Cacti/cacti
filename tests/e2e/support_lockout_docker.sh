@@ -96,6 +96,8 @@ fi
 
 WEB_CONTAINER=$(docker compose -p "$COMPOSE_PROJECT" --env-file "$ENV_FILE" ps -q web)
 
+"$SCRIPT_DIR/install_dev_stack.sh" "$WEB_CONTAINER"
+
 docker exec "$WEB_CONTAINER" php -l /var/www/html/cacti/support.php
 docker exec "$WEB_CONTAINER" php -l /var/www/html/cacti/tests/e2e/support_lockout_probe.php
 PROBE_OUTPUT=$(docker exec -e BASE_URL=http://localhost/cacti "$WEB_CONTAINER" php /var/www/html/cacti/tests/e2e/support_lockout_probe.php)
