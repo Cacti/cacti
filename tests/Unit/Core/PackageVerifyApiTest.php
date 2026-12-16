@@ -29,9 +29,9 @@ require_once dirname(__DIR__, 3) . '/lib/PackageVerifyApi.php';
  *
  * @param array<string, array{type: string, data: string}> $files
  */
-function buildSignedPackageFixture(array $files, string &$publicKeyPem, bool $corruptPkgSig = false, bool $corruptFileSig = false) : string {
+function buildSignedPackageFixture(array $files, string &$publicKeyPem, bool $corruptPkgSig = false, bool $corruptFileSig = false, int $keyBits = 2048) : string {
 	$keyPair = openssl_pkey_new([
-		'private_key_bits' => 2048,
+		'private_key_bits' => $keyBits,
 		'private_key_type' => OPENSSL_KEYTYPE_RSA,
 	]);
 	$details      = openssl_pkey_get_details($keyPair);
@@ -170,5 +170,40 @@ test('PackageVerifyApi::verifyAgainstTree compares embedded files against reposi
 		@unlink($root . '/scripts/stale.php');
 		@rmdir($root . '/scripts');
 		@rmdir($root);
+	}
+});
+
+test('PackageVerifyApi::inspect trusts only the Cacti key unless the caller decides', function () {
+	$pub = '';
+	$tmp = tempnam(sys_get_temp_dir(), 'cacti_pkg_');
+
+	try {
+		file_put_contents($tmp, buildSignedPackageFixture(['Test.xml' => ['type' => 'template', 'data' => '<cacti/>']], $pub));
+		$res = PackageVerifyApi::inspect($tmp);
+		expect($res['package_signature_valid'])->toBeTrue()
+			->and($res['public_key_trusted'])->toBeFalse()
+			->and($res['valid'])->toBeFalse();
+
+		file_put_contents($tmp, buildSignedPackageFixture(['Test.xml' => ['type' => 'template', 'data' => '<cacti/>']], $pub, false, false, 1024));
+		expect(PackageVerifyApi::inspect($tmp, static fn () : bool => true)['public_key_trusted'])->toBeFalse();
+	} finally {
+		@unlink($tmp);
+	}
+});
+
+test('PackageVerifyApi::inspect refuses a package past the import size limit', function () {
+	$tmp = tempnam(sys_get_temp_dir(), 'cacti_pkg_');
+	$gz  = gzopen($tmp, 'wb9');
+
+	for ($i = 0; $i <= import_package_max_bytes() / 1048576; $i++) {
+		gzwrite($gz, str_repeat('A', 1048576));
+	}
+
+	gzclose($gz);
+
+	try {
+		expect(PackageVerifyApi::inspect($tmp)['errors'])->toBe(['Package is damaged or decompresses past the size limit.']);
+	} finally {
+		@unlink($tmp);
 	}
 });
