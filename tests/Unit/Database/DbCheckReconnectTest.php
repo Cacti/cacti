@@ -52,14 +52,10 @@ function cacti_sizeof(mixed $array) : int {
 	return is_array($array) ? count($array) : 0;
 }
 
-$source = (string) file_get_contents(dirname(__DIR__, 3) . '/lib/database.php');
+require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 foreach (['db_current_connection', 'db_config_server', 'db_check_reconnect'] as $function) {
-	if (preg_match('/^function ' . $function . '\(.*?^}\R/ms', $source, $matches) !== 1) {
-		throw new \RuntimeException('Unable to extract ' . $function . '().');
-	}
-
-	eval('namespace DbCheckReconnectTest; use WeakMap;' . $matches[0]); // nosemgrep: php.lang.security.eval-use.eval-use
+	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/database.php', $function, __NAMESPACE__);
 }
 
 const DB_CHECK_RECONNECT_GLOBALS = ['config', 'database_hostname', 'database_port', 'database_default', 'database_sessions', 'database_details', 'database_replaced'];

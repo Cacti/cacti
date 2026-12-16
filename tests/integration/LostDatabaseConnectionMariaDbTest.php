@@ -57,6 +57,7 @@ test('a lost connection is replaced, and no other one', function () : void {
 			'server is back'  => [true, 'second ', 'second '],
 			'default is back' => ['db_check_reconnect' => $back, 'db_connect_real' => $back],
 			'switched'        => ['default ', 'second ', true, 'second '],
+			'switched to nothing' => false,
 			'switched back'   => ['default ', 'second ', 2],
 			'forgotten'       => 2,
 			'aggregate'       => [false, false],

@@ -26,18 +26,10 @@ function db_connect_real(...$args) {
 	return $GLOBALS['db_reconnect_replacement'];
 }
 
-$source = file_get_contents(dirname(__DIR__, 2) . '/lib/database.php');
-
-if ($source === false) {
-	throw new \RuntimeException('Unable to read lib/database.php for the reconnect integration test.');
-}
+require_once dirname(__DIR__) . '/Helpers/SourceSlice.php';
 
 foreach (array('db_current_connection', 'db_config_server', 'db_check_reconnect') as $function) {
-	if (preg_match('/function ' . $function . '\(.*?^}\R/ms', $source, $matches) !== 1) {
-		throw new \RuntimeException('Unable to extract ' . $function . '() for the reconnect integration test.');
-	}
-
-	eval('namespace DbReconnectHandleIntegrationTest; use WeakMap;' . $matches[0]); // nosemgrep: php.lang.security.eval-use.eval-use
+	\cacti_fixture_source_function(dirname(__DIR__, 2) . '/lib/database.php', $function, __NAMESPACE__);
 }
 
 beforeEach(function () {

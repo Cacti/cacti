@@ -86,9 +86,9 @@ $second_database   = $database_default . '_2';
 $third_database    = $database_default . '_3';
 
 foreach ([$database_default, $second_database, $third_database] as $name) {
-	$admin->exec("CREATE DATABASE $name");
-	$admin->exec("CREATE TABLE $name.version (cacti VARCHAR(20))");
-	$admin->exec("CREATE TABLE $name.note (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(20)) ENGINE=InnoDB");
+	$admin->exec("CREATE DATABASE $name"); // NOSONAR the database names are made by this script, and a name cannot be bound
+	$admin->exec("CREATE TABLE $name.version (cacti VARCHAR(20))"); // NOSONAR the database names are made by this script, and a name cannot be bound
+	$admin->exec("CREATE TABLE $name.note (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(20)) ENGINE=InnoDB"); // NOSONAR the database names are made by this script, and a name cannot be bound
 }
 
 $connect = static fn (string $name) : mixed => db_connect_real($database_hostname, $database_username, $database_password, $name, 'mysql', $database_port, 0);
@@ -101,7 +101,7 @@ $lose    = static function (mixed $connection = false) use ($admin, $id) : int {
 
 	return $lost;
 };
-$notes = static fn (string $name) : array => $admin->query("SELECT name FROM $name.note ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
+$notes = static fn (string $name) : array => $admin->query("SELECT name FROM $name.note ORDER BY id")->fetchAll(PDO::FETCH_COLUMN); // NOSONAR the database names are made by this script, and a name cannot be bound
 
 try {
 	$connect($database_default);
@@ -224,6 +224,14 @@ try {
 
 	$result['switched'] = [$where($local_db_cnn_id), $where(), db_check_reconnect($default), $where($remote_db_cnn_id)];
 
+	// the main server was out of reach at the start
+	$main             = $remote_db_cnn_id;
+	$remote_db_cnn_id = false;
+
+	db_switch_remote_to_main();
+	$result['switched to nothing'] = $connect($database_default);
+	$remote_db_cnn_id              = $main;
+
 	db_switch_main_to_local();
 	$result['switched back'] = [$where(), $where($remote_db_cnn_id), count($database_details)];
 
@@ -253,21 +261,20 @@ try {
 	$mine    = $database_default;
 	$default = false;
 	$lose();
-	$result['config.php changed'] = [db_check_reconnect($default), $where()];
+	$changed = [db_check_reconnect($default), $where()];
 
 	// include/global.php uses the main server for a set $rdatabase_hostname too
 	$config['poller_id'] = 1;
 	$rdatabase_hostname  = $database_hostname;
 	$lose();
-	$result['config.php changed'][] = db_check_reconnect($default);
-	$result['config.php changed'][] = $where();
+	array_push($changed, db_check_reconnect($default), $where());
 
 	unset($rdatabase_hostname);
 	$database_default    = $mine;
 	$lose();
-	$result['config.php changed'][] = db_check_reconnect($default);
-	$result['config.php changed'][] = $where();
-	$database_default               = $mine;
+	array_push($changed, db_check_reconnect($default), $where());
+	$result['config.php changed'] = $changed;
+	$database_default             = $mine;
 
 	// db_close() leaves its caller with null
 	db_close();
@@ -277,9 +284,9 @@ try {
 
 	print json_encode($result) . PHP_EOL;
 } finally {
-	$admin->exec("DROP DATABASE IF EXISTS $database_default");
-	$admin->exec("DROP DATABASE IF EXISTS $second_database");
-	$admin->exec("DROP DATABASE IF EXISTS $third_database");
+	$admin->exec("DROP DATABASE IF EXISTS $database_default"); // NOSONAR the database names are made by this script, and a name cannot be bound
+	$admin->exec("DROP DATABASE IF EXISTS $second_database"); // NOSONAR the database names are made by this script, and a name cannot be bound
+	$admin->exec("DROP DATABASE IF EXISTS $third_database"); // NOSONAR the database names are made by this script, and a name cannot be bound
 
 	@unlink($include . '/config.php');
 	rmdir($include);

@@ -56,7 +56,7 @@ function db_connect_real($device, $user, $pass, $db_name, $db_type = 'mysql', $p
 		$cached = db_current_connection($database_sessions["$device:$port:$db_name"]);
 
 		// a lost connection waits here for its replacement, so this is the next try
-		if (isset($database_replaced[$cached]) && !db_check_reconnect($cached, false)) {
+		if (is_object($cached) && isset($database_replaced[$cached]) && !db_check_reconnect($cached, false)) {
 			return false;
 		}
 
@@ -312,6 +312,7 @@ function db_check_reconnect(&$db_conn = false, $log = true) {
 
 	$lost       = db_current_connection($db_conn);
 	$is_default = !is_object($lost) || $lost === db_current_connection(false);
+	// without $log, db_execute_prepared() does not call this function again
 	$alive      = is_object($lost) && db_fetch_cell('SELECT 1', '', false, $lost) !== false;
 
 	if ($alive) {
@@ -407,7 +408,7 @@ function db_check_reconnect(&$db_conn = false, $log = true) {
 
 	if (is_object($lost)) {
 		// the caller and others can still hold the lost connection, the details stand for no replacement
-		$database_replaced ??= new WeakMap();
+		$database_replaced ??= new \WeakMap();
 
 		if ($cnn_id !== false) {
 			foreach ($database_replaced as $connection => $replacement) {
