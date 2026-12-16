@@ -207,10 +207,26 @@ try {
 		$lose();
 		$failed            = [db_execute('DELETE FROM note'), db_execute('DELETE FROM note')];
 		$default           = false;
+		$failed[]          = $connect($database_default);
 		$database_password = $password;
 
 		$result['default is back'][$again] = [$failed, $again === 'db_connect_real' ? is_object($connect($database_default)) : db_check_reconnect($default), $where(), $where($holder), count($database_details)];
 	}
+
+	// a batch goes on with the replacement, and counts the rows of both statements
+	$lose($second);
+	$batch = [db_insert_batch('note', ['name'], [['batch'], ['batch']], 1, db_conn: $second), db_affected_rows($second), db_execute("DELETE FROM note WHERE name = 'batch'", true, $second)];
+
+	// an error that is not a lost connection is left to the caller
+	db_begin_transaction($second);
+
+	try {
+		$batch[] = db_begin_transaction($second);
+	} catch (PDOException) {
+		$batch[] = db_rollback_transaction($second);
+	}
+
+	$result['batch insert'] = $batch;
 
 	// a remote data collector: the main server is the default connection, in the slot of the local one
 	$config['poller_id'] = 2;
