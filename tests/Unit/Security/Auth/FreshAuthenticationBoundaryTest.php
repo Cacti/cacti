@@ -52,11 +52,28 @@ test('invalid evidence cannot replace a fresh proof', function () {
 	FreshAuthentication::record(1, time() - 1);
 	FreshAuthentication::record(0, time());
 	FreshAuthentication::record(2, time() - 300);
-	FreshAuthentication::record(3, time() + 1);
+	FreshAuthentication::record(3, time() + FreshAuthentication::CLOCK_SKEW + 1);
 
 	expect($_SESSION['sess_fresh_auth'])->toBe(['user' => 1, 'time' => time() - 1])
 		->and(FreshAuthentication::isFresh(1))->toBeTrue();
 });
+
+test('a sign-in stamped by a provider whose clock is ahead counts from now', function (int $ahead) {
+	FreshAuthentication::record(1, time() + $ahead);
+	expect($_SESSION['sess_fresh_auth'])->toBe(['user' => 1, 'time' => time()])
+		->and(FreshAuthentication::isFresh(1))->toBeTrue();
+
+	$GLOBALS['fresh_auth_test_now'] += FreshAuthentication::WINDOW;
+	expect(FreshAuthentication::isFresh(1))->toBeFalse();
+})->with([1, FreshAuthentication::CLOCK_SKEW]);
+
+test('session data of another shape is refused instead of ending the request', function (mixed $stored) {
+	$_SESSION['sess_fresh_auth']    = $stored;
+	$_SESSION['sess_mfa_challenge'] = $stored;
+
+	expect(FreshAuthentication::isFresh(1))->toBeFalse()
+		->and(FreshAuthentication::complete('a', 1, 1001, time()))->toBeFalse();
+})->with(['text' => ['text'], 'list' => [['a']], 'numeric id' => [['id' => 5, 'user' => 1]]]);
 
 test('a partial or anonymous session proof cannot authorize an account', function () {
 	$_SESSION['sess_fresh_auth'] = ['user' => 0, 'time' => time()];
