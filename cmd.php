@@ -930,6 +930,29 @@ function collect_device_data(array &$item, array &$error_ds, int $script_timeout
 	return $output;
 }
 
+/**
+ * Records the uptime read by an Uptime Goes Backwards check on the Device, and on
+ * the main server when running on an online Remote Data Collector.
+ *
+ * @param int $host_id The host ID.
+ * @param int $uptime  The uptime in hundredths of a second.
+ *
+ * @return void No value is returned.
+ */
+function cmd_update_device_uptime(int $host_id, int $uptime) : void {
+	global $config, $remote_db_cnn_id;
+
+	$sql = "UPDATE host SET snmp_sysUpTimeInstance = ?
+		WHERE deleted = ''
+		AND id = ?";
+
+	db_execute_prepared($sql, [$uptime, $host_id]);
+
+	if ($config['poller_id'] > 1 && $config['connection'] == 'online' && is_object($remote_db_cnn_id)) {
+		db_execute_prepared($sql, [$uptime, $host_id], true, $remote_db_cnn_id);
+	}
+}
+
 function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) : bool {
 	global $poller_id, $print_data_to_stdout, $set_spike_kill, $poller_db_cnn_id, $pipes, $cactiphp, $using_proc_function;
 
@@ -996,6 +1019,8 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 				debug_level($host_id,
 					POLLER_VERBOSITY_DEBUG));
 
+			$device_uptime = false;
+
 			foreach ($reindex as $index_item) {
 				$assert_fail = false;
 				$log_arg1    = script_server_redact_command(poller_redact_snmp_secrets($index_item['arg1'], $item));
@@ -1014,6 +1039,8 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 								// match that here so the stored baseline and this live re-check
 								// can't permanently disagree
 								$output = cacti_snmp_select_uptime($system_uptime, $engine_time, null, true);
+
+								$device_uptime = $output;
 
 								if ($output === false) {
 									$output = 'U';
@@ -1280,6 +1307,12 @@ function ping_and_reindex_check(array &$item, bool $mibs, int $script_timeout) :
 						}
 					}
 				}
+			}
+
+			// Uptime Goes Backwards reads the uptime on every poll, so keep the
+			// Device uptime current between the system MIB refreshes
+			if ($device_uptime !== false) {
+				cmd_update_device_uptime($host_id, $device_uptime);
 			}
 		}
 	}
