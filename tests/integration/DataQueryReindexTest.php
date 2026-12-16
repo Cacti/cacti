@@ -962,15 +962,16 @@ test('concurrent refreshes serialize and readers never see the mark phase', func
 	}
 })->repeat(10);
 
-test('an index_order that the XML file does not name keeps the sort field in use', function (string $stored, string $expected) {
+test('an index_order that the XML file does not name keeps the sort field in use', function (string $stored, string $expected, string $direction = 'input') {
 	if (!function_exists(__NAMESPACE__ . '\\calculate_or_set_index_order')) {
 		load_functions(dirname(__DIR__, 2) . '/lib/data_query.php', ['calculate_or_set_index_order']);
 	}
 
 	unset($GLOBALS['xml']['index_order']);
-	$GLOBALS['xml']['index_order_type']           = 'alphanumeric';
-	$GLOBALS['xml']['fields']['ifIndex']          = ['name' => 'Index', 'direction' => 'input', 'source' => 'index', 'query_name' => 'ifIndex'];
-	$GLOBALS['script']['query ifIndex']           = ['1!1', '2!2'];
+	$GLOBALS['xml']['fields']['ifName']['direction'] = $direction;
+	$GLOBALS['xml']['index_order_type']              = 'alphanumeric';
+	$GLOBALS['xml']['fields']['ifIndex']             = ['name' => 'Index', 'direction' => 'input', 'source' => 'index', 'query_name' => 'ifIndex'];
+	$GLOBALS['script']['query ifIndex']              = ['1!1', '2!2'];
 	calculate_or_set_index_order($GLOBALS['xml']);
 
 	sql('UPDATE host_snmp_query SET sort_field=?', [$stored]);
@@ -979,7 +980,7 @@ test('an index_order that the XML file does not name keeps the sort field in use
 		->and(run_data_query(1, 1))->toBeTrue()
 		->and(sql('SELECT sort_field FROM host_snmp_query')->fetchColumn())->toBe($expected);
 
-	if ($stored !== 'ifName') {
+	if ($expected !== 'ifName') {
 		return;
 	}
 
@@ -990,7 +991,8 @@ test('an index_order that the XML file does not name keeps the sort field in use
 	expect(run_data_query(1, 1))->toBeTrue()
 		->and(sql('SELECT id,snmp_index FROM data_local ORDER BY id')->fetchAll(\PDO::FETCH_NUM))->toBe([[1, '2'], [2, '1']]);
 })->with([
-	'in use'     => ['ifName', 'ifName'],
-	'new device' => ['', 'ifIndex'],
-	'not in XML' => ['ifGone', 'ifIndex'],
+	'in use'      => ['ifName', 'ifName'],
+	'new device'  => ['', 'ifIndex'],
+	'not in XML'  => ['ifGone', 'ifIndex'],
+	'output only' => ['ifName', 'ifIndex', 'output'],
 ]);

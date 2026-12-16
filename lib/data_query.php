@@ -3034,7 +3034,7 @@ function update_data_query_sort_cache(int $host_id, int $data_query_id) : string
 			AND snmp_query_id = ?',
 			[$host_id, $data_query_id]);
 
-		if (isset($raw_xml['fields'][$stored_field])) {
+		if (in_array($raw_xml['fields'][$stored_field]['direction'] ?? '', ['input', 'input-output'], true)) {
 			$sort_field = $stored_field;
 		}
 	}
