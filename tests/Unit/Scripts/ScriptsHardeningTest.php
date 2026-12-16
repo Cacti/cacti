@@ -68,13 +68,13 @@ test('aruba scripts use snmp_retries not ping_retries', function () {
 
 test('fortigate scripts use snmp_retries not ping_retries', function () {
 	$file = file_get_contents(__DIR__ . '/../../../scripts/ss_fortigate_ips.php');
-	expect($file)->toContain('snmp_retries');
+	expect($file)->toContain('cacti_snmp_get_from_host($host, $oid)');
 	expect($file)->not->toContain('ping_retries');
 });
 
 test('nimble scripts use snmp_retries not ping_retries', function () {
 	$file = file_get_contents(__DIR__ . '/../../../scripts/ss_nimble_alletra_total.php');
-	expect($file)->toContain('snmp_retries');
+	expect($file)->toContain('cacti_snmp_get_from_host($host, $oid)');
 	expect($file)->not->toContain('ping_retries');
 });
 

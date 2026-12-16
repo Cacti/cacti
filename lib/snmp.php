@@ -880,6 +880,41 @@ function cacti_snmp_session_from_host(array $host, mixed $bulk_walk_size = 10) :
 }
 
 /**
+ * Gets one SNMP value with the settings of a device row.
+ *
+ * cacti_snmp_get() takes these settings as separate arguments in a fixed
+ * order, and leaving one out gives every later argument the wrong value.
+ * Missing keys fall back to the defaults of cacti_snmp_get().
+ *
+ * @param array  $host                A device row with the snmp_* columns.
+ * @param string $oid                 The numeric OID to get.
+ * @param int    $value_output_format One of the SNMP_STRING_OUTPUT_* constants.
+ * @param string $environ             The name that log messages carry.
+ *
+ * @return string The formatted value, or `U` when the request fails.
+ */
+function cacti_snmp_get_from_host(array $host, string $oid, int $value_output_format = SNMP_STRING_OUTPUT_GUESS, string $environ = SNMP_POLLER) : string {
+	return cacti_snmp_get(
+		$host['hostname'] ?? '',
+		$host['snmp_community'] ?? '',
+		$oid,
+		$host['snmp_version'] ?? '',
+		$host['snmp_username'] ?? '',
+		$host['snmp_password'] ?? '',
+		$host['snmp_auth_protocol'] ?? '',
+		$host['snmp_priv_passphrase'] ?? '',
+		$host['snmp_priv_protocol'] ?? '',
+		$host['snmp_context'] ?? '',
+		$host['snmp_port'] ?? 161,
+		$host['snmp_timeout'] ?? 500,
+		$host['snmp_retries'] ?? 0,
+		$environ,
+		$host['snmp_engine_id'] ?? '',
+		$value_output_format
+	);
+}
+
+/**
  * Calls a native SNMP session method and captures its suppressed warning.
  *
  * Some PHP SNMP failures emit their only useful diagnostic as a warning while

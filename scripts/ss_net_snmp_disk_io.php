@@ -175,21 +175,7 @@ function ss_net_snmp_disk_io(mixed $host_id_or_hostname = '') : string {
 		return 'reads:0 writes:0';
 	}
 
-	$uptime  = cacti_snmp_get($host['hostname'],
-		$host['snmp_community'],
-		'.1.3.6.1.2.1.1.3.0',
-		$host['snmp_version'],
-		$host['snmp_username'],
-		$host['snmp_password'],
-		$host['snmp_auth_protocol'],
-		$host['snmp_priv_passphrase'],
-		$host['snmp_priv_protocol'],
-		$host['snmp_context'],
-		$host['snmp_port'],
-		$host['snmp_timeout'],
-		$host['snmp_retries'],
-		SNMP_POLLER,
-		$host['snmp_engine_id']);
+	$uptime  = cacti_snmp_get_from_host($host, '.1.3.6.1.2.1.1.3.0');
 
 	$current['uptime'] = $uptime;
 

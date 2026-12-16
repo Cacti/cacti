@@ -57,15 +57,11 @@ function ss_mikrotik_snmpget($host_id = 0, $oid = '') {
 		WHERE id = ?',
 		[$host_id]);
 
-	if (!cacti_sizeof($host)) {
+	if (!is_array($host) || !cacti_sizeof($host)) {
 		return 'U';
 	}
 
-	$get = (string) cacti_snmp_get($host['hostname'], $host['snmp_community'], $oid, $host['snmp_version'],
-		$host['snmp_username'], $host['snmp_password'],
-		$host['snmp_auth_protocol'], $host['snmp_priv_passphrase'], $host['snmp_priv_protocol'],
-		$host['snmp_context'], $host['snmp_port'], $host['snmp_timeout'],
-		read_config_option('snmp_retries'), SNMP_POLLER, $host['snmp_engine_id']);
+	$get = (string) cacti_snmp_get_from_host($host, $oid);
 
 	if ($get === '' || $get === 'U') {
 		return 'U';
