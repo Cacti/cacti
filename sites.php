@@ -266,12 +266,12 @@ function form_save() : void {
 
 		$id     = gfrv('id');
 		$result = (new CactiForm($fields_site_edit))->named('site-' . $id)->submit();
-		$save   = ['id' => $id] + $result['values'];
+		$save   = ['id' => $id] + $result->values;
 
-		if ($result['errors']) {
+		if ($result->error !== null) {
 			raise_message(3);
 
-			foreach (array_keys($result['errors']) as $field) {
+			foreach (array_keys($result->messages) as $field) {
 				$_SESSION[SESS_ERROR_FIELDS][$field] = 3;
 			}
 		}

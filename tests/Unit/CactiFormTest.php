@@ -94,11 +94,11 @@ test('submissions include only active, explicitly validated fields, keeping zero
 	]);
 
 	expect($form->submit(['mode' => '0', 'enabled' => 'on', 'legacy' => 'ignored', 'id' => 3]))
-		->toBe(['values' => ['mode' => '0'], 'errors' => []])
-		->and($form->submit(['mode' => 1])['values'])->toBe(['enabled' => '', 'mode' => '1'])
-		->and($form->submit(['mode' => '2', 'enabled' => 'on'])['values']['enabled'])->toBe('on')
-		->and($form->submit(['mode' => '1', 'enabled' => 'yes'])['errors'])->toHaveKey('enabled')
-		->and($form->submit(['mode' => ['2']])['values'])->toBe([]);
+		->toEqual(new CactiFormResult(null, [], ['mode' => '0']))
+		->and($form->submit(['mode' => 1])->values)->toBe(['enabled' => '', 'mode' => '1'])
+		->and($form->submit(['mode' => '2', 'enabled' => 'on'])->values['enabled'])->toBe('on')
+		->and($form->submit(['mode' => '1', 'enabled' => 'yes'])->messages)->toHaveKey('enabled')
+		->and($form->submit(['mode' => ['2']])->values)->toBe([]);
 });
 
 test('typed fields return localized errors while retaining valid values', function () {
@@ -108,25 +108,26 @@ test('typed fields return localized errors while retaining valid values', functi
 		'name'     => ['method' => 'textbox', 'max_length' => 2, 'validate' => ['required' => true]],
 	]);
 
-	expect($form->submit(['latitude' => '-90', 'zoom' => '23', 'name' => 'éé'])['errors'])->toBe([])
-		->and($form->submit(['latitude' => '90.00', 'zoom' => 0, 'name' => '0'])['errors'])->toBe([])
-		->and($form->submit(['latitude' => '1.1', 'zoom' => null, 'name' => ' ']))->toBe([
-			'values' => ['latitude' => '1.1', 'zoom' => ''],
-			'errors' => ['name' => __('This field is required.')],
-		])
-		->and($form->submit(['latitude' => '-90.01', 'zoom' => '24', 'name' => 'ééé'])['errors'])->toBe([
+	expect($form->submit(['latitude' => '-90', 'zoom' => '23', 'name' => 'éé'])->messages)->toBe([])
+		->and($form->submit(['latitude' => '90.00', 'zoom' => 0, 'name' => '0'])->messages)->toBe([])
+		->and($form->submit(['latitude' => '1.1', 'zoom' => null, 'name' => ' ']))->toEqual(new CactiFormResult(
+			'invalid_request',
+			['name' => __('This field is required.')],
+			['latitude' => '1.1', 'zoom' => '']
+		))
+		->and($form->submit(['latitude' => '-90.01', 'zoom' => '24', 'name' => 'ééé'])->messages)->toBe([
 			'latitude' => __('Enter a value of at least %s.', -90),
 			'zoom'     => __('Enter a value of at most %s.', 23),
 			'name'     => __('Enter at most %d characters.', 2),
 		])
-		->and($form->submit(['latitude' => '1e2', 'zoom' => '2.0', 'name' => false])['errors'])->toBe([
+		->and($form->submit(['latitude' => '1e2', 'zoom' => '2.0', 'name' => false])->messages)->toBe([
 			'latitude' => __('Enter a decimal number.'),
 			'zoom'     => __('Enter a whole number.'),
 			'name'     => __('Enter a valid value.'),
 		])
-		->and($form->submit(['latitude' => '90.00000000000000000001'])['errors']['latitude'])->toBe(__('Enter at most %d decimal places.', 10))
-		->and($form->submit(['latitude' => '-89.1234567890'])['values']['latitude'])->toBe('-89.1234567890')
-		->and($form->submit(['latitude' => str_repeat('9', 1000)])['errors'])->toHaveKeys(['latitude', 'name']);
+		->and($form->submit(['latitude' => '90.00000000000000000001'])->messages['latitude'])->toBe(__('Enter at most %d decimal places.', 10))
+		->and($form->submit(['latitude' => '-89.1234567890'])->values['latitude'])->toBe('-89.1234567890')
+		->and($form->submit(['latitude' => str_repeat('9', 1000)])->messages)->toHaveKeys(['latitude', 'name']);
 });
 
 test('multiple conditions are conjunctive and the selector must be an offered value', function () {
@@ -136,12 +137,9 @@ test('multiple conditions are conjunctive and the selector must be an offered va
 		'enabled' => ['method' => 'checkbox', 'validate' => []],
 	]);
 
-	expect($form->submit(['mode' => '3', 'reader' => ['ignored']]))->toBe([
-		'values' => ['mode' => '3', 'enabled' => ''],
-		'errors' => [],
-	])
-		->and($form->submit(['mode' => '3', 'enabled' => 'on'])['errors'])->toHaveKey('reader')
-		->and($form->submit(['mode' => '03', 'reader' => 'x'])['errors'])->toBe(['mode' => __('Select a valid option.')]);
+	expect($form->submit(['mode' => '3', 'reader' => ['ignored']]))->toEqual(new CactiFormResult(null, [], ['mode' => '3', 'enabled' => '']))
+		->and($form->submit(['mode' => '3', 'enabled' => 'on'])->messages)->toHaveKey('reader')
+		->and($form->submit(['mode' => '03', 'reader' => 'x'])->messages)->toBe(['mode' => __('Select a valid option.')]);
 });
 
 test('invalid rule definitions are programmer errors', function (array $rules) {
@@ -159,7 +157,13 @@ test('invalid rule definitions are programmer errors', function (array $rules) {
 	'bad required'   => [['required' => 'true']],
 ]);
 
-test('sensitive fields cannot opt into automatic retention', function () {
-	expect(fn () => new CactiForm(['pass' => ['method' => 'textbox_password', 'validate' => []]]))
-		->toThrow(InvalidArgumentException::class);
-});
+test('sensitive fields cannot opt into automatic retention', function (array $field) {
+	expect(fn () => new CactiForm(['pass' => $field + ['validate' => []]]))
+		->toThrow(InvalidArgumentException::class, "Invalid validation rules for 'pass'");
+})->with([
+	'password control' => [['method' => 'textbox_password']],
+	'password box'     => [['method' => 'textbox', 'type' => 'password']],
+	'confirmation box' => [['method' => 'textbox', 'type' => 'password_confirm']],
+	'masked box'       => [['method' => 'textbox', 'type' => 'masked']],
+	'stored secret'    => [['method' => 'textbox', 'secret' => true]],
+]);

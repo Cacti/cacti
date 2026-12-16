@@ -68,15 +68,15 @@ following pattern.
 csrf_require_post();
 $result = $form->submit();
 
-if ($result['errors']) {
+if ($result->error !== null) {
     raise_message(3);
     header('Location: probe.php?action=edit');
     exit;
 }
 
-$enabled = $result['values']['enabled'];
-if (isset($result['values']['retries'])) {
-    $retries = (int) $result['values']['retries'];
+$enabled = $result->values['enabled'];
+if (isset($result->values['retries'])) {
+    $retries = (int) $result->values['retries'];
 }
 ```
 
@@ -89,10 +89,15 @@ values. Rendering a callback still uses the existing lookup helper.
 
 ## Submission contract
 
-`submit(?array $input = null)` returns two maps keyed by field name. The
-`values` map holds validated strings, including numeric text and zero.
-`errors` holds the first translated error per invalid active field. Avoid
-saving a partial result. Explicit arrays make no changes to the request or
+`submit(?array $input = null)` returns a `CactiFormResult`.
+
+| Property | Meaning |
+|---|---|
+| `error` | `null` when every active field is valid, otherwise `invalid_request`. |
+| `messages` | The first reason each invalid active field was refused, keyed by field name. Translated and not escaped. |
+| `values` | The valid values as strings, keyed by field name, including numeric text and zero. |
+
+Check `error` before saving; `values` is incomplete when it is set. Explicit arrays make no changes to the request or
 session. For example, the extended form accepts
 `$form->submit(['enabled' => 'on', 'retries' => '0'])` and rejects 11 retries.
 
@@ -102,8 +107,8 @@ matching render consumes that state from the existing field-values session
 area. Use a stable name per record, such as `site-17`. The regular footer
 clears the area. The renderer links labels, help and keyboard-focusable
 errors to the corresponding control and preserves deliberate blank values.
-Keep credentials and other sensitive fields outside this API. Password and
-secret controls cannot opt in.
+Keep credentials and other sensitive fields outside this API. Password,
+masked and secret controls cannot opt in.
 
 | Definition | Meaning |
 |---|---|

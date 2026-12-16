@@ -308,13 +308,13 @@ function form_save() : void {
 
 		$id     = gfrv('id');
 		$result = (new CactiForm($fields_host_edit))->named('device-' . $id)->submit();
-		$values = $result['values'];
+		$values = $result->values;
 
 		// Keep the saved port and timeout for the positional API when SNMP is off.
-		$preserve = !$result['errors'] && $values['snmp_version'] === '0' && $id > 0;
+		$preserve = $result->error === null && $values['snmp_version'] === '0' && $id > 0;
 		$stored   = $preserve ? db_fetch_row_prepared('SELECT snmp_port, snmp_timeout FROM host WHERE id = ?', [$id]) : [];
 
-		if ($result['errors']) {
+		if ($result->error !== null) {
 			raise_message(3);
 		} elseif ($preserve && !$stored) {
 			raise_message(2);

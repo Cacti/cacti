@@ -86,8 +86,8 @@ it('retains rejected requests for the matching named editor exactly once', funct
 
 		$form   = (new CactiForm($fields))->named('site-1')->withoutFormTag();
 		$result = $form->submit();
-		expect($result['values'])->toBe(['site_detail' => 'cached & saved', 'site_tz' => 'UTC'])
-			->and($result['errors'])->toHaveKeys(['site_title', 'site_city']);
+		expect($result->values)->toBe(['site_detail' => 'cached & saved', 'site_tz' => 'UTC'])
+			->and($result->messages)->toHaveKeys(['site_title', 'site_city']);
 
 		$render = static function (CactiForm $form) : DOMXPath {
 			ob_start();
@@ -107,7 +107,7 @@ it('retains rejected requests for the matching named editor exactly once', funct
 			->and($page->evaluate('string(//input[@id="site_title"]/@aria-invalid)'))->toBe('true')
 			->and($page->evaluate('string(//input[@id="site_title"]/@aria-required)'))->toBe('true')
 			->and($page->evaluate('string(//a[@id="site_title_error"]/@href)'))->toBe('#site_title')
-			->and($page->evaluate('string(//a[@id="site_title_error"])'))->toBe($result['errors']['site_title'])
+			->and($page->evaluate('string(//a[@id="site_title_error"])'))->toBe($result->messages['site_title'])
 			->and($page->evaluate('string(//textarea[@id="site_detail"])'))->toBe('cached & saved')
 			->and($page->evaluate('string(//select[@id="site_tz"]/option[@selected]/@value)'))->toBe('UTC')
 			->and($render($form)->evaluate('string(//input[@id="site_title"]/@value)'))->toBe('Original');
@@ -131,9 +131,9 @@ it('runs the documented plugin callback with a shared field group only for the n
 	$form = (new CactiForm($extend('probe')['fields']))->named('probe');
 
 	expect($extend('other')['fields'])->toBe($group)
-		->and($form->submit(['enabled' => 'on', 'retries' => '11'])['errors'])->toHaveKey('retries')
-		->and($form->submit(['enabled' => 'on', 'retries' => '0'])['values'])->toBe(['enabled' => 'on', 'retries' => '0'])
-		->and($form->submit(['retries' => '11']))->toBe(['values' => ['enabled' => ''], 'errors' => []]);
+		->and($form->submit(['enabled' => 'on', 'retries' => '11'])->messages)->toHaveKey('retries')
+		->and($form->submit(['enabled' => 'on', 'retries' => '0'])->values)->toBe(['enabled' => 'on', 'retries' => '0'])
+		->and($form->submit(['retries' => '11']))->toEqual(new CactiFormResult(null, [], ['enabled' => '']));
 });
 
 it('links a conditional checkbox to the native selector without requiring scripts', function () {

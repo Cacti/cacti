@@ -22,6 +22,27 @@ use Symfony\Component\Validator\Constraints as Assert;
 require_once __DIR__ . '/CactiValidator.php';
 
 /**
+ * What CactiForm::submit() made of a submission.
+ *
+ * $error is null when every active field is valid. Otherwise it is
+ *
+ *  - invalid_request: at least one active field was refused; $messages says why.
+ */
+final readonly class CactiFormResult {
+	/**
+	 * @param string|null           $error    One of the codes above, or null.
+	 * @param array<string, string> $messages The reason each refused field was refused, by field name. Translated, not escaped.
+	 * @param array<string, string> $values   The valid values by field name. Not complete when $error is set.
+	 */
+	public function __construct(
+		public ?string $error,
+		public array $messages,
+		public array $values
+	) {
+	}
+}
+
+/**
  * Immutable entry point for Cacti edit forms.
  *
  * The field schema intentionally remains compatible with draw_edit_form().
@@ -107,11 +128,9 @@ final class CactiForm {
 	 * for the named form's next render. An explicit array has no side effects.
 	 *
 	 * @param array<string, mixed>|null $input
-	 *
-	 * @return array{values: array<string, string>, errors: array<string, string>}
 	 */
-	public function submit(?array $input = null) : array {
-		$values = $errors = $invalid = [];
+	public function submit(?array $input = null) : CactiFormResult {
+		$values = $messages = $invalid = [];
 
 		foreach ($this->fields as $name => $field) {
 			if (!isset($field['validate'])) {
@@ -129,34 +148,38 @@ final class CactiForm {
 			$raw = $input === null ? gnrv($name) : ($input[$name] ?? '');
 
 			if (!is_string($raw) && !is_int($raw)) {
-				$errors[$name]  = __('Enter a valid value.');
-				$invalid[$name] = '';
+				$messages[$name] = __('Enter a valid value.');
+				$invalid[$name]  = '';
 
 				continue;
 			}
 
-			$value = (string) $raw;
-			$error = self::validateValue($value, $field);
+			$value   = (string) $raw;
+			$message = self::validateValue($value, $field);
 
-			if ($error !== null) {
-				$errors[$name]  = $error;
-				$invalid[$name] = mb_substr($value, 0, (int) ($field['max_length'] ?? 65535));
+			if ($message !== null) {
+				$messages[$name] = $message;
+				$invalid[$name]  = mb_substr($value, 0, (int) ($field['max_length'] ?? 65535));
 			} else {
 				$values[$name] = $value;
 			}
 		}
 
-		if ($input === null && isset($this->config['form_name']) && $errors) {
+		if ($input === null && isset($this->config['form_name']) && $messages) {
 			$_SESSION[SESS_FIELD_VALUES]['_cacti_forms'][$this->config['form_name']] = [
-				'input'  => $values + $invalid,
-				'errors' => $errors,
+				'input'    => $values + $invalid,
+				'messages' => $messages,
 			];
 		}
 
-		return ['values' => $values, 'errors' => $errors];
+		return new CactiFormResult($messages ? 'invalid_request' : null, $messages, $values);
 	}
 
-	/** @param array<string, mixed> $field */
+	/**
+	 * @param array<string, mixed> $field
+	 *
+	 * @return string|null Why the value is refused, or null.
+	 */
 	private static function validateValue(string $value, array $field) : ?string {
 		$rules = $field['validate'];
 		$type  = $rules['type'] ?? 'string';
@@ -218,7 +241,7 @@ final class CactiForm {
 				if (isset($this->fields[$key]['validate'])) {
 					$definition['fields'][$key]['value']   = $value;
 					$definition['fields'][$key]['default'] = '';
-					$definition['fields'][$key]['error']   = $failed['errors'][$key] ?? null;
+					$definition['fields'][$key]['error']   = $failed['messages'][$key] ?? null;
 
 					if ($this->fields[$key]['method'] === 'drop_callback') {
 						$definition['fields'][$key]['id'] = $value;
@@ -271,7 +294,7 @@ final class CactiForm {
 
 			if (!is_array($rules) || array_diff_key($rules, ['required' => true, 'type' => true, 'min' => true, 'max' => true, 'scale' => true, 'when' => true])
 				|| !in_array($field['method'], ['textbox', 'textarea', 'checkbox', 'drop_array', 'drop_callback'], true)
-				|| !empty($field['secret']) || ($field['type'] ?? '') === 'password'
+				|| !empty($field['secret']) || in_array($field['type'] ?? '', ['password', 'password_confirm', 'masked'], true)
 				|| !is_bool($rules['required'] ?? false) || !is_array($rules['when'] ?? [])
 				|| !in_array($rules['type'] ?? 'string', ['string', 'integer', 'number'], true)
 				|| (isset($rules['scale']) && (($rules['type'] ?? '') !== 'number' || !is_int($rules['scale']) || $rules['scale'] < 0))
