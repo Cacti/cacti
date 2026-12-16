@@ -40,6 +40,10 @@ function db_execute_prepared($sql, $params = []) {
 function poller_push_reindex_data_to_poller(...$arguments) {
 }
 
+function admin_notifications_recover($local_conn, $main_conn, $poller_id) {
+	return empty($GLOBALS['recovery_notifications_fail']);
+}
+
 function cacti_log(...$arguments) {
 	$GLOBALS['recovery_logs'][] = $arguments[0];
 }
@@ -54,10 +58,11 @@ function sleep($seconds) {
 	}
 }
 
-function run_recovery(array $reads) {
-	$GLOBALS['recovery_reads']  = $reads;
-	$GLOBALS['recovery_writes'] = [];
-	$GLOBALS['recovery_logs']   = [];
+function run_recovery(array $reads, bool $notifications_fail = false) {
+	$GLOBALS['recovery_notifications_fail'] = $notifications_fail;
+	$GLOBALS['recovery_reads']              = $reads;
+	$GLOBALS['recovery_writes']             = [];
+	$GLOBALS['recovery_logs']               = [];
 
 	$result = \cacti_fixture_source_block(
 		dirname(__DIR__, 4) . '/poller_recovery.php',
@@ -89,3 +94,8 @@ test('a recovery that cannot read its rows ends and is reported as failed', func
 	'the time is unread'  => [[false], true, 1],
 	'the rows are unread' => [['2026-01-01 00:00:00', false], true, 1],
 ]);
+
+test('a collector stays in recovery when its Admin Notifications were not sent', function () {
+	expect(run_recovery([null], true)['failed'])->toBeTrue()
+		->and($GLOBALS['recovery_logs'])->toContain('RECOVERY ERROR: Unable to send the Admin Notifications recorded while offline; they will be sent by the next run.');
+});
