@@ -3,9 +3,7 @@
 declare(strict_types = 1);
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
-use Cacti\Process\ScriptProcess;
-
-require_once dirname(__DIR__, 3) . '/lib/scripts/ScriptProcess.php';
+use Cacti\Console\ScriptProcess;
 
 /**
  * Start PHP code on temporary files and return the child with its output file.
@@ -105,9 +103,9 @@ it('ends an abandoned child that ignores SIGTERM', function (): void {
 
 it('does not wait for ever for a child that cannot be ended', function (): void {
 	// a child of another user, such as a set-user-ID program, refuses both signals
-	$code = 'namespace Cacti\Process; function proc_terminate($process, $signal) { echo $signal, " "; return false; }'
+	$code = 'namespace Cacti\Console; function proc_terminate($process, $signal) { echo $signal, " "; return false; }'
 		. 'require $argv[1]; $child = new ScriptProcess([PHP_BINARY, "-r", "sleep(6);"], STDIN, STDERR, STDERR); unset($child); echo "left";';
-	[$parent, $output] = console_child($code, [dirname(__DIR__, 3) . '/lib/scripts/ScriptProcess.php']);
+	[$parent, $output] = console_child($code, [dirname(__DIR__, 3) . '/lib/Console/ScriptProcess.php']);
 	$started           = microtime(true);
 
 	expect($parent->awaitExit())->toBe(0)

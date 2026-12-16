@@ -6,7 +6,6 @@
     <source>
         <include>
             <directory suffix=".php">../lib/Console</directory>
-            <file>../lib/scripts/ScriptProcess.php</file>
         </include>
     </source>
     <testsuites>
