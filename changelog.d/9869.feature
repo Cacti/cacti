@@ -1,1 +1,1 @@
-Add PackageVerifyApi for in-memory package signature inspection and repository tree verification
+Add CactiPackage and import_package.php --verify to check a Package and compare its files without importing it
