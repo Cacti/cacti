@@ -9,8 +9,9 @@
 
 /*
  * The language selector must not override the User Group language of a member
- * who may not keep custom User Settings (#9428). language_request_applies()
- * from include/global_languages.php and read_user_group_setting() from
+ * who may not keep custom User Settings (#9428). language_request_applies(),
+ * read_user_i18n_setting() and the language-selection block from
+ * include/global_languages.php and read_user_group_setting() from
  * lib/functions.php run in a child process, in the global namespace that the
  * function_exists() check uses, against an in-memory SQLite database.
  */
@@ -31,6 +32,7 @@ function db() {
 		$db->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, enabled TEXT, graph_settings TEXT)');
 		$db->exec('CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)');
 		$db->exec('CREATE TABLE settings_user_group (group_id INTEGER, name TEXT, value TEXT)');
+		$db->exec('CREATE TABLE settings_user (user_id INTEGER, name TEXT, value TEXT)');
 	}
 
 	return $db;
@@ -48,6 +50,16 @@ function db_fetch_assoc_prepared($sql, $params = array(), $log = true, $db_conn 
 
 	return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
+function db_fetch_row_prepared($sql, $params = array(), $log = true, $db_conn = false) {
+	$stmt = db()->prepare($sql);
+	$stmt->execute($params);
+
+	return $stmt->fetch(PDO::FETCH_ASSOC);
+}
+function isempty_request_var($name) { return empty($_REQUEST[$name]); }
+function get_request_var($name) { return $_REQUEST[$name]; }
+function apply_locale($language) { return $language; }
+function set_user_setting($name, $value, $user = -1) { $GLOBALS['saved'][$name] = $value; }
 function cacti_sizeof($a) { return is_array($a) ? count($a) : 0; }
 
 require_once $root . '/lib/user_setting_validation.php';
@@ -64,7 +76,11 @@ function seed($user_id, $user_custom, $group_language) {
 
 $code = '';
 
-foreach (array('/lib/functions.php' => 'read_user_group_setting', '/include/global_languages.php' => 'language_request_applies') as $file => $name) {
+foreach (array(
+	array('/lib/functions.php', 'read_user_group_setting'),
+	array('/include/global_languages.php', 'language_request_applies'),
+	array('/include/global_languages.php', 'read_user_i18n_setting'),
+) as list($file, $name)) {
 	if (preg_match('/^function ' . $name . '\(.*?^}\R/ms', file_get_contents($root . $file), $match) !== 1) {
 		print json_encode(array('error' => "Unable to extract $name()"));
 		exit;
@@ -76,7 +92,7 @@ foreach (array('/lib/functions.php' => 'read_user_group_setting', '/include/glob
 eval($code);
 
 $config      = array();
-$lang2locale = array('de-DE' => array(), 'fr-FR' => array());
+$lang2locale = array('de-DE' => array('language' => 'German'), 'fr-FR' => array('language' => 'French'));
 $result      = array();
 
 seed(1, '', 'de-DE');
@@ -98,6 +114,27 @@ $result['no_group_language'] = language_request_applies();
 $_SESSION = array();
 $result['signed_out'] = language_request_applies();
 
+/* run the language-selection block of include/global_languages.php itself */
+if (preg_match('/^\/\* determine whether or not we can support the language \*\/\R(.*?)^\/\* define the path to the language file \*\//ms', file_get_contents($root . '/include/global_languages.php'), $match) !== 1) {
+	print json_encode(array('error' => 'Unable to extract the language selection'));
+	exit;
+}
+
+$select = $match[1];
+
+foreach (array('group' => 1, 'custom' => 2) as $key => $user_id) {
+	$saved    = array();
+	$_REQUEST = array('language' => 'fr-FR');
+	$_SESSION = array('sess_user_id' => $user_id);
+
+	eval($select);
+
+	$result['select_' . $key] = array(
+		'session' => isset($_SESSION['sess_user_language']) ? $_SESSION['sess_user_language'] : null,
+		'saved'   => $saved,
+	);
+}
+
 print json_encode($result);
 PHP;
 
@@ -110,5 +147,7 @@ PHP;
 		'custom'            => true,
 		'no_group_language' => true,
 		'signed_out'        => true,
+		'select_group'      => array('session' => 'de-DE', 'saved' => array()),
+		'select_custom'     => array('session' => 'fr-FR', 'saved' => array('user_language' => 'fr-FR')),
 	));
 })->skip(!extension_loaded('pdo_sqlite'), 'pdo_sqlite is not available');
