@@ -849,7 +849,7 @@ function ping_and_reindex_check(&$item, $mibs) {
 			cacti_log("Device[$host_id] RECACHE: Processing " . cacti_sizeof($reindex) . " items in the auto reindex cache for '" . $item['hostname'] . "'.", $print_data_to_stdout, 'POLLER', debug_level($host_id, POLLER_VERBOSITY_DEBUG));
 
 			$device_uptime = false;
-			$system_uptime = false;
+			$host_uptime   = false;
 
 			foreach ($reindex as $index_item) {
 				$assert_fail = false;
@@ -883,7 +883,7 @@ function ping_and_reindex_check(&$item, $mibs) {
 
 								// hrSystemUptime, the system rather than the agent uptime
 								if (trim($index_item['arg1']) == '.1.3.6.1.2.1.25.1.1.0' && is_numeric($output) && $output >= 0) {
-									$system_uptime = (int) $output;
+									$host_uptime = (int) $output;
 								}
 							}
 						} else {
@@ -1022,7 +1022,7 @@ function ping_and_reindex_check(&$item, $mibs) {
 			// Device uptime current between the system MIB refreshes.  Prefer the
 			// agent uptime, as --mibs does, and fall back to the system uptime
 			if ($device_uptime === false) {
-				$device_uptime = $system_uptime;
+				$device_uptime = $host_uptime;
 			}
 
 			if ($device_uptime !== false) {
