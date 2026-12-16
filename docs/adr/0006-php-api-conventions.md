@@ -84,9 +84,9 @@ A plugin starts its classes with the plugin's name instead of `Cacti`.
 
 ## Exceptions
 
-- `Cacti\Csrf` has its own small clock instead of `Cacti\Clock`. It also runs on
-  pages that must work when `include/vendor` is missing, and the PSR interface is
-  installed there.
+- `Cacti\Csrf` has its own small clock instead of `Cacti\Clock`. The CSRF
+  guard loads its classes itself and does not depend on `include/vendor`, where
+  the PSR interface is installed.
 - Names that were already released stay as they are.
 
 ## Considered options

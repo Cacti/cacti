@@ -22,4 +22,4 @@ number, and open it as `Proposed`. A maintainer moves it to `Accepted`.
 | [0003](0003-rendering-security-components.md) | Rendering security with native escape-by-default helpers | Proposed | [#8436](https://github.com/Cacti/cacti/pull/8436) |
 | [0004](0004-reduce-runtime-dependencies.md) | Reduce runtime dependencies | Proposed | [#8436](https://github.com/Cacti/cacti/pull/8436) |
 | [0005](0005-psr-http-and-clock-interfaces.md) | PSR interfaces for outbound HTTP and time | Proposed | [#9627](https://github.com/Cacti/cacti/pull/9627) |
-| [0006](0006-php-api-conventions.md) | Conventions for Cacti's PHP classes and functions | Proposed | |
+| [0006](0006-php-api-conventions.md) | Conventions for Cacti's PHP classes and functions | Proposed | [#9911](https://github.com/Cacti/cacti/pull/9911) |
