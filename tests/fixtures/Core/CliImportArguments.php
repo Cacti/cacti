@@ -143,8 +143,9 @@ switch ($mode) {
 			}
 
 			check($GLOBALS['cli_import_call'][0] === 'import', 'Without the preview option the template is imported');
-			check(!isset($GLOBALS['cli_display_call']), 'A refused import does not reach the result printer');
-			check(str_contains($output, 'ERROR: The Template import failed'), 'A refused import is reported');
+			check($GLOBALS['cli_import_call'][1] === [1, 'remove_orphans' => true, 'replace_svalues' => true], 'The options reach the import');
+			check(($GLOBALS['cli_display_call'] ?? null) === ['web' => false, 'preview' => false], 'The objects are listed before the error');
+			check(str_contains($output, 'ERROR: The Template import failed'), 'A failed import is reported');
 			check(str_contains($output, 'ERROR: XML parse error.'), 'The reason recorded by the importer is printed');
 			check(substr_count($output, 'ERROR:') === 2, 'Nothing else is reported');
 
@@ -154,18 +155,18 @@ switch ($mode) {
 			exit(0);
 		});
 
-		$GLOBALS['cli_import_result'] = (object) ['error' => 'rejected', 'messages' => ['XML parse error.'], 'details' => []];
+		$GLOBALS['cli_import_result'] = (object) ['error' => 'object_failed', 'messages' => ['XML parse error.'], 'details' => ['graph_template' => [[]]]];
 
 		ob_start();
 		\cacti_fixture_source_block($root . '/cli/import_template.php', __NAMESPACE__, $block, [
 			'xml_data'        => '<cacti/>',
 			'id'              => 1,
-			'remove_orphans'  => false,
-			'replace_svalues' => false,
+			'remove_orphans'  => true,
+			'replace_svalues' => true,
 			'preview_only'    => false,
 		]);
 
-		check(false, 'A refused import ends the run');
+		check(false, 'A failed import ends the run with an error');
 
 		break;
 	case 'package-info':

@@ -119,7 +119,7 @@ function form_save() : void {
 
 			cacti_log(sprintf('ERROR: Import of XML file %s could not save: %s', $_FILES['import_file']['name'], $names), false, 'IMPORT');
 
-			raise_message('import_failed', __esc('The Template Import is incomplete. These items were not saved: %s', $names), MESSAGE_LEVEL_ERROR);
+			raise_message('import_failed', __('The Template Import is incomplete. These items were not saved: %s', $names), MESSAGE_LEVEL_ERROR);
 
 			header('Location: templates_import.php');
 		} elseif ($result->error === null && cacti_sizeof($result->details)) {

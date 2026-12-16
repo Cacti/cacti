@@ -35,7 +35,7 @@ final readonly class CactiTemplateImportResult {
 	 * @param string|null                                                                                              $error    A stable error code.
 	 * @param list<array{type: string, hash: string, name: string, status: string, failed: bool, unmet: list<string>}> $objects  The objects in the order they were read.
 	 * @param array<string, string>                                                                                    $files    Script and resource files the objects name, with whether each was found.
-	 * @param list<string>                                                                                             $messages Translated reasons the importer gave.
+	 * @param list<string>                                                                                             $messages Translated reasons for a refusal.
 	 * @param array<string, array<mixed>>                                                                              $details  @internal What import_xml_data() returned.
 	 */
 	public function __construct(
@@ -59,8 +59,10 @@ final readonly class CactiTemplateImportResult {
  * Error codes:
  *   empty_document  there is no XML to read
  *   no_profile      the Data Source Profile does not exist
- *   rejected        the importer refused the file; $messages can say why
+ *   rejected        the importer refused the file
  *   object_failed   at least one object could not be saved; see 'failed' in $objects
+ *
+ * $messages gives the reason for the first two, and for 'rejected' when the importer gave one.
  *
  * An import is not atomic. The importer saves one object after another, so a
  * 'rejected' or 'object_failed' import can leave the objects saved before it.
@@ -72,7 +74,7 @@ final class CactiTemplate {
 	 *
 	 * @param string       $xml             The template XML.
 	 * @param int|null     $profile_id      The Data Source Profile for new Data Templates, null for the default.
-	 * @param bool         $import_as_new   Add the Data Source Profiles in the file as new ones.
+	 * @param bool         $import_as_new   Add the Data Source Profiles in the file as new ones, each time.
 	 * @param bool         $remove_orphans  Remove Graph Template items the file no longer has.
 	 * @param bool         $replace_svalues Replace the suggested values of Data Queries.
 	 * @param list<string> $hashes          Import only these objects, all when empty.
@@ -88,7 +90,7 @@ final class CactiTemplate {
 	 *
 	 * @param string       $xml             The template XML.
 	 * @param int|null     $profile_id      The Data Source Profile for new Data Templates, null for the default.
-	 * @param bool         $import_as_new   Add the Data Source Profiles in the file as new ones.
+	 * @param bool         $import_as_new   Add the Data Source Profiles in the file as new ones, each time.
 	 * @param bool         $remove_orphans  Remove Graph Template items the file no longer has.
 	 * @param bool         $replace_svalues Replace the suggested values of Data Queries.
 	 * @param list<string> $hashes          Import only these objects, all when empty.
@@ -104,7 +106,7 @@ final class CactiTemplate {
 	 */
 	private static function run(bool $preview, string $xml, ?int $profile_id, bool $import_as_new, bool $remove_orphans, bool $replace_svalues, array $hashes) : CactiTemplateImportResult {
 		if (trim($xml) === '') {
-			return new CactiTemplateImportResult($preview, 'empty_document');
+			return new CactiTemplateImportResult($preview, 'empty_document', messages: [__('The file has no XML to read.')]);
 		}
 
 		$profile_id = (int) ($profile_id === null
@@ -112,7 +114,7 @@ final class CactiTemplate {
 			: db_fetch_cell_prepared('SELECT id FROM data_source_profiles WHERE id = ?', [$profile_id]));
 
 		if ($profile_id <= 0) {
-			return new CactiTemplateImportResult($preview, 'no_profile');
+			return new CactiTemplateImportResult($preview, 'no_profile', messages: [__('The Data Source Profile does not exist.')]);
 		}
 
 		$previous = [$GLOBALS['preview_only'] ?? null, $GLOBALS['import_messages'] ?? null];

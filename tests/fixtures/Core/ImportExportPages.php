@@ -358,7 +358,7 @@ switch ($mode) {
 		form_save();
 
 		check($GLOBALS['fixture']['messages'][0][0] === 'import_failed' && $GLOBALS['fixture']['messages'][0][2] === MESSAGE_LEVEL_ERROR, 'An object that was not saved is not reported as a success');
-		check(str_contains($GLOBALS['fixture']['messages'][0][1], '&lt;b&gt;Lost&lt;/b&gt;') && !str_contains($GLOBALS['fixture']['messages'][0][1], 'Saved'), 'Only the lost object is named, encoded');
+		check(str_ends_with($GLOBALS['fixture']['messages'][0][1], ': <b>Lost</b>'), 'Only the lost object is named, as plain text for raise_message() to encode');
 
 		$GLOBALS['fixture']['messages']      = [];
 		$GLOBALS['fixture']['headers']       = [];

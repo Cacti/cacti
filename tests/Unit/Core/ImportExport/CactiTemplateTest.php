@@ -120,10 +120,42 @@ test('a refused file gives a code and the reason the importer recorded', functio
 		->and($result->messages)->toBe($messages)
 		->and($result->objects)->toBe([]);
 })->with([
-	'nothing to read'         => [" \n", null, 'empty_document', []],
-	'an unknown profile'      => ['<cacti/>', 99, 'no_profile', []],
+	'nothing to read'         => [" \n", null, 'empty_document', ['The file has no XML to read.']],
+	'an unknown profile'      => ['<cacti/>', 99, 'no_profile', ['The Data Source Profile does not exist.']],
 	'XML that does not parse' => ['<broken', 1, 'rejected', ['XML parse error.']],
 ]);
+
+test('a reason left by an earlier import is not reported', function (): void {
+	$GLOBALS['import_messages'] = [7];
+
+	expect(CactiTemplate::previewImport(cacti_template_import_document('vdef', '<name>Vdef</name>'))->messages)->toBe([]);
+});
+
+test('only the selected objects are imported', function (): void {
+	$first  = cacti_template_import_document('vdef', '<name>First</name>');
+	$second = str_replace([str_repeat('a', 32), 'First'], [str_repeat('b', 32), 'Second'], $first);
+	$xml    = str_replace('</cacti><cacti>', '', $first . $second);
+
+	$result = CactiTemplate::import($xml, hashes: [str_repeat('b', 32)]);
+
+	expect(array_column($result->objects, 'name'))->toBe(['Second'])
+		->and($this->conn->query('SELECT name FROM vdef')->fetchAll(PDO::FETCH_COLUMN))->toBe(['Second']);
+});
+
+test('every option reaches the importer', function (): void {
+	// The class beside a stand-in importer, so each option is seen on its own.
+	$class = preg_replace('/^(<\?php|require_once .*)$/m', '', (string) file_get_contents(dirname(__DIR__, 4) . '/lib/CactiTemplate.php'));
+
+	eval('namespace Cacti\Test\TemplateOptions; function import_xml_data(mixed ...$options) : array { $GLOBALS["template_options"] = $options; return []; }' . $class);
+
+	foreach ([[true, false, false], [false, true, false], [false, false, true]] as $options) {
+		\Cacti\Test\TemplateOptions\CactiTemplate::import('<cacti/>', 2, ...[...$options, ['hash']]);
+
+		expect($GLOBALS['template_options'])->toBe(['<cacti/>', $options[0], 2, $options[1], $options[2], ['hash']]);
+	}
+
+	unset($GLOBALS['template_options']);
+});
 
 test('the importer globals are put back', function (): void {
 	CactiTemplate::import(cacti_template_import_document('vdef', '<name>Vdef</name>'));
