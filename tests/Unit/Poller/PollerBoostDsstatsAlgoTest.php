@@ -379,13 +379,13 @@ test('boost_process_poller_output updates $last_item inside loop so duplicate fi
 	expect($assignPos > $checkPos)->toBeTrue();
 });
 
-test('poller.php safely normalizes poller_lastrun and tracks 4-hour MIB interval via poller_mibsrun', function () use ($repoRoot) : void {
+test('poller.php safely normalizes poller_lastrun and tracks 10-minute MIB interval via poller_mibsrun', function () use ($repoRoot) : void {
 	$src = (string) file_get_contents($repoRoot . '/poller.php');
 
 	expect($src)->toContain('$poller_lastrun  = is_numeric($poller_lastrun) ? (float) $poller_lastrun : 0;');
 	expect($src)->toContain("\$poller_mibsrun  = read_config_option('poller_mibsrun_' . \$poller_id);");
 	expect($src)->toContain('$poller_mibsrun  = is_numeric($poller_mibsrun) ? (int) $poller_mibsrun : 0;');
-	expect($src)->toContain('if (empty($poller_mibsrun) || ($current_time - $poller_mibsrun > 14400))');
+	expect($src)->toContain('if (empty($poller_mibsrun) || ($current_time - $poller_mibsrun >= 600 - intval($poller_interval) / 2))');
 	expect($src)->toContain("set_config_option('poller_mibsrun_' . \$poller_id, \$current_time);");
 	expect($src)->not->toContain('% 14440');
 	expect($src)->toContain('if ($poller_lastrun > 0) {');
