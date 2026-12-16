@@ -234,6 +234,14 @@ try {
 
 	$result['switched'] = [$where($local_db_cnn_id), $where(), db_check_reconnect($default), $where($remote_db_cnn_id)];
 
+	// the main server was out of reach at the start
+	$main             = $remote_db_cnn_id;
+	$remote_db_cnn_id = false;
+
+	db_switch_remote_to_main();
+	$result['switched to nothing'] = $connect($database_default);
+	$remote_db_cnn_id              = $main;
+
 	db_switch_main_to_local();
 	$result['switched back'] = [$where(), $where($remote_db_cnn_id), count($database_details)];
 
@@ -246,6 +254,16 @@ try {
 	unset($short);
 
 	$result['forgotten'] = count($database_details);
+
+	// db_close() by the lost handle closes the replacement, and forgets it once no slot holds it
+	$short = $connect($third_database);
+
+	$lose($short);
+	db_execute('SELECT 1', true, $short);
+	$database_sessions["$database_hostname:$database_port:$third_database"] = null;
+	db_close($short);
+
+	$result['closed by the lost handle'] = [$short, count($database_details)];
 
 	// a batch that fails on a replaced connection leaves no transaction open on it
 	$admin->exec("CREATE TABLE $second_database.admin_notifications (id INT PRIMARY KEY) ENGINE=InnoDB");
@@ -270,21 +288,20 @@ try {
 	$mine    = $database_default;
 	$default = false;
 	$lose();
-	$result['config.php changed'] = [db_check_reconnect($default), $where()];
+	$changed = [db_check_reconnect($default), $where()];
 
 	// include/global.php uses the main server for a set $rdatabase_hostname too
 	$config['poller_id'] = 1;
 	$rdatabase_hostname  = $database_hostname;
 	$lose();
-	$result['config.php changed'][] = db_check_reconnect($default);
-	$result['config.php changed'][] = $where();
+	array_push($changed, db_check_reconnect($default), $where());
 
 	unset($rdatabase_hostname);
 	$database_default    = $mine;
 	$lose();
-	$result['config.php changed'][] = db_check_reconnect($default);
-	$result['config.php changed'][] = $where();
-	$database_default               = $mine;
+	array_push($changed, db_check_reconnect($default), $where());
+	$result['config.php changed'] = $changed;
+	$database_default             = $mine;
 
 	// db_close() leaves its caller with null
 	db_close();

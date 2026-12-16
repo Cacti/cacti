@@ -60,7 +60,7 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 		$cached = db_current_connection($database_sessions["$device:$port:$db_name"]);
 
 		// a lost connection waits here for its replacement, so this is the next try
-		if (isset($database_replaced[$cached]) && !db_check_reconnect($cached, false)) {
+		if (is_object($cached) && isset($database_replaced[$cached]) && !db_check_reconnect($cached, false)) {
 			return false;
 		}
 
@@ -592,6 +592,9 @@ function db_close(mixed &$db_conn = false) : bool {
 			unset($error_logged[$id]);
 		}
 	}
+
+	// the caller can hold a lost connection, and means the one that took its place
+	$db_conn = db_current_connection($db_conn);
 
 	// forcibly close connection if not persistent
 	if (!$database_persist) {
