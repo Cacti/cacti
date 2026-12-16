@@ -130,7 +130,7 @@ final class CactiForm {
 	 * @param array<string, mixed>|null $input
 	 */
 	public function submit(?array $input = null) : CactiFormResult {
-		$values = $messages = $invalid = [];
+		$values = $messages = $invalid = $inactive = [];
 
 		foreach ($this->fields as $name => $field) {
 			if (!isset($field['validate'])) {
@@ -141,6 +141,8 @@ final class CactiForm {
 				$selector = $input === null ? gnrv($key) : ($input[$key] ?? '');
 
 				if ((!is_string($selector) && !is_int($selector)) || !in_array((string) $selector, $allowed, true)) {
+					$inactive[] = $name;
+
 					continue 2;
 				}
 			}
@@ -167,12 +169,38 @@ final class CactiForm {
 
 		if ($input === null && isset($this->config['form_name']) && $messages) {
 			$_SESSION[SESS_FIELD_VALUES]['_cacti_forms'][$this->config['form_name']] = [
-				'input'    => $values + $invalid,
+				'input'    => $values + $invalid + $this->postedText($inactive),
 				'messages' => $messages,
 			];
+
+			// The caller saves nothing, so keep the other fields too, as form_input_validate() does.
+			$others = array_keys(array_filter($this->fields, static fn (array $field) : bool => !isset($field['validate'])
+				&& empty($field['secret']) && !in_array($field['method'], ['textbox_password', 'privkey'], true)
+				&& !in_array($field['type'] ?? '', ['password', 'password_confirm'], true)));
+
+			$_SESSION[SESS_FIELD_VALUES] = $this->postedText($others) + $_SESSION[SESS_FIELD_VALUES];
 		}
 
 		return new CactiFormResult($messages ? 'invalid_request' : null, $messages, $values);
+	}
+
+	/**
+	 * @param list<string> $names
+	 *
+	 * @return array<string, string> What was posted for these fields, as text no longer than each allows.
+	 */
+	private function postedText(array $names) : array {
+		$text = [];
+
+		foreach ($names as $name) {
+			$value = isrv($name) ? gnrv($name) : null;
+
+			if (is_string($value) || is_int($value)) {
+				$text[$name] = mb_substr((string) $value, 0, (int) ($this->fields[$name]['max_length'] ?? 65535));
+			}
+		}
+
+		return $text;
 	}
 
 	/**

@@ -102,7 +102,9 @@ session. For example, the extended form accepts
 `$form->submit(['enabled' => 'on', 'retries' => '0'])` and rejects 11 retries.
 
 With no argument, Cacti reads its request through `gnrv()`. A named form
-retains submitted active fields and errors after validation fails. The next
+retains the submitted fields and errors after validation fails, including
+those without `validate` rules, so that a correction does not lose other
+edits. Passwords, private keys and secrets are never retained. The next
 matching render consumes that state from the existing field-values session
 area. Use a stable name per record, such as `site-17`. The regular footer
 clears the area. The renderer links labels, help and keyboard-focusable
@@ -124,7 +126,7 @@ Invalid definitions throw `InvalidArgumentException` during construction.
 With JavaScript, the existing skin initializer updates visibility on selector
 changes. Without it all controls remain available and the server applies the
 same rules. Sites shows a full migration. Devices opts in selected fields,
-including the SNMP port, timeout, v3 username and context. Unmigrated controls such as the site selector keep their legacy behavior and can revert to stored values after a rejected submission. With SNMP disabled the editor reads the two stored values on an existing Device or uses configured defaults for a new Device. The page still calls `api_device_save()`.
+including the SNMP port, timeout, v3 username and context. Unmigrated controls such as the site selector keep their legacy behavior. With SNMP disabled the editor reads the two stored values on an existing Device or uses configured defaults for a new Device. The page still calls `api_device_save()`.
 
 ## Verification
 

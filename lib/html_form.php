@@ -976,13 +976,13 @@ function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, m
 	}
 
 	// Legacy controls accept existing entities. Validated controls take literal text.
-	$value = htmlspecialchars((string) $prev_val, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, (bool) $validation);
-	$value = str_replace('`', '&#96;', $value);
-	$name  = htmlspecialchars($form_name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
+	$escape = $validation ? static fn (mixed $text) : string => str_replace('`', '&#96;', htmlspecialchars((string) $text, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5)) : htmle(...);
+	$value  = $escape($prev_val);
+	$name   = htmlspecialchars($form_name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
 
 	$size = htmlspecialchars((string) $form_size, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
 	$max  = !empty($max_length) ? " maxlength='" . htmlspecialchars((string) $max_length, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) . "'" : '';
-	$hint = $placeholder !== '' ? "placeholder='" . htmlspecialchars($placeholder, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, false) . "'" : '';
+	$hint = $placeholder !== '' ? "placeholder='" . $escape($placeholder) . "'" : '';
 
 	print ($validation ? form_validation_attributes($form_name, $validation) : '') . " id='$name' $hint name='$name' size='$size'$max value='$value'>";
 

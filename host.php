@@ -316,6 +316,10 @@ function form_save() : void {
 
 		if ($result->error !== null) {
 			raise_message(3);
+
+			foreach (array_keys($result->messages) as $field) {
+				$_SESSION[SESS_ERROR_FIELDS][$field] = 3;
+			}
 		} elseif ($preserve && !$stored) {
 			raise_message(2);
 		} elseif ($values['snmp_version'] == 3 && (gnrv('snmp_password') != gnrv('snmp_password_confirm'))) {

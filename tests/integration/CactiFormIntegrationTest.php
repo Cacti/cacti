@@ -118,6 +118,43 @@ it('retains rejected requests for the matching named editor exactly once', funct
 	}
 });
 
+it('keeps what was typed in the other fields after an error, but no credentials', function () {
+	$request = $_REQUEST;
+	$session = $_SESSION;
+	$cached  = $GLOBALS['_CACTI_REQUEST'] ?? [];
+
+	try {
+		$GLOBALS['_CACTI_REQUEST'] = [];
+		$_REQUEST                  = [
+			'mode'   => '0', 'name' => '', 'port' => '1161', 'plain' => 'typed', 'community' => 'typed too',
+			'secret' => 'typed secret', 'phrase' => 'typed phrase', 'key' => 'typed key', 'list' => ['x']
+		];
+		$field  = ['method' => 'textbox', 'friendly_name' => 'Field', 'value' => 'stored', 'max_length' => 30];
+		$form   = (new CactiForm([
+			'mode'      => ['method' => 'drop_array', 'friendly_name' => 'Mode', 'value' => '1', 'array' => ['Off', 'On'], 'validate' => []],
+			'name'      => ['validate' => ['required' => true]] + $field,
+			'port'      => ['validate' => ['type' => 'integer', 'when' => ['mode' => ['1']]]] + $field,
+			'plain'     => $field,
+			'community' => ['type' => 'masked'] + $field,
+			'secret'    => ['secret' => true] + $field,
+			'phrase'    => ['method' => 'textbox_password'] + $field,
+			'key'       => ['method' => 'privkey'] + $field,
+			'list'      => $field,
+			'absent'    => $field
+		]))->named('device-1')->withoutFormTag();
+		$result = $form->submit();
+
+		expect($result->error)->toBe('invalid_request')->and($result->values)->toBe(['mode' => '0'])
+			->and(array_diff_key($_SESSION[SESS_FIELD_VALUES], ['_cacti_forms' => 1]))->toBe(['plain' => 'typed', 'community' => 'typed too'])
+			->and($_SESSION[SESS_FIELD_VALUES]['_cacti_forms']['device-1']['input'])->toBe(['mode' => '0', 'name' => '', 'port' => '1161'])
+			->and(json_encode($_SESSION))->not->toContain('typed secret')->not->toContain('typed phrase')->not->toContain('typed key');
+	} finally {
+		$_REQUEST                  = $request;
+		$_SESSION                  = $session;
+		$GLOBALS['_CACTI_REQUEST'] = $cached;
+	}
+});
+
 it('runs the documented plugin callback with a shared field group only for the named editor', function () {
 	require_once dirname(__DIR__) . '/fixtures/Core/CactiFormPlugin.php';
 

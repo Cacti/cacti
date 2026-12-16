@@ -102,12 +102,15 @@ if ($site) {
 	$base = ['id' => '7', 'save_component_host' => '1', 'host_template_id' => '0', 'hostname' => 'edge.local',
 		'description' => 'Edge', 'snmp_port' => '161', 'snmp_timeout' => '500'];
 
-	submit(['snmp_version' => '3'] + $base);
+	submit(['snmp_version' => '3', 'location' => 'Rack 4', 'snmp_community' => 'typed', 'snmp_password' => 'secret'] + $base);
+	$kept   = $_SESSION[SESS_FIELD_VALUES];
+	$marked = $_SESSION[SESS_ERROR_FIELDS];
 	submit(['snmp_version' => '0', 'id' => '99'] + $base);
 	submit(['snmp_version' => '0'] + $base);
 	submit(['snmp_version' => '3', 'snmp_username' => 'operator'] + $base);
 
-	$ok = $posts === 4 && $feedback === [3, 2] && count($saved) === 2
+	$ok = $posts === 4 && $kept['location'] === 'Rack 4' && $kept['snmp_community'] === 'typed' && !isset($kept['snmp_password'])
+		&& isset($kept['_cacti_forms']['device-7']) && $marked === ['snmp_username' => 3] && $feedback === [3, 2] && count($saved) === 2
 		&& $saved[0][5] === 0 && [$saved[0][8], $saved[0][9]] === [1161, 903]
 		&& $saved[1][6] === 'operator' && [$saved[1][8], $saved[1][9]] === [161, 500]
 		&& $destination === 'Location: host.php?action=edit&id=7' && count($hooks) === 2;
