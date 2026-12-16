@@ -29,6 +29,23 @@ if (!defined('IMPORT_PACKAGE_KEY_MIN_BITS')) {
 	define('IMPORT_PACKAGE_KEY_MIN_BITS', 2048);
 }
 
+/**
+ * Start a transaction for one template object without taking over a caller's transaction.
+ *
+ * @return PDO|false The connection that owns the transaction, or false when it cannot start
+ */
+function import_begin_object_transaction() : PDO|false {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	$connection = $database_sessions["$database_hostname:$database_port:$database_default"] ?? null;
+
+	if (!($connection instanceof PDO) || $connection->inTransaction()) {
+		return false;
+	}
+
+	return db_begin_transaction($connection) ? $connection : false;
+}
+
 function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id,
 	bool $remove_orphans = false, bool $replace_svalues = false, array $import_hashes = []) : mixed {
 	global $hash_type_codes, $cacti_version_codes, $ignorable_hashes, $preview_only;
@@ -264,38 +281,43 @@ function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id
 
 				switch($type) {
 					case 'graph_template':
-						$transaction_started = $preview_only ? false : db_begin_transaction();
+					case 'data_template':
+					case 'cdef':
+					case 'vdef':
+						$connection = $preview_only ? null : import_begin_object_transaction();
 
-						if (!$preview_only && !$transaction_started) {
+						if ($connection === false) {
 							return false;
 						}
 
-						$cache_add = xml_to_graph_template($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache, $dep_hash_cache[$type][$i]['version'], $remove_orphans);
+						try {
+							$hash      = $dep_hash_cache[$type][$i]['hash'];
+							$cache_add = match ($type) {
+								'graph_template' => xml_to_graph_template($hash, $hash_array, $hash_cache, $dep_hash_cache[$type][$i]['version'], $remove_orphans),
+								'data_template'  => xml_to_data_template($hash, $hash_array, $hash_cache, $import_as_new, $profile_id),
+								'cdef'           => xml_to_cdef($hash, $hash_array, $hash_cache),
+								'vdef'           => xml_to_vdef($hash, $hash_array, $hash_cache),
+							};
 
-						if ($cache_add === false) {
-							if ($transaction_started) {
-								db_rollback_transaction();
+							if ($cache_add === false || ($connection !== null && ($GLOBALS['import_debug_info']['result'] ?? '') === 'fail')) {
+								return false;
 							}
 
-							return false;
-						}
-
-						if ($transaction_started) {
-							db_commit_transaction();
-						}
-
-						$hash_cache += $cache_add;
-
-						break;
-					case 'data_template':
-						$cache_add = xml_to_data_template($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache, $import_as_new, $profile_id);
-
-						if ($cache_add === false) {
-							return false;
+							if ($connection !== null && !db_commit_transaction($connection)) {
+								return false;
+							}
+						} finally {
+							// A failed statement can already have rolled the transaction back.
+							if ($connection !== null && $connection->inTransaction()) {
+								db_rollback_transaction($connection);
+							}
 						}
 
 						$hash_cache += $cache_add;
-						$repair++;
+
+						if ($type === 'data_template') {
+							$repair++;
+						}
 
 						break;
 					case 'host_template':
@@ -331,26 +353,6 @@ function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id
 						break;
 					case 'gprint_preset':
 						$hash_cache += xml_to_gprint_preset($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache);
-
-						break;
-					case 'cdef':
-						$cache_add = xml_to_cdef($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache);
-
-						if ($cache_add === false) {
-							return false;
-						}
-
-						$hash_cache += $cache_add;
-
-						break;
-					case 'vdef':
-						$cache_add = xml_to_vdef($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache);
-
-						if ($cache_add === false) {
-							return false;
-						}
-
-						$hash_cache += $cache_add;
 
 						break;
 					case 'data_source_profile':
@@ -715,7 +717,9 @@ function import_package_get_details(string $xmlfile) : array {
 	}
 
 	if (isset($pkgarr['publickeyname']) && is_string($pkgarr['publickeyname'])) {
-		$return['public_key_name'] = base64_decode($pkgarr['publickeyname'], true);
+		// Cacti writes the author's name literally. Older packages can carry an encoded name.
+		$name                      = $pkgarr['publickeyname'];
+		$return['public_key_name'] = $name === ($return['author'] ?? null) ? $name : (string) base64_decode($name, true);
 	}
 
 	if (!isset($return['name']) || is_array($return['name'])) {
@@ -1815,6 +1819,10 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 	if (!$preview_only) {
 		$data_template_id = sql_save($save, 'data_template');
 
+		if ($data_template_id === false) {
+			return false;
+		}
+
 		$hash_cache['data_template'][$hash] = $data_template_id;
 	} else {
 		$data_template_id = $_data_template_id;
@@ -1884,8 +1892,13 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 	if (!$preview_only) {
 		$data_template_data_id = sql_save($save, 'data_template_data');
 
+		if ($data_template_data_id === false) {
+			return false;
+		}
+
 		// a new profile from this file is linked to the Data Templates that refer to it
-		$import_template_profiles[$data_template_data_id] = (string) ($xml_array['ds']['data_source_profile_id'] ?? '');
+		$profile_hash                                     = $xml_array['ds']['data_source_profile_id'] ?? '';
+		$import_template_profiles[$data_template_data_id] = is_string($profile_hash) ? $profile_hash : '';
 	}
 
 	// import into: data_template_rrd
@@ -1976,6 +1989,10 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 
 			if (!$preview_only) {
 				$data_template_rrd_id = sql_save($save, 'data_template_rrd');
+
+				if ($data_template_rrd_id === false) {
+					return false;
+				}
 
 				if ($legacy_template) {
 					// Correct max values in templates and data sources: GAUGE/ABSOLUTE (1,4)
@@ -2707,6 +2724,10 @@ function xml_to_cdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 	if (!$preview_only) {
 		$cdef_id = sql_save($save, 'cdef');
 
+		if ($cdef_id === false) {
+			return false;
+		}
+
 		$hash_cache['cdef'][$hash] = $cdef_id;
 	} else {
 		$cdef_id = $_cdef_id;
@@ -2802,6 +2823,10 @@ function xml_to_cdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 				if (!$damaged_item) {
 					$cdef_item_id = sql_save($save, 'cdef_items');
 
+					if ($cdef_item_id === false) {
+						return false;
+					}
+
 					$hash_cache['cdef_item'][$parsed_hash['hash']] = $cdef_item_id;
 				}
 			} else {
@@ -2867,6 +2892,10 @@ function xml_to_vdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 	if (!$preview_only) {
 		$vdef_id = sql_save($save, 'vdef');
 
+		if ($vdef_id === false) {
+			return false;
+		}
+
 		$hash_cache['vdef'][$hash] = $vdef_id;
 	} else {
 		$vdef_id = $_vdef_id;
@@ -2920,6 +2949,10 @@ function xml_to_vdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 
 			if (!$preview_only) {
 				$vdef_item_id = sql_save($save, 'vdef_items');
+
+				if ($vdef_item_id === false) {
+					return false;
+				}
 
 				$hash_cache['vdef_item'][$parsed_hash['hash']] = $vdef_item_id;
 			} else {

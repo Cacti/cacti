@@ -100,6 +100,8 @@ $cases['metadata'] = function () use ($fields, $text) : void {
 
 	check(package_template($template, $info, $files, $debug), 'Package was not built: ' . $debug);
 
+	$details = import_package_get_details($GLOBALS['package_file']);
+	check($details['public_key_name'] === $text, 'The package lost the literal signer name');
 	$data = import_read_package_data($GLOBALS['package_file'], $key, true);
 
 	check(is_array($data), 'The importer could not read the package that was built');
@@ -134,7 +136,7 @@ $cases['small-files'] = function () use ($work) : void {
 
 	foreach (['empty' => '', 'zero' => '0'] as $name => $bytes) {
 		file_put_contents($work . '/' . $name, $bytes);
-		$files[] = ['file' => $work . '/' . $name, 'opath' => ''];
+		$files[] = ['file' => $work . '/' . $name, 'opath' => '<path_cacti>/scripts/A&B'];
 	}
 
 	check(package_template($template, $info, $files, $debug), 'Package was not built: ' . $debug);
@@ -146,9 +148,21 @@ $cases['small-files'] = function () use ($work) : void {
 		$file = $document->files->file[$index];
 		$data = base64_decode((string) $file->data, true);
 
+		check((string) $file->opath === '<path_cacti>/scripts/A&B', 'Original path changed');
 		check($data === $bytes, 'A small file changed in the package');
 		check(openssl_verify($data, base64_decode((string) $file->filesignature, true), $public, OPENSSL_ALGO_SHA256) === 1, 'A small file failed its signature');
 	}
+};
+
+$cases['no-xml-copy'] = function () : void {
+	$template = '<cacti/>';
+	$info     = ['name' => 'Memory'];
+	$files    = [];
+	$debug    = '';
+	$path     = package_private_tmpdir() . '/Memory.xml';
+	file_put_contents($path, 'keep');
+	check(package_template($template, $info, $files, $debug), 'Could not package template from memory');
+	check(is_file($path) && file_get_contents($path) === 'keep', 'Packaging replaced the unrelated XML file');
 };
 
 $cases['directory'] = function () : void {
@@ -194,17 +208,16 @@ $cases['full-disk'] = function () : void {
 	$template = str_repeat('x', 200000);
 	$info     = ['name' => 'Full', 'author' => 'Fixture'];
 
-	foreach (['Full.xml', 'Full.xml.gz'] as $target) {
-		$files                   = [];
-		$debug                   = '';
-		$GLOBALS['package_file'] = '';
-		$directory               = package_private_tmpdir();
-		symlink('/dev/full', $directory . '/' . $target);
+	$target = 'Full.xml.gz';
+	$files                   = [];
+	$debug                   = '';
+	$GLOBALS['package_file'] = '';
+	$directory               = package_private_tmpdir();
+	symlink('/dev/full', $directory . '/' . $target);
 
-		check(@package_template($template, $info, $files, $debug) === false, "A short write to $target was reported as success");
-		check($GLOBALS['package_file'] === '', 'An incomplete package was offered for download');
-		check(!is_link($directory . '/' . $target), 'The incomplete file was left behind');
-	}
+	check(@package_template($template, $info, $files, $debug) === false, "A short write to $target was reported as success");
+	check($GLOBALS['package_file'] === '', 'An incomplete package was offered for download');
+	check(!is_link($directory . '/' . $target), 'The incomplete file was left behind');
 };
 
 $cases['workspace'] = function () use ($work) : void {
@@ -275,6 +288,39 @@ $cases['author-info'] = function () : void {
 	$info = check_get_author_info();
 	ob_end_clean();
 	check($info === false, 'A file without author details was accepted');
+};
+
+$cases['no-workspace'] = function () use ($work, $root) : void {
+	$template = '<cacti/>';
+	$info     = ['name' => 'Missing'];
+	$files    = [];
+	$debug    = '';
+
+	// Deny creation of new siblings of the fixture directory, even as root.
+	$allowed = [$work, $root];
+
+	foreach (['CACTI_COVERAGE_FILE', 'CACTI_PR_RAW_COVERAGE'] as $variable) {
+		if ($path = getenv($variable)) {
+			$allowed[] = $variable === 'CACTI_COVERAGE_FILE' ? dirname($path) : $path;
+		}
+	}
+
+	check(ini_set('open_basedir', implode(PATH_SEPARATOR, $allowed)) !== false, 'Cannot restrict temporary writes');
+	set_error_handler(static function (int $level, string $message) : bool {
+		if ($level & error_reporting()) {
+			throw new RuntimeException($message);
+		}
+
+		return false;
+	});
+
+	try {
+		check(package_template($template, $info, $files, $debug) === false, 'No workspace was available');
+		check(str_contains($debug, 'temporary directory'), 'Missing workspace was not reported');
+		check(package_private_tmpdir() === '', 'Returned a nonexistent package path');
+	} finally {
+		restore_error_handler();
+	}
 };
 
 if (!isset($cases[$case]) && $case !== 'all') {

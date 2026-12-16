@@ -482,7 +482,7 @@ function process_paths(string $line, array $files, bool $raise_message) : array 
  * then write through.  The token is kept in the session, when one exists, so the
  * same directory serves every step of one import or export flow.
  *
- * @return string The absolute directory path, without a trailing slash
+ * @return string The absolute directory path, without a trailing slash, or an empty string on failure
  */
 function package_private_tmpdir() : string {
 	$persist = isset($_SESSION) && is_array($_SESSION);
@@ -511,7 +511,7 @@ function package_private_tmpdir() : string {
 
 	cacti_log('ERROR: Unable to create private package temporary directory', false, 'IMPORT');
 
-	return $dir;
+	return '';
 }
 
 /**
@@ -587,7 +587,7 @@ function find_paths(string $input, string $type = 'cacti_xml') : array {
 	$parts = preg_split('/\s+/', $input);
 
 	foreach (($parts ?: []) as $part) {
-		$opath = htmlspecialchars($part);
+		$opath = $part;
 		$part  = str_replace('<path_cacti>', CACTI_PATH_BASE, $part);
 		$part  = str_replace('|path_cacti|', CACTI_PATH_BASE, $part);
 		$part  = str_replace('|path_php_binary|', '', $part);
@@ -690,17 +690,15 @@ function package_template(string &$template, array &$info, array &$files, string
 	// symlink at the archive path and redirect the write (CWE-377/CWE-59).
 	$tmpdir = package_private_tmpdir();
 
-	// write the template to disk
-	$archive_name = basename((string) clean_up_name($info['name']));
-	$xmlfile      = $tmpdir . '/' . $archive_name . '.xml';
-
-	if (file_put_contents($xmlfile, $template) !== strlen($template)) {
-		$debug .= "ERROR: Could not write the template to the temporary directory\n";
-
-		package_remove_file($xmlfile);
+	if ($tmpdir === '') {
+		$debug .= "ERROR: Could not create the package temporary directory\n";
 
 		return false;
 	}
+
+	// The signed template comes from memory. Only the archive needs a file.
+	$archive_name = basename((string) clean_up_name($info['name']));
+	$xmlfile      = $tmpdir . '/' . $archive_name . '.xml';
 
 	// create the package xml file
 	$xml = "<xml>\n";
@@ -818,7 +816,7 @@ function package_template(string &$template, array &$info, array &$files, string
 		}
 
 		if ($opath != '') {
-			$xml .= "           <opath>$opath</opath>\n";
+			$xml .= '           <opath>' . package_xml_text($opath) . "</opath>\n";
 		}
 
 		if ($type != '') {
@@ -831,15 +829,11 @@ function package_template(string &$template, array &$info, array &$files, string
 		if ($data === false) {
 			$debug .= "ERROR: Dependent file not found: $name\n";
 
-			unlink($files['template']['file']);
-
 			return false;
 		}
 
 		if (!openssl_sign($data, $binary_signature, $private_key, OPENSSL_ALGO_SHA256)) {
 			$debug .= "ERROR: Could not sign: $name\n";
-
-			unlink($files['template']['file']);
 
 			return false;
 		}
@@ -854,9 +848,6 @@ function package_template(string &$template, array &$info, array &$files, string
 	$xml .= "   </files>\n";
 	$xml .= '   <publickeyname>' . package_xml_text($info['author'] ?? '') . "</publickeyname>\n";
 	$xml .= '   <publickey>' . base64_encode($public_key) . "</publickey>\n";
-
-	// get rid of the temp file
-	unlink($files['template']['file']);
 
 	$debug .= "NOTE: Signing Plugin using SHA256\n";
 	$binary_signature = '';

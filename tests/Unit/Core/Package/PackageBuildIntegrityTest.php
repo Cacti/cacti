@@ -12,6 +12,8 @@ test('package building', function (string $case): void {
 	expect($process->getExitCode())->toBe(0, $process->getOutput() . $process->getErrorOutput())
 		->and($process->getOutput())->toContain("PASS: $case\n");
 })->with([
+	'keeps an unrelated XML file in the workspace' => ['no-xml-copy'],
+	'stops when it cannot create a workspace' => ['no-workspace'],
 	'keeps metadata that contains markup'              => ['metadata'],
 	'accepts metadata without an author'               => ['no-author'],
 	'keeps empty and one-byte files'                   => ['small-files'],

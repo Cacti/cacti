@@ -192,7 +192,6 @@ fs_write	./lib/import.php							$file = fopen($filename, 'wb');
 fs_write	./lib/import.php		$f   = fopen($filename, 'r');
 fs_write	./lib/installer.php				$file          = fopen($cacheFile, 'r');
 fs_write	./lib/package.php		$f = fopen("compress.zlib://$tmpdir/" . $archive_name . '.xml.gz','wb');
-fs_write	./lib/package.php		if (file_put_contents($xmlfile, $template) !== strlen($template)) {
 fs_write	./lib/package_key_writer.php			if (@file_put_contents($temporary, $pem) === false || !@chmod($temporary, 0600) || !@rename($temporary, $destination_path)) {
 fs_write	./lib/poller.php												file_put_contents($mypath, $contents);
 fs_write	./lib/poller.php									if (file_put_contents($tmpfile, $contents) !== false) {

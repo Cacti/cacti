@@ -69,7 +69,7 @@ $GLOBALS['messages'] = [];
 $_SESSION  = [];
 $directory = package_private_tmpdir();
 
-if (is_dir($directory) || $GLOBALS['messages'] !== ['ERROR: Unable to create private package temporary directory']) {
+if ($directory !== '' || $GLOBALS['messages'] !== ['ERROR: Unable to create private package temporary directory']) {
 	throw new \RuntimeException('Workspace creation failure did not reach the import log');
 }
 
@@ -80,7 +80,7 @@ if (!package_tmpdir_is_private($root) || package_tmpdir_is_private($directory)) 
 }
 
 $GLOBALS['messages'] = [];
-define(__NAMESPACE__ . '\\CACTI_PATH_BASE', $directory);
+define(__NAMESPACE__ . '\\CACTI_PATH_BASE', __FILE__ . '/unavailable');
 \cacti_fixture_source_function($root . '/lib/package.php', 'find_paths', __NAMESPACE__);
 
 if (find_paths('<path_cacti>/scripts/sample.txt') !== ['paths' => [], 'missing_paths' => []]

@@ -12,6 +12,10 @@ test('template and package import', function (string $case): void {
 	expect($process->getExitCode())->toBe(0, $process->getOutput() . $process->getErrorOutput())
 		->and($process->getOutput())->toContain("PASS: $case\n");
 })->with([
+	'keeps caller transactions open' => ['transaction-owner'],
+	'rolls back incomplete CDEFs' => ['rollback-cdef'],
+	'rolls back incomplete VDEFs' => ['rollback-vdef'],
+	'rolls back incomplete Data Templates' => ['rollback-data_template'],
 	'refuses a damaged file list'                         => ['package-shape'],
 	'reads details from a damaged package'                => ['package-details'],
 	'reads a package of any size'                         => ['package-size'],

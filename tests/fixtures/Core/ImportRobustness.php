@@ -56,10 +56,10 @@ function check(bool $ok, string $message) : void {
 	}
 }
 
-function database(array $tables) : FakeMySQLPDO {
+function database(array $tables, ?FakeMySQLPDO $conn = null) : FakeMySQLPDO {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
-	$conn = new FakeMySQLPDO();
+	$conn ??= new FakeMySQLPDO();
 
 	foreach ($tables + ['settings' => 'name TEXT PRIMARY KEY, value TEXT'] as $table => $columns) {
 		$conn->exec("CREATE TABLE $table ($columns)");
@@ -150,12 +150,16 @@ $cases['package-shape'] = function () : void {
 };
 
 $cases['package-details'] = function () : void {
-	foreach (['', 'not a package', '<xml><info>text</info></xml>', '<xml><info/><publickey/><publickeyname/></xml>'] as $bytes) {
+	foreach (['<xml><info><name>Test</name></info><publickey/><publickeyname>!</publickeyname></xml>', '', 'not a package', '<xml><info>text</info></xml>', '<xml><info/><publickey/><publickeyname/></xml>'] as $bytes) {
 		$file = (string) tempnam(sys_get_temp_dir(), 'import-robust-');
 		file_put_contents($file, $bytes);
 
 		try {
 			$details = \import_package_get_details($file);
+			if (str_contains($bytes, '>!</publickeyname>')) {
+				check($details['public_key_name'] === '', 'Invalid key name did not yield an empty string');
+			}
+
 			check(($details['public_key'] ?? null) === '', 'A package without a usable key was given one');
 			\import_get_package_info($file);
 			check(\import_validate_signature($file) === false, 'A package without a key was trusted');
@@ -196,6 +200,75 @@ $cases['object-shape'] = function () : void {
 	foreach (['', 'hello', '<cacti><hash_zz>1</hash_zz></cacti>'] as $xml) {
 		check(\import_xml_data($xml, false, 1) === false, 'A file that is not a template was reported as imported');
 	}
+};
+
+foreach (['cdef', 'vdef', 'data_template'] as $type) {
+	$cases['rollback-' . $type] = function () use ($type) : void {
+		$conn = database(template_tables([
+			'cdef_items' => 'id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT, cdef_id INTEGER, sequence INTEGER, type INTEGER, value TEXT',
+			'vdef_items' => 'id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT, vdef_id INTEGER, sequence INTEGER, type INTEGER, value TEXT',
+			'data_template_rrd' => 'id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT, data_template_id INTEGER, local_data_id INTEGER DEFAULT 0',
+			'data_template_data'   => 'id INTEGER PRIMARY KEY AUTOINCREMENT, data_template_id INTEGER, local_data_id INTEGER DEFAULT 0, data_source_profile_id INTEGER, rrd_step INTEGER',
+			'data_source_profiles' => "id INTEGER PRIMARY KEY, hash TEXT DEFAULT '', name TEXT DEFAULT '', step INTEGER, heartbeat INTEGER, `default` TEXT DEFAULT ''",
+		]));
+		$GLOBALS['fields_cdef_edit']        = ['name' => []];
+		$GLOBALS['struct_data_source']      = ['data_source_profile_id' => []];
+		$GLOBALS['struct_data_source_item'] = [];
+		$hash = object_hash($type, 'a');
+		$ds   = $type === 'data_template' ? '<ds><data_source_profile_id>1</data_source_profile_id></ds><data/>' : '';
+		$xml  = "<cacti><$hash><name>Demo</name>$ds<items><item_000><sequence>1</sequence><type>4</type><value>CURRENT</value></item_000></items></$hash></cacti>";
+
+		check(\import_xml_data($xml, false, 1) === false, "A broken $type was accepted");
+		check((int) $conn->query("SELECT COUNT(*) FROM $type")->fetchColumn() === 0, "A broken $type left a parent record");
+		check(!$conn->inTransaction(), "A broken $type left a transaction open");
+
+		$child = object_hash($type . '_item', 'c');
+		$xml   = str_replace('item_000', $child, $xml);
+		$tables = $type === 'data_template' ? [$type, 'data_template_data', 'data_template_rrd'] : [$type, $type . '_items'];
+
+		foreach ($tables as $table) {
+			// A database can roll back just the statement or the transaction itself.
+			$action = $table === $type ? 'ABORT' : 'ROLLBACK';
+			$conn->exec("CREATE TRIGGER refuse BEFORE INSERT ON $table BEGIN SELECT RAISE($action, 'write refused'); END");
+			check(\import_xml_data($xml, false, 1) === false, "A failed $table write was accepted");
+			check(!$conn->inTransaction(), "Failed $table write left a transaction open");
+			check((int) $conn->query("SELECT COUNT(*) FROM $type")->fetchColumn() === 0, "A failed $table write left a parent record");
+			$conn->exec('DROP TRIGGER refuse');
+		}
+
+		if ($type === 'data_template') {
+			$GLOBALS['preview_only'] = true;
+			check(is_array(\import_xml_data($xml, false, 1)), 'Valid Data Template preview failed');
+			check((int) $conn->query('SELECT COUNT(*) FROM data_template')->fetchColumn() === 0, 'Preview wrote a template');
+			$GLOBALS['preview_only'] = false;
+		} else {
+			check(is_array(\import_xml_data($xml, false, 1)), "A valid $type retry failed");
+			check((int) $conn->query("SELECT COUNT(*) FROM $type")->fetchColumn() === 1, "A valid $type retry did not commit");
+		}
+	};
+}
+
+$cases['transaction-owner'] = function () : void {
+	$conn = database(template_tables(), new class extends FakeMySQLPDO {
+		public function commit() : bool {
+			return false;
+		}
+	});
+	$GLOBALS['fields_cdef_edit'] = ['name' => []];
+	$hash = object_hash('cdef', 'a');
+	$xml = "<cacti><$hash><name>Demo</name><items/></$hash></cacti>";
+
+	$conn->beginTransaction();
+	$GLOBALS['preview_only'] = true;
+	check(is_array(\import_xml_data($xml, false, 1)), 'A preview required a nested transaction');
+	$GLOBALS['preview_only'] = false;
+	check(\import_xml_data($xml, false, 1) === false, 'The importer ran inside an unmanaged transaction');
+	check($conn->inTransaction(), 'The importer closed an unrelated transaction');
+	$conn->rollBack();
+
+	check(\import_xml_data($xml, false, 1) === false, 'The importer reported a failed commit as successful');
+	check(!$conn->inTransaction(), 'The failed commit left a transaction open');
+	check((int) $conn->query('SELECT COUNT(*) FROM cdef')->fetchColumn() === 0, 'The failed commit left an object');
 };
 
 $cases['nested-hash'] = function () : void {
@@ -433,6 +506,8 @@ $cases['default-profile'] = function () : void {
 	$xml   = ['name' => 'Data', 'ds' => ['data_source_profile_id' => 'x'], 'items' => '', 'data' => ''];
 	check(is_array(\xml_to_data_template(str_repeat('a', 32), $xml, $cache, false, 0)), 'The Data Template was not previewed');
 
+	$xml['ds']['data_source_profile_id'] = ['unexpected' => 'nested'];
+
 	// A malformed field must not prevent a later valid input from being stored.
 	$conn->exec("INSERT INTO data_input_fields VALUES (8, '" . str_repeat('b', 32) . "', 'custom')");
 	$cache['data_input_field'][str_repeat('b', 32)] = 8;
@@ -452,6 +527,7 @@ $cases['default-profile'] = function () : void {
 		}
 	}
 
+	check(array_values($GLOBALS['import_template_profiles']) === [''], 'Nested profile was used as a hash');
 	$row = $conn->query('SELECT data_source_profile_id, rrd_step FROM data_template_data')->fetch(\PDO::FETCH_NUM);
 	check(is_array($row) && (int) $row[0] === 4 && (int) $row[1] === 60, 'The default profile was not stored: ' . json_encode($row));
 	check($conn->query('SELECT data_input_field_id, value FROM data_input_data')->fetchAll(\PDO::FETCH_KEY_PAIR) === [8 => 'saved'], 'Unexpected Data Template inputs were saved');
