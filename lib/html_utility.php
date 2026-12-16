@@ -1496,8 +1496,8 @@ function validate_redirect_url($url = '', $default = 'index.php') {
 		return $default;
 	}
 
-	/* sanitize_uri() decodes once more, and browsers drop some of these characters from a URL */
-	if (preg_match('/[\x00-\x1F\x7F]/', $safe)) {
+	/* browsers drop some of these characters from a URL, and no page here has them in its address, encoded or not */
+	if (preg_match('/[\x00-\x1F\x7F]|%(?:[01][0-9A-F]|7F)/i', $safe)) {
 		return $default;
 	}
 
