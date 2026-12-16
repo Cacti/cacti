@@ -105,3 +105,8 @@ test('help_doc_location points at www.cacti.net/docs unless local help only is o
 		@rmdir($dir);
 	}
 });
+
+test('help_resolve_error_page rejects a page sent as a list', function () : void {
+	expect(help_resolve_error_page(['graphs.php'], ['graphs.php' => 5], ''))->toBeNull();
+	expect(file_get_contents(dirname(__DIR__, 2) . '/help.php'))->not->toContain("(string) gnrv('page')");
+});

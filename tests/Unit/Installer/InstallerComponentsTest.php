@@ -31,6 +31,19 @@ beforeEach(function () {
 	foreach (['CommandRunner', 'CompletionWarnings', 'DependencyPreflight', 'SchemaRequirements', 'RunReport', 'UpgradePlan', 'AuthenticationRequirements'] as $component) {
 		require_once dirname(__DIR__, 3) . '/lib/Installer/' . $component . '.php';
 	}
+
+	// UpgradePlan compares versions with the functions that the upgrade itself uses.
+	// phpunit-installer-components.xml does not load lib/functions.php.
+	if (!function_exists('cacti_version_compare')) {
+		require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+		defined('CACTI_VERSION_FORMAT_FULL') || define('CACTI_VERSION_FORMAT_FULL', 1);
+
+		foreach (['cacti_sizeof', 'cacti_strtoupper', 'char_to_dec', 'format_cacti_version', 'version_to_bits', 'cacti_version_compare'] as $function) {
+			if (!function_exists($function)) {
+				cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', $function, '');
+			}
+		}
+	}
 });
 
 test('commands preserve literal arguments, output streams, empty output and failure status', function () {
@@ -232,6 +245,35 @@ test('preflight captures platform and autoloader failures without exposing their
 	expect((new DependencyPreflight($this->preflightRoot))->errors())->toBe(['Composer platform or autoloader verification failed. Run composer check-platform-reqs --no-dev and cli/prepare_install.sh in this PHP environment.']);
 })->with(['include/vendor/composer/platform_check.php', 'include/vendor/autoload.php']);
 
+test('preflight reports the platform failure raised by older Composer releases', function () {
+	// Composer 2.2 LTS ends platform_check.php with a fatal user error, which stops
+	// PHP unless it is converted, so the check runs in a process of its own.
+	file_put_contents($this->preflightRoot . '/include/vendor/composer/platform_check.php', '<?php trigger_error("credential-secret", E_USER_ERROR);');
+	$code   = 'require $argv[1]; print json_encode((new \Cacti\Installer\DependencyPreflight($argv[2]))->errors()) . PHP_EOL;';
+	$result = (new CommandRunner())->run([PHP_BINARY, '-d', 'display_errors=0', '-d', 'log_errors=0', '-r', $code, dirname(__DIR__, 3) . '/lib/Installer/DependencyPreflight.php', $this->preflightRoot]);
+
+	expect($result['exitCode'])->toBe(0)
+		->and(implode('', $result['output']))->not->toContain('credential-secret')
+		->and(json_decode(end($result['output']), true))->toBe(['Composer platform or autoloader verification failed. Run composer check-platform-reqs --no-dev and cli/prepare_install.sh in this PHP environment.']);
+});
+
+test('preflight leaves the error handler of its caller in place', function () {
+	$handler = static fn () : bool => true;
+	set_error_handler($handler);
+
+	try {
+		expect((new DependencyPreflight($this->preflightRoot))->errors())->toBe([]);
+		file_put_contents($this->preflightRoot . '/include/vendor/composer/platform_check.php', '<?php trigger_error("credential-secret", E_USER_ERROR);');
+		expect((new DependencyPreflight($this->preflightRoot))->errors())->toHaveCount(1);
+		$current = set_error_handler(null);
+		restore_error_handler();
+	} finally {
+		restore_error_handler();
+	}
+
+	expect($current)->toBe($handler);
+});
+
 test('run reports preserve failed terminal state and reject arbitrary diagnostic data', function () {
 	$report = new \Cacti\Installer\RunReport();
 	$report->record('preflight', -1, true);
@@ -257,6 +299,24 @@ test('upgrade plans include only migrations in the requested range and preserve 
 	expect((new \Cacti\Installer\UpgradePlan('new_install', '1.3.0', ['1.2.22', '1.3.0']))->migrations)->toBe([]);
 	expect($data['migrations'])->toBe(['1.2.23', '1.3.0'])->and($data['templates'])->toBe(['custom template'])
 		->and($data['tables'])->toBe(['host'])->and($data['collectors'])->toBe([2, 3]);
+});
+
+test('upgrade plans list the migrations that the upgrade runs for lettered releases', function (string $from, array $expected) {
+	$versions = ['0.8.6k', '0.8.7', '0.8.7a', '0.8.7b', '0.8.8', '0.8.8a', '0.8.8b', '1.0.0'];
+	$runs     = array_values(array_filter($versions, fn (string $version) : bool => cacti_version_compare($version, $from, '>')));
+	$plan     = new \Cacti\Installer\UpgradePlan($from, '1.0.0', $versions);
+
+	expect($plan->migrations)->toBe($expected)->and($plan->migrations)->toBe($runs);
+})->with([
+	'release before its letters' => ['0.8.7', ['0.8.7a', '0.8.7b', '0.8.8', '0.8.8a', '0.8.8b', '1.0.0']],
+	'first letter'               => ['0.8.7a', ['0.8.7b', '0.8.8', '0.8.8a', '0.8.8b', '1.0.0']],
+	'last release series'        => ['0.8.8a', ['0.8.8b', '1.0.0']],
+]);
+
+test('completion warnings ignore a state that is not a list', function () {
+	$warnings = (new CompletionWarnings())->withCollectors(['failed' => 3, 'skipped' => [4]])->withAuthentication(['ldap_without_server' => null]);
+
+	expect($warnings->collectors)->toBe(['skipped' => [4]])->and($warnings->authentication)->toBe([]);
 });
 
 test('authentication postconditions preserve valid mappings and block unreadable provider parameters', function () {

@@ -36,7 +36,7 @@ final readonly class UpgradePlan {
 	public function __construct(public string $from, public string $to, array $versions,
 		public array $templates = [], public array $tables = [], public array $plugins = [], public array $collectors = []) {
 		$this->migrations = $from === 'new_install' ? [] : array_values(array_filter($versions,
-			fn (string $version) : bool => version_compare($version, $from, '>') && version_compare($version, $to, '<=')));
+			fn (string $version) : bool => cacti_version_compare($version, $from, '>') && cacti_version_compare($version, $to, '<=')));
 	}
 
 	/** @var list<string> */

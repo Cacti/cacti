@@ -1,0 +1,1 @@
+Report failed Composer platform checks, list upgrades from lettered releases correctly, keep the structured log events of concurrent processes, and reject unusable rate limiter waits

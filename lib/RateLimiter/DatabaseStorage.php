@@ -16,6 +16,7 @@ declare(strict_types = 1);
 
 namespace Cacti\RateLimiter;
 
+use Cacti\RateLimiter\Exception\InvalidConfigurationException;
 use Cacti\RateLimiter\Exception\StorageContentionException;
 use Cacti\RateLimiter\Exception\StorageException;
 use PDO;
@@ -62,7 +63,9 @@ final class DatabaseStorage implements Storage {
 	/**
 	 * @param PDO    $connection      The database connection.
 	 * @param string $keySecret       Secret that row keys are derived with; the same for every node of a site.
-	 * @param int    $lockWaitSeconds The longest wait for another request's row lock.
+	 * @param int    $lockWaitSeconds The longest wait for another request's row lock; InnoDB accepts no less than one second.
+	 *
+	 * @throws InvalidConfigurationException When $lockWaitSeconds is below one.
 	 */
 	public function __construct(
 		private readonly PDO $connection,
@@ -70,6 +73,9 @@ final class DatabaseStorage implements Storage {
 		private readonly string $keySecret,
 		private readonly int $lockWaitSeconds = 2,
 	) {
+		if ($lockWaitSeconds < 1) {
+			throw new InvalidConfigurationException(sprintf('The lock wait must last at least one second, not %d.', $lockWaitSeconds));
+		}
 	}
 
 	/**

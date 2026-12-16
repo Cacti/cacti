@@ -215,3 +215,8 @@ describe('InMemoryStorage', function () {
 			->and($storage->purgeExpired(100.0))->toBe(0);
 	});
 });
+
+it('refuses a lock wait below the one second that InnoDB accepts', function (int $seconds) {
+	expect(fn () => new \Cacti\RateLimiter\DatabaseStorage((new ReflectionClass(PDO::class))->newInstanceWithoutConstructor(), 'secret', $seconds))
+		->toThrow(\Cacti\RateLimiter\Exception\InvalidConfigurationException::class);
+})->with([0, -1]);

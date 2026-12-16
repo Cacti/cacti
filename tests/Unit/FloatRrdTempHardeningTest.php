@@ -122,3 +122,22 @@ test('cli/float_rrdfiles.php enforces RRA containment and private temp directory
 	expect($source)->toContain("float_rrd_open_private_file(\$tmp_dir . '/cacti_float_rrdfiles.log', 'ab')");
 	expect($source)->not->toContain("sys_get_temp_dir() . '/cacti_float_rrdfiles.log'");
 });
+
+test('the system temporary directory may be a symbolic link', function () : void {
+	$base = realpath(sys_get_temp_dir()) . '/cacti_float_system_' . bin2hex(random_bytes(6));
+	mkdir($base, 0700);
+	symlink($base, $base . '_link');
+
+	try {
+		$code    = 'require $argv[1]; $dir = float_rrd_create_private_temp_dir(); print json_encode([$dir, $dir ? fileperms($dir) & 0777 : 0]); if ($dir) { rmdir($dir); }';
+		$process = proc_open([PHP_BINARY, '-d', 'sys_temp_dir=' . $base . '_link', '-r', $code, dirname(__DIR__, 2) . '/lib/float_rrd_temp.php'], [1 => ['pipe', 'w']], $pipes);
+		$result  = json_decode(stream_get_contents($pipes[1]), true);
+		fclose($pipes[1]);
+		proc_close($process);
+
+		expect($result[0])->toStartWith($base . '/cacti_float_')->and($result[1])->toBe(0700);
+	} finally {
+		@unlink($base . '_link');
+		@rmdir($base);
+	}
+});
