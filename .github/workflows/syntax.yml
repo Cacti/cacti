@@ -100,6 +100,15 @@ jobs:
         PROCESS_DB_PASSWORD: cactiroot
       run: php vendor/bin/pest --configuration=phpunit.xml integration/KilledProcessMariaDbTest.php integration/ProcessRegistryMariaDbTest.php integration/TimeoutKillRegisteredAgeMariaDbTest.php integration/PollerReplicateMariaDbTest.php --colors=never
 
+    - name: Run data query reorder contracts
+      working-directory: tests
+      env:
+        # The fixture creates and uses a database of its own on this server.
+        CACTI_PROCESS_TEST_DSN: mysql:host=127.0.0.1;port=3306
+        CACTI_TEST_MYSQL_USER: root
+        CACTI_TEST_MYSQL_PASS: cactiroot
+      run: php vendor/bin/pest --configuration=phpunit.xml Unit/Core/Cli/ReorderDataQueryTest.php --fail-on-skipped --colors=never
+
     - name: Run bound SQL value contracts
       working-directory: tests
       env:
