@@ -53,16 +53,10 @@ function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
 	if ($GLOBALS['query_fails']) {
 		return [];
 	}
-	$rows = [['path' => '']];
+	$rows = [['id' => 0, 'path' => '']];
 
-	foreach ($GLOBALS['registered'] as $path) {
-		foreach ($params as $pattern) {
-			if (is_string($pattern) && stripos($path, $pattern) !== false) {
-				$rows[] = ['path' => $path];
-
-				break;
-			}
-		}
+	foreach (array_slice($GLOBALS['registered'], $params[0], 5000) as $index => $path) {
+		$rows[] = ['id' => $params[0] + $index + 1, 'path' => $path];
 	}
 
 	return $rows;

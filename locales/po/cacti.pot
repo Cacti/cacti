@@ -14405,6 +14405,10 @@ msgid "Access Denied!  Your account was disabled because it has not been used.  
 msgstr ""
 
 #: lib/Auth/LocalAuthLoginProvider.php
+msgid "Access Denied!  Your password does not meet the password requirements and you are not allowed to change it.  Contact your Cacti administrator."
+msgstr ""
+
+#: lib/Auth/LocalAuthLoginProvider.php
 msgid "Your Cacti administrator has forced complex passwords for logins and your current Cacti password does not match the new requirements.  Therefore, you must change your password now."
 msgstr ""
 
@@ -15413,6 +15417,14 @@ msgstr ""
 
 #: lib/api_tree.php
 msgid "New Branch"
+msgstr ""
+
+#: lib/auth.php
+msgid "You must change your password to access this area of Cacti."
+msgstr ""
+
+#: lib/auth.php
+msgid "Password Change Required"
 msgstr ""
 
 #: lib/auth.php

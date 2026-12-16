@@ -1,0 +1,1 @@
+Discard incomplete RRDtool replies and stop sending commands to the failed worker

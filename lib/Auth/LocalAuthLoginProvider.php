@@ -206,19 +206,28 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 			return [];
 		}
 
-		$this->enforcePasswordPolicy($username, $password);
+		if (!$this->enforcePasswordPolicy($username, $password)) {
+			$error     = true;
+			$error_msg = __('Access Denied!  Your password does not meet the password requirements and you are not allowed to change it.  Contact your Cacti administrator.');
+
+			cacti_log(sprintf('LOGIN FAILED: Password of user %s does not meet the password requirements and the user may not change it, from IP Address %s', $username, get_client_addr()), false, 'AUTH');
+
+			return [];
+		}
 
 		return $user;
 	}
 
 	/**
-	 * Forces a password change when the stored password no longer meets the
+	 * Requires a password change when the password no longer meets the
 	 * configured complexity rules. secpass_login_expiry_check() records the
 	 * last-login timestamp before this runs.
-	 * Ported from secpass_login_process()'s tail. Exits directly (as the
-	 * original did) when a forced change redirect is required.
+	 * The sign-in completes with the change pending, so the user has the
+	 * session that the change password form needs.
+	 *
+	 * @return bool False when the account may not change its password and must be refused.
 	 */
-	private function enforcePasswordPolicy(string $username, string $password) : void {
+	private function enforcePasswordPolicy(string $username, string $password) : bool {
 		if (read_config_option('secpass_forceold') == 'on') {
 			$message = secpass_check_pass($password);
 
@@ -230,14 +239,28 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 					AND enabled = 'on'",
 					[$username]);
 
+				$user = db_fetch_row_prepared('SELECT id, password_change
+					FROM user_auth
+					WHERE username = ?
+					AND realm = 0',
+					[$username]);
+
+				if (($user['password_change'] ?? '') != 'on') {
+					// an account that is refused here keeps no stored sign-in
+					db_execute_prepared('DELETE FROM user_auth_cache
+						WHERE user_id = ?',
+						[$user['id'] ?? 0]);
+
+					return false;
+				}
+
 				$forced_msg = __('Your Cacti administrator has forced complex passwords for logins and your current Cacti password does not match the new requirements.  Therefore, you must change your password now.');
 
 				raise_message('forced_password', $forced_msg, MESSAGE_LEVEL_INFO);
-				header('Location: auth_changepassword.php');
-
-				exit;
 			}
 		}
+
+		return true;
 	}
 
 	/**

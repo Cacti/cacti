@@ -170,6 +170,16 @@ test('the scan reads more Data Sources than one page holds', function () {
 	expect($this->db->query('SELECT name FROM data_source_purge_temp WHERE in_cacti = 0')->fetchAll(PDO::FETCH_COLUMN))->toBe(['12001.rrd']);
 });
 
+test('maintenance finds a differently named link on a later page of Data Sources', function () {
+	$root = $this->root;
+	file_put_contents("$root/live.rrd", 'sample');
+	symlink("$root/live.rrd", "$root/alias.rrd");
+	$this->db->exec("INSERT INTO data_template_data (local_data_id, data_source_path) SELECT seq, CONCAT(seq, '.rrd') FROM seq_1_to_5000");
+	$this->db->exec("INSERT INTO data_template_data (local_data_id, data_source_path) VALUES (5001, '<path_rra>/alias.rrd')");
+
+	expect(rrdclean_names_in_use(['live.rrd', 'free.rrd'], $root))->toBe(['live.rrd' => true]);
+});
+
 test('maintenance can tell a failed query from an unused file', function () {
 	expect(rrdclean_names_in_use(['free.rrd'], $this->root))->toBe([]);
 	$this->db->exec('ALTER TABLE data_template_data DROP COLUMN data_source_path');

@@ -33,6 +33,7 @@ include(__DIR__ . '/../include/vendor/GoogleAuthenticator/RuntimeException.php')
 
 use Cacti\Auth\CredentialLoginProviderInterface;
 use Cacti\Auth\LoginProviderFactory;
+use Cacti\Auth\PasswordChangePolicy;
 use phpseclib3\Crypt\RSA;
 
 if (!defined('CACTI_SECRET_CIPHER')) {
@@ -116,7 +117,8 @@ function set_auth_cookie(array $user) : void {
 }
 
 /**
- * Clears the authentication cookie and removes the user session from the cache.
+ * Validates the remember-me cookie. The caller rotates the token with
+ * set_auth_cookie() once cacti_auth_transition() has accepted the session.
  *
  * @return int|false The user of the session cookie, otherwise false
  */
@@ -149,7 +151,7 @@ function check_auth_cookie() : int|false {
 				[$user_id]);
 		}
 
-		if ($user_id > 0 && $user_id !== get_guest_account()) {
+		if ($user_id > 0 && (int) $user_id !== get_guest_account()) {
 			if ($realm_id == -1) {
 				$user_info = db_fetch_row_prepared('SELECT *
 					FROM user_auth
@@ -198,8 +200,6 @@ function check_auth_cookie() : int|false {
 					return false;
 				}
 
-				set_auth_cookie($user_info);
-
 				cacti_log(sprintf('LOGIN: User %s Authenticated via Authentication Cookie from IP Address %s', $user_info['username'], get_client_addr()), false, 'AUTH');
 
 				db_execute_prepared('INSERT IGNORE INTO user_log
@@ -215,6 +215,69 @@ function check_auth_cookie() : int|false {
 	}
 
 	return false;
+}
+
+/**
+ * Checks whether a local account still has to change its password before it
+ * may use Cacti. The answer comes from user_auth, not from the session, so it
+ * holds for a session restored from a remember-me cookie as well as for the
+ * session the sign-in form started.
+ *
+ * @param int $user_id The id of the current user.
+ *
+ * @return bool True when the user must change the password first.
+ */
+function auth_password_change_pending(int $user_id) : bool {
+	if ($user_id <= 0 || $user_id === get_guest_account()) {
+		return false;
+	}
+
+	$user = db_fetch_row_prepared('SELECT realm, must_change_password, password_change
+		FROM user_auth
+		WHERE id = ?',
+		[$user_id]);
+
+	return is_array($user) && $user !== [] && PasswordChangePolicy::isPending($user, (int) read_config_option('auth_method'));
+}
+
+/**
+ * Ends a request of a user who must change the password first. A page is
+ * redirected to the change password form. A request for data is refused in
+ * the format its caller reads, so it never receives the form's HTML.
+ *
+ * @param bool $json The page answers with JSON, as graph_json.php does.
+ * @param bool $text The page answers with text, as graph_image.php does.
+ *
+ * @return never
+ */
+function auth_demand_password_change(bool $json, bool $text) : never {
+	$message   = __('You must change your password to access this area of Cacti.');
+	$ajax      = is_page_ajax();
+	$ajax_json = $ajax && str_contains(cacti_strtolower((string) ($_SERVER['HTTP_ACCEPT'] ?? '')), 'application/json');
+
+	if ($json || $ajax_json) {
+		// graph_json.php callers read the status from the reply, others need an HTTP error
+		if (!$json) {
+			http_response_code(403);
+		}
+
+		print json_encode(
+			[
+				'status'       => '403',
+				'statusText'   => __('Password Change Required'),
+				'responseText' => $message
+			]
+		);
+	} elseif ($text) {
+		print $message;
+	} elseif ($ajax) {
+		// the page loader reloads the page on this marker, which leads to the form
+		print '<span style="display:none;">cactiRedirect</span>';
+	} else {
+		header('Location: ' . CACTI_PATH_URL . 'auth_changepassword.php?ref=' . rawurlencode(validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php')));
+	}
+
+	exit;
 }
 
 /**
@@ -679,7 +742,7 @@ function get_basic_auth_username() : string|false {
 						continue;
 					}
 
-					[$basic, $shortform] = str_getcsv($r);
+					[$basic, $shortform] = array_pad(str_getcsv($r, ',', '"', '\\'), 2, '');
 
 					if ($basic === null || trim($basic) === '') {
 						continue;
@@ -4216,7 +4279,8 @@ function auth_get_username() : string {
 		$username = '';
 	}
 
-	return sanitize_search_string($username);
+	// a list posted in place of the text is not a user name
+	return is_string($username) ? sanitize_search_string($username) : '';
 }
 
 /**
@@ -6239,7 +6303,7 @@ function disable_2fa(int $user_id) : string {
 		$current_user = db_fetch_row_prepared('SELECT *
 			FROM user_auth
 			WHERE id = ?',
-			[$_SESSION[SESS_USER_ID]]
+			[$user_id]
 		);
 
 		if (cacti_sizeof($current_user) && $current_user['tfa_enabled'] != '') {
@@ -6283,7 +6347,7 @@ function enable_2fa(int $user_id) : string {
 			'SELECT *
 			FROM user_auth
 			WHERE id = ?',
-			[$_SESSION[SESS_USER_ID]]
+			[$user_id]
 		);
 
 		if (!cacti_sizeof($current_user)
@@ -6345,7 +6409,8 @@ function verify_2fa(int $user_id, string $code) : string {
 		}
 
 		$g       = new \Sonata\GoogleAuthenticator\GoogleAuthenticator();
-		$isValid = $g->checkCode($current_user['tfa_secret'], $code);
+		// a code counts only for an account with an enrolled secret
+		$isValid = $current_user['tfa_secret'] != '' && $g->checkCode($current_user['tfa_secret'], $code);
 
 		if (!$isValid) {
 			auth_process_lockout($username, $realm);
