@@ -363,7 +363,8 @@ dynamic_include	./lib/data_query.php:115		include_once($config['library_path'] .
 dynamic_include	./lib/data_query.php:2488		include_once($config['library_path'] . '/sort.php');
 dynamic_include	./lib/data_query.php:2938		include_once($config['library_path'] . '/variables.php');
 dynamic_include	./lib/data_query.php:738		include_once($config['library_path'] . '/xml.php');
-dynamic_include	./lib/database.php:262			include($config['base_path'] . '/include/config.php');
+dynamic_include	./lib/database.php:292			include($config['base_path'] . '/include/config.php');
+dynamic_include	./lib/database.php:365				include($config['base_path'] . '/include/config.php');
 dynamic_include	./lib/dsstats.php:1053			include_once($config['base_path'] . '/lib/rrd.php');
 dynamic_include	./lib/dsstats.php:1094			include_once($config['library_path'] . '/poller.php');
 dynamic_include	./lib/export.php:492		include_once($config['library_path'] . '/vdef.php');

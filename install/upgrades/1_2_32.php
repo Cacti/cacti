@@ -55,6 +55,10 @@ function upgrade_to_1_2_32() {
 	db_install_add_column('host', array('name' => 'stream_state', 'type' => 'tinyint(3)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'stream_availability'));
 	db_install_add_column('host', array('name' => 'stream_state_time', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'stream_state'));
 
+	/* the attempts to send a scheduled report again after its mail failed, and the time of the next one */
+	db_install_add_column('reports', array('name' => 'retry_count', 'type' => 'tinyint(3)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'lastsent'));
+	db_install_add_column('reports', array('name' => 'retry_time', 'type' => 'bigint(20)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'retry_count'));
+
 	upgrade_1_2_32_schema_alignment();
 
 	upgrade_1_2_32_boost_tables();
@@ -106,6 +110,11 @@ function upgrade_1_2_32_admin_notifications() {
 			`instance` varchar(1024) NOT NULL DEFAULT '',
 			`last_logged` int(10) unsigned NOT NULL DEFAULT '0',
 			`last_sent` int(10) unsigned NOT NULL DEFAULT '0',
+			`pending_logged` int(10) unsigned NOT NULL DEFAULT '0',
+			`pending_sent` int(10) unsigned NOT NULL DEFAULT '0',
+			`recovery_generation` int(10) unsigned NOT NULL DEFAULT '0',
+			`recovery_logged` int(10) unsigned NOT NULL DEFAULT '0',
+			`recovery_sent` int(10) unsigned NOT NULL DEFAULT '0',
 			PRIMARY KEY (`hash`),
 			KEY `notification_id` (`notification_id`))
 			ENGINE=InnoDB
@@ -115,6 +124,23 @@ function upgrade_1_2_32_admin_notifications() {
 		/* a database that ran an earlier build of this release */
 		db_install_add_column('admin_notifications_state', array('name' => 'instance', 'type' => 'varchar(1024)', 'NULL' => false, 'default' => '', 'after' => 'notification_id'));
 		db_install_add_column('admin_notifications_state', array('name' => 'last_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'instance'));
+		db_install_add_column('admin_notifications_state', array('name' => 'pending_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'last_sent'));
+		db_install_add_column('admin_notifications_state', array('name' => 'pending_sent', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'pending_logged'));
+		db_install_add_column('admin_notifications_state', array('name' => 'recovery_generation', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'pending_sent'));
+		db_install_add_column('admin_notifications_state', array('name' => 'recovery_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'recovery_generation'));
+		db_install_add_column('admin_notifications_state', array('name' => 'recovery_sent', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'recovery_logged'));
+	}
+
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_receipts'")) {
+		db_install_execute("CREATE TABLE IF NOT EXISTS `admin_notifications_receipts` (
+			`poller_id` int(10) unsigned NOT NULL DEFAULT '0',
+			`hash` char(32) NOT NULL DEFAULT '',
+			`generation` int(10) unsigned NOT NULL DEFAULT '0',
+			`received` int(10) unsigned NOT NULL DEFAULT '0',
+			PRIMARY KEY (`poller_id`, `hash`))
+			ENGINE=InnoDB
+			ROW_FORMAT=Dynamic
+			COMMENT='The last batch of each notification instance a Remote Data Collector sent on recovery'");
 	}
 
 	/* an installer loads lib/functions.php; a partial bootstrap only creates the tables */

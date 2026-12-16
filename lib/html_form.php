@@ -209,9 +209,10 @@ function draw_edit_control($field_name, &$field_array) {
 			((isset($field_array['default'])) ? $field_array['default'] : ''),
 			$field_array['max_length'],
 			((isset($field_array['size'])) ? $field_array['size'] : '40'),
-			'text',
+			((isset($field_array['type']) && $field_array['type'] == 'masked') ? 'masked' : 'text'),
 			((isset($field_array['form_id'])) ? $field_array['form_id'] : ''),
-			((isset($field_array['placeholder'])) ? $field_array['placeholder'] : '')
+			((isset($field_array['placeholder'])) ? $field_array['placeholder'] : ''),
+			((isset($field_array['type']) && $field_array['type'] == 'masked' && isset($field_array['friendly_name'])) ? html_escape($field_array['friendly_name']) : '')
 		);
 
 		break;
@@ -797,7 +798,14 @@ function form_text_box($form_name, $form_previous_value, $form_default_value, $f
 		print "<input type='text' style='display:none' value=''><input type='password' style='display:none' autocomplete='current-password' value=''>";
 	}
 
-	print "<input type='$type' " . ($type == 'password' || $type == 'password_confirm' ? 'autocomplete="current-password"':'autocomplete="off"') . ($title != '' ? ' title="' . $title . '"':'');
+	/* a masked field hides its value on the screen only, and the button next to it shows it */
+	if ($type == 'masked') {
+		print "<input type='password' autocomplete=\"new-password\"";
+	} else {
+		print "<input type='$type' " . ($type == 'password' || $type == 'password_confirm' ? 'autocomplete="current-password"':'autocomplete="off"');
+	}
+
+	print ($title != '' ? ' title="' . $title . '"':'');
 
 	if (isset($_SESSION['sess_error_fields'])) {
 		if (!empty($_SESSION['sess_error_fields'][$form_name])) {
@@ -817,6 +825,10 @@ function form_text_box($form_name, $form_previous_value, $form_default_value, $f
 	}
 
 	print " id='$form_name' " . ($placeholder != '' ? "placeholder='" . html_escape($placeholder) . "'":'') . " name='$form_name' size='$form_size'" . (!empty($form_max_length) ? " maxlength='$form_max_length'" : '') . " value='" . html_escape($form_previous_value) . "'>";
+
+	if ($type == 'masked') {
+		print " <button type='button' class='ui-button ui-corner-all ui-widget formUnmask' aria-controls='$form_name' aria-pressed='false' aria-label='" . trim(__esc('Show') . ' ' . $title) . "' title='" . __esc('Show') . "'><i class='fa fa-eye'></i></button>";
+	}
 }
 
 /**

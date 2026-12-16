@@ -24,8 +24,13 @@ test('sanitize_uri removes the characters that change a path or a header', funct
     'leading backslash'       => array('/\\example.net', '/example.net'),
     'NUL'                     => array("host.php\0", 'host.php'),
     'line break'              => array("host.php\r\nX-Test: 1", 'host.phpX-Test: 1'),
-    'encoded backslash'       => array('/%5Cexample.net', '/example.net'),
-    'encoded line break'      => array('host.php%0d%0aX-Test: 1', 'host.phpX-Test: 1'),
+    'encoded backslash'       => array('/%5Cexample.net', '/%5Cexample.net'),
+    'encoded line break'      => array('host.php%0d%0aX-Test: 1', 'host.php%0d%0aX-Test: 1'),
+    'encoded ampersand'       => array('/cacti/host.php?filter=R%26D&id=5', '/cacti/host.php?filter=R%26D&id=5'),
+    'encoded plus and space'  => array('/cacti/host.php?filter=a%2Bb+c%20d', '/cacti/host.php?filter=a%2Bb+c%20d'),
+    'encoded percent sign'    => array('/cacti/host.php?filter=100%25', '/cacti/host.php?filter=100%25'),
+    'encoded array parameter' => array('/cacti/host.php?id%5B%5D=5', '/cacti/host.php?id%5B%5D=5'),
+    'encoded markup'          => array('/cacti/host.php?filter=%3Cb%3E%27', '/cacti/host.php?filter=%3Cb%3E%27'),
     'a URI without any'       => array('/cacti/host.php?action=edit&id=5', '/cacti/host.php?action=edit&id=5'),
 ));
 

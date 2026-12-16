@@ -705,6 +705,7 @@ $settings = array(
 			'friendly_name' => __('Community'),
 			'description' => __('Default SNMP read community for all new Devices.'),
 			'method' => 'textbox',
+			'type' => 'masked',
 			'default' => 'public',
 			'max_length' => '100',
 		),

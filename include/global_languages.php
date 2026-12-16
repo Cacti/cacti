@@ -53,7 +53,7 @@ if (!isempty_request_var('language')) {
 /* determine whether or not we can support the language */
 $user_locale = '';
 
-if (!isempty_request_var('language') && !empty($lang2locale[get_request_var('language')])) {
+if (!isempty_request_var('language') && language_request_applies() && !empty($lang2locale[get_request_var('language')])) {
 	/* user requests another language */
 	$user_locale = apply_locale(get_request_var('language'));
 	unset($_SESSION['sess_current_date1']);
@@ -1021,6 +1021,23 @@ function get_installed_locales() {
 	asort($supported_languages);
 
 	return $supported_languages;
+}
+
+/**
+ * Whether a language request may replace the language of the signed-in User. A User who
+ * may not keep custom User Settings takes the language of their User Group, so the
+ * language selector does not override it. A forced language always applies.
+ *
+ * @return bool True when the requested language may be used.
+ */
+function language_request_applies() {
+	global $config;
+
+	if (!empty($config['i18n_force_language']) || !isset($_SESSION['sess_user_id']) || !function_exists('read_user_group_setting')) {
+		return true;
+	}
+
+	return read_user_group_setting('user_language', $_SESSION['sess_user_id']) === false;
 }
 
 /**

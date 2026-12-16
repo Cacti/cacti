@@ -132,6 +132,15 @@ jobs:
             Unit/Core/Boost/BoostPollerOutputBehaviorTest.php \
             Unit/Security/Session/SessionHandlerGcTest.php \
             integration/BoostProcessTableMariaDbTest.php
+      - name: Exercise a lost database connection
+        env:
+          XDEBUG_MODE: coverage
+          CACTI_PR_RAW_COVERAGE: ${{ runner.temp }}/request-coverage
+          HELPER_DB_HOST: 127.0.0.1
+          HELPER_DB_PORT: 3306
+          HELPER_DB_USER: root
+          HELPER_DB_PASSWORD: cactiroot
+        run: php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" tests/fixtures/Core/LostDatabaseConnection.php
       - name: Exercise data query discovery and reindex contracts
         working-directory: tests
         env:
