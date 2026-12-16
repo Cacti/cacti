@@ -3,7 +3,7 @@
 
 # The lock integration and behaviour suites run the real poller.php and
 # poller_recovery.php against the same disposable MariaDB server.
-lock_files='^(lib/CactiProcessLock\.php|lib/NativeLock/.*|poller(_recovery)?\.php|tests/tools/run_lock_integration\.sh)$'
+lock_files='^(lib/CactiProcessLock\.php|lib/Lock/.*|poller(_recovery)?\.php|tests/tools/run_lock_integration\.sh)$'
 if [[ -n "${CACTI_DQ_DB_PORT:-}" ]] && git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD | grep -Eq "$lock_files"; then
 	lock_password=$(mktemp)
 	trap 'rm -f -- "$lock_password"' EXIT

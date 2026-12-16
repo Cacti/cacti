@@ -16,6 +16,8 @@ declare(strict_types = 1);
 
 namespace Cacti\Lock;
 
+use Cacti\Clock\ClockInterface;
+use Cacti\Clock\SystemClock;
 use Cacti\Lock\Exception\LockMisuse;
 
 /**
@@ -28,13 +30,12 @@ use Cacti\Lock\Exception\LockMisuse;
  */
 final readonly class Locker {
 	/**
-	 * @param ?\Closure(int): void $pause Sleeps for the given microseconds; usleep() by default.
+	 * @param ClockInterface $clock Tells when a lease ends, and pauses between attempts.
 	 */
 	public function __construct(
 		private LockBackend $backend,
 		private Backoff $backoff = new Backoff(),
-		private Clock $clock = new SystemClock(),
-		private ?\Closure $pause = null,
+		private ClockInterface $clock = new SystemClock(),
 	) {
 	}
 
@@ -49,6 +50,6 @@ final readonly class Locker {
 			throw new LockMisuse('A lock lifetime must be greater than zero seconds.');
 		}
 
-		return new LockHandle(Key::named($name), $this->backend, $this->backoff, $this->clock, $this->pause ?? usleep(...), $lifetime, $giveBackWhenDropped);
+		return new LockHandle(Key::named($name), $this->backend, $this->backoff, $this->clock, $lifetime, $giveBackWhenDropped);
 	}
 }

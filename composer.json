@@ -133,7 +133,7 @@
             "Cacti\\Logging\\": "lib/Logging/",
             "Cacti\\Console\\": "lib/Console/",
             "Cacti\\Auth\\": "lib/Auth/",
-            "Cacti\\Lock\\": "lib/NativeLock/",
+            "Cacti\\Lock\\": "lib/Lock/",
             "Cacti\\HtmlSanitizer\\": "lib/HtmlSanitizer/",
             "Cacti\\RateLimiter\\": "lib/RateLimiter/",
             "Cacti\\Clock\\": "lib/Clock/"

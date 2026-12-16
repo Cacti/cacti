@@ -16,24 +16,24 @@ declare(strict_types = 1);
 
 namespace Cacti\Lock\Backend;
 
+use Cacti\Clock\SystemClock;
 use Cacti\Lock\Capabilities;
-use Cacti\Lock\Clock;
 use Cacti\Lock\Key;
 use Cacti\Lock\Lease;
 use Cacti\Lock\LockBackend;
 use Cacti\Lock\Mode;
-use Cacti\Lock\SystemClock;
 use Cacti\Lock\Wait;
+use Psr\Clock\ClockInterface;
 
 /**
  * Locks that live in this PHP process only, with shared mode and lifetimes.
  * Useful in tests and wherever the lock API is wanted without shared state.
  */
 final class MemoryBackend implements LockBackend {
-	/** @var array<string, array{mode: Mode, holders: array<string, ?float>}> lock name => mode and token => end of lease */
+	/** @var array<string, array{mode: Mode, holders: array<string, Lease>}> lock name => mode and token => lease */
 	private array $locks = [];
 
-	public function __construct(private readonly Clock $clock = new SystemClock()) {
+	public function __construct(private readonly ClockInterface $clock = new SystemClock()) {
 	}
 
 	#[\Override]
@@ -53,11 +53,11 @@ final class MemoryBackend implements LockBackend {
 			return null;
 		}
 
-		$end                     = $lifetime === null ? null : $this->clock->now() + $lifetime;
-		$others[$key->token]     = $end;
+		$lease                   = $lifetime === null ? Lease::forever() : Lease::after($lifetime, $this->clock);
+		$others[$key->token]     = $lease;
 		$this->locks[$key->name] = ['mode' => $mode, 'holders' => $others];
 
-		return $end === null ? Lease::forever() : Lease::until($end);
+		return $lease;
 	}
 
 	#[\Override]
@@ -66,10 +66,10 @@ final class MemoryBackend implements LockBackend {
 			return null;
 		}
 
-		$end                                             = $this->clock->now() + $lifetime;
-		$this->locks[$key->name]['holders'][$key->token] = $end;
+		$lease                                           = Lease::after($lifetime, $this->clock);
+		$this->locks[$key->name]['holders'][$key->token] = $lease;
 
-		return Lease::until($end);
+		return $lease;
 	}
 
 	#[\Override]
@@ -98,8 +98,7 @@ final class MemoryBackend implements LockBackend {
 			return;
 		}
 
-		$now  = $this->clock->now();
-		$live = array_filter($this->locks[$name]['holders'], static fn (?float $end) : bool => $end === null || $end > $now);
+		$live = array_filter($this->locks[$name]['holders'], fn (Lease $lease) : bool => !$lease->hasLapsed($this->clock));
 
 		if ($live === []) {
 			unset($this->locks[$name]);

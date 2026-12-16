@@ -16,6 +16,8 @@ declare(strict_types = 1);
 
 namespace Cacti\Lock;
 
+use Psr\Clock\ClockInterface;
+
 /**
  * When a held lock stops counting as held: a moment in time, or never.
  */
@@ -31,18 +33,25 @@ final readonly class Lease {
 		return new self($moment);
 	}
 
-	public static function after(float $seconds, Clock $clock) : self {
-		return new self($clock->now() + $seconds);
+	public static function after(float $seconds, ClockInterface $clock) : self {
+		return new self(self::timeOf($clock) + $seconds);
 	}
 
 	/**
 	 * Seconds until the lease ends, or null when it never does.
 	 */
-	public function secondsLeft(Clock $clock) : ?float {
-		return $this->expiresAt === null ? null : $this->expiresAt - $clock->now();
+	public function secondsLeft(ClockInterface $clock) : ?float {
+		return $this->expiresAt === null ? null : $this->expiresAt - self::timeOf($clock);
 	}
 
-	public function hasLapsed(Clock $clock) : bool {
-		return $this->expiresAt !== null && $clock->now() >= $this->expiresAt;
+	public function hasLapsed(ClockInterface $clock) : bool {
+		return $this->expiresAt !== null && self::timeOf($clock) >= $this->expiresAt;
+	}
+
+	/**
+	 * The clock's time as a Unix timestamp with microseconds.
+	 */
+	private static function timeOf(ClockInterface $clock) : float {
+		return (float) $clock->now()->format('U.u');
 	}
 }

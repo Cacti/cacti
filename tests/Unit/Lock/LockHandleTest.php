@@ -38,18 +38,14 @@ require_once dirname(__DIR__, 2) . '/Helpers/LockTestDoubles.php';
 mutates(Locker::class, LockHandle::class, HeldLocks::class);
 
 /**
- * @return array{LockHandle, ScriptedBackend, ManualClock, ArrayObject<int, int>}
+ * @return array{LockHandle, ScriptedBackend, ManualClock}
  */
 function handle_fixture(Capabilities $capabilities = new Capabilities(), ?float $lifetime = 30.0, bool $giveBackWhenDropped = true) : array {
 	$clock   = new ManualClock();
 	$backend = new ScriptedBackend($capabilities, $clock);
-	$paused  = new ArrayObject();
-	$locker  = new Locker($backend, new Backoff(), $clock, static function (int $microseconds) use ($paused, $clock) : void {
-		$paused[] = $microseconds;
-		$clock->advance($microseconds / 1e6);
-	});
+	$locker  = new Locker($backend, new Backoff(), $clock);
 
-	return [$locker->lock('task', $lifetime, $giveBackWhenDropped), $backend, $clock, $paused];
+	return [$locker->lock('task', $lifetime, $giveBackWhenDropped), $backend, $clock];
 }
 
 test('a free lock is taken at once', function () {
@@ -67,65 +63,62 @@ test('a free lock is taken at once', function () {
 });
 
 test('a lock held elsewhere is reported, not thrown, and nothing waits', function () {
-	[$handle, $backend, , $paused] = handle_fixture();
+	[$handle, $backend, $clock]    = handle_fixture();
 	$backend->claims               = [null];
 
 	expect($handle->take())->toBe(TakeOutcome::HeldElsewhere)
-		->and($paused->getArrayCopy())->toBe([])
+		->and($clock->pauses)->toBe([])
 		->and($handle->isHeld())->toBeFalse()
 		->and($handle->secondsLeft())->toBeNull()
 		->and($handle->hasLapsed())->toBeFalse();
 });
 
 test('waiting on a backend that cannot wait polls with growing pauses', function () {
-	[$handle, $backend, , $paused] = handle_fixture();
+	[$handle, $backend, $clock]    = handle_fixture();
 	$backend->claims               = [null, null, null, Lease::forever()];
 
 	expect($handle->take(Mode::Exclusive, Wait::yes()))->toBe(TakeOutcome::Taken)
-		->and($paused->getArrayCopy())->toBe([50000, 100000, 200000])
+		->and($clock->pauses)->toBe([0.05, 0.1, 0.2])
 		->and($backend->calls)->toBe(['claim:exclusive:no:30', 'claim:exclusive:no:30', 'claim:exclusive:no:30', 'claim:exclusive:no:30']);
 
 	$handle->release();
 });
 
 test('a waiting limit stops before the pause that would pass it', function () {
-	[$handle, $backend, , $paused] = handle_fixture();
+	[$handle, $backend, $clock]    = handle_fixture();
 	$backend->claims               = array_fill(0, 9, null);
 
 	expect($handle->take(wait: Wait::yes(0.35)))->toBe(TakeOutcome::HeldElsewhere)
-		->and($paused->getArrayCopy())->toBe([50000, 100000, 200000])
+		->and($clock->pauses)->toBe([0.05, 0.1, 0.2])
 		->and(count($backend->calls))->toBe(4);
 });
 
 test('a pause that ends exactly at the limit is still taken', function () {
-	[$handle, $backend, , $paused] = handle_fixture();
+	[$handle, $backend, $clock]    = handle_fixture();
 	$backend->claims               = [null, null, Lease::forever()];
 
 	expect($handle->take(wait: Wait::yes(0.15)))->toBe(TakeOutcome::Taken)
-		->and($paused->getArrayCopy())->toBe([50000, 100000]);
+		->and($clock->pauses)->toBe([0.05, 0.1]);
 
 	$handle->release();
 });
 
 test('a waiting limit counts whole milliseconds', function () {
-	$clock   = new ManualClock();
-	$backend = new ScriptedBackend(new Capabilities(), $clock);
-	$paused  = 0;
-	$locker  = new Locker($backend, new Backoff(1, 1.0, 1), $clock, static function (int $microseconds) use (&$paused) : void {
-		$paused++;
-	});
+	$clock           = new ManualClock();
+	$backend         = new ScriptedBackend(new Capabilities(), $clock);
+	$locker          = new Locker($backend, new Backoff(1, 1.0, 1), $clock);
 	$backend->claims = array_fill(0, 2100, null);
 
 	expect($locker->lock('task', null)->take(wait: Wait::yes(2.0)))->toBe(TakeOutcome::HeldElsewhere)
-		->and($paused)->toBe(2000);
+		->and($clock->pauses)->toHaveCount(2000);
 });
 
 test('a backend that can wait is asked to, unless there is a limit', function () {
-	[$handle, $backend, , $paused] = handle_fixture(new Capabilities(blocking: true));
+	[$handle, $backend, $clock]    = handle_fixture(new Capabilities(blocking: true));
 	$backend->claims               = [Lease::forever(), null, Lease::forever()];
 
 	expect($handle->take(wait: Wait::yes()))->toBe(TakeOutcome::Taken)
-		->and($paused->getArrayCopy())->toBe([])
+		->and($clock->pauses)->toBe([])
 		->and($handle->release())->toBeTrue()
 		->and($handle->take(wait: Wait::yes(1.0)))->toBe(TakeOutcome::Taken)
 		->and($backend->calls)->toBe(['claim:exclusive:wait:30', 'release', 'claim:exclusive:no:30', 'claim:exclusive:no:30']);
