@@ -2939,6 +2939,12 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 			$new_xml     = false;
 			$new_script  = false;
 
+			if (!$new_dq) {
+				api_clone_message(sprintf('ERROR: Could not duplicate Data Query %s.', $old_name), true);
+
+				return false;
+			}
+
 			api_clone_message(sprintf('NOTE: Cloning Data Query \'%s\' to \'%s\'', $objects['data_queries'][$id]['name'], $new_name), true);
 
 			db_execute_prepared('INSERT INTO host_template_snmp_query

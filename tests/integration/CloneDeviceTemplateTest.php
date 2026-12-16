@@ -188,6 +188,24 @@ test('cloning a data query twice leaves the original as it is and connects each 
 		->and(($this->rows)('SELECT task_item_id FROM graph_templates_item WHERE local_graph_id = 9'))->toBe(['11']);
 });
 
+test('a query without graph types links the cloned query to the new device template', function () {
+	$this->db->exec('DELETE FROM snmp_query_graph WHERE snmp_query_id = 1');
+
+	$clone = ($this->clone)(['clone_dq' => '1']);
+
+	expect($clone)->toBeInt()
+		->and(($this->parts)($clone)[1])->toBe(['Interfaces (1)'])
+		->and(($this->parts)(1)[1])->toBe(['Interfaces']);
+});
+
+test('a failed query copy never links a zero query ID', function () {
+	$this->db->exec("CREATE TRIGGER reject_query BEFORE INSERT ON snmp_query FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'query copy refused'");
+
+	expect(($this->clone)(['clone_dq' => '1']))->toBeFalse()
+		->and(($this->rows)('SELECT snmp_query_id FROM host_template_snmp_query ORDER BY host_template_id'))->toBe(['1', '2'])
+		->and(($this->rows)('SELECT id FROM snmp_query_graph ORDER BY id'))->toBe(['1', '2', '3']);
+});
+
 test('a graph template of two data queries is cloned once for both', function () {
 	$this->db->exec('INSERT INTO host_template_snmp_query (host_template_id, snmp_query_id) VALUES (1, 2)');
 	$this->db->exec("INSERT INTO snmp_query_graph (id, hash, snmp_query_id, name, graph_template_id) VALUES (4, 's4', 2, 'Disk Bits', 1)");

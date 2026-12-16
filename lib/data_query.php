@@ -3400,12 +3400,17 @@ function data_query_duplicate(int $_data_query_id, string $data_query_name) : in
 
 	$data_query_id = sql_save($save, 'snmp_query');
 
+	if (!$data_query_id) {
+		return false;
+	}
+
 	$_snmp_query_graph = db_fetch_assoc_prepared('SELECT *
 		FROM snmp_query_graph
 		WHERE snmp_query_id = ?',
 		[$_data_query_id]);
 
-	if (cacti_sizeof($_snmp_query_graph)) {
+	// An empty result is valid for a data query without graph types.
+	if (is_array($_snmp_query_graph)) {
 		foreach ($_snmp_query_graph as $_sqg) {
 			$save                  = $_sqg;
 			$save['id']            = 0;
