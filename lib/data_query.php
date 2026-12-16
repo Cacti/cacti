@@ -1368,7 +1368,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 						$value = cacti_snmp_get($host['hostname'], $host['snmp_community'], $oid, $host['snmp_version'],
 							$host['snmp_username'], $host['snmp_password'], $host['snmp_auth_protocol'],
 							$host['snmp_priv_passphrase'], $host['snmp_priv_protocol'], $host['snmp_context'],
-							$host['snmp_port'], $host['snmp_timeout'], SNMP_POLLER, $host['snmp_engine_id'],
+							$host['snmp_port'], $host['snmp_timeout'], read_config_option('snmp_retries'), SNMP_POLLER, $host['snmp_engine_id'],
 							$value_output_format);
 					} else {
 						$value = cacti_snmp_session_get($session, $oid);
@@ -1464,7 +1464,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 							$results[$oid] = cacti_snmp_get($host['hostname'], $host['snmp_community'], $oid, $host['snmp_version'],
 								$host['snmp_username'], $host['snmp_password'], $host['snmp_auth_protocol'],
 								$host['snmp_priv_passphrase'], $host['snmp_priv_protocol'], $host['snmp_context'],
-								$host['snmp_port'], $host['snmp_timeout'], SNMP_POLLER, $host['snmp_engine_id'],
+								$host['snmp_port'], $host['snmp_timeout'], read_config_option('snmp_retries'), SNMP_POLLER, $host['snmp_engine_id'],
 								$value_output_format);
 						}
 					} else {
@@ -1524,7 +1524,7 @@ function query_snmp_host($host_id, $snmp_query_id) {
 						$value = cacti_snmp_get($host['hostname'], $host['snmp_community'], $oid, $host['snmp_version'],
 							$host['snmp_username'], $host['snmp_password'], $host['snmp_auth_protocol'],
 							$host['snmp_priv_passphrase'], $host['snmp_priv_protocol'], $host['snmp_context'],
-							$host['snmp_port'], $host['snmp_timeout'], SNMP_POLLER, $host['snmp_engine_id'],
+							$host['snmp_port'], $host['snmp_timeout'], read_config_option('snmp_retries'), SNMP_POLLER, $host['snmp_engine_id'],
 							$value_output_format);
 					} else {
 						$value = cacti_snmp_session_get($session, $oid);
