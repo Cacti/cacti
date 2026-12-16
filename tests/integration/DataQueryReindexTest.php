@@ -469,6 +469,20 @@ test('the first of several rows with the same value is taken', function () {
 		->and(array_column(data_query_local_data(1, 1, 'ifName', 'ifName'), 'current_index', 'local_data_id')[1])->toBe('104');
 });
 
+test('exact identity matching uses the connection encoding for a legacy cache', function () {
+	try {
+		sql('ALTER TABLE host_snmp_cache CONVERT TO CHARACTER SET latin1 COLLATE latin1_swedish_ci');
+		sql("UPDATE host_snmp_cache SET field_value=IF(snmp_index='1', '/café', '/Café') WHERE field_name='ifName'");
+		sql("UPDATE data_input_data SET value='/Café' WHERE data_template_data_id=2 AND data_input_field_id=1");
+
+		expect(data_query_index('ifName', '/Café', 1, 1))->toBe('2')
+			->and(data_query_index('ifName', '/café', 1, 1))->toBe('1')
+			->and(array_column(data_query_local_data(1, 1, 'ifName', 'ifName'), 'current_index', 'local_data_id')[2])->toBe('2');
+	} finally {
+		sql('DROP TABLE IF EXISTS host_snmp_cache');
+	}
+});
+
 test('an identity that was renamed only in case is still found', function () {
 	$GLOBALS['script']['query ifName'] = ['1!port2', '2!PORT1'];
 

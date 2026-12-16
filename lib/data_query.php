@@ -2426,6 +2426,7 @@ function rewrite_snmp_enum_value(string|null $field_name, string|null $value = n
  * Returns an array containing the data query ID and index value given
  * a data query index type/value combination and a host ID. The database ignores
  * upper and lower case, so a row with exactly this value comes first.
+ * Compare bytes in the connection character set even on a legacy cache.
  *
  * @param string $index_type    The type of the SNMP index field (e.g., field name).
  * @param string $index_value   The value of the SNMP index field.
@@ -2441,7 +2442,7 @@ function data_query_index(string $index_type, string $index_value, int $host_id,
 		AND field_value = ?
 		AND host_id = ?
 		AND snmp_query_id = ?
-		ORDER BY HEX(field_value) = HEX(?) DESC, snmp_index',
+		ORDER BY HEX(CAST(field_value AS CHAR)) = HEX(?) DESC, snmp_index',
 		[$index_type, $index_value, $host_id, $data_query_id, $index_value]);
 }
 
