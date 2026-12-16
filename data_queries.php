@@ -26,7 +26,6 @@ require('./include/auth.php');
 require_once(CACTI_PATH_LIBRARY . '/data_query.php');
 require_once(CACTI_PATH_LIBRARY . '/poller.php');
 require_once(CACTI_PATH_LIBRARY . '/utility.php');
-require_once(CACTI_PATH_LIBRARY . '/CactiDataQuery.php');
 require_once(CACTI_PATH_LIBRARY . '/CactiValidator.php');
 
 use Symfony\Component\Validator\Constraints as Assert;
@@ -1165,6 +1164,8 @@ function data_query_edit() : void {
 		print "<tr class='tableRow debug'><td>$text</td></tr>";
 
 		if ($xml_file_exists) {
+			require_once(CACTI_PATH_LIBRARY . '/CactiDataQuery.php');
+
 			foreach (CactiDataQuery::validate(get_data_query_array($snmp_query['id']))->messages as $message) {
 				print "<tr class='tableRow debug'><td><span class='deviceDown'>" . html_escape($message) . '</span></td></tr>';
 			}

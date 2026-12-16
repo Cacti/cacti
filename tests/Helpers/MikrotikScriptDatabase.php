@@ -33,7 +33,7 @@ function mikrotik_script_database(callable $body): void {
 
 	$conn->exec('CREATE TABLE host (id INTEGER PRIMARY KEY, hostname TEXT, snmp_community TEXT, snmp_version INTEGER,
 		snmp_username TEXT, snmp_password TEXT, snmp_auth_protocol TEXT, snmp_priv_passphrase TEXT, snmp_priv_protocol TEXT,
-		snmp_context TEXT, snmp_port INTEGER, snmp_timeout INTEGER, max_oids INTEGER, snmp_engine_id TEXT)');
+		snmp_context TEXT, snmp_port INTEGER, snmp_timeout INTEGER, snmp_retries INTEGER, max_oids INTEGER, snmp_engine_id TEXT)');
 	$conn->exec('CREATE TABLE plugin_mikrotik_processor (host_id INTEGER, `index` INTEGER, `load` INTEGER)');
 	$conn->exec('CREATE TABLE plugin_mikrotik_system (host_id INTEGER, uptime INTEGER, users INTEGER, processes INTEGER,
 		memSize INTEGER, memUsed REAL, diskSize INTEGER, diskUsed REAL)');

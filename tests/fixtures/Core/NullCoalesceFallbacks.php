@@ -175,7 +175,7 @@ function load(string $file, string $function) : void {
 	$source    = \Cacti\Tests\Helpers\PhpSource::functionDefinition(file_get_contents($path), $function)['code'];
 
 	// Library includes resolve to empty files; the stubs stand in for their functions.
-	preg_match_all('~CACTI_PATH_LIBRARY\s*\.\s*\'(/[a-z_0-9]+\.php)\'~', $source, $includes);
+	preg_match_all('~CACTI_PATH_LIBRARY\s*\.\s*\'(/[A-Za-z_0-9]+\.php)\'~', $source, $includes);
 
 	foreach ($includes[1] as $include) {
 		touch(CACTI_PATH_LIBRARY . $include);

@@ -52,7 +52,7 @@ function ss_mikrotik_snmpget($host_id = 0, $oid = '') {
 
 	$host = db_fetch_row_prepared('SELECT hostname, snmp_community, snmp_version, snmp_username, snmp_password,
 		snmp_auth_protocol, snmp_priv_passphrase, snmp_priv_protocol, snmp_context,
-		snmp_port, snmp_timeout, max_oids, snmp_engine_id
+		snmp_port, snmp_timeout, snmp_retries, max_oids, snmp_engine_id
 		FROM host
 		WHERE id = ?',
 		[$host_id]);
