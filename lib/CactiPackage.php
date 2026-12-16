@@ -103,13 +103,19 @@ final class CactiPackage {
 		}
 
 		$public_key = '';
-		$data       = import_read_package_data($path, $public_key, true);
 
-		if (!is_array($data)) {
-			return new CactiPackageInspectResult(import_public_key_meets_minimum($public_key) ? 'bad_signature' : 'weak_key');
+		try {
+			$data = import_read_package_data($path, $public_key, true);
+
+			if (!is_array($data)) {
+				return new CactiPackageInspectResult(import_public_key_meets_minimum($public_key) ? 'bad_signature' : 'weak_key');
+			}
+
+			$files = self::files($data, $public_key);
+		} catch (TypeError) {
+			// The reader expects text where this file has nested or missing elements.
+			return new CactiPackageInspectResult('not_a_package');
 		}
-
-		$files = self::files($data, $public_key);
 
 		if (in_array(false, array_column($files, 'signed'), true)) {
 			$error = 'bad_file_signature';

@@ -32,10 +32,11 @@ require_once dirname(__DIR__, 4) . '/lib/CactiPackage.php';
  *
  * @param array<string, array{0: string, 1: string}> $files  Type and contents by name.
  * @param array<string, string>                      $change Text to replace after signing.
+ * @param array<string, string>                      $build  Text to replace before signing.
  *
  * @return array{0: string, 1: string} The path and the public key.
  */
-function cacti_package_file(array $files, array $change = [], int $bits = 2048) : array {
+function cacti_package_file(array $files, array $change = [], int $bits = 2048, array $build = []) : array {
 	$key = openssl_pkey_new(['private_key_bits' => $bits, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
 	$pem = openssl_pkey_get_details($key)['key'];
 	$xml = "<xml>\n   <info>\n     <name>Sample</name>\n     <author>Someone</author>\n     <version>1.3.0</version>\n   </info>\n   <files>\n";
@@ -48,6 +49,7 @@ function cacti_package_file(array $files, array $change = [], int $bits = 2048) 
 	}
 
 	$xml .= "   </files>\n   <publickeyname>Someone</publickeyname>\n   <publickey>" . base64_encode($pem) . "</publickey>\n";
+	$xml  = strtr($xml, $build);
 
 	openssl_sign($xml . "   <signature></signature>\n</xml>", $signature, $key, OPENSSL_ALGO_SHA256);
 
@@ -163,7 +165,14 @@ test('a file that is not a Package is refused with a reason', function (?string 
 	'a template'     => ['<cacti><hash/></cacti>', 'not_a_package'],
 	'no key'         => ['<xml><info/><files><file/></files><signature/></xml>', 'not_a_package'],
 	'no files'       => ['<xml><info/><files/><publickey/><signature/></xml>', 'not_a_package'],
+	'nested key'     => ['<xml><info><name>x</name></info><files><file><name>a</name><data>YQ==</data></file></files><publickey><a>b</a></publickey><signature>YQ==</signature></xml>', 'not_a_package'],
 ]);
+
+test('a signed Package whose file has no data is refused with a reason', function () : void {
+	[$path] = cacti_package_file(['scripts/a.php' => ['script', 'a']], build: ['<data>' => '<other>', '</data>' => '</other>']);
+
+	expect(CactiPackage::inspect($path)->error)->toBe('not_a_package');
+});
 
 test('a Package past the import size limit is refused before it is read', function () : void {
 	$path = $this->dir . '/package.xml.gz';

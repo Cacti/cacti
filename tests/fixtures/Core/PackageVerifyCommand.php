@@ -61,6 +61,9 @@ register_shutdown_function(static function () use ($mode) : void {
 	check(str_contains($output, 'signed with a trusted key') === ($mode === 'trusted'), 'Only a trusted Package is called trusted');
 
 	print "PASS: $mode\n";
+
+	// the command itself exits 1 for an untrusted Package
+	exit(0);
 });
 
 ob_start();
