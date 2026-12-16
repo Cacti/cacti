@@ -5040,27 +5040,23 @@ function rrdtool_cacti_compare_ds(array &$diff, string $filename, array $cacti_d
  * @return array Array build like $info defining html class in case of error
  */
 function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
-	global $data_source_types, $consolidation_functions;
+	return rrdtool_compare_definitions($data_source_id, $info, rrdtool_function_info_from_ds($data_source_id), true);
+}
 
-	/**
-	 * This function will be passed the RRDtool info rrdfile output
-	 * formatted as an array with multiple indexes.  They include:
-	 *
-	 * 'ds'  => An array of data source items including name, min/max, heartbeat, and type
-	 * 'rra' => An array of consolidation functions, rows, xff and other misc data from
-	 *          the RRDfile.
-	 *
-	 * The the $cacti_info array includes the same structure, but from the current database
-	 * settings, which may differ from the original rrdfile that is on disk.
-	 *
-	 * Once we have these two pieces of information, we can do a comparison and provide some
-	 * guidance as to how to correct the format of the RRDfile.  Some of the possible
-	 * differences can result in what would effectively be missing data, so care must be taken
-	 * when providing these recommendations.
-	 */
-
-	$cacti_info = rrdtool_function_info_from_ds($data_source_id);
-
+/**
+ * Compare a file with its expected definition. Only the legacy inspection
+ * path may propagate a profile heartbeat into data_template_rrd.
+ *
+ * @param int   $data_source_id   Local data source ID.
+ * @param array $info             File metadata. Annotated in place for legacy rendering.
+ * @param array $cacti_info       Expected definition from rrdtool_function_info_from_ds().
+ * @param bool  $repair_heartbeat Allow the historical database correction.
+ *
+ * @return array Comparison details and legacy advice. No RRDtool commands are run.
+ *
+ * @internal
+ */
+function rrdtool_compare_definitions(int $data_source_id, array &$info, array $cacti_info, bool $repair_heartbeat) : array {
 	// create an empty diff array to hold the differences
 	$diff = [];
 
@@ -5104,13 +5100,17 @@ function rrdtool_cacti_compare(int $data_source_id, array &$info) : array {
 				 * propagated.
 				 */
 				if ($data_source['minimal_heartbeat'] != $profile_heartbeat) {
-					cacti_log(sprintf('NOTE: Incorrect Data Source heartbeat found and corrected for Local Data ID %s and Data Source \'%s\'', $data_source_id, $data_source_name), false, 'DSDEBUG');
+					if (!$repair_heartbeat) {
+						$diff['ds'][$data_source_name]['profile_heartbeat'] = true;
+					} else {
+						cacti_log(sprintf('NOTE: Incorrect Data Source heartbeat found and corrected for Local Data ID %s and Data Source \'%s\'', $data_source_id, $data_source_name), false, 'DSDEBUG');
 
-					db_execute_prepared('UPDATE data_template_rrd
-						SET rrd_heartbeat = ?
-						WHERE local_data_id = ?
-						AND data_source_name = ?',
-						[$profile_heartbeat, $data_source_id, $data_source_name]);
+						db_execute_prepared('UPDATE data_template_rrd
+							SET rrd_heartbeat = ?
+							WHERE local_data_id = ?
+							AND data_source_name = ?',
+							[$profile_heartbeat, $data_source_id, $data_source_name]);
+					}
 
 					$cacti_info['ds'][$data_source_name]['minimal_heartbeat'] = $profile_heartbeat;
 				}
