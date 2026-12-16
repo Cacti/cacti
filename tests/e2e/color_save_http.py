@@ -1,5 +1,5 @@
 """Save two colors through the authenticated editor and check duplicate edits in MariaDB."""
-# Copyright (C) 2026 The Cacti Group. GPL-2.0-or-later.
+# Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 import re
 
 from disposable_http import Browser, installation

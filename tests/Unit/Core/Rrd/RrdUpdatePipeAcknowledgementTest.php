@@ -1,5 +1,5 @@
 <?php
-// Copyright (C) 2026 The Cacti Group. GPL-2.0-or-later.
+// Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
 /* Realtime graphs write through a pipe that discards RRDtool's replies, so updates sent there
  * cannot be acknowledged and must not be reported as failures (issue #9352). */

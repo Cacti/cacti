@@ -1,5 +1,5 @@
 <?php
-// Copyright (C) 2026 The Cacti Group. GPL-2.0-or-later.
+// Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
 test('native update batches retain timestamp order and version options', function ($version) {
 	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/Rrd/NativeUpdateCapabilities.php';

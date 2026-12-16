@@ -180,7 +180,7 @@ so set that version to match the installed binary.
 Use the [Cacti 1.2.x manual](https://github.com/Cacti/documentation/tree/1.2.x)
 for installation, upgrades, and operation. The
 [requirements guide](https://github.com/Cacti/documentation/blob/1.2.x/Requirements.md)
-lists the dependencies for released Cacti 1.2.31 and the maintenance branch.
+lists the dependencies for released Cacti 1.2.32 and the maintenance branch.
 
 ## Contribute
 

@@ -1,5 +1,5 @@
 <?php
-// Copyright (C) 2026 The Cacti Group. GPL-2.0-or-later.
+// Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 test('RRD update capability checks are reused within batches and refreshed between calls', function () {
 	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/Rrd/UpdateCapabilities.php';
 	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture), $output, $status);
