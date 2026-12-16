@@ -1594,7 +1594,7 @@ function api_device_update_host_template(int $device_id, int $device_template_id
 							(host_id, snmp_query_id, reindex_method)
 							VALUES (?, ?, ?)',
 							[$device_id, $snmp_query['snmp_query_id'], read_config_option('reindex_method')], true, $rcnn_id);
-					} elseif ($raised[$poller_id]) {
+					} elseif (!isset($raised[$poller_id])) {
 						raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 						$raised[$poller_id] = true;
 					}

@@ -50,6 +50,18 @@ CREATE TABLE `admin_notifications` (
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Administrative Notification Patterns, their settings and totals';
 
 --
+-- Table structure for table `admin_notifications_receipts`
+--
+
+CREATE TABLE `admin_notifications_receipts` (
+  `poller_id` int(10) unsigned NOT NULL DEFAULT '0',
+  `hash` char(32) NOT NULL DEFAULT '',
+  `generation` int(10) unsigned NOT NULL DEFAULT '0',
+  `received` int(10) unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`poller_id`, `hash`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='The last batch of each notification instance a Remote Data Collector sent on recovery';
+
+--
 -- Table structure for table `admin_notifications_state`
 --
 
@@ -59,6 +71,11 @@ CREATE TABLE `admin_notifications_state` (
   `instance` varchar(1024) NOT NULL DEFAULT '',
   `last_logged` int(10) unsigned NOT NULL DEFAULT '0',
   `last_sent` int(10) unsigned NOT NULL DEFAULT '0',
+  `pending_logged` int(10) unsigned NOT NULL DEFAULT '0',
+  `pending_sent` int(10) unsigned NOT NULL DEFAULT '0',
+  `recovery_generation` int(10) unsigned NOT NULL DEFAULT '0',
+  `recovery_logged` int(10) unsigned NOT NULL DEFAULT '0',
+  `recovery_sent` int(10) unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`hash`),
   KEY `notification_id` (`notification_id`)
 ) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Each id an Administrative Notification Pattern matched, and when it was last sent';
