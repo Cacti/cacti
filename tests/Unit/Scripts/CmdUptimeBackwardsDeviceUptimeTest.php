@@ -26,6 +26,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 $GLOBALS['cmd_uptime_reindex'] = array();
 $GLOBALS['cmd_uptime_writes']  = array();
+$GLOBALS['cmd_uptime_reply']   = null;
 
 function cacti_log(...$arguments) {
 }
@@ -73,11 +74,15 @@ function open_snmp_session($host_id, &$item) {
 }
 
 function cacti_snmp_session_get($session, $oid, $strip_alpha = false) {
+	if ($GLOBALS['cmd_uptime_reply'] !== null) {
+		return $GLOBALS['cmd_uptime_reply'];
+	}
+
 	return $oid == '.1.3.6.1.6.3.10.2.1.3.0' ? '1234' : '99999';
 }
 
 function cacti_snmp_select_uptime($system_uptime, $engine_time, $now = null, $prefer_engine_time = false) {
-	return $engine_time * 100;
+	return is_numeric($engine_time) ? $engine_time * 100 : false;
 }
 
 class Net_Ping {
@@ -97,8 +102,9 @@ if (!function_exists(__NAMESPACE__ . '\\ping_and_reindex_check')) {
 	\cacti_fixture_source_function($root . '/cmd.php', 'ping_and_reindex_check', __NAMESPACE__);
 }
 
-function run_uptime_check($reindex, $poller_id, $connection, $remote) {
+function run_uptime_check($reindex, $poller_id, $connection, $remote, $reply = null) {
 	$GLOBALS['cmd_uptime_reindex']   = $reindex;
+	$GLOBALS['cmd_uptime_reply']     = $reply;
 	$GLOBALS['cmd_uptime_writes']    = array();
 	$GLOBALS['poller_id']            = $poller_id;
 	$GLOBALS['print_data_to_stdout'] = false;
@@ -116,6 +122,7 @@ function run_uptime_check($reindex, $poller_id, $connection, $remote) {
 
 	$GLOBALS['config']['poller_id']  = $saved[0];
 	$GLOBALS['config']['connection'] = $saved[1];
+	$GLOBALS['cmd_uptime_reply']     = null;
 
 	expect($down)->toBeFalse();
 
@@ -168,4 +175,14 @@ test('cmd.php leaves the Device uptime alone without an uptime reindex check', f
 	$item = array('data_query_id' => 1, 'action' => POLLER_ACTION_SNMP, 'op' => '=', 'assert_value' => '99999', 'arg1' => '.1.3.6.1.2.1.2.1.0');
 
 	expect(run_uptime_check(array($item), 1, 'online', false))->toHaveCount(0);
+});
+
+test('cmd.php leaves the Device uptime alone when the uptime reads fail', function () {
+	$system = array('data_query_id' => 2, 'action' => POLLER_ACTION_SNMP, 'op' => '<', 'assert_value' => '100', 'arg1' => '.1.3.6.1.2.1.25.1.1.0');
+
+	// A binary SNMP session returns a string rather than false for a failed read
+	foreach (array('', 'U') as $reply) {
+		expect(run_uptime_check(array(uptime_backwards_item()), 2, 'online', new \stdClass(), $reply))->toHaveCount(0);
+		expect(run_uptime_check(array($system, uptime_backwards_item()), 2, 'online', new \stdClass(), $reply))->toHaveCount(0);
+	}
 });
