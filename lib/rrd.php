@@ -3710,7 +3710,8 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 				// An item without a data source has no DEF, so its values are unknown, not those
 				// of DEF a. RRDtool rejects a CDEF that names no DEF, hence a is read and dropped.
 				if (!isset($cf_ds_cache[$cf_ds_key])) {
-					$cdef_string = str_replace(['CURRENT_DATA_SOURCE', 'CURRENT_DS_LSLSLOPE', 'CURRENT_DS_LSLINT', 'CURRENT_DS_LSLCORREL', 'CURRENT_DS_LSLFUNCTION'], 'a,POP,UNKN', $cdef_string);
+					// A skipped aggregate member already has the POP,UNKN suffix.
+					$cdef_string = str_replace(['CURRENT_DATA_SOURCE,POP,UNKN', 'CURRENT_DATA_SOURCE', 'CURRENT_DS_LSLSLOPE', 'CURRENT_DS_LSLINT', 'CURRENT_DS_LSLCORREL', 'CURRENT_DS_LSLFUNCTION'], 'a,POP,UNKN', $cdef_string);
 				}
 
 				$cdef_string = str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name($cf_ds_cache[$cf_ds_key] ?? 0), $cdef_string);
