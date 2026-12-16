@@ -164,6 +164,7 @@ class spikekill {
 		return cacti_sizeof($this->errors);
 	}
 
+	// Dynamic messages are escaped once when buffered. Only plain text reverses that escaping.
 	public function get_errors() : string {
 		$output = '';
 
@@ -173,11 +174,11 @@ class spikekill {
 			}
 		}
 
-		return $output;
+		return $this->html ? $output : htmlspecialchars_decode($output, ENT_QUOTES);
 	}
 
 	public function get_output(bool $html = true) : string {
-		return $this->strout;
+		return $this->html ? $this->strout : htmlspecialchars_decode($this->strout, ENT_QUOTES);
 	}
 
 	private function initializeSpikekill() : void {
@@ -484,7 +485,7 @@ class spikekill {
 
 		// backup the rrdfile if requested
 		if ($this->backup && !$this->dryrun) {
-			if (copy($this->rrdfile, $bakfile)) {
+			if ($this->copyRRDFile($this->rrdfile, $bakfile)) {
 				$this->strout .= ($this->html ? "<p class='spikekillNote'>" : '') . __esc("NOTE: RRDfile '%s' backed up to '%s'", $this->rrdfile, $bakfile) . ($this->html ? "</p>\n" : "\n");
 			} else {
 				// Only a partial copy is disposable. A requested backup must survive cleanup.
@@ -820,7 +821,7 @@ class spikekill {
 		// execute the dump command
 		$message = "NOTE: Re-Importing '$xmlfile' to '$rrdfile'";
 		$this->strout .= ($this->html ? "<p class='spikekillNote'>" : '') .
-			($this->html ? htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : $message) . ($this->html ? "</p>\n" : "\n");
+			htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . ($this->html ? "</p>\n" : "\n");
 
 		$response = [];
 		$status   = 0;
@@ -831,7 +832,7 @@ class spikekill {
 
 			if ($response) {
 				$message = implode("\n", $response);
-				$this->set_error($this->html ? htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : $message);
+				$this->set_error(htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
 			}
 
 			return false;
@@ -859,9 +860,39 @@ class spikekill {
 
 		$message = "NOTE: Backing Up '$rrdfile' to '$backupdir/$newfile'";
 		$this->strout .= ($this->html ? "<p class='spikekillNote'>" : '') .
-			($this->html ? htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : $message) . ($this->html ? "</p>\n" : "\n");
+			htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . ($this->html ? "</p>\n" : "\n");
 
-		return @copy($rrdfile, $backupdir . '/' . $newfile);
+		return $this->copyRRDFile($rrdfile, $backupdir . '/' . $newfile);
+	}
+
+	/**
+	 * Copies an RRDfile and gives the copy the mode of the original, so that the
+	 * copy has no more readers than the original.
+	 *
+	 * @param string $rrdfile The RRDfile.
+	 * @param string $newfile The path of the copy.
+	 *
+	 * @return bool True when the copy was made.
+	 */
+	private function copyRRDFile(string $rrdfile, string $newfile) : bool {
+		$mode = @fileperms($rrdfile);
+
+		// close the copy to other users before it holds any data
+		if ($mode === false || !@touch($newfile)) {
+			return false;
+		}
+
+		@chmod($newfile, 0600);
+
+		if (!@copy($rrdfile, $newfile)) {
+			@unlink($newfile);
+
+			return false;
+		}
+
+		@chmod($newfile, $mode & 0777);
+
+		return true;
 	}
 
 	private function selectedDataSources() : array {
