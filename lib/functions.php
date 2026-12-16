@@ -12041,8 +12041,11 @@ function cacti_http_open(array $targets, &$headers) {
 	foreach ($targets as [$target, $options]) {
 		function_exists('http_clear_last_response_headers') && http_clear_last_response_headers();
 
-		$body    = @file_get_contents($target, false, stream_context_create($options));
-		$headers = function_exists('http_get_last_response_headers') ? (array) http_get_last_response_headers() : (isset($http_response_header) ? $http_response_header : array());
+		// Before PHP 8.4 the HTTP wrapper writes the response into this local variable.
+		$http_response_header = array();
+		$body = @file_get_contents($target, false, stream_context_create($options));
+
+		$headers = function_exists('http_get_last_response_headers') ? (array) http_get_last_response_headers() : $http_response_header;
 
 		if (!empty($headers)) {
 			return $body;
