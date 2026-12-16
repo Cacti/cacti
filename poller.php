@@ -341,7 +341,7 @@ if ($poller_id == 1) {
 }
 
 // assume a scheduled task of either 60 or 300 seconds, which can be shorter than
-// the Poller Interval; the check for running too often then skips the runs between
+// the Poller Interval; the check for running too often then skips most runs between
 $poller_runs = max(1, intval($cron_interval / $poller_interval));
 
 if ($active_profiles != 1) {
