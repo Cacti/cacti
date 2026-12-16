@@ -40,9 +40,9 @@ final readonly class CactiDataQueryValidateResult {
 /**
  * Check a Data Query before a Device runs it.
  *
- * The check looks for what would make Cacti's own discovery fail or skip a
- * field, and reads the Data Query the way lib/data_query.php does. It sends no
- * SNMP request and runs no script.
+ * The check looks for missing or wrong elements that discovery and the poller
+ * need. It sends no SNMP request and runs no script, and it does not know
+ * whether a script is run by the script server.
  *
  * Error codes:
  *   not_a_data_query  the file could not be read as a Data Query with fields
@@ -68,7 +68,7 @@ final class CactiDataQuery {
 		$is_script = isset($data_query['script_path']);
 		$messages  = [];
 
-		foreach ($is_script ? ['script_path', 'arg_index', 'arg_query'] : ['oid_index'] as $name) {
+		foreach ($is_script ? ['script_path', 'arg_index', 'arg_query', 'arg_get'] : ['oid_index'] as $name) {
 			if (self::text($data_query, $name) === '') {
 				$messages[] = __('The element \'%s\' is missing.', $name);
 			}
@@ -117,7 +117,8 @@ final class CactiDataQuery {
 		if ($is_script) {
 			$required = ['query_name'];
 		} elseif ($source === 'index') {
-			$required = [];
+			// without an OID of its own the field repeats the index
+			$required = isset($field['oid']) ? ['method'] : [];
 		} else {
 			$required = ['method', 'source', 'oid'];
 		}
@@ -130,6 +131,15 @@ final class CactiDataQuery {
 
 		if ($is_script) {
 			return $problems;
+		}
+
+		if (!in_array(self::text($field, 'method'), ['', 'get', 'walk'], true)) {
+			$problems[] = __('Field \'%s\' needs the method get or walk.', $field_name);
+		}
+
+		// this one is written with its own delimiters
+		if (isset($field['oid_index_parse']) && @preg_match(self::text($field, 'oid_index_parse'), '') === false) {
+			$problems[] = __('Field \'%s\' has a \'%s\' element that is not a valid regular expression.', $field_name, 'oid_index_parse');
 		}
 
 		$patterns = ['oid_rewrite_pattern' => str_replace('OID/REGEXP:', '', self::text($field, 'oid_rewrite_pattern'))];

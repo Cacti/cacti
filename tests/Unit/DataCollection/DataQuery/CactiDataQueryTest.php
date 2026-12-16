@@ -33,6 +33,17 @@ function cacti_data_query(array $field = [], array $elements = []) : array {
 	];
 }
 
+/** A script Data Query without one of its elements. */
+function cacti_script_query(string $without) : array {
+	return array_diff_key([
+		'script_path' => '/x.php',
+		'arg_index'   => 'index',
+		'arg_query'   => 'query',
+		'arg_get'     => 'get',
+		'fields'      => ['a' => array_diff_key(['direction' => 'input', 'query_name' => 'a'], [$without => true])],
+	], [$without => true]);
+}
+
 test('every Data Query Cacti ships passes', function () : void {
 	$files = glob(dirname(__DIR__, 4) . '/resource/{snmp_queries,script_queries,script_server}/*.xml', GLOB_BRACE);
 
@@ -53,6 +64,7 @@ test('a file without fields is not a Data Query', function (array $data_query) :
 	'unreadable'   => [[]],
 	'no fields'    => [['oid_index' => '.1.3']],
 	'empty fields' => [['oid_index' => '.1.3', 'fields' => '']],
+	'empty list'   => [['oid_index' => '.1.3', 'fields' => []]],
 ]);
 
 test('a problem is reported with the element it is in', function (array $data_query, string $message) : void {
@@ -74,9 +86,25 @@ test('a problem is reported with the element it is in', function (array $data_qu
 	'rewrite pattern'       => [cacti_data_query(['oid_rewrite_pattern' => 'OID/REGEXP:(a']), 'Field \'ifDescr\' has a \'oid_rewrite_pattern\' element that is not a valid regular expression.'],
 	'no replacement'        => [cacti_data_query(['source' => 'OIDVALUE/REGEXP:(.*)']), 'Field \'ifDescr\' needs both a pattern and a replacement in its source.'],
 	'empty field'           => [['oid_index' => '.1.3', 'fields' => ['ifDescr' => '']], 'Field \'ifDescr\' has no elements.'],
-	'script query name'     => [['script_path' => '/x.php', 'arg_index' => 'index', 'arg_query' => 'query', 'fields' => ['a' => ['direction' => 'input']]], 'Field \'a\' has no \'query_name\' element.'],
-	'script argument'       => [['script_path' => '/x.php', 'arg_query' => 'query', 'fields' => ['a' => ['direction' => 'input', 'query_name' => 'a']]], 'The element \'arg_index\' is missing.'],
+	'hex pattern'           => [cacti_data_query(['source' => 'OID2HEX/REGEXP:(a']), 'Field \'ifDescr\' has a \'source\' element that is not a valid regular expression.'],
+	'value source pattern'  => [cacti_data_query(['source' => 'VALUE/REGEXP:(a']), 'Field \'ifDescr\' has a \'source\' element that is not a valid regular expression.'],
+	'OID and value pattern' => [cacti_data_query(['source' => 'OIDVALUE/REGEXP:(a:$1']), 'Field \'ifDescr\' has a \'source\' element that is not a valid regular expression.'],
+	'field index pattern'   => [cacti_data_query(['oid_index_parse' => '/(a/']), 'Field \'ifDescr\' has a \'oid_index_parse\' element that is not a valid regular expression.'],
+	'unknown method'        => [cacti_data_query(['method' => 'fetch']), 'Field \'ifDescr\' needs the method get or walk.'],
+	'index without method'  => [cacti_data_query(['source' => 'index', 'method' => '']), 'Field \'ifDescr\' has no \'method\' element.'],
+	'script query name'     => [cacti_script_query('query_name'), 'Field \'a\' has no \'query_name\' element.'],
+	'script index argument' => [cacti_script_query('arg_index'), 'The element \'arg_index\' is missing.'],
+	'script query argument' => [cacti_script_query('arg_query'), 'The element \'arg_query\' is missing.'],
+	'script get argument'   => [cacti_script_query('arg_get'), 'The element \'arg_get\' is missing.'],
 ]);
+
+test('a script Data Query needs no SNMP elements', function () : void {
+	expect(CactiDataQuery::validate(cacti_script_query(''))->messages)->toBe([]);
+});
+
+test('a field may have its own index pattern, with delimiters', function () : void {
+	expect(CactiDataQuery::validate(cacti_data_query(['oid_index_parse' => '/^.*\.([0-9]+)$/']))->messages)->toBe([]);
+});
 
 test('a source pattern is accepted when discovery can use it', function (string $source) : void {
 	expect(CactiDataQuery::validate(cacti_data_query(['source' => $source]))->messages)->toBe([]);
