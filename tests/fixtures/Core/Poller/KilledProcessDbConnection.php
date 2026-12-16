@@ -109,11 +109,6 @@ function db_install_drop_key($table, $type, $key) {
 function db_install_drop_table($table) {
 }
 
-/* the rest of the upgrade finds nothing to move */
-function db_fetch_cell($sql, $col_name = '', $log = true, $db_conn = false) {
-	return false;
-}
-
 function db_fetch_assoc($sql, $log = true, $db_conn = false) {
 	return [];
 }
