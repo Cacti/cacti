@@ -60,6 +60,10 @@ class LibraryCoverageTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'inconsistent'):
             REPORT.clover(path, self.root)
 
+    @staticmethod
+    def sha(text):
+        return hashlib.sha256(text.encode()).hexdigest()
+
     def child_evidence(self):
         """Write one management and one bound child report that child_hits accepts."""
         files = {'tests/tools/normalize_request_coverage.php': 'normalizer', 'composer.lock': 'lock',
@@ -72,16 +76,15 @@ class LibraryCoverageTest(unittest.TestCase):
         for name in ('normalized', 'raw'):
             shutil.rmtree(self.root / name, ignore_errors=True)
             (self.root / name).mkdir()
-        sha = lambda text: hashlib.sha256(text.encode()).hexdigest()
         for child, covered in (('management.json', ('tests/fixtures/Core/ManagementSave.php', 'lib/api_device.php')),
                                ('bound.json', ('tests/fixtures/BindSqlValues.php', 'lib/database.php'))):
             absolute = [str(self.root / name) for name in covered]
             (self.root / 'raw' / child).write_text(child)
             (self.root / 'normalized' / child).write_text(json.dumps({
-                'normalization': {'normalizer_sha256': sha('normalizer'), 'composer_lock_sha256': sha('lock'),
-                                  'input_sha256': sha(child)},
+                'normalization': {'normalizer_sha256': self.sha('normalizer'), 'composer_lock_sha256': self.sha('lock'),
+                                  'input_sha256': self.sha(child)},
                 'root': str(self.root), 'coverage': {name: {'1': 1} for name in absolute},
-                'hashes': {name: sha(files[Path(name).relative_to(self.root).as_posix()]) for name in absolute}}))
+                'hashes': {name: self.sha(files[Path(name).relative_to(self.root).as_posix()]) for name in absolute}}))
         return {'lib/api_device.php': {1}, 'lib/database.php': {1}}
 
     def edit_child(self, child, change):
