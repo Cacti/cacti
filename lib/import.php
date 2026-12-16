@@ -1902,7 +1902,7 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 	}
 
 	// import into: data_template_rrd
-	if (is_array($xml_array['items'])) {
+	if (is_array($xml_array['items'] ?? null)) {
 		foreach ($xml_array['items'] as $item_hash => $item_array) {
 			// parse information from the hash
 			$parsed_hash = parse_xml_hash($item_hash);
@@ -2738,7 +2738,7 @@ function xml_to_cdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 	$damaged_items = false;
 
 	// import into: cdef_items
-	if (is_array($xml_array['items'])) {
+	if (is_array($xml_array['items'] ?? null)) {
 		foreach ($xml_array['items'] as $item_hash => $item_array) {
 			$damaged_item = false;
 
@@ -2904,7 +2904,7 @@ function xml_to_vdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 	}
 
 	// import into: vdef_items
-	if (is_array($xml_array['items'])) {
+	if (is_array($xml_array['items'] ?? null)) {
 		foreach ($xml_array['items'] as $item_hash => $item_array) {
 			// parse information from the hash
 			$parsed_hash = parse_xml_hash($item_hash);

@@ -216,6 +216,13 @@ foreach (['cdef', 'vdef', 'data_template'] as $type) {
 		$GLOBALS['struct_data_source_item'] = [];
 		$hash = object_hash($type, 'a');
 		$ds   = $type === 'data_template' ? '<ds><data_source_profile_id>1</data_source_profile_id></ds><data/>' : '';
+		$GLOBALS['preview_only'] = true;
+		$xml = "<cacti><$hash><name>Demo</name>$ds</$hash></cacti>";
+		$preview = \import_xml_data($xml, false, 1);
+		check(($preview[$type][0]['title'] ?? '') === 'Demo', "Missing $type preview without items");
+		check((int) $conn->query("SELECT COUNT(*) FROM $type")->fetchColumn() === 0, "Preview persisted a $type");
+		$GLOBALS['preview_only'] = false;
+
 		$xml  = "<cacti><$hash><name>Demo</name>$ds<items><item_000><sequence>1</sequence><type>4</type><value>CURRENT</value></item_000></items></$hash></cacti>";
 
 		check(\import_xml_data($xml, false, 1) === false, "A broken $type was accepted");
