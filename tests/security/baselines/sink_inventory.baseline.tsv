@@ -286,7 +286,6 @@ header_redirect	./automation_networks.php			header('Location: automation_network
 header_redirect	./automation_networks.php			header('Location: automation_networks.php?action=edit&id=' . (empty($network_id) ? gnrv('id') : $network_id));
 header_redirect	./automation_networks.php		header('Location: automation_networks.php?action=import');
 header_redirect	./automation_snmp.php				header('Location: automation_snmp.php?action=edit&id=' . gnrv('id'));
-header_redirect	./automation_snmp.php				header('Location: automation_snmp.php?action=item_edit&id=' . gnrv('id') . '&item_id=' . ($item_id === null ? gfrv('id') : $item_id));
 header_redirect	./automation_snmp.php			header('Location: automation_snmp.php');
 header_redirect	./automation_snmp.php			header('Location: automation_snmp.php');
 header_redirect	./automation_snmp.php			header('Location: automation_snmp.php?action=edit&id=' . (empty($id) ? gnrv('id') : $id));
@@ -398,6 +397,7 @@ header_redirect	./data_source_profiles.php			header('Location: data_source_profi
 header_redirect	./data_source_profiles.php		header('Location: data_source_profiles.php?action=import');
 header_redirect	./data_sources.php									header('Location: data_sources.php?action=ds_edit&id=' . (empty($local_data_id) ? gfrv('local_data_id') : $local_data_id) . '&host_id=' . grv('host_id') . '&view_rrd=' . (isrv('current_rrd') ? gnrv('current_rrd') : '0'));
 header_redirect	./data_sources.php				header('Location: data_sources.php');
+header_redirect	./data_sources.php			header('Location: data_sources.php');
 header_redirect	./data_sources.php			header('Location: data_sources.php');
 header_redirect	./data_sources.php			header('Location: data_sources.php');
 header_redirect	./data_sources.php			header('Location: data_sources.php');

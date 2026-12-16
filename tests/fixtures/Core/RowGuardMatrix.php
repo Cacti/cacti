@@ -298,7 +298,13 @@ foreach ([
 
 foreach ([[null, '0', '0', '0'], [false, '0', '0', '0'], [['id' => 4, 'graph_type_id' => 5, 'task_item_id' => 6], 4, 5, 6]] as [$item, $id, $type, $task]) {
 	$variables = $item === null ? [] : ['template_item' => $item];
-	slice('graph_templates.php', '$has_item = isset($template_item) && is_array($template_item);', 'form_hidden_box(\'_task_item_id\', ($has_item ? $template_item[\'task_item_id\'] : \'0\'), \'\');', $variables);
+
+	if ($item !== null) {
+		// an item that was not found leaves the form empty
+		$variables = array_intersect_key(slice('graph_templates.php', 'if (!is_array($template_item) || $template_item === []) {', '}', $variables), ['template_item' => true]);
+	}
+
+	slice('graph_templates.php', '$has_item = isset($template_item);', 'form_hidden_box(\'_task_item_id\', ($has_item ? $template_item[\'task_item_id\'] : \'0\'), \'\');', $variables);
 	$hidden = [];
 
 	foreach (events() as $event) {

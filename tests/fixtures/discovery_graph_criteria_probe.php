@@ -25,6 +25,9 @@ function isrv(string $name): bool {
 function grv(string $name, mixed $default = ''): mixed {
 	return $GLOBALS['request'][$name] ?? $default;
 }
+function ierv(string $name): bool {
+	return empty($GLOBALS['request'][$name]);
+}
 function gnrv(string $name): mixed {
 	return grv($name);
 }
@@ -47,6 +50,10 @@ function db_fetch_cell_prepared(string $sql, array $parameters): mixed {
 	}
 
 	return 'ifDescr';
+}
+// item 17 belongs to rule 3, which the form names
+function automation_rule_item_belongs_to(int $item_id, int $rule_id, int $rule_type): bool {
+	return $item_id === 17 && $rule_id === 3;
 }
 function generate_hash(): string {
 	return str_repeat('a', 32);

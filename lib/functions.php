@@ -5492,6 +5492,31 @@ function _move_item_swap_sequence(string $table_name, int $current_id, int $othe
 }
 
 /**
+ * item_belongs_to_parent - checks that a row belongs to the parent that a request
+ * names, and tells the user when it does not.  A stale page can name a row that was
+ * deleted or that another parent owns.
+ *
+ * @param string                   $table_name The table that contains the row
+ * @param int                      $item_id    The id of the row
+ * @param array<string,int|string> $parent     The parent columns and their values
+ * @param string                   $message    The translated message for the user
+ *
+ * @return bool True when the row belongs to the parent
+ */
+function item_belongs_to_parent(string $table_name, int $item_id, array $parent, string $message) : bool {
+	$params = [];
+	$where  = build_where_from_array($parent, $params);
+
+	if (db_fetch_cell_prepared("SELECT COUNT(*) FROM $table_name WHERE $where AND id = ?", [...array_values($params), $item_id]) > 0) {
+		return true;
+	}
+
+	raise_message('item_parent_mismatch', $message, MESSAGE_LEVEL_ERROR);
+
+	return false;
+}
+
+/**
  * move_item_down - moves an item down by swapping it with the item below it
  *
  * @param string $table_name  The table name that contains the target id
