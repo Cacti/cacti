@@ -340,8 +340,9 @@ if ($poller_id == 1) {
 	$active_profiles = read_config_option('active_profiles');
 }
 
-// assume a scheduled task of either 60 or 300 seconds
-$poller_runs = intval($cron_interval / $poller_interval);
+// assume a scheduled task of either 60 or 300 seconds, which can be shorter than
+// the Poller Interval; the check for running too often then skips the runs between
+$poller_runs = max(1, intval($cron_interval / $poller_interval));
 
 if ($active_profiles != 1) {
 	$sql_where = "WHERE rrd_next_step <= $poller_interval AND h.disabled = '' AND pi.poller_id = $poller_id";
