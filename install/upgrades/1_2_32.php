@@ -250,7 +250,9 @@ function upgrade_1_2_32_admin_notifications() {
 			array($hash));
 
 		/* the instance and its counters are written together, so a retry neither loses nor repeats them */
-		db_begin_transaction();
+		if (!db_begin_transaction()) {
+			continue;
+		}
 
 		if ($imported) {
 			$status = db_install_execute('INSERT INTO admin_notifications_state

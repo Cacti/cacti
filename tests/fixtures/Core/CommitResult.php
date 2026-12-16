@@ -5,8 +5,9 @@
  * Runs one unchanged function that saves in a transaction, with database calls
  * that succeed and a commit that succeeds or fails.
  *
- * Arguments: the scenario, and 1 or 0 for the result of the commit. Prints the
- * result, the transaction calls, the raised messages and the deleted settings.
+ * Arguments: the scenario, and 1 or 0 for the result of the commit, or
+ * "no begin" when the transaction does not start. Prints the result, the
+ * transaction calls, the raised messages and the deleted settings.
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -50,7 +51,7 @@ function commit_result_rows(string $sql) : array {
 function db_begin_transaction() : bool {
 	$GLOBALS['transactions'][] = 'begin';
 
-	return true;
+	return $GLOBALS['argv'][2] !== 'no begin';
 }
 
 function db_commit_transaction() : bool {

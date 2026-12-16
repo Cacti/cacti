@@ -8,8 +8,8 @@
 
 require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 
-function commit_result(string $scenario, bool $commit): array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/CommitResult.php', [$scenario, $commit ? '1' : '0']);
+function commit_result(string $scenario, string $commit): array {
+	return cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/CommitResult.php', [$scenario, $commit]);
 }
 
 dataset('commit results', [
@@ -23,9 +23,13 @@ dataset('commit results', [
 ]);
 
 test('a commit that succeeds is reported', function (string $scenario, array $success) {
-	expect(commit_result($scenario, true))->toMatchArray($success + ['transactions' => ['begin', 'commit']]);
+	expect(commit_result($scenario, '1'))->toMatchArray($success + ['transactions' => ['begin', 'commit']]);
 })->with('commit results');
 
 test('a commit that fails is rolled back and reported', function (string $scenario, array $success, array $failure) {
-	expect(commit_result($scenario, false))->toMatchArray($failure + ['transactions' => ['begin', 'commit', 'rollback']]);
+	expect(commit_result($scenario, '0'))->toMatchArray($failure + ['transactions' => ['begin', 'commit', 'rollback']]);
 })->with('commit results');
+
+test('the 1.2.32 upgrade moves nothing without a transaction', function () {
+	expect(commit_result('upgrade', 'no begin'))->toMatchArray(['transactions' => ['begin'], 'deleted' => []]);
+});

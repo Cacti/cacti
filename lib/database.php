@@ -2245,6 +2245,10 @@ function db_rollback_transaction($db_conn = false) {
 		}
 	}
 
+	if (!$db_conn->inTransaction()) {
+		return false;
+	}
+
 	return $db_conn->rollBack();
 }
 

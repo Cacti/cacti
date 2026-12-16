@@ -13,7 +13,7 @@
 */
 
 /*
- * Tests for db_commit_transaction() in lib/database.php.
+ * Tests for db_commit_transaction() and db_rollback_transaction() in lib/database.php.
  *
  * The in-transaction check once asked the default pooled connection instead
  * of the connection that was passed in, so a transaction on another connection
@@ -31,6 +31,7 @@ class FakeDbCommitConn {
 	public $asked         = 0;
 	public $prepared      = array();
 	public $commit_called = false;
+	public $rolled_back   = false;
 
 	public function __construct($active) {
 		$this->active = $active;
@@ -50,6 +51,17 @@ class FakeDbCommitConn {
 
 	public function commit() {
 		$this->commit_called = true;
+
+		return true;
+	}
+
+	// PDO throws here when no transaction is active
+	public function rollBack() {
+		if (!$this->active) {
+			throw new PDOException('There is no active transaction');
+		}
+
+		$this->rolled_back = true;
 
 		return true;
 	}
@@ -95,4 +107,13 @@ test('db_commit_transaction does not commit when the passed connection has no ac
 
 	expect($idle_conn->asked)->toBe(1);
 	expect($idle_conn->commit_called)->toBeFalse();
+});
+
+test('db_rollback_transaction rolls back the passed connection', function () {
+	expect(db_rollback_transaction($this->passed_conn))->toBeTrue();
+	expect($this->passed_conn->rolled_back)->toBeTrue();
+});
+
+test('db_rollback_transaction returns false when the server already ended the transaction', function () {
+	expect(db_rollback_transaction(new FakeDbCommitConn(false)))->toBeFalse();
 });
