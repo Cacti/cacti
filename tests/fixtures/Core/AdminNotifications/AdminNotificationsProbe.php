@@ -200,6 +200,7 @@ if (getenv('CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB')) {
 	/* the remote database plays the main Cacti server, which keeps the receipts of the batches it was sent */
 	preg_match('/^CREATE TABLE `admin_notifications_receipts`.*?;$/ms', file_get_contents($root . '/cacti.sql'), $receipts);
 	db_execute('DROP TABLE IF EXISTS admin_notifications_receipts', true, $remote);
+	ok(admin_notifications_recover($main, $remote, 2) === true, 'a main server without the receipts table needs no recovery');
 	db_execute(rtrim($receipts[0], ';'), true, $remote);
 
 	/* the default database is the offline Data Collector's own, and the remote database plays the main Cacti server */
@@ -240,6 +241,27 @@ if (getenv('CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB')) {
 	/* an instance whose pattern the Data Collector no longer has becomes a discovery on the main Cacti server */
 	db_execute_prepared('INSERT INTO admin_notifications_state (hash, notification_id, instance, last_logged, pending_logged) VALUES (?, 999999, ?, 5000, 3)', array(admin_notification_hash('orphan_instance'), 'orphan_instance'));
 	ok(admin_notifications_recover($main, $remote, 2) === true && db_fetch_cell('SELECT total_logged FROM admin_notifications WHERE pattern = "orphan_instance" AND discovered = "on"', '', true, $remote) == 3, 'an instance without a pattern is registered as a discovery');
+
+	/* A failed registration, state write or staging update must leave the batch recoverable. */
+	$orphan = 'INSERT INTO admin_notifications_state (hash, notification_id, instance, last_logged, pending_logged) VALUES (?, 999999, ?, 5000, 3)';
+	foreach (array('recover_unregistrable', 'recover_unsaved', 'recover_unreset') as $instance) {
+		db_execute_prepared($orphan, array(admin_notification_hash($instance), $instance));
+	}
+	db_execute("CREATE TRIGGER probe_recover_unregistrable BEFORE INSERT ON admin_notifications FOR EACH ROW BEGIN IF NEW.pattern = 'recover_unregistrable' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END", true, $remote);
+	db_execute("CREATE TRIGGER probe_recover_unsaved BEFORE INSERT ON admin_notifications_state FOR EACH ROW BEGIN IF NEW.instance = 'recover_unsaved' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END", true, $remote);
+	db_execute("CREATE TRIGGER probe_recover_unreset BEFORE UPDATE ON admin_notifications_state FOR EACH ROW BEGIN IF NEW.instance = 'recover_unreset' AND NEW.pending_logged < OLD.pending_logged THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END");
+	ok(admin_notifications_recover($main, $remote, 2) === false, 'a recovery that could not send everything reports it');
+	ok(db_fetch_cell('SELECT COUNT(*) FROM admin_notifications_state WHERE pending_logged + recovery_logged = 3 AND instance IN ("recover_unregistrable", "recover_unsaved", "recover_unreset")') == 3, 'what was not sent stays on the Data Collector for the next recovery');
+	ok(db_fetch_cell('SELECT COALESCE(SUM(total_logged), 0) FROM admin_notifications WHERE pattern = "recover_unsaved"', '', true, $remote) == 0, 'an instance whose state was not written adds nothing to the totals');
+	db_execute('DROP TRIGGER probe_recover_unregistrable', true, $remote);
+	db_execute('DROP TRIGGER probe_recover_unsaved', true, $remote);
+	db_execute('DROP TRIGGER probe_recover_unreset');
+
+	$recovered = 'SELECT COUNT(*) FROM admin_notifications WHERE pattern IN ("recover_unregistrable", "recover_unsaved", "recover_unreset") AND total_logged = 3';
+	ok(admin_notifications_recover($main, $remote, 2) === true && db_fetch_cell($recovered, '', true, $remote) == 3, 'a retry delivers each failed batch after the errors clear');
+	ok(admin_notifications_recover($main, $remote, 2) === true && db_fetch_cell($recovered, '', true, $remote) == 3, 'another retry leaves all three totals unchanged');
+	db_execute('DELETE FROM admin_notifications_state WHERE instance IN ("recover_unregistrable", "recover_unsaved", "recover_unreset")');
+
 	/* a batch the main Cacti server committed, but the Data Collector could not acknowledge, is not counted again */
 	db_execute_prepared('INSERT INTO admin_notifications_state (hash, notification_id, instance, last_logged, pending_logged) VALUES (?, 999999, ?, 5000, 4)', array(admin_notification_hash('recover_unacked'), 'recover_unacked'));
 	db_execute("CREATE TRIGGER probe_recover_unacked BEFORE UPDATE ON admin_notifications_state FOR EACH ROW BEGIN IF NEW.instance = 'recover_unacked' AND NEW.recovery_logged = 0 AND OLD.recovery_logged > 0 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END");
