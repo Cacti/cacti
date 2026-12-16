@@ -25,6 +25,7 @@ beforeEach(function () {
 
 	// Redirect cacti_log() to a temp file and serve every option it reads from
 	// the CLI option cache so nothing reaches the (absent) test database.
+	$this->config  = $config;
 	$this->logfile = tempnam(sys_get_temp_dir(), 'ss-log-');
 
 	$config[OPTIONS_CLI]['path_cactilog']          = $this->logfile;
@@ -35,6 +36,10 @@ beforeEach(function () {
 });
 
 afterEach(function () {
+	global $config;
+
+	$config = $this->config;
+
 	if (!empty($this->logfile) && file_exists($this->logfile)) {
 		unlink($this->logfile);
 	}
