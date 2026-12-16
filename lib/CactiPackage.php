@@ -22,7 +22,6 @@
  +-------------------------------------------------------------------------+
 */
 
-require_once __DIR__ . '/CactiFilesystem.php';
 require_once __DIR__ . '/import.php';
 require_once __DIR__ . '/xml.php';
 
@@ -139,8 +138,11 @@ final class CactiPackage {
 		$found = ['identical' => [], 'different' => [], 'missing' => [], 'refused' => []];
 
 		foreach ($package->files as $name => $file) {
-			if ($file['type'] !== 'template') {
-				$found[self::compareFile($base, $name, $file['sha256'])][] = $name;
+			$destination = import_package_file_destination($name, $base);
+
+			// The import reads any other file as a template, whatever type it claims.
+			if ($destination !== null || $file['type'] !== 'template') {
+				$found[self::compareFile($destination ?? false, $file['sha256'])][] = $name;
 			}
 		}
 
@@ -176,12 +178,14 @@ final class CactiPackage {
 		foreach ($entries as $entry) {
 			$contents  = (string) base64_decode(self::text($entry, 'data'), true);
 			$signature = (string) base64_decode(self::text($entry, 'filesignature'), true);
+			$name      = self::text($entry, 'name');
 
-			$files[self::text($entry, 'name')] = [
+			// When a name is repeated the import keeps the last file, after checking them all.
+			$files[$name] = [
 				'type'   => self::text($entry, 'type'),
 				'sha256' => hash('sha256', $contents),
 				'size'   => strlen($contents),
-				'signed' => openssl_verify($contents, $signature, $public_key, OPENSSL_ALGO_SHA256) === 1,
+				'signed' => openssl_verify($contents, $signature, $public_key, OPENSSL_ALGO_SHA256) === 1 && ($files[$name]['signed'] ?? true),
 			];
 		}
 
@@ -191,14 +195,9 @@ final class CactiPackage {
 	/**
 	 * @return 'identical'|'different'|'missing'|'refused'
 	 */
-	private static function compareFile(string $base, string $name, string $sha256) : string {
-		if (!preg_match('#^(scripts|resource)/#', $name)) {
-			return 'refused';
-		}
-
-		$file = CactiFilesystem::resolveWithin($base, $name);
-
-		if ($file === null) {
+	private static function compareFile(string|false $file, string $sha256) : string {
+		// The import does not write through a symbolic link.
+		if ($file === false || is_link($file)) {
 			return 'refused';
 		}
 

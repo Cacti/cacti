@@ -18,95 +18,19 @@
  *
  * The guard resolves the target directory with realpath() and verifies it
  * falls within CACTI_PATH_BASE/scripts or CACTI_PATH_BASE/resource before
- * allowing any file write.  These tests verify that pattern is present and
- * exercise the boundary logic in isolation.
+ * allowing any file write.  These tests run that check on a temporary tree.
  */
 
-// --- source-scan helpers ---
+require_once dirname(__DIR__, 4) . '/lib/import.php';
 
-function getImportPackageSource(): string {
-	$src = file_get_contents(__DIR__ . '/../../../../lib/import.php');
-	expect($src)->not->toBeFalse('Failed to read lib/import.php');
-	return $src;
-}
+test('import_package() asks for the destination of every file and rejects a refused one', function () {
+	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/lib/import.php');
 
-// --- source-scan: guard structure is present ---
-
-test('import.php boundary guard resolves target dir with realpath', function () {
-	$src = getImportPackageSource();
-	expect($src)->toMatch('/\$resolved_dir\s*=\s*false\s*;/');
-	expect($src)->toMatch('/\$target_dir\s*=\s*dirname\(\$filename\)\s*;/');
-	expect($src)->toMatch('/\$resolved_dir\s*=\s*realpath\(\$target_dir\)/');
+	expect($source)->toMatch('/\$filename = import_package_file_destination\(\$name\);\s+if \(\$filename === false\) \{[^}]+continue;\s+\}/');
 });
 
-test('import.php boundary guard resolves both scripts and resource bases', function () {
-	$src = getImportPackageSource();
-	expect($src)->toContain("realpath(CACTI_PATH_BASE . '/scripts')");
-	expect($src)->toContain("realpath(CACTI_PATH_BASE . '/resource')");
-});
-
-test('import.php guard blocks when resolved_dir is false', function () {
-	$src = getImportPackageSource();
-	expect($src)->toContain('$resolved_dir === false');
-});
-
-test('import.php guard verifies resolved dir is inside each allowed base', function () {
-	$src = getImportPackageSource();
-	expect($src)->toMatch('/str_starts_with\(\s*\$normalized_resolved,\s*\$normalized_scripts\s*\.\s*\'\/\'\s*\)/');
-	expect($src)->toMatch('/str_starts_with\(\s*\$normalized_resolved,\s*\$normalized_resource\s*\.\s*\'\/\'\s*\)/');
-});
-
-test('import.php guard logs FATAL on boundary violation', function () {
-	$src = getImportPackageSource();
-	expect($src)->toContain("cacti_log('FATAL: Package file destination outside allowed boundaries:");
-});
-
-test('import.php uses a segment-aware fast reject before the ancestor boundary check', function () {
-	$src = getImportPackageSource();
-	expect($src)->toMatch('/preg_match\(\s*[\'"]#\(\^\|\/\)\\\\\.\\\\\.\(\/\|\$\)#[\'"]\s*,\s*\$normalized_name\s*\)/');
-	expect($src)->toMatch('/str_contains\(\s*\$name\s*,\s*chr\(0\)\s*\)/');
-});
-
-// --- inline boundary logic with real temp filesystem ---
-
-/*
- * Replicates the guard logic from import_package() so it can be exercised
- * in isolation without loading the full Cacti bootstrap.
- */
 function importBoundaryAllowed(string $base, string $name): bool {
-	if (strpos($name, chr(0)) !== false) {
-		return false;
-	}
-
-	$filename              = $base . "/$name";
-	$allowed_base_scripts  = realpath($base . '/scripts');
-	$allowed_base_resource = realpath($base . '/resource');
-	$target_dir            = dirname($filename);
-	$resolved_dir          = false;
-
-	while ($target_dir !== dirname($target_dir)) {
-		$resolved_dir = realpath($target_dir);
-
-		if ($resolved_dir !== false) {
-			break;
-		}
-
-		$target_dir = dirname($target_dir);
-	}
-
-	if ($resolved_dir === false) {
-		return false;
-	}
-
-	$normalized_resolved = rtrim(str_replace('\\', '/', $resolved_dir), '/');
-	$normalized_scripts  = ($allowed_base_scripts === false ? false : rtrim(str_replace('\\', '/', $allowed_base_scripts), '/'));
-	$normalized_resource = ($allowed_base_resource === false ? false : rtrim(str_replace('\\', '/', $allowed_base_resource), '/'));
-	$in_scripts          = $normalized_scripts !== false
-		&& ($normalized_resolved === $normalized_scripts || strpos($normalized_resolved, $normalized_scripts . '/') === 0);
-	$in_resource         = $normalized_resource !== false
-		&& ($normalized_resolved === $normalized_resource || strpos($normalized_resolved, $normalized_resource . '/') === 0);
-
-	return $in_scripts || $in_resource;
+	return is_string(import_package_file_destination($name, $base));
 }
 
 /*
@@ -120,6 +44,7 @@ function makeTempBase(): string {
 	mkdir($tmp . '/scripts',  0755, true);
 	mkdir($tmp . '/resource', 0755, true);
 	mkdir($tmp . '/webroot',  0755, true);
+
 	return $tmp;
 }
 
@@ -245,4 +170,18 @@ test('missing scripts/ directory in base causes scripts/ writes to be blocked', 
 	expect(importBoundaryAllowed($base, 'scripts/file.sh'))->toBeFalse();
 	rmdir($base . '/resource');
 	rmdir($base);
+});
+
+test('a directory that links outside the allowed bases is blocked', function () {
+	$base = makeTempBase();
+	symlink($base . '/webroot', $base . '/scripts/out');
+
+	expect(importBoundaryAllowed($base, 'scripts/out/evil.php'))->toBeFalse();
+
+	unlink($base . '/scripts/out');
+	removeTempBase($base);
+});
+
+test('a file outside scripts and resource is read as a template, not written', function () {
+	expect(import_package_file_destination('Sample.xml', sys_get_temp_dir()))->toBeNull();
 });

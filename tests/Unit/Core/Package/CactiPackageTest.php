@@ -178,8 +178,21 @@ test('a Package past the import size limit is refused before it is read', functi
 	expect(CactiPackage::inspect($path)->error)->toBe('unreadable');
 });
 
+test('a repeated name does not hide a file with a bad signature', function () : void {
+	[$path] = cacti_package_file(['scripts/unsigned.php' => ['script', 'a'], 'scripts/signed.php' => ['script', 'b']]);
+
+	$key    = '';
+	$data   = import_read_package_data($path, $key, true);
+	$method = new ReflectionMethod(CactiPackage::class, 'files');
+
+	$data['files']['file'][1]['name'] = 'scripts/unsigned.php';
+
+	expect(array_column($method->invoke(null, $data, $key), 'signed'))->toBe([false]);
+});
+
 test('the files are compared with the installed ones', function () : void {
 	$base = $this->dir . '/base';
+	mkdir($base . '/resource');
 	file_put_contents($base . '/scripts/same.php', 'same');
 	file_put_contents($base . '/scripts/old.php', 'installed');
 	file_put_contents($this->dir . '/outside.php', 'outside');
@@ -194,14 +207,16 @@ test('the files are compared with the installed ones', function () : void {
 		'scripts/link.php'         => ['script', 'outside'],
 		'scripts/../../escape.php' => ['script', 'bad'],
 		'include/config.php'       => ['script', 'bad'],
+		'scripts/claimed.php'      => ['template', 'new'],
+		'scripts/./same.php'       => ['script', 'changed'],
 	]);
 
 	$result = CactiPackage::compareWithInstalled($path, $base);
 
 	expect($result->error)->toBe('untrusted_key')
 		->and($result->identical)->toBe(['scripts/same.php'])
-		->and($result->different)->toBe(['scripts/old.php'])
-		->and($result->missing)->toBe(['scripts/new.php', 'resource/new/new.xml'])
+		->and($result->different)->toBe(['scripts/old.php', 'scripts/./same.php'])
+		->and($result->missing)->toBe(['scripts/new.php', 'resource/new/new.xml', 'scripts/claimed.php'])
 		->and($result->refused)->toBe(['scripts/link.php', 'scripts/../../escape.php', 'include/config.php']);
 });
 

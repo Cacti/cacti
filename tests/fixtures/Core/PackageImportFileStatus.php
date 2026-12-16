@@ -44,7 +44,7 @@ function import_read_package_data(string $file, mixed &$key, bool $preview) : ar
 	]]]];
 }
 
-foreach (['import_public_key_meets_minimum', 'import_write_blocked_by_symlink', 'import_package'] as $function) {
+foreach (['import_public_key_meets_minimum', 'import_write_blocked_by_symlink', 'import_package_file_destination', 'import_package'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/import.php', $function, __NAMESPACE__);
 }
 define('IMPORT_PACKAGE_KEY_MIN_BITS', 2048);
