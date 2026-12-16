@@ -31,16 +31,18 @@ function db_fetch_assoc(string $sql) : array|false {
 	return $GLOBALS['fixture_tables'][$table] ?? [['source' => $table]];
 }
 
-function replicate_out_table(mixed $db_conn, array &$data, string $table, int $remote_poller_id, bool $truncate = true, mixed $exclude = false) : void {
+function replicate_out_table(mixed $db_conn, array &$data, string $table, int $remote_poller_id, bool $truncate = true, mixed $exclude = false) : bool {
 	check($db_conn === $GLOBALS['fixture_connection'] && $remote_poller_id === 2, 'Wrong collector for ' . $table);
 
 	if ($data === [['filtered' => true]]) {
-		return;
+		return true;
 	}
 
 	check($truncate && $exclude === false, 'Expected table replacement for ' . $table);
 	check(!array_key_exists($table, $GLOBALS['fixture_replicated']), 'Duplicated table ' . $table);
 	$GLOBALS['fixture_replicated'][$table] = $data;
+
+	return true;
 }
 
 function cacti_log(string $message, bool $output = false, string $environ = 'CMDPHP') : void {
@@ -75,7 +77,11 @@ function db_execute(string $sql, bool $log, mixed $db_conn) : bool {
 function replicate_table_to_poller(mixed $db_conn, array &$data, string $table) : void {
 }
 
-function replicate_out_stale_poller_items(mixed $db_conn, int $remote_poller_id) : void {
+function replicate_out_admin_notifications(mixed $db_conn, int $remote_poller_id) : void {
+}
+
+function replicate_out_stale_poller_items(mixed $db_conn, int $remote_poller_id) : bool {
+	return true;
 }
 
 function api_plugin_hook_function(string $hook, array $args) : void {

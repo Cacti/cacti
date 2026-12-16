@@ -26,6 +26,13 @@ require('./include/global.php');
 
 set_default_action();
 
+// a list posted in place of the text is read as empty, as on the sign-in form
+foreach (['password', 'password_confirm', 'current_password', 'ref'] as $field) {
+	if (!is_string(gnrv($field))) {
+		srv($field, '');
+	}
+}
+
 $action = grv('action');
 
 switch ($action) {

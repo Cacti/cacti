@@ -211,11 +211,182 @@ function debug(string $message) : void {
 	}
 }
 
+/**
+ * Lists the RRDfiles that Data Sources use, with one query for the whole run.
+ *
+ * Every spelling of a path counts, and a link leads to the file behind it. When
+ * get_data_source_path() refuses a stored path, the Data Source uses a generated
+ * path, whose file name ends with the id of the Data Source.
+ *
+ * @return array|false False when the query failed, or these lists, held in the keys:
+ *                     files     - the real paths of the files, in lower case
+ *                     names     - the file names of all paths, in lower case
+ *                     copied    - the file names of the paths that get_data_source_path() accepts
+ *                     generated - the ids of the Data Sources that use a generated path
+ */
+function get_used_rrdfiles() : array|false {
+	// the cast lets the tables have different collations; the first row is always present, so no rows mean that the query failed
+	$rows = db_fetch_assoc('SELECT "" AS path, 0 AS local_data_id
+		UNION ALL
+		SELECT CAST(data_source_path AS BINARY), local_data_id
+		FROM data_template_data
+		WHERE local_data_id > 0
+		UNION ALL
+		SELECT CAST(rrd_path AS BINARY), local_data_id
+		FROM poller_item
+		WHERE rrd_path != ""');
+
+	if (!is_array($rows) || !cacti_sizeof($rows)) {
+		return false;
+	}
+
+	$used     = ['files' => [], 'names' => [], 'copied' => [], 'generated' => []];
+	$accepted = [];
+
+	foreach ($rows as $row) {
+		$stored = (string) $row['path'];
+
+		if (!isset($accepted[$stored])) {
+			$path = str_contains($stored, '/') ? $stored : '<path_rra>/' . $stored;
+			$path = str_replace('<path_rra>/', CACTI_PATH_RRA . '/', $path);
+
+			$accepted[$stored] = $stored !== '' && data_source_path_within_rra($path) && data_source_path_is_clean($path);
+
+			if ($accepted[$stored]) {
+				$used['copied'][basename($path)] = true;
+			}
+
+			$path = str_replace(['<path_rra>', '<path_cacti>'], [CACTI_PATH_RRA, CACTI_PATH_BASE], trim($stored));
+
+			// a backslash separates folders on Windows and can be part of a name elsewhere
+			foreach ($path === '' ? [] : array_unique([$path, str_replace('\\', '/', $path)]) as $file) {
+				if (!preg_match('~^(?:[/\\\\]|[a-z]:)~i', $file)) {
+					$file = CACTI_PATH_RRA . '/' . $file;
+				}
+
+				$used['names'][strtolower(basename($file))] = true;
+
+				$file = realpath($file);
+
+				if ($file !== false) {
+					$used['files'][strtolower($file)] = true;
+				}
+			}
+		}
+
+		if (!$accepted[$stored]) {
+			$used['generated'][(int) $row['local_data_id']] = true;
+		}
+	}
+
+	return $used;
+}
+
+/**
+ * Checks whether the backup folder is the RRA folder, lies in it or holds it.
+ *
+ * @param string $directory The backup folder.
+ *
+ * @return bool True when it does, or when one of the folders cannot be found.
+ */
+function spike_folder_holds_rrdfiles(string $directory) : bool {
+	$folders = [];
+
+	foreach ([$directory, CACTI_PATH_RRA] as $folder) {
+		$folder = realpath($folder);
+
+		if ($folder === false) {
+			return true;
+		}
+
+		$folders[] = rtrim(strtolower(str_replace('\\', '/', $folder)), '/') . '/';
+	}
+
+	return str_starts_with($folders[0], $folders[1]) || str_starts_with($folders[1], $folders[0]);
+}
+
+/**
+ * Checks whether the number in the name of a file is one that Spikekill gives.
+ *
+ * Until 1.2.31 it was a decimal random number. Only numbers of nine or ten digits are
+ * accepted, which nearly all were, and none that reads as a date or is close to the time
+ * of the file, because an administrator can name a copy like that.
+ *
+ * @param string $seed  The number.
+ * @param int    $mtime The modification time of the file.
+ *
+ * @return bool True when Spikekill can have given the number.
+ */
+function is_spike_seed(string $seed, int $mtime) : bool {
+	if (preg_match('/^[0-9a-f]{16}$/D', $seed)) {
+		return true;
+	}
+
+	return preg_match('/^[1-9][0-9]{8,9}$/D', $seed) && (int) $seed <= 2147483647 && abs((int) $seed - $mtime) > 86400 &&
+		!preg_match('/^20[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])([01][0-9]|2[0-3])$/D', $seed);
+}
+
+/**
+ * Checks whether a file in the backup folder is one that Spikekill made. The
+ * folder is a setting, so it can also hold other files, or be the RRA folder.
+ * In case of doubt the file stays: an old backup does less harm than a lost RRDfile.
+ *
+ * @param string     $filepath The path of the file.
+ * @param int        $mtime    The modification time of the file.
+ * @param bool       $shared   The result of spike_folder_holds_rrdfiles() for the folder.
+ * @param array|null $used     The result of get_used_rrdfiles(), read when a file needs it.
+ *
+ * @return bool True when Spikekill made the file.
+ */
+function is_spike_backup(string $filepath, int $mtime, bool $shared, array|false|null &$used) : bool {
+	$file = basename($filepath);
+
+	if (preg_match('/^(.+)\.(dump|backup|rrd)\.([0-9a-f]+)(\.rrd)?$/D', $file, $matches) && isset($matches[4]) == ($matches[2] == 'backup')) {
+		$original = $matches[1] . '.rrd';
+		$made     = is_spike_seed($matches[3], $mtime);
+
+		if ($made && $matches[2] == 'dump' && strlen($matches[3]) != 16) {
+			$made = str_contains((string) @file_get_contents($filepath, false, null, 0, 1024), '<!DOCTYPE rrd');
+		}
+	} else {
+		// the first copy has the name of the RRDfile, so among RRDfiles nothing tells it from one
+		$original = '';
+		$made     = !$shared && str_ends_with($file, '.rrd');
+	}
+
+	if (!$made) {
+		return false;
+	}
+
+	if ($used === null) {
+		$used = get_used_rrdfiles();
+	}
+
+	$real = realpath($filepath);
+
+	// whatever its name is, a file that a Data Source uses is not a copy
+	if ($used === false || $real === false || isset($used['files'][strtolower($real)])) {
+		return false;
+	}
+
+	if ($original !== '') {
+		// next to RRDfiles, also ask for the RRDfile it was made from, in case the list is not complete
+		return !isset($used['names'][strtolower($file)]) && (!$shared || isset($used['names'][strtolower($original)]));
+	}
+
+	if (preg_match('/(?:^|_)([0-9]+)\.rrd$/D', $file, $matches) && isset($used['generated'][(int) $matches[1]])) {
+		return false;
+	}
+
+	return isset($used['copied'][$file]);
+}
+
 function purge_spike_backups() : mixed {
 	$directory = read_config_option('spikekill_backupdir');
 	$retention = intval(read_config_option('spikekill_purge'));
 
 	$purges = 0;
+	$used   = null;
 
 	if (empty($retention)) {
 		return false;
@@ -227,13 +398,15 @@ function purge_spike_backups() : mixed {
 		$files = array_diff(scandir($directory), ['.', '..']);
 
 		if (cacti_sizeof($files)) {
+			$shared = spike_folder_holds_rrdfiles($directory);
+
 			foreach ($files as $file) {
 				$filepath = $directory . '/' . $file;
 
-				if (is_file($filepath) && str_contains($filepath, 'rrd')) {
+				if (is_file($filepath) && !is_link($filepath)) {
 					$mtime = filemtime($filepath);
 
-					if ($mtime < $earlytime) {
+					if ($mtime !== false && $mtime < $earlytime && is_spike_backup($filepath, $mtime, $shared, $used)) {
 						if (is_writable($filepath)) {
 							unlink($filepath);
 							$purges++;

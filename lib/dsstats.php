@@ -1367,10 +1367,8 @@ function dsstats_rrdtool_execute(string $command, array $rrd_process, int $timeo
 
 		$pipes = $rrd_process[1];
 
-		$command .= "\r\n";
-		$return_code = fwrite($pipes[0], $command);
-
 		if (is_resource($pipes[1])) {
+			fwrite($pipes[0], $command . "\r\n");
 			$stdout = cacti_rrdtool_read_answer($pipes[1], $timeout, 'The remaining Data Sources of this DSStats process are skipped.', 'DSSTATS');
 
 			// end an RRDtool that has gone silent, the remaining files of this worker get no statistics

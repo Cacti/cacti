@@ -235,12 +235,18 @@ function spike_matrix_block(string $file, int $offset, string $body, spikekill $
 	}
 }
 
-foreach (['write', 'backup', 'restore', 'success'] as $mode) {
+foreach (['write', 'backup', 'copy', 'restore', 'success'] as $mode) {
 	$cases['dispatch-' . $mode] = static function () use ($mode, $root, $directory): void {
 		global $config;
 		$spiker          = spike_matrix_object();
 		$spiker->rrdfile = $directory . '/source.rrd';
 		file_put_contents($spiker->rrdfile, 'original-data');
+
+		// A directory has a mode, so the backup file is created before copy() rejects the source.
+		if ($mode === 'copy') {
+			$spiker->rrdfile = $directory;
+		}
+
 		$tool = $directory . '/dispatch.sh';
 		file_put_contents($tool, "#!/bin/sh\nexit " . ($mode === 'restore' ? '17' : '0') . "\n");
 		chmod($tool, 0700);
@@ -257,6 +263,12 @@ foreach (['write', 'backup', 'restore', 'success'] as $mode) {
 		$returnLine = substr_count(substr($source, 0, strpos($source, 'return !$this->is_error_set();', $end)), "\n") + 1;
 		$probe      = spike_matrix_block($file, $offset, $body, $spiker, '$xmlfile', '$continue = true; $output = true; $new_output = ["<rrd/>"]; $total = 0;', $returnLine);
 		$result     = $probe($mode === 'write' ? $directory . '/missing/dump.xml' : $directory . '/dump.xml');
+
+		if ($mode === 'copy') {
+			spike_matrix_assert(str_contains($spiker->get_errors(), 'Unable to backup'), 'Failed copy must stop the restore');
+			spike_matrix_assert(!file_exists($directory . '/' . basename($directory)), 'Failed copy left an empty backup');
+		}
+
 		spike_matrix_assert($result === ($mode === 'success'), 'Mutation failure must propagate to the caller: ' . $mode);
 		spike_matrix_assert(($spiker->get_errors() === '') === ($mode === 'success'), 'Mutation error channel is empty: ' . $mode);
 		spike_matrix_assert(str_contains($spiker->get_output(), 'Spikes Found and Remediated') === ($mode === 'success'), 'Failed mutation must not announce remediation');

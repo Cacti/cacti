@@ -1,0 +1,2 @@
+# dispatch: color_templates.php data_queries.php automation_graph_rules.php automation_tree_rules.php cdef.php vdef.php data_source_profiles.php automation_snmp.php data_sources.php data_input.php lib/functions.php lib/api_automation.php
+run_pest_probe tests/Unit/Ui/Utility/ChildRowParentTest.php '^((color_templates|data_queries|automation_graph_rules|automation_tree_rules|cdef|vdef|data_source_profiles|automation_snmp|data_sources|data_input|lib/functions|lib/api_automation)\.php|tests/Unit/Ui/Utility/ChildRowParentTest\.php)$'

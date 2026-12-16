@@ -63,3 +63,14 @@ test('invalid ID lists never reach the database', function () : void {
 	expect($verdict['invalid_results'])->toBe([false, false, false])
 		->and($verdict['invalid_query_count'])->toBe(0);
 });
+
+test('SNMP field and value lookups bind the snmp_query_id filter', function () : void {
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/automation_prepared_in_clause_probe.php', [], true);
+	$queries = $verdict['snmp_queries'];
+
+	expect($queries)->toHaveCount(2)
+		->and($queries[0][0])->toContain('AND snmp_query_id = ?')
+		->and($queries[0][1])->toBe([5, 8])
+		->and($queries[1][0])->toContain('AND snmp_query_id = ?')
+		->and($queries[1][1])->toBe([5, 'ifName', 8]);
+});
