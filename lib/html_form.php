@@ -189,7 +189,8 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
 				($field_array['size'] ?? '40'),
 				($field_array['type'] ?? 'text'),
 				($field_array['form_id'] ?? ''),
-				($field_array['placeholder'] ?? '')
+				($field_array['placeholder'] ?? ''),
+				(($field_array['type'] ?? '') === 'masked' ? ($field_array['friendly_name'] ?? '') : '')
 			);
 
 			break;
@@ -892,7 +893,14 @@ function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, m
 		$prev_val = $default_val;
 	}
 
-	print "<input type='$type' " . ($type === 'password' || $type === 'password_confirm' ? 'autocomplete="off" readonly onfocus="this.removeAttribute(\'readonly\');"' : '') . ($title != '' ? ' title="' . htmle($title) . '"' : '');
+	// a masked field hides its value on the screen only, and the button next to it shows it
+	if ($type === 'masked') {
+		print "<input type='password' autocomplete='new-password'";
+	} else {
+		print "<input type='$type' " . ($type === 'password' || $type === 'password_confirm' ? 'autocomplete="off" readonly onfocus="this.removeAttribute(\'readonly\');"' : '');
+	}
+
+	print($title != '' ? ' title="' . htmle($title) . '"' : '');
 
 	if (isset($_SESSION[SESS_ERROR_FIELDS])) {
 		if (!empty($_SESSION[SESS_ERROR_FIELDS][$form_name])) {
@@ -912,6 +920,10 @@ function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, m
 	}
 
 	print " id='$form_name' " . ($placeholder != '' ? "placeholder='" . htmle($placeholder) . "'" : '') . " name='$form_name' size='$form_size'" . (!empty($max_length) ? " maxlength='$max_length'" : '') . " value='" . htmle($prev_val) . "'>";
+
+	if ($type === 'masked') {
+		print " <button type='button' class='ui-button ui-corner-all ui-widget formUnmask' aria-controls='$form_name' aria-pressed='false' aria-label='" . trim(__esc('Show') . ' ' . htmle($title)) . "' title='" . __esc('Show') . "'><i class='ti ti-eye'></i></button>";
+	}
 }
 
 /**
