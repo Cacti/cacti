@@ -135,9 +135,9 @@ function draw_edit_form(array $array) : void {
 				}
 
 				if (isset($field_array['form_validation'])) {
-					$id = html_escape_attr($field_name);
+					$id = htmlspecialchars($field_name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
 
-					print "<label for='$id'>" . htmle($field_array['friendly_name']) . '</label>';
+					print "<label for='$id'>" . htmlspecialchars($field_array['friendly_name'], ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) . '</label>';
 
 					if ($field_array['form_validation']['help']) {
 						print "<span hidden id='{$id}_help'>" . htmle(strip_tags($field_array['description'])) . '</span>';
@@ -165,9 +165,9 @@ function draw_edit_form(array $array) : void {
 				draw_edit_control($field_name, $field_array);
 
 				if (isset($field_array['form_validation']['error'])) {
-					$id = html_escape_attr($field_name);
+					$id = htmlspecialchars($field_name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
 
-					print "<br><span role='alert'><a class='textError' id='{$id}_error' href='#$id'>" . htmle($field_array['form_validation']['error']) . '</a></span>';
+					print "<br><span role='alert'><a class='textError' id='{$id}_error' href='#$id'>" . htmlspecialchars($field_array['form_validation']['error'], ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) . '</a></span>';
 				}
 
 				// End content column
@@ -968,7 +968,10 @@ function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, m
 		}
 	}
 
-	print ($validation ? form_validation_attributes($form_name, $validation) : '') . " id='$form_name' " . ($placeholder != '' ? "placeholder='" . htmle($placeholder) . "'" : '') . " name='$form_name' size='$form_size'" . (!empty($max_length) ? " maxlength='$max_length'" : '') . " value='" . htmle($prev_val) . "'>";
+	// Validated fields contain literal text, including text that looks like an entity.
+	$value = $validation ? htmlspecialchars((string) $prev_val, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) : htmle($prev_val);
+
+	print ($validation ? form_validation_attributes($form_name, $validation) : '') . " id='$form_name' " . ($placeholder != '' ? "placeholder='" . htmle($placeholder) . "'" : '') . " name='$form_name' size='$form_size'" . (!empty($max_length) ? " maxlength='$max_length'" : '') . " value='" . $value . "'>";
 }
 
 /**
@@ -1447,7 +1450,10 @@ function form_text_area(string $form_name, mixed $prev_val, int $form_rows, int 
 		$placeholder = " placeholder='" . htmle($placeholder) . "'";
 	}
 
-	print "<textarea class='$class ui-state-default ui-corner-all' aria-multiline='true' cols='$form_columns' rows='$form_rows' id='$form_name' name='$form_name'" . ($validation ? form_validation_attributes($form_name, $validation) : '') . $on_change . $placeholder . '>' . htmle($prev_val) . '</textarea>';
+	// Validated fields contain literal text, including text that looks like an entity.
+	$value = $validation ? htmlspecialchars((string) $prev_val, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) : htmle($prev_val);
+
+	print "<textarea class='$class ui-state-default ui-corner-all' aria-multiline='true' cols='$form_columns' rows='$form_rows' id='$form_name' name='$form_name'" . ($validation ? form_validation_attributes($form_name, $validation) : '') . $on_change . $placeholder . '>' . $value . '</textarea>';
 }
 
 /**

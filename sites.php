@@ -270,9 +270,10 @@ function form_save() : void {
 
 		if ($result['errors']) {
 			raise_message(3);
-			header('Location: sites.php?action=edit&id=' . $id);
 
-			return;
+			foreach (array_keys($result['errors']) as $field) {
+				$_SESSION[SESS_ERROR_FIELDS][$field] = 3;
+			}
 		}
 
 		if (!is_error_message()) {

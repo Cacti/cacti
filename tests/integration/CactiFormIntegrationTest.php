@@ -39,6 +39,24 @@ it('hydrates and renders through the real Cacti form helpers', function () {
 		->and($html)->not->toContain("<form class='cactiForm'");
 });
 
+it('renders literal entity names, quotes and punctuation as form text', function () {
+	$text = 'West &amp; East "HQ" <2>';
+	$form = new CactiForm([
+		'campus' => ['method' => 'textbox', 'friendly_name' => $text, 'value' => $text, 'max_length' => 40, 'validate' => []],
+		'floor'  => ['method' => 'textarea', 'friendly_name' => 'Floor', 'value' => $text, 'textarea_rows' => 3, 'textarea_cols' => 40, 'validate' => []],
+	]);
+
+	ob_start();
+	$form->withoutFormTag()->render();
+	$document = new DOMDocument();
+	$document->loadHTML(ob_get_clean());
+	$page = new DOMXPath($document);
+
+	expect($page->evaluate('string(//label[@for="campus"])'))->toBe($text)
+		->and($page->evaluate('string(//input[@id="campus"]/@value)'))->toBe($text)
+		->and($page->evaluate('string(//textarea[@id="floor"])'))->toBe($text);
+});
+
 it('retains rejected requests for the matching named editor exactly once', function () {
 	$request = $_REQUEST;
 	$session = $_SESSION;
@@ -84,6 +102,7 @@ it('retains rejected requests for the matching named editor exactly once', funct
 			->and($page->evaluate('string(//input[@id="site_title"]/@aria-invalid)'))->toBe('true')
 			->and($page->evaluate('string(//input[@id="site_title"]/@aria-required)'))->toBe('true')
 			->and($page->evaluate('string(//a[@id="site_title_error"]/@href)'))->toBe('#site_title')
+			->and($page->evaluate('string(//a[@id="site_title_error"])'))->toBe($result['errors']['site_title'])
 			->and($page->evaluate('string(//textarea[@id="site_detail"])'))->toBe('cached & saved')
 			->and($page->evaluate('string(//select[@id="site_tz"]/option[@selected]/@value)'))->toBe('UTC')
 			->and($render($form)->evaluate('string(//input[@id="site_title"]/@value)'))->toBe('Original');

@@ -310,8 +310,14 @@ function form_save() : void {
 		$result = (new CactiForm($fields_host_edit))->named('device-' . $id)->submit();
 		$values = $result['values'];
 
+		// Keep the saved port and timeout for the positional API when SNMP is off.
+		$preserve = !$result['errors'] && $values['snmp_version'] === '0' && $id > 0;
+		$stored   = $preserve ? db_fetch_row_prepared('SELECT snmp_port, snmp_timeout FROM host WHERE id = ?', [$id]) : [];
+
 		if ($result['errors']) {
 			raise_message(3);
+		} elseif ($preserve && !$stored) {
+			raise_message(2);
 		} elseif ($values['snmp_version'] == 3 && (gnrv('snmp_password') != gnrv('snmp_password_confirm'))) {
 			raise_message(14);
 		} elseif ($values['snmp_version'] == 3 && (gnrv('snmp_priv_passphrase') != gnrv('snmp_priv_passphrase_confirm'))) {
@@ -319,20 +325,7 @@ function form_save() : void {
 		} else {
 			gfrv('host_template_id');
 
-			// The positional API still requires both values when SNMP is off.
-			// Keep the saved settings instead of accepting hidden request values.
-			if ($values['snmp_version'] === '0' && $id > 0) {
-				$stored = db_fetch_row_prepared('SELECT snmp_port, snmp_timeout FROM host WHERE id = ?', [$id]);
-
-				if (!$stored) {
-					raise_message(2);
-					header('Location: host.php?action=edit&id=' . $id);
-
-					return;
-				}
-
-				$values += $stored;
-			}
+			$values += $stored;
 
 			$host_id = api_device_save(
 				$id,
