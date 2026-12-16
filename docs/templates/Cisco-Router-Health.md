@@ -17,7 +17,7 @@ The graphs use SVG. Memory uses a fixed 0–100% axis and orange/gold lines. Tem
 
 ## Installation
 
-The health templates are available for testing from source. The earlier review package was contributor-signed and cannot be imported with Cacti’s standard trust settings. The installer retains the signed Cisco Router package until a maintainer packages and signs the new templates for develop. Leave signature verification enabled.
+The health templates are available for testing from source. The installer retains the signed Cisco Router package until a maintainer packages and signs the new templates for develop. Leave signature verification enabled.
 
 To test the health templates, copy the collector scripts and query files listed below into their matching directories in an isolated Cacti installation. From the Cacti root, run
 
@@ -27,7 +27,7 @@ php cli/import_template.php --filename=install/templates/Cisco_Router.xml
 
 The collector files are `scripts/ss_cisco_health.php`, `scripts/ss_memory_combined.php` and `scripts/ss_temperature_slots.php`. Query files are `resource/script_server/cisco_cellular_radio.xml`, `memory_combined.xml`, `qfp_memory_combined.xml`, `temperature_slots.xml`, and `resource/snmp_queries/cisco_qfp_processors.xml`. The poller account must be able to read them. Numeric OIDs are used; Cisco MIB files do not need to be installed.
 
-If you have already applied the HSRP interface and group fix, check the query and graph title after importing Cisco Router. If the import restored the old definitions, reapply the HSRP update before rediscovery.
+The HSRP graph title uses `|query_hsrpIndex|`. Before importing on a device with existing HSRP graphs, record each interface, group and poller OID. Disable the old data sources before rediscovery. Use the matching `resource/snmp_queries/cisco_hsrp.xml` with the `hsrpIndex` field and verify each new poller OID before resuming collection.
 
 For automatic graph creation, see [Cisco Router health automation](Cisco-Router-Health-Automation.md). The optional rule setup command and its JSON file ship in the source tree. Importing a package does not install or run them.
 

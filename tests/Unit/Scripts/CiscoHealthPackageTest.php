@@ -192,23 +192,34 @@ test('fahrenheit variants share Celsius data and convert every displayed value',
 	}
 });
 
-// Snapshot of the stock develop package: health additions must not replace it.
+test('importing the complete router template retains indexed HSRP titles', function () {
+	$source = simplexml_load_file(dirname(__DIR__, 3) . '/install/templates/Cisco_Router.xml');
+	$graph  = $source->hash_000104a2d2739703316d8ea8f327d7dadba784;
+
+	expect((string) $graph->name)->toBe('Cisco - HSRP State')
+		->and((string) $graph->graph->title)->toBe('|host_description| - HSRP State - |query_hsrpIndex|');
+});
+
+// Snapshot of native develop objects with the indexed HSRP title.
 test('health package preserves native develop stock templates and associations', function () {
-	$expected = json_decode(file_get_contents(dirname(__DIR__, 2) . '/fixtures/cisco-develop-stock.json'), true, 512, JSON_THROW_ON_ERROR);
-	$doc = new DOMDocument();
+	$expected                = json_decode(file_get_contents(dirname(__DIR__, 2) . '/fixtures/cisco-develop-stock.json'), true, 512, JSON_THROW_ON_ERROR);
+	$doc                     = new DOMDocument();
 	$doc->preserveWhiteSpace = false;
 	$doc->load(dirname(__DIR__, 3) . '/install/templates/Cisco_Router.xml');
 	$objects = [];
+
 	foreach ($doc->documentElement->childNodes as $node) {
 		if ($node instanceof DOMElement) {
 			$objects[$node->tagName] = $node;
 		}
 	}
+
 	foreach ($expected['objects'] as $hash => $digest) {
 		$this->assertArrayHasKey($hash, $objects);
 		$this->assertSame($digest, hash('sha256', $objects[$hash]->C14N()), $hash);
 	}
 	$defaults = [];
+
 	foreach ($objects as $hash => $object) {
 		if (str_starts_with($hash, 'hash_20') && $object->getElementsByTagName('default')->item(0)->textContent === 'on') {
 			$defaults[] = $object->getElementsByTagName('name')->item(0)->textContent;
@@ -218,6 +229,7 @@ test('health package preserves native develop stock templates and associations',
 	$host = $objects[$expected['host']];
 	$this->assertSame($expected['graph_templates'], $host->getElementsByTagName('graph_templates')->item(0)->textContent);
 	$queries = explode('|', $host->getElementsByTagName('data_queries')->item(0)->textContent);
+
 	foreach ($expected['data_queries'] as $query) {
 		$this->assertContains($query, $queries);
 	}
@@ -227,14 +239,14 @@ test('health package preserves native develop stock templates and associations',
 	$this->assertSame('developers@cacti.net', (string)$package->info->email);
 });
 
-
 test('Cisco package manifest metadata matches the archive', function () {
-	$root = dirname(__DIR__, 3);
-	$package = simplexml_load_string(gzdecode(file_get_contents($root . '/install/templates/Cisco_Router.xml.gz')));
+	$root     = dirname(__DIR__, 3);
+	$package  = simplexml_load_string(gzdecode(file_get_contents($root . '/install/templates/Cisco_Router.xml.gz')));
 	$manifest = json_decode(file_get_contents($root . '/install/templates/package.manifest'), true, 512, JSON_THROW_ON_ERROR);
-	$entries = array_values(array_filter($manifest['manifest'], static fn ($entry) => $entry['filename'] === 'Cisco_Router.xml.gz'));
+	$entries  = array_values(array_filter($manifest['manifest'], static fn ($entry) => $entry['filename'] === 'Cisco_Router.xml.gz'));
 	expect($entries)->toHaveCount(1);
 	$metadata = [];
+
 	foreach ($package->info->children() as $field => $value) {
 		if ($field !== 'name') {
 			$metadata[$field] = (string)$value;

@@ -5113,7 +5113,7 @@
 		<test_source></test_source>
 		<graph>
 			<t_title></t_title>
-			<title>|host_description| - HSRP State</title>
+			<title>|host_description| - HSRP State - |query_hsrpIndex|</title>
 			<t_vertical_label></t_vertical_label>
 			<vertical_label>HSRP State</vertical_label>
 			<t_image_format_id></t_image_format_id>

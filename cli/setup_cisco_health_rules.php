@@ -31,7 +31,7 @@ if (PHP_SAPI !== 'cli') {
 	http_response_code(403);
 	exit;
 }
-$options = array_slice($argv, 1);
+$options = array_slice($argv ?? [], 1);
 
 if (array_diff($options, ['--apply', '--help'])) {
 	fwrite(STDERR, "Unknown option\n");
@@ -52,11 +52,17 @@ if (!is_file($root . '/include/cli_check.php')) {
 chdir($root);
 require 'include/cli_check.php';
 require_once 'lib/api_automation.php';
-$spec        = json_decode(file_get_contents(__DIR__ . '/cisco_health_rules.json'), true, 512, JSON_THROW_ON_ERROR);
 $locked      = false;
 $transaction = false;
 
 try {
+	$json = file_get_contents(__DIR__ . '/cisco_health_rules.json');
+
+	if ($json === false) {
+		throw new RuntimeException('Cannot read the Cisco health rule definitions.');
+	}
+	$spec = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+
 	// CLI bootstrap uses a remote collector's local database by default.
 	if ((int)($config['poller_id'] ?? 1) > 1) {
 		if (empty($remote_db_cnn_id) || !db_switch_remote_to_main() || (int)db_fetch_cell('SELECT 1') !== 1) {
@@ -64,7 +70,7 @@ try {
 		}
 	}
 
-	if (count($spec) !== 27) {
+	if (!is_array($spec) || count($spec) !== 27) {
 		throw new RuntimeException('Expected 27 packaged rules.');
 	}
 	$template = (int) db_fetch_cell_prepared('SELECT id FROM host_template WHERE hash=?', ['cae6a879f86edacb2471055783bec6d0']);
@@ -92,6 +98,10 @@ try {
 		FROM automation_templates_rules AS atr
 		INNER JOIN automation_templates AS at ON at.id=atr.template_id
 		WHERE at.host_template=? AND atr.rule_type=1', [$template]) : [];
+
+	if (!is_array($linkedRules)) {
+		throw new RuntimeException('Cannot read linked Automation Template rules.');
+	}
 	$restricted = (bool)$linkedRules;
 	$linkedIds  = array_map('intval', array_column($linkedRules, 'rule_id'));
 	$plan       = [];
@@ -100,7 +110,7 @@ try {
 		$qid      = (int) db_fetch_cell_prepared('SELECT id FROM snmp_query WHERE hash=?', [$item['query_hash']]);
 		$variants = db_fetch_assoc_prepared('SELECT id FROM snmp_query_graph WHERE snmp_query_id=? AND hash=?', [$qid, $item['variant_hash']]);
 
-		if (!$qid || count($variants) !== 1) {
+		if (!$qid || !is_array($variants) || count($variants) !== 1) {
 			throw new RuntimeException('Missing imported query/variant: ' . $item['graph_type']);
 		}
 
@@ -115,9 +125,17 @@ try {
 		$found      = false;
 		$applicable = !$restricted;
 
+		if (!is_array($existing)) {
+			throw new RuntimeException('Cannot read existing rules for ' . $item['graph_type']);
+		}
+
 		foreach ($existing as $rule) {
 			$match    = db_fetch_assoc_prepared('SELECT sequence,operation,field,operator,pattern FROM automation_match_rule_items WHERE rule_id=? AND rule_type=? ORDER BY sequence,id', [$rule['id'], AUTOMATION_RULE_TYPE_GRAPH_MATCH]);
 			$criteria = db_fetch_assoc_prepared('SELECT sequence,operation,field,operator,pattern FROM automation_graph_rule_items WHERE rule_id=? ORDER BY sequence,id', [$rule['id']]);
+
+			if (!is_array($match) || !is_array($criteria)) {
+				throw new RuntimeException('Cannot read rule criteria for ' . $item['graph_type']);
+			}
 
 			// Compare values rather than driver-dependent integer/string types.
 			if ((int) $rule['snmp_query_id'] === $qid && (int) $rule['graph_type_id'] === $gid && $rule['enabled'] === 'on' && $match == [$device] && $criteria == $objects) {
@@ -166,7 +184,7 @@ try {
 		$transaction = false;
 	}
 	print ($apply ? "Installed $added new rules. " : 'Plan only; no changes. ') . "Existing rules preserved.\n";
-	print 'Global automatic graph creation is ' . (read_config_option('automation_graphs_enabled') === '' ? 'OFF; enable it in Settings to use these rules.' : 'ON.') . "\n";
+	print 'Global automatic graph creation is ' . (read_config_option('automation_graphs_enabled') !== 'on' ? 'OFF; enable it in Settings to use these rules.' : 'ON.') . "\n";
 } catch (Throwable $e) {
 	if ($transaction) {
 		db_execute('ROLLBACK');

@@ -5,6 +5,7 @@ const SNMP_VALUE_PLAIN = 1;
 final class State {
 	public static int $method     = 1;
 	public static int $retrieval  = 0;
+	public static array $logs     = [];
 	public static string $warning = '';
 	public static string $value   = '-95';
 	public static array $args     = [];
@@ -27,6 +28,16 @@ function snmp_set_valueretrieval($v) {
 function snmp_format_agent($h,$p) {
 	return $h;
 }
+function snmpget($hostname, $community, $object_id, $timeout, $retries) {
+	State::$args = [$hostname, $object_id, $timeout, $retries];
+
+	return '0';
+}
+function snmp3_get($hostname, $security_name, $security_level, $auth_protocol, $auth_passphrase, $privacy_protocol, $privacy_passphrase, $object_id, $timeout, $retries) {
+	State::$args = [$hostname, $security_level, $auth_protocol, $privacy_protocol, $object_id, $timeout, $retries];
+
+	return '-95';
+}
 function snmp2_get(...$args) {
 	if (State::$warning !== '') {
 		trigger_error('snmp2_get(): ' . State::$warning, E_USER_WARNING);
@@ -37,6 +48,7 @@ function snmp2_get(...$args) {
 	return State::$retrieval === SNMP_VALUE_PLAIN ? State::$value : '-9.5 dB';
 }
 function cacti_log(...$args) {
+	State::$logs[] = $args[0];
 }
 function cacti_format_ipv6_colon($h) {
 	return $h;
@@ -90,5 +102,6 @@ function cisco_health_binary_get($command, ...$args) {
 	} else {
 		State::$command = $command;
 	}
+
 	return State::$value;
 }

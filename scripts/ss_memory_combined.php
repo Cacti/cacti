@@ -57,15 +57,17 @@ function memory_combined_ids(string $binding): array {
 
 	return $ids;
 }
-function memory_combined_existing($host_id, string $kind): array {
+function memory_combined_existing(int $host_id, string $kind) : array|false {
 	$hash = ['memory' => 'ae7f035d28f4c236beae4941e740fce9', 'qfp_memory' => 'e1d221dcd1ef0f7df5cc79bdb835959d'][$kind];
 
-	return array_column(db_fetch_assoc_prepared('SELECT DISTINCT did.value AS binding FROM data_local AS dl
+	$rows = db_fetch_assoc_prepared('SELECT DISTINCT did.value AS binding FROM data_local AS dl
       JOIN snmp_query AS sq ON sq.id=dl.snmp_query_id
       JOIN data_template_data AS dtd ON dtd.local_data_id=dl.id
       JOIN data_input_data AS did ON did.data_template_data_id=dtd.id
       JOIN data_input_fields AS dif ON dif.id=did.data_input_field_id
-      WHERE dl.host_id=? AND sq.hash=? AND dif.type_code=? AND did.value LIKE ?', [(int)$host_id, $hash, 'index_value', 'm%']), 'binding');
+      WHERE dl.host_id=? AND sq.hash=? AND dif.type_code=? AND did.value LIKE ?', [$host_id, $hash, 'index_value', 'm%']);
+
+	return is_array($rows) ? array_column($rows, 'binding') : false;
 }
 function memory_combined_value(string $binding, int $slot, string $metric, callable $read): string {
 	if ($slot < 1 || $slot > 8 || !in_array($metric, ['used', 'free'], true)) {
@@ -80,12 +82,13 @@ function memory_combined_value(string $binding, int $slot, string $metric, calla
 
 	return is_numeric($v) && is_finite((float)$v) && $v >= 0 ? (string)$v : 'U';
 }
-function ss_memory_combined($host_id, $kind, $cmd = 'index', $field = '', $index = ''): string {
+function ss_memory_combined(int|string $host_id, string $kind, string $cmd = 'index', string $field = '', string $index = '') : string|false {
 	global $config,$called_by_script_server;
 
 	if (!ctype_digit((string)$host_id) || !in_array($kind, ['memory', 'qfp_memory'], true)) {
 		return $cmd === 'get' ? 'U' : '';
 	}
+	$host_id = (int) $host_id;
 	require_once __DIR__ . '/ss_cisco_health.php';
 
 	try {
@@ -98,6 +101,11 @@ function ss_memory_combined($host_id, $kind, $cmd = 'index', $field = '', $index
 		}
 		$bindings = memory_combined_existing($host_id, $kind);
 
+		// A failed lookup cannot establish that this device has no saved graph.
+		if ($bindings === false) {
+			return false;
+		}
+
 		foreach ($bindings as $b) {
 			memory_combined_ids($b);
 		}
@@ -105,7 +113,12 @@ function ss_memory_combined($host_id, $kind, $cmd = 'index', $field = '', $index
 
 		if (!$bindings || ($cmd === 'query' && $field === 'newPools')) {
 			$raw     = trim(ss_cisco_health($host_id, $kind, 'index'));
-			$current = $raw === '' ? [] : preg_split('/\s+/', $raw);
+
+			if ($raw === 'U') {
+				return false;
+			}
+
+			$current = $raw === '' ? [] : explode("\n", $raw);
 		}
 
 		if (!$bindings && $current) {
@@ -159,5 +172,11 @@ if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE
 	require_once __DIR__ . '/../include/cli_check.php';
 	$called_by_script_server = true;
 	$a                       = $_SERVER['argv'];
-	print ss_memory_combined($a[1] ?? '', $a[2] ?? '', $a[3] ?? 'index',$a[4] ?? '',$a[5] ?? '');
+	$result                  = ss_memory_combined($a[1] ?? '', $a[2] ?? '', $a[3] ?? 'index', $a[4] ?? '', $a[5] ?? '');
+
+	// Cacti retries failed reindexes, but acknowledges an empty successful run.
+	if ($result === false) {
+		exit(1);
+	}
+	print $result;
 }

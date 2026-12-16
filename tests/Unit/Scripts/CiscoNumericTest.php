@@ -13,6 +13,7 @@ test('native numeric SNMP bypasses display hints and restores retrieval and warn
 	$state::$method    = SNMP_METHOD_PHP;
 	$state::$retrieval = 0;
 	$state::$warning   = '';
+	$state::$logs      = [];
 	$handler           = static fn () =>true;
 	set_error_handler($handler);
 
@@ -28,6 +29,9 @@ test('native numeric SNMP bypasses display hints and restores retrieval and warn
 			expect(\CactiTests\CiscoNumeric\cisco_health_snmp_get_raw('test','test','.1.2.3','2', numeric_value: true))->toBe($expected);
 			expect($state::$retrieval)->toBe(0);
 		}
+		expect($state::$logs)->toHaveCount(2)
+			->and($state::$logs[0])->toContain('No response from the device')
+			->and($state::$logs[1])->toContain('Authentication failure');
 	} finally {
 		restore_error_handler();
 		$state::$warning = '';
@@ -53,3 +57,28 @@ test('binary numeric SNMP disables MIB formatting only for numeric callers', fun
 	expect($state::$command)->not->toContain('-OU');
 	expect($state::$args)->not->toContain('-OU');
 });
+
+test('native SNMPv1 preserves a zero and converts millisecond timeouts once', function () {
+	$state          = \CactiTests\CiscoNumeric\State::class;
+	$state::$method = SNMP_METHOD_PHP;
+	$value          = \CactiTests\CiscoNumeric\cisco_health_snmp_get_raw('router', 'fixture', '.1.2.3', '1', timeout_ms: 125, retries: 2, numeric_value: true);
+
+	expect($value)->toBe('0')
+		->and($state::$args)->toBe(['router', '.1.2.3', 125000, 2])
+		->and($state::$retrieval)->toBe(0);
+});
+
+test('native SNMPv3 forwards the selected protocols and instance', function ($auth, $privacy, $level, $protocol) {
+	$state          = \CactiTests\CiscoNumeric\State::class;
+	$state::$method = SNMP_METHOD_PHP;
+	$value          = \CactiTests\CiscoNumeric\cisco_health_snmp_get_raw('router', '', '.1.2.3', '3', 'user',
+		$auth, 'SHA-256', $privacy, 'AES', timeout_ms: 125, retries: 2, numeric_value: true);
+
+	expect($value)->toBe('-95')
+		->and($state::$args)->toBe(['router', $level, 'SHA256', $protocol, '.1.2.3', 125000, 2])
+		->and($state::$retrieval)->toBe(0);
+})->with([
+	['', '', 'noAuthNoPriv', ''],
+	['fixture', '', 'authNoPriv', ''],
+	['fixture', 'fixture', 'authPriv', 'AES'],
+]);

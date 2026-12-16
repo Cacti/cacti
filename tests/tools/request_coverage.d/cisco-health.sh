@@ -9,6 +9,6 @@ for cisco_api in array string; do
 done
 run_php_probe tests/Helpers/CiscoBinaryProcess.php "$cisco_collectors"
 cisco_rules='^(cli/(setup_cisco_health_rules\.php|cisco_health_rules\.json)|tests/Helpers/Cisco(RulesFixture|RulesBootstrap|Fixture)\.php)$'
-run_php_probe tests/Helpers/CiscoRulesFixture.php "$cisco_rules" local apply
-run_php_probe tests/Helpers/CiscoRulesFixture.php "$cisco_rules" remote-online plan
-run_php_probe tests/Helpers/CiscoRulesFixture.php "$cisco_rules" linked-all apply
+# The Pest datasets verify expected nonzero exits as well as successful plans.
+run_pest_probe tests/Unit/Scripts/CiscoCombinedTest.php "$cisco_rules"
+run_pest_probe tests/Unit/Scripts/CiscoNumericTest.php "$cisco_collectors" -d "auto_prepend_file=$PWD/tests/Helpers/RequestCoverage.php"

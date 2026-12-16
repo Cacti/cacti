@@ -77,7 +77,7 @@ function temperature_slot_discover(array $current, array $saved): array {
 
 	return $current ? [temperature_slot_binding($current)] : [];
 }
-function temperature_slot_existing($host_id): array {
+function temperature_slot_existing(int $host_id) : array|false {
 	$rows = db_fetch_assoc_prepared(
 		'SELECT DISTINCT did.value AS binding
         FROM data_local AS dl
@@ -86,31 +86,47 @@ function temperature_slot_existing($host_id): array {
         JOIN data_input_data AS did ON did.data_template_data_id = dtd.id
         JOIN data_input_fields AS dif ON dif.id = did.data_input_field_id
         WHERE dl.host_id = ? AND sq.hash = ? AND dif.type_code = ? AND did.value LIKE ?',
-		[(int)$host_id, '59bb7c19c1f17052ccb33a1937e40155', 'index_value', 't%']
+		[$host_id, '59bb7c19c1f17052ccb33a1937e40155', 'index_value', 't%']
 	);
 
-	return array_column($rows, 'binding');
+	return is_array($rows) ? array_column($rows, 'binding') : false;
 }
-function ss_temperature_slots($host_id, $cmd = 'index', $field = '', $index = ''): string {
+function ss_temperature_slots(int|string $host_id, string $cmd = 'index', string $field = '', string $index = '') : string|false {
 	global $called_by_script_server, $config;
 
 	if (!ctype_digit((string)$host_id)) {
 		return $cmd === 'get' ? 'U' : '';
 	}
+	$host_id = (int) $host_id;
 	require_once __DIR__ . '/ss_cisco_health.php';
 
 	try {
-		if ($cmd === 'get' && preg_match('/^temperature([1-8])$/D', $field, $m)) {
+		if ($cmd === 'get') {
+			if (!preg_match('/^temperature([1-8])$/D', $field, $m)) {
+				return 'U';
+			}
+
 			return temperature_slot_value($index, (int)$m[1], fn ($id) => ss_cisco_health($host_id, 'temperature', 'get', 'temperature', $id));
 		}
 		$saved = temperature_slot_existing($host_id);
+
+		// A failed lookup cannot establish that this device has no saved graph.
+		if ($saved === false) {
+			return false;
+		}
+
 		// Validate stored membership even when no live discovery is needed.
 		$bindings = temperature_slot_discover([], $saved);
 		$current  = [];
 
 		if (!$saved || ($cmd === 'query' && $field === 'newSensors')) {
 			$raw      = trim(ss_cisco_health($host_id, 'temperature', 'index'));
-			$current  = $raw === '' ? [] : preg_split('/\s+/', $raw);
+
+			if ($raw === 'U') {
+				return false;
+			}
+
+			$current  = $raw === '' ? [] : explode("\n", $raw);
 			$bindings = temperature_slot_discover($current, $saved);
 		}
 
@@ -163,5 +179,11 @@ if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE
 	require_once __DIR__ . '/../include/cli_check.php';
 	$called_by_script_server = true;
 	$args                    = $_SERVER['argv'];
-	print ss_temperature_slots((int)($args[1] ?? 0), $args[2] ?? 'index', $args[3] ?? '', $args[4] ?? '');
+	$result                  = ss_temperature_slots($args[1] ?? '', $args[2] ?? 'index', $args[3] ?? '', $args[4] ?? '');
+
+	// Cacti retries failed reindexes, but acknowledges an empty successful run.
+	if ($result === false) {
+		exit(1);
+	}
+	print $result;
 }
