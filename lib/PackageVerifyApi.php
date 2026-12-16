@@ -22,6 +22,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once __DIR__ . '/import.php';
+
 /**
  * In-memory inspection and repository-tree verification for Cacti template
  * packages (.xml.gz) without writing temporary files or mutating the database.
@@ -32,8 +34,8 @@ class PackageVerifyApi {
 	 *
 	 * @param string        $packagePath     Path to the package file.
 	 * @param callable|null $trustedKeyCheck Optional callback(string $publicKeyPem): bool
-	 *                                       to validate key trust (defaults to is_cacti_public_key()
-	 *                                       when available, or true when omitted).
+	 *                                       to validate key trust, is_cacti_public_key() when null.
+	 *                                       A key below the import's minimum size is never trusted.
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -42,6 +44,13 @@ class PackageVerifyApi {
 
 		if ($packagePath === '' || !is_file($packagePath) || !is_readable($packagePath)) {
 			$result['errors'][] = 'Package file is missing or unreadable.';
+
+			return $result;
+		}
+
+		// Checked in chunks before anything decompresses the package whole.
+		if (!import_package_within_size_limit($packagePath)) {
+			$result['errors'][] = 'Package is damaged or decompresses past the size limit.';
 
 			return $result;
 		}
@@ -267,15 +276,11 @@ class PackageVerifyApi {
 	 * @param callable|null $trustedKeyCheck Optional trust callback.
 	 */
 	private static function isTrustedKey(string $publicKey, ?callable $trustedKeyCheck) : bool {
-		if ($trustedKeyCheck !== null) {
-			return (bool) $trustedKeyCheck($publicKey);
+		if (!import_public_key_meets_minimum($publicKey)) {
+			return false;
 		}
 
-		if (function_exists('is_cacti_public_key')) {
-			return is_cacti_public_key($publicKey);
-		}
-
-		return true;
+		return $trustedKeyCheck !== null ? (bool) $trustedKeyCheck($publicKey) : is_cacti_public_key($publicKey);
 	}
 
 	/**
