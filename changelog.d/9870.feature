@@ -1,1 +1,1 @@
-Add TemplateImportApi for dry-run preview and transactional template XML imports
+Add TemplateImportApi for dry-run preview and checked template XML imports

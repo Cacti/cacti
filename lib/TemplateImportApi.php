@@ -23,7 +23,7 @@
 */
 
 /**
- * Dry-run preview and transactional execution wrapper for Cacti template XML
+ * Dry-run preview and guarded execution wrapper for Cacti template XML
  * imports without session state or HTML output side effects.
  */
 class TemplateImportApi {
@@ -155,12 +155,18 @@ class TemplateImportApi {
 	}
 
 	/**
-	 * Execute a template import inside an atomic transaction.
+	 * Preview a template import, then run it.
+	 *
+	 * import_xml_data() commits each Graph Template in a transaction of its own
+	 * and cannot run inside another one, so no transaction is opened unless the
+	 * caller passes callbacks for it. Without them a failed import can leave the
+	 * objects that were imported before the failure, and 'rolled_back' is false.
 	 *
 	 * @param string        $xmlData      Raw XML string.
 	 * @param callable      $importer     Callback(string $xmlData): mixed returning false/null on failure.
 	 * @param callable|null $existsLookup Optional callback(string $hash): bool for preflight preview.
-	 * @param callable|null $txBegin      Optional callback(): bool to start a transaction.
+	 * @param callable|null $txBegin      Optional callback(): bool to start a transaction, for an
+	 *                                    importer that does not manage its own.
 	 * @param callable|null $txCommit     Optional callback(): bool to commit a transaction.
 	 * @param callable|null $txRollback   Optional callback(): void to roll back a transaction.
 	 *
@@ -194,14 +200,16 @@ class TemplateImportApi {
 			];
 		}
 
-		$begin    = $txBegin ?? (function_exists('db_begin_transaction') ? static fn () : bool => (bool) db_begin_transaction() : static fn () : bool => true);
-		$commit   = $txCommit ?? (function_exists('db_commit_transaction') ? static fn () : bool => (bool) db_commit_transaction() : static fn () : bool => true);
-		$rollback = $txRollback ?? (function_exists('db_rollback_transaction') ? static function () : void {
-			db_rollback_transaction();
-		} : static function () : void {
-		});
+		if ($txBegin !== null && ($txCommit === null || $txRollback === null)) {
+			throw new InvalidArgumentException('A transaction needs begin, commit and rollback callbacks');
+		}
 
-		if (!$begin()) {
+		$inTx     = $txBegin !== null;
+		$commit   = $inTx ? $txCommit : static fn () : bool => true;
+		$rollback = $inTx ? $txRollback : static function () : void {
+		};
+
+		if ($inTx && !$txBegin()) {
 			return [
 				'ok'          => false,
 				'committed'   => false,
@@ -221,7 +229,7 @@ class TemplateImportApi {
 				return [
 					'ok'          => false,
 					'committed'   => false,
-					'rolled_back' => true,
+					'rolled_back' => $inTx,
 					'preview'     => $preview,
 					'result'      => $importResult,
 					'errors'      => ['Template importer returned failure.'],
@@ -234,7 +242,7 @@ class TemplateImportApi {
 				return [
 					'ok'          => false,
 					'committed'   => false,
-					'rolled_back' => true,
+					'rolled_back' => $inTx,
 					'preview'     => $preview,
 					'result'      => $importResult,
 					'errors'      => ['Failed to commit database transaction.'],
@@ -255,7 +263,7 @@ class TemplateImportApi {
 			return [
 				'ok'          => false,
 				'committed'   => false,
-				'rolled_back' => true,
+				'rolled_back' => $inTx,
 				'preview'     => $preview,
 				'result'      => null,
 				'errors'      => [$e->getMessage()],

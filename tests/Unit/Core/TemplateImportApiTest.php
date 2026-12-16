@@ -108,3 +108,40 @@ test('TemplateImportApi::apply commits on success and rolls back on failure or e
 	$invalid = TemplateImportApi::apply('<broken', static fn () : bool => true);
 	expect($invalid['ok'])->toBeFalse();
 });
+
+test('TemplateImportApi::apply leaves transactions to the importer unless the caller passes callbacks', function () {
+	$h1  = 'hash_000104' . str_repeat('d', 32);
+	$xml = "<cacti><{$h1}><name>Disk</name></{$h1}></cacti>";
+	$pdo = new PDO('sqlite::memory:');
+
+	// import_xml_data() starts a transaction for each Graph Template, which PDO
+	// refuses inside another one.
+	$importer = static function () use ($pdo) : bool {
+		return $pdo->beginTransaction() && $pdo->commit();
+	};
+
+	$saved = array_intersect_key($GLOBALS, array_flip(['database_sessions', 'database_hostname', 'database_port', 'database_default']));
+
+	[$GLOBALS['database_sessions'], $GLOBALS['database_hostname'], $GLOBALS['database_port'], $GLOBALS['database_default']] = [['h:1:d' => $pdo], 'h', '1', 'd'];
+
+	try {
+		$ok   = TemplateImportApi::apply($xml, $importer);
+		$fail = TemplateImportApi::apply($xml, static fn () : bool => false);
+	} finally {
+		foreach (['database_sessions', 'database_hostname', 'database_port', 'database_default'] as $name) {
+			unset($GLOBALS[$name]);
+		}
+
+		foreach ($saved as $name => $value) {
+			$GLOBALS[$name] = $value;
+		}
+	}
+
+	expect($ok['errors'])->toBe([])
+		->and($ok['ok'])->toBeTrue()
+		->and($fail['ok'])->toBeFalse()
+		->and($fail['rolled_back'])->toBeFalse()
+		->and($pdo->inTransaction())->toBeFalse();
+
+	expect(fn () => TemplateImportApi::apply($xml, $importer, null, static fn () : bool => true))->toThrow(InvalidArgumentException::class);
+});
