@@ -48,20 +48,19 @@ function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orpha
 function display_help() : void {
 }
 
-/**
- * Stand-in for the importer that returns the result the current mode sets.
- *
- * @param string $xml_data        The template XML.
- * @param bool   $import_as_new   Whether to import as new objects.
- * @param int    $profile_id      The Data Source Profile id.
- * @param bool   $remove_orphans  Whether to remove orphaned items.
- * @param bool   $replace_svalues Whether to replace suggested values.
- *
- * @return array|false The configured import result.
- */
-function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id,
-	bool $remove_orphans = false, bool $replace_svalues = false) : array|false {
-	return $GLOBALS['cli_import_result'];
+/** Stand-in for the template import API that returns the result the current mode sets. */
+final class CactiTemplate {
+	public static function previewImport(string $xml, mixed ...$options) : object {
+		$GLOBALS['cli_import_call'] = ['preview', $options];
+
+		return $GLOBALS['cli_import_result'];
+	}
+
+	public static function import(string $xml, mixed ...$options) : object {
+		$GLOBALS['cli_import_call'] = ['import', $options];
+
+		return $GLOBALS['cli_import_result'];
+	}
 }
 
 /**
@@ -111,20 +110,19 @@ switch ($mode) {
 
 		break;
 	case 'template-import-result':
-		$block = '~\n(\t\t\t\$debug_data = import_xml_data\(.*?\n\t\t\timport_display_results\([^\n]*;)~s';
+		$block = '~\n(\t\t\t\$result = \$preview_only.*?\n\t\t\t\texit\(1\);\n\t\t\t\})~s';
 
-		$GLOBALS['cli_import_result'] = ['graph_template' => []];
+		$GLOBALS['cli_import_result'] = (object) ['error' => null, 'messages' => [], 'details' => ['graph_template' => [[]]]];
 		\cacti_fixture_source_block($root . '/cli/import_template.php', __NAMESPACE__, $block, [
 			'xml_data'        => '<cacti/>',
 			'id'              => 1,
 			'remove_orphans'  => false,
 			'replace_svalues' => false,
 			'preview_only'    => true,
-			'import_messages' => [],
-			'messages'        => [],
 		]);
 
 		check(($GLOBALS['cli_display_call'] ?? null) === ['web' => false, 'preview' => true], 'A preview is printed as command line output, not web output');
+		check($GLOBALS['cli_import_call'] === ['preview', [1, 'remove_orphans' => false, 'replace_svalues' => false]], 'The preview option does not import');
 
 		$locals = \cacti_fixture_source_block($root . '/cli/import_template.php', __NAMESPACE__, '~\n(\t\$filename +=.*?\n\t\$profile_id +=[^\n]*;)~s');
 
@@ -132,7 +130,7 @@ switch ($mode) {
 
 		break;
 	case 'template-import-failure':
-		$block = '~\n(\t\t\t\$debug_data = import_xml_data\(.*?\n\t\t\timport_display_results\([^\n]*;)~s';
+		$block = '~\n(\t\t\t\$result = \$preview_only.*?\n\t\t\t\texit\(1\);\n\t\t\t\})~s';
 
 		register_shutdown_function(static function () : void {
 			$output = (string) ob_get_clean();
@@ -144,10 +142,11 @@ switch ($mode) {
 				}
 			}
 
+			check($GLOBALS['cli_import_call'][0] === 'import', 'Without the preview option the template is imported');
 			check(!isset($GLOBALS['cli_display_call']), 'A refused import does not reach the result printer');
 			check(str_contains($output, 'ERROR: The Template import failed'), 'A refused import is reported');
 			check(str_contains($output, 'ERROR: XML parse error.'), 'The reason recorded by the importer is printed');
-			check(substr_count($output, 'ERROR:') === 2, 'Message codes without text are skipped');
+			check(substr_count($output, 'ERROR:') === 2, 'Nothing else is reported');
 
 			print "PASS: template-import-failure\n";
 
@@ -155,7 +154,7 @@ switch ($mode) {
 			exit(0);
 		});
 
-		$GLOBALS['cli_import_result'] = false;
+		$GLOBALS['cli_import_result'] = (object) ['error' => 'rejected', 'messages' => ['XML parse error.'], 'details' => []];
 
 		ob_start();
 		\cacti_fixture_source_block($root . '/cli/import_template.php', __NAMESPACE__, $block, [
@@ -164,8 +163,6 @@ switch ($mode) {
 			'remove_orphans'  => false,
 			'replace_svalues' => false,
 			'preview_only'    => false,
-			'import_messages' => [7, 99],
-			'messages'        => [7 => ['message' => 'XML parse error.']],
 		]);
 
 		check(false, 'A refused import ends the run');

@@ -24966,6 +24966,12 @@ msgid "The Template Import Succeeded."
 msgstr ""
 
 #: templates_import.php
+#, php-format
+msgid ""
+"The Template Import is incomplete. These items were not saved: %s"
+msgstr ""
+
+#: templates_import.php
 msgid "Error in Template"
 msgstr ""
 
