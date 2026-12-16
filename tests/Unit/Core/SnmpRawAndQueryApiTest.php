@@ -76,3 +76,28 @@ XML;
 	expect(DataQueryValidationApi::validateXml('<hsrp><name>X</name><oid_index_parse>OID/REGEXP:[unclosed</oid_index_parse><index_order>missing</index_order><fields><f><direction>bad</direction><source>OID/REGEXP:[unclosed</source></f></fields></hsrp>', '<broken')['valid'])->toBeFalse();
 	expect(DataQueryValidationApi::validateXml('<hsrp><name>X</name><fields/></hsrp>')['valid'])->toBeFalse();
 });
+
+test('DataQueryValidationApi::validateXml accepts every data query Cacti ships', function () {
+	$files = glob(dirname(__DIR__, 3) . '/resource/{snmp_queries,script_queries,script_server}/*.xml', GLOB_BRACE);
+
+	expect($files)->not->toBeEmpty();
+
+	foreach ($files as $file) {
+		expect(DataQueryValidationApi::validateXml((string) file_get_contents($file))['errors'])->toBe([], $file);
+	}
+});
+
+test('DataQueryValidationApi::validateXml requires a query name for each field of a script query', function () {
+	$xml = '<q><name>X</name><script_path>|path_cacti|/scripts/x.php</script_path><fields><a><direction>input</direction></a></fields></q>';
+
+	expect(DataQueryValidationApi::validateXml($xml)['errors'])->toBe(["Field 'a' is missing <query_name>."]);
+});
+
+test('DataQueryValidationApi::validateXml compiles OID/REGEXP as the data query does', function (string $pattern, bool $valid) {
+	$xml = "<q><name>X</name><fields><a><direction>input</direction><source>OID/REGEXP:$pattern</source></a></fields></q>";
+
+	expect(DataQueryValidationApi::validateXml($xml)['valid'])->toBe($valid);
+})->with([
+	'escaped slash' => ['^.*\/([0-9]+)$', true],
+	'bare slash'    => ['a/b(.*)', false],
+]);

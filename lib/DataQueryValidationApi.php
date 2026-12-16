@@ -67,7 +67,8 @@ class DataQueryValidationApi {
 		if ($oidIndexParse !== '' && str_starts_with($oidIndexParse, 'OID/REGEXP:')) {
 			$pattern = substr($oidIndexParse, strlen('OID/REGEXP:'));
 
-			if (@preg_match('/' . str_replace('/', '\/', $pattern) . '/', '') === false) {
+			// Built as lib/data_query.php builds it, so a bare slash is an error here too.
+			if (@preg_match('/' . $pattern . '/', '') === false) {
 				$result['errors'][] = 'Invalid <oid_index_parse> regular expression.';
 			}
 		}
@@ -80,6 +81,9 @@ class DataQueryValidationApi {
 			return $result;
 		}
 
+		// A script query names its fields to the script; only an SNMP query reads an OID.
+		$isScript = self::childText($root, 'script_path') !== '';
+
 		foreach ($fieldsNode->childNodes as $fieldNode) {
 			if (!$fieldNode instanceof DOMElement) {
 				continue;
@@ -88,17 +92,22 @@ class DataQueryValidationApi {
 			$fieldName = $fieldNode->tagName;
 			$direction = self::childText($fieldNode, 'direction');
 			$source    = self::childText($fieldNode, 'source');
+			$queryName = self::childText($fieldNode, 'query_name');
 
 			if (!in_array($direction, ['input', 'output', 'input-output'], true)) {
 				$result['errors'][] = "Field '{$fieldName}' has invalid <direction>: '{$direction}'.";
 			}
 
-			if ($source === '') {
+			if ($isScript) {
+				if ($queryName === '') {
+					$result['errors'][] = "Field '{$fieldName}' is missing <query_name>.";
+				}
+			} elseif ($source === '') {
 				$result['errors'][] = "Field '{$fieldName}' is missing <source>.";
 			} elseif (str_starts_with($source, 'OID/REGEXP:')) {
 				$pattern = substr($source, strlen('OID/REGEXP:'));
 
-				if (@preg_match('/' . str_replace('/', '\/', $pattern) . '/', '') === false) {
+				if (@preg_match('/' . $pattern . '/', '') === false) {
 					$result['errors'][] = "Field '{$fieldName}' has invalid OID/REGEXP source.";
 				}
 			}
