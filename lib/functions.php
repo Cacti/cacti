@@ -5529,10 +5529,10 @@ function move_item_up(string $table_name, int $current_id, string|array $group_q
  *                              RRDtool does not answer, because a late answer would be
  *                              read by the next command.
  * @param int      $timeout     The number of seconds to wait for more output.
- * @param string   $consequence The sentence that is added to the log message on a timeout.
+ * @param string   $consequence The sentence added to the log message when the read fails.
  * @param string   $environ     The log environment of the caller.
  *
- * @return null|string The answer, or null when RRDtool did not answer in time.
+ * @return null|string The complete answer, or null if the read failed or timed out.
  */
 function cacti_rrdtool_read_answer(mixed $pipe, int $timeout, string $consequence, string $environ) : ?string {
 	$stdout   = '';
@@ -5579,13 +5579,16 @@ function cacti_rrdtool_read_answer(mixed $pipe, int $timeout, string $consequenc
 		}
 
 		if (rtrim($line, "\r\n") === 'OK' || str_starts_with($line, 'OK u:') || str_starts_with($line, 'ERROR:')) {
-			break;
+			return $stdout;
 		}
 
 		$line = '';
 	}
 
-	return $stdout;
+	cacti_log('ERROR: Could not read a complete RRDtool status line.  ' . $consequence, false, $environ);
+	fclose($pipe);
+
+	return null;
 }
 
 /**
