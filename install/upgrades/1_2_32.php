@@ -55,6 +55,10 @@ function upgrade_to_1_2_32() {
 	db_install_add_column('host', array('name' => 'stream_state', 'type' => 'tinyint(3)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'stream_availability'));
 	db_install_add_column('host', array('name' => 'stream_state_time', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'stream_state'));
 
+	/* the attempts to send a scheduled report again after its mail failed, and the time of the next one */
+	db_install_add_column('reports', array('name' => 'retry_count', 'type' => 'tinyint(3)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'lastsent'));
+	db_install_add_column('reports', array('name' => 'retry_time', 'type' => 'bigint(20)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'retry_count'));
+
 	upgrade_1_2_32_schema_alignment();
 
 	upgrade_1_2_32_boost_tables();
