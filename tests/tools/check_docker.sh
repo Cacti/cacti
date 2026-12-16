@@ -140,9 +140,11 @@ check "config.php has DB host" docker exec "$WEB_CONTAINER" grep -q "database_ho
 check "Cron job installed" docker exec "$WEB_CONTAINER" test -f /etc/cron.d/cacti-poller
 check "Cron daemon running" docker exec "$WEB_CONTAINER" pgrep cron
 
-# 7. HTTP response
+# 7. HTTP response, after installing: cacti.sql is marked new_install, so
+# every page redirects to install/ until the installer has run.
+check "Cacti installs" bash "$REPO_DIR/tests/e2e/install_dev_stack.sh" "$WEB_CONTAINER"
 HTTP_CODE=$(curl -so /dev/null -w "%{http_code}" "http://localhost:${WEB_PORT}/cacti/" 2>/dev/null || echo "000")
-check "HTTP 200 on /cacti/" [ "$HTTP_CODE" = "200" ]
+check "HTTP 200 on /cacti/ (got $HTTP_CODE)" [ "$HTTP_CODE" = "200" ]
 
 # 8. Security headers
 HEADERS=$(curl -sI "http://localhost:${WEB_PORT}/cacti/" 2>/dev/null)

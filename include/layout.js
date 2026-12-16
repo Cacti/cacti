@@ -1097,6 +1097,14 @@ function applySkin() {
 		getCactiHelp($(this).attr('data-page'));
 	});
 
+	// show and hide the value of a masked field
+	$('.formUnmask').rebind('click', function () {
+		const show = $(this).attr('aria-pressed') !== 'true';
+
+		$(document.getElementById($(this).attr('aria-controls'))).attr('type', show ? 'text' : 'password');
+		$(this).attr('aria-pressed', show ? 'true' : 'false').find('i').toggleClass('ti-eye', !show).toggleClass('ti-eye-off', show);
+	});
+
 	if (typeof themeReady == 'function') {
 		themeReady();
 	}

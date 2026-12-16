@@ -205,6 +205,25 @@ test('password checks run once after typing pauses, and plain delayKeyup still a
 	await expect.poll(() => page.evaluate(() => typed), { timeout: 3000 }).toBe(2);
 });
 
+test('the button of a masked field shows and hides only its own value', async ({ page }) => {
+	await boot(page, 'host.php', skinPage + `<input type="password" id="snmp_community" value="public">
+		<button type="button" class="formUnmask" aria-controls="snmp_community" aria-pressed="false"><i class="ti ti-eye"></i></button>`);
+	// A partial page load runs applySkin() again. One click must still toggle once.
+	await page.evaluate(() => { applySkin(); applySkin(); });
+	const button = page.locator('.formUnmask');
+
+	await button.click();
+	await expect(page.locator('#snmp_community')).toHaveAttribute('type', 'text');
+	await expect(button).toHaveAttribute('aria-pressed', 'true');
+	await expect(button.locator('i')).toHaveClass('ti ti-eye-off');
+	await expect(page.locator('#password')).toHaveAttribute('type', 'password');
+
+	await button.click();
+	await expect(page.locator('#snmp_community')).toHaveAttribute('type', 'password');
+	await expect(button).toHaveAttribute('aria-pressed', 'false');
+	await expect(button.locator('i')).toHaveClass('ti ti-eye');
+});
+
 test('raiseMessage shows its own message once and keeps the pending one', async ({ page }) => {
 	await boot(page, 'settings.php', '');
 	// With nothing pending, and then with a pending message that must survive.
