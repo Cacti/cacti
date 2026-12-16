@@ -35,9 +35,9 @@ final class CactiApplication {
 		return self::create($root)->run($argv, $stdin, $stdout, $stderr);
 	}
 
-	public static function create(string $root): ScriptApplication {
+	public static function create(string $root): Application {
 		$version     = @file_get_contents($root . '/include/cacti_version');
-		$application = new ScriptApplication('Cacti', $version === false ? 'unknown' : trim($version), PcntlSignalTrap::whenAvailable());
+		$application = new Application('Cacti', $version === false ? 'unknown' : trim($version), PcntlSignalTrap::whenAvailable());
 
 		foreach (LegacyCommandMap::commands() as $script => $command) {
 			$application->add(new LegacyScriptCommand($command, $script, $root));

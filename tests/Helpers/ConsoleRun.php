@@ -3,7 +3,7 @@
 
 declare(strict_types = 1);
 
-use Cacti\Console\ScriptApplication;
+use Cacti\Console\Application;
 
 /**
  * What one command line left behind.
@@ -42,7 +42,7 @@ function console_read(mixed $file): string {
  *
  * @param list<string> $words
  */
-function console_run(ScriptApplication $application, array $words): ConsoleRun {
+function console_run(Application $application, array $words): ConsoleRun {
 	$stdout = console_file();
 	$stderr = console_file();
 	$status = $application->run(['cacti', ...$words], console_file(), $stdout, $stderr);

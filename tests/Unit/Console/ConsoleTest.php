@@ -13,16 +13,16 @@
 */
 
 declare(strict_types = 1);
-use Cacti\Console\Output\ScriptOutput;
+use Cacti\Console\Output\Console;
 
 require_once dirname(__DIR__, 2) . '/Helpers/ConsoleRun.php';
 
-mutates(ScriptOutput::class);
+mutates(Console::class);
 
 it('writes results to stdout and problems to stderr', function (): void {
 	$out     = console_file();
 	$err     = console_file();
-	$console = new ScriptOutput($out, $err);
+	$console = new Console($out, $err);
 	$console->result('one');
 	$console->fail('broken', 'try this');
 
@@ -32,13 +32,13 @@ it('writes results to stdout and problems to stderr', function (): void {
 
 it('uses the platform line ending on every line of a result', function (): void {
 	$out = console_file();
-	(new ScriptOutput($out, console_file()))->result("one\ntwo");
+	(new Console($out, console_file()))->result("one\ntwo");
 	expect(console_read($out))->toBe('one' . PHP_EOL . 'two' . PHP_EOL);
 
-	$run = console_isolated(ScriptOutput::class, <<<'PHP'
+	$run = console_isolated(Console::class, <<<'PHP'
 		define(__NAMESPACE__ . '\PHP_EOL', "\r\n");
 		$out = fopen('php://output', 'w');
-		(new ScriptOutput($out, $out))->result("one\ntwo");
+		(new Console($out, $out))->result("one\ntwo");
 		PHP);
 
 	expect([$run->status, $run->output, $run->errors])->toBe([0, "one\r\ntwo\r\n", '']);
@@ -47,7 +47,7 @@ it('uses the platform line ending on every line of a result', function (): void 
 it('leaves out results when quiet, and everything when silent', function (bool $quiet, bool $silent, string $errors): void {
 	$out     = console_file();
 	$err     = console_file();
-	$console = new ScriptOutput($out, $err, $quiet, $silent);
+	$console = new Console($out, $err, $quiet, $silent);
 	$console->result('one');
 	$console->fail('broken', 'try this');
 
@@ -58,7 +58,7 @@ it('leaves out results when quiet, and everything when silent', function (bool $
 it('keeps terminal controls out of all it writes', function (): void {
 	$out     = console_file();
 	$err     = console_file();
-	$console = new ScriptOutput($out, $err);
+	$console = new Console($out, $err);
 	$console->result("a\e[2J");
 	$console->fail("b\x07", "c\e]0;title");
 
@@ -68,7 +68,7 @@ it('keeps terminal controls out of all it writes', function (): void {
 
 it('says nothing when a stream cannot be written', function (): void {
 	$closed  = fopen('/dev/null', 'r');
-	$console = new ScriptOutput($closed, $closed);
+	$console = new Console($closed, $closed);
 	error_clear_last();
 	$noticed = [];
 	set_error_handler(static function (int $level, string $message) use (&$noticed): bool {

@@ -13,12 +13,12 @@
 */
 
 declare(strict_types = 1);
-use Cacti\Console\ScriptApplication;
-use Cacti\Console\ScriptBuiltIn;
+use Cacti\Console\Application;
+use Cacti\Console\BuiltIn;
 use Cacti\Console\Command\LegacyScriptCommand;
 use Cacti\Console\Exception\SpecError;
 use Cacti\Console\Exception\UsageError;
-use Cacti\Console\ScriptHelp;
+use Cacti\Console\Help;
 use Cacti\Console\Signal\SignalTrap;
 use Cacti\Console\Spec\CommandSpec;
 use Cacti\Console\Spec\Flag;
@@ -27,7 +27,7 @@ use Cacti\Console\Spec\Setting;
 
 require_once dirname(__DIR__, 2) . '/Helpers/ConsoleRun.php';
 
-mutates(ScriptApplication::class, ScriptBuiltIn::class, ScriptHelp::class, UsageError::class);
+mutates(Application::class, BuiltIn::class, Help::class, UsageError::class);
 
 /**
  * A trap that records what it is asked to do, and delivers a signal as soon as it is set.
@@ -52,8 +52,8 @@ final class ScriptRecordingTrap implements SignalTrap {
 	}
 }
 
-function console_application(?SignalTrap $trap = null): ScriptApplication {
-	$application = new ScriptApplication('Cacti', '1.3.0', $trap);
+function console_application(?SignalTrap $trap = null): Application {
+	$application = new Application('Cacti', '1.3.0', $trap);
 	$root        = dirname(__DIR__, 2) . '/fixtures/Console';
 
 	foreach (['device:show' => 'probe', 'device:add' => 'silent', 'device-template:add' => 'pwd', 'database:audit' => 'db_audit', 'group:add' => 'add_group', 'group:permissions:add' => 'add_group_perms', 'poller:data-sources:reapply' => 'reapply'] as $name => $script) {
@@ -132,7 +132,7 @@ describe('finding a command', function () use ($overview): void {
 	]);
 
 	it('counts the built-in commands when a name is ambiguous', function (): void {
-		$application = new ScriptApplication('Cacti', '1');
+		$application = new Application('Cacti', '1');
 		$application->add(new LegacyScriptCommand('hosts', 'hosts_script', '/nonexistent'));
 
 		expect(console_run($application, ['h'])->errors)->toStartWith("ERROR: 'h' could be any of: help, hosts\n");
@@ -148,8 +148,8 @@ describe('finding a command', function () use ($overview): void {
 		expect($application->name())->toBe('Cacti')
 			->and($application->version())->toBe('1.3.0')
 			->and($application->find('probe'))->toBe($application->find('device:show'))
-			->and($application->find('help'))->toBe(ScriptBuiltIn::Help)
-			->and($application->find('li'))->toBe(ScriptBuiltIn::List);
+			->and($application->find('help'))->toBe(BuiltIn::Help)
+			->and($application->find('li'))->toBe(BuiltIn::List);
 	});
 });
 
@@ -372,7 +372,7 @@ describe('help text', function (): void {
 	]);
 
 	it('describes the parameters of a command, without the options that do nothing', function () use ($spec): void {
-		expect(ScriptHelp::command('cacti', $spec))->toBe([
+		expect(Help::command('cacti', $spec))->toBe([
 			'usage: cacti copy [--force] [--mode=MODE] [FROM]',
 			'',
 			'Copy.',
@@ -382,13 +382,13 @@ describe('help text', function (): void {
 			'    --mode=MODE  How. (default: fast)',
 			'    FROM         Where from.',
 		])
-			->and(ScriptHelp::usage('cacti', new CommandSpec('x', 'X.')))->toBe('usage: cacti x');
+			->and(Help::usage('cacti', new CommandSpec('x', 'X.')))->toBe('usage: cacti x');
 	});
 
 	it('aligns label rows', function (): void {
-		expect(ScriptHelp::rows(['a' => 'first', 'longer' => 'second']))->toBe(['    a       first', '    longer  second'])
-			->and(ScriptHelp::rows(['a' => ''], '', '   '))->toBe(['a'])
-			->and(ScriptHelp::rows(['' => 'only']))->toBe(['      only'])
-			->and(ScriptHelp::rows([]))->toBe([]);
+		expect(Help::rows(['a' => 'first', 'longer' => 'second']))->toBe(['    a       first', '    longer  second'])
+			->and(Help::rows(['a' => ''], '', '   '))->toBe(['a'])
+			->and(Help::rows(['' => 'only']))->toBe(['      only'])
+			->and(Help::rows([]))->toBe([]);
 	});
 });

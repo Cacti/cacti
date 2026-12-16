@@ -16,7 +16,7 @@ declare(strict_types = 1);
 
 // LegacyScriptCommand runs real PHP children from tests/fixtures/Console/cli.
 
-use Cacti\Console\ScriptApplication;
+use Cacti\Console\Application;
 use Cacti\Console\Command\LegacyScriptCommand;
 use Cacti\Console\Exception\SpecError;
 use Cacti\Console\Signal\PcntlSignalTrap;
@@ -33,7 +33,7 @@ function console_script_fixture_root(): string {
  * @param list<string> $words
  */
 function console_run_script(string $script, array $words): ConsoleRun {
-	$application = new ScriptApplication('Cacti', '1', PcntlSignalTrap::whenAvailable());
+	$application = new Application('Cacti', '1', PcntlSignalTrap::whenAvailable());
 	$application->add(new LegacyScriptCommand($script . ':run', $script, console_script_fixture_root()));
 
 	return console_run($application, $words);
