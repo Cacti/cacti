@@ -78,3 +78,19 @@ test('spike standard deviation retains numeric string precision', function () {
 	expect($method->invoke($spike, ['2', '4', '4', '4', '5', '5', '7', '9']))->toBe(2.0);
 	expect($method->invoke($spike, ['2']))->toBeFalse();
 });
+
+test('the shared functions compile without deprecations before a CLI worker starts', function () {
+	$file = dirname(__DIR__, 3) . '/lib/functions.php';
+	$process = proc_open([PHP_BINARY, '-n', '-d', 'error_reporting=-1', '-d', 'display_errors=stderr', '-l', $file], [
+		1 => ['pipe', 'w'],
+		2 => ['pipe', 'w'],
+	], $pipes);
+
+	$output = stream_get_contents($pipes[1]);
+	$errors = stream_get_contents($pipes[2]);
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+
+	expect(proc_close($process))->toBe(0, $output)
+		->and($errors)->toBe('');
+});

@@ -395,6 +395,7 @@ Cacti CHANGELOG
 -issue#9651: Keep a pending forced password change in effect for sessions restored from a remember-me cookie, and refuse a sign in whose password fails the forced password rules when the account may not change it
 -issue#9652: Import Graph Templates without inputs and packages of any size, read plain input strings as written, link a new or default profile to every Data Template, report every template file of a package, and refuse packages with an incomplete file list and templates with empty top-level objects or hashes of an unknown version
 -issue#9839: Keep Deepness and Emerald sort arrows clear of right-aligned column titles
+-issue#9864: Avoid a PHP 8.5 deprecation when loading the HTTP request helper
 -issue: Accept a main poller address resolved through the hosts file in remote_agent.php
 -issue: Accept a negative Unit Exponent Value when drawing a graph
 -issue: Accept only the offered aggregate graph types
