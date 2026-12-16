@@ -1347,10 +1347,6 @@ function form_checkbox(string $form_name, mixed $prev_val, string $form_caption,
 		$class = ' ' . trim($class);
 	}
 
-	if ($on_change !== '') {
-		$on_change = " onChange='" . htmlspecialchars($on_change, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, false) . "'";
-	}
-
 	if ($prev_val == 'on') {
 		$checked = " checked aria-checked='true'";
 	} else {
@@ -1363,13 +1359,16 @@ function form_checkbox(string $form_name, mixed $prev_val, string $form_caption,
 		$labelClass = ' checkboxLabelWanted';
 	}
 
-	$class = htmlspecialchars($class, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
-	$name  = htmlspecialchars($form_name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
-	$title = $title !== '' ? " title='" . htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, false) . "'" : '';
+	$class   = htmlspecialchars($class, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
+	$name    = htmlspecialchars($form_name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
+	$change  = $on_change !== '' ? " onChange='" . htmlspecialchars($on_change, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, false) . "'" : '';
+	$tooltip = $title !== '' ? " title='" . htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, (bool) $validation) . "'" : '';
+	$caption = htmlspecialchars($form_caption, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, (bool) $validation);
+	$caption = str_replace('`', '&#96;', $caption);
 
 	print "<span class='nowrap'>";
-	print "<label class='checkboxSwitch' $title><input $title class='formCheckbox$class' type='checkbox' id='$name' name='$name'" . ($validation ? form_validation_attributes($form_name, $validation) : '') . $on_change . $checked . "><span class='checkboxSlider checkboxRound'></span></label>";
-	print "<label class='checkboxLabel$labelClass' for='$name'>" . htmle($form_caption) . '</label>';
+	print "<label class='checkboxSwitch' $tooltip><input $tooltip class='formCheckbox$class' type='checkbox' id='$name' name='$name'" . ($validation ? form_validation_attributes($form_name, $validation) : '') . $change . $checked . "><span class='checkboxSlider checkboxRound'></span></label>";
+	print "<label class='checkboxLabel$labelClass' for='$name'>$caption</label>";
 	print '</span>';
 }
 
@@ -1452,21 +1451,15 @@ function form_text_area(string $form_name, mixed $prev_val, int $form_rows, int 
 		}
 	}
 
-	if ($on_change !== '') {
-		$on_change = " onChange='" . htmlspecialchars($on_change, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, false) . "' ";
-	}
-
-	if ($placeholder != '') {
-		$placeholder = " placeholder='" . htmlspecialchars($placeholder, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, false) . "'";
-	}
-
 	// Legacy controls accept existing entities. Validated controls take literal text.
-	$value = htmlspecialchars((string) $prev_val, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, (bool) $validation);
-	$value = str_replace('`', '&#96;', $value);
-	$class = htmlspecialchars($class, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
-	$name  = htmlspecialchars($form_name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
+	$change = $on_change !== '' ? " onChange='" . htmlspecialchars($on_change, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, false) . "' " : '';
+	$hint   = $placeholder !== '' ? " placeholder='" . htmlspecialchars($placeholder, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, (bool) $validation) . "'" : '';
+	$value  = htmlspecialchars((string) $prev_val, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, (bool) $validation);
+	$value  = str_replace('`', '&#96;', $value);
+	$class  = htmlspecialchars($class, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
+	$name   = htmlspecialchars($form_name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
 
-	print "<textarea class='$class ui-state-default ui-corner-all' aria-multiline='true' cols='$form_columns' rows='$form_rows' id='$name' name='$name'" . ($validation ? form_validation_attributes($form_name, $validation) : '') . $on_change . $placeholder . '>' . $value . '</textarea>';
+	print "<textarea class='$class ui-state-default ui-corner-all' aria-multiline='true' cols='$form_columns' rows='$form_rows' id='$name' name='$name'" . ($validation ? form_validation_attributes($form_name, $validation) : '') . $change . $hint . '>' . $value . '</textarea>';
 }
 
 /**

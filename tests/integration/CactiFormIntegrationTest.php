@@ -43,7 +43,8 @@ it('renders literal entity names, quotes and punctuation as form text', function
 	$text = 'West &amp; East "HQ" <2>';
 	$form = new CactiForm([
 		'campus' => ['method' => 'textbox', 'friendly_name' => $text, 'value' => $text, 'max_length' => 40, 'validate' => []],
-		'floor'  => ['method' => 'textarea', 'friendly_name' => 'Floor', 'value' => $text, 'textarea_rows' => 3, 'textarea_cols' => 40, 'validate' => []],
+		'floor'  => ['method' => 'textarea', 'friendly_name' => 'Floor', 'value' => $text, 'textarea_rows' => 3, 'textarea_cols' => 40, 'placeholder' => $text, 'validate' => []],
+		'active' => ['method' => 'checkbox', 'friendly_name' => $text, 'value' => 'on', 'validate' => []],
 	]);
 
 	ob_start();
@@ -54,7 +55,11 @@ it('renders literal entity names, quotes and punctuation as form text', function
 
 	expect($page->evaluate('string(//label[@for="campus"])'))->toBe($text)
 		->and($page->evaluate('string(//input[@id="campus"]/@value)'))->toBe($text)
-		->and($page->evaluate('string(//textarea[@id="floor"])'))->toBe($text);
+		->and($page->evaluate('string(//textarea[@id="floor"])'))->toBe($text)
+		->and($page->evaluate('string(//textarea[@id="floor"]/@placeholder)'))->toBe($text)
+		->and($page->evaluate('string(//input[@id="active"]/@title)'))->toBe($text)
+		->and($page->evaluate('string(//label[@class="checkboxLabel"][@for="active"])'))->toBe($text)
+		->and($page->evaluate('count(//*[@onchange])'))->toBe(0.0);
 });
 
 it('retains rejected requests for the matching named editor exactly once', function () {
@@ -210,7 +215,7 @@ it('preserves legacy entities and control metadata', function () {
 	ob_start();
 	form_text_box('Name', 'A &amp; B', '', 32, 20, 'text', 1, "Editor's choice");
 	form_text_area('Notes', 'A &amp; B', 3, 20, '', 'comment', "update('Notes')", 'A &amp; B');
-	form_checkbox('Active', 'on', 'Enabled', '', 1, 'option', "update('Active')", 'A &amp; B');
+	form_checkbox('Active', 'on', 'A &amp; B', '', 1, 'option', "update('Active')", 'A &amp; B');
 	$document = new DOMDocument();
 	$document->loadHTML(ob_get_clean());
 	$page = new DOMXPath($document);
@@ -218,7 +223,9 @@ it('preserves legacy entities and control metadata', function () {
 	expect($page->evaluate('string(//input[@id="Name"]/@value)'))->toBe('A & B')
 		->and($page->evaluate('string(//input[@id="Name"]/@placeholder)'))->toBe("Editor's choice")
 		->and($page->evaluate('string(//textarea[@id="Notes"])'))->toBe('A & B')
+		->and($page->evaluate('string(//textarea[@id="Notes"]/@placeholder)'))->toBe('A & B')
 		->and($page->evaluate('string(//textarea[@id="Notes"]/@onchange)'))->toBe("update('Notes')")
+		->and($page->evaluate('string(//label[@for="Active"])'))->toBe('A & B')
 		->and($page->evaluate('string(//input[@id="Active"]/@title)'))->toBe('A & B')
 		->and($page->evaluate('string(//input[@id="Active"]/@onchange)'))->toBe("update('Active')");
 });
