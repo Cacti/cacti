@@ -284,6 +284,14 @@ if ($run) {
 				LIMIT $record_limit
 			) AS rs", '', true, $local_db_cnn_id);
 
+		if ($max_time === false) {
+			// an unreadable table is not an empty one, so the rows stay for the next run
+			cacti_log('RECOVERY ERROR: Unable to read the local Boost rows; they will be sent by the next run.', false, 'POLLER');
+			$transfer_failed = true;
+
+			break;
+		}
+
 		if (empty($max_time)) {
 			db_execute("DELETE FROM settings WHERE name='recovery_pid'", true, $local_db_cnn_id);
 
@@ -297,6 +305,13 @@ if ($run) {
 				ORDER BY time ASC, local_data_id ASC
 				LIMIT %d', (int) $record_limit),
 				[$max_time], true, $local_db_cnn_id);
+
+			if ($rows === false) {
+				cacti_log('RECOVERY ERROR: Unable to read the local Boost rows; they will be sent by the next run.', false, 'POLLER');
+				$transfer_failed = true;
+
+				break;
+			}
 
 			if (cacti_sizeof($rows)) {
 				$row_count = cacti_sizeof($rows);

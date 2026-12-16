@@ -129,9 +129,16 @@ function template_exchange_wire(PDO $conn, array $names = []) : array {
 	$GLOBALS['database_default']  = 'template-unit';
 	$GLOBALS['database_sessions'] = ['template-unit:0:template-unit' => $conn];
 
-	$conn->exec('CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT)');
+	try {
+		$conn->exec('CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT)');
 
-	return $prior + template_exchange_load_forms();
+		return $prior + template_exchange_load_forms();
+	} catch (Throwable $e) {
+		// The caller gets nothing to restore, and later tests must not use this connection.
+		template_exchange_restore($prior);
+
+		throw $e;
+	}
 }
 
 /**

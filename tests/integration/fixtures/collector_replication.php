@@ -11,7 +11,7 @@ require_once $root . '/include/global_constants.php';
 require_once $root . '/lib/database.php';
 require_once $root . '/lib/poller.php';
 
-foreach (['cacti_count', 'cacti_sizeof', 'cacti_object_hash', 'clean_up_lines'] as $function) {
+foreach (['array_rekey', 'cacti_count', 'cacti_sizeof', 'cacti_object_hash', 'clean_up_lines'] as $function) {
 	cacti_fixture_source_function($root . '/lib/functions.php', $function, '');
 }
 
@@ -114,6 +114,36 @@ try {
 	check_result(7, (int) $local_db_cnn_id->query('SELECT errors FROM host_errors WHERE host_id = 1')->fetchColumn(), 'Failed read preserved collector host errors');
 	check_result('eth0', $local_db_cnn_id->query('SELECT field_value FROM host_snmp_cache WHERE host_id = 1')->fetchColumn(), 'Table after the failed read replicated');
 	check_result(1, count(preg_grep('/WARNING:.*host_errors.*2/', $replication_messages)), 'One warning named the data table and collector');
+
+	// Only the poller items that the main server no longer has are removed, whatever their last_updated is.
+	$items = static fn () : string => (string) $local_db_cnn_id->query("SELECT GROUP_CONCAT(local_data_id, ':', rrd_name ORDER BY local_data_id, rrd_name) FROM poller_item")->fetchColumn();
+
+	$source->exec("INSERT INTO poller_item (local_data_id, poller_id, rrd_name, last_updated) VALUES (1, 2, 'in', '2026-01-01'), (2, 2, 'Value', '2026-01-02'), (3, 3, 'value', NOW()), (4, 2, '', '2026-01-01')");
+	$local_db_cnn_id->exec("INSERT INTO poller_item (local_data_id, poller_id, rrd_name, last_updated) VALUES (1, 2, 'out', NOW()), (2, 2, 'value', '2026-01-02'), (3, 2, 'value', NOW())");
+	$local_db_cnn_id->exec("INSERT INTO poller_item (local_data_id, poller_id, rrd_name) SELECT 1000 + seq, 2, 'old' FROM seq_1_to_1200");
+
+	$replication_messages = [];
+	check_result(true, replicate_out(2, 'data'), 'Poller item replication completed');
+	check_result('1:in,2:Value,4:', str_replace('2:value', '2:Value', $items()), 'Only the current poller items stay on the collector');
+
+	// an item that is saved on both servers while the synchronization runs stays, and a failed read removes nothing
+	foreach ([$source, $local_db_cnn_id] as $connection) {
+		$connection->exec("INSERT INTO poller_item (local_data_id, poller_id, rrd_name) VALUES (5, 2, 'saved')");
+	}
+
+	$local_db_cnn_id->exec("INSERT INTO poller_item (local_data_id, poller_id, rrd_name) VALUES (6, 2, 'stale')");
+	$before = $items();
+	$local_db_cnn_id->exec('RENAME TABLE poller_item TO hidden');
+	replicate_out_stale_poller_items($local_db_cnn_id, 2);
+	$local_db_cnn_id->exec('RENAME TABLE hidden TO poller_item');
+	check_result($before, $items(), 'A failed collector read leaves the existing items intact');
+
+	$source->exec('RENAME TABLE poller_item TO hidden');
+	replicate_out_stale_poller_items($local_db_cnn_id, 2);
+	check_result('1:in,2:Value,4:,5:saved,6:stale', str_replace('2:value', '2:Value', $items()), 'A failed read removes no poller item');
+	$source->exec('RENAME TABLE hidden TO poller_item');
+	replicate_out_stale_poller_items($local_db_cnn_id, 2);
+	check_result('1:in,2:Value,4:,5:saved', str_replace('2:value', '2:Value', $items()), 'An item saved during the synchronization stays');
 } finally {
 	foreach ($owned as $name) {
 		$admin->exec("DROP DATABASE `$name`");

@@ -25,6 +25,7 @@
 require_once('./include/auth.php');
 require_once(CACTI_PATH_LIBRARY . '/functions.php');
 require_once(CACTI_PATH_LIBRARY . '/rrd.php');
+require_once(CACTI_PATH_LIBRARY . '/rrdcleaner.php');
 
 $ds_actions = [
 	1 => __x('dropdown action', 'Delete'),
@@ -77,23 +78,12 @@ switch (grv('action')) {
 
 // Fill RRDCleaner's table
 function rrdclean_fill_table() : void {
-	global $rra_path;
-
-	// suppress warnings
-	error_reporting(0);
-
-	// install the rrdclean error handler
-	set_error_handler('rrdclean_error_handler');
-
-	// delete old file names table
-	rrdclean_truncate_tables();
-
-	get_files();
-
-	clearstatcache();
-
-	// restore original error handler
-	restore_error_handler();
+	try {
+		get_files();
+	} catch (Throwable $e) {
+		cacti_log('ERROR: RRD cleaner scan incomplete: ' . json_encode($e->getMessage(), JSON_INVALID_UTF8_SUBSTITUTE), false, 'RRDCLEAN');
+		http_response_code(500);
+	}
 }
 
 // Determine the last time the rrdcleaner table was updated
@@ -105,25 +95,6 @@ function rrdcleaner_lastupdate() : mixed {
 	}
 
 	return false;
-}
-
-// Delete RRDCleaner's intermediate tables
-function rrdclean_truncate_tables() : void {
-	// suppress warnings
-	error_reporting(0);
-
-	// install the rrdclean error handler
-	set_error_handler('rrdclean_error_handler');
-
-	$sql = 'TRUNCATE TABLE `data_source_purge_temp`';
-	db_execute($sql);
-
-	// clear old data_source_purge_action table
-	$sql = 'TRUNCATE TABLE `data_source_purge_action`';
-	db_execute($sql);
-
-	// restore original error handler
-	restore_error_handler();
 }
 
 // PHP Error Handler
@@ -175,92 +146,9 @@ function rrdclean_error_handler(int $errno, string $errmsg, string $filename, in
 function get_files() : void {
 	global $rra_path;
 
-	// suppress warnings
-	error_reporting(0);
-
-	// install the rrdclean error handler
-	set_error_handler('rrdclean_error_handler');
-
-	$files_unused = [];
-	$arc_path     = read_config_option('rrd_archive');
-
-	if (substr_count($arc_path, $rra_path)) {
-		$archive = true;
-		$arcbase = basename($arc_path);
-	} else {
-		$archive = false;
-		$arcbase = '';
-	}
-
-	// insert the files into the table from cacti
-	db_execute("INSERT INTO data_source_purge_temp
-		(local_data_id, data_template_id, name_cache, name, in_cacti)
-		SELECT local_data_id, data_template_id, name_cache, replace(data_source_path, '<path_rra>/', '') AS file, '1' AS in_cacti
-		FROM data_template_data
-		WHERE local_data_id>0
-		ON DUPLICATE KEY UPDATE local_data_id=VALUES(local_data_id)");
-
-	$size = 0;
-	$sql  = [];
-
-	if (read_config_option('storage_location')) {
-		$rrdtool_pipe = rrd_init();
-		rrdtool_execute('setcnn timeout off', false, RRDTOOL_OUTPUT_NULL, $rrdtool_pipe, $logopt = 'POLLER');
-		$scan = rrdtool_execute('rrd-list', false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, $logopt = 'POLLER');
-		rrd_close($rrdtool_pipe);
-
-		if ($scan) {
-			$scan  = str_replace("\r\n", "\n", $scan); // Replace \r\n with \n
-			$files = explode("\n", $scan);            // Split based on \n
-
-			foreach ($files as $file) {
-				[$pathname, $size, $mtime] = explode(',', $file);
-
-				$sql[] = "('" . str_replace($rra_path, '', $pathname) . "', " . $size . ", '" . date('Y-m-d H:i:s', intval($mtime)) . "',0)";
-				$size++;
-
-				if ($size == 400) {
-					db_execute('INSERT INTO data_source_purge_temp
-					(name, size, last_mod, in_cacti)
-					VALUES ' . implode(',', $sql) . '
-					ON DUPLICATE KEY UPDATE size=VALUES(size), last_mod=VALUES(last_mod)');
-
-					$size = 0;
-					$sql  = [];
-				}
-			}
-		}
-	} else {
-		$dir_iterator = new RecursiveDirectoryIterator($rra_path);
-		$iterator     = new RecursiveIteratorIterator($dir_iterator, RecursiveIteratorIterator::SELF_FIRST);
-
-		foreach ($iterator as $file) {
-			if (str_ends_with($file->getPathname(), 'rrd') && !($archive && str_contains($file->getPathname(), $arcbase . '/'))) {
-				$sql[] = "('" . str_replace($rra_path, '', $file->getPathname()) . "', " . $file->getSize() . ", '" . date('Y-m-d H:i:s', $file->getMTime()) . "',0)";
-				$size++;
-
-				if ($size == 400) {
-					db_execute('INSERT INTO data_source_purge_temp
-					(name, size, last_mod, in_cacti)
-					VALUES ' . implode(',', $sql) . '
-					ON DUPLICATE KEY UPDATE size=VALUES(size), last_mod=VALUES(last_mod)');
-
-					$size = 0;
-					$sql  = [];
-				}
-			}
-		}
-	}
-
-	if ($size > 0) {
-		db_execute('INSERT INTO data_source_purge_temp
-			(name, size, last_mod, in_cacti)
-			VALUES ' . implode(',', $sql) . '
-			ON DUPLICATE KEY UPDATE size=VALUES(size), last_mod=VALUES(last_mod)');
-	}
-
-	// restore original error handler
-	restore_error_handler();
+	$archive = rrdclean_archive_path($rra_path, (string) read_config_option('rrd_archive'), CACTI_PATH_BASE);
+	$entries = read_config_option('storage_location') ? rrdclean_proxy_entries($rra_path) : rrdclean_local_entries($rra_path, $archive);
+	rrdclean_publish_inventory($entries, $rra_path);
 }
 
 // Display all rrd file entries
@@ -439,7 +327,11 @@ function do_rrd() : void {
 			// recreate the file name
 			$unused_file = db_fetch_row_prepared('SELECT id, name, local_data_id
 				FROM data_source_purge_temp
-				WHERE id = ?', [$matches[1]]);
+				WHERE id = ? AND in_cacti = 0', [$matches[1]]);
+
+			if (!cacti_sizeof($unused_file)) {
+				continue;
+			}
 
 			// add to data_source_purge_action table
 			$sql = 'INSERT INTO data_source_purge_action

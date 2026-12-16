@@ -124,6 +124,15 @@ function auth_process_lockout(string $username, int $realm) : void {
 }
 
 /**
+ * Fake inactive account policy: no account has expired.
+ *
+ * @return bool Always true.
+ */
+function secpass_login_expiry_check(int $user_id, int $now) : bool {
+	return true;
+}
+
+/**
  * Fake schema probe: the lastfail column exists.
  *
  * @return bool Always true.
