@@ -244,13 +244,18 @@ if (getenv('CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB')) {
 
 	/* A failed registration, state write or staging update must leave the batch recoverable. */
 	$orphan = 'INSERT INTO admin_notifications_state (hash, notification_id, instance, last_logged, pending_logged) VALUES (?, 999999, ?, 5000, 3)';
-	foreach (array('recover_unregistrable', 'recover_unsaved', 'recover_unreset') as $instance) {
-		db_execute_prepared($orphan, array(admin_notification_hash($instance), $instance));
-	}
 	db_execute("CREATE TRIGGER probe_recover_unregistrable BEFORE INSERT ON admin_notifications FOR EACH ROW BEGIN IF NEW.pattern = 'recover_unregistrable' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END", true, $remote);
 	db_execute("CREATE TRIGGER probe_recover_unsaved BEFORE INSERT ON admin_notifications_state FOR EACH ROW BEGIN IF NEW.instance = 'recover_unsaved' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END", true, $remote);
 	db_execute("CREATE TRIGGER probe_recover_unreset BEFORE UPDATE ON admin_notifications_state FOR EACH ROW BEGIN IF NEW.instance = 'recover_unreset' AND NEW.pending_logged < OLD.pending_logged THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END");
-	ok(admin_notifications_recover($main, $remote, 2) === false, 'a recovery that could not send everything reports it');
+	foreach (array('recover_unregistrable', 'recover_unsaved', 'recover_unreset') as $instance) {
+		db_execute_prepared($orphan, array(admin_notification_hash($instance), $instance));
+		ok(admin_notifications_recover($main, $remote, 2) === false, 'a recovery that could not send everything reports it: ' . $instance);
+		db_execute_prepared('DELETE FROM admin_notifications_state WHERE instance = ?', array($instance));
+	}
+	foreach (array('recover_unregistrable', 'recover_unsaved', 'recover_unreset') as $instance) {
+		db_execute_prepared($orphan, array(admin_notification_hash($instance), $instance));
+	}
+	ok(admin_notifications_recover($main, $remote, 2) === false, 'a recovery with several failed batches reports it');
 	ok(db_fetch_cell('SELECT COUNT(*) FROM admin_notifications_state WHERE pending_logged + recovery_logged = 3 AND instance IN ("recover_unregistrable", "recover_unsaved", "recover_unreset")') == 3, 'what was not sent stays on the Data Collector for the next recovery');
 	ok(db_fetch_cell('SELECT COALESCE(SUM(total_logged), 0) FROM admin_notifications WHERE pattern = "recover_unsaved"', '', true, $remote) == 0, 'an instance whose state was not written adds nothing to the totals');
 	db_execute('DROP TRIGGER probe_recover_unregistrable', true, $remote);
