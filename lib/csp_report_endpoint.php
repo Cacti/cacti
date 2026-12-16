@@ -161,12 +161,13 @@ if (isset($_SERVER['CONTENT_TYPE'])) {
 
 /* Hard-cap the read at the stream level so a large body from this unauthenticated
  * endpoint is never buffered whole. stream_get_contents() with a maxlength stops
- * reading after 16 KB regardless of SAPI quirks around php://input. */
+ * reading one byte past the 16 KB limit regardless of SAPI quirks around
+ * php://input. The extra byte lets the size check below see an oversized body. */
 $rawBody     = '';
 $inputStream = fopen('php://input', 'rb');
 
 if ($inputStream !== false) {
-	$rawBody = (string) stream_get_contents($inputStream, 16384);
+	$rawBody = (string) stream_get_contents($inputStream, 16385);
 	fclose($inputStream);
 }
 
