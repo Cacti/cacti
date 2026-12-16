@@ -249,7 +249,27 @@ if (getenv('CACTI_ADMIN_NOTIFICATIONS_REMOTE_DB')) {
 	ok(admin_notifications_recover($main, $remote, 2) === true && db_fetch_cell('SELECT total_logged FROM admin_notifications WHERE pattern = "recover_unacked"', '', true, $remote) == 4, 'a batch sent again after it was committed is counted once');
 	ok(db_fetch_cell('SELECT COUNT(*) FROM admin_notifications_state WHERE instance = "recover_unacked" AND recovery_logged = 0 AND pending_logged = 0') == 1, 'a batch counted once is then taken off the remote Data Collector');
 
-	db_execute('DELETE FROM admin_notifications_state WHERE instance IN ("poller_down:88", "offline_discovery", "orphan_instance", "recover_unacked")');
+	/* a main Cacti server without the receipts table has nothing to receive, and the counts wait for its upgrade */
+	db_execute_prepared('INSERT INTO admin_notifications_state (hash, notification_id, instance, last_logged, pending_logged) VALUES (?, 999999, ?, 5000, 2)', array(admin_notification_hash('recover_rollback'), 'recover_rollback'));
+	db_execute('RENAME TABLE admin_notifications_receipts TO admin_notifications_receipts_probe', true, $remote);
+	ok(admin_notifications_recover($main, $remote, 2) === true && db_fetch_cell('SELECT pending_logged FROM admin_notifications_state WHERE instance = "recover_rollback"') == 2, 'a main Cacti server without the receipts table leaves the counts pending');
+	db_execute('RENAME TABLE admin_notifications_receipts_probe TO admin_notifications_receipts', true, $remote);
+
+	/* a batch the main Cacti server fails to add is rolled back and kept staged for the next run */
+	db_execute("CREATE TRIGGER probe_recover_rollback BEFORE UPDATE ON admin_notifications FOR EACH ROW BEGIN IF NEW.pattern = 'recover_rollback' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END", true, $remote);
+	ok(admin_notifications_recover($main, $remote, 2) === false, 'a batch the main Cacti server fails to add is reported');
+	ok(db_fetch_cell('SELECT COUNT(*) FROM admin_notifications_state WHERE instance = "recover_rollback"', '', true, $remote) == 0 && db_fetch_cell('SELECT recovery_logged FROM admin_notifications_state WHERE instance = "recover_rollback"') == 2, 'a batch the main Cacti server fails to add is rolled back and stays staged');
+	db_execute('DROP TRIGGER probe_recover_rollback', true, $remote);
+	ok(admin_notifications_recover($main, $remote, 2) === true && db_fetch_cell('SELECT total_logged FROM admin_notifications WHERE pattern = "recover_rollback"', '', true, $remote) == 2, 'a batch that was rolled back is counted by the next run');
+
+	/* an instance the main Cacti server can not register a pattern for stays staged */
+	db_execute_prepared('INSERT INTO admin_notifications_state (hash, notification_id, instance, last_logged, pending_logged) VALUES (?, 999999, ?, 5000, 1)', array(admin_notification_hash('recover_unregistered'), 'recover_unregistered'));
+	db_execute("CREATE TRIGGER probe_recover_unregistered BEFORE INSERT ON admin_notifications FOR EACH ROW BEGIN IF NEW.pattern = 'recover_unregistered' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'probe'; END IF; END", true, $remote);
+	ok(admin_notifications_recover($main, $remote, 2) === false && db_fetch_cell('SELECT recovery_logged FROM admin_notifications_state WHERE instance = "recover_unregistered"') == 1, 'an instance without a pattern on the main Cacti server stays staged');
+	db_execute('DROP TRIGGER probe_recover_unregistered', true, $remote);
+	ok(admin_notifications_recover($main, $remote, 2) === true && db_fetch_cell('SELECT total_logged FROM admin_notifications WHERE pattern = "recover_unregistered"', '', true, $remote) == 1, 'an instance whose pattern could not be registered is counted by the next run');
+
+	db_execute('DELETE FROM admin_notifications_state WHERE instance IN ("poller_down:88", "offline_discovery", "orphan_instance", "recover_unacked", "recover_rollback", "recover_unregistered")');
 	db_execute('DELETE FROM admin_notifications WHERE pattern = "offline_discovery"');
 
 	db_execute('UPDATE admin_notifications SET enabled = "on", custom = "" WHERE pattern = "db_offline"');
