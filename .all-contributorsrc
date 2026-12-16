@@ -1724,6 +1724,16 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "kenny-ish",
+      "name": "kenny-ish",
+      "avatar_url": "https://avatars.githubusercontent.com/u/114967656?v=4",
+      "profile": "https://github.com/kenny-ish",
+      "contributions": [
+        "code",
+        "test"
+      ]
     }
   ]
 }
