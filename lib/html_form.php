@@ -984,10 +984,10 @@ function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, m
 	$hint = $validation ? htmlspecialchars($placeholder, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) : htmle($placeholder);
 	$hint = $placeholder !== '' ? "placeholder='$hint'" : '';
 
-	print ($validation ? form_validation_attributes($form_name, $validation) : '') . " id='$name' $hint name='$name' size='$size'$max value='$value'>"; // NOSONAR every value is encoded above or in form_validation_attributes()
+	print ($validation ? form_validation_attributes($form_name, $validation) : '') . " id='$name' $hint name='$name' size='$size'$max value='$value'>";
 
 	if ($type === 'masked') {
-		print " <button type='button' class='ui-button ui-corner-all ui-widget formUnmask' aria-controls='$name' aria-pressed='false' aria-label='" . trim(__esc('Show') . ' ' . htmle($title)) . "' title='" . __esc('Show') . "'><i class='ti ti-eye'></i></button>";
+		print " <button type='button' class='ui-button ui-corner-all ui-widget formUnmask' aria-controls='$name' aria-pressed='false' aria-label='" . trim(__esc('Show') . ' ' . htmle($title)) . "' title='" . __esc('Show') . "'><i class='ti ti-eye'></i></button>"; // NOSONAR every value is encoded with htmlspecialchars(), htmle() or __esc()
 	}
 }
 
