@@ -157,7 +157,7 @@ if (!db_table_exists('reports')) {
 
 /* fetch all enabled reports that have a start time in the past */
 if (!$force) {
-	$reports = db_fetch_assoc_prepared('SELECT * FROM reports WHERE mailtime < ? AND enabled="on"', array($t));
+	$reports = db_fetch_assoc_prepared('SELECT * FROM reports WHERE mailtime < ? AND retry_time <= ? AND enabled="on"', array($t, $t));
 } else {
 	$reports = db_fetch_assoc("SELECT * FROM reports WHERE enabled='on'");
 }
@@ -181,7 +181,10 @@ if (cacti_sizeof($reports)) {
 		}
 
 		if (isset($report['email'])) {
-			generate_report($report, false, 'poller');
+			if (generate_report($report, false) === false && !$force) {
+				reports_plan_retry($report);
+			}
+
 			$number_sent++;
 		}
 	}

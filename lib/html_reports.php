@@ -389,6 +389,8 @@ function reports_form_save() {
 
 		$save['attachment_type']  = form_input_validate($atype, 'attachment_type', '^[0-9]+$', false, 3);
 		$save['lastsent']         = 0;
+		$save['retry_count']      = 0;
+		$save['retry_time']       = 0;
 
 		if (!is_error_message()) {
 			$id = sql_save($save, 'reports');
@@ -570,7 +572,7 @@ function reports_form_actions() {
 					reports_log(__FUNCTION__ . ', enable: ' . $selected_items[$i], false, 'REPORTS TRACE', POLLER_VERBOSITY_MEDIUM);
 
 					db_execute_prepared('UPDATE reports
-						SET enabled="on"
+						SET enabled="on", retry_count = 0, retry_time = 0
 						WHERE id = ?',
 						array($selected_items[$i]));
 				}

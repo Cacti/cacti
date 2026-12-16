@@ -2506,6 +2506,21 @@ function replicate_out_admin_notifications($conn, $remote_poller_id) {
 		}
 	}
 
+	/* a state table created before the recovery columns existed gets them, so the Data Collector can keep its counts while offline */
+	$columns = array(
+		'pending_logged'      => "ALTER TABLE admin_notifications_state ADD COLUMN `pending_logged` int(10) unsigned NOT NULL DEFAULT '0' AFTER `last_sent`",
+		'pending_sent'        => "ALTER TABLE admin_notifications_state ADD COLUMN `pending_sent` int(10) unsigned NOT NULL DEFAULT '0' AFTER `pending_logged`",
+		'recovery_generation' => "ALTER TABLE admin_notifications_state ADD COLUMN `recovery_generation` int(10) unsigned NOT NULL DEFAULT '0' AFTER `pending_sent`",
+		'recovery_logged'     => "ALTER TABLE admin_notifications_state ADD COLUMN `recovery_logged` int(10) unsigned NOT NULL DEFAULT '0' AFTER `recovery_generation`",
+		'recovery_sent'       => "ALTER TABLE admin_notifications_state ADD COLUMN `recovery_sent` int(10) unsigned NOT NULL DEFAULT '0' AFTER `recovery_logged`",
+	);
+
+	foreach ($columns as $column => $sql) {
+		if (!db_fetch_cell_prepared('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = "admin_notifications_state" AND COLUMN_NAME = ?', array($column), '', false, $conn)) {
+			db_execute($sql, true, $conn);
+		}
+	}
+
 	$data = db_fetch_assoc('SELECT * FROM admin_notifications');
 
 	replicate_out_table($conn, $data, 'admin_notifications', $remote_poller_id);
@@ -2520,6 +2535,230 @@ function replicate_out_admin_notifications($conn, $remote_poller_id) {
 			ORDER BY an.match_type = "exact" DESC, CHAR_LENGTH(an.pattern) DESC
 			LIMIT 1
 		), 0)', true, $conn);
+}
+
+/**
+ * Sends the Administrative Notifications a remote Data Collector recorded in
+ * its own database while it could not reach the main one.  Each instance
+ * keeps its newest send and occurrence on the main Cacti server, so the
+ * debounce interval continues across the outage, and its pattern's totals
+ * gain the occurrences and sends of the outage.  A pattern discovered while
+ * offline is registered on the main Cacti server.
+ *
+ * The pending counts of an instance are first moved into a batch with a
+ * generation later than its last.  The main Cacti server keeps the last
+ * generation it applied for each instance of each Data Collector, in the
+ * same transaction as the totals, and applies only a later one, so a batch
+ * that is sent again, after a failed or uncertain commit or acknowledgement,
+ * or by a recovery that lost its lock, is not counted twice.  Occurrences
+ * recorded meanwhile wait in the pending counts for the next run.
+ *
+ * @param object $local_conn The connection to this Data Collector's database.
+ * @param object $main_conn The connection to the main Cacti database.
+ * @param int   $poller_id  This Data Collector's id.
+ *
+ * @return bool True when every pending instance was sent, none were pending, or another recovery is sending them.
+ */
+function admin_notifications_recover($local_conn, $main_conn, $poller_id) {
+	/* the database helpers read a missing connection as the local database, so nothing is sent without both */
+	$receipts = is_object($main_conn) ? db_fetch_assoc('SELECT TABLE_NAME
+		FROM information_schema.TABLES
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME = "admin_notifications_receipts"', false, $main_conn) : false;
+
+	$columns = is_object($local_conn) ? db_fetch_assoc('SELECT COLUMN_NAME
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME = "admin_notifications_state"
+		AND COLUMN_NAME = "recovery_generation"', false, $local_conn) : false;
+
+	/* a connection or lookup that failed is retried by the next run */
+	if (!is_array($receipts) || !is_array($columns)) {
+		return false;
+	}
+
+	/* a database without the recovery tables has nothing to send */
+	if (!cacti_sizeof($receipts) || !cacti_sizeof($columns)) {
+		return true;
+	}
+
+	$lock = db_fetch_cell("SELECT GET_LOCK('cacti_admin_notifications_recovery', 0)", '', false, $local_conn);
+
+	/* a lock another recovery holds leaves the batches to it, while a lock that could not be asked for is retried */
+	if ((string) $lock !== '1') {
+		return (string) $lock === '0';
+	}
+
+	/* stage the pending counts of each instance that has no batch in flight */
+	$staged = db_fetch_assoc('SELECT hash
+		FROM admin_notifications_state
+		WHERE recovery_logged = 0
+		AND recovery_sent = 0
+		AND (pending_logged > 0 OR pending_sent > 0)', false, $local_conn);
+
+	$success = is_array($staged);
+
+	foreach (is_array($staged) ? $staged : array() as $row) {
+		/* each batch has a later generation than the last, even after the database was rebuilt */
+		$success = db_execute_prepared('UPDATE admin_notifications_state
+			SET recovery_generation = GREATEST(recovery_generation + 1, UNIX_TIMESTAMP()),
+				recovery_logged = pending_logged, recovery_sent = pending_sent,
+				pending_logged = 0, pending_sent = 0
+			WHERE hash = ?
+			AND recovery_logged = 0
+			AND recovery_sent = 0',
+			array($row['hash']), true, $local_conn) && $success;
+	}
+
+	$rows = db_fetch_assoc('SELECT ans.hash, ans.instance, ans.last_logged, ans.last_sent,
+			ans.recovery_generation, ans.recovery_logged, ans.recovery_sent, an.pattern, an.match_type,
+			an.name, an.source, an.enabled, an.frequency, an.discovered
+		FROM admin_notifications_state AS ans
+		LEFT JOIN admin_notifications AS an
+		ON an.id = ans.notification_id
+		WHERE ans.recovery_logged > 0
+		OR ans.recovery_sent > 0', false, $local_conn);
+
+	$success = is_array($rows) && $success;
+
+	foreach (is_array($rows) ? $rows : array() as $row) {
+		if (!admin_notifications_recover_batch($row, $main_conn, $poller_id)) {
+			$success = false;
+
+			continue;
+		}
+
+		/* the acknowledgement is not retried or reconnected, as a lost connection has released the lock, so the run stops */
+		if (!db_execute_prepared('UPDATE admin_notifications_state
+			SET recovery_logged = 0, recovery_sent = 0
+			WHERE hash = ?
+			AND recovery_generation = ?',
+			array($row['hash'], $row['recovery_generation']), false, $local_conn)) {
+			$success = false;
+
+			break;
+		}
+	}
+
+	db_fetch_cell("SELECT RELEASE_LOCK('cacti_admin_notifications_recovery')", '', false, $local_conn);
+
+	return $success;
+}
+
+/**
+ * Adds one staged batch of a remote Data Collector to the main Cacti server,
+ * unless the generation it last applied for the instance is as late.
+ *
+ * @param array $row       The staged instance, with the Data Collector's pattern for it.
+ * @param object $main_conn The connection to the main Cacti database.
+ * @param int   $poller_id This Data Collector's id.
+ *
+ * @return bool True when the batch is on the main Cacti server.
+ */
+function admin_notifications_recover_batch($row, $main_conn, $poller_id) {
+	$notification_id = admin_notifications_recover_pattern($row, $main_conn);
+
+	if (!$notification_id || !db_begin_transaction($main_conn)) {
+		return false;
+	}
+
+	/* a pattern deleted since it was found rolls the batch back, to be found again by the next run */
+	$pattern = db_fetch_row_prepared('SELECT id
+		FROM admin_notifications
+		WHERE id = ?
+		FOR UPDATE',
+		array($notification_id), false, $main_conn);
+
+	$receipt = db_fetch_row_prepared('SELECT generation
+		FROM admin_notifications_receipts
+		WHERE poller_id = ?
+		AND hash = ?
+		FOR UPDATE',
+		array($poller_id, $row['hash']), false, $main_conn);
+
+	$saved = is_array($pattern) && cacti_sizeof($pattern) && is_array($receipt);
+
+	/* a statement is not retried on its own, as a deadlock rolls back the whole transaction */
+	/* a batch no later than the last one applied was counted, by this run or a stale one */
+	if ($saved && (int) ($receipt['generation'] ?? 0) < (int) $row['recovery_generation']) {
+		$saved = db_execute_prepared('INSERT INTO admin_notifications_state
+			(hash, notification_id, instance, last_logged, last_sent)
+			VALUES (?, ?, ?, ?, ?)
+			ON DUPLICATE KEY UPDATE notification_id = VALUES(notification_id),
+				last_logged = GREATEST(last_logged, VALUES(last_logged)),
+				last_sent = GREATEST(last_sent, VALUES(last_sent))',
+			array($row['hash'], $notification_id, $row['instance'], $row['last_logged'], $row['last_sent']), false, $main_conn)
+			&& db_execute_prepared('UPDATE admin_notifications
+				SET total_logged = total_logged + ?,
+					total_sent = total_sent + ?,
+					last_logged = GREATEST(last_logged, ?),
+					last_sent = GREATEST(last_sent, ?)
+				WHERE id = ?',
+				array($row['recovery_logged'], $row['recovery_sent'], $row['last_logged'], $row['last_sent'], $notification_id), false, $main_conn)
+			&& db_execute_prepared('REPLACE INTO admin_notifications_receipts
+				(poller_id, hash, generation, received)
+				VALUES (?, ?, ?, ?)',
+				array($poller_id, $row['hash'], $row['recovery_generation'], time()), false, $main_conn);
+	}
+
+	if (!$saved) {
+		/* a deadlock has already rolled the transaction back */
+		if ($main_conn->inTransaction()) {
+			db_rollback_transaction($main_conn);
+		}
+
+		return false;
+	}
+
+	/* an uncertain commit is retried with the same token, so it is never counted twice */
+	return db_commit_transaction($main_conn);
+}
+
+/**
+ * Returns the main Cacti server's pattern for an instance a remote Data
+ * Collector recorded while offline, registering the Data Collector's pattern
+ * when the main Cacti server has none that matches it.
+ *
+ * @param array $row The instance, with the Data Collector's pattern for it.
+ * @param object $main_conn The connection to the main Cacti database.
+ *
+ * @return int The admin_notifications id on the main Cacti server, or 0 when it could not be found.
+ */
+function admin_notifications_recover_pattern($row, $main_conn) {
+	$find = 'SELECT id
+		FROM admin_notifications
+		WHERE (match_type = "exact" AND pattern = ?)
+		OR (match_type = "prefix" AND pattern != "" AND LEFT(?, CHAR_LENGTH(pattern)) = pattern)
+		ORDER BY match_type = "exact" DESC, CHAR_LENGTH(pattern) DESC
+		LIMIT 1';
+
+	$id = db_fetch_cell_prepared($find, array($row['instance'], $row['instance']), '', true, $main_conn);
+
+	if (!empty($id)) {
+		return (int) $id;
+	}
+
+	/* a pattern the Data Collector no longer has is registered as the discovery of its instance */
+	if ($row['pattern'] === null) {
+		list($text, $match_type) = admin_notification_parse_pattern($row['instance']);
+
+		$row = array_merge($row, array(
+			'pattern'    => $text,
+			'match_type' => $match_type,
+			'name'       => 'Discovered Debounce',
+			'source'     => 'unknown',
+			'enabled'    => 'on',
+			'frequency'  => 7200,
+			'discovered' => 'on'
+		));
+	}
+
+	db_execute_prepared('INSERT IGNORE INTO admin_notifications
+		(pattern, match_type, name, source, enabled, frequency, discovered)
+		VALUES (?, ?, ?, ?, ?, ?, ?)',
+		array($row['pattern'], $row['match_type'], $row['name'], $row['source'], $row['enabled'], $row['frequency'], $row['discovered']), true, $main_conn);
+
+	return (int) db_fetch_cell_prepared($find, array($row['instance'], $row['instance']), '', true, $main_conn);
 }
 
 /**

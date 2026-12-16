@@ -27,7 +27,14 @@ function record($sql, $params = []) {
 }
 
 function db_table_exists($table, $log = true, $db_conn = false) {
-	return true;
+	return $table === 'processes';
+}
+
+function db_fetch_cell($sql, $col_name = '', $log = true, $db_conn = false) {
+	/* SHOW TABLES finds no notification tables in this process-only fixture. */
+	record($sql);
+
+	return false;
 }
 
 function db_column_exists($table, $column, $log = true, $db_conn = false) {
@@ -83,8 +90,10 @@ function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = '') 
 	$GLOBALS['log'][] = $message;
 }
 
-function db_install_execute($sql) {
-	record($sql);
+function db_install_execute($sql, $params = [], $log = true) {
+	record($sql, $params);
+
+	return DB_STATUS_SUCCESS;
 }
 
 function db_install_add_column($table, $column) {
@@ -92,6 +101,21 @@ function db_install_add_column($table, $column) {
 }
 
 function db_install_add_key($table, $type, $key, $columns) {
+}
+
+function db_install_drop_key($table, $type, $key) {
+}
+
+function db_install_drop_table($table) {
+}
+
+/* the rest of the upgrade finds nothing to move */
+function db_fetch_cell($sql, $col_name = '', $log = true, $db_conn = false) {
+	return false;
+}
+
+function db_fetch_assoc($sql, $log = true, $db_conn = false) {
+	return [];
 }
 
 function cacti_sizeof($value) {

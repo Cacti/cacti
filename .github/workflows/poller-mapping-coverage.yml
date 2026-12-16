@@ -136,9 +136,14 @@ jobs:
           PROCESS_DB_PORT: 3306
           PROCESS_DB_USER: root
           PROCESS_DB_PASSWORD: cactiroot
+          HELPER_DB_HOST: 127.0.0.1
+          HELPER_DB_PORT: 3306
+          HELPER_DB_USER: root
+          HELPER_DB_PASSWORD: cactiroot
         run: |
           set -euo pipefail
           php tests/fixtures/Core/Poller/ProcessRegistryMariaDb.php
+          php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" tests/fixtures/Core/LostDatabaseConnection.php
           php tests/fixtures/Core/PushOutHostTemplateField.php
           php tests/fixtures/Core/ReplicateUserPermissions.php
       - name: Exercise graph diagnostics and RRA path migration

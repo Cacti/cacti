@@ -666,7 +666,7 @@ function generate_report($report, $force = false) {
 			$next = reports_interval_start($report['intrvl'], $report['count'], $report['offset'], $report['mailtime']);
 
 			db_execute_prepared("UPDATE reports
-				SET mailtime = ?, lastsent = ?
+				SET mailtime = ?, lastsent = ?, retry_count = 0, retry_time = 0
 				WHERE id = ?",
 				array($next, time(), $report['id']));
 		} else {
@@ -677,6 +677,38 @@ function generate_report($report, $force = false) {
 		}
 
 		return true;
+	}
+}
+
+/**
+ * Plans when to send a scheduled report again after its mail failed. It is tried three more times,
+ * after 5, 15 and 45 minutes. After that, or when its next scheduled run comes first, it waits for
+ * that run. Used as part of Cacti's lib functionality.
+ *
+ * @param array $report Complete row of the reports table, as it was before the failed attempt.
+ *
+ * @return void No value is returned.
+ */
+function reports_plan_retry($report) {
+	$delays  = array(300, 900, 2700);
+	$retries = (int) $report['retry_count'];
+	$next    = reports_interval_start($report['intrvl'], $report['count'], $report['offset'], $report['mailtime']);
+	$retry   = isset($delays[$retries]) ? time() + $delays[$retries] : $next;
+
+	if ($retry < $next) {
+		db_execute_prepared('UPDATE reports
+			SET retry_count = ?, retry_time = ?
+			WHERE id = ?',
+			array($retries + 1, $retry, $report['id']));
+
+		reports_log(sprintf("NOTE: Report '%s' was not sent. Retry %d of %d is due at %s.", $report['name'], $retries + 1, cacti_sizeof($delays), date('Y-m-d H:i:s', $retry)), false, 'REPORTS', POLLER_VERBOSITY_LOW);
+	} else {
+		db_execute_prepared('UPDATE reports
+			SET mailtime = ?, retry_count = 0, retry_time = 0
+			WHERE id = ?',
+			array($next, $report['id']));
+
+		reports_log(sprintf("WARNING: Report '%s' was not sent. Attempts: %d. Its next run is due at %s.", $report['name'], $retries + 1, date('Y-m-d H:i:s', $next)), false, 'REPORTS', POLLER_VERBOSITY_LOW);
 	}
 }
 

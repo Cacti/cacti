@@ -57,7 +57,8 @@ function aggregate_transaction($operation, $manage_transaction = true) {
 
 		return false;
 	} finally {
-		if ($started && $connection->inTransaction()) {
+		// $connection can be a lost one, and this does nothing without an open transaction
+		if ($started) {
 			db_rollback_transaction();
 		}
 	}
