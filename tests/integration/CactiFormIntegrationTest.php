@@ -198,3 +198,27 @@ it('keeps the selected callback option and its accessible name in classic dropdo
 		$database_sessions = $sessions;
 	}
 });
+
+it('preserves the controller save and redirect contract', function (string $editor) {
+	require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
+
+	$result = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/Core/CactiFormSubmission.php', [$editor]);
+	expect($result['ok'])->toBeTrue();
+})->with(['site', 'device']);
+
+it('preserves legacy entities and control metadata', function () {
+	ob_start();
+	form_text_box('Name', 'A &amp; B', '', 32, 20, 'text', 1, "Editor's choice");
+	form_text_area('Notes', 'A &amp; B', 3, 20, '', 'comment', "update('Notes')", 'A &amp; B');
+	form_checkbox('Active', 'on', 'Enabled', '', 1, 'option', "update('Active')", 'A &amp; B');
+	$document = new DOMDocument();
+	$document->loadHTML(ob_get_clean());
+	$page = new DOMXPath($document);
+
+	expect($page->evaluate('string(//input[@id="Name"]/@value)'))->toBe('A & B')
+		->and($page->evaluate('string(//input[@id="Name"]/@placeholder)'))->toBe("Editor's choice")
+		->and($page->evaluate('string(//textarea[@id="Notes"])'))->toBe('A & B')
+		->and($page->evaluate('string(//textarea[@id="Notes"]/@onchange)'))->toBe("update('Notes')")
+		->and($page->evaluate('string(//input[@id="Active"]/@title)'))->toBe('A & B')
+		->and($page->evaluate('string(//input[@id="Active"]/@onchange)'))->toBe("update('Active')");
+});

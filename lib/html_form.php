@@ -205,7 +205,7 @@ function form_validation_attributes(string $name, array $validation) : string {
 	}
 
 	if ($described) {
-		$attributes .= " aria-describedby='" . html_escape_attr(implode(' ', $described)) . "'";
+		$attributes .= " aria-describedby='" . htmlspecialchars(implode(' ', $described), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) . "'";
 	}
 
 	if ($validation['required']) {
@@ -213,7 +213,7 @@ function form_validation_attributes(string $name, array $validation) : string {
 	}
 
 	if ($validation['when']) {
-		$attributes .= " data-cacti-when='" . html_escape_attr(json_encode($validation['when'], JSON_THROW_ON_ERROR)) . "'";
+		$attributes .= " data-cacti-when='" . htmlspecialchars(json_encode($validation['when'], JSON_THROW_ON_ERROR), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) . "'";
 	}
 
 	return $attributes;
@@ -968,10 +968,16 @@ function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, m
 		}
 	}
 
-	// Validated fields contain literal text, including text that looks like an entity.
-	$value = $validation ? htmlspecialchars((string) $prev_val, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) : htmle($prev_val);
+	// Legacy controls accept existing entities. Validated controls take literal text.
+	$value = htmlspecialchars((string) $prev_val, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, (bool) $validation);
+	$value = str_replace('`', '&#96;', $value);
+	$name  = htmlspecialchars($form_name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
 
-	print ($validation ? form_validation_attributes($form_name, $validation) : '') . " id='$form_name' " . ($placeholder != '' ? "placeholder='" . htmle($placeholder) . "'" : '') . " name='$form_name' size='$form_size'" . (!empty($max_length) ? " maxlength='$max_length'" : '') . " value='" . $value . "'>";
+	$size = htmlspecialchars((string) $form_size, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
+	$max  = !empty($max_length) ? " maxlength='" . htmlspecialchars((string) $max_length, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) . "'" : '';
+	$hint = $placeholder !== '' ? "placeholder='" . htmlspecialchars($placeholder, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, false) . "'" : '';
+
+	print ($validation ? form_validation_attributes($form_name, $validation) : '') . " id='$name' $hint name='$name' size='$size'$max value='$value'>";
 }
 
 /**
@@ -1342,7 +1348,7 @@ function form_checkbox(string $form_name, mixed $prev_val, string $form_caption,
 	}
 
 	if ($on_change !== '') {
-		$on_change = " onChange='$on_change'";
+		$on_change = " onChange='" . htmlspecialchars($on_change, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, false) . "'";
 	}
 
 	if ($prev_val == 'on') {
@@ -1357,9 +1363,13 @@ function form_checkbox(string $form_name, mixed $prev_val, string $form_caption,
 		$labelClass = ' checkboxLabelWanted';
 	}
 
+	$class = htmlspecialchars($class, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
+	$name  = htmlspecialchars($form_name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
+	$title = $title !== '' ? " title='" . htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, false) . "'" : '';
+
 	print "<span class='nowrap'>";
-	print "<label class='checkboxSwitch' " . ($title != '' ? " title='" . htmle($title) . "'" : '') . '><input ' . ($title != '' ? " title='" . htmle($title) . "'" : '') . " class='formCheckbox$class' type='checkbox' id='$form_name' name='$form_name'" . ($validation ? form_validation_attributes($form_name, $validation) : '') . $on_change . $checked . "><span class='checkboxSlider checkboxRound'></span></label>";
-	print "<label class='checkboxLabel$labelClass' for='$form_name'>" . htmle($form_caption) . '</label>';
+	print "<label class='checkboxSwitch' $title><input $title class='formCheckbox$class' type='checkbox' id='$name' name='$name'" . ($validation ? form_validation_attributes($form_name, $validation) : '') . $on_change . $checked . "><span class='checkboxSlider checkboxRound'></span></label>";
+	print "<label class='checkboxLabel$labelClass' for='$name'>" . htmle($form_caption) . '</label>';
 	print '</span>';
 }
 
@@ -1443,17 +1453,20 @@ function form_text_area(string $form_name, mixed $prev_val, int $form_rows, int 
 	}
 
 	if ($on_change !== '') {
-		$on_change = " onChange='$on_change' ";
+		$on_change = " onChange='" . htmlspecialchars($on_change, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, false) . "' ";
 	}
 
 	if ($placeholder != '') {
-		$placeholder = " placeholder='" . htmle($placeholder) . "'";
+		$placeholder = " placeholder='" . htmlspecialchars($placeholder, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, false) . "'";
 	}
 
-	// Validated fields contain literal text, including text that looks like an entity.
-	$value = $validation ? htmlspecialchars((string) $prev_val, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) : htmle($prev_val);
+	// Legacy controls accept existing entities. Validated controls take literal text.
+	$value = htmlspecialchars((string) $prev_val, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, (bool) $validation);
+	$value = str_replace('`', '&#96;', $value);
+	$class = htmlspecialchars($class, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
+	$name  = htmlspecialchars($form_name, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
 
-	print "<textarea class='$class ui-state-default ui-corner-all' aria-multiline='true' cols='$form_columns' rows='$form_rows' id='$form_name' name='$form_name'" . ($validation ? form_validation_attributes($form_name, $validation) : '') . $on_change . $placeholder . '>' . $value . '</textarea>';
+	print "<textarea class='$class ui-state-default ui-corner-all' aria-multiline='true' cols='$form_columns' rows='$form_rows' id='$name' name='$name'" . ($validation ? form_validation_attributes($form_name, $validation) : '') . $on_change . $placeholder . '>' . $value . '</textarea>';
 }
 
 /**
