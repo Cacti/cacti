@@ -43,6 +43,10 @@ $probe = ($argv[2] ?? '') === 'probe';
 
 check(in_array($mode, ['trusted', 'untrusted'], true), 'The mode is known');
 
+define('CACTI_PATH_LIBRARY', $root . '/lib');
+\cacti_fixture_source_block($root . '/cli/import_package.php', __NAMESPACE__, '~^(require_once\(CACTI_PATH_LIBRARY \. ./CactiPackage\.php.\);)~m');
+check(class_exists('\CactiPackage', false), 'The command loads the Package check');
+
 $GLOBALS['package_error'] = $mode === 'trusted' ? null : 'untrusted_key';
 
 // the option ends the command, so the output is checked on the way out
