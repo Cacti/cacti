@@ -80,6 +80,17 @@ function admin_email(string $subject, string $message) : void {
 	$GLOBALS['fixture_mail'][] = [$subject, $message];
 }
 
+// sends once per interval, recording when it last sent
+function debounce_run_notification(string $id, int $frequency = 3600) : bool {
+	if (isset($GLOBALS['fixture_debounce'][$id]) && $GLOBALS['fixture_debounce'][$id] > time() - $frequency) {
+		return false;
+	}
+
+	$GLOBALS['fixture_debounce'][$id] = time();
+
+	return true;
+}
+
 function is_trusted_proxy() : bool {
 	return false;
 }
@@ -301,7 +312,7 @@ foreach ([['error_num' => 0], ['error_num' => 32], ['error_num' => 49], ['error_
 	check(!auth_ldap_search_account_failed($response), 'A search response was taken for a search account error: ' . json_encode($response));
 }
 
-$GLOBALS['fixture_config']['ldap_search_account_alert'] = time() - 7200;
+$GLOBALS['fixture_debounce'] = ['ldap_search_account' => time() - 7200];
 
 $searches = [
 	'ldap1' => ['error_num' => 1, 'error_text' => 'Invalid credentials'],
@@ -312,7 +323,7 @@ check(!$result->success && !$result->isCredentialFailure, 'A rejected search acc
 check(str_contains($result->error, 'directory configuration error'), 'A rejected search account was reported as a failed login');
 check(count($GLOBALS['fixture_logs']) === 1 && $GLOBALS['fixture_logs'][0][0] === 'AUTH' && str_starts_with($GLOBALS['fixture_logs'][0][1], 'CRITICAL: The LDAP search account for Corporate <LDAP> was rejected') && str_ends_with($GLOBALS['fixture_logs'][0][1], ': Invalid credentials'), 'A rejected search account was not logged as critical');
 check(count($GLOBALS['fixture_mail']) === 1 && str_contains($GLOBALS['fixture_mail'][0][1], 'Corporate &lt;LDAP&gt;') && !str_contains($GLOBALS['fixture_mail'][0][1], '<LDAP>'), 'The administrator was not alerted, or the alert was not escaped');
-check($GLOBALS['fixture_config']['ldap_search_account_alert'] >= time() - 5, 'The alert time was not recorded');
+check($GLOBALS['fixture_debounce']['ldap_search_account'] >= time() - 5, 'The alert time was not recorded');
 
 // a second rejection within the hour logs again, but does not mail again
 (new FixtureLdapProvider($searches, ['error_num' => 0]))->authenticate('alice', 'secret');

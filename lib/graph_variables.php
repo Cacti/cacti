@@ -713,6 +713,7 @@ function variable_bandwidth_summation(array &$regexp_match_array, array &$graph,
 			foreach ($graph_items as $graph_element) {
 				if (!empty($graph_element['data_template_rrd_id']) &&
 					!empty($graph_element['local_data_id']) &&
+					!isset($summation_cache[$graph_element['local_data_id']]) &&
 					is_graphable_item($graph_item_types[$graph_element['graph_type_id']])) {
 					$summation_cache[$graph_element['local_data_id']] = bandwidth_summation($graph_element['local_data_id'], (int) $summation_timespan_start, $graph_end, $rra_step, $ds_step);
 				}
@@ -743,6 +744,9 @@ function variable_bandwidth_summation(array &$regexp_match_array, array &$graph,
 					isset($summation_cache[$graph_element['local_data_id']][$graph_element['data_source_name']]) &&
 					is_graphable_item($graph_item_types[$graph_element['graph_type_id']])) {
 					$summation += $summation_cache[$graph_element['local_data_id']][$graph_element['data_source_name']];
+
+					// a Data Source that is drawn twice, as an area and a line, counts once
+					unset($summation_cache[$graph_element['local_data_id']][$graph_element['data_source_name']]);
 				}
 			}
 

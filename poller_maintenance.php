@@ -30,6 +30,7 @@ require_once(CACTI_PATH_LIBRARY . '/api_graph.php');
 require_once(CACTI_PATH_LIBRARY . '/api_queue.php');
 require_once(CACTI_PATH_LIBRARY . '/poller.php');
 require_once(CACTI_PATH_LIBRARY . '/rrd.php');
+require_once(CACTI_PATH_LIBRARY . '/rrdcleaner.php');
 require_once(CACTI_PATH_LIBRARY . '/utility.php');
 require_once(CACTI_PATH_LIBRARY . '/ping.php');
 require_once(CACTI_PATH_LIBRARY . '/snmp.php');
@@ -542,6 +543,11 @@ function authcache_purge() : void {
 function rrdfile_purge(bool $force) : void {
 	global $archived, $purged, $poller_start;
 
+	// a copy does not take a day, so this keeps the copy of another run that still works
+	if (!read_config_option('storage_location')) {
+		rrdclean_remove_old_copies(rrdclean_archive_path(rtrim(CACTI_PATH_RRA, '/\\'), (string) read_config_option('rrd_archive', true), CACTI_PATH_BASE), time() - 86400);
+	}
+
 	// are my tables already present?
 	$purge = db_fetch_cell('SELECT COUNT(*)
 		FROM data_source_purge_action');
@@ -565,7 +571,9 @@ function rrdfile_purge(bool $force) : void {
 
 			if (cacti_sizeof($file_array) > 0 || $force) {
 				// there's something to do for us now
-				remove_files($file_array);
+				if (!remove_files($file_array)) {
+					break;
+				}
 
 				if ($force) {
 					cleanup_ds_and_graphs();
@@ -916,7 +924,8 @@ function rrdclean_proxy_name_is_allowed(mixed $name) : bool {
 }
 
 // remove_files - remove all unwanted files; the list is given by table data_source_purge_action
-function remove_files(array $file_array) : void {
+// Returns false when the run has to stop and the remaining entries stay in the queue.
+function remove_files(array $file_array) : bool {
 	global $debug, $archived, $purged;
 
 	maint_debug('RRDClean is now running on ' . cacti_sizeof($file_array) . ' items');
@@ -932,71 +941,64 @@ function remove_files(array $file_array) : void {
 
 		rrdtool_execute('setcnn timeout off', false, RRDTOOL_OUTPUT_NULL, $rrdtool_pipe, $logopt = 'POLLER');
 	} else {
-		// let's prepare the archive directory
-		$rrd_archive = read_config_option('rrd_archive', true);
-
-		if ($rrd_archive == '') {
-			$rrd_archive = $rra_path . '/archive';
-		}
-
-		$rrd_archive = rtrim($rrd_archive, '/');
-		rrdclean_create_path($rrd_archive);
+		$rra_path    = rtrim($rra_path, '/\\');
+		$rrd_archive = rrdclean_archive_path($rra_path, (string) read_config_option('rrd_archive', true), CACTI_PATH_BASE);
 	}
 
-	// now scan the files
-	foreach ($file_array as $file) {
-		$real_file = $proxy ? '' : rrdclean_queue_local_source($file['name'], $rra_path);
+	$in_use  = [];
+	$next    = 0;
+	$checked = 0.0;
 
-		if ($real_file === null) {
-			cacti_log('WARNING: RRDfile Maintenance skipped ' . json_encode($file['name']), true, 'MAINT');
+	// now scan the files
+	foreach ($file_array as $index => $file) {
+		// A Data Source can be saved at any time, so ask again after 100 files or 0.25 seconds. Each
+		// query reads all Data Sources, so a query for every file would take too long.
+		if ($index >= $next || microtime(true) - $checked > 0.25) {
+			$in_use  = rrdclean_names_in_use(array_column(array_slice($file_array, $index, 100), 'name'), $rra_path);
+			$next    = $index + 100;
+			$checked = microtime(true);
+
+			if ($in_use === null) {
+				cacti_log('WARNING: RRDfile Maintenance stopped because the Data Sources could not be read. The queued files are kept for the next run.', true, 'MAINT');
+
+				if ($proxy) {
+					rrd_close($rrdtool_pipe);
+				}
+
+				return false;
+			}
+		}
+
+		$real_file = $proxy ? '' : rrdclean_queue_local_source($file['name'], $rra_path);
+		$present   = !$proxy && $real_file !== null && (file_exists($real_file) || is_link($real_file));
+		$skipped   = '';
+
+		if ($proxy ? !rrdclean_proxy_name_is_allowed($file['name']) : $real_file === null) {
+			$skipped = 'it is not a path below the RRA directory';
+		} elseif (isset($in_use[$file['name']])) {
+			$skipped = 'a Data Source uses it';
+		} elseif ($present && !rrdclean_apply_local_action($real_file, $rra_path, $rrd_archive, (int) $file['action'])) {
+			$skipped = 'it is not a regular RRDfile, or it could not be deleted or archived';
+		}
+
+		if ($skipped !== '') {
+			cacti_log('WARNING: RRDfile Maintenance skipped ' . json_encode($file['name'], JSON_INVALID_UTF8_SUBSTITUTE) . ': ' . $skipped, true, 'MAINT');
+
+			// drop the entry, or the purge would fetch it again forever
 			db_execute_prepared('DELETE FROM data_source_purge_action WHERE name = ?', [$file['name']]);
 
 			continue;
 		}
 
-		$base_file = str_replace('<path_rra>', '', $file['name']);
-		$base_file = str_replace('<path_cacti>', '', $base_file);
-
-		if (read_config_option('storage_location') == 0) {
-			switch ($file['action']) {
-				case '1':
-					if (file_exists($real_file) && cacti_strtolower(pathinfo($real_file, PATHINFO_EXTENSION)) === 'rrd') {
-						if (unlink($real_file)) {
-							maint_debug('Deleted: ' . $real_file);
-							$purged++;
-						} else {
-							cacti_log("WARNING: RRDfile Maintenance is unable to remove $real_file from $rra_path!", true, 'MAINT');
-						}
-					}
-
-					break;
-				case '3':
-					$target_file = $rrd_archive . '/' . $base_file;
-					$target_dir  = dirname($target_file);
-
-					if (!is_dir($target_dir)) {
-						rrdclean_create_path($target_dir);
-					}
-
-					if (file_exists($real_file)) {
-						if (rename($real_file, $target_file)) {
-							maint_debug("Moved: $real_file to: $target_file");
-							$archived++;
-						} else {
-							cacti_log("WARNING: RRDfile Maintenance is unable to move $real_file to $target_file!", true, 'MAINT');
-						}
-					}
-
-					break;
+		if ($present) {
+			if ((int) $file['action'] === 1) {
+				maint_debug('Deleted: ' . $real_file);
+				$purged++;
+			} else {
+				maint_debug("Moved: $real_file to: $rrd_archive");
+				$archived++;
 			}
-		} else {
-			if (!rrdclean_proxy_name_is_allowed($file['name'])) {
-				cacti_log('WARNING: RRDfile Maintenance skipped ' . rrd_strip_control_chars($file['name']), true, 'MAINT');
-				db_execute_prepared('DELETE FROM data_source_purge_action WHERE name = ?', [$file['name']]);
-
-				continue;
-			}
-
+		} elseif ($proxy) {
 			switch($file['action']) {
 				case '1':
 					if (rrdtool_execute('unlink ' . cacti_escapeshellarg($file['name']), false, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, $logopt = 'MAINT')) {
@@ -1070,32 +1072,8 @@ function remove_files(array $file_array) : void {
 	}
 
 	maint_debug('RRDClean has finished a purge pass of ' . cacti_sizeof($file_array) . ' items');
-}
 
-function rrdclean_create_path(string $path) : bool {
-	if (!is_dir($path)) {
-		if (mkdir($path, 0775, true)) {
-			if (CACTI_SERVER_OS != 'win32') {
-				$owner_id = fileowner(CACTI_PATH_RRA);
-				$group_id = filegroup(CACTI_PATH_RRA);
-
-				// NOTE: chown/chgrp fails for non-root users, checking their
-				// result is therefore irrelevant
-				if ($owner_id !== false) {
-					@chown($path, $owner_id);
-				}
-
-				if ($group_id !== false) {
-					@chgrp($path, $group_id);
-				}
-			}
-		} else {
-			cacti_log("ERROR: RRDfile Maintenance unable to create directory '" . $path . "'", false, 'MAINT');
-		}
-	}
-
-	// if path existed, we can return true
-	return is_dir($path) && is_writable($path);
+	return true;
 }
 
 // cleanup_ds_and_graphs - courtesy John Rembo
@@ -1248,11 +1226,14 @@ function cpu_cores_check() : void {
 		cacti_log('WARNING: CPU cores changed. Maybe you should adjust the Poller settings (Processes and threads)',
 			true,
 			'POLLER');
-		admin_email(__('Cacti System Warning'),
-			__('WARNING: CPU cores changed for poller %d with name %s. Maybe you ' .
-				'should adjust the Poller settings (Processes and threads)',
-				POLLER_ID,
-				$poller_settings['name']));
+
+		if (debounce_run_notification('poller_cores_changed:' . POLLER_ID, 0)) {
+			admin_email(__('Cacti System Warning'),
+				__('WARNING: CPU cores changed for poller %d with name %s. Maybe you ' .
+					'should adjust the Poller settings (Processes and threads)',
+					POLLER_ID,
+					$poller_settings['name']));
+		}
 		db_execute_prepared('REPLACE INTO settings (name, value) VALUES (?, ?)', [$name_last, $now]);
 		db_execute_prepared('REPLACE INTO settings (name, value) VALUES (?, ?)', [$name_count, $cores]);
 	}
@@ -1266,12 +1247,15 @@ function cpu_cores_check() : void {
 			'poller settings (Processes)',
 			true,
 			'POLLER');
-		admin_email(__('Cacti System Warning'),
-			__('WARNING: Default number of processes on poller %d with name %s. It ' .
-				'looks like this cmd poller uses default settings. To achieve optimal ' .
-				'performance, change poller settings (Processes)',
-				POLLER_ID,
-				$poller_settings['name']));
+
+		if (debounce_run_notification('poller_default_processes:' . POLLER_ID, 0)) {
+			admin_email(__('Cacti System Warning'),
+				__('WARNING: Default number of processes on poller %d with name %s. It ' .
+					'looks like this cmd poller uses default settings. To achieve optimal ' .
+					'performance, change poller settings (Processes)',
+					POLLER_ID,
+					$poller_settings['name']));
+		}
 		db_execute_prepared('REPLACE INTO settings (name, value) VALUES (?, ?)', [$name_last, $now]);
 	} elseif ($poller_type == 2 &&
 		$poller_settings['threads'] <= 2 &&
@@ -1282,12 +1266,15 @@ function cpu_cores_check() : void {
 			'performance, change poller settings (Processes and threads)',
 			true,
 			'POLLER');
-		admin_email(__('Cacti System Warning'),
-			__('WARNING: Default number of processes/threads on poller %d with name ' .
-				'%s. It looks like this spine poller uses default settings. To achieve ' .
-				'optimal performance, change poller settings (Processes and threads)',
-				POLLER_ID,
-				$poller_settings['name']));
+
+		if (debounce_run_notification('poller_default_threads:' . POLLER_ID, 0)) {
+			admin_email(__('Cacti System Warning'),
+				__('WARNING: Default number of processes/threads on poller %d with name ' .
+					'%s. It looks like this spine poller uses default settings. To achieve ' .
+					'optimal performance, change poller settings (Processes and threads)',
+					POLLER_ID,
+					$poller_settings['name']));
+		}
 		db_execute_prepared('REPLACE INTO settings (name, value) VALUES (?, ?)', [$name_last, $now]);
 	}
 
@@ -1296,12 +1283,15 @@ function cpu_cores_check() : void {
 			'optimal performance, change poller settings (Processes)',
 			true,
 			'POLLER');
-		admin_email(__('Cacti System Warning'),
-			__('WARNING: Number of CMD poller processes on poller %d with name %s is ' .
-				'too high. To achieve optimal performance, change poller settings ' .
-				'(Processes)',
-				POLLER_ID,
-				$poller_settings['name']));
+
+		if (debounce_run_notification('poller_processes_too_high:' . POLLER_ID, 0)) {
+			admin_email(__('Cacti System Warning'),
+				__('WARNING: Number of CMD poller processes on poller %d with name %s is ' .
+					'too high. To achieve optimal performance, change poller settings ' .
+					'(Processes)',
+					POLLER_ID,
+					$poller_settings['name']));
+		}
 		db_execute_prepared('REPLACE INTO settings (name, value) VALUES (?, ?)', [$name_last, $now]);
 	}
 }

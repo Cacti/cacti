@@ -193,7 +193,7 @@ function expiry_seed(array $accounts) : FakeMySQLPDO {
 
 	foreach ($accounts as $id => $account) {
 		$db->prepare('INSERT INTO user_auth (id, username, password, enabled, lastlogin) VALUES (?, ?, ?, ?, ?)')
-			->execute([$id, $account[0], password_hash('secret-' . $account[0], PASSWORD_DEFAULT), $account[2] ?? 'on', $account[1]]);
+			->execute([$id, $account[0], \compat_password_hash('secret-' . $account[0], PASSWORD_DEFAULT), $account[2] ?? 'on', $account[1]]);
 	}
 
 	$database_sessions["$database_hostname:$database_port:$database_default"] = $db;
