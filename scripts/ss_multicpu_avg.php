@@ -18,7 +18,7 @@ function ss_multicpu_avg(int $device_id) : string {
 		[$device_id]);
 
 	if (!cacti_sizeof($host)) {
-		return "load:0\n";
+		return "load:U\n";
 	}
 
 	$snmp_retries = read_config_option('snmp_retries');
@@ -41,7 +41,7 @@ function ss_multicpu_avg(int $device_id) : string {
 		$snmp_retries
 	);
 
-	return 'load:' . ss_multicpu_avg_load($array) . "\n";
+	return 'load:' . ss_multicpu_avg_load(is_array($array) ? $array : []) . "\n";
 }
 
 /**
@@ -51,7 +51,7 @@ function ss_multicpu_avg(int $device_id) : string {
  *
  * @param array $rows The walk result
  *
- * @return mixed The average load, or 0 when no row is numeric
+ * @return mixed The average load, or U when no row is numeric
  */
 function ss_multicpu_avg_load(array $rows) : mixed {
 	$load  = 0;
@@ -64,5 +64,5 @@ function ss_multicpu_avg_load(array $rows) : mixed {
 		}
 	}
 
-	return $valid ? $load / $valid : 0;
+	return $valid ? $load / $valid : 'U';
 }
