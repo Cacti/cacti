@@ -32,7 +32,7 @@ test('the plugin RRD API and procedural callers agree with RRDtool on the same a
 
 			$legacy = rrdtool_function_fetch(local_data_id: $id, start_time: $start, end_time: $end, resolution: 60,
 				show_unknown: true, rrdtool_file: '', cf: 'AVERAGE', rrdtool_pipe: $pipe);
-			$result = CactiRRD::fetch($id, $start, $end, 60, rrdtool_pipe: $pipe);
+			$result = CactiRRD::fetch($id, null, $start, $end, 60, rrdtool_pipe: $pipe);
 
 			expect($result->error)->toBeNull()
 				->and($result->step)->toBe(60)
@@ -48,26 +48,26 @@ test('the plugin RRD API and procedural callers agree with RRDtool on the same a
 				->and($legacy['values'][0][$start + 240])->toBe('U')
 				->and($legacy['values'][1][$end])->toBeString();
 
-			$automatic = CactiRRD::fetch($id, $start, $end, rrdtool_pipe: $pipe);
+			$automatic = CactiRRD::fetch($id, null, $start, $end, rrdtool_pipe: $pipe);
 			expect($automatic->resolution)->toBe(0)
 				->and($automatic->step)->toBe(60)
 				->and($automatic->series)->toBe($result->series);
 
-			$max = CactiRRD::fetch($id, $start, $end, 170, 'MAX', false, $pipe);
+			$max = CactiRRD::fetch($id, null, $start, $end, 170, 'MAX', false, $pipe);
 			expect($max->resolution)->toBe(170)
 				->and($max->step)->toBe(180)
 				->and($max->series['in'])->toBe([$start + 180 => 9.0, $end => null]);
 
-			$one   = CactiRRD::fetch($id, $start, $start + 60, 60);
-			$empty = CactiRRD::fetch($id, $start, $start + 20, 60);
+			$one   = CactiRRD::fetch($id, null, $start, $start + 60, 60);
+			$empty = CactiRRD::fetch($id, null, $start, $start + 20, 60);
 			expect($one->step)->toBeNull()
 				->and($one->observed)->toBe(1)
 				->and($empty->error)->toBeNull()
 				->and($empty->series)->toBe(['in' => [], 'out' => []])
 				->and($empty->start_time)->toBeNull();
 
-			$info = CactiRRD::info($id, $pipe);
-			$raw  = CactiRRD::lastUpdate($id, $pipe);
+			$info = CactiRRD::info($id, null, rrdtool_pipe: $pipe);
+			$raw  = CactiRRD::lastUpdate($id, null, rrdtool_pipe: $pipe);
 			$old  = rrdtool_function_info(local_data_id: $id, rrdtool_pipe: $pipe);
 			expect($info->step)->toBe(60)
 				->and($info->last_update)->toBe($end)
@@ -78,20 +78,20 @@ test('the plugin RRD API and procedural callers agree with RRDtool on the same a
 				->and($raw->values)->toBe(['in' => '5', 'out' => '0'])
 				->and(rrdtool_execute(['lastupdate', $path], false, RRDTOOL_OUTPUT_STDOUT, $pipe))->toContain("$end: 5 0");
 
-			expect(CactiRRD::fetch($id, $start, $end + 3000000, 3000000, rrdtool_pipe: $pipe)->error)->toBe('limit_exceeded')
-				->and(CactiRRD::fetch($id, $start, $start + 60000, 60, rrdtool_pipe: $pipe)->error)->toBeNull();
+			expect(CactiRRD::fetch($id, null, $start, $end + 3000000, 3000000, rrdtool_pipe: $pipe)->error)->toBe('limit_exceeded')
+				->and(CactiRRD::fetch($id, null, $start, $start + 60000, 60, rrdtool_pipe: $pipe)->error)->toBeNull();
 
 			$replacement = dirname($path) . '/replacement.rrd';
 			CactiFilesystem::dumpFile($replacement, 'changed path');
 			$move = $db->prepare('UPDATE data_template_data SET data_source_path = ? WHERE local_data_id = ?');
 			$move->execute([$replacement, $id]);
-			expect(CactiRRD::info($id, $pipe)->error)->toBe('read_failed')
-				->and(CactiRRD::fetch($id, $start, $start + 60000, 60, rrdtool_pipe: $pipe)->error)->toBe('read_failed');
+			expect(CactiRRD::info($id, null, rrdtool_pipe: $pipe)->error)->toBe('read_failed')
+				->and(CactiRRD::fetch($id, null, $start, $start + 60000, 60, rrdtool_pipe: $pipe)->error)->toBe('read_failed');
 
 			$move->execute([$path, $id]);
 			CactiFilesystem::dumpFile($path, 'not an RRD');
-			expect(CactiRRD::fetch($id, $start, $end, 60, rrdtool_pipe: $pipe)->error)->toBe('read_failed')
-				->and(CactiRRD::info($id, $pipe)->error)->toBe('read_failed')
+			expect(CactiRRD::fetch($id, null, $start, $end, 60, rrdtool_pipe: $pipe)->error)->toBe('read_failed')
+				->and(CactiRRD::info($id, null, rrdtool_pipe: $pipe)->error)->toBe('read_failed')
 				->and(rrdtool_is_process($pipe))->toBeTrue();
 		} finally {
 			rrd_close($pipe);
@@ -125,25 +125,24 @@ test('device policy applies before a fetch and diagnostic reads leave queued Boo
 		expect(rrdtool_execute(['update', $path, '1704067260:3'], false, RRDTOOL_OUTPUT_BOOLEAN))->toBeTrue();
 		$before = hash_file('sha256', $path);
 
-		$_SESSION[SESS_USER_ID]                  = 3;
 		$_SESSION[OPTIONS_USER]['hide_disabled'] = '';
-		expect(CactiRRD::info($id)->error)->toBe('access_denied')
-			->and(CactiRRD::fetch($id, 1704067200, 1704067320, 60)->error)->toBe('access_denied');
+		expect(CactiRRD::info($id, 3)->error)->toBe('access_denied')
+			->and(CactiRRD::fetch($id, 3, 1704067200, 1704067320, 60)->error)->toBe('access_denied');
 
 		$db->exec('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (3, 9, 3)');
-		$read = CactiRRD::fetch($id, 1704067200, 1704067320, 60, flush: false);
+		$read = CactiRRD::fetch($id, 3, 1704067200, 1704067320, 60, flush: false);
 		$pending->execute([$id]);
 		expect($read->error)->toBeNull()
 			->and($read->series['in'])->toBe([1704067260 => 3.0, 1704067320 => null])
-			->and(CactiRRD::lastUpdate($id)->timestamp)->toBe(1704067260)
+			->and(CactiRRD::lastUpdate($id, 3)->timestamp)->toBe(1704067260)
 			->and($pending->fetchColumn())->toBe('42')
 			->and(hash_file('sha256', $path))->toBe($before);
 
-		$read = CactiRRD::fetch($id, 1704067200, 1704067320);
+		$read = CactiRRD::fetch($id, 3, 1704067200, 1704067320);
 		$pending->execute([$id]);
 		expect($read->error)->toBeNull()
 			->and($read->series['in'][1704067320])->toBe(42.0)
-			->and(CactiRRD::lastUpdate($id)->timestamp)->toBe(1704067320)
+			->and(CactiRRD::lastUpdate($id, 3)->timestamp)->toBe(1704067320)
 			->and($pending->fetchColumn())->toBeFalse();
 	}, $db);
 });

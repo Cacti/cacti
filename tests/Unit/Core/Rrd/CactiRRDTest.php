@@ -15,30 +15,30 @@
 require_once dirname(__DIR__, 3) . '/fixtures/Core/Rrd/ReadSeries.php';
 
 test('an invalid RRD request does not require a connection or resolve a path', function () {
-	foreach ([[0, 1, 2], [1, 0, 2], [1, 3, 2], [1, 2, 2], [1, 1, 2, -1], [1, 1, 2, 60, 'TOTAL']] as $args) {
+	foreach ([[0, null, 1, 2], [1, null, 0, 2], [1, null, 3, 2], [1, null, 2, 2], [1, null, 1, 2, -1], [1, null, 1, 2, 60, 'TOTAL']] as $args) {
 		expect(CactiRRD::fetch(...$args)->error)->toBe('invalid_request');
 	}
 
-	expect(CactiRRD::info(-1)->error)->toBe('invalid_request')
-		->and(CactiRRD::lastUpdate(0)->error)->toBe('invalid_request');
+	expect(CactiRRD::info(-1, null)->error)->toBe('invalid_request')
+		->and(CactiRRD::lastUpdate(0, null)->error)->toBe('invalid_request');
 });
 
 test('RRD reads distinguish unavailable storage, missing sources and a missing file', function () {
 	cacti_rrd_read_fixture(function ($id, $path, $db) {
-		expect(CactiRRD::fetch($id + 1, 1, 2, 60)->error)->toBe('not_found')
-			->and(CactiRRD::info($id)->error)->toBe('missing_file')
-			->and(CactiRRD::fetch($id, 1, 2, 60)->error)->toBe('missing_file');
+		expect(CactiRRD::fetch($id + 1, null, 1, 2, 60)->error)->toBe('not_found')
+			->and(CactiRRD::info($id, null)->error)->toBe('missing_file')
+			->and(CactiRRD::fetch($id, null, 1, 2, 60)->error)->toBe('missing_file');
 
 		$db->exec("UPDATE data_template_data SET data_source_path = ''");
-		expect(CactiRRD::lastUpdate($id)->error)->toBe('missing_file')
+		expect(CactiRRD::lastUpdate($id, null)->error)->toBe('missing_file')
 			->and($db->query('SELECT data_source_path FROM data_template_data')->fetchColumn())->toBe('');
 
 		$db->exec("UPDATE data_template_data SET data_source_path = 'not a file.rrd'");
-		expect(CactiRRD::info($id)->error)->toBe('read_failed');
+		expect(CactiRRD::info($id, null)->error)->toBe('read_failed');
 
 		$db->exec('DELETE FROM host');
-		expect(CactiRRD::fetch($id, 1, 2, 60)->error)->toBe('access_denied')
-			->and(CactiRRD::lastUpdate($id)->values)->toBe([]);
+		expect(CactiRRD::fetch($id, null, 1, 2, 60)->error)->toBe('access_denied')
+			->and(CactiRRD::lastUpdate($id, null)->values)->toBe([]);
 	});
 });
 
@@ -46,31 +46,36 @@ test('RRD reads refuse to flush for diagnostics and recover after a broken metad
 	global $config;
 	cacti_rrd_read_fixture(function ($id, $path, $db) use (&$config) {
 		$config[OPTIONS_CLI]['storage_location'] = '1';
-		expect(CactiRRD::fetch($id, 1, 2, 60, flush: false)->error)->toBe('non_flushing_unavailable')
-			->and(CactiRRD::info($id)->error)->toBe('non_flushing_unavailable');
+		expect(CactiRRD::fetch($id, null, 1, 2, 60, flush: false)->error)->toBe('non_flushing_unavailable')
+			->and(CactiRRD::info($id, null)->error)->toBe('non_flushing_unavailable');
 
 		$config[OPTIONS_CLI]['storage_location'] = '';
 		$db->exec('ALTER TABLE data_local RENAME TO offline');
-		expect(CactiRRD::fetch($id, 1, 2, 60)->error)->toBe('read_failed')
-			->and(CactiRRD::info($id)->error)->toBe('read_failed');
+		expect(CactiRRD::fetch($id, null, 1, 2, 60)->error)->toBe('read_failed')
+			->and(CactiRRD::info($id, null)->error)->toBe('read_failed');
 
 		$db->exec('ALTER TABLE offline RENAME TO data_local');
-		expect(CactiRRD::info($id)->error)->toBe('missing_file');
+		expect(CactiRRD::info($id, null)->error)->toBe('missing_file');
 	});
 });
 
-test('explicitly empty user and collector mismatches do not reach the file', function () {
+test('reads act for the user they are given and not for the session', function () {
 	cacti_rrd_read_fixture(function ($id, $path, $db) {
-		$_SESSION[SESS_USER_ID] = 0;
-		expect(CactiRRD::info($id)->error)->toBe('access_denied');
-
 		$db->exec('CREATE TEMPORARY TABLE user_auth (id INTEGER PRIMARY KEY)');
-		$_SESSION[SESS_USER_ID] = $id;
-		expect(CactiRRD::info($id)->error)->toBe('access_denied');
 
+		foreach ([0, -1, $id] as $user) {
+			expect(CactiRRD::info($id, $user)->error)->toBe('access_denied', "user $user")
+				->and(CactiRRD::lastUpdate($id, $user)->error)->toBe('access_denied', "user $user")
+				->and(CactiRRD::fetch($id, $user, 1, 2, 60)->error)->toBe('access_denied', "user $user");
+		}
+
+		// a job reading as the collector is not limited by a session it happens to carry
+		$_SESSION[SESS_USER_ID] = $id;
+		expect(CactiRRD::info($id, null)->error)->toBe('missing_file');
 		unset($_SESSION[SESS_USER_ID]);
+
 		$db->exec('UPDATE host SET poller_id = 1');
-		expect(CactiRRD::info($id)->error)->toBe(POLLER_ID > 1 ? 'wrong_collector' : 'missing_file');
+		expect(CactiRRD::info($id, null)->error)->toBe(POLLER_ID > 1 ? 'wrong_collector' : 'missing_file');
 	});
 });
 
@@ -98,7 +103,7 @@ SCRIPT
 		$pipe = rrd_init(false);
 
 		try {
-			$read = fn () => CactiRRD::fetch($id, 1704067200, 1704067440, 60, rrdtool_pipe: $pipe);
+			$read = fn () => CactiRRD::fetch($id, null, 1704067200, 1704067440, 60, rrdtool_pipe: $pipe);
 
 			foreach (['empty', 'duplicate name', 'short row', 'extra value', 'reversed', 'duplicate time', 'misaligned'] as $case) {
 				expect($read()->error)->toBe('read_failed', $case);
@@ -140,10 +145,10 @@ SCRIPT
 		$pipe = rrd_init(false);
 
 		try {
-			$info = CactiRRD::info($id, $pipe);
-			$last = CactiRRD::lastUpdate($id, $pipe);
-			$read = CactiRRD::fetch($id, 1704067200, 1704067320, rrdtool_pipe: $pipe);
-			$wide = fn () => CactiRRD::fetch($id, 1704067200, 1708067200, 60, rrdtool_pipe: $pipe);
+			$info = CactiRRD::info($id, null, rrdtool_pipe: $pipe);
+			$last = CactiRRD::lastUpdate($id, null, rrdtool_pipe: $pipe);
+			$read = CactiRRD::fetch($id, null, 1704067200, 1704067320, rrdtool_pipe: $pipe);
+			$wide = fn () => CactiRRD::fetch($id, null, 1704067200, 1708067200, 60, rrdtool_pipe: $pipe);
 
 			expect($info->step)->toBe(60)
 				->and($info->rra[0]['cf'])->toBe('AVERAGE')
@@ -153,16 +158,16 @@ SCRIPT
 				->and($wide()->error)->toBe('limit_exceeded');
 
 			CactiFilesystem::dumpFile(dirname($path) . '/partial', '');
-			expect(CactiRRD::info($id, $pipe)->error)->toBe('read_failed')
+			expect(CactiRRD::info($id, null, rrdtool_pipe: $pipe)->error)->toBe('read_failed')
 				->and($wide()->error)->toBe('read_failed');
 
 			CactiFilesystem::remove(dirname($path) . '/partial');
-			expect(CactiRRD::info($id, $pipe)->error)->toBeNull();
+			expect(CactiRRD::info($id, null, rrdtool_pipe: $pipe)->error)->toBeNull();
 
 			$replacement = dirname($path) . '/replacement.rrd';
 			CactiFilesystem::dumpFile($replacement, '');
 			$db->prepare('UPDATE data_template_data SET data_source_path = ?')->execute([$replacement]);
-			expect(CactiRRD::info($id, $pipe)->error)->toBe('read_failed');
+			expect(CactiRRD::info($id, null, rrdtool_pipe: $pipe)->error)->toBe('read_failed');
 		} finally {
 			rrd_close($pipe);
 		}

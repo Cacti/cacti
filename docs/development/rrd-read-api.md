@@ -1,8 +1,9 @@
 # Read a time series from a Cacti plugin
 
 On Cacti 2.0 `develop`, load `CactiRRD` after the normal Cacti bootstrap.
-Pass the local data source ID. Cacti resolves the file, checks access and
-uses its configured RRDtool transport.
+Pass the local data source ID and the user who will see the result. Cacti
+resolves the file, checks that user's access and uses its configured RRDtool
+transport.
 
 ## Count usable inbound samples
 
@@ -13,8 +14,8 @@ seconds. The data source in this example has an item named `in`.
 ```php
 require_once CACTI_PATH_LIBRARY . '/CactiRRD.php';
 
-function traffic_report(int $id, int $end): array {
-    $data = CactiRRD::fetch($id, $end - 3600, $end, resolution: 60, cf: 'AVERAGE');
+function traffic_report(int $id, int $user_id, int $end): array {
+    $data = CactiRRD::fetch($id, $user_id, $end - 3600, $end, resolution: 60, cf: 'AVERAGE');
 
     if ($data->error !== null) {
         return ['error' => $data->error];
@@ -35,8 +36,8 @@ A complete hour of one-minute data with a single unknown sample returns
 
 ## Window and result
 
-`CactiRRD::fetch(int $local_data_id, int $start_time, int $end_time,
-int $resolution = 0, string $cf = 'AVERAGE', bool $flush = true,
+`CactiRRD::fetch(int $local_data_id, ?int $user_id, int $start_time,
+int $end_time, int $resolution = 0, string $cf = 'AVERAGE', bool $flush = true,
 mixed $rrdtool_pipe = null): CactiRRDFetchResult` accepts positive, absolute
 Unix timestamps in seconds. The start is exclusive and the end inclusive.
 Each timestamp ends an archive interval. Use `AVERAGE`, `MIN`, `MAX` or
@@ -58,15 +59,15 @@ fewer than two returned timestamps. Gaps can hide a finer underlying step.
 
 ## Metadata and raw values
 
-`CactiRRD::info(int $local_data_id, mixed $rrdtool_pipe = null,
-bool $flush = false): CactiRRDInfo` returns the base `step` in seconds,
+`CactiRRD::info(int $local_data_id, ?int $user_id, bool $flush = false,
+mixed $rrdtool_pipe = null): CactiRRDInfoResult` returns the base `step` in seconds,
 `last_update` in Unix seconds, `ds` keyed by data source name and `rra`
 keyed by archive index. The nested fields follow `rrdtool_function_info()`,
 including `type`, `minimal_heartbeat`, `cf`, `rows` and `pdp_per_row`.
 The base step multiplied by an archive's `pdp_per_row` gives its interval.
 
-`CactiRRD::lastUpdate(int $local_data_id, mixed $rrdtool_pipe = null,
-bool $flush = false): CactiRRDLastUpdate` returns `timestamp` and `values`
+`CactiRRD::lastUpdate(int $local_data_id, ?int $user_id, bool $flush = false,
+mixed $rrdtool_pipe = null): CactiRRDLastUpdateResult` returns `timestamp` and `values`
 by name from the same metadata. Raw inputs are numeric strings to preserve
 large counters, or null if unknown. For a COUNTER, the last input is a
 counter reading. A fetch returns rates after conversion and consolidation.
@@ -75,9 +76,12 @@ Both results include `local_data_id` and `error`.
 
 ## Permissions, side effects and limits
 
-Web requests require an authenticated Cacti user. Device-bound sources use
-`is_device_allowed()` with the session user. The same check applies to CLI
-reports carrying a session user. A sessionless CLI job runs as the collector.
+Pass the ID of the user who will see the result. A page passes
+`$_SESSION[SESS_USER_ID]`. A scheduled report passes its owner. Device-bound
+sources use `is_device_allowed()` with that user. The methods do not read the
+signed-in user from the session, so a page that passes none gets
+`access_denied`. Zero is refused as well. A command line job that acts for
+nobody passes `null` and reads as the collector.
 A remote collector can read only devices assigned to it. The main collector
 can read centrally accessible devices and host-independent sources. Callers
 remain responsible for the plugin realm and any graph-specific permissions.

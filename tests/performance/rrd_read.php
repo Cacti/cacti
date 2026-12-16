@@ -32,7 +32,7 @@ cacti_rrd_read_fixture(function (int $id, string $path): void {
 
 		$readers = [
 			'legacy' => static fn () => rrdtool_function_fetch($id, $start, $end, 60, true, '', 'AVERAGE', $pipe),
-			'api'    => static fn () => CactiRRD::fetch($id, $start, $end, 60, rrdtool_pipe: $pipe),
+			'api'    => static fn () => CactiRRD::fetch($id, null, $start, $end, 60, rrdtool_pipe: $pipe),
 		];
 
 		$old = $readers['legacy']();
