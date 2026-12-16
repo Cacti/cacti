@@ -105,6 +105,14 @@ function process_span_shift(string $type, array &$allvals) : void {
 	} else {
 		srv("predefined_$type", $default);
 	}
+
+	// a value the request filter rejected is left empty, and a session may
+	// already hold one: neither is a preset
+	if (!is_numeric(grv("predefined_$type"))) {
+		// 7 is the preset initialize_timespan() uses without a stored default
+		srv("predefined_$type", is_numeric($default) ? $default : 7);
+	}
+
 	$_SESSION["sess_current_$type"] = grv("predefined_$type");
 }
 
@@ -145,12 +153,18 @@ function process_user_input(array &$timespan, int $timeshift) : void {
 		$errors = 0;
 
 		if ($date1 < $early_date) {
-			raise_message('start_too_early', __('Your Start Date \'%s\' is before January 1993.  Please pick a more recent Start Date.', date('Y-m-d H:i:s', (int) $date1)), MESSAGE_LEVEL_WARN);
+			raise_message('start_too_early',
+				__('Your Start Date \'%s\' is before January 1993.  Please pick a more recent Start Date.',
+					date('Y-m-d H:i:s', (int) $date1)),
+				MESSAGE_LEVEL_WARN);
 			$errors++;
 		}
 
 		if ($date2 < $early_date) {
-			raise_message('start_too_early', __('Your End Date \'%s\' is before January 1993.  Please pick a more recent End Date.', date('Y-m-d H:i:s', (int) $date2)), MESSAGE_LEVEL_WARN);
+			raise_message('start_too_early',
+				__('Your End Date \'%s\' is before January 1993.  Please pick a more recent End Date.',
+					date('Y-m-d H:i:s', (int) $date2)),
+				MESSAGE_LEVEL_WARN);
 			$errors++;
 		}
 

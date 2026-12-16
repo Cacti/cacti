@@ -136,6 +136,70 @@ for (const row of ['', 'odd', 'even', 'selected', 'selectable odd', 'selectable 
 	});
 }
 
+// display_new_graphs() marks the Matching Indexes a graph rule would graph with
+// .newObject, the class the import previews use for objects a run will create.
+// Each theme colours it; selected and hovered rows hand their own text colour down.
+const newObjectColors: Record<string, string> = {
+	cacti: 'rgb(0, 0, 255)', dark: 'rgb(255, 255, 0)', deepness: 'rgb(143, 182, 232)', emerald: 'rgb(143, 182, 232)',
+	modern: 'rgb(0, 0, 255)', paw: 'rgb(0, 0, 255)', raspberry: 'rgb(0, 0, 255)', sunrise: 'rgb(143, 182, 232)', 'paper-plane': 'rgb(0, 0, 255)',
+	'midwinter light': 'rgb(0, 0, 255)', 'midwinter dark': 'rgb(143, 182, 232)',
+};
+for (const name of Object.keys(newObjectColors)) {
+	test(`${name} matching index highlighting keeps its theme colour and stays readable on every row`, async ({ page }) => {
+		const rows = ['odd', 'even', 'selectable odd', 'selectable even', 'selected', 'selectable selected'];
+		await page.setContent('<!DOCTYPE html><table class="cactiTable">' +
+			rows.map((row, index) => `<tr class="${row} tableRow"><td><span id="index${index}" class="newObject">ether1</span></td><td>enp1s0</td></tr>`).join('') +
+			'</table>');
+		const [theme, palette] = name.split(' ');
+		if (palette) {
+			await page.evaluate(palette => {
+				document.documentElement.setAttribute('data-theme-color', palette);
+				document.documentElement.setAttribute('data-theme-state', 'ready');
+				document.documentElement.setAttribute('data-animations', 'off');
+				document.body.style.backgroundColor = 'var(--background-content)';
+			}, palette);
+			await installThemeCss(page, 'include/themes/midwinter/jquery-ui.css');
+		}
+		await installThemeCss(page, `include/themes/${theme}/main.css`);
+		if (palette) await expect(page.locator('body')).toHaveCSS('opacity', '1');
+		await measureSunriseOnBaseColor(page, theme);
+		for (const [index, row] of rows.entries()) {
+			const span = page.locator(`#index${index}`);
+			if (!row.includes('selected')) await expect(span, row).toHaveCSS('color', newObjectColors[name]);
+			for (const state of ['rest', 'hover']) {
+				if (state === 'hover') await span.hover();
+				expect.soft(await span.evaluate(textContrast), `${row} ${state}`).toBeGreaterThanOrEqual(4.5);
+			}
+			await page.mouse.move(0, 0);
+		}
+	});
+}
+
+// Without a format file reports_generate_html() previews the report on its own
+// light page and sets the text colour with it, so no theme text colour lands on it.
+for (const name of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paw', 'raspberry', 'sunrise', 'paper-plane', 'midwinter light', 'midwinter dark']) {
+	test(`${name} report preview heading stays readable`, async ({ page }) => {
+		await page.setContent('<!DOCTYPE html>' +
+			"<table class='report_table' style='background-color:#F9F9F9;color:#000000;'><tr class='title_row'><td class='title' style='text-align:left;font-size:16pt;'>" +
+			"<h3 id='report-title'>Daily Network Report</h3></td></tr><tr class='text_row'><td style='text-align:center;font-size: 10pt;' class='text'>Device: Adams NAS</td></tr></table>");
+		const [theme, palette] = name.split(' ');
+		if (palette) {
+			await page.evaluate(palette => {
+				document.documentElement.setAttribute('data-theme-color', palette);
+				document.documentElement.setAttribute('data-theme-state', 'ready');
+				document.documentElement.setAttribute('data-animations', 'off');
+			}, palette);
+			await installThemeCss(page, 'include/themes/midwinter/jquery-ui.css');
+		}
+		await installThemeCss(page, `include/themes/${theme}/main.css`);
+		if (palette) await expect(page.locator('body')).toHaveCSS('opacity', '1');
+		await measureSunriseOnBaseColor(page, theme);
+		for (const selector of ['#report-title', '.text']) {
+			expect.soft(await page.locator(selector).evaluate(textContrast), selector).toBeGreaterThanOrEqual(4.5);
+		}
+	});
+}
+
 // get_colored_device_status() draws every state as a pill in the theme's
 // state colour, as on 1.2.x. The text must stay readable on resting, hovered
 // and selected rows, whose backgrounds are dark in several light themes, and
@@ -186,6 +250,69 @@ for (const [theme, palette] of [
 	});
 }
 
+// The Card API widgets take their neutrals from currentColor, so a dark theme must
+// give the card grid, toolbar and maximize dialog light text or every dashboard
+// renders black on black. Sunrise also tints the title bars and severity palette.
+test('sunrise card dashboards draw light text, Sunrise title bars and readable pills', async ({ page }) => {
+	const pills = '<span class="ccPill ccPill--up">up</span> <span class="ccPill ccPill--warn">warn</span> <span class="ccPill ccPill--down">down</span>';
+	await page.setContent('<!DOCTYPE html><html><body>'
+		+ '<div class="ccToolbar"><span class="ccToolbarLabel">Add a card</span></div>'
+		+ '<div class="ccGrid" style="--cc-cols:1">'
+		+ '<section class="ccCard ccW1" data-severity="up"><header class="ccCardHeader"><h2 class="ccTitle">Stream Devices</h2></header>'
+		+ '<div class="ccCardBody"><span id="cardText">76</span> <span class="ccStatLabel">Active Senders</span> ' + pills + '</div></section>'
+		+ '</div>'
+		+ '<div class="ccDialogBody"><span id="dialogText">Maximized body</span> ' + pills + '</div>'
+		// Stream's stylesheet points --cc-text at currentColor on its grid; the grid must still read light
+		+ '<style>#stream_dashboard.ccGrid { --cc-card: transparent; --cc-text: currentColor; }</style>'
+		+ '<div id="stream_dashboard" class="ccGrid"><section class="ccCard"><div class="ccCardBody"><span id="streamText">Stream</span></div></section></div>'
+		+ '</body></html>');
+	await installThemeCss(page, 'include/css/cards.css');
+	await installThemeCss(page, 'include/css/card-widgets.css');
+	await installThemeCss(page, 'include/themes/sunrise/main.css');
+	await measureSunriseOnBaseColor(page, 'sunrise');
+	const light = 'rgb(232, 232, 232)';
+	for (const selector of ['.ccToolbar', '.ccGrid >> nth=0', '.ccDialogBody', '.ccToolbarLabel', '#cardText', '#dialogText', '#stream_dashboard', '#streamText']) {
+		expect(await page.locator(selector).evaluate(element => getComputedStyle(element).color), selector).toBe(light);
+	}
+	expect(await page.locator('.ccTitle').first().evaluate(element => getComputedStyle(element).color)).toBe('rgb(255, 170, 0)');
+	expect(await page.locator('.ccCard').first().evaluate(element => getComputedStyle(element).borderTopColor)).toBe('rgba(255, 255, 255, 0.2)');
+	for (const scope of ['.ccCardBody', '.ccDialogBody']) {
+		const tokens = await page.locator(scope).first().evaluate(element => {
+			const computed = getComputedStyle(element);
+			return ['--cc-sev-up', '--cc-sev-warn', '--cc-sev-down', '--cc-series-1', '--cc-series-6', '--cc-series-16'].map(name => computed.getPropertyValue(name).trim());
+		});
+		expect(tokens, `${scope} severity and series tokens`).toEqual(['#5cc46a', '#ffab52', '#ff6b6b', '#19e619', '#abe3c7', '#ee652b']);
+	}
+	for (const selector of ['#cardText', '.ccStatLabel', '#dialogText', '.ccToolbarLabel', '#streamText']) {
+		expect(await page.locator(selector).evaluate(textContrast), selector).toBeGreaterThanOrEqual(4.5);
+	}
+	for (const pill of await page.locator('.ccPill').all()) {
+		expect(await pill.evaluate(textContrast), await pill.evaluate(element => element.className)).toBeGreaterThanOrEqual(4.5);
+	}
+});
+
+// Dark card themes darken the status pills through one --cc-pill-mix token instead of
+// repeating the card-widgets.css pill rules; without it the pills keep the 70% mix.
+for (const [theme, mix] of [['', '70%'], ['emerald', '50%'], ['sunrise', '50%']]) {
+	test(`${theme || 'unthemed'} card pills mix their severity colour ${mix} with black`, async ({ page }) => {
+		const severities = ['up', 'warn', 'down'];
+		await page.setContent('<!DOCTYPE html><html><body><div class="ccGrid"><section class="ccCard"><div class="ccCardBody">'
+			+ severities.map(severity => `<span class="ccPill ccPill--${severity}">${severity}</span><span class="reference" data-severity="${severity}"></span>`).join(' ')
+			+ '</div></section></div></body></html>');
+		await installThemeCss(page, 'include/css/card-widgets.css');
+		if (theme) await installThemeCss(page, `include/themes/${theme}/main.css`);
+		for (const severity of severities) {
+			const [actual, expected] = await page.evaluate(([severity, mix]) => {
+				const pill = document.querySelector(`.ccPill--${severity}`) as HTMLElement;
+				const reference = document.querySelector(`.reference[data-severity="${severity}"]`) as HTMLElement;
+				const fallback = { up: '#3c9a5f', warn: '#d9830f', down: '#cc0000' }[severity];
+				reference.style.background = `color-mix(in srgb, var(--cc-sev-${severity}, ${fallback}) ${mix}, #000)`;
+				return [getComputedStyle(pill).backgroundColor, getComputedStyle(reference).backgroundColor];
+			}, [severity, mix]);
+			expect(actual, `${severity} pill`).toBe(expected);
+		}
+	});
+}
 for (const theme of ['modern', 'paw', 'raspberry', 'sunrise', 'paper-plane']) {
 	test(`${theme} titlebars, navigation selections, rows, and active controls retain text contrast`, async ({ page }) => {
 		await page.setContent('<!DOCTYPE html>' +
@@ -935,7 +1062,7 @@ test('card sparkline takes its colours from the theme tokens and keeps its size 
 // card_multiline(), card_waffle(), the card_stat() change indicator, the
 // distribution and mini bar severities and the --cc-series-* palette.
 test('card-widget stylesheet renders the extended chart widgets', async ({ page }) => {
-	const series = [1, 2, 3, 4, 5, 6].map(n => `s${n}`);
+	const series = Array.from({ length: 16 }, (_, n) => `s${n + 1}`);
 	const all = (prefix: string, tokens: string[]) => tokens.map(token => `${prefix}--${token}`).join(' ');
 	const severities = ['up', 'warn', 'down', 'none'];
 	await page.setContent('<!DOCTYPE html><html><body style="width:320px">'
@@ -946,6 +1073,7 @@ test('card-widget stylesheet renders the extended chart widgets', async ({ page 
 		+ '<div class="ccSpark"><svg class="ccSparkSvg" viewBox="0 0 100 28" preserveAspectRatio="none">'
 		+ `<polyline class="ccSparkLine ${all('ccSparkLine', series)}" points="0,26 100,2" fill="none"></polyline>`
 		+ '<polyline class="ccSparkLine ccSparkLine--s1" id="line-s1" points="0,2 100,26" fill="none"></polyline>'
+		+ '<polyline class="ccSparkLine ccSparkLine--s16" id="line-s16" points="0,2 100,26" fill="none"></polyline>'
 		+ '</svg></div>'
 		+ '<div class="ccDonut"><div class="ccDonutFigure"><svg class="ccDonutSvg" viewBox="0 0 100 100">'
 		+ '<circle class="ccDonutTrack" cx="50" cy="50" r="40" fill="none"></circle>'
@@ -965,6 +1093,7 @@ test('card-widget stylesheet renders the extended chart widgets', async ({ page 
 		+ '</body></html>');
 	await installThemeCss(page, 'include/css/card-widgets.css');
 	expect(await page.locator('#line-s1').evaluate(element => getComputedStyle(element).stroke)).toBe('rgb(0, 114, 178)');
+	expect(await page.locator('#line-s16').evaluate(element => getComputedStyle(element).stroke)).toBe('rgb(122, 147, 21)');
 	expect(await page.locator('.ccColsBase').evaluate(element => getComputedStyle(element).strokeWidth)).toBe('1px');
 	expect(await page.locator('#cols-empty').evaluate(element => getComputedStyle(element).borderBottomStyle)).toBe('dashed');
 	expect(await page.locator('#donut-text').evaluate(element => getComputedStyle(element).position)).toBe('absolute');
@@ -977,6 +1106,23 @@ test('card-widget stylesheet renders the extended chart widgets', async ({ page 
 	expect(ring.width).toBe(96);
 	expect(ring.height).toBe(96);
 	expect(ring.fill).toContain('conic-gradient');
+});
+
+// Emerald sets all sixteen --cc-series-* colours inside a card, each distinct and
+// series 3 no longer the light green that sat beside series 1 in a donut.
+test('emerald card body colours all sixteen series distinctly', async ({ page }) => {
+	const series = Array.from({ length: 16 }, (_, n) => n + 1);
+	await page.setContent('<!DOCTYPE html><html><body><div class="ccCardBody"><div class="ccSpark"><svg class="ccSparkSvg" viewBox="0 0 100 28">'
+		+ series.map(n => `<polyline class="ccSparkLine ccSparkLine--s${n}" points="0,26 100,2" fill="none"></polyline>`).join('')
+		+ '</svg></div></div></body></html>');
+	await installThemeCss(page, 'include/css/card-widgets.css');
+	await installThemeCss(page, 'include/themes/emerald/main.css');
+	const strokes = await page.locator('.ccSparkLine').evaluateAll(lines => lines.map(line => getComputedStyle(line).stroke));
+	expect(strokes).toHaveLength(16);
+	expect(new Set(strokes).size).toBe(16);
+	expect(strokes[0]).toBe('rgb(25, 230, 25)');
+	expect(strokes[2]).toBe('rgb(242, 212, 92)');
+	expect(strokes[15]).toBe('rgb(238, 101, 43)');
 });
 
 test('card controller keeps a live expand toggle made during a pending refresh', async ({ page }) => {
@@ -1061,3 +1207,68 @@ test('card controller lets refreshed markup drive expansion when the user did no
 	expect(state.expanded).toBe(true);
 	expect(state.attr).toBe('1');
 });
+
+// jQuery UI attaches a tooltip to the nearest .ui-front ancestor, such as a
+// dialog, which squeezed the dialog close button's "Close" to one letter per
+// line and kept any part outside the dialog under the page. Cacti's ui.tooltip
+// extension attaches tooltips to the body, and every theme sizes them to their
+// text within the viewport.
+const tooltipLayout = readFileSync(resolve(root, 'include/layout.js'), 'utf8');
+const tooltipStart = tooltipLayout.indexOf("$.widget('ui.tooltip', $.ui.tooltip, {");
+// Keep the extension on its layout.js line numbers and name it after layout.js,
+// so changed-line coverage credits the lines it runs.
+const tooltipExtension = '\n'.repeat(tooltipLayout.slice(0, tooltipStart).split('\n').length - 1) +
+	tooltipLayout.slice(tooltipStart, tooltipLayout.indexOf('\n});\n', tooltipStart) + 5) +
+	'\n//# sourceURL=http://cacti-theme.test/include/layout.js';
+for (const name of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paw', 'raspberry', 'sunrise', 'paper-plane', 'midwinter light', 'midwinter dark', 'canvas', 'daybreak']) {
+	test(`${name} tooltips attach to the body, fit their text and stay on screen`, async ({ page }) => {
+		const [theme, palette] = name.split(' ');
+		const midwinterFamily = ['midwinter', 'canvas', 'daybreak'].includes(theme);
+		await page.setViewportSize({ width: 640, height: 480 });
+		await page.setContent('<!DOCTYPE html><div id="settings"><p>Dashboard names</p></div>' +
+			`<span id="long" title="${'A long tooltip must wrap inside a narrow viewport instead of running off the edge. '.repeat(3)}" style="position:fixed;right:4px;bottom:40px">Long</span>`);
+		if (midwinterFamily) {
+			await page.evaluate(palette => {
+				document.documentElement.setAttribute('data-theme-color', palette);
+				document.documentElement.setAttribute('data-theme-state', 'ready');
+				document.documentElement.setAttribute('data-animations', 'off');
+			}, palette || 'dark');
+		}
+		await installThemeCss(page, `include/themes/${midwinterFamily ? 'midwinter' : theme}/jquery-ui.css`);
+		await installThemeCss(page, `include/themes/${theme}/main.css`);
+		if (midwinterFamily) await expect(page.locator('body')).toHaveCSS('opacity', '1');
+		await page.addScriptTag({ url: 'http://cacti-theme.test/include/js/jquery.js' });
+		await page.addScriptTag({ url: 'http://cacti-theme.test/include/js/jquery-ui.js' });
+		await page.addScriptTag({ content: tooltipExtension });
+		await page.evaluate(() => {
+			const $ = (window as any).jQuery;
+			$('#settings').dialog({ title: 'Dashboard Settings', width: 300, position: { my: 'right top', at: 'right-8 top+8', of: window } });
+			$('.ui-dialog-titlebar-close, #long').tooltip();
+		});
+
+		await page.locator('.ui-dialog-titlebar-close').hover();
+		const close = page.locator('body > .ui-tooltip', { hasText: 'Close' });
+		await expect(close).toBeVisible();
+		const placement = await close.evaluate(tooltip => {
+			const text = tooltip.querySelector('.ui-tooltip-content')!;
+			const range = document.createRange();
+			range.selectNodeContents(text);
+			const box = tooltip.getBoundingClientRect();
+			const lines = new Set(Array.from(range.getClientRects()).map(rect => Math.round(rect.top))).size;
+			const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+			return { lines, onTop: tooltip.contains(top), right: box.right };
+		});
+		expect(placement.lines, 'Close stays on one line').toBe(1);
+		expect(placement.onTop, 'tooltip paints above the dialog').toBe(true);
+		expect(placement.right).toBeLessThanOrEqual(640);
+
+		await page.mouse.move(0, 0);
+		await page.setViewportSize({ width: 320, height: 480 });
+		await page.locator('#long').hover();
+		const long = page.locator('body > .ui-tooltip', { hasText: 'A long tooltip' });
+		await expect(long).toBeVisible();
+		const box = (await long.boundingBox())!;
+		expect(box.x, 'long tooltip starts on screen').toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width, 'long tooltip ends on screen').toBeLessThanOrEqual(320);
+	});
+}

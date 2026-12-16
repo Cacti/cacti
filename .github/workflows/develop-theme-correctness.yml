@@ -23,7 +23,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: '26'
           cache: npm
           cache-dependency-path: tests/e2e/package-lock.json
       - name: Install locked browser tooling
@@ -36,7 +36,7 @@ jobs:
         working-directory: tests/e2e
         env:
           CACTI_THEME_COVERAGE: '1'
-        run: npx --no-install playwright test tests/develop-theme-correctness.spec.ts tests/develop-theme-cleanup.spec.ts --project=chromium
+        run: npx --no-install playwright test tests/develop-theme-correctness.spec.ts tests/develop-theme-cleanup.spec.ts tests/develop-theme-palettes.spec.ts --project=chromium
       - name: Require complete changed CSS line coverage
         if: github.event_name == 'pull_request'
         env:

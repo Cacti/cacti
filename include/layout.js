@@ -190,6 +190,27 @@ jQuery.ajaxQ = (function () {
 	};
 })();
 
+/* Every same-origin urlencoded POST, including those from plugins, carries its
+ * action in the body rather than the URL; see cactiMovePostActionToBody(). */
+function cactiPostActionPrefilter(options) {
+	var contentType = options.contentType;
+
+	if (String(options.type || 'GET').toUpperCase() !== 'POST' || typeof options.url !== 'string') {
+		return;
+	}
+
+	if (typeof contentType == 'string' && contentType.indexOf('application/x-www-form-urlencoded') !== 0) {
+		return;
+	}
+
+	var moved = cactiMovePostActionToBody(options.url, options.data);
+
+	options.url  = moved.url;
+	options.data = moved.data;
+}
+
+$.ajaxPrefilter(cactiPostActionPrefilter);
+
 /**
  * basename - this function will return the basename
  * of the php script called
@@ -1568,6 +1589,12 @@ function sessionNoticesDisplay() {
 			}
 
 			switch (notice.level) {
+				case MESSAGE_LEVEL_NONE:
+					// Untyped messages, such as the list of graphs created by graphs_new.php, can be
+					// long, so they keep the scrollable 'Operation successful' dialog they had before.
+					raiseMessage(title ? title : sessionMessageTitle, sessionMessageSave, message, MESSAGE_LEVEL_NONE);
+
+					break;
 				case MESSAGE_LEVEL_CSRF:
 					location.reload();
 
@@ -2040,6 +2067,8 @@ function getCactiHelp(cactiPage) {
 	$.getJSON(url, function (data) {
 		if (data.status == 'Success') {
 			window.open(data.location, '_blank');
+		} else if (data.message) {
+			raiseMessage(data.title, '', data.message, MESSAGE_LEVEL_WARN);
 		}
 	});
 }
@@ -2900,10 +2929,78 @@ function cactiPreparePostRequest(href, postData) {
 		postData.__csrf_magic = csrfMagicToken;
 	}
 
-	return {
-		url: target.pathname + target.search,
-		data: postData
-	};
+	return cactiMovePostActionToBody(cactiSameOriginPath(target), postData);
+}
+
+/** cactiParseUrl - The URL href resolves to from this page, or null when it does
+ *  not parse. */
+function cactiParseUrl(href) {
+	try {
+		return new URL(href, window.location.href);
+	} catch (error) {
+		return null;
+	}
+}
+
+/** cactiSameOriginPath - The path, query and fragment of a URL on this origin. A
+ *  path that begins with // would resolve as a reference to another host, so that
+ *  one keeps the origin. */
+function cactiSameOriginPath(target) {
+	var path = target.pathname + target.search + target.hash;
+
+	return path.indexOf('//') === 0 ? target.origin + path : path;
+}
+
+/** cactiIsViewAction - True for an action that only selects how a graph page is
+ *  shown. The graph pages answer these by GET, so they stay in the URL and in the
+ *  history entry that replays the page. */
+function cactiIsViewAction(target, action) {
+	var views = ['tree', 'tree_content', 'preview', 'list', 'view', 'zoom', 'properties'];
+
+	return /\/graph(_view)?\.php$/.test(target.pathname) && views.indexOf(action) !== -1;
+}
+
+/** cactiMovePostActionToBody - Move the action named in a same-origin POST URL into
+ *  the body. The query string of a POST stays in REQUEST_URI and in the URL the
+ *  page loader records in history, so a CSRF timeout redirect or a reload would
+ *  send a POST-only action as a GET that is answered with an empty 405. PHP runs
+ *  the last of repeated action parameters, and an action already in the body
+ *  wins. A graph view action, and data that is not a urlencoded string, a
+ *  name/value array or a plain object, are left alone. */
+function cactiMovePostActionToBody(href, data) {
+	var target = cactiParseUrl(href);
+
+	if (target === null || target.origin !== window.location.origin || !target.searchParams.has('action')) {
+		return {url: href, data: data};
+	}
+
+	var action = target.searchParams.getAll('action').pop();
+
+	if (cactiIsViewAction(target, action)) {
+		return {url: href, data: data};
+	}
+
+	if (data === undefined || data === null || data === '') {
+		data = 'action=' + encodeURIComponent(action);
+	} else if (typeof data === 'string') {
+		if (!new URLSearchParams(data).has('action')) {
+			data = 'action=' + encodeURIComponent(action) + '&' + data;
+		}
+	} else if (Array.isArray(data)) {
+		if (!data.some(function (field) { return field && field.name === 'action'; })) {
+			data = [{name: 'action', value: action}].concat(data);
+		}
+	} else if ($.isPlainObject(data)) {
+		if (!Object.prototype.hasOwnProperty.call(data, 'action')) {
+			data = $.extend({action: action}, data);
+		}
+	} else {
+		return {url: href, data: data};
+	}
+
+	target.searchParams.delete('action');
+
+	return {url: cactiSameOriginPath(target), data: data};
 }
 
 function cactiPreparePostRequestFromUrl(href) {
@@ -2920,7 +3017,7 @@ function cactiPreparePostRequestFromUrl(href) {
 		}
 	});
 
-	return cactiPreparePostRequest(target.pathname, $.param(fields));
+	return cactiPreparePostRequest(target.origin + target.pathname, $.param(fields));
 }
 
 function submitPageUsingPost(href) {
@@ -3037,7 +3134,8 @@ function cactiIsPostActionUrl(href) {
 		"restore",
 		"delete",
 		"archive",
-		"ajax_dnd"
+		"ajax_dnd",
+		"upgrade"
 	],
 	"host.php": [
 		"reindex",
@@ -3126,7 +3224,9 @@ function loadUrl(options) {
 				return false;
 			})
 			.fail(function (html) {
-				getPresentHTTPError(html);
+				if (!cactiLoadRefusedGet(html, options.url)) {
+					getPresentHTTPError(html);
+				}
 			});
 		} else {
 			return $.get(options.url)
@@ -3135,7 +3235,9 @@ function loadUrl(options) {
 				return false;
 			})
 			.fail(function (html) {
-				getPresentHTTPError(html);
+				if (!cactiLoadRefusedGet(html, options.url)) {
+					getPresentHTTPError(html);
+				}
 			});
 		}
 	}
@@ -3169,7 +3271,11 @@ function postUrl(options, data) {
 
 	$.ajaxQ.abortAll();
 
-	return $.post(options.url, data)
+	// handleAjaxResponse() records options.url in history, so keep a POST action out of it
+	var request = cactiMovePostActionToBody(options.url, data);
+	options.url = request.url;
+
+	return $.post(options.url, request.data)
 		.done(function (html) {
 			handleAjaxResponse(html, options);
 			return false;
@@ -3394,6 +3500,54 @@ function handleAjaxResponse(html, options) {
 
 function getPresentHTTPError(data) {
 	getPresentHTTPErrorOrRedirect(data);
+}
+
+/** cactiLoadRefusedGet - A GET answered with 405 and "Allow: POST" named a
+ *  POST-only action, for example from a history entry or bookmark saved before the
+ *  action required POST. Load the bare script instead of leaving the page blank,
+ *  replacing the history entry when it is the refused URL. Returns false for any
+ *  other failure, and for the bare script itself so a POST-only script cannot loop. */
+function cactiLoadRefusedGet(xhr, href) {
+	if (!xhr || xhr.status != 405 || typeof xhr.getResponseHeader != 'function') {
+		return false;
+	}
+
+	if (String(xhr.getResponseHeader('Allow') || '').toUpperCase().indexOf('POST') < 0) {
+		return false;
+	}
+
+	var target = cactiParseUrl(href);
+
+	if (target === null || target.origin !== window.location.origin || cactiHistoryQuery(target) === '') {
+		return false;
+	}
+
+	var replace = target.pathname == window.location.pathname && cactiHistoryQuery(target) == cactiHistoryQuery(window.location);
+
+	target.search = '';
+	target.hash   = '';
+
+	$.ajaxQ.abortAll();
+
+	if (replace) {
+		window.location.replace(cactiSameOriginPath(target));
+	} else {
+		window.location.assign(cactiSameOriginPath(target));
+	}
+
+	return true;
+}
+
+/** cactiHistoryQuery - The query of a page URL without the parameters the page
+ *  loader adds to a request, serialized so two URLs for one page compare equal. */
+function cactiHistoryQuery(target) {
+	var params = new URLSearchParams(target.search);
+
+	['header', 'headercontent', 'nostate'].forEach(function (name) {
+		params.delete(name);
+	});
+
+	return params.toString();
 }
 
 function getPresentHTTPErrorOrRedirect(data, url) {
@@ -5532,6 +5686,13 @@ $.widget('ui.tooltip', $.ui.tooltip, {
 			this.liveRegion = liveRegion;
 		}
 		this.disabledTitles = $( [] );
+	},
+	// jQuery UI attaches a tooltip to the nearest .ui-front ancestor, such as a
+	// dialog (jQuery UI #10739). There the dialog squeezes the tooltip width,
+	// and any part outside a non-modal dialog stacks below the page content
+	// next to it, so attach every tooltip to the body instead.
+	_appendTo: function() {
+		return $( this.document[ 0 ].body );
 	},
 	close: function( event ) {
 		var target = $( event ? event.currentTarget : this.element );

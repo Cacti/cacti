@@ -114,6 +114,36 @@ test('sessionNoticesDisplay passes each notice title to its popup', () => {
 	assert.equal('titLe' in context, false, 'no stray global');
 });
 
+test('sessionNoticesDisplay shows untyped messages such as the created graphs list in the dialog', () => {
+	const calls = [];
+	const context = {
+		MESSAGE_LEVEL_NONE: 0, MESSAGE_LEVEL_INFO: 1, MESSAGE_LEVEL_WARN: 2,
+		MESSAGE_LEVEL_ERROR: 3, MESSAGE_LEVEL_CSRF: 4, MESSAGE_LEVEL_MIXED: 5,
+		Array,
+		sessionMessageTitle: 'Operation successful',
+		sessionMessageSave: 'Details are below.',
+		raiseMessage: (title, header, message, level) => calls.push(['dialog', title, header, message, level]),
+		PopupNotice: (message, title) => calls.push(['notice', message, title]),
+		PopupWarning: (message, title) => calls.push(['warning', message, title]),
+		PopupError: (message, title) => calls.push(['error', message, title]),
+		PopupUnknown: (message, title) => calls.push(['unknown', message, title]),
+		console: {log() { calls.push(['dropped']); }},
+		location: {reload() {}},
+	};
+
+	vm.runInNewContext(extractFunction('sessionNoticesDisplay'), context);
+	context.sessionNotices = [
+		{id: 'debug_message', level: 0, message: '<table><tr><td>Created: Graph</td></tr></table>', title: null},
+		{level: 0, message: 'b', title: 'Kept'},
+	];
+	context.sessionNoticesDisplay();
+
+	assert.deepEqual(plain(calls), [
+		['dialog', 'Operation successful', 'Details are below.', '<table><tr><td>Created: Graph</td></tr></table>', 0],
+		['dialog', 'Kept', 'Details are below.', 'b', 0],
+	]);
+});
+
 test('setGraphTabs exposes the selected view through aria-selected', () => {
 	const run = (href) => {
 		const log = [];

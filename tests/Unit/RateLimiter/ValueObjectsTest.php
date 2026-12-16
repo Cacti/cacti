@@ -14,6 +14,8 @@
 
 declare(strict_types = 1);
 
+use Cacti\Clock\Clock;
+use Cacti\Clock\ClockInterface;
 use Cacti\RateLimiter\Booking;
 use Cacti\RateLimiter\Decision;
 use Cacti\RateLimiter\Exception\BookingNotSupportedException;
@@ -29,9 +31,13 @@ use Cacti\RateLimiter\Policy;
 use Cacti\RateLimiter\Refill;
 use Cacti\RateLimiter\SystemClock;
 use Cacti\RateLimiter\Time;
+use Cacti\Tests\Helpers\Clock\ClockSensitiveTrait;
 use Cacti\Tests\Helpers\RateLimiter\ManualClock;
 
 require_once dirname(__DIR__, 2) . '/Helpers/RateLimiter/ManualClock.php';
+require_once dirname(__DIR__, 2) . '/Helpers/Clock/ClockSensitiveTrait.php';
+
+uses(ClockSensitiveTrait::class);
 
 mutates(Interval::class, Refill::class, LimiterConfig::class, Decision::class, Booking::class, SystemClock::class, Time::class, Policy::class);
 
@@ -321,7 +327,7 @@ describe('SystemClock', function () {
 
 		$clock->sleep(0.02);
 
-		expect($now)->toBeGreaterThanOrEqual($before)
+		expect($now)->toBeGreaterThanOrEqual(floor($before * 1e6) / 1e6)
 			->and(microtime(true) - $now)->toBeGreaterThanOrEqual(0.019);
 	});
 
@@ -334,6 +340,48 @@ describe('SystemClock', function () {
 		$clock->sleep(-30.0);
 
 		expect(microtime(true) - $start)->toBeLessThan(0.01);
+	});
+
+	it('reads and pauses the global clock by default, so mocking the time reaches it', function () {
+		$clock = new SystemClock();
+		$mock  = $this->mockTime(new DateTimeImmutable('2026-01-01 00:00:00.25', new DateTimeZone('Europe/Paris')));
+
+		expect($clock->now())->toBe(1_767_222_000.25);
+
+		$clock->sleep(90.5);
+
+		expect($mock->now()->format('H:i:s.u'))->toBe('00:01:30.750000')
+			->and($clock->now())->toBe(1_767_222_090.75);
+	});
+
+	it('reads and pauses the clock it is given, forwarding only positive pauses', function () {
+		$given = new class () implements ClockInterface {
+			/** @var list<float|int> */
+			public array $sleeps = [];
+
+			public function now() : DateTimeImmutable {
+				return new DateTimeImmutable('2026-01-01 00:00:00.000001', new DateTimeZone('UTC'));
+			}
+
+			public function sleep(float|int $seconds) : void {
+				$this->sleeps[] = $seconds;
+			}
+
+			public function withTimeZone(DateTimeZone|string $timezone) : static {
+				return $this;
+			}
+		};
+		$clock = new SystemClock($given);
+		$this->mockTime('2040-01-01');
+
+		$clock->sleep(0.0);
+		$clock->sleep(-0.5);
+		$clock->sleep(-1.0);
+		$clock->sleep(0.25);
+
+		expect($clock->now())->toBe(1_767_225_600.000001)
+			->and($given->sleeps)->toBe([0.25])
+			->and(Clock::get()->now()->format('Y'))->toBe('2040');
 	});
 });
 

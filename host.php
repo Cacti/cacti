@@ -507,7 +507,7 @@ function form_actions() : void {
 							'default' => 2,
 							'items'   => [
 								'1' => [
-									'radio_value'   => 2,
+									'radio_value'   => 1,
 									'radio_caption' => __('Leave all Graph(s) and Data Source(s) untouched.  Data Source(s) will be disabled.')
 								],
 								'2' => [
@@ -649,7 +649,9 @@ function host_export() : void {
 	if (cacti_sizeof($hosts)) {
 		$columns = array_keys(array_diff_key($hosts[0], $credentials));
 
-		is_resource($stdout) && fputcsv($stdout, $columns, ',', '"', '\\');
+		// No escape character: with one, a backslash before a quote leaves the
+		// quote undoubled and a spreadsheet ends the field there.
+		is_resource($stdout) && fputcsv($stdout, $columns, ',', '"', '');
 
 		foreach ($hosts as $h) {
 			$h = array_diff_key($h, $credentials);
@@ -667,7 +669,7 @@ function host_export() : void {
 				$h[$hc] = $v;
 			}
 
-			is_resource($stdout) && fputcsv($stdout, $h, ',', '"', '\\');
+			is_resource($stdout) && fputcsv($stdout, $h, ',', '"', '');
 		}
 	}
 

@@ -23,6 +23,7 @@
 */
 
 require('./include/auth.php');
+require_once(CACTI_PATH_LIBRARY . '/rrd.php');
 require_once(CACTI_PATH_LIBRARY . '/spikekill.php');
 
 if (!isrv('dryrun')) {
@@ -68,7 +69,7 @@ if (is_realm_allowed(1043) && is_graph_allowed($local_graph_id)) {
 				$data_source_path = '';
 			}
 
-			if ($data_source_path != '') {
+			if ($data_source_path != '' && rrd_path_is_writable_location($data_source_path, 'SPIKEKILL')) {
 				$html      = true;
 				$dryrun    = false;
 				$out_start = '';

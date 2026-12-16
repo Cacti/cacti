@@ -311,6 +311,12 @@ label {
 	color: blue;
 }
 
+/* Selected and hovered rows recolour their text; highlighted text follows it so it stays readable. */
+tr.selected .newObject,
+tr.selectable:hover .newObject {
+	color: inherit;
+}
+
 .updateObject {
 	color: grey;
 }
@@ -2318,7 +2324,8 @@ ul#nav {
 }
 
 .ui-tooltip {
-	max-width: none !important;
+	max-width: calc(100vw - 32px) !important;
+	width: max-content;
 }
 
 .ui-tooltip-content div.header {

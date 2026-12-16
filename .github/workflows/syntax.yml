@@ -52,7 +52,7 @@ jobs:
     - name: Install Node.js
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
-        node-version: '22'
+        node-version: '26'
 
     - name: Install managed JavaScript and test contracts
       run: |
@@ -134,7 +134,7 @@ jobs:
     - name: Setup Node
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
-        node-version: '22'
+        node-version: '26'
         cache: npm
 
     - name: Build managed JavaScript
@@ -174,6 +174,31 @@ jobs:
 
     - name: Run unit tests
       run: include/vendor/bin/pest --configuration=tests/phpunit.xml --display-warnings --testsuite=Unit
+
+  architecture:
+    name: Architecture boundaries (advisory)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Setup locked PHP 8.3 dependencies
+      uses: ./.github/actions/setup-php-composer
+      with:
+        php-version: '8.3'
+        coverage: none
+        dependency-mode: locked
+        install-args: --prefer-dist --no-progress --no-interaction
+
+    # Advisory while the layer map in deptrac.yaml is under review: violations
+    # are annotated on the pull request but do not fail the workflow.
+    - name: Check layer dependencies
+      continue-on-error: true
+      run: composer deptrac -- --formatter=github-actions
 
   check:
     runs-on: ubuntu-24.04
@@ -262,7 +287,7 @@ jobs:
     - name: Setup Node
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
-        node-version: '22'
+        node-version: '26'
         cache: npm
 
     - name: Build managed JavaScript
@@ -564,7 +589,11 @@ jobs:
           exit 0
         fi
 
-        if printf '%s\n' "$changed" | grep -qvE '^(tests/|\.github/|docs/|locales/|CHANGELOG|changelog\.d/|.*\.md$)'; then
+        # The crawl's own script, its server config and this workflow are
+        # under the skipped prefixes, but a change to them must run the crawl.
+        if grep -qxE 'tests/tools/check_all_pages\.sh|tests/tools/cacti\.conf|\.github/workflows/syntax\.yml' <<< "$changed"; then
+          echo 'required=true' >> "$GITHUB_OUTPUT"
+        elif grep -qvE '^(tests/|\.github/|docs/|locales/|CHANGELOG|changelog\.d/|.*\.md$)' <<< "$changed"; then
           echo 'required=true' >> "$GITHUB_OUTPUT"
         else
           echo 'required=false' >> "$GITHUB_OUTPUT"

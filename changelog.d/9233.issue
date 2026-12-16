@@ -1,0 +1,1 @@
+Convert a negative signed 32-bit storage size in ss_host_disk to its unsigned value by adding 2^32, so large disks report the right size

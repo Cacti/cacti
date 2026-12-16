@@ -431,7 +431,8 @@ function form_actions() : void {
 							'method'  => 'textbox',
 							'title'   => __('Name Format'),
 							'default' => '<name> (1)',
-							'width'   => 25
+							'width'   => 255,
+							'size'    => 30
 						]
 					]
 				],
@@ -454,6 +455,13 @@ function automation_duplicate_snmp_option(int $id, string $new_name) : void {
 		WHERE id = ?', [$id]);
 
 	$new_name = str_replace('<name>', $name, $new_name);
+
+	// The format can be longer than the expanded automation_snmp.name.
+	if (mb_strlen($new_name, 'UTF-8') > 100) {
+		raise_message('option_name_too_long', __('The duplicated SNMP option name cannot exceed 100 characters.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
 
 	$save['id']   = 0;
 	$save['hash'] = generate_hash();

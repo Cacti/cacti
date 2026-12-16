@@ -360,6 +360,12 @@ label {
 	color: blue;
 }
 
+/* Selected and hovered rows recolour their text; highlighted text follows it so it stays readable. */
+tr.selected .newObject,
+tr.selectable:hover .newObject {
+	color: inherit;
+}
+
 .updateObject {
 	color: grey;
 }
@@ -2687,7 +2693,8 @@ ul#nav {
 }
 
 .ui-tooltip {
-	max-width: 500px;
+	max-width: min(500px, calc(100vw - 32px));
+	width: max-content;
 	word-break: break-word;
 }
 

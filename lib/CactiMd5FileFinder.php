@@ -12,13 +12,14 @@
  +-------------------------------------------------------------------------+
 */
 
-use Symfony\Component\Finder\Finder;
-use Symfony\Component\Finder\Exception\DirectoryNotFoundException;
+require_once __DIR__ . '/CactiFinder.php';
 
 final class CactiMd5FileFinder {
-	public function findHashes(string $basePath, string $ignoreRegex, array $excludedDirectories = [], ?Closure $debug = null) : array {
+	/** @param array<string> $excludedDirectories */
+	public function findHashes(string $basePath, string $ignoreRegex, array $excludedDirectories = [],
+		?Closure $debug = null) : array {
 		if (!is_dir($basePath) || !is_readable($basePath)) {
-			throw new DirectoryNotFoundException("The directory '$basePath' does not exist or is not readable.");
+			throw new RuntimeException("The directory '$basePath' does not exist or is not readable.");
 		}
 
 		/* preg_match() returns false on a bad pattern, and false is not 0, so an
@@ -32,18 +33,17 @@ final class CactiMd5FileFinder {
 			throw new InvalidArgumentException("The ignore pattern '$ignoreRegex' is not a valid regular expression.");
 		}
 
-		$finder = (new Finder())
-			->files()
-			->ignoreDotFiles(false)
-			->ignoreVCS(false)
-			->ignoreUnreadableDirs()
-			->exclude($excludedDirectories)
-			->in($basePath);
+		$finder = (new CactiFinder())
+			->regularFilesOnly()
+			->skipUnreadable()
+			->sortByName()
+			->withoutDirectories($excludedDirectories)
+			->under($basePath);
 
 		$hashes = [];
 
 		foreach ($finder as $file) {
-			$relativePath = str_replace(DIRECTORY_SEPARATOR, '/', $file->getRelativePathname());
+			$relativePath = str_replace(DIRECTORY_SEPARATOR, '/', $file->pathBelowRoot());
 
 			if (preg_match($ignoreRegex, '/' . $relativePath) === 1) {
 				if ($debug !== null) {

@@ -1,0 +1,1 @@
+Stop a CSRF timeout, a postUrl() history entry or a debug-mode link from requesting a POST-only action by GET and leaving a blank page, and load the bare page for a stale history entry or bookmark

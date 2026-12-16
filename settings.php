@@ -882,6 +882,7 @@ function display_settings() : void {
 			$('#row_secpass_reqspec').hide();
 			$('#row_secpass_forceold').hide();
 			$('#row_secpass_expireaccount').hide();
+			$('#row_secpass_expirewarn').hide();
 			$('#row_secpass_expirepass').hide();
 			$('#row_secpass_history').hide();
 			$('#row_secpass_lock_header').hide();
@@ -934,6 +935,7 @@ function display_settings() : void {
 			$('#row_secpass_reqspec').show();
 			$('#row_secpass_forceold').show();
 			$('#row_secpass_expireaccount').show();
+			$('#row_secpass_expirewarn').show();
 			$('#row_secpass_expirepass').show();
 			$('#row_secpass_history').show();
 			$('#row_secpass_lock_header').show();
@@ -987,6 +989,7 @@ function display_settings() : void {
 			$('#row_secpass_reqspec').hide();
 			$('#row_secpass_forceold').hide();
 			$('#row_secpass_expireaccount').hide();
+			$('#row_secpass_expirewarn').hide();
 			$('#row_secpass_expirepass').hide();
 			$('#row_secpass_history').hide();
 			$('#row_secpass_lock_header').hide();
@@ -1040,6 +1043,7 @@ function display_settings() : void {
 			$('#row_secpass_reqspec').show();
 			$('#row_secpass_forceold').show();
 			$('#row_secpass_expireaccount').show();
+			$('#row_secpass_expirewarn').show();
 			$('#row_secpass_expirepass').show();
 			$('#row_secpass_history').show();
 			$('#row_secpass_lock_header').show();
@@ -1093,6 +1097,7 @@ function display_settings() : void {
 			$('#row_secpass_reqspec').show();
 			$('#row_secpass_forceold').show();
 			$('#row_secpass_expireaccount').show();
+			$('#row_secpass_expirewarn').show();
 			$('#row_secpass_expirepass').show();
 			$('#row_secpass_history').show();
 			$('#row_secpass_lock_header').show();
@@ -1148,6 +1153,7 @@ function display_settings() : void {
 			$('#row_secpass_reqspec').show();
 			$('#row_secpass_forceold').show();
 			$('#row_secpass_expireaccount').show();
+			$('#row_secpass_expirewarn').show();
 			$('#row_secpass_expirepass').show();
 			$('#row_secpass_history').show();
 			$('#row_secpass_lock_header').show();
@@ -1322,6 +1328,12 @@ function save_settings() : void {
 	}
 
 	$violations = CactiSettings::validate($snapshot, $settings);
+
+	if ($tab === 'queue') {
+		require_once(CACTI_PATH_LIBRARY . '/api_queue.php');
+
+		$violations += api_queue_settings_violations($snapshot);
+	}
 
 	if (cacti_sizeof($violations) > 0) {
 		foreach ($violations as $name => $message) {

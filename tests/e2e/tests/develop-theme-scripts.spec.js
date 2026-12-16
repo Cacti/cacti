@@ -59,7 +59,13 @@ async function loadScript(page, file) {
 	await page.addScriptTag({ url: `${origin}/${file}` });
 }
 
-// The classic themes share one themeReady(); each fixed a part of it.
+// The page header loads the shared classic theme setup before the theme's own script.
+async function loadClassicTheme(page, theme) {
+	await loadScript(page, 'include/themes/classic.js');
+	await loadScript(page, `include/themes/${theme}/main.js`);
+}
+
+// The classic themes share the page setup in include/themes/classic.js; each fixed a part of it.
 const classicThemes = {
 	cacti: { bottom: true, logoSize: '20px', helpLinks: true },
 	deepness: { bottom: true, logoSize: '20px', helpLinks: true },
@@ -76,7 +82,7 @@ for (const [theme, expected] of Object.entries(classicThemes)) {
 		await openPage(page, '<div id="cactiContent"></div><div class="cactiLoginLogo"></div><div class="cactiLogoutLogo"></div>' +
 			'<div class="maintabs"><nav><ul></ul></nav></div>' +
 			'<select class="colordropdown" id="color_id"><option value="1">None</option><option value="2" data-color="FF0000">Red</option></select><span id="color_id-button"></span>');
-		await loadScript(page, `include/themes/${theme}/main.js`);
+		await loadClassicTheme(page, theme);
 		const result = await page.evaluate(() => {
 			// Navigation helpers from layout.js, not under test here.
 			window.setMenuVisibility = () => {};
@@ -138,13 +144,14 @@ test('emerald themeReady decorates filters, builds the menus and keeps navigatio
 		'</ul></div></div>');
 	await loadScript(page, 'include/js/js.storage.js');
 	await page.addScriptTag({ content: layoutFunction('$.fn.rebind = function') });
-	await loadScript(page, 'include/themes/emerald/main.js');
+	await loadClassicTheme(page, 'emerald');
 	await page.evaluate(() => {
 		$.fx.off = true;
 		window.Storages.sessionStorage.removeAll();
 		window.Storages.sessionStorage.set('menu-b', 'active');
 		window.setNavigationScroll = () => {};
 		window.ajaxAnchors = () => {};
+		window.keepWindowSize = () => {};
 		themeReady();
 	});
 
@@ -180,6 +187,151 @@ test('emerald themeReady decorates filters, builds the menus and keeps navigatio
 	await expect(page.locator('#sortable')).not.toHaveClass(/tableHeaderColumnHover/);
 	expect(await page.evaluate(() => window.errors)).toEqual([]);
 });
+
+// What each classic theme adds to the shared page setup. bottom is the footer
+// markup, ids the graph view link ids, stored whether the navigation opens the
+// sections kept in session storage rather than the one holding the page.
+const classicSetup = {
+	cacti: { tabs: true, bottom: '', ids: ['', '', ''], resize: 1, stored: true },
+	raspberry: { tabs: true, bottom: '', ids: ['', '', ''], resize: 1, stored: true },
+	deepness: { tabs: true, bottom: '', ids: ['tab-graphs-tree-view', 'tab-graphs-list-view', 'tab-graphs-pre_view'], loggedInAs: true, resize: 1 },
+	paw: { tabs: true, bottom: '', ids: ['tab-graphs-tree-view', 'tab-graphs-list-view', 'tab-graphs-pre_view'], loggedInAs: true, resize: 1 },
+	emerald: { tabs: true, bottom: '', ids: ['tab-graphs-tree-view', 'tab-graphs-list-view', 'tab-graphs-pre_view'], loggedInAs: true, resize: 1 },
+	'paper-plane': {
+		tabs: true, bottom: '<a class="bottom_scroll_up action-icon-user" href="#"><i class="ti ti-circle-arrow-up"></i></a>',
+		ids: ['tab-graphs-tree-view', 'tab-graphs-list-view', 'tab-graphs-pre_view'], spans: true, loggedInAs: true, resize: 0, importFile: true,
+	},
+	sunrise: {
+		tabs: true, bottom: '<span class="cactiVersion">Version 1.3.0</span><a class="bottom_scroll_up action-icon-user" href="#"><i class="ti ti-circle-arrow-up-filled"></i></a>',
+		ids: ['tab-graphs-tree-view', 'tab-graphs-list-view', 'tab-graphs-pre-view'], spans: true, loggedInAs: true, resize: 0, importFile: true,
+	},
+	// keepWindowSize() lays out the first page; later page loads trigger a resize
+	dark: { resize: 0, importFile: true },
+	modern: { resize: 0, importFile: true },
+};
+
+const classicPage = '<div class="cactiLoginLogo"></div><span class="loggedInAs" style="display:none">admin</span>' +
+	'<div class="maintabs"><nav><ul><li><a id="tab-console" class="lefttab" href="#">Console</a></li><li><a id="tab-graphs" class="lefttab" href="#">Graphs</a></li></ul></nav></div>' +
+	'<div><ul class="menuoptions" style="display:none"><li>Profile</li></ul></div>' +
+	'<div class="cactiConsoleNavigationArea"><div id="navigation"><table><tr><td>Old menu</td></tr></table><div id="nav"><ul>' +
+	'<li class="menuitem" id="menu-a"><a class="active" href="#a">A</a><ul><li><a class="selected">Selected</a></li></ul></li>' +
+	'<li class="menuitem" id="menu-b"><a class="active" href="#b">B</a><ul><li><a>Other</a></li></ul></li>' +
+	'</ul></div></div><div id="menu">Menu</div></div>' +
+	'<div id="navigation_right" style="height:50px;overflow:scroll"><div style="height:500px">Content</div></div>' +
+	'<div id="cactiContent"><table><tr><td><input type="text" id="filter"></td></tr></table>' +
+	'<table><tr class="tableHeader"><th id="unsorted" class="sortable"><i class="ti ti-caret-down-filled"></i></th><th id="fasort"><i class="fa fa-sort"></i></th></tr></table>' +
+	'<div class="checkboxgroup"><input type="checkbox"><br><input type="checkbox"><br></div>' +
+	'<label class="import_label">Import</label><input class="import_button" type="text"><span class="import_text"></span>' +
+	'<select id="drp_action"><option value="0">None</option><option value="1">Delete</option></select><button id="submit">Go</button>' +
+	'<select id="graph_type_id"><option value="1">Comment</option><option value="4">Line</option><option value="5">Area</option></select><select id="alpha" disabled><option>FF</option></select>' +
+	'<div class="formItemDescription">Help</div></div>';
+
+for (const [theme, expected] of Object.entries(classicSetup)) {
+	test(`${theme} wires the shared classic page setup with its own changes`, async ({ page }) => {
+		await openPage(page, classicPage);
+		await loadScript(page, 'include/js/js.storage.js');
+		await page.addScriptTag({ content: layoutFunction('$.fn.rebind = function') });
+		await loadClassicTheme(page, theme);
+		await page.evaluate(() => {
+			$.fx.off = true;
+			$.easing.easeInOutQuart = $.easing.swing;
+			window.calls = { resize: 0, keepWindowSize: 0, setNavigationScroll: 0, button: [] };
+			window.cactiVersion = '1.3.0';
+			window.setNavigationScroll = () => calls.setNavigationScroll++;
+			window.ajaxAnchors = () => {};
+			window.keepWindowSize = () => calls.keepWindowSize++;
+			$.fn.button = function (action) { calls.button.push(action || this.attr('class')); return this; };
+			const stop = $.fn.stop;
+			$.fn.stop = function (...args) { calls.stop = (calls.stop || 0) + 1; return stop.apply(this, args); };
+			$(window).on('resize', () => calls.resize++);
+			window.Storages.sessionStorage.removeAll();
+			window.Storages.sessionStorage.set('menu-b', 'active');
+		});
+
+		await page.evaluate(() => new Promise(resolve => { themeReady(); setTimeout(resolve, 10); }));
+		const first = await page.evaluate(() => ({
+			bottom: $('#cactiPageBottom').html(),
+			ids: $('#submenu-tab-graphs a').map((index, link) => link.id).get(),
+			spans: $('#submenu-tab-graphs a > span').length,
+			help: $('#submenu-user-help a').length,
+			loggedInAs: $('.loggedInAs').is(':visible'),
+			oldMenu: $('#navigation > table').length,
+			menu: $('#navigation > #menu').length,
+			open: ['menu-a', 'menu-b'].filter(id => $(`#${id} > ul`).is(':visible')),
+			filterIcon: $('#filter + i.ti-search.filter').length,
+			checkboxBreaks: $('.checkboxgroup br').length,
+			importText: $('.import_text').text(),
+			calls: { ...window.calls },
+		}));
+
+		expect(first.bottom).toBe(expected.tabs ? expected.bottom : undefined);
+		expect(first.ids).toEqual(expected.ids || []);
+		expect(first.spans).toBe(expected.spans ? 3 : 0);
+		expect(first.help).toBe(expected.tabs ? 6 : 0);
+		expect(first.loggedInAs).toBe(expected.loggedInAs === true);
+		expect([first.oldMenu, first.menu]).toEqual(expected.tabs ? [0, 1] : [1, 0]);
+		expect(first.open).toEqual([expected.stored ? 'menu-b' : 'menu-a']);
+		expect(first.filterIcon).toBe(1);
+		expect(first.checkboxBreaks).toBe(expected.tabs ? 2 : 0);
+		expect(first.importText).toBe(expected.importFile ? 'No file selected' : '');
+		expect(first.calls).toEqual({ resize: expected.resize, keepWindowSize: 1, setNavigationScroll: 1, button: expected.importFile ? ['import_label'] : [] });
+
+		// A later page load re-runs the layout instead of adding another resize handler.
+		await page.evaluate(() => themeReady());
+		expect(await page.evaluate(() => [calls.resize, calls.keepWindowSize, $('#cactiPageBottom').length, $('.usertabs').length]))
+			.toEqual([expected.tabs ? expected.resize * 2 + 1 : 1, 1, expected.tabs ? 1 : 0, expected.tabs ? 1 : 0]);
+
+		const actions = await page.evaluate(async () => {
+			// Animations finish on the next timer tick even with $.fx.off.
+			const settle = () => new Promise(resolve => setTimeout(resolve, 50));
+			const result = {};
+			$('.import_button').val('devices.xml').trigger('change');
+			result.importText = $('.import_text').text();
+			$('#unsorted').trigger('mouseenter');
+			$('#fasort').trigger('mouseenter');
+			result.hover = ['unsorted', 'fasort'].filter(id => $(`#${id}`).hasClass('tableHeaderColumnHover'));
+			$('#unsorted, #fasort').trigger('mouseleave');
+			result.left = $('.tableHeaderColumnHover').length;
+			$('.action-icon-user a.pic').trigger('click');
+			await settle();
+			result.userMenu = [$('.menuoptions').is(':visible')];
+			$('.action-icon-user a.pic').trigger('click');
+			await settle();
+			result.userMenu.push($('.menuoptions').is(':visible'));
+			// paper-plane and sunrise stop a running slide before starting the next
+			result.stops = calls.stop || 0;
+			// modern sizes the pane to the window, so it may not scroll at all
+			$('#navigation_right').scrollTop(100);
+			const scrolled = $('#navigation_right').scrollTop();
+			$('#cactiPageBottom .bottom_scroll_up').trigger('click');
+			await settle();
+			result.scrolledBack = scrolled > 0 && $('#navigation_right').scrollTop() === 0;
+			calls.button = [];
+			$('#drp_action').val('1').trigger('change');
+			$('#drp_action').val('0').trigger('change');
+			result.submit = calls.button;
+			result.alpha = [];
+			for (const type of ['4', '5']) {
+				$('#alpha').prop('disabled', true);
+				$('#graph_type_id').val(type).trigger('change');
+				result.alpha.push($('#alpha').prop('disabled'));
+			}
+			return result;
+		});
+
+		expect(actions).toEqual({
+			importText: expected.importFile ? 'devices.xml' : '',
+			hover: expected.tabs ? ['unsorted', 'fasort'] : [],
+			left: 0,
+			userMenu: expected.tabs ? [true, false] : [false, false],
+			stops: expected.tabs && expected.bottom ? 3 : 0,
+			scrolledBack: !!expected.bottom,
+			submit: expected.tabs ? [] : ['enable', 'disable'],
+			alpha: [!!expected.tabs, !!expected.tabs],
+		});
+		expect(await page.evaluate(() => window.errors)).toEqual([]);
+	});
+}
 
 // Midwinter: the theme script and its box configuration.
 async function openMidwinter(page, body, { config = true } = {}) {
@@ -402,7 +554,7 @@ const sortExpected = { sortedHover: false, errors: [], sorted: true, secondary: 
 for (const theme of [...Object.keys(classicThemes).filter(theme => theme !== 'dark'), 'sunrise']) {
 	test(`${theme} themeReady highlights the sorted column of a Cacti table`, async ({ page }) => {
 		await openPage(page, `<div id="cactiContent">${sortHeader}</div>`);
-		await loadScript(page, `include/themes/${theme}/main.js`);
+		await loadClassicTheme(page, theme);
 		await page.evaluate(() => {
 			window.setMenuVisibility = () => {};
 			window.setNavigationScroll = () => {};

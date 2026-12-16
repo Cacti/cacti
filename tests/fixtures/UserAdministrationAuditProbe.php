@@ -83,6 +83,9 @@ function sanitize_unserialize_selected_items($value) {
 function cacti_sizeof($value) {
 	return is_countable($value) ? count($value) : 0;
 }
+function secpass_check_pass($password) {
+	return 'ok';
+}
 function compat_password_hash($password, $algorithm) {
 	return password_hash($password, $algorithm);
 }
@@ -211,6 +214,7 @@ if ($scenario === 'audit-controls') {
 if (str_starts_with($scenario, 'delete') || str_starts_with($scenario, 'bulk-')) {
 	load_audit_function($root . '/user_admin.php', 'form_actions');
 	load_audit_function($root . '/lib/auth.php', 'user_remove');
+	load_audit_function($root . '/lib/auth.php', 'user_remove_rows');
 	load_audit_function($root . '/lib/auth.php', 'user_enable');
 	load_audit_function($root . '/lib/auth.php', 'user_disable');
 	$request = ['selected_items' => serialize([10]), 'drp_action' => str_starts_with($scenario, 'bulk-enable') ? '3' : (str_starts_with($scenario, 'bulk-disable') ? '4' : '1')];

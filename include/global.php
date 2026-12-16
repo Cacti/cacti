@@ -302,6 +302,8 @@ if (!is_dir($config['cache_dir'])) {
 // include base modules
 require_once(CACTI_PATH_LIBRARY . '/database.php');
 require_once(CACTI_PATH_LIBRARY . '/functions.php');
+require_once(CACTI_PATH_LIBRARY . '/config_api.php');
+require_once(CACTI_PATH_LIBRARY . '/Repository/DeviceRepository.php');
 require_once(CACTI_PATH_LIBRARY . '/graph_template_input.php');
 require_once(CACTI_PATH_LIBRARY . '/renderer.php');
 require_once(CACTI_PATH_LIBRARY . '/headers_secure.php');
@@ -379,12 +381,13 @@ $il = $config['is_web'] ? '</li>' : '';
 
 /* Git checkouts and interrupted upgrades do not ship include/vendor.  Without
    this check the autoload require below produces a bare fatal error. */
-// The installer can repair a missing vendor tree before application classes
-// are loaded.  All normal entry points still fail closed with an actionable
-// message rather than emitting a raw require() fatal.
 $vendor_autoload = CACTI_PATH_INCLUDE . '/vendor/autoload.php';
 
-if (!is_file($vendor_autoload) && !defined('IN_CACTI_INSTALL')) {
+if (!is_file($vendor_autoload)) {
+	if ($config['is_web']) {
+		http_response_code(500);
+	}
+
 	print $ps . 'FATAL: The include/vendor directory is not populated.  Cacti requires its Composer dependencies before it can start.  From the Cacti directory, run:' . $sp;
 	print $ps . 'composer install' . $sp;
 	print $ps . 'Then reload this page.  See the README for details.' . $sp;
@@ -760,9 +763,9 @@ require_once(CACTI_PATH_LIBRARY . '/aggregate.php');
 require_once(CACTI_PATH_LIBRARY . '/api_automation.php');
 require_once(CACTI_PATH_INCLUDE . '/domain.php');
 
-// The CSRF guard resolves Symfony classes as include/csrf.php is evaluated,
-// so the autoloader has to be registered first.  During a fresh install the
-// vendor directory may not exist yet; CactiCsrfGuard degrades in that case.
+// The check near the top of this file already stopped a request without
+// include/vendor.  The CSRF guard below does not depend on it either way; it
+// loads its own classes from lib/Csrf.
 if (is_file($vendor_autoload)) {
 	require_once($vendor_autoload);
 }
@@ -856,6 +859,9 @@ if ($config['is_web']) {
 				if (in_array($bad, ['save', 'update_data', 'changepassword'], true)) {
 					cacti_log(sprintf('WARNING: Attempt to use GET method for POST operations in page %s from IP %s', $filename, get_client_addr()), false, 'WEBUI');
 				}
+
+				// A browser reload of the action URL goes back to the bare page.
+				csrf_redirect_refused_get();
 
 				header('Allow: POST');
 				http_response_code(405);

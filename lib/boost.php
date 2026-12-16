@@ -843,8 +843,17 @@ function boost_graph_cache_filename(string $cache_directory, int $local_graph_id
 		}
 	}
 
+	// the image differs by the theme it was drawn with and by that theme's
+	// color mode, so both belong in the key
+	$color_mode = '';
+
+	if (isset($_COOKIE['CactiColorMode']) && in_array($_COOKIE['CactiColorMode'], ['dark', 'light', 'dark-dimmed'], true)) {
+		$color_mode = $_COOKIE['CactiColorMode'];
+	}
+
 	$cache_key = serialize([
-		'theme'          => get_selected_theme(),
+		'theme'          => cacti_validate_theme((string) ($graph_data_array['graph_theme'] ?? get_selected_theme())),
+		'color_mode'     => $color_mode,
 		'local_graph_id' => $local_graph_id,
 		'rra_id'         => (int) $rra_id,
 		'timespan'       => $timespan,
@@ -1477,7 +1486,6 @@ function boost_process_poller_output(int $local_data_id, mixed $rrdtool_pipe = [
 	global $database_default, $boost_sock, $boost_timeout, $get_memory, $memory_used, $archive_table;
 
 	static $warning_issued;
-	static $rrdtool_version = null;
 
 	cacti_system_zone_set();
 
@@ -1494,12 +1502,6 @@ function boost_process_poller_output(int $local_data_id, mixed $rrdtool_pipe = [
 
 	// install the boost error handler
 	set_error_handler('boost_error_handler');
-
-	if (cacti_version_compare(get_rrdtool_version(), '1.5', '<')) {
-		while (!db_fetch_cell("SELECT GET_LOCK('boost.single_ds.$local_data_id', 1)")) {
-			usleep(50000);
-		}
-	}
 
 	$data_ids_to_get = read_config_option('boost_rrd_update_max_records_per_select');
 
@@ -1699,19 +1701,15 @@ function boost_process_poller_output(int $local_data_id, mixed $rrdtool_pipe = [
 					}
 				}
 
-				if (!str_contains($value, 'DNP')) {
-					$output  = ' ' . $item['timestamp'];
-					$outbuf .= $output;
-					$outlen += strlen($output);
-				}
+				$output  = ' ' . $item['timestamp'];
+				$outbuf .= $output;
+				$outlen += strlen($output);
 
 				$time = $item['timestamp'];
 			}
 
 			// single one value output
-			if (str_contains($value, 'DNP')) {
-				// continue, bad time
-			} elseif ((is_numeric($value)) || ($value == 'U' && $item['rrd_name'] != '')) {
+			if ((is_numeric($value)) || ($value == 'U' && $item['rrd_name'] != '')) {
 				$output  = ':' . $value;
 				$outbuf .= $output;
 				$outlen += strlen($output);
@@ -1980,10 +1978,6 @@ function boost_process_poller_output(int $local_data_id, mixed $rrdtool_pipe = [
 		cacti_log("WARNING: Boost retained staged rows for Local Data ID '$local_data_id' because the handoff was not fully acknowledged.", false, 'BOOST');
 	}
 
-	if (cacti_version_compare(get_rrdtool_version(), '1.5', '<')) {
-		db_execute("SELECT RELEASE_LOCK('boost.single_ds.$local_data_id')");
-	}
-
 	// restore original error handler
 	restore_error_handler();
 	error_reporting($previous_error_reporting);
@@ -2054,44 +2048,6 @@ function boost_delete_output_keys(int $local_data_id, array $results) : bool {
 	db_execute("DROP TEMPORARY TABLE `$table`");
 
 	return $ok;
-}
-
-/**
- * Retrieves the last update time of an RRD file using rrdtool.
- *
- * This function checks if the provided RRD file path is valid and exists.
- * If the file exists, it uses rrdtool to fetch the last update time.
- * If the file path is empty, it returns the current system time.
- *
- * @param string $rrd_path     The path to the RRD file.
- * @param mixed  $rrdtool_pipe The rrdtool pipe resource for executing commands.
- *
- * @return int|string The last update time of the RRD file as a timestamp, or the current time if the path is empty.
- */
-function boost_rrdtool_get_last_update_time(string $rrd_path, mixed $rrdtool_pipe) : int|string {
-	$return_value = 0;
-
-	/* check if the rrd_path is empty
-	 * It can become empty if someone has removed
-	 * a Data Source while boost is running, or a Re-Index
-	 * found the Data Source invalid, so it was removed
-	 * from the poller_item table
-	 */
-	if ($rrd_path == '') {
-		return time();
-	}
-
-	if (read_config_option('storage_location')) {
-		$file_exists = rrdtool_execute('file_exists ' . cacti_escapeshellarg($rrd_path), true, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, 'BOOST');
-	} else {
-		$file_exists = file_exists($rrd_path);
-	}
-
-	if ($file_exists == true) {
-		$return_value = rrdtool_execute('last ' . cacti_escapeshellarg($rrd_path), true, RRDTOOL_OUTPUT_STDOUT, false, 'BOOST');
-	}
-
-	return trim($return_value);
 }
 
 /**
@@ -2342,7 +2298,7 @@ function boost_expand_stream_rrd_path(int $local_data_id, string $stored) : stri
 	$path = str_contains($stored, '/') ? $stored : '<path_rra>/' . $stored;
 	$path = str_replace('<path_rra>/', CACTI_PATH_RRA . '/', $path);
 
-	if (!data_source_path_within_rra($path) || !data_source_path_is_clean($path)) {
+	if (!data_source_path_is_allowed($path) || !data_source_path_is_clean($path)) {
 		return get_data_source_path($local_data_id, true);
 	}
 
@@ -2374,9 +2330,7 @@ function boost_rrdtool_function_create(int $local_data_id, bool $show_source, mi
 
 	$data_source_path = get_data_source_path($local_data_id, true);
 
-	if (!rrd_check_path($data_source_path)) {
-		cacti_log("ERROR: Refusing unsafe data source path '$data_source_path' for local_data_id $local_data_id", false, 'BOOST');
-
+	if (!rrd_path_is_writable_location($data_source_path, 'BOOST')) {
 		return false;
 	}
 
@@ -2598,6 +2552,13 @@ function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, str
 		return 'OK';
 	}
 
+	/* A refusal lasts until an administrator changes the settings.  An error here would keep the
+	 * whole archive table, with the samples of every other Data Source, for the next run.  That is
+	 * right only for a listed folder that cannot be reached and may come back. */
+	if (!rrd_path_is_writable_location($rrd_path, 'BOOST')) {
+		return data_source_path_in_unavailable_folder($rrd_path) ? 'ERROR: The RRDfile folder cannot be reached' : 'OK';
+	}
+
 	// create the rrd if one does not already exist
 	if (read_config_option('storage_location')) {
 		$file_exists = rrdtool_execute('file_exists ' . cacti_escapeshellarg($rrd_path), true, RRDTOOL_OUTPUT_BOOLEAN, $rrdtool_pipe, 'BOOST');
@@ -2620,39 +2581,24 @@ function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, str
 		}
 	}
 
-	if (cacti_version_compare(get_rrdtool_version(), '1.5', '>=')) {
-		$update_options = '--skip-past-updates';
-	} else {
-		$update_options = '';
-	}
-
 	if ($valid_entry) {
 		if ($rrd_update_template !== '') {
-			boost_debug("update $rrd_path $update_options --template $rrd_update_template $rrd_update_values");
+			boost_debug("update $rrd_path --skip-past-updates --template $rrd_update_template $rrd_update_values");
 
-			$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " $update_options --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
+			$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " --skip-past-updates --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
 
 			if ($result === false && rrdtool_add_missing_ds($local_data_id, $rrd_path, $rrd_update_template, 'BOOST')) {
-				$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " $update_options --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
+				$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " --skip-past-updates --template $rrd_update_template $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
 			}
 		} else {
-			boost_debug("update $rrd_path $update_options $rrd_update_values");
+			boost_debug("update $rrd_path --skip-past-updates $rrd_update_values");
 
-			$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " $update_options $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
+			$result = rrdtool_execute('update ' . cacti_escapeshellarg($rrd_path) . " --skip-past-updates $rrd_update_values", false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'BOOST');
 		}
 
+		// --skip-past-updates already accepts samples at or behind the last
+		// update, so a retried shard succeeds and any error here is real.
 		if ($result === false || preg_match('/(?:^|\b)(?:ERROR|Error)(?::|\b)/', trim((string) $result))) {
-			// A timestamp at or behind the last update means the sample is already
-			// in the RRD, which is what a retried shard looks like. Reporting that
-			// as a failure would retain the shard and reprocess it forever, so the
-			// same rows would fail again on every pass and boost would never drain.
-			// rrdtool 1.5 and later avoid this with --skip-past-updates; older
-			// releases raise it, and a retry after a partial pass raises it on any
-			// version.
-			if (is_string($result) && preg_match('/illegal attempt to update using time|minimum one second step/i', $result)) {
-				return 'OK';
-			}
-
 			return is_string($result) && $result !== '' ? $result : 'ERROR: RRDtool did not acknowledge the update';
 		}
 
