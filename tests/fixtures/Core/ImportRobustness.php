@@ -227,8 +227,9 @@ foreach (['cdef', 'vdef', 'data_template'] as $type) {
 		$tables = $type === 'data_template' ? [$type, 'data_template_data', 'data_template_rrd'] : [$type, $type . '_items'];
 
 		foreach ($tables as $table) {
-			// A database can roll back just the statement or the transaction itself.
-			$action = $table === $type ? 'ABORT' : 'ROLLBACK';
+			// Before PHP 8.4, PDO SQLite still reports an active transaction after
+			// RAISE(ROLLBACK). Refuse the statement and let the importer roll it back.
+			$action = $table === $type || PHP_VERSION_ID < 80400 ? 'ABORT' : 'ROLLBACK';
 			$conn->exec("CREATE TRIGGER refuse BEFORE INSERT ON $table BEGIN SELECT RAISE($action, 'write refused'); END");
 			check(\import_xml_data($xml, false, 1) === false, "A failed $table write was accepted");
 			check(!$conn->inTransaction(), "Failed $table write left a transaction open");
