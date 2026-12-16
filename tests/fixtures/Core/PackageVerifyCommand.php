@@ -38,14 +38,15 @@ final class CactiPackage {
 	}
 }
 
-$mode = $argv[1] ?? '';
+$mode  = $argv[1] ?? '';
+$probe = ($argv[2] ?? '') === 'probe';
 
 check(in_array($mode, ['trusted', 'untrusted'], true), 'The mode is known');
 
 $GLOBALS['package_error'] = $mode === 'trusted' ? null : 'untrusted_key';
 
 // the option ends the command, so the output is checked on the way out
-register_shutdown_function(static function () use ($mode) : void {
+register_shutdown_function(static function () use ($mode, $probe) : void {
 	$output = (string) ob_get_clean();
 
 	// exit() skips the slicer's own cleanup
@@ -62,8 +63,10 @@ register_shutdown_function(static function () use ($mode) : void {
 
 	print "PASS: $mode\n";
 
-	// the command itself exits 1 for an untrusted Package
-	exit(0);
+	// the command exits 1 for an untrusted Package, which a coverage run would read as a failure
+	if ($probe) {
+		exit(0);
+	}
 });
 
 ob_start();
