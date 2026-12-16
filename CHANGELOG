@@ -49,6 +49,7 @@ Backported changes
 -issue: Fix tree sorting and renumbering, device enable and graph orphan cleanup, template push-out, and aggregate helper defects
 -issue: Match device descriptions and IP addresses exactly by default in remove_device.php; use --regex for regular expressions
 -issue: Refresh Device system information, including uptime, every 10 minutes instead of every 4 hours
+-issue: Record the uptime an Uptime Goes Backwards check reads on the Device every poll, on the main server too from a Remote Data Collector
 
 1.2.31
 -security#GHSA-23g4-vf2j-94w4: CVE-2026-39894 RRDtool metric shift via LC_NUMERIC locale comma decimal formatting
