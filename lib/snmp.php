@@ -42,7 +42,7 @@ if (!defined('SNMP_STRING_OUTPUT_HEX')) {
 }
 
 global $banned_snmp_strings;
-$banned_snmp_strings = array('End of MIB', 'No Such', 'No more');
+$banned_snmp_strings = array('End of MIB', 'No Such', 'No more variables');
 
 /* ext-snmp's native \SNMP has no slot for Cacti's bulk_walk_size / value_output_format,
    so subclass it to carry them. Only declarable when ext-snmp is loaded. */
