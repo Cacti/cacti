@@ -25,7 +25,7 @@
 /*
  * Lose database connections of lib/database.php and print what happens as JSON.
  *
- * The default connection and a second one go to two databases of their own on the
+ * The default connection and the others go to databases of their own on the
  * server HELPER_DB_HOST. A connection is lost when another one kills it,
  * or cannot be replaced when its details name a port without a server.
  */
@@ -47,11 +47,15 @@ foreach (['array_rekey', 'cacti_count', 'cacti_sizeof', 'cacti_object_hash', 'cl
 }
 
 // without a config.php, the globals below are the configuration
-$config = ['poller_id' => 1, 'base_path' => '/nonexistent', 'is_web' => false];
+$include = sys_get_temp_dir() . '/cacti_lost_' . getmypid() . '/include';
+
+mkdir($include, 0700, true);
+
+$config = ['poller_id' => 1, 'base_path' => dirname($include), 'is_web' => false];
 
 function cacti_log($message, $output = false, $facility = 'CMDPHP', $level = '') {
 	if (str_contains($message, 'connection')) {
-		$GLOBALS['messages'][] = preg_replace('/ to \S+$/', ' to SERVER', $message);
+		$GLOBALS['messages'][] = preg_replace('/ server \S+$/', ' server SERVER', $message);
 	}
 }
 
@@ -62,8 +66,10 @@ function read_config_option($option) {
 	return '';
 }
 
+require_once($root . '/lib/api_aggregate.php');
+
 // a script that never gets its connection back would run forever
-pcntl_alarm(90);
+pcntl_alarm(150);
 
 $database_hostname = getenv('HELPER_DB_HOST');
 $database_port     = getenv('HELPER_DB_PORT') ?: '3306';
@@ -77,8 +83,9 @@ $messages          = [];
 $result            = [];
 $admin             = new PDO("mysql:host=$database_hostname;port=$database_port", $database_username, $database_password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $second_database   = $database_default . '_2';
+$third_database    = $database_default . '_3';
 
-foreach ([$database_default, $second_database] as $name) {
+foreach ([$database_default, $second_database, $third_database] as $name) {
 	$admin->exec("CREATE DATABASE $name");
 	$admin->exec("CREATE TABLE $name.version (cacti VARCHAR(20))");
 	$admin->exec("CREATE TABLE $name.note (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(20)) ENGINE=InnoDB");
@@ -168,7 +175,8 @@ try {
 
 	// no server for the second connection
 	$messages = [];
-	$hash     = cacti_object_hash(db_current_connection($second));
+	$lost     = db_current_connection($second);
+	$hash     = cacti_object_hash($lost);
 
 	$database_details[$hash]['database_port'] = 1;
 	$lose($second);
@@ -186,27 +194,94 @@ try {
 		'messages'        => $messages,
 	];
 
-	$database_details[$hash]['database_port'] = $database_port;
-	$handle                                   = $second;
-	$result['server is back']                 = [db_check_reconnect($handle), $where($handle), $where($second)];
+	$database_replaced[$lost] = array_replace($database_replaced[$lost], ['port' => $database_port]);
+	$handle                   = $second;
+	$result['server is back'] = [db_check_reconnect($handle), $where($handle), $where($second)];
 
 	// the same for the default connection, with a holder of the lost handle
-	$holder = db_current_connection($connect($database_default));
+	$password = $database_password;
 
-	$database_details[cacti_object_hash($holder)]['database_port'] = 1;
+	foreach (['db_check_reconnect', 'db_connect_real'] as $again) {
+		$holder            = db_current_connection($connect($database_default));
+		$database_password = 'wrong';
+		$lose();
+		$failed            = [db_execute('DELETE FROM note'), db_execute('DELETE FROM note')];
+		$default           = false;
+		$database_password = $password;
+
+		$result['default is back'][$again] = [$failed, $again === 'db_connect_real' ? is_object($connect($database_default)) : db_check_reconnect($default), $where(), $where($holder), count($database_details)];
+	}
+
+	// a remote data collector: the main server is the default connection, in the slot of the local one
+	$config['poller_id'] = 2;
+	$local_db_cnn_id     = db_current_connection(false);
+	$remote_db_cnn_id    = db_current_connection($second);
+
+	db_switch_remote_to_main();
+	$lose($local_db_cnn_id);
 	$lose();
-	$failed  = [db_execute('DELETE FROM note'), db_execute('DELETE FROM note')];
 	$default = false;
 
-	$result['default is back'] = [$failed, db_check_reconnect($default), $where(), $where($holder), count($database_details)];
+	$result['switched'] = [$where($local_db_cnn_id), $where(), db_check_reconnect($default), $where($remote_db_cnn_id)];
+
+	db_switch_main_to_local();
+	$result['switched back'] = [$where(), $where($remote_db_cnn_id), count($database_details)];
+
+	// a connection that cannot be replaced is forgotten with its last holder
+	$short = $connect($third_database);
+
+	$database_details[cacti_object_hash($short)]['database_port'] = 1;
+	$lose($short);
+	db_execute('SELECT 1', true, $short);
+	unset($short);
+
+	$result['forgotten'] = count($database_details);
+
+	// an aggregate update that fails on a replaced connection leaves no transaction open on it
+	$lose();
+
+	$result['aggregate'] = [aggregate_transaction(fn () => false), db_current_connection(false)->inTransaction()];
 
 	// a connection that lib/database.php did not open
 	$foreign = new PDO("mysql:host=$database_hostname;port=$database_port;dbname=$second_database", $database_username, $database_password);
 	$lose($foreign);
 	$result['foreign'] = [db_check_reconnect($foreign), db_execute('DELETE FROM note', true, $foreign), count($notes($database_default))];
 
+	// the daemon of a main poller follows a config.php that changed, a remote collector stays where it was
+	file_put_contents($include . '/config.php', "<?php\n\$database_default = '$second_database';\n");
+
+	$mine    = $database_default;
+	$default = false;
+	$lose();
+	$result['config.php changed'] = [db_check_reconnect($default), $where()];
+
+	// include/global.php uses the main server for a set $rdatabase_hostname too
+	$config['poller_id'] = 1;
+	$rdatabase_hostname  = $database_hostname;
+	$lose();
+	$result['config.php changed'][] = db_check_reconnect($default);
+	$result['config.php changed'][] = $where();
+
+	unset($rdatabase_hostname);
+	$database_default    = $mine;
+	$lose();
+	$result['config.php changed'][] = db_check_reconnect($default);
+	$result['config.php changed'][] = $where();
+	$database_default               = $mine;
+
+	// db_close() leaves its caller with null
+	db_close();
+	$none = null;
+
+	$result['closed'] = [db_check_reconnect($none), $where()];
+
 	print json_encode($result) . PHP_EOL;
 } finally {
 	$admin->exec("DROP DATABASE IF EXISTS $database_default");
 	$admin->exec("DROP DATABASE IF EXISTS $second_database");
+	$admin->exec("DROP DATABASE IF EXISTS $third_database");
+
+	@unlink($include . '/config.php');
+	rmdir($include);
+	rmdir(dirname($include));
 }

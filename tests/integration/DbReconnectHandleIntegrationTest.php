@@ -32,7 +32,7 @@ if ($source === false) {
 	throw new \RuntimeException('Unable to read lib/database.php for the reconnect integration test.');
 }
 
-foreach (array('db_current_connection', 'db_check_reconnect') as $function) {
+foreach (array('db_current_connection', 'db_config_server', 'db_check_reconnect') as $function) {
 	if (preg_match('/function ' . $function . '\(.*?^}\R/ms', $source, $matches) !== 1) {
 		throw new \RuntimeException('Unable to extract ' . $function . '() for the reconnect integration test.');
 	}

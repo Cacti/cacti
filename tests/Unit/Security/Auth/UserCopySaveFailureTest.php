@@ -29,7 +29,7 @@ namespace UserCopySaveFailureTest;
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', 'user_copy', __NAMESPACE__);
 
-foreach (['sql_save', '_db_replace', 'db_execute', 'db_execute_prepared', 'db_affected_rows', 'db_fetch_insert_id', 'db_column_type_is_numeric', 'cacti_safe_column_name', 'db_strip_control_chars', 'db_error'] as $function) {
+foreach (['sql_save', '_db_replace', 'db_execute', 'db_execute_prepared', 'db_current_connection', 'db_affected_rows', 'db_fetch_insert_id', 'db_column_type_is_numeric', 'cacti_safe_column_name', 'db_strip_control_chars', 'db_error'] as $function) {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/database.php', $function, __NAMESPACE__);
 }
 

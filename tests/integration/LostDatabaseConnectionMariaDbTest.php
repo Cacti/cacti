@@ -26,6 +26,7 @@ test('a lost connection is replaced, and no other one', function () : void {
 	$process = proc_open([PHP_BINARY, '-d', 'xdebug.mode=off', dirname(__DIR__) . '/fixtures/Core/LostDatabaseConnection.php'], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
 	$output  = (string) stream_get_contents($pipes[1]);
 	$ended   = [true, true, false, false, false, false, true, true, true];
+	$back    = [[false, false], true, 'default ', 'default ', 2];
 
 	expect(proc_close($process))->toBe(0, $output)
 		->and(json_decode($output, true))->toBe([
@@ -51,10 +52,16 @@ test('a lost connection is replaced, and no other one', function () : void {
 				'failed'          => [false],
 				'waited once'     => true,
 				'default is open' => ['default ', ['default']],
-				'messages'        => ['ERROR: Unable to replace a lost database connection to SERVER'],
+				'messages'        => ['ERROR: The database connection was lost and could not be replaced, server SERVER'],
 			],
 			'server is back'  => [true, 'second ', 'second '],
-			'default is back' => [[false, false], true, 'default ', 'default ', 2],
+			'default is back' => ['db_check_reconnect' => $back, 'db_connect_real' => $back],
+			'switched'        => ['default ', 'second ', true, 'second '],
+			'switched back'   => ['default ', 'second ', 2],
+			'forgotten'       => 2,
+			'aggregate'       => [false, false],
 			'foreign'         => [false, false, 1],
+			'config.php changed' => [true, 'default ', true, 'default ', true, 'second '],
+			'closed'          => [true, 'second '],
 		]);
 })->skip(!getenv('HELPER_DB_HOST'), 'Set HELPER_DB_HOST to a disposable server with CREATE DATABASE permission');

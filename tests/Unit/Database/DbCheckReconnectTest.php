@@ -54,7 +54,7 @@ function cacti_sizeof(mixed $array) : int {
 
 $source = (string) file_get_contents(dirname(__DIR__, 3) . '/lib/database.php');
 
-foreach (['db_current_connection', 'db_check_reconnect'] as $function) {
+foreach (['db_current_connection', 'db_config_server', 'db_check_reconnect'] as $function) {
 	if (preg_match('/^function ' . $function . '\(.*?^}\R/ms', $source, $matches) !== 1) {
 		throw new \RuntimeException('Unable to extract ' . $function . '().');
 	}
@@ -146,9 +146,15 @@ test('a failed reconnect is logged and keeps the details for the next try', func
 
 	expect(db_check_reconnect($handle))->toBeFalse()
 		->and($handle)->toBe($this->other)
-		->and($GLOBALS['db_check_reconnect_log'])->toBe(['ERROR: Unable to replace a lost database connection to other:3306/cacti'])
+		->and($GLOBALS['db_check_reconnect_log'])->toBe(['ERROR: The database connection was lost and could not be replaced, server other:3306/cacti'])
 		->and($GLOBALS['database_sessions']['main:3306:cacti'])->toBe($this->main)
-		->and($GLOBALS['database_details'])->toHaveCount(2);
+		->and(array_column($GLOBALS['database_details'], 'database_hostname'))->toBe(['main']);
+
+	$GLOBALS['db_check_reconnect_new'] = connection(false);
+
+	expect(db_check_reconnect($handle))->toBeTrue()
+		->and($handle)->toBe($GLOBALS['db_check_reconnect_new'])
+		->and($GLOBALS['db_check_reconnect_calls'])->toBe(['other/cacti', 'other/cacti']);
 });
 
 test('the default connection can be replaced after a failed reconnect', function () : void {
