@@ -83,6 +83,10 @@ function cacti_snmp_get(string $hostname, mixed $community, string $oid, mixed $
 	return '2';
 }
 
+function cacti_snmp_get_from_host(array $host, string $oid) : string {
+	return cacti_snmp_get($host['hostname'], $host['snmp_community'], $oid, $host['snmp_version']);
+}
+
 function cacti_snmp_walk(string $hostname, mixed $community, string $oid, mixed $version, mixed $auth_user = '', mixed $auth_pass = '',
 	mixed $auth_proto = '', mixed $priv_pass = '', mixed $priv_proto = '', mixed $context = '',
 	mixed $port = 161, mixed $timeout_ms = 500, mixed $retries = 0, mixed $bulk_walk_size = 10, mixed $environ = 'SNMP',
