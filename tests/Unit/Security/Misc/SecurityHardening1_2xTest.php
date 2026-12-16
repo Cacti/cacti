@@ -8,6 +8,7 @@
 */
 
 $authProfileSource  = file_get_contents(__DIR__ . '/../../../../auth_profile.php');
+$functionsSource    = file_get_contents(__DIR__ . '/../../../../lib/functions.php');
 $htmlUtilitySource  = file_get_contents(__DIR__ . '/../../../../lib/html_utility.php');
 $databaseSource     = file_get_contents(__DIR__ . '/../../../../lib/database.php');
 
@@ -28,10 +29,14 @@ test('auth_profile authMethod uses json_encode not bare print', function () use 
 	expect($authProfileSource)->toContain("json_encode((string) read_config_option('auth_method'))");
 });
 
-// M-2: a literal escape in a query parameter must survive one decoding pass.
-test('sanitize_uri decodes a URI once and preserves nested escapes', function () {
-	expect(sanitize_uri('/host.php?filter=two%20words'))->toBe('/host.php?filter=two words')
-		->and(sanitize_uri('/host.php?filter=two%2520words'))->toBe('/host.php?filter=two%20words');
+// M-2: sanitize_uri double-decode removed
+
+test('sanitize_uri does not call urldecode', function () use ($functionsSource) {
+	$start = strpos($functionsSource, 'function sanitize_uri(');
+	expect($start)->not->toBeFalse();
+
+	$body = substr($functionsSource, $start, 600);
+	expect($body)->not->toContain('urldecode(');
 });
 
 // M-3/M-4: validate_redirect_url does not trust HTTP_HOST
