@@ -58,8 +58,8 @@ test('AutomationRuleApi::plan distinguishes keep, add, conflicts, and missing as
 		'findExistingRules' => static fn (int $q) : array => $q === 10
 			? [['id' => 5, 'snmp_query_id' => 10, 'graph_type_id' => 20, 'enabled' => 'on']]
 			: [],
-		'getMatchItems'    => static fn () : array => [['sequence' => '1', 'operation' => '0', 'field' => 'h.host_template_id', 'operator' => '1', 'pattern' => '7']],
-		'getCriteriaItems' => static fn () : array => [['sequence' => '1', 'operation' => '0', 'field' => 'hrProcessorLoad', 'operator' => '1', 'pattern' => '1']],
+		'getMatchItems'    => static fn () : array => [['sequence' => '1', 'operation' => '0', 'field' => 'h.host_template_id', 'operator' => (string) AUTOMATION_OP_MATCHES, 'pattern' => '7']],
+		'getCriteriaItems' => static fn () : array => [['sequence' => '1', 'operation' => '0', 'field' => 'hrProcessorLoad', 'operator' => (string) AUTOMATION_OP_MATCHES, 'pattern' => '1']],
 	]);
 
 	$plan = AutomationRuleApi::plan($rules, 7, $store);
@@ -118,4 +118,33 @@ test('AutomationRuleApi::apply inserts rules transactionally and rolls back + un
 
 	expect(AutomationRuleApi::apply($rules, 7, buildAutomationStore(['insertRule' => static fn () : int => 0]))['ok'])->toBeFalse();
 	expect(AutomationRuleApi::apply($rules, 7, buildAutomationStore(['commit' => static fn () : bool => false]))['ok'])->toBeFalse();
+});
+
+test('AutomationRuleApi::plan matches the host template and criteria exactly', function () {
+	$plan = AutomationRuleApi::plan([['graph_type' => 'CPU', 'query_hash' => 'q1', 'variant_hash' => 'v1', 'field' => 'f', 'matches' => '6']], 5, buildAutomationStore());
+
+	// Contains would also select templates 15, 25 and 50.
+	expect($plan['add'][0]['device']['operator'])->toBe((string) AUTOMATION_OP_MATCHES)
+		->and($plan['add'][0]['criteria'][0]['operator'])->toBe((string) AUTOMATION_OP_MATCHES);
+});
+
+test('AutomationRuleApi::apply keeps a rule that another run added before the lock was granted', function () {
+	$rows  = [];
+	$match = [['sequence' => '1', 'operation' => '0', 'field' => 'h.host_template_id', 'operator' => (string) AUTOMATION_OP_MATCHES, 'pattern' => '7']];
+
+	$result = AutomationRuleApi::apply([['graph_type' => 'CPU', 'query_hash' => 'q1', 'variant_hash' => 'v1']], 7, buildAutomationStore([
+		'findExistingRules' => static function () use (&$rows) : array {
+			return $rows;
+		},
+		'getMatchItems' => static fn () : array => $match,
+		'acquireLock'   => static function () use (&$rows) : bool {
+			$rows[] = ['id' => 5, 'snmp_query_id' => 10, 'graph_type_id' => 20, 'enabled' => 'on'];
+
+			return true;
+		},
+	]));
+
+	expect($result['ok'])->toBeTrue()
+		->and($result['added'])->toBe(0)
+		->and($result['kept'])->toBe(1);
 });

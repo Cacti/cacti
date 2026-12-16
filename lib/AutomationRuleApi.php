@@ -88,10 +88,10 @@ class AutomationRuleApi {
 			}
 
 			$name     = (string) ($item['name_prefix'] ?? 'Rule: ') . $graphType;
-			$device   = [['sequence' => '1', 'operation' => '0', 'field' => 'h.host_template_id', 'operator' => '1', 'pattern' => (string) $hostTemplateId]];
+			$device   = [['sequence' => '1', 'operation' => '0', 'field' => 'h.host_template_id', 'operator' => (string) AUTOMATION_OP_MATCHES, 'pattern' => (string) $hostTemplateId]];
 			$criteria = !isset($item['field']) || $item['field'] === null
 				? []
-				: [['sequence' => '1', 'operation' => '0', 'field' => (string) $item['field'], 'operator' => '1', 'pattern' => (string) ($item['matches'] ?? '')]];
+				: [['sequence' => '1', 'operation' => '0', 'field' => (string) $item['field'], 'operator' => (string) AUTOMATION_OP_MATCHES, 'pattern' => (string) ($item['matches'] ?? '')]];
 
 			$existing   = (array) $store['findExistingRules']($qid, $gid, $name);
 			$found      = false;
@@ -158,31 +158,34 @@ class AutomationRuleApi {
 	 * }
 	 */
 	public static function apply(array $rules, int $hostTemplateId, array $store) : array {
-		$plan = self::plan($rules, $hostTemplateId, $store);
-
-		if (!$plan['ok']) {
-			return [
-				'ok'        => false,
-				'added'     => 0,
-				'kept'      => count($plan['keep']),
-				'errors'    => $plan['errors'],
-				'conflicts' => $plan['conflicts'],
-			];
-		}
-
 		if (isset($store['acquireLock']) && !(bool) $store['acquireLock']()) {
 			return [
 				'ok'        => false,
 				'added'     => 0,
-				'kept'      => count($plan['keep']),
+				'kept'      => 0,
 				'errors'    => ['Unable to acquire automation setup lock.'],
 				'conflicts' => [],
 			];
 		}
 
 		$inTx = false;
+		$plan = ['keep' => []];
 
 		try {
+			// Plan under the lock, so a rule that another run just added is kept
+			// rather than added again.
+			$plan = self::plan($rules, $hostTemplateId, $store);
+
+			if (!$plan['ok']) {
+				return [
+					'ok'        => false,
+					'added'     => 0,
+					'kept'      => count($plan['keep']),
+					'errors'    => $plan['errors'],
+					'conflicts' => $plan['conflicts'],
+				];
+			}
+
 			if (isset($store['checkTransactional']) && !(bool) $store['checkTransactional']()) {
 				return [
 					'ok'        => false,
