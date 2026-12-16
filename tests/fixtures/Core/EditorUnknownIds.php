@@ -47,6 +47,10 @@ class CactiForm {
 	public function __construct(array $fields) {
 	}
 
+	public function named(string $name) : static {
+		return $this;
+	}
+
 	public function withValues(array $values) : static {
 		$GLOBALS['trace']['values'] = $values;
 

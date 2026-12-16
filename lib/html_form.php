@@ -134,7 +134,17 @@ function draw_edit_form(array $array) : void {
 					);
 				}
 
-				print htmle($field_array['friendly_name']);
+				if (isset($field_array['form_validation'])) {
+					$id = html_escape_attr($field_name);
+
+					print "<label for='$id'>" . htmle($field_array['friendly_name']) . '</label>';
+
+					if ($field_array['form_validation']['help']) {
+						print "<span hidden id='{$id}_help'>" . htmle(strip_tags($field_array['description'])) . '</span>';
+					}
+				} else {
+					print htmle($field_array['friendly_name']);
+				}
 
 				if (read_config_option('hide_form_description') == 'on') {
 					print '<br><span class="formFieldDescription">' . ($field_array['description'] ?? '') . '</span>';
@@ -154,6 +164,12 @@ function draw_edit_form(array $array) : void {
 
 				draw_edit_control($field_name, $field_array);
 
+				if (isset($field_array['form_validation']['error'])) {
+					$id = html_escape_attr($field_name);
+
+					print "<br><span role='alert'><a class='textError' id='{$id}_error' href='#$id'>" . htmle($field_array['form_validation']['error']) . '</a></span>';
+				}
+
 				// End content column
 				print '</div></div>';
 
@@ -168,6 +184,39 @@ function draw_edit_form(array $array) : void {
 			kill_session_var(SESS_ERROR_FIELDS);
 		}
 	}
+}
+
+/**
+ * Link an opted-in control to its description, conditions and feedback.
+ *
+ * @param array<string, mixed> $validation
+ */
+function form_validation_attributes(string $name, array $validation) : string {
+	$attributes = '';
+	$described  = [];
+
+	if ($validation['help']) {
+		$described[] = $name . '_help';
+	}
+
+	if (isset($validation['error'])) {
+		$described[] = $name . '_error';
+		$attributes .= " aria-invalid='true'";
+	}
+
+	if ($described) {
+		$attributes .= " aria-describedby='" . html_escape_attr(implode(' ', $described)) . "'";
+	}
+
+	if ($validation['required']) {
+		$attributes .= " aria-required='true'";
+	}
+
+	if ($validation['when']) {
+		$attributes .= " data-cacti-when='" . html_escape_attr(json_encode($validation['when'], JSON_THROW_ON_ERROR)) . "'";
+	}
+
+	return $attributes;
 }
 
 /**
@@ -189,7 +238,9 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
 				($field_array['size'] ?? '40'),
 				($field_array['type'] ?? 'text'),
 				($field_array['form_id'] ?? ''),
-				($field_array['placeholder'] ?? '')
+				($field_array['placeholder'] ?? ''),
+				'',
+				($field_array['form_validation'] ?? [])
 			);
 
 			break;
@@ -276,7 +327,8 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
 				($field_array['default'] ?? ''),
 				($field_array['class'] ?? ''),
 				($field_array['on_change'] ?? ''),
-				($field_array['placeholder'] ?? '')
+				($field_array['placeholder'] ?? ''),
+				($field_array['form_validation'] ?? [])
 			);
 
 			break;
@@ -310,7 +362,8 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
 				($field_array['default'] ?? ''),
 				($field_array['class'] ?? ''),
 				($field_array['on_change'] ?? ''),
-				($field_array['friendly_name'] ?? '')
+				($field_array['friendly_name'] ?? ''),
+				($field_array['form_validation'] ?? [])
 			);
 
 			break;
@@ -413,7 +466,8 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
 				($field_array['class'] ?? ''),
 				($field_array['on_change'] ?? ''),
 				($field_array['friendly_name'] ?? ''),
-				($field_array['request_vars'] ?? '')
+				($field_array['request_vars'] ?? ''),
+				($field_array['form_validation'] ?? [])
 			);
 
 			break;
@@ -460,7 +514,9 @@ function draw_edit_control(string $field_name, array &$field_array) : void {
 				($field_array['form_id'] ?? ''),
 				($field_array['class'] ?? ''),
 				($field_array['on_change'] ?? ''),
-				$field_array['friendly_name']
+				$field_array['friendly_name'],
+				false,
+				($field_array['form_validation'] ?? [])
 			);
 
 			break;
@@ -885,9 +941,10 @@ function form_privkey_box(string $form_name, mixed $stored_val, int $form_rows, 
  *                            a non-zero value indicates that a current value does exist
  * @param string $placeholder Place a placeholder over an empty field
  * @param string $title       Use a title attribute when hovering over the textbox
+ * @param array  $validation  CactiForm metadata for this control, omitted on legacy forms.
  */
 function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, mixed $max_length,
-	mixed $form_size = 30, string $type = 'text', mixed $current_id = 0, string $placeholder = '', string $title = '') : void {
+	mixed $form_size = 30, string $type = 'text', mixed $current_id = 0, string $placeholder = '', string $title = '', array $validation = []) : void {
 	if (($prev_val == '') && (empty($current_id))) {
 		$prev_val = $default_val;
 	}
@@ -911,7 +968,7 @@ function form_text_box(string $form_name, mixed $prev_val, mixed $default_val, m
 		}
 	}
 
-	print " id='$form_name' " . ($placeholder != '' ? "placeholder='" . htmle($placeholder) . "'" : '') . " name='$form_name' size='$form_size'" . (!empty($max_length) ? " maxlength='$max_length'" : '') . " value='" . htmle($prev_val) . "'>";
+	print ($validation ? form_validation_attributes($form_name, $validation) : '') . " id='$form_name' " . ($placeholder != '' ? "placeholder='" . htmle($placeholder) . "'" : '') . " name='$form_name' size='$form_size'" . (!empty($max_length) ? " maxlength='$max_length'" : '') . " value='" . htmle($prev_val) . "'>";
 }
 
 /**
@@ -987,10 +1044,11 @@ function form_hidden_box(string $form_name, mixed $prev_val, mixed $default_val,
  * @param string $class          any css that needs to be applied to this form element
  * @param string $on_change      The onChange modifier
  * @param string $display_name   The display name for this form object
+ * @param array  $validation     CactiForm metadata for this control, omitted on legacy forms.
  */
 function form_dropdown(string $form_name, array $form_data, string $column_display, mixed $column_id,
 	mixed $prev_val, string $none_entry, mixed $default_val, string $class = '',
-	string $on_change = '', string $display_name = '') : void {
+	string $on_change = '', string $display_name = '', array $validation = []) : void {
 	global $form_id, $form_open;
 
 	if ($prev_val == '') {
@@ -1029,7 +1087,7 @@ function form_dropdown(string $form_name, array $form_data, string $column_displ
 	// form it is printed in. form_end() leaves $form_id set, so check $form_open.
 	$form = (!empty($form_open) && $form_id != '' ? ' form="' . htmle($form_id) . '"' : '');
 
-	print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . $display . $class . $on_change . $form . '>'; // NOSONAR every value is encoded with htmle() above; the selected value is written by html_create_list()
+	print '<select' . ($validation ? form_validation_attributes($form_name, $validation) : '') . " id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . $display . $class . $on_change . $form . '>'; // NOSONAR every value is encoded with htmle() above; the selected value is written by html_create_list()
 
 	if (!empty($none_entry)) {
 		print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . '>' . htmle($none_entry) . '</option>';
@@ -1190,10 +1248,11 @@ function form_droplanguage(string $form_name, string $column_display, string $co
  * @param string $on_change      Optional. JavaScript function to call on form element change.
  * @param string $display_name   Optional. The display name for the column.
  * @param string $request_vars   Optional. The the request variables to include in the action
+ * @param array  $validation     CactiForm metadata for this control, omitted on legacy forms.
  */
 function form_callback(string $form_name, string $classic_sql, string $column_display, string $column_id,
 	mixed $action, string $previous_id, mixed $prev_val, string $none_entry, mixed $default_val,
-	string $class = '', string $on_change = '', string $display_name = '', string $request_vars = '') : void {
+	string $class = '', string $on_change = '', string $display_name = '', string $request_vars = '', array $validation = []) : void {
 	if ($prev_val == '') {
 		$prev_val = $default_val;
 	}
@@ -1209,7 +1268,7 @@ function form_callback(string $form_name, string $classic_sql, string $column_di
 	 * plain <select>; every other case uses the ajax-backed select2 lookup that
 	 * replaced the old .drop-callback autocomplete widget. */
 	if (read_config_option('autocomplete') > 0 && !preg_match('/(^|\s)select2-callback(\s|$)/', $class)) {
-		print "<select id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . ($class != '' ? " class='" . html_escape_attr($class) . "'" : '') . '>';
+		print '<select' . ($validation ? form_validation_attributes($form_name, $validation) : '') . " id='" . htmle($form_name) . "' name='" . htmle($form_name) . "'" . ($class != '' ? " class='" . html_escape_attr($class) . "'" : '') . '>';
 
 		if (!empty($none_entry)) {
 			print "<option value='0'" . (empty($prev_val) ? ' selected' : '') . '>' . htmle($none_entry) . '</option>';
@@ -1232,7 +1291,7 @@ function form_callback(string $form_name, string $classic_sql, string $column_di
 		$prev_val = $none_entry;
 	}
 
-	print "<select id='" . html_escape_attr($form_name) . "' name='" . html_escape_attr($form_name) . "' class='" . html_escape_attr($class) . "'"
+	print '<select' . ($validation ? form_validation_attributes($form_name, $validation) : '') . " id='" . html_escape_attr($form_name) . "' name='" . html_escape_attr($form_name) . "' class='" . html_escape_attr($class) . "'"
 		. " data-action='" . html_escape_attr($action) . "' data-variables='" . html_escape_attr($request_vars) . "' data-callback='" . html_escape_attr($on_change) . "'>";
 
 	if ($previous_id != '' && $prev_val != '') {
@@ -1260,10 +1319,11 @@ function form_callback(string $form_name, string $classic_sql, string $column_di
  * @param string $on_change    Specify a javascript onchange action
  * @param string $title        Specify a title for the checkbox on hover
  * @param bool   $show_label   Show the form caption in the checkbox
+ * @param array  $validation   CactiForm metadata for this control, omitted on legacy forms.
  */
 
 function form_checkbox(string $form_name, mixed $prev_val, string $form_caption, mixed $default_val,
-	mixed $current_id = 0, string $class = '', string $on_change = '', string $title = '', bool $show_label = false) : void {
+	mixed $current_id = 0, string $class = '', string $on_change = '', string $title = '', bool $show_label = false, array $validation = []) : void {
 	if (($prev_val === null) && (empty($current_id))) {
 		$prev_val = $default_val;
 	}
@@ -1295,7 +1355,7 @@ function form_checkbox(string $form_name, mixed $prev_val, string $form_caption,
 	}
 
 	print "<span class='nowrap'>";
-	print "<label class='checkboxSwitch' " . ($title != '' ? " title='" . htmle($title) . "'" : '') . '><input ' . ($title != '' ? " title='" . htmle($title) . "'" : '') . " class='formCheckbox$class' type='checkbox' id='$form_name' name='$form_name'" . $on_change . $checked . "><span class='checkboxSlider checkboxRound'></span></label>";
+	print "<label class='checkboxSwitch' " . ($title != '' ? " title='" . htmle($title) . "'" : '') . '><input ' . ($title != '' ? " title='" . htmle($title) . "'" : '') . " class='formCheckbox$class' type='checkbox' id='$form_name' name='$form_name'" . ($validation ? form_validation_attributes($form_name, $validation) : '') . $on_change . $checked . "><span class='checkboxSlider checkboxRound'></span></label>";
 	print "<label class='checkboxLabel$labelClass' for='$form_name'>" . htmle($form_caption) . '</label>';
 	print '</span>';
 }
@@ -1358,9 +1418,10 @@ function form_radio_button(string $form_name, mixed $prev_val, mixed $current_va
  * @param string $class        Additional CSS classes to apply to the textarea element. Default is an empty string.
  * @param string $on_change    JavaScript code to execute when the textarea value changes. Default is an empty string.
  * @param string $placeholder  Placeholder text for the textarea element. Default is an empty string.
+ * @param array  $validation   CactiForm metadata for this control, omitted on legacy forms.
  */
 function form_text_area(string $form_name, mixed $prev_val, int $form_rows, int $form_columns,
-	mixed $default_val, string $class = '', string $on_change = '', string $placeholder = '') : void {
+	mixed $default_val, string $class = '', string $on_change = '', string $placeholder = '', array $validation = []) : void {
 	if ($prev_val == '') {
 		$prev_val = $default_val;
 	}
@@ -1386,7 +1447,7 @@ function form_text_area(string $form_name, mixed $prev_val, int $form_rows, int 
 		$placeholder = " placeholder='" . htmle($placeholder) . "'";
 	}
 
-	print "<textarea class='$class ui-state-default ui-corner-all' aria-multiline='true' cols='$form_columns' rows='$form_rows' id='$form_name' name='$form_name'" . $on_change . $placeholder . '>' . htmle($prev_val) . '</textarea>';
+	print "<textarea class='$class ui-state-default ui-corner-all' aria-multiline='true' cols='$form_columns' rows='$form_rows' id='$form_name' name='$form_name'" . ($validation ? form_validation_attributes($form_name, $validation) : '') . $on_change . $placeholder . '>' . htmle($prev_val) . '</textarea>';
 }
 
 /**
