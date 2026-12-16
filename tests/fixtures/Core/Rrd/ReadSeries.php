@@ -69,3 +69,14 @@ function cacti_rrd_read_fixture(callable $run, ?PDO $database = null): void {
 		CactiFilesystem::remove($directory);
 	}
 }
+
+/** Substitute just the external executable, keeping Cacti's process, parser and database. */
+function cacti_rrd_command_fixture(string $path, string $script): void {
+	global $config;
+
+	$binary = dirname($path) . '/rrdtool';
+	CactiFilesystem::dumpFile($path, '');
+	CactiFilesystem::dumpFile($binary, '#!' . PHP_BINARY . "\n" . $script);
+	chmod($binary, 0700);
+	$config[OPTIONS_CLI]['path_rrdtool'] = $binary;
+}

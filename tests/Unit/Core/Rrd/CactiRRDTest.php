@@ -64,6 +64,10 @@ test('explicitly empty user and collector mismatches do not reach the file', fun
 		$_SESSION[SESS_USER_ID] = 0;
 		expect(CactiRRD::info($id)->error)->toBe('access_denied');
 
+		$db->exec('CREATE TEMPORARY TABLE user_auth (id INTEGER PRIMARY KEY)');
+		$_SESSION[SESS_USER_ID] = $id;
+		expect(CactiRRD::info($id)->error)->toBe('access_denied');
+
 		unset($_SESSION[SESS_USER_ID]);
 		$db->exec('UPDATE host SET poller_id = 1');
 		expect(CactiRRD::info($id)->error)->toBe(POLLER_ID > 1 ? 'wrong_collector' : 'missing_file');
@@ -71,12 +75,8 @@ test('explicitly empty user and collector mismatches do not reach the file', fun
 });
 
 test('malformed and oversized RRDtool replies fail without poisoning the next read', function () {
-	global $config;
-	cacti_rrd_read_fixture(function ($id, $path) use (&$config) {
-		$binary = dirname($path) . '/rrdtool';
-		CactiFilesystem::dumpFile($path, '');
-		// Only the RRDtool executable is replaced. Use the ordinary Cacti pipe and parser.
-		CactiFilesystem::dumpFile($binary, '#!' . PHP_BINARY . "\n" . <<<'SCRIPT'
+	cacti_rrd_read_fixture(function ($id, $path) {
+		cacti_rrd_command_fixture($path, <<<'SCRIPT'
 <?php
 $replies = [
 	"no data\n",
@@ -95,9 +95,7 @@ while (($line = fgets(STDIN)) !== false && trim($line) !== 'quit') {
 }
 SCRIPT
 		);
-		chmod($binary, 0700);
-		$config[OPTIONS_CLI]['path_rrdtool'] = $binary;
-		$pipe                                = rrd_init(false);
+		$pipe = rrd_init(false);
 
 		try {
 			$read = fn () => CactiRRD::fetch($id, 1704067200, 1704067440, 60, rrdtool_pipe: $pipe);
@@ -114,6 +112,57 @@ SCRIPT
 				->and($success->expected)->toBe(4)
 				->and($success->series['rx'])->toBe([1704067260 => 0.0, 1704067320 => null, 1704067440 => 9.0])
 				->and($success->series['tx'][1704067320])->toBe(-2.0);
+		} finally {
+			rrd_close($pipe);
+		}
+	});
+});
+
+test('metadata preserves exact counters and rejects partial replies and moved files', function () {
+	cacti_rrd_read_fixture(function ($id, $path, $db) {
+		cacti_rrd_command_fixture($path, <<<'SCRIPT'
+<?php
+while (($line = fgets(STDIN)) !== false && trim($line) !== 'quit') {
+	if (str_starts_with(trim($line), 'info')) {
+		echo "step = 60\n";
+		if (!is_file(__DIR__ . '/partial')) {
+			echo "last_update = 1704067320\nds[rx].type = COUNTER\nds[rx].last_ds = 18446744073709551615\n";
+			echo "ds[tx].type = GAUGE\nds[tx].last_ds = U\nrra[0].cf = AVERAGE\nrra[0].pdp_per_row = 1\n";
+		}
+	} elseif (str_starts_with(trim($line), 'fetch')) {
+		echo "rx tx\n1704067260: 0 nan\n1704067320: 2 -3\n";
+	}
+	echo "OK u:0.0 s:0.0 r:0.0\n";
+	flush();
+}
+SCRIPT
+		);
+		$pipe = rrd_init(false);
+
+		try {
+			$info = CactiRRD::info($id, $pipe);
+			$last = CactiRRD::lastUpdate($id, $pipe);
+			$read = CactiRRD::fetch($id, 1704067200, 1704067320, rrdtool_pipe: $pipe);
+			$wide = fn () => CactiRRD::fetch($id, 1704067200, 1708067200, 60, rrdtool_pipe: $pipe);
+
+			expect($info->step)->toBe(60)
+				->and($info->rra[0]['cf'])->toBe('AVERAGE')
+				->and($last->timestamp)->toBe(1704067320)
+				->and($last->values)->toBe(['rx' => '18446744073709551615', 'tx' => null])
+				->and($read->series['tx'])->toBe([1704067260 => null, 1704067320 => -3.0])
+				->and($wide()->error)->toBe('limit_exceeded');
+
+			CactiFilesystem::dumpFile(dirname($path) . '/partial', '');
+			expect(CactiRRD::info($id, $pipe)->error)->toBe('read_failed')
+				->and($wide()->error)->toBe('read_failed');
+
+			CactiFilesystem::remove(dirname($path) . '/partial');
+			expect(CactiRRD::info($id, $pipe)->error)->toBeNull();
+
+			$replacement = dirname($path) . '/replacement.rrd';
+			CactiFilesystem::dumpFile($replacement, '');
+			$db->prepare('UPDATE data_template_data SET data_source_path = ?')->execute([$replacement]);
+			expect(CactiRRD::info($id, $pipe)->error)->toBe('read_failed');
 		} finally {
 			rrd_close($pipe);
 		}
