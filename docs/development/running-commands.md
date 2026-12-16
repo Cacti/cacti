@@ -48,4 +48,5 @@ The command does not inherit this process's environment, which can hold password
 - Pipelines, redirections, wildcards and `&` belong to the shell. Read the output in PHP instead, or keep the existing code.
 - It does not start background jobs. Use `exec_background()`.
 - It stops only the command itself at the time limit, not programs the command started.
-- On Windows the output goes through temporary files, because PHP cannot poll a pipe there, and a command that never reads its `$input` can hold up the call past the time limit.
+- On Windows the output goes through temporary files, because PHP cannot poll a pipe there, and a command that never reads its `$input` can hold up the call past the time limit. `$output_limit` limits what the result holds, not the size of those files: set a `$timeout` that fits.
+- It cannot read the exit status in a script that ignores or handles `SIGCHLD` itself: the system has then already collected it, and the result is `failed` with status -1. Start the command before changing that setting.

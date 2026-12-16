@@ -62,6 +62,25 @@ foreach (['pipes' => false, 'files' => true] as $streams => $use_files) {
 			expect($result->error)->toBe('timed_out');
 		})->skipOnWindows();
 
+		test('that never stops writing is still stopped at the time limit', function () : void {
+			$result = CactiProcess::run(cacti_process_php('while (true) { echo str_repeat("x", 65536); }'), timeout: 0.5, output_limit: 10);
+
+			expect($result)->toEqual(new CactiProcessResult('timed_out', 124, 'xxxxxxxxxx'));
+		});
+
+		test('keeps the end of its output, across reads and with merged streams', function (bool $merge) : void {
+			$code   = 'echo str_repeat("a", 200000); fwrite(STDERR, "12"); usleep(200000); echo "345";';
+			$result = CactiProcess::run(cacti_process_php($code), merge_errors: $merge, output_limit: 6);
+
+			expect([$result->output, $result->errors])->toBe($merge ? ['a12345', ''] : ['aaa345', '12']);
+		})->with(['separate' => [false], 'merged' => [true]]);
+
+		test('that a shell could not find was not started', function () : void {
+			$result = CactiProcess::run(['/bin/sh', '-c', 'cacti_no_such_command']);
+
+			expect([$result->error, $result->exit_code])->toBe(['not_started', 127]);
+		})->skipOnWindows();
+
 		test('ended by a signal has failed', function () : void {
 			$result = CactiProcess::run(['/bin/sh', '-c', 'kill -9 $$']);
 
