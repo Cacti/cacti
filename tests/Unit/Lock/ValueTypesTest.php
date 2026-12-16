@@ -26,14 +26,13 @@ use Cacti\Lock\Exception\LockTampered;
 use Cacti\Lock\Key;
 use Cacti\Lock\Lease;
 use Cacti\Lock\Mode;
-use Cacti\Lock\SystemClock;
 use Cacti\Lock\TakeOutcome;
 use Cacti\Lock\Wait;
 use Cacti\Tests\Lock\ManualClock;
 
 require_once dirname(__DIR__, 2) . '/Helpers/LockTestDoubles.php';
 
-mutates(Key::class, Lease::class, Wait::class, Backoff::class, Capabilities::class, SystemClock::class);
+mutates(Key::class, Lease::class, Wait::class, Backoff::class, Capabilities::class);
 
 test('a key names a lock and carries its own random token', function () {
 	$one = Key::named('poller.1');
@@ -130,12 +129,4 @@ test('every lock error shares one marker and its own meaning', function () {
 
 	expect(new LockMisuse('x'))->toBeInstanceOf(LockError::class)
 		->and(new LockMisuse('x'))->toBeInstanceOf(InvalidArgumentException::class);
-});
-
-test('the system clock reads wall time', function () {
-	$before = microtime(true);
-	$now    = (new SystemClock())->now();
-
-	expect($now)->toBeGreaterThanOrEqual($before)
-		->and($now)->toBeLessThanOrEqual(microtime(true));
 });

@@ -16,6 +16,7 @@ declare(strict_types = 1);
 
 namespace Cacti\Lock;
 
+use Cacti\Clock\ClockInterface;
 use Cacti\Lock\Exception\LockBackendFailure;
 use Cacti\Lock\Exception\LockError;
 use Cacti\Lock\Exception\LockExtendFailed;
@@ -34,15 +35,11 @@ use Cacti\Lock\Exception\LockReleaseFailed;
 final class LockHandle {
 	private ?Lease $lease = null;
 
-	/**
-	 * @param \Closure(int): void $pause
-	 */
 	public function __construct(
 		private readonly Key $key,
 		private readonly LockBackend $backend,
 		private readonly Backoff $backoff,
-		private readonly Clock $clock,
-		private readonly \Closure $pause,
+		private readonly ClockInterface $clock,
 		private readonly ?float $lifetime,
 		private readonly bool $giveBackWhenDropped,
 	) {
@@ -179,7 +176,7 @@ final class LockHandle {
 				break;
 			}
 
-			($this->pause)($pauseMs * 1000);
+			$this->clock->sleep($pauseMs / 1000);
 			$waitedMs += $pauseMs;
 			$lease = $this->ask(fn () : ?Lease => $this->backend->claim($this->key, $mode, $once, $this->lifetime), 'take');
 		}

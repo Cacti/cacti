@@ -16,19 +16,19 @@ declare(strict_types = 1);
 
 namespace Cacti\Lock\Backend;
 
+use Cacti\Clock\SystemClock;
 use Cacti\Lock\Capabilities;
-use Cacti\Lock\Clock;
 use Cacti\Lock\Exception\LockBackendFailure;
 use Cacti\Lock\Exception\LockMisuse;
 use Cacti\Lock\Key;
 use Cacti\Lock\Lease;
 use Cacti\Lock\LockBackend;
 use Cacti\Lock\Mode;
-use Cacti\Lock\SystemClock;
 use Cacti\Lock\Wait;
 use PDO;
 use PDOException;
 use PDOStatement;
+use Psr\Clock\ClockInterface;
 
 /**
  * Locks kept as rows of a database table, so every process and host using
@@ -54,7 +54,7 @@ final class DatabaseBackend implements LockBackend {
 		private readonly PDO $pdo,
 		private readonly string $table = 'cacti_locks',
 		private readonly float $defaultLifetime = 300.0,
-		private readonly Clock $clock = new SystemClock(),
+		private readonly ClockInterface $clock = new SystemClock(),
 	) {
 		if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $table) !== 1) {
 			throw new LockMisuse(sprintf('The lock table name "%s" is not a plain SQL identifier.', $table));
