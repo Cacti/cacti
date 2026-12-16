@@ -30,6 +30,15 @@ test('a commit that fails is rolled back and reported', function (string $scenar
 	expect(commit_result($scenario, '0'))->toMatchArray($failure + ['transactions' => ['begin', 'commit', 'rollback']]);
 })->with('commit results');
 
+test('a page that copies Graphs or rebuilds the SNMP agent cache reports a failed commit', function (string $scenario, array $messages, array $failures) {
+	expect(commit_result($scenario, '1')['raised'])->toBe($messages);
+	expect(commit_result($scenario, '0')['raised'])->toBe($failures);
+})->with([
+	'Graphs'               => ['duplicate graphs', [], [2, 2]],
+	'Graph Templates'      => ['duplicate templates', [], [2, 2]],
+	'the SNMP agent cache' => ['rebuild the agent', ['snmpagent_cache_install'], [2]],
+]);
+
 test('the 1.2.32 upgrade moves nothing without a transaction', function () {
 	expect(commit_result('upgrade', 'no begin'))->toMatchArray(['transactions' => ['begin'], 'deleted' => []]);
 });

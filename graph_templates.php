@@ -304,7 +304,9 @@ function form_actions() {
 					WHERE graph_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 			} elseif (get_request_var('drp_action') == '2') { // duplicate
 				for ($i=0;($i<cacti_count($selected_items));$i++) {
-					api_duplicate_graph(0, $selected_items[$i], get_nfilter_request_var('title_format'));
+					if (!api_duplicate_graph(0, $selected_items[$i], get_nfilter_request_var('title_format'))) {
+						raise_message(2);
+					}
 				}
 			} elseif (get_request_var('drp_action') == '3') { // resize
 				get_filter_request_var('graph_width');

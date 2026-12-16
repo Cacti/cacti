@@ -109,7 +109,10 @@ switch (get_request_var('action')) {
 	case 'rebuild_snmpagent_cache':
 		csrf_require_post();
 
-		snmpagent_cache_rebuilt();
+		if (!snmpagent_cache_rebuilt()) {
+			raise_message(2);
+		}
+
 		header('Location: utilities.php?action=view_snmpagent_cache');exit;
 		break;
 	case 'view_snmpagent_events':

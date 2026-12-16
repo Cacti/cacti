@@ -743,10 +743,10 @@ function snmpagent_cache_initialized() {
 /**
  * Handles the snmpagent cache rebuilt. Used as part of Cacti's lib functionality.
  *
- * @return void No value is returned.
+ * @return bool True when the cache was rebuilt.
  */
 function snmpagent_cache_rebuilt(){
-	snmpagent_cache_install();
+	return snmpagent_cache_install();
 }
 
 /**
