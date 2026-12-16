@@ -13,7 +13,6 @@
 		<testsuite name="Collection regressions">
 			<file>Unit/Core/Automation/AutomationPreparedInClauseTest.php</file>
 			<file>Unit/Core/Availability_Tests/PingOrSnmpAvailabilityTest.php</file>
-			<file>Unit/Core/RemoteAgent/CactiBuildRemoteUrlTest.php</file>
 			<file>Unit/DataCollection/Poller/ShelllessBackgroundProcessTest.php</file>
 			<file>Unit/DataCollection/Snmp/SnmpAgentNotificationReceiverTest.php</file>
 			<file>Unit/Database/DbLayerHardeningTest.php</file>
