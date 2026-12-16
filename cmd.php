@@ -782,6 +782,29 @@ function collect_device_data(&$item, &$error_ds) {
 	return $output;
 }
 
+/**
+ * Records the uptime read by an Uptime Goes Backwards check on the Device, and on
+ * the main server when running on an online Remote Data Collector.
+ *
+ * @param int $host_id The host ID.
+ * @param int $uptime  The uptime in hundredths of a second.
+ *
+ * @return void No value is returned.
+ */
+function cmd_update_device_uptime($host_id, $uptime) {
+	global $config, $remote_db_cnn_id;
+
+	$sql = "UPDATE host SET snmp_sysUpTimeInstance = ?
+		WHERE deleted = ''
+		AND id = ?";
+
+	db_execute_prepared($sql, array($uptime, $host_id));
+
+	if ($config['poller_id'] > 1 && $config['connection'] == 'online' && is_object($remote_db_cnn_id)) {
+		db_execute_prepared($sql, array($uptime, $host_id), true, $remote_db_cnn_id);
+	}
+}
+
 function ping_and_reindex_check(&$item, $mibs) {
 	global $poller_id, $print_data_to_stdout, $sessions, $set_spike_kill, $poller_db_cnn_id, $pipes, $cactiphp, $using_proc_function;
 
@@ -825,6 +848,9 @@ function ping_and_reindex_check(&$item, $mibs) {
 		if (cacti_sizeof($reindex)) {
 			cacti_log("Device[$host_id] RECACHE: Processing " . cacti_sizeof($reindex) . " items in the auto reindex cache for '" . $item['hostname'] . "'.", $print_data_to_stdout, 'POLLER', debug_level($host_id, POLLER_VERBOSITY_DEBUG));
 
+			$device_uptime = false;
+			$host_uptime   = false;
+
 			foreach ($reindex as $index_item) {
 				$assert_fail = false;
 				/* Reset between iterations: a reindex action that
@@ -848,8 +874,17 @@ function ping_and_reindex_check(&$item, $mibs) {
 								} else {
 									$output = cacti_snmp_session_get($session, $index_item['arg1']);
 								}
+
+								if (is_numeric($output) && $output >= 0) {
+									$device_uptime = $output;
+								}
 							} else {
 								$output = cacti_snmp_session_get($session, $index_item['arg1']);
+
+								// hrSystemUptime, the system rather than the agent uptime
+								if (trim($index_item['arg1']) == '.1.3.6.1.2.1.25.1.1.0' && is_numeric($output) && $output >= 0) {
+									$host_uptime = (int) $output;
+								}
 							}
 						} else {
 							$output = 'U';
@@ -981,6 +1016,17 @@ function ping_and_reindex_check(&$item, $mibs) {
 						}
 					}
 				}
+			}
+
+			// Uptime Goes Backwards reads the uptime on every poll, so keep the
+			// Device uptime current between the system MIB refreshes.  Prefer the
+			// agent uptime, as --mibs does, and fall back to the system uptime
+			if ($device_uptime === false) {
+				$device_uptime = $host_uptime;
+			}
+
+			if ($device_uptime !== false) {
+				cmd_update_device_uptime($host_id, $device_uptime);
 			}
 		}
 	}
