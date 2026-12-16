@@ -454,11 +454,9 @@ function form_save() {
 				}
 
 				if ($transaction_started) {
-					if ($mutation_failed) {
+					if ($mutation_failed || !db_commit_transaction()) {
 						db_rollback_transaction();
 						raise_message('graph_input_update_failed', __('Graph Item Input changes could not be saved.'), MESSAGE_LEVEL_ERROR);
-					} else {
-						db_commit_transaction();
 					}
 				}
 			}

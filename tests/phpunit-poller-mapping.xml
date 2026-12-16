@@ -10,6 +10,8 @@
         <testsuite name="PollerMapping">
             <file>Unit/DataCollection/DataQuery/WindowsQueryPathTest.php</file>
             <file>Unit/Core/ManagementSaveTest.php</file>
+            <file>Unit/Core/CommitResultTest.php</file>
+            <file>Unit/Core/Import/ImportXmlDataTest.php</file>
             <file>Unit/Ui/PostActionLinksTest.php</file>
             <file>Unit/Core/Rrd/PollerOutputRetentionTest.php</file>
             <file>Unit/PollerMappingCacheTest.php</file>

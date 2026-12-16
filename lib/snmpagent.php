@@ -694,7 +694,10 @@ function snmpagent_cache_install() {
 		}
 
 		snmpagent_cache_init();
-		db_commit_transaction();
+
+		if (!db_commit_transaction()) {
+			throw new RuntimeException('Unable to save the core SNMP agent MIB cache');
+		}
 	} catch (Throwable $e) {
 		db_rollback_transaction();
 		cacti_log('ERROR: ' . $e->getMessage(), false, 'SYSTEM');

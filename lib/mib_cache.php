@@ -176,8 +176,8 @@ class MibCache{
 					}
 				}
 
-				if ($transaction_started) {
-					db_commit_transaction();
+				if ($transaction_started && !db_commit_transaction()) {
+					throw new RuntimeException('Unable to save the MIB');
 				}
 			} catch (Throwable $e) {
 				if ($transaction_started) {

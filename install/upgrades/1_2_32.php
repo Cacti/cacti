@@ -274,14 +274,11 @@ function upgrade_1_2_32_admin_notifications() {
 				array($state['last_sent'], $state['last_sent'], $imported ? 1 : 0, $imported ? 1 : 0, $notification['id']));
 		}
 
-		if ($status == DB_STATUS_SUCCESS) {
-			db_commit_transaction();
+		/* the settings hold the only copy until the commit succeeded */
+		if ($status == DB_STATUS_SUCCESS && db_commit_transaction()) {
+			$obsolete = array_merge($obsolete, $state['settings']);
 		} else {
 			db_rollback_transaction();
-		}
-
-		if ($status == DB_STATUS_SUCCESS) {
-			$obsolete = array_merge($obsolete, $state['settings']);
 		}
 	}
 
