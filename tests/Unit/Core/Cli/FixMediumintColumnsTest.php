@@ -58,7 +58,15 @@ function database_get_column_attribs(string $table, string $column) : array {
 
 function db_fetch_assoc(string $sql) : array {
 	if ($sql === 'SHOW TABLES') {
-		return [['Tables_in_cacti' => 'graph_local'], ['Tables_in_cacti' => 'plugin_widgets']];
+		return [['Tables_in_cacti' => 'graph_local'], ['Tables_in_cacti' => 'plugin_widgets'], ['Tables_in_cacti' => 'plugin_wide']];
+	}
+
+	// a plugin may keep its own wider or signed id columns, which must stay as they are
+	if ($sql === 'SHOW COLUMNS FROM `plugin_wide`') {
+		return [
+			['Field' => 'graph_id', 'Type' => 'bigint(20)', 'Null' => 'NO', 'Key' => '', 'Default' => '0', 'Extra' => ''],
+			['Field' => 'data_id', 'Type' => 'int unsigned', 'Null' => 'NO', 'Key' => '', 'Default' => '0', 'Extra' => ''],
+		];
 	}
 
 	return [
@@ -81,7 +89,7 @@ if (!function_exists(__NAMESPACE__ . '\\database_fix_mediumint_columns')) {
 	\cacti_fixture_source_function($root . '/cli/fix_mediumint.php', 'database_fix_mediumint_columns', __NAMESPACE__);
 }
 
-test('each column of another table is widened in its own statement', function () {
+test('each mediumint column of another table is widened in its own statement', function () {
 	$GLOBALS['database_default']     = 'cacti';
 	$GLOBALS['mediumint_statements'] = [];
 

@@ -204,12 +204,11 @@ function database_fix_mediumint_columns() : int {
 
 			foreach ($columns as $field => $attribs) {
 				if (array_key_exists($field, $known_columns)) {
+					// only widen a mediumint, other tables may keep their own wider or signed type
 					if (!str_contains($attribs['Type'], 'mediumint')) {
-						if (str_contains($attribs['Type'], 'int(10) unsigned')) {
-							debug("Column $field in Table $table already converted.");
+						debug("Column $field in Table $table is not a mediumint.");
 
-							continue;
-						}
+						continue;
 					}
 
 					// each column is altered on its own table, never appended to an earlier statement
