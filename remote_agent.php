@@ -525,7 +525,7 @@ function ping_device() {
 /**
  * Handles the poll for data. Used as part of Cacti's remote agent functionality.
  *
- * @return array|null An empty array when the poller ID is invalid; otherwise the polled results are printed as JSON and no value is returned.
+ * @return void The polled results, or an empty list for a malformed poller ID, are printed as JSON.
  */
 function poll_for_data() {
 	global $config;
