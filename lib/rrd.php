@@ -6689,18 +6689,15 @@ function add_business_hours(array $data, mixed &$xport_meta) : array {
 					$bh_color .= '7F';
 				}
 
-				if (date('N', $current_start_bh_time) < 6) {
+				// a day without an AREA adds no graph column, so count only the days that get one
+				if (date('N', $current_start_bh_time) < 6 || read_config_option('business_hours_hide_weekends') == '') {
 					$data['graph_defs'] .= 'AREA:dslimit' . $day . '#' . $bh_color . RRD_NL;
-				}
 
-				if (date('N', $current_start_bh_time) > 5 && read_config_option('business_hours_hide_weekends') == '') {
-					$data['graph_defs'] .= 'AREA:dslimit' . $day . '#' . $bh_color . RRD_NL;
-				}
-
-				if (isset($xport_meta['ignoreItems'])) {
-					$xport_meta['ignoreItems'] += 1;
-				} else {
-					$xport_meta['ignoreItems']  = 1;
+					if (isset($xport_meta['ignoreItems'])) {
+						$xport_meta['ignoreItems'] += 1;
+					} else {
+						$xport_meta['ignoreItems']  = 1;
+					}
 				}
 			}
 		}

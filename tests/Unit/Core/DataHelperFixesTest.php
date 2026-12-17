@@ -42,13 +42,17 @@ function get_color(int $id) : string {
 	return 'AABBCC';
 }
 
+function gnrv(string $name) : string {
+	return $GLOBALS['data_helper_config'][$name] ?? '';
+}
+
 function db_fetch_assoc(string $sql) : array {
 	$GLOBALS['data_helper_sql'][] = $sql;
 
 	return [['poller_id' => 2]];
 }
 
-foreach (['rrd_delete_rra', 'rrd_copy_rra', 'add_unknown_data'] as $function) {
+foreach (['rrd_delete_rra', 'rrd_copy_rra', 'add_unknown_data', 'add_business_hours'] as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/rrd.php', $function, __NAMESPACE__);
 }
 
@@ -227,4 +231,42 @@ test('MibParser generate accepts an OBJECT IDENTIFIER without a description', fu
 
 	expect($parser->oids['foo']['oid'])->toBe('.1.3.6.1.4.1.99')
 		->and($parser->oids['foo']['description'])->toBe('');
+});
+
+test('add_business_hours counts one column per business-hours area it adds', function (string $hide, int $days, int $areas) {
+	$previous = date_default_timezone_get();
+
+	date_default_timezone_set('UTC');
+
+	$GLOBALS['data_helper_config'] = [
+		'business_hours_enable'        => 'on',
+		'business_hours_start'         => '08:00',
+		'business_hours_end'           => '17:00',
+		'business_hours_max_days'      => 30,
+		'business_hours_hide_weekends' => $hide,
+		'business_hours'               => 'true',
+	];
+
+	// 2026-01-05 is a Monday; 2026-01-10 and 2026-01-11 are the weekend
+	$start = gmmktime(0, 0, 0, 1, 5, 2026);
+	$meta  = [];
+
+	try {
+		$result = add_business_hours(['start' => $start, 'end' => $start + ($days - 1) * 86400 + 3600, 'graph_defs' => ''], $meta);
+	} finally {
+		date_default_timezone_set($previous);
+	}
+
+	expect(substr_count($result['graph_defs'], 'AREA:dslimit'))->toBe($areas)
+		->and($meta['ignoreItems'] ?? 0)->toBe($areas);
+})->with([
+	'week, weekends shown'     => ['', 7, 7],
+	'week, weekends hidden'    => ['on', 7, 5],
+	'weekday, weekends hidden' => ['on', 1, 1],
+]);
+
+test('MibParser get_tokens reads an unterminated quote without running past the end', function () {
+	$parser = new \MibParser();
+
+	expect($parser->get_tokens('a "open'))->toBe(['a', 'open']);
 });
