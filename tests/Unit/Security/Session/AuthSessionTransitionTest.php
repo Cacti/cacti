@@ -42,21 +42,19 @@ test('the transition helper fails closed for a missing, locked or disabled accou
 	expect($authSource)->toContain('SECURITY: auth transition blocked for unavailable, locked or disabled user');
 });
 
-test('the transition helper drops the cached permissions', function () use ($authSource) {
-	foreach ([
-		'SESS_USER_REALMS',
-		'SESS_AUTH_NAMES',
-		'SESS_TREE_PERMS',
-		'SESS_SIMPLE_PERMS',
-		'SESS_SIMPLE_TEMPLATE_PERMS',
-		'SESS_USER_PERMS_KEY',
-		'SESS_USER_2FA',
-		'OPTIONS_USER',
-		'OPTIONS_WEB',
-	] as $cache) {
-		expect($authSource)->toContain("kill_session_var($cache);");
-	}
-});
+test('the transition helper drops the cached permissions', function (string $cache) use ($authSource) {
+	expect($authSource)->toContain("kill_session_var($cache);");
+})->with([
+	'SESS_USER_REALMS',
+	'SESS_AUTH_NAMES',
+	'SESS_TREE_PERMS',
+	'SESS_SIMPLE_PERMS',
+	'SESS_SIMPLE_TEMPLATE_PERMS',
+	'SESS_USER_PERMS_KEY',
+	'SESS_USER_2FA',
+	'OPTIONS_USER',
+	'OPTIONS_WEB',
+]);
 
 // --- the call sites ---
 
@@ -68,9 +66,7 @@ test('the remember-me restore transitions before trusting the cookie', function 
 test('remember-me authentication rejects locked users before rotation and clears a raced cookie', function () use ($authSource, $includeSource) {
 	expect($authSource)->toContain("(\$user_info['locked'] ?? '') == 'on'")
 		->and($authSource)->toContain('if (!auth_cookie_user_currently_allowed($user_info) || !secpass_login_expiry_check(')
-		->and($includeSource)->toContain('set_auth_cookie($cookie_row);')
-		->and(strpos($includeSource, "cacti_auth_transition((int) \$cookie_user, 'cookie_restore')"))
-		->toBeLessThan(strpos($includeSource, 'set_auth_cookie($cookie_row);'))
+		->and($includeSource)->toContainInOrder("cacti_auth_transition((int) \$cookie_user, 'cookie_restore')", 'set_auth_cookie($cookie_row);')
 		->and($includeSource)->toContain("} else {\n\t\t\t\t// The account may have been locked after cookie validation.\n\t\t\t\tclear_auth_cookie();");
 });
 
@@ -79,9 +75,7 @@ test('basic auth transitions before setting the session user', function () use (
 });
 
 test('password login transitions before setting the session user', function () use ($loginSource) {
-	expect($loginSource)->toContain("cacti_auth_transition((int) \$user['id'], 'login')")
-		->and(strpos($loginSource, "cacti_auth_transition((int) \$user['id'], 'login')"))
-		->toBeLessThan(strpos($loginSource, 'set_auth_cookie($user);'));
+	expect($loginSource)->toContainInOrder("cacti_auth_transition((int) \$user['id'], 'login')", 'set_auth_cookie($user);');
 });
 
 // --- the sweep: no site may set the session user without transitioning ---

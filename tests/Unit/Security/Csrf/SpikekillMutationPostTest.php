@@ -4,7 +4,7 @@
 test('SpikeKill requires POST before any non-dry-run RRD mutation', function () {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/spikekill.php');
 	expect($source)->toMatch("/if \(!(?:isset_request_var|isrv)\('dryrun'\)\) \{\s*csrf_require_post\(\);\s*\}/");
-	expect(strpos($source, 'csrf_require_post();'))->toBeLessThan(strpos($source, '$spiker->remove_spikes()'));
+	expect($source)->toContainInOrder('csrf_require_post();', '$spiker->remove_spikes()');
 });
 
 test('SpikeKill preference writes require POST before dispatch', function () {

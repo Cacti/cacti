@@ -48,8 +48,8 @@ test('RRDtool graph source requires the graph action icons realm', function () u
 
 	$properties = graph_access_gate_function(file_get_contents($root . '/lib/html_graph.php'), 'html_graph_properties');
 
-	expect(strpos($properties, 'is_realm_allowed(27)'))->toBeLessThan(strpos($properties, "print_source'] = true"))
-		->and($properties)->toContain('http_response_code(403)');
+	expect($properties)->toContainInOrder('is_realm_allowed(27)', "print_source'] = true")
+		->toContain('http_response_code(403)');
 });
 
 test('disabled real-time is refused before any action is dispatched', function () use ($root) : void {
@@ -65,12 +65,11 @@ test('disabled real-time is refused before any action is dispatched', function (
 test('adding graphs to a report requires a CSRF protected POST, a reports realm and graph access', function () use ($root) : void {
 	$source  = file_get_contents($root . '/lib/html_graph.php');
 	$reports = graph_access_gate_function($source, 'html_graph_get_reports');
-	$add     = strpos($reports, 'reports_add_graphs(');
 
-	expect(strpos($reports, 'csrf_require_post();'))->toBeLessThan($add)
-		->and(strpos($reports, '!is_realm_allowed(21) && !is_realm_allowed(22)'))->toBeLessThan($add)
-		->and(strpos($reports, 'is_graph_allowed($local_graph_id)'))->toBeLessThan($add)
-		->and($reports)->toContain('$local_graph_id <= 0');
+	expect($reports)->toContainInOrder('csrf_require_post();', 'reports_add_graphs(')
+		->toContainInOrder('!is_realm_allowed(21) && !is_realm_allowed(22)', 'reports_add_graphs(')
+		->toContainInOrder('is_graph_allowed($local_graph_id)', 'reports_add_graphs(')
+		->toContain('$local_graph_id <= 0');
 
 	expect($source)->toContain("postUrl({ url: 'graph_view.php?action=ajax_reports&header=false' }, {")
 		->and($source)->toContain('__csrf_magic: csrfMagicToken,')
@@ -80,18 +79,15 @@ test('adding graphs to a report requires a CSRF protected POST, a reports realm 
 test('tree nodes require tree view access before any lookup', function () use ($root) : void {
 	$node = graph_access_gate_function(file_get_contents($root . '/lib/html_tree.php'), 'html_tree_get_node');
 
-	expect(strpos($node, "is_view_allowed('show_tree')"))->toBeLessThan(strpos($node, "isrv('tree_id')"))
-		->and($node)->toContain('http_response_code(403)');
+	expect($node)->toContainInOrder("is_view_allowed('show_tree')", "isrv('tree_id')")
+		->toContain('http_response_code(403)');
 });
 
 test('external links authenticate before loading the link and keep the per-link realm', function () use ($root) : void {
 	$source = file_get_contents($root . '/link.php');
-	$auth   = strpos($source, "require('./include/auth.php');");
 
-	expect($auth)->not->toBeFalse()
-		->and(strpos($source, "\$user_auth_realm_filenames['link.php'] = -1;"))->toBeLessThan($auth)
-		->and($auth)->toBeLessThan(strpos($source, 'FROM external_links'))
-		->and($source)->toContain("is_realm_allowed(\$page['id'] + 10000)");
+	expect($source)->toContainInOrder("\$user_auth_realm_filenames['link.php'] = -1;", "require('./include/auth.php');", 'FROM external_links')
+		->toContain("is_realm_allowed(\$page['id'] + 10000)");
 });
 
 test('a session bound to a disabled guest account is ended without a guest pass-through', function () use ($root) : void {
@@ -112,7 +108,7 @@ test('a session bound to a disabled guest account is ended without a guest pass-
 test('permission changes from the command line reset cached permissions', function () use ($root) : void {
 	$source = file_get_contents($root . '/cli/add_perms.php');
 
-	expect(strpos($source, 'reset_user_perms((int) $id);'))->toBeGreaterThan(strpos($source, 'REPLACE INTO user_auth_perms'));
+	expect($source)->toContainInOrder('REPLACE INTO user_auth_perms', 'reset_user_perms((int) $id);');
 });
 
 test('an invalid path name stops a file path setting from being saved', function () use ($root) : void {

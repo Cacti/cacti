@@ -949,11 +949,12 @@ it('logs invalid configured routes once per value and falls back to the default 
 
 it('validates queue settings before the settings page saves them', function () {
 	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/settings.php');
-	$check  = strpos($source, '$violations += api_queue_settings_violations($snapshot);');
 
-	expect($check)->not->toBeFalse()
-		->and(strpos($source, "require_once(CACTI_PATH_LIBRARY . '/api_queue.php');"))->toBeLessThan($check)
-		->and($check)->toBeLessThan(strpos($source, 'if (cacti_sizeof($violations) > 0) {'));
+	expect($source)->toContainInOrder(
+		"require_once(CACTI_PATH_LIBRARY . '/api_queue.php');",
+		'$violations += api_queue_settings_violations($snapshot);',
+		'if (cacti_sizeof($violations) > 0) {'
+	);
 });
 
 it('falls back to the Cacti configuration and plugin hook APIs', function () {

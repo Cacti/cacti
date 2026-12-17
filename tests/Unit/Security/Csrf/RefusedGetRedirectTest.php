@@ -205,12 +205,9 @@ test('include/csrf.php loads the helper', function () {
 });
 
 test('csrf_require_post() offers the redirect only on its non-POST path, before the 405', function () {
-	$body     = refused_get_function_body('include/csrf.php', 'csrf_require_post');
-	$redirect = strpos($body, 'csrf_redirect_refused_get();');
+	$body = refused_get_function_body('include/csrf.php', 'csrf_require_post');
 
-	expect($redirect)->not->toBeFalse()
-		->and($redirect)->toBeGreaterThan(strpos($body, "!== 'POST'"))
-		->and($redirect)->toBeLessThan(strpos($body, 'http_response_code(405);'));
+	expect($body)->toContainInOrder("!== 'POST'", 'csrf_redirect_refused_get();', 'http_response_code(405);');
 });
 
 test('the global GET guard redirects a browser reload of a POST-only action before it runs', function () {

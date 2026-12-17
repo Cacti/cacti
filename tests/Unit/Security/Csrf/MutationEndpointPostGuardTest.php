@@ -32,6 +32,5 @@ test('mutation endpoint guards reject other methods before dispatch', function (
 
 test('the web bootstrap validates CSRF tokens before page handlers dispatch', function () {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/include/global.php');
-	expect($source)->toContain('csrf_startup();');
-	expect(strpos($source, 'csrf_startup();'))->toBeLessThan(strpos($source, '$bad_actions ='));
+	expect($source)->toContainInOrder('csrf_startup();', '$bad_actions =');
 });

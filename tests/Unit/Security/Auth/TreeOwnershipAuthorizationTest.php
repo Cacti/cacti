@@ -86,12 +86,12 @@ test('missing trees, invalid ids and unknown resource types fail closed', functi
 test('tree changes check ownership before dispatch and storage', function () {
 	$src = file_get_contents(dirname(__DIR__, 4) . '/tree.php');
 
-	expect(strpos($src, 'tree_require_edit_permission($tree_id)'))->toBeLessThan(strpos($src, "switch (grv('action'))"));
+	expect($src)->toContainInOrder('tree_require_edit_permission($tree_id)', "switch (grv('action'))");
 
 	foreach (['set_host_sort_type', 'set_branch_sort_type'] as $handler) {
 		$start = strpos($src, 'function ' . $handler . '()');
 		$body  = substr($src, $start, strpos($src, "\nfunction ", $start + 1) - $start);
-		expect(strpos($body, 'tree_require_item_edit_permission'))->toBeLessThan(strpos($body, 'UPDATE graph_tree_items'));
+		expect($body)->toContainInOrder('tree_require_item_edit_permission', 'UPDATE graph_tree_items');
 	}
 });
 
