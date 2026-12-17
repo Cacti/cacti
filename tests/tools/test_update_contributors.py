@@ -183,6 +183,18 @@ class OrderTest(unittest.TestCase):
                 TOOL.about_groups()
 
 
+    def test_about_names_do_not_depend_on_the_nickname_markup(self):
+        page = ''.join(f"__('{heading}') <ul>{{}}</ul>" for heading in TOOL.ABOUT_GROUPS)
+        with tempfile.TemporaryDirectory() as scratch, \
+                mock.patch.object(TOOL, 'ABOUT', Path(scratch) / 'about.php'):
+            TOOL.ABOUT.write_text(page.format('<li>Al <em>(al)</em></li>', "<li class='x'>Bo</li>",
+                                              '<li>Cy (Fedora) <i>(cy)</i></li>'), encoding='utf-8')
+            self.assertEqual(TOOL.about_groups(), [{'Al'}, {'Bo'}, {'Cy'}])
+            TOOL.ABOUT.write_text(page.format('<li>Al</li>', '', '<li>Cy</li>'), encoding='utf-8')
+            with self.assertRaisesRegex(RuntimeError, 'Active Developers'):
+                TOOL.about_groups()
+
+
 class ContributorListTest(unittest.TestCase):
     def test_everyone_credited_in_about_is_listed_by_that_name(self):
         root = Path(__file__).resolve().parents[2]

@@ -298,10 +298,11 @@ def about_groups() -> list[set[str]]:
     groups = []
     for heading in ABOUT_GROUPS:
         block = re.search(rf"__\('{heading}'\).*?<ul[^>]*>(.*?)</ul>", text, re.DOTALL)
-        if block is None:
-            raise RuntimeError(f"about.php has no '{heading}' list")
         # "Chris Bell (Windows) <i>(BSOD2600)</i>" credits Chris Bell.
-        groups.append({entry.split(" (")[0].strip() for entry in re.findall(r"<li>([^<]+)<i>", block[1])})
+        names = {name.strip() for name in re.findall(r"<li[^>]*>([^<(]+)", block[1])} if block else set()
+        if not names:
+            raise RuntimeError(f"about.php credits nobody under '{heading}'")
+        groups.append(names)
     return groups
 
 
