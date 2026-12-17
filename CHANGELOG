@@ -394,7 +394,6 @@ Cacti CHANGELOG
 -issue#9357: Note that translated strings formatted with arguments must now use %% for a literal percent sign instead of %%%, which requires Cacti 1.2.32 or later; plugins using %% in such strings should declare compat >= 1.2.32
 -issue#9359: Start the process registry empty when converting it from MEMORY to InnoDB, so Galera nodes do not carry their own rows into the replicated table
 -issue#9360: Record the host that registered each process, and only prune, signal or retire rows that this host registered
--issue: Let a Boost child take up to a minute to register before its archive is retained, and read the process registry shape without scanning every table, so a slow registration no longer replays the oldest archive every cycle
 -issue#9363: Escape the plugin author, version and requires values and the compatibility status on the Plugins page
 -issue#9364: Restrict filter links to http/https or relative URLs and escape the breadcrumb navigation URL
 -issue#9374: Bind the host and name filter values in poller_data_sources_reapply_names.php as query parameters; a host list with an entry that is not an id is now refused
@@ -436,6 +435,7 @@ Cacti CHANGELOG
 -issue#9901: Keep encoded characters in page addresses, so that a filter with an ampersand survives a refresh
 -issue#9914: Refresh Device system information, including uptime, every 10 minutes instead of every 4 hours
 -issue#9914: Record the uptime an Uptime Goes Backwards check reads on the Device every poll, on the main server too from a Remote Data Collector
+-issue#9997: Let a Boost child take up to a minute to register before its archive is retained, and read the process registry shape without scanning every table, so a slow registration no longer replays the oldest archive every cycle
 -issue: Accept a main poller address resolved through the hosts file in remote_agent.php
 -issue: Accept a negative Unit Exponent Value when drawing a graph
 -issue: Accept only the offered aggregate graph types
