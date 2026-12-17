@@ -195,9 +195,10 @@ function database_fix_mediumint_columns() : int {
 
 		// print "Checking $table" . PHP_EOL;
 
-		if (!array_key_exists($table, $tables)) {
+		// a table name cannot be bound, so only plain names are inspected
+		if (!array_key_exists($table, $tables) && db_is_safe_identifier($table)) {
 			$columns = array_rekey(
-				db_fetch_assoc('SHOW COLUMNS FROM ' . $table),
+				db_fetch_assoc('SHOW COLUMNS FROM `' . $table . '`'),
 				'Field', ['Type', 'Null', 'Key', 'Default', 'Extra']
 			);
 
@@ -240,7 +241,11 @@ function database_fix_mediumint_columns() : int {
 }
 
 function database_get_column_attribs(string $table, string $column) : mixed {
-	return db_fetch_row("SHOW COLUMNS FROM $table LIKE '$column'");
+	if (!db_is_safe_identifier($table)) {
+		return [];
+	}
+
+	return db_fetch_row_prepared("SHOW COLUMNS FROM `$table` LIKE ?", [$column]);
 }
 
 function debug(string $string) : void {

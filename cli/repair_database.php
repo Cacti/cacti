@@ -133,15 +133,20 @@ function table_structural_repair() : void {
 			}
 
 			foreach ($base_tables as $table) {
+				// a table name cannot be bound, so only plain names are repaired
+				if (!db_is_safe_identifier($table)) {
+					continue;
+				}
+
 				printf("Repairing table '%s'", $table);
-				$status = db_execute("REPAIR TABLE $table QUICK" . $form);
+				$status = db_execute("REPAIR TABLE `$table` QUICK" . $form);
 				printf(($status == 0 ? ' Failed' : ' Successful') . PHP_EOL);
 
 				if (isset($metadata[$table]['ENGINE'], $metadata[$table]['ROW_FORMAT'])
 					&& strcasecmp($metadata[$table]['ENGINE'], 'MEMORY') !== 0
 					&& strcasecmp($metadata[$table]['ROW_FORMAT'], 'Dynamic') !== 0) {
 					printf("Changing table row format to Dynamic '%s'", $table);
-					$status = db_execute("ALTER TABLE $table ROW_FORMAT=DYNAMIC");
+					$status = db_execute("ALTER TABLE `$table` ROW_FORMAT=DYNAMIC");
 					print ($status == 0 ? ' Failed' : ' Successful') . PHP_EOL;
 				}
 			}
