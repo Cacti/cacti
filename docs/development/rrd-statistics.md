@@ -5,19 +5,37 @@ retrieving data in the correct user and collector context. It only computes
 on the samples you pass in. Authorization, collector selection, deferred
 writes and the choice of archive belong to the caller's read operation.
 
+## Summarize samples already in memory
+
+The statistics API works independently of the RRD reader. For example,
+a plugin with three one-minute samples can calculate the median and p95
+without fetching the data again.
+
+```php
+require_once CACTI_PATH_LIBRARY . '/CactiRRDStatistics.php';
+
+$stats = CactiRRDStatistics::summarize(
+    [60 => 0.0, 120 => null, 180 => 6.0], 60, 0, 180, [50, 95]
+);
+// The median is 3.0, the p95 is 6.0 and coverage is 2/3.
+```
+
 ## Report combined interface traffic
 
-This example uses the CactiRRD read API from #9855. After the usual Cacti
-bootstrap and plugin realm check, pass a local ID with two items named
-`in` and `out`. Both must use the same units and consolidation function.
+This example also requires the CactiRRD reader from [PR #9871](https://github.com/Cacti/cacti/pull/9871)
+for #9855. Use it once both APIs are installed. After the usual Cacti
+bootstrap and plugin realm check, pass the authenticated user's ID from
+the trusted session and a local data source ID with items named `in` and
+`out`. Both items must use the same units and consolidation function.
+The reader checks device access for that user.
 
 ```php
 require_once CACTI_PATH_LIBRARY . '/CactiRRD.php';
 require_once CACTI_PATH_LIBRARY . '/CactiRRDStatistics.php';
 
-function interface_statistics(int $id, int $end): array {
+function interface_statistics(int $id, int $user_id, int $end): array {
     $start = $end - 3600;
-    $read = CactiRRD::fetch($id, $start, $end, resolution: 60);
+    $read = CactiRRD::fetch($id, $user_id, $start, $end, resolution: 60);
 
     if ($read->error !== null) {
         return ['error' => $read->error];
