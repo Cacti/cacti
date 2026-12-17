@@ -35,6 +35,7 @@ use PDOStatement;
 
 function db_connect_real(mixed ...$arguments) : mixed {
 	$GLOBALS['db_check_reconnect_calls'][] = $arguments[0] . '/' . $arguments[3];
+	$GLOBALS['db_check_reconnect_args'][]  = $arguments;
 
 	return $GLOBALS['db_check_reconnect_new'];
 }
@@ -100,7 +101,7 @@ beforeEach(function () : void {
 	}
 
 	$GLOBALS['db_check_reconnect_new']   = connection(false);
-	$GLOBALS['db_check_reconnect_calls'] = $GLOBALS['db_check_reconnect_log'] = [];
+	$GLOBALS['db_check_reconnect_calls'] = $GLOBALS['db_check_reconnect_log'] = $GLOBALS['db_check_reconnect_args'] = [];
 });
 
 afterEach(function () : void {
@@ -112,7 +113,7 @@ afterEach(function () : void {
 		$GLOBALS[$name] = $value;
 	}
 
-	unset($GLOBALS['db_check_reconnect_new'], $GLOBALS['db_check_reconnect_calls'], $GLOBALS['db_check_reconnect_log']);
+	unset($GLOBALS['db_check_reconnect_new'], $GLOBALS['db_check_reconnect_calls'], $GLOBALS['db_check_reconnect_log'], $GLOBALS['db_check_reconnect_args']);
 });
 
 test('a lost second connection is opened again on its own server', function () : void {
@@ -125,6 +126,28 @@ test('a lost second connection is opened again on its own server', function () :
 		->and($GLOBALS['database_hostname'])->toBe('main')
 		->and(array_column($GLOBALS['database_details'], 'database_hostname'))->toBe(['main'])
 		->and(db_current_connection($this->other))->toBe($handle);
+});
+
+test('a lost connection opened as persistent is opened again as persistent', function () : void {
+	$GLOBALS['database_details'][1]['database_persist'] = true;
+	$handle                                             = $this->other;
+
+	expect(db_check_reconnect($handle))->toBeTrue()
+		->and($GLOBALS['db_check_reconnect_args'][0])->toHaveCount(14)
+		->and($GLOBALS['db_check_reconnect_args'][0][13])->toBeTrue();
+});
+
+test('a persistent connection is still persistent after a failed reconnect', function () : void {
+	$GLOBALS['database_details'][1]['database_persist'] = true;
+	$GLOBALS['db_check_reconnect_new']                  = false;
+	$handle                                             = $this->other;
+
+	db_check_reconnect($handle);
+
+	$GLOBALS['db_check_reconnect_new'] = connection(false);
+
+	expect(db_check_reconnect($handle))->toBeTrue()
+		->and($GLOBALS['db_check_reconnect_args'][1][13])->toBeTrue();
 });
 
 test('a second loss leads every older handle to the newest connection', function () : void {

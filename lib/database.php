@@ -394,6 +394,8 @@ function db_check_reconnect(mixed &$db_conn = false, bool $log = true) : bool {
 				$details[$name] = $det["database_$name"];
 			}
 
+			$details['persist'] = $det['database_persist'] ?? false;
+
 			unset($database_details[$hash]);
 
 			break;
@@ -437,6 +439,7 @@ function db_check_reconnect(mixed &$db_conn = false, bool $log = true) : bool {
 			$database_ssl_ca ?? '',
 			$database_ssl_capath ?? '',
 			$database_ssl_verify_server_cert ?? false,
+			$details['persist'] ?? false,
 		];
 	} else {
 		// empty when the server is not known, and the default one is not a replacement
