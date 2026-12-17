@@ -14,7 +14,9 @@
 
 /*
  * pollers.php: the Test Connection button opens a database connection with the
- * saved password, so it runs on a POST only, which csrf-magic validates.
+ * saved password, so it runs on a POST only, which csrf-magic validates.  The
+ * Delete and Disable actions leave the Main Data Collector alone even when its
+ * id is submitted; the list page does not offer its checkbox.
  */
 
 namespace CollectorPageActionsTest;
@@ -56,6 +58,22 @@ function test_database_connection() {
 	$GLOBALS['collector_page_calls'][] = 'test_database_connection';
 }
 
+function db_execute_prepared($sql, $params = array()) {
+	$GLOBALS['collector_page_calls'][] = array(preg_replace('/\s+/', ' ', $sql), $params);
+
+	return true;
+}
+
+function cacti_log($message, $output = false, $environ = '') {
+}
+
+function raise_message($id, $message = '', $level = 0) {
+}
+
+function header($value) {
+	throw new Stopped($value);
+}
+
 /* run the page dispatcher with one request */
 function collector_page_dispatch(array $request, string $method) {
 	$GLOBALS['collector_page_request'] = $request;
@@ -67,10 +85,26 @@ function collector_page_dispatch(array $request, string $method) {
 	}
 }
 
+/* the ids one statement was run with, as integers */
+function collector_page_rows(string $statement) {
+	foreach ($GLOBALS['collector_page_calls'] as $call) {
+		if (is_array($call) && str_starts_with($call[0], $statement)) {
+			return array_map('intval', $call[1]);
+		}
+	}
+
+	return array();
+}
+
+if (!function_exists(__NAMESPACE__ . '\\form_actions')) {
+	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/pollers.php', 'form_actions', __NAMESPACE__);
+}
+
 beforeEach(function () {
 	$GLOBALS['collector_page_calls'] = array();
 	$this->method                    = $_SERVER['REQUEST_METHOD'] ?? null;
 	$this->session                   = $_SESSION ?? null;
+	$_SESSION['sess_user_id']        = 1;
 });
 
 afterEach(function () {
@@ -107,5 +141,52 @@ describe('the database connection test', function () {
 		$source = file_get_contents(dirname(__DIR__, 4) . '/pollers.php');
 
 		expect($source)->toContain("\$.post('pollers.php', {\n\t\t\t\t\t__csrf_magic: csrfMagicToken,\n\t\t\t\t\taction:       'ping',");
+	});
+});
+
+describe('the Delete and Disable actions', function () {
+	it('skips the Main Data Collector', function ($action, $statement, $selected, $ids) {
+		/* the real sanitize_unserialize_selected_items() reads the posted list */
+		$GLOBALS['collector_page_request'] = array('drp_action' => $action, 'selected_items' => serialize($selected));
+		$_SERVER['REQUEST_METHOD']         = 'POST';
+
+		try {
+			form_actions();
+		} catch (Stopped $e) {
+		}
+
+		/* MySQL compares the bound ids with the integer id column, so '01', ' 1' and '1.0' select row 1 */
+		$rows    = collector_page_rows($statement);
+		$touched = array();
+
+		foreach ($GLOBALS['collector_page_calls'] as $call) {
+			$touched = array_merge($touched, array_map('intval', $call[1]));
+		}
+
+		expect($rows)->toBe($ids)
+			->and($touched)->not->toContain(1);
+	})->with(array(
+		'delete with a remote one'  => array('1', 'DELETE FROM poller WHERE', array('1', '2'), array(2)),
+		'disable with a remote one' => array('2', 'UPDATE poller SET disabled="on"', array('1', '2'), array(2)),
+		'delete the main one only'  => array('1', 'DELETE FROM poller WHERE', array('1'), array()),
+		'disable the main one only' => array('2', 'UPDATE poller SET disabled="on"', array('1'), array()),
+		/* each spelling passes the input checks and selects the same action or row */
+		'delete spelled 01'         => array('01', 'DELETE FROM poller WHERE', array('1', '2'), array(2)),
+		'disable spelled 2e0'       => array('2e0', 'UPDATE poller SET disabled="on"', array('1', '2'), array(2)),
+		'main id with a zero'       => array('1', 'DELETE FROM poller WHERE', array('01', '2'), array(2)),
+		'main id with a space'      => array('1', 'DELETE FROM poller WHERE', array(' 1', '2'), array(2)),
+		'main id as a decimal'      => array('2', 'UPDATE poller SET disabled="on"', array('1.0', '2'), array(2)),
+	));
+
+	it('still enables any Data Collector', function () {
+		$GLOBALS['collector_page_request'] = array('drp_action' => '3', 'selected_items' => serialize(array('1', '2')));
+		$_SERVER['REQUEST_METHOD']         = 'POST';
+
+		try {
+			form_actions();
+		} catch (Stopped $e) {
+		}
+
+		expect(collector_page_rows('UPDATE poller SET disabled=""'))->toBe(array(1, 2));
 	});
 });
