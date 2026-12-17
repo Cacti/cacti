@@ -751,10 +751,12 @@ function form_actions() : void {
 			}
 		}
 
-		if ($selected_items != false) {
+		[$tree_in, $tree_params] = db_in_params(is_array($selected_items) ? $selected_items : []);
+
+		if ($selected_items != false && $tree_in !== '') {
 			if (gnrv('drp_action') == '1') { // delete
-				db_execute('DELETE FROM graph_tree WHERE ' . array_to_sql_or($selected_items, 'id'));
-				db_execute('DELETE FROM graph_tree_items WHERE ' . array_to_sql_or($selected_items, 'graph_tree_id'));
+				db_execute_prepared("DELETE FROM graph_tree WHERE id IN ($tree_in)", $tree_params);
+				db_execute_prepared("DELETE FROM graph_tree_items WHERE graph_tree_id IN ($tree_in)", $tree_params);
 
 				/**
 				 * Save the last time a tree or branch was created/updated
@@ -763,11 +765,12 @@ function form_actions() : void {
 				set_config_option('time_last_change_tree', time());
 				set_config_option('time_last_change_branch', time());
 			} elseif (gnrv('drp_action') == '2') { // publish
-				db_execute("UPDATE graph_tree
+				db_execute_prepared("UPDATE graph_tree
 					SET enabled='on',
 					last_modified=NOW(),
-					modified_by=" . $_SESSION[SESS_USER_ID] . '
-					WHERE ' . array_to_sql_or($selected_items, 'id'));
+					modified_by = ?
+					WHERE id IN ($tree_in)",
+					array_merge([$_SESSION[SESS_USER_ID]], $tree_params));
 
 				/**
 				 * Save the last time a tree or branch was created/updated
@@ -776,11 +779,12 @@ function form_actions() : void {
 				set_config_option('time_last_change_tree', time());
 				set_config_option('time_last_change_branch', time());
 			} elseif (gnrv('drp_action') == '3') { // un-publish
-				db_execute("UPDATE graph_tree
+				db_execute_prepared("UPDATE graph_tree
 					SET enabled='off',
 					last_modified=NOW(),
-					modified_by=" . $_SESSION[SESS_USER_ID] . '
-					WHERE ' . array_to_sql_or($selected_items, 'id'));
+					modified_by = ?
+					WHERE id IN ($tree_in)",
+					array_merge([$_SESSION[SESS_USER_ID]], $tree_params));
 
 				/**
 				 * Save the last time a tree or branch was created/updated
@@ -789,11 +793,12 @@ function form_actions() : void {
 				set_config_option('time_last_change_tree', time());
 				set_config_option('time_last_change_branch', time());
 			} elseif (gnrv('drp_action') == '4') { // un-lock
-				db_execute('UPDATE graph_tree
+				db_execute_prepared("UPDATE graph_tree
 					SET locked=0,
 					last_modified=NOW(),
-					modified_by=' . $_SESSION[SESS_USER_ID] . '
-					WHERE ' . array_to_sql_or($selected_items, 'id'));
+					modified_by = ?
+					WHERE id IN ($tree_in)",
+					array_merge([$_SESSION[SESS_USER_ID]], $tree_params));
 			}
 		}
 
@@ -2045,17 +2050,16 @@ function tree_edit(bool $partial = false) : void {
 }
 
 function display_sites() : void {
+	$sql_params = [];
+
 	if (gnrv('filter') != '') {
-		$sql_where = 'WHERE
-			name LIKE ' . db_qstr('%' . gnrv('filter') . '%') . '
-			OR city LIKE ' . db_qstr('%' . gnrv('filter') . '%') . '
-			OR state LIKE ' . db_qstr('%' . gnrv('filter') . '%') . '
-			OR country LIKE ' . db_qstr('%' . gnrv('filter') . '%');
+		$sql_where  = 'WHERE name LIKE ? OR city LIKE ? OR state LIKE ? OR country LIKE ?';
+		$sql_params = array_fill(0, 4, '%' . gnrv('filter') . '%');
 	} else {
 		$sql_where = '';
 	}
 
-	$sites = db_fetch_assoc("SELECT * FROM sites $sql_where");
+	$sites = db_fetch_assoc_prepared("SELECT * FROM sites $sql_where", $sql_params);
 
 	if (cacti_sizeof($sites)) {
 		foreach ($sites as $s) {
@@ -2065,20 +2069,29 @@ function display_sites() : void {
 }
 
 function display_hosts() : void {
-	$sql_where = '';
+	$sql_where  = '';
+	$sql_params = [];
 
 	$site_ids = gfrv('site_id', FILTER_VALIDATE_IS_NUMERIC_LIST);
 
 	if (gnrv('filter') != '') {
-		$sql_where .= 'h.hostname LIKE ' . db_qstr('%' . gnrv('filter') . '%') . '
-			OR h.description LIKE ' . db_qstr('%' . gnrv('filter') . '%');
+		$sql_where .= 'h.hostname LIKE ? OR h.description LIKE ?';
+		$sql_params[] = '%' . gnrv('filter') . '%';
+		$sql_params[] = '%' . gnrv('filter') . '%';
 	}
 
 	if ($site_ids != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'h.site_id IN( ' . $site_ids . ')';
+		[$site_in, $site_params] = db_in_params(explode(',', $site_ids));
+
+		if ($site_in !== '') {
+			$sql_where .= ($sql_where != '' ? ' AND ' : '') . "h.site_id IN ($site_in)";
+			$sql_params = array_merge($sql_params, $site_params);
+		}
 	}
 
-	$hosts = get_allowed_devices($sql_where, 'description', read_config_option('autocomplete_rows'));
+	$total_rows = 0;
+
+	$hosts = get_allowed_devices($sql_where, 'description', read_config_option('autocomplete_rows'), $total_rows, 0, 0, $sql_params);
 
 	if (cacti_sizeof($hosts)) {
 		foreach ($hosts as $h) {
@@ -2105,11 +2118,21 @@ function display_graphs() : void {
 	}
 
 	if ($site_ids != '') {
-		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'h.site_id IN( ' . $site_ids . ')';
+		[$site_in, $site_params] = db_in_params(explode(',', $site_ids));
+
+		if ($site_in !== '') {
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "h.site_id IN ($site_in)";
+			$sql_params = array_merge($sql_params, $site_params);
+		}
 	}
 
 	if ($host_ids != '') {
-		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'gl.host_id IN( ' . $host_ids . ')';
+		[$host_in, $host_params] = db_in_params(explode(',', $host_ids));
+
+		if ($host_in !== '') {
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "gl.host_id IN ($host_in)";
+			$sql_params = array_merge($sql_params, $host_params);
+		}
 	}
 
 	$graphs = db_fetch_assoc_prepared("SELECT gtg.local_graph_id AS id,
