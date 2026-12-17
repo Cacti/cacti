@@ -80,3 +80,10 @@ test('the Rescan button sends its request as a POST with the CSRF token', functi
 	expect($page)->toContain("var request = cactiPreparePostRequestFromUrl('rrdcleaner.php?header=false&rescan=1&clear=1');\n\n\t\t\t\t\t\$.post(request.url, request.data)")
 		->not->toContain("\$.get('rrdcleaner.php?header=false&rescan=1");
 });
+
+test('the List unused Files breadcrumb opens the list instead of sending a rescan', function () {
+	$arrays = file_get_contents(dirname(__DIR__, 4) . '/include/global_arrays.php');
+
+	expect(preg_match("/'rrdcleaner\\.php:restart' => array\\(.*?'url' => '([^']*)'/s", $arrays, $match))->toBe(1)
+		->and($match[1])->toBe('rrdcleaner.php');
+});
