@@ -1821,7 +1821,7 @@ function rrdtool_create_file(int $local_data_id, bool $show_source, mixed $rrdto
 			if (CACTI_WEB == false || is_writable(CACTI_PATH_RRA)) {
 				// another process may create the directory between the check and this call
 				if (@mkdir(dirname($data_source_path), 0775, true) || is_dir(dirname($data_source_path))) {
-					if (CACTI_SERVER_OS != 'win32' && posix_getuid() == 0) {
+					if (CACTI_SERVER_OS != 'win32' && function_exists('posix_getuid') && posix_getuid() == 0) {
 						$success  = true;
 						$paths    = explode('/', str_replace(CACTI_PATH_RRA, '/', dirname($data_source_path)));
 						$spath    = '';
@@ -1865,7 +1865,7 @@ function rrdtool_create_file(int $local_data_id, bool $show_source, mixed $rrdto
 	} else {
 		$success = rrdtool_execute('create ' . cacti_escapeshellarg($data_source_path) . " $create_ds$create_rra", !$boost, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, $context);
 
-		if (CACTI_SERVER_OS != 'win32' && posix_getuid() == 0) {
+		if (CACTI_SERVER_OS != 'win32' && function_exists('posix_getuid') && posix_getuid() == 0) {
 			clearstatcache(true, $data_source_path);
 
 			$stat = @lstat($data_source_path);
@@ -1916,11 +1916,17 @@ function rrdtool_function_update(array $update_cache_array, mixed $rrdtool_pipe 
 
 			ksort($rrd_fields['times']);
 
-			if ($file_exists === false) {
-				rrdtool_function_create($rrd_fields['local_data_id'], false, $rrdtool_pipe);
+			// without an RRDfile every update fails, so leave the samples queued for the next pass
+			if ($file_exists === false && rrdtool_function_create($rrd_fields['local_data_id'], false, $rrdtool_pipe) === false) {
+				continue;
 			}
 
 			foreach ($rrd_fields['times'] as $update_time => $field_array) {
+				// RRDtool rejects an update without values, which would stop the samples after it
+				if (!cacti_sizeof($field_array)) {
+					continue;
+				}
+
 				if (empty($update_time)) {
 					// default the rrdupdate time to now
 					$rrd_update_values = 'N:';

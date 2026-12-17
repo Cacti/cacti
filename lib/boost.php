@@ -2232,8 +2232,6 @@ function boost_rrdtool_function_create(int $local_data_id, bool $show_source, mi
  * @return string Returns 'OK' on successful update or if the RRD file is invalid or missing.
  */
 function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, string $rrd_update_template, string &$rrd_update_values, mixed $rrdtool_pipe = null) : string {
-	$valid_entry = true;
-
 	/* check for an empty rrd_path
 	 * this can happen when you've removed a data source
 	 * while boost is running
@@ -2259,26 +2257,25 @@ function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, str
 
 		// Check for a Data Source that has been removed
 		if ($ds_exists) {
-			$valid_entry = boost_rrdtool_function_create($local_data_id, false, $rrdtool_pipe);
+			// an error keeps the samples queued, so that a later run can create the RRDfile
+			if (boost_rrdtool_function_create($local_data_id, false, $rrdtool_pipe) === false) {
+				return 'ERROR: Unable to create the RRDfile';
+			}
 		} else {
 			return 'OK';
 		}
 	}
 
-	if ($valid_entry) {
-		$fields = $rrd_update_template === '' ? '' : " --template $rrd_update_template";
-		boost_debug("update $rrd_path --skip-past-updates$fields $rrd_update_values");
+	$fields = $rrd_update_template === '' ? '' : " --template $rrd_update_template";
+	boost_debug("update $rrd_path --skip-past-updates$fields $rrd_update_values");
 
-		$command = 'update ' . cacti_escapeshellarg($rrd_path) . " --skip-past-updates$fields $rrd_update_values";
-		$result  = rrdtool_update_values($local_data_id, $rrd_path, $rrd_update_template, $command, $rrdtool_pipe, true);
+	$command = 'update ' . cacti_escapeshellarg($rrd_path) . " --skip-past-updates$fields $rrd_update_values";
+	$result  = rrdtool_update_values($local_data_id, $rrd_path, $rrd_update_template, $command, $rrdtool_pipe, true);
 
-		// --skip-past-updates already accepts samples at or behind the last
-		// update, so a retried shard succeeds and any error here is real.
-		if ($result === false || preg_match('/(?:^|\b)(?:ERROR|Error)(?::|\b)/', trim((string) $result))) {
-			return is_string($result) && $result !== '' ? $result : 'ERROR: RRDtool did not acknowledge the update';
-		}
-
-		return 'OK';
+	// --skip-past-updates already accepts samples at or behind the last
+	// update, so a retried shard succeeds and any error here is real.
+	if ($result === false || preg_match('/(?:^|\b)(?:ERROR|Error)(?::|\b)/', trim((string) $result))) {
+		return is_string($result) && $result !== '' ? $result : 'ERROR: RRDtool did not acknowledge the update';
 	}
 
 	return 'OK';
