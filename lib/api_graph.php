@@ -51,33 +51,41 @@ function api_delete_graphs(array &$local_graph_ids, int $delete_type, bool $upda
 
 	switch ($delete_type) {
 		case '2': // delete all data sources referenced by this graph
-			$all_data_sources = array_rekey(
-				db_fetch_assoc('SELECT DISTINCT dtd.local_data_id
-					FROM data_template_data AS dtd
-					INNER JOIN data_template_rrd AS dtr
-					ON dtd.local_data_id=dtr.local_data_id
-					INNER JOIN graph_templates_item AS gti
-					ON dtr.id=gti.task_item_id
-					WHERE ' . db_in_clause('gti.local_graph_id', $local_graph_ids) . '
-					AND gti.local_graph_id NOT IN(SELECT local_graph_id FROM aggregate_graphs)
-					AND dtd.local_data_id > 0'),
-				'local_data_id', 'local_data_id'
-			);
+			$all_data_sources = [];
+
+			[$in, $params] = db_in_params($local_graph_ids);
+
+			if ($in !== '') {
+				$all_data_sources = array_rekey(
+					db_fetch_assoc_prepared("SELECT DISTINCT dtd.local_data_id
+						FROM data_template_data AS dtd
+						INNER JOIN data_template_rrd AS dtr
+						ON dtd.local_data_id=dtr.local_data_id
+						INNER JOIN graph_templates_item AS gti
+						ON dtr.id=gti.task_item_id
+						WHERE gti.local_graph_id IN ($in)
+						AND gti.local_graph_id NOT IN(SELECT local_graph_id FROM aggregate_graphs)
+						AND dtd.local_data_id > 0", $params),
+					'local_data_id', 'local_data_id'
+				);
+			}
 
 			if (cacti_sizeof($all_data_sources)) {
+				[$in, $params] = db_in_params($all_data_sources);
+
 				$data_sources = array_rekey(
-					db_fetch_assoc('SELECT dtd.local_data_id,
+					db_fetch_assoc_prepared("SELECT dtd.local_data_id,
 						COUNT(DISTINCT gti.local_graph_id) AS graphs
 						FROM data_template_data AS dtd
 						INNER JOIN data_template_rrd AS dtr
 						ON dtd.local_data_id=dtr.local_data_id
 						INNER JOIN graph_templates_item AS gti
 						ON dtr.id=gti.task_item_id
-						WHERE ' . db_in_clause('dtd.local_data_id', $all_data_sources) . '
+						WHERE dtd.local_data_id IN ($in)
 						AND dtd.local_data_id > 0
 						AND gti.local_graph_id NOT IN(SELECT local_graph_id FROM aggregate_graphs)
 						GROUP BY dtd.local_data_id
-						HAVING graphs = 1'),
+						HAVING graphs = 1", $params),
 					'local_data_id', 'local_data_id'
 				);
 
@@ -89,7 +97,7 @@ function api_delete_graphs(array &$local_graph_ids, int $delete_type, bool $upda
 
 				// Remove data sources that no surviving non-aggregate graph uses through any of their items
 				$data_sources = array_rekey(
-					db_fetch_assoc('SELECT dtd.local_data_id
+					db_fetch_assoc_prepared("SELECT dtd.local_data_id
 						FROM data_template_data AS dtd
 						INNER JOIN data_template_rrd AS dtr
 						ON dtd.local_data_id=dtr.local_data_id
@@ -100,10 +108,10 @@ function api_delete_graphs(array &$local_graph_ids, int $delete_type, bool $upda
 							FROM aggregate_graphs AS ag
 							WHERE ag.local_graph_id = gti.local_graph_id
 						)
-						WHERE ' . db_in_clause('dtd.local_data_id', $all_data_sources) . '
+						WHERE dtd.local_data_id IN ($in)
 						AND dtd.local_data_id > 0
 						GROUP BY dtd.local_data_id
-						HAVING COUNT(gti.local_graph_id) = 0'),
+						HAVING COUNT(gti.local_graph_id) = 0", $params),
 					'local_data_id', 'local_data_id'
 				);
 
@@ -249,11 +257,17 @@ function api_graph_remove_multi(array $local_graph_ids) : void {
 	foreach (array_chunk($local_graph_ids, 1000) as $chunk) {
 		api_graph_remove_aggregate_items($chunk);
 
-		db_execute('DELETE FROM graph_templates_graph WHERE ' . db_in_clause('local_graph_id', $chunk));
-		db_execute('DELETE FROM graph_templates_item WHERE ' . db_in_clause('local_graph_id', $chunk));
-		db_execute('DELETE FROM graph_tree_items WHERE ' . db_in_clause('local_graph_id', $chunk));
-		db_execute('DELETE FROM reports_items WHERE ' . db_in_clause('local_graph_id', $chunk));
-		db_execute('DELETE FROM graph_local WHERE ' . db_in_clause('id', $chunk));
+		[$in, $params] = db_in_params($chunk);
+
+		if ($in === '') {
+			continue;
+		}
+
+		db_execute_prepared("DELETE FROM graph_templates_graph WHERE local_graph_id IN ($in)", $params);
+		db_execute_prepared("DELETE FROM graph_templates_item WHERE local_graph_id IN ($in)", $params);
+		db_execute_prepared("DELETE FROM graph_tree_items WHERE local_graph_id IN ($in)", $params);
+		db_execute_prepared("DELETE FROM reports_items WHERE local_graph_id IN ($in)", $params);
+		db_execute_prepared("DELETE FROM graph_local WHERE id IN ($in)", $params);
 	}
 
 	/**

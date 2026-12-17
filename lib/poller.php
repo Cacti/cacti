@@ -2662,14 +2662,14 @@ function poller_item_delete_for_data_source(int|array $local_data_ids, mixed $rc
 		return;
 	}
 
-	$sql_where = db_in_clause('local_data_id', $local_data_ids);
+	[$in, $params] = db_in_params($local_data_ids);
 
 	if ($delete_local) {
-		db_execute("DELETE FROM poller_item WHERE $sql_where");
+		db_execute_prepared("DELETE FROM poller_item WHERE local_data_id IN ($in)", $params);
 	}
 
 	if ($rcnn_id !== false && $rcnn_id !== null) {
-		db_execute("DELETE FROM poller_item WHERE $sql_where", true, $rcnn_id);
+		db_execute_prepared("DELETE FROM poller_item WHERE local_data_id IN ($in)", $params, true, $rcnn_id);
 	}
 }
 
@@ -2697,14 +2697,14 @@ function poller_item_delete_for_host(int|array $host_ids, mixed $rcnn_id = false
 		return;
 	}
 
-	$sql_where = db_in_clause('host_id', $host_ids);
+	[$in, $params] = db_in_params($host_ids);
 
 	if ($delete_local) {
-		db_execute("DELETE FROM poller_item WHERE $sql_where");
+		db_execute_prepared("DELETE FROM poller_item WHERE host_id IN ($in)", $params);
 	}
 
 	if ($rcnn_id !== false && $rcnn_id !== null) {
-		db_execute("DELETE FROM poller_item WHERE $sql_where", true, $rcnn_id);
+		db_execute_prepared("DELETE FROM poller_item WHERE host_id IN ($in)", $params, true, $rcnn_id);
 	}
 }
 
@@ -3328,6 +3328,11 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
  */
 function replicate_out_table(mixed $db_conn, array &$data, string $table, int $remote_poller_id, bool $truncate = true,
 	mixed $exclude = false, int $level = POLLER_VERBOSITY_NONE) : bool {
+	// the table name lands in DDL and SHOW statements, which cannot bind it
+	if (!db_schema_identifiers_valid('replicate_out_table', [$table])) {
+		return false;
+	}
+
 	if (cacti_sizeof($data)) {
 		if (!db_table_exists($table)) {
 			cacti_log('WARNING: Unable to replicate table ' . $table . ' because it does not exist locally', false, 'REPLICATE');
@@ -3517,11 +3522,11 @@ function poller_push_reindex_only_data_to_main(int $device_id, int $data_query_i
 		[$device_id]);
 
 	if ($poller_id > 1) {
-		$sql_where  = 'WHERE host_id = ' . $device_id . ' AND data_query_id = ' . $data_query_id;
-
-		$poller_reindex = db_fetch_assoc("SELECT *
+		$poller_reindex = db_fetch_assoc_prepared('SELECT *
 			FROM poller_reindex
-			$sql_where");
+			WHERE host_id = ?
+			AND data_query_id = ?',
+			[$device_id, $data_query_id]);
 
 		replicate_table_to_poller($remote_db_cnn_id, $poller_reindex, 'poller_reindex');
 	}
@@ -3626,6 +3631,11 @@ function poller_push_reindex_data_to_poller(int $device_id = 0, int $data_query_
 }
 
 function replicate_table_to_poller(mixed $db_conn, array &$data, string $table, mixed $exclude = false) : void {
+	// the table name lands in the INSERT and SHOW statements, which cannot bind it
+	if (!db_schema_identifiers_valid('replicate_table_to_poller', [$table])) {
+		return;
+	}
+
 	$max_packet  = db_fetch_row("SHOW GLOBAL VARIABLES LIKE 'max_allowed_packet'", true, $db_conn);
 
 	if (cacti_sizeof($max_packet)) {
@@ -3908,18 +3918,21 @@ function should_ignore_from_replication(string $path) : bool {
 }
 
 function get_remote_poller_ids_from_graphs(mixed $graphs) : array {
-	if (cacti_sizeof($graphs)) {
-		$graphs = implode(', ', $graphs);
+	// callers pass either an array of ids or a comma separated list
+	if (!is_array($graphs)) {
+		$graphs = explode(',', (string) $graphs);
 	}
 
-	if ($graphs != '') {
+	[$in, $params] = db_in_params($graphs);
+
+	if ($in !== '') {
 		return array_rekey(
-			db_fetch_assoc('SELECT DISTINCT poller_id
+			db_fetch_assoc_prepared("SELECT DISTINCT poller_id
 				FROM host AS h
 				INNER JOIN graph_local AS gl
 				ON h.id = gl.host_id
 				WHERE poller_id != 1
-				AND gl.id IN (' . $graphs . ')'),
+				AND gl.id IN ($in)", $params),
 			'poller_id', 'poller_id'
 		);
 	} else {
@@ -3928,18 +3941,21 @@ function get_remote_poller_ids_from_graphs(mixed $graphs) : array {
 }
 
 function get_remote_poller_ids_from_data_sources(mixed $data_sources) : array {
-	if (cacti_sizeof($data_sources)) {
-		$data_sources = implode(', ', $data_sources);
+	// callers pass either an array of ids or a comma separated list
+	if (!is_array($data_sources)) {
+		$data_sources = explode(',', (string) $data_sources);
 	}
 
-	if ($data_sources != '') {
+	[$in, $params] = db_in_params($data_sources);
+
+	if ($in !== '') {
 		return array_rekey(
-			db_fetch_assoc('SELECT DISTINCT poller_id
+			db_fetch_assoc_prepared("SELECT DISTINCT poller_id
 				FROM host AS h
 				INNER JOIN data_local AS dl
 				ON h.id = dl.host_id
 				WHERE poller_id != 1
-				AND dl.id IN (' . $data_sources . ')'),
+				AND dl.id IN ($in)", $params),
 			'poller_id', 'poller_id'
 		);
 	} else {
@@ -3948,16 +3964,19 @@ function get_remote_poller_ids_from_data_sources(mixed $data_sources) : array {
 }
 
 function get_remote_poller_ids_from_devices(mixed $devices) : array {
-	if (cacti_sizeof($devices)) {
-		$devices = implode(', ', $devices);
+	// callers pass either an array of ids or a comma separated list
+	if (!is_array($devices)) {
+		$devices = explode(',', (string) $devices);
 	}
 
-	if ($devices != '') {
+	[$in, $params] = db_in_params($devices);
+
+	if ($in !== '') {
 		return array_rekey(
-			db_fetch_assoc('SELECT DISTINCT poller_id
+			db_fetch_assoc_prepared("SELECT DISTINCT poller_id
 				FROM host AS h
 				WHERE poller_id != 1
-				AND id IN (' . $devices . ')'),
+				AND id IN ($in)", $params),
 			'poller_id', 'poller_id'
 		);
 	} else {

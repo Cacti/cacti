@@ -559,7 +559,12 @@ function report_audit_results(bool $output = true) : array {
 			$alter_cmds = [];
 			$table_name = $table[$db_name];
 
-			$status  = db_fetch_row('SHOW TABLE STATUS LIKE "' . $table_name . '"');
+			// names are interpolated as identifiers below, so skip any that are not plain
+			if (!db_is_safe_identifier($table_name)) {
+				continue;
+			}
+
+			$status  = db_fetch_row_prepared('SHOW TABLE STATUS LIKE ?', [$table_name]);
 
 			if ($status['Collation'] == 'utf8mb4_unicode_ci' || $status['Collation'] == 'utf8_general_ci') {
 				$collation = 'utf8';
@@ -617,7 +622,7 @@ function report_audit_results(bool $output = true) : array {
 			$col_added = [];
 			$col_alter = [];
 
-			$columns = db_fetch_assoc('SHOW COLUMNS IN ' . $table_name);
+			$columns = db_fetch_assoc('SHOW COLUMNS FROM `' . $table_name . '`');
 			$exists  = db_fetch_cell_prepared('SELECT COUNT(*) FROM table_columns
 				WHERE table_name = ?',
 				[$table_name]);
@@ -746,7 +751,7 @@ function report_audit_results(bool $output = true) : array {
 				 * schema to look for missing ones.
 				 */
 
-				$indexes = db_fetch_assoc('SHOW INDEXES IN ' . $table_name);
+				$indexes = db_fetch_assoc('SHOW INDEXES FROM `' . $table_name . '`');
 
 				$idx_added   = [];
 				$idx_dropped = [];
@@ -1064,7 +1069,11 @@ function make_index_alter(string $table, string $key) : array {
 }
 
 function get_sequence_count(string $table, string $index) : int {
-	$indexes      = db_fetch_assoc("SHOW INDEXES IN $table");
+	if (!db_is_safe_identifier($table)) {
+		return 0;
+	}
+
+	$indexes      = db_fetch_assoc("SHOW INDEXES FROM `$table`");
 	$sequence_cnt = 0;
 
 	if (cacti_sizeof($indexes)) {
@@ -1079,7 +1088,11 @@ function get_sequence_count(string $table, string $index) : int {
 }
 
 function get_column_sequence_number(string $table, string $index, string $column) : int {
-	$indexes = db_fetch_assoc("SHOW INDEXES IN $table");
+	if (!db_is_safe_identifier($table)) {
+		return 0;
+	}
+
+	$indexes = db_fetch_assoc("SHOW INDEXES FROM `$table`");
 
 	if (cacti_sizeof($indexes)) {
 		foreach ($indexes as $i) {
@@ -1256,8 +1269,13 @@ function load_audit_database() : void {
 		foreach ($tables as $table) {
 			$table_name = $table[$db_name];
 
-			$columns = db_fetch_assoc('SHOW COLUMNS IN ' . $table_name);
-			$indexes = db_fetch_assoc('SHOW INDEXES IN ' . $table_name);
+			// names are interpolated as identifiers below, so skip any that are not plain
+			if (!db_is_safe_identifier($table_name)) {
+				continue;
+			}
+
+			$columns = db_fetch_assoc('SHOW COLUMNS FROM `' . $table_name . '`');
+			$indexes = db_fetch_assoc('SHOW INDEXES FROM `' . $table_name . '`');
 
 			print 'Importing Table: ' . $table_name;
 

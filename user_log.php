@@ -242,18 +242,19 @@ function create_user_log_filter() : array {
 
 	$all     = ['-1' => __('All')];
 	$deleted = ['-2' => __('Deleted/Invalid')];
-	$users   = db_fetch_assoc('SELECT DISTINCT ua.id,
+	$users   = db_fetch_assoc_prepared('SELECT DISTINCT ua.id,
 		IF(ud.name != "",
 			CONCAT(ua.username, " (", ud.name, ")"),
 			IF(ua.realm = 0,
-				CONCAT(ua.username, " (' . __esc('Local Auth') . ')"),
-				CONCAT(ua.username, " (' . __esc('Basic Auth') . ')")
+				CONCAT(ua.username, ?),
+				CONCAT(ua.username, ?)
 			)
 		) AS name
 		FROM user_auth AS ua
 		LEFT JOIN login_providers AS ud
 		ON ua.realm = ud.id+1000
-		ORDER BY username, realm');
+		ORDER BY username, realm',
+		[' (' . __('Local Auth') . ')', ' (' . __('Basic Auth') . ')']);
 
 	$users = is_array($users) ? $users : [];
 

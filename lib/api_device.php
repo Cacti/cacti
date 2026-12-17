@@ -124,9 +124,11 @@ function api_device_remove(int $device_id) : void {
 		$graph_ids = $graphs;
 		api_delete_graphs($graphs, 2);
 
-		$remaining_graphs = db_fetch_cell('SELECT COUNT(*)
+		[$graph_in, $graph_params] = db_in_params($graph_ids);
+
+		$remaining_graphs = db_fetch_cell_prepared("SELECT COUNT(*)
 			FROM graph_local
-			WHERE ' . db_in_clause('id', $graph_ids));
+			WHERE id IN ($graph_in)", $graph_params);
 
 		if ($remaining_graphs === false || $remaining_graphs > 0) {
 			db_rollback_transaction();
@@ -220,21 +222,26 @@ function api_device_purge_from_remote(array|int $device_ids, int $poller_id = 0)
 			if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
 				$int_device_ids = array_map(intval(...), $device_ids);
 
-				db_execute('DELETE FROM host             WHERE      ' . db_in_clause('id', $int_device_ids), true, $rcnn_id);
-				db_execute('DELETE FROM host_graph       WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
-				db_execute('DELETE FROM host_snmp_query  WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
-				db_execute('DELETE FROM host_snmp_cache  WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
-				db_execute('DELETE FROM host_value_cache WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
-				poller_item_delete_for_host($int_device_ids, $rcnn_id, false);
-				db_execute('DELETE FROM poller_reindex   WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
-				db_execute('DELETE FROM graph_tree_items WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
-				db_execute('DELETE FROM reports_items    WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
+				[$device_in, $device_params] = db_in_params($int_device_ids);
 
-				db_execute('DELETE FROM poller_command
-					WHERE ' . db_in_clause('SUBSTRING_INDEX(command, ":", 1)', $int_device_ids), true, $rcnn_id);
+				// no usable id leaves nothing to purge, and IN () is not valid SQL
+				if ($device_in !== '') {
+					db_execute_prepared("DELETE FROM host             WHERE      id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM host_graph       WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM host_snmp_query  WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM host_snmp_cache  WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM host_value_cache WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					poller_item_delete_for_host($int_device_ids, $rcnn_id, false);
+					db_execute_prepared("DELETE FROM poller_reindex   WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM graph_tree_items WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM reports_items    WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
 
-				db_execute('DELETE FROM data_local       WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
-				db_execute('DELETE FROM graph_local      WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
+					db_execute_prepared("DELETE FROM poller_command
+						WHERE SUBSTRING_INDEX(command, ':', 1) IN ($device_in)", $device_params, true, $rcnn_id);
+
+					db_execute_prepared("DELETE FROM data_local       WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM graph_local      WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+				}
 			} else {
 				raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 			}
@@ -306,17 +313,19 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 		$int_device_ids    = array_map(intval(...), $device_ids);
 		$devices_to_delete = implode(', ', $int_device_ids);
 
+		[$device_in, $device_params] = db_in_params($int_device_ids);
+
 		$data_sources = array_rekey(
-			db_fetch_assoc('SELECT id
+			db_fetch_assoc_prepared("SELECT id
 				FROM data_local
-				WHERE ' . db_in_clause('host_id', $int_device_ids)),
+				WHERE host_id IN ($device_in)", $device_params),
 			'id', 'id'
 		);
 
 		$graphs = array_rekey(
-			db_fetch_assoc('SELECT id
+			db_fetch_assoc_prepared("SELECT id
 				FROM graph_local
-				WHERE ' . db_in_clause('host_id', $int_device_ids)),
+				WHERE host_id IN ($device_in)", $device_params),
 			'id', 'id'
 		);
 
@@ -333,9 +342,11 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 			api_delete_graphs($graphs, $delete_type, false);
 
 			if (cacti_sizeof($graph_ids)) {
-				$remaining_graphs = db_fetch_cell('SELECT COUNT(*)
+				[$graph_in, $graph_params] = db_in_params($graph_ids);
+
+				$remaining_graphs = db_fetch_cell_prepared("SELECT COUNT(*)
 					FROM graph_local
-					WHERE ' . db_in_clause('id', $graph_ids));
+					WHERE id IN ($graph_in)", $graph_params);
 
 				if ($remaining_graphs === false || $remaining_graphs > 0) {
 					db_rollback_transaction();
@@ -363,8 +374,8 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 			}
 		}
 
-		if (db_execute('DELETE FROM poller_item WHERE ' . db_in_clause('host_id', $int_device_ids)) === false ||
-			db_execute('DELETE FROM poller_reindex WHERE ' . db_in_clause('host_id', $int_device_ids)) === false) {
+		if (db_execute_prepared("DELETE FROM poller_item WHERE host_id IN ($device_in)", $device_params) === false ||
+			db_execute_prepared("DELETE FROM poller_reindex WHERE host_id IN ($device_in)", $device_params) === false) {
 			db_rollback_transaction();
 			raise_message('device_remove_multi_failed', __('Unable to remove the selected Devices because poller cleanup failed.'), MESSAGE_LEVEL_ERROR);
 
@@ -372,17 +383,17 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 		}
 
 		$cleanup_queries = [
-			'DELETE FROM host_graph       WHERE ' . db_in_clause('host_id', $int_device_ids),
-			'DELETE FROM host_snmp_query  WHERE ' . db_in_clause('host_id', $int_device_ids),
-			'DELETE FROM host_snmp_cache  WHERE ' . db_in_clause('host_id', $int_device_ids),
-			'DELETE FROM host_value_cache WHERE ' . db_in_clause('host_id', $int_device_ids),
-			'DELETE FROM graph_tree_items WHERE ' . db_in_clause('host_id', $int_device_ids),
-			'DELETE FROM reports_items    WHERE ' . db_in_clause('host_id', $int_device_ids),
-			'DELETE FROM automation_aggregate_graphs WHERE ' . db_in_clause('host_id', $int_device_ids)
+			["DELETE FROM host_graph       WHERE host_id IN ($device_in)", $device_params],
+			["DELETE FROM host_snmp_query  WHERE host_id IN ($device_in)", $device_params],
+			["DELETE FROM host_snmp_cache  WHERE host_id IN ($device_in)", $device_params],
+			["DELETE FROM host_value_cache WHERE host_id IN ($device_in)", $device_params],
+			["DELETE FROM graph_tree_items WHERE host_id IN ($device_in)", $device_params],
+			["DELETE FROM reports_items    WHERE host_id IN ($device_in)", $device_params],
+			["DELETE FROM automation_aggregate_graphs WHERE host_id IN ($device_in)", $device_params]
 		];
 
-		foreach ($cleanup_queries as $sql) {
-			if (db_execute($sql) === false) {
+		foreach ($cleanup_queries as [$sql, $params]) {
+			if (db_execute_prepared($sql, $params) === false) {
 				db_rollback_transaction();
 				raise_message('device_remove_multi_failed', __('Unable to remove the selected Devices because dependent database cleanup failed.'), MESSAGE_LEVEL_ERROR);
 
@@ -393,8 +404,8 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 		if ($delete_type != 2) {
 			api_data_source_disable_multi($data_sources);
 
-			if (db_execute('UPDATE graph_local SET host_id = 0 WHERE ' . db_in_clause('host_id', $int_device_ids)) === false ||
-				db_execute('UPDATE data_local  SET host_id = 0 WHERE ' . db_in_clause('host_id', $int_device_ids))    === false) {
+			if (db_execute_prepared("UPDATE graph_local SET host_id = 0 WHERE host_id IN ($device_in)", $device_params) === false ||
+				db_execute_prepared("UPDATE data_local  SET host_id = 0 WHERE host_id IN ($device_in)", $device_params)    === false) {
 				db_rollback_transaction();
 				raise_message('device_remove_multi_detach_failed', __('Unable to remove the selected Devices because Graph or Data Source detachment failed.'), MESSAGE_LEVEL_ERROR);
 
@@ -403,8 +414,8 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 		}
 
 		// Remove the primary records only after dependent cleanup succeeds.
-		if (db_execute('DELETE FROM host WHERE ' . db_in_clause('id', $int_device_ids) . ' AND poller_id = 1')             === false ||
-			db_execute("UPDATE host SET deleted = 'on' WHERE " . db_in_clause('id', $int_device_ids) . ' AND poller_id != 1') === false) {
+		if (db_execute_prepared("DELETE FROM host WHERE id IN ($device_in) AND poller_id = 1", $device_params)             === false ||
+			db_execute_prepared("UPDATE host SET deleted = 'on' WHERE id IN ($device_in) AND poller_id != 1", $device_params) === false) {
 			db_rollback_transaction();
 			raise_message('device_remove_multi_failed', __('Unable to update the primary records for the selected Devices.'), MESSAGE_LEVEL_ERROR);
 
@@ -2759,17 +2770,19 @@ function api_clone_device_template_get_objects(int $device_template_id) : array 
 	}
 
 	if (cacti_sizeof($objects['data_queries'])) {
+		[$query_in, $query_params] = db_in_params(array_keys($objects['data_queries']));
+
 		$objects['data_query_graph_templates'] = array_rekey(
-			db_fetch_assoc('SELECT gt.id, gt.name, gt.hash, sqg.snmp_query_id, sqg.name AS sqname
+			db_fetch_assoc_prepared("SELECT gt.id, gt.name, gt.hash, sqg.snmp_query_id, sqg.name AS sqname
 				FROM graph_templates AS gt
 				INNER JOIN snmp_query_graph AS sqg
 				ON gt.id = sqg.graph_template_id
-				WHERE ' . array_to_sql_or(array_keys($objects['data_queries']), 'sqg.snmp_query_id')),
+				WHERE sqg.snmp_query_id IN ($query_in)", $query_params),
 			'id', ['name', 'hash', 'snmp_query_id', 'sqname']
 		);
 
 		$objects['data_query_data_templates'] = array_rekey(
-			db_fetch_assoc('SELECT DISTINCT dt.id, dt.name, dt.hash, dtd.data_input_id, sq.id AS snmp_query_id
+			db_fetch_assoc_prepared("SELECT DISTINCT dt.id, dt.name, dt.hash, dtd.data_input_id, sq.id AS snmp_query_id
 				FROM data_template AS dt
 				INNER JOIN data_template_data AS dtd
 				ON dt.id = dtd.data_template_id
@@ -2780,7 +2793,7 @@ function api_clone_device_template_get_objects(int $device_template_id) : array 
 				INNER JOIN snmp_query AS sq
 				ON sq.id = sqg.snmp_query_id
 				WHERE dtd.local_data_id = 0
-				AND ' . array_to_sql_or(array_keys($objects['data_queries']), 'sq.id')),
+				AND sq.id IN ($query_in)", $query_params),
 			'id', ['name', 'hash', 'data_input_id', 'snmp_query_id']
 		);
 	}

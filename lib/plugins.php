@@ -579,8 +579,13 @@ function api_plugin_db_table_create(string $plugin, string $table, array $data) 
 				VALUES (?, ?, '', 'create')",
 				[$plugin, $table]);
 
+			// a collation is a keyword token and cannot be bound, so accept only a plain name
 			if (isset($data['collate'])) {
-				db_execute("ALTER TABLE `$table` COLLATE = " . $data['collate']);
+				if (is_string($data['collate']) && preg_match('/^[A-Za-z0-9_]+$/D', $data['collate']) === 1) {
+					db_execute("ALTER TABLE `$table` COLLATE = " . $data['collate']);
+				} else {
+					cacti_log("ERROR: Ignoring invalid collation for plugin table '$table'", false, 'PLUGIN');
+				}
 			}
 		}
 	} else {

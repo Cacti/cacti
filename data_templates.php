@@ -431,7 +431,11 @@ function form_actions() : void {
 
 				// delete data_input_data information
 				if ($data_template_data_ids != '') {
-					db_execute('DELETE FROM data_input_data WHERE data_template_data_id IN(' . $data_template_data_ids . ')');
+					[$dtd_in, $dtd_params] = db_in_params(explode(',', $data_template_data_ids));
+
+					if ($dtd_in !== '') {
+						db_execute_prepared("DELETE FROM data_input_data WHERE data_template_data_id IN ($dtd_in)", $dtd_params);
+					}
 				}
 			} elseif (gnrv('drp_action') == '2') { // duplicate
 				for ($i = 0; ($i < cacti_count($selected_items)); $i++) {

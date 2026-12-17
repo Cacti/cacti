@@ -85,8 +85,14 @@ if (!function_exists('cacti_test_isolated_probe')) {
 		$status = proc_close($process);
 
 		if ($status !== 0) {
+			$diagnostic = trim($stdout);
+
+			if ($diagnostic !== '') {
+				$diagnostic = "\nstdout:\n" . substr($diagnostic, 0, 4000);
+			}
+
 			throw new RuntimeException(
-				basename($script) . ' exited ' . $status . ":\n" . trim($stderr)
+				basename($script) . ' exited ' . $status . ":\n" . trim($stderr) . $diagnostic
 			);
 		}
 
