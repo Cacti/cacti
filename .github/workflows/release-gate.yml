@@ -46,10 +46,20 @@ jobs:
         with:
           node-version: '26'
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tests/e2e/package-lock.json
 
       # The release gate tests the JavaScript assets committed at the selected SHA.
+      # The installer upgrade suite drives Playwright from the host, so it needs
+      # the locked e2e packages and a browser too.
       - name: Install Node test dependencies
-        run: npm ci --ignore-scripts
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          npm --prefix tests/e2e ci --ignore-scripts --no-audit --no-fund
+          cd tests/e2e
+          npx --no-install playwright install --with-deps chromium
 
       - name: Setup locked PHP 8.3 dependencies
         uses: ./.github/actions/setup-php-composer
@@ -70,7 +80,8 @@ jobs:
           set -euo pipefail
           python3 -m pip install --only-binary=:all: --require-hashes --disable-pip-version-check -r .github/requirements-ci.txt
           sudo apt-get update
-          sudo apt-get install -y gettext
+          # The sink and hotspot guards search the tree with ripgrep.
+          sudo apt-get install -y gettext ripgrep
 
       - name: Set up Docker with the public registry cache
         uses: ./.github/actions/setup-ci-docker

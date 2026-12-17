@@ -206,12 +206,13 @@ if ((file_exists($keypair_path . '/package.pem') || file_exists($keypair_path . 
 		exit(1);
 	}
 
-	$package_info  = '[info]' . PHP_EOL;
-	$package_info .= "author = $author" . PHP_EOL;
-	$package_info .= "homepage = $homepage" . PHP_EOL;
-	$package_info .= "email = $email" . PHP_EOL;
+	$package_info = package_key_info_file(is_string($author) ? $author : '', is_string($homepage) ? $homepage : '', is_string($email) ? $email : '');
 
-	file_put_contents("$keypair_path/package.info", $package_info);
+	if (file_put_contents("$keypair_path/package.info", $package_info) !== strlen($package_info)) {
+		print "FATAL: Unable to write '$keypair_path/package.info'." . PHP_EOL;
+
+		exit(1);
+	}
 
 	$config = [
 		'digest_alg'       => 'sha256',

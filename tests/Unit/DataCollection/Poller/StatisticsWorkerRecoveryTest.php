@@ -125,7 +125,7 @@ test('an overrunning worker that is still alive is signalled and unregistered', 
 	'dsstats daily child'  => ['dsstats', 'master', 'dchild'],
 ]);
 
-test('a statistics command sent without an RRDtool reader returns no output', function () {
+test('statistics workers skip commands when there is no RRDtool reader', function () {
 	$stdin = fopen('php://memory', 'w+');
 	$pipes = [$stdin, null];
 
@@ -136,7 +136,7 @@ test('a statistics command sent without an RRDtool reader returns no output', fu
 
 	rewind($stdin);
 
-	expect(stream_get_contents($stdin))->toBe("info '/var/lib/cacti/rra/missing.rrd'\r\ninfo missing.rrd\r\ninfo missing.rrd\r\ninfo again.rrd\r\n");
+	expect(stream_get_contents($stdin))->toBe('');
 
 	fclose($stdin);
 });

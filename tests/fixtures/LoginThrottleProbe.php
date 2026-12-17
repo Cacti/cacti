@@ -80,6 +80,8 @@ namespace {
 		'login-provider-template'                                                                                                                     => ['action' => 'login', 'login_password' => 'secret', 'realm' => 1001],
 		'login-dropdown-local'                                                                                                                        => ['action' => 'login', 'login_password' => 'wrong', 'realm' => 1],
 		'login-dropdown-unknown'                                                                                                                      => ['action' => 'login', 'login_password' => 'secret', 'realm' => 2],
+		'login-list-password', 'login-held-list-password'                                                                                             => ['action' => 'login', 'login_password' => ['secret'], 'realm' => 0],
+		'login-dropdown-list-realm'                                                                                                                   => ['action' => 'login', 'login_password' => $argv[3] ?? 'secret', 'realm' => ['1001']],
 		'login-basic'                                                                                                                                 => ['realm' => 0],
 		default                                                                                                                                       => ['action' => 'resetrequest', 'identity' => 'alice'],
 	};
@@ -139,6 +141,9 @@ namespace {
 	}
 	function gnrv($name, $default = '') {
 		return $GLOBALS['request'][$name] ?? $default;
+	}
+	function srv($name, $value) {
+		$GLOBALS['request'][$name] = $value;
 	}
 	function grv($name, $default = '') {
 		return gnrv($name, $default);
@@ -251,7 +256,7 @@ namespace {
 	}
 
 	// Earlier failures from this address filled alice's account count.
-	if (in_array($mode, ['login-resolved', 'login-held-right', 'login-held-wrong', 'login-held-empty', 'login-held-provider-wrong', 'login-success-after-failures'], true)) {
+	if (in_array($mode, ['login-resolved', 'login-held-right', 'login-held-wrong', 'login-held-empty', 'login-held-list-password', 'login-held-provider-wrong', 'login-success-after-failures'], true)) {
 		for ($failure = $mode === 'login-success-after-failures' ? 8 : 1; $failure <= 10; $failure++) {
 			auth_throttle_resolved_charge('login', 'alice', 0);
 		}

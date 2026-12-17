@@ -320,6 +320,49 @@ function data_input_field_always_checked(int $data_input_field_id = 0, bool $ret
 }
 
 /**
+ * template_row_belongs_to - whether a row belongs to the object that a form or link
+ * names. Graph data, graph items, data source data and data source items keep the rows
+ * of templates and of live objects in one table: a template row has no graph or data
+ * source, and a live row names its own.
+ *
+ * @param string $table     Either graph_templates_graph, graph_templates_item, data_template_data or data_template_rrd
+ * @param int    $id        The row to check
+ * @param int    $object_id The graph or data source, or the template when $live is false
+ * @param bool   $live      True for a graph or data source, false for a template
+ *
+ * @return bool True when the row exists and belongs to the object
+ */
+function template_row_belongs_to(string $table, int $id, int $object_id, bool $live) : bool {
+	$columns = [
+		'graph_templates_graph' => ['local_graph_id', 'graph_template_id'],
+		'graph_templates_item'  => ['local_graph_id', 'graph_template_id'],
+		'data_template_data'    => ['local_data_id', 'data_template_id'],
+		'data_template_rrd'     => ['local_data_id', 'data_template_id']
+	];
+
+	if (!isset($columns[$table]) || $object_id <= 0) {
+		return false;
+	}
+
+	[$live_column, $template_column] = $columns[$table];
+
+	if ($live) {
+		$owner = db_fetch_cell_prepared("SELECT $live_column
+			FROM $table
+			WHERE id = ?",
+			[$id]);
+	} else {
+		$owner = db_fetch_cell_prepared("SELECT $template_column
+			FROM $table
+			WHERE id = ?
+			AND $live_column = 0",
+			[$id]);
+	}
+
+	return (int) $owner === $object_id;
+}
+
+/**
  * change_data_template - changes the data template for a particular data source to
  * $data_template_id.
  *

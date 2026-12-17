@@ -3068,9 +3068,7 @@ function replicate_out_filtered_table(mixed $db_conn, string $table, int $remote
 		return false;
 	}
 
-	replicate_out_table($db_conn, $data, $table, $remote_poller_id, $truncate, $exclude);
-
-	return true;
+	return replicate_out_table($db_conn, $data, $table, $remote_poller_id, $truncate, $exclude);
 }
 
 /**
@@ -3082,13 +3080,13 @@ function replicate_out_filtered_table(mixed $db_conn, string $table, int $remote
  * @param mixed $db_conn          The connection of the Remote Data Collector.
  * @param int   $remote_poller_id The ID of the Remote Data Collector.
  *
- * @return void No value is returned.
+ * @return bool Whether all reads and deletes succeeded.
  */
-function replicate_out_stale_poller_items(mixed $db_conn, int $remote_poller_id) : void {
+function replicate_out_stale_poller_items(mixed $db_conn, int $remote_poller_id) : bool {
 	$items = db_fetch_assoc('SELECT local_data_id, rrd_name FROM poller_item', true, $db_conn);
 
 	if (!is_array($items)) {
-		return;
+		return false;
 	}
 
 	foreach (array_chunk($items, 500) as $chunk) {
@@ -3101,7 +3099,7 @@ function replicate_out_stale_poller_items(mixed $db_conn, int $remote_poller_id)
 		if (!is_array($current)) {
 			cacti_log('WARNING: Unable to read poller_item, keeping the stale items of Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
 
-			return;
+			return false;
 		}
 
 		// rrd_name is compared without case, as the database does
@@ -3116,11 +3114,15 @@ function replicate_out_stale_poller_items(mixed $db_conn, int $remote_poller_id)
 		}
 
 		if (cacti_sizeof($params)) {
-			db_execute_prepared('DELETE FROM poller_item
+			if (!db_execute_prepared('DELETE FROM poller_item
 				WHERE (local_data_id, rrd_name) IN (' . implode(', ', array_fill(0, intdiv(cacti_sizeof($params), 2), '(?, ?)')) . ')',
-				$params, true, $db_conn);
+				$params, true, $db_conn)) {
+				return false;
+			}
 		}
 	}
+
+	return true;
 }
 
 /**
@@ -3224,10 +3226,8 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 			FROM poller_item AS pi
 			WHERE pi.poller_id = ?', false, ['last_updated', 'rrd_next_step']);
 
-		// Since we are doing an update, remove stale data, unless the items were not copied at all
-		if ($poller_items) {
-			replicate_out_stale_poller_items($rcnn_id, $remote_poller_id);
-		}
+		// Keep existing items if any batch failed. Finish the other tables before reporting failure.
+		$poller_items = $poller_items && replicate_out_stale_poller_items($rcnn_id, $remote_poller_id);
 
 		replicate_out_filtered_table($rcnn_id, 'data_local', $remote_poller_id, 'SELECT dl.*
 			FROM data_local AS dl
@@ -3301,6 +3301,10 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 			[$stats['snmp'], $stats['script'], $stats['server'], $remote_poller_id]);
 	}
 
+	if (isset($poller_items) && !$poller_items) {
+		return false;
+	}
+
 	if ($class != 'plugins' && CACTI_WEB) {
 		replicate_log('Synchronization of Poller ' . $remote_poller_id . ' completed', POLLER_VERBOSITY_LOW);
 		raise_message('poller_sync');
@@ -3325,18 +3329,22 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
  * @param int    $level            The logging level
  */
 function replicate_out_table(mixed $db_conn, array &$data, string $table, int $remote_poller_id, bool $truncate = true,
-	mixed $exclude = false, int $level = POLLER_VERBOSITY_NONE) : void {
+	mixed $exclude = false, int $level = POLLER_VERBOSITY_NONE) : bool {
 	if (cacti_sizeof($data)) {
 		if (!db_table_exists($table)) {
 			cacti_log('WARNING: Unable to replicate table ' . $table . ' because it does not exist locally', false, 'REPLICATE');
 
-			return;
+			return false;
 		}
 
 		// check if the table structure changed, and if so, recreate
 		$local_columns  = db_fetch_assoc('SHOW COLUMNS FROM ' . $table);
 		$remote_columns = db_fetch_assoc('SHOW COLUMNS FROM ' . $table, false, $db_conn);
 		$remote_rows    = db_fetch_cell('SELECT COUNT(*) FROM ' . $table, '', false, $db_conn);
+
+		if (!is_array($local_columns) || !$local_columns || ($remote_columns && $remote_rows === false)) {
+			return false;
+		}
 
 		if ($exclude !== false) {
 			if (!is_array($exclude)) {
@@ -3348,27 +3356,43 @@ function replicate_out_table(mixed $db_conn, array &$data, string $table, int $r
 			$exclude = false;
 		}
 
-		if (cacti_sizeof($local_columns) != cacti_sizeof($remote_columns)) {
+		if (!is_array($remote_columns) || count($local_columns) != count($remote_columns)) {
 			replicate_log('NOTE: Replicate Out Detected a Table Structure Change for ' . $table, $level);
 			$create = db_fetch_row('SHOW CREATE TABLE ' . $table);
+			$ddl    = $create["CREATE TABLE `$table`"] ?? $create['Create Table'] ?? null;
 
-			if (isset($create["CREATE TABLE `$table`"]) || isset($create['Create Table'])) {
-				replicate_log('NOTE: Replication Recreating Remote Table Structure for ' . $table, $level);
-				db_execute('DROP TABLE IF EXISTS ' . $table, true, $db_conn);
-
-				if (isset($create["CREATE TABLE `$table`"])) {
-					db_execute($create["CREATE TABLE `$table`"], true, $db_conn);
-				} else {
-					db_execute($create['Create Table'], true, $db_conn);
-				}
+			if (!$ddl) {
+				return false;
 			}
+
+			replicate_log('NOTE: Replication Recreating Remote Table Structure for ' . $table, $level);
+
+			// A failed SHOW COLUMNS does not prove the table is missing. CREATE alone
+			// will fail harmlessly if the collector already has a table we could not read.
+			if ($remote_columns && !db_execute('DROP TABLE IF EXISTS ' . $table, true, $db_conn)) {
+				return false;
+			}
+
+			if (!db_execute($ddl, true, $db_conn)) {
+				return false;
+			}
+
+			$remote_columns = $local_columns;
+		}
+
+		$fields = array_column($remote_columns, 'Field', 'Field');
+
+		if ($table === 'poller_item' && array_diff_key($data[0], $fields)) {
+			return false;
 		}
 
 		if ($truncate) {
 			$prefix = "REPLACE INTO $table (";
 			$suffix = '';
 
-			db_execute("TRUNCATE TABLE $table", true, $db_conn);
+			if (!db_execute("TRUNCATE TABLE $table", true, $db_conn)) {
+				return false;
+			}
 		} else {
 			$prefix = "INSERT INTO $table (";
 			$suffix = ' ON DUPLICATE KEY UPDATE ';
@@ -3398,7 +3422,7 @@ function replicate_out_table(mixed $db_conn, array &$data, string $table, int $r
 
 		// Find columns to skip, or exclude from updates
 		foreach ($columns as $index => $c) {
-			if (!db_column_exists($table, $c, false, $db_conn)) {
+			if (!isset($fields[$c])) {
 				$skipcols[$index] = $c;
 			} else {
 				$prefix .= ($colcnt > 0 ? ', ' : '') . "`$c`";
@@ -3425,7 +3449,10 @@ function replicate_out_table(mixed $db_conn, array &$data, string $table, int $r
 			$rowcnt++;
 
 			if ($rowcnt > 1000) {
-				db_execute($prefix . $sql . $suffix, true, $db_conn);
+				if (!db_execute($prefix . $sql . $suffix, true, $db_conn)) {
+					return false;
+				}
+
 				$rows_affected = db_affected_rows($db_conn);
 				$rows_log      = ((($rows_done % 100000) + $rows_affected) > 100000);
 				$rows_done    += $rows_affected;
@@ -3439,7 +3466,10 @@ function replicate_out_table(mixed $db_conn, array &$data, string $table, int $r
 		}
 
 		if ($rowcnt > 0) {
-			db_execute($prefix . $sql . $suffix, true, $db_conn);
+			if (!db_execute($prefix . $sql . $suffix, true, $db_conn)) {
+				return false;
+			}
+
 			$rows_done += db_affected_rows($db_conn);
 		}
 
@@ -3449,23 +3479,27 @@ function replicate_out_table(mixed $db_conn, array &$data, string $table, int $r
 			replicate_log('NOTE: Replicate Out Detected a missing remote table for ' . $table, $level);
 
 			$create = db_fetch_row('SHOW CREATE TABLE ' . $table);
+			$ddl    = $create["CREATE TABLE `$table`"] ?? $create['Create Table'] ?? null;
 
-			if (isset($create["CREATE TABLE `$table`"]) || isset($create['Create Table'])) {
-				replicate_log('NOTE: Replication Creating Remote Table Structure for ' . $table, $level);
-				db_execute('DROP TABLE IF EXISTS ' . $table, true, $db_conn);
+			if (!$ddl) {
+				return false;
+			}
 
-				if (isset($create["CREATE TABLE `$table`"])) {
-					db_execute($create["CREATE TABLE `$table`"], true, $db_conn);
-				} else {
-					db_execute($create['Create Table'], true, $db_conn);
-				}
+			replicate_log('NOTE: Replication Creating Remote Table Structure for ' . $table, $level);
+
+			if (!db_execute($ddl, true, $db_conn)) {
+				return false;
 			}
 		} else {
 			replicate_log('INFO: Table ' . $table . ' Not Replicated to Remote Poller ' . $remote_poller_id . ' Due to No Rows Found', $level);
 
-			db_execute("TRUNCATE TABLE $table", true, $db_conn);
+			if (!db_execute("TRUNCATE TABLE $table", true, $db_conn)) {
+				return false;
+			}
 		}
 	}
+
+	return true;
 }
 
 function replicate_log(string $text, int $level = POLLER_VERBOSITY_NONE) : void {
@@ -4490,7 +4524,45 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
 		cacti_log(sprintf('NOTE: Failed registering process.  Another process registered first! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 	}
 
+	// Publish our registration first. If both scopes start together, at least one sees the other.
+	if ($registered && $tasktype === 'psync' && poller_sync_overlaps($taskname)) {
+		unregister_process($tasktype, $taskname, $taskid, (int) $pid);
+
+		return false;
+	}
+
 	return $registered;
+}
+
+/** An all-collector sync (POLLER:0) shares every targeted sync's pending request. */
+function poller_sync_overlaps(string $taskname) : bool {
+	$others = db_fetch_assoc_prepared('SELECT *, UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP() AS expired
+		FROM processes WHERE tasktype = ? AND taskname != ?', ['psync', $taskname]);
+
+	if (!is_array($others)) {
+		return true;
+	}
+
+	$id = (int) substr($taskname, strlen('POLLER:'));
+
+	foreach ($others as $other) {
+		$other_id = (int) substr($other['taskname'], strlen('POLLER:'));
+
+		if ($id && $other_id && $id !== $other_id) {
+			continue;
+		}
+
+		// A long local sync may still be working after its registration timeout.
+		if (cacti_process_registry_row_is_local($other) && function_exists('posix_kill')) {
+			if (cacti_process_pid_exists((int) $other['pid'])) {
+				return true;
+			}
+		} elseif (!$other['expired']) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 /**
