@@ -2980,7 +2980,7 @@ function rrdtool_graph_item_cf(array $graph_item, array &$last_graph_cf) : mixed
 			/* remember the last CF for this data source for use with GPRINT
 			 * if e.g. an AREA/AVERAGE and a LINE/MAX is used
 			 * we will have AVERAGE first and then MAX, depending on GPRINT sequence */
-			$last_graph_cf[$graph_item['data_source_name']][$graph_item['data_template_rrd_id']] = $graph_cf;
+			$last_graph_cf[$graph_item['data_source_name'] ?? ''][$graph_item['data_template_rrd_id'] ?? ''] = $graph_cf;
 
 			break;
 		case GRAPH_ITEM_TYPE_GPRINT:
@@ -2990,8 +2990,8 @@ function rrdtool_graph_item_cf(array $graph_item, array &$last_graph_cf) : mixed
 			 * see 'man rrdgraph_data' for the correct VDEF based notation
 			 * so our task now is to 'guess' the very graph_item, this GPRINT is related to
 			 * and to use that graph_item's CF */
-			if (isset($last_graph_cf[$graph_item['data_source_name']][$graph_item['data_template_rrd_id']])) {
-				$graph_cf = $last_graph_cf[$graph_item['data_source_name']][$graph_item['data_template_rrd_id']];
+			if (isset($last_graph_cf[$graph_item['data_source_name'] ?? ''][$graph_item['data_template_rrd_id'] ?? ''])) {
+				$graph_cf = $last_graph_cf[$graph_item['data_source_name'] ?? ''][$graph_item['data_template_rrd_id'] ?? ''];
 			} else {
 				$graph_cf = generate_graph_best_cf($graph_item['local_data_id'], $graph_item['consolidation_function_id']);
 			}
@@ -4086,7 +4086,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 						if ($graph_variables['text_format'][$graph_item_id] != '') {
 							$text_format = rrdtool_escape_string(htmle(str_pad($graph_variables['text_format'][$graph_item_id], $pad_number)));
 						} elseif (isset($graph_data_array['graph_nolegend'])) {
-							if (isset($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]])) {
+							if (isset($legends[$graph_item['local_data_id'] ?? ''][$graph_item['data_source_name'] ?? ''][$consolidation_functions[$graph_cf]])) {
 								$text_format = rrdtool_escape_string(htmle($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]]));
 							} else {
 								$text_format = '';
@@ -4129,7 +4129,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 						if ($graph_variables['text_format'][$graph_item_id] != '') {
 							$text_format = rrdtool_escape_string(htmle(str_pad($graph_variables['text_format'][$graph_item_id], $pad_number)));
 						} elseif (isset($graph_data_array['graph_nolegend'])) {
-							if (isset($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]])) {
+							if (isset($legends[$graph_item['local_data_id'] ?? ''][$graph_item['data_source_name'] ?? ''][$consolidation_functions[$graph_cf]])) {
 								$text_format = rrdtool_escape_string(htmle($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]]));
 							} else {
 								$text_format = '';
@@ -4166,7 +4166,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 						if ($graph_variables['text_format'][$graph_item_id] != '') {
 							$text_format = rrdtool_escape_string(htmle(str_pad($graph_variables['text_format'][$graph_item_id], $pad_number)));
 						} elseif (isset($graph_data_array['graph_nolegend'])) {
-							if (isset($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]])) {
+							if (isset($legends[$graph_item['local_data_id'] ?? ''][$graph_item['data_source_name'] ?? ''][$consolidation_functions[$graph_cf]])) {
 								$text_format = rrdtool_escape_string(htmle($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]]));
 							} else {
 								$text_format = '';
@@ -4193,7 +4193,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 						if ($graph_variables['text_format'][$graph_item_id] != '') {
 							$text_format = rrdtool_escape_string(htmle(str_pad($graph_variables['text_format'][$graph_item_id], $pad_number)));
 						} elseif (isset($graph_data_array['graph_nolegend'])) {
-							if (isset($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]])) {
+							if (isset($legends[$graph_item['local_data_id'] ?? ''][$graph_item['data_source_name'] ?? ''][$consolidation_functions[$graph_cf]])) {
 								$text_format = rrdtool_escape_string(htmle($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]]));
 							} else {
 								$text_format = '';
@@ -4269,11 +4269,11 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 
 					// give all export items a name
 					if (trim($graph_variables['text_format'][$graph_item_id]) == '') {
-						if (isset($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]])) {
+						if (isset($legends[$graph_item['local_data_id'] ?? ''][$graph_item['data_source_name'] ?? ''][$consolidation_functions[$graph_cf]])) {
 							$legend_name = $legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]];
 						}
 					} else {
-						if (isset($legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]])) {
+						if (isset($legends[$graph_item['local_data_id'] ?? ''][$graph_item['data_source_name'] ?? ''][$consolidation_functions[$graph_cf]])) {
 							$legend_name = $legends[$graph_item['local_data_id']][$graph_item['data_source_name']][$consolidation_functions[$graph_cf]];
 						} else {
 							$legend_name = $graph_variables['text_format'][$graph_item_id];
