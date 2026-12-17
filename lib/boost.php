@@ -1487,7 +1487,9 @@ function boost_poller_id_check() {
  * @param mixed $rrdtool_pipe An existing RRDTool pipe resource. If not provided, a new pipe will
  *   be initialized and closed within the function.
  *
- * @return bool Returns false if Boost is not enabled or not properly configured.
+ * @return false|null False when Boost is enabled but cannot run on this Data Collector, otherwise
+ *   null. The rows are flushed, or retained for a later run, before RRDtool reads the file; the
+ *   caller in rrdtool_function_fetch() does not use the result.
  */
 function boost_fetch_cache_check($local_data_id, $rrdtool_pipe = false) {
 	global $config;

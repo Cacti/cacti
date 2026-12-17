@@ -25,11 +25,11 @@ function boost_error_handler($errno, $errmsg, $filename = '', $linenum = 0, $var
 }
 
 function read_config_option($name, $force = false) {
-	return array('boost_rrd_update_enable' => 'on')[$name] ?? '';
+	return array('boost_rrd_update_enable' => $GLOBALS['boost_ccr']['enabled'])[$name] ?? '';
 }
 
 function boost_poller_id_check() {
-	return true;
+	return $GLOBALS['boost_ccr']['poller_id_ok'];
 }
 
 function boost_check_correct_enabled() {
@@ -100,6 +100,8 @@ beforeEach(function () {
 		'handled'        => array(),
 		'local_data_ids' => array(),
 		'cache_reads'    => 0,
+		'enabled'        => 'on',
+		'poller_id_ok'   => true,
 	);
 });
 
@@ -146,4 +148,19 @@ test('the image cache is consulted when no data source had rows', function () {
 
 	expect(boost_graph_cache_check(3, 0, 'pipe', $graph_data_array, false))->toBeFalse()
 		->and($GLOBALS['boost_ccr']['cache_reads'])->toBe(1);
+});
+
+test('a fetch returns false only when Boost cannot run on this collector and null otherwise', function () {
+	$GLOBALS['boost_ccr']['poller_id_ok'] = false;
+	expect(boost_fetch_cache_check(7, array('socket', 'key')))->toBeFalse()
+		->and($GLOBALS['boost_ccr']['pipes'])->toBe(array());
+
+	$GLOBALS['boost_ccr']['poller_id_ok'] = true;
+	$GLOBALS['boost_ccr']['enabled']      = '';
+	expect(boost_fetch_cache_check(7, array('socket', 'key')))->toBeNull()
+		->and($GLOBALS['boost_ccr']['pipes'])->toBe(array());
+
+	$GLOBALS['boost_ccr']['enabled'] = 'on';
+	expect(boost_fetch_cache_check(7, array('socket', 'key')))->toBeNull()
+		->and($GLOBALS['boost_ccr']['pipes'])->toHaveCount(1);
 });
