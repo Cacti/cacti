@@ -1573,7 +1573,7 @@ function grow_right_pane_tree(int $tree_id, int $leaf_id, string $host_group_dat
 			$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(gtg.title_cache RLIKE ' . db_qstr(grv('rfilter')) . ')';
 		}
 
-		if (isrv('graph_template_id') && grv('graph_template_id') != '') {
+		if (isrv('graph_template_id') && grv('graph_template_id') != '' && grv('graph_template_id') != -1) {
 			$graph_templates = html_transform_graph_template_ids(grv('graph_template_id'));
 
 			$sql_where .= ($sql_where != '' ? ' AND ' : '') . db_in_clause('gl.graph_template_id', $graph_templates);

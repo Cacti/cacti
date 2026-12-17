@@ -102,6 +102,11 @@ function form_save() : void {
 
 				if (OpenIdLoginProvider::recordLegacyAccounts((int) $id, $before, $parameters)) {
 					raise_message(1);
+
+					// a new provider has no accounts to link yet, so collectParameters() stored this setting as off
+					if ((int) $save['id'] <= 0 && (int) $save['type'] === PROVIDER_TYPE_OPENID && isrv('oidc_link_legacy')) {
+						raise_message('oidc_link_legacy', __('Link Accounts Created Before Identity Linking was saved as off. You can turn it on after the Login Provider has been created.'), MESSAGE_LEVEL_WARN);
+					}
 				} else {
 					raise_message('oidc_link_legacy', __('The Login Provider was saved, but the accounts for Link Accounts Created Before Identity Linking could not be recorded, so none will be linked automatically. See the Cacti log.'), MESSAGE_LEVEL_ERROR);
 				}

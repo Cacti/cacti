@@ -921,6 +921,7 @@ switch ($scenario) {
 
 		break;
 	case 'grow_right_pane_tree':
+	case 'site_graphs':
 		define('CACTI_PATH_INCLUDE', $repo . '/include');
 		define('CACTI_PATH_LIBRARY', $repo . '/lib');
 		define('CACTI_PATH_URL', '/');
@@ -961,6 +962,24 @@ switch ($scenario) {
 		require __DIR__ . '/tree_right_pane_probe_stubs.php';
 
 		cacti_fixture_source_function($repo . '/lib/html_tree.php', 'grow_right_pane_tree', 'TreeRightPaneProbe');
+
+		if ($scenario === 'site_graphs') {
+			$wheres = [];
+
+			foreach (['-1', '', '0', '7,8'] as $templates) {
+				$GLOBALS['right_pane'] = ['type' => 'site', 'request' => ['site_id' => '3', 'graph_template_id' => $templates]];
+
+				ob_start();
+				TreeRightPaneProbe\grow_right_pane_tree(1, 10, '');
+				ob_end_clean();
+
+				$wheres[] = [$templates, $GLOBALS['right_pane']['graphs_where'], $GLOBALS['right_pane']['aggregates_where']];
+			}
+
+			print json_encode($wheres);
+
+			break;
+		}
 
 		ob_start();
 		TreeRightPaneProbe\grow_right_pane_tree(1, 10, '');

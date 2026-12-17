@@ -133,6 +133,24 @@ jobs:
     name: pest coverage gate
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    services:
+      mariadb:
+        image: ghcr.io/cacti/ci-images/mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
 
     steps:
       - name: Checkout
@@ -165,15 +183,19 @@ jobs:
       - name: Validate composer.json and composer.lock
         run: composer validate --strict
 
-      # Re-enabled: disabled since #6874 (2026-03) pending cleanup of pre-existing
-      # issues. Verified the Unit+integration suite passes clean against current
-      # develop, fixed the coverage-scope/enforcement-parsing bugs that were
-      # silently making this step a no-op, and confirmed real enforcement works.
-      - name: Run Pest with coverage
+      - name: Check the library coverage report
+        run: python3 tests/tools/test_report_library_coverage.py
+
+      - name: Collect library coverage from the same revision
+        env:
+          CACTI_TEST_DB_HOST: 127.0.0.1
+          CACTI_TEST_DB_USER: root
+          CACTI_TEST_DB_PASS: root
         run: |
           set -euo pipefail
-          include/vendor/bin/pest --configuration=tests/phpunit.xml --display-warnings --coverage-clover=coverage.xml \
-            --coverage-text --testsuite=Unit,Integration | tee coverage-summary.txt
+          bash tests/tools/run_library_coverage.sh library-results
+          cp library-results/baseline.xml coverage.xml
+          cp library-results/coverage-summary.txt coverage-summary.txt
 
       - name: Enforce minimum statement coverage
         run: |
@@ -217,4 +239,7 @@ jobs:
           path: |
             coverage.xml
             coverage-summary.txt
+            library-results/*.xml
+            library-results/combined.json
+            library-results/revision
           if-no-files-found: ignore
