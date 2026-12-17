@@ -31,6 +31,8 @@
  * rrdcheck_boost_bottom() and poller_rrdcheck.php's master handler call.
  */
 
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
 $rrdcheckLibPath    = __DIR__ . '/../../../../lib/rrdcheck.php';
 $pollerRrdcheckPath = __DIR__ . '/../../../../poller_rrdcheck.php';
 
@@ -121,4 +123,49 @@ test('the unreachable bmaster switch case does not carry the retention purge', f
 	$bmaster_case = substr($contents, $bmaster_pos, $bchild_pos - $bmaster_pos);
 
 	expect($bmaster_case)->not->toContain($rrdcheck_retention_delete);
+});
+
+if (!function_exists('rrdcheck_purge_probe')) {
+	function rrdcheck_purge_probe() : array {
+		static $result = null;
+
+		if ($result === null) {
+			$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/RrdcheckPurgeProbe.php');
+		}
+
+		return $result;
+	}
+}
+
+$rrdcheck_purge_call = 'db_execute: DELETE FROM rrdcheck WHERE test_date < DATE_SUB(NOW(), INTERVAL 7 DAY)';
+
+test('running rrdcheck_purge_old_findings issues the seven day retention DELETE', function () use ($rrdcheck_purge_call) {
+	expect(rrdcheck_purge_probe()['purge'])->toBe(array($rrdcheck_purge_call));
+});
+
+test('the Boost handoff purges after its children finish and before the BOOST statistics', function () use ($rrdcheck_purge_call) {
+	expect(rrdcheck_purge_probe()['boost_enabled'])->toBe(array(
+		'set_config_option: rrdcheck_last_run_time',
+		'launch: bmaster',
+		$rrdcheck_purge_call,
+		'statistics: BOOST',
+	));
+});
+
+test('the Boost handoff does nothing while RRDcheck is disabled', function () {
+	expect(rrdcheck_purge_probe()['boost_disabled'])->toBe(array());
+});
+
+test('a due periodic check purges after its children finish and before the HOURLY statistics', function () use ($rrdcheck_purge_call) {
+	$result = rrdcheck_purge_probe();
+
+	expect($result['periodic_checked'])->toBeTrue()
+		->and($result['periodic'])->toBe(array('launch: pmaster', $rrdcheck_purge_call, 'statistics: HOURLY'));
+});
+
+test('a periodic check that is not due does not purge', function () {
+	$result = rrdcheck_purge_probe();
+
+	expect($result['not_due_checked'])->toBeFalse()
+		->and($result['not_due'])->toBe(array());
 });
