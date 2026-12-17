@@ -257,6 +257,7 @@ Cacti CHANGELOG
 -issue#8584: Only add the theme search filter icon when the filter input is visible
 -issue#8585: Fix Script Server performance issues with continual checks to the file include file path
 -issue#8591: Keep a nested command substitution intact when a field follows it, and log and skip a script data source whose input string cannot be substituted safely
+-issue#8594: Follow-up cleanups from #8559, #8572, #8574, #8578 and #8585 with no change in behavior
 -issue#8596: Discard stray output from Script Server functions and keep each response on one line
 -issue#8596: Keep device credentials out of cmd.php recache log messages
 -issue#8596: Keep host CPU and partition query values on one output line
@@ -297,6 +298,7 @@ Cacti CHANGELOG
 -issue#8745: Stop bracketing IPv4 and hostname SNMP targets on a non-default port so php-snmp gets and availability checks resolve them
 -issue#8763: Require canonical lists when decoding bulk-action selections
 -issue#8767: Require POST for maintenance utility mutations, bind poller synchronization intervals, and quote child paths and SNMP manager filters
+-issue#8774: Label every pinned setup-node action with its release
 -issue#8777: Keep RRDtool file permission rejections at the normal log level
 -issue#8777: Ignore RRDtool fetch lines without a numeric timestamp in RRDcheck
 -issue#8777: Report a failed session cleanup from the session garbage collector
