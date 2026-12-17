@@ -939,8 +939,7 @@ function resequence_graphs_simple($graph_template_id) {
  * @return bool True on success, false otherwise.
  */
 function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = false, $log_mismatch = true) {
-	static $repairs = 0;
-	static $template_item_ids = array();
+	$repairs = 0;
 
 	$template_items = db_fetch_assoc_prepared('SELECT *
 		FROM graph_templates_item
@@ -965,12 +964,8 @@ function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = fal
 	}
 
 	if (cacti_sizeof($local_graphs)) {
-		// Put all the template item ids into an array
-		if (!isset($template_item_ids[$graph_template_id])) {
-			foreach($template_items as $item) {
-				$template_item_ids[$graph_template_id][] = $item['id'];
-			}
-		}
+		// Put all the template item ids into an array, none when the template lost its items
+		$template_item_ids = array_column($template_items, 'id');
 
 		foreach($local_graphs as $lgid) {
 			if ($lgid > 0 && $force) {
@@ -989,7 +984,7 @@ function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = fal
 					foreach($graph_items as $gitem) {
 						$found = false;
 
-						if (!in_array($gitem['local_graph_template_item_id'], $template_item_ids[$graph_template_id], true)) {
+						if (!in_array($gitem['local_graph_template_item_id'], $template_item_ids, true)) {
 							$deletes[] = $gitem['id'];
 							$repairs++;
 						}
@@ -1057,7 +1052,8 @@ function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = fal
 		}
 	}
 
-	$_SESSION['sess_gt_repairs'] = $repairs;
+	/* retemplate_graphs() resets the count for each template it syncs */
+	$_SESSION['sess_gt_repairs'] = ($_SESSION['sess_gt_repairs'] ?? 0) + $repairs;
 
 	return true;
 }
@@ -1075,6 +1071,8 @@ function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = fal
  * @return void No value is returned.
  */
 function retemplate_graphs($graph_template_id, $local_graph_id = 0, $sequence_only = false) {
+	$_SESSION['sess_gt_repairs'] = 0;
+
 	if (!$sequence_only || $local_graph_id > 0) {
 		if ($local_graph_id == 0) {
 			$graphs = db_fetch_assoc_prepared('SELECT id

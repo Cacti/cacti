@@ -109,6 +109,27 @@ test('a failed graph data insert writes no graph items', function () {
 		->and(template_review_writes_to($verdict['writes'], 'graph_templates_item'))->toBe(array());
 });
 
+test('a forced resequence of a template without items removes the orphaned graph items', function () {
+	$verdict = template_review_probe('resequence-empty-template');
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['result'])->toBeTrue()
+		->and($verdict['repairs'])->toBe(2);
+
+	$deletes = template_review_writes_to($verdict['writes'], 'DELETE FROM graph_templates_item');
+
+	expect($deletes)->toHaveCount(1)
+		->and($deletes[0]['sql'])->toContain('WHERE id IN (1,2)');
+});
+
+test('each template sync reports only its own repairs', function () {
+	$verdict = template_review_probe('repairs-per-template');
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['first'])->toBe(2)
+		->and($verdict['second'])->toBe(0);
+});
+
 test('the data source item saves whose ids are never used stay unchecked', function () {
 	/* change_data_template() and change_graph_template() do not read these ids */
 	$source = file_get_contents(dirname(__DIR__, 3) . '/lib/template.php');
