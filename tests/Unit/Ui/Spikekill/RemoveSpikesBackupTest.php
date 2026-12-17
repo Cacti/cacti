@@ -11,5 +11,5 @@ test('removespikes.php keeps the backup --backup asks for and reports a folder i
 	fclose($pipes[2]);
 	expect(proc_close($process))->toBe(0, $output . $errors)->and($errors)->toBe('');
 	expect(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toContain('backup-repaired', 'backup-nothing-found',
-		'no-backup-repaired', 'no-backup-nothing-found', 'backup-dryrun', 'backup-failed-restore', 'backup-missing-folder');
+		'no-backup-repaired', 'no-backup-nothing-found', 'backup-dryrun', 'backup-failed-restore', 'backup-missing-folder', 'backup-html', 'no-backup-html', 'failed-restore-html');
 });

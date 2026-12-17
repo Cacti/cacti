@@ -138,7 +138,7 @@ if (!isempty_request_var('language')) {
 // determine whether or not we can support the language
 $user_locale = '';
 
-if (!isempty_request_var('language') && !empty($lang2locale[grv('language')])) {
+if (!isempty_request_var('language') && language_request_applies() && !empty($lang2locale[grv('language')])) {
 	// user requests another language
 	$user_locale = apply_locale(grv('language'));
 	unset($_SESSION['sess_current_date1']);
@@ -901,33 +901,10 @@ function __x() : false|string {
  * @return string The formatted and translated date string.
  */
 function __date(string $format, int|false $timestamp = false, string $domain = 'cacti') : string {
-	global $i18n_date_placeholders;
+	$pattern = __gettext($format, $domain);
+	$zone    = new DateTimeZone(date_default_timezone_get());
 
-	if (!$timestamp) {
-		$timestamp = time();
-	}
-
-	// placeholders will allow to fill in the translated weekdays, month and so on..
-	$i18n_date_placeholders = [
-		'#1' => __(date('D', $timestamp), $domain),
-		'#2' => __(date('M', $timestamp), $domain),
-		'#3' => __(date('F', $timestamp), $domain),
-		'#4' => __(date('l', $timestamp), $domain)
-	];
-
-	// if defined exchange the format string for the configured locale
-	$format = __gettext($format, $domain);
-
-	// replace special date chars by placeholders
-	$format = str_replace(['D', 'M', 'F', 'l'], ['#1', '#2', '#3', '#4'], $format);
-
-	// get date string included placeholders
-	$date = date($format, $timestamp);
-
-	// fill in specific translations
-	$date = str_replace(array_keys($i18n_date_placeholders), array_values($i18n_date_placeholders), $date);
-
-	return __uf($date);
+	return __uf(CactiDate::display($timestamp === false ? time() : $timestamp, $pattern, $zone, domain: $domain));
 }
 
 /**
@@ -1116,6 +1093,24 @@ function get_html_document_attributes() : string {
 	$locale = defined('CACTI_LOCALE') ? CACTI_LOCALE : 'en-US';
 
 	return " lang='" . htmlspecialchars($locale, ENT_QUOTES, 'UTF-8') . "' dir='" . get_document_direction($locale) . "'";
+}
+
+/**
+ * language_request_applies - whether a language request may replace the language of the User
+ *
+ * A User who may not keep custom User Settings takes the language of their User Group, so the
+ * language selector does not override it. A forced language always applies.
+ *
+ * @return bool True when the requested language may be used.
+ */
+function language_request_applies() : bool {
+	global $config;
+
+	if (!empty($config['i18n_force_language']) || !isset($_SESSION[SESS_USER_ID]) || !function_exists('read_user_group_setting')) {
+		return true;
+	}
+
+	return read_user_group_setting('user_language', $_SESSION[SESS_USER_ID]) === false;
 }
 
 /**

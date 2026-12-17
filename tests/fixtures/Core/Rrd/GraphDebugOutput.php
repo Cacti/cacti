@@ -18,7 +18,7 @@ foreach (['rrdtool_prepare_stdin_command', 'rrdtool_format_result', 'rrdtool_res
 	\cacti_fixture_source_function($root . '/lib/rrd.php', $function, __NAMESPACE__);
 }
 
-foreach (['strip_credential_variables', 'null_out_substitutions', 'expand_title', 'substitute_host_data'] as $function) {
+foreach (['strip_credential_variables', 'null_out_substitutions', 'expand_title', 'plain_variable_value', 'substitute_host_data'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/variables.php', $function, __NAMESPACE__);
 }
 

@@ -306,9 +306,8 @@ function rrdclean_source_is_file(string $source, string $root, string $archive) 
  * Find the queued names that a Data Source uses. A Data Source can be added, or
  * pointed at an existing file, after that file was queued.
  *
- * data_source_path has no index, so one query reads the whole table. It selects
- * every path that ends like a queued file name, also when slashes or blanks follow.
- * The paths are compared here.
+ * A differently named link can point to a queued file. Resolve every Data
+ * Source as the inventory does, keeping only matches and one page in memory.
  *
  * @param array<int,string> $names Queued names
  * @param string            $root  Configured RRA directory
@@ -319,43 +318,44 @@ function rrdclean_names_in_use(array $names, string $root) : ?array {
 	if (!$names) {
 		return [];
 	}
-	$files = [];
+	clearstatcache(true);
+	$wanted = [];
 
-	foreach ($names as $name) {
-		$files[] = substr($name, (int) strrpos('/' . str_replace('\\', '/', $name), '/'));
-	}
-
-	// A part of each file name that has the same length for all of them, for one comparison in the query
-	$length = min(array_map('mb_strlen', $files));
-	$ends   = array_map(static fn (string $file) : string => mb_substr($file, -$length), $files);
-
-	// The first row is always present, so a result without it means that the query failed
-	$rows = db_fetch_assoc_prepared("SELECT '' AS path UNION ALL
-		SELECT data_source_path FROM data_template_data
-		WHERE local_data_id > 0 AND SUBSTR(RTRIM(REPLACE(data_source_path, '/', ' ')), ?) IN (" . implode(', ', array_fill(0, count($ends), '?')) . ')', array_merge([-$length], $ends));
-
-	if (!is_array($rows) || !$rows) {
-		return null;
-	}
-	$used = [];
-
-	foreach ($rows as $row) {
-		foreach (data_source_path_rra_names((string) $row['path'], $root, CACTI_PATH_BASE) as $path) {
-			$used[mb_strtolower($path)] = true;
-		}
-	}
-	$in_use = [];
-
-	// Some file systems ignore case, so a name that differs only in case counts as used
+	// Some file systems ignore case, so keep every queued spelling of the same name.
 	foreach ($names as $name) {
 		foreach (data_source_path_rra_names($name, $root, CACTI_PATH_BASE) as $path) {
-			if (isset($used[mb_strtolower($path)])) {
-				$in_use[$name] = true;
-			}
+			$wanted[mb_strtolower($path)][] = $name;
 		}
 	}
 
-	return $in_use;
+	$last   = 0;
+	$in_use = [];
+
+	do {
+		// A successful query always returns at least the sentinel row.
+		$rows = db_fetch_assoc_prepared("SELECT 0 AS id, '' AS path UNION ALL
+			SELECT id, data_source_path FROM (
+				SELECT id, data_source_path FROM data_template_data
+				WHERE id > ? AND local_data_id > 0
+				ORDER BY id LIMIT 5000
+			) AS sources", [$last]);
+
+		if (!is_array($rows) || !$rows) {
+			return null;
+		}
+
+		foreach ($rows as $row) {
+			$last = max($last, (int) $row['id']);
+
+			foreach (data_source_path_rra_names((string) $row['path'], $root, CACTI_PATH_BASE) as $path) {
+				foreach ($wanted[mb_strtolower($path)] ?? [] as $name) {
+					$in_use[$name] = true;
+				}
+			}
+		}
+	} while (count($rows) > 5000);
+
+	return array_intersect_key(array_fill_keys($names, true), $in_use);
 }
 
 /** Apply a queued action only while the source is still a file that the scan would list. */

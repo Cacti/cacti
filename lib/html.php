@@ -4232,6 +4232,7 @@ function html_help_page(string $page) : mixed {
 		'graphs.php'                  => 'Graphs.html',
 		'templates_import.php'        => 'Import-Template.html',
 		'plugins.php'                 => 'Plugins.html',
+		'admin_notifications.php'     => 'Admin-Notifications.html',
 		'automation_snmp.php'         => 'SNMP-Options.html',
 		'settings.php:authentication' => 'Settings-Auth.html',
 		'settings.php:data'           => 'Settings-Data.html',

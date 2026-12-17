@@ -298,6 +298,28 @@ class ReleasedDependencyRemediationTest(unittest.TestCase):
                 "/tests/e2e",
             )
 
+    def test_uncaptured_command_output_stays_off_stdout(self):
+        # The workflow writes this script's stdout to GITHUB_OUTPUT, so output
+        # from git or npm must not be mixed into it.
+        probe = (
+            "import importlib.util, sys\n"
+            "from pathlib import Path\n"
+            f"spec = importlib.util.spec_from_file_location('r', {str(REMEDIATION_SCRIPT)!r})\n"
+            "module = importlib.util.module_from_spec(spec)\n"
+            "sys.modules['r'] = module\n"
+            "spec.loader.exec_module(module)\n"
+            "module.run_command([sys.executable, '-c', 'print(\"added 105 packages\")'], cwd=Path.cwd())\n"
+            "print(3)\n"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", probe],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(result.stdout, "3\n")
+        self.assertIn("added 105 packages", result.stderr)
+
     def test_root_npm_policy_includes_shipped_assets(self):
         _, policy = REMEDIATION.policy_for("npm", "/")
         self.assertIn("package-lock.json", policy.allowed_files)

@@ -223,9 +223,7 @@ function form_actions() : void {
 						$files[] = 'dont import';
 					}
 
-					if ($data !== false) {
-						$tmp_dir = package_private_tmpdir();
-
+					if ($data !== false && ($tmp_dir = package_private_tmpdir()) !== '') {
 						$xmlfile = $tmp_dir . '/' . basename($filename);
 
 						file_put_contents($xmlfile, $data);
@@ -680,9 +678,7 @@ function package_file_get_contents(string $package_location, string $package_fil
 	if ($package_found) {
 		$data = get_repo_file($package_location, $package_file, true);
 
-		if ($data !== false) {
-			$tmp_dir = package_private_tmpdir();
-
+		if ($data !== false && ($tmp_dir = package_private_tmpdir()) !== '') {
 			$binary_signature = '';
 
 			$xmlfile = $tmp_dir . '/' . basename($package_file);
@@ -828,9 +824,7 @@ function package_verify_key() : void {
 
 				$data = get_repo_file($package_location, $filename, true);
 
-				if ($data !== false) {
-					$tmp_dir = package_private_tmpdir();
-
+				if ($data !== false && ($tmp_dir = package_private_tmpdir()) !== '') {
 					$xmlfile = $tmp_dir . '/' . basename($filename);
 
 					file_put_contents($xmlfile, $data);
@@ -948,9 +942,7 @@ function package_accept_key() : void {
 
 				$data = get_repo_file($package_location, $filename, true);
 
-				if ($data !== false) {
-					$tmp_dir = package_private_tmpdir();
-
+				if ($data !== false && ($tmp_dir = package_private_tmpdir()) !== '') {
 					$xmlfile = $tmp_dir . '/' . basename($filename);
 
 					file_put_contents($xmlfile, $data);
@@ -1001,9 +993,7 @@ function package_get_details() : void {
 
 			$data = get_repo_file($package_location, $filename, false);
 
-			if ($data !== false) {
-				$tmp_dir = package_private_tmpdir();
-
+			if ($data !== false && ($tmp_dir = package_private_tmpdir()) !== '') {
 				$xmlfile = $tmp_dir . '/' . basename($filename);
 
 				file_put_contents($xmlfile, $data);

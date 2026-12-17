@@ -1,0 +1,1 @@
+Keep variables that occur inside device, data query and data input values as plain text in graph text, and leave SNMP credential fields out of titles and graph text
