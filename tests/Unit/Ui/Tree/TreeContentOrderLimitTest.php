@@ -116,3 +116,33 @@ test('the trees of the root keep their sequence', function () : void {
 	expect($GLOBALS['tree_content_sql'][0])->toContain('ORDER BY gt.sequence')
 		->not->toContain('gti.title');
 });
+
+test('known branch columns with a direction are accepted as the order', function (string $order, string $clause) : void {
+	$total = 0;
+
+	get_allowed_tree_content(1, 0, '', $order, '', $total, 9);
+
+	expect($GLOBALS['tree_content_sql'][0])->toEndWith($clause);
+})->with([
+	'one column'           => ['gti.title', 'ORDER BY gti.title'],
+	'lower case direction' => ['hostname desc', 'ORDER BY hostname DESC'],
+	'two columns'          => ['sitename ASC, gti.position', 'ORDER BY sitename ASC, gti.position'],
+]);
+
+test('any other order falls back to the branch position', function (string $order) : void {
+	$total = 0;
+	$items = get_allowed_tree_content(1, 0, '', $order, '', $total, 9);
+
+	expect($GLOBALS['tree_content_sql'][0])->toEndWith('ORDER BY gti.position')
+		->and(array_column($items, 'id'))->toBe([11, 13, 14]);
+})->with([
+	'unknown column'    => ['gti.parent'],
+	'unknown direction' => ['gti.title UP'],
+	'expression'        => ['RAND()'],
+	'subquery'          => ['(SELECT 1)'],
+	'second statement'  => ['gti.title; DELETE FROM user_auth'],
+	'comment'           => ['gti.title -- x'],
+	'one bad column'    => ['gti.title, gti.parent'],
+	'empty term'        => ['gti.title,'],
+	'leading order by'  => ['ORDER BY gti.title'],
+]);

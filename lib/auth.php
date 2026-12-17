@@ -1741,9 +1741,28 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 		return array();
 	}
 
-	/* the order applies to the items of a branch; the trees keep their sequence */
+	/* the order applies to the items of a branch; the trees keep their sequence.
+	 * Only branch columns with an optional direction are accepted, anything
+	 * else keeps the branch position order. */
 	if ($sql_order != '') {
-		$sql_order = "ORDER BY $sql_order";
+		$order_columns = array(
+			'gti.position', 'gti.title', 'gti.id', 'gti.host_id', 'gti.site_id',
+			'gti.local_graph_id', 'gti.host_grouping_type', 'title', 'hostname', 'sitename'
+		);
+
+		$order_terms = array();
+
+		foreach (explode(',', $sql_order) as $term) {
+			if (preg_match('/^\s*([a-z_.]+)(?:\s+(asc|desc))?\s*$/i', $term, $parts) !== 1 || !in_array($parts[1], $order_columns, true)) {
+				$order_terms = array();
+
+				break;
+			}
+
+			$order_terms[] = $parts[1] . (isset($parts[2]) ? ' ' . strtoupper($parts[2]) : '');
+		}
+
+		$sql_order = cacti_sizeof($order_terms) ? 'ORDER BY ' . implode(', ', $order_terms) : '';
 	}
 
 	if ($sql_where != '') {
