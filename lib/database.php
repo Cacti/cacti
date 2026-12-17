@@ -736,7 +736,13 @@ function db_execute_prepared($sql, $params = array(), $log = true, $db_conn = fa
 			if ($log) {
 				if ($en == 1213 || $en == 1205 || $en == 1020) {
 					$errors++;
-					if ($errors > 30) {
+					if ($in_transaction && $en != 1205) {
+						/*
+						 * The server has rolled back the whole transaction.  A retry would run the
+						 * statement on its own, so the caller has to roll back and start again.
+						 */
+						cacti_log('ERROR: A DB ' . $execute_name . ' Failed in a transaction!, Error: ' . $en . ', SQL: \'' . clean_up_lines($sql) . '\'', false, 'DBCALL', POLLER_VERBOSITY_DEBUG);
+					} elseif ($errors > 30) {
 						cacti_log("ERROR: Too many Lock/Deadlock errors occurred! SQL:'" . clean_up_lines($sql) . "'", true, 'DBCALL', POLLER_VERBOSITY_DEBUG);
 						$database_last_error = 'Too many Lock/Deadlock errors occurred!';
 					} else {
