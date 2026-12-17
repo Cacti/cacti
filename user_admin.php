@@ -2219,6 +2219,7 @@ function user() : void {
 		LEFT JOIN (
 			SELECT user_id, MAX(time) AS time
 			FROM user_log
+			WHERE result IN (1, 2)
 			GROUP BY user_id
 		) AS ul
 		ON ua.id = ul.user_id
@@ -2260,6 +2261,7 @@ function user() : void {
 		LEFT JOIN (
 			SELECT user_id, MAX(time) AS time
 			FROM user_log
+			WHERE result IN (1, 2)
 			GROUP BY user_id
 		) AS ul
 		ON ua.id = ul.user_id
