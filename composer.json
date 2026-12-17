@@ -38,9 +38,7 @@
         "ext-mbstring": "*",
         "ext-mysqlnd": "*",
         "ext-openssl": "*",
-        "ext-pcntl": "*",
         "ext-pdo_mysql": "*",
-        "ext-posix": "*",
         "ext-sockets": "*",
         "ext-sqlite3": "*",
         "ext-xml": "*",
@@ -89,6 +87,10 @@
         "pestphp/pest-plugin-drift": "^2.0 || ^3.0",
         "phpstan/phpstan": "^2.2.12",
         "rector/rector": "^2.1.2"
+    },
+    "suggest": {
+        "ext-pcntl": "Required for the command line everywhere except Windows",
+        "ext-posix": "Required everywhere except Windows"
     },
     "scripts": {
         "lint": "phplint lint --exclude=include/vendor --exclude=plugins ",

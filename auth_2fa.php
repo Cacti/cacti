@@ -63,7 +63,7 @@ if (empty($_SESSION[SESS_USER_2FA]) && isset($_COOKIE[session_name() . '_otp']))
 		$tfaCookeHash  = false;
 	}
 
-	if ($tfaCookieTime && hash_equals(hash_hmac('sha1', $user['username'] . ':' . $tfaMins . ':' . $tfaCookieTime . ':' . $_SERVER['HTTP_USER_AGENT'], $user['tfa_secret']), (string) $tfaCookeHash)) {
+	if ($tfaCookieTime && $user['tfa_secret'] != '' && hash_equals(hash_hmac('sha1', $user['username'] . ':' . $tfaMins . ':' . $tfaCookieTime . ':' . $_SERVER['HTTP_USER_AGENT'], $user['tfa_secret']), (string) $tfaCookeHash)) {
 		$_SESSION[SESS_USER_2FA] = $tfaCookieTime;
 	}
 }
@@ -103,7 +103,12 @@ if (gnrv('action') == 'login_2fa') {
 			// Sign-in Throttling counts each token attempt before the token is checked.
 			$tfa_throttled = !$tfa_locked && auth_throttle_attempt('2fa', $user['username'], auth_realm_token((int) $user['realm']), userId: (int) $user['id']) !== null;
 
-			if (!$tfa_locked && !$tfa_throttled && $g->checkCode($user['tfa_secret'],  $token)) {
+			// A code and the cookie above count only for an account with an enrolled secret.
+			if ($user['tfa_secret'] == '') {
+				cacti_log("WARNING: User '" . $user['username'] . "' has no enrolled 2FA secret, so no token can be accepted.  An Administrator must use Reset 2FA in User Management before the user can sign in and enroll again.", false, 'AUTH');
+			}
+
+			if (!$tfa_locked && !$tfa_throttled && $user['tfa_secret'] != '' && $g->checkCode($user['tfa_secret'],  $token)) {
 				$_SESSION[SESS_USER_2FA] = time();
 
 				auth_throttle_clear('2fa', $user['username'], auth_realm_token((int) $user['realm']), userId: (int) $user['id']);

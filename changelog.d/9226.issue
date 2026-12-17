@@ -1,0 +1,1 @@
+Report an unknown CPU load, not zero, when the device or its CPU data is missing

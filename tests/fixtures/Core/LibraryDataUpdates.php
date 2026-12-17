@@ -18,12 +18,7 @@ define('CACTI_PATH_LIBRARY', $root . '/lib');
 define('CACTI_PHP_SNMP', false);
 define('VALID_HOST_FIELDS', '(hostname)');
 
-foreach (['Mailer' => \Symfony\Component\Mailer\Mailer::class, 'Email' => \Symfony\Component\Mime\Email::class,
-	'Address'         => \Symfony\Component\Mime\Address::class, 'Transport' => \Symfony\Component\Mailer\Transport::class] as $short => $class) {
-	class_alias($class, __NAMESPACE__ . '\\' . $short);
-}
-
-foreach (['lib/functions.php' => ['mailer', 'repair_system_data_input_methods'], 'lib/utility.php' => ['push_out_host', 'push_out_host_field_column'],
+foreach (['lib/functions.php' => ['repair_system_data_input_methods'], 'lib/utility.php' => ['push_out_host', 'push_out_host_field_column'],
 	'lib/data_query.php'         => ['query_snmp_host', 'data_query_index_lookup', 'data_query_index_exists']] as $file => $functions) {
 	foreach ($functions as $function) {
 		\cacti_fixture_source_function($root . '/' . $file, $function, __NAMESPACE__);
@@ -119,41 +114,7 @@ push_out_host(1);
 check($GLOBALS['writes']['REPLACE INTO data_input_data'] === [[2, 15, 4, 3, 1, 'new.example']], 'Unexpected poller update');
 check(in_array('WARNING: Poller Cache updated Device[1], Field[hostname], Old[old.example], New[new.example]', $GLOBALS['logs'], true), 'Changed host value missing from poller log');
 
-function read_config_option(string $name) : mixed {
-	return ($GLOBALS['options'] ?? ['settings_how' => 0, 'settings_smtp_timeout' => 5])[$name] ?? null;
-}
-
-function parse_email_details(mixed $addresses, int $one = 0) : array {
-	return ['name' => '', 'email' => 'monitor@example.test'];
-}
-
-class SenderChecked extends \RuntimeException {
-}
-
-function add_email_details(array $from, bool &$result, callable $add) : string {
-	check($from === [['name' => '', 'email' => 'monitor@example.test']], 'Missing sender name did not become an empty string');
-	check($add($from[0]['email'], $from[0]['name']), 'Symfony rejected a sender without a display name');
-
-	throw new SenderChecked();
-}
-
-try {
-	mailer('monitor@example.test', []);
-
-	throw new \RuntimeException('Sender was not checked');
-} catch (SenderChecked) {
-}
-
-// An Entra ID mail transport builds its provider with the tenant as a string.
-// The refresh request is sent to a closed local proxy, so the test stays offline
-// and ends in the refresh-failure message.
-$GLOBALS['options'] = ['settings_how' => 3, 'settings_smtp_timeout' => 5, 'settings_oauth2_refresh_token' => 'refresh',
-	'settings_oauth2_provider'           => 'azure', 'settings_oauth2_client_id' => 'id', 'settings_oauth2_client_secret' => 'secret', 'settings_oauth2_tenant_id' => 'tenant'];
-require_once $root . '/lib/CactiOAuth.php';
-class_alias(\CactiOAuth::class, __NAMESPACE__ . '\\CactiOAuth');
-putenv('HTTPS_PROXY=http://127.0.0.1:9');
-check(str_starts_with((string) mailer('monitor@example.test', []), 'OAuth2 token refresh failed'), 'Entra ID refresh failure was not reported');
-unset($GLOBALS['options']);
+require __DIR__ . '/LibraryMailSender.php';
 
 function get_data_query_array(int $query) : array {
 	return ['oid_index' => '.1.2', 'oid_index_parse' => 'OID/REGEXP:.*\.([0-9]+)$',
