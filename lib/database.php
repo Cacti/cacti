@@ -3119,6 +3119,8 @@ function db_get_default_database($db_conn = false) {
 	if (empty($database)) {
 		$database = $database_default;
 	}
+
+	return $database;
 }
 
 /**

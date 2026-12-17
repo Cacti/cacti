@@ -219,4 +219,9 @@ describe('helpers asked about another connection', function () {
 		expect(\cacti_fetch_by_id('note', 1, ['name'], 'id', $this->other))->toBe(['name' => 'second'])
 			->and(\cacti_fetch_by_id('note', 1, ['name']))->toBe(['name' => 'default']);
 	});
+
+	it('db_get_default_database names the database of the connection', function () {
+		expect(\db_get_default_database())->toBe($this->database)
+			->and(\db_get_default_database($this->other))->toBe($this->second);
+	});
 });
