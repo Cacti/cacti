@@ -22,6 +22,8 @@ $removed = [];
 $matches = 0;
 $up_counts = 0;
 $snmp_counts = 0;
+$lookups = [];
+$done = [];
 $hosts = [];
 if (in_array($scenario, ['managed-ip', 'managed-dns', 'deleted'], true)) {
 	$hosts[] = ['id' => 41, 'hostname' => $scenario === 'managed-dns' ? 'managed.example' : $address,
@@ -33,7 +35,7 @@ require dirname(__DIR__) . '/Helpers/SourceSlice.php';
 
 function db_fetch_row_prepared(string $sql, array $params): array {
 	if (str_contains($sql, 'FROM automation_networks')) {
-		return ['dns_servers' => '192.0.2.53', 'enable_netbios' => '',
+		return ['dns_servers' => str_starts_with($GLOBALS['scenario'], 'nodns-') ? '' : '192.0.2.53', 'enable_netbios' => '',
 			'snmp_id' => 7, 'poller_id' => 1, 'site_id' => 0,
 			'ping_retries' => 0, 'ping_port' => 0, 'ping_method' => PING_SNMP,
 			'same_sysname' => $GLOBALS['scenario'] === 'duplicate-allowed' ? 'on' : ''];
@@ -103,6 +105,7 @@ function markIPRunning(string $address, int $network_id): void {
 }
 
 function markIPDone(string $address, int $network_id): void {
+	$GLOBALS['done'][] = $address;
 	throw new RuntimeException('worker-finished');
 }
 
@@ -116,6 +119,7 @@ function automation_valid_snmp_device(array &$device): bool {
 }
 
 function gethostbyaddr(string $address): string {
+	$GLOBALS['lookups'][] = $address;
 	return $address;
 }
 
@@ -170,4 +174,4 @@ try {
 		throw $error;
 	}
 }
-echo json_encode(compact('running', 'snmp', 'claims', 'writes', 'host_adds', 'reruns', 'removed', 'matches', 'up_counts', 'snmp_counts'), JSON_THROW_ON_ERROR), PHP_EOL;
+echo json_encode(compact('running', 'snmp', 'claims', 'writes', 'host_adds', 'reruns', 'removed', 'matches', 'up_counts', 'snmp_counts', 'lookups', 'done'), JSON_THROW_ON_ERROR), PHP_EOL;

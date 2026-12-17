@@ -8,7 +8,8 @@ namespace TreeRuleItemEditFixture;
 /*
  * Opens the Tree Rule action item editor for an item id that does not exist
  * (a stale link) with "Show Created Trees" on, and reports PHP warnings and
- * whether the matching-tree preview was drawn for the missing item.
+ * whether the matching-tree preview was drawn for the missing item. The page
+ * output is returned too, for the inline script it prints.
  */
 
 require dirname(__DIR__, 2) . '/include/global_constants.php';
@@ -85,6 +86,6 @@ set_error_handler(static function (int $errno, string $message): bool {
 
 ob_start();
 automation_tree_rules_item_edit();
-ob_end_clean();
+$script = (string) ob_get_clean();
 
-print json_encode(['warnings' => $warnings, 'previews' => $previews], JSON_THROW_ON_ERROR) . PHP_EOL;
+print json_encode(['warnings' => $warnings, 'previews' => $previews, 'script' => $script], JSON_THROW_ON_ERROR) . PHP_EOL;

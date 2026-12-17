@@ -94,9 +94,22 @@ test('a Tree Rule action item without a field is still saved', function () use (
 });
 
 test('the header query selects NULL for a Tree Rule action item without a field', function (): void {
-	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/api_automation.php');
-	expect(preg_match('/^function create_all_header_nodes\(.*?^\}/ms', $source, $function))->toBe(1)
-		->and($function[0])->toContain("\$sanitized_field = sanitize_sql_column(\$tree_item['field']);")
-		->and($function[0])->toContain("if (\$sanitized_field === '' || !api_automation_column_exists(")
-		->and($function[0])->toContain("\$sql_field = 'NULL AS source ';");
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/tree_header_query_probe.php', ['']);
+	expect($result['error'])->toBe('')
+		->and($result['sql'])->toStartWith('SELECT NULL AS source FROM host')
+		->and($result['target'])->toBeNull();
 });
+
+test('the header query reads a known host field of a Tree Rule action item', function (): void {
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/tree_header_query_probe.php', ['description']);
+	expect($result['error'])->toBe('')
+		->and($result['sql'])->toStartWith('SELECT description AS source FROM host')
+		->and($result['target'])->toBe('core router');
+});
+
+test('the header query does not read an unknown or credential field', function (string $field): void {
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/tree_header_query_probe.php', [$field]);
+	expect($result['error'])->toBe('')
+		->and($result['sql'])->toStartWith('SELECT NULL AS source FROM host')
+		->and($result['target'])->toBeNull();
+})->with(['nosuchcolumn', 'snmp_community', 'description) UNION SELECT 1 --']);
