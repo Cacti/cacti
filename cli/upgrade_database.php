@@ -45,6 +45,7 @@ $cli_upgrade = true;
 $local       = false;
 $session     = array();
 $forcever    = '';
+$force       = false;
 
 if (cacti_sizeof($parms)) {
 	foreach($parms as $parameter) {
@@ -61,6 +62,9 @@ if (cacti_sizeof($parms)) {
 				break;
 			case '--forcever':
 				$forcever = $value;
+				break;
+			case '--force':
+				$force = true;
 				break;
 			case '-d':
 			case '--debug':
@@ -92,10 +96,22 @@ if (!$local && $config['poller_id'] > 1) {
 	print 'NOTE: Repairing Tables for Local Database' . PHP_EOL;
 }
 
+/* a registration left under another host name, such as this host's name before
+   it was changed, is kept until its timeout unless --force clears it */
+if ($force) {
+	cacti_process_registry_clear_stale('install', 'master', 0);
+}
+
 /* an installer that is running is changing the version this check reads, so it is
    reported before the version is judged */
 if (!register_process_start('install', 'master', 0, 86400)) {
 	print 'An installation or upgrade is already in progress.' . PHP_EOL;
+
+	if ($force) {
+		print 'Its process is still running on this host, or another process registered first.' . PHP_EOL;
+	} else {
+		print 'If no installation or upgrade is running on any host, rerun with --force to clear its registration.' . PHP_EOL;
+	}
 
 	exit(1);
 }
@@ -283,13 +299,15 @@ function display_version() {
 function display_help () {
 	display_version();
 
-	print PHP_EOL . 'usage: upgrade_database.php [--debug] [--forcever=VERSION]' . PHP_EOL . PHP_EOL;
+	print PHP_EOL . 'usage: upgrade_database.php [--debug] [--force] [--forcever=VERSION]' . PHP_EOL . PHP_EOL;
 	print 'A command line version of the Cacti database upgrade tool.  You must execute' . PHP_EOL;
 	print 'this command as a super user, or someone who can write a PHP session file.' . PHP_EOL;
 	print 'Typically, this user account will be apache, www-run, or root.' . PHP_EOL . PHP_EOL;
 	print 'If you are running a beta or alpha version of Cacti and need to rerun' . PHP_EOL;
 	print 'the upgrade script, simply set the forcever to the previous release.' . PHP_EOL . PHP_EOL;
 	print '--forcever - Force the starting version, say ' . CACTI_VERSION . PHP_EOL;
+	print '--force    - Clear the registration of an installation or upgrade that is not' . PHP_EOL;
+	print '             running on this host. Use it only when no other host runs one' . PHP_EOL;
 	print '--local    - Perform the action on the Remote Data Collector if run from there' . PHP_EOL;
 	print '--debug    - Display verbose output during execution' . PHP_EOL . PHP_EOL;
 }

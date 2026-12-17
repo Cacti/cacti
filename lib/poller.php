@@ -3919,6 +3919,58 @@ function cacti_process_registry_row_held($r) {
 }
 
 /**
+ * Clears a task's registration by hand, for a command line script run with --force. A process
+ * that crashed leaves its row behind, and register_process_start() keeps a row registered under
+ * another host name until its timeout, as a pid cannot be tested on another host. After a host
+ * is renamed, that keeps the task refused for the whole timeout. The operator who asks for
+ * --force vouches that no other host runs the task, so a row from another host is cleared
+ * without a test. A row of this host, or from before host names were recorded, is cleared only
+ * when its pid is not running here; any running process keeps it, whatever program it runs,
+ * except this process, which has not registered yet. Without the posix extension no pid can be
+ * tested, so such a row is cleared too, as register_process_start() would reclaim it. Used as
+ * part of Cacti's lib functionality.
+ *
+ * @param string $tasktype The task type.
+ * @param string $taskname The task name.
+ * @param int $taskid The task id.
+ *
+ * @return bool True when a registration was cleared.
+ */
+function cacti_process_registry_clear_stale($tasktype, $taskname, $taskid = 0) {
+	if (!db_table_exists('processes')) {
+		return false;
+	}
+
+	$r = db_fetch_row_prepared('SELECT *
+		FROM processes
+		WHERE tasktype = ?
+		AND taskname = ?
+		AND taskid = ?',
+		array($tasktype, $taskname, $taskid));
+
+	if (!cacti_sizeof($r)) {
+		return false;
+	}
+
+	$details = sprintf('(%s, %s, %s, Host %s, Process %s, Started %s)', $tasktype, $taskname, $taskid, $r['hostname'] ?? '', cacti_process_pid_for_log($r['pid']), $r['started'] ?? '');
+
+	/* this process has not registered yet, so a row naming its pid was left by a process now gone */
+	if (cacti_process_registry_row_is_local($r) && $r['pid'] != getmypid() && cacti_process_signalable($r['pid'])) {
+		cacti_log('NOTE: Not clearing the process registration, its process is still running on this host! ' . $details, false, 'POLLER');
+
+		return false;
+	}
+
+	if (!cacti_process_registry_retire($r)) {
+		return false;
+	}
+
+	cacti_log('WARNING: Clearing a stale process registration by request! ' . $details, false, 'POLLER');
+
+	return true;
+}
+
+/**
  * Remove registry rows whose process no longer exists on this host. A process that is killed, or
  * a host that restarts, leaves its rows behind now that they are no longer held in memory.
  *

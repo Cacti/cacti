@@ -12,7 +12,8 @@
  *   unreadable  the table's shape cannot be read
  *   legacy      a table that still lacks the hostname column
  *   registry    the registry on a converted table, shared with another host
- *   running     this host's timed-out task whose process still runs */
+ *   running     this host's timed-out task whose process still runs
+ *   force       a registration cleared by hand, as install and upgrade --force do */
 
 if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
@@ -286,6 +287,50 @@ switch ($mode) {
 
 		/* the child sleeps for 30 seconds unless it was signalled */
 		$results['signalled'] = microtime(true) - $started < 10;
+
+		break;
+	case 'force':
+		/* a registration that has not timed out, left by a process that is gone, under the name
+		 * this host had before it was renamed */
+		$GLOBALS['states'] = [STATE_CURRENT];
+
+		$stale = ['id' => 2, 'pid' => GONE_PID, 'tasktype' => 'install', 'taskname' => 'master', 'taskid' => 0, 'timeout' => 86400,
+			'started' => '2026-12-17 10:00:00', 'hostname' => 'previous-name.invalid', 'timeout_exceeded' => 0, 'current_timestamp' => 1700000400];
+
+		/* without --force the task stays refused and nothing is deleted */
+		step(['row' => $stale]);
+		$results['refused']    = done(register_process_start('install', 'master', 0, 86400));
+		step(['row' => $stale]);
+		$results['cleared']    = done(cacti_process_registry_clear_stale('install', 'master', 0));
+		step(['row' => ['hostname' => $here] + $stale]);
+		$results['local_dead'] = done(cacti_process_registry_clear_stale('install', 'master', 0));
+		step(['row' => ['pid' => getmypid(), 'hostname' => $here] + $stale]);
+		$results['own_pid']    = done(cacti_process_registry_clear_stale('install', 'master', 0));
+		step();
+		$results['none']       = done(cacti_process_registry_clear_stale('install', 'master', 0));
+		step(['row' => $stale, 'affected' => 0]);
+		$results['raced']      = done(cacti_process_registry_clear_stale('install', 'master', 0));
+		step(['row' => $stale, 'table_exists' => false]);
+		$results['no_table']   = done(cacti_process_registry_clear_stale('install', 'master', 0));
+
+		/* a pid that cannot name a process is cleared, and PID 1 always runs */
+		foreach (['pid_zero' => 0, 'pid_wide' => 4294967295, 'pid_one' => 1] as $name => $pid) {
+			step(['row' => ['pid' => $pid, 'hostname' => $here] + $stale]);
+			$results[$name] = done(cacti_process_registry_clear_stale('install', 'master', 0));
+		}
+
+		/* a process of this host that still runs, whatever script it runs, keeps its row */
+		$child = proc_open([PHP_BINARY, __FILE__, 'sleep'], [], $pipes);
+		$pid   = proc_get_status($child)['pid'];
+		usleep(200000);
+
+		step(['row' => ['pid' => $pid, 'hostname' => $here] + $stale]);
+		$results['live']        = done(cacti_process_registry_clear_stale('install', 'master', 0));
+		step(['row' => ['pid' => $pid, 'hostname' => ''] + $stale]);
+		$results['live_legacy'] = done(cacti_process_registry_clear_stale('install', 'master', 0));
+
+		proc_terminate($child);
+		proc_close($child);
 
 		break;
 	default:

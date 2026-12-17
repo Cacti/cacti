@@ -175,11 +175,23 @@ include_once($config['base_path'] . '/lib/installer.php');
 require_once($config['base_path'] . '/lib/poller.php');
 include_once($config['base_path'] . '/lib/utility.php');
 
-/* One installer at a time, as install/background.php does. Dead processes are
- * reclaimed by register_process_start() through its PID-liveness check, and the
- * shutdown function also runs on the exit() calls below. */
+/* One installer at a time, as install/background.php does. A registration this
+ * host left behind is reclaimed by register_process_start() once its process has
+ * exited. One under another host name, such as this host's name before it was
+ * changed, is kept until its timeout unless --force clears it. The shutdown
+ * function also runs on the exit() calls below. */
+if ($force_install) {
+	cacti_process_registry_clear_stale('install', 'master', '0');
+}
+
 if (!register_process_start('install', 'master', '0', 86400)) {
 	print 'An Installation was already in progress' . PHP_EOL;
+
+	if ($force_install) {
+		print 'Its process is still running on this host, or another process registered first' . PHP_EOL;
+	} else {
+		print 'If no installation or upgrade is running on any host, rerun with --force to clear its registration' . PHP_EOL;
+	}
 
 	exit(1);
 }
@@ -434,7 +446,9 @@ function display_help () {
 	print '  -d  | --debug           - Display verbose output during execution' . PHP_EOL;
 	print '  -h  | --help            - Display this help' . PHP_EOL;
 	print '  -v  | --version         - Display version' . PHP_EOL;
-	print '  -f  | --force           - Override certain safety checks' . PHP_EOL;
+	print '  -f  | --force           - Override certain safety checks, and clear the' . PHP_EOL;
+	print '                            registration of an installation that is not running' . PHP_EOL;
+	print '                            on this host. Use it only when no other host runs one' . PHP_EOL;
 	print PHP_EOL . 'Required:' . PHP_EOL;
 	print '  --accept-eula           - Accept the End User License Agreement' . PHP_EOL;
 	print '  --install               - Perform the installation' . PHP_EOL;

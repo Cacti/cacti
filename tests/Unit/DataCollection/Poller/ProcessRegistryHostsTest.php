@@ -198,3 +198,35 @@ test('this host\'s timed-out task whose process still runs is signalled, retired
 		->and($sql)->toContain('DELETE FROM processes WHERE id = ? AND tasktype = ? AND taskname = ? AND taskid = ? AND pid = ?')
 		->and(end($sql))->toStartWith('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, timeout, hostname');
 });
+
+test('a stale registration under a previous host name holds the task until it is cleared by hand', function () {
+	$force = probe('force');
+
+	expect($force['refused']['result'])->toBeFalse()
+		->and(statements($force['refused']))->not->toContain('DELETE FROM processes WHERE id = ? AND tasktype = ? AND taskname = ? AND taskid = ? AND pid = ?')
+		->and($force['cleared']['result'])->toBeTrue()
+		->and(end($force['cleared']['sql']))->toBe(['DELETE FROM processes WHERE id = ? AND tasktype = ? AND taskname = ? AND taskid = ? AND pid = ?', [2, 'install', 'master', 0, 999999999]])
+		->and($force['cleared']['log'])->toBe(['WARNING: Clearing a stale process registration by request! (install, master, 0, Host previous-name.invalid, Process 999999999, Started 2026-12-17 10:00:00)']);
+});
+
+test('clearing by hand removes this host\'s row whose process is gone, and reports a row it did not remove', function () {
+	$force = probe('force');
+
+	expect($force['local_dead']['result'])->toBeTrue()
+		->and($force['local_dead']['log'][0])->toContain('Host ' . host() . ', Process 999999999')
+		->and($force['own_pid']['result'])->toBeTrue()
+		->and($force['none'])->toBe(['result' => false, 'sql' => [$force['none']['sql'][0]], 'log' => []])
+		->and($force['raced']['result'])->toBeFalse()
+		->and($force['raced']['log'])->toBe([])
+		->and($force['pid_zero']['result'])->toBeTrue()
+		->and($force['pid_wide']['result'])->toBeTrue()
+		->and($force['no_table'])->toBe(['result' => false, 'sql' => [], 'log' => []]);
+});
+
+test('clearing by hand never removes the row of a process that still runs on this host', function ($case) {
+	$live = probe('force')[$case];
+
+	expect($live['result'])->toBeFalse()
+		->and(statements($live))->each->not->toStartWith('DELETE')
+		->and($live['log'][0])->toStartWith('NOTE: Not clearing the process registration, its process is still running on this host!');
+})->with(['live', 'live_legacy', 'pid_one']);
