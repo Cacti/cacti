@@ -75,3 +75,30 @@ test('a correct login keeps a current hash', function () {
 	expect($r['updates'])->toBe(0);
 	expect($r['stored'])->toBe($r['before']);
 });
+
+test('an older hash of a cut password is replaced by one of the same password', function () {
+	$r = local_auth_decoy_probe('cut');
+
+	expect($r['success'])->toBeTrue();
+	expect($r['updates'])->toBe(1);
+	expect(password_verify(str_repeat('a', 25), $r['stored']))->toBeTrue();
+	expect(password_verify(str_repeat('a', 25) . 'typing error', $r['stored']))->toBeFalse();
+});
+
+test('an older hash of a whole long password is replaced by one of the whole password', function () {
+	$r = local_auth_decoy_probe('long');
+
+	expect($r['success'])->toBeTrue();
+	expect($r['updates'])->toBe(1);
+	expect(password_verify(str_repeat('a', 25) . 'the rest', $r['stored']))->toBeTrue();
+	expect(password_verify(str_repeat('a', 25), $r['stored']))->toBeFalse();
+});
+
+test('the password rules apply to the part of a cut password that matched', function () {
+	$r = local_auth_decoy_probe('cut-policy');
+
+	expect($r['success'])->toBeTrue();
+	// the one write asks for a new password, the stored hash stays
+	expect($r['updates'])->toBe(1);
+	expect($r['stored'])->toBe($r['before']);
+});

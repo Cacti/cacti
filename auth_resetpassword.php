@@ -22,9 +22,23 @@
  +-------------------------------------------------------------------------+
 */
 
+use Cacti\Auth\PasswordResetPolicy;
+
 require('./include/global.php');
 
 set_default_action('formidentity');
+
+// a list posted in place of the text is read as empty, as on the sign-in form
+foreach (['identity', 'hash', 'password', 'password_confirm'] as $field) {
+	if (!is_string(gnrv($field))) {
+		srv($field, '');
+	}
+}
+
+// a hash that Cacti cannot have sent is an incorrect link, not an input error
+if (preg_match('/^[a-zA-Z0-9]+$/D', gnrv('hash')) !== 1) {
+	srv('hash', '');
+}
 
 $action       = grv('action');
 $errorMessage = '';
@@ -51,13 +65,15 @@ switch ($action) {
 			LIMIT 1',
 			[$user_hash]);
 
-		if (!is_array($hash) || !hash_equals((string) $hash['hash'], (string) $user_hash)) {
-			$errorMessage = "<span class='badpassword_message'>" . __('Incorrect resetlink hash') . '</span>';
+		if (!is_array($hash) || $hash === [] || !hash_equals((string) $hash['hash'], (string) $user_hash)) {
+			$errorMessage = __('Incorrect resetlink hash');
 			$action       = 'formidentity';
 		}
 
 		break;
 	case 'resetrequest': // try to find user in db. If yes and has email, send resetlink
+		csrf_require_post();
+
 		$user     = [];
 		$identity = gnrv('identity');
 
@@ -65,8 +81,7 @@ switch ($action) {
 		// A throttled request gets the same reply and sends no mail.
 		$throttled = auth_throttle_attempt('reset', $identity, 'local') !== null;
 
-		if (!$throttled && (filter_var($identity, FILTER_VALIDATE_EMAIL) ||
-			gfrv('identity', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '/^[a-zA-Z0-9]+$/']]))) {
+		if (!$throttled && PasswordResetPolicy::acceptsIdentity($identity)) {
 			$user = db_fetch_row_prepared('SELECT id, username, email_address
 				FROM user_auth
 				WHERE (username = ? OR email_address = ?)
@@ -100,11 +115,13 @@ switch ($action) {
 			cacti_log(sprintf('NOTE: Reset password request for unknown user "%s" from IP %s', db_qstr($identity), get_client_addr()), false, 'SYSTEM');
 		}
 
-		$errorMessage = "<span class='badpassword_message'>" . __('Reset password token was sent. Check your mailbox') . '</span>';
+		$errorMessage = __('Reset password token was sent. Check your mailbox');
 		$action       = 'formidentity';
 
 		break;
 	case 'resetpassword': // check and save new password
+		csrf_require_post();
+
 		$user_hash = gfrv('hash', FILTER_VALIDATE_REGEXP, ['options' => ['regexp' => '/^[a-zA-Z0-9]+$/']]);
 
 		$hash = db_fetch_row_prepared('SELECT *
@@ -114,8 +131,8 @@ switch ($action) {
 			LIMIT 1',
 			[$user_hash]);
 
-		if (!is_array($hash) || !hash_equals((string) $hash['hash'], (string) $user_hash)) {
-			$errorMessage = "<span class='badpassword_message'>" . __('Incorrect resetlink hash') . '</span>';
+		if (!is_array($hash) || $hash === [] || !hash_equals((string) $hash['hash'], (string) $user_hash)) {
+			$errorMessage = __('Incorrect resetlink hash');
 			$action       = 'formidentity';
 
 			break;
@@ -129,7 +146,7 @@ switch ($action) {
 			[$hash['user_id']]);
 
 		if (!cacti_sizeof($user)) {
-			$errorMessage = "<span class='badpassword_message'>" . __('Password reset is not available for this account.') . '</span>';
+			$errorMessage = __('Password reset is not available for this account.');
 			$action       = 'formidentity';
 
 			break;
@@ -144,7 +161,7 @@ switch ($action) {
 
 		// Check new password passes basic checks
 		if ($error != 'ok') {
-			$errorMessage = "<span class='badpassword_message'>$error</span>";
+			$errorMessage = $error;
 			$action       = 'formreset';
 
 			break;
@@ -152,14 +169,15 @@ switch ($action) {
 
 		// Check user password history
 		if (!secpass_check_history($user['id'], $password)) {
-			$action = 'formreset';
+			$errorMessage = __('You cannot use a previously entered password!');
+			$action       = 'formreset';
 
 			break;
 		}
 
 		// Password and Confirmed password checks
 		if ($password !== $password_confirm) {
-			$errorMessage = "<span class='badpassword_message'>" . __('Your new passwords do not match, please retype.') . '</span>';
+			$errorMessage = __('Your new passwords do not match, please retype.');
 			$action       = 'formreset';
 
 			break;
@@ -167,7 +185,7 @@ switch ($action) {
 
 		// Check new password does not match stored password
 		if (compat_password_verify($password, $user['password'])) {
-			$errorMessage = "<span class='badpassword_message'>" . __('Your new password cannot be the same as the old password. Please try again.') . '</span>';
+			$errorMessage = __('Your new password cannot be the same as the old password. Please try again.');
 			$action       = 'formreset';
 
 			break;
@@ -178,7 +196,7 @@ switch ($action) {
 			db_check_password_length();
 
 			if (!db_begin_transaction()) {
-				$errorMessage = "<span class='badpassword_message'>" . __('Unable to securely consume the password reset link.') . '</span>';
+				$errorMessage = __('Unable to securely consume the password reset link.');
 				$action       = 'formidentity';
 
 				break;
@@ -203,7 +221,7 @@ switch ($action) {
 			if ((int) $locked_user !== (int) $user['id'] ||
 				(int) $locked_token_user !== (int) $user['id']) {
 				db_rollback_transaction();
-				$errorMessage = "<span class='badpassword_message'>" . __('Incorrect resetlink hash') . '</span>';
+				$errorMessage = __('Incorrect resetlink hash');
 				$action       = 'formidentity';
 
 				break;
@@ -249,9 +267,9 @@ switch ($action) {
 			}
 
 			$reset_ok = $reset_ok && db_execute_prepared('INSERT IGNORE INTO user_log
-				(username, result, time, ip)
-				VALUES (?, 3, NOW(), ?)',
-				[$user['username'], get_client_addr()]) !== false;
+				(username, user_id, result, time, ip)
+				VALUES (?, ?, 3, NOW(), ?)',
+				[$user['username'], $locked_user, get_client_addr()]) !== false;
 
 			$reset_ok = $reset_ok && db_execute_prepared("UPDATE user_auth
 				SET must_change_password = '', password = ?
@@ -266,7 +284,7 @@ switch ($action) {
 
 			if (!$reset_ok || !db_commit_transaction()) {
 				db_rollback_transaction();
-				$errorMessage = "<span class='badpassword_message'>" . __('Unable to securely consume the password reset link.') . '</span>';
+				$errorMessage = __('Unable to securely consume the password reset link.');
 				$action       = 'formidentity';
 
 				break;
@@ -278,8 +296,8 @@ switch ($action) {
 
 			exit;
 		} else {
-			$action = 'resetpassword';
-			$return = CACTI_PATH_URL . 'resetpassword.php';
+			$errorMessage = __('Please enter your new Cacti password.');
+			$action       = 'formreset';
 		}
 
 		break;
@@ -333,7 +351,7 @@ html_auth_header('reset_password', __('Reset Password'), __('Reset Password'), $
 		<tr>
 		<td class='nowrap' colspan='2'>
 			<label for='identity'><?php print __esc('Username'); ?></label>
-			<input type='text' class='ui-state-default ui-corner-all' id='identity' name='identity' size='25' maxlength='50'></td>
+			<input type='text' class='ui-state-default ui-corner-all' id='identity' name='identity' size='25' maxlength='128'></td>
 		</tr>
 	<tr>
 		<td colspan='2' class='nowrap'>
@@ -353,13 +371,13 @@ if ($action == 'formreset') {?>
 	<tr>
 		<td><label for='password'><?php print __('New password'); ?></label></td>
 		<td class='nowrap'>
-			<input type='password' class='ui-state-default ui-corner-all' id='password' name='password' autocomplete='off' size='15' maxlength='25' placeholder='********'><?php print display_tooltip($secpass_tooltip); ?>
+			<input type='password' class='ui-state-default ui-corner-all' id='password' name='password' autocomplete='off' size='15' placeholder='********'><?php print display_tooltip($secpass_tooltip); ?>
 		</td>
 	</tr>
 	<tr>
 		<td><label for='password_confirm'><?php print __('Confirm password'); ?></label></td>
 		<td class='nowrap'>
-			<input type='password' class='ui-state-default ui-corner-all' id='password_confirm' name='password_confirm' autocomplete='off' size='15' maxlength='25' placeholder='********'>
+			<input type='password' class='ui-state-default ui-corner-all' id='password_confirm' name='password_confirm' autocomplete='off' size='15' placeholder='********'>
 		</td>
 	</tr>
 	<tr>
