@@ -10,9 +10,10 @@ seeded .all-contributorsrc. Known limitations:
 - Badges are only ever added. A badge that a person should not have has to be
   removed from .all-contributorsrc by hand, and comes back on the next run if
   the rules below still award it.
-- The manually curated ordering (founders/emeritus, active developers,
-  honorable mentions, then by contribution count) is preserved as-is. New
-  contributors are appended at the end, not re-sorted into a tier.
+- People credited in about.php come first, in its groups, and everyone else
+  follows. Each group is sorted by activity_score(). The order is refreshed
+  only together with a new person or badge, so that commits alone do not open
+  a pull request every time somebody overtakes somebody else.
 - "review" badges come from the most recently updated merged PRs only (see
   REVIEW_PR_PAGES below), not full repo history, to keep the GraphQL query
   cheap enough to run daily.
@@ -25,11 +26,16 @@ import math
 import os
 import re
 import subprocess
+from collections import Counter
 from pathlib import Path
 
 REPO = os.environ.get("GITHUB_REPOSITORY") or "Cacti/cacti"
 CONTRIBUTORSRC = Path(".all-contributorsrc")
 README = Path("README.md")
+ABOUT = Path("about.php")
+
+# about.php headings, in the order their members are listed in the README.
+ABOUT_GROUPS = ["Emeritus Members", "Active Developers", "Honorable Mentions"]
 
 REVIEW_PR_PAGES = 5
 REVIEW_PR_PAGE_SIZE = 50
@@ -179,18 +185,19 @@ def git_commits() -> list[dict]:
     """Non-merge commits of the checked-out branch, newest first."""
     # NUL is the one character a commit name or message cannot contain.
     raw = run(
-        ["git", "-c", "core.quotepath=off", "log", "--no-merges", "--name-only"]
-        + ["--pretty=format:%x00%H%x00%an%x00%ae%x00%s"]
+        ["git", "-c", "core.quotepath=off", "log", "--no-merges", "--name-only", "--date=format:%Y-%m"]
+        + ["--pretty=format:%x00%H%x00%ad%x00%an%x00%ae%x00%s"]
     )
     fields = raw.split("\0")[1:]
     commits = []
-    for sha, name, email, rest in zip(*[iter(fields)] * 4, strict=True):
+    for sha, month, name, email, rest in zip(*[iter(fields)] * 5, strict=True):
         subject, *paths = rest.split("\n")
         if BRANCH_MERGE_RE.search(subject):
             continue
         commits.append(
             {
                 "sha": sha,
+                "month": month,
                 "name": name.strip().lower(),
                 "email": email.strip().lower(),
                 "paths": {path.strip() for path in paths if path.strip()},
@@ -277,12 +284,50 @@ def contributor_commits(contributor: dict, authors: dict[str, dict[str, list[dic
     return list(commits.values())
 
 
-def refresh_path_badges(config: dict, evidence: dict | None = None) -> bool:
+def activity_score(commits: list[dict]) -> float:
+    """Add up log2(1 + commits) over the months with commits.
+
+    Every active month counts, and further commits in the same month count
+    less and less, so splitting work into small commits gains little.
+    """
+    months = Counter(commit["month"] for commit in commits)
+    return sum(math.log2(1 + count) for count in months.values())
+
+
+def about_groups() -> list[set[str]]:
+    """Names credited in about.php, one set per entry in ABOUT_GROUPS."""
+    text = ABOUT.read_text(encoding="utf-8")
+    groups = []
+    for heading in ABOUT_GROUPS:
+        block = re.search(rf"__\('{heading}'\).*?<ul[^>]*>(.*?)</ul>", text, re.DOTALL)
+        if block is None:
+            raise RuntimeError(f"about.php has no '{heading}' list")
+        # "Chris Bell (Windows) <i>(BSOD2600)</i>" credits Chris Bell.
+        groups.append({entry.split(" (")[0].strip() for entry in re.findall(r"<li>([^<]+)<i>", block[1])})
+    return groups
+
+
+def order_contributors(config: dict, scores: dict[str, float]) -> None:
+    groups = about_groups()
+
+    def rank(contributor: dict) -> tuple[int, float]:
+        name = contributor.get("name", "")
+        group = next((i for i, names in enumerate(groups) if name in names), len(groups))
+        return group, -scores.get(contributor["login"], 0.0)
+
+    # The sort is stable, so ties keep the order they had.
+    config["contributors"].sort(key=rank)
+
+
+def refresh_path_badges(config: dict, evidence: dict | None = None, scores: dict | None = None) -> bool:
     authors = load_author_activity()
     changed = False
     for contributor in config["contributors"]:
         sources: dict[str, list[str]] = {}
-        for commit in contributor_commits(contributor, authors):
+        commits = contributor_commits(contributor, authors)
+        if scores is not None:
+            scores[contributor["login"]] = activity_score(commits)
+        for commit in commits:
             for badge in badges_for(commit):
                 sources.setdefault(badge, []).append(commit["sha"][:10])
         if evidence is not None:
@@ -451,10 +496,11 @@ def main() -> None:
     config = load_contributors()
     before = {c["login"]: set(c["contributions"]) for c in config["contributors"]}
     evidence: dict[str, dict[str, list[str]]] = {}
+    scores: dict[str, float] = {}
 
     changed = False
     changed |= merge_new_contributors(config)
-    changed |= refresh_path_badges(config, evidence)
+    changed |= refresh_path_badges(config, evidence, scores)
     changed |= refresh_review_badges(config, evidence)
 
     summary = os.environ.get("CONTRIBUTOR_SUMMARY")
@@ -465,6 +511,7 @@ def main() -> None:
         print("no contributor changes detected")
         return
 
+    order_contributors(config, scores)
     CONTRIBUTORSRC.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     update_readme(config)
     print("contributors updated")

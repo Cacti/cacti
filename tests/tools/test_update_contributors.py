@@ -19,13 +19,13 @@ TOOL = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(TOOL)
 
 
-def commit(sha, *paths, subject='change'):
-    return {'sha': sha, 'paths': set(paths), 'messages': [subject]}
+def commit(sha, *paths, subject='change', month='2026-01'):
+    return {'sha': sha, 'month': month, 'paths': set(paths), 'messages': [subject]}
 
 
 def record(sha, name, email, subject, *paths):
     """One commit as git log prints it for the script."""
-    return ''.join('\0' + field for field in [sha, name, email, subject + '\n' + ''.join(p + '\n' for p in paths) + '\n'])
+    return ''.join('\0' + field for field in [sha, '2026-01', name, email, subject + '\n' + ''.join(p + '\n' for p in paths) + '\n'])
 
 
 def activity_for(log, logins):
@@ -77,6 +77,7 @@ class LoginMatchTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             env = {**os.environ, 'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_SYSTEM': os.devnull,
                    'GIT_AUTHOR_NAME': 'Al Example', 'GIT_AUTHOR_EMAIL': 'Al@example.com',
+                   'GIT_AUTHOR_DATE': '2026-03-15T12:00:00Z',
                    'GIT_COMMITTER_NAME': 'Al Example', 'GIT_COMMITTER_EMAIL': 'al@example.com'}
 
             def git(*args):
@@ -104,9 +105,9 @@ class LoginMatchTest(unittest.TestCase):
             finally:
                 os.chdir(previous)
         self.assertEqual(
-            sorted((c['messages'], sorted(c['paths']), c['name'], c['email']) for c in commits),
-            [(['first'], ['lib/a.php'], 'al example', 'al@example.com'),
-             (['second'], ['locales/po/espa\u00f1ol.po'], 'al example', 'al@example.com')])
+            sorted((c['messages'], sorted(c['paths']), c['name'], c['email'], c['month']) for c in commits),
+            [(['first'], ['lib/a.php'], 'al example', 'al@example.com', '2026-03'),
+             (['second'], ['locales/po/espa\u00f1ol.po'], 'al example', 'al@example.com', '2026-03')])
 
     def test_lookup_leaves_out_commits_github_does_not_have(self):
         answer = json.dumps({'data': {'repository': {'c0': None, 'c1': {'author': None}}}})
@@ -158,7 +159,39 @@ class SecondAccountTest(unittest.TestCase):
         self.assertEqual(config['contributors'][0]['contributions'], ['code', 'review'])
 
 
+class OrderTest(unittest.TestCase):
+    def test_each_month_counts_and_extra_commits_in_it_count_less(self):
+        steady = [commit(f'a{i}', month=f'2026-0{i}') for i in range(1, 4)]
+        burst = [commit(f'b{i}') for i in range(3)]
+        self.assertEqual(TOOL.activity_score(steady), 3)
+        self.assertEqual(TOOL.activity_score(burst), 2)
+        self.assertEqual(TOOL.activity_score([]), 0)
+
+    def test_about_groups_come_first_then_score_then_the_old_order(self):
+        people = [('tie-a', 'A'), ('mention', 'Chris Bell'), ('tie-b', 'B'), ('busy', 'C'),
+                  ('dev-low', 'Jing Chen'), ('emeritus', 'Andy Blyler'), ('dev-high', 'Larry Adams')]
+        config = {'contributors': [{'login': login, 'name': name} for login, name in people]}
+        TOOL.order_contributors(config, {'busy': 99.0, 'dev-low': 1.0, 'dev-high': 2.0, 'tie-a': 1.0, 'tie-b': 1.0})
+        self.assertEqual([c['login'] for c in config['contributors']],
+                         ['emeritus', 'dev-high', 'dev-low', 'mention', 'busy', 'tie-a', 'tie-b'])
+
+    def test_a_missing_about_group_stops_the_job(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            about = Path(scratch) / 'about.php'
+            about.write_text("__('Active Developers') <ul><li>Al <i>(al)</i></li></ul>", encoding='utf-8')
+            with mock.patch.object(TOOL, 'ABOUT', about), self.assertRaisesRegex(RuntimeError, 'Emeritus Members'):
+                TOOL.about_groups()
+
+
 class ContributorListTest(unittest.TestCase):
+    def test_everyone_credited_in_about_is_listed_by_that_name(self):
+        root = Path(__file__).resolve().parents[2]
+        people = json.loads((root / '.all-contributorsrc').read_text(encoding='utf-8'))['contributors']
+        with mock.patch.object(TOOL, 'ABOUT', root / 'about.php'):
+            groups = TOOL.about_groups()
+        self.assertTrue(all(groups), groups)
+        self.assertEqual(set().union(*groups) - {person['name'] for person in people}, set())
+
     def test_nobody_is_listed_twice(self):
         root = Path(__file__).resolve().parents[2]
         people = json.loads((root / '.all-contributorsrc').read_text(encoding='utf-8'))['contributors']
@@ -218,6 +251,7 @@ class SummaryTest(unittest.TestCase):
                     mock.patch.object(TOOL, 'fetch_current_contributors', return_value=[{'login': 'newbie'}]), \
                     mock.patch.object(TOOL, 'load_author_activity', return_value=authors), \
                     mock.patch.object(TOOL, 'fetch_reviewers', return_value=reviews or {}), \
+                    mock.patch.object(TOOL, 'ABOUT', SCRIPT.parents[2] / 'about.php'), \
                     mock.patch.object(TOOL, 'update_readme'), \
                     mock.patch.dict('os.environ', {'CONTRIBUTOR_SUMMARY': str(summary)}), \
                     contextlib.redirect_stdout(io.StringIO()):
