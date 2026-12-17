@@ -1,0 +1,1 @@
+Refuse web requests for the build, cache, formats, lib, misc, resource and service directories
