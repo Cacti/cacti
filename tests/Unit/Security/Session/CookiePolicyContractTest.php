@@ -101,8 +101,8 @@ test('2FA cookie binds user time user-agent and secret and has bounded parsing',
 	$cookie_sources = cacti_test_cookie_sources();
 	expect($cookie_sources['tfa'])->toContain("explode(':', \$_COOKIE[session_name() . '_otp'], 2)")
 		->toContain('cacti_count($tfaCookie) == 2')
-		->toContain("hash_hmac('sha1', \$user['username'] . ':' . \$tfaMins . ':' . \$tfaCookieTime . ':' . \$_SERVER['HTTP_USER_AGENT'], \$user['tfa_secret'])")
-		->toContain("cacti_cookie_set(session_name() . '_otp', \$cookie, time() + (\$cookie_lifetime))");
+		->toContain("hash_hmac('sha1', \$user['username'] . ':' . \$tfaMins . ':' . \$tfaCookieTime . ':' . (\$_SERVER['HTTP_USER_AGENT'] ?? ''), \$user['tfa_secret'])")
+		->toContain("cacti_cookie_set(session_name() . '_otp', \$cookie, time() + \$tfaLifetime)");
 });
 
 test('logout revokes the server token before clearing browser cookies', function () : void {

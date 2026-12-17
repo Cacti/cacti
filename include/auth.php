@@ -82,7 +82,7 @@ if ($auth_method != AUTH_METHOD_BASIC) {
 		if ($cookie_user !== false) {
 			if (cacti_auth_transition((int) $cookie_user, 'cookie_restore')) {
 				$_SESSION[SESS_USER_ID]     = $cookie_user;
-				$_SESSION[SESS_USER_AGENT]  = $_SERVER['HTTP_USER_AGENT'];
+				$_SESSION[SESS_USER_AGENT]  = $_SERVER['HTTP_USER_AGENT'] ?? '';
 				$_SESSION[SESS_CLIENT_ADDR] = get_client_addr();
 
 				// rotate the token only for a session that was accepted
@@ -195,7 +195,7 @@ if ($auth_method == AUTH_METHOD_BASIC) {
 			}
 
 			$_SESSION[SESS_USER_ID]     = $current_user['id'];
-			$_SESSION[SESS_USER_AGENT]  = $_SERVER['HTTP_USER_AGENT'];
+			$_SESSION[SESS_USER_AGENT]  = $_SERVER['HTTP_USER_AGENT'] ?? '';
 			$_SESSION[SESS_CLIENT_ADDR] = get_client_addr();
 
 			// Bind the session to the raw upstream name, as auth_login.php does.
@@ -275,7 +275,7 @@ if (isset($guest_account)) {
 	if (!empty($guest_user_id)) {
 		if (empty($_SESSION[SESS_USER_ID])) {
 			$_SESSION[SESS_USER_ID]     = $guest_user_id;
-			$_SESSION[SESS_USER_AGENT]  = $_SERVER['HTTP_USER_AGENT'];
+			$_SESSION[SESS_USER_AGENT]  = $_SERVER['HTTP_USER_AGENT'] ?? '';
 			$_SESSION[SESS_CLIENT_ADDR] = get_client_addr();
 
 			// the theme and language cached before sign-in belong to no user
@@ -324,11 +324,15 @@ if (empty($_SESSION[SESS_USER_ID])) {
 
 	exit;
 } else {
+	// the Token Lifetime ends a verification in an open session too
+	if (read_config_option('secpass_2fa_enabled') == 'on' && auth_second_factor_expired()) {
+		unset($_SESSION[SESS_USER_2FA]);
+	}
+
 	if (empty($_SESSION[SESS_USER_2FA]) && db_column_exists('user_auth', 'tfa_enabled')) {
 		if (read_config_option('secpass_2fa_enabled') == 'on') {
 			if (is_2fa_enabled($_SESSION[SESS_USER_ID])) {
-				header('Location: ' . CACTI_PATH_URL . 'auth_2fa.php');
-				exit;
+				auth_demand_second_factor(!empty($auth_json), !empty($auth_text));
 			} else {
 				$_SESSION[SESS_USER_2FA] = time();
 			}

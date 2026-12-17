@@ -73,8 +73,7 @@ final class CactiPath {
 
 		// A service account often has no HOME; ask the password database about the effective user.
 		if (!$home && function_exists('posix_getpwuid') && function_exists('posix_geteuid')) {
-			$entry = posix_getpwuid(posix_geteuid());
-			$home  = is_array($entry) ? $entry['dir'] : '';
+			$home = posix_getpwuid(posix_geteuid())['dir'] ?? null;
 		}
 
 		if (!$home || str_starts_with($home, '~')) {
@@ -136,13 +135,9 @@ final class CactiPath {
 		$result = '';
 
 		foreach ($paths as $path) {
-			if ($path === '') {
-				continue;
-			}
-
 			if ($result === '' || str_ends_with($result, '://')) {
 				$result .= $path;
-			} else {
+			} elseif (strlen($path)) {
 				$result .= (str_ends_with($result, '/') ? '' : '/') . ltrim($path, '/');
 			}
 		}
@@ -166,7 +161,7 @@ final class CactiPath {
 	 */
 	public static function isWithin(string $base, string $path, string $separator = DIRECTORY_SEPARATOR): bool {
 		// data: and the like work as streams without '//'; X:name means the drive's current directory.
-		if ($base === '' || $path === '' || str_contains($base . $path, "\0")
+		if ($base === '' || $path === '' || str_contains($base, "\0") || str_contains($path, "\0")
 			|| preg_match(self::SCHEME, $base) || preg_match(self::SCHEME, $path)
 			|| preg_match('~^(?:data|php|phar|glob|zip):~i', $path)
 			|| ($separator === '\\' && preg_match('~^[a-zA-Z]:(?![/\\\\])~', $path))) {

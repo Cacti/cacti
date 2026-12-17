@@ -28,6 +28,9 @@ function aggregate_error_handler() : bool {
 	return false;
 }
 
+require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
+// the real list binder, so each IN list reaches the recorded statement as placeholders
+cacti_fixture_source_function($root . '/lib/database.php', 'db_in_params', '');
 cacti_fixture_stub_functions(cacti_fixture_called_functions($source, []), '');
 require_once $source;
 
@@ -170,8 +173,9 @@ agg_check($GLOBALS['fx']['saves'][0][1]['text_format'] === 'pre', 'an empty text
 $stored = ['aggregate_template_id' => 3, 'graph_templates_item_id' => 7, 'sequence' => 1, 't_text_format' => 'on', 'text_format' => 'T', 't_legend' => 'on', 'legend' => 'L'];
 agg_scenario();
 agg_check(aggregate_graph_items_save([$stored], 'aggregate_graph_templates_item') === true, 'items are saved');
+$deletes    = cacti_fixture_stub_arguments('db_execute_prepared');
 $statements = array_column(cacti_fixture_stub_arguments('db_execute'), 0);
-agg_check(str_contains($statements[0], 'DELETE FROM aggregate_graph_templates_item WHERE aggregate_template_id=3') && str_contains($statements[1], "'on', 'T', 'on', 'L'"), 'the old items are replaced with the legend overrides');
+agg_check($deletes === [['DELETE FROM aggregate_graph_templates_item WHERE aggregate_template_id = ?', [3]]] && str_contains($statements[0], "'on', 'T', 'on', 'L'"), 'the old items are replaced with the legend overrides');
 agg_check(aggregate_graph_items_save([$stored], 'other_table') === false && aggregate_graph_items_save([['graph_templates_item_id' => 7]], 'aggregate_graph_templates_item') === false, 'an unknown table or an item without an owner is refused');
 $GLOBALS['cacti_fixture_returns']['db_execute'] = 0;
 agg_check(aggregate_graph_items_save([$stored], 'aggregate_graph_templates_item') === false, 'a rejected insert is reported');
