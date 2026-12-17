@@ -3735,6 +3735,27 @@ function cacti_process_registry_ensure_table() {
 }
 
 /**
+ * Whether the process registry table has the hostname column. The table's shape is read here
+ * rather than through db_column_exists(), whose cache keeps a negative answer for the life of the
+ * process: a long-running process that read the table before another process converted it would
+ * otherwise go on registering rows without its host name, and releasing rows another host
+ * registered. Only a positive answer is kept, as the column is never removed. Used as part of
+ * Cacti's lib functionality.
+ *
+ * @return bool True when the table has the hostname column.
+ */
+function cacti_process_registry_has_hostname() {
+	static $present = false;
+
+	if (!$present) {
+		$state   = cacti_process_registry_table_state();
+		$present = cacti_sizeof($state) > 0 && $state['hostname_column'] > 0;
+	}
+
+	return $present;
+}
+
+/**
  * Returns the name this host records against the process registrations it makes. A pid only
  * means something on the host that issued it, so a row registered by another host that shares
  * the database must not be read against this host's process table.
@@ -3831,9 +3852,11 @@ function cacti_process_registry_local_rows($rows) {
 }
 
 /**
- * Retires the timed-out registrations another host made for a task, without signalling anything.
- * For callers that count registrations rather than reading them, such as a parent waiting for its
- * children to drain after its poller moved host. Used as part of Cacti's lib functionality.
+ * Retires the timed-out registrations for a task that this host did not make, without signalling
+ * anything. That is another host's rows, and rows from before the hostname column existed, whose
+ * pids may belong to another host too. For callers that count registrations rather than reading
+ * them, such as a parent waiting for its children to drain after its poller moved host. Used as
+ * part of Cacti's lib functionality.
  *
  * @param string $tasktype The task type.
  * @param string $taskname The task name.
@@ -3841,14 +3864,14 @@ function cacti_process_registry_local_rows($rows) {
  * @return int The number of rows retired.
  */
 function cacti_process_registry_retire_expired_foreign($tasktype, $taskname) {
-	if (!db_table_exists('processes') || !db_column_exists('processes', 'hostname')) {
+	if (!db_table_exists('processes') || !cacti_process_registry_has_hostname()) {
 		return 0;
 	}
 
 	$deleted = db_execute_prepared('DELETE FROM processes
 		WHERE tasktype = ?
 		AND taskname = ?
-		AND hostname NOT IN (\'\', ?)
+		AND hostname != ?
 		AND UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP()',
 		array($tasktype, $taskname, cacti_process_registry_hostname()));
 
@@ -3861,8 +3884,9 @@ function cacti_process_registry_retire_expired_foreign($tasktype, $taskname) {
  *
  * Only rows this host registered are examined. A row from another host names a pid in that
  * host's process table, and testing it here would remove the registration of a task still
- * running there. Rows without a host name, from before the column existed, are left to their
- * task's timeout for the same reason.
+ * running there. Rows without a host name, from before the column existed, may name such a pid
+ * too, so they are not tested either: once their task's timeout has passed they are retired
+ * without a test, as nothing would retire a row whose task is not started again.
  *
  * Only the existence of the pid is tested. cacti_process_still_running() also compares the
  * target with the calling script, which suits a task checking its own previous run but would
@@ -3879,11 +3903,19 @@ function cacti_process_registry_prune() {
 	}
 
 	/* without the hostname column no row can be told apart from another host's */
-	if (!cacti_process_registry_ensure_table() && !db_column_exists('processes', 'hostname')) {
+	if (!cacti_process_registry_ensure_table() && !cacti_process_registry_has_hostname()) {
 		return 0;
 	}
 
-	$removed   = 0;
+	$removed = 0;
+	$retired = db_execute('DELETE FROM processes
+		WHERE hostname = \'\'
+		AND UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP()');
+
+	if ($retired !== false) {
+		$removed += (int) db_affected_rows();
+	}
+
 	$processes = db_fetch_assoc_prepared('SELECT *
 		FROM processes
 		WHERE hostname = ?',
@@ -4022,7 +4054,7 @@ function register_process($tasktype, $taskname, $taskid, $pid, $timeout) {
 	$params  = array($tasktype, $taskname, $taskid, $pid, $timeout);
 
 	/* a pid only identifies a process on the host that registered it */
-	if (db_column_exists('processes', 'hostname')) {
+	if (cacti_process_registry_has_hostname()) {
 		$columns .= ', hostname';
 		$values  .= ', ?';
 		$params[] = cacti_process_registry_hostname();
@@ -4063,7 +4095,7 @@ function unregister_process($tasktype, $taskname, $taskid = 0, $pid = -1) {
 		return true;
 	}
 
-	if (db_column_exists('processes', 'hostname')) {
+	if (cacti_process_registry_has_hostname()) {
 		$hostname = cacti_process_registry_hostname();
 
 		if ($pid == -1) {
