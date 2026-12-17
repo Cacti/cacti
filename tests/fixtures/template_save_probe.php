@@ -20,6 +20,7 @@ $request = ['save_component_template' => '1', 'id' => $mode === 'existing' ? '8'
 $location = '';
 $saved = [];
 $error = false;
+$filtered = [];
 
 \cacti_fixture_source_function(dirname(__DIR__, 2) . '/automation_templates.php', 'form_save', __NAMESPACE__);
 
@@ -40,6 +41,7 @@ function get_nfilter_request_var(string $name, mixed $default = ''): mixed {
 }
 
 function get_filter_request_var(string $name): int {
+	$GLOBALS['filtered'][] = $name;
 	$GLOBALS['request'][$name] = (int) $GLOBALS['request'][$name];
 	return $GLOBALS['request'][$name];
 }
@@ -73,4 +75,4 @@ function header(string $value): void {
 
 form_save();
 
-print json_encode(['location' => $location, 'saved' => $saved], JSON_THROW_ON_ERROR) . PHP_EOL;
+print json_encode(['location' => $location, 'saved' => $saved, 'filtered' => $filtered], JSON_THROW_ON_ERROR) . PHP_EOL;
