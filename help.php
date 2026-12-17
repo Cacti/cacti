@@ -52,63 +52,33 @@ if (isrv('error')) {
 } elseif (isrv('page')) {
 	gfrv('page', FILTER_CALLBACK, ['options' => 'sanitize_search_string']);
 
-	$page = basename(str_replace('.html', '.md', grv('page')));
+	$page       = help_doc_page_name((string) grv('page'));
+	$local_only = read_config_option('local_documentation') == 'on';
+	$location   = $page === null ? null : help_doc_location($page, $local_only, CACTI_PATH_DOCS, CACTI_PATH_URL . 'docs/');
 
-	$fgc_contextoption = [
-		'ssl' => [
-			'verify_peer'       => true,
-			'verify_peer_name'  => true,
-			'allow_self_signed' => false,
-			'timeout'           => 2,
-			'ignore_errors'     => true
-		],
-		'http' => [
-			'follow_location' => 0
-		]
-	];
+	header('Content-Type: application/json');
 
-	if (read_config_option('local_documentation') != 'on') {
-		$fgc_context   = stream_context_create($fgc_contextoption);
-		$contents      = @file_get_contents('https://docs.cacti.net/' . $page, false, $fgc_context);
-		$response_code = http_response_code();
-	} else {
-		$contents      = '';
-		$response_code = 200;
-	}
-
-	if ($response_code != 200) {
-		print json_encode(
-			[
-				'status'  => 'Not Reachable',
-				'message' => __('The Document page \'%s\' count not be reached.  The Cacti Documentation site is not reachable.  The http error was \'%s\'.  Consider downloading an official release to obtain the latest documentation and hosting the documentation locally.', $page, $response_code)
-			]
-		);
-	} elseif ($contents != '' && !preg_match('/does not appear to exist/i', $contents)) {
+	if ($location !== null) {
 		print json_encode(
 			[
 				'status'   => 'Success',
-				'location' => 'https://docs.cacti.net/' . $page
+				'location' => $location
 			]
 		);
-	} elseif ($contents != '' && preg_match('/does not appear to exist/i', $contents)) {
+	} elseif ($page === null) {
 		print json_encode(
 			[
-				'status'   => 'Not Found',
-				'location' => __esc('The Help File %s was not located on the Cacti Documentation Website.', $page) . '<br><br>' . __esc('Open a ticket at ') . '<a target="_blank" href="https://github.com/cacti/cacti/issues">' . __esc('Cacti GitHub Site') . '</a>.'
-			]
-		);
-	} elseif (file_exists(CACTI_PATH_DOCS . '/' . $page)) {
-		print json_encode(
-			[
-				'status'   => 'Success',
-				'location' => CACTI_PATH_URL . 'docs/' . $page
+				'status'  => 'Not Found',
+				'title'   => __('Help Not Found'),
+				'message' => __('This page has no Help page.')
 			]
 		);
 	} else {
 		print json_encode(
 			[
-				'status'  => 'Not Reachable',
-				'message' => __('The Document page \'%s\' count not be reached locally.', $page, $response_code)
+				'status'  => 'Not Found',
+				'title'   => __('Help Not Found'),
+				'message' => __('The Help page \'%s\' is not in the local documentation.  Download the documentation into the \'docs\' folder, or uncheck \'Local Page Help Only\' to use the Cacti website.', html_escape($page))
 			]
 		);
 	}

@@ -537,9 +537,11 @@ function boost_prepare_process_table() : bool {
 			if ($previous_start_time + $max_run_duration < $start_time) {
 				cacti_log('WARNING: Detected Poller Boost Overrun, Possible Boost Poller Crash', true, 'BOOST SVR');
 
-				admin_email(__('Cacti System Warning'),
-					__('WARNING: Detected Poller Boost Overrun, Possible Boost Poller Crash',
-						'BOOST SVR'));
+				if (debounce_run_notification('boost_overrun', 0)) {
+					admin_email(__('Cacti System Warning'),
+						__('WARNING: Detected Poller Boost Overrun, Possible Boost Poller Crash',
+							'BOOST SVR'));
+				}
 			}
 		}
 	}

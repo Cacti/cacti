@@ -62,8 +62,8 @@ function sig_handler(int $signo) : void {
 			cacti_log('RECOVERY WARNING: Recovery Poller terminated by user', false, 'POLLER');
 
 			// tell the main poller that we are done
-			db_execute(("REPLACE INTO settings (name, value) VALUES ('boost_poller_status', " .
-				"'terminated - end time:") . date('Y-m-d G:i:s') . "')");
+			db_execute_prepared("REPLACE INTO settings (name, value) VALUES ('boost_poller_status', ?)",
+				['terminated - end time:' . date('Y-m-d G:i:s')]);
 
 			exit;
 		default:
@@ -273,16 +273,30 @@ if ($run) {
 
 	poller_push_reindex_data_to_poller(0, 0, true);
 
+	// the Admin Notifications recorded while offline join those of the main Cacti server
+	if (!admin_notifications_recover($local_db_cnn_id, $remote_db_cnn_id, $poller_id)) {
+		cacti_log('RECOVERY ERROR: Unable to send the Admin Notifications recorded while offline; they will be sent by the next run.', false, 'POLLER');
+		$transfer_failed = true;
+	}
+
 	while (true) {
 		cacti_log('RECOVERY: Getting max_time for ' . $record_limit . ' records.', false, 'POLLER');
 
-		$max_time = db_fetch_cell("SELECT MAX(time)
+		$max_time = db_fetch_cell_prepared(sprintf('SELECT MAX(time)
 			FROM (
 				SELECT time
 				FROM poller_output_boost
 				ORDER BY time ASC
-				LIMIT $record_limit
-			) AS rs", '', true, $local_db_cnn_id);
+				LIMIT %d
+			) AS rs', (int) $record_limit), [], '', true, $local_db_cnn_id);
+
+		if ($max_time === false) {
+			// an unreadable table is not an empty one, so the rows stay for the next run
+			cacti_log('RECOVERY ERROR: Unable to read the local Boost rows; they will be sent by the next run.', false, 'POLLER');
+			$transfer_failed = true;
+
+			break;
+		}
 
 		if (empty($max_time)) {
 			db_execute("DELETE FROM settings WHERE name='recovery_pid'", true, $local_db_cnn_id);
@@ -297,6 +311,13 @@ if ($run) {
 				ORDER BY time ASC, local_data_id ASC
 				LIMIT %d', (int) $record_limit),
 				[$max_time], true, $local_db_cnn_id);
+
+			if ($rows === false) {
+				cacti_log('RECOVERY ERROR: Unable to read the local Boost rows; they will be sent by the next run.', false, 'POLLER');
+				$transfer_failed = true;
+
+				break;
+			}
 
 			if (cacti_sizeof($rows)) {
 				$row_count = cacti_sizeof($rows);

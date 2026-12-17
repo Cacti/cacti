@@ -1,0 +1,1 @@
+Pass plugin upgrade functions the versions they require in audit_database.php, and continue with the next plugin after a failure

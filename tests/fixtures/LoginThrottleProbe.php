@@ -80,6 +80,8 @@ namespace {
 		'login-provider-template'                                                                                                                     => ['action' => 'login', 'login_password' => 'secret', 'realm' => 1001],
 		'login-dropdown-local'                                                                                                                        => ['action' => 'login', 'login_password' => 'wrong', 'realm' => 1],
 		'login-dropdown-unknown'                                                                                                                      => ['action' => 'login', 'login_password' => 'secret', 'realm' => 2],
+		'login-list-password', 'login-held-list-password'                                                                                             => ['action' => 'login', 'login_password' => ['secret'], 'realm' => 0],
+		'login-dropdown-list-realm'                                                                                                                   => ['action' => 'login', 'login_password' => $argv[3] ?? 'secret', 'realm' => ['1001']],
 		'login-basic'                                                                                                                                 => ['realm' => 0],
 		default                                                                                                                                       => ['action' => 'resetrequest', 'identity' => 'alice'],
 	};
@@ -87,7 +89,20 @@ namespace {
 	// The template mode has no directory row yet: the template creates it.
 	$accounts                   = ['alice' => $mode === 'login-provider-template' ? [0 => 7] : [0 => 7, 1001 => 7]];
 	$_SESSION                   = [];
-	$_SERVER['HTTP_USER_AGENT'] = 'Probe';
+	$_SERVER['REQUEST_METHOD']  = 'POST';
+	$warnings                   = [];
+
+	if (!in_array('no-agent', $argv, true)) {
+		$_SERVER['HTTP_USER_AGENT'] = 'Probe';
+	}
+
+	set_error_handler(static function (int $level, string $message) : bool {
+		if (str_contains($message, 'HTTP_USER_AGENT')) {
+			$GLOBALS['warnings'][] = $message;
+		}
+
+		return false;
+	});
 
 	function read_config_option($name) {
 		return [
@@ -139,6 +154,9 @@ namespace {
 	}
 	function gnrv($name, $default = '') {
 		return $GLOBALS['request'][$name] ?? $default;
+	}
+	function srv($name, $value) {
+		$GLOBALS['request'][$name] = $value;
 	}
 	function grv($name, $default = '') {
 		return gnrv($name, $default);
@@ -216,6 +234,9 @@ namespace {
 
 		return false;
 	}
+	function cacti_password_login_forms($password) {
+		return [$password];
+	}
 	// The work a withheld attempt adds is measured in Core/LoginWorkMatrix.php.
 	function cacti_password_fill_login_work($password, $hash) {
 	}
@@ -246,12 +267,18 @@ namespace {
 		return OPER_MODE_RESKIN;
 	}
 
+	function csrf_check($fatal = true) {
+		return true;
+	}
+
+	cacti_fixture_source_function($root . '/include/csrf.php', 'csrf_require_post', '');
+
 	foreach (['auth_log_failure', 'auth_log_value', 'auth_realm_token', 'auth_throttle_address', 'auth_throttle_account_key', 'auth_username_well_formed', 'auth_throttle_identity', 'auth_throttle_limiters', 'auth_throttle_unavailable', 'auth_throttle_attempt', 'auth_throttle_clear', 'auth_login_realm', 'auth_login_record_failure', 'auth_login_withhold', 'auth_throttle_resolved_limiter', 'auth_throttle_resolved_charge', 'auth_throttle_resolved_clear', 'cacti_password_algorithm', 'cacti_password_decoy_for', 'cacti_password_decoy_hash'] as $function) {
 		cacti_fixture_source_function($root . '/lib/auth.php', $function, '');
 	}
 
 	// Earlier failures from this address filled alice's account count.
-	if (in_array($mode, ['login-resolved', 'login-held-right', 'login-held-wrong', 'login-held-empty', 'login-held-provider-wrong', 'login-success-after-failures'], true)) {
+	if (in_array($mode, ['login-resolved', 'login-held-right', 'login-held-wrong', 'login-held-empty', 'login-held-list-password', 'login-held-provider-wrong', 'login-success-after-failures'], true)) {
 		for ($failure = $mode === 'login-success-after-failures' ? 8 : 1; $failure <= 10; $failure++) {
 			auth_throttle_resolved_charge('login', 'alice', 0);
 		}
@@ -307,6 +334,7 @@ namespace {
 			'resolved_counted'       => $resolved,
 			'signed_in_counted'      => $signedIn,
 			'redirected'             => $GLOBALS['redirected'],
+			'warnings'               => $GLOBALS['warnings'],
 			'session_user'           => $_SESSION[SESS_USER_ID] ?? null,
 			'account_counted'        => $counted,
 			'directory_name_counted' => $named,

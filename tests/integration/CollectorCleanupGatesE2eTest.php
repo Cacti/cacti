@@ -89,7 +89,8 @@ function collector_e2e_create_env() : array {
 	mkdir($sess, 0700, true);
 	touch($log);
 
-	$version = trim((string) file_get_contents($root . '/include/cacti_version'));
+	// The develop source timestamp can be zero in a linked worktree.
+	$version = is_cacti_develop() ? CACTI_DEV_VERSION : CACTI_VERSION_FULL;
 
 	$pdo = new PDO('sqlite:' . $db);
 	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -262,6 +263,8 @@ function collector_e2e_create_env() : array {
 		'force_https'               => '',
 		'maintenance_timeout'       => '300',
 		'maintenance_totals_update' => (string) time(),
+		// Keep daily log purges out of RRD cleanup. SQLite may lack ordered DELETE support.
+		'log_retention_lastrun'     => (string) time(),
 		'time_last_change_graph'    => '0',
 		'poller_type'               => '1',
 		'auth_cache_enabled'        => 'on',
@@ -791,6 +794,34 @@ test('pollers.php enforces realm 15 on bulk sync actions, edit form fields, conn
 		}
 	} finally {
 		collector_e2e_stop_server($server);
+		collector_e2e_remove_tree($env['base']);
+	}
+});
+
+test('maintenance keeps a queued file used through a differently named link', function () {
+	$env = collector_e2e_create_env();
+
+	try {
+		$pdo = $env['pdo'];
+		$rra = $env['rra'];
+		file_put_contents($rra . '/free.rrd', 'unused');
+		file_put_contents($rra . '/keep.rrd', 'live');
+		$pdo->exec("INSERT INTO data_source_purge_action (name, local_data_id, action) VALUES ('keep.rrd', 0, 1), ('free.rrd', 0, 1)");
+
+		// A Data Source starts using the file after it has been queued.
+		symlink($rra . '/keep.rrd', $rra . '/sensor.rrd');
+		$pdo->exec("INSERT INTO data_template_data (local_data_id, data_source_path) VALUES (42, '<path_rra>/sensor.rrd')");
+		$cli = collector_e2e_run_cli(
+			[PHP_BINARY, '-d', 'auto_prepend_file=' . __DIR__ . '/fixtures/collector_cleanup_gates_server.php', $env['root'] . '/poller_maintenance.php', '--debug'],
+			$env['root'],
+			['CACTI_E2E_DB' => $env['db'], 'CACTI_E2E_RRA' => $rra]
+		);
+
+		expect($cli['exit_code'])->toBe(0, $cli['stderr'])
+			->and(file_exists($rra . '/keep.rrd'))->toBeTrue()
+			->and(file_exists($rra . '/free.rrd'))->toBeFalse()
+			->and((int) $pdo->query('SELECT COUNT(*) FROM data_source_purge_action')->fetchColumn())->toBe(0);
+	} finally {
 		collector_e2e_remove_tree($env['base']);
 	}
 });

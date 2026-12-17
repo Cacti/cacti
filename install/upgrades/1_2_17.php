@@ -218,5 +218,9 @@ function database_fix_mediumint_columns() : int {
 }
 
 function database_get_column_attribs(string $table, string $column) : mixed {
-	return db_fetch_row("SHOW COLUMNS FROM $table LIKE '$column'");
+	if (!db_is_safe_identifier($table)) {
+		return [];
+	}
+
+	return db_fetch_row_prepared("SHOW COLUMNS FROM `$table` LIKE ?", [$column]);
 }

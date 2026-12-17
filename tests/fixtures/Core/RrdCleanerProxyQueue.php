@@ -39,6 +39,7 @@ function rrd_init() : string {
 }
 
 function rrd_close(mixed $pipe) : void {
+	$GLOBALS['closed']++;
 }
 
 function rrdtool_execute(string $command, mixed ...$arguments) : bool {
@@ -50,21 +51,24 @@ function rrdtool_execute(string $command, mixed ...$arguments) : bool {
 }
 
 function db_fetch_assoc_prepared(string $sql, array $params) : array {
-	return [];
+	// An empty result is what the real function returns for a query that failed
+	return str_contains($sql, 'data_template_data') && !$GLOBALS['query_fails'] ? [['id' => 0, 'path' => ''], ['id' => 1, 'path' => '<path_rra>/late.rrd']] : [];
 }
 
 function api_data_source_remove(mixed $id) : void {
 	$GLOBALS['removed'][] = (int) $id;
 }
 
-\cacti_fixture_source_function($root . '/lib/rrd.php', 'rrd_strip_control_chars', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/rrdcleaner.php', 'rrdclean_names_in_use', __NAMESPACE__);
 
 foreach (['rrdclean_proxy_name_is_allowed', 'remove_files'] as $function) {
 	\cacti_fixture_source_function($root . '/poller_maintenance.php', $function, __NAMESPACE__);
 }
-$GLOBALS['archived'] = $GLOBALS['purged'] = 0;
-$GLOBALS['commands'] = [];
-$queue               = static function (array $names) : array {
+$GLOBALS['archived']    = $GLOBALS['purged'] = 0;
+$GLOBALS['commands']    = [];
+$GLOBALS['closed']      = 0;
+$GLOBALS['query_fails'] = false;
+$queue                  = static function (array $names) : array {
 	$rows = [];
 
 	foreach ($names as $index => [$name, $action]) {
@@ -75,7 +79,7 @@ $queue               = static function (array $names) : array {
 };
 
 $proxy = $queue([['plain.rrd', '1'], ['sub/with space.rrd', '3'], ['../outside/other.rrd', '1'], ['sub/./kept.rrd', '3'],
-	["plain.rrd\nunlink sub/kept.rrd", '1'], ['', '3'], ['sub\\..\\other.rrd', '1']]);
+	["plain.rrd\nunlink sub/kept.rrd", '1'], ['', '3'], ['sub\\..\\other.rrd', '1'], ['late.rrd', '1']]);
 $GLOBALS['settings']   = ['storage_location' => 1];
 $GLOBALS['dequeued']   = $GLOBALS['logs'] = $GLOBALS['removed'] = [];
 remove_files($proxy);
@@ -86,4 +90,9 @@ $result = [
 	'skipped'  => count($GLOBALS['logs']),
 	'logs'     => $GLOBALS['logs'],
 ];
+$GLOBALS['query_fails'] = true;
+$GLOBALS['closed']      = 0;
+$GLOBALS['dequeued']    = [];
+$finished               = remove_files($proxy);
+$result['unreadable']   = [$finished, $GLOBALS['dequeued'], $GLOBALS['closed']];
 print json_encode($result, JSON_THROW_ON_ERROR) . "\n";

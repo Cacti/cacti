@@ -198,9 +198,9 @@ foreach (['success' => "exit 0\n", 'stderr' => "printf '%s\\n' '<restore-failure
 		$tool = $directory . '/rrd tool.sh';
 		file_put_contents($tool, "#!/bin/sh\n" . $body);
 		chmod($tool, 0700);
-		// Quote the executable too: this tests real shell execution with a spaced path.
-		$config['options']['path_rrdtool']              = escapeshellarg($tool);
-		$config['config_options_array']['path_rrdtool'] = escapeshellarg($tool);
+		// the setting holds the plain path, so this also covers quoting one with a space
+		$config['options']['path_rrdtool']              = $tool;
+		$config['config_options_array']['path_rrdtool'] = $tool;
 		$spiker                                         = spike_matrix_object();
 		$spiker->html                                   = true;
 		$result                                         = (new ReflectionMethod(spikekill::class, 'createRRDFileFromXML'))->invoke($spiker, $directory . '/<input>.xml', $directory . '/output.rrd');
@@ -235,18 +235,24 @@ function spike_matrix_block(string $file, int $offset, string $body, spikekill $
 	}
 }
 
-foreach (['write', 'backup', 'restore', 'success'] as $mode) {
+foreach (['write', 'backup', 'copy', 'restore', 'success'] as $mode) {
 	$cases['dispatch-' . $mode] = static function () use ($mode, $root, $directory): void {
 		global $config;
 		$spiker          = spike_matrix_object();
 		$spiker->rrdfile = $directory . '/source.rrd';
 		file_put_contents($spiker->rrdfile, 'original-data');
+
+		// A directory has a mode, so the backup file is created before copy() rejects the source.
+		if ($mode === 'copy') {
+			$spiker->rrdfile = $directory;
+		}
+
 		$tool = $directory . '/dispatch.sh';
 		file_put_contents($tool, "#!/bin/sh\nexit " . ($mode === 'restore' ? '17' : '0') . "\n");
 		chmod($tool, 0700);
 
 		foreach (['options', 'config_options_array'] as $key) {
-			$config[$key]['path_rrdtool']        = escapeshellarg($tool);
+			$config[$key]['path_rrdtool']        = $tool;
 			$config[$key]['spikekill_backupdir'] = $mode === 'backup' ? $directory . '/missing' : $directory;
 		}
 		$file       = $root . '/lib/spikekill.php';
@@ -257,6 +263,12 @@ foreach (['write', 'backup', 'restore', 'success'] as $mode) {
 		$returnLine = substr_count(substr($source, 0, strpos($source, 'return !$this->is_error_set();', $end)), "\n") + 1;
 		$probe      = spike_matrix_block($file, $offset, $body, $spiker, '$xmlfile', '$continue = true; $output = true; $new_output = ["<rrd/>"]; $total = 0;', $returnLine);
 		$result     = $probe($mode === 'write' ? $directory . '/missing/dump.xml' : $directory . '/dump.xml');
+
+		if ($mode === 'copy') {
+			spike_matrix_assert(str_contains($spiker->get_errors(), 'Unable to backup'), 'Failed copy must stop the restore');
+			spike_matrix_assert(!file_exists($directory . '/' . basename($directory)), 'Failed copy left an empty backup');
+		}
+
 		spike_matrix_assert($result === ($mode === 'success'), 'Mutation failure must propagate to the caller: ' . $mode);
 		spike_matrix_assert(($spiker->get_errors() === '') === ($mode === 'success'), 'Mutation error channel is empty: ' . $mode);
 		spike_matrix_assert(str_contains($spiker->get_output(), 'Spikes Found and Remediated') === ($mode === 'success'), 'Failed mutation must not announce remediation');
@@ -284,7 +296,7 @@ foreach (['success', 'empty', 'failure'] as $mode) {
 		chmod($tool, 0700);
 
 		foreach (['options', 'config_options_array'] as $key) {
-			$config[$key]['path_rrdtool'] = escapeshellarg($tool);
+			$config[$key]['path_rrdtool'] = $tool;
 		}
 		$spiker          = spike_matrix_object();
 		$spiker->rrdfile = $directory . '/source.rrd';
@@ -345,7 +357,7 @@ foreach (['success', 'restore-failure', 'no-repairs', 'requested-backup', 'parti
 		chmod($tool, 0700);
 
 		foreach (['options', 'config_options_array'] as $key) {
-			$config[$key]['path_rrdtool']        = escapeshellarg($tool);
+			$config[$key]['path_rrdtool']        = $tool;
 			$config[$key]['spikekill_backupdir'] = $directory;
 		}
 		$spiker         = spike_matrix_object();

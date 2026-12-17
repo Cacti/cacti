@@ -129,11 +129,19 @@ function library_authentication_boundaries(): void {
 		library_expect(str_contains($output, 'login continued'), false, 'Web server authentication without a username stops the request');
 
 		// A stored password that predates the complexity policy forces a change at the next login.
-		$users[] = $forced = (int) sql_save(['id' => 0, 'username' => 'coverage_forced', 'realm' => 0, 'enabled' => 'on', 'password' => password_hash('weak', PASSWORD_DEFAULT)], 'user_auth');
+		$users[] = $forced = (int) sql_save(['id' => 0, 'username' => 'coverage_forced', 'realm' => 0, 'enabled' => 'on', 'password_change' => '', 'password' => password_hash('weak', PASSWORD_DEFAULT)], 'user_auth');
 		library_expect($forced > 0, true, 'Forced password fixture owns its account');
-		$output = library_child('(new \Cacti\Auth\LocalAuthLoginProvider())->authenticate("coverage_forced", "weak"); print "login continued";');
-		library_expect(str_contains($output, 'login continued'), false, 'A noncompliant password stops the login before the session is established');
+		$login = '$result = (new \Cacti\Auth\LocalAuthLoginProvider())->authenticate("coverage_forced", "weak");
+			print json_encode([$result->success, $result->user["id"] ?? null, $result->user["must_change_password"] ?? null]);';
+		$output = library_child($login);
+		library_expect(json_decode($output, true), [false, null, null], 'A user who cannot change a noncompliant password is refused');
 		library_expect(db_fetch_cell_prepared('SELECT must_change_password FROM user_auth WHERE id = ?', [$forced]), 'on', 'A noncompliant password is flagged for a mandatory change');
+
+		db_execute_prepared('UPDATE user_auth SET password_change = "on", must_change_password = "" WHERE id = ?', [$forced]);
+		$output                        = library_child($login);
+		[$success, $account, $pending] = json_decode($output, true);
+		library_expect([$success, (int) $account, $pending], [true, $forced, 'on'], 'The change form receives the authenticated account with the change pending');
+		library_expect(auth_password_change_pending($forced), true, 'The account cannot proceed to other pages before changing its password');
 
 		// Once output has started PHP cannot issue a new session id, so the transition must refuse the login.
 		$output = library_child('session_start(); print "output before transition|"; var_export(cacti_auth_transition((int) $argv[1])); session_destroy();', [(string) $forced]);
@@ -150,10 +158,17 @@ basic_auth_login_process("coverage_basic_unknown"); print "login continued";');
 		library_expect(db_execute_prepared('INSERT INTO user_auth_realm (user_id, realm_id) VALUES (?, 8)', [$cookie]), true, 'Cookie fixture account has a console realm');
 		$token = bin2hex(random_bytes(32));
 		library_expect(db_execute_prepared('INSERT INTO user_auth_cache (user_id, hostname, last_update, token) VALUES (?, ?, NOW(), ?)', [$cookie, '127.0.0.1', hash('sha512', $token)]), true, 'Remember-me token is stored');
-		$output = library_child('$_COOKIE["cacti_remembers"] = $argv[1]; var_export(check_auth_cookie());', [$cookie . ',' . $token]);
-		library_expect($output, (string) $cookie, 'A current remember-me token restores its own account');
+		$output = library_child('session_start();
+			$_SERVER["HTTP_USER_AGENT"] = "Cacti login fixture";
+			$_COOKIE["cacti_remembers"] = $argv[1];
+			register_shutdown_function(static function () {
+				print "restored=" . ($_SESSION[SESS_USER_ID] ?? 0);
+			});
+			require "include/auth.php";', [$cookie . ',' . $token]);
+		library_expect(str_ends_with($output, 'restored=' . $cookie), true, 'A current remember-me token restores its own account through the session transition');
 		library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM user_log WHERE user_id = ? AND result = 2', [$cookie]), 1, 'Cookie authentication is recorded in the login history');
 		library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM user_auth_cache WHERE user_id = ? AND token = ?', [$cookie, hash('sha512', $token)]), 0, 'Cookie authentication rotates the stored token');
+		library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM user_auth_cache WHERE user_id = ?', [$cookie]), 1, 'The accepted session has one replacement token');
 
 		// The logout message names an unrelated destination, so the strict SAML settings reject it.
 		$log    = read_config_option('path_cactilog');

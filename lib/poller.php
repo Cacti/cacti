@@ -392,7 +392,7 @@ function script_server_process_descriptors() : array {
  *
  * @param string     $environment     cmd, spine, realtime, or other
  * @param int|string $poller_id       Data collector or real-time request identifier
- * @param string     $connection_mode online or offline
+ * @param string     $connection_mode online, offline or recovery (started as online)
  * @param float      $timeout         Startup deadline, or zero for script_timeout
  *
  * @return array{0: mixed, 1: array|false, 2: bool} Process, pipes, and ready state
@@ -525,7 +525,7 @@ function script_server_close(mixed &$process, array|false &$pipes, bool $gracefu
  * @param bool        $using_process   Whether the replacement is ready
  * @param string      $environment     cmd, spine, realtime, or other
  * @param int|string  $poller_id       Data collector or real-time request identifier
- * @param string      $connection_mode online or offline
+ * @param string      $connection_mode online, offline or recovery (started as online)
  * @param float       $timeout         Startup deadline, or zero for script_timeout
  *
  * @return bool True when the replacement worker is ready
@@ -712,11 +712,15 @@ function exec_poll_php(string $command, bool $using_proc_function, array|false $
 			return 'U';
 		}
 
-		$arguments[0] = $script;
-		$command      = array_merge([
+		/* A Script Server script run on its own calls its own function with
+		 * the arguments after the script path, so the function name selects
+		 * nothing here and is left out; passing it would shift every argument
+		 * by one. */
+		$command = array_merge([
 			poller_php_binary(read_config_option('path_php_binary')),
-			'-q'
-		], $arguments);
+			'-q',
+			$script
+		], array_slice($arguments, 2));
 		$return_code = 0;
 		$lines       = [];
 		$output      = exec_with_timeout(
@@ -1957,8 +1961,8 @@ function update_resource_cache($poller_id = 1) : bool {
 			}
 		}
 
-		// handle plugin paths
-		$files_and_dirs = array_diff(scandir($mpath . '/plugins'), ['..', '.']);
+		// handle plugin paths; .staging is where the plugin installer unpacks archives
+		$files_and_dirs = array_diff(scandir($mpath . '/plugins'), ['..', '.', '.staging']);
 
 		if (cacti_sizeof($files_and_dirs)) {
 			foreach ($files_and_dirs as $path) {
@@ -2662,14 +2666,14 @@ function poller_item_delete_for_data_source(int|array $local_data_ids, mixed $rc
 		return;
 	}
 
-	$sql_where = db_in_clause('local_data_id', $local_data_ids);
+	[$in, $params] = db_in_params($local_data_ids);
 
 	if ($delete_local) {
-		db_execute("DELETE FROM poller_item WHERE $sql_where");
+		db_execute_prepared("DELETE FROM poller_item WHERE local_data_id IN ($in)", $params);
 	}
 
 	if ($rcnn_id !== false && $rcnn_id !== null) {
-		db_execute("DELETE FROM poller_item WHERE $sql_where", true, $rcnn_id);
+		db_execute_prepared("DELETE FROM poller_item WHERE local_data_id IN ($in)", $params, true, $rcnn_id);
 	}
 }
 
@@ -2697,15 +2701,295 @@ function poller_item_delete_for_host(int|array $host_ids, mixed $rcnn_id = false
 		return;
 	}
 
-	$sql_where = db_in_clause('host_id', $host_ids);
+	[$in, $params] = db_in_params($host_ids);
 
 	if ($delete_local) {
-		db_execute("DELETE FROM poller_item WHERE $sql_where");
+		db_execute_prepared("DELETE FROM poller_item WHERE host_id IN ($in)", $params);
 	}
 
 	if ($rcnn_id !== false && $rcnn_id !== null) {
-		db_execute("DELETE FROM poller_item WHERE $sql_where", true, $rcnn_id);
+		db_execute_prepared("DELETE FROM poller_item WHERE host_id IN ($in)", $params, true, $rcnn_id);
 	}
+}
+
+/**
+ * Copies the Admin Notification settings to a Remote Data Collector, for the
+ * times it is offline and uses its own database.  It keeps its own debounce
+ * state, so admin_notifications_state is only created there if it is
+ * missing.
+ *
+ * @param mixed $db_conn          The Remote Data Collector database connection.
+ * @param int   $remote_poller_id The Remote Data Collector id.
+ */
+function replicate_out_admin_notifications(mixed $db_conn, int $remote_poller_id) : void {
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications'") || !db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'")) {
+		return;
+	}
+
+	// replicate_out_table() empties a table it is given no rows for, so the state table is only created
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'", '', false, $db_conn)) {
+		$create = db_fetch_row('SHOW CREATE TABLE admin_notifications_state');
+
+		if (is_array($create) && isset($create['Create Table'])) {
+			$create_sql = (string) $create['Create Table'];
+
+			db_execute($create_sql, true, $db_conn);
+		}
+	}
+
+	// a state table created before the recovery columns existed gets them, so the Data Collector can keep its counts while offline
+	$columns = [
+		'pending_logged'      => "ALTER TABLE admin_notifications_state ADD COLUMN `pending_logged` int(10) unsigned NOT NULL DEFAULT '0' AFTER `last_sent`",
+		'pending_sent'        => "ALTER TABLE admin_notifications_state ADD COLUMN `pending_sent` int(10) unsigned NOT NULL DEFAULT '0' AFTER `pending_logged`",
+		'recovery_generation' => "ALTER TABLE admin_notifications_state ADD COLUMN `recovery_generation` int(10) unsigned NOT NULL DEFAULT '0' AFTER `pending_sent`",
+		'recovery_logged'     => "ALTER TABLE admin_notifications_state ADD COLUMN `recovery_logged` int(10) unsigned NOT NULL DEFAULT '0' AFTER `recovery_generation`",
+		'recovery_sent'       => "ALTER TABLE admin_notifications_state ADD COLUMN `recovery_sent` int(10) unsigned NOT NULL DEFAULT '0' AFTER `recovery_logged`",
+	];
+
+	foreach ($columns as $column => $sql) {
+		if (!db_fetch_cell_prepared('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = "admin_notifications_state" AND COLUMN_NAME = ?', [$column], '', false, $db_conn)) {
+			db_execute($sql, true, $db_conn);
+		}
+	}
+
+	$data = db_fetch_assoc('SELECT * FROM admin_notifications');
+
+	if (is_array($data)) {
+		replicate_out_table($db_conn, $data, 'admin_notifications', $remote_poller_id);
+
+		// the copied patterns have the main ids, so each id the collector recorded is matched to its pattern again
+		db_execute('UPDATE admin_notifications_state AS ans
+			SET ans.notification_id = COALESCE((
+				SELECT an.id
+				FROM admin_notifications AS an
+				WHERE (an.match_type = "exact" AND an.pattern = ans.instance)
+				OR (an.match_type = "prefix" AND an.pattern != "" AND LEFT(ans.instance, CHAR_LENGTH(an.pattern)) = an.pattern)
+				ORDER BY an.match_type = "exact" DESC, CHAR_LENGTH(an.pattern) DESC
+				LIMIT 1
+			), 0)', true, $db_conn);
+	}
+}
+
+/**
+ * Sends the Administrative Notifications a remote Data Collector recorded in
+ * its own database while it could not reach the main one.  Each instance
+ * keeps its newest send and occurrence on the main Cacti server, so the
+ * debounce interval continues across the outage, and its pattern's totals
+ * gain the occurrences and sends of the outage.  A pattern discovered while
+ * offline is registered on the main Cacti server.
+ *
+ * The pending counts of an instance are first moved into a batch with a
+ * generation later than its last.  The main Cacti server keeps the last
+ * generation it applied for each instance of each Data Collector, in the
+ * same transaction as the totals, and applies only a later one, so a batch
+ * that is sent again, after a failed or uncertain commit or acknowledgement,
+ * or by a recovery that lost its lock, is not counted twice.  Occurrences
+ * recorded meanwhile wait in the pending counts for the next run.
+ *
+ * @param mixed $local_conn The connection to this Data Collector's database.
+ * @param mixed $main_conn  The connection to the main Cacti database.
+ * @param int   $poller_id  This Data Collector's id.
+ *
+ * @return bool True when every pending instance was sent, none were pending, or another recovery is sending them.
+ */
+function admin_notifications_recover(mixed $local_conn, mixed $main_conn, int $poller_id) : bool {
+	// the database helpers read a missing connection as the local database, so nothing is sent without both
+	$receipts = is_object($main_conn) ? db_fetch_assoc('SELECT TABLE_NAME
+		FROM information_schema.TABLES
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME = "admin_notifications_receipts"', false, $main_conn) : false;
+
+	$columns = is_object($local_conn) ? db_fetch_assoc('SELECT COLUMN_NAME
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME = "admin_notifications_state"
+		AND COLUMN_NAME = "recovery_generation"', false, $local_conn) : false;
+
+	// a connection or lookup that failed is retried by the next run
+	if (!is_array($receipts) || !is_array($columns)) {
+		return false;
+	}
+
+	// a database without the recovery tables has nothing to send
+	if (!cacti_sizeof($receipts) || !cacti_sizeof($columns)) {
+		return true;
+	}
+
+	$lock = db_fetch_cell("SELECT GET_LOCK('cacti_admin_notifications_recovery', 0)", '', false, $local_conn);
+
+	// a lock another recovery holds leaves the batches to it, while a lock that could not be asked for is retried
+	if ((string) $lock !== '1') {
+		return (string) $lock === '0';
+	}
+
+	// stage the pending counts of each instance that has no batch in flight
+	$staged = db_fetch_assoc('SELECT hash
+		FROM admin_notifications_state
+		WHERE recovery_logged = 0
+		AND recovery_sent = 0
+		AND (pending_logged > 0 OR pending_sent > 0)', false, $local_conn);
+
+	$success = is_array($staged);
+
+	foreach (is_array($staged) ? $staged : [] as $row) {
+		// each batch has a later generation than the last, even after the database was rebuilt
+		$success = db_execute_prepared('UPDATE admin_notifications_state
+			SET recovery_generation = GREATEST(recovery_generation + 1, UNIX_TIMESTAMP()),
+				recovery_logged = pending_logged, recovery_sent = pending_sent,
+				pending_logged = 0, pending_sent = 0
+			WHERE hash = ?
+			AND recovery_logged = 0
+			AND recovery_sent = 0',
+			[$row['hash']], true, $local_conn) && $success;
+	}
+
+	$rows = db_fetch_assoc('SELECT ans.hash, ans.instance, ans.last_logged, ans.last_sent,
+			ans.recovery_generation, ans.recovery_logged, ans.recovery_sent, an.pattern, an.match_type,
+			an.name, an.source, an.enabled, an.frequency, an.discovered
+		FROM admin_notifications_state AS ans
+		LEFT JOIN admin_notifications AS an
+		ON an.id = ans.notification_id
+		WHERE ans.recovery_logged > 0
+		OR ans.recovery_sent > 0', false, $local_conn);
+
+	$success = is_array($rows) && $success;
+
+	foreach (is_array($rows) ? $rows : [] as $row) {
+		if (!admin_notifications_recover_batch($row, $main_conn, $poller_id)) {
+			$success = false;
+
+			continue;
+		}
+
+		// the acknowledgement is not retried or reconnected, as a lost connection has released the lock, so the run stops
+		if (!db_execute_prepared('UPDATE admin_notifications_state
+			SET recovery_logged = 0, recovery_sent = 0
+			WHERE hash = ?
+			AND recovery_generation = ?',
+			[$row['hash'], $row['recovery_generation']], false, $local_conn)) {
+			$success = false;
+
+			break;
+		}
+	}
+
+	db_fetch_cell("SELECT RELEASE_LOCK('cacti_admin_notifications_recovery')", '', false, $local_conn);
+
+	return $success;
+}
+
+/**
+ * Adds one staged batch of a remote Data Collector to the main Cacti server,
+ * unless the generation it last applied for the instance is as late.
+ *
+ * @param array<string,mixed> $row       The staged instance, with the Data Collector's pattern for it.
+ * @param mixed               $main_conn The connection to the main Cacti database.
+ * @param int                 $poller_id This Data Collector's id.
+ *
+ * @return bool True when the batch is on the main Cacti server.
+ */
+function admin_notifications_recover_batch(array $row, mixed $main_conn, int $poller_id) : bool {
+	$notification_id = admin_notifications_recover_pattern($row, $main_conn);
+
+	if ($notification_id == 0 || !db_begin_transaction($main_conn)) {
+		return false;
+	}
+
+	// a pattern deleted since it was found rolls the batch back, to be found again by the next run
+	$pattern = db_fetch_row_prepared('SELECT id
+		FROM admin_notifications
+		WHERE id = ?
+		FOR UPDATE',
+		[$notification_id], false, $main_conn);
+
+	$receipt = db_fetch_row_prepared('SELECT generation
+		FROM admin_notifications_receipts
+		WHERE poller_id = ?
+		AND hash = ?
+		FOR UPDATE',
+		[$poller_id, $row['hash']], false, $main_conn);
+
+	$saved = is_array($pattern) && cacti_sizeof($pattern) && is_array($receipt);
+
+	// a statement is not retried on its own, as a deadlock rolls back the whole transaction
+	// a batch no later than the last one applied was counted, by this run or a stale one
+	if ($saved && (int) ($receipt['generation'] ?? 0) < (int) $row['recovery_generation']) {
+		$saved = db_execute_prepared('INSERT INTO admin_notifications_state
+			(hash, notification_id, instance, last_logged, last_sent)
+			VALUES (?, ?, ?, ?, ?)
+			ON DUPLICATE KEY UPDATE notification_id = VALUES(notification_id),
+				last_logged = GREATEST(last_logged, VALUES(last_logged)),
+				last_sent = GREATEST(last_sent, VALUES(last_sent))',
+			[$row['hash'], $notification_id, $row['instance'], $row['last_logged'], $row['last_sent']], false, $main_conn)
+			&& db_execute_prepared('UPDATE admin_notifications
+				SET total_logged = total_logged + ?,
+					total_sent = total_sent + ?,
+					last_logged = GREATEST(last_logged, ?),
+					last_sent = GREATEST(last_sent, ?)
+				WHERE id = ?',
+				[$row['recovery_logged'], $row['recovery_sent'], $row['last_logged'], $row['last_sent'], $notification_id], false, $main_conn)
+			&& db_execute_prepared('REPLACE INTO admin_notifications_receipts
+				(poller_id, hash, generation, received)
+				VALUES (?, ?, ?, ?)',
+				[$poller_id, $row['hash'], $row['recovery_generation'], time()], false, $main_conn);
+	}
+
+	if (!$saved) {
+		// this does nothing when a deadlock has already rolled the transaction back
+		db_rollback_transaction($main_conn);
+
+		return false;
+	}
+
+	// an uncertain commit is retried with the same token, so it is never counted twice
+	return db_commit_transaction($main_conn);
+}
+
+/**
+ * Returns the main Cacti server's pattern for an instance a remote Data
+ * Collector recorded while offline, registering the Data Collector's pattern
+ * when the main Cacti server has none that matches it.
+ *
+ * @param array<string,mixed> $row       The instance, with the Data Collector's pattern for it.
+ * @param mixed               $main_conn The connection to the main Cacti database.
+ *
+ * @return int The admin_notifications id on the main Cacti server, or 0 when it could not be found.
+ */
+function admin_notifications_recover_pattern(array $row, mixed $main_conn) : int {
+	$find = 'SELECT id
+		FROM admin_notifications
+		WHERE (match_type = "exact" AND pattern = ?)
+		OR (match_type = "prefix" AND pattern != "" AND LEFT(?, CHAR_LENGTH(pattern)) = pattern)
+		ORDER BY match_type = "exact" DESC, CHAR_LENGTH(pattern) DESC
+		LIMIT 1';
+
+	$id = (int) db_fetch_cell_prepared($find, [$row['instance'], $row['instance']], '', true, $main_conn);
+
+	if ($id > 0) {
+		return $id;
+	}
+
+	// a pattern the Data Collector no longer has is registered as the discovery of its instance
+	if ($row['pattern'] === null) {
+		[$text, $match_type] = admin_notification_parse_pattern($row['instance']);
+
+		$row = array_merge($row, [
+			'pattern'    => $text,
+			'match_type' => $match_type,
+			'name'       => 'Discovered Debounce',
+			'source'     => 'unknown',
+			'enabled'    => 'on',
+			'frequency'  => 7200,
+			'discovered' => 'on',
+		]);
+	}
+
+	db_execute_prepared('INSERT IGNORE INTO admin_notifications
+		(pattern, match_type, name, source, enabled, frequency, discovered)
+		VALUES (?, ?, ?, ?, ?, ?, ?)',
+		[$row['pattern'], $row['match_type'], $row['name'], $row['source'], $row['enabled'], $row['frequency'], $row['discovered']], true, $main_conn);
+
+	return (int) db_fetch_cell_prepared($find, [$row['instance'], $row['instance']], '', true, $main_conn);
 }
 
 /**
@@ -2791,7 +3075,59 @@ function replicate_out_filtered_table(mixed $db_conn, string $table, int $remote
 		return false;
 	}
 
-	replicate_out_table($db_conn, $data, $table, $remote_poller_id, $truncate, $exclude);
+	return replicate_out_table($db_conn, $data, $table, $remote_poller_id, $truncate, $exclude);
+}
+
+/**
+ * Removes the poller items from a Remote Data Collector that the main server no longer has.
+ *
+ * The main table is read again directly before each delete, as items can be saved while a
+ * full synchronization runs.  They are stored on the main server before the collector.
+ *
+ * @param mixed $db_conn          The connection of the Remote Data Collector.
+ * @param int   $remote_poller_id The ID of the Remote Data Collector.
+ *
+ * @return bool Whether all reads and deletes succeeded.
+ */
+function replicate_out_stale_poller_items(mixed $db_conn, int $remote_poller_id) : bool {
+	$items = db_fetch_assoc('SELECT local_data_id, rrd_name FROM poller_item', true, $db_conn);
+
+	if (!is_array($items)) {
+		return false;
+	}
+
+	foreach (array_chunk($items, 500) as $chunk) {
+		$current = db_fetch_assoc_prepared('SELECT local_data_id, rrd_name
+			FROM poller_item
+			WHERE poller_id = ?
+			AND local_data_id IN (' . implode(', ', array_unique(array_map(intval(...), array_column($chunk, 'local_data_id')))) . ')',
+			[$remote_poller_id]);
+
+		if (!is_array($current)) {
+			cacti_log('WARNING: Unable to read poller_item, keeping the stale items of Remote Poller ' . $remote_poller_id, false, 'REPLICATE');
+
+			return false;
+		}
+
+		// rrd_name is compared without case, as the database does
+		$keys   = array_map(static fn (array $item) : string => $item['local_data_id'] . ':' . strtolower($item['rrd_name']), $current);
+		$keys   = array_flip($keys);
+		$params = [];
+
+		foreach ($chunk as $item) {
+			if (!isset($keys[$item['local_data_id'] . ':' . strtolower($item['rrd_name'])])) {
+				array_push($params, $item['local_data_id'], $item['rrd_name']);
+			}
+		}
+
+		if (cacti_sizeof($params)) {
+			if (!db_execute_prepared('DELETE FROM poller_item
+				WHERE (local_data_id, rrd_name) IN (' . implode(', ', array_fill(0, intdiv(cacti_sizeof($params), 2), '(?, ?)')) . ')',
+				$params, true, $db_conn)) {
+				return false;
+			}
+		}
+	}
 
 	return true;
 }
@@ -2834,6 +3170,8 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 			WHERE name LIKE "path_spine%"
 			AND name="poller_type"');
 		replicate_table_to_poller($rcnn_id, $data, 'settings');
+
+		replicate_out_admin_notifications($rcnn_id, $remote_poller_id);
 	}
 
 	replicate_out_full_tables($rcnn_id, $class, $remote_poller_id);
@@ -2895,22 +3233,8 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 			FROM poller_item AS pi
 			WHERE pi.poller_id = ?', false, ['last_updated', 'rrd_next_step']);
 
-		// Remove anything not updated recently, unless the items were not copied at all
-		$time = $poller_items ? db_fetch_cell('SELECT MAX(UNIX_TIMESTAMP(last_updated)) FROM poller_item', '', false, $rcnn_id) : false;
-
-		if (!empty($time)) {
-			// You must update the last_updated locally
-			db_execute_prepared('UPDATE poller_item
-				SET last_updated = FROM_UNIXTIME(?)
-				WHERE poller_id = ?',
-				[$time, $remote_poller_id]);
-
-			db_execute_prepared("DELETE FROM poller_item
-				WHERE last_updated < ?
-				AND last_updated > '0000-00-00'
-				AND last_updated NOT NULL",
-				[date('Y-m-d H:i:s', $time)], false, $rcnn_id);
-		}
+		// Keep existing items if any batch failed. Finish the other tables before reporting failure.
+		$poller_items = $poller_items && replicate_out_stale_poller_items($rcnn_id, $remote_poller_id);
 
 		replicate_out_filtered_table($rcnn_id, 'data_local', $remote_poller_id, 'SELECT dl.*
 			FROM data_local AS dl
@@ -2984,6 +3308,10 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
 			[$stats['snmp'], $stats['script'], $stats['server'], $remote_poller_id]);
 	}
 
+	if (isset($poller_items) && !$poller_items) {
+		return false;
+	}
+
 	if ($class != 'plugins' && CACTI_WEB) {
 		replicate_log('Synchronization of Poller ' . $remote_poller_id . ' completed', POLLER_VERBOSITY_LOW);
 		raise_message('poller_sync');
@@ -3008,18 +3336,27 @@ function replicate_out(int $remote_poller_id = 1, string $class = 'all') : bool 
  * @param int    $level            The logging level
  */
 function replicate_out_table(mixed $db_conn, array &$data, string $table, int $remote_poller_id, bool $truncate = true,
-	mixed $exclude = false, int $level = POLLER_VERBOSITY_NONE) : void {
+	mixed $exclude = false, int $level = POLLER_VERBOSITY_NONE) : bool {
+	// the table name lands in DDL and SHOW statements, which cannot bind it
+	if (!db_schema_identifiers_valid('replicate_out_table', [$table])) {
+		return false;
+	}
+
 	if (cacti_sizeof($data)) {
 		if (!db_table_exists($table)) {
 			cacti_log('WARNING: Unable to replicate table ' . $table . ' because it does not exist locally', false, 'REPLICATE');
 
-			return;
+			return false;
 		}
 
 		// check if the table structure changed, and if so, recreate
 		$local_columns  = db_fetch_assoc('SHOW COLUMNS FROM ' . $table);
 		$remote_columns = db_fetch_assoc('SHOW COLUMNS FROM ' . $table, false, $db_conn);
 		$remote_rows    = db_fetch_cell('SELECT COUNT(*) FROM ' . $table, '', false, $db_conn);
+
+		if (!is_array($local_columns) || !$local_columns || ($remote_columns && $remote_rows === false)) {
+			return false;
+		}
 
 		if ($exclude !== false) {
 			if (!is_array($exclude)) {
@@ -3031,27 +3368,43 @@ function replicate_out_table(mixed $db_conn, array &$data, string $table, int $r
 			$exclude = false;
 		}
 
-		if (cacti_sizeof($local_columns) != cacti_sizeof($remote_columns)) {
+		if (!is_array($remote_columns) || count($local_columns) != count($remote_columns)) {
 			replicate_log('NOTE: Replicate Out Detected a Table Structure Change for ' . $table, $level);
 			$create = db_fetch_row('SHOW CREATE TABLE ' . $table);
+			$ddl    = $create["CREATE TABLE `$table`"] ?? $create['Create Table'] ?? null;
 
-			if (isset($create["CREATE TABLE `$table`"]) || isset($create['Create Table'])) {
-				replicate_log('NOTE: Replication Recreating Remote Table Structure for ' . $table, $level);
-				db_execute('DROP TABLE IF EXISTS ' . $table, true, $db_conn);
-
-				if (isset($create["CREATE TABLE `$table`"])) {
-					db_execute($create["CREATE TABLE `$table`"], true, $db_conn);
-				} else {
-					db_execute($create['Create Table'], true, $db_conn);
-				}
+			if (!$ddl) {
+				return false;
 			}
+
+			replicate_log('NOTE: Replication Recreating Remote Table Structure for ' . $table, $level);
+
+			// A failed SHOW COLUMNS does not prove the table is missing. CREATE alone
+			// will fail harmlessly if the collector already has a table we could not read.
+			if ($remote_columns && !db_execute('DROP TABLE IF EXISTS ' . $table, true, $db_conn)) {
+				return false;
+			}
+
+			if (!db_execute($ddl, true, $db_conn)) {
+				return false;
+			}
+
+			$remote_columns = $local_columns;
+		}
+
+		$fields = array_column($remote_columns, 'Field', 'Field');
+
+		if ($table === 'poller_item' && array_diff_key($data[0], $fields)) {
+			return false;
 		}
 
 		if ($truncate) {
 			$prefix = "REPLACE INTO $table (";
 			$suffix = '';
 
-			db_execute("TRUNCATE TABLE $table", true, $db_conn);
+			if (!db_execute("TRUNCATE TABLE $table", true, $db_conn)) {
+				return false;
+			}
 		} else {
 			$prefix = "INSERT INTO $table (";
 			$suffix = ' ON DUPLICATE KEY UPDATE ';
@@ -3081,7 +3434,7 @@ function replicate_out_table(mixed $db_conn, array &$data, string $table, int $r
 
 		// Find columns to skip, or exclude from updates
 		foreach ($columns as $index => $c) {
-			if (!db_column_exists($table, $c, false, $db_conn)) {
+			if (!isset($fields[$c])) {
 				$skipcols[$index] = $c;
 			} else {
 				$prefix .= ($colcnt > 0 ? ', ' : '') . "`$c`";
@@ -3108,7 +3461,10 @@ function replicate_out_table(mixed $db_conn, array &$data, string $table, int $r
 			$rowcnt++;
 
 			if ($rowcnt > 1000) {
-				db_execute($prefix . $sql . $suffix, true, $db_conn);
+				if (!db_execute($prefix . $sql . $suffix, true, $db_conn)) {
+					return false;
+				}
+
 				$rows_affected = db_affected_rows($db_conn);
 				$rows_log      = ((($rows_done % 100000) + $rows_affected) > 100000);
 				$rows_done    += $rows_affected;
@@ -3122,7 +3478,10 @@ function replicate_out_table(mixed $db_conn, array &$data, string $table, int $r
 		}
 
 		if ($rowcnt > 0) {
-			db_execute($prefix . $sql . $suffix, true, $db_conn);
+			if (!db_execute($prefix . $sql . $suffix, true, $db_conn)) {
+				return false;
+			}
+
 			$rows_done += db_affected_rows($db_conn);
 		}
 
@@ -3132,23 +3491,27 @@ function replicate_out_table(mixed $db_conn, array &$data, string $table, int $r
 			replicate_log('NOTE: Replicate Out Detected a missing remote table for ' . $table, $level);
 
 			$create = db_fetch_row('SHOW CREATE TABLE ' . $table);
+			$ddl    = $create["CREATE TABLE `$table`"] ?? $create['Create Table'] ?? null;
 
-			if (isset($create["CREATE TABLE `$table`"]) || isset($create['Create Table'])) {
-				replicate_log('NOTE: Replication Creating Remote Table Structure for ' . $table, $level);
-				db_execute('DROP TABLE IF EXISTS ' . $table, true, $db_conn);
+			if (!$ddl) {
+				return false;
+			}
 
-				if (isset($create["CREATE TABLE `$table`"])) {
-					db_execute($create["CREATE TABLE `$table`"], true, $db_conn);
-				} else {
-					db_execute($create['Create Table'], true, $db_conn);
-				}
+			replicate_log('NOTE: Replication Creating Remote Table Structure for ' . $table, $level);
+
+			if (!db_execute($ddl, true, $db_conn)) {
+				return false;
 			}
 		} else {
 			replicate_log('INFO: Table ' . $table . ' Not Replicated to Remote Poller ' . $remote_poller_id . ' Due to No Rows Found', $level);
 
-			db_execute("TRUNCATE TABLE $table", true, $db_conn);
+			if (!db_execute("TRUNCATE TABLE $table", true, $db_conn)) {
+				return false;
+			}
 		}
 	}
+
+	return true;
 }
 
 function replicate_log(string $text, int $level = POLLER_VERBOSITY_NONE) : void {
@@ -3168,11 +3531,11 @@ function poller_push_reindex_only_data_to_main(int $device_id, int $data_query_i
 		[$device_id]);
 
 	if ($poller_id > 1) {
-		$sql_where  = 'WHERE host_id = ' . $device_id . ' AND data_query_id = ' . $data_query_id;
-
-		$poller_reindex = db_fetch_assoc("SELECT *
+		$poller_reindex = db_fetch_assoc_prepared('SELECT *
 			FROM poller_reindex
-			$sql_where");
+			WHERE host_id = ?
+			AND data_query_id = ?',
+			[$device_id, $data_query_id]);
 
 		replicate_table_to_poller($remote_db_cnn_id, $poller_reindex, 'poller_reindex');
 	}
@@ -3277,6 +3640,11 @@ function poller_push_reindex_data_to_poller(int $device_id = 0, int $data_query_
 }
 
 function replicate_table_to_poller(mixed $db_conn, array &$data, string $table, mixed $exclude = false) : void {
+	// the table name lands in the INSERT and SHOW statements, which cannot bind it
+	if (!db_schema_identifiers_valid('replicate_table_to_poller', [$table])) {
+		return;
+	}
+
 	$max_packet  = db_fetch_row("SHOW GLOBAL VARIABLES LIKE 'max_allowed_packet'", true, $db_conn);
 
 	if (cacti_sizeof($max_packet)) {
@@ -3345,18 +3713,21 @@ function replicate_table_to_poller(mixed $db_conn, array &$data, string $table, 
 				}
 			}
 			$sql_row .= ')';
-			$sql .= ($rowcnt > 0 ? ', ' : '') . $sql_row;
 
-			$rowcnt++;
-			$sqllen += strlen($sql_row);
-
-			if ($rowcnt > 150000 || ($sqllen + 1000 > $max_packet)) {
+			// write the rows before this one, when this row does not fit into the same packet
+			if ($rowcnt > 0 && ($rowcnt >= 150000 || $sqllen + strlen($sql_row) + 1000 > $max_packet)) {
 				db_execute($prefix . $sql . $suffix, true, $db_conn);
 				$rows_done += db_affected_rows($db_conn);
 				$sql    = '';
 				$rowcnt = 0;
 				$sqllen = $ohead;
 			}
+
+			$sql_row = ($rowcnt > 0 ? ', ' : '') . $sql_row;
+			$sql .= $sql_row;
+
+			$rowcnt++;
+			$sqllen += strlen($sql_row);
 		}
 
 		if ($rowcnt > 0) {
@@ -3556,18 +3927,21 @@ function should_ignore_from_replication(string $path) : bool {
 }
 
 function get_remote_poller_ids_from_graphs(mixed $graphs) : array {
-	if (cacti_sizeof($graphs)) {
-		$graphs = implode(', ', $graphs);
+	// callers pass either an array of ids or a comma separated list
+	if (!is_array($graphs)) {
+		$graphs = explode(',', (string) $graphs);
 	}
 
-	if ($graphs != '') {
+	[$in, $params] = db_in_params($graphs);
+
+	if ($in !== '') {
 		return array_rekey(
-			db_fetch_assoc('SELECT DISTINCT poller_id
+			db_fetch_assoc_prepared("SELECT DISTINCT poller_id
 				FROM host AS h
 				INNER JOIN graph_local AS gl
 				ON h.id = gl.host_id
 				WHERE poller_id != 1
-				AND gl.id IN (' . $graphs . ')'),
+				AND gl.id IN ($in)", $params),
 			'poller_id', 'poller_id'
 		);
 	} else {
@@ -3576,18 +3950,21 @@ function get_remote_poller_ids_from_graphs(mixed $graphs) : array {
 }
 
 function get_remote_poller_ids_from_data_sources(mixed $data_sources) : array {
-	if (cacti_sizeof($data_sources)) {
-		$data_sources = implode(', ', $data_sources);
+	// callers pass either an array of ids or a comma separated list
+	if (!is_array($data_sources)) {
+		$data_sources = explode(',', (string) $data_sources);
 	}
 
-	if ($data_sources != '') {
+	[$in, $params] = db_in_params($data_sources);
+
+	if ($in !== '') {
 		return array_rekey(
-			db_fetch_assoc('SELECT DISTINCT poller_id
+			db_fetch_assoc_prepared("SELECT DISTINCT poller_id
 				FROM host AS h
 				INNER JOIN data_local AS dl
 				ON h.id = dl.host_id
 				WHERE poller_id != 1
-				AND dl.id IN (' . $data_sources . ')'),
+				AND dl.id IN ($in)", $params),
 			'poller_id', 'poller_id'
 		);
 	} else {
@@ -3596,16 +3973,19 @@ function get_remote_poller_ids_from_data_sources(mixed $data_sources) : array {
 }
 
 function get_remote_poller_ids_from_devices(mixed $devices) : array {
-	if (cacti_sizeof($devices)) {
-		$devices = implode(', ', $devices);
+	// callers pass either an array of ids or a comma separated list
+	if (!is_array($devices)) {
+		$devices = explode(',', (string) $devices);
 	}
 
-	if ($devices != '') {
+	[$in, $params] = db_in_params($devices);
+
+	if ($in !== '') {
 		return array_rekey(
-			db_fetch_assoc('SELECT DISTINCT poller_id
+			db_fetch_assoc_prepared("SELECT DISTINCT poller_id
 				FROM host AS h
 				WHERE poller_id != 1
-				AND id IN (' . $devices . ')'),
+				AND id IN ($in)", $params),
 			'poller_id', 'poller_id'
 		);
 	} else {
@@ -4170,7 +4550,45 @@ function register_process_start_locked(string $tasktype, string $taskname, int $
 		cacti_log(sprintf('NOTE: Failed registering process.  Another process registered first! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 	}
 
+	// Publish our registration first. If both scopes start together, at least one sees the other.
+	if ($registered && $tasktype === 'psync' && poller_sync_overlaps($taskname)) {
+		unregister_process($tasktype, $taskname, $taskid, (int) $pid);
+
+		return false;
+	}
+
 	return $registered;
+}
+
+/** An all-collector sync (POLLER:0) shares every targeted sync's pending request. */
+function poller_sync_overlaps(string $taskname) : bool {
+	$others = db_fetch_assoc_prepared('SELECT *, UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP() AS expired
+		FROM processes WHERE tasktype = ? AND taskname != ?', ['psync', $taskname]);
+
+	if (!is_array($others)) {
+		return true;
+	}
+
+	$id = (int) substr($taskname, strlen('POLLER:'));
+
+	foreach ($others as $other) {
+		$other_id = (int) substr($other['taskname'], strlen('POLLER:'));
+
+		if ($id && $other_id && $id !== $other_id) {
+			continue;
+		}
+
+		// A long local sync may still be working after its registration timeout.
+		if (cacti_process_registry_row_is_local($other) && function_exists('posix_kill')) {
+			if (cacti_process_pid_exists((int) $other['pid'])) {
+				return true;
+			}
+		} elseif (!$other['expired']) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 /**

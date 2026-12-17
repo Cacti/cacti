@@ -205,13 +205,26 @@ test('preflight reports runtime, extension, vendor and asset failures before loa
 	expect((new DependencyPreflight($this->preflightRoot, '9.0.0', ['json']))->errors()[0])->toContain('supported PHP');
 });
 
-test('preflight requires pcntl only for the CLI SAPI, as Composer does', function () {
-	file_put_contents($this->preflightRoot . '/composer.json', json_encode(['config' => ['platform' => ['php' => '8.3.0']], 'require' => ['ext-json' => '*', 'ext-pcntl' => '*', 'php' => '^8.3']]));
-	preflight_write_lock($this->preflightRoot, [['name' => 'test/package', 'version' => '1.0']]);
-	expect((new DependencyPreflight($this->preflightRoot, extensions: ['json'], sapi: 'fpm-fcgi'))->errors())->toBe([])
-		->and((new DependencyPreflight($this->preflightRoot, extensions: ['json'], sapi: 'apache2handler'))->errors())->toBe([])
-		->and((new DependencyPreflight($this->preflightRoot, extensions: ['json'], sapi: 'cli'))->errors())->toBe(['Enable the PHP extension pcntl in the installer runtime.'])
-		->and((new DependencyPreflight($this->preflightRoot, extensions: ['json', 'pcntl'], sapi: 'cli'))->errors())->toBe([]);
+test('preflight requires posix, and pcntl for the CLI SAPI, everywhere except Windows', function (string $os, string $sapi, array $extensions, array $missing) {
+	$errors = array_map(static fn (string $name) : string => 'Enable the PHP extension ' . $name . ' in the installer runtime.', $missing);
+	expect((new DependencyPreflight($this->preflightRoot, extensions: ['json', ...$extensions], sapi: $sapi, osFamily: $os))->errors())->toBe($errors);
+})->with([
+	'Linux CLI without either'   => ['Linux', 'cli', [], ['pcntl', 'posix']],
+	'Linux CLI without pcntl'    => ['Linux', 'cli', ['posix'], ['pcntl']],
+	'Linux CLI with both'        => ['Linux', 'cli', ['pcntl', 'posix'], []],
+	'Linux FPM without pcntl'    => ['Linux', 'fpm-fcgi', ['posix'], []],
+	'Linux Apache without posix' => ['Linux', 'apache2handler', [], ['posix']],
+	'FreeBSD CLI without either' => ['BSD', 'cli', [], ['pcntl', 'posix']],
+	'Windows CLI'                => ['Windows', 'cli', [], []],
+	'Windows IIS'                => ['Windows', 'cgi-fcgi', [], []],
+]);
+
+test('composer.json does not require extensions that Windows PHP does not have', function () {
+	$root = dirname(__DIR__, 3);
+
+	foreach ([json_decode(file_get_contents($root . '/composer.json'), true)['require'], json_decode(file_get_contents($root . '/composer.lock'), true)['platform']] as $requirements) {
+		expect($requirements)->not->toHaveKeys(['ext-pcntl'])->not->toHaveKeys(['ext-posix']);
+	}
 });
 
 test('preflight captures platform and autoloader failures without exposing their output', function (string $file) {
@@ -355,7 +368,7 @@ test('preflight checks the directory of every locked package instead of a fixed 
 test('preflight names no dependency class, so replacing a package does not break it', function () {
 	// A fresh PHP process has no autoloader, so any class the preflight insists on is missing.
 	$script = 'require ' . var_export(dirname(__DIR__, 3) . '/lib/Installer/DependencyPreflight.php', true) . ';'
-		. ' echo json_encode((new Cacti\\Installer\\DependencyPreflight(' . var_export($this->preflightRoot, true) . ', extensions: ["json"]))->errors());';
+		. ' echo json_encode((new Cacti\\Installer\\DependencyPreflight(' . var_export($this->preflightRoot, true) . ', extensions: ["json", "pcntl", "posix"]))->errors());';
 	$result = (new CommandRunner())->run([PHP_BINARY, '-n', '-r', $script]);
 
 	expect($result['exitCode'])->toBe(0)

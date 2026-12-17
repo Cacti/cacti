@@ -59,4 +59,28 @@ class CactiOAuth {
 			default => [],
 		};
 	}
+
+	/**
+	 * Describe a failed provider call for the Cacti log. The message can repeat
+	 * the request that failed, so the values Cacti sent are removed from it.
+	 * Both sides lose their quotes, backslashes and line breaks first: a value
+	 * that the message escapes would not match, and then read as sent in the log.
+	 *
+	 * @param Throwable $failure The error the provider library raised.
+	 * @param string[]  $secrets The values that may not be logged.
+	 *
+	 * @return string The kind of error and its message, on one line.
+	 */
+	public static function describeFailure(Throwable $failure, array $secrets): string {
+		$message = (new ReflectionClass($failure))->getShortName() . ': ' . $failure->getMessage();
+
+		$message = auth_log_value($message, strlen($message));
+
+		foreach ($secrets as $secret) {
+			$plain   = auth_log_value($secret, strlen($secret));
+			$message = str_ireplace([$plain, rawurlencode($secret), urlencode($secret)], '[removed]', $message);
+		}
+
+		return auth_log_value($message, 500);
+	}
 }

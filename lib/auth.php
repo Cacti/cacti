@@ -33,6 +33,8 @@ include(__DIR__ . '/../include/vendor/GoogleAuthenticator/RuntimeException.php')
 
 use Cacti\Auth\CredentialLoginProviderInterface;
 use Cacti\Auth\LoginProviderFactory;
+use Cacti\Auth\PasswordChangePolicy;
+use Cacti\Auth\SecondFactorPolicy;
 use phpseclib3\Crypt\RSA;
 
 if (!defined('CACTI_SECRET_CIPHER')) {
@@ -116,7 +118,8 @@ function set_auth_cookie(array $user) : void {
 }
 
 /**
- * Clears the authentication cookie and removes the user session from the cache.
+ * Validates the remember-me cookie. The caller rotates the token with
+ * set_auth_cookie() once cacti_auth_transition() has accepted the session.
  *
  * @return int|false The user of the session cookie, otherwise false
  */
@@ -149,7 +152,7 @@ function check_auth_cookie() : int|false {
 				[$user_id]);
 		}
 
-		if ($user_id > 0 && $user_id !== get_guest_account()) {
+		if ($user_id > 0 && (int) $user_id !== get_guest_account()) {
 			if ($realm_id == -1) {
 				$user_info = db_fetch_row_prepared('SELECT *
 					FROM user_auth
@@ -198,8 +201,6 @@ function check_auth_cookie() : int|false {
 					return false;
 				}
 
-				set_auth_cookie($user_info);
-
 				cacti_log(sprintf('LOGIN: User %s Authenticated via Authentication Cookie from IP Address %s', $user_info['username'], get_client_addr()), false, 'AUTH');
 
 				db_execute_prepared('INSERT IGNORE INTO user_log
@@ -215,6 +216,107 @@ function check_auth_cookie() : int|false {
 	}
 
 	return false;
+}
+
+/**
+ * Checks whether a local account still has to change its password before it
+ * may use Cacti. The answer comes from user_auth, not from the session, so it
+ * holds for a session restored from a remember-me cookie as well as for the
+ * session the sign-in form started.
+ *
+ * @param int $user_id The id of the current user.
+ *
+ * @return bool True when the user must change the password first.
+ */
+function auth_password_change_pending(int $user_id) : bool {
+	if ($user_id <= 0 || $user_id === get_guest_account()) {
+		return false;
+	}
+
+	$user = db_fetch_row_prepared('SELECT realm, must_change_password, password_change
+		FROM user_auth
+		WHERE id = ?',
+		[$user_id]);
+
+	return is_array($user) && $user !== [] && PasswordChangePolicy::isPending($user, (int) read_config_option('auth_method'));
+}
+
+/**
+ * Checks whether the second factor of the current session is older than the
+ * Token Lifetime setting allows.
+ *
+ * @return bool True when the session has a verification and it has ended.
+ */
+function auth_second_factor_expired() : bool {
+	return !empty($_SESSION[SESS_USER_2FA])
+		&& SecondFactorPolicy::isExpired($_SESSION[SESS_USER_2FA], SecondFactorPolicy::lifetime(read_config_option('secpass_2fatime')), time());
+}
+
+/**
+ * Ends a request of a user who must change the password first.
+ *
+ * @param bool $json The page answers with JSON, as graph_json.php does.
+ * @param bool $text The page answers with text, as graph_image.php does.
+ *
+ * @return never
+ */
+function auth_demand_password_change(bool $json, bool $text) : never {
+	auth_refuse_request($json, $text, __('Password Change Required'), __('You must change your password to access this area of Cacti.'),
+		'auth_changepassword.php?ref=' . rawurlencode(validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php')));
+}
+
+/**
+ * Ends a request of a user who must enter a second factor token first.
+ *
+ * @param bool $json The page answers with JSON, as graph_json.php does.
+ * @param bool $text The page answers with text, as graph_image.php does.
+ *
+ * @return never
+ */
+function auth_demand_second_factor(bool $json, bool $text) : never {
+	auth_refuse_request($json, $text, __('2FA Verification'), __('You must verify your second factor to access this area of Cacti.'), 'auth_2fa.php');
+}
+
+/**
+ * Ends a request that needs another sign-in step first. A page is redirected
+ * to the form of that step. A request for data is refused in the format its
+ * caller reads, so it never receives the form's HTML.
+ *
+ * @param bool   $json    The page answers with JSON, as graph_json.php does.
+ * @param bool   $text    The page answers with text, as graph_image.php does.
+ * @param string $status  The short reason for a JSON caller.
+ * @param string $message The message for a caller that cannot show the form.
+ * @param string $form    The form to redirect a page to, below the Cacti URL path.
+ *
+ * @return never
+ */
+function auth_refuse_request(bool $json, bool $text, string $status, string $message, string $form) : never {
+	$ajax      = is_page_ajax();
+	$ajax_json = $ajax && str_contains(cacti_strtolower((string) ($_SERVER['HTTP_ACCEPT'] ?? '')), 'application/json');
+
+	if ($json || $ajax_json) {
+		// graph_json.php callers read the status from the reply, others need an HTTP error
+		if (!$json) {
+			http_response_code(403);
+		}
+
+		print json_encode(
+			[
+				'status'       => '403',
+				'statusText'   => $status,
+				'responseText' => $message
+			]
+		);
+	} elseif ($text) {
+		print $message;
+	} elseif ($ajax) {
+		// the page loader reloads the page on this marker, which leads to the form
+		print '<span style="display:none;">cactiRedirect</span>';
+	} else {
+		header('Location: ' . CACTI_PATH_URL . $form);
+	}
+
+	exit;
 }
 
 /**
@@ -679,7 +781,7 @@ function get_basic_auth_username() : string|false {
 						continue;
 					}
 
-					[$basic, $shortform] = str_getcsv($r);
+					[$basic, $shortform] = array_pad(str_getcsv($r, ',', '"', '\\'), 2, '');
 
 					if ($basic === null || trim($basic) === '') {
 						continue;
@@ -946,14 +1048,18 @@ function user_copy(string $template_user, string $new_user, int $template_realm 
 		[$template_id]);
 
 	if (cacti_sizeof($groups)) {
-		$sql = [];
+		$sql        = [];
+		$sql_params = [];
 
 		foreach ($groups as $g) {
-			$sql[] = '(' . $new_id . ', ' . $g['group_id'] . ')';
+			$sql[]        = '(?, ?)';
+			$sql_params[] = $new_id;
+			$sql_params[] = $g['group_id'];
 		}
 
-		db_execute('INSERT IGNORE INTO user_auth_group_members
-			(user_id, group_id) VALUES ' . implode(',', $sql));
+		db_execute_prepared('INSERT IGNORE INTO user_auth_group_members
+			(user_id, group_id) VALUES ' . implode(',', $sql),
+			$sql_params);
 	}
 
 	api_plugin_hook_function('copy_user', ['template_id' => $template_id, 'new_id' => $new_id]);
@@ -1388,42 +1494,22 @@ function is_tree_allowed(int $tree_id, int $user_id = 0) : bool {
 		return true;
 	}
 
-	// check for group perms
-	$groups = db_fetch_assoc_prepared("SELECT uag.policy_trees
+	// each group's policy is judged against that group's own Tree exceptions
+	$groups = db_fetch_assoc_prepared("SELECT uag.policy_trees, uagp.item_id
 		FROM user_auth_group AS uag
 		INNER JOIN user_auth_group_members AS uagm
 		ON uag.id = uagm.group_id
+		LEFT JOIN user_auth_group_perms AS uagp
+		ON uagp.group_id = uag.id
+		AND uagp.type = 2
+		AND uagp.item_id = ?
 		WHERE uag.enabled = 'on'
 		AND uagm.user_id = ?",
-		[$user_id]);
-
-	if (!cacti_sizeof($groups)) {
-		$_SESSION[SESS_TREE_PERMS][$tree_id] = false;
-
-		return false;
-	}
+		[$tree_id, $user_id]);
 
 	foreach ($groups as $g) {
-		if (auth_check_perms($trees, $g['policy_trees'])) {
-			$_SESSION[SESS_TREE_PERMS][$tree_id] = true;
+		$gtrees = $g['item_id'] === null ? [] : [$g['item_id']];
 
-			return true;
-		}
-	}
-
-	// check for group trees
-	$gtrees = db_fetch_assoc_prepared("SELECT uagm.user_id
-		FROM user_auth_group AS uag
-		INNER JOIN user_auth_group_members AS uagm
-		ON uag.id = uagm.group_id
-		INNER JOIN user_auth_group_perms as uagp
-		ON uagp.group_id = uag.id
-		WHERE uag.enabled = 'on'
-		AND uagm.user_id = ?
-		AND uagp.item_id = ?",
-		[$user_id, $tree_id]);
-
-	foreach ($groups as $g) {
 		if (auth_check_perms($gtrees, $g['policy_trees'])) {
 			$_SESSION[SESS_TREE_PERMS][$tree_id] = true;
 
@@ -1833,10 +1919,11 @@ function get_allowed_tree_level(int  $tree_id, int  $parent_id, bool $editing = 
  * @param string $sql_limit  SQL LIMIT clause. Default is an empty string.
  * @param int    $total_rows Reference to a variable to store the total number of rows. Default is 0.
  * @param int    $user_id    The ID of the user to filter the allowed trees. Default is 0.
+ * @param array  $sql_params Values bound to the placeholders in $sql_where, in order.
  *
  * @return array - An array of allowed tree content.
  */
-function get_allowed_tree_content(int $tree_id, int $parent = 0, string $sql_where = '', string $sql_order = '', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0) : array {
+function get_allowed_tree_content(int $tree_id, int $parent = 0, string $sql_where = '', string $sql_order = '', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, array $sql_params = []) : array {
 	if ($sql_limit !== '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
 	} else {
@@ -1848,15 +1935,17 @@ function get_allowed_tree_content(int $tree_id, int $parent = 0, string $sql_whe
 	}
 
 	if ($sql_where !== '') {
-		$sql_where = "WHERE gti.local_graph_id=0
-			AND gti.parent=$parent
-			AND gti.graph_tree_id=$tree_id
-			AND (" . $sql_where . ')';
+		$sql_where = 'WHERE gti.local_graph_id=0
+			AND gti.parent = ?
+			AND gti.graph_tree_id = ?
+			AND (' . $sql_where . ')';
 	} else {
-		$sql_where = "WHERE gti.local_graph_id=0
-			AND gti.parent=$parent
-			AND gti.graph_tree_id=$tree_id";
+		$sql_where = 'WHERE gti.local_graph_id=0
+			AND gti.parent = ?
+			AND gti.graph_tree_id = ?';
 	}
+
+	$sql_params = array_merge([$parent, $tree_id], $sql_params);
 
 	$trees = array_rekey(
 		get_allowed_trees(false, false, '', '', '', $total_rows, $user_id),
@@ -1874,9 +1963,12 @@ function get_allowed_tree_content(int $tree_id, int $parent = 0, string $sql_whe
 			return [];
 		}
 
-		$sql_where .= " AND gt.enabled = 'on' AND gt.id IN (" . implode(', ', array_keys($trees)) . ')';
+		[$tree_in, $tree_params] = db_in_params(array_keys($trees));
 
-		$hierarchy = db_fetch_assoc("SELECT gti.graph_tree_id AS tree_id, gti.id, gti.title, gti.host_id, gti.site_id,
+		$sql_where .= " AND gt.enabled = 'on' AND gt.id IN ($tree_in)";
+		$sql_params = array_merge($sql_params, $tree_params);
+
+		$hierarchy = db_fetch_assoc_prepared("SELECT gti.graph_tree_id AS tree_id, gti.id, gti.title, gti.host_id, gti.site_id,
 			gti.local_graph_id, gti.host_grouping_type, h.description AS hostname, s.name AS sitename
 			FROM graph_tree_items AS gti
 			INNER JOIN graph_tree AS gt
@@ -1886,14 +1978,18 @@ function get_allowed_tree_content(int $tree_id, int $parent = 0, string $sql_whe
 			LEFT JOIN sites AS s
 			ON gti.site_id=s.id
 			$sql_where
-			ORDER BY gti.position");
+			ORDER BY gti.position",
+			$sql_params);
 	} else {
-		$hierarchy = db_fetch_assoc("SELECT gt.id AS tree_id, '0' AS id, gt.name AS title, '0' AS host_id, '0' AS site_id,
+		[$tree_in, $tree_params] = db_in_params(array_keys($trees));
+
+		$hierarchy = db_fetch_assoc_prepared("SELECT gt.id AS tree_id, '0' AS id, gt.name AS title, '0' AS host_id, '0' AS site_id,
 			'0' AS local_graph_id, '1' AS host_grouping_type, '' AS hostname, '' AS sitename
 			FROM graph_tree AS gt
 			WHERE enabled='on'
-			AND gt.id IN (" . implode(', ', array_keys($trees)) . ')
-			ORDER BY gt.sequence');
+			AND gt.id IN ($tree_in)
+			ORDER BY gt.sequence",
+			$tree_params);
 	}
 
 	$new_hierarchy = [];
@@ -1960,10 +2056,11 @@ function get_policies(int $user_id) : array {
  * @param string $sql_limit  SQL LIMIT clause (default is '').
  * @param int    $total_rows Reference to a variable to store the total number of rows (default is 0).
  * @param int    $user_id    The ID of the user (default is 0).
+ * @param array  $sql_params Values bound to the placeholders in $sql_where, in order.
  *
  * @return array - An array of allowed tree header graphs.
  */
-function get_allowed_tree_header_graphs(int $tree_id, int $leaf_id = 0, string $sql_where = '', string $sql_order = 'gti.position', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0) : array {
+function get_allowed_tree_header_graphs(int $tree_id, int $leaf_id = 0, string $sql_where = '', string $sql_order = 'gti.position', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
 	}
@@ -1996,7 +2093,8 @@ function get_allowed_tree_header_graphs(int $tree_id, int $leaf_id = 0, string $
 		$sql_where = " AND ($sql_where)";
 	}
 
-	$sql_where = "WHERE (gti.graph_tree_id=$tree_id AND gti.parent=$leaf_id)" . $sql_where;
+	$sql_where  = 'WHERE (gti.graph_tree_id = ? AND gti.parent = ?)' . $sql_where;
+	$sql_params = array_merge([$tree_id, $leaf_id], $sql_params);
 
 	if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
 		$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(h.disabled = "" OR h.disabled IS NULL)';
@@ -2009,7 +2107,7 @@ function get_allowed_tree_header_graphs(int $tree_id, int $leaf_id = 0, string $
 
 	$sql_where = get_policy_where($graph_auth_method, $policies, $sql_where);
 
-	$graphs = db_fetch_assoc("SELECT gti.id, gti.title, gtg.local_graph_id, h.description,
+	$graphs = db_fetch_assoc_prepared("SELECT gti.id, gti.title, gtg.local_graph_id, h.description,
 		gt.name AS template_name, gtg.title_cache, gtg.width, gtg.height, gl.host_id, h.disabled,
 		gl.snmp_index, gl.snmp_query_id
 		FROM graph_templates_graph AS gtg
@@ -2023,7 +2121,8 @@ function get_allowed_tree_header_graphs(int $tree_id, int $leaf_id = 0, string $
 		ON h.id = gl.host_id
 		$sql_where
 		$sql_order
-		$sql_limit");
+		$sql_limit",
+		$sql_params);
 
 	$sql = "SELECT COUNT(*)
 		FROM graph_templates_graph AS gtg
@@ -2037,7 +2136,7 @@ function get_allowed_tree_header_graphs(int $tree_id, int $leaf_id = 0, string $
 		ON h.id = gl.host_id
 		$sql_where";
 
-	$total_rows = get_total_row_data($user_id, $sql, [], 'graph');
+	$total_rows = get_total_row_data($user_id, $sql, $sql_params, 'graph');
 
 	return is_array($graphs) ? $graphs : [];
 }
@@ -2063,10 +2162,11 @@ function get_allowed_tree_header_graphs(int $tree_id, int $leaf_id = 0, string $
  * @param int    &$total_rows Reference to a variable to store the total number of rows.
  * @param int    $user_id     User ID for which to retrieve the graphs.
  * @param int    $graph_id    Specific graph ID to retrieve.
+ * @param array  $sql_params  Values bound to the placeholders in $sql_where, in order.
  *
  * @return array An array of allowed graphs.
  */
-function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.title_cache', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $graph_id = 0) : array {
+function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.title_cache', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $graph_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
 	}
@@ -2091,7 +2191,8 @@ function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.titl
 		$sql_limit = '';
 	}
 
-	$sql_order_join = '';
+	$sql_order_join   = '';
+	$sql_join_params  = [];
 
 	if (is_array($sql_order)) {
 		require_once(CACTI_PATH_LIBRARY . '/dsstats.php');
@@ -2116,10 +2217,12 @@ function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.titl
 				ON gti.task_item_id = dtr.id
 				INNER JOIN $table AS ot
 				ON dtr.local_data_id = ot.local_data_id
-				WHERE ot.rrd_name = " . db_qstr($sql_order['data_source']) . "
-				AND ot.cf = $cf
+				WHERE ot.rrd_name = ?
+				AND ot.cf = ?
 			) AS rs
 			ON gl.id = rs.local_graph_id";
+
+			$sql_join_params = [$sql_order['data_source'], $cf];
 
 			$sql_order = get_dsstats_order_string($sql_order);
 		} elseif ($sql_order['data_source'] == '') {
@@ -2136,7 +2239,8 @@ function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.titl
 	$sql_order = is_string($sql_order) ? $sql_order : '';
 
 	if ($graph_id > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' ') . ' gl.id = ' . $graph_id;
+		$sql_where .= ($sql_where != '' ? ' AND ' : ' ') . ' gl.id = ?';
+		$sql_params[] = $graph_id;
 	}
 
 	if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
@@ -2162,7 +2266,10 @@ function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.titl
 		$sql_where = get_policy_where($graph_auth_method, $policies, $sql_where);
 	}
 
-	$graphs = db_fetch_assoc("SELECT gtg.local_graph_id, h.description, gt.name AS template_name,
+	// the order join precedes the WHERE clause, so its values bind first
+	$sql_params = array_merge($sql_join_params, $sql_params);
+
+	$graphs = db_fetch_assoc_prepared("SELECT gtg.local_graph_id, h.description, gt.name AS template_name,
 		gtg.title_cache, gtg.width, gtg.height, gl.snmp_index, gl.snmp_query_id, gl.host_id, h.disabled,
 		IF(gl.graph_template_id = 0, 0, IF(gl.snmp_query_id = 0, 2, 1)) AS graph_source,
 		s.id AS site_id, s.name AS site_name, h.location
@@ -2178,7 +2285,8 @@ function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.titl
 		$sql_order_join
 		$sql_where
 		$sql_order
-		$sql_limit");
+		$sql_limit",
+		$sql_params);
 
 	$sql = "SELECT COUNT(*)
 		FROM graph_templates_graph AS gtg
@@ -2194,9 +2302,9 @@ function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.titl
 		$sql_where";
 
 	if ($graph_id == 0) {
-		$total_rows = get_total_row_data($user_id, $sql, [], 'graph');
+		$total_rows = get_total_row_data($user_id, $sql, $sql_params, 'graph');
 	} else {
-		$total_rows = db_fetch_cell($sql);
+		$total_rows = db_fetch_cell_prepared($sql, $sql_params);
 	}
 
 	return is_array($graphs) ? $graphs : [];
@@ -2212,10 +2320,11 @@ function get_allowed_graphs(string $sql_where = '', mixed $sql_order = 'gtg.titl
  * @param int    &$total_rows Reference to a variable to store the total number of rows.
  * @param int    $user_id     The ID of the user.
  * @param int    $graph_id    The ID of the graph.
+ * @param array  $sql_params  Values bound to the placeholders in $sql_where, in order.
  *
  * @return array The list of allowed aggregate graphs.
  */
-function get_allowed_aggregate_graphs(string $sql_where = '', string $sql_order = 'gtg.title_cache', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $graph_id = 0) : array {
+function get_allowed_aggregate_graphs(string $sql_where = '', string $sql_order = 'gtg.title_cache', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $graph_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
 	}
@@ -2245,7 +2354,8 @@ function get_allowed_aggregate_graphs(string $sql_where = '', string $sql_order 
 	}
 
 	if ($graph_id > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' ') . ' gl.id = ' . (int) $graph_id;
+		$sql_where .= ($sql_where != '' ? ' AND ' : ' ') . ' gl.id = ?';
+		$sql_params[] = $graph_id;
 	}
 
 	if (read_user_setting('hide_disabled', false, false, $user_id) == 'on') {
@@ -2271,7 +2381,7 @@ function get_allowed_aggregate_graphs(string $sql_where = '', string $sql_order 
 		$sql_where = get_policy_where($graph_auth_method, $policies, $sql_where);
 	}
 
-	$graphs = db_fetch_assoc("SELECT gtg.local_graph_id, '' AS description, gt.name AS template_name,
+	$graphs = db_fetch_assoc_prepared("SELECT gtg.local_graph_id, '' AS description, gt.name AS template_name,
 		gtg.title_cache, gtg.width, gtg.height, gl.snmp_index, gl.snmp_query_id, gl.host_id, h.disabled
 		FROM graph_templates_graph AS gtg
 		INNER JOIN (
@@ -2291,7 +2401,8 @@ function get_allowed_aggregate_graphs(string $sql_where = '', string $sql_order 
 		$sql_where
 		GROUP BY gtg.local_graph_id
 		$sql_order
-		$sql_limit");
+		$sql_limit",
+		$sql_params);
 
 	$sql = "SELECT COUNT(DISTINCT gl.id)
 		FROM graph_templates_graph AS gtg
@@ -2311,7 +2422,7 @@ function get_allowed_aggregate_graphs(string $sql_where = '', string $sql_order 
 		ON h.id=gl.host_id
 		$sql_where";
 
-	$total_rows = get_total_row_data($user_id, $sql, [], 'aggregate_graph');
+	$total_rows = get_total_row_data($user_id, $sql, $sql_params, 'aggregate_graph');
 
 	return is_array($graphs) ? $graphs : [];
 }
@@ -2564,10 +2675,11 @@ function get_simple_graph_template_perms(int $user_id) : bool {
  * @param int|null &$total_rows       Reference to the total number of rows.
  * @param int      $user_id           User ID to check permissions for.
  * @param int      $graph_template_id Specific graph template ID to filter by.
+ * @param array    $sql_params        Values bound to the placeholders in $sql_where, in order.
  *
  * @return array List of allowed graph templates.
  */
-function get_allowed_graph_templates(string $sql_where = '', string $sql_order = 'gt.name', string $sql_limit = '', int|null &$total_rows = 0, int $user_id = 0, int $graph_template_id = 0) : array {
+function get_allowed_graph_templates(string $sql_where = '', string $sql_order = 'gt.name', string $sql_limit = '', int|null &$total_rows = 0, int $user_id = 0, int $graph_template_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
 	}
@@ -2604,7 +2716,8 @@ function get_allowed_graph_templates(string $sql_where = '', string $sql_order =
 	}
 
 	if ($graph_template_id > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : ' ') . "(gl.graph_template_id = $graph_template_id)";
+		$sql_where .= ($sql_where != '' ? ' AND ' : ' ') . '(gl.graph_template_id = ?)';
+		$sql_params[] = $graph_template_id;
 	}
 
 	$sql_where = 'WHERE ' . ($sql_where != '' ? $sql_where . ' AND ' : ' ') . '(gt.id IS NOT NULL) ';
@@ -2628,7 +2741,7 @@ function get_allowed_graph_templates(string $sql_where = '', string $sql_order =
 	}
 
 	if ($total_rows != -2) {
-		$templates = db_fetch_assoc("SELECT gt.id, gt.name, COUNT(*) AS graphs
+		$templates = db_fetch_assoc_prepared("SELECT gt.id, gt.name, COUNT(*) AS graphs
 			FROM graph_local AS gl
 			LEFT JOIN graph_templates AS gt
 			ON gt.id = gl.graph_template_id
@@ -2637,7 +2750,8 @@ function get_allowed_graph_templates(string $sql_where = '', string $sql_order =
 			$sql_where
 			GROUP BY gl.graph_template_id
 			$sql_order
-			$sql_limit");
+			$sql_limit",
+			$sql_params);
 	}
 
 	if ($total_rows >= 0 || $total_rows == -2) {
@@ -2650,9 +2764,9 @@ function get_allowed_graph_templates(string $sql_where = '', string $sql_order =
 			$sql_where";
 
 		if ($graph_template_id === 0) {
-			$total_rows = get_total_row_data($user_id, $sql, [], 'graph');
+			$total_rows = get_total_row_data($user_id, $sql, $sql_params, 'graph');
 		} else {
-			$total_rows = db_fetch_cell($sql);
+			$total_rows = db_fetch_cell_prepared($sql, $sql_params);
 		}
 	}
 
@@ -3227,10 +3341,12 @@ function get_permission_string(array &$graph, array &$policies) : string {
  * @param string $sql_limit   SQL LIMIT clause.
  * @param int    &$total_rows Reference to a variable to store the total number of rows.
  * @param int    $user_id     The ID of the user. If 0, the current session user ID is used.
+ * @param array  $sql_params  Values bound to the placeholders in $sql_where, in order.
  *
  * @return array|string The allowed graph trees or the SQL query string if $return_sql is true.
+ *                      A caller that requests the SQL binds $sql_params to it itself.
  */
-function get_allowed_trees(bool $edit = false, bool $return_sql = false, string $sql_where = '', string $sql_order = 'name', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0) : array|string {
+function get_allowed_trees(bool $edit = false, bool $return_sql = false, string $sql_where = '', string $sql_order = 'name', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, array $sql_params = []) : array|string {
 	if (!auth_valid_user($user_id)) {
 		return [];
 	}
@@ -3298,14 +3414,14 @@ function get_allowed_trees(bool $edit = false, bool $return_sql = false, string 
 	if ($return_sql) {
 		return $sql;
 	} else {
-		$trees = db_fetch_assoc($sql);
+		$trees = db_fetch_assoc_prepared($sql, $sql_params);
 
 		$sql = "SELECT COUNT(gt.id)
 			FROM graph_tree AS gt
 			$sql_join
 			$sql_where";
 
-		$total_rows = get_total_row_data($user_id, $sql, [], 'tree');
+		$total_rows = get_total_row_data($user_id, $sql, $sql_params, 'tree');
 	}
 
 	return is_array($trees) ? $trees : [];
@@ -3320,10 +3436,11 @@ function get_allowed_trees(bool $edit = false, bool $return_sql = false, string 
  * @param string $sql_limit   Optional SQL LIMIT clause to limit the number of branches returned.
  * @param int    &$total_rows Reference to a variable to store the total number of rows.
  * @param int    $user_id     Optional user ID to retrieve branches for. Default is 0.
+ * @param array  $sql_params  Values bound to the placeholders in $sql_where, in order.
  *
  * @return array An array of allowed branches.
  */
-function get_allowed_branches(string $sql_where = '', string $sql_order = 'name', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0) : array {
+function get_allowed_branches(string $sql_where = '', string $sql_order = 'name', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
 	}
@@ -3374,14 +3491,14 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 		$hosts     = get_allowed_devices('', 'description', '', $host_rows, $user_id);
 		$hosts     = cacti_sizeof($hosts) ? array_rekey($hosts, 'id', 'description') : [];
 
-		$tree_hosts = db_fetch_assoc('SELECT DISTINCT h.id, h.description
+		$tree_hosts = db_fetch_assoc_prepared('SELECT DISTINCT h.id, h.description
 			FROM graph_tree_items AS gti
 			INNER JOIN graph_tree AS gt
 			ON gti.graph_tree_id = gt.id
 			INNER JOIN host AS h
 			ON gti.host_id = h.id
 			WHERE gti.host_id > 0' .
-			($sql_where !== '' ? " AND $sql_where" : ''), false);
+			($sql_where !== '' ? " AND $sql_where" : ''), $sql_params, false);
 
 		$tree_hosts = cacti_sizeof($tree_hosts) ? array_rekey($tree_hosts, 'id', 'description') : [];
 		$hosts      = array_intersect_key($hosts, $tree_hosts);
@@ -3415,7 +3532,7 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 		$sql_where = 'WHERE gt.enabled="on" AND (' . $sql_where1 . ')';
 	}
 
-	$sql = '(SELECT gti.id, CONCAT(' . db_qstr(__('Branch:') . ' ') . ", gti.title) AS name
+	$sql = "(SELECT gti.id, CONCAT(?, gti.title) AS name
 		FROM graph_tree AS gt
 		INNER JOIN graph_tree_items AS gti
 		ON gti.graph_tree_id = gt.id
@@ -3424,7 +3541,7 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 		$sql_join
 		$sql_where
 		) UNION (
-		SELECT gti.id, CONCAT(" . db_qstr(__('Device:') . ' ') . ", h.description) AS name
+		SELECT gti.id, CONCAT(?, h.description) AS name
 		FROM graph_tree AS gt
 		INNER JOIN graph_tree_items AS gti
 		ON gti.graph_tree_id = gt.id
@@ -3437,11 +3554,14 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 		$sql_order
 		$sql_limit";
 
-	$branches = db_fetch_assoc($sql);
+	// both halves of the UNION carry $sql_where, so its values bind twice
+	$union_params = array_merge([__('Branch:') . ' '], $sql_params, [__('Device:') . ' '], $sql_params);
+
+	$branches = db_fetch_assoc_prepared($sql, $union_params);
 
 	$sql = 'SELECT COUNT(*) FROM (' . $sql . ') AS rower';
 
-	$total_rows = get_total_row_data($user_id, $sql, [], 'branch');
+	$total_rows = get_total_row_data($user_id, $sql, $union_params, 'branch');
 
 	return is_array($branches) ? $branches : [];
 }
@@ -3456,10 +3576,11 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
  * @param int    &$total_rows Reference to a variable to store the total number of rows found.
  * @param int    $user_id     The ID of the user for whom to retrieve allowed devices. Default is 0.
  * @param int    $device_id   The ID of a specific device to retrieve. Default is 0.
+ * @param array  $sql_params  Values bound to the placeholders in $sql_where, in order.
  *
  * @return array An array of allowed devices for the user.
  */
-function get_allowed_devices(string $sql_where = '', string $sql_order = 'description', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $device_id = 0) : array {
+function get_allowed_devices(string $sql_where = '', string $sql_order = 'description', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $device_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
 	}
@@ -3501,7 +3622,8 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 	}
 
 	if ($device_id > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' h.id = ' . (int) $device_id;
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' h.id = ?';
+		$sql_params[] = $device_id;
 	}
 
 	$graph_auth_method = read_config_option('graph_auth_method');
@@ -3514,7 +3636,7 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 	}
 
 	if ($total_rows != -2) {
-		$host_list = db_fetch_assoc("SELECT h1.*
+		$host_list = db_fetch_assoc_prepared("SELECT h1.*
 			FROM host AS h1
 			INNER JOIN (
 				SELECT DISTINCT id
@@ -3532,7 +3654,8 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 			) AS rs2
 			ON rs2.id=h1.id
 			$sql_order
-			$sql_limit");
+			$sql_limit",
+			$sql_params);
 	}
 
 	if ($total_rows >= 0 || $total_rows == -2) {
@@ -3550,9 +3673,9 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 			) AS rower";
 
 		if ($device_id === 0) {
-			$total_rows = get_total_row_data($user_id, $sql, [], 'device');
+			$total_rows = get_total_row_data($user_id, $sql, $sql_params, 'device');
 		} else {
-			$total_rows = db_fetch_cell($sql);
+			$total_rows = db_fetch_cell_prepared($sql, $sql_params);
 		}
 	}
 
@@ -3569,9 +3692,10 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
  * @param  int    &$total_rows Reference to a variable to store the total number of rows.
  * @param  int    $user_id     Optional user ID to filter the sites by user. Default is 0.
  * @param  int    $site_id     Optional site ID to filter the sites by a specific site. Default is 0.
+ * @param  array  $sql_params  Values bound to the placeholders in $sql_where, in order.
  * @return array  An associative array of allowed sites.
  */
-function get_allowed_sites(string $sql_where = '', string $sql_order = 'name', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $site_id = 0) : array {
+function get_allowed_sites(string $sql_where = '', string $sql_order = 'name', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $site_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
 	}
@@ -3591,7 +3715,8 @@ function get_allowed_sites(string $sql_where = '', string $sql_order = 'name', s
 	}
 
 	if ($site_id > 0) {
-		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' s.id=' . (int) $site_id;
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' s.id = ?';
+		$sql_params[] = $site_id;
 	}
 
 	$auth_method = read_config_option('auth_method');
@@ -3615,18 +3740,21 @@ function get_allowed_sites(string $sql_where = '', string $sql_order = 'name', s
 			return [];
 		}
 
-		$host_ids   = array_map(intval(...), array_column($hosts, 'id'));
-		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . 'h.id IN (' . implode(', ', $host_ids) . ')';
+		[$host_in, $host_params] = db_in_params(array_column($hosts, 'id'));
+
+		$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . "h.id IN ($host_in)";
+		$sql_params = array_merge($sql_params, $host_params);
 	}
 
-	$sites = db_fetch_assoc("SELECT s.id, s.name
+	$sites = db_fetch_assoc_prepared("SELECT s.id, s.name
 		FROM sites AS s
 		INNER JOIN host AS h
 		ON s.id=h.site_id
 		$sql_where
 		GROUP BY s.id
 		$sql_order
-		$sql_limit");
+		$sql_limit",
+		$sql_params);
 
 	$sql = "SELECT COUNT(DISTINCT s.id)
 		FROM sites AS s
@@ -3634,7 +3762,7 @@ function get_allowed_sites(string $sql_where = '', string $sql_order = 'name', s
 		ON s.id=h.site_id
 		$sql_where";
 
-	$total_rows = get_total_row_data($user_id, $sql, [], 'site_device');
+	$total_rows = get_total_row_data($user_id, $sql, $sql_params, 'site_device');
 
 	return is_array($sites) ? $sites : [];
 }
@@ -3649,10 +3777,11 @@ function get_allowed_sites(string $sql_where = '', string $sql_order = 'name', s
  * @param string $sql_limit   The limit for the number of results to return.
  * @param int    &$total_rows The total number of rows that match the criteria.
  * @param int    $user_id     The ID of the user to check permissions for. Default is 0.
+ * @param array  $sql_params  Values bound to the placeholders in $sql_where, in order.
  *
  * @return array An associative array of allowed site devices.
  */
-function get_allowed_site_devices(int $site_id, string $sql_where = '', string $sql_order = 'description', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0) : array {
+function get_allowed_site_devices(int $site_id, string $sql_where = '', string $sql_order = 'description', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
 	}
@@ -3694,14 +3823,15 @@ function get_allowed_site_devices(int $site_id, string $sql_where = '', string $
 	}
 
 	if ($site_id > 0) {
-		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . " h.site_id=$site_id";
+		$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' h.site_id = ?';
+		$sql_params[] = $site_id;
 	}
 
 	if (!$simple_perms) {
 		$sql_where = get_policy_where($graph_auth_method, $policies, $sql_where);
 	}
 
-	$host_list = db_fetch_assoc("SELECT h1.*, ht.name AS host_template_name
+	$host_list = db_fetch_assoc_prepared("SELECT h1.*, ht.name AS host_template_name
 		FROM host AS h1
 		LEFT JOIN host_template AS ht
 		ON h1.host_template_id=ht.id
@@ -3723,7 +3853,8 @@ function get_allowed_site_devices(int $site_id, string $sql_where = '', string $
 		) AS rs2
 		ON rs2.id=h1.id
 		$sql_order
-		$sql_limit");
+		$sql_limit",
+		$sql_params);
 
 	$sql = "SELECT COUNT(DISTINCT id)
 		FROM (
@@ -3740,7 +3871,7 @@ function get_allowed_site_devices(int $site_id, string $sql_where = '', string $
 			$sql_where
 		) AS rower";
 
-	$total_rows = get_total_row_data($user_id, $sql, [], 'site_device');
+	$total_rows = get_total_row_data($user_id, $sql, $sql_params, 'site_device');
 
 	return is_array($host_list) ? $host_list : [];
 }
@@ -3756,25 +3887,30 @@ function get_allowed_site_devices(int $site_id, string $sql_where = '', string $
  * @param int|null &$total_rows       Reference to a variable to store the total number of rows.
  * @param int      $user_id           ID of the user to validate permissions.
  * @param int      $graph_template_id ID of the graph template to filter the results.
+ * @param array    $sql_params        Values bound to the placeholders in $sql_where, in order.
  *
  * @return array An associative array of allowed graph templates, keyed by their IDs and names.
  */
-function get_allowed_graph_templates_normalized(string $sql_where = '', string $sql_order = 'name', string $sql_limit = '', int|null &$total_rows = 0, int $user_id = 0, int $graph_template_id = 0) : array {
+function get_allowed_graph_templates_normalized(string $sql_where = '', string $sql_order = 'name', string $sql_limit = '', int|null &$total_rows = 0, int $user_id = 0, int $graph_template_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
 	}
 
-	$templates = array_rekey(get_allowed_graph_templates($sql_where, $sql_order, $sql_limit, $total_rows, $user_id, $graph_template_id), 'id', 'name');
+	$templates = array_rekey(get_allowed_graph_templates($sql_where, $sql_order, $sql_limit, $total_rows, $user_id, $graph_template_id, $sql_params), 'id', 'name');
 
 	if (!cacti_sizeof($templates)) {
 		return [];
 	}
 
+	[$template_in, $template_params] = db_in_params(array_keys($templates));
+
 	if ($sql_where != '') {
-		$sql_where = ' WHERE (' . $sql_where . ') AND gl.graph_template_id IN(' . implode(', ', array_keys($templates)) . ') AND (gl.snmp_query_graph_id=0 OR sqg.name IS NOT NULL) AND (gt.name IS NOT NULL)';
+		$sql_where = ' WHERE (' . $sql_where . ") AND gl.graph_template_id IN($template_in) AND (gl.snmp_query_graph_id=0 OR sqg.name IS NOT NULL) AND (gt.name IS NOT NULL)";
 	} else {
-		$sql_where = ' WHERE gl.graph_template_id IN(' . implode(', ', array_keys($templates)) . ') AND (gl.snmp_query_graph_id=0 OR sqg.name IS NOT NULL) AND (gt.name IS NOT NULL)';
+		$sql_where = " WHERE gl.graph_template_id IN($template_in) AND (gl.snmp_query_graph_id=0 OR sqg.name IS NOT NULL) AND (gt.name IS NOT NULL)";
 	}
+
+	$sql_params = array_merge($sql_params, $template_params);
 
 	if ($sql_limit != '' && $sql_limit != -1) {
 		$sql_limit = "LIMIT $sql_limit";
@@ -3786,7 +3922,7 @@ function get_allowed_graph_templates_normalized(string $sql_where = '', string $
 		$sql_order = "ORDER BY $sql_order";
 	}
 
-	$templates = db_fetch_assoc("SELECT
+	$templates = db_fetch_assoc_prepared("SELECT
 		IF(snmp_query_graph_id=0, CONCAT('cg_',gl.graph_template_id), CONCAT('dq_', gl.snmp_query_graph_id)) AS id,
 		IF(snmp_query_graph_id=0, gt.name, IF(gt.name = sqg.name, gt.name, CONCAT(gt.name, ' [', sqg.name, ']'))) AS name
 		FROM graph_local AS gl
@@ -3798,7 +3934,8 @@ function get_allowed_graph_templates_normalized(string $sql_where = '', string $
 		$sql_where
 		GROUP BY id, name
 		$sql_order
-		$sql_limit");
+		$sql_limit",
+		$sql_params);
 
 	return is_array($templates) ? $templates : [];
 }
@@ -3968,10 +4105,11 @@ function get_host_array() : array {
  * @param bool   $include_any  Whether to include an "Any" option in the results.
  * @param bool   $include_none Whether to include a "None" option in the results.
  * @param string $sql_where    Additional SQL WHERE clause to filter the hosts.
+ * @param array  $sql_params   Values bound to the placeholders in $sql_where, in order.
  *
  * @return array List of allowed AJAX hosts.
  */
-function get_allowed_ajax_hosts(bool $include_any = true, bool $include_none = true, string $sql_where = '') : array {
+function get_allowed_ajax_hosts(bool $include_any = true, bool $include_none = true, string $sql_where = '', array $sql_params = []) : array {
 	$user_id = $_SESSION['sess_user_id'];
 
 	if (!auth_valid_user($user_id)) {
@@ -3994,10 +4132,8 @@ function get_allowed_ajax_hosts(bool $include_any = true, bool $include_none = t
 	$term = gfrv('term', FILTER_CALLBACK, ['options' => 'sanitize_search_string']);
 
 	if ($term != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : '') .
-			'(hostname LIKE ' . db_qstr("%$term%") .
-			' OR description LIKE ' . db_qstr("%$term%") .
-			' OR notes LIKE ' . db_qstr("%$term%") . ')';
+		$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(hostname LIKE ? OR description LIKE ? OR notes LIKE ?)';
+		$sql_params = array_merge($sql_params, ["%$term%", "%$term%", "%$term%"]);
 	}
 
 	if (grv('term') == '') {
@@ -4012,7 +4148,7 @@ function get_allowed_ajax_hosts(bool $include_any = true, bool $include_none = t
 
 	$total_rows = -1;
 
-	$hosts = get_allowed_devices($sql_where, 'description', read_config_option('autocomplete_rows'), $total_rows);
+	$hosts = get_allowed_devices($sql_where, 'description', read_config_option('autocomplete_rows'), $total_rows, 0, 0, $sql_params);
 
 	if (cacti_sizeof($hosts)) {
 		foreach ($hosts as $host) {
@@ -4032,10 +4168,11 @@ function get_allowed_ajax_hosts(bool $include_any = true, bool $include_none = t
  * @param bool   $include_any  Whether to include an "Any" option in the results.
  * @param bool   $include_none Whether to include a "None" option in the results.
  * @param string $sql_where    Additional SQL WHERE clause conditions.
+ * @param array  $sql_params   Values bound to the placeholders in $sql_where, in order.
  *
  * @return array Outputs a JSON-encoded array of graph templates.
  */
-function get_allowed_ajax_graph_templates(bool $include_any = true, bool $include_none = true, string $sql_where = '') : array {
+function get_allowed_ajax_graph_templates(bool $include_any = true, bool $include_none = true, string $sql_where = '', array $sql_params = []) : array {
 	$user_id = $_SESSION['sess_user_id'];
 
 	if (!auth_valid_user($user_id)) {
@@ -4047,7 +4184,8 @@ function get_allowed_ajax_graph_templates(bool $include_any = true, bool $includ
 	$term = gfrv('term', FILTER_CALLBACK, ['options' => 'sanitize_search_string']);
 
 	if ($term != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'name LIKE ' . db_qstr("%$term%");
+		$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'name LIKE ?';
+		$sql_params[] = "%$term%";
 	}
 
 	if (grv('term') == '') {
@@ -4062,7 +4200,7 @@ function get_allowed_ajax_graph_templates(bool $include_any = true, bool $includ
 
 	$total_rows = -1;
 
-	$templates = get_allowed_graph_templates($sql_where, 'gt.name', read_config_option('autocomplete_rows'), $total_rows);
+	$templates = get_allowed_graph_templates($sql_where, 'gt.name', read_config_option('autocomplete_rows'), $total_rows, 0, 0, $sql_params);
 
 	if (cacti_sizeof($templates)) {
 		foreach ($templates as $template) {
@@ -4081,10 +4219,11 @@ function get_allowed_ajax_graph_templates(bool $include_any = true, bool $includ
  *
  * @param bool   $include_none Whether to include a "None" option in the results. Default is true.
  * @param string $sql_where    Additional SQL WHERE conditions to filter the graph items. Default is an empty string.
+ * @param array  $sql_params   Values bound to the placeholders in $sql_where, in order.
  *
  * @return array An array of allowed graph items formatted for AJAX response.
  */
-function get_allowed_ajax_graph_items(bool $include_none = true, string $sql_where = '') : array {
+function get_allowed_ajax_graph_items(bool $include_none = true, string $sql_where = '', array $sql_params = []) : array {
 	$user_id = $_SESSION['sess_user_id'];
 
 	if (!auth_valid_user($user_id)) {
@@ -4096,9 +4235,8 @@ function get_allowed_ajax_graph_items(bool $include_none = true, string $sql_whe
 	$term = gfrv('term', FILTER_CALLBACK, ['options' => 'sanitize_search_string']);
 
 	if ($term != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : '') .
-			'name_cache LIKE ' . db_qstr("%$term%") .
-			' OR data_source_name LIKE ' . db_qstr("%$term%");
+		$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(name_cache LIKE ? OR data_source_name LIKE ?)';
+		$sql_params = array_merge($sql_params, ["%$term%", "%$term%"]);
 	}
 
 	if (grv('term') == '') {
@@ -4107,7 +4245,7 @@ function get_allowed_ajax_graph_items(bool $include_none = true, string $sql_whe
 		}
 	}
 
-	$graph_items = get_allowed_graph_items($sql_where, 'name_cache', read_config_option('autocomplete_rows'));
+	$graph_items = get_allowed_graph_items($sql_where, 'name_cache', read_config_option('autocomplete_rows'), 0, $sql_params);
 
 	if (cacti_sizeof($graph_items)) {
 		foreach ($graph_items as $gi) {
@@ -4124,11 +4262,12 @@ function get_allowed_ajax_graph_items(bool $include_none = true, string $sql_whe
  * Returns a list of allowed graphs in a way that can be easily
  * read through a callback, in JSON.  The 'term' request variable will include an optional search term.
  *
- * @param string $sql_where Optional SQL where clause to filter the graphs.
+ * @param string $sql_where  Optional SQL where clause to filter the graphs.
+ * @param array  $sql_params Values bound to the placeholders in $sql_where, in order.
  *
  * @return array Outputs a JSON-encoded array of allowed graphs.
  */
-function get_allowed_ajax_graphs(string $sql_where = '') : array {
+function get_allowed_ajax_graphs(string $sql_where = '', array $sql_params = []) : array {
 	$user_id = $_SESSION['sess_user_id'];
 
 	if (!auth_valid_user($user_id)) {
@@ -4140,12 +4279,13 @@ function get_allowed_ajax_graphs(string $sql_where = '') : array {
 	$term = gfrv('term', FILTER_CALLBACK, ['options' => 'sanitize_search_string']);
 
 	if ($term != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'title_cache LIKE ' . db_qstr("%$term%");
+		$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'title_cache LIKE ?';
+		$sql_params[] = "%$term%";
 	}
 
 	$total_rows = -1;
 
-	$graphs = get_allowed_graphs($sql_where, 'gtg.title_cache', read_config_option('autocomplete_rows'), $total_rows);
+	$graphs = get_allowed_graphs($sql_where, 'gtg.title_cache', read_config_option('autocomplete_rows'), $total_rows, 0, 0, $sql_params);
 
 	if (cacti_sizeof($graphs)) {
 		foreach ($graphs as $graph) {
@@ -4161,14 +4301,15 @@ function get_allowed_ajax_graphs(string $sql_where = '') : array {
 /**
  * Returns a array of allowed graph items in a way that can be easily use in a table or list.
  *
- * @param string     $sql_where SQL WHERE clause to filter the graph items.
- * @param string     $sql_order SQL ORDER BY clause to sort the graph items. Default is 'name'.
- * @param int|string $sql_limit SQL LIMIT clause to limit the number of graph items. Default is 20.
- * @param int        $user_id   The ID of the user to check permissions for. Default is 0.
+ * @param string     $sql_where  SQL WHERE clause to filter the graph items.
+ * @param string     $sql_order  SQL ORDER BY clause to sort the graph items. Default is 'name'.
+ * @param int|string $sql_limit  SQL LIMIT clause to limit the number of graph items. Default is 20.
+ * @param int        $user_id    The ID of the user to check permissions for. Default is 0.
+ * @param array      $sql_params Values bound to the placeholders in $sql_where, in order.
  *
  * @return array An array of allowed graph items, each containing 'id' and 'name'.
  */
-function get_allowed_graph_items(string $sql_where, string $sql_order = 'name', int|string $sql_limit = 20, int $user_id = 0) : array {
+function get_allowed_graph_items(string $sql_where, string $sql_order = 'name', int|string $sql_limit = 20, int $user_id = 0, array $sql_params = []) : array {
 	if (!auth_valid_user($user_id)) {
 		return [];
 	}
@@ -4193,7 +4334,7 @@ function get_allowed_graph_items(string $sql_where, string $sql_order = 'name', 
 		$sql_order = "ORDER BY $sql_order";
 	}
 
-	$items = db_fetch_assoc("SELECT
+	$items = db_fetch_assoc_prepared("SELECT
 		CONCAT_WS('', dtd.name_cache,' (', dtr.data_source_name, ')') as name, dtr.id, dl.host_id
 		FROM data_local AS dl
 		INNER JOIN data_template_data AS dtd
@@ -4204,7 +4345,8 @@ function get_allowed_graph_items(string $sql_where, string $sql_order = 'name', 
 		ON dl.host_id=h.id
 		$sql_where
 		$sql_order
-		$sql_limit");
+		$sql_limit",
+		$sql_params);
 
 	if (cacti_sizeof($items)) {
 		foreach ($items as $i) {
@@ -4236,7 +4378,8 @@ function auth_get_username() : string {
 		$username = '';
 	}
 
-	return sanitize_search_string($username);
+	// a list posted in place of the text is not a user name
+	return is_string($username) ? sanitize_search_string($username) : '';
 }
 
 /**
@@ -4797,8 +4940,10 @@ function auth_login_withhold(string $username, string $password, int $dropdown, 
 
 		$hash = $stored !== '' ? $stored : cacti_password_decoy_hash();
 
-		compat_password_verify($password, $hash);
-		cacti_password_fill_login_work($password, $hash);
+		foreach (cacti_password_login_forms($password) as $form) {
+			compat_password_verify($form, $hash);
+			cacti_password_fill_login_work($form, $hash);
+		}
 	}
 
 	$error     = true;
@@ -5076,12 +5221,8 @@ function auth_ldap_search_account_failed(mixed $response) : bool {
 function auth_ldap_search_account_rejected(string $source, string $error_text) : string {
 	cacti_log(sprintf('CRITICAL: The LDAP search account for %s was rejected or is not configured, so no LDAP user can log in: %s', $source, $error_text), false, 'AUTH');
 
-	// Notify once an hour rather than on every login attempt.
-	$last_alert = (int) read_config_option('ldap_search_account_alert', true);
-
-	if ($last_alert < time() - 3600) {
-		set_config_option('ldap_search_account_alert', time());
-
+	// Notify once an hour by default rather than on every login attempt.
+	if (debounce_run_notification('ldap_search_account', 3600)) {
 		admin_email(__('Cacti LDAP Search Account Error'),
 			__('The LDAP directory rejected the search account (Distinguished Name and password) configured for %s, or it is not configured.  No LDAP user can log in until it is corrected.  Directory response: %s', html_escape($source), html_escape($error_text)));
 	}
@@ -5338,6 +5479,8 @@ function secpass_check_history(int $id, string $password) : bool {
 			return true;
 		}
 
+		// Only the password as typed counts. A user whose stored password had been
+		// cut (cacti_password_login_forms()) may then set the whole one.
 		if (compat_password_verify($password, $user['password'])) {
 			return false;
 		}
@@ -5776,13 +5919,55 @@ function compat_password_verify(string $password, string $hash) : bool {
  * @return bool Whether the stored hash matches.
  */
 function cacti_password_verify_login(string $password, string $hash) : bool {
-	if (compat_password_verify($password, $hash)) {
-		return true;
+	return cacti_password_matching_form($password, $hash) !== null;
+}
+
+/**
+ * The form of a typed password that a stored hash covers. A hash that is
+ * replaced at sign-in must be made from this form: whatever else was typed
+ * has not been checked against anything.
+ *
+ * @param string $password The submitted password.
+ * @param string $hash     The stored hash or the unknown-user decoy.
+ *
+ * @return string|null The matching form, or null when the password is wrong.
+ */
+function cacti_password_matching_form(string $password, string $hash) : ?string {
+	foreach (cacti_password_login_forms($password) as $form) {
+		if (compat_password_verify($form, $hash)) {
+			return $form;
+		}
+
+		cacti_password_fill_login_work($form, $hash);
 	}
 
-	cacti_password_fill_login_work($password, $hash);
+	return null;
+}
 
-	return false;
+/**
+ * The forms in which a typed password may have been stored.
+ *
+ * The password forms of 1.3 development versions let the browser drop every
+ * character after the 25th without a message, so the stored hash of a longer
+ * password can cover only its start. Such a user still types the whole
+ * password, and may go on doing so until the next password change.
+ *
+ * The number of forms depends on the typed password alone, so the work of a
+ * failed sign-in does not tell whether the account exists.
+ *
+ * @param string $password The submitted password.
+ *
+ * @return string[] The password as typed and, when it is longer, its first 25 characters.
+ */
+function cacti_password_login_forms(string $password) : array {
+	// a browser counts maxlength in UTF-16 code units, which are two bytes each
+	$units = mb_convert_encoding($password, 'UTF-16LE', 'UTF-8');
+
+	if (strlen($units) <= 50) {
+		return [$password];
+	}
+
+	return [$password, mb_convert_encoding(mb_strcut($units, 0, 50, 'UTF-16LE'), 'UTF-8', 'UTF-16LE')];
 }
 
 /**
@@ -6263,7 +6448,7 @@ function disable_2fa(int $user_id) : string {
 		$current_user = db_fetch_row_prepared('SELECT *
 			FROM user_auth
 			WHERE id = ?',
-			[$_SESSION[SESS_USER_ID]]
+			[$user_id]
 		);
 
 		if (cacti_sizeof($current_user) && $current_user['tfa_enabled'] != '') {
@@ -6307,7 +6492,7 @@ function enable_2fa(int $user_id) : string {
 			'SELECT *
 			FROM user_auth
 			WHERE id = ?',
-			[$_SESSION[SESS_USER_ID]]
+			[$user_id]
 		);
 
 		if (!cacti_sizeof($current_user)
@@ -6369,7 +6554,8 @@ function verify_2fa(int $user_id, string $code) : string {
 		}
 
 		$g       = new \Sonata\GoogleAuthenticator\GoogleAuthenticator();
-		$isValid = $g->checkCode($current_user['tfa_secret'], $code);
+		// a code counts only for an account with an enrolled secret
+		$isValid = $current_user['tfa_secret'] != '' && $g->checkCode($current_user['tfa_secret'], $code);
 
 		if (!$isValid) {
 			auth_process_lockout($username, $realm);
@@ -6404,7 +6590,8 @@ function is_2fa_enabled(int $user_id) : bool {
 			[$user_id]
 		);
 
-		return isset($current_user['tfa_enabled']) && ($current_user['tfa_enabled'] != '');
+		// the same test as auth_2fa.php, or the two would redirect to each other
+		return !empty($current_user['tfa_enabled']);
 	} else {
 		return false;
 	}

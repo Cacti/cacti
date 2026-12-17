@@ -32,7 +32,22 @@ namespace {
 	require $root . '/tests/Helpers/SourceSlice.php';
 	require $root . '/tests/Helpers/FixtureCoverage.php';
 	require $root . '/tests/Helpers/RateLimiter/Autoload.php';
+	require_once $root . '/lib/Auth/SecondFactorPolicy.php';
+	class_alias(\Cacti\Auth\SecondFactorPolicy::class, 'SecondFactorPolicy');
 	$mode                      = $argv[1] ?? 'valid';
+	// lifetime: the stored Token Lifetime; verified: the time kept in the session;
+	// agent: the User-Agent header, or null when the client sends none
+	$options                   = json_decode($argv[4] ?? '{}', true, 8, JSON_THROW_ON_ERROR) + ['lifetime' => 60, 'agent' => 'Fixture'];
+	$warnings                  = [];
+	$cookies_sent              = [];
+	set_error_handler(static function (int $level, string $message) : bool {
+		// the library's own deprecations on newer PHP versions are not the page's
+		if ($level === E_WARNING) {
+			$GLOBALS['warnings'][] = $message;
+		}
+
+		return true;
+	});
 	$_SERVER['REQUEST_METHOD'] = $mode === 'get' ? 'GET' : 'POST';
 	$realm                     = str_starts_with($mode,'external') ? 2 : 0;
 	$pdo                       = new PDO('sqlite:' . ($argv[2] ?? ':memory:'), null, null, [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
@@ -50,7 +65,7 @@ namespace {
 
 	if ($mode !== 'missing' && !$existing->fetchColumn()) {
 		$statement = $pdo->prepare('INSERT INTO user_auth VALUES (?,?,?,?,?,?,?,?,?,?,?)');
-		$statement->execute([$user_id, 'fixture' . $user_id, $realm, $mode === 'group-tfa-off' ? '' : 'on', 'fixture', 1, 'on', $lastfail_before, isset($argv[2]) ? 0 : 1, str_contains($mode,'locked') || str_contains($mode,'expired') ? 'on' : '', '']);
+		$statement->execute([$user_id, 'fixture' . $user_id, $realm, $mode === 'group-tfa-off' ? '' : 'on', str_starts_with($mode, 'unenrolled') ? '' : 'fixture', 1, 'on', $lastfail_before, isset($argv[2]) ? 0 : 1, str_contains($mode,'locked') || str_contains($mode,'expired') ? 'on' : '', '']);
 	}
 
 	// An enabled User Group whose Login Option (3) differs from the user's own (1)
@@ -60,8 +75,23 @@ namespace {
 	}
 	$_SESSION                   = [SESS_USER_ID=>$user_id];
 	$_COOKIE                    = [];
-	$_SERVER['HTTP_USER_AGENT'] = 'Fixture';
+	unset($_SERVER['HTTP_USER_AGENT']);
+
+	if ($options['agent'] !== null) {
+		$_SERVER['HTTP_USER_AGENT'] = $options['agent'];
+	}
+
+	if (isset($options['verified'])) {
+		$_SESSION[SESS_USER_2FA] = $options['verified'];
+	}
 	$token_checks               = 0;
+	$logged                     = [];
+
+	// A browser that already passed the second factor sends this cookie and no code.
+	if (str_ends_with($mode, 'cookie')) {
+		$cookie_time                       = $options['cookie_time'] ?? time();
+		$_COOKIE[session_name() . '_otp']  = $cookie_time . ':' . hash_hmac('sha1', 'fixture' . $user_id . ':60:' . $cookie_time . ':' . $options['agent'], str_starts_with($mode, 'unenrolled') ? '' : 'fixture');
+	}
 	function csrf_check(bool $fatal = true) : bool {
 		return $GLOBALS['mode'] !== 'tokenless';
 	}
@@ -86,7 +116,7 @@ namespace {
 		return $s->execute($params);
 	}
 	function read_config_option($name) {
-		return ['secpass_2fatime'=>60, 'secpass_lockfailed'=>2, 'secpass_unlocktime'=>1, 'auth_throttle_address_limit'=>200, 'auth_throttle_account_limit'=>str_ends_with($GLOBALS['mode'],'throttled') ? 1 : 10, 'auth_throttle_2fa_limit'=>str_ends_with($GLOBALS['mode'],'throttled-anywhere') ? 1 : 20, 'auth_throttle_interval'=>600][$name] ?? '';
+		return ['secpass_2fatime'=>$GLOBALS['options']['lifetime'], 'secpass_lockfailed'=>2, 'secpass_unlocktime'=>1, 'auth_throttle_address_limit'=>200, 'auth_throttle_account_limit'=>str_ends_with($GLOBALS['mode'],'throttled') ? 1 : 10, 'auth_throttle_2fa_limit'=>str_ends_with($GLOBALS['mode'],'throttled-anywhere') ? 1 : 20, 'auth_throttle_interval'=>600][$name] ?? '';
 	}
 	// Sign-in Throttling keeps its counts in this request only.
 	function auth_throttle_storage() {
@@ -95,7 +125,11 @@ namespace {
 	function cacti_sizeof($value) {
 		return is_array($value) ? count($value) : false;
 	}
+	function cacti_count($value) {
+		return count($value);
+	}
 	function cacti_log($message, $output = false, $environ = '', $level = 0) {
+		$GLOBALS['logged'][] = $message;
 	}
 	function get_client_addr() {
 		return $GLOBALS['client'] ?? '127.0.0.1';
@@ -106,9 +140,10 @@ namespace {
 	function set_default_action() {
 	}
 	function gnrv($name, $default = '') {
-		return $name === 'action' ? 'login_2fa' : (str_contains($GLOBALS['mode'],'invalid') ? 'invalid' : 'valid');
+		return $name === 'action' ? (str_ends_with($GLOBALS['mode'], 'cookie') || $GLOBALS['mode'] === 'visit' ? '' : 'login_2fa') : (str_contains($GLOBALS['mode'],'invalid') ? 'invalid' : 'valid');
 	}
 	function cacti_cookie_set(...$args) {
+		$GLOBALS['cookies_sent'][] = $args;
 	}
 	function auth_login_redirect($options) {
 		$GLOBALS['login_opts'] = $options;
@@ -134,7 +169,7 @@ namespace {
 		exit;
 	}
 
-	foreach (['auth_checkclear_lockout', 'auth_process_lockout_check', 'auth_process_lockout', 'auth_log_failure', 'auth_log_value', 'auth_realm_token', 'auth_throttle_address', 'auth_throttle_account_key', 'auth_throttle_identity', 'auth_throttle_limiters', 'auth_throttle_unavailable', 'auth_throttle_attempt', 'auth_throttle_clear'] as $function) {
+	foreach (['auth_second_factor_expired', 'auth_checkclear_lockout', 'auth_process_lockout_check', 'auth_process_lockout', 'auth_log_failure', 'auth_log_value', 'auth_realm_token', 'auth_throttle_address', 'auth_throttle_account_key', 'auth_throttle_identity', 'auth_throttle_limiters', 'auth_throttle_unavailable', 'auth_throttle_attempt', 'auth_throttle_clear'] as $function) {
 		cacti_fixture_source_function($root . '/lib/auth.php',$function,'');
 	}
 
@@ -153,6 +188,6 @@ namespace {
 		if (is_array($user)) {
 			$user['lastfail_before'] = $GLOBALS['lastfail_before'];
 		}
-		print json_encode(['status'=>http_response_code() ?: 200, 'user'=>$user, 'token_checks'=>$GLOBALS['token_checks'], 'authenticated'=>!empty($_SESSION[SESS_USER_2FA]), 'message'=>$GLOBALS['message'] ?? '', 'enrollment'=>$GLOBALS['enrollment'] ?? null, 'login_opts'=>$GLOBALS['login_opts'] ?? null, 'account_counted'=>auth_throttle_storage()->fetch('auth_2fa_account:127.0.0.1' . "\0" . 'id:' . $GLOBALS['user_id']) !== null, 'user_counted'=>auth_throttle_storage()->fetch('auth_2fa_user:id:' . $GLOBALS['user_id']) !== null],JSON_THROW_ON_ERROR) . "\n";
+		print json_encode(['status'=>http_response_code() ?: 200, 'user'=>$user, 'token_checks'=>$GLOBALS['token_checks'], 'authenticated'=>!empty($_SESSION[SESS_USER_2FA]), 'message'=>$GLOBALS['message'] ?? '', 'enrollment'=>$GLOBALS['enrollment'] ?? null, 'login_opts'=>$GLOBALS['login_opts'] ?? null, 'logged'=>$GLOBALS['logged'], 'account_counted'=>auth_throttle_storage()->fetch('auth_2fa_account:127.0.0.1' . "\0" . 'id:' . $GLOBALS['user_id']) !== null, 'cookies'=>$GLOBALS['cookies_sent'], 'warnings'=>$GLOBALS['warnings'], 'user_log'=>$GLOBALS['pdo']->query('SELECT username, user_id, result FROM user_log')->fetchAll(PDO::FETCH_NUM), 'user_counted'=>auth_throttle_storage()->fetch('auth_2fa_user:id:' . $GLOBALS['user_id']) !== null],JSON_THROW_ON_ERROR) . "\n";
 	});
 }

@@ -37,7 +37,7 @@ function slice(name) {
 const names = ['basename', 'cactiIsSameOrigin', 'cactiHtmlToText', 'sanitizeAjaxOptions', 'getPresentHTTPError',
 	'getPresentHTTPErrorOrRedirect', 'cactiReturnTo', 'loadUrl', 'postUrl', 'handleAjaxResponse', 'findElement',
 	'checkPasswordFinalize', 'cactiParseUrl', 'cactiSameOriginPath', 'cactiIsViewAction', 'cactiMovePostActionToBody',
-	'cactiHistoryQuery', 'cactiLoadRefusedGet'];
+	'cactiHistoryQuery', 'cactiLoadRefusedGet', 'ajaxAnchors'];
 
 async function boot(page, referer) {
 	const foreign = [];
@@ -79,6 +79,10 @@ async function boot(page, referer) {
 		var Pace = {stop() {}};
 		$.toast = function () { return {reset() {}}; };
 		$.ajaxQ = {abortAll() {}};
+		$.fn.rebind = function (events, selector) {
+			this.off(events, typeof selector === 'string' ? selector : undefined);
+			return this.on.apply(this, arguments);
+		};
 	` });
 	for (const name of names) {
 		await page.addScriptTag({ content: slice(name) });
@@ -97,6 +101,32 @@ test('Cancel returns to the Cacti index instead of a referrer from another site'
 	expect(foreign).toEqual([]);
 	expect(await page.locator('#injected').count()).toBe(0);
 	expect(await page.evaluate(() => window.injected)).toBeUndefined();
+});
+
+test('plugin Cancel buttons work, once, also when they are added after the page loads', async ({ page }) => {
+	const foreign = await boot(page, 'https://elsewhere.test/landing');
+	const requests = [];
+	page.on('request', request => requests.push(request.url()));
+	await page.evaluate(() => {
+		ajaxAnchors();
+		ajaxAnchors();
+		$('#main').html(`<button type="button" id="plain" class="cactiReturnTo">Cancel</button>
+			<input type="button" id="target" class="cactiReturnTo" data-url="maint.php" value="Cancel">`);
+	});
+
+	// The answer to the first click replaces the content of #main.
+	const target = page.waitForResponse(origin + '/cacti/maint.php');
+	const buttons = await page.evaluate(() => $('#main').html());
+	await page.click('#target');
+	await target;
+	await page.evaluate(html => $('#main').html(html), buttons);
+
+	// Without data-url the button returns to the page that shows it, not to the referrer.
+	const current = page.waitForResponse(origin + '/cacti/package_repos.php');
+	await page.click('#plain');
+	await current;
+	expect(requests).toEqual([origin + '/cacti/maint.php', origin + '/cacti/package_repos.php']);
+	expect(foreign).toEqual([]);
 });
 
 test('loadUrl and postUrl send nothing to another origin', async ({ page }) => {

@@ -1,0 +1,1 @@
+Apply the second factor lifetime to open sessions and to the change password page, require a POST with a token to reset a password (a plugin form for it must send the token), accept passwords longer than 25 characters and all valid usernames on the password pages, report OAuth2 provider errors without a crash, and count only sign-ins in Last Login

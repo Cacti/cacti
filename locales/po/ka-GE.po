@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: Cacti 1.3.0.-1\n"
 "Report-Msgid-Bugs-To: developers@cacti.net\n"
 "POT-Creation-Date: 2024-12-11 09:12-0500\n"
-"PO-Revision-Date: 2026-12-14 11:29+0000\n"
+"PO-Revision-Date: 2026-12-15 05:03+0000\n"
 "Last-Translator: Ekaterine papava <papava.e@gtu.ge>\n"
 "Language-Team: Georgian <https://translate.cacti.net/projects/cacti/core/ka/>"
 "\n"
@@ -648,7 +648,7 @@ msgstr "არა"
 #: user_domains.php:717 user_domains.php:721 user_group_admin.php:1984
 #: vdef.php:906
 msgid "Yes"
-msgstr "დიახ"
+msgstr "კი"
 
 #: aggregate_graphs.php:1788 graphs.php:3134 lib/api_automation.php:685
 msgid "No Graphs Found"
@@ -1426,7 +1426,7 @@ msgstr ""
 #: automation_templates.php:32 automation_tree_rules.php:32 color.php:555
 #: host.php:1625 lib/html_form.php:1768
 msgid "Export"
-msgstr "გატანa"
+msgstr "გატანა"
 
 #: automation_devices.php:612
 msgid "Export to a file"
@@ -2307,7 +2307,7 @@ msgstr "პირველი"
 
 #: automation_networks.php:960
 msgid "Second"
-msgstr "წამი"
+msgstr "მეორე"
 
 #: automation_networks.php:961
 msgid "Third"
@@ -4572,7 +4572,7 @@ msgstr ""
 
 #: data_source_profiles.php:641 include/global_form.php:323
 msgid "Data Retention"
-msgstr "მონაცემების შენახვა"
+msgstr "მონაცემების შენარჩუნება"
 
 #: data_source_profiles.php:642 include/global_settings.php:1207
 #: lib/html_reports.php:1170
@@ -5408,7 +5408,7 @@ msgstr "Cacti-ის გრაფიკები რეალურ დროშ
 #: graph_realtime.php:436 lib/html_graph.php:357 lib/html_reports.php:124
 #: lib/html_tree.php:1350
 msgid "Thumbnails"
-msgstr "მინიატიურები"
+msgstr "მინიატურები"
 
 #: graph_realtime.php:440
 #, php-format
@@ -7653,7 +7653,7 @@ msgstr "ყოველ %d წამში"
 #: include/global_arrays.php:760 include/global_arrays.php:883
 #: include/global_arrays.php:928
 msgid "Every Minute"
-msgstr "ყოველ წუთს"
+msgstr "ყოველ წუთში"
 
 #: include/global_arrays.php:761 include/global_arrays.php:762
 #: include/global_arrays.php:763 include/global_arrays.php:764
@@ -7965,7 +7965,7 @@ msgstr "აღმოჩენილი მოწყობილობები"
 #: include/global_arrays.php:1369 lib/html_filter.php:189
 #: lib/html_graph.php:371 lib/html_graph.php:374 lib/html_tree.php:1364
 msgid "Presets"
-msgstr "წინასწარ განსაზღვრული"
+msgstr "პრესეტები"
 
 #: include/global_arrays.php:1109
 msgid "Data Profiles"
@@ -8083,7 +8083,7 @@ msgstr "წვდომის წერტილები, კონტროლ
 
 #: include/global_arrays.php:1185
 msgid "Application Related"
-msgstr "აპლიკაცია"
+msgstr "აპლიკაცის გარშემო"
 
 #: include/global_arrays.php:1186
 msgid "Cacti Related"
@@ -8095,7 +8095,7 @@ msgstr "მონაცემთა ბაზის შესახებ"
 
 #: include/global_arrays.php:1188
 msgid "Facilities Related"
-msgstr "ობიექტი"
+msgstr "ობიექტები"
 
 #: include/global_arrays.php:1189
 msgid "Generic Device"
@@ -12338,7 +12338,7 @@ msgstr ""
 #: include/global_settings.php:1523 include/global_settings.php:1746
 #: support.php:47
 msgid "Summary"
-msgstr "ჯამში"
+msgstr "შეჯამება"
 
 #: include/global_settings.php:1524 include/global_settings.php:1747
 msgid "Detailed"
@@ -14772,7 +14772,7 @@ msgstr "SQL-ის გამოძახებები"
 
 #: lib/clog_webapi.php:588
 msgid "AutoM8"
-msgstr "ავტო"
+msgstr "AutoM8"
 
 #: lib/clog_webapi.php:589
 msgid "Non Stats"
@@ -16203,7 +16203,7 @@ msgstr "საიდან"
 
 #: lib/html_graph.php:395 lib/html_tree.php:1388
 msgid "Start Date Selector"
-msgstr "საწყისი თარიღის ამომრჩევი"
+msgstr "დაწყების თარიღის ამრჩევი"
 
 #: lib/html_graph.php:399 lib/html_reports.php:2066 lib/html_reports.php:2077
 #: lib/html_tree.php:1392
@@ -16212,19 +16212,19 @@ msgstr "სადამდე"
 
 #: lib/html_graph.php:404 lib/html_tree.php:1397
 msgid "End Date Selector"
-msgstr "საბოლოო თარიღის ამომრჩევი"
+msgstr "დასრულების თარიღის ამრჩევი"
 
 #: lib/html_graph.php:409 lib/html_tree.php:1402
 msgid "Shift Time Backward"
-msgstr "დროის უკან გადაწევა"
+msgstr "დროის წანაცვლება უკან"
 
 #: lib/html_graph.php:410 lib/html_tree.php:1403
 msgid "Define Shifting Interval"
-msgstr "გადაწევის ინტერვალის განსაზღვრა"
+msgstr "წანაცვლების ინტერვალის აღწერა"
 
 #: lib/html_graph.php:422 lib/html_tree.php:1415
 msgid "Shift Time Forward"
-msgstr "დროის წინ გადაწევა"
+msgstr "დროის წანაცვლება წინ"
 
 #: lib/html_graph.php:427 lib/html_tree.php:1420
 msgid "Refresh selected time span"
@@ -16244,7 +16244,7 @@ msgstr "ინტერვალი"
 
 #: lib/html_graph.php:460 lib/html_tree.php:1453
 msgid "Stop"
-msgstr "შეჩერება"
+msgstr "გაჩერება"
 
 #: lib/html_graph.php:649 lib/html_graph.php:679
 #, php-format

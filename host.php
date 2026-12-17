@@ -23,6 +23,7 @@
 */
 
 require('./include/auth.php');
+require_once CACTI_PATH_LIBRARY . '/CactiForm.php';
 require_once(CACTI_PATH_LIBRARY . '/api_automation.php');
 require_once(CACTI_PATH_LIBRARY . '/api_data_source.php');
 require_once(CACTI_PATH_LIBRARY . '/api_device.php');
@@ -36,6 +37,29 @@ require_once(CACTI_PATH_LIBRARY . '/reports.php');
 require_once(CACTI_PATH_LIBRARY . '/snmp.php');
 require_once(CACTI_PATH_LIBRARY . '/template.php');
 require_once(CACTI_PATH_LIBRARY . '/utility.php');
+
+// Keep the shared SNMP group unchanged on other screens.
+$fields_host_edit['description']['validate']   = ['required' => true];
+$fields_host_edit['hostname']['validate']      = ['required' => true];
+$fields_host_edit['disabled']['validate']      = [];
+$fields_host_edit['notes']['validate']         = [];
+$fields_host_edit['external_id']['validate']   = [];
+$fields_host_edit['snmp_version']['validate']  = ['required' => true, 'type' => 'integer'];
+$fields_host_edit['snmp_port']['validate']     = [
+	'required' => true,
+	'type'     => 'integer',
+	'min'      => 0,
+	'max'      => 65535,
+	'when'     => ['snmp_version' => ['1', '2', '3']],
+];
+$fields_host_edit['snmp_timeout']['validate'] = [
+	'required' => true,
+	'type'     => 'integer',
+	'min'      => 0,
+	'when'     => ['snmp_version' => ['1', '2', '3']],
+];
+$fields_host_edit['snmp_username']['validate'] = ['required' => true, 'when' => ['snmp_version' => ['3']]];
+$fields_host_edit['snmp_context']['validate']  = ['when' => ['snmp_version' => ['3']]];
 
 $actions = [
 	1 => __('Delete'),
@@ -277,43 +301,64 @@ function get_site_locations() : void {
 }
 
 function form_save() : void {
+	csrf_require_post();
+
 	if (isrv('save_component_host')) {
-		if (gnrv('snmp_version') == 3 && (gnrv('snmp_password') != gnrv('snmp_password_confirm'))) {
+		global $fields_host_edit;
+
+		$id     = gfrv('id');
+		$result = (new CactiForm($fields_host_edit))->named('device-' . $id)->submit();
+		$values = $result->values;
+
+		// Keep the saved port and timeout for the positional API when SNMP is off.
+		$preserve = $result->error === null && $values['snmp_version'] === '0' && $id > 0;
+		$stored   = $preserve ? db_fetch_row_prepared('SELECT snmp_port, snmp_timeout FROM host WHERE id = ?', [$id]) : [];
+
+		if ($result->error !== null) {
+			raise_message(3);
+
+			foreach (array_keys($result->messages) as $field) {
+				$_SESSION[SESS_ERROR_FIELDS][$field] = 3;
+			}
+		} elseif ($preserve && !$stored) {
+			raise_message(2);
+		} elseif ($values['snmp_version'] == 3 && (gnrv('snmp_password') != gnrv('snmp_password_confirm'))) {
 			raise_message(14);
-		} elseif (gnrv('snmp_version') == 3 && (gnrv('snmp_priv_passphrase') != gnrv('snmp_priv_passphrase_confirm'))) {
+		} elseif ($values['snmp_version'] == 3 && (gnrv('snmp_priv_passphrase') != gnrv('snmp_priv_passphrase_confirm'))) {
 			raise_message(13);
 		} else {
-			gfrv('id');
 			gfrv('host_template_id');
 
+			$values += $stored;
+
 			$host_id = api_device_save(
-				gnrv('id'),
+				$id,
 				gnrv('host_template_id'),
-				gnrv('description'),
-				trim(gnrv('hostname')),
+				$values['description'],
+				trim($values['hostname']),
 				gnrv('snmp_community'),
-				gnrv('snmp_version'),
-				gnrv('snmp_username'),
+				(int) $values['snmp_version'],
+				$values['snmp_username'] ?? '',
 				gnrv('snmp_password'),
-				gnrv('snmp_port'),
-				gnrv('snmp_timeout'),
-				(isrv('disabled') ? gnrv('disabled') : ''),
+				(int) ($values['snmp_port'] ?? read_config_option('snmp_port')),
+				(int) ($values['snmp_timeout'] ?? read_config_option('snmp_timeout')),
+				$values['disabled'],
 				gnrv('availability_method'),
 				gnrv('ping_method'),
 				gnrv('ping_port'),
 				gnrv('ping_timeout'),
 				gnrv('ping_retries'),
-				gnrv('notes'),
+				$values['notes'],
 				gnrv('snmp_auth_protocol'),
 				gnrv('snmp_priv_passphrase'),
 				gnrv('snmp_priv_protocol'),
-				gnrv('snmp_context'),
+				$values['snmp_context'] ?? '',
 				gnrv('snmp_engine_id'),
 				gnrv('max_oids'),
 				gnrv('device_threads'),
 				gnrv('poller_id'),
 				gnrv('site_id'),
-				gnrv('external_id'),
+				$values['external_id'],
 				gnrv('location'),
 				gnrv('bulk_walk_size'),
 				gnrv('snmp_options'),
@@ -761,16 +806,6 @@ function create_host_edit_filter(array $host, string $content = '') : array {
 					'method'  => 'content',
 					'filter'  => FILTER_DEFAULT,
 					'content' => $content,
-				],
-				'id' => [
-					'method'  => 'validate',
-					'filter'  => FILTER_VALIDATE_INT,
-					'default' => '',
-				],
-				'host_template_id' => [
-					'method'  => 'validate',
-					'filter'  => FILTER_VALIDATE_INT,
-					'default' => '0'
 				]
 			]
 		],
@@ -945,12 +980,11 @@ function host_edit() : void {
 		}
 	}
 
-	draw_edit_form(
-		[
-			'config' => ['no_form_tag' => true],
-			'fields' => inject_form_variables($fields_host_edit, $host)
-		]
-	);
+	(new CactiForm($fields_host_edit))
+		->named('device-' . $host['id'])
+		->withValues($host)
+		->withoutFormTag()
+		->render();
 
 	html_end_box(true, true);
 
@@ -1576,8 +1610,14 @@ function get_device_records(int &$total_rows, int $rows) : mixed {
 			$sql_where .= ($sql_where === '' ? ' WHERE ' : ' AND ') . " (host.status != '3' OR host.disabled = 'on')";
 		}
 	} elseif ($status == -5 && api_plugin_is_enabled('maint')) {
-		if (cacti_sizeof($maint_devices)) {
-			$sql_where .= ($sql_where === '' ? ' WHERE ' : ' AND ') . 'host.id in (' . implode(',', $maint_devices) . ')';
+		[$maint_in, $maint_params] = db_in_params($maint_devices);
+
+		// with no device in maintenance the filter matches nothing
+		if ($maint_in === '') {
+			$sql_where .= ($sql_where === '' ? ' WHERE ' : ' AND ') . '0 = 1';
+		} else {
+			$sql_where .= ($sql_where === '' ? ' WHERE ' : ' AND ') . "host.id IN ($maint_in)";
+			$sql_params = array_merge($sql_params, $maint_params);
 		}
 	} elseif ($status != '-1') {
 		if (db_column_exists('host', 'thold_failure_count')) {
@@ -1634,6 +1674,8 @@ function get_device_records(int &$total_rows, int $rows) : mixed {
 	$sql_order = get_order_string();
 	$sql_limit = 'LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows;
 
+	[$maint_in, $maint_params] = db_in_params($maint_devices);
+
 	$sql_query = "SELECT host.*,
 		CAST(IF(availability_method = 0, '0',
 			IF(status_event_count > 0 AND status IN (1, 2), status_event_count*$poller_interval,
@@ -1641,7 +1683,7 @@ function get_device_records(int &$total_rows, int $rows) : mixed {
 			IF(UNIX_TIMESTAMP(status_rec_date) > 943916400, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(status_rec_date),
 			IF(snmp_sysUptimeInstance>0 AND snmp_version > 0, snmp_sysUptimeInstance/100, UNIX_TIMESTAMP()
 		))))) AS unsigned) AS instate, " .
-		(cacti_sizeof($maint_devices) > 0 ? 'IF(host.id in(' . implode(',', $maint_devices) . '), 1,0) as maint, ' : '0 as maint, ') .
+		($maint_in !== '' ? "IF(host.id IN ($maint_in), 1, 0) AS maint, " : '0 AS maint, ') .
 		"s.name as site_name,
 		s.disabled as site_disabled
 		FROM host
@@ -1651,7 +1693,8 @@ function get_device_records(int &$total_rows, int $rows) : mixed {
 		$sql_order
 		$sql_limit";
 
-	return db_fetch_assoc_prepared($sql_query, $sql_params);
+	// the maint column comes before the where clause, so its ids bind first
+	return db_fetch_assoc_prepared($sql_query, array_merge($maint_params, $sql_params));
 }
 
 function host() : void {
@@ -2174,11 +2217,16 @@ function get_maint_hosts() : array {
 			}
 		}
 
-		if (cacti_sizeof($schedules)) {
-			$maint_devices = db_fetch_row('SELECT host
+		[$sched_in, $sched_params] = db_in_params($schedules);
+
+		if ($sched_in !== '') {
+			// a schedule covers many devices, so collect every row
+			$maint_devices = array_map(intval(...), array_column(db_fetch_assoc_prepared("SELECT DISTINCT host
 				FROM plugin_maint_hosts
-				WHERE type = 1 AND
-				schedule in (' . implode(',', $schedules) . ')');
+				WHERE type = 1
+				AND schedule IN ($sched_in)
+				ORDER BY host",
+				$sched_params), 'host'));
 		}
 	}
 

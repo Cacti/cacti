@@ -1,0 +1,1 @@
+Keep the original graph templates unchanged when clone_device_template.php clones a data query, connect all graph types to the clone, and accept lists of IDs

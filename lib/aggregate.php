@@ -116,11 +116,16 @@ function api_aggregate_convert_template(array $graphs) : void {
 			), 'task_item_id', 'task_item_id'
 		);
 
-		$task_items    = implode(',', $task_items);
-		$member_graphs = array_rekey(db_fetch_assoc("SELECT DISTINCT local_graph_id
-			FROM graph_templates_item
-			WHERE task_item_id IN ($task_items)
-			AND graph_template_id>0"), 'local_graph_id', 'local_graph_id');
+		$member_graphs = [];
+
+		[$in, $params] = db_in_params($task_items);
+
+		if ($in !== '') {
+			$member_graphs = array_rekey(db_fetch_assoc_prepared("SELECT DISTINCT local_graph_id
+				FROM graph_templates_item
+				WHERE task_item_id IN ($in)
+				AND graph_template_id>0", $params), 'local_graph_id', 'local_graph_id');
+		}
 
 		$sequence = 1;
 
@@ -1091,13 +1096,20 @@ function aggregate_prune_graphs(int $local_graph_id = 0) : void {
 		}
 	}
 
-	if (cacti_sizeof($local_graph_ids)) {
-		$scope = ($local_graph_id > 0 && cacti_sizeof($aggregate_graphs))
-			? 'aggregate_graph_id IN (' . implode(',', $aggregate_graphs) . ') AND '
-			: '';
+	[$in, $params] = db_in_params($local_graph_ids);
 
-		db_execute('DELETE FROM aggregate_graphs_items
-			WHERE ' . $scope . 'local_graph_id IN (' . implode(',', $local_graph_ids) . ')');
+	if ($in !== '') {
+		$scope = '';
+
+		[$agg_in, $agg_params] = db_in_params($local_graph_id > 0 ? $aggregate_graphs : []);
+
+		if ($agg_in !== '') {
+			$scope  = "aggregate_graph_id IN ($agg_in) AND ";
+			$params = array_merge($agg_params, $params);
+		}
+
+		db_execute_prepared("DELETE FROM aggregate_graphs_items
+			WHERE {$scope}local_graph_id IN ($in)", $params);
 	}
 
 	if (cacti_sizeof($aggregate_graphs) || $local_graph_id > 0) {
@@ -1127,10 +1139,12 @@ function aggregate_prune_graphs(int $local_graph_id = 0) : void {
 				AND dtr.id IS NULL
 				AND gti.graph_type_id IN (4,5,6,7,8,9)', [$graph_id]), 'id', 'id');
 
-			if (cacti_sizeof($bad_graph_items)) {
-				db_execute('DELETE FROM graph_templates_item
-					WHERE id IN (' . implode(',', $bad_graph_items) . ')
-					AND local_graph_id > 0');
+			[$in, $params] = db_in_params($bad_graph_items);
+
+			if ($in !== '') {
+				db_execute_prepared("DELETE FROM graph_templates_item
+					WHERE id IN ($in)
+					AND local_graph_id > 0", $params);
 			}
 		}
 	}

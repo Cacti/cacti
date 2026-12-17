@@ -96,9 +96,14 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 	 * forced-password-change rules. Ported from the retired
 	 * secpass_login_process().
 	 *
+	 * @param string $username The submitted account name.
+	 * @param string $password The submitted password. On success it is reduced
+	 *                         to the form that the stored hash covers, so that
+	 *                         nothing later uses text that was not checked.
+	 *
 	 * @return array The partial user_auth row on success, or [] on any failure.
 	 */
-	private function verifyCredential(string $username, string $password) : array {
+	private function verifyCredential(string $username, string &$password) : array {
 		global $error, $error_msg;
 
 		if ($username == '') {
@@ -147,7 +152,9 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 
 				$valid_pass = false;
 			} else {
-				$valid_pass = cacti_password_verify_login($password, $user['password']);
+				$matched    = cacti_password_matching_form($password, $user['password']);
+				$valid_pass = $matched !== null;
+				$password   = $matched ?? $password;
 			}
 
 			cacti_log('DEBUG: User \'' . $username . '\' valid password = ' . $valid_pass, false, 'AUTH', POLLER_VERBOSITY_DEBUG);
@@ -176,7 +183,7 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 			// result is discarded; the decoy is tied to no account.
 			//
 			// Gate the dummy verify on the same non-empty condition the known-user
-			// path uses: that branch skips cacti_password_verify_login() when the password
+			// path uses: that branch skips the verification when the password
 			// is empty, so the dummy verify must skip it too. Otherwise an empty
 			// password would expose a reversed timing distinction (known user fast,
 			// unknown user slow) and still leak username validity.
@@ -206,19 +213,28 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 			return [];
 		}
 
-		$this->enforcePasswordPolicy($username, $password);
+		if (!$this->enforcePasswordPolicy($username, $password)) {
+			$error     = true;
+			$error_msg = __('Access Denied!  Your password does not meet the password requirements and you are not allowed to change it.  Contact your Cacti administrator.');
+
+			cacti_log(sprintf('LOGIN FAILED: Password of user %s does not meet the password requirements and the user may not change it, from IP Address %s', $username, get_client_addr()), false, 'AUTH');
+
+			return [];
+		}
 
 		return $user;
 	}
 
 	/**
-	 * Forces a password change when the stored password no longer meets the
+	 * Requires a password change when the password no longer meets the
 	 * configured complexity rules. secpass_login_expiry_check() records the
 	 * last-login timestamp before this runs.
-	 * Ported from secpass_login_process()'s tail. Exits directly (as the
-	 * original did) when a forced change redirect is required.
+	 * The sign-in completes with the change pending, so the user has the
+	 * session that the change password form needs.
+	 *
+	 * @return bool False when the account may not change its password and must be refused.
 	 */
-	private function enforcePasswordPolicy(string $username, string $password) : void {
+	private function enforcePasswordPolicy(string $username, string $password) : bool {
 		if (read_config_option('secpass_forceold') == 'on') {
 			$message = secpass_check_pass($password);
 
@@ -230,21 +246,36 @@ final class LocalAuthLoginProvider implements CredentialLoginProviderInterface {
 					AND enabled = 'on'",
 					[$username]);
 
+				$user = db_fetch_row_prepared('SELECT id, password_change
+					FROM user_auth
+					WHERE username = ?
+					AND realm = 0',
+					[$username]);
+
+				if (($user['password_change'] ?? '') != 'on') {
+					// an account that is refused here keeps no stored sign-in
+					db_execute_prepared('DELETE FROM user_auth_cache
+						WHERE user_id = ?',
+						[$user['id'] ?? 0]);
+
+					return false;
+				}
+
 				$forced_msg = __('Your Cacti administrator has forced complex passwords for logins and your current Cacti password does not match the new requirements.  Therefore, you must change your password now.');
 
 				raise_message('forced_password', $forced_msg, MESSAGE_LEVEL_INFO);
-				header('Location: auth_changepassword.php');
-
-				exit;
 			}
 		}
+
+		return true;
 	}
 
 	/**
 	 * Rehashes the stored password if the algorithm/cost has moved on since
 	 * it was set. Ported from local_auth_login_process(); no longer
 	 * re-verifies the password independently before rehashing it (the
-	 * caller only reaches here after verifyCredential() already succeeded).
+	 * caller only reaches here after verifyCredential() already succeeded,
+	 * with the password reduced to the form that it verified).
 	 */
 	private function rehashIfNeeded(string $username, string $password, string $storedPass) : void {
 		if ($storedPass != '' && compat_password_needs_rehash($storedPass, PASSWORD_DEFAULT)) {

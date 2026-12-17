@@ -1207,3 +1207,68 @@ test('card controller lets refreshed markup drive expansion when the user did no
 	expect(state.expanded).toBe(true);
 	expect(state.attr).toBe('1');
 });
+
+// jQuery UI attaches a tooltip to the nearest .ui-front ancestor, such as a
+// dialog, which squeezed the dialog close button's "Close" to one letter per
+// line and kept any part outside the dialog under the page. Cacti's ui.tooltip
+// extension attaches tooltips to the body, and every theme sizes them to their
+// text within the viewport.
+const tooltipLayout = readFileSync(resolve(root, 'include/layout.js'), 'utf8');
+const tooltipStart = tooltipLayout.indexOf("$.widget('ui.tooltip', $.ui.tooltip, {");
+// Keep the extension on its layout.js line numbers and name it after layout.js,
+// so changed-line coverage credits the lines it runs.
+const tooltipExtension = '\n'.repeat(tooltipLayout.slice(0, tooltipStart).split('\n').length - 1) +
+	tooltipLayout.slice(tooltipStart, tooltipLayout.indexOf('\n});\n', tooltipStart) + 5) +
+	'\n//# sourceURL=http://cacti-theme.test/include/layout.js';
+for (const name of ['cacti', 'dark', 'deepness', 'emerald', 'modern', 'paw', 'raspberry', 'sunrise', 'paper-plane', 'midwinter light', 'midwinter dark', 'canvas', 'daybreak']) {
+	test(`${name} tooltips attach to the body, fit their text and stay on screen`, async ({ page }) => {
+		const [theme, palette] = name.split(' ');
+		const midwinterFamily = ['midwinter', 'canvas', 'daybreak'].includes(theme);
+		await page.setViewportSize({ width: 640, height: 480 });
+		await page.setContent('<!DOCTYPE html><div id="settings"><p>Dashboard names</p></div>' +
+			`<span id="long" title="${'A long tooltip must wrap inside a narrow viewport instead of running off the edge. '.repeat(3)}" style="position:fixed;right:4px;bottom:40px">Long</span>`);
+		if (midwinterFamily) {
+			await page.evaluate(palette => {
+				document.documentElement.setAttribute('data-theme-color', palette);
+				document.documentElement.setAttribute('data-theme-state', 'ready');
+				document.documentElement.setAttribute('data-animations', 'off');
+			}, palette || 'dark');
+		}
+		await installThemeCss(page, `include/themes/${midwinterFamily ? 'midwinter' : theme}/jquery-ui.css`);
+		await installThemeCss(page, `include/themes/${theme}/main.css`);
+		if (midwinterFamily) await expect(page.locator('body')).toHaveCSS('opacity', '1');
+		await page.addScriptTag({ url: 'http://cacti-theme.test/include/js/jquery.js' });
+		await page.addScriptTag({ url: 'http://cacti-theme.test/include/js/jquery-ui.js' });
+		await page.addScriptTag({ content: tooltipExtension });
+		await page.evaluate(() => {
+			const $ = (window as any).jQuery;
+			$('#settings').dialog({ title: 'Dashboard Settings', width: 300, position: { my: 'right top', at: 'right-8 top+8', of: window } });
+			$('.ui-dialog-titlebar-close, #long').tooltip();
+		});
+
+		await page.locator('.ui-dialog-titlebar-close').hover();
+		const close = page.locator('body > .ui-tooltip', { hasText: 'Close' });
+		await expect(close).toBeVisible();
+		const placement = await close.evaluate(tooltip => {
+			const text = tooltip.querySelector('.ui-tooltip-content')!;
+			const range = document.createRange();
+			range.selectNodeContents(text);
+			const box = tooltip.getBoundingClientRect();
+			const lines = new Set(Array.from(range.getClientRects()).map(rect => Math.round(rect.top))).size;
+			const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+			return { lines, onTop: tooltip.contains(top), right: box.right };
+		});
+		expect(placement.lines, 'Close stays on one line').toBe(1);
+		expect(placement.onTop, 'tooltip paints above the dialog').toBe(true);
+		expect(placement.right).toBeLessThanOrEqual(640);
+
+		await page.mouse.move(0, 0);
+		await page.setViewportSize({ width: 320, height: 480 });
+		await page.locator('#long').hover();
+		const long = page.locator('body > .ui-tooltip', { hasText: 'A long tooltip' });
+		await expect(long).toBeVisible();
+		const box = (await long.boundingBox())!;
+		expect(box.x, 'long tooltip starts on screen').toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width, 'long tooltip ends on screen').toBeLessThanOrEqual(320);
+	});
+}

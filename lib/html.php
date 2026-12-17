@@ -372,12 +372,19 @@ function html_graph_area(array &$graph_array, string $no_graphs_message = '', st
 
 		foreach ($graph_array as $graph) {
 			if (!isset($graph['host_id'])) {
-				[$graph['host_id'], $graph['disabled']] = db_fetch_row_prepared('SELECT host_id, disabled
-    				FROM graph_local AS gl
-	 				LEFT JOIN host AS h
+				$gdata = db_fetch_row_prepared('SELECT host_id, disabled
+					FROM graph_local AS gl
+					LEFT JOIN host AS h
 					ON gl.host_id = h.id
-     				WHERE gl.id = ?',
+					WHERE gl.id = ?',
 					[$graph['local_graph_id']]);
+
+				if (!is_array($gdata) || !cacti_sizeof($gdata)) {
+					continue;
+				}
+
+				$graph['host_id']  = $gdata['host_id'];
+				$graph['disabled'] = $gdata['disabled'];
 			}
 
 			?>
@@ -4233,6 +4240,7 @@ function html_help_page(string $page) : mixed {
 		'graphs.php'                  => 'Graphs.html',
 		'templates_import.php'        => 'Import-Template.html',
 		'plugins.php'                 => 'Plugins.html',
+		'admin_notifications.php'     => 'Admin-Notifications.html',
 		'automation_snmp.php'         => 'SNMP-Options.html',
 		'settings.php:authentication' => 'Settings-Auth.html',
 		'settings.php:data'           => 'Settings-Data.html',
