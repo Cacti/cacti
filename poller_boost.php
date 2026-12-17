@@ -1230,7 +1230,6 @@ function boost_output_rrd_data($child) {
 
 	$rrd_updates       = 0;
 	$processed_rows    = 0;
-	$rrdtool_pipe      = rrd_init(true, true);
 	$runtime_exceeded  = false;
 
 	if (!boost_is_valid_archive_table($archive_table) || !boost_dynamic_table_exists_uncached($archive_table)) {
@@ -1240,12 +1239,10 @@ function boost_output_rrd_data($child) {
 	}
 
 	if ($range_start <= 0 || $range_end < $range_start) {
-		if (is_resource($rrdtool_pipe) || is_array($rrdtool_pipe)) {
-			rrd_close($rrdtool_pipe);
-		}
-
 		return 0;
 	}
+
+	$rrdtool_pipe = rrd_init(true, true);
 
 	if (!is_resource($rrdtool_pipe) && !is_array($rrdtool_pipe)) {
 		cacti_log('ERROR: Boost could not initialize an acknowledged RRDtool worker.', true, 'BOOST');
