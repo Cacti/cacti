@@ -136,7 +136,7 @@ test('a deleted data source is an explicit discard and cannot retain its stale r
 		->and($deleted)->toBeLessThan($write)
 		->and($body)->toContain("\$boost_worker_accounting['discarded_samples'] += \$measure['count']")
 		->and($body)->toContain('boost_clear_superseded_rrd_failure($local_data_id, $measure[\'latest\'])')
-		->and($body)->toContain('after Local Data ID %d was removed or disabled (it has no poller item).');
+		->and($body)->toContain("\$boost_discarded_sources[\$local_data_id]['archived'] += \$measure['count']");
 });
 
 test('permanent destination errors do not trip the backend-wide circuit', function () use ($root) {
