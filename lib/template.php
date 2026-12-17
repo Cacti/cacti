@@ -2667,6 +2667,11 @@ function verify_data_input($hash, $input_string) {
 		WHERE hash = ?',
 		array($hash));
 
+	/* a whitelist entry for a method that is not installed fails its audit */
+	if (!cacti_sizeof($input)) {
+		return array('id' => 0, 'name' => '', 'input_string' => '', 'status' => false);
+	}
+
 	if ($input['input_string'] == $input_string) {
 		$input['status'] = true;
 		return $input;

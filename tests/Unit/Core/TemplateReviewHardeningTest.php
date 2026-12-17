@@ -177,3 +177,19 @@ test('a graph template without a graph row still creates the graph and its data 
 		->and($verdict['local_data_id'])->toBe(array(3 => 200))
 		->and($verdict['change'])->toBeNull();
 });
+
+test('a whitelist entry for a data input method that is not installed does not verify', function () {
+	$verdict = template_review_probe('verify-data-input-missing');
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['result'])->toBe(array('id' => 0, 'name' => '', 'input_string' => '', 'status' => false));
+});
+
+test('a data input method verifies only with its own input string', function () {
+	$verdict = template_review_probe('verify-data-input-found');
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['same']['status'])->toBeTrue()
+		->and($verdict['same']['input_string'])->toBe('a.php')
+		->and($verdict['changed']['status'])->toBeFalse();
+});
