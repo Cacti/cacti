@@ -25,8 +25,8 @@ function report_item_probe(array $scenario) : array {
 	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/ReportItemPermissionsProbe.php', array(json_encode($scenario)));
 }
 
-function report_item_save(array $request) : array {
-	return report_item_probe(array('mode' => 'save', 'request' => $request + array(
+function report_item_save(array $request, array $offered = array()) : array {
+	return report_item_probe(array('mode' => 'save', 'offered' => $offered, 'request' => $request + array(
 		'save_component_report_item' => '1',
 		'report_id'                  => '3',
 		'id'                         => '0',
@@ -56,6 +56,20 @@ test('a report item is saved only with objects the user may view', function (arr
 	'hidden branch'          => array(array('item_type' => '3', 'local_graph_id' => '0', 'branch_id' => '6'), array('branch_id')),
 	'denied tree branch'     => array(array('item_type' => '3', 'local_graph_id' => '0', 'branch_id' => '7'), array('branch_id')),
 	'other tree branch'      => array(array('item_type' => '3', 'local_graph_id' => '0', 'branch_id' => '10'), array('branch_id')),
+));
+
+/* Branch 6 is not in the tree view, as an empty branch is not; get_allowed_branches() still offers it to an unrestricted user. */
+test('a branch that only the branch list offers is saved', function (array $request, array $offered, array $errors) {
+	$result = report_item_save(array('item_type' => '3', 'local_graph_id' => '0') + $request, $offered);
+
+	expect($result['errors'])->toBe($errors)
+		->and($result['saved'] === null)->toBe($errors !== array());
+})->with(array(
+	'offered'          => array(array('branch_id' => '6'), array(4, 6), array()),
+	'not offered'      => array(array('branch_id' => '6'), array(), array('branch_id')),
+	'another offered'  => array(array('branch_id' => '6'), array(4, 5), array('branch_id')),
+	'of another tree'  => array(array('branch_id' => '10'), array(4, 10), array('branch_id')),
+	'a deleted branch' => array(array('branch_id' => '98'), array(4, 98), array('branch_id')),
 ));
 
 test('the item list shows Restricted for objects the user may not view', function () {
