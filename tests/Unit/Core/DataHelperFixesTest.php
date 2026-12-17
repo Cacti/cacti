@@ -215,7 +215,16 @@ test('log_install_level_sanitize treats an empty level like an unset one', funct
 test('MibParser get_tokens stops cleanly at a trailing delimiter', function (string $text, array $tokens) {
 	$parser = new \MibParser();
 
-	expect($parser->get_tokens($text))->toBe($tokens);
+	// Reading past the end is only a warning, so turn warnings into failures.
+	set_error_handler(static function (int $number, string $message) : never {
+		throw new ErrorException($message, 0, $number);
+	});
+
+	try {
+		expect($parser->get_tokens($text))->toBe($tokens);
+	} finally {
+		restore_error_handler();
+	}
 })->with([
 	'colon'  => ['a:', ['a:']],
 	'dot'    => ['a.', ['a.']],
