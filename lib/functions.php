@@ -30,7 +30,6 @@ use Symfony\Component\Mailer\Transport\Smtp\Auth\XOAuth2Authenticator;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
 use Symfony\Component\Mime\Email;
-use Symfony\Component\Mime\Exception\RfcComplianceException;
 
 require_once __DIR__ . '/remote_agent_transport.php';
 require_once __DIR__ . '/client_address.php';
@@ -7571,8 +7570,8 @@ function add_email_details(array $emails, bool &$result, callable $addFunc) : st
 
 			try {
 				$result = $addFunc($address, $e['name']);
-			} catch (RfcComplianceException $ex) {
-				// new Address() rejects malformed recipients; surface it as an error string
+			} catch (\InvalidArgumentException $ex) {
+				// new Address() rejects malformed recipients (including RfcComplianceException); surface it as an error string
 				$result = false;
 
 				return 'Bad email format: ' . $e['email'] . ' - ' . $ex->getMessage();
@@ -7608,7 +7607,7 @@ function parse_email_details(mixed $emails, int $max_records = 0, array $details
 
 		if (!empty($check_email)) {
 			if (!is_array($check_email)) {
-				$emails = explode(',', $check_email);
+				$emails = split_email_list((string) $check_email);
 
 				foreach ($emails as $email) {
 					$email_array = split_emaildetail($email);
@@ -7655,6 +7654,43 @@ function parse_email_details(mixed $emails, int $max_records = 0, array $details
 	return $results;
 }
 
+/**
+ * split_email_list - splits a comma separated list of addresses, ignoring
+ * commas inside double quotes or angle brackets
+ *
+ * @return string[]
+ */
+function split_email_list(string $emails) : array {
+	$list    = [];
+	$current = '';
+	$quoted  = false;
+	$depth   = 0;
+	$length  = strlen($emails);
+
+	for ($i = 0; $i < $length; $i++) {
+		$char = $emails[$i];
+
+		if ($char === '"' && ($i === 0 || $emails[$i - 1] !== '\\')) {
+			$quoted = !$quoted;
+		} elseif (!$quoted && $char === '<') {
+			$depth++;
+		} elseif (!$quoted && $char === '>' && $depth > 0) {
+			$depth--;
+		} elseif (!$quoted && $depth === 0 && $char === ',') {
+			$list[]  = $current;
+			$current = '';
+
+			continue;
+		}
+
+		$current .= $char;
+	}
+
+	$list[] = $current;
+
+	return $list;
+}
+
 function split_emaildetail(mixed $email) : array {
 	$rname = '';
 	$rmail = '';
@@ -7677,11 +7713,13 @@ function split_emaildetail(mixed $email) : array {
 	 */
 	if (!is_array($email) && str_contains($email, '@')) {
 		if (str_contains($email, '<')) {
-			$parts = explode('<', $email);
-			$name  = str_replace(['"', "'"], ['', ''], $parts[0]);
-			$email = str_replace('>', '', $parts[1]);
+			// Line breaks never belong in an address or a display name
+			$email = str_replace(["\r", "\n"], '', $email);
+			$open  = (int) strpos($email, '<');
+			$close = strpos($email, '>', $open);
 
-			return ['name' => $name, 'email' => $email];
+			$rname = trim(str_replace(['"', "'"], '', substr($email, 0, $open)));
+			$email = trim(substr($email, $open + 1, $close === false ? null : $close - $open - 1));
 		}
 	}
 
@@ -7700,7 +7738,6 @@ function split_emaildetail(mixed $email) : array {
 
 		if ($valid) {
 			$rmail = $email;
-			$rname = '';
 		}
 	} else {
 		$rmail = $email[0];
@@ -9414,8 +9451,10 @@ function cacti_version_compare(string $version1, string $version2, string $opera
 		$version1 = CACTI_VERSION;
 	}
 
-	$decVersion1 = version_to_bits($version1);
-	$decVersion2 = version_to_bits($version2);
+	// Compare the version parts as integers; the packed value of version_to_bits()
+	// cannot hold every major and minor number
+	$decVersion1 = version_to_parts($version1);
+	$decVersion2 = version_to_parts($version2);
 
 	switch ($operator) {
 		case '<':
@@ -9539,33 +9578,21 @@ function version_to_decimal(string $version, int $length = 9, bool $hex = true) 
 }
 
 /**
- * Converts a version string to a decimal using
- * bit shifting to compress data
+ * Splits a version string into its five numeric sections
+ *
+ * vMajor.Minor.Reversion.Patch.Timestamp
  *
  * This function calls `format_cacti_version()`
  *
- * @param string  $version The version to be converted
- * @param boolean $hex     Return the final decimal as hex
+ * @param string $version The version to be split
  *
- * @phpstan-return ($hex is true ? string : int)
+ * @return int[]
  *
  * @depends format_cacti_version
  */
-function version_to_bits(string $version, $hex = false) : int|string {
-	/*
-	 * Bits is how many bits to shift that section of a
-	 * version to the left within the integer.
-	 *
-	 * vMajor.Minor.Reversion.Patch.Timestamp
-	 *
-	 * Major     -  1 of  7  = 3 bits
-	 * Minor     -  8 of 15  = 5 bits
-	 * Reversion - 38 of 63  =
-	 */
-	static $bits = [0, 4, 6, 15, 32];
-
-	// Assume no version
-	$newver = 0;
+function version_to_parts(string $version) : array {
+	$numbers = [0, 0, 0, 0, 0];
+	$length  = 5;
 
 	// Do we have a version that isn't 'unknown'
 	if ($version !== 'Unknown') {
@@ -9573,7 +9600,6 @@ function version_to_bits(string $version, $hex = false) : int|string {
 		// and find the total number of parts
 		$txtVersion = format_cacti_version($version);
 		$parts      = explode('.', $txtVersion);
-		$length     = cacti_sizeof($bits);
 
 		// If we have no version, lets assume
 		// we are starting with the DEV one
@@ -9628,26 +9654,46 @@ function version_to_bits(string $version, $hex = false) : int|string {
 				$part = $major;
 			}
 
-			// Used by debug output below
-			// $oldver = $newver;
-
-			// Get the number of bits to shift by
-			$bitwise = $bits[$section];
-
-			// Shift the new version along by that
-			// many bits before we add the current
-			// part
-			$shifted = ($newver << $bitwise);
-			$newver  = $shifted + intval($part);
+			$numbers[$section] = intval($part);
 
 			// Increase the section to look at
 			$section++;
-
-			// Debug output, for testing purposes.
-			// Leaving this here just now
-			//
-			// printf("  %s:  %20s = %10s + %20s (%10s << %2s Max %s)\n", $section, $newver, $part, $shifted, $oldver, $bitwise, pow(2, $bitwise) - 1);
 		}
+	}
+
+	return $numbers;
+}
+
+/**
+ * Converts a version string to a decimal using
+ * bit shifting to compress data
+ *
+ * @param string  $version The version to be converted
+ * @param boolean $hex     Return the final decimal as hex
+ *
+ * @phpstan-return ($hex is true ? string : int)
+ *
+ * @depends version_to_parts
+ */
+function version_to_bits(string $version, $hex = false) : int|string {
+	/*
+	 * Bits is how many bits to shift that section of a
+	 * version to the left within the integer.
+	 *
+	 * vMajor.Minor.Reversion.Patch.Timestamp
+	 *
+	 * The sections below the major use 57 bits, so the major
+	 * has 6 bits of a signed integer; larger majors saturate
+	 * instead of wrapping to a negative number.
+	 */
+	static $bits = [0, 4, 6, 15, 32];
+
+	$parts    = version_to_parts($version);
+	$parts[0] = min($parts[0], 63);
+	$newver   = 0;
+
+	foreach ($bits as $section => $bitwise) {
+		$newver = ($newver << $bitwise) + $parts[$section];
 	}
 
 	// Do we have a valid hex value? If not, lets note it
@@ -11487,9 +11533,6 @@ function cacti_format_ipv6_colon(string $address) : string {
 function text_substitute(mixed $text, bool $isHtml = true, bool $includeStandard = true,
 	mixed $extraSubstitutions = null, mixed $extraMatches = null) : string {
 	if (!empty($text)) {
-		/** @var callable $parser */
-		$parser = 'text_regex_parser' . ($isHtml ? '_html' : '');
-
 		$extraSubstitutions ??= [];
 		$extraMatches ??= [];
 
@@ -11497,7 +11540,10 @@ function text_substitute(mixed $text, bool $isHtml = true, bool $includeStandard
 		$extra_search = array_keys($extraSubstitutions);
 		$extra_values = array_values($extraSubstitutions);
 
-		$regex_array = $includeStandard ? text_get_regex_array($extraMatches) : $extraMatches;
+		$regex_array = $includeStandard ? text_get_regex_array($extraMatches) : array_values($extraMatches);
+
+		// The parser must resolve handlers from the array that built the regex
+		$parser = static fn (array $matches) : string => text_regex_parser($matches, $isHtml, $regex_array);
 
 		if (!empty($regex_array)) {
 			$regex_complete = '';
@@ -11617,7 +11663,7 @@ function text_regex_parser_html(array $matches) : string {
 	return text_regex_parser($matches, true);
 }
 
-function text_regex_parser(array $matches, mixed $link = false) : string {
+function text_regex_parser(array $matches, mixed $link = false, ?array $regex_array = null) : string {
 	$result = $matches[0];
 	$match  = $matches[0];
 
@@ -11633,7 +11679,7 @@ function text_regex_parser(array $matches, mixed $link = false) : string {
 
 	if ($key_match != -1) {
 		$key_setting = (int) (($key_match - 1) / 4);
-		$regex_array = text_get_regex_array();
+		$regex_array ??= text_get_regex_array();
 
 		if (cacti_sizeof($regex_array)) {
 			if (array_key_exists($key_setting, $regex_array)) {

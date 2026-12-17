@@ -2194,7 +2194,12 @@ function utilities_php_modules() : string {
 }
 
 function memory_bytes(mixed $val) : mixed {
-	$val  = trim($val);
+	$val = trim($val);
+
+	if ($val === '') {
+		return 0;
+	}
+
 	$last = cacti_strtolower($val[strlen($val) - 1]);
 	$val  = (float) trim($val, 'GMKgmk');
 
