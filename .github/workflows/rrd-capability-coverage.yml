@@ -91,9 +91,18 @@ jobs:
           mariadb --host=127.0.0.1 --user=root cacti_aggregate_test < cacti.sql
           cp include/config.php.dist include/config.php
           sed -i "s/\$database_hostname = 'localhost';/\$database_hostname = '127.0.0.1';/" include/config.php
-      - name: Validate the gate and include every changed production PHP file
+      - name: Resolve the base of the pull request merge checkout
         env:
-          BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
+          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # base.sha keeps the base from when the pull request opened. The checkout merges the head
+          # into the current base, so its first parent keeps later base commits out of the scope.
+          test "$(git rev-list --parents -n 1 HEAD | wc -w)" -eq 3
+          base=$(git rev-parse HEAD^1)
+          git merge-base --is-ancestor "$EVENT_BASE" "$base"
+          echo "BASE_COMMIT=$base" >> "$GITHUB_ENV"
+      - name: Validate the gate and include every changed production PHP file
         run: |
           set -euo pipefail
           python3 tests/tools/test_check_changed_php_coverage.py
@@ -189,7 +198,6 @@ jobs:
           php tests/fixtures/Core/UserSettingAndMessageScope.php > /dev/null
       - name: Exercise Admin Notifications when its code changes
         env:
-          BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
           XDEBUG_MODE: coverage
           CACTI_PR_RAW_COVERAGE: ${{ runner.temp }}/request-coverage
           DB_HOST: 127.0.0.1
@@ -203,8 +211,6 @@ jobs:
             bash tests/e2e/admin-notifications-coverage.sh
           fi
       - name: Require at least 80 percent of changed executable PHP lines
-        env:
-          BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
           python3 tests/tools/check_changed_php_coverage.py --base "$BASE_COMMIT" \
