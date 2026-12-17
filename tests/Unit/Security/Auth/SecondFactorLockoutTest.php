@@ -30,6 +30,17 @@ test('a wrong token reports a failed verification', function () {
 	$r = cacti_test_isolated_probe(dirname(__DIR__,3) . '/fixtures/AuthSecondFactorProbe.php',['invalid']);
 	expect($r['message'])->toBe('Failed to verify token');
 });
+test('no code and no remembered code signs in an account without an enrolled secret', function () {
+	$probe = dirname(__DIR__,3) . '/fixtures/AuthSecondFactorProbe.php';
+	$code  = cacti_test_isolated_probe($probe, ['unenrolled']);
+
+	expect($code['authenticated'])->toBeFalse()->and($code['token_checks'])->toBe(0);
+	expect($code['message'])->toBe('Failed to verify token')->and($code['user']['failed_attempts'])->toBe(2);
+	expect(implode("\n", $code['logged']))->toContain('has no enrolled 2FA secret');
+
+	expect(cacti_test_isolated_probe($probe, ['unenrolled-cookie'])['authenticated'])->toBeFalse()
+		->and(cacti_test_isolated_probe($probe, ['cookie'])['authenticated'])->toBeTrue();
+});
 test('a missing second-factor account cannot authenticate', function () {
 	$r = cacti_test_isolated_probe(dirname(__DIR__,3) . '/fixtures/AuthSecondFactorProbe.php',['missing']);
 	expect($r['authenticated'])->toBeFalse()->and($r['user'])->toBeFalse()->and($r['token_checks'])->toBe(0);

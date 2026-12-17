@@ -12,6 +12,8 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once dirname(__DIR__) . '/Helpers/FixtureCoverage.php';
+
 $queries = [];
 
 /**
@@ -56,8 +58,17 @@ $invalid_results = [
 	getGraphTemplatesByHostTemplate('1 OR 1=1'),
 ];
 
+$invalid_query_count = count($queries);
+$queries             = [];
+
+getSNMPFields(5, 8);
+getSNMPValues(5, 'ifName', 8);
+
+$snmp_queries = $queries;
+
 print json_encode([
 	'queries'             => $valid_queries,
 	'invalid_results'     => $invalid_results,
-	'invalid_query_count' => count($queries),
+	'invalid_query_count' => $invalid_query_count,
+	'snmp_queries'        => $snmp_queries,
 ], JSON_THROW_ON_ERROR);

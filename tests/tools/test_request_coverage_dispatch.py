@@ -181,13 +181,13 @@ class RequestDispatchTest(unittest.TestCase):
         self.dispatch('lib/api_device.php', ['DeviceCollectorMessages.php', 'MessageFormatting.php', 'RemoteRrdNextStepReplicationTest.php', 'data-query'])
 
     def test_ui_messages_run_their_rendering_probes(self):
-        hardening = ['HardeningCoreBulkMatrix.php', 'float-sig', 'genkey-dir-fail', 'genkey-tighten-fail', 'genkey-write-fail']
+        hardening = ['HardeningCoreBulkMatrix.php', 'float-sig', 'genkey-dir-fail', 'genkey-info-fail', 'genkey-tighten-fail', 'genkey-write-fail']
         self.dispatch('link.php', ['ExternalLinkMessage.php'] + hardening)
         self.dispatch('lib/plugins.php', ['TrustedActionMessages.php', 'PluginSetupConfigScope.php', 'MessageFormatting.php'])
 
     def test_core_hardening_change_runs_every_fixture_mode(self):
         # the stub records a probe's last argument, which is the mode after the first run
-        expected = ['HardeningCoreBulkMatrix.php', 'float-sig', 'genkey-dir-fail', 'genkey-tighten-fail', 'genkey-write-fail']
+        expected = ['HardeningCoreBulkMatrix.php', 'float-sig', 'genkey-dir-fail', 'genkey-info-fail', 'genkey-tighten-fail', 'genkey-write-fail']
         for path in ['auth_login.php', 'help.php', 'cli/float_rrdfiles.php', 'cli/genkey.php', 'lib/Auth/RememberMePolicy.php',
                      'lib/float_rrd_temp.php', 'lib/help_error_guard.php', 'lib/package_key_writer.php',
                      'tests/fixtures/Core/HardeningCoreBulkMatrix.php']:
@@ -217,7 +217,7 @@ class RequestDispatchTest(unittest.TestCase):
     def test_sign_in_page_change_runs_the_throttling_probe(self):
         for path, expected in [
                 ('auth_login.php', ['HardeningCoreBulkMatrix.php', 'float-sig',
-                                    'genkey-dir-fail', 'genkey-tighten-fail', 'genkey-write-fail', 'LoginThrottleMatrix.php']),
+                                    'genkey-dir-fail', 'genkey-info-fail', 'genkey-tighten-fail', 'genkey-write-fail', 'LoginThrottleMatrix.php']),
                 ('auth_resetpassword.php', ['accessibility', 'ConstantTimeGuardMatrix.php', 'LoginThrottleMatrix.php']),
                 ('poller_maintenance.php', ['LoginThrottleMatrix.php', 'RrdcheckUserLogKeys.php']),
                 ('tests/fixtures/LoginThrottleProbe.php', ['LoginThrottleMatrix.php'])]:

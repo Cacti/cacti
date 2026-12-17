@@ -73,6 +73,27 @@ test('an answer is read up to its status line', function () {
 	}
 });
 
+test('RRDcheck discards an incomplete reply when RRDtool exits', function (string $reply) {
+	$GLOBALS['rrdcheck_read_log'] = [];
+	$code                         = 'fgets(STDIN); echo ' . var_export($reply, true) . ';';
+	$process                      = proc_open([PHP_BINARY, '-r', $code], [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], $pipes);
+	stream_set_blocking($pipes[1], false);
+
+	try {
+		expect(rrdcheck_rrdtool_execute(['info', 'a.rrd'], $pipes))->toBeNull()
+			->and(is_resource($pipes[1]))->toBeFalse()
+			->and($GLOBALS['rrdcheck_read_log'][0])->toContain('status line');
+
+		$next = [fopen('php://memory', 'w+'), $pipes[1]];
+		expect(rrdcheck_rrdtool_execute(['last', 'b.rrd'], $next))->toBeNull()
+			->and(ftell($next[0]))->toBe(0);
+		fclose($next[0]);
+	} finally {
+		fclose($pipes[0]);
+		proc_close($process);
+	}
+})->with(['', "ds[traffic].index = 0\n", "123\nOK", "123\nOK u:0", 'ERROR: incom']);
+
 test('a silent RRDtool is given up after the time limit', function () {
 	$GLOBALS['rrdcheck_read_log'] = [];
 

@@ -85,6 +85,17 @@ function form_save() : void {
 		gfrv('rrd_heartbeat');
 		// ====================================================
 
+		// a stale or altered form must not overwrite the rows of a data source or another template
+		if (((!ierv('data_template_id') || !ierv('data_template_data_id')) && !template_row_belongs_to('data_template_data', (int) grv('data_template_data_id'), (int) grv('data_template_id'), false)) ||
+			(!ierv('data_template_rrd_id') && !template_row_belongs_to('data_template_rrd', (int) grv('data_template_rrd_id'), (int) grv('data_template_id'), false))) {
+			raise_message('data_template_mismatch', __('The Data Source Item no longer exists or does not belong to this Data Template.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_redirect('data_templates.php', [
+				'action' => 'template_edit',
+				'id'     => grv('data_template_id'),
+			]);
+		}
+
 		// save: data_template
 		$save1['id']   = grv('data_template_id');
 		$save1['hash'] = get_hash_data_template(grv('data_template_id'));
@@ -561,6 +572,15 @@ function template_rrd_remove() : void {
 	gfrv('id');
 	gfrv('data_template_id');
 	// ====================================================
+
+	if (!template_row_belongs_to('data_template_rrd', (int) grv('id'), (int) grv('data_template_id'), false)) {
+		raise_message('data_template_mismatch', __('The Data Source Item no longer exists or does not belong to this Data Template.'), MESSAGE_LEVEL_ERROR);
+
+		cacti_redirect('data_templates.php', [
+			'action' => 'template_edit',
+			'id'     => grv('data_template_id'),
+		]);
+	}
 
 	$children = db_fetch_assoc_prepared('SELECT id
 		FROM data_template_rrd

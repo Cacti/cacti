@@ -308,27 +308,22 @@ function db_check_reconnect(mixed &$db_conn = false, bool $log = true) : bool {
 	global $database_ssl_ca;
 	global $database_ssl_capath;
 	global $database_ssl_verify_server_cert;
+	global $database_sessions;
+	global $database_reconnecting;
 
 	if (file_exists(CACTI_PATH_INCLUDE . '/config.php')) {
 		include(CACTI_PATH_INCLUDE . '/config.php');
 	}
 
+	// The details of the connection to replace, so a data collector is not
+	// replaced by a connection to the main server.  Without them the global
+	// settings of the main server are used.
+	$details = null;
+
 	if (cacti_sizeof($database_details) && $db_conn !== false) {
 		foreach ($database_details as $det) {
 			if (cacti_object_hash($det['database_conn']) == cacti_object_hash($db_conn)) {
-				$database_hostname               = $det['database_hostname'];
-				$database_username               = $det['database_username'];
-				$database_password               = $det['database_password'];
-				$database_default                = $det['database_default'];
-				$database_type                   = $det['database_type'];
-				$database_port                   = $det['database_port'];
-				$database_retries                = $det['database_retries'];
-				$database_ssl                    = $det['database_ssl'];
-				$database_ssl_key                = $det['database_ssl_key'];
-				$database_ssl_cert               = $det['database_ssl_cert'];
-				$database_ssl_ca                 = $det['database_ssl_ca'];
-				$database_ssl_capath             = $det['database_ssl_capath'];
-				$database_ssl_verify_server_cert = $det['database_ssl_verify_server_cert'];
+				$details = $det;
 
 				break;
 			}
@@ -367,51 +362,92 @@ function db_check_reconnect(mixed &$db_conn = false, bool $log = true) : bool {
 		}
 	}
 
-	if ($db_conn !== false) {
-		$version = db_fetch_cell('SELECT 1', '', false, $db_conn);
-	} else {
-		$version = db_fetch_cell('SELECT 1');
+	if ($details === null) {
+		$details = [
+			'database_hostname'               => $database_hostname,
+			'database_username'               => $database_username,
+			'database_password'               => $database_password,
+			'database_default'                => $database_default,
+			'database_type'                   => $database_type,
+			'database_port'                   => $database_port,
+			'database_retries'                => $database_retries,
+			'database_ssl'                    => $database_ssl,
+			'database_ssl_key'                => $database_ssl_key,
+			'database_ssl_cert'               => $database_ssl_cert,
+			'database_ssl_ca'                 => $database_ssl_ca,
+			'database_ssl_capath'             => $database_ssl_capath,
+			'database_ssl_verify_server_cert' => $database_ssl_verify_server_cert,
+		];
 	}
 
-	if ($version === false) {
+	// A probe that fails because the connection is gone must not reconnect again.
+	$database_reconnecting = true;
+
+	try {
+		if ($db_conn !== false) {
+			$version = db_fetch_cell('SELECT 1', '', false, $db_conn);
+		} else {
+			$version = db_fetch_cell('SELECT 1');
+		}
+
+		if ($version !== false) {
+			return true;
+		}
+
 		if ($log) {
 			syslog(LOG_ALERT, 'CACTI: Database Connection went away.  Attempting to reconnect!');
 		}
 
-		db_close();
+		if (is_object($db_conn)) {
+			/*
+			 * Close the lost connection and no other one.  A session slot that
+			 * still holds it would hand it out again from db_connect_real().
+			 */
+			$lost = $db_conn;
+
+			foreach ($database_sessions as $slot => $session) {
+				if ($session === $lost) {
+					unset($database_sessions[$slot]);
+				}
+			}
+
+			db_close($lost);
+		} else {
+			db_close();
+		}
 
 		// Connect to the database server
 		$cnn_id = db_connect_real(
-			$database_hostname,
-			$database_username,
-			$database_password,
-			$database_default,
-			$database_type,
-			$database_port,
-			$database_retries,
-			$database_ssl,
-			$database_ssl_key,
-			$database_ssl_cert,
-			$database_ssl_ca,
-			$database_ssl_capath,
-			$database_ssl_verify_server_cert
+			$details['database_hostname'],
+			$details['database_username'],
+			$details['database_password'],
+			$details['database_default'],
+			$details['database_type'],
+			$details['database_port'],
+			$details['database_retries'],
+			$details['database_ssl'],
+			$details['database_ssl_key'],
+			$details['database_ssl_cert'],
+			$details['database_ssl_ca'],
+			$details['database_ssl_capath'],
+			$details['database_ssl_verify_server_cert']
 		);
-
-		if ($cnn_id !== false) {
-			// Propagate the fresh handle back so a caller that passed its own
-			// connection (e.g. the db_execute_prepared retry) does not keep
-			// using the one we just closed.
-			if ($db_conn !== false) {
-				$db_conn = $cnn_id;
-			}
-
-			return true;
-		} else {
-			return false;
-		}
-	} else {
-		return true;
+	} finally {
+		$database_reconnecting = false;
 	}
+
+	if ($cnn_id === false) {
+		return false;
+	}
+
+	// Propagate the fresh handle back so a caller that passed its own
+	// connection (e.g. the db_execute_prepared retry) does not keep
+	// using the one we just closed.
+	if ($db_conn !== false) {
+		$db_conn = $cnn_id;
+	}
+
+	return true;
 }
 
 function db_warning_handler(int $errno, string $errstr, string $errfile, int $errline, array $errcontext = []) : bool|null {
@@ -597,7 +633,7 @@ function db_execute(string $sql, bool $log = true, mixed $db_conn = false, float
  * @return mixed '1' for success, false for failed, or the return value of the return function
  */
 function db_execute_prepared(string $sql, array $params = [], bool $log = true, mixed $db_conn = false, string $execute_name = 'Exec', mixed $default_value = true, string $return_func = 'no_return_function', mixed $return_params = [], float $timeout = 0, bool $redact = false) : mixed {
-	global $database_sessions, $error_logged, $database_default, $config, $database_hostname, $database_port, $database_total_queries, $database_last_error, $database_log, $affected_rows, $database_details;
+	global $database_sessions, $error_logged, $database_default, $config, $database_hostname, $database_port, $database_total_queries, $database_last_error, $database_log, $affected_rows, $database_details, $database_reconnecting;
 
 	$database_total_queries++;
 
@@ -800,14 +836,23 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 			} elseif (($en == 2002 || $en == 2006) && !$in_transaction) {
 				$errors++;
 
-				syslog(LOG_WARNING, 'WARNING: The Cacti Database has gone away during a query.  Attempting to re-connect and query in 5 seconds.');
+				/*
+				 * db_check_reconnect() probes the connection with a query of its
+				 * own.  When that probe fails too, it must not start another
+				 * reconnect, or the two call each other without end.
+				 */
+				if (empty($database_reconnecting)) {
+					syslog(LOG_WARNING, 'WARNING: The Cacti Database has gone away during a query.  Attempting to re-connect and query in 5 seconds.');
 
-				sleep(5);
+					sleep(5);
 
-				if (db_check_reconnect($db_conn)) {
-					if ($errors < 5) {
-						continue;
+					if (db_check_reconnect($db_conn)) {
+						if ($errors < 5) {
+							continue;
+						}
 					}
+
+					cacti_log('ERROR: The database connection was lost and could not be replaced, SQL:\'' . clean_up_lines($sql) . '\'', false, 'DBCALL');
 				}
 			} elseif ($log) {
 				cacti_log('ERROR: A DB ' . $execute_name . ' Failed!, Error: ' . $en . ', SQL: \'' . clean_up_lines($sql) . '\'', false, 'DBCALL', POLLER_VERBOSITY_DEBUG);

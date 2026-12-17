@@ -94,7 +94,7 @@ test('remember-me parsing accepts exactly legacy or current field counts', funct
 		->toMatch('/else\s*\{\s*return false;\s*\}/')
 		->toContain("hash('sha512', \$token, false)")
 		->toContain('auth_cookie_user_currently_allowed($user_info)')
-		->toContain('set_auth_cookie($user_info)');
+		->not->toContain('set_auth_cookie(');
 });
 
 test('2FA cookie binds user time user-agent and secret and has bounded parsing', function () : void {

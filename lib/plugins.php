@@ -974,6 +974,10 @@ function api_plugin_uninstall(string $plugin, bool $tables = true) : void {
 		api_plugin_remove_realms($plugin);
 	}
 
+	if ($plugin !== 'internal') {
+		api_plugin_unregister_notification($plugin);
+	}
+
 	db_execute_prepared('DELETE FROM plugin_config
 		WHERE directory = ?',
 		[$plugin]);
@@ -2032,6 +2036,8 @@ function plugin_config_arrays() : void {
 		$menu[__('Configuration')]['plugins.php'] = __('Plugins');
 	}
 
+	$menu[__('Configuration')]['admin_notifications.php'] = __('Admin Notifications');
+
 	api_plugin_load_realms();
 }
 
@@ -2039,6 +2045,55 @@ function plugin_draw_navigation_text(array $nav) : array {
 	$nav['plugins.php:'] = ['title' => __('Plugins'), 'mapping' => 'index.php:', 'url' => 'plugins.php', 'level' => '1'];
 
 	return $nav;
+}
+
+/**
+ * Registers an Administrative Notification Pattern for a plugin, so that it
+ * is listed under Console > Configuration > Admin Notifications before it is
+ * first raised.  Call debounce_run_notification() with an id the pattern
+ * matches before sending the notification with admin_email().  A pattern
+ * ending in '*', such as 'thold_breach:*', matches every id that begins with
+ * the text before the '*', and each of those ids is debounced separately.
+ * An administrator's changes to the name, interval and status are kept when
+ * the plugin registers again.
+ *
+ * @param string $plugin    The plugin name.
+ * @param string $pattern   The notification id, or a pattern ending in '*'.
+ * @param string $name      The English description of the notification.
+ * @param int    $frequency The default debounce interval in seconds, 0 to send every occurrence.
+ * @param bool   $enabled   Whether the notification is sent by default.
+ *
+ * @return bool True when the notification is registered.
+ */
+function api_plugin_register_notification(string $plugin, string $pattern, string $name, int $frequency = 0, bool $enabled = true) : bool {
+	if (!preg_match('/^[A-Za-z0-9_\-]+$/', $plugin) || $plugin === 'core' || $plugin === 'internal') {
+		return false;
+	}
+
+	[$text, $match_type] = admin_notification_parse_pattern($pattern);
+
+	// patterns Cacti raises are reserved, whether or not they are registered yet
+	if (admin_notification_is_reserved($text, $match_type)) {
+		return false;
+	}
+
+	return admin_notification_register($pattern, $name, $frequency, $plugin, $enabled, true);
+}
+
+/**
+ * Removes a plugin's Administrative Notification Patterns, normally from its
+ * uninstall function.  Cacti also removes them when the plugin is
+ * uninstalled.
+ *
+ * @param string $plugin  The plugin name.
+ * @param string $pattern A single Notification Pattern, or empty for all of the plugin's patterns.
+ */
+function api_plugin_unregister_notification(string $plugin, string $pattern = '') : void {
+	if ($plugin === 'internal') {
+		return;
+	}
+
+	admin_notification_unregister($plugin, $pattern);
 }
 
 function plugin_is_compatible(string $plugin) : array {
