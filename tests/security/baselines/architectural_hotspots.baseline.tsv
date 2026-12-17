@@ -20,7 +20,7 @@ cmd_exec	./host.php		shell_exec(cacti_escapeshellcmd((string) read_config_option
 cmd_exec	./install/functions.php				$shell_output       = shell_exec(cacti_escapeshellcmd((string) read_config_option('path_php_binary')) . ' -q ' . cacti_escapeshellarg(CACTI_PATH_CLI . '/import_package.php') . ' --filename=' . cacti_escapeshellarg("/$path/$xmlfile") . ' --info');
 cmd_exec	./install/install.php			print '<li>' . __('The shell_exec() and/or exec() functions are currently blocked.') . '<br>' . __('See the PHP Manual: <a href="http://php.net/manual/en/ini.core.php#ini.disable-functions">Disable Functions</a>.') . '</li>';
 cmd_exec	./lib/CactiProcess.php				$child = @proc_open($command, $streams, $pipes, $cwd, $environment, ['bypass_shell' => true]);
-cmd_exec	./lib/Process/Process.php			$this->child = $missing === [] ? @proc_open($command, [$stdin, $stdout, $stderr], $pipes) : null;
+cmd_exec	./lib/Console/ScriptProcess.php			$this->child = $missing === [] ? @proc_open($command, [$stdin, $stdout, $stderr], $pipes) : null;
 cmd_exec	./lib/database.php			exec("$dump_esc $options $credentials_string " . cacti_escapeshellarg($database) . ($tables_esc !== '' ? ' ' . $tables_esc : '') . " > $output_esc", $output, $retval);
 cmd_exec	./lib/dsstats.php		$process = proc_open($command, $fds, $pipes);
 cmd_exec	./lib/functions.php							$output = shell_exec($script_path);
@@ -68,7 +68,6 @@ cmd_exec	./lib/poller.php	 * @param mixed       $proc_fd             The file de
 cmd_exec	./lib/poller_script.php		$process = @proc_open($command, $descriptors, $pipes, null, $env);
 cmd_exec	./lib/rrd.php			$process = proc_open([$path, '-'], $descriptors, $pipes, null, null, ['bypass_shell' => true]);
 cmd_exec	./lib/rrdcheck.php		$process = proc_open($command, $fds, $pipes);
-cmd_exec	./lib/scripts/ScriptProcess.php			$this->child = $missing === [] ? @proc_open($command, [$stdin, $stdout, $stderr], $pipes) : null;
 cmd_exec	./lib/snmp.php			// exec() does not capture, so the walk output can never contain either.
 cmd_exec	./lib/snmp.php			exec($command, $snmp_value, $return_var);
 cmd_exec	./lib/snmp.php			exec($command, $snmp_value, $return_var);
