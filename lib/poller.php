@@ -4478,7 +4478,7 @@ function cacti_run_lock(string $name, ?string $directory = null, ?PDO $connectio
 		return null;
 	} catch (Throwable $e) {
 		$file = null;
-		cacti_run_lock_alert('unusable', $name, sprintf('WARNING: The run lock for %s cannot use the lock directory %s: %s. Fix the directory, for example with chown to the user running the poller, or remove it so that user recreates it.', $name, $directory, $e->getMessage()));
+		cacti_run_lock_alert('unusable', $name, sprintf('WARNING: The run lock for %s cannot use the lock directory %s: %s. If the directory is at fault, fix it, for example with chown to the user running the poller, or remove it so that user recreates it.', $name, $directory, $e->getMessage()));
 	}
 
 	try {
@@ -4551,7 +4551,8 @@ function cacti_run_lock_alert(string $kind, string $name, string $message, bool 
  * run it is logged at low verbosity, so an administrator sees it. poller.php
  * records its start once per invocation, and one invocation covers a whole
  * cron interval, so only once the last recorded start is more than two cron
- * (or poller, if longer) intervals old is the running poller probably stuck:
+ * (or poller, if longer) intervals old is the running poller probably stuck,
+ * with both intervals read as poller.php uses them:
  * a hung poller.php keeps later starts out until it is killed, so that is a
  * warning that also notifies the administrator, at most once an hour.
  *
@@ -4562,12 +4563,14 @@ function poller_run_lock_refused(int $poller_id, bool $forced = false) : void {
 	$refusal  = sprintf('Poller[%d] is still running from an earlier start, exiting without collecting', $poller_id);
 	$lastrun  = (int) read_config_option('poller_lastrun_' . $poller_id, true);
 	$since    = time() - $lastrun;
-	$interval = max((int) read_config_option('cron_interval', true), (int) read_config_option('poller_interval', true));
+	// Read the intervals the way poller.php runs them: cron is 60 or else 300
+	// seconds, and an unset poller interval means 300.
+	$cron     = (int) read_config_option('cron_interval', true) === 60 ? 60 : 300;
+	$interval = max($cron, (int) read_config_option('poller_interval', true) ?: 300);
 
 	fwrite(STDERR, $refusal . PHP_EOL);
 
-	// An interval of 0 (unset or misconfigured) would make any overlap look stuck.
-	if ($lastrun > 0 && $interval > 0 && $since > 2 * $interval) {
+	if ($lastrun > 0 && $since > 2 * $interval) {
 		cacti_run_lock_alert('stuck', 'poller.' . $poller_id, __('WARNING: Poller[%d] has not completed a start for %d seconds because an earlier run is still running.', $poller_id, $since), true);
 
 		return;

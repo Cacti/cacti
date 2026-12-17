@@ -81,7 +81,8 @@ final class FileBackend implements LockBackend {
 	/**
 	 * @param ?int $serviceUser The uid Cacti runs its poller as; the owner of
 	 *                          the parent directory by default.
-	 * @param ?int $runningAs   The uid of this process; posix_geteuid() by default.
+	 * @param ?int $runningAs   The uid of this process; posix_geteuid() by default,
+	 *                          which needs ext-posix everywhere except Windows.
 	 */
 	public function __construct(string $directory, ?int $serviceUser = null, ?int $runningAs = null) {
 		if ($directory === '') {
@@ -252,7 +253,8 @@ final class FileBackend implements LockBackend {
 
 	/**
 	 * Opens $file and checks the handle is still on the regular file it names,
-	 * so a file swapped in after it was checked is refused.
+	 * so a file swapped in after it was checked is refused. It does not check
+	 * the directory: call it only inside() a directory checkDirectory() passed.
 	 *
 	 * @param string $path The full path, for messages
 	 *
