@@ -130,7 +130,7 @@ fs_write	./cactid.php		$STDERR = fopen('null', 'wb');
 fs_write	./cli/audit_database.php		if (file_put_contents($path, $contents) === false) {
 fs_write	./cli/clone_device_template.php			$fin = fopen('php://stdin', 'r');
 fs_write	./cli/genkey.php			if (file_put_contents("$keypair_path/package.pub", $pubKey)) {
-fs_write	./cli/genkey.php		file_put_contents("$keypair_path/package.info", $package_info);
+fs_write	./cli/genkey.php		if (file_put_contents("$keypair_path/package.info", $package_info) !== strlen($package_info)) {
 fs_write	./cli/genmanifest.php					$filesystem->writeFile("$dir/package.manifest", json_encode($package_manifest, JSON_PRETTY_PRINT));
 fs_write	./cli/import_package.php				$fp   = fopen($filename, 'r');
 fs_write	./cli/import_template.php				$fp       = fopen($filename,'r');
@@ -192,7 +192,6 @@ fs_write	./lib/import.php							$file = fopen($filename, 'wb');
 fs_write	./lib/import.php		$f   = fopen($filename, 'r');
 fs_write	./lib/installer.php				$file          = fopen($cacheFile, 'r');
 fs_write	./lib/package.php		$f = fopen("compress.zlib://$tmpdir/" . $archive_name . '.xml.gz','wb');
-fs_write	./lib/package.php		file_put_contents($xmlfile, $template);
 fs_write	./lib/package_key_writer.php			if (@file_put_contents($temporary, $pem) === false || !@chmod($temporary, 0600) || !@rename($temporary, $destination_path)) {
 fs_write	./lib/poller.php												file_put_contents($mypath, $contents);
 fs_write	./lib/poller.php									if (file_put_contents($tmpfile, $contents) !== false) {
@@ -720,5 +719,4 @@ header_redirect	./utilities.php			header('Location: utilities.php?action=view_sn
 xml_parse	./cli/genmanifest.php							$xmldata = simplexml_load_string($data);
 xml_parse	./cli/rrdresize.php						$rrd_data = json_decode((string) json_encode(simplexml_load_string($file_dump)), true);
 xml_parse	./install/functions.php				$xmlget = simplexml_load_string($xml);
-xml_parse	./lib/import.php		$xmlget = simplexml_load_string($xml);
-xml_parse	./lib/import.php		$xmlget = simplexml_load_string((string) $data);
+xml_parse	./lib/import.php		$parsed   = simplexml_load_string($xml);
