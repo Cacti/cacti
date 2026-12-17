@@ -61,3 +61,11 @@ test('a plugin page adds its registered realm to the role', function () {
 
 	expect($user_auth_roles['viewer'])->toBe([1, 103]);
 });
+
+test('a role that does not exist yet starts with the core realm', function () {
+	global $user_auth_roles;
+
+	auth_augment_roles('newcomer', ['devices.php']);
+
+	expect($user_auth_roles['newcomer'])->toBe([8]);
+});
