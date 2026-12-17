@@ -7,6 +7,7 @@
  */
 
 require_once dirname(__DIR__, 4) . '/lib/CactiProcess.php';
+require_once dirname(__DIR__, 3) . '/fixtures/Core/CactiProcessStartFailurePaths.php';
 
 /** A PHP child, which starts the same way on every platform. */
 function cacti_process_php(string $code, string ...$arguments) : array {
@@ -15,7 +16,37 @@ function cacti_process_php(string $code, string ...$arguments) : array {
 
 afterEach(function () : void {
 	(new ReflectionProperty(CactiProcess::class, 'use_files'))->setValue(null, PHP_OS_FAMILY === 'Windows');
+	$GLOBALS['cacti_process_start_probe'] = [];
 	putenv('CACTI_PROCESS_TEST');
+});
+
+test('does not start when proc_open is unavailable', function () : void {
+	$GLOBALS['cacti_process_start_probe'] = ['functions' => ['proc_open' => false]];
+	$pipes                                = [];
+	$files                                = [];
+
+	expect(\Cacti\Test\ProcessStartProbe\CactiProcessStartProbe::start([], [], null, false, $pipes, $files))->toBeNull()
+		->and([$pipes, $files])->toBe([[], []]);
+});
+
+test('does not start when an output file cannot be created', function () : void {
+	\Cacti\Test\ProcessStartProbe\CactiProcessStartProbe::$use_files = true;
+	$GLOBALS['cacti_process_start_probe']                            = ['tempnam' => false];
+	$pipes                                                           = [];
+	$files                                                           = [];
+
+	expect(\Cacti\Test\ProcessStartProbe\CactiProcessStartProbe::start([], [], null, false, $pipes, $files))->toBeNull()
+		->and([$pipes, $files])->toBe([[], []]);
+});
+
+test('does not start when an output file cannot be opened', function () : void {
+	\Cacti\Test\ProcessStartProbe\CactiProcessStartProbe::$use_files = true;
+	$GLOBALS['cacti_process_start_probe']                            = ['tempnam' => '/tmp/cacti-process-start-probe', 'fopen' => false];
+	$pipes                                                           = [];
+	$files                                                           = [];
+
+	expect(\Cacti\Test\ProcessStartProbe\CactiProcessStartProbe::start([], [], null, false, $pipes, $files))->toBeNull()
+		->and([$pipes, $files])->toBe([[], ['/tmp/cacti-process-start-probe']]);
 });
 
 foreach (['pipes' => false, 'files' => true] as $streams => $use_files) {
