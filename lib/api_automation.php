@@ -2308,7 +2308,13 @@ function array_minus($big_array, $small_array) {
  * @return array List<string> The resulting string after the replacements have been made.
  */
 function automation_string_replace($search, $replace, $target) {
-	$repl = preg_replace('/' . $search . '/i', $replace, $target);
+	$repl = preg_replace('/' . $search . '/i', (string) $replace, (string) $target);
+
+	/* an invalid search pattern makes preg_replace() return null */
+	if ($repl === null) {
+		return array();
+	}
+
 	return preg_split('/\\\\n/', $repl, -1, PREG_SPLIT_NO_EMPTY);
 }
 
@@ -2837,6 +2843,12 @@ function automation_execute_device_create_tree($host_id) {
 			if (cacti_sizeof($matches)) {
 				/* create the bunch of header nodes */
 				$parent = create_all_header_nodes($host_id, $rule);
+
+				if ($parent === false) {
+					cacti_log('WARNING: ' . $function . " Device[$host_id], rule: " . $rule['id'] . ', Tree Headers could not be created, Device not added', false, 'AUTOM8');
+					continue;
+				}
+
 				cacti_log($function . " Device[$host_id], rule: " . $rule['id'] . ', parent: ' . $parent, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
 				/* now that all rule items have been executed, add the item itself */
@@ -2899,6 +2911,12 @@ function automation_execute_graph_create_tree($graph_id) {
 			if (cacti_sizeof($matches)) {
 				/* create the bunch of header nodes */
 				$parent = create_all_header_nodes($graph_id, $rule);
+
+				if ($parent === false) {
+					cacti_log('WARNING: ' . $function . ' Graph[' . $graph_id . '], Rule: ' . $rule['id'] . ', Tree Headers could not be created, Graph not added', false, 'AUTOM8');
+					continue;
+				}
+
 				cacti_log($function . ' Graph[' . $graph_id . '], Rule: ' . $rule['id'] . ', Parent: ' . $parent, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
 				/* now that all rule items have been executed, add the item itself */
@@ -3143,6 +3161,11 @@ function create_all_header_nodes($item_id, $rule) {
 
 
 			$parent_tree_item_id = create_multi_header_node($target, $rule, $tree_item, $parent_tree_item_id);
+
+			/* a header that could not be saved ends the chain, the rest would land at the tree root */
+			if ($parent_tree_item_id === false) {
+				return false;
+			}
 		}
 	}
 
@@ -3170,6 +3193,10 @@ function create_multi_header_node($object, $rule, $tree_item, $parent_tree_item_
 	if ($tree_item['field'] === AUTOMATION_TREE_ITEM_TYPE_STRING) {
 		$parent_tree_item_id = create_header_node($tree_item['search_pattern'], $rule, $tree_item, $parent_tree_item_id);
 		cacti_log($function . " called - object: '" . $object . "', Header: '" . $tree_item['search_pattern'] . "', hooked at: " . $parent_tree_item_id, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
+
+		if (empty($parent_tree_item_id)) {
+			return false;
+		}
 	} else {
 		$replacement = automation_string_replace($tree_item['search_pattern'], $tree_item['replace_pattern'], $object);
 		/* build multiline <td> entry */
@@ -3179,6 +3206,10 @@ function create_multi_header_node($object, $rule, $tree_item, $parent_tree_item_
 			$title = array_shift($replacement);
 			$parent_tree_item_id = create_header_node($title, $rule, $tree_item, $parent_tree_item_id);
 			cacti_log($function . " - object: '" . $object . "', Header: '" . $title . "', hooked at: " . $parent_tree_item_id, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
+
+			if (empty($parent_tree_item_id)) {
+				return false;
+			}
 		}
 	}
 
