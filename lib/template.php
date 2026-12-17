@@ -1052,8 +1052,10 @@ function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = fal
 		}
 	}
 
-	/* retemplate_graphs() resets the count for each template it syncs */
-	$_SESSION['sess_gt_repairs'] = ($_SESSION['sess_gt_repairs'] ?? 0) + $repairs;
+	/* only a template sync reports repairs, see retemplate_graphs() */
+	if (!empty($GLOBALS['retemplate_graphs_running'])) {
+		$_SESSION['sess_gt_repairs'] = ($_SESSION['sess_gt_repairs'] ?? 0) + $repairs;
+	}
 
 	return true;
 }
@@ -1071,7 +1073,9 @@ function resequence_graphs($graph_template_id, $local_graph_id = 0, $force = fal
  * @return void No value is returned.
  */
 function retemplate_graphs($graph_template_id, $local_graph_id = 0, $sequence_only = false) {
+	/* count the repairs of this template only */
 	$_SESSION['sess_gt_repairs'] = 0;
+	$GLOBALS['retemplate_graphs_running'] = true;
 
 	if (!$sequence_only || $local_graph_id > 0) {
 		if ($local_graph_id == 0) {
@@ -1116,6 +1120,8 @@ function retemplate_graphs($graph_template_id, $local_graph_id = 0, $sequence_on
 			}
 		}
 	}
+
+	$GLOBALS['retemplate_graphs_running'] = false;
 }
 
 /**

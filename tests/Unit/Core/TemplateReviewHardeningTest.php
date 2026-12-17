@@ -112,9 +112,10 @@ test('a failed graph data insert writes no graph items', function () {
 test('a forced resequence of a template without items removes the orphaned graph items', function () {
 	$verdict = template_review_probe('resequence-empty-template');
 
+	/* only a template sync counts repairs, a graph edit does not */
 	expect($verdict)->not->toHaveKey('error')
 		->and($verdict['result'])->toBeTrue()
-		->and($verdict['repairs'])->toBe(2);
+		->and($verdict['repairs'])->toBe(0);
 
 	$deletes = template_review_writes_to($verdict['writes'], 'DELETE FROM graph_templates_item');
 
