@@ -76,10 +76,10 @@ class FakeMySQLPDO extends PDO {
 			return "SELECT name FROM sqlite_master WHERE type='table'";
 		}
 
-		// SHOW COLUMNS ... WHERE Field = 'name' returns one exact match.
-		if (preg_match("/^SHOW\\s+COLUMNS\\s+FROM\\s+`?([A-Za-z0-9_]+)`?\\s+WHERE\\s+Field\\s*=\\s*'([A-Za-z0-9_]+)'\\s*;?$/i", $trim, $m)) {
+		// SHOW COLUMNS ... WHERE Field = 'name' (or a bound ?) returns one exact match.
+		if (preg_match("/^SHOW\\s+COLUMNS\\s+FROM\\s+`?([A-Za-z0-9_]+)`?\\s+WHERE\\s+Field\\s*=\\s*(?:'([A-Za-z0-9_]+)'|(\\?))\\s*;?$/i", $trim, $m)) {
 			$table = $m[1];
-			$name  = $this->quote($m[2]);
+			$name  = ($m[3] ?? '') === '?' ? '?' : $this->quote($m[2]);
 
 			return "SELECT name AS Field, type AS Type, CASE WHEN \"notnull\" = 0 THEN 'YES' ELSE 'NO' END AS \"Null\", '' AS Collation, '' AS Key, dflt_value AS \"Default\", '' AS Extra FROM pragma_table_info('$table') WHERE name = $name";
 		}

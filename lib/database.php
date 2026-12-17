@@ -1997,7 +1997,8 @@ function db_update_table(string $table, array $data, bool $removecolumns = false
 			$columns_changed = true;
 		} else {
 			// Check that column is correct and fix it
-			$arr = db_fetch_row_prepared("SHOW columns FROM `$table` LIKE ?", [$column['name']], $log, $db_conn);
+			// MariaDB cannot prepare SHOW ... LIKE ?, but it can bind WHERE Field = ?.
+			$arr = db_fetch_row_prepared("SHOW columns FROM `$table` WHERE Field = ?", [$column['name']], $log, $db_conn);
 
 			$arr = array_change_key_case(is_array($arr) ? $arr : [], CASE_LOWER);
 
