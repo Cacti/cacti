@@ -268,6 +268,22 @@ test('non-templated multi-output debug output maps each field by its name', func
 		->and($GLOBALS['boost_ldi']['outputs'][0]['values'][0])->toMatchArray(array('timestamp' => '100', 'ds_in' => '5', 'ds_out' => '6'));
 });
 
+test('non-templated multi-output fields without a mapped data source are not counted as values', function () {
+	$GLOBALS['boost_ldi']['archive'] = array(
+		array('local_data_id' => 7, 'data_template_id' => 0, 'timestamp' => '100', 'rrd_name' => '', 'output' => 'spare:5 other:6'),
+		array('local_data_id' => 7, 'data_template_id' => 0, 'timestamp' => '200', 'rrd_name' => '', 'output' => 'in:7 spare:8'),
+	);
+	$GLOBALS['boost_ldi']['poller_item_rows'] = array(
+		array('local_data_id' => 7, 'data_template_id' => 0, 'data_source_name' => 'ds_in', 'rrd_name' => '', 'rrd_path' => '/rra/7.rrd', 'unused' => 0),
+	);
+	$GLOBALS['boost_ldi']['input_fields'] = array('in' => 'ds_in');
+
+	/* the first sample holds no field of the RRD file, so only the second one is written */
+	expect(boostLdiRun())->toBe(2)
+		->and($GLOBALS['boost_ldi']['outputs'])->toHaveCount(1)
+		->and($GLOBALS['boost_ldi']['outputs'][0]['values'])->toBe(array(array('timestamp' => '200', 'ds_in' => '7')));
+});
+
 /* last: boost_process_local_data_ids() keeps the template field mappings in a static for the process */
 test('templated multi-output debug output maps each field by its name', function () {
 	$GLOBALS['boost_ldi']['settings']['path_boost_log'] = '/var/log/boost.log';

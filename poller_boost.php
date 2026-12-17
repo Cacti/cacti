@@ -1739,9 +1739,9 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 										$tv_tmpl[$field] = 'U';
 										$buflen += 2;
 									}
-								}
 
-								$vals_in_buffer++;
+									$vals_in_buffer++;
+								}
 							}
 						}
 					}
