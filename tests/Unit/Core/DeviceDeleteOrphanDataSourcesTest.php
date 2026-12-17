@@ -66,9 +66,9 @@ function db_fetch_cell_prepared($sql, $params = []) {
 		return $GLOBALS['device_delete_ds_remaining'];
 	}
 
-	// no graph survives the graph delete
+	// graphs that survived api_delete_graphs()
 	if (str_contains($sql, 'FROM graph_local')) {
-		return 0;
+		return $GLOBALS['device_delete_graphs_remaining'];
 	}
 
 	return 1;
@@ -140,6 +140,7 @@ beforeEach(function () {
 	$GLOBALS['device_delete_messages']       = [];
 	$GLOBALS['device_delete_in_use']         = [300];
 	$GLOBALS['device_delete_ds_remaining']   = 0;
+	$GLOBALS['device_delete_graphs_remaining'] = 0;
 	$GLOBALS['device_delete_committed']      = false;
 	$GLOBALS['device_delete_rolled_back']    = false;
 });
@@ -210,4 +211,26 @@ test('api_device_remove_ungraphed_data_sources removes nothing when every data s
 
 	expect(api_device_remove_ungraphed_data_sources([5]))->toBeTrue();
 	expect($GLOBALS['device_delete_removed'])->toBe([]);
+});
+
+test('api_device_remove rolls back before touching data sources when a graph is not removed', function () {
+	$GLOBALS['device_delete_graphs_remaining'] = 1;
+
+	api_device_remove(5);
+
+	expect($GLOBALS['device_delete_removed'])->toBe([]);
+	expect($GLOBALS['device_delete_messages'])->toBe(['device_graph_remove_failed_5']);
+	expect($GLOBALS['device_delete_rolled_back'])->toBeTrue();
+	expect($GLOBALS['device_delete_committed'])->toBeFalse();
+});
+
+test('api_device_remove_multi rolls back before touching data sources when the graph count fails', function () {
+	$GLOBALS['device_delete_graphs_remaining'] = false;
+
+	api_device_remove_multi([5], 2);
+
+	expect($GLOBALS['device_delete_removed'])->toBe([]);
+	expect($GLOBALS['device_delete_messages'])->toBe(['device_remove_multi_graph_failed']);
+	expect($GLOBALS['device_delete_rolled_back'])->toBeTrue();
+	expect($GLOBALS['device_delete_committed'])->toBeFalse();
 });
