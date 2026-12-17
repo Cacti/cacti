@@ -247,6 +247,8 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'ping':
+		csrf_require_post();
+
 		/* the connection test takes the same permission as the fields it tests */
 		if (is_realm_allowed(15)) {
 			test_database_connection();
