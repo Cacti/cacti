@@ -1387,72 +1387,74 @@ function api_tree_sort_branch(int|string $leaf_id, int $tree_id = 0, bool $lock 
 
 	$sorting[$sort_key] = true;
 
-	$rows = db_fetch_assoc_prepared('SELECT id, title, position, sort_children_type
-		FROM graph_tree_items AS gti
-		WHERE parent = ?
-		AND graph_tree_id = ?
-		AND local_graph_id = 0
-		AND host_id = 0
-		AND site_id = 0 ' . ($is_alpha ? 'ORDER BY title' : 'ORDER BY position'),
-		[$parent, $tree_id]);
+	try {
+		$rows = db_fetch_assoc_prepared('SELECT id, title, position, sort_children_type
+			FROM graph_tree_items AS gti
+			WHERE parent = ?
+			AND graph_tree_id = ?
+			AND local_graph_id = 0
+			AND host_id = 0
+			AND site_id = 0 ' . ($is_alpha ? 'ORDER BY title' : 'ORDER BY position'),
+			[$parent, $tree_id]);
 
-	api_tree_sort_rows($rows, 'title', $sort_style, $tree_id, $recurse, $sequence, $updates, true);
+		api_tree_sort_rows($rows, 'title', $sort_style, $tree_id, $recurse, $sequence, $updates, true);
 
-	$rows = db_fetch_assoc_prepared('SELECT s.name, gti.id, gti.position, gti.sort_children_type
-		FROM graph_tree_items AS gti
-		INNER JOIN sites AS s
-		ON s.id = gti.site_id
-		WHERE parent = ?
-		AND graph_tree_id = ?
-		AND local_graph_id = 0
-		AND site_id > 0 ' . ($is_alpha ? 'ORDER BY s.name' : 'ORDER BY position'),
-		[$parent, $tree_id]);
+		$rows = db_fetch_assoc_prepared('SELECT s.name, gti.id, gti.position, gti.sort_children_type
+			FROM graph_tree_items AS gti
+			INNER JOIN sites AS s
+			ON s.id = gti.site_id
+			WHERE parent = ?
+			AND graph_tree_id = ?
+			AND local_graph_id = 0
+			AND site_id > 0 ' . ($is_alpha ? 'ORDER BY s.name' : 'ORDER BY position'),
+			[$parent, $tree_id]);
 
-	api_tree_sort_rows($rows, 'name', $sort_style, $tree_id, $recurse, $sequence, $updates, true);
+		api_tree_sort_rows($rows, 'name', $sort_style, $tree_id, $recurse, $sequence, $updates, true);
 
-	$rows = db_fetch_assoc_prepared('SELECT h.description, gti.id, gti.position
-		FROM graph_tree_items AS gti
-		INNER JOIN host AS h
-		ON h.id=gti.host_id
-		WHERE parent = ?
-		AND graph_tree_id = ?
-		AND host_id > 0 ' . ($is_alpha ? 'ORDER BY h.description' : 'ORDER BY position'),
-		[$parent, $tree_id]);
+		$rows = db_fetch_assoc_prepared('SELECT h.description, gti.id, gti.position
+			FROM graph_tree_items AS gti
+			INNER JOIN host AS h
+			ON h.id=gti.host_id
+			WHERE parent = ?
+			AND graph_tree_id = ?
+			AND host_id > 0 ' . ($is_alpha ? 'ORDER BY h.description' : 'ORDER BY position'),
+			[$parent, $tree_id]);
 
-	api_tree_sort_rows($rows, 'description', $sort_style, $tree_id, $recurse, $sequence, $updates, false);
+		api_tree_sort_rows($rows, 'description', $sort_style, $tree_id, $recurse, $sequence, $updates, false);
 
-	$rows = db_fetch_assoc_prepared('SELECT gtg.title_cache, gti.id, gti.position
-		FROM graph_tree_items AS gti
-		INNER JOIN graph_templates_graph AS gtg
-		ON gtg.local_graph_id=gti.local_graph_id
-		WHERE parent = ?
-		AND graph_tree_id = ?
-		AND gti.local_graph_id > 0 ' . ($is_alpha ? 'ORDER BY gtg.title_cache' : 'ORDER BY position'),
-		[$parent, $tree_id]);
+		$rows = db_fetch_assoc_prepared('SELECT gtg.title_cache, gti.id, gti.position
+			FROM graph_tree_items AS gti
+			INNER JOIN graph_templates_graph AS gtg
+			ON gtg.local_graph_id=gti.local_graph_id
+			WHERE parent = ?
+			AND graph_tree_id = ?
+			AND gti.local_graph_id > 0 ' . ($is_alpha ? 'ORDER BY gtg.title_cache' : 'ORDER BY position'),
+			[$parent, $tree_id]);
 
-	api_tree_sort_rows($rows, 'title_cache', $sort_style, $tree_id, $recurse, $sequence, $updates, false);
+		api_tree_sort_rows($rows, 'title_cache', $sort_style, $tree_id, $recurse, $sequence, $updates, false);
 
-	foreach (array_chunk($updates, 500, true) as $chunk) {
-		$case_sql = '';
-		$params   = [];
-		$ids      = [];
+		foreach (array_chunk($updates, 500, true) as $chunk) {
+			$case_sql = '';
+			$params   = [];
+			$ids      = [];
 
-		foreach ($chunk as $item_id => $pos) {
-			$case_sql .= ' WHEN ? THEN ?';
-			$params[]  = (int) $item_id;
-			$params[]  = (int) $pos;
-			$ids[]     = (int) $item_id;
+			foreach ($chunk as $item_id => $pos) {
+				$case_sql .= ' WHEN ? THEN ?';
+				$params[]  = (int) $item_id;
+				$params[]  = (int) $pos;
+				$ids[]     = (int) $item_id;
+			}
+
+			$in_sql = implode(', ', array_fill(0, count($ids), '?'));
+
+			db_execute_prepared('UPDATE graph_tree_items
+				SET position = CASE id' . $case_sql . ' END
+				WHERE id IN (' . $in_sql . ')',
+				array_merge($params, $ids));
 		}
-
-		$in_sql = implode(', ', array_fill(0, count($ids), '?'));
-
-		db_execute_prepared('UPDATE graph_tree_items
-			SET position = CASE id' . $case_sql . ' END
-			WHERE id IN (' . $in_sql . ')',
-			array_merge($params, $ids));
+	} finally {
+		unset($sorting[$sort_key]);
 	}
-
-	unset($sorting[$sort_key]);
 
 	if ($lock) {
 		// api_tree_release_lock('tree-lock');

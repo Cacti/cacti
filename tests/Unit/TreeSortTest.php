@@ -193,3 +193,50 @@ test('tree.php sorts the whole tree through api_tree_sort_branch when the sort t
 	expect($source)->toContain('api_tree_sort_branch(0, $tree_id);')
 		->not->toContain('function sort_recursive(');
 });
+
+test('a sort that throws leaves its branch sortable again in the same process', function () {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	tree(TREE_ORDERING_ALPHABETIC);
+	TreeSqliteFixture::items([
+		['parent' => 0, 'position' => 1, 'graph_tree_id' => 1, 'title' => 'Zulu'],
+		['parent' => 0, 'position' => 2, 'graph_tree_id' => 1, 'title' => 'Alpha'],
+	]);
+
+	$key  = "$database_hostname:$database_port:$database_default";
+	$real = $database_sessions[$key];
+
+	// Fails the first site lookup, which runs after the branch rows are read and before any position is written.
+	$failing = new class ($real) extends \PDO {
+		public bool $armed = true;
+
+		public function __construct(private \PDO $real) {
+			parent::__construct('sqlite::memory:');
+		}
+
+		public function prepare(string $query, array $options = []) : \PDOStatement|false {
+			if ($this->armed && str_contains($query, 'INNER JOIN sites')) {
+				$this->armed = false;
+
+				throw new \RuntimeException('simulated failure');
+			}
+
+			return $this->real->prepare($query, $options);
+		}
+	};
+
+	$database_sessions[$key] = $failing;
+
+	try {
+		api_tree_sort_branch(0, 1);
+		$this->fail('the simulated failure should have propagated');
+	} catch (\RuntimeException $e) {
+		expect($e->getMessage())->toBe('simulated failure');
+	}
+
+	$database_sessions[$key] = $real;
+
+	api_tree_sort_branch(0, 1);
+
+	expect(TreeSqliteFixture::childTitles(0))->toBe(['Alpha', 'Zulu']);
+});
