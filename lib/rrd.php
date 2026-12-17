@@ -4503,60 +4503,27 @@ function rrdtool_function_xport(int $local_graph_id, int $rra_id, array $xport_d
 }
 
 function rrdtool_function_format_graph_date(array &$graph_data_array) : string {
-	global $datechar;
-
-	$graph_legend = '';
-	// setup date format
-	$date_fmt        = read_user_setting('default_date_format',read_config_option('default_date_format'));
-	$dateCharSetting = read_user_setting('default_datechar',read_config_option('default_datechar'));
-	$datecharacter   = $datechar[$dateCharSetting];
-
-	switch ($date_fmt) {
-		case GD_MO_D_Y:
-			$graph_date = 'm' . $datecharacter . 'd' . $datecharacter . 'Y H:i:s';
-
-			break;
-		case GD_MN_D_Y:
-			$graph_date = 'M' . $datecharacter . 'd' . $datecharacter . 'Y H:i:s';
-
-			break;
-		case GD_D_MO_Y:
-			$graph_date = 'd' . $datecharacter . 'm' . $datecharacter . 'Y H:i:s';
-
-			break;
-		case GD_D_MN_Y:
-			$graph_date = 'd' . $datecharacter . 'M' . $datecharacter . 'Y H:i:s';
-
-			break;
-		case GD_Y_MO_D:
-			$graph_date = 'Y' . $datecharacter . 'm' . $datecharacter . 'd H:i:s';
-
-			break;
-		case GD_Y_MN_D:
-		default:
-			$graph_date = 'Y' . $datecharacter . 'M' . $datecharacter . 'd H:i:s';
-
-			break;
+	if (!isset($graph_data_array['graph_start'], $graph_data_array['graph_end'])) {
+		return '';
 	}
 
-	if (CACTI_WEB) {
-		cacti_time_zone_set();
+	$start = $graph_data_array['graph_start'];
+	$end   = $graph_data_array['graph_end'];
+
+	if ($start < 0 && $end < 0) {
+		$now = cacti_now();
+		$start += $now;
+		$end   += $now;
+	} elseif ($start < 0 || $end < 0) {
+		return '';
 	}
 
-	// display the timespan for zoomed graphs
-	if ((isset($graph_data_array['graph_start'])) && (isset($graph_data_array['graph_end']))) {
-		if (($graph_data_array['graph_start'] < 0) && ($graph_data_array['graph_end'] < 0)) {
-			$graph_legend = 'COMMENT:"From ' . str_replace(':', '\:', date($graph_date, time() + $graph_data_array['graph_start'])) . ' To ' . str_replace(':', '\:', date($graph_date, time() + $graph_data_array['graph_end'])) . '\\c"' . RRD_NL . 'COMMENT:"  \\n"' . RRD_NL;
-		} elseif (($graph_data_array['graph_start'] >= 0) && ($graph_data_array['graph_end'] >= 0)) {
-			$graph_legend = 'COMMENT:"From ' . str_replace(':', '\:', date($graph_date, $graph_data_array['graph_start'])) . ' To ' . str_replace(':', '\:', date($graph_date, $graph_data_array['graph_end'])) . '\\c"' . RRD_NL . 'COMMENT:"  \\n"' . RRD_NL;
-		}
-	}
+	$pattern = CactiDate::pattern(true);
+	$zone    = cacti_timezone();
+	$from    = CactiDate::display((int) $start, $pattern, $zone, 'en-US');
+	$to      = CactiDate::display((int) $end, $pattern, $zone, 'en-US');
 
-	if (CACTI_WEB) {
-		cacti_system_zone_set();
-	}
-
-	return $graph_legend;
+	return 'COMMENT:"From ' . str_replace(':', '\\:', $from) . ' To ' . str_replace(':', '\\:', $to) . '\\c"' . RRD_NL . 'COMMENT:"  \\n"' . RRD_NL;
 }
 
 function rrdtool_function_theme_font_options(array &$graph_data_array) : string {

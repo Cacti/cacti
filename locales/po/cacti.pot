@@ -14486,6 +14486,16 @@ msgstr ""
 msgid "Access Denied!  You are not a member of the required group."
 msgstr ""
 
+#: lib/CactiDate.php
+#, php-format
+msgid "%s ago"
+msgstr ""
+
+#: lib/CactiDate.php
+#, php-format
+msgid "in %s"
+msgstr ""
+
 #: lib/CactiValidator.php
 msgid "Invalid RRDtool axis option."
 msgstr ""

@@ -199,3 +199,22 @@ test('permission denied keeps the active document language and direction', async
 	await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
 	await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 });
+
+test.describe('Boost status dates', () => {
+	test.use({ timezoneId: 'Asia/Kathmandu' });
+
+	test('start, end and next run follow the admin date preferences', async ({ page }) => {
+		test.skip(!process.env.CACTI_ACCESSIBILITY_FIXTURE, 'Needs the disposable Boost timestamps');
+		await login(page);
+		await page.goto('/utilities.php?action=view_boost_status');
+
+		for (const [label, time] of [
+			['Last Start Time:', '06:47:03'],
+			['Last End Time:', '07:47:03'],
+			['Next Start Time:', '08:47:03'],
+		]) {
+			const row = page.getByRole('row').filter({ has: page.getByText(label, { exact: true }) });
+			await expect(row.getByRole('cell').last()).toHaveText('02-29-2024 ' + time);
+		}
+	});
+});
