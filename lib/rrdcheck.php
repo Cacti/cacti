@@ -843,7 +843,9 @@ function rrdcheck_error_handler($errno, $errmsg, $filename, $linenum, $vars = []
 			E_COMPILE_WARNING   => 'Compile Warning',
 			E_USER_ERROR        => 'User Error',
 			E_USER_WARNING      => 'User Warning',
-			E_USER_NOTICE       => 'User Notice'
+			E_USER_NOTICE       => 'User Notice',
+			E_DEPRECATED        => 'Deprecated',
+			E_USER_DEPRECATED   => 'User Deprecated'
 		);
 
 		/* E_STRICT was deprecated in PHP 8.4 and is never emitted on 8.4+ */
