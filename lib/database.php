@@ -1167,6 +1167,68 @@ function db_format_qualified_identifier(mixed $identifier) : string|false {
 }
 
 /**
+ * db_schema_identifiers_valid - check the names a schema helper is about to
+ *   place into DDL or SHOW statements, which cannot bind them
+ *
+ * @param string $function    The calling helper, for the log message
+ * @param array  $identifiers The table, column and index names to check
+ * @param bool   $log         Whether to log a refusal
+ *
+ * @return bool true when every name has only letters, digits and underscores
+ */
+function db_schema_identifiers_valid(string $function, array $identifiers, bool $log = true) : bool {
+	foreach ($identifiers as $identifier) {
+		if (!db_is_safe_identifier($identifier)) {
+			if ($log) {
+				cacti_log(sprintf('ERROR: %s() refused an invalid table, column or index name', $function), false, 'DBCALL');
+			}
+
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
+ * db_schema_definition_valid - check the table name, the column names and the
+ *   character set and collation of a db_update_table() / db_table_create()
+ *   definition before they are placed into DDL
+ *
+ * @param string $function The calling helper, for the log message
+ * @param string $table    The table name
+ * @param array  $data     The table definition
+ * @param bool   $log      Whether to log a refusal
+ *
+ * @return bool true when the names and encoding tokens are plain words
+ */
+function db_schema_definition_valid(string $function, string $table, array $data, bool $log = true) : bool {
+	$names = [$table];
+
+	foreach ($data['columns'] ?? [] as $column) {
+		if (isset($column['name'])) {
+			$names[] = $column['name'];
+		}
+	}
+
+	if (!db_schema_identifiers_valid($function, $names, $log)) {
+		return false;
+	}
+
+	foreach (['charset', 'collate'] as $setting) {
+		if (isset($data[$setting]) && !db_is_safe_identifier($data[$setting])) {
+			if ($log) {
+				cacti_log(sprintf('ERROR: %s() refused an invalid %s', $function, $setting), false, 'DBCALL');
+			}
+
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
  * db_add_column - add a column to table
  *
  * @param string $table   The name of the table
@@ -1189,6 +1251,10 @@ function db_add_column(string $table, array $column, bool $log = true, mixed $db
 		if (!is_object($db_conn)) {
 			return false;
 		}
+	}
+
+	if (!db_schema_identifiers_valid('db_add_column', isset($column['name']) ? [$table, $column['name']] : [$table], $log)) {
+		return false;
 	}
 
 	$result = db_fetch_assoc('SHOW columns FROM `' . $table . '`', $log, $db_conn);
@@ -1283,6 +1349,17 @@ function db_change_column(string $table, array $column, bool $log = true, mixed 
 		if (!is_object($db_conn)) {
 			return false;
 		}
+	}
+
+	$names = [$table];
+
+	if (isset($column['name'])) {
+		$names[] = $column['name'];
+		$names[] = $column['old_name'] ?? $column['name'];
+	}
+
+	if (!db_schema_identifiers_valid('db_change_column', $names, $log)) {
+		return false;
 	}
 
 	$result = db_fetch_assoc('SHOW columns FROM `' . $table . '`', $log, $db_conn);
@@ -1382,6 +1459,10 @@ function db_remove_column(string $table, string $column, bool $log = true, mixed
 		}
 	}
 
+	if (!db_schema_identifiers_valid('db_remove_column', [$table, $column], $log)) {
+		return false;
+	}
+
 	$result  = db_fetch_assoc('SHOW columns FROM `' . $table . '`', $log, $db_conn);
 	$columns = [];
 
@@ -1415,12 +1496,25 @@ function db_remove_column(string $table, string $column, bool $log = true, mixed
  * @return bool The result of the operation true or false
  */
 function db_add_index(string $table, string $type, string $key, array $columns, bool $log = true, mixed $db_conn = false) : bool {
+	if (!cacti_sizeof($columns) || !db_schema_identifiers_valid('db_add_index', array_merge([$table, $key], array_values($columns)), $log)) {
+		return false;
+	}
+
+	// the index type is a keyword, so only the forms MySQL accepts after ADD are allowed
+	if (preg_match('/^(?:(?:UNIQUE|FULLTEXT|SPATIAL) )?(?:INDEX|KEY)$|^UNIQUE$|^PRIMARY KEY$/i', $type) !== 1) {
+		if ($log) {
+			cacti_log('ERROR: db_add_index() refused an invalid index type', false, 'DBCALL');
+		}
+
+		return false;
+	}
+
 	$sql = 'ALTER TABLE `' . $table . '` ADD ' . $type . ' `' . $key . '`(`' . implode('`,`', $columns) . '`)';
 
 	if (db_index_exists($table, $key, false, $db_conn)) {
 		$type = str_ireplace('UNIQUE ', '', $type);
 
-		if (!db_execute("ALTER TABLE $table DROP $type $key", $log, $db_conn)) {
+		if (!db_execute("ALTER TABLE `$table` DROP $type `$key`", $log, $db_conn)) {
 			return false;
 		}
 	}
@@ -1443,6 +1537,10 @@ function db_index_exists(string $table, string $index, bool $log = true, mixed $
 
 	if (!isset($database_log)) {
 		$database_log = false;
+	}
+
+	if (!db_schema_identifiers_valid('db_index_exists', [$table], $log)) {
+		return false;
 	}
 
 	$_log         = $database_log;
@@ -1478,6 +1576,10 @@ function db_index_matches(string $table, string $index, array $columns, bool $lo
 
 	if (!isset($database_log)) {
 		$database_log = false;
+	}
+
+	if (!db_schema_identifiers_valid('db_index_matches', [$table], $log)) {
+		return -1;
 	}
 
 	$_log         = $database_log;
@@ -1629,8 +1731,17 @@ function db_column_exists(string $table, string $column, bool $log = true, mixed
 		return $results[$index][$table][$column];
 	}
 
-	// GHSA-rp5g-r5vp-q7j6: this helper validates attacker-supplied identifiers, so its own LIKE term must be quoted on the same connection that runs the query.
-	$results[$index][$table][$column] = (db_fetch_cell("SHOW columns FROM `$table` LIKE " . db_qstr($column, $db_conn), '', $log, $db_conn) ? true : false);
+	// GHSA-rp5g-r5vp-q7j6: this helper validates attacker-supplied identifiers, so the table
+	// name is checked and quoted and the LIKE term is bound on the connection that runs the query.
+	$table_sql = db_format_qualified_identifier($table);
+
+	if ($table_sql === false) {
+		db_schema_identifiers_valid('db_column_exists', [$table], $log);
+
+		return false;
+	}
+
+	$results[$index][$table][$column] = (db_fetch_cell_prepared("SHOW columns FROM $table_sql LIKE ?", [$column], '', $log, $db_conn) ? true : false);
 
 	return $results[$index][$table][$column];
 }
@@ -1702,7 +1813,15 @@ function db_get_table_column_types(string $table, mixed $db_conn = false) : mixe
 		return $db_column_type_cache[$key];
 	}
 
-	$columns = db_fetch_assoc("SHOW COLUMNS FROM $table", false, $db_conn);
+	$table_sql = db_format_qualified_identifier($table);
+
+	if ($table_sql === false) {
+		db_schema_identifiers_valid('db_get_table_column_types', [$table]);
+
+		return false;
+	}
+
+	$columns = db_fetch_assoc("SHOW COLUMNS FROM $table_sql", false, $db_conn);
 	$cols    = [];
 
 	if (cacti_sizeof($columns)) {
@@ -1767,6 +1886,10 @@ function db_update_table(string $table, array $data, bool $removecolumns = false
 		unset($data['unique_keys']);
 	}
 
+	if (!db_schema_definition_valid('db_update_table', $table, $data, $log)) {
+		return false;
+	}
+
 	if (!db_table_exists($table, $log, $db_conn)) {
 		return db_table_create($table, $data, $log, $db_conn);
 	}
@@ -1784,10 +1907,11 @@ function db_update_table(string $table, array $data, bool $removecolumns = false
 		$alter_clauses[] = $table_encoding;
 	}
 
-	$info = db_fetch_row("SELECT ENGINE, TABLE_COMMENT
+	$info = db_fetch_row_prepared('SELECT ENGINE, TABLE_COMMENT
 		FROM information_schema.TABLES
 		WHERE TABLE_SCHEMA = SCHEMA()
-		AND TABLE_NAME = '$table'", $log, $db_conn);
+		AND TABLE_NAME = ?',
+		[$table], $log, $db_conn);
 
 	if (isset($info['ENGINE']) && isset($data['type']) && cacti_strtolower($info['ENGINE']) != cacti_strtolower($data['type'])) {
 		$alter_clauses[] = 'ENGINE = ' . $data['type'];
@@ -1867,7 +1991,7 @@ function db_update_table(string $table, array $data, bool $removecolumns = false
 			$columns_changed = true;
 		} else {
 			// Check that column is correct and fix it
-			$arr = db_fetch_row("SHOW columns FROM `$table` LIKE '" . $column['name'] . "'", $log, $db_conn);
+			$arr = db_fetch_row_prepared("SHOW columns FROM `$table` LIKE ?", [$column['name']], $log, $db_conn);
 
 			$arr = array_change_key_case(is_array($arr) ? $arr : [], CASE_LOWER);
 
@@ -2107,6 +2231,10 @@ function db_table_create(string $table, array $data, bool $log = true, mixed $db
 		unset($data['unique_keys']);
 	}
 
+	if (!db_schema_definition_valid('db_table_create', $table, $data, $log)) {
+		return false;
+	}
+
 	if (!db_table_exists($table, $log, $db_conn)) {
 		$c   = 0;
 		$sql = 'CREATE TABLE `' . $table . "` (\n";
@@ -2228,7 +2356,7 @@ function db_get_global_variable(string $variable, mixed $db_conn = false) : mixe
 		}
 	}
 
-	$data = db_fetch_row("SHOW GLOBAL VARIABLES LIKE '$variable'", true, $db_conn);
+	$data = db_fetch_row_prepared('SHOW GLOBAL VARIABLES LIKE ?', [$variable], true, $db_conn);
 
 	if (cacti_sizeof($data)) {
 		return $data['Value'];
@@ -2259,7 +2387,7 @@ function db_get_session_variable(string $variable, mixed $db_conn = false) : mix
 		}
 	}
 
-	$data = db_fetch_row("SHOW SESSION VARIABLES LIKE '$variable'", true, $db_conn);
+	$data = db_fetch_row_prepared('SHOW SESSION VARIABLES LIKE ?', [$variable], true, $db_conn);
 
 	if (cacti_sizeof($data)) {
 		return $data['Value'];

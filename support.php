@@ -501,7 +501,7 @@ function show_database_processes() : void {
 
 	$version   = db_get_global_variable('innodb_version');
 
-	if (db_column_exists('information_schema`.`processlist', 'query_id')) {
+	if (db_column_exists('information_schema.processlist', 'query_id')) {
 		$query_id = 'query_id';
 		$time_ms  = 'ROUND(time_ms/1000,2) AS runtime';
 	} else {

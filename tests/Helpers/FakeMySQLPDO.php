@@ -80,10 +80,16 @@ class FakeMySQLPDO extends PDO {
 		if (preg_match('/^SHOW\s+COLUMNS\s+FROM\s+`?([A-Za-z0-9_]+)`?(?:\s+LIKE\s+(.+))?\s*;?\s*$/is', $trim, $m)) {
 			$table = $m[1];
 			$like  = isset($m[2]) ? trim($m[2], "'\" ;") : null;
+
 			// sqlite pragma returns rows with: cid, name, type, notnull, dflt_value, pk
 			// db_column_exists / db_get_table_column_types only need: Field (name), Type
 			// Use a SELECT over pragma_table_info to project MySQL-shaped column names.
-			$where = $like !== null ? ' WHERE name = ' . $this->quote($like) : '';
+			// a bound LIKE term stays a placeholder so execute() supplies it
+			if ($like === '?') {
+				$where = ' WHERE name = ?';
+			} else {
+				$where = $like !== null ? ' WHERE name = ' . $this->quote($like) : '';
+			}
 
 			return "SELECT name AS Field, type AS Type, CASE WHEN \"notnull\" = 0 THEN 'YES' ELSE 'NO' END AS \"Null\", '' AS Collation, '' AS Key, dflt_value AS \"Default\", '' AS Extra FROM pragma_table_info('$table')$where";
 		}
@@ -110,12 +116,12 @@ class FakeMySQLPDO extends PDO {
 		if (preg_match('/^SHOW\s+(?:INDEX|INDEXES|KEYS)\s+FROM\s+`?([A-Za-z0-9_]+)`?\s*;?\s*$/i', $trim, $m)) {
 			$table = $m[1];
 
-			return "SELECT il.name AS Key_name, ii.seqno + 1 AS Seq_in_index, ii.name AS Column_name, "
-				. "CASE WHEN il.\"unique\" = 1 THEN 0 ELSE 1 END AS Non_unique "
+			return 'SELECT il.name AS Key_name, ii.seqno + 1 AS Seq_in_index, ii.name AS Column_name, '
+				. 'CASE WHEN il."unique" = 1 THEN 0 ELSE 1 END AS Non_unique '
 				. "FROM pragma_index_list('$table') AS il "
-				. "JOIN pragma_index_info(il.name) AS ii "
+				. 'JOIN pragma_index_info(il.name) AS ii '
 				. "WHERE il.origin = 'c' "
-				. "ORDER BY il.name, ii.seqno";
+				. 'ORDER BY il.name, ii.seqno';
 		}
 
 		// SHOW VARIABLES LIKE '...'  -> a synthetic single-row result so callers

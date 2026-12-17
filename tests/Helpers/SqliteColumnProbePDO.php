@@ -9,7 +9,7 @@ if (!class_exists('SqliteColumnProbePDO')) {
 	 */
 	class SqliteColumnProbePDO extends PDO {
 		public function prepare(string $query, array $options = []) : PDOStatement|false {
-			$query = preg_replace("/^SHOW columns FROM `([^`]+)` LIKE ('[^']*')$/i", "SELECT name FROM pragma_table_info('$1') WHERE name LIKE $2", $query);
+			$query = preg_replace("/^SHOW columns FROM `([^`]+)` LIKE ('[^']*'|\?)$/i", "SELECT name FROM pragma_table_info('$1') WHERE name LIKE $2", $query);
 
 			return parent::prepare($query, $options);
 		}
