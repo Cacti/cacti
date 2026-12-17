@@ -69,8 +69,18 @@ function save_packager_metadata(string $hash, array $info) : bool {
 	if (class_exists('SQLite3')) {
 		$cnn = open_packager_metadata_table();
 
+		if (!$cnn instanceof SQLite3) {
+			return false;
+		}
+
 		$query = $cnn->prepare('REPLACE INTO package (hash, name, author, homepage, email, description, class, tags, installation, version, copyright)
 			VALUES (:hash, :name, :author, :homepage, :email, :description, :class, :tags, :installation, :version, :copyright)');
+
+		if ($query === false) {
+			cacti_log('ERROR: Unable to save package details: ' . $cnn->lastErrorMsg(), false, 'PACKAGE');
+
+			return false;
+		}
 
 		$query->bindValue(':hash', $hash, SQLITE3_TEXT);
 		$query->bindValue(':name', $info['name'], SQLITE3_TEXT);
@@ -105,7 +115,14 @@ function check_template_dependencies(string $export_type, int $template_id) : vo
 
 function check_get_author_info() : mixed {
 	if (file_exists(CACTI_PATH_PKI . '/package.info')) {
-		$info = parse_ini_file(CACTI_PATH_PKI . '/package.info', true);
+		// Raw mode keeps characters such as ( ! & that are INI syntax otherwise
+		$info = parse_ini_file(CACTI_PATH_PKI . '/package.info', true, INI_SCANNER_RAW);
+
+		if (!isset($info['info']) || !is_array($info['info'])) {
+			raise_message('package_info', __('The file \'%s\' is not readable.  Run genkey.php with the --replace option to recreate it.', CACTI_PATH_PKI . '/package.info'), MESSAGE_LEVEL_ERROR);
+
+			return false;
+		}
 
 		return $info['info'];
 	} else {
@@ -129,7 +146,7 @@ function check_get_author_info() : mixed {
 
 function open_packager_metadata_table() : mixed {
 	$db_file   = CACTI_PATH_PKI . '/package.db';
-	$db_struct = 'CREATE TABLE package (
+	$db_struct = 'CREATE TABLE IF NOT EXISTS package (
 		hash char(32) NOT NULL,
 		name char(40) NOT NULL,
 		author char(40) NOT NULL,
@@ -144,16 +161,18 @@ function open_packager_metadata_table() : mixed {
 		PRIMARY KEY (hash))';
 
 	if (is_writable(dirname($db_file))) {
-		$create = true;
+		try {
+			$cnn = new SQLite3($db_file);
+		} catch (Exception $e) {
+			cacti_log('ERROR: Unable to open the package details file: ' . $e->getMessage(), false, 'PACKAGE');
 
-		if (file_exists($db_file)) {
-			$create = false;
+			return false;
 		}
 
-		$cnn = new SQLite3($db_file);
+		if (!$cnn->exec($db_struct)) {
+			cacti_log('ERROR: Unable to open the package details file: ' . $cnn->lastErrorMsg(), false, 'PACKAGE');
 
-		if ($create) {
-			$cnn->exec($db_struct);
+			return false;
 		}
 
 		return $cnn;
@@ -167,8 +186,12 @@ function open_packager_metadata_table() : mixed {
 function get_packager_metadata(string $hash) : mixed {
 	$cnn = open_packager_metadata_table();
 
-	if (is_object($cnn)) {
+	if ($cnn instanceof SQLite3) {
 		$query = $cnn->prepare('SELECT * FROM package WHERE hash = :hash');
+
+		if ($query === false) {
+			return false;
+		}
 
 		$query->bindValue(':hash', $hash, SQLITE3_TEXT);
 
@@ -369,11 +392,9 @@ function get_package_contents(string $export_type, int $export_item_id, bool $in
 }
 
 function get_package_private_key() : mixed {
-	if (file_exists(CACTI_PATH_PKI . '/package.key')) {
+	if (is_readable(CACTI_PATH_PKI . '/package.key')) {
 		return 'file://' . CACTI_PATH_PKI . '/package.key';
 	} else {
-		print 'FATAL: You must run genkey.php to generate your key first' . PHP_EOL;
-
 		return false;
 	}
 }
@@ -389,11 +410,9 @@ function get_package_public_key() : mixed {
 		} else {
 			$keyData = openssl_pkey_get_details($key);
 
-			return $keyData['key'];
+			return $keyData === false ? false : $keyData['key'];
 		}
 	} else {
-		print 'FATAL: You must run genkey.php to generate your key first' . PHP_EOL;
-
 		return false;
 	}
 }
@@ -463,32 +482,57 @@ function process_paths(string $line, array $files, bool $raise_message) : array 
  * then write through.  The token is kept in the session, when one exists, so the
  * same directory serves every step of one import or export flow.
  *
- * @return string The absolute directory path, without a trailing slash
+ * @return string The absolute directory path, without a trailing slash, or an empty string on failure
  */
 function package_private_tmpdir() : string {
-	$token = '';
+	$persist = isset($_SESSION) && is_array($_SESSION);
+	$token   = $persist ? ($_SESSION['sess_package_tmp_token'] ?? '') : '';
+	$base    = rtrim(sys_get_temp_dir(), '/\\') . '/cacti-package-';
 
-	if (isset($_SESSION) && is_array($_SESSION)) {
-		if (empty($_SESSION['sess_package_tmp_token'])) {
-			$_SESSION['sess_package_tmp_token'] = bin2hex(random_bytes(16));
-		}
-
-		$token = $_SESSION['sess_package_tmp_token'];
+	if ($token !== '' && package_tmpdir_is_private($base . $token)) {
+		return $base . $token;
 	}
 
-	if ($token === '') {
+	// The first call, or a temp cleaner removed the directory during the session
+	// and another account may have taken the name.  mkdir() fails on a name that
+	// exists, so only a directory made here is used.
+	for ($try = 0; $try < 3; $try++) {
 		$token = bin2hex(random_bytes(16));
+		$dir   = $base . $token;
+
+		if (@mkdir($dir, 0700)) {
+			if ($persist) {
+				$_SESSION['sess_package_tmp_token'] = $token;
+			}
+
+			return $dir;
+		}
 	}
 
-	$dir = rtrim(sys_get_temp_dir(), '/\\') . '/cacti-package-' . $token;
+	cacti_log('ERROR: Unable to create private package temporary directory', false, 'IMPORT');
 
-	if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) {
-		cacti_log('ERROR: Unable to create private package temporary directory', false, 'IMPORT');
+	return '';
+}
+
+/**
+ * Report whether a package workspace is a real directory that only the account
+ * running Cacti can use.
+ *
+ * @param string $dir The directory to check
+ *
+ * @return bool
+ */
+function package_tmpdir_is_private(string $dir) : bool {
+	if (is_link($dir) || !is_dir($dir)) {
+		return false;
 	}
 
-	@chmod($dir, 0700);
+	// Windows reports neither an owner nor group and other permissions.
+	if (!function_exists('posix_geteuid')) {
+		return true;
+	}
 
-	return $dir;
+	return fileowner($dir) === posix_geteuid() && (fileperms($dir) & 0077) === 0;
 }
 
 function find_paths(string $input, string $type = 'cacti_xml') : array {
@@ -522,7 +566,7 @@ function find_paths(string $input, string $type = 'cacti_xml') : array {
 	if ($real_base === false) {
 		cacti_log('WARNING: Unable to resolve CACTI_PATH_BASE in find_paths()', false, 'IMPORT');
 
-		return [];
+		return ['paths' => [], 'missing_paths' => []];
 	}
 
 	/* A package may legitimately carry only the data-query and script files that
@@ -543,7 +587,7 @@ function find_paths(string $input, string $type = 'cacti_xml') : array {
 	$parts = preg_split('/\s+/', $input);
 
 	foreach (($parts ?: []) as $part) {
-		$opath = htmlspecialchars($part);
+		$opath = $part;
 		$part  = str_replace('<path_cacti>', CACTI_PATH_BASE, $part);
 		$part  = str_replace('|path_cacti|', CACTI_PATH_BASE, $part);
 		$part  = str_replace('|path_php_binary|', '', $part);
@@ -595,7 +639,8 @@ function find_paths(string $input, string $type = 'cacti_xml') : array {
 				$valid = false;
 			}
 
-			if ($valid) {
+			// An include directory, as in 'perl -I <path>', is not a file to package
+			if ($valid && is_file($real_part)) {
 				$paths[] = ['opath' => $opath, 'file' => $real_part];
 			}
 		} elseif (str_contains($part, '/') || str_contains($part, '\\')) {
@@ -606,6 +651,18 @@ function find_paths(string $input, string $type = 'cacti_xml') : array {
 	return ['paths' => $paths, 'missing_paths' => $mpaths];
 }
 
+/**
+ * Escape a value for a text element of the package XML.  Existing entities are
+ * escaped again so that the importer returns exactly what was entered.
+ *
+ * @param mixed $value The value to escape
+ *
+ * @return string
+ */
+function package_xml_text(mixed $value) : string {
+	return htmlspecialchars((string) $value, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE | ENT_DISALLOWED, 'UTF-8');
+}
+
 function package_template(string &$template, array &$info, array &$files, string &$debug) : bool {
 	global $export_errors, $package_file;
 
@@ -614,6 +671,13 @@ function package_template(string &$template, array &$info, array &$files, string
 	$private_key      = get_package_private_key();
 	$public_key       = get_package_public_key();
 	$my_base          = CACTI_PATH_BASE . '/';
+	$package_file     = '';
+
+	if ($private_key === false || $public_key === false) {
+		$debug .= "ERROR: The package signing key is missing or not readable.  Run genkey.php to generate it.\n";
+
+		return false;
+	}
 
 	// set new timeout and memory settings
 	ini_set('max_execution_time', '0');
@@ -626,58 +690,63 @@ function package_template(string &$template, array &$info, array &$files, string
 	// symlink at the archive path and redirect the write (CWE-377/CWE-59).
 	$tmpdir = package_private_tmpdir();
 
-	// write the template to disk
+	if ($tmpdir === '') {
+		$debug .= "ERROR: Could not create the package temporary directory\n";
+
+		return false;
+	}
+
+	// The signed template comes from memory. Only the archive needs a file.
 	$archive_name = basename((string) clean_up_name($info['name']));
 	$xmlfile      = $tmpdir . '/' . $archive_name . '.xml';
-	file_put_contents($xmlfile, $template);
 
 	// create the package xml file
 	$xml = "<xml>\n";
 	$xml .= "   <info>\n";
-	$xml .= '     <name>' . $info['name'] . "</name>\n";
+	$xml .= '     <name>' . package_xml_text($info['name']) . "</name>\n";
 
 	if (isset($info['author'])) {
-		$xml .= '     <author>' . $info['author'] . "</author>\n";
+		$xml .= '     <author>' . package_xml_text($info['author']) . "</author>\n";
 		$debug .= ' Author     : ' . $info['author'] . "\n";
 	}
 
 	if (isset($info['homepage'])) {
-		$xml .= '     <homepage>' . $info['homepage'] . "</homepage>\n";
+		$xml .= '     <homepage>' . package_xml_text($info['homepage']) . "</homepage>\n";
 		$debug .= ' Homepage   : ' . $info['homepage'] . "\n";
 	}
 
 	if (isset($info['email'])) {
-		$xml .= '     <email>' . $info['email'] . "</email>\n";
+		$xml .= '     <email>' . package_xml_text($info['email']) . "</email>\n";
 		$debug .= ' Email      : ' . $info['email'] . "\n";
 	}
 
 	if (isset($info['description'])) {
-		$xml .= '     <description>' . $info['description'] . "</description>\n";
+		$xml .= '     <description>' . package_xml_text($info['description']) . "</description>\n";
 		$debug .= ' Description: ' . $info['description'] . "\n";
 	}
 
 	if (isset($info['class'])) {
-		$xml .= '     <class>' . $info['class'] . "</class>\n";
+		$xml .= '     <class>' . package_xml_text($info['class']) . "</class>\n";
 		$debug .= ' Class: ' . $info['class'] . "\n";
 	}
 
 	if (isset($info['tags'])) {
-		$xml .= '     <tags>' . $info['tags'] . "</tags>\n";
+		$xml .= '     <tags>' . package_xml_text($info['tags']) . "</tags>\n";
 		$debug .= ' Tags: ' . $info['tags'] . "\n";
 	}
 
 	if (isset($info['installation'])) {
-		$xml .= '     <installation>' . $info['installation'] . "</installation>\n";
+		$xml .= '     <installation>' . package_xml_text($info['installation']) . "</installation>\n";
 		$debug .= ' Instructions: ' . $info['installation'] . "\n";
 	}
 
 	if (isset($info['version'])) {
-		$xml .= '     <version>' . $info['version'] . "</version>\n";
+		$xml .= '     <version>' . package_xml_text($info['version']) . "</version>\n";
 		$debug .= ' Version    : ' . $info['version'] . "\n";
 	}
 
 	if (isset($info['copyright'])) {
-		$xml .= '     <copyright>' . $info['copyright'] . "</copyright>\n";
+		$xml .= '     <copyright>' . package_xml_text($info['copyright']) . "</copyright>\n";
 		$debug .= ' Copyright  : ' . $info['copyright'] . "\n";
 	}
 
@@ -703,7 +772,7 @@ function package_template(string &$template, array &$info, array &$files, string
 	if (cacti_sizeof($directories)) {
 		foreach ($directories as $dir) {
 			$debug .= "   Adding Directory: $dir\n";
-			$xml .= '       <directory>' . str_replace($my_base, '', $dir) . "</directory>\n";
+			$xml .= '       <directory>' . package_xml_text(str_replace($my_base, '', $dir)) . "</directory>\n";
 		}
 	}
 	$xml .= "   </directories>\n";
@@ -741,35 +810,35 @@ function package_template(string &$template, array &$info, array &$files, string
 		$xml .= "       <file>\n";
 
 		if ($type != '') {
-			$xml .= '           <name>' . basename($name) . "</name>\n";
+			$xml .= '           <name>' . package_xml_text(basename($name)) . "</name>\n";
 		} else {
-			$xml .= '           <name>' . str_replace($my_base, '', $name) . "</name>\n";
+			$xml .= '           <name>' . package_xml_text(str_replace($my_base, '', $name)) . "</name>\n";
 		}
 
 		if ($opath != '') {
-			$xml .= "           <opath>$opath</opath>\n";
+			$xml .= '           <opath>' . package_xml_text($opath) . "</opath>\n";
 		}
 
 		if ($type != '') {
 			$xml .= "           <type>template</type>\n";
 		}
 
-		$data = is_readable($name) ? file_get_contents($name) : false;
+		$data = $type === 'template' ? $template : (is_readable($name) ? file_get_contents($name) : false);
 
 		// A missing dependent file would otherwise be packaged as the text 'Not Found'.
 		if ($data === false) {
 			$debug .= "ERROR: Dependent file not found: $name\n";
 
-			unlink($files['template']['file']);
+			return false;
+		}
+
+		if (!openssl_sign($data, $binary_signature, $private_key, OPENSSL_ALGO_SHA256)) {
+			$debug .= "ERROR: Could not sign: $name\n";
 
 			return false;
 		}
 
-		openssl_sign((string) $data, $binary_signature, $private_key, OPENSSL_ALGO_SHA256);
-
-		if ($data) {
-			$data = base64_encode($data);
-		}
+		$data = base64_encode($data);
 
 		$xml .= "           <data>$data</data>\n";
 		$xml .= '           <filesignature>' . base64_encode($binary_signature) . "</filesignature>\n";
@@ -777,11 +846,8 @@ function package_template(string &$template, array &$info, array &$files, string
 	}
 
 	$xml .= "   </files>\n";
-	$xml .= '   <publickeyname>' . $info['author'] . "</publickeyname>\n";
+	$xml .= '   <publickeyname>' . package_xml_text($info['author'] ?? '') . "</publickeyname>\n";
 	$xml .= '   <publickey>' . base64_encode($public_key) . "</publickey>\n";
-
-	// get rid of the temp file
-	unlink($files['template']['file']);
 
 	$debug .= "NOTE: Signing Plugin using SHA256\n";
 	$binary_signature = '';
@@ -818,12 +884,39 @@ function package_template(string &$template, array &$info, array &$files, string
 		return false;
 	}
 
-	fwrite($f, $xml, strlen($xml));
-	fclose($f);
+	// A full disk shows up as a short write, or only when the stream is closed
+	$written = fwrite($f, $xml) === strlen($xml);
+	$closed  = fclose($f);
+
+	if (!$written || !$closed || !package_archive_matches("$tmpdir/$archive_name.xml.gz", $xml)) {
+		$debug .= "ERROR: Could not write the complete package file\n";
+
+		package_remove_file("$tmpdir/$archive_name.xml.gz");
+
+		return false;
+	}
 
 	$package_file = $tmpdir . '/' . $archive_name . '.xml.gz';
 
 	return true;
+}
+
+/**
+ * Read an archive back, because zlib does not report every failed write.
+ *
+ * @param string $file     The compressed package
+ * @param string $expected The package XML it must hold
+ *
+ * @return bool
+ */
+function package_archive_matches(string $file, string $expected) : bool {
+	return is_file($file) && file_get_contents('compress.zlib://' . $file) === $expected;
+}
+
+function package_remove_file(string $file) : void {
+	if (is_file($file) || is_link($file)) {
+		unlink($file);
+	}
 }
 
 function get_item_name(string $export_type, int $export_id) : string {

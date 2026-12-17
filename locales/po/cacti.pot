@@ -19769,6 +19769,11 @@ msgid "Some background tasks that may take more time are being handled in backgr
 msgstr ""
 
 #: lib/package.php
+#, php-format
+msgid "The file '%s' is not readable.  Run genkey.php with the --replace option to recreate it."
+msgstr ""
+
+#: lib/package.php
 msgid "Key Generation Required to Use Tool"
 msgstr ""
 
