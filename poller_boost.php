@@ -1683,7 +1683,7 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 								cacti_log("Parsed MULTI output field '" . $matches[0] . ':' . $field . "' [map " . $matches[0] . '->' . $field . ']', true, 'BOOST', ($debug ? POLLER_VERBOSITY_NONE:POLLER_VERBOSITY_HIGH));
 
 								if (trim(read_config_option('path_boost_log')) != '') {
-									print "DEBUG: Parsed MULTI output field in path 1 '" . $matches[0] . "' [map " . $field . '->' . $field . ']' . PHP_EOL;
+									print "DEBUG: Parsed MULTI output field in path 1 '" . $matches[0] . "' [map " . $matches[0] . '->' . $field . ']' . PHP_EOL;
 								}
 
 								$rrd_tmpl .= ($rrd_tmpl != '' ? ':':'') . $field;
@@ -1725,7 +1725,7 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 										cacti_log("Parsed MULTI output field in path 2 '" . $matches[0] . ':' . $matches[1] . "' [map " . $matches[0] . '->' . $field . ']', true, 'BOOST', ($debug ? POLLER_VERBOSITY_NONE:POLLER_VERBOSITY_HIGH));
 
 										if (trim(read_config_option('path_boost_log')) != '') {
-											print "DEBUG: Parsed MULTI output field '" . $matches[0] . "' [map " . $matches[1] . '->' . $field . ']' . PHP_EOL;
+											print "DEBUG: Parsed MULTI output field '" . $matches[0] . "' [map " . $matches[0] . '->' . $field . ']' . PHP_EOL;
 										}
 
 										$rrd_tmpl .= ($rrd_tmpl != '' ? ':':'') . $field;
@@ -1741,10 +1741,6 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 									} else {
 										$tv_tmpl[$field] = 'U';
 										$buflen += 2;
-									}
-
-									if (trim(read_config_option('path_boost_log')) != '') {
-										print "DEBUG: Parsed MULTI output field '" . $matches[0] . "' [map " . $matches[1] . '->' . $nt_rrd_field_names[$matches[1]] . ']' . PHP_EOL;
 									}
 								}
 
