@@ -2711,7 +2711,8 @@ tr#realtime td:first-child {
 }
 
 .menuitem {
-	white-space: nowrap;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 .menu_glyph {

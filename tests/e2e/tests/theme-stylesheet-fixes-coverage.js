@@ -269,6 +269,16 @@ function registerThemeStylesheetFixTests(test, expect) {
 		expect(await style(page, '.checkboxSlider', 'backgroundImage')).toMatch(/^linear-gradient\(to right,/);
 	});
 
+	test('sunrise console menu wraps a label that is wider than the menu', async ({ page }) => {
+		// draw_menu() markup from lib/html.php, with a German label.
+		const item = label => `<li class="menuitem" role="menuitem"><a class="menu_parent" href="#"><i class="menu_glyph ti ti-affiliate"></i><span>${label}</span></a></li>`;
+		await render(page, `<div id="navigation" class="cactiConsoleNavigationArea"><div id="menu"><ul id="nav" role="menu">${item('Berichte')}${item('Datenerfassungseinstellungen und Datenquellprofile')}</ul></div></div>`, ['include/themes/sunrise/main.css']);
+		const [menu, short, long] = await Promise.all(['#navigation', '.menuitem:first-child', '.menuitem:last-child'].map(selector => page.locator(selector).boundingBox()));
+		const label = await page.locator('.menuitem:last-child span').boundingBox();
+		expect(label.x + label.width).toBeLessThanOrEqual(menu.x + menu.width);
+		expect(long.height).toBeGreaterThan(short.height);
+	});
+
 	test('paw hides the authentication logo', async ({ page }) => {
 		await render(page, '<div class="cactiAuthLogo"></div>', ['include/themes/paw/main.css']);
 		expect(await style(page, '.cactiAuthLogo', 'display')).toBe('none');
