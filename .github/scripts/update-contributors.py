@@ -513,7 +513,7 @@ def update_history(today: date, commits: int, pending: str) -> None:
     before, after = head + HISTORY_START, HISTORY_END + tail
     if pending.startswith(before) and pending.endswith(after):
         # The branch can hold anything, so only figures are taken from it.
-        kept = pending_figures(pending[len(before):-len(after)], today, commits)
+        kept = pending_figures(pending[len(before) : -len(after)], today, commits)
         today, commits = kept or (today, commits)
     README.write_text(f"{before}\n{history_sentence(today, commits)}\n{after}", encoding="utf-8")
 
