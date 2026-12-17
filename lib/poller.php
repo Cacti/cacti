@@ -3397,7 +3397,7 @@ function should_ignore_from_replication($path) {
  * @return array An array of results.
  */
 function get_remote_poller_ids_from_graphs(&$graphs) {
-	if (cacti_sizeof($graphs)) {
+	if (is_array($graphs)) {
 		$graphs = implode(', ', $graphs);
 	}
 
@@ -3427,7 +3427,7 @@ function get_remote_poller_ids_from_graphs(&$graphs) {
  * @return array An array of results.
  */
 function get_remote_poller_ids_from_data_sources(&$data_sources) {
-	if (cacti_sizeof($data_sources)) {
+	if (is_array($data_sources)) {
 		$data_sources = implode(', ', $data_sources);
 	}
 
@@ -3457,7 +3457,7 @@ function get_remote_poller_ids_from_data_sources(&$data_sources) {
  * @return array An array of results.
  */
 function get_remote_poller_ids_from_devices(&$devices) {
-	if (cacti_sizeof($devices)) {
+	if (is_array($devices)) {
 		$devices = implode(', ', $devices);
 	}
 
