@@ -373,6 +373,8 @@ Cacti CHANGELOG
 -issue#9344: Fix the user domain sort and page links, the user Groups tab form, the group settings tab, the group settings left after removing a group, the Preview View default view and the password-change prompt, edit a missing domain or group as new, and refuse a profile setting update or reset that names its setting with a list
 -issue#9352: Accept RRD updates sent through a write-only pipe, so realtime graphs stop logging "RRDtool did not acknowledge the update" and poller_output_empty.php no longer loops without draining poller_output
 -issue#9357: Note that translated strings formatted with arguments must now use %% for a literal percent sign instead of %%%, which requires Cacti 1.2.32 or later; plugins using %% in such strings should declare compat >= 1.2.32
+-issue#9359: Start the process registry empty when converting it from MEMORY to InnoDB, so Galera nodes do not carry their own rows into the replicated table
+-issue#9360: Record the host that registered each process, and only prune, signal or retire rows that this host registered
 -issue#9363: Escape the plugin author, version and requires values and the compatibility status on the Plugins page
 -issue#9364: Restrict filter links to http/https or relative URLs and escape the breadcrumb navigation URL
 -issue#9374: Bind the host and name filter values in poller_data_sources_reapply_names.php as query parameters; a host list with an entry that is not an id is now refused
