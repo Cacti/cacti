@@ -91,11 +91,14 @@ $user = db_fetch_row_prepared('SELECT *
 
 $version = get_cacti_version();
 
-if (!cacti_sizeof($user) || $user['realm'] != 0) {
+if (!cacti_sizeof($user) || $user['realm'] != 0 || $user['enabled'] != 'on') {
 	if (!cacti_sizeof($user)) {
 		raise_message(44);
-	} else {
+	} elseif ($user['realm'] != 0) {
 		raise_message('nodomainpassword');
+	} else {
+		/* an account disabled while this session was open may not set a password */
+		raise_message('nopassword');
 	}
 
 	cacti_redirect($return);
