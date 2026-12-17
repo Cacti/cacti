@@ -71,3 +71,12 @@ test('least squares variables use the DEF of their own item', function (): void 
 test('a CDEF can combine least squares variables', function (): void {
 	expect(rrd_graph_item_regions()['lsl_pair'])->toBe('vdefaslope,COUNT,*,vdefaint,+');
 });
+
+test('a MAX line does not reuse the CDEF or VDEF of a Max average GPRINT', function (): void {
+	expect(rrd_graph_item_regions()['peak'])->toBe([
+		'line_average' => ['a', 'a'],
+		'gprint_max'   => ['a', 'a'],
+		'line_max'     => ['b', 'b'],
+		'gprint_peak'  => ['b', 'b']
+	]);
+});

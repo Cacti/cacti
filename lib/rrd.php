@@ -3533,7 +3533,8 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 			 */
 			$cdef_graph_defs = '';
 
-			$cdef_cache_key = "{$graph_item['cdef_id']}:{$graph_item['data_template_rrd_id']}:{$cf_id}";
+			// Key on the DEF the CDEF reads, so a GPRINT MAX over the AVERAGE DEF does not serve a later MAX line
+			$cdef_cache_key = "{$graph_item['cdef_id']}:{$cf_ds_key}:{$cf_id}";
 
 			if ($graph_item['cdef_id'] > 0 && !isset($cdef_cache[$cdef_cache_key])) {
 				/** @var string $cdef_string */
@@ -3859,7 +3860,7 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 			// +++++++++++++++++++++++ GRAPH ITEMS: VDEFs START +++++++++++++++++++++++
 
 			$vdef_graph_defs = '';
-			$vdef_cache_key  = "{$graph_item['vdef_id']}:{$graph_item['cdef_id']}:{$graph_item['data_template_rrd_id']}:{$cf_id}";
+			$vdef_cache_key  = "{$graph_item['vdef_id']}:{$graph_item['cdef_id']}:{$cf_ds_key}:{$cf_id}";
 
 			if ($graph_item['vdef_id'] > 0 && !isset($vdef_cache[$vdef_cache_key])) {
 				$vdef_string = $graph_variables['vdef_cache'][$graph_item['graph_templates_item_id']];
