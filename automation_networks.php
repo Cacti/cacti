@@ -1272,7 +1272,7 @@ function networks() {
 			form_selectable_cell(number_format_i18n($updown['up']) . '/' . number_format_i18n($updown['snmp']), $network['id'], '', 'right');
 			form_selectable_cell(number_format_i18n($network['threads']), $network['id'], '', 'right');
 			form_selectable_cell(round($network['last_runtime'],2), $network['id'], '', 'right');
-			form_selectable_cell($network['enabled'] == '' || $network['sched_type'] == '1' ? __('N/A'):($network['next_start'] == '0000-00-00 00:00:00' ? substr($network['start_at'],0,16):substr($network['next_start'],0,16)), $network['id'], '', 'right');
+			form_selectable_cell($network['enabled'] == '' || $network['sched_type'] == '1' ? __('N/A'):($network['next_start'] == '0000-00-00 00:00:00' ? substr((string) $network['start_at'],0,16):substr($network['next_start'],0,16)), $network['id'], '', 'right');
 			form_selectable_cell($network['last_started'] == '0000-00-00 00:00:00' ? __('Never'):substr($network['last_started'],0,16), $network['id'], '', 'right');
 			form_checkbox_cell($network['name'], $network['id']);
 			form_end_row();
@@ -1369,7 +1369,7 @@ function networks_filter() {
 				loadPageNoHeader(strURL);
 			}
 
-			$('#network, #refresh').on('change', function() {
+			$('#rows, #refresh').on('change', function() {
 				applyFilter();
 			});
 
