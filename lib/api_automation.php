@@ -834,6 +834,12 @@ function display_new_graphs($rule, $url) {
 	 * for a dropdown selection
 	 */
 	$xml_array = get_data_query_array($rule['snmp_query_id']);
+
+	/* a Data Query XML file without a <fields> element has no columns to show */
+	if (cacti_sizeof($xml_array) && (!isset($xml_array['fields']) || !is_array($xml_array['fields']))) {
+		$xml_array['fields'] = array();
+	}
+
 	if (cacti_sizeof($xml_array)) {
 		/* loop through once so we can find out how many input fields there are */
 		foreach ($xml_array['fields'] as $field_name => $field_array) {
@@ -2377,7 +2383,7 @@ function global_item_edit($rule_id, $rule_item_id, $rule_type) {
 			$xml_array = get_data_query_array($automation_rule['snmp_query_id']);
 			$fields    = array();
 
-			if (cacti_sizeof($xml_array) && cacti_sizeof($xml_array['fields'])) {
+			if (cacti_sizeof($xml_array) && isset($xml_array['fields']) && cacti_sizeof($xml_array['fields'])) {
 				foreach($xml_array['fields'] as $key => $value) {
 					# ... work on all input fields
 					if (isset($value['direction']) && ($value['direction'] == 'input' || $value['direction'] == 'input-output')) {
