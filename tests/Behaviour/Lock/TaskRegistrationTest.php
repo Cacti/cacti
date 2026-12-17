@@ -88,19 +88,12 @@ test('a task whose previous run was killed is started again', function () {
 test('copies of a task started at the same moment admit exactly one', function () {
 	// Given nothing registered for the task
 	// When six copies start together
-	$copies = [];
-
-	for ($i = 0; $i < 6; $i++) {
-		$copies[] = task_registration_start($this->root, 3);
-	}
-
-	$admitted = 0;
+	$copies = array_map(fn () : LockProcess => task_registration_start($this->root, 3), range(1, 6));
 
 	foreach ($copies as $copy) {
 		$copy->wait(60);
-		$admitted += (int) str_contains($copy->output(), 'ADMITTED');
 	}
 
 	// Then exactly one of them ran
-	expect($admitted)->toBe(1);
+	expect(array_filter($copies, static fn (LockProcess $copy) : bool => str_contains($copy->output(), 'ADMITTED')))->toHaveCount(1);
 });

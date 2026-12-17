@@ -19,9 +19,15 @@ use Cacti\Lock\Capabilities;
 mutates(Capabilities::class);
 
 test('capabilities default to none', function () {
-	$none = new Capabilities();
-	$all  = new Capabilities(shared: true, blocking: true, expiring: true);
+	expect(new Capabilities())
+		->shared->toBeFalse()
+		->blocking->toBeFalse()
+		->expiring->toBeFalse();
+});
 
-	expect([$none->shared, $none->blocking, $none->expiring])->toBe([false, false, false])
-		->and([$all->shared, $all->blocking, $all->expiring])->toBe([true, true, true]);
+test('each capability can be switched on', function () {
+	expect(new Capabilities(shared: true, blocking: true, expiring: true))
+		->shared->toBeTrue()
+		->blocking->toBeTrue()
+		->expiring->toBeTrue();
 });
