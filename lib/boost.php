@@ -547,14 +547,11 @@ function boost_flush_output_batch(array $value_tuples, mixed $conn = false) : bo
 		return true;
 	}
 
-	// max_allowed_packet is a per-server setting and this helper is called with
-	// both the local and the remote poller connection, so the lookup is cached
-	// per connection rather than once for the whole process. spl_object_id() is
-	// how lib/database.php already identifies a connection; the default (false)
-	// connection gets key 0, which spl_object_id() never returns.
+	// A reconnected poller can reuse a closed PDO's object id, but its
+	// server may have a different max_allowed_packet.
 	static $packet_limits = [];
 
-	$conn_key = is_object($conn) ? spl_object_id($conn) : 0;
+	$conn_key = db_connection_cache_key($conn);
 
 	if (!isset($packet_limits[$conn_key])) {
 		$row                      = db_fetch_row("SHOW VARIABLES LIKE 'max_allowed_packet'", true, $conn);
