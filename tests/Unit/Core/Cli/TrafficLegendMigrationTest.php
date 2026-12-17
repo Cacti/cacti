@@ -28,19 +28,20 @@ use PDO;
 use PDOException;
 
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 
 const SCRIPT = __DIR__ . '/../../../../cli/update_traffic_legends_max_peak.php';
 
-foreach (array('traffic_legend_plan', 'traffic_legend_peak_hash', 'traffic_legend_update_graph', 'update_interface_traffic_legends') as $function) {
+foreach (['traffic_legend_plan', 'traffic_legend_peak_hash', 'traffic_legend_update_graph', 'update_interface_traffic_legends'] as $function) {
 	cacti_fixture_source_function(SCRIPT, $function, __NAMESPACE__);
 }
 
 // Exercise the command's SQL in isolation. Only the transaction and row lock syntax differ.
-function database(bool $reset = false): PDO {
+function database(bool $reset = false, string $dsn = 'sqlite::memory:'): PDO {
 	static $db;
 
 	if ($reset || !$db) {
-		$db = new PDO('sqlite::memory:');
+		$db = new PDO($dsn);
 	}
 
 	return $db;
@@ -54,7 +55,7 @@ function db_execute_prepared($sql, $params) {
 	return database()->prepare($sql)->execute($params);
 }
 
-function db_fetch_assoc_prepared($sql, $params = array()) {
+function db_fetch_assoc_prepared($sql, $params = []) {
 	$statement = database()->prepare(str_replace(' FOR UPDATE', '', $sql));
 	$statement->execute($params);
 
@@ -75,8 +76,8 @@ function sql_save($row, $table) {
 }
 
 // Two directions from the stock bits/sec template, one matching graph, one customised graph.
-function seed_traffic_graphs() {
-	$db = database(true);
+function seed_traffic_graphs(string $dsn = 'sqlite::memory:') {
+	$db = database(true, $dsn);
 	$db->exec("CREATE TABLE graph_templates (id INTEGER, hash TEXT);
 		CREATE TABLE graph_local (id INTEGER, graph_template_id INTEGER);
 		CREATE TABLE graph_template_input_defs (graph_template_input_id INTEGER, graph_template_item_id INTEGER,
@@ -111,19 +112,20 @@ test('traffic legends preview without writes, keep the two series distinct and s
 	$custom = 'SELECT * FROM graph_templates_item WHERE local_graph_id = 8 ORDER BY id';
 	$before = db_fetch_assoc_prepared($all);
 	$local  = db_fetch_assoc_prepared($custom);
-	$counts = array('templates' => 1, 'graphs' => 1, 'skipped' => 1);
+	$counts = ['templates' => 1, 'graphs' => 1, 'skipped' => 1];
 
 	expect(update_interface_traffic_legends(false, 1))->toBe($counts);
 	expect(db_fetch_assoc_prepared($all))->toBe($before);
 	expect(update_interface_traffic_legends(true, 1))->toBe($counts);
 	expect(db_fetch_assoc_prepared($custom))->toBe($local);
 
-	$links = array();
-	foreach (array(0, 7) as $gid) {
-		$rows = db_fetch_assoc_prepared('SELECT * FROM graph_templates_item WHERE local_graph_id = ? ORDER BY sequence', array($gid));
+	$links = [];
+
+	foreach ([0, 7] as $gid) {
+		$rows = db_fetch_assoc_prepared('SELECT * FROM graph_templates_item WHERE local_graph_id = ? ORDER BY sequence', [$gid]);
 		expect($rows)->toHaveCount(12);
 
-		foreach (array(0, 6) as $start) {
+		foreach ([0, 6] as $start) {
 			$average = $rows[$start + 3];
 			$line    = $rows[$start + 4];
 			$peak    = $rows[$start + 5];
@@ -134,9 +136,10 @@ test('traffic legends preview without writes, keep the two series distinct and s
 			expect(trim($peak['text_format']))->toBe('Max peak:');
 			expect($peak['task_item_id'])->toBe($line['task_item_id']);
 			expect($peak['cdef_id'])->toBe($average['cdef_id']);
+
 			if (!$gid) {
 				$links[$start] = $peak['id'];
-				expect(db_fetch_assoc_prepared('SELECT * FROM graph_template_input_defs WHERE graph_template_item_id = ?', array($peak['id'])))->toHaveCount(1);
+				expect(db_fetch_assoc_prepared('SELECT * FROM graph_template_input_defs WHERE graph_template_item_id = ?', [$peak['id']]))->toHaveCount(1);
 			} else {
 				expect($peak['local_graph_template_item_id'])->toBe($links[$start]);
 			}
@@ -150,14 +153,118 @@ test('traffic legends preview without writes, keep the two series distinct and s
 
 test('a failed graph rolls back and a second run resumes from the updated template', function () {
 	seed_traffic_graphs();
-	$sql = 'SELECT * FROM graph_templates_item WHERE local_graph_id = 7 ORDER BY id';
+	$sql    = 'SELECT * FROM graph_templates_item WHERE local_graph_id = 7 ORDER BY id';
 	$before = db_fetch_assoc_prepared($sql);
 	database()->exec("CREATE TRIGGER fail_peak BEFORE INSERT ON graph_templates_item WHEN NEW.local_graph_id = 7
 		BEGIN SELECT RAISE(ABORT, 'peak insert failed'); END");
 
-	expect(fn() => update_interface_traffic_legends(true))->toThrow(PDOException::class, 'peak insert failed');
+	expect(fn () => update_interface_traffic_legends(true))->toThrow(PDOException::class, 'peak insert failed');
 	expect(db_fetch_assoc_prepared($sql))->toBe($before);
 	database()->exec('DROP TRIGGER fail_peak');
-	expect(update_interface_traffic_legends(true))->toBe(array('templates' => 0, 'graphs' => 1, 'skipped' => 2));
+	expect(update_interface_traffic_legends(true))->toBe(['templates' => 0, 'graphs' => 1, 'skipped' => 2]);
 	expect(db_fetch_assoc_prepared($sql))->toHaveCount(12);
 });
+
+/**
+ * Run the whole command in a child process against a seeded SQLite file.
+ *
+ * @return array{0: int, 1: string, 2: string} status, output and errors
+ */
+function run_command(array $words, array $env = [], bool $seed = true): array {
+	$file = tempnam(sys_get_temp_dir(), 'cacti-traffic-legend-');
+
+	try {
+		if ($seed) {
+			seed_traffic_graphs('sqlite:' . $file);
+		}
+
+		// The request coverage run keeps Xdebug on, so the lines are credited to the script.
+		$xdebug  = (string) getenv('CACTI_PR_RAW_COVERAGE') === '' ? ['-d', 'xdebug.mode=off'] : [];
+		$fixture = dirname(__DIR__, 3) . '/fixtures/Core/TrafficLegendCommand.php';
+		$process = proc_open([PHP_BINARY, ...$xdebug, $fixture, ...$words], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, array_merge(getenv(), ['CACTI_TRAFFIC_LEGEND_DB' => $file], $env));
+		$output  = (string) stream_get_contents($pipes[1]);
+		$error   = (string) stream_get_contents($pipes[2]);
+
+		return [proc_close($process), $output, $error];
+	} finally {
+		unlink($file);
+	}
+}
+
+test('the command shows its version and help', function (string $word, bool $help) {
+	[$status, $output, $error] = run_command([$word]);
+
+	expect($status)->toBe(0)
+		->and($error)->toBe('')
+		->and($output)->toStartWith('Cacti Traffic Legend Max Peak Update Utility, Version 1.3.0, 2004-2026' . PHP_EOL)
+		->and(str_contains($output, PHP_EOL . PHP_EOL . 'usage: update_traffic_legends_max_peak.php [--dry-run | --apply] [--batch-size=N]' . PHP_EOL))->toBe($help);
+
+	if ($help) {
+		expect($output)->toEndWith('If interrupted, rerun the command to resume.' . PHP_EOL . PHP_EOL);
+	}
+})->with([
+	'--version' => ['--version', false],
+	'-V'        => ['-V', false],
+	'-v'        => ['-v', false],
+	'--help'    => ['--help', true],
+	'-H'        => ['-H', true],
+	'-h'        => ['-h', true],
+]);
+
+test('the command changes nothing when it does not understand its words', function (string $message, string ...$words) {
+	[$status, $output, $error] = run_command($words);
+
+	expect($status)->toBe(1)
+		->and($error)->toBe('')
+		->and($output)->toStartWith('ERROR: ' . $message . PHP_EOL . PHP_EOL . 'Cacti Traffic Legend')
+		->and($output)->toContain('usage: update_traffic_legends_max_peak.php');
+})->with([
+	'a value for --apply'   => ['--apply does not take a value', '--apply=false'],
+	'a value for --dry-run' => ['--dry-run does not take a value', '--dry-run='],
+	'a zero batch'          => ["Invalid Batch Size '0'.  It must be between 1 and 1000", '--batch-size=0'],
+	'a large batch'         => ["Invalid Batch Size '1001'.  It must be between 1 and 1000", '--batch-size=1001'],
+	'a word for a batch'    => ["Invalid Batch Size 'ten'.  It must be between 1 and 1000", '--batch-size=ten'],
+	'an unknown word'       => ['Invalid Parameter --force', '--force'],
+	'both modes'            => ['Choose --apply or --dry-run, not both', '--apply', '--dry-run'],
+]);
+
+test('the command previews by default and applies when asked', function (array $words, string $done, string $note) {
+	[$status, $output, $error] = run_command($words);
+
+	expect($status)->toBe(0)
+		->and($error)->toBe("released\n")
+		->and($output)->toStartWith($note)
+		->and($output)->toEndWith(
+			"$done: template 42\n" .
+			"$done: graph 7 (template 42)\n" .
+			"Skipped (already updated or unsupported layout): graph 8 (template 42)\n" .
+			"$done: 1 templates, 1 graphs. Skipped: 1.\n"
+		);
+})->with([
+	'a preview'           => [[], 'Would update', 'NOTE: Preview only. No changes will be saved.' . PHP_EOL],
+	'an explicit preview' => [['--dry-run', '--batch-size=1'], 'Would update', 'NOTE: Preview only.'],
+	'an update'           => [['--apply', '--batch-size=1'], 'Updated', 'WARNING: --apply changes matching traffic templates'],
+]);
+
+test('the command runs only with the lock and the main database', function (array $env, int $status, string $error) {
+	[$code, , $errors] = run_command(['--dry-run'], $env);
+
+	expect($code)->toBe($status)
+		->and($errors)->toBe($error);
+})->with([
+	'another instance'        => [['CACTI_TRAFFIC_LEGEND_LOCK' => '0'], 1, "Could not lock the traffic legend update. Check for another running instance.\n"],
+	'a remote collector'      => [['CACTI_TRAFFIC_LEGEND_POLLER' => '2'], 1, "Cannot reach the main Cacti database. Run on the main collector.\n"],
+	'an offline main server'  => [['CACTI_TRAFFIC_LEGEND_POLLER' => '2', 'CACTI_TRAFFIC_LEGEND_REMOTE' => 'down'], 1, "Cannot reach the main Cacti database. Run on the main collector.\n"],
+	'a reachable main server' => [['CACTI_TRAFFIC_LEGEND_POLLER' => '2', 'CACTI_TRAFFIC_LEGEND_REMOTE' => 'up'], 0, "released\n"],
+]);
+
+test('the command reports a failure and still releases its lock', function (string $mode, string $resume) {
+	[$status, , $error] = run_command([$mode], [], false);
+
+	expect($status)->toBe(1)
+		->and($error)->toContain('no such table: graph_templates')
+		->and($error)->toEndWith($resume . "released\n");
+})->with([
+	'a preview' => ['--dry-run', ''],
+	'an update' => ['--apply', "Stopped. Earlier changes remain committed. Rerun to resume.\n"],
+]);

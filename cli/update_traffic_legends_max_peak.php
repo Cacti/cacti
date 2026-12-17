@@ -501,29 +501,33 @@ function display_version() : void {
 function display_help() : void {
 	display_version();
 
-	print PHP_EOL;
-	print 'usage: update_traffic_legends_max_peak.php [--dry-run | --apply] [--batch-size=N]' . PHP_EOL . PHP_EOL;
+	print <<<'HELP'
 
-	print 'A utility to show Max average and Max peak on the stock interface traffic Graphs.' . PHP_EOL . PHP_EOL;
+		usage: update_traffic_legends_max_peak.php [--dry-run | --apply] [--batch-size=N]
 
-	print 'A short burst can disappear into a longer average.  Max average shows the' . PHP_EOL;
-	print 'highest average (formerly Maximum).  Max peak shows the highest value on the' . PHP_EOL;
-	print 'MAX line for the same period.  Both can match at the polling interval or if' . PHP_EOL;
-	print 'Cacti falls back to AVERAGE because the RRD has no MAX archive.  The polling' . PHP_EOL;
-	print 'interval limits how much detail the Graph can show.' . PHP_EOL . PHP_EOL;
+		A utility to show Max average and Max peak on the stock interface traffic Graphs.
 
-	print 'Optional:' . PHP_EOL;
-	print '    --dry-run      - List changes without saving them (default)' . PHP_EOL;
-	print '    --apply        - Update matching Graph Templates and their existing Graphs' . PHP_EOL;
-	print '    --batch-size=N - Read 1 to 1000 Graph IDs at a time (default 100)' . PHP_EOL . PHP_EOL;
+		A short burst can disappear into a longer average.  Max average shows the
+		highest average (formerly Maximum).  Max peak shows the highest value on the
+		MAX line for the same period.  Both can match at the polling interval or if
+		Cacti falls back to AVERAGE because the RRD has no MAX archive.  The polling
+		interval limits how much detail the Graph can show.
 
-	print 'Covers the standard bits/sec, bits/sec (95th), bits/sec (BW), bytes/sec and' . PHP_EOL;
-	print 'bytes/sec (BW) Graph Templates.  New Graphs inherit the updated Graph Template.' . PHP_EOL;
-	print 'Unknown layouts are skipped.  RRD history, Data Sources and polling are unchanged.' . PHP_EOL;
-	print 'This command updates the installed definitions only.  Reimporting a stock' . PHP_EOL;
-	print 'package may restore its original labels.  Preview again after an import.' . PHP_EOL . PHP_EOL;
+		Optional:
+		    --dry-run      - List changes without saving them (default)
+		    --apply        - Update matching Graph Templates and their existing Graphs
+		    --batch-size=N - Read 1 to 1000 Graph IDs at a time (default 100)
 
-	print 'WARNING: Back up the Cacti database and check the preview before using --apply.' . PHP_EOL;
-	print 'Do not edit Graphs or import Graph Templates during the update.  Each Graph' . PHP_EOL;
-	print 'Template and Graph commits separately.  If interrupted, rerun the command to resume.' . PHP_EOL . PHP_EOL;
+		Covers the standard bits/sec, bits/sec (95th), bits/sec (BW), bytes/sec and
+		bytes/sec (BW) Graph Templates.  New Graphs inherit the updated Graph Template.
+		Unknown layouts are skipped.  RRD history, Data Sources and polling are unchanged.
+		This command updates the installed definitions only.  Reimporting a stock
+		package may restore its original labels.  Preview again after an import.
+
+		WARNING: Back up the Cacti database and check the preview before using --apply.
+		Do not edit Graphs or import Graph Templates during the update.  Each Graph
+		Template and Graph commits separately.  If interrupted, rerun the command to resume.
+
+
+		HELP;
 }
