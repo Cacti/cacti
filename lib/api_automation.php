@@ -4462,8 +4462,8 @@ function calculateNextStartForYear($net, $year, $now) {
 
 	switch($net['sched_type']) {
 	case '4':
-		$months = explode(',', $net['month']);
-		$days   = explode(',', $net['day_of_month']);
+		$months = array_filter(explode(',', (string) $net['month']), 'strlen');
+		$days   = array_filter(explode(',', (string) $net['day_of_month']), 'strlen');
 
 		foreach($months as $month) {
 			foreach($days as $day) {
@@ -4516,9 +4516,9 @@ function calculateNextStartForYear($net, $year, $now) {
 
 		break;
 	case '5':
-		$months = explode(',', $net['month']);
-		$weeks  = explode(',', $net['monthly_week']);
-		$days   = explode(',', $net['monthly_day']);
+		$months = array_filter(explode(',', (string) $net['month']), 'strlen');
+		$weeks  = array_filter(explode(',', (string) $net['monthly_week']), 'strlen');
+		$days   = array_filter(explode(',', (string) $net['monthly_day']), 'strlen');
 
 		foreach($months as $month) {
 			foreach($weeks as $week) {
