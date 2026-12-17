@@ -12,15 +12,9 @@
  +-------------------------------------------------------------------------+
 */
 
-if (!file_exists(dirname(__DIR__, 2) . '/lib/CactiSettings.php')) {
-	test('CactiSettings hand-off: feature not present on this branch', function () {})
-		->skip('lib/CactiSettings.php absent — feature PR #7077 not merged into develop yet');
-	return;
-}
-
-require_once dirname(__DIR__, 1) . '/Helpers/CactiStubs.php';
-require_once dirname(__DIR__, 2) . '/include/global.php';
-require_once dirname(__DIR__, 2) . '/lib/CactiSettings.php';
+require_once dirname(__DIR__, 3) . '/Helpers/CactiStubs.php';
+require_once dirname(__DIR__, 4) . '/include/global.php';
+require_once dirname(__DIR__, 4) . '/lib/CactiSettings.php';
 
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -117,6 +111,7 @@ test('closure constraint defers instantiation until validate() runs', function (
 			'constraints' => [
 				function () use (&$invocations) {
 					$invocations++;
+
 					return new Assert\Range(min: 1, max: 65535);
 				},
 			],

@@ -28,3 +28,11 @@ test('device repository preserves reads, writes and failure contracts through th
 	}
 	expect(json_decode($output, true, 512, JSON_THROW_ON_ERROR))->toBe(['passed' => 40]);
 });
+
+test('device repository sends only bound values and allowed column names', function () {
+	// The probe declares its own db_*_prepared() functions, so it needs its own process.
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__, 2) . '/fixtures/Core/DeviceRepositoryStatements.php') . ' 2>&1', $output, $status);
+
+	expect($status)->toBe(0, implode("\n", $output))
+		->and(end($output))->toBe('25 passed, 0 failed');
+});

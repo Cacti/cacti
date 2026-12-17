@@ -23,29 +23,23 @@
  *
  * cacti_dispatch() reaches the Cacti runtime through global functions that
  * lib/ owns, so the stubs standing in for them live in a probe script that
- * runs in its own process (see fixtures/cacti_dispatch_probe.php). Each
+ * runs in its own process (see tests/fixtures/Unit/cacti_dispatch_probe.php). Each
  * test below states a scenario, the probe runs it, and the JSON verdict
  * carries back the handler calls, the log lines, the AJAX denial flag and
  * the HTTP status. */
 
-if (!file_exists(__DIR__ . '/../../lib/cacti_dispatch.php')) {
-	test('cacti_dispatch hand-off: feature not present on this branch', function () {})
-		->skip('lib/cacti_dispatch.php absent — feature PR #7063 not merged into develop yet');
-	return;
-}
-
-require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 function cdho_dispatch(array $scenario): array {
 	return cacti_test_isolated_probe(
-		__DIR__ . '/fixtures/cacti_dispatch_probe.php',
+		dirname(__DIR__, 3) . '/fixtures/Unit/cacti_dispatch_probe.php',
 		[json_encode($scenario, JSON_THROW_ON_ERROR)]
 	);
 }
 
-/* --------------------------------------------------------------------- */
-/* $action request var -> action lookup                                  */
-/* --------------------------------------------------------------------- */
+// ---------------------------------------------------------------------
+// $action request var -> action lookup
+// ---------------------------------------------------------------------
 
 test('string action resolves to its handler entry', function () {
 	$verdict = cdho_dispatch([
@@ -95,9 +89,9 @@ test('action with shell metacharacters is rejected before table lookup', functio
 	expect($messages)->toContain('WARNING: cacti_dispatch: unknown action "" from 127.0.0.1');
 });
 
-/* --------------------------------------------------------------------- */
-/* $_SERVER['REQUEST_METHOD'] -> method assertion                        */
-/* --------------------------------------------------------------------- */
+// ---------------------------------------------------------------------
+// $_SERVER['REQUEST_METHOD'] -> method assertion
+// ---------------------------------------------------------------------
 
 test('GET request against a POST entry is rejected with method-mismatch log', function () {
 	$verdict = cdho_dispatch([
@@ -128,9 +122,9 @@ test('absent REQUEST_METHOD with ANY entry still dispatches', function () {
 	expect($verdict['handler_calls'])->toBe(['save']);
 });
 
-/* --------------------------------------------------------------------- */
-/* permission flag -> handler invocation                                 */
-/* --------------------------------------------------------------------- */
+// ---------------------------------------------------------------------
+// permission flag -> handler invocation
+// ---------------------------------------------------------------------
 
 test('object_acl returning false suppresses handler and runs the deny path', function () {
 	$verdict = cdho_dispatch([
@@ -159,9 +153,9 @@ test('object_acl returning true invokes the handler exactly once', function () {
 	expect($verdict['handler_calls'])->toBe(['save']);
 });
 
-/* --------------------------------------------------------------------- */
-/* object_acl -> fail-closed                                             */
-/* --------------------------------------------------------------------- */
+// ---------------------------------------------------------------------
+// object_acl -> fail-closed
+// ---------------------------------------------------------------------
 
 test('non-callable object_acl logs ERROR and denies instead of silently allowing', function () {
 	$verdict = cdho_dispatch([
@@ -183,9 +177,9 @@ test('non-callable object_acl logs ERROR and denies instead of silently allowing
 	expect($errors)->not->toBeEmpty();
 });
 
-/* --------------------------------------------------------------------- */
-/* AJAX vs non-AJAX denial                                               */
-/* --------------------------------------------------------------------- */
+// ---------------------------------------------------------------------
+// AJAX vs non-AJAX denial
+// ---------------------------------------------------------------------
 
 test('AJAX denial calls raise_ajax_permission_denied', function () {
 	$verdict = cdho_dispatch([

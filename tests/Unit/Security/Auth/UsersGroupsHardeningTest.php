@@ -22,9 +22,9 @@
  +-------------------------------------------------------------------------+
 */
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
-require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 /*
  * The probes run checked-in regions of the user, group, profile and
@@ -34,7 +34,7 @@ require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
  */
 
 test('the user, group, profile and password-change pages behave as hardened', function (string $scenario): void {
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/UsersGroupsPageProbe.php', [$scenario]);
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/UsersGroupsPageProbe.php', [$scenario]);
 
 	expect($verdict['scenario'])->toBe($scenario);
 })->with([
@@ -54,13 +54,13 @@ test('an account save revokes sessions only once a new password is stored', func
 		$this->markTestSkipped('Set CACTI_DQ_DB_* for an isolated cacti_dq_test MariaDB database');
 	}
 
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/UserPasswordSessionProbe.php', [$scenario]);
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/UserPasswordSessionProbe.php', [$scenario]);
 
 	expect($verdict['sessions'])->toBe($sessions);
 })->with([
-	'invalid user name'      => ['invalid-username', ['admin-current', 'admin-other', 'target-one', 'target-two']],
-	'save failure'           => ['save-failure', ['admin-current', 'admin-other', 'target-one', 'target-two']],
-	'no new password'        => ['unchanged', ['admin-current', 'admin-other', 'target-one', 'target-two']],
-	'another user'           => ['other-user', ['admin-current', 'admin-other']],
+	'invalid user name'          => ['invalid-username', ['admin-current', 'admin-other', 'target-one', 'target-two']],
+	'save failure'               => ['save-failure', ['admin-current', 'admin-other', 'target-one', 'target-two']],
+	'no new password'            => ['unchanged', ['admin-current', 'admin-other', 'target-one', 'target-two']],
+	'another user'               => ['other-user', ['admin-current', 'admin-other']],
 	'own password, current kept' => ['own-password', ['admin-current', 'target-one', 'target-two']],
 ]);

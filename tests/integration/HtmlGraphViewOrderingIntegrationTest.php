@@ -36,7 +36,7 @@ require_once dirname(__DIR__, 2) . '/lib/auth.php';
 require_once dirname(__DIR__, 2) . '/lib/dsstats.php';
 require_once dirname(__DIR__, 2) . '/lib/graphs.php';
 require_once dirname(__DIR__, 2) . '/lib/html_graph.php';
-require_once __DIR__ . '/fixtures/html_graph_view_ordering_db.php';
+require_once dirname(__DIR__) . '/fixtures/integration/html_graph_view_ordering_db.php';
 
 /**
  * Extracts rendered preview graph IDs in DOM order from html_graph_preview_view() output.

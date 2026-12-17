@@ -61,7 +61,7 @@ function integration_rrdtool_directory() : string {
 }
 
 function integration_fake_rrdtool_binary() : string {
-	return __DIR__ . '/fixtures/fake_rrdtool_argv.sh';
+	return dirname(__DIR__) . '/fixtures/integration/fake_rrdtool_argv.sh';
 }
 
 function integration_rrdtool_unlink(string $path) : void {

@@ -44,7 +44,7 @@ print "locked\n";
 fflush(STDOUT);
 
 // Wait until another session is blocked on this row's lock.
-$waiting = $db->prepare("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND INFO LIKE 'UPDATE queue_messages%'");
+$waiting  = $db->prepare("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND INFO LIKE 'UPDATE queue_messages%'");
 $deadline = microtime(true) + 10;
 
 do {

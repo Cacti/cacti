@@ -107,7 +107,7 @@ function aggregate_cdef_e2e_create_workspace(string $rrdtoolBinary) : array {
 	$start  = $end - 240;
 
 	$seed = cacti_test_isolated_probe(
-		__DIR__ . '/fixtures/aggregate_cdef_defs_e2e.php',
+		dirname(__DIR__) . '/fixtures/integration/aggregate_cdef_defs_e2e.php',
 		['seed', $sqlite, $rra, $rrdtoolBinary, (string) $start, (string) $end]
 	);
 
@@ -136,7 +136,7 @@ function aggregate_cdef_e2e_create_workspace(string $rrdtoolBinary) : array {
  */
 function aggregate_cdef_e2e_run(array $workspace, string $scenario) : array {
 	return cacti_test_isolated_probe(
-		__DIR__ . '/fixtures/aggregate_cdef_defs_e2e.php',
+		dirname(__DIR__) . '/fixtures/integration/aggregate_cdef_defs_e2e.php',
 		[
 			$scenario,
 			$workspace['sqlite'],

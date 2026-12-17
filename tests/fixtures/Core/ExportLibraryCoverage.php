@@ -13,7 +13,7 @@ if (function_exists('xdebug_set_filter')) {
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 
 // The shared exchange fixture boots a test-mode Cacti and the sqlite connection.
-require_once dirname(__DIR__, 2) . '/Unit/Core/Templates/TemplateExchangeFixture.php';
+require_once __DIR__ . '/TemplateExchangeFixture.php';
 require_once CACTI_PATH_LIBRARY . '/export.php';
 require_once CACTI_PATH_LIBRARY . '/vdef.php';
 

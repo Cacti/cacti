@@ -135,6 +135,11 @@ $repoThemes = dirname(__DIR__, 3) . '/include/themes/';
 foreach (glob($repoThemes . '*/parent') as $parentFile) {
 	$dir = dirname($parentFile);
 
+	// ThemeParentInheritanceTest adds themes here while it runs, possibly in another process.
+	if (str_starts_with(basename($dir), 'zzparenttest')) {
+		continue;
+	}
+
 	ob_start();
 	include $dir . '/index.php';
 	check(ob_get_clean() === '', 'Theme index printed output: ' . $dir);

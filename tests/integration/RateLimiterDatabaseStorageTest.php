@@ -61,7 +61,7 @@ function rl_workers(array $commands) : array {
 	$running = [];
 
 	foreach ($commands as $arguments) {
-		$process = proc_open(array_merge([PHP_BINARY, '-d', 'xdebug.mode=off', __DIR__ . '/fixtures/rate_limiter_worker.php'], $arguments), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+		$process = proc_open(array_merge([PHP_BINARY, '-d', 'xdebug.mode=off', dirname(__DIR__) . '/fixtures/integration/rate_limiter_worker.php'], $arguments), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 
 		if (!is_resource($process)) {
 			throw new RuntimeException('Could not start a worker.');

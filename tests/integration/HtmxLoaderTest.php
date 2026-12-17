@@ -24,7 +24,7 @@
 
 /*
  * Integration tests for the htmx loader. Each test spins up a `php -S`
- * instance that serves tests/integration/fixtures/htmx_fixture.php with the
+ * instance that serves tests/fixtures/integration/htmx_fixture.php with the
  * htmx_enabled toggle driven via environment variable, then asserts on the
  * actual HTTP response. The server is torn down in finally{} so a failing
  * assertion never leaks a bound port.
@@ -38,7 +38,7 @@
  */
 function htmx_loader_start_server(array $env = []): array {
 	$port    = htmx_loader_pick_port();
-	$fixture = dirname(__DIR__) . '/integration/fixtures/htmx_fixture.php';
+	$fixture = dirname(__DIR__) . '/fixtures/integration/htmx_fixture.php';
 
 	// stdout/stderr go to the platform null sink: the server logs every request,
 	// and an unread pipe buffer would eventually fill and block it mid-test.

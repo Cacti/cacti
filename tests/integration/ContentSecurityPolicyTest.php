@@ -9,7 +9,7 @@
 
 /*
  * End-to-end harness for the Inline JavaScript Protection setting. Each test
- * boots the PHP built-in web server pointing at tests/integration/fixtures/
+ * boots the PHP built-in web server pointing at tests/fixtures/integration/
  * with a given CSP_TEST_MODE and reads the response back, so header() side
  * effects are observable and the wire format is proven for every mode:
  * HTMX (default), Nonce Migration (report only), Nonce Enforcement, and
@@ -34,7 +34,7 @@ function _csp_find_free_port(): int {
 
 function _csp_start_server($mode, $alternates = '', $reportUri = '', $enforce = false) {
 	$port    = _csp_find_free_port();
-	$docroot = realpath(__DIR__ . '/fixtures');
+	$docroot = realpath(dirname(__DIR__) . '/fixtures/integration');
 	$php_bin = defined('PHP_BINARY') ? PHP_BINARY : 'php';
 
 	// Array form runs php -S directly, without a shell.

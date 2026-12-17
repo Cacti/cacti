@@ -200,7 +200,7 @@ test('push_out_host persists template field resolution across isolated CLI subpr
 	$work_dir = sys_get_temp_dir() . '/cacti-push-out-host-cli-e2e-' . bin2hex(random_bytes(8));
 	$log_dir  = $work_dir . '/log';
 	$db_path  = $work_dir . '/cacti.sqlite';
-	$fixture  = __DIR__ . '/fixtures/push_out_host_cli_e2e.php';
+	$fixture  = dirname(__DIR__) . '/fixtures/integration/push_out_host_cli_e2e.php';
 
 	mkdir($log_dir, 0700, true);
 

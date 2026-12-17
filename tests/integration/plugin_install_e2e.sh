@@ -41,4 +41,4 @@ run() {
 # polling, so a stand-in is enough) and these paths writable by the web user.
 "${compose[@]}" exec -T -w /var/www/html/cacti web sh -c '[ -x /usr/bin/fping ] || ln -s /bin/true /usr/bin/fping; cp -n /usr/local/etc/php/php.ini-production /usr/local/etc/php/php.ini; mkdir -p plugins cache/boost cache/mibcache cache/realtime cache/spikekill && chown -R www-data:www-data plugins cache log resource scripts'
 run php -q cli/install_cacti.php --accept-eula --install --force >/dev/null
-run php tests/integration/fixtures/plugin_install_e2e.php
+run php tests/fixtures/integration/plugin_install_e2e.php

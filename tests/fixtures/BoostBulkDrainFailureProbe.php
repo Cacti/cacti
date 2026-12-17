@@ -150,7 +150,7 @@ function set_config_option(...$args) {
 foreach (['BOOST_TIMER_START'=>0, 'BOOST_TIMER_END'=>1, 'POLLER_VERBOSITY_HIGH'=>4, 'SQL_NO_CACHE'=>''] as $name=>$value) {
 	define($name, $value);
 }
-define('CACTI_PATH_LIBRARY', __DIR__ . '/../performance/fixtures');
+define('CACTI_PATH_LIBRARY', __DIR__ . '/performance');
 
 foreach (['cacti_sizeof', 'cacti_count', 'array_rekey'] as $name) {
 	probe_load($root . '/lib/functions.php', $name);

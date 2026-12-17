@@ -17,6 +17,7 @@ test('host.php passes explicit escape parameter to fputcsv() without PHP 8.4+ de
 
 	expect($hostSrc)->not->toContain('fputcsv($stdout, $columns);');
 	expect($hostSrc)->not->toContain('fputcsv($stdout, $h);');
+	expect($hostSrc)->not->toMatch('/fputcsv\([^,]+,[^,)]+\)/');
 	expect($hostSrc)->toContain("fputcsv(\$stdout, \$columns, ',', '\"', '');");
 	expect($hostSrc)->toContain("fputcsv(\$stdout, \$h, ',', '\"', '');");
 

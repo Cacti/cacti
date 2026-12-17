@@ -11,7 +11,7 @@
  +-------------------------------------------------------------------------+
  */
 
-require_once dirname(__DIR__) . '/Helpers/PhpSource.php';
+require_once dirname(__DIR__, 3) . '/Helpers/PhpSource.php';
 
 if (!function_exists('boostSource')) {
 	function boostSource(string $path): string {

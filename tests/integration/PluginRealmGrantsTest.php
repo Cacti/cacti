@@ -1,7 +1,7 @@
 <?php
 
 test('CLI --allperms grants existing realms and reports permission failures (#8290)', function () {
-	$process = proc_open([PHP_BINARY, '-d', 'auto_prepend_file=', __DIR__ . '/fixtures/plugin_realm_grants.php'],
+	$process = proc_open([PHP_BINARY, '-d', 'auto_prepend_file=', dirname(__DIR__) . '/fixtures/integration/plugin_realm_grants.php'],
 		[0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	fclose($pipes[0]);
 	$output = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);

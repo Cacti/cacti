@@ -152,7 +152,7 @@ function group_perms_data_debug_start_server(string $dbPath, string $rraDir) : a
 	$address = (string) stream_socket_get_name($sock, false);
 	fclose($sock);
 
-	$router = __DIR__ . '/fixtures/data_debug_group_perms_router.php';
+	$router = dirname(__DIR__) . '/fixtures/integration/data_debug_group_perms_router.php';
 	$phpBin = defined('PHP_BINARY') ? PHP_BINARY : 'php';
 	$null   = defined('PHP_OS_FAMILY') && PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
 

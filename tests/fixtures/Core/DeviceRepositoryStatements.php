@@ -21,7 +21,7 @@
  * asserts on what it would have sent to the database.
  *
  * Run it directly:
- *     php tests/standalone/DeviceRepositoryStandaloneTest.php
+ *     php tests/fixtures/Core/DeviceRepositoryStatements.php
  *
  * It proves the structural SQL-injection guarantees:
  *   - find()/all()/save() emit parameterized statements (values bound, not
@@ -90,7 +90,7 @@ if (!function_exists('db_fetch_insert_id')) {
 	}
 }
 
-require_once dirname(__DIR__, 2) . '/lib/Repository/DeviceRepository.php';
+require_once dirname(__DIR__, 3) . '/lib/Repository/DeviceRepository.php';
 
 use Cacti\Repository\DeviceRepository;
 

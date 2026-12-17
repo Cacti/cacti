@@ -41,9 +41,7 @@
  *    tests/Unit/DbExecutePreparedTest.php's skipped case. The central/
  *    default connection therefore has to speak real MySQL protocol; this
  *    file connects to a MariaDB container (see "Docker fixture" below) and
- *    skips itself cleanly if one isn't reachable, the same graceful
- *    fall-back tests/HandOff/CactiSettingsHandOffTest.php uses when its
- *    target feature isn't present on the branch.
+ *    skips itself cleanly if one isn't reachable.
  *  - Reaching the "old poller" branch without a live TCP connection to a
  *    second MySQL server exploits db_connect_real()'s own connection cache
  *    (lib/database.php:55 - `$database_sessions["$device:$port:$db_name"]`):
@@ -55,9 +53,7 @@
  *    this side.
  *
  * Neither of these depends on POLLER_ID, which the shared Pest process may
- * already have pinned to 1 via a prior test file's UnitStubs.php include
- * (HandOff runs after Unit per tests/phpunit.xml's testsuite order, so it always
- * has been in a full-suite run).
+ * already have pinned to 1 via a prior test file's UnitStubs.php include.
  *
  * Docker fixture: set CACTI_HANDOFF_MYSQL_HOST/_PORT/_USER/_PASS/_DB to
  * point at an already-running MySQL/MariaDB instance. With no env set, the

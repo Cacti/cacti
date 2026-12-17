@@ -124,7 +124,6 @@ switch ($argv[1] ?? '') {
 		]);
 
 		break;
-
 	case 'cookie-token-check':
 		$GLOBALS['auth_integration_config'] = [
 			'auth_cache_enabled' => 'on',
@@ -169,11 +168,10 @@ switch ($argv[1] ?? '') {
 		];
 
 		break;
-
 	default:
 		fwrite(STDERR, 'unknown scenario "' . ($argv[1] ?? '') . '"' . PHP_EOL);
 
 		exit(2);
 }
 
-echo json_encode($verdict);
+print json_encode($verdict);

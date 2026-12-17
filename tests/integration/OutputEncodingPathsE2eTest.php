@@ -73,7 +73,7 @@ function output_encoding_e2e_start_server() : array {
 	symlink($base_real, $rra_real . '/escape_link');
 
 	$port    = output_encoding_e2e_pick_port();
-	$fixture = __DIR__ . '/fixtures/output_encoding_paths_server.php';
+	$fixture = dirname(__DIR__) . '/fixtures/integration/output_encoding_paths_server.php';
 	$null    = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
 
 	$descriptors = [

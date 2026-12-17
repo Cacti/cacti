@@ -523,7 +523,7 @@ it('refuses a retry or dead-letter when another session changes the reservation 
 		$this->db->exec('UPDATE queue_messages SET attempts = max_attempts');
 	}
 
-	$writer = proc_open([PHP_BINARY, __DIR__ . '/fixtures/queue_row_writer.php', (string) $id], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$writer = proc_open([PHP_BINARY, dirname(__DIR__) . '/fixtures/integration/queue_row_writer.php', (string) $id], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(trim((string) fgets($pipes[1])))->toBe('locked');
 
 	try {
@@ -691,7 +691,7 @@ it('acknowledges live deliveries while another process reaps expired leases', fu
 	$this->db->exec("CREATE TRIGGER queue_test_slow_reap BEFORE UPDATE ON queue_messages FOR EACH ROW
 		BEGIN IF NEW.status = 'pending' AND OLD.status = 'reserved' THEN SET @queue_test_slept = SLEEP(0.2); END IF; END");
 
-	$reaper  = proc_open([PHP_BINARY, __DIR__ . '/fixtures/queue_reaper_process.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$reaper  = proc_open([PHP_BINARY, dirname(__DIR__) . '/fixtures/integration/queue_reaper_process.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	// MySQL shows the trigger's statement while it sleeps, MariaDB the UPDATE.
 	$waiting = $this->db->prepare("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND (INFO LIKE '%queue_test_slept%' OR INFO LIKE 'UPDATE queue_messages SET status = %pending%')");
 	$until   = microtime(true) + 10;
@@ -878,7 +878,7 @@ it('drains a queue with concurrent workers without failed acknowledgements', fun
 	$processes = [];
 
 	for ($worker = 1; $worker <= $workers; $worker++) {
-		$process = proc_open([PHP_BINARY, __DIR__ . '/fixtures/queue_worker_process.php', (string) $worker], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+		$process = proc_open([PHP_BINARY, dirname(__DIR__) . '/fixtures/integration/queue_worker_process.php', (string) $worker], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 		expect($process)->toBeResource();
 		$processes[] = [$process, $pipes];
 	}

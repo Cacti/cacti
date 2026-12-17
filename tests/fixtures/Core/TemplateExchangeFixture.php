@@ -17,10 +17,10 @@
  * name does not end in Test.php, so PHPUnit loads it only through require.
  */
 
-require_once dirname(__DIR__, 3) . '/Helpers/CactiStubs.php';
-require_once dirname(__DIR__, 3) . '/Helpers/BufferedPDOStatement.php';
-require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
-require_once dirname(__DIR__, 4) . '/include/global.php';
+require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
+require_once dirname(__DIR__, 2) . '/Helpers/BufferedPDOStatement.php';
+require_once dirname(__DIR__, 2) . '/Helpers/FakeMySQLPDO.php';
+require_once dirname(__DIR__, 3) . '/include/global.php';
 
 /**
  * sqlite connection for the template exchange tests that buffers SELECT

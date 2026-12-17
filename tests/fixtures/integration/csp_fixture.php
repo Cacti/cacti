@@ -9,7 +9,7 @@
 
 /*
  * Stand-alone fixture served by the built-in PHP web server
- * (`php -S 127.0.0.1:<port> -t tests/integration/fixtures csp_fixture.php`).
+ * (`php -S 127.0.0.1:<port> -t tests/fixtures/integration csp_fixture.php`).
  *
  * The active CSP mode comes from the CSP_TEST_MODE environment variable so
  * the harness can drive every branch of the setting without a database. The

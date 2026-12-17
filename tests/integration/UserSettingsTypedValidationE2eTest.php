@@ -26,7 +26,7 @@ declare(strict_types = 1);
 
 /*
  * Live HTTP E2E and SQLite integration tests for typed user settings
- * validation. Spins up `php -S` against tests/integration/fixtures/
+ * validation. Spins up `php -S` against tests/fixtures/integration/
  * auth_profile_typed_settings_router.php so every request executes the real
  * auth_profile.php, real include/auth.php, real include/global.php, real
  * include/global_settings.php, and real lib/user_setting_validation.php
@@ -150,7 +150,7 @@ function typed_settings_seed_database(string $dbPath, string $root, string $logP
 
 function typed_settings_start_server(string $root, string $dbPath, string $sessionDir, string $stderrPath, bool $extraSchema = false) : array {
 	$port   = typed_settings_reserve_port();
-	$router = $root . '/tests/integration/fixtures/auth_profile_typed_settings_router.php';
+	$router = $root . '/tests/fixtures/integration/auth_profile_typed_settings_router.php';
 	$phpBin = defined('PHP_BINARY') ? PHP_BINARY : 'php';
 
 	$cmd = [

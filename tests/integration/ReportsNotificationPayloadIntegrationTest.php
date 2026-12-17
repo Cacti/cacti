@@ -27,7 +27,7 @@
 
 require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
 
-$probe = __DIR__ . '/fixtures/reports_notification_payload_probe.php';
+$probe = dirname(__DIR__) . '/fixtures/integration/reports_notification_payload_probe.php';
 
 test('a notification payload that decodes to a non-array is logged and skipped, not iterated', function () use ($probe) {
 	$verdict = cacti_test_isolated_probe($probe, ['"just a string"']);

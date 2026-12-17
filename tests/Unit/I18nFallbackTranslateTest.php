@@ -32,7 +32,7 @@ function i18n_fallback_verdict() : array {
 	static $verdict;
 
 	if ($verdict === null) {
-		$verdict = cacti_test_isolated_probe(__DIR__ . '/fixtures/i18n_fallback_probe.php', ['0']);
+		$verdict = cacti_test_isolated_probe(dirname(__DIR__) . '/fixtures/Unit/i18n_fallback_probe.php', ['0']);
 	}
 
 	return $verdict;

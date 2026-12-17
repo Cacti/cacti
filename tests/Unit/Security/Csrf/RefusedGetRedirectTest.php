@@ -30,7 +30,7 @@ require_once dirname(__DIR__, 4) . '/include/csrf_refused_get.php';
  * @return array The response status and whether code after the call ran.
  */
 function run_refused_get_probe(array $server, array $get = [], string $call = 'redirect') : array {
-	$fixture = dirname(__DIR__, 2) . '/fixtures/refused_get_redirect_probe.php';
+	$fixture = dirname(__DIR__, 3) . '/fixtures/Unit/refused_get_redirect_probe.php';
 	$process = proc_open(
 		[PHP_BINARY, $fixture, json_encode(['call' => $call, 'server' => $server, 'get' => $get])],
 		[1 => ['pipe', 'w'], 2 => ['pipe', 'w']],

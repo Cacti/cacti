@@ -103,7 +103,7 @@ function cacti_version_compare($a,$b,$op) {
 foreach (['BOOST_TIMER_START'=>0, 'BOOST_TIMER_END'=>1, 'POLLER_VERBOSITY_MEDIUM'=>3, 'POLLER_VERBOSITY_HIGH'=>4] as $name=>$value) {
 	define($name,$value);
 }
-define('CACTI_PATH_LIBRARY',__DIR__ . '/../performance/fixtures');
+define('CACTI_PATH_LIBRARY',__DIR__ . '/performance');
 
 foreach (['cacti_sizeof', 'cacti_count', 'array_rekey'] as $name) {
 	probe_load($root . '/lib/functions.php',$name);

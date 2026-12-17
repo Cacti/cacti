@@ -28,7 +28,7 @@
  *
  * Each test provisions an isolated temporary directory holding a file-backed
  * SQLite database, a Cacti log file, and a PHP session directory, starts
- * `php -S` with tests/integration/fixtures/cidr_discovery_ignore_server.php
+ * `php -S` with tests/fixtures/integration/cidr_discovery_ignore_server.php
  * serving the unmodified automation_networks.php entry point, submits real
  * HTTP requests with CSRF tokens and cookies, and then executes a separate
  * PHP subprocess against the same persisted SQLite file to run the real
@@ -301,7 +301,7 @@ function cidr_e2e_cleanup_workspace(string $dir) : void {
 function cidr_e2e_start_server(array $workspace, array $extraEnv = []) : array {
 	$root   = dirname(__DIR__, 2);
 	$port   = cidr_e2e_pick_port();
-	$router = __DIR__ . '/fixtures/cidr_discovery_ignore_server.php';
+	$router = dirname(__DIR__) . '/fixtures/integration/cidr_discovery_ignore_server.php';
 
 	$command = [
 		PHP_BINARY,

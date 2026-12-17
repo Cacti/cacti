@@ -22,7 +22,7 @@
  * parameter hardening in lib/html_graph.php.
  *
  * Boots a live PHP built-in HTTP server serving
- * tests/integration/fixtures/html_graph_view_ordering_server.php backed by an
+ * tests/fixtures/integration/html_graph_view_ordering_server.php backed by an
  * in-memory SQLite (FakeMySQLPDO) database, issues real HTTP GET requests
  * against both action=preview and action=list, and verifies rendered graph
  * order, pagination, site filtering, SQLi rejection via die_html_input_error(),
@@ -56,7 +56,7 @@ function html_graph_e2e_pick_port() : int {
  */
 function html_graph_e2e_start_server(string $dsstats_enable = 'on') : array {
 	$port    = html_graph_e2e_pick_port();
-	$fixture = __DIR__ . '/fixtures/html_graph_view_ordering_server.php';
+	$fixture = dirname(__DIR__) . '/fixtures/integration/html_graph_view_ordering_server.php';
 	$null    = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
 
 	$descriptors = [

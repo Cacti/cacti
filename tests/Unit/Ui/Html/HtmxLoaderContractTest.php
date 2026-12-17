@@ -29,16 +29,9 @@
  * consumers, not an internal refactor.
  */
 
-if (!file_exists(dirname(__DIR__, 2) . '/lib/htmx.php')) {
-	test('htmx loader hand-off: feature not present on this branch', function () {})
-		->skip('lib/htmx.php absent — feature PR #7066 not merged into develop yet');
-
-	return;
-}
-
-require_once dirname(__DIR__, 1) . '/Helpers/CactiStubs.php';
-require_once dirname(__DIR__, 2) . '/include/global.php';
-require_once dirname(__DIR__, 2) . '/lib/htmx.php';
+require_once dirname(__DIR__, 3) . '/Helpers/CactiStubs.php';
+require_once dirname(__DIR__, 4) . '/include/global.php';
+require_once dirname(__DIR__, 4) . '/lib/htmx.php';
 
 beforeEach(function () {
 	global $config;

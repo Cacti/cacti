@@ -291,7 +291,7 @@ namespace CactiFixture\BoostIsolation {
 	}
 
 	// The drain require_once()s lib/rrd.php; point it at an empty include.
-	define('CACTI_PATH_LIBRARY', dirname(__DIR__, 2) . '/../performance/fixtures');
+	define('CACTI_PATH_LIBRARY', dirname(__DIR__, 2) . '/performance');
 
 	$root = dirname(__DIR__, 4);
 

@@ -18,7 +18,7 @@ namespace {
 	require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 	// The function require_once()s lib/rrd.php; point it at an empty include.
-	define('CACTI_PATH_LIBRARY', dirname(__DIR__, 2) . '/performance/fixtures');
+	define('CACTI_PATH_LIBRARY', dirname(__DIR__) . '/performance');
 	define('RRDTOOL_OUTPUT_STDOUT', 1);
 }
 

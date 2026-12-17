@@ -24,7 +24,7 @@ declare(strict_types = 1);
  * enforcement and graph tree node access checks.
  *
  * Each test spawns an isolated `php -S` instance serving
- * tests/integration/fixtures/sort_lookup_checks_server.php backed by its own
+ * tests/fixtures/integration/sort_lookup_checks_server.php backed by its own
  * temporary SQLite database and session directory, sends live HTTP GET requests
  * with a cookie jar, and verifies HTTP status/Location headers, safe SQL
  * execution, and rendered HTML DOM output end-to-end.
@@ -234,7 +234,7 @@ function sort_lookup_e2e_start_server() : array {
 	sort_lookup_e2e_seed_db($db_path);
 
 	$port    = sort_lookup_e2e_free_port();
-	$docroot = realpath(__DIR__ . '/fixtures');
+	$docroot = realpath(dirname(__DIR__) . '/fixtures/integration');
 	$router  = $docroot . '/sort_lookup_checks_server.php';
 	$php_bin = defined('PHP_BINARY') ? PHP_BINARY : 'php';
 	$null    = defined('PHP_OS_FAMILY') && PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';

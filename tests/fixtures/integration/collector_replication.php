@@ -106,7 +106,7 @@ try {
 
 	$source->exec("INSERT INTO host (id, poller_id, description, hostname) VALUES (1, 2, 'collector device', '192.0.2.1')");
 	$source->exec("INSERT INTO host_snmp_cache (host_id, snmp_query_id, field_name, field_value, snmp_index, oid) VALUES (1, 1, 'ifName', 'eth0', '1', '.1.3.6.1.2.1.31.1.1.1.1.1')");
-	$local_db_cnn_id->exec("INSERT INTO host_errors (host_id, poller_id, errors) VALUES (1, 2, 7)");
+	$local_db_cnn_id->exec('INSERT INTO host_errors (host_id, poller_id, errors) VALUES (1, 2, 7)');
 	$source->exec('DROP TABLE host_errors');
 
 	$replication_messages = [];

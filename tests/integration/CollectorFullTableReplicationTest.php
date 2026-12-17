@@ -12,7 +12,7 @@ test('collector replication distinguishes populated, empty and unreadable plugin
 		$this->markTestSkipped('Set CACTI_TEST_DB_HOST to a disposable MariaDB server with CREATE DATABASE privileges.');
 	}
 
-	$process = new Process([PHP_BINARY, __DIR__ . '/fixtures/collector_replication.php'], null, [
+	$process = new Process([PHP_BINARY, dirname(__DIR__) . '/fixtures/integration/collector_replication.php'], null, [
 		'CACTI_TEST_DB_HOST' => $host,
 		'CACTI_TEST_DB_PORT' => getenv($prefix . 'PORT') ?: '3306',
 		'CACTI_TEST_DB_USER' => getenv($prefix . 'USER') ?: 'root',

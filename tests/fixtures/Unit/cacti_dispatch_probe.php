@@ -13,7 +13,7 @@
 */
 
 /*
- * Probe for CactiDispatchHandOffTest. Run by that test through
+ * Probe for CactiDispatchBoundaryTest. Run by that test through
  * cacti_test_isolated_probe(); prints a JSON verdict on stdout.
  *
  * The stubs below carry names lib/functions.php, lib/html_utility.php and
@@ -107,7 +107,7 @@ foreach ($scenario['actions'] ?? [] as $name => $spec) {
 
 		$entry['object_acl'] = is_bool($acl)
 			? function () use ($acl) { return $acl; }
-			: $acl;
+		: $acl;
 	}
 
 	$actions[$name] = $entry;
@@ -115,7 +115,7 @@ foreach ($scenario['actions'] ?? [] as $name => $spec) {
 
 cacti_dispatch($actions, $scenario['default'] ?? '');
 
-echo json_encode([
+print json_encode([
 	'handler_calls' => $GLOBALS['cdho_handler_calls'],
 	'logs'          => $GLOBALS['cdho_logs'],
 	'ajax_denied'   => $GLOBALS['cdho_ajax_denied'],

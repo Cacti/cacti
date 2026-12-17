@@ -13,7 +13,7 @@ if (function_exists('xdebug_set_filter')) {
 }
 require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 
-require_once dirname(__DIR__, 2) . '/Unit/Core/Templates/TemplateExchangeFixture.php';
+require_once __DIR__ . '/TemplateExchangeFixture.php';
 
 // lib/utility.php comes last: PHP attributes a plain variable argument to its
 // own line only when the called function is already declared at compile time.

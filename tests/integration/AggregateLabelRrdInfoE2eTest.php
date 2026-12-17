@@ -53,7 +53,7 @@ function _agg_rrd_e2e_find_free_port() : int {
  */
 function _agg_rrd_e2e_start_server() : array {
 	$port    = _agg_rrd_e2e_find_free_port();
-	$docroot = realpath(__DIR__ . '/fixtures');
+	$docroot = realpath(dirname(__DIR__) . '/fixtures/integration');
 	$php_bin = defined('PHP_BINARY') ? PHP_BINARY : 'php';
 
 	if ($docroot === false) {
