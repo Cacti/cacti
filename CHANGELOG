@@ -126,6 +126,7 @@ Cacti CHANGELOG
 -issue#3698: Record each registered background process's database connection, and end that connection when the process is killed for a timeout or found to have exited, so its statement stops running and its locks are released
 -issue#4311: Point a CDEF's DEF names (such as a,b,-) in an aggregate graph at each member graph's own data sources, and at their totals in a totalling item, instead of the first member's
 -issue#5454: List each orphaned graph once, including graphs whose graph item refers to a missing data source
+-issue#5461: Show Data Query graph mappings that are new, point to another Graph Template, or change their data source items or suggested values in the import preview
 -issue#5679: Attempt SNMP in Ping-OR-SNMP availability checks when ping fails
 -issue#6609: Return a controlled empty export when RRDtool XPORT omits metadata
 -issue#6684: Prevent VDEF-backed aggregate graph items from being emitted as XPORT data sources
@@ -230,6 +231,7 @@ Cacti CHANGELOG
 -issue#8325: Fit the installer layout to narrow screens and restore heading font sizes
 -issue#8371: When drilling a Site Branch into a Device Template, the Tree view Graph Templates filter now lists only the Graph Templates present on that Device Template's devices
 -issue#8390: Reject dangling symlinks in validate_relative_path_within
+-issue#8395: Keep one issue per line in the Data Source Debug Issues tooltip
 -issue#8411: Compile gettext catalogs with portable basename arguments on FreeBSD
 -issue#8414: Restore tree-device and breadcrumb navigation from Time Graph View
 -issue#8415: Refresh the last-poll timestamp when selecting an automatic graph end time
@@ -256,7 +258,10 @@ Cacti CHANGELOG
 -issue#8581: Bound Boost archive draining, isolate RRD failures, and make cleanup predictable
 -issue#8584: Only add the theme search filter icon when the filter input is visible
 -issue#8585: Fix Script Server performance issues with continual checks to the file include file path
+-issue#8588: Bound the Windows RRDtool acknowledgement read with the response deadline, and say when Boost discards queued samples for a removed, disabled or repointed data source
 -issue#8591: Keep a nested command substitution intact when a field follows it, and log and skip a script data source whose input string cannot be substituted safely
+-issue#8593: Add the filter search icon, placeholder and autocomplete setting to filters that are hidden by a collapsed panel when the page loads
+-issue#8594: Follow-up cleanups from #8559, #8572, #8574, #8578 and #8585 with no change in behavior
 -issue#8596: Discard stray output from Script Server functions and keep each response on one line
 -issue#8596: Keep device credentials out of cmd.php recache log messages
 -issue#8596: Keep host CPU and partition query values on one output line
@@ -297,6 +302,7 @@ Cacti CHANGELOG
 -issue#8745: Stop bracketing IPv4 and hostname SNMP targets on a non-default port so php-snmp gets and availability checks resolve them
 -issue#8763: Require canonical lists when decoding bulk-action selections
 -issue#8767: Require POST for maintenance utility mutations, bind poller synchronization intervals, and quote child paths and SNMP manager filters
+-issue#8774: Label every pinned setup-node action with its release
 -issue#8777: Keep RRDtool file permission rejections at the normal log level
 -issue#8777: Ignore RRDtool fetch lines without a numeric timestamp in RRDcheck
 -issue#8777: Report a failed session cleanup from the session garbage collector
@@ -374,6 +380,8 @@ Cacti CHANGELOG
 -issue#9344: Fix the user domain sort and page links, the user Groups tab form, the group settings tab, the group settings left after removing a group, the Preview View default view and the password-change prompt, edit a missing domain or group as new, and refuse a profile setting update or reset that names its setting with a list
 -issue#9352: Accept RRD updates sent through a write-only pipe, so realtime graphs stop logging "RRDtool did not acknowledge the update" and poller_output_empty.php no longer loops without draining poller_output
 -issue#9357: Note that translated strings formatted with arguments must now use %% for a literal percent sign instead of %%%, which requires Cacti 1.2.32 or later; plugins using %% in such strings should declare compat >= 1.2.32
+-issue#9359: Start the process registry empty when converting it from MEMORY to InnoDB, so Galera nodes do not carry their own rows into the replicated table
+-issue#9360: Record the host that registered each process, and only prune, signal or retire rows that this host registered
 -issue#9363: Escape the plugin author, version and requires values and the compatibility status on the Plugins page
 -issue#9364: Restrict filter links to http/https or relative URLs and escape the breadcrumb navigation URL
 -issue#9374: Bind the host and name filter values in poller_data_sources_reapply_names.php as query parameters; a host list with an entry that is not an id is now refused
@@ -381,6 +389,8 @@ Cacti CHANGELOG
 -issue#9374: Hex-escape markup characters in the raise_message JavaScript payload
 -issue#9374: Show the HTTP error dialog number, status and body as text
 -issue#9375: Include devices that have no device template when cli/add_device.php looks up existing descriptions, and resolve duplicate descriptions or addresses to the lowest device id that is not soft-deleted instead of the last one
+-issue#9376: Build valid SQL for the unrestricted tree branch list and leave out disabled and deleted devices
+-issue#9382: Rebuild the Boost work table during the 1.2.32 upgrade whenever its shape differs from a fresh install, but only when Boost is not running
 -issue#9386: The stock Test Network automation network no longer starts discovery on the first poller run after install
 -issue#9394: Mark the session, remember-me and CSRF cookies Secure and send HSTS when TLS ends at a reverse proxy (sites behind a TLS proxy with $proxy_headers enabled now receive HSTS), honour forwarded headers only from the addresses in the new $trusted_proxies setting when it is set, and do not treat an empty HTTPS server variable as HTTPS
 -issue#9394: Keep enforcing the inline Content-Security-Policy in Nonce Mode - Reporting Only and mark graph image, JSON and export responses private so shared caches do not store them
