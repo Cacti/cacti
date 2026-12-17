@@ -463,9 +463,16 @@ function boost_kill_running_processes($wait_seconds = 10) {
 	}
 
 	$waiting = array();
+	$foreign = array();
 
-	/* another host's Boost processes cannot be tested or signalled from here */
-	foreach(cacti_process_registry_local_rows($processes) as $p) {
+	foreach($processes as $p) {
+		/* another host's Boost process cannot be tested or signalled from here, so takeover waits
+		 * until it releases its row or its timeout retires it */
+		if (!cacti_process_registry_row_is_local($p)) {
+			$foreign[] = $p;
+			continue;
+		}
+
 		$pid = (int) $p['pid'];
 
 		if (is_system_pid($pid)) {
@@ -500,7 +507,13 @@ function boost_kill_running_processes($wait_seconds = 10) {
 			}
 		}
 
-		if (!cacti_sizeof($waiting)) {
+		foreach($foreign as $index => $p) {
+			if (!cacti_process_registry_row_held($p)) {
+				unset($foreign[$index]);
+			}
+		}
+
+		if (!cacti_sizeof($waiting) && !cacti_sizeof($foreign)) {
 			return true;
 		}
 
@@ -509,6 +522,10 @@ function boost_kill_running_processes($wait_seconds = 10) {
 
 	foreach($waiting as $p) {
 		cacti_log(sprintf('ERROR: Boost PID %d did not terminate before the takeover deadline.', $p['pid']), true, 'BOOST');
+	}
+
+	foreach($foreign as $p) {
+		cacti_log(sprintf('ERROR: Boost %s PID %d registered on host %s has neither ended nor timed out, so it cannot be taken over from here.', ucfirst($p['taskname']), $p['pid'], $p['hostname']), true, 'BOOST');
 	}
 
 	return false;

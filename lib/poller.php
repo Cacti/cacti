@@ -3879,6 +3879,32 @@ function cacti_process_registry_retire_expired_foreign($tasktype, $taskname) {
 }
 
 /**
+ * Whether a registry row read earlier is still held, retiring it first if its timeout has passed.
+ * For a caller that must wait for a process on another host, whose pid cannot be tested here, to
+ * finish: the process releases its row when it ends, or its timeout retires the row. Used as part
+ * of Cacti's lib functionality.
+ *
+ * @param array $r A row read from the processes table, including its id.
+ *
+ * @return bool True while the row remains, or when that cannot be read.
+ */
+function cacti_process_registry_row_held($r) {
+	db_execute_prepared('DELETE FROM processes
+		WHERE id = ?
+		AND pid = ?
+		AND UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP()',
+		array($r['id'], $r['pid']));
+
+	$held = db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM processes
+		WHERE id = ?
+		AND pid = ?',
+		array($r['id'], $r['pid']));
+
+	return $held === false || $held === null || $held > 0;
+}
+
+/**
  * Remove registry rows whose process no longer exists on this host. A process that is killed, or
  * a host that restarts, leaves its rows behind now that they are no longer held in memory.
  *

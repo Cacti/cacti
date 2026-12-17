@@ -74,6 +74,10 @@ function cacti_process_registry_local_rows($rows) {
 	return array_values(array_filter((array) $rows, __NAMESPACE__ . '\\cacti_process_registry_row_is_local'));
 }
 
+function cacti_process_registry_row_held($r) {
+	return $GLOBALS['boost_poller_coordination']['held'][$r['pid']] ?? true;
+}
+
 function cacti_process_registry_retire_expired_foreign($tasktype, $taskname) {
 	$GLOBALS['boost_poller_coordination']['retired_foreign'][] = array($tasktype, $taskname);
 
@@ -159,6 +163,7 @@ function boostPollerCoordinationReset() {
 		'emails'          => array(),
 		'dynamic_tables'  => array(),
 		'debug'           => array(),
+		'held'            => array(),
 	);
 }
 
@@ -257,8 +262,17 @@ test('a Boost child registered on another host is neither tested, signalled nor 
 	$GLOBALS['boost_poller_coordination']['assoc_prepared'] = array(array($foreign));
 	$GLOBALS['boost_poller_coordination']['running'] = array(12 => true);
 
-	expect(boost_kill_running_processes())->toBeTrue()
+	/* its pid cannot be tested here, so takeover is refused until it ends or times out */
+	expect(boost_kill_running_processes(1))->toBeFalse()
 		->and($GLOBALS['boost_poller_coordination']['signals'])->toBe(array())
+		->and($GLOBALS['boost_poller_coordination']['unregistered'])->toBe(array())
+		->and(end($GLOBALS['boost_poller_coordination']['logs']))->toContain('registered on host other-host has neither ended nor timed out');
+
+	boostPollerCoordinationReset();
+	$GLOBALS['boost_poller_coordination']['assoc_prepared'] = array(array($foreign));
+	$GLOBALS['boost_poller_coordination']['held'] = array(12 => false);
+
+	expect(boost_kill_running_processes(1))->toBeTrue()
 		->and($GLOBALS['boost_poller_coordination']['unregistered'])->toBe(array());
 });
 
