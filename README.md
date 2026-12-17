@@ -19,7 +19,7 @@ Core capabilities include:
 - Automated device discovery
 - Local and remote data collection
 - Graph, data source, and RRA templating
-- SNMP polling (v1/v2/v3) and IPv6 support
+- SNMP polling (v1, v2c, and v3) and IPv6 support
 - Role-based access control (RBAC)
 - Plugin framework
 - Dynamic graph viewing and export options
@@ -102,6 +102,8 @@ alternating, hovered, and selected rows. See
 [Paper Plane theme validation](docs/validation/paper-plane-theme.md) for screenshots
 and browser tests.
 
+Cacti also ships the Canvas, Daybreak, and Emerald themes.
+
 ---
 
 ## Release Branches
@@ -133,9 +135,9 @@ Notes:
 
 - RRDtool 1.10+ is recommended but not required; 1.8 remains the minimum for 1.3.x. RRDtool 1.10 includes the newer dynamic graph features that arrived in 1.9, and older releases draw the legend box of a TICK graph item over the start of its text. Cacti indents TICK legends for those releases when the RRDtool version in its settings is older than 1.10, so keep that setting matched to the installed binary.
 - A web server with PHP support is required.
-- PHP should be available as CLI or CGI for scheduled polling and maintenance scripts.
-- `php-snmp` is now fully supported. When both `php-snmp` and the Net-SNMP binaries are available, `php-snmp` is used by default; to force the Net-SNMP binaries, set `$php_snmp_support = false;` in `include/config.php`.
-- Full support for the upcoming PHP 8.6 release is planned, which brings significant performance improvements that speed up data collection in Script and Script Server data input methods.
+- The PHP CLI or CGI binary should be available for scheduled polling and maintenance scripts.
+- `php-snmp` is supported. When both `php-snmp` and the Net-SNMP binaries are available, `php-snmp` is used by default. To force the Net-SNMP binaries, set `$php_snmp_support = false;` in `include/config.php`.
+- PHP 8.6 support on `develop` is experimental. CI tests it, but the locked `league/oauth2-client` package does not allow PHP 8.6 yet.
 
 Operating system guidance:
 
@@ -156,10 +158,11 @@ cd cacti
 
 Dependency management:
 
-- For a source checkout on both `1.2.x` and `develop`, install dependencies with Composer before serving Cacti. Composer-managed packages under `include/vendor` are generated and intentionally not committed; the remaining legacy libraries in that directory are not Composer-managed and remain in the repository.
+- On `develop`, install dependencies with Composer before serving Cacti. Composer-managed packages under `include/vendor` are generated and intentionally not committed. The other libraries in that directory are legacy code that Composer does not manage, and they stay in the repository.
+- On `1.2.x`, the runtime packages are committed, so a source checkout does not need this step.
 - On `develop`, `composer install` uses the committed lock file resolved against Cacti's PHP 8.3 floor.
 - Use `composer update` only in an intentional dependency-update change, and commit the resulting `composer.lock` update.
-- Release packages must build `include/vendor` from the lock with `composer install --no-dev` and verify the real build host with `composer check-platform-reqs --no-dev`.
+- Release packages must build `include/vendor` from the lock file with `composer install --no-dev` and check the build host with `composer check-platform-reqs --no-dev`.
 - Tags under `release/*` build a deterministic archive, SHA-256 checksum, CycloneDX SBOM, and GitHub provenance attestation through the release-artifact workflow.
 
 Install dependencies:
@@ -182,8 +185,7 @@ contain the generated assets. Run this command as the owner of the Cacti files:
 npm ci
 ```
 
-
-Then configure your database and web server, and complete setup using the official docs:
+Then configure your database and web server, and complete the setup using the official documentation:
 
 https://github.com/Cacti/documentation
 
@@ -193,22 +195,24 @@ https://github.com/Cacti/documentation
 
 When running from source (especially `develop`), schema updates may be required after pulling changes.
 
+Run these commands as the user that owns the Cacti files (`cacti` in these examples).
+
 Upgrade the database schema:
 
 ```bash
-sudo -u cacti php -q cli/upgrade_database.php --forcever=`cat include/cacti_version`
+sudo -u cacti php -q cli/upgrade_database.php --forcever="$(cat include/cacti_version)"
 ```
 
 If needed, force a re-upgrade from an earlier version:
 
 ```bash
-php -q cli/upgrade_database.php --forcever=<older_version>
+sudo -u cacti php -q cli/upgrade_database.php --forcever=<older_version>
 ```
 
 Audit schema consistency:
 
 ```bash
-php cli/audit_database.php --report
+sudo -u cacti php -q cli/audit_database.php --report
 ```
 
 ---
@@ -230,7 +234,7 @@ Polling engines:
 | PHP Poller | Built-in polling engine |
 | Spine | High-performance C-based poller |
 
-Spine supports SNMPv1/v2 and SNMPv3 with IPv6, with some advanced protocol support depending on how Net-SNMP is compiled on your platform.
+Spine supports SNMPv1, SNMPv2c, and SNMPv3, including over IPv6. Support for some advanced protocols depends on how Net-SNMP was compiled on your platform.
 
 ---
 
@@ -240,7 +244,7 @@ Spine supports SNMPv1/v2 and SNMPv3 with IPv6, with some advanced protocol suppo
 - Reusable templates for graphs and data sources
 - Distributed remote data collectors
 - Plugin architecture for extensibility
-- Dynamic graph interactions (time navigation, realtime view, CSV export)
+- Dynamic graph interactions (time navigation, real-time view, CSV export)
 - Fine-grained user and group permissions using RBAC
 - Broad RRDtool graphing support (including VDEFs and stacked lines)
 
@@ -268,7 +272,7 @@ composer run-script phpstan -- --memory-limit=2G
 Coverage reports for the PRs checked on October 14, 2026 measure changed
 first-party executable statements. Applicable changes exceed 80%; this is not
 whole-project coverage. Formatting-only PHP changes are checked for equivalent
-syntax trees. Documentation, workflow definitions, lockfiles and generated
+syntax trees. Documentation, workflow definitions, lockfiles, and generated
 vendor bundles are outside this execution metric. The [validation snapshot](docs/validation/pr-coverage-2026-10-14.json)
 records the measured counts and scope.
 
@@ -280,9 +284,9 @@ bash tests/performance/profile.sh
 
 The runner selects Node 26 and Python 3.12 through mise and seeds 500 disabled
 devices and 50 deterministic RRD graphs. It profiles all shipped themes, AJAX
-navigation, realtime responses, and graph rendering with Boost enabled and
+navigation, real-time responses, and graph rendering with Boost enabled and
 disabled. Containers are removed after the run; the printed results directory
-retains traces, CPU and memory measurements, SQL counts and Callgrind profiles.
+retains traces, CPU and memory measurements, SQL counts, and Callgrind profiles.
 See [profiling instructions](tests/performance/README.txt) and the
 [measured rendering change](docs/performance/graph-array-reuse-2026-10-14.json).
 The October 14 profile found 400 redundant option-array loads across 200 graph
@@ -291,7 +295,7 @@ Boost and 46.6% with Boost in the equally instrumented fixture. Browser profiles
 still show retained DOM growth and expensive Midwinter styling.
 
 Timings include Xdebug overhead and use synthetic data; they do not measure live
-SNMP, collector throughput or production fleet capacity. The current fixture
+SNMP, collector throughput, or production fleet capacity. The current fixture
 uses RRDtool 1.7.2 for basic rendering; it does not exercise newer RRDtool features.
 
 ---
@@ -304,7 +308,7 @@ Contributions are welcome.
 2. Create a branch for your change.
 3. Submit a pull request.
 
-You can also help improve docs in:
+You can also help improve the documentation:
 
 https://github.com/Cacti/documentation
 
@@ -322,7 +326,7 @@ https://forums.cacti.net
 
 Thanks go to these wonderful people ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
 
-People credited on Cacti's About page come first. Within each group, the order reflects how many months someone has contributed in and, to a lesser degree, how many commits they made.
+People credited on Cacti's About page come first. Within each group, the order depends mostly on how many months a person has been active, and less on how many commits they made. A nightly job keeps this list up to date.
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- markdownlint-disable -->
