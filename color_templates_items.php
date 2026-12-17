@@ -104,7 +104,7 @@ function aggregate_color_item_form_save() {
 		foreach ($items as $item) {
 			/* generate a new sequence if needed */
 			if (empty($sequence)) {
-				$sequence = get_next_sequence($sequence, 'sequence', 'color_template_items', 'color_template_id=' . get_nfilter_request_var('color_template_id'), 'color_template_id');
+				$sequence = get_next_sequence($sequence, 'sequence', 'color_template_items', 'color_template_id = ?', 'color_template_id', array(get_request_var('color_template_id')));
 			}
 
 			$save['color_template_item_id'] = html_escape_request_var('color_template_item_id');
