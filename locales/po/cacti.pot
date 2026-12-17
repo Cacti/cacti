@@ -22371,7 +22371,7 @@ msgid "Template Type"
 msgstr ""
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr ""
 
 #: package_import.php templates_import.php
