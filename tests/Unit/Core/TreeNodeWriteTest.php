@@ -37,3 +37,29 @@ test('a failed item save is reported instead of sorting and answering with an em
 	'create' => ['create-fails', false],
 	'copy'   => ['copy-fails', null],
 ]);
+
+test('a node is not created or copied under a parent that is not a branch of the tree', function (string $scenario, string $parent) {
+	$result = tree_node_write_probe($scenario, $parent);
+
+	expect($result['items'])->toBe([1, 2, 3, 4, 10, 30])
+		->and($result['status'])->toBe(404)
+		->and($result['sorted'])->toBe([])
+		->and($result['output'])->toBe('');
+})->with([
+	'create under a branch of another tree' => ['create-under', 'tbranch:10'],
+	'create under a device leaf'            => ['create-under', 'tbranch:30'],
+	'create under a missing item'           => ['create-under', 'tbranch:99'],
+	'copy under a branch of another tree'   => ['copy-under', 'tbranch:10'],
+	'copy under a device leaf'              => ['copy-under', 'tbranch:30'],
+	'copy under a missing item'             => ['copy-under', 'tbranch:99'],
+]);
+
+test('a node is still saved under the tree root or a branch of the tree', function (string $scenario, string $parent) {
+	// the probe's item save fails, so reaching it answers 500 rather than 404
+	expect(tree_node_write_probe($scenario, $parent)['status'])->toBe(500);
+})->with([
+	'create under the root'   => ['create-under', 'tbranch:0'],
+	'create under a branch'   => ['create-under', 'tbranch:3'],
+	'copy under the root'     => ['copy-under', 'tbranch:0'],
+	'copy under a branch'     => ['copy-under', 'tbranch:3'],
+]);
