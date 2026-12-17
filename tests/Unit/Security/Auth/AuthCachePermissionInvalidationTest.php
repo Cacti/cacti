@@ -105,6 +105,12 @@ if (preg_match('/function reset_group_perms\(.*?^}\R/ms', $source, $matches) !==
 $function = str_replace('function reset_group_perms(', 'function reset_group_perms_under_test(', $matches[0]);
 eval('namespace AuthCachePermissionInvalidationTest;' . $function);
 
+if (preg_match('/^function auth_clear_session_caches\(.*?^}\R/ms', $source, $matches) !== 1) {
+	throw new \RuntimeException('Unable to extract auth_clear_session_caches() for the permission invalidation test.');
+}
+
+eval('namespace AuthCachePermissionInvalidationTest;' . $matches[0]);
+
 beforeEach(function () {
 	$GLOBALS['auth_cache_queries']       = array();
 	$GLOBALS['auth_cache_session_kills'] = array();
@@ -132,7 +138,12 @@ test('permission resets still clear the current user session caches', function (
 		'sess_user_realms',
 		'sess_user_config_array',
 		'sess_config_array',
-		'sess_auth_names'
+		'sess_auth_names',
+		'sess_tree_perms',
+		'sess_simple_perms',
+		'sess_simple_template_perms',
+		'selected_theme',
+		'sess_user_language'
 	));
 });
 

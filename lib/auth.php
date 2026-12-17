@@ -5466,10 +5466,7 @@ function reset_user_perms($user_id) {
 
 	/* the command line has no session to refresh */
 	if (isset($_SESSION['sess_user_id']) && $user_id == $_SESSION['sess_user_id']) {
-		kill_session_var('sess_user_realms');
-		kill_session_var('sess_user_config_array');
-		kill_session_var('sess_config_array');
-		kill_session_var('sess_auth_names');
+		auth_clear_session_caches();
 	}
 }
 
