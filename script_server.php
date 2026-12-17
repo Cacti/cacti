@@ -166,10 +166,18 @@ if ((!is_string($poller_id) && !is_int($poller_id)) || !preg_match('/^(?:[1-9][0
 
 $poller_id = (string) $poller_id;
 
-if (!in_array($conn_mode, ['online', 'offline'], true)) {
+if (!in_array($conn_mode, ['online', 'offline', 'recovery'], true)) {
 	fwrite(STDERR, "Invalid Script Server connection mode\n");
 
 	exit(1);
+}
+
+/* Collectors pass their own CACTI_CONNECTION, which is 'recovery' on a Remote
+ * Data Collector that reaches the main server while local boost records are
+ * still pending. The worker then connects like an online one: the bootstrap
+ * finds the pending records itself and enters recovery again. */
+if ($conn_mode === 'recovery') {
+	$conn_mode = 'online';
 }
 
 /* Start the output guard before the bootstrap. Output while Cacti and its
@@ -482,8 +490,8 @@ function display_help() : void {
 
 	print '  --environ=S      The default being \'cmd\', and options being \'spine\', \'cmd\', and \'realtime\'' . PHP_EOL;
 	print '  --poller=N       The poller id for the Data Collector in use' . PHP_EOL;
-	print '  --mode=S         Force a Database mode \'online\' or \'offline\'.  This is only relevant for' . PHP_EOL;
-	print '                   Remote Data Collectors.' . PHP_EOL . PHP_EOL;
+	print '  --mode=S         Force a Database mode \'online\' or \'offline\'; \'recovery\' runs as \'online\'.' . PHP_EOL;
+	print '                   This is only relevant for Remote Data Collectors.' . PHP_EOL . PHP_EOL;
 	print '  -h, -H, --help   Display this help text.' . PHP_EOL;
 	print '  -v, -V, --version Display the Script Server version.' . PHP_EOL . PHP_EOL;
 
