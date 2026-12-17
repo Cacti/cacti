@@ -310,6 +310,7 @@ namespace {
 
 	// the tests also have to run, and fail, on a tree without these helpers
 	foreach (['template_row_belongs_to' => 'lib/template.php', 'build_where_from_array' => 'lib/functions.php', 'item_belongs_to_parent' => 'lib/functions.php',
+		'_item_order_names_are_safe'       => 'lib/functions.php', 'db_is_safe_identifier' => 'lib/database.php',
 		'automation_rule_item_belongs_to'  => 'lib/api_automation.php', 'data_query_suggested_value_belongs_to' => 'data_queries.php'] as $function => $file) {
 		if (str_contains((string) file_get_contents($root . '/' . $file), 'function ' . $function . '(')) {
 			cacti_fixture_source_function($root . '/' . $file, $function, '');
