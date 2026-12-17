@@ -224,21 +224,24 @@ function api_device_purge_from_remote(array|int $device_ids, int $poller_id = 0)
 
 				[$device_in, $device_params] = db_in_params($int_device_ids);
 
-				db_execute_prepared("DELETE FROM host             WHERE      id IN ($device_in)", $device_params, true, $rcnn_id);
-				db_execute_prepared("DELETE FROM host_graph       WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
-				db_execute_prepared("DELETE FROM host_snmp_query  WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
-				db_execute_prepared("DELETE FROM host_snmp_cache  WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
-				db_execute_prepared("DELETE FROM host_value_cache WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
-				poller_item_delete_for_host($int_device_ids, $rcnn_id, false);
-				db_execute_prepared("DELETE FROM poller_reindex   WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
-				db_execute_prepared("DELETE FROM graph_tree_items WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
-				db_execute_prepared("DELETE FROM reports_items    WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+				// no usable id leaves nothing to purge, and IN () is not valid SQL
+				if ($device_in !== '') {
+					db_execute_prepared("DELETE FROM host             WHERE      id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM host_graph       WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM host_snmp_query  WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM host_snmp_cache  WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM host_value_cache WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					poller_item_delete_for_host($int_device_ids, $rcnn_id, false);
+					db_execute_prepared("DELETE FROM poller_reindex   WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM graph_tree_items WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM reports_items    WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
 
-				db_execute_prepared("DELETE FROM poller_command
-					WHERE SUBSTRING_INDEX(command, ':', 1) IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM poller_command
+						WHERE SUBSTRING_INDEX(command, ':', 1) IN ($device_in)", $device_params, true, $rcnn_id);
 
-				db_execute_prepared("DELETE FROM data_local       WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
-				db_execute_prepared("DELETE FROM graph_local      WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM data_local       WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM graph_local      WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+				}
 			} else {
 				raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 			}

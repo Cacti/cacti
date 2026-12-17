@@ -1125,7 +1125,7 @@ function db_affected_rows(mixed $db_conn = false) : mixed {
  * @return bool true when the name has only letters, digits and underscores
  */
 function db_is_safe_identifier(mixed $identifier) : bool {
-	return is_string($identifier) && preg_match('/^[A-Za-z0-9_]+$/', $identifier) === 1;
+	return is_string($identifier) && preg_match('/^[A-Za-z0-9_]+$/D', $identifier) === 1;
 }
 
 /**
@@ -1501,7 +1501,7 @@ function db_add_index(string $table, string $type, string $key, array $columns, 
 	}
 
 	// the index type is a keyword, so only the forms MySQL accepts after ADD are allowed
-	if (preg_match('/^(?:(?:UNIQUE|FULLTEXT|SPATIAL) )?(?:INDEX|KEY)$|^UNIQUE$|^PRIMARY KEY$/i', $type) !== 1) {
+	if (preg_match('/^(?:(?:UNIQUE|FULLTEXT|SPATIAL)(?: (?:INDEX|KEY))?|INDEX|KEY|PRIMARY KEY)$/iD', $type) !== 1) {
 		if ($log) {
 			cacti_log('ERROR: db_add_index() refused an invalid index type', false, 'DBCALL');
 		}

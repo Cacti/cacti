@@ -59,14 +59,12 @@ function db_affected_rows($db_conn = false) {
 	return 1;
 }
 
-function db_schema_identifiers_valid(string $function, array $identifiers, bool $log = true) : bool {
-	foreach ($identifiers as $identifier) {
-		if (!preg_match('/^[A-Za-z0-9_]+$/', (string) $identifier)) {
-			return false;
-		}
-	}
+// the identifier checks are the real ones, taken from lib/database.php
+$database = file_get_contents(dirname($argv[1]) . '/database.php');
 
-	return true;
+foreach (['db_is_safe_identifier', 'db_schema_identifiers_valid'] as $function) {
+	preg_match('/^function ' . $function . '\(.*?^}\R/ms', $database, $matches);
+	eval($matches[0]);
 }
 
 require $argv[1];
