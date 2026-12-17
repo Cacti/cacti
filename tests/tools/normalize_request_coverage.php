@@ -3,7 +3,7 @@ declare(strict_types = 1);
 // Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
 use SebastianBergmann\CodeCoverage\Data\RawCodeCoverageData;
-use SebastianBergmann\CodeCoverage\StaticAnalysis\ParsingFileAnalyser;
+use SebastianBergmann\CodeCoverage\StaticAnalysis\ParsingSourceAnalyser;
 
 require dirname(__DIR__, 2) . '/include/vendor/autoload.php';
 
@@ -87,7 +87,7 @@ try {
 		throw new RuntimeException('Could not create the normalized output directory.');
 	}
 	$created  = true;
-	$analyser = new ParsingFileAnalyser(false, false);
+	$analyser = new ParsingSourceAnalyser();
 
 	foreach ($reports as $path) {
 		$bytes  = file_get_contents($path);
@@ -117,7 +117,7 @@ try {
 				|| hash_file('sha256', $local) !== ($report['hashes'][$file] ?? null)) {
 				throw new RuntimeException('Coverage source does not match ' . $relative);
 			}
-			$map = $analyser->executableLinesIn($local);
+			$map = $analyser->analyse($local, (string) file_get_contents($local), false, false)->executableLines();
 			$raw->keepLineCoverageDataOnlyForLines($file, array_keys($map));
 			$raw->markExecutableLineByBranch($file, $map);
 		}
