@@ -443,7 +443,8 @@ function aggregate_template_edit() {
 
 		if ($data_query > 0) {
 			$data_query_info = get_data_query_array($data_query);
-			foreach($data_query_info['fields'] as $field_name => $field_array) {
+			/* a Data Query whose XML file can not be read has no fields */
+			foreach($data_query_info['fields'] ?? array() as $field_name => $field_array) {
 				if ($field_array['direction'] == 'input' || $field_array['direction'] == 'input-output') {
 					$helper_string .= ($helper_string != '' ? ', ':'') . '|query_' . $field_name . '|';
 				}
