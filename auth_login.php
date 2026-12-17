@@ -211,14 +211,16 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 		}
 
 		/* a disabled account, or one without access to any area, did not sign in */
-		db_execute_prepared('INSERT IGNORE INTO user_log
-			(username, user_id, result, ip, time)
-			VALUES (?, ?, ?, ?, NOW())',
-			array($username, $user['id'], ($error ? 0 : 1), $client_addr));
+		if ($error) {
+			db_execute_prepared('INSERT IGNORE INTO user_log
+				(username, user_id, result, ip, time)
+				VALUES (?, ?, ?, ?, NOW())',
+				array($username, $user['id'], 0, $client_addr));
 
-		if ($error && $auth_method == 2) {
-			auth_display_custom_error_message($error_msg);
-			exit;
+			if ($auth_method == 2) {
+				auth_display_custom_error_message($error_msg);
+				exit;
+			}
 		}
 
 			if (!$error) {
@@ -244,6 +246,12 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 					cacti_session_start();
 					cacti_session_regenerate();
 				}
+
+				/* the sign in counts once the session is bound to the account */
+				db_execute_prepared('INSERT IGNORE INTO user_log
+					(username, user_id, result, ip, time)
+					VALUES (?, ?, ?, ?, NOW())',
+					array($username, $user['id'], ($error ? 0 : 1), $client_addr));
 
 				if ($error && $auth_method == 2) {
 					auth_display_custom_error_message($error_msg);

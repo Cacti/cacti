@@ -49,6 +49,10 @@ function __($text) {
 	return $text;
 }
 
+function db_execute_prepared($sql, $params = array()) {
+	return true;
+}
+
 /**
  * Run the part of auth_login.php that opens the session of a user who signed in.
  *
@@ -67,7 +71,7 @@ function session_form_login($transition) {
 		__DIR__ . '/../../../../auth_login.php',
 		__NAMESPACE__,
 		'#(/\* avoid session fixation \*/.*?)/\* a locked account falls through#s',
-		array('user' => array('id' => 7), 'auth_method' => 1, 'error' => false, 'error_msg' => '')
+		array('user' => array('id' => 7), 'auth_method' => 1, 'error' => false, 'error_msg' => '', 'username' => 'user', 'client_addr' => '192.0.2.10')
 	);
 }
 

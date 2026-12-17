@@ -68,7 +68,18 @@ function cacti_session_start(bool $regenerate = false) : void {
 }
 
 function cacti_auth_transition(int $user_id, string $reason = 'login') : bool {
-	return true;
+	return $GLOBALS['userlog_transition'];
+}
+
+function get_basic_auth_username() : string {
+	return 'user';
+}
+
+function cacti_session_destroy() : void {
+}
+
+function cacti_session_regenerate() : array {
+	return [];
 }
 
 function get_guest_account() : int {
@@ -121,6 +132,7 @@ beforeEach(function () : void {
 	$GLOBALS['userlog_lookups']    = [];
 	$GLOBALS['userlog_messages']   = [];
 	$GLOBALS['userlog_access']     = true;
+	$GLOBALS['userlog_transition'] = true;
 	$GLOBALS['userlog_redirected'] = false;
 	$_SESSION                      = [];
 });
@@ -141,6 +153,25 @@ test('a sign in to a disabled account or one without access is logged as failed'
 	'no access'            => [['id' => 7, 'username' => 'user', 'enabled' => 'on'], false, 1, 'You do not have access to any area of Cacti.  Contact your administrator.'],
 	'disabled, basic auth' => [['id' => 7, 'username' => 'user', 'enabled' => ''], true, 2, 'error page: Access Denied!  User account disabled.'],
 ]);
+
+test('a sign in the session transition refuses is logged as failed', function (int $method, string $outcome) : void {
+	$GLOBALS['userlog_transition'] = false;
+
+	$user = ['id' => 7, 'username' => 'user', 'enabled' => 'on', 'must_change_password' => '', 'password_change' => '', 'login_opts' => 1];
+
+	expect(userlog_login(['user' => $user, 'auth_method' => $method]))->toBe([$outcome, [['user', 7, 0, '192.0.2.10']]])
+		->and($GLOBALS['userlog_redirected'])->toBeFalse();
+})->with([
+	'sign-in form' => [1, 'Access Denied! User account locked.'],
+	'basic auth'   => [2, 'error page: Access Denied! User account locked.'],
+]);
+
+test('no access under Web Basic Authentication shows the error page and is logged as failed', function () : void {
+	$GLOBALS['userlog_access'] = false;
+
+	expect(userlog_login(['user' => ['id' => 7, 'username' => 'user', 'enabled' => 'on'], 'auth_method' => 2]))
+		->toBe(['error page: You do not have access to any area of Cacti.  Contact your administrator.', [['user', 7, 0, '192.0.2.10']]]);
+});
 
 test('a failed sign in is logged under the account of its realm', function (int $frv_realm, int $realm, string $name, int $user_id) : void {
 	userlog_login(['user' => [], 'error' => true, 'username' => 'ldapuser', 'frv_realm' => $frv_realm, 'realm' => $realm]);
