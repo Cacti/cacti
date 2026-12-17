@@ -2931,10 +2931,8 @@ function admin_notifications_recover_batch(array $row, mixed $main_conn, int $po
 	}
 
 	if (!$saved) {
-		// a deadlock has already rolled the transaction back
-		if ($main_conn->inTransaction()) {
-			db_rollback_transaction($main_conn);
-		}
+		// this does nothing when a deadlock has already rolled the transaction back
+		db_rollback_transaction($main_conn);
 
 		return false;
 	}
