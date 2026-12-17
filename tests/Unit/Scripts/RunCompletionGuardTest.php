@@ -82,9 +82,11 @@ test('a run that completes still passes and lists tests', function () {
 test('the guard stays quiet when Pest finds no tests to run', function () {
 	$files = ['GuardTest.php' => "test('passes', function () { expect(true)->toBeTrue(); });"];
 
-	[, $output] = run_completion_guard_pest($files, ['--filter=nothing-matches']);
+	[$status, $output] = run_completion_guard_pest($files, ['--filter=nothing-matches']);
 
-	expect($output)->toContain('No tests found')
+	// Pest 4 itself exits 1 when a filter matches nothing.
+	expect($status)->toBe(1)
+		->and($output)->toContain('No tests found')
 		->not->toContain('ended before PHPUnit reported its result');
 });
 

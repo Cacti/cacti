@@ -243,7 +243,7 @@ function utility_seed() : UtilityCoveragePDO {
 	$conn->exec("INSERT INTO data_template_data VALUES
 		(865, 861, 863, 864, 300, 'on', 'ds', '<path_rra>/snmpq.rrd'),
 		(866, 0, 863, 864, 300, 'on', 'tmpl', '')");
-	$conn->exec("INSERT INTO snmp_query VALUES (862, '<path_cacti>/tests/Fixtures/issue7135_data_query.xml')");
+	$conn->exec("INSERT INTO snmp_query VALUES (862, '<path_cacti>/tests/Fixtures/PollerCacheLoopState_data_query.xml')");
 	$conn->exec("INSERT INTO data_template_rrd VALUES (867, 868, 861, 'withOid'), (869, 870, 861, 'withoutOid')");
 	$conn->exec("INSERT INTO snmp_query_graph_rrd VALUES (1, 863, 868, 'withOid'), (1, 863, 870, 'withoutOid')");
 
@@ -253,7 +253,7 @@ function utility_seed() : UtilityCoveragePDO {
 	$conn->exec("INSERT INTO data_template_data VALUES
 		(875, 871, 873, 874, 300, 'on', 'ds', '<path_rra>/scriptq.rrd'),
 		(876, 0, 873, 874, 300, 'on', 'tmpl', '')");
-	$conn->exec("INSERT INTO snmp_query VALUES (872, '<path_cacti>/tests/Fixtures/issue7135_script_query.xml')");
+	$conn->exec("INSERT INTO snmp_query VALUES (872, '<path_cacti>/tests/Fixtures/PollerCacheLoopState_script_query.xml')");
 	$conn->exec("INSERT INTO data_template_rrd VALUES (877, 878, 871, 'withQueryName'), (879, 880, 871, 'withoutQueryName')");
 	$conn->exec("INSERT INTO snmp_query_graph_rrd VALUES (1, 873, 878, 'withQueryName'), (1, 873, 880, 'withoutQueryName')");
 

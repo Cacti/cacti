@@ -95,7 +95,7 @@ class PollerCachePDO extends FakeMySQLPDO {
  *
  * @return PollerCachePDO A connection holding the seeded schema.
  */
-function poller_cache_seed(int $type_id = DATA_INPUT_TYPE_SNMP_QUERY, string $fixture = 'issue7135_data_query.xml', array $fields = ['withOid', 'withoutOid']) : PollerCachePDO {
+function poller_cache_seed(int $type_id = DATA_INPUT_TYPE_SNMP_QUERY, string $fixture = 'PollerCacheLoopState_data_query.xml', array $fields = ['withOid', 'withoutOid']) : PollerCachePDO {
 	$conn = new PollerCachePDO();
 
 	$conn->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
@@ -281,7 +281,7 @@ test('no poller item carries an oid belonging to a different output', function (
 test('a script query output with no query_name mapping is not cached either', function () {
 	poller_cache_wire(poller_cache_seed(
 		DATA_INPUT_TYPE_SCRIPT_QUERY,
-		'issue7135_script_query.xml',
+		'PollerCacheLoopState_script_query.xml',
 		['withQueryName', 'withoutQueryName']
 	));
 
