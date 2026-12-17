@@ -3594,13 +3594,13 @@ function get_allowed_branches(string $sql_where = '', string $sql_order = 'name'
 
 		if ($sql_where !== '') {
 			// the condition can limit the trees, and only those need to be read
-			$rows = db_fetch_assoc("SELECT DISTINCT gt.id
+			$rows = db_fetch_assoc_prepared("SELECT DISTINCT gt.id
 				FROM graph_tree AS gt
 				INNER JOIN graph_tree_items AS gti
 				ON gti.graph_tree_id = gt.id
 				LEFT JOIN host AS h
 				ON h.id = gti.host_id
-				WHERE $sql_where");
+				WHERE $sql_where", $sql_params);
 
 			$tree_ids = array_values(array_intersect($tree_ids, is_array($rows) ? array_column($rows, 'id') : []));
 		}
