@@ -561,7 +561,7 @@ function push_out_graph($graph_template_graph_id, $push_title = true) {
 		WHERE id = ?', array($graph_template_graph_id));
 
 	/* must be a graph template */
-	if ($graph_template_graph['graph_template_id'] == 0) {
+	if (!cacti_sizeof($graph_template_graph) || $graph_template_graph['graph_template_id'] == 0) {
 		return 0;
 	}
 
@@ -711,7 +711,7 @@ function push_out_graph_item($graph_template_item_id, $task_item_changed = false
 		array($graph_template_item_id));
 
 	/* must be a graph template */
-	if ($graph_template_item['graph_template_id'] == 0) {
+	if (!cacti_sizeof($graph_template_item) || $graph_template_item['graph_template_id'] == 0) {
 		return 0;
 	}
 
@@ -1856,6 +1856,10 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 			/* check if the data source already exists */
 			$previous_data_source = data_source_exists($graph_template_id, $host_id, $data_template, $snmp_query_array);
 
+			if (!is_array($previous_data_source)) {
+				$previous_data_source = array();
+			}
+
 			if (read_config_option('data_source_trace') == 'on') {
 				cacti_log('Data Source previous ' . ($previous_data_source ? 'exists':'does not exist'), false, 'DSTRACE');
 				cacti_log('Data Source keys "' . implode(', ', array_keys($previous_data_source)) . '"', false, 'DSTRACE');
@@ -2569,8 +2573,8 @@ function data_source_exists($graph_template_id, $host_id, &$data_template, &$snm
 			array($data_template['id']));
 
 		// Interfaces are a special case where we can change from 32 to 64 bits on the fly
-		if (strpos($input_fields, 'ifHCInOctets,ifHCOutOctets') !== false ||
-			strpos($input_fields, 'ifInOctets,ifOutOctets') !== false) {
+		if (strpos((string) $input_fields, 'ifHCInOctets,ifHCOutOctets') !== false ||
+			strpos((string) $input_fields, 'ifInOctets,ifOutOctets') !== false) {
 			if (read_config_option('data_source_trace') == 'on') {
 				cacti_log('Data Source Exists Special Case "' . $input_fields . '"', false, 'DSTRACE');
 			}

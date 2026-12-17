@@ -130,6 +130,29 @@ test('each template sync reports only its own repairs', function () {
 		->and($verdict['second'])->toBe(0);
 });
 
+test('a data query graph without rrd mappings finds no previous data source', function () {
+	$verdict = template_review_probe('data-source-exists-null-concat');
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['result'])->toBe(array());
+});
+
+test('data source tracing survives a failed lookup of the previous data source', function () {
+	$verdict = template_review_probe('trace-without-previous');
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['local_data_id'])->toBe(array(3 => 200));
+});
+
+test('push out stops quietly when the template row is gone', function () {
+	$verdict = template_review_probe('push-out-missing-rows');
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['graph'])->toBe(0)
+		->and($verdict['item'])->toBe(0)
+		->and($verdict['writes'])->toBe(array());
+});
+
 test('the data source item saves whose ids are never used stay unchecked', function () {
 	/* change_data_template() and change_graph_template() do not read these ids */
 	$source = file_get_contents(dirname(__DIR__, 3) . '/lib/template.php');
