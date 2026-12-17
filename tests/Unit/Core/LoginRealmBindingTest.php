@@ -97,7 +97,7 @@ function realm_binding_sign_in($configured, $posted, $realms = null) {
 	$vars = \cacti_fixture_source_block(
 		dirname(__DIR__, 3) . '/auth_login.php',
 		__NAMESPACE__,
-		'~\n\t(if \(\$auth_method > 2 && \$frv_realm <= 1\) \{.*?\$user = auth_login_create_user_from_template\(\$username, \$realm\);\n\t\})~s',
+		'~\n\t(if \(\$auth_method > 2 && is_numeric\(\$frv_realm\) && \$frv_realm <= 1\) \{.*?\$user = auth_login_create_user_from_template\(\$username, \$realm\);\n\t\})~s',
 		array(
 			'auth_method' => $configured,
 			'frv_realm'   => $posted,
@@ -107,6 +107,8 @@ function realm_binding_sign_in($configured, $posted, $realms = null) {
 			'error_msg'   => '',
 		)
 	);
+
+	$GLOBALS['realm_binding_error_msg'] = $vars['error_msg'];
 
 	return array($GLOBALS['realm_binding_process'], $GLOBALS['realm_binding_template_realm'], $vars['error']);
 }
@@ -130,19 +132,26 @@ test('a new user gets the realm of the method that signed them in', function ($c
 	'LDAP, older LDAP dropdown value'      => array('3', '2', 'ldap', 3),
 	'LDAP, form realm of a domain'         => array('3', '1001', 'ldap', 3),
 	'LDAP, forged form realm'              => array('3', '99999', 'ldap', 3),
+	'LDAP, hexadecimal form realm'         => array('3', '0x3E9', 'ldap', 3),
 	'Domains, Local picked'                => array('4', '0', 'local', 0),
 	'Domains, Local picked as realm 1'     => array('4', '1', 'local', 0),
 	'Domains, enabled domain picked'       => array('4', '1001', 'domains', 1001),
 ));
 
 test('a Domains sign-in with a realm that is not an enabled domain is refused', function ($posted, $realms) {
-	expect(realm_binding_sign_in('4', $posted, $realms))->toBe(array(null, null, true));
+	expect(realm_binding_sign_in('4', $posted, $realms))->toBe(array(null, null, true))
+		->and($GLOBALS['realm_binding_error_msg'])->toBe('Access Denied!  Login Failed.');
 })->with(array(
 	'Web Basic realm'           => array('2', null),
 	'LDAP realm'                => array('3', null),
 	'realm 1000'                => array('1000', null),
 	'unknown domain'            => array('1002', null),
 	'forged text realm'         => array('1001x', null),
+	'decimal realm'             => array('1001.5', null),
+	'exponent realm'            => array('1.001e3', null),
+	'leading space realm'       => array(' 1001', null),
+	'signed realm'              => array('+1001', null),
+	'hexadecimal realm'         => array('0x3E9', null),
 	'no enabled domains'        => array('1001', array()),
 	'domain list not available' => array('1001', false),
 ));

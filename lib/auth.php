@@ -1040,13 +1040,20 @@ function get_auth_realms($login = false) {
  * @return bool True when the realm belongs to an enabled domain.
  */
 function auth_login_is_valid_domain_realm($realm) {
-	if (!is_numeric($realm) || $realm <= 1000) {
+	/* only plain digits: no floats, exponents, signs, hex or whitespace */
+	if (!is_int($realm) && (!is_string($realm) || !ctype_digit($realm))) {
+		return false;
+	}
+
+	$realm = filter_var($realm, FILTER_VALIDATE_INT);
+
+	if ($realm === false || $realm <= 1000) {
 		return false;
 	}
 
 	$valid_realms = get_auth_realms(true);
 
-	return is_array($valid_realms) && array_key_exists((int) $realm, $valid_realms);
+	return is_array($valid_realms) && array_key_exists($realm, $valid_realms);
 }
 
 /**

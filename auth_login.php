@@ -68,7 +68,7 @@ if (is_array($frv_realm)) {
 global $error, $error_msg;
 
 if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
-	if ($auth_method > 2 && $frv_realm <= 1) {
+	if ($auth_method > 2 && is_numeric($frv_realm) && $frv_realm <= 1) {
 		// User picked 'local' from dropdown;
 		$auth_method = 1;
 	} else {
