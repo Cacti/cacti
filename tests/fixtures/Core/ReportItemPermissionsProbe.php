@@ -98,6 +98,12 @@ function get_allowed_graphs() {
 function get_allowed_branches($sql_where = '') {
 	$branches = array('gt.id=4' => array(array('id' => 5, 'name' => 'Branch')), '' => array(array('id' => 5, 'name' => 'Branch'), array('id' => 10, 'name' => 'Other Branch')));
 
+	if (preg_match('/^gt\.id=(\d+) AND gti\.id=(\d+)$/', $sql_where, $match)) {
+		$offered = ($GLOBALS['probe']['scenario']['offered'] ?? array()) === array((int) $match[1], (int) $match[2]);
+
+		return $offered ? array(array('id' => (int) $match[2], 'name' => 'Empty Branch')) : array();
+	}
+
 	return $branches[$sql_where] ?? array();
 }
 

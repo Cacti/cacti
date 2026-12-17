@@ -1088,7 +1088,16 @@ function reports_item_branch_allowed($tree_id, $branch_id) {
 		WHERE id = ?',
 		array($branch_id));
 
-	return $branch_tree !== false && (int) $branch_tree === (int) $tree_id && is_tree_item_allowed($branch_id);
+	if ($branch_tree === false || (int) $branch_tree !== (int) $tree_id) {
+		return false;
+	}
+
+	if (is_tree_item_allowed($branch_id)) {
+		return true;
+	}
+
+	/* the form also offers empty branches to a user without restrictions */
+	return cacti_sizeof(get_allowed_branches('gt.id=' . (int) $tree_id . ' AND gti.id=' . (int) $branch_id)) > 0;
 }
 
 /**
