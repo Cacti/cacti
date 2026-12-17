@@ -91,3 +91,65 @@ test('a Data Source Profile hash is shown by its name', function () {
 	expect($verdict['error'])->toBeNull()
 		->and($verdict['result'])->toBe('High &lt;Collection&gt;');
 });
+
+test('the preview reports a new mapping, a changed Graph Template and new or changed Data Source items', function () {
+	$slice = array_merge(data_query_import_slices(), array(
+		array('lib/import.php', 'compare_data_query_graph'),
+		array('lib/import.php', 'import_hash_value'),
+		array('lib/import.php', 'import_hash_display_name'),
+	));
+
+	$schema = array(
+		"CREATE TABLE graph_templates (id INTEGER PRIMARY KEY, hash TEXT DEFAULT '', name TEXT DEFAULT '')",
+		"CREATE TABLE data_template (id INTEGER PRIMARY KEY, hash TEXT DEFAULT '', name TEXT DEFAULT '')",
+		"CREATE TABLE data_template_rrd (id INTEGER PRIMARY KEY, hash TEXT DEFAULT '', data_source_name TEXT DEFAULT '')",
+		"CREATE TABLE snmp_query_graph_rrd (snmp_query_graph_id INTEGER, data_template_id INTEGER, data_template_rrd_id INTEGER, snmp_field_name TEXT)",
+	);
+
+	$db = array(
+		'graph_templates'      => array(array('id' => 1, 'hash' => str_repeat('a', 32), 'name' => 'Old Template'), array('id' => 2, 'hash' => str_repeat('b', 32), 'name' => 'New Template')),
+		'data_template'        => array(array('id' => 3, 'hash' => str_repeat('c', 32), 'name' => 'Data')),
+		'data_template_rrd'    => array(array('id' => 4, 'hash' => str_repeat('d', 32), 'data_source_name' => 'in'), array('id' => 5, 'hash' => str_repeat('e', 32), 'data_source_name' => 'out')),
+		'snmp_query_graph_rrd' => array(array('snmp_query_graph_id' => 9, 'data_template_id' => 3, 'data_template_rrd_id' => 4, 'snmp_field_name' => 'ifOldIn')),
+	);
+
+	$mapping = array(
+		'name'              => 'Traffic',
+		'graph_template_id' => 'hash_000103' . str_repeat('b', 32),
+		'rrd'               => array(
+			'item_000' => array('snmp_field_name' => 'ifIn', 'data_template_id' => 'hash_010103' . str_repeat('c', 32), 'data_template_rrd_id' => 'hash_080103' . str_repeat('d', 32)),
+			'item_001' => array('snmp_field_name' => 'ifOut', 'data_template_id' => 'hash_010103' . str_repeat('c', 32), 'data_template_rrd_id' => 'hash_080103' . str_repeat('e', 32)),
+		),
+	);
+
+	$changed = cacti_import_export_probe(array(
+		'slice'        => $slice,
+		'schema'       => $schema,
+		'db'           => $db,
+		'globals'      => array('preview_only' => true),
+		'call'         => 'compare_data_query_graph',
+		'arguments'    => array($mapping, array('id' => 9, 'graph_template_id' => 1)),
+		'read_globals' => array('import_debug_info'),
+	));
+
+	$new = cacti_import_export_probe(array(
+		'slice'        => $slice,
+		'schema'       => $schema,
+		'db'           => $db,
+		'globals'      => array('preview_only' => true),
+		'call'         => 'compare_data_query_graph',
+		'arguments'    => array($mapping, array()),
+		'read_globals' => array('import_debug_info'),
+	));
+
+	expect($changed['error'])->toBeNull()
+		->and($changed['result'])->toBe(3)
+		->and($changed['globals']['import_debug_info']['differences'])->toBe(array(
+			'Table: snmp_query_graph, Column: graph_template_id, New Value: New Template, Old Value: Old Template',
+			'Table: snmp_query_graph_rrd, Column: snmp_field_name, New Value: ifIn, Old Value: ifOldIn',
+			'New Graph Template Mapping Data Source: out, Mapping: Traffic, SNMP Field: ifOut',
+		))
+		->and($new['error'])->toBeNull()
+		->and($new['result'])->toBe(1)
+		->and($new['globals']['import_debug_info']['differences'])->toBe(array('New Graph Template Mapping: Traffic, Graph Template: New Template'));
+});

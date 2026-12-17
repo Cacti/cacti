@@ -1,0 +1,51 @@
+<interface>
+	<name>Get Clearpass auth. sources</name>
+	<description>Get Clearpass auth. sources</description>
+	<index_order_type>numeric</index_order_type>
+	<oid_index>.1.3.6.1.4.1.14823.1.6.1.1.2.5.1.1</oid_index>
+
+	<fields>
+		<cpIndex>
+			<name>Index</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>input</direction>
+			<oid>.1.3.6.1.4.1.14823.1.6.1.1.2.5.1.1</oid>
+		</cpIndex>
+		<cpName>
+			<name>Name</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>input</direction>
+			<oid>.1.3.6.1.4.1.14823.1.6.1.1.2.5.1.2</oid>
+		</cpName>
+		<cpSuccess>
+			<name>Success req.</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid>.1.3.6.1.4.1.14823.1.6.1.1.2.5.1.3</oid>
+		</cpSuccess>
+		<cpFailed>
+			<name>Failed req.</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid>.1.3.6.1.4.1.14823.1.6.1.1.2.5.1.4</oid>
+		</cpFailed>
+		<cpTotal>
+			<name>Total req.</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid>.1.3.6.1.4.1.14823.1.6.1.1.2.5.1.5</oid>
+		</cpTotal>
+		<cpTime>
+			<name>Auth time</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid>.1.3.6.1.4.1.14823.1.6.1.1.2.5.1.6</oid>
+		</cpTime>
+	</fields>
+</interface>

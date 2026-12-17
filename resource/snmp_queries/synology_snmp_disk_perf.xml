@@ -1,0 +1,64 @@
+<interface>
+	<name>Get Synology Disk Statistics</name>
+	<index_order_type>numeric</index_order_type>
+	<oid_index>.1.3.6.1.4.1.6574.101.1.1.1</oid_index>
+	<index_order>synoStorageIndex</index_order>
+	<fields>
+		<synoStorageIndex>
+			<name>Index</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>input</direction>
+			<oid>.1.3.6.1.4.1.6574.101.1.1.1</oid>
+		</synoStorageIndex>
+		<synoStorageName>
+			<name>Name</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>input</direction>
+			<oid>.1.3.6.1.4.1.6574.101.1.1.2</oid>
+		</synoStorageName>
+		<synoStorageLA>
+			<name>Load Average Percent (%)</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid>.1.3.6.1.4.1.6574.101.1.1.7</oid>
+		</synoStorageLA>
+		<synoStorageLA1>
+			<name>1 Minute Load Average</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid>.1.3.6.1.4.1.6574.101.1.1.8</oid>
+		</synoStorageLA1>
+		<synoStorageLA5>
+			<name>5 Minute Load Average</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid>.1.3.6.1.4.1.6574.101.1.1.9</oid>
+		</synoStorageLA5>
+		<synoStorageLA15>
+			<name>15 Minute Load Average</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid>.1.3.6.1.4.1.6574.101.1.1.10</oid>
+		</synoStorageLA15>
+		<synoStorageReads>
+			<name>IO Bytes Reads</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid>.1.3.6.1.4.1.6574.101.1.1.11</oid>
+		</synoStorageReads>
+		<synoStorageWrites>
+			<name>IO Bytes Writes</name>
+			<method>walk</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid>.1.3.6.1.4.1.6574.101.1.1.12</oid>
+		</synoStorageWrites>
+	</fields>
+</interface>

@@ -3432,11 +3432,8 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
 
 		$total_rows = get_total_row_data($user_id, $sql, array(), 'branch');
 	} else {
-		if ($sql_where != '') {
-			$sql_where = "WHERE gt.enabled='on' AND h.disabled='' AND ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) AND ($sql_where)";
-		} else {
-			$sql_where = "WHERE gt.enabled='on' AND h.disabled='on' AND ((h.id > 0 AND h.deleted = '') OR h.id IS NULL)";
-		}
+		/* no permissions to apply, but skip disabled and deleted devices */
+		$sql_where = "WHERE gt.enabled = 'on'" . ($sql_where != '' ? " AND ($sql_where)" : '');
 
 		$sql = "(
 			SELECT gti.id, CONCAT('". __('Branch:') . " ', gti.title) AS name
@@ -3453,7 +3450,8 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
 			ON gti.graph_tree_id = gt.id
 			INNER JOIN host AS h
 			ON h.id=gti.host_id
-			$sql_join
+			AND h.disabled = ''
+			AND h.deleted = ''
 			$sql_where
 			)
 			$sql_order
