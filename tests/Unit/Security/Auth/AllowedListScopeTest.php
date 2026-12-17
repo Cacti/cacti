@@ -97,8 +97,14 @@ function db_fetch_assoc_prepared(string $sql, array $params = [], bool $log = tr
  * @param array  $params The values bound to the placeholders, in order.
  *
  * @return string The statement with each placeholder replaced by its value.
+ *
+ * @throws \LogicException When the placeholders and values differ in number.
  */
 function bound_sql(string $sql, array $params) : string {
+	if (substr_count($sql, '?') !== count($params)) {
+		throw new \LogicException(sprintf('%d placeholders but %d bound values in: %s', substr_count($sql, '?'), count($params), $sql));
+	}
+
 	return (string) preg_replace_callback('/\?/', function () use (&$params) : string {
 		$value = array_shift($params);
 
