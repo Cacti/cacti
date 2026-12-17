@@ -1369,10 +1369,12 @@ function is_view_allowed($view = 'show_tree') {
  * @param int $tree_id The Cacti Tree id.
  * @param int $parent The Cacti Tree branch id.
  * @param array $visited Branches already checked by this walk, so a stored parent cycle ends.
+ * @param int $user_id If checking a user, specify the user_id otherwise for the current user
+ *   leave blank.
  *
  * @return bool True if empty, else false.
  */
-function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
+function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array(), $user_id = 0) {
 	// a stored parent cycle would otherwise recurse forever
 	if (isset($visited[$parent])) {
 		return true;
@@ -1390,9 +1392,10 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 		), 'local_graph_id', 'local_graph_id'
 	);
 
-	$simple_perms = get_simple_graph_perms($_SESSION['sess_user_id']);
+	$simple_perms = get_simple_graph_perms($user_id != 0 ? $user_id : $_SESSION['sess_user_id']);
+	$graph_rows   = 0;
 
-	if (cacti_sizeof($graphs) && ($simple_perms || cacti_sizeof(get_allowed_graphs('gl.id IN(' . implode(',', $graphs) . ')'))) > 0) {
+	if (cacti_sizeof($graphs) && ($simple_perms || cacti_sizeof(get_allowed_graphs('gl.id IN(' . implode(',', $graphs) . ')', 'gtg.title_cache', '', $graph_rows, $user_id))) > 0) {
 		return false;
 	}
 
@@ -1419,7 +1422,7 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 	$total_rows = -1;
 
 	if (!cacti_sizeof($sites)) {
-		if (cacti_sizeof($hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $hosts) . ')', 'description', '', $total_rows)) > 0) {
+		if (cacti_sizeof($hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $hosts) . ')', 'description', '', $total_rows, $user_id)) > 0) {
 			return false;
 		}
 	} else {
@@ -1436,7 +1439,7 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 			);
 		}
 
-		if (cacti_sizeof($site_hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $site_hosts) . ')', 'description', '', $total_rows)) > 0) {
+		if (cacti_sizeof($site_hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $site_hosts) . ')', 'description', '', $total_rows, $user_id)) > 0) {
 			return false;
 		}
 	}
@@ -1451,7 +1454,7 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 
 	if (cacti_sizeof($branches)) {
 		foreach($branches as $b) {
-			if (!is_tree_branch_empty($b['graph_tree_id'], $b['id'], $visited)) {
+			if (!is_tree_branch_empty($b['graph_tree_id'], $b['id'], $visited, $user_id)) {
 				return false;
 			}
 		}
@@ -1802,15 +1805,21 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 						$new_hierarchy[] = $h;
 					}
 				} elseif ($h['id'] == 0) {
-					if (!is_tree_branch_empty($h['tree_id'], $h['id'])) {
+					$visited = array();
+
+					if (!is_tree_branch_empty($h['tree_id'], $h['id'], $visited, $user_id)) {
 						if (is_tree_allowed($h['tree_id'], $user_id)) {
 							$new_hierarchy[] = $h;
 						}
 					}
 				} elseif ($h['site_id'] > 0) {
 					$new_hierarchy[] = $h;
-				} elseif (!is_tree_branch_empty($h['tree_id'], $h['id'])) {
-					$new_hierarchy[] = $h;
+				} else {
+					$visited = array();
+
+					if (!is_tree_branch_empty($h['tree_id'], $h['id'], $visited, $user_id)) {
+						$new_hierarchy[] = $h;
+					}
 				}
 			}
 		}
