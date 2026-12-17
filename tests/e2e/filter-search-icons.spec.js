@@ -24,10 +24,13 @@ for (const theme of ['modern', 'dark', 'deepness', 'emerald', 'midwinter', 'pape
             addFilterSearchIcons();
             addFilterSearchIcons();
         });
-        await expect(page.locator('i.fa-search.filter')).toHaveCount(2);
+        await expect(page.locator('i.fa-search.filter')).toHaveCount(3);
         await expect(page.locator('#filter')).toHaveValue('saved filter');
         await expect(page.locator('#filterd')).toBeDisabled();
-        await expect(page.locator('#rfilter + i')).toHaveCount(0);
+        await expect(page.locator('#rfilter + i')).toHaveCount(1);
+        await expect(page.locator('#rfilter + i')).toBeHidden();
+        await expect(page.locator('#rfilter')).toHaveAttribute('placeholder', 'Regular expression');
+        await expect(page.locator('#rfilter')).toHaveAttribute('autocomplete', 'off');
         for (const width of [1440, 375]) {
             await page.setViewportSize({ width, height: 800 });
             await page.locator('#filter').focus();
@@ -41,9 +44,27 @@ for (const theme of ['modern', 'dark', 'deepness', 'emerald', 'midwinter', 'pape
             addFilterSearchIcons();
         });
         await expect(page.locator('i.fa-search.filter')).toHaveCount(3);
+        await expect(page.locator('#rfilter + i')).toBeVisible();
         await expect(page.locator('#rfilter')).toHaveAttribute('placeholder', 'Regular expression');
         await expect(page.locator('#filter')).toHaveAttribute('placeholder', 'Search');
         await expect(page.locator('#filter')).toHaveAttribute('autocomplete', 'off');
         await expect(page.locator('#hidden')).toHaveCSS('white-space', 'nowrap');
     });
 }
+
+test('self-hidden filter inputs get no icon but keep placeholder and autocomplete', async ({ page }) => {
+    await page.goto('/tests/e2e/theme-style-regressions.html');
+    await page.setContent('<table><tr><td><input id="filter" style="display:none"></td>' +
+        '<td><input type="hidden" id="rfilter"></td></tr></table>');
+    await page.addScriptTag({ url: '/include/js/jquery.js' });
+    await page.addScriptTag({ content: helper });
+    await page.evaluate(() => {
+        window.searchFilter = 'Search';
+        window.searchRFilter = 'Regular expression';
+        addFilterSearchIcons();
+        addFilterSearchIcons();
+    });
+    await expect(page.locator('i.fa-search.filter')).toHaveCount(0);
+    await expect(page.locator('#filter')).toHaveAttribute('placeholder', 'Search');
+    await expect(page.locator('#filter')).toHaveAttribute('autocomplete', 'off');
+});
