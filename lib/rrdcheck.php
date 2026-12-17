@@ -712,10 +712,11 @@ function rrdcheck_log_statistics(string $type) : void {
 
 		$cacti_stats = sprintf('Time:%01.2f Type:%s Threads:%s RRDfiles:%s DSSes:%s RRDUser:%01.2f RRDSystem:%01.2f RRDReal:%01.2f', $end - $start, $type, $processes, $rrd_files, $dsses, $rrd_user, $rrd_system, $rrd_real);
 
-		db_execute("DELETE FROM settings
-			WHERE name LIKE 'rrdcheck_rrd_%$sub_type%'
-			OR name LIKE 'rrdcheck_total_rrds_%$sub_type%'
-			OR name LIKE 'rrdcheck_total_dsses_%$sub_type%'");
+		db_execute_prepared('DELETE FROM settings
+			WHERE name LIKE ?
+			OR name LIKE ?
+			OR name LIKE ?',
+			['rrdcheck_rrd_%' . $sub_type . '%', 'rrdcheck_total_rrds_%' . $sub_type . '%', 'rrdcheck_total_dsses_%' . $sub_type . '%']);
 	} else {
 		$cacti_stats = sprintf('Time:%01.2f Type:%s', $end - $start, $type);
 	}
