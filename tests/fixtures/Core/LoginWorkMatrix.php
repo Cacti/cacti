@@ -22,7 +22,7 @@ if (PHP_SAPI !== 'cli') {
 require dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
-foreach (['cacti_password_algorithm', 'cacti_password_decoy_for', 'cacti_password_decoy_hash', 'compat_password_verify', 'cacti_password_fill_login_work', 'cacti_password_verify_login'] as $function) {
+foreach (['cacti_password_algorithm', 'cacti_password_decoy_for', 'cacti_password_decoy_hash', 'compat_password_verify', 'cacti_password_fill_login_work', 'cacti_password_login_forms', 'cacti_password_matching_form', 'cacti_password_verify_login'] as $function) {
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
@@ -100,6 +100,31 @@ foreach ($withheld as $name => $stored) {
 		if ($GLOBALS['work'] !== 2 ** 12) {
 			throw new \RuntimeException("Withheld work for $name with '$typed' does not match policy");
 		}
+	}
+	$passed++;
+}
+
+// A password longer than 25 characters is checked in two forms. Every refusal
+// does the work of both, or the time would tell which accounts exist.
+$long = str_repeat('a', 25) . 'the rest';
+
+foreach (['known account' => \password_hash('stored secret', PASSWORD_BCRYPT, ['cost' => 10]), 'unknown account' => cacti_password_decoy_hash()] as $name => $stored) {
+	$GLOBALS['work'] = 0;
+
+	if (cacti_password_verify_login($long, $stored) || $GLOBALS['work'] !== 2 * 2 ** 12) {
+		throw new \RuntimeException("Work for a long password of a $name does not match policy");
+	}
+	$passed++;
+}
+
+foreach (['cut' => str_repeat('a', 25), 'whole' => $long, 'other' => 'stored secret'] as $name => $password) {
+	$GLOBALS['stored'] = \password_hash($password, PASSWORD_BCRYPT, ['cost' => 11]);
+	$GLOBALS['work']   = 0;
+
+	auth_login_withhold('alice', $long, 0, 0);
+
+	if ($GLOBALS['work'] !== 2 * 2 ** 12) {
+		throw new \RuntimeException("Withheld work for a long password against the $name one does not match policy");
 	}
 	$passed++;
 }

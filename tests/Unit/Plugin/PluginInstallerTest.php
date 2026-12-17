@@ -840,3 +840,63 @@ test('a plugin with more files than an archive may hold is not replaced', functi
 	expect($result->ok)->toBeFalse()
 		->and($result->message)->toContain('too large to archive');
 });
+
+test('an archive records a checksum that does not depend on the order of its files', function () {
+	$h     = $this->harness;
+	$files = ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php', 'lib/b.php' => '<?php // b', 'a.php' => '<?php // a'];
+	$h->installed('fixture', $files);
+
+	expect($h->installer()->archive('fixture')->ok)->toBeTrue();
+
+	$lines = [];
+
+	foreach ($files as $path => $contents) {
+		$lines[] = '/' . $path . "\0" . hash('sha256', $contents);
+	}
+
+	sort($lines, SORT_STRING);
+
+	expect($h->db->query('SELECT dir_md5sum FROM plugin_archive')->fetchColumn())->toBe(substr(hash('sha256', implode("\n", $lines)), 0, 32))
+		// The plugin list compares an archive with the live directory.
+		->and(\Cacti\Plugin\PluginInstaller::directoryChecksum($h->plugins . '/fixture'))->toBe($h->db->query('SELECT dir_md5sum FROM plugin_archive')->fetchColumn());
+
+	file_put_contents($h->plugins . '/fixture/a.php', '<?php // changed');
+
+	expect(\Cacti\Plugin\PluginInstaller::directoryChecksum($h->plugins . '/fixture'))->not->toBe($h->db->query('SELECT dir_md5sum FROM plugin_archive')->fetchColumn())
+		->and(\Cacti\Plugin\PluginInstaller::directoryChecksum($h->plugins . '/missing'))->toBe('');
+});
+
+test('an archive that recorded the earlier kind of checksum still restores', function () {
+	$h = $this->harness;
+	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php']);
+
+	expect($h->installer()->archive('fixture')->ok)->toBeTrue();
+
+	$h->db->prepare('UPDATE plugin_archive SET dir_md5sum = ?')->execute([md5sum_path($h->plugins . '/fixture')]);
+
+	expect($h->installer()->restore('fixture', 1)->ok)->toBeTrue();
+
+	$h->db->exec("UPDATE plugin_archive SET dir_md5sum = '' WHERE id = 1");
+
+	expect($h->installer()->restore('fixture', 1)->ok)->toBeFalse();
+});
+
+test('root does not replace the files of a plugin another user owns', function (string $operation) {
+	$h = $this->harness;
+	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php // 1.0']);
+
+	if (posix_geteuid() === 0) {
+		chown($h->plugins . '/fixture', 33);
+	}
+
+	$owner     = posix_getpwuid((int) fileowner($h->plugins . '/fixture'));
+	$installer = new \Cacti\Plugin\PluginInstaller($h->plugins, fn (string $plugin) => $h->lock($plugin), $h->logger, effectiveUser: static fn () : int => 0);
+	$release   = PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('fixture', '2.0'), 'setup.php' => '<?php // 2.0']);
+
+	$result = $operation === 'upgrade' ? $installer->upgrade('fixture') : $installer->deploy('fixture', $release, 'test', true);
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('belong to user ' . ($owner['name'] ?? fileowner($h->plugins . '/fixture')) . '.')
+		->and(file_get_contents($h->plugins . '/fixture/setup.php'))->toBe('<?php // 1.0')
+		->and((int) $h->db->query('SELECT status FROM plugin_config')->fetchColumn())->toBe(1);
+})->with(['deploy', 'upgrade']);

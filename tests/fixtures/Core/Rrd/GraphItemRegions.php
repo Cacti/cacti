@@ -123,10 +123,10 @@ foreach (['AVERAGE', 'LAST', 'MAX', 'MIN'] as $cf) {
 	$verdict['gprint'][] = graph_region($region, $locals + ['graph_item' => $item])['txt_graph_items'];
 }
 
-// a VDEF item without a data source falls back to the first DEF, as the CDEF branch does
-$vdef                  = graph_region('/(\$vdef_string = str_replace\(\'CURRENT_DATA_SOURCE\', generate_graph_def_name\(\$cf_ds_cache[^\n]+)/',
-	['vdef_string' => 'CURRENT_DATA_SOURCE,MAXIMUM', 'cf_ds_cache' => ['7:1' => 3], 'cf_ds_key' => ':1']);
-$verdict['vdef_none'] = $vdef['vdef_string'];
+// a VDEF item without a data source reads an unknown CDEF of its own, not a DEF
+$vdef                  = graph_region('/(\$unknown_name = \'nodata\'.*?\$unknown_name, \$vdef_string\);)/s',
+	['vdef_string' => 'CURRENT_DATA_SOURCE,MAXIMUM', 'graph_defs' => '', 'i' => 4]);
+$verdict['vdef_none'] = [$vdef['vdef_string'], $vdef['graph_defs']];
 
 // each least squares variable uses the DEF of its own item
 $lsl = '/prediction\/trending\n(\t+\$def_name = .*?)\n\n\t+if \(\(str_contains\(\$cdef_string, \'\|query_ifHighSpeed/s';
@@ -139,5 +139,29 @@ foreach (['SLOPE', 'INT', 'CORREL', 'FUNCTION'] as $name) {
 
 $state                = graph_region($lsl, ['cdef_string' => 'CURRENT_DS_LSLSLOPE,COUNT,*,CURRENT_DS_LSLINT,+', 'cf_ds_cache' => ['7:1' => 0], 'cf_ds_key' => '7:1', 'graph_vdefs' => [], 'graph_defs' => '', 'special_def' => 1]);
 $verdict['lsl_pair']  = $state['cdef_string'];
+
+// A Max average GPRINT reads the AVERAGE DEF (a) and a later MAX line the MAX DEF (b).
+// Each item reuses a cached CDEF or VDEF only when it reads the same DEF.
+$cdef_key   = '/(\t+\$graph_cf  = \$graph_item\[\'cf_reference\'\];.*?\$cdef_cache_key = [^\n]+)/s';
+$vdef_key   = '/(\t+\$vdef_cache_key  = [^\n]+)/';
+$peak_cache = ['7:1' => 0, '7:3' => 1];
+$cdefs      = [];
+$vdefs      = [];
+$peak_items = [
+	'line_average'  => [1, 1],
+	'gprint_max'    => [1, 3],
+	'line_max'      => [3, 3],
+	'gprint_peak'   => [3, 3]
+];
+
+foreach ($peak_items as $name => [$reference, $function]) {
+	$peak_item = ['cf_reference' => $reference, 'consolidation_function_id' => $function, 'cdef_id' => 5, 'vdef_id' => 6, 'data_template_rrd_id' => 7];
+	$state     = graph_region($cdef_key, ['graph_item' => $peak_item, 'cf_ds_cache' => $peak_cache]);
+	$cdefs[$state['cdef_cache_key']] ??= generate_graph_def_name($peak_cache[$state['cf_ds_key']]);
+	$vdef_state = graph_region($vdef_key, ['graph_item' => $peak_item, 'cf_ds_key' => $state['cf_ds_key'], 'cf_id' => $state['cf_id']]);
+	$vdefs[$vdef_state['vdef_cache_key']] ??= $cdefs[$state['cdef_cache_key']];
+
+	$verdict['peak'][$name] = [$cdefs[$state['cdef_cache_key']], $vdefs[$vdef_state['vdef_cache_key']]];
+}
 
 print json_encode($verdict, JSON_THROW_ON_ERROR) . "\n";

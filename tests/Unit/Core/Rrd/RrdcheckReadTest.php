@@ -108,6 +108,26 @@ test('a silent RRDtool is given up after the time limit', function () {
 	}
 });
 
+test('waiting for RRDtool does not use the processor', function () {
+	[$process, $pipes] = open_answers([]);
+
+	$used = static function () : float {
+		$usage = getrusage();
+
+		return $usage['ru_utime.tv_sec'] + $usage['ru_stime.tv_sec'] + ($usage['ru_utime.tv_usec'] + $usage['ru_stime.tv_usec']) / 1000000;
+	};
+
+	try {
+		$before = $used();
+		rrdcheck_rrdtool_execute(['info', 'a.rrd'], $pipes, 1);
+
+		// a loop that polls the pipe uses the whole second
+		expect($used() - $before)->toBeLessThan(0.5);
+	} finally {
+		proc_terminate($process);
+	}
+});
+
 test('a silent RRDtool does not hold up the end of the check', function () {
 	$process = proc_open([PHP_BINARY, '-r', 'echo "ready\n"; sleep(6);'], [1 => ['pipe', 'w']], $pipes);
 

@@ -67,11 +67,14 @@ function draw_tree_items_filter(bool $render = false, string $url = '') : void {
 }
 function form_hidden_box(string $name, string $value, string $default) : void {
 }
-function db_fetch_cell(string $sql, string $column = '', bool $log = true) : mixed {
+function db_fetch_cell_prepared(string $sql, array $params = [], string $column = '', bool $log = true) : mixed {
 	if (str_starts_with($sql, 'SELECT leaf_type')) {
 		return TREE_ITEM_TYPE_HOST;
 	}
 
+	return db_fetch_cell($sql);
+}
+function db_fetch_cell(string $sql, string $column = '', bool $log = true) : mixed {
 	// the count query wraps the complete matching SQL, which is all we need
 	$GLOBALS['query'] = $sql;
 

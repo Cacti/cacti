@@ -37,9 +37,11 @@ final class NativeOperationsTest extends TestCase {
 
 	public function testAnalyze(): void {
 		$this->poller(2);
-		DB::$rows = ['SHOW TABLES' => [['table' => 'host'], ['table' => 'invalid name']]];
+		// a dotted name is one table, not a database and a table, so it is skipped too
+		DB::$rows = ['SHOW TABLES' => [['table' => 'host'], ['table' => 'invalid name'], ['table' => 'cacti.host']]];
 		$run      = $this->command(0, 'database:analyze', '--local');
 		self::assertStringContainsString('without writing to the binlog Successful', $run->output);
+		self::assertSame(2, substr_count($run->output, 'WARNING: Skipping a table whose name is not a plain identifier'));
 		self::assertSame([], DB::$actions);
 		DB::$success = false;
 		DB::$binlog  = false;
@@ -83,6 +85,15 @@ final class NativeOperationsTest extends TestCase {
 		self::assertStringContainsString("Table 'missing' does not exist", end(DB::$logs));
 	}
 
+	public function testConversionSkipsTableNamesThatAreNotPlainIdentifiers(): void {
+		$this->poller(1);
+		$table    = ['ENGINE' => 'InnoDB', 'TABLE_COLLATION' => 'latin1', 'TABLE_ROWS' => 5, 'ROW_FORMAT' => 'Dynamic'];
+		DB::$rows = ['information_schema.TABLES' => $table];
+		$run      = $this->command(0, 'database:convert-tables', '--utf8', '--table=host`; DROP TABLE user_auth; --');
+		self::assertStringContainsString('WARNING: Skipping a table whose name is not a plain identifier', $run->output);
+		self::assertSame([], DB::$writes);
+	}
+
 	public function testColumnMigration(): void {
 		$this->poller(2);
 		$medium   = ['Type' => 'mediumint(8) unsigned', 'Extra' => ''];
@@ -92,7 +103,8 @@ final class NativeOperationsTest extends TestCase {
 				['Field' => 'local_graph_id', 'Default' => '0'] + $medium,
 				['Field' => 'task_item_id', 'Null' => 'NO'] + $medium,
 				['Field' => 'local_graph_template_item_id', 'Type' => 'int(10) unsigned']
-			], 'FROM `plugin_stats' => [['Field' => 'local_graph_id', 'Null' => 'YES'] + $medium],
+			// another table may keep its own wider or signed id column, so only its mediumint is widened
+			], 'FROM `plugin_stats' => [['Field' => 'local_graph_id', 'Null' => 'YES'] + $medium, ['Field' => 'graph_id', 'Type' => 'bigint(20)', 'Null' => 'NO', 'Default' => '0', 'Extra' => '']],
 			'SHOW COLUMNS' => false];
 		$run = $this->command(0, 'database:fix-mediumint', '--debug');
 		self::assertStringContainsString('already converted', $run->output);
@@ -101,6 +113,8 @@ final class NativeOperationsTest extends TestCase {
 		self::assertSame(['0'], DB::$writes[0][1]);
 		self::assertStringEndsWith('NOT NULL', DB::$writes[0][0]);
 		self::assertStringEndsWith('DEFAULT NULL', DB::$writes[1][0]);
+		self::assertStringNotContainsString('graph_id`', str_replace('local_graph_id`', '', DB::$writes[1][0]));
+		self::assertStringContainsString('Column graph_id in Table plugin_stats is not a mediumint.', $run->output);
 		DB::$rows = ['SHOW TABLES' => false, 'SHOW COLUMNS' => []];
 		self::assertStringContainsString('adjusted on 0 Tables', $this->command(0, 'database:fix-mediumint', '--local')->output);
 	}

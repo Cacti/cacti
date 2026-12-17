@@ -142,3 +142,27 @@ test('a failed chunk stops the batch before later tuples are staged', function (
 		->and($conn->insert_attempts)->toBe(2)
 		->and($ids)->toBe([11]);
 });
+
+test('a replacement connection reads its own packet limit after disconnect', function () {
+	$output = str_repeat('x', 300);
+	$batch  = [
+		"(21,'first','2024-01-01 00:00:00','{$output}')",
+		"(22,'second','2024-01-01 00:00:00','{$output}')",
+	];
+
+	// PHP may immediately reuse the closed connection's object id.
+	$conn = new BoostPacketLookupPDO();
+	expect(boost_flush_output_batch($batch, $conn))->toBeTrue()
+		->and($conn->packet_lookups)->toBe(1);
+	unset($conn);
+
+	// The new limit forces two chunks. A stale limit would silently let
+	// the entire batch through the first insert.
+	$conn = new BoostFailingChunkPDO();
+	expect(boost_flush_output_batch($batch, $conn))->toBeFalse()
+		->and($conn->query('SELECT local_data_id FROM poller_output_boost')->fetchAll(PDO::FETCH_COLUMN))->toBe([21]);
+
+	expect(boost_flush_output_batch($batch, $conn))->toBeTrue()
+		->and($conn->query('SELECT local_data_id FROM poller_output_boost ORDER BY local_data_id')->fetchAll(PDO::FETCH_COLUMN))->toBe([21, 22])
+		->and($conn->insert_attempts)->toBe(4);
+});

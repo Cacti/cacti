@@ -47,7 +47,8 @@ class DbUpdateTableInvalidMetadataPDO extends DbUpdateTableRecordingPDO {
 		if (preg_match('/^SHOW\s+columns\b/i', ltrim($query))) {
 			$this->showColumnCalls++;
 
-			return parent::prepare("SELECT 'id' AS Field", $options);
+			// keep the bound LIKE term's placeholder so execute() still matches
+			return parent::prepare(str_contains($query, '?') ? "SELECT 'id' AS Field WHERE ? IS NOT NULL" : "SELECT 'id' AS Field", $options);
 		}
 
 		return parent::prepare($query, $options);

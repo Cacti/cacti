@@ -93,7 +93,7 @@ test('the push out sinks use only the validated local identifier', function () {
 	expect($update)->not->toBeFalse();
 	expect($guard)->toBeLessThan($select);
 	expect($guard)->toBeLessThan($update);
-	expect($body)->toContain("'SELECT local_graph_id,' . \$column_name . '");
+	expect($body)->toContain("'SELECT local_graph_id,' . \$column_name . \"");
 	expect($body)->toContain("SET ' . \$column_name . ' = ?");
 	expect($body)->not->toContain("SET ' . \$graph_input['column_name']");
 });

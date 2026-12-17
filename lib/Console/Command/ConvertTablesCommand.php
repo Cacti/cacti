@@ -188,6 +188,13 @@ final class ConvertTablesCommand extends VersionedCommand {
 					$canConvert = false;
 				}
 
+				// a table name cannot be bound, so only plain names are converted
+				if ($canConvert && !db_is_safe_identifier($table)) {
+					$this->emit($installer, $out, 'WARNING: Skipping a table whose name is not a plain identifier');
+
+					$canConvert = false;
+				}
+
 				if ($canConvert) {
 					if ((int) $tableData['TABLE_ROWS'] < $size || $force) {
 						$clauses = [];

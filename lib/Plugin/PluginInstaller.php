@@ -68,6 +68,7 @@ final class PluginInstaller {
 	private LoggerInterface $logger;
 	private \Closure $rename;
 	private \Closure $schemaSignature;
+	private \Closure $effectiveUser;
 
 	/**
 	 * @param string               $pluginsPath     The plugins directory.
@@ -77,11 +78,14 @@ final class PluginInstaller {
 	 * @param int                  $maxPluginBytes  The largest plugin directory that is archived before it is replaced.
 	 * @param int                  $maxArchiveBytes The largest compressed archive kept, so every archive can be restored.
 	 * @param \Closure|null        $schemaSignature Returns a fingerprint of the database columns, to tell whether a failed upgrade changed them.
+	 * @param \Closure|null        $effectiveUser   Returns the user id this process runs as.
 	 */
-	public function __construct(private string $pluginsPath = CACTI_PATH_PLUGINS, ?\Closure $lockFactory = null, ?LoggerInterface $logger = null, ?\Closure $rename = null, private int $maxPluginBytes = PluginArchive::MAX_SOURCE_BYTES, private int $maxArchiveBytes = PluginArchive::MAX_ARCHIVE_BYTES, ?\Closure $schemaSignature = null) {
+	public function __construct(private string $pluginsPath = CACTI_PATH_PLUGINS, ?\Closure $lockFactory = null, ?LoggerInterface $logger = null, ?\Closure $rename = null, private int $maxPluginBytes = PluginArchive::MAX_SOURCE_BYTES, private int $maxArchiveBytes = PluginArchive::MAX_ARCHIVE_BYTES, ?\Closure $schemaSignature = null, ?\Closure $effectiveUser = null) {
 		$this->lockFactory = $lockFactory ?? plugin_operation_lock(...);
 		$this->logger      = $logger ?? new \Cacti\Logging\Logger('PLUGIN');
 		$this->rename      = $rename ?? static fn (string $from, string $to) : bool => @rename($from, $to);
+
+		$this->effectiveUser = $effectiveUser ?? static fn () : int => function_exists('posix_geteuid') ? posix_geteuid() : -1;
 
 		$this->schemaSignature = $schemaSignature ?? static fn () : string => (string) db_fetch_cell("SELECT CONCAT(COUNT(*), ':', COALESCE(SUM(CRC32(CONCAT_WS(':', TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COALESCE(COLUMN_DEFAULT, '')))), 0))
 			FROM information_schema.COLUMNS
@@ -269,6 +273,8 @@ final class PluginInstaller {
 		$hash = hash('sha256', $archive);
 
 		return $this->locked('deploy', $plugin, $source, function () use ($plugin, $archive, $repositoryLayout, $expectedChecksum, $releaseTag, $allowDowngrade, $lastUpdated) : PluginResult {
+			$this->refuseForeignRoot($plugin);
+
 			/** @var \ArrayObject<string, int|null> $held */
 			$held = new \ArrayObject(['status' => null]);
 
@@ -329,7 +335,11 @@ final class PluginInstaller {
 				throw new PluginException(__('Plugin \'%s\' is not installed, so it cannot be upgraded.', $plugin));
 			}
 
-			$to      = (string) ($this->readInfo($this->pluginsPath . '/' . $plugin)['version'] ?? '');
+			// A failed upgrade puts the previous files back, so this is checked first.
+			$this->refuseForeignRoot($plugin);
+
+			$info    = $this->readInfo($this->pluginsPath . '/' . $plugin);
+			$to      = (string) ($info['version'] ?? '');
 			$pending = $this->currentPlan($plugin, $row);
 			$prior   = (int) $row['status'] === 3 ? 4 : (int) $row['status'];
 			$plan    = new PluginUpgradePlan($plugin, (string) $row['version'], $to, $pending->archiveId ?? 0, $pending->priorStatus ?? $prior);
@@ -339,6 +349,14 @@ final class PluginInstaller {
 				$this->restoreStatus($plugin, $plan->priorStatus);
 
 				return new PluginResult(true, __('Plugin \'%s\' is already at version %s.', $plugin, $to), $to, $to);
+			}
+
+			// The new version can need plugins the old one did not. Nothing has
+			// run yet, so the plugin keeps its status and the plan for a retry.
+			$errors = $this->preflight($info, true);
+
+			if ($errors !== []) {
+				throw new PluginException(__('Plugin \'%s\' cannot be upgraded. %s', $plugin, implode(' ', $errors)));
 			}
 
 			$report  = new PluginUpgradeReport();
@@ -387,6 +405,14 @@ final class PluginInstaller {
 
 			$report->finish(PluginUpgradeReport::SUCCEEDED);
 			$this->logger->notice(sprintf('Plugin upgrade plugin=%s from=%s to=%s steps=%s state=%s', $plugin, $plan->fromVersion, $plan->toVersion, $report->summary(), $report->state()));
+
+			$recorded = $this->installedVersion($plugin) ?? '';
+
+			// A step on the older contract can return without doing its work, for
+			// example on the command line, so do not report that as upgraded.
+			if ($recorded !== $plan->toVersion) {
+				return new PluginResult(true, __('Plugin \'%s\' files are at version %s, but the plugin still records version %s. It finishes the upgrade itself when one of its pages is opened.', $plugin, $plan->toVersion, $recorded), $plan->fromVersion, $plan->toVersion);
+			}
 
 			return new PluginResult(true, __('Plugin \'%s\' was upgraded from %s to %s.', $plugin, $plan->fromVersion, $plan->toVersion), $plan->fromVersion, $plan->toVersion);
 		});
@@ -650,6 +676,32 @@ final class PluginInstaller {
 	}
 
 	/**
+	 * Refuses to replace another user's plugin files as root.
+	 *
+	 * The new files would belong to root, and the web server could then not
+	 * read a private one such as config.php.
+	 *
+	 * @param string $plugin The plugin directory name.
+	 *
+	 * @throws PluginException When run as root over a directory root does not own.
+	 */
+	private function refuseForeignRoot(string $plugin) : void {
+		$directory = $this->pluginsPath . '/' . $plugin;
+
+		if (($this->effectiveUser)() !== 0 || !is_dir($directory)) {
+			return;
+		}
+
+		$owner = (int) fileowner($directory);
+
+		if ($owner !== 0) {
+			$account = function_exists('posix_getpwuid') ? posix_getpwuid($owner) : false;
+
+			throw new PluginException(__('Plugin \'%s\' files belong to user %s. Run this command as that user, not as root.', $plugin, $account === false ? (string) $owner : $account['name']));
+		}
+	}
+
+	/**
 	 * Sets a plugin's status and matches its hooks to it.
 	 *
 	 * @param string $plugin The plugin directory name.
@@ -771,9 +823,7 @@ final class PluginInstaller {
 			$staging = '';
 
 			// An exact restore must leave exactly the archived tree in place.
-			require_once CACTI_PATH_LIBRARY . '/poller.php';
-
-			if (!$keepLocal && $expectedChecksum !== null && md5sum_path($target) !== $expectedChecksum) {
+			if (!$keepLocal && $expectedChecksum !== null && !self::checksumMatches($target, $expectedChecksum)) {
 				throw new PluginException(__('The restored plugin directory does not match its archive.'), self::UNVERIFIED);
 			}
 
@@ -1197,11 +1247,65 @@ final class PluginInstaller {
 	 * @throws PluginException When the checksum is missing or differs.
 	 */
 	private function verifyChecksum(string $staging, string $expected) : void {
-		require_once CACTI_PATH_LIBRARY . '/poller.php';
-
-		if ($expected === '' || md5sum_path($staging) !== $expected) {
+		if (!self::checksumMatches($staging, $expected)) {
 			throw new PluginException(__('The plugin archive does not match its recorded checksum and was not restored.'));
 		}
+	}
+
+	/**
+	 * Whether a directory has the recorded checksum.
+	 *
+	 * @param string $directory The directory.
+	 * @param string $expected  The recorded dir_md5sum.
+	 *
+	 * @return bool True when it matches.
+	 */
+	private static function checksumMatches(string $directory, string $expected) : bool {
+		if ($expected === '') {
+			return false;
+		}
+
+		if (hash_equals($expected, self::directoryChecksum($directory))) {
+			return true;
+		}
+
+		// Archives taken before directoryChecksum() recorded an md5sum_path() value.
+		require_once CACTI_PATH_LIBRARY . '/poller.php';
+
+		return md5sum_path($directory) === $expected;
+	}
+
+	/**
+	 * Returns a checksum of the files under a directory.
+	 *
+	 * Paths are sorted, because the order a directory lists its entries in
+	 * differs between filesystems and an archive can be restored on another one.
+	 * Links are left out, as they are from an archive, and so is a checkout's
+	 * .git, because the plugin list takes this checksum of every plugin.
+	 * The dir_md5sum column holds 32 characters, so the hash is shortened.
+	 *
+	 * @param string $directory The directory.
+	 *
+	 * @return string The checksum, or an empty string when the directory cannot be read.
+	 */
+	public static function directoryChecksum(string $directory) : string {
+		if (!is_dir($directory) || !is_readable($directory)) {
+			return '';
+		}
+
+		$files    = [];
+		$filter   = new \RecursiveCallbackFilterIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS), static fn (\SplFileInfo $file) : bool => !$file->isLink() && $file->getFilename() !== '.git');
+		$iterator = new \RecursiveIteratorIterator($filter, \RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD);
+
+		foreach ($iterator as $file) {
+			if ($file->isFile()) {
+				$files[] = substr($file->getPathname(), strlen($directory)) . "\0" . ($file->isReadable() ? hash_file('sha256', $file->getPathname()) : '');
+			}
+		}
+
+		sort($files, SORT_STRING);
+
+		return substr(hash('sha256', implode("\n", $files)), 0, 32);
 	}
 
 	/**
@@ -1266,8 +1370,6 @@ final class PluginInstaller {
 	 * @return int The archive id.
 	 */
 	private function archiveCurrent(string $plugin, string $note) : int {
-		require_once CACTI_PATH_LIBRARY . '/poller.php';
-
 		$directory = $this->pluginsPath . '/' . $plugin;
 
 		if (is_link($directory) || !is_dir($directory)) {
@@ -1325,9 +1427,8 @@ final class PluginInstaller {
 	/**
 	 * Returns the checksum a restore of this archive will produce.
 	 *
-	 * The archive leaves out links, and the checksum depends on the order the
-	 * files were written, so it is taken from the archive extracted the way a
-	 * restore extracts it rather than from the live directory.
+	 * The live directory can change while it is archived, so the checksum is
+	 * taken from the archive extracted the way a restore extracts it.
 	 *
 	 * @param string $plugin  The plugin directory name.
 	 * @param string $archive The archive bytes.
@@ -1340,7 +1441,7 @@ final class PluginInstaller {
 		try {
 			self::applyDirectoryModes($this->extract(PluginArchive::entries($archive), $copy, true));
 
-			return (string) md5sum_path($copy);
+			return self::directoryChecksum($copy);
 		} finally {
 			$this->removeLeftover($copy);
 		}

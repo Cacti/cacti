@@ -1319,7 +1319,8 @@ function boost_display_run_status() : void {
 		} else {
 			$max_length = 0;
 		}
-		db_execute("REPLACE INTO settings (name, value) VALUES ('boost_max_output_length', '" . time() . ':' . $max_length . "')");
+		db_execute_prepared("REPLACE INTO settings (name, value) VALUES ('boost_max_output_length', ?)",
+			[time() . ':' . $max_length]);
 	} elseif (isset($parts[1])) {
 		$max_length = $parts[1];
 	} else {
@@ -1511,7 +1512,8 @@ function create_snmp_agent_cache_filter() : array {
 	global $item_rows;
 
 	$mibs = array_rekey(
-		db_fetch_assoc("SELECT 'any' AS id, '" . __esc('Any') . "' AS name UNION SELECT DISTINCT mib AS id, mib AS name FROM snmpagent_cache"),
+		db_fetch_assoc_prepared("SELECT 'any' AS id, ? AS name UNION SELECT DISTINCT mib AS id, mib AS name FROM snmpagent_cache",
+			[__('Any')]),
 		'id', 'name'
 	);
 
@@ -1696,9 +1698,10 @@ function create_snmp_agent_events_filter() : array {
 	$any = ['-1' => __('Any')];
 
 	$mibs = array_rekey(
-		db_fetch_assoc("SELECT 'any' AS id, '" . __esc('Any') . "' AS name
+		db_fetch_assoc_prepared("SELECT 'any' AS id, ? AS name
 			UNION
-			SELECT DISTINCT mib AS id, mib AS name FROM snmpagent_cache"),
+			SELECT DISTINCT mib AS id, mib AS name FROM snmpagent_cache",
+			[__('Any')]),
 		'id', 'name'
 	);
 

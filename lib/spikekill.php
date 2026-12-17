@@ -462,7 +462,7 @@ class spikekill {
 		// while stdout still goes to the xml file
 		$dump_output = [];
 		$dump_status = 0;
-		exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' dump ' . cacti_escapeshellarg($this->rrdfile) . ' 2>&1 > ' . cacti_escapeshellarg($xmlfile), $dump_output, $dump_status);
+		exec(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' dump ' . cacti_escapeshellarg($this->rrdfile) . ' 2>&1 > ' . cacti_escapeshellarg($xmlfile), $dump_output, $dump_status);
 		$dump_output = implode("\n", $dump_output);
 
 		// read the xml file into an array
@@ -825,7 +825,7 @@ class spikekill {
 
 		$response = [];
 		$status   = 0;
-		exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' restore -f -r ' . cacti_escapeshellarg($xmlfile) . ' ' . cacti_escapeshellarg($rrdfile) . ' 2>&1', $response, $status);
+		exec(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' restore -f -r ' . cacti_escapeshellarg($xmlfile) . ' ' . cacti_escapeshellarg($rrdfile) . ' 2>&1', $response, $status);
 
 		if ($status !== 0) {
 			$this->set_error(__('FATAL: RRDtool Command Failed.  Please verify that the RRDtool path is valid in Settings->Paths!'));

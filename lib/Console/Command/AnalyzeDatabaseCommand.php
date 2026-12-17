@@ -70,9 +70,12 @@ final class AnalyzeDatabaseCommand extends VersionedCommand {
 			foreach ($tables as $table) {
 				$tableName = (string) reset($table);
 
-				$identifier = db_format_qualified_identifier($tableName);
+				// a table name cannot be bound, so only plain names are analyzed
+				$identifier = db_is_safe_identifier($tableName) ? db_format_qualified_identifier($tableName) : false;
 
 				if ($identifier === false) {
+					$out->line('WARNING: Skipping a table whose name is not a plain identifier');
+
 					continue;
 				}
 

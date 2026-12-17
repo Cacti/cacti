@@ -76,6 +76,7 @@ final class LegacyCommandMap {
 		'sqltable_to_php'                   => 'developer:sql-table-to-php',
 		'structure_rra_paths'               => 'rrd:structure-paths',
 		'update_heartbeat'                  => 'rrd:update-heartbeat',
+		'update_traffic_legends_max_peak'   => 'graph-template:update-traffic-legends',
 		'upgrade_database'                  => 'database:upgrade',
 		'version'                           => 'system:version',
 	];

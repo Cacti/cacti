@@ -1,6 +1,6 @@
 # dispatch: cli/import_package.php lib/import.php lib/package.php
 import_export_files='^((data_source_profiles|templates_import|templates_export|package_import|automation_snmp|automation_tree_rules)\.php|cli/import_(template|package)\.php|tests/fixtures/Core/ImportExportPages\.php)'
-for mode in profile-messages public-key-details template-import-result template-dependencies import-column-headers package-preview-failure package-details-failure repository-import-selection export-type snmp-option-results template-temp-directory package-temp-directory package-diff-link tree-rule-import-form import-flags; do
+for mode in profile-messages public-key-details template-import-result template-dependencies import-column-headers package-preview-failure package-details-failure repository-import-selection export-type export-browser snmp-option-results template-temp-directory package-temp-directory package-diff-link tree-rule-import-form import-flags; do
 	run_php_probe tests/fixtures/Core/ImportExportPages.php "$import_export_files" "$mode"
 done
 run_php_probe tests/fixtures/Core/PackageTemplateResults.php '^(lib/import\.php|tests/fixtures/Core/PackageTemplateResults\.php)'

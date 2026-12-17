@@ -139,6 +139,58 @@ PHP;
 		library_expect(file_get_contents($destination . '/.htaccess'), 'Require all denied', 'Restore retains the plugin access-control file');
 		library_expect(db_fetch_cell_prepared('SELECT last_updated FROM plugin_config WHERE directory = ?', [$plugin]), '2026-01-02 03:04:05', 'Restore records the selected release timestamp');
 		library_expect(api_plugin_archive_restore($plugin, 'missing', 'available'), false, 'Missing catalog archive cannot report restoration');
+		cacti_fixture_source_function(CACTI_PATH_BASE . '/plugins.php', 'plugins_temp_table_exists', '');
+		cacti_fixture_source_function(CACTI_PATH_BASE . '/plugins.php', 'plugins_load_temp_table', '');
+		cacti_fixture_source_function(CACTI_PATH_BASE . '/plugins.php', 'update_show_current', '');
+		cacti_fixture_source_function(CACTI_PATH_BASE . '/plugins.php', 'format_archive_plugin_row', '');
+		cacti_fixture_source_function(CACTI_PATH_BASE . '/plugins.php', 'plugin_display_compat', '');
+		$missing_plugin = 'coveragecatalogmissing';
+		db_execute_prepared('INSERT INTO plugin_config (directory, name, status) VALUES (?, ?, ?)', [$missing_plugin, 'Missing directory fixture', 0]);
+		db_execute_prepared('INSERT INTO plugin_archive (plugin, description, author, webpage, version, compat, dir_md5sum, last_updated, archive_note, archive) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+			[$plugin, 'Catalog fixture', 'Cacti tests', 'https://example.invalid/catalog', '1', '1.3.0', '', '2026-01-02 03:04:05', '', 'fixture']);
+		db_execute_prepared('UPDATE plugin_config SET status = 3 WHERE directory = ?', [$plugin]);
+		$plugin_table = plugins_load_temp_table();
+
+		try {
+			library_expect(db_fetch_cell_prepared("SELECT dir_md5sum FROM $plugin_table WHERE plugin = ?", [$plugin]), Cacti\Plugin\PluginInstaller::directoryChecksum($destination), 'Plugin listing stores a checksum for the installed directory');
+			library_expect(db_fetch_cell_prepared("SELECT dir_md5sum FROM $plugin_table WHERE plugin = ?", [$missing_plugin]), '', 'Plugin listing clears a checksum when the installed directory is missing');
+		} finally {
+			db_execute("DROP TABLE $plugin_table");
+		}
+		$request                = $_REQUEST;
+		$session                = $_SESSION;
+		$cacti_request          = $_CACTI_REQUEST ?? [];
+		$_REQUEST               = ['state' => '8', 'filter' => '', 'rows' => '-1', 'page' => '1', 'type' => '-1', 'sort_column' => 'pi.plugin', 'sort_direction' => 'ASC'];
+		$_SESSION[SESS_USER_ID] = 1;
+		ob_start();
+
+		try {
+			update_show_current();
+			$page = ob_get_contents();
+		} finally {
+			ob_end_clean();
+			$_REQUEST       = $request;
+			$_SESSION       = $session;
+			$_CACTI_REQUEST = $cacti_request;
+		}
+		library_expect(str_contains($page, 'coveragecatalog'), true, 'The archived plugin page includes installed plugins in status 3');
+
+		// A repository without commits has no archive, and the rest of the catalog is still fetched.
+		foreach (['tarball' => [], 'branchtarball' => ['v1']] as $mode => $stored) {
+			db_execute_prepared('DELETE FROM plugin_available WHERE plugin = ?', [$plugin]);
+			file_put_contents($directory . '/mode', $mode);
+			ob_start();
+
+			try {
+				$result = plugin_fetch_latest_plugins($fetcher);
+				$output = ob_get_contents();
+			} finally {
+				ob_end_clean();
+			}
+			library_expect(is_array($result) && array_key_exists($plugin, $result), true, 'A missing archive does not stop the catalog fetch at ' . $mode);
+			library_expect(str_contains($output, "Plugin '$plugin' main was skipped"), true, 'A skipped branch is named to the operator at ' . $mode);
+			library_expect(array_column(db_fetch_assoc_prepared('SELECT tag_name FROM plugin_available WHERE plugin = ?', [$plugin]), 'tag_name'), $stored, 'Only entries with an archive are stored at ' . $mode);
+		}
 
 		foreach (['repositories', 'releases', 'contents', 'branch', 'branchcontents'] as $mode) {
 			db_execute_prepared('DELETE FROM plugin_available WHERE plugin = ?', [$plugin]);
@@ -174,6 +226,8 @@ PHP;
 		}
 		db_execute_prepared('DELETE FROM plugin_available WHERE plugin = ?', [$plugin]);
 		db_execute_prepared('DELETE FROM plugin_config WHERE directory = ?', [$plugin]);
+		db_execute_prepared('DELETE FROM plugin_archive WHERE plugin = ?', [$plugin]);
+		db_execute_prepared('DELETE FROM plugin_config WHERE directory = ?', ['coveragecatalogmissing']);
 
 		foreach ($previous as $option => $value) {
 			set_config_option($option, $value);
@@ -243,9 +297,9 @@ PHP;
 		foreach ([
 			'unset'         => [200, 'Base API Repository URL or User not being set'],
 			'contents'      => [302, 'Unable to get archive from GitHub/GitLab location.'],
-			'tarball'       => [302, 'Unable to get archive from GitHub/GitLab location.'],
+			'tarball'       => [200, 'main was skipped because its archive could not be downloaded.'],
 			'branch'        => [302, 'Unable to get develop repo data for plugin ' . $plugin],
-			'branchtarball' => [302, 'Unable to get archive from GitHub/GitLab location.'],
+			'branchtarball' => [200, 'main was skipped because its archive could not be downloaded.'],
 		] as $mode => [$status, $text]) {
 			db_execute_prepared('DELETE FROM plugin_available WHERE plugin = ?', [$plugin]);
 			set_config_option('github_user', $mode === 'unset' ? '' : $user);
@@ -255,7 +309,7 @@ PHP;
 			$response = (string) curl_exec($client);
 			library_expect(curl_getinfo($client, CURLINFO_RESPONSE_CODE), $status, 'Interactive catalog refresh status at ' . $mode);
 			library_expect(str_contains($response, $text), true, 'Interactive catalog refresh explains the failure at ' . $mode);
-			library_expect(preg_match('/^Location: plugins\.php\r?$/mi', $response), $status === 302 ? 1 : 0, 'Only a failed download returns to the plugin list at ' . $mode);
+			library_expect(preg_match('/^Location: plugins\.php\r?$/mi', $response), $status === 302 ? 1 : 0, 'Only a failed request returns to the plugin list at ' . $mode);
 			library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_available WHERE plugin = ?', [$plugin]), str_starts_with($mode, 'branch') ? 1 : 0, 'Only the completed release survives an interactive failure at ' . $mode);
 		}
 		$reports = glob($directory . '/coverage/*.json');

@@ -125,7 +125,7 @@ final class FixMediumintCommand extends VersionedCommand {
 				continue;
 			}
 
-			if ($this->updateColumns($table, array_values($knownColumns), $knownColumns, $debug, $out)) {
+			if ($this->updateColumns($table, array_values($knownColumns), $knownColumns, $debug, $out, true)) {
 				$total++;
 			}
 		}
@@ -136,8 +136,9 @@ final class FixMediumintCommand extends VersionedCommand {
 	/**
 	 * @param list<string>          $fields
 	 * @param array<string, string> $knownColumns
+	 * @param bool                  $onlyMediumint True for a table outside Cacti's list, which may keep its own wider or signed id columns.
 	 */
-	private function updateColumns(string $table, array $fields, array &$knownColumns, bool $debug, Console $out): bool {
+	private function updateColumns(string $table, array $fields, array &$knownColumns, bool $debug, Console $out, bool $onlyMediumint = false): bool {
 		$identifier = db_format_qualified_identifier($table);
 
 		if ($identifier === false) {
@@ -157,6 +158,14 @@ final class FixMediumintCommand extends VersionedCommand {
 
 		foreach (array_intersect($fields, array_keys($columns)) as $field) {
 			$attribs = $columns[$field];
+
+			if ($onlyMediumint && !str_contains((string) $attribs['Type'], 'mediumint')) {
+				if ($debug) {
+					$out->line("DEBUG: Column $field in Table $table is not a mediumint.");
+				}
+
+				continue;
+			}
 
 			if (str_contains((string) $attribs['Type'], 'int(10) unsigned') && !str_contains((string) $attribs['Type'], 'mediumint')) {
 				if ($debug) {

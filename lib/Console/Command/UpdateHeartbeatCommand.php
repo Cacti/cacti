@@ -242,7 +242,7 @@ final class UpdateHeartbeatCommand extends VersionedCommand {
 			$rrdPath = (string) $f['rrd'];
 
 			if (file_exists($rrdPath)) {
-				$command = cacti_escapeshellcmd($rrdtoolBin) . ' tune ' . cacti_escapeshellarg($rrdPath);
+				$command = cacti_escapeshellarg($rrdtoolBin) . ' tune ' . cacti_escapeshellarg($rrdPath);
 
 				foreach (explode(',', (string) $f['data_sources']) as $ds) {
 					$command .= ' --heartbeat ' . cacti_escapeshellarg($ds . ':' . $newHeartbeat);

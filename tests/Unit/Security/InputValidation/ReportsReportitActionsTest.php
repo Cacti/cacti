@@ -103,13 +103,15 @@ namespace CactiReportsListReview {
 	function cacti_validate_sort_column(string $column, array $allowed, string $default = '') : string {
 		return in_array($column, $allowed, true) ? $column : $default;
 	}
-	function db_fetch_cell($sql) {
-		$GLOBALS['reports_list_sql'][] = $sql;
+	function db_fetch_cell_prepared($sql, $params = []) {
+		$GLOBALS['reports_list_sql'][]    = $sql;
+		$GLOBALS['reports_list_params'][] = $params;
 
 		return 0;
 	}
-	function db_fetch_assoc($sql) {
-		$GLOBALS['reports_list_sql'][] = $sql;
+	function db_fetch_assoc_prepared($sql, $params = []) {
+		$GLOBALS['reports_list_sql'][]    = $sql;
+		$GLOBALS['reports_list_params'][] = $params;
 
 		return [];
 	}
@@ -189,6 +191,7 @@ namespace {
 		$GLOBALS['reports_list_admin']    = $admin;
 		$GLOBALS['reports_list_access']   = $access;
 		$GLOBALS['reports_list_sql']      = [];
+		$GLOBALS['reports_list_params']   = [];
 		$GLOBALS['reports_list_request']  = $request + ['filter' => '', 'status' => '-1', 'rows' => '-1', 'page' => 1, 'sort_direction' => 'ASC'];
 
 		ob_start();
@@ -311,6 +314,19 @@ namespace {
 				->and($sql)->not->toContain('user_auth.id');
 		}
 	})->with(['all' => '-1', 'classic' => 'reports', 'reportit' => 'reportit']);
+
+	test('the name filter is bound once for each select that carries it', function (string $type, int $binds) {
+		$filter  = "x' OR 1=1 -- %";
+		$queries = reports_list_queries(true, 'admin', ['report_type' => $type, 'filter' => $filter, 'sort_column' => 'name']);
+
+		expect($queries)->toHaveCount(2);
+
+		foreach ($queries as $i => $sql) {
+			expect($sql)->not->toContain('OR 1=1')
+				->and(substr_count($sql, 'report.name LIKE ?'))->toBe($binds)
+				->and($GLOBALS['reports_list_params'][$i])->toBe(array_fill(0, $binds, '%' . $filter . '%'));
+		}
+	})->with(['all' => ['-1', 2], 'classic' => ['reports', 1], 'reportit' => ['reportit', 1]]);
 
 	test('the ReportIt list is empty without the plugin or a ReportIt realm', function () {
 		expect(reports_list_queries(true, '', ['report_type' => 'reportit']))->toBe([])
