@@ -2296,8 +2296,13 @@ function xml_to_data_source_profile($hash, &$xml_array, &$hash_cache, $import_as
 		if (!$preview_only) {
 			$dsp_id = sql_save($save, 'data_source_profiles');
 
-			/* the Data Templates keep the profile that was selected for the import */
+			/* the Data Templates keep the profile that was selected for the import, and the report shows the failure */
 			if (empty($dsp_id)) {
+				$import_debug_info['type']   = 'new';
+				$import_debug_info['hash']   = $new_hash;
+				$import_debug_info['title']  = $xml_array['name'] . ' (imported)';
+				$import_debug_info['result'] = 'fail';
+
 				return false;
 			}
 

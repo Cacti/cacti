@@ -59,3 +59,11 @@ test('an object whose rows are all saved is imported', function (array $case) {
 		->and($verdict['result'])->toBeArray()
 		->and($verdict['tables'][$case['parent']])->toHaveCount(1);
 })->with(import_save_dataset());
+
+test('a Data Source Profile that is not saved is reported as failed', function () {
+	$verdict = import_object_run(import_object_cases()['data source profile'], array('save_fails' => array('data_source_profiles'), 'read_globals' => array('import_debug_info')));
+
+	expect($verdict['error'])->toBeNull()
+		->and($verdict['result'])->toBeFalse()
+		->and($verdict['globals']['import_debug_info'])->toBe(array('type' => 'new', 'hash' => str_repeat('f', 32), 'title' => 'Demo (imported)', 'result' => 'fail'));
+});
