@@ -766,7 +766,15 @@ function get_data_query_array($snmp_query_id) {
 
 		query_debug_timer_offset('data_query', __esc('Found data query XML file at \'%s\'', $xml_file_path));
 
-		$data = implode('',file($xml_file_path));
+		/* a file that exists but cannot be read is no data query, as a missing one */
+		$lines = file($xml_file_path);
+
+		if ($lines === false) {
+			query_debug_timer_offset('data_query', __esc('Could not read data query XML file at \'%s\'', $xml_file_path));
+			return array();
+		}
+
+		$data = implode('', $lines);
 
 		$xml_data = xml2array($data);
 
@@ -920,14 +928,14 @@ function query_script_host($host_id, $snmp_query_id) {
 				if (cacti_sizeof($script_data_array)) {
 					foreach ($script_data_array as $element) {
 						// We have two spellings for 'delimiter' so keep both for backward compatibility
-						if (isset($script_queries['output_delimeter']) && preg_match("/(.*?)" . preg_quote($script_queries['output_delimeter']) . "(.*)/", $element, $matches)) {
+						if (isset($script_queries['output_delimeter']) && preg_match("/(.*?)" . preg_quote($script_queries['output_delimeter'], '/') . "(.*)/", $element, $matches)) {
 							$script_index = $matches[1];
 							$field_value  = $matches[2];
 
 							$output_array[] = data_query_format_record($host_id, $snmp_query_id, $field_name, $rewrite_value, $field_value, $script_index, '');
 
 							debug_log_insert('data_query', __esc('Found item [%s=\'%s\'] index: %s', $field_name, $field_value, $script_index));
-						} elseif (isset($script_queries['output_delimiter']) && preg_match("/(.*?)" . preg_quote($script_queries['output_delimiter']) . "(.*)/", $element, $matches)) {
+						} elseif (isset($script_queries['output_delimiter']) && preg_match("/(.*?)" . preg_quote($script_queries['output_delimiter'], '/') . "(.*)/", $element, $matches)) {
 							$script_index = $matches[1];
 							$field_value  = $matches[2];
 
