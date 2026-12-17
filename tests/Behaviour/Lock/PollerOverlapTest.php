@@ -190,9 +190,9 @@ test('an overlap within a cron interval of the last start stays quiet even with 
 		->and((int) $this->db->query("SELECT COUNT(*) FROM settings WHERE name = 'run_lock_alert_stuck_poller.1'")->fetchColumn())->toBe(0);
 });
 
-test('an overlap is not reported as stuck when both intervals are set to zero', function () {
-	// Given poller and cron intervals stored as 0, and a last start an hour ago
-	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 3600), ('poller_interval', '0'), ('cron_interval', '0')");
+test('intervals stored as zero are read as the five minutes the poller then runs on', function () {
+	// Given poller and cron intervals stored as 0, and a last start seven minutes ago
+	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 420), ('poller_interval', '0'), ('cron_interval', '0')");
 	$running = LockProcess::holder('file', 'cacti.run.poller.1', 'try', 120, env: $this->lockEnv);
 	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
 
@@ -200,10 +200,17 @@ test('an overlap is not reported as stuck when both intervals are set to zero', 
 	$second = poller_overlap_run($this->root);
 	$second->wait(120);
 
-	// Then the refusal is not escalated to a stuck-poller alert
+	// Then the overlap is within two five-minute cycles and not reported as stuck
 	expect($second->errorOutput())->toContain('Poller[1] is still running from an earlier start, exiting without collecting')
 		->and($second->output())->not->toContain('WARNING: Poller[1] has not completed a start for')
 		->and((int) $this->db->query("SELECT COUNT(*) FROM settings WHERE name = 'run_lock_alert_stuck_poller.1'")->fetchColumn())->toBe(0);
+
+	// And an hour-old start on the same settings still is
+	$this->db->exec("UPDATE settings SET value = UNIX_TIMESTAMP() - 3600 WHERE name = 'poller_lastrun_1'");
+	$third = poller_overlap_run($this->root);
+	$third->wait(120);
+
+	expect($third->output())->toContain('WARNING: Poller[1] has not completed a start for');
 });
 
 test('a poller run that has blocked later starts for over two intervals is reported', function () {
