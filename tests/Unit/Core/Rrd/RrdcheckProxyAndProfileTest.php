@@ -125,7 +125,8 @@ function rrdcheck_proxy_run($files, $profiles, $proxy) {
 		'messages' => array()
 	);
 
-	$GLOBALS['rrd_files'] = 0;
+	$GLOBALS['config']['cacti_server_os'] = 'unix';
+	$GLOBALS['rrd_files']                 = 0;
 	$GLOBALS['type']      = '';
 
 	do_rrdcheck(1);

@@ -137,13 +137,12 @@ function rrdclean_error_handler($errno, $errmsg, $filename, $linenum, $vars = []
 		E_USER_NOTICE       => 'User Notice',
 		E_DEPRECATED        => 'Deprecated',
 		E_USER_DEPRECATED   => 'User Deprecated',
-		#			E_STRICT            => 'Runtime Notice',
-		#			E_RECOVERABLE_ERROR => 'Catchable Fatal Error'
+		E_RECOVERABLE_ERROR => 'Catchable Fatal Error'
 
 		);
 
 		/* create an error string for the log */
-		$err = "ERRNO:'"  . $errno   . "' TYPE:'"    . $errortype[$errno] .
+		$err = "ERRNO:'"  . $errno   . "' TYPE:'"    . (isset($errortype[$errno]) ? $errortype[$errno] : 'Unknown error ' . $errno) .
 		"' MESSAGE:'" . $errmsg  . "' IN FILE:'" . $filename .
 		"' LINE NO:'" . $linenum . "'";
 
