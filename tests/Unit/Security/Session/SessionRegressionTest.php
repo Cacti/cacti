@@ -141,9 +141,10 @@ test('GHSA-6rvg: guest session wipe is gated by get_guest_account comparison', f
 	expect($includeAuthSource)->toContain("if (get_guest_account() === \$_SESSION['sess_user_id']) {");
 });
 
-test('GHSA-6rvg: guest wipe chain is kill -> destroy -> start', function () use ($includeAuthSource) {
-	// Locate the exact guest-gated block and confirm the three calls
-	// appear in the required order inside it.
+test('GHSA-6rvg: guest wipe chain is kill -> destroy -> start -> regenerate', function () use ($includeAuthSource) {
+	// Locate the exact guest-gated block and confirm the calls appear in
+	// the required order inside it. The destroy ends the session, so the
+	// new id is made after the session is started again.
 	$gate = "if (get_guest_account() === \$_SESSION['sess_user_id']) {";
 	$pos  = strpos($includeAuthSource, $gate);
 	expect($pos)->not->toBeFalse();
@@ -151,14 +152,17 @@ test('GHSA-6rvg: guest wipe chain is kill -> destroy -> start', function () use 
 	$block = substr($includeAuthSource, $pos, 400);
 	expect($block)->toContain("kill_session_var('sess_user_id')");
 	expect($block)->toContain('cacti_session_destroy();');
-	expect($block)->toContain('cacti_session_start(true);');
+	expect($block)->toContain('cacti_session_start();');
+	expect($block)->toContain('cacti_session_regenerate();');
 
-	$killPos    = strpos($block, "kill_session_var('sess_user_id')");
-	$destroyPos = strpos($block, 'cacti_session_destroy();');
-	$startPos   = strpos($block, 'cacti_session_start(true);');
+	$killPos       = strpos($block, "kill_session_var('sess_user_id')");
+	$destroyPos    = strpos($block, 'cacti_session_destroy();');
+	$startPos      = strpos($block, 'cacti_session_start();');
+	$regeneratePos = strpos($block, 'cacti_session_regenerate();');
 
 	expect($killPos)->toBeLessThan($destroyPos);
 	expect($destroyPos)->toBeLessThan($startPos);
+	expect($startPos)->toBeLessThan($regeneratePos);
 });
 
 test('GHSA-6rvg: guest wipe only fires when no guest_account flag is set', function () use ($includeAuthSource) {
@@ -171,10 +175,10 @@ test('GHSA-6rvg: guest wipe only fires when no guest_account flag is set', funct
 // guest cookie cannot be reused post-login.
 test('GHSA-rx6j: guest-to-auth transition destroys then restarts the session', function () use ($includeAuthSource) {
 	expect($includeAuthSource)->toContain('cacti_session_destroy();');
-	expect($includeAuthSource)->toContain('cacti_session_start(true);');
+	expect($includeAuthSource)->toContain('cacti_session_start();');
 
 	$destroyPos = strpos($includeAuthSource, 'cacti_session_destroy();');
-	$restartPos = strpos($includeAuthSource, 'cacti_session_start(true);');
+	$restartPos = strpos($includeAuthSource, 'cacti_session_start();');
 	expect($destroyPos)->not->toBeFalse();
 	expect($restartPos)->not->toBeFalse();
 	expect($destroyPos)->toBeLessThan($restartPos);
