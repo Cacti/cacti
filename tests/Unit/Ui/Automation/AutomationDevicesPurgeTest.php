@@ -19,3 +19,23 @@ test('the Purge button sends the network the purge handler reads', function (): 
 	expect($button[1])->toContain($read[1] . ": \$('#network').val()")
 		->and($button[1])->not->toContain('network_id:');
 });
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+
+test('Purge deletes only the posted network', function (): void {
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/automation_devices_purge_probe.php', ['5']);
+	expect($result['writes'])->toBe([['DELETE FROM automation_devices WHERE network_id = ?', [5]]])
+		->and($result['location'])->toBe('Location: automation_devices.php?header=false');
+});
+
+test('Purge with Any posted empties the table', function (): void {
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/automation_devices_purge_probe.php', ['-1']);
+	expect($result['writes'])->toBe([['TRUNCATE TABLE automation_devices', []]]);
+});
+
+test('Purge without a posted network deletes nothing', function (): void {
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/automation_devices_purge_probe.php', ['missing']);
+	expect($result['writes'])->toBe([])
+		->and($result['messages'])->toBe(['purge_network_missing'])
+		->and($result['location'])->toBe('Location: automation_devices.php?header=false');
+});

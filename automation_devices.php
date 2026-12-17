@@ -746,6 +746,15 @@ function export_discovery_results() {
  * @return void No value is returned.
  */
 function purge_discovery_results() {
+	/* the stored filter may be Any from another tab, so purge only the network the button posted */
+	if (!isset($_POST['network'])) {
+		raise_message('purge_network_missing', __('No Network was selected to Purge.'), MESSAGE_LEVEL_ERROR);
+
+		header('Location: automation_devices.php?header=false');
+
+		exit;
+	}
+
 	get_filter_request_var('network');
 
 	if (get_request_var('network') > 0) {
