@@ -1581,7 +1581,7 @@ function db_table_exists($table, $log = true, $db_conn = false) {
 	}
 
 	// Separate the database from the table and remove backticks
-	preg_match("/([`]{0,1}(?<database>[\w_]+)[`]{0,1}\.){0,1}[`]{0,1}(?<table>[\w_]+)[`]{0,1}/", $table, $matches);
+	preg_match("/^([`]{0,1}(?<database>[\w_]+)[`]{0,1}\.){0,1}[`]{0,1}(?<table>[\w_]+)[`]{0,1}$/D", $table, $matches);
 
 	if ($matches !== false && array_key_exists('table', $matches)) {
 		$sql = 'SHOW TABLES LIKE \'' . $matches['table'] . '\'';
@@ -2691,9 +2691,7 @@ function db_replace($table_name, $array_items, $keyCols, $db_conn = false) {
 
 	cacti_log("DEVEL: SQL Replace on table '$table_name': '" . serialize($log_items) . "'", false, 'DBCALL', POLLER_VERBOSITY_DEVDBG);
 
-	_db_replace($db_conn, $table_name, $array_items, $keyCols);
-
-	return db_fetch_insert_id($db_conn);
+	return _db_replace($db_conn, $table_name, $array_items, $keyCols);
 }
 
 /**
@@ -2740,11 +2738,19 @@ function _db_replace($db_conn, $table, $fieldArray, $keyCols) {
 		}
 	}
 
+	$table_identifier = db_format_qualified_identifier($table);
+
+	if ($table_identifier === false) {
+		cacti_log('ERROR: SQL Save refused a table name that is not an identifier', false, 'DBCALL');
+
+		return false;
+	}
+
 	if (!is_array($keyCols)) {
 		$keyCols = array($keyCols);
 	}
 
-	$sql  = "INSERT INTO $table (";
+	$sql  = "INSERT INTO $table_identifier (";
 	$sql2 = '';
 	$sql3 = '';
 
@@ -2782,6 +2788,8 @@ function _db_replace($db_conn, $table, $fieldArray, $keyCols) {
 	if (!$return_code) {
 		$col_names = implode(', ', array_keys($fieldArray));
 		cacti_log("ERROR: SQL Save Failed for Table '$table'.  Columns: '$col_names'", false, 'DBCALL');
+
+		return false;
 	}
 
 	return db_fetch_insert_id($db_conn);
@@ -2875,6 +2883,10 @@ function sql_save($array_items, $table_name, $key_cols = 'id', $autoinc = true, 
 	}
 
 	$replace_result = _db_replace($db_conn, $table_name, $array_items, $key_cols);
+
+	if ($replace_result === false) {
+		return false;
+	}
 
 	/* get the last AUTO_ID and return it */
 	if (!$replace_result || db_fetch_insert_id($db_conn) == '0') {

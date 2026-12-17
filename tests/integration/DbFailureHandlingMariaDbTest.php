@@ -156,3 +156,49 @@ describe('a deadlock inside a transaction', function () {
 			->and(value($this->database, 2))->toBe(0);
 	});
 });
+
+describe('a statement that fails', function () {
+	beforeEach(function () {
+		$this->admin->exec("CREATE TRIGGER `{$this->database}`.`refuse_note` BEFORE INSERT ON `{$this->database}`.`note` FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'refused'");
+	});
+
+	it('is not reported as a saved row by sql_save', function () {
+		expect(\sql_save(['id' => 5, 'name' => 'refused'], 'note'))->toBeFalse()
+			->and(\sql_save(['id' => 0, 'name' => 'refused'], 'note'))->toBeFalse();
+	});
+
+	it('is not reported as an insert id by db_replace', function () {
+		// a successful insert first, whose id must not be returned for the failed one
+		$this->admin->exec("CREATE TABLE `{$this->database}`.`stamp` (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY) ENGINE=InnoDB");
+
+		expect(\db_execute('INSERT INTO stamp () VALUES ()'))->toBeTrue()
+			->and(\db_fetch_insert_id())->toBe('1');
+
+		expect(\db_replace('note', ['id' => 0, 'name' => "'refused'"], 'id'))->toBeFalse();
+	});
+});
+
+describe('a table name', function () {
+	it('that is not an identifier is refused by sql_save and db_replace', function (string $table) {
+		$GLOBALS['database_last_error'] = '';
+
+		// refused before any statement is sent, so the server reports no error
+		expect(\db_table_exists($table))->toBeFalse()
+			->and(\sql_save(['id' => 9, 'name' => 'x'], $table))->toBeFalse()
+			->and(\sql_save([], $table))->toBeFalse()
+			->and(\db_replace($table, ['id' => 9], 'id'))->toBeFalse()
+			->and($GLOBALS['database_last_error'])->toBe('')
+			->and(admin()->query("SELECT COUNT(*) FROM `{$this->database}`.`note` WHERE id = 9")->fetchColumn())->toBe(0);
+	})->with([
+		'with a space'       => ['note note'],
+		'with a parenthesis' => ['note()'],
+	]);
+
+	it('that is a reserved word is quoted by db_replace', function () {
+		$this->admin->exec("CREATE TABLE `{$this->database}`.`order` (id INT UNSIGNED NOT NULL PRIMARY KEY, name VARCHAR(20) NOT NULL DEFAULT '') ENGINE=InnoDB");
+
+		\db_replace('order', ['id' => 4, 'name' => "'kept'"], 'id');
+
+		expect(admin()->query("SELECT name FROM `{$this->database}`.`order` WHERE id = 4")->fetchColumn())->toBe('kept');
+	});
+});
