@@ -922,6 +922,7 @@ switch ($scenario) {
 		break;
 	case 'grow_right_pane_tree':
 	case 'site_graphs':
+	case 'host_group_data':
 		define('CACTI_PATH_INCLUDE', $repo . '/include');
 		define('CACTI_PATH_LIBRARY', $repo . '/lib');
 		define('CACTI_PATH_URL', '/');
@@ -978,6 +979,26 @@ switch ($scenario) {
 			}
 
 			print json_encode($wheres);
+
+			break;
+		}
+
+		if ($scenario === 'host_group_data') {
+			$panes = [];
+
+			foreach (['gt:4', 'dq:6', 'dq:0', 'dqi:6:eth0', 'dqi:6', 'gt:abc', 'dqi:x:1'] as $hgd) {
+				$GLOBALS['right_pane'] = ['type' => 'site', 'request' => ['hgd' => $hgd]];
+
+				ob_start();
+				TreeRightPaneProbe\grow_right_pane_tree(1, 10, $hgd);
+				$html = (string) ob_get_clean();
+
+				preg_match("/<div class='tableHeaderGraph left'><span>(.*?)<\/span><\/div>/", $html, $title);
+
+				$panes[$hgd] = [$title[1] ?? null, $GLOBALS['right_pane']['graphs_where']];
+			}
+
+			print json_encode($panes);
 
 			break;
 		}

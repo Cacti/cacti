@@ -336,3 +336,18 @@ test('a site shows the graphs of every template until a template is selected', f
 		['7,8', $site . ' AND (gl.graph_template_id IN (7,8))', $site . ' AND (gl.graph_template_id IN (7,8))'],
 	]);
 });
+
+test('the tree pane titles and filters site graphs by each host grouping selector (#7448)', function () use ($probe) : void {
+	$title = '<i class="bold">Tree:</i> Main Tree > <i class="bold">Site:</i>&nbsp;Main Site > <i class="bold">Leaf:</i> Edge';
+	$group = $title . ' >  <i class="bold">Graph Template:</i> ';
+
+	expect(cacti_test_isolated_probe($probe, ['host_group_data']))->toBe([
+		'gt:4'       => [$group . 'Template 4', 'gl.graph_template_id = 4'],
+		'dq:6'       => [$group . 'Query 6', 'gl.snmp_query_id = 6'],
+		'dq:0'       => [$group . 'Non Query Based', 'gl.snmp_query_id = 0'],
+		'dqi:6:eth0' => [$group . 'Query 6-> Index eth0 of query 6', "gl.snmp_query_id = 6 AND snmp_index = 'eth0'"],
+		'dqi:6'      => [$group . 'Query 6-> Template Based', "gl.snmp_query_id = 6 AND snmp_index = ''"],
+		'gt:abc'     => [$title, ''],
+		'dqi:x:1'    => [$title, ''],
+	]);
+});
