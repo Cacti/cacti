@@ -879,11 +879,22 @@ function rrdcheck_boost_bottom() {
 			sleep(2);
 		}
 
-		// delete old data
-		db_execute('DELETE FROM rrdcheck WHERE test_date < DATE_SUB(NOW(), INTERVAL 7 DAY)');
+		rrdcheck_purge_old_findings();
 
 		rrdcheck_log_statistics('BOOST');
 	}
+}
+
+/**
+ * Deletes RRDcheck findings older than the seven day retention window. Shared by the periodic
+ * check in poller_rrdcheck.php and the Boost handoff in rrdcheck_boost_bottom(), and called only
+ * after their children have finished writing findings. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @return void
+ */
+function rrdcheck_purge_old_findings() {
+	db_execute('DELETE FROM rrdcheck WHERE test_date < DATE_SUB(NOW(), INTERVAL 7 DAY)');
 }
 
 /**
