@@ -379,7 +379,7 @@ function html_graph_area(array &$graph_array, string $no_graphs_message = '', st
 					WHERE gl.id = ?',
 					[$graph['local_graph_id']]);
 
-				if (!is_array($gdata) || !cacti_sizeof($gdata)) {
+				if (!cacti_sizeof($gdata)) {
 					continue;
 				}
 
@@ -1738,7 +1738,7 @@ function is_menu_pick_active(string $menu_url) : bool {
 		} else {
 			return false;
 		}
-	} elseif (!is_array($url_array) || !cacti_sizeof($url_array)) {
+	} elseif (!cacti_sizeof($url_array)) {
 		// break out the URL and variables
 		$url_array = parse_url($_SERVER['REQUEST_URI']);
 
