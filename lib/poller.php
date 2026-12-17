@@ -3591,11 +3591,60 @@ function cacti_process_registry_table_state() {
 }
 
 /**
+ * Whether a state read by cacti_process_registry_table_state() describes the current shape of the
+ * process registry table. Used as part of Cacti's lib functionality.
+ *
+ * @param array $state The engine and task key count of the table.
+ *
+ * @return bool True when the table is InnoDB and has the unique task key.
+ */
+function cacti_process_registry_table_is_current($state) {
+	return cacti_sizeof($state)
+		&& strcasecmp((string) $state['engine'], 'InnoDB') == 0
+		&& $state['task_key'] > 0;
+}
+
+/**
+ * The statement that creates an empty process registry table in its current shape, matching
+ * cacti.sql. Used as part of Cacti's lib functionality.
+ *
+ * @param string $table The name of the table to create.
+ *
+ * @return string The CREATE TABLE statement.
+ */
+function cacti_process_registry_table_sql($table) {
+	return "CREATE TABLE IF NOT EXISTS `$table` (
+		`id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		`pid` int(10) unsigned NOT NULL DEFAULT 0,
+		`tasktype` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		`taskname` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		`taskid` int(10) unsigned NOT NULL DEFAULT 0,
+		`timeout` int(10) unsigned DEFAULT 300,
+		`connection_id` bigint(20) unsigned NOT NULL DEFAULT 0,
+		`started` timestamp NOT NULL DEFAULT current_timestamp(),
+		`last_update` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00',
+		PRIMARY KEY (`pid`,`tasktype`,`taskname`,`taskid`),
+		UNIQUE KEY `task` (`tasktype`,`taskname`,`taskid`),
+		KEY `tasktype` (`tasktype`),
+		KEY `id` (`id`))
+		ENGINE=InnoDB
+		ROW_FORMAT=Dynamic
+		COMMENT='Stores Process Status for Cacti Background Processes'";
+}
+
+/**
  * Make sure only one row can exist per task and that the registry is replicated on a database
  * cluster. The table shipped as a MEMORY table keyed on the pid, so two processes could both
  * register one task, and each node of a cluster kept its own copy. The table is converted here,
- * from the registration path, and not by an upgrade step. Used as part of Cacti's lib
- * functionality.
+ * from the registration path, and not only by an upgrade step.
+ *
+ * A MEMORY table is not replicated on a Galera cluster, so every node holds its own rows. An
+ * in-place ALTER would carry each node's rows into the replicated table, and the next
+ * registration of one of those tasks on another node would fail there on the task key and evict
+ * that node. Registrations are transient, so a MEMORY table is replaced by an empty InnoDB table
+ * instead: the new table is created, swapped in with one RENAME, and the old table dropped. All
+ * three are DDL, which a cluster replicates. An InnoDB table is already replicated, so it is
+ * changed in place. Used as part of Cacti's lib functionality.
  *
  * @return bool True when the table is InnoDB and has the unique task key.
  */
@@ -3612,44 +3661,55 @@ function cacti_process_registry_ensure_table() {
 		return false;
 	}
 
-	$needs_engine = strcasecmp((string) $state['engine'], 'InnoDB') != 0;
-	$needs_key    = $state['task_key'] == 0;
-
-	if (!$needs_engine && !$needs_key) {
+	if (cacti_process_registry_table_is_current($state)) {
 		$ready = true;
 
 		return true;
 	}
 
-	$changes = array();
+	/* processes on this database server convert the table one at a time; where the lock is not
+	 * available, as on some clusters, the conversion still runs and the result is judged below */
+	$locked  = db_fetch_cell("SELECT GET_LOCK('cacti_process_registry_convert', 10)", '', false);
+	$changed = false;
 
-	if ($needs_engine) {
-		$changes[] = 'ENGINE=InnoDB';
-	}
-
-	if ($needs_key) {
-		/* the key cannot be added while two rows describe one task; keep the newest */
-		db_execute('DELETE older
-			FROM processes AS older
-			INNER JOIN processes AS newer
-			ON older.tasktype = newer.tasktype
-			AND older.taskname = newer.taskname
-			AND older.taskid = newer.taskid
-			AND older.id < newer.id', false);
-
-		$changes[] = 'ADD UNIQUE KEY `task` (`tasktype`, `taskname`, `taskid`)';
-	}
-
-	/* another process may be making the same change; judge by the result, not the return */
-	db_execute('ALTER TABLE processes ' . implode(', ', $changes), false);
-
+	/* another process may have converted the table while this one waited */
 	$state = cacti_process_registry_table_state();
-	$ready = cacti_sizeof($state) && strcasecmp((string) $state['engine'], 'InnoDB') == 0 && $state['task_key'] > 0;
 
-	if ($ready) {
-		cacti_log('NOTE: Process registry table converted to InnoDB with a unique task key', false, 'POLLER');
-	} else {
+	if (cacti_sizeof($state) && !cacti_process_registry_table_is_current($state)) {
+		$changed = true;
+
+		if (strcasecmp((string) $state['engine'], 'InnoDB') != 0) {
+			/* a swap that was interrupted can leave either table behind */
+			db_execute('DROP TABLE IF EXISTS processes_old', false);
+			db_execute('DROP TABLE IF EXISTS processes_new', false);
+			db_execute(cacti_process_registry_table_sql('processes_new'), false);
+			db_execute('RENAME TABLE processes TO processes_old, processes_new TO processes', false);
+			db_execute('DROP TABLE IF EXISTS processes_old', false);
+		} else {
+			/* the key cannot be added while two rows describe one task; keep the newest */
+			db_execute('DELETE older
+				FROM processes AS older
+				INNER JOIN processes AS newer
+					ON older.tasktype = newer.tasktype
+					AND older.taskname = newer.taskname
+					AND older.taskid = newer.taskid
+					AND older.id < newer.id', false);
+
+			db_execute('ALTER TABLE processes ADD UNIQUE KEY `task` (`tasktype`, `taskname`, `taskid`)', false);
+		}
+	}
+
+	if ($locked == 1) {
+		db_fetch_cell("SELECT RELEASE_LOCK('cacti_process_registry_convert')", '', false);
+	}
+
+	/* judge by the result, not by the statements, as another host may have made the change */
+	$ready = cacti_process_registry_table_is_current(cacti_process_registry_table_state());
+
+	if (!$ready) {
 		cacti_log('WARNING: Unable to convert the process registry table to InnoDB with a unique task key.  Two processes may register the same task.', false, 'POLLER');
+	} elseif ($changed) {
+		cacti_log('NOTE: Process registry table converted to InnoDB with a unique task key', false, 'POLLER');
 	}
 
 	return $ready;

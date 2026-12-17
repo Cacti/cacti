@@ -46,8 +46,15 @@ function upgrade_to_1_2_32() {
 	db_install_add_column('poller_output_boost_processes', array('name' => 'child_id', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'run_id'));
 	db_install_add_key('poller_output_boost_processes', 'UNIQUE', 'run_child', array('run_id', 'child_id'));
 
+	/* the process registry is replaced by an empty InnoDB table rather than converted in place,
+	 * so a cluster's nodes do not carry their own MEMORY rows into a replicated table */
+	if (function_exists('cacti_process_registry_ensure_table')) {
+		cacti_process_registry_ensure_table();
+	}
+
 	/* the database connection of each registered process, so a process killed for running too
-	 * long does not leave its statement running on the server */
+	 * long does not leave its statement running on the server; the column is in the table that
+	 * replaced a MEMORY one, and is added here if that replacement could not be made */
 	db_install_add_column('processes', array('name' => 'connection_id', 'type' => 'bigint(20)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'timeout'));
 
 	/* how a Device's Stream data combines with its own availability check, and whether, as of when, that data arrives */
