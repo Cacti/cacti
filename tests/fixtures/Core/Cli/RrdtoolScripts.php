@@ -124,7 +124,8 @@ $fixture_source = preg_replace(
 	file_get_contents($fixture_root . '/' . $fixture_file), -1, $fixture_count
 );
 
-if ($fixture_count < 1) {
+// rrdresize changes its folder and loads Cacti, update_heartbeat only loads Cacti
+if ($fixture_count !== (['cli/rrdresize.php' => 2][$fixture_file] ?? 1)) {
 	throw new RuntimeException('The script no longer loads Cacti as expected');
 }
 

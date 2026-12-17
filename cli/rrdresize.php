@@ -547,16 +547,17 @@ if ($scanned_directory['folders']) {
 					}
 				}
 
-				if ($rra_mismatch == false & $ds_mismatch == false) {
-					f_notify('Update', "\033[0;35m[NOT NECESSARY]\033[0m");
+				// RRDtool accepts a file without archives on restore, but cannot read it afterwards.  Checked before
+				// the comparison result, so that a file is not reported as matching settings that were never found
+				if (!cacti_sizeof($data_template_data_settings)) {
+					f_notify('Update', "\033[0;31m[FAILED]\033[0m");
+					f_log('[ERROR] No archive settings found for RRDfile: ' . $file);
 
 					continue;
 				}
 
-				// RRDtool restores a file without archives, which would replace all samples with nothing
-				if (!cacti_sizeof($data_template_data_settings)) {
-					f_notify('Update', "\033[0;31m[FAILED]\033[0m");
-					f_log('[ERROR] No archive settings found for RRDfile: ' . $file);
+				if ($rra_mismatch == false & $ds_mismatch == false) {
+					f_notify('Update', "\033[0;35m[NOT NECESSARY]\033[0m");
 
 					continue;
 				}
