@@ -380,6 +380,7 @@ Cacti CHANGELOG
 -issue#9374: Hex-escape markup characters in the raise_message JavaScript payload
 -issue#9374: Show the HTTP error dialog number, status and body as text
 -issue#9375: Include devices that have no device template when cli/add_device.php looks up existing descriptions, and resolve duplicate descriptions or addresses to the lowest device id that is not soft-deleted instead of the last one
+-issue#9382: Rebuild the Boost work table during the 1.2.32 upgrade whenever its shape differs from a fresh install, but only when Boost is not running
 -issue#9386: The stock Test Network automation network no longer starts discovery on the first poller run after install
 -issue#9394: Mark the session, remember-me and CSRF cookies Secure and send HSTS when TLS ends at a reverse proxy (sites behind a TLS proxy with $proxy_headers enabled now receive HSTS), honour forwarded headers only from the addresses in the new $trusted_proxies setting when it is set, and do not treat an empty HTTPS server variable as HTTPS
 -issue#9394: Keep enforcing the inline Content-Security-Policy in Nonce Mode - Reporting Only and mark graph image, JSON and export responses private so shared caches do not store them
