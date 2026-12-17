@@ -577,10 +577,9 @@ function plugins_load_temp_table() : string {
 					FROM $table
 					WHERE plugin = ?",
 					[$plugin['plugin']]);
+				$md5sum = \Cacti\Plugin\PluginInstaller::directoryChecksum($path . $plugin['plugin']);
 
 				if (!$exists) {
-					$md5sum = \Cacti\Plugin\PluginInstaller::directoryChecksum($path . $plugin['plugin']);
-
 					db_execute_prepared("INSERT INTO $table
 						(plugin, description, status, author, webpage, version, requires, dir_md5sum)
 						VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -596,8 +595,6 @@ function plugins_load_temp_table() : string {
 						]
 					);
 				} else {
-					$md5sum = \Cacti\Plugin\PluginInstaller::directoryChecksum($path . $plugin['plugin']);
-
 					db_execute_prepared("UPDATE $table
 						SET status = ?, dir_md5sum = ?
 						WHERE plugin = ?",
