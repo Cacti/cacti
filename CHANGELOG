@@ -1,6 +1,7 @@
 Cacti CHANGELOG
 
 1.2.x
+-issue#9974: Keep command line values that contain an equals sign whole in the poller scripts
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 
 1.2.32
