@@ -113,30 +113,14 @@ it('sets the initial password from an explicit -p value', function () {
 });
 
 it('leaves with a failure status when the template user does not exist', function () {
-	$status = null;
-
-	try {
-		copy_with_cli('', 'new-user', 'missing');
-	} catch (CliExit $e) {
-		$status = $e->getCode();
-	}
-
-	expect($status)->toBe(1);
-});
+	copy_with_cli('', 'new-user', 'missing');
+})->throws(CliExit::class, exceptionCode: 1);
 
 it('leaves with a failure status when the user is not copied', function () {
 	$this->db->exec("INSERT INTO user_auth VALUES (2, 'taken', 0, 'x', '', 'on', '', '', '', '', '')");
 
-	$status = null;
-
-	try {
-		copy_with_cli('', 'taken');
-	} catch (CliExit $e) {
-		$status = $e->getCode();
-	}
-
-	expect($status)->toBe(1);
-});
+	copy_with_cli('', 'taken');
+})->throws(CliExit::class, exceptionCode: 1);
 
 it('describes the -p option and the result without it in the help', function () {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/cli/copy_user.php', 'display_help', __NAMESPACE__);

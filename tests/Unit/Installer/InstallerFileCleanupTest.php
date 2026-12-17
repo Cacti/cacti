@@ -41,10 +41,10 @@ test('recursive installer cleanup removes symlinks without traversing their targ
 		install_rmdir_recursive($root . '/internal-link/', true);
 		install_rmdir_recursive($root . '/external-link', true);
 
-		expect(file_exists($root . '/internal-link'))->toBeFalse()
-			->and(file_exists($root . '/target/keep.txt'))->toBeTrue()
-			->and(file_exists($root . '/external-link'))->toBeFalse()
-			->and(file_exists($external . '/keep.txt'))->toBeTrue();
+		expect($root . '/internal-link')->not->toBeFile()
+			->and($root . '/target/keep.txt')->toBeFile()
+			->and($root . '/external-link')->not->toBeFile()
+			->and($external . '/keep.txt')->toBeFile();
 	} finally {
 		@unlink($root . '/internal-link');
 		@unlink($root . '/external-link');

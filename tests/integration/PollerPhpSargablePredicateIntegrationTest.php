@@ -34,17 +34,15 @@ function poller_php_matching_ids(FakeMySQLPDO $conn, string $where, int $poller_
 	return array_column($conn->query($sql)->fetchAll(PDO::FETCH_ASSOC), 'local_data_id');
 }
 
-test('the sargable rewrite selects the same rows as the original arithmetic predicate', function () {
+test('the sargable rewrite selects the same rows as the original arithmetic predicate', function (int $poller_interval) {
 	// covers negatives, zero, the exact boundary, and values just past it
 	$values = [1 => -100, 2 => -1, 3 => 0, 4 => 1, 5 => 299, 6 => 300, 7 => 301, 8 => 1000];
 
-	foreach ([60, 300, 1] as $poller_interval) {
-		$conn = new FakeMySQLPDO();
-		poller_php_seed_rrd_next_step_rows($conn, $values);
+	$conn = new FakeMySQLPDO();
+	poller_php_seed_rrd_next_step_rows($conn, $values);
 
-		$original = poller_php_matching_ids($conn, 'rrd_next_step - $poller_interval <= 0', $poller_interval);
-		$rewrite  = poller_php_matching_ids($conn, 'rrd_next_step <= $poller_interval', $poller_interval);
+	$original = poller_php_matching_ids($conn, 'rrd_next_step - $poller_interval <= 0', $poller_interval);
+	$rewrite  = poller_php_matching_ids($conn, 'rrd_next_step <= $poller_interval', $poller_interval);
 
-		expect($rewrite)->toBe($original);
-	}
-});
+	expect($rewrite)->toBe($original);
+})->with([60, 300, 1]);

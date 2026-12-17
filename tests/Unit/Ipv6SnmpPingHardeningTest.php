@@ -24,8 +24,6 @@
 
 declare(strict_types = 1);
 
-use PHPUnit\Framework\Assert;
-
 if (!defined('CACTI_PHP_SNMP')) {
 	define('CACTI_PHP_SNMP', false);
 }
@@ -39,21 +37,24 @@ if (!function_exists('cacti_strtolower')) {
 require_once dirname(__DIR__, 2) . '/lib/snmp.php';
 require_once dirname(__DIR__, 2) . '/lib/ping.php';
 
-test('snmp_format_agent formats unbracketed IPv6, udp6:, and %zone link-local addresses properly', function (): void {
-	Assert::assertSame('[2001:db8::1]:161', snmp_format_agent('2001:db8::1', 161));
-	Assert::assertSame('[fe80::1%eth0]:161', snmp_format_agent('fe80::1%eth0', 161));
-	Assert::assertSame('udp6:[2001:db8::1]:161', snmp_format_agent('udp6:2001:db8::1', 161));
-	Assert::assertSame('udp6:[2001:db8::a]:1161', snmp_format_agent('udp6:2001:db8::a', 1161));
-	Assert::assertSame('tcp6:[2001:db8::1]:1161', snmp_format_agent('tcp6:[2001:db8::1]:1161', 161));
-});
+test('snmp_format_agent formats unbracketed IPv6, udp6:, and %zone link-local addresses properly', function (string $host, int $port, string $agent): void {
+	expect(snmp_format_agent($host, $port))->toBe($agent);
+})->with([
+	'unbracketed'        => ['2001:db8::1', 161, '[2001:db8::1]:161'],
+	'link-local zone'    => ['fe80::1%eth0', 161, '[fe80::1%eth0]:161'],
+	'udp6 transport'     => ['udp6:2001:db8::1', 161, 'udp6:[2001:db8::1]:161'],
+	'udp6 and a port'    => ['udp6:2001:db8::a', 1161, 'udp6:[2001:db8::a]:1161'],
+	'already formatted'  => ['tcp6:[2001:db8::1]:1161', 161, 'tcp6:[2001:db8::1]:1161'],
+]);
 
-test('NetPing::strip_ip_address strips bare bracketed IPv6 and uppercase transport prefixes', function (): void {
-	$ping = new Net_Ping();
-	Assert::assertSame('2001:db8::1', $ping->strip_ip_address('[2001:db8::1]'));
-	Assert::assertSame('2001:db8::1', $ping->strip_ip_address('[2001:db8::1]:161'));
-	Assert::assertSame('2001:db8::1', $ping->strip_ip_address('UDP6:[2001:db8::1]:161'));
-	Assert::assertSame('2001:db8::1', $ping->strip_ip_address('TCP6:[2001:db8::1]:161'));
-	Assert::assertSame('192.0.2.1', $ping->strip_ip_address('TCP:192.0.2.1'));
-	Assert::assertSame('192.0.2.1', $ping->strip_ip_address('udp:192.0.2.1'));
-	Assert::assertSame('192.0.2.1', $ping->strip_ip_address('192.0.2.1'));
-});
+test('NetPing::strip_ip_address strips bare bracketed IPv6 and uppercase transport prefixes', function (string $address, string $stripped): void {
+	expect((new Net_Ping())->strip_ip_address($address))->toBe($stripped);
+})->with([
+	['[2001:db8::1]', '2001:db8::1'],
+	['[2001:db8::1]:161', '2001:db8::1'],
+	['UDP6:[2001:db8::1]:161', '2001:db8::1'],
+	['TCP6:[2001:db8::1]:161', '2001:db8::1'],
+	['TCP:192.0.2.1', '192.0.2.1'],
+	['udp:192.0.2.1', '192.0.2.1'],
+	['192.0.2.1', '192.0.2.1'],
+]);

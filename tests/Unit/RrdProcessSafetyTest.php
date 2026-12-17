@@ -425,10 +425,6 @@ function rrd_reply_framing_binary(string $body) : string {
 }
 
 test('a reply is not complete until its status line is newline terminated', function () {
-	if (PHP_OS_FAMILY === 'Windows') {
-		test()->markTestSkipped('The RRDtool double is a POSIX shell script.');
-	}
-
 	// The first reply pauses after PRINT text ending in "OK"; the second one
 	// fails. Taking the pause as the end of the first reply would hand its
 	// real OK line to the second command and acknowledge a rejected update.
@@ -453,13 +449,9 @@ test('a reply is not complete until its status line is newline terminated', func
 		rrd_close($process);
 		unlink($binary);
 	}
-});
+})->skipOnWindows();
 
 test('an OK that ends a partial image is not taken as the reply status', function () {
-	if (PHP_OS_FAMILY === 'Windows') {
-		test()->markTestSkipped('The RRDtool double is a POSIX shell script.');
-	}
-
 	// Image bytes can spell "OK" at a read boundary; the real status follows
 	// the image's last byte with no newline in between.
 	$binary = rrd_reply_framing_binary(
@@ -483,7 +475,7 @@ test('an OK that ends a partial image is not taken as the reply status', functio
 		rrd_close($process);
 		unlink($binary);
 	}
-});
+})->skipOnWindows();
 
 test('real RRDtool image and text replies stay in step on one pipe', function () {
 	$configured = getenv('RRDTOOL_BINARY');

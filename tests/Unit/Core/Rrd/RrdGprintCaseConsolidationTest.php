@@ -106,23 +106,14 @@ test('all four GPRINT types produce identical results for same CF ID', function 
 		->toBe($cfId, 'All four GPRINT types should return the same CF ID');
 });
 
-test('GPRINT consolidation preserves individual CF ID values', function (): void {
-	$cfIds = [1, 2, 3, 4, 5];
-	$types = [
-		GRAPH_ITEM_TYPE_GPRINT_AVERAGE,
-		GRAPH_ITEM_TYPE_GPRINT_LAST,
-		GRAPH_ITEM_TYPE_GPRINT_MAX,
-		GRAPH_ITEM_TYPE_GPRINT_MIN
-	];
-
-	foreach ($cfIds as $cfId) {
-		foreach ($types as $type) {
-			$result = processGraphItemType(mockGraphItem($type, $cfId));
-			expect($result)
-				->toBe($cfId, "Type $type should preserve CF ID $cfId");
-		}
-	}
-});
+test('GPRINT consolidation preserves individual CF ID values', function (int $cfId, int $type): void {
+	expect(processGraphItemType(mockGraphItem($type, $cfId)))->toBe($cfId);
+})->with([1, 2, 3, 4, 5])->with([
+	'GPRINT_AVERAGE' => [GRAPH_ITEM_TYPE_GPRINT_AVERAGE],
+	'GPRINT_LAST'    => [GRAPH_ITEM_TYPE_GPRINT_LAST],
+	'GPRINT_MAX'     => [GRAPH_ITEM_TYPE_GPRINT_MAX],
+	'GPRINT_MIN'     => [GRAPH_ITEM_TYPE_GPRINT_MIN],
+]);
 
 test('non-GPRINT types return null from consolidated case', function (): void {
 	// Test that other graph types don't match the consolidated GPRINT cases

@@ -24,8 +24,8 @@ test('get_list_of_locales registers Bosnian, Croatian, and Serbian in alphabetic
 	foreach ($expected as $code => $meta) {
 		expect($locales)->toHaveKey($code);
 		expect($locales[$code])->toBe($meta);
-		expect(file_exists(dirname(__DIR__, 2) . '/locales/po/' . $code . '.po'))->toBeTrue();
-		expect(file_exists(dirname(__DIR__, 2) . '/locales/LC_MESSAGES/' . $code . '.mo'))->toBeTrue();
+		expect(dirname(__DIR__, 2) . '/locales/po/' . $code . '.po')->toBeFile();
+		expect(dirname(__DIR__, 2) . '/locales/LC_MESSAGES/' . $code . '.mo')->toBeFile();
 	}
 
 	$languages = array_column($locales, 'language');

@@ -177,12 +177,10 @@ test('cmd.php leaves the Device uptime alone without an uptime reindex check', f
 	expect(run_uptime_check(array($item), 1, 'online', false))->toHaveCount(0);
 });
 
-test('cmd.php leaves the Device uptime alone when the uptime reads fail', function () {
+test('cmd.php leaves the Device uptime alone when the uptime reads fail', function (string $reply) {
 	$system = array('data_query_id' => 2, 'action' => POLLER_ACTION_SNMP, 'op' => '<', 'assert_value' => '100', 'arg1' => '.1.3.6.1.2.1.25.1.1.0');
 
 	// A binary SNMP session returns a string rather than false for a failed read
-	foreach (array('', 'U') as $reply) {
-		expect(run_uptime_check(array(uptime_backwards_item()), 2, 'online', new \stdClass(), $reply))->toHaveCount(0);
-		expect(run_uptime_check(array($system, uptime_backwards_item()), 2, 'online', new \stdClass(), $reply))->toHaveCount(0);
-	}
-});
+	expect(run_uptime_check(array(uptime_backwards_item()), 2, 'online', new \stdClass(), $reply))->toHaveCount(0);
+	expect(run_uptime_check(array($system, uptime_backwards_item()), 2, 'online', new \stdClass(), $reply))->toHaveCount(0);
+})->with(['', 'U']);

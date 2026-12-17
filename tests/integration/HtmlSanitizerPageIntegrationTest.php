@@ -167,7 +167,7 @@ test('the Basic Auth failure page shows a plain-text message as the same text', 
 test('the password reset e-mail keeps the template formatting and the reset link and removes active content', function () {
 	$spool = (string) getenv('CACTI_TEST_MAIL_SPOOL');
 
-	expect(is_dir($spool))->toBeTrue();
+	expect($spool)->toBeDirectory();
 
 	foreach (glob($spool . '/*.eml') ?: [] as $old) {
 		unlink($old);

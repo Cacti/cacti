@@ -15,15 +15,13 @@ test('db_connect_real disables MySQL multi-statements', function () use ($src) {
 	expect($src('lib/database.php'))->toMatch('/MULTI_STATEMENTS[^\n]*\]\s*=\s*false/');
 });
 
-test('resequencing no longer stacks SET and UPDATE in one statement', function () use ($src) {
-	foreach (['tree.php', 'data_queries.php'] as $file) {
-		$code = $src($file);
+test('resequencing no longer stacks SET and UPDATE in one statement', function (string $file) use ($src) {
+	$code = $src($file);
 
-		expect($code)->not->toContain('SET @seq = 0; UPDATE')
-			->and($code)->not->toContain("SET @seq = 0;\n");
+	expect($code)->not->toContain('SET @seq = 0; UPDATE')
+		->and($code)->not->toContain("SET @seq = 0;\n");
 
-		if (strpos($code, '@seq') !== false) {
-			expect($code)->toContain("db_execute('SET @seq := 0')");
-		}
+	if (strpos($code, '@seq') !== false) {
+		expect($code)->toContain("db_execute('SET @seq := 0')");
 	}
-});
+})->with(['tree.php', 'data_queries.php']);

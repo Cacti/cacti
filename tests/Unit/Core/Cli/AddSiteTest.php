@@ -94,7 +94,7 @@ test('regex escaping prevents dot from matching any character', function (): voi
 	$input = 'rtr.east';
 	$pattern = '/^' . preg_quote($input, '/') . '$/';
 
-	expect(preg_match($pattern, 'rtr.east'))->toBe(1)
+	expect('rtr.east')->toMatch($pattern)
 		->and(preg_match($pattern, 'rtrXeast'))->toBe(0);
 });
 
@@ -102,7 +102,7 @@ test('regex escaping prevents plus from being treated as quantifier', function (
 	$input = 'foo+bar';
 	$pattern = '/^' . preg_quote($input, '/') . '$/';
 
-	expect(preg_match($pattern, 'foo+bar'))->toBe(1)
+	expect('foo+bar')->toMatch($pattern)
 		->and(preg_match($pattern, 'foobar'))->toBe(0);
 });
 
@@ -111,7 +111,7 @@ test('wildcard conversion escapes special chars then expands percent', function 
 	$parts = explode('%', $input);
 	$pattern = '/^' . implode('.*', array_map(fn($p) => preg_quote($p, '/'), $parts)) . '$/';
 
-	expect(preg_match($pattern, 'rtr-east-pe.1'))->toBe(1)
+	expect('rtr-east-pe.1')->toMatch($pattern)
 		->and(preg_match($pattern, 'rtr-east-peX1'))->toBe(0);
 });
 

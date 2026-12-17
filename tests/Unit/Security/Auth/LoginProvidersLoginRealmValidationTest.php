@@ -254,17 +254,21 @@ test('a realm the dropdown never offered is rejected instead of falling through'
 		->and($result['provider_calls'])->toBe(0);
 });
 
-test('a missing or non-numeric realm is rejected', function () use ($login) {
-	foreach ([[], ['realm' => ''], ['realm' => 'ldap'], ['realm' => '-1'], ['realm' => '1500']] as $realm) {
-		$result = $login([
-			'request' => $realm + ['login_password' => 'anything']
-		]);
+test('a missing or non-numeric realm is rejected', function (array $realm) use ($login) {
+	$result = $login([
+		'request' => $realm + ['login_password' => 'anything']
+	]);
 
-		expect($result['error'])->toBeTrue()
-			->and($result['user'])->toBe([])
-			->and($result['provider_calls'])->toBe(0);
-	}
-});
+	expect($result['error'])->toBeTrue()
+		->and($result['user'])->toBe([])
+		->and($result['provider_calls'])->toBe(0);
+})->with([
+	'missing'      => [[]],
+	'empty'        => [['realm' => '']],
+	'a name'       => [['realm' => 'ldap']],
+	'negative'     => [['realm' => '-1']],
+	'out of range' => [['realm' => '1500']],
+]);
 
 test('a realm belonging to a disabled provider is rejected before any authenticate call', function () use ($login) {
 	// get_auth_realms() only lists enabled providers, so 1002 is not on offer here

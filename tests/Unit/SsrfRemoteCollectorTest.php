@@ -57,18 +57,10 @@ test('the outbound request is pinned to the validated IP, not the hostname', fun
 	expect($body)->not->toContain("'://' . \$url_host");
 });
 
-test('reserved and loopback/link-local targets are blocked', function () {
-	$blocked = array('127.0.0.1', '169.254.169.254', '0.0.0.0', '::1');
+test('reserved and loopback/link-local targets are blocked', function (string $ip) {
+	expect(filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_RES_RANGE))->toBeFalse();
+})->with(['127.0.0.1', '169.254.169.254', '0.0.0.0', '::1']);
 
-	foreach ($blocked as $ip) {
-		expect(filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_RES_RANGE))->toBeFalse();
-	}
-});
-
-test('private LAN ranges used by distributed collectors are still allowed', function () {
-	$allowed = array('10.0.0.5', '172.16.4.4', '192.168.1.10', '8.8.8.8');
-
-	foreach ($allowed as $ip) {
-		expect(filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_RES_RANGE))->not->toBeFalse();
-	}
-});
+test('private LAN ranges used by distributed collectors are still allowed', function (string $ip) {
+	expect(filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_RES_RANGE))->not->toBeFalse();
+})->with(['10.0.0.5', '172.16.4.4', '192.168.1.10', '8.8.8.8']);

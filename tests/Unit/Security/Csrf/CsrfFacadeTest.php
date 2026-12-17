@@ -21,7 +21,7 @@
 $root = dirname(__DIR__, 4);
 
 test('the vendored csrf-magic fork is gone', function () use ($root) {
-	expect(is_dir($root . '/include/vendor/csrf'))->toBeFalse();
+	expect($root . '/include/vendor/csrf')->not->toBeDirectory();
 });
 
 test('include/csrf.php no longer loads the fork', function () use ($root) {

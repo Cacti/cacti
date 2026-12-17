@@ -48,7 +48,7 @@ test('the rehash update is scoped to realm 0', function () use ($localAuthSrc) {
 	$body = _local_auth_fn_body($localAuthSrc, 'rehashIfNeeded');
 
 	expect($body)->toContain('SET password = ?');
-	expect(preg_match('/UPDATE user_auth\s+SET password = \?\s+WHERE username = \?\s+AND realm = 0/', $body))->toBe(1);
+	expect($body)->toMatch('/UPDATE user_auth\s+SET password = \?\s+WHERE username = \?\s+AND realm = 0/');
 });
 
 test('rehash only runs after a successful login, without a second verify', function () use ($localAuthSrc) {

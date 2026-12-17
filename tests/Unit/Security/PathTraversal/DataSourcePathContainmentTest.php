@@ -67,7 +67,7 @@ test('a not-yet-created intermediate directory under the RRA directory is still 
 
 	$missing = data_source_path_test_base() . '/does_not_exist_' . bin2hex(random_bytes(4)) . '/4242.rrd';
 
-	expect(is_dir(dirname($missing)))->toBeFalse()
+	expect(dirname($missing))->not->toBeDirectory()
 		->and(data_source_path_within_rra($missing))->toBeTrue();
 });
 

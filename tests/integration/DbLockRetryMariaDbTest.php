@@ -134,7 +134,7 @@ test('the deadlock victim statement is retried and succeeds', function () {
 		usleep(100000);
 	}
 
-	expect(file_exists($this->flag))->toBeTrue();
+	expect($this->flag)->toBeFile();
 
 	// InnoDB's deadlock counter shows that a deadlock happened.  It is on by default; MariaDB reports ENABLED, MySQL STATUS.
 	$metric  = fn () => $this->other->query("SELECT * FROM information_schema.INNODB_METRICS WHERE NAME = 'lock_deadlocks'")->fetch(PDO::FETCH_ASSOC);

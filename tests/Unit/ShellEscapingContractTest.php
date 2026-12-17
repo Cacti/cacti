@@ -44,14 +44,12 @@ test('an ordinary argument comes back single quoted', function () {
 		->and(cacti_escapeshellarg('--flag=x'))->toBe("'--flag=x'");
 });
 
-test('shell metacharacters are neutralised rather than removed', function () {
-	foreach (['$HOME', '`id`', 'a;b', 'a|b', 'a&b', 'a>b', 'a b'] as $value) {
-		$escaped = cacti_escapeshellarg($value);
+test('shell metacharacters are neutralised rather than removed', function (string $value) {
+	$escaped = cacti_escapeshellarg($value);
 
-		// the payload survives verbatim, but only inside the quotes
-		expect($escaped)->toBe("'" . $value . "'");
-	}
-});
+	// the payload survives verbatim, but only inside the quotes
+	expect($escaped)->toBe("'" . $value . "'");
+})->with(['$HOME', '`id`', 'a;b', 'a|b', 'a&b', 'a>b', 'a b']);
 
 test('carriage returns and line feeds are stripped, not quoted', function () {
 	/* a newline that reached a command line would start a second command on the

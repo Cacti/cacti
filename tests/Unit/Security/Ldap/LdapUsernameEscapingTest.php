@@ -28,11 +28,9 @@ $blocklist = static fn (string $username): string => str_replace(['&', '|', '(',
 
 $dn_template = 'uid=<username>,ou=people,dc=example,dc=com';
 
-test('the blocklist leaves every RFC 4514 DN metacharacter in place', function () use ($blocklist) {
-	foreach ([',', '\\', '+', '"', ';', '#', ' admin', 'admin '] as $payload) {
-		expect($blocklist('alice' . $payload))->toBe('alice' . $payload);
-	}
-});
+test('the blocklist leaves every RFC 4514 DN metacharacter in place', function (string $payload) use ($blocklist) {
+	expect($blocklist('alice' . $payload))->toBe('alice' . $payload);
+})->with([',', '\\', '+', '"', ';', '#', ' admin', 'admin ']);
 
 test('a blocklisted username still reshapes the bind DN', function () use ($blocklist, $dn_template) {
 	// a trailing backslash escapes the template's own separator, so the bind
@@ -50,17 +48,15 @@ test('a blocklisted username still reshapes the bind DN', function () use ($bloc
 	}
 });
 
-test('escaping for the DN context confines the username to one RDN value', function () use ($blocklist, $dn_template) {
-	foreach (['alice\\', 'alice,ou', 'alice+cn', 'alice"x', 'alice;x', '#alice', ' alice '] as $payload) {
-		$dn    = str_replace('<username>', ldap_escape($blocklist($payload), '', LDAP_ESCAPE_DN), $dn_template);
-		$parts = ldap_explode_dn($dn, 0);
+test('escaping for the DN context confines the username to one RDN value', function (string $payload) use ($blocklist, $dn_template) {
+	$dn    = str_replace('<username>', ldap_escape($blocklist($payload), '', LDAP_ESCAPE_DN), $dn_template);
+	$parts = ldap_explode_dn($dn, 0);
 
-		expect($parts['count'])->toBe(4)
-			->and($parts[1])->toBe('ou=people')
-			->and($parts[2])->toBe('dc=example')
-			->and($parts[3])->toBe('dc=com');
-	}
-});
+	expect($parts['count'])->toBe(4)
+		->and($parts[1])->toBe('ou=people')
+		->and($parts[2])->toBe('dc=example')
+		->and($parts[3])->toBe('dc=com');
+})->with(['alice\\', 'alice,ou', 'alice+cn', 'alice"x', 'alice;x', '#alice', ' alice ']);
 
 test('a backslash escape survives the blocklist and reaches the search filter', function () use ($blocklist) {
 	// the server decodes \29 \28 \3d \2a back to ) ( = *, so this payload closes

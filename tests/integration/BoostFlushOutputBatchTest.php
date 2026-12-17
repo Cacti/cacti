@@ -257,7 +257,7 @@ test('the Windows cache replacement fallback replaces an existing object', funct
 	try {
 		expect(boost_replace_cache_file_on_windows($temp_file, $cache_file))->toBeTrue();
 		expect(file_get_contents($cache_file))->toBe('new');
-		expect(file_exists($temp_file))->toBeFalse();
+		expect($temp_file)->not->toBeFile();
 	} finally {
 		@unlink($temp_file);
 		@unlink($cache_file);
@@ -303,7 +303,7 @@ test('a failed cache publication removes its temporary object', function () {
 
 	try {
 		expect(boost_atomic_write_cache($cache_file, 'new'))->toBeFalse();
-		expect(is_dir($cache_file))->toBeTrue();
+		expect($cache_file)->toBeDirectory();
 		expect(glob($directory . '/.boost-*'))->toBe([]);
 	} finally {
 		@rmdir($cache_file);
@@ -321,7 +321,7 @@ test('the Windows replacement helper fails closed when no destination exists', f
 	try {
 		expect(boost_replace_cache_file_on_windows($temp_file, $cache_file))->toBeFalse();
 		expect(file_get_contents($temp_file))->toBe('new');
-		expect(file_exists($cache_file))->toBeFalse();
+		expect($cache_file)->not->toBeFile();
 	} finally {
 		@unlink($temp_file);
 		@rmdir($directory);

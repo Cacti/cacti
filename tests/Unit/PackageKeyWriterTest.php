@@ -30,7 +30,7 @@ test('package_key_ensure_directory creates missing directories with 0700 permiss
 		expect(package_key_ensure_directory(''))->toBeFalse();
 		expect(package_key_ensure_directory($symlink))->toBeFalse();
 		expect(package_key_ensure_directory($nested))->toBeTrue();
-		expect(is_dir($nested))->toBeTrue();
+		expect($nested)->toBeDirectory();
 		expect(fileperms($nested) & 0777)->toBe(0700);
 		expect(package_key_ensure_directory($nested))->toBeTrue();
 	} finally {

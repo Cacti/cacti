@@ -111,18 +111,14 @@ test('queues column: curDroppedOut allowed', function () {
 	expect(validate_queues_column('curDroppedOut'))->toBe('curDroppedOut');
 });
 
-test('queues column: all 8 columns allowed', function () {
-	$allowed = [
-		'curBytesIn', 'curBytesOut',
-		'curPacketsIn', 'curPacketsOut',
-		'curQueuesIn', 'curQueuesOut',
-		'curDroppedIn', 'curDroppedOut',
-	];
-
-	foreach ($allowed as $col) {
-		expect(validate_queues_column($col))->toBe($col);
-	}
-});
+test('queues column: all 8 columns allowed', function (string $col) {
+	expect(validate_queues_column($col))->toBe($col);
+})->with([
+	'curBytesIn', 'curBytesOut',
+	'curPacketsIn', 'curPacketsOut',
+	'curQueuesIn', 'curQueuesOut',
+	'curDroppedIn', 'curDroppedOut',
+]);
 
 test('queues column: unknown column rejected', function () {
 	expect(validate_queues_column('notAColumn'))->toBe('');

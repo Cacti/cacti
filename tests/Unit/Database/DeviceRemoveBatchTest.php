@@ -35,19 +35,15 @@ function build_devices_csv_legacy(array $device_ids): string {
 	return $out;
 }
 
-test('imploded device csv matches the legacy incremental build', function () {
-	$cases = array(
-		array(5),
-		array(5, 12, 88),
-		array('5', '12', '88'),   // string ids, as they arrive from a request
-		array(3, 3, 9),           // duplicates preserved
-	);
-
-	foreach ($cases as $ids) {
-		$new = implode(', ', array_map('intval', $ids));
-		expect($new)->toBe(build_devices_csv_legacy($ids));
-	}
-});
+test('imploded device csv matches the legacy incremental build', function (array $ids) {
+	$new = implode(', ', array_map('intval', $ids));
+	expect($new)->toBe(build_devices_csv_legacy($ids));
+})->with([
+	'one id'                        => [[5]],
+	'several ids'                   => [[5, 12, 88]],
+	'string ids, as from a request' => [['5', '12', '88']],
+	'duplicates are preserved'      => [[3, 3, 9]],
+]);
 
 test('a set of per-device host_id predicates covers the same ids as one IN list', function () {
 	$ids = array(5, 12, 88);

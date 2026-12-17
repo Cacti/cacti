@@ -9,54 +9,46 @@
 
 require_once CACTI_PATH_LIBRARY . '/graph_template_input.php';
 
-test('graph template inputs allow only editable graph item fields', function () {
-	$allowed = [
-		'graph_type_id',
-		'task_item_id',
-		'color_id',
-		'alpha',
-		'color2_id',
-		'alpha2',
-		'gradheight',
-		'consolidation_function_id',
-		'cdef_id',
-		'vdef_id',
-		'shift',
-		'value',
-		'gprint_id',
-		'textalign',
-		'text_format',
-		'legend',
-		'hard_return',
-		'line_width',
-		'dashes',
-		'dash_offset',
-		'sequence',
-	];
+test('graph template inputs allow only editable graph item fields', function (string $column_name) {
+	expect(graph_template_input_column_is_allowed($column_name))->toBeTrue();
+})->with([
+	'graph_type_id',
+	'task_item_id',
+	'color_id',
+	'alpha',
+	'color2_id',
+	'alpha2',
+	'gradheight',
+	'consolidation_function_id',
+	'cdef_id',
+	'vdef_id',
+	'shift',
+	'value',
+	'gprint_id',
+	'textalign',
+	'text_format',
+	'legend',
+	'hard_return',
+	'line_width',
+	'dashes',
+	'dash_offset',
+	'sequence',
+]);
 
-	foreach ($allowed as $column_name) {
-		expect(graph_template_input_column_is_allowed($column_name))->toBeTrue();
-	}
-});
-
-test('graph template inputs reject structural columns and SQL syntax', function () {
-	$rejected = [
-		'id',
-		'hash',
-		'local_graph_id',
-		'local_graph_template_item_id',
-		'graph_template_id',
-		'%',
-		'_',
-		"task_item_id' OR 1=1 --",
-		'',
-		null,
-	];
-
-	foreach ($rejected as $column_name) {
-		expect(graph_template_input_column_is_allowed($column_name))->toBeFalse();
-	}
-});
+test('graph template inputs reject structural columns and SQL syntax', function (?string $column_name) {
+	expect(graph_template_input_column_is_allowed($column_name))->toBeFalse();
+})->with([
+	'id',
+	'hash',
+	'local_graph_id',
+	'local_graph_template_item_id',
+	'graph_template_id',
+	'%',
+	'_',
+	"task_item_id' OR 1=1 --",
+	'',
+	null,
+]);
 
 test('every graph template input handoff uses the application allowlist', function () {
 	$root  = dirname(__DIR__, 2);

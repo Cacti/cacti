@@ -250,7 +250,7 @@ test('a deadlock inside a transaction fails the batch instead of committing the 
 		usleep(100000);
 	}
 
-	expect(file_exists($flag))->toBeTrue();
+	expect($flag)->toBeFile();
 
 	global $config;
 

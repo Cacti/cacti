@@ -165,11 +165,9 @@ test('a warning captured before an exception remains the preferred diagnostic', 
 	$session = new FakeSnmpSession(0, '');
 	$warning = '';
 
-	try {
+	expect(function () use ($session, &$warning) {
 		cacti_snmp_session_call($session, 'warningThenThrow', [], $warning);
-	} catch (\RuntimeException $e) {
-		expect($e->getMessage())->toBe('Generic operation exception');
-	}
+	})->toThrow(\RuntimeException::class, 'Generic operation exception');
 
 	expect($warning)->toBe('Specific transport warning')
 		->and(substr_count($source, "if (\$warning === '')"))->toBeGreaterThanOrEqual(3);

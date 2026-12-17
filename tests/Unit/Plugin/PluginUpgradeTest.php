@@ -391,7 +391,7 @@ test('a rollback restores exactly the archived tree, without the failed version\
 
 	$this->installer->upgrade($this->name);
 
-	expect(file_exists(CACTI_PATH_PLUGINS . '/' . $this->name . '/only_in_2.php'))->toBeFalse()
+	expect(CACTI_PATH_PLUGINS . '/' . $this->name . '/only_in_2.php')->not->toBeFile()
 		->and(file_get_contents(CACTI_PATH_PLUGINS . '/' . $this->name . '/setup.php'))->toStartWith('<?php // 1.0');
 });
 
@@ -418,7 +418,7 @@ test('a later release keeps local files but drops files only the replaced releas
 	]), 'test', true);
 
 	expect($result->ok)->toBeTrue($result->message)
-		->and(file_exists($dir . '/extra.php'))->toBeFalse()
+		->and($dir . '/extra.php')->not->toBeFile()
 		->and(file_get_contents($dir . '/local.txt'))->toBe('mine');
 });
 
@@ -529,7 +529,7 @@ test('an archive without a release list is restored without one', function () {
 	file_put_contents($dir . '/' . PluginInstaller::MANIFEST, ".htaccess\n");
 
 	expect($this->installer->restore($name, $id)->ok)->toBeTrue()
-		->and(file_exists($dir . '/' . PluginInstaller::MANIFEST))->toBeFalse()
+		->and($dir . '/' . PluginInstaller::MANIFEST)->not->toBeFile()
 		->and(file_get_contents($dir . '/.htaccess'))->toBe('Require all denied');
 });
 

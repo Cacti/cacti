@@ -78,10 +78,6 @@ test('findHashes reports filtered files through the debug callback', function ()
 });
 
 test('findHashes does not follow a sibling-prefix symlink target', function () {
-	if (DIRECTORY_SEPARATOR === '\\') {
-		$this->markTestSkipped('Symlink creation is not consistently available on Windows.');
-	}
-
 	if (!@symlink($this->outside, $this->directory . '/outside-link')) {
 		$this->markTestSkipped('Symlink creation is not permitted in this environment.');
 	}
@@ -90,7 +86,7 @@ test('findHashes does not follow a sibling-prefix symlink target', function () {
 	$hashes = $finder->findHashes($this->directory, cactiFinderIgnoreRegex(), ['cache', 'plugins']);
 
 	expect($hashes)->not->toHaveKey('outside-link/outside.php');
-});
+})->skipOnWindows();
 
 test('findHashes rejects a missing root directory', function () {
 	$finder = new CactiMd5FileFinder();
@@ -100,10 +96,6 @@ test('findHashes rejects a missing root directory', function () {
 });
 
 test('findHashes rejects an unreadable root directory', function () {
-	if (DIRECTORY_SEPARATOR === '\\') {
-		$this->markTestSkipped('POSIX directory permissions are not available on Windows.');
-	}
-
 	chmod($this->directory, 0000);
 	clearstatcache(true, $this->directory);
 
@@ -120,7 +112,7 @@ test('findHashes rejects an unreadable root directory', function () {
 	} finally {
 		chmod($this->directory, 0700);
 	}
-});
+})->skipOnWindows();
 
 test('findHashes rejects an ignore pattern that is not a valid regex', function () {
 	$finder = new CactiMd5FileFinder();

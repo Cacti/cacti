@@ -53,15 +53,13 @@ test('explicit options keep the requested algorithm and cost', function () {
 	expect(compat_password_needs_rehash($hash, PASSWORD_DEFAULT))->toBeTrue();
 });
 
-test('bcrypt hashes below cost 12 verify and are upgraded, cost 12 is current', function () {
-	foreach ([10 => true, 11 => true, 12 => false] as $cost => $upgrade) {
-		$old = password_hash('stored secret', PASSWORD_BCRYPT, ['cost' => $cost]);
+test('bcrypt hashes below cost 12 verify and are upgraded, cost 12 is current', function (int $cost, bool $upgrade) {
+	$old = password_hash('stored secret', PASSWORD_BCRYPT, ['cost' => $cost]);
 
-		expect(compat_password_verify('stored secret', $old))->toBeTrue();
-		expect(compat_password_verify('Stored secret', $old))->toBeFalse();
-		expect(compat_password_needs_rehash($old, PASSWORD_DEFAULT))->toBe($upgrade);
-	}
-});
+	expect(compat_password_verify('stored secret', $old))->toBeTrue();
+	expect(compat_password_verify('Stored secret', $old))->toBeFalse();
+	expect(compat_password_needs_rehash($old, PASSWORD_DEFAULT))->toBe($upgrade);
+})->with([[10, true], [11, true], [12, false]]);
 
 test('an Argon2id hash still verifies and is reported for rehash to bcrypt', function () {
 	if (!defined('PASSWORD_ARGON2ID')) {

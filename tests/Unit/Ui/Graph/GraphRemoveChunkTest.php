@@ -41,11 +41,16 @@ function issue7264_legacy_flush_batches(array $ids): array {
 	return $batches;
 }
 
-test('array_chunk reproduces the legacy flush batches', function () {
-	foreach ([[], range(1, 1), range(1, 999), range(1, 1000), range(1, 1001), range(1, 2500)] as $ids) {
-		expect(array_chunk($ids, 1000))->toBe(issue7264_legacy_flush_batches($ids));
-	}
-});
+test('array_chunk reproduces the legacy flush batches', function (array $ids) {
+	expect(array_chunk($ids, 1000))->toBe(issue7264_legacy_flush_batches($ids));
+})->with([
+	'no ids'                 => [[]],
+	'one id'                 => [range(1, 1)],
+	'one below the limit'    => [range(1, 999)],
+	'exactly one batch'      => [range(1, 1000)],
+	'one above the limit'    => [range(1, 1001)],
+	'two and a half batches' => [range(1, 2500)],
+]);
 
 test('chunk ids are integer-coerced before the IN clause', function () {
 	$chunk = array_map('intval', ['5', '12', '88']);

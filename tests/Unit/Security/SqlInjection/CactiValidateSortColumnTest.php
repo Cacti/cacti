@@ -47,25 +47,19 @@ it('cacti_validate_sort_column: returns literal "id" when both input is invalid 
 		->toBe('id');
 });
 
-it('cacti_validate_sort_column: does not return SQL injection payloads', function () {
-	$allowed = ['name', 'time'];
-	$attacks = [
-		'1; DROP TABLE users; --',
-		'name; DELETE FROM x',
-		'1 UNION SELECT password FROM user_auth',
-		'id`',
-		'name OR 1=1',
-		'name/*comment*/',
-		'1--',
-		'`id`',
-		'id, (SELECT password FROM user_auth LIMIT 1)',
-	];
-
-	foreach ($attacks as $payload) {
-		expect(cacti_validate_sort_column($payload, $allowed, 'time'))
-			->toBe('time', 'attack string ' . $payload . ' must be rejected');
-	}
-});
+it('cacti_validate_sort_column: does not return SQL injection payloads', function (string $payload) {
+	expect(cacti_validate_sort_column($payload, ['name', 'time'], 'time'))->toBe('time');
+})->with([
+	'1; DROP TABLE users; --',
+	'name; DELETE FROM x',
+	'1 UNION SELECT password FROM user_auth',
+	'id`',
+	'name OR 1=1',
+	'name/*comment*/',
+	'1--',
+	'`id`',
+	'id, (SELECT password FROM user_auth LIMIT 1)',
+]);
 
 it('cacti_validate_sort_column: uses strict comparison (rejects loose matches)', function () {
 	// PHP loose comparison: '1' == 1 is true. Strict comparison prevents

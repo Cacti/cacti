@@ -36,7 +36,7 @@ afterEach(function () {
 });
 
 test('the packaging tool explains how to create keys when package.info is missing', function () {
-	expect(file_exists(CACTI_PATH_PKI . '/package.info'))->toBeFalse();
+	expect(CACTI_PATH_PKI . '/package.info')->not->toBeFile();
 
 	ob_start();
 	$info   = check_get_author_info();
@@ -53,5 +53,5 @@ test('the package metadata database is not created in an unwritable key director
 	expect(open_packager_metadata_table())->toBeFalse()
 		->and($_SESSION[SESS_MESSAGES]['package_nowrite']['level'])->toBe(MESSAGE_LEVEL_ERROR)
 		->and($_SESSION[SESS_MESSAGES]['package_nowrite']['message'])->toContain(CACTI_PATH_PKI)
-		->and(file_exists(CACTI_PATH_PKI . '/package.db'))->toBeFalse();
+		->and(CACTI_PATH_PKI . '/package.db')->not->toBeFile();
 });

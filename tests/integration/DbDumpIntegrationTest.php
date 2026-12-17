@@ -43,7 +43,7 @@ test('db_dump_data executes and handles output file via Symfony Process', functi
 	
 	// Even if it fails (exit code 1 or 127), we verify it attempted to write/touch the file
 	// or logged the correct errors.
-	expect(file_exists($temp_file))->toBeTrue();
+	expect($temp_file)->toBeFile();
 
 	// nosemgrep: php.lang.security.unlink-use.unlink-use - tempnam() output, not user input
 	unlink($temp_file);

@@ -24,11 +24,9 @@
 
 $base = dirname(__DIR__, 2);
 
-test('the sources under test are readable', function () use ($base) {
-	foreach (['/lib/api_aggregate.php', '/lib/utility.php'] as $rel) {
-		expect(file_get_contents($base . $rel))->toBeString()->not->toBeEmpty();
-	}
-});
+test('the sources under test are readable', function (string $rel) use ($base) {
+	expect(file_get_contents($base . $rel))->toBeString()->not->toBeEmpty();
+})->with(['/lib/api_aggregate.php', '/lib/utility.php']);
 
 test('PHP 8 makes both division and modulo by zero fatal', function () {
 	expect(fn () => 5 % 0)->toThrow(DivisionByZeroError::class)

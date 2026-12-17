@@ -47,14 +47,11 @@ describe('Time', function () {
 	});
 
 	it('refuses a name that is not a time zone, keeping the reason', function () {
-		try {
-			Time::zone('Nowhere/Land');
-			$this->fail('An unknown zone was accepted.');
-		} catch (InvalidArgumentException $error) {
+		expect(fn () => Time::zone('Nowhere/Land'))->toThrow(function (InvalidArgumentException $error) {
 			expect($error->getMessage())->toContain('Nowhere/Land')
 				->and($error->getCode())->toBe(0)
 				->and($error->getPrevious())->toBeInstanceOf(Exception::class);
-		}
+		});
 	});
 
 	it('round-trips instants through microseconds on both sides of the epoch', function (int $microseconds, string $expected) {
@@ -321,14 +318,11 @@ describe('MockClock', function () {
 	it('refuses a modifier PHP cannot read and does not move', function () {
 		$clock = new MockClock('2026-01-01 00:00:00');
 
-		try {
-			$clock->modify('sometime soon');
-			$this->fail('An unreadable modifier was accepted.');
-		} catch (InvalidArgumentException $error) {
+		expect(fn () => $clock->modify('sometime soon'))->toThrow(function (InvalidArgumentException $error) {
 			expect($error->getMessage())->toBe('Invalid modifier: "sometime soon". Could not modify the mock clock.')
 				->and($error->getCode())->toBe(0)
 				->and($error->getPrevious())->toBeInstanceOf(DateMalformedStringException::class);
-		}
+		});
 
 		expect($clock->now()->format('Y-m-d H:i:s'))->toBe('2026-01-01 00:00:00');
 	});

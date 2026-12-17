@@ -49,14 +49,12 @@ test('a name carrying the delimiter cannot escape the alias', function () {
 		->and(sanitize_sql_column("x' UNION SELECT 1 -- "))->not->toContain("'");
 });
 
-test('placeholder count always matches the values bound', function () {
-	foreach ([1, 2, 5, 17] as $n) {
-		$column = array_fill(0, $n, 'cactiApplDeviceIndex');
+test('placeholder count always matches the values bound', function (int $n) {
+	$column = array_fill(0, $n, 'cactiApplDeviceIndex');
 
-		$placeholders = implode(',', array_fill(0, cacti_sizeof($column), '?'));
-		$params       = array_merge(array_values($column), ['filter']);
+	$placeholders = implode(',', array_fill(0, cacti_sizeof($column), '?'));
+	$params       = array_merge(array_values($column), ['filter']);
 
-		expect(substr_count($placeholders, '?'))->toBe($n)
-			->and(cacti_sizeof($params))->toBe($n + 1);
-	}
-});
+	expect(substr_count($placeholders, '?'))->toBe($n)
+		->and(cacti_sizeof($params))->toBe($n + 1);
+})->with([1, 2, 5, 17]);

@@ -65,12 +65,7 @@ test('accepts graph_settings as valid view', function () {
 	expect(is_view_allowed('graph_settings'))->toBeFalse();
 });
 
-test('allowed views list contains exactly 4 entries', function () {
+test('refuses a name outside the list of views', function (string $view) {
 	// Verify by testing all known valid views pass and one extra fails
-	$valid = ['show_tree', 'show_list', 'show_preview', 'graph_settings'];
-	$invalid = ['show_console', 'enabled', 'username', 'password', 'realm'];
-
-	foreach ($invalid as $view) {
-		expect(is_view_allowed($view))->toBeFalse();
-	}
-});
+	expect(is_view_allowed($view))->toBeFalse();
+})->with(['show_console', 'enabled', 'username', 'password', 'realm']);

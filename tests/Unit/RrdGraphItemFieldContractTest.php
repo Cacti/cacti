@@ -85,7 +85,7 @@ test('gradheight and line_width are coerced before they are appended', function 
 test('the validators live in a module the coverage gate can reach', function () {
 	$module = dirname(__DIR__, 2) . '/lib/rrd_graph_item.php';
 
-	expect(file_exists($module))->toBeTrue();
+	expect($module)->toBeFile();
 	expect(file_get_contents(dirname(__DIR__, 2) . '/lib/rrd.php'))
 		->toMatch("/require_once\(__DIR__ \. '\/rrd_graph_item\.php'\)/");
 });
