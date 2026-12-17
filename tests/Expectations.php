@@ -15,13 +15,26 @@
 use PHPUnit\Framework\Assert;
 
 /*
+ * A custom expectation checks its value's type with this rather than an
+ * assertion: ->not treats a failed assertion as success, so a negated call on
+ * the wrong type would otherwise pass without checking anything.
+ */
+function cacti_expectation_string(mixed $value, string $name) : string {
+	if (!is_string($value)) {
+		throw new InvalidArgumentException($name . '() needs a string, not ' . get_debug_type($value) . '.');
+	}
+
+	return $value;
+}
+
+/*
  * The first occurrence of each fragment must precede the first occurrence of
  * the next. Comparing strpos() results directly does not check that: a missing
  * fragment gives false, and PHP orders false before every non-zero offset, so a
  * test that a guard runs before a write still passes once the guard is deleted.
  */
 expect()->extend('toContainInOrder', function (string ...$fragments) {
-	Assert::assertIsString($this->value);
+	cacti_expectation_string($this->value, 'toContainInOrder');
 
 	if (count($fragments) < 2) {
 		throw new InvalidArgumentException('An order needs at least two fragments.');
@@ -49,7 +62,7 @@ expect()->extend('toContainInOrder', function (string ...$fragments) {
  * open a tag or end an attribute, and every ampersand starts an entity.
  */
 expect()->extend('toBeEscapedHtml', function () {
-	Assert::assertIsString($this->value);
+	cacti_expectation_string($this->value, 'toBeEscapedHtml');
 	Assert::assertDoesNotMatchRegularExpression('/[<>"\'`]|&(?!(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);)/i', $this->value);
 
 	return $this;
@@ -60,7 +73,7 @@ expect()->extend('toBeEscapedHtml', function () {
  * goes through: inside the RRA folder or a listed additional folder.
  */
 expect()->extend('toPassRrdPathCheck', function () {
-	Assert::assertIsString($this->value);
+	cacti_expectation_string($this->value, 'toPassRrdPathCheck');
 	Assert::assertTrue(rrd_path_is_writable_location($this->value), 'The RRDfile folder check refused ' . $this->value);
 
 	return $this;

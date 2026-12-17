@@ -55,8 +55,10 @@ clover_args=()
 if [[ -n "$(git diff --name-only "$(git merge-base "$base_commit" HEAD)" HEAD -- '*.php' ':(exclude)tests/**' ':(exclude)include/vendor/**')" ]]; then
 	"$python_binary" tests/tools/check_changed_php_coverage.py --base "$base_commit" \
 		--prepare-config tests/phpunit.xml --output-config "$coverage_dir/phpunit-changed.xml"
+	# data-query-coverage.sh runs the data-query-database group against its own
+	# database, so this pass leaves it out rather than run it twice.
 	XDEBUG_MODE=coverage "$php_binary" -d memory_limit=2G include/vendor/bin/pest --configuration="$coverage_dir/phpunit-changed.xml" \
-		--testsuite=Unit,Integration --coverage-clover="$coverage_dir/pest-clover.xml"
+		--testsuite=Unit,Integration --exclude-group=data-query-database --coverage-clover="$coverage_dir/pest-clover.xml"
 	clover_reports+=("$coverage_dir/pest-clover.xml")
 	# The SNMP suite needs its own database doubles. Its script-query tests run
 	# without an SNMP daemon and cover the worker's device credential cache.
