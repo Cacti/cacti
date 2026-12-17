@@ -170,10 +170,10 @@ test('esxi uses the device SNMP settings', function () {
 
 test('multicpu averages only the numeric rows', function () {
 	expect(ss_multicpu_avg_load([['value' => '10'], ['value' => 'n/a'], ['value' => '30'], []]))->toBe(20)
-		->and(ss_multicpu_avg_load([['value' => 'n/a']]))->toBe(0)
-		->and(ss_multicpu_avg_load([]))->toBe(0)
-		->and(ss_multicpu_avg(1))->toBe("load:0\n")
-		->and(ss_multicpu_avg(99))->toBe("load:0\n");
+		->and(ss_multicpu_avg_load([['value' => 'n/a']]))->toBe('U')
+		->and(ss_multicpu_avg_load([]))->toBe('U')
+		->and(ss_multicpu_avg(1))->toBe("load:U\n")
+		->and(ss_multicpu_avg(99))->toBe("load:U\n");
 });
 
 test('count_oids walks only a numeric OID', function (string $oid) {

@@ -65,6 +65,22 @@ function read_config_option(string $name) : string {
 function set_config_option(string $name, mixed $value) : void {
 }
 
+function _cacti_is_real_db_conn(mixed $conn) : bool {
+	return true;
+}
+
+// the counts a remote Data Collector's database answers while it starts
+function db_fetch_cell(string $sql, string $column = '', bool $log = true, mixed $conn = false) : mixed {
+	return array_shift($GLOBALS['cells']);
+}
+
+// a recovery that could not send every notification recorded offline
+function admin_notifications_recover(mixed $local_conn, mixed $main_conn, int $poller_id) : bool {
+	$GLOBALS['recovered'] = [$local_conn, $main_conn, $poller_id];
+
+	return false;
+}
+
 function html_escape(string $text) : string {
 	return htmlspecialchars($text, ENT_QUOTES);
 }
@@ -156,5 +172,45 @@ foreach ($sites as $file => [$prefixes, $expected]) {
 foreach (['cactid_started:1', 'poller_out_of_sync:1', 'poller_cycle_exceeded:1', 'poller_heartbeat_2', 'boost_overrun', 'poller_cores_changed:1', 'poller_interval_mismatch', 'plugin_disabled:fakeplug'] as $id) {
 	check(in_array($id, $GLOBALS['raised'], true), 'the notification ' . $id . ' was not raised under its id');
 }
+
+// poller_recovery.php sends the notifications recorded offline, and stays in recovery when it could not
+$recovery = file_get_contents($root . '/poller_recovery.php');
+check(preg_match('/^(\t\/\/ the Admin Notifications recorded while offline.*?^\t\})$/ms', $recovery, $block, PREG_OFFSET_CAPTURE) === 1, 'poller_recovery.php does not send the notifications recorded offline');
+$temporary = tempnam(sys_get_temp_dir(), 'cacti-call-site-');
+file_put_contents($temporary, '<?php namespace ' . __NAMESPACE__ . ';' . str_repeat("\n", substr_count(substr($recovery, 0, $block[1][1]), "\n")) . $block[1][0]);
+$GLOBALS['cacti_fixture_source_map'][$temporary] = realpath($root . '/poller_recovery.php');
+$transfer_failed                                 = (static function (string $__file) : bool {
+	$local_db_cnn_id  = 'local';
+	$remote_db_cnn_id = 'main';
+	$poller_id        = 2;
+	$transfer_failed  = false;
+
+	require $__file;
+
+	return $transfer_failed;
+})($temporary);
+unlink($temporary);
+check($GLOBALS['recovered'] === ['local', 'main', 2], 'recovery did not send from this Data Collector to the main Cacti server');
+check($transfer_failed, 'a recovery that could not send the notifications left recovery');
+
+// a remote Data Collector with notifications recorded offline starts in recovery, even without Boost rows
+$global = file_get_contents($root . '/include/global.php');
+check(preg_match('/^(\t\/\/ Check for recovery\n\tif \(_cacti_is_real_db_conn\(\$local_db_cnn_id\)\) \{.*?^\t\})$/ms', $global, $block, PREG_OFFSET_CAPTURE) === 1, 'include/global.php does not check for recovery');
+$temporary = tempnam(sys_get_temp_dir(), 'cacti-call-site-');
+file_put_contents($temporary, '<?php namespace ' . __NAMESPACE__ . ';' . str_repeat("\n", substr_count(substr($global, 0, $block[1][1]), "\n")) . $block[1][0]);
+$GLOBALS['cacti_fixture_source_map'][$temporary] = realpath($root . '/include/global.php');
+$connection                                      = static function (array $cells) use ($temporary) : string {
+	$GLOBALS['cells']    = $cells;
+	$local_db_cnn_id     = 'local';
+	$config              = ['connection' => 'online'];
+
+	require $temporary;
+
+	return $config['connection'];
+};
+check($connection([0, 2]) === 'recovery', 'a Data Collector with notifications recorded offline did not start in recovery');
+check($connection([0, 0]) === 'online', 'a Data Collector with nothing to recover started in recovery');
+check($connection([5]) === 'recovery', 'a Data Collector with Boost rows did not start in recovery');
+unlink($temporary);
 
 print json_encode(['passed' => count($GLOBALS['raised'])]) . PHP_EOL;
