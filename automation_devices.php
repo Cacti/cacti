@@ -650,7 +650,7 @@ function draw_filter() {
 				loadPageUsingPost('automation_devices.php', {
 					header: false,
 					action: 'purge',
-					network_id: $('#network').val()
+					network: $('#network').val()
 				}, 'main');
 			});
 
