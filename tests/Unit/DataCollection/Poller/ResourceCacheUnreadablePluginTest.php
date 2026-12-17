@@ -45,7 +45,7 @@ function cache_in_path($path, $type, $recursive = true) {
 }
 
 function resource_cache_tree() : string {
-	$base = sys_get_temp_dir() . '/cacti-resource-cache-' . getmypid() . '-' . mt_rand();
+	$base = sys_get_temp_dir() . '/cacti-resource-cache-' . getmypid() . '-' . bin2hex(random_bytes(4));
 
 	foreach (array('scripts', 'resource', 'plugins/good/setup', 'plugins/locked') as $dir) {
 		mkdir($base . '/' . $dir, 0755, true);
@@ -85,7 +85,7 @@ test('an unlistable plugin directory is logged and skipped while the others are 
 		update_resource_cache(1);
 	} finally {
 		$GLOBALS['config'] = $saved;
-		chmod($base . '/plugins/locked', 0755);
+		chmod($base . '/plugins/locked', 0700);
 		exec('rm -rf ' . escapeshellarg($base));
 	}
 
