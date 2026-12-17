@@ -95,7 +95,7 @@ for ($i = 0; $i < $calls['attempts']; $i++) {
 
 $directory = [];
 
-foreach (array_merge(range(0, 17), [99]) as $code) {
+foreach (array_merge(range(0, 18), [99]) as $code) {
 	$directory[$code] = auth_ldap_directory_failed(['error_num' => (string) $code]);
 }
 
@@ -167,8 +167,8 @@ test('the directory classifier matches every configuration or server error and n
 	$result   = ldap_search_account_alert_run(['attempts' => 0, 'last_alert' => '']);
 	$expected = [];
 
-	foreach (array_merge(range(0, 17), [99]) as $code) {
-		$expected[$code] = in_array($code, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 99], true);
+	foreach (array_merge(range(0, 18), [99]) as $code) {
+		$expected[$code] = in_array($code, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 99], true);
 	}
 
 	expect($result['directory'])->toBe($expected)

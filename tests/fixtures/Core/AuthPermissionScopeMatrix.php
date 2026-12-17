@@ -351,7 +351,7 @@ $result = (new FixtureLdapProvider(['ldap1' => ['error_num' => 0, 'dn' => 'uid=a
 check(!$result->success && $result->isCredentialFailure, 'An invalid user password did not count toward the lockout');
 
 // 5b. A directory that could not be searched is a configuration error too (#7458).
-foreach ([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 99, '9'] as $error) {
+foreach ([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 99, '9'] as $error) {
 	check(auth_ldap_directory_failed(['error_num' => $error, 'error_text' => 'x']), 'Directory error ' . $error . ' was not recognised');
 }
 

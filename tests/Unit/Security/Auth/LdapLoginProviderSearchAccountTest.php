@@ -104,7 +104,7 @@ namespace {
 	});
 
 	test('a directory server or configuration error alerts the administrator and does not count toward lockout', function () {
-		foreach ([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 99] as $error_num) {
+		foreach ([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 99] as $error_num) {
 			[$result, $alerts] = ldap_search_account_authenticate(['error_num' => $error_num, 'error_text' => 'Unable to Connect']);
 
 			expect($result->success)->toBeFalse()

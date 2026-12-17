@@ -19791,6 +19791,11 @@ msgstr ""
 
 #: lib/ldap.php
 #, php-format
+msgid "Unable to search the directory (%s) on Server (%s)"
+msgstr ""
+
+#: lib/ldap.php
+#, php-format
 msgid "Unexpected error %s (Ldap Error: %s) on Server (%s)"
 msgstr ""
 
