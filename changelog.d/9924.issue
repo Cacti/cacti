@@ -1,0 +1,1 @@
+Start on Windows, where PHP has no pcntl and posix extensions; the installer still requires both on other systems

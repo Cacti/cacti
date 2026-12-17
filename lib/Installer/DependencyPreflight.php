@@ -29,13 +29,20 @@ namespace Cacti\Installer;
 /** Runs without Composer, a database connection, or network access. */
 final readonly class DependencyPreflight {
 	/**
+	 * Cacti needs these everywhere except Windows, whose PHP does not have them.
+	 * Composer cannot limit a requirement to an operating system, so they are
+	 * checked here instead of in composer.json.
+	 */
+	private const UNIX_EXTENSIONS = ['ext-pcntl', 'ext-posix'];
+
+	/**
 	 * The packages checked are the ones composer.lock lists, so no dependency
 	 * class is named here; $requiredClasses only adds classes a caller needs.
 	 *
 	 * @param list<string>|null  $extensions
 	 * @param list<class-string> $requiredClasses
 	 */
-	public function __construct(private string $root, private string $phpVersion = PHP_VERSION, private ?array $extensions = null, private array $requiredClasses = [], private string $sapi = PHP_SAPI) {
+	public function __construct(private string $root, private string $phpVersion = PHP_VERSION, private ?array $extensions = null, private array $requiredClasses = [], private string $sapi = PHP_SAPI, private string $osFamily = PHP_OS_FAMILY) {
 	}
 
 	/**
@@ -43,7 +50,7 @@ final readonly class DependencyPreflight {
 	 *
 	 * Composer does not generate platform_check.php when a vendor tree is
 	 * installed with --ignore-platform-reqs. errors() still checks the PHP
-	 * version, the extensions composer.json requires and every locked package,
+	 * version, the extensions Cacti requires and every locked package,
 	 * but the platform requirements of the packages themselves go unchecked.
 	 *
 	 * @return list<string>
@@ -88,10 +95,12 @@ final readonly class DependencyPreflight {
 		}
 		$extensions = array_map('strtolower', $this->extensions ?? get_loaded_extensions());
 
-		foreach ($manifest['require'] as $name => $constraint) {
+		$required   = [...array_keys($manifest['require']), ...($this->osFamily === 'Windows' ? [] : self::UNIX_EXTENSIONS)];
+
+		foreach ($required as $name) {
 			$extension = strtolower(substr($name, 4));
 
-			// pcntl only builds for the CLI SAPI; Composer's platform check exempts web SAPIs too.
+			// pcntl only builds for the CLI SAPI.
 			if (!str_starts_with($name, 'ext-') || ($extension === 'pcntl' && $this->sapi !== 'cli')) {
 				continue;
 			}

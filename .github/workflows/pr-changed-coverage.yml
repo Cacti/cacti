@@ -179,7 +179,7 @@ jobs:
           dependency-mode: locked-tests
           # POSIX and pcntl are unavailable on native Windows; the applicable
           # Unix signal and socket contracts declare explicit platform skips.
-          install-args: --prefer-dist --no-progress --no-interaction --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
+          install-args: --prefer-dist --no-progress --no-interaction
       # The job runs the pull request's own commit, so a branch that predates
       # these tests has nothing to run here.
       - name: Exercise native pipe framing, process recovery and state storage
