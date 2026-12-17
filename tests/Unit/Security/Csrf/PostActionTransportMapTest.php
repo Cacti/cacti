@@ -64,9 +64,15 @@ function post_action_dispatcher_guards(string $root) : array {
  *
  * A reference is a GET request when the first request call in the 12 lines
  * starting at it is loadUrl(), $.get(), $.ajax() or a link href, unless its
- * element carries cactiPostAction. A URL that is never sent within the window,
- * such as the unused options object in vdef_item_remove_confirm(), is not a
- * request.
+ * element carries cactiPostAction. A 'url' entry is a GET request too: a
+ * CactiTableFilter link renders it as an a.pic href, which the page opens
+ * with loadUrl(). A URL that is never sent within the window, such as the
+ * unused options object in vdef_item_remove_confirm(), is not a request.
+ *
+ * An action name the source builds by concatenation, such as
+ * 'action=ds_' . ($active ? 'dis' : 'en') . 'able', stands for each branch
+ * literal of the ternary placed between the literal before it and the
+ * literal after its closing parenthesis.
  *
  * @param string                      $root   The Cacti root directory
  * @param array<string, list<string>> $guards The guarded actions by page
@@ -82,19 +88,35 @@ function post_action_get_references(string $root, array $guards, array $map) : a
 		$lines = file($source);
 
 		foreach ($lines as $number => $line) {
-			if (!preg_match_all('/([a-z_]+\.php)\?(?:[^\'"\s]*&)?action=([a-z_]+)/', $line, $references, PREG_SET_ORDER)) {
+			if (!preg_match_all('/([a-z_]+\.php)\?(?:[^\'"\s]*&)?action=([a-z_]*)(\'\s*\.\s*\(([^)]*)\)\s*\.\s*\'([a-z_]*))?/', $line, $references, PREG_SET_ORDER)) {
 				continue;
 			}
 
-			foreach ($references as [, $page, $action]) {
-				if (!in_array($action, $guards[$page] ?? [], true) || in_array($action, $map[$page] ?? [], true) || str_contains($line, 'cactiPostAction')) {
-					continue;
+			foreach ($references as $reference) {
+				[, $page, $action] = $reference;
+
+				if (isset($reference[3])) {
+					preg_match_all("/[?:]\s*'([a-z_]+)'/", $reference[4], $choices);
+
+					$actions = array_map(fn ($choice) => $action . $choice . $reference[5], $choices[1]);
+				} else {
+					$actions = [$action];
 				}
 
-				preg_match('/(loadUrl|postUrl|\$\.post|\$\.get|\$\.ajax|href=)/', implode('', array_slice($lines, $number, 12)), $call);
+				foreach ($actions as $action) {
+					if (!in_array($action, $guards[$page] ?? [], true) || in_array($action, $map[$page] ?? [], true) || str_contains($line, 'cactiPostAction')) {
+						continue;
+					}
 
-				if (in_array($call[1] ?? '', ['loadUrl', '$.get', '$.ajax', 'href='], true)) {
-					$found[] = $page . ' ' . $action . ' <- ' . basename($source) . ':' . ($number + 1);
+					if (preg_match('/^\s*\'url\'\s*=>/', $line)) {
+						$call = [1 => 'href='];
+					} else {
+						preg_match('/(loadUrl|postUrl|\$\.post|\$\.get|\$\.ajax|href=)/', implode('', array_slice($lines, $number, 12)), $call);
+					}
+
+					if (in_array($call[1] ?? '', ['loadUrl', '$.get', '$.ajax', 'href='], true)) {
+						$found[] = $page . ' ' . $action . ' <- ' . basename($source) . ':' . ($number + 1);
+					}
 				}
 			}
 		}
@@ -121,6 +143,20 @@ test('a guarded action dropped from the transport map is reported', function () 
 	$actions = array_map(fn ($reference) => strstr($reference, ' <- ', true), post_action_get_references($root, post_action_dispatcher_guards($root), $map));
 
 	expect(array_unique($actions))->toEqualCanonicalizing(['automation_graph_rules.php qedit', 'automation_templates.php graph_dnd']);
+});
+
+test('a filter link with a concatenated action is reported when the map omits it', function () {
+	$root = dirname(__DIR__, 4);
+	$map  = post_action_transport_map($root);
+
+	// data_sources.php builds 'ds_' . (...) . 'able' and host.php builds
+	// '' . (... ? 'disable_debug' : 'enable_debug'); both are filter links.
+	$map['data_sources.php'] = array_values(array_diff($map['data_sources.php'] ?? [], ['ds_enable', 'ds_disable']));
+	$map['host.php']         = array_values(array_diff($map['host.php'], ['enable_debug', 'disable_debug']));
+
+	$actions = array_map(fn ($reference) => strstr($reference, ' <- ', true), post_action_get_references($root, post_action_dispatcher_guards($root), $map));
+
+	expect(array_unique($actions))->toEqualCanonicalizing(['data_sources.php ds_disable', 'data_sources.php ds_enable', 'host.php disable_debug', 'host.php enable_debug']);
 });
 
 test('direct state-changing actions outside the global denylist are guarded', function () {
