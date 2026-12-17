@@ -6185,8 +6185,16 @@ function cacti_csrf_rotate($reason = 'boundary') {
 	if (isset($_SESSION['sess_user_id'])) {
 		$user_id = $_SESSION['sess_user_id'];
 
+		/* the cookie names the realm of the account, which check_auth_cookie() matches */
 		if (isset($_COOKIE['cacti_remembers'])) {
-			set_auth_cookie(array('id' => $user_id));
+			$user = db_fetch_row_prepared('SELECT id, realm
+				FROM user_auth
+				WHERE id = ?',
+				array($user_id));
+
+			if (cacti_sizeof($user)) {
+				set_auth_cookie($user);
+			}
 		}
 
 		if (read_config_option('log_verbosity') >= POLLER_VERBOSITY_MEDIUM) {
