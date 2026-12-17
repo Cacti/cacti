@@ -15,7 +15,7 @@
 /*
  * Helpers of lib/auth.php return what their callers expect also when there is
  * nothing to return: an empty list, or an empty JSON list for the autocomplete
- * calls. auth_augment_roles() files a page of Cacti under the realm it has.
+ * calls. With no enabled domain the realm list still offers Local. auth_augment_roles() files a page of Cacti under the realm it has.
  */
 
 namespace AuthHelperReturnTest;
@@ -100,9 +100,9 @@ test('the device list is empty when the user may view no device', function () : 
 	expect(helper_warnings(fn () => get_host_array()))->toBe([['web (192.0.2.1)'], []]);
 });
 
-test('the realm list is empty when no domain is enabled', function () : void {
-	expect(get_auth_realms())->toBe([])
-		->and(get_auth_realms(true))->toBe([]);
+test('the realm list offers Local when no domain is enabled', function () : void {
+	expect(get_auth_realms())->toBe(['0' => 'Local'])
+		->and(get_auth_realms(true))->toBe(['0' => ['name' => 'Local', 'selected' => true]]);
 });
 
 test('an autocomplete call for an unknown user answers with an empty JSON list', function (string $function, array $args) : void {

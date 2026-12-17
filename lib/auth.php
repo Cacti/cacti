@@ -1019,8 +1019,12 @@ function get_auth_realms($login = false) {
 			return $new_realms;
 		}
 
-		/* no enabled domain offers no realm */
-		return array();
+		/* with no enabled domain a local account can still sign in */
+		if ($login) {
+			return array('0' => array('name' => __('Local'), 'selected' => true));
+		}
+
+		return array('0' => __('Local'));
 	} elseif ($login) {
 		return array(
 			'0' => array('name' => __('Local')),
