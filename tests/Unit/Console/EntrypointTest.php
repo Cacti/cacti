@@ -153,6 +153,28 @@ it('gives the script no other file when its own input is closed', function (): v
 		->and(console_read($stderr))->toBe('');
 });
 
+it('refuses to run when it cannot identify its own file', function (): void {
+	$root = console_install('probe');
+
+	// The script is opened before this file runs. Removing it leaves its
+	// descriptor in the place of the closed input, but stat() of its path fails.
+	$prepend = $root . '/remove_script.php';
+	file_put_contents($prepend, '<?php @unlink(' . var_export($root . '/bin/cacti', true) . ');');
+
+	$stdout  = console_file();
+	$stderr  = console_file();
+	$command = ['/bin/sh', '-c', 'exec "$@" <&-', 'sh', PHP_BINARY, '-d', 'auto_prepend_file=' . $prepend, $root . '/bin/cacti', 'nope'];
+
+	$status = proc_close(proc_open($command, [console_file(), $stdout, $stderr], $pipes));
+
+	// The directory is shared with the other tests and removed by afterEach
+	unlink($prepend);
+
+	expect($status)->toBe(1)
+		->and(console_read($stdout))->toBe('')
+		->and(console_read($stderr))->toBe("Cacti cannot identify its own file.\n");
+});
+
 it('connects each closed stream to the null device, and only those', function (string $closed): void {
 	if (!is_dir('/proc/self/fd')) {
 		$this->markTestSkipped('/proc is needed to see what a stream is connected to.');
