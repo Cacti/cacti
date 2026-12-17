@@ -1570,11 +1570,8 @@ function db_index_matches($table, $index, $columns, $log = true, $db_conn = fals
 function db_table_exists($table, $log = true, $db_conn = false) {
 	static $results;
 
-	if ($db_conn === false) {
-		$index = '-1';
-	} else {
-		$index = md5(json_encode($db_conn));
-	}
+	/* json_encode() makes '{}' of every PDO connection, so tell them apart by their object */
+	$index = is_object($db_conn) ? spl_object_id($db_conn) : '-1';
 
 	if (isset($results[$index][$table]) && !defined('IN_CACTI_INSTALL') && !defined('IN_PLUGIN_INSTALL')) {
 		return $results[$index][$table];
@@ -1584,7 +1581,7 @@ function db_table_exists($table, $log = true, $db_conn = false) {
 	preg_match("/^([`]{0,1}(?<database>[\w_]+)[`]{0,1}\.){0,1}[`]{0,1}(?<table>[\w_]+)[`]{0,1}$/D", $table, $matches);
 
 	if ($matches !== false && array_key_exists('table', $matches)) {
-		$sql = 'SHOW TABLES LIKE \'' . $matches['table'] . '\'';
+		$sql = 'SHOW TABLES' . ($matches['database'] != '' ? ' FROM `' . $matches['database'] . '`' : '') . ' LIKE \'' . $matches['table'] . '\'';
 
 		$results[$index][$table] = (db_fetch_cell($sql, '', $log, $db_conn) ? true : false);
 
@@ -1652,11 +1649,8 @@ function db_column_exists($table, $column, $log = true, $db_conn = false) {
 		return false;
 	}
 
-	if ($db_conn === false) {
-		$index = '-1';
-	} else {
-		$index = md5(json_encode($db_conn));
-	}
+	/* json_encode() makes '{}' of every PDO connection, so tell them apart by their object */
+	$index = is_object($db_conn) ? spl_object_id($db_conn) : '-1';
 
 	if (isset($results[$index][$table][$column]) && !defined('IN_CACTI_INSTALL') && !defined('IN_PLUGIN_INSTALL')) {
 		return $results[$index][$table][$column];

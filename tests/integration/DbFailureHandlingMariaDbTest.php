@@ -224,4 +224,20 @@ describe('helpers asked about another connection', function () {
 		expect(\db_get_default_database())->toBe($this->database)
 			->and(\db_get_default_database($this->other))->toBe($this->second);
 	});
+
+	it('db_table_exists does not answer for one connection from another', function () {
+		$table = 'only_second';
+
+		expect(\db_table_exists($table, true, $this->conn))->toBeFalse()
+			->and(\db_table_exists($table, true, $this->other))->toBeTrue()
+			->and(\db_table_exists("{$this->second}.$table"))->toBeTrue()
+			->and(\db_table_exists("{$this->database}.$table"))->toBeFalse();
+	});
+
+	it('db_column_exists does not answer for one connection from another', function () {
+		$this->admin->exec("ALTER TABLE `{$this->second}`.`counter` ADD COLUMN only_second INT");
+
+		expect(\db_column_exists('counter', 'only_second', true, $this->conn))->toBeFalse()
+			->and(\db_column_exists('counter', 'only_second', true, $this->other))->toBeTrue();
+	});
 });
