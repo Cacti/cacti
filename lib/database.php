@@ -1509,14 +1509,16 @@ function db_add_index(string $table, string $type, string $key, array $columns, 
 		return false;
 	}
 
-	$sql = 'ALTER TABLE `' . $table . '` ADD ' . $type . ' `' . $key . '`(`' . implode('`,`', $columns) . '`)';
+	$primary = strcasecmp($type, 'PRIMARY KEY') === 0;
 
-	if (db_index_exists($table, $key, false, $db_conn)) {
-		$type = str_ireplace('UNIQUE ', '', $type);
+	// a primary key takes no name; every other index is added under $key
+	$add = 'ADD ' . $type . ($primary ? '' : ' `' . $key . '`') . ' (`' . implode('`,`', $columns) . '`)';
+	$sql = 'ALTER TABLE `' . $table . '` ' . $add;
 
-		if (!db_execute("ALTER TABLE `$table` DROP $type `$key`", $log, $db_conn)) {
-			return false;
-		}
+	// MySQL names the primary key PRIMARY whatever $key the caller passed
+	if (db_index_exists($table, $primary ? 'PRIMARY' : $key, false, $db_conn)) {
+		// drop and add in one statement, so a failed add keeps the old index
+		$sql = 'ALTER TABLE `' . $table . '` ' . ($primary ? 'DROP PRIMARY KEY' : 'DROP INDEX `' . $key . '`') . ', ' . $add;
 	}
 
 	return db_execute($sql, $log, $db_conn);
