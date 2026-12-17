@@ -336,7 +336,7 @@ test('cleanup sites guard signals and still retire timed-out rows', function () 
 	$poller = file_get_contents(dirname(__DIR__, 4) . '/lib/poller.php');
 
 	expect($poller)->not->toContain('function cacti_process_can_unregister(')
-		->and($poller)->toContain('unregister_process($tasktype, $taskname, $taskid, $r[\'pid\'])');
+		->and($poller)->toContain('cacti_process_registry_retire($r);');
 });
 
 /**

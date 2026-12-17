@@ -18,7 +18,7 @@ function results() {
 
 test('a process records its database connection when it registers', function () {
 	expect(results()['register'][0])->toContain('connection_id')->toContain('CONNECTION_ID()')
-		->and(results()['register'][1])->toBe(['boost', 'master', 1, 4242, 300]);
+		->and(results()['register'][1])->toBe(['boost', 'master', 1, 4242, 300, substr((string) gethostname(), 0, 100)]);
 });
 
 test('registering still works before the upgrade adds the column', function () {
@@ -65,7 +65,8 @@ test('the timeout sweep signals a process that is still running and ends its con
 		->and($signaled)->toBeTrue();
 });
 
-test('the upgrade adds the connection column to the process table', function () {
-	expect(results()['upgrade'])->toHaveCount(1)
-		->and(results()['upgrade'][0][1])->toMatchArray(['name' => 'connection_id', 'NULL' => false, 'default' => '0']);
+test('the upgrade adds the connection and host name columns to the process table', function () {
+	expect(results()['upgrade'])->toHaveCount(2)
+		->and(results()['upgrade'][0][1])->toMatchArray(['name' => 'connection_id', 'NULL' => false, 'default' => '0'])
+		->and(results()['upgrade'][1][1])->toMatchArray(['name' => 'hostname', 'type' => 'varchar(100)', 'NULL' => false, 'default' => '']);
 });

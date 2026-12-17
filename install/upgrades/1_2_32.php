@@ -57,6 +57,9 @@ function upgrade_to_1_2_32() {
 	 * replaced a MEMORY one, and is added here if that replacement could not be made */
 	db_install_add_column('processes', array('name' => 'connection_id', 'type' => 'bigint(20)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'timeout'));
 
+	/* a pid only identifies a process on the host that registered it */
+	db_install_add_column('processes', array('name' => 'hostname', 'type' => 'varchar(100)', 'NULL' => false, 'default' => '', 'after' => 'last_update'));
+
 	/* how a Device's Stream data combines with its own availability check, and whether, as of when, that data arrives */
 	db_install_add_column('host', array('name' => 'stream_availability', 'type' => 'tinyint(3)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'availability_method'));
 	db_install_add_column('host', array('name' => 'stream_state', 'type' => 'tinyint(3)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'stream_availability'));
