@@ -590,8 +590,8 @@ function rrdcheck_ds_findings(array $data_sources, array $rrd_info, array $cacti
 
 /**
  * rrdcheck_valid_tune_spec - validate an rrdtool 'tune' specification against RRDtool's documented
- * data source grammar before it is sent to RRDtool.  Per rrdcreate, ds-name is 1 to 19 characters
- * from [a-zA-Z0-9_], DST is one of the known data source types, heartbeat is a positive integer and
+ * data source grammar before it is sent to RRDtool.  A ds-name is 1 to 19 characters from
+ * [a-zA-Z0-9_-], DST is one of the known data source types, heartbeat is a positive integer and
  * min/max are either a number or 'U'.
  *
  * @param string $spec The tune specification to validate
