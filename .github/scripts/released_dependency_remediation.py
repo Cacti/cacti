@@ -11,6 +11,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -214,14 +215,22 @@ def run_command(
     check: bool = True,
     env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess:
-    """Run a command without a shell so generated metadata cannot execute code."""
+    """Run a command without a shell so generated metadata cannot execute code.
+
+    Output that is not captured goes to stderr. Each phase prints only its
+    result on stdout, and the workflow writes that value to GITHUB_OUTPUT.
+    """
+    if capture_output:
+        streams = {"capture_output": True}
+    else:
+        streams = {"stdout": sys.stderr}
     return subprocess.run(
         arguments,
         cwd=cwd,
-        capture_output=capture_output,
         text=text,
         check=check,
         env=env,
+        **streams,
     )
 
 
