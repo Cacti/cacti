@@ -1893,7 +1893,7 @@ function boost_process_output($local_data_id, $outarray, $rrd_path, $rrd_tmplp, 
 
 		if ($superseded > 0) {
 			$boost_worker_accounting['discarded_samples'] += $superseded;
-			cacti_log(sprintf('WARNING: Boost explicitly discarded %d queued failed sample update(s) after Local Data ID %d was removed.',
+			cacti_log(sprintf('WARNING: Boost explicitly discarded %d queued failed sample update(s) after Local Data ID %d was removed or disabled (it has no poller item).',
 				$superseded,
 				$local_data_id), true, 'BOOST');
 		}

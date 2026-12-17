@@ -171,12 +171,51 @@ function __rrd_init_acknowledged() {
 		1 => array('pipe', 'w'),
 		2 => array('redirect', 1),
 	);
+	$output_file = false;
+
+	/**
+	 * Windows cannot select on proc_open pipes and non-blocking pipe reads are unreliable, so a
+	 * blocking read could wait on a hung RRDtool forever. RRDtool writes its responses to a private
+	 * file instead, which __rrd_read_acknowledgement() polls without blocking until its deadline.
+	 */
+	if (PHP_OS_FAMILY === 'Windows') {
+		$output_file = tempnam(sys_get_temp_dir(), 'cacti_rrd');
+
+		if ($output_file === false) {
+			rrdtool_reset_language();
+
+			return false;
+		}
+
+		$descriptors[1] = array('file', $output_file, 'w');
+	}
+
 	$process = proc_open(array($binary, '-'), $descriptors, $pipes);
 
 	if (!is_resource($process)) {
+		if ($output_file !== false) {
+			@unlink($output_file);
+		}
+
 		rrdtool_reset_language();
 
 		return false;
+	}
+
+	if ($output_file !== false) {
+		$pipes[1] = fopen($output_file, 'rb');
+
+		if ($pipes[1] === false) {
+			fclose($pipes[0]);
+			proc_terminate($process, 9);
+			proc_close($process);
+			@unlink($output_file);
+			rrdtool_reset_language();
+
+			return false;
+		}
+
+		stream_context_set_option($pipes[0], 'cacti', 'rrd_output_file', $output_file);
 	}
 
 	if (PHP_OS_FAMILY !== 'Windows') {
@@ -208,18 +247,35 @@ function __rrd_read_acknowledgement($input, $timeout = 30) {
 	}
 
 	$output   = $options['cacti']['rrd_output'];
+	$process  = $options['cacti']['rrd_process'];
+	$windows  = PHP_OS_FAMILY === 'Windows';
 	$deadline = microtime(true) + max(1, (int) $timeout);
 	$buffer   = '';
 
 	while (strlen($buffer) <= 65536) {
 		$remaining = $deadline - microtime(true);
 
-		if ($remaining <= 0 || feof($output)) {
+		/* the Windows response file reaches EOF between responses; process exit is checked below */
+		if ($remaining <= 0 || (!$windows && feof($output))) {
 			break;
 		}
 
-		if (PHP_OS_FAMILY === 'Windows') {
-			$chunk = fgets($output, 65537);
+		if ($windows) {
+			while (true) {
+				/* sample the status before reading so output written before an exit is not lost */
+				$status  = proc_get_status($process);
+				$running = is_array($status) && $status['running'];
+
+				/* seeking in place clears the EOF flag left by the previous empty read */
+				fseek($output, 0, SEEK_CUR);
+				$chunk = fread($output, 65537 - strlen($buffer));
+
+				if ($chunk === false || $chunk !== '' || !$running || microtime(true) >= $deadline) {
+					break;
+				}
+
+				usleep(10000);
+			}
 		} else {
 			$read    = array($output);
 			$write   = null;
@@ -252,7 +308,7 @@ function __rrd_read_acknowledgement($input, $timeout = 30) {
 	}
 
 	stream_context_set_option($input, 'cacti', 'rrd_failed', true);
-	proc_terminate($options['cacti']['rrd_process'], 9);
+	proc_terminate($process, 9);
 
 	return false;
 }
@@ -746,6 +802,10 @@ function __rrd_close($rrdtool_pipe) {
 			fclose($rrdtool_pipe);
 			fclose($options['cacti']['rrd_output']);
 			proc_close($options['cacti']['rrd_process']);
+
+			if (isset($options['cacti']['rrd_output_file'])) {
+				@unlink($options['cacti']['rrd_output_file']);
+			}
 		} else {
 			pclose($rrdtool_pipe);
 		}
