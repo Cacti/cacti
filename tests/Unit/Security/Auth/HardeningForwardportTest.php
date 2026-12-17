@@ -49,7 +49,7 @@ test('a forwarded proto is honoured only when proxy trust is enabled', function 
 
 test('X-Forwarded-SSL on is honoured under proxy trust', function () {
 	$GLOBALS['config']['proxy_headers'] = true;
-	$_SERVER['HTTP_X_FORWARDED_SSL'] = 'on';
+	$_SERVER['HTTP_X_FORWARDED_SSL']    = 'on';
 	expect(cacti_is_https())->toBeTrue();
 });
 
@@ -58,11 +58,11 @@ test('get_guest_account requires the guest user to be enabled', function () use 
 	expect(substr($functions, $start, 400))->toContain("enabled = 'on'");
 });
 
-test('permission where-clauses cast ids to int', function () use ($auth) {
+test('permission where-clauses bind the graph and device ids', function () use ($auth) {
 	expect($auth)->not->toContain('" gl.id = $graph_id"');
 	expect($auth)->not->toContain('" h.id = $device_id"');
-	expect($auth)->toContain('(int) $graph_id');
-	expect($auth)->toContain('(int) $device_id');
+	expect($auth)->toContain("' gl.id = ?';\n\t\t\$sql_params[] = \$graph_id;");
+	expect($auth)->toContain("' h.id = ?';\n\t\t\$sql_params[] = \$device_id;");
 });
 
 test('path_dsstats_log is escaped in the shell redirect', function () use ($dsstats) {

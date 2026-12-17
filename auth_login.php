@@ -257,7 +257,7 @@ if ($throttled || $malformed) {
 
 			// set the php session
 			$_SESSION[SESS_USER_ID]     = $user['id'];
-			$_SESSION[SESS_USER_AGENT]  = $_SERVER['HTTP_USER_AGENT'];
+			$_SESSION[SESS_USER_AGENT]  = $_SERVER['HTTP_USER_AGENT'] ?? '';
 			$_SESSION[SESS_CLIENT_ADDR] = get_client_addr();
 
 			// include/auth.php binds a Basic guest session to this upstream name.
@@ -320,7 +320,7 @@ html_auth_header(
 		<label for='login_username'><?php print __('Username'); ?></label>
 	</td>
 	<td>
-		<input type='text' class='ui-state-default ui-corner-all' id='login_username' name='login_username' size='15' maxlength='25' value='<?php print htmle($username); ?>' placeholder='<?php print __esc('Username'); ?>'>
+		<input type='text' class='ui-state-default ui-corner-all' id='login_username' name='login_username' size='15' maxlength='50' value='<?php print htmle($username); ?>' placeholder='<?php print __esc('Username'); ?>'>
 	</td>
 </tr>
 <tr>
@@ -328,7 +328,7 @@ html_auth_header(
 		<label for='login_password'><?php print __('Password'); ?></label>
 	</td>
 	<td>
-		<input type='password' autocomplete='current-password' class='ui-state-default ui-corner-all' id='login_password' name='login_password' size='15' maxlength='25' placeholder='********'>
+		<input type='password' autocomplete='current-password' class='ui-state-default ui-corner-all' id='login_password' name='login_password' size='15' placeholder='********'>
 	</td>
 </tr>
 <?php

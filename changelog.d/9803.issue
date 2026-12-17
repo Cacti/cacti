@@ -1,0 +1,1 @@
+Start the Script Server for cmd.php, realtime and the remote agent while a Remote Data Collector is in recovery, and pass a directly executed Script Server script its own arguments

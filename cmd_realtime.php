@@ -102,17 +102,26 @@ foreach ($local_data_ids as $row) {
 $print_data_to_stdout = true;
 
 if (cacti_sizeof($idbyhost)) {
-	$polling_items = db_fetch_assoc('SELECT *
-		FROM poller_item
-		WHERE local_data_id IN (' . implode(',', $ids) . ')
-		AND host_id IN (' . implode(',', $hosts) . ')
-		ORDER BY host_id');
+	[$ids_in, $ids_params]     = db_in_params($ids);
+	[$hosts_in, $hosts_params] = db_in_params($hosts);
 
-	$script_server_calls = db_fetch_cell('SELECT count(*)
-		FROM poller_item
-		WHERE action=2
-		AND host_id IN (' . implode(',', $hosts) . ')
-		AND local_data_id IN (' . implode(',', $ids) . ')');
+	$script_server_calls = 0;
+
+	if ($ids_in !== '' && $hosts_in !== '') {
+		$polling_items = db_fetch_assoc_prepared("SELECT *
+			FROM poller_item
+			WHERE local_data_id IN ($ids_in)
+			AND host_id IN ($hosts_in)
+			ORDER BY host_id",
+			array_merge($ids_params, $hosts_params));
+
+		$script_server_calls = db_fetch_cell_prepared("SELECT count(*)
+			FROM poller_item
+			WHERE action=2
+			AND host_id IN ($hosts_in)
+			AND local_data_id IN ($ids_in)",
+			array_merge($hosts_params, $ids_params));
+	}
 
 	$cactiphp = false;
 	$pipes    = false;

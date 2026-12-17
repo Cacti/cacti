@@ -1,0 +1,1 @@
+Reject trailing line endings in RRD paths and test authentication, CSRF and poller boundaries
