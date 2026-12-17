@@ -332,6 +332,12 @@ function automation_duplicate_snmp_option($id, $new_name) {
 		FROM automation_snmp
 		WHERE id = ?', array($id));
 
+	if ($name === false || $name === null) {
+		raise_message('missing_options', __('Automation Item does not exist.  Can not Duplicate.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
+
 	$new_name = str_replace('<name>', $name, $new_name);
 
 	$save['id'] = 0;
@@ -342,10 +348,10 @@ function automation_duplicate_snmp_option($id, $new_name) {
 	if ($newid > 0 && $id > 0) {
 		db_execute_prepared("INSERT INTO automation_snmp_items
 		(snmp_id, sequence, snmp_version, snmp_community, snmp_port, snmp_timeout,
-        snmp_retries, max_oids, snmp_username, snmp_password, snmp_auth_protocol,
+        snmp_retries, max_oids, bulk_walk_size, snmp_username, snmp_password, snmp_auth_protocol,
 		snmp_priv_passphrase, snmp_priv_protocol, snmp_context, snmp_engine_id)
 		SELECT $newid AS snmp_id, sequence, snmp_version, snmp_community, snmp_port, snmp_timeout,
-        snmp_retries, max_oids, snmp_username, snmp_password, snmp_auth_protocol,
+        snmp_retries, max_oids, bulk_walk_size, snmp_username, snmp_password, snmp_auth_protocol,
         snmp_priv_passphrase, snmp_priv_protocol, snmp_context, snmp_engine_id
 		FROM automation_snmp_items
 		WHERE snmp_id = ?",
@@ -539,8 +545,8 @@ function automation_snmp_item_edit() {
 		FROM automation_snmp
 		WHERE id = ?', array(get_request_var('id')));
 
-	# if an existing item was requested, fetch data for it
-	if (get_request_var('item_id', '') !== '') {
+	# if an existing item was requested, fetch data for it, a new item has no id or id 0
+	if (!isempty_request_var('item_id')) {
 		$automation_snmp_item = db_fetch_row_prepared('SELECT *
 			FROM automation_snmp_items
 			WHERE id = ?', array(get_request_var('item_id')));
