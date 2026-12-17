@@ -177,11 +177,13 @@ function reindex_devices() {
 			}
 		} elseif ($schedule == 2) {
 			if (date('z', $now) != date('z', $last_run) && date('w', $now) == 0) {
+				set_config_option('periodic_reindex_lastrun', $now);
 				exec_background($command_string, $extra_args);
 			}
 		} elseif ($schedule == 3) {
 			if (date('z', $now) != date('z', $last_run)) {
 				if (date('w', $now) == 0 && date('n', $now) != date('n', $last_run)) {
+					set_config_option('periodic_reindex_lastrun', $now);
 					exec_background($command_string, $extra_args);
 				}
 			}
