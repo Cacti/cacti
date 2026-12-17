@@ -199,6 +199,15 @@ test('holders of the plugin realms and the primary administrator receive the cor
 		->and($verdict['groups'])->toBe(['31:2', '32:2']);
 });
 
+test('holders of plugin realms removed before the upgrade still receive the core Audit realms', function () {
+	// cli/install_cacti.php --install could forget the plugin realms on a release it did not upgrade (#9783)
+	$verdict = upgrade_audit_probe('realms_removed');
+
+	expect($verdict['plugin'])->toBe(0)
+		->and($verdict['users'])->toBe(['31:1', '31:3', '31:4', '32:1', '32:4'])
+		->and($verdict['groups'])->toBe(['31:2', '32:2']);
+});
+
 test('asking for the Audit schema before the upgrade creates it does not hide the new table from the upgrade', function () {
 	// install_cacti.php loads include/global.php, which asks, and only then upgrades
 	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Installer/AuditSchemaCacheProbe.php');

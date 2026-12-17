@@ -28,7 +28,7 @@
  * db_table_exists() from caching a table a scenario renames; IN_CACTI_INSTALL
  * cannot be undefined, so it is defined in this process and not in the suite.
  *
- * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|interrupted|rename_error|count_error|child_count_error|event_time_zones|time_repairs|drop_error|settings_error|realms_error|settings|realms|repair_errors|delete_error
+ * Usage: php Upgrade130AuditProbe.php rename|replace_empty|keep_both|keep_family|orphans|interrupted|rename_error|count_error|child_count_error|event_time_zones|time_repairs|drop_error|settings_error|realms_error|settings|realms|realms_removed|repair_errors|delete_error
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -416,6 +416,34 @@ switch ($scenario) {
 		$conn->exec("INSERT INTO settings VALUES ('admin_user', '1')");
 
 		upgrade_audit_realms_1_3_0();
+		upgrade_audit_realms_1_3_0();
+
+		$verdict['users']  = $conn->query('SELECT realm_id || ":" || user_id FROM user_auth_realm WHERE realm_id IN (30, 31, 32) ORDER BY realm_id, user_id')->fetchAll(PDO::FETCH_COLUMN);
+		$verdict['groups'] = $conn->query('SELECT realm_id || ":" || group_id FROM user_auth_group_realm WHERE realm_id IN (30, 31, 32) ORDER BY realm_id, group_id')->fetchAll(PDO::FETCH_COLUMN);
+
+		break;
+	case 'realms_removed':
+		$conn->exec('CREATE TABLE plugin_realms (id INTEGER PRIMARY KEY, plugin TEXT, file TEXT, display TEXT)');
+		$conn->exec('CREATE TABLE user_auth_realm (realm_id INTEGER, user_id INTEGER, PRIMARY KEY (realm_id, user_id))');
+		$conn->exec('CREATE TABLE user_auth_group_realm (group_id INTEGER, realm_id INTEGER, PRIMARY KEY (group_id, realm_id))');
+		// api_plugin_remove_realms() tells the collectors, and there are none
+		$conn->exec('CREATE TABLE poller (id INTEGER PRIMARY KEY, last_status TEXT, disabled TEXT)');
+
+		$conn->exec("INSERT INTO plugin_realms VALUES
+			(5, 'audit', 'audit.php', 'Audit Log User'),
+			(6, 'audit', 'audit_manage.php', 'Audit Log Admin'),
+			(7, 'thold', 'thold.php', 'Thresholds')");
+		$conn->exec('INSERT INTO user_auth_realm VALUES (105, 3), (106, 4), (105, 4), (107, 5), (15, 6)');
+		$conn->exec('INSERT INTO user_auth_group_realm VALUES (2, 105), (2, 106), (3, 107)');
+		$conn->exec("INSERT INTO settings VALUES ('admin_user', '1')");
+
+		// A run that removed the plugin realms before the upgrade could read them
+		api_plugin_remove_realms('audit');
+		api_plugin_remove_realms('thold');
+
+		$verdict['plugin'] = $conn->query('SELECT COUNT(*) FROM user_auth_realm WHERE realm_id > 100')->fetchColumn()
+			+ $conn->query('SELECT COUNT(*) FROM plugin_realms')->fetchColumn();
+
 		upgrade_audit_realms_1_3_0();
 
 		$verdict['users']  = $conn->query('SELECT realm_id || ":" || user_id FROM user_auth_realm WHERE realm_id IN (30, 31, 32) ORDER BY realm_id, user_id')->fetchAll(PDO::FETCH_COLUMN);
