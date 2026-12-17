@@ -16,10 +16,6 @@
         </testsuite>
 		<testsuite name="Integration">
 			<directory>Integration</directory>
-			<!-- Uses dedicated CDEF database fixtures and runs via phpunit-cdef-integration.xml. -->
-			<exclude>Integration/CdefDatabaseIntegrationTest.php</exclude>
-			<!-- Uses a disposable data query MariaDB database and runs via phpunit-data-query-integration.xml. -->
-			<exclude>Integration/DataQueryReindexTest.php</exclude>
 		</testsuite>
     </testsuites>
     <source>

@@ -20,7 +20,7 @@ test('tests/Pest.php binds the shared test case to unit tests', function () {
 	expect($this)->toBeInstanceOf(Cacti\Tests\Helpers\CactiTestCase::class);
 });
 
-test('every path in tests/Pest.php is absolute and exists', function () {
+test('every path in tests/Pest.php is absolute and names a test directory or file', function () {
 	$source = file_get_contents(dirname(__DIR__, 2) . '/Pest.php');
 
 	preg_match_all('/->in\(([^;]+)\);/', $source, $calls);
@@ -31,6 +31,8 @@ test('every path in tests/Pest.php is absolute and exists', function () {
 		->each->toMatch("/^__DIR__ \. '\/[^']+'$/");
 
 	foreach ($targets as $target) {
-		expect(dirname(__DIR__, 2) . substr($target, strlen("__DIR__ . '"), -1))->toBeDirectory();
+		$path = dirname(__DIR__, 2) . substr($target, strlen("__DIR__ . '"), -1);
+
+		expect(is_dir($path) || is_file($path))->toBeTrue($path . ' does not exist');
 	}
 });

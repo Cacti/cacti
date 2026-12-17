@@ -33,3 +33,5 @@ uses()->group('installer')->in(__DIR__ . '/Unit/Installer');
 uses()->group('rate-limiter')->in(__DIR__ . '/Unit/RateLimiter');
 uses()->group('rrd')->in(__DIR__ . '/Unit/Core/Rrd');
 uses()->group('security')->in(__DIR__ . '/Unit/Security');
+uses()->group('aggregate')->in(__DIR__ . '/Unit/Ui/Aggregate', __DIR__ . '/Unit/Security/SqlInjection/AggregateSequenceSqliTest.php');
+uses()->group('cdef-database')->in(__DIR__ . '/Integration/CdefDatabaseIntegrationTest.php', __DIR__ . '/Integration/CdefConsumerIntegrationTest.php', __DIR__ . '/Integration/CdefRepairContractTest.php');

@@ -16,7 +16,7 @@ on:
       - 'lib/cdef.php'
       - 'lib/rrd.php'
       - 'tests/phpunit-cdef.xml'
-      - 'tests/phpunit-cdef-integration.xml'
+      - 'tests/Pest.php'
       - 'tests/phpunit.xml'
       - 'tests/Coverage/CdefCoverageTest.php'
       - 'tests/Helpers/CdefCoverageBootstrap.php'
@@ -42,7 +42,7 @@ on:
       - 'lib/cdef.php'
       - 'lib/rrd.php'
       - 'tests/phpunit-cdef.xml'
-      - 'tests/phpunit-cdef-integration.xml'
+      - 'tests/Pest.php'
       - 'tests/phpunit.xml'
       - 'tests/Coverage/CdefCoverageTest.php'
       - 'tests/Helpers/CdefCoverageBootstrap.php'
@@ -128,4 +128,4 @@ jobs:
           CACTI_TEST_DB_NAME: cacti_test
           CACTI_TEST_DB_USER: cacti
           CACTI_TEST_DB_PASS: cacti
-        run: include/vendor/bin/pest --configuration=tests/phpunit-cdef-integration.xml
+        run: include/vendor/bin/pest --configuration=tests/phpunit.xml --group=cdef-database

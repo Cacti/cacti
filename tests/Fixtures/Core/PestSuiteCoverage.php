@@ -27,7 +27,8 @@ if ($configuration === '' || !is_file($root . '/' . $configuration)) {
 	exit(2);
 }
 
-$_SERVER['argv'] = ['pest', '--configuration=' . $configuration, '--colors=never', '--no-progress'];
+// Further arguments, such as test paths, narrow the run.
+$_SERVER['argv'] = ['pest', '--configuration=' . $configuration, '--colors=never', '--no-progress', ...array_slice($argv, 2)];
 $_SERVER['argc'] = count($_SERVER['argv']);
 chdir($root);
 require $root . '/include/vendor/pestphp/pest/bin/pest';
