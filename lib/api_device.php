@@ -42,32 +42,51 @@ function api_device_cache_crc_update(int $poller_id, string $variable = 'poller_
  * behind and keep being polled. A Data Source that a Graph on another Device
  * still uses is kept.
  *
+ * api_data_source_remove_multi() does not report failed statements, so the
+ * core Data Source rows are checked afterwards. The caller must roll back its
+ * transaction when this returns false.
+ *
  * @param array $device_ids The IDs of the Devices being removed.
+ *
+ * @return bool True when every selected Data Source was removed.
  */
-function api_device_remove_ungraphed_data_sources(array $device_ids) : void {
-	$int_device_ids = array_map(intval(...), $device_ids);
+function api_device_remove_ungraphed_data_sources(array $device_ids) : bool {
+	[$in, $params] = db_in_params($device_ids);
 
-	if (!cacti_sizeof($int_device_ids)) {
-		return;
+	if ($in === '') {
+		return true;
 	}
 
 	$data_sources = array_rekey(
-		db_fetch_assoc('SELECT dl.id
+		db_fetch_assoc_prepared("SELECT dl.id
 			FROM data_local AS dl
-			WHERE ' . db_in_clause('dl.host_id', $int_device_ids) . '
+			WHERE dl.host_id IN ($in)
 			AND NOT EXISTS (
 				SELECT 1
 				FROM data_template_rrd AS dtr
 				INNER JOIN graph_templates_item AS gti
 				ON gti.task_item_id = dtr.id
 				WHERE dtr.local_data_id = dl.id
-			)'),
+			)",
+			$params),
 		'id', 'id'
 	);
 
-	if (cacti_sizeof($data_sources)) {
-		api_data_source_remove_multi($data_sources, false);
+	if (!cacti_sizeof($data_sources)) {
+		return true;
 	}
+
+	api_data_source_remove_multi($data_sources, false);
+
+	[$in, $params] = db_in_params($data_sources);
+
+	$remaining = db_fetch_cell_prepared("SELECT
+		(SELECT COUNT(*) FROM data_local WHERE id IN ($in))
+		+ (SELECT COUNT(*) FROM data_template_data WHERE local_data_id IN ($in))
+		+ (SELECT COUNT(*) FROM data_template_rrd WHERE local_data_id IN ($in))",
+		[...$params, ...$params, ...$params]);
+
+	return $remaining !== false && $remaining == 0;
 }
 
 /**
@@ -117,7 +136,12 @@ function api_device_remove(int $device_id) : void {
 		}
 	}
 
-	api_device_remove_ungraphed_data_sources([$device_id]);
+	if (!api_device_remove_ungraphed_data_sources([$device_id])) {
+		db_rollback_transaction();
+		raise_message('device_data_source_remove_failed_' . $device_id, __('Unable to remove Device %s because Data Source cleanup did not complete.', $device_id), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
 
 	$cleanup_queries = [
 		['DELETE FROM host_graph       WHERE host_id = ?', [$device_id]],
@@ -321,7 +345,12 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 				}
 			}
 
-			api_device_remove_ungraphed_data_sources($int_device_ids);
+			if (!api_device_remove_ungraphed_data_sources($int_device_ids)) {
+				db_rollback_transaction();
+				raise_message('device_remove_multi_data_source_failed', __('Unable to remove the selected Devices because Data Source cleanup did not complete.'), MESSAGE_LEVEL_ERROR);
+
+				return;
+			}
 		}
 
 		// poller commands go one at a time due to trashy logic

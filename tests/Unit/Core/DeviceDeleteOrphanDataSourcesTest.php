@@ -59,7 +59,18 @@ function db_fetch_cell($sql) {
 	return 0;
 }
 
+function db_in_params($values, $numeric = true) {
+	$values = array_values(array_unique(array_map('intval', $values)));
+
+	return [implode(', ', array_fill(0, count($values), '?')), $values];
+}
+
 function db_fetch_cell_prepared($sql, $params = []) {
+	// rows of the removed data sources that survived api_data_source_remove_multi()
+	if (str_contains($sql, 'FROM data_local WHERE id IN')) {
+		return $GLOBALS['device_delete_ds_remaining'];
+	}
+
 	return 1;
 }
 
@@ -76,10 +87,13 @@ function db_begin_transaction() {
 }
 
 function db_commit_transaction() {
+	$GLOBALS['device_delete_committed'] = true;
+
 	return true;
 }
 
 function db_rollback_transaction() {
+	$GLOBALS['device_delete_rolled_back'] = true;
 }
 
 function raise_message($id, $text = '', $level = 0) {
@@ -125,6 +139,9 @@ beforeEach(function () {
 	$GLOBALS['device_delete_disabled']       = [];
 	$GLOBALS['device_delete_messages']       = [];
 	$GLOBALS['device_delete_in_use']         = [300];
+	$GLOBALS['device_delete_ds_remaining']   = 0;
+	$GLOBALS['device_delete_committed']      = false;
+	$GLOBALS['device_delete_rolled_back']    = false;
 });
 
 test('api_device_remove_multi removes the data sources left without a graph', function () {
@@ -157,4 +174,26 @@ test('api_device_remove removes every data source left when no other graph uses 
 	api_device_remove(5);
 
 	expect($GLOBALS['device_delete_removed'])->toBe([200, 300]);
+});
+
+test('api_device_remove rolls back when a data source without a graph is not removed', function () {
+	$GLOBALS['device_delete_ds_remaining'] = 1;
+
+	api_device_remove(5);
+
+	expect($GLOBALS['device_delete_removed'])->toBe([200]);
+	expect($GLOBALS['device_delete_messages'])->toBe(['device_data_source_remove_failed_5']);
+	expect($GLOBALS['device_delete_rolled_back'])->toBeTrue();
+	expect($GLOBALS['device_delete_committed'])->toBeFalse();
+});
+
+test('api_device_remove_multi rolls back when a data source without a graph is not removed', function () {
+	$GLOBALS['device_delete_ds_remaining'] = false;
+
+	api_device_remove_multi([5], 2);
+
+	expect($GLOBALS['device_delete_removed'])->toBe([200]);
+	expect($GLOBALS['device_delete_messages'])->toBe(['device_remove_multi_data_source_failed']);
+	expect($GLOBALS['device_delete_rolled_back'])->toBeTrue();
+	expect($GLOBALS['device_delete_committed'])->toBeFalse();
 });
