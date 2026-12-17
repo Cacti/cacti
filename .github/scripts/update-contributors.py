@@ -88,7 +88,7 @@ PATH_BADGES = [
     (re.compile(r"^(\.github/|docker/|Dockerfile|docker-compose)"), "infra"),
     (re.compile(r"^(composer\.json|phpstan|rector\.php|\.php-cs-fixer\.php|\.pre-commit-config\.yaml)"), "maintenance"),
     # docs/audit_schema.sql changes with every schema change, like a changelog.
-    (re.compile(r"^docs/(?!CHANGELOG|.*\.sql$)"), "doc"),
+    (re.compile(r"^docs/(?!CHANGELOG)(?!.*\.sql$)"), "doc"),
     (re.compile(r"^(?!(.*/)?CHANGELOG\.md$).*\.md$"), "doc"),
 ]
 
@@ -97,7 +97,7 @@ PATH_BADGES = [
 # word for a defect.
 SECURITY_MESSAGE_RE = re.compile(
     r"CVE-\d|GHSA-|\bXSS\b|\bSQLi\b|\bSQL injection\b|vulnerab"
-    r"|(?:^security\b)|(?:^(?!(ci|docs|test|build|chore)\()\w+\([^)]*\bsecurity\b[^)]*\))"
+    r"|^security\b|^(?!(ci|docs|test|build|chore)\()\w+\([^)]*\bsecurity\b[^)]*\)"
     r"|\bsecurity (fix|issue|bug|hole|flaw)",
     re.IGNORECASE,
 )
