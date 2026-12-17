@@ -37,7 +37,7 @@ on:
       - 'tests/Helpers/CactiStubs.php'
       - 'tests/Helpers/UnitStubs.php'
       - 'tests/Unit/Ui/Utility/MysqlCapabilityMatrixTest.php'
-      - 'tests/Integration/Issue7343InstallerCsrfRecoveryIntegrationTest.php'
+      - 'tests/Integration/InstallerCsrfRecoveryIntegrationTest.php'
   pull_request:
     branches: [develop]
     paths:
@@ -74,7 +74,7 @@ on:
       - 'tests/Helpers/CactiStubs.php'
       - 'tests/Helpers/UnitStubs.php'
       - 'tests/Unit/Ui/Utility/MysqlCapabilityMatrixTest.php'
-      - 'tests/Integration/Issue7343InstallerCsrfRecoveryIntegrationTest.php'
+      - 'tests/Integration/InstallerCsrfRecoveryIntegrationTest.php'
   workflow_dispatch:
 
 permissions:

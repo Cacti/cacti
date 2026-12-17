@@ -14,7 +14,7 @@
         <testsuite name="Installer Integration">
             <file>Integration/InstallerComposerContractTest.php</file>
             <file>Integration/InstallerVendorRefreshContractTest.php</file>
-            <file>Integration/Issue7343InstallerCsrfRecoveryIntegrationTest.php</file>
+            <file>Integration/InstallerCsrfRecoveryIntegrationTest.php</file>
         </testsuite>
     </testsuites>
     <source>

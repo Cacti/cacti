@@ -100,6 +100,14 @@ arch('library namespaces do not run commands or unserialize', function (string $
 	expect($namespace)->not->toUse(['exec', 'passthru', 'popen', 'proc_open', 'shell_exec', 'system', 'unserialize']);
 })->with('library namespaces');
 
+arch('namespaced code leaves no debug output', function (string $namespace) : void {
+	expect($namespace)->not->toUse(['debug_zval_refcount', 'phpinfo', 'print_r', 'var_dump']);
+})->with('mapped namespaces');
+
+arch('namespaced code does not use predictable values', function (string $namespace) : void {
+	expect($namespace)->not->toUse(['lcg_value', 'mt_rand', 'rand', 'uniqid']);
+})->with('mapped namespaces');
+
 // The login provider classes are extension points; these namespaces are not.
 arch('library classes are final', function (string $namespace) : void {
 	expect($namespace)->classes()->toBeFinal();

@@ -38,7 +38,7 @@ function issue7343StartServer(string $root, string $sessionPath, int $port) : ar
 		'display_errors=1',
 		'-S',
 		'127.0.0.1:' . $port,
-		$root . '/tests/Fixtures/Issue7343InstallerCsrfEndpoint.php',
+		$root . '/tests/Fixtures/InstallerCsrfEndpoint.php',
 	];
 
 	$descriptors = [

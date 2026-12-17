@@ -14,6 +14,7 @@
 
 require_once __DIR__ . '/Helpers/CactiTestCase.php';
 require_once __DIR__ . '/Expectations.php';
+require_once __DIR__ . '/Datasets/SecurityPayloads.php';
 
 // Pest loads this file through include/tests/Pest.php and resolves relative
 // paths from there, where they match nothing. Keep every path absolute.

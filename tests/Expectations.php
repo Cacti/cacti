@@ -43,3 +43,14 @@ expect()->extend('toContainInOrder', function (string ...$fragments) {
 
 	return $this;
 });
+
+/*
+ * Text that is safe in an element or a quoted attribute: no character that can
+ * open a tag or end an attribute, and every ampersand starts an entity.
+ */
+expect()->extend('toBeEscapedHtml', function () {
+	Assert::assertIsString($this->value);
+	Assert::assertDoesNotMatchRegularExpression('/[<>"\'`]|&(?!(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);)/i', $this->value);
+
+	return $this;
+});

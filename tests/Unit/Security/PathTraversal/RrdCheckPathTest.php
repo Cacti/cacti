@@ -21,19 +21,20 @@
 require_once dirname(__DIR__, 3) . '/Helpers/UnitStubs.php';
 require_once CACTI_PATH_LIBRARY . '/rrd.php';
 
-test('rejects directory traversal', function () {
-	expect(rrd_check_path('/rra/../etc/passwd', ''))->toBeFalse();
-	expect(rrd_check_path('/rra/a/../b.rrd', ''))->toBeFalse();
-	expect(rrd_check_path('../rra/x.rrd', ''))->toBeFalse();
-	expect(rrd_check_path('..', ''))->toBeFalse();
-});
+test('rejects a path that could leave the RRD folder', function (string $path) {
+	expect(rrd_check_path($path, ''))->toBeFalse();
+})->with([
+	'parent in the middle'        => ['/rra/../etc/passwd'],
+	'parent that stays in folder' => ['/rra/a/../b.rrd'],
+	'leading parent'              => ['../rra/x.rrd'],
+	'only a parent'               => ['..'],
+	'NUL byte'                    => ["/rra/x\x00.rrd"],
+	'empty path'                  => [''],
+]);
 
-test('rejects a NUL byte and empty path', function () {
-	expect(rrd_check_path("/rra/x\x00.rrd", ''))->toBeFalse();
-	expect(rrd_check_path('', ''))->toBeFalse();
-});
-
-test('allows an ordinary path when no base is enforced', function () {
-	expect(rrd_check_path('/var/lib/cacti/rra/site/traffic.rrd', ''))->toBeTrue();
-	expect(rrd_check_path('rra/1/2.rrd', ''))->toBeTrue();
-});
+test('allows an ordinary path when no base is enforced', function (string $path) {
+	expect(rrd_check_path($path, ''))->toBeTrue();
+})->with([
+	'absolute' => ['/var/lib/cacti/rra/site/traffic.rrd'],
+	'relative' => ['rra/1/2.rrd'],
+]);

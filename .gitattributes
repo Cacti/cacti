@@ -57,7 +57,6 @@ CHANGELOG merge=union
 /build/psalm/       export-ignore
 /docker/            export-ignore
 /docker-compose.yml export-ignore
-/infection.json5    export-ignore
 /phpstan-baseline.neon export-ignore
 /tests/phpunit.xml        export-ignore
 /tests/phpunit-*.xml      export-ignore

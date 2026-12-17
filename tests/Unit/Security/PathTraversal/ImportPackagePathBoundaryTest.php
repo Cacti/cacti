@@ -45,7 +45,7 @@
  * $writes captures attempted writes so tests can assert that rejected
  * entries never reach the fwrite() stage.
  */
-function importEntryHandOff(string $base, string $name, array &$writes): string|false {
+function cacti_test_import_entry(string $base, string $name, array &$writes): string|false {
 	$allowed_base_scripts  = realpath($base . '/scripts');
 	$allowed_base_resource = realpath($base . '/resource');
 	$normalized_scripts    = ($allowed_base_scripts === false) ? false : rtrim(str_replace('\\', '/', $allowed_base_scripts),  '/');
@@ -99,7 +99,7 @@ function importEntryHandOff(string $base, string $name, array &$writes): string|
 	return $filename;
 }
 
-function makeHandOffBase(): string {
+function cacti_test_import_base(): string {
 	$tmp = sys_get_temp_dir() . '/cacti_handoff_' . bin2hex(random_bytes(4));
 	mkdir($tmp . '/scripts',  0755, true);
 	mkdir($tmp . '/resource', 0755, true);
@@ -108,7 +108,7 @@ function makeHandOffBase(): string {
 	return $tmp;
 }
 
-function removeHandOffBase(string $base): void {
+function cacti_test_remove_import_base(string $base): void {
 	$it = new RecursiveIteratorIterator(
 		new RecursiveDirectoryIterator($base, RecursiveDirectoryIterator::SKIP_DOTS),
 		RecursiveIteratorIterator::CHILD_FIRST
@@ -130,44 +130,44 @@ function removeHandOffBase(string $base): void {
 // --- 1. ZIP entry name -> dirname -> realpath -> boundary check ---
 
 test('traversal ZIP entry is rejected before any write touches the filesystem', function () {
-	$base   = makeHandOffBase();
+	$base   = cacti_test_import_base();
 	$writes = [];
 
-	$result = importEntryHandOff($base, 'scripts/../../etc/passwd', $writes);
+	$result = cacti_test_import_entry($base, 'scripts/../../etc/passwd', $writes);
 
 	expect($result)->toBeFalse();
 	expect($writes)->toBe([]);
 
-	removeHandOffBase($base);
+	cacti_test_remove_import_base($base);
 });
 
 test('temp-dir cleanup still happens after a rejected ZIP entry', function () {
-	$base   = makeHandOffBase();
+	$base   = cacti_test_import_base();
 	$writes = [];
 
-	importEntryHandOff($base, 'scripts/../../../etc/passwd', $writes);
+	cacti_test_import_entry($base, 'scripts/../../../etc/passwd', $writes);
 
 	// Rejection must not corrupt the temp tree; cleanup proceeds normally.
 	expect(is_dir($base . '/scripts'))->toBeTrue();
 	expect(is_dir($base . '/resource'))->toBeTrue();
 
-	removeHandOffBase($base);
+	cacti_test_remove_import_base($base);
 	expect(is_dir($base))->toBeFalse();
 });
 
 // --- 2. hoisted realpath base -> str_starts_with style prefix check ---
 
 test('entry resolving exactly to $allowed_base_scripts is accepted (no trailing slash)', function () {
-	$base   = makeHandOffBase();
+	$base   = cacti_test_import_base();
 	$writes = [];
 
 	// scripts/foo.php -> dirname is $base/scripts, which == $allowed_base_scripts.
-	$result = importEntryHandOff($base, 'scripts/foo.php', $writes);
+	$result = cacti_test_import_entry($base, 'scripts/foo.php', $writes);
 
 	expect($result)->toBe($base . '/scripts/foo.php');
 	expect($writes)->toBe([$base . '/scripts/foo.php']);
 
-	removeHandOffBase($base);
+	cacti_test_remove_import_base($base);
 });
 
 test('sibling directory sharing the scripts prefix is rejected', function () {
@@ -179,47 +179,47 @@ test('sibling directory sharing the scripts prefix is rejected', function () {
 	mkdir($base . '/resource',     0755, true);
 
 	$writes = [];
-	$result = importEntryHandOff($base, 'scripts_evil/payload.php', $writes);
+	$result = cacti_test_import_entry($base, 'scripts_evil/payload.php', $writes);
 
 	expect($result)->toBeFalse();
 	expect($writes)->toBe([]);
 
-	removeHandOffBase($base);
+	cacti_test_remove_import_base($base);
 });
 
 // --- 3. separator normalization -> regex segment check ---
 
 test('Windows-style ..\\..\\etc\\passwd entry is normalized and rejected', function () {
-	$base   = makeHandOffBase();
+	$base   = cacti_test_import_base();
 	$writes = [];
 
-	$result = importEntryHandOff($base, 'scripts\\..\\..\\etc\\passwd', $writes);
+	$result = cacti_test_import_entry($base, 'scripts\\..\\..\\etc\\passwd', $writes);
 
 	expect($result)->toBeFalse();
 	expect($writes)->toBe([]);
 
-	removeHandOffBase($base);
+	cacti_test_remove_import_base($base);
 });
 
 test('mixed-separator traversal is caught by the segment regex', function () {
-	$base   = makeHandOffBase();
+	$base   = cacti_test_import_base();
 	$writes = [];
 
-	$result = importEntryHandOff($base, 'scripts/sub\\..\\..\\evil.php', $writes);
+	$result = cacti_test_import_entry($base, 'scripts/sub\\..\\..\\evil.php', $writes);
 
 	expect($result)->toBeFalse();
 	expect($writes)->toBe([]);
 
-	removeHandOffBase($base);
+	cacti_test_remove_import_base($base);
 });
 
 // --- 4. legitimate entry -> realpath -> write ---
 
 test('legitimate scripts/foo.php entry resolves under allowed base and write proceeds', function () {
-	$base   = makeHandOffBase();
+	$base   = cacti_test_import_base();
 	$writes = [];
 
-	$result = importEntryHandOff($base, 'scripts/foo.php', $writes);
+	$result = cacti_test_import_entry($base, 'scripts/foo.php', $writes);
 
 	expect($result)->toBe($base . '/scripts/foo.php');
 	expect($writes)->toHaveCount(1);
@@ -230,17 +230,17 @@ test('legitimate scripts/foo.php entry resolves under allowed base and write pro
 	expect(file_exists($base . '/scripts/foo.php'))->toBeTrue();
 	expect(file_get_contents($base . '/scripts/foo.php'))->toBe("<?php // ok\n");
 
-	removeHandOffBase($base);
+	cacti_test_remove_import_base($base);
 });
 
 test('legitimate nested resource/snmp/vendor.xml entry resolves and writes at expected path', function () {
-	$base   = makeHandOffBase();
+	$base   = cacti_test_import_base();
 	$writes = [];
 
-	$result = importEntryHandOff($base, 'resource/snmp/vendor.xml', $writes);
+	$result = cacti_test_import_entry($base, 'resource/snmp/vendor.xml', $writes);
 
 	expect($result)->toBe($base . '/resource/snmp/vendor.xml');
 	expect($writes)->toBe([$base . '/resource/snmp/vendor.xml']);
 
-	removeHandOffBase($base);
+	cacti_test_remove_import_base($base);
 });

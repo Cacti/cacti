@@ -95,6 +95,7 @@
         "install-hooks": "bash -c 'install -m 755 tests/tools/pre-commit \"$(git rev-parse --git-path hooks/pre-commit)\"'",
         "test": "include/vendor/bin/pest --configuration=tests/phpunit.xml --display-warnings",
         "test:unit": "include/vendor/bin/pest --configuration=\"$PWD/tests/phpunit.xml\" --display-warnings --testsuite=Architecture,Unit --parallel",
+        "test:mutate": "XDEBUG_MODE=coverage include/vendor/bin/pest --configuration=\"$PWD/tests/phpunit.xml\" --mutate --everything --covered-only --parallel",
         "sink-guard": "bash tests/Security/verify_sink_inventory.sh",
         "hotspot-guard": "bash tests/Security/verify_architectural_hotspots.sh",
         "deptrac": "deptrac analyse --no-progress ",
