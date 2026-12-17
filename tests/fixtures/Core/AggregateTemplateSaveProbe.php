@@ -61,9 +61,22 @@ $db->exec('CREATE TABLE aggregate_graph_templates_graph (aggregate_template_id I
 $db->exec('CREATE TABLE aggregate_graph_templates_item (aggregate_template_id INTEGER, graph_templates_item_id INTEGER, sequence INTEGER, color_template INTEGER, t_graph_type_id TEXT, graph_type_id INTEGER, t_cdef_id TEXT, cdef_id INTEGER, item_skip TEXT, item_total TEXT)');
 $db->exec('CREATE TABLE graph_templates_item (id INTEGER PRIMARY KEY, local_graph_id INTEGER DEFAULT 0, graph_template_id INTEGER DEFAULT 0, sequence INTEGER DEFAULT 0)');
 
+$tables = array('aggregate_graph_templates', 'aggregate_graphs', 'aggregate_graph_templates_graph', 'aggregate_graph_templates_item', 'graph_templates_item');
+
 foreach ($scenario['db'] ?? array() as $table => $rows) {
+	/* the scenario names only the tables created above and plain column names */
+	if (!in_array($table, $tables, true)) {
+		throw new \InvalidArgumentException('Unknown table: ' . $table);
+	}
+
 	foreach ($rows as $row) {
-		$db->prepare('INSERT INTO ' . $table . ' (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')')->execute(array_values($row));
+		foreach (array_keys($row) as $column) {
+			if (preg_match('/^[a-z_]+$/', $column) !== 1) {
+				throw new \InvalidArgumentException('Invalid column: ' . $column);
+			}
+		}
+
+		$db->prepare('INSERT INTO ' . $table . ' (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')')->execute(array_values($row)); // NOSONAR the table and columns are checked against the fixture schema above
 	}
 }
 
