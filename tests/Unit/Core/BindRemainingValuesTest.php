@@ -179,7 +179,8 @@ $ok  = get_next_sequence(0, 'sequence', 'color_template_items', 'color_template_
 $GLOBALS['mark'] = count($GLOBALS['queries']);
 $bad = get_next_sequence(0, 'bad field', 'color_template_items', 'color_template_id = ?', 'color_template_id', array(7));
 $bad2 = get_next_sequence(0, 'sequence', 'bad table', 'color_template_id = ?', 'color_template_id', array(7));
-$result = ['ok' => $ok, 'bad' => $bad, 'bad2' => $bad2, 'mark' => $GLOBALS['mark']];
+$bad3 = get_next_sequence(0, "seq\nnext line" . str_repeat('x', 100), 'color_template_items', 'color_template_id = ?', 'color_template_id', array(7));
+$result = ['ok' => $ok, 'bad' => $bad, 'bad2' => $bad2, 'bad3' => $bad3, 'mark' => $GLOBALS['mark']];
 PHP;
 
 	$out = bindProbeRun($bindRoot . '/lib/aggregate.php', ['get_next_sequence'], $body);
@@ -191,11 +192,15 @@ PHP;
 	// a field or table name that is not a plain identifier never reaches the database
 	expect($out['result']['bad'])->toBe(1);
 	expect($out['result']['bad2'])->toBe(1);
+	expect($out['result']['bad3'])->toBe(1);
 	expect(count($out['queries']))->toBe($out['result']['mark']);
 
 	// a rejected name is logged so the caller can see why it got 1
 	$rejected = array_values(array_filter($out['logs'], static fn (string $m) : bool => str_contains($m, 'not a plain identifier')));
-	expect($rejected)->toHaveCount(2);
+	expect($rejected)->toHaveCount(3);
+
+	// only the first 64 printable characters of a rejected name are logged
+	expect($rejected[2])->toEndWith(': seq?next line' . str_repeat('x', 51));
 });
 
 test('color template item save passes the template id to get_next_sequence as a bound value', function () use ($bindRoot) : void {
@@ -253,7 +258,7 @@ function remote_poller_up($id) { return true; }
 function poller_push_to_remote_db_connect($id, $x) { return 'conn'; }
 function raise_message() {}
 function __($t, $a = null) { return $t; }
-api_device_purge_from_remote(array('5 OR 1=1', '7', 'abc', '0', '-3', 9), 3);
+api_device_purge_from_remote(array('5 extra', '7', 'abc', '0', '-3', 9), 3);
 $empty = api_device_purge_from_remote(array('abc'), 3);
 $result = ['empty' => $empty];
 PHP;
@@ -261,7 +266,7 @@ PHP;
 	$out = bindProbeRun($bindRoot . '/lib/api_device.php', ['api_device_purge_from_remote'], $body);
 	$sql = bindProbeAllSql($out['queries']);
 
-	expect($sql)->not->toContain('OR 1=1');
+	expect($sql)->not->toContain('extra');
 	expect($sql)->not->toContain('abc');
 	expect($sql)->not->toContain('IN ()');
 	expect($sql)->toContain('id IN (7, 9)');
@@ -284,7 +289,7 @@ $GLOBALS['row'] = ['id' => 3, 'graph_template_id' => 12, 'gprint_prefix' => '', 
 $GLOBALS['cell'] = 1;
 $GLOBALS['assoc'] = function ($sql) { return str_contains($sql, 'DISTINCT task_item_id') ? [['task_item_id' => 4]] : []; };
 $invalid = array();
-foreach (array('5 OR 1=1', '0', '-2', 'abc') as $bad) {
+foreach (array('5 extra', '0', '-2', 'abc') as $bad) {
 	$invalid[] = api_aggregate_convert_template(array('6', $bad));
 }
 $GLOBALS['mark'] = count($GLOBALS['queries']);
@@ -315,14 +320,14 @@ define('AGGREGATE_ORDER_BASE_GRAPH', 2);
 $GLOBALS['config'] = [];
 $GLOBALS['cell'] = 44;
 $GLOBALS['assoc'] = [];
-$result = aggregate_reorder_ds_graph(0, 12, '77 OR 1=1', 3, 4);
+$result = aggregate_reorder_ds_graph(0, 12, '77 extra', 3, 4);
 PHP;
 
 	$out = bindProbeRun($bindRoot . '/lib/api_aggregate.php', ['aggregate_reorder_ds_graph'], $body);
 
 	expect($out['result'])->toBeTrue();
 	expect(bindProbeAllSql($out['queries']))->not->toContain('IN ()');
-	expect(bindProbeAllSql($out['queries']))->not->toContain('OR 1=1');
+	expect(bindProbeAllSql($out['queries']))->not->toContain('extra');
 });
 
 test('draw_aggregate_graph_items_list selects items with a bound graph or template id', function () use ($bindRoot) : void {
@@ -333,8 +338,8 @@ $GLOBALS['assoc'] = [];
 $GLOBALS['mark'] = 0;
 // probe only needs the item query, which runs before any output
 ob_start();
-try { draw_aggregate_graph_items_list(0, '9 OR 1=1', array()); } catch (Throwable $e) {}
-try { draw_aggregate_graph_items_list('8 OR 1=1', 0, array()); } catch (Throwable $e) {}
+try { draw_aggregate_graph_items_list(0, '9 extra', array()); } catch (Throwable $e) {}
+try { draw_aggregate_graph_items_list('8 extra', 0, array()); } catch (Throwable $e) {}
 try { draw_aggregate_graph_items_list(8, 9, array()); } catch (Throwable $e) {}
 ob_end_clean();
 $result = true;
@@ -346,11 +351,11 @@ PHP;
 
 	$items = array_values(array_filter($out['queries'], static fn (array $q) : bool => str_contains($q['sql'], 'FROM graph_templates_item AS gti')));
 	expect($items)->toHaveCount(3);
-	expect(bindProbeAllSql($items))->not->toContain('OR 1=1');
+	expect(bindProbeAllSql($items))->not->toContain('extra');
 	expect($items[0]['sql'])->toContain('gti.graph_template_id = ?');
-	expect($items[0]['params'])->toBe(['9 OR 1=1']);
+	expect($items[0]['params'])->toBe(['9 extra']);
 	expect($items[1]['sql'])->toContain('gti.local_graph_id = ?');
-	expect($items[1]['params'])->toBe(['8 OR 1=1']);
+	expect($items[1]['params'])->toBe(['8 extra']);
 
 	// a graph id together with a template id still produces a valid WHERE clause
 	expect($items[2]['sql'])->toContain('WHERE gti.local_graph_id = ?');

@@ -500,7 +500,8 @@ function get_next_sequence($id, $field, $table_name, $group_query, $key_field='i
 	/* names cannot be bound, so only plain identifiers are used */
 	foreach (array($field, $table_name, $key_field) as $identifier) {
 		if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', (string) $identifier)) {
-			cacti_log(__FUNCTION__ . ' refused a name that is not a plain identifier: ' . $identifier, false, 'AGGREGATE');
+			/* only printable characters of the refused name reach the log */
+			cacti_log(__FUNCTION__ . ' refused a name that is not a plain identifier: ' . substr(preg_replace('/[^\x20-\x7e]/', '?', (string) $identifier), 0, 64), false, 'AGGREGATE');
 
 			return 1;
 		}
