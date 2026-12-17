@@ -22,6 +22,7 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
+require dirname(__DIR__) . '/Helpers/RequestCoverage.php';
 require dirname(__DIR__) . '/Helpers/SourceSlice.php';
 
 define('SQL_NO_CACHE', '');

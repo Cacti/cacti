@@ -42,6 +42,7 @@
             <file>Unit/DataCollection/Poller/RrdcheckBoostPurgeTest.php</file>
             <file>Unit/DataCollection/Poller/ReplicateOutSettingsSelectionTest.php</file>
             <file>Unit/DataCollection/Poller/PollerRunLockTest.php</file>
+            <file>Unit/DataCollection/Poller/PollerSigHandlerScopeTest.php</file>
         </testsuite>
         <testsuite name="ScriptServer">
             <file>Unit/Scripts/ScriptServerHardeningProbeTest.php</file>
