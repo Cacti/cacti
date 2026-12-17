@@ -5342,23 +5342,12 @@ function get_graph_parent(int $graph_template_item_id, string $direction) : int 
 }
 
 /**
- * get_item - returns the ID of the next or previous item id
- *
- * @param string $tblname   The table name that contains the target id
- * @param string $field     The field name that contains the target id
- * @param int    $startid   The current id
- * @param string $lmt_query An SQL "where" clause to limit the query
- * @param string $direction ('next' or 'previous') whether to find the next or previous item id
- *
- * @return int The ID of the next or previous item id
- */
-/**
  * build_where_from_array - builds a SQL WHERE clause fragment from an associative array
  *
  * @param array $filters An associative array of field => value
  * @param array $params  A reference to the params array for prepared statements
  *
- * @return string The SQL WHERE fragment
+ * @return string The SQL WHERE fragment, which matches no row when a field name is not valid
  */
 function build_where_from_array(array $filters, array &$params) : string {
 	$where = [];
@@ -5367,21 +5356,57 @@ function build_where_from_array(array $filters, array &$params) : string {
 		if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $field)) {
 			cacti_log('ERROR: Invalid field name in build_where_from_array: ' . $field, false, 'SECURITY');
 
-			continue;
+			// without this filter the query would match more rows than the caller asked for
+			return '0 = 1';
 		}
 
-		$where[]  = "`$field` = ?";
-		$params[] = $value;
+		$where[] = "`$field` = ?";
 	}
+
+	array_push($params, ...array_values($filters));
 
 	return implode(' AND ', $where);
 }
 
+/**
+ * Check the table and column names of an item order query, which cannot be bound.
+ *
+ * @param string $table_name The table name
+ * @param string $field      The column name
+ *
+ * @return bool True when both are plain identifiers
+ */
+function _item_order_names_are_safe(string $table_name, string $field) : bool {
+	if (db_is_safe_identifier($table_name) && db_is_safe_identifier($field)) {
+		return true;
+	}
+
+	cacti_log("ERROR: Invalid table or column name in an item order query: '$table_name', '$field'", false, 'SECURITY');
+
+	return false;
+}
+
+/**
+ * get_item - finds the neighbour of an item in its group
+ *
+ * @param string       $tblname   The table that contains the item
+ * @param string       $field     The column that orders the items
+ * @param int          $startid   The id of the item
+ * @param string|array $lmt_query The columns and values that define the group.  A string is used as
+ *                                an SQL "where" clause without any checks, so pass an array.
+ * @param string       $direction Either 'next' or 'previous'
+ *
+ * @return int The id of the neighbour, or $startid when there is none or a name is not valid
+ */
 function get_item(string $tblname, string $field, int $startid, string|array $lmt_query, string $direction) : int {
 	$sql_operator = '';
 	$sql_order    = '';
 	$new_item_id  = 0;
 	$params       = [];
+
+	if (!_item_order_names_are_safe($tblname, $field)) {
+		return $startid;
+	}
 
 	if ($direction === 'next') {
 		$sql_operator = '>';
@@ -5421,14 +5446,20 @@ function get_item(string $tblname, string $field, int $startid, string|array $lm
 /**
  * get_sequence - returns the next available sequence id
  *
- * @param mixed  $id          The current id
- * @param string $field       The field name that contains the target id
- * @param string $table_name  The table name that contains the target id
- * @param string $group_query An SQL "where" clause to limit the query
+ * @param mixed        $id          The current id
+ * @param string       $field       The field name that contains the target id
+ * @param string       $table_name  The table name that contains the target id
+ * @param string|array $group_query The columns and values that define the group.  A string is used
+ *                                  as an SQL "where" clause without any checks, so pass an array.
  *
- * @return int The next available sequence id
+ * @return int The next available sequence id, 0 when a table or column name is not valid, or 1
+ *             when the group has no items or cannot be applied
  */
 function get_sequence(mixed $id, string $field, string $table_name, string|array $group_query) : int {
+	if (!_item_order_names_are_safe($table_name, $field)) {
+		return 0;
+	}
+
 	if (empty($id)) {
 		$params = [];
 
@@ -5460,14 +5491,19 @@ function get_sequence(mixed $id, string $field, string $table_name, string|array
 /**
  * _move_item_swap_sequence - swaps the sequence values of two rows
  *
- * Internal helper shared by move_item_down() and move_item_up().  When both ids
- * are the same row, the row keeps its sequence.
+ * Internal helper shared by move_item_down() and move_item_up().  Both ids are the
+ * same when the item has no neighbour or get_item() refused the table name, and
+ * then no query is sent.
  *
  * @param string $table_name The table name that contains both ids
  * @param int    $current_id The id of the item being moved
  * @param int    $other_id   The id of the item it trades places with
  */
 function _move_item_swap_sequence(string $table_name, int $current_id, int $other_id) : void {
+	if ($current_id === $other_id) {
+		return;
+	}
+
 	$sequence = db_fetch_cell_prepared("SELECT sequence
 		FROM $table_name
 		WHERE id = ?",
@@ -5505,7 +5541,7 @@ function item_belongs_to_parent(string $table_name, int $item_id, array $parent,
 	$params = [];
 	$where  = build_where_from_array($parent, $params);
 
-	if (db_fetch_cell_prepared("SELECT COUNT(*) FROM $table_name WHERE $where AND id = ?", [...array_values($params), $item_id]) > 0) {
+	if (_item_order_names_are_safe($table_name, 'id') && db_fetch_cell_prepared("SELECT COUNT(*) FROM $table_name WHERE $where AND id = ?", [...array_values($params), $item_id]) > 0) {
 		return true;
 	}
 

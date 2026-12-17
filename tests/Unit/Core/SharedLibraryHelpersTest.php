@@ -309,7 +309,7 @@ test('move_item_down swaps sequence with the next item in the group', function (
 	move_item_down('seq_items', 4, ['grp' => 2]);
 	expect($read())->toBe([1 => 2, 2 => 1, 3 => 3, 4 => 2, 5 => 1]);
 
-	// The last item swaps with itself, leaving every sequence in place.
+	// The last item has no neighbour, so every sequence stays in place.
 	move_item_down('seq_items', 3, 'grp = 1');
 	expect($read())->toBe([1 => 2, 2 => 1, 3 => 3, 4 => 2, 5 => 1]);
 });
