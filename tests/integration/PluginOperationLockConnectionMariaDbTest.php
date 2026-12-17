@@ -29,8 +29,6 @@ require_once dirname(__DIR__, 2) . '/lib/database.php';
 require_once dirname(__DIR__, 2) . '/lib/functions.php';
 require_once dirname(__DIR__, 2) . '/lib/plugins.php';
 
-use Symfony\Component\Lock\Store\PdoStore;
-
 // The changed-PHP workflow provisions its disposable MariaDB for the data query tests (CACTI_DQ_DB_*).
 function plugin_lock_server() : array {
 	$dq = !getenv('CACTI_TEST_DB_HOST');
@@ -76,7 +74,13 @@ beforeEach(function () use ($plugin_lock_globals) {
 	$this->admin->exec("CREATE DATABASE `{$this->database}`");
 	$this->check = plugin_lock_pdo($this->database);
 
-	(new PdoStore($this->check, ['db_table' => CactiProcessLock::TABLE]))->createTable();
+	// The lock table as cacti.sql creates it.
+	$this->check->exec('CREATE TABLE `' . CactiProcessLock::TABLE . '` (
+		`key_id` varchar(64) NOT NULL,
+		`key_token` varchar(44) NOT NULL,
+		`key_expiration` int(10) unsigned NOT NULL,
+		PRIMARY KEY (`key_id`)
+	) ENGINE=InnoDB');
 
 	$GLOBALS['database_sessions']               = [];
 	$GLOBALS['database_details']                = [];
