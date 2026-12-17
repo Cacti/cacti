@@ -1242,7 +1242,8 @@ function rrdtool_trim_output(string &$output) : void {
 	 * output.
 	 */
 	if (CACTI_SERVER_OS == 'win32') {
-		$output = rtrim($output, "OK \n\r");
+		// remove only the trailing OK status token, not data that ends in O or K
+		$output = preg_replace('/\s*\bOK\s*$/D', '', $output) ?? $output;
 	} else {
 		$okpos = strrpos($output, 'OK u:');
 
@@ -6008,9 +6009,9 @@ function rrd_delete_rra(object $dom, array $rra_parm) : object {
 	for ($pos = 0; $pos < $nb; $pos++) {
 		// retrieve all RRA DOMNodes one by one
 		$rra         = $rras->item($pos);
-		$cf          = $rra->getElementsByTagName('cf')->item(0)->nodeValue;
-		$pdp_per_row = $rra->getElementsByTagName('pdp_per_row')->item(0)->nodeValue;
-		$xff         = $rra->getElementsByTagName('xff')->item(0)->nodeValue;
+		$cf          = trim((string) $rra->getElementsByTagName('cf')->item(0)->nodeValue);
+		$pdp_per_row = trim((string) $rra->getElementsByTagName('pdp_per_row')->item(0)->nodeValue);
+		$xff         = trim((string) $rra->getElementsByTagName('xff')->item(0)->nodeValue);
 		$rows        = $rra->getElementsByTagName('row')->length;
 
 		if ($cf == $rra_parm['cf'] &&
@@ -6052,9 +6053,9 @@ function rrd_copy_rra(object $dom, string $cf, array $rra_parm) : object {
 	for ($pos = 0; $pos < $nb; $pos++) {
 		// retrieve all RRA DOMNodes one by one
 		$rra          = $rras->item($pos);
-		$_cf          = $rra->getElementsByTagName('cf')->item(0)->nodeValue;
-		$_pdp_per_row = $rra->getElementsByTagName('pdp_per_row')->item(0)->nodeValue;
-		$_xff         = $rra->getElementsByTagName('xff')->item(0)->nodeValue;
+		$_cf          = trim((string) $rra->getElementsByTagName('cf')->item(0)->nodeValue);
+		$_pdp_per_row = trim((string) $rra->getElementsByTagName('pdp_per_row')->item(0)->nodeValue);
+		$_xff         = trim((string) $rra->getElementsByTagName('xff')->item(0)->nodeValue);
 		$_rows        = $rra->getElementsByTagName('row')->length;
 
 		if ($_cf == $rra_parm['cf'] &&
@@ -6551,13 +6552,14 @@ function colourBrightness(string $hex, float $percent) : string {
 function add_unknown_data(array $graph_array, array &$xport_meta) : array {
 	// add the cdef for unknown data
 	if (read_config_option('graph_unknown_data') == 'on') {
-		if (isset($xport_meta['ignoreItems'])) {
-			$xport_meta['ignoreItems'] += 1;
-		} else {
-			$xport_meta['ignoreItems']  = 1;
-		}
-
 		if (cacti_sizeof($graph_array['defs'])) {
+			// the CDEF is exported as an extra column, so count it only when it is added
+			if (isset($xport_meta['ignoreItems'])) {
+				$xport_meta['ignoreItems'] += 1;
+			} else {
+				$xport_meta['ignoreItems']  = 1;
+			}
+
 			$tmp_def = '';
 			$pluscnt = cacti_sizeof($graph_array['defs']) - 1;
 

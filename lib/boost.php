@@ -129,25 +129,31 @@ function boost_array_orderby() : array {
  * @return string A human-readable string representing the file size in the appropriate unit.
  */
 function boost_file_size_display(float|int $file_size, int $digits = 2) : string {
-	if ($file_size > 1024) {
+	if ($file_size >= 1024) {
 		$file_size /= 1024;
 
-		if ($file_size > 1024) {
+		if ($file_size >= 1024) {
 			$file_size /= 1024;
 
-			if ($file_size > 1024) {
+			if ($file_size >= 1024) {
 				$file_size /= 1024;
 
+				if ($file_size >= 1024) {
+					$file_size /= 1024;
+
+					return __('%s TBytes', number_format_i18n($file_size, $digits));
+				}
+
 				return __('%s GBytes', number_format_i18n($file_size, $digits));
-			} else {
-				return __('%s MBytes', number_format_i18n($file_size, $digits));
 			}
-		} else {
-			return __('%s KBytes', number_format_i18n($file_size, $digits));
+
+			return __('%s MBytes', number_format_i18n($file_size, $digits));
 		}
-	} else {
-		return __('%s Bytes', number_format_i18n($file_size, $digits));
+
+		return __('%s KBytes', number_format_i18n($file_size, $digits));
 	}
+
+	return __('%s Bytes', number_format_i18n($file_size, $digits));
 }
 
 /**

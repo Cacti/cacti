@@ -3910,7 +3910,11 @@ function should_ignore_from_replication(string $path) : bool {
 }
 
 function get_remote_poller_ids_from_graphs(mixed $graphs) : array {
-	if (cacti_sizeof($graphs)) {
+	if (is_array($graphs)) {
+		if (!cacti_sizeof($graphs)) {
+			return [];
+		}
+
 		$graphs = implode(', ', $graphs);
 	}
 
@@ -3930,7 +3934,11 @@ function get_remote_poller_ids_from_graphs(mixed $graphs) : array {
 }
 
 function get_remote_poller_ids_from_data_sources(mixed $data_sources) : array {
-	if (cacti_sizeof($data_sources)) {
+	if (is_array($data_sources)) {
+		if (!cacti_sizeof($data_sources)) {
+			return [];
+		}
+
 		$data_sources = implode(', ', $data_sources);
 	}
 
@@ -3950,7 +3958,11 @@ function get_remote_poller_ids_from_data_sources(mixed $data_sources) : array {
 }
 
 function get_remote_poller_ids_from_devices(mixed $devices) : array {
-	if (cacti_sizeof($devices)) {
+	if (is_array($devices)) {
+		if (!cacti_sizeof($devices)) {
+			return [];
+		}
+
 		$devices = implode(', ', $devices);
 	}
 
