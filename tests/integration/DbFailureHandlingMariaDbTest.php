@@ -247,3 +247,11 @@ describe('schema helpers', function () {
 		expect(\db_remove_column('no_such_table', 'v', false))->toBeFalse();
 	});
 });
+
+describe('statements that cannot be prepared', function () {
+	it('fail in execute, as Cacti connections emulate prepares', function () {
+		expect($this->conn->getAttribute(PDO::ATTR_EMULATE_PREPARES))->toBe(1)
+			->and(\db_execute('SELEC broken', false))->toBeFalse()
+			->and($GLOBALS['database_last_error'])->toContain('1064');
+	});
+});
