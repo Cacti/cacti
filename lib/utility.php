@@ -2907,30 +2907,36 @@ function object_cache_get_totals(string $class, mixed $object_ids, bool $diff = 
 				$variable['gprints'] = array_rekey($data, 'id', 'totals');
 			}
 
-			$data = db_fetch_assoc_prepared('SELECT data_input_id AS id, COUNT(DISTINCT local_data_id) AS totals
+			// graph items reference the data source item, so reach the data source through it
+			$data = db_fetch_assoc_prepared('SELECT dtd.data_input_id AS id, COUNT(DISTINCT dtd.local_data_id) AS totals
 				FROM data_template_data AS dtd
 				INNER JOIN data_local AS dl
 				ON dl.id = dtd.local_data_id
+				INNER JOIN data_template_rrd AS dtr
+				ON dtr.local_data_id = dtd.local_data_id
 				INNER JOIN graph_templates_item AS gti
-				ON dtd.id = gti.task_item_id
-				WHERE data_input_id > 0
-				AND local_graph_id IN (' . $object_in . ')
-				GROUP BY data_input_id',
+				ON dtr.id = gti.task_item_id
+				WHERE dtd.data_input_id > 0
+				AND gti.local_graph_id IN (' . $object_in . ')
+				GROUP BY dtd.data_input_id',
 				$object_params);
 
 			if (cacti_sizeof($data)) {
 				$variable['data_inputs'] = array_rekey($data, 'id', 'totals');
 			}
 
-			$data = db_fetch_assoc_prepared('SELECT data_source_profile_id AS id, COUNT(DISTINCT local_data_id) AS totals
+			// graph items reference the data source item, so reach the data source through it
+			$data = db_fetch_assoc_prepared('SELECT dtd.data_source_profile_id AS id, COUNT(DISTINCT dtd.local_data_id) AS totals
 				FROM data_template_data AS dtd
 				INNER JOIN data_local AS dl
 				ON dl.id = dtd.local_data_id
+				INNER JOIN data_template_rrd AS dtr
+				ON dtr.local_data_id = dtd.local_data_id
 				INNER JOIN graph_templates_item AS gti
-				ON dtd.id = gti.task_item_id
-				WHERE data_input_id > 0
-				AND local_graph_id IN (' . $object_in . ')
-				GROUP BY data_source_profile_id',
+				ON dtr.id = gti.task_item_id
+				WHERE dtd.data_input_id > 0
+				AND gti.local_graph_id IN (' . $object_in . ')
+				GROUP BY dtd.data_source_profile_id',
 				$object_params);
 
 			if (cacti_sizeof($data)) {
