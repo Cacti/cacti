@@ -553,6 +553,14 @@ if ($scanned_directory['folders']) {
 					continue;
 				}
 
+				// RRDtool restores a file without archives, which would replace all samples with nothing
+				if (!cacti_sizeof($data_template_data_settings)) {
+					f_notify('Update', "\033[0;31m[FAILED]\033[0m");
+					f_log('[ERROR] No archive settings found for RRDfile: ' . $file);
+
+					continue;
+				}
+
 				f_notify('RRDtool dump');
 				$file_dump = rrdtool_pipe_execute(' dump ' . cacti_escapeshellarg($file) . "\r\n", $rrdtool_pipes);
 
