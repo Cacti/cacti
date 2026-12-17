@@ -20,6 +20,8 @@
 
 namespace BoostCacheCheckReviewFixture;
 
+require_once dirname(__DIR__, 3) . '/Helpers/BoostOnDemandHarness.php';
+
 function boost_error_handler($errno, $errmsg, $filename = '', $linenum = 0, $vars = array()) {
 	throw new \ErrorException($errmsg, 0, $errno, $filename, $linenum);
 }
@@ -66,32 +68,7 @@ function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
 
-foreach (array('boost_fetch_cache_check', 'boost_graph_cache_check') as $function) {
-	if (function_exists(__NAMESPACE__ . '\\' . $function)) {
-		continue;
-	}
-
-	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/boost.php');
-
-	if ($source === false || preg_match('/^function ' . $function . '\(.*?^}\R/ms', $source, $matches, PREG_OFFSET_CAPTURE) !== 1) {
-		throw new \RuntimeException("Unable to extract $function().");
-	}
-
-	$temporary = tempnam(sys_get_temp_dir(), 'boost-ccr-');
-	file_put_contents($temporary, '<?php namespace ' . __NAMESPACE__ . ';' . str_repeat("\n", substr_count(substr($source, 0, $matches[0][1]), "\n")) . str_replace(
-		array("set_error_handler('boost_error_handler')", "include_once(\$config['library_path'] . '/poller.php');"),
-		array("set_error_handler('BoostCacheCheckReviewFixture\\\\boost_error_handler')", ''),
-		$matches[0][0]
-	));
-	/* keep the line numbers of the source, so coverage is reported against it */
-	$GLOBALS['cacti_fixture_source_map'][$temporary] = realpath(dirname(__DIR__, 4) . '/lib/boost.php');
-
-	try {
-		require $temporary;
-	} finally {
-		unlink($temporary);
-	}
-}
+\boost_fixture_load_functions(dirname(__DIR__, 4) . '/lib/boost.php', array('boost_fetch_cache_check', 'boost_graph_cache_check'), __NAMESPACE__);
 
 beforeEach(function () {
 	$GLOBALS['config']    = array('library_path' => '');

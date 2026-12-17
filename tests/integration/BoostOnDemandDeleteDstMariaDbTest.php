@@ -24,120 +24,7 @@ namespace BoostOnDemandDeleteDstMariaDbFixture;
 
 use PDO;
 
-function boost_error_handler($errno, $errmsg, $filename = '', $linenum = 0, $vars = array()) {
-	throw new \ErrorException($errmsg, 0, $errno, $filename, $linenum);
-}
-
-function read_config_option($name, $force = false) {
-	return array('boost_rrd_update_max_records_per_select' => 5000, 'boost_rrd_update_string_length' => 2000)[$name] ?? '';
-}
-
-function db_fetch_assoc_prepared($sql, $params = array()) {
-	$statement = $GLOBALS['boost_dst']['pdo']->prepare($sql);
-	$statement->execute($params);
-
-	return $statement->fetchAll(PDO::FETCH_ASSOC);
-}
-
-function db_fetch_cell($sql) {
-	/* no poller is running, so every stored row is older than the cut-off */
-	return 1893456000;
-}
-
-function db_execute_prepared($sql, $params = array(), $log = true) {
-	$GLOBALS['boost_dst']['executed'][] = $sql;
-
-	return $GLOBALS['boost_dst']['pdo']->prepare($sql)->execute($params);
-}
-
-function boost_get_rrd_filename_and_template($local_data_id) {
-	return array('rrd_path' => '/rra/7.rrd', 'rrd_template' => 'v');
-}
-
-function boost_get_input_field_names($local_data_id, $templated) {
-	return array();
-}
-
-function boost_get_unused_data_source_names($local_data_id) {
-	return array();
-}
-
-function boost_rrdtool_function_update($local_data_id, $rrd_path, $rrd_tmpl, $outbuf, $pipe) {
-	$GLOBALS['boost_dst']['updates'][] = $outbuf;
-
-	/* a recovered sample arrives while RRDtool is busy, inside the repeated local time */
-	$pdo = $GLOBALS['boost_dst']['pdo'];
-	$pdo->exec("SET time_zone = '+00:00'");
-	$pdo->prepare("INSERT INTO poller_output_boost VALUES (7, 'v', ?, '9')")->execute(array($GLOBALS['boost_dst']['concurrent']));
-	$pdo->prepare('SET time_zone = ?')->execute(array($GLOBALS['boost_dst']['zone']));
-
-	return 'OK';
-}
-
-function boost_get_arch_table_names($table) {
-	return array();
-}
-
-function get_rrdtool_version() {
-	return '1.7.2';
-}
-
-function cacti_version_compare($left, $right, $operator) {
-	return version_compare($left, $right, $operator);
-}
-
-function cacti_log($message, $output = false, $environ = '', $level = 0) {
-}
-
-function cacti_system_zone_set() {
-}
-
-function boost_reset_rrd_metadata_page_cache() {
-}
-
-function boost_timer($name, $type) {
-}
-
-function cacti_count($value) {
-	return count($value);
-}
-
-function cacti_sizeof($value) {
-	return is_array($value) ? count($value) : 0;
-}
-
-function is_hexadecimal($value) {
-	return preg_match('/^0x[0-9a-f]+$/i', $value) === 1;
-}
-
-if (!function_exists(__NAMESPACE__ . '\\boost_process_poller_output')) {
-	$source = file_get_contents(dirname(__DIR__, 2) . '/lib/boost.php');
-
-	if ($source === false || preg_match('/^function boost_process_poller_output\(.*?^}\R/ms', $source, $matches, PREG_OFFSET_CAPTURE) !== 1) {
-		throw new \RuntimeException('Unable to extract boost_process_poller_output().');
-	}
-
-	foreach (array('BOOST_TIMER_START' => 1, 'BOOST_TIMER_END' => 2, 'POLLER_VERBOSITY_MEDIUM' => 3, 'POLLER_VERBOSITY_HIGH' => 4) as $name => $value) {
-		if (!defined($name)) {
-			define($name, $value);
-		}
-	}
-
-	$temporary = tempnam(sys_get_temp_dir(), 'boost-dst-');
-	file_put_contents($temporary, '<?php namespace ' . __NAMESPACE__ . ';' . str_repeat("\n", substr_count(substr($source, 0, $matches[0][1]), "\n")) . str_replace(
-		array("set_error_handler('boost_error_handler')", "include_once(\$config['library_path'] . '/rrd.php');"),
-		array("set_error_handler('BoostOnDemandDeleteDstMariaDbFixture\\\\boost_error_handler')", ''),
-		$matches[0][0]
-	));
-	/* keep the line numbers of the source, so coverage is reported against it */
-	$GLOBALS['cacti_fixture_source_map'][$temporary] = realpath(dirname(__DIR__, 2) . '/lib/boost.php');
-
-	try {
-		require $temporary;
-	} finally {
-		unlink($temporary);
-	}
-}
+require_once dirname(__DIR__) . '/Helpers/BoostOnDemandHarness.php';
 
 beforeEach(function () {
 	$host     = getenv('BOOST_DB_HOST') ?: '127.0.0.1';
@@ -163,8 +50,18 @@ beforeEach(function () {
 		PRIMARY KEY USING BTREE (local_data_id, time, rrd_name)) ENGINE=InnoDB");
 	$pdo->exec('INSERT INTO data_local VALUES (7, 1)');
 
-	$GLOBALS['config']    = array('library_path' => '');
-	$GLOBALS['boost_dst'] = array('pdo' => $pdo, 'executed' => array(), 'updates' => array());
+	\BoostOnDemandHarness\reset(array(
+		'pdo'       => $pdo,
+		'cutoff'    => 1893456000,
+		'template'  => 'v',
+		/* a recovered sample arrives while RRDtool is busy, inside the repeated local time */
+		'on_update' => static function () use ($pdo) {
+			$pdo->exec("SET time_zone = '+00:00'");
+			$pdo->prepare("INSERT INTO poller_output_boost VALUES (7, 'v', ?, '9')")->execute(array($GLOBALS['boost_on_demand']['concurrent']));
+			$pdo->prepare('SET time_zone = ?')->execute(array($GLOBALS['boost_on_demand']['zone']));
+		},
+	));
+	$GLOBALS['boost_dst'] = &$GLOBALS['boost_on_demand'];
 });
 
 afterEach(function () {
@@ -190,16 +87,7 @@ function boostDstRun($zone, $samples, $concurrent) {
 	$GLOBALS['boost_dst']['zone']       = $zone;
 	$GLOBALS['boost_dst']['concurrent'] = $concurrent;
 
-	$level = error_reporting();
-
-	try {
-		$handled = boost_process_poller_output(7, 'pipe');
-	} catch (\Throwable $e) {
-		restore_error_handler();
-		error_reporting($level);
-
-		throw $e;
-	}
+	$handled = \BoostOnDemandHarness\run();
 
 	$pdo->exec("SET time_zone = '+00:00'");
 

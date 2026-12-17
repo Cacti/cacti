@@ -25,120 +25,7 @@ namespace BoostOnDemandDeleteScopeFixture;
 
 use PDO;
 
-function boost_error_handler($errno, $errmsg, $filename = '', $linenum = 0, $vars = array()) {
-	throw new \ErrorException($errmsg, 0, $errno, $filename, $linenum);
-}
-
-function read_config_option($name, $force = false) {
-	return array('boost_rrd_update_max_records_per_select' => 5000, 'boost_rrd_update_string_length' => 2000)[$name] ?? '';
-}
-
-function db_fetch_assoc_prepared($sql, $params = array()) {
-	$statement = $GLOBALS['boost_ods']['pdo']->prepare($sql);
-
-	return $statement->execute($params) ? $statement->fetchAll(PDO::FETCH_ASSOC) : false;
-}
-
-function db_fetch_cell($sql) {
-	/* no poller is running, so every row older than this cut-off is eligible */
-	return 100000;
-}
-
-function db_execute_prepared($sql, $params = array(), $log = true) {
-	$GLOBALS['boost_ods']['executed'][] = $sql;
-
-	if (str_starts_with($sql, 'DELETE') && $GLOBALS['boost_ods']['fail_deletes']-- > 0) {
-		return false;
-	}
-
-	$statement = $GLOBALS['boost_ods']['pdo']->prepare($sql);
-
-	return $statement->execute($params);
-}
-
-function boost_get_rrd_filename_and_template($local_data_id) {
-	return array('rrd_path' => '/rra/7.rrd', 'rrd_template' => 'value');
-}
-
-function boost_get_input_field_names($local_data_id, $templated) {
-	return array();
-}
-
-function boost_get_unused_data_source_names($local_data_id) {
-	return array();
-}
-
-function boost_rrdtool_function_update($local_data_id, $rrd_path, $rrd_tmpl, $outbuf, $pipe) {
-	$GLOBALS['boost_ods']['updates'][] = $outbuf;
-
-	/* a concurrent writer stores samples while RRDtool is busy */
-	foreach ($GLOBALS['boost_ods']['concurrent'] as $row) {
-		$GLOBALS['boost_ods']['pdo']->prepare('INSERT INTO poller_output_boost VALUES (?, ?, ?, ?)')->execute($row);
-	}
-
-	$GLOBALS['boost_ods']['concurrent'] = array();
-
-	return $GLOBALS['boost_ods']['update_result'];
-}
-
-function boost_get_arch_table_names($table) {
-	return array();
-}
-
-function get_rrdtool_version() {
-	return '1.7.2';
-}
-
-function cacti_version_compare($left, $right, $operator) {
-	return version_compare($left, $right, $operator);
-}
-
-function cacti_log($message, $output = false, $environ = '', $level = 0) {
-}
-
-function cacti_system_zone_set() {
-}
-
-function boost_reset_rrd_metadata_page_cache() {
-}
-
-function boost_timer($name, $type) {
-}
-
-function cacti_count($value) {
-	return count($value);
-}
-
-function cacti_sizeof($value) {
-	return is_array($value) ? count($value) : 0;
-}
-
-function is_hexadecimal($value) {
-	return preg_match('/^0x[0-9a-f]+$/i', $value) === 1;
-}
-
-if (!function_exists(__NAMESPACE__ . '\\boost_process_poller_output')) {
-	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/boost.php');
-
-	if ($source === false || preg_match('/^function boost_process_poller_output\(.*?^}\R/ms', $source, $matches, PREG_OFFSET_CAPTURE) !== 1) {
-		throw new \RuntimeException('Unable to extract boost_process_poller_output().');
-	}
-
-	$temporary = tempnam(sys_get_temp_dir(), 'boost-ods-');
-	file_put_contents($temporary, '<?php namespace ' . __NAMESPACE__ . ';' . str_repeat("\n", substr_count(substr($source, 0, $matches[0][1]), "\n")) . str_replace(
-		array("set_error_handler('boost_error_handler')", "include_once(\$config['library_path'] . '/rrd.php');"),
-		array("set_error_handler('BoostOnDemandDeleteScopeFixture\\\\boost_error_handler')", ''),
-		$matches[0][0]
-	));
-	/* keep the line numbers of the source, so coverage is reported against it */
-	$GLOBALS['cacti_fixture_source_map'][$temporary] = realpath(dirname(__DIR__, 4) . '/lib/boost.php');
-
-	try {
-		require $temporary;
-	} finally {
-		unlink($temporary);
-	}
-}
+require_once dirname(__DIR__, 3) . '/Helpers/BoostOnDemandHarness.php';
 
 /* Returns the (local_data_id, rrd_name, time) keys left in poller_output_boost. */
 function remaining() {
@@ -155,17 +42,19 @@ function seed($rows) {
 	}
 }
 
-function run() {
-	$level = error_reporting();
+/* Returns one sample of Local Data ID 7 every ten seconds. */
+function samples($count) {
+	$rows = array();
 
-	try {
-		return boost_process_poller_output(7, 'pipe');
-	} catch (\Throwable $e) {
-		restore_error_handler();
-		error_reporting($level);
-
-		throw $e;
+	for ($i = 1; $i <= $count; $i++) {
+		$rows[] = array(7, 'value', $i * 10, (string) $i);
 	}
+
+	return $rows;
+}
+
+function run() {
+	return \BoostOnDemandHarness\run();
 }
 
 beforeEach(function () {
@@ -177,15 +66,19 @@ beforeEach(function () {
 		time INTEGER NOT NULL, output TEXT NOT NULL, PRIMARY KEY (local_data_id, time, rrd_name))");
 	$pdo->exec('INSERT INTO data_local VALUES (7, 1), (8, 1)');
 
-	$GLOBALS['config']    = array('library_path' => '');
-	$GLOBALS['boost_ods'] = array(
-		'pdo'           => $pdo,
-		'executed'      => array(),
-		'updates'       => array(),
-		'concurrent'    => array(),
-		'update_result' => 'OK',
-		'fail_deletes'  => 0,
-	);
+	\BoostOnDemandHarness\reset(array(
+		'pdo'        => $pdo,
+		'concurrent' => array(),
+		/* a concurrent writer stores samples while RRDtool is busy */
+		'on_update'  => static function () use ($pdo) {
+			foreach ($GLOBALS['boost_on_demand']['concurrent'] as $row) {
+				$pdo->prepare('INSERT INTO poller_output_boost VALUES (?, ?, ?, ?)')->execute($row);
+			}
+
+			$GLOBALS['boost_on_demand']['concurrent'] = array();
+		},
+	));
+	$GLOBALS['boost_ods'] = &$GLOBALS['boost_on_demand'];
 });
 
 test('an older sample inserted while the read rows are written is retained', function () {
@@ -200,12 +93,7 @@ test('an older sample inserted while the read rows are written is retained', fun
 });
 
 test('every row that was read is deleted and other data sources are untouched', function () {
-	$rows = array();
-
-	for ($i = 1; $i <= 1203; $i++) {
-		$rows[] = array(7, 'value', $i * 10, (string) $i);
-	}
-
+	$rows   = samples(1203);
 	$rows[] = array(8, 'value', 500, '9');
 	seed($rows);
 
@@ -223,13 +111,7 @@ test('rows are retained when the RRD update is not acknowledged', function () {
 });
 
 test('a failed delete stops at that statement and reports the rows as retained', function () {
-	$rows = array();
-
-	for ($i = 1; $i <= 1001; $i++) {
-		$rows[] = array(7, 'value', $i * 10, (string) $i);
-	}
-
-	seed($rows);
+	seed(samples(1001));
 	$GLOBALS['boost_ods']['fail_deletes'] = 1;
 
 	$deletes = static fn () => count(array_filter($GLOBALS['boost_ods']['executed'], static fn ($sql) => str_starts_with($sql, 'DELETE')));

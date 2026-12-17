@@ -28,6 +28,7 @@ on:
       - 'tests/fixtures/Core/RrdInfoHtmlEscape.php'
       - 'tests/Unit/Core/ScriptQueryPathTest.php'
       - 'tests/Unit/Core/LoginRealmBindingTest.php'
+      - 'tests/Helpers/BoostOnDemandHarness.php'
       - 'tests/Helpers/RequestCoverage.php'
       - 'tests/integration/BoostOnDemandDeleteDstMariaDbTest.php'
       - 'tests/integration/BoostProcessTableMariaDbTest.php'
