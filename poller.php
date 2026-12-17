@@ -215,6 +215,27 @@ set_config_option('boost_redirect', 'on');
 // check to see if the poller is disabled
 poller_enabled_check($poller_id);
 
+/* a run that outlasts its interval must not be joined by the next start: the
+ * second copy would clear poller_time and collect alongside the first. Only
+ * the timing check below is skipped by --force, this lock never is.
+ */
+$poller_run_lock = poller_run_lock($poller_id);
+
+if ($poller_run_lock === null) {
+	cacti_log("ERROR: Poller[$poller_id] could not check its run lock, exiting without collecting", true, 'POLLER');
+
+	exit(1);
+}
+
+// a cron start that finds a run still going is routine, a manual run that cannot collect fails
+if ($poller_run_lock === false) {
+	poller_run_lock_refused($poller_id, $force);
+
+	exit($force ? 1 : 0);
+}
+
+register_shutdown_function('unregister_process', 'poller', 'master', $poller_id, getmypid());
+
 // install signal handlers for UNIX only
 if (function_exists('pcntl_signal')) {
 	pcntl_signal(SIGTERM, 'sig_handler');
@@ -507,6 +528,8 @@ db_execute('REPLACE INTO poller_data_template_field_mappings
 while ($poller_runs_completed < $poller_runs) {
 	// record the start time for this loop
 	$loop_start = microtime(true);
+
+	heartbeat_process('poller', 'master', $poller_id);
 
 	if ($poller_id == '1') {
 		$polling_hosts = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' id
@@ -1157,6 +1180,102 @@ function poller_replicate_check() {
 			exec_background($command_string, $extra_args);
 		}
 	}
+}
+
+/**
+ * Takes the run lock of a data collector in the process registry. The entry of an earlier run is
+ * only stale once its process is gone, or its pid names a process started after the entry was
+ * written. An earlier run that is still alive keeps the lock however long it runs; past its
+ * timeout it is reported as stuck. A pid registered on another host cannot be tested here, so its
+ * entry is only retired once its heartbeat is older than its timeout. Without a processes table
+ * the run goes on without the lock. Used as part of Cacti's poller functionality.
+ *
+ * @param int $poller_id The poller ID.
+ *
+ * @return bool|null True when the lock was taken, false when an earlier run holds it, or null when
+ *   the lock cannot be checked.
+ */
+function poller_run_lock($poller_id) {
+	/* an earlier run is reported as stuck once it has held the lock for two cron intervals */
+	$timeout = (read_config_option('cron_interval') == 60 ? 60 : 300) * 2;
+
+	/* as at the other entry points, a registry without its table does not stop collection */
+	if (!db_table_exists('processes')) {
+		cacti_log(sprintf('WARNING: Poller[%d] cannot take its run lock, the processes table is missing', $poller_id), false, 'POLLER');
+
+		return true;
+	}
+
+	cacti_process_registry_ensure_table();
+
+	if (register_process('poller', 'master', $poller_id, getmypid(), $timeout)) {
+		return true;
+	}
+
+	$r = db_fetch_row_prepared('SELECT *, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(started) AS registered_age,
+		UNIX_TIMESTAMP() - UNIX_TIMESTAMP(last_update) AS heartbeat_age
+		FROM processes
+		WHERE tasktype = ?
+		AND taskname = ?
+		AND taskid = ?',
+		array('poller', 'master', $poller_id));
+
+	/* the earlier run may have released the lock since; otherwise it cannot be read */
+	if (!cacti_sizeof($r)) {
+		return register_process('poller', 'master', $poller_id, getmypid(), $timeout) ? true : null;
+	}
+
+	$logged_pid = cacti_process_pid_for_log($r['pid']);
+
+	if (!cacti_process_registry_row_is_local($r)) {
+		$logged_host = preg_replace('/[\x00-\x1f\x7f]/', '?', (string) $r['hostname']);
+
+		/* the pid cannot be tested here, but a run updates its heartbeat every polling loop */
+		if ($r['heartbeat_age'] <= $r['timeout']) {
+			cacti_log(sprintf('WARNING: Poller[%d] run lock is held by process %s on host %s, which cannot be checked from this host', $poller_id, $logged_pid, $logged_host), false, 'POLLER');
+
+			return false;
+		}
+
+		cacti_log(sprintf('WARNING: Poller[%d] run lock of process %s on host %s has had no heartbeat for %d seconds and is retired', $poller_id, $logged_pid, $logged_host, $r['heartbeat_age']), false, 'POLLER');
+
+		cacti_process_registry_retire($r);
+
+		return register_process('poller', 'master', $poller_id, getmypid(), $timeout);
+	}
+
+	/* a process this account may not signal is alive; one started after the entry, or this
+	 * process, is not the earlier run */
+	if ($r['pid'] != getmypid() && cacti_process_signalable($r['pid']) && cacti_process_is_registrant($r['pid'], $r['registered_age']) !== false) {
+		if ($r['registered_age'] > $r['timeout']) {
+			cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, has held the run lock for %d seconds and looks stuck', $poller_id, $logged_pid, $r['registered_age']), false, 'POLLER');
+		}
+
+		return false;
+	}
+
+	cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, ended without releasing its run lock', $poller_id, $logged_pid), false, 'POLLER');
+
+	cacti_process_registry_retire($r);
+
+	return register_process('poller', 'master', $poller_id, getmypid(), $timeout);
+}
+
+/**
+ * Reports a start that an earlier run of the same data collector still holds the run lock for.
+ * Used as part of Cacti's poller functionality.
+ *
+ * @param int $poller_id The poller ID.
+ * @param bool $forced Whether the start was a manual --force run.
+ *
+ * @return void No value is returned.
+ */
+function poller_run_lock_refused($poller_id, $forced) {
+	$refusal = sprintf('Poller[%d] is still running from an earlier start, exiting without collecting', $poller_id);
+
+	fwrite(STDERR, $refusal . PHP_EOL);
+
+	cacti_log('NOTE: ' . $refusal, false, 'POLLER', $forced ? POLLER_VERBOSITY_LOW : POLLER_VERBOSITY_MEDIUM);
 }
 
 /**

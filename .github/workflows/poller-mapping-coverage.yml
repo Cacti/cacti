@@ -18,6 +18,8 @@ on:
       - 'tests/Unit/DataCollection/Poller/ExecPollPhpBinaryTest.php'
       - 'tests/Unit/DataCollection/Poller/ResourceCacheUnreadablePluginTest.php'
       - 'tests/Unit/DataCollection/Poller/ReplicateOutSettingsSelectionTest.php'
+      - 'tests/Unit/DataCollection/Poller/PollerRunLockTest.php'
+      - 'tests/fixtures/Core/Poller/PollerRunLock.php'
       - 'tests/fixtures/Core/Poller/ProcessRegistryMariaDb.php'
       - 'tests/fixtures/Core/EscapingSinks.php'
       - 'tests/fixtures/Core/RrdInfoHtmlEscape.php'
