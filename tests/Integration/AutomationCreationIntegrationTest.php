@@ -23,6 +23,10 @@
  */
 require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
 
+// The skip reaches only the tests declared after it, so it stays above the first one.
+beforeEach()
+	->skip(fn () => !getenv('CACTI_AUTOMATION_TEST_DSN'), 'Set CACTI_AUTOMATION_TEST_DSN to an isolated cacti_automation_test database.');
+
 test('automation boundaries preserve graph identity and rule destinations', function ($mode) {
 	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/Fixtures/automation_boundary_probe.php', [$mode]);
 	expect($r['verified'])->toBeTrue();
@@ -32,12 +36,6 @@ test('tree boundaries preserve existing nodes and recursive ordering', function 
 	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/Fixtures/tree_boundary_probe.php', [$mode]);
 	expect($r['verified'])->toBeTrue();
 })->with(['delete-lock', 'save-lock', 'sort-lock', 'graph-lock', 'parent', 'recursive']);
-
-beforeEach(function () {
-	if (!getenv('CACTI_AUTOMATION_TEST_DSN')) {
-		$this->markTestSkipped('Set CACTI_AUTOMATION_TEST_DSN to an isolated cacti_automation_test database.');
-	}
-});
 
 test('OR predicates stay restricted to the graph being placed', function () {
 	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/Fixtures/automation_creation_probe.php', ['rule']);

@@ -39,10 +39,6 @@ test('the graph command leaves the TICK legend to RRDtool 1.10 and later', funct
 test('RRDtool renders every TICK the graph command builds', function () : void {
 	$rrdtool = getenv('RRDTOOL_BINARY') ?: trim((string) shell_exec('command -v rrdtool'));
 
-	if ($rrdtool === '' || !is_executable($rrdtool)) {
-		$this->markTestSkipped('RRDtool is not installed');
-	}
-
 	$ticks = rrd_tick_fraction_fixture();
 	$rrd   = tempnam(sys_get_temp_dir(), 'cacti-tick-') . '.rrd';
 	$end   = time() - time() % 60;
@@ -63,4 +59,4 @@ test('RRDtool renders every TICK the graph command builds', function () : void {
 		@unlink($rrd);
 		@unlink(substr($rrd, 0, -4));
 	}
-});
+})->skip(fn () => !is_executable(getenv('RRDTOOL_BINARY') ?: trim((string) shell_exec('command -v rrdtool'))), 'RRDtool is not installed');

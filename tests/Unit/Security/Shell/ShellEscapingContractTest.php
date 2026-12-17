@@ -33,11 +33,8 @@ if (!defined('CACTI_ESCAPE_CHARACTER')) {
 
 require_once dirname(__DIR__, 4) . '/lib/functions.php';
 
-beforeEach(function () : void {
-	if (CACTI_SERVER_OS !== 'unix') {
-		test()->markTestSkipped('the quoting rules asserted here are the unix ones');
-	}
-});
+beforeEach()
+	->skip(fn () => CACTI_SERVER_OS !== 'unix', 'the quoting rules asserted here are the unix ones');
 
 test('an ordinary argument comes back single quoted', function () {
 	expect(cacti_escapeshellarg('public'))->toBe("'public'")

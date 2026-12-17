@@ -15,10 +15,6 @@
 require_once dirname(__DIR__) . '/Fixtures/Core/Rrd/ReadSeries.php';
 
 test('the plugin RRD API and procedural callers agree with RRDtool on the same archive', function () {
-	if (!is_executable('/usr/bin/rrdtool')) {
-		$this->markTestSkipped('Install RRDtool to run the native archive comparison.');
-	}
-
 	cacti_rrd_read_fixture(function ($id, $path, $db) {
 		$start = 1704067200;
 		$end   = $start + 360;
@@ -97,13 +93,9 @@ test('the plugin RRD API and procedural callers agree with RRDtool on the same a
 			rrd_close($pipe);
 		}
 	});
-});
+})->skip(fn () => !is_executable('/usr/bin/rrdtool'), 'Install RRDtool to run the native archive comparison.');
 
 test('device policy applies before a fetch and diagnostic reads leave queued Boost data untouched', function () {
-	if (!getenv('CACTI_RRD_TEST_HOST')) {
-		$this->markTestSkipped('Requires a disposable rrd_read database initialized with cacti.sql.');
-	}
-
 	$db = new PDO('mysql:dbname=rrd_read;host=' . getenv('CACTI_RRD_TEST_HOST'), 'rrd', getenv('MYSQL_PASSWORD'));
 	$db->exec("SET SESSION sql_mode = ''");
 	cacti_rrd_read_fixture(function ($id, $path, $db) {
@@ -145,4 +137,4 @@ test('device policy applies before a fetch and diagnostic reads leave queued Boo
 			->and(CactiRRD::lastUpdate($id, 3)->timestamp)->toBe(1704067320)
 			->and($pending->fetchColumn())->toBeFalse();
 	}, $db);
-});
+})->skip(fn () => !getenv('CACTI_RRD_TEST_HOST'), 'Requires a disposable rrd_read database initialized with cacti.sql.');

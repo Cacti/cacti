@@ -84,6 +84,7 @@ test('http get returns the body of a 2xx response and refuses other statuses', f
 	$server = data_input_http_server_start();
 
 	if ($server === null) {
+		// The server starts here, so whether it came up is known only now.
 		$this->markTestSkipped('the PHP built-in web server could not start');
 	}
 
@@ -102,6 +103,7 @@ test('http get abandons a body over the byte cap', function () {
 	$server = data_input_http_server_start();
 
 	if ($server === null) {
+		// The server starts here, so whether it came up is known only now.
 		$this->markTestSkipped('the PHP built-in web server could not start');
 	}
 
@@ -120,6 +122,7 @@ test('http get abandons a response that outlives the deadline', function () {
 	$server = data_input_http_server_start();
 
 	if ($server === null) {
+		// The server starts here, so whether it came up is known only now.
 		$this->markTestSkipped('the PHP built-in web server could not start');
 	}
 

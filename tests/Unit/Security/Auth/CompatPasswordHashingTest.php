@@ -62,16 +62,12 @@ test('bcrypt hashes below cost 12 verify and are upgraded, cost 12 is current', 
 })->with([[10, true], [11, true], [12, false]]);
 
 test('an Argon2id hash still verifies and is reported for rehash to bcrypt', function () {
-	if (!defined('PASSWORD_ARGON2ID')) {
-		$this->markTestSkipped('this PHP build has no Argon2id');
-	}
-
 	$hash = password_hash('argon secret', PASSWORD_ARGON2ID);
 
 	expect(compat_password_verify('argon secret', $hash))->toBeTrue();
 	expect(compat_password_verify('other secret', $hash))->toBeFalse();
 	expect(compat_password_needs_rehash($hash, PASSWORD_DEFAULT))->toBeTrue();
-});
+})->skip(fn () => !defined('PASSWORD_ARGON2ID'), 'this PHP build has no Argon2id');
 
 test('legacy unsalted md5 and sha256 digests verify and are upgraded', function () {
 	$sha256 = hash('sha256', 'legacy secret');

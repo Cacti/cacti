@@ -121,10 +121,12 @@ test('a locked, then unlocked, maintenance toggle round-trips through the real s
 	$conn = lockout_csrf_integration_connect();
 
 	if (!is_object($conn)) {
+		// Known only after connecting to the database.
 		test()->markTestSkipped('no reachable MySQL/MariaDB connection; start docker-compose or set CACTI_TEST_DB_* to run this test.');
 	}
 
 	if (!db_table_exists('settings', false, $conn)) {
+		// Known only after connecting to the database.
 		test()->markTestSkipped('connected, but the Cacti schema is not present (settings missing); import cacti.sql to run this test.');
 	}
 

@@ -79,6 +79,7 @@ test('findHashes reports filtered files through the debug callback', function ()
 
 test('findHashes does not follow a sibling-prefix symlink target', function () {
 	if (!@symlink($this->outside, $this->directory . '/outside-link')) {
+		// Whether symlinks can be made here is known only by trying to create one.
 		$this->markTestSkipped('Symlink creation is not permitted in this environment.');
 	}
 
@@ -101,6 +102,7 @@ test('findHashes rejects an unreadable root directory', function () {
 
 	if (is_readable($this->directory)) {
 		chmod($this->directory, 0700);
+		// Known only after the permission change above, which some users bypass.
 		$this->markTestSkipped('The test process can bypass directory permissions.');
 	}
 

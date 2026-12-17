@@ -69,6 +69,7 @@ it('searches several roots, each with its own relative paths', function (): void
 
 it('reports a link but never descends into it', function (): void {
 	if (!@symlink($this->root . '/src', $this->root . '/alias')) {
+		// Whether symlinks can be made here is known only by trying to create one.
 		$this->markTestSkipped('Directory symlinks are unavailable.');
 	}
 

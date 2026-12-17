@@ -33,6 +33,7 @@ test('recursive installer cleanup removes symlinks without traversing their targ
 		@unlink($external . '/keep.txt');
 		@rmdir($external);
 
+		// Whether symlinks can be made here is known only by trying to create one.
 		$this->markTestSkipped('Symlink creation is not permitted in this environment.');
 	}
 

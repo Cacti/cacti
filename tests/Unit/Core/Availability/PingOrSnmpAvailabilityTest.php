@@ -96,71 +96,44 @@ function ping_probe(array $host, bool $icmp_answer, bool $snmp_answer) : Recordi
    group is the mirror image and only runs where sockets really is missing, so
    between the two environments every branch is exercised. Run the fallback
    group locally with: php -d disable_functions=socket_create */
-function ping_needs_sockets() : void {
-	if (!function_exists('socket_create')) {
-		test()->markTestSkipped('sockets support is not enabled in this PHP');
-	}
-}
-
-/**
- * Skips a test when sockets is present, i.e. when the fallback cannot trigger.
- */
-function ping_needs_no_sockets() : void {
-	if (function_exists('socket_create')) {
-		test()->markTestSkipped('sockets support is enabled, so the fallback cannot trigger');
-	}
-}
-
 test('an OR-mode device answering neither ping nor SNMP is reported down', function (): void {
-	ping_needs_sockets();
-
 	$ping = ping_probe([], false, false);
 
 	// pre-fix this returned true: $snmp_result was assumed true and never tested
 	expect($ping->ping(AVAIL_SNMP_OR_PING, PING_ICMP))->toBeFalse();
-});
+})->skip(fn () => !function_exists('socket_create'), 'sockets support is not enabled in this PHP');
 
 test('an OR-mode device that fails ping but answers SNMP is reported up', function (): void {
-	ping_needs_sockets();
-
 	$ping = ping_probe([], false, true);
 
 	expect($ping->ping(AVAIL_SNMP_OR_PING, PING_ICMP))->toBeTrue()
 		->and($ping->snmp_calls)->toBe(1);
-});
+})->skip(fn () => !function_exists('socket_create'), 'sockets support is not enabled in this PHP');
 
 test('a successful ping still short-circuits the SNMP probe in OR mode', function (): void {
-	ping_needs_sockets();
-
 	$ping = ping_probe([], true, false);
 
 	// the point of OR mode: one success is enough, so do not pay for the walk
 	expect($ping->ping(AVAIL_SNMP_OR_PING, PING_ICMP))->toBeTrue()
 		->and($ping->snmp_calls)->toBe(0);
-});
+})->skip(fn () => !function_exists('socket_create'), 'sockets support is not enabled in this PHP');
 
 test('a v1/v2 device with no community is still assumed up when the ping fails', function (): void {
-	ping_needs_sockets();
-
 	$ping = ping_probe(['snmp_community' => '', 'snmp_version' => 2], false, false);
 
 	// there is nothing to test against, so the long-standing behaviour stands
 	expect($ping->ping(AVAIL_SNMP_OR_PING, PING_ICMP))->toBeTrue()
 		->and($ping->snmp_calls)->toBe(0);
-});
+})->skip(fn () => !function_exists('socket_create'), 'sockets support is not enabled in this PHP');
 
 test('a v3 device with no community is still probed over SNMP', function (): void {
-	ping_needs_sockets();
-
 	$ping = ping_probe(['snmp_community' => '', 'snmp_version' => 3], false, true);
 
 	expect($ping->ping(AVAIL_SNMP_OR_PING, PING_ICMP))->toBeTrue()
 		->and($ping->snmp_calls)->toBe(1);
-});
+})->skip(fn () => !function_exists('socket_create'), 'sockets support is not enabled in this PHP');
 
 test('AND mode still needs both probes to answer', function (): void {
-	ping_needs_sockets();
-
 	$ping = ping_probe([], true, false);
 
 	expect($ping->ping(AVAIL_SNMP_AND_PING, PING_ICMP))->toBeFalse();
@@ -168,24 +141,20 @@ test('AND mode still needs both probes to answer', function (): void {
 	$ping = ping_probe([], true, true);
 
 	expect($ping->ping(AVAIL_SNMP_AND_PING, PING_ICMP))->toBeTrue();
-});
+})->skip(fn () => !function_exists('socket_create'), 'sockets support is not enabled in this PHP');
 
 test('AND mode skips the SNMP probe once the ping has already failed', function (): void {
-	ping_needs_sockets();
-
 	$ping = ping_probe([], false, true);
 
 	expect($ping->ping(AVAIL_SNMP_AND_PING, PING_ICMP))->toBeFalse()
 		->and($ping->snmp_calls)->toBe(0);
-});
+})->skip(fn () => !function_exists('socket_create'), 'sockets support is not enabled in this PHP');
 
 /**
  * cmd.php builds reduced host arrays, so these keys can be absent rather than
  * empty. Reading them unguarded raised an undefined-key warning.
  */
 test('a host array with no snmp keys at all is handled without warnings', function (): void {
-	ping_needs_sockets();
-
 	$ping = new RecordingPing();
 
 	$ping->host        = ['hostname' => 'dev.example.net'];
@@ -194,24 +163,20 @@ test('a host array with no snmp keys at all is handled without warnings', functi
 
 	expect($ping->ping(AVAIL_SNMP_OR_PING, PING_ICMP))->toBeTrue()
 		->and($ping->snmp_calls)->toBe(0);
-});
+})->skip(fn () => !function_exists('socket_create'), 'sockets support is not enabled in this PHP');
 
 test('the no-sockets fallback reports a communityless device down, not up', function (): void {
-	ping_needs_no_sockets();
-
 	// the fallback forces AVAIL_SNMP on a device that has no SNMP configured,
 	// so there is nothing to test against and "up" would be a fabricated result
 	$ping = ping_probe(['snmp_community' => '', 'snmp_version' => 2], false, false);
 
 	expect($ping->ping(AVAIL_SNMP_OR_PING, PING_ICMP))->toBeFalse()
 		->and($ping->snmp_calls)->toBe(0);
-});
+})->skip(fn () => function_exists('socket_create'), 'sockets support is enabled, so the fallback cannot trigger');
 
 test('the no-sockets fallback still probes a device that has a community', function (): void {
-	ping_needs_no_sockets();
-
 	$ping = ping_probe([], false, true);
 
 	expect($ping->ping(AVAIL_SNMP_OR_PING, PING_ICMP))->toBeTrue()
 		->and($ping->snmp_calls)->toBe(1);
-});
+})->skip(fn () => function_exists('socket_create'), 'sockets support is enabled, so the fallback cannot trigger');

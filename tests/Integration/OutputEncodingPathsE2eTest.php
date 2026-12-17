@@ -300,15 +300,9 @@ function output_encoding_e2e_with_server(callable $callback) : void {
 	}
 }
 
-beforeEach(function () : void {
-	if (!function_exists('curl_init')) {
-		test()->markTestSkipped('ext-curl not available');
-	}
-
-	if (!class_exists(DOMDocument::class)) {
-		test()->markTestSkipped('ext-dom not available');
-	}
-});
+beforeEach()
+	->skip(fn () => !function_exists('curl_init'), 'ext-curl not available')
+	->skip(fn () => !class_exists(DOMDocument::class), 'ext-dom not available');
 
 test('clog confirmation refuses GET and invalid CSRF over HTTP, and redirects with encoded filename on valid POST', function () : void {
 	output_encoding_e2e_with_server(function (array $server) : void {

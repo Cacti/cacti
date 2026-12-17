@@ -122,6 +122,7 @@ test('poller configuration is rewritten in place when only the file is writable'
 
 	try {
 		if (is_writable($directory)) {
+			// Known only after the permission change above, which some users bypass.
 			$this->markTestSkipped('The directory stays writable for this user');
 		}
 

@@ -34,12 +34,8 @@ function cacti_tphr_append(mixed $value) : mixed {
 }
 
 beforeEach(function () : void {
-	if (POLLER_ID > 1) {
-		$this->markTestSkipped('The remote poller path needs capability data.');
-	}
-
 	$GLOBALS['cacti_tphr_calls'] = [];
-});
+})->skip(fn () => POLLER_ID > 1, 'The remote poller path needs capability data.');
 
 afterEach(function () : void {
 	unset($GLOBALS['cacti_tphr_calls']);

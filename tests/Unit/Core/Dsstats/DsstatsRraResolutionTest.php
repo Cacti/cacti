@@ -47,6 +47,7 @@ test('the graph is one pixel per step wide', function (string $interval, int $st
 
 test('weekly statistics keep the five minute detail that a week long RRA holds', function () {
 	if ($this->rrdtool == '' || CACTI_SERVER_OS != 'unix') {
+		// Uses the RRDtool path that beforeEach resolves.
 		$this->markTestSkipped('RRDtool is not installed');
 	}
 

@@ -39,6 +39,7 @@ function dsstats_cpu_seconds() : float {
 
 beforeEach(function () {
 	if (CACTI_SERVER_OS != 'unix') {
+		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
 		$this->markTestSkipped('The RRDtool stand-in is a shell script');
 	}
 

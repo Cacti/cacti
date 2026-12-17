@@ -39,6 +39,7 @@ test('local package repositories cannot read outside their directory', function 
 
 	try {
 		if ((!$link || !$inner) && (str_starts_with($filename, 'escape/') || str_starts_with($filename, 'alias/') || $filename === 'linked.manifest')) {
+			// Depends on both the dataset row and whether the symlinks above could be made.
 			test()->markTestSkipped('Symlinks unavailable');
 		}
 		// Execute the actual directory branch with a controlled repository lookup.

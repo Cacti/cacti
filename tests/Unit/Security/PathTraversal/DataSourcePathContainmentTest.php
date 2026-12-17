@@ -44,55 +44,31 @@ function data_source_path_test_base() : string {
 }
 
 test('a file directly under the RRA directory is contained', function () use ($rra_ready) : void {
-	if (!$rra_ready) {
-		$this->markTestSkipped('CACTI_PATH_RRA does not resolve to a directory this process can create fixtures under');
-	}
-
 	expect(data_source_path_within_rra(data_source_path_test_base() . '/host_ds.rrd'))->toBeTrue()
 		->and(data_source_path_within_rra(data_source_path_test_base() . '/1/host_ds.rrd'))->toBeTrue();
-});
+})->skip(fn () => !$rra_ready, 'CACTI_PATH_RRA does not resolve to a directory this process can create fixtures under');
 
 test('a not-yet-created file under the RRA directory is still contained', function () use ($rra_ready) : void {
-	if (!$rra_ready) {
-		$this->markTestSkipped('CACTI_PATH_RRA does not resolve to a directory this process can create fixtures under');
-	}
-
 	expect(data_source_path_within_rra(data_source_path_test_base() . '/1/new_ds.rrd'))->toBeTrue();
-});
+})->skip(fn () => !$rra_ready, 'CACTI_PATH_RRA does not resolve to a directory this process can create fixtures under');
 
 test('a not-yet-created intermediate directory under the RRA directory is still contained', function () use ($rra_ready) : void {
-	if (!$rra_ready) {
-		$this->markTestSkipped('CACTI_PATH_RRA does not resolve to a directory this process can create fixtures under');
-	}
-
 	$missing = data_source_path_test_base() . '/does_not_exist_' . bin2hex(random_bytes(4)) . '/4242.rrd';
 
 	expect(dirname($missing))->not->toBeDirectory()
 		->and(data_source_path_within_rra($missing))->toBeTrue();
-});
+})->skip(fn () => !$rra_ready, 'CACTI_PATH_RRA does not resolve to a directory this process can create fixtures under');
 
 test('redundant slashes from a trailing-slash path_rra are contained, not an escape', function () use ($rra_ready) : void {
-	if (!$rra_ready) {
-		$this->markTestSkipped('CACTI_PATH_RRA does not resolve to a directory this process can create fixtures under');
-	}
-
 	// A path_rra saved with a trailing slash makes the '<path_rra>/' -> rra . '/'
 	// expansion produce a doubled slash (rra//0/x.rrd); the file is still inside
 	// the RRA directory and must not be reported as escaping it.
 	expect(data_source_path_within_rra(data_source_path_test_base() . '//host_ds.rrd'))->toBeTrue()
 		->and(data_source_path_within_rra(data_source_path_test_base() . '//1/host_ds.rrd'))->toBeTrue()
 		->and(data_source_path_within_rra(data_source_path_test_base() . '/1//new_ds.rrd'))->toBeTrue();
-});
+})->skip(fn () => !$rra_ready, 'CACTI_PATH_RRA does not resolve to a directory this process can create fixtures under');
 
 test('a CACTI_PATH_RRA defined with a trailing slash still contains its files', function () use ($rra_ready) : void {
-	if (!$rra_ready) {
-		$this->markTestSkipped('CACTI_PATH_RRA does not resolve to a directory this process can create fixtures under');
-	}
-
-	if (!function_exists('shell_exec') || !defined('PHP_BINARY') || PHP_BINARY === '') {
-		$this->markTestSkipped('shell_exec()/PHP_BINARY unavailable, cannot exercise an isolated process');
-	}
-
 	// CACTI_PATH_RRA is an immutable constant, already defined in this process
 	// without a trailing slash (and realpath() would strip one anyway), so the
 	// trailing-slash form - the actual trigger, where the base needs rtrim() and
@@ -126,7 +102,7 @@ test('a CACTI_PATH_RRA defined with a trailing slash still contains its files', 
 	}
 
 	expect(trim((string) $output))->toBe('PASS');
-});
+})->skip(fn () => !$rra_ready, 'CACTI_PATH_RRA does not resolve to a directory this process can create fixtures under')->skip(fn () => !function_exists('shell_exec') || !defined('PHP_BINARY') || PHP_BINARY === '', 'shell_exec()/PHP_BINARY unavailable, cannot exercise an isolated process');
 
 test('an absolute path elsewhere is rejected', function () : void {
 	expect(data_source_path_within_rra('/var/www/html/cacti/resource/x.php'))->toBeFalse()
@@ -154,16 +130,13 @@ test('empty and null-byte paths are rejected', function () : void {
 });
 
 test('a symlink pivot below the RRA directory is rejected even for a not-yet-created file', function () use ($rra_ready) : void {
-	if (!$rra_ready) {
-		$this->markTestSkipped('CACTI_PATH_RRA does not resolve to a directory this process can create fixtures under');
-	}
-
 	$outside = sys_get_temp_dir() . '/cacti_rra_outside_' . bin2hex(random_bytes(6));
 	mkdir($outside, 0755, true);
 
 	$link = data_source_path_test_base() . '/linked';
 
 	if (!@symlink($outside, $link)) {
+		// Whether symlinks can be made here is known only by trying to create one.
 		$this->markTestSkipped('symlink() is not available in this environment');
 	}
 
@@ -173,13 +146,9 @@ test('a symlink pivot below the RRA directory is rejected even for a not-yet-cre
 		unlink($link);
 		rmdir($outside);
 	}
-});
+})->skip(fn () => !$rra_ready, 'CACTI_PATH_RRA does not resolve to a directory this process can create fixtures under');
 
 test('a dangling symlink below the RRA directory is rejected even for a not-yet-created file', function () use ($rra_ready) : void {
-	if (!$rra_ready) {
-		$this->markTestSkipped('CACTI_PATH_RRA does not resolve to a directory this process can create fixtures under');
-	}
-
 	// A dangling symlink (target does not exist) is false for file_exists() but
 	// true for is_link(); the containment must reject a path through it so the
 	// link cannot be pointed outside the RRA root and have its target created
@@ -188,6 +157,7 @@ test('a dangling symlink below the RRA directory is rejected even for a not-yet-
 	$link           = data_source_path_test_base() . '/dangling';
 
 	if (!@symlink($missing_target, $link)) {
+		// Whether symlinks can be made here is known only by trying to create one.
 		$this->markTestSkipped('symlink() is not available in this environment');
 	}
 
@@ -198,4 +168,4 @@ test('a dangling symlink below the RRA directory is rejected even for a not-yet-
 	} finally {
 		unlink($link);
 	}
-});
+})->skip(fn () => !$rra_ready, 'CACTI_PATH_RRA does not resolve to a directory this process can create fixtures under');

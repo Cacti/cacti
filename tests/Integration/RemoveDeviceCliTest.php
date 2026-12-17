@@ -7,10 +7,6 @@
 use Symfony\Component\Process\Process;
 
 test('quiet removal deletes only confirmed device IDs from the preview', function () {
-	if (getenv('CACTI_DEVICE_REMOVE_TEST') !== '1') {
-		$this->markTestSkipped('Requires a disposable Cacti installation and CACTI_DEVICE_REMOVE_TEST=1.');
-	}
-
 	$root = dirname(__DIR__, 2);
 	$run  = static function (string $script, string ...$args) use ($root) : Process {
 		$process = new Process([PHP_BINARY, "$root/cli/$script.php", ...$args], $root, ['CACTI_TEST_BOOTSTRAP' => '0']);
@@ -50,4 +46,4 @@ test('quiet removal deletes only confirmed device IDs from the preview', functio
 			$run('remove_device', '--id=' . implode(',', $ids), '--quiet', '--confirm');
 		}
 	}
-});
+})->skip(fn () => getenv('CACTI_DEVICE_REMOVE_TEST') !== '1', 'Requires a disposable Cacti installation and CACTI_DEVICE_REMOVE_TEST=1.');

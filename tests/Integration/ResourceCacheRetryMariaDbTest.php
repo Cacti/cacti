@@ -52,6 +52,7 @@ beforeEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
 
 	if (resource_cache_retry_server()['host'] === '' || !extension_loaded('pdo_mysql')) {
+		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
 		test()->markTestSkipped('Set CACTI_TEST_DB_HOST (or CACTI_DQ_DB_HOST) to a disposable MariaDB server to run this test.');
 	}
 

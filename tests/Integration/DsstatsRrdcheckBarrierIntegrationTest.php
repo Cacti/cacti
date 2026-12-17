@@ -97,6 +97,7 @@ beforeEach(function () {
 	$this->db_globals = [$database_sessions, $database_hostname, $database_port, $database_default];
 
 	if (!function_exists('pcntl_fork')) {
+		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
 		test()->markTestSkipped('ext-pcntl not available; cannot fork a real late-registering child.');
 
 		return;

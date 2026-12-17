@@ -174,10 +174,6 @@ test('process handle and complete write helpers reject invalid streams', functio
 test('a died process is relaunched so the rest of the run still writes', function () {
 	$binary = trim((string) shell_exec('command -v rrdtool'));
 
-	if ($binary === '') {
-		test()->markTestSkipped('rrdtool is not installed');
-	}
-
 	set_config_option('path_rrdtool', $binary);
 
 	$process = __rrd_init(false);
@@ -195,7 +191,7 @@ test('a died process is relaunched so the rest of the run still writes', functio
 		->and($result['success'])->toBeTrue();
 
 	rrd_close($process);
-});
+})->skip(fn () => trim((string) shell_exec('command -v rrdtool')) === '', 'rrdtool is not installed');
 
 test('process relaunches are bounded so a persistently failing binary cannot spin', function () {
 	$process = (object) [
@@ -481,10 +477,6 @@ test('real RRDtool image and text replies stay in step on one pipe', function ()
 	$configured = getenv('RRDTOOL_BINARY');
 	$binary     = $configured !== false ? $configured : trim((string) shell_exec('command -v rrdtool'));
 
-	if ($configured === false && $binary === '') {
-		test()->markTestSkipped('rrdtool is not installed');
-	}
-
 	expect(is_file($binary) && is_executable($binary))->toBeTrue();
 
 	$directory = sys_get_temp_dir() . '/cacti rrd framing ' . bin2hex(random_bytes(6));
@@ -522,14 +514,10 @@ test('real RRDtool image and text replies stay in step on one pipe', function ()
 
 		rmdir($directory);
 	}
-});
+})->skip(fn () => getenv('RRDTOOL_BINARY') === false && trim((string) shell_exec('command -v rrdtool')) === '', 'rrdtool is not installed');
 
 test('RRDtool reads every converted value back as one unchanged argument', function () {
 	$rrdtool = trim((string) shell_exec('command -v rrdtool 2>/dev/null'));
-
-	if ($rrdtool === '') {
-		$this->markTestSkipped('rrdtool is not installed');
-	}
 
 	$dir = sys_get_temp_dir() . '/cacti-rps-' . bin2hex(random_bytes(6));
 	mkdir($dir, 0700);
@@ -550,7 +538,7 @@ test('RRDtool reads every converted value back as one unchanged argument', funct
 
 		rmdir($dir);
 	}
-});
+})->skip(fn () => trim((string) shell_exec('command -v rrdtool 2>/dev/null')) === '', 'rrdtool is not installed');
 
 test('returned RRDtool output reports a rendered graph instead of its image bytes', function () {
 	$ok = ['success' => true, 'error' => ''];

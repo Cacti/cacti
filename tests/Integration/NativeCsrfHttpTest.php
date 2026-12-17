@@ -121,18 +121,16 @@ final class NativeCsrfClient {
 }
 
 function native_csrf_base() : string {
-	$base = (string) getenv('CACTI_CSRF_IT_URL');
-
-	if ($base === '') {
-		test()->markTestSkipped('CACTI_CSRF_IT_URL is not set; run tests/e2e/native_csrf_docker.sh');
-	}
-
-	return rtrim($base, '/');
+	return rtrim((string) getenv('CACTI_CSRF_IT_URL'), '/');
 }
 
 function native_csrf_hex() : string {
 	return strtoupper(bin2hex(random_bytes(3)));
 }
+
+// Every test talks to the stack, and the skip reaches only the tests declared after it.
+beforeEach()
+	->skip(fn () => (string) getenv('CACTI_CSRF_IT_URL') === '', 'CACTI_CSRF_IT_URL is not set; run tests/e2e/native_csrf_docker.sh');
 
 test('a real form page carries a fresh native token in each place it renders one', function () {
 	$client = new NativeCsrfClient(native_csrf_base());
@@ -227,10 +225,6 @@ test('an AJAX post built the way csrf.js builds it is accepted, and refused with
 test('a form from a page opened before the upgrade is still accepted after it', function () {
 	$old = (string) getenv('CACTI_CSRF_IT_OLD_URL');
 
-	if ($old === '') {
-		test()->markTestSkipped('CACTI_CSRF_IT_OLD_URL is not set');
-	}
-
 	// The page is opened while the previous implementation serves the site.
 	$before = new NativeCsrfClient(rtrim($old, '/'));
 	$before->login();
@@ -245,4 +239,4 @@ test('a form from a page opened before the upgrade is still accepted after it', 
 
 	expect($after->saveColor(native_csrf_hex(), $token))->toBeTrue()
 		->and($after->saveColor(native_csrf_hex(), $token . 'x'))->toBeFalse();
-});
+})->skip(fn () => (string) getenv('CACTI_CSRF_IT_OLD_URL') === '', 'CACTI_CSRF_IT_OLD_URL is not set');

@@ -101,6 +101,7 @@ describe('the plugin patch coverage gate', function () {
 		$init = plugin_patch_coverage_exec(['git', 'init', '-q', '-b', 'develop'], $this->repo);
 
 		if ($init['status'] !== 0) {
+			// Known only after running the command above.
 			$this->markTestSkipped('git is not available');
 		}
 

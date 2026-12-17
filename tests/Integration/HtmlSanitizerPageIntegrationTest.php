@@ -99,6 +99,7 @@ function html_sanitizer_it_mail_html(string $spool) : string {
 
 beforeEach(function () {
 	if (getenv('CACTI_TEST_BASE_URL') === false || !extension_loaded('pdo_mysql') || !extension_loaded('curl')) {
+		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
 		test()->markTestSkipped('Run tests/e2e/html_sanitizer_docker.sh to start the disposable Cacti stack for this test.');
 	}
 

@@ -10,6 +10,7 @@ beforeEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
 
 	if (!getenv('CACTI_TEST_MYSQL_DSN')) {
+		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
 		$this->markTestSkipped('Requires a disposable Cacti database');
 	}
 	$this->db = new PDO(getenv('CACTI_TEST_MYSQL_DSN'), getenv('CACTI_TEST_MYSQL_USER'), getenv('CACTI_TEST_MYSQL_PASS'), [
@@ -70,6 +71,7 @@ test('an RRA directory that cannot be read leaves the list unchanged', function 
 		clearstatcache(true);
 
 		if (is_readable($this->root) && is_executable($this->root)) {
+			// Known only after the permission change above, which some users bypass.
 			$this->markTestSkipped('Filesystem permissions allow this user to read mode 0000');
 		}
 		expect(fn () => rrdclean_publish_inventory(rrdclean_local_entries($this->root, $this->archive), $this->root))

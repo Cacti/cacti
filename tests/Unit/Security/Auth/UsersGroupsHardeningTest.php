@@ -50,14 +50,10 @@ test('the user, group, profile and password-change pages behave as hardened', fu
 ]);
 
 test('an account save revokes sessions only once a new password is stored', function (string $scenario, array $sessions): void {
-	if (!getenv('CACTI_DQ_DB_PORT')) {
-		$this->markTestSkipped('Set CACTI_DQ_DB_* for an isolated cacti_dq_test MariaDB database');
-	}
-
 	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/UserPasswordSessionProbe.php', [$scenario]);
 
 	expect($verdict['sessions'])->toBe($sessions);
-})->with([
+})->skip(fn () => !getenv('CACTI_DQ_DB_PORT'), 'Set CACTI_DQ_DB_* for an isolated cacti_dq_test MariaDB database')->with([
 	'invalid user name'          => ['invalid-username', ['admin-current', 'admin-other', 'target-one', 'target-two']],
 	'save failure'               => ['save-failure', ['admin-current', 'admin-other', 'target-one', 'target-two']],
 	'no new password'            => ['unchanged', ['admin-current', 'admin-other', 'target-one', 'target-two']],

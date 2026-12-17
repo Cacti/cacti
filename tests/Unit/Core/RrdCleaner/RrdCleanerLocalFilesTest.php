@@ -207,6 +207,7 @@ test('old copies of a stopped run are removed from the archive and nothing else'
 
 test('an archive on another file system gets complete files only', function () {
 	if (!is_dir('/dev/shm') || !is_writable('/dev/shm') || stat('/dev/shm')['dev'] === stat($this->root)['dev']) {
+		// Compares against the RRA root that beforeEach creates.
 		$this->markTestSkipped('This system has no second file system for the test');
 	}
 	$this->other = '/dev/shm/rrdclean-' . bin2hex(random_bytes(8));

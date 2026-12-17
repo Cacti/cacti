@@ -586,10 +586,6 @@ it('compresses large proxy commands before handoff', function () {
 it('negotiates an encrypted official-protocol connection end to end', function () {
 	global $config, $encryption;
 
-	if (!function_exists('pcntl_fork')) {
-		$this->markTestSkipped('pcntl is required for the proxy handshake test');
-	}
-
 	$listener = socket_create(AF_INET, SOCK_STREAM, SOL_TCP);
 	socket_bind($listener, '127.0.0.1', 0);
 	socket_listen($listener, 1);
@@ -685,7 +681,7 @@ it('negotiates an encrypted official-protocol connection end to end', function (
 	expect($reaped)->toBeTrue()
 		->and(pcntl_wifexited($status))->toBeTrue()
 		->and(pcntl_wexitstatus($status))->toBe(0);
-});
+})->skip(fn () => !function_exists('pcntl_fork'), 'pcntl is required for the proxy handshake test');
 
 it('fails closed when configured proxy endpoints are unavailable', function () {
 	$listener = socket_create(AF_INET, SOCK_STREAM, SOL_TCP);
@@ -715,10 +711,6 @@ it('fails closed when configured proxy endpoints are unavailable', function () {
 });
 
 it('fails closed on absent invalid and mismatched proxy keys', function () {
-	if (!function_exists('pcntl_fork')) {
-		$this->markTestSkipped('pcntl is required for the proxy key exchange test');
-	}
-
 	$client_private = RSA::createKey(2048);
 	$client_public  = $client_private->getPublicKey();
 	$server_private = RSA::createKey(2048);
@@ -782,4 +774,4 @@ it('fails closed on absent invalid and mismatched proxy keys', function () {
 	expect($run_exchange(null, 'unused'))->toBeFalse()
 		->and($run_exchange('not a public key', 'unused'))->toBeFalse()
 		->and($run_exchange((string) $server_public, str_repeat('0', 47)))->toBeFalse();
-});
+})->skip(fn () => !function_exists('pcntl_fork'), 'pcntl is required for the proxy key exchange test');

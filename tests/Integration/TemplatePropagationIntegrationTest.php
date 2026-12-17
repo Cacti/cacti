@@ -26,6 +26,10 @@
 // Uses the disposable database and runtime described by AutomationCreationIntegrationTest.
 require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
 
+// The skip reaches only the tests declared after it, so it stays above the first one.
+beforeEach()
+	->skip(fn () => !getenv('CACTI_AUTOMATION_TEST_DSN'), 'Set CACTI_AUTOMATION_TEST_DSN to an isolated cacti_automation_test database.');
+
 test('template boundary operations preserve source identity and compatibility', function ($mode) {
 	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/Fixtures/template_boundary_probe.php', [$mode]);
 	expect($r['verified'])->toBeTrue();
@@ -42,12 +46,6 @@ test('source operations preserve data and hooks across transaction boundaries', 
 	['switch', 'duplicate-items'], ['switch', 'exception'], ['switch', 'last-error'],
 	['graph', 'connection'], ['graph', 'begin'],
 ]);
-
-beforeEach(function () {
-	if (!getenv('CACTI_AUTOMATION_TEST_DSN')) {
-		$this->markTestSkipped('Set CACTI_AUTOMATION_TEST_DSN to an isolated cacti_automation_test database.');
-	}
-});
 
 test('propagation uses exact source ancestry and preserves graph-input overrides', function () {
 	$r = cacti_test_isolated_probe(dirname(__DIR__) . '/Fixtures/template_propagation_probe.php', ['binding']);

@@ -38,6 +38,7 @@ beforeEach(function () {
 	$dsn = getenv('CACTI_QUEUE_TEST_DSN');
 
 	if (!is_string($dsn) || !str_starts_with($dsn, 'mysql:')) {
+		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
 		test()->markTestSkipped('Set CACTI_QUEUE_TEST_DSN to a dedicated MySQL/MariaDB test database.');
 	}
 

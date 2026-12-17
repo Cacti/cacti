@@ -4,9 +4,6 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 it('matches discovery rules against complete and partial evidence using native SQL', function () {
-	if (!getenv('CACTI_MATCH_DB_DSN')) {
-		$this->markTestSkipped('Set CACTI_MATCH_DB_DSN for the isolated MariaDB matcher regression.');
-	}
 	$results = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/automation_matching_probe.php');
 	expect($results)->toHaveCount(16);
 
@@ -14,4 +11,4 @@ it('matches discovery rules against complete and partial evidence using native S
 		expect($result['actual'], $name)->toBe($result['expected']);
 		expect($result['queries'], $name)->toBe(1);
 	}
-});
+})->skip(fn () => !getenv('CACTI_MATCH_DB_DSN'), 'Set CACTI_MATCH_DB_DSN for the isolated MariaDB matcher regression.');

@@ -637,15 +637,9 @@ PHP;
 	return json_decode((string) $stdout, true, 512, JSON_THROW_ON_ERROR);
 }
 
-beforeEach(function () : void {
-	if (!function_exists('curl_init')) {
-		test()->markTestSkipped('ext-curl is not available');
-	}
-
-	if (!extension_loaded('pdo_sqlite')) {
-		test()->markTestSkipped('ext-pdo_sqlite is not available');
-	}
-});
+beforeEach()
+	->skip(fn () => !function_exists('curl_init'), 'ext-curl is not available')
+	->skip(fn () => !extension_loaded('pdo_sqlite'), 'ext-pdo_sqlite is not available');
 
 test('live HTTP save of IPv4 and IPv6 CIDR ignore lists drives discovery priming and client address matching', function () : void {
 	$workspace = cidr_e2e_setup_workspace();

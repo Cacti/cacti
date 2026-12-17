@@ -199,15 +199,9 @@ function _agg_rrd_e2e_table_rows(DOMXPath $xpath, DOMNode $table) : array {
 	return $rows;
 }
 
-beforeEach(function () {
-	if (!function_exists('curl_init')) {
-		test()->markTestSkipped('ext-curl not available');
-	}
-
-	if (!class_exists('DOMDocument')) {
-		test()->markTestSkipped('ext-dom not available');
-	}
-});
+beforeEach()
+	->skip(fn () => !function_exists('curl_init'), 'ext-curl not available')
+	->skip(fn () => !class_exists('DOMDocument'), 'ext-dom not available');
 
 test('HTTP E2E: aggregate graph item list escapes GPRINT, CDEF and VDEF names in DOM', function () {
 	$server = _agg_rrd_e2e_start_server();

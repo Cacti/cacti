@@ -339,10 +339,6 @@ it('streams large legacy output without retaining it in the parent', function ()
 });
 
 it('reports a killed legacy script as the shell does', function (): void {
-	if (!function_exists('pcntl_fork') || !function_exists('posix_kill') || !defined('SIGKILL')) {
-		$this->markTestSkipped('pcntl and posix signal support are required.');
-	}
-
 	$root   = dirname(__DIR__, 3) . '/Fixtures/Console';
 	$runner = dirname(__DIR__, 3) . '/Fixtures/Console/kill_runner.php';
 
@@ -360,7 +356,7 @@ it('reports a killed legacy script as the shell does', function (): void {
 	// 128 + SIGKILL, the status a shell reports for the same death.
 	expect(trim($stdout))->toBe('137')
 		->and($stderr)->not->toContain('ProcessSignaledException');
-});
+})->skip(fn () => !function_exists('pcntl_fork') || !function_exists('posix_kill') || !defined('SIGKILL'), 'pcntl and posix signal support are required.');
 
 it('runs the legacy script in the directory the caller was in', function (): void {
 	$root      = dirname(__DIR__, 3) . '/Fixtures/Console';

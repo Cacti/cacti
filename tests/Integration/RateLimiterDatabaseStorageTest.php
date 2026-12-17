@@ -44,6 +44,7 @@ mutates(DatabaseStorage::class);
 
 beforeEach(function () {
 	if (!TestDatabase::configured()) {
+		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
 		$this->markTestSkipped('Set CACTI_RATELIMIT_DB_HOST to run the rate limiter database tests.');
 	}
 

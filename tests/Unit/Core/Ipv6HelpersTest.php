@@ -49,6 +49,7 @@ test('get_dns_from_ip queries a DNS server given as an IPv6 address', function (
 
 	try {
 		if ($dns[2] !== 'ready') {
+			// Known only after the DNS stand-in above tries to bind its port.
 			$this->markTestSkipped('udp [::1]:53 cannot be bound by an unprivileged user here');
 		}
 

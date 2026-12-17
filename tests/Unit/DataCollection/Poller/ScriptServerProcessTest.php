@@ -263,10 +263,6 @@ test('a response is still read when the pipes cannot be passed to stream_select'
 });
 
 test('canonical traversal and symlink aliases stay bound to the same script', function () {
-	if (DIRECTORY_SEPARATOR === '\\' || !function_exists('symlink')) {
-		$this->markTestSkipped('requires symbolic links');
-	}
-
 	$alias = CACTI_PATH_SCRIPTS . '/.script-server-alias-' . bin2hex(random_bytes(8)) . '.php';
 
 	try {
@@ -281,13 +277,9 @@ test('canonical traversal and symlink aliases stay bound to the same script', fu
 	} finally {
 		@unlink($alias);
 	}
-});
+})->skip(fn () => DIRECTORY_SEPARATOR === '\\' || !function_exists('symlink'), 'requires symbolic links');
 
 test('a cached callable binding fails closed when a symlink target changes', function () {
-	if (DIRECTORY_SEPARATOR === '\\' || !function_exists('symlink')) {
-		$this->markTestSkipped('requires symbolic links');
-	}
-
 	$token                = bin2hex(random_bytes(8));
 	$alias                = CACTI_PATH_SCRIPTS . '/.script-server-retarget-' . $token . '.php';
 	$replacement          = CACTI_PATH_SCRIPTS . '/.script-server-replacement-' . $token . '.php';
@@ -316,13 +308,9 @@ test('a cached callable binding fails closed when a symlink target changes', fun
 		@unlink($replacement);
 		@unlink($marker);
 	}
-});
+})->skip(fn () => DIRECTORY_SEPARATOR === '\\' || !function_exists('symlink'), 'requires symbolic links');
 
 test('outside and escaping symlink scripts are rejected before include side effects', function () {
-	if (DIRECTORY_SEPARATOR === '\\' || !function_exists('symlink')) {
-		$this->markTestSkipped('requires symbolic links');
-	}
-
 	$token   = bin2hex(random_bytes(8));
 	$outside = sys_get_temp_dir() . '/script-server-outside-' . $token . '.php';
 	$marker  = sys_get_temp_dir() . '/script-server-marker-' . $token;
@@ -346,7 +334,7 @@ test('outside and escaping symlink scripts are rejected before include side effe
 		@unlink($outside);
 		@unlink($marker);
 	}
-});
+})->skip(fn () => DIRECTORY_SEPARATOR === '\\' || !function_exists('symlink'), 'requires symbolic links');
 
 test('malformed and ambiguous requests are rejected before script side effects', function () {
 	$token  = bin2hex(random_bytes(8));
@@ -523,10 +511,6 @@ test('the reserved shutdown request is framed and the caller retires the exited 
 });
 
 test('the worker lifecycle helpers open replace and close a live server', function () {
-	if (DIRECTORY_SEPARATOR === '\\') {
-		$this->markTestSkipped('requires an executable test wrapper');
-	}
-
 	global $config;
 
 	$wrapper       = ss_process_test_php_wrapper();
@@ -567,7 +551,7 @@ test('the worker lifecycle helpers open replace and close a live server', functi
 			unset($config[OPTIONS_CLI]['path_php_binary']);
 		}
 	}
-});
+})->skip(fn () => DIRECTORY_SEPARATOR === '\\', 'requires an executable test wrapper');
 
 test('graceful shutdown completes worker finalization before returning', function () {
 	$marker  = tempnam(sys_get_temp_dir(), 'cacti-worker-finalization-');

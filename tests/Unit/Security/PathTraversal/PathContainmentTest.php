@@ -88,6 +88,7 @@ test('a symlinked segment under the base is rejected', function () : void {
 
 test('a dangling symlink is rejected as the final or an intermediate segment', function () : void {
 	if (!@symlink($this->outside, $this->base . '/nested/dangling.php') || !@symlink($this->outside, $this->base . '/dangling')) {
+		// Whether symlinks can be made here is known only by trying to create one.
 		$this->markTestSkipped('Symlink creation is not permitted in this environment.');
 	}
 

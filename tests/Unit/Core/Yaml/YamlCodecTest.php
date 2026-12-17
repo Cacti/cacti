@@ -146,10 +146,6 @@ test('cacti_yaml_encode enforces the nesting limit', function (): void {
 });
 
 test('cacti_yaml_encode output is read back unchanged by a YAML 1.2 parser', function (): void {
-	if (!class_exists(Symfony\Component\Yaml\Yaml::class)) {
-		$this->markTestSkipped('symfony/yaml is not installed with the development dependencies');
-	}
-
 	$data = [
 		'strings' => yaml_codec_tricky_strings(),
 		'keys'    => array_fill_keys(['yes', 'No', '~', '0123', 'a: b', '- x', '#', '*a'], 'v'),
@@ -159,7 +155,7 @@ test('cacti_yaml_encode output is read back unchanged by a YAML 1.2 parser', fun
 	];
 
 	expect(Symfony\Component\Yaml\Yaml::parse(cacti_yaml_encode($data)))->toBe($data);
-});
+})->skip(fn () => !class_exists(Symfony\Component\Yaml\Yaml::class), 'symfony/yaml is not installed with the development dependencies');
 
 test('cacti_yaml_decode reads the JSON form of YAML', function (): void {
 	expect(cacti_yaml_decode('{"name": "Traffic", "items": [1, 2.5, true, null, {"a": []}]}'))

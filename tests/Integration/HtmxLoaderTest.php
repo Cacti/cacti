@@ -174,11 +174,8 @@ function htmx_loader_http_get(int $port, array $headers = []): string {
 
 // The HTTP probe relies on ext-curl; without it curl_init() is a fatal, not a
 // catchable error, so skip the suite rather than let it crash on lean runners.
-beforeEach(function () {
-	if (!function_exists('curl_init')) {
-		test()->markTestSkipped('ext-curl not available');
-	}
-});
+beforeEach()
+	->skip(fn () => !function_exists('curl_init'), 'ext-curl not available');
 
 test('GET / emits an htmx script tag when enabled', function () {
 	[$proc, $port] = htmx_loader_start_server(['FIXTURE_HTMX_ENABLED' => 'on']);

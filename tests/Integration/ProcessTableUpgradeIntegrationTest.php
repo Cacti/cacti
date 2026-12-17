@@ -76,6 +76,7 @@ beforeEach(function () {
 		$this->pdo = new PDO($server['dsn'], $server['user'], $server['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT, PDO::ATTR_TIMEOUT => 3]);
 	} catch (\PDOException $e) {
 		$this->pdo = null;
+		// Known only after connecting to the database.
 		test()->markTestSkipped('No MySQL/MariaDB test instance reachable at ' . $server['dsn'] . ': ' . $e->getMessage());
 
 		return;
