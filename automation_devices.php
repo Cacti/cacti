@@ -658,7 +658,7 @@ function draw_filter() {
 				};
 
 				if (network == '-1') {
-					if (!confirm('<?php print __esc('Purge all Discovered Devices for every Network? This can not be undone.');?>')) {
+					if (!confirm(<?php print json_encode(__('Purge all Discovered Devices for every Network? This can not be undone.'));?>)) {
 						return;
 					}
 
