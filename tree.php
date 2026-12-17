@@ -2063,7 +2063,7 @@ function display_sites() : void {
 
 	if (cacti_sizeof($sites)) {
 		foreach ($sites as $s) {
-			print "<ul><li id='tsite:" . $s['id'] . "' data-jstree='{ \"type\" : \"site\"}'>" . htmle($s['name']) . "</li></ul>\n";
+			print "<ul><li id='tsite:" . html_escape_attr($s['id']) . "' data-jstree='{ \"type\" : \"site\"}'>" . htmle($s['name']) . "</li></ul>\n";
 		}
 	}
 }
