@@ -33,7 +33,7 @@ function check(bool $condition, string $message) : void {
 	}
 }
 
-$GLOBALS['fixture'] = ['request' => [], 'columns' => [], 'logs' => [], 'headers' => [], 'messages' => [], 'calls' => []];
+$GLOBALS['fixture'] = ['request' => [], 'columns' => [], 'logs' => [], 'headers' => [], 'table_headers' => [], 'messages' => [], 'calls' => []];
 
 function __(string $format, mixed ...$arguments) : string {
 	return $arguments === [] ? $format : vsprintf($format, $arguments);
@@ -146,6 +146,10 @@ function import_package_get_name(string $xmlfile) : string {
 	return 'Sample <Package>';
 }
 
+function import_package_get_details(string $xmlfile) : array {
+	return ['version' => '', 'copyright' => '', 'author' => '', 'email' => '', 'homepage' => ''];
+}
+
 function import_package(string $xmlfile, mixed ...$arguments) : mixed {
 	$GLOBALS['fixture']['calls'][] = ['import_package', $arguments, basename($xmlfile)];
 
@@ -157,7 +161,7 @@ function package_prepare_import_array(array &$templates, array &$files, string $
 }
 
 // The differences link scenario loads the real function instead.
-if (($argv[1] ?? '') !== 'package-diff-link') {
+if (!in_array($argv[1] ?? '', ['package-diff-link', 'import-column-headers'], true)) {
 	function import_display_package_data(array $templates, array $files, string $package_name, string $filename, array $data, bool $multipackage = true) : void {
 		$GLOBALS['fixture']['calls'][] = ['display', $package_name];
 	}
@@ -208,7 +212,11 @@ function html_start_box(string $title, mixed ...$arguments) : void {
 function html_end_box(bool $trailing_br = true, bool $div = false) : void {
 }
 
+function html_header(array $header_items, mixed ...$arguments) : void {
+}
+
 function html_header_checkbox(array $header_items, mixed ...$arguments) : void {
+	$GLOBALS['fixture']['table_headers'][] = array_column($header_items, 'display');
 }
 
 function form_alternate_row(string $row_id = '', bool $light = false, bool $disabled = false) : void {
@@ -349,6 +357,28 @@ switch ($mode) {
 
 		check(($templates['abc']['deps'] ?? null) === ['hash_one' => 'met', 'hash_two' => 'unmet'], 'The dependencies reach the preview table');
 		check($templates['abc']['name'] === 'Traffic' && $templates['abc']['type_name'] === 'Graph Template', 'The template row is described');
+
+		break;
+	case 'import-column-headers':
+		\cacti_fixture_source_function($root . '/templates_import.php', 'display_template_data', __NAMESPACE__);
+		\cacti_fixture_source_function($root . '/package_import.php', 'import_display_package_data', __NAMESPACE__);
+		\cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_js_encode', __NAMESPACE__);
+
+		$templates = ['hash' => ['type_name' => 'Graph Template', 'name' => 'Traffic', 'status' => 'new']];
+
+		display_template_data($templates);
+		$header = end($GLOBALS['fixture']['table_headers']);
+		check(end($header) === 'Changes/Differences', 'The template import table uses the corrected column heading');
+
+		$packages = ['hash' => ['package' => 'Sample', 'package_file' => 'sample.xml.gz', 'type_name' => 'Graph Template', 'name' => 'Traffic', 'status' => 'new']];
+
+		import_display_package_data($packages, [], 'Sample', 'sample.xml.gz', [], true);
+		$header = end($GLOBALS['fixture']['table_headers']);
+		check(end($header) === 'Changes/Differences', 'The multi-package import table uses the corrected column heading');
+
+		import_display_package_data($packages, [], 'Sample', 'sample.xml.gz', [], false);
+		$header = end($GLOBALS['fixture']['table_headers']);
+		check(end($header) === 'Changes/Differences', 'The single-package import table uses the corrected column heading');
 
 		break;
 	case 'package-preview-failure':
