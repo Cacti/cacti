@@ -1,0 +1,1 @@
+Refuse invalid table and column names in the helpers that order items, instead of leaving out the condition
