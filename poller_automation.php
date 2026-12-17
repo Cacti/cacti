@@ -366,12 +366,28 @@ if (!$master && $thread == 0) {
 			AND task="tmaster"',
 			array($network_id));
 
-		$running = db_fetch_cell_prepared('SELECT count(*)
+		$workers = db_fetch_assoc_prepared('SELECT pid
 			FROM automation_processes
 			WHERE network_id = ?
 			AND task!="tmaster"
 			AND status="running"',
 			array($network_id));
+
+		/* a worker that died without ending its task would keep the network running forever,
+		 * where the process can not be checked, trust the task table as before */
+		$running = 0;
+
+		if (cacti_sizeof($workers)) {
+			foreach ($workers as $worker) {
+				if (!function_exists('posix_kill') || cacti_process_still_running($worker['pid'])) {
+					$running++;
+				} else {
+					cacti_log(automation_get_pid() . ' WARNING: Automation Process ' . $worker['pid'] . " ended without finishing for Network ID: $network_id", true, 'AUTOM8');
+
+					endTask($network_id, $worker['pid']);
+				}
+			}
+		}
 
 		automation_debug("Found $running Threads\n");
 
