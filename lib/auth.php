@@ -1033,6 +1033,23 @@ function get_auth_realms($login = false) {
 }
 
 /**
+ * Verify that a posted login realm belongs to an enabled LDAP domain.
+ *
+ * @param int $realm The posted login realm, 1000 plus the domain id.
+ *
+ * @return bool True when the realm belongs to an enabled domain.
+ */
+function auth_login_is_valid_domain_realm($realm) {
+	if (!is_numeric($realm) || $realm <= 1000) {
+		return false;
+	}
+
+	$valid_realms = get_auth_realms(true);
+
+	return is_array($valid_realms) && array_key_exists((int) $realm, $valid_realms);
+}
+
+/**
  * Determines whether the current user is allowed to view a certain graph. Used as part of Cacti's
  * lib functionality.
  *

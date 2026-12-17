@@ -75,11 +75,13 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 		$auth_method = read_config_option('auth_method');
 	}
 
-	// Compensate as the dropdown for LDAP is off by one
-	if ($frv_realm == 2) {
-		$realm = 3;
+	// A new user takes the realm of the method that signs them in, not the posted realm
+	if ($auth_method == 1) {
+		$realm = 0;
 	} elseif ($auth_method == 2) {
-		$realm = $auth_method;
+		$realm = 2;
+	} elseif ($auth_method == 3) {
+		$realm = 3;
 	} else {
 		$realm = $frv_realm;
 	}
@@ -119,7 +121,14 @@ if (get_nfilter_request_var('action') == 'login' || $auth_method == 2) {
 		case '4': // LDAP Domains login
 			cacti_log("DEBUG: Domains User '" . $username . "' to attempt login.", false, 'AUTH', POLLER_VERBOSITY_DEBUG);
 
-			$user = domains_login_process($username);
+			if (!auth_login_is_valid_domain_realm($frv_realm)) {
+				$error     = true;
+				$error_msg = __('Access Denied!  Login Failed.');
+
+				cacti_log("LOGIN FAILED: Domains Login Failed for user '" . $username . "' with unknown realm '" . $frv_realm . "'.", false, 'AUTH');
+			} else {
+				$user = domains_login_process($username);
+			}
 
 			break;
 		default: // Login Realm not determined
