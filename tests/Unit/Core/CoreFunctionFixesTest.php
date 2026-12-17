@@ -38,7 +38,7 @@ test('split_emaildetail trims the name and removes quotes', function (): void {
 });
 
 test('split_emaildetail drops line breaks and rejects an invalid bracketed address', function (): void {
-	foreach (["Evil <a@x.com>\r\nBcc: v@evil.test", "Evil <a@x.com\r\nBcc: v@evil.test>"] as $input) {
+	foreach (["Evil <a@x.com>\r\nBcc: v@evil.test", "Evil <a@x.com\r\nBcc: v@evil.test>", "Evil\r\nBcc: v@evil.test <a@x.com>"] as $input) {
 		$parsed = split_emaildetail($input);
 
 		expect($parsed['name'])->not->toMatch('/[\r\n]/');
@@ -117,6 +117,13 @@ test('text_substitute applies each custom handler to its own match', function ()
 	$case   = ['name' => 'Case', 'regex' => '(Case\[)(\d+)(\])', 'func' => 'core_fix_ticket_link'];
 
 	expect(text_substitute('Ticket[7] and Case[9]', false, false, null, [$ticket, $case]))->toBe('#7 and #9');
+});
+
+test('text_substitute accepts custom handlers given with keys', function (): void {
+	$ticket = ['name' => 'Ticket', 'regex' => '(Ticket\[)(\d+)(\])', 'func' => 'core_fix_ticket_link'];
+	$case   = ['name' => 'Case', 'regex' => '(Case\[)(\d+)(\])', 'func' => 'core_fix_ticket_link'];
+
+	expect(text_substitute('Ticket[7] and Case[9]', false, false, null, ['ticket' => $ticket, 'case' => $case]))->toBe('#7 and #9');
 });
 
 // memory_bytes
