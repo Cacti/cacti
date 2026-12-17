@@ -1,0 +1,1 @@
+Refuse to archive a plugin directory that has no INFO or setup.php file, or whose INFO name does not match, so the Archive action no longer saves a copy that cannot be restored

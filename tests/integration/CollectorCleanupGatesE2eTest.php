@@ -89,7 +89,8 @@ function collector_e2e_create_env() : array {
 	mkdir($sess, 0700, true);
 	touch($log);
 
-	$version = trim((string) file_get_contents($root . '/include/cacti_version'));
+	// The develop source timestamp can be zero in a linked worktree.
+	$version = is_cacti_develop() ? CACTI_DEV_VERSION : CACTI_VERSION_FULL;
 
 	$pdo = new PDO('sqlite:' . $db);
 	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -262,6 +263,8 @@ function collector_e2e_create_env() : array {
 		'force_https'               => '',
 		'maintenance_timeout'       => '300',
 		'maintenance_totals_update' => (string) time(),
+		// Keep daily log purges out of RRD cleanup. SQLite may lack ordered DELETE support.
+		'log_retention_lastrun'     => (string) time(),
 		'time_last_change_graph'    => '0',
 		'poller_type'               => '1',
 		'auth_cache_enabled'        => 'on',
@@ -801,7 +804,6 @@ test('maintenance keeps a queued file used through a differently named link', fu
 	try {
 		$pdo = $env['pdo'];
 		$rra = $env['rra'];
-		$pdo->exec("REPLACE INTO settings (name, value) VALUES ('log_retention_lastrun', " . time() . ')');
 		file_put_contents($rra . '/free.rrd', 'unused');
 		file_put_contents($rra . '/keep.rrd', 'live');
 		$pdo->exec("INSERT INTO data_source_purge_action (name, local_data_id, action) VALUES ('keep.rrd', 0, 1), ('free.rrd', 0, 1)");

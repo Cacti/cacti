@@ -14565,6 +14565,11 @@ msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
 #, php-format
+msgid "The Plugin '%s' cannot be archived because its directory has no INFO or setup.php file, or its INFO name does not match."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
 msgid "The Plugin '%s' has been archived successfully."
 msgstr ""
 
@@ -21237,6 +21242,10 @@ msgid "External Links [new]"
 msgstr ""
 
 #: login_providers.php
+msgid "Link Accounts Created Before Identity Linking was saved as off. You can turn it on after the Login Provider has been created."
+msgstr ""
+
+#: login_providers.php
 msgid "The Login Provider was saved, but the accounts for Link Accounts Created Before Identity Linking could not be recorded, so none will be linked automatically. See the Cacti log."
 msgstr ""
 
@@ -22383,7 +22392,7 @@ msgid "Template Type"
 msgstr ""
 
 #: package_import.php templates_import.php
-msgid "Changes/Diffferences"
+msgid "Changes/Differences"
 msgstr ""
 
 #: package_import.php templates_import.php

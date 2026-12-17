@@ -325,3 +325,14 @@ test('grow_right_pane_tree JS-encodes the navigation bar markup it hands to DOMP
 	expect($result['nav_bar'])->not->toContain('<')
 		->and(json_decode((string) $result['nav_bar']))->toBe("<div id='navBar' class='navBar'><a href='graph_view.php'>Graphs</a></div>");
 });
+
+test('a site shows the graphs of every template until a template is selected', function () use ($probe) : void {
+	$site = 'h.site_id = 3';
+
+	expect(cacti_test_isolated_probe($probe, ['site_graphs']))->toBe([
+		['-1', $site, $site],
+		['', $site, $site],
+		['0', $site . ' AND (gl.graph_template_id IN (0))', $site . ' AND (gl.graph_template_id IN (0))'],
+		['7,8', $site . ' AND (gl.graph_template_id IN (7,8))', $site . ' AND (gl.graph_template_id IN (7,8))'],
+	]);
+});

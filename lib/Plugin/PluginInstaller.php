@@ -173,8 +173,23 @@ final class PluginInstaller {
 	 */
 	public function archive(string $plugin, string $note = '') : PluginResult {
 		return $this->locked('archive', $plugin, 'directory', function () use ($plugin, $note) : PluginResult {
-			$version = $this->installedVersion($plugin) ?? '';
-			$id      = $this->archiveCurrent($plugin, $note);
+			$version   = $this->installedVersion($plugin) ?? '';
+			$directory = $this->pluginsPath . '/' . $plugin;
+
+			// A copy restore would refuse is not worth keeping, so it is held to
+			// the same INFO and setup.php check. A missing directory is left to
+			// archiveCurrent() to report. The automatic snapshot before a
+			// replacement does not check, so a broken directory can still be
+			// repaired by deploying over it.
+			if (!is_link($directory) && is_dir($directory)) {
+				try {
+					$this->verify($plugin, $directory);
+				} catch (PluginException) {
+					throw new PluginException(__('The Plugin \'%s\' cannot be archived because its directory has no INFO or setup.php file, or its INFO name does not match.', $plugin));
+				}
+			}
+
+			$id = $this->archiveCurrent($plugin, $note);
 
 			return new PluginResult(true, __('The Plugin \'%s\' has been archived successfully.', $plugin), $version, 'archive:' . $id);
 		});

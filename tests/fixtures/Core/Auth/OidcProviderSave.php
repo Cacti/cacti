@@ -154,19 +154,25 @@ function header(string $header) : void {
 }
 
 /**
- * Write the provider row and return its id.
+ * Write the provider row and return its id as a string, as the real
+ * sql_save() does, or false when the save is made to fail.
  *
  * @param array  $save  The row.
  * @param string $table The table name.
  * @param string $key   The key column.
  *
- * @return int The row id.
+ * @return string|false The row id, or false when the row cannot be saved.
  */
-function sql_save(array $save, string $table, string $key) : int {
+function sql_save(array $save, string $table, string $key) : string|false {
+	if (!empty($GLOBALS['oidc_save_fails'])) {
+		return false;
+	}
+
 	$GLOBALS['oidc_save_database']->prepare('INSERT OR REPLACE INTO login_providers (id, name, parameters) VALUES (?, ?, ?)')
 		->execute([(int) $save['id'], $save['name'], $save['parameters']]);
 
-	return (int) $save['id'];
+	// a new provider gets an id, its row is kept under 0 for the checks below
+	return (string) ((int) $save['id'] ?: 9);
 }
 
 /**
@@ -205,7 +211,7 @@ function oidc_save_provider(array $checked, int $id = 4) : array {
 	$GLOBALS['oidc_save_request'] = [
 		'save_component_provider' => '1',
 		'id'                      => $id,
-		'type'                    => PROVIDER_TYPE_OPENID,
+		'type'                    => $GLOBALS['oidc_save_type'] ?? PROVIDER_TYPE_OPENID,
 		'user_id'                 => 2,
 		'name'                    => 'Corporate IdP',
 		'client_id'               => 'cacti',
@@ -244,9 +250,38 @@ $failureMessages = $GLOBALS['oidc_save_messages'];
 // A provider saved for the first time cannot turn legacy linking on: accounts
 // left in its realm would belong to a deleted provider that had its id.
 $database->exec("INSERT INTO user_auth (id, username, realm) VALUES (6, 'leftover', 1000)");
+$GLOBALS['oidc_save_messages'] = [];
 oidc_save_provider(['oidc_link_legacy'], 0);
+$newMessages = $GLOBALS['oidc_save_messages'];
 $checks['a new provider is saved with legacy linking off'] = (json_decode((string) $database->query('SELECT parameters FROM login_providers WHERE id = 0')->fetchColumn(), true)['link_legacy'] ?? null) === ''
 	&& (int) $database->query('SELECT COUNT(*) FROM user_auth_identity_legacy WHERE provider_id = 0')->fetchColumn() === 0;
+
+$GLOBALS['oidc_save_fails']    = true;
+$GLOBALS['oidc_save_messages'] = [];
+$failedLog                     = oidc_save_provider(['oidc_private_network']);
+unset($GLOBALS['oidc_save_fails']);
+$checks['a provider that cannot be saved shows the save error and logs no change'] = $GLOBALS['oidc_save_messages'] === [[2]] && $failedLog === [];
+
+$checks['a new provider saved with legacy linking ticked says when it can be turned on'] = cacti_sizeof($newMessages) === 2
+	&& $newMessages[0][0] === 1
+	&& $newMessages[1][0] === 'oidc_link_legacy'
+	&& str_contains($newMessages[1][1], 'after the Login Provider has been created')
+	&& ($newMessages[1][2] ?? null) === MESSAGE_LEVEL_WARN;
+
+$GLOBALS['oidc_save_messages'] = [];
+oidc_save_provider([], 0);
+$checks['a new provider saved without it shows the plain message'] = $GLOBALS['oidc_save_messages'] === [[1]];
+
+$GLOBALS['oidc_save_messages'] = [];
+$GLOBALS['oidc_save_type']     = PROVIDER_TYPE_LDAP;
+oidc_save_provider(['oidc_link_legacy'], 0);
+unset($GLOBALS['oidc_save_type']);
+$checks['a new provider of another type shows the plain message'] = $GLOBALS['oidc_save_messages'] === [[1]];
+
+$GLOBALS['oidc_save_messages'] = [];
+oidc_save_provider([]);
+oidc_save_provider(['oidc_link_legacy']);
+$checks['turning it on for an existing provider shows the plain message'] = $GLOBALS['oidc_save_messages'] === [[1], [1]];
 
 $checks['a failure to record the accounts is shown as an error'] = cacti_sizeof($failureMessages) === 1
 	&& $failureMessages[0][0] === 'oidc_link_legacy'
