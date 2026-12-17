@@ -262,6 +262,7 @@ test('non-templated multi-output debug output maps each field by its name', func
 	expect(boostLdiRun())->toBe(1)
 		->and($GLOBALS['boost_ldi']['printed'])->toContain("[map in->ds_in]")
 		->and($GLOBALS['boost_ldi']['printed'])->toContain("[map out->ds_out]")
+		->and(substr_count($GLOBALS['boost_ldi']['printed'], '[map in->ds_in]'))->toBe(1)
 		->and($GLOBALS['boost_ldi']['printed'])->not->toContain('[map 5->')
 		->and($GLOBALS['boost_ldi']['printed'])->not->toContain('[map 6->')
 		->and($GLOBALS['boost_ldi']['outputs'][0]['values'][0])->toMatchArray(array('timestamp' => '100', 'ds_in' => '5', 'ds_out' => '6'));

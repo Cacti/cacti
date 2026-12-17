@@ -2665,11 +2665,43 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 	 */
 	boost_timer('delete', BOOST_TIMER_START);
 
+	/**
+	 * Delete exactly the keys that were read. Collectors and poller_recovery.php keep inserting
+	 * while the RRD is written, and a recovered sample can be older than $timestamp, so an
+	 * open-ended time range would remove rows that were never written.
+	 *
+	 * Keys match on the Unix time, as FROM_UNIXTIME() goes through the session time zone and
+	 * the instants of repeated local hours share one local time. The surrounding time range
+	 * keeps the delete on the primary key. Its bounds go through the same conversion, which can
+	 * move a bound back by as much as a zone ever turned its clocks back: the tz database's
+	 * largest backward jump is 23 hours (Pacific/Kwajalein), and Antarctica/Casey went back
+	 * three hours as recently as 2023. One day of slack covers every one, so the conversion
+	 * cannot exclude a row that was read.
+	 */
 	if ($updates_ok && cacti_sizeof($results)) {
-		$updates_ok = db_execute_prepared('DELETE FROM poller_output_boost
-			WHERE local_data_id = ?
-			AND time < FROM_UNIXTIME(?)',
-			array($local_data_id, $timestamp), false) !== false;
+		foreach (array_chunk($results, 500) as $chunk) {
+			$clauses = array();
+			$keys    = array();
+			$times   = array_map('intval', array_column($chunk, 'timestamp'));
+
+			foreach ($chunk as $item) {
+				$clauses[] = '(rrd_name = ? AND UNIX_TIMESTAMP(time) = ?)';
+				$keys[]    = $item['rrd_name'];
+				$keys[]    = (int) $item['timestamp'];
+			}
+
+			$params = array_merge(array($local_data_id, max(1, min($times) - 86400), max($times) + 86400), $keys);
+
+			if (db_execute_prepared('DELETE FROM poller_output_boost
+				WHERE local_data_id = ?
+				AND time BETWEEN FROM_UNIXTIME(?) AND FROM_UNIXTIME(?)
+				AND (' . implode(' OR ', $clauses) . ')',
+				$params, false) === false) {
+				$updates_ok = false;
+
+				break;
+			}
+		}
 	}
 
 	boost_timer('delete', BOOST_TIMER_END);
