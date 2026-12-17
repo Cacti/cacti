@@ -1,8 +1,5 @@
 # Boost bounded archive drain
 
-Status: implemented in draft pull request #8582 and validated on disposable infrastructure. It is
-not a claim about production performance on every database or RRD storage backend.
-
 ## Decision
 
 Boost treats each rotated output table as a sealed, single-owner partition:
@@ -120,6 +117,17 @@ command's complete terminal `OK` response. `ERROR`, EOF, a response larger than 
 30-second response timeout poisons the worker. With the existing RRDtool proxy, an empty,
 malformed, or error response is also not success.
 
+On Windows, `stream_select()` does not work on `proc_open()` pipes and non-blocking pipe reads are
+unreliable, so a blocking pipe read could wait on a hung RRDtool forever and stall the Boost child
+and the master's barrier loop. There, RRDtool's output is redirected to a private temporary file
+instead of a pipe. Boost polls that file every 10 ms against the same 30-second deadline, checks
+whether the process is still running, and terminates RRDtool when the deadline passes. The file is
+deleted when the worker closes. It grows by one short response line per command for the worker's
+lifetime. The deadline bounds the wait for a response only: on every platform, writes to RRDtool's
+command pipe are blocking, so an RRDtool that stops reading its input can still block a write once
+the pipe buffer is full. Linux and other platforms keep reading the pipe with `stream_select()`.
+The Windows path has not been tested on native Windows.
+
 This is command acknowledgement, not a distributed transaction with MariaDB. Direct RRDtool
 success means the update completed at the RRDtool and filesystem interface; it does not add an
 `fsync` guarantee beyond RRDtool and the operating system. If RRDCached is introduced later, its
@@ -133,7 +141,8 @@ semantics would need separate validation before archive cleanup could rely on a 
 | RRD write succeeds but ownership adjustment fails | Preserve the acknowledged write, emit a visible permission warning, and continue. |
 | Permanent destination or payload failure | Keep the latest complete failed command for that RRD in the bounded retry table, count replaced history as explicitly discarded, and allow archive cleanup. |
 | Temporary destination failure | Retry out of band with a bounded budget and exponential backoff. |
-| Deleted or repointed data source | Explicitly discard the stale destination retry. Archive processing does not depend on deletion-time archive cleanup. |
+| Removed or disabled data source during the archive drain | Removing or disabling a data source removes its `poller_item` rows, so its archived samples, and any queued failed command it supersedes, are explicitly discarded and counted. Each Boost worker logs one summary warning per run with the archived and queued totals and the affected Local Data IDs (at most 20 listed, then a count of the rest), whether or not a queued failure was also cleared. The samples are not held until the data source is re-enabled. |
+| Removed, disabled, or repointed data source during retry | The out-of-band retry discards the stale queued command and logs one warning per reason (removed, disabled or no longer polled, repointed) with the discarded total; the warning is persisted and emailed subject to the urgent-alert rate limit. Archive processing does not depend on deletion-time archive cleanup. |
 | Unexpected worker exit | Retain the current archive. The next scheduled run starts automatically from the oldest archive. |
 | Database or completion-record failure | Fail closed and retain the archive. |
 | Ambiguous backend-wide or disk-wide failure | Open the circuit after eight failures before progress or 32 consecutive failures after progress; retain the archive. |

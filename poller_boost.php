@@ -68,6 +68,9 @@ $boost_worker_accounting = array(
 	'discarded_samples' => 0,
 );
 
+/** @var array<int, array{archived: int, queued: int}> $boost_discarded_sources Per-child discards for sources with no poller item. */
+$boost_discarded_sources = array();
+
 /** @var array<string, int|bool> $boost_backend_circuit Per-child backend failure window. */
 $boost_backend_circuit = array(
 	'successes'            => 0,
@@ -1256,6 +1259,7 @@ function boost_output_rrd_data($child) {
 		$pass_rows = boost_process_local_data_ids($child, $rrdtool_pipe);
 
 		if ($pass_rows < 0) {
+			boost_report_discarded_sources();
 			rrd_close($rrdtool_pipe);
 
 			return -1;
@@ -1277,6 +1281,8 @@ function boost_output_rrd_data($child) {
 	}
 
 	boost_debug("Processing Complete for Boost Process $child.  It took $curpass passed to complete.");
+
+	boost_report_discarded_sources();
 
 	/* log memory usage */
 	if (function_exists('memory_get_peak_usage')) {
@@ -1897,7 +1903,7 @@ function boost_backend_circuit_open() {
  * @return bool True on success, false otherwise.
  */
 function boost_process_output($local_data_id, $outarray, $rrd_path, $rrd_tmplp, $rrdtool_pipe) {
-	global $boost_worker_accounting, $boost_backend_circuit;
+	global $boost_worker_accounting, $boost_backend_circuit, $boost_discarded_sources;
 
 	$outbuf = '';
 	if (cacti_sizeof($outarray)) {
@@ -1911,14 +1917,16 @@ function boost_process_output($local_data_id, $outarray, $rrd_path, $rrd_tmplp, 
 
 	if ($rrd_path == '') {
 		$boost_worker_accounting['discarded_samples'] += $measure['count'];
-		$superseded = boost_clear_superseded_rrd_failure($local_data_id, $measure['latest']);
+		$superseded = (int) boost_clear_superseded_rrd_failure($local_data_id, $measure['latest']);
+		$boost_worker_accounting['discarded_samples'] += $superseded;
 
-		if ($superseded > 0) {
-			$boost_worker_accounting['discarded_samples'] += $superseded;
-			cacti_log(sprintf('WARNING: Boost explicitly discarded %d queued failed sample update(s) after Local Data ID %d was removed.',
-				$superseded,
-				$local_data_id), true, 'BOOST');
+		/* reported once per child run by boost_report_discarded_sources() */
+		if (!isset($boost_discarded_sources[$local_data_id])) {
+			$boost_discarded_sources[$local_data_id] = array('archived' => 0, 'queued' => 0);
 		}
+
+		$boost_discarded_sources[$local_data_id]['archived'] += $measure['count'];
+		$boost_discarded_sources[$local_data_id]['queued']   += $superseded;
 
 		return true;
 	}
@@ -1980,6 +1988,50 @@ function boost_process_output($local_data_id, $outarray, $rrd_path, $rrd_tmplp, 
 	boost_record_backend_result(true);
 
 	return true;
+}
+
+/**
+ * Log one summary warning for archived and queued samples discarded because their data sources
+ * have no poller item (removed or disabled).
+ *
+ * The warning is emitted at most once per child run, whether or not a queued failure was also
+ * cleared, and lists at most $max_ids Local Data IDs so a mass disable cannot flood the log.
+ *
+ * @param int $max_ids Maximum number of Local Data IDs named in the warning.
+ *
+ * @return void No value is returned.
+ */
+function boost_report_discarded_sources($max_ids = 20) {
+	global $boost_discarded_sources;
+
+	if (!is_array($boost_discarded_sources) || !cacti_sizeof($boost_discarded_sources)) {
+		return;
+	}
+
+	$archived = 0;
+	$queued   = 0;
+
+	foreach($boost_discarded_sources as $counts) {
+		$archived += $counts['archived'];
+		$queued   += $counts['queued'];
+	}
+
+	$ids = array_keys($boost_discarded_sources);
+	sort($ids, SORT_NUMERIC);
+
+	$listed = implode(', ', array_slice($ids, 0, $max_ids));
+
+	if (cacti_sizeof($ids) > $max_ids) {
+		$listed .= sprintf(' and %d more', cacti_sizeof($ids) - $max_ids);
+	}
+
+	cacti_log(sprintf('WARNING: Boost explicitly discarded %d archived sample update(s) and %d queued failed sample update(s) for %d Local Data ID(s) that were removed or disabled (they have no poller item): %s.',
+		$archived,
+		$queued,
+		cacti_sizeof($ids),
+		$listed), true, 'BOOST');
+
+	$boost_discarded_sources = array();
 }
 
 /**

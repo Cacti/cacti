@@ -136,6 +136,7 @@ function boostPollerOutputReset() {
 		'queued_samples'    => 0,
 		'discarded_samples' => 0,
 	);
+	$GLOBALS['boost_discarded_sources'] = array();
 	$GLOBALS['boost_backend_circuit'] = array(
 		'successes'            => 0,
 		'failures'             => 0,
@@ -157,6 +158,7 @@ function boostPollerOutputLoadFunctions($root) {
 		'boost_record_backend_result',
 		'boost_backend_circuit_open',
 		'boost_process_output',
+		'boost_report_discarded_sources',
 	) as $function) {
 		\cacti_fixture_source_function($root . '/poller_boost.php', $function, __NAMESPACE__);
 	}
@@ -194,7 +196,52 @@ test('deleted destinations are explicit discards and clear stale retries', funct
 
 	expect(boost_process_output(7, array(array(100, 1)), '', array('value' => 1), array()))->toBeTrue()
 		->and($GLOBALS['boost_worker_accounting']['discarded_samples'])->toBe(3)
-		->and($GLOBALS['boost_poller_output']['logs'])->toHaveCount(1);
+		->and($GLOBALS['boost_discarded_sources'])->toBe(array(7 => array('archived' => 1, 'queued' => 2)));
+
+	boost_report_discarded_sources();
+
+	expect($GLOBALS['boost_poller_output']['logs'])->toBe(array(
+		'WARNING: Boost explicitly discarded 1 archived sample update(s) and 2 queued failed sample update(s) for 1 Local Data ID(s) that were removed or disabled (they have no poller item): 7.',
+	));
+});
+
+test('archived discards for sources without poller items are reported once per run even with no queued failure', function () {
+	foreach(array(9, 3, 9) as $local_data_id) {
+		expect(boost_process_output($local_data_id, array(array(100, 1), array(200, 2)), '', array('value' => 1), array()))->toBeTrue();
+	}
+
+	expect($GLOBALS['boost_poller_output']['logs'])->toBe(array())
+		->and($GLOBALS['boost_poller_output']['updates'])->toBe(array())
+		->and($GLOBALS['boost_worker_accounting']['discarded_samples'])->toBe(6);
+
+	boost_report_discarded_sources();
+	boost_report_discarded_sources();
+
+	expect($GLOBALS['boost_poller_output']['logs'])->toBe(array(
+		'WARNING: Boost explicitly discarded 6 archived sample update(s) and 0 queued failed sample update(s) for 2 Local Data ID(s) that were removed or disabled (they have no poller item): 3, 9.',
+	));
+});
+
+test('the discard summary lists a bounded number of Local Data IDs', function () {
+	foreach(range(1, 25) as $local_data_id) {
+		boost_process_output($local_data_id, array(array(100, 1)), '', array('value' => 1), array());
+	}
+
+	boost_report_discarded_sources();
+
+	expect($GLOBALS['boost_poller_output']['logs'])->toHaveCount(1)
+		->and($GLOBALS['boost_poller_output']['logs'][0])->toContain('for 25 Local Data ID(s)')
+		->and($GLOBALS['boost_poller_output']['logs'][0])->toEndWith(': ' . implode(', ', range(1, 20)) . ' and 5 more.');
+});
+
+test('the RRD worker reports discarded sources when its range completes', function () {
+	$GLOBALS['boost_poller_output']['process_results'] = array(1, 0);
+	$GLOBALS['boost_discarded_sources'] = array(4 => array('archived' => 1, 'queued' => 0));
+
+	expect(boost_output_rrd_data(1))->toBe(1)
+		->and($GLOBALS['boost_poller_output']['logs'])->toHaveCount(1)
+		->and($GLOBALS['boost_poller_output']['logs'][0])->toContain('removed or disabled')
+		->and($GLOBALS['boost_discarded_sources'])->toBe(array());
 });
 
 test('write lock and persistence failures retain the archive', function () {
