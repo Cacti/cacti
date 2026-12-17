@@ -123,6 +123,7 @@
             <file>Unit/Security/Auth/UserSaveValidationTest.php</file>
             <file>Unit/Security/Auth/ReservedAccountSettingsTest.php</file>
             <file>Unit/Security/Auth/LocalLoginProcessTest.php</file>
+            <file>Unit/Core/LoginRealmBindingTest.php</file>
             <file>Unit/Security/Auth/ChangePasswordOrderTest.php</file>
             <file>Unit/Security/Auth/UserGroupCopyTest.php</file>
             <file>Unit/Security/Auth/ProfileAccountFieldsTest.php</file>
