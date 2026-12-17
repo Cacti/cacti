@@ -1152,25 +1152,25 @@ function data_input_whitelist_check(int $data_input_id) : bool {
 		return true;
 	}
 
-	// whitelist is configured but does not exist, means nothing whitelisted
-	if (!file_exists(CACTI_WHITELIST)) {
-		return false;
-	}
+	// load whitelist, but only once within process execution, failures included
+	if ($data_input_whitelist === null) {
+		include_once(CACTI_PATH_LIBRARY . '/template.php');
 
-	// load whitelist, but only once within process execution
-	if ($data_input_whitelist == null) {
+		/* a missing, empty or corrupt whitelist allows nothing, as for graph
+		 * creation.  The poller cache checks every Data Source, so the failure
+		 * is cached and logged once per process */
+		$data_input_whitelist = data_input_whitelist_read(CACTI_WHITELIST);
+
+		if ($data_input_whitelist === false) {
+			cacti_log('ERROR: Input whitelist file ' . CACTI_WHITELIST . ' is missing or cannot be read.  Data Collection will not run.  Run CLI command php cli/input_whitelist.php --update to remediate.');
+
+			return false;
+		}
+
 		$data_input_ids = array_rekey(
 			db_fetch_assoc('SELECT * FROM data_input'),
 			'hash', ['id', 'name', 'input_string']
 		);
-
-		$data_input_whitelist = json_decode((string) file_get_contents(CACTI_WHITELIST), true);
-
-		if ($data_input_whitelist === null) {
-			cacti_log('ERROR: Failed to parse input whitelist file: ' . CACTI_WHITELIST);
-
-			return true;
-		}
 
 		if (cacti_sizeof($data_input_ids)) {
 			foreach ($data_input_ids as $hash => $id) {
@@ -1191,6 +1191,10 @@ function data_input_whitelist_check(int $data_input_id) : bool {
 				}
 			}
 		}
+	}
+
+	if ($data_input_whitelist === false) {
+		return false;
 	}
 
 	if (isset($validated_input_ids[$data_input_id])) {
