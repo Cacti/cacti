@@ -15,18 +15,20 @@
 require_once __DIR__ . '/Helpers/CactiTestCase.php';
 require_once __DIR__ . '/Expectations.php';
 
-uses(Cacti\Tests\Helpers\CactiTestCase::class)->in('Unit', 'integration');
+// Pest loads this file through include/tests/Pest.php and resolves relative
+// paths from there, where they match nothing. Keep every path absolute.
+uses(Cacti\Tests\Helpers\CactiTestCase::class)->in(__DIR__ . '/Unit', __DIR__ . '/integration');
 
-// Pest binds this trait to include/tests, which does not exist here. Do not
-// point Pest at tests/ instead: it would then include every file in Helpers/,
-// and some of those are scripts that exit.
-uses(Pest\Arch\Concerns\Architectable::class)->in('Unit/Core/Architecture');
+// Pest binds plugin traits below include/, its project root, so bind this one
+// here. Do not move the root with --test-directory: Pest would then include
+// every file in Helpers/, and some of those are scripts that exit.
+uses(Pest\Arch\Concerns\Architectable::class)->in(__DIR__ . '/Unit/Core/Architecture');
 
 // Component groups, for example: pest --configuration=tests/phpunit.xml --group=csrf
-uses()->group('clock')->in('Unit/Clock');
-uses()->group('csrf')->in('Unit/Security/Csrf');
-uses()->group('html-sanitizer')->in('Unit/HtmlSanitizer');
-uses()->group('installer')->in('Unit/Installer');
-uses()->group('rate-limiter')->in('Unit/RateLimiter');
-uses()->group('rrd')->in('Unit/Core/Rrd');
-uses()->group('security')->in('Unit/Security');
+uses()->group('clock')->in(__DIR__ . '/Unit/Clock');
+uses()->group('csrf')->in(__DIR__ . '/Unit/Security/Csrf');
+uses()->group('html-sanitizer')->in(__DIR__ . '/Unit/HtmlSanitizer');
+uses()->group('installer')->in(__DIR__ . '/Unit/Installer');
+uses()->group('rate-limiter')->in(__DIR__ . '/Unit/RateLimiter');
+uses()->group('rrd')->in(__DIR__ . '/Unit/Core/Rrd');
+uses()->group('security')->in(__DIR__ . '/Unit/Security');
