@@ -105,7 +105,7 @@ load_functions($root . '/lib/data_query.php', [
 	'update_data_query_sort_cache', 'verify_index_order', 'data_query_remap_indexes',
 	'data_query_remove_disabled_items', 'rewrite_snmp_enum_value',
 	'data_query_local_data', 'data_query_identity_complete',
-	'data_query_index_lookup', 'data_query_index_exists', 'data_query_cached_indexes',
+	'data_query_index', 'data_query_index_lookup', 'data_query_index_exists', 'data_query_cached_indexes',
 	'data_query_cache_collations', 'data_query_cache_compare', 'data_query_remote_result',
 	'data_query_snmp_walk_empty', 'oid_index_should_strip_trailing_zero_padding',
 	'oid_index_strip_trailing_zero_padding', 'data_query_rewrite_indexes',
@@ -565,7 +565,7 @@ function reset_fixture(int $count = 2) : void {
 		'data_template_data (id,local_data_id,data_input_id)'                                     => [],
 		'data_input_data (data_template_data_id,data_input_field_id,value)'                       => [],
 		'poller_item (local_data_id,poller_id,rrd_name)'                                          => [],
-		'host_snmp_cache (host_id,snmp_query_id,field_name,field_value,snmp_index,oid,present)' => [],
+		'host_snmp_cache (host_id,snmp_query_id,field_name,field_value,snmp_index,oid,present)'   => [],
 	];
 
 	foreach (array_chunk(range(1, max(1, $count)), 1000) as $chunk) {
@@ -581,7 +581,7 @@ function reset_fixture(int $count = 2) : void {
 
 			foreach (['ifName' => 'port', 'ifDescr' => 'description'] as $field => $prefix) {
 				$inserts['host_snmp_cache (host_id,snmp_query_id,field_name,field_value,snmp_index,oid,present)'][] = "(1,1,'$field','$prefix$i','$i','',1)";
-				$GLOBALS['script']['query ' . $field][]                                                            = $i . '!' . $prefix . $i;
+				$GLOBALS['script']['query ' . $field][]                                                             = $i . '!' . $prefix . $i;
 			}
 
 			$GLOBALS['script']['index'][] = (string) $i;

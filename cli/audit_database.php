@@ -173,6 +173,37 @@ function audit_database_option_quote($value) {
 }
 
 /**
+ * Run the upgrade step of a plugin with the arguments it takes, as the plugin
+ * installer does. A step that fails is logged, so the other plugins still upgrade.
+ *
+ * @param callable-string $function The plugin_<name>_upgrade function.
+ * @param string          $pname    The plugin directory name.
+ * @param string          $old      The installed version.
+ * @param string          $version  The version of the plugin files.
+ */
+function run_plugin_upgrade_step(string $function, string $pname, string $old, string $version) : void {
+	$required = (new ReflectionFunction($function))->getNumberOfRequiredParameters();
+
+	if ($required !== 0 && $required !== 2) {
+		cacti_log("WARNING: The upgrade function of Plugin $pname must take no arguments or the old and new versions.", true, 'UPGRADE');
+
+		return;
+	}
+
+	try {
+		// A step that takes the versions returns false when it refuses. The return
+		// value of the older one never meant success or failure.
+		if ($required === 0) {
+			$function();
+		} elseif ($function($old, $version) === false) {
+			cacti_log("WARNING: The upgrade function of Plugin $pname reported a failure.", true, 'UPGRADE');
+		}
+	} catch (Throwable $error) {
+		cacti_log("WARNING: The upgrade function of Plugin $pname stopped with an error: " . $error->getMessage(), true, 'UPGRADE');
+	}
+}
+
+/**
  * audit_database_defaults_file - writes the database credentials to a private
  * file for --defaults-file.
  *
@@ -332,7 +363,7 @@ function upgrade_database() : void {
 							$ufunc2(true);
 						} elseif (function_exists($ufunc1)) {
 							cacti_log("NOTE: Upgrading Plugin $pname from $old to $version using standard upgrade path.", true, 'UPGRADE');
-							$ufunc1();
+							run_plugin_upgrade_step($ufunc1, $pname, (string) $old, $version);
 						} else {
 							cacti_log("WARNING: Plugin $pname lacks an upgrade function.", true, 'UPGRADE');
 						}
