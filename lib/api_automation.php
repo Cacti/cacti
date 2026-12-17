@@ -580,7 +580,7 @@ function display_matching_graphs($rule, $rule_type, $url) {
 	}
 
 	/* get the WHERE clause for matching graphs */
-	$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . build_matching_objects_filter($rule['id'], $rule_type);
+	$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . '(' . build_matching_objects_filter($rule['id'], $rule_type) . ')';
 
 	$total_rows = db_fetch_cell("SELECT COUNT(gtg.id)
 		FROM graph_local AS gl
@@ -2048,7 +2048,7 @@ function get_matching_graphs($rule, $rule_type, $sql_where = '') {
 		ON (h.host_template_id=ht.id)';
 
 	/* get the WHERE clause for matching graphs */
-	$sql_filter = 'WHERE gl.id=gtg.local_graph_id AND ' . build_matching_objects_filter($rule['id'], $rule_type);
+	$sql_filter = 'WHERE gl.id=gtg.local_graph_id AND (' . build_matching_objects_filter($rule['id'], $rule_type) . ')';
 
 	if ($sql_where != '') {
 		$sql_filter .= ' AND ' . $sql_where;
