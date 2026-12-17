@@ -153,3 +153,32 @@ test('a graph that is not in the database still gets an error image size', funct
 
 	expect($json['image_width'])->toBeNumeric()->and($json['image_height'])->toBeNumeric();
 });
+
+test('an answer that is not text gives the error image', function () {
+	[$json] = graph_json_run(null);
+
+	expect($json['type'])->toBe('png')->and($json['image'])->toBe(base64_encode('ERRORIMAGE'));
+});
+
+test('a complete answer is encoded exactly as before', function () {
+	$data = "\x89PNG\r\n\x1a\nline = two\nimage = again";
+
+	[$json] = graph_json_run("graph_left = 66\ngraph_top = 15\ngraph_width = 500\ngraph_height = 120\nimage_width = 597\nimage_height = 249\ngraph_start = 1700000000\ngraph_end = 1700086400\nvalue_min = 0.0000000000e+00\nvalue_max = 1.0000000000e+02\nimage = BLOB_SIZE:1234\n" . $data . "\n");
+
+	expect(json_encode($json))->toBe(json_encode(array(
+		'type'           => 'png',
+		'local_graph_id' => 5,
+		'rra_id'         => null,
+		'image'          => base64_encode(rtrim($data)),
+		'graph_left'     => '66',
+		'graph_top'      => '15',
+		'graph_width'    => '500',
+		'graph_height'   => '120',
+		'image_width'    => '597',
+		'image_height'   => '249',
+		'graph_start'    => '1700000000',
+		'graph_end'      => '1700086400',
+		'value_min'      => '0.0000000000e+00',
+		'value_max'      => '1.0000000000e+02'
+	)));
+});

@@ -73,3 +73,10 @@ test('the queue actions and the plain list keep their methods', function () {
 	expect(rrdcleaner_dispatch('remall', 'GET'))->toBe(array('csrf_require_post', 'refused'))
 		->and(rrdcleaner_dispatch('', 'GET'))->toBe(array());
 });
+
+test('the Rescan button sends its request as a POST with the CSRF token', function () {
+	$page = file_get_contents(dirname(__DIR__, 4) . '/rrdcleaner.php');
+
+	expect($page)->toContain("var request = cactiPreparePostRequestFromUrl('rrdcleaner.php?header=false&rescan=1&clear=1');\n\n\t\t\t\t\t\$.post(request.url, request.data)")
+		->not->toContain("\$.get('rrdcleaner.php?header=false&rescan=1");
+});
