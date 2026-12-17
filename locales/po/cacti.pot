@@ -16358,6 +16358,22 @@ msgstr ""
 msgid "Also update impacted Data Source Profile heartbeats."
 msgstr ""
 
+#: lib/Console/Command/UpdateTrafficLegendsCommand.php
+msgid "Show Max average and Max peak on the stock interface traffic Graphs."
+msgstr ""
+
+#: lib/Console/Command/UpdateTrafficLegendsCommand.php
+msgid "List changes without saving them (default)."
+msgstr ""
+
+#: lib/Console/Command/UpdateTrafficLegendsCommand.php
+msgid "Update matching Graph Templates and their existing Graphs."
+msgstr ""
+
+#: lib/Console/Command/UpdateTrafficLegendsCommand.php
+msgid "Read 1 to 1000 Graph IDs at a time (default 100)."
+msgstr ""
+
 #: lib/Console/Command/UpgradeDatabaseCommand.php
 msgid "Upgrade the Cacti database schema to the current version."
 msgstr ""

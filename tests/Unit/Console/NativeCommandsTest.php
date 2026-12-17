@@ -71,6 +71,7 @@ use Cacti\Console\Command\SpliceRrdCommand;
 use Cacti\Console\Command\SqlTableToPhpCommand;
 use Cacti\Console\Command\StructureRraPathsCommand;
 use Cacti\Console\Command\UpdateHeartbeatCommand;
+use Cacti\Console\Command\UpdateTrafficLegendsCommand;
 use Cacti\Console\Command\UpgradeDatabaseCommand;
 use Cacti\Console\Command\VersionCommand;
 use Cacti\Console\LegacyCommandMap;
@@ -550,6 +551,26 @@ describe('native Batch 13 commands', function (): void {
 			expect($ver->status)->toBe(0)
 				->and($ver->output)->toContain($versionText);
 		}
+	});
+});
+
+describe('native UpdateTrafficLegendsCommand', function (): void {
+	it('registers the traffic legend update natively and passes only the given options to its script', function (): void {
+		$app     = NativeApplication::create(dirname(__DIR__, 3));
+		$command = $app->find('graph-template:update-traffic-legends');
+
+		expect($command)->toBeInstanceOf(UpdateTrafficLegendsCommand::class)
+			->and($app->find('update_traffic_legends_max_peak'))->toBe($command);
+
+		$ver = (new ConsoleTester($app))->run(['graph-template:update-traffic-legends', '-v']);
+		expect($ver->status)->toBe(0)
+			->and($ver->output)->toContain('Cacti Traffic Legend Max Peak Update Utility, Version');
+
+		$parse = static fn (array $words): array => \Cacti\Console\Command\InvocationArgv::toArgv(\Cacti\Console\Input\ArgumentParser::parse($command->spec(), $words));
+
+		expect($parse([]))->toBe([])
+			->and($parse(['--dry-run', '--batch-size=25']))->toBe(['--dry-run', '--batch-size=25'])
+			->and($parse(['--apply']))->toBe(['--apply']);
 	});
 });
 

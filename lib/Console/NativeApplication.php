@@ -72,6 +72,7 @@ use Cacti\Console\Command\SpliceRrdCommand;
 use Cacti\Console\Command\SqlTableToPhpCommand;
 use Cacti\Console\Command\StructureRraPathsCommand;
 use Cacti\Console\Command\UpdateHeartbeatCommand;
+use Cacti\Console\Command\UpdateTrafficLegendsCommand;
 use Cacti\Console\Command\UpgradeDatabaseCommand;
 use Cacti\Console\Command\VersionCommand;
 use Cacti\Console\Output\Stream;
@@ -164,6 +165,7 @@ final class NativeApplication {
 			'sqltable_to_php'                   => new SqlTableToPhpCommand($root),
 			'structure_rra_paths'               => new StructureRraPathsCommand($root),
 			'update_heartbeat'                  => new UpdateHeartbeatCommand($root),
+			'update_traffic_legends_max_peak'   => new UpdateTrafficLegendsCommand($root),
 			'upgrade_database'                  => new UpgradeDatabaseCommand($root),
 			'version'                           => new VersionCommand($root),
 		];
