@@ -68,6 +68,14 @@ test('a Data Source Profile that is not saved is reported as failed', function (
 		->and($verdict['globals']['import_debug_info'])->toBe(array('type' => 'new', 'hash' => str_repeat('f', 32), 'title' => 'Demo (imported)', 'result' => 'fail'));
 });
 
+test('a Data Source Profile whose RRA is not saved is reported as failed', function () {
+	$verdict = import_object_run(import_object_cases()['data source profile'], array('save_fails' => array('data_source_profiles_rra'), 'read_globals' => array('import_debug_info')));
+
+	expect($verdict['error'])->toBeNull()
+		->and($verdict['result'])->toBeFalse()
+		->and($verdict['globals']['import_debug_info']['result'] ?? null)->toBe('fail');
+});
+
 test('a Data Source Profile that is not saved shows as failed in the import report', function () {
 	$case  = import_object_cases()['data source profile'];
 	$xml   = array('hash_200103' . str_repeat('a', 32) => $case['arguments'][1]);

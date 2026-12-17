@@ -2306,16 +2306,7 @@ function xml_to_data_source_profile($hash, &$xml_array, &$hash_cache, $import_as
 				return false;
 			}
 
-			foreach ($import_template_profiles as $data_template_data_id => $profile_hash) {
-				if (substr($profile_hash, -32) === $hash) {
-					db_execute_prepared('UPDATE data_template_data
-						SET data_source_profile_id = ?, rrd_step = ?
-						WHERE id = ?',
-						array($dsp_id, $save['step'] ?? 300, $data_template_data_id));
-				}
-			}
-
-			$hash_cache['data_source_profiles'][$hash] = $dsp_id;
+			$step = $save['step'] ?? 300;
 
 			/* import into: data_source_profiles_cf */
 			$hash_items = explode('|', $xml_array['cf_items'] ?? '');
@@ -2346,13 +2337,31 @@ function xml_to_data_source_profile($hash, &$xml_array, &$hash_cache, $import_as
 
 					$rra_id = sql_save($save, 'data_source_profiles_rra');
 
+					/* the Data Templates keep their profile, because this one has no complete RRA list */
 					if (empty($rra_id)) {
+						$import_debug_info['type']   = 'new';
+						$import_debug_info['hash']   = $new_hash;
+						$import_debug_info['title']  = $xml_array['name'] . ' (imported)';
+						$import_debug_info['result'] = 'fail';
+
 						return false;
 					}
 
 					$hash_cache['data_source_profile_rra'][$item_name] = $rra_id;
 				}
 			}
+
+			/* point the imported Data Templates at the profile only once all of it is saved */
+			foreach ($import_template_profiles as $data_template_data_id => $profile_hash) {
+				if (substr($profile_hash, -32) === $hash) {
+					db_execute_prepared('UPDATE data_template_data
+						SET data_source_profile_id = ?, rrd_step = ?
+						WHERE id = ?',
+						array($dsp_id, $step, $data_template_data_id));
+				}
+			}
+
+			$hash_cache['data_source_profiles'][$hash] = $dsp_id;
 		}
 
 		/* status information that will be presented to the user */
