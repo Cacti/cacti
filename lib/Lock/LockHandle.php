@@ -167,7 +167,8 @@ final class LockHandle {
 		$limitMs  = $wait->maxSeconds === null ? null : $wait->maxSeconds * 1000;
 		$waitedMs = 0;
 		$round    = 0;
-		$lease    = $this->ask(fn () : ?Lease => $this->backend->claim($this->key, $mode, $once, $this->lifetime), 'take');
+		$claim    = fn () : ?Lease => $this->backend->claim($this->key, $mode, $once, $this->lifetime);
+		$lease    = $this->ask($claim, 'take');
 
 		while ($lease === null && $wait->blocks) {
 			$pauseMs = $this->backoff->pauseMs($round++);
@@ -178,7 +179,7 @@ final class LockHandle {
 
 			$this->clock->sleep($pauseMs / 1000);
 			$waitedMs += $pauseMs;
-			$lease = $this->ask(fn () : ?Lease => $this->backend->claim($this->key, $mode, $once, $this->lifetime), 'take');
+			$lease = $this->ask($claim, 'take');
 		}
 
 		return $lease;

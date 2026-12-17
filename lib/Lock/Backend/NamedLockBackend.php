@@ -47,7 +47,7 @@ final class NamedLockBackend implements LockBackend {
 	private static ?\WeakMap $byConnection = null;
 
 	/** @var \WeakMap<Key, string> key => server name, for what this backend took */
-	private \WeakMap $taken;
+	private readonly \WeakMap $taken;
 
 	private readonly int $longestWait;
 
@@ -69,7 +69,8 @@ final class NamedLockBackend implements LockBackend {
 			throw new LockMisuse('The longest named lock wait cannot be negative.');
 		}
 
-		$this->longestWait = $longestWait ?? 31536000;
+		// A year: how long GET_LOCK() waits when asked to wait with no limit.
+		$this->longestWait = $longestWait ?? 31_536_000;
 		$this->taken       = new \WeakMap();
 		$this->scope       = StrictErrors::during($pdo, static function () use ($pdo) : string {
 			$statement = $pdo->prepare('SELECT DATABASE()');

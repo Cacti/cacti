@@ -76,7 +76,7 @@ final class FileBackend implements LockBackend {
 	private readonly ?int $runningAs;
 
 	/** @var \WeakMap<Key, array{handle: resource, mode: Mode}> */
-	private \WeakMap $open;
+	private readonly \WeakMap $open;
 
 	/**
 	 * @param ?int $serviceUser The uid Cacti runs its poller as; the owner of
@@ -213,6 +213,7 @@ final class FileBackend implements LockBackend {
 		$opened = fstat($handle);
 		$named  = self::quietly(static fn () : array|false => lstat($path), $error);
 
+		// 0o170000 masks the file type in a stat() mode; 0o100000 is a regular file.
 		return $opened !== false
 			&& $named !== false
 			&& ($named['mode'] & 0o170000) === 0o100000

@@ -20,9 +20,9 @@ namespace Cacti\Lock;
  * Several taken locks that are kept and given back together, such as the
  * file and database locks of one Cacti run.
  */
-final class HeldLocks implements \Countable {
+final readonly class HeldLocks implements \Countable {
 	/** @var array<LockHandle> */
-	private readonly array $handles;
+	private array $handles;
 
 	public function __construct(LockHandle ...$handles) {
 		$this->handles = $handles;
