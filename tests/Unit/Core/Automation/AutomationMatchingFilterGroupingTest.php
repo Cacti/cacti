@@ -78,10 +78,14 @@ beforeEach(function () {
 	$pdo->exec('CREATE TABLE graph_templates_graph (id INTEGER PRIMARY KEY, local_graph_id INTEGER, graph_template_id INTEGER,
 		height INTEGER, width INTEGER, title_cache TEXT)');
 
+	$host  = $pdo->prepare("INSERT INTO host VALUES (?, ?, ?, '', 3, 0)");
+	$local = $pdo->prepare('INSERT INTO graph_local VALUES (?, ?, 0)');
+	$graph = $pdo->prepare('INSERT INTO graph_templates_graph VALUES (?, ?, 0, 100, 100, ?)');
+
 	foreach ([1, 2, 3] as $id) {
-		$pdo->exec("INSERT INTO host VALUES ($id, 'h$id', 'device $id', '', 3, 0)");
-		$pdo->exec("INSERT INTO graph_local VALUES ($id, $id, 0)");
-		$pdo->exec("INSERT INTO graph_templates_graph VALUES ($id, $id, 0, 100, 100, 'graph $id')");
+		$host->execute([$id, "h$id", "device $id"]);
+		$local->execute([$id, $id]);
+		$graph->execute([$id, $id, "graph $id"]);
 	}
 
 	$GLOBALS['matching_filter_pdo']     = $pdo;
