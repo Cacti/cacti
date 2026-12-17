@@ -20,6 +20,7 @@
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
+require_once dirname(__DIR__, 3) . '/Helpers/Sqlite.php';
 
 /**
  * Run one of the script's counting queries.
@@ -34,8 +35,8 @@ function user_stats_count(string $variable, array $rows) : int {
 
 	expect(preg_match('/^\$' . $variable . ' = db_fetch_cell\("(.*?)"\);/ms', $source, $query))->toBe(1);
 
-	$pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-	$pdo->sqliteCreateFunction('UNIX_TIMESTAMP', static fn (?int $time = null) : int => $time ?? time());
+	$pdo = cacti_test_sqlite_connection([PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+	cacti_test_sqlite_create_function($pdo, 'UNIX_TIMESTAMP', static fn (?int $time = null) : int => $time ?? time());
 	$pdo->exec('CREATE TABLE user_log (user_id INTEGER, result INTEGER, time INTEGER)');
 
 	foreach ($rows as [$user_id, $result, $age]) {
@@ -70,7 +71,7 @@ test('Last Login is the last sign-in, not a failure or a password change', funct
 	// the row count and the list must agree, or the pages of the list do not
 	expect(preg_match_all('/SELECT user_id, MAX\(time\) AS time\s+FROM user_log.*?GROUP BY user_id/s', $source, $queries))->toBe(2);
 
-	$pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+	$pdo = cacti_test_sqlite_connection([PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 	$pdo->exec('CREATE TABLE user_log (user_id INTEGER, result INTEGER, time INTEGER);
 		INSERT INTO user_log VALUES (7, 1, 10), (7, 2, 20), (7, 0, 30), (7, 3, 40), (8, 0, 50)');
 

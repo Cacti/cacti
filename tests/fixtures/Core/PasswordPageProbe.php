@@ -35,6 +35,7 @@ $root = dirname(__DIR__, 3);
 require $root . '/include/vendor/autoload.php';
 require $root . '/include/global_constants.php';
 require $root . '/tests/Helpers/FixtureCoverage.php';
+require $root . '/tests/Helpers/Sqlite.php';
 require_once $root . '/tests/Helpers/SourceSlice.php';
 
 $named = [
@@ -73,8 +74,8 @@ set_error_handler(static function (int $level, string $message) : bool {
 	return true;
 });
 
-$pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-$pdo->sqliteCreateFunction('NOW', static fn () : int => time(), 0);
+$pdo = cacti_test_sqlite_connection([PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+cacti_test_sqlite_create_function($pdo, 'NOW', static fn () : int => time(), 0);
 $pdo->exec("CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, password TEXT, password_history TEXT, email_address TEXT, realm INTEGER DEFAULT 0,
 	enabled TEXT DEFAULT 'on', tfa_enabled TEXT DEFAULT '', password_change TEXT DEFAULT 'on', must_change_password TEXT DEFAULT '', lastchange INTEGER DEFAULT -1)");
 $pdo->exec('CREATE TABLE user_auth_reset_hashes (user_id INTEGER, hash TEXT, expiry INTEGER)');

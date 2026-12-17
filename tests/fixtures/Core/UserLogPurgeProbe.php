@@ -58,7 +58,9 @@ function db_execute(string $sql) : void {
 
 function db_execute_prepared(string $sql, array $params) : void {
 	// SQLite deletes a limited number of rows only through a subquery
-	$sql = preg_replace('/^DELETE\s+FROM user_log\s+(WHERE .* ORDER BY time LIMIT \d+)$/s', 'DELETE FROM user_log WHERE rowid IN (SELECT rowid FROM user_log $1)', $sql);
+	if (preg_match('/^\s*DELETE\s+FROM\s+user_log\s+WHERE\s+(.*?)\s+ORDER\s+BY\s+time\s+LIMIT\s+(\d+)\s*$/si', $sql, $matches)) {
+		$sql = 'DELETE FROM user_log WHERE rowid IN (SELECT rowid FROM user_log WHERE ' . $matches[1] . ' ORDER BY time LIMIT ' . $matches[2] . ')';
+	}
 
 	$GLOBALS['probe_db']->prepare($sql)->execute($params);
 }
