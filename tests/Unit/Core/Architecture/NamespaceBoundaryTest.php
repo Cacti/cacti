@@ -28,13 +28,23 @@ declare(strict_types = 1);
 // rules for the procedural code are in deptrac.yaml at the repository root.
 // This file also covers what Deptrac cannot see: a global function called
 // without a leading backslash from inside a namespace.
-//
-// Pest resolves its root from the vendor directory, which is include/vendor
-// here, so plugin traits scoped to that root never reach tests/. Bind the
-// architecture trait in this file.
-uses(Pest\Arch\Concerns\Architectable::class);
 
-dataset('library namespaces', ['Cacti\Auth', 'Cacti\RateLimiter']);
+dataset('mapped namespaces', [
+	'Cacti\Auth',
+	'Cacti\Clock',
+	'Cacti\Console',
+	'Cacti\HtmlSanitizer',
+	'Cacti\Logging',
+	'Cacti\RateLimiter',
+]);
+
+dataset('library namespaces', [
+	'Cacti\Auth',
+	'Cacti\Clock',
+	'Cacti\HtmlSanitizer',
+	'Cacti\Logging',
+	'Cacti\RateLimiter',
+]);
 
 // Page-building helpers.
 const ARCH_PAGE_OUTPUT_FUNCTIONS = [
@@ -61,7 +71,7 @@ test('checked namespaces are mapped by Composer', function (string $namespace) :
 	}
 
 	expect($prefixes)->toHaveKey($namespace . '\\');
-})->with(['Cacti\Auth', 'Cacti\RateLimiter', 'Cacti\Console']);
+})->with('mapped namespaces');
 
 test('library namespaces do not depend on the console', function (string $namespace) : void {
 	expect($namespace)->not->toUse('Cacti\Console');
@@ -73,4 +83,39 @@ test('library namespaces do not build pages', function (string $namespace) : voi
 
 test('the console does not build pages', function () : void {
 	expect('Cacti\Console')->not->toUse(ARCH_PAGE_OUTPUT_FUNCTIONS);
+});
+
+// Only classes: tests that declare stub functions inside these namespaces would
+// otherwise be checked too, depending on which files loaded first. The two
+// ignored classes predate the rule.
+arch('namespaced classes declare strict types', function (string $namespace) : void {
+	expect($namespace)->classes()->toUseStrictTypes()->ignoring([
+		Cacti\Auth\PasswordChangePolicy::class,
+		Cacti\Auth\RememberMePolicy::class,
+	]);
+})->with('mapped namespaces');
+
+// eval() is a language construct, so toUse() cannot see it.
+arch('library namespaces do not run commands or unserialize', function (string $namespace) : void {
+	expect($namespace)->not->toUse(['exec', 'passthru', 'popen', 'proc_open', 'shell_exec', 'system', 'unserialize']);
+})->with('library namespaces');
+
+// The login provider classes are extension points; these namespaces are not.
+arch('library classes are final', function (string $namespace) : void {
+	expect($namespace)->classes()->toBeFinal();
+})->with(['Cacti\Clock', 'Cacti\Console', 'Cacti\HtmlSanitizer', 'Cacti\Logging', 'Cacti\RateLimiter']);
+
+arch('every login provider implements the provider contract', function () : void {
+	expect([
+		Cacti\Auth\ActiveDirectoryLoginProvider::class,
+		Cacti\Auth\BasicAuthLoginProvider::class,
+		Cacti\Auth\LdapLoginProvider::class,
+		Cacti\Auth\LocalAuthLoginProvider::class,
+		Cacti\Auth\OpenIdLoginProvider::class,
+		Cacti\Auth\SamlLoginProvider::class,
+	])->toImplement(Cacti\Auth\LoginProviderInterface::class);
+});
+
+arch('rate limiter exceptions share one interface', function () : void {
+	expect('Cacti\RateLimiter\Exception')->classes()->toImplement(Cacti\RateLimiter\Exception\LimiterException::class);
 });

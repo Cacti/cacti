@@ -1,0 +1,45 @@
+<?php
+/*
+ +-------------------------------------------------------------------------+
+ | Copyright (C) 2004-2026 The Cacti Group                                 |
+ |                                                                         |
+ | This program is free software; you can redistribute it and/or           |
+ | modify it under the terms of the GNU General Public License             |
+ | as published by the Free Software Foundation; either version 2          |
+ | of the License, or (at your option) any later version.                  |
+ +-------------------------------------------------------------------------+
+ | Cacti: The Complete RRDtool-based Graphing Solution                     |
+ +-------------------------------------------------------------------------+
+*/
+
+use PHPUnit\Framework\Assert;
+
+/*
+ * The first occurrence of each fragment must precede the first occurrence of
+ * the next. Comparing strpos() results directly does not check that: a missing
+ * fragment gives false, and PHP orders false before every non-zero offset, so a
+ * test that a guard runs before a write still passes once the guard is deleted.
+ */
+expect()->extend('toContainInOrder', function (string ...$fragments) {
+	Assert::assertIsString($this->value);
+
+	if (count($fragments) < 2) {
+		throw new InvalidArgumentException('An order needs at least two fragments.');
+	}
+
+	$previous = null;
+
+	foreach ($fragments as $fragment) {
+		$position = strpos($this->value, $fragment);
+
+		Assert::assertNotFalse($position, 'Expected fragment is missing: ' . $fragment);
+
+		if ($previous !== null) {
+			Assert::assertGreaterThan($previous[0], $position, "Expected this fragment first: {$previous[1]}\nbefore: $fragment");
+		}
+
+		$previous = [$position, $fragment];
+	}
+
+	return $this;
+});

@@ -216,6 +216,9 @@ avoid introducing repeated includes, launches or network requests per sample.
   - `Database/`, `Installer/`, `Scripts/`, `Plugin/` — domain-specific folders at the top level.
 - When adding a new test, place it in the matching category folder. If a new domain is needed, create a folder for it rather than leaving the file flat in `tests/Unit/`.
 - **File naming:** do not encode GitHub issue or GHSA numbers in filenames. Name the file after the behavior it tests (e.g. `PercentileContractTest.php`, not `Issue7070PercentileContractTest.php`). The GHSA/issue ID belongs in the test's `test('...')` description string or a file-level docblock, not the filename.
+- **Cases:** give a table of inputs to `->with()` instead of looping over it inside the test, so every case runs and is named in the output. Name the cases when the values are empty, binary or hard to read.
+- **Order checks:** to test that one piece of source comes before another, use `expect($source)->toContainInOrder('guard();', 'write();')`. Do not compare `strpos()` results with `toBeLessThan()`: a missing first fragment gives `false`, which sorts before any offset, so the test passes after the guard is deleted. Shared expectations are in `tests/Expectations.php`.
+- **Groups:** `tests/Pest.php` names component groups, for example `include/vendor/bin/pest --configuration=tests/phpunit.xml --group=csrf`. The `tests/phpunit-*.xml` files are for runs that need their own coverage scope or bootstrap.
 - **`__DIR__` path depth:** the depth depends on both the folder's nesting level and on what the path points at. Paths that reach the repository root need one more level than paths that stop at `tests/`, so a single file often needs two different depths.
 
   | test file location | to reach repo root (`lib/`, `include/`) | to reach `tests/` (`Helpers/`, `fixtures/`, `tools/`) |
