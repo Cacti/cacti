@@ -20,21 +20,21 @@ declare(strict_types = 1);
  * staged by tests/tools/run_lock_integration.sh.
  */
 
-use Cacti\Tests\Lock\LockProcess;
-use function Cacti\Tests\Lock\lock_test_database;
+use Cacti\Tests\Helpers\Lock\LockProcess;
+use Cacti\Tests\Helpers\Lock\TestDatabase;
 
 require_once dirname(__DIR__, 3) . '/include/vendor/autoload.php';
-require_once dirname(__DIR__, 2) . '/Helpers/LockProcess.php';
+require_once dirname(__DIR__, 2) . '/Helpers/Lock/Autoload.php';
 
 beforeEach(function () {
 	$this->root  = (string) getenv('CACTI_LOCK_CACTI_ROOT');
 	$this->cache = (string) getenv('CACTI_LOCK_CACHE_PATH');
 
-	if ($this->root === '' || lock_test_database() === null) {
+	if ($this->root === '' || TestDatabase::settings() === null) {
 		test()->markTestSkipped('Needs the staged Cacti tree from tests/tools/run_lock_integration.sh');
 	}
 
-	$db       = lock_test_database();
+	$db       = TestDatabase::settings();
 	$this->db = new PDO((string) getenv('CACTI_LOCK_CACTI_DSN'), $db['user'], $db['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 	$this->db->exec("DELETE FROM processes WHERE tasktype = 'lock-bdd'");
 	$this->log = $this->root . '/log/cacti.log';

@@ -18,9 +18,9 @@ use Cacti\Lock\Backend\MemoryBackend;
 use Cacti\Lock\Key;
 use Cacti\Lock\Mode;
 use Cacti\Lock\Wait;
-use Cacti\Tests\Lock\ManualClock;
+use Cacti\Tests\Helpers\Lock\ManualClock;
 
-require_once dirname(__DIR__, 3) . '/Helpers/LockTestDoubles.php';
+require_once dirname(__DIR__, 3) . '/Helpers/Lock/Autoload.php';
 
 mutates(MemoryBackend::class);
 

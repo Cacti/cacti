@@ -26,10 +26,10 @@ use Cacti\Lock\Key;
 use Cacti\Lock\Backend\FileBackend;
 use Cacti\Lock\Mode;
 use Cacti\Lock\Wait;
-use Cacti\Tests\Lock\LockProcess;
+use Cacti\Tests\Helpers\Lock\LockProcess;
 
 require_once dirname(__DIR__, 3) . '/include/vendor/autoload.php';
-require_once dirname(__DIR__, 2) . '/Helpers/LockProcess.php';
+require_once dirname(__DIR__, 2) . '/Helpers/Lock/Autoload.php';
 
 beforeEach(function () {
 	if (PHP_OS_FAMILY === 'Windows') {

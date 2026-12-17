@@ -30,10 +30,10 @@ use Cacti\Lock\LockHandle;
 use Cacti\Lock\Mode;
 use Cacti\Lock\TakeOutcome;
 use Cacti\Lock\Wait;
-use Cacti\Tests\Lock\ManualClock;
-use Cacti\Tests\Lock\ScriptedBackend;
+use Cacti\Tests\Helpers\Lock\ManualClock;
+use Cacti\Tests\Helpers\Lock\ScriptedBackend;
 
-require_once dirname(__DIR__, 2) . '/Helpers/LockTestDoubles.php';
+require_once dirname(__DIR__, 2) . '/Helpers/Lock/Autoload.php';
 
 mutates(Locker::class, LockHandle::class, HeldLocks::class);
 

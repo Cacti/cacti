@@ -13,6 +13,8 @@ on:
       - 'lib/poller.php'
       - 'poller.php'
       - 'poller_recovery.php'
+      - 'include/tests/Pest.php'
+      - 'tests/Pest.php'
       - 'tests/phpunit-lock.xml'
       - 'tests/Unit/Core/CactiProcessLockTest.php'
       - 'tests/Unit/Lock/**'
@@ -20,8 +22,7 @@ on:
       - 'tests/integration/Lock/**'
       - 'tests/Behaviour/Lock/**'
       - 'tests/fixtures/Lock/**'
-      - 'tests/Helpers/LockProcess.php'
-      - 'tests/Helpers/LockTestDoubles.php'
+      - 'tests/Helpers/Lock/**'
       - 'tests/tools/run_lock_integration.sh'
   pull_request:
     branches: [develop]
@@ -35,6 +36,8 @@ on:
       - 'lib/poller.php'
       - 'poller.php'
       - 'poller_recovery.php'
+      - 'include/tests/Pest.php'
+      - 'tests/Pest.php'
       - 'tests/phpunit-lock.xml'
       - 'tests/Unit/Core/CactiProcessLockTest.php'
       - 'tests/Unit/Lock/**'
@@ -42,8 +45,7 @@ on:
       - 'tests/integration/Lock/**'
       - 'tests/Behaviour/Lock/**'
       - 'tests/fixtures/Lock/**'
-      - 'tests/Helpers/LockProcess.php'
-      - 'tests/Helpers/LockTestDoubles.php'
+      - 'tests/Helpers/Lock/**'
       - 'tests/tools/run_lock_integration.sh'
   workflow_dispatch:
 

@@ -23,11 +23,11 @@
 use Cacti\Lock\Backend\FileBackend;
 use Cacti\Lock\HeldLocks;
 use Cacti\Lock\Key;
-use Cacti\Tests\Lock\NamedLockServer;
+use Cacti\Tests\Helpers\Lock\NamedLockServer;
 
 require_once dirname(__DIR__, 3) . '/include/global_constants.php';
 require_once dirname(__DIR__, 3) . '/lib/poller.php';
-require_once dirname(__DIR__, 2) . '/Helpers/LockTestDoubles.php';
+require_once dirname(__DIR__, 2) . '/Helpers/Lock/Autoload.php';
 
 beforeEach(function () {
 	global $database_sessions;
