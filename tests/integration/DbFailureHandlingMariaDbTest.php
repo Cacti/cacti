@@ -241,3 +241,9 @@ describe('helpers asked about another connection', function () {
 			->and(\db_column_exists('counter', 'only_second', true, $this->other))->toBeTrue();
 	});
 });
+
+describe('schema helpers', function () {
+	it('db_remove_column fails for a table that cannot be read', function () {
+		expect(\db_remove_column('no_such_table', 'v', false))->toBeFalse();
+	});
+});

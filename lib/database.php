@@ -503,7 +503,7 @@ function db_get_active_replicas() {
  * @return bool The result of the close command.
  */
 function db_close(&$db_conn = false) {
-	global $database_sessions, $error_logged, $database_default, $database_hostname, $database_port, $database_details;
+	global $config, $database_sessions, $error_logged, $database_default, $database_hostname, $database_port, $database_details;
 
 	/* check for a connection being passed, if not use legacy behavior */
 	if (!is_object($db_conn)) {
@@ -1386,6 +1386,10 @@ function db_remove_column($table, $column, $log = true, $db_conn = false) {
 
 	$result  = db_fetch_assoc('SHOW columns FROM `' . $table . '`', $log, $db_conn);
 	$columns = [];
+
+	if ($result === false) {
+		return false;
+	}
 
 	foreach ($result as $arr) {
 		$columns[] = $arr['Field'];
