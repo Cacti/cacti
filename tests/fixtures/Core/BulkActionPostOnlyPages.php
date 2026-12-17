@@ -16,7 +16,7 @@ return [
 	'automation_devices'     => ['file' => 'automation_devices.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '2', 'selected_items' => $item], 'change' => 'db_execute_prepared'],
 	'automation_graph_rules' => ['file' => 'automation_graph_rules.php', 'handler' => 'automation_graph_rules_form_actions', 'request' => ['drp_action' => '99', 'selected_items' => $item], 'change' => 'db_execute'],
 	'automation_networks'    => ['file' => 'automation_networks.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'api_networks_remove'],
-	'automation_snmp'        => ['file' => 'automation_snmp.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'db_execute'],
+	'automation_snmp'        => ['file' => 'automation_snmp.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'db_execute_prepared'],
 	'automation_templates'   => ['file' => 'automation_templates.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'db_execute'],
 	'automation_tree_rules'  => ['file' => 'automation_tree_rules.php', 'handler' => 'automation_tree_rules_form_actions', 'request' => ['drp_action' => '99', 'selected_items' => $item], 'change' => 'db_execute'],
 	'cdef'                   => ['file' => 'cdef.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'db_execute_prepared'],
