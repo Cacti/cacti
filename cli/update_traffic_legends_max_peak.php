@@ -44,11 +44,20 @@ if (cacti_sizeof($parms)) {
 
 		switch ($arg) {
 			case '--apply':
-				$traffic_apply = true;
-
-				break;
 			case '--dry-run':
-				$traffic_preview = true;
+				// Never let a value such as --apply=false enable or disable writes.
+				if ($arg !== $parameter) {
+					print 'ERROR: ' . $arg . ' does not take a value' . PHP_EOL . PHP_EOL;
+					display_help();
+
+					exit(1);
+				}
+
+				if ($arg === '--apply') {
+					$traffic_apply = true;
+				} else {
+					$traffic_preview = true;
+				}
 
 				break;
 			case '--batch-size':
