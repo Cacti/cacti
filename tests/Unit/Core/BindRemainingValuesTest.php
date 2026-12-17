@@ -30,68 +30,7 @@ declare(strict_types=1);
  */
 
 /**
- * Return the source of the named functions from a production file.
- *
- * @param string   $file  Path of the PHP file.
- * @param string[] $names Function names to extract.
- *
- * @return string PHP source without the opening tag.
- */
-function bindProbeFunctionSource(string $file, array $names) : string {
-	$tokens = token_get_all((string) file_get_contents($file));
-	$count  = count($tokens);
-	$out    = '';
-
-	foreach ($names as $name) {
-		$found = false;
-
-		for ($i = 0; $i < $count; $i++) {
-			if (!is_array($tokens[$i]) || $tokens[$i][0] !== T_FUNCTION) {
-				continue;
-			}
-
-			$j = $i + 1;
-
-			while ($j < $count && is_array($tokens[$j]) && $tokens[$j][0] === T_WHITESPACE) {
-				$j++;
-			}
-
-			if (!is_array($tokens[$j]) || $tokens[$j][0] !== T_STRING || $tokens[$j][1] !== $name) {
-				continue;
-			}
-
-			$depth = 0;
-			$src   = '';
-
-			for ($k = $i; $k < $count; $k++) {
-				$tok  = $tokens[$k];
-				$src .= is_array($tok) ? $tok[1] : $tok;
-
-				if ($tok === '{' || (is_array($tok) && in_array($tok[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true))) {
-					$depth++;
-				} elseif ($tok === '}') {
-					$depth--;
-
-					if ($depth === 0) {
-						break;
-					}
-				}
-			}
-
-			$out  .= $src . "\n";
-			$found = true;
-
-			break;
-		}
-
-		expect($found)->toBeTrue("function $name not found in $file");
-	}
-
-	return $out;
-}
-
-/**
- * Run a probe body against extracted production functions.
+ * Run a probe body against unchanged production functions.
  *
  * The stub layer records every query in $GLOBALS['queries'] as
  * [sql, params]; $GLOBALS['cell'], ['row'] and ['assoc'] hold canned results.
@@ -134,7 +73,15 @@ function db_execute($sql, $log = true, $conn = false) { bindProbeRecord($sql, []
 function db_execute_prepared($sql, $params = [], $log = true, $conn = false) { bindProbeRecord($sql, $params); return true; }
 PHP;
 
-	$source = bindProbeFunctionSource($file, $names);
+	/* the functions load with their own line numbers, so request coverage counts them against the production file */
+	$helpers = dirname(__DIR__, 2) . '/Helpers';
+	$source  = 'require ' . var_export($helpers . '/RequestCoverage.php', true) . ";\n"
+		. 'require ' . var_export($helpers . '/SourceSlice.php', true) . ";\n";
+
+	foreach ($names as $name) {
+		$source .= 'cacti_fixture_source_function(' . var_export($file, true) . ', ' . var_export($name, true) . ", '');\n";
+	}
+
 	$script = "<?php\n" . $stubs . "\n" . $source . "\n" . $body . "\necho json_encode(['result' => \$result, 'queries' => \$GLOBALS['queries'], 'warnings' => \$GLOBALS['warnings'], 'logs' => \$GLOBALS['logs']]);\n";
 	$tmp    = tempnam(sys_get_temp_dir(), 'cacti_bind_probe_');
 

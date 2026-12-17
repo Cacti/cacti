@@ -15,6 +15,7 @@
             <file>Unit/Core/Php85CompatibilityTest.php</file>
             <file>Unit/Core/ManagementSaveTest.php</file>
             <file>Unit/Core/CommitResultTest.php</file>
+            <file>Unit/Core/BindRemainingValuesTest.php</file>
             <file>Unit/Core/Import/ImportXmlDataTest.php</file>
             <file>Unit/Database/DbCommitTransactionConnectionTest.php</file>
             <file>Unit/Core/PollerCommandPurgeTest.php</file>
