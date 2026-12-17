@@ -116,7 +116,7 @@ $fakes = array(
 	'get_hash_version', 'get_hash_vdef', 'get_hash_data_query', 'get_hash_data_input', 'get_hash_graph_template', 'get_hash_data_template',
 	'cacti_redirect', 'die_html_input_error', 'get_default_profile', 'update_order_string', 'form_start', 'html_start_box', 'html_end_box',
 	'draw_edit_form', 'form_hidden_box', 'form_save_button', 'generate_data_input_field_sequences', 'cacti_input_string_is_safe',
-	'get_hash_data_source_profile', 'preset_vdef_form_list', 'preset_vdef_item_form_list',
+	'get_hash_data_source_profile', 'preset_vdef_form_list', 'preset_vdef_item_form_list', 'is_resource_writable',
 );
 
 $fake_source = '<?php namespace ' . __NAMESPACE__ . ';' . PHP_EOL;
@@ -356,6 +356,10 @@ register_shutdown_function(function () {
 
 	exit(0);
 });
+
+if (isset($scenario['include_path'])) {
+	set_include_path($scenario['include_path']);
+}
 
 /* a strict scenario stops at the first warning or deprecation, as a TypeError would */
 if (!empty($scenario['strict'])) {
