@@ -1747,7 +1747,7 @@ function db_column_exists(string $table, string $column, bool $log = true, mixed
 		return false;
 	}
 
-	$results[$index][$table][$column] = (db_fetch_cell("SHOW columns FROM $table_sql WHERE Field = '$column'", '', $log, $db_conn) ? true : false);
+	$results[$index][$table][$column] = (db_fetch_cell('SHOW columns FROM ' . $table_sql . ' WHERE Field = ' . db_qstr($column, $db_conn), '', $log, $db_conn) ? true : false);
 
 	return $results[$index][$table][$column];
 }
