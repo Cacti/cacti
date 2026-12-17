@@ -2,9 +2,14 @@
 
 Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 """
+import contextlib
 import importlib.util
+import io
 import json
+import os
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 from unittest import mock
 
@@ -14,52 +19,198 @@ TOOL = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(TOOL)
 
 
-def bucket(*paths):
-    return {'emails': set(), 'paths': set(paths), 'messages': ['change']}
+def commit(sha, *paths, subject='change'):
+    return {'sha': sha, 'paths': set(paths), 'messages': [subject]}
 
 
-class AliasMergeTest(unittest.TestCase):
-    def test_alias_merge_does_not_leak_into_shared_author_buckets(self):
-        alice = bucket('lib/functions.php')
-        by_author = {'alice': alice, 'alice@example.com': alice,
-                     'alice smith': bucket('tests/Unit/FooTest.php')}
-        config = {'contributors': [
-            {'login': 'alice', 'name': 'alice', 'contributions': ['code']},
-            {'login': 'bob', 'name': 'bob', 'contributions': ['code']},
-        ]}
-        aliases = {'alice': ['Alice Smith'], 'bob': ['alice@example.com']}
-        with mock.patch.object(TOOL, 'git_log_by_author', return_value=by_author), \
-                mock.patch.object(TOOL, 'FOUNDER_ALIASES', aliases):
+def record(sha, name, email, subject, *paths):
+    """One commit as git log prints it for the script."""
+    return ''.join('\0' + field for field in [sha, name, email, subject + '\n' + ''.join(p + '\n' for p in paths) + '\n'])
+
+
+def activity_for(log, logins):
+    """Load author activity from a git log, with GitHub's email to login answers faked."""
+    with mock.patch.object(TOOL, 'run', return_value=log), \
+            mock.patch.object(TOOL, 'resolve_logins', return_value=logins):
+        return TOOL.load_author_activity()
+
+
+class LoginMatchTest(unittest.TestCase):
+    def test_real_name_commits_match_through_the_github_login(self):
+        authors = activity_for(
+            record('a1', 'Tomas Votruba', 'Tomas@example.com', 'Add types', 'tests/Unit/FooTest.php'),
+            {'tomas@example.com': 'TomasVotruba'})
+        config = {'contributors': [{'login': 'TomasVotruba', 'name': 'TomasVotruba', 'contributions': ['code']}]}
+        with mock.patch.object(TOOL, 'load_author_activity', return_value=authors):
             self.assertTrue(TOOL.refresh_path_badges(config))
         self.assertEqual(config['contributors'][0]['contributions'], ['code', 'test'])
-        self.assertEqual(config['contributors'][1]['contributions'], ['code'])
-        self.assertEqual(alice['paths'], {'lib/functions.php'})
 
+    def test_a_resolved_commit_is_not_credited_by_name(self):
+        authors = activity_for(
+            record('a1', 'Dmitry', 'other@example.com', 'first', 'tests/Unit/FooTest.php'),
+            {'other@example.com': 'other-login'})
+        self.assertEqual(TOOL.contributor_commits({'login': 'dmitry-login', 'name': 'Dmitry'}, authors), [])
 
-class EmailAliasTest(unittest.TestCase):
-    LOG = (
-        '@@Dmitry|other@example.com|first\n'
-        'docs/other.md\n'
-        '\n'
-        '@@Dmitry|dmitry@example.com|second\n'
-        'tests/Unit/OwnTest.php\n'
-    )
-
-    def test_email_buckets_hold_only_that_address(self):
-        with mock.patch.object(TOOL, 'run', return_value=self.LOG):
-            by_author = TOOL.git_log_by_author()
-        self.assertEqual(by_author['dmitry@example.com']['paths'], {'tests/Unit/OwnTest.php'})
-        self.assertEqual(by_author['other@example.com']['paths'], {'docs/other.md'})
-        self.assertEqual(by_author['dmitry']['paths'], {'docs/other.md', 'tests/Unit/OwnTest.php'})
+    def test_unresolved_commits_fall_back_to_name_and_alias_once_each(self):
+        authors = activity_for(
+            record('a1', 'Ian Berry', 'ian@example.com', 'first', 'lib/a.php')
+            + record('a2', 'rax', 'rax@example.com', 'second', 'lib/b.php'), {})
+        with mock.patch.object(TOOL, 'FOUNDER_ALIASES', {'Rax': ['Ian Berry', 'ian@example.com', 'rax']}):
+            commits = TOOL.contributor_commits({'login': 'Rax', 'name': 'Rax'}, authors)
+        self.assertEqual(sorted(c['sha'] for c in commits), ['a1', 'a2'])
 
     def test_email_alias_skips_the_shared_first_name(self):
-        with mock.patch.object(TOOL, 'run', return_value=self.LOG):
-            by_author = TOOL.git_log_by_author()
-        contributor = {'login': 'dmitry-login', 'name': 'Dmitry'}
+        authors = activity_for(
+            record('a1', 'Dmitry', 'other@example.com', 'first', 'docs/other.md')
+            + record('a2', 'Dmitry', 'dmitry@example.com', 'second', 'tests/Unit/OwnTest.php'), {})
         with mock.patch.object(TOOL, 'FOUNDER_ALIASES', {'dmitry-login': ['dmitry@example.com']}):
-            activity = TOOL.contributor_activity(contributor, by_author)
-        self.assertEqual(activity['paths'], {'tests/Unit/OwnTest.php'})
+            commits = TOOL.contributor_commits({'login': 'dmitry-login', 'name': 'Dmitry'}, authors)
+        self.assertEqual([c['sha'] for c in commits], ['a2'])
 
+    def test_control_characters_in_a_subject_do_not_break_the_log(self):
+        log = record('a1', 'Al', 'al@example.com', 'odd \x1e \x1f \u2028 subject', 'lib/a.php')
+        with mock.patch.object(TOOL, 'run', return_value=log):
+            commits = TOOL.git_commits()
+        self.assertEqual([c['paths'] for c in commits], [{'lib/a.php'}])
+
+    def test_real_git_history_drops_merges_and_reads_subjects_and_paths(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            env = {**os.environ, 'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_SYSTEM': os.devnull,
+                   'GIT_AUTHOR_NAME': 'Al Example', 'GIT_AUTHOR_EMAIL': 'Al@example.com',
+                   'GIT_COMMITTER_NAME': 'Al Example', 'GIT_COMMITTER_EMAIL': 'al@example.com'}
+
+            def git(*args):
+                subprocess.run(['git', *args], cwd=scratch, env=env, check=True, capture_output=True)
+
+            def save(path, message):
+                target = Path(scratch) / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text('x', encoding='utf-8')
+                git('add', '--', path)
+                git('commit', '-m', message)
+
+            git('init', '-b', 'develop')
+            save('lib/a.php', 'first\n\nbody text')
+            git('checkout', '-b', 'topic')
+            save('locales/po/espa\u00f1ol.po', 'second')
+            git('checkout', 'develop')
+            git('merge', '--no-ff', '-m', 'Fix XSS by merging', 'topic')
+
+            previous = Path.cwd()
+            os.chdir(scratch)
+            try:
+                with mock.patch.dict('os.environ', env):
+                    commits = TOOL.git_commits()
+            finally:
+                os.chdir(previous)
+        self.assertEqual(
+            sorted((c['messages'], sorted(c['paths']), c['name'], c['email']) for c in commits),
+            [(['first'], ['lib/a.php'], 'al example', 'al@example.com'),
+             (['second'], ['locales/po/espa\u00f1ol.po'], 'al example', 'al@example.com')])
+
+    def test_lookup_leaves_out_commits_github_does_not_have(self):
+        answer = json.dumps({'data': {'repository': {'c0': None, 'c1': {'author': None}}}})
+        commits = [{'sha': 'a1', 'email': 'a@example.com'}, {'sha': 'b2', 'email': 'b@example.com'}]
+        with mock.patch.object(TOOL, 'run', return_value=answer):
+            self.assertEqual(TOOL.resolve_logins(commits), {})
+
+    def test_lookup_asks_once_per_email_in_batches(self):
+        commits = [{'sha': f'{i:040x}', 'email': f'u{i}@example.com'} for i in range(TOOL.LOGIN_BATCH + 1)]
+        commits.append({'sha': 'f' * 40, 'email': 'u0@example.com'})
+
+        def answer(cmd):
+            query = cmd[-1]
+            self.assertNotIn('f' * 40, query)
+            users = {}
+            for alias, sha in TOOL.re.findall(r'(c\d+): object\(oid: "([0-9a-f]+)"\)', query):
+                number = int(sha, 16)
+                user = None if number == 1 else {'login': f'login{number}'}
+                users[alias] = {'author': {'user': user}}
+            return json.dumps({'data': {'repository': users}})
+
+        with mock.patch.object(TOOL, 'run', side_effect=answer) as run:
+            logins = TOOL.resolve_logins(commits)
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(logins['u0@example.com'], 'login0')
+        self.assertEqual(logins[f'u{TOOL.LOGIN_BATCH}@example.com'], f'login{TOOL.LOGIN_BATCH}')
+        self.assertNotIn('u1@example.com', logins)
+
+
+class BadgeRuleTest(unittest.TestCase):
+    def badges(self, path='lib/functions.php', subject='change'):
+        return TOOL.badges_for({'paths': {path}, 'messages': [subject]})
+
+    def test_only_language_catalogs_earn_the_translation_badge(self):
+        self.assertIn('translation', self.badges('locales/po/fr-FR.po'))
+        self.assertIn('translation', self.badges('locales/LC_MESSAGES/fr-FR.mo'))
+        self.assertNotIn('translation', self.badges('locales/po/cacti.pot'))
+        self.assertNotIn('translation', self.badges('locales/update-pot.sh'))
+
+    def test_changelogs_and_schema_dumps_do_not_earn_the_doc_badge(self):
+        for path in ['docs/CHANGELOG', 'CHANGELOG.md', 'docs/CHANGELOG.md', 'docs/audit_schema.sql']:
+            with self.subTest(path=path):
+                self.assertNotIn('doc', self.badges(path))
+
+    def test_security_badge_needs_a_security_fix(self):
+        for subject in ['security: escape the title', 'fix(security): check the realm', 'Fix XSS in graph titles',
+                        'Fixing minor security issue', 'Merge pull request from GHSA-77rf-774j-6h3p',
+                        'Fix SQL Injection in reports', 'Resolve CVE-2024-1234']:
+            with self.subTest(subject=subject):
+                self.assertIn('security', self.badges(subject=subject))
+        for subject in ['More snmpv3 security level work', 'ci: refresh security/SQL-interpolation baselines',
+                        'ci(deps): bump trufflesecurity/trufflehog', 'Create SECURITY.md',
+                        'ci(security): upload SARIF results', 'docs(security): explain reporting']:
+            with self.subTest(subject=subject):
+                self.assertNotIn('security', self.badges(subject=subject))
+
+    def test_branch_merges_are_not_credited(self):
+        log = ''.join(record(f'a{i}', 'Al', 'al@example.com', subject, 'docs/guide.md') for i, subject in enumerate([
+            "Merge branch '1.2.x' of https://github.com/Cacti/cacti into 1.2.x",
+            'Merge release version 1.1.38 to develop branch',
+            'Merge #5024 into develop',
+            'Merge PIA into 0.8.7 branch',
+            'Merge duplicated switch cases (#9446)',
+            'Merge pull request from GHSA-77rf-774j-6h3p']))
+        authors = activity_for(log, {'al@example.com': 'al'})
+        commits = TOOL.contributor_commits({'login': 'al', 'name': 'al'}, authors)
+        self.assertEqual([c['sha'] for c in commits], ['a4', 'a5'])
+
+
+class SummaryTest(unittest.TestCase):
+    def run_main(self, config, authors, reviews=None):
+        with tempfile.TemporaryDirectory() as scratch:
+            summary = Path(scratch) / 'body.md'
+            with mock.patch.object(TOOL, 'CONTRIBUTORSRC', Path(scratch) / 'rc.json'), \
+                    mock.patch.object(TOOL, 'load_contributors', return_value=config), \
+                    mock.patch.object(TOOL, 'fetch_current_contributors', return_value=[{'login': 'newbie'}]), \
+                    mock.patch.object(TOOL, 'load_author_activity', return_value=authors), \
+                    mock.patch.object(TOOL, 'fetch_reviewers', return_value=reviews or {}), \
+                    mock.patch.object(TOOL, 'update_readme'), \
+                    mock.patch.dict('os.environ', {'CONTRIBUTOR_SUMMARY': str(summary)}), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                TOOL.main()
+            return summary.read_text(encoding='utf-8')
+
+    def test_body_lists_new_people_new_badges_and_their_commits(self):
+        config = {'contributors': [{'login': 'alice', 'name': 'Alice', 'contributions': ['code']}]}
+        authors = {'login': {
+            'alice': [commit(str(i) * 40, 'tests/a.php') for i in range(1, 6)],
+            'newbie': [commit('b' * 40, 'lib/a.php', subject='Fixes #1 @someone')],
+        }, 'name': {}}
+        body = self.run_main(config, authors, {'alice': [12, 15]})
+        self.assertIn('- [newbie](https://github.com/newbie): code (bbbbbbbbbb)', body)
+        self.assertIn('- [alice](https://github.com/alice): '
+                      'test (1111111111, 2222222222, 3333333333 and 2 more), review (`#12`, `#15`)', body)
+        # A commit subject could close an issue or notify someone from the body.
+        self.assertNotIn('Fixes', body)
+        self.assertNotIn('@', body)
+
+    def test_body_is_written_when_nothing_changed(self):
+        config = {'contributors': [{'login': 'newbie', 'name': 'newbie', 'contributions': ['code']}]}
+        self.assertIn('No contributor changes', self.run_main(config, {'login': {}, 'name': {}}))
+
+
+class AliasListTest(unittest.TestCase):
     def test_bare_first_name_aliases_are_gone(self):
         for login, aliases in TOOL.FOUNDER_ALIASES.items():
             for alias in aliases:
