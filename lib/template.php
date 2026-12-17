@@ -2158,6 +2158,11 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 									cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
 								}
 
+								/* only columns that graph creation may set are compared */
+								if (!template_suggested_field_is_allowed('data_template_data', $vkey, $vvalue)) {
+									continue;
+								}
+
 								$previous_value = db_fetch_cell_prepared("SELECT `$vkey`
 									FROM data_template_data
 									WHERE local_data_id = ?
@@ -2168,7 +2173,7 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 									cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
 								}
 
-								if ($previous_value != $vvalue) {
+								if ($previous_value === false || $previous_value != $vvalue) {
 									if (read_config_option('data_source_trace') == 'on') {
 										cacti_log('Not Compatible', false, 'DSTRACE');
 									}
@@ -2189,6 +2194,11 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 									cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
 								}
 
+								/* only columns that graph creation may set are compared */
+								if (!template_suggested_field_is_allowed('data_template_rrd', $vkey, $vvalue)) {
+									continue;
+								}
+
 								$previous_value = db_fetch_cell_prepared("SELECT `$vkey`
 									FROM data_template_rrd
 									WHERE local_data_id = ?
@@ -2199,7 +2209,7 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 									cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
 								}
 
-								if ($previous_value != $vvalue) {
+								if ($previous_value === false || $previous_value != $vvalue) {
 									if (read_config_option('data_source_trace') == 'on') {
 										cacti_log('Not Compatible', false, 'DSTRACE');
 									}
@@ -2236,7 +2246,7 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 									cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
 								}
 
-								if ($previous_value != $vvalue) {
+								if ($previous_value === false || $previous_value != $vvalue) {
 									if (read_config_option('data_source_trace') == 'on') {
 										cacti_log('Not Compatible', false, 'DSTRACE');
 									}
@@ -2260,6 +2270,11 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 												cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
 											}
 
+											/* only columns that graph creation may set are compared */
+											if (!template_suggested_field_is_allowed('data_template_data', $vkey, $vvalue)) {
+												continue;
+											}
+
 											$previous_value = db_fetch_cell_prepared("SELECT `$vkey`
 												FROM data_template_data
 												WHERE local_data_id = ?
@@ -2270,7 +2285,7 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 												cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
 											}
 
-											if ($previous_value != $vvalue) {
+											if ($previous_value === false || $previous_value != $vvalue) {
 												if (read_config_option('data_source_trace') == 'on') {
 													cacti_log('Not Compatible', false, 'DSTRACE');
 												}
@@ -2291,6 +2306,11 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 												cacti_log('Item Sub Element Value: "' . $vvalue . '"', false, 'DSTRACE');
 											}
 
+											/* only columns that graph creation may set are compared */
+											if (!template_suggested_field_is_allowed('data_template_rrd', $vkey, $vvalue)) {
+												continue;
+											}
+
 											$previous_value = db_fetch_cell_prepared("SELECT `$vkey`
 												FROM data_template_rrd
 												WHERE local_data_id = ?
@@ -2301,7 +2321,7 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 												cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
 											}
 
-											if ($previous_value != $vvalue) {
+											if ($previous_value === false || $previous_value != $vvalue) {
 												if (read_config_option('data_source_trace') == 'on') {
 													cacti_log('Not Compatible', false, 'DSTRACE');
 												}
@@ -2338,7 +2358,7 @@ function create_graph_custom_data_compatible($suggested_vals, $previous_data_sou
 												cacti_log('Previous Sub Element Value: "' . $previous_value . '"', false, 'DSTRACE');
 											}
 
-											if ($previous_value != $vvalue) {
+											if ($previous_value === false || $previous_value != $vvalue) {
 												if (read_config_option('data_source_trace') == 'on') {
 													cacti_log('Not Compatible', false, 'DSTRACE');
 												}
