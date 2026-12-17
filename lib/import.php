@@ -1669,6 +1669,11 @@ function xml_to_graph_template(string $hash, array &$xml_array, array &$hash_cac
 			$save['graph_template_id'] = $graph_template_id;
 
 			foreach ($fields_graph_template_input_edit as $field_name => $field_array) {
+				// row ids come from the hash lookup and the importer, never from the XML
+				if (in_array($field_name, ['id', 'hash', 'graph_template_id'], true)) {
+					continue;
+				}
+
 				// make sure this field exists in the xml array first
 				if (is_string($item_array[$field_name] ?? null)) {
 					$save[$field_name] = xml_character_decode($item_array[$field_name]);
@@ -2121,6 +2126,11 @@ function xml_to_data_query(string $hash, array &$xml_array, array &$hash_cache, 
 	$save['hash']   = $hash;
 
 	foreach ($fields_data_query_edit as $field_name => $field_array) {
+		// row ids come from the hash lookup and the importer, never from the XML
+		if (in_array($field_name, ['id', 'hash'], true)) {
+			continue;
+		}
+
 		// make sure this field exists in the xml array first
 		if (is_string($xml_array[$field_name] ?? null)) {
 			// is the value of this field a hash or not?
@@ -2221,6 +2231,11 @@ function xml_to_data_query(string $hash, array &$xml_array, array &$hash_cache, 
 			$save['snmp_query_id'] = $data_query_id;
 
 			foreach ($fields_data_query_item_edit as $field_name => $field_array) {
+				// row ids come from the hash lookup and the importer, never from the XML
+				if (in_array($field_name, ['id', 'hash', 'snmp_query_id'], true)) {
+					continue;
+				}
+
 				// make sure this field exists in the xml array first
 				if (is_string($item_array[$field_name] ?? null)) {
 					// is the value of this field a hash or not?
@@ -2422,6 +2437,11 @@ function xml_to_gprint_preset(string $hash, array &$xml_array, array &$hash_cach
 	$save['hash'] = $hash;
 
 	foreach ($fields_grprint_presets_edit as $field_name => $field_array) {
+		// row ids come from the hash lookup and the importer, never from the XML
+		if (in_array($field_name, ['id', 'hash'], true)) {
+			continue;
+		}
+
 		// make sure this field exists in the xml array first
 		if (is_string($xml_array[$field_name] ?? null)) {
 			$save[$field_name] = xml_character_decode($xml_array[$field_name]);
@@ -2457,6 +2477,11 @@ function xml_to_data_source_profile(string $hash, array &$xml_array, array &$has
 		$new_hash     = $save['hash'];
 
 		foreach ($fields_profile_edit as $field_name => $field_array) {
+			// row ids come from the hash lookup and the importer, never from the XML
+			if (in_array($field_name, ['id', 'hash'], true)) {
+				continue;
+			}
+
 			// make sure this field exists in the xml array first
 			if (is_string($xml_array[$field_name] ?? null)) {
 				$save[$field_name] = xml_character_decode($xml_array[$field_name]);
@@ -2503,6 +2528,11 @@ function xml_to_data_source_profile(string $hash, array &$xml_array, array &$has
 					$save['data_source_profile_id'] = $dsp_id;
 
 					foreach ($fields_profile_rra_edit as $field_name => $field_array) {
+						// row ids come from the hash lookup and the importer, never from the XML
+						if (in_array($field_name, ['id', 'hash', 'data_source_profile_id'], true)) {
+							continue;
+						}
+
 						// make sure this field exists in the xml array first
 						if (is_string($item_array[$field_name] ?? null)) {
 							$save[$field_name] = xml_character_decode($item_array[$field_name]);
@@ -2553,6 +2583,11 @@ function xml_to_host_template(string $hash, array &$xml_array, array &$hash_cach
 	$save['hash'] = $hash;
 
 	foreach ($fields_host_template_edit as $field_name => $field_array) {
+		// row ids come from the hash lookup and the importer, never from the XML
+		if (in_array($field_name, ['id', 'hash'], true)) {
+			continue;
+		}
+
 		// make sure this field exists in the xml array first
 		if (is_string($xml_array[$field_name] ?? null)) {
 			$save[$field_name] = xml_character_decode($xml_array[$field_name]);
@@ -2712,6 +2747,11 @@ function xml_to_cdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 	$save['hash'] = $hash;
 
 	foreach ($fields_cdef_edit as $field_name => $field_array) {
+		// row ids come from the hash lookup and the importer, never from the XML
+		if (in_array($field_name, ['id', 'hash'], true)) {
+			continue;
+		}
+
 		// make sure this field exists in the xml array first
 		if (is_string($xml_array[$field_name] ?? null)) {
 			$save[$field_name] = xml_character_decode($xml_array[$field_name]);
@@ -2880,6 +2920,11 @@ function xml_to_vdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 	$fields_vdef_edit = preset_vdef_form_list();
 
 	foreach ($fields_vdef_edit as $field_name => $field_array) {
+		// row ids come from the hash lookup and the importer, never from the XML
+		if (in_array($field_name, ['id', 'hash'], true)) {
+			continue;
+		}
+
 		// make sure this field exists in the xml array first
 		if (is_string($xml_array[$field_name] ?? null)) {
 			$save[$field_name] = xml_character_decode($xml_array[$field_name]);
@@ -3042,6 +3087,11 @@ function xml_to_data_input_method(string $hash, array &$xml_array, array &$hash_
 	$save['hash'] = $hash;
 
 	foreach ($fields_data_input_edit as $field_name => $field_array) {
+		// row ids come from the hash lookup and the importer, never from the XML
+		if (in_array($field_name, ['id', 'hash'], true)) {
+			continue;
+		}
+
 		// Work around for templates exported during
 		// period where there was a bug in 1.2.13-1.2.15
 		if ($field_name == 'fname') {
@@ -3135,6 +3185,11 @@ function xml_to_data_input_method(string $hash, array &$xml_array, array &$hash_
 			$save['data_input_id'] = $data_input_id;
 
 			foreach ($fields_data_input_field_edit as $field_name => $field_array) {
+				// row ids come from the hash lookup and the importer, never from the XML
+				if (in_array($field_name, ['id', 'hash', 'data_input_id'], true)) {
+					continue;
+				}
+
 				// Work around for templates exported during
 				// period where there was a bug in 1.2.13-1.2.15
 				if ($field_name == 'fname') {
@@ -3478,7 +3533,7 @@ function check_hash_type(string $hash_type) : mixed {
 	$local_hash_type_codes = $hash_type_codes;
 
 	foreach ($local_hash_type_codes as $type => $code) {
-		if ($code == $hash_type) {
+		if ($code === $hash_type) {
 			$current_type = $type;
 		}
 	}
@@ -3498,11 +3553,12 @@ function check_hash_version(string $hash_version) : mixed {
 	$current_version = '';
 
 	foreach ($cacti_version_codes as $version => $code) {
-		if ($version == CACTI_VERSION) {
+		if ($version === CACTI_VERSION) {
 			$current_version_code = $code;
 		}
 
-		if ($code == $hash_version) {
+		// strict, so a code such as '0e12' cannot equal the numeric-looking '0000'
+		if ($code === $hash_version) {
 			$hash_version_code = $code;
 			$current_version   = $version;
 		}
@@ -3557,7 +3613,8 @@ function xml_character_decode(mixed $text) : string {
 	}
 
 	if (function_exists('html_entity_decode')) {
-		return html_entity_decode($text, ENT_QUOTES, 'UTF-8');
+		// htmle() escapes with ENT_HTML5, which writes an apostrophe as &apos;
+		return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 	} else {
 		$trans_tbl = get_html_translation_table(HTML_ENTITIES);
 		$trans_tbl = array_flip($trans_tbl);

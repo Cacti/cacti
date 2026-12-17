@@ -27,6 +27,9 @@ require_once __DIR__ . '/TemplateExchangeFixture.php';
 require_once dirname(__DIR__, 4) . '/lib/import.php';
 require_once dirname(__DIR__, 4) . '/lib/xml.php';
 
+// the round-trip test encodes with the exporter's escaping
+require_once dirname(__DIR__, 4) . '/lib/export.php';
+
 // a data query import bumps the replication CRC defined here
 require_once dirname(__DIR__, 4) . '/lib/utility.php';
 
@@ -277,4 +280,155 @@ test('a data query import saves its suggested values and skips one without a dat
 		->and($this->conn->query('SELECT text FROM snmp_query_graph_sv')->fetchColumn())->toBe('|host_description| - Traffic')
 		->and((int) $this->conn->query('SELECT COUNT(*) FROM snmp_query_graph_rrd_sv')->fetchColumn())->toBe(0)
 		->and($log)->toContain('Import Error: Error Importing into snmp_query_graph_rrd_sv table');
+});
+
+test('an id element in an imported object never selects the row that is written', function (string $type, string $table, string $body) {
+	global $fields_data_input_edit, $fields_data_input_field_edit, $fields_data_input_field_edit_1;
+
+	if ($table === 'data_input') {
+		$this->conn->exec('DROP TABLE data_input');
+		$this->conn->exec('DROP TABLE data_input_fields');
+		template_exchange_table($this->conn, 'data_input', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_data_input_edit);
+		template_exchange_table($this->conn, 'data_input_fields', ['id INTEGER PRIMARY KEY', 'hash TEXT', 'data_input_id INTEGER', 'name TEXT'], $fields_data_input_field_edit + $fields_data_input_field_edit_1);
+	}
+
+	$this->conn->exec("INSERT INTO $table (id, hash, name) VALUES (1, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'Existing One'), (2, 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'Existing Two')");
+
+	$hash = template_import_hash($type, 'cccccccccccccccccccccccccccccccc');
+	$xml  = "<cacti><$hash><id>1</id><hash>bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb</hash><name>Imported</name>$body</$hash></cacti>";
+
+	$info = import_xml_data($xml, false, 1);
+	$rows = $this->conn->query("SELECT id, hash, name FROM $table ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+
+	expect($info[$type][0]['type'])->toBe('new')
+		->and($info[$type][0]['result'])->toBe('success')
+		->and(array_map(fn ($row) => [(int) $row['id'], $row['hash'], $row['name']], $rows))->toBe([
+			[1, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'Existing One'],
+			[2, 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'Existing Two'],
+			[3, 'cccccccccccccccccccccccccccccccc', 'Imported'],
+		]);
+})->with([
+	'cdef'              => ['cdef', 'cdef', '<items></items>'],
+	'vdef'              => ['vdef', 'vdef', '<items></items>'],
+	'gprint preset'     => ['gprint_preset', 'graph_templates_gprint', '<gprint_text>%8.2lf</gprint_text>'],
+	'device template'   => ['host_template', 'host_template', '<graph_templates></graph_templates><data_queries></data_queries>'],
+	'data query'        => ['data_query', 'snmp_query', '<xml_path></xml_path><graphs></graphs>'],
+	'data input method' => ['data_input_method', 'data_input', '<type_id>1</type_id><input_string></input_string><fields></fields>'],
+]);
+
+test('an imported child row stays attached to the object it was imported with', function () {
+	global $fields_data_input_edit, $fields_data_input_field_edit, $fields_data_input_field_edit_1;
+
+	$this->conn->exec("INSERT INTO snmp_query (id, hash, name) VALUES (1, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'Existing')");
+	$this->conn->exec("INSERT INTO snmp_query_graph (id, hash, snmp_query_id, name) VALUES (1, 'dddddddddddddddddddddddddddddddd', 1, 'Existing Graph')");
+
+	$query = template_import_hash('data_query', 'cccccccccccccccccccccccccccccccc');
+	$graph = template_import_hash('data_query_graph', 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee');
+	$xml   = "<cacti><$query><name>Imported</name><xml_path></xml_path><graphs><$graph><id>1</id><snmp_query_id>1</snmp_query_id>"
+		. '<name>Imported Graph</name><graph_template_id></graph_template_id><rrd></rrd><sv_graph></sv_graph><sv_data_source></sv_data_source>'
+		. "</$graph></graphs></$query></cacti>";
+
+	import_xml_data($xml, false, 1);
+
+	expect($this->conn->query('SELECT id, snmp_query_id, name FROM snmp_query_graph ORDER BY id')->fetchAll(PDO::FETCH_NUM))->toEqual([
+		[1, 1, 'Existing Graph'],
+		[2, 2, 'Imported Graph'],
+	]);
+
+	$this->conn->exec('DROP TABLE data_input');
+	$this->conn->exec('DROP TABLE data_input_fields');
+	template_exchange_table($this->conn, 'data_input', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_data_input_edit);
+	template_exchange_table($this->conn, 'data_input_fields', ['id INTEGER PRIMARY KEY', 'hash TEXT', 'data_input_id INTEGER', 'name TEXT'], $fields_data_input_field_edit + $fields_data_input_field_edit_1);
+	$this->conn->exec("INSERT INTO data_input (id, hash, name) VALUES (1, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'Existing')");
+	$this->conn->exec("INSERT INTO data_input_fields (id, hash, data_input_id, name) VALUES (1, 'dddddddddddddddddddddddddddddddd', 1, 'Existing Field')");
+
+	$input = template_import_hash('data_input_method', 'cccccccccccccccccccccccccccccccc');
+	$field = template_import_hash('data_input_field', 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee');
+	$xml   = "<cacti><$input><name>Imported</name><type_id>1</type_id><input_string></input_string><fields><$field>"
+		. '<id>1</id><data_input_id>1</data_input_id><name>Imported Field</name><data_name>out</data_name><input_output>out</input_output>'
+		. "</$field></fields></$input></cacti>";
+
+	import_xml_data($xml, false, 1);
+
+	expect($this->conn->query('SELECT id, data_input_id, name FROM data_input_fields ORDER BY id')->fetchAll(PDO::FETCH_NUM))->toEqual([
+		[1, 1, 'Existing Field'],
+		[2, 2, 'Imported Field'],
+	]);
+});
+
+test('an imported data source profile never overwrites an existing RRA by id', function () {
+	$this->conn->exec('CREATE TABLE data_source_profiles_cf (data_source_profile_id INTEGER, consolidation_function_id INTEGER, PRIMARY KEY (data_source_profile_id, consolidation_function_id))');
+	$this->conn->exec("INSERT INTO data_source_profiles_rra (id, data_source_profile_id, name, steps) VALUES (1, 9, 'Existing', 1)");
+
+	$hash = template_import_hash('data_source_profile', '55555555555555555555555555555555');
+	$xml  = "<cacti><$hash><name>Imported</name><step>300</step><cf_items>1</cf_items>"
+		. "<items><rra_1><id>1</id><name>Daily</name><steps>12</steps></rra_1></items></$hash></cacti>";
+
+	import_xml_data($xml, true, 1);
+
+	expect($this->conn->query('SELECT id, data_source_profile_id, name, steps FROM data_source_profiles_rra ORDER BY id')->fetchAll(PDO::FETCH_NUM))->toEqual([
+		[1, 9, 'Existing', 1],
+		[2, 1, 'Daily', 12],
+	]);
+});
+
+test('a hash version only matches a version code character for character', function (string $code) {
+	$GLOBALS['import_messages'] = [];
+
+	$version = true;
+
+	template_exchange_capture_log(function () use ($code, &$version) {
+		$version = check_hash_version($code);
+	});
+
+	expect($version)->toBeFalse()
+		->and($GLOBALS['import_messages'])->toBe([16])
+		->and(parse_xml_hash('hash_05' . $code . 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'))->toBeFalse();
+})->with([
+	'exponent'      => ['0e12'],
+	'zero exponent' => ['0e00'],
+]);
+
+test('a hash version code still resolves to its release', function () {
+	expect(check_hash_version('0000'))->toBe('0.8.4')
+		->and(check_hash_version(substr(get_hash_version('cdef'), 2)))->toBeString();
+});
+
+test('text the exporter escaped decodes back to the original', function (string $text) {
+	expect(xml_character_decode(xml_character_encode($text)))->toBe($text);
+})->with([
+	'apostrophe'   => ["it's"],
+	'quote'        => ['say "hi"'],
+	'ampersand'    => ['a & b'],
+	'angle'        => ['<x>'],
+	'grave accent' => ['`uptime`'],
+]);
+
+test('an imported graph template input stays attached to the imported graph template', function () {
+	global $struct_graph, $struct_graph_item, $fields_graph_template_input_edit;
+
+	foreach (['graph_templates', 'graph_templates_item', 'graph_template_input'] as $table) {
+		$this->conn->exec("DROP TABLE $table");
+	}
+
+	$this->conn->exec('CREATE TABLE graph_templates (id INTEGER PRIMARY KEY, hash TEXT, name TEXT, class TEXT, version TEXT, multiple TEXT, test_source TEXT)');
+	template_exchange_table($this->conn, 'graph_templates_graph', ['id INTEGER PRIMARY KEY', 'local_graph_id INTEGER DEFAULT 0', 'graph_template_id INTEGER'], $struct_graph + array_combine(array_map(fn ($field) => 't_' . $field, array_keys($struct_graph)), $struct_graph));
+	template_exchange_table($this->conn, 'graph_templates_item', ['id INTEGER PRIMARY KEY', 'hash TEXT', 'local_graph_id INTEGER DEFAULT 0', 'graph_template_id INTEGER', 'local_graph_template_item_id INTEGER DEFAULT 0'], $struct_graph_item);
+	template_exchange_table($this->conn, 'graph_template_input', ['id INTEGER PRIMARY KEY', 'hash TEXT', 'graph_template_id INTEGER'], $fields_graph_template_input_edit);
+	$this->conn->exec('CREATE TABLE graph_template_input_defs (graph_template_input_id INTEGER, graph_template_item_id INTEGER, PRIMARY KEY (graph_template_input_id, graph_template_item_id))');
+	$this->conn->exec("INSERT INTO graph_templates (id, hash, name) VALUES (1, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'Existing')");
+	$this->conn->exec("INSERT INTO graph_template_input (id, hash, graph_template_id, name) VALUES (1, 'dddddddddddddddddddddddddddddddd', 1, 'Existing Input')");
+
+	$template = template_import_hash('graph_template', 'cccccccccccccccccccccccccccccccc');
+	$item     = template_import_hash('graph_template_item', 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee');
+	$input    = template_import_hash('graph_template_input', 'ffffffffffffffffffffffffffffffff');
+	$xml      = "<cacti><$template><name>Imported</name><graph><title>Imported</title></graph><items><$item><sequence>1</sequence></$item></items>"
+		. "<inputs><$input><id>1</id><graph_template_id>1</graph_template_id><name>Imported Input</name><column_name>color_id</column_name><items>$item</items></$input></inputs></$template></cacti>";
+
+	import_xml_data($xml, false, 1);
+
+	expect($this->conn->query('SELECT id, graph_template_id, name FROM graph_template_input ORDER BY id')->fetchAll(PDO::FETCH_NUM))->toEqual([
+		[1, 1, 'Existing Input'],
+		[2, 2, 'Imported Input'],
+	]);
 });
