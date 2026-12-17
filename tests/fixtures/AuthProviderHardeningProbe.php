@@ -28,6 +28,10 @@ foreach (['cacti_password_algorithm', 'cacti_password_decoy_for', 'cacti_passwor
 $mode          = $argv[1];
 $verifications = 0;
 function read_config_option($name) {
+	if ($name === 'secpass_forceold' && str_starts_with($GLOBALS['mode'], 'rules')) {
+		return 'on';
+	}
+
 	return $name === 'base_url' ? 'https://cacti.fixture' : '';
 }
 function auth_checkclear_lockout(string $username,int $realm):void {
@@ -40,7 +44,25 @@ function db_column_exists($table,$column) {
 }
 function auth_process_lockout(string $username,int $realm):void {
 }
+function secpass_login_expiry_check(int $user_id,int $now):bool {
+	return true;
+}
+function secpass_check_pass($password) {
+	return 'not ok';
+}
+function db_execute_prepared($sql,$params = []) {
+	$GLOBALS['writes'][] = strtok(trim($sql), ' ') . ' ' . implode(',', $params);
+
+	return true;
+}
+function raise_message($name,$message = '',$level = 0) {
+	$GLOBALS['raised'][] = $name;
+}
 function db_fetch_row_prepared($sql,$params = []) {
+	if (str_starts_with($GLOBALS['mode'], 'rules')) {
+		return ['id'=>1, 'username'=>'fixture', 'password'=>password_hash('ordinary fixture password', PASSWORD_DEFAULT), 'enabled'=>'on', 'password_change'=>$GLOBALS['mode'] === 'rules-change' ? 'on' : ($GLOBALS['mode'] === 'rules-null' ? null : '')];
+	}
+
 	if ($GLOBALS['mode'] === 'disabled') {
 		return ['id'=>1, 'username'=>'fixture', 'password'=>'', 'enabled'=>''];
 	}
@@ -94,5 +116,11 @@ if (str_starts_with($mode,'saml')) {
 	require $root . '/lib/Auth/LocalAuthLoginProvider.php';
 	$provider = new Cacti\Auth\LocalAuthLoginProvider();
 	$result   = (new ReflectionMethod($provider,'verifyCredential'))->invoke($provider,'fixture',str_starts_with($mode,'empty') ? '' : 'ordinary fixture password');
+
+	if (str_starts_with($mode, 'rules')) {
+		print json_encode(['signed_in'=>$result !== [], 'message'=>$error_msg, 'writes'=>$GLOBALS['writes'] ?? [], 'raised'=>$GLOBALS['raised'] ?? []],JSON_THROW_ON_ERROR) . "\n";
+
+		exit;
+	}
 	print json_encode(['result'=>$result, 'message'=>$error_msg, 'verifications'=>$verifications, 'costs'=>$GLOBALS['costs'] ?? []],JSON_THROW_ON_ERROR) . "\n";
 }

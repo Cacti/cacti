@@ -28,6 +28,31 @@ use Symfony\Component\Validator\Constraints as Assert;
 require_once __DIR__ . '/ip.php';
 
 /**
+ * automation_rule_item_belongs_to - checks that a rule item belongs to the rule that a
+ * request names, and tells the user when it does not
+ *
+ * @param int $item_id   The rule item
+ * @param int $rule_id   The rule that must own the item
+ * @param int $rule_type One of the AUTOMATION_RULE_TYPE_* constants
+ *
+ * @return bool True when the rule owns the item
+ */
+function automation_rule_item_belongs_to(int $item_id, int $rule_id, int $rule_type) : bool {
+	$parent  = ['rule_id' => $rule_id];
+	$message = __('The Rule Item no longer exists or does not belong to this Rule.');
+
+	if ($rule_type === AUTOMATION_RULE_TYPE_GRAPH_ACTION) {
+		return item_belongs_to_parent('automation_graph_rule_items', $item_id, $parent, $message);
+	}
+
+	if ($rule_type === AUTOMATION_RULE_TYPE_TREE_ACTION) {
+		return item_belongs_to_parent('automation_tree_rule_items', $item_id, $parent, $message);
+	}
+
+	return item_belongs_to_parent('automation_match_rule_items', $item_id, $parent + ['rule_type' => $rule_type], $message);
+}
+
+/**
  * Creates a filter for tree devices.
  *
  * @param string $rows_label Optional. The label for the rows. Default is an empty string.

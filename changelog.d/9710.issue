@@ -1,0 +1,1 @@
+Let the Spike Kill purge remove only files that Spike Kill made, and never an RRDfile that a Data Source uses

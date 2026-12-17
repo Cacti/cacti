@@ -159,6 +159,19 @@ function form_save() : void {
 		gfrv('graph_template_id');
 		// ====================================================
 
+		// a stale or altered form must not overwrite the row of another parent
+		if (!ierv('id') && (int) db_fetch_cell_prepared('SELECT snmp_query_id
+			FROM snmp_query_graph
+			WHERE id = ?',
+			[grv('id')]) !== (int) grv('snmp_query_id')) {
+			raise_message('data_query_graph_mismatch', __('The associated Graph Template no longer exists or does not belong to this Data Query.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_redirect('data_queries.php', [
+				'action' => 'edit',
+				'id'     => grv('snmp_query_id'),
+			]);
+		}
+
 		$save['id']                = grv('id');
 		$save['hash']              = get_hash_data_query(gnrv('id'), 'data_query_graph');
 		$save['snmp_query_id']     = grv('snmp_query_id');
@@ -416,11 +429,29 @@ function form_actions() : void {
 	}
 }
 
+/**
+ * data_query_suggested_value_belongs_to - checks that a suggested value belongs to the
+ * Graph Template association that a request names, and tells the user when it does not
+ *
+ * @param string $table               snmp_query_graph_sv or snmp_query_graph_rrd_sv
+ * @param int    $id                  The suggested value
+ * @param int    $snmp_query_graph_id The association that must own it
+ *
+ * @return bool True when the association owns the suggested value
+ */
+function data_query_suggested_value_belongs_to(string $table, int $id, int $snmp_query_graph_id) : bool {
+	return item_belongs_to_parent($table, $id, ['snmp_query_graph_id' => $snmp_query_graph_id], __('The Suggested Value no longer exists or does not belong to this Graph Template.'));
+}
+
 function data_query_item_movedown_gsv() : void {
 	// ================= input validation =================
 	gfrv('id');
 	gfrv('snmp_query_graph_id');
 	// ====================================================
+
+	if (!data_query_suggested_value_belongs_to('snmp_query_graph_sv', (int) grv('id'), (int) grv('snmp_query_graph_id'))) {
+		return;
+	}
 
 	move_item_down('snmp_query_graph_sv', grv('id'), ['snmp_query_graph_id' => grv('snmp_query_graph_id'), 'field_name' => gnrv('field_name')]);
 }
@@ -431,13 +462,22 @@ function data_query_item_moveup_gsv() : void {
 	gfrv('snmp_query_graph_id');
 	// ====================================================
 
+	if (!data_query_suggested_value_belongs_to('snmp_query_graph_sv', (int) grv('id'), (int) grv('snmp_query_graph_id'))) {
+		return;
+	}
+
 	move_item_up('snmp_query_graph_sv', grv('id'), ['snmp_query_graph_id' => grv('snmp_query_graph_id'), 'field_name' => gnrv('field_name')]);
 }
 
 function data_query_item_remove_gsv() : void {
 	// ================= input validation =================
 	gfrv('id');
+	gfrv('snmp_query_graph_id');
 	// ====================================================
+
+	if (!data_query_suggested_value_belongs_to('snmp_query_graph_sv', (int) grv('id'), (int) grv('snmp_query_graph_id'))) {
+		return;
+	}
 
 	db_execute_prepared('DELETE FROM snmp_query_graph_sv
 		WHERE id = ?',
@@ -451,6 +491,10 @@ function data_query_item_movedown_dssv() : void {
 	gfrv('snmp_query_graph_id');
 	// ====================================================
 
+	if (!data_query_suggested_value_belongs_to('snmp_query_graph_rrd_sv', (int) grv('id'), (int) grv('snmp_query_graph_id'))) {
+		return;
+	}
+
 	move_item_down('snmp_query_graph_rrd_sv', grv('id'), ['data_template_id' => grv('data_template_id'), 'snmp_query_graph_id' => grv('snmp_query_graph_id'), 'field_name' => gnrv('field_name')]);
 }
 
@@ -460,6 +504,10 @@ function data_query_item_moveup_dssv() : void {
 	gfrv('data_template_id');
 	gfrv('snmp_query_graph_id');
 	// ====================================================
+
+	if (!data_query_suggested_value_belongs_to('snmp_query_graph_rrd_sv', (int) grv('id'), (int) grv('snmp_query_graph_id'))) {
+		return;
+	}
 
 	move_item_up('snmp_query_graph_rrd_sv', grv('id'), ['data_template_id' => grv('data_template_id'), 'snmp_query_graph_id' => grv('snmp_query_graph_id'), 'field_name' => gnrv('field_name')]);
 }
@@ -520,7 +568,12 @@ function data_query_sv_check_sequences(string $type, int $snmp_query_graph_id, s
 function data_query_item_remove_dssv() : void {
 	// ================= input validation =================
 	gfrv('id');
+	gfrv('snmp_query_graph_id');
 	// ====================================================
+
+	if (!data_query_suggested_value_belongs_to('snmp_query_graph_rrd_sv', (int) grv('id'), (int) grv('snmp_query_graph_id'))) {
+		return;
+	}
 
 	db_execute_prepared('DELETE
 		FROM snmp_query_graph_rrd_sv
@@ -564,39 +617,17 @@ function data_query_item_remove_confirm() : void {
 	html_end_box();
 
 	form_end();
-
-	?>
-	<script type='text/javascript'>
-	$(function() {
-		$('#continue').click(function(data) {
-			var options = {
-				url: 'data_queries.php?action=item_remove',
-				funcEnd: 'removeDataQueryItemFinalize',
-			}
-
-			var data = {
-				__csrf_magic: csrfMagicToken,
-				snmp_query_id: <?php print gfrv('snmp_query_id'); ?>,
-				id: <?php print gfrv('id'); ?>
-			}
-
-			postUrl(options, data);
-
-		});
-	});
-
-	function removeDataQueryItemFinalize(data) {
-		$('#cdialog').dialog('close');
-		loadUrl({url:'data_queries.php?action=edit&id=<?php print gfrv('snmp_query_id'); ?>'})
-	}
-	</script>
-	<?php
 }
 
 function data_query_item_remove() : void {
 	// ================= input validation =================
 	gfrv('id');
+	gfrv('snmp_query_id');
 	// ====================================================
+
+	if (!item_belongs_to_parent('snmp_query_graph', (int) grv('id'), ['snmp_query_id' => grv('snmp_query_id')], __('The associated Graph Template no longer exists or does not belong to this Data Query.'))) {
+		return;
+	}
 
 	db_execute_prepared('DELETE
 		FROM snmp_query_graph
@@ -1275,7 +1306,7 @@ function data_query_edit() : void {
 
 					applySkin();
 
-					$('#continue').click(function(data) {
+					$('#continue').rebind('click', function(data) {
 						$.post('data_queries.php?action=item_remove', {
 							__csrf_magic: csrfMagicToken,
 							snmp_query_id: snmp_query_id,

@@ -3139,7 +3139,7 @@ function get_script_query_path(string $args, string $script_path, int $host_id) 
 			 * contain one, so they keep their value unmodified. */
 			$strip_env = (str_contains($part, '|host_hostname|') || str_contains($part, '|host_management_ip|'));
 
-			$part = substitute_host_data($part, '|', '|', $host_id);
+			$part = substitute_host_data($part, '|', '|', $host_id, true);
 
 			/* GHSA-rjvj-r52f-8v5q: a rogue device's SNMP index or system field
 			 * reaches here; on Windows cmd.exe would interpret & | ^ < > ( ) it

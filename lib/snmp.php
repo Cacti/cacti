@@ -214,7 +214,7 @@ function cacti_snmp_session(string $hostname, mixed $community, mixed $version, 
 	/* A device the native ext-snmp session cannot serve - php-snmp not installed,
 	   or an SNMPv3 auth/privacy protocol this PHP rejects (e.g. AES-256 before PHP
 	   8.6) - uses a binary-delegating session that routes to the Net-SNMP binary. */
-	if (!CACTI_PHP_SNMP ||
+	if (!CACTI_PHP_SNMP || snmp_host_requires_binary($hostname) ||
 		($version == 3 && !snmp_php_v3_protocols_supported($auth_proto, $priv_proto))) {
 		return new CactiSnmpBinarySession([
 			'hostname'   => $hostname,
@@ -251,7 +251,7 @@ function cacti_snmp_session(string $hostname, mixed $community, mixed $version, 
 	$timeout_us = (int) ($timeout_ms * 1000);
 
 	try {
-		$session = new CactiSnmpNativeSession($version, snmp_format_agent($hostname, is_numeric($port) ? (int) $port : 161), ($version == 3 ? $auth_user : $community), $timeout_us, $retries);
+		$session = new CactiSnmpNativeSession($version, snmp_format_native_agent($hostname, is_numeric($port) ? (int) $port : 161), ($version == 3 ? $auth_user : $community), $timeout_us, $retries);
 	} catch (Throwable $e) {
 		return false;
 	}
@@ -428,7 +428,7 @@ function cacti_snmp_get(string $hostname, mixed $community, string $oid, mixed $
 		return 'U';
 	}
 
-	if (snmp_get_method('get', $version, $context, $engineid, $value_output_format, auth_proto: $auth_proto, priv_proto: $priv_proto) == SNMP_METHOD_PHP) {
+	if (snmp_get_method('get', $version, $context, $engineid, $value_output_format, auth_proto: $auth_proto, priv_proto: $priv_proto, hostname: $hostname) == SNMP_METHOD_PHP) {
 		// make sure snmp* is verbose so we can see what types of data we are getting back
 		snmp_set_quick_print(false);
 
@@ -455,9 +455,9 @@ function cacti_snmp_get(string $hostname, mixed $community, string $oid, mixed $
 			if ($native_get !== null) {
 				$snmp_value = $native_get();
 			} elseif ($version == '1') {
-				$snmp_value = @snmpget(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmpget(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} elseif ($version == '2') {
-				$snmp_value = @snmp2_get(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmp2_get(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} else {
 				if ($priv_proto == '[None]' || $priv_pass == '') {
 					$sec_level  = ($auth_pass == '' || $auth_proto == '[None]') ? 'noAuthNoPriv' : 'authNoPriv';
@@ -466,7 +466,7 @@ function cacti_snmp_get(string $hostname, mixed $community, string $oid, mixed $
 					$sec_level = 'authPriv';
 				}
 
-				$snmp_value = @snmp3_get(snmp_format_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
+				$snmp_value = @snmp3_get(snmp_format_native_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
 			}
 		} catch (Throwable $ex) {
 			$snmp_error = $ex->getMessage();
@@ -565,7 +565,7 @@ function cacti_snmp_get_raw(string $hostname, mixed $community, string $oid, mix
 		return 'U';
 	}
 
-	if (snmp_get_method('get', $version, $context, $engineid, $value_output_format, auth_proto: $auth_proto, priv_proto: $priv_proto) == SNMP_METHOD_PHP) {
+	if (snmp_get_method('get', $version, $context, $engineid, $value_output_format, auth_proto: $auth_proto, priv_proto: $priv_proto, hostname: $hostname) == SNMP_METHOD_PHP) {
 		$snmp_value = false;
 
 		/* make sure snmp* is verbose so we can see what types of data
@@ -582,9 +582,9 @@ function cacti_snmp_get_raw(string $hostname, mixed $community, string $oid, mix
 			if ($native_get !== null) {
 				$snmp_value = $native_get();
 			} elseif ($version == '1') {
-				$snmp_value = @snmpget(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmpget(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} elseif ($version == '2') {
-				$snmp_value = @snmp2_get(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmp2_get(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} else {
 				if ($priv_proto == '[None]' || $priv_pass == '') {
 					$sec_level  = ($auth_pass == '' || $auth_proto == '[None]') ? 'noAuthNoPriv' : 'authNoPriv';
@@ -593,7 +593,7 @@ function cacti_snmp_get_raw(string $hostname, mixed $community, string $oid, mix
 					$sec_level = 'authPriv';
 				}
 
-				$snmp_value = @snmp3_get(snmp_format_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
+				$snmp_value = @snmp3_get(snmp_format_native_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
 			}
 		} catch (Throwable $ex) {
 			$snmp_error = $ex->getMessage();
@@ -670,7 +670,7 @@ function cacti_snmp_getnext(string $hostname, mixed $community, mixed $oid, mixe
 		return 'U';
 	}
 
-	if (snmp_get_method('getnext', $version, $context, $engineid, $value_output_format, auth_proto: $auth_proto, priv_proto: $priv_proto) == SNMP_METHOD_PHP) {
+	if (snmp_get_method('getnext', $version, $context, $engineid, $value_output_format, auth_proto: $auth_proto, priv_proto: $priv_proto, hostname: $hostname) == SNMP_METHOD_PHP) {
 		$snmp_value = false;
 
 		// make sure snmp* is verbose so we can see what types of data we are getting back
@@ -682,9 +682,9 @@ function cacti_snmp_getnext(string $hostname, mixed $community, mixed $oid, mixe
 			if ($native_get !== null) {
 				$snmp_value = $native_get();
 			} elseif ($version == '1') {
-				$snmp_value = @snmpgetnext(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmpgetnext(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} elseif ($version == '2') {
-				$snmp_value = @snmp2_getnext(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
+				$snmp_value = @snmp2_getnext(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} else {
 				if ($priv_proto == '[None]' || $priv_pass == '') {
 					$sec_level  = ($auth_pass == '' || $auth_proto == '[None]') ? 'noAuthNoPriv' : 'authNoPriv';
@@ -693,7 +693,7 @@ function cacti_snmp_getnext(string $hostname, mixed $community, mixed $oid, mixe
 					$sec_level = 'authPriv';
 				}
 
-				$snmp_value = @snmp3_getnext(snmp_format_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
+				$snmp_value = @snmp3_getnext(snmp_format_native_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
 			}
 		} catch (Throwable $ex) {
 			$snmp_error = $ex->getMessage();
@@ -1208,7 +1208,7 @@ function cacti_snmp_walk(string $hostname, mixed $community, string $oid, mixed 
 
 	$path_snmpbulkwalk = read_config_option('path_snmpbulkwalk');
 
-	if (snmp_get_method('walk', $version, $context, $engineid, $value_output_format) == SNMP_METHOD_PHP) {
+	if (snmp_get_method('walk', $version, $context, $engineid, $value_output_format, hostname: $hostname) == SNMP_METHOD_PHP) {
 		/* make sure snmp* is verbose so we can see what types of data
 		we are getting back */
 
@@ -1224,9 +1224,9 @@ function cacti_snmp_walk(string $hostname, mixed $community, string $oid, mixed 
 		snmp_set_quick_print(false);
 
 		if ($version == '1') {
-			$temp_array = snmprealwalk($hostname . ':' . $port, $community, $oid, $timeout_us, $retries);
+			$temp_array = snmprealwalk(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 		} elseif ($version == 2) {
-			$temp_array = snmp2_real_walk($hostname . ':' . $port, $community, $oid, $timeout_us, $retries);
+			$temp_array = snmp2_real_walk(snmp_format_native_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 		}
 
 		// check for bad entries
@@ -1594,8 +1594,13 @@ function snmp_escape_string(string $string, string $server_os = CACTI_SERVER_OS)
  */
 function snmp_get_method(string $type = 'walk', mixed $version = 1, mixed $context = '', mixed $engineid = '',
 	int $value_output_format = SNMP_STRING_OUTPUT_GUESS, bool $php_snmp = CACTI_PHP_SNMP, mixed $auth_proto = '',
-	mixed $priv_proto = '') : int {
+	mixed $priv_proto = '', string $hostname = '') : int {
 	if (!$php_snmp) {
+		return SNMP_METHOD_BINARY;
+	}
+
+	// ext-snmp cannot open a tcp: or tcp6: transport target.
+	if (snmp_host_requires_binary($hostname)) {
 		return SNMP_METHOD_BINARY;
 	}
 
@@ -1826,6 +1831,44 @@ function snmp_format_agent($hostname, $port) {
 	/* only an IPv6 literal needs bracketing; an IPv4 or DNS target with a
 	   non-default port is a plain host:port that net-snmp parses directly */
 	return $hostname . ':' . $port;
+}
+
+/**
+ * Whether a device host carries a tcp: or tcp6: transport prefix. ext-snmp has
+ * no way to express those, so such a device is polled through the Net-SNMP binary.
+ *
+ * @param string $hostname Device hostname, possibly transport-prefixed.
+ *
+ * @return bool True when the host uses a tcp or tcp6 transport.
+ */
+function snmp_host_requires_binary($hostname) {
+	return (bool) preg_match('/^\s*tcp6?:/i', (string) $hostname);
+}
+
+/**
+ * Build the agent target for ext-snmp. PHP's SNMP extension does not parse a
+ * Net-SNMP transport prefix: it reads everything before the first colon as the
+ * hostname. A udp: or udp6: prefix is therefore dropped, leaving the host and
+ * port, and the port is never appended twice.
+ *
+ * @param string $hostname Device hostname or IP (may carry a udp:/udp6: prefix).
+ * @param mixed  $port     SNMP port.
+ *
+ * @return string The agent target without the udp/udp6 prefix.
+ */
+function snmp_format_native_agent($hostname, $port) {
+	$hostname = trim((string) $hostname);
+
+	if (preg_match('/^udp6?:(.*)$/i', $hostname, $m)) {
+		$hostname = $m[1];
+
+		// host:port already carries its port (one colon only, so not an IPv6 literal)
+		if (preg_match('/^[^:\[\]]+:\d+$/', $hostname)) {
+			return $hostname;
+		}
+	}
+
+	return snmp_format_agent($hostname, $port);
 }
 
 function snmp_format_target(string $hostname, int|string $port = 161) : string {
@@ -2202,7 +2245,7 @@ function cacti_snmp_get_multi($hostname, $community, $oids, $version, $auth_user
 	/* The array-OID form only exists on the procedural ext-snmp path; anything
 	 * that must use the binary (hex output, no ext-snmp) is served one OID at a
 	 * time through the usual single get. */
-	if (snmp_get_method('get', $version, $context, $engineid, $value_output_format, auth_proto: $auth_proto, priv_proto: $priv_proto) != SNMP_METHOD_PHP || !function_exists('snmpget')) {
+	if (snmp_get_method('get', $version, $context, $engineid, $value_output_format, auth_proto: $auth_proto, priv_proto: $priv_proto, hostname: $hostname) != SNMP_METHOD_PHP || !function_exists('snmpget')) {
 		$results = [];
 
 		foreach ($oids as $oid) {
@@ -2221,7 +2264,7 @@ function cacti_snmp_get_multi($hostname, $community, $oids, $version, $auth_user
 	}
 
 	$timeout_us  = (int) ($timeout_ms * 1000);
-	$agent       = snmp_format_agent($hostname, $port);
+	$agent       = snmp_format_native_agent($hostname, $port);
 	$auth_native = '';
 	$priv_native = '';
 	$sec_level   = '';

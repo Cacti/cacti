@@ -805,24 +805,6 @@ parameters:
 			path: cli/genkey.php
 
 		-
-			message: '#^Part \$author \(list\<mixed\>\|string\|false\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: cli/genkey.php
-
-		-
-			message: '#^Part \$email \(list\<mixed\>\|string\|false\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: cli/genkey.php
-
-		-
-			message: '#^Part \$homepage \(list\<mixed\>\|string\|false\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: cli/genkey.php
-
-		-
 			message: '#^Argument of an invalid type list\<mixed\>\|string supplied for foreach, only iterables are supported\.$#'
 			identifier: foreach.nonIterable
 			count: 1
@@ -3461,24 +3443,6 @@ parameters:
 			identifier: argument.type
 			count: 6
 			path: lib/ldap.php
-
-		-
-			message: '#^Call to an undefined method object\:\:prepare\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: lib/package.php
-
-		-
-			message: '#^Cannot access offset ''info'' on array\|false\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: lib/package.php
-
-		-
-			message: '#^Cannot access offset ''key'' on array\|false\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: lib/package.php
 
 		-
 			message: '#^Method Net_Ping\:\:seteuid\(\) should return int but returns int\|string\.$#'
