@@ -6964,6 +6964,10 @@ msgid "Data Source Item field holds a value the Data Source form would reject."
 msgstr ""
 
 #: include/global_arrays.php
+msgid "XML: A CDEF item names an inherited CDEF that is invalid or cannot be found."
+msgstr ""
+
+#: include/global_arrays.php
 msgid "Data Input Saved.  You must update the Data Templates referencing this Data Input Method before creating Graphs or Data Sources."
 msgstr ""
 

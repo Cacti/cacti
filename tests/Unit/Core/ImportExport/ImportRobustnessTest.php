@@ -28,6 +28,7 @@ test('template and package import', function (string $case): void {
 	'tells a plain input string from an encoded one'      => ['input-string'],
 	'does not store a path outside the install'           => ['xml-path'],
 	'links inherited CDEFs'                               => ['cdef-inherit'],
+	'refuses a file with a damaged CDEF and says why'     => ['cdef-damaged-file'],
 	'stores the default profile'                          => ['default-profile'],
 	'gives a new profile to every Data Template using it' => ['new-profile'],
 	'names every type'                                    => ['friendly-names'],

@@ -496,6 +496,30 @@ $cases['cdef-inherit'] = function () : void {
 	$GLOBALS['preview_only'] = false;
 };
 
+$cases['cdef-damaged-file'] = function () : void {
+	$outer   = object_hash('cdef', 'c');
+	$item    = object_hash('cdef_item', 'e');
+	$missing = object_hash('cdef', 'f');
+
+	foreach (['preview' => true, 'import' => false] as $mode => $preview) {
+		$conn = database(template_tables([
+			'cdef_items' => "id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT DEFAULT '', cdef_id INTEGER, sequence INTEGER DEFAULT 0, type INTEGER DEFAULT 0, value TEXT DEFAULT ''",
+		]));
+		$GLOBALS['fields_cdef_edit'] = ['name' => []];
+		$GLOBALS['preview_only']     = $preview;
+		$GLOBALS['import_messages']  = [];
+
+		// the inherited CDEF is in neither the file nor the database
+		$xml = "<cacti><$outer><name>Outer</name><items><$item><sequence>1</sequence><type>5</type><value>$missing</value></$item></items></$outer></cacti>";
+
+		check(\import_xml_data($xml, false, 1) === false, "The $mode accepted a CDEF whose inherited CDEF is missing");
+		check(in_array(46, $GLOBALS['import_messages'], true), "The $mode did not say why it refused the file");
+		check((int) $conn->query('SELECT COUNT(*) FROM cdef')->fetchColumn() === 0, "The $mode left the damaged CDEF behind");
+	}
+
+	$GLOBALS['preview_only'] = false;
+};
+
 $cases['default-profile'] = function () : void {
 	$conn = database(template_tables([
 		'data_source_profiles'                => "id INTEGER PRIMARY KEY, hash TEXT DEFAULT '', name TEXT DEFAULT '', step INTEGER, heartbeat INTEGER, `default` TEXT DEFAULT ''",
