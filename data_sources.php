@@ -166,22 +166,26 @@ function form_save() {
 
 		$local_data_id = sql_save($save, 'data_local');
 
-		change_data_template($local_data_id, get_request_var('data_template_id'));
+		if ($local_data_id) {
+			change_data_template($local_data_id, get_request_var('data_template_id'));
 
-		/* update the title cache */
-		update_data_source_title_cache($local_data_id);
+			/* update the title cache */
+			update_data_source_title_cache($local_data_id);
 
-		/* update host data */
-		if (!isempty_request_var('host_id')) {
-			push_out_host(get_request_var('host_id'), $local_data_id);
-		}
+			/* update host data */
+			if (!isempty_request_var('host_id')) {
+				push_out_host(get_request_var('host_id'), $local_data_id);
+			}
 
-		if (empty($save['id'])) {
-			/**
-			 * Save the last time a data source was created/updated
-			 * for Caching.
-			 */
-			set_config_option('time_last_change_data_source', time());
+			if (empty($save['id'])) {
+				/**
+				 * Save the last time a data source was created/updated
+				 * for Caching.
+				 */
+				set_config_option('time_last_change_data_source', time());
+			}
+		} else {
+			raise_message(2);
 		}
 	}
 
@@ -274,25 +278,27 @@ function form_save() {
 		if (!is_error_message()) {
 			$local_data_id = sql_save($save1, 'data_local');
 
-			$save2['local_data_id'] = $local_data_id;
-			$data_template_data_id = sql_save($save2, 'data_template_data');
+			if ($local_data_id) {
+				$save2['local_data_id'] = $local_data_id;
+				$data_template_data_id  = sql_save($save2, 'data_template_data');
+
+				/**
+				 * Save the last time a data source was created/updated
+				 * for Caching.
+				 */
+				set_config_option('time_last_change_data_source', time());
+			} else {
+				$data_template_data_id = false;
+			}
 
 			if ($data_template_data_id) {
 				raise_message(1);
-
-				if (empty($save['id'])) {
-					/**
-					 * Save the last time a data source was created/updated
-					 * for Caching.
-					 */
-					set_config_option('time_last_change_data_source', time());
-				}
 			} else {
 				raise_message(2);
 			}
 		}
 
-		if (!is_error_message()) {
+		if (!is_error_message() && $local_data_id) {
 			/* if this is a new data source and a template has been selected, skip item creation this time
 			otherwise it throws off the template creation because of the NULL data */
 			if (!isempty_request_var('local_data_id') || isempty_request_var('data_template_id')) {
@@ -365,7 +371,7 @@ function form_save() {
 			}
 		}
 
-		if (!is_error_message()) {
+		if (!is_error_message() && $local_data_id) {
 			if (get_request_var('data_template_id') != get_request_var('_data_template_id')) {
 				/* update all necessary template information */
 				change_data_template($local_data_id, get_request_var('data_template_id'));
