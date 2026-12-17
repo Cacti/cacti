@@ -10,9 +10,8 @@ seeded .all-contributorsrc. Known limitations:
 - Badges are only ever added. A badge that a person should not have has to be
   removed from .all-contributorsrc by hand, and comes back on the next run if
   the rules below still award it.
-- The manually curated ordering (founders/emeritus, active developers,
-  honorable mentions, then by contribution count) is preserved as-is. New
-  contributors are appended at the end, not re-sorted into a tier.
+- People credited in about.php come first, in its groups, and everyone else
+  follows. Each group is sorted by activity_score().
 - "review" badges come from the most recently updated merged PRs only (see
   REVIEW_PR_PAGES below), not full repo history, to keep the GraphQL query
   cheap enough to run daily.
@@ -25,11 +24,22 @@ import math
 import os
 import re
 import subprocess
+from collections import Counter
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 REPO = os.environ.get("GITHUB_REPOSITORY") or "Cacti/cacti"
 CONTRIBUTORSRC = Path(".all-contributorsrc")
 README = Path("README.md")
+ABOUT = Path("about.php")
+
+# eb59dd520f, "Initial revision" by Ian Berry.
+FIRST_COMMIT = date(2002, 5, 18)
+HISTORY_START = "<!-- HISTORY:START - Updated by .github/scripts/update-contributors.py -->"
+HISTORY_END = "<!-- HISTORY:END -->"
+
+# about.php headings, in the order their members are listed in the README.
+ABOUT_GROUPS = ["Emeritus Members", "Active Developers", "Honorable Mentions"]
 
 REVIEW_PR_PAGES = 5
 REVIEW_PR_PAGE_SIZE = 50
@@ -118,6 +128,13 @@ FOUNDER_ALIASES = {
 }
 
 
+# second account (lowercase) -> the login this person is listed under.
+SECOND_ACCOUNTS = {
+    "seanmancini": "bmfmancini",
+    "thomasvincent": "somethingwithproof",
+}
+
+
 def run(cmd: list[str]) -> str:
     # stderr is left alone so the job log shows why gh or git failed.
     return subprocess.run(cmd, stdout=subprocess.PIPE, text=True, check=True).stdout
@@ -150,7 +167,7 @@ def merge_new_contributors(config: dict) -> bool:
     changed = False
     for c in fetch_current_contributors():
         login = c.get("login", "")
-        if not login or login.lower() in existing_logins:
+        if not login or login.lower() in existing_logins or login.lower() in SECOND_ACCOUNTS:
             continue
         if is_bot(login, c.get("avatar_url", "")):
             continue
@@ -172,18 +189,19 @@ def git_commits() -> list[dict]:
     """Non-merge commits of the checked-out branch, newest first."""
     # NUL is the one character a commit name or message cannot contain.
     raw = run(
-        ["git", "-c", "core.quotepath=off", "log", "--no-merges", "--name-only"]
-        + ["--pretty=format:%x00%H%x00%an%x00%ae%x00%s"]
+        ["git", "-c", "core.quotepath=off", "log", "--no-merges", "--name-only", "--date=format:%Y-%m"]
+        + ["--pretty=format:%x00%H%x00%ad%x00%an%x00%ae%x00%s"]
     )
     fields = raw.split("\0")[1:]
     commits = []
-    for sha, name, email, rest in zip(*[iter(fields)] * 4, strict=True):
+    for sha, month, name, email, rest in zip(*[iter(fields)] * 5, strict=True):
         subject, *paths = rest.split("\n")
         if BRANCH_MERGE_RE.search(subject):
             continue
         commits.append(
             {
                 "sha": sha,
+                "month": month,
                 "name": name.strip().lower(),
                 "email": email.strip().lower(),
                 "paths": {path.strip() for path in paths if path.strip()},
@@ -230,7 +248,8 @@ def load_author_activity() -> dict[str, dict[str, list[dict]]]:
     for commit in commits:
         login = logins.get(commit["email"])
         if login:
-            authors["login"].setdefault(login.lower(), []).append(commit)
+            listed = SECOND_ACCOUNTS.get(login.lower(), login)
+            authors["login"].setdefault(listed.lower(), []).append(commit)
             continue
         for key in {commit["name"], commit["email"]}:
             authors["name"].setdefault(key, []).append(commit)
@@ -269,12 +288,53 @@ def contributor_commits(contributor: dict, authors: dict[str, dict[str, list[dic
     return list(commits.values())
 
 
-def refresh_path_badges(config: dict, evidence: dict | None = None) -> bool:
+def activity_score(commits: list[dict]) -> float:
+    """Add up log2(1 + commits) over the months with commits.
+
+    Every active month counts, and further commits in the same month count
+    less and less, so splitting work into small commits gains little.
+    """
+    months = Counter(commit["month"] for commit in commits)
+    return sum(math.log2(1 + count) for count in months.values())
+
+
+def about_groups() -> list[set[str]]:
+    """Names credited in about.php, one set per entry in ABOUT_GROUPS."""
+    text = ABOUT.read_text(encoding="utf-8")
+    groups = []
+    for heading in ABOUT_GROUPS:
+        block = re.search(rf"__\('{heading}'\).*?<ul[^>]*>(.*?)</ul>", text, re.DOTALL)
+        # "Chris Bell (Windows) <i>(BSOD2600)</i>" credits Chris Bell.
+        names = {name.strip() for name in re.findall(r"<li[^>]*>([^<(]+)", block[1])} if block else set()
+        if not names:
+            raise RuntimeError(f"about.php credits nobody under '{heading}'")
+        groups.append(names)
+    return groups
+
+
+def order_contributors(config: dict, scores: dict[str, float]) -> bool:
+    groups = about_groups()
+
+    def rank(contributor: dict) -> tuple[int, float]:
+        name = contributor.get("name", "")
+        group = next((i for i, names in enumerate(groups) if name in names), len(groups))
+        return group, -scores.get(contributor["login"], 0.0)
+
+    # The sort is stable, so ties keep the order they had.
+    before = list(config["contributors"])
+    config["contributors"].sort(key=rank)
+    return config["contributors"] != before
+
+
+def refresh_path_badges(config: dict, evidence: dict | None = None, scores: dict | None = None) -> bool:
     authors = load_author_activity()
     changed = False
     for contributor in config["contributors"]:
         sources: dict[str, list[str]] = {}
-        for commit in contributor_commits(contributor, authors):
+        commits = contributor_commits(contributor, authors)
+        if scores is not None:
+            scores[contributor["login"]] = activity_score(commits)
+        for commit in commits:
             for badge in badges_for(commit):
                 sources.setdefault(badge, []).append(commit["sha"][:10])
         if evidence is not None:
@@ -337,7 +397,7 @@ def refresh_review_badges(config: dict, evidence: dict | None = None) -> bool:
     for login, numbers in reviewers.items():
         if is_bot(login, ""):
             continue
-        contributor = by_login.get(login)
+        contributor = by_login.get(SECOND_ACCOUNTS.get(login, login).lower())
         if contributor is None:
             continue
         if evidence is not None:
@@ -399,6 +459,65 @@ def update_readme(config: dict) -> bool:
     return True
 
 
+def history_length(today: date) -> str:
+    months = (today.year - FIRST_COMMIT.year) * 12 + today.month - FIRST_COMMIT.month
+    if today.day < FIRST_COMMIT.day:
+        months -= 1
+    # Every month has an 18th, so the last monthly anniversary is a real date.
+    years, month = divmod(FIRST_COMMIT.month - 1 + months, 12)
+    days = (today - FIRST_COMMIT.replace(year=FIRST_COMMIT.year + years, month=month + 1)).days
+    units = [(months // 12, "year"), (months % 12, "month"), (days, "day")]
+    parts = [f"{count} {unit}{'' if count == 1 else 's'}" for count, unit in units if count]
+    if len(parts) > 2:
+        return f"{', '.join(parts[:-1])}, and {parts[-1]}"
+    return " and ".join(parts)
+
+
+def pending_readme() -> str:
+    """README of the update branch, or nothing when there is no such branch."""
+    branch = os.environ.get("UPDATE_BRANCH", "")
+    result = subprocess.run(["git", "show", f"origin/{branch}:README.md"], capture_output=True, encoding="utf-8")
+    return result.stdout if result.returncode == 0 else ""
+
+
+def history_sentence(today: date, commits: int) -> str:
+    return (
+        f"As of {today:%B} {today.day}, {today.year}, this repository holds {history_length(today)} of history"
+        f" and {commits:,} commits."
+    )
+
+
+def pending_figures(text: str, today: date, commits: int) -> tuple[date, int] | None:
+    """Date and commit count in text, if this script wrote exactly that text earlier."""
+    match = re.match(r"\nAs of (\w+ \d+, \d+), .* and ([\d,]+) commits\.", text)
+    if not match:
+        return None
+    try:
+        figures = datetime.strptime(match[1], "%B %d, %Y").date(), int(match[2].replace(",", ""))
+    except ValueError:
+        return None
+    if figures[0] > today or figures[1] > commits or text != f"\n{history_sentence(*figures)}\n":
+        return None
+    return figures
+
+
+def update_history(today: date, commits: int, pending: str) -> None:
+    """Write the age and size of the repository into the README.
+
+    Both change every day. When the open pull request differs in nothing else,
+    its figures are kept, because a new push would dismiss its approvals.
+    """
+    text = README.read_text(encoding="utf-8")
+    head, rest = text.split(HISTORY_START)
+    tail = rest.split(HISTORY_END)[1]
+    before, after = head + HISTORY_START, HISTORY_END + tail
+    if pending.startswith(before) and pending.endswith(after):
+        # The branch can hold anything, so only figures are taken from it.
+        kept = pending_figures(pending[len(before):-len(after)], today, commits)
+        today, commits = kept or (today, commits)
+    README.write_text(f"{before}\n{history_sentence(today, commits)}\n{after}", encoding="utf-8")
+
+
 def badge_evidence(badge: str, sources: list[str]) -> str:
     if not sources:
         return badge
@@ -408,7 +527,7 @@ def badge_evidence(badge: str, sources: list[str]) -> str:
     return f"{badge} ({shown})"
 
 
-def describe_changes(before: dict[str, set[str]], config: dict, evidence: dict) -> str:
+def describe_changes(before: dict[str, set[str]], config: dict, evidence: dict, notes: list[str]) -> str:
     """Pull request body: who is new, which badges are new, and why.
 
     Commit subjects and author names stay out of it. They are arbitrary text,
@@ -425,13 +544,16 @@ def describe_changes(before: dict[str, set[str]], config: dict, evidence: dict) 
         line = f"- [{login}](https://github.com/{login}): {badges}"
         (updated if login in before else added).append(line)
 
-    if not added and not updated:
+    if not added and not updated and not notes:
         return "No contributor changes.\n"
 
-    sections = [
-        "Automated contributor metadata refresh. Badges come from file paths, commit subjects and"
-        " recent reviews, so check the linked commits before approving."
-    ]
+    sections = ["Automated contributor metadata refresh."]
+    if added or updated:
+        sections[0] += (
+            " Badges come from file paths, commit subjects and recent reviews,"
+            " so check the linked commits before approving."
+        )
+    sections += notes
     if added:
         sections.append("### New contributors\n\n" + "\n".join(added))
     if updated:
@@ -443,23 +565,34 @@ def main() -> None:
     config = load_contributors()
     before = {c["login"]: set(c["contributions"]) for c in config["contributors"]}
     evidence: dict[str, dict[str, list[str]]] = {}
+    scores: dict[str, float] = {}
 
     changed = False
     changed |= merge_new_contributors(config)
-    changed |= refresh_path_badges(config, evidence)
+    changed |= refresh_path_badges(config, evidence, scores)
     changed |= refresh_review_badges(config, evidence)
+
+    notes = []
+    if order_contributors(config, scores):
+        changed = True
+        notes.append("The order follows the latest activity.")
+    if changed:
+        CONTRIBUTORSRC.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # Runs every time, so a table edited by hand goes back to matching the list.
+    if update_readme(config) and not changed:
+        changed = True
+        notes.append("The README table did not match `.all-contributorsrc` and was generated again.")
+
+    # Not a reason to open a pull request, so only refreshed along with one.
+    if changed:
+        commits = int(run(["git", "rev-list", "--count", "HEAD"]))
+        update_history(datetime.now(timezone.utc).date(), commits, pending_readme())
 
     summary = os.environ.get("CONTRIBUTOR_SUMMARY")
     if summary:
-        Path(summary).write_text(describe_changes(before, config, evidence), encoding="utf-8")
+        Path(summary).write_text(describe_changes(before, config, evidence, notes), encoding="utf-8")
 
-    if not changed:
-        print("no contributor changes detected")
-        return
-
-    CONTRIBUTORSRC.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    update_readme(config)
-    print("contributors updated")
+    print("contributors updated" if changed else "no contributor changes detected")
 
 
 if __name__ == "__main__":

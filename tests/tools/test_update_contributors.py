@@ -7,6 +7,7 @@ import importlib.util
 import io
 import json
 import os
+from datetime import date
 from pathlib import Path
 import subprocess
 import tempfile
@@ -19,13 +20,13 @@ TOOL = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(TOOL)
 
 
-def commit(sha, *paths, subject='change'):
-    return {'sha': sha, 'paths': set(paths), 'messages': [subject]}
+def commit(sha, *paths, subject='change', month='2026-01'):
+    return {'sha': sha, 'month': month, 'paths': set(paths), 'messages': [subject]}
 
 
 def record(sha, name, email, subject, *paths):
     """One commit as git log prints it for the script."""
-    return ''.join('\0' + field for field in [sha, name, email, subject + '\n' + ''.join(p + '\n' for p in paths) + '\n'])
+    return ''.join('\0' + field for field in [sha, '2026-01', name, email, subject + '\n' + ''.join(p + '\n' for p in paths) + '\n'])
 
 
 def activity_for(log, logins):
@@ -77,6 +78,7 @@ class LoginMatchTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             env = {**os.environ, 'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_SYSTEM': os.devnull,
                    'GIT_AUTHOR_NAME': 'Al Example', 'GIT_AUTHOR_EMAIL': 'Al@example.com',
+                   'GIT_AUTHOR_DATE': '2026-03-15T12:00:00Z',
                    'GIT_COMMITTER_NAME': 'Al Example', 'GIT_COMMITTER_EMAIL': 'al@example.com'}
 
             def git(*args):
@@ -104,9 +106,9 @@ class LoginMatchTest(unittest.TestCase):
             finally:
                 os.chdir(previous)
         self.assertEqual(
-            sorted((c['messages'], sorted(c['paths']), c['name'], c['email']) for c in commits),
-            [(['first'], ['lib/a.php'], 'al example', 'al@example.com'),
-             (['second'], ['locales/po/espa\u00f1ol.po'], 'al example', 'al@example.com')])
+            sorted((c['messages'], sorted(c['paths']), c['name'], c['email'], c['month']) for c in commits),
+            [(['first'], ['lib/a.php'], 'al example', 'al@example.com', '2026-03'),
+             (['second'], ['locales/po/espa\u00f1ol.po'], 'al example', 'al@example.com', '2026-03')])
 
     def test_lookup_leaves_out_commits_github_does_not_have(self):
         answer = json.dumps({'data': {'repository': {'c0': None, 'c1': {'author': None}}}})
@@ -134,6 +136,84 @@ class LoginMatchTest(unittest.TestCase):
         self.assertEqual(logins['u0@example.com'], 'login0')
         self.assertEqual(logins[f'u{TOOL.LOGIN_BATCH}@example.com'], f'login{TOOL.LOGIN_BATCH}')
         self.assertNotIn('u1@example.com', logins)
+
+
+class SecondAccountTest(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(TOOL, 'SECOND_ACCOUNTS', {'al-work': 'Al'})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_a_second_account_is_not_listed_again(self):
+        config = {'contributors': [{'login': 'Al', 'name': 'Al', 'contributions': ['code']}]}
+        with mock.patch.object(TOOL, 'fetch_current_contributors', return_value=[{'login': 'Al-Work'}]):
+            self.assertFalse(TOOL.merge_new_contributors(config))
+        self.assertEqual(len(config['contributors']), 1)
+
+    def test_its_commits_and_reviews_go_to_the_listed_account(self):
+        authors = activity_for(
+            record('a1', 'Al', 'al@work.example', 'first', 'tests/a.php'), {'al@work.example': 'Al-Work'})
+        self.assertEqual([c['sha'] for c in TOOL.contributor_commits({'login': 'Al', 'name': 'Al'}, authors)], ['a1'])
+        config = {'contributors': [{'login': 'Al', 'contributions': ['code']}]}
+        with mock.patch.object(TOOL, 'fetch_reviewers', return_value={'al-work': [7]}):
+            self.assertTrue(TOOL.refresh_review_badges(config))
+        self.assertEqual(config['contributors'][0]['contributions'], ['code', 'review'])
+
+
+class OrderTest(unittest.TestCase):
+    def test_each_month_counts_and_extra_commits_in_it_count_less(self):
+        steady = [commit(f'a{i}', month=f'2026-0{i}') for i in range(1, 4)]
+        burst = [commit(f'b{i}') for i in range(3)]
+        self.assertEqual(TOOL.activity_score(steady), 3)
+        self.assertEqual(TOOL.activity_score(burst), 2)
+        self.assertEqual(TOOL.activity_score([]), 0)
+
+    def test_about_groups_come_first_then_score_then_the_old_order(self):
+        people = [('tie-a', 'A'), ('mention', 'Cy'), ('tie-b', 'B'), ('busy', 'C'),
+                  ('dev-low', 'Bo'), ('emeritus', 'Al'), ('dev-high', 'Di')]
+        config = {'contributors': [{'login': login, 'name': name} for login, name in people]}
+        with mock.patch.object(TOOL, 'about_groups', return_value=[{'Al'}, {'Bo', 'Di'}, {'Cy'}]):
+            TOOL.order_contributors(config, {'busy': 99.0, 'dev-low': 1.0, 'dev-high': 2.0, 'tie-a': 1.0, 'tie-b': 1.0})
+        self.assertEqual([c['login'] for c in config['contributors']],
+                         ['emeritus', 'dev-high', 'dev-low', 'mention', 'busy', 'tie-a', 'tie-b'])
+
+    def test_a_missing_about_group_stops_the_job(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            about = Path(scratch) / 'about.php'
+            about.write_text("__('Active Developers') <ul><li>Al <i>(al)</i></li></ul>", encoding='utf-8')
+            with mock.patch.object(TOOL, 'ABOUT', about), self.assertRaisesRegex(RuntimeError, 'Emeritus Members'):
+                TOOL.about_groups()
+
+
+    def test_about_names_do_not_depend_on_the_nickname_markup(self):
+        page = ''.join(f"__('{heading}') <ul>{{}}</ul>" for heading in TOOL.ABOUT_GROUPS)
+        with tempfile.TemporaryDirectory() as scratch, \
+                mock.patch.object(TOOL, 'ABOUT', Path(scratch) / 'about.php'):
+            TOOL.ABOUT.write_text(page.format('<li>Al <em>(al)</em></li>', "<li class='x'>Bo</li>",
+                                              '<li>Cy (Fedora) <i>(cy)</i></li>'), encoding='utf-8')
+            self.assertEqual(TOOL.about_groups(), [{'Al'}, {'Bo'}, {'Cy'}])
+            TOOL.ABOUT.write_text(page.format('<li>Al</li>', '', '<li>Cy</li>'), encoding='utf-8')
+            with self.assertRaisesRegex(RuntimeError, 'Active Developers'):
+                TOOL.about_groups()
+
+
+class ContributorListTest(unittest.TestCase):
+    def test_everyone_credited_in_about_is_listed_by_that_name(self):
+        root = Path(__file__).resolve().parents[2]
+        people = json.loads((root / '.all-contributorsrc').read_text(encoding='utf-8'))['contributors']
+        with mock.patch.object(TOOL, 'ABOUT', root / 'about.php'):
+            groups = TOOL.about_groups()
+        self.assertTrue(all(groups), groups)
+        self.assertEqual(set().union(*groups) - {person['name'] for person in people}, set())
+
+    def test_nobody_is_listed_twice(self):
+        root = Path(__file__).resolve().parents[2]
+        people = json.loads((root / '.all-contributorsrc').read_text(encoding='utf-8'))['contributors']
+        logins = [person['login'].lower() for person in people]
+        self.assertEqual(len(logins), len(set(logins)))
+        for second, listed in TOOL.SECOND_ACCOUNTS.items():
+            self.assertNotIn(second.lower(), logins)
+            self.assertIn(listed.lower(), logins)
 
 
 class BadgeRuleTest(unittest.TestCase):
@@ -185,7 +265,9 @@ class SummaryTest(unittest.TestCase):
                     mock.patch.object(TOOL, 'fetch_current_contributors', return_value=[{'login': 'newbie'}]), \
                     mock.patch.object(TOOL, 'load_author_activity', return_value=authors), \
                     mock.patch.object(TOOL, 'fetch_reviewers', return_value=reviews or {}), \
-                    mock.patch.object(TOOL, 'update_readme'), \
+                    mock.patch.object(TOOL, 'ABOUT', SCRIPT.parents[2] / 'about.php'), \
+                    mock.patch.object(TOOL, 'update_readme', return_value=False), \
+                    mock.patch.object(TOOL, 'update_history'), \
                     mock.patch.dict('os.environ', {'CONTRIBUTOR_SUMMARY': str(summary)}), \
                     contextlib.redirect_stdout(io.StringIO()):
                 TOOL.main()
@@ -208,6 +290,87 @@ class SummaryTest(unittest.TestCase):
     def test_body_is_written_when_nothing_changed(self):
         config = {'contributors': [{'login': 'newbie', 'name': 'newbie', 'contributions': ['code']}]}
         self.assertIn('No contributor changes', self.run_main(config, {'login': {}, 'name': {}}))
+
+
+class HistoryTest(unittest.TestCase):
+    def test_length_counts_whole_years_months_and_days(self):
+        for today, length in [((2026, 12, 16), '24 years, 6 months, and 28 days'),
+                              ((2026, 12, 17), '24 years, 6 months, and 29 days'),
+                              ((2026, 12, 18), '24 years and 7 months'),
+                              ((2027, 3, 17), '24 years, 9 months, and 27 days'),
+                              ((2027, 5, 18), '25 years'),
+                              ((2027, 6, 19), '25 years, 1 month, and 1 day')]:
+            with self.subTest(today=today):
+                self.assertEqual(TOOL.history_length(date(*today)), length)
+
+    def test_a_pending_pull_request_keeps_its_date(self):
+        page = f'intro {{}}\n{TOOL.HISTORY_START}\n{{}}\n{TOOL.HISTORY_END}\nend\n'
+        with tempfile.TemporaryDirectory() as scratch, \
+                mock.patch.object(TOOL, 'README', Path(scratch) / 'README.md'):
+            old = 'As of December 10, 2026, this repository holds 24 years, 6 months, and 22 days of history and 16,700 commits.'
+            for pending, kept in [(page.format('same', old), True), (page.format('other', old), False),
+                                  ('', False), ('no markers', False),
+                                  # Only a sentence this script wrote is kept, not any text between the markers.
+                                  (page.format('same', 'old date'), False),
+                                  (page.format('same', f'{old}\n[more](https://example.com)'), False),
+                                  (page.format('same', old.replace('22 days', '[22 days](https://example.com)')), False),
+                                  (page.format('same', old.replace('December 10', 'December 42')), False),
+                                  (page.format('same', old.replace('2026', '2027')), False),
+                                  (page.format('same', old.replace('16,700', '99,999')), False)]:
+                with self.subTest(pending=pending):
+                    TOOL.README.write_text(page.format('same', 'x'), encoding='utf-8')
+                    TOOL.update_history(date(2026, 12, 16), 16821, pending)
+                    text = TOOL.README.read_text(encoding='utf-8')
+                    self.assertEqual(old in text, kept)
+                    self.assertEqual('28 days of history and 16,821 commits' in text, not kept)
+                    self.assertTrue(text.startswith('intro same\n') and text.endswith('\nend\n'))
+
+
+class NightlyReadmeTest(unittest.TestCase):
+    PEOPLE = [{'login': login, 'name': login, 'avatar_url': 'https://example.test/a', 'contributions': ['code'],
+               'profile': f'https://github.com/{login}'} for login in ['quiet', 'busy']]
+
+    def nightly(self, scratch, people):
+        root = Path(scratch)
+        authors = {'login': {'busy': [commit('a' * 40, 'lib/a.php')]}, 'name': {}}
+        with mock.patch.object(TOOL, 'CONTRIBUTORSRC', root / 'rc.json'), \
+                mock.patch.object(TOOL, 'README', root / 'README.md'), \
+                mock.patch.object(TOOL, 'ABOUT', SCRIPT.parents[2] / 'about.php'), \
+                mock.patch.object(TOOL, 'fetch_current_contributors', return_value=[]), \
+                mock.patch.object(TOOL, 'load_author_activity', return_value=authors), \
+                mock.patch.object(TOOL, 'fetch_reviewers', return_value={}), \
+                mock.patch.object(TOOL, 'run', return_value='1234\n'), \
+                mock.patch.object(TOOL, 'pending_readme', return_value=''), \
+                mock.patch.dict('os.environ', {'CONTRIBUTOR_SUMMARY': str(root / 'body.md')}), \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            if people:
+                TOOL.CONTRIBUTORSRC.write_text(json.dumps({'contributorsPerLine': 7, 'contributors': people}))
+                TOOL.README.write_text('intro\n<!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section'
+                                       ' -->\nstale\n<!-- ALL-CONTRIBUTORS-LIST:END -->\n'
+                                       f'{TOOL.HISTORY_START}\nstale\n{TOOL.HISTORY_END}\nend\n')
+            TOOL.main()
+        return output.getvalue(), (root / 'README.md').read_text(), (root / 'body.md').read_text()
+
+    def test_a_new_order_alone_updates_the_readme_once(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            output, readme, body = self.nightly(scratch, self.PEOPLE)
+            self.assertIn('contributors updated', output)
+            self.assertLess(readme.index('alt="busy"'), readme.index('alt="quiet"'))
+            self.assertIn('order', body)
+            self.assertIn('of history and 1,234 commits', readme)
+            path = Path(scratch) / 'README.md'
+            path.write_text(readme.replace('1,234', '1,000'))
+            output, readme, _ = self.nightly(scratch, None)
+            self.assertIn('no contributor changes', output)
+            self.assertIn('1,000 commits', readme)
+
+    def test_a_readme_that_differs_from_the_list_is_repaired(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            output, readme, body = self.nightly(scratch, self.PEOPLE[::-1])
+            self.assertIn('contributors updated', output)
+            self.assertNotIn('stale', readme)
+            self.assertTrue(readme.startswith('intro\n') and readme.endswith('end\n'))
+            self.assertIn('README table', body)
 
 
 class AliasListTest(unittest.TestCase):
