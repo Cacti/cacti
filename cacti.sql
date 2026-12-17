@@ -1322,7 +1322,7 @@ INSERT INTO `data_input_fields` VALUES (46,'3a33d4fc65b8329ab2ac46a36da26b72',2,
 INSERT INTO `data_input_fields` VALUES (47,'c820554f5bb571ea8623c537e474d0ba',13,'Endpoint URL','url','in','',1,'http_url','^https?:','');
 INSERT INTO `data_input_fields` VALUES (48,'f70df4b13a7e8d8a4f5747367f35e4b9',13,'JSON Pointer','json_pointer','in','',2,'http_json_pointer','^(|/.*)$','on');
 INSERT INTO `data_input_fields` VALUES (49,'adce4cbc4b8e0cbfa6523aeef61d72ad',13,'Scale Factor','scale','in','',3,'http_scale','^(|-?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?)$','on');
-INSERT INTO `data_input_fields` VALUES (50,'c0375ea5153e802f09700bb54cce49b5',13,'Timeout (seconds)','timeout','in','',4,'http_timeout','^(|[0-9]+[.]?[0-9]*|[.][0-9]+)$','on');
+INSERT INTO `data_input_fields` VALUES (50,'c0375ea5153e802f09700bb54cce49b5',13,'Timeout (seconds)','timeout','in','',4,'http_timeout','^(|0*([1-9]|[1-5][0-9])([.][0-9]*)?|0*60([.]0*)?|0*[.][0-9]*[1-9][0-9]*)$','on');
 
 --
 -- Table structure for table `data_local`

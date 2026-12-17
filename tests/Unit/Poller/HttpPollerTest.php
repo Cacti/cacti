@@ -117,7 +117,8 @@ test('options encode numbers and keep bad input visible', function () {
 });
 
 test('options that overflow to infinity are kept as text instead of failing the poller cache build', function () {
-	// the Data Input regexps accept 1e999 and a 400 digit timeout, and json_encode() throws on INF
+	// the Scale Factor regexp accepts 1e999, a Timeout saved before its regexp was bounded can have
+	// 400 digits, and json_encode() throws on INF
 	$scale   = CactiHttpPollItem::encodeOptions('1e999', '');
 	$timeout = CactiHttpPollItem::encodeOptions('', str_repeat('9', 400));
 
