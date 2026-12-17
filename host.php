@@ -1610,8 +1610,14 @@ function get_device_records(int &$total_rows, int $rows) : mixed {
 			$sql_where .= ($sql_where === '' ? ' WHERE ' : ' AND ') . " (host.status != '3' OR host.disabled = 'on')";
 		}
 	} elseif ($status == -5 && api_plugin_is_enabled('maint')) {
-		if (cacti_sizeof($maint_devices)) {
-			$sql_where .= ($sql_where === '' ? ' WHERE ' : ' AND ') . 'host.id in (' . implode(',', $maint_devices) . ')';
+		[$maint_in, $maint_params] = db_in_params($maint_devices);
+
+		// with no device in maintenance the filter matches nothing
+		if ($maint_in === '') {
+			$sql_where .= ($sql_where === '' ? ' WHERE ' : ' AND ') . '0 = 1';
+		} else {
+			$sql_where .= ($sql_where === '' ? ' WHERE ' : ' AND ') . "host.id IN ($maint_in)";
+			$sql_params = array_merge($sql_params, $maint_params);
 		}
 	} elseif ($status != '-1') {
 		if (db_column_exists('host', 'thold_failure_count')) {
@@ -1668,6 +1674,8 @@ function get_device_records(int &$total_rows, int $rows) : mixed {
 	$sql_order = get_order_string();
 	$sql_limit = 'LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows;
 
+	[$maint_in, $maint_params] = db_in_params($maint_devices);
+
 	$sql_query = "SELECT host.*,
 		CAST(IF(availability_method = 0, '0',
 			IF(status_event_count > 0 AND status IN (1, 2), status_event_count*$poller_interval,
@@ -1675,7 +1683,7 @@ function get_device_records(int &$total_rows, int $rows) : mixed {
 			IF(UNIX_TIMESTAMP(status_rec_date) > 943916400, UNIX_TIMESTAMP() - UNIX_TIMESTAMP(status_rec_date),
 			IF(snmp_sysUptimeInstance>0 AND snmp_version > 0, snmp_sysUptimeInstance/100, UNIX_TIMESTAMP()
 		))))) AS unsigned) AS instate, " .
-		(cacti_sizeof($maint_devices) > 0 ? 'IF(host.id in(' . implode(',', $maint_devices) . '), 1,0) as maint, ' : '0 as maint, ') .
+		($maint_in !== '' ? "IF(host.id IN ($maint_in), 1, 0) AS maint, " : '0 AS maint, ') .
 		"s.name as site_name,
 		s.disabled as site_disabled
 		FROM host
@@ -1685,7 +1693,8 @@ function get_device_records(int &$total_rows, int $rows) : mixed {
 		$sql_order
 		$sql_limit";
 
-	return db_fetch_assoc_prepared($sql_query, $sql_params);
+	// the maint column comes before the where clause, so its ids bind first
+	return db_fetch_assoc_prepared($sql_query, array_merge($maint_params, $sql_params));
 }
 
 function host() : void {
@@ -2211,11 +2220,13 @@ function get_maint_hosts() : array {
 		[$sched_in, $sched_params] = db_in_params($schedules);
 
 		if ($sched_in !== '') {
-			$maint_devices = db_fetch_row_prepared("SELECT host
+			// a schedule covers many devices, so collect every row
+			$maint_devices = array_map(intval(...), array_column(db_fetch_assoc_prepared("SELECT DISTINCT host
 				FROM plugin_maint_hosts
-				WHERE type = 1 AND
-				schedule IN ($sched_in)",
-				$sched_params);
+				WHERE type = 1
+				AND schedule IN ($sched_in)
+				ORDER BY host",
+				$sched_params), 'host'));
 		}
 	}
 
