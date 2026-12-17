@@ -3210,13 +3210,11 @@ function db_dump_data($database = '', $tables = '', $credentials = array(), $out
 	);
 
 	/* Safely parse and append table names */
-	if (trim($tables) != '') {
-		$table_arr = is_array($tables) ? $tables : explode(' ', trim($tables));
+	$table_arr = is_array($tables) ? $tables : explode(' ', trim($tables));
 
-		foreach ($table_arr as $table) {
-			if (trim($table) != '') {
-				$command[] = trim($table);
-			}
+	foreach ($table_arr as $table) {
+		if (trim($table) != '') {
+			$command[] = trim($table);
 		}
 	}
 
