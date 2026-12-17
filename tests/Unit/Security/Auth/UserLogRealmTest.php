@@ -41,10 +41,23 @@ test('the User Log names the realm of each login', function (mixed $realm, strin
 	// Start request coverage before the source block loads so its lines are credited to user_log.php.
 	require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 
-	\cacti_fixture_source_block(dirname(__DIR__, 4) . '/user_log.php', __NAMESPACE__, '/\n(\t+if \(isset\(\$auth_realms\[.*?\n\t+\} else \{.*?\n\t+\}\n)/s',
-		['auth_realms' => [0 => 'Local', 3 => 'LDAP'], 'item' => ['realm' => $realm], 'i' => 0]);
+	$notices = [];
+	set_error_handler(function (int $level, string $message) use (&$notices) : bool {
+		$notices[] = $message;
 
-	expect($GLOBALS['user_log_realm'])->toBe($expected);
+		return true;
+	});
+
+	try {
+		\cacti_fixture_source_block(dirname(__DIR__, 4) . '/user_log.php', __NAMESPACE__, '/\n(\t+if \(isset\(\$auth_realms\[.*?\n\t+\} else \{.*?\n\t+\}\n)/s',
+			['auth_realms' => [0 => 'Local', 3 => 'LDAP'], 'item' => ['realm' => $realm], 'i' => 0]);
+	} finally {
+		restore_error_handler();
+	}
+
+	// PHP 8.5 reports a null array key, which a removed user has here.
+	expect($GLOBALS['user_log_realm'])->toBe($expected)
+		->and($notices)->toBe([]);
 
 	unset($GLOBALS['user_log_realm']);
 })->with([['0', 'Local'], ['3', 'LDAP'], ['9', 'N/A'], [null, 'N/A']]);

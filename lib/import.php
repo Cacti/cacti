@@ -29,10 +29,27 @@ if (!defined('IMPORT_PACKAGE_KEY_MIN_BITS')) {
 	define('IMPORT_PACKAGE_KEY_MIN_BITS', 2048);
 }
 
+/**
+ * Start a transaction for one template object without taking over a caller's transaction.
+ *
+ * @return PDO|false The connection that owns the transaction, or false when it cannot start
+ */
+function import_begin_object_transaction() : PDO|false {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
+	$connection = $database_sessions["$database_hostname:$database_port:$database_default"] ?? null;
+
+	if (!($connection instanceof PDO) || $connection->inTransaction()) {
+		return false;
+	}
+
+	return db_begin_transaction($connection) ? $connection : false;
+}
+
 function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id,
 	bool $remove_orphans = false, bool $replace_svalues = false, array $import_hashes = []) : mixed {
 	global $hash_type_codes, $cacti_version_codes, $ignorable_hashes, $preview_only;
-	global $import_debug_info, $import_messages, $legacy_template;
+	global $import_debug_info, $import_messages, $legacy_template, $import_template_profiles;
 
 	include_once(CACTI_PATH_LIBRARY . '/xml.php');
 
@@ -40,6 +57,12 @@ function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id
 	$files            = [];
 	$ignorable_hashes = [];
 	$dep_hash_cache   = [];
+
+	// parse_xml_hash() sets this for files made before 1.2.3
+	$legacy_template = false;
+
+	// the Data Templates this file adds or updates, and the profile each refers to
+	$import_template_profiles = [];
 
 	$xml_array = xml2array($xml_data);
 
@@ -57,6 +80,18 @@ function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id
 
 		// invalid/wrong hash
 		if ($parsed_hash == false) {
+			return false;
+		}
+
+		// an element with no content, or only text, is not a template
+		if (!is_array($hash_array)) {
+			$import_messages[] = 7; // xml parse error
+
+			return false;
+		}
+
+		// checked here because the importers below write as they go
+		if (!import_nested_hashes_are_valid($hash_array)) {
 			return false;
 		}
 
@@ -196,6 +231,12 @@ function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id
 					if (xml_detect_ignorable_hash_cache($dep_hash_cache[$type][$i]['hash'], $hash_array)) {
 						$repair++;
 					}
+				} elseif ($type == 'data_query' && !import_data_query_is_valid($hash_array)) {
+					$import_messages[] = 7; // xml parse error
+
+					return false;
+				} elseif ($type == 'host_template' && !import_host_template_is_valid($hash_array)) {
+					return false;
 				} elseif ($type == 'graph_template' && !graph_template_input_xml_preflight($hash_array)) {
 					cacti_log('ERROR: Graph template import refused invalid input relationships before the write pass', false, 'SECURITY');
 
@@ -212,7 +253,7 @@ function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id
 	 * with the most dependencies are last and the items with no dependencies are first.
 	 * this means dependencies will just magically work themselves out :)
 	 */
-	foreach ($hash_type_codes as $type => $code) {
+	foreach (import_hash_type_order($hash_type_codes) as $type => $code) {
 		// do we have any matches for this type?
 		if (isset($dep_hash_cache[$type])) {
 			// yes we do. loop through each match for this type
@@ -240,38 +281,43 @@ function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id
 
 				switch($type) {
 					case 'graph_template':
-						$transaction_started = $preview_only ? false : db_begin_transaction();
+					case 'data_template':
+					case 'cdef':
+					case 'vdef':
+						$connection = $preview_only ? null : import_begin_object_transaction();
 
-						if (!$preview_only && !$transaction_started) {
+						if ($connection === false) {
 							return false;
 						}
 
-						$cache_add = xml_to_graph_template($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache, $dep_hash_cache[$type][$i]['version'], $remove_orphans);
+						try {
+							$hash      = $dep_hash_cache[$type][$i]['hash'];
+							$cache_add = match ($type) {
+								'graph_template' => xml_to_graph_template($hash, $hash_array, $hash_cache, $dep_hash_cache[$type][$i]['version'], $remove_orphans),
+								'data_template'  => xml_to_data_template($hash, $hash_array, $hash_cache, $import_as_new, $profile_id),
+								'cdef'           => xml_to_cdef($hash, $hash_array, $hash_cache),
+								'vdef'           => xml_to_vdef($hash, $hash_array, $hash_cache),
+							};
 
-						if ($cache_add === false) {
-							if ($transaction_started) {
-								db_rollback_transaction();
+							if ($cache_add === false || ($connection !== null && ($GLOBALS['import_debug_info']['result'] ?? '') === 'fail')) {
+								return false;
 							}
 
-							return false;
-						}
-
-						if ($transaction_started) {
-							db_commit_transaction();
-						}
-
-						$hash_cache += $cache_add;
-
-						break;
-					case 'data_template':
-						$cache_add = xml_to_data_template($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache, $import_as_new, $profile_id);
-
-						if ($cache_add === false) {
-							return false;
+							if ($connection !== null && !db_commit_transaction($connection)) {
+								return false;
+							}
+						} finally {
+							// A failed statement can already have rolled the transaction back.
+							if ($connection !== null && $connection->inTransaction()) {
+								db_rollback_transaction($connection);
+							}
 						}
 
 						$hash_cache += $cache_add;
-						$repair++;
+
+						if ($type === 'data_template') {
+							$repair++;
+						}
 
 						break;
 					case 'host_template':
@@ -307,24 +353,6 @@ function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id
 						break;
 					case 'gprint_preset':
 						$hash_cache += xml_to_gprint_preset($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache);
-
-						break;
-					case 'cdef':
-						$return = xml_to_cdef($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache);
-
-						if ($return !== false) {
-							$hash_cache += $return;
-						}
-
-						break;
-					case 'vdef':
-						$cache_add = xml_to_vdef($dep_hash_cache[$type][$i]['hash'], $hash_array, $hash_cache);
-
-						if ($cache_add === false) {
-							return false;
-						}
-
-						$hash_cache += $cache_add;
 
 						break;
 					case 'data_source_profile':
@@ -366,11 +394,124 @@ function import_xml_data(string &$xml_data, bool $import_as_new, int $profile_id
 		$info_array['files'] = $files;
 	}
 
-	if ($repair) {
+	// a preview makes no changes
+	if ($repair && !$preview_only) {
 		repair_system_data_input_methods();
 	}
 
 	return $info_array;
+}
+
+/**
+ * Check the item hashes inside one object of a template file. parse_xml_hash()
+ * logs and reports the one that is refused.
+ *
+ * @param array $items The object, or a part of it
+ *
+ * @return bool False when an item has a hash of an unknown type or version
+ */
+function import_nested_hashes_are_valid(array $items) : bool {
+	foreach ($items as $key => $value) {
+		if (str_starts_with((string) $key, 'hash_') && parse_xml_hash((string) $key) === false) {
+			return false;
+		}
+
+		if (is_array($value) && !import_nested_hashes_are_valid($value)) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
+ * Check the lists inside a Data Query of a template file, which the importer
+ * reads while it writes. An empty list is exported as an empty element.
+ *
+ * @param array $data_query The Data Query
+ *
+ * @return bool False when a graph or an entry of one of its lists has no content
+ */
+function import_data_query_is_valid(array $data_query) : bool {
+	$graphs = $data_query['graphs'] ?? '';
+
+	if ($graphs === '') {
+		return true;
+	}
+
+	if (!is_array($graphs)) {
+		return false;
+	}
+
+	foreach ($graphs as $graph) {
+		if (!is_array($graph)) {
+			return false;
+		}
+
+		foreach (['rrd', 'sv_graph', 'sv_data_source'] as $list) {
+			$entries = $graph[$list] ?? '';
+
+			if ($entries !== '' && (!is_array($entries) || count($entries) !== count(array_filter($entries, 'is_array')))) {
+				return false;
+			}
+		}
+	}
+
+	return true;
+}
+
+/**
+ * Check the lists of Graph Templates and Data Queries in a Device Template of a
+ * template file, which the importer reads after it has written the rest.
+ * parse_xml_hash() logs and reports the entry that is refused.
+ *
+ * @param array $host_template The Device Template
+ *
+ * @return bool False when an entry has a damaged hash or an unknown type or version
+ */
+function import_host_template_is_valid(array $host_template) : bool {
+	foreach (['graph_templates', 'data_queries'] as $list) {
+		$value = $host_template[$list] ?? '';
+
+		// A list is text, so an element inside it is no hash either
+		$entries = explode('|', is_array($value) ? 'element' : $value);
+
+		// An empty list is exported as an empty element
+		if (empty($entries[0])) {
+			continue;
+		}
+
+		foreach ($entries as $entry) {
+			if (parse_xml_hash($entry) === false) {
+				return false;
+			}
+		}
+	}
+
+	return true;
+}
+
+/**
+ * Return the hash types in the order the import processes them.  The type
+ * codes keep their historical order, but Graph Template items refer to VDEFs,
+ * so VDEFs are moved ahead of Graph Templates.
+ *
+ * @param array $hash_type_codes The hash type codes, keyed by type
+ *
+ * @return array The same codes, keyed by type, in import order
+ */
+function import_hash_type_order(array $hash_type_codes) : array {
+	$order = [];
+
+	foreach ($hash_type_codes as $type => $code) {
+		if ($type == 'graph_template') {
+			$order += array_intersect_key($hash_type_codes, ['vdef' => true, 'vdef_item' => true]);
+		}
+
+		$order += [$type => $code];
+	}
+
+	return $order;
 }
 
 function is_cacti_public_key(string $public_key) : bool {
@@ -522,6 +663,28 @@ function import_package_get_name(string $xmlfile) : string {
 	}
 }
 
+/**
+ * Parse package XML, reporting malformed input in the log instead of as PHP
+ * warnings in the page.
+ *
+ * @param string $xml The package XML
+ *
+ * @return SimpleXMLElement|false
+ */
+function import_package_parse_xml(string $xml) : SimpleXMLElement|false {
+	$previous = libxml_use_internal_errors(true);
+	$parsed   = simplexml_load_string($xml);
+
+	libxml_clear_errors();
+	libxml_use_internal_errors($previous);
+
+	if ($parsed === false) {
+		cacti_log('FATAL: Unable to parse package XML structure.', true, 'IMPORT', POLLER_VERBOSITY_LOW);
+	}
+
+	return $parsed;
+}
+
 function import_package_get_details(string $xmlfile) : array {
 	// An unreadable Package names no key, rather than falling back to the
 	// Cacti key below.
@@ -531,20 +694,32 @@ function import_package_get_details(string $xmlfile) : array {
 
 	$filename = "compress.zlib://$xmlfile";
 
-	$return = [];
-	$data   = file_get_contents($filename);
-	$xmlget = simplexml_load_string((string) $data);
+	$xmlget = import_package_parse_xml((string) file_get_contents($filename));
+
+	if ($xmlget === false) {
+		return ['public_key' => ''];
+	}
+
 	$pkgarr = xml_to_array($xmlget);
+
+	// A plain template export has no package information block
+	if (!isset($pkgarr['info']) || !is_array($pkgarr['info'])) {
+		return ['public_key' => ''];
+	}
+
 	$return = $pkgarr['info'];
 
+	// An empty element is read as an array, and names no key
 	if (isset($pkgarr['publickey'])) {
-		$return['public_key'] = base64_decode($pkgarr['publickey'], true);
+		$return['public_key'] = is_string($pkgarr['publickey']) ? (string) base64_decode($pkgarr['publickey'], true) : '';
 	} else {
 		$return['public_key'] = get_public_key();
 	}
 
-	if (isset($pkgarr['publickeyname'])) {
-		$return['public_key_name'] = base64_decode($pkgarr['publickeyname'], true);
+	if (isset($pkgarr['publickeyname']) && is_string($pkgarr['publickeyname'])) {
+		// Cacti writes the author's name literally. Older packages can carry an encoded name.
+		$name                      = $pkgarr['publickeyname'];
+		$return['public_key_name'] = $name === ($return['author'] ?? null) ? $name : (string) base64_decode($name, true);
 	}
 
 	if (!isset($return['name']) || is_array($return['name'])) {
@@ -651,8 +826,8 @@ function import_get_package_info(string $xmlfile) : mixed {
 				$package_keyname = $xml['publickeyname'];
 			}
 
-			if (isset($xml['publickey'])) {
-				$package_publickey = base64_decode($xml['publickey'], true);
+			if (isset($xml['publickey']) && is_string($xml['publickey'])) {
+				$package_publickey = (string) base64_decode($xml['publickey'], true);
 			}
 
 			return [
@@ -693,6 +868,11 @@ function import_read_package_data(string $xmlfile, string &$public_key, bool $pr
 	if (is_resource($f)) {
 		while (!feof($f)) {
 			$x = fgets($f);
+
+			// The stream reports its end late when the size is a multiple of the read buffer
+			if ($x === false && feof($f)) {
+				break;
+			}
 
 			if (strlen((string) $x) === 0) {
 				cacti_log('FATAL: Unable to read Cacti Package ' . $filename, true, 'IMPORT', POLLER_VERBOSITY_LOW);
@@ -740,14 +920,53 @@ function import_read_package_data(string $xmlfile, string &$public_key, bool $pr
 
 	cacti_log('Loading Plugin Information from package', false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
 
-	$xmlget = simplexml_load_string($xml);
-	$data   = xml_to_array($xmlget);
+	$xmlget = import_package_parse_xml($xml);
 
-	if (cacti_sizeof($data)) {
-		return $data;
-	} else {
+	if ($xmlget === false) {
 		return false;
 	}
+
+	return import_package_check_contents(xml_to_array($xmlget));
+}
+
+/**
+ * Check that a package holds what the import reads, before any of it is used.
+ *
+ * @param mixed $data The package, as returned by xml_to_array()
+ *
+ * @return mixed The package with its files as a list, or false when it is damaged
+ */
+function import_package_check_contents(mixed $data) : mixed {
+	$files = is_array($data) && isset($data['files']) && is_array($data['files']) && isset($data['files']['file']) && is_array($data['files']['file']) ? $data['files']['file'] : [];
+
+	// a single file is not wrapped in a list
+	if (isset($files['name']) || isset($files['data'])) {
+		$files = [$files];
+	}
+
+	$damaged = !cacti_sizeof($files) || !isset($data['info']) || !is_array($data['info']);
+
+	foreach ($files as $index => $file) {
+		// an empty file is read as an empty array
+		if (is_array($file) && isset($file['data']) && $file['data'] === []) {
+			$files[$index]['data'] = $file['data'] = '';
+		}
+
+		if (!is_array($file) || !isset($file['name'], $file['data'], $file['filesignature'])
+			|| !is_string($file['name']) || !is_string($file['data']) || !is_string($file['filesignature'])) {
+			$damaged = true;
+		}
+	}
+
+	if ($damaged) {
+		cacti_log('FATAL: The Package is damaged, its information or file list is incomplete.', true, 'IMPORT', POLLER_VERBOSITY_LOW);
+
+		return false;
+	}
+
+	$data['files']['file'] = $files;
+
+	return $data;
 }
 
 /**
@@ -827,10 +1046,6 @@ function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orpha
 	}
 
 	cacti_log('Verifying each files signature', false, 'IMPORT', POLLER_VERBOSITY_MEDIUM);
-
-	if (isset($data['files']['file']['data'])) {
-		$data['files']['file'] = [$data['files']['file']];
-	}
 
 	foreach ($data['files']['file'] as $f) {
 		$binary_signature = base64_decode($f['filesignature'], true);
@@ -1040,6 +1255,10 @@ function import_package(string $xmlfile, int $profile_id = 1, bool $remove_orpha
 					foreach ($template_data as $hash => $tdata) {
 						$parsed_hash = parse_xml_hash($hash);
 
+						if ($parsed_hash === false) {
+							continue;
+						}
+
 						if ($parsed_hash['type'] == 'host_template') {
 							/**
 							 * funny thing is that xml2array returns an empty string as an array and
@@ -1148,11 +1367,12 @@ function xml_to_graph_template(string $hash, array &$xml_array, array &$hash_cac
 		}
 	}
 
-	if (isset($xml_array['inputs']) && !is_array($xml_array['inputs'])) {
+	// a Graph Template without inputs is exported with an empty element
+	if (isset($xml_array['inputs']) && $xml_array['inputs'] !== '' && !is_array($xml_array['inputs'])) {
 		return false;
 	}
 
-	if (isset($xml_array['inputs'])) {
+	if (isset($xml_array['inputs']) && is_array($xml_array['inputs'])) {
 		foreach ($xml_array['inputs'] as $item_array) {
 			$column_name = is_array($item_array) && isset($item_array['column_name'])
 				? xml_character_decode($item_array['column_name'])
@@ -1568,7 +1788,7 @@ function import_validate_data_source_item(string $field_name, string $value) : b
 }
 
 function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cache, bool $import_as_new, int $profile_id) : mixed {
-	global $struct_data_source, $struct_data_source_item, $import_template_id, $preview_only;
+	global $struct_data_source, $struct_data_source_item, $import_template_profiles, $preview_only;
 	global $ignorable_hashes, $import_debug_info, $legacy_template, $import_messages;
 
 	// track changes
@@ -1599,6 +1819,10 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 	if (!$preview_only) {
 		$data_template_id = sql_save($save, 'data_template');
 
+		if ($data_template_id === false) {
+			return false;
+		}
+
 		$hash_cache['data_template'][$hash] = $data_template_id;
 	} else {
 		$data_template_id = $_data_template_id;
@@ -1626,6 +1850,14 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 		$previous_data = [];
 	}
 
+	// use the default profile when none was chosen
+	if ($profile_id <= 0) {
+		$profile_id = (int) db_fetch_cell('SELECT id
+			FROM data_source_profiles
+			ORDER BY `default`
+			DESC LIMIT 1');
+	}
+
 	$save['data_template_id']       = $data_template_id;
 	$save['data_source_profile_id'] = $profile_id;
 
@@ -1649,22 +1881,10 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 	}
 
 	// set the rrd_step
-	if ($profile_id > 0) {
-		$save['rrd_step'] = db_fetch_cell_prepared('SELECT step
-			FROM data_source_profiles
-			WHERE id = ?',
-			[$profile_id]);
-	} else {
-		$profile_id = db_fetch_cell('SELECT id
-			FROM data_source_profiles
-			ORDER BY `default`
-			DESC LIMIT 1');
-
-		$save['rrd_step'] = db_fetch_cell_prepared('SELECT step
-			FROM data_source_profiles
-			WHERE id = ?',
-			[$profile_id]);
-	}
+	$save['rrd_step'] = db_fetch_cell_prepared('SELECT step
+		FROM data_source_profiles
+		WHERE id = ?',
+		[$profile_id]);
 
 	// check for status changes
 	$status += compare_data($save, $previous_data, 'data_template_data');
@@ -1672,11 +1892,17 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 	if (!$preview_only) {
 		$data_template_data_id = sql_save($save, 'data_template_data');
 
-		$import_template_id = $data_template_data_id;
+		if ($data_template_data_id === false) {
+			return false;
+		}
+
+		// a new profile from this file is linked to the Data Templates that refer to it
+		$profile_hash                                     = $xml_array['ds']['data_source_profile_id'] ?? '';
+		$import_template_profiles[$data_template_data_id] = is_string($profile_hash) ? $profile_hash : '';
 	}
 
 	// import into: data_template_rrd
-	if (is_array($xml_array['items'])) {
+	if (is_array($xml_array['items'] ?? null)) {
 		foreach ($xml_array['items'] as $item_hash => $item_array) {
 			// parse information from the hash
 			$parsed_hash = parse_xml_hash($item_hash);
@@ -1764,6 +1990,10 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 			if (!$preview_only) {
 				$data_template_rrd_id = sql_save($save, 'data_template_rrd');
 
+				if ($data_template_rrd_id === false) {
+					return false;
+				}
+
 				if ($legacy_template) {
 					// Correct max values in templates and data sources: GAUGE/ABSOLUTE (1,4)
 					db_execute("UPDATE data_template_rrd
@@ -1792,7 +2022,15 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 	if (!$preview_only) {
 		if (is_array($xml_array['data'])) {
 			foreach ($xml_array['data'] as $item_array) {
+				if (!is_array($item_array) || !isset($item_array['data_input_field_id']) || !is_string($item_array['data_input_field_id'])) {
+					continue;
+				}
+
 				$data_hash = parse_xml_hash($item_array['data_input_field_id']);
+
+				if ($data_hash === false) {
+					continue;
+				}
 
 				// Skip bad SNMP port hashes
 				if (array_search($data_hash['hash'], $ignorable_hashes, true) !== false) {
@@ -1822,7 +2060,7 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 					$save['t_value'] = is_string($item_array['t_value'] ?? null) ? $item_array['t_value'] : '';
 				}
 
-				$save['value'] = xml_character_decode($item_array['value']);
+				$save['value'] = xml_character_decode($item_array['value'] ?? '');
 
 				if (!empty($save['data_input_field_id'])) {
 					sql_save($save, 'data_input_data', ['data_template_data_id', 'data_input_field_id'], false);
@@ -1904,19 +2142,29 @@ function xml_to_data_query(string $hash, array &$xml_array, array &$hash_cache, 
 		$base_norm    = ($allowed_base !== false) ? str_replace('\\', '/', $allowed_base) : false;
 		$path_norm    = str_replace('\\', '/', $path);
 
+		// <path_cacti> is replaced with the configured base, which can be a symbolic link or differ in case from the resolved one
+		$config_norm = str_replace('\\', '/', CACTI_PATH_BASE);
+
 		$lexically_contained = ($base_norm !== false
-			&& str_starts_with($path_norm, $base_norm . '/')
+			&& (str_starts_with($path_norm, $base_norm . '/') || str_starts_with($path_norm, $config_norm . '/'))
 			&& !str_contains($path_norm, '/../')
 			&& !str_ends_with($path_norm, '/..'));
 
 		if (!$lexically_contained) {
 			$files[$path] = 'missing';
+
+			// such a file is never read, so keep the stored path rather than this one
+			unset($save['xml_path']);
 		} else {
 			// Candidate is lexically inside the tree; canonicalize now to catch symlink escapes.
 			$resolved = realpath($path);
 
 			if ($resolved === false || !str_starts_with(str_replace('\\', '/', $resolved) . '/', $base_norm . '/')) {
 				$files[$path] = 'missing';
+
+				if ($resolved !== false) {
+					unset($save['xml_path']);
+				}
 			} elseif (!is_readable($resolved)) {
 				$files[$path] = 'notreadable';
 			} else {
@@ -1998,8 +2246,8 @@ function xml_to_data_query(string $hash, array &$xml_array, array &$hash_cache, 
 						$save = [];
 
 						$save['snmp_query_graph_id']  = $data_query_graph_id;
-						$save['data_template_id']     = resolve_hash_to_id($sub_item_array['data_template_id'], $hash_cache, 'snmp_query_graph_rrd');
-						$save['data_template_rrd_id'] = resolve_hash_to_id($sub_item_array['data_template_rrd_id'], $hash_cache, 'snmp_query_graph_rrd');
+						$save['data_template_id']     = resolve_hash_to_id($sub_item_array['data_template_id'] ?? '', $hash_cache, 'snmp_query_graph_rrd');
+						$save['data_template_rrd_id'] = resolve_hash_to_id($sub_item_array['data_template_rrd_id'] ?? '', $hash_cache, 'snmp_query_graph_rrd');
 						$save['snmp_field_name']      = $sub_item_array['snmp_field_name'];
 
 						if (!empty($save['data_template_id']) && !empty($save['data_template_rrd_id'])) {
@@ -2059,7 +2307,7 @@ function xml_to_data_query(string $hash, array &$xml_array, array &$hash_cache, 
 					$save['snmp_query_graph_id'] = $data_query_graph_id;
 					$save['sequence']            = $sub_item_array['sequence'];
 					$save['field_name']          = $sub_item_array['field_name'];
-					$save['text']                = xml_character_decode($sub_item_array['text']);
+					$save['text']                = xml_character_decode($sub_item_array['text'] ?? '');
 
 					// check for status changes
 					$status += compare_data($save, $previous_data, 'snmp_query_graph_sv');
@@ -2083,7 +2331,7 @@ function xml_to_data_query(string $hash, array &$xml_array, array &$hash_cache, 
 							WHERE snmp_query_graph_id = ?',
 							[$data_query_graph_id]);
 					}
-				} elseif (!cacti_sizeof($item_array['sv_graph'])) {
+				} elseif (!cacti_sizeof($item_array['sv_data_source'])) {
 					cacti_log('WARNING: Suggested Values Array for Data Template Empty', false, 'IMPORT', POLLER_VERBOSITY_HIGH);
 				}
 
@@ -2116,10 +2364,10 @@ function xml_to_data_query(string $hash, array &$xml_array, array &$hash_cache, 
 					$save['id']                  = (empty($_data_query_graph_rrd_sv_id) ? '0' : $_data_query_graph_rrd_sv_id);
 					$save['hash']                = $parsed_hash['hash'];
 					$save['snmp_query_graph_id'] = $data_query_graph_id;
-					$save['data_template_id']    = resolve_hash_to_id($sub_item_array['data_template_id'], $hash_cache, 'snmp_query_graph_rrd_sv');
+					$save['data_template_id']    = resolve_hash_to_id($sub_item_array['data_template_id'] ?? '', $hash_cache, 'snmp_query_graph_rrd_sv');
 					$save['sequence']            = $sub_item_array['sequence'];
 					$save['field_name']          = $sub_item_array['field_name'];
-					$save['text']                = xml_character_decode($sub_item_array['text']);
+					$save['text']                = xml_character_decode($sub_item_array['text'] ?? '');
 
 					// check for status changes
 					$status += compare_data($save, $previous_data, 'snmp_query_graph_rrd_sv');
@@ -2201,11 +2449,12 @@ function xml_to_gprint_preset(string $hash, array &$xml_array, array &$hash_cach
 }
 
 function xml_to_data_source_profile(string $hash, array &$xml_array, array &$hash_cache, bool $import_as_new, int $profile_id) : mixed {
-	global $fields_profile_edit, $fields_profile_rra_edit, $import_template_id, $preview_only, $import_debug_info;
+	global $fields_profile_edit, $fields_profile_rra_edit, $import_template_profiles, $preview_only, $import_debug_info;
 
 	if ($import_as_new === true) {
 		$save['id']   = 0;
 		$save['hash'] = get_hash_data_source_profile(0);
+		$new_hash     = $save['hash'];
 
 		foreach ($fields_profile_edit as $field_name => $field_array) {
 			// make sure this field exists in the xml array first
@@ -2221,10 +2470,14 @@ function xml_to_data_source_profile(string $hash, array &$xml_array, array &$has
 			$dsp_id = sql_save($save, 'data_source_profiles');
 
 			if (!empty($dsp_id)) {
-				db_execute_prepared('UPDATE data_template_data
-					SET data_source_profile_id = ?
-					WHERE id = ?',
-					[$dsp_id, $import_template_id]);
+				foreach ($import_template_profiles as $data_template_data_id => $profile_hash) {
+					if (substr($profile_hash, -32) === $hash) {
+						db_execute_prepared('UPDATE data_template_data
+							SET data_source_profile_id = ?, rrd_step = ?
+							WHERE id = ?',
+							[$dsp_id, $save['step'] ?? 300, $data_template_data_id]);
+					}
+				}
 			}
 
 			$hash_cache['data_source_profiles'][$hash] = $dsp_id;
@@ -2265,7 +2518,7 @@ function xml_to_data_source_profile(string $hash, array &$xml_array, array &$has
 
 		// status information that will be presented to the user
 		$import_debug_info['type']   = 'new';
-		$import_debug_info['hash']   = $save['hash'];
+		$import_debug_info['hash']   = $new_hash;
 		$import_debug_info['title']  = $xml_array['name'] . ' (imported)';
 		$import_debug_info['result'] = ($preview_only ? 'preview' : (empty($dsp_id) ? 'fail' : 'success'));
 
@@ -2471,6 +2724,10 @@ function xml_to_cdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 	if (!$preview_only) {
 		$cdef_id = sql_save($save, 'cdef');
 
+		if ($cdef_id === false) {
+			return false;
+		}
+
 		$hash_cache['cdef'][$hash] = $cdef_id;
 	} else {
 		$cdef_id = $_cdef_id;
@@ -2481,7 +2738,7 @@ function xml_to_cdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 	$damaged_items = false;
 
 	// import into: cdef_items
-	if (is_array($xml_array['items'])) {
+	if (is_array($xml_array['items'] ?? null)) {
 		foreach ($xml_array['items'] as $item_hash => $item_array) {
 			$damaged_item = false;
 
@@ -2533,12 +2790,25 @@ function xml_to_cdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 						}
 
 						if (!$damaged_item) {
-							$_cdef_id = db_fetch_cell_prepared('SELECT id
-								FROM cdef
-								WHERE hash = ?',
-								[$parsed_item_hash['hash']]);
+							// an inherited CDEF imported earlier from this file is in the hash cache
+							$in_cache = array_key_exists($parsed_item_hash['hash'], $hash_cache['cdef'] ?? []);
 
-							$save[$field_name] = $_cdef_id;
+							if ($in_cache) {
+								$inherited_cdef_id = $hash_cache['cdef'][$parsed_item_hash['hash']];
+							} else {
+								$inherited_cdef_id = db_fetch_cell_prepared('SELECT id
+									FROM cdef
+									WHERE hash = ?',
+									[$parsed_item_hash['hash']]);
+							}
+
+							// leave the stored item alone when the CDEF it needs is not here; a preview has no id for a new one
+							if (empty($inherited_cdef_id) && !($preview_only && $in_cache)) {
+								$damaged_item  = true;
+								$damaged_items = true;
+							} else {
+								$save[$field_name] = $inherited_cdef_id;
+							}
 						}
 					} else {
 						$save[$field_name] = xml_character_decode($item_array[$field_name]);
@@ -2552,6 +2822,10 @@ function xml_to_cdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 			if (!$preview_only) {
 				if (!$damaged_item) {
 					$cdef_item_id = sql_save($save, 'cdef_items');
+
+					if ($cdef_item_id === false) {
+						return false;
+					}
 
 					$hash_cache['cdef_item'][$parsed_hash['hash']] = $cdef_item_id;
 				}
@@ -2571,7 +2845,7 @@ function xml_to_cdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 		$import_debug_info['type']   = 'damaged';
 		$import_debug_info['hash']   = $hash;
 		$import_debug_info['title']  = $xml_array['name'];
-		$import_debug_info['result'] = ($preview_only ? 'preview' : (empty($cdef_id) ? 'fail' : 'success'));
+		$import_debug_info['result'] = 'fail';
 	}
 
 	return $hash_cache;
@@ -2618,6 +2892,10 @@ function xml_to_vdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 	if (!$preview_only) {
 		$vdef_id = sql_save($save, 'vdef');
 
+		if ($vdef_id === false) {
+			return false;
+		}
+
 		$hash_cache['vdef'][$hash] = $vdef_id;
 	} else {
 		$vdef_id = $_vdef_id;
@@ -2626,7 +2904,7 @@ function xml_to_vdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 	}
 
 	// import into: vdef_items
-	if (is_array($xml_array['items'])) {
+	if (is_array($xml_array['items'] ?? null)) {
 		foreach ($xml_array['items'] as $item_hash => $item_array) {
 			// parse information from the hash
 			$parsed_hash = parse_xml_hash($item_hash);
@@ -2672,6 +2950,10 @@ function xml_to_vdef(string $hash, array &$xml_array, array &$hash_cache) : mixe
 			if (!$preview_only) {
 				$vdef_item_id = sql_save($save, 'vdef_items');
 
+				if ($vdef_item_id === false) {
+					return false;
+				}
+
 				$hash_cache['vdef_item'][$parsed_hash['hash']] = $vdef_item_id;
 			} else {
 				$hash_cache['vdef_item'][$parsed_hash['hash']] = $_vdef_item_id;
@@ -2710,6 +2992,11 @@ function xml_detect_ignorable_hash_cache(string $hash, array &$xml_array) : bool
 		foreach ($xml_array['fields'] as $input_hash => $field) {
 			if ($field['type_code'] == 'snmp_port') {
 				$parsed_hash = parse_xml_hash($input_hash);
+
+				if ($parsed_hash === false) {
+					continue;
+				}
+
 				$hash        = $parsed_hash['hash'];
 
 				if (array_search($hash, $valid_snmp_port_hashes, true) === false) {
@@ -2788,6 +3075,8 @@ function xml_to_data_input_method(string $hash, array &$xml_array, array &$hash_
 			}
 		}
 	}
+
+	$input_string = $save['input_string'] ?? '';
 
 	// check for status changes
 	$status += compare_data($save, $previous_data, 'data_input');
@@ -2878,8 +3167,8 @@ function xml_to_data_input_method(string $hash, array &$xml_array, array &$hash_
 
 	// update field use counter cache if possible
 	if (!$preview_only) {
-		if (is_string($xml_array['input_string'] ?? null) && !empty($data_input_id)) {
-			generate_data_input_field_sequences($xml_array['input_string'], $data_input_id);
+		if ($input_string != '' && !empty($data_input_id)) {
+			generate_data_input_field_sequences($input_string, $data_input_id);
 		}
 	}
 
@@ -3010,7 +3299,7 @@ function hash_to_friendly_name(string $hash, bool $display_type_name) : string {
 	}
 
 	if ($display_type_name === true) {
-		$prepend = '(<em>' . $hash_type_names[$parsed_hash['type']] . '</em>) ';
+		$prepend = '(<em>' . ($hash_type_names[$parsed_hash['type']] ?? $parsed_hash['type']) . '</em>) ';
 	} else {
 		$prepend = '';
 	}
@@ -3081,7 +3370,8 @@ function hash_to_friendly_name(string $hash, bool $display_type_name) : string {
 
 			api_plugin_hook_function('get_friendly_name', $param);
 
-			return htmle($param['prepend']);
+			// the prefix is markup made above, so it is not encoded again
+			return $prepend;
 	}
 }
 
@@ -3133,7 +3423,7 @@ function parse_xml_hash(string $hash) : mixed {
 
 	if (preg_match('/hash_([a-f0-9]{2})([a-f0-9]{4})([a-f0-9]{32})/', $hash, $matches)) {
 		$parsed_hash['type']    = check_hash_type($matches[1]);
-		$parsed_hash['version'] = strval(check_hash_version($matches[2]));
+		$parsed_hash['version'] = check_hash_version($matches[2]);
 		$parsed_hash['hash']    = $matches[3];
 
 		// an error has occurred
@@ -3146,7 +3436,7 @@ function parse_xml_hash(string $hash) : mixed {
 		}
 	} elseif (preg_match('/hash_([a-f0-9]{2})([a-f0-9]{32})/', $hash, $matches)) {
 		$parsed_hash['type']    = check_hash_type($matches[1]);
-		$parsed_hash['version'] = strval(check_hash_version('0101'));
+		$parsed_hash['version'] = check_hash_version('0101');
 		$parsed_hash['hash']    = $matches[2];
 
 		// an error has occurred
@@ -3378,9 +3668,14 @@ function import_display_results(array $import_debug_info, array $filestatus, boo
 
 					if ((isset($vals['dep'])) && (cacti_sizeof($vals['dep']) > 0)) {
 						foreach ($vals['dep'] as $dep_hash => $dep_status) {
+							// known bad hashes in old templates are not a problem to report
+							if (isset($ignorable_hashes[$dep_hash]) && $dep_status != 'met') {
+								continue;
+							}
+
 							if ($dep_status == 'met') {
 								$dep_status_text = "<span class='foundDependency'>" . __('Found Dependency:') . '</span>' . PHP_EOL;
-							} elseif (array_search($dep_hash, $ignorable_hashes, true) === false) {
+							} else {
 								$dep_status_text = "<span class='unmetDependency'>" . __('Unmet Dependency:') . '</span>' . PHP_EOL;
 								$dep_errors      = true;
 							}
@@ -3429,9 +3724,12 @@ function xml_to_array(mixed $data) : mixed {
 }
 
 function import_is_base64_encoded(string $string) : bool {
-	if (preg_match('%^[a-zA-Z0-9/+]*={0,2}$%', $string)) {
-		return true;
-	} else {
+	$decoded = base64_decode($string, true);
+
+	if ($decoded === false || base64_encode($decoded) !== $string) {
 		return false;
 	}
+
+	// a path such as /usr/bin/uptime uses the same characters, but does not decode to text; whether the text is allowed is for cacti_input_string_is_safe() to decide
+	return $decoded !== '' && preg_match('//u', $decoded) === 1;
 }
