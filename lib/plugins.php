@@ -2439,6 +2439,55 @@ function plugin_fetch_skipped(string $plugin, string $tag) : void {
 }
 
 /**
+ * Saves a fetched release or branch in plugin_available, or reports it as
+ * skipped when its archive could not be downloaded.
+ *
+ * @param string                      $plugin    The plugin name.
+ * @param string                      $tag       The release tag or branch.
+ * @param string                      $published The publication date.
+ * @param string                      $body      The release notes, empty for a branch.
+ * @param array<string, string|false> $files     The contents of info, readme, changelog and archive.
+ * @param bool                        $is_branch True for a branch, false for a release.
+ * @param float                       $started   When the fetch of this release or branch started.
+ *
+ * @return bool True when it was saved.
+ */
+function plugin_save_fetched(string $plugin, string $tag, string $published, string $body, array $files, bool $is_branch, float $started) : bool {
+	if ($files['archive'] === false) {
+		plugin_fetch_skipped($plugin, $tag);
+
+		return false;
+	}
+
+	$info = plugin_info_remote_fields((string) $files['info']);
+
+	db_execute_prepared('REPLACE INTO plugin_available
+		(plugin, description, author, webpage, tag_name, compat, requires, published_at, body, info, readme, changelog, archive, is_branch)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+		[
+			$plugin,
+			$info['description'],
+			$info['author'],
+			$info['webpage'],
+			$tag,
+			$info['compat'],
+			$info['requires'],
+			$published,
+			base64_encode($body),
+			base64_encode((string) $files['info']),
+			base64_encode((string) $files['readme']),
+			base64_encode((string) $files['changelog']),
+			base64_encode($files['archive']),
+			(int) $is_branch
+		]
+	);
+
+	cacti_log(sprintf('UPDATED: Plugin:\'%s\', Tag/Release:\'%s\' Updated in %0.2f seconds.', $plugin, $tag, microtime(true) - $started), false, 'PLUGIN');
+
+	return true;
+}
+
+/**
  * Fetches the latest release and default branch of each plugin repository
  * into plugin_available, recording which rows are branches.
  *
@@ -2580,37 +2629,10 @@ function plugin_fetch_latest_plugins(?PluginFetcher $fetcher = null) : mixed {
 							}
 						}
 
-						if ($ofiles['archive'] === false) {
-							plugin_fetch_skipped($plugin_name, $tag_name);
-							unset($avail_plugins[$plugin_name][$tag_name]);
-						} else {
+						if (plugin_save_fetched($plugin_name, $tag_name, $published_at, (string) $json_data[0]['body'], $ofiles, false, $pstart)) {
 							$updated++;
-
-							['compat' => $compat, 'requires' => $requires, 'description' => $description, 'webpage' => $webpage, 'author' => $author] = plugin_info_remote_fields((string) $ofiles['info']);
-
-							db_execute_prepared('REPLACE INTO plugin_available
-								(plugin, description, author, webpage, tag_name, compat, requires, published_at, body, info, readme, changelog, archive, is_branch)
-								VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)',
-								[
-									$plugin_name,
-									$description,
-									$author,
-									$webpage,
-									$json_data[0]['tag_name'],
-									$compat,
-									$requires,
-									date('Y-m-d H:i:s', strtotime($json_data[0]['published_at'])),
-									base64_encode($json_data[0]['body']),
-									base64_encode((string) $ofiles['info']),
-									base64_encode((string) $ofiles['readme']),
-									base64_encode((string) $ofiles['changelog']),
-									base64_encode($ofiles['archive'])
-								]
-							);
-
-							$pend = microtime(true);
-
-							cacti_log(sprintf('UPDATED: Plugin:\'%s\', Tag/Release:\'%s\' Updated in %0.2f seconds.', $plugin_name, $json_data[0]['tag_name'], $pend - $pstart), false, 'PLUGIN');
+						} else {
+							unset($avail_plugins[$plugin_name][$tag_name]);
 						}
 					}
 				}
@@ -2690,37 +2712,10 @@ function plugin_fetch_latest_plugins(?PluginFetcher $fetcher = null) : mixed {
 						}
 					}
 
-					if ($ofiles['archive'] === false) {
-						plugin_fetch_skipped($plugin_name, $tag_name);
-						unset($avail_plugins[$plugin_name][$tag_name]);
-					} else {
+					if (plugin_save_fetched($plugin_name, $tag_name, $published_at, '', $ofiles, true, $pstart)) {
 						$updated++;
-
-						['compat' => $compat, 'requires' => $requires, 'description' => $description, 'webpage' => $webpage, 'author' => $author] = plugin_info_remote_fields((string) $ofiles['info']);
-
-						db_execute_prepared('REPLACE INTO plugin_available
-							(plugin, description, author, webpage, tag_name, compat, requires, published_at, body, info, readme, changelog, archive, is_branch)
-							VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
-							[
-								$plugin_name,
-								$description,
-								$author,
-								$webpage,
-								$tag_name,
-								$compat,
-								$requires,
-								$published_at,
-								'',
-								base64_encode((string) $ofiles['info']),
-								base64_encode((string) $ofiles['readme']),
-								base64_encode((string) $ofiles['changelog']),
-								base64_encode($ofiles['archive'])
-							]
-						);
-
-						$pend = microtime(true);
-
-						cacti_log(sprintf('UPDATED: Plugin:\'%s\', Tag/Release:\'%s\' Updated in %0.2f seconds.', $plugin_name, $tag_name, $pend - $pstart), false, 'PLUGIN');
+					} else {
+						unset($avail_plugins[$plugin_name][$tag_name]);
 					}
 				}
 			}
