@@ -16472,16 +16472,52 @@ msgstr ""
 msgid "Unsupported OAuth2 provider: %s"
 msgstr ""
 
-#: lib/functions.php
+#: lib/CactiMailer.php
 msgid "Mailer Error: No recipient address set!!<br>If using the <i>Test Mail</i> link, please set the <b>Alert e-mail</b> setting."
 msgstr ""
 
-#: lib/functions.php
+#: lib/CactiMailer.php lib/functions.php
 #, php-format
 msgid "Error attaching file: %s"
 msgstr ""
 
-#: lib/functions.php
+#: lib/CactiMailerTransport.php
+msgid "SMTP delivery is uncertain. Check the relay before resending."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "PHP cURL is unavailable in %s."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "The cURL library in %s does not support %s."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "PHP cURL does not support SMTP OAuth2 in %s."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+msgid "Invalid SMTP host."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+msgid "Unable to initialize SMTP with cURL."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+msgid "Unable to configure SMTP with cURL."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "SMTP server rejected the submission (%d)."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php lib/functions.php
 msgid "SMTP error: "
 msgstr ""
 

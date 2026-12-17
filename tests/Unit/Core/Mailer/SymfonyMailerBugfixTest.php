@@ -208,7 +208,7 @@ test('non-graph attachment disposition honours inline vs attachment flags', func
 });
 
 test('mailer fails closed when attachment path is unreadable', function (): void {
-	$src = file_get_contents(dirname(__DIR__, 4) . '/lib/functions.php');
-	expect($src)->toContain('is_readable($attachment[\'attachment\'])')
-		->toContain("Error attaching file:");
+	$src = file_get_contents(dirname(__DIR__, 4) . '/lib/CactiMailer.php');
+	expect($src)->toContain('is_readable($data)')
+		->toContain('Error attaching file:');
 });

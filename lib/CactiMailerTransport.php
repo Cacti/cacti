@@ -14,56 +14,43 @@ declare(strict_types = 1);
 */
 
 use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
-use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
 
-/**
- * EsmtpTransport that requires STARTTLS.
- *
- * The base EsmtpTransport only upgrades to STARTTLS when the server advertises
- * it, so a server that omits the capability is talked to in plaintext. This
- * matches PHPMailer's mandatory-STARTTLS behaviour: after the connection is
- * established the stream must be encrypted, otherwise the send fails closed.
- * This Symfony release has no setRequireTls(), so the check is done here.
- */
-class CactiRequireTlsEsmtpTransport extends EsmtpTransport {
-	public function start(): void {
-		parent::start();
+/** Once DATA has been sent, a lost reply is not evidence that retrying is safe. */
+class CactiSmtpTransport extends EsmtpTransport {
+	public static function unknownHandoff(?Throwable $previous = null) : TransportException {
+		return new TransportException(__('SMTP delivery is uncertain. Check the relay before resending.'), 0, $previous);
+	}
 
-		$stream = $this->getStream();
+	/**
+	 * @param int[] $codes
+	 */
+	public function executeCommand(string $command, array $codes) : string {
+		try {
+			return parent::executeCommand($command, $codes);
+		} catch (TransportExceptionInterface $e) {
+			if ($command === "\r\n.\r\n" && ($e->getCode() < 400 || $e->getCode() >= 600)) {
+				throw self::unknownHandoff($e);
+			}
 
-		// After EHLO, an advertised STARTTLS leaves the stream encrypted. A
-		// plaintext stream here means the server never offered STARTTLS.
-		if ($stream instanceof SocketStream && !$stream->isTLS()) {
-			$this->stop();
-
-			throw new TransportException('STARTTLS is required but the SMTP server did not offer it.');
+			throw $e;
 		}
 	}
 }
 
-/**
- * EsmtpTransport that never upgrades to STARTTLS.
- *
- * The base EsmtpTransport upgrades to STARTTLS whenever the server advertises
- * it, even when no encryption was requested. This matches PHPMailer's
- * SMTPAutoTLS = false behaviour for the 'none' security mode: the STARTTLS
- * capability is stripped from the EHLO response before the base class can act
- * on it. This Symfony release has no setAutoTls(), so the filtering is done
- * here.
- */
-class CactiNoTlsEsmtpTransport extends EsmtpTransport {
-	/**
-	 * @param int[] $codes
-	 */
-	public function executeCommand(string $command, array $codes): string {
-		$response = parent::executeCommand($command, $codes);
+/** Enforce STARTTLS during EHLO, before authentication. The socket's implicit TLS flag stays false. */
+class CactiRequireTlsEsmtpTransport extends CactiSmtpTransport {
+	public function start() : void {
+		$this->setRequireTls(true);
+		parent::start();
+	}
+}
 
-		// Hide the STARTTLS capability so the base class never upgrades.
-		if (str_starts_with($command, 'EHLO ')) {
-			$response = preg_replace('/^\d{3}[ -]STARTTLS\r\n/mi', '', $response) ?? $response;
-		}
-
-		return $response;
+/** Do not opportunistically upgrade when the administrator explicitly selected none. */
+class CactiNoTlsEsmtpTransport extends CactiSmtpTransport {
+	public function start() : void {
+		$this->setAutoTls(false);
+		parent::start();
 	}
 }
