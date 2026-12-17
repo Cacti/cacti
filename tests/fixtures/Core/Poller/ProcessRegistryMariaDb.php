@@ -94,7 +94,8 @@ try {
 		KEY `id` (`id`)
 	) ENGINE=MEMORY");
 
-	// Two rows for one task, which the old key allowed, and one unrelated row.
+	// Two rows for one task, which the old key allowed, and one unrelated row, all of which a
+	// node of a cluster holds only in its own memory.
 	$gone_first  = exited_pid();
 	$gone_second = exited_pid();
 	$pdo->exec("INSERT INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update) VALUES
@@ -106,9 +107,15 @@ try {
 	$state = table_state($pdo);
 	check($state['engine'] === 'InnoDB', 'Registration did not convert the table to InnoDB');
 	check($state['unique'] === 3, 'Registration did not add the unique task key');
-	check((int) $pdo->query("SELECT COUNT(*) FROM processes WHERE taskname = 'duplicated'")->fetchColumn() === 1, 'Duplicate task rows were not reduced to one');
-	check((int) $pdo->query("SELECT pid FROM processes WHERE taskname = 'duplicated'")->fetchColumn() === $gone_second, 'The newest duplicate was not the one kept');
-	check((int) $pdo->query("SELECT COUNT(*) FROM processes WHERE taskname IN ('other', 'first')")->fetchColumn() === 2, 'Conversion lost unrelated rows');
+	// On a cluster each node holds its own MEMORY rows, so the replicated table starts empty.
+	check((int) $pdo->query('SELECT COUNT(*) FROM processes')->fetchColumn() === 1, 'Conversion carried MEMORY rows into the InnoDB table');
+	check((int) $pdo->query("SELECT COUNT(*) FROM processes WHERE taskname = 'first' AND pid = " . getmypid())->fetchColumn() === 1, 'The registration made after the conversion is missing');
+	check((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = SCHEMA() AND TABLE_NAME IN ('processes_new', 'processes_old')")->fetchColumn() === 0, 'The conversion left a swap table behind');
+
+	// Rows for processes that exited without unregistering.
+	$pdo->exec("INSERT INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update) VALUES
+		('test', 'duplicated', 1, $gone_second, 300, NOW(), NOW()),
+		('test', 'other', 2, $gone_first, 300, NOW(), NOW())");
 
 	// A second process cannot insert a row for a task that is held.
 	check(register_process('test', 'first', 3, getmypid() + 1, 300) === false, 'A second row was accepted for a held task');
