@@ -1,5 +1,8 @@
 Cacti CHANGELOG
 
+1.2.x
+-feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
+
 1.2.32
 -security#GHSA-227p-wv52-pjg5: Escape the spike-removal RRD path passed to the removespikes shell command
 -security#GHSA-297h-95ff-r767: Escape the log-file names in the log viewer file selector
