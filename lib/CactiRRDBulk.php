@@ -25,13 +25,14 @@ final class CactiRRDBulk {
 	private mixed $pipe    = null;
 	private float $deadline;
 
-	private function __construct(private readonly ?int $user) {
+	private function __construct(private readonly ?int $user, private readonly ?int $session) {
 	}
 
 	/**
 	 * Read each distinct ID once in first-seen order. One reader owns the pipe.
 	 *
 	 * @param array<mixed>           $local_data_ids Up to 10,000 local IDs, including duplicates.
+	 * @param ?int                   $user_id        Viewer or report owner, null only for a collector CLI job.
 	 * @param int                    $start_time     Exclusive Unix start in seconds.
 	 * @param int                    $end_time       Inclusive Unix end in seconds.
 	 * @param int                    $resolution     Requested step or zero for profile selection.
@@ -45,7 +46,7 @@ final class CactiRRDBulk {
 	 * @throws InvalidArgumentException For non-integer IDs or invalid budget.
 	 * @throws LengthException          When the input exceeds 10,000 IDs.
 	 */
-	public static function fetchMany(array $local_data_ids, int $start_time, int $end_time, int $resolution = 0,
+	public static function fetchMany(array $local_data_ids, ?int $user_id, int $start_time, int $end_time, int $resolution = 0,
 		string $cf = 'AVERAGE', bool $flush = true, int $timeout_ms = 30000, ?callable $cancelled = null): Generator {
 		if (count($local_data_ids) > self::MAX_IDS) {
 			throw new LengthException('Too many local data source IDs.');
@@ -66,13 +67,20 @@ final class CactiRRDBulk {
 		}
 
 		// Capture the caller before the generator can be passed to another session.
-		$reader = new self(self::sessionUser());
+		$reader = new self($user_id, self::sessionUser());
 
 		return $reader->iterate(array_values($ids), $start_time, $end_time, $resolution, $cf, $flush, $timeout_ms, $cancelled);
 	}
 
+	/** Only a command without a session identity may read as the collector. */
 	private static function sessionUser(): ?int {
-		return isset($_SESSION[SESS_USER_ID]) ? (int) $_SESSION[SESS_USER_ID] : null;
+		if (!array_key_exists(SESS_USER_ID, $_SESSION ?? [])) {
+			return CACTI_CLI ? null : 0;
+		}
+
+		$id = $_SESSION[SESS_USER_ID];
+
+		return is_int($id) || is_string($id) ? (int) filter_var($id, FILTER_VALIDATE_INT) : 0;
 	}
 
 	/**
@@ -95,8 +103,10 @@ final class CactiRRDBulk {
 					if ($stop === null) {
 						if ($cancelled !== null && $cancelled()) {
 							$stop = 'cancelled';
-						} elseif (self::sessionUser() !== $this->user) {
+						} elseif (self::sessionUser() !== $this->session) {
 							$stop = 'context_changed';
+						} elseif ($this->session !== null && $this->session !== $this->user) {
+							$stop = 'access_denied';
 						} elseif (hrtime(true) / 1e9 >= $this->deadline) {
 							$stop = 'deadline_exceeded';
 						}
@@ -119,7 +129,7 @@ final class CactiRRDBulk {
 							$sources = $this->load($chunk);
 						}
 
-						$result = $this->read($request, $sources, $flush, $this->pipe);
+						$result = $this->read($request, $sources, $this->user, $flush, $this->pipe);
 					} catch (Exception) {
 						$result = new CactiRRDFetchResult(...$request, error: 'read_failed');
 					}

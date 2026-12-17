@@ -14,9 +14,9 @@ alongside the other results.
 ```php
 require_once CACTI_PATH_LIBRARY . '/CactiRRDBulk.php';
 
-function interface_means(array $ids, int $end): array {
+function interface_means(array $ids, ?int $userId, int $end): array {
     $report = [];
-    $batch = CactiRRDBulk::fetchMany($ids, $end - 360, $end,
+    $batch = CactiRRDBulk::fetchMany($ids, $userId, $end - 360, $end,
         resolution: 60, flush: false, timeout_ms: 5000);
 
     foreach ($batch as $id => $read) {
@@ -35,7 +35,7 @@ function interface_means(array $ids, int $end): array {
 
 ## Input and results
 
-`CactiRRDBulk::fetchMany(array $local_data_ids, int $start_time, int $end_time,
+`CactiRRDBulk::fetchMany(array $local_data_ids, ?int $user_id, int $start_time, int $end_time,
 int $resolution = 0, string $cf = 'AVERAGE', bool $flush = true,
 int $timeout_ms = 30000, ?callable $cancelled = null): Generator` yields
 `CactiRRDFetchResult` objects keyed by integer local ID. The first occurrence
@@ -56,8 +56,10 @@ single reader's `invalid_request` result. PHP argument type checks apply.
 
 ## Caller scope and storage
 
-Each batch captures the session user on creation. A sessionless CLI runs
-as the local collector. User-scoped requests use Cacti's device permission
+Pass the authenticated viewer's ID or the owner ID of a scheduled report.
+Only a CLI collector job without a user session may pass `null`. A batch
+captures the session on creation and denies a mismatched or invalid user.
+User-scoped requests use Cacti's device permission
 query for the hosts in each chunk. Remote collectors remain restricted to
 their own devices. Source identities and permissions are snapshots of up
 to 64 IDs at a time. The next batch checks them again. A session change

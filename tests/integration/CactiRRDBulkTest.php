@@ -26,7 +26,7 @@ test('bulk reads preserve order, gaps, unknowns and archive selection across chu
 		CactiFilesystem::remove($paths[$ids[1]]);
 		$order   = array_reverse($ids);
 		$query   = $database_total_queries;
-		$results = iterator_to_array(CactiRRDBulk::fetchMany([...$order, $ids[0], $ids[65]], $start, $end));
+		$results = iterator_to_array(CactiRRDBulk::fetchMany([...$order, $ids[0], $ids[65]], null, $start, $end));
 
 		expect(array_keys($results))->toBe($order)
 			->and($database_total_queries - $query)->toBe(4)
@@ -39,13 +39,13 @@ test('bulk reads preserve order, gaps, unknowns and archive selection across chu
 
 		try {
 			foreach ($results as $id => $result) {
-				expect($result)->toEqual(CactiRRD::fetch($id, $start, $end, rrdtool_pipe: $pipe));
+				expect($result)->toEqual(CactiRRD::fetch($id, null, $start, $end, rrdtool_pipe: $pipe));
 			}
 
-			$maximum = CactiRRDBulk::fetchMany([$ids[0], $ids[2]], $start, $end, 170, 'MAX', false);
+			$maximum = CactiRRDBulk::fetchMany([$ids[0], $ids[2]], null, $start, $end, 170, 'MAX', false);
 
 			foreach ($maximum as $id => $result) {
-				expect($result)->toEqual(CactiRRD::fetch($id, $start, $end, 170, 'MAX', false, $pipe))
+				expect($result)->toEqual(CactiRRD::fetch($id, null, $start, $end, 170, 'MAX', false, $pipe))
 					->and($result->series['in'])->toBe([$start + 180 => 4.0, $end => 10.0]);
 			}
 		} finally {
@@ -63,7 +63,7 @@ test('cancellation, early exit, consumer failure and expired deadlines release t
 		};
 		$errors = [];
 
-		foreach (CactiRRDBulk::fetchMany($ids, $start, $end, 60, cancelled: $cancel) as $read) {
+		foreach (CactiRRDBulk::fetchMany($ids, null, $start, $end, 60, cancelled: $cancel) as $read) {
 			if ($read->error === 'cancelled') {
 				expect(count(get_resources('stream')))->toBe($initial);
 			}
@@ -75,7 +75,7 @@ test('cancellation, early exit, consumer failure and expired deadlines release t
 		expect($errors)->toBe([null, 'cancelled', 'cancelled'])
 			->and(count(get_resources('stream')))->toBe($initial);
 
-		foreach (CactiRRDBulk::fetchMany($ids, $start, $end, 60) as $read) {
+		foreach (CactiRRDBulk::fetchMany($ids, null, $start, $end, 60) as $read) {
 			expect($read->error)->toBeNull();
 
 			break;
@@ -84,14 +84,14 @@ test('cancellation, early exit, consumer failure and expired deadlines release t
 		expect(count(get_resources('stream')))->toBe($initial);
 
 		$failure = static function () use ($ids, $start, $end): void {
-			foreach (CactiRRDBulk::fetchMany($ids, $start, $end, 60) as $read) {
+			foreach (CactiRRDBulk::fetchMany($ids, null, $start, $end, 60) as $read) {
 				throw new RuntimeException('Stop after the first result.');
 			}
 		};
 		expect($failure)->toThrow(RuntimeException::class, 'Stop after the first result.')
 			->and(count(get_resources('stream')))->toBe($initial);
 
-		$reads = CactiRRDBulk::fetchMany($ids, $start, $end, 60, timeout_ms: 300);
+		$reads = CactiRRDBulk::fetchMany($ids, null, $start, $end, 60, timeout_ms: 300);
 		expect($reads->current()->error)->toBeNull();
 		usleep(350000);
 		$reads->next();
@@ -121,7 +121,7 @@ SCRIPT
 		$config[OPTIONS_CLI]['path_rrdtool'] = $stub;
 		$streams                             = count(get_resources('stream'));
 		$before                              = hrtime(true);
-		$reads                               = iterator_to_array(CactiRRDBulk::fetchMany($ids, $start, $end, 60, timeout_ms: 600));
+		$reads                               = iterator_to_array(CactiRRDBulk::fetchMany($ids, null, $start, $end, 60, timeout_ms: 600));
 
 		expect((hrtime(true) - $before) / 1e9)->toBeLessThan(4.0)
 			->and(array_column($reads, 'error'))->toBe([null, 'timeout', 'deadline_exceeded'])
@@ -129,11 +129,11 @@ SCRIPT
 			->and(count(get_resources('stream')))->toBe($streams);
 
 		$config[OPTIONS_CLI]['path_rrdtool'] = $stub . '.missing';
-		$reads                               = iterator_to_array(CactiRRDBulk::fetchMany($ids, $start, $end, 60));
+		$reads                               = iterator_to_array(CactiRRDBulk::fetchMany($ids, null, $start, $end, 60));
 		expect(array_column($reads, 'error'))->toBe(['read_failed', 'read_failed', 'read_failed']);
 
 		$config[OPTIONS_CLI]['path_rrdtool'] = $original;
-		$reads                               = iterator_to_array(CactiRRDBulk::fetchMany($ids, $start, $end, 60));
+		$reads                               = iterator_to_array(CactiRRDBulk::fetchMany($ids, null, $start, $end, 60));
 		expect(array_column($reads, 'error'))->toBe([null, null, null])
 			->and(count(get_resources('stream')))->toBe($streams);
 	}, native: is_executable('/usr/bin/rrdtool'));
@@ -170,15 +170,16 @@ test('device visibility and pending writes match single reads across caller chan
 		expect(rrdtool_execute(['update', $path, '1704067260:3'], false, RRDTOOL_OUTPUT_BOOLEAN))->toBeTrue();
 
 		$ids   = [$other, $id, $other];
-		$batch = static fn (bool $flush) => iterator_to_array(CactiRRDBulk::fetchMany($ids, 1704067200, 1704067320, 60, flush: $flush));
-		expect(array_column($batch(false), 'error'))->toBe([null, null]);
+		$batch = static fn (bool $flush, ?int $user) => iterator_to_array(CactiRRDBulk::fetchMany($ids, $user, 1704067200, 1704067320, 60, flush: $flush));
+		expect(array_column($batch(false, null), 'error'))->toBe([null, null])
+			->and(array_column($batch(false, 3), 'error'))->toBe(['access_denied', null]);
 
 		$_SESSION[SESS_USER_ID]                  = 3;
 		$_SESSION[OPTIONS_USER]['hide_disabled'] = '';
-		$reads                                   = $batch(false);
+		$reads                                   = $batch(false, 3);
 
 		foreach ($reads as $key => $read) {
-			expect($read)->toEqual(CactiRRD::fetch($key, 1704067200, 1704067320, 60, flush: false));
+			expect($read)->toEqual(CactiRRD::fetch($key, 3, 1704067200, 1704067320, 60, flush: false));
 		}
 
 		$pending->execute([$id]);
@@ -186,7 +187,7 @@ test('device visibility and pending writes match single reads across caller chan
 			->and($reads[$id]->series['in'])->toBe([1704067260 => 3.0, 1704067320 => null])
 			->and($pending->fetchColumn())->toBe('42');
 
-		$reads = $batch(true);
+		$reads = $batch(true, 3);
 		$pending->execute([$id]);
 		expect($reads[$other]->error)->toBe('access_denied')
 			->and($reads[$id]->series['in'][1704067320])->toBe(42.0)
@@ -225,7 +226,7 @@ test('two proxy reads use one connection and release it after the final result',
 				'storage_location'    => '1',
 			]);
 
-			$results = iterator_to_array(CactiRRDBulk::fetchMany($ids, $start, $end, 60));
+			$results = iterator_to_array(CactiRRDBulk::fetchMany($ids, null, $start, $end, 60));
 			expect(array_keys($results))->toBe($ids);
 
 			foreach ($results as $read) {
