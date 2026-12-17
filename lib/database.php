@@ -1733,8 +1733,8 @@ function db_column_exists(string $table, string $column, bool $log = true, mixed
 		return $results[$index][$table][$column];
 	}
 
-	// GHSA-rp5g-r5vp-q7j6: this helper validates attacker-supplied identifiers, so the table
-	// name is checked and quoted and the LIKE term is bound on the connection that runs the query.
+	// GHSA-rp5g-r5vp-q7j6: SHOW does not support a bound LIKE term on MariaDB, so validate
+	// both identifiers before comparing the column name as a string literal.
 	$table_sql = db_format_qualified_identifier($table);
 
 	if ($table_sql === false) {
@@ -1743,7 +1743,11 @@ function db_column_exists(string $table, string $column, bool $log = true, mixed
 		return false;
 	}
 
-	$results[$index][$table][$column] = (db_fetch_cell_prepared("SHOW columns FROM $table_sql LIKE ?", [$column], '', $log, $db_conn) ? true : false);
+	if (!db_schema_identifiers_valid('db_column_exists', [$column], $log)) {
+		return false;
+	}
+
+	$results[$index][$table][$column] = (db_fetch_cell("SHOW columns FROM $table_sql WHERE Field = '$column'", '', $log, $db_conn) ? true : false);
 
 	return $results[$index][$table][$column];
 }
