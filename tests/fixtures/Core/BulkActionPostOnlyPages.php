@@ -35,7 +35,7 @@ return [
 	'layouts'                => ['file' => 'layouts.php', 'handler' => 'layouts_form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'filter_layouts_delete', 'actions' => [1 => 'Delete']],
 	'links'                  => ['file' => 'links.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '2', 'selected_items' => $item], 'change' => 'db_execute_prepared'],
 	'login_providers'        => ['file' => 'login_providers.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '2', 'selected_items' => $item], 'change' => 'AbstractLoginProvider::disableById'],
-	'managers'               => ['file' => 'managers.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '2', 'action_receivers' => '1', 'selected_items' => '1', 'selected_graphs_array' => $item], 'change' => 'db_execute'],
+	'managers'               => ['file' => 'managers.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '2', 'action_receivers' => '1', 'selected_items' => '1', 'selected_graphs_array' => $item], 'change' => 'db_execute_prepared'],
 	'package_keys'           => ['file' => 'package_keys.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => '[900]'], 'change' => 'package_key_remove'],
 	'package_repos'          => ['file' => 'package_repos.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '2', 'selected_items' => '[900]'], 'change' => 'repo_disable'],
 	'pollers'                => ['file' => 'pollers.php', 'handler' => 'form_actions', 'request' => ['drp_action' => '1', 'selected_items' => $item], 'change' => 'db_execute'],
