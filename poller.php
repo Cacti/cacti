@@ -1273,7 +1273,10 @@ function poller_run_lock($poller_id) {
 function poller_run_lock_refused($poller_id, $forced) {
 	$refusal = sprintf('Poller[%d] is still running from an earlier start, exiting without collecting', $poller_id);
 
-	fwrite(STDERR, $refusal . PHP_EOL);
+	/* cron mails any output, so only a manual run that cannot collect reports on STDERR */
+	if ($forced) {
+		fwrite(STDERR, $refusal . PHP_EOL);
+	}
 
 	cacti_log('NOTE: ' . $refusal, false, 'POLLER', $forced ? POLLER_VERBOSITY_LOW : POLLER_VERBOSITY_MEDIUM);
 }

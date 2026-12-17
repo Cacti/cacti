@@ -116,11 +116,11 @@ test('a lock that cannot be checked is not taken', function ($scenario) {
 	'registry unreadable' => 'unreadable',
 ));
 
-test('a cron start refused by a live earlier run exits quietly', function () {
+test('a cron start refused by a live earlier run exits quietly, without output for cron to mail', function () {
 	$out = run('block-alive');
 
 	expect($out['status'])->toBe(0)
-		->and($out['stderr'])->toBe(REFUSAL . PHP_EOL)
+		->and($out['stderr'])->toBe('')
 		->and(logged($out, '3 NOTE: ' . REFUSAL))->toHaveCount(1);
 });
 
