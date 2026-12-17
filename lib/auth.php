@@ -1018,6 +1018,9 @@ function get_auth_realms($login = false) {
 
 			return $new_realms;
 		}
+
+		/* no enabled domain offers no realm */
+		return array();
 	} elseif ($login) {
 		return array(
 			'0' => array('name' => __('Local')),
@@ -1112,8 +1115,8 @@ function auth_augment_roles($role_name, $files) {
 	global $user_auth_roles, $user_auth_realm_filenames;
 
 	foreach($files as $file) {
-		if (array_search($file, $user_auth_realm_filenames, true) !== false) {
-			if (array_search($user_auth_realm_filenames[$file], $user_auth_roles[$role_name], true) === false) {
+		if (isset($user_auth_realm_filenames[$file])) {
+			if (!isset($user_auth_roles[$role_name]) || array_search($user_auth_realm_filenames[$file], $user_auth_roles[$role_name], true) === false) {
 				$user_auth_roles[$role_name][] = $user_auth_realm_filenames[$file];
 			}
 		} else {
@@ -4001,6 +4004,8 @@ function get_host_array() {
 
 	$hosts = get_allowed_devices('', 'description', '', $total_rows);
 
+	$return_devices = array();
+
 	foreach($hosts as $host) {
 		$return_devices[] = strip_domain($host['description']) . ' (' . strip_domain($host['hostname']) . ')';
 	}
@@ -4023,8 +4028,11 @@ function get_host_array() {
 function get_allowed_ajax_hosts($include_any = true, $include_none = true, $sql_where = '') {
 	$user_id = $_SESSION['sess_user_id'];
 
+	/* the caller sends the answer to an autocomplete, which expects a JSON list */
 	if (!auth_valid_user($user_id)) {
-		return array();
+		print json_encode(array());
+
+		return;
 	}
 
 	$return = array();
@@ -4075,8 +4083,11 @@ function get_allowed_ajax_hosts($include_any = true, $include_none = true, $sql_
 function get_allowed_ajax_graph_templates($include_any = true, $include_none = true, $sql_where = '') {
 	$user_id = $_SESSION['sess_user_id'];
 
+	/* the caller sends the answer to an autocomplete, which expects a JSON list */
 	if (!auth_valid_user($user_id)) {
-		return array();
+		print json_encode(array());
+
+		return;
 	}
 
 	$return = array();
@@ -4123,8 +4134,11 @@ function get_allowed_ajax_graph_templates($include_any = true, $include_none = t
 function get_allowed_ajax_graph_items($include_none = true, $sql_where = '') {
 	$user_id = $_SESSION['sess_user_id'];
 
+	/* the caller sends the answer to an autocomplete, which expects a JSON list */
 	if (!auth_valid_user($user_id)) {
-		return array();
+		print json_encode(array());
+
+		return;
 	}
 
 	$return = array();
@@ -4165,8 +4179,11 @@ function get_allowed_ajax_graph_items($include_none = true, $sql_where = '') {
 function get_allowed_ajax_graphs($sql_where = '') {
 	$user_id = $_SESSION['sess_user_id'];
 
+	/* the caller sends the answer to an autocomplete, which expects a JSON list */
 	if (!auth_valid_user($user_id)) {
-		return array();
+		print json_encode(array());
+
+		return;
 	}
 
 	$return = array();
