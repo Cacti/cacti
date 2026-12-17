@@ -34,10 +34,10 @@ use Cacti\Lock\TakeOutcome;
  * most TTL seconds.
  */
 final class CactiProcessLock {
-	public const TABLE = 'process_locks';
-	public const TTL   = 30;
+	public const string TABLE = 'process_locks';
+	public const int TTL      = 30;
 
-	private LockHandle $handle;
+	private readonly LockHandle $handle;
 
 	/**
 	 * Callers written for the earlier signature may still pass the PDO
