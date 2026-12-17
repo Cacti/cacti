@@ -38,6 +38,14 @@ function open_snmp_session($host_id, $item) {
 }
 
 function exec_poll_php($command, $using_proc_function, $pipes, $proc_fd) {
+	/* without a script server exec_poll_php() runs the script on its own, where its arguments
+	 * shift by one and it answers something else */
+	if (!$using_proc_function) {
+		$GLOBALS['reindex_log'][] = 'standalone run';
+
+		return '7';
+	}
+
 	return $GLOBALS['script_server_output'];
 }
 
@@ -55,7 +63,7 @@ function db_execute_prepared($sql, $params = array(), $log = true, $conn = false
 	return true;
 }
 
-function run_reindex(array $index_item, string $script_server_output = '') : array {
+function run_reindex(array $index_item, string $script_server_output = '', bool $using_proc_function = true) : array {
 	$GLOBALS['reindex_log']          = array();
 	$GLOBALS['reindex_writes']       = array();
 	$GLOBALS['script_server_output'] = $script_server_output;
@@ -71,7 +79,7 @@ function run_reindex(array $index_item, string $script_server_output = '') : arr
 			'poller_id'            => 1,
 			'poller_db_cnn_id'     => false,
 			'print_data_to_stdout' => false,
-			'using_proc_function'  => true,
+			'using_proc_function'  => $using_proc_function,
 			'pipes'                => array(),
 			'cactiphp'             => false,
 			'device_uptime'        => false,
@@ -93,6 +101,14 @@ test('a re-index assert without a value queues no re-index and keeps the expecte
 	'script server unavailable'  => array(array('action' => POLLER_ACTION_SCRIPT_PHP, 'op' => '=', 'assert_value' => '12'), ''),
 	'script server answers U'    => array(array('action' => POLLER_ACTION_SCRIPT_PHP, 'op' => '=', 'assert_value' => '12'), "U\n"),
 ));
+
+test('a script server re-index check without a script server is not run on its own', function () {
+	$out = run_reindex(array('action' => POLLER_ACTION_SCRIPT_PHP, 'op' => '=', 'assert_value' => '12'), '', false);
+
+	expect($out['writes'])->toBe(array())
+		->and($out['log'])->not->toContain('standalone run')
+		->and(array_filter($out['log'], fn ($line) => str_contains($line, 'RECACHE SKIPPED')))->toHaveCount(1);
+});
 
 test('a re-index assert with a changed value still queues a re-index', function () {
 	$out = run_reindex(array('action' => POLLER_ACTION_SCRIPT_PHP, 'op' => '=', 'assert_value' => '12'), '13');

@@ -1251,7 +1251,13 @@ function ping_and_reindex_check(&$item, $mibs) {
 
 						break;
 					case POLLER_ACTION_SCRIPT_PHP:
-						$output = trim(str_replace("\n", '', exec_poll_php($index_item['arg1'], $using_proc_function, $pipes, $cactiphp)));
+						/* without a script server, as when no data item of this run needs one, the
+						 * check has no value: run on its own the script takes other arguments */
+						if ($using_proc_function) {
+							$output = trim(str_replace("\n", '', exec_poll_php($index_item['arg1'], $using_proc_function, $pipes, $cactiphp)));
+						} else {
+							$output = 'U';
+						}
 
 						if (!is_numeric($output)) {
 							if (prepare_validate_result($output) == false) {

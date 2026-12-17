@@ -631,6 +631,9 @@ function poll_for_data() {
 
 						$cactiphp = false;
 
+						/* without a script server the item is answered with U */
+						$using_proc_function = false;
+
 						if (function_exists('proc_open')) {
 							$php_bin  = cacti_escapeshellcmd(read_config_option('path_php_binary'));
 							$srv_path = cacti_escapeshellarg($config['base_path'] . '/script_server.php');
@@ -639,9 +642,23 @@ function poll_for_data() {
 
 						if (is_resource($cactiphp)) {
 							$output = fgets($pipes[1], 1024);
-							$using_proc_function = true;
+
+							if (substr_count((string) $output, 'Started') != 0) {
+								$using_proc_function = true;
+							} else {
+								/* proc_open() starts a shell, so a missing or failing PHP binary
+								 * still yields a process; end it rather than write to its pipes */
+								cacti_log('ERROR: The PHP Script Server did not report its start', false, 'POLLER');
+
+								foreach ($pipes as $pipe) {
+									fclose($pipe);
+								}
+
+								proc_terminate($cactiphp);
+								proc_close($cactiphp);
+							}
 						} else {
-							$using_proc_function = false;
+							cacti_log('ERROR: Unable to start the PHP Script Server', false, 'POLLER');
 						}
 
 						if ($using_proc_function == true) {
