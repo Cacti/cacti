@@ -9,6 +9,8 @@
  *   php TreeNodeWriteProbe.php delete 'tbranch:1_thost:5'
  *   php TreeNodeWriteProbe.php create-fails
  *   php TreeNodeWriteProbe.php copy-fails
+ *   php TreeNodeWriteProbe.php create-under 'tbranch:10'
+ *   php TreeNodeWriteProbe.php copy-under 'tbranch:10'
  */
 
 namespace CactiTreeNodeWriteProbe;
@@ -27,7 +29,7 @@ require $root . '/tests/Helpers/SourceSlice.php';
 require $root . '/tests/Helpers/Sqlite.php';
 require $root . '/include/global_constants.php';
 
-foreach (['api_tree_delete_node', 'api_tree_delete_node_content', 'api_tree_parse_node_data', 'api_tree_create_node', 'api_tree_copy_node', 'api_tree_branch_exists'] as $function) {
+foreach (['api_tree_delete_node', 'api_tree_delete_node_content', 'api_tree_parse_node_data', 'api_tree_create_node', 'api_tree_copy_node', 'api_tree_branch_exists', 'api_tree_valid_parent'] as $function) {
 	cacti_fixture_source_function($root . '/lib/api_tree.php', $function, __NAMESPACE__);
 }
 
@@ -110,6 +112,8 @@ function http_response_code(int $code = 0) : int|bool {
 	return true;
 }
 
+$GLOBALS['db']->exec('CREATE TABLE graph_tree (id INTEGER PRIMARY KEY)');
+$GLOBALS['db']->exec('INSERT INTO graph_tree (id) VALUES (1), (2)');
 $GLOBALS['db']->exec('CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, parent INTEGER NOT NULL DEFAULT 0,
 	position INTEGER NOT NULL DEFAULT 0, graph_tree_id INTEGER NOT NULL, local_graph_id INTEGER NOT NULL DEFAULT 0,
 	title TEXT NOT NULL DEFAULT \'\', host_id INTEGER NOT NULL DEFAULT 0, site_id INTEGER NOT NULL DEFAULT 0)');
@@ -129,6 +133,14 @@ switch ($argv[1]) {
 		break;
 	case 'copy-fails':
 		api_tree_copy_node(1, 'thost:6', 'tbranch:4', 0);
+
+		break;
+	case 'create-under':
+		$GLOBALS['returned'] = api_tree_create_node(1, $argv[2], 0, 'N');
+
+		break;
+	case 'copy-under':
+		api_tree_copy_node(1, 'thost:6', $argv[2], 0);
 
 		break;
 }
