@@ -3154,6 +3154,7 @@ function cactiIsPostActionUrl(href) {
 		"move_page_down"
 	],
 	"automation_graph_rules.php": ["qedit"],
+	"data_sources.php": ["ds_enable", "ds_disable"],
 	"automation_snmp.php": ["item_movedown", "item_moveup", "item_remove", "ajax_dnd"],
 	"cdef.php": ["item_movedown", "item_moveup", "item_remove", "ajax_dnd"],
 	"color_templates.php": ["item_movedown", "item_moveup", "item_remove", "ajax_dnd"],
