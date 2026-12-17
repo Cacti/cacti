@@ -67,3 +67,23 @@ test('a Data Source Profile that is not saved is reported as failed', function (
 		->and($verdict['result'])->toBeFalse()
 		->and($verdict['globals']['import_debug_info'])->toBe(array('type' => 'new', 'hash' => str_repeat('f', 32), 'title' => 'Demo (imported)', 'result' => 'fail'));
 });
+
+test('a Data Source Profile that is not saved shows as failed in the import report', function () {
+	$case  = import_object_cases()['data source profile'];
+	$xml   = array('hash_200103' . str_repeat('a', 32) => $case['arguments'][1]);
+	$other = array('graph_templates', 'graph_templates_item', 'graph_template_input', 'data_template', 'data_template_rrd', 'host_template', 'data_input', 'data_input_fields', 'snmp_query', 'snmp_query_graph', 'snmp_query_graph_sv', 'snmp_query_graph_rrd_sv', 'graph_templates_gprint', 'cdef', 'cdef_items', 'vdef', 'vdef_items');
+
+	/* import_xml_data() reads the hash of every stored object first */
+	$verdict = import_object_run(array(
+		'call'      => 'import_xml_data',
+		'slice'     => array(array('lib/import.php', 'import_hash_type_order'), array('lib/import.php', 'import_nested_hashes_are_valid'), array('lib/import.php', 'xml_to_data_source_profile')),
+		'schema'    => array_merge($case['schema'], array_map(fn ($table) => "CREATE TABLE $table (id INTEGER PRIMARY KEY, hash TEXT DEFAULT '', name TEXT DEFAULT '')", $other)),
+		'returns'   => $case['returns'] + array('xml2array' => $xml),
+		'arguments' => array('<xml/>', true, 1),
+	) + $case, array('save_fails' => array('data_source_profiles')));
+
+	/* the import goes on with the profile selected for it, and the report shows the failure */
+	expect($verdict['error'])->toBeNull()
+		->and($verdict['result'])->toBeArray()
+		->and($verdict['result']['data_source_profile'][0]['result'] ?? null)->toBe('fail');
+});
