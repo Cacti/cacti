@@ -18,12 +18,12 @@
  * associations (snmp_query_graph_sv and snmp_query_graph_rrd_sv) must go
  * with it, or they are left behind as orphans.
  *
- * tests/fixtures/Core/DataQueryRemove.php runs the real function in a child
+ * tests/Fixtures/Core/DataQueryRemove.php runs the real function in a child
  * process against a sqlite-backed FakeMySQLPDO and checks every table.
  */
 
 test('removing a data query removes its suggested values and keeps other data queries', function () {
-	$fixture = dirname(__DIR__, 4) . '/tests/fixtures/Core/DataQueryRemove.php';
+	$fixture = dirname(__DIR__, 4) . '/tests/Fixtures/Core/DataQueryRemove.php';
 
 	$output = [];
 	$status = 0;

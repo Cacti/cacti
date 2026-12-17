@@ -6,13 +6,13 @@ declare(strict_types = 1);
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('discovery worker probes admitted hosts regardless of the last octet', function (string $address): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/discovery_worker_address_probe.php', [$address]);
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/discovery_worker_address_probe.php', [$address]);
 	expect($result['running'])->toBe([$address])
 		->and($result['snmp'])->toBe([$address]);
 })->with(['192.0.2.254', '192.0.2.255']);
 
 test('discovery worker skips managed and deleted hosts before new probing', function (string $scenario, int $count, array $reruns): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/discovery_worker_address_probe.php', ['192.0.2.255', $scenario, 'live']);
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/discovery_worker_address_probe.php', ['192.0.2.255', $scenario, 'live']);
 	expect($result['claims'])->toBe(1)
 		->and($result['snmp'])->toBe([])
 		->and($result['running'])->toBe([])
@@ -28,7 +28,7 @@ test('discovery worker skips managed and deleted hosts before new probing', func
 ]);
 
 test('discovery worker cancellation stops before claiming an address', function (string $scenario): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/discovery_worker_address_probe.php', ['192.0.2.255', $scenario]);
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/discovery_worker_address_probe.php', ['192.0.2.255', $scenario]);
 	expect($result['claims'])->toBe(0)
 		->and($result['writes'])->toBe([])
 		->and($result['snmp'])->toBe([])
@@ -37,7 +37,7 @@ test('discovery worker cancellation stops before claiming an address', function 
 })->with(['cancel', 'missing-master']);
 
 test('discovery worker obeys the duplicate sysName policy', function (string $scenario, int $matches): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/discovery_worker_address_probe.php', ['192.0.2.255', $scenario]);
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/discovery_worker_address_probe.php', ['192.0.2.255', $scenario]);
 	expect($result['claims'])->toBe(1)
 		->and($result['snmp'])->toBe(['192.0.2.255'])
 		->and($result['matches'])->toBe($matches)
@@ -48,7 +48,7 @@ test('discovery worker obeys the duplicate sysName policy', function (string $sc
 ]);
 
 test('discovery dry run leaves existing devices unindexed', function (string $scenario, array $snmp): void {
-	$probe = dirname(__DIR__, 3) . '/fixtures/discovery_worker_address_probe.php';
+	$probe = dirname(__DIR__, 3) . '/Fixtures/discovery_worker_address_probe.php';
 	$live  = cacti_test_isolated_probe($probe, ['192.0.2.255', $scenario, 'live']);
 	$dry   = cacti_test_isolated_probe($probe, ['192.0.2.255', $scenario, 'dryrun']);
 

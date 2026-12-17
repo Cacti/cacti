@@ -25,7 +25,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('every archive missing from the RRDfile is reported', function (): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/CompareArchives.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/CompareArchives.php');
 
 	expect($result['missing'])->toBe([
 		"The RRA '1' missing in the existing Cacti RRDfile",
@@ -35,7 +35,7 @@ test('every archive missing from the RRDfile is reported', function (): void {
 });
 
 test('a Data Source without a definition is compared without warnings', function (): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/CompareArchives.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/CompareArchives.php');
 
 	expect($result['warnings'])->toBe([])
 		->and($result['unknown'])->toBe([]);

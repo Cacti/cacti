@@ -4,7 +4,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 beforeAll(function (): void {
-	$GLOBALS['realtime_create_verdict'] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/RealtimeCreateCommand.php');
+	$GLOBALS['realtime_create_verdict'] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/RealtimeCreateCommand.php');
 });
 
 test('a data source whose create command cannot be built is skipped', function (string $scenario): void {

@@ -12,7 +12,7 @@ function results() {
 	static $results = null;
 
 	if ($results === null) {
-		$fixture = dirname(__DIR__, 3) . '/fixtures/Core/Poller/KilledProcessDbConnection.php';
+		$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/Poller/KilledProcessDbConnection.php';
 		$pipes   = [];
 		$process = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', $fixture], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 

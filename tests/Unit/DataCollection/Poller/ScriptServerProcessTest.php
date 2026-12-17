@@ -26,14 +26,14 @@ function ss_process_test_command(array $arguments, string $bootstrap = 'script_s
 	return array_merge([
 		PHP_BINARY,
 		'-d',
-		'auto_prepend_file=' . dirname(__DIR__, 3) . '/fixtures/' . $bootstrap,
+		'auto_prepend_file=' . dirname(__DIR__, 3) . '/Fixtures/' . $bootstrap,
 		dirname(__DIR__, 4) . '/script_server.php'
 	], $arguments);
 }
 
 function ss_process_test_php_wrapper() : string {
 	$wrapper   = sys_get_temp_dir() . '/script-server-php-' . bin2hex(random_bytes(8));
-	$bootstrap = dirname(__DIR__, 3) . '/fixtures/script_server_bootstrap.php';
+	$bootstrap = dirname(__DIR__, 3) . '/Fixtures/script_server_bootstrap.php';
 	$source    = "#!/bin/sh\nexec " . escapeshellarg(PHP_BINARY) . ' -d ' . escapeshellarg('auto_prepend_file=' . $bootstrap) . " \"\$@\"\n";
 
 	if (file_put_contents($wrapper, $source) === false || !chmod($wrapper, 0700)) {
@@ -97,7 +97,7 @@ function ss_process_test_run_php(string $script) : array {
 	$process = proc_open([
 		PHP_BINARY,
 		'-d',
-		'auto_prepend_file=' . dirname(__DIR__, 3) . '/fixtures/script_server_bootstrap.php',
+		'auto_prepend_file=' . dirname(__DIR__, 3) . '/Fixtures/script_server_bootstrap.php',
 		$script
 	], script_server_process_descriptors(), $pipes);
 
@@ -199,7 +199,7 @@ test('the live server emits one bounded response and remains aligned', function 
 });
 
 test('the output guard is stable and rejects invalid reset levels', function () {
-	$fixture = dirname(__DIR__, 3) . '/fixtures/script_server_invariant_probe.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/script_server_invariant_probe.php';
 
 	[$status, $stdout, $stderr] = ss_process_test_run_php($fixture);
 

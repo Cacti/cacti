@@ -17,12 +17,12 @@ require_once __DIR__ . '/Expectations.php';
 
 // Pest loads this file through include/tests/Pest.php and resolves relative
 // paths from there, where they match nothing. Keep every path absolute.
-uses(Cacti\Tests\Helpers\CactiTestCase::class)->in(__DIR__ . '/Unit', __DIR__ . '/integration');
+uses(Cacti\Tests\Helpers\CactiTestCase::class)->in(__DIR__ . '/Unit', __DIR__ . '/Integration');
 
 // Pest binds plugin traits below include/, its project root, so bind this one
 // here. Do not move the root with --test-directory: Pest would then include
 // every file in Helpers/, and some of those are scripts that exit.
-uses(Pest\Arch\Concerns\Architectable::class)->in(__DIR__ . '/Unit/Core/Architecture');
+uses(Pest\Arch\Concerns\Architectable::class)->in(__DIR__ . '/Architecture');
 
 // Component groups, for example: pest --configuration=tests/phpunit.xml --group=csrf
 uses()->group('clock')->in(__DIR__ . '/Unit/Clock');

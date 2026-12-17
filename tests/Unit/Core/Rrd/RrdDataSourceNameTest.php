@@ -25,7 +25,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('create and update only use Data Source names RRDtool accepts', function (): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/DataSourceNames.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/DataSourceNames.php');
 
 	expect($result['valid'])->toContain("\nDS:traffic_in:GAUGE:600:0:1000 ")
 		->and($result['invalid'])->toBeFalse()

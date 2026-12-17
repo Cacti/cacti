@@ -1,2 +1,2 @@
-# dispatch: lib/boost.php poller_boost.php tests/fixtures/Core/BoostSkipPastUpdates.php
-run_php_probe tests/fixtures/Core/BoostSkipPastUpdates.php '^(lib/boost\.php|poller_boost\.php|tests/fixtures/Core/BoostSkipPastUpdates\.php)'
+# dispatch: lib/boost.php poller_boost.php tests/Fixtures/Core/BoostSkipPastUpdates.php
+run_php_probe tests/Fixtures/Core/BoostSkipPastUpdates.php '^(lib/boost\.php|poller_boost\.php|tests/Fixtures/Core/BoostSkipPastUpdates\.php)'

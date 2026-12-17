@@ -18,7 +18,7 @@
  */
 
 require_once dirname(__DIR__, 4) . '/lib/script_server.php';
-require_once dirname(__DIR__, 3) . '/fixtures/script_server_functions.php';
+require_once dirname(__DIR__, 3) . '/Fixtures/script_server_functions.php';
 
 test('the allowed roots contain only scripts and plugins', function () {
 	$roots = script_server_allowed_roots();
@@ -62,7 +62,7 @@ test('PHP internal functions are never dispatched', function (string $function) 
 })->with(['system', 'exec', 'passthru', 'shell_exec', 'file_put_contents', 'strlen']);
 
 test('undefined and non-function names are refused', function () {
-	$file = dirname(__DIR__, 3) . '/fixtures/script_server_functions.php';
+	$file = dirname(__DIR__, 3) . '/Fixtures/script_server_functions.php';
 
 	expect(script_server_function_rejection('ss_no_such_function', $file))->toBe('is not defined')
 		->and(script_server_function_rejection('ReflectionClass::export', $file))->toBe('is not defined');
@@ -88,7 +88,7 @@ test('a function declared by a different file is refused', function () {
 });
 
 test('a function is allowed only for the file that defines it', function () {
-	$file = dirname(__DIR__, 3) . '/fixtures/script_server_functions.php';
+	$file = dirname(__DIR__, 3) . '/Fixtures/script_server_functions.php';
 
 	expect(script_server_function_rejection('ss_fixture_echo', $file))->toBe('')
 		->and(script_server_function_rejection('ss_fixture_echo', CACTI_PATH_SCRIPTS . '/ss_sql.php'))->toBe('is not defined by the requested script file')
@@ -170,7 +170,7 @@ test('the include file must exist inside the Cacti roots', function () {
 });
 
 test('a request is run only after the function passes the guard', function () {
-	$file = dirname(__DIR__, 3) . '/fixtures/script_server_functions.php';
+	$file = dirname(__DIR__, 3) . '/Fixtures/script_server_functions.php';
 
 	expect(script_server_run('system', ['id'], $file))->toBe('U')
 		->and(script_server_run('ss_fixture_echo', ['ok'], $file))->toBe('value:ok')

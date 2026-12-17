@@ -4,7 +4,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('automation networks larger than the address limit are refused and never primed', function (): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AutomationNetworkRangeLimit.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/AutomationNetworkRangeLimit.php');
 
 	expect($result['save_16'])->toBe(7)
 		->and($result['save_15'])->toBeFalse()
@@ -17,7 +17,7 @@ test('automation networks larger than the address limit are refused and never pr
 });
 
 test('automation priming skips ignored addresses, batches inserts and reports failures', function (): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AutomationNetworkRangeLimit.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/AutomationNetworkRangeLimit.php');
 
 	expect($result['prime_ignore'])->toBeTrue()
 		->and($result['prime_ignore_rows'])->toBe(['192.168.1.1', '192.168.1.3', '192.168.1.4', '192.168.1.6'])
@@ -33,7 +33,7 @@ test('automation priming skips ignored addresses, batches inserts and reports fa
 });
 
 test('automation priming keeps one row per address when ranges overlap', function (): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AutomationNetworkRangeLimit.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/AutomationNetworkRangeLimit.php');
 
 	expect($result['prime_overlap'])->toBeTrue()
 		->and($result['prime_overlap_rows'])->toBe(['192.168.2.1', '192.168.2.2', '192.168.2.3', '192.168.2.4', '192.168.2.5', '192.168.2.6'])
@@ -42,7 +42,7 @@ test('automation priming keeps one row per address when ranges overlap', functio
 });
 
 test('the address limit setting, claim index upgrade and poller cleanup hold at their entry points', function (): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AutomationRangeLimitEntryPoints.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/AutomationRangeLimitEntryPoints.php');
 
 	expect($result['passed'])->toBe(10);
 });

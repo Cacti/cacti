@@ -30,7 +30,7 @@ fi
 node22 npm ci --ignore-scripts
 node22 npm run postinstall
 "${compose[@]}" up -d --build --wait --wait-timeout 180
-"${compose[@]}" exec -T -e CACTI_E2E_DISPOSABLE=1 cacti php tests/fixtures/Ui/DevelopAccessibilitySetup.php
+"${compose[@]}" exec -T -e CACTI_E2E_DISPOSABLE=1 cacti php tests/Fixtures/Ui/DevelopAccessibilitySetup.php
 "${compose[@]}" cp cacti:/tmp/cacti-accessibility-fixture.json "$fixture_file"
 "${compose[@]}" exec -T cacti chown -R www-data:www-data /etc/cacti/pki /var/www/html/log
 "${compose[@]}" exec -T --user www-data cacti php -r '

@@ -7,8 +7,8 @@ on:
       - 'lib/plugins.php'
       - 'lib/database.php'
       - 'cli/plugin_manage.php'
-      - 'tests/integration/PluginRealmGrantsTest.php'
-      - 'tests/fixtures/integration/plugin_realm_grants.php'
+      - 'tests/Integration/PluginRealmGrantsTest.php'
+      - 'tests/Fixtures/Integration/plugin_realm_grants.php'
       - '.github/workflows/plugin-realm-grants.yml'
       - '.github/actions/setup-php-composer/**'
   push:
@@ -17,7 +17,7 @@ on:
       - 'lib/plugins.php'
       - 'lib/database.php'
       - 'cli/plugin_manage.php'
-      - 'tests/fixtures/integration/plugin_realm_grants.php'
+      - 'tests/Fixtures/Integration/plugin_realm_grants.php'
       - '.github/workflows/plugin-realm-grants.yml'
       - '.github/actions/setup-php-composer/**'
   workflow_dispatch:
@@ -103,4 +103,4 @@ jobs:
       - name: Verify real CLI realm grants
         env:
           CACTI_PLUGIN_GRANT_TEST: '1'
-        run: php -d auto_prepend_file= tests/fixtures/integration/plugin_realm_grants.php
+        run: php -d auto_prepend_file= tests/Fixtures/Integration/plugin_realm_grants.php

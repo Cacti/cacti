@@ -151,17 +151,17 @@ test('the login decoy is built once per process and is not a fixed literal', fun
 test('the local password matrix probe passes in its own process', function () {
 	require_once __DIR__ . '/../../../Helpers/IsolatedProbe.php';
 
-	expect(cacti_test_isolated_probe(__DIR__ . '/../../../fixtures/Core/CompatPasswordMatrix.php'))->toBe(['passed' => 22]);
+	expect(cacti_test_isolated_probe(__DIR__ . '/../../../Fixtures/Core/CompatPasswordMatrix.php'))->toBe(['passed' => 22]);
 });
 
 test('failed and withheld local logins retain the current bcrypt work across stored costs', function () {
 	require_once __DIR__ . '/../../../Helpers/IsolatedProbe.php';
 
-	expect(cacti_test_isolated_probe(__DIR__ . '/../../../fixtures/Core/LoginWorkMatrix.php'))->toBe(['passed' => 11]);
+	expect(cacti_test_isolated_probe(__DIR__ . '/../../../Fixtures/Core/LoginWorkMatrix.php'))->toBe(['passed' => 11]);
 });
 
 test('legacy verification fails closed when md5 is unavailable', function () {
-	$fixture = __DIR__ . '/../../../fixtures/Core/LoginWorkMatrix.php';
+	$fixture = __DIR__ . '/../../../Fixtures/Core/LoginWorkMatrix.php';
 	exec(escapeshellarg(PHP_BINARY) . ' -d disable_functions=md5 ' . escapeshellarg($fixture), $output, $status);
 
 	expect($status)->toBe(0)

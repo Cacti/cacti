@@ -14,7 +14,7 @@ declare(strict_types = 1);
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('discovery enumerates admitted addresses and terminates with exclusions', function (string $range, string $ignore, array $expected) : void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/discovery_address_probe.php', [json_encode(['range' => $range, 'ignore' => $ignore], JSON_THROW_ON_ERROR)]);
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/discovery_address_probe.php', [json_encode(['range' => $range, 'ignore' => $ignore], JSON_THROW_ON_ERROR)]);
 
 	expect($result['completed'])->toBeTrue()
 		->and($result['addresses'])->toBe($expected);
@@ -36,13 +36,13 @@ test('discovery skips fully excluded batches without empty inserts', function ()
 	for ($address = ip2long('192.0.0.1'); $address <= ip2long('192.0.3.254'); $address++) {
 		$excluded[] = long2ip($address);
 	}
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/discovery_address_probe.php', [json_encode(['range' => '192.0.0.0/22', 'ignore' => implode(',', $excluded)], JSON_THROW_ON_ERROR)]);
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/discovery_address_probe.php', [json_encode(['range' => '192.0.0.0/22', 'ignore' => implode(',', $excluded)], JSON_THROW_ON_ERROR)]);
 
 	expect($result)->toBe(['completed' => true, 'addresses' => [], 'writes' => 0, 'logs' => []]);
 });
 
 test('discovery batches a subnet without per-address writes or duplicate indices', function () : void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/discovery_address_probe.php', [json_encode(['range' => '192.0.0.0/22', 'ignore' => ''], JSON_THROW_ON_ERROR)]);
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/discovery_address_probe.php', [json_encode(['range' => '192.0.0.0/22', 'ignore' => ''], JSON_THROW_ON_ERROR)]);
 
 	expect($result['completed'])->toBeTrue()
 		->and($result['addresses'])->toHaveCount(1022)
@@ -59,7 +59,7 @@ test('discovery reports addresses another network already queued', function (?in
 	if ($owned !== null) {
 		$scenario['owned'] = $owned;
 	}
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/discovery_address_probe.php', [json_encode($scenario, JSON_THROW_ON_ERROR)]);
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/discovery_address_probe.php', [json_encode($scenario, JSON_THROW_ON_ERROR)]);
 
 	expect($result['completed'])->toBeTrue()
 		->and($result['addresses'])->toHaveCount(6)
@@ -70,7 +70,7 @@ test('discovery reports addresses another network already queued', function (?in
 ]);
 
 test('discovery warns once per run about subnet ranges it cannot scan', function (string $range, array $addresses, array $logs) : void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/discovery_address_probe.php', [json_encode(['range' => $range, 'ignore' => ''], JSON_THROW_ON_ERROR)]);
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/discovery_address_probe.php', [json_encode(['range' => $range, 'ignore' => ''], JSON_THROW_ON_ERROR)]);
 
 	expect($result['completed'])->toBeTrue()
 		->and($result['addresses'])->toBe($addresses)

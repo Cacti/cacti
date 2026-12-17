@@ -15,7 +15,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('script query base commands are escaped without changing arguments (#7478)', function () {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/ScriptQueryCommand.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/ScriptQueryCommand.php');
 
 	expect($result['commands'][0])->toBe('/opt/cacti/query.php ')
 		->and($result['commands'][1])->toBe('/opt/cacti/label\\;literal ')
@@ -25,7 +25,7 @@ test('script query base commands are escaped without changing arguments (#7478)'
 });
 
 test('script query base commands keep Windows paths intact and refuse cmd.exe metacharacters', function () {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/ScriptQueryCommandWin32.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/ScriptQueryCommandWin32.php');
 
 	expect($result['accepted']['stock'])->toBe('C:\\php\\php.exe -q "C:\\Program Files (x86)\\Apache24\\htdocs\\cacti\\scripts\\ss_host_disk.php" "index"')
 		->and($result['accepted']['plain'])->toBe('c:\\php\\php.exe -q "C:\\Apache24\\htdocs\\cacti\\scripts\\query.php" ')
@@ -38,7 +38,7 @@ test('script query base commands keep Windows paths intact and refuse cmd.exe me
 });
 
 test('a rejected script query path is never executed by test_data_source()', function () {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/ScriptQueryRejectedPath.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/ScriptQueryRejectedPath.php');
 
 	foreach (['script_server', 'script'] as $type) {
 		expect($result[$type]['rejected'])->toBe(['result' => false, 'commands' => []]);
@@ -49,7 +49,7 @@ test('a rejected script query path is never executed by test_data_source()', fun
 });
 
 test('a rejected script query path is never run or queued by the reindex and poller cache builders', function () {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/ScriptQueryRejectedCallers.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/ScriptQueryRejectedCallers.php');
 
 	expect($result['query']['NUM'])->toBe(['result' => false, 'commands' => []])
 		->and($result['query']['IDX'])->toBe(['result' => false, 'commands' => ['/opt/cacti/scripts/query.php NUM']])

@@ -15,7 +15,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('cacti_ldap_auth() requires the group for every documented way of asking for it', function () {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/LdapGroupRequireProbe.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/LdapGroupRequireProbe.php');
 
 	expect($result)->toBe([
 		'string 1'     => true,

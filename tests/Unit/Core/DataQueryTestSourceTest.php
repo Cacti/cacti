@@ -8,7 +8,7 @@
  */
 
 test('a script server data query that returns U fails the data source test', function () : void {
-	$fixture = dirname(__DIR__, 2) . '/fixtures/Core/DataQueryTestSource.php';
+	$fixture = dirname(__DIR__, 2) . '/Fixtures/Core/DataQueryTestSource.php';
 	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture), $output, $status);
 
 	expect($status)->toBe(0)

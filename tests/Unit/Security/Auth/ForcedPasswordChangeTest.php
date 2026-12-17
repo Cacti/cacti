@@ -15,7 +15,7 @@
 /*
  * A pending forced password change is kept in user_auth and holds every
  * session to the change password form, including one restored from a
- * remember-me cookie. tests/fixtures/Core/ForcedPasswordChangeProbe.php runs
+ * remember-me cookie. tests/Fixtures/Core/ForcedPasswordChangeProbe.php runs
  * the unchanged code in its own process.
  */
 
@@ -24,7 +24,7 @@ use Cacti\Auth\RememberMePolicy;
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 function forced_password_change_probe(array $scenario) : array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/ForcedPasswordChangeProbe.php', [json_encode($scenario, JSON_THROW_ON_ERROR)]);
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/ForcedPasswordChangeProbe.php', [json_encode($scenario, JSON_THROW_ON_ERROR)]);
 }
 
 const FORCED_PASSWORD_CHANGE_FORM = 'Location: /cacti/auth_changepassword.php?ref=index.php';

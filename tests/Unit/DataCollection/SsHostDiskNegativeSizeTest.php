@@ -15,7 +15,7 @@
 require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 
 test('ss_host_disk converts negative signed 32-bit sizes with two\'s complement', function () : void {
-	$sizes = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/ss_host_disk_negative_size_probe.php');
+	$sizes = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/Fixtures/ss_host_disk_negative_size_probe.php');
 
 	// (value + 2^32) * allocation unit of 4096
 	expect($sizes['-1'])->toBe(4294967295 * 4096)

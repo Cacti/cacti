@@ -66,7 +66,7 @@ test('a handler that writes permissions resets the permission cache', function (
 
 test('the permission handlers reach their reset at runtime', function () {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/PermissionCacheResetCoverage.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/PermissionCacheResetCoverage.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);
 	$errors = stream_get_contents($pipes[2]);

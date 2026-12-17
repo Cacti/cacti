@@ -29,12 +29,12 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 /*
  * The probes run checked-in regions of the user, group, profile and
  * password-change pages in their own processes and fail on any unexpected
- * result; see tests/fixtures/UsersGroupsPageProbe.php and
- * tests/fixtures/UserPasswordSessionProbe.php for the cases.
+ * result; see tests/Fixtures/UsersGroupsPageProbe.php and
+ * tests/Fixtures/UserPasswordSessionProbe.php for the cases.
  */
 
 test('the user, group, profile and password-change pages behave as hardened', function (string $scenario): void {
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/UsersGroupsPageProbe.php', [$scenario]);
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/UsersGroupsPageProbe.php', [$scenario]);
 
 	expect($verdict['scenario'])->toBe($scenario);
 })->with([
@@ -54,7 +54,7 @@ test('an account save revokes sessions only once a new password is stored', func
 		$this->markTestSkipped('Set CACTI_DQ_DB_* for an isolated cacti_dq_test MariaDB database');
 	}
 
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/UserPasswordSessionProbe.php', [$scenario]);
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/UserPasswordSessionProbe.php', [$scenario]);
 
 	expect($verdict['sessions'])->toBe($sessions);
 })->with([

@@ -169,7 +169,7 @@ updates:
   # workflow image pins; tests/tools/test_ci_image_digests.py fails when those
   # drift from the compose and Dockerfile pins, so update them in the same PR.
   - package-ecosystem: docker
-    directories: [/docker, /tests/e2e, /tests/e2e/ldap, /tests/fixtures/snmp-coverage, /tests/snmpv3]
+    directories: [/docker, /tests/e2e, /tests/e2e/ldap, /tests/Fixtures/snmp-coverage, /tests/snmpv3]
     schedule: {interval: weekly, day: monday}
     open-pull-requests-limit: 5
     cooldown: {default-days: 7}

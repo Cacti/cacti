@@ -147,7 +147,7 @@ test('with a guest user, the view rights of enabled groups are read', function (
 });
 
 test('sign-in access follows realms and the guest view rights of enabled groups', function () {
-	$result = \cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/AuthUserAccessProbe.php', [], true);
+	$result = \cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/AuthUserAccessProbe.php', [], true);
 
 	expect($result['cases'])->toBe([
 		'direct realm'                            => [true, []],

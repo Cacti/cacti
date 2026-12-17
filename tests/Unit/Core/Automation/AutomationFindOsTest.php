@@ -7,7 +7,7 @@ it('matches discovery rules against complete and partial evidence using native S
 	if (!getenv('CACTI_MATCH_DB_DSN')) {
 		$this->markTestSkipped('Set CACTI_MATCH_DB_DSN for the isolated MariaDB matcher regression.');
 	}
-	$results = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/automation_matching_probe.php');
+	$results = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/automation_matching_probe.php');
 	expect($results)->toHaveCount(16);
 
 	foreach ($results as $name => $result) {

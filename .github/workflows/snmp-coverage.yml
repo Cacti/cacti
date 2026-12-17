@@ -12,8 +12,8 @@ on:
       - 'tests/phpunit-snmp.xml'
       - 'tests/Unit/DataCollection/Snmp/SnmpCoverageTest.php'
       - 'tests/Unit/DataCollection/Snmp/SnmpSessionErrorLoggingTest.php'
-      - 'tests/fixtures/snmp-coverage/**'
-      - 'tests/fixtures/snmp_command_probe.php'
+      - 'tests/Fixtures/snmp-coverage/**'
+      - 'tests/Fixtures/snmp_command_probe.php'
       - 'lib/cache.php'
       - 'tests/Pest.php'
   pull_request:
@@ -27,8 +27,8 @@ on:
       - 'tests/phpunit-snmp.xml'
       - 'tests/Unit/DataCollection/Snmp/SnmpCoverageTest.php'
       - 'tests/Unit/DataCollection/Snmp/SnmpSessionErrorLoggingTest.php'
-      - 'tests/fixtures/snmp-coverage/**'
-      - 'tests/fixtures/snmp_command_probe.php'
+      - 'tests/Fixtures/snmp-coverage/**'
+      - 'tests/Fixtures/snmp_command_probe.php'
       - 'lib/cache.php'
       - 'tests/Pest.php'
   workflow_dispatch:
@@ -67,7 +67,7 @@ jobs:
       - name: Start fixture
         run: |
           set -euo pipefail
-          docker build --tag cacti-snmp-coverage tests/fixtures/snmp-coverage
+          docker build --tag cacti-snmp-coverage tests/Fixtures/snmp-coverage
           docker run --detach --name cacti-snmp-coverage \
             --publish 127.0.0.1:21161:161/udp cacti-snmp-coverage
 

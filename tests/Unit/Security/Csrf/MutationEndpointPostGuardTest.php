@@ -17,7 +17,7 @@ dataset('mutation request methods', function () {
 
 test('mutation endpoint guards reject other methods before dispatch', function (string $file, string $action, string $method) {
 	$root    = dirname(__DIR__, 4);
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Unit/mutation_guard_probe.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Unit/mutation_guard_probe.php';
 	$process = proc_open([PHP_BINARY, $fixture, $root, $file, $action, $method], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect($process)->not->toBeFalse();
 	$output = stream_get_contents($pipes[1]);

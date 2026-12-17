@@ -131,7 +131,7 @@ it('hands a terminal directly to a legacy process', function (): void {
 	$command = new LegacyScriptCommand(
 		'probe:run',
 		'probe',
-		dirname(__DIR__, 3) . '/fixtures/Console',
+		dirname(__DIR__, 3) . '/Fixtures/Console',
 		static fn (array $command): Process => $process,
 		static fn (): bool => true,
 		false
@@ -147,7 +147,7 @@ it('maps a signaled legacy process to the shell exit status', function (): void 
 	$command = new LegacyScriptCommand(
 		'probe:run',
 		'probe',
-		dirname(__DIR__, 3) . '/fixtures/Console',
+		dirname(__DIR__, 3) . '/Fixtures/Console',
 		static fn (array $command): Process => $process,
 		static fn (): bool => false,
 		false
@@ -162,7 +162,7 @@ it('relays registered termination signals only while the child is running', func
 	$command  = new LegacyScriptCommand(
 		'probe:run',
 		'probe',
-		dirname(__DIR__, 3) . '/fixtures/Console',
+		dirname(__DIR__, 3) . '/Fixtures/Console',
 		static fn (array $command): Process => $process,
 		static fn (): bool => false,
 		static function (int $signal, callable $handler) use (&$handlers): void {
@@ -189,7 +189,7 @@ it('preserves the child status when a signal arrives before process startup', fu
 	$command = new LegacyScriptCommand(
 		'probe:run',
 		'probe',
-		dirname(__DIR__, 3) . '/fixtures/Console',
+		dirname(__DIR__, 3) . '/Fixtures/Console',
 		static fn (array $command): Process => $process,
 		static fn (): bool => false,
 		static function (int $signal, callable $handler): void {
@@ -204,7 +204,7 @@ it('preserves the child status when a signal arrives before process startup', fu
 });
 
 it('forwards raw legacy arguments and preserves the exit status', function (): void {
-	$root        = dirname(__DIR__, 3) . '/fixtures/Console';
+	$root        = dirname(__DIR__, 3) . '/Fixtures/Console';
 	$application = new Application('test');
 	$application->setAutoExit(false);
 	$application->setCatchExceptions(false);
@@ -219,7 +219,7 @@ it('forwards raw legacy arguments and preserves the exit status', function (): v
 });
 
 it('routes child stderr separately for console outputs and accepts aliases', function (): void {
-	$root        = dirname(__DIR__, 3) . '/fixtures/Console';
+	$root        = dirname(__DIR__, 3) . '/Fixtures/Console';
 	$application = new Application('test');
 	$application->setAutoExit(false);
 	$application->setCatchExceptions(false);
@@ -238,7 +238,7 @@ it('routes child stderr separately for console outputs and accepts aliases', fun
 });
 
 it('forwards arguments when the command name is abbreviated', function (): void {
-	$root        = dirname(__DIR__, 3) . '/fixtures/Console';
+	$root        = dirname(__DIR__, 3) . '/Fixtures/Console';
 	$application = new Application('test');
 	$application->setAutoExit(false);
 	$application->setCatchExceptions(false);
@@ -258,7 +258,7 @@ it('leaves --help, -h, --version and -V to the legacy script', function (string 
 	$application = new CactiApplication(dirname(__DIR__, 4));
 	$application->setAutoExit(false);
 	$application->setCatchExceptions(false);
-	$application->add(new LegacyScriptCommand('probe:run', 'probe', dirname(__DIR__, 3) . '/fixtures/Console'));
+	$application->add(new LegacyScriptCommand('probe:run', 'probe', dirname(__DIR__, 3) . '/Fixtures/Console'));
 	$output = new BufferedOutput();
 
 	$status = $application->run(new RawArgvInput(['bin/cacti', 'probe:run', $flag]), $output);
@@ -271,7 +271,7 @@ it('forwards a flag written before the command name', function (string $flag): v
 	$application = new CactiApplication(dirname(__DIR__, 4));
 	$application->setAutoExit(false);
 	$application->setCatchExceptions(false);
-	$application->add(new LegacyScriptCommand('probe:run', 'probe', dirname(__DIR__, 3) . '/fixtures/Console'));
+	$application->add(new LegacyScriptCommand('probe:run', 'probe', dirname(__DIR__, 3) . '/Fixtures/Console'));
 	$output = new BufferedOutput();
 
 	// getFirstArgument() skips leading options, so the command dispatches with
@@ -288,7 +288,7 @@ it('preserves the order of flags on both sides of the command name', function ()
 	$application = new CactiApplication(dirname(__DIR__, 4));
 	$application->setAutoExit(false);
 	$application->setCatchExceptions(false);
-	$application->add(new LegacyScriptCommand('probe:run', 'probe', dirname(__DIR__, 3) . '/fixtures/Console'));
+	$application->add(new LegacyScriptCommand('probe:run', 'probe', dirname(__DIR__, 3) . '/Fixtures/Console'));
 	$output = new BufferedOutput();
 
 	$status = $application->run(
@@ -314,7 +314,7 @@ it('does not swallow legacy output when -q is passed through', function (): void
 	$application = new CactiApplication(dirname(__DIR__, 4));
 	$application->setAutoExit(false);
 	$application->setCatchExceptions(false);
-	$application->add(new LegacyScriptCommand('probe:run', 'probe', dirname(__DIR__, 3) . '/fixtures/Console'));
+	$application->add(new LegacyScriptCommand('probe:run', 'probe', dirname(__DIR__, 3) . '/Fixtures/Console'));
 	$output = new BufferedOutput();
 
 	$status = $application->run(new RawArgvInput(['bin/cacti', 'probe:run', '-q', 'plain']), $output);
@@ -324,7 +324,7 @@ it('does not swallow legacy output when -q is passed through', function (): void
 });
 
 it('streams large legacy output without retaining it in the parent', function (): void {
-	$root        = dirname(__DIR__, 3) . '/fixtures/Console';
+	$root        = dirname(__DIR__, 3) . '/Fixtures/Console';
 	$application = new Application('test');
 	$application->setAutoExit(false);
 	$application->setCatchExceptions(false);
@@ -343,8 +343,8 @@ it('reports a killed legacy script as the shell does', function (): void {
 		$this->markTestSkipped('pcntl and posix signal support are required.');
 	}
 
-	$root   = dirname(__DIR__, 3) . '/fixtures/Console';
-	$runner = dirname(__DIR__, 3) . '/fixtures/Console/kill_runner.php';
+	$root   = dirname(__DIR__, 3) . '/Fixtures/Console';
+	$runner = dirname(__DIR__, 3) . '/Fixtures/Console/kill_runner.php';
 
 	$descriptor = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
 	$process    = proc_open([PHP_BINARY, $runner, $root], $descriptor, $pipes);
@@ -363,7 +363,7 @@ it('reports a killed legacy script as the shell does', function (): void {
 });
 
 it('runs the legacy script in the directory the caller was in', function (): void {
-	$root      = dirname(__DIR__, 3) . '/fixtures/Console';
+	$root      = dirname(__DIR__, 3) . '/Fixtures/Console';
 	$original  = getcwd();
 	$elsewhere = sys_get_temp_dir();
 
@@ -387,7 +387,7 @@ it('runs the legacy script in the directory the caller was in', function (): voi
 });
 
 it('rejects parsed inputs that cannot preserve the raw argument vector', function (): void {
-	$command = new LegacyScriptCommand('probe:run', 'probe', dirname(__DIR__, 3) . '/fixtures/Console');
+	$command = new LegacyScriptCommand('probe:run', 'probe', dirname(__DIR__, 3) . '/Fixtures/Console');
 
 	expect(fn () => $command->run(new ArrayInput([]), new BufferedOutput()))
 		->toThrow(LogicException::class, 'Legacy commands require RawArgvInput.');

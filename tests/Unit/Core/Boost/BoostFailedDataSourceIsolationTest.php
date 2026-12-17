@@ -4,7 +4,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 beforeAll(function (): void {
-	$GLOBALS['boost_isolation_verdict'] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Boost/FailedDataSourceIsolation.php');
+	$GLOBALS['boost_isolation_verdict'] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Boost/FailedDataSourceIsolation.php');
 });
 
 test('a rejected data source is parked and the rest of its shard is acknowledged', function (): void {

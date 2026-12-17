@@ -273,7 +273,7 @@ done
 
 docker exec -i "$DB_CONTAINER" mariadb -uroot -ptestroot cacti < "$REPO_DIR/tests/e2e/installer_populated_fixture.sql"
 docker exec "$WEB_CONTAINER" mkdir -p /var/www/html/cacti/plugins/installer_fixture
-docker cp "$REPO_DIR/tests/fixtures/InstallerPlugin/." "$WEB_CONTAINER:/var/www/html/cacti/plugins/installer_fixture/"
+docker cp "$REPO_DIR/tests/Fixtures/InstallerPlugin/." "$WEB_CONTAINER:/var/www/html/cacti/plugins/installer_fixture/"
 docker exec "$WEB_CONTAINER" rrdtool create /var/www/html/cacti/rra/installer_fixture.rrd --step 300 DS:fixture:GAUGE:600:0:U RRA:AVERAGE:0.5:1:48
 RRD_BEFORE="$(docker exec "$WEB_CONTAINER" sha256sum /var/www/html/cacti/rra/installer_fixture.rrd)"
 ADMIN_HASH="$(docker exec "$WEB_CONTAINER" php -r 'echo password_hash("installer-e2e-pass", PASSWORD_DEFAULT);')"

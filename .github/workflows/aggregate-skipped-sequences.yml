@@ -6,7 +6,7 @@ on:
     paths:
       - 'lib/api_aggregate.php'
       - 'lib/database.php'
-      - 'tests/fixtures/integration/aggregate_skipped_sequences.php'
+      - 'tests/Fixtures/Integration/aggregate_skipped_sequences.php'
       - '.github/workflows/aggregate-skipped-sequences.yml'
       - 'lib/aggregate.php'
       - 'cacti.sql'
@@ -20,7 +20,7 @@ on:
     paths:
       - 'lib/api_aggregate.php'
       - 'lib/database.php'
-      - 'tests/fixtures/integration/aggregate_skipped_sequences.php'
+      - 'tests/Fixtures/Integration/aggregate_skipped_sequences.php'
       - '.github/workflows/aggregate-skipped-sequences.yml'
       - 'lib/aggregate.php'
       - 'cacti.sql'
@@ -112,4 +112,4 @@ jobs:
       - name: Verify production aggregate skip filters
         env:
           CACTI_AGGREGATE_SKIP_TEST: '1'
-        run: php -d auto_prepend_file= tests/fixtures/integration/aggregate_skipped_sequences.php
+        run: php -d auto_prepend_file= tests/Fixtures/Integration/aggregate_skipped_sequences.php

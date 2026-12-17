@@ -50,5 +50,5 @@ Each fragment is a new file, so concurrent pull requests do not conflict.
 `composer sink-guard` and `composer hotspot-guard` compare against checked-in
 baselines. If a change legitimately adds or removes an entry, refresh it:
 
-    tests/security/build_sink_inventory.sh | tr -d '\r' | LC_ALL=C sort > tests/security/baselines/sink_inventory.baseline.tsv
-    tests/security/build_architectural_helper_report.sh --hotspots | tr -d '\r' | LC_ALL=C sort > tests/security/baselines/architectural_hotspots.baseline.tsv
+    tests/Security/build_sink_inventory.sh | tr -d '\r' | LC_ALL=C sort > tests/Security/baselines/sink_inventory.baseline.tsv
+    tests/Security/build_architectural_helper_report.sh --hotspots | tr -d '\r' | LC_ALL=C sort > tests/Security/baselines/architectural_hotspots.baseline.tsv

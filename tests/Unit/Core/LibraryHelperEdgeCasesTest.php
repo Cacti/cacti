@@ -157,7 +157,7 @@ describe('data source paths', function () {
 	});
 
 	test('the number of hash directories is a whole number', function () {
-		$paths = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/HashDirectoryProbe.php');
+		$paths = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/Fixtures/Core/HashDirectoryProbe.php');
 
 		// Device 150 with the settings 0.5, 2.5, 20, 0, -3, many, an empty value, 1,000 and 1
 		expect($paths)->toBe(array_map(fn ($directory) => "<path_rra>/$directory/150/9.rrd", [50, 0, 10, 50, 50, 50, 50, 0, 0]));

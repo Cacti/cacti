@@ -288,7 +288,7 @@ function ss_unknown_disk_device(object $test, string $dimension, array $previous
 
 	// a stand-in for net-snmp answers, so the counter arithmetic runs without a device
 	foreach (['path_snmpbulkwalk', 'path_snmpwalk', 'path_snmpget'] as $option) {
-		$config[OPTIONS_CLI][$option] = dirname(__DIR__, 2) . '/fixtures/fake_snmp.sh';
+		$config[OPTIONS_CLI][$option] = dirname(__DIR__, 2) . '/Fixtures/fake_snmp.sh';
 	}
 
 	$test->db->exec("INSERT INTO host VALUES (2, '127.0.0.1', 'public', 2, '', '', '', '', '', '', '', 1, 10, 1, 10)");

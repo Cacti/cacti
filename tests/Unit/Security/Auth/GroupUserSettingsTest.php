@@ -17,7 +17,7 @@
  *
  * The first tests run the real functions against an in-memory SQLite
  * database installed as the default connection. The last runs
- * tests/fixtures/Core/GroupUserSettings.php, which also covers the refresh
+ * tests/Fixtures/Core/GroupUserSettings.php, which also covers the refresh
  * branches of is_realm_allowed() that end the request.
  */
 
@@ -231,7 +231,7 @@ test('clearing the session caches also clears the cached theme and language', fu
 
 test('the probe applies group settings and clears the caches on every refresh path', function (string $mode, int $passed) {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/GroupUserSettings.php', $mode], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/GroupUserSettings.php', $mode], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 
 	expect(is_resource($process))->toBeTrue();
 

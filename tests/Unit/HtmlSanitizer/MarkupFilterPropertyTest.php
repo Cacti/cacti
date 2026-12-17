@@ -19,7 +19,7 @@ use Cacti\HtmlSanitizer\MarkupFilter;
 use Cacti\HtmlSanitizer\SanitizerPolicy;
 use Cacti\HtmlSanitizer\UrlRule;
 
-require_once dirname(__DIR__, 2) . '/fixtures/HtmlSanitizer/corpus.php';
+require_once dirname(__DIR__, 2) . '/Fixtures/HtmlSanitizer/corpus.php';
 
 covers(MarkupFilter::class);
 mutates(MarkupFilter::class);

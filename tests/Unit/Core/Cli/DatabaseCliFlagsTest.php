@@ -3,7 +3,7 @@
 use Symfony\Component\Process\Process;
 
 test('database utilities retain their flag aliases and defaults', function ($script, $arguments, $expected) {
-	$process = new Process([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/DatabaseCliFlags.php', $script, ...$arguments]);
+	$process = new Process([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/DatabaseCliFlags.php', $script, ...$arguments]);
 
 	expect($process->run())->toBe(0)
 		->and($process->getErrorOutput())->toBe('')
@@ -17,7 +17,7 @@ test('database utilities retain their flag aliases and defaults', function ($scr
 ]);
 
 test('database flags stop at the first help, version or error', function ($script, $arguments, $exit, $text) {
-	$process = new Process([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/DatabaseCliFlags.php', $script, ...$arguments]);
+	$process = new Process([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/DatabaseCliFlags.php', $script, ...$arguments]);
 
 	expect($process->run())->toBe($exit)
 		->and($process->getErrorOutput())->toBe('')

@@ -27,7 +27,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 function rrd_graph_item_regions() : array {
 	static $result = null;
 
-	return $result ??= cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/GraphItemRegions.php');
+	return $result ??= cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/GraphItemRegions.php');
 }
 
 test('a legend name is escaped when the graph has no legend', function (): void {

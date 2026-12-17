@@ -61,16 +61,16 @@ done
 php_cacti() { "$work/php" "$@"; }
 
 printf 'Scenario: filesystem, database and dependency failures\n'
-php_cacti tests/fixtures/Installer/FailurePaths.php
+php_cacti tests/Fixtures/Installer/FailurePaths.php
 for mode in vendor settings cli-option; do
 	status=0
-	output="$(php_cacti tests/fixtures/Installer/EntryFailure.php "$mode" 2>&1)" || status=$?
+	output="$(php_cacti tests/Fixtures/Installer/EntryFailure.php "$mode" 2>&1)" || status=$?
 	expected=1
 	[[ "$mode" == settings ]] && expected=0
 	[[ "$status" == "$expected" && "$output" == "PASS: $mode" ]] || fail "entry-point failure probe: $output"
 done
 status=0
-output="$(php_cacti tests/fixtures/CsrfGuardAvailabilityProbe.php installer 2>&1)" || status=$?
+output="$(php_cacti tests/Fixtures/CsrfGuardAvailabilityProbe.php installer 2>&1)" || status=$?
 [[ "$status" == 1 && "$output" == *'FATAL: CSRF protection is unavailable'* && "$output" == *'status:500'* && "$output" != *'enabled:'* ]] || fail 'missing request protection did not stop the installer'
 
 
@@ -123,7 +123,7 @@ mkdir -p log cache
 printf 'Scenario: a 1.2.30 upgrade that fails the schema check\n'
 reset_database release/1.2.30
 printf 'Scenario: installer database and unknown-option diagnostic privacy\n'
-[[ "$(php_cacti tests/fixtures/Installer/StateProbe.php diagnostics)" == 'installer=redacted ordinary=retained unknown=redacted' ]] || fail 'installer diagnostics disclosed a synthetic parameter'
+[[ "$(php_cacti tests/Fixtures/Installer/StateProbe.php diagnostics)" == 'installer=redacted ordinary=retained unknown=redacted' ]] || fail 'installer diagnostics disclosed a synthetic parameter'
 
 db cacti <<'SQL'
 DELIMITER //
@@ -135,14 +135,14 @@ BEGIN
 END//
 DELIMITER ;
 SQL
-[[ "$(php_cacti tests/fixtures/Installer/StateProbe.php defaults)" == 'failed:retryable' ]] || fail 'a failed defaults write was marked complete'
+[[ "$(php_cacti tests/Fixtures/Installer/StateProbe.php defaults)" == 'failed:retryable' ]] || fail 'a failed defaults write was marked complete'
 sql 'DROP TRIGGER installer_default_failure'
-[[ "$(php_cacti tests/fixtures/Installer/StateProbe.php defaults)" == 'saved:primed' ]] || fail 'default settings could not be retried'
+[[ "$(php_cacti tests/Fixtures/Installer/StateProbe.php defaults)" == 'saved:primed' ]] || fail 'default settings could not be retried'
 sql 'DROP TABLE user_auth_row_cache; DROP TABLE poller_output_boost_local_data_ids'
 
-[[ "$(php_cacti tests/fixtures/Installer/StateProbe.php jump)" == 'step=1' ]] || fail 'a request at the first step reached the install step'
+[[ "$(php_cacti tests/Fixtures/Installer/StateProbe.php jump)" == 'step=1' ]] || fail 'a request at the first step reached the install step'
 [[ "$(sql 'SELECT COUNT(*) FROM settings WHERE name = "install_started"')" == 0 ]] || fail 'a refused step started an install'
-reach_output="$(php_cacti tests/fixtures/Installer/StateProbe.php reach)"
+reach_output="$(php_cacti tests/Fixtures/Installer/StateProbe.php reach)"
 [[ "$(printf '%s\n' "$reach_output" | grep -vc '=ok$')" == 0 ]] || fail "the wizard followed a step that does not come next: $reach_output"
 # A stored location that does not exist, so the --path given to the installer has an error to resolve
 sql 'REPLACE INTO settings (name, value) VALUES ("path_rrdtool", "/nonexistent/rrdtool")'
@@ -155,8 +155,8 @@ recorded_version="$(sql 'SELECT cacti FROM version')"
 [[ "$(sql 'SELECT value FROM settings WHERE name = "install_error"')" == *user_auth_row_cache* ]] || fail 'the failure was not recorded'
 
 printf 'Scenario: the install page and a page load after the failure\n'
-[[ "$(php_cacti tests/fixtures/Installer/StateProbe.php poll)" == 'step=99' ]] || fail 'the failure report was reset while polled'
-[[ "$(php_cacti tests/fixtures/Installer/StateProbe.php load | tr '\n' ' ')" == 'step=1 links=ok ' ]] || fail 'a fresh page load did not restart the wizard'
+[[ "$(php_cacti tests/Fixtures/Installer/StateProbe.php poll)" == 'step=99' ]] || fail 'the failure report was reset while polled'
+[[ "$(php_cacti tests/Fixtures/Installer/StateProbe.php load | tr '\n' ' ')" == 'step=1 links=ok ' ]] || fail 'a fresh page load did not restart the wizard'
 
 printf 'Scenario: retry, then repair\n'
 install_cacti > /dev/null && fail 'the retry passed with a table missing'
@@ -168,13 +168,13 @@ install_cacti > /dev/null || fail 'the retry did not complete once the table exi
 printf 'Scenario: running the installer again, and a stale wizard step\n'
 install_cacti > /dev/null || fail 'a rerun after a completed install failed'
 sql 'REPLACE INTO settings (name, value) VALUES ("install_step", "5")'
-[[ "$(php_cacti tests/fixtures/Installer/StateProbe.php stale)" == 'step=98' ]] || fail 'a stale wizard step reopened the wizard'
+[[ "$(php_cacti tests/Fixtures/Installer/StateProbe.php stale)" == 'step=98' ]] || fail 'a stale wizard step reopened the wizard'
 
 printf 'Scenario: a database that has no version yet\n'
 sql 'DELETE FROM version'
-[[ "$(php_cacti tests/fixtures/Installer/StateProbe.php empty)" == 'guidance=ok' ]] || fail 'the setup guidance changed'
+[[ "$(php_cacti tests/Fixtures/Installer/StateProbe.php empty)" == 'guidance=ok' ]] || fail 'the setup guidance changed'
 sql 'INSERT INTO version (cacti) VALUES ("new_install")'
-[[ "$(php_cacti tests/fixtures/Installer/StateProbe.php legacy)" == 'legacy=false' ]] || fail 'a new install was mistaken for a legacy database'
+[[ "$(php_cacti tests/Fixtures/Installer/StateProbe.php legacy)" == 'legacy=false' ]] || fail 'a new install was mistaken for a legacy database'
 
 printf 'Scenario: an abandoned install and two remote data collectors\n'
 sql 'UPDATE version SET cacti = "1.2.31"; DELETE FROM settings WHERE name LIKE "install%"; INSERT INTO settings (name, value) VALUES ("install_step", "97"), ("install_started", "12345"), ("install_updated", "12345"); INSERT INTO poller (id, name, hostname, status, last_update, disabled) VALUES (2, "r2", "r2.invalid", 1, NOW(), ""), (3, "r3", "r3.invalid", 1, NOW(), "")'

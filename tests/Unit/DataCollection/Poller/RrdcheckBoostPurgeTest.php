@@ -26,7 +26,7 @@
  *
  * Old findings are now trimmed by poller_maintenance.php, which runs with
  * or without Boost, to the rrdcheck_retention setting (lib/log_retention.php,
- * exercised by tests/fixtures/Installer/RrdcheckUserLogKeys.php). The checks
+ * exercised by tests/Fixtures/Installer/RrdcheckUserLogKeys.php). The checks
  * below keep a fixed seven day purge from returning to either poller path.
  */
 

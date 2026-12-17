@@ -15,7 +15,7 @@
             <file>tests/Unit/Core/Queue/QueueServiceUnitTest.php</file>
             <file>tests/Unit/Core/Queue/QueueBusTest.php</file>
             <file>tests/Unit/Core/Queue/QueueRetryTest.php</file>
-            <file>tests/integration/QueueDatabaseTransportIntegrationTest.php</file>
+            <file>tests/Integration/QueueDatabaseTransportIntegrationTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

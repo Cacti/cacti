@@ -23,7 +23,7 @@
  *
  * cacti_dispatch() reaches the Cacti runtime through global functions that
  * lib/ owns, so the stubs standing in for them live in a probe script that
- * runs in its own process (see tests/fixtures/Unit/cacti_dispatch_probe.php). Each
+ * runs in its own process (see tests/Fixtures/Unit/cacti_dispatch_probe.php). Each
  * test below states a scenario, the probe runs it, and the JSON verdict
  * carries back the handler calls, the log lines, the AJAX denial flag and
  * the HTTP status. */
@@ -32,7 +32,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 function cdho_dispatch(array $scenario): array {
 	return cacti_test_isolated_probe(
-		dirname(__DIR__, 3) . '/fixtures/Unit/cacti_dispatch_probe.php',
+		dirname(__DIR__, 3) . '/Fixtures/Unit/cacti_dispatch_probe.php',
 		[json_encode($scenario, JSON_THROW_ON_ERROR)]
 	);
 }

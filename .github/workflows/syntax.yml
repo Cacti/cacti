@@ -174,7 +174,7 @@ jobs:
 
     - name: Run unit tests
       # Parallel workers start in include/, so the configuration path must be absolute.
-      run: include/vendor/bin/pest --configuration="$PWD/tests/phpunit.xml" --display-warnings --testsuite=Unit --parallel
+      run: include/vendor/bin/pest --configuration="$PWD/tests/phpunit.xml" --display-warnings --testsuite=Architecture,Unit --parallel
 
   architecture:
     name: Architecture boundaries (advisory)

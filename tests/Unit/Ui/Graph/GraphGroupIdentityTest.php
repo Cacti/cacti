@@ -15,7 +15,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('graph groups retain calculated legends and stop at their own boundary', function () {
-	$groups = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Unit/graph_group_probe.php');
+	$groups = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Unit/graph_group_probe.php');
 	expect($groups['instance'])->toBe([101, 102, 103, 104]);
 	expect($groups['template'])->toBe([301, 302]);
 	expect($groups['non_parent'])->toBe([]);

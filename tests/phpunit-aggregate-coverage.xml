@@ -6,7 +6,7 @@
     <testsuites>
         <testsuite name="Aggregate coverage">
             <directory>Unit/Ui/Aggregate</directory>
-            <file>Unit/AggregateSequenceSqliTest.php</file>
+            <file>Unit/Security/SqlInjection/AggregateSequenceSqliTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

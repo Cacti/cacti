@@ -23,7 +23,7 @@
  * VDEF form fields and the data query suggested values.
  */
 
-require_once dirname(__DIR__, 3) . '/fixtures/Core/TemplateExchangeFixture.php';
+require_once dirname(__DIR__, 3) . '/Fixtures/Core/TemplateExchangeFixture.php';
 require_once dirname(__DIR__, 4) . '/lib/export.php';
 require_once dirname(__DIR__, 4) . '/lib/vdef.php';
 

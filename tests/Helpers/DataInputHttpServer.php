@@ -9,7 +9,7 @@
 
 /*
  * Starts the PHP built-in web server on a free loopback port with the
- * fixtures/DataInput router, for tests of the HTTP data input scripts.
+ * Fixtures/DataInput router, for tests of the HTTP data input scripts.
  */
 
 /**
@@ -26,7 +26,7 @@ function data_input_http_server_start() : ?array {
 
 	fclose($probe);
 
-	$router  = dirname(__DIR__) . '/fixtures/DataInput/http_router.php';
+	$router  = dirname(__DIR__) . '/Fixtures/DataInput/http_router.php';
 	$process = proc_open([PHP_BINARY, '-S', $address, $router], [
 		0 => ['file', '/dev/null', 'r'],
 		1 => ['file', '/dev/null', 'w'],

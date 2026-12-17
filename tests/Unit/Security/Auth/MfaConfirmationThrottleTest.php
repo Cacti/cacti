@@ -15,7 +15,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 beforeEach(function () {
-	$this->result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/MfaConfirmationThrottleProbe.php');
+	$this->result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/MfaConfirmationThrottleProbe.php');
 });
 
 test('identity confirmation stops checking passwords once the account and address limit is reached', function () {

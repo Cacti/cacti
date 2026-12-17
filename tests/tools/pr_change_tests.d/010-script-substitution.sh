@@ -1,3 +1,3 @@
-if [[ -f tests/fixtures/Core/ScriptSubstitutionMatrix.php ]]; then
+if [[ -f tests/Fixtures/Core/ScriptSubstitutionMatrix.php ]]; then
 	run_probe ScriptSubstitutionMatrix.php ScriptSubstitutionMatrix
 fi

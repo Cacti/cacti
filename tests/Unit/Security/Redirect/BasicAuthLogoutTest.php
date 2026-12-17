@@ -28,7 +28,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 const BASIC_LOGOUT_TOKEN_LINK = '/cacti/logout.php?action=logout&__csrf_magic=probe-token%2Fabc%2B123';
 
 function basic_logout_probe(array $scenario) : array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/BasicAuthLogoutProbe.php', [json_encode($scenario)]);
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/BasicAuthLogoutProbe.php', [json_encode($scenario)]);
 }
 
 function basic_logout_options(array $override = []) : array {
@@ -145,7 +145,7 @@ test('a bare logout.php from a recovery path ends only the Cacti session, even w
 ]);
 
 test('the admin lockout is released by the SLO logout but kept while asking to confirm', function () {
-	$probe = dirname(__DIR__, 3) . '/fixtures/Core/BasicAuthLogoutProbe.php';
+	$probe = dirname(__DIR__, 3) . '/Fixtures/Core/BasicAuthLogoutProbe.php';
 
 	$logout = cacti_test_isolated_probe($probe, ['logout-link']);
 	expect($logout['unlocked'])->toBeTrue();

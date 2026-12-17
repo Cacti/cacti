@@ -12,7 +12,7 @@
 #
 # End-to-end check for the native CSRF guard.  Installs Cacti from this
 # checkout behind Apache and PHP-FPM with MariaDB, then runs
-# tests/integration/NativeCsrfHttpTest.php against it from a PHP container on
+# tests/Integration/NativeCsrfHttpTest.php against it from a PHP container on
 # the same network.
 #
 # Set OLD_REF to a commit that still has the previous CSRF implementation to
@@ -223,4 +223,4 @@ if [ -n "$OLD_REF" ]; then
 fi
 
 compose exec -T -e CACTI_CSRF_IT_URL=http://web/cacti -e CACTI_CSRF_IT_OLD_URL="$old_url" runner \
-	php include/vendor/bin/pest --configuration=tests/phpunit.xml tests/integration/NativeCsrfHttpTest.php
+	php include/vendor/bin/pest --configuration=tests/phpunit.xml tests/Integration/NativeCsrfHttpTest.php

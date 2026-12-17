@@ -39,7 +39,7 @@ test('the bin directory denies web access under supported Apache versions', func
 });
 
 test('every executable Console fixture loads the CLI-only guard', function () : void {
-	$fixtures = glob(dirname(__DIR__, 3) . '/fixtures/Console/cli/*.php');
+	$fixtures = glob(dirname(__DIR__, 3) . '/Fixtures/Console/cli/*.php');
 
 	expect($fixtures)->not->toBeFalse()->not->toBeEmpty();
 

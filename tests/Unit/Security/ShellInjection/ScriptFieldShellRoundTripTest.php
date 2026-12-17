@@ -7,7 +7,7 @@
 */
 
 test('substituted shell fields retain literal values across quote and backslash contexts', function () {
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/ScriptFieldShellRoundTrip.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/ScriptFieldShellRoundTrip.php';
 	$output  = [];
 	$status  = 0;
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($fixture), $output, $status);

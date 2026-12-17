@@ -70,7 +70,7 @@ $handler = $matches[0];
 /*
  * These cases exercise the error_reporting() mask and the logging path, not
  * install mode.  This suite shares one PHP process with the rest of Pest, and
- * another test file (tests/integration/BoostProcessTableUpgradeIntegrationTest)
+ * another test file (tests/Integration/BoostProcessTableUpgradeIntegrationTest)
  * defines the global IN_CACTI_INSTALL constant at collection time.  A constant
  * cannot be unset, so strip the install-mode short-circuit from the sandboxed
  * copy; without this the handler would return true before reaching the branch

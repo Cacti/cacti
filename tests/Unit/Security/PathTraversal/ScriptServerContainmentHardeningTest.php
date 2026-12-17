@@ -141,7 +141,7 @@ test('containment rejects an unresolved path', function () {
 /* get_script_query_path() reads CACTI_SERVER_OS, a constant, so each case
  * runs the production function in its own process. */
 test('get_script_query_path builds the command and rejects traversal', function (string $os, string $path, string $args, string $expected) {
-	$result = \cacti_test_isolated_probe(dirname(__DIR__, 4) . '/tests/fixtures/Core/ScriptQueryPath.php', [$os, $path, $args]);
+	$result = \cacti_test_isolated_probe(dirname(__DIR__, 4) . '/tests/Fixtures/Core/ScriptQueryPath.php', [$os, $path, $args]);
 
 	expect($result['command'])->toBe($expected)
 		->and($result['rejected'])->toBe($expected === '');

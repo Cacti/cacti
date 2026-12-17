@@ -23,7 +23,7 @@
  * an import, so its wording for each mode is pinned too.
  */
 
-require_once dirname(__DIR__, 3) . '/fixtures/Core/TemplateExchangeFixture.php';
+require_once dirname(__DIR__, 3) . '/Fixtures/Core/TemplateExchangeFixture.php';
 require_once dirname(__DIR__, 4) . '/lib/import.php';
 require_once dirname(__DIR__, 4) . '/lib/xml.php';
 

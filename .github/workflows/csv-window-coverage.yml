@@ -16,9 +16,9 @@ on:
       - 'tests/Unit/Core/Rrd/CsvWindowResolutionContractTest.php'
       - 'tests/Unit/Core/Rrd/PercentileResolutionBehaviorTest.php'
       - 'tests/Unit/Ui/Graph/PercentileContractTest.php'
-      - 'tests/Unit/RrdResolutionStepQueryTest.php'
-      - 'tests/integration/RrdtoolProcessIntegrationTest.php'
-      - 'tests/integration/GraphVariablesDivisorContractTest.php'
+      - 'tests/Unit/Security/SqlInjection/RrdResolutionStepQueryTest.php'
+      - 'tests/Integration/RrdtoolProcessIntegrationTest.php'
+      - 'tests/Integration/GraphVariablesDivisorContractTest.php'
       - 'tests/bootstrap-unit.php'
       - 'tests/Helpers/CactiStubs.php'
       - 'tests/Helpers/UnitStubs.php'
@@ -37,9 +37,9 @@ on:
       - 'tests/Unit/Core/Rrd/CsvWindowResolutionContractTest.php'
       - 'tests/Unit/Core/Rrd/PercentileResolutionBehaviorTest.php'
       - 'tests/Unit/Ui/Graph/PercentileContractTest.php'
-      - 'tests/Unit/RrdResolutionStepQueryTest.php'
-      - 'tests/integration/RrdtoolProcessIntegrationTest.php'
-      - 'tests/integration/GraphVariablesDivisorContractTest.php'
+      - 'tests/Unit/Security/SqlInjection/RrdResolutionStepQueryTest.php'
+      - 'tests/Integration/RrdtoolProcessIntegrationTest.php'
+      - 'tests/Integration/GraphVariablesDivisorContractTest.php'
       - 'tests/bootstrap-unit.php'
       - 'tests/Helpers/CactiStubs.php'
       - 'tests/Helpers/UnitStubs.php'
@@ -94,8 +94,8 @@ jobs:
             tests/Unit/Core/Rrd/CsvWindowResolutionContractTest.php \
             tests/Unit/Core/Rrd/PercentileResolutionBehaviorTest.php \
             tests/Unit/Ui/Graph/PercentileContractTest.php \
-            tests/Unit/RrdResolutionStepQueryTest.php \
-            tests/integration/RrdtoolProcessIntegrationTest.php \
-            tests/integration/GraphVariablesDivisorContractTest.php \
+            tests/Unit/Security/SqlInjection/RrdResolutionStepQueryTest.php \
+            tests/Integration/RrdtoolProcessIntegrationTest.php \
+            tests/Integration/GraphVariablesDivisorContractTest.php \
             --coverage \
             --coverage-text

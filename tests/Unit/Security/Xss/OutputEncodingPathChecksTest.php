@@ -25,7 +25,7 @@ use Symfony\Component\Process\Process;
  */
 
 test('the production code encodes, quotes and checks each value where it is used', function (string $mode, string $result) {
-	$process = new Process([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/OutputEncodingPaths.php', $mode]);
+	$process = new Process([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/OutputEncodingPaths.php', $mode]);
 	$process->setTimeout(60);
 	$process->run();
 

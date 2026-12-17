@@ -12,7 +12,7 @@ function results() {
 	static $results = null;
 
 	if ($results === null) {
-		$fixture = dirname(__DIR__, 3) . '/fixtures/Core/Rrd/AggregateCdefDefs.php';
+		$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/AggregateCdefDefs.php';
 		exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture), $output, $status);
 		expect($status)->toBe(0);
 		$results = json_decode(implode("\n", $output), true, 512, JSON_THROW_ON_ERROR);
@@ -88,7 +88,7 @@ test('rrdtool_function_graph applies the member mapping to a CDEF that names DEF
 test('RRDtool evaluates member CDEFs and their total using distinct member values', function (): void {
 	$output  = [];
 	$status  = 0;
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/Rrd/AggregateCdefDefs.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/AggregateCdefDefs.php';
 
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($fixture) . ' real-rrd 2>&1', $output, $status);
 

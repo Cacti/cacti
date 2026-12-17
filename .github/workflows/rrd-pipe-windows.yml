@@ -9,7 +9,7 @@ on:
       - 'composer.json'
       - 'composer.lock'
       - 'lib/rrd.php'
-      - 'tests/Unit/RrdProcessSafetyTest.php'
+      - 'tests/Unit/Core/Rrd/RrdProcessSafetyTest.php'
 
 permissions:
   contents: read
@@ -90,7 +90,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          php include/vendor/bin/pest --configuration=tests/phpunit.xml tests/Unit/RrdProcessSafetyTest.php --filter='a reply ends only' --fail-on-skipped --fail-on-empty-test-suite --do-not-cache-result
+          php include/vendor/bin/pest --configuration=tests/phpunit.xml tests/Unit/Core/Rrd/RrdProcessSafetyTest.php --filter='a reply ends only' --fail-on-skipped --fail-on-empty-test-suite --do-not-cache-result
 
       # The native Windows process reader stalls past the command timeout on the
       # base implementation too, so this step reports without blocking until
@@ -101,4 +101,4 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          php include/vendor/bin/pest --configuration=tests/phpunit.xml tests/Unit/RrdProcessSafetyTest.php --filter='real RRDtool image' --debug --fail-on-skipped --fail-on-empty-test-suite --do-not-cache-result
+          php include/vendor/bin/pest --configuration=tests/phpunit.xml tests/Unit/Core/Rrd/RrdProcessSafetyTest.php --filter='real RRDtool image' --debug --fail-on-skipped --fail-on-empty-test-suite --do-not-cache-result

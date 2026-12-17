@@ -36,11 +36,11 @@ beforeEach(function () {
 it('answers a flood of reset requests for one account identically but stops looking the account up', function () {
 	// Given ten reset requests for alice from 192.0.2.30
 	for ($request = 1; $request <= 10; $request++) {
-		expect(cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/LoginThrottleProbe.php', ['reset-allowed', '192.0.2.30', '', 'database'])['lookups'])->toBe(1);
+		expect(cacti_test_isolated_probe(dirname(__DIR__, 2) . '/Fixtures/LoginThrottleProbe.php', ['reset-allowed', '192.0.2.30', '', 'database'])['lookups'])->toBe(1);
 	}
 
 	// When an eleventh request arrives from the same address
-	$throttled = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/LoginThrottleProbe.php', ['reset-throttled', '192.0.2.30', '', 'database']);
+	$throttled = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/Fixtures/LoginThrottleProbe.php', ['reset-throttled', '192.0.2.30', '', 'database']);
 
 	// Then the reply is the usual one, but no account lookup or mail happens
 	expect($throttled['message'])->toContain('Reset password token was sent. Check your mailbox')

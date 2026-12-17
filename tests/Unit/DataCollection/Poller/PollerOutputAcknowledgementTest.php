@@ -3,7 +3,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 function poller_output_probe(string $scenario) : array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/PollerOutputProbe.php', [$scenario]);
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/PollerOutputProbe.php', [$scenario]);
 }
 
 test('completed timestamps do not delete incomplete timestamps for the same source', function () {

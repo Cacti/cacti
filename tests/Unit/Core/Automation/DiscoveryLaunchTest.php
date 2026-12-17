@@ -14,7 +14,7 @@ declare(strict_types = 1);
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('discovery child arguments preserve scan mode at each process boundary', function (int $thread, bool $force, bool $debug, bool $dryrun) : void {
-	$args = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/discovery_launch_probe.php', [json_encode(compact('thread', 'force', 'debug', 'dryrun'), JSON_THROW_ON_ERROR)]);
+	$args = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/discovery_launch_probe.php', [json_encode(compact('thread', 'force', 'debug', 'dryrun'), JSON_THROW_ON_ERROR)]);
 
 	expect(array_slice($args, 0, 4))->toBe(['-q', '/tmp/cacti discovery/poller_automation.php', '--poller=2', '--network=7'])
 		->and(in_array('--thread=3', $args, true))->toBe($thread === 3)

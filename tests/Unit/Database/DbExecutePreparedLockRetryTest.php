@@ -17,7 +17,7 @@
  * connection.  On PHP 8 PDO throws by default, and a PDOException carries the
  * SQLSTATE as its code and the MySQL error number in errorInfo[1].  These
  * tests throw PDOExceptions shaped like pdo_mysql's from an SQLite connection.
- * tests/integration/DbLockRetryMariaDbTest.php creates a real deadlock.
+ * tests/Integration/DbLockRetryMariaDbTest.php creates a real deadlock.
  */
 
 require_once dirname(__DIR__, 2) . '/Helpers/UnitStubs.php';

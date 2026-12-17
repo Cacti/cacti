@@ -14,7 +14,7 @@ declare(strict_types = 1);
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 function discoverySnmpVerdict(string $scenario): array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/discovery_snmp_probe.php', [$scenario]);
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/discovery_snmp_probe.php', [$scenario]);
 }
 
 test('discovery stops after first working credential and closes its session', function () {

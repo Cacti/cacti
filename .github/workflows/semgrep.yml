@@ -1,9 +1,9 @@
 name: Semgrep (Cacti taint rules)
 
-# Runs the Cacti-aware Semgrep rules (tests/security/semgrep/cacti-security.yml).
+# Runs the Cacti-aware Semgrep rules (tests/Security/semgrep/cacti-security.yml).
 # The rule self-test is a hard gate; the differential scan is advisory and its
 # findings are published to the code-scanning tab rather than failing the build
-# (see tests/security/semgrep/README.md for why it is not a pass/fail gate).
+# (see tests/Security/semgrep/README.md for why it is not a pass/fail gate).
 
 on:
   push:
@@ -59,7 +59,7 @@ jobs:
             --volume "${PWD}:/src" \
             --workdir /src \
             semgrep/semgrep@sha256:e04d2cb132288d90035db8791d64f610cb255b21e727b94db046243b30c01ae9 \
-            sh -c 'semgrep --test tests/security/semgrep/ && semgrep --test --config .semgrep.yml tests/security/semgrep/runtime-taint.php && semgrep --test --config .semgrep.yml tests/security/semgrep/script-literals.php'
+            sh -c 'semgrep --test tests/Security/semgrep/ && semgrep --test --config .semgrep.yml tests/Security/semgrep/runtime-taint.php && semgrep --test --config .semgrep.yml tests/Security/semgrep/script-literals.php'
 
       - name: Advisory differential scan (non-blocking)
         continue-on-error: true
@@ -94,7 +94,7 @@ jobs:
             --workdir /src \
             semgrep/semgrep@sha256:e04d2cb132288d90035db8791d64f610cb255b21e727b94db046243b30c01ae9 \
             semgrep scan \
-            --config tests/security/semgrep/cacti-security.yml \
+            --config tests/Security/semgrep/cacti-security.yml \
             --exclude '*.min.js' \
             --timeout 0 --timeout-threshold 0 --max-target-bytes 0 \
             --jobs 1 \

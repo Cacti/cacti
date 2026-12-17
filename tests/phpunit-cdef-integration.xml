@@ -6,9 +6,9 @@
 	</php>
 	<testsuites>
 		<testsuite name="CDEF database integration">
-			<file>integration/CdefDatabaseIntegrationTest.php</file>
-			<file>integration/CdefConsumerIntegrationTest.php</file>
-			<file>integration/CdefRepairContractTest.php</file>
+			<file>Integration/CdefDatabaseIntegrationTest.php</file>
+			<file>Integration/CdefConsumerIntegrationTest.php</file>
+			<file>Integration/CdefRepairContractTest.php</file>
 		</testsuite>
 	</testsuites>
 </phpunit>

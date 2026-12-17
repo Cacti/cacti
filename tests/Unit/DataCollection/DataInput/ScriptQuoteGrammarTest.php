@@ -16,7 +16,7 @@ test('script substitution rejects unsupported dollar quotes and preserves escape
 	ob_start();
 
 	try {
-		require dirname(__DIR__, 3) . '/fixtures/Core/ScriptQuoteGrammar.php';
+		require dirname(__DIR__, 3) . '/Fixtures/Core/ScriptQuoteGrammar.php';
 	} finally {
 		$output = ob_get_clean();
 	}

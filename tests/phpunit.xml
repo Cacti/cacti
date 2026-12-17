@@ -6,17 +6,20 @@
         <env name="CACTI_TEST_BOOTSTRAP" value="1"/>
     </php>
     <testsuites>
+        <testsuite name="Architecture">
+            <directory>Architecture</directory>
+        </testsuite>
         <testsuite name="Unit">
             <directory>Unit</directory>
             <!-- Defines dedicated SNMP stubs and must only run via phpunit-snmp.xml. -->
             <exclude>Unit/DataCollection/Snmp/SnmpCoverageTest.php</exclude>
         </testsuite>
 		<testsuite name="Integration">
-			<directory>integration</directory>
+			<directory>Integration</directory>
 			<!-- Uses dedicated CDEF database fixtures and runs via phpunit-cdef-integration.xml. -->
-			<exclude>integration/CdefDatabaseIntegrationTest.php</exclude>
+			<exclude>Integration/CdefDatabaseIntegrationTest.php</exclude>
 			<!-- Uses a disposable data query MariaDB database and runs via phpunit-data-query-integration.xml. -->
-			<exclude>integration/DataQueryReindexTest.php</exclude>
+			<exclude>Integration/DataQueryReindexTest.php</exclude>
 		</testsuite>
     </testsuites>
     <source>

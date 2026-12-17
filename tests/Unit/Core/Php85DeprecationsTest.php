@@ -56,8 +56,8 @@ test('lib/rrd.php contains no imagedestroy calls', function () use ($basePath): 
 	expect($contents)->not->toContain('imagedestroy(');
 });
 
-test('tests/integration/ContentSecurityPolicyTest.php contains no curl_close calls', function () use ($basePath): void {
-	$path = $basePath . '/tests/integration/ContentSecurityPolicyTest.php';
+test('tests/Integration/ContentSecurityPolicyTest.php contains no curl_close calls', function () use ($basePath): void {
+	$path = $basePath . '/tests/Integration/ContentSecurityPolicyTest.php';
 	$contents = file_get_contents($path);
 
 	expect($contents)->not->toContain('curl_close(');

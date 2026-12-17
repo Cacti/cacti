@@ -7,7 +7,7 @@
 	<testsuites>
 		<!-- Needs a disposable cacti_dq_test MariaDB database; set CACTI_DQ_DB_*. -->
 		<testsuite name="Data query reindex integration">
-			<file>integration/DataQueryReindexTest.php</file>
+			<file>Integration/DataQueryReindexTest.php</file>
 			<file>Unit/DataCollection/DataQuery/DataQueryIndexLookupTest.php</file>
 		</testsuite>
 	</testsuites>

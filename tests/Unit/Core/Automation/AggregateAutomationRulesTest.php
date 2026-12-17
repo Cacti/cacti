@@ -128,7 +128,7 @@ it('preserves stricter caller limits', function () {
 it('leaves a managed aggregate alone once template propagation is turned off', function () {
 	require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/AggregateAutomationDetachProbe.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/AggregateAutomationDetachProbe.php');
 
 	expect($result['states'])->toBe(['created', 'unchanged', 'updated', 'detached', 'detached'])
 		->and($result['builds'])->toBe([500, 500])

@@ -3,7 +3,7 @@
 
 test('page sinks print request ids as integers in HTML and JavaScript', function () {
 	$pipes   = [];
-	$process = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', dirname(__DIR__, 4) . '/tests/fixtures/Core/PageRequestIdOutput.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$process = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', dirname(__DIR__, 4) . '/tests/Fixtures/Core/PageRequestIdOutput.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	expect(is_resource($process))->toBeTrue();
 	$output = stream_get_contents($pipes[1]);
 	stream_get_contents($pipes[2]);

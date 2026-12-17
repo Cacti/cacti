@@ -1,3 +1,3 @@
-if [[ -f tests/fixtures/Core/LoginWorkMatrix.php ]]; then
+if [[ -f tests/Fixtures/Core/LoginWorkMatrix.php ]]; then
 	run_probe LoginWorkMatrix.php LoginWorkMatrix
 fi

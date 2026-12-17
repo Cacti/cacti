@@ -240,7 +240,7 @@ test('the default secret path is unchanged so upgrades still find it', function 
  * routed to csrf_error_callback() (which exits) when $fatal is true. The
  * audit plugin calls `!csrf_check(false)` as an admin guard; a void return
  * makes `!null` always true, which denies every request regardless of the
- * token. See tests/fixtures/CsrfCheckContractProbe.php.
+ * token. See tests/Fixtures/CsrfCheckContractProbe.php.
  *
  * The default-fatal failure path exits, so it cannot run inside the Pest
  * process without killing the test run. Each mode runs the probe in its own
@@ -249,7 +249,7 @@ test('the default secret path is unchanged so upgrades still find it', function 
  */
 
 /**
- * Run tests/fixtures/CsrfCheckContractProbe.php in a fresh PHP process.
+ * Run tests/Fixtures/CsrfCheckContractProbe.php in a fresh PHP process.
  *
  * @param string $mode One of the probe's argv[1] modes.
  *
@@ -261,7 +261,7 @@ function csrf_facade_run_contract_probe(string $mode) : array {
 }
 
 /**
- * Run a tests/fixtures PHP probe in a fresh process.
+ * Run a tests/Fixtures PHP probe in a fresh process.
  *
  * @param string $fixture Fixture filename.
  * @param string $mode    Optional argv[1] mode.
@@ -278,7 +278,7 @@ function csrf_facade_run_php_fixture(string $fixture, string $mode = '') : array
 	];
 
 	$process = proc_open(
-		[PHP_BINARY, $root . '/tests/fixtures/' . $fixture, $mode],
+		[PHP_BINARY, $root . '/tests/Fixtures/' . $fixture, $mode],
 		$descriptors,
 		$pipes,
 		$root

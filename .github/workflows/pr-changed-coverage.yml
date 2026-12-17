@@ -35,14 +35,14 @@ on:
       - 'include/layout.js'
       - 'install/install.js'
       - 'tests/e2e/installer-coverage.sh'
-      - 'tests/fixtures/Installer/**'
+      - 'tests/Fixtures/Installer/**'
       - 'include/css/graph_drilldown.css'
       - 'include/themes/**/main.css'
       - 'include/themes/classic.js'
       - 'tests/Helpers/FixtureCoverage.php'
       - 'tests/Helpers/RequestCoverage.php'
       - 'tests/Helpers/SourceSlice.php'
-      - 'tests/fixtures/Core/**'
+      - 'tests/Fixtures/Core/**'
       - 'tests/phpunit-aggregate-coverage.xml'
       - 'tests/e2e/tests/**'
       - 'tests/tools/check_changed_php_coverage.py'
@@ -61,7 +61,7 @@ on:
       - 'cli/queue_admin.php'
       - 'cli/queue_worker.php'
       - 'tests/Helpers/DataQueryHarness.php'
-      - 'tests/integration/DataQueryReindexTest.php'
+      - 'tests/Integration/DataQueryReindexTest.php'
       - 'tests/phpunit-data-query-integration.xml'
       - '.github/workflows/pr-changed-coverage.yml'
   workflow_dispatch:
@@ -199,7 +199,7 @@ jobs:
             tests/Unit/Scripts/NetSnmpDiskStateFileTest.php
           php include/vendor/bin/pest --configuration=tests/phpunit.xml \
             tests/Unit/DataCollection/DataQuery/ScriptQueryCommandTest.php --filter 'keep Windows paths intact'
-          php tests/fixtures/Core/CollectorEntrypointContracts.php cgi
+          php tests/Fixtures/Core/CollectorEntrypointContracts.php cgi
       - name: Preserve native Windows evidence
         if: always() && hashFiles('tests/Unit/DataCollection/Poller/ScriptServerProcessTest.php') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

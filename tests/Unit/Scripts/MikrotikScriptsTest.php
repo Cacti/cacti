@@ -222,7 +222,7 @@ test('health sensors are indexed by name and report their value', function () {
 });
 
 test('the data query scripts answer without the plugin tables', function () {
-	$fixture = dirname(__DIR__, 2) . '/fixtures/Core/MikrotikScriptsMissingTables.php';
+	$fixture = dirname(__DIR__, 2) . '/Fixtures/Core/MikrotikScriptsMissingTables.php';
 	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture), $output, $status);
 
 	expect($status)->toBe(0)

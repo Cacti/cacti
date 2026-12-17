@@ -20,7 +20,7 @@
  * helper (lib/boost.php), standardized on INSERT IGNORE. With Boost
  * redirection permanent, cmd.php stages collector output directly, so
  * boost_poller_on_demand() no longer stages inline at all. See
- * BoostFlushOutputBatchTest.php (tests/integration) for the executing proof
+ * BoostFlushOutputBatchTest.php (tests/Integration) for the executing proof
  * of the chosen duplicate-key behavior.
  */
 

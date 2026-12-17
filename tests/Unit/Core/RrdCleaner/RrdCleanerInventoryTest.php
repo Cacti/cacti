@@ -18,7 +18,7 @@ function rrdcleaner_probe(string $fixture) : array {
 	static $results = [];
 
 	if (!isset($results[$fixture])) {
-		$results[$fixture] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/' . $fixture . '.php');
+		$results[$fixture] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/' . $fixture . '.php');
 	}
 
 	return $results[$fixture];

@@ -20,12 +20,12 @@ export XDEBUG_MODE=coverage
 
 # This fixture maps source slices back to lib/poller.php. Run it before enabling the library-only Xdebug filter.
 if [[ -n "${CACTI_PR_RAW_COVERAGE:-}" ]]; then
-	"${CACTI_TEST_PHP:-php}" tests/fixtures/Core/ReplicateUserPermissions.php
+	"${CACTI_TEST_PHP:-php}" tests/Fixtures/Core/ReplicateUserPermissions.php
 fi
 export CACTI_LIBRARY_COVERAGE=1
 
 "${CACTI_TEST_PHP:-php}" include/vendor/bin/pest --configuration=tests/phpunit.xml \
-	tests/integration/MailerBinaryAttachmentTest.php \
+	tests/Integration/MailerBinaryAttachmentTest.php \
 	tests/Unit/Core/Boost/BoostStreamRrdMetadataTest.php \
 	tests/Unit/DataCollection/DataSourceDuplicateFieldListTest.php \
 	tests/Unit/DataCollection/Poller/PollerConnectToRemoteNullTlsTest.php \
@@ -37,4 +37,4 @@ export CACTI_LIBRARY_COVERAGE=1
 	tests/Unit/Security/Session/CookieRuntimeTest.php \
 	tests/Unit/Ui/Html/FormColorDropdownEscapeTest.php \
 	tests/Unit/Ui/Reports/ReportsAddItemTimespanTest.php \
-	tests/integration/CollectorFullTableReplicationTest.php
+	tests/Integration/CollectorFullTableReplicationTest.php

@@ -38,5 +38,5 @@ fi
 CACTI_PR_RAW_COVERAGE="$CACTI_PR_COVERAGE_OUTPUT" XDEBUG_MODE=coverage \
     CACTI_AUTOMATION_TEST_DSN="mysql:host=127.0.0.1;port=$port;dbname=cacti_automation_test" \
     php "${php_args[@]}" include/vendor/bin/pest --configuration=tests/phpunit.xml \
-    tests/integration/AutomationCreationIntegrationTest.php \
-    tests/integration/TemplatePropagationIntegrationTest.php
+    tests/Integration/AutomationCreationIntegrationTest.php \
+    tests/Integration/TemplatePropagationIntegrationTest.php

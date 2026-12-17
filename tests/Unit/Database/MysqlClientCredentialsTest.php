@@ -20,7 +20,7 @@
 require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 
 test('SQL polling reads server status and dumps keep credentials off argv (#7925)', function () {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/Core/MysqlClientCredentials.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/Fixtures/Core/MysqlClientCredentials.php');
 
 	expect($result['calls'])->toBe(3)
 		->and($result['cleaned_files'])->toBe(3);

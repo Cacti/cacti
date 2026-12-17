@@ -21,7 +21,7 @@
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
-$post_guard_probe = dirname(__DIR__, 3) . '/fixtures/Core/CollectorCleanupGates.php';
+$post_guard_probe = dirname(__DIR__, 3) . '/Fixtures/Core/CollectorCleanupGates.php';
 
 test('a GET never reaches the guarded handler', function (string $page) use ($post_guard_probe) {
 	$result = cacti_test_isolated_probe($post_guard_probe, ['refused', $page]);

@@ -133,7 +133,7 @@ function disabled_plugin_with_db(callable $callback) : void {
  */
 function disabled_plugin_run_auth_probe(array $scenario) : array {
 	$root    = dirname(__DIR__, 3);
-	$probe   = dirname(__DIR__, 2) . '/fixtures/Core/DisabledPluginAuthProbe.php';
+	$probe   = dirname(__DIR__, 2) . '/Fixtures/Core/DisabledPluginAuthProbe.php';
 	$payload = base64_encode((string) json_encode($scenario));
 
 	$cmd  = [PHP_BINARY, $probe, $payload];

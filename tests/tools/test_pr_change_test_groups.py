@@ -97,7 +97,7 @@ def record(runner, fixtures, specs, changed=None):
         (repository / 'tests/tools/run_request_coverage.sh').write_text(
             '{ printf "%s\\t" request "$BASE_COMMIT"; echo; } >> "$CACTI_TEST_LOG"\n')
         for name in fixtures:
-            write('tests/fixtures/' + name)
+            write('tests/Fixtures/' + name)
         for name in specs:
             write('tests/e2e/tests/' + name)
         git('init', '--quiet')
@@ -114,7 +114,7 @@ def record(runner, fixtures, specs, changed=None):
 
 
 def expected(entries):
-    return [(label + '.json', 'tests/fixtures/Core/' + fixture, *arguments) for label, fixture, *arguments in entries]
+    return [(label + '.json', 'tests/Fixtures/Core/' + fixture, *arguments) for label, fixture, *arguments in entries]
 
 
 class ChangedCodeProbeGroupTest(unittest.TestCase):

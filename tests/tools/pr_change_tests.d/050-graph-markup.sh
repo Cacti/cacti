@@ -1,5 +1,5 @@
 for fixture in GraphDrilldownMarkup HtmlGraphMarkup CardWidgetMarkup; do
-	if [[ -f "tests/fixtures/Core/$fixture.php" ]]; then
+	if [[ -f "tests/Fixtures/Core/$fixture.php" ]]; then
 		run_probe "$fixture.php" "$fixture"
 	fi
 done

@@ -4,7 +4,7 @@ require_once dirname(__DIR__, 4) . '/lib/CactiValidator.php';
 require_once dirname(__DIR__, 4) . '/lib/rrd.php';
 require_once dirname(__DIR__, 4) . '/lib/api_aggregate.php';
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
-require_once dirname(__DIR__, 3) . '/fixtures/Core/Rrd/AxisOptions.php';
+require_once dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/AxisOptions.php';
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrd.php', 'rrd_function_process_graph_options', 'CactiAxisFixture');
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/template.php', 'push_out_graph', 'CactiAxisFixture');
 

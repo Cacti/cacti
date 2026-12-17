@@ -1,3 +1,3 @@
-if [[ -f tests/fixtures/Core/SelectedItemsRoundTrip.php ]]; then
+if [[ -f tests/Fixtures/Core/SelectedItemsRoundTrip.php ]]; then
 	run_probe SelectedItemsRoundTrip.php SelectedItemsRoundTrip
 fi

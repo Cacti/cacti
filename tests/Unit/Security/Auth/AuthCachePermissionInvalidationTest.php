@@ -189,7 +189,7 @@ test('empty groups do not issue invalidation queries', function () : void {
 });
 
 test('collector full-table replication (#8780)', function (string $scenario) : void {
-	$process = new Process([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/Core/ReplicateUserPermissions.php', $scenario]);
+	$process = new Process([PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/ReplicateUserPermissions.php', $scenario]);
 	$process->mustRun();
 
 	expect(json_decode($process->getOutput(), true, 512, JSON_THROW_ON_ERROR))->toBe(['passed' => $scenario]);

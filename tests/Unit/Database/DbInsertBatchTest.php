@@ -16,7 +16,7 @@
  * db_insert_batch() (issue#9106) against an in-memory SQLite connection that
  * records each statement it prepares.  The ON DUPLICATE KEY UPDATE and
  * affected-row semantics of MySQL are checked against a real MariaDB in
- * tests/integration/DbPluginHelpersMariaDbTest.php.
+ * tests/Integration/DbPluginHelpersMariaDbTest.php.
  */
 
 require_once dirname(__DIR__, 2) . '/Helpers/UnitStubs.php';

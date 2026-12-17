@@ -85,7 +85,7 @@ test('a walk with an empty OID never runs the binary', function (string $oid) {
 
 test('the index count reindex check needs an index OID', function () {
 	require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/SnmpWalkOidGuard.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/SnmpWalkOidGuard.php');
 
 	expect($result['walk_cases'])->toBe(3)
 		->and($result['reindex_cases'])->toBe(5);

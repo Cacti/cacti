@@ -25,7 +25,7 @@
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('create sets the owner of a regular RRDfile only, without following links', function (): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/CreateOwnership.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/CreateOwnership.php');
 
 	expect($result['regular']['owner'])->toBe(['lchown /regular', 'lchgrp /regular', 'lchown /regular/ds_1.rrd', 'lchgrp /regular/ds_1.rrd'])
 		->and($result['regular']['log'])->toBe([])
@@ -36,7 +36,7 @@ test('create sets the owner of a regular RRDfile only, without following links',
 });
 
 test('a directory another process created first is not an error', function (): void {
-	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/Rrd/CreateOwnership.php');
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/CreateOwnership.php');
 
 	expect($result['race']['log'])->toBe([])
 		->and($result['race']['owner'])->toContain('lchown /race', 'lchown /race/ds_1.rrd');

@@ -35,7 +35,7 @@ beforeEach(function () {
 });
 
 function sign_in(string $address, string $password, string $name = 'alice', string $database = '') : array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/LoginThrottleProbe.php', ['login-success', $address, $password, 'database', $name, $database]);
+	return cacti_test_isolated_probe(dirname(__DIR__, 2) . '/Fixtures/LoginThrottleProbe.php', ['login-success', $address, $password, 'database', $name, $database]);
 }
 
 it('throttles repeated failed sign-ins from one address while another address still signs in', function () {

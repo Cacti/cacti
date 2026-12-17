@@ -25,7 +25,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
  */
 
 function sort_probe(string $mode, string $case = ''): array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/SortLookupChecks.php', [$mode, $case]);
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/SortLookupChecks.php', [$mode, $case]);
 }
 
 /*

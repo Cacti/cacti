@@ -16,10 +16,10 @@ on:
       - 'tests/Unit/Core/Queue/QueueServiceUnitTest.php'
       - 'tests/Unit/Core/Queue/QueueBusTest.php'
       - 'tests/Unit/Core/Queue/QueueRetryTest.php'
-      - 'tests/integration/QueueDatabaseTransportIntegrationTest.php'
-      - 'tests/fixtures/integration/queue_worker_process.php'
-      - 'tests/fixtures/integration/queue_row_writer.php'
-      - 'tests/fixtures/integration/queue_reaper_process.php'
+      - 'tests/Integration/QueueDatabaseTransportIntegrationTest.php'
+      - 'tests/Fixtures/Integration/queue_worker_process.php'
+      - 'tests/Fixtures/Integration/queue_row_writer.php'
+      - 'tests/Fixtures/Integration/queue_reaper_process.php'
       - 'tests/e2e/queue/**'
   pull_request:
     branches: [develop]

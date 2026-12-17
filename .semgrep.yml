@@ -42,7 +42,7 @@ rules:
       - pattern: htmlspecialchars(...)
       - pattern: json_encode(...)
       - pattern: cacti_js_encode(...)
-      # These match the vetted sanitizers in tests/security/semgrep/cacti-security.yml.
+      # These match the vetted sanitizers in tests/Security/semgrep/cacti-security.yml.
       - pattern: filter_value(...)
       - pattern: html_hidden_input(...)
       - pattern: html_nav_bar(...)

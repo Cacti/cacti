@@ -37,7 +37,7 @@ class DiscoveryCoverageEvidenceTest(unittest.TestCase):
         for name in ('real UI config', 'UI cancellation', 'an ordinary account'):
             ET.SubElement(self.browser, 'testcase', name=name)
         self.report = {'root': str(MODULE.ROOT), 'coverage': {}, 'hashes': {}}
-        for name in [*MODULE.SOURCES, *MODULE.DEPENDENCIES, *('tests/fixtures/' + item for item in MODULE.NATIVE)]:
+        for name in [*MODULE.SOURCES, *MODULE.DEPENDENCIES, *('tests/Fixtures/' + item for item in MODULE.NATIVE)]:
             path = MODULE.ROOT / name
             lines = {'1': 1}
             marker = {'poller_automation.php': 'automation_get_scan_arguments(',
@@ -104,7 +104,7 @@ class DiscoveryCoverageEvidenceTest(unittest.TestCase):
         for name in MODULE.NATIVE:
             with self.subTest(producer=name):
                 self.report = copy.deepcopy(original)
-                del self.report['coverage'][str(MODULE.ROOT / 'tests/fixtures' / name)]
+                del self.report['coverage'][str(MODULE.ROOT / 'tests/Fixtures' / name)]
                 with self.assertRaisesRegex(ValueError, 'native producer'):
                     self.verify()
 

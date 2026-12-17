@@ -1,3 +1,3 @@
-if [[ -f tests/fixtures/Core/AggregateAutomationReconcileProbe.php ]]; then
+if [[ -f tests/Fixtures/Core/AggregateAutomationReconcileProbe.php ]]; then
 	run_probe AggregateAutomationReconcileProbe.php AggregateAutomationReconcileProbe
 fi

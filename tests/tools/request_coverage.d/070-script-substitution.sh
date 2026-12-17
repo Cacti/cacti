@@ -1,2 +1,2 @@
 # dispatch: lib/functions.php
-run_php_probe tests/fixtures/Core/ScriptSubstitutionMatrix.php '^(lib/functions\.php|tests/fixtures/Core/ScriptSubstitutionMatrix\.php)'
+run_php_probe tests/Fixtures/Core/ScriptSubstitutionMatrix.php '^(lib/functions\.php|tests/Fixtures/Core/ScriptSubstitutionMatrix\.php)'

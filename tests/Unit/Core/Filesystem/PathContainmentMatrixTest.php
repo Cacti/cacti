@@ -17,6 +17,6 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 // The probe runs in its own process because it loads the external link
 // renderer, which the confinement test also loads into this one.
 test('the path containment probe passes against a real tree', function () {
-	expect(cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/PathContainmentMatrix.php'))
+	expect(cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/PathContainmentMatrix.php'))
 		->toBe(['passed' => 38]);
 });

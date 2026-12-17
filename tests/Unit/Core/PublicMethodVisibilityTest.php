@@ -17,7 +17,7 @@ function cacti_test_public_method_contracts(): array {
 
 	// Load the production classes in a separate process. Collecting this test
 	// must not alter class/function ownership in other Cacti unit test files.
-	$probe   = dirname(__DIR__, 2) . '/fixtures/Core/PublicMethodContractProbe.php';
+	$probe   = dirname(__DIR__, 2) . '/Fixtures/Core/PublicMethodContractProbe.php';
 	$process = proc_open([PHP_BINARY, $probe], [
 		0 => ['pipe', 'r'],
 		1 => ['pipe', 'w'],
@@ -44,7 +44,7 @@ function cacti_test_public_method_contracts(): array {
 }
 
 $baseline = json_decode(file_get_contents(
-	dirname(__DIR__, 2) . '/fixtures/Core/public-method-signatures.json'
+	dirname(__DIR__, 2) . '/Fixtures/Core/public-method-signatures.json'
 ), true, 512, JSON_THROW_ON_ERROR);
 $cases = [];
 

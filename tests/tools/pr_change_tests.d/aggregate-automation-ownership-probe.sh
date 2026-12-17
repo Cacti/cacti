@@ -1,3 +1,3 @@
-if [[ -f tests/fixtures/Core/AggregateAutomationOwnershipProbe.php ]]; then
+if [[ -f tests/Fixtures/Core/AggregateAutomationOwnershipProbe.php ]]; then
 	run_probe AggregateAutomationOwnershipProbe.php AggregateAutomationOwnershipProbe
 fi

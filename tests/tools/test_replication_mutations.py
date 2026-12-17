@@ -12,7 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 PHP = os.environ.get("CACTI_TEST_PHP", "php")
-FIXTURE = Path("tests/fixtures/Core/ReplicateUserPermissions.php")
+FIXTURE = Path("tests/Fixtures/Core/ReplicateUserPermissions.php")
 
 
 @unittest.skipUnless(shutil.which(PHP), "PHP CLI required")

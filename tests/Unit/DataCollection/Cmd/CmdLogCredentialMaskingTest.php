@@ -172,7 +172,7 @@ test('cmd.php log arguments ignore empty credentials', function () {
 
 /*
  * CACTI_SERVER_OS is a constant, so the win32 escaping forms are built and
- * masked in a separate process by tests/fixtures/PollerRedactSecretsWin32Probe.php.
+ * masked in a separate process by tests/Fixtures/PollerRedactSecretsWin32Probe.php.
  */
 test('cmd.php log arguments mask a credential in its win32 escaped forms', function () {
 	$secrets = [
@@ -186,7 +186,7 @@ test('cmd.php log arguments mask a credential in its win32 escaped forms', funct
 
 	$root    = dirname(__DIR__, 4);
 	$process = proc_open(
-		[PHP_BINARY, $root . '/tests/fixtures/PollerRedactSecretsWin32Probe.php'],
+		[PHP_BINARY, $root . '/tests/Fixtures/PollerRedactSecretsWin32Probe.php'],
 		[0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
 		$pipes,
 		$root

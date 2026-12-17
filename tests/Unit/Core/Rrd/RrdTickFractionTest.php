@@ -10,7 +10,7 @@
 
 /** Run the compiled production TICK case in an isolated process. */
 function rrd_tick_fraction_fixture() : array {
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/Rrd/TickFraction.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/TickFraction.php';
 	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture), $output, $status);
 	expect($status)->toBe(0);
 
@@ -29,7 +29,7 @@ test('the graph command builds each TICK through the checked fraction', function
 });
 
 test('the graph command leaves the TICK legend to RRDtool 1.10 and later', function () : void {
-	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/Rrd/TickFraction.php';
+	$fixture = dirname(__DIR__, 3) . '/Fixtures/Core/Rrd/TickFraction.php';
 	exec('CACTI_TICK_RRDTOOL_VERSION=1.10.0 ' . escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg($fixture), $output, $status);
 	expect($status)->toBe(0);
 

@@ -9,7 +9,7 @@ use SebastianBergmann\CodeCoverage\Filter;
 require dirname(__DIR__, 2) . '/include/vendor/autoload.php';
 
 $root       = dirname(__DIR__, 2);
-$fixture    = $root . '/tests/fixtures/Core/RequestCoverageNormalization.php';
+$fixture    = $root . '/tests/Fixtures/Core/RequestCoverageNormalization.php';
 $temporary  = sys_get_temp_dir() . '/cacti-normalize-' . bin2hex(random_bytes(8));
 $assertions = 0;
 
@@ -85,7 +85,7 @@ try {
 	normalization_expect($normalized['normalization']['input_sha256'] === hash('sha256', $bytes), 'Original raw evidence remains identifiable');
 	normalization_expect(file_get_contents($temporary . '/raw/request.json') === $bytes, 'Raw evidence is unchanged');
 	$windowsRoot = 'D:/a/cacti/cacti';
-	$windowsFile = $windowsRoot . '/tests/fixtures/Core/RequestCoverageNormalization.php';
+	$windowsFile = $windowsRoot . '/tests/Fixtures/Core/RequestCoverageNormalization.php';
 	$windows     = ['root' => $windowsRoot, 'coverage' => [$windowsFile => $raw[$fixture]],
 		'hashes'              => [$windowsFile => hash_file('sha256', $fixture)]];
 	mkdir($temporary . '/windows');

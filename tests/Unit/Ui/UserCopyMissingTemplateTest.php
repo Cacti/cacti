@@ -21,7 +21,7 @@
 require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 
 test('copying from a template user that no longer exists fails cleanly', function () : void {
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/UserCopyMissingTemplateProbe.php', ['missing']);
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/Fixtures/UserCopyMissingTemplateProbe.php', ['missing']);
 
 	expect($verdict['error'])->toBeNull()
 		->and($verdict['copies'])->toBe([])
@@ -30,7 +30,7 @@ test('copying from a template user that no longer exists fails cleanly', functio
 });
 
 test('copying from an existing template user still copies', function () : void {
-	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/fixtures/UserCopyMissingTemplateProbe.php', ['present']);
+	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 2) . '/Fixtures/UserCopyMissingTemplateProbe.php', ['present']);
 
 	expect($verdict['error'])->toBeNull()
 		->and($verdict['copies'])->toBe([['template', 'copied']])

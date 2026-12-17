@@ -9,7 +9,7 @@ on:
       - 'cacti.sql'
       - 'install/templates/**'
       - 'resource/snmp_queries/**'
-      - 'tests/fixtures/snmp-coverage/**'
+      - 'tests/Fixtures/snmp-coverage/**'
       - '.dockerignore'
       - 'composer.json'
       - 'composer.lock'
