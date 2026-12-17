@@ -51,6 +51,8 @@ case 'actions' :
 
 	break;
 case 'restart' :
+	csrf_require_post();
+
 	top_header();
 	/* fill files name table */
 	rrdclean_fill_table();
@@ -530,7 +532,9 @@ function filter() {
 				$('#rescan').on('click', function() {
 					$('#text').text('Rebuilding RRDfile Listing');
 					pulsate('#text');
-					$.get('rrdcleaner.php?header=false&rescan=1&clear=1')
+					var request = cactiPreparePostRequestFromUrl('rrdcleaner.php?header=false&rescan=1&clear=1');
+
+					$.post(request.url, request.data)
 						.done(function(data) {
 							checkForLogout(data);
 
