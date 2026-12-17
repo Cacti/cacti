@@ -1,5 +1,5 @@
 <?php
-// Copyright (C) 2026 The Cacti Group. GPL-2.0-or-later.
+// Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
 /* Run rrdtool_function_update() against a real RRDtool through the pipe a caller opens.
  * Usage: UpdatePipeAcknowledgement.php <write-only|acknowledged> <template> */

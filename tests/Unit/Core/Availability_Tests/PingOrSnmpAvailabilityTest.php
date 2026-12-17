@@ -1,5 +1,5 @@
 <?php
-// Copyright (C) 2026 The Cacti Group. Licensed under GPL-2.0-or-later.
+// Copyright (C) 2004-2026 The Cacti Group. Licensed under GPL-2.0-or-later.
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 test('availability decisions preserve ping and SNMP short circuits', function ($mode, $icmp, $snmp, $up, $calls) {
