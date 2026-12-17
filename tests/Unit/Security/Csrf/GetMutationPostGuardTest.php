@@ -53,6 +53,8 @@ test('mutating actions are refused unless they arrive by CSRF-checked POST', fun
 	'utilities'       => ['utilities.php', ['purge_snmpagent_events']],
 	'auth profile'    => ['auth_profile.php', ['logout_everywhere', 'clear_user_settings', 'reset_default']],
 	'trees'           => ['tree.php', ['sortasc', 'sortdesc', 'ajax_dnd', 'lock', 'unlock', 'set_host_sort', 'set_branch_sort']],
+	'tree nodes'      => ['tree.php', ['copy_node', 'create_node', 'delete_node', 'move_node', 'rename_node']],
+	'devices'         => ['host.php', ['gt_remove', 'query_remove']],
 ]);
 
 test('purge actions no longer run from a request variable on a GET', function () {

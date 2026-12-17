@@ -85,6 +85,8 @@ if (grv('action') != '') {
 }
 
 if (in_array(grv('action'), [
+	'copy_node', 'create_node', 'delete_node',
+	'move_node', 'rename_node',
 	'sortasc', 'sortdesc', 'ajax_dnd',
 	'lock', 'unlock', 'set_host_sort',
 	'set_branch_sort',
