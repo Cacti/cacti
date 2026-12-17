@@ -13,29 +13,32 @@
  * reorder rows by action name. include/global.php refuses each of these
  * actions on every web request that carries no POSTed csrf-magic token, and
  * csrf-magic validates the token of every POST, so a GET cannot reach the
- * handlers. The pages send these actions as a POST.
+ * handlers. The probe runs the unchanged guard for each request.
  */
+
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 $root = dirname(__DIR__, 4);
 
 /**
- * Return the actions include/global.php refuses without a POSTed token.
+ * Run the include/global.php GET guard for one request.
  *
- * @param string $root The Cacti source root
+ * @param string $method The request method
+ * @param string $script The page requested
+ * @param array  $get    The query string values
+ * @param array  $post   The POSTed values
+ * @param string $global The global.php to read, the real one by default
  *
- * @return string[] The refused action names
+ * @return array The response status and whether the page dispatch was reached
  */
-function templateItemRefusedActions($root) {
-	$global = file_get_contents($root . '/include/global.php');
-	$start  = strpos($global, '$bad_actions = array(');
+function template_item_guard(string $method, string $script, array $get, array $post = array(), string $global = ''): array {
+	$args = array(json_encode(array('method' => $method, 'script' => $script, 'get' => $get, 'post' => $post)));
 
-	expect($start)->not->toBeFalse();
+	if ($global !== '') {
+		$args[] = $global;
+	}
 
-	$list = substr($global, $start, strpos($global, ');', $start) - $start);
-
-	preg_match_all("/'([a-z_]+)'/", $list, $matches);
-
-	return $matches[1];
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/GetActionGuardProbe.php', $args);
 }
 
 /**
@@ -62,30 +65,57 @@ dataset('template item actions', array(
 	'graph template item move down'  => array('graph_templates_items.php', 'item_movedown'),
 	'graph template item move up'    => array('graph_templates_items.php', 'item_moveup'),
 	'graph item input save'          => array('graph_templates_inputs.php', 'save'),
+	'data template save'             => array('data_templates.php', 'save'),
 	'data template item add'         => array('data_templates.php', 'rrd_add'),
+	'data template item remove'      => array('data_templates.php', 'rrd_remove'),
 	'color template item save'       => array('color_templates_items.php', 'save'),
 	'color template item remove'     => array('color_templates_items.php', 'item_remove'),
 	'color template item move down'  => array('color_templates_items.php', 'item_movedown'),
 	'color template item move up'    => array('color_templates_items.php', 'item_moveup'),
+	'data source profile save'       => array('data_source_profiles.php', 'save'),
 	'data source profile rra remove' => array('data_source_profiles.php', 'item_remove'),
 ));
 
-test('a template item action is refused without a POSTed token', function ($file, $action) use ($root) {
-	$source = file_get_contents($root . '/' . $file);
+test('a GET of a template item action is refused before the page dispatches', function ($file, $action) use ($root) {
+	expect(file_get_contents($root . '/' . $file))->toContain("case '$action':");
 
-	expect($source)->toContain("case '$action':")
-		->and(templateItemRefusedActions($root))->toContain($action);
+	expect(template_item_guard('GET', $file, array('action' => $action, 'id' => '1')))
+		->toBe(array('status' => 405, 'dispatched' => false));
 })->with('template item actions');
 
-test('the GET guard runs on every web request before the page dispatches', function () use ($root) {
-	$global = file_get_contents($root . '/include/global.php');
-	$web    = strpos($global, "if (\$config['is_web']) {");
-	$guard  = strpos($global, "if (\$action == \$bad && !isset(\$_POST['__csrf_magic'])) {");
+test('a token in the query string does not let a GET through', function ($file, $action) {
+	expect(template_item_guard('GET', $file, array('action' => $action, 'id' => '1', '__csrf_magic' => 'sid:x,1')))
+		->toBe(array('status' => 405, 'dispatched' => false));
+})->with('template item actions');
 
-	expect($web)->not->toBeFalse()
-		->and($guard)->not->toBeFalse()
-		->and($web)->toBeLessThan($guard)
-		->and(substr($global, $guard, 900))->toContain('exit;');
+test('a POST with a token reaches the page, where csrf-magic checks the token', function ($file, $action) {
+	expect(template_item_guard('POST', $file, array('action' => $action), array('__csrf_magic' => 'sid:x,1', 'id' => '1')))
+		->toBe(array('status' => false, 'dispatched' => true));
+})->with('template item actions');
+
+test('a GET of a read-only template item page is not refused', function () {
+	foreach (array('graph_templates_items.php', 'color_templates_items.php', 'data_source_profiles.php') as $file) {
+		expect(template_item_guard('GET', $file, array('action' => 'item_edit', 'id' => '1')))
+			->toBe(array('status' => false, 'dispatched' => true));
+	}
+});
+
+test('the probe notices a guard that no longer refuses item_remove', function () use ($root) {
+	/* a mutated copy outside the tree, the real include/global.php is unchanged */
+	$global  = file_get_contents($root . '/include/global.php');
+	$mutated = str_replace("'item_remove', 'item_moveup', 'item_movedown',", "'item_moveup', 'item_movedown',", $global);
+
+	expect($mutated)->not->toBe($global);
+
+	$copy = tempnam(sys_get_temp_dir(), 'cacti-global-mutant-');
+	file_put_contents($copy, $mutated);
+
+	try {
+		expect(template_item_guard('GET', 'graph_templates_items.php', array('action' => 'item_remove', 'id' => '1'), array(), $copy))
+			->toBe(array('status' => false, 'dispatched' => true));
+	} finally {
+		unlink($copy);
+	}
 });
 
 test('the graph item input remove handler still refuses a GET', function () use ($root) {
