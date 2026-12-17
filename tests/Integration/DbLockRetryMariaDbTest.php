@@ -45,9 +45,9 @@ function db_lock_retry_pdo(string $database = '') : PDO {
 beforeEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
 
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (getenv('CACTI_TEST_DB_HOST') === false || !extension_loaded('pdo_mysql')) {
-		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
-		test()->markTestSkipped('Set CACTI_TEST_DB_HOST to a disposable MariaDB or MySQL server to run this test.');
+		return;
 	}
 
 	$this->db_globals = [$database_sessions, $database_hostname, $database_port, $database_default];
@@ -86,7 +86,7 @@ beforeEach(function () {
 	if (file_exists($this->flag)) {
 		unlink($this->flag);
 	}
-});
+})->skip(fn () => getenv('CACTI_TEST_DB_HOST') === false || !extension_loaded('pdo_mysql'), 'Set CACTI_TEST_DB_HOST to a disposable MariaDB or MySQL server to run this test.');
 
 afterEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;

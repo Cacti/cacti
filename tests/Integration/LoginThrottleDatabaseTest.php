@@ -68,14 +68,14 @@ function lt_rows(PDO $pdo) : int {
 beforeEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
 
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (!TestDatabase::configured()) {
-		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
-		$this->markTestSkipped('Set CACTI_RATELIMIT_DB_HOST to run the rate limiter database tests.');
+		return;
 	}
 
 	$this->saved              = [$config[OPTIONS_CLI] ?? [], $database_sessions, $database_hostname, $database_port, $database_default, $_SERVER['REMOTE_ADDR'] ?? null];
 	$_SERVER['REMOTE_ADDR']   = '198.51.100.20';
-});
+})->skip(fn () => !TestDatabase::configured(), 'Set CACTI_RATELIMIT_DB_HOST to run the rate limiter database tests.');
 
 afterEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;

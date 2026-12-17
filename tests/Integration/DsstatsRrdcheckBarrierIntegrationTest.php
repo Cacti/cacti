@@ -96,10 +96,8 @@ beforeEach(function () {
 
 	$this->db_globals = [$database_sessions, $database_hostname, $database_port, $database_default];
 
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (!function_exists('pcntl_fork')) {
-		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
-		test()->markTestSkipped('ext-pcntl not available; cannot fork a real late-registering child.');
-
 		return;
 	}
 
@@ -116,7 +114,7 @@ beforeEach(function () {
 	$setup->exec('PRAGMA busy_timeout = 5000');
 	$setup->exec('CREATE TABLE processes (pid INTEGER, tasktype TEXT, taskname TEXT, taskid INTEGER)');
 	$setup = null;
-});
+})->skip(fn () => !function_exists('pcntl_fork'), 'ext-pcntl not available; cannot fork a real late-registering child.');
 
 afterEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;

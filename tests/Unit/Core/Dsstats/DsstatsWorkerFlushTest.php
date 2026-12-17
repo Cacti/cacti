@@ -19,9 +19,9 @@
 require_once dirname(__DIR__, 3) . '/Helpers/DsstatsTestDatabase.php';
 
 beforeEach(function () {
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (CACTI_SERVER_OS != 'unix') {
-		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
-		$this->markTestSkipped('The RRDtool stand-in is a shell script');
+		return;
 	}
 
 	$this->dir     = 'dsstats_flush_' . getmypid();
@@ -44,7 +44,7 @@ beforeEach(function () {
 		'dsstats_peak'     => '',
 		'path_rrdtool'     => $this->rrdtool,
 	]);
-});
+})->skip(fn () => CACTI_SERVER_OS != 'unix', 'The RRDtool stand-in is a shell script');
 
 afterEach(function () {
 	dsstats_test_restore();

@@ -43,15 +43,15 @@ require_once dirname(__DIR__) . '/Helpers/RateLimiter/TestDatabase.php';
 mutates(DatabaseStorage::class);
 
 beforeEach(function () {
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (!TestDatabase::configured()) {
-		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
-		$this->markTestSkipped('Set CACTI_RATELIMIT_DB_HOST to run the rate limiter database tests.');
+		return;
 	}
 
 	$this->pdo = TestDatabase::connect();
 	TestDatabase::createTable($this->pdo);
 	$this->storage = new DatabaseStorage($this->pdo, TestDatabase::SECRET);
-});
+})->skip(fn () => !TestDatabase::configured(), 'Set CACTI_RATELIMIT_DB_HOST to run the rate limiter database tests.');
 
 /**
  * @param list<list<string>> $commands Worker argument lists.
@@ -473,6 +473,11 @@ describe('database faults', function () {
 
 describe('state size under the sql_mode Cacti runs with', function () {
 	beforeEach(function () {
+		// the file's skip applies after the hooks run, and without a database there is no connection
+		if (!TestDatabase::configured()) {
+			return;
+		}
+
 		// lib/database.php drops the strict modes and adds these.
 		$this->pdo->exec("SET SESSION sql_mode = 'ALLOW_INVALID_DATES,NO_ENGINE_SUBSTITUTION'");
 	});

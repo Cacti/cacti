@@ -42,9 +42,9 @@ beforeEach(function () : void {
 beforeEach(function () {
 	$dsn = getenv('CACTI_QUEUE_TEST_DSN');
 
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (!is_string($dsn) || !str_starts_with($dsn, 'mysql:')) {
-		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
-		test()->markTestSkipped('Set CACTI_QUEUE_TEST_DSN to a dedicated MySQL/MariaDB test database.');
+		return;
 	}
 
 	preg_match('/host=([^;]+)/', $dsn, $host_match);
@@ -94,7 +94,7 @@ beforeEach(function () {
 
 	// Test the schema a fresh install creates, not a copy that can drift from it.
 	$this->db->exec(queue_test_table_definition());
-});
+})->skip(fn () => !is_string(getenv('CACTI_QUEUE_TEST_DSN')) || !str_starts_with(getenv('CACTI_QUEUE_TEST_DSN'), 'mysql:'), 'Set CACTI_QUEUE_TEST_DSN to a dedicated MySQL/MariaDB test database.');
 
 afterEach(function () {
 	unset($GLOBALS['cacti_queue_log_writer'], $GLOBALS['cacti_queue_test_log'], $GLOBALS['cacti_queue_sleeper'], $GLOBALS['cacti_queue_test_sleeps']);

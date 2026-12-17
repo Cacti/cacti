@@ -46,9 +46,9 @@ function db_plugin_helpers_pdo(string $database = '') : PDO {
 beforeEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
 
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (getenv('CACTI_TEST_DB_HOST') === false || !extension_loaded('pdo_mysql')) {
-		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
-		test()->markTestSkipped('Set CACTI_TEST_DB_HOST to a disposable MariaDB server to run this test.');
+		return;
 	}
 
 	$this->db_globals = [$database_sessions, $database_hostname, $database_port, $database_default];
@@ -86,7 +86,7 @@ beforeEach(function () {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
 	$config[OPTIONS_CLI] = [];
-});
+})->skip(fn () => getenv('CACTI_TEST_DB_HOST') === false || !extension_loaded('pdo_mysql'), 'Set CACTI_TEST_DB_HOST to a disposable MariaDB server to run this test.');
 
 afterEach(function () {
 	global $config, $database_sessions, $database_hostname, $database_port, $database_default;

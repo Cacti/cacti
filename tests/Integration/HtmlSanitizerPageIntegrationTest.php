@@ -98,9 +98,9 @@ function html_sanitizer_it_mail_html(string $spool) : string {
 }
 
 beforeEach(function () {
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (getenv('CACTI_TEST_BASE_URL') === false || !extension_loaded('pdo_mysql') || !extension_loaded('curl')) {
-		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
-		test()->markTestSkipped('Run tests/e2e/html_sanitizer_docker.sh to start the disposable Cacti stack for this test.');
+		return;
 	}
 
 	$this->pdo = html_sanitizer_it_pdo();
@@ -108,7 +108,7 @@ beforeEach(function () {
 	$saved     = $this->pdo->query("SELECT name, value FROM settings WHERE name IN ('auth_method', 'basic_auth_fail_message', 'secnotify_chpass_message', 'settings_how', 'settings_sendmail_path', 'settings_from_email', 'base_url')");
 
 	$this->saved = $saved->fetchAll(PDO::FETCH_KEY_PAIR);
-});
+})->skip(fn () => getenv('CACTI_TEST_BASE_URL') === false || !extension_loaded('pdo_mysql') || !extension_loaded('curl'), 'Run tests/e2e/html_sanitizer_docker.sh to start the disposable Cacti stack for this test.');
 
 afterEach(function () {
 	if (!isset($this->pdo)) {

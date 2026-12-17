@@ -43,13 +43,13 @@ beforeEach(function () : void {
 beforeEach(function () {
 	$GLOBALS['dq_session_before_test'] = $_SESSION ?? null;
 
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (!getenv('CACTI_DQ_DB_PORT')) {
-		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
-		$this->markTestSkipped('Set CACTI_DQ_DB_PORT for an isolated cacti_dq_test MariaDB database');
+		return;
 	}
 
 	reset_fixture();
-});
+})->skip(fn () => !getenv('CACTI_DQ_DB_PORT'), 'Set CACTI_DQ_DB_PORT for an isolated cacti_dq_test MariaDB database');
 
 afterEach(function () {
 	if ($GLOBALS['dq_session_before_test'] === null) {

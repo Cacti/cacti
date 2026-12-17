@@ -27,13 +27,13 @@ require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 require_once dirname(__DIR__, 2) . '/Helpers/RateLimiter/TestDatabase.php';
 
 beforeEach(function () {
+	// ->skip() on this hook is checked only after the hook runs, so leave before the setup it guards
 	if (!TestDatabase::configured()) {
-		// Stays in beforeEach: ->skip() is applied only after beforeEach has run, and the setup below needs this.
-		$this->markTestSkipped('Set CACTI_RATELIMIT_DB_HOST to run the rate limiter scenarios.');
+		return;
 	}
 
 	TestDatabase::createTable(TestDatabase::connect());
-});
+})->skip(fn () => !TestDatabase::configured(), 'Set CACTI_RATELIMIT_DB_HOST to run the rate limiter scenarios.');
 
 function throttled_sign_in(string $address, string $password, string $name = 'alice', string $database = '') : array {
 	return cacti_test_isolated_probe(dirname(__DIR__, 2) . '/Fixtures/LoginThrottleProbe.php', ['login-success', $address, $password, 'database', $name, $database]);
