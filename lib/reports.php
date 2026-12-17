@@ -284,55 +284,12 @@ function reports_add_graphs(int $report_id, int $local_graph_id, int $timespan, 
 }
 
 /**
- * reports_date_time_format - fetches the date/time formatting information for current user
+ * Return the site format used by Reports.
  *
- * @return string String defining the datetime format specific to this user
+ * @return string PHP date and time format
  */
 function reports_date_time_format() : string {
-	$datechar = [
-		GDC_HYPHEN => '-',
-		GDC_SLASH  => '/',
-		GDC_DOT    => '.'
-	];
-
-	$graph_date = '';
-
-	// setup date format
-	$date_fmt        = read_config_option('default_date_format');
-	$dateCharSetting = read_config_option('default_datechar');
-
-	if ($dateCharSetting == '') {
-		$dateCharSetting = GDC_SLASH;
-	}
-
-	$datecharacter = $datechar[$dateCharSetting];
-
-	switch ($date_fmt) {
-		case GD_MO_D_Y:
-			$graph_date = 'm' . $datecharacter . 'd' . $datecharacter . 'Y H:i:s';
-
-			break;
-		case GD_MN_D_Y:
-			$graph_date = 'M' . $datecharacter . 'd' . $datecharacter . 'Y H:i:s';
-
-			break;
-		case GD_D_MO_Y:
-			$graph_date = 'd' . $datecharacter . 'm' . $datecharacter . 'Y H:i:s';
-
-			break;
-		case GD_D_MN_Y:
-			$graph_date = 'd' . $datecharacter . 'M' . $datecharacter . 'Y H:i:s';
-
-			break;
-		case GD_Y_MO_D:
-			$graph_date = 'Y' . $datecharacter . 'm' . $datecharacter . 'd H:i:s';
-
-			break;
-		case GD_Y_MN_D:
-			$graph_date = 'Y' . $datecharacter . 'M' . $datecharacter . 'd H:i:s';
-
-			break;
-	}
+	$graph_date = date_time_format();
 
 	reports_log(__FUNCTION__ . ', datefmt: ' . $graph_date, false, 'REPORTS TRACE', POLLER_VERBOSITY_MEDIUM);
 

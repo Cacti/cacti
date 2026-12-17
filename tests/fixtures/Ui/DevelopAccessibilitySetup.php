@@ -98,3 +98,12 @@ db_execute_prepared('INSERT INTO user_auth (username, password, realm, enabled, 
 	['direction-reader', 'on', '', 'direction-reader']);
 $reader_id = (int) db_fetch_cell_prepared('SELECT id FROM user_auth WHERE username = ?', ['direction-reader']);
 db_execute_prepared('REPLACE INTO user_auth_realm (user_id, realm_id) VALUES (?, ?)', [$reader_id, 7]);
+
+// Boost status spans a leap day. The admin uses month-first dates and browser time.
+foreach (['client_timezone_support' => '1', 'boost_last_run_time' => '1709168523', 'boost_last_end_time' => '1709172123', 'boost_next_run_time' => '1709175723'] as $name => $value) {
+	db_execute_prepared('REPLACE INTO settings (name, value) VALUES (?, ?)', [$name, $value]);
+}
+
+foreach (['client_timezone_support' => '1', 'default_date_format' => '0', 'default_datechar' => '0'] as $name => $value) {
+	db_execute_prepared('REPLACE INTO settings_user (user_id, name, value) VALUES (?, ?, ?)', [1, $name, $value]);
+}

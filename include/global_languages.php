@@ -901,33 +901,10 @@ function __x() : false|string {
  * @return string The formatted and translated date string.
  */
 function __date(string $format, int|false $timestamp = false, string $domain = 'cacti') : string {
-	global $i18n_date_placeholders;
+	$pattern = __gettext($format, $domain);
+	$zone    = new DateTimeZone(date_default_timezone_get());
 
-	if (!$timestamp) {
-		$timestamp = time();
-	}
-
-	// placeholders will allow to fill in the translated weekdays, month and so on..
-	$i18n_date_placeholders = [
-		'#1' => __(date('D', $timestamp), $domain),
-		'#2' => __(date('M', $timestamp), $domain),
-		'#3' => __(date('F', $timestamp), $domain),
-		'#4' => __(date('l', $timestamp), $domain)
-	];
-
-	// if defined exchange the format string for the configured locale
-	$format = __gettext($format, $domain);
-
-	// replace special date chars by placeholders
-	$format = str_replace(['D', 'M', 'F', 'l'], ['#1', '#2', '#3', '#4'], $format);
-
-	// get date string included placeholders
-	$date = date($format, $timestamp);
-
-	// fill in specific translations
-	$date = str_replace(array_keys($i18n_date_placeholders), array_values($i18n_date_placeholders), $date);
-
-	return __uf($date);
+	return __uf(CactiDate::display($timestamp === false ? time() : $timestamp, $pattern, $zone, domain: $domain));
 }
 
 /**
