@@ -71,13 +71,23 @@ foreach ($cases as $name => [$code]) {
 	});
 }
 
-test('a run that completes still passes, lists tests and filters tests', function () {
+test('a run that completes still passes and lists tests', function () {
 	$files = ['GuardTest.php' => "test('passes', function () { expect(true)->toBeTrue(); });"];
 
 	expect(run_completion_guard_pest($files)[0])->toBe(0)
 		->and(run_completion_guard_pest($files, ['--list-tests'])[0])->toBe(0)
-		->and(run_completion_guard_pest($files, ['--list-suites'])[0])->toBe(0)
-		->and(run_completion_guard_pest($files, ['--filter=nothing-matches'])[0])->toBe(0);
+		->and(run_completion_guard_pest($files, ['--list-suites'])[0])->toBe(0);
+});
+
+test('the guard stays quiet when Pest finds no tests to run', function () {
+	$files = ['GuardTest.php' => "test('passes', function () { expect(true)->toBeTrue(); });"];
+
+	[$status, $output] = run_completion_guard_pest($files, ['--filter=nothing-matches']);
+
+	// Pest 4 itself exits 1 when a filter matches nothing.
+	expect($status)->toBe(1)
+		->and($output)->toContain('No tests found')
+		->not->toContain('ended before PHPUnit reported its result');
 });
 
 test('a forked child that exits on its own does not fail the run', function () {

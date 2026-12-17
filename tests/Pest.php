@@ -12,6 +12,8 @@
  +-------------------------------------------------------------------------+
 */
 
+// Pest loads this file through include/tests/Pest.php and resolves relative
+// paths from there, where they match nothing. Keep every path absolute.
 require_once __DIR__ . '/Helpers/CactiTestCase.php';
 
-uses(Cacti\Tests\Helpers\CactiTestCase::class)->in('Unit', 'integration');
+uses(Cacti\Tests\Helpers\CactiTestCase::class)->in(__DIR__ . '/Unit', __DIR__ . '/integration');
