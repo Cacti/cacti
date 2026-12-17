@@ -21,32 +21,20 @@ afterEach(function () : void {
 });
 
 test('does not start when proc_open is unavailable', function () : void {
-	$GLOBALS['cacti_process_start_probe'] = ['functions' => ['proc_open' => false]];
-	$pipes                                = [];
-	$files                                = [];
-
-	expect(\Cacti\Test\ProcessStartProbe\CactiProcessStartProbe::start([], [], null, false, $pipes, $files))->toBeNull()
-		->and([$pipes, $files])->toBe([[], []]);
+	expect(\Cacti\Test\ProcessStartProbe\cacti_process_start_attempt('proc_open'))->toBe([null, [], []]);
 });
 
 test('does not start when an output file cannot be created', function () : void {
-	\Cacti\Test\ProcessStartProbe\CactiProcessStartProbe::$use_files = true;
-	$GLOBALS['cacti_process_start_probe']                            = ['tempnam' => false];
-	$pipes                                                           = [];
-	$files                                                           = [];
-
-	expect(\Cacti\Test\ProcessStartProbe\CactiProcessStartProbe::start([], [], null, false, $pipes, $files))->toBeNull()
-		->and([$pipes, $files])->toBe([[], []]);
+	expect(\Cacti\Test\ProcessStartProbe\cacti_process_start_attempt('tempnam'))->toBe([null, [], []]);
 });
 
 test('does not start when an output file cannot be opened', function () : void {
-	\Cacti\Test\ProcessStartProbe\CactiProcessStartProbe::$use_files = true;
-	$GLOBALS['cacti_process_start_probe']                            = ['tempnam' => '/tmp/cacti-process-start-probe', 'fopen' => false];
-	$pipes                                                           = [];
-	$files                                                           = [];
+	[$result, $pipes, $files] = \Cacti\Test\ProcessStartProbe\cacti_process_start_attempt('fopen');
 
-	expect(\Cacti\Test\ProcessStartProbe\CactiProcessStartProbe::start([], [], null, false, $pipes, $files))->toBeNull()
-		->and([$pipes, $files])->toBe([[], ['/tmp/cacti-process-start-probe']]);
+	expect($result)->toBeNull()
+		->and($pipes)->toBe([])
+		->and(count($files))->toBe(1)
+		->and(basename($files[0]))->toStartWith('cacti-process-start-probe-');
 });
 
 foreach (['pipes' => false, 'files' => true] as $streams => $use_files) {
