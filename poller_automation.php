@@ -48,9 +48,13 @@ require_once($config['base_path'] . '/lib/utility.php');
 if ($config['poller_id'] > 1) {
 	if ($config['connection'] == 'online') {
 		db_force_remote_cnn();
-	} elseif (debounce_run_notification('db_offline')) {
-		cacti_log(sprintf('WARNING: Main Cacti database %s offline or in recovery.  Can not run automation', $rdatabase_hostname), false, 'AUTOM8');
-		admin_email(__('Cacti System Warning'), __("WARNING: Main Cacti database %s offline or in recovery", $rdatabase_hostname));
+	} else {
+		/* the debounce only throttles the warning, automation must not run against the local database */
+		if (debounce_run_notification('db_offline')) {
+			cacti_log(sprintf('WARNING: Main Cacti database %s offline or in recovery.  Can not run automation', $rdatabase_hostname), false, 'AUTOM8');
+			admin_email(__('Cacti System Warning'), __("WARNING: Main Cacti database %s offline or in recovery", $rdatabase_hostname));
+		}
+
 		exit(1);
 	}
 }
@@ -362,12 +366,34 @@ if (!$master && $thread == 0) {
 			AND task="tmaster"',
 			array($network_id));
 
-		$running = db_fetch_cell_prepared('SELECT count(*)
+		$workers = db_fetch_assoc_prepared('SELECT pid
 			FROM automation_processes
 			WHERE network_id = ?
 			AND task!="tmaster"
 			AND status="running"',
 			array($network_id));
+
+		/* a worker that died without ending its task would keep the network running forever,
+		 * where the process can not be checked, trust the task table as before */
+		$running = 0;
+
+		if (cacti_sizeof($workers)) {
+			foreach ($workers as $worker) {
+				if (!function_exists('posix_kill') || cacti_process_still_running($worker['pid'])) {
+					$running++;
+				} elseif (db_fetch_cell_prepared('SELECT status
+					FROM automation_processes
+					WHERE network_id = ?
+					AND pid = ?
+					AND task!="tmaster"',
+					array($network_id, $worker['pid'])) == 'running') {
+					/* a worker that ended its task after the rows were read exited normally */
+					cacti_log(automation_get_pid() . ' WARNING: Automation Process ' . $worker['pid'] . " ended without finishing for Network ID: $network_id", true, 'AUTOM8');
+
+					endTask($network_id, $worker['pid']);
+				}
+			}
+		}
 
 		automation_debug("Found $running Threads\n");
 
@@ -755,88 +781,89 @@ function discoverDevices($network_id, $thread) {
 									continue;
 								}
 							}
+						}
 
-							$stats['snmp']++;
-							addSNMPDevice($network_id, getmypid());
+						/* an agent may answer with an empty sysName, it is still an SNMP device */
+						$stats['snmp']++;
+						addSNMPDevice($network_id, getmypid());
 
-							/* with SNMP Get as the ping method, the SNMP reply is the availability check */
-							if ($bypass_ping) {
-								$stats['ping']++;
-								addUpDevice($network_id, getmypid());
-							}
+						/* with SNMP Get as the ping method, the SNMP reply is the availability check */
+						if ($bypass_ping) {
+							$stats['ping']++;
+							addUpDevice($network_id, getmypid());
+						}
 
-							automation_debug(" Responded");
+						automation_debug(" Responded");
 
-							$fos = automation_find_os($device['snmp_sysDescr'], $device['snmp_sysObjectID'], $device['snmp_sysName']);
+						$fos = automation_find_os($device['snmp_sysDescr'], $device['snmp_sysObjectID'], $device['snmp_sysName']);
 
-							if ($fos != false && $network['add_to_cacti'] == 'on') {
-								automation_debug(', Template: ' . $fos['name'] . "\n");
-								$device['os']                   = $fos['name'];
-								$device['host_template']        = $fos['host_template'];
-								$device['availability_method']  = $fos['availability_method'];
+						if ($fos != false && $network['add_to_cacti'] == 'on') {
+							automation_debug(', Template: ' . $fos['name'] . "\n");
+							$device['os']                   = $fos['name'];
+							$device['host_template']        = $fos['host_template'];
+							$device['availability_method']  = $fos['availability_method'];
 
-								$host_id = automation_add_device($device);
+							$host_id = automation_add_device($device);
 
-								if (!empty($host_id)) {
-									if (isset($device['snmp_sysDescr']) && $device['snmp_sysDescr'] != '') {
-										db_execute_prepared('UPDATE host
-											SET snmp_sysDescr = ?
-											WHERE id = ?',
-											array($device['snmp_sysDescr'], $host_id));
-									}
-
-									if (isset($device['snmp_sysObjectID']) && $device['snmp_sysObjectID'] != '') {
-										db_execute_prepared('UPDATE host
-											SET snmp_sysObjectID = ?
-											WHERE id = ?',
-											array($device['snmp_sysObjectID'], $host_id));
-									}
-
-									if (isset($device['snmp_sysUptime']) && $device['snmp_sysUptime'] != '') {
-										db_execute_prepared('UPDATE host
-											SET snmp_sysUptimeInstance = ?
-											WHERE id = ?',
-											array($device['snmp_sysUptime'], $host_id));
-									}
-
-									if (isset($device['snmp_sysContact']) && $device['snmp_sysContact'] != '') {
-										db_execute_prepared('UPDATE host
-											SET snmp_sysContact = ?
-											WHERE id = ?',
-											array($device['snmp_sysContact'], $host_id));
-									}
-
-									if (isset($device['snmp_sysName']) && $device['snmp_sysName'] != '') {
-										db_execute_prepared('UPDATE host
-											SET snmp_sysName = ?
-											WHERE id = ?',
-											array($device['snmp_sysName'], $host_id));
-									}
-
-									if (isset($device['snmp_sysLocation']) && $device['snmp_sysLocation'] != '') {
-										db_execute_prepared('UPDATE host
-											SET snmp_sysLocation = ?
-											WHERE id = ?',
-											array($device['snmp_sysLocation'], $host_id));
-									}
-
-									automation_update_device($host_id);
-
-									/* every graph of a device added just now was created by this run */
-									$count_graph += (int) db_fetch_cell_prepared('SELECT COUNT(*)
-										FROM graph_local
-										WHERE host_id = ?',
-										array($host_id));
+							if (!empty($host_id)) {
+								if (isset($device['snmp_sysDescr']) && $device['snmp_sysDescr'] != '') {
+									db_execute_prepared('UPDATE host
+										SET snmp_sysDescr = ?
+										WHERE id = ?',
+										array($device['snmp_sysDescr'], $host_id));
 								}
 
+								if (isset($device['snmp_sysObjectID']) && $device['snmp_sysObjectID'] != '') {
+									db_execute_prepared('UPDATE host
+										SET snmp_sysObjectID = ?
+										WHERE id = ?',
+										array($device['snmp_sysObjectID'], $host_id));
+								}
+
+								if (isset($device['snmp_sysUptime']) && $device['snmp_sysUptime'] != '') {
+									db_execute_prepared('UPDATE host
+										SET snmp_sysUptimeInstance = ?
+										WHERE id = ?',
+										array($device['snmp_sysUptime'], $host_id));
+								}
+
+								if (isset($device['snmp_sysContact']) && $device['snmp_sysContact'] != '') {
+									db_execute_prepared('UPDATE host
+										SET snmp_sysContact = ?
+										WHERE id = ?',
+										array($device['snmp_sysContact'], $host_id));
+								}
+
+								if (isset($device['snmp_sysName']) && $device['snmp_sysName'] != '') {
+									db_execute_prepared('UPDATE host
+										SET snmp_sysName = ?
+										WHERE id = ?',
+										array($device['snmp_sysName'], $host_id));
+								}
+
+								if (isset($device['snmp_sysLocation']) && $device['snmp_sysLocation'] != '') {
+									db_execute_prepared('UPDATE host
+										SET snmp_sysLocation = ?
+										WHERE id = ?',
+										array($device['snmp_sysLocation'], $host_id));
+								}
+
+								automation_update_device($host_id);
+
+								/* every graph of a device added just now was created by this run */
+								$count_graph += (int) db_fetch_cell_prepared('SELECT COUNT(*)
+									FROM graph_local
+									WHERE host_id = ?',
+									array($host_id));
+
 								$stats['added']++;
-							} elseif ($fos == false) {
-								automation_debug(", Template: Not found, Not adding to Cacti\n");
-							} else {
-								automation_debug(", Template: " . $fos['name']);
-								$device['os'] = $fos['name'];
-								automation_debug(", Skipped: Add to Cacti disabled\n");
 							}
+						} elseif ($fos == false) {
+							automation_debug(", Template: Not found, Not adding to Cacti\n");
+						} else {
+							automation_debug(", Template: " . $fos['name']);
+							$device['os'] = $fos['name'];
+							automation_debug(", Skipped: Add to Cacti disabled\n");
 						}
 
 						// if the devices template is not discovered, add to found table
