@@ -43,14 +43,9 @@ if (!is_array($user) || $user === []) {
 	exit;
 }
 
-$message = '';
-$tfaMins = intval(read_config_option('secpass_2fatime'));
-
-if ($tfaMins <= 0) {
-	$tfaMins = 60;
-}
-
-$tfaTime = time() - ($tfaMins * 60);
+$message     = '';
+$tfaLifetime = \Cacti\Auth\SecondFactorPolicy::lifetime(read_config_option('secpass_2fatime'));
+$tfaMins     = intdiv($tfaLifetime, 60);
 
 // See if we have no 2FA time set, and if so, lets try and get it from the cookie
 if (empty($_SESSION[SESS_USER_2FA]) && isset($_COOKIE[session_name() . '_otp'])) {
@@ -63,13 +58,13 @@ if (empty($_SESSION[SESS_USER_2FA]) && isset($_COOKIE[session_name() . '_otp']))
 		$tfaCookeHash  = false;
 	}
 
-	if ($tfaCookieTime && hash_equals(hash_hmac('sha1', $user['username'] . ':' . $tfaMins . ':' . $tfaCookieTime . ':' . $_SERVER['HTTP_USER_AGENT'], $user['tfa_secret']), (string) $tfaCookeHash)) {
+	if ($tfaCookieTime && $user['tfa_secret'] != '' && hash_equals(hash_hmac('sha1', $user['username'] . ':' . $tfaMins . ':' . $tfaCookieTime . ':' . ($_SERVER['HTTP_USER_AGENT'] ?? ''), $user['tfa_secret']), (string) $tfaCookeHash)) {
 		$_SESSION[SESS_USER_2FA] = $tfaCookieTime;
 	}
 }
 
 // Is the current session 2FA time expired?
-if (!empty($_SESSION[SESS_USER_2FA]) && $_SESSION[SESS_USER_2FA] < $tfaTime) {
+if (auth_second_factor_expired()) {
 	// Yes, lets unset the session variable and recheck
 	unset($_SESSION[SESS_USER_2FA]);
 }
@@ -103,18 +98,21 @@ if (gnrv('action') == 'login_2fa') {
 			// Sign-in Throttling counts each token attempt before the token is checked.
 			$tfa_throttled = !$tfa_locked && auth_throttle_attempt('2fa', $user['username'], auth_realm_token((int) $user['realm']), userId: (int) $user['id']) !== null;
 
-			if (!$tfa_locked && !$tfa_throttled && $g->checkCode($user['tfa_secret'],  $token)) {
+			// A code and the cookie above count only for an account with an enrolled secret.
+			if ($user['tfa_secret'] == '') {
+				cacti_log("WARNING: User '" . $user['username'] . "' has no enrolled 2FA secret, so no token can be accepted.  An Administrator must use Reset 2FA in User Management before the user can sign in and enroll again.", false, 'AUTH');
+			}
+
+			if (!$tfa_locked && !$tfa_throttled && $user['tfa_secret'] != '' && $g->checkCode($user['tfa_secret'],  $token)) {
 				$_SESSION[SESS_USER_2FA] = time();
 
 				auth_throttle_clear('2fa', $user['username'], auth_realm_token((int) $user['realm']), userId: (int) $user['id']);
 
 				// About using the user agent: It's easy to fake it, but it increases the barrier for stealing and reusing cookies nevertheless
 				// and it doesn't do any harm (except that it's invalid after a browser upgrade, but that may be even intended)
-				$cookie = $_SESSION[SESS_USER_2FA] . ':' . hash_hmac('sha1', $user['username'] . ':' . $tfaMins . ':' . $_SESSION[SESS_USER_2FA] . ':' . $_SERVER['HTTP_USER_AGENT'], $user['tfa_secret']);
+				$cookie = $_SESSION[SESS_USER_2FA] . ':' . hash_hmac('sha1', $user['username'] . ':' . $tfaMins . ':' . $_SESSION[SESS_USER_2FA] . ':' . ($_SERVER['HTTP_USER_AGENT'] ?? ''), $user['tfa_secret']);
 
-				$cookie_lifetime = read_config_option('secpass_2fatime') * 60;
-
-				cacti_cookie_set(session_name() . '_otp', $cookie, time() + ($cookie_lifetime));
+				cacti_cookie_set(session_name() . '_otp', $cookie, time() + $tfaLifetime);
 			} else {
 				$_SESSION[SESS_USER_2FA] = false;
 			}
@@ -148,8 +146,8 @@ if (gnrv('action') == 'login_2fa') {
 
 		db_execute_prepared('INSERT IGNORE INTO user_log
 			(username, user_id, result, ip, time)
-			VALUES (?, 0, 3, ?, NOW())',
-			[$user['username'], get_client_addr()]);
+			VALUES (?, ?, 0, ?, NOW())',
+			[$user['username'], $user['id'], get_client_addr()]);
 
 		if ($tfa_locked) {
 			// The token was never checked. Counting this attempt would reset

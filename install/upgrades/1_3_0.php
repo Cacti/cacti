@@ -220,9 +220,6 @@ function upgrade_to_1_3_0() : void {
 		INNER JOIN data_local AS dl ON dl.id = dtd.local_data_id
 		SET did.host_id = dl.host_id');
 
-	// remove all the legacy debounce entries
-	db_install_execute('DELETE FROM settings WHERE name LIKE "debounce_%" AND value > 0');
-
 	// the Automatically Trust Signer control is gone; a Package key is only
 	// trusted through the accept action now
 	db_install_execute('DELETE FROM settings WHERE name = "trust_signer"');
@@ -798,6 +795,8 @@ function upgrade_to_1_3_0() : void {
 	// Runs last: reads the now schema-complete user_domains/user_domains_ldap
 	// rows (every legacy column above has landed) before dropping them.
 	login_providers_convert_1_3_0();
+
+	upgrade_admin_notifications_1_3_0();
 }
 
 /**
@@ -1556,10 +1555,11 @@ function upgrade_dsstats() : void {
 
 		// if re-upgrading, move existing partitions to aria
 		if ($db == 'mariadb') {
-			$tables = db_fetch_assoc("SELECT *
+			$tables = db_fetch_assoc_prepared('SELECT *
 				FROM information_schema.TABLES
-				WHERE TABLE_NAME LIKE '{$table}_v%'
-				AND TABLE_SCHEMA=SCHEMA()");
+				WHERE TABLE_NAME LIKE ?
+				AND TABLE_SCHEMA=SCHEMA()',
+				[$table . '_v%']);
 
 			if (cacti_sizeof($tables)) {
 				foreach ($tables as $t) {
@@ -2601,4 +2601,314 @@ function upgrade_audit_realms_1_3_0() : void {
  */
 function upgrade_user_auth_disabled_reason_1_3_0() : void {
 	db_install_add_column('user_auth', ['name' => 'disabled_reason', 'type' => 'varchar(20)', 'NULL' => false, 'default' => '', 'after' => 'tfa_secret']);
+}
+
+/**
+ * Creates the Administrative Notification tables, registers the known core
+ * Notification Patterns, and moves the debounce state of each notification
+ * out of the settings table.  The Poller Output Not Empty and Polling Cycle
+ * Exceeded intervals, which were settings, become the interval of their
+ * patterns.
+ */
+function upgrade_admin_notifications_1_3_0() : void {
+	// asked directly, as an earlier lookup in this process may have cached the table as missing
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications'")) {
+		db_install_execute("CREATE TABLE IF NOT EXISTS `admin_notifications` (
+			`id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+			`pattern` varchar(255) NOT NULL DEFAULT '',
+			`match_type` varchar(10) NOT NULL DEFAULT 'exact',
+			`name` varchar(128) NOT NULL DEFAULT '',
+			`source` varchar(64) NOT NULL DEFAULT 'core',
+			`enabled` char(2) NOT NULL DEFAULT 'on',
+			`frequency` int(10) NOT NULL DEFAULT '0',
+			`custom` char(2) NOT NULL DEFAULT '',
+			`discovered` char(2) NOT NULL DEFAULT '',
+			`last_logged` int(10) unsigned NOT NULL DEFAULT '0',
+			`last_sent` int(10) unsigned NOT NULL DEFAULT '0',
+			`total_logged` int(10) unsigned NOT NULL DEFAULT '0',
+			`total_sent` int(10) unsigned NOT NULL DEFAULT '0',
+			PRIMARY KEY (`id`),
+			UNIQUE KEY `pattern_match_type` (`pattern`, `match_type`),
+			KEY `source` (`source`))
+			ENGINE=InnoDB
+			ROW_FORMAT=Dynamic
+			COMMENT='Administrative Notification Patterns, their settings and totals'");
+	} else {
+		// a database that ran an earlier build of this release
+		db_install_add_column('admin_notifications', ['name' => 'discovered', 'type' => 'char(2)', 'NULL' => false, 'default' => '', 'after' => 'custom']);
+	}
+
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_state'")) {
+		db_install_execute("CREATE TABLE IF NOT EXISTS `admin_notifications_state` (
+			`hash` char(32) NOT NULL DEFAULT '',
+			`notification_id` int(10) unsigned NOT NULL DEFAULT '0',
+			`instance` varchar(1024) NOT NULL DEFAULT '',
+			`last_logged` int(10) unsigned NOT NULL DEFAULT '0',
+			`last_sent` int(10) unsigned NOT NULL DEFAULT '0',
+			`pending_logged` int(10) unsigned NOT NULL DEFAULT '0',
+			`pending_sent` int(10) unsigned NOT NULL DEFAULT '0',
+			`recovery_generation` int(10) unsigned NOT NULL DEFAULT '0',
+			`recovery_logged` int(10) unsigned NOT NULL DEFAULT '0',
+			`recovery_sent` int(10) unsigned NOT NULL DEFAULT '0',
+			PRIMARY KEY (`hash`),
+			KEY `notification_id` (`notification_id`))
+			ENGINE=InnoDB
+			ROW_FORMAT=Dynamic
+			COMMENT='Each id an Administrative Notification Pattern matched, and when it was last sent'");
+	} else {
+		// a database that ran an earlier build of this release
+		db_install_add_column('admin_notifications_state', ['name' => 'instance', 'type' => 'varchar(1024)', 'NULL' => false, 'default' => '', 'after' => 'notification_id']);
+		db_install_add_column('admin_notifications_state', ['name' => 'last_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'instance']);
+		db_install_add_column('admin_notifications_state', ['name' => 'pending_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'last_sent']);
+		db_install_add_column('admin_notifications_state', ['name' => 'pending_sent', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'pending_logged']);
+		db_install_add_column('admin_notifications_state', ['name' => 'recovery_generation', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'pending_sent']);
+		db_install_add_column('admin_notifications_state', ['name' => 'recovery_logged', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'recovery_generation']);
+		db_install_add_column('admin_notifications_state', ['name' => 'recovery_sent', 'type' => 'int(10)', 'unsigned' => true, 'NULL' => false, 'default' => '0', 'after' => 'recovery_logged']);
+	}
+
+	if (!db_fetch_cell("SHOW TABLES LIKE 'admin_notifications_receipts'")) {
+		db_install_execute("CREATE TABLE IF NOT EXISTS `admin_notifications_receipts` (
+			`poller_id` int(10) unsigned NOT NULL DEFAULT '0',
+			`hash` char(32) NOT NULL DEFAULT '',
+			`generation` int(10) unsigned NOT NULL DEFAULT '0',
+			`received` int(10) unsigned NOT NULL DEFAULT '0',
+			PRIMARY KEY (`poller_id`, `hash`))
+			ENGINE=InnoDB
+			ROW_FORMAT=Dynamic
+			COMMENT='The last batch of each notification instance a Remote Data Collector sent on recovery'");
+	}
+
+	// an installer loads lib/functions.php; a partial bootstrap only creates the tables
+	if (function_exists('admin_notification_register_known') && admin_notifications_available(true)) {
+		upgrade_admin_notifications_1_3_0_settings();
+	}
+}
+
+/**
+ * Registers the core Administrative Notification Patterns, and moves the
+ * debounce state, LDAP timer and interval settings of earlier releases into
+ * them.  A setting is removed only once it has been moved.
+ */
+function upgrade_admin_notifications_1_3_0_settings() : void {
+	// registered with installer statements, so a failure is recorded against the upgrade
+	foreach (admin_notification_known() as $pattern => $details) {
+		[$text, $match_type] = admin_notification_parse_pattern($pattern);
+
+		$exists = db_fetch_cell_prepared('SELECT COUNT(*)
+			FROM admin_notifications
+			WHERE pattern = ?
+			AND match_type = ?',
+			[$text, $match_type]);
+
+		if (!$exists) {
+			db_install_execute('INSERT INTO admin_notifications
+				(pattern, match_type, name, source, frequency)
+				VALUES (?, ?, ?, "core", ?)',
+				[$text, $match_type, $details[0], $details[1]]);
+		}
+	}
+
+	$debounces = db_install_fetch_assoc('SELECT name, value
+		FROM settings
+		WHERE name LIKE "debounce\_%"', [], false);
+
+	// each recoverable id, with the settings it is moved from
+	$migrated = [];
+	$obsolete = [];
+
+	foreach ($debounces['data'] ?? [] as $debounce) {
+		$id        = '';
+		$last_sent = 0;
+		$frequency = 7200;
+
+		if (is_numeric($debounce['value'])) {
+			// the setting name of an older release holds the id, unless it was an md5
+			$id        = substr($debounce['name'], strlen('debounce_'));
+			$last_sent = (int) $debounce['value'];
+
+			if (preg_match('/^[a-f0-9]{32}$/', $id)) {
+				$id = '';
+			}
+		} else {
+			$state = json_decode((string) $debounce['value'], true);
+
+			if (is_array($state)) {
+				$id        = (string) ($state['id'] ?? '');
+				$last_sent = (int) ($state['timestamp'] ?? 0);
+				$frequency = (int) ($state['frequency'] ?? 7200);
+			}
+		}
+
+		// nothing can be recovered from it
+		if ($id === '' || $last_sent <= 0) {
+			$obsolete[] = $debounce['name'];
+
+			continue;
+		}
+
+		// an id stored under both the legacy and the md5 name keeps its newest send
+		if (!isset($migrated[$id])) {
+			$migrated[$id] = ['last_sent' => 0, 'frequency' => 7200, 'settings' => []];
+		}
+
+		$migrated[$id]['settings'][] = $debounce['name'];
+
+		if ($migrated[$id]['last_sent'] < $last_sent) {
+			$migrated[$id]['last_sent'] = $last_sent;
+			$migrated[$id]['frequency'] = max(0, $frequency);
+		}
+	}
+
+	// the LDAP timer that Admin Notifications replaces
+	$timers = [
+		'ldap_search_account_alert' => ['ldap_search_account', 3600],
+	];
+
+	foreach ($timers as $setting => $timer) {
+		$value = db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?', [$setting]);
+
+		if ($value === false || $value === null) {
+			continue;
+		}
+
+		if (!is_numeric($value) || $value <= 0) {
+			$obsolete[] = $setting;
+
+			continue;
+		}
+
+		if (!isset($migrated[$timer[0]])) {
+			$migrated[$timer[0]] = ['last_sent' => 0, 'frequency' => $timer[1], 'settings' => []];
+		}
+
+		$migrated[$timer[0]]['settings'][]  = $setting;
+		$migrated[$timer[0]]['last_sent']   = max($migrated[$timer[0]]['last_sent'], (int) $value);
+	}
+
+	// ids an earlier develop build raised for every Data Collector, now raised for each one
+	$renamed = [
+		'poller_output_not_empty' => 'poller_output_not_empty:1',
+		'poller_runtime_exeeded'  => 'poller_cycle_exceeded:1',
+	];
+
+	foreach ($renamed as $old => $new) {
+		if (isset($migrated[$old])) {
+			if (!isset($migrated[$new])) {
+				$migrated[$new] = $migrated[$old];
+			} else {
+				$migrated[$new]['settings']  = array_merge($migrated[$new]['settings'], $migrated[$old]['settings']);
+				$migrated[$new]['last_sent'] = max($migrated[$new]['last_sent'], $migrated[$old]['last_sent']);
+			}
+
+			unset($migrated[$old]);
+		}
+	}
+
+	// the interval settings Admin Notifications replaces, kept until they are moved
+	$intervals = [
+		'poller_output_debounce'  => 'poller_output_not_empty:1',
+		'poller_runtime_exceeded' => 'poller_cycle_exceeded:1',
+	];
+
+	foreach ($intervals as $setting => $id) {
+		$value = db_fetch_cell_prepared('SELECT value FROM settings WHERE name = ?', [$setting]);
+
+		if ($value === false || $value === null) {
+			continue;
+		}
+
+		if (!is_numeric($value) || $value < 0) {
+			$obsolete[] = $setting;
+
+			continue;
+		}
+
+		$notification = admin_notification_find($id);
+
+		if (cacti_sizeof($notification) && db_install_execute('UPDATE admin_notifications
+			SET frequency = ?
+			WHERE id = ?',
+			[(int) $value, $notification['id']]) == DB_STATUS_SUCCESS) {
+			$obsolete[] = $setting;
+		}
+	}
+
+	foreach ($migrated as $id => $state) {
+		$notification = admin_notification_find($id);
+
+		if (!cacti_sizeof($notification)) {
+			[$text, $match_type] = admin_notification_parse_pattern($id);
+
+			db_install_execute('INSERT INTO admin_notifications
+				(pattern, match_type, name, source, frequency, discovered)
+				VALUES (?, ?, "Discovered Debounce", "unknown", ?, "on")',
+				[$text, $match_type, $state['frequency']]);
+
+			$notification = admin_notification_find($id);
+		}
+
+		// keep the settings, so that a later run can move them
+		if (cacti_sizeof($notification)) {
+			$obsolete = array_merge($obsolete, upgrade_admin_notifications_1_3_0_state($id, $notification, $state));
+		}
+	}
+
+	foreach (array_unique($obsolete) as $setting) {
+		db_install_execute('DELETE FROM settings WHERE name = ?', [$setting]);
+	}
+}
+
+/**
+ * Moves the debounce state of one id into its pattern.  The instance and the
+ * pattern's counters are written together, so a retry neither loses nor
+ * repeats them.
+ *
+ * @param string              $id           The notification id.
+ * @param array<string,mixed> $notification The pattern that matches it.
+ * @param array<string,mixed> $state        The newest send, interval and settings of the id.
+ *
+ * @return array<int,string> The settings that were moved, and can be removed.
+ */
+function upgrade_admin_notifications_1_3_0_state(string $id, array $notification, array $state) : array {
+	$hash = admin_notification_hash($id);
+
+	// one moved by an earlier run is not counted again
+	$imported = !db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM admin_notifications_state
+		WHERE hash = ?',
+		[$hash]);
+
+	db_begin_transaction();
+
+	if ($imported) {
+		$status = db_install_execute('INSERT INTO admin_notifications_state
+			(hash, notification_id, instance, last_logged, last_sent)
+			VALUES (?, ?, ?, ?, ?)',
+			[$hash, $notification['id'], substr($id, 0, 1024), $state['last_sent'], $state['last_sent']]);
+	} else {
+		$status = db_install_execute('UPDATE admin_notifications_state
+			SET last_sent = GREATEST(last_sent, ?), last_logged = GREATEST(last_logged, ?)
+			WHERE hash = ?',
+			[$state['last_sent'], $state['last_sent'], $hash]);
+	}
+
+	if ($status == DB_STATUS_SUCCESS) {
+		$status = db_install_execute('UPDATE admin_notifications
+			SET last_sent = GREATEST(last_sent, ?),
+				last_logged = GREATEST(last_logged, ?),
+				total_sent = total_sent + ?,
+				total_logged = total_logged + ?
+			WHERE id = ?',
+			[$state['last_sent'], $state['last_sent'], $imported ? 1 : 0, $imported ? 1 : 0, $notification['id']]);
+	}
+
+	if ($status != DB_STATUS_SUCCESS) {
+		db_rollback_transaction();
+
+		return [];
+	}
+
+	db_commit_transaction();
+
+	return $state['settings'];
 }

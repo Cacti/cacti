@@ -435,6 +435,16 @@ if ($config['poller_id'] > 1 || isset($rdatabase_hostname)) {
 		$boost_records = db_fetch_cell('SELECT COUNT(*)
 			FROM poller_output_boost', '', true, $local_db_cnn_id);
 
+		// Admin Notifications recorded while offline are sent by the recovery as well
+		if ($boost_records == 0) {
+			$boost_records = db_fetch_cell('SELECT COUNT(*)
+				FROM admin_notifications_state
+				WHERE pending_logged > 0
+				OR pending_sent > 0
+				OR recovery_logged > 0
+				OR recovery_sent > 0', '', false, $local_db_cnn_id);
+		}
+
 		if ($boost_records > 0) {
 			$config['connection'] = 'recovery';
 		}

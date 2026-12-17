@@ -380,6 +380,18 @@ function form_save() : void {
 		}
 
 		if (isrv('save_component_graph')) {
+			// a stale or altered form must not overwrite the row of a template or another graph, or put a former graph template back
+			if ((!ierv('local_graph_id') || !ierv('graph_template_graph_id')) &&
+				(!template_row_belongs_to('graph_templates_graph', (int) grv('graph_template_graph_id'), (int) grv('local_graph_id'), true) ||
+				(int) $gt_id_prev_unparsed !== (int) db_fetch_cell_prepared('SELECT graph_template_id FROM graph_local WHERE id = ?', [grv('local_graph_id')]))) {
+				raise_message('graph_mismatch', __('The Graph no longer exists or does not match this form.'), MESSAGE_LEVEL_ERROR);
+
+				cacti_redirect('graphs.php', [
+					'action' => 'graph_edit',
+					'id'     => grv('local_graph_id'),
+				]);
+			}
+
 			if (gfrv('host_id') == '-1') {
 				srv('host_id', '0');
 			}
@@ -595,6 +607,38 @@ function form_save() : void {
 		gfrv('local_graph_template_item_id');
 		// ====================================================
 
+		// a stale or altered form must not overwrite an item of a template or another graph
+		if (!ierv('graph_template_item_id') && !template_row_belongs_to('graph_templates_item', (int) grv('graph_template_item_id'), (int) grv('local_graph_id'), true)) {
+			raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_redirect('graphs.php', [
+				'action' => 'graph_edit',
+				'id'     => grv('local_graph_id'),
+			]);
+		}
+
+		// the existing item, or the graph of a new one, says which template is in use
+		if (!ierv('graph_template_item_id')) {
+			$source = db_fetch_row_prepared('SELECT graph_template_id, local_graph_template_item_id
+				FROM graph_templates_item
+				WHERE id = ?',
+				[grv('graph_template_item_id')]);
+		} else {
+			$source = db_fetch_row_prepared('SELECT graph_template_id, 0 AS local_graph_template_item_id
+				FROM graph_local
+				WHERE id = ?',
+				[grv('local_graph_id')]);
+		}
+
+		if (!is_array($source) || $source === []) {
+			raise_message('graph_mismatch', __('The Graph no longer exists or does not match this form.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_redirect('graphs.php');
+		}
+
+		srv('graph_template_id', $source['graph_template_id']);
+		srv('local_graph_template_item_id', $source['local_graph_template_item_id']);
+
 		$items[0] = [];
 
 		if ($graph_item_types[gnrv('graph_type_id')] == 'LEGEND') {
@@ -773,9 +817,9 @@ function form_save() : void {
 
 		if (is_error_message()) {
 			cacti_redirect('graphs.php', [
-				'action'                 => 'item_edit',
-				'graph_template_item_id' => $graph_template_item_id === null ? gnrv('graph_template_item_id') : $graph_template_item_id,
-				'id'                     => gnrv('local_graph_id'),
+				'action'         => 'item_edit',
+				'id'             => $graph_template_item_id === null ? gnrv('graph_template_item_id') : $graph_template_item_id,
+				'local_graph_id' => grv('local_graph_id'),
 			]);
 		} else {
 			cacti_redirect('graphs.php', [
@@ -820,6 +864,12 @@ function item_movedown() : void {
 	gfrv('local_graph_id');
 	// ====================================================
 
+	if (!template_row_belongs_to('graph_templates_item', (int) grv('id'), (int) grv('local_graph_id'), true)) {
+		raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
+
 	$arr     = get_graph_group(grv('id'));
 	$next_id = get_graph_parent(grv('id'), 'next');
 
@@ -838,6 +888,12 @@ function item_moveup() : void {
 	gfrv('local_graph_id');
 	// ====================================================
 
+	if (!template_row_belongs_to('graph_templates_item', (int) grv('id'), (int) grv('local_graph_id'), true)) {
+		raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
+
 	$arr         = get_graph_group(grv('id'));
 	$previous_id = get_graph_parent(grv('id'), 'previous');
 
@@ -851,7 +907,14 @@ function item_moveup() : void {
 function item_remove() : void {
 	// ================= input validation =================
 	gfrv('id');
+	gfrv('local_graph_id');
 	// ====================================================
+
+	if (!template_row_belongs_to('graph_templates_item', (int) grv('id'), (int) grv('local_graph_id'), true)) {
+		raise_message('graph_item_mismatch', __('The Graph Item no longer exists or does not belong to this Graph.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
 
 	db_execute_prepared('DELETE FROM graph_templates_item WHERE id = ?', [grv('id')]);
 }
@@ -954,12 +1017,6 @@ function create_item_filter(string $session_var) : array {
 					'default'        => '-1',
 					'array'          => $data_templates,
 					'value'          => '-1'
-				],
-				'id' => [
-					'method'         => 'validate',
-					'filter'         => FILTER_VALIDATE_INT,
-					'default'        => '',
-					'value'          => gfrv('id')
 				],
 				'local_graph_id' => [
 					'method'         => 'validate',
@@ -1313,9 +1370,16 @@ function get_current_graph_template(int $local_graph_id) : string {
 		[$local_graph_id]);
 
 	if ($task_items != '') {
-		$local_data_id = db_fetch_cell("SELECT DISTINCT local_data_id
-			FROM data_template_rrd
-			WHERE id IN($task_items)");
+		[$task_in, $task_params] = db_in_params(explode(',', $task_items));
+
+		if ($task_in !== '') {
+			$local_data_id = db_fetch_cell_prepared("SELECT DISTINCT local_data_id
+				FROM data_template_rrd
+				WHERE id IN ($task_in)",
+				$task_params);
+		} else {
+			$local_data_id = 0;
+		}
 	} else {
 		$local_data_id = 0;
 	}
@@ -1779,50 +1843,59 @@ function form_actions() : void {
 				}
 
 				// find out which (if any) data sources are being used by this graph, so we can tell the user
-				if (cacti_sizeof($iarray)) {
+				[$iarray_in, $iarray_params] = db_in_params($iarray);
+
+				if ($iarray_in !== '') {
 					$data_sources = array_rekey(
-						db_fetch_assoc('SELECT DISTINCT dtd.local_data_id, dtd.name_cache
+						db_fetch_assoc_prepared("SELECT DISTINCT dtd.local_data_id, dtd.name_cache
 							FROM data_template_data AS dtd
 							INNER JOIN data_template_rrd AS dtr
 							ON dtr.local_data_id=dtd.local_data_id
 							INNER JOIN graph_templates_item AS gti
 							ON dtr.id=gti.task_item_id
-							WHERE ' . array_to_sql_or($iarray, 'gti.local_graph_id') . '
-							AND dtd.local_data_id > 0'),
+							WHERE gti.local_graph_id IN ($iarray_in)
+							AND dtd.local_data_id > 0",
+							$iarray_params),
 						'local_data_id', ['local_data_id', 'name_cache']);
 
 					// data sources to delete
 					$data_array = array_keys($data_sources);
 
-					if (cacti_sizeof($data_array)) {
+					[$darray_in, $darray_params] = db_in_params($data_array);
+
+					if ($darray_in !== '') {
 						$not_deletable = array_rekey(
-							db_fetch_assoc('SELECT DISTINCT dtd.local_data_id
+							db_fetch_assoc_prepared("SELECT DISTINCT dtd.local_data_id
 								FROM data_template_data AS dtd
 								INNER JOIN data_template_rrd AS dtr
 								ON dtr.local_data_id=dtd.local_data_id
 								INNER JOIN graph_templates_item AS gti
 								ON dtr.id=gti.task_item_id
-								WHERE gti.local_graph_id NOT IN(' . implode(',', $iarray) . ')
+								WHERE gti.local_graph_id NOT IN ($iarray_in)
 								AND gti.local_graph_id NOT IN(SELECT local_graph_id FROM aggregate_graphs)
-								AND dtr.local_data_id IN(' . implode(',', $data_array) . ')
-								AND dtd.local_data_id > 0'),
+								AND dtr.local_data_id IN ($darray_in)
+								AND dtd.local_data_id > 0",
+								array_merge($iarray_params, $darray_params)),
 							'local_data_id', 'local_data_id');
 					} else {
 						$not_deletable = [];
 					}
 
-					if (cacti_sizeof($not_deletable)) {
+					[$nodel_in, $nodel_params] = db_in_params($not_deletable);
+
+					if ($nodel_in !== '') {
 						$data_sources = array_rekey(
-							db_fetch_assoc('SELECT DISTINCT dtd.local_data_id, dtd.name_cache
+							db_fetch_assoc_prepared("SELECT DISTINCT dtd.local_data_id, dtd.name_cache
 								FROM data_template_data AS dtd
 								INNER JOIN data_template_rrd AS dtr
 								ON dtr.local_data_id=dtd.local_data_id
 								INNER JOIN graph_templates_item AS gti
 								ON dtr.id=gti.task_item_id
-								WHERE gti.local_graph_id IN (' . implode(',', $iarray) . ')
+								WHERE gti.local_graph_id IN ($iarray_in)
 								AND gti.local_graph_id NOT IN(SELECT local_graph_id FROM aggregate_graphs)
-								AND dtr.local_data_id NOT IN (' . implode(',', $not_deletable) . ')
-								AND dtd.local_data_id > 0'),
+								AND dtr.local_data_id NOT IN ($nodel_in)
+								AND dtd.local_data_id > 0",
+								array_merge($iarray_params, $nodel_params)),
 							'local_data_id', ['local_data_id', 'name_cache']);
 					}
 				}
@@ -2352,6 +2425,11 @@ function graph_edit() : void {
 	// ================= input validation =================
 	gfrv('id');
 	// ====================================================
+
+	// the filter keeps the id, a new graph must not open the graph that was edited before
+	if (!isrv('id')) {
+		srv('id', '');
+	}
 
 	$use_graph_template = true;
 

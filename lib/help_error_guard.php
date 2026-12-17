@@ -80,3 +80,53 @@ function help_resolve_error_page(string $raw_page, array $known_pages, string $b
 function help_error_status_is_valid(int $status) : bool {
 	return $status >= 400 && $status <= 599;
 }
+
+/**
+ * Reduce a requested help page to a bare documentation page name.
+ *
+ * The help icon sends names such as Devices.html, so only letters, digits,
+ * underscores, dots and dashes are kept, and a .html or .md ending is dropped.
+ *
+ * @param string $raw_page Raw page parameter from the request
+ *
+ * @return string|null Page name without extension, or null when nothing usable remains
+ */
+function help_doc_page_name(string $raw_page) : ?string {
+	$page = preg_replace('/[^A-Za-z0-9_.\-]/', '', basename($raw_page));
+	$page = preg_replace('/\.(html|md)$/i', '', (string) $page);
+
+	if (!is_string($page) || preg_match('/[A-Za-z0-9]/', $page) !== 1) {
+		return null;
+	}
+
+	return $page;
+}
+
+/**
+ * Return the address of a help page.
+ *
+ * Help opens on www.cacti.net/docs unless only local documentation is used,
+ * in which case the page must exist in the docs folder as .html or .md.
+ *
+ * @param string $page       Page name from help_doc_page_name()
+ * @param bool   $local_only Whether Local Page Help Only is enabled
+ * @param string $docs_path  Filesystem path to the local docs folder
+ * @param string $docs_url   URL of the local docs folder, ending in a slash
+ *
+ * @return string|null Help page address, or null when the local page is missing
+ */
+function help_doc_location(string $page, bool $local_only, string $docs_path, string $docs_url) : ?string {
+	if (!$local_only) {
+		return 'https://www.cacti.net/docs/' . $page . '.html';
+	}
+
+	$docs_path = rtrim($docs_path, '/\\');
+
+	foreach (['.html', '.md'] as $extension) {
+		if ($docs_path !== '' && is_file($docs_path . '/' . $page . $extension)) {
+			return $docs_url . $page . $extension;
+		}
+	}
+
+	return null;
+}

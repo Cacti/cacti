@@ -609,7 +609,7 @@ $settings['general'] = [
 	],
 	'local_documentation' => [
 		'friendly_name' => __('Local Page Help Only'),
-		'description'   => __('By default Cacti page help is located at docs.cacti.net.  However, if your system does not have access to the Internet, you may download the documentation locally in HTML format and host it in the \'docs\' location of you Cacti server.  If you choose only to leverage the local location for page help documentation, check this checkbox.'),
+		'description'   => __('By default Cacti page help is located at www.cacti.net/docs.  However, if your system does not have access to the Internet, you may download the documentation locally in HTML format and host it in the \'docs\' location of you Cacti server.  If you choose only to leverage the local location for page help documentation, check this checkbox.'),
 		'default'       => '',
 		'method'        => 'checkbox',
 	],
@@ -1016,6 +1016,7 @@ $settings['snmp'] = [
 		'friendly_name' => __('Community'),
 		'description'   => __('Default SNMP read community for all new Devices.'),
 		'method'        => 'textbox',
+		'type'          => 'masked',
 		'default'       => 'public',
 		'max_length'    => '100',
 	],
@@ -1785,13 +1786,6 @@ $settings['poller'] = [
 		'default'       => '25',
 		'max_length'    => '10',
 		'size'          => '5'
-	],
-	'poller_output_debounce' => [
-		'friendly_name' => __('Poller Output Not Empty Debouncing'),
-		'description'   => __('If you are having issues with some data sources, your Email could be flooded with \'Poller Output Not Empty\' warnings.  If this is happening, you can debounce the setting based upon this interval.'),
-		'method'        => 'drop_array',
-		'default'       => 3600,
-		'array'         => $poller_sync_intervals,
 	],
 	'reindex_header' => [
 		'friendly_name' => __('Periodic All Device Re-Index'),

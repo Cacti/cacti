@@ -212,6 +212,16 @@ function form_save() : void {
 		gfrv('graph_template_graph_id');
 		// ====================================================
 
+		// a stale or altered form must not overwrite the row of a graph or another template
+		if ((!empty($graph_template_id) || !ierv('graph_template_graph_id')) && !template_row_belongs_to('graph_templates_graph', (int) grv('graph_template_graph_id'), (int) $graph_template_id, false)) {
+			raise_message('graph_template_mismatch', __('The Graph Template no longer exists or does not match this form.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_redirect('graph_templates.php', [
+				'action' => 'template_edit',
+				'id'     => $graph_template_id,
+			]);
+		}
+
 		$push_title = true;
 
 		if ($graph_template_id > 0) {
@@ -340,6 +350,16 @@ function form_save() : void {
 		gfrv('gradheight');
 		gfrv('graph_template_item_id');
 		// ====================================================
+
+		// a stale or altered form must not overwrite an item of a graph or another template
+		if (!ierv('graph_template_item_id') && !template_row_belongs_to('graph_templates_item', (int) grv('graph_template_item_id'), (int) grv('graph_template_id'), false)) {
+			raise_message('graph_item_template_mismatch', __('The Graph Item does not belong to this Graph Template.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_redirect('graph_templates.php', [
+				'action' => 'template_edit',
+				'id'     => grv('graph_template_id'),
+			]);
+		}
 
 		global $graph_item_types;
 
@@ -472,8 +492,8 @@ function form_save() : void {
 				}
 			}
 
-			$save['id']                = grv('graph_template_item_id');
-			$save['hash']              = get_hash_graph_template(grv('graph_template_item_id'), 'graph_template_item');
+			$save['id']                = (int) grv('graph_template_item_id');
+			$save['hash']              = get_hash_graph_template((int) grv('graph_template_item_id'), 'graph_template_item');
 			$save['graph_template_id'] = grv('graph_template_id');
 			$save['local_graph_id']    = 0;
 			$save['task_item_id']      = CactiValidator::validateInput(grv('task_item_id'), 'task_item_id', [new Assert\Regex('/^[0-9]+$/')], 3);
@@ -626,9 +646,9 @@ function form_save() : void {
 
 		if (is_error_message()) {
 			cacti_redirect('graph_templates.php', [
-				'action'                 => 'item_edit',
-				'graph_template_item_id' => $graph_template_item_id === null ? gnrv('graph_template_item_id') : $graph_template_item_id,
-				'id'                     => gnrv('graph_template_id'),
+				'action'            => 'item_edit',
+				'id'                => $graph_template_item_id === null ? gnrv('graph_template_item_id') : $graph_template_item_id,
+				'graph_template_id' => grv('graph_template_id'),
 			]);
 		} else {
 			db_execute_prepared('UPDATE graph_templates
@@ -672,6 +692,11 @@ function form_save() : void {
 		if (!graph_template_input_relationships_are_valid((int) $save['id'], (int) $save['graph_template_id'], array_values($selected_graph_items))) {
 			cacti_log('ERROR: Graph input save refused a cross-template relationship', false, 'SECURITY');
 			raise_message('graph_input_relationship_invalid', __('The Graph Item Input relationship is invalid.'), MESSAGE_LEVEL_ERROR);
+
+			cacti_redirect('graph_templates.php', [
+				'action' => 'template_edit',
+				'id'     => grv('graph_template_id'),
+			]);
 		}
 
 		if (is_error_message() === false) {
@@ -759,6 +784,12 @@ function item_movedown() : void {
 	gfrv('graph_template_id');
 	// ====================================================
 
+	if (!template_row_belongs_to('graph_templates_item', (int) grv('id'), (int) grv('graph_template_id'), false)) {
+		raise_message('graph_item_template_mismatch', __('The Graph Item does not belong to this Graph Template.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
+
 	global $graph_item_types;
 
 	$arr        = get_graph_group(grv('id'));
@@ -792,6 +823,12 @@ function item_moveup() : void {
 	gfrv('graph_template_id');
 	// ====================================================
 
+	if (!template_row_belongs_to('graph_templates_item', (int) grv('id'), (int) grv('graph_template_id'), false)) {
+		raise_message('graph_item_template_mismatch', __('The Graph Item does not belong to this Graph Template.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
+
 	global $graph_item_types;
 
 	$arr     = get_graph_group(grv('id'));
@@ -824,6 +861,12 @@ function item_remove() : void {
 	gfrv('id');
 	gfrv('graph_template_id');
 	// ====================================================
+
+	if (!template_row_belongs_to('graph_templates_item', (int) grv('id'), (int) grv('graph_template_id'), false)) {
+		raise_message('graph_item_template_mismatch', __('The Graph Item does not belong to this Graph Template.'), MESSAGE_LEVEL_ERROR);
+
+		return;
+	}
 
 	db_execute_prepared('DELETE FROM graph_templates_item WHERE id = ?', [grv('id')]);
 	db_execute_prepared('DELETE FROM graph_templates_item WHERE local_graph_template_item_id = ?', [grv('id')]);
@@ -919,6 +962,11 @@ function item_edit() : void {
 			WHERE id = ?',
 			[grv('id')]
 		);
+
+		// an item that no longer exists opens an empty form
+		if (!is_array($template_item) || $template_item === []) {
+			unset($template_item);
+		}
 	}
 
 	// by default, select the LAST DS chosen to make everyone's lives easier
@@ -1030,7 +1078,7 @@ function item_edit() : void {
 
 	html_end_box(true, true);
 
-	$has_item = isset($template_item) && is_array($template_item);
+	$has_item = isset($template_item);
 
 	form_hidden_box('graph_template_item_id', ($has_item ? $template_item['id'] : '0'), '');
 	form_hidden_box('graph_template_id', grv('graph_template_id'), '0');
@@ -1171,14 +1219,21 @@ function form_actions() : void {
 					db_execute('DELETE FROM snmp_query_graph
 						WHERE ' . array_to_sql_or($selected_items, 'graph_template_id'));
 
-					db_execute('DELETE FROM snmp_query_graph_rrd
-						WHERE snmp_query_graph_id IN (' . implode(', ', $snmp_graph_ids) . ')');
+					[$sqg_in, $sqg_params] = db_in_params($snmp_graph_ids);
 
-					db_execute('DELETE FROM snmp_query_graph_rrd_sv
-						WHERE snmp_query_graph_id IN (' . implode(', ', $snmp_graph_ids) . ')');
+					if ($sqg_in !== '') {
+						db_execute_prepared("DELETE FROM snmp_query_graph_rrd
+							WHERE snmp_query_graph_id IN ($sqg_in)",
+							$sqg_params);
 
-					db_execute('DELETE FROM snmp_query_graph_sv
-						WHERE snmp_query_graph_id IN (' . implode(', ', $snmp_graph_ids) . ')');
+						db_execute_prepared("DELETE FROM snmp_query_graph_rrd_sv
+							WHERE snmp_query_graph_id IN ($sqg_in)",
+							$sqg_params);
+
+						db_execute_prepared("DELETE FROM snmp_query_graph_sv
+							WHERE snmp_query_graph_id IN ($sqg_in)",
+							$sqg_params);
+					}
 				}
 
 				$graph_template_input = db_fetch_assoc('SELECT id
@@ -1816,6 +1871,7 @@ function input_remove() : void {
 
 	if (!graph_template_input_relationships_are_valid((int) grv('id'), (int) grv('graph_template_id'), [])) {
 		cacti_log('ERROR: Graph input delete refused a cross-template relationship', false, 'SECURITY');
+		raise_message('graph_input_mismatch', __('The Graph Item Input no longer exists or does not belong to this Graph Template.'), MESSAGE_LEVEL_ERROR);
 
 		return;
 	}

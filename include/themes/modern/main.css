@@ -2693,7 +2693,8 @@ ul#nav {
 }
 
 .ui-tooltip {
-	max-width: 500px;
+	max-width: min(500px, calc(100vw - 32px));
+	width: max-content;
 	word-break: break-word;
 }
 

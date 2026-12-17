@@ -46,13 +46,13 @@ function api_poller_cache_item_add(int $host_id, mixed $host_field_override, int
 	}
 
 	if (cacti_sizeof($host)) {
-		if (isset($host['disabled']) && $host['disabled'] == 'on') {
+		if (($host['disabled'] ?? null) === 'on') {
 			return null;
 		}
 
 		if (!isset($host['id'])) {
 			// host id 0 can not have snmp
-			if ($poller_action_id == POLLER_ACTION_SNMP) {
+			if ($poller_action_id === POLLER_ACTION_SNMP) {
 				return null;
 			}
 
@@ -81,7 +81,7 @@ function api_poller_cache_item_add(int $host_id, mixed $host_field_override, int
 		}
 
 		// don't add to poller cache for wrong snmp information
-		if ($poller_action_id == POLLER_ACTION_SNMP) {
+		if ($poller_action_id === POLLER_ACTION_SNMP) {
 			if (($host['snmp_version'] < 1) || ($host['snmp_version'] > 3) ||
 				($host['snmp_community'] == '' && $host['snmp_version'] != 3)) {
 				return null;
@@ -109,10 +109,11 @@ function api_poller_cache_item_add(int $host_id, mixed $host_field_override, int
 }
 
 function api_poller_get_rrd_next_step(int $host_id, int $rrd_step, int $local_data_id) : int {
-	static $rrd_step_counter = 0;
-	static $last_host        = -1;
-	static $last_data_id     = -1;
-	static $warning_issued   = false;
+	// The first host, including host zero, starts a new rotation.
+	static $rrd_step_counter;
+	static $last_host;
+	static $last_data_id;
+	static $warning_issued = false;
 
 	$poller_interval = read_config_option('poller_interval');
 	$rrd_next_step   = 0;
@@ -124,17 +125,20 @@ function api_poller_get_rrd_next_step(int $host_id, int $rrd_step, int $local_da
 	if ($rrd_step < $poller_interval && !$warning_issued) {
 		$message = sprintf('WARNING: The Poller Interval is %s and you have a Data Source with a sampling interval of %s.  Change your Poller Interval to %s seconds, and repopulate your poller cache.', $poller_interval, $rrd_step, $rrd_step);
 
-		admin_email('Cacti Poller Interval Warning', $message);
+		if (debounce_run_notification('poller_interval_mismatch', 0)) {
+			admin_email('Cacti Poller Interval Warning', $message);
+		}
+
 		cacti_log($message, false, 'POLLER');
 		$warning_issued = true;
 	}
 
 	$process_leveling = read_config_option('process_leveling');
 
-	if ($last_host != $host_id || $process_leveling != 'on') {
+	if ($last_host !== $host_id || $process_leveling != 'on') {
 		$rrd_step_counter = 0;
 	} elseif ($rrd_step != $poller_interval) {
-		if ($last_data_id != $local_data_id) {
+		if ($last_data_id !== $local_data_id) {
 			$rrd_step_counter++;
 		}
 

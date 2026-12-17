@@ -15,24 +15,16 @@
 /*
  * Tests for SSRF hardening in help.php.
  *
- * The fix adds basename() to prevent path traversal in the page parameter,
- * enables SSL verification (verify_peer, verify_peer_name), and limits
- * redirects to prevent SSRF via fetch.
+ * help.php hands the browser a www.cacti.net/docs address and makes no
+ * request of its own, so a page name cannot steer a server-side fetch.
  */
 
 $helpPath = __DIR__ . '/../../../../help.php';
 
-// --- help.php: path traversal and SSL verification ---
-
-test('help.php uses basename for page parameter', function () use ($helpPath) {
+test('help.php makes no server-side request for a help page', function () use ($helpPath) {
 	$contents = file_get_contents($helpPath);
 
-	expect($contents)->toContain('basename(');
-});
-
-test('help.php enables SSL peer verification', function () use ($helpPath) {
-	$contents = file_get_contents($helpPath);
-
-	expect($contents)->toContain("'verify_peer'       => true");
-	expect($contents)->toContain("'verify_peer_name'  => true");
+	expect($contents)->not->toContain('file_get_contents(');
+	expect($contents)->not->toContain('cacti_http(');
+	expect($contents)->not->toContain('curl_');
 });

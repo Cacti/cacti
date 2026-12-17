@@ -1,0 +1,1 @@
+Keep the sync request of a data collector when the sync fails, and do not record a failed or partial sync as a full one

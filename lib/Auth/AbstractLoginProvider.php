@@ -195,7 +195,8 @@ abstract class AbstractLoginProvider implements LoginProviderInterface {
 				[$general['user_id']]);
 		}
 
-		return $id;
+		// sql_save() returns the id as a string, which strict types refuse here
+		return $id === false ? false : (int) $id;
 	}
 
 	public static function deleteById(int $id): void {

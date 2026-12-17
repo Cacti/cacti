@@ -7,3 +7,6 @@ fi
 if [[ -f tests/fixtures/Core/Rrd/XportLegends.php ]]; then
 	run_probe Rrd/XportLegends.php rrd-xport-legends > /dev/null
 fi
+if [[ -f tests/fixtures/Core/Rrd/NullDataSourceOffset.php ]]; then
+	run_probe Rrd/NullDataSourceOffset.php rrd-null-data-source-offset > /dev/null
+fi

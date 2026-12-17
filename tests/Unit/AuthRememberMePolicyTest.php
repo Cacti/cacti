@@ -32,9 +32,21 @@ test('remember-me token is denied when must_change_password is enabled', functio
 	$user = [
 		'id'                   => 42,
 		'must_change_password' => 'on',
+		'password_change'      => 'on',
 	];
 
 	expect(RememberMePolicy::canIssueToken($user, AUTH_METHOD_CACTI, 3, false, true, true, true))->toBeFalse();
+});
+
+test('a password flag outside the local change policy does not prevent an otherwise eligible login', function () : void {
+	$user = ['id' => 42, 'must_change_password' => 'on'];
+
+	expect(RememberMePolicy::canIssueToken($user, AUTH_METHOD_CACTI, 3, false, true, true, true))->toBeTrue();
+
+	$user['password_change'] = 'on';
+	$user['realm']           = 2;
+
+	expect(RememberMePolicy::canIssueToken($user, AUTH_METHOD_CACTI, 3, false, true, true, true))->toBeTrue();
 });
 
 test('remember-me token is denied for basic auth, guest accounts, and invalid ids', function () : void {
@@ -61,4 +73,13 @@ test('auth_login delegates remember-me issuance to RememberMePolicy', function (
 	expect($source)->not->toBeFalse();
 	expect($source)->toContain('use Cacti\Auth\RememberMePolicy;');
 	expect($source)->toContain('if (RememberMePolicy::canIssueToken(');
+});
+
+test('the first account is eligible only when it is not the configured guest', function () : void {
+	$user = ['id' => '1'];
+
+	expect(RememberMePolicy::canIssueToken($user, AUTH_METHOD_CACTI, 0, false, true, true, true))->toBeTrue()
+		->and(RememberMePolicy::canIssueToken($user, AUTH_METHOD_CACTI, 1, false, true, true, true))->toBeFalse()
+		->and(RememberMePolicy::canIssueToken(['id' => -1], AUTH_METHOD_CACTI, 0, false, true, true, true))->toBeFalse()
+		->and(RememberMePolicy::canIssueToken([], AUTH_METHOD_CACTI, 0, false, true, true, true))->toBeFalse();
 });

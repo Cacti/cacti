@@ -26,6 +26,13 @@ require('./include/global.php');
 
 set_default_action();
 
+// a list posted in place of the text is read as empty, as on the sign-in form
+foreach (['password', 'password_confirm', 'current_password', 'ref'] as $field) {
+	if (!is_string(gnrv($field))) {
+		srv($field, '');
+	}
+}
+
 $action = grv('action');
 
 switch ($action) {
@@ -48,6 +55,12 @@ switch ($action) {
 			$referer = validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php');
 			header("Location: $referer");
 			exit;
+		}
+
+		// The password alone does not open the form for an account with a second
+		// factor. include/auth.php leads back here when a change is pending.
+		if (is_2fa_enabled((int) $_SESSION[SESS_USER_ID]) && (empty($_SESSION[SESS_USER_2FA]) || auth_second_factor_expired())) {
+			auth_demand_second_factor(false, false);
 		}
 }
 
@@ -122,6 +135,8 @@ $errorMessage = '';
 
 switch ($action) {
 	case 'changepassword':
+		csrf_require_post();
+
 		// Get current user
 		$user_id = intval($_SESSION[SESS_USER_ID]);
 
@@ -138,7 +153,7 @@ switch ($action) {
 		// Check new password passes basic checks
 		if ($error != 'ok') {
 			$bad_password = true;
-			$errorMessage = "<span class='badpassword_message'>$error</span>";
+			$errorMessage = $error;
 
 			break;
 		}
@@ -146,7 +161,7 @@ switch ($action) {
 		// Check user password history
 		if (!secpass_check_history($user_id, $password)) {
 			$bad_password = true;
-			$errorMessage = "<span class='badpassword_message'>" . __('You cannot use a previously entered password!') . '</span>';
+			$errorMessage = __('You cannot use a previously entered password!');
 
 			break;
 		}
@@ -154,15 +169,15 @@ switch ($action) {
 		// Password and Confirmed password checks
 		if ($password !== $password_confirm) {
 			$bad_password = true;
-			$errorMessage = "<span class='badpassword_message'>" . __('Your new passwords do not match, please retype.') . '</span>';
+			$errorMessage = __('Your new passwords do not match, please retype.');
 
 			break;
 		}
 
 		// Compare current password with stored password
-		if ((!empty($user['password']) || !empty($current_password)) && !compat_password_verify($current_password, $user['password'])) {
+		if ((!empty($user['password']) || !empty($current_password)) && !cacti_password_verify_login($current_password, $user['password'])) {
 			$bad_password = true;
-			$errorMessage = "<span class='badpassword_message'>" . __('Your current password is not correct. Please try again.') . '</span>';
+			$errorMessage = __('Your current password is not correct. Please try again.');
 
 			break;
 		}
@@ -170,7 +185,7 @@ switch ($action) {
 		// Check new password does not match stored password
 		if (compat_password_verify($password, $user['password'])) {
 			$bad_password = true;
-			$errorMessage = "<span class='badpassword_message'>" . __('Your new password cannot be the same as the old password. Please try again.') . '</span>';
+			$errorMessage = __('Your new password cannot be the same as the old password. Please try again.');
 
 			break;
 		}
@@ -215,9 +230,9 @@ switch ($action) {
 			}
 
 			db_execute_prepared('INSERT IGNORE INTO user_log
-				(username, result, time, ip)
-				VALUES (?, 3, NOW(), ?)',
-				[$user['username'], get_client_addr()]);
+				(username, user_id, result, time, ip)
+				VALUES (?, ?, 3, NOW(), ?)',
+				[$user['username'], $user_id, get_client_addr()]);
 
 			db_check_password_length();
 
@@ -256,7 +271,7 @@ if (api_plugin_hook_function('custom_password', OPER_MODE_NATIVE) == OPER_MODE_R
 }
 
 if (grv('action') == 'force') {
-	$errorMessage = "<span class='loginErrors'>*** " . __('Forced password change') . ' ***</span>';
+	$errorMessage = '*** ' . __('Forced password change') . ' ***';
 }
 
 // Create tooltip for password complexity
@@ -391,16 +406,16 @@ html_auth_header('change_password', __('Change Password'), __('Change Password')
 		<td class='nowrap'><input type='hidden' id='current' name='current_password' value=''><?php print isset($user['username']) ? htmle($user['username']) : ''; ?></td>
 <?php } else { ?>
 		<td><label for='current'><?php print __('Current password'); ?></label></td>
-		<td class='nowrap'><input type='password' class='ui-state-default ui-corner-all' id='current' name='current_password' autocomplete='current-password' size='15' maxlength='25' placeholder='********'></td><td></td>
+		<td class='nowrap'><input type='password' class='ui-state-default ui-corner-all' id='current' name='current_password' autocomplete='current-password' size='15' placeholder='********'></td><td></td>
 <?php } ?>
 	</tr>
 	<tr>
 		<td><label for='password'><?php print __('New password'); ?></label></td>
-		<td class='nowrap'><input type='password' class='ui-state-default ui-corner-all' id='password' name='password' autocomplete='off' size='15' maxlength='25' placeholder='********'></td><td id='pass_details'><div id='pass' style='float:left;'></div><?php print display_tooltip($secpass_tooltip); ?></td>
+		<td class='nowrap'><input type='password' class='ui-state-default ui-corner-all' id='password' name='password' autocomplete='off' size='15' placeholder='********'></td><td id='pass_details'><div id='pass' style='float:left;'></div><?php print display_tooltip($secpass_tooltip); ?></td>
 	</tr>
 	<tr>
 		<td><label for='password_confirm'><?php print __('Confirm password'); ?></label></td>
-		<td class='nowrap'><input type='password' class='ui-state-default ui-corner-all' id='password_confirm' name='password_confirm' autocomplete='off' size='15' maxlength='25' placeholder='********'></td><td id='pass_details_conf'><div id='passconfirm' style='float:left;'></div></td>
+		<td class='nowrap'><input type='password' class='ui-state-default ui-corner-all' id='password_confirm' name='password_confirm' autocomplete='off' size='15' placeholder='********'></td><td id='pass_details_conf'><div id='passconfirm' style='float:left;'></div></td>
 	</tr>
 	<tr>
 		<td colspan='3' class='nowrap'><button type='submit' class='ui-button ui-corner-all ui-widget ui-state-active' value='save'><?php print __esc('Save'); ?></button>

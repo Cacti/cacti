@@ -265,7 +265,7 @@ test('remember-me cookie clear and set lifecycle covers legacy identities and to
 		->and($replace['params'][2])->toBe(hash('sha512', $setCall[3], false));
 });
 
-test('valid remember-me cookie rotates the token and records the login', function () {
+test('valid remember-me cookie records the login and leaves the rotation to the session transition', function () {
 	$results = runAuthCookieProbe([
 		'config' => ['auth_cache_enabled' => 'on', 'guest_user' => 0],
 		'realms' => 1,
@@ -292,10 +292,7 @@ test('valid remember-me cookie rotates the token and records the login', functio
 
 	expect($result['return'])->toBe(42)
 		->and($result['warnings'])->toBeEmpty()
-		->and($result['cookie_calls'][0])->toBe(['logout'])
-		->and($result['cookie_calls'][1][0])->toBe('set')
-		->and($result['executed'])->toHaveCount(3)
-		->and($result['executed'][0]['sql'])->toContain('DELETE FROM user_auth_cache')
-		->and($result['executed'][1]['sql'])->toContain('REPLACE INTO user_auth_cache')
-		->and($result['executed'][2]['sql'])->toContain('INSERT IGNORE INTO user_log');
+		->and($result['cookie_calls'])->toBeEmpty()
+		->and($result['executed'])->toHaveCount(1)
+		->and($result['executed'][0]['sql'])->toContain('INSERT IGNORE INTO user_log');
 });

@@ -347,7 +347,7 @@ function clog_view_logfile() : void {
 
 	$reverse = grv('reverse');
 
-	$logcontents = tail_file($logfile, $number_of_lines, grv('message_type'), grv('rfilter'), $page_nr, $total_rows, grv('matches'), $should_expand, $reverse);
+	$logcontents = tail_file($logfile, $number_of_lines, grv('message_type'), grv('rfilter'), $page_nr, $total_rows, grv('rmatches'), $should_expand, $reverse);
 
 	if (grv('reverse') == 1) {
 		$logcontents = array_reverse($logcontents);
@@ -723,7 +723,8 @@ function create_clog_filter(string $logfile, bool $clogAdmin) : array {
 				]
 			],
 			[
-				'matches' => [
+				// Not 'matches': a field of that name hides form.matches(), which htmx calls.
+				'rmatches' => [
 					'method'        => 'drop_array',
 					'friendly_name' => __('Search'),
 					'filter'        => FILTER_VALIDATE_INT,

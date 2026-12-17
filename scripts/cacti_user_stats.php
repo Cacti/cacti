@@ -50,8 +50,7 @@ $user_logins_valid = db_fetch_cell("SELECT COUNT(*) AS user_logins
 $user_logins_invalid = db_fetch_cell("SELECT COUNT(*) AS user_logins
 	FROM user_log
 	WHERE UNIX_TIMESTAMP(`time`) BETWEEN UNIX_TIMESTAMP() - $active_interval AND UNIX_TIMESTAMP()
-	AND user_id = 0
-	AND `result` IN (0, 3)");
+	AND `result` = 0");
 
 $active_interval_end      = time();
 $active_interval_begin    = $active_interval_end - $active_interval;

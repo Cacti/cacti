@@ -56,8 +56,10 @@ function push_out_data_source_custom_data(int $data_template_id) : bool {
 	// get data query custom index fields to ignore
 	$data_query_field_index_ids = data_input_field_always_checked(0, true);
 
-	if (cacti_sizeof($data_query_field_index_ids)) {
-		$exclude_sql_where = ' AND did.data_input_field_id NOT IN (' . implode(',', $data_query_field_index_ids) . ')';
+	[$exclude_in, $exclude_params] = db_in_params(cacti_sizeof($data_query_field_index_ids) ? $data_query_field_index_ids : []);
+
+	if ($exclude_in !== '') {
+		$exclude_sql_where = " AND did.data_input_field_id NOT IN ($exclude_in)";
 	} else {
 		$exclude_sql_where = '';
 	}
@@ -80,13 +82,15 @@ function push_out_data_source_custom_data(int $data_template_id) : bool {
 			$exclude_sql_where
 			AND (did.data_template_data_id = ?)
 			AND (dtd.local_data_template_data_id = 0)",
-			[$data_template_data['id']]),
+			array_merge($exclude_params, [$data_template_data['id']])),
 		'id', ['type_code', 'value', 't_value']
 	);
 
 	// which data_input_fields are templated?
-	if (cacti_sizeof($template_input_fields)) {
-		$dif_in_str = ' AND dif.id IN (' . implode(', ', array_keys($template_input_fields)) . ')';
+	[$dif_in, $dif_params] = db_in_params(array_keys($template_input_fields));
+
+	if ($dif_in !== '') {
+		$dif_in_str = " AND dif.id IN ($dif_in)";
 	} else {
 		$dif_in_str = '';
 	}
@@ -109,7 +113,7 @@ function push_out_data_source_custom_data(int $data_template_id) : bool {
 		$exclude_sql_where
 		AND (did.t_value='' OR did.t_value IS NULL)
 		AND (dtd.local_data_template_data_id = ?)",
-		[$data_template_data['id']]);
+		array_merge($dif_params, $exclude_params, [$data_template_data['id']]));
 
 	$input_fields_by_dtd = [];
 
@@ -317,6 +321,49 @@ function data_input_field_always_checked(int $data_input_field_id = 0, bool $ret
 	} else {
 		return false;
 	}
+}
+
+/**
+ * template_row_belongs_to - whether a row belongs to the object that a form or link
+ * names. Graph data, graph items, data source data and data source items keep the rows
+ * of templates and of live objects in one table: a template row has no graph or data
+ * source, and a live row names its own.
+ *
+ * @param string $table     Either graph_templates_graph, graph_templates_item, data_template_data or data_template_rrd
+ * @param int    $id        The row to check
+ * @param int    $object_id The graph or data source, or the template when $live is false
+ * @param bool   $live      True for a graph or data source, false for a template
+ *
+ * @return bool True when the row exists and belongs to the object
+ */
+function template_row_belongs_to(string $table, int $id, int $object_id, bool $live) : bool {
+	$columns = [
+		'graph_templates_graph' => ['local_graph_id', 'graph_template_id'],
+		'graph_templates_item'  => ['local_graph_id', 'graph_template_id'],
+		'data_template_data'    => ['local_data_id', 'data_template_id'],
+		'data_template_rrd'     => ['local_data_id', 'data_template_id']
+	];
+
+	if (!isset($columns[$table]) || $object_id <= 0) {
+		return false;
+	}
+
+	[$live_column, $template_column] = $columns[$table];
+
+	if ($live) {
+		$owner = db_fetch_cell_prepared("SELECT $live_column
+			FROM $table
+			WHERE id = ?",
+			[$id]);
+	} else {
+		$owner = db_fetch_cell_prepared("SELECT $template_column
+			FROM $table
+			WHERE id = ?
+			AND $live_column = 0",
+			[$id]);
+	}
+
+	return (int) $owner === $object_id;
 }
 
 /**
@@ -673,18 +720,23 @@ function push_out_graph_input(int $graph_template_input_id, int $graph_template_
 
 	/* we always want to make sure to stay within the same graph item input, so make a list of each
 	item included in this input to be included in the sql query */
+	$sql_include_items = 'AND 0=1';
+	$include_params    = [];
+
 	if (isset($include_items)) {
-		$sql_include_items = 'AND ' . array_to_sql_or($include_items, 'local_graph_template_item_id');
-	} else {
-		$sql_include_items = 'AND 0=1';
+		[$include_in, $include_params] = db_in_params($include_items);
+
+		if ($include_in !== '') {
+			$sql_include_items = "AND local_graph_template_item_id IN ($include_in)";
+		}
 	}
 
 	if (cacti_sizeof($session_members) == 0) {
-		$values_to_apply = db_fetch_assoc('SELECT local_graph_id,' . $column_name . '
+		$values_to_apply = db_fetch_assoc_prepared('SELECT local_graph_id,' . $column_name . "
 			FROM graph_templates_item
-			WHERE graph_template_id=' . $graph_template_id . " $sql_include_items
+			WHERE graph_template_id = ? $sql_include_items
 			AND local_graph_id>0
-			GROUP BY local_graph_id");
+			GROUP BY local_graph_id", array_merge([$graph_template_id], $include_params));
 	} else {
 		$new_session_members = [];
 
@@ -692,11 +744,15 @@ function push_out_graph_input(int $graph_template_input_id, int $graph_template_
 			$new_session_members[] = $item_id;
 		}
 
-		$values_to_apply = db_fetch_assoc('SELECT local_graph_id,' . $column_name . '
+		[$session_in, $session_params] = db_in_params($new_session_members);
+
+		$sql_session_items = ($session_in !== '') ? "AND !(local_graph_template_item_id IN ($session_in))" : '';
+
+		$values_to_apply = db_fetch_assoc_prepared('SELECT local_graph_id,' . $column_name . "
 			FROM graph_templates_item
-			WHERE graph_template_id=' . $graph_template_id . '
+			WHERE graph_template_id = ?
 			AND local_graph_id>0
-			AND !(' . array_to_sql_or($new_session_members, 'local_graph_template_item_id') . ") $sql_include_items GROUP BY local_graph_id");
+			$sql_session_items $sql_include_items GROUP BY local_graph_id", array_merge([$graph_template_id], $session_params, $include_params));
 	}
 
 	if (cacti_sizeof($values_to_apply)) {
@@ -770,9 +826,11 @@ function update_graph_data_source_output_type(int $local_graph_id, int $output_t
 		[$local_graph_id]);
 
 	if ($task_items != '') {
-		$local_data_id = db_fetch_cell("SELECT DISTINCT local_data_id
+		[$in, $params] = db_in_params(explode(',', $task_items));
+
+		$local_data_id = ($in === '') ? '' : db_fetch_cell_prepared("SELECT DISTINCT local_data_id
 			FROM data_template_rrd
-			WHERE id IN($task_items)");
+			WHERE id IN ($in)", $params);
 	} else {
 		$local_data_id = 0;
 	}
@@ -1018,11 +1076,13 @@ function resequence_graphs(int $graph_template_id, int $local_graph_id = 0, bool
 						}
 					}
 
-					if (cacti_sizeof($deletes)) {
-						db_execute_prepared('DELETE FROM graph_templates_item
-							WHERE id IN (' . implode(',', $deletes) . ')
-							AND local_graph_id = ?',
-							[$lgid]);
+					[$delete_in, $delete_params] = db_in_params($deletes);
+
+					if ($delete_in !== '') {
+						db_execute_prepared("DELETE FROM graph_templates_item
+							WHERE id IN ($delete_in)
+							AND local_graph_id = ?",
+							array_merge($delete_params, [$lgid]));
 					}
 				}
 			}
@@ -1802,12 +1862,14 @@ function graph_template_connect_task_items(int $graph_template_id, array $cache_
 	$new_rrd_items  = [];
 	$local_data_ids = array_values($cache_array['local_data_id'] ?? []);
 
-	if (cacti_sizeof($local_data_ids)) {
-		$rrd_item_list = db_fetch_assoc('SELECT id, local_data_template_rrd_id, local_data_id
+	[$in, $params] = db_in_params($local_data_ids);
+
+	if ($in !== '') {
+		$rrd_item_list = db_fetch_assoc_prepared("SELECT id, local_data_template_rrd_id, local_data_id
 			FROM data_template_rrd
-			WHERE local_data_id IN (' . implode(', ', array_map(intval(...), $local_data_ids)) . ')
-			ORDER BY id',
-			true, $db_conn);
+			WHERE local_data_id IN ($in)
+			ORDER BY id",
+			$params, true, $db_conn);
 
 		foreach ($rrd_item_list as $row) {
 			$key = $row['local_data_template_rrd_id'] . ':' . $row['local_data_id'];

@@ -301,6 +301,12 @@ if ($mode === 'queue-rejection') {
 		\cacti_fixture_source_function($root . '/poller_maintenance.php', $function, __NAMESPACE__);
 	}
 
+	\cacti_fixture_source_function($root . '/lib/rrdcleaner.php', 'rrdclean_names_in_use', __NAMESPACE__);
+
+	function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+		return [['id' => 0, 'path' => '']];
+	}
+
 	check(!rrdclean_proxy_name_is_allowed(['invalid']), 'A proxy target must be a string');
 	$locals = [
 		'file_array' => [['name' => '../outside.rrd', 'local_data_id' => 1, 'action' => 1]],
@@ -308,7 +314,7 @@ if ($mode === 'queue-rejection') {
 		'rra_path'   => CACTI_PATH_RRA,
 	];
 	\cacti_fixture_source_block($root . '/poller_maintenance.php', __NAMESPACE__,
-		'~// now scan the files\s*(foreach \(\$file_array as \$file\) \{.*?^\t\})~ms', $locals);
+		'~// now scan the files\s*(foreach \(\$file_array as \$index => \$file\) \{.*?^\t\})~ms', $locals);
 	check($GLOBALS['writes'] === [['DELETE', ['../outside.rrd']]], 'A refused local entry must be dequeued');
 	check(count($GLOBALS['logs']) === 1, 'The refused entry must be reported');
 	finish(['dequeued' => 1, 'warnings' => 1]);

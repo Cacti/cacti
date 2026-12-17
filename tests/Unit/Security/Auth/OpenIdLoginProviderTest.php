@@ -1436,7 +1436,7 @@ namespace {
 
 		expect(proc_close($process))->toBe(0)
 			->and($errors)->toBe('')
-			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(6);
+			->and(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(11);
 	});
 
 	test('saving a security setting is logged only when it changes', function (array $before, array $saved, array $logged) {

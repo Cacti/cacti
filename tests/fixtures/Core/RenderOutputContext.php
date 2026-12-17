@@ -170,6 +170,7 @@ if (!function_exists(__NAMESPACE__ . '\\html_start_box')) {
 		\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', $rocHelper, __NAMESPACE__);
 	}
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', 'cacti_js_encode', __NAMESPACE__);
+	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html_tree.php', 'html_tree_parse_host_group_data', __NAMESPACE__);
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html_tree.php', 'grow_right_pane_tree', __NAMESPACE__);
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', 'html_start_box', __NAMESPACE__);
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/html.php', 'graph_drilldown_display_class', __NAMESPACE__);

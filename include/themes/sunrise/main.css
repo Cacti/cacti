@@ -2572,7 +2572,8 @@ ul#nav {
 }
 
 .ui-tooltip {
-	max-width: 500px;
+	max-width: min(500px, calc(100vw - 32px));
+	width: max-content;
 	word-break: break-word;
 }
 
@@ -2710,7 +2711,8 @@ tr#realtime td:first-child {
 }
 
 .menuitem {
-	white-space: nowrap;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 .menu_glyph {

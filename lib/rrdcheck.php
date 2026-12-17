@@ -26,7 +26,7 @@ function get_rrdfiles(int $thread_id = 1, int $max_threads = 1) : array {
 	static $newrows = [];
 
 	if (cacti_sizeof($newrows)) {
-		return $newrows[$thread_id - 1];
+		return $newrows[$thread_id - 1] ?? [];
 	}
 
 	$rows = db_fetch_assoc_prepared('SELECT dtd.data_source_profile_id, dtd.local_data_id,
@@ -50,6 +50,10 @@ function get_rrdfiles(int $thread_id = 1, int $max_threads = 1) : array {
 		AND h.disabled != "on"
 		GROUP BY dtd.local_data_id',
 		[CACTI_PATH_RRA]);
+
+	if (!cacti_sizeof($rows)) {
+		return [];
+	}
 
 	if ($max_threads === 1) {
 		$newrows[0] = $rows;
@@ -217,6 +221,11 @@ function do_rrdcheck(int $thread_id = 1) : void {
 					$output = rrdtool_execute('info ' . cacti_escapeshellarg($file), false, RRDTOOL_OUTPUT_STDOUT, false, 'RRDCHECK');
 				} else {
 					$output = rrdcheck_rrdtool_execute(['info', $file], $pipes);
+
+					// RRDtool stopped answering, so nothing is known about this and the next files
+					if ($output === null) {
+						break;
+					}
 				}
 
 				$matches     = [];
@@ -327,6 +336,10 @@ function do_rrdcheck(int $thread_id = 1) : void {
 					$info_array = rrdtool_execute('fetch ' . cacti_escapeshellarg($file) . " LAST -s $pstart -e $pend", false, RRDTOOL_OUTPUT_STDOUT, false, 'RRDCHECK');
 				} else {
 					$info_array = rrdcheck_rrdtool_execute(['fetch', $file, 'LAST', '-s', $pstart, '-e', $pend], $pipes);
+
+					if ($info_array === null) {
+						break;
+					}
 				}
 
 				// don't do anything if RRDfile did not return data
@@ -385,7 +398,7 @@ function do_rrdcheck(int $thread_id = 1) : void {
 						}
 					}
 
-					$notified = false;
+					$notified = [];
 
 					// 24 hour statistics
 					foreach ($nan_24 as $index => $count) {
@@ -414,7 +427,7 @@ function do_rrdcheck(int $thread_id = 1) : void {
 								]
 							);
 
-							$notified = true;
+							$notified[$index] = true;
 						} elseif ($ratio > 0.5) {
 							db_execute_prepared('INSERT INTO rrdcheck
 								(local_data_id, test_date, message)
@@ -430,7 +443,7 @@ function do_rrdcheck(int $thread_id = 1) : void {
 					// 1 hour statistics
 
 					foreach ($nan_1 as $index=>$count) {
-						if ($notified) {
+						if (isset($notified[$index])) {
 							// 24hour notified, skipping
 							continue;
 						}
@@ -577,8 +590,8 @@ function rrdcheck_ds_findings(array $data_sources, array $rrd_info, array $cacti
 
 /**
  * rrdcheck_valid_tune_spec - validate an rrdtool 'tune' specification against RRDtool's documented
- * data source grammar before it is sent to RRDtool.  Per rrdcreate, ds-name is 1 to 19 characters
- * from [a-zA-Z0-9_], DST is one of the known data source types, heartbeat is a positive integer and
+ * data source grammar before it is sent to RRDtool.  A ds-name is 1 to 19 characters from
+ * [a-zA-Z0-9_-], DST is one of the known data source types, heartbeat is a positive integer and
  * min/max are either a number or 'U'.
  *
  * @param string $spec The tune specification to validate
@@ -586,11 +599,11 @@ function rrdcheck_ds_findings(array $data_sources, array $rrd_info, array $cacti
  * @return bool True when the specification matches a known-good DS:/DEL: form
  */
 function rrdcheck_valid_tune_spec(string $spec) : bool {
-	if (preg_match('/^DEL:[a-zA-Z0-9_]{1,19}$/', $spec)) {
+	if (preg_match('/^DEL:[a-zA-Z0-9_-]{1,19}$/', $spec)) {
 		return true;
 	}
 
-	return (bool) preg_match('/^DS:[a-zA-Z0-9_]{1,19}:(GAUGE|COUNTER|DERIVE|DCOUNTER|DDERIVE|ABSOLUTE):[0-9]+:(U|-?[0-9]+(\.[0-9]+)?):(U|-?[0-9]+(\.[0-9]+)?)$/', $spec);
+	return (bool) preg_match('/^DS:[a-zA-Z0-9_-]{1,19}:(GAUGE|COUNTER|DERIVE|DCOUNTER|DDERIVE|ABSOLUTE):[0-9]+:(U|-?[0-9]+(\.[0-9]+)?):(U|-?[0-9]+(\.[0-9]+)?)$/', $spec);
 }
 
 /**
@@ -699,10 +712,11 @@ function rrdcheck_log_statistics(string $type) : void {
 
 		$cacti_stats = sprintf('Time:%01.2f Type:%s Threads:%s RRDfiles:%s DSSes:%s RRDUser:%01.2f RRDSystem:%01.2f RRDReal:%01.2f', $end - $start, $type, $processes, $rrd_files, $dsses, $rrd_user, $rrd_system, $rrd_real);
 
-		db_execute("DELETE FROM settings
-			WHERE name LIKE 'rrdcheck_rrd_%$sub_type%'
-			OR name LIKE 'rrdcheck_total_rrds_%$sub_type%'
-			OR name LIKE 'rrdcheck_total_dsses_%$sub_type%'");
+		db_execute_prepared('DELETE FROM settings
+			WHERE name LIKE ?
+			OR name LIKE ?
+			OR name LIKE ?',
+			['rrdcheck_rrd_%' . $sub_type . '%', 'rrdcheck_total_rrds_%' . $sub_type . '%', 'rrdcheck_total_dsses_%' . $sub_type . '%']);
 	} else {
 		$cacti_stats = sprintf('Time:%01.2f Type:%s', $end - $start, $type);
 	}
@@ -955,10 +969,11 @@ function rrdcheck_rrdtool_init() : array {
  *                              the first element is the sub-command and the remaining
  *                              elements are escaped before being joined
  * @param array        $pipes   An array of stdin and stdout pipes to read and write data from
+ * @param int          $timeout The number of seconds to wait for RRDtool to write.
  *
- * @return mixed The output from RRDtool
+ * @return mixed The output from RRDtool, or null without an answer
  */
-function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes) : mixed {
+function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes, int $timeout = 60) : mixed {
 	static $broken = false;
 
 	if (is_array($command)) {
@@ -977,20 +992,14 @@ function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes) : mixed 
 		return null;
 	}
 
-	$command .= "\r\n";
-	$return_code = fwrite($pipes[0], $command);
-
 	if (is_resource($pipes[1])) {
-		while (!feof($pipes[1])) {
-			$stdout .= fgets($pipes[1], 4096);
+		fwrite($pipes[0], $command . "\r\n");
+		$stdout = cacti_rrdtool_read_answer($pipes[1], $timeout, 'The remaining RRDfiles of this RRDcheck process are skipped.', 'RRDCHECK');
 
-			if (substr_count($stdout, 'OK')) {
-				break;
-			}
+		if ($stdout === null) {
+			$broken = true;
 
-			if (substr_count($stdout, 'ERROR')) {
-				break;
-			}
+			return null;
 		}
 	} elseif (!$broken) {
 		cacti_log('ERROR: RRDtool was unable to fork.  Likely RRDtool can not be found or system out of resources.  Blocking subsequent messages.', false, 'POLLER');
@@ -1014,6 +1023,9 @@ function rrdcheck_rrdtool_execute(array|string $command, mixed &$pipes) : mixed 
  * @return int The status of the close
  */
 function rrdcheck_rrdtool_close($process) : int {
+	// an RRDtool that stopped answering would block proc_close() until it ends
+	proc_terminate($process);
+
 	return proc_close($process);
 }
 

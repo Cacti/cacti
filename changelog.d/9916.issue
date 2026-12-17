@@ -1,0 +1,1 @@
+Refresh Device system information, including uptime, every 10 minutes instead of every 4 hours, and record the uptime an Uptime Goes Backwards check reads on the Device every poll, on the main server too from a Remote Data Collector

@@ -459,7 +459,7 @@ function dsstats_obtain_data_source_avgpeak_values(int $local_data_id, string $r
 
 						if ($index > 0) {
 							// Catch the last line
-							if (str_starts_with($line, 'OK')) {
+							if ($line === 'OK' || str_starts_with($line, 'OK ')) {
 								$line  = trim($line, ' OK');
 								$parts = explode(' ', $line);
 								// print $line . PHP_EOL;
@@ -486,15 +486,12 @@ function dsstats_obtain_data_source_avgpeak_values(int $local_data_id, string $r
 								break;
 							} else {
 								// Get the rrd_name and the remainder
-								// RRD names cannot contain '-', but negative values do
-								$parts    = explode('-', $line, 2);
-								$rrd_name = $parts[0];
-								$namvalpt = $parts[1];
-
-								// Get the combined variable and value
-								$parts    = explode('=', $namvalpt, 2);
-								$variable = $parts[0];
+								// both the RRD name and a negative value can contain '-', the variable cannot
+								$parts    = explode('=', $line, 2);
 								$value    = $parts[1];
+								$split    = (int) strrpos($parts[0], '-');
+								$rrd_name = substr($parts[0], 0, $split);
+								$variable = substr($parts[0], $split + 1);
 
 								// Get the metric and the mode
 								$parts    = explode('_', $variable);
@@ -715,10 +712,11 @@ function dsstats_log_statistics(string $type) : void {
 
 		$cacti_stats = sprintf('Time:%01.2f Type:%s Threads:%s RRDfiles:%s DSSes:%s RRDUser:%01.2f RRDSystem:%01.2f RRDReal:%01.2f', $end - $start, $type, $processes, $rrd_files, $dsses, $rrd_user, $rrd_system, $rrd_real);
 
-		db_execute("DELETE FROM settings
-			WHERE name LIKE 'dsstats_rrd_%$sub_type%'
-			OR name LIKE 'dsstats_total_rrds%_$sub_type%'
-			OR name LIKE 'dsstats_total_dsses%_$sub_type%'");
+		db_execute_prepared('DELETE FROM settings
+			WHERE name LIKE ?
+			OR name LIKE ?
+			OR name LIKE ?',
+			['dsstats_rrd_%' . $sub_type . '%', 'dsstats_total_rrds%_' . $sub_type . '%', 'dsstats_total_dsses%_' . $sub_type . '%']);
 	} else {
 		$cacti_stats = sprintf('Time:%01.2f Type:%s', $end - $start, $type);
 	}
@@ -1367,74 +1365,19 @@ function dsstats_rrdtool_execute(string $command, array $rrd_process, int $timeo
 
 		$pipes = $rrd_process[1];
 
-		$command .= "\r\n";
-		$return_code = fwrite($pipes[0], $command);
-
 		if (is_resource($pipes[1])) {
-			/**
-			 * Each response ends with a status line: 'OK u:...', or a bare 'OK'
-			 * from an RRDtool built without getrusage(), or 'ERROR:'.  Output
-			 * such as 'ds[LOOKUPS].index' also contains 'OK',
-			 * so only a complete line may end the read.  Stopping early leaves
-			 * the rest of the response for the next command to read.
-			 */
-			$line     = '';
-			$deadline = microtime(true) + $timeout;
+			fwrite($pipes[0], $command . "\r\n");
+			$stdout = cacti_rrdtool_read_answer($pipes[1], $timeout, 'The remaining Data Sources of this DSStats process are skipped.', 'DSSTATS');
 
-			while (!feof($pipes[1])) {
-				$wait = $deadline - microtime(true);
-
-				/**
-				 * Stop an RRDtool that has gone silent.  Its late answer would be
-				 * read by the next command, so close the pipe and end the process,
-				 * and the remaining files of this worker get no statistics.
-				 */
-				if ($wait <= 0) {
-					cacti_log(sprintf('ERROR: RRDtool did not respond within %d seconds, stopping it.  The remaining Data Sources of this DSStats process are skipped.', $timeout), false, 'DSSTATS');
-
-					fclose($pipes[1]);
-
-					if (is_resource($rrd_process[0])) {
-						proc_terminate($rrd_process[0]);
-					}
-
-					$broken = true;
-
-					return '';
+			// end an RRDtool that has gone silent, the remaining files of this worker get no statistics
+			if ($stdout === null) {
+				if (is_resource($rrd_process[0])) {
+					proc_terminate($rrd_process[0]);
 				}
 
-				// the pipe is non-blocking, so sleep until RRDtool writes
-				$read   = [$pipes[1]];
-				$write  = null;
-				$except = null;
+				$broken = true;
 
-				if (stream_select($read, $write, $except, (int) $wait, (int) (fmod($wait, 1) * 1000000)) === false) {
-					break;
-				}
-
-				if (!cacti_sizeof($read)) {
-					continue;
-				}
-
-				$chunk = fgets($pipes[1], 4096);
-
-				if ($chunk === false || $chunk === '') {
-					continue;
-				}
-
-				$deadline = microtime(true) + $timeout;
-				$stdout .= $chunk;
-				$line .= $chunk;
-
-				if (!str_ends_with($line, "\n")) {
-					continue;
-				}
-
-				if (rtrim($line, "\r\n") === 'OK' || str_starts_with($line, 'OK u:') || str_starts_with($line, 'ERROR:')) {
-					break;
-				}
-
-				$line = '';
+				return '';
 			}
 		} elseif (!$broken) {
 			cacti_log('ERROR: RRDtool was unable to fork.  Likely RRDtool can not be found or system out of resources.  Blocking subsequent messages.', false, 'POLLER');

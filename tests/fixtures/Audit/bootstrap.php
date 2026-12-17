@@ -853,4 +853,9 @@ if (!function_exists('db_close')) {
 	cacti_fixture_source_function(CACTI_PATH_BASE . '/lib/database.php', 'db_close', '');
 }
 
+// db_close() follows a lost connection to the one that replaced it
+if (!function_exists('db_current_connection')) {
+	cacti_fixture_source_function(CACTI_PATH_BASE . '/lib/database.php', 'db_current_connection', '');
+}
+
 require_once CACTI_PATH_BASE . '/lib/audit.php';
