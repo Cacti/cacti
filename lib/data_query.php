@@ -393,12 +393,15 @@ function run_data_query(int $host_id, int $snmp_query_id, bool $automation = fal
 		query_debug_timer_offset('data_query', __esc('No Index Changes Detected, Skipping Re-Index and Poller Cache Re-population'));
 	}
 
-	if (cacti_sizeof($orphaned_ids) &&
+	[$orphan_in, $orphan_params] = db_in_params($orphaned_ids);
+
+	if ($orphan_in !== '' &&
 		(isset($query_array['index_orphan_removal']) && $query_array['index_orphan_removal'] == 'true')) {
 		$poller_ids = array_rekey(
-			db_fetch_assoc_prepared('SELECT DISTINCT poller_id
+			db_fetch_assoc_prepared("SELECT DISTINCT poller_id
 				FROM poller_item
-				WHERE local_data_id IN (' . implode(', ', $orphaned_ids) . ')'),
+				WHERE local_data_id IN ($orphan_in)",
+				$orphan_params),
 			'poller_id', 'poller_id'
 		);
 
@@ -635,13 +638,16 @@ function data_query_cache_compare(string $expression, string $column, array $col
  * @param array $orphaned_ids An array of orphaned `local_data_id` values to be removed.
  */
 function data_query_remove_disabled_items(array $orphaned_ids) : void {
-	if (cacti_sizeof($orphaned_ids)) {
+	[$in, $params] = db_in_params($orphaned_ids);
+
+	if ($in !== '') {
 		// resolve which pollers currently hold these items before the local
 		// delete removes the rows we'd need to look that up from
 		$poller_ids = array_rekey(
-			db_fetch_assoc_prepared('SELECT DISTINCT poller_id
+			db_fetch_assoc_prepared("SELECT DISTINCT poller_id
 				FROM poller_item
-				WHERE local_data_id IN (' . implode(', ', $orphaned_ids) . ')'),
+				WHERE local_data_id IN ($in)",
+				$params),
 			'poller_id', 'poller_id'
 		);
 
@@ -663,8 +669,9 @@ function data_query_remove_disabled_items(array $orphaned_ids) : void {
 			}
 		}
 
-		db_execute_prepared('DELETE FROM poller_output_boost
-			WHERE local_data_id IN (' . implode(', ', $orphaned_ids) . ')');
+		db_execute_prepared("DELETE FROM poller_output_boost
+			WHERE local_data_id IN ($in)",
+			$params);
 
 		$archive_tables = array_rekey(
 			db_fetch_assoc('SELECT TABLE_NAME
@@ -675,8 +682,8 @@ function data_query_remove_disabled_items(array $orphaned_ids) : void {
 
 		if (cacti_sizeof($archive_tables)) {
 			foreach ($archive_tables as $table) {
-				db_execute("DELETE FROM $table
-					WHERE local_data_id IN (" . implode(', ', $orphaned_ids) . ')', false);
+				db_execute_prepared("DELETE FROM $table
+					WHERE local_data_id IN ($in)", $params, false);
 			}
 		}
 	}
@@ -757,11 +764,13 @@ function data_query_remap_indexes(array $local_data) : void {
 				'local_graph_id', 'local_graph_id'
 			);
 
-			if (cacti_sizeof($local_graph_ids)) {
-				db_execute_prepared('UPDATE graph_local
+			[$graph_in, $graph_params] = db_in_params($local_graph_ids);
+
+			if ($graph_in !== '') {
+				db_execute_prepared("UPDATE graph_local
 					SET snmp_index = ?
-					WHERE id IN(' . implode(', ', $local_graph_ids) . ')',
-					[$index]);
+					WHERE id IN ($graph_in)",
+					array_merge([$index], $graph_params));
 			}
 		}
 	}
@@ -792,11 +801,14 @@ function data_query_update_input_method(int $snmp_query_id, int $previous_input_
 		'data_template_id', 'data_template_id'
 	);
 
-	if (cacti_sizeof($data_templates)) {
+	[$in, $params] = db_in_params(array_keys($data_templates));
+
+	if ($in !== '') {
 		// Look for messed up templates
-		$data_inputs = db_fetch_assoc('SELECT DISTINCT data_input_id
+
+		$data_inputs = db_fetch_assoc_prepared("SELECT DISTINCT data_input_id
 			FROM data_template_data
-			WHERE data_template_id IN (' . implode(', ', array_keys($data_templates)) . ')');
+			WHERE data_template_id IN ($in)", $params);
 
 		if (cacti_sizeof($data_inputs) > 1) {
 			$change_data_input = true;
@@ -805,15 +817,13 @@ function data_query_update_input_method(int $snmp_query_id, int $previous_input_
 		}
 
 		if ($change_data_input) {
-			if (cacti_sizeof($data_templates)) {
-				db_execute_prepared('UPDATE data_template_data
-					SET data_input_id = ?
-					WHERE data_input_id = ?
-					AND data_template_id IN (' . implode(', ', array_keys($data_templates)) . ')',
-					[$new_input_id, $previous_input_id]);
+			db_execute_prepared("UPDATE data_template_data
+				SET data_input_id = ?
+				WHERE data_input_id = ?
+				AND data_template_id IN ($in)",
+				array_merge([$new_input_id, $previous_input_id], $params));
 
-				push_out_data_input_method($new_input_id);
-			}
+			push_out_data_input_method($new_input_id);
 		}
 	}
 }
@@ -3400,12 +3410,17 @@ function data_query_duplicate(int $_data_query_id, string $data_query_name) : in
 
 	$data_query_id = sql_save($save, 'snmp_query');
 
+	if (!$data_query_id) {
+		return false;
+	}
+
 	$_snmp_query_graph = db_fetch_assoc_prepared('SELECT *
 		FROM snmp_query_graph
 		WHERE snmp_query_id = ?',
 		[$_data_query_id]);
 
-	if (cacti_sizeof($_snmp_query_graph)) {
+	// An empty result is valid for a data query without graph types.
+	if (is_array($_snmp_query_graph)) {
 		foreach ($_snmp_query_graph as $_sqg) {
 			$save                  = $_sqg;
 			$save['id']            = 0;

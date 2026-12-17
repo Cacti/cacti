@@ -428,7 +428,7 @@ test('CactiTableFilter serves JavaScript encoding non-rfilter and raw rfilter fi
 	});
 });
 
-test('graphs_new quotes cached data query field names in SQL and escapes XML field headers in DOM', function () : void {
+test('graphs_new binds cached data query field names in SQL and escapes XML field headers in DOM', function () : void {
 	output_encoding_e2e_with_server(function (array $server) : void {
 		$sql_payload = "if' OR 1=1--";
 		$xss_label   = 'Description <script>alert(1)</script><img src=x onerror=alert(2)> & "Alias"';
@@ -452,8 +452,8 @@ test('graphs_new quotes cached data query field names in SQL and escapes XML fie
 		expect($headers->length)->toBe(1)
 			->and($headers->item(0)?->textContent)->toBe($xss_label)
 			->and($sql_pre?->textContent)->toBe(
-				"SELECT snmp_index, MAX(CASE WHEN field_name = 'ifDescr' THEN field_value ELSE NULL END) AS 'ifDescr'"
-				. ", MAX(CASE WHEN field_name = 'if\\' OR 1=1--' THEN field_value ELSE NULL END) AS 'if\\' OR 1=1--'"
+				"SELECT snmp_index, MAX(CASE WHEN field_name = ? THEN field_value ELSE NULL END) AS 'ifDescr'"
+				. ", MAX(CASE WHEN field_name = ? THEN field_value ELSE NULL END) AS 'if\\' OR 1=1--'"
 			);
 	});
 });

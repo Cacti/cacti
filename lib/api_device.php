@@ -124,9 +124,11 @@ function api_device_remove(int $device_id) : void {
 		$graph_ids = $graphs;
 		api_delete_graphs($graphs, 2);
 
-		$remaining_graphs = db_fetch_cell('SELECT COUNT(*)
+		[$graph_in, $graph_params] = db_in_params($graph_ids);
+
+		$remaining_graphs = db_fetch_cell_prepared("SELECT COUNT(*)
 			FROM graph_local
-			WHERE ' . db_in_clause('id', $graph_ids));
+			WHERE id IN ($graph_in)", $graph_params);
 
 		if ($remaining_graphs === false || $remaining_graphs > 0) {
 			db_rollback_transaction();
@@ -220,21 +222,26 @@ function api_device_purge_from_remote(array|int $device_ids, int $poller_id = 0)
 			if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
 				$int_device_ids = array_map(intval(...), $device_ids);
 
-				db_execute('DELETE FROM host             WHERE      ' . db_in_clause('id', $int_device_ids), true, $rcnn_id);
-				db_execute('DELETE FROM host_graph       WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
-				db_execute('DELETE FROM host_snmp_query  WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
-				db_execute('DELETE FROM host_snmp_cache  WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
-				db_execute('DELETE FROM host_value_cache WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
-				poller_item_delete_for_host($int_device_ids, $rcnn_id, false);
-				db_execute('DELETE FROM poller_reindex   WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
-				db_execute('DELETE FROM graph_tree_items WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
-				db_execute('DELETE FROM reports_items    WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
+				[$device_in, $device_params] = db_in_params($int_device_ids);
 
-				db_execute('DELETE FROM poller_command
-					WHERE ' . db_in_clause('SUBSTRING_INDEX(command, ":", 1)', $int_device_ids), true, $rcnn_id);
+				// no usable id leaves nothing to purge, and IN () is not valid SQL
+				if ($device_in !== '') {
+					db_execute_prepared("DELETE FROM host             WHERE      id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM host_graph       WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM host_snmp_query  WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM host_snmp_cache  WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM host_value_cache WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					poller_item_delete_for_host($int_device_ids, $rcnn_id, false);
+					db_execute_prepared("DELETE FROM poller_reindex   WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM graph_tree_items WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM reports_items    WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
 
-				db_execute('DELETE FROM data_local       WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
-				db_execute('DELETE FROM graph_local      WHERE ' . db_in_clause('host_id', $int_device_ids), true, $rcnn_id);
+					db_execute_prepared("DELETE FROM poller_command
+						WHERE SUBSTRING_INDEX(command, ':', 1) IN ($device_in)", $device_params, true, $rcnn_id);
+
+					db_execute_prepared("DELETE FROM data_local       WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+					db_execute_prepared("DELETE FROM graph_local      WHERE host_id IN ($device_in)", $device_params, true, $rcnn_id);
+				}
 			} else {
 				raise_message('poller_down_' . $poller_id, __('Remote Poller %s is Down, you will need to perform a FullSync once it is up again', $poller_id), MESSAGE_LEVEL_WARN);
 			}
@@ -306,17 +313,19 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 		$int_device_ids    = array_map(intval(...), $device_ids);
 		$devices_to_delete = implode(', ', $int_device_ids);
 
+		[$device_in, $device_params] = db_in_params($int_device_ids);
+
 		$data_sources = array_rekey(
-			db_fetch_assoc('SELECT id
+			db_fetch_assoc_prepared("SELECT id
 				FROM data_local
-				WHERE ' . db_in_clause('host_id', $int_device_ids)),
+				WHERE host_id IN ($device_in)", $device_params),
 			'id', 'id'
 		);
 
 		$graphs = array_rekey(
-			db_fetch_assoc('SELECT id
+			db_fetch_assoc_prepared("SELECT id
 				FROM graph_local
-				WHERE ' . db_in_clause('host_id', $int_device_ids)),
+				WHERE host_id IN ($device_in)", $device_params),
 			'id', 'id'
 		);
 
@@ -333,9 +342,11 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 			api_delete_graphs($graphs, $delete_type, false);
 
 			if (cacti_sizeof($graph_ids)) {
-				$remaining_graphs = db_fetch_cell('SELECT COUNT(*)
+				[$graph_in, $graph_params] = db_in_params($graph_ids);
+
+				$remaining_graphs = db_fetch_cell_prepared("SELECT COUNT(*)
 					FROM graph_local
-					WHERE ' . db_in_clause('id', $graph_ids));
+					WHERE id IN ($graph_in)", $graph_params);
 
 				if ($remaining_graphs === false || $remaining_graphs > 0) {
 					db_rollback_transaction();
@@ -363,8 +374,8 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 			}
 		}
 
-		if (db_execute('DELETE FROM poller_item WHERE ' . db_in_clause('host_id', $int_device_ids)) === false ||
-			db_execute('DELETE FROM poller_reindex WHERE ' . db_in_clause('host_id', $int_device_ids)) === false) {
+		if (db_execute_prepared("DELETE FROM poller_item WHERE host_id IN ($device_in)", $device_params) === false ||
+			db_execute_prepared("DELETE FROM poller_reindex WHERE host_id IN ($device_in)", $device_params) === false) {
 			db_rollback_transaction();
 			raise_message('device_remove_multi_failed', __('Unable to remove the selected Devices because poller cleanup failed.'), MESSAGE_LEVEL_ERROR);
 
@@ -372,17 +383,17 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 		}
 
 		$cleanup_queries = [
-			'DELETE FROM host_graph       WHERE ' . db_in_clause('host_id', $int_device_ids),
-			'DELETE FROM host_snmp_query  WHERE ' . db_in_clause('host_id', $int_device_ids),
-			'DELETE FROM host_snmp_cache  WHERE ' . db_in_clause('host_id', $int_device_ids),
-			'DELETE FROM host_value_cache WHERE ' . db_in_clause('host_id', $int_device_ids),
-			'DELETE FROM graph_tree_items WHERE ' . db_in_clause('host_id', $int_device_ids),
-			'DELETE FROM reports_items    WHERE ' . db_in_clause('host_id', $int_device_ids),
-			'DELETE FROM automation_aggregate_graphs WHERE ' . db_in_clause('host_id', $int_device_ids)
+			["DELETE FROM host_graph       WHERE host_id IN ($device_in)", $device_params],
+			["DELETE FROM host_snmp_query  WHERE host_id IN ($device_in)", $device_params],
+			["DELETE FROM host_snmp_cache  WHERE host_id IN ($device_in)", $device_params],
+			["DELETE FROM host_value_cache WHERE host_id IN ($device_in)", $device_params],
+			["DELETE FROM graph_tree_items WHERE host_id IN ($device_in)", $device_params],
+			["DELETE FROM reports_items    WHERE host_id IN ($device_in)", $device_params],
+			["DELETE FROM automation_aggregate_graphs WHERE host_id IN ($device_in)", $device_params]
 		];
 
-		foreach ($cleanup_queries as $sql) {
-			if (db_execute($sql) === false) {
+		foreach ($cleanup_queries as [$sql, $params]) {
+			if (db_execute_prepared($sql, $params) === false) {
 				db_rollback_transaction();
 				raise_message('device_remove_multi_failed', __('Unable to remove the selected Devices because dependent database cleanup failed.'), MESSAGE_LEVEL_ERROR);
 
@@ -393,8 +404,8 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 		if ($delete_type != 2) {
 			api_data_source_disable_multi($data_sources);
 
-			if (db_execute('UPDATE graph_local SET host_id = 0 WHERE ' . db_in_clause('host_id', $int_device_ids)) === false ||
-				db_execute('UPDATE data_local  SET host_id = 0 WHERE ' . db_in_clause('host_id', $int_device_ids))    === false) {
+			if (db_execute_prepared("UPDATE graph_local SET host_id = 0 WHERE host_id IN ($device_in)", $device_params) === false ||
+				db_execute_prepared("UPDATE data_local  SET host_id = 0 WHERE host_id IN ($device_in)", $device_params)    === false) {
 				db_rollback_transaction();
 				raise_message('device_remove_multi_detach_failed', __('Unable to remove the selected Devices because Graph or Data Source detachment failed.'), MESSAGE_LEVEL_ERROR);
 
@@ -403,8 +414,8 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 		}
 
 		// Remove the primary records only after dependent cleanup succeeds.
-		if (db_execute('DELETE FROM host WHERE ' . db_in_clause('id', $int_device_ids) . ' AND poller_id = 1')             === false ||
-			db_execute("UPDATE host SET deleted = 'on' WHERE " . db_in_clause('id', $int_device_ids) . ' AND poller_id != 1') === false) {
+		if (db_execute_prepared("DELETE FROM host WHERE id IN ($device_in) AND poller_id = 1", $device_params)             === false ||
+			db_execute_prepared("UPDATE host SET deleted = 'on' WHERE id IN ($device_in) AND poller_id != 1", $device_params) === false) {
 			db_rollback_transaction();
 			raise_message('device_remove_multi_failed', __('Unable to update the primary records for the selected Devices.'), MESSAGE_LEVEL_ERROR);
 
@@ -2232,17 +2243,17 @@ string $include_dq, string $clone_dq, string $include_dt, string $clone_dt, stri
 	$clone_dq   = cacti_strtolower($clone_dq);
 	$clone_dt   = cacti_strtolower($clone_dt);
 
-	printf('Cloning Criteria for Device Template are:' . PHP_EOL);
-	printf('---------------------------------------------------------------------------' . PHP_EOL);
-	printf('NOTE: Include Graph Template: ' . ($include_gt != '' ? $include_gt : 'none') . PHP_EOL);
-	printf('NOTE: Include Data Query:     ' . ($include_dq != '' ? $include_dq : 'none') . PHP_EOL);
-	printf('NOTE: Include Data Template:  ' . ($include_dt != '' ? $include_dt : 'none') . PHP_EOL);
-	printf('NOTE: Clone Graph Template:   ' . ($clone_gt != '' ? $clone_gt : 'none') . PHP_EOL);
-	printf('NOTE: Clone Data Query:       ' . ($clone_dq != '' ? $clone_dq : 'none') . PHP_EOL);
-	printf('NOTE: Clone Data Template:    ' . ($clone_dt != '' ? $clone_dt : 'none') . PHP_EOL);
-	printf('NOTE: Clone XML Files:        ' . ($clone_xml != '' ? 'yes' : 'no') . PHP_EOL);
-	printf('NOTE: Clone Script Files:     ' . ($clone_script != '' ? 'yes' : 'no') . PHP_EOL);
-	printf('---------------------------------------------------------------------------' . PHP_EOL);
+	print 'Cloning Criteria for Device Template are:' . PHP_EOL;
+	print '---------------------------------------------------------------------------' . PHP_EOL;
+	print 'NOTE: Include Graph Template: ' . ($include_gt != '' ? $include_gt : 'none') . PHP_EOL;
+	print 'NOTE: Include Data Query:     ' . ($include_dq != '' ? $include_dq : 'none') . PHP_EOL;
+	print 'NOTE: Include Data Template:  ' . ($include_dt != '' ? $include_dt : 'none') . PHP_EOL;
+	print 'NOTE: Clone Graph Template:   ' . ($clone_gt != '' ? $clone_gt : 'none') . PHP_EOL;
+	print 'NOTE: Clone Data Query:       ' . ($clone_dq != '' ? $clone_dq : 'none') . PHP_EOL;
+	print 'NOTE: Clone Data Template:    ' . ($clone_dt != '' ? $clone_dt : 'none') . PHP_EOL;
+	print 'NOTE: Clone XML Files:        ' . ($clone_xml != '' ? 'yes' : 'no') . PHP_EOL;
+	print 'NOTE: Clone Script Files:     ' . ($clone_script != '' ? 'yes' : 'no') . PHP_EOL;
+	print '---------------------------------------------------------------------------' . PHP_EOL;
 
 	if ($include_gt == 'all' && $clone_gt != '') {
 		$return['errors'][] = sprintf('FATAL: Include Graph Templates can not be \'all\' when Clone Graph Templates is in use!');
@@ -2274,134 +2285,35 @@ string $include_dq, string $clone_dq, string $include_dt, string $clone_dt, stri
 		$errors++;
 	}
 
-	if ($include_gt != '' && $include_gt != 'all') {
-		$gts = explode(',', $include_gt);
+	// the IDs of a list; an ID that the clone would refuse is an error here
+	$list_ids = static function (string $list, string $type, string $action, array $available) use (&$return) : array {
+		if ($list == '' || $list == 'all') {
+			return [];
+		}
 
-		foreach ($gts as $gt) {
-			if (!is_numeric($gt) || $gt <= 0) {
-				$errors++;
+		$ids = explode(',', $list);
 
-				$return['errors'][] = sprintf('FATAL: Graph Template to be included %s is not numeric', $gt);
+		foreach ($ids as $id) {
+			if (!ctype_digit($id) || (int) $id == 0) {
+				$return['errors'][] = sprintf('FATAL: %s to be %s %s is not numeric', $type, $action, $id);
+			} elseif (!isset($available[(int) $id])) {
+				$return['errors'][] = sprintf('FATAL: %s to be %s %s does not exist in Device Template', $type, $action, $id);
 			}
 		}
-	}
 
-	if ($include_dq != '' && $include_dq != 'all') {
-		$dqs = explode(',', $include_dq);
+		return $ids;
+	};
 
-		foreach ($dqs as $dq) {
-			if (!is_numeric($dq) || $dq <= 0) {
-				$errors++;
+	$list_ids($include_gt, 'Graph Template', 'included', $objects['graph_templates']);
+	$list_ids($clone_gt, 'Graph Template', 'cloned', $objects['graph_templates']);
+	$list_ids($include_dq, 'Data Query', 'included', $objects['data_queries']);
+	$list_ids($include_dt, 'Data Template', 'included', $objects['data_templates']);
 
-				$return['errors'][] = sprintf('FATAL: Data Query to be included %s is not numeric', $dq);
-			}
-		}
-	}
+	$dqc = $list_ids($clone_dq, 'Data Query', 'cloned', $objects['data_queries']);
+	$dtc = $list_ids($clone_dt, 'Data Template', 'cloned', $objects['data_templates']);
 
-	if ($include_dt != '' && $include_dt != 'all') {
-		$dts = explode(',', $include_dt);
-
-		foreach ($dts as $dt) {
-			if (!is_numeric($dt) || $dt <= 0) {
-				$errors++;
-
-				$return['errors'][] = sprintf('FATAL: Data Template to be included %s is not numeric', $dt);
-			}
-		}
-	}
-
-	$graph_templates = array_merge(array_keys($objects['graph_templates']), array_keys($objects['data_query_graph_templates']));
-	$data_templates  = array_keys($objects['data_templates']);
-	$data_queries    = array_keys($objects['data_queries']);
-
-	if ($include_gt != '' && $include_gt != 'all') {
-		$gti = explode(',', $include_gt);
-
-		foreach ($gts as $gt) {
-			if (array_search($gt, $graph_templates, true) === false) {
-				$errors++;
-				$return['errors'][] = sprintf('FATAL: Graph Template to be included %s does not exist in Device Template', $gt);
-			}
-		}
-	}
-
-	if ($clone_gt != '' && $clone_gt != 'all') {
-		$gtc = explode(',', $clone_gt);
-
-		foreach ($gtc as $gt) {
-			if (array_search($gt, $graph_templates, true) === false) {
-				$errors++;
-				$return['errors'][] = sprintf('FATAL: Graph Template to be cloned %s does not exist in Device Template', $gt);
-			}
-		}
-	}
-
-	if ($include_dq != '' && $include_dq != 'all') {
-		$dqi = explode(',', $include_dq);
-
-		foreach ($dqi as $dq) {
-			if (array_search($dq, $data_queries, true) === false) {
-				$errors++;
-				$return['errors'][] = sprintf('FATAL: Data Query to be included %s does not exist in Device Template', $dq);
-			}
-		}
-	}
-
-	$clone_dq_proceed = false;
-	$dqc              = [];
-
-	if ($clone_dq != '' && $clone_dq != 'all') {
-		$clone_dq_proceed = true;
-
-		$dqc = explode(',', $clone_dq);
-
-		foreach ($dqc as $dq) {
-			if (!is_numeric($dq) || $dq <= 0) {
-				$errors++;
-				$return['errors'][] = sprintf('FATAL: Data Query to be cloned %s is not numeric', $dq);
-			} elseif (array_search($dq, $data_queries, true) === false) {
-				$errors++;
-				$return['errors'][] = sprintf('FATAL: Data Query to be cloned %s does not exist in Device Template', $dq);
-			}
-		}
-	} elseif ($clone_dq == 'all') {
-		$clone_dq_proceed = true;
-	}
-
-	if ($include_dt != '' && $include_dt != 'all') {
-		$dti = explode(',', $include_dt);
-
-		foreach ($dti as $dt) {
-			if (!is_numeric($dt) || $dt <= 0) {
-				$errors++;
-				$return['errors'][] = sprintf('FATAL: Data Template to be cloned %s is not numeric', $dt);
-			} elseif (array_search($dt, $data_templates, true) === false) {
-				$errors++;
-				$return['errors'][] = sprintf('FATAL: Data Template to be included %s does not exist in Device Template', $dt);
-			}
-		}
-	}
-
-	$clone_dt_proceed = false;
-	$dtc              = [];
-
-	if ($clone_dt != '' && $clone_dt != 'all') {
-		$clone_dt_proceed = true;
-
-		$dtc = explode(',', $clone_dt);
-
-		foreach ($dtc as $dt) {
-			if (!is_numeric($dt) || $dt <= 0) {
-				$errors++;
-				$return['errors'][] = sprintf('FATAL: Data Template to be cloned %s is not numeric', $dt);
-			} elseif (array_search($dt, $data_templates, true) === false) {
-				$errors++;
-				$return['errors'][] = sprintf('FATAL: Data Template to be cloned %s does not exist in Device Template', $dt);
-			}
-		}
-	} elseif ($clone_dt == 'all') {
-		$clone_dt_proceed = true;
-	}
+	$clone_dq_proceed = $clone_dq != '';
+	$clone_dt_proceed = $clone_dt != '';
 
 	// now check for name collision xml files and scripts
 	if ($clone_xml) {
@@ -2514,6 +2426,10 @@ string $include_dq, string $clone_dq, string $include_dt, string $clone_dt, stri
 		}
 
 		foreach ($gts as $gt_id) {
+			if (!isset($objects['graph_templates'][$gt_id])) {
+				continue;
+			}
+
 			$name = $objects['graph_templates'][$gt_id]['name'];
 
 			$exists = db_fetch_cell_prepared('SELECT id
@@ -2759,17 +2675,19 @@ function api_clone_device_template_get_objects(int $device_template_id) : array 
 	}
 
 	if (cacti_sizeof($objects['data_queries'])) {
+		[$query_in, $query_params] = db_in_params(array_keys($objects['data_queries']));
+
 		$objects['data_query_graph_templates'] = array_rekey(
-			db_fetch_assoc('SELECT gt.id, gt.name, gt.hash, sqg.snmp_query_id, sqg.name AS sqname
+			db_fetch_assoc_prepared("SELECT gt.id, gt.name, gt.hash, sqg.snmp_query_id, sqg.name AS sqname
 				FROM graph_templates AS gt
 				INNER JOIN snmp_query_graph AS sqg
 				ON gt.id = sqg.graph_template_id
-				WHERE ' . array_to_sql_or(array_keys($objects['data_queries']), 'sqg.snmp_query_id')),
+				WHERE sqg.snmp_query_id IN ($query_in)", $query_params),
 			'id', ['name', 'hash', 'snmp_query_id', 'sqname']
 		);
 
 		$objects['data_query_data_templates'] = array_rekey(
-			db_fetch_assoc('SELECT DISTINCT dt.id, dt.name, dt.hash, dtd.data_input_id, sq.id AS snmp_query_id
+			db_fetch_assoc_prepared("SELECT DISTINCT dt.id, dt.name, dt.hash, dtd.data_input_id, sq.id AS snmp_query_id
 				FROM data_template AS dt
 				INNER JOIN data_template_data AS dtd
 				ON dt.id = dtd.data_template_id
@@ -2780,7 +2698,7 @@ function api_clone_device_template_get_objects(int $device_template_id) : array 
 				INNER JOIN snmp_query AS sq
 				ON sq.id = sqg.snmp_query_id
 				WHERE dtd.local_data_id = 0
-				AND ' . array_to_sql_or(array_keys($objects['data_queries']), 'sq.id')),
+				AND sq.id IN ($query_in)", $query_params),
 			'id', ['name', 'hash', 'data_input_id', 'snmp_query_id']
 		);
 	}
@@ -2963,7 +2881,7 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 	// include graph templates
 	if ($include_gt != '' && $include_gt != 'all') {
 		$sql_where = 'AND ' . db_in_clause('graph_template_id', $included_graph_templates);
-	} elseif ($clone_gt == 'all') {
+	} elseif ($include_gt == '') {
 		$sql_where = 'AND 1 = 0';
 	} else {
 		$sql_where = '';
@@ -2991,7 +2909,7 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 	// include data queries
 	if ($include_dq != '' && $include_dq != 'all') {
 		$sql_where = 'AND ' . db_in_clause('snmp_query_id', $included_data_queries);
-	} elseif ($clone_dq == 'all') {
+	} elseif ($include_dq == '') {
 		$sql_where = 'AND 1 = 0';
 	} else {
 		$sql_where = '';
@@ -3033,6 +2951,12 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 			$new_dq      = data_query_duplicate($id, $new_name);
 			$new_xml     = false;
 			$new_script  = false;
+
+			if (!$new_dq) {
+				api_clone_message(sprintf('ERROR: Could not duplicate Data Query %s.', $old_name), true);
+
+				return false;
+			}
 
 			api_clone_message(sprintf('NOTE: Cloning Data Query \'%s\' to \'%s\'', $objects['data_queries'][$id]['name'], $new_name), true);
 
@@ -3128,16 +3052,24 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 					[$new_xmlfile, $new_dq]);
 			}
 
-			// Clone Data Query Graph Templates now
-			$dqgt = $objects['data_query_graph_templates'];
+			// Clone Data Query Graph Templates now; several graph types can share one
+			$dqgt = db_fetch_assoc_prepared('SELECT sqg.id, sqg.graph_template_id, gt.name
+				FROM snmp_query_graph AS sqg
+				INNER JOIN graph_templates AS gt
+				ON gt.id = sqg.graph_template_id
+				WHERE sqg.snmp_query_id = ?
+				ORDER BY sqg.id',
+				[$new_dq]);
 
-			foreach ($dqgt as $gt_id => $gt_data) {
-				if ($gt_data['snmp_query_id'] == $id) {
-					$old_name  = $objects['data_query_graph_templates'][$gt_id]['name'];
-					$new_name  = api_clone_get_unique_name($old_name, 'graph_templates', 'name');
-					$dqgt_name = $objects['data_query_graph_templates'][$gt_id]['sqname'];
+			if (cacti_sizeof($dqgt)) {
+				foreach ($dqgt as $gt_data) {
+					$snmp_query_graph_id = $gt_data['id'];
+					$gt_id               = $gt_data['graph_template_id'];
+					$old_name            = $gt_data['name'];
 
 					if (!isset($duped_graph_templates[$gt_id])) {
+						$new_name = api_clone_get_unique_name($old_name, 'graph_templates', 'name');
+
 						api_clone_message(sprintf('NOTE: Cloning Data Query Graph Template \'%s\' to \'%s\'', $old_name, $new_name), true);
 
 						$new_gt = api_duplicate_graph(0, $gt_id, $new_name, false);
@@ -3148,138 +3080,77 @@ function api_clone_device_template(int $template_id, string $template_name, stri
 						$new_gt = $duped_graph_templates[$gt_id];
 					}
 
+					db_execute_prepared('UPDATE snmp_query_graph
+						SET graph_template_id = ?
+						WHERE id = ?',
+						[$new_gt, $snmp_query_graph_id]);
+
 					/**
-					 * update the snmp_query_graph entries
-					 * Get the snmp_query_graph_id from the duplicated
-					 * data query first to use to update the rest
+					 * Since we clone the Data Query, we will clone the
+					 * Data Template too.  So, get the new SNMP Query Graphs
+					 * Data Template ID
 					 */
-					$snmp_query_graph_id = db_fetch_cell_prepared('SELECT id
-						FROM snmp_query_graph
-						WHERE snmp_query_id = ?
-						AND graph_template_id = ?',
-						[$new_dq, $gt_id]);
+					$data_template_id = db_fetch_cell_prepared('SELECT data_template_id
+						FROM snmp_query_graph_rrd
+						WHERE snmp_query_graph_id = ?',
+						[$snmp_query_graph_id]);
 
-					if ($snmp_query_graph_id > 0) {
-						db_execute_prepared('UPDATE snmp_query_graph
-							SET graph_template_id = ?, name = ?
+					if ($data_template_id > 0) {
+						$old_name = db_fetch_cell_prepared('SELECT name
+							FROM data_template
 							WHERE id = ?',
-							[$new_gt, $dqgt_name, $snmp_query_graph_id]);
+							[$data_template_id]);
 
-						/**
-						 * Since we clone the Data Query, we will clone the
-						 * Data Template too.  So, get the new SNMP Query Graphs
-						 * Data Template ID
-						 */
-						$data_template_id = db_fetch_cell_prepared('SELECT data_template_id
-							FROM snmp_query_graph_rrd
-							WHERE snmp_query_graph_id = ?',
-							[$snmp_query_graph_id]);
+						if (!isset($duped_data_templates[$data_template_id])) {
+							$new_name = api_clone_get_unique_name($old_name, 'data_template', 'name');
 
-						$old_snmp_query_graph_id = db_fetch_cell_prepared('SELECT id
-							FROM snmp_query_graph
-							WHERE snmp_query_id = ?
-							AND graph_template_id = ?',
-							[$id, $gt_id]);
+							api_clone_message(sprintf('NOTE: Cloning Data Template \'%s\' to \'%s\'', $old_name, $new_name), true);
 
-						$old_snmp_query_graph_rrds = db_fetch_assoc_prepared('SELECT *
-							FROM snmp_query_graph_rrd
-							WHERE snmp_query_graph_id = ?',
-							[$old_snmp_query_graph_id]);
+							$new_dt = api_data_source_duplicate(0, $data_template_id, $new_name);
 
-						$old_snmp_query_graph_rrd_sv = db_fetch_assoc_prepared('SELECT *
-							FROM snmp_query_graph_rrd_sv
-							WHERE snmp_query_graph_id = ?',
-							[$old_snmp_query_graph_id]);
-
-						$old_snmp_query_graph_sv = db_fetch_assoc_prepared('SELECT *
-							FROM snmp_query_graph_sv
-							WHERE snmp_query_graph_id = ?',
-							[$old_snmp_query_graph_id]);
-
-						if ($data_template_id > 0) {
-							$old_name = db_fetch_cell_prepared('SELECT name
-								FROM data_template
-								WHERE id = ?',
-								[$data_template_id]);
-
-							if (!isset($duped_data_templates[$data_template_id])) {
-								api_clone_message(sprintf('NOTE: Cloning Data Template \'%s\' to \'%s\'', $old_name, $new_name), true);
-
-								$new_name = api_clone_get_unique_name($old_name, 'data_template', 'name');
-								$new_dt   = api_data_source_duplicate(0, $data_template_id, $new_name);
-
-								if (cacti_sizeof($old_snmp_query_graph_rrds)) {
-									foreach ($old_snmp_query_graph_rrds as $rrd) {
-										$data_source_name = db_fetch_cell_prepared('SELECT data_source_name
-											FROM data_template_rrd
-											WHERE id = ?',
-											[$rrd['data_template_rrd_id']]);
-
-										$dt_rrd_id = db_fetch_cell_prepared('SELECT id FROM data_template_rrd
-											WHERE data_template_id = ?
-											AND data_source_name = ?
-											AND local_data_id = 0',
-											[$new_dt, $data_source_name]);
-
-										db_execute_prepared('INSERT INTO snmp_query_graph_rrd
-											(snmp_query_graph_id, data_template_id, data_template_rrd_id, snmp_field_name)
-											VALUES (?, ?, ?, ?)',
-											[
-												$snmp_query_graph_id,
-												$new_dt,
-												$dt_rrd_id,
-												$rrd['snmp_field_name']
-											]
-										);
-
-										db_execute_prepared('UPDATE graph_templates_item
-											SET task_item_id = ?
-											WHERE task_item_id = ?',
-											[$dt_rrd_id, $rrd['data_template_rrd_id']]);
-									}
-								}
-
-								if (cacti_sizeof($old_snmp_query_graph_rrd_sv)) {
-									foreach ($old_snmp_query_graph_rrd_sv as $sv) {
-										unset($save);
-
-										$save['id']                  = 0;
-										$save['hash']                = get_hash_data_query(0, 'data_query_sv_data_source');
-										$save['snmp_query_graph_id'] = $snmp_query_graph_id;
-										$save['data_template_id']    = $sv['data_template_id'];
-										$save['sequence']            = $sv['sequence'];
-										$save['field_name']          = $sv['field_name'];
-										$save['text']                = $sv['text'];
-
-										sql_save($save, 'snmp_query_graph_rrd_sv');
-									}
-								}
-
-								if (cacti_sizeof($old_snmp_query_graph_sv)) {
-									foreach ($old_snmp_query_graph_sv as $sv) {
-										unset($save);
-										$save['id']                  = 0;
-										$save['hash']                = get_hash_data_query(0, 'data_query_sv_graph');
-										$save['snmp_query_graph_id'] = $snmp_query_graph_id;
-										$save['sequence']            = $sv['sequence'];
-										$save['field_name']          = $sv['field_name'];
-										$save['text']                = $sv['text'];
-
-										sql_save($save, 'snmp_query_graph_sv');
-									}
-								}
-
-								$duped_data_templates[$data_template_id] = $new_dt;
-							} else {
-								// skipping as we've already cloned
-								db_execute_prepared('UPDATE snmp_query_graph_rrd
-									SET data_template_id = ?
-									WHERE snmp_query_graph_id = ?',
-									[$duped_data_templates[$data_template_id], $snmp_query_graph_id]);
+							if (!$new_dt) {
+								return false;
 							}
-						} else {
-							api_clone_message(sprintf('WARNING: Data Query Graph Template \'%s\' not mapped to a Data Template', $snmp_query_graph_id));
+
+							$duped_data_templates[$data_template_id] = $new_dt;
 						}
+
+						$new_dt = $duped_data_templates[$data_template_id];
+
+						// data_query_duplicate() copied these rows, but they still name the original Data Template
+						db_execute_prepared('UPDATE snmp_query_graph_rrd AS sqgr
+							INNER JOIN data_template_rrd AS old_rrd
+							ON old_rrd.id = sqgr.data_template_rrd_id
+							INNER JOIN data_template_rrd AS new_rrd
+							ON new_rrd.data_source_name = old_rrd.data_source_name
+							SET sqgr.data_template_id = new_rrd.data_template_id, sqgr.data_template_rrd_id = new_rrd.id
+							WHERE sqgr.snmp_query_graph_id = ?
+							AND sqgr.data_template_id = ?
+							AND new_rrd.data_template_id = ?
+							AND new_rrd.local_data_id = 0',
+							[$snmp_query_graph_id, $data_template_id, $new_dt]);
+
+						db_execute_prepared('UPDATE snmp_query_graph_rrd_sv
+							SET data_template_id = ?
+							WHERE snmp_query_graph_id = ?
+							AND data_template_id = ?',
+							[$new_dt, $snmp_query_graph_id, $data_template_id]);
+
+						// only the items of the clone, as the original Graph Templates keep their Data Template
+						db_execute_prepared('UPDATE graph_templates_item AS gti
+							INNER JOIN data_template_rrd AS old_rrd
+							ON old_rrd.id = gti.task_item_id
+							INNER JOIN data_template_rrd AS new_rrd
+							ON new_rrd.data_source_name = old_rrd.data_source_name
+							SET gti.task_item_id = new_rrd.id
+							WHERE gti.graph_template_id = ?
+							AND gti.local_graph_id = 0
+							AND old_rrd.data_template_id = ?
+							AND new_rrd.data_template_id = ?
+							AND new_rrd.local_data_id = 0',
+							[$new_gt, $data_template_id, $new_dt]);
+					} else {
+						api_clone_message(sprintf('WARNING: Data Query Graph Template \'%s\' not mapped to a Data Template', $snmp_query_graph_id));
 					}
 				}
 			}

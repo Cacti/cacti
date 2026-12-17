@@ -159,7 +159,7 @@ test('the local password matrix probe passes in its own process', function () {
 test('failed and withheld local logins retain the current bcrypt work across stored costs', function () {
 	require_once __DIR__ . '/../../../Helpers/IsolatedProbe.php';
 
-	expect(cacti_test_isolated_probe(__DIR__ . '/../../../fixtures/Core/LoginWorkMatrix.php'))->toBe(['passed' => 11]);
+	expect(cacti_test_isolated_probe(__DIR__ . '/../../../fixtures/Core/LoginWorkMatrix.php'))->toBe(['passed' => 16]);
 });
 
 test('legacy verification fails closed when md5 is unavailable', function () {
@@ -167,5 +167,5 @@ test('legacy verification fails closed when md5 is unavailable', function () {
 	exec(escapeshellarg(PHP_BINARY) . ' -d disable_functions=md5 ' . escapeshellarg($fixture), $output, $status);
 
 	expect($status)->toBe(0)
-		->and(json_decode(implode("\n", $output), true, 512, JSON_THROW_ON_ERROR))->toBe(['passed' => 11]);
+		->and(json_decode(implode("\n", $output), true, 512, JSON_THROW_ON_ERROR))->toBe(['passed' => 16]);
 });

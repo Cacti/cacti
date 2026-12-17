@@ -30,6 +30,7 @@ $GLOBALS['fc_devices']      = [];
 $GLOBALS['fc_simple_perms'] = true;
 $GLOBALS['fc_auth_method']  = 1;
 $GLOBALS['fc_queries']      = [];
+$GLOBALS['fc_params']       = [];
 $GLOBALS['fc_device_calls'] = [];
 
 function auth_valid_user(int $user_id) : bool {
@@ -40,13 +41,13 @@ function read_config_option(string $name) : mixed {
 	return $name == 'auth_method' ? $GLOBALS['fc_auth_method'] : '';
 }
 
-function get_allowed_trees(bool $edit = false, bool $return_sql = false, string $sql_where = '', string $sql_order = 'name', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0) : array {
+function get_allowed_trees(bool $edit = false, bool $return_sql = false, string $sql_where = '', string $sql_order = 'name', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, array $sql_params = []) : array {
 	$total_rows = cacti_sizeof($GLOBALS['fc_trees']);
 
 	return $GLOBALS['fc_trees'];
 }
 
-function get_allowed_devices(string $sql_where = '', string $sql_order = 'description', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $device_id = 0) : array {
+function get_allowed_devices(string $sql_where = '', string $sql_order = 'description', string $sql_limit = '', int &$total_rows = 0, int $user_id = 0, int $device_id = 0, array $sql_params = []) : array {
 	$GLOBALS['fc_device_calls'][] = $user_id;
 
 	return $GLOBALS['fc_devices'];
@@ -64,14 +65,11 @@ function get_total_row_data(int $user_id, string $sql, array $params, string $ty
 	return 0;
 }
 
-function db_fetch_assoc(string $sql, bool $log = true) : array {
+function db_fetch_assoc_prepared(string $sql, array $params = [], bool $log = true) : array {
 	$GLOBALS['fc_queries'][] = $sql;
+	$GLOBALS['fc_params'][]  = $params;
 
 	return [];
-}
-
-function db_qstr(string $value) : string {
-	return "'" . $value . "'";
 }
 
 function __(string $text) : string {
@@ -94,9 +92,11 @@ function cacti_sizeof(mixed $value) : int {
 
 $source = file_get_contents(dirname(__DIR__, 4) . '/lib/auth.php');
 
-foreach (['get_allowed_tree_content', 'get_allowed_branches', 'get_allowed_sites'] as $function) {
-	if (preg_match('/^function ' . $function . '\(.*?^}\R/ms', $source, $matches) !== 1) {
-		throw new \RuntimeException('Unable to extract ' . $function . '() from lib/auth.php.');
+$database = file_get_contents(dirname(__DIR__, 4) . '/lib/database.php');
+
+foreach (['get_allowed_tree_content' => $source, 'get_allowed_branches' => $source, 'get_allowed_sites' => $source, 'db_in_params' => $database] as $function => $file) {
+	if (preg_match('/^function ' . $function . '\(.*?^}\R/ms', $file, $matches) !== 1) {
+		throw new \RuntimeException('Unable to extract ' . $function . '().');
 	}
 
 	eval('namespace AllowedTreeAndSiteFailClosedTest;' . $matches[0]);
@@ -108,6 +108,7 @@ beforeEach(function () : void {
 	$GLOBALS['fc_simple_perms'] = true;
 	$GLOBALS['fc_auth_method']  = 1;
 	$GLOBALS['fc_queries']      = [];
+	$GLOBALS['fc_params']       = [];
 	$GLOBALS['fc_device_calls'] = [];
 	$_SESSION[SESS_USER_ID]     = 5;
 });
@@ -132,7 +133,8 @@ test('tree content for a permitted tree is limited to enabled permitted trees', 
 
 	expect($GLOBALS['fc_queries'])->toHaveCount(1)
 		->and($GLOBALS['fc_queries'][0])->toContain("gt.enabled = 'on'")
-		->and($GLOBALS['fc_queries'][0])->toContain('gt.id IN (1)');
+		->and($GLOBALS['fc_queries'][0])->toContain('gt.id IN (?)')
+		->and($GLOBALS['fc_params'][0])->toBe([0, 1, 1]);
 });
 
 test('branches are empty and counted as zero without a permitted tree', function () : void {
@@ -175,8 +177,9 @@ test('sites are limited to permitted devices under per-device permissions', func
 	get_allowed_sites('', 'name', '', $total, 0, 2);
 
 	expect($GLOBALS['fc_device_calls'])->toBe([5, 5])
-		->and($GLOBALS['fc_queries'][0])->toContain('s.id=2')
-		->and($GLOBALS['fc_queries'][0])->toContain('h.id IN (4, 9)');
+		->and($GLOBALS['fc_queries'][0])->toContain('s.id = ?')
+		->and($GLOBALS['fc_queries'][0])->toContain('h.id IN (?, ?)')
+		->and($GLOBALS['fc_params'][0])->toBe([2, 4, 9]);
 });
 
 test('sites honour an explicit user id instead of returning nothing', function () : void {

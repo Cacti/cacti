@@ -68,6 +68,7 @@ function answers(array $answers = []) : void {
 		'cacti_sizeof'         => static fn ($value) => is_countable($value) ? count($value) : 0,
 		'array_rekey'          => static fn ($rows) => is_array($rows) ? array_combine(array_column($rows, 'id'), array_column($rows, 'id')) : [],
 		'db_in_clause'         => static fn (string $column, array $ids) => $column . ' IN (' . implode(',', $ids) . ')',
+		'db_in_params'         => static fn (array $ids) => [implode(', ', array_fill(0, count($ids), '?')), $ids],
 		'db_begin_transaction' => true,
 		'db_commit_transaction'=> true,
 		'db_execute'           => true,
@@ -111,7 +112,7 @@ api_device_remove(9);
 
 answers();
 api_device_remove_multi([9, 10]);
-\cacti_fixture_assert(in_array(['DELETE FROM automation_aggregate_graphs WHERE host_id IN (9,10)', []], statements('db_execute'), true),
+\cacti_fixture_assert(in_array(['DELETE FROM automation_aggregate_graphs WHERE host_id IN (?, ?)', [9, 10]], statements('db_execute_prepared'), true),
 	'removing several devices drops their aggregate ownership');
 
 // Automation builds aggregates from the poller, which has no session user.

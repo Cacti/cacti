@@ -66,6 +66,8 @@ const tablesorterJquery4 = content => content
 	.replace(/\( str && table\.config\.ignoreCase \?/g, '( table.config.ignoreCase ?');
 
 const postCopyTransforms = Object.freeze({
+	// daterangepicker 3.1.0 ships CRLF; keep the committed bundle's LF form.
+	'include/js/vendor/daterangepicker/daterangepicker.js': content => content.replace(/\r\n/g, '\n'),
 	'include/js/pace.js': content => {
 		const prototypeGuard = "if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;";
 		const bodyClass = "replace(/(pace-done )|/, 'pace-running ')";

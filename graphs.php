@@ -1308,9 +1308,16 @@ function get_current_graph_template(int $local_graph_id) : string {
 		[$local_graph_id]);
 
 	if ($task_items != '') {
-		$local_data_id = db_fetch_cell("SELECT DISTINCT local_data_id
-			FROM data_template_rrd
-			WHERE id IN($task_items)");
+		[$task_in, $task_params] = db_in_params(explode(',', $task_items));
+
+		if ($task_in !== '') {
+			$local_data_id = db_fetch_cell_prepared("SELECT DISTINCT local_data_id
+				FROM data_template_rrd
+				WHERE id IN ($task_in)",
+				$task_params);
+		} else {
+			$local_data_id = 0;
+		}
 	} else {
 		$local_data_id = 0;
 	}
@@ -1774,50 +1781,59 @@ function form_actions() : void {
 				}
 
 				// find out which (if any) data sources are being used by this graph, so we can tell the user
-				if (cacti_sizeof($iarray)) {
+				[$iarray_in, $iarray_params] = db_in_params($iarray);
+
+				if ($iarray_in !== '') {
 					$data_sources = array_rekey(
-						db_fetch_assoc('SELECT DISTINCT dtd.local_data_id, dtd.name_cache
+						db_fetch_assoc_prepared("SELECT DISTINCT dtd.local_data_id, dtd.name_cache
 							FROM data_template_data AS dtd
 							INNER JOIN data_template_rrd AS dtr
 							ON dtr.local_data_id=dtd.local_data_id
 							INNER JOIN graph_templates_item AS gti
 							ON dtr.id=gti.task_item_id
-							WHERE ' . array_to_sql_or($iarray, 'gti.local_graph_id') . '
-							AND dtd.local_data_id > 0'),
+							WHERE gti.local_graph_id IN ($iarray_in)
+							AND dtd.local_data_id > 0",
+							$iarray_params),
 						'local_data_id', ['local_data_id', 'name_cache']);
 
 					// data sources to delete
 					$data_array = array_keys($data_sources);
 
-					if (cacti_sizeof($data_array)) {
+					[$darray_in, $darray_params] = db_in_params($data_array);
+
+					if ($darray_in !== '') {
 						$not_deletable = array_rekey(
-							db_fetch_assoc('SELECT DISTINCT dtd.local_data_id
+							db_fetch_assoc_prepared("SELECT DISTINCT dtd.local_data_id
 								FROM data_template_data AS dtd
 								INNER JOIN data_template_rrd AS dtr
 								ON dtr.local_data_id=dtd.local_data_id
 								INNER JOIN graph_templates_item AS gti
 								ON dtr.id=gti.task_item_id
-								WHERE gti.local_graph_id NOT IN(' . implode(',', $iarray) . ')
+								WHERE gti.local_graph_id NOT IN ($iarray_in)
 								AND gti.local_graph_id NOT IN(SELECT local_graph_id FROM aggregate_graphs)
-								AND dtr.local_data_id IN(' . implode(',', $data_array) . ')
-								AND dtd.local_data_id > 0'),
+								AND dtr.local_data_id IN ($darray_in)
+								AND dtd.local_data_id > 0",
+								array_merge($iarray_params, $darray_params)),
 							'local_data_id', 'local_data_id');
 					} else {
 						$not_deletable = [];
 					}
 
-					if (cacti_sizeof($not_deletable)) {
+					[$nodel_in, $nodel_params] = db_in_params($not_deletable);
+
+					if ($nodel_in !== '') {
 						$data_sources = array_rekey(
-							db_fetch_assoc('SELECT DISTINCT dtd.local_data_id, dtd.name_cache
+							db_fetch_assoc_prepared("SELECT DISTINCT dtd.local_data_id, dtd.name_cache
 								FROM data_template_data AS dtd
 								INNER JOIN data_template_rrd AS dtr
 								ON dtr.local_data_id=dtd.local_data_id
 								INNER JOIN graph_templates_item AS gti
 								ON dtr.id=gti.task_item_id
-								WHERE gti.local_graph_id IN (' . implode(',', $iarray) . ')
+								WHERE gti.local_graph_id IN ($iarray_in)
 								AND gti.local_graph_id NOT IN(SELECT local_graph_id FROM aggregate_graphs)
-								AND dtr.local_data_id NOT IN (' . implode(',', $not_deletable) . ')
-								AND dtd.local_data_id > 0'),
+								AND dtr.local_data_id NOT IN ($nodel_in)
+								AND dtd.local_data_id > 0",
+								array_merge($iarray_params, $nodel_params)),
 							'local_data_id', ['local_data_id', 'name_cache']);
 					}
 				}

@@ -16,9 +16,9 @@
 
 $root = dirname(__DIR__, 4);
 
-test('db_column_exists quotes its LIKE term on the query connection (GHSA-rp5g)', function () use ($root) {
+test('db_column_exists quotes its column on the query connection (GHSA-rp5g)', function () use ($root) {
 	$s = file_get_contents($root . '/lib/database.php');
-	expect($s)->toContain('db_qstr($column, $db_conn)')
+	expect($s)->toContain("'SHOW columns FROM ' . \$table_sql . ' WHERE Field = ' . db_qstr(\$column, \$db_conn)")
 		->and($s)->not->toContain('LIKE \'$column\'');
 });
 

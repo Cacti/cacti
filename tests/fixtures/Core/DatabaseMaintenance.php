@@ -80,6 +80,7 @@ if (str_starts_with($scenario, 'upgrade')) {
 		]);
 } else {
 	cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_sizeof', __NAMESPACE__);
+	cacti_fixture_source_function($root . '/lib/database.php', 'db_is_safe_identifier', __NAMESPACE__);
 
 	foreach (['print_separator', 'table_structural_repair'] as $function) {
 		cacti_fixture_source_function($root . '/cli/repair_database.php', $function, __NAMESPACE__);

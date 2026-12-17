@@ -1996,19 +1996,19 @@ function xml_to_data_template(string $hash, array &$xml_array, array &$hash_cach
 
 				if ($legacy_template) {
 					// Correct max values in templates and data sources: GAUGE/ABSOLUTE (1,4)
-					db_execute("UPDATE data_template_rrd
+					db_execute_prepared("UPDATE data_template_rrd
 						SET rrd_maximum='U'
 						WHERE rrd_maximum = '0'
 						AND rrd_minimum = '0'
-						AND data_template_id = $data_template_id
-						AND data_source_type_id IN(1,4)");
+						AND data_template_id = ?
+						AND data_source_type_id IN(1,4)", [$data_template_id]);
 
 					// Correct min/max values in templates and data sources: DERIVE/DDERIVE (3,7)
-					db_execute("UPDATE data_template_rrd
+					db_execute_prepared("UPDATE data_template_rrd
 						SET rrd_maximum='U', rrd_minimum='U'
 						WHERE (rrd_maximum = '0' OR rrd_minimum = '0')
-						AND data_template_id = $data_template_id
-						AND data_source_type_id IN(3,7)");
+						AND data_template_id = ?
+						AND data_source_type_id IN(3,7)", [$data_template_id]);
 				}
 
 				$hash_cache['data_template_item'][$parsed_hash['hash']] = $data_template_rrd_id;
