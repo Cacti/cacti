@@ -381,7 +381,13 @@ if (!$master && $thread == 0) {
 			foreach ($workers as $worker) {
 				if (!function_exists('posix_kill') || cacti_process_still_running($worker['pid'])) {
 					$running++;
-				} else {
+				} elseif (db_fetch_cell_prepared('SELECT status
+					FROM automation_processes
+					WHERE network_id = ?
+					AND pid = ?
+					AND task!="tmaster"',
+					array($network_id, $worker['pid'])) == 'running') {
+					/* a worker that ended its task after the rows were read exited normally */
 					cacti_log(automation_get_pid() . ' WARNING: Automation Process ' . $worker['pid'] . " ended without finishing for Network ID: $network_id", true, 'AUTOM8');
 
 					endTask($network_id, $worker['pid']);

@@ -14,6 +14,8 @@ namespace NetworkMasterMonitorFixture;
  *   dead     - the worker died while its row still says running
  *   no-posix - as alive, on a host without posix_kill(), where
  *              cacti_process_still_running() always reports false
+ *   exits    - the worker ends its task and exits after the master read its
+ *              row, before the master checks the process
  */
 
 require dirname(__DIR__) . '/Helpers/SourceSlice.php';
@@ -50,6 +52,9 @@ function db_fetch_cell_prepared(string $sql, array $params = []): string|int {
 	if (str_contains($sql, 'SELECT command')) {
 		return 'start';
 	}
+	if (str_contains($sql, 'SELECT status')) {
+		return $GLOBALS['worker']['status'];
+	}
 	if (str_contains($sql, 'count(*)') || str_contains($sql, 'COUNT(*)')) {
 		return count(running_workers());
 	}
@@ -72,6 +77,10 @@ function db_execute_prepared(string $sql, array $params = []): bool {
 }
 
 function cacti_process_still_running(mixed $pid): bool {
+	if ($GLOBALS['scenario'] === 'exits') {
+		$GLOBALS['worker']['status'] = 'done';
+		return false;
+	}
 	return $GLOBALS['scenario'] === 'alive' && (int) $pid === $GLOBALS['worker']['pid'];
 }
 

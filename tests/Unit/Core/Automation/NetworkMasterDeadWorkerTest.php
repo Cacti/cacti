@@ -34,3 +34,10 @@ test('without posix_kill the network master trusts the task table and waits', fu
 		->and($result['finished'])->toBe([])
 		->and($result['logs'])->toBe([]);
 });
+
+test('a worker that finishes while the master checks it is not reported as ended without finishing', function () use ($probe): void {
+	$result = cacti_test_isolated_probe($probe, ['exits']);
+	expect($result['stuck'])->toBeFalse()
+		->and($result['finished'])->toBe([])
+		->and(implode("\n", $result['logs']))->not->toContain('ended without finishing');
+});
