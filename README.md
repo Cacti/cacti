@@ -14,6 +14,8 @@ Cacti is an open-source network monitoring and graphing platform built on RRDtoo
 
 It provides a scalable framework to collect, store, and visualize time-series data from network devices, servers, and applications.
 
+Cacti has more than two decades of public history. Ian Berry made the [first commit](https://github.com/Cacti/cacti/commit/eb59dd520f710a827967399984773f133550c132) in this repository, "Initial revision", on May 18, 2002, and [development continues today](https://github.com/Cacti/cacti/commits).
+
 Core capabilities include:
 
 - Automated device discovery
