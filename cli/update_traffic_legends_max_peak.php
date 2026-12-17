@@ -23,71 +23,68 @@
  +-------------------------------------------------------------------------+
 */
 
-if (PHP_SAPI !== 'cli') {
-	exit(1);
-}
+require(__DIR__ . '/../include/cli_check.php');
 
-$traffic_apply = false;
-$traffic_preview = false;
+/* process calling arguments */
+$parms = $_SERVER['argv'];
+array_shift($parms);
+
+$traffic_apply      = false;
+$traffic_preview    = false;
 $traffic_batch_size = 100;
 
-foreach (array_slice($_SERVER['argv'], 1) as $argument) {
-	if ($argument === '--help' || $argument === '-h') {
-		print <<<'HELP'
-Show Max average and Max peak on stock interface traffic graphs.
+if (cacti_sizeof($parms)) {
+	foreach($parms as $parameter) {
+		[$arg, $value] = cacti_cli_parse_argument($parameter);
 
-Usage: php cli/update_traffic_legends_max_peak.php [--dry-run | --apply] [--batch-size=N]
+		switch ($arg) {
+			case '--apply':
+				$traffic_apply = true;
+				break;
+			case '--dry-run':
+				$traffic_preview = true;
+				break;
+			case '--batch-size':
+				if (!preg_match('/^[1-9][0-9]{0,3}$/D', $value) || (int) $value > 1000) {
+					print "ERROR: Invalid Batch Size '$value'.  It must be between 1 and 1000\n\n";
+					display_help();
+					exit(1);
+				}
 
-A short burst can disappear into a longer average. Max average shows the
-highest average (formerly Maximum). Max peak shows the highest value on
-the MAX line for the same period. Both can match at the polling interval
-or if Cacti falls back to AVERAGE because the RRD has no MAX archive.
-The polling interval limits how much detail the graph can show.
-
-  --dry-run       List changes without saving them (default).
-  --apply         Update matching templates and their existing graphs.
-  --batch-size=N  Read 1 to 1000 graph IDs at a time (default 100).
-  --help, -h      Show this help without connecting to Cacti.
-
-Covers the standard bits/sec, bits/sec (95th), bits/sec (BW), bytes/sec and
-bytes/sec (BW) templates. New graphs inherit the updated template. Unknown
-layouts are skipped. RRD history, data sources and polling are unchanged.
-This command updates the installed definitions only. Reimporting a stock
-package may restore its original labels. Preview again after an import.
-
-WARNING: Back up the Cacti database and check the preview before using --apply.
-Do not edit graphs or import templates during the update. Each template and
-graph commits separately. If interrupted, rerun the command to resume.
-
-HELP;
-		exit(0);
-	} elseif ($argument === '--apply') {
-		$traffic_apply = true;
-	} elseif ($argument === '--dry-run') {
-		$traffic_preview = true;
-	} elseif (preg_match('/^--batch-size=([1-9][0-9]{0,3})$/D', $argument, $match) && (int) $match[1] <= 1000) {
-		$traffic_batch_size = (int) $match[1];
-	} else {
-		fwrite(STDERR, "Unknown or invalid argument: $argument\n");
-		exit(1);
+				$traffic_batch_size = (int) $value;
+				break;
+			case '--version':
+			case '-V':
+			case '-v':
+				display_version();
+				exit(0);
+			case '--help':
+			case '-H':
+			case '-h':
+				display_help();
+				exit(0);
+			default:
+				print 'ERROR: Invalid Parameter ' . $parameter . "\n\n";
+				display_help();
+				exit(1);
+		}
 	}
 }
 
 if ($traffic_apply && $traffic_preview) {
-	fwrite(STDERR, "Choose --apply or --dry-run, not both.\n");
+	print "ERROR: Choose --apply or --dry-run, not both\n\n";
+	display_help();
 	exit(1);
 }
 
 if ($traffic_apply) {
-	fwrite(STDERR, "WARNING: --apply changes matching traffic templates and existing graphs in the Cacti database.\n");
-	fwrite(STDERR, "Back up the database first. Do not edit graphs or import templates during this run.\n");
-	fwrite(STDERR, "Each change commits separately. RRD files are untouched.\n");
+	print "WARNING: --apply changes matching traffic templates and existing graphs in the Cacti database.\n";
+	print "WARNING: Back up the database first. Do not edit graphs or import templates during this run.\n";
+	print "NOTE: Each change commits separately. RRD files are untouched.\n";
 } else {
-	print "Preview only. No changes will be saved.\n";
+	print "NOTE: Preview only. No changes will be saved.\n";
 	print "WARNING: Back up the Cacti database and check this list before running with --apply.\n";
 }
-
-require __DIR__ . '/../include/cli_check.php';
 
 if ($config['poller_id'] > 1) {
 	if (!is_object($remote_db_cnn_id ?? null) || !db_switch_remote_to_main()) {
@@ -420,4 +417,43 @@ function update_interface_traffic_legends($apply = false, $batch_size = 100, $re
 		} while (count($graphs) === $batch_size);
 	}
 	return $counts;
+}
+
+/**
+ * Displays version information. Used as part of Cacti's CLI functionality.
+ *
+ * @return void No value is returned.
+ */
+function display_version() {
+	$version = get_cacti_cli_version();
+	print "Cacti Traffic Legend Max Peak Update Utility, Version $version, " . COPYRIGHT_YEARS . "\n";
+}
+
+/**
+ * Displays the usage of the function. Used as part of Cacti's CLI functionality.
+ *
+ * @return void No value is returned.
+ */
+function display_help() {
+	display_version();
+
+	print "\nusage: update_traffic_legends_max_peak.php [--dry-run | --apply] [--batch-size=N]\n\n";
+	print "A utility to show Max average and Max peak on the stock interface traffic Graphs.\n\n";
+	print "A short burst can disappear into a longer average.  Max average shows the\n";
+	print "highest average (formerly Maximum).  Max peak shows the highest value on the\n";
+	print "MAX line for the same period.  Both can match at the polling interval or if\n";
+	print "Cacti falls back to AVERAGE because the RRD has no MAX archive.  The polling\n";
+	print "interval limits how much detail the Graph can show.\n\n";
+	print "Optional:\n";
+	print "    --dry-run      - List changes without saving them (default)\n";
+	print "    --apply        - Update matching Graph Templates and their existing Graphs\n";
+	print "    --batch-size=N - Read 1 to 1000 Graph IDs at a time (default 100)\n\n";
+	print "Covers the standard bits/sec, bits/sec (95th), bits/sec (BW), bytes/sec and\n";
+	print "bytes/sec (BW) Graph Templates.  New Graphs inherit the updated Graph Template.\n";
+	print "Unknown layouts are skipped.  RRD history, Data Sources and polling are unchanged.\n";
+	print "This command updates the installed definitions only.  Reimporting a stock\n";
+	print "package may restore its original labels.  Preview again after an import.\n\n";
+	print "WARNING: Back up the Cacti database and check the preview before using --apply.\n";
+	print "Do not edit Graphs or import Graph Templates during the update.  Each Graph\n";
+	print "Template and Graph commits separately.  If interrupted, rerun the command to resume.\n\n";
 }

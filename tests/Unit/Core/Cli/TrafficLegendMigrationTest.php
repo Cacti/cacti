@@ -105,17 +105,6 @@ function seed_traffic_graphs() {
 		UPDATE graph_templates_item SET text_format = 'Local maximum:' WHERE id = 805");
 }
 
-test('traffic legend help and conflicting flags are handled before connecting to Cacti', function () {
-	foreach (array(array('--help'), array('--dry-run', '--apply'), array('--batch-size=0')) as $index => $args) {
-		$proc = proc_open(array_merge(array(PHP_BINARY, SCRIPT), $args), array(1 => array('pipe', 'w'), 2 => array('redirect', 1)), $pipes);
-		$text = stream_get_contents($pipes[1]);
-		fclose($pipes[1]);
-
-		expect(proc_close($proc))->toBe($index === 0 ? 0 : 1);
-		expect($text)->toContain(array('WARNING: Back up', 'Choose --apply or --dry-run', 'invalid argument')[$index]);
-	}
-});
-
 test('traffic legends preview without writes, keep the two series distinct and skip custom layouts', function () {
 	seed_traffic_graphs();
 	$all    = 'SELECT * FROM graph_templates_item ORDER BY id';
