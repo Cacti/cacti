@@ -3231,6 +3231,10 @@ function data_query_duplicate($_data_query_id, $data_query_name) {
 
 	$data_query_id = sql_save($save, 'snmp_query');
 
+	if (!$data_query_id) {
+		return false;
+	}
+
 	$_snmp_query_graph = db_fetch_assoc_prepared('SELECT *
 		FROM snmp_query_graph
 		WHERE snmp_query_id = ?',
@@ -3243,6 +3247,10 @@ function data_query_duplicate($_data_query_id, $data_query_name) {
 			$save['hash']          = generate_hash();
 			$save['snmp_query_id'] = $data_query_id;
 			$sqg_id = sql_save($save, 'snmp_query_graph');
+
+			if (!$sqg_id) {
+				return false;
+			}
 
 			$_snmp_query_graph_rrd = db_fetch_assoc_prepared('SELECT *
 				FROM snmp_query_graph_rrd
@@ -3293,8 +3301,8 @@ function data_query_duplicate($_data_query_id, $data_query_name) {
 				}
 			}
 		}
-
-		return $data_query_id;
 	}
+
+	return $data_query_id;
 }
 
