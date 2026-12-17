@@ -38,6 +38,9 @@ require_once($config['base_path'] . '/lib/dsstats.php');
 require_once($config['base_path'] . '/lib/rrdcheck.php');
 require_once($config['base_path'] . '/lib/rrd.php');
 
+/* seconds a launched child may take to bootstrap and register before the parent presumes it lost */
+define('BOOST_CHILD_START_GRACE', 60);
+
 /* get the boost polling cycle */
 $max_run_duration = read_config_option('boost_rrd_update_max_runtime');
 
@@ -1009,6 +1012,7 @@ function boost_drain_archive($table) {
 	}
 
 	cacti_log('INFO: Boost spawning child processes for oldest archive ' . $table . '.', true, 'BOOST');
+	$launch_time       = time();
 	$expected_children = boost_launch_children();
 
 	if ($expected_children < 1) {
@@ -1028,6 +1032,16 @@ function boost_drain_archive($table) {
 		if ($running_children === 0) {
 			if ($completed_children >= $expected_children) {
 				break;
+			}
+
+			/* a launched child only becomes visible once it has bootstrapped and registered */
+			if (time() - $launch_time < BOOST_CHILD_START_GRACE) {
+				boost_debug(sprintf('Waiting for %s of %s launched children to register.',
+					$expected_children - $completed_children,
+					$expected_children));
+				sleep(2);
+
+				continue;
 			}
 
 			cacti_log('WARNING: Boost child exited without recording completion; retaining archive table ' . $table . '.', true, 'BOOST');

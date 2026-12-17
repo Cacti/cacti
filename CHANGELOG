@@ -441,6 +441,7 @@ Cacti CHANGELOG
 -issue#9901: Keep encoded characters in page addresses, so that a filter with an ampersand survives a refresh
 -issue#9914: Refresh Device system information, including uptime, every 10 minutes instead of every 4 hours
 -issue#9914: Record the uptime an Uptime Goes Backwards check reads on the Device every poll, on the main server too from a Remote Data Collector
+-issue#9997: Let a Boost child take up to a minute to register before its archive is retained, and read the process registry shape without scanning every table, so a slow registration no longer replays the oldest archive every cycle
 -issue: Accept a main poller address resolved through the hosts file in remote_agent.php
 -issue: Accept a negative Unit Exponent Value when drawing a graph
 -issue: Accept only the offered aggregate graph types

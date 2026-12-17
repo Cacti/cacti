@@ -3576,17 +3576,19 @@ function cacti_process_still_running($pid) {
  *   hostname columns, or an empty array when the table cannot be read.
  */
 function cacti_process_registry_table_state() {
+	/* literal schema and table predicates let the server open only this table's metadata;
+	 * correlating on the outer row scans every table in the schema */
 	$state = db_fetch_row("SELECT t.ENGINE AS engine,
 		(SELECT COUNT(*)
 			FROM information_schema.STATISTICS AS s
-			WHERE s.TABLE_SCHEMA = t.TABLE_SCHEMA
-			AND s.TABLE_NAME = t.TABLE_NAME
+			WHERE s.TABLE_SCHEMA = SCHEMA()
+			AND s.TABLE_NAME = 'processes'
 			AND s.INDEX_NAME = 'task'
 			AND s.NON_UNIQUE = 0) AS task_key,
 		(SELECT COUNT(*)
 			FROM information_schema.COLUMNS AS c
-			WHERE c.TABLE_SCHEMA = t.TABLE_SCHEMA
-			AND c.TABLE_NAME = t.TABLE_NAME
+			WHERE c.TABLE_SCHEMA = SCHEMA()
+			AND c.TABLE_NAME = 'processes'
 			AND c.COLUMN_NAME = 'hostname') AS hostname_column
 		FROM information_schema.TABLES AS t
 		WHERE t.TABLE_SCHEMA = SCHEMA()
@@ -3671,6 +3673,8 @@ function cacti_process_registry_ensure_table() {
 	if (cacti_process_registry_table_is_current($state)) {
 		$ready = true;
 
+		cacti_process_registry_has_hostname(true);
+
 		return true;
 	}
 
@@ -3727,8 +3731,12 @@ function cacti_process_registry_ensure_table() {
 
 	if (!$ready) {
 		cacti_log('WARNING: Unable to convert the process registry table to InnoDB with a unique task key and host name.  Two processes may register the same task.', false, 'POLLER');
-	} elseif ($changed) {
-		cacti_log('NOTE: Process registry table converted to InnoDB with a unique task key and host name', false, 'POLLER');
+	} else {
+		cacti_process_registry_has_hostname(true);
+
+		if ($changed) {
+			cacti_log('NOTE: Process registry table converted to InnoDB with a unique task key and host name', false, 'POLLER');
+		}
 	}
 
 	return $ready;
@@ -3742,10 +3750,16 @@ function cacti_process_registry_ensure_table() {
  * registered. Only a positive answer is kept, as the column is never removed. Used as part of
  * Cacti's lib functionality.
  *
+ * @param bool $known True when the caller has just proven the column exists.
+ *
  * @return bool True when the table has the hostname column.
  */
-function cacti_process_registry_has_hostname() {
+function cacti_process_registry_has_hostname($known = false) {
 	static $present = false;
+
+	if ($known) {
+		$present = true;
+	}
 
 	if (!$present) {
 		$state   = cacti_process_registry_table_state();
