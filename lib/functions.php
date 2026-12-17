@@ -5964,7 +5964,7 @@ function draw_navigation_text(string $type = 'url') : string {
 				$tree_name = db_fetch_cell_prepared('SELECT name
 					FROM graph_tree
 					WHERE id = ?
-					AND enabled = "on"',
+					AND enabled = \'on\'',
 					[$tree_id]);
 			} else {
 				$tree_name = '';

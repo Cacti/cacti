@@ -1575,7 +1575,7 @@ function is_tree_item_allowed(int $item_id) : bool {
 		INNER JOIN graph_tree AS gt
 		ON gt.id = gti.graph_tree_id
 		WHERE gti.id = ?
-		AND gt.enabled = "on"',
+		AND gt.enabled = \'on\'',
 		[$item_id]);
 
 	if (!is_array($item) || !cacti_sizeof($item) || !is_tree_allowed($item['graph_tree_id'])) {
