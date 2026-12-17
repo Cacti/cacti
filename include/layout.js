@@ -3697,6 +3697,13 @@ function ajaxAnchors() {
 		return false;
 	});
 
+	// Plugins give their Cancel buttons this class instead of an inline handler.
+	// Without data-url the button returns to the page that shows it.
+	$(document).rebind('click.cactiReturnTo', '.cactiReturnTo', function (event) {
+		event.preventDefault();
+		cactiReturnTo($(this).attr('data-url') || location.pathname + location.search);
+	});
+
 	$('a.pic, a.linkOverDark, a.linkEditMain, a.console, a.hyperLink, a.tab').not('[href^="http"], [href^="https"], [href^="#"], [href^="mailto"], [target="_blank"]').not('.cactiPostAction').rebind('click', function (event) {
 		if (!shouldCaptureClick(event)) {
 			return;
