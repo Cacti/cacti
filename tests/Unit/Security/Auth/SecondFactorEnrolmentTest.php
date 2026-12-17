@@ -59,6 +59,11 @@ function auth_throttle_attempt(string $action, string $account, string $realm, ?
 function auth_throttle_clear(string $action, string $account, string $realm, ?int $userId = null) : void {
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('enrolment_secret', 'enrolment_writes');
+});
+
 beforeEach(function () : void {
 	$GLOBALS['enrolment_writes'] = [];
 });
@@ -79,4 +84,8 @@ test('a code for the enrolled secret turns the second factor on', function () : 
 
 	expect(json_decode(verify_2fa(7, $code), true)['status'])->toBe(200)
 		->and($GLOBALS['enrolment_writes'])->toBe([['on', 7]]);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

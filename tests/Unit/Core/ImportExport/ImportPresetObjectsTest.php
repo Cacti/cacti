@@ -44,6 +44,11 @@ function import_preset_log_quietly(callable $callback): mixed {
 	return $result;
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('ignorable_hashes', 'import_debug_info', 'import_messages', 'preview_only');
+});
+
 beforeEach(function (): void {
 	$this->conn  = new TemplateExchangePDO();
 	$this->prior = template_exchange_wire($this->conn, ['preview_only', 'import_messages', 'import_debug_info', 'ignorable_hashes']);
@@ -398,4 +403,8 @@ describe('xml_detect_ignorable_hash_cache', function () {
 
 		expect(xml_detect_ignorable_hash_cache(str_repeat('0', 32), $xml))->toBeFalse();
 	});
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

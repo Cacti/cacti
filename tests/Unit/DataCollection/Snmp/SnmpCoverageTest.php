@@ -178,6 +178,11 @@ if (!function_exists('cacti_decrypt_secret')) {
 
 require_once dirname(__DIR__, 4) . '/lib/snmp.php';
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('banned_snmp_strings', 'snmp_auth_cache_loaded', 'snmp_auth_cache_map', 'snmp_auth_protocols', 'snmp_coverage_config', 'snmp_coverage_debug', 'snmp_coverage_host_by_id', 'snmp_coverage_host_queries', 'snmp_coverage_host_rows', 'snmp_coverage_item_rows', 'snmp_coverage_logs', 'snmp_coverage_reject_ip', 'snmp_error', 'snmp_priv_protocols');
+});
+
 test('uptime selection rejects wall-clock engine times and preserves wrap handling', function () : void {
 	$now = 1784363931;
 
@@ -1013,4 +1018,8 @@ test('script data query SNMP fields read each device once per worker', function 
 	expect($GLOBALS['snmp_coverage_host_queries'])->toBe(1028);
 
 	unset($GLOBALS['snmp_coverage_host_by_id'], $GLOBALS['snmp_coverage_host_queries']);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

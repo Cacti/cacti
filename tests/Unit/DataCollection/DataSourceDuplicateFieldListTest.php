@@ -17,6 +17,11 @@
  * each save, so the stubs do not leak into the rest of the suite.
  */
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('committed', 'saves');
+});
+
 test('duplicating a data template skips the RRD path without changing the shared field list', function () {
 	$stub = <<<'PHP'
 <?php
@@ -108,4 +113,8 @@ PHP;
 		->and($result['fields'])->toBe(['name', 'data_source_path'])
 		->and($result['saved'])->toContain('name')
 		->and($result['saved'])->not->toContain('data_source_path');
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

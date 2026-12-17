@@ -69,6 +69,11 @@ function lockout_csrf_define_probe(): void {
 
 lockout_csrf_define_probe();
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('no_http_headers');
+});
+
 beforeEach(function () {
 	global $no_http_headers, $config;
 
@@ -150,4 +155,8 @@ test('the process-list page offset is clamped against negative LIMIT offsets', f
 	// or negative page cannot produce a negative SQL LIMIT offset. Matched with
 	// tolerant whitespace so reformatting doesn't break this on exact spacing.
 	expect(preg_match_all('/max\(\s*1\s*,\s*\(int\)\s*grv\(\s*\'page\'\s*\)\s*\)/', $src))->toBe(2);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

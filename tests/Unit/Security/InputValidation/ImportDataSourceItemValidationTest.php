@@ -130,6 +130,11 @@ function shipped_data_source_item_values() : array {
 	return $values;
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('import_debug_info', 'import_messages', 'legacy_template', 'preview_only', 'struct_data_source', 'struct_data_source_item');
+});
+
 test('every data source name in the shipped packages is accepted', function () {
 	$names = shipped_data_source_item_values();
 
@@ -322,4 +327,8 @@ test('an injected minimum aborts the item loop', function () {
 
 	expect($result)->toBeFalse();
 	expect($GLOBALS['import_messages'])->toContain(45);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

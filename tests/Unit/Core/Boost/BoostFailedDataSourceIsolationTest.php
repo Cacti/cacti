@@ -7,6 +7,11 @@ beforeAll(function (): void {
 	$GLOBALS['boost_isolation_verdict'] = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/Fixtures/Core/Boost/FailedDataSourceIsolation.php');
 });
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('boost_isolation_verdict');
+});
+
 test('a rejected data source is parked and the rest of its shard is acknowledged', function (): void {
 	$r = $GLOBALS['boost_isolation_verdict']['isolate'];
 
@@ -77,4 +82,8 @@ test('the parent drops archive tables only after the failed data sources are car
 		->and($v['parent_keeps']['dropped'])->toBeEmpty()
 		->and($v['parent_keeps']['logs'])->toContain('WARNING: Boost could not carry failed data sources forward; leaving archive tables in place for the next run to pick up.')
 		->and($v['parent_incomplete']['dropped'])->toBeEmpty();
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

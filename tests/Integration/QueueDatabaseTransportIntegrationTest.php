@@ -34,6 +34,11 @@ require_once dirname(__DIR__, 2) . '/lib/database.php';
 require_once dirname(__DIR__, 2) . '/lib/plugins.php';
 require_once dirname(__DIR__, 2) . '/lib/api_queue.php';
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('affected_rows', 'database_details', 'database_log', 'database_total_queries', 'error_logged');
+});
+
 beforeEach(function () {
 	$dsn = getenv('CACTI_QUEUE_TEST_DSN');
 
@@ -1220,3 +1225,7 @@ function queue_test_envelope(array $payload, int $priority = 50, int $max_attemp
 		[new CactiQueueStamp('reports', $priority, $max_attempts)]
 	);
 }
+
+afterEach(function () : void {
+	$this->restoreGlobals();
+});

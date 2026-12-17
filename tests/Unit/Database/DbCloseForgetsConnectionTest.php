@@ -67,6 +67,11 @@ const DB_CLOSE_FORGETS_GLOBALS = [
 	'error_logged',
 ];
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('database_details', 'database_persist', 'error_logged');
+});
+
 beforeEach(function () {
 	// later tests use the real connection globals, so restore them afterwards
 	$GLOBALS['db_close_forgets_saved'] = [];
@@ -162,4 +167,8 @@ test('closing with no default connection changes nothing (#9080)', function () {
 
 	expect(db_close())->toBeFalse()
 		->and($GLOBALS['database_details'])->toHaveCount(1);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

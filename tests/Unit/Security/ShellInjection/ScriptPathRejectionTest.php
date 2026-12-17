@@ -32,6 +32,11 @@ if (!function_exists(__NAMESPACE__ . '\\get_full_script_path')) {
 	\cacti_fixture_source_function($root . '/lib/functions.php', 'get_full_test_script_path', __NAMESPACE__);
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('script_path_rejection');
+});
+
 beforeEach(function () {
 	$GLOBALS['script_path_rejection'] = [
 		'rows'   => [],
@@ -88,4 +93,8 @@ test('callers skip a script data source whose command could not be built (#8591)
 
 	expect($utility)->toMatch('/if \(\$script_path !== false\) \{\s*\$poller_items\[\] = api_poller_cache_item_add\(/')
 		->and($functions)->toMatch('/\$script_path = get_full_test_script_path\(\$data_template_id, \$host_id\);\s*dsv_log\(\'script_path\', \$script_path\);\s*if \(\$script_path === false\) \{\s*return false;/');
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

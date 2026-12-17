@@ -72,6 +72,11 @@ function upsd_script_database(callable $body): void {
 	}
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('called_by_script_server');
+});
+
 test('a UPS on line power returns its watts, status and thresholds', function () {
 	upsd_script_database(function () {
 		expect(ss_upsd('upsd_watts', 1))->toBe('load_watts:180 nominal_power:900')
@@ -178,4 +183,8 @@ test('a NUT UPS without time on battery reports 0 on line power and U on battery
 		expect(ss_upsd('upsd_power_status', 4))->toBe('on_battery:0 time_on_batt:0')
 			->and(ss_upsd('upsd_power_status', 5))->toBe('on_battery:1 time_on_batt:U');
 	});
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

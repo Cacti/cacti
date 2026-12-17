@@ -31,6 +31,11 @@ require_once dirname(__DIR__, 4) . '/lib/utility.php';
 // satisfy while leaving the triage helpers callable.
 require_once dirname(__DIR__, 4) . '/support.php';
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('poller_options');
+});
+
 beforeEach(function () {
 	global $_CACTI_REQUEST;
 
@@ -396,3 +401,7 @@ test('support_tail_severity returns nothing when the file cannot be opened', fun
 		unlink($file);
 	}
 })->skip(function_exists('posix_getuid') && posix_getuid() === 0, 'root bypasses file read permissions');
+
+afterEach(function () : void {
+	$this->restoreGlobals();
+});

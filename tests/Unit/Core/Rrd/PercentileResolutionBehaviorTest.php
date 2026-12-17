@@ -46,6 +46,11 @@ if (preg_match('/function variable_nth_percentile\(.*?^}\R/ms', $source, $matche
 
 eval('namespace PercentileResolutionBehaviorTest;' . $matches[0]); // nosemgrep: php.lang.security.eval-use.eval-use
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('graph_item_types', 'percentile_fetch_requests');
+});
+
 beforeEach(function () use (&$savedGlobals): void {
 	foreach (['graph_item_types', 'percentile_fetch_requests'] as $name) {
 		$savedGlobals[$name] = [
@@ -116,4 +121,8 @@ test('invalid and empty percentile tokens fail without fetching', function (): v
 	expect(variable_nth_percentile($empty, $graph, $item, $items, 100, 1000, 300))->toBe('0')
 		->and(variable_nth_percentile($bad, $graph, $item, $items, 100, 1000, 300))->toBe('-1')
 		->and($GLOBALS['percentile_fetch_requests'])->toBe([]);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

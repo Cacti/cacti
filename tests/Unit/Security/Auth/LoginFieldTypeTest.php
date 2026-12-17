@@ -35,6 +35,11 @@ function sanitize_search_string(string $string) : string {
 	return $string;
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('login_field_username');
+});
+
 test('a username posted as a list is read as empty', function () : void {
 	$GLOBALS['login_field_username'] = ['alice'];
 
@@ -82,3 +87,7 @@ test('a realm posted as a list is read as the local realm', function (string $pa
 	expect($result['session_user'])->toBe($session_user)
 		->and($result['credential_checks'])->toBe(1);
 })->with([['secret', 7], ['wrong', null]]);
+
+afterEach(function () : void {
+	$this->restoreGlobals();
+});

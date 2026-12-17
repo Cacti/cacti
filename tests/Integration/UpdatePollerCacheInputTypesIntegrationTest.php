@@ -131,6 +131,11 @@ function input_types_wire(PDO $conn) : void {
 	$GLOBALS['config'][OPTIONS_CLI] = [];
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('data_query_xml_arrays', 'database_total_queries');
+});
+
 beforeEach(function () {
 	$this->global_state = [];
 
@@ -325,4 +330,8 @@ test('a flush with no data source ids for a disabled remote poller still warns o
 	expect($rows)->toBe(['load', 'stale'])
 		->and(array_keys($messages))->toBe(['poller_down_2'])
 		->and($messages['poller_down_2']['message'])->toContain('Remote Poller 2 is Down');
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

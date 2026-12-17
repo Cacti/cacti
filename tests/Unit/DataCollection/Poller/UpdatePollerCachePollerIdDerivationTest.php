@@ -30,6 +30,11 @@ $source = file_get_contents(dirname(__DIR__, 4) . '/lib/utility.php');
 
 preg_match('/\$poller_id \?\?= .*?\]\);\n/s', $source, $block);
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('__update_poller_cache_derive_calls', '__update_poller_cache_derive_last_params');
+});
+
 test('the poller_id derivation block is present in update_poller_cache()', function () use ($block) {
 	expect($block)->not->toBeEmpty();
 });
@@ -105,4 +110,8 @@ test('lib/utility.php threads poller_id through to update_poller_cache() at ever
 
 	$apiDevice = file_get_contents($root . '/lib/api_device.php');
 	expect($apiDevice)->toContain("update_poller_cache(\$data_source['id'], false, \$poller_id)");
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

@@ -36,6 +36,11 @@ class DbInsertBatchRecordingPDO extends FakeMySQLPDO {
 	}
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('database_last_error');
+});
+
 beforeEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
@@ -193,4 +198,8 @@ test('a failing chunk stops the batch and reports the rows already written', fun
 		->and(count($this->conn->statements))->toBe(2)
 		->and(db_insert_batch_test_rows($this->conn))->toBe([[1, 'a', null], [2, 'b', null]])
 		->and(db_affected_rows($this->conn))->toBe(2);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

@@ -100,6 +100,11 @@ PHP;
 	return json_decode(implode("\n", $output), true);
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('inserts');
+});
+
 test('reports_add_graphs stores the integer timespan of a new graph item', function () {
 	$out = _reports_add_item('graphs');
 
@@ -115,4 +120,8 @@ test('reports_add_devices stores the integer timespan of each new device item', 
 		->and($out['inserts'])->toHaveCount(1)
 		->and($out['inserts'][0])->toContain(7)
 		->and($out['inserts'][0])->toContain('left');
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

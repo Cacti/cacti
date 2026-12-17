@@ -21,6 +21,11 @@
 
 $repoRoot = dirname(__DIR__, 4);
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('updates');
+});
+
 describe('scheduler start time', function () use ($repoRoot) {
 	it('does not start a schedule whose start_at was never set (#9386)', function () use ($repoRoot) {
 		$constants = var_export($repoRoot . '/include/global_constants.php', true);
@@ -67,4 +72,8 @@ describe('scheduler start time', function () use ($repoRoot) {
 			'real_start'   => true,
 		]);
 	});
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

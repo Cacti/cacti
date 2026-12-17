@@ -28,6 +28,11 @@ function dsstats_create_partition_from_table(string $table_name, string $suffix)
 // poller_dsstats.php runs when it is loaded, so load its partition naming alone
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/poller_dsstats.php', 'dsstats_create_partitions', __NAMESPACE__);
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('dsstats_partitions');
+});
+
 beforeEach(function () {
 	$this->pdo = dsstats_test_connect();
 
@@ -59,3 +64,7 @@ test('the best partition is the one that holds the start of the range', function
 	'ISO week' => [mktime(12, 0, 0, 12, 30, 2024), 3 * 86400, 'data_source_stats_weekly_v2025001'],
 	'month'    => [mktime(12, 0, 0, 2, 3, 2025), 20 * 86400, 'data_source_stats_monthly_v2025002'],
 ]);
+
+afterEach(function () : void {
+	$this->restoreGlobals();
+});

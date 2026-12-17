@@ -58,6 +58,11 @@ require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/ldap.php', 'cacti_ldap_auth', __NAMESPACE__);
 cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/ldap.php', 'cacti_ldap_search_dn', __NAMESPACE__);
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('ldap_failover_attempts', 'ldap_failover_up');
+});
+
 beforeEach(function () : void {
 	$GLOBALS['ldap_failover_attempts'] = [];
 	$GLOBALS['ldap_failover_up']       = ['second'];
@@ -88,4 +93,8 @@ test('the last error is returned when no server answers', function () : void {
 
 	expect(cacti_ldap_auth('user', 'secret', 'cn=<username>', 'first second')['error_num'])->toBe(9)
 		->and(array_column($GLOBALS['ldap_failover_attempts'], 0))->toBe(['first', 'second']);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

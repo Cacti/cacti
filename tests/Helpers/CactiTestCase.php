@@ -22,6 +22,8 @@ use PHPUnit\Framework\TestCase;
 abstract class CactiTestCase extends TestCase {
 	private array $globalState = [];
 
+	private array $savedGlobals = [];
+
 	protected function setUp() : void {
 		parent::setUp();
 
@@ -54,5 +56,29 @@ abstract class CactiTestCase extends TestCase {
 		}
 
 		parent::tearDown();
+	}
+
+	/**
+	 * Remember globals a test file writes beyond the ones setUp() saves, so
+	 * restoreGlobals() can put them back. Call it first in beforeEach(),
+	 * before any setup writes them.
+	 */
+	protected function saveGlobals(string ...$names) : void {
+		foreach ($names as $name) {
+			$this->savedGlobals[$name] = [array_key_exists($name, $GLOBALS), $GLOBALS[$name] ?? null];
+		}
+	}
+
+	/** Put back the globals saveGlobals() remembered; call it in afterEach(). */
+	protected function restoreGlobals() : void {
+		foreach ($this->savedGlobals as $name => [$present, $value]) {
+			if ($present) {
+				$GLOBALS[$name] = $value;
+			} else {
+				unset($GLOBALS[$name]);
+			}
+		}
+
+		$this->savedGlobals = [];
 	}
 }

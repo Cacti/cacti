@@ -38,6 +38,11 @@ if (preg_match('/function rrdtool_function_get_resstep\(.*?^}\R/ms', $source, $m
 $function = str_replace('function rrdtool_function_get_resstep(', 'function rrdtool_function_get_resstep_under_test(', $matches[0]);
 eval('namespace RrdResolutionStepQueryTest;' . $function);
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('resolution_step_queries', 'resolution_step_rows');
+});
+
 beforeEach(function () {
 	$GLOBALS['resolution_step_queries'] = [];
 	$GLOBALS['resolution_step_rows']    = [];
@@ -82,4 +87,8 @@ test('empty and unmatched data source sets return zero', function () {
 	];
 
 	expect(rrdtool_function_get_resstep_under_test(8, 1, 2))->toBe(0);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

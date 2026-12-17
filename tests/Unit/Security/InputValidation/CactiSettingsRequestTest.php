@@ -30,6 +30,11 @@ use Symfony\Component\Validator\Constraints as Assert;
 // stage is caught without needing a full HTTP round-trip.
 // =====================================================================
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('GLOBALS', 'poller_intervals');
+});
+
 beforeEach(function () {
 	// gnrv() reads $_CACTI_REQUEST first, then $_REQUEST. Reset both so
 	// state from a prior test cannot leak into the snapshot path.
@@ -274,4 +279,8 @@ test('mutating $GLOBALS[poller_intervals] between validate calls reshapes the ch
 
 	$GLOBALS['poller_intervals'] = [60 => 'a'];
 	expect(CactiSettings::validate(['poller_interval' => '300'], $definitions))->toHaveKey('poller_interval');
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

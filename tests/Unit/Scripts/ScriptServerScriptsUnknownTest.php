@@ -36,6 +36,11 @@ foreach ($ss_scripts as $ss_script) {
 	require_once dirname(__DIR__, 3) . '/scripts/' . $ss_script . '.php';
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('called_by_script_server');
+});
+
 beforeEach(function () {
 	global $database_hostname, $database_port, $database_default, $database_sessions;
 
@@ -323,3 +328,7 @@ test('a disk I/O counter that is not a number makes that measure unknown', funct
 		$config[OPTIONS_CLI] = $saved;
 	}
 })->skip(DIRECTORY_SEPARATOR === '\\', 'uses a shell stand-in for net-snmp');
+
+afterEach(function () : void {
+	$this->restoreGlobals();
+});

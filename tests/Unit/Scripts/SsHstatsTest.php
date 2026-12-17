@@ -40,6 +40,11 @@ $called_by_script_server = true;
 require_once __DIR__ . '/../../../scripts/ss_hstats.php';
 
 // Test stat-to-column mapping function directly (verifies switch logic)
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('called_by_script_server');
+});
+
 test('polling_time maps to polling_time column', function () {
 	expect(ss_hstats_map_stat_to_column('polling_time'))->toBe('polling_time');
 });
@@ -102,4 +107,8 @@ test('ss_hstats returns U when host_id is zero', function () {
 	expect(ss_hstats(0, 'polling_time'))->toBe('U')
 		->and(ss_hstats(0, 'uptime'))->toBe('U')
 		->and(ss_hstats(0, 'invalid'))->toBe('U');
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

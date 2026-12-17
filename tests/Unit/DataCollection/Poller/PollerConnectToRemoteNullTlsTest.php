@@ -68,6 +68,11 @@ PHP;
 	return json_decode(implode("\n", $output), true) ?? ['output' => implode("\n", $output)];
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('row');
+});
+
 test('a collector without TLS settings connects although its TLS columns are NULL', function () {
 	expect(array_slice(_connect_args([]), 7))->toBe([false, '', '', '', '', true]);
 });
@@ -81,4 +86,8 @@ test('a collector with TLS settings passes them through', function () {
 
 test('a NULL certificate check keeps verification on', function () {
 	expect(_connect_args(['dbssl' => 'on', 'dbsslverifyservercert' => null])[12] ?? null)->toBeTrue();
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

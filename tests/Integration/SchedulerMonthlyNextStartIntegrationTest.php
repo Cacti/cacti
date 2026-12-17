@@ -127,6 +127,11 @@ function scheduler_wire(PDO $conn) : void {
 	$GLOBALS['database_sessions']      = ['unittest:0:unittest' => $conn];
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('database_total_queries');
+});
+
 beforeEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
@@ -209,4 +214,8 @@ test('the same guard applies to report schedules', function () {
 	// never parsed at all
 	expect($cycle['next_start'])->not->toStartWith('1970')
 		->and(date('D', strtotime($cycle['next_start'])))->toBe('Wed');
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

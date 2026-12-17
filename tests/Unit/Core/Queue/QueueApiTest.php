@@ -214,6 +214,11 @@ final class RegisteredCactiQueueMessage implements CactiQueueMessageInterface {
 	}
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('cacti_queue_clock', 'cacti_queue_config_reader', 'cacti_queue_hook_provider', 'cacti_queue_log_writer', 'cacti_queue_sleeper', 'cacti_queue_test_hooks', 'cacti_queue_test_log', 'cacti_queue_test_now', 'cacti_queue_test_settings', 'cacti_queue_transport_instances', 'cacti_queue_transport_routes');
+});
+
 beforeEach(function () {
 	queue_api_test_reset_runtime();
 	$GLOBALS['cacti_queue_config_reader'] = static fn (string $name) : string => (string) ($GLOBALS['cacti_queue_test_settings'][$name] ?? '');
@@ -1928,3 +1933,7 @@ function queue_api_test_reset_runtime() : void {
 		$GLOBALS['cacti_queue_test_now']
 	);
 }
+
+afterEach(function () : void {
+	$this->restoreGlobals();
+});

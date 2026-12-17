@@ -16,6 +16,11 @@ namespace CactiTests\AggregateItemLegend;
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 \cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/api_aggregate.php', 'aggregate_apply_item_legend', __NAMESPACE__);
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('aggregate_upgrade_columns', 'aggregate_upgrade_sql');
+});
+
 test('aggregate item legend overrides accept empty text without changing bindings', function () {
 	$item = ['text_format' => 'Traffic', 'legend' => 'Bytes', 'task_item_id' => 42, 'sequence' => 4];
 	expect(aggregate_apply_item_legend($item, ['t_text_format' => 'on', 'text_format' => '', 'task_item_id' => 99]))
@@ -93,4 +98,8 @@ test('upgrade keeps inherited CDEFs on items saved before overrides were applied
 		"UPDATE aggregate_graphs_graph_item SET t_cdef_id = '' WHERE t_cdef_id = 'on' AND (cdef_id = 0 OR cdef_id IS NULL)",
 	])->and($GLOBALS['aggregate_upgrade_sql'])->toBe([])
 		->and($GLOBALS['aggregate_upgrade_columns'])->toHaveCount(8);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

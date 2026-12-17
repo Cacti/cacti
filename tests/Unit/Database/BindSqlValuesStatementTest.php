@@ -160,6 +160,11 @@ function only_query() : array {
 	return [$sql, $params];
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('bind_sql_unit');
+});
+
 beforeEach(function () : void {
 	$GLOBALS['bind_sql_unit'] = ['queries' => [], 'results' => [], 'commands' => []];
 });
@@ -285,4 +290,8 @@ test('plugin dependency lookup binds the LIKE pattern', function () : void {
 
 	$GLOBALS['bind_sql_unit']['queries'] = [];
 	expect(plugin_required_for_others(['plugin' => 'absent'], 'plugin_list'))->toBeFalse();
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

@@ -49,6 +49,11 @@ function plugin_realm_filename_setup(string $plugin, string $file): bool {
 	return api_plugin_register_realm($plugin, $file, 'Filename fixture', false);
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('database_total_queries');
+});
+
 test('plugin realm registration retains quoted filenames and existing realm IDs (#7968)', function ($file, $unrelated = null) {
 	$keys  = ['database_hostname', 'database_port', 'database_default', 'database_sessions', 'database_total_queries', 'config', 'database_log', 'database_last_error', 'affected_rows', 'error_logged'];
 	$saved = [];
@@ -104,3 +109,7 @@ test('plugin realm registration retains quoted filenames and existing realm IDs 
 	['foo%bar.php', 'other.php,fooZZbar.php'],
 	['bang!file.php,third.php', 'other.php,bangfile.php'],
 ]);
+
+afterEach(function () : void {
+	$this->restoreGlobals();
+});

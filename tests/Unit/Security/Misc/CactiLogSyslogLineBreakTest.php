@@ -28,6 +28,11 @@ namespace {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', 'cacti_log', 'CactiSyslogFixture');
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/functions.php', 'cacti_log_write', 'CactiSyslogFixture');
 
+	// Globals these tests write that CactiTestCase does not restore by itself.
+	beforeEach(function () : void {
+		$this->saveGlobals('cacti_syslog_records');
+	});
+
 	beforeEach(function () {
 		global $config;
 
@@ -63,4 +68,8 @@ namespace {
 	test('the library logger sends every syslog severity without failing', function (string $label) {
 		expect(cacti_log($label . ": first\nsecond", false, 'TEST', POLLER_VERBOSITY_LOW))->not->toBeFalse();
 	})->with(['ERROR', 'WARNING', 'STATS']);
+
+	afterEach(function () : void {
+		$this->restoreGlobals();
+	});
 }

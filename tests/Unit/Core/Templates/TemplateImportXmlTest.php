@@ -82,6 +82,11 @@ function template_import_hash(string $type, string $hash, bool $versioned = true
 	return 'hash_' . ($versioned ? get_hash_version($type) : $hash_type_codes[$type]) . $hash;
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('import_debug_info', 'import_messages', 'preview_only');
+});
+
 beforeEach(function () {
 	$this->conn           = template_import_seed();
 	$this->import_globals = template_exchange_wire($this->conn, ['preview_only', 'import_messages', 'import_debug_info', 'ignorable_hashes']);
@@ -277,4 +282,8 @@ test('a data query import saves its suggested values and skips one without a dat
 		->and($this->conn->query('SELECT text FROM snmp_query_graph_sv')->fetchColumn())->toBe('|host_description| - Traffic')
 		->and((int) $this->conn->query('SELECT COUNT(*) FROM snmp_query_graph_rrd_sv')->fetchColumn())->toBe(0)
 		->and($log)->toContain('Import Error: Error Importing into snmp_query_graph_rrd_sv table');
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

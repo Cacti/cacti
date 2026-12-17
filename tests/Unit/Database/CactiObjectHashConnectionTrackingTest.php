@@ -41,6 +41,11 @@ const CACTI_OBJECT_HASH_TRACKING_GLOBALS = [
 	'database_ssl_capath', 'database_ssl_verify_server_cert',
 ];
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('database_details', 'database_persist');
+});
+
 beforeEach(function () : void {
 	$this->savedGlobals = [];
 
@@ -130,4 +135,8 @@ it('logs a registered connection while executing under DEBUG_SQL_CONNECT', funct
 	db_execute_prepared("INSERT INTO host (hostname) VALUES ('h1')", [], false, $conn);
 
 	expect((int) db_affected_rows($conn))->toBe(1);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

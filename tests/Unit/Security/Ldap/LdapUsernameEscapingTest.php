@@ -156,6 +156,11 @@ function lue_rdn_value(string $rdn) : string {
 	return (string) preg_replace_callback('/\\\\([0-9a-fA-F]{2}|.)/s', fn (array $m) : string => strlen($m[1]) === 2 && ctype_xdigit($m[1]) ? chr((int) hexdec($m[1])) : $m[1], $value);
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('lue_binds', 'lue_entries', 'lue_errno', 'lue_read_results', 'lue_reads', 'lue_search_result', 'lue_searches');
+});
+
 beforeEach(function () : void {
 	$GLOBALS['lue_binds']         = [];
 	$GLOBALS['lue_searches']      = [];
@@ -292,4 +297,8 @@ describe('the group lookups', function () : void {
 		expect($host->runAccount('connection', 'a)(b=*', 'dc=example,dc=com', $reason))->toBe('')
 			->and($GLOBALS['lue_searches'])->toBe([['dc=example,dc=com', '(sAMAccountName=a\29\28b=\2a)']]);
 	});
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

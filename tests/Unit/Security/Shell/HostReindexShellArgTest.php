@@ -51,6 +51,11 @@ if (!function_exists(__NAMESPACE__ . '\\host_reindex')) {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/host.php', 'host_reindex', __NAMESPACE__);
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('host_reindex_commands', 'host_reindex_id');
+});
+
 beforeEach(function () {
 	$GLOBALS['host_reindex_commands'] = [];
 });
@@ -70,4 +75,8 @@ test('host_reindex keeps an empty device id as an empty argument', function () {
 	host_reindex();
 
 	expect($GLOBALS['host_reindex_commands'][0])->toEndWith(" --qid=all --id=''");
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

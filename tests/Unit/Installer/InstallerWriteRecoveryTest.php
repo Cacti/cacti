@@ -72,6 +72,11 @@ function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false) 
 	return true;
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('installer_default_attempts', 'installer_default_fail_at', 'installer_saved_defaults', 'installer_write_fault', 'settings');
+});
+
 beforeEach(function () {
 	$GLOBALS['installer_write_fault']      = '';
 	$GLOBALS['installer_default_fail_at']  = 0;
@@ -192,4 +197,8 @@ test('poller config follows symlinks and refuses ambiguous assignments', functio
 		unlink($file);
 		rmdir($directory);
 	}
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

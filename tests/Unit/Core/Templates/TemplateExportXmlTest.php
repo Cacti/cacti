@@ -77,6 +77,11 @@ function template_export_form_tables(PDO $conn) : void {
 	template_exchange_table($conn, 'snmp_query_graph', ['id INTEGER PRIMARY KEY', 'hash TEXT', 'snmp_query_id INTEGER'], $fields_data_query_item_edit);
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('export_errors');
+});
+
 beforeEach(function () {
 	$this->conn           = template_export_seed();
 	$this->export_globals = template_exchange_wire($this->conn, ['export_errors']);
@@ -176,4 +181,8 @@ test('data query suggested values carry their own and their data template hashes
 		->and($xml)->toContain('<hash_' . get_hash_version('data_query_sv_data_source') . '77777777777777777777777777777777>')
 		->and(substr_count($xml, '<data_template_id>hash_' . get_hash_version('data_template') . '44444444444444444444444444444444</data_template_id>'))->toBe(2)
 		->and(simplexml_load_string($xml))->not->toBeFalse();
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

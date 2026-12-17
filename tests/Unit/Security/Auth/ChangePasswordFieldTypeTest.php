@@ -47,6 +47,11 @@ function change_password_fields_read(array $fields) : array {
 	return $GLOBALS['change_password_fields'];
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('change_password_fields');
+});
+
 test('a field posted as a list is read as empty', function (string $field) : void {
 	$text = array_fill_keys(CHANGE_PASSWORD_FIELDS, 'text');
 
@@ -64,4 +69,8 @@ test('every field the page reads as text is covered', function () : void {
 	preg_match_all("/\\bgnrv\\('(\\w+)'\\)/", (string) file_get_contents(dirname(__DIR__, 4) . '/auth_changepassword.php'), $matches);
 
 	expect(array_diff($matches[1], CHANGE_PASSWORD_FIELDS))->toBe([]);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

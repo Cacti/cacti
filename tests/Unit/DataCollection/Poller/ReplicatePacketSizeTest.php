@@ -51,6 +51,11 @@ function db_execute($sql, $log = true, $conn = false) {
 	return true;
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('packet_statements');
+});
+
 test('each statement fits into the packet and every row is written once', function ($rows) {
 	if (!function_exists(__NAMESPACE__ . '\\replicate_table_to_poller')) {
 		\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', 'replicate_table_to_poller', __NAMESPACE__);
@@ -78,3 +83,7 @@ test('each statement fits into the packet and every row is written once', functi
 	'one large row'  => [[18000, 5000, 18000]],
 	'many tiny rows' => [array_fill(0, 5000, 1)],
 ]);
+
+afterEach(function () : void {
+	$this->restoreGlobals();
+});

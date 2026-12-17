@@ -133,6 +133,11 @@ function uptime_backwards_item() {
 	return array('data_query_id' => 1, 'action' => POLLER_ACTION_SNMP, 'op' => '<', 'assert_value' => '100', 'arg1' => '.1.3.6.1.2.1.1.3.0');
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('cmd_uptime_reindex', 'cmd_uptime_reply', 'cmd_uptime_writes', 'poller_id', 'print_data_to_stdout', 'remote_db_cnn_id', 'set_spike_kill');
+});
+
 test('cmd.php records the uptime read by an Uptime Goes Backwards check on the Device', function () {
 	$writes = run_uptime_check(array(uptime_backwards_item()), 1, 'online', false);
 
@@ -184,3 +189,7 @@ test('cmd.php leaves the Device uptime alone when the uptime reads fail', functi
 	expect(run_uptime_check(array(uptime_backwards_item()), 2, 'online', new \stdClass(), $reply))->toHaveCount(0);
 	expect(run_uptime_check(array($system, uptime_backwards_item()), 2, 'online', new \stdClass(), $reply))->toHaveCount(0);
 })->with(['', 'U']);
+
+afterEach(function () : void {
+	$this->restoreGlobals();
+});

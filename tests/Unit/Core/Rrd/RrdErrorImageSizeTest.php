@@ -25,6 +25,11 @@
 require_once dirname(__DIR__, 3) . '/Helpers/UnitStubs.php';
 require_once CACTI_PATH_LIBRARY . '/rrd.php';
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('dejavu_paths');
+});
+
 test('the error image has the requested size, or its own when that cannot be drawn', function (mixed $width, mixed $height, array $size): void {
 	$GLOBALS['dejavu_paths'] = [];
 
@@ -43,4 +48,8 @@ test('the error image has the requested size, or its own when that cannot be dra
 
 test('a file error is shown without control characters', function (): void {
 	expect(rrdtool_parse_error("ERROR: opening '/missing/a.rrd': No such file or directory"))->not->toMatch('/[\x00-\x09\x0b-\x1f]/');
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

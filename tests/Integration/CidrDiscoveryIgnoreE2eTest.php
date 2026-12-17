@@ -637,6 +637,11 @@ PHP;
 	return json_decode((string) $stdout, true, 512, JSON_THROW_ON_ERROR);
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('debug');
+});
+
 beforeEach()
 	->skip(fn () => !function_exists('curl_init'), 'ext-curl is not available')
 	->skip(fn () => !extension_loaded('pdo_sqlite'), 'ext-pdo_sqlite is not available');
@@ -882,4 +887,8 @@ test('ignoring an entire persisted subnet over HTTP finishes discovery priming w
 		cidr_e2e_stop_server($server['proc']);
 		cidr_e2e_cleanup_workspace($workspace['dir']);
 	}
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

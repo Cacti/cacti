@@ -81,6 +81,11 @@ function realm_options(int $method, array $providers, string $realm) : array {
 	return [$options, $selected];
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('realm_dropdown');
+});
+
 test('every realm is offered and the realm of the user is selected', function (string $realm) : void {
 	expect(realm_options(AUTH_METHOD_CACTI, [], $realm))->toBe([[0 => 'Local', 3 => 'LDAP', 2 => 'Web Basic'], $realm]);
 })->with(['0', '2', '3']);
@@ -98,4 +103,8 @@ test('the login page still receives a name for each realm', function () : void {
 			expect($realm)->toBeArray()->toHaveKey('name');
 		}
 	}
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

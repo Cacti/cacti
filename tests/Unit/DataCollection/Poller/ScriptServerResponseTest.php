@@ -62,6 +62,11 @@ function ss_response_expect_masked(string $log) : void {
 		->and($log)->not->toContain('user');
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('ss_response_log');
+});
+
 beforeEach(function () {
 	$GLOBALS['ss_response_log'] = [];
 });
@@ -165,4 +170,8 @@ test('credentials are masked whole and as colon separated fields', function () {
 	expect(script_server_redact_params(['host1', 'c0mmunity', '3:161:500:1:10::user:authpass:SHA', 'index', 42], $secrets))
 		->toBe(['host1', '********', '3:161:500:1:10::user:********:SHA', 'index', 42])
 		->and(script_server_redact_params(['xc0mmunityx', ''], $secrets))->toBe(['xc0mmunityx', '']);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

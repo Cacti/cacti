@@ -147,6 +147,11 @@ function save_user(array $request, $signed_in_as = 1) {
 	form_save();
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('revocation');
+});
+
 beforeEach(function () {
 	$GLOBALS['revocation'] = ['save_result' => 4, 'sql' => [], 'messages' => []];
 });
@@ -228,4 +233,8 @@ test('a refused save keeps the chosen realm for the form', function () {
 	save_user(['realm' => '3']);
 
 	expect($_SESSION['sess_field_values']['realm'])->toBe('3');
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

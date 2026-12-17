@@ -80,6 +80,11 @@ function reset_user_perms($id) : void {
 	$GLOBALS['user_copy_failure_writes'][] = 'reset';
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('user_copy_failure_result', 'user_copy_failure_users', 'user_copy_failure_writes');
+});
+
 beforeEach(function () : void {
 	$GLOBALS['user_copy_failure_users'] = [
 		'template' => ['id' => 3, 'username' => 'template', 'realm' => 0, 'password' => 't', 'enabled' => 'on', 'email_address' => ''],
@@ -111,3 +116,7 @@ test('nothing is written for a new user whose row cannot be saved', function (mi
 	expect(user_copy('template', 'fresh', 0, 0, false))->toBeFalse()
 		->and($GLOBALS['user_copy_failure_writes'])->toBe([]);
 })->with([false, '0']);
+
+afterEach(function () : void {
+	$this->restoreGlobals();
+});

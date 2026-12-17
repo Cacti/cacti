@@ -87,6 +87,11 @@ function run_recovery(array $reads, bool $notifications_fail = false) {
 	];
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('recovery_logs', 'recovery_notifications_fail', 'recovery_reads', 'recovery_writes');
+});
+
 test('a recovery that cannot read its rows ends and is reported as failed', function ($reads, $failed, $errors) {
 	expect(run_recovery($reads))->toBe(['failed' => $failed, 'online' => 1, 'errors' => $errors]);
 })->with([
@@ -98,4 +103,8 @@ test('a recovery that cannot read its rows ends and is reported as failed', func
 test('a collector stays in recovery when its Admin Notifications were not sent', function () {
 	expect(run_recovery([null], true)['failed'])->toBeTrue()
 		->and($GLOBALS['recovery_logs'])->toContain('RECOVERY ERROR: Unable to send the Admin Notifications recorded while offline; they will be sent by the next run.');
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

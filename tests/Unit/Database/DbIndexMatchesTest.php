@@ -24,6 +24,11 @@ require_once dirname(__DIR__, 2) . '/Helpers/UnitStubs.php';
 require_once dirname(__DIR__, 2) . '/Helpers/FakeMySQLPDO.php';
 require_once dirname(__DIR__, 3) . '/lib/database.php';
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('database_log');
+});
+
 beforeEach(function () : void {
 	$this->conn = new FakeMySQLPDO();
 	$this->conn->exec('CREATE TABLE t (a INTEGER, b INTEGER, c INTEGER)');
@@ -57,4 +62,8 @@ it('restores the database log setting it switches off', function () : void {
 	db_index_matches('t', 'idx_ab', ['a', 'b'], false, $this->conn);
 
 	expect($database_log)->toBeTrue();
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

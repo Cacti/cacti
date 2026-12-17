@@ -64,6 +64,11 @@ PHP;
 	return implode("\n", $output);
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('stored_hex');
+});
+
 test('form_color_dropdown escapes the stored color in the style attribute', function () {
 	$html = _render_color_dropdown("FF0000;' onmouseover='x");
 
@@ -73,4 +78,8 @@ test('form_color_dropdown escapes the stored color in the style attribute', func
 
 test('form_color_dropdown leaves a plain hex color unchanged', function () {
 	expect(_render_color_dropdown('00FF00'))->toContain("<select style='background-color: #00FF00;' id='color_id'");
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

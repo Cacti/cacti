@@ -106,6 +106,11 @@ if (preg_match('/function dsstats_poller_output\(.*?^}\R/ms', $source, $matches)
 $function = str_replace('function dsstats_poller_output(', 'function dsstats_poller_output_under_test(', $matches[0]);
 eval('namespace DsstatsPollerOutputBatchingTest;' . $function);
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('dsstats_logs', 'dsstats_prepared_queries', 'dsstats_writes');
+});
+
 test('poller output batches reads and keeps metadata and last values per data source', function () {
 	$updates = [
 		['local_data_id' => 1, 'times' => [1000 => ["g'au" => 5]]],
@@ -137,4 +142,8 @@ test('poller output batches reads and keeps metadata and last values per data so
 		->toContain("2, 'ctr', 14, 2")
 		->toContain("2, 'ctr', 18, 2")
 		->toContain("3, 'dctr', NULL, NULL");
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

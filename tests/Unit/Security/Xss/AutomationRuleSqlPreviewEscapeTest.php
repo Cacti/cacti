@@ -60,6 +60,11 @@ namespace {
 		return (string) ob_get_clean();
 	}
 
+	// Globals these tests write that CactiTestCase does not restore by itself.
+	beforeEach(function () : void {
+		$this->saveGlobals('automation_preview_error', 'automation_preview_sql');
+	});
+
 	test('the device selection SQL preview escapes the query and the database error', function () {
 		$rule   = ['id' => 7];
 		$output = automation_sql_preview_output(fn () => CactiAutomationSqlPreview\display_match_rule_items('Devices', $rule, AUTOMATION_RULE_TYPE_GRAPH_MATCH, 'automation_graph_rules.php'));
@@ -115,5 +120,9 @@ namespace {
 		expect($output)->toContain('LIKE &apos;%&lt;img src=x&gt;%&apos;')
 			->and($output)->toContain('Warning matching Graph Rule returned no matches')
 			->and($output)->not->toContain('<img');
+	});
+
+	afterEach(function () : void {
+		$this->restoreGlobals();
 	});
 }

@@ -26,6 +26,11 @@ function template_import_failure_document(string $type, string $body) : string {
 	return '<cacti><hash_' . get_hash_version($type) . str_repeat('a', 32) . '>' . $body . '</hash_' . get_hash_version($type) . str_repeat('a', 32) . '></cacti>';
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('fields_data_input_edit', 'fields_data_input_field_edit', 'fields_data_input_field_edit_1', 'fields_data_query_edit', 'fields_data_query_item_edit', 'fields_host_template_edit', 'import_messages', 'preview_only');
+});
+
 beforeEach(function (): void {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
@@ -95,4 +100,8 @@ test('an accepted object still reaches the import result', function (): void {
 
 	expect($result)->toBeArray()
 		->and($result['vdef'][0]['title'])->toBe('Vdef');
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

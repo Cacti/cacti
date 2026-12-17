@@ -40,6 +40,11 @@ function ss_state_test_remove(string $path) : void {
 	}
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('called_by_script_server');
+});
+
 beforeEach(function () {
 	global $config;
 
@@ -233,3 +238,7 @@ test('standalone disk scripts initialize their helpers before dispatch', functio
 	'io'    => ['ss_net_snmp_disk_io.php', 'reads:0 writes:0'],
 	'bytes' => ['ss_net_snmp_disk_bytes.php', 'bytesread:0 byteswritten:0'],
 ]);
+
+afterEach(function () : void {
+	$this->restoreGlobals();
+});

@@ -44,6 +44,11 @@ $cmdPhpSource = file_get_contents(dirname(__DIR__, 2) . '/cmd.php');
 
 preg_match_all('/\$poller_items = db_fetch_assoc_prepared\(.*?\}\)\);\n/s', $cmdPhpSource, $blocks);
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('database_total_queries');
+});
+
 test('both poller_item query + count blocks are present in cmd.php', function () use ($blocks) {
 	expect($blocks[0])->toHaveCount(2);
 });
@@ -169,4 +174,8 @@ test('cmd.php no longer runs a redundant COUNT(*) join for script_server_calls',
 	// unrelated COUNT(*) queries (e.g. the poller_id existence check) remain
 	expect($cmdPhpSource)->not->toMatch('/COUNT\(\*\)[^;]*poller_item[^;]*pi\.action IN/s')
 		->and($cmdPhpSource)->toContain('array_filter($poller_items');
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

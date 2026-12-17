@@ -21,6 +21,11 @@ require_once dirname(__DIR__, 2) . '/Helpers/CactiStubs.php';
 require_once dirname(__DIR__, 3) . '/include/global.php';
 require_once dirname(__DIR__, 2) . '/Helpers/FakeMySQLPDO.php';
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('database_total_queries');
+});
+
 test('failed configuration checks explain install and enable failures without activating hooks (#7968)', function ($operation, $result) {
 	$keys  = ['database_hostname', 'database_port', 'database_default', 'database_sessions', 'database_total_queries', 'config', 'database_log', 'database_last_error', 'affected_rows', 'error_logged', '_SESSION'];
 	$saved = [];
@@ -81,3 +86,7 @@ test('failed configuration checks explain install and enable failures without ac
 	['enable', 'false'],
 	['enable', 'null'],
 ]);
+
+afterEach(function () : void {
+	$this->restoreGlobals();
+});

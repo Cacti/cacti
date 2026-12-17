@@ -24,6 +24,11 @@ require_once dirname(__DIR__, 3) . '/Fixtures/Core/TemplateExchangeFixture.php';
 require_once dirname(__DIR__, 4) . '/lib/import.php';
 require_once dirname(__DIR__, 4) . '/lib/xml.php';
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('import_messages', 'legacy_template');
+});
+
 beforeEach(function (): void {
 	$this->prior = [];
 
@@ -237,4 +242,8 @@ describe('xml_character_decode and xml_to_array', function () {
 		expect(xml_to_array($object))->toBe(['name' => 'cdef', 'items' => [['value' => '1'], 'literal']])
 			->and(xml_to_array('text'))->toBe('text');
 	});
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

@@ -63,6 +63,11 @@ function tlgi_item(int $id, int $host = 0, int $graph = 0) : array {
 		'local_graph_id' => $graph, 'host_grouping_type' => 1, 'hostname' => null, 'sitename' => null];
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('tlgi_device_checks', 'tlgi_devices', 'tlgi_graphs', 'tlgi_prepared', 'tlgi_rows', 'tlgi_sql', 'tlgi_valid');
+});
+
 beforeEach(function () : void {
 	$this->session = $_SESSION ?? [];
 
@@ -173,4 +178,8 @@ describe('get_allowed_graph_items', function () : void {
 		'empty limit'        => ['', 'name', '', [], ['LIMIT']],
 		'range limit'        => ['', 'name', '10,5', ['LIMIT 10,5'], []],
 	]);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

@@ -34,6 +34,11 @@ foreach (['lib/xml.php' => ['xml2array', 'get_children'], 'lib/import.php' => ['
 	}
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('import_messages');
+});
+
 test('malformed templates return failure before database work', function (string $xml) {
 	$GLOBALS['config']['library_path'] = dirname(__DIR__, 3) . '/lib';
 	$GLOBALS['import_messages']        = [];
@@ -48,4 +53,8 @@ test('malformed templates return failure before database work', function (string
 test('well formed XML still returns the complete template tree', function () {
 	expect(xml2array('<cacti><template><name>Example</name></template></cacti>'))
 		->toBe(['template' => ['name' => 'Example']]);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

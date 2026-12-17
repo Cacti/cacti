@@ -106,6 +106,11 @@ eval('namespace SnmpSessionErrorLoggingTest;' . $matches[0]);
 preg_match('/function cacti_snmp_session_call\(.*?^}\R/ms', $source, $matches);
 eval('namespace SnmpSessionErrorLoggingTest;' . $matches[0]);
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('snmp_session_error_logs');
+});
+
 beforeEach(function () {
 	$GLOBALS['snmp_session_error_logs'] = [];
 });
@@ -179,4 +184,8 @@ test('empty native errors retain their numeric diagnostic and all callers use th
 	expect($GLOBALS['snmp_session_error_logs'][0][0])->toContain("SNMP Error:'Error Number 9'")
 		->and(substr_count($source, 'cacti_snmp_log_session_error($session, $info, $oid, $warning);'))->toBe(3)
 		->and(substr_count($source, 'cacti_snmp_session_call($session,'))->toBe(4);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

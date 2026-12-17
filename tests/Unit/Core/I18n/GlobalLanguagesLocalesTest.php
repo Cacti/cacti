@@ -12,6 +12,11 @@
  +-------------------------------------------------------------------------+
 */
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('lang2locale');
+});
+
 test('get_list_of_locales registers the 15 African locales in alphabetical language order', function () {
 	$locales = get_list_of_locales();
 
@@ -58,4 +63,8 @@ test('repair_locale preserves default Arabic and French fallbacks and resolves r
 	expect(repair_locale('fr-SN'))->toBe('fr-SN');
 	expect(repair_locale('af_ZA'))->toBe('af-ZA');
 	expect(repair_locale('sw'))->toBe('sw-KE');
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

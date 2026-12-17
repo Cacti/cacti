@@ -62,6 +62,11 @@ function reset_user_perms($id) : void {
 	$GLOBALS['user_copy_resets'][] = $id;
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('user_copy_resets', 'user_copy_users');
+});
+
 beforeEach(function () : void {
 	// the template and the existing user share the default reset_perms of 0
 	$GLOBALS['user_copy_users'] = [
@@ -89,4 +94,8 @@ test('a batch copy over an existing user resets that user', function () : void {
 test('a copy to a new user resets nobody', function () : void {
 	expect(user_copy('template', 'fresh', 0, 0, false))->toBe(99)
 		->and($GLOBALS['user_copy_resets'])->toBe([]);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

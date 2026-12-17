@@ -26,6 +26,11 @@ beforeAll(function () {
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', 'user_copy', __NAMESPACE__);
 });
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('copied_user_logs');
+});
+
 beforeEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
@@ -119,4 +124,8 @@ it('can use an explicit password when the entropy source is unavailable', functi
 
 	expect($this->db->query("SELECT password FROM user_auth WHERE username = 'new-user'")->fetchColumn())->toBe($password)
 		->and($GLOBALS['copied_user_logs'])->toBe([]);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

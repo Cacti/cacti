@@ -31,6 +31,11 @@ require_once dirname(__DIR__, 3) . '/include/global.php';
 require_once dirname(__DIR__, 3) . '/lib/plugins.php';
 require_once dirname(__DIR__, 2) . '/Helpers/PluginServiceHarness.php';
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('upgrade_calls', 'upgrade_schema');
+});
+
 beforeEach(function () {
 	$this->harness            = new PluginServiceHarness();
 	$this->name               = 'upg_' . bin2hex(random_bytes(5));
@@ -827,4 +832,8 @@ test('a status change is refused when the plugin lock cannot be created', functi
 		->and(upgrade_fixture_state($this)['status'])->toBe(1)
 		->and(api_plugin_disable($this->name))->toBeTrue()
 		->and(api_plugin_enable($this->name))->toBeTrue();
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

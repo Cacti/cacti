@@ -125,6 +125,11 @@ function host_status_rows(PDO $conn) : array {
 		FROM host ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('database_total_queries');
+});
+
 beforeEach(function () {
 	global $database_sessions, $database_hostname, $database_port, $database_default, $config;
 
@@ -232,4 +237,8 @@ test('the status dates land as real timestamps, not epoch zero', function () {
 		->fetch(PDO::FETCH_ASSOC);
 
 	expect($row['status_fail_date'])->toBeGreaterThan('2020-01-01 00:00:00');
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

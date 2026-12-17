@@ -18,6 +18,11 @@ if (empty($GLOBALS['hash_type_codes'])) {
 	})();
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('import_messages', 'preview_only');
+});
+
 test('a top-level element that is not an object hash raises no PHP warning (#9224)', function () {
 	$GLOBALS['import_messages'] = [];
 	$GLOBALS['preview_only']    = true;
@@ -39,4 +44,8 @@ test('a top-level element that is not an object hash raises no PHP warning (#922
 	expect($warnings)->toBe([]);
 	// A rejected template must stop installation rather than look like an empty success.
 	expect($result)->toBeFalse();
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

@@ -43,6 +43,11 @@ if (!function_exists(__NAMESPACE__ . '\\collect_device_data')) {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/cmd.php', 'ping_and_reindex_check', __NAMESPACE__);
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('cactiphp', 'cmd_device_reindex', 'cmd_device_reply', 'cmd_mask_log', 'pipes', 'poller_id', 'print_data_to_stdout', 'set_spike_kill', 'using_proc_function');
+});
+
 beforeEach(function () {
 	$GLOBALS['cmd_mask_log']           = [];
 	$GLOBALS['cmd_device_reindex']     = [];
@@ -224,4 +229,8 @@ test('cmd.php log arguments mask a credential in its win32 escaped forms', funct
 			}
 		}
 	}
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });

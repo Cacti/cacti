@@ -84,6 +84,11 @@ function basic_map_lookup(string $remote_user, string $map) : array {
 	return [$username, $messages];
 }
 
+// Globals these tests write that CactiTestCase does not restore by itself.
+beforeEach(function () : void {
+	$this->saveGlobals('basic_map_log');
+});
+
 beforeEach(function () : void {
 	$GLOBALS['basic_map_log'] = [];
 	$_SESSION[SESS_USER_ID]   = 1;
@@ -99,4 +104,8 @@ test('a line with one column is read without a PHP message', function () : void 
 
 test('a quoted column keeps its comma', function () : void {
 	expect(basic_map_lookup('smith, j', "\"smith, j\",john\n"))->toBe(['john', []]);
+});
+
+afterEach(function () : void {
+	$this->restoreGlobals();
 });
