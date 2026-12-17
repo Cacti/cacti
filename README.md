@@ -14,7 +14,11 @@ Cacti is an open-source network monitoring and graphing platform built on RRDtoo
 
 It provides a scalable framework to collect, store, and visualize time-series data from network devices, servers, and applications.
 
-Cacti has more than two decades of public history. Ian Berry made the [first commit](https://github.com/Cacti/cacti/commit/eb59dd520f710a827967399984773f133550c132) in this repository, "Initial revision", on May 18, 2002, and [development continues today](https://github.com/Cacti/cacti/commits).
+Ian Berry made the [first commit](https://github.com/Cacti/cacti/commit/eb59dd520f710a827967399984773f133550c132), "Initial revision", on May 18, 2002.
+
+<!-- HISTORY:START - Updated by .github/scripts/update-contributors.py -->
+As of December 16, 2026, this repository holds 24 years, 6 months, and 28 days of history and 16,821 commits.
+<!-- HISTORY:END -->
 
 Core capabilities include:
 
@@ -167,7 +171,7 @@ Dependency management:
 - Release packages must build `include/vendor` from the lock file with `composer install --no-dev` and check the build host with `composer check-platform-reqs --no-dev`.
 - Tags under `release/*` build a deterministic archive, SHA-256 checksum, CycloneDX SBOM, and GitHub provenance attestation through the release-artifact workflow.
 
-Install dependencies:
+Install the Composer dependencies on `develop`:
 
 ```bash
 composer install

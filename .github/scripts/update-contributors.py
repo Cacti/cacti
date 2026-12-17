@@ -25,12 +25,18 @@ import os
 import re
 import subprocess
 from collections import Counter
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 REPO = os.environ.get("GITHUB_REPOSITORY") or "Cacti/cacti"
 CONTRIBUTORSRC = Path(".all-contributorsrc")
 README = Path("README.md")
 ABOUT = Path("about.php")
+
+# eb59dd520f, "Initial revision" by Ian Berry.
+FIRST_COMMIT = date(2002, 5, 18)
+HISTORY_START = "<!-- HISTORY:START - Updated by .github/scripts/update-contributors.py -->"
+HISTORY_END = "<!-- HISTORY:END -->"
 
 # about.php headings, in the order their members are listed in the README.
 ABOUT_GROUPS = ["Emeritus Members", "Active Developers", "Honorable Mentions"]
@@ -453,6 +459,46 @@ def update_readme(config: dict) -> bool:
     return True
 
 
+def history_length(today: date) -> str:
+    months = (today.year - FIRST_COMMIT.year) * 12 + today.month - FIRST_COMMIT.month
+    if today.day < FIRST_COMMIT.day:
+        months -= 1
+    # Every month has an 18th, so the last monthly anniversary is a real date.
+    years, month = divmod(FIRST_COMMIT.month - 1 + months, 12)
+    days = (today - FIRST_COMMIT.replace(year=FIRST_COMMIT.year + years, month=month + 1)).days
+    units = [(months // 12, "year"), (months % 12, "month"), (days, "day")]
+    parts = [f"{count} {unit}{'' if count == 1 else 's'}" for count, unit in units if count]
+    if len(parts) > 2:
+        return f"{', '.join(parts[:-1])}, and {parts[-1]}"
+    return " and ".join(parts)
+
+
+def pending_readme() -> str:
+    """README of the update branch, or nothing when there is no such branch."""
+    branch = os.environ.get("UPDATE_BRANCH", "")
+    result = subprocess.run(["git", "show", f"origin/{branch}:README.md"], capture_output=True, encoding="utf-8")
+    return result.stdout if result.returncode == 0 else ""
+
+
+def update_history(today: date, commits: int, pending: str) -> None:
+    """Write the age and size of the repository into the README.
+
+    Both change every day. When the open pull request differs in nothing else,
+    its figures are kept, because a new push would dismiss its approvals.
+    """
+    text = README.read_text(encoding="utf-8")
+    head, rest = text.split(HISTORY_START)
+    tail = rest.split(HISTORY_END)[1]
+    if pending.startswith(head + HISTORY_START) and pending.endswith(HISTORY_END + tail):
+        README.write_text(pending, encoding="utf-8")
+        return
+    sentence = (
+        f"As of {today:%B} {today.day}, {today.year}, this repository holds {history_length(today)} of history"
+        f" and {commits:,} commits."
+    )
+    README.write_text(f"{head}{HISTORY_START}\n{sentence}\n{HISTORY_END}{tail}", encoding="utf-8")
+
+
 def badge_evidence(badge: str, sources: list[str]) -> str:
     if not sources:
         return badge
@@ -517,6 +563,11 @@ def main() -> None:
     if update_readme(config) and not changed:
         changed = True
         notes.append("The README table did not match `.all-contributorsrc` and was generated again.")
+
+    # Not a reason to open a pull request, so only refreshed along with one.
+    if changed:
+        commits = int(run(["git", "rev-list", "--count", "HEAD"]))
+        update_history(datetime.now(timezone.utc).date(), commits, pending_readme())
 
     summary = os.environ.get("CONTRIBUTOR_SUMMARY")
     if summary:

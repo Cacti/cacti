@@ -7,6 +7,7 @@ import importlib.util
 import io
 import json
 import os
+from datetime import date
 from pathlib import Path
 import subprocess
 import tempfile
@@ -265,6 +266,7 @@ class SummaryTest(unittest.TestCase):
                     mock.patch.object(TOOL, 'fetch_reviewers', return_value=reviews or {}), \
                     mock.patch.object(TOOL, 'ABOUT', SCRIPT.parents[2] / 'about.php'), \
                     mock.patch.object(TOOL, 'update_readme', return_value=False), \
+                    mock.patch.object(TOOL, 'update_history'), \
                     mock.patch.dict('os.environ', {'CONTRIBUTOR_SUMMARY': str(summary)}), \
                     contextlib.redirect_stdout(io.StringIO()):
                 TOOL.main()
@@ -289,6 +291,32 @@ class SummaryTest(unittest.TestCase):
         self.assertIn('No contributor changes', self.run_main(config, {'login': {}, 'name': {}}))
 
 
+class HistoryTest(unittest.TestCase):
+    def test_length_counts_whole_years_months_and_days(self):
+        for today, length in [((2026, 12, 16), '24 years, 6 months, and 28 days'),
+                              ((2026, 12, 17), '24 years, 6 months, and 29 days'),
+                              ((2026, 12, 18), '24 years and 7 months'),
+                              ((2027, 3, 17), '24 years, 9 months, and 27 days'),
+                              ((2027, 5, 18), '25 years'),
+                              ((2027, 6, 19), '25 years, 1 month, and 1 day')]:
+            with self.subTest(today=today):
+                self.assertEqual(TOOL.history_length(date(*today)), length)
+
+    def test_a_pending_pull_request_keeps_its_date(self):
+        page = f'intro {{}}\n{TOOL.HISTORY_START}\n{{}}\n{TOOL.HISTORY_END}\nend\n'
+        with tempfile.TemporaryDirectory() as scratch, \
+                mock.patch.object(TOOL, 'README', Path(scratch) / 'README.md'):
+            for pending, kept in [(page.format('same', 'old date'), True), (page.format('other', 'old date'), False),
+                                  ('', False), ('no markers', False)]:
+                with self.subTest(pending=pending):
+                    TOOL.README.write_text(page.format('same', 'x'), encoding='utf-8')
+                    TOOL.update_history(date(2026, 12, 16), 16821, pending)
+                    text = TOOL.README.read_text(encoding='utf-8')
+                    self.assertEqual('old date' in text, kept)
+                    self.assertEqual('28 days of history and 16,821 commits' in text, not kept)
+                    self.assertTrue(text.startswith('intro same\n') and text.endswith('\nend\n'))
+
+
 class NightlyReadmeTest(unittest.TestCase):
     PEOPLE = [{'login': login, 'name': login, 'avatar_url': 'https://example.test/a', 'contributions': ['code'],
                'profile': f'https://github.com/{login}'} for login in ['quiet', 'busy']]
@@ -302,12 +330,15 @@ class NightlyReadmeTest(unittest.TestCase):
                 mock.patch.object(TOOL, 'fetch_current_contributors', return_value=[]), \
                 mock.patch.object(TOOL, 'load_author_activity', return_value=authors), \
                 mock.patch.object(TOOL, 'fetch_reviewers', return_value={}), \
+                mock.patch.object(TOOL, 'run', return_value='1234\n'), \
+                mock.patch.object(TOOL, 'pending_readme', return_value=''), \
                 mock.patch.dict('os.environ', {'CONTRIBUTOR_SUMMARY': str(root / 'body.md')}), \
                 contextlib.redirect_stdout(io.StringIO()) as output:
             if people:
                 TOOL.CONTRIBUTORSRC.write_text(json.dumps({'contributorsPerLine': 7, 'contributors': people}))
                 TOOL.README.write_text('intro\n<!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section'
-                                       ' -->\nstale\n<!-- ALL-CONTRIBUTORS-LIST:END -->\nend\n')
+                                       ' -->\nstale\n<!-- ALL-CONTRIBUTORS-LIST:END -->\n'
+                                       f'{TOOL.HISTORY_START}\nstale\n{TOOL.HISTORY_END}\nend\n')
             TOOL.main()
         return output.getvalue(), (root / 'README.md').read_text(), (root / 'body.md').read_text()
 
@@ -317,7 +348,12 @@ class NightlyReadmeTest(unittest.TestCase):
             self.assertIn('contributors updated', output)
             self.assertLess(readme.index('alt="busy"'), readme.index('alt="quiet"'))
             self.assertIn('order', body)
-            self.assertIn('no contributor changes', self.nightly(scratch, None)[0])
+            self.assertIn('of history and 1,234 commits', readme)
+            path = Path(scratch) / 'README.md'
+            path.write_text(readme.replace('1,234', '1,000'))
+            output, readme, _ = self.nightly(scratch, None)
+            self.assertIn('no contributor changes', output)
+            self.assertIn('1,000 commits', readme)
 
     def test_a_readme_that_differs_from_the_list_is_repaired(self):
         with tempfile.TemporaryDirectory() as scratch:
