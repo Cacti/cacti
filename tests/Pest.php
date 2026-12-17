@@ -14,7 +14,6 @@
 
 // Pest loads this file through include/tests/Pest.php and resolves relative
 // paths from there, where they match nothing. Keep every path absolute.
-// Bind PHPUnit\Framework\TestCase to all suites under tests/Unit and
-// tests/integration so test files can use Pest's it()/test() syntax or plain
-// PHPUnit class style interchangeably.
-uses(PHPUnit\Framework\TestCase::class)->in(__DIR__ . '/Unit', __DIR__ . '/integration');
+require_once __DIR__ . '/Helpers/CactiTestCase.php';
+
+uses(Cacti\Tests\Helpers\CactiTestCase::class)->in(__DIR__ . '/Unit', __DIR__ . '/integration');

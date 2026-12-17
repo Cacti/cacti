@@ -5,11 +5,11 @@ cd "$(dirname "$0")/../.."
 project="cacti_aggregate_automation_$$"
 compose=(docker compose -p "$project" -f tests/e2e/docker-compose.yml)
 trap '"${compose[@]}" down -v --remove-orphans' EXIT
-# Local runs pin Node through mise; CI jobs that already set up Node 22 on
+# Local runs pin Node through mise; CI jobs that already set up Node 26 on
 # PATH have no mise, so run it directly.
 node_exec=()
 if command -v mise > /dev/null; then
-	node_exec=(mise exec node@22 --)
+	node_exec=(mise exec node@26 --)
 fi
 ${node_exec[@]+"${node_exec[@]}"} npm ci
 "${compose[@]}" up -d --build --wait --wait-timeout 180

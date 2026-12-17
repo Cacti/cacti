@@ -701,7 +701,7 @@ msgstr ""
 msgid "Failed to verify token"
 msgstr ""
 
-#: auth_2fa.php
+#: auth_2fa.php lib/auth.php
 msgid "2FA Verification"
 msgstr ""
 
@@ -721,7 +721,7 @@ msgstr ""
 msgid "Verify"
 msgstr ""
 
-#: auth_changepassword.php
+#: auth_changepassword.php auth_resetpassword.php
 msgid "You cannot use a previously entered password!"
 msgstr ""
 
@@ -14601,12 +14601,27 @@ msgid "Plugin '%s' is already at version %s."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' cannot be upgraded. %s"
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' files are at version %s, but the plugin still records version %s. It finishes the upgrade itself when one of its pages is opened."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
 msgid "The new version was not recorded."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
 #, php-format
 msgid "Plugin '%s' was upgraded from %s to %s."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
+msgid "Plugin '%s' files belong to user %s. Run this command as that user, not as root."
 msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
@@ -15513,6 +15528,10 @@ msgstr ""
 
 #: lib/auth.php
 msgid "Password Change Required"
+msgstr ""
+
+#: lib/auth.php
+msgid "You must verify your second factor to access this area of Cacti."
 msgstr ""
 
 #: lib/auth.php
@@ -20017,7 +20036,7 @@ msgstr ""
 
 #: lib/plugins.php
 #, php-format
-msgid "Unable to get %s from GitHub/GitLab location."
+msgid "Plugin '%s' %s was skipped because its archive could not be downloaded."
 msgstr ""
 
 #: lib/plugins.php
@@ -22076,6 +22095,10 @@ msgstr ""
 
 #: managers.php
 msgid "Enable Forwarding Objects"
+msgstr ""
+
+#: oauth2.php
+msgid "The OAuth2 provider did not authorize Cacti. The Cacti log has the reason."
 msgstr ""
 
 #: oauth2.php
