@@ -164,6 +164,7 @@ Cacti CHANGELOG
 -issue#7429: Prevent monthly automation schedules from resetting next_start to 1970
 -issue#7430: Remove inert Automatically Trust Signer control from package import
 -issue#7456: Bind the selected operating system in automation discovery filters
+-issue#7458: Notify the administrator, without counting toward lockout, when an LDAP DN search fails because of the directory server or its configuration
 -issue#7490: Require complete graph template filter matches
 -issue#7493: SNMP walk for output_format fields used max OIDs instead of the device bulk walk size
 -issue#7506: Close open select menus when their scroll container moves
