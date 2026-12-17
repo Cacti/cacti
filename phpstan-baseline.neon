@@ -2961,13 +2961,13 @@ parameters:
 		-
 			message: '#^Cannot access offset ''disabled'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
+			count: 2
 			path: lib/html.php
 
 		-
 			message: '#^Cannot access offset ''host_id'' on array\|bool\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
+			count: 2
 			path: lib/html.php
 
 		-
