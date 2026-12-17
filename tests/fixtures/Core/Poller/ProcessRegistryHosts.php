@@ -11,10 +11,18 @@
  *   failed      the conversion did not take, and the lock was not granted
  *   unreadable  the table's shape cannot be read
  *   legacy      a table that still lacks the hostname column
- *   registry    the registry on a converted table, shared with another host */
+ *   registry    the registry on a converted table, shared with another host
+ *   running     this host's timed-out task whose process still runs */
 
 if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
+	exit;
+}
+
+/* the process a timed-out registration names, which runs this same script */
+if (($argv[1] ?? '') === 'sleep') {
+	sleep(30);
+
 	exit;
 }
 
@@ -261,6 +269,23 @@ switch ($mode) {
 		step(['rows' => [$foreign + ['registered_age' => 400]]]);
 		timeout_kill_registered_processes('test');
 		$results['sweep_foreign'] = done(null);
+
+		break;
+	case 'running':
+		/* this host's registration timed out while its process still runs, so it is signalled */
+		$GLOBALS['states'] = [STATE_CURRENT];
+
+		$child = proc_open([PHP_BINARY, __FILE__, 'sleep'], [], $pipes);
+		$pid   = proc_get_status($child)['pid'];
+		usleep(200000);
+
+		step(['row' => ['id' => 1, 'pid' => $pid, 'tasktype' => 'test', 'taskname' => 'child', 'taskid' => 1, 'timeout' => 300, 'hostname' => $here, 'timeout_exceeded' => 1700000000, 'current_timestamp' => 1700000400]]);
+		$started = microtime(true);
+		$results['start'] = done(register_process_start('test', 'child', 1, 300));
+		proc_close($child);
+
+		/* the child sleeps for 30 seconds unless it was signalled */
+		$results['signalled'] = microtime(true) - $started < 10;
 
 		break;
 	default:

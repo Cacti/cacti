@@ -187,3 +187,14 @@ test('the timeout sweep retires another host\'s timed-out row without signalling
 	expect($sweep['log'][0])->toStartWith('ERROR: Process registered on another host timed out and was not signalled!')
 		->and(end($sweep['sql'])[0])->toStartWith('DELETE FROM processes WHERE id = ?');
 });
+
+test('this host\'s timed-out task whose process still runs is signalled, retired and registered again', function () {
+	$running = probe('running');
+	$sql     = statements($running['start']);
+
+	expect($running['start']['result'])->toBeTrue()
+		->and($running['start']['log'][0])->toStartWith('ERROR: Process being killed due to timeout! (test, child, 1, Process ')
+		->and($running['signalled'])->toBeTrue()
+		->and($sql)->toContain('DELETE FROM processes WHERE id = ? AND tasktype = ? AND taskname = ? AND taskid = ? AND pid = ?')
+		->and(end($sql))->toStartWith('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, timeout, hostname');
+});
