@@ -1219,14 +1219,21 @@ function form_actions() : void {
 					db_execute('DELETE FROM snmp_query_graph
 						WHERE ' . array_to_sql_or($selected_items, 'graph_template_id'));
 
-					db_execute('DELETE FROM snmp_query_graph_rrd
-						WHERE snmp_query_graph_id IN (' . implode(', ', $snmp_graph_ids) . ')');
+					[$sqg_in, $sqg_params] = db_in_params($snmp_graph_ids);
 
-					db_execute('DELETE FROM snmp_query_graph_rrd_sv
-						WHERE snmp_query_graph_id IN (' . implode(', ', $snmp_graph_ids) . ')');
+					if ($sqg_in !== '') {
+						db_execute_prepared("DELETE FROM snmp_query_graph_rrd
+							WHERE snmp_query_graph_id IN ($sqg_in)",
+							$sqg_params);
 
-					db_execute('DELETE FROM snmp_query_graph_sv
-						WHERE snmp_query_graph_id IN (' . implode(', ', $snmp_graph_ids) . ')');
+						db_execute_prepared("DELETE FROM snmp_query_graph_rrd_sv
+							WHERE snmp_query_graph_id IN ($sqg_in)",
+							$sqg_params);
+
+						db_execute_prepared("DELETE FROM snmp_query_graph_sv
+							WHERE snmp_query_graph_id IN ($sqg_in)",
+							$sqg_params);
+					}
 				}
 
 				$graph_template_input = db_fetch_assoc('SELECT id

@@ -228,13 +228,14 @@ check(str_contains($state['table_exist'], '<tr><td>plain.example</td><td>192.0.2
 check(str_contains($state['output'], '<h1>Discovery of Lab &lt;b&gt;&amp; Office&lt;/b&gt;</h1>') && str_contains($state['output'], '<td>192.0.2.0/24&lt;i&gt;</td>'), 'Network values were not encoded');
 check($state['subject'] === 'Discovery of Lab <b>& Office</b> (192.0.2.0/24<i>) - 2 devices discovered, 1 new!', 'The plain-text subject changed');
 
-// New Graphs: a cached field name is a quoted literal in the pivot query and text in the header.
+// New Graphs: a cached field name is a bound value and a quoted alias in the pivot query, and text in the header.
 $field_names = [['field_name' => 'ifDescr'], ['field_name' => "if'Name"]];
 $state       = \cacti_fixture_source_block($root . '/graphs_new.php', __NAMESPACE__, '/^\t{6}(if \(cacti_sizeof\(\$field_names\)\) \{\s*foreach \(\$field_names as \$column\).*?^\t{6}\})/ms', [
-	'field_names' => $field_names, 'sql_query' => 'SELECT snmp_index', 'i' => 0,
+	'field_names' => $field_names, 'sql_query' => 'SELECT snmp_index', 'i' => 0, 'field_params' => [],
 ]);
-check($state['sql_query'] === "SELECT snmp_index, MAX(CASE WHEN field_name = 'ifDescr' THEN field_value ELSE NULL END) AS 'ifDescr'"
-	. ", MAX(CASE WHEN field_name = 'if\\'Name' THEN field_value ELSE NULL END) AS 'if\\'Name'", 'Field names were not quoted in the pivot query');
+check($state['sql_query'] === "SELECT snmp_index, MAX(CASE WHEN field_name = ? THEN field_value ELSE NULL END) AS 'ifDescr'"
+	. ", MAX(CASE WHEN field_name = ? THEN field_value ELSE NULL END) AS 'if\\'Name'", 'Field names were not bound and quoted in the pivot query');
+check($state['field_params'] === ['ifDescr', "if'Name"], 'Field names were not passed as bound values');
 $state = \cacti_fixture_source_block($root . '/graphs_new.php', __NAMESPACE__, '/^\t{6}(foreach \(\$xml_array\[\x27fields\x27\] as \$field_name => \$field_array\) \{\s*if \(\(\$field_array\[\x27direction\x27\] == \x27input\x27[^\n]*cacti_sizeof\(\$field_names\)\).*?^\t{6}\})/ms', [
 	'field_names'    => $field_names, 'html_dq_header' => '',
 	'xml_array'      => ['fields' => [

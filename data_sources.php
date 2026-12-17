@@ -369,7 +369,7 @@ function form_save() : void {
 
 						$save3['data_source_type_id'] = CactiValidator::validateInput(gnrv("data_source_type_id$name_modifier"), "data_source_type_id$name_modifier", [new Assert\Regex('/^[0-9]+$/')], 3);
 
-						$save3['data_source_name'] = CactiValidator::validateInput(gnrv("data_source_name$name_modifier"), "data_source_name$name_modifier", [new Assert\Regex('/^[a-zA-Z0-9_-]{1,19}$/')], 3);
+						$save3['data_source_name'] = CactiValidator::validateInput(gnrv("data_source_name$name_modifier"), "data_source_name$name_modifier", [new Assert\Regex('/^[a-zA-Z0-9_-]{1,19}\z/')], 3);
 
 						$save3['data_input_field_id'] = CactiValidator::validateInput((isrv("data_input_field_id$name_modifier") ? gnrv("data_input_field_id$name_modifier") : '0'), "data_input_field_id$name_modifier", [], 3);
 
@@ -514,27 +514,38 @@ function form_actions() : void {
 							FROM data_template_rrd
 							WHERE ' . array_to_sql_or($selected_items, 'local_data_id')), 'id', 'id');
 
-						$poller_ids = db_fetch_assoc('SELECT DISTINCT poller_id
-							FROM host AS h
-							INNER JOIN data_local AS dl
-							ON dl.host_id=h.id
-							WHERE poller_id > 1
-							AND id IN (' . implode(', ', $selected_items) . ')');
+						[$selected_in, $selected_params] = db_in_params($selected_items);
+
+						if ($selected_in !== '') {
+							$poller_ids = db_fetch_assoc_prepared("SELECT DISTINCT poller_id
+								FROM host AS h
+								INNER JOIN data_local AS dl
+								ON dl.host_id=h.id
+								WHERE poller_id > 1
+								AND id IN ($selected_in)",
+								$selected_params);
+						} else {
+							$poller_ids = [];
+						}
 
 						api_plugin_hook_function('graph_items_remove', $data_template_rrds);
 
 						// loop through each data source item
 						if (cacti_sizeof($data_template_rrds) > 0) {
-							db_execute('DELETE FROM graph_templates_item
-								WHERE task_item_id IN (' . implode(',', $data_template_rrds) . ')
-								AND local_graph_id > 0');
+							[$rrds_in, $rrds_params] = db_in_params($data_template_rrds);
+
+							db_execute_prepared("DELETE FROM graph_templates_item
+								WHERE task_item_id IN ($rrds_in)
+								AND local_graph_id > 0",
+								$rrds_params);
 
 							if (cacti_sizeof($poller_ids)) {
 								foreach ($poller_ids as $poller_id) {
 									if (($rcnn_id = poller_push_to_remote_db_connect($poller_id, true)) !== false) {
-										db_execute('DELETE FROM graph_templates_item
-											WHERE task_item_id IN (' . implode(',', $data_template_rrds) . ')
-											AND local_graph_id > 0', true, $rcnn_id);
+										db_execute_prepared("DELETE FROM graph_templates_item
+											WHERE task_item_id IN ($rrds_in)
+											AND local_graph_id > 0",
+											$rrds_params, true, $rcnn_id);
 									}
 								}
 							}

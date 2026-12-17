@@ -884,7 +884,7 @@ function upgrade_http_data_input() : void {
 		'c820554f5bb571ea8623c537e474d0ba' => ['Endpoint URL', 'url', 1, 'http_url', '^https?:', ''],
 		'f70df4b13a7e8d8a4f5747367f35e4b9' => ['JSON Pointer', 'json_pointer', 2, 'http_json_pointer', '^(|/.*)$', 'on'],
 		'adce4cbc4b8e0cbfa6523aeef61d72ad' => ['Scale Factor', 'scale', 3, 'http_scale', '^(|-?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?)$', 'on'],
-		'c0375ea5153e802f09700bb54cce49b5' => ['Timeout (seconds)', 'timeout', 4, 'http_timeout', '^(|[0-9]+[.]?[0-9]*|[.][0-9]+)$', 'on'],
+		'c0375ea5153e802f09700bb54cce49b5' => ['Timeout (seconds)', 'timeout', 4, 'http_timeout', '^(|0*([1-9]|[1-5][0-9])([.][0-9]*)?|0*60([.]0*)?|0*[.][0-9]*[1-9][0-9]*)$', 'on'],
 	];
 
 	db_install_execute("INSERT INTO data_input (hash, name, input_string, type_id)
@@ -903,6 +903,14 @@ function upgrade_http_data_input() : void {
 			WHERE NOT EXISTS (SELECT 1 FROM data_input_fields WHERE hash = ?)",
 			[$field_hash, $data_input_id, $name, $data_name, $sequence, $type_code, $regexp_match, $allow_nulls, $field_hash]);
 	}
+
+	// An earlier build stored a Timeout regexp that accepted 0 and values above
+	// 60 seconds, which the poller refuses.  A regexp changed since is kept.
+	db_install_execute('UPDATE data_input_fields
+		SET regexp_match = ?
+		WHERE hash = ?
+		AND regexp_match = ?',
+		[$fields['c0375ea5153e802f09700bb54cce49b5'][4], 'c0375ea5153e802f09700bb54cce49b5', '^(|[0-9]+[.]?[0-9]*|[.][0-9]+)$']);
 }
 
 /**
@@ -1588,10 +1596,11 @@ function upgrade_dsstats() : void {
 
 		// if re-upgrading, move existing partitions to aria
 		if ($db == 'mariadb') {
-			$tables = db_fetch_assoc("SELECT *
+			$tables = db_fetch_assoc_prepared('SELECT *
 				FROM information_schema.TABLES
-				WHERE TABLE_NAME LIKE '{$table}_v%'
-				AND TABLE_SCHEMA=SCHEMA()");
+				WHERE TABLE_NAME LIKE ?
+				AND TABLE_SCHEMA=SCHEMA()',
+				[$table . '_v%']);
 
 			if (cacti_sizeof($tables)) {
 				foreach ($tables as $t) {

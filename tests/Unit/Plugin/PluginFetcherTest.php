@@ -289,7 +289,10 @@ test('fetching the latest plugins records releases and the default branch, follo
 		$api  = static function (string $method, string $url) use ($base, $info) : array {
 			$path = substr($url, strlen($base));
 			$body = match (true) {
-				$path === '/users/cacti/repos'                        => [['full_name' => 'cacti/plugin_fixture']],
+				// An empty repository comes first; it has no archive, and the next one is still fetched.
+				$path === '/users/cacti/repos'                        => [['full_name' => 'cacti/plugin_empty'], ['full_name' => 'cacti/plugin_fixture']],
+				$path === '/repos/cacti/plugin_empty/releases'        => [['tag_name' => 'v9', 'published_at' => '2026-01-01T00:00:00Z', 'body' => '']],
+				$path === '/repos/cacti/plugin_empty?rel=develop'     => ['pushed_at' => '2026-02-01T00:00:00Z', 'default_branch' => 'main'],
 				$path === '/repos/cacti/plugin_fixture/releases'      => [['tag_name' => 'v1.0', 'published_at' => '2026-01-01T00:00:00Z', 'body' => 'notes']],
 				$path === '/repos/cacti/plugin_fixture?rel=develop'   => ['pushed_at' => '2026-02-01T00:00:00Z', 'default_branch' => 'main'],
 				str_contains($path, '/contents/INFO')                 => ['content' => $info],
@@ -301,7 +304,16 @@ test('fetching the latest plugins records releases and the default branch, follo
 
 		$resolver = static fn (string $host) : array => in_array($host, ['api.github.test', 'codeload.test'], true) ? ['127.0.0.1'] : [];
 		$fetcher  = new PluginFetcher($api, $resolver, true, '', ['codeload.test'], 1000);
-		$found    = plugin_fetch_latest_plugins($fetcher);
+		ob_start();
+
+		try {
+			$found = plugin_fetch_latest_plugins($fetcher);
+		} finally {
+			$output = ob_get_clean();
+		}
+
+		expect($output)->toContain("Plugin 'empty' v9 was skipped")
+			->and($output)->toContain("Plugin 'empty' main was skipped");
 
 		$rows = $h->db->query('SELECT tag_name, is_branch, compat, archive FROM plugin_available ORDER BY tag_name')->fetchAll();
 
@@ -310,7 +322,7 @@ test('fetching the latest plugins records releases and the default branch, follo
 		expect($requests)->toContain('/repos/cacti/plugin_fixture/tarball/refs%2Ftags%2Fv1.0 ')
 			->and($requests)->toContain('/repos/cacti/plugin_fixture/tarball/refs%2Fheads%2Fmain ');
 
-		expect(array_keys($found))->toBe(['fixture'])
+		expect(array_keys($found))->toBe(['empty', 'fixture'])
 			->and($rows)->toBe([
 				['tag_name' => 'main', 'is_branch' => 1, 'compat' => '1.3.0', 'archive' => base64_encode('ARCHIVE')],
 				['tag_name' => 'v1.0', 'is_branch' => 0, 'compat' => '1.3.0', 'archive' => base64_encode('ARCHIVE')],

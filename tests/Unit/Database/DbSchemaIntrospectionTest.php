@@ -43,6 +43,23 @@ it('reports a missing column as absent', function () {
 	expect(db_column_exists('host', 'missing', false, $this->conn))->toBe(false);
 });
 
+it('matches column names exactly when they contain LIKE wildcard characters', function () {
+	$this->conn->exec('CREATE TABLE schema_like_columns (missingXname TEXT)');
+
+	expect(db_column_exists('schema_like_columns', 'missing_name', false, $this->conn))->toBeFalse();
+});
+
+it('finds a hyphenated column such as snmpagent_cache.max-access', function () {
+	$this->conn->exec('CREATE TABLE schema_hyphen_columns ("max-access" TEXT)');
+
+	expect(db_column_exists('schema_hyphen_columns', 'max-access', false, $this->conn))->toBeTrue()
+		->and(db_column_exists('schema_hyphen_columns', 'min-access', false, $this->conn))->toBeFalse();
+});
+
+it('refuses unsafe column identifiers before schema lookup', function () {
+	expect(db_column_exists('host', "hostname' OR '1'='1", false, $this->conn))->toBeFalse();
+});
+
 it('isolates table existence cache entries by connection', function () {
 	$with_table    = new FakeMySQLPDO();
 	$without_table = new FakeMySQLPDO();

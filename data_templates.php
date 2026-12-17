@@ -149,7 +149,7 @@ function form_save() : void {
 
 		$save3['t_data_source_name']    = CactiValidator::validateInput((isrv('t_data_source_name') ? gnrv('t_data_source_name') : ''), 't_data_source_name', [], 3);
 
-		$save3['data_source_name']      = CactiValidator::validateInput(gnrv('data_source_name'), 'data_source_name', [new Assert\Regex('/^[a-zA-Z0-9_]{1,19}$/')], 3);
+		$save3['data_source_name']      = CactiValidator::validateInput(gnrv('data_source_name'), 'data_source_name', [new Assert\Regex('/^[a-zA-Z0-9_-]{1,19}\z/')], 3);
 
 		$save3['t_data_input_field_id'] = CactiValidator::validateInput((isrv('t_data_input_field_id') ? gnrv('t_data_input_field_id') : ''), 't_data_input_field_id', [], 3);
 
@@ -431,7 +431,11 @@ function form_actions() : void {
 
 				// delete data_input_data information
 				if ($data_template_data_ids != '') {
-					db_execute('DELETE FROM data_input_data WHERE data_template_data_id IN(' . $data_template_data_ids . ')');
+					[$dtd_in, $dtd_params] = db_in_params(explode(',', $data_template_data_ids));
+
+					if ($dtd_in !== '') {
+						db_execute_prepared("DELETE FROM data_input_data WHERE data_template_data_id IN ($dtd_in)", $dtd_params);
+					}
 				}
 			} elseif (gnrv('drp_action') == '2') { // duplicate
 				for ($i = 0; ($i < cacti_count($selected_items)); $i++) {

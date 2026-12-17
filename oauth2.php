@@ -35,7 +35,7 @@ if (read_config_option('settings_how') != 3) {
 }
 
 $clientId     = read_config_option('settings_oauth2_client_id');
-$clientSecret = read_config_option('settings_oauth2_client_secret');
+$clientSecret = (string) read_config_option('settings_oauth2_client_secret');
 $redirectUri  = read_config_option('settings_oauth2_redirect_uri');
 // for azure only
 $tenantId = read_config_option('settings_oauth2_tenant_id');
@@ -55,16 +55,42 @@ if ($providerName == 'azure') {
 	$params['tenantId'] = (string) $tenantId;
 }
 
-$provider = CactiOAuth::getProvider($providerName, $params);
-$options  = CactiOAuth::getDefaultOptions($providerName);
+// a list sent in place of the text is read as empty
+foreach (['code', 'state', 'error'] as $field) {
+	if (isrv($field) && !is_string(gnrv($field))) {
+		srv($field, '');
+	}
+}
+
+// The administrator gets a fixed message; the reason may repeat the request.
+$fail = static function (string $reason) : never {
+	cacti_log('ERROR: OAuth2 authorization failed: ' . $reason);
+
+	die(__('The OAuth2 provider did not authorize Cacti. The Cacti log has the reason.'));
+};
+
+try {
+	$provider = CactiOAuth::getProvider($providerName, $params);
+} catch (Throwable $e) {
+	$fail(CactiOAuth::describeFailure($e, [$clientSecret]));
+}
+
+$options = CactiOAuth::getDefaultOptions($providerName);
 
 if ($provider === null) {
 	cacti_log('ERROR: Unknown OAuth2 provider');
 	die('Provider missing');
 }
 
-if (!isrv('code')) { // If we don't have an authorization code then get one
-	$authUrl                 = $provider->getAuthorizationUrl($options);
+// A provider that refuses returns an error and no code. Only a request with
+// neither starts an authorization, or the two would redirect without end.
+if (!isrv('code') && !isrv('error')) { // If we don't have an authorization code then get one
+	try {
+		$authUrl = $provider->getAuthorizationUrl($options);
+	} catch (Throwable $e) {
+		$fail(CactiOAuth::describeFailure($e, [$clientSecret]));
+	}
+
 	$_SESSION['oauth2state'] = $provider->getState();
 	CactiOAuth::rememberPkceCode($provider);
 	header('Location: ' . $authUrl);
@@ -83,12 +109,20 @@ if (isempty_request_var('state') || empty($_SESSION['oauth2state']) ||
 	unset($_SESSION['oauth2state']);
 	CactiOAuth::restorePkceCode($provider);
 
-	$token = $provider->getAccessToken(
-		'authorization_code',
-		[
-			'code' => grv('code')
-		]
-	);
+	if (isrv('error')) {
+		$fail(auth_log_value(gnrv('error')));
+	}
+
+	try {
+		$token = $provider->getAccessToken(
+			'authorization_code',
+			[
+				'code' => grv('code')
+			]
+		);
+	} catch (Throwable $e) {
+		$fail(CactiOAuth::describeFailure($e, [$clientSecret, grv('code')]));
+	}
 
 	// Use this to interact with an API on the users behalf
 	// Use this to get a new access token if the old one expires

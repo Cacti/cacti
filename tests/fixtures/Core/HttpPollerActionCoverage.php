@@ -771,13 +771,16 @@ upgrade_http_data_input();
 
 $executes = $GLOBALS['fixture_executes'];
 
-check(count($executes) === 5, 'upgrade ran ' . count($executes) . ' statements');
+check(count($executes) === 6, 'upgrade ran ' . count($executes) . ' statements');
 check($executes[0][1] === [HTTP_HASH, DATA_INPUT_TYPE_HTTP, HTTP_HASH], 'upgrade method parameters were ' . json_encode($executes[0][1]));
-check(array_column(array_column(array_slice($executes, 1), 1), 5) === ['http_url', 'http_json_pointer', 'http_scale', 'http_timeout'], 'upgrade field type codes were wrong');
+check(array_column(array_column(array_slice($executes, 1, 4), 1), 5) === ['http_url', 'http_json_pointer', 'http_scale', 'http_timeout'], 'upgrade field type codes were wrong');
 
-foreach (array_slice($executes, 1) as [$sql, $params]) {
+foreach (array_slice($executes, 1, 4) as [$sql, $params]) {
 	check($params[1] === 13 && $params[0] === $params[8] && str_contains($sql, 'WHERE NOT EXISTS'), 'upgrade field insert is not guarded by its hash');
 }
+
+// the earlier Timeout regexp is replaced, and only that one
+check(str_starts_with($executes[5][0], 'UPDATE data_input_fields') && $executes[5][1][0] === $executes[4][1][6] && $executes[5][1][1] === $executes[4][1][0], 'upgrade did not replace the earlier Timeout regexp');
 
 // upgrade_to_1_3_0() runs the step
 $GLOBALS['fixture_executes'] = [];
@@ -789,7 +792,7 @@ try {
 	unlink($upgrade);
 }
 
-check(count($GLOBALS['fixture_executes']) === 5, 'upgrade_to_1_3_0 did not add the HTTP method');
+check(count($GLOBALS['fixture_executes']) === 6, 'upgrade_to_1_3_0 did not add the HTTP method');
 
 // Spine handoff only starts when this poller has HTTP items and can skip them in Spine.
 $GLOBALS['handoff_poller'] = 2;
