@@ -1,0 +1,1 @@
+Let remove_graphs.php use --graph-id, and refuse unknown options and options without their value, so that it does not remove more graphs than asked for

@@ -142,3 +142,23 @@ test('settings and data collector pages keep, replace or clear the stored passwo
 	expect(proc_close($process))->toBe(0)->and($errors)->toBe('');
 	expect(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['passed'])->toBe(47);
 });
+
+test('a masked text box keeps its value and gets a button that shows it', function () {
+	$html = secret_field_render(['method' => 'textbox', 'type' => 'masked', 'friendly_name' => "Nom de l'hôte", 'value' => "o'comm", 'max_length' => 100], 'snmp_community');
+
+	expect($html)->toStartWith("<input type='password' autocomplete='new-password'")
+		->and($html)->toContain(" id='snmp_community'")
+		->and($html)->toContain("value='o&apos;comm'>")
+		->and($html)->toContain("aria-controls='snmp_community' aria-pressed='false' aria-label='Show Nom de l&apos;hôte'")
+		->and($html)->not->toContain('readonly')
+		->and(secret_field_render(['method' => 'textbox', 'value' => 'public', 'max_length' => 100], 'snmp_community'))->not->toContain('<button');
+});
+
+test('the SNMP community is a masked field on the forms and on the settings page', function () {
+	foreach (['global_form.php', 'global_settings.php'] as $file) {
+		$source = file_get_contents(dirname(__DIR__, 4) . '/include/' . $file);
+
+		expect(preg_match("/^\t'snmp_community' => \[\n(.*?)^\t\],/ms", $source, $field))->toBe(1)
+			->and($field[1])->toMatch("/'type' +=> 'masked'/");
+	}
+});

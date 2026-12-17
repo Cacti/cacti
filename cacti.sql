@@ -27,6 +27,60 @@ SET SESSION sql_mode = @sqlmode;
 ALTER DATABASE default CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 --
+-- Table structure for table `admin_notifications`
+--
+
+CREATE TABLE `admin_notifications` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `pattern` varchar(255) NOT NULL DEFAULT '',
+  `match_type` varchar(10) NOT NULL DEFAULT 'exact',
+  `name` varchar(128) NOT NULL DEFAULT '',
+  `source` varchar(64) NOT NULL DEFAULT 'core',
+  `enabled` char(2) NOT NULL DEFAULT 'on',
+  `frequency` int(10) NOT NULL DEFAULT '0',
+  `custom` char(2) NOT NULL DEFAULT '',
+  `discovered` char(2) NOT NULL DEFAULT '',
+  `last_logged` int(10) unsigned NOT NULL DEFAULT '0',
+  `last_sent` int(10) unsigned NOT NULL DEFAULT '0',
+  `total_logged` int(10) unsigned NOT NULL DEFAULT '0',
+  `total_sent` int(10) unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `pattern_match_type` (`pattern`, `match_type`),
+  KEY `source` (`source`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Administrative Notification Patterns, their settings and totals';
+
+--
+-- Table structure for table `admin_notifications_receipts`
+--
+
+CREATE TABLE `admin_notifications_receipts` (
+  `poller_id` int(10) unsigned NOT NULL DEFAULT '0',
+  `hash` char(32) NOT NULL DEFAULT '',
+  `generation` int(10) unsigned NOT NULL DEFAULT '0',
+  `received` int(10) unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`poller_id`, `hash`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='The last batch of each notification instance a Remote Data Collector sent on recovery';
+
+--
+-- Table structure for table `admin_notifications_state`
+--
+
+CREATE TABLE `admin_notifications_state` (
+  `hash` char(32) NOT NULL DEFAULT '',
+  `notification_id` int(10) unsigned NOT NULL DEFAULT '0',
+  `instance` varchar(1024) NOT NULL DEFAULT '',
+  `last_logged` int(10) unsigned NOT NULL DEFAULT '0',
+  `last_sent` int(10) unsigned NOT NULL DEFAULT '0',
+  `pending_logged` int(10) unsigned NOT NULL DEFAULT '0',
+  `pending_sent` int(10) unsigned NOT NULL DEFAULT '0',
+  `recovery_generation` int(10) unsigned NOT NULL DEFAULT '0',
+  `recovery_logged` int(10) unsigned NOT NULL DEFAULT '0',
+  `recovery_sent` int(10) unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`hash`),
+  KEY `notification_id` (`notification_id`)
+) ENGINE=InnoDB ROW_FORMAT=Dynamic COMMENT='Each id an Administrative Notification Pattern matched, and when it was last sent';
+
+--
 -- Table structure for table `aggregate_graph_templates`
 --
 
