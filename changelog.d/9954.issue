@@ -1,0 +1,1 @@
+Release the plugin operation lock when a plugin's install or uninstall page closes the database connection, instead of blocking the plugin for an hour
