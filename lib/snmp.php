@@ -1367,7 +1367,7 @@ function cacti_snmp_session_walk($session, $oid, $dummy = false, $max_repetition
 
 	try {
 		$out = cacti_snmp_session_call($session, 'walk', array($oid, false, $max_repetitions, $non_repeaters), $warning);
-	} catch (Exception $e) {
+	} catch (\Throwable $e) {
 		$out = false;
 
 		if ($warning === '') {
@@ -1433,7 +1433,7 @@ function cacti_snmp_session_get($session, $oid, $strip_alpha = false) {
 
 	try {
 		$out = cacti_snmp_session_call($session, 'get', array($oid), $warning);
-	} catch (Exception $e) {
+	} catch (\Throwable $e) {
 		$out = false;
 
 		if ($warning === '') {
@@ -1489,7 +1489,7 @@ function cacti_snmp_session_getnext($session, $oid) {
 
 	try {
 		$out = cacti_snmp_session_call($session, 'getnext', array($oid), $warning);
-	} catch (Exception $e) {
+	} catch (\Throwable $e) {
 		$out = false;
 
 		if ($warning === '') {
