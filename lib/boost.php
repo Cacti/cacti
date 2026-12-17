@@ -671,17 +671,22 @@ function boost_release_archive_lifecycle_lock($lock_name) {
 /**
  * Verify that a queued retry still targets the data source's current RRD path.
  *
- * A data source can be removed or repointed while its failed command waits. Replaying that command
- * into the old file would race normal writes to the new destination and retain stale state. An
- * aggregate path query distinguishes an empty current path from a database error.
+ * A data source can be removed, disabled, or repointed while its failed command waits. Replaying
+ * that command into the old file would race normal writes to the new destination and retain stale
+ * state. A disabled data source has a data_local row but no poller_item rows, so its queued samples
+ * are stale too: they are discarded, not held until the data source is re-enabled. An aggregate
+ * path query distinguishes an empty current path from a database error.
  *
  * @param int $local_data_id Local data ID recorded in the failure queue.
  * @param string $rrd_path RRD path recorded with the failed command.
+ * @param string|null $reason Set to 'removed', 'disabled', or 'repointed' when the destination is
+ *   stale, otherwise null.
  *
  * @return bool|null True when the destination is current, false when it is stale, or null when
  *   database state could not be verified.
  */
-function boost_failure_retry_destination_is_current($local_data_id, $rrd_path) {
+function boost_failure_retry_destination_is_current($local_data_id, $rrd_path, &$reason = null) {
+	$reason = null;
 	$exists = db_fetch_cell_prepared('SELECT COUNT(*) FROM data_local WHERE id = ?',
 		array((int) $local_data_id));
 
@@ -690,6 +695,8 @@ function boost_failure_retry_destination_is_current($local_data_id, $rrd_path) {
 	}
 
 	if ((int) $exists === 0) {
+		$reason = 'removed';
+
 		return false;
 	}
 
@@ -714,7 +721,14 @@ function boost_failure_retry_destination_is_current($local_data_id, $rrd_path) {
 		}
 	}
 
-	return (string) $current_path === (string) $rrd_path;
+	if ((string) $current_path === (string) $rrd_path) {
+		return true;
+	}
+
+	/* data_local exists but nothing polls it: the data source is disabled or not polled */
+	$reason = (string) $current_path === '' ? 'disabled' : 'repointed';
+
+	return false;
 }
 
 /**
@@ -779,7 +793,7 @@ function boost_backend_failure_window_open($successes, $failures, $consecutive_f
  */
 function boost_retry_rrd_failures(&$rrdtool_pipe) {
 	$stats = array('attempted' => 0, 'recovered' => 0, 'pending' => 0, 'discarded' => 0);
-	$stale_discarded = 0;
+	$stale_discarded = array('removed' => 0, 'disabled' => 0, 'repointed' => 0);
 	$backend_successes = 0;
 	$backend_failures = 0;
 	$consecutive_backend_failures = 0;
@@ -831,9 +845,11 @@ function boost_retry_rrd_failures(&$rrdtool_pipe) {
 				continue;
 			}
 
+			$stale_reason = null;
 			$destination_current = boost_failure_retry_destination_is_current(
 				$row['local_data_id'],
-				$row['rrd_path']
+				$row['rrd_path'],
+				$stale_reason
 			);
 
 			if ($destination_current !== true) {
@@ -846,7 +862,12 @@ function boost_retry_rrd_failures(&$rrdtool_pipe) {
 					db_affected_rows() > 0) {
 					$discarded = (int) $row['sample_count'];
 					$stats['discarded'] += $discarded;
-					$stale_discarded += $discarded;
+
+					if (!isset($stale_discarded[$stale_reason])) {
+						$stale_reason = 'repointed';
+					}
+
+					$stale_discarded[$stale_reason] += $discarded;
 					boost_update_failure_queue_id_cache($row['local_data_id'], false);
 				}
 
@@ -909,11 +930,18 @@ function boost_retry_rrd_failures(&$rrdtool_pipe) {
 		}
 	}
 
-	if ($stale_discarded > 0) {
-		$message = sprintf('WARNING: Boost explicitly discarded %d queued failed sample updates because their data sources were removed or moved to different RRD paths.',
-			$stale_discarded);
-		cacti_log($message, true, 'BOOST');
-		boost_alert_failure_queue($message, true);
+	$stale_messages = array(
+		'removed'   => 'WARNING: Boost explicitly discarded %d queued failed sample updates because their data sources were removed.',
+		'disabled'  => 'WARNING: Boost explicitly discarded %d queued failed sample updates because their data sources are disabled or no longer polled. Samples for disabled data sources are not held until they are re-enabled.',
+		'repointed' => 'WARNING: Boost explicitly discarded %d queued failed sample updates because their data sources were moved to different RRD paths.',
+	);
+
+	foreach($stale_messages as $stale_reason => $stale_format) {
+		if ($stale_discarded[$stale_reason] > 0) {
+			$message = sprintf($stale_format, $stale_discarded[$stale_reason]);
+			cacti_log($message, true, 'BOOST');
+			boost_alert_failure_queue($message, true);
+		}
 	}
 
 	boost_update_failure_status();

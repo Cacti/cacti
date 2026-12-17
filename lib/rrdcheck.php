@@ -1131,7 +1131,7 @@ function rrdcheck_kill_running_processes() {
 	}
 
 	if (cacti_sizeof($processes)) {
-		foreach($processes as $p) {
+		foreach(cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running($p['pid'])) {
 				cacti_log(sprintf('WARNING: Killing rrdcheck %s PID %d due to another due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'BOOST');
 				cacti_process_kill($p['pid'], SIGTERM, 'BOOST');
@@ -1152,6 +1152,8 @@ function rrdcheck_kill_running_processes() {
  */
 function rrdcheck_processes_running($type) {
 	$sub_type = rrdcheck_get_subtype($type);
+
+	cacti_process_registry_retire_expired_foreign('rrdcheck', $sub_type);
 
 	$running = db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM processes

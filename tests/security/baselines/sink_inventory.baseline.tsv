@@ -588,6 +588,7 @@ fs_write	./lib/installer.php:3543				$file = fopen($cacheFile, "r");
 fs_write	./lib/poller.php:1792									if (file_put_contents($tmpfile, $contents) !== false) {
 fs_write	./lib/poller.php:1804												file_put_contents($mypath, $contents);
 fs_write	./lib/poller.php:1833								file_put_contents($mypath, $contents);
+fs_write	./lib/rrd.php:206			$pipes[1] = fopen($output_file, 'rb');
 fs_write	./lib/rrd.php:3525					if ($fp = fopen($graph_data_array['export_realtime'], 'w')) {
 fs_write	./lib/rrdcleaner.php:545		while (is_link($final) || (($made = @fopen($final, 'x')) === false && file_exists($final))) {
 fs_write	./lib/rrdcleaner.php:629		$handle = fopen($copy, 'r+');

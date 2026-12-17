@@ -18,11 +18,43 @@ function results() {
 
 test('a process records its database connection when it registers', function () {
 	expect(results()['register'][0])->toContain('connection_id')->toContain('CONNECTION_ID()')
-		->and(results()['register'][1])->toBe(['boost', 'master', 1, 4242, 300]);
+		->and(results()['register'][1])->toBe(['boost', 'master', 1, 4242, 300, substr((string) gethostname(), 0, 100)]);
 });
 
 test('registering still works before the upgrade adds the column', function () {
 	expect(results()['register_old'][0])->not->toContain('connection_id');
+});
+
+test('a process sees the host name column that another process added after it first looked', function () {
+	[$insert, $delete] = results()['before_conversion'];
+
+	expect($insert[0])->not->toContain('hostname')
+		->and($delete[0])->not->toContain('hostname');
+
+	[$insert, $delete] = results()['after_conversion'];
+
+	expect($insert[0])->toContain('hostname')
+		->and(end($insert[1]))->toBe(substr((string) gethostname(), 0, 100))
+		->and($delete[0])->toContain("hostname IN ('', ?)");
+});
+
+test('expired rows this host did not make, including rows without a host name, are retired unsignalled', function () {
+	[$retired, $sql] = results()['retire_foreign'];
+
+	expect($retired)->toBe(1)
+		->and($sql)->toHaveCount(1)
+		->and($sql[0][0])->toContain('hostname != ?')->toContain('UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP()')
+		->and($sql[0][1])->toBe(['boost', 'child', substr((string) gethostname(), 0, 100)]);
+});
+
+test('a row read earlier is held until it is released, and is treated as held when it cannot be read', function () {
+	[$held, $sql] = results()['held'];
+
+	expect($held)->toBeTrue()
+		->and($sql[0][0])->toStartWith('DELETE FROM processes WHERE id = ? AND pid = ?')->toContain('timeout < UNIX_TIMESTAMP()')
+		->and($sql[1][1])->toBe([9, 4242])
+		->and(results()['released'])->toBeFalse()
+		->and(results()['unreadable'])->toBeTrue();
 });
 
 test('only a live connection of this user other than our own is ended', function () {
@@ -65,7 +97,8 @@ test('the timeout sweep signals a process that is still running and ends its con
 		->and($signaled)->toBeTrue();
 });
 
-test('the upgrade adds the connection column to the process table', function () {
-	expect(results()['upgrade'])->toHaveCount(1)
-		->and(results()['upgrade'][0][1])->toMatchArray(['name' => 'connection_id', 'NULL' => false, 'default' => '0']);
+test('the upgrade adds the connection and host name columns to the process table', function () {
+	expect(results()['upgrade'])->toHaveCount(2)
+		->and(results()['upgrade'][0][1])->toMatchArray(['name' => 'connection_id', 'NULL' => false, 'default' => '0'])
+		->and(results()['upgrade'][1][1])->toMatchArray(['name' => 'hostname', 'type' => 'varchar(100)', 'NULL' => false, 'default' => '']);
 });

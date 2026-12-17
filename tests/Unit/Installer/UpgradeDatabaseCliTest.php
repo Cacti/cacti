@@ -82,3 +82,18 @@ test('a forced rerun never records an older version than the database holds', fu
 		->and($result['stamps'])->toBe(array())
 		->and($result['output'])->not->toContain('ERROR');
 });
+
+test('a second upgrade reports the installer that holds the lock before judging the version it is changing', function () {
+	/* a fresh install keeps new_install as its version until it finishes */
+	[$exit, $result] = upgrade_database_cli(array('mode' => 'lock', 'old' => 'new_install', 'force' => '1.2.31', 'held' => true));
+
+	expect($exit)->toBe(1)
+		->and($result['output'])->toBe('An installation or upgrade is already in progress.' . PHP_EOL)
+		->and($result['calls'])->toBe(array('register install master'));
+
+	[$exit, $result] = upgrade_database_cli(array('mode' => 'lock', 'old' => 'new_install', 'force' => '1.2.31'));
+
+	expect($exit)->toBe(1)
+		->and($result['output'])->toStartWith('This database has not been installed yet.')
+		->and($result['calls'])->toBe(array('register install master', 'unregister at shutdown install master 0', 'version'));
+});

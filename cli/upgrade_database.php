@@ -92,6 +92,16 @@ if (!$local && $config['poller_id'] > 1) {
 	print 'NOTE: Repairing Tables for Local Database' . PHP_EOL;
 }
 
+/* an installer that is running is changing the version this check reads, so it is
+   reported before the version is judged */
+if (!register_process_start('install', 'master', 0, 86400)) {
+	print 'An installation or upgrade is already in progress.' . PHP_EOL;
+
+	exit(1);
+}
+
+register_shutdown_function('unregister_process', 'install', 'master', 0);
+
 /* the database must be one this Cacti can upgrade, or already at this release
    for a rerun, whatever version a --forcever rerun starts from */
 $old_cacti_version = get_cacti_version();
@@ -108,14 +118,6 @@ if ($problem !== false) {
 	print $problem['message'] . PHP_EOL;
 	exit($problem['code']);
 }
-
-if (!register_process_start('install', 'master', 0, 86400)) {
-	print 'An installation or upgrade is already in progress.' . PHP_EOL;
-
-	exit(1);
-}
-
-register_shutdown_function('unregister_process', 'install', 'master', 0);
 
 print 'Upgrading from v' . $old_cacti_version . PHP_EOL;
 

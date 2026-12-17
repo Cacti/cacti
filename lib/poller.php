@@ -3569,11 +3569,11 @@ function cacti_process_still_running($pid) {
 }
 
 /**
- * Read the engine of the processes table and whether it has the unique task key, in one query
- * and without the process-local schema cache.
+ * Read the engine of the processes table, whether it has the unique task key, and whether it has
+ * the hostname column, in one query and without the process-local schema cache.
  *
- * @return array The engine name and the number of columns in the task key, or an empty array
- *   when the table cannot be read.
+ * @return array The engine name, the number of columns in the task key, and the number of
+ *   hostname columns, or an empty array when the table cannot be read.
  */
 function cacti_process_registry_table_state() {
 	$state = db_fetch_row("SELECT t.ENGINE AS engine,
@@ -3582,7 +3582,12 @@ function cacti_process_registry_table_state() {
 			WHERE s.TABLE_SCHEMA = t.TABLE_SCHEMA
 			AND s.TABLE_NAME = t.TABLE_NAME
 			AND s.INDEX_NAME = 'task'
-			AND s.NON_UNIQUE = 0) AS task_key
+			AND s.NON_UNIQUE = 0) AS task_key,
+		(SELECT COUNT(*)
+			FROM information_schema.COLUMNS AS c
+			WHERE c.TABLE_SCHEMA = t.TABLE_SCHEMA
+			AND c.TABLE_NAME = t.TABLE_NAME
+			AND c.COLUMN_NAME = 'hostname') AS hostname_column
 		FROM information_schema.TABLES AS t
 		WHERE t.TABLE_SCHEMA = SCHEMA()
 		AND t.TABLE_NAME = 'processes'");
@@ -3591,13 +3596,64 @@ function cacti_process_registry_table_state() {
 }
 
 /**
+ * Whether a state read by cacti_process_registry_table_state() describes the current shape of the
+ * process registry table. Used as part of Cacti's lib functionality.
+ *
+ * @param array $state The engine, task key count and hostname column count of the table.
+ *
+ * @return bool True when the table is InnoDB, has the unique task key and the hostname column.
+ */
+function cacti_process_registry_table_is_current($state) {
+	return cacti_sizeof($state)
+		&& strcasecmp((string) $state['engine'], 'InnoDB') == 0
+		&& $state['task_key'] > 0
+		&& $state['hostname_column'] > 0;
+}
+
+/**
+ * The statement that creates an empty process registry table in its current shape, matching
+ * cacti.sql. Used as part of Cacti's lib functionality.
+ *
+ * @param string $table The name of the table to create.
+ *
+ * @return string The CREATE TABLE statement.
+ */
+function cacti_process_registry_table_sql($table) {
+	return "CREATE TABLE IF NOT EXISTS `$table` (
+		`id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		`pid` int(10) unsigned NOT NULL DEFAULT 0,
+		`tasktype` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		`taskname` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		`taskid` int(10) unsigned NOT NULL DEFAULT 0,
+		`timeout` int(10) unsigned DEFAULT 300,
+		`connection_id` bigint(20) unsigned NOT NULL DEFAULT 0,
+		`started` timestamp NOT NULL DEFAULT current_timestamp(),
+		`last_update` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00',
+		`hostname` varchar(100) NOT NULL DEFAULT '',
+		PRIMARY KEY (`pid`,`tasktype`,`taskname`,`taskid`),
+		UNIQUE KEY `task` (`tasktype`,`taskname`,`taskid`),
+		KEY `tasktype` (`tasktype`),
+		KEY `id` (`id`))
+		ENGINE=InnoDB
+		ROW_FORMAT=Dynamic
+		COMMENT='Stores Process Status for Cacti Background Processes'";
+}
+
+/**
  * Make sure only one row can exist per task and that the registry is replicated on a database
  * cluster. The table shipped as a MEMORY table keyed on the pid, so two processes could both
  * register one task, and each node of a cluster kept its own copy. The table is converted here,
- * from the registration path, and not by an upgrade step. Used as part of Cacti's lib
- * functionality.
+ * from the registration path, and not only by an upgrade step.
  *
- * @return bool True when the table is InnoDB and has the unique task key.
+ * A MEMORY table is not replicated on a Galera cluster, so every node holds its own rows. An
+ * in-place ALTER would carry each node's rows into the replicated table, and the next
+ * registration of one of those tasks on another node would fail there on the task key and evict
+ * that node. Registrations are transient, so a MEMORY table is replaced by an empty InnoDB table
+ * instead: the new table is created, swapped in with one RENAME, and the old table dropped. All
+ * three are DDL, which a cluster replicates. An InnoDB table is already replicated, so it is
+ * changed in place. Used as part of Cacti's lib functionality.
+ *
+ * @return bool True when the table is InnoDB and has the unique task key and the hostname column.
  */
 function cacti_process_registry_ensure_table() {
 	static $ready = null;
@@ -3612,52 +3668,251 @@ function cacti_process_registry_ensure_table() {
 		return false;
 	}
 
-	$needs_engine = strcasecmp((string) $state['engine'], 'InnoDB') != 0;
-	$needs_key    = $state['task_key'] == 0;
-
-	if (!$needs_engine && !$needs_key) {
+	if (cacti_process_registry_table_is_current($state)) {
 		$ready = true;
 
 		return true;
 	}
 
-	$changes = array();
+	/* processes on this database server convert the table one at a time; where the lock is not
+	 * available, as on some clusters, the conversion still runs and the result is judged below */
+	$locked  = db_fetch_cell("SELECT GET_LOCK('cacti_process_registry_convert', 10)", '', false);
+	$changed = false;
 
-	if ($needs_engine) {
-		$changes[] = 'ENGINE=InnoDB';
-	}
-
-	if ($needs_key) {
-		/* the key cannot be added while two rows describe one task; keep the newest */
-		db_execute('DELETE older
-			FROM processes AS older
-			INNER JOIN processes AS newer
-			ON older.tasktype = newer.tasktype
-			AND older.taskname = newer.taskname
-			AND older.taskid = newer.taskid
-			AND older.id < newer.id', false);
-
-		$changes[] = 'ADD UNIQUE KEY `task` (`tasktype`, `taskname`, `taskid`)';
-	}
-
-	/* another process may be making the same change; judge by the result, not the return */
-	db_execute('ALTER TABLE processes ' . implode(', ', $changes), false);
-
+	/* another process may have converted the table while this one waited */
 	$state = cacti_process_registry_table_state();
-	$ready = cacti_sizeof($state) && strcasecmp((string) $state['engine'], 'InnoDB') == 0 && $state['task_key'] > 0;
 
-	if ($ready) {
-		cacti_log('NOTE: Process registry table converted to InnoDB with a unique task key', false, 'POLLER');
-	} else {
-		cacti_log('WARNING: Unable to convert the process registry table to InnoDB with a unique task key.  Two processes may register the same task.', false, 'POLLER');
+	if (cacti_sizeof($state) && !cacti_process_registry_table_is_current($state)) {
+		$changed = true;
+
+		if (strcasecmp((string) $state['engine'], 'InnoDB') != 0) {
+			/* a swap that was interrupted can leave either table behind */
+			db_execute('DROP TABLE IF EXISTS processes_old', false);
+			db_execute('DROP TABLE IF EXISTS processes_new', false);
+			db_execute(cacti_process_registry_table_sql('processes_new'), false);
+			db_execute('RENAME TABLE processes TO processes_old, processes_new TO processes', false);
+			db_execute('DROP TABLE IF EXISTS processes_old', false);
+		} else {
+			$changes = array();
+
+			if ($state['task_key'] == 0) {
+				/* the key cannot be added while two rows describe one task; keep the newest */
+				db_execute('DELETE older
+					FROM processes AS older
+					INNER JOIN processes AS newer
+						ON older.tasktype = newer.tasktype
+						AND older.taskname = newer.taskname
+						AND older.taskid = newer.taskid
+						AND older.id < newer.id', false);
+
+				$changes[] = 'ADD UNIQUE KEY `task` (`tasktype`, `taskname`, `taskid`)';
+			}
+
+			/* a pid only identifies a process on the host that registered it; rows that were
+			 * written before the column existed keep an empty name and are read as local */
+			if ($state['hostname_column'] == 0) {
+				$changes[] = "ADD COLUMN `hostname` varchar(100) NOT NULL DEFAULT '' AFTER `last_update`";
+			}
+
+			db_execute('ALTER TABLE processes ' . implode(', ', $changes), false);
+		}
+	}
+
+	if ($locked == 1) {
+		db_fetch_cell("SELECT RELEASE_LOCK('cacti_process_registry_convert')", '', false);
+	}
+
+	/* judge by the result, not by the statements, as another host may have made the change */
+	$ready = cacti_process_registry_table_is_current(cacti_process_registry_table_state());
+
+	if (!$ready) {
+		cacti_log('WARNING: Unable to convert the process registry table to InnoDB with a unique task key and host name.  Two processes may register the same task.', false, 'POLLER');
+	} elseif ($changed) {
+		cacti_log('NOTE: Process registry table converted to InnoDB with a unique task key and host name', false, 'POLLER');
 	}
 
 	return $ready;
 }
 
 /**
+ * Whether the process registry table has the hostname column. The table's shape is read here
+ * rather than through db_column_exists(), whose cache keeps a negative answer for the life of the
+ * process: a long-running process that read the table before another process converted it would
+ * otherwise go on registering rows without its host name, and releasing rows another host
+ * registered. Only a positive answer is kept, as the column is never removed. Used as part of
+ * Cacti's lib functionality.
+ *
+ * @return bool True when the table has the hostname column.
+ */
+function cacti_process_registry_has_hostname() {
+	static $present = false;
+
+	if (!$present) {
+		$state   = cacti_process_registry_table_state();
+		$present = cacti_sizeof($state) > 0 && $state['hostname_column'] > 0;
+	}
+
+	return $present;
+}
+
+/**
+ * Returns the name this host records against the process registrations it makes. A pid only
+ * means something on the host that issued it, so a row registered by another host that shares
+ * the database must not be read against this host's process table.
+ *
+ * The identity is the name gethostname() returns. Containers, or other hosts, that share a host
+ * name are treated as one host and read each other's rows as local. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @return string The host name, truncated to the width of processes.hostname.
+ */
+function cacti_process_registry_hostname() {
+	static $hostname = null;
+
+	if ($hostname === null) {
+		$name     = gethostname();
+		$hostname = substr($name !== false && $name !== '' ? $name : php_uname('n'), 0, 100);
+	}
+
+	return $hostname;
+}
+
+/**
+ * Whether a registry row was registered by this host, so that its pid can be tested or signalled
+ * here. Rows written before the hostname column existed carry an empty name and are treated as
+ * local, which is how every row was read before. Used as part of Cacti's lib functionality.
+ *
+ * @param array $r A row from the processes table.
+ *
+ * @return bool True when the row's pid belongs to this host.
+ */
+function cacti_process_registry_row_is_local($r) {
+	$hostname = isset($r['hostname']) ? (string) $r['hostname'] : '';
+
+	return $hostname === '' || $hostname === cacti_process_registry_hostname();
+}
+
+/**
+ * Deletes exactly the registry row that was read, and no row that has replaced it since.
+ * Retiring a row by task alone, or by task and pid, can delete a registration another process
+ * made after the row was read, and pids can coincide across hosts. The row id cannot. Used as
+ * part of Cacti's lib functionality.
+ *
+ * @param array $r A row read from the processes table, including its id.
+ *
+ * @return bool True when the row was deleted.
+ */
+function cacti_process_registry_retire($r) {
+	$deleted = db_execute_prepared('DELETE FROM processes
+		WHERE id = ?
+		AND tasktype = ?
+		AND taskname = ?
+		AND taskid = ?
+		AND pid = ?',
+		array($r['id'], $r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']));
+
+	/* a failed statement's error logging can overwrite the shared affected-row count */
+	return $deleted !== false && db_affected_rows() > 0;
+}
+
+/**
+ * Returns the rows of a cleanup loop that this host may test and signal, retiring another host's
+ * rows once they have timed out. A pid registered on another host names a process there, so a
+ * cleanup loop must not test or signal it here. Left in place for good, though, the row of a
+ * child that died with its host would hold a task, or a parent waiting for its children to drain,
+ * until someone retired it by hand. Once its timeout has passed it is retired by id, without a
+ * signal. Used as part of Cacti's lib functionality.
+ *
+ * @param mixed $rows Rows read from the processes table, including their ids.
+ *
+ * @return array The rows registered by this host, or before hostnames were recorded.
+ */
+function cacti_process_registry_local_rows($rows) {
+	$local = array();
+
+	if (!is_array($rows)) {
+		return $local;
+	}
+
+	foreach ($rows as $r) {
+		if (cacti_process_registry_row_is_local($r)) {
+			$local[] = $r;
+
+			continue;
+		}
+
+		db_execute_prepared('DELETE FROM processes
+			WHERE id = ?
+			AND pid = ?
+			AND UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP()',
+			array($r['id'], $r['pid']));
+	}
+
+	return $local;
+}
+
+/**
+ * Retires the timed-out registrations for a task that this host did not make, without signalling
+ * anything. That is another host's rows, and rows from before the hostname column existed, whose
+ * pids may belong to another host too. For callers that count registrations rather than reading
+ * them, such as a parent waiting for its children to drain after its poller moved host. Used as
+ * part of Cacti's lib functionality.
+ *
+ * @param string $tasktype The task type.
+ * @param string $taskname The task name.
+ *
+ * @return int The number of rows retired.
+ */
+function cacti_process_registry_retire_expired_foreign($tasktype, $taskname) {
+	if (!db_table_exists('processes') || !cacti_process_registry_has_hostname()) {
+		return 0;
+	}
+
+	$deleted = db_execute_prepared('DELETE FROM processes
+		WHERE tasktype = ?
+		AND taskname = ?
+		AND hostname != ?
+		AND UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP()',
+		array($tasktype, $taskname, cacti_process_registry_hostname()));
+
+	return $deleted === false ? 0 : (int) db_affected_rows();
+}
+
+/**
+ * Whether a registry row read earlier is still held, retiring it first if its timeout has passed.
+ * For a caller that must wait for a process on another host, whose pid cannot be tested here, to
+ * finish: the process releases its row when it ends, or its timeout retires the row. Used as part
+ * of Cacti's lib functionality.
+ *
+ * @param array $r A row read from the processes table, including its id.
+ *
+ * @return bool True while the row remains, or when that cannot be read.
+ */
+function cacti_process_registry_row_held($r) {
+	db_execute_prepared('DELETE FROM processes
+		WHERE id = ?
+		AND pid = ?
+		AND UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP()',
+		array($r['id'], $r['pid']));
+
+	$held = db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM processes
+		WHERE id = ?
+		AND pid = ?',
+		array($r['id'], $r['pid']));
+
+	return $held === false || $held === null || $held > 0;
+}
+
+/**
  * Remove registry rows whose process no longer exists on this host. A process that is killed, or
  * a host that restarts, leaves its rows behind now that they are no longer held in memory.
+ *
+ * Only rows this host registered are examined. A row from another host names a pid in that
+ * host's process table, and testing it here would remove the registration of a task still
+ * running there. Rows without a host name, from before the column existed, may name such a pid
+ * too, so they are not tested either: once their task's timeout has passed they are retired
+ * without a test, as nothing would retire a row whose task is not started again.
  *
  * Only the existence of the pid is tested. cacti_process_still_running() also compares the
  * target with the calling script, which suits a task checking its own previous run but would
@@ -3673,8 +3928,24 @@ function cacti_process_registry_prune() {
 		return 0;
 	}
 
-	$removed   = 0;
-	$processes = db_fetch_assoc('SELECT * FROM processes');
+	/* without the hostname column no row can be told apart from another host's */
+	if (!cacti_process_registry_ensure_table() && !cacti_process_registry_has_hostname()) {
+		return 0;
+	}
+
+	$removed = 0;
+	$retired = db_execute('DELETE FROM processes
+		WHERE hostname = \'\'
+		AND UNIX_TIMESTAMP(started) + timeout < UNIX_TIMESTAMP()');
+
+	if ($retired !== false) {
+		$removed += (int) db_affected_rows();
+	}
+
+	$processes = db_fetch_assoc_prepared('SELECT *
+		FROM processes
+		WHERE hostname = ?',
+		array(cacti_process_registry_hostname()));
 
 	if (cacti_sizeof($processes)) {
 		foreach ($processes as $r) {
@@ -3685,9 +3956,9 @@ function cacti_process_registry_prune() {
 
 			cacti_log(sprintf('NOTE: Removing registered process that is no longer running! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], cacti_process_pid_for_log($r['pid'])), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 
-			unregister_process($r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']);
-
-			$removed++;
+			if (cacti_process_registry_retire($r)) {
+				$removed++;
+			}
 		}
 	}
 
@@ -3725,39 +3996,49 @@ function register_process_start($tasktype, $taskname, $taskid = 0, $timeout = 30
 		AND taskid = ?',
 		array($tasktype, $taskname, $taskid));
 
-		if (!cacti_sizeof($r)) {
-			cacti_log(sprintf('NOTE: Registering process! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+	if (!cacti_sizeof($r)) {
+		cacti_log(sprintf('NOTE: Registering process! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 
+		$registered = register_process($tasktype, $taskname, $taskid, $pid, $timeout);
+	} elseif ($r['timeout_exceeded']) {
+		$timeout_pid = $r['pid'];
+		$logged_timeout_pid = cacti_process_pid_for_log($timeout_pid);
+
+		if (!cacti_process_registry_row_is_local($r)) {
+			/* the pid names a process on the other host, which cannot be tested or signalled here */
+			cacti_log(sprintf('WARNING: Retiring timed-out process registered on another host without signalling it! (%s, %s, %s, Process %s, Host %s)', $tasktype, $taskname, $taskid, $logged_timeout_pid, $r['hostname']), false, 'POLLER');
+
+			cacti_process_registry_retire($r);
 			$registered = register_process($tasktype, $taskname, $taskid, $pid, $timeout);
-		} elseif ($r['timeout_exceeded']) {
-			$timeout_pid = $r['pid'];
-			$logged_timeout_pid = cacti_process_pid_for_log($timeout_pid);
+		} elseif (is_system_pid($timeout_pid)) {
+			// Never signal a reserved PID. The row has exceeded its own timeout,
+			// so retire it and register this invocation to keep the task recoverable.
+			cacti_log(sprintf('WARNING: Refusing to kill registered process with a reserved system PID! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $logged_timeout_pid), false, 'POLLER');
 
-			if (is_system_pid($timeout_pid)) {
-				// Never signal a reserved PID. The row has exceeded its own timeout,
-				// so retire it and register this invocation to keep the task recoverable.
-				cacti_log(sprintf('WARNING: Refusing to kill registered process with a reserved system PID! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $logged_timeout_pid), false, 'POLLER');
+			cacti_process_registry_retire($r);
+			$registered = register_process($tasktype, $taskname, $taskid, $pid, $timeout);
+		} elseif ($timeout_pid > 0) {
+			if (cacti_process_still_running($timeout_pid)) {
+				cacti_log(sprintf('ERROR: Process being killed due to timeout! (%s, %s, %s, Process %s, Time %s, Timeout %s, Timestamp %s)', $tasktype, $taskname, $taskid, $logged_timeout_pid, $r['timeout_exceeded'], $r['timeout'], $r['current_timestamp']), false, 'POLLER');
 
-				unregister_process($tasktype, $taskname, $taskid, $r['pid']);
-				$registered = register_process($tasktype, $taskname, $taskid, $pid, $timeout);
-			} elseif ($timeout_pid > 0) {
-				if (cacti_process_still_running($timeout_pid)) {
-					cacti_log(sprintf('ERROR: Process being killed due to timeout! (%s, %s, %s, Process %s, Time %s, Timeout %s, Timestamp %s)', $tasktype, $taskname, $taskid, $logged_timeout_pid, $r['timeout_exceeded'], $r['timeout'], $r['current_timestamp']), false, 'POLLER');
+				cacti_process_kill($timeout_pid, SIGTERM);
+			}
 
-					cacti_process_kill($timeout_pid, SIGTERM);
-				}
+			/* a process killed by a signal can leave its statement running */
+			cacti_process_kill_db_connection($r);
 
-				/* a process killed by a signal can leave its statement running */
-				cacti_process_kill_db_connection($r);
-
-				unregister_process($tasktype, $taskname, $taskid, $r['pid']);
-				$registered = register_process($tasktype, $taskname, $taskid, $pid, $timeout);
+			cacti_process_registry_retire($r);
+			$registered = register_process($tasktype, $taskname, $taskid, $pid, $timeout);
 		} else {
 			// Should never be reached
 			cacti_log(sprintf('ERROR: Failed registering process.  Invalid pid found.  Unable to kill! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $r['pid']), false, 'POLLER');
 
 			return false;
 		}
+	} elseif (!cacti_process_registry_row_is_local($r)) {
+		cacti_log(sprintf('NOTE: Failed registering process.  Process is registered on another host and has not timed out! (%s, %s, %s, %s, Host %s)', $tasktype, $taskname, $taskid, $pid, $r['hostname']), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
+
+		return false;
 	} elseif (cacti_process_still_running($r['pid'])) {
 		cacti_log(sprintf('NOTE: Failed registering process.  Old process still running and has not timed out! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 
@@ -3766,7 +4047,7 @@ function register_process_start($tasktype, $taskname, $taskid = 0, $timeout = 30
 		cacti_log(sprintf('WARNING: Detected process that is exited and did not unregister first! (%s, %s, %s, %s)', $tasktype, $taskname, $taskid, $pid), false, 'POLLER');
 		cacti_process_kill_db_connection($r);
 
-		unregister_process($tasktype, $taskname, $taskid, $r['pid']);
+		cacti_process_registry_retire($r);
 		$registered = register_process($tasktype, $taskname, $taskid, $pid, $timeout);
 	}
 
@@ -3778,7 +4059,8 @@ function register_process_start($tasktype, $taskname, $taskid = 0, $timeout = 30
 }
 
 /**
- * Register a process in Cacti's process table. Used as part of Cacti's lib functionality.
+ * Register a process in Cacti's process table, against the name of this host. Used as part of
+ * Cacti's lib functionality.
  *
  * @param string $tasktype Mandatory task type.
  * @param string $taskname Mandatory task name.
@@ -3793,25 +4075,39 @@ function register_process($tasktype, $taskname, $taskid, $pid, $timeout) {
 		return true;
 	}
 
+	$columns = 'tasktype, taskname, taskid, pid, timeout';
+	$values  = '?, ?, ?, ?, ?';
+	$params  = array($tasktype, $taskname, $taskid, $pid, $timeout);
+
+	/* a pid only identifies a process on the host that registered it */
+	if (cacti_process_registry_has_hostname()) {
+		$columns .= ', hostname';
+		$values  .= ', ?';
+		$params[] = cacti_process_registry_hostname();
+	}
+
 	/* record this process's database connection, so a process that kills it for running too
 	 * long can end the connection too; see cacti_process_kill_db_connection(). Only a command
 	 * line process does: a web request's connection can outlive it in a pooled worker. */
 	if (PHP_SAPI == 'cli' && db_column_exists('processes', 'connection_id')) {
-		db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, timeout, connection_id, started, last_update)
-			VALUES (?, ?, ?, ?, ?, CONNECTION_ID(), NOW(), NOW())',
-			array($tasktype, $taskname, $taskid, $pid, $timeout));
-	} else {
-		db_execute_prepared('INSERT IGNORE INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update)
-			VALUES (?, ?, ?, ?, ?, NOW(), NOW())',
-			array($tasktype, $taskname, $taskid, $pid, $timeout));
+		$columns .= ', connection_id';
+		$values  .= ', CONNECTION_ID()';
 	}
 
-	/* the unique task key lets one insert through when two processes register together */
-	return db_affected_rows() > 0;
+	$inserted = db_execute_prepared("INSERT IGNORE INTO processes ($columns, started, last_update)
+		VALUES ($values, NOW(), NOW())",
+		$params);
+
+	/* the unique task key lets one insert through when two processes register together;
+	 * a failed statement's error logging can overwrite the shared affected-row count */
+	return $inserted !== false && db_affected_rows() > 0;
 }
 
 /**
- * Remove a process from Cacti's process table. Used as part of Cacti's lib functionality.
+ * Remove a process from Cacti's process table. Only rows this host registered, or rows from
+ * before the hostname column existed, are removed. A worker left running on a host its poller
+ * has moved away from would otherwise release the registration its replacement made. Used as
+ * part of Cacti's lib functionality.
  *
  * @param string $tasktype Mandatory task type.
  * @param string $taskname Mandatory task name.
@@ -3825,7 +4121,26 @@ function unregister_process($tasktype, $taskname, $taskid = 0, $pid = -1) {
 		return true;
 	}
 
-	if ($pid == -1) {
+	if (cacti_process_registry_has_hostname()) {
+		$hostname = cacti_process_registry_hostname();
+
+		if ($pid == -1) {
+			db_execute_prepared('DELETE FROM processes
+				WHERE tasktype = ?
+				AND taskname = ?
+				AND taskid = ?
+				AND hostname IN (\'\', ?)',
+				array($tasktype, $taskname, $taskid, $hostname));
+		} else {
+			db_execute_prepared('DELETE FROM processes
+				WHERE tasktype = ?
+				AND taskname = ?
+				AND taskid = ?
+				AND pid = ?
+				AND hostname IN (\'\', ?)',
+				array($tasktype, $taskname, $taskid, $pid, $hostname));
+		}
+	} elseif ($pid == -1) {
 		db_execute_prepared('DELETE FROM processes
 			WHERE tasktype = ?
 			AND taskname = ?
@@ -4293,7 +4608,10 @@ function timeout_kill_registered_processes($tasktype = '', $taskname = '', $task
 			$pid = $r['pid'];
 			$logged_pid = cacti_process_pid_for_log($pid);
 
-			if (is_system_pid($pid)) {
+			if (!cacti_process_registry_row_is_local($r)) {
+				/* the pid names a process on the other host, which cannot be tested or signalled here */
+				cacti_log(sprintf('ERROR: Process registered on another host timed out and was not signalled! (%s, %s, %s, %s, Host %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $logged_pid, $r['hostname']), false, 'POLLER');
+			} elseif (is_system_pid($pid)) {
 				cacti_log(sprintf('WARNING: Refusing to kill registered process with a reserved system PID! (%s, %s, %s, %s)', $r['tasktype'], $r['taskname'], $r['taskid'], $logged_pid), false, 'POLLER');
 
 			} elseif (cacti_process_registrant_running($r)) {
@@ -4305,7 +4623,7 @@ function timeout_kill_registered_processes($tasktype = '', $taskname = '', $task
 				cacti_process_kill_db_connection($r);
 			}
 
-			unregister_process($r['tasktype'], $r['taskname'], $r['taskid'], $r['pid']);
+			cacti_process_registry_retire($r);
 		}
 	}
 }
