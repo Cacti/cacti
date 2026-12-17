@@ -191,9 +191,11 @@ final class CactiPackage {
 				}
 			}
 
-			if (trim((string) $file->name) === ''
-				|| base64_decode(trim((string) $file->data), true) === false
-				|| base64_decode(trim((string) $file->filesignature), true) === false) {
+			$name           = trim((string) $file->name);
+			$data           = base64_decode(trim((string) $file->data), true);
+			$file_signature = base64_decode(trim((string) $file->filesignature), true);
+
+			if ($name === '' || $data === false || $file_signature === false) {
 				return false;
 			}
 		}
