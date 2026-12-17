@@ -157,3 +157,23 @@ describe('the scheduled reindex', function () {
 		'monthly on a weekday of a new month' => array('3', strtotime('2026-01-04 00:05:00'), '2026-02-02 00:05:00'),
 	));
 });
+
+describe('the RRDfile purge', function () {
+	it('removes the graphs of each Data Source once', function () {
+		$GLOBALS['maint_tasks_graphs'] = array(
+			10 => array(array('id' => 100)),
+			11 => array(array('id' => 110), array('id' => 111)),
+		);
+
+		remove_files(array(
+			array('id' => 1, 'name' => 'missing_10.rrd', 'local_data_id' => 10, 'action' => 1),
+			array('id' => 2, 'name' => 'missing_11.rrd', 'local_data_id' => 11, 'action' => 1),
+		));
+
+		$graphs = array_values(array_filter($GLOBALS['maint_tasks_calls'], function ($call) {
+			return $call[0] == 'api_graph_remove_multi';
+		}));
+
+		expect(array_column($graphs, 1))->toBe(array(array(100), array(110, 111)));
+	});
+});

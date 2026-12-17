@@ -773,6 +773,9 @@ function remove_files($file_array) {
 			/* anything found? */
 			maint_debug('Processing ' . cacti_sizeof($lgis) . ' Graphs for data source id: ' . $file['local_data_id']);
 
+			/* only this Data Source's graphs, the earlier ones are already removed */
+			$remove_lgis = array();
+
 			/* get them all */
 			foreach ($lgis as $item) {
 				$remove_lgis[] = $item['id'];
