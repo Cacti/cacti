@@ -361,7 +361,7 @@ function remove_all_rrds() {
 	$action = get_nfilter_request_var('raction');
 
 	/* only Delete and Archive may be queued */
-	if (!isset($ds_actions[$action])) {
+	if (!is_string($action) || !isset($ds_actions[$action])) {
 		return;
 	}
 
@@ -398,7 +398,7 @@ function do_rrd() {
 	$action = get_nfilter_request_var('drp_action');
 
 	/* only Delete and Archive may be queued */
-	if (!isset($ds_actions[$action])) {
+	if (!is_string($action) || !isset($ds_actions[$action])) {
 		return;
 	}
 

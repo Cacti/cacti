@@ -118,3 +118,15 @@ test('queuing every unused file stores the chosen action', function () {
 
 	expect(rrdcleaner_queue_actions($this->db))->toEqual(array('a.rrd' => 3, 'b.rrd' => 3));
 });
+
+test('an action sent as a list queues nothing and does not raise an error', function () {
+	$_POST = array('chk_1' => 'on');
+	$GLOBALS['rrdcleaner_queue']['request']['drp_action'] = array('1');
+	$GLOBALS['rrdcleaner_queue']['request']['raction']    = array('1');
+
+	do_rrd();
+	remove_all_rrds();
+
+	expect(rrdcleaner_queue_actions($this->db))->toBe(array())
+		->and((int) $this->db->query('SELECT COUNT(*) FROM data_source_purge_temp')->fetchColumn())->toBe(2);
+});
