@@ -387,7 +387,8 @@ try {
 				return null;
 			};
 
-			$_SESSION = array();
+			/* a graph edit resequences outside a template sync */
+			$_SESSION = array('sess_gt_repairs' => 0);
 
 			$verdict['result']  = resequence_graphs(5, 100, true);
 			$verdict['writes']  = writes();
@@ -489,6 +490,89 @@ try {
 			$verdict['graph'] = push_out_graph(404);
 			$verdict['item']  = push_out_graph_item(404);
 			$verdict['writes'] = writes();
+
+			break;
+		case 'create-graph-data-save-fails':
+			/* the graph row is created, its graph_templates_graph row is not */
+			$GLOBALS['answer'] = function ($kind, $sql, $params) {
+				if ($kind === 'cell' && strpos($sql, 'FROM graph_templates') !== false) {
+					return 5;
+				}
+
+				if ($kind === 'assoc' && strpos($sql, 'FROM data_template AS dt') !== false) {
+					return array(array('id' => 3, 'name' => 'Traffic', 'data_source_name' => 'traffic_in'));
+				}
+
+				if ($kind === 'row' && strpos($sql, 'local_graph_id = 0') !== false) {
+					return array('id' => 60, 'graph_template_id' => 5, 'title' => 'T', 't_title' => '');
+				}
+
+				if ($kind === 'save' && $sql === 'graph_local') {
+					return 100;
+				}
+
+				if ($kind === 'save' && $sql === 'graph_templates_graph') {
+					return '0';
+				}
+
+				return null;
+			};
+
+			$suggested = array();
+			$verdict['result'] = create_complete_graph_from_template(5, 1, array(), $suggested);
+			$verdict['writes'] = writes();
+
+			break;
+		case 'create-without-template-graph-row':
+			/* the graph template has no graph row, creation goes on as it always did */
+			$GLOBALS['answer'] = function ($kind, $sql, $params) {
+				if ($kind === 'cell' && strpos($sql, 'FROM graph_templates') !== false) {
+					return 5;
+				}
+
+				if ($kind === 'assoc' && strpos($sql, 'FROM data_template AS dt') !== false) {
+					return array(array('id' => 3, 'name' => 'Traffic', 'data_source_name' => 'traffic_in'));
+				}
+
+				if ($kind === 'row' && strpos($sql, 'local_data_id = 0') !== false) {
+					return array('id' => 40, 'name' => 'Template', 'active' => 'on', 'rrd_step' => 300, 't_name' => '', 't_active' => '', 't_rrd_step' => '');
+				}
+
+				if ($kind === 'save' && $sql === 'graph_local') {
+					return 100;
+				}
+
+				if ($kind === 'save' && $sql === 'data_local') {
+					return 200;
+				}
+
+				return null;
+			};
+
+			$suggested = array();
+			$result    = create_complete_graph_from_template(5, 1, array(), $suggested);
+
+			$verdict['local_graph_id'] = $result['local_graph_id'] ?? null;
+			$verdict['local_data_id']  = $result['local_data_id'] ?? null;
+			$verdict['change']         = change_graph_template(100, 5, true);
+
+			break;
+		case 'verify-data-input-missing':
+			/* the whitelist names a data input method that is not installed */
+			$GLOBALS['answer'] = function ($kind, $sql, $params) {
+				return null;
+			};
+
+			$verdict['result'] = verify_data_input('0123456789abcdef', '<path_cacti>/scripts/x.php');
+
+			break;
+		case 'verify-data-input-found':
+			$GLOBALS['answer'] = function ($kind, $sql, $params) {
+				return $kind === 'row' ? array('id' => 4, 'name' => 'X', 'input_string' => 'a.php') : null;
+			};
+
+			$verdict['same']    = verify_data_input('0123456789abcdef', 'a.php');
+			$verdict['changed'] = verify_data_input('0123456789abcdef', 'b.php');
 
 			break;
 		default:

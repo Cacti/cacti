@@ -159,3 +159,21 @@ test('the data source item saves whose ids are never used stay unchecked', funct
 
 	expect(preg_match_all("/^\\s*sql_save\\(\\\$save, '(data_template_rrd|graph_templates_item)'\\);\$/m", $source))->toBe(4);
 });
+
+test('a failed graph data insert stops graph creation before any data source is created', function () {
+	$verdict = template_review_probe('create-graph-data-save-fails');
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['result'])->toBeFalse()
+		->and(template_review_writes_to($verdict['writes'], 'data_local'))->toBe(array())
+		->and(template_review_writes_to($verdict['writes'], 'data_template_data'))->toBe(array());
+});
+
+test('a graph template without a graph row still creates the graph and its data sources', function () {
+	$verdict = template_review_probe('create-without-template-graph-row');
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['local_graph_id'])->toBe(100)
+		->and($verdict['local_data_id'])->toBe(array(3 => 200))
+		->and($verdict['change'])->toBeNull();
+});

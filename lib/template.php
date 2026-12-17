@@ -1129,7 +1129,8 @@ function retemplate_graphs($graph_template_id, $local_graph_id = 0, $sequence_on
  * @param bool $force If true and the target graph template has more or less graph items than the
  *   current graph, perform a deeper re-template activity, or a full repair.
  *
- * @return bool Bool.
+ * @return bool|null True on success, null when the graph template has no graph row to apply,
+ *   false when the graph is not saved or its graph row cannot be saved.
  */
 function change_graph_template($local_graph_id, $graph_template_id, $force = false) {
 	global $struct_graph, $struct_graph_item;
@@ -1164,7 +1165,9 @@ function change_graph_template($local_graph_id, $graph_template_id, $force = fal
 
 	if (!cacti_sizeof($template_graph_list)) {
 		cacti_log(sprintf('WARNING: Graph Template with ID %s Does not have any Graph Items', $graph_template_id), false, 'AUTOM8');
-		return false;
+
+		/* nothing to apply, which graph creation tolerates; false means a failed save */
+		return null;
 	}
 
 	if (isset($template_data['output_type_id'])) {
@@ -1788,7 +1791,9 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 	set_config_option('time_last_change_graph', time());
 
 	/* apply graph items */
-	change_graph_template($cache_array['local_graph_id'], $graph_template_id, true);
+	if (change_graph_template($cache_array['local_graph_id'], $graph_template_id, true) === false) {
+		return false;
+	}
 
 	/* perform graph replacement based upon suggested values */
 	if (cacti_sizeof($snmp_query_array)) {
