@@ -16,7 +16,7 @@ Cacti CHANGELOG
 -issue#10001: Stop graph creation when a row cannot be saved, reuse a data source only when it has every suggested value, and list the right templates and data sources in the template filters
 -issue#10002: Stop a template import when a row of an object is not saved, report a Data Source Profile that is not saved, and show a color template item only under its own template
 -issue#10003: Keep OR rule items grouped in graph matching, stop rule duplication and tree rules on a failed save, and bind the data query id in the automation tools
--issue#10004: Finish discovery when a collector thread dies or the remote poller is offline, add devices with an empty sysName, and purge only the posted network
+-issue#10004: Finish discovery when a collector thread dies or the remote poller is offline, purge only the posted network, and save Tree Rule items without a field for AND, OR and brackets. Behaviour change: discovery now adds a device that answers SNMP with an empty sysName, using its hostname as the description, where it was listed but not added before
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 
 1.2.32
