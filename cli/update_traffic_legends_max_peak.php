@@ -39,10 +39,20 @@ if (cacti_sizeof($parms)) {
 
 		switch ($arg) {
 			case '--apply':
-				$traffic_apply = true;
-				break;
 			case '--dry-run':
-				$traffic_preview = true;
+				/* never let a value such as --apply=false enable or disable writes */
+				if ($arg !== $parameter) {
+					print 'ERROR: ' . $arg . " does not take a value\n\n";
+					display_help();
+					exit(1);
+				}
+
+				if ($arg === '--apply') {
+					$traffic_apply = true;
+				} else {
+					$traffic_preview = true;
+				}
+
 				break;
 			case '--batch-size':
 				if (!preg_match('/^[1-9][0-9]{0,3}$/D', $value) || (int) $value > 1000) {
