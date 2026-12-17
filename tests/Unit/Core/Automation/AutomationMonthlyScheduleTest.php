@@ -12,6 +12,8 @@
  +-------------------------------------------------------------------------+
 */
 
+namespace CactiAutomationMonthlyScheduleFixture;
+
 /*
  * calculateNextStart() built monthly candidate dates with the current year
  * only and returned false once every selected date had passed. The caller
@@ -21,59 +23,90 @@
  * (strtotime() returns false), and the false return was stored verbatim.
  */
 
-$source = file_get_contents(__DIR__ . '/../../../../lib/api_automation.php');
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
-test('lib/api_automation.php spells the fourth week correctly', function () use ($source) {
-	expect($source)->toContain("\$sweek = 'fourth';");
-	expect(strpos($source, "\$sweek = 'forth';"))
-		->toBeFalse('the misspelled "forth" label must be gone');
-});
+$root = dirname(__DIR__, 4);
 
-test('monthly candidates are built for an explicit year', function () use ($source) {
-	expect($source)->toContain('strtotime("$smonth $day $year")');
-	expect($source)->toContain('strtotime("last day of $smonth $year")');
-	expect($source)->toContain('strtotime("$sweek $sday of $smonth $year")');
-});
+require_once $root . '/include/global_constants.php';
 
-test('calculateNextStart guards against a false next_start', function () use ($source) {
-	expect($source)->toContain('function calculateNextStartForYear($net, $year, $now)');
-	expect($source)->toContain('if (empty($next)) {');
-});
-
-/* Local mirror of the fixed scan. calculateNextStart() cannot be included
- * here without the full Cacti bootstrap, so this reproduces the year-rollover
- * logic to prove behavior. */
-if (!function_exists('_test_next_start')) {
-	function _test_next_start($month_name, $day, $start_at, $now) {
-		foreach (array((int) date('Y', $now), (int) date('Y', $now) + 1) as $year) {
-			$dates = array(strtotime("$month_name $day $year"));
-
-			asort($dates);
-
-			foreach ($dates as $date) {
-				if ($date === false) {
-					continue;
-				}
-
-				$ntime = strtotime(date('Y-m-d', $date) . ' ' . date('H:i:s', strtotime($start_at)));
-
-				if ($ntime > $now) {
-					return $ntime;
-				}
-			}
-		}
-
-		return false;
-	}
+foreach (['api_automation_is_time_to_start', 'calculateNextStart', 'calculateNextStartForYear'] as $function) {
+	cacti_fixture_source_function($root . '/lib/api_automation.php', $function, __NAMESPACE__);
 }
 
-test('a monthly schedule whose date already passed rolls into next year', function () {
-	$now = mktime(12, 0, 0, 7, 27, 2026);
+function automation_debug(string $message) : void {
+}
 
-	$next = _test_next_start('January', 15, '2026-01-15 09:00:00', $now);
+function cacti_sizeof(mixed $value) : int {
+	return is_array($value) ? count($value) : 0;
+}
 
-	expect($next)->not->toBeFalse();
-	expect(date('Y', $next))->toBe('2027');
+function db_fetch_row_prepared(string $sql, array $params = []) : array {
+	return $GLOBALS['monthly_net'];
+}
+
+function db_execute_prepared(string $sql, array $params = []) : bool {
+	$GLOBALS['monthly_writes'][] = $params;
+
+	return true;
+}
+
+function monthly_net(array $values) : array {
+	return $values + ['id' => 1, 'start_at' => '2026-01-01 09:00:00', 'next_start' => '0000-00-00 00:00:00',
+		'month' => '1', 'day_of_month' => '15', 'monthly_week' => '4', 'monthly_day' => '1'];
+}
+
+beforeEach(function () {
+	$GLOBALS['monthly_writes'] = [];
+});
+
+test('the fourth week of a month resolves to the fourth weekday', function () {
+	$now  = mktime(12, 0, 0, 1, 1, 2027);
+	$next = calculateNextStartForYear(monthly_net(['sched_type' => '5']), 2027, $now);
+
+	// January 2027 has Sundays on the 3rd, 10th, 17th, 24th and 31st
+	expect($next)->not->toBeFalse()
+		->and(date('Y-m-d H:i', $next))->toBe('2027-01-24 09:00');
+});
+
+test('monthly candidates are built for the requested year', function () {
+	$now = mktime(12, 0, 0, 1, 1, 2031);
+
+	expect(date('Y-m-d', calculateNextStartForYear(monthly_net(['sched_type' => '4']), 2031, $now)))->toBe('2031-01-15')
+		->and(date('Y-m-d', calculateNextStartForYear(monthly_net(['sched_type' => '4', 'day_of_month' => '32']), 2031, $now)))->toBe('2031-01-31')
+		->and(date('Y-m-d', calculateNextStartForYear(monthly_net(['sched_type' => '5']), 2031, $now)))->toBe('2031-01-26');
+});
+
+test('a monthly schedule whose date already passed rolls into next year', function (string $type) {
+	$month = (string) (int) date('n');
+	$net   = monthly_net(['sched_type' => $type, 'month' => $month, 'day_of_month' => '1', 'start_at' => '2026-01-01 00:00:00',
+		'monthly_week' => '1', 'monthly_day' => '1']);
+
+	$next = calculateNextStart($net);
+
+	// the first of this month, at midnight, is behind us in the current year
+	expect($next)->not->toBeFalse()
+		->and(date('Y', $next))->toBe((string) ((int) date('Y') + 1))
+		->and(date('n', $next))->toBe($month);
+})->with([
+	'day of month' => ['4'],
+	'week of month' => ['5'],
+]);
+
+test('a schedule with no date to resolve leaves next_start alone', function () {
+	$GLOBALS['monthly_net'] = monthly_net(['sched_type' => '4', 'month' => '']);
+
+	expect(api_automation_is_time_to_start(1))->toBeFalse()
+		->and($GLOBALS['monthly_writes'])->toBe([]);
+});
+
+test('a monthly schedule stores the next start it resolved', function () {
+	$GLOBALS['monthly_net'] = monthly_net(['sched_type' => '4', 'month' => '1,2,3,4,5,6,7,8,9,10,11,12',
+		'day_of_month' => '32', 'start_at' => '2026-01-01 23:59:00']);
+
+	api_automation_is_time_to_start(1);
+
+	expect($GLOBALS['monthly_writes'])->toHaveCount(1)
+		->and(strtotime($GLOBALS['monthly_writes'][0][0]))->toBeGreaterThan(time());
 });
 
 test('strtotime resolves the fourth weekday only with the corrected spelling', function () {
