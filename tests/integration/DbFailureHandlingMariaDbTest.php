@@ -213,3 +213,10 @@ describe('server variables', function () {
 			->and($GLOBALS['database_last_error'])->toBe('');
 	})->with(['db_get_global_variable', 'db_get_session_variable']);
 });
+
+describe('helpers asked about another connection', function () {
+	it('cacti_fetch_by_id reads from the connection it is given', function () {
+		expect(\cacti_fetch_by_id('note', 1, ['name'], 'id', $this->other))->toBe(['name' => 'second'])
+			->and(\cacti_fetch_by_id('note', 1, ['name']))->toBe(['name' => 'default']);
+	});
+});

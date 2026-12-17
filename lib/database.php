@@ -3292,6 +3292,7 @@ function cacti_fetch_by_id($table, $id, $columns = '*', $id_column = 'id', $db_c
 	$row = db_fetch_row_prepared(
 		"SELECT $safe_cols FROM `$safe_table` WHERE `$safe_id_col` = ?",
 		array($id),
+		true,
 		$db_conn
 	);
 
