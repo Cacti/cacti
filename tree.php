@@ -2075,7 +2075,8 @@ function display_hosts() : void {
 	$site_ids = gfrv('site_id', FILTER_VALIDATE_IS_NUMERIC_LIST);
 
 	if (gnrv('filter') != '') {
-		$sql_where .= 'h.hostname LIKE ? OR h.description LIKE ?';
+		// parenthesized so the permission clauses appended later apply to both terms
+		$sql_where .= '(h.hostname LIKE ? OR h.description LIKE ?)';
 		$sql_params[] = '%' . gnrv('filter') . '%';
 		$sql_params[] = '%' . gnrv('filter') . '%';
 	}

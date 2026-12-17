@@ -4196,7 +4196,7 @@ function get_allowed_ajax_graph_items(bool $include_none = true, string $sql_whe
 	$term = gfrv('term', FILTER_CALLBACK, ['options' => 'sanitize_search_string']);
 
 	if ($term != '') {
-		$sql_where .= ($sql_where != '' ? ' AND ' : '') . 'name_cache LIKE ? OR data_source_name LIKE ?';
+		$sql_where .= ($sql_where != '' ? ' AND ' : '') . '(name_cache LIKE ? OR data_source_name LIKE ?)';
 		$sql_params = array_merge($sql_params, ["%$term%", "%$term%"]);
 	}
 
