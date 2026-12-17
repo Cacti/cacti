@@ -392,9 +392,9 @@ if ($scanned_directory['folders']) {
 				}
 
 				f_notify('RRDtool info');
-				$output = rrdtool_pipe_execute(' info ' . $file . "\r\n", $rrdtool_pipes);
+				$output = rrdtool_pipe_execute(' info ' . cacti_escapeshellarg($file) . "\r\n", $rrdtool_pipes);
 
-				if (str_contains($output, 'ERROR')) {
+				if (str_starts_with($output, 'ERROR:')) {
 					f_notify(false, "\033[0;31m[FAILED]\033[0m");
 					f_log('[ERROR] Unable to fetch RRDtool Info: ' . $file);
 
@@ -554,20 +554,20 @@ if ($scanned_directory['folders']) {
 				}
 
 				f_notify('RRDtool dump');
-				$file_dump = rrdtool_pipe_execute(' dump ' . $file . "\r\n", $rrdtool_pipes);
+				$file_dump = rrdtool_pipe_execute(' dump ' . cacti_escapeshellarg($file) . "\r\n", $rrdtool_pipes);
 
-				if (str_contains($file_dump, 'ERROR')) {
+				if (str_starts_with($file_dump, 'ERROR:')) {
 					f_notify(false, "\033[0;31m[FAILED]\033[0m");
+					f_log('[ERROR] Unable to dump RRDfile: ' . $file);
 
-					// ## log_missing
 					continue;
 				} else {
 					$rrd_data = json_decode((string) json_encode(simplexml_load_string($file_dump)), true);
 
 					if ($rrd_data === false) {
 						f_notify(false, "\033[0;31m[FAILED]\033[0m");
+						f_log('[ERROR] Unable to read the dump of RRDfile: ' . $file);
 
-						// ## log_missing
 						continue;
 					} else {
 						f_notify(false, "\033[0;32m[COMPLETED]\033[0m");
@@ -892,13 +892,13 @@ if ($scanned_directory['folders']) {
 
 				// Use RRDtool to verify if XML structure is valid
 				f_notify('RRDtool Restore');
-				$file_restore = rrdtool_pipe_execute(' restore -r -f ' . $tmp_xml_file . ' ' . $tmp_rrd_file . "\r\n",
+				$file_restore = rrdtool_pipe_execute(' restore -r -f ' . cacti_escapeshellarg($tmp_xml_file) . ' ' . cacti_escapeshellarg($tmp_rrd_file) . "\r\n",
 					$rrdtool_pipes);
 
-				if (str_contains($file_restore, 'ERROR')) {
+				if (str_starts_with($file_restore, 'ERROR:')) {
 					f_notify(false, "\033[0;31m[FAILED]\033[0m");
+					f_log('[ERROR] Unable to restore RRDfile: ' . $file);
 
-					// / log_missing
 					continue;
 				} else {
 					f_notify(false, "\033[0;32m[COMPLETED]\033[0m");
@@ -990,21 +990,36 @@ function rrdtool_pipe_close(mixed $process) : void {
 	proc_close($process);
 }
 
-function rrdtool_pipe_execute(string $command, mixed $pipes) : string {
-	$stdout      = '';
-	$return_code = fwrite($pipes[0], $command);
-
-	while (!feof($pipes[1])) {
-		$line = fgets($pipes[1], 8092);
-
-		// return the complete output cause the logic behind a proxy should be as simple as possible
-		if (substr_count((string) $line, 'OK u')) {
-			break;
-		}
-		$stdout .= $line;
+/**
+ * Send one command to the RRDtool process and return its complete output.
+ *
+ * @param string $command The RRDtool command
+ * @param mixed  $pipes   The stdin and stdout pipes of the RRDtool process
+ * @param int    $timeout The number of seconds to wait for more output.  RRDtool writes nothing while
+ *                        it restores a large RRDfile.
+ *
+ * @return string The output without its 'OK' status line, or the 'ERROR:' line when the command failed
+ */
+function rrdtool_pipe_execute(string $command, mixed $pipes, int $timeout = 300) : string {
+	// closed after RRDtool stopped answering
+	if (!is_resource($pipes[1])) {
+		return 'ERROR: RRDtool is not running';
 	}
 
-	return $stdout;
+	fwrite($pipes[0], $command);
+
+	$stdout = cacti_rrdtool_read_answer($pipes[1], $timeout, 'The remaining RRDfiles are skipped.', 'RRDRESIZE');
+
+	if ($stdout === null) {
+		return 'ERROR: RRDtool did not answer';
+	}
+
+	// the status is the last line, so it starts after the newline before the final one
+	$end    = strrpos($stdout, "\n", -2);
+	$start  = $end === false ? 0 : $end + 1;
+	$status = substr($stdout, $start);
+
+	return str_starts_with($status, 'ERROR:') ? $status : substr($stdout, 0, $start);
 }
 
 function dirToArrayOne(string $dir) : array {
