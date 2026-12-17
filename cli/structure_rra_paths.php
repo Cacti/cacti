@@ -410,38 +410,34 @@ function update_database(array $info) : void {
  * sp_recursive_chown - Recursively chown on a path
  */
 function sp_recursive_chown(string $path, mixed $user) : bool {
-	$directory = rtrim($path, '/');
+	$success = true;
+	$items   = is_dir($path) ? glob(rtrim($path, '/') . '/*') : [];
 
-	if ($items = glob($path . '/*')) {
-		foreach ($items as $item) {
-			if (is_dir($item)) {
-				return sp_recursive_chown($item, $user);
-			} else {
-				return chown($item, $user);
-			}
+	foreach ($items ?: [] as $item) {
+		// a link can lead out of the directory
+		if (is_link($item) || !sp_recursive_chown($item, $user)) {
+			$success = false;
 		}
 	}
 
-	return chown($path, $user);
+	return chown($path, $user) && $success;
 }
 
 /**
  * sp_recursive_chgrp - Recursively chgrp on a path
  */
 function sp_recursive_chgrp(string $path, mixed $group) : bool {
-	$directory = rtrim($path, '/');
+	$success = true;
+	$items   = is_dir($path) ? glob(rtrim($path, '/') . '/*') : [];
 
-	if ($items = glob($path . '/*')) {
-		foreach ($items as $item) {
-			if (is_dir($item)) {
-				return sp_recursive_chgrp($item, $group);
-			} else {
-				return chgrp($item, $group);
-			}
+	foreach ($items ?: [] as $item) {
+		// a link can lead out of the directory
+		if (is_link($item) || !sp_recursive_chgrp($item, $group)) {
+			$success = false;
 		}
 	}
 
-	return chgrp($path, $group);
+	return chgrp($path, $group) && $success;
 }
 
 /**

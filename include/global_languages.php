@@ -138,7 +138,7 @@ if (!isempty_request_var('language')) {
 // determine whether or not we can support the language
 $user_locale = '';
 
-if (!isempty_request_var('language') && !empty($lang2locale[grv('language')])) {
+if (!isempty_request_var('language') && language_request_applies() && !empty($lang2locale[grv('language')])) {
 	// user requests another language
 	$user_locale = apply_locale(grv('language'));
 	unset($_SESSION['sess_current_date1']);
@@ -1093,6 +1093,24 @@ function get_html_document_attributes() : string {
 	$locale = defined('CACTI_LOCALE') ? CACTI_LOCALE : 'en-US';
 
 	return " lang='" . htmlspecialchars($locale, ENT_QUOTES, 'UTF-8') . "' dir='" . get_document_direction($locale) . "'";
+}
+
+/**
+ * language_request_applies - whether a language request may replace the language of the User
+ *
+ * A User who may not keep custom User Settings takes the language of their User Group, so the
+ * language selector does not override it. A forced language always applies.
+ *
+ * @return bool True when the requested language may be used.
+ */
+function language_request_applies() : bool {
+	global $config;
+
+	if (!empty($config['i18n_force_language']) || !isset($_SESSION[SESS_USER_ID]) || !function_exists('read_user_group_setting')) {
+		return true;
+	}
+
+	return read_user_group_setting('user_language', $_SESSION[SESS_USER_ID]) === false;
 }
 
 /**
