@@ -279,8 +279,8 @@ if (str_starts_with($scenario, 'device-')) {
 		state TEXT, postal_code TEXT, country TEXT, timezone TEXT, latitude TEXT,
 		longitude TEXT, zoom TEXT, alternate_id TEXT, notes TEXT)');
 	$db->exec("INSERT INTO sites (id,name) VALUES (1,'Old Site'),(2,'Other Site')");
-	$db->exec('CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, graph_tree_id INTEGER, site_id INTEGER, parent INTEGER)');
-	$db->exec('INSERT INTO graph_tree_items VALUES (1,1,1,0),(2,2,1,0),(3,1,2,0),(4,1,0,0)');
+	$db->exec('CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, graph_tree_id INTEGER, site_id INTEGER, parent INTEGER, host_id INTEGER NOT NULL DEFAULT 0, local_graph_id INTEGER NOT NULL DEFAULT 0)');
+	$db->exec('INSERT INTO graph_tree_items (id, graph_tree_id, site_id, parent) VALUES (1,1,1,0),(2,2,1,0),(3,1,2,0),(4,1,0,0)');
 	$db->exec('CREATE TABLE automation_networks (id INTEGER PRIMARY KEY, site_id TEXT)');
 	$db->exec("INSERT INTO automation_networks VALUES (1,'1'),(2,'2')");
 	$db->exec("INSERT INTO host (id, site_id, deleted) VALUES (8,'1','on')");
