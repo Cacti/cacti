@@ -3218,6 +3218,8 @@ function api_data_query_errors($snmp_query_graph_id, $post) {
  * @return int|false The id of the new data query or false on failure.
  */
 function data_query_duplicate($_data_query_id, $data_query_name) {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
+
 	$data_query = db_fetch_row_prepared('SELECT *
 		FROM snmp_query
 		WHERE id = ?',
@@ -3237,9 +3239,22 @@ function data_query_duplicate($_data_query_id, $data_query_name) {
 	$save['hash'] = generate_hash();
 	$save['name'] = $data_query_name;
 
+	/* the copy is all or nothing: a failed save must not leave a partial data query. A caller
+	 * that has a transaction open keeps it and decides what to do with a false return. */
+	$connection = $database_sessions["$database_hostname:$database_port:$database_default"] ?? null;
+	$own        = !is_object($connection) || !$connection->inTransaction();
+
+	if ($own && !db_begin_transaction()) {
+		return false;
+	}
+
 	$data_query_id = sql_save($save, 'snmp_query');
 
 	if (!$data_query_id) {
+		if ($own) {
+			db_rollback_transaction();
+		}
+
 		return false;
 	}
 
@@ -3257,6 +3272,10 @@ function data_query_duplicate($_data_query_id, $data_query_name) {
 			$sqg_id = sql_save($save, 'snmp_query_graph');
 
 			if (!$sqg_id) {
+				if ($own) {
+					db_rollback_transaction();
+				}
+
 				return false;
 			}
 
@@ -3267,11 +3286,20 @@ function data_query_duplicate($_data_query_id, $data_query_name) {
 
 			if (cacti_sizeof($_snmp_query_graph_rrd)) {
 				foreach($_snmp_query_graph_rrd as $_sqgr) {
-					$save = $_sqgr;
+					/* the table has a composite key and no auto-increment id, so sql_save()
+					 * cannot report whether the row was written */
+					$saved = db_execute_prepared('INSERT INTO snmp_query_graph_rrd
+						(snmp_query_graph_id, data_template_id, data_template_rrd_id, snmp_field_name)
+						VALUES (?, ?, ?, ?)',
+						array($sqg_id, $_sqgr['data_template_id'], $_sqgr['data_template_rrd_id'], $_sqgr['snmp_field_name']));
 
-					$save['snmp_query_graph_id'] = $sqg_id;
+					if (!$saved) {
+						if ($own) {
+							db_rollback_transaction();
+						}
 
-					sql_save($save, 'snmp_query_graph_rrd');
+						return false;
+					}
 				}
 			}
 
@@ -3288,7 +3316,13 @@ function data_query_duplicate($_data_query_id, $data_query_name) {
 
 					$save['snmp_query_graph_id'] = $sqg_id;
 
-					sql_save($save, 'snmp_query_graph_rrd_sv');
+					if (!sql_save($save, 'snmp_query_graph_rrd_sv')) {
+						if ($own) {
+							db_rollback_transaction();
+						}
+
+						return false;
+					}
 				}
 			}
 
@@ -3305,10 +3339,22 @@ function data_query_duplicate($_data_query_id, $data_query_name) {
 
 					$save['snmp_query_graph_id'] = $sqg_id;
 
-					sql_save($save, 'snmp_query_graph_sv');
+					if (!sql_save($save, 'snmp_query_graph_sv')) {
+						if ($own) {
+							db_rollback_transaction();
+						}
+
+						return false;
+					}
 				}
 			}
 		}
+	}
+
+	if ($own && !db_commit_transaction()) {
+		db_rollback_transaction();
+
+		return false;
 	}
 
 	return $data_query_id;
