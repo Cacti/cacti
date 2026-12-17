@@ -395,9 +395,10 @@ function realtime_purge_cache() {
 				}
 
 				// only remove .png and .rrd files
-				if ((substr($fileInfo->getFilename(), -4, 4) == '.png') || (substr($fileInfo->getFilename(), -4, 4) == '.rrd')) {
+				if ($fileInfo->isFile() && ((substr($fileInfo->getFilename(), -4, 4) == '.png') || (substr($fileInfo->getFilename(), -4, 4) == '.rrd'))) {
 					if ((time() - $fileInfo->getMTime()) >= 7200) {
-						unlink($fileInfo->getRealPath());
+						/* a link is removed itself, never the file it points to */
+						unlink($fileInfo->getPathname());
 					}
 				}
 			}
@@ -816,6 +817,12 @@ function cleanup_ds_and_graphs() {
 	$remove_lgis = array ();
 
 	maint_debug('RRDClean now cleans up all data sources and graphs');
+
+	/* RRDproxy keeps the RRDfiles, so the local disk does not show which are missing */
+	if (read_config_option('storage_location')) {
+		maint_debug('RRDfiles are stored on the RRDproxy, skipping the check for missing RRDfiles');
+		return 0;
+	}
 
 	//fetch all local_data_id's which have appropriate data-sources
 	$rrds = db_fetch_assoc("SELECT local_data_id, name_cache, data_source_path

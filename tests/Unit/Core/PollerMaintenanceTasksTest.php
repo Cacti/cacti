@@ -176,4 +176,94 @@ describe('the RRDfile purge', function () {
 
 		expect(array_column($graphs, 1))->toBe(array(array(100), array(110, 111)));
 	});
+
+	it('does not judge RRDproxy files by the local disk when forced', function () {
+		$GLOBALS['maint_tasks_settings'] = array('storage_location' => '1');
+		$GLOBALS['maint_tasks_rows']     = array(
+			array('local_data_id' => 10, 'name_cache' => 'Traffic', 'data_source_path' => '<path_rra>/traffic_10.rrd'),
+		);
+
+		cleanup_ds_and_graphs();
+
+		expect($GLOBALS['maint_tasks_calls'])->toBe(array());
+	});
+
+	it('still removes local Data Sources whose RRDfile is missing', function () {
+		$GLOBALS['maint_tasks_rows'] = array(
+			array('local_data_id' => 10, 'name_cache' => 'Traffic', 'data_source_path' => '<path_rra>/traffic_10.rrd'),
+		);
+
+		cleanup_ds_and_graphs();
+
+		expect($GLOBALS['maint_tasks_calls'])->toBe(array(array('api_data_source_remove_multi', array(10))));
+	});
+});
+
+describe('the realtime cache purge', function () {
+	beforeEach(function () {
+		$this->root  = sys_get_temp_dir() . '/cacti-realtime-' . bin2hex(random_bytes(4));
+		$this->cache = $this->root . '/cache';
+		$this->other = $this->root . '/other';
+
+		mkdir($this->cache, 0700, true);
+		mkdir($this->other);
+
+		$GLOBALS['maint_tasks_settings'] = array('realtime_cache_path' => $this->cache);
+	});
+
+	afterEach(function () {
+		foreach (array($this->cache, $this->other) as $dir) {
+			foreach (array_diff(scandir($dir), array('.', '..')) as $entry) {
+				is_dir("$dir/$entry") && !is_link("$dir/$entry") ? rmdir("$dir/$entry") : unlink("$dir/$entry");
+			}
+
+			rmdir($dir);
+		}
+
+		rmdir($this->root);
+	});
+
+	it('removes old graph and RRD files only', function () {
+		$old = \time() - 7300;
+
+		foreach (array('old.png', 'old.rrd', 'new.png', 'old.txt') as $file) {
+			file_put_contents($this->cache . '/' . $file, 'x');
+		}
+
+		foreach (array('old.png', 'old.rrd', 'old.txt') as $file) {
+			touch($this->cache . '/' . $file, $old);
+		}
+
+		realtime_purge_cache();
+
+		expect(array_values(array_diff(scandir($this->cache), array('.', '..'))))->toBe(array('new.png', 'old.txt'));
+	});
+
+	it('leaves directories and the targets of links alone', function () {
+		$old = \time() - 7300;
+
+		mkdir($this->cache . '/dir.png');
+		touch($this->cache . '/dir.png', $old);
+		file_put_contents($this->other . '/target.png', 'x');
+		touch($this->other . '/target.png', $old);
+		symlink($this->other . '/target.png', $this->cache . '/link.png');
+
+		$warnings = array();
+
+		set_error_handler(function ($errno, $message) use (&$warnings) {
+			$warnings[] = $message;
+
+			return true;
+		});
+
+		try {
+			realtime_purge_cache();
+		} finally {
+			restore_error_handler();
+		}
+
+		expect($warnings)->toBe(array())
+			->and(is_dir($this->cache . '/dir.png'))->toBeTrue()
+			->and(is_file($this->other . '/target.png'))->toBeTrue();
+	});
 });
