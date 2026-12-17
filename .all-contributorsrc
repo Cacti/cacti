@@ -354,6 +354,7 @@
       "profile": "https://github.com/MSS970",
       "contributions": [
         "code",
+        "doc",
         "review"
       ]
     },
@@ -382,6 +383,7 @@
       "profile": "https://github.com/chilek",
       "contributions": [
         "code",
+        "translation",
         "review"
       ]
     },
@@ -451,7 +453,20 @@
       "profile": "https://github.com/TomasVotruba",
       "contributions": [
         "code",
+        "test",
+        "maintenance",
         "review"
+      ]
+    },
+    {
+      "login": "arsalankhan786777",
+      "name": "arsalankhan786777",
+      "avatar_url": "https://avatars.githubusercontent.com/u/56648169?v=4",
+      "profile": "https://github.com/arsalankhan786777",
+      "contributions": [
+        "code",
+        "security",
+        "test"
       ]
     },
     {
@@ -491,15 +506,6 @@
       "contributions": [
         "code",
         "review"
-      ]
-    },
-    {
-      "login": "arsalankhan786777",
-      "name": "arsalankhan786777",
-      "avatar_url": "https://avatars.githubusercontent.com/u/56648169?v=4",
-      "profile": "https://github.com/arsalankhan786777",
-      "contributions": [
-        "code"
       ]
     },
     {
@@ -612,7 +618,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/43342188?v=4",
       "profile": "https://github.com/andretorresdg",
       "contributions": [
-        "code"
+        "code",
+        "test"
       ]
     },
     {
@@ -630,7 +637,10 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/371551?v=4",
       "profile": "https://github.com/c72578",
       "contributions": [
-        "code"
+        "code",
+        "doc",
+        "translation",
+        "test"
       ]
     },
     {
@@ -698,7 +708,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/13259471?v=4",
       "profile": "https://github.com/fabriciotm",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -726,7 +737,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/77691959?v=4",
       "profile": "https://github.com/iaohkut",
       "contributions": [
-        "code"
+        "code",
+        "security"
       ]
     },
     {
@@ -745,7 +757,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/34352839?v=4",
       "profile": "https://github.com/SMark-Black",
       "contributions": [
-        "code"
+        "code",
+        "security"
       ]
     },
     {
@@ -783,6 +796,7 @@
       "profile": "https://github.com/dallenk",
       "contributions": [
         "code",
+        "doc",
         "review"
       ]
     },
@@ -883,7 +897,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/250696663?v=4",
       "profile": "https://github.com/tbriceno-hub",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -901,7 +916,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/145745713?v=4",
       "profile": "https://github.com/Vladyslav78956785786576",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -910,7 +926,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/43594093?v=4",
       "profile": "https://github.com/aliuzzz",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -982,7 +999,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/277893?v=4",
       "profile": "https://github.com/TheNetworkIsDown",
       "contributions": [
-        "code"
+        "code",
+        "doc"
       ]
     },
     {
@@ -1028,7 +1046,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/44886279?v=4",
       "profile": "https://github.com/aqr199",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -1201,7 +1220,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/800828?v=4",
       "profile": "https://github.com/evansa",
       "contributions": [
-        "code"
+        "code",
+        "doc"
       ]
     },
     {
@@ -1219,7 +1239,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/38332419?v=4",
       "profile": "https://github.com/edewillians10",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -1247,7 +1268,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/1145001?v=4",
       "profile": "https://github.com/duhow",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -1283,7 +1305,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/51767560?v=4",
       "profile": "https://github.com/3bars",
       "contributions": [
-        "code"
+        "code",
+        "doc"
       ]
     },
     {
@@ -1319,7 +1342,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/19493946?v=4",
       "profile": "https://github.com/xubowin",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -1356,7 +1380,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/93376818?v=4",
       "profile": "https://github.com/sashashura",
       "contributions": [
-        "code"
+        "code",
+        "infra"
       ]
     },
     {
@@ -1374,7 +1399,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/9121784?v=4",
       "profile": "https://github.com/k0pak4",
       "contributions": [
-        "code"
+        "code",
+        "security"
       ]
     },
     {
@@ -1429,7 +1455,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/122294943?v=4",
       "profile": "https://github.com/stslayer1",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -1457,7 +1484,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/61520094?v=4",
       "profile": "https://github.com/kersten-lohmeyer",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -1466,7 +1494,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/102781739?v=4",
       "profile": "https://github.com/Harry-Junhua-Huang",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -1476,6 +1505,7 @@
       "profile": "https://github.com/jsoref",
       "contributions": [
         "code",
+        "doc",
         "test",
         "review"
       ]
@@ -1577,7 +1607,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/154353563?v=4",
       "profile": "https://github.com/abdulm5",
       "contributions": [
-        "code"
+        "code",
+        "test"
       ]
     },
     {
@@ -1586,7 +1617,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/45711841?v=4",
       "profile": "https://github.com/darkdi",
       "contributions": [
-        "code"
+        "code",
+        "test"
       ]
     },
     {
@@ -1604,7 +1636,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/12106753?v=4",
       "profile": "https://github.com/mixneko",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
