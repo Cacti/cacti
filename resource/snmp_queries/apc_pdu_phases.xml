@@ -1,0 +1,218 @@
+<query>
+	<name>APC PDU Phase Statistics</name>
+	<description>Collect PDU Phase Information</description>
+	<oid_index>.1.3.6.1.2.1.7.2</oid_index>
+	<oid_index_parse>OID/REGEXP:^([0-9])\.3\.6\.1\.2\.1\.7\.2\.0$</oid_index_parse> 
+	<oid_num_indexes>1</oid_num_indexes>
+	<index_order>Index</index_order>
+	<index_order_type>alphabetic</index_order_type>
+
+	<fields>
+		<Index>
+			<name>Index</name>
+			<source>index</source>
+			<direction>input</direction>
+		</Index>
+
+		<IdentProductName>
+			<name>Unit Name</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>input</direction>
+			<oid>.1.3.6.1.4.1.318.1.1.15.1.1</oid>
+			<oid_rewrite_pattern>OID/REGEXP:\.[0-9]+$</oid_rewrite_pattern>
+			<oid_rewrite_replacement>.0</oid_rewrite_replacement>
+		</IdentProductName>
+
+		<MainInputVoltageLtoLphase1>
+			<name>Phase 1 L-L Input Voltage</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>2.1</oid_suffix>	
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.1.4</oid>
+		</MainInputVoltageLtoLphase1>
+
+		<MainInputVoltageLtoLphase2>
+			<name>Phase 2 L-L Input Voltage</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>2.2</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.1.4</oid>
+		</MainInputVoltageLtoLphase2>
+
+		<MainInputVoltageLtoLphase3>
+			<name>Phase 3 L-L Input Voltage</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>2.3</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.1.4</oid>
+		</MainInputVoltageLtoLphase3>
+
+
+		<SystemOutputVoltageLtoLphase1>
+			<name>Phase 1 L-L Output Voltage</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>2.1</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid> 
+		</SystemOutputVoltageLtoLphase1>
+
+		<SystemOutputVoltageLtoLphase2>
+			<name>Phase 2 L-L Output Voltage</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>2.2</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>  
+		</SystemOutputVoltageLtoLphase2>
+
+		<SystemOutputVoltageLtoLphase3>
+			<name>Phase 3 L-L Output Voltage</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>2.3</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>  
+		</SystemOutputVoltageLtoLphase3>
+
+		<SystemOutputVoltageLtoNphase1>
+			<name>Phase 1 L-N Output Voltage</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>3.1</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>
+		</SystemOutputVoltageLtoNphase1>
+
+		<SystemOutputVoltageLtoNphase2>
+			<name>Phase 2 L-N Output Voltage</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>3.2</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>
+		</SystemOutputVoltageLtoNphase2>
+
+		<SystemOutputVoltageLtoNphase3>
+			<name>Phase 3 L-N Output Voltage</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>3.3</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>
+		</SystemOutputVoltageLtoNphase3>
+
+		<SystemOutputPhaseCurrentphase1>
+			<name>Phase 1 Output Current</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>4.1</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>
+		</SystemOutputPhaseCurrentphase1>
+
+		<SystemOutputPhaseCurrentphase2>
+			<name>Phase 2 Output Current</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>4.2</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>
+		</SystemOutputPhaseCurrentphase2>
+
+		<SystemOutputPhaseCurrentphase3>
+			<name>Phase 3 Output Current</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>4.3</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>
+		</SystemOutputPhaseCurrentphase3>
+
+		<SystemOutputPowerphase1>
+			<name>Phase 1 Output Power</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>5.1</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>
+		</SystemOutputPowerphase1>
+
+		<SystemOutputPowerphase2>
+			<name>Phase 2 Output Power</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>5.2</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>
+		</SystemOutputPowerphase2>
+
+		<SystemOutputPowerphase3>
+			<name>Phase 3 Output Power</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>5.3</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>
+		</SystemOutputPowerphase3>
+
+		<SystemOutputApparentPowerphase1>
+			<name>Phase 1 Output Apparent Power</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>6.1</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>
+		</SystemOutputApparentPowerphase1>
+
+                <SystemOutputApparentPowerphase2>
+			<name>Phase 2 Output Apparent Power</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>6.2</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>
+		</SystemOutputApparentPowerphase2>
+
+		<SystemOutputApparentPowerphase3>
+			<name>Phase 3 Output Apparent Power</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>6.3</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>
+		</SystemOutputApparentPowerphase3>
+
+		<SystemOutputPowerFactorphase1>
+			<name>Phase 1 Output Power Factor</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>7.1</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>
+		</SystemOutputPowerFactorphase1>
+
+		<SystemOutputPowerFactorphase2>
+			<name>Phase 2 Output Power Factor</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>7.2</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>
+		</SystemOutputPowerFactorphase2>
+
+		<SystemOutputPowerFactorphase3>
+			<name>Phase 3 Output Power Factor</name>
+			<method>get</method>
+			<source>value</source>
+			<direction>output</direction>
+			<oid_suffix>7.3</oid_suffix>
+			<oid>.1.3.6.1.4.1.318.1.1.15.3.4.14</oid>
+	</SystemOutputPowerFactorphase3>
+	</fields>
+</query>
+

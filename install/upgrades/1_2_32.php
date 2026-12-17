@@ -330,14 +330,14 @@ function upgrade_1_2_32_admin_notifications() {
  * last_updated columns a server with explicit_defaults_for_timestamp created
  * nullable from the old definitions, and the ON UPDATE clause that made
  * aggregate_graphs.created track the last change before 1.2.31.  Boost's
- * MEMORY work table of older releases is dropped so that it is recreated
- * with the run columns; Boost empties it between runs.
+ * work table of older releases is dropped so that it is recreated with the
+ * run columns, see upgrade_1_2_32_boost_work_table().
  *
  * @return void
  */
 function upgrade_1_2_32_schema_alignment() {
-	if (db_table_exists('poller_output_boost_local_data_ids') && !db_column_exists('poller_output_boost_local_data_ids', 'run_id')) {
-		db_install_drop_table('poller_output_boost_local_data_ids');
+	if (db_table_exists('poller_output_boost_local_data_ids')) {
+		upgrade_1_2_32_boost_work_table();
 	}
 
 	if (db_table_exists('data_input_data')) {
@@ -371,6 +371,141 @@ function upgrade_1_2_32_schema_alignment() {
 				MODIFY COLUMN `created` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP');
 		}
 	}
+}
+
+/**
+ * Drops a poller_output_boost_local_data_ids that does not have the cacti.sql
+ * definition, so that upgrade_1_2_32_boost_tables() creates it again.  Its
+ * CREATE TABLE IF NOT EXISTS would keep the MEMORY table of 1.2.30 and older,
+ * or one an earlier build of this release left partly converted.
+ *
+ * The rows only hold the data source assignments of the Boost run in
+ * progress: poller_boost.php drops and recreates the table each time it
+ * stages an archive, and nothing reads it between runs.  A running master or
+ * child, including one still running the code of the release upgraded from,
+ * does read it, so the table is only dropped while the archive lifecycle lock
+ * a draining master holds is free and no Boost process is registered within
+ * its timeout.  Otherwise it is left alone, and the next Boost run recreates
+ * it with the cacti.sql definition before it stages any work.
+ *
+ * @return void
+ */
+function upgrade_1_2_32_boost_work_table() {
+	if (upgrade_1_2_32_boost_work_table_current()) {
+		return;
+	}
+
+	/* the lock of boost_acquire_archive_lifecycle_lock(), lib/boost.php is not loaded here */
+	$locked  = db_fetch_cell("SELECT GET_LOCK('boost.archive.lifecycle', 0)");
+	$running = !$locked;
+
+	if ($locked && db_table_exists('processes')) {
+		$processes = db_fetch_cell("SELECT COUNT(*)
+			FROM processes
+			WHERE tasktype = 'boost'
+			AND UNIX_TIMESTAMP(started) + IFNULL(timeout, 300) > UNIX_TIMESTAMP()");
+
+		/* a failed lookup returns false, so only a counted zero means Boost is idle */
+		$running = !is_numeric($processes) || $processes > 0;
+	}
+
+	if ($running) {
+		cacti_log('NOTE: Boost is running, its next run recreates poller_output_boost_local_data_ids', false, 'UPGRADE');
+	} else {
+		db_install_drop_table('poller_output_boost_local_data_ids');
+	}
+
+	if ($locked) {
+		db_fetch_cell("SELECT RELEASE_LOCK('boost.archive.lifecycle')");
+	}
+}
+
+/**
+ * Whether poller_output_boost_local_data_ids has the engine, columns and keys
+ * of cacti.sql.  Integer display widths are ignored, as MySQL 8 does not
+ * report them.
+ *
+ * @return bool True when the table matches cacti.sql.
+ */
+function upgrade_1_2_32_boost_work_table_current() {
+	$table = 'poller_output_boost_local_data_ids';
+
+	$engine = db_fetch_cell_prepared('SELECT ENGINE
+		FROM information_schema.TABLES
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME = ?',
+		array($table));
+
+	if (strcasecmp((string) $engine, 'InnoDB') != 0) {
+		return false;
+	}
+
+	$columns = db_fetch_assoc_prepared('SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT
+		FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME = ?
+		ORDER BY ORDINAL_POSITION',
+		array($table));
+
+	$shape = array();
+
+	foreach ((is_array($columns) ? $columns : array()) as $column) {
+		$shape[] = implode(' ', array(
+			$column['COLUMN_NAME'],
+			preg_replace('/int\(\d+\)/', 'int', strtolower($column['COLUMN_TYPE'])),
+			$column['IS_NULLABLE'] == 'NO' ? 'NOT NULL' : 'NULL',
+			upgrade_1_2_32_column_default($column['COLUMN_DEFAULT']),
+		));
+	}
+
+	$expected = array(
+		"run_id char(32) NOT NULL DEFAULT ''",
+		"local_data_id int unsigned NOT NULL DEFAULT '0'",
+		"process_handler int unsigned NOT NULL DEFAULT '0'",
+		"range_handler bigint unsigned NOT NULL DEFAULT '0'",
+		"archive_rows bigint unsigned NOT NULL DEFAULT '0'",
+	);
+
+	if ($shape !== $expected) {
+		return false;
+	}
+
+	$keys = db_fetch_assoc_prepared('SELECT INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS key_columns
+		FROM information_schema.STATISTICS
+		WHERE TABLE_SCHEMA = DATABASE()
+		AND TABLE_NAME = ?
+		GROUP BY INDEX_NAME',
+		array($table));
+
+	$keys = is_array($keys) ? array_column($keys, 'key_columns', 'INDEX_NAME') : array();
+
+	return $keys == array(
+		'PRIMARY'         => 'run_id,local_data_id',
+		'process_handler' => 'run_id,process_handler,range_handler,local_data_id',
+	);
+}
+
+/**
+ * The default of an information_schema column as it is written in a CREATE
+ * TABLE.  MariaDB reports a string default quoted, such as '', and MySQL 8
+ * unquoted; a column without a default reports NULL, which must not compare
+ * equal to an empty string default.
+ *
+ * @param string|null $default The COLUMN_DEFAULT information_schema reports.
+ * @return string The default clause, or 'NO DEFAULT'.
+ */
+function upgrade_1_2_32_column_default($default) {
+	if ($default === null) {
+		return 'NO DEFAULT';
+	}
+
+	$default = (string) $default;
+
+	if (strlen($default) >= 2 && $default[0] == "'" && substr($default, -1) == "'") {
+		$default = substr($default, 1, -1);
+	}
+
+	return "DEFAULT '$default'";
 }
 
 /**

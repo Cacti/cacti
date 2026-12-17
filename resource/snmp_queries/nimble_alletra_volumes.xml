@@ -1,0 +1,278 @@
+<volTable>
+        <name>Nimble/Alletra volumes</name>
+        <description>Get Nimble/Alletra volumes</description>
+        <index_order_type>numeric</index_order_type>
+        <oid_index>.1.3.6.1.4.1.37447.1.2.1</oid_index>
+
+        <fields>
+                <volIndex>
+                        <name>Index</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>input</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.1</oid>
+                </volIndex>
+                <volID>
+                        <name>ID</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>input</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.2</oid>
+                </volID>
+                <volName>
+                        <name>Name</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>input</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.3</oid>
+                </volName>
+                <volOnline>
+                        <name>Online</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>input-output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.10</oid>
+                </volOnline>
+                <volNumConnections>
+                        <name>Connections</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.11</oid>
+                </volNumConnections>
+                <volIoReads>
+                        <name>IO Reads</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.13</oid>
+                </volIoReads>
+                <volIoReadBytes>
+                        <name>IO Read Bytes</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.15</oid>
+                </volIoReadBytes>
+                <volIoReadTotalHits>
+                        <name>IO Read Total Hits</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.18</oid>
+                </volIoReadTotalHits>
+                <volIoReadMemHits>
+                        <name>IO Read Mem Hits</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.19</oid>
+                </volIoReadMemHits>
+                <volIoReadSSDHits>
+                        <name>IO Read SSD Hits</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.20</oid>
+                </volIoReadSSDHits>
+                <volIoWrites>
+                        <name>IO Writes</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.34</oid>
+                </volIoWrites>
+                <volIoWriteBytes>
+                        <name>IO Write Bytes</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.36</oid>
+                </volIoWriteBytes>
+
+                <volRLat0uTo100u>
+                        <name>Read latency 0u to 100u</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.21</oid>
+                </volRLat0uTo100u>
+                <volRLat100uTo200u>
+                        <name>Read latency 100u to 200u</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.22</oid>
+                </volRLat100uTo200u>
+                <volRLat200uTo500u>
+                        <name>Read latency 100u to 500u</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.23</oid>
+                </volRLat200uTo500u>
+                <volRLat500uTo1m>
+                        <name>Read latency 500u to 1m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.24</oid>
+                </volRLat500uTo1m>
+                <volRLat1mTo2m>
+                        <name>Read latency 1m to 2m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.25</oid>
+                </volRLat1mTo2m>
+                <volRLat2mTo5m>
+                        <name>Read latency 2m to 5m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.26</oid>
+                </volRLat2mTo5m>
+                <volRLat5mTo10m>
+                        <name>Read latency 5m to 10m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.27</oid>
+                </volRLat5mTo10m>
+                <volRLat10mTo20m>
+                        <name>Read latency 10m to 20m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.28</oid>
+                </volRLat10mTo20m>
+                <volRLat20mTo50m>
+                        <name>Read latency 20m to 50m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.29</oid>
+                </volRLat20mTo50m>
+                <volRLat50mTo100m>
+                        <name>Read latency 50m to 100m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.30</oid>
+                </volRLat50mTo100m>
+                <volRLat100mTo200m>
+                        <name>Read latency 100m to 200m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.31</oid>
+                </volRLat100mTo200m>
+                <volRLat200mTo500m>
+                        <name>Read latency 200m to 500m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.32</oid>
+                </volRLat200mTo500m>
+                <volRLat500mToMax>
+                        <name>Read latency 500m to max</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.33</oid>
+                </volRLat500mToMax>
+
+
+                <volWLat0uTo100u>
+                        <name>Write latency 0u to 100u</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.39</oid>
+                </volWLat0uTo100u>
+                <volWLat100uTo200u>
+                        <name>Write latency 100u to 200u</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.40</oid>
+                </volWLat100uTo200u>
+                <volWLat200uTo500u>
+                        <name>Write latency 200u to 500u</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.41</oid>
+                </volWLat200uTo500u>
+                <volWLat500uTo1m>
+                        <name>Write latency 500u to 1m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.42</oid>
+                </volWLat500uTo1m>
+                <volWLat1mTo2m>
+                        <name>Write latency 1m to 2m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.43</oid>
+                </volWLat1mTo2m>
+                <volWLat2mTo5m>
+                        <name>Write latency 2m to 5m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.44</oid>
+                </volWLat2mTo5m>
+                <volWLat5mTo10m>
+                        <name>Write latency 5m to 10m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.45</oid>
+                </volWLat5mTo10m>
+                <volWLat10mTo20m>
+                        <name>Write latency 10m to 20m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.46</oid>
+                </volWLat10mTo20m>
+                <volWLat20mTo50m>
+                        <name>Write latency 20m to 50m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.47</oid>
+                </volWLat20mTo50m>
+                <volWLat50mTo100m>
+                        <name>Write latency 50m to 100m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.48</oid>
+                </volWLat50mTo100m>
+                <volWLat100mTo200m>
+                        <name>Write latency 100m to 200m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.49</oid>
+                </volWLat100mTo200m>
+                <volWLat200mTo500m>
+                        <name>Write latency 200m to 500m</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.50</oid>
+                </volWLat200mTo500m>
+                <volWLat500mToMax>
+                        <name>Write latency 500m to max</name>
+                        <method>walk</method>
+                        <source>value</source>
+                        <direction>output</direction>
+                        <oid>.1.3.6.1.4.1.37447.1.2.1.51</oid>
+                </volWLat500mToMax>
+        </fields>
+</volTable>
