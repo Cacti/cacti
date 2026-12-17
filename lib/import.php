@@ -1302,7 +1302,7 @@ function xml_to_graph_template($hash, &$xml_array, &$hash_cache, $hash_version, 
 	}
 
 	/* import into: graph_templates_item */
-	if (is_array($xml_array['items'])) {
+	if (is_array($xml_array['items'] ?? null)) {
 		$new_items = array();
 
 		if ($graph_template_id > 0) {
@@ -1414,7 +1414,7 @@ function xml_to_graph_template($hash, &$xml_array, &$hash_cache, $hash_version, 
 	}
 
 	/* import into: graph_template_input */
-	if (is_array($xml_array['inputs'])) {
+	if (is_array($xml_array['inputs'] ?? null)) {
 		foreach ($xml_array['inputs'] as $item_hash => $item_array) {
 			/* parse information from the hash */
 			$parsed_hash = parse_xml_hash($item_hash);
@@ -1659,7 +1659,7 @@ function xml_to_data_template($hash, &$xml_array, &$hash_cache, $import_as_new, 
 	}
 
 	/* import into: data_template_rrd */
-	if (is_array($xml_array['items'])) {
+	if (is_array($xml_array['items'] ?? null)) {
 		foreach ($xml_array['items'] as $item_hash => $item_array) {
 			/* parse information from the hash */
 			$parsed_hash = parse_xml_hash($item_hash);
@@ -1781,7 +1781,7 @@ function xml_to_data_template($hash, &$xml_array, &$hash_cache, $import_as_new, 
 			)',
 			array($data_template_data_id, $data_input_id));
 
-		if (is_array($xml_array['data'])) {
+		if (is_array($xml_array['data'] ?? null)) {
 			foreach ($xml_array['data'] as $item_hash => $item_array) {
 				if (!is_array($item_array) || !isset($item_array['data_input_field_id']) || !is_string($item_array['data_input_field_id'])) {
 					continue;
@@ -1970,7 +1970,7 @@ function xml_to_data_query($hash, &$xml_array, &$hash_cache, &$files, $replace_s
 	}
 
 	/* import into: snmp_query_graph */
-	if (is_array($xml_array['graphs'])) {
+	if (is_array($xml_array['graphs'] ?? null)) {
 		foreach ($xml_array['graphs'] as $item_hash => $item_array) {
 			/* parse information from the hash */
 			$parsed_hash = parse_xml_hash($item_hash);
@@ -2029,7 +2029,7 @@ function xml_to_data_query($hash, &$xml_array, &$hash_cache, &$files, $replace_s
 				$hash_cache['data_query_graph'][$parsed_hash['hash']] = $data_query_graph_id;
 
 				/* import into: snmp_query_graph_rrd */
-				if (is_array($item_array['rrd'])) {
+				if (is_array($item_array['rrd'] ?? null)) {
 					foreach ($item_array['rrd'] as $sub_item_hash => $sub_item_array) {
 						unset($save);
 						$save['snmp_query_graph_id']  = $data_query_graph_id;
@@ -2051,7 +2051,7 @@ function xml_to_data_query($hash, &$xml_array, &$hash_cache, &$files, $replace_s
 			}
 
 			/* import into: snmp_query_graph_sv */
-			if (is_array($item_array['sv_graph'])) {
+			if (is_array($item_array['sv_graph'] ?? null)) {
 				/* if the user choose to replace data query suggested values */
 				if ($data_query_graph_id > 0 && $replace_svalues && cacti_sizeof($item_array['sv_graph'])) {
 					if (!$preview_only) {
@@ -2118,7 +2118,7 @@ function xml_to_data_query($hash, &$xml_array, &$hash_cache, &$files, $replace_s
 			}
 
 			/* import into: snmp_query_graph_rrd_sv */
-			if (is_array($item_array['sv_data_source'])) {
+			if (is_array($item_array['sv_data_source'] ?? null)) {
 				/* if the user choose to replace data query suggested values */
 				if ($data_query_graph_id > 0 && $replace_svalues && cacti_sizeof($item_array['sv_data_source'])) {
 					if (!$preview_only) {
@@ -2313,7 +2313,7 @@ function xml_to_data_source_profile($hash, &$xml_array, &$hash_cache, $import_as
 			$hash_cache['data_source_profiles'][$hash] = $dsp_id;
 
 			/* import into: data_source_profiles_cf */
-			$hash_items = explode('|', $xml_array['cf_items']);
+			$hash_items = explode('|', $xml_array['cf_items'] ?? '');
 
 			if (!empty($hash_items[0])) {
 				for ($i=0; $i<cacti_count($hash_items); $i++) {
@@ -2325,7 +2325,7 @@ function xml_to_data_source_profile($hash, &$xml_array, &$hash_cache, $import_as
 			}
 
 			/* import into: data_source_profiles_rra */
-			if (is_array($xml_array['items'])) {
+			if (is_array($xml_array['items'] ?? null)) {
 				foreach ($xml_array['items'] as $item_name => $item_array) {
 					unset($save);
 
@@ -2491,7 +2491,7 @@ function xml_to_host_template($hash, &$xml_array, &$hash_cache, &$host_template_
 		$hash_cache['host_template'][$hash] = $host_template_id;
 
 		/* import into: host_template_graph */
-		$hash_items = explode('|', $xml_array['graph_templates']);
+		$hash_items = explode('|', $xml_array['graph_templates'] ?? '');
 
 		if (!empty($hash_items[0])) {
 			for ($i = 0; $i < cacti_count($hash_items); $i++) {
@@ -2513,7 +2513,7 @@ function xml_to_host_template($hash, &$xml_array, &$hash_cache, &$host_template_
 		}
 
 		/* import into: host_template_snmp_query */
-		$hash_items = explode('|', $xml_array['data_queries']);
+		$hash_items = explode('|', $xml_array['data_queries'] ?? '');
 
 		if (!empty($hash_items[0])) {
 			for ($i = 0; $i < cacti_count($hash_items); $i++) {
@@ -2612,7 +2612,7 @@ function xml_to_cdef($hash, &$xml_array, &$hash_cache) {
 	$damaged_items = false;
 
 	/* import into: cdef_items */
-	if (is_array($xml_array['items'])) {
+	if (is_array($xml_array['items'] ?? null)) {
 		foreach ($xml_array['items'] as $item_hash => $item_array) {
 			$damaged_item = false;
 
@@ -2785,7 +2785,7 @@ function xml_to_vdef($hash, &$xml_array, &$hash_cache) {
 	}
 
 	/* import into: vdef_items */
-	if (is_array($xml_array['items'])) {
+	if (is_array($xml_array['items'] ?? null)) {
 		foreach ($xml_array['items'] as $item_hash => $item_array) {
 			/* parse information from the hash */
 			$parsed_hash = parse_xml_hash($item_hash);
@@ -2996,7 +2996,7 @@ function xml_to_data_input_method($hash, &$xml_array, &$hash_cache) {
 	}
 
 	/* import into: data_input_fields */
-	if (is_array($xml_array['fields'])) {
+	if (is_array($xml_array['fields'] ?? null)) {
 		foreach ($xml_array['fields'] as $item_hash => $item_array) {
 			/* parse information from the hash */
 			$parsed_hash = parse_xml_hash($item_hash);

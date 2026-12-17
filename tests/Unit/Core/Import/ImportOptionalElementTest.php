@@ -18,7 +18,7 @@
  * lib/import.php against SQLite and stops at the first warning.
  */
 
-require_once dirname(__DIR__, 3) . '/Helpers/ImportExportProbe.php';
+require_once dirname(__DIR__, 3) . '/Helpers/ImportObjectCases.php';
 
 function import_optional_run(string $function, array $arguments, array $scenario = array()): array {
 	return cacti_import_export_probe(array(
@@ -54,4 +54,19 @@ test('a bad SNMP port field of a system Data Input Method is still found', funct
 	expect($verdict['error'])->toBeNull()
 		->and($verdict['result'])->toBeTrue()
 		->and($verdict['globals']['ignorable_hashes'])->toBe(array($port => str_repeat('9', 32)));
+});
+
+test('an object exported without its optional elements is imported', function (array $case) {
+	/* only the name is kept */
+	$case['arguments'][1] = array('name' => $case['arguments'][1]['name']);
+
+	$verdict = import_object_run($case, array('strict' => true));
+
+	expect($verdict['error'])->toBeNull()
+		->and($verdict['result'])->toBeArray()
+		->and($verdict['tables'][$case['parent']])->toHaveCount(1);
+})->with(function () {
+	foreach (import_object_cases() as $name => $case) {
+		yield $name => array($case);
+	}
 });
