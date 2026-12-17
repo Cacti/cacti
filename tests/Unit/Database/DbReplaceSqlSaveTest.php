@@ -52,7 +52,7 @@ it('REPLACE-INTO semantics keep a single row keyed by name', function () {
 	db_replace('settings', ['name' => "'opt'", 'value' => "'v2'"], 'name', $this->conn);
 
 	$rows = $this->conn->query('SELECT name, value FROM settings')->fetchAll(PDO::FETCH_ASSOC);
-	expect(count($rows))->toBe(1)
+	expect($rows)->toHaveCount(1)
 		->and($rows[0]['name'])->toBe('opt')
 		->and($rows[0]['value'])->toBe('v2');
 });

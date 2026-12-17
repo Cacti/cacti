@@ -127,7 +127,7 @@ test('a name without an address is refused', function () {
 test('a line break in the subject cannot add a header', function () {
 	mailer('cacti@example.com', 'ops@example.com', subject: "Report\r\nBcc: attacker@example.com", body: 'Body');
 
-	expect(file_exists($this->directory . '/message'))->toBeTrue();
+	expect($this->directory . '/message')->toBeFile();
 
 	$message = str_replace("\r\n", "\n", (string) file_get_contents($this->directory . '/message'));
 	$header  = explode("\n\n", $message, 2)[0];

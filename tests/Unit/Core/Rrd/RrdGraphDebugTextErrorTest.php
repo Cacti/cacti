@@ -53,9 +53,7 @@ test('rrd.php contains the get_error or print_source text-mode guard when RRD fi
 	 */
 	$pattern = '/if\s*\(\s*isset\s*\(\s*\$graph_data_array\s*\[\s*[\'"]get_error[\'"]\s*\]\s*\)\s*\|\|\s*isset\s*\(\s*\$graph_data_array\s*\[\s*[\'"]print_source[\'"]\s*\]\s*\)\s*\)/';
 
-	expect(preg_match($pattern, $source))->toBe(1,
-		'The combined get_error || print_source guard must be present in rrdtool_function_graph()'
-	);
+	expect($source)->toMatch($pattern, 'The combined get_error || print_source guard must be present in rrdtool_function_graph()');
 });
 
 // --- the guard returns a string containing the expected error prefix ---
@@ -69,9 +67,7 @@ test('rrd.php text-mode guard returns a string containing "ERROR: RRD file does 
 	 */
 	$pattern = '/isset\s*\(\s*\$graph_data_array\s*\[\s*[\'"]get_error[\'"]\s*\]\s*\)[\s\S]{0,200}return\s+__\s*\(\s*[\'"]ERROR: RRD file does not exist/';
 
-	expect(preg_match($pattern, $source))->toBe(1,
-		'The text-mode guard must return an __() string starting with "ERROR: RRD file does not exist"'
-	);
+	expect($source)->toMatch($pattern, 'The text-mode guard must return an __() string starting with "ERROR: RRD file does not exist"');
 });
 
 // --- the guard appears before the rrdtool graph invocation ---

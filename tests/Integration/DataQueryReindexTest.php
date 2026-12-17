@@ -877,7 +877,7 @@ test('removing a data query from a remote device drops its queued reindex there 
 		return str_contains($query, 'DELETE FROM poller_command');
 	});
 
-	expect(count($deletes))->toBe(2)
+	expect($deletes)->toHaveCount(2)
 		->and(command_count())->toBe(0);
 });
 

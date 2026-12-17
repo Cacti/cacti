@@ -16,8 +16,5 @@ test('bulk walk parsing does not fall through to the version action', function (
 	$source = file_get_contents(__DIR__ . '/../../../../cli/change_device.php');
 
 	expect($source)->toBeString();
-	expect(preg_match(
-		"/case '--bulk_walk':.*?\\bbreak;\\s*case '--version':/s",
-		$source
-	))->toBe(1);
+	expect($source)->toMatch("/case '--bulk_walk':.*?\\bbreak;\\s*case '--version':/s");
 });

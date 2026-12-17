@@ -39,10 +39,10 @@ test('a directory browsers never request is closed on Apache 2.2 and 2.4', funct
 })->with($closed);
 
 test('directories that pages load files from stay open', function (string $path) use ($root) {
-	expect(preg_match(web_access_vhost_pattern($root), '/var/www/html/cacti/' . $path))->toBe(0);
+	expect('/var/www/html/cacti/' . $path)->not->toMatch(web_access_vhost_pattern($root));
 
 	for ($directory = dirname($path); $directory !== '.'; $directory = dirname($directory)) {
-		expect(file_exists($root . '/' . $directory . '/.htaccess'))->toBeFalse($directory . '/.htaccess would block ' . $path);
+		expect($root . '/' . $directory . '/.htaccess')->not->toBeFile($directory . '/.htaccess would block ' . $path);
 	}
 })->with([
 	'page scripts'     => ['include/layout.js'],
@@ -59,5 +59,5 @@ test('directories that pages load files from stay open', function (string $path)
  * request below an .htaccess file that holds an access rule. In a closed directory that still
  * keeps the files private. In the base directory it would take down the whole site. */
 test('the base directory ships no .htaccess file', function () use ($root) {
-	expect(file_exists($root . '/.htaccess'))->toBeFalse();
+	expect($root . '/.htaccess')->not->toBeFile();
 });

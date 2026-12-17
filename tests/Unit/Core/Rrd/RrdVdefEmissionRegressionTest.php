@@ -51,7 +51,7 @@ test('the VDEF cache is not reset inside the item loop', function (): void {
 	$src = rrd_source();
 
 	// no reset between the loop-local markers (the per-item VDEF block)
-	expect(preg_match('/\$vdef_cache\s*=\s*\[\]/', vdef_block($src)))->toBe(0);
+	expect(vdef_block($src))->not->toMatch('/\$vdef_cache\s*=\s*\[\]/');
 
 	// exactly one initialization, and it precedes the item loop's CDEF/VDEF blocks
 	expect(preg_match_all('/\$vdef_cache\s*=\s*\[\]/', $src, $m, PREG_OFFSET_CAPTURE))->toBe(1)
@@ -61,11 +61,8 @@ test('the VDEF cache is not reset inside the item loop', function (): void {
 test('the vdef data source name is only used when cached', function (): void {
 	$src = rrd_source();
 
-	expect(preg_match(
-		'/if \(\$graph_item\[\'vdef_id\'\] > 0 && isset\(\$vdef_cache\[\$vdef_cache_key\]\)\) \{\s*' .
-		'\$data_source_name = \'vdef\' \. generate_graph_def_name\(\$vdef_cache\[\$vdef_cache_key\]\);/',
-		$src
-	))->toBe(1);
+	expect($src)->toMatch('/if \(\$graph_item\[\'vdef_id\'\] > 0 && isset\(\$vdef_cache\[\$vdef_cache_key\]\)\) \{\s*' .
+		'\$data_source_name = \'vdef\' \. generate_graph_def_name\(\$vdef_cache\[\$vdef_cache_key\]\);/');
 });
 
 test('XPORT emission excludes VDEF-backed items', function (): void {

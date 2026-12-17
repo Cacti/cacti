@@ -88,7 +88,7 @@ it('verifies CactiValidator::validateInput behavior for SNMP', function (): void
 
 	CactiValidator::validateInput('snmp_opt', 'name', $constraints);
 	expect($_SESSION[SESS_FIELD_VALUES]['name'])->toBe('snmp_opt');
-	expect(isset($_SESSION[SESS_ERROR_FIELDS]['name']))->toBeFalse();
+	expect($_SESSION[SESS_ERROR_FIELDS] ?? [])->not->toHaveKey('name');
 
 	$_SESSION = [];
 	CactiValidator::validateInput('', 'name', $constraints, 3);

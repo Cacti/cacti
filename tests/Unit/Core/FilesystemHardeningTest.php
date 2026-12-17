@@ -338,7 +338,7 @@ it('removes a deep tree, links and read-only entries without following links', f
 
 	CactiFilesystem::remove($deep);
 
-	expect(file_exists($deep))->toBeFalse()
+	expect($deep)->not->toBeFile()
 		->and(file_exists($keep . '/precious'))->toBeTrue();
 });
 
@@ -479,7 +479,7 @@ it('removes a link put into the tree during removal instead of following it', fu
 	symlink($this->root . '/victim', $this->root . '/tree/sub');
 	$swap($this->root . '/tree');
 
-	expect(file_exists($this->root . '/victim/keep.txt'))->toBeTrue()
+	expect($this->root . '/victim/keep.txt')->toBeFile()
 		->and(file_exists($this->root . '/tree'))->toBeFalse();
 
 	$identity = Closure::bind(fn (string $path) => $this->identity($path), new CactiFilesystem(), CactiFilesystem::class);

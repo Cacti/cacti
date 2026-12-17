@@ -30,7 +30,7 @@ test('lib/plugins.php uses require_once for plugin setup.php in install path', f
 
 	/* The install path now has an explicit file_exists guard followed by
 	 * require_once — verify no bare include_once remains for setup.php. */
-	expect(preg_match('/include_once\s*\(\s*CACTI_PATH_PLUGINS/', $source))->toBe(0);
+	expect($source)->not->toMatch('/include_once\s*\(\s*CACTI_PATH_PLUGINS/');
 	expect($source)->toMatch('/require_once\s*\(\s*CACTI_PATH_PLUGINS/');
 });
 

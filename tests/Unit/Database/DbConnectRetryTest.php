@@ -50,7 +50,7 @@ it('returns false without throwing when MySQL is unreachable', function () {
 		);
 	}
 
-	expect($result)->toBe(false);
+	expect($result)->toBeFalse();
 });
 
 it('builds the SSL driver options before failing on an unreachable MySQL', function (string $ca, string $capath) {
@@ -76,7 +76,7 @@ it('builds the SSL driver options before failing on an unreachable MySQL', funct
 		true
 	);
 
-	expect($result)->toBe(false);
+	expect($result)->toBeFalse();
 })->with([
 	'CA file' => [__FILE__, ''],
 	'CA path' => ['', __DIR__],

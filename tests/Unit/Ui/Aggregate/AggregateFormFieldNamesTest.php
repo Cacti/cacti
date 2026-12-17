@@ -41,9 +41,7 @@ test('form_save gate accepts save_component_item posts', function () {
 	// was the missing term (#7338). Order and wrapping are free to change.
 	$pattern = "/if \((?=[^{]*!isrv\('save_component_graph'\))(?=[^{]*!isrv\('save_component_input'\))(?=[^{]*!isrv\('save_component_item'\))[^{]*\)\s*\{/";
 
-	expect(preg_match($pattern, $source))->toBe(1,
-		'form_save() must let save_component_item posts reach the item-save branch'
-	);
+	expect($source)->toMatch($pattern, 'form_save() must let save_component_item posts reach the item-save branch');
 });
 
 test('migrate-to-template confirmation posts aggregate_template_id', function () {
@@ -53,9 +51,7 @@ test('migrate-to-template confirmation posts aggregate_template_id', function ()
 	// The sub-array's key order is not pinned.
 	$pattern = "/'extra'\s*=>\s*\[\s*'aggregate_template_id'\s*=>\s*\[/";
 
-	expect(preg_match($pattern, $source))->toBe(1,
-		'the drp_action 2 extra input must be named aggregate_template_id'
-	);
+	expect($source)->toMatch($pattern, 'the drp_action 2 extra input must be named aggregate_template_id');
 });
 
 test('combine confirmation posts aggregate_name', function () {
@@ -65,9 +61,7 @@ test('combine confirmation posts aggregate_name', function () {
 	// The sub-array's key order is not pinned.
 	$pattern = "/'extra'\s*=>\s*\[\s*'aggregate_name'\s*=>\s*\[/";
 
-	expect(preg_match($pattern, $source))->toBe(1,
-		'the drp_action 3 extra input must be named aggregate_name'
-	);
+	expect($source)->toMatch($pattern, 'the drp_action 3 extra input must be named aggregate_name');
 });
 
 test('no confirmation extra input is misnamed title_format', function () {
@@ -81,7 +75,5 @@ test('no confirmation extra input is misnamed title_format', function () {
 	// and whitespace stay unpinned.
 	$pattern = "/'title_format'\s*=>\s*\[/";
 
-	expect(preg_match($pattern, $source))->toBe(0,
-		'no bulk-action dialog may post its input as title_format'
-	);
+	expect($source)->not->toMatch($pattern, 'no bulk-action dialog may post its input as title_format');
 });

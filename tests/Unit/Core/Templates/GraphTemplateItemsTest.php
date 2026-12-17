@@ -144,7 +144,7 @@ describe('update_graph_template_items', function () {
 
 		$value = ($this->one)("SELECT $column FROM graph_templates_item WHERE id = 30");
 
-		expect(in_array($value, [0, 0.0], true))->toBeTrue("$column holds " . var_export($value, true));
+		expect($value)->toBeIn([0, 0.0], "$column holds " . var_export($value, true));
 	})->with([
 		'integer' => ['vdef_id'],
 		'float'   => ['gradheight'],
@@ -172,7 +172,7 @@ describe('update_graph_template_items', function () {
 
 		$value = ($this->one)("SELECT $column FROM graph_templates_item WHERE local_graph_id = 10 AND local_graph_template_item_id = 2");
 
-		expect(in_array($value, [0, 0.0], true))->toBeTrue("$column holds " . var_export($value, true));
+		expect($value)->toBeIn([0, 0.0], "$column holds " . var_export($value, true));
 	})->with([
 		'integer' => ['vdef_id'],
 		'float'   => ['gradheight'],

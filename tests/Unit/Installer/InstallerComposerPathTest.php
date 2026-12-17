@@ -33,7 +33,7 @@ test('path_composer setting exists with binary filepath validation', function ()
 	$end   = strpos($src, "'path_fping'", $pos);
 	$block = substr($src, $pos, ($end === false ? 1000 : $end - $pos));
 
-	expect(preg_match("/'method'\s*=>\s*'filepath'/", $block))->toBe(1, 'path_composer must use the filepath method')
+	expect($block)->toMatch("/'method'\s*=>\s*'filepath'/", 'path_composer must use the filepath method')
 		->and(preg_match("/'file_type'\s*=>\s*'binary'/", $block))->toBe(1, 'path_composer must be a binary file type');
 });
 

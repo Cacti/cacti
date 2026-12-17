@@ -53,8 +53,8 @@ test('change_data_template binds function-scope identity, not parent template ro
 	expect($slice)->toContain('$data_template_id,');
 	expect($slice)->toContain('$local_data_id,');
 	expect($slice)->toContain('$host_id,');
-	expect(strpos($slice, "\$item['local_data_id']"))->toBeFalse();
-	expect(strpos($slice, "\$item['host_id']"))->toBeFalse();
+	expect($slice)->not->toContain("\$item['local_data_id']");
+	expect($slice)->not->toContain("\$item['host_id']");
 });
 
 test('change_data_template looks up host_id from data_local for the new row (Mutation Protection)', function () use ($templateSource) {
@@ -86,9 +86,9 @@ test('api_data_source_duplicate stamps the duplicated identity, not the source (
 	/* The literal source-row binds must NOT appear in the bind array
 	 * any more (only inside the upstream SELECT/branch logic). */
 	$bindList = substr($slice, strpos($slice, 'VALUES (?, ?, ?, ?, ?, ?, ?)'), 600);
-	expect(strpos($bindList, "\$data_input_data['data_template_id']"))->toBeFalse();
-	expect(strpos($bindList, "\$data_input_data['local_data_id']"))->toBeFalse();
-	expect(strpos($bindList, "\$data_input_data['host_id']"))->toBeFalse();
+	expect($bindList)->not->toContain("\$data_input_data['data_template_id']");
+	expect($bindList)->not->toContain("\$data_input_data['local_data_id']");
+	expect($bindList)->not->toContain("\$data_input_data['host_id']");
 });
 
 test('api_data_source_duplicate template-dup branch zeroes local_data_id and host_id (Mutation Protection)', function () use ($apiDataSourceSource) {

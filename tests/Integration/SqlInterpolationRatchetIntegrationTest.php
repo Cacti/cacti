@@ -76,6 +76,6 @@ test('every baseline path still exists', function () {
 	$baseline = json_decode(file_get_contents($root . '/tests/tools/sql_interpolation_baseline.json'), true);
 
 	foreach (array_keys($baseline) as $path) {
-		expect(file_exists($root . '/' . $path))->toBeTrue("missing baseline path: $path");
+		expect($root . '/' . $path)->toBeFile("missing baseline path: $path");
 	}
 });

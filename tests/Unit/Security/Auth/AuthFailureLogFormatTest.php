@@ -99,8 +99,8 @@ test('the rate_limited reason is documented with the others and matched by the f
 test('the filter does not match successful logins or unrelated lines', function () use ($filter) {
 	$regex = _f2b_regex($filter);
 
-	expect(preg_match($regex, "2026-08-13 09:15:42 - AUTH LOGIN: User 'alice' authenticated from IP address '203.0.113.7'"))->toBe(0);
-	expect(preg_match($regex, '2026-08-13 09:15:42 - SYSTEM STATS: Time:1.0'))->toBe(0);
+	expect("2026-08-13 09:15:42 - AUTH LOGIN: User 'alice' authenticated from IP address '203.0.113.7'")->not->toMatch($regex);
+	expect('2026-08-13 09:15:42 - SYSTEM STATS: Time:1.0')->not->toMatch($regex);
 });
 
 test('a crafted username cannot forge fields or inject a second line', function () use ($authSrc, $filter) {
@@ -112,7 +112,7 @@ test('a crafted username cannot forge fields or inject a second line', function 
 
 	// the cleaned username has no quote, CR/LF or control chars left
 	expect($clean($evil))->not->toContain('"');
-	expect(preg_match('/[\x00-\x1f\x7f]/', $clean($evil)))->toBe(0);
+	expect($clean($evil))->not->toMatch('/[\x00-\x1f\x7f]/');
 
 	// and the resulting single line still parses to the real attacker IP
 	$regex = _f2b_regex($filter);

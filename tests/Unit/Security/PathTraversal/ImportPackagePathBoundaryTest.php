@@ -148,11 +148,11 @@ test('temp-dir cleanup still happens after a rejected ZIP entry', function () {
 	cacti_test_import_entry($base, 'scripts/../../../etc/passwd', $writes);
 
 	// Rejection must not corrupt the temp tree; cleanup proceeds normally.
-	expect(is_dir($base . '/scripts'))->toBeTrue();
-	expect(is_dir($base . '/resource'))->toBeTrue();
+	expect($base . '/scripts')->toBeDirectory();
+	expect($base . '/resource')->toBeDirectory();
 
 	cacti_test_remove_import_base($base);
-	expect(is_dir($base))->toBeFalse();
+	expect($base)->not->toBeDirectory();
 });
 
 // --- 2. hoisted realpath base -> str_starts_with style prefix check ---
@@ -227,7 +227,7 @@ test('legitimate scripts/foo.php entry resolves under allowed base and write pro
 
 	// Hand-off to writer: simulate the fwrite() stage and verify landing path.
 	file_put_contents($writes[0], "<?php // ok\n");
-	expect(file_exists($base . '/scripts/foo.php'))->toBeTrue();
+	expect($base . '/scripts/foo.php')->toBeFile();
 	expect(file_get_contents($base . '/scripts/foo.php'))->toBe("<?php // ok\n");
 
 	cacti_test_remove_import_base($base);

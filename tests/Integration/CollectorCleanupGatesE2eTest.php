@@ -942,7 +942,7 @@ test('rrdcleaner.php POST-gates bulk queue actions over HTTP and poller_maintena
 		expect($cli['exit_code'])->toBe(0, "poller_maintenance.php failed:\nSTDOUT:\n" . $cli['stdout'] . "\nSTDERR:\n" . $cli['stderr']);
 
 		// In-root files were deleted/archived; out-of-root files survived; queue is fully drained.
-		expect(file_exists($rra . '/delete_me.rrd'))->toBeFalse()
+		expect($rra . '/delete_me.rrd')->not->toBeFile()
 			->and(file_exists($rra . '/placeholder_delete.rrd'))->toBeFalse()
 			->and(file_exists($rra . '/archive_me.rrd'))->toBeFalse()
 			->and(file_exists($rra . '/archive/archive_me.rrd'))->toBeTrue()
@@ -1008,7 +1008,7 @@ test('poller_maintenance.php proxy mode filters unsafe RRDproxy names and drains
 			->and(count($result['logs']))->toBe(5);
 
 		foreach ($result['logs'] as $line) {
-			expect(preg_match('/[\x00-\x1f]/', $line))->toBe(0);
+			expect($line)->not->toMatch('/[\x00-\x1f]/');
 		}
 	} finally {
 		collector_e2e_remove_tree($env['base']);

@@ -118,7 +118,7 @@ test('prebuilt markup and settings printed into inline scripts use the encoder',
 test('the OAuth2 redirect window cannot reach its opener', function () {
 	$source = file_get_contents(CACTI_PATH_BASE . '/settings.php');
 
-	expect(preg_match("/window\\.open\\(<\\?php print cacti_js_encode\\(\\(string\\) read_config_option\\('settings_oauth2_redirect_uri'\\)\\); \\?>, '_blank', 'noopener'\\);/", $source))->toBe(1);
+	expect($source)->toMatch("/window\\.open\\(<\\?php print cacti_js_encode\\(\\(string\\) read_config_option\\('settings_oauth2_redirect_uri'\\)\\); \\?>, '_blank', 'noopener'\\);/");
 });
 
 test('numeric settings are printed as integers', function (string $path, string $prefix) {

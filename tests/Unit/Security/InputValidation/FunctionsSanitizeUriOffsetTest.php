@@ -41,7 +41,7 @@ test('an action at the head of the uri is not appended a second time', function 
 	$uri = 'action=list&page=graph_view.php';
 
 	// the offset the old test could not see
-	expect(strpos($uri, 'action='))->toBe(0);
+	expect($uri)->toStartWith('action=');
 
 	expect(sanitize_uri($uri))->toBe($uri)
 		->and(substr_count(sanitize_uri($uri), 'action='))->toBe(1);
@@ -50,7 +50,7 @@ test('an action at the head of the uri is not appended a second time', function 
 test('a leading question mark yields an ampersand, not a second question mark', function () {
 	$uri = '?a=1&x=graph_view.php';
 
-	expect(strpos($uri, '?'))->toBe(0);
+	expect($uri)->toStartWith('?');
 
 	$result = sanitize_uri($uri);
 

@@ -61,9 +61,7 @@ test('file existence check does not reference export_realtime or export_csv', fu
 	 */
 	$pattern = '/if\s*\(\s*!rrdtool_file_exists\([^)]+\)\s*&&\s*\(isset\(\$graph_data_array\[.export_realtime.\]\)/';
 
-	expect(preg_match($pattern, $source))->toBe(0,
-		'The export_realtime/export_csv gate should have been removed from the file-existence check'
-	);
+	expect($source)->not->toMatch($pattern, 'The export_realtime/export_csv gate should have been removed from the file-existence check');
 });
 
 // --- the source contains the simplified condition ---
@@ -80,9 +78,7 @@ test('file existence check uses simplified unconditional form', function (): voi
 	 */
 	$pattern = '/if\s*\(\s*!rrdtool_file_exists\(\$data_source_path,\s*\$rrdtool_pipe\)\s*\)\s*\{/';
 
-	expect(preg_match($pattern, $source))->toBe(1,
-		'The file-existence check should be a simple unconditional test'
-	);
+	expect($source)->toMatch($pattern, 'The file-existence check should be a simple unconditional test');
 });
 
 // --- the early return pattern applies to all rendering modes ---
@@ -97,9 +93,7 @@ test('file existence check block contains an unconditional return false', functi
 	 */
 	$pattern = '/if\s*\(\s*!rrdtool_file_exists\(\$data_source_path,\s*\$rrdtool_pipe\)\s*\)\s*\{[\s\S]*?return\s+false;/s';
 
-	expect(preg_match($pattern, $source))->toBe(1,
-		'return false must be present in the file-existence check block'
-	);
+	expect($source)->toMatch($pattern, 'return false must be present in the file-existence check block');
 });
 
 // --- negative: the old gated pattern must not appear anywhere in the function ---
@@ -113,7 +107,5 @@ test('no rrdtool_file_exists call is gated by export mode checks', function (): 
 	 */
 	$pattern = '/rrdtool_file_exists\b.*&&.*export_(realtime|csv)/';
 
-	expect(preg_match($pattern, $source))->toBe(0,
-		'No file-existence check should be gated by export mode'
-	);
+	expect($source)->not->toMatch($pattern, 'No file-existence check should be gated by export mode');
 });

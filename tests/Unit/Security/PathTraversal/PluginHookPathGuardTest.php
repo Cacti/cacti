@@ -35,17 +35,13 @@ function getPluginsSource(): string {
 test('api_plugin_hook guard rejects dotdot in both plugin name and file', function () {
 	$source  = getPluginsSource();
 	$pattern = '/str_contains\(\$plugin_file, \'\.\.\'\) \|\| str_contains\(\$plugin_name, \'\.\.\'\)/';
-	expect(preg_match($pattern, $source))->toBe(1,
-		'api_plugin_hook must reject ".." in both $plugin_file and $plugin_name'
-	);
+	expect($source)->toMatch($pattern, 'api_plugin_hook must reject ".." in both $plugin_file and $plugin_name');
 });
 
 test('api_plugin_hook_function guard rejects dotdot in both name and file', function () {
 	$source  = getPluginsSource();
 	$pattern = '/str_contains\(\$hdata\[\'file\'\], \'\.\.\'\) \|\| str_contains\(\$hdata\[\'name\'\], \'\.\.\'\)/';
-	expect(preg_match($pattern, $source))->toBe(1,
-		'api_plugin_hook_function must reject ".." in both $hdata[\'file\'] and $hdata[\'name\']'
-	);
+	expect($source)->toMatch($pattern, 'api_plugin_hook_function must reject ".." in both $hdata[\'file\'] and $hdata[\'name\']');
 });
 
 test('plugins.php guards the name component at both hook call sites', function () {

@@ -209,7 +209,7 @@ test('the shipped MikroTik scripts bind query index values instead of interpolat
 	foreach (glob(CACTI_PATH_BASE . '/scripts/ss_mikrotik_*.php') as $script) {
 		$src = file_get_contents($script);
 
-		expect(preg_match('/IN\s*\(\s*\'\$index/', $src))->toBe(0, basename($script));
-		expect(preg_match('/=\s*\'\$index\'/', $src))->toBe(0, basename($script));
+		expect($src)->not->toMatch('/IN\s*\(\s*\'\$index/', basename($script));
+		expect($src)->not->toMatch('/=\s*\'\$index\'/', basename($script));
 	}
 });

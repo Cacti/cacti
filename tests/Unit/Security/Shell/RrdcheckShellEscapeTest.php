@@ -65,9 +65,7 @@ test('rrdcheck pipe fetch uses the argument array form', function () use ($rrdch
 // --- no RRDtool command in this file interpolates the path ---
 
 test('no rrdcheck RRDtool command interpolates $file', function () use ($rrdcheckSource) {
-	expect(preg_match('/rrd(check_)?(rrd)?tool_execute\(\s*"[^"]*\$file/', $rrdcheckSource))->toBe(0,
-		'RRDtool commands must not interpolate $file into a double quoted string'
-	);
+	expect($rrdcheckSource)->not->toMatch('/rrd(check_)?(rrd)?tool_execute\(\s*"[^"]*\$file/', 'RRDtool commands must not interpolate $file into a double quoted string');
 });
 
 // --- the array form reaches RRDtool with every argument quoted ---

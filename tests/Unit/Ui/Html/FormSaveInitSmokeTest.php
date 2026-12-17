@@ -25,7 +25,7 @@ $touched  = [
 test('every touched file is readable and non-empty', function () use ($repoRoot, $touched) {
 	foreach ($touched as $rel) {
 		$path = "$repoRoot/$rel";
-		expect(file_exists($path))->toBeTrue("$rel must exist");
+		expect($path)->toBeFile("$rel must exist");
 		expect(filesize($path))->toBeGreaterThanOrEqual(1);
 	}
 });
@@ -55,6 +55,6 @@ test('lib/html.php right-tab block dropped the redundant isset guard', function 
 	$start = strpos($src, 'foreach ($tabs_right as $tab)');
 	$slice = substr($src, $start, 4000);
 	expect($slice)->not->toBe('');
-	expect(strpos($slice, "isset(\$tab['image'])"))->toBeFalse();
+	expect($slice)->not->toContain("isset(\$tab['image'])");
 	expect(substr_count($slice, "\$tab['image'] != ''"))->toBeGreaterThanOrEqual(3);
 });

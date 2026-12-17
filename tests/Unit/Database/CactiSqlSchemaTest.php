@@ -35,7 +35,7 @@ it('parses every CREATE TABLE statement in cacti.sql', function () {
 	$sql    = cacti_sql_text();
 	$tables = CactiSqlSchema::parse($sql);
 
-	expect(count($tables))->toBe(CactiSqlSchema::countStatements($sql))
+	expect($tables)->toHaveCount(CactiSqlSchema::countStatements($sql))
 		->and(count($tables))->toBeGreaterThan(100);
 
 	foreach ($tables as $name => $table) {

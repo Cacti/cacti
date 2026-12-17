@@ -43,17 +43,13 @@ function getPackageFindPathsSource(): string {
 test('find_paths binary exclusion does not use reversed str_contains args', function () {
 	$source = getPackageFindPathsSource();
 	$bad = '/str_contains\s*\(\s*\$binary\s*,\s*basename\s*\(\s*\$part\s*\)\s*\)/';
-	expect(preg_match($bad, $source))->toBe(0,
-		'str_contains($binary, basename($part)) is reversed — binary is never the haystack'
-	);
+	expect($source)->not->toMatch($bad, 'str_contains($binary, basename($part)) is reversed — binary is never the haystack');
 });
 
 test('find_paths binary exclusion uses exact basename matching against excluded basenames', function () {
 	$source = getPackageFindPathsSource();
 	$good = '/in_array\s*\(\s*basename\s*\(\s*\$part\s*\)\s*,\s*\$excluded_basenames\s*,\s*true\s*\)/';
-	expect(preg_match($good, $source))->toBe(1,
-		'find_paths must use in_array(basename($part), $excluded_basenames, true)'
-	);
+	expect($source)->toMatch($good, 'find_paths must use in_array(basename($part), $excluded_basenames, true)');
 });
 
 // --- Fix #6933: realpath boundary check ---
@@ -61,25 +57,19 @@ test('find_paths binary exclusion uses exact basename matching against excluded 
 test('find_paths resolves exported paths with realpath before accepting them', function () {
 	$source = getPackageFindPathsSource();
 	$pattern = '/realpath\s*\(\s*CACTI_PATH_BASE/';
-	expect(preg_match($pattern, $source))->toBe(1,
-		'find_paths must verify resolved paths fall within CACTI_PATH_BASE via realpath()'
-	);
+	expect($source)->toMatch($pattern, 'find_paths must verify resolved paths fall within CACTI_PATH_BASE via realpath()');
 });
 
 test('find_paths uses a prefix guard to enforce the CACTI_PATH_BASE boundary', function () {
 	$source = getPackageFindPathsSource();
 	$pattern = '/!\s*str_starts_with\s*\(\s*\$path_prefix\s*,\s*\$base_prefix\s*\)/';
-	expect(preg_match($pattern, $source))->toBe(1,
-		'find_paths must use a prefix guard to enforce the base directory'
-	);
+	expect($source)->toMatch($pattern, 'find_paths must use a prefix guard to enforce the base directory');
 });
 
 test('find_paths rejects paths where realpath returns false', function () {
 	$source = getPackageFindPathsSource();
 	$pattern = '/\$real_part\s*===\s*false/';
-	expect(preg_match($pattern, $source))->toBe(1,
-		'find_paths must continue (skip) when realpath() returns false'
-	);
+	expect($source)->toMatch($pattern, 'find_paths must continue (skip) when realpath() returns false');
 });
 
 test('find_paths string type declaration prevents non-string inputs', function () {

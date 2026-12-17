@@ -60,7 +60,7 @@ it('verifies CactiValidator::validateInput populates session for networks', func
 
 	CactiValidator::validateInput('valid_net', 'name', $constraints);
 	expect($_SESSION[SESS_FIELD_VALUES]['name'])->toBe('valid_net');
-	expect(isset($_SESSION[SESS_ERROR_FIELDS]['name']))->toBeFalse();
+	expect($_SESSION[SESS_ERROR_FIELDS] ?? [])->not->toHaveKey('name');
 
 	$_SESSION = [];
 	CactiValidator::validateInput('', 'name', $constraints, 3);

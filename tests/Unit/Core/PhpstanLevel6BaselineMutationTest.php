@@ -64,7 +64,7 @@ test('lib/html.php right-tab block does not reintroduce isset($tab[image]) (Muta
 	expect($foreachStart)->not->toBeFalse();
 
 	$slice        = substr($src, $foreachStart, 4000);
-	expect(strpos($slice, "isset(\$tab['image'])"))->toBeFalse();
+	expect($slice)->not->toContain("isset(\$tab['image'])");
 });
 
 test('every Level 6 fix preserves the null fallback semantics (Mutation Protection)', function (string $file, string $needle) use ($sources): void {

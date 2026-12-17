@@ -73,7 +73,7 @@ it('verifies CactiValidator::validateInput populates session and raises message 
     // Test valid input
     CactiValidator::validateInput('valid', 'test_field', $constraints);
     expect($_SESSION[SESS_FIELD_VALUES]['test_field'])->toBe('valid');
-    expect(isset($_SESSION[SESS_ERROR_FIELDS]['test_field']))->toBeFalse();
+    expect($_SESSION[SESS_ERROR_FIELDS] ?? [])->not->toHaveKey('test_field');
 
     // Test invalid input
     $_SESSION = [];

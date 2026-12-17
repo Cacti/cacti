@@ -33,7 +33,7 @@ test('float_rrd_create_private_temp_dir creates an owner-only 0700 directory and
 
 		$created = float_rrd_create_private_temp_dir($base);
 		expect($created)->toBeString();
-		expect(is_dir($created))->toBeTrue();
+		expect($created)->toBeDirectory();
 		expect(fileperms($created) & 0777)->toBe(0700);
 	} finally {
 		if (is_string($created)) {
@@ -93,13 +93,13 @@ test('float_rrd_cleanup_temp_dir removes temp xml files and optionally preserves
 
 	try {
 		float_rrd_cleanup_temp_dir($dir, true);
-		expect(file_exists($xml))->toBeFalse();
-		expect(file_exists($log))->toBeTrue();
-		expect(is_dir($dir))->toBeTrue();
+		expect($xml)->not->toBeFile();
+		expect($log)->toBeFile();
+		expect($dir)->toBeDirectory();
 
 		float_rrd_cleanup_temp_dir($dir, false);
-		expect(file_exists($log))->toBeFalse();
-		expect(is_dir($dir))->toBeFalse();
+		expect($log)->not->toBeFile();
+		expect($dir)->not->toBeDirectory();
 
 		// Safe no-ops on empty or already-removed paths
 		float_rrd_cleanup_temp_dir('');

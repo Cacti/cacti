@@ -41,7 +41,7 @@ test('generated archive table name passes child validation regex', function (): 
 	$pattern = '/^poller_output_boost_arch_\d+$/';
 
 	$generated = 'poller_output_boost_arch_' . time();
-	expect(preg_match($pattern, $generated))->toBe(1, "Generated name '$generated' must pass child validation");
+	expect($generated)->toMatch($pattern, "Generated name '$generated' must pass child validation");
 });
 
 test('SHOW TABLES LIKE pattern covers the generated archive table name format', function (): void {
@@ -52,7 +52,7 @@ test('SHOW TABLES LIKE pattern covers the generated archive table name format', 
 	$pattern    = '/^poller_output_boost_arch/';  // PHP equivalent of LIKE 'poller_output_boost_arch%'
 	$generated  = 'poller_output_boost_arch_' . time();
 
-	expect(preg_match($pattern, $generated))->toBe(1, "Generated name '$generated' must match LIKE prefix");
+	expect($generated)->toMatch($pattern, "Generated name '$generated' must match LIKE prefix");
 });
 
 test('child validation regex rejects injection attempts', function (): void {
@@ -70,7 +70,7 @@ test('child validation regex rejects injection attempts', function (): void {
 	];
 
 	foreach ($bad as $value) {
-		expect(preg_match($pattern, $value))->toBe(0, "Pattern must reject '$value'");
+		expect($value)->not->toMatch($pattern, "Pattern must reject '$value'");
 	}
 });
 

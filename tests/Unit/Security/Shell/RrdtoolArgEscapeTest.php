@@ -110,7 +110,7 @@ test('no RRDtool caller interpolates a bare path into the command line', functio
 	$offenders = [];
 	$pattern   = '/rrdtool_execute\(\s*"[^"\r\n]*\$(rrd_path|rrdfile|data_source_path|xml_file|file)\b/';
 
-	expect(preg_match($pattern, 'rrdtool_execute("update --start -1h $rrdfile")'))->toBe(1);
+	expect('rrdtool_execute("update --start -1h $rrdfile")')->toMatch($pattern);
 
 	foreach ([
 		'lib/rrd.php'       => $rrdSource,

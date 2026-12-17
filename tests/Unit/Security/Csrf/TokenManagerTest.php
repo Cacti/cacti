@@ -104,7 +104,7 @@ test('the signed payload never appears unmasked in a rendered token', function (
 
 	[, $mac] = csrf_test_unmask($token);
 
-	expect(str_contains(Base64Url::decode(substr($token, 4)), $mac))->toBeFalse()
+	expect(Base64Url::decode(substr($token, 4)))->not->toContain($mac)
 		->and(str_contains($token, Base64Url::encode($mac)))->toBeFalse();
 });
 

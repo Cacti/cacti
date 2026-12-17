@@ -118,7 +118,7 @@ test('rrdxport2array strips non-XML preamble from rrdtool output', function () {
 
 	$result = rrdxport2array($xml);
 
-	expect(isset($result['meta']))->toBeTrue()
+	expect($result)->toHaveKey('meta')
 		->and($result['meta']['start'])->toBe('1700000000');
 });
 
