@@ -10936,6 +10936,7 @@ function admin_notification_known() {
 		'mpf_*'                       => array('Plugin Hook Function Missing', 7200),
 		'realm_collision:*'           => array('Plugin Realm Filename Collision', 86400),
 		'ldap_search_account'         => array('LDAP Search Account Rejected or Not Configured', 3600),
+		'ldap_directory_error'        => array('LDAP Directory Unreachable or Misconfigured', 3600),
 	);
 }
 

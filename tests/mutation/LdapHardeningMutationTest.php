@@ -72,14 +72,51 @@ test('every return closes the one connection it opened', function (string $metho
 })->with([
 	'Search, bind only'                 => ['Search', ['mode' => '0'], [], LdapError::Success],
 	'Search, no specific credentials'   => ['Search', ['mode' => '2'], [], LdapError::UndefinedDnOrPassword],
-	'Search, search fails'              => ['Search', [], ['ldap_search' => false], LdapError::SearchFoundNoUser],
-	'Search, entries fail'              => ['Search', [], ['ldap_get_entries' => false], LdapError::SearchFoundNoUserDN],
+	'Search, search fails'              => ['Search', [], ['ldap_search' => false], LdapError::SearchFailed],
+	'Search, entries fail'              => ['Search', [], ['ldap_get_entries' => false], LdapError::SearchFailed],
 	'Getcn, bind only'                  => ['Getcn', ['mode' => '0'], [], LdapError::Success],
 	'Getcn, no specific credentials'    => ['Getcn', ['mode' => '2'], [], LdapError::UndefinedDnOrPassword],
 	'Getcn, entries fail'               => ['Getcn', [], ['ldap_get_entries' => false], LdapError::SearchFoundNoUser],
 	'Authenticate, empty password'      => ['Authenticate', ['password' => ''], [], LdapError::EmptyPassword],
 	'Authenticate, wrong password'      => ['Authenticate', [], ['ldap_bind' => false], LdapError::Failure],
 	'Protocol version refused'          => ['Search', [], ['ldap_set_option' => false], LdapError::ProtocolErrorVersion],
+]);
+
+/**
+ * The login's classifier from lib/auth.php, loaded on its own so the real
+ * Search() result is judged the way a login judges it.
+ */
+function ldap_hardening_directory_failed(array $output) : bool {
+	if (!function_exists('CactiLdapClassifier\auth_ldap_directory_failed')) {
+		$src   = (string) file_get_contents(dirname(__DIR__, 2) . '/lib/auth.php');
+		$start = strpos($src, 'function auth_ldap_directory_failed(');
+		$end   = strpos($src, "\n}\n", (int) $start);
+
+		// nosemgrep: php.lang.security.eval-use.eval-use -- test-only evaluation of a repository-owned function
+		eval('namespace CactiLdapClassifier; ' . substr($src, (int) $start, $end - $start + 2));
+	}
+
+	return \CactiLdapClassifier\auth_ldap_directory_failed($output);
+}
+
+test('a search that could not run notifies as a directory error, a search that found nobody does not (#7458)', function (array $answers, int $error, bool $directory) {
+	CactiLdapRecorder::reset($answers + ['ldap_errno' => 0x20, 'ldap_error' => 'No such object']);
+
+	$output = ldap_hardening_run('Search');
+
+	expect($output['error_num'])->toBe($error)
+		->and(ldap_hardening_directory_failed($output))->toBe($directory)
+		->and(ldap_hardening_closed())->toBeTrue();
+
+	if ($error === LdapError::SearchFailed) {
+		expect($output['error_text'])->toBe('Unable to search the directory (No such object) on Server (dc.example.test)');
+	}
+})->with([
+	'invalid search base or denied search' => [['ldap_search' => false], LdapError::SearchFailed, true],
+	'results that cannot be read'          => [['ldap_get_entries' => false], LdapError::SearchFailed, true],
+	'no matching entry'                    => [['ldap_get_entries' => ['count' => 0]], LdapError::SearchFoundNoUserDN, false],
+	'more than one entry'                  => [['ldap_get_entries' => ['count' => 2]], LdapError::SearchFoundMultiUser, false],
+	'one entry'                            => [[], LdapError::Success, false],
 ]);
 
 test('a failed search is not read as entries', function () {
