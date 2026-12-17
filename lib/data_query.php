@@ -2671,8 +2671,6 @@ function get_ordered_index_type_list($host_id, $data_query_id) {
 		return array();
 	}
 
-	$must_be_numeric = false;
-	$must_be_alpha   = false;
 	$order_found     = true;
 	$order_unknown   = false;
 	$nonunique       = false;
@@ -2689,13 +2687,11 @@ function get_ordered_index_type_list($host_id, $data_query_id) {
 
 	if (isset($raw_xml['index_order_type'])) {
 		switch ($raw_xml['index_order_type']) {
+		/* the type names the display order of the fields, it does not limit
+		 * which field may be the sort field */
 		case 'numeric':
-			$mustbenumeric = true;
-			break;
 		case 'alpha':
 		case 'alphabetic':
-			$mustbealpha = true;
-			break;
 		case 'alphanumeric':
 			break;
 		default:
@@ -2801,34 +2797,6 @@ function get_ordered_index_type_list($host_id, $data_query_id) {
 				}
 
 				continue;
-			}
-
-			if ($must_be_alpha || $must_be_numeric) {
-				/* create a list of all values for this index */
-				$field_values = db_fetch_assoc_prepared('SELECT field_value
-					FROM host_snmp_cache
-					WHERE host_id = ?
-					AND snmp_query_id = ?
-					AND field_name = ?',
-					array($host_id, $data_query_id, $field_name));
-
-				if (cacti_sizeof($field_values)) {
-					foreach ($field_values as $value) {
-						if ($must_be_numeric && !is_numeric($value)) {
-							if (read_config_option('data_source_trace') == 'on') {
-								cacti_log("Field Name '$field_name' found not suitable.  Must be numeric and non-numeric data found during Re-Index for Device[$host_id], DQ[$data_query_id]", false, 'DSTRACE');
-							}
-
-							continue;
-						} elseif ($must_be_alpha && is_numeric($value)) {
-							if (read_config_option('data_source_trace') == 'on') {
-								cacti_log("Field Name '$field_name' found not suitable.  Must be alphabetic and alphabetic data found during Re-Index for Device[$host_id], DQ[$data_query_id]", false, 'DSTRACE');
-							}
-
-							continue;
-						}
-					}
-				}
 			}
 
 			if (read_config_option('data_source_trace') == 'on') {
