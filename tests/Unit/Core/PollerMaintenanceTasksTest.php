@@ -162,6 +162,22 @@ describe('the scheduled reindex', function () {
 		'monthly' => array('3', strtotime('2025-12-27 00:05:00')),
 	));
 
+	it('starts again on its next day', function ($schedule, $last_run, $days) {
+		$GLOBALS['maint_tasks_settings'] = array('automatic_reindex' => $schedule, 'periodic_reindex_lastrun' => $last_run);
+
+		foreach ($days as $now) {
+			$GLOBALS['maint_tasks_now'] = strtotime($now);
+
+			reindex_devices();
+		}
+
+		expect($GLOBALS['maint_tasks_calls'])->toHaveCount(2)
+			->and($GLOBALS['maint_tasks_settings']['periodic_reindex_lastrun'])->toBe(strtotime($days[2]));
+	})->with(array(
+		'weekly on the following Sunday'     => array('2', strtotime('2026-01-03 00:05:00'), array('2026-01-04 00:05:00', '2026-01-04 00:10:00', '2026-01-11 00:05:00', '2026-01-11 00:10:00')),
+		'monthly on the next month\'s Sunday' => array('3', strtotime('2025-12-27 00:05:00'), array('2026-01-04 00:05:00', '2026-01-04 00:10:00', '2026-02-01 00:05:00', '2026-02-01 00:10:00')),
+	));
+
 	it('waits for its day', function ($schedule, $last_run, $now) {
 		$GLOBALS['maint_tasks_settings'] = array('automatic_reindex' => $schedule, 'periodic_reindex_lastrun' => $last_run);
 		$GLOBALS['maint_tasks_now']      = strtotime($now);
@@ -294,7 +310,7 @@ describe('the realtime cache purge', function () {
 		expect(array_values(array_diff(scandir($this->cache), array('.', '..'))))->toBe(array('new.png', 'old.txt'));
 	});
 
-	it('leaves directories and the targets of links alone', function () {
+	it('removes an old link but not its target, and leaves directories alone', function () {
 		$old = \time() - 7300;
 
 		mkdir($this->cache . '/dir.png');
@@ -319,6 +335,7 @@ describe('the realtime cache purge', function () {
 
 		expect($warnings)->toBe(array())
 			->and(is_dir($this->cache . '/dir.png'))->toBeTrue()
+			->and(is_link($this->cache . '/link.png'))->toBeFalse()
 			->and(is_file($this->other . '/target.png'))->toBeTrue();
 	});
 });
