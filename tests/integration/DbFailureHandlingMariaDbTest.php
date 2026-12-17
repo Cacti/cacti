@@ -202,3 +202,14 @@ describe('a table name', function () {
 		expect(admin()->query("SELECT name FROM `{$this->database}`.`order` WHERE id = 4")->fetchColumn())->toBe('kept');
 	});
 });
+
+describe('server variables', function () {
+	it('are looked up by a name that is bound, not written into the statement', function (string $function) {
+		$GLOBALS['database_last_error'] = '';
+
+		// a quote in the name is part of the name, and finds nothing
+		expect($function('version'))->toBeString()->not->toBe('')
+			->and($function("version'"))->toBeFalse()
+			->and($GLOBALS['database_last_error'])->toBe('');
+	})->with(['db_get_global_variable', 'db_get_session_variable']);
+});

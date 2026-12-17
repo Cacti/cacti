@@ -2256,7 +2256,7 @@ function db_get_global_variable($variable, $db_conn = false) {
 		}
 	}
 
-	$data = db_fetch_row("SHOW GLOBAL VARIABLES LIKE '$variable'", true, $db_conn);
+	$data = db_fetch_row_prepared('SHOW GLOBAL VARIABLES LIKE ?', array($variable), true, $db_conn);
 
 	if (cacti_sizeof($data)) {
 		return $data['Value'];
@@ -2285,7 +2285,7 @@ function db_get_session_variable($variable, $db_conn = false) {
 		}
 	}
 
-	$data = db_fetch_row("SHOW SESSION VARIABLES LIKE '$variable'", true, $db_conn);
+	$data = db_fetch_row_prepared('SHOW SESSION VARIABLES LIKE ?', array($variable), true, $db_conn);
 
 	if (cacti_sizeof($data)) {
 		return $data['Value'];
