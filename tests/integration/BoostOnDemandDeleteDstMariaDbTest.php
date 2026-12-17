@@ -113,7 +113,7 @@ function is_hexadecimal($value) {
 if (!function_exists(__NAMESPACE__ . '\\boost_process_poller_output')) {
 	$source = file_get_contents(dirname(__DIR__, 2) . '/lib/boost.php');
 
-	if ($source === false || preg_match('/^function boost_process_poller_output\(.*?^}\R/ms', $source, $matches) !== 1) {
+	if ($source === false || preg_match('/^function boost_process_poller_output\(.*?^}\R/ms', $source, $matches, PREG_OFFSET_CAPTURE) !== 1) {
 		throw new \RuntimeException('Unable to extract boost_process_poller_output().');
 	}
 
@@ -124,11 +124,13 @@ if (!function_exists(__NAMESPACE__ . '\\boost_process_poller_output')) {
 	}
 
 	$temporary = tempnam(sys_get_temp_dir(), 'boost-dst-');
-	file_put_contents($temporary, '<?php namespace ' . __NAMESPACE__ . ';' . str_replace(
+	file_put_contents($temporary, '<?php namespace ' . __NAMESPACE__ . ';' . str_repeat("\n", substr_count(substr($source, 0, $matches[0][1]), "\n")) . str_replace(
 		array("set_error_handler('boost_error_handler')", "include_once(\$config['library_path'] . '/rrd.php');"),
 		array("set_error_handler('BoostOnDemandDeleteDstMariaDbFixture\\\\boost_error_handler')", ''),
-		$matches[0]
+		$matches[0][0]
 	));
+	/* keep the line numbers of the source, so coverage is reported against it */
+	$GLOBALS['cacti_fixture_source_map'][$temporary] = realpath(dirname(__DIR__, 2) . '/lib/boost.php');
 
 	try {
 		require $temporary;
