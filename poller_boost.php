@@ -464,7 +464,8 @@ function boost_kill_running_processes($wait_seconds = 10) {
 
 	$waiting = array();
 
-	foreach($processes as $p) {
+	/* another host's Boost processes cannot be tested or signalled from here */
+	foreach(cacti_process_registry_local_rows($processes) as $p) {
 		$pid = (int) $p['pid'];
 
 		if (is_system_pid($pid)) {
@@ -554,7 +555,10 @@ function boost_child_process_still_running($pid) {
  * @return int|false Active child count, or false when process state cannot be read.
  */
 function boost_processes_running() {
-	$processes = db_fetch_assoc('SELECT tasktype, taskname, taskid, pid
+	/* a child that died with the host this poller moved from would hold the drain open */
+	cacti_process_registry_retire_expired_foreign('boost', 'child');
+
+	$processes = db_fetch_assoc('SELECT *
 		FROM processes
 		WHERE tasktype = \'boost\'
 		AND taskname = \'child\'');
@@ -567,7 +571,8 @@ function boost_processes_running() {
 	}
 
 	foreach((array) $processes as $process) {
-		if (boost_child_process_still_running($process['pid'])) {
+		/* a child registered on another host is running until its timeout retires it */
+		if (!cacti_process_registry_row_is_local($process) || boost_child_process_still_running($process['pid'])) {
 			$running++;
 			continue;
 		}

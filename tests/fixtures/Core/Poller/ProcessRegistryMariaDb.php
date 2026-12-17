@@ -38,6 +38,7 @@ function table_state($pdo) {
 	return [
 		'engine' => $pdo->query("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = SCHEMA() AND TABLE_NAME = 'processes'")->fetchColumn(),
 		'unique' => (int) $pdo->query("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = SCHEMA() AND TABLE_NAME = 'processes' AND INDEX_NAME = 'task' AND NON_UNIQUE = 0")->fetchColumn(),
+		'hostname' => (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = SCHEMA() AND TABLE_NAME = 'processes' AND COLUMN_NAME = 'hostname'")->fetchColumn(),
 	];
 }
 // A pid that existed a moment ago and has exited.
@@ -111,11 +112,21 @@ try {
 	check((int) $pdo->query('SELECT COUNT(*) FROM processes')->fetchColumn() === 1, 'Conversion carried MEMORY rows into the InnoDB table');
 	check((int) $pdo->query("SELECT COUNT(*) FROM processes WHERE taskname = 'first' AND pid = " . getmypid())->fetchColumn() === 1, 'The registration made after the conversion is missing');
 	check((int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = SCHEMA() AND TABLE_NAME IN ('processes_new', 'processes_old')")->fetchColumn() === 0, 'The conversion left a swap table behind');
+	check($state['hostname'] === 1, 'Registration did not add the hostname column');
+	check($pdo->query("SELECT hostname FROM processes WHERE taskname = 'first'")->fetchColumn() === cacti_process_registry_hostname(), 'The registration does not name this host');
 
-	// Rows for processes that exited without unregistering.
-	$pdo->exec("INSERT INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update) VALUES
-		('test', 'duplicated', 1, $gone_second, 300, NOW(), NOW()),
-		('test', 'other', 2, $gone_first, 300, NOW(), NOW())");
+	// Rows for processes that exited without unregistering, registered by this host.
+	$local = $pdo->quote(cacti_process_registry_hostname());
+	$pdo->exec("INSERT INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update, hostname) VALUES
+		('test', 'duplicated', 1, $gone_second, 300, NOW(), NOW(), $local),
+		('test', 'other', 2, $gone_first, 300, NOW(), NOW(), $local)");
+
+	// Rows registered by another host that shares the database, whose pids mean nothing here, and
+	// a row from before the hostname column existed.
+	$pdo->exec("INSERT INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update, hostname) VALUES
+		('test', 'remote', 5, $gone_first, 300, NOW(), NOW(), 'other-host.invalid'),
+		('test', 'remote_expired', 6, $gone_first, 300, NOW() - INTERVAL 1000 SECOND, NOW(), 'other-host.invalid'),
+		('test', 'legacy', 7, $gone_second, 300, NOW(), NOW(), '')");
 
 	// A second process cannot insert a row for a task that is held.
 	check(register_process('test', 'first', 3, getmypid() + 1, 300) === false, 'A second row was accepted for a held task');
@@ -132,13 +143,24 @@ try {
 	file_put_contents($other_script, '<?php sleep(60);');
 	$other = proc_open([PHP_BINARY, $other_script], [], $other_pipes);
 	$other_pid = proc_get_status($other)['pid'];
-	$pdo->exec("INSERT INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update) VALUES ('test', 'elsewhere', 4, $other_pid, 300, NOW(), NOW())");
+	$pdo->exec("INSERT INTO processes (tasktype, taskname, taskid, pid, timeout, started, last_update, hostname) VALUES ('test', 'elsewhere', 4, $other_pid, 300, NOW(), NOW(), $local)");
 
 	// Rows for processes that are gone are removed; rows for running processes stay.
 	check(cacti_process_registry_prune() === 1, 'Prune did not remove exactly the one dead row');
 	check((int) $pdo->query("SELECT COUNT(*) FROM processes WHERE taskname = 'elsewhere'")->fetchColumn() === 1, 'Prune removed the row of a running process started from another script');
 	check((int) $pdo->query("SELECT COUNT(*) FROM processes WHERE taskname = 'other'")->fetchColumn() === 0, 'The dead row survived the prune');
 	check((int) $pdo->query('SELECT COUNT(*) FROM processes WHERE pid = ' . getmypid())->fetchColumn() === 2, 'Prune removed a row for a running process');
+	// Another host's rows, and rows without a host, are left to their timeout.
+	check((int) $pdo->query("SELECT COUNT(*) FROM processes WHERE taskname IN ('remote', 'remote_expired', 'legacy')")->fetchColumn() === 3, 'Prune judged a row this host did not register');
+
+	// Another host's registration holds its task until it times out, and is not released from here.
+	check(register_process_start('test', 'remote', 5, 300) === false, 'A task held by another host was taken over before its timeout');
+	unregister_process('test', 'remote', 5);
+	check((int) $pdo->query("SELECT COUNT(*) FROM processes WHERE taskname = 'remote' AND hostname = 'other-host.invalid'")->fetchColumn() === 1, 'This host released another host\'s registration');
+	check(register_process_start('test', 'remote_expired', 6, 300) === true, 'A timed-out registration from another host was not retired');
+	check($pdo->query("SELECT hostname FROM processes WHERE taskname = 'remote_expired'")->fetchColumn() === cacti_process_registry_hostname(), 'The retired foreign registration was not replaced by this host');
+	// A row from before the hostname column is read as local when its task registers.
+	check(register_process_start('test', 'legacy', 7, 300) === true, 'An exited legacy holder was not replaced');
 
 	// Processes that register one task at the same instant: exactly one may start.
 	$start = microtime(true) + 1.5;
@@ -159,7 +181,7 @@ try {
 	$pdo->exec('DROP TABLE processes');
 	$pdo->exec($match[0]);
 	$state = table_state($pdo);
-	check($state['engine'] === 'InnoDB' && $state['unique'] === 3, 'Fresh install is not InnoDB with the unique task key');
+	check($state['engine'] === 'InnoDB' && $state['unique'] === 3 && $state['hostname'] === 1, 'Fresh install is not InnoDB with the unique task key and hostname column');
 } finally {
 	if (isset($other) && is_resource($other)) {
 		proc_terminate($other);

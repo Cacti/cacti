@@ -66,9 +66,9 @@ function db_fetch_row_prepared($sql, $params = [], $log = true, $db_conn = false
 }
 
 function db_fetch_row($sql, $log = true, $db_conn = false) {
-	/* the registry table is already InnoDB with its unique task key */
+	/* the registry table is already InnoDB with its unique task key and host name */
 	if (strpos($sql, 'information_schema.TABLES') !== false) {
-		return ['engine' => 'InnoDB', 'task_key' => 3];
+		return ['engine' => 'InnoDB', 'task_key' => 3, 'hostname_column' => 1];
 	}
 
 	record($sql);
@@ -186,7 +186,7 @@ $results['kill_no_uptime'] = [cacti_process_kill_db_connection(['connection_id' 
 $GLOBALS['uptime'] = 86400;
 
 /* a task that timed out after its process died has its connection ended */
-$stale = ['pid' => GONE_PID, 'tasktype' => 'boost', 'taskname' => 'master', 'taskid' => 1, 'timeout' => 300,
+$stale = ['id' => 7, 'pid' => GONE_PID, 'tasktype' => 'boost', 'taskname' => 'master', 'taskid' => 1, 'timeout' => 300,
 	'connection_id' => 88, 'started' => $started, 'timeout_exceeded' => 1700000000, 'current_timestamp' => 1700000400];
 reset_state($stale, [], [88 => ['ID' => 88, 'TIME' => 400, 'COMMAND' => 'Query', 'QUERY_ID' => 9001]]);
 $results['start_timed_out'] = [register_process_start('boost', 'master', 1, 300), kills()];
@@ -217,7 +217,7 @@ proc_close($child);
 /* the child sleeps for 30 seconds unless the sweep signaled it */
 $results['sweep_running'] = [kills(), $GLOBALS['log'][0] ?? '', microtime(true) - $started < 10];
 
-/* the upgrade adds the column to an existing install */
+/* the upgrade adds the columns to an existing install */
 $GLOBALS['columns'] = [];
 upgrade_to_1_2_32();
 $results['upgrade'] = array_values(array_filter($GLOBALS['columns'], fn ($c) => $c[0] === 'processes'));

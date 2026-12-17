@@ -2364,6 +2364,7 @@ CREATE TABLE `processes` (
   `connection_id` bigint(20) unsigned NOT NULL DEFAULT 0,
   `started` timestamp NOT NULL DEFAULT current_timestamp(),
   `last_update` timestamp NOT NULL DEFAULT '0000-00-00 00:00:00',
+  `hostname` varchar(100) NOT NULL DEFAULT '',
   PRIMARY KEY (`pid`,`tasktype`,`taskname`,`taskid`),
   UNIQUE KEY `task` (`tasktype`,`taskname`,`taskid`),
   KEY `tasktype` (`tasktype`),

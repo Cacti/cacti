@@ -204,7 +204,7 @@ if ($child == 0) {
 		if (cacti_sizeof($running)) {
 			printf("NOTE: Found %s running processes." . PHP_EOL, cacti_sizeof($running));
 
-			foreach($running as $r) {
+			foreach(cacti_process_registry_local_rows($running) as $r) {
 				$logged_pid = cacti_process_pid_for_log($r['pid']);
 				if (cacti_process_still_running($r['pid'])) {
 					printf("NOTE: Process with PID: %s being killed." . PHP_EOL, $logged_pid);

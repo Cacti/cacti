@@ -30,6 +30,10 @@ function db_execute_prepared($sql, $params = [], $log = true, $db_conn = false) 
 	return true;
 }
 
+function db_affected_rows($db_conn = false) {
+	return 1;
+}
+
 function db_fetch_assoc_prepared($sql, $params = [], $log = true, $db_conn = false) {
 	$GLOBALS['sql'][] = [preg_replace('/\s+/', ' ', trim($sql)), $params];
 
@@ -86,7 +90,7 @@ function remove_tree($path) {
 function sweep($child, $pid, $registered_age) {
 	$GLOBALS['sql']  = [];
 	$GLOBALS['log']  = [];
-	$GLOBALS['rows'] = [['pid' => $pid, 'tasktype' => 'test', 'taskname' => 'sweep', 'taskid' => 1, 'timeout' => 300,
+	$GLOBALS['rows'] = [['id' => 1, 'pid' => $pid, 'tasktype' => 'test', 'taskname' => 'sweep', 'taskid' => 1, 'timeout' => 300,
 		'started' => date('Y-m-d H:i:s', time() - $registered_age), 'registered_age' => $registered_age]];
 
 	timeout_kill_registered_processes('test');

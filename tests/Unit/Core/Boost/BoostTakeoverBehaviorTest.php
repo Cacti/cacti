@@ -50,6 +50,10 @@ function boostTakeoverStillRunning($pid) {
 	return (bool) $states;
 }
 
+function boostTakeoverLocalRows($rows) {
+	return $rows;
+}
+
 function boostTakeoverUnregister($tasktype, $taskname, $taskid, $pid) {
 	$GLOBALS['boost_takeover_state']['unregistered'][] = array($tasktype, $taskname, $taskid, $pid);
 }
@@ -88,6 +92,7 @@ function boostTakeoverLoadFunction($root) {
 	$function = substr($source, $start, $end - $start);
 	$function = str_replace(array(
 		'boost_kill_running_processes',
+		'cacti_process_registry_local_rows',
 		'db_fetch_assoc_prepared',
 		'getmypid',
 		'cacti_sizeof',
@@ -101,6 +106,7 @@ function boostTakeoverLoadFunction($root) {
 		'usleep',
 	), array(
 		'boostTakeoverStopProcesses',
+		'boostTakeoverLocalRows',
 		'boostTakeoverFetch',
 		'boostTakeoverPid',
 		'boostTakeoverSizeof',
