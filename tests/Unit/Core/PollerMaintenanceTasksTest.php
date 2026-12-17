@@ -129,10 +129,11 @@ beforeEach(function () {
 
 	date_default_timezone_set('UTC');
 
-	$GLOBALS['maint_tasks_calls']    = array();
-	$GLOBALS['maint_tasks_settings'] = array();
-	$GLOBALS['config']['base_path']  = '/cacti';
-	$GLOBALS['config']['rra_path']   = '/cacti/rra';
+	$GLOBALS['maint_tasks_calls']         = array();
+	$GLOBALS['maint_tasks_settings']      = array();
+	$GLOBALS['config']['base_path']       = '/cacti';
+	$GLOBALS['config']['rra_path']        = '/cacti/rra';
+	$GLOBALS['config']['cacti_server_os'] = 'unix';
 });
 
 afterEach(function () {
@@ -177,6 +178,20 @@ describe('the scheduled reindex', function () {
 		'weekly on the following Sunday'     => array('2', strtotime('2026-01-03 00:05:00'), array('2026-01-04 00:05:00', '2026-01-04 00:10:00', '2026-01-11 00:05:00', '2026-01-11 00:10:00')),
 		'monthly on the next month\'s Sunday' => array('3', strtotime('2025-12-27 00:05:00'), array('2026-01-04 00:05:00', '2026-01-04 00:10:00', '2026-02-01 00:05:00', '2026-02-01 00:10:00')),
 	));
+
+	it('starts the reindex script from a base path with spaces', function () {
+		$GLOBALS['config']['base_path']       = "/opt/cacti install/it's here";
+		$GLOBALS['maint_tasks_settings']      = array('automatic_reindex' => '1', 'periodic_reindex_lastrun' => strtotime('2026-01-03 00:05:00'));
+		$GLOBALS['maint_tasks_now']           = strtotime('2026-01-04 00:05:00');
+
+		reindex_devices();
+
+		/* let the shell split the arguments, as exec_background() does */
+		exec('printf "%s\\n" ' . $GLOBALS['maint_tasks_calls'][0][1], $received, $status);
+
+		expect($status)->toBe(0)
+			->and($received)->toBe(array("/opt/cacti install/it's here/cli/poller_reindex_hosts.php", '--id=all', '--qid=all'));
+	});
 
 	it('waits for its day', function ($schedule, $last_run, $now) {
 		$GLOBALS['maint_tasks_settings'] = array('automatic_reindex' => $schedule, 'periodic_reindex_lastrun' => $last_run);

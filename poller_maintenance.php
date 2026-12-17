@@ -157,7 +157,7 @@ function reindex_devices() {
 	// 3 - Monthly on Sunday
 
 	$command_string = cacti_escapeshellcmd(read_config_option('path_php_binary'));
-	$extra_args     = $config['base_path'] . '/cli/poller_reindex_hosts.php --id=all --qid=all';
+	$extra_args     = cacti_escapeshellarg($config['base_path'] . '/cli/poller_reindex_hosts.php') . ' --id=all --qid=all';
 
 	if ($schedule == 0) {
 		return;
