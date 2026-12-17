@@ -2747,16 +2747,44 @@ function verify_data_input(string $hash, string $input_string) : array {
 	}
 }
 
+/**
+ * Reads the Data Input whitelist file.
+ *
+ * Without $input_whitelist in config.php the feature is off, CACTI_WHITELIST is
+ * not defined and callers allow every Data Input before calling this.  Once it
+ * is configured, a missing, empty, unreadable or corrupt file allows nothing:
+ * a damaged whitelist must not let unverified commands through.
+ *
+ * @param string $file The whitelist file, CACTI_WHITELIST
+ *
+ * @return array|false The input string of each Data Input hash, or false when the file cannot be used
+ */
+function data_input_whitelist_read(string $file) : array|false {
+	if (!file_exists($file)) {
+		return false;
+	}
+
+	$whitelist = json_decode((string) file_get_contents($file), true);
+
+	if (!is_array($whitelist)) {
+		cacti_log('ERROR: Failed to parse input whitelist file: ' . $file);
+
+		return false;
+	}
+
+	return $whitelist;
+}
+
 function verify_data_input_whitelist(string $hash, string $input_string) : mixed {
 	if (!defined('CACTI_WHITELIST')) {
 		return true;
 	}
 
-	if (!file_exists(CACTI_WHITELIST)) {
-		return true;
-	}
+	$whitelist = data_input_whitelist_read(CACTI_WHITELIST);
 
-	$whitelist = json_decode((string) file_get_contents(CACTI_WHITELIST), true);
+	if ($whitelist === false) {
+		return false;
+	}
 
 	if (isset($whitelist[$hash])) {
 		if ($input_string == $whitelist[$hash]) {
@@ -2778,20 +2806,12 @@ function graph_template_whitelist_check(int $graph_template_id) : bool {
 		return true;
 	}
 
-	// whitelist is configured but does not exist, means nothing whitelisted
-	if (!file_exists(CACTI_WHITELIST)) {
+	// load whitelist, but only once within process execution, failures included
+	$data_input_whitelist ??= data_input_whitelist_read(CACTI_WHITELIST);
+
+	// a configured whitelist that cannot be read allows nothing
+	if ($data_input_whitelist === false) {
 		return false;
-	}
-
-	// load whitelist, but only once within process execution
-	if ($data_input_whitelist == null) {
-		$data_input_whitelist = json_decode((string) file_get_contents(CACTI_WHITELIST), true);
-
-		if ($data_input_whitelist === null) {
-			cacti_log('ERROR: Failed to parse input whitelist file: ' . CACTI_WHITELIST);
-
-			return true;
-		}
 	}
 
 	$valid = true;
