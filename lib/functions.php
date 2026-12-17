@@ -9746,9 +9746,9 @@ function get_installed_rrdtool_version() : string|false {
 
 		if (!empty($rrdtool)) {
 			if (CACTI_SERVER_OS == 'win32') {
-				$shell = shell_exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' -v');
+				$shell = shell_exec(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' -v');
 			} else {
-				$shell = shell_exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' -v 2>&1');
+				$shell = shell_exec(cacti_escapeshellarg(read_config_option('path_rrdtool')) . ' -v 2>&1');
 			}
 
 			if (preg_match('/^RRDtool ([0-9.]+) /', (string) ($shell ?? ''), $matches)) {

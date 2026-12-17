@@ -459,7 +459,7 @@ function dsstats_obtain_data_source_avgpeak_values(int $local_data_id, string $r
 
 						if ($index > 0) {
 							// Catch the last line
-							if (str_starts_with($line, 'OK')) {
+							if ($line === 'OK' || str_starts_with($line, 'OK ')) {
 								$line  = trim($line, ' OK');
 								$parts = explode(' ', $line);
 								// print $line . PHP_EOL;
@@ -486,15 +486,12 @@ function dsstats_obtain_data_source_avgpeak_values(int $local_data_id, string $r
 								break;
 							} else {
 								// Get the rrd_name and the remainder
-								// RRD names cannot contain '-', but negative values do
-								$parts    = explode('-', $line, 2);
-								$rrd_name = $parts[0];
-								$namvalpt = $parts[1];
-
-								// Get the combined variable and value
-								$parts    = explode('=', $namvalpt, 2);
-								$variable = $parts[0];
+								// both the RRD name and a negative value can contain '-', the variable cannot
+								$parts    = explode('=', $line, 2);
 								$value    = $parts[1];
+								$split    = (int) strrpos($parts[0], '-');
+								$rrd_name = substr($parts[0], 0, $split);
+								$variable = substr($parts[0], $split + 1);
 
 								// Get the metric and the mode
 								$parts    = explode('_', $variable);

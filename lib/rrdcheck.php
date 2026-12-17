@@ -590,8 +590,8 @@ function rrdcheck_ds_findings(array $data_sources, array $rrd_info, array $cacti
 
 /**
  * rrdcheck_valid_tune_spec - validate an rrdtool 'tune' specification against RRDtool's documented
- * data source grammar before it is sent to RRDtool.  Per rrdcreate, ds-name is 1 to 19 characters
- * from [a-zA-Z0-9_], DST is one of the known data source types, heartbeat is a positive integer and
+ * data source grammar before it is sent to RRDtool.  A ds-name is 1 to 19 characters from
+ * [a-zA-Z0-9_-], DST is one of the known data source types, heartbeat is a positive integer and
  * min/max are either a number or 'U'.
  *
  * @param string $spec The tune specification to validate
@@ -599,11 +599,11 @@ function rrdcheck_ds_findings(array $data_sources, array $rrd_info, array $cacti
  * @return bool True when the specification matches a known-good DS:/DEL: form
  */
 function rrdcheck_valid_tune_spec(string $spec) : bool {
-	if (preg_match('/^DEL:[a-zA-Z0-9_]{1,19}$/', $spec)) {
+	if (preg_match('/^DEL:[a-zA-Z0-9_-]{1,19}$/', $spec)) {
 		return true;
 	}
 
-	return (bool) preg_match('/^DS:[a-zA-Z0-9_]{1,19}:(GAUGE|COUNTER|DERIVE|DCOUNTER|DDERIVE|ABSOLUTE):[0-9]+:(U|-?[0-9]+(\.[0-9]+)?):(U|-?[0-9]+(\.[0-9]+)?)$/', $spec);
+	return (bool) preg_match('/^DS:[a-zA-Z0-9_-]{1,19}:(GAUGE|COUNTER|DERIVE|DCOUNTER|DDERIVE|ABSOLUTE):[0-9]+:(U|-?[0-9]+(\.[0-9]+)?):(U|-?[0-9]+(\.[0-9]+)?)$/', $spec);
 }
 
 /**
