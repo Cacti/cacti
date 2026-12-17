@@ -74,6 +74,8 @@ function answers(array $answers = []) : void {
 		'db_execute_prepared'  => true,
 		'db_fetch_cell'        => 0,
 		'db_fetch_assoc'       => [],
+		// Data source cleanup is covered by DeviceDeleteOrphanDataSourcesTest.
+		'api_device_remove_ungraphed_data_sources' => true,
 	];
 }
 

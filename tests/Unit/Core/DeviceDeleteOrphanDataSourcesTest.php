@@ -197,3 +197,17 @@ test('api_device_remove_multi rolls back when a data source without a graph is n
 	expect($GLOBALS['device_delete_rolled_back'])->toBeTrue();
 	expect($GLOBALS['device_delete_committed'])->toBeFalse();
 });
+
+test('api_device_remove_ungraphed_data_sources succeeds without querying when no device is given', function () {
+	expect(api_device_remove_ungraphed_data_sources([]))->toBeTrue();
+	expect($GLOBALS['device_delete_removed'])->toBe([]);
+});
+
+test('api_device_remove_ungraphed_data_sources removes nothing when every data source has a graph', function () {
+	$GLOBALS['device_delete_graphs_deleted'] = true;
+	$GLOBALS['device_delete_in_use']         = [200, 300];
+	$GLOBALS['device_delete_ds_remaining']   = 1;
+
+	expect(api_device_remove_ungraphed_data_sources([5]))->toBeTrue();
+	expect($GLOBALS['device_delete_removed'])->toBe([]);
+});
