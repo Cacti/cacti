@@ -833,9 +833,15 @@ function cleanup_ds_and_graphs() {
 	foreach ($rrds as $item) {
 		$ldi = $item['local_data_id'];
 		$name = $item['name_cache'];
-		$ds_pth = $item['data_source_path'];
-		$real_pth = str_replace('<path_rra>', $config['rra_path'], $ds_pth);
-		if (!file_exists($real_pth)) {
+
+		/* the path the poller writes: generated when empty, below the RRA directory when a bare
+		   file name, and the generated one when it leaves the RRA directory */
+		$real_pth = get_data_source_path($ldi, true);
+
+		/* the RRDfile can still be at the stored path, outside the RRA directory or through a link */
+		$stored_pth = str_replace('<path_rra>', $config['rra_path'], (string) $item['data_source_path']);
+
+		if ($real_pth != '' && !file_exists($real_pth) && !file_exists($stored_pth)) {
 			if (!in_array($ldi, $remove_ldis)) {
 				$remove_ldis[] = $ldi;
 				maint_debug("RRD file is missing for data source name: $name (local_data_id=$ldi)");

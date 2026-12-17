@@ -82,6 +82,22 @@ function db_fetch_assoc_prepared($sql, $params = array()) {
 	return $GLOBALS['maint_tasks_graphs'][$params[0]] ?? array();
 }
 
+/* the data_template_data row of each Data Source, keyed by local_data_id */
+function db_fetch_row_prepared($sql, $params = array()) {
+	foreach ($GLOBALS['maint_tasks_rows'] ?? array() as $row) {
+		if ($row['local_data_id'] == $params[0]) {
+			return array('name' => $row['name_cache'], 'data_source_path' => $row['data_source_path']);
+		}
+	}
+
+	return array();
+}
+
+/* the real one names the file after the device and the Data Source */
+function generate_data_source_path($local_data_id) {
+	return '<path_rra>/' . $local_data_id . '_gen.rrd';
+}
+
 function db_fetch_assoc($sql) {
 	return $GLOBALS['maint_tasks_rows'] ?? array();
 }
@@ -102,6 +118,9 @@ if (!function_exists(__NAMESPACE__ . '\\reindex_devices')) {
 	foreach (array('reindex_devices', 'remove_files', 'cleanup_ds_and_graphs', 'realtime_purge_cache') as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 3) . '/poller_maintenance.php', $function, __NAMESPACE__);
 	}
+
+	/* resolves the stored path the way the poller does */
+	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', 'get_data_source_path', __NAMESPACE__);
 }
 
 beforeEach(function () {
@@ -188,15 +207,51 @@ describe('the RRDfile purge', function () {
 		expect($GLOBALS['maint_tasks_calls'])->toBe(array());
 	});
 
-	it('still removes local Data Sources whose RRDfile is missing', function () {
-		$GLOBALS['maint_tasks_rows'] = array(
-			array('local_data_id' => 10, 'name_cache' => 'Traffic', 'data_source_path' => '<path_rra>/traffic_10.rrd'),
+	it('removes a local Data Source only when its RRDfile is missing', function ($id, $stored, $file, $exists) {
+		$root = sys_get_temp_dir() . '/cacti-ds-path-' . bin2hex(random_bytes(4));
+		$rra  = $root . '/rra';
+		$out  = $root . '/elsewhere';
+
+		mkdir($rra, 0700, true);
+		mkdir($out);
+
+		/* a subdirectory of the RRA directory can be a link to another disk */
+		symlink($out, $rra . '/linked');
+
+		/* each case has its own id, the path of a Data Source is cached for the process */
+		$id   += $exists ? 0 : 100;
+		$paths = array('{rra}' => $rra, '{out}' => $out);
+
+		$GLOBALS['config']['rra_path'] = $rra;
+		$GLOBALS['maint_tasks_rows']   = array(
+			array('local_data_id' => $id, 'name_cache' => 'Traffic', 'data_source_path' => strtr(sprintf($stored, $id), $paths)),
 		);
 
-		cleanup_ds_and_graphs();
+		if ($exists) {
+			file_put_contents(strtr(sprintf($file, $id), $paths), 'x');
+		}
 
-		expect($GLOBALS['maint_tasks_calls'])->toBe(array(array('api_data_source_remove_multi', array(10))));
-	});
+		try {
+			cleanup_ds_and_graphs();
+		} finally {
+			array_map('unlink', array_merge(glob($rra . '/*'), glob($out . '/*')));
+			rmdir($rra);
+			rmdir($out);
+			rmdir($root);
+		}
+
+		expect($GLOBALS['maint_tasks_calls'])->toBe($exists ? array() : array(array('api_data_source_remove_multi', array($id))));
+	})->with(array(
+		'a placeholder path'                          => array(21, '<path_rra>/traffic_%d.rrd', '{rra}/traffic_%d.rrd'),
+		'an empty path, generated'                    => array(22, '', '{rra}/%d_gen.rrd'),
+		'a bare file name'                            => array(23, 'traffic_%d.rrd', '{rra}/traffic_%d.rrd'),
+		'a path elsewhere, file at the generated one' => array(24, '{out}/elsewhere_%d.rrd', '{rra}/%d_gen.rrd'),
+		'a path elsewhere, file at the stored one'    => array(25, '{out}/elsewhere_%d.rrd', '{out}/elsewhere_%d.rrd'),
+		'a path through a linked subdirectory'        => array(26, '<path_rra>/linked/traffic_%d.rrd', '{out}/traffic_%d.rrd'),
+	))->with(array(
+		'file present' => true,
+		'file missing' => false,
+	));
 });
 
 describe('the realtime cache purge', function () {
