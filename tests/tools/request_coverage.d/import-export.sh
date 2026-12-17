@@ -5,6 +5,8 @@ for mode in profile-messages public-key-details template-import-result template-
 done
 run_php_probe tests/Fixtures/Core/PackageTemplateResults.php '^(lib/import\.php|tests/Fixtures/Core/PackageTemplateResults\.php)'
 run_php_probe tests/Fixtures/Core/PackageMissingFile.php '^(lib/package\.php|tests/Fixtures/Core/PackageMissingFile\.php)'
+run_php_probe tests/Fixtures/Core/PackageBuildIntegrity.php '^(lib/package(_key_writer)?\.php|tests/Fixtures/Core/PackageBuildIntegrity\.php)'
+run_php_probe tests/Fixtures/Core/ImportRobustness.php '^(lib/(graph_template_input|import)\.php|tests/Fixtures/Core/ImportRobustness\.php)'
 for mode in template-profile package-info template-import-result template-import-failure; do
 	run_php_probe tests/Fixtures/Core/CliImportArguments.php '^(cli/import_(template|package)\.php|tests/Fixtures/Core/CliImportArguments\.php)' "$mode"
 done

@@ -207,10 +207,34 @@ test('the data template import calls the validator before it saves', function ()
 });
 
 test('a rejected data template aborts the import instead of adding false to the hash cache', function () {
-	$src = file_get_contents(CACTI_PATH_LIBRARY . '/import.php');
+	$process = new Symfony\Component\Process\Process([
+		PHP_BINARY, dirname(__DIR__, 3) . '/Fixtures/Core/ImportRobustness.php', 'rollback-data_template'
+	]);
+	$process->run();
 
-	expect($src)->toContain('$cache_add = xml_to_data_template(');
-	expect($src)->not->toContain('$hash_cache += xml_to_data_template(');
+	expect($process->getExitCode())->toBe(0, $process->getOutput() . $process->getErrorOutput())
+		->and($process->getOutput())->toContain('PASS: rollback-data_template');
+});
+
+// The item fixture replaces the type map with a single entry. Later imports
+// need the full map and the original preview and logging settings.
+beforeEach(function (): void {
+	$this->importGlobals = [];
+
+	foreach (['struct_data_source', 'struct_data_source_item', 'preview_only', 'legacy_template',
+		'hash_type_codes', 'cacti_version_codes', 'import_messages', 'import_debug_info', 'config'] as $name) {
+		$this->importGlobals[$name] = array_key_exists($name, $GLOBALS) ? [$GLOBALS[$name]] : [];
+	}
+});
+
+afterEach(function (): void {
+	foreach ($this->importGlobals as $name => $saved) {
+		if ($saved) {
+			$GLOBALS[$name] = $saved[0];
+		} else {
+			unset($GLOBALS[$name]);
+		}
+	}
 });
 
 // Drive the real xml_to_data_template() item loop with the database stubbed out.
