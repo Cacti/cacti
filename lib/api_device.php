@@ -35,6 +35,42 @@ function api_device_cache_crc_update(int $poller_id, string $variable = 'poller_
 }
 
 /**
+ * Removes the Data Sources of the given Devices that no Graph uses.
+ *
+ * Graph removal only reaches Data Sources through their Graphs, so a Data
+ * Source that never had a Graph, or whose Graph is already gone, would be left
+ * behind and keep being polled. A Data Source that a Graph on another Device
+ * still uses is kept.
+ *
+ * @param array $device_ids The IDs of the Devices being removed.
+ */
+function api_device_remove_ungraphed_data_sources(array $device_ids) : void {
+	$int_device_ids = array_map(intval(...), $device_ids);
+
+	if (!cacti_sizeof($int_device_ids)) {
+		return;
+	}
+
+	$data_sources = array_rekey(
+		db_fetch_assoc('SELECT dl.id
+			FROM data_local AS dl
+			WHERE ' . db_in_clause('dl.host_id', $int_device_ids) . '
+			AND NOT EXISTS (
+				SELECT 1
+				FROM data_template_rrd AS dtr
+				INNER JOIN graph_templates_item AS gti
+				ON gti.task_item_id = dtr.id
+				WHERE dtr.local_data_id = dl.id
+			)'),
+		'id', 'id'
+	);
+
+	if (cacti_sizeof($data_sources)) {
+		api_data_source_remove_multi($data_sources, false);
+	}
+}
+
+/**
  * Removes a device from the system.
  *
  * @param int $device_id The ID of the device to be removed.
@@ -80,6 +116,8 @@ function api_device_remove(int $device_id) : void {
 			return;
 		}
 	}
+
+	api_device_remove_ungraphed_data_sources([$device_id]);
 
 	$cleanup_queries = [
 		['DELETE FROM host_graph       WHERE host_id = ?', [$device_id]],
@@ -282,6 +320,8 @@ function api_device_remove_multi(array $device_ids, int $delete_type = 2) : void
 					return;
 				}
 			}
+
+			api_device_remove_ungraphed_data_sources($int_device_ids);
 		}
 
 		// poller commands go one at a time due to trashy logic
