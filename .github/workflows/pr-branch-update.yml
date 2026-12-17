@@ -14,12 +14,14 @@ name: Update stale pull request branches
 # same way. Both are expected and logged, not treated as a job failure. API
 # errors are, so the job fails when any lookup errored.
 #
-# The rebase is pushed with GITHUB_TOKEN, and GitHub does not start workflow
-# runs for events caused by that token. Checks belong to a commit, and the
-# rebase creates a new head commit, so a rebased PR shows no checks at all
-# until someone pushes to it, re-runs CI, or closes and reopens it. Pushing
-# with a GitHub App installation token instead would start CI; that needs an
-# App the organization has not set up yet.
+# The contributors PR is skipped because update-contributors.yml rebuilds its
+# branch from develop whenever the generated files change.
+#
+# The rebase is pushed with GITHUB_TOKEN. The pull_request runs it creates wait
+# in action_required until someone with write access approves them, and checks
+# belong to a commit, so each rebase needs a new approval. Pushing with a GitHub
+# App installation token instead would start CI; that needs an App the
+# organization has not set up yet.
 
 on:
   schedule:
@@ -44,6 +46,8 @@ jobs:
       - name: Update PRs that are behind their base branch
         env:
           GH_TOKEN: ${{ github.token }}
+          # Must match UPDATE_BRANCH in update-contributors.yml.
+          CONTRIBUTORS_BRANCH: ci/update-contributors
         run: |
           set -euo pipefail
 
@@ -80,6 +84,12 @@ jobs:
             fi
             base_ref=$(printf '%s' "$refs" | cut -f1)
             head_ref=$(printf '%s' "$refs" | cut -f2)
+
+            if [ "$head_ref" = "${GITHUB_REPOSITORY_OWNER}:${CONTRIBUTORS_BRANCH}" ]; then
+              echo "skip #$number: rebuilt by its own workflow"
+              skipped=$((skipped + 1))
+              continue
+            fi
 
             # Count a failed compare on its own so an API error is not reported
             # as a branch that is already current.

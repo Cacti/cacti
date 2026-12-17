@@ -180,8 +180,11 @@ class ContributorTests(unittest.TestCase):
 
     def test_alias_activity_merges_and_badges_are_idempotent(self):
         config = {'contributors': [{'login':'TheWitness', 'name':'Larry', 'contributions':['ideas']}, {'login':'absent', 'contributions':['doc']}]}
-        author = {'thewitness': {'paths': {'tests/a.php'}, 'messages': []}, 'larry adams': {'paths': {'docs/b.md'}, 'messages': ['fix XSS']}}
-        with patch.object(self.tool, 'git_log_by_author', return_value=author):
+        authors = {
+            'login': {'thewitness': [{'sha': 'a1', 'paths': {'tests/a.php'}, 'messages': []}]},
+            'name': {'larry adams': [{'sha': 'a2', 'paths': {'docs/b.md'}, 'messages': ['fix XSS']}]},
+        }
+        with patch.object(self.tool, 'FOUNDER_ALIASES', {'TheWitness': ['Larry Adams']}), patch.object(self.tool, 'load_author_activity', return_value=authors):
             self.assertTrue(self.tool.refresh_path_badges(config))
             self.assertFalse(self.tool.refresh_path_badges(config))
         self.assertEqual(config['contributors'][0]['contributions'], ['code','security','doc','test','ideas'])

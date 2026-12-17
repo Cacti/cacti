@@ -36,6 +36,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # pr-branch-update.yml skips this branch by name.
   UPDATE_BRANCH: ci/update-contributors
 
 jobs:
@@ -60,24 +61,25 @@ jobs:
       - name: Refresh contributors
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CONTRIBUTOR_SUMMARY: ${{ runner.temp }}/contributors.md
         run: python3 .github/scripts/update-contributors.py
 
       # refresh-pr.sh skips the push when the update branch already holds the
       # same files, so a no-op run does not dismiss approvals or restart CI.
       #
-      # GITHUB_TOKEN pushes do not start workflow runs, so the update PR shows
-      # no checks until someone re-runs them. Switching GH_TOKEN to a GitHub App
-      # installation token would start CI; the organization has no App for it yet.
+      # GITHUB_TOKEN pushes create pull_request runs that wait in
+      # action_required until someone with write access approves them. Switching
+      # GH_TOKEN to a GitHub App installation token would start CI at once; the
+      # organization has no App for it yet.
       - name: Open or update the contributors pull request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CONTRIBUTOR_SUMMARY: ${{ runner.temp }}/contributors.md
         run: |
           set -euo pipefail
-          body_file="$(mktemp)"
-          echo 'Automated contributor metadata refresh.' > "$body_file"
           .github/scripts/refresh-pr.sh \
             --branch "$UPDATE_BRANCH" \
             --message 'chore(contributors): update contributor list' \
             --title 'chore(contributors): update contributor list' \
-            --body-file "$body_file" \
+            --body-file "$CONTRIBUTOR_SUMMARY" \
             -- .all-contributorsrc README.md
