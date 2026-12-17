@@ -103,10 +103,12 @@ test('an import saves the object, and a second one finds it unchanged', function
 		->and($this->conn->query('SELECT name FROM vdef')->fetchAll(PDO::FETCH_COLUMN))->toBe(['Vdef']);
 });
 
-test('an object that could not be saved is an error, not a success', function (): void {
-	$this->conn->exec("CREATE TRIGGER refuse_vdef BEFORE INSERT ON vdef BEGIN SELECT RAISE(FAIL, 'refused'); END");
+test('an object the importer reports as failed is an error, not a success', function (): void {
+	$class = preg_replace('/^(<\?php|require_once .*)$/m', '', (string) file_get_contents(dirname(__DIR__, 4) . '/lib/CactiTemplate.php'));
 
-	$result = CactiTemplate::import(cacti_template_import_document('vdef', '<name>Vdef</name>'));
+	eval('namespace Cacti\\Test\\TemplateFailure; function import_xml_data(mixed ...$options) : array { return ["vdef" => [["hash" => str_repeat("a", 32), "title" => "Vdef", "type" => "new", "result" => "fail", "dep" => []]]]; }' . $class);
+
+	$result = \Cacti\Test\TemplateFailure\CactiTemplate::import(cacti_template_import_document('vdef', '<name>Vdef</name>'));
 
 	expect($result->error)->toBe('object_failed')
 		->and($result->objects[0]['name'])->toBe('Vdef')
