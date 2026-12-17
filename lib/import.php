@@ -1979,6 +1979,10 @@ function xml_to_data_query($hash, &$xml_array, &$hash_cache, &$files, $replace_s
 			/* check for status changes */
 			$status += compare_data($save, $previous_data, 'snmp_query_graph');
 
+			if (!empty($_data_query_id)) {
+				$status += compare_data_query_graph($item_array, $previous_data);
+			}
+
 			if (!$preview_only) {
 				$data_query_graph_id = sql_save($save, 'snmp_query_graph');
 
@@ -2054,6 +2058,11 @@ function xml_to_data_query($hash, &$xml_array, &$hash_cache, &$files, $replace_s
 					/* check for status changes */
 					$status += compare_data($save, $previous_data, 'snmp_query_graph_sv');
 
+					if (!empty($_data_query_graph_id) && !cacti_sizeof($previous_data) && ($preview_only || !$replace_svalues)) {
+						$import_debug_info['differences'][] = __('New Graph Suggested Value, Mapping: %s, Field: %s, Text: %s', html_escape(xml_character_decode($item_array['name'] ?? '')), html_escape($save['field_name']), html_escape($save['text']));
+						$status++;
+					}
+
 					if (!$preview_only) {
 						$data_query_graph_sv_id = sql_save($save, 'snmp_query_graph_sv');
 
@@ -2112,6 +2121,11 @@ function xml_to_data_query($hash, &$xml_array, &$hash_cache, &$files, $replace_s
 
 					/* check for status changes */
 					$status += compare_data($save, $previous_data, 'snmp_query_graph_rrd_sv');
+
+					if (!empty($_data_query_graph_id) && !cacti_sizeof($previous_data) && ($preview_only || !$replace_svalues)) {
+						$import_debug_info['differences'][] = __('New Data Source Suggested Value, Mapping: %s, Field: %s, Text: %s', html_escape(xml_character_decode($item_array['name'] ?? '')), html_escape($save['field_name']), html_escape($save['text']));
+						$status++;
+					}
 
 					if (!$preview_only) {
 						if (!empty($save['data_template_id'])) {
@@ -3071,6 +3085,119 @@ function compare_data($save, $previous_data, $table) {
 
 		return $different;
 	}
+}
+
+/**
+ * Returns the 32 character hash of a hash reference of a template file.
+ *
+ * @param string $value The hash reference, like hash_0001033f...
+ *
+ * @return string The hash, or an empty string when the value is not a hash.
+ */
+function import_hash_value($value) {
+	if (preg_match('/^hash_[a-f0-9]{2}(?:[a-f0-9]{4})?([a-f0-9]{32})$/', (string) $value, $matches)) {
+		return $matches[1];
+	}
+
+	return '';
+}
+
+/**
+ * Returns the name of the object a hash reference points to for the import preview,
+ * or the reference itself when the object does not exist yet.
+ *
+ * @param string $value The hash reference.
+ *
+ * @return string The escaped name.
+ */
+function import_hash_display_name($value) {
+	if (import_hash_value($value) == '') {
+		return html_escape($value);
+	}
+
+	$name = hash_to_friendly_name($value, false);
+
+	return ($name != '' ? $name : html_escape($value));
+}
+
+/**
+ * Reports the differences of a Data Query Graph Template mapping that compare_data()
+ * does not see: a new mapping, a different Graph Template and new or changed
+ * Data Source items.
+ *
+ * @param array $item_array    The mapping from the template file.
+ * @param array $previous_data The snmp_query_graph row of the mapping, if it exists.
+ *
+ * @return int The number of differences.
+ */
+function compare_data_query_graph($item_array, $previous_data) {
+	global $preview_only, $import_debug_info;
+
+	$name = html_escape(xml_character_decode($item_array['name'] ?? ''));
+
+	if (!cacti_sizeof($previous_data)) {
+		$import_debug_info['differences'][] = __('New Graph Template Mapping: %s, Graph Template: %s', $name, import_hash_display_name($item_array['graph_template_id'] ?? ''));
+
+		return 1;
+	}
+
+	$different = 0;
+
+	/* compare_data() skips the Graph Template in a preview, where a new one has no id */
+	if ($preview_only && isset($item_array['graph_template_id'])) {
+		$old_hash = db_fetch_cell_prepared('SELECT hash
+			FROM graph_templates
+			WHERE id = ?',
+			array($previous_data['graph_template_id']));
+
+		if ($old_hash != import_hash_value($item_array['graph_template_id'])) {
+			$old_name = db_fetch_cell_prepared('SELECT name
+				FROM graph_templates
+				WHERE id = ?',
+				array($previous_data['graph_template_id']));
+
+			$import_debug_info['differences'][] = 'Table: snmp_query_graph, Column: graph_template_id, New Value: ' . import_hash_display_name($item_array['graph_template_id']) . ', Old Value: ' . html_escape($old_name);
+
+			$different++;
+		}
+	}
+
+	/* the Data Source items have no hash, so they are matched on their Data Template and Data Source */
+	if (isset($item_array['rrd']) && is_array($item_array['rrd'])) {
+		$old_items = array();
+
+		$rows = db_fetch_assoc_prepared('SELECT dt.hash AS dt_hash, dtr.hash AS dtr_hash, sqgr.snmp_field_name
+			FROM snmp_query_graph_rrd AS sqgr
+			INNER JOIN data_template AS dt
+			ON dt.id = sqgr.data_template_id
+			INNER JOIN data_template_rrd AS dtr
+			ON dtr.id = sqgr.data_template_rrd_id
+			WHERE sqgr.snmp_query_graph_id = ?',
+			array($previous_data['id']));
+
+		if (cacti_sizeof($rows)) {
+			foreach ($rows as $row) {
+				$old_items[$row['dt_hash'] . '/' . $row['dtr_hash']] = $row['snmp_field_name'];
+			}
+		}
+
+		foreach ($item_array['rrd'] as $sub_item_array) {
+			$item  = import_hash_value($sub_item_array['data_template_id'] ?? '') . '/' . import_hash_value($sub_item_array['data_template_rrd_id'] ?? '');
+			$field = xml_character_decode($sub_item_array['snmp_field_name'] ?? '');
+
+			if (!isset($old_items[$item])) {
+				$import_debug_info['differences'][] = __('New Graph Template Mapping Data Source: %s, Mapping: %s, SNMP Field: %s', import_hash_display_name($sub_item_array['data_template_rrd_id'] ?? ''), $name, html_escape($field));
+
+				$different++;
+			} elseif ($old_items[$item] != $field) {
+				$import_debug_info['differences'][] = 'Table: snmp_query_graph_rrd, Column: snmp_field_name, New Value: ' . html_escape($field) . ', Old Value: ' . html_escape($old_items[$item]);
+
+				$different++;
+			}
+		}
+	}
+
+	return $different;
 }
 
 /**

@@ -141,6 +141,8 @@ function db_fetch_assoc_prepared(string $sql, array $params) : array {
 
 // Answers the list with its branch items, limited as the query asks.
 function db_fetch_assoc(string $sql) : array {
+	$GLOBALS['branch_sql'] = $sql;
+
 	if (strpos($sql, 'SELECT DISTINCT h.id') !== false) {
 		return [];
 	}
@@ -219,4 +221,23 @@ test('a user without restrictions keeps the empty branches', function () : void 
 
 	expect(allowed_branches_list(6))->toContain(21, 26)
 		->and($GLOBALS['branch_checks'])->toBe(0);
+});
+
+test('the unrestricted list reads the device columns only where the device is joined (#9376)', function () : void {
+	$GLOBALS['branch_perms'] = ['devices' => true, 'graphs' => true];
+
+	$total = 0;
+
+	expect(get_allowed_branches('gt.id = 1', 'name', '', $total, -1))->toContain(['id' => '21', 'name' => 'Branch: 21']);
+
+	[$branches, $devices] = explode('UNION', $GLOBALS['branch_sql']);
+
+	expect($branches)->not->toContain('h.')
+		->toContain("WHERE gt.enabled = 'on' AND (gt.id = 1)")
+		->not->toContain('IN (0');
+
+	expect($devices)->toContain('INNER JOIN host AS h')
+		->toContain("AND h.disabled = ''")
+		->toContain("AND h.deleted = ''")
+		->toContain("WHERE gt.enabled = 'on' AND (gt.id = 1)");
 });

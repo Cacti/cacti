@@ -1,6 +1,18 @@
 Cacti CHANGELOG
 
 1.2.x
+-issue#8787: Keep sub-zero readings in the Net-SNMP Device Thermal Sensor data source by setting its minimum to U
+-issue#8789: Plot ArubaOS switch memory in bytes on its base-1024 axis instead of dividing it by 1048576 under a bytes label
+-issue#8790: Draw Aruba Wireless Controller radio utilisation as the percentage the device reports instead of dividing it by 100
+-issue#8792: Return U instead of 0 from the Dell iDrac status script when the SNMP get fails, so a failed poll is not drawn as a status
+-issue#8793: Draw the Apache Thread Details % Busy area from the busy workers and compute its Average as a percentage of all workers
+-issue#8795: Show the SNMP Printer actual printed pages graph as pages per 5 minutes instead of pages per second labeled as pages
+-issue#8797: Return the value read by the HPE Nimble/Alletra volume script get request, and U instead of 0 when the totals script cannot poll
+-issue#8799: Look up the AKCP airflow, 4-20 mA and humidity sensor type by its SNMP index instead of the array position
+-issue#8800: Draw NetScaler server TCP Opening connections from the current gauge, and print the raw client connection total in the Min and Avg legend
+-issue#8801: Accept MikroTik queue traffic above 8 Gbit/s by removing the 1 Gbyte/s maximum from the queue traffic data sources
+-issue#8803: Draw the Advanced Ping 16 - 50 % loss band only for samples in that range
+-issue#9974: Keep command line values that contain an equals sign whole in the poller scripts
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 
 1.2.32
@@ -126,6 +138,7 @@ Cacti CHANGELOG
 -issue#3698: Record each registered background process's database connection, and end that connection when the process is killed for a timeout or found to have exited, so its statement stops running and its locks are released
 -issue#4311: Point a CDEF's DEF names (such as a,b,-) in an aggregate graph at each member graph's own data sources, and at their totals in a totalling item, instead of the first member's
 -issue#5454: List each orphaned graph once, including graphs whose graph item refers to a missing data source
+-issue#5461: Show Data Query graph mappings that are new, point to another Graph Template, or change their data source items or suggested values in the import preview
 -issue#5679: Attempt SNMP in Ping-OR-SNMP availability checks when ping fails
 -issue#6609: Return a controlled empty export when RRDtool XPORT omits metadata
 -issue#6684: Prevent VDEF-backed aggregate graph items from being emitted as XPORT data sources
@@ -380,6 +393,7 @@ Cacti CHANGELOG
 -issue#9374: Hex-escape markup characters in the raise_message JavaScript payload
 -issue#9374: Show the HTTP error dialog number, status and body as text
 -issue#9375: Include devices that have no device template when cli/add_device.php looks up existing descriptions, and resolve duplicate descriptions or addresses to the lowest device id that is not soft-deleted instead of the last one
+-issue#9376: Build valid SQL for the unrestricted tree branch list and leave out disabled and deleted devices
 -issue#9382: Rebuild the Boost work table during the 1.2.32 upgrade whenever its shape differs from a fresh install, but only when Boost is not running
 -issue#9386: The stock Test Network automation network no longer starts discovery on the first poller run after install
 -issue#9394: Mark the session, remember-me and CSRF cookies Secure and send HSTS when TLS ends at a reverse proxy (sites behind a TLS proxy with $proxy_headers enabled now receive HSTS), honour forwarded headers only from the addresses in the new $trusted_proxies setting when it is set, and do not treat an empty HTTPS server variable as HTTPS
