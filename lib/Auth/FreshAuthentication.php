@@ -26,7 +26,8 @@ final class FreshAuthentication {
 	public static function isFresh(int $userId) : bool {
 		$proof = $_SESSION['sess_fresh_auth'] ?? [];
 
-		return $userId > 0 && isset($proof['user'], $proof['time'])
+		// Session data of another shape is no proof.
+		return $userId > 0 && is_array($proof) && is_int($proof['user'] ?? null) && is_int($proof['time'] ?? null)
 			&& $proof['user'] === $userId && self::recent($proof['time']);
 	}
 
@@ -98,6 +99,11 @@ final class FreshAuthentication {
 			return false;
 		}
 		unset($_SESSION['sess_mfa_challenge']);
+
+		// A challenge of another shape was not stored by begin() and proves nothing.
+		if (!is_int($challenge['user'] ?? null) || !is_int($challenge['realm'] ?? null) || !is_int($challenge['start'] ?? null)) {
+			return false;
+		}
 
 		$now = time();
 

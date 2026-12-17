@@ -75,6 +75,29 @@ test('session data of another shape is refused instead of ending the request', f
 		->and(FreshAuthentication::complete('a', 1, 1001, time()))->toBeFalse();
 })->with(['text' => ['text'], 'list' => [['a']], 'numeric id' => [['id' => 5, 'user' => 1]]]);
 
+test('a matching challenge whose other fields have another shape is refused', function (array $fields) {
+	$_SESSION['sess_mfa_challenge'] = ['id' => 'a'] + $fields;
+
+	expect(FreshAuthentication::complete('a', 1, 1001, time()))->toBeFalse()
+		->and($_SESSION)->not->toHaveKey('sess_fresh_auth')
+		->and($_SESSION)->not->toHaveKey('sess_mfa_challenge');
+})->with([
+	'missing start' => [['user' => 1, 'realm' => 1001]],
+	'text start'    => [['user' => 1, 'realm' => 1001, 'start' => '1800000000']],
+	'float start'   => [['user' => 1, 'realm' => 1001, 'start' => 1_800_000_000.0]],
+	'list start'    => [['user' => 1, 'realm' => 1001, 'start' => [1_800_000_000]]],
+	'missing user'  => [['realm' => 1001, 'start' => 1_800_000_000]],
+	'text user'     => [['user' => '1', 'realm' => 1001, 'start' => 1_800_000_000]],
+	'missing realm' => [['user' => 1, 'start' => 1_800_000_000]],
+	'text realm'    => [['user' => 1, 'realm' => '1001', 'start' => 1_800_000_000]],
+]);
+
+test('a proof whose time has another shape is refused', function (mixed $time) {
+	$_SESSION['sess_fresh_auth'] = ['user' => 1, 'time' => $time];
+
+	expect(FreshAuthentication::isFresh(1))->toBeFalse();
+})->with(['text' => ['1800000000'], 'float' => [1_800_000_000.0], 'list' => [[1_800_000_000]], 'null' => [null]]);
+
 test('a partial or anonymous session proof cannot authorize an account', function () {
 	$_SESSION['sess_fresh_auth'] = ['user' => 0, 'time' => time()];
 	expect(FreshAuthentication::isFresh(0))->toBeFalse();
