@@ -17,6 +17,7 @@ Cacti CHANGELOG
 -issue#10002: Stop a template import when a row of an object is not saved, report a Data Source Profile that is not saved, and show a color template item only under its own template
 -issue#10003: Keep OR rule items grouped in graph matching, stop rule duplication and tree rules on a failed save, and bind the data query id in the automation tools
 -issue#10004: Finish discovery when a collector thread dies or the remote poller is offline, add devices with an empty sysName, and purge only the posted network
+-issue#10025: Check the stored tree item when a tree node is deleted, stop node create and copy when the item save fails, and require a POST at the tree node and device template/query removal pages
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 
 1.2.32
