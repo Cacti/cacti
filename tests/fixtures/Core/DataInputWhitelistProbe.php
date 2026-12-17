@@ -13,10 +13,11 @@
 */
 
 /*
- * Probe for the Data Input whitelist checks in lib/template.php.  CACTI_WHITELIST
- * is a constant and graph_template_whitelist_check() caches the file in a static,
- * so each whitelist state runs in its own process.  Prints the graph creation
- * verdict and the Data Input page verdict as JSON.
+ * Probe for the Data Input whitelist checks in lib/template.php and lib/utility.php.
+ * CACTI_WHITELIST is a constant and graph_template_whitelist_check() and
+ * data_input_whitelist_check() cache the file in a static, so each whitelist
+ * state runs in its own process.  Prints the graph creation, Data Input page
+ * and poller cache verdicts as JSON.
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -27,6 +28,7 @@ if (PHP_SAPI !== 'cli') {
 
 require_once dirname(__DIR__, 2) . '/Unit/Core/Templates/TemplateExchangeFixture.php';
 require_once dirname(__DIR__, 3) . '/lib/template.php';
+require_once dirname(__DIR__, 3) . '/lib/utility.php';
 
 const PROBE_HASH    = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const PROBE_COMMAND = 'perl <path_cacti>/scripts/ping.pl <hostname>';
@@ -69,11 +71,15 @@ $log = template_exchange_capture_log(function () use (&$verdict) : void {
 		'graph'      => graph_template_whitelist_check(1),
 		'data_input' => verify_data_input_whitelist(PROBE_HASH, PROBE_COMMAND),
 		'repeat'     => graph_template_whitelist_check(1),
+		'poller'     => [data_input_whitelist_check(1), data_input_whitelist_check(1)],
 	];
 });
 
 // graph creation reads the file once per process, so it reports a bad file once
 $verdict['parse_errors'] = substr_count($log, 'Failed to parse input whitelist file');
+
+// the poller cache reports an unusable file once, however many items it checks
+$verdict['poller_errors'] = substr_count($log, 'php cli/input_whitelist.php --update');
 
 if (file_exists($file)) {
 	unlink($file);

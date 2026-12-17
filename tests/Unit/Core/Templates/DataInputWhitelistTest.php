@@ -13,25 +13,32 @@
 */
 
 /*
- * Graph creation and the Data Input page read the same whitelist file, so
- * they must agree on it.  Without $input_whitelist in config.php the feature
+ * Graph creation, the Data Input page and the poller cache read the same
+ * whitelist file, so they must agree on it.  Without $input_whitelist in config.php the feature
  * is off and every Data Input is allowed.  Once it is configured, a file that
  * is missing, empty or not a JSON object allows nothing.
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
-test('graph creation and the Data Input page agree on the whitelist file', function (string $mode, bool $allowed, int $parse_errors) {
+test('graph creation, the Data Input page and the poller agree on the whitelist file', function (string $mode, bool $allowed, int $parse_errors, int $poller_errors) {
 	$verdict = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/DataInputWhitelistProbe.php', [$mode]);
 
-	// the Data Input page reads the file once more, so a bad file is logged twice in all
-	expect($verdict)->toBe(['graph' => $allowed, 'data_input' => $allowed, 'repeat' => $allowed, 'parse_errors' => $parse_errors]);
+	// graph creation, the Data Input page and the poller each read the file once
+	expect($verdict)->toBe([
+		'graph'         => $allowed,
+		'data_input'    => $allowed,
+		'repeat'        => $allowed,
+		'poller'        => [$allowed, $allowed],
+		'parse_errors'  => $parse_errors,
+		'poller_errors' => $poller_errors,
+	]);
 })->with([
-	'not configured'  => ['unset', true, 0],
-	'listed command'  => ['valid', true, 0],
-	'changed command' => ['mismatch', false, 0],
-	'missing file'    => ['missing', false, 0],
-	'empty file'      => ['empty', false, 2],
-	'corrupt file'    => ['garbage', false, 2],
-	'not an object'   => ['scalar', false, 2],
+	'not configured'  => ['unset', true, 0, 0],
+	'listed command'  => ['valid', true, 0, 0],
+	'changed command' => ['mismatch', false, 0, 0],
+	'missing file'    => ['missing', false, 0, 1],
+	'empty file'      => ['empty', false, 3, 1],
+	'corrupt file'    => ['garbage', false, 3, 1],
+	'not an object'   => ['scalar', false, 3, 1],
 ]);
