@@ -45,6 +45,7 @@ describe('migrated native DB commands via bin/cacti and cli/', function (): void
 	$legacy = [
 		'clone_device_template', 'genkey', 'genmanifest', 'queue_admin', 'queue_worker',
 		'remove_graphs', 'reorder_data_query', 'structure_rra_paths', 'update_heartbeat',
+		'update_traffic_legends_max_peak',
 	];
 
 	foreach (array_intersect_key(LegacyCommandMap::commands(), array_flip($legacy)) as $script => $command) {
