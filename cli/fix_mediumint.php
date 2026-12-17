@@ -212,21 +212,17 @@ function database_fix_mediumint_columns() : int {
 						}
 					}
 
+					// each column is altered on its own table, never appended to an earlier statement
+					$sql = 'ALTER TABLE `' . $table . '` MODIFY COLUMN `' . $field . '`';
+
 					if (cacti_strtolower($attribs['Extra']) == 'auto_increment') {
-						$sql .= ($i == 0 ? '' : ', ') . ' MODIFY COLUMN ' . $field . ' int(10) unsigned NOT NULL AUTO_INCREMENT';
+						$sql .= ' int(10) unsigned NOT NULL AUTO_INCREMENT';
+					} elseif ($attribs['Default'] != '') {
+						$sql .= ' int(10) unsigned NOT NULL default "' . $attribs['Default'] . '"';
+					} elseif ($attribs['Null'] == 'NO') {
+						$sql .= ' int(10) unsigned NOT NULL';
 					} else {
-						if ($attribs['Default'] != '') {
-							$sql .= ($i == 0 ? '' : ', ') .
-								' MODIFY COLUMN ' .
-								$field .
-								' int(10) unsigned NOT NULL default "' .
-								$attribs['Default'] .
-								'"';
-						} elseif ($attribs['Null'] == 'NO') {
-							$sql .= ($i == 0 ? '' : ', ') . ' MODIFY COLUMN ' . $field . ' int(10) unsigned NOT NULL';
-						} else {
-							$sql .= ($i == 0 ? '' : ', ') . ' MODIFY COLUMN ' . $field . ' int(10) unsigned DEFAULT NULL';
-						}
+						$sql .= ' int(10) unsigned DEFAULT NULL';
 					}
 
 					debug("Updating Table $table.");
