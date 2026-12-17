@@ -77,7 +77,7 @@ class FakeMySQLPDO extends PDO {
 		}
 
 		// SHOW COLUMNS ... WHERE Field = 'name' (or a bound ?) returns one exact match.
-		if (preg_match("/^SHOW\\s+COLUMNS\\s+FROM\\s+`?([A-Za-z0-9_]+)`?\\s+WHERE\\s+Field\\s*=\\s*(?:'([A-Za-z0-9_]+)'|(\\?))\\s*;?$/i", $trim, $m)) {
+		if (preg_match("/^SHOW\\s+COLUMNS\\s+FROM\\s+`?([A-Za-z0-9_]+)`?\\s+WHERE\\s+Field\\s*=\\s*(?:'([A-Za-z0-9_-]+)'|(\\?))\\s*;?$/i", $trim, $m)) {
 			$table = $m[1];
 			$name  = ($m[3] ?? '') === '?' ? '?' : $this->quote($m[2]);
 

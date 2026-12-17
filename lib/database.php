@@ -1743,7 +1743,11 @@ function db_column_exists(string $table, string $column, bool $log = true, mixed
 		return false;
 	}
 
-	if (!db_schema_identifiers_valid('db_column_exists', [$column], $log)) {
+	// The column is compared as a quoted string, not placed as an identifier, so it
+	// may also hold the hyphen of Cacti's own snmpagent_cache.max-access column.
+	if (!preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $column)) {
+		db_schema_identifiers_valid('db_column_exists', [$column], $log);
+
 		return false;
 	}
 
