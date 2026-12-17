@@ -128,7 +128,15 @@ function get_total_row_data() : int {
 }
 
 // Answers the queries that is_tree_branch_empty() and get_tree_visible_branches() make.
-function db_fetch_assoc_prepared(string $sql, array $params) : array {
+function db_fetch_assoc_prepared(string $sql, array $params) : array|false {
+	if (strpos($sql, 'SELECT DISTINCT gt.id') !== false) {
+		return [['id' => '1']];
+	}
+
+	if (strpos($sql, ') UNION (') !== false) {
+		return db_fetch_assoc($sql);
+	}
+
 	if (strpos($sql, 'FROM host') !== false) {
 		return array_map(static fn (int $id) : array => ['id' => $id, 'site_id' => SITES[$id]], array_keys(array_intersect(SITES, $params)));
 	}
@@ -146,10 +154,6 @@ function db_fetch_assoc_prepared(string $sql, array $params) : array {
 function db_fetch_assoc(string $sql) : array|false {
 	if (strpos($sql, 'SELECT DISTINCT h.id') !== false) {
 		return [];
-	}
-
-	if (strpos($sql, 'SELECT DISTINCT gt.id') !== false) {
-		return [['id' => '1']];
 	}
 
 	if ($GLOBALS['branch_list_failed']) {

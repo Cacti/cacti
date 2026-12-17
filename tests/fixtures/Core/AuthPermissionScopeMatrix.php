@@ -120,12 +120,6 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 }
 
 function db_fetch_assoc(string $sql, bool $log = true, array $params = []) : array {
-	if (str_contains($sql, 'SELECT DISTINCT gt.id')) {
-		$GLOBALS['fixture_filtered_trees'][] = $sql;
-
-		return [['id' => 1]];
-	}
-
 	$GLOBALS['fixture_sql'][]    = $sql;
 	$GLOBALS['fixture_params'][] = $params;
 
@@ -167,6 +161,12 @@ function is_tree_allowed(mixed $tree_id) : bool {
 }
 
 function db_fetch_assoc_prepared(string $sql, array $params = [], bool $log = true) : array {
+	if (str_contains($sql, 'SELECT DISTINCT gt.id')) {
+		$GLOBALS['fixture_filtered_trees'][] = $sql;
+
+		return [['id' => 1]];
+	}
+
 	if (str_contains($sql, 'FROM user_auth_group_members')) {
 		return [['user_id' => 3], ['user_id' => 4]];
 	}
