@@ -28,7 +28,7 @@ afterEach(function (): void {
 	CactiFilesystem::remove($this->root);
 });
 
-function nativeFinderPaths(CactiFinder $finder): array {
+function cactiFinderNativePaths(CactiFinder $finder): array {
 	$paths = array_map(static fn (CactiFinderFile $file) => str_replace(DIRECTORY_SEPARATOR, '/', $file->pathBelowRoot()), iterator_to_array($finder, false));
 	sort($paths);
 
@@ -36,7 +36,7 @@ function nativeFinderPaths(CactiFinder $finder): array {
 }
 
 it('reports every entry, hidden ones and version control metadata included', function (): void {
-	expect(nativeFinderPaths($this->finder))->toBe([
+	expect(cactiFinderNativePaths($this->finder))->toBe([
 		'.env', '.git', '.git/config', 'file10.txt', 'file2.txt', 'src', 'src/item.php', 'src/lib', 'src/lib/data.csv', 'tmp', 'tmp/lib', 'tmp/lib/log.txt',
 	]);
 });
@@ -56,15 +56,15 @@ it('reads the tree anew on each search and keys entries by their full path', fun
 it('leaves out a directory by its name anywhere or by its path below the root', function (): void {
 	$finder = $this->finder->regularFilesOnly();
 
-	expect(nativeFinderPaths((clone $finder)->withoutDirectories(['src/lib', '.git'])))->toBe(['.env', 'file10.txt', 'file2.txt', 'src/item.php', 'tmp/lib/log.txt'])
-		->and(nativeFinderPaths((clone $finder)->withoutDirectories(['/lib/', '.git'])))->toBe(['.env', 'file10.txt', 'file2.txt', 'src/item.php'])
-		->and(nativeFinderPaths((clone $finder)->withoutDirectories(['file2.txt'])))->toContain('file2.txt');
+	expect(cactiFinderNativePaths((clone $finder)->withoutDirectories(['src/lib', '.git'])))->toBe(['.env', 'file10.txt', 'file2.txt', 'src/item.php', 'tmp/lib/log.txt'])
+		->and(cactiFinderNativePaths((clone $finder)->withoutDirectories(['/lib/', '.git'])))->toBe(['.env', 'file10.txt', 'file2.txt', 'src/item.php'])
+		->and(cactiFinderNativePaths((clone $finder)->withoutDirectories(['file2.txt'])))->toContain('file2.txt');
 });
 
 it('searches several roots, each with its own relative paths', function (): void {
 	$finder = (new CactiFinder())->regularFilesOnly()->under($this->root . '/src')->under($this->root . '/tmp');
 
-	expect(nativeFinderPaths($finder))->toBe(['item.php', 'lib/data.csv', 'lib/log.txt']);
+	expect(cactiFinderNativePaths($finder))->toBe(['item.php', 'lib/data.csv', 'lib/log.txt']);
 });
 
 it('reports a link but never descends into it', function (): void {
@@ -73,8 +73,8 @@ it('reports a link but never descends into it', function (): void {
 		$this->markTestSkipped('Directory symlinks are unavailable.');
 	}
 
-	expect(nativeFinderPaths($this->finder))->toContain('alias')->not->toContain('alias/item.php')
-		->and(nativeFinderPaths($this->finder->regularFilesOnly()))->not->toContain('alias');
+	expect(cactiFinderNativePaths($this->finder))->toContain('alias')->not->toContain('alias/item.php')
+		->and(cactiFinderNativePaths($this->finder->regularFilesOnly()))->not->toContain('alias');
 });
 
 it('fails on a directory that cannot be read unless told to leave it out', function (): void {

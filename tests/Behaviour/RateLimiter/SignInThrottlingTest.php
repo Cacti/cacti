@@ -35,21 +35,21 @@ beforeEach(function () {
 	TestDatabase::createTable(TestDatabase::connect());
 });
 
-function sign_in(string $address, string $password, string $name = 'alice', string $database = '') : array {
+function throttled_sign_in(string $address, string $password, string $name = 'alice', string $database = '') : array {
 	return cacti_test_isolated_probe(dirname(__DIR__, 2) . '/Fixtures/LoginThrottleProbe.php', ['login-success', $address, $password, 'database', $name, $database]);
 }
 
 it('throttles repeated failed sign-ins from one address while another address still signs in', function () {
 	// Given someone at 192.0.2.10 has entered a wrong password for alice ten times
 	for ($attempt = 1; $attempt <= 10; $attempt++) {
-		expect(sign_in('192.0.2.10', 'wrong')['redirected'])->toBeFalse();
+		expect(throttled_sign_in('192.0.2.10', 'wrong')['redirected'])->toBeFalse();
 	}
 
 	// When they then try the right password from the same address
-	$throttled = sign_in('192.0.2.10', 'secret');
+	$throttled = throttled_sign_in('192.0.2.10', 'secret');
 
 	// And alice signs in from her own address
-	$elsewhere = sign_in('198.51.100.7', 'secret');
+	$elsewhere = throttled_sign_in('198.51.100.7', 'secret');
 
 	// Then the first attempt is refused with the usual failure message and no password check
 	expect($throttled['redirected'])->toBeFalse()
@@ -65,11 +65,11 @@ it('throttles repeated failed sign-ins from one address while another address st
 it('lets a user who mistyped a few times sign in and start again from zero', function () {
 	// Given alice mistyped her password three times
 	for ($attempt = 1; $attempt <= 3; $attempt++) {
-		sign_in('203.0.113.20', 'wrong');
+		throttled_sign_in('203.0.113.20', 'wrong');
 	}
 
 	// When she then signs in with the right password
-	$signed = sign_in('203.0.113.20', 'secret');
+	$signed = throttled_sign_in('203.0.113.20', 'secret');
 
 	// Then she is signed in and her address has no account count left
 	expect($signed['redirected'])->toBeTrue()
@@ -79,11 +79,11 @@ it('lets a user who mistyped a few times sign in and start again from zero', fun
 it('counts every address of one IPv6 /64 network together', function () {
 	// Given ten wrong passwords for alice from different addresses in 2001:db8:5:6::/64
 	for ($host = 1; $host <= 10; $host++) {
-		sign_in('2001:db8:5:6::' . dechex($host), 'wrong');
+		throttled_sign_in('2001:db8:5:6::' . dechex($host), 'wrong');
 	}
 
 	// When another address of that network tries the right password
-	$throttled = sign_in('2001:db8:5:6::ff', 'secret');
+	$throttled = throttled_sign_in('2001:db8:5:6::ff', 'secret');
 
 	// Then it is refused without a password check
 	expect($throttled['redirected'])->toBeFalse()
@@ -95,7 +95,7 @@ it('signs a user in on a database the upgrade has not reached yet and logs the p
 	TestDatabase::connect()->exec('DROP TABLE rate_limiter_state');
 
 	// When alice signs in with the right password
-	$signed = sign_in('192.0.2.40', 'secret');
+	$signed = throttled_sign_in('192.0.2.40', 'secret');
 
 	// Then she is signed in, and the request logged one error about throttling
 	$errors = array_filter($signed['log'], static fn (string $line) : bool => str_starts_with($line, 'ERROR: Sign-in throttling is unavailable'));
@@ -113,7 +113,7 @@ it('refuses sign-in attempts that arrive while the throttle record is busy, rath
 
 	try {
 		// When alice tries the right password from that address
-		$attempt = sign_in('192.0.2.50', 'secret');
+		$attempt = throttled_sign_in('192.0.2.50', 'secret');
 	} finally {
 		$holder->rollBack();
 	}
@@ -125,17 +125,17 @@ it('refuses sign-in attempts that arrive while the throttle record is busy, rath
 		->and($attempt['log'])->toContain('AUTH FAILURE user="alice" realm="local" ip="192.0.2.50" reason="rate_limited"');
 
 	// And once the record is free she signs in
-	expect(sign_in('192.0.2.50', 'secret')['redirected'])->toBeTrue();
+	expect(throttled_sign_in('192.0.2.50', 'secret')['redirected'])->toBeTrue();
 });
 
 it('keeps throttling a password guessed under many spellings that reach one account', function () {
 	// Given ten wrong passwords from 192.0.2.60, each under a different spelling that resolves to alice
 	for ($spelling = 1; $spelling <= 10; $spelling++) {
-		expect(sign_in('192.0.2.60', 'wrong', 'alice-' . $spelling)['redirected'])->toBeFalse();
+		expect(throttled_sign_in('192.0.2.60', 'wrong', 'alice-' . $spelling)['redirected'])->toBeFalse();
 	}
 
 	// When the right password arrives under yet another spelling
-	$attempt = sign_in('192.0.2.60', 'secret', 'alice-11');
+	$attempt = throttled_sign_in('192.0.2.60', 'secret', 'alice-11');
 
 	// Then it is refused exactly as a wrong password would be, and the password is never checked
 	expect($attempt['redirected'])->toBeFalse()
@@ -146,7 +146,7 @@ it('keeps throttling a password guessed under many spellings that reach one acco
 
 it('refuses an account name with surrounding whitespace without checking the password', function () {
 	// When alice signs in with a space before her name
-	$attempt = sign_in('192.0.2.70', 'secret', ' alice');
+	$attempt = throttled_sign_in('192.0.2.70', 'secret', ' alice');
 
 	// Then she gets the usual failure and no password check happens
 	expect($attempt['redirected'])->toBeFalse()
@@ -157,7 +157,7 @@ it('refuses an account name with surrounding whitespace without checking the pas
 it('lets a user sign in while the database refuses writes, logging the problem once, rather than refusing everyone', function () {
 	// Given the database is read-only, as during a failover
 	// When alice signs in with the right password
-	$signed = sign_in('192.0.2.80', 'secret', 'alice', 'readonly');
+	$signed = throttled_sign_in('192.0.2.80', 'secret', 'alice', 'readonly');
 
 	// Then she is signed in, and the request logged one error about throttling
 	$errors = array_filter($signed['log'], static fn (string $line) : bool => str_starts_with($line, 'ERROR: Sign-in throttling is unavailable'));

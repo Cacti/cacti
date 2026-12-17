@@ -13,8 +13,8 @@
 
 require_once dirname(__DIR__, 3) . '/Helpers/PhpSource.php';
 
-if (!function_exists('boostSource')) {
-	function boostSource(string $path): string {
+if (!function_exists('boostDataHandlingSource')) {
+	function boostDataHandlingSource(string $path): string {
 		$source = file_get_contents(CACTI_PATH_BASE . '/' . $path);
 
 		if ($source === false) {
@@ -26,7 +26,7 @@ if (!function_exists('boostSource')) {
 }
 
 test('Boost cache paths normalize either trailing separator style', function () {
-	$boost = boostSource('lib/boost.php');
+	$boost = boostDataHandlingSource('lib/boost.php');
 
 	expect($boost)->toContain("rtrim(\$cache_directory, '/\\\\')");
 });
@@ -37,22 +37,22 @@ test('Boost hand-off helper tolerates repeated test-file loading', function () {
 	expect($source)->not->toBeFalse();
 	$source = (string) $source;
 
-	$declaration = strpos($source, 'function ' . 'boostSource');
+	$declaration = strpos($source, 'function ' . 'boostDataHandlingSource');
 
 	expect($declaration)->not->toBeFalse();
-	expect(substr($source, max(0, $declaration - 80), 80))->toContain("if (!function_exists('boostSource')) {");
+	expect(substr($source, max(0, $declaration - 80), 80))->toContain("if (!function_exists('boostDataHandlingSource')) {");
 });
 
 test('Boost hand-off batches expose database acknowledgement', function () {
-	$boost = boostSource('lib/boost.php');
+	$boost = boostDataHandlingSource('lib/boost.php');
 
 	expect($boost)->toContain('function boost_flush_output_batch(array $value_tuples, mixed $conn = false) : bool');
 	expect($boost)->toContain('$acknowledged = db_execute($sql_prefix . $out_buffer, true, $conn) !== false;');
-	expect(boostSource('poller_recovery.php'))->toContain('if (!boost_flush_output_batch($sql_array, $remote_conn)) {');
+	expect(boostDataHandlingSource('poller_recovery.php'))->toContain('if (!boost_flush_output_batch($sql_array, $remote_conn)) {');
 });
 
 test('Recovery deletes only the exact rows acknowledged by the main collector', function () {
-	$recovery = boostSource('poller_recovery.php');
+	$recovery = boostDataHandlingSource('poller_recovery.php');
 
 	expect($recovery)->toContain('function recovery_delete_acknowledged_rows(array $rows, mixed $conn) : bool');
 	expect($recovery)->toContain('function recovery_transfer_rows(array $rows, mixed $remote_conn, mixed $local_conn) : int|false');
@@ -65,7 +65,7 @@ test('Recovery deletes only the exact rows acknowledged by the main collector', 
 });
 
 test('Recovery status SQL remains valid when ANSI_QUOTES is enabled', function () {
-	$recovery = boostSource('poller_recovery.php');
+	$recovery = boostDataHandlingSource('poller_recovery.php');
 
 	expect($recovery)->toContain('SET status=2')
 		->and($recovery)->toContain('SET status = 5')
@@ -75,7 +75,7 @@ test('Recovery status SQL remains valid when ANSI_QUOTES is enabled', function (
 });
 
 test('Scheduled Boost retains shard ownership after an RRD update failure', function () {
-	$poller = boostSource('poller_boost.php');
+	$poller = boostDataHandlingSource('poller_boost.php');
 
 	expect($poller)->toContainPhp('function boost_process_output(int $local_data_id, array $outarray, string $rrd_path, array $rrd_tmplp, mixed $rrdtool_pipe) : bool');
 	expect($poller)->toContain('if ($updates_ok && $results !== false)');
@@ -84,11 +84,11 @@ test('Scheduled Boost retains shard ownership after an RRD update failure', func
 	expect($poller)->toContain('if ($total_rows == 0) {');
 	expect($poller)->toContain('return 0;');
 	expect($poller)->not->toContain('elseif ($rrd_updates == -1)');
-	expect(boostSource('lib/boost.php'))->toContain("return is_string(\$result) && \$result !== '' ? \$result : 'ERROR: RRDtool did not acknowledge the update';");
+	expect(boostDataHandlingSource('lib/boost.php'))->toContain("return is_string(\$result) && \$result !== '' ? \$result : 'ERROR: RRDtool did not acknowledge the update';");
 });
 
 test('Boost completion-table upgrades recover when the legacy table is missing', function () {
-	$upgrade = boostSource('install/upgrades/1_3_0.php');
+	$upgrade = boostDataHandlingSource('install/upgrades/1_3_0.php');
 
 	expect($upgrade)->toContain("if (!db_table_exists('poller_output_boost_processes'))")
 		->and($upgrade)->toContain('CREATE TABLE `poller_output_boost_processes`')
@@ -96,8 +96,8 @@ test('Boost completion-table upgrades recover when the legacy table is missing',
 });
 
 test('Boost child completion and archive deletion are scoped to a parent run', function () {
-	$poller = boostSource('poller_boost.php');
-	$schema = boostSource('cacti.sql');
+	$poller = boostDataHandlingSource('poller_boost.php');
+	$schema = boostDataHandlingSource('cacti.sql');
 
 	expect($poller)->toContain('bin2hex(random_bytes(16));');
 	expect($poller)->toContain("'--run-id=' . \$run_id");
@@ -109,7 +109,7 @@ test('Boost child completion and archive deletion are scoped to a parent run', f
 });
 
 test('direct Boost redirection never re-stages collector output from the poller', function () {
-	$boost = boostSource('lib/boost.php');
+	$boost = boostDataHandlingSource('lib/boost.php');
 
 	$func_pos  = strpos($boost, 'function boost_poller_on_demand(');
 	$func_end  = strpos($boost, "\nfunction ", $func_pos + 1);
@@ -122,15 +122,15 @@ test('direct Boost redirection never re-stages collector output from the poller'
 });
 
 test('Archive discovery validates every dynamic table identifier', function () {
-	$boost = boostSource('lib/boost.php');
+	$boost = boostDataHandlingSource('lib/boost.php');
 
 	expect($boost)->toContain("preg_match('/^poller_output_boost_arch_\\d+$/D', \$table)");
 	expect($boost)->toContain('array_filter($tableNames, boost_is_valid_archive_table(...))');
 });
 
 test('Remote tuples are quoted by their destination connection', function () {
-	$cmd      = boostSource('cmd.php');
-	$recovery = boostSource('poller_recovery.php');
+	$cmd      = boostDataHandlingSource('cmd.php');
+	$recovery = boostDataHandlingSource('poller_recovery.php');
 
 	expect($cmd)->toContainPhp("db_qstr(\$item['rrd_name'], \$poller_db_cnn_id)");
 	expect($cmd)->toContainPhp('db_qstr($output, $poller_db_cnn_id)');
@@ -140,7 +140,7 @@ test('Remote tuples are quoted by their destination connection', function () {
 });
 
 test('Graph cache names are opaque and writes are atomically published', function () {
-	$boost = boostSource('lib/boost.php');
+	$boost = boostDataHandlingSource('lib/boost.php');
 
 	expect($boost)->toContain("hash_hmac('sha256', \$cache_key, \$secret) . '.png'");
 	expect($boost)->toContain("tempnam(dirname(\$cache_file), '.boost-')");
@@ -153,7 +153,7 @@ test('Graph cache names are opaque and writes are atomically published', functio
 });
 
 test('Boost restores both the caller error handler and reporting level', function () {
-	$boost = boostSource('lib/boost.php');
+	$boost = boostDataHandlingSource('lib/boost.php');
 
 	expect(substr_count($boost, '$previous_error_reporting = error_reporting();'))->toBeGreaterThanOrEqual(4);
 	expect(substr_count($boost, 'error_reporting($previous_error_reporting);'))->toBeGreaterThanOrEqual(8);

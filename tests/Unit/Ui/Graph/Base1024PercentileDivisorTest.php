@@ -21,12 +21,12 @@
  * 2^(10*power/3), which is 1024^(power/3), the binary analogue of
  * 10^power.
  *
- * SYNC WARNING: divisor() mirrors the base/exp_scale selection in
+ * SYNC WARNING: percentile_divisor() mirrors the base/exp_scale selection in
  * lib/graph_variables.php.  The production functions require DB state,
  * so the arithmetic is replicated here for behavioral coverage.
  */
 
-function divisor(int $base_value, float $power): float {
+function percentile_divisor(int $base_value, float $power): float {
 	if ($base_value == 1024) {
 		$base      = 2;
 		$exp_scale = 10 / 3;
@@ -39,22 +39,22 @@ function divisor(int $base_value, float $power): float {
 }
 
 test('base 1000 behaviour is unchanged', function () {
-	expect(divisor(1000, 6))->toBe(10.0 ** 6)
-		->and(divisor(1000, 3))->toBe(10.0 ** 3)
-		->and(divisor(1000, 0))->toBe(1.0);
+	expect(percentile_divisor(1000, 6))->toBe(10.0 ** 6)
+		->and(percentile_divisor(1000, 3))->toBe(10.0 ** 3)
+		->and(percentile_divisor(1000, 0))->toBe(1.0);
 });
 
 test('base 1024 divides by true binary powers', function () {
 	// the issue example: |95:bits:6:aggregate:2| on a base-1024 graph
-	expect(divisor(1024, 6))->toBe(1024.0 ** 2)
-		->and(divisor(1024, 3))->toBe(1024.0)
-		->and(divisor(1024, 0))->toBe(1.0);
+	expect(percentile_divisor(1024, 6))->toBe(1024.0 ** 2)
+		->and(percentile_divisor(1024, 3))->toBe(1024.0)
+		->and(percentile_divisor(1024, 0))->toBe(1.0);
 });
 
 test('the old 10.24 divisor error is gone', function () {
 	// 10.24^6 = 1,152,921.5 overstated the divisor by about 10%
 	$old = 10.24 ** 6;
-	$new = divisor(1024, 6);
+	$new = percentile_divisor(1024, 6);
 
 	expect($new)->toBe(1048576.0)
 		->and($old / $new)->toBeGreaterThan(1.09)

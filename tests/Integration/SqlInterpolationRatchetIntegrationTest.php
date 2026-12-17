@@ -16,7 +16,7 @@
 // against the real tree the way CI does, then confirm the committed baseline
 // still matches that tree.
 
-function audit_run(string $args): array {
+function sql_ratchet_audit_run(string $args): array {
 	$root = dirname(__DIR__, 2);
 	$cmd  = escapeshellarg(PHP_BINARY) . ' '
 		. escapeshellarg($root . '/tests/tools/sql_interpolation_audit.php')
@@ -30,13 +30,13 @@ function audit_run(string $args): array {
 }
 
 test('ratchet passes on the current tree', function () {
-	$result = audit_run('--check');
+	$result = sql_ratchet_audit_run('--check');
 	expect($result['code'])->toBe(0)
 		->and($result['out'])->toContain('ratchet passed');
 });
 
 test('json output is well-formed and totals every category', function () {
-	$result = audit_run('--json');
+	$result = sql_ratchet_audit_run('--json');
 	expect($result['code'])->toBe(0);
 
 	$data = json_decode($result['out'], true);
@@ -53,7 +53,7 @@ test('committed baseline matches the current tree', function () {
 	$baseline = json_decode(file_get_contents($root . '/tests/tools/sql_interpolation_baseline.json'), true);
 	expect($baseline)->toBeArray();
 
-	$data = json_decode(audit_run('--json')['out'], true);
+	$data = json_decode(sql_ratchet_audit_run('--json')['out'], true);
 
 	$current = [];
 

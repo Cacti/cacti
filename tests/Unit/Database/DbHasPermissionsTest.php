@@ -25,7 +25,7 @@ require_once dirname(__DIR__, 3) . '/lib/database.php';
 /**
  * A connection whose "SHOW GRANTS FOR CURRENT_USER" returns the given grants.
  */
-function grants_connection(array $grants) : PDO {
+function db_permissions_grants_connection(array $grants) : PDO {
 	$conn = new class ('sqlite::memory:') extends PDO {
 		public array $grants = [];
 
@@ -60,7 +60,7 @@ afterEach(function () {
 });
 
 it('finds each privilege of a plain database grant (#9245)', function () {
-	$conn = grants_connection([
+	$conn = db_permissions_grants_connection([
 		'GRANT USAGE ON *.* TO `cactiuser`@`localhost`',
 		'GRANT SELECT, INSERT, ALTER, DROP, LOCK TABLES ON `cacti`.* TO `cactiuser`@`localhost`',
 	]);
@@ -71,7 +71,7 @@ it('finds each privilege of a plain database grant (#9245)', function () {
 });
 
 it('does not treat one missing privilege as a match for the rest', function () {
-	$conn = grants_connection([
+	$conn = db_permissions_grants_connection([
 		'GRANT SELECT ON `cacti`.* TO `cactiuser`@`localhost`',
 	]);
 
@@ -80,7 +80,7 @@ it('does not treat one missing privilege as a match for the rest', function () {
 });
 
 it('still reports every privilege for ALL PRIVILEGES', function () {
-	$conn = grants_connection([
+	$conn = db_permissions_grants_connection([
 		'GRANT ALL PRIVILEGES ON `cacti`.* TO `cactiuser`@`localhost`',
 	]);
 
@@ -88,7 +88,7 @@ it('still reports every privilege for ALL PRIVILEGES', function () {
 });
 
 it('does not count a table-level grant as a database-wide one', function () {
-	$conn = grants_connection([
+	$conn = db_permissions_grants_connection([
 		'GRANT INSERT ON `cacti`.`host` TO `cactiuser`@`localhost`',
 	]);
 
@@ -99,7 +99,7 @@ it('does not count a table-level grant as a database-wide one', function () {
 });
 
 it('applies a global grant to the cacti database', function () {
-	$conn = grants_connection([
+	$conn = db_permissions_grants_connection([
 		'GRANT SELECT, INSERT ON *.* TO `cactiuser`@`localhost`',
 	]);
 
@@ -107,7 +107,7 @@ it('applies a global grant to the cacti database', function () {
 });
 
 it('keeps the cacti privileges when ALL is granted on another database', function () {
-	$conn = grants_connection([
+	$conn = db_permissions_grants_connection([
 		'GRANT ALL PRIVILEGES ON `mysql`.* TO `cactiuser`@`localhost`',
 		'GRANT SELECT ON `cacti`.* TO `cactiuser`@`localhost`',
 	]);

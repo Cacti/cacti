@@ -19,13 +19,13 @@ if (!defined('VALIDATOR_AUDIT_LIB_ONLY')) {
 
 require_once dirname(__DIR__, 3) . '/tools/validator_constraint_audit.php';
 
-function validator_scan(string $php): array {
+function validator_constraint_scan(string $php): array {
 	return validator_scan_source("<?php\n" . $php);
 }
 
 // Classify the single validator call in a snippet.
 function validator_category_of(string $php): string {
-	$sites = validator_scan($php);
+	$sites = validator_constraint_scan($php);
 	expect($sites)->toHaveCount(1);
 
 	return $sites[0]['category'];
@@ -95,7 +95,7 @@ test('a trailing no-validation comment on the previous line does not exempt the 
 });
 
 test('a plain non-Cacti validateInput() call is not matched at all', function () {
-	expect(validator_scan("SomeOtherClass::validateInput(\$v, 'x', [], 3);"))->toBe([]);
+	expect(validator_constraint_scan("SomeOtherClass::validateInput(\$v, 'x', [], 3);"))->toBe([]);
 });
 
 test('a multi-constraint array literal is constrained, not split by its internal comma', function () {
@@ -155,7 +155,7 @@ test('the form_input_validate() declaration is skipped but a real call is still 
 	// looks exactly like a call site unless the preceding T_FUNCTION is checked.
 	// Left uncounted for, the declaration lands in 'dynamic' (its third argument
 	// is the $regexp_match parameter, not a literal) and inflates the totals.
-	$sites = validator_scan(
+	$sites = validator_constraint_scan(
 		'function form_input_validate(mixed $field_value, string $field_name, string $regexp_match, bool $allow_nulls, mixed $message_id = 3) : mixed {' . "\n" .
 		'	return $field_value;' . "\n" .
 		'}' . "\n" .
@@ -167,8 +167,8 @@ test('the form_input_validate() declaration is skipped but a real call is still 
 });
 
 test('a method sharing the form_input_validate() name is not counted as the global helper', function () {
-	expect(validator_scan('$obj->form_input_validate($v, \'x\', \'\', true, 3);'))->toBe([])
-		->and(validator_scan('SomeClass::form_input_validate($v, \'x\', \'\', true, 3);'))->toBe([]);
+	expect(validator_constraint_scan('$obj->form_input_validate($v, \'x\', \'\', true, 3);'))->toBe([])
+		->and(validator_constraint_scan('SomeClass::form_input_validate($v, \'x\', \'\', true, 3);'))->toBe([]);
 });
 
 test('a blank line between the comment and the call breaks the exemption', function () {
@@ -180,7 +180,7 @@ test('a blank line between the comment and the call breaks the exemption', funct
 });
 
 test('multiple calls in one snippet are all found and classified independently', function () {
-	$sites = validator_scan(
+	$sites = validator_constraint_scan(
 		"CactiValidator::validateInput(gnrv('a'), 'a', [], 3);\n" .
 		"CactiValidator::validateInput(gnrv('b'), 'b', [new Assert\Regex('/x/')], 3);\n" .
 		"form_input_validate(gnrv('c'), 'c', '', true, 3);\n"

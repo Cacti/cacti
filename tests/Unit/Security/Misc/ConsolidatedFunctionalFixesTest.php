@@ -9,7 +9,7 @@
 
 declare(strict_types = 1);
 
-function consolidatedSource(string $path): string {
+function consolidatedFixesSource(string $path): string {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/' . $path);
 
 	expect($source)->not->toBeFalse("$path must be readable");
@@ -18,7 +18,7 @@ function consolidatedSource(string $path): string {
 }
 
 test('database recovery and identifier handling retain the corrected connection', function (): void {
-	$source = consolidatedSource('lib/database.php');
+	$source = consolidatedFixesSource('lib/database.php');
 
 	expect($source)->toContain('function db_check_reconnect(mixed &$db_conn = false')
 		->and($source)->toContain('$db_conn = $cnn_id;')
@@ -28,7 +28,7 @@ test('database recovery and identifier handling retain the corrected connection'
 });
 
 test('CSV export capacity follows the selected archive resolution', function (): void {
-	$source = consolidatedSource('lib/rrd.php');
+	$source = consolidatedFixesSource('lib/rrd.php');
 	$start  = 0;
 	$end    = 90 * 24 * 60 * 60;
 	$step   = 300;
@@ -39,7 +39,7 @@ test('CSV export capacity follows the selected archive resolution', function ():
 });
 
 test('automation host offsets carry across every IPv4 octet', function (): void {
-	$source = consolidatedSource('lib/api_automation.php');
+	$source = consolidatedFixesSource('lib/api_automation.php');
 	$offset = static fn (string $start, int $count): string|false => long2ip((int) ip2long($start) + $count);
 
 	expect($offset('10.1.255.255', 1))->toBe('10.2.0.0')
@@ -48,7 +48,7 @@ test('automation host offsets carry across every IPv4 octet', function (): void 
 });
 
 test('single-value lm-sensors reads use query-path scaling', function (): void {
-	$source = consolidatedSource('scripts/ss_netsnmp_lmsensors.php');
+	$source = consolidatedFixesSource('scripts/ss_netsnmp_lmsensors.php');
 
 	expect($source)->toContain("if (\$sensor_type == 'voltage' || \$sensor_type == 'temperature')")
 		->and($source)->toContain('$snmp_test = $snmp_test / 1000;')
@@ -56,7 +56,7 @@ test('single-value lm-sensors reads use query-path scaling', function (): void {
 });
 
 test('theme validation marks the configured theme valid', function (): void {
-	$source = consolidatedSource('lib/functions.php');
+	$source = consolidatedFixesSource('lib/functions.php');
 	$probe  = strpos($source, "\$theme = read_config_option('selected_theme', true);\n\n\t\tif (cacti_is_theme_name(\$theme)) {");
 
 	expect($probe)->not->toBeFalse()
@@ -64,15 +64,15 @@ test('theme validation marks the configured theme valid', function (): void {
 });
 
 test('automation sorting accepts query aliases', function (): void {
-	$source = consolidatedSource('lib/api_automation.php');
+	$source = consolidatedFixesSource('lib/api_automation.php');
 
 	expect($source)->toContain("static \$aliases = ['site_name', 'host_template_name'];")
 		->and($source)->toContain('in_array($column, $aliases, true)');
 });
 
 test('automation filters bind the selected values and columns', function (): void {
-	$devices = consolidatedSource('automation_devices.php');
-	$html    = consolidatedSource('lib/html.php');
+	$devices = consolidatedFixesSource('automation_devices.php');
+	$html    = consolidatedFixesSource('lib/html.php');
 
 	expect($devices)->toContain("'os = ?'")
 		->and($devices)->toContain('$sql_params[] = $os;')
@@ -81,7 +81,7 @@ test('automation filters bind the selected values and columns', function (): voi
 });
 
 test('remote host listing applies hostname and description filters', function (): void {
-	$source = consolidatedSource('api/include/db_functions.php');
+	$source = consolidatedFixesSource('api/include/db_functions.php');
 
 	expect($source)->toContain('hostname LIKE ?')
 		->and($source)->toContain('description LIKE ?')
@@ -90,7 +90,7 @@ test('remote host listing applies hostname and description filters', function ()
 });
 
 test('direct collector address authorization precedes hostname availability', function (): void {
-	$source = consolidatedSource('remote_agent.php');
+	$source = consolidatedFixesSource('remote_agent.php');
 	$direct = strpos($source, 'if ($direct_match) {');
 	$empty  = strpos($source, 'if (!cacti_sizeof($allowed_hostnames)) {');
 
@@ -100,7 +100,7 @@ test('direct collector address authorization precedes hostname availability', fu
 });
 
 test('cactid passes a writable reconnect handle', function (): void {
-	$source = consolidatedSource('cactid.php');
+	$source = consolidatedFixesSource('cactid.php');
 
 	expect($source)->toContain('$reconnect_conn = false;')
 		->and($source)->toContain('db_check_reconnect($reconnect_conn, $logrecon);');

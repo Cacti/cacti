@@ -147,6 +147,7 @@ namespace CactiReportsListReview {
 
 namespace {
 	require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+	require_once dirname(__DIR__, 3) . '/Helpers/ReportitStubs.php';
 
 	if (!defined('SESS_USER_ID')) {
 		define('SESS_USER_ID', 'sess_user_id');
@@ -201,25 +202,6 @@ namespace {
 		}
 
 		return $GLOBALS['reports_list_sql'];
-	}
-
-	// ReportIt's report functions, global as the plugin's are
-	if (!function_exists('api_reportit_delete_report')) {
-		function api_reportit_delete_report($id) {
-			$GLOBALS['reportit_calls'][] = "delete $id";
-		}
-	}
-
-	if (!function_exists('api_reportit_take_ownership')) {
-		function api_reportit_take_ownership($id, $user) {
-			$GLOBALS['reportit_calls'][] = "own $id $user";
-		}
-	}
-
-	if (!function_exists('api_reportit_duplicate_report')) {
-		function api_reportit_duplicate_report($id, $name) {
-			$GLOBALS['reportit_calls'][] = "duplicate $id $name";
-		}
 	}
 
 	function reportit_review_actions(string $access, bool $admin, bool $enabled, int $action, array $items) : array {

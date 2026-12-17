@@ -275,7 +275,7 @@ function import_one_data_template(array $item) : mixed {
 	return xml_to_data_template(str_repeat('b', 32), $xml_array, $hash_cache, true, 1);
 }
 
-function import_item(array $overrides) : array {
+function import_ds_item(array $overrides) : array {
 	return $overrides + [
 		'data_source_name'    => 'traffic_in',
 		'rrd_minimum'         => '0',
@@ -296,7 +296,7 @@ test('the driven field list still matches global_form.php', function () {
 });
 
 test('a clean data source item is accepted by the item loop', function () {
-	$result = import_one_data_template(import_item(['rrd_maximum' => '|query_ifSpeed|']));
+	$result = import_one_data_template(import_ds_item(['rrd_maximum' => '|query_ifSpeed|']));
 
 	expect($result)->toBeArray();
 	expect($result)->toHaveKey('data_template_item');
@@ -304,21 +304,21 @@ test('a clean data source item is accepted by the item loop', function () {
 });
 
 test('an injected data source name aborts the item loop', function () {
-	$result = import_one_data_template(import_item(['data_source_name' => 'ds;id;']));
+	$result = import_one_data_template(import_ds_item(['data_source_name' => 'ds;id;']));
 
 	expect($result)->toBeFalse();
 	expect($GLOBALS['import_messages'])->toContain(45);
 });
 
 test('an injected maximum aborts the item loop', function () {
-	$result = import_one_data_template(import_item(['rrd_maximum' => "U\n; touch /tmp/pwned"]));
+	$result = import_one_data_template(import_ds_item(['rrd_maximum' => "U\n; touch /tmp/pwned"]));
 
 	expect($result)->toBeFalse();
 	expect($GLOBALS['import_messages'])->toContain(45);
 });
 
 test('an injected minimum aborts the item loop', function () {
-	$result = import_one_data_template(import_item(['rrd_minimum' => '0`id`']));
+	$result = import_one_data_template(import_ds_item(['rrd_minimum' => '0`id`']));
 
 	expect($result)->toBeFalse();
 	expect($GLOBALS['import_messages'])->toContain(45);

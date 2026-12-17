@@ -13,7 +13,7 @@
 */
 
 // Inline coordinate conversion — mirrors fixCoordinates() in cli/add_site.php
-function convertCoordinates(string $lat, string $lng): array {
+function addSiteConvertCoordinates(string $lat, string $lng): array {
 	$utfCoord = mb_convert_encoding("$lat $lng", 'ISO-8859-1', 'UTF-8');
 
 	if (preg_match('/(\d+)\xB0(\d+)\'((?:[.]\d+|\d+(?:[.]\d*)?))"?([NS]) +(\d+)\xB0(\d+)\'((?:[.]\d+|\d+(?:[.]\d*)?))"?([EW])/', $utfCoord, $matches)) {
@@ -28,13 +28,13 @@ function convertCoordinates(string $lat, string $lng): array {
 }
 
 // Inline guard — mirrors the (!$deviceId || !$siteId) check in doDeviceMap()
-function shouldRejectMap(int $deviceId, int $siteId): bool {
+function addSiteShouldRejectMap(int $deviceId, int $siteId): bool {
 	return (!$deviceId || !$siteId);
 }
 
 // Fix #4/#5: DMS passthrough — already-decimal values are unchanged
 test('coordinates unchanged when already decimal', function (): void {
-	[$lat, $lng] = convertCoordinates('51.5115172', '-0.0017868');
+	[$lat, $lng] = addSiteConvertCoordinates('51.5115172', '-0.0017868');
 
 	expect($lat)->toBe('51.5115172')
 		->and($lng)->toBe('-0.0017868');
@@ -42,7 +42,7 @@ test('coordinates unchanged when already decimal', function (): void {
 
 test('converts DMS north-east to positive decimal', function (): void {
 	// 51°30'26"N 0°7'39"E
-	[$lat, $lng] = convertCoordinates("51\xc2\xb030'26\"N", "0\xc2\xb07'39\"E");
+	[$lat, $lng] = addSiteConvertCoordinates("51\xc2\xb030'26\"N", "0\xc2\xb07'39\"E");
 
 	expect((float) $lat)->toBeGreaterThan(0.0)
 		->and((float) $lng)->toBeGreaterThan(0.0);
@@ -50,23 +50,23 @@ test('converts DMS north-east to positive decimal', function (): void {
 
 test('converts DMS south-west to negative decimal', function (): void {
 	// 33°52'0"S 151°12'36"W
-	[$lat, $lng] = convertCoordinates("33\xc2\xb052'0\"S", "151\xc2\xb012'36\"W");
+	[$lat, $lng] = addSiteConvertCoordinates("33\xc2\xb052'0\"S", "151\xc2\xb012'36\"W");
 
 	expect((float) $lat)->toBeLessThan(0.0)
 		->and((float) $lng)->toBeLessThan(0.0);
 });
 
 test('DMS north result is positive, south result is negative', function (): void {
-	[$latN] = convertCoordinates("10\xc2\xb00'0\"N", "0\xc2\xb00'0\"E");
-	[$latS] = convertCoordinates("10\xc2\xb00'0\"S", "0\xc2\xb00'0\"E");
+	[$latN] = addSiteConvertCoordinates("10\xc2\xb00'0\"N", "0\xc2\xb00'0\"E");
+	[$latS] = addSiteConvertCoordinates("10\xc2\xb00'0\"S", "0\xc2\xb00'0\"E");
 
 	expect((float) $latN)->toBeGreaterThan(0.0)
 		->and((float) $latS)->toBeLessThan(0.0);
 });
 
 test('DMS east result is positive, west result is negative', function (): void {
-	[, $lngE] = convertCoordinates("0\xc2\xb00'0\"N", "10\xc2\xb00'0\"E");
-	[, $lngW] = convertCoordinates("0\xc2\xb00'0\"N", "10\xc2\xb00'0\"W");
+	[, $lngE] = addSiteConvertCoordinates("0\xc2\xb00'0\"N", "10\xc2\xb00'0\"E");
+	[, $lngW] = addSiteConvertCoordinates("0\xc2\xb00'0\"N", "10\xc2\xb00'0\"W");
 
 	expect((float) $lngE)->toBeGreaterThan(0.0)
 		->and((float) $lngW)->toBeLessThan(0.0);
@@ -74,19 +74,19 @@ test('DMS east result is positive, west result is negative', function (): void {
 
 // Fix #6: doDeviceMap() guard rejects zero deviceId or zero siteId
 test('guard rejects when deviceId is zero', function (): void {
-	expect(shouldRejectMap(0, 1))->toBeTrue();
+	expect(addSiteShouldRejectMap(0, 1))->toBeTrue();
 });
 
 test('guard rejects when siteId is zero', function (): void {
-	expect(shouldRejectMap(1, 0))->toBeTrue();
+	expect(addSiteShouldRejectMap(1, 0))->toBeTrue();
 });
 
 test('guard rejects when both are zero', function (): void {
-	expect(shouldRejectMap(0, 0))->toBeTrue();
+	expect(addSiteShouldRejectMap(0, 0))->toBeTrue();
 });
 
 test('guard passes when both deviceId and siteId are non-zero', function (): void {
-	expect(shouldRejectMap(1, 1))->toBeFalse();
+	expect(addSiteShouldRejectMap(1, 1))->toBeFalse();
 });
 
 // Fix #3: regex escaping prevents dot from matching any character

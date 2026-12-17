@@ -87,21 +87,21 @@ afterEach(function () {
 	[$database_sessions, $database_hostname, $database_port, $database_default] = $this->db_globals;
 });
 
-function seedOldRrd(PDO $conn, int $id, int $old_dt, string $name): void {
+function cloneRemapSeedOldRrd(PDO $conn, int $id, int $old_dt, string $name): void {
 	$conn->exec("INSERT INTO data_template_rrd (id, data_template_id, data_source_name, local_data_id) VALUES ($id, $old_dt, '$name', 0)");
 }
 
-function seedNewRrd(PDO $conn, int $id, int $new_dt, string $name): void {
+function cloneRemapSeedNewRrd(PDO $conn, int $id, int $new_dt, string $name): void {
 	$conn->exec("INSERT INTO data_template_rrd (id, data_template_id, data_source_name, local_data_id) VALUES ($id, $new_dt, '$name', 0)");
 }
 
-function seedGraphItem(PDO $conn, int $id, int $graph_template_id, int $task_item_id): void {
+function cloneRemapSeedGraphItem(PDO $conn, int $id, int $graph_template_id, int $task_item_id): void {
 	$conn->exec("INSERT INTO graph_templates_item (id, graph_template_id, task_item_id) VALUES ($id, $graph_template_id, $task_item_id)");
 }
 
 test('a matched data_template_rrd row wires task_item_id to the new rrd id', function () {
-	seedNewRrd($this->conn, 20, 8, 'ds');
-	seedGraphItem($this->conn, 100, 5, 10);
+	cloneRemapSeedNewRrd($this->conn, 20, 8, 'ds');
+	cloneRemapSeedGraphItem($this->conn, 100, 5, 10);
 
 	apidevice_remap_rrds(
 		[['id' => 10, 'data_source_name' => 'ds']],
@@ -117,7 +117,7 @@ test('a matched data_template_rrd row wires task_item_id to the new rrd id', fun
 test('a missing data_template_rrd row leaves task_item_id untouched instead of corrupting it', function () {
 	// No row in data_template_rrd for data_template_id = 8, data_source_name = 'ds':
 	// the cloned Data Template has no matching RRD item.
-	seedGraphItem($this->conn, 100, 5, 10);
+	cloneRemapSeedGraphItem($this->conn, 100, 5, 10);
 
 	apidevice_remap_rrds(
 		[['id' => 10, 'data_source_name' => 'ds']],

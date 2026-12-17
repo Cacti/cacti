@@ -19,12 +19,7 @@ if (!defined('REPORTIT_USER_ADMIN')) {
 	define('REPORTIT_USER_ADMIN', 1103);
 }
 
-if (!function_exists('api_reportit_delete_report')) {
-	// ReportIt's function, global as the plugin's is; the same recording stub as ReportsReportitActionsTest, which shares this process
-	function api_reportit_delete_report($id) {
-		$GLOBALS['reportit_calls'][] = "delete $id";
-	}
-}
+require_once dirname(__DIR__, 3) . '/Helpers/ReportitStubs.php';
 
 function reports_sort_query_rows(string $column, string $direction) : array {
 	// The page and its filter read these arrays as globals.

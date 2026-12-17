@@ -74,7 +74,7 @@ function browser_reload_server(array $extra = []) : array {
  *
  * @return array The $_GET values.
  */
-function reload_query() : array {
+function refused_get_reload_query() : array {
 	return ['action' => 'reindex', 'id' => '1'];
 }
 
@@ -104,23 +104,23 @@ test('a reload from a browser without fetch metadata is also redirected', functi
 	$server = browser_reload_server();
 	unset($server['HTTP_SEC_FETCH_MODE'], $server['HTTP_SEC_FETCH_DEST']);
 
-	expect(csrf_refused_get_redirect_target($server, reload_query()))->toBe('/cacti/host.php');
+	expect(csrf_refused_get_redirect_target($server, refused_get_reload_query()))->toBe('/cacti/host.php');
 });
 
 test('requests that are not a browser page load keep the refusal', function (array $server, array $get) {
 	expect(csrf_refused_get_redirect_target($server, $get))->toBe('');
 })->with([
-	'XHR'                    => [browser_reload_server(['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']), reload_query()],
+	'XHR'                    => [browser_reload_server(['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']), refused_get_reload_query()],
 	'header=false partial'   => [browser_reload_server(), ['action' => 'reindex', 'header' => 'false']],
-	'fetch() / cors mode'    => [browser_reload_server(['HTTP_SEC_FETCH_MODE' => 'cors', 'HTTP_SEC_FETCH_DEST' => 'empty']), reload_query()],
-	'cross-site <img>'       => [browser_reload_server(['HTTP_SEC_FETCH_MODE' => 'no-cors', 'HTTP_SEC_FETCH_DEST' => 'image', 'HTTP_ACCEPT' => 'image/avif,image/webp,*/*']), reload_query()],
-	'iframe navigation'      => [browser_reload_server(['HTTP_SEC_FETCH_DEST' => 'iframe']), reload_query()],
-	'client not asking HTML' => [browser_reload_server(['HTTP_ACCEPT' => '*/*']), reload_query()],
-	'no Accept header'       => [array_diff_key(browser_reload_server(), ['HTTP_ACCEPT' => true]), reload_query()],
-	'POST'                   => [browser_reload_server(['REQUEST_METHOD' => 'POST']), reload_query()],
-	'PUT'                    => [browser_reload_server(['REQUEST_METHOD' => 'PUT']), reload_query()],
-	'DELETE'                 => [browser_reload_server(['REQUEST_METHOD' => 'DELETE']), reload_query()],
-	'no REQUEST_METHOD'      => [array_diff_key(browser_reload_server(), ['REQUEST_METHOD' => true]), reload_query()],
+	'fetch() / cors mode'    => [browser_reload_server(['HTTP_SEC_FETCH_MODE' => 'cors', 'HTTP_SEC_FETCH_DEST' => 'empty']), refused_get_reload_query()],
+	'cross-site <img>'       => [browser_reload_server(['HTTP_SEC_FETCH_MODE' => 'no-cors', 'HTTP_SEC_FETCH_DEST' => 'image', 'HTTP_ACCEPT' => 'image/avif,image/webp,*/*']), refused_get_reload_query()],
+	'iframe navigation'      => [browser_reload_server(['HTTP_SEC_FETCH_DEST' => 'iframe']), refused_get_reload_query()],
+	'client not asking HTML' => [browser_reload_server(['HTTP_ACCEPT' => '*/*']), refused_get_reload_query()],
+	'no Accept header'       => [array_diff_key(browser_reload_server(), ['HTTP_ACCEPT' => true]), refused_get_reload_query()],
+	'POST'                   => [browser_reload_server(['REQUEST_METHOD' => 'POST']), refused_get_reload_query()],
+	'PUT'                    => [browser_reload_server(['REQUEST_METHOD' => 'PUT']), refused_get_reload_query()],
+	'DELETE'                 => [browser_reload_server(['REQUEST_METHOD' => 'DELETE']), refused_get_reload_query()],
+	'no REQUEST_METHOD'      => [array_diff_key(browser_reload_server(), ['REQUEST_METHOD' => true]), refused_get_reload_query()],
 ]);
 
 test('a request for the bare script is never redirected, so a POST-only script cannot loop', function (string $method) {
@@ -128,7 +128,7 @@ test('a request for the bare script is never redirected, so a POST-only script c
 })->with(['GET', 'HEAD']);
 
 test('the redirect target comes only from a plain SCRIPT_NAME path', function ($script) {
-	expect(csrf_refused_get_redirect_target(browser_reload_server(['SCRIPT_NAME' => $script]), reload_query()))->toBe('');
+	expect(csrf_refused_get_redirect_target(browser_reload_server(['SCRIPT_NAME' => $script]), refused_get_reload_query()))->toBe('');
 })->with([
 	'protocol-relative' => ['//evil.example/host.php'],
 	'absolute URL'      => ['https://evil.example/host.php'],
@@ -146,11 +146,11 @@ test('the redirect ignores REQUEST_URI and the Host header', function () {
 		'SCRIPT_NAME' => '/plugins/thold/thold.php',
 		'REQUEST_URI' => '//evil.example/x?action=save',
 		'HTTP_HOST'   => 'evil.example',
-	]), reload_query()))->toBe('/plugins/thold/thold.php');
+	]), refused_get_reload_query()))->toBe('/plugins/thold/thold.php');
 });
 
 test('the redirect answers 303 and ends the request before the action', function () {
-	expect(run_refused_get_probe(browser_reload_server(), reload_query()))->toBe(['status' => 303, 'reached' => false]);
+	expect(run_refused_get_probe(browser_reload_server(), refused_get_reload_query()))->toBe(['status' => 303, 'reached' => false]);
 });
 
 test('a refused request falls through to the caller unchanged', function (array $server) {
@@ -163,7 +163,7 @@ test('a refused request falls through to the caller unchanged', function (array 
 test('the helper returns without a response when the refusal stands', function () {
 	$saved   = [$_SERVER, $_GET];
 	$_SERVER = browser_reload_server(['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
-	$_GET    = reload_query();
+	$_GET    = refused_get_reload_query();
 	$returned = false;
 
 	try {
@@ -177,7 +177,7 @@ test('the helper returns without a response when the refusal stands', function (
 });
 
 test('csrf_require_post() redirects a browser reload without running the action', function (string $method) {
-	expect(run_refused_get_probe(browser_reload_server(['REQUEST_METHOD' => $method]), reload_query(), 'require_post'))
+	expect(run_refused_get_probe(browser_reload_server(['REQUEST_METHOD' => $method]), refused_get_reload_query(), 'require_post'))
 		->toBe(['status' => 303, 'reached' => false]);
 })->with(['GET', 'HEAD']);
 
@@ -185,10 +185,10 @@ test('csrf_require_post() still answers 405 to a refused non-browser GET', funct
 	expect(run_refused_get_probe($server, $get, 'require_post'))
 		->toBe(['status' => 405, 'reached' => false]);
 })->with([
-	'XHR'                  => [browser_reload_server(['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']), reload_query()],
+	'XHR'                  => [browser_reload_server(['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']), refused_get_reload_query()],
 	'header=false partial' => [browser_reload_server(), ['action' => 'reindex', 'header' => 'false']],
-	'fetch() / cors mode'  => [browser_reload_server(['HTTP_SEC_FETCH_MODE' => 'cors', 'HTTP_SEC_FETCH_DEST' => 'empty']), reload_query()],
-	'PUT'                  => [browser_reload_server(['REQUEST_METHOD' => 'PUT']), reload_query()],
+	'fetch() / cors mode'  => [browser_reload_server(['HTTP_SEC_FETCH_MODE' => 'cors', 'HTTP_SEC_FETCH_DEST' => 'empty']), refused_get_reload_query()],
+	'PUT'                  => [browser_reload_server(['REQUEST_METHOD' => 'PUT']), refused_get_reload_query()],
 ]);
 
 test('following the redirect to a script that requires POST even when bare ends in a 405, not a loop', function () {

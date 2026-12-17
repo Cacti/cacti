@@ -108,7 +108,7 @@ function batching_wire_default_connection(PDO $conn) : void {
 	$GLOBALS['database_sessions']      = ['unittest:0:unittest' => $conn];
 }
 
-function batching_tuple(int $id) : string {
+function dq_cache_batching_tuple(int $id) : string {
 	// matches poller_update_poller_cache_from_buffer()'s fixed 26-column
 	// INSERT list: local_data_id, poller_id, host_id, action, hostname,
 	// snmp_community, snmp_version, snmp_timeout, snmp_retries,
@@ -126,7 +126,7 @@ test('batching 3 changed rows into a single poller_update_poller_cache_from_buff
 
 	foreach ([1, 2, 3] as $id) {
 		$idsArg    = [$id];
-		$itemsArg  = [batching_tuple($id)];
+		$itemsArg  = [dq_cache_batching_tuple($id)];
 		poller_update_poller_cache_from_buffer($idsArg, $itemsArg, 1);
 	}
 
@@ -137,7 +137,7 @@ test('batching 3 changed rows into a single poller_update_poller_cache_from_buff
 	batching_wire_default_connection($conn);
 
 	$ids    = [1, 2, 3];
-	$tuples = array_map('batching_tuple', $ids);
+	$tuples = array_map('dq_cache_batching_tuple', $ids);
 
 	poller_update_poller_cache_from_buffer($ids, $tuples, 1);
 
@@ -158,7 +158,7 @@ test('the batched flush leaves the same end-state as 3 per-row flushes would', f
 	batching_wire_default_connection($conn);
 
 	$ids    = [1, 2, 3];
-	$tuples = array_map('batching_tuple', $ids);
+	$tuples = array_map('dq_cache_batching_tuple', $ids);
 
 	poller_update_poller_cache_from_buffer($ids, $tuples, 1);
 
