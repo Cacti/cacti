@@ -1683,6 +1683,25 @@ function upgrade_audit_1_3_0() : void {
 function upgrade_audit_collector_1_3_0(mixed $connection, ?int $poller_id = null) : bool {
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
+	// A zone set under Data Collectors reaches the collector's poller table only
+	// after this step, so the zone its PHP ran in is read from the main server's
+	$php_zone = '';
+
+	if ($poller_id !== null && db_column_exists('poller', 'timezone', false)) {
+		$lookup = db_install_fetch_cell('SELECT timezone
+			FROM poller
+			WHERE id = ?',
+			[$poller_id], false);
+
+		if ($lookup['status'] !== DB_STATUS_SUCCESS) {
+			cacti_log(sprintf('ERROR: Unable to read the time zone of Data Collector %d.  Its Audit tables were left for the next Full Sync.', $poller_id), false, 'INSTALL');
+
+			return false;
+		}
+
+		$php_zone = (string) $lookup['data'];
+	}
+
 	$key     = "$database_hostname:$database_port:$database_default";
 	$current = $database_sessions[$key] ?? null;
 
@@ -1695,7 +1714,7 @@ function upgrade_audit_collector_1_3_0(mixed $connection, ?int $poller_id = null
 
 		$errors = upgrade_audit_error_count_1_3_0();
 
-		upgrade_audit_schema_1_3_0($poller_id);
+		upgrade_audit_schema_1_3_0($poller_id, $php_zone);
 
 		// A step that failed, or an event time conversion left for later, is finished by the next attempt
 		return upgrade_audit_error_count_1_3_0()  === $errors
@@ -1849,8 +1868,10 @@ function upgrade_audit_row_count_1_3_0(string $table) : ?int {
  *
  * @param int|null $poller_id The collector whose time zone wrote the events, when
  *                            this process is not it.
+ * @param string   $php_zone  The collector's time zone on the main server, which
+ *                            its PHP wrote Audit 1.2 events in, when $poller_id is set.
  */
-function upgrade_audit_schema_1_3_0(?int $poller_id = null) : void {
+function upgrade_audit_schema_1_3_0(?int $poller_id = null, string $php_zone = '') : void {
 	db_install_execute("CREATE TABLE IF NOT EXISTS `audit_log` (
 		`id` bigint(20) unsigned NOT NULL auto_increment,
 		`page` varchar(40) default NULL,
@@ -1973,7 +1994,7 @@ function upgrade_audit_schema_1_3_0(?int $poller_id = null) : void {
 		AND user_id = 0
 		AND event_type = 'cacti.request'");
 
-	upgrade_audit_event_time_1_3_0($poller_id);
+	upgrade_audit_event_time_1_3_0($poller_id, $php_zone);
 
 	db_install_add_key('audit_log', 'UNIQUE INDEX', 'event_uuid', ['event_uuid']);
 
@@ -2080,8 +2101,10 @@ function upgrade_audit_schema_1_3_0(?int $poller_id = null) : void {
  *
  * @param int|null $poller_id The collector whose time zone wrote the events, when
  *                            this process is not it.
+ * @param string   $php_zone  The collector's time zone on the main server, when
+ *                            $poller_id is set.
  */
-function upgrade_audit_event_time_1_3_0(?int $poller_id = null) : void {
+function upgrade_audit_event_time_1_3_0(?int $poller_id = null, string $php_zone = '') : void {
 	$type = upgrade_audit_event_time_type_1_3_0();
 
 	if ($type === null) {
@@ -2089,7 +2112,7 @@ function upgrade_audit_event_time_1_3_0(?int $poller_id = null) : void {
 	}
 
 	if ($type === 'timestamp') {
-		upgrade_audit_convert_event_time_1_3_0($poller_id);
+		upgrade_audit_convert_event_time_1_3_0($poller_id, $php_zone);
 	}
 
 	// Repairs staged by an attempt that stopped after the conversion are finished here
@@ -2124,8 +2147,10 @@ function upgrade_audit_event_time_type_1_3_0() : ?string {
  *
  * @param int|null $poller_id The collector whose time zone wrote the events, when
  *                            this process is not it.
+ * @param string   $php_zone  The collector's time zone on the main server, which
+ *                            its PHP wrote Audit 1.2 events in, when $poller_id is set.
  */
-function upgrade_audit_convert_event_time_1_3_0(?int $poller_id = null) : void {
+function upgrade_audit_convert_event_time_1_3_0(?int $poller_id = null, string $php_zone = '') : void {
 	$zone = db_fetch_cell('SELECT @@session.time_zone');
 
 	// Every connection of this collector wrote in its poller's time zone, when
@@ -2150,12 +2175,13 @@ function upgrade_audit_convert_event_time_1_3_0(?int $poller_id = null) : void {
 
 	// Audit 1.2 wrote PHP's local time.  A Full Sync runs on the main server,
 	// whose PHP zone says nothing of the collector's, so a collector's Audit 1.2
-	// events are read in the collector's own zone, and left for a later attempt
-	// while that zone is not one PHP knows.
+	// events are read in the zone the main server records for it, and left for
+	// a later attempt while that zone is not one PHP knows.  The session zone
+	// stays the one the collector's own connections wrote with.
 	$local = null;
 
 	if ($poller_id !== null) {
-		$local = upgrade_audit_php_zone_1_3_0($writer);
+		$local = upgrade_audit_php_zone_1_3_0($php_zone);
 
 		if ($local === null && upgrade_audit_legacy_events_1_3_0()) {
 			cacti_log(sprintf('ERROR: The time zone of Data Collector %d is not set, so its Audit 1.2 events could not be converted to UTC.  Set it under Data Collectors, then run a Full Sync.', $poller_id), false, 'INSTALL');

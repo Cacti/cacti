@@ -141,7 +141,7 @@ test('Audit 1.2 CLI runs get the type and target core recognises a CLI run by', 
 
 	expect($source)->toContain("SET event_type = 'cacti.cli.executed',\n\t\t\tevent_category = 'system',\n\t\t\tactor_type = 'system',\n\t\t\ttarget_type = 'cli_command',")
 		->toContain("WHERE event_uuid IS NULL\n\t\tAND action = 'cli'\n\t\tAND user_id = 0\n\t\tAND event_type = 'cacti.request'\");")
-		->and(strpos($source, "SET event_type = 'cacti.cli.executed'"))->toBeLessThan(strpos($source, "\n\t" . 'upgrade_audit_event_time_1_3_0($poller_id);'));
+		->and(strpos($source, "SET event_type = 'cacti.cli.executed'"))->toBeLessThan(strpos($source, "\n\t" . 'upgrade_audit_event_time_1_3_0($poller_id, $php_zone);'));
 });
 
 test('the plugin outcome column is dropped only after its values were copied', function () {

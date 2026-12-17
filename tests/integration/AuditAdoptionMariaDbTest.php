@@ -411,6 +411,9 @@ function audit_adoption_collector(object $test, string $version) : PDO {
 	$local->exec("INSERT INTO poller (id, name, timezone) VALUES (2, 'collector', 'UTC')");
 	$local->prepare('UPDATE version SET cacti = ?')->execute([$version]);
 
+	// The main server records the collector's zone under Data Collectors
+	$test->other->exec("INSERT INTO poller (id, name, timezone) VALUES (2, 'collector', 'UTC')");
+
 	return $local;
 }
 
@@ -458,13 +461,14 @@ test('a full sync leaves the version of a collector whose Audit tables it can no
 	}
 });
 
-test('a full sync reads a collector\'s Audit 1.2 times in the collector\'s zone, and waits while that zone is unknown', function (string $collector_zone, bool $adopted, ?string $expected) {
+test('a full sync reads a collector\'s Audit 1.2 times in the zone the main server records for it, and waits while that zone is unknown', function (string $collector_zone, bool $adopted, ?string $expected) {
 	$server = audit_adoption_server();
 	$local  = audit_adoption_collector($this, '1.2.30');
 	$zone   = date_default_timezone_get();
 
 	// The main server's PHP runs in UTC; the collector's Audit 1.2 wrote in its own zone
 	$local->prepare('UPDATE poller SET timezone = ? WHERE id = 2')->execute([$collector_zone]);
+	$this->other->prepare('UPDATE poller SET timezone = ? WHERE id = 2')->execute([$collector_zone]);
 	date_default_timezone_set('UTC');
 
 	try {
@@ -487,3 +491,27 @@ test('a full sync reads a collector\'s Audit 1.2 times in the collector\'s zone,
 	'collector zone unknown'   => ['', false, null],
 	'zone PHP does not know'   => ['SYSTEM', false, null],
 ]);
+
+test('a full sync uses the collector zone just set on the main server, and the session zone the collector wrote with', function () {
+	$server = audit_adoption_server();
+	$local  = audit_adoption_collector($this, '1.2.30');
+	$zone   = date_default_timezone_get();
+
+	// The collector had no zone, so its connections wrote 10:00 New York time in the server's global zone
+	$local->exec("UPDATE poller SET timezone = '' WHERE id = 2");
+	audit_adoption_pdo($this->database . '_collector')->exec("UPDATE plugin_audit_log SET event_time = '2026-01-01 10:00:00'");
+
+	// The zone is then set under Data Collectors, which the collector receives only later in the sync
+	$this->other->exec("UPDATE poller SET timezone = 'America/New_York' WHERE id = 2");
+	date_default_timezone_set('UTC');
+
+	try {
+		$connection = db_connect_real($server['host'], $server['user'], $server['pass'], $this->database . '_collector', 'mysql', $server['port'], 1);
+
+		expect(replicate_out_audit_schema($connection, 2))->toBeTrue()
+			->and($local->query('SELECT event_time FROM audit_log')->fetchColumn())->toBe('2026-01-01 15:00:00.000000');
+	} finally {
+		date_default_timezone_set($zone);
+		$this->admin->exec('DROP DATABASE IF EXISTS `' . $this->database . '_collector`');
+	}
+});
