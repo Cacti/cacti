@@ -125,6 +125,8 @@ function form_save() : void {
 	global $database_last_error;
 	global $database_sessions, $database_hostname, $database_port, $database_default;
 
+	$local_data_id = 0;
+
 	if (isrv('save_component_data') || isrv('save_component_data_source')) {
 		// ================= input validation =================
 		gfrv('local_data_id');
@@ -162,22 +164,26 @@ function form_save() : void {
 
 		$local_data_id = sql_save($save, 'data_local');
 
-		change_data_template($local_data_id, grv('data_template_id'));
+		if ($local_data_id) {
+			change_data_template($local_data_id, grv('data_template_id'));
 
-		// update the title cache
-		update_data_source_title_cache($local_data_id);
+			// update the title cache
+			update_data_source_title_cache($local_data_id);
 
-		// update host data
-		if (!ierv('host_id')) {
-			push_out_host(grv('host_id'), $local_data_id);
-		}
+			// update host data
+			if (!ierv('host_id')) {
+				push_out_host(grv('host_id'), $local_data_id);
+			}
 
-		if (empty($save['id'])) {
-			/**
-			 * Save the last time a data source was created/updated
-			 * for Caching.
-			 */
-			set_config_option('time_last_change_data_source', time());
+			if (empty($save['id'])) {
+				/**
+				 * Save the last time a data source was created/updated
+				 * for Caching.
+				 */
+				set_config_option('time_last_change_data_source', time());
+			}
+		} else {
+			raise_message(2);
 		}
 	}
 
@@ -310,25 +316,27 @@ function form_save() : void {
 		if (is_error_message() == false) {
 			$local_data_id = sql_save($save1, 'data_local');
 
-			$save2['local_data_id'] = $local_data_id;
-			$data_template_data_id  = sql_save($save2, 'data_template_data');
+			if ($local_data_id) {
+				$save2['local_data_id'] = $local_data_id;
+				$data_template_data_id  = sql_save($save2, 'data_template_data');
+
+				/**
+				 * Save the last time a data source was created/updated
+				 * for Caching.
+				 */
+				set_config_option('time_last_change_data_source', time());
+			} else {
+				$data_template_data_id = false;
+			}
 
 			if ($data_template_data_id) {
 				raise_message(1);
-
-				if (empty($save['id'])) {
-					/**
-					 * Save the last time a data source was created/updated
-					 * for Caching.
-					 */
-					set_config_option('time_last_change_data_source', time());
-				}
 			} else {
 				raise_message(2);
 			}
 		}
 
-		if (is_error_message() == false) {
+		if (is_error_message() == false && $local_data_id) {
 			/* if this is a new data source and a template has been selected, skip item creation this time
 			otherwise it throws off the template creation because of the NULL data */
 			if (!ierv('local_data_id') || ierv('data_template_id')) {
@@ -379,7 +387,7 @@ function form_save() : void {
 
 								$_SESSION[SESS_ERROR_FIELDS]['rrd_maximum'] = 'rrd_maximum';
 
-								header('Location: data_sources.php?action=ds_edit&id=' . (empty($local_data_id) ? gfrv('local_data_id') : $local_data_id) . '&host_id=' . grv('host_id') . '&view_rrd=' . (isrv('current_rrd') ? gnrv('current_rrd') : '0'));
+								header('Location: data_sources.php?action=ds_edit&id=' . $local_data_id . '&host_id=' . grv('host_id') . '&view_rrd=' . (isrv('current_rrd') ? gnrv('current_rrd') : '0'));
 
 								exit;
 							}
@@ -397,7 +405,7 @@ function form_save() : void {
 			}
 		}
 
-		if (is_error_message() == false) {
+		if (is_error_message() == false && $local_data_id) {
 			if (grv('data_template_id') != grv('_data_template_id')) {
 				// update all necessary template information
 				if (!change_data_template($local_data_id, grv('data_template_id'))) {
@@ -435,7 +443,7 @@ function form_save() : void {
 			}
 		}
 
-		if (is_error_message() == false) {
+		if (is_error_message() == false && $local_data_id) {
 			if (grv('host_id') != grv('_host_id')) {
 				// push out all necessary host information
 				push_out_host(grv('host_id'), $local_data_id);
