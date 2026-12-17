@@ -315,7 +315,7 @@ function display_matching_hosts($rule, $rule_type, $url) {
 		h.status, ht.name AS host_template_name ' .
 		$sql_from . $sql_where . $sql_filter .
 		' ORDER BY ' . $sortby . ' ' . $sort_dir .
-		' LIMIT ' . ($rows*(get_request_var('paged')-1)) . ',' . $rows;
+		' LIMIT ' . html_limit_offset(get_request_var('paged'), $rows) . ',' . $rows;
 
 	$hosts = db_fetch_assoc($sql_query, false);
 
@@ -615,7 +615,7 @@ function display_matching_graphs($rule, $rule_type, $url) {
 		ON h.host_template_id=ht.id
 		$sql_where
 		" . get_order_string() . "
-		LIMIT " . ($rows*(get_request_var('page')-1)) . ',' . $rows;
+		LIMIT " . html_limit_offset(get_request_var('page'), $rows) . ',' . $rows;
 
 	$graph_list = db_fetch_assoc($sql, false);
 
@@ -929,11 +929,11 @@ function display_new_graphs($rule, $url) {
 			$rows_query = "SELECT * FROM ($sql_query) AS a " . ($sql_filter != '' ? "WHERE ($sql_filter)":'') . $sql_having;
 			$total_rows = (int) db_fetch_cell("SELECT COUNT(*) FROM ($rows_query) AS b", '', false);
 
-			if ($total_rows < ($rows*(get_request_var('page')-1))+1) {
+			if ($total_rows < html_limit_offset(get_request_var('page'), $rows) + 1) {
 				set_request_var('page', '1');
 			}
 
-			$sql_query = $rows_query . ' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows;
+			$sql_query = $rows_query . ' LIMIT ' . html_limit_offset(get_request_var('page'), $rows) . ',' . $rows;
 
 			$snmp_query_indexes = db_fetch_assoc($sql_query, false);
 		} else {
@@ -1308,7 +1308,7 @@ function display_matching_trees($rule_id, $rule_type, $item, $url) {
 
 	$sql_query = "$rows_query ORDER BY $sortby " .
 		(strtoupper(get_request_var('sort_direction')) === 'DESC' ? 'DESC' : 'ASC') . ' LIMIT ' .
-		($rows*(get_request_var('page')-1)) . ',' . $rows;
+		html_limit_offset(get_request_var('page'), $rows) . ',' . $rows;
 
 	$templates = db_fetch_assoc($sql_query, false);
 
