@@ -35,7 +35,7 @@ function slice(marker) {
 }
 
 const blocks = ['$.fn.delayKeyup = function', '$.fn.rebind = function', 'function basename(',
-	'function applySkin(', 'function setupSortable(', 'function setupBreadcrumbs(',
+	'function applyFormConditions(', 'function applySkin(', 'function setupSortable(', 'function setupBreadcrumbs(',
 	'function setupResponsiveMenuAndTabs(', 'function setGraphTabs(', 'function sessionNoticesDisplay(',
 	'function raiseMessage(', 'function labelGraphDrilldownIcons('];
 
@@ -109,6 +109,31 @@ function handlerCounts() {
 		windowTypes: Object.keys(window.$._data(window, 'events') || {}).sort(),
 	};
 }
+
+test('reapplying the skin updates only the conditional controls in the changed form', async ({ page }) => {
+	const body = `
+		<form id="device">
+			<select name="version"><option>2</option><option>3</option></select>
+			<input name="enabled" type="checkbox">
+			<div class="formRow"><input id="username" data-cacti-when='{"version":["3"],"enabled":["on"]}'></div>
+			<input id="locked" disabled data-cacti-when='{"version":["3"]}'>
+		</form>
+		<input id="outside" data-cacti-when='{"version":["3"]}'>`;
+	await boot(page, 'host.php', skinPage + body);
+	await page.evaluate(() => { applySkin(); applySkin(); });
+	const user = page.locator('#username');
+	await expect(user).toBeHidden();
+	await expect(user).toBeDisabled();
+	await page.selectOption('[name="version"]', '3');
+	await expect(user).toBeDisabled();
+	await page.check('[name="enabled"]');
+	await expect(user).toBeVisible();
+	await expect(user).toBeEnabled();
+	await expect(page.locator('#locked')).toBeDisabled();
+	await expect(page.locator('#outside')).toBeEnabled();
+	await page.uncheck('[name="enabled"]');
+	await expect(user).toBeDisabled();
+});
 
 test('repeated applySkin passes leave one handler per control', async ({ page }) => {
 	await boot(page, 'host.php', skinPage);

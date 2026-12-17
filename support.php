@@ -137,6 +137,10 @@ function support_view_tech() : void {
 			'display' => __('Background Processes'),
 			'header'  => false
 		],
+		'health' => [
+			'display' => __('Health Stats'),
+			'header'  => true
+		],
 		'poller' => [
 			'display' => __('Poller Stats'),
 			'header'  => true
@@ -235,6 +239,10 @@ function support_view_tech() : void {
 			break;
 		case 'database':
 			show_database_tables();
+
+			break;
+		case 'health':
+			show_cacti_health();
 
 			break;
 		case 'poller':
@@ -2321,4 +2329,29 @@ function show_tech_log() : void {
 
 	print '</pre></td>';
 	form_end_row();
+}
+
+/** Show the collector snapshot without running a probe or starting repairs. */
+function show_cacti_health() : void {
+	require_once(CACTI_PATH_LIBRARY . '/CactiHealth.php');
+
+	html_header([__('Check'), __('Data Collector'), __('Status'), __('Details'), __('Last Update'), __('Duration'), __('Summary')]);
+
+	foreach (CactiHealth::registry()->results() as $result) {
+		$at = $result['observed_at'] === null ? __('Never') : date(CACTI_DATE_TIME_FORMAT, $result['observed_at']);
+
+		if ($result['stale']) {
+			$at = __('Expired: %s', $at);
+		}
+
+		$duration = $result['duration_ms'] === null ? __('N/A') : $result['duration_ms'] . ' ms';
+		$summary  = $result['summary'] . ($result['next_step'] === null ? '' : ' — ' . $result['next_step']);
+
+		form_alternate_row();
+
+		foreach ([$result['id'], $result['poller_id'], $result['status'], $result['reason'], $at, $duration, $summary] as $value) {
+			print '<td>' . html_escape((string) $value) . '</td>';
+		}
+		form_end_row();
+	}
 }
