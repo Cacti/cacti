@@ -21230,6 +21230,10 @@ msgid "External Links [new]"
 msgstr ""
 
 #: login_providers.php
+msgid "Link Accounts Created Before Identity Linking was saved as off. You can turn it on after the Login Provider has been created."
+msgstr ""
+
+#: login_providers.php
 msgid "The Login Provider was saved, but the accounts for Link Accounts Created Before Identity Linking could not be recorded, so none will be linked automatically. See the Cacti log."
 msgstr ""
 
