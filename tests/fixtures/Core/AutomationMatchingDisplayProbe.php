@@ -16,6 +16,11 @@
  * Renders the Automation matching Devices, Graphs and Tree items lists with
  * canned rows and prints the sort header urls, Graph Template cells and form
  * closes each produced as JSON.
+ *
+ * With argv[1] = 'invalid' the rule's items end in AND, and it prints the
+ * HTML and the SQL each list produced, with each build of the rule's filter. With argv[1] = 'tree_fields' it renders
+ * the Tree item list for a header field that is empty, valid or unknown, and
+ * prints the SQL and the messages each produced.
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -35,6 +40,12 @@ define('MESSAGE_LEVEL_ERROR', 3);
 define('TREE_ITEM_TYPE_GRAPH', 1);
 define('TREE_ITEM_TYPE_HOST', 3);
 define('AUTOMATION_RULE_TYPE_TREE_MATCH', 3);
+define('AUTOMATION_RULE_TYPE_GRAPH_ACTION', 2);
+define('AUTOMATION_OPER_NULL', 0);
+define('AUTOMATION_OPER_AND', 1);
+define('AUTOMATION_OPER_OR', 2);
+define('AUTOMATION_OPER_LEFT_BRACKET', 3);
+define('AUTOMATION_OPER_RIGHT_BRACKET', 4);
 
 class CactiSecureHeaders {
 	public static function getNonceAttribute() {
@@ -74,10 +85,14 @@ function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }
 
-function cacti_log(...$args) {
+function cacti_log($message, $output = false, $environ = '', $level = '') {
+	if ($environ === 'AUTOM8') {
+		$GLOBALS['probe_messages'][] = $message;
+	}
 }
 
 function raise_message(...$args) {
+	$GLOBALS['probe_messages'][] = $args[0];
 }
 
 function read_config_option($name) {
@@ -117,6 +132,8 @@ function db_qstr($value) {
 }
 
 function db_fetch_cell($sql, $col = '', $log = true) {
+	$GLOBALS['probe_sql'][] = $sql;
+
 	return 2;
 }
 
@@ -125,7 +142,14 @@ function db_fetch_cell_prepared($sql, $params = array()) {
 }
 
 function db_fetch_assoc($sql, $log = true) {
+	$GLOBALS['probe_sql'][] = $sql;
+
 	return $GLOBALS['probe_rows'];
+}
+
+/* the rule's items, as automation_rule_valid() reads them */
+function db_fetch_assoc_prepared($sql, $params = array()) {
+	return $GLOBALS['probe_rule_items'];
 }
 
 function array_rekey($array, $key, $value) {
@@ -133,6 +157,8 @@ function array_rekey($array, $key, $value) {
 }
 
 function build_matching_objects_filter($rule_id, $rule_type) {
+	$GLOBALS['probe_sql'][] = 'build_matching_objects_filter';
+
 	return '1 = 1';
 }
 
@@ -165,7 +191,7 @@ function automation_string_replace($search, $replace, $source) {
 }
 
 function api_automation_column_exists($column, $tables) {
-	return true;
+	return $column === 'ht.name';
 }
 
 function html_nav_bar(...$args) {
@@ -199,11 +225,64 @@ function form_end() {
 	$GLOBALS['probe_seen']['form_end']++;
 }
 
-foreach (array('display_matching_hosts', 'display_matching_graphs', 'display_matching_trees') as $function) {
+foreach (array('display_matching_hosts', 'display_matching_graphs', 'display_matching_trees', 'automation_rule_valid',
+	'automation_rule_items_valid', 'display_invalid_rule_items') as $function) {
 	cacti_fixture_source_function($root . '/lib/api_automation.php', $function, '');
 }
 
+$GLOBALS['probe_rule_items'] = array(array('operation' => AUTOMATION_OPER_NULL, 'field' => 'h.hostname'));
+$GLOBALS['probe_messages']   = array();
+$GLOBALS['probe_sql']        = array();
+
+$mode   = $argv[1] ?? 'lists';
 $result = array();
+
+if ($mode === 'invalid') {
+	$GLOBALS['probe_rule_items'][] = array('operation' => AUTOMATION_OPER_AND, 'field' => '');
+	$GLOBALS['probe_rows']         = array();
+
+	$lists = array(
+		'hosts'  => fn () => display_matching_hosts(array('id' => 4), 1, 'automation_graph_rules.php?action=edit&id=4'),
+		'graphs' => fn () => display_matching_graphs(array('id' => 5), 3, 'automation_tree_rules.php?action=edit&id=5'),
+		'trees'  => fn () => display_matching_trees(6, 4, array('field' => 'ht.name', 'search_pattern' => '', 'replace_pattern' => ''), 'automation_tree_rules.php?action=item_edit&id=6'),
+	);
+
+	foreach ($lists as $name => $render) {
+		$GLOBALS['probe_sql'] = array();
+		$GLOBALS['probe_req'] = array();
+
+		ob_start();
+		$render();
+		$html = ob_get_clean();
+
+		/* only the list after the filter form */
+		$result[$name] = array('html' => substr($html, strrpos($html, '</table>')), 'sql' => $GLOBALS['probe_sql']);
+	}
+
+	$result['messages'] = $GLOBALS['probe_messages'];
+
+	print json_encode($result);
+	exit;
+}
+
+if ($mode === 'tree_fields') {
+	$GLOBALS['probe_rows'] = array();
+
+	foreach (array('empty' => '', 'valid' => 'ht.name', 'unknown' => 'h.nonexistent') as $name => $field) {
+		$GLOBALS['probe_sql']      = array();
+		$GLOBALS['probe_messages'] = array();
+		$GLOBALS['probe_req']      = array();
+
+		ob_start();
+		display_matching_trees(6, 4, array('field' => $field, 'search_pattern' => '', 'replace_pattern' => ''), 'automation_tree_rules.php?action=item_edit&id=6');
+		ob_end_clean();
+
+		$result[$name] = array('sql' => end($GLOBALS['probe_sql']), 'messages' => $GLOBALS['probe_messages']);
+	}
+
+	print json_encode($result);
+	exit;
+}
 
 ob_start();
 
