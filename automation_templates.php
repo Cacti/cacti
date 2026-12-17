@@ -1594,27 +1594,28 @@ function template() : void {
 
 	// form the 'where' clause for our main sql query
 	if (grv('filter') != '') {
-		$sql_where = 'WHERE (name LIKE ' . db_qstr('%' . grv('filter') . '%') . ' OR ' .
-			'sysName LIKE ' . db_qstr('%' . grv('filter') . '%') . ' OR ' .
-			'sysDescr LIKE ' . db_qstr('%' . grv('filter') . '%') . ' OR ' .
-			'sysOID LIKE ' . db_qstr('%' . grv('filter') . '%') . ')';
+		$sql_where  = 'WHERE (name LIKE ? OR sysName LIKE ? OR sysDescr LIKE ? OR sysOID LIKE ?)';
+		$sql_params = array_fill(0, 4, '%' . grv('filter') . '%');
 	} else {
-		$sql_where = '';
+		$sql_where  = '';
+		$sql_params = [];
 	}
 
-	$total_rows = db_fetch_cell("SELECT COUNT(*)
+	$total_rows = db_fetch_cell_prepared("SELECT COUNT(*)
 		FROM automation_templates AS at
 		LEFT JOIN host_template AS ht
 		ON ht.id=at.host_template
-		$sql_where");
+		$sql_where",
+		$sql_params);
 
-	$dts = db_fetch_assoc("SELECT at.*, ht.name
+	$dts = db_fetch_assoc_prepared("SELECT at.*, ht.name
 		FROM automation_templates AS at
 		LEFT JOIN host_template AS ht
 		ON ht.id=at.host_template
 		$sql_where
 		ORDER BY sequence " .
-		' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows);
+		' LIMIT ' . ($rows * (grv('page') - 1)) . ',' . $rows,
+		$sql_params);
 
 	$nav = html_nav_bar('automation_templates.php', MAX_DISPLAY_PAGES, grv('page'), $rows, $total_rows, 7, __('Templates'), 'page', 'main');
 

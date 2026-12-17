@@ -63,7 +63,8 @@ function form_save() : void {
 		if (gnrv('output_format') == '1') {
 			top_header();
 
-			print "<table style='width:100%;' class='center'><tr><td style='text-align:left;'><pre>" . htmle($xml_data) . '</pre></td></tr></table>';
+			// Encode the XML's own entities again so the page shows the exact XML to copy and import
+			print "<table style='width:100%;' class='center'><tr><td style='text-align:left;'><pre>" . htmlspecialchars($xml_data, ENT_QUOTES | ENT_HTML5 | ENT_SUBSTITUTE, 'UTF-8', true) . '</pre></td></tr></table>';
 
 			bottom_footer();
 		} elseif (gnrv('output_format') == '2') {

@@ -49,6 +49,12 @@ function db_fetch_cell_prepared(string $sql, array $parameters): string {
 	return 'running';
 }
 function db_execute_prepared(string $sql, array $parameters): bool {
+	if (str_starts_with($sql, 'REPLACE INTO automation_devices')) {
+		$GLOBALS['found'][] = ['sql' => $sql, 'parameters' => $parameters];
+
+		return true;
+	}
+
 	if (!str_contains($sql, 'UPDATE automation_ips')) {
 		throw new RuntimeException('Unexpected discovery write');
 	}
@@ -109,5 +115,9 @@ final class Net_Ping {
 }
 
 $finished  = discoverDevices(7, 1);
-$ping_only = count($found) === 1 && str_contains($found[0], '"", 0, 1,');
+$ping_only = count($found) === 1
+	&& str_starts_with($found[0]['sql'], 'REPLACE INTO automation_devices')
+	&& str_contains($found[0]['sql'], "'', 0, 1, ?")
+	&& count($found[0]['parameters']) === 18
+	&& array_slice($found[0]['parameters'], 0, 3) === [7, '', '192.0.2.255'];
 echo json_encode(compact('finished', 'snmp_calls', 'up', 'down', 'completed', 'ping_only'), JSON_THROW_ON_ERROR), PHP_EOL;

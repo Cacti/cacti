@@ -501,7 +501,7 @@ function show_database_processes() : void {
 
 	$version   = db_get_global_variable('innodb_version');
 
-	if (db_column_exists('information_schema`.`processlist', 'query_id')) {
+	if (db_column_exists('information_schema.processlist', 'query_id')) {
 		$query_id = 'query_id';
 		$time_ms  = 'ROUND(time_ms/1000,2) AS runtime';
 	} else {
@@ -1322,7 +1322,7 @@ function show_tech_summary() : void {
 
 	if ($storage_location == 0) {
 		if ((file_exists(read_config_option('path_rrdtool'))) && ((function_exists('is_executable')) && (is_executable(read_config_option('path_rrdtool'))))) {
-			exec(cacti_escapeshellcmd(read_config_option('path_rrdtool')), $out_array);
+			exec(cacti_escapeshellarg(read_config_option('path_rrdtool')), $out_array);
 		}
 	} else {
 		$rrdtool_pipe = rrd_init();

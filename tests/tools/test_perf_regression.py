@@ -126,6 +126,14 @@ class PerfRegressionTest(unittest.TestCase):
         self.assertIn('median 0.500000s > 0.150000s', result.stdout)
         self.assertIn('rss 2048KB > 1024KB', result.stdout)
 
+    def test_enforce_fails_without_an_rss_result(self):
+        (self.work / '.github/perf-baseline.json').write_text(baseline('true'))
+        tools = self.write_tools()
+        Path(tools['TIME_BIN']).write_text('#!/usr/bin/env bash\nshift\n"$@"\n')
+        result = self.run_script('all', GITHUB_EVENT_NAME='push', **tools)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('true: missing RSS result', result.stdout)
+
     def test_empty_command_list_fails(self):
         (self.work / '.github/perf-baseline.json').write_text(json.dumps({'sample_size': 1, 'commands': {}}))
         self.assertEqual(self.run_script('prepare', GITHUB_EVENT_NAME='push').returncode, 0)

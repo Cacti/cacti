@@ -221,7 +221,7 @@ foreach ($data_sources as $info) {
 	}
 
 	// acquire lock in order to prevent race conditions
-	while (!db_fetch_cell("SELECT GET_LOCK('boost.single_ds.$local_data_id', 1)")) {
+	while (!db_fetch_cell_prepared('SELECT GET_LOCK(?, 1)', ['boost.single_ds.' . $local_data_id])) {
 		usleep(50000);
 	}
 
@@ -360,7 +360,7 @@ foreach ($data_sources as $info) {
 		}
 	}
 
-	db_fetch_cell("SELECT RELEASE_LOCK('boost.single_ds.$local_data_id')");
+	db_fetch_cell_prepared('SELECT RELEASE_LOCK(?)', ['boost.single_ds.' . $local_data_id]);
 }
 
 $end = microtime(true);

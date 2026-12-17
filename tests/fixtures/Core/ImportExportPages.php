@@ -190,7 +190,7 @@ function import_display_results(array $import_debug_info, array $filestatus, boo
 function get_item_xml(string $type, mixed $id, bool $follow_deps) : string {
 	$GLOBALS['fixture']['calls'][] = ['get_item_xml', $type];
 
-	return '<xml/>';
+	return $GLOBALS['fixture']['xml'] ?? '<xml/>';
 }
 
 function automation_snmp_option_import(mixed $snmp) : array {
@@ -509,6 +509,38 @@ switch ($mode) {
 		automation_import_process();
 
 		check(false, 'The import ends the request');
+
+		break;
+	case 'export-browser':
+		\cacti_fixture_source_function($root . '/templates_export.php', 'form_save', __NAMESPACE__);
+
+		function top_header() : void {
+		}
+
+		function bottom_footer() : void {
+		}
+
+		$GLOBALS['export_types']       = ['data_query' => ['name' => 'Data Query', 'title_sql' => 'SELECT name FROM snmp_query WHERE id=|id|']];
+		$GLOBALS['fixture']['request'] = ['save_component_export' => '1', 'export_type' => 'data_query', 'export_item_id' => '1', 'output_format' => '1'];
+		$GLOBALS['fixture']['xml']     = "<cacti><hash_04>\n\t<xml_path>&lt;path_cacti&gt;/resource/snmp_queries/interface.xml</xml_path>\n\t<name>A &amp; B</name>\n</hash_04></cacti>";
+
+		ob_start();
+		form_save();
+		$html = (string) ob_get_clean();
+
+		check(preg_match('#<pre>(.*)</pre>#s', $html, $match) === 1, 'The browser export prints the XML in a pre block');
+		check(str_contains($match[1], '&amp;lt;path_cacti&amp;gt;') && str_contains($match[1], 'A &amp;amp; B'), 'Entities in the exported XML stay encoded on the page');
+
+		// The text a browser shows, and a user copies, is the decoded page content
+		$copied = html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+		check($copied === $GLOBALS['fixture']['xml'], 'The page shows the exact exported XML');
+
+		$previous = libxml_use_internal_errors(true);
+		$document = simplexml_load_string($copied);
+		libxml_use_internal_errors($previous);
+
+		check($document !== false && (string) $document->hash_04->xml_path === '<path_cacti>/resource/snmp_queries/interface.xml', 'The copied XML parses');
 
 		break;
 	case 'snmp-option-results':
