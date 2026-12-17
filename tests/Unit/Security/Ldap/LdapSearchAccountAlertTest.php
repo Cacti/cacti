@@ -113,7 +113,7 @@ for ($i = 0; $i < $calls['attempts']; $i++) {
 
 $directory = [];
 
-foreach (array_merge(range(0, 17), [99]) as $code) {
+foreach (array_merge(range(0, 18), [99]) as $code) {
 	$directory[$code] = auth_ldap_directory_failed(['error_num' => (string) $code]);
 }
 
@@ -252,8 +252,8 @@ test('the directory classifier matches every configuration or server error and n
 
 	$expected = [];
 
-	foreach (array_merge(range(0, 17), [99]) as $code) {
-		$expected[$code] = in_array($code, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 99], true);
+	foreach (array_merge(range(0, 18), [99]) as $code) {
+		$expected[$code] = in_array($code, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 99], true);
 	}
 
 	expect($result['directory'])->toBe($expected)
@@ -274,7 +274,7 @@ test('repeated directory errors log each attempt but email the administrator onc
 });
 
 test('each directory error notifies at most once an hour and never counts toward lockout', function () {
-	foreach ([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 99] as $code) {
+	foreach ([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 99] as $code) {
 		$result = ldap_search_account_login_run(['attempts' => 4, 'last_alert' => '', 'error_num' => (string) $code]);
 
 		expect($result['emails'])->toHaveCount(1)

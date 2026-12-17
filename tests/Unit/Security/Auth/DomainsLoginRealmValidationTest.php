@@ -87,7 +87,7 @@ test('a username the DN search cannot find fails closed without counting toward 
 });
 
 test('only a directory server or configuration error alerts the administrator, and neither counts toward lockout', function () {
-	$directory = ['3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '99'];
+	$directory = ['3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '18', '99'];
 
 	foreach (array_merge($directory, ['2', '13', '14', '15']) as $error_num) {
 		$result   = cacti_test_run_domains_login_process_1_2([

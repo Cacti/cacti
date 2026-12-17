@@ -4597,10 +4597,12 @@ function auth_ldap_search_account_rejected($source, $error_text) {
  *   11  ProtocolErrorBind       General bind error                       directory
  *   12  SearchFoundNoGroup      Group DN not found (not from a search)   directory
  *   13  SearchFoundMultiUser    More than one matching user              per-username
- *   14  SearchFoundNoUser       Unable to find users DN                  per-username
- *   15  SearchFoundNoUserDN     Unable to find user from DN              per-username
+ *   14  SearchFoundNoUser       Unable to find users DN (Getcn() only)   per-username
+ *   15  SearchFoundNoUserDN     Search ran and found no entry            per-username
  *   16  UndefinedDnOrPassword   Search DN and password not configured    search account
  *   17  EmptyPassword           Empty password (not from a search)       per-username
+ *   18  SearchFailed            Search could not run: invalid base or    directory
+ *                               filter, denied access, server error
  *   99  Disabled                PHP LDAP not enabled                     directory
  *   -   false                   No LDAP configuration for the domain     directory
  *
@@ -4619,7 +4621,7 @@ function auth_ldap_directory_failed($response) {
 		return false;
 	}
 
-	return in_array((int) $response['error_num'], array(3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 99), true);
+	return in_array((int) $response['error_num'], array(3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 99), true);
 }
 
 /**
