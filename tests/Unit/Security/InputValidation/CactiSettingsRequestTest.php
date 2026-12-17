@@ -32,7 +32,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 // Globals these tests write that CactiTestCase does not restore by itself.
 beforeEach(function () : void {
-	$this->saveGlobals('GLOBALS', 'poller_intervals');
+	$this->saveGlobals('poller_intervals');
 });
 
 beforeEach(function () {

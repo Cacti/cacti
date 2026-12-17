@@ -381,6 +381,7 @@ A file that writes a new global should add it to its `saveGlobals()` list.
 | `Unit/Security/Auth/AllowedTreeAndSiteFailClosedTest.php` | `fc_auth_method`, `fc_device_calls`, `fc_devices`, `fc_queries`, `fc_simple_perms`, `fc_trees` |
 | `Unit/Security/Auth/AllowedTreeLevelAndGraphItemsTest.php` | `tlgi_device_checks`, `tlgi_devices`, `tlgi_graphs`, `tlgi_prepared`, `tlgi_rows`, `tlgi_sql`, `tlgi_valid` |
 | `Unit/Security/Auth/AuthCachePermissionInvalidationTest.php` | `auth_cache_group_users`, `auth_cache_queries`, `auth_cache_session_kills` |
+| `Unit/Security/Auth/AuthRehashScopeTest.php` | `error`, `error_msg` |
 | `Unit/Security/Auth/AuthUserAccessQueryTest.php` | `auth_access_groups`, `auth_access_queries`, `auth_access_results`, `auth_guest_user` |
 | `Unit/Security/Auth/BasicAuthMapFileTest.php` | `basic_map_log` |
 | `Unit/Security/Auth/ChangePasswordFieldTypeTest.php` | `change_password_fields` |
@@ -402,7 +403,7 @@ A file that writes a new global should add it to its `saveGlobals()` list.
 | `Unit/Security/Csrf/AuthTransitionRotatesCsrfTest.php` | `csrf_transition_account`, `csrf_transition_guard` |
 | `Unit/Security/Csrf/ExternalLinkEnabledGuardTest.php` | `messages` |
 | `Unit/Security/Csrf/SupportLockoutCsrfTest.php` | `no_http_headers` |
-| `Unit/Security/InputValidation/CactiSettingsRequestTest.php` | `GLOBALS`, `poller_intervals` |
+| `Unit/Security/InputValidation/CactiSettingsRequestTest.php` | `poller_intervals` |
 | `Unit/Security/InputValidation/ImportDataSourceItemValidationTest.php` | `import_debug_info`, `import_messages`, `legacy_template`, `preview_only`, `struct_data_source`, `struct_data_source_item` |
 | `Unit/Security/InputValidation/InputValidationSecurityLogTest.php` | `validation_client_addr`, `validation_security_logs` |
 | `Unit/Security/InputValidation/ReportsReportitActionsTest.php` | `reportit_admin`, `reportit_calls`, `reportit_enabled`, `reportit_owners`, `reportit_realms`, `reportit_request`, `reportit_running`, `reports_actions`, `reports_list_access`, `reports_list_admin`, `reports_list_mail`, `reports_list_request`, `reports_list_sql` |
@@ -411,6 +412,7 @@ A file that writes a new global should add it to its `saveGlobals()` list.
 | `Unit/Security/Ldap/LdapServerFailoverStateTest.php` | `ldap_failover_attempts`, `ldap_failover_up` |
 | `Unit/Security/Ldap/LdapUsernameEscapingTest.php` | `lue_binds`, `lue_entries`, `lue_errno`, `lue_read_results`, `lue_reads`, `lue_search_result`, `lue_searches` |
 | `Unit/Security/Misc/CactiLogSyslogLineBreakTest.php` | `cacti_syslog_records` |
+| `Unit/Security/PathTraversal/DataQueryXmlPathHardeningTest.php` | `data_query_xml_arrays`, `query_debug_timer`, `query_debug_start` |
 | `Unit/Security/PathTraversal/DataSourcePathShellCharsTest.php` | `dsp_test_rra` |
 | `Unit/Security/Shell/HostReindexShellArgTest.php` | `host_reindex_commands`, `host_reindex_id` |
 | `Unit/Security/ShellInjection/ScriptPathRejectionTest.php` | `script_path_rejection` |
@@ -422,6 +424,7 @@ A file that writes a new global should add it to its `saveGlobals()` list.
 | `Unit/Ui/Aggregate/AggregateItemLegendOverrideTest.php` | `aggregate_upgrade_columns`, `aggregate_upgrade_sql` |
 | `Unit/Ui/Graph/NthPercentilePeakFallbackTest.php` | `nth_percentile_stub_json` |
 | `Unit/Ui/Html/FormColorDropdownEscapeTest.php` | `stored_hex` |
+| `Unit/Ui/Html/FormSecretFieldTest.php` | `menu`, `menu_glyphs`, `graph_sources` |
 | `Unit/Ui/Html/FormTargetTest.php` | `form_id`, `form_open` |
 | `Unit/Ui/Reports/ReportsAddItemTimespanTest.php` | `inserts` |
 | `Unit/Ui/Spikekill/SpikekillPurgeTest.php` | `spike_purge_folder`, `spike_purge_paths`, `spike_purge_queries` |
