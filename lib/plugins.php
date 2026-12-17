@@ -1853,6 +1853,57 @@ function plugin_raise_result(PluginResult $result, string $id) : void {
 const PLUGIN_OPERATION_LOCK_TTL = 3600;
 
 /**
+ * Opens the database connection the plugin operation lock lives on.
+ *
+ * A plugin's install or uninstall page may end the request with
+ * bottom_footer(), which db_close()s the shared connection and kills its
+ * session. A lock on that connection could then not be released, and its
+ * row would block the plugin until it expired.
+ *
+ * @return PDO|false The connection, or false when the database cannot be reached.
+ */
+function plugin_operation_connection() : PDO|false {
+	global $database_sessions, $database_details, $database_total_queries, $database_persist;
+	global $database_hostname, $database_username, $database_password, $database_default, $database_type, $database_port, $database_retries;
+	global $database_ssl, $database_ssl_key, $database_ssl_cert, $database_ssl_ca, $database_ssl_capath, $database_ssl_verify_server_cert;
+
+	$key    = "$database_hostname:$database_port:$database_default";
+	$shared = $database_sessions[$key] ?? null;
+
+	// Without the shared connection the database is not available at all.
+	if (!$shared instanceof PDO) {
+		return false;
+	}
+
+	// db_close() only kills MySQL sessions, so any other driver can share the connection.
+	if ($shared->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
+		return $shared;
+	}
+
+	$queries = $database_total_queries;
+
+	// db_connect_real() hands out the cached connection for this key, so take
+	// the shared one out while it opens another, then put it back.
+	unset($database_sessions[$key]);
+
+	try {
+		$connection = db_connect_real($database_hostname, $database_username, $database_password, $database_default, $database_type, $database_port, $database_retries, $database_ssl, $database_ssl_key, $database_ssl_cert, $database_ssl_ca, $database_ssl_capath, $database_ssl_verify_server_cert, $database_persist);
+	} finally {
+		$database_sessions[$key] = $shared;
+		$database_total_queries  = $queries;
+	}
+
+	if (!$connection instanceof PDO) {
+		return false;
+	}
+
+	// Only the lock holds this connection, so db_close() and db_check_reconnect() never see it.
+	unset($database_details[cacti_object_hash($connection)]);
+
+	return $connection;
+}
+
+/**
  * Creates the lock held while a plugin's files or installation change.
  *
  * @param string $plugin The plugin directory name.
@@ -1860,11 +1911,25 @@ const PLUGIN_OPERATION_LOCK_TTL = 3600;
  * @return CactiProcessLock|false The lock, or false when no database connection is available.
  */
 function plugin_operation_lock(string $plugin) : CactiProcessLock|false {
-	require_once CACTI_PATH_LIBRARY . '/poller.php';
+	require_once CACTI_PATH_LIBRARY . '/CactiProcessLock.php';
 
-	// Archiving and staging a large plugin can take minutes, so the lock
-	// outlasts any one operation rather than expiring partway through it.
-	return cacti_process_registry_lock('plugin', $plugin, 0, PLUGIN_OPERATION_LOCK_TTL);
+	try {
+		$connection = plugin_operation_connection();
+
+		if ($connection === false) {
+			cacti_log(sprintf('ERROR: Plugin operation lock could not open a database connection! (%s)', $plugin), false, 'POLLER');
+
+			return false;
+		}
+
+		// Archiving and staging a large plugin can take minutes, so the lock
+		// outlasts any one operation rather than expiring partway through it.
+		return CactiProcessLock::fromPdo($connection, 'plugin', $plugin, 0, PLUGIN_OPERATION_LOCK_TTL);
+	} catch (Throwable $e) {
+		cacti_log(sprintf('ERROR: Unable to create plugin operation lock! (%s): %s', $plugin, $e->getMessage()), false, 'POLLER');
+
+		return false;
+	}
 }
 
 /**
@@ -1923,7 +1988,7 @@ function plugin_release_matches_version(string $tag, string $version) : bool {
  * @return bool What $work returned, or false when the lock is held elsewhere.
  */
 function plugin_while_locked(string $plugin, \Closure $work) : bool {
-	// cacti_process_registry_lock() reports a failure to create the lock as false.
+	// plugin_operation_lock() reports a failure to create the lock as false.
 	$lock = plugin_operation_lock($plugin);
 
 	if ($lock === false) {
