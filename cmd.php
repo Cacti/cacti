@@ -321,7 +321,7 @@ if (cacti_sizeof($poller_items) && read_config_option('poller_enabled') == 'on')
 			if (substr_count((string) $output, 'Started') != 0) {
 				cacti_log('PHP Script Server Started Properly', $print_data_to_stdout, 'POLLER', POLLER_VERBOSITY_HIGH);
 			} else {
-				/* proc_open() starts a shell, so a missing or failing PHP binary
+				/* the script server is started through a shell, so a missing or failing PHP binary
 				 * still yields a process; end it rather than write to its pipes */
 				cacti_log('ERROR: The PHP Script Server did not report its start', $print_data_to_stdout, 'POLLER');
 

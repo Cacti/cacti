@@ -646,7 +646,7 @@ function poll_for_data() {
 							if (substr_count((string) $output, 'Started') != 0) {
 								$using_proc_function = true;
 							} else {
-								/* proc_open() starts a shell, so a missing or failing PHP binary
+								/* the script server is started through a shell, so a missing or failing PHP binary
 								 * still yields a process; end it rather than write to its pipes */
 								cacti_log('ERROR: The PHP Script Server did not report its start', false, 'POLLER');
 
