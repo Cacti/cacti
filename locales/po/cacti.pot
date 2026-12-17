@@ -15184,6 +15184,11 @@ msgstr ""
 
 #: lib/api_device.php
 #, php-format
+msgid "Unable to remove Device %s because Data Source cleanup did not complete."
+msgstr ""
+
+#: lib/api_device.php
+#, php-format
 msgid "Unable to remove Device %s because dependent database cleanup failed."
 msgstr ""
 
@@ -15203,6 +15208,10 @@ msgstr ""
 
 #: lib/api_device.php
 msgid "Unable to remove the selected Devices because Graph cleanup did not complete."
+msgstr ""
+
+#: lib/api_device.php
+msgid "Unable to remove the selected Devices because Data Source cleanup did not complete."
 msgstr ""
 
 #: lib/api_device.php
