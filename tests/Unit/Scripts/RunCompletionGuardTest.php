@@ -55,21 +55,17 @@ function run_completion_guard_pest(array $files, array $args = []) : array {
 	return [$status, $output];
 }
 
-$cases = [
+test('a run fails when it ends early', function (string $code) {
+	[$status, $output] = run_completion_guard_pest(['GuardTest.php' => $code]);
+
+	expect($status)->not->toBe(0)
+		->and($output)->toContain('ended before PHPUnit reported its result');
+})->with([
 	'exit in a test'              => ["test('ends the run', function () { exit(0); });"],
 	'exit when the file loads'    => ["exit(0);\ntest('never reached', function () { expect(true)->toBeTrue(); });"],
 	'exit in a Pest dataset'      => ["test('uses a dataset', function (\$value) { expect(\$value)->toBe(1); })->with(function () { exit(0); });"],
 	'exit in a PHPUnit provider'  => ["final class ProviderExitTest extends PHPUnit\\Framework\\TestCase {\n\tpublic static function values() : array { exit(0); }\n\t#[PHPUnit\\Framework\\Attributes\\DataProvider('values')]\n\tpublic function testValue(int \$value) : void { \$this->assertSame(1, \$value); }\n}"],
-];
-
-foreach ($cases as $name => [$code]) {
-	test('a run fails when it ends early: ' . $name, function () use ($code) {
-		[$status, $output] = run_completion_guard_pest(['GuardTest.php' => $code]);
-
-		expect($status)->not->toBe(0)
-			->and($output)->toContain('ended before PHPUnit reported its result');
-	});
-}
+]);
 
 test('a run that completes still passes and lists tests', function () {
 	$files = ['GuardTest.php' => "test('passes', function () { expect(true)->toBeTrue(); });"];

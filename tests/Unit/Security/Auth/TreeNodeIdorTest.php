@@ -32,42 +32,40 @@ function _tree_fn_body(string $src, string $fn) : string {
 }
 
 // the first statement that writes tree data in each function
-$cases = [
-	'api_tree_create_node' => ['bail' => 'return false;', 'sink' => 'sql_save('],
-	'api_tree_delete_node' => ['bail' => 'return;',       'sink' => 'db_execute'],
-	'api_tree_rename_node' => ['bail' => 'return;',       'sink' => 'db_execute'],
-];
+dataset('tree writers', [
+	'api_tree_create_node' => ['api_tree_create_node', 'return false;', 'sql_save('],
+	'api_tree_delete_node' => ['api_tree_delete_node', 'return;',       'db_execute'],
+	'api_tree_rename_node' => ['api_tree_rename_node', 'return;',       'db_execute'],
+]);
 
-foreach ($cases as $fn => $case) {
-	test("$fn refuses trees the user may not access", function () use ($src, $fn, $case) {
-		$body = _tree_fn_body($src, $fn);
+test('the tree writer refuses trees the user may not access', function (string $fn, string $bail, string $sink) use ($src) {
+	$body = _tree_fn_body($src, $fn);
 
-		// the permission guard exists and bails immediately inside its own block,
-		// so an unrelated early return elsewhere can't be mistaken for the guard
-		$guard = strpos($body, 'if (!is_tree_allowed($tree_id)) {');
-		expect($guard)->not->toBeFalse();
+	// the permission guard exists and bails immediately inside its own block,
+	// so an unrelated early return elsewhere can't be mistaken for the guard
+	$guard = strpos($body, 'if (!is_tree_allowed($tree_id)) {');
+	expect($guard)->not->toBeFalse();
 
-		$block = substr($body, $guard, strpos($body, '}', $guard) - $guard);
-		expect($block)->toContain($case['bail']);
+	$block = substr($body, $guard, strpos($body, '}', $guard) - $guard);
+	expect($block)->toContain($bail);
 
-		// the guard runs before the first write to the tree
-		$sink = strpos($body, $case['sink']);
+	// the guard runs before the first write to the tree
+	$write = strpos($body, $sink);
 
-		if ($sink !== false) {
-			expect($guard)->toBeLessThan($sink);
-		}
-	});
+	if ($write !== false) {
+		expect($guard)->toBeLessThan($write);
+	}
+})->with('tree writers');
 
-	test("$fn rejects an out-of-range tree_id before the permission lookup", function () use ($src, $fn) {
-		$body = _tree_fn_body($src, $fn);
+test('the tree writer rejects an out-of-range tree_id before the permission lookup', function (string $fn) use ($src) {
+	$body = _tree_fn_body($src, $fn);
 
-		// is_tree_allowed() caches into $_SESSION and hits the database, so a
-		// 0/negative id must fail as bad input first
-		$idcheck = strpos($body, 'if ($tree_id <= 0) {');
-		$guard   = strpos($body, 'if (!is_tree_allowed($tree_id)) {');
+	// is_tree_allowed() caches into $_SESSION and hits the database, so a
+	// 0/negative id must fail as bad input first
+	$idcheck = strpos($body, 'if ($tree_id <= 0) {');
+	$guard   = strpos($body, 'if (!is_tree_allowed($tree_id)) {');
 
-		expect($idcheck)->not->toBeFalse();
-		expect($guard)->not->toBeFalse();
-		expect($idcheck)->toBeLessThan($guard);
-	});
-}
+	expect($idcheck)->not->toBeFalse()
+		->and($guard)->not->toBeFalse()
+		->and($idcheck)->toBeLessThan($guard);
+})->with('tree writers');
