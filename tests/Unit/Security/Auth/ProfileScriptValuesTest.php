@@ -115,14 +115,10 @@ function profile_script(string $font_method) : string {
 function password_page(string $minlen) : string {
 	$GLOBALS['script_options'] = ['secpass_minlen' => $minlen];
 
-	$source = file_get_contents(dirname(__DIR__, 4) . '/auth_changepassword.php');
-
-	expect(preg_match("~\n\t\t(<div class='versionInfo'>.*?var minChars=[^\n]*\n)~s", $source, $match))->toBe(1);
-
-	$version = '1.2.32';
-
+	/* from the end of the error line, in markup, through the minimum length line */
 	ob_start();
-	eval('namespace ' . __NAMESPACE__ . '; ?>' . $match[1]);
+	cacti_fixture_source_block(dirname(__DIR__, 4) . '/auth_changepassword.php', __NAMESPACE__,
+		'~<\?php print \$errorMessage (\?>.*?var minChars=[^\n]*\n)~s', ['version' => '1.2.32']);
 
 	return ob_get_clean();
 }
@@ -174,11 +170,10 @@ test('the profile script stores each setting as it changes and the Save button d
 test('the user and group editors write the settings as literals', function (string $file, string $variable, string $option, mixed $literal) : void {
 	$GLOBALS['script_options'] = [$option => ''];
 
-	$source = file_get_contents(dirname(__DIR__, 4) . '/' . $file);
+	ob_start();
+	cacti_fixture_source_block(dirname(__DIR__, 4) . '/' . $file, __NAMESPACE__, '/var ' . $variable . '=<\?php (print .*?;)\?>;/');
 
-	expect(preg_match('/var ' . $variable . '=<\?php print (.*?);\?>;/', $source, $match))->toBe(1);
-
-	$script = 'var ' . $variable . '=' . eval('namespace ' . __NAMESPACE__ . '; return ' . $match[1] . ';') . ";\n";
+	$script = 'var ' . $variable . '=' . ob_get_clean() . ";\n";
 
 	expect(script_literal($script, $variable))->toBe($literal);
 })->with([

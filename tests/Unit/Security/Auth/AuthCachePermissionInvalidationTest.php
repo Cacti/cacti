@@ -85,31 +85,11 @@ function kill_session_var($name) {
 	$GLOBALS['auth_cache_session_kills'][] = $name;
 }
 
-$source = file_get_contents(dirname(__DIR__, 4) . '/lib/auth.php');
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
-if ($source === false) {
-	throw new \RuntimeException('Unable to read lib/auth.php for the permission invalidation test.');
+foreach (array('reset_user_perms', 'reset_group_perms', 'auth_clear_session_caches') as $function) {
+	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', $function, __NAMESPACE__);
 }
-
-if (preg_match('/function reset_user_perms\(.*?^}\R/ms', $source, $matches) !== 1) {
-	throw new \RuntimeException('Unable to extract reset_user_perms() for the permission invalidation test.');
-}
-
-$function = str_replace('function reset_user_perms(', 'function reset_user_perms_under_test(', $matches[0]);
-eval('namespace AuthCachePermissionInvalidationTest;' . $function);
-
-if (preg_match('/function reset_group_perms\(.*?^}\R/ms', $source, $matches) !== 1) {
-	throw new \RuntimeException('Unable to extract reset_group_perms() for the permission invalidation test.');
-}
-
-$function = str_replace('function reset_group_perms(', 'function reset_group_perms_under_test(', $matches[0]);
-eval('namespace AuthCachePermissionInvalidationTest;' . $function);
-
-if (preg_match('/^function auth_clear_session_caches\(.*?^}\R/ms', $source, $matches) !== 1) {
-	throw new \RuntimeException('Unable to extract auth_clear_session_caches() for the permission invalidation test.');
-}
-
-eval('namespace AuthCachePermissionInvalidationTest;' . $matches[0]);
 
 beforeEach(function () {
 	$GLOBALS['auth_cache_queries']       = array();
@@ -119,7 +99,7 @@ beforeEach(function () {
 });
 
 test('permission resets invalidate persistent authentication tokens', function () {
-	reset_user_perms_under_test(42);
+	reset_user_perms(42);
 
 	expect($GLOBALS['auth_cache_queries'])->toHaveCount(3)
 		->and($GLOBALS['auth_cache_queries'][0][0])->toBe('DELETE FROM user_auth_cache WHERE user_id = ?')
@@ -132,7 +112,7 @@ test('permission resets invalidate persistent authentication tokens', function (
 });
 
 test('permission resets still clear the current user session caches', function () {
-	reset_user_perms_under_test(7);
+	reset_user_perms(7);
 
 	expect($GLOBALS['auth_cache_session_kills'])->toBe(array(
 		'sess_user_realms',
@@ -150,7 +130,7 @@ test('permission resets still clear the current user session caches', function (
 test('permission resets run without a session from the command line', function () {
 	unset($_SESSION);
 
-	reset_user_perms_under_test(7);
+	reset_user_perms(7);
 
 	expect($GLOBALS['auth_cache_queries'])->toHaveCount(3)
 		->and($GLOBALS['auth_cache_session_kills'])->toBe(array());
@@ -166,7 +146,7 @@ test('the add_perms command line resets each user it grants to', function () {
 test('group permission resets invalidate every member token', function () {
 	$GLOBALS['auth_cache_group_users'] = array(array('user_id' => 10), array('user_id' => 11));
 
-	reset_group_perms_under_test(5);
+	reset_group_perms(5);
 
 	expect($GLOBALS['auth_cache_queries'])->toHaveCount(3)
 		->and($GLOBALS['auth_cache_queries'][0][0])->toContain('DELETE FROM user_auth_cache')
@@ -181,7 +161,7 @@ test('group permission resets invalidate every member token', function () {
 });
 
 test('empty groups do not issue invalidation queries', function () {
-	reset_group_perms_under_test(5);
+	reset_group_perms(5);
 
 	expect($GLOBALS['auth_cache_queries'])->toBe(array());
 });
