@@ -701,7 +701,7 @@ msgstr ""
 msgid "Failed to verify token"
 msgstr ""
 
-#: auth_2fa.php
+#: auth_2fa.php lib/auth.php
 msgid "2FA Verification"
 msgstr ""
 
@@ -721,7 +721,7 @@ msgstr ""
 msgid "Verify"
 msgstr ""
 
-#: auth_changepassword.php
+#: auth_changepassword.php auth_resetpassword.php
 msgid "You cannot use a previously entered password!"
 msgstr ""
 
@@ -15516,6 +15516,10 @@ msgid "Password Change Required"
 msgstr ""
 
 #: lib/auth.php
+msgid "You must verify your second factor to access this area of Cacti."
+msgstr ""
+
+#: lib/auth.php
 #, php-format
 msgid "Your account had not been used for %d days.  Accounts that are not used for %d days are disabled."
 msgstr ""
@@ -22071,6 +22075,10 @@ msgstr ""
 
 #: managers.php
 msgid "Enable Forwarding Objects"
+msgstr ""
+
+#: oauth2.php
+msgid "The OAuth2 provider did not authorize Cacti. The Cacti log has the reason."
 msgstr ""
 
 #: oauth2.php
