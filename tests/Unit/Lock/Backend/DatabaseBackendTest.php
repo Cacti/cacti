@@ -22,10 +22,10 @@ use Cacti\Lock\Exception\LockMisuse;
 use Cacti\Lock\Key;
 use Cacti\Lock\Mode;
 use Cacti\Lock\Wait;
-use Cacti\Tests\Lock\ManualClock;
-use Cacti\Tests\Lock\UnsupportedDriverPdo;
+use Cacti\Tests\Helpers\Lock\ManualClock;
+use Cacti\Tests\Helpers\Lock\UnsupportedDriverPdo;
 
-require_once dirname(__DIR__, 3) . '/Helpers/LockTestDoubles.php';
+require_once dirname(__DIR__, 3) . '/Helpers/Lock/Autoload.php';
 
 mutates(DatabaseBackend::class, SqlDialect::class, StrictErrors::class);
 
@@ -240,10 +240,10 @@ test('each dialect spells the clock, the claim and the table its own way', funct
 		->and(SqlDialect::MySql->createTable('locks'))->toBe('CREATE TABLE IF NOT EXISTS locks (key_id varchar(64) NOT NULL, key_token varchar(44) NOT NULL,'
 			. " key_expiration int(10) unsigned NOT NULL, PRIMARY KEY (key_id)) ENGINE=InnoDB COMMENT='Cacti locks'")
 		->and(SqlDialect::Sqlite->createTable('locks'))->toBe('CREATE TABLE IF NOT EXISTS locks (key_id VARCHAR(64) NOT NULL PRIMARY KEY, key_token VARCHAR(44) NOT NULL, key_expiration INTEGER NOT NULL)')
-		->and(SqlDialect::MySql->isMissingTable(Cacti\Tests\Lock\sqlstate_error('42S02', "Table 'x' doesn't exist")))->toBeTrue()
-		->and(SqlDialect::MySql->isMissingTable(Cacti\Tests\Lock\sqlstate_error('HY000', 'no such table: x')))->toBeFalse()
-		->and(SqlDialect::Sqlite->isMissingTable(Cacti\Tests\Lock\sqlstate_error('HY000', 'no such table: x')))->toBeTrue()
-		->and(SqlDialect::Sqlite->isMissingTable(Cacti\Tests\Lock\sqlstate_error('42S02', 'other')))->toBeFalse();
+		->and(SqlDialect::MySql->isMissingTable(Cacti\Tests\Helpers\Lock\SqlState::error('42S02', "Table 'x' doesn't exist")))->toBeTrue()
+		->and(SqlDialect::MySql->isMissingTable(Cacti\Tests\Helpers\Lock\SqlState::error('HY000', 'no such table: x')))->toBeFalse()
+		->and(SqlDialect::Sqlite->isMissingTable(Cacti\Tests\Helpers\Lock\SqlState::error('HY000', 'no such table: x')))->toBeTrue()
+		->and(SqlDialect::Sqlite->isMissingTable(Cacti\Tests\Helpers\Lock\SqlState::error('42S02', 'other')))->toBeFalse();
 });
 
 test('ownership is read the same when the driver returns numbers as text', function () {

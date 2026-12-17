@@ -14,7 +14,7 @@
 
 declare(strict_types = 1);
 
-namespace Cacti\Tests\Lock;
+namespace Cacti\Tests\Helpers\Lock;
 
 /**
  * A separate PHP process the lock tests start, read from, and kill.
@@ -76,7 +76,7 @@ final class LockProcess {
 	 * @param array<string, string> $env
 	 */
 	public static function holder(string $store, string $resource, string $mode, float $hold, ?float $ttl = null, array $env = []) : self {
-		$command = [PHP_BINARY, dirname(__DIR__) . '/fixtures/Lock/lock_holder.php', $store, $resource, $mode, (string) $hold];
+		$command = [PHP_BINARY, dirname(__DIR__, 2) . '/fixtures/Lock/lock_holder.php', $store, $resource, $mode, (string) $hold];
 
 		if ($ttl !== null) {
 			$command[] = (string) $ttl;
@@ -192,27 +192,4 @@ final class LockProcess {
 			}
 		}
 	}
-}
-
-/**
- * Connection settings for the disposable lock test database, or null when
- * the tests run without one.
- *
- * @return array{dsn: string, user: string, password: string}|null
- */
-function lock_test_database() : ?array {
-	$dsn  = getenv('CACTI_LOCK_DB_DSN');
-	$file = getenv('CACTI_LOCK_DB_PASSWORD_FILE');
-
-	if ($dsn === false || $dsn === '' || $file === false || !is_readable($file)) {
-		return null;
-	}
-
-	return ['dsn' => $dsn, 'user' => (string) getenv('CACTI_LOCK_DB_USER'), 'password' => trim((string) file_get_contents($file))];
-}
-
-function lock_test_pdo() : \PDO {
-	$db = lock_test_database() ?? throw new \RuntimeException('No lock test database');
-
-	return new \PDO($db['dsn'], $db['user'], $db['password'], [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
 }

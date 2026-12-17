@@ -20,9 +20,9 @@ use Cacti\Lock\Exception\LockMisuse;
 use Cacti\Lock\Key;
 use Cacti\Lock\Mode;
 use Cacti\Lock\Wait;
-use Cacti\Tests\Lock\NamedLockServer;
+use Cacti\Tests\Helpers\Lock\NamedLockServer;
 
-require_once dirname(__DIR__, 3) . '/Helpers/LockTestDoubles.php';
+require_once dirname(__DIR__, 3) . '/Helpers/Lock/Autoload.php';
 
 mutates(NamedLockBackend::class);
 

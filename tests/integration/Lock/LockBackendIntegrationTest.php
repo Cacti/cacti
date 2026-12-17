@@ -26,13 +26,12 @@ use Cacti\Lock\Backend\DatabaseBackend;
 use Cacti\Lock\Key;
 use Cacti\Lock\Mode;
 use Cacti\Lock\Wait;
-use Cacti\Tests\Lock\LockProcess;
-use function Cacti\Tests\Lock\lock_test_database;
-use function Cacti\Tests\Lock\lock_test_pdo;
+use Cacti\Tests\Helpers\Lock\LockProcess;
+use Cacti\Tests\Helpers\Lock\TestDatabase;
 
 require_once dirname(__DIR__, 3) . '/include/vendor/autoload.php';
-require_once dirname(__DIR__, 2) . '/Helpers/LockProcess.php';
 require_once dirname(__DIR__, 3) . '/lib/CactiProcessLock.php';
+require_once dirname(__DIR__, 2) . '/Helpers/Lock/Autoload.php';
 
 function lock_integration_env() : array {
 	static $dir = null;
@@ -47,7 +46,7 @@ function lock_integration_resource() : string {
 }
 
 function lock_integration_requires(string $store) : void {
-	if (in_array($store, ['database', 'named'], true) && lock_test_database() === null) {
+	if (in_array($store, ['database', 'named'], true) && TestDatabase::settings() === null) {
 		test()->markTestSkipped('No lock test database (CACTI_LOCK_DB_DSN)');
 	}
 }
@@ -136,7 +135,7 @@ test('refreshing keeps a database lock past its first lifetime', function () {
 
 test('the process lock table created by the installer works with the native store', function () {
 	lock_integration_requires('database');
-	$pdo = lock_test_pdo();
+	$pdo = TestDatabase::connect();
 	$pdo->exec('DROP TABLE IF EXISTS process_locks');
 
 	$schema = (string) file_get_contents(dirname(__DIR__, 3) . '/cacti.sql');
@@ -144,7 +143,7 @@ test('the process lock table created by the installer works with the native stor
 	$pdo->exec($ddl[0]);
 
 	$first  = CactiProcessLock::fromPdo($pdo, 'poller', 'master', 1);
-	$second = CactiProcessLock::fromPdo(lock_test_pdo(), 'poller', 'master', 1);
+	$second = CactiProcessLock::fromPdo(TestDatabase::connect(), 'poller', 'master', 1);
 
 	expect($first->acquire())->toBeTrue()
 		->and($second->acquire())->toBeFalse();
@@ -158,7 +157,7 @@ test('the process lock table created by the installer works with the native stor
 
 test('a row left by the previous lock implementation is honoured until it expires, then taken over', function () {
 	lock_integration_requires('database');
-	$pdo     = lock_test_pdo();
+	$pdo     = TestDatabase::connect();
 	$backend = new DatabaseBackend($pdo, 'process_locks', 30.0);
 	$key     = Key::named(CactiProcessLock::key('poller', 'master', 2));
 
@@ -177,7 +176,7 @@ test('a row left by the previous lock implementation is honoured until it expire
 
 test('one claim statement takes a free row, keeps a held one and takes over a lapsed one', function (string $assignment) {
 	lock_integration_requires('database');
-	$pdo     = lock_test_pdo();
+	$pdo     = TestDatabase::connect();
 
 	if ($assignment === 'simultaneous') {
 		// SIMULTANEOUS_ASSIGNMENT is a MariaDB sql_mode; MySQL rejects it.
@@ -212,7 +211,7 @@ test('one claim statement takes a free row, keeps a held one and takes over a la
 
 test('the database backend creates its table on a real server, but not inside a transaction', function () {
 	lock_integration_requires('database');
-	$pdo     = lock_test_pdo();
+	$pdo     = TestDatabase::connect();
 	$pdo->exec('DROP TABLE IF EXISTS cacti_locks_it');
 	$backend = new DatabaseBackend($pdo, 'cacti_locks_it');
 	$key     = Key::named(lock_integration_resource());
