@@ -1162,7 +1162,7 @@ function data_input_whitelist_check(int $data_input_id) : bool {
 		$data_input_whitelist = data_input_whitelist_read(CACTI_WHITELIST);
 
 		if ($data_input_whitelist === false) {
-			cacti_log('ERROR: Input whitelist file ' . CACTI_WHITELIST . ' is missing or cannot be read.  Data Collection will not run.  Run CLI command php cli/input_whitelist.php --update to remediate.');
+			cacti_log('ERROR: Input whitelist file ' . CACTI_WHITELIST . ' is missing or not valid.  Data Collection will not run.  Run CLI command php cli/input_whitelist.php --update to remediate.');
 
 			return false;
 		}
