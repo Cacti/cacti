@@ -34,7 +34,7 @@ cacti_rrd_health_fixture(function (int $id): void {
 		}
 	};
 	$health = static function () use ($id): void {
-		$report = CactiRRDHealth::inspect($id, intervals: 4);
+		$report = CactiRRDHealth::inspect($id, null, intervals: 4);
 
 		if ($report['findings'] || $report['series']['in']['value'] !== 0.0 || $report['series']['out']['known'] !== 0) {
 			throw new RuntimeException('Unexpected health report');

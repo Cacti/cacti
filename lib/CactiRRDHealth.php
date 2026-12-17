@@ -53,16 +53,14 @@ final class CactiRRDHealth {
 			return false;
 		}
 
-		if (!CACTI_CLI || isset($_SESSION[SESS_USER_ID])) {
-			$user = (int) ($_SESSION[SESS_USER_ID] ?? 0);
+		$user = self::sessionUser();
 
-			if ($user < 1 || ($source['host_id'] && !is_device_allowed((int) $source['host_id'], $user))) {
-				return false;
-			}
+		if ($user !== null && ($user < 1 || ($source['host_id'] && !is_device_allowed((int) $source['host_id'], $user)))) {
+			return false;
 		}
 
 		return $registry->register($plugin . '.rrd_' . $local_data_id,
-			static fn (): string => self::inspect($local_data_id)['reason'], [
+			static fn (): string => self::inspect($local_data_id, null)['reason'], [
 				'observed'                 => ['healthy', __('OK')],
 				'zero'                     => ['healthy', __('OK')],
 				'unknown'                  => ['unknown', __('Unknown')],
@@ -83,18 +81,30 @@ final class CactiRRDHealth {
 			]);
 	}
 
+	/** Only a command without a session identity may read as the collector. */
+	private static function sessionUser(): ?int {
+		if (!array_key_exists(SESS_USER_ID, $_SESSION ?? [])) {
+			return CACTI_CLI ? null : 0;
+		}
+
+		$id = $_SESSION[SESS_USER_ID];
+
+		return is_int($id) || is_string($id) ? (int) filter_var($id, FILTER_VALIDATE_INT) : 0;
+	}
+
 	/**
 	 * Inspect the file as visible to this user and collector. Only the scheduled
 	 * CactiHealth worker should run this during a support snapshot refresh.
 	 *
 	 * @param int          $local_data_id Local source ID, never a file path.
+	 * @param ?int         $user_id       Viewer or report owner, null only for a collector CLI job.
 	 * @param list<string> $names         Select named series, or all if empty.
 	 * @param int          $intervals     Look back 2 to 120 polling intervals.
 	 *
 	 * @return Report An error reason or a snapshot with per-series coverage.
 	 *                Unknown and missing values never count as known zeros.
 	 */
-	public static function inspect(int $local_data_id, array $names = [], int $intervals = 12): array {
+	public static function inspect(int $local_data_id, ?int $user_id, array $names = [], int $intervals = 12): array {
 		$now    = Clock::get()->now()->getTimestamp();
 		$report = [
 			'local_data_id' => $local_data_id, 'observed_at' => $now, 'reason' => 'invalid_request',
@@ -113,8 +123,16 @@ final class CactiRRDHealth {
 			}
 		}
 
+		$session = self::sessionUser();
+
+		if ($session !== null && $session !== $user_id) {
+			$report['reason'] = 'access_denied';
+
+			return $report;
+		}
+
 		try {
-			$info = CactiRRD::info($local_data_id, flush: false);
+			$info = CactiRRD::info($local_data_id, $user_id, flush: false);
 
 			if ($info->error !== null) {
 				$report['reason'] = $info->error;
@@ -159,7 +177,7 @@ final class CactiRRDHealth {
 					WHERE local_data_id = ? LIMIT 1', [$local_data_id], '', false) ? true : null;
 			}
 
-			$data = CactiRRD::fetch($local_data_id, $report['start'], $now, (int) $info->step, flush: false);
+			$data = CactiRRD::fetch($local_data_id, $user_id, $report['start'], $now, (int) $info->step, flush: false);
 
 			if ($data->error !== null) {
 				$report['reason'] = $data->error;
@@ -233,7 +251,7 @@ final class CactiRRDHealth {
 	 *
 	 * @return list<Finding> Stable components, names or indices and changed fields.
 	 */
-	private static function findings(CactiRRDInfo $info, array $definition): array {
+	private static function findings(CactiRRDInfoResult $info, array $definition): array {
 		$file     = ['step' => $info->step, 'ds' => $info->ds, 'rra' => $info->rra, 'filename' => ''];
 		$diff     = rrdtool_compare_definitions($info->local_data_id, $file, $definition, false);
 		$findings = [];

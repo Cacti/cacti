@@ -10,20 +10,21 @@ inspection and repair tools continue to use `rrdtool_cacti_compare()`.
 ```php
 require_once CACTI_PATH_LIBRARY . '/CactiRRDHealth.php';
 
-$report = CactiRRDHealth::inspect($localDataId, ['in', 'out'], 4);
+$report = CactiRRDHealth::inspect($localDataId, $userId, ['in', 'out'], 4);
 foreach ($report['series'] as $name => $sample) {
     $lastKnown[$name] = $sample['last_known'];
     $coverage[$name] = $sample['coverage'];
 }
 ```
 
-Pass a positive local data source ID, a list of up to 32 RRDtool names
-(empty selects all) and 2–120 intervals (default 12). Repeated names share
-one result. No file path or alternate user can be supplied. Permissions and
-collector scope follow CactiRRD. An authenticated caller needs device access,
-a remote collector can read only its own sources, and a sessionless CLI
-command runs with the local collector's privileges. Never use the CLI path
-to bypass an interactive caller's permissions.
+Pass a positive local data source ID and the authenticated viewer's ID.
+A scheduled report supplies its owner's ID. Only a CLI collector job
+without a user session may pass `null`. A mismatched or invalid session
+returns `access_denied`. Device permissions and collector boundaries
+follow CactiRRD. Remote collectors can read only their own sources.
+
+Select up to 32 RRDtool names (empty selects all) and 2–120 intervals
+(default 12). Repeated names share one result. File paths are never inputs.
 
 All times are integer Unix seconds. `observed_at` is the observation time.
 `last_update` is the file's last update even if every value was unknown.

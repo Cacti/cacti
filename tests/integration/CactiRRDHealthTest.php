@@ -16,7 +16,7 @@ require_once dirname(__DIR__) . '/fixtures/Core/Rrd/HealthSeries.php';
 
 test('the last file update is not a known sample for every series', function () {
 	cacti_rrd_health_fixture(function ($id, $path, $db, $clock) {
-		$result = CactiRRDHealth::inspect($id, intervals: 4);
+		$result = CactiRRDHealth::inspect($id, null, intervals: 4);
 		expect($result['findings'])->toBe([])
 			->and($result['reason'])->toBe('unknown')
 			->and($result['last_update'])->toBe(1704067440)
@@ -28,27 +28,27 @@ test('the last file update is not a known sample for every series', function () 
 			->and($result['observed'])->toBe(4)
 			->and($result['series']['in'])->toBe(['reason' => 'zero', 'last_known' => 1704067440, 'value' => 0.0, 'known' => 3, 'coverage' => 0.75])
 			->and($result['series']['out'])->toBe(['reason' => 'unknown', 'last_known' => null, 'value' => null, 'known' => 0, 'coverage' => 0.0])
-			->and(CactiRRDHealth::inspect($id, ['in'], 2)['reason'])->toBe('zero')
-			->and(CactiRRDHealth::inspect($id, ['absent'], 120)['reason'])->toBe('missing_series');
+			->and(CactiRRDHealth::inspect($id, null, ['in'], 2)['reason'])->toBe('zero')
+			->and(CactiRRDHealth::inspect($id, null, ['absent'], 120)['reason'])->toBe('missing_series');
 
 		$clock->sleep(119);
-		$latest = CactiRRDHealth::inspect($id, ['in']);
+		$latest = CactiRRDHealth::inspect($id, null, ['in']);
 		expect($latest['reason'])->toBe('unknown')
 			->and($latest['series']['in']['last_known'])->toBe(1704067440);
 
 		$clock->sleep(1);
-		expect(CactiRRDHealth::inspect($id, ['in'])['reason'])->toBe('stale');
+		expect(CactiRRDHealth::inspect($id, null, ['in'])['reason'])->toBe('stale');
 		expect(rrdtool_execute(['update', $path, '1704067500:U:U', '1704067560:12:1'], false, RRDTOOL_OUTPUT_BOOLEAN))->toBeTrue();
-		expect(CactiRRDHealth::inspect($id)['reason'])->toBe('observed');
+		expect(CactiRRDHealth::inspect($id, null)['reason'])->toBe('observed');
 
 		$clock->sleep(240);
-		$expired = CactiRRDHealth::inspect($id, intervals: 2);
+		$expired = CactiRRDHealth::inspect($id, null, intervals: 2);
 		expect($expired['reason'])->toBe('stale')
 			->and($expired['series']['in']['last_known'])->toBeNull()
 			->and($expired['update_status'])->toBe('stale');
 
 		$clock->modify('-300 seconds');
-		expect(CactiRRDHealth::inspect($id)['reason'])->toBe('clock_skew');
+		expect(CactiRRDHealth::inspect($id, null)['reason'])->toBe('clock_skew');
 	});
 });
 
@@ -60,7 +60,7 @@ test('structural diagnostics preserve both file bytes and the unpropagated heart
 		$db->prepare("UPDATE data_template_rrd SET data_source_name = 'other' WHERE local_data_id = ? AND data_source_name = 'out'")->execute([$id]);
 		$db->exec('UPDATE data_source_profiles SET heartbeat = 120 WHERE id = 1');
 		$db->exec('UPDATE data_source_profiles_rra SET steps = 2, `rows` = 20 WHERE data_source_profile_id = 1');
-		$result = CactiRRDHealth::inspect($id);
+		$result = CactiRRDHealth::inspect($id, null);
 		expect($result['reason'])->toBe('structure_mismatch')
 			->and($result['interval'])->toBe(120)
 			->and($result['findings'])->toContain(
@@ -87,7 +87,7 @@ test('structural diagnostics preserve both file bytes and the unpropagated heart
 			->and($diff['ds']['in'])->toHaveKeys(['type', 'minimal_heartbeat']);
 
 		$db->exec('DELETE FROM data_source_profiles_cf WHERE data_source_profile_id = 1');
-		expect(CactiRRDHealth::inspect($id)['reason'])->toBe('definition_unavailable');
+		expect(CactiRRDHealth::inspect($id, null)['reason'])->toBe('definition_unavailable');
 	});
 });
 
@@ -96,43 +96,43 @@ test('deferred writes, inaccessible storage and failure recovery leave the queue
 		global $config;
 		$before                                         = hash_file('sha256', $path);
 		$config[OPTIONS_CLI]['boost_rrd_update_enable'] = 'on';
-		expect(CactiRRDHealth::inspect($id)['reason'])->toBe('pending_unknown');
+		expect(CactiRRDHealth::inspect($id, null)['reason'])->toBe('pending_unknown');
 		$db->prepare("INSERT INTO poller_output_boost (local_data_id, output) VALUES (?, '42')")->execute([$id]);
-		$report = CactiRRDHealth::inspect($id);
+		$report = CactiRRDHealth::inspect($id, null);
 		expect($report['reason'])->toBe('pending_writes')
 			->and($report['pending'])->toBeTrue()
 			->and($report['last_update'])->toBe(1704067440)
 			->and($report['series']['in']['value'])->toBe(0.0);
 
 		$config[OPTIONS_CLI]['storage_location'] = '1';
-		expect(CactiRRDHealth::inspect($id)['reason'])->toBe('non_flushing_unavailable');
+		expect(CactiRRDHealth::inspect($id, null)['reason'])->toBe('non_flushing_unavailable');
 		$config[OPTIONS_CLI]['storage_location'] = '';
 		$old                                     = getenv('RRDCACHED_ADDRESS');
 
 		try {
 			putenv('RRDCACHED_ADDRESS=unix:/unreachable.sock');
-			expect(CactiRRDHealth::inspect($id)['reason'])->toBe('non_flushing_unavailable');
+			expect(CactiRRDHealth::inspect($id, null)['reason'])->toBe('non_flushing_unavailable');
 		} finally {
 			putenv($old === false ? 'RRDCACHED_ADDRESS' : 'RRDCACHED_ADDRESS=' . $old);
 		}
 
 		$db->exec('UPDATE host SET poller_id = 501 WHERE id = 9');
-		expect(CactiRRDHealth::inspect($id)['reason'])->toBe(POLLER_ID > 1 ? 'wrong_collector' : 'pending_writes');
+		expect(CactiRRDHealth::inspect($id, null)['reason'])->toBe(POLLER_ID > 1 ? 'wrong_collector' : 'pending_writes');
 		$db->prepare('UPDATE host SET poller_id = ? WHERE id = 9')->execute([POLLER_ID]);
 
 		$_SESSION[SESS_USER_ID] = 0;
-		expect(CactiRRDHealth::inspect($id)['reason'])->toBe('access_denied');
+		expect(CactiRRDHealth::inspect($id, null)['reason'])->toBe('access_denied');
 		unset($_SESSION[SESS_USER_ID]);
 
 		rename($path, $path . '.bak');
-		expect(CactiRRDHealth::inspect($id)['reason'])->toBe('missing_file');
+		expect(CactiRRDHealth::inspect($id, null)['reason'])->toBe('missing_file');
 		CactiFilesystem::dumpFile($path, 'corrupt');
-		expect(CactiRRDHealth::inspect($id)['reason'])->toBe('read_failed');
+		expect(CactiRRDHealth::inspect($id, null)['reason'])->toBe('read_failed');
 		rename($path . '.bak', $path);
 
 		$query = $db->prepare('SELECT output FROM poller_output_boost WHERE local_data_id = ?');
 		$query->execute([$id]);
-		expect(CactiRRDHealth::inspect($id))->toBe($report)
+		expect(CactiRRDHealth::inspect($id, null))->toBe($report)
 			->and($query->fetchAll(PDO::FETCH_COLUMN))->toBe(['42'])
 			->and(hash_file('sha256', $path))->toBe($before);
 	});
@@ -141,7 +141,7 @@ test('deferred writes, inaccessible storage and failure recovery leave the queue
 test('malformed series selections and excessive windows do not start reads', function () {
 	foreach ([[0], [1, [], 1], [1, [], 121], [1, ['']], [1, ['bad name']], [1, [false]],
 		[1, [2 => 'in']], [1, array_fill(0, 33, 'in')]] as $args) {
-		expect(CactiRRDHealth::inspect(...$args)['reason'])->toBe('invalid_request');
+		expect(CactiRRDHealth::inspect(array_shift($args), null, ...$args)['reason'])->toBe('invalid_request');
 	}
 });
 
@@ -155,8 +155,33 @@ test('a diagnostic plugin registers only visible sources and publishes the same 
 			->and(CactiRRDHealth::register($health, 'sample', $id))->toBeFalse()
 			->and($health->probe('sample.rrd_' . $id))->toBe('unknown');
 
-		$_SESSION[SESS_USER_ID] = 0;
-		expect(CactiRRDHealth::register($health, 'other', $id))->toBeFalse();
+		foreach ([0, null, '3extra', true, []] as $invalid) {
+			$_SESSION[SESS_USER_ID] = $invalid;
+			expect(CactiRRDHealth::register($health, 'other', $id))->toBeFalse()
+				->and(CactiRRDHealth::inspect($id, null)['reason'])->toBe('access_denied');
+		}
+
+		$_SESSION[SESS_USER_ID] = '3';
+		expect(fn () => $health->probe('sample.rrd_' . $id))->toThrow(RuntimeException::class, 'FORBIDDEN');
+		expect(CactiRRDHealth::inspect($id, 1)['reason'])->toBe('access_denied');
+
+		if ($db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') {
+			global $config;
+			$config[OPTIONS_CLI]['graph_auth_method'] = 3;
+			$_SESSION[OPTIONS_USER]['hide_disabled']  = '';
+			$db->exec('UPDATE user_auth SET policy_hosts = 2, policy_graphs = 2, policy_graph_templates = 2 WHERE id = 3');
+			expect(CactiRRDHealth::inspect($id, 3)['reason'])->toBe('access_denied')
+				->and(CactiRRDHealth::register($health, 'viewer', $id))->toBeFalse();
+			$db->exec('INSERT INTO user_auth_perms (user_id, item_id, type) VALUES (3, 9, 3)');
+			expect(CactiRRDHealth::register($health, 'viewer', $id))->toBeTrue()
+				->and(CactiRRDHealth::inspect($id, 3)['reason'])->toBe('unknown');
+			$db->exec('DELETE FROM user_auth_perms WHERE user_id = 3 AND item_id = 9 AND type = 3');
+			unset($_SESSION[SESS_USER_ID]);
+			expect(CactiRRDHealth::inspect($id, 3)['reason'])->toBe('access_denied');
+			$_SESSION[SESS_USER_ID] = 3;
+			expect(CactiRRDHealth::register($health, 'revoked', $id))->toBeFalse();
+		}
+
 		unset($_SESSION[SESS_USER_ID]);
 
 		unlink($path);
@@ -175,11 +200,11 @@ test('an excessive file or definition fails before fetching samples', function (
 			$create[] = 'DS:v' . $n . ':GAUGE:60:0:U';
 		}
 
-		expect(CactiRRDHealth::inspect($id)['reason'])->toBe('limit_exceeded');
+		expect(CactiRRDHealth::inspect($id, null)['reason'])->toBe('limit_exceeded');
 		unlink($path);
 		$create[] = 'RRA:AVERAGE:0.5:1:60';
 		expect(rrdtool_execute($create, false, RRDTOOL_OUTPUT_BOOLEAN))->toBeTrue()
-			->and(CactiRRDHealth::inspect($id)['reason'])->toBe('limit_exceeded');
+			->and(CactiRRDHealth::inspect($id, null)['reason'])->toBe('limit_exceeded');
 	});
 });
 
@@ -187,12 +212,12 @@ test('a rejected fetch leaves metadata available and a subsequent read recovers'
 	cacti_rrd_health_fixture(function ($id, $path, $db) {
 		global $config;
 		$config[OPTIONS_CLI]['poller_interval'] = 86400;
-		$result                                 = CactiRRDHealth::inspect($id, intervals: 120);
+		$result                                 = CactiRRDHealth::inspect($id, null, intervals: 120);
 		expect($result['reason'])->toBe('limit_exceeded')
 			->and($result['last_update'])->toBe(1704067440)
 			->and($result['series'])->toBe([]);
 		$config[OPTIONS_CLI]['poller_interval'] = 60;
-		expect(CactiRRDHealth::inspect($id, ['in'])['reason'])->toBe('zero');
+		expect(CactiRRDHealth::inspect($id, null, ['in'])['reason'])->toBe('zero');
 	});
 });
 
@@ -207,7 +232,7 @@ test('a failed definition lookup cannot leak diagnostics or poison later reads',
 					throw new RuntimeException('private definition diagnostic');
 				}
 			};
-			$result = CactiRRDHealth::inspect($id);
+			$result = CactiRRDHealth::inspect($id, null);
 			expect($result['reason'])->toBe('read_failed')
 				->and($result['series'])->toBe([])
 				->and(json_encode($result))->not->toContain('private definition diagnostic');
@@ -215,6 +240,6 @@ test('a failed definition lookup cannot leak diagnostics or poison later reads',
 			$data_source_types = $saved;
 		}
 
-		expect(CactiRRDHealth::inspect($id, ['in'])['reason'])->toBe('zero');
+		expect(CactiRRDHealth::inspect($id, null, ['in'])['reason'])->toBe('zero');
 	});
 });
