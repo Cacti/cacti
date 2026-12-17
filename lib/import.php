@@ -2874,10 +2874,10 @@ function xml_detect_ignorable_hash_cache($hash, &$xml_array) {
 		'fc64b99742ec417cc424dbf8c7692d36'
 	);
 
-	// Leave system data input methods alone
-	if (array_search($hash, $system_hashes) !== false) {
+	// Leave system data input methods alone; one without fields is exported with an empty element
+	if (array_search($hash, $system_hashes) !== false && isset($xml_array['fields']) && is_array($xml_array['fields'])) {
 		foreach($xml_array['fields'] as $input_hash => $field) {
-			if ($field['type_code'] == 'snmp_port') {
+			if (is_array($field) && isset($field['type_code']) && $field['type_code'] == 'snmp_port') {
 				$parsed_hash = parse_xml_hash($input_hash);
 
 				if ($parsed_hash === false) {
