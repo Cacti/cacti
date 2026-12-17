@@ -15619,6 +15619,15 @@ msgid "Access Denied!  Login is unavailable because of a directory configuration
 msgstr ""
 
 #: lib/auth.php
+msgid "Cacti LDAP Directory Error"
+msgstr ""
+
+#: lib/auth.php
+#, php-format
+msgid "Cacti could not search the LDAP directory configured for %s because the directory server is unreachable or the LDAP configuration is wrong.  No LDAP user can log in until it is corrected.  Directory response: %s"
+msgstr ""
+
+#: lib/auth.php
 msgid "Access Denied!  No password provided by user."
 msgstr ""
 
