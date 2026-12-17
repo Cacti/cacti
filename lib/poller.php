@@ -102,7 +102,7 @@ function exec_poll_php($command, $using_proc_function, $pipes, $proc_fd) {
 	/* execute the old fashion way */
 	} else {
 		/* formulate command */
-		$command = read_config_option('path_php_binary') . ' ' . $command;
+		$command = cacti_escapeshellcmd(read_config_option('path_php_binary')) . ' ' . $command;
 
 		if (function_exists('popen')) {
 			if ($config['cacti_server_os'] == 'unix')  {
