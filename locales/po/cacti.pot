@@ -45,7 +45,7 @@ msgid "Honorable Mentions"
 msgstr ""
 
 #: about.php
-msgid "Contributors to Documentation, QA, Packaging, the Forums and our YouTube page."
+msgid "Contributors to Code, Documentation, Translations, QA, Packaging, the Forums and our YouTube page."
 msgstr ""
 
 #: about.php
@@ -53,7 +53,7 @@ msgid "Emeritus Members"
 msgstr ""
 
 #: about.php
-msgid "Members of the original Cacti Group that have since moved on in their careers.  We continue to wish them the best."
+msgid "Former members of the Cacti Group and longtime contributors.  We are grateful for everything they have given to Cacti."
 msgstr ""
 
 #: about.php
