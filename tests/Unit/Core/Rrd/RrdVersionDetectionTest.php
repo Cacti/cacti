@@ -1,5 +1,5 @@
 <?php
-// Copyright (C) 2026 The Cacti Group. GPL-2.0-or-later.
+// Copyright (C) 2004-2026 The Cacti Group. GPL-2.0-or-later.
 
 function rrd_version_detection_fixture() {
 	$fixture = dirname(__DIR__, 3) . '/fixtures/Core/Rrd/VersionDetection.php';

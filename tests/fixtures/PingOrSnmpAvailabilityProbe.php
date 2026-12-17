@@ -1,5 +1,5 @@
 <?php
-// Copyright (C) 2026 The Cacti Group. Licensed under GPL-2.0-or-later.
+// Copyright (C) 2004-2026 The Cacti Group. Licensed under GPL-2.0-or-later.
 require_once dirname(__DIR__, 2) . '/include/global_constants.php';
 require_once dirname(__DIR__, 2) . '/lib/ping.php';
 
