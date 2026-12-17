@@ -4,3 +4,6 @@ run_php_probe tests/fixtures/Core/PackageInspectionRejects.php '^(lib/CactiPacka
 for mode in trusted untrusted; do
 	run_php_probe tests/fixtures/Core/PackageVerifyCommand.php '^(cli/import_package\.php|tests/fixtures/Core/PackageVerifyCommand\.php)' "$mode" probe
 done
+for mode in flag info-flag help; do
+	run_php_probe tests/fixtures/Core/PackageVerifyCommand.php '^(cli/import_package\.php|tests/fixtures/Core/PackageVerifyCommand\.php)' "$mode"
+done
