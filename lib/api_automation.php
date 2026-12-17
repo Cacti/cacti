@@ -1662,6 +1662,11 @@ function duplicate_automation_graph_rules($_id, $_title) {
 	global $fields_automation_graph_rules_edit1, $fields_automation_graph_rules_edit2, $fields_automation_graph_rules_edit3;
 
 	$rule        = db_fetch_row_prepared('SELECT * FROM automation_graph_rules WHERE id = ?', array($_id));
+
+	if (!cacti_sizeof($rule)) {
+		return;
+	}
+
 	$match_items = db_fetch_assoc_prepared('SELECT * FROM automation_match_rule_items WHERE rule_id = ? AND rule_type = ?', array($_id, AUTOMATION_RULE_TYPE_GRAPH_MATCH));
 	$rule_items  = db_fetch_assoc_prepared('SELECT * FROM automation_graph_rule_items WHERE rule_id = ?', array($_id));
 
@@ -1680,6 +1685,11 @@ function duplicate_automation_graph_rules($_id, $_title) {
 	$save['id'] = 0;
 	$rule_id = sql_save($save, 'automation_graph_rules');
 
+	/* never attach the copied items to rule id 0 */
+	if (empty($rule_id)) {
+		return;
+	}
+
 	/* create new match items */
 	if (cacti_sizeof($match_items) > 0) {
 		foreach ($match_items as $match_item) {
@@ -1687,6 +1697,10 @@ function duplicate_automation_graph_rules($_id, $_title) {
 			$save['id'] = 0;
 			$save['rule_id'] = $rule_id;
 			$match_item_id = sql_save($save, 'automation_match_rule_items');
+
+			if (empty($match_item_id)) {
+				cacti_log('WARNING: Rule[' . $rule_id . '] could not copy automation_match_rule_items item ' . $match_item['id'], false, 'AUTOM8');
+			}
 		}
 	}
 
@@ -1697,6 +1711,10 @@ function duplicate_automation_graph_rules($_id, $_title) {
 			$save['id'] = 0;
 			$save['rule_id'] = $rule_id;
 			$rule_item_id = sql_save($save, 'automation_graph_rule_items');
+
+			if (empty($rule_item_id)) {
+				cacti_log('WARNING: Rule[' . $rule_id . '] could not copy automation_graph_rule_items item ' . $rule_item['id'], false, 'AUTOM8');
+			}
 		}
 	}
 }
@@ -1715,6 +1733,11 @@ function duplicate_automation_tree_rules($_id, $_title) {
 	global $fields_automation_tree_rules_edit1, $fields_automation_tree_rules_edit2, $fields_automation_tree_rules_edit3;
 
 	$rule        = db_fetch_row_prepared('SELECT * FROM automation_tree_rules WHERE id = ?', array($_id));
+
+	if (!cacti_sizeof($rule)) {
+		return;
+	}
+
 	$match_items = db_fetch_assoc_prepared('SELECT * FROM automation_match_rule_items WHERE rule_id = ? AND rule_type = ?', array($_id, AUTOMATION_RULE_TYPE_TREE_MATCH));
 	$rule_items  = db_fetch_assoc_prepared('SELECT * FROM automation_tree_rule_items WHERE rule_id = ?', array($_id));
 
@@ -1733,6 +1756,11 @@ function duplicate_automation_tree_rules($_id, $_title) {
 	$save['id'] = 0;
 	$rule_id = sql_save($save, 'automation_tree_rules');
 
+	/* never attach the copied items to rule id 0 */
+	if (empty($rule_id)) {
+		return;
+	}
+
 	/* create new match items */
 	if (cacti_sizeof($match_items) > 0) {
 		foreach ($match_items as $rule_item) {
@@ -1740,6 +1768,10 @@ function duplicate_automation_tree_rules($_id, $_title) {
 			$save['id'] = 0;
 			$save['rule_id'] = $rule_id;
 			$rule_item_id = sql_save($save, 'automation_match_rule_items');
+
+			if (empty($rule_item_id)) {
+				cacti_log('WARNING: Rule[' . $rule_id . '] could not copy automation_match_rule_items item ' . $rule_item['id'], false, 'AUTOM8');
+			}
 		}
 	}
 
@@ -1753,6 +1785,10 @@ function duplicate_automation_tree_rules($_id, $_title) {
 			$save['id'] = 0;
 			$save['rule_id'] = $rule_id;
 			$rule_item_id = sql_save($save, 'automation_tree_rule_items');
+
+			if (empty($rule_item_id)) {
+				cacti_log('WARNING: Rule[' . $rule_id . '] could not copy automation_tree_rule_items item ' . $rule_item['id'], false, 'AUTOM8');
+			}
 		}
 	}
 }
