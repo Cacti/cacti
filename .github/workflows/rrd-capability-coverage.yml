@@ -18,6 +18,7 @@ on:
       - 'tests/Unit/Security/Session/SessionHandlerGcTest.php'
       - 'tests/Unit/Core/Rrd/RrdNativeUpdateCapabilitiesTest.php'
       - 'tests/Unit/Core/Rrd/RrdVersionCheckReuseTest.php'
+      - 'tests/Unit/Core/Rrd/RrdAcknowledgementResponseFileTest.php'
       - 'tests/e2e/boost/**'
       - 'tests/fixtures/Core/Boost*'
       - 'tests/fixtures/Core/Rrd/**'
@@ -130,6 +131,7 @@ jobs:
             Unit/Core/Boost/BoostPollerCoordinationBehaviorTest.php \
             Unit/Core/Boost/BoostPollerDrainBehaviorTest.php \
             Unit/Core/Boost/BoostPollerOutputBehaviorTest.php \
+            Unit/Core/Rrd/RrdAcknowledgementResponseFileTest.php \
             Unit/Security/Session/SessionHandlerGcTest.php \
             integration/BoostProcessTableMariaDbTest.php
       - name: Exercise a lost database connection
