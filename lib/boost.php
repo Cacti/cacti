@@ -2229,7 +2229,8 @@ function boost_rrdtool_function_create(int $local_data_id, bool $show_source, mi
  * @param string &$rrd_update_values  The values to update the RRD file with (passed by reference).
  * @param mixed  $rrdtool_pipe        Optional. The RRDTool pipe resource for communication.
  *
- * @return string Returns 'OK' on successful update or if the RRD file is invalid or missing.
+ * @return string 'OK' when the samples were stored or can be dropped because the data source was removed
+ *                or its folder is refused, otherwise the error, so that the caller keeps the samples.
  */
 function boost_rrdtool_function_update(int $local_data_id, string $rrd_path, string $rrd_update_template, string &$rrd_update_values, mixed $rrdtool_pipe = null) : string {
 	/* check for an empty rrd_path
