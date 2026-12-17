@@ -1335,27 +1335,23 @@ function boost_poller_owned_local_data_ids($local_data_ids, $poller_id, $conn = 
 }
 
 /**
- * Handles the on-demand poller boost functionality for Cacti. This function processes the results
- * of a poller run and inserts the data into the `poller_output_boost` table. It ensures that the
- * data is inserted in a way that avoids exceeding the maximum allowed packet size for SQL
- * queries. Additionally, it manages error handling and configuration options related to the boost
- * functionality. Used as part of Cacti's lib functionality.
+ * Decides whether process_poller_output() writes the RRDfiles directly or leaves the samples to
+ * Boost. While Boost is enabled, which a Remote Data Collector always treats it as, the
+ * collectors already write every sample to poller_output_boost, so nothing is written here and
+ * Boost owns the samples unless boost_check_correct_enabled() fails. When Boost was just turned
+ * off on the Main Poller and its buffer or retry queue still holds samples, the samples are
+ * copied to poller_output_boost so poller_boost.php writes them in order. Used as part of
+ * Cacti's lib functionality.
  *
- * @param mixed &$results An array of poller results, where each result contains: - 'local_data_id':
- *   The ID of the local data source. - 'rrd_name': The name of the RRD file. - 'time': The
- *   timestamp of the data. - 'output': The output value to be stored.
+ * @param array &$results The poller_output rows being processed, each with 'local_data_id',
+ *   'rrd_name', 'time' and 'output'. Emptied when the samples could not be handed to Boost, so
+ *   the caller keeps them in poller_output for the next pass.
  *
- * @return bool Returns `false` if the boost functionality is enabled and processed, or `true` if
- *   the boost functionality is disabled or bypassed.
+ * @return bool True when the caller must update the RRDfiles itself, false when Boost owns the
+ *   samples.
  */
 function boost_poller_on_demand(&$results) {
-	global $config, $remote_db_cnn_id;
-
-	if ($config['poller_id'] > 1 && $config['connection'] == 'online') {
-		$conn = $remote_db_cnn_id;
-	} else {
-		$conn = false;
-	}
+	global $config;
 
 	if (read_config_option('boost_rrd_update_enable') == 'on' || $config['poller_id'] > 1) {
 		$previous_error_reporting = error_reporting();
@@ -1425,7 +1421,7 @@ function boost_poller_on_demand(&$results) {
 			$value_tuples[] = '(' . (int) $result['local_data_id'] . ', ' . db_qstr($result['rrd_name']) . ', ' . db_qstr($result['time']) . ', ' . db_qstr($result['output']) . ')';
 		}
 
-		if (!boost_flush_output_batch($value_tuples, $conn)) {
+		if (!boost_flush_output_batch($value_tuples)) {
 			/* neither write nor acknowledge them, so poller_output keeps the samples for the next pass */
 			cacti_log('WARNING: Boost could not buffer samples while draining a disabled Boost; they stay in poller_output for a retry.', false, 'BOOST');
 

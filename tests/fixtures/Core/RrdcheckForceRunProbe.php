@@ -40,8 +40,7 @@ function rrdcheck_processes_running($type) {
 	return 0;
 }
 
-function db_execute($sql) {
-	return true;
+function rrdcheck_purge_old_findings() {
 }
 
 function rrdcheck_log_statistics($type) {
