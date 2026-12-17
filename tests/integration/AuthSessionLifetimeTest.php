@@ -103,14 +103,19 @@ test('an open session is asked for the second factor again after the Token Lifet
 		->and($request('index.php')[0])->toBe(200);
 })->skip($without_installation, 'Requires a disposable Cacti HTTP installation.');
 
-test('the password pages act on a POST with a token only', function (string $path) : void {
-	$request = auth_session_browser();
+// The change password page is left out: include/global.php already refuses a
+// GET of its change, and the change needs a signed-in session. The unit tests
+// in tests/Unit/Security/Auth/PasswordPageRequestTest.php cover it.
+test('the reset page acts on a POST with a token only', function (array $request) : void {
+	$browser = auth_session_browser();
 
-	expect($request($path)[0])->toBe(405);
+	// A POST without a token is turned away by the global check in
+	// include/global.php before the page runs: back to the page, no action.
+	expect($browser('auth_resetpassword.php?' . http_build_query($request))[0])->toBe(405)
+		->and(array_slice($browser('auth_resetpassword.php', $request), 0, 2))->toBe([302, '/auth_resetpassword.php']);
 })->with([
-	'auth_resetpassword.php?action=resetrequest&identity=admin',
-	'auth_resetpassword.php?action=resetpassword&hash=abc&password=a&password_confirm=a',
-	'auth_changepassword.php?action=changepassword&password=a&password_confirm=a',
+	'a reset request'  => [['action' => 'resetrequest', 'identity' => 'admin']],
+	'a reset password' => [['action' => 'resetpassword', 'hash' => 'abc', 'password' => 'a', 'password_confirm' => 'a']],
 ])->skip($without_installation, 'Requires a disposable Cacti HTTP installation.');
 
 test('a reset request is answered alike for every form of user name', function () : void {
