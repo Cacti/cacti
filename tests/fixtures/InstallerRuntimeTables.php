@@ -22,15 +22,12 @@ require dirname(__DIR__, 2) . '/include/global_constants.php';
 define('PROBE_STOP', 'probe-stop-after-version-check');
 
 $settings = [];
-$compare  = [];
 $deleted  = [];
 $pdo      = null;
 
 function read_config_option($name, $force = false) { return $GLOBALS['settings'][$name] ?? null; }
 function get_cacti_version() { return CACTI_VERSION; }
 function cacti_version_compare($version1, $version2, $operator = '>') {
-	$GLOBALS['compare'][] = [gettype($version1), gettype($version2)];
-
 	return version_compare($version1, $version2, $operator);
 }
 function log_install_debug(...$args) {}
@@ -186,8 +183,8 @@ $rows = (int) $pdo->query('SELECT COUNT(*) FROM poller_output_boost_failures')->
 $cli_repaired = db_table_exists('poller_output_boost_local_data_ids');
 $pdo->exec("DROP DATABASE `$database`");
 
-// A completed install whose install_version row is missing (NULL) must reach the
-// version comparison as a string and be treated as a mismatch.
+// The installed database still matches the running code after the temporary
+// install_version setting has been cleared.
 $settings['install_step'] = Installer::STEP_COMPLETE;
 $stopped = false;
 
@@ -216,6 +213,5 @@ print json_encode([
 	'columns' => $columns,
 	'rows'    => $rows,
 	'stopped' => $stopped,
-	'compare' => $compare,
 	'deleted' => count($deleted),
 ]);

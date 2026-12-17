@@ -26,6 +26,42 @@ error_reporting(E_ALL);
 define('IN_CACTI_INSTALL', 1);
 
 include_once('../include/auth.php');
+
+set_default_action();
+
+if ($config['cacti_db_version'] == CACTI_VERSION) {
+	?>
+	<!DOCTYPE html>
+	<html lang='<?php print CACTI_LOCALE;?>' dir='<?php print get_locale_direction();?>'>
+	<head>
+	<?php
+	html_common_header(__('Installation Complete'));
+	print get_md5_include_css('install/install.css');
+	?>
+	</head>
+	<body>
+		<main class='cactiInstallTable'>
+			<div class='cactiTableTitleRow cactiBorderWall'>
+				<div class='textHeaderDark'><?php print __esc('Cacti Server v%s - Maintenance', CACTI_VERSION);?></div>
+			</div>
+			<div class='cactiInstallArea cactiBorderWall'>
+				<div class='cactiInstallAreaContent'>
+					<h1 class='cactiInstallSectionTitle'><?php print __esc('Installation Complete');?></h1>
+					<p class='cactiInstallSection cactiInstallSectionNormal'><?php print __esc('Your Cacti Server v%s has been installed/updated.  You may now start using the software.', CACTI_VERSION);?></p>
+				</div>
+			</div>
+			<div class='cactiInstallButtonArea saveRow'>
+				<a class='ui-button ui-corner-all' href='../index.php'><?php print __esc('Continue');?></a>
+			</div>
+			<div class='cactiInstallCopyrightArea textHeaderDark'><?php print COPYRIGHT_YEARS;?></div>
+		</main>
+	<?php include_once('../include/global_session.php');?>
+	</body>
+	</html>
+	<?php
+	exit;
+}
+
 require_once($config['base_path'] . '/lib/api_automation_tools.php');
 require_once($config['base_path'] . '/lib/api_automation.php');
 require_once($config['base_path'] . '/lib/api_data_source.php');
@@ -40,8 +76,6 @@ require_once($config['base_path'] . '/lib/sort.php');
 require_once($config['base_path'] . '/lib/template.php');
 require_once($config['base_path'] . '/lib/utility.php');
 include_once('./functions.php');
-
-set_default_action();
 
 if (!prime_default_settings()) {
 	http_response_code(500);

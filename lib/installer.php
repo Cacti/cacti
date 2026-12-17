@@ -190,13 +190,19 @@ class Installer implements JsonSerializable {
 			}
 		} elseif ($step >= Installer::STEP_COMPLETE) {
 			$install_version = (string) read_config_option('install_version', true);
+
+			// A saved completion step may outlive the database version it belongs to.
+			$version_matches = $step == Installer::STEP_COMPLETE
+				? $this->shouldRedirectToHome()
+				: cacti_version_compare(CACTI_VERSION, $install_version, '==');
+
 			log_install_high('step', 'Previously complete: ' . clean_up_lines(var_export($install_version, true)));
 
 			if ($this->isFailedInstallBeingPolled($step, $install_params, read_config_option('install_error', true))) {
 				/* The install page is still polling a failed run: keep the error
 				 * report on screen instead of resetting the wizard underneath it. */
 				$install_params = array();
-			} elseif (!cacti_version_compare(CACTI_VERSION, $install_version, '==')) {
+			} elseif (!$version_matches) {
 				log_install_debug('step', 'Does not match: ' . clean_up_lines(var_export(CACTI_VERSION, true)));
 				db_execute('DELETE FROM settings WHERE name LIKE \'install_%\'');
 

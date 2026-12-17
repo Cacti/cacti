@@ -147,6 +147,10 @@ sql 'UPDATE user_auth SET must_change_password = "" WHERE id = 1'
 sql 'REPLACE INTO settings (name, value) VALUES ("install_step", "5")'
 printf '%s\n' -d memory_limit=2G -d display_errors=0 -d "auto_prepend_file=$root/tests/Helpers/RequestCoverage.php" > "$work/server-flags"
 [[ "$(php_cacti tests/fixtures/Installer/StepJsonProbe.php "$work/server-flags")" == 'step=98 html=yes' ]] || fail 'a browser request chose the command line runtime'
+# Rendering completion clears the transient install state. Reopening the page must
+# still recognize the installed database.
+[[ "$(sql 'SELECT COUNT(*) FROM settings WHERE name IN ("install_step", "install_version")')" == 0 ]] || fail 'the completion screen did not clear installer state'
+[[ "$(php_cacti tests/fixtures/Installer/StepJsonProbe.php "$work/server-flags" revisit)" == 'page=complete step=98 html=yes' ]] || fail 'revisiting the installer reopened the wizard'
 sql 'REPLACE INTO settings (name, value) VALUES ("install_step", "5")'
 [[ "$(php_cacti tests/fixtures/Installer/StateProbe.php stale)" == 'step=98' ]] || fail 'a stale wizard step reopened the wizard'
 
@@ -166,5 +170,15 @@ printf 'Scenario: an abandoned install\n'
 sql 'UPDATE version SET cacti = "1.2.31"; DELETE FROM settings WHERE name LIKE "install%"; INSERT INTO settings (name, value) VALUES ("install_step", "97"), ("install_started", "12345"), ("install_updated", "12345")'
 install_cacti > /dev/null || fail 'an abandoned install stopped the upgrade'
 [[ "$(sql 'SELECT cacti FROM version')" == "$release" ]] || fail 'the upgrade after the abandoned step did not record the release'
+
+printf 'Scenario: a 1.2.31 upgrade with stale completion settings\n'
+reset_database release/1.2.31
+sql 'UPDATE user_auth SET must_change_password = "" WHERE id = 1'
+sql "REPLACE INTO settings (name, value) VALUES ('install_step', '98'), ('install_version', '$release')"
+[[ "$(php_cacti tests/fixtures/Installer/StepJsonProbe.php "$work/server-flags" upgrade)" == 'wizard=yes step=1 html=yes' ]] || fail 'stale completion prevented opening the upgrade wizard'
+[[ "$(sql 'SELECT cacti FROM version')" == 1.2.31 ]] || fail 'opening the wizard changed the database version'
+sql 'REPLACE INTO settings (name, value) VALUES ("install_step", "98"); DELETE FROM settings WHERE name = "install_version"'
+install_cacti > /dev/null || fail 'stale completion without a version marker stopped the upgrade'
+[[ "$(sql 'SELECT cacti FROM version')" == "$release" ]] || fail 'the 1.2.31 upgrade did not record the release'
 
 printf 'PASS installer scenarios\n'
