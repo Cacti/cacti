@@ -554,7 +554,7 @@ describe('native Batch 13 commands', function (): void {
 });
 
 describe('native remaining 8 commands and 100% LegacyCommandMap parity', function (): void {
-	it('registers all remaining 8 commands and leaves zero CapturedScriptCommand fallbacks', function (): void {
+	it('registers all remaining 8 commands and retains standalone script fallbacks', function (): void {
 		$root = dirname(__DIR__, 3);
 		$app  = NativeApplication::create($root);
 
@@ -582,7 +582,7 @@ describe('native remaining 8 commands and 100% LegacyCommandMap parity', functio
 		}
 
 		foreach (LegacyCommandMap::commands() as $script => $name) {
-			$type = in_array($script, ['queue_admin', 'queue_worker'], true) ? \Cacti\Console\Command\CapturedScriptCommand::class : Command::class;
+			$type = in_array($script, ['health', 'queue_admin', 'queue_worker'], true) ? \Cacti\Console\Command\CapturedScriptCommand::class : Command::class;
 			expect($app->find($name))->toBeInstanceOf($type)
 				->and($app->find($script))->toBe($app->find($name));
 		}

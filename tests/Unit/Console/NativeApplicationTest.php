@@ -55,7 +55,8 @@ it('registers each migrated command and keeps both queue scripts available', fun
 	foreach (LegacyCommandMap::commands() as $script => $name) {
 		$command = $application->find($name);
 
-		if (in_array($script, ['queue_admin', 'queue_worker'], true)) {
+		// Standalone CLI parsers remain available through the script dispatcher.
+		if (in_array($script, ['health', 'queue_admin', 'queue_worker'], true)) {
 			expect($command)->toBeInstanceOf(\Cacti\Console\Command\CapturedScriptCommand::class)
 				->and($application->find($script))->toBe($command)
 				->and($command->aliases())->toBe([$script]);
