@@ -599,11 +599,11 @@ function rrdcheck_ds_findings(array $data_sources, array $rrd_info, array $cacti
  * @return bool True when the specification matches a known-good DS:/DEL: form
  */
 function rrdcheck_valid_tune_spec(string $spec) : bool {
-	if (preg_match('/^DEL:[a-zA-Z0-9_]{1,19}$/', $spec)) {
+	if (preg_match('/^DEL:[a-zA-Z0-9_-]{1,19}$/', $spec)) {
 		return true;
 	}
 
-	return (bool) preg_match('/^DS:[a-zA-Z0-9_]{1,19}:(GAUGE|COUNTER|DERIVE|DCOUNTER|DDERIVE|ABSOLUTE):[0-9]+:(U|-?[0-9]+(\.[0-9]+)?):(U|-?[0-9]+(\.[0-9]+)?)$/', $spec);
+	return (bool) preg_match('/^DS:[a-zA-Z0-9_-]{1,19}:(GAUGE|COUNTER|DERIVE|DCOUNTER|DDERIVE|ABSOLUTE):[0-9]+:(U|-?[0-9]+(\.[0-9]+)?):(U|-?[0-9]+(\.[0-9]+)?)$/', $spec);
 }
 
 /**

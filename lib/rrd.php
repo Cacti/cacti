@@ -2095,7 +2095,7 @@ function rrdtool_missing_ds_spec(int $local_data_id, string $ds_name) : string|f
 	// the bounds use the grammar the Data Template form accepts for the RRD minimum and maximum
 	$bound = '(U|-?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)([eE][+\-]?[0-9]+)?)';
 
-	if (!preg_match('/^DS:[a-zA-Z0-9_]{1,19}:(GAUGE|COUNTER|DERIVE|DCOUNTER|DDERIVE|ABSOLUTE):[0-9]+:' . $bound . ':' . $bound . '\z/', $spec)) {
+	if (!preg_match('/^DS:[a-zA-Z0-9_-]{1,19}:(GAUGE|COUNTER|DERIVE|DCOUNTER|DDERIVE|ABSOLUTE):[0-9]+:' . $bound . ':' . $bound . '\z/', $spec)) {
 		return false;
 	}
 
@@ -2181,7 +2181,7 @@ function rrdtool_add_missing_ds(int $local_data_id, string $rrd_path, string $te
 	$candidates = [];
 
 	foreach (array_unique(explode(':', $template)) as $ds_name) {
-		if (preg_match('/^[a-zA-Z0-9_]{1,19}\z/', $ds_name) && !isset($attempted[$rrd_path . '|' . $ds_name])) {
+		if (rrdtool_valid_ds_name($ds_name) && !isset($attempted[$rrd_path . '|' . $ds_name])) {
 			$attempted[$rrd_path . '|' . $ds_name] = true;
 			$candidates[]                          = $ds_name;
 		}
