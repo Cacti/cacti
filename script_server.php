@@ -188,6 +188,7 @@ while (1) {
 	$result = '';
 
 	$input_string    = script_server_read_request(STDIN);
+	$include_file    = '';
 	$function        = '';
 	$parameters      = '';
 	$parameter_array = array();
@@ -273,6 +274,14 @@ while (1) {
 				}
 
 				$i++;
+			}
+
+			/* a request without a space names no script file or function */
+			if ($include_file == '' || $function == '') {
+				cacti_log('WARNING: Script Server request does not name a script file and function', false, 'PHPSVR');
+				fputs(STDOUT, "U\n");
+				fflush(STDOUT);
+				continue;
 			}
 
 			if (!parseArgs($parameters, $parameter_array)) {
