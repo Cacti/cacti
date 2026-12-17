@@ -70,6 +70,39 @@ describe('aggregate_handle_stacked_lines', function () {
 		expect(($this->items)(8))->toEqual([['text_format' => 'elsewhere', 'graph_type_id' => 20, 'line_width' => '0.00']]);
 	});
 
+	test('turns a member already drawn as the line type back into a stacked line when the total is added', function () {
+		// eth0 was a plain LINE2; with a total the plain line is the total's alone
+		$this->conn->exec(sprintf("UPDATE graph_templates_item SET graph_type_id = %d, line_width = '2.00' WHERE id = 1", GRAPH_ITEM_TYPE_LINE2));
+		// another line type on the same graph, and the same line type on another graph, are not the stack's to change
+		$this->conn->exec(sprintf("INSERT INTO graph_templates_item (id, local_graph_id, graph_type_id, line_width, text_format) VALUES
+			(5, 7, %d, '1.00', 'other line'),
+			(6, 8, %d, '2.00', 'elsewhere line')", GRAPH_ITEM_TYPE_LINE1, GRAPH_ITEM_TYPE_LINE2));
+
+		aggregate_handle_stacked_lines(7, (string) AGGREGATE_GRAPH_TYPE_LINE2_STACK, AGGREGATE_TOTAL_ALL, 'x', 'Total');
+
+		expect(($this->items)())->toEqual([
+			['text_format' => 'eth0', 'graph_type_id' => GRAPH_ITEM_TYPE_LINESTACK, 'line_width' => '0.01'],
+			['text_format' => 'eth1', 'graph_type_id' => GRAPH_ITEM_TYPE_LINESTACK, 'line_width' => '0.01'],
+			['text_format' => 'Total', 'graph_type_id' => GRAPH_ITEM_TYPE_LINE2, 'line_width' => '0.00'],
+			['text_format' => 'other line', 'graph_type_id' => GRAPH_ITEM_TYPE_LINE1, 'line_width' => '1.00'],
+		])->and(($this->items)(8))->toEqual([
+			['text_format' => 'elsewhere', 'graph_type_id' => GRAPH_ITEM_TYPE_LINESTACK, 'line_width' => '0.00'],
+			['text_format' => 'elsewhere line', 'graph_type_id' => GRAPH_ITEM_TYPE_LINE2, 'line_width' => '2.00'],
+		]);
+	});
+
+	test('keeps a member drawn as the line type when there is no total', function () {
+		$this->conn->exec(sprintf("UPDATE graph_templates_item SET graph_type_id = %d, line_width = '2.00' WHERE id = 1", GRAPH_ITEM_TYPE_LINE2));
+
+		aggregate_handle_stacked_lines(7, (string) AGGREGATE_GRAPH_TYPE_LINE2_STACK, AGGREGATE_TOTAL_NONE, 'x', 'Total');
+
+		expect(($this->items)())->toEqual([
+			['text_format' => 'eth0', 'graph_type_id' => GRAPH_ITEM_TYPE_LINE2, 'line_width' => '2.00'],
+			['text_format' => 'eth1', 'graph_type_id' => GRAPH_ITEM_TYPE_LINESTACK, 'line_width' => '2.00'],
+			['text_format' => 'Total', 'graph_type_id' => GRAPH_ITEM_TYPE_LINE2, 'line_width' => '2.00'],
+		]);
+	});
+
 	test('leaves a stack of areas alone apart from lines that would be invisible', function () {
 		$this->conn->exec("UPDATE graph_templates_item SET line_width = '3.00' WHERE id = 1");
 		$this->conn->exec('UPDATE graph_templates_item SET graph_type_id = 7 WHERE id = 2');

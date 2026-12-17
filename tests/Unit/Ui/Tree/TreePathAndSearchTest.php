@@ -141,4 +141,72 @@ describe('get_matching_nodes', function () {
 	test('treats an empty search as every branch', function () {
 		expect(json_decode(tree_search_output(''), true))->toBe(['tree_anchor-3', 'tbranch-1', 'tbranch-2']);
 	});
+
+	// Each case matches one thing in branch 4 only, and has an item in branch 5 that the search must not open
+	test('opens only the branches of the items the search text matches', function (array $statements, string $needle) {
+		$this->conn->exec("INSERT INTO graph_tree_items (id, parent, graph_tree_id, title) VALUES (5, 1, 3, 'Spain')");
+
+		foreach ($statements as $statement) {
+			$this->conn->exec($statement);
+		}
+
+		expect(json_decode(tree_search_output($needle), true))->toBe(['tree_anchor-3', 'tbranch-1', 'tbranch-2', 'tbranch-4']);
+	})->with([
+		'branch title' => [[
+			"INSERT INTO graph_tree_items (id, parent, graph_tree_id, title) VALUES (30, 4, 3, 'Kreuzberg'), (31, 5, 3, 'Madrid')",
+		], 'Kreuzb'],
+		'device description' => [[
+			"INSERT INTO host (id, description, hostname) VALUES (20, 'core-router', 'a.example'), (21, 'edge-switch', 'b.example')",
+			"INSERT INTO graph_tree_items (id, parent, graph_tree_id, title, host_id) VALUES (30, 4, 3, '', 20), (31, 5, 3, '', 21)",
+		], 'core-rou'],
+		'device hostname' => [[
+			"INSERT INTO host (id, description, hostname) VALUES (20, 'router', '10.0.0.1'), (21, 'switch', '10.9.9.9')",
+			"INSERT INTO graph_tree_items (id, parent, graph_tree_id, title, host_id) VALUES (30, 4, 3, '', 20), (31, 5, 3, '', 21)",
+		], '10.0.0'],
+		'graph title' => [[
+			"INSERT INTO graph_templates_graph (id, local_graph_id, title_cache) VALUES (1, 55, 'Core - Traffic'), (2, 56, 'Other graph')",
+			"INSERT INTO graph_tree_items (id, parent, graph_tree_id, title, local_graph_id) VALUES (30, 4, 3, '', 55), (31, 5, 3, '', 56)",
+		], 'Traffic'],
+		'site name' => [[
+			"INSERT INTO sites (id, name) VALUES (7, 'Frankfurt'), (8, 'Paris')",
+			"INSERT INTO graph_tree_items (id, parent, graph_tree_id, title, site_id) VALUES (30, 4, 3, '', 7), (31, 5, 3, '', 8)",
+		], 'Frankf'],
+		'description of a device at the site' => [[
+			"INSERT INTO host (id, description, hostname, site_id) VALUES (20, 'edge-switch', 'a.example', 7), (21, 'core-router', 'b.example', 8)",
+			"INSERT INTO graph_tree_items (id, parent, graph_tree_id, title, site_id) VALUES (30, 4, 3, '', 7), (31, 5, 3, '', 8)",
+		], 'edge-sw'],
+		'hostname of a device at the site' => [[
+			"INSERT INTO host (id, description, hostname, site_id) VALUES (20, 'one', '10.1.1.1', 7), (21, 'two', '10.2.2.2', 8)",
+			"INSERT INTO graph_tree_items (id, parent, graph_tree_id, title, site_id) VALUES (30, 4, 3, '', 7), (31, 5, 3, '', 8)",
+		], '10.1.1'],
+	]);
+
+	test('groups the branches to open under the tree they belong to', function () {
+		$this->conn->exec("INSERT INTO graph_tree_items (id, parent, graph_tree_id, title) VALUES (6, 4, 3, 'core-switch'), (50, 0, 9, 'Asia'), (51, 50, 9, 'Japan'), (52, 51, 9, 'Tokyo-core')");
+
+		$nodes  = json_decode(tree_search_output('core'), true);
+		$groups = [];
+
+		foreach ($nodes as $node) {
+			if (str_starts_with($node, 'tree_anchor-')) {
+				$anchor          = $node;
+				$groups[$anchor] = [];
+			} else {
+				$groups[$anchor][] = $node;
+			}
+		}
+
+		// no node is listed twice, so the matches of one tree do not leak into the next
+		expect($nodes)->toHaveCount(7)
+			->and($groups)->toEqual([
+				'tree_anchor-3' => ['tbranch-1', 'tbranch-2', 'tbranch-4'],
+				'tree_anchor-9' => ['tbranch-50', 'tbranch-51'],
+			]);
+	});
+
+	test('lists a branch shared by several matches once', function () {
+		$this->conn->exec("INSERT INTO graph_tree_items (id, parent, graph_tree_id, title) VALUES (5, 1, 3, 'Spain'), (6, 4, 3, 'core-a'), (7, 4, 3, 'core-b'), (8, 2, 3, 'core-c')");
+
+		expect(json_decode(tree_search_output('core'), true))->toBe(['tree_anchor-3', 'tbranch-1', 'tbranch-2', 'tbranch-4']);
+	});
 });

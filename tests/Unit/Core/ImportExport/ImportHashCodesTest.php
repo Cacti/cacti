@@ -105,6 +105,16 @@ describe('check_hash_version', function () {
 			->and($GLOBALS['import_messages'])->toBe([16]);
 	});
 
+	test('refuses a hash from a listed release that is newer than the running one', function () {
+		global $cacti_version_codes;
+
+		// make the running release older than 1.2.31, which the table lists
+		$cacti_version_codes[CACTI_VERSION] = $cacti_version_codes['0.8.7'];
+
+		expect(import_hash_codes_quietly(fn () => check_hash_version($cacti_version_codes['1.2.31'])))->toBeFalse()
+			->and($GLOBALS['import_messages'])->toBe([17]);
+	});
+
 	test('refuses a code that is not a known release', function (string $code) {
 		expect(import_hash_codes_quietly(fn () => check_hash_version($code)))->toBeFalse()
 			->and($GLOBALS['import_messages'])->toBe([16]);
@@ -174,6 +184,29 @@ describe('parse_xml_hash', function () {
 		'no prefix'    => [str_repeat('a', 34)],
 		'empty string' => [''],
 	]);
+
+	test('reads a hash that carries no release as one written before releases were recorded', function () {
+		global $cacti_version_codes;
+
+		$parsed = import_hash_codes_quietly(fn () => parse_xml_hash('hash_05' . str_repeat('a', 32)));
+
+		expect($parsed)->toBe(['type' => 'cdef', 'version' => array_key_last(array_filter($cacti_version_codes, fn ($code) => $code === '0101')), 'hash' => str_repeat('a', 32)])
+			->and($GLOBALS['legacy_template'])->toBeTrue()
+			->and($GLOBALS['import_messages'])->toBe([]);
+	});
+
+	test('refuses a hash whose object type is unknown and records both parse errors', function (string $hash) {
+		expect(import_hash_codes_quietly(fn () => parse_xml_hash($hash)))->toBeFalse()
+			->and($GLOBALS['import_messages'])->toBe([18, 7]);
+	})->with([
+		'with a release'    => ['hash_990014' . str_repeat('a', 32)],
+		'without a release' => ['hash_99' . str_repeat('a', 32)],
+	]);
+
+	test('refuses a hash whose release is unknown and records both parse errors', function () {
+		expect(import_hash_codes_quietly(fn () => parse_xml_hash('hash_059999' . str_repeat('a', 32))))->toBeFalse()
+			->and($GLOBALS['import_messages'])->toBe([16, 7]);
+	});
 
 	test('silently refuses the two snmp port hashes old templates carried', function (string $hash) {
 		expect(import_hash_codes_quietly(fn () => parse_xml_hash($hash)))->toBeFalse()

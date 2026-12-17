@@ -38,11 +38,19 @@ beforeEach(function (): void {
 		'local_graph_template_item_id' => 'INTEGER DEFAULT 0',
 		'sequence'                     => 'INTEGER DEFAULT 0',
 		'task_item_id'                 => 'INTEGER DEFAULT 0',
+		// one column of each numeric type the importer and template push treat as a number
+		'vdef_id'                      => 'int(10)',
+		'gradheight'                   => 'float',
+		'line_width'                   => 'decimal(4,2)',
+		'dash_offset'                  => 'double',
 	];
 
 	foreach (array_keys($struct_graph_item) as $field) {
 		$item[$field] ??= 'TEXT';
 	}
+
+	// the column types are cached per connection object, and a new connection can reuse an old object id
+	db_column_type_cache_reset();
 
 	$this->conn->exec('CREATE TABLE graph_templates_item (' . implode(', ', array_map(fn ($c, $t) => "$c $t", array_keys($item), $item)) . ')');
 	$this->conn->exec('CREATE TRIGGER graph_templates_item_new_id AFTER INSERT ON graph_templates_item WHEN NEW.id = 0 BEGIN UPDATE graph_templates_item SET id = (SELECT IFNULL(MAX(id), 0) + 1 FROM graph_templates_item) WHERE rowid = NEW.rowid; END');
@@ -128,6 +136,62 @@ describe('update_graph_template_items', function () {
 			['local_graph_id' => 11, 'task_item_id' => 202, 'sequence' => 2, 'text_format' => 'Added'],
 		])->and((int) ($this->one)('SELECT COUNT(*) FROM graph_templates_item WHERE local_graph_id = 20'))->toBe(1);
 	});
+
+	test('stores zero, not an empty value, in a numeric column the template leaves empty', function (string $column) {
+		$this->conn->exec("UPDATE graph_templates_item SET $column = 5 WHERE id = 30");
+
+		update_graph_template_items(1, 1, true);
+
+		$value = ($this->one)("SELECT $column FROM graph_templates_item WHERE id = 30");
+
+		expect(in_array($value, [0, 0.0], true))->toBeTrue("$column holds " . var_export($value, true));
+	})->with([
+		'integer' => ['vdef_id'],
+		'float'   => ['gradheight'],
+		'decimal' => ['line_width'],
+		'double'  => ['dash_offset'],
+	]);
+
+	test('keeps the value of a numeric column the template sets', function (string $column, string $value) {
+		$this->conn->exec("UPDATE graph_templates_item SET $column = $value WHERE id = 1");
+
+		update_graph_template_items(1, 1, true);
+
+		expect((float) ($this->one)("SELECT $column FROM graph_templates_item WHERE id = 30"))->toBe((float) $value);
+	})->with([
+		'integer' => ['vdef_id', '3'],
+		'float'   => ['gradheight', '1.5'],
+		'decimal' => ['line_width', '2.5'],
+		'double'  => ['dash_offset', '4.5'],
+	]);
+
+	test('gives an item added to a graph zero in a numeric column the template leaves empty', function (string $column) {
+		$this->conn->exec("INSERT INTO graph_templates_item (id, hash, graph_template_id, sequence, color_id, text_format, graph_type_id, task_item_id) VALUES (2, 'h2', 1, 2, '9', 'Added', '4', 100)");
+
+		update_graph_template_items(1, 2, true);
+
+		$value = ($this->one)("SELECT $column FROM graph_templates_item WHERE local_graph_id = 10 AND local_graph_template_item_id = 2");
+
+		expect(in_array($value, [0, 0.0], true))->toBeTrue("$column holds " . var_export($value, true));
+	})->with([
+		'integer' => ['vdef_id'],
+		'float'   => ['gradheight'],
+		'decimal' => ['line_width'],
+		'double'  => ['dash_offset'],
+	]);
+
+	test('gives an item added to a graph the numeric values the template sets', function (string $column, string $value) {
+		$this->conn->exec("INSERT INTO graph_templates_item (id, hash, graph_template_id, sequence, color_id, text_format, graph_type_id, task_item_id, $column) VALUES (2, 'h2', 1, 2, '9', 'Added', '4', 100, $value)");
+
+		update_graph_template_items(1, 2, true);
+
+		expect((float) ($this->one)("SELECT $column FROM graph_templates_item WHERE local_graph_id = 10 AND local_graph_template_item_id = 2"))->toBe((float) $value);
+	})->with([
+		'integer' => ['vdef_id', '3'],
+		'float'   => ['gradheight', '1.5'],
+		'decimal' => ['line_width', '2.5'],
+		'double'  => ['dash_offset', '4.5'],
+	]);
 
 	test('does nothing for an item that is not in the template', function () {
 		update_graph_template_items(1, 99, true);

@@ -33,11 +33,25 @@ function import_preset_item_hash(string $type, string $hash): string {
 	return 'hash_' . get_hash_version($type) . $hash;
 }
 
+/** Runs $callback with the import log silenced and returns its result. */
+function import_preset_log_quietly(callable $callback): mixed {
+	$result = null;
+
+	template_exchange_capture_log(function () use ($callback, &$result): void {
+		$result = $callback();
+	});
+
+	return $result;
+}
+
 beforeEach(function (): void {
 	$this->conn  = new TemplateExchangePDO();
 	$this->prior = template_exchange_wire($this->conn, ['preview_only', 'import_messages', 'import_debug_info', 'ignorable_hashes']);
 
 	global $fields_cdef_edit, $fields_grprint_presets_edit, $fields_profile_edit;
+
+	// column types are cached per connection object, and tests drop columns to make a save fail
+	db_column_type_cache_reset();
 
 	template_exchange_table($this->conn, 'cdef', ['id INTEGER PRIMARY KEY', 'hash TEXT'], $fields_cdef_edit);
 	template_exchange_table($this->conn, 'vdef', ['id INTEGER PRIMARY KEY', 'hash TEXT'], preset_vdef_form_list());
@@ -126,6 +140,50 @@ describe('xml_to_cdef', function () {
 		expect($this->conn->query('SELECT value FROM cdef_items')->fetchColumn())->toBe('7');
 	});
 
+	test('reports a changed item as an update even when the CDEF itself is unchanged', function () {
+		$item  = import_preset_item_hash('cdef_item', str_repeat('1', 32));
+		$xml   = ['name' => 'Same', 'items' => [$item => ['sequence' => '1', 'type' => '4', 'value' => 'x']]];
+		$cache = [];
+
+		xml_to_cdef(IMPORT_PRESET_CDEF_HASH, $xml, $cache);
+
+		$xml['items'][$item]['value'] = 'y';
+		xml_to_cdef(IMPORT_PRESET_CDEF_HASH, $xml, $cache);
+
+		expect($GLOBALS['import_debug_info']['type'])->toBe('updated')
+			->and(($this->count)('cdef_items'))->toBe(1)
+			->and($this->conn->query('SELECT value FROM cdef_items')->fetchColumn())->toBe('y');
+	});
+
+	test('stops without recording anything when the CDEF cannot be saved', function () {
+		$this->conn->exec('ALTER TABLE cdef DROP COLUMN name');
+		db_column_type_cache_reset();
+
+		$xml   = ['name' => 'Lost', 'items' => []];
+		$cache = [];
+
+		$result = import_preset_log_quietly(fn () => xml_to_cdef(IMPORT_PRESET_CDEF_HASH, $xml, $cache));
+
+		expect($result)->toBeFalse()
+			->and($cache)->toBe([])
+			->and($GLOBALS['import_debug_info'])->toBe([]);
+	});
+
+	test('stops at an item that cannot be saved and does not report the import as done', function () {
+		$this->conn->exec('ALTER TABLE cdef_items DROP COLUMN value');
+		db_column_type_cache_reset();
+
+		$item  = import_preset_item_hash('cdef_item', str_repeat('1', 32));
+		$xml   = ['name' => 'Half', 'items' => [$item => ['sequence' => '1', 'type' => '4', 'value' => 'x']]];
+		$cache = [];
+
+		$result = import_preset_log_quietly(fn () => xml_to_cdef(IMPORT_PRESET_CDEF_HASH, $xml, $cache));
+
+		expect($result)->toBeFalse()
+			->and($cache)->not->toHaveKey('cdef_item')
+			->and($GLOBALS['import_debug_info'])->toBe([]);
+	});
+
 	test('skips an inherited item whose hash is invalid and marks the import damaged', function () {
 		$item  = import_preset_item_hash('cdef_item', str_repeat('2', 32));
 		$xml   = ['name' => 'Broken', 'items' => [$item => ['sequence' => '1', 'type' => '5', 'value' => 'not-a-hash']]];
@@ -178,6 +236,50 @@ describe('xml_to_vdef', function () {
 		expect(($this->count)('vdef'))->toBe(0)
 			->and(($this->count)('vdef_items'))->toBe(0)
 			->and($GLOBALS['import_debug_info']['result'])->toBe('preview');
+	});
+
+	test('reports a changed item as an update even when the VDEF itself is unchanged', function () {
+		$item  = import_preset_item_hash('vdef_item', str_repeat('3', 32));
+		$xml   = ['name' => 'Maximum', 'items' => [$item => ['sequence' => '1', 'type' => '1', 'value' => '4']]];
+		$cache = [];
+
+		xml_to_vdef(str_repeat('d', 32), $xml, $cache);
+
+		$xml['items'][$item]['value'] = '5';
+		xml_to_vdef(str_repeat('d', 32), $xml, $cache);
+
+		expect($GLOBALS['import_debug_info']['type'])->toBe('updated')
+			->and(($this->count)('vdef_items'))->toBe(1)
+			->and($this->conn->query('SELECT value FROM vdef_items')->fetchColumn())->toBe('5');
+	});
+
+	test('stops without recording anything when the VDEF cannot be saved', function () {
+		$this->conn->exec('ALTER TABLE vdef DROP COLUMN name');
+		db_column_type_cache_reset();
+
+		$xml   = ['name' => 'Lost', 'items' => []];
+		$cache = [];
+
+		$result = import_preset_log_quietly(fn () => xml_to_vdef(str_repeat('d', 32), $xml, $cache));
+
+		expect($result)->toBeFalse()
+			->and($cache)->toBe([])
+			->and($GLOBALS['import_debug_info'])->toBe([]);
+	});
+
+	test('stops at a VDEF item that cannot be saved and does not report the import as done', function () {
+		$this->conn->exec('ALTER TABLE vdef_items DROP COLUMN value');
+		db_column_type_cache_reset();
+
+		$item  = import_preset_item_hash('vdef_item', str_repeat('3', 32));
+		$xml   = ['name' => 'Half', 'items' => [$item => ['sequence' => '1', 'type' => '1', 'value' => '4']]];
+		$cache = [];
+
+		$result = import_preset_log_quietly(fn () => xml_to_vdef(str_repeat('d', 32), $xml, $cache));
+
+		expect($result)->toBeFalse()
+			->and($cache)->not->toHaveKey('vdef_item')
+			->and($GLOBALS['import_debug_info'])->toBe([]);
 	});
 
 	test('returns false when an item hash cannot be parsed', function () {
@@ -254,6 +356,21 @@ describe('xml_to_data_source_profile', function () {
 			->and((int) $result['data_source_profiles'][$hash])->toBe((int) $row['id'])
 			->and($this->conn->query('SELECT consolidation_function_id FROM data_source_profiles_cf ORDER BY 1')->fetchAll(PDO::FETCH_COLUMN))->toBe([1, 3])
 			->and($GLOBALS['import_debug_info'])->toMatchArray(['type' => 'new', 'title' => 'Fast (imported)', 'result' => 'success']);
+	});
+});
+
+describe('xml_to_data_source_profile when the profile cannot be saved', function () {
+	test('reports the import as failed and records no profile', function () {
+		$this->conn->exec('ALTER TABLE data_source_profiles DROP COLUMN heartbeat');
+		db_column_type_cache_reset();
+
+		$xml   = ['name' => 'Fast', 'step' => '30', 'heartbeat' => '120', 'cf_items' => '', 'items' => []];
+		$cache = [];
+
+		import_preset_log_quietly(fn () => xml_to_data_source_profile(str_repeat('f', 32), $xml, $cache, true, 1));
+
+		expect($GLOBALS['import_debug_info']['result'])->toBe('fail')
+			->and(($this->count)('data_source_profiles'))->toBe(0);
 	});
 });
 

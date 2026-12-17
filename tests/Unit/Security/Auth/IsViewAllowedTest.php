@@ -19,8 +19,8 @@ require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
 /*
  * is_view_allowed() puts the view name into SQL as a column, so only the four
  * view columns may get that far. A SQLite user table stands in for the
- * database, without the group tables: each view column is 'on' for the
- * signed-in user.
+ * database: each view column is 'on' for the signed-in user, and no group
+ * overrides it.
  */
 
 beforeEach(function () : void {
@@ -34,6 +34,13 @@ beforeEach(function () : void {
 
 	$db = new FakeMySQLPDO();
 	$db->exec('CREATE TABLE user_auth (id INTEGER PRIMARY KEY, show_tree TEXT, show_list TEXT, show_preview TEXT, graph_settings TEXT, password TEXT, username TEXT, enabled TEXT, realm TEXT, show_console TEXT)');
+	// db_table_exists() caches its answer for the life of the process, so an
+	// earlier test may already have decided whether the group tables exist.
+	// Empty group tables give the same result either way: no group decides,
+	// and the user's own column does.
+	$db->exec('CREATE TABLE user_auth_group (id INTEGER PRIMARY KEY, enabled TEXT, show_tree TEXT, show_list TEXT, show_preview TEXT, graph_settings TEXT)');
+	$db->exec('CREATE TABLE user_auth_group_members (group_id INTEGER, user_id INTEGER)');
+
 	// A refused view is logged, and logging reads its settings.
 	$db->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT)');
 	$db->exec("INSERT INTO user_auth VALUES (7, 'on', 'on', 'on', 'on', 'on', 'on', 'on', 'on', 'on')");

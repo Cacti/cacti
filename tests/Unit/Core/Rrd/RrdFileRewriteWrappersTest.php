@@ -64,6 +64,23 @@ beforeAll(function () : void {
 	foreach (['rrd_rra_delete', 'rrd_rra_clone', 'rrd_datasource_add', 'rrd_delete_rra', 'rrd_copy_rra', 'rrd_append_ds', 'rrd_append_compute_ds', 'rrd_insert_ds', 'rrd_append_cdp_prep_ds', 'rrd_append_value'] as $function) {
 		\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrd.php', $function, __NAMESPACE__);
 	}
+
+	// The real rrdtool_restore_document() runs in a namespace of its own, because this file's
+	// doubles of the other helpers would shadow it. RRDtool is reached through the executor argument.
+	$stubs = tempnam(sys_get_temp_dir(), 'cacti-rrd-restore-stubs-');
+
+	file_put_contents($stubs, '<?php namespace RrdRestoreDocumentFixture; const RRDTOOL_OUTPUT_STDOUT = 1; function cacti_escapeshellarg(string $value) : string { return escapeshellarg($value); }');
+
+	try {
+		require $stubs;
+	} finally {
+		unlink($stubs);
+	}
+
+	// the type hint is the only mention of DOMDocument, so the slice loader does not import it
+	class_alias(DOMDocument::class, 'RrdRestoreDocumentFixture\\DOMDocument');
+
+	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/rrd.php', 'rrdtool_restore_document', 'RrdRestoreDocumentFixture');
 });
 
 beforeEach(function () : void {
@@ -246,4 +263,169 @@ describe('rrd_datasource_add', function () : void {
 		'restore fails' => [['/rra/a.rrd' => '<rrd><version>0003</version></rrd>'], ['/rra/a.rrd']],
 		'no dump'       => [[], []],
 	]);
+});
+
+/** Removes a scratch directory, hidden entries included. */
+function restore_scratch_remove(string $directory) : void {
+	foreach (array_diff(scandir($directory) ?: [], ['.', '..']) as $entry) {
+		$path = $directory . '/' . $entry;
+
+		if (is_dir($path)) {
+			restore_scratch_remove($path);
+		} else {
+			unlink($path);
+		}
+	}
+
+	rmdir($directory);
+}
+
+/**
+ * An RRDtool double for the restore. It records what it was asked to do and, when
+ * given content, writes that as the replacement file the way "rrdtool restore" would.
+ *
+ * @param array<string, mixed> $seen    Filled with the command, the XML handed over and the permissions of the private files
+ * @param string|null          $content The replacement to write, or null to write none
+ */
+function restore_executor(array &$seen, ?string $content, mixed $return = '') : callable {
+	return function (string $command) use (&$seen, $content, $return) {
+		$seen['calls']   = ($seen['calls'] ?? 0) + 1;
+		$seen['command'] = $command;
+
+		if (preg_match("/^restore -f '([^']+)' '([^']+)'$/", $command, $matches)) {
+			$seen['xml']       = file_get_contents($matches[1]);
+			$seen['xml_mode']  = fileperms($matches[1]) & 0777;
+			$seen['dir_mode']  = fileperms(dirname($matches[1])) & 0777;
+			$seen['xml_path']  = $matches[1];
+			$seen['new_path']  = $matches[2];
+
+			if ($content !== null) {
+				file_put_contents($matches[2], $content);
+				chmod($matches[2], 0600);
+			}
+		}
+
+		return $return;
+	};
+}
+
+function restore_document() : DOMDocument {
+	$dom = new DOMDocument();
+	$dom->loadXML('<rrd><version>0003</version></rrd>');
+
+	return $dom;
+}
+
+describe('rrdtool_restore_document', function () : void {
+	beforeEach(function () : void {
+		$this->dir = realpath(sys_get_temp_dir()) . '/cacti-rrd-restore-' . bin2hex(random_bytes(6));
+
+		mkdir($this->dir, 0700);
+
+		$this->file = $this->dir . '/a.rrd';
+		$this->seen = [];
+
+		file_put_contents($this->file, 'original');
+		chmod($this->file, 0640);
+
+		$this->restore = fn (?callable $executor, ?callable $renamer = null) : bool => \RrdRestoreDocumentFixture\rrdtool_restore_document(restore_document(), $this->file, null, $executor, $renamer);
+		$this->left    = fn () : array => array_values(array_diff(scandir($this->dir), ['.', '..', 'a.rrd']));
+	});
+
+	afterEach(function () : void {
+		chmod($this->dir, 0700);
+		restore_scratch_remove($this->dir);
+	});
+
+	it('replaces the file with what RRDtool restored and keeps its permissions', function () : void {
+		$result = ($this->restore)(restore_executor($this->seen, 'replacement'));
+
+		expect($result)->toBeTrue()
+			->and(file_get_contents($this->file))->toBe('replacement')
+			->and(fileperms($this->file) & 0777)->toBe(0640)
+			->and(($this->left)())->toBe([]);
+	});
+
+	it('hands RRDtool the edited XML from a private directory beside the file', function () : void {
+		($this->restore)(restore_executor($this->seen, 'replacement'));
+
+		expect($this->seen['xml'])->toContain('<version>0003</version>')
+			->and($this->seen['xml_mode'])->toBe(0600)
+			->and($this->seen['dir_mode'])->toBe(0700)
+			->and(dirname($this->seen['xml_path'], 2))->toBe($this->dir)
+			->and(dirname($this->seen['new_path']))->toBe(dirname($this->seen['xml_path']));
+	});
+
+	it('hands the finished replacement and the target to the rename', function () : void {
+		$renamed = [];
+
+		$result = ($this->restore)(restore_executor($this->seen, 'replacement'), function (string $from, string $to) use (&$renamed) : bool {
+			$renamed = [$from, $to, file_get_contents($from)];
+
+			return rename($from, $to);
+		});
+
+		expect($result)->toBeTrue()
+			->and($renamed)->toBe([$this->seen['new_path'], $this->file, 'replacement']);
+	});
+
+	it('leaves the original untouched and removes its scratch files when the restore cannot finish', function (?string $content, mixed $return, bool $renameWorks) : void {
+		$renamer  = fn (string $from, string $to) : bool => $renameWorks && rename($from, $to);
+		$warnings = [];
+
+		// a refused restore is an answer, not a PHP warning
+		set_error_handler(function (int $level, string $message) use (&$warnings) : bool {
+			$warnings[] = $message;
+
+			return true;
+		});
+
+		try {
+			$result = ($this->restore)(restore_executor($this->seen, $content, $return), $renamer);
+		} finally {
+			restore_error_handler();
+		}
+
+		expect($warnings)->toBe([])
+			->and($result)->toBeFalse()
+			->and(file_get_contents($this->file))->toBe('original')
+			->and(($this->left)())->toBe([]);
+	})->with([
+		'RRDtool reports failure'                => [null, false, true],
+		'RRDtool fails after writing a file'     => ['partial', false, true],
+		'RRDtool writes nothing'                 => [null, '', true],
+		'RRDtool writes an empty file'           => ['', '', true],
+		'the rename fails'                       => ['replacement', '', false],
+	]);
+
+	it('removes its scratch files and passes on the error when RRDtool throws', function () : void {
+		$executor = function (string $command) : never {
+			throw new \RuntimeException('rrdtool crashed');
+		};
+
+		expect(fn () => ($this->restore)($executor))->toThrow(\RuntimeException::class, 'rrdtool crashed')
+			->and(file_get_contents($this->file))->toBe('original')
+			->and(($this->left)())->toBe([]);
+	});
+
+	it('does not start RRDtool for a file that does not exist', function () : void {
+		unlink($this->file);
+
+		$result = ($this->restore)(restore_executor($this->seen, 'replacement'));
+
+		expect($result)->toBeFalse()
+			->and($this->seen)->toBe([])
+			->and(($this->left)())->toBe([]);
+	});
+
+	it('does not start RRDtool when the file or its directory cannot be written', function (string $what) : void {
+		chmod($what === 'file' ? $this->file : $this->dir, $what === 'file' ? 0444 : 0555);
+
+		$result = ($this->restore)(restore_executor($this->seen, 'replacement'));
+
+		expect($result)->toBeFalse()
+			->and($this->seen)->toBe([])
+			->and(file_get_contents($this->file))->toBe('original');
+	})->with(['read-only file' => ['file'], 'read-only directory' => ['directory']])
+		->skip(fn () : bool => posix_geteuid() === 0, 'root can write to a read-only file');
 });
