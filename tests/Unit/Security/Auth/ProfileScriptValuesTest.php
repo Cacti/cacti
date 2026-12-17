@@ -160,3 +160,20 @@ test('the profile script stores each setting as it changes and the Save button d
 
 	expect($GLOBALS['script_saved'])->toBe([]);
 });
+
+/* the user and group editors write the same settings into their scripts */
+test('the user and group editors write the settings as literals', function (string $file, string $variable, string $option, mixed $literal) : void {
+	$GLOBALS['script_options'] = [$option => ''];
+
+	$source = file_get_contents(dirname(__DIR__, 4) . '/' . $file);
+
+	expect(preg_match('/var ' . $variable . '=<\?php print (.*?);\?>;/', $source, $match))->toBe(1);
+
+	$script = 'var ' . $variable . '=' . eval('namespace ' . __NAMESPACE__ . '; return ' . $match[1] . ';') . ";\n";
+
+	expect(script_literal($script, $variable))->toBe($literal);
+})->with([
+	'user font method'     => ['user_admin.php', 'themeFonts', 'font_method', ''],
+	'user password length' => ['user_admin.php', 'minChars', 'secpass_minlen', 0],
+	'group font method'    => ['user_group_admin.php', 'themeFonts', 'font_method', ''],
+]);
