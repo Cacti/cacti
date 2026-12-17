@@ -641,9 +641,7 @@ function poll_for_data() {
 						}
 
 						if (is_resource($cactiphp)) {
-							$output = fgets($pipes[1], 1024);
-
-							if (substr_count((string) $output, 'Started') != 0) {
+							if (poller_script_server_started($pipes[1])) {
 								$using_proc_function = true;
 							} else {
 								/* the script server is started through a shell, so a missing or failing PHP binary

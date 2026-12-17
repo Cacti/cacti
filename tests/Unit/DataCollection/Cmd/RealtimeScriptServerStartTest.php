@@ -17,6 +17,7 @@ defined('SCRIPT_SERVER_MAX_REQUEST_LENGTH') || define('SCRIPT_SERVER_MAX_REQUEST
 
 /* a stand-in that starts like the script server and answers one request */
 const STARTS  = 'echo "PHP Script Server has Started - Parent is realtime"; read request; echo 42; exec cat > /dev/null';
+const WARNS   = 'echo "PHP Warning:  Module \\"snmp\\" is already loaded"; echo "PHP Script Server has Started - Parent is realtime"; read request; echo 42; exec cat > /dev/null';
 const NEVER   = 'echo "php: not found" >&2; exit 127';
 
 function proc_open($command, $descriptors, &$pipes) {
@@ -49,6 +50,10 @@ function prepare_validate_result(&$output) {
 
 if (!function_exists(__NAMESPACE__ . '\\exec_poll_php')) {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', 'exec_poll_php', __NAMESPACE__);
+}
+
+if (!function_exists(__NAMESPACE__ . '\\poller_script_server_started')) {
+	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', 'poller_script_server_started', __NAMESPACE__);
 }
 
 /* runs a block while recording PHP warnings, such as a write to a closed pipe */
@@ -112,8 +117,8 @@ test('cmd_realtime.php answers script server items with U when the script server
 	'the start is never reported' => array(NEVER, 'ERROR: The PHP Script Server did not report its start'),
 ));
 
-test('cmd_realtime.php uses a script server that reports its start', function () {
-	$GLOBALS['rt_ss_proc_open'] = STARTS;
+test('cmd_realtime.php uses a script server that reports its start', function ($command) {
+	$GLOBALS['rt_ss_proc_open'] = $command;
 
 	$state = realtime_start();
 
@@ -121,7 +126,7 @@ test('cmd_realtime.php uses a script server that reports its start', function ()
 		->and(is_resource($state['cactiphp']))->toBeTrue()
 		->and(trim(exec_poll_php('/var/www/cacti/scripts/ss_fixture.php ss_fixture 1', $state['using_proc_function'], $state['pipes'], $state['cactiphp'])))->toBe('42')
 		->and(realtime_stop($state)['return_value'])->toBe(0);
-});
+})->with(array('straight away' => STARTS, 'after warning lines' => WARNS));
 
 test('remote_agent.php answers a script server item with U when the script server does not start', function ($proc_open, $message) {
 	$GLOBALS['rt_ss_proc_open'] = $proc_open;
@@ -137,11 +142,11 @@ test('remote_agent.php answers a script server item with U when the script serve
 	'the start is never reported' => array(NEVER, 'ERROR: The PHP Script Server did not report its start'),
 ));
 
-test('remote_agent.php answers a script server item from a script server that reports its start', function () {
-	$GLOBALS['rt_ss_proc_open'] = STARTS;
+test('remote_agent.php answers a script server item from a script server that reports its start', function ($command) {
+	$GLOBALS['rt_ss_proc_open'] = $command;
 
 	$state = remote_agent_poll();
 
 	expect($state['return'][0])->toBe(array('value' => '42', 'rrd_name' => 'value', 'local_data_id' => 5))
 		->and($state['return_value'])->toBe(0);
-});
+})->with(array('straight away' => STARTS, 'after warning lines' => WARNS));

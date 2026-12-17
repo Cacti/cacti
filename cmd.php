@@ -316,9 +316,7 @@ if (cacti_sizeof($poller_items) && read_config_option('poller_enabled') == 'on')
 		$cactiphp = proc_open($command, $cactides, $pipes);
 
 		if (is_resource($cactiphp)) {
-			$output = fgets($pipes[1], 1024);
-
-			if (substr_count((string) $output, 'Started') != 0) {
+			if (poller_script_server_started($pipes[1])) {
 				cacti_log('PHP Script Server Started Properly', $print_data_to_stdout, 'POLLER', POLLER_VERBOSITY_HIGH);
 			} else {
 				/* the script server is started through a shell, so a missing or failing PHP binary

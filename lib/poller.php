@@ -56,6 +56,56 @@ function exec_poll($command) {
 }
 
 /**
+ * Waits for a newly started PHP Script Server to report its start. PHP can print startup warnings
+ * or deprecation notices before the report, so the output is read until a line reports the start.
+ * Only output that ends without one, or a server that stays silent past the time limit, counts as
+ * a failed start. Used as part of Cacti's poller functionality.
+ *
+ * @param resource $pipe The standard output pipe of the script server.
+ * @param int|float $timeout The most seconds to wait for the start to be reported.
+ *
+ * @return bool True when the script server reported its start.
+ */
+function poller_script_server_started($pipe, $timeout = 10) {
+	$deadline = microtime(true) + $timeout;
+	$output   = '';
+
+	while (($remaining = $deadline - microtime(true)) > 0) {
+		$read   = array($pipe);
+		$write  = null;
+		$except = null;
+
+		$ready = @stream_select($read, $write, $except, (int) $remaining, (int) (($remaining - (int) $remaining) * 1000000));
+
+		if ($ready === false) {
+			return false;
+		}
+
+		if ($ready === 0) {
+			continue;
+		}
+
+		/* a pipe read returns what is there, so a partial line cannot block it */
+		$chunk = fread($pipe, 8192);
+
+		if ($chunk === false || $chunk === '') {
+			return false;
+		}
+
+		$output .= $chunk;
+
+		if (strpos($output, 'Started') !== false) {
+			return true;
+		}
+
+		/* only the lines still being written are kept */
+		$output = substr($output, max(0, strlen($output) - 1024));
+	}
+
+	return false;
+}
+
+/**
  * Sends a command to the php script server and returns the output. Used as part of Cacti's lib
  * functionality.
  *

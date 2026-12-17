@@ -52,6 +52,10 @@ function cacti_log($message, $output = false, $environ = '', $level = 0) {
 	$GLOBALS['cmd_ss_log'][] = $message;
 }
 
+if (!function_exists(__NAMESPACE__ . '\\poller_script_server_started')) {
+	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/poller.php', 'poller_script_server_started', __NAMESPACE__);
+}
+
 function cmd_ss_start(array $locals) : array {
 	return \cacti_fixture_source_block(
 		dirname(__DIR__, 4) . '/cmd.php',
@@ -104,8 +108,8 @@ test('a script server that cannot be started is logged and its items are answere
 	expect(array_key_exists('return_value', $stopped))->toBeFalse();
 });
 
-test('a script server that reports its start is used for script server items', function () {
-	$GLOBALS['cmd_ss_proc_open'] = 'echo "PHP Script Server has Started - Parent is cmd"; exec cat > /dev/null';
+test('a script server that reports its start is used for script server items', function ($command) {
+	$GLOBALS['cmd_ss_proc_open'] = $command;
 
 	$state = cmd_ss_start(cmd_ss_locals());
 
@@ -116,7 +120,10 @@ test('a script server that reports its start is used for script server items', f
 	$stopped = cmd_ss_stop($state);
 
 	expect($stopped['return_value'])->toBe(0);
-});
+})->with(array(
+	'straight away'      => 'echo "PHP Script Server has Started - Parent is cmd"; exec cat > /dev/null',
+	'after warning lines' => 'echo "PHP Warning:  Module \\"snmp\\" is already loaded"; echo "Deprecated: a notice"; echo "PHP Script Server has Started - Parent is cmd"; exec cat > /dev/null',
+));
 
 test('a script server that exits without reporting its start is closed and its items are answered with U', function () {
 	/* proc_open() runs the command through a shell, so a missing PHP binary still yields a process */

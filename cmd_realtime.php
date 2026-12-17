@@ -120,9 +120,7 @@ if (cacti_sizeof($idbyhost)) {
 			$cactiphp = proc_open(cacti_escapeshellcmd(read_config_option('path_php_binary')) . ' -q ' . cacti_escapeshellarg($config['base_path'] . '/script_server.php') . ' realtime ' . cacti_escapeshellarg($poller_id), $cactides, $pipes);
 
 			if (is_resource($cactiphp)) {
-				$output = fgets($pipes[1], 1024);
-
-				if (substr_count((string) $output, 'Started') != 0) {
+				if (poller_script_server_started($pipes[1])) {
 					$using_proc_function = true;
 				} else {
 					/* the script server is started through a shell, so a missing or failing PHP binary
