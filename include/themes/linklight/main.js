@@ -77,12 +77,17 @@ if (typeof setMenuVisibility !== 'function') {
 
 if (typeof addFilterSearchIcons !== 'function') {
 	window.addFilterSearchIcons = function() {
-		$('input[id="filter"], input[id="filterd"], input[id="rfilter"]').filter(':visible').each(function() {
+		$('input[id="filter"], input[id="filterd"], input[id="rfilter"]').each(function() {
 			var input = $(this);
+
+			input.attr('autocomplete', 'off').attr('placeholder', this.id === 'rfilter' ? searchRFilter : searchFilter);
+
+			if (this.type === 'hidden' || input.css('display') === 'none') {
+				return;
+			}
 
 			if (input.next('i.fa-search.filter').length === 0) {
 				input.after($('<i>').addClass('fa fa-search filter'));
-				input.attr('autocomplete', 'off').attr('placeholder', this.id === 'rfilter' ? searchRFilter : searchFilter);
 				input.parent('td').css('white-space', 'nowrap');
 			}
 		});
