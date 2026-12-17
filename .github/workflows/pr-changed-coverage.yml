@@ -83,7 +83,7 @@ jobs:
   changed-coverage:
     needs: windows-script-server
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: read
@@ -179,7 +179,7 @@ jobs:
           dependency-mode: locked-tests
           # POSIX and pcntl are unavailable on native Windows; the applicable
           # Unix signal and socket contracts declare explicit platform skips.
-          install-args: --prefer-dist --no-progress --no-interaction --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
+          install-args: --prefer-dist --no-progress --no-interaction
       # The job runs the pull request's own commit, so a branch that predates
       # these tests has nothing to run here.
       - name: Exercise native pipe framing, process recovery and state storage

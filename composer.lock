@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4e87ec4375511cf4a2ed0780f668081c",
+    "content-hash": "35a2cff674369e9df4d9ef24961d64c6",
     "packages": [
         {
             "name": "doctrine/lexer",
@@ -10062,9 +10062,7 @@
         "ext-mbstring": "*",
         "ext-mysqlnd": "*",
         "ext-openssl": "*",
-        "ext-pcntl": "*",
         "ext-pdo_mysql": "*",
-        "ext-posix": "*",
         "ext-sockets": "*",
         "ext-sqlite3": "*",
         "ext-xml": "*"

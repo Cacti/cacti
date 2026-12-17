@@ -177,11 +177,7 @@ Install the Composer dependencies on `develop`:
 composer install
 ```
 
-Windows users may need:
-
-```bash
-composer install --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
-```
+Everywhere except Windows, Cacti also needs the PHP extension `posix`, and `pcntl` for the command line. Composer does not check for them; the Cacti installer does.
 
 For a source checkout, install the locked browser dependencies before configuring
 the web server. Node.js is required for this build; release archives already
