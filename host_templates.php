@@ -877,7 +877,7 @@ function template() {
 									INNER JOIN host_template AS ht
 									ON rs.host_template_id = ht.id
 									WHERE ht.class = ?
-									ORDER BY name',
+									ORDER BY rs.name',
 									array(get_request_var('class')));
 							}
 

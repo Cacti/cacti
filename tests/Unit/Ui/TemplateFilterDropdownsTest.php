@@ -9,48 +9,45 @@
 
 /*
  * Filter dropdowns of the device template list and the graph template item
- * form. The device template list offers the graph templates of the chosen
- * device class, and the "Any" data template filter of a graph template item
- * offers the data source items of every data template.
+ * form, run unchanged against SQLite tables. The device template list offers
+ * the graph templates of the chosen device class, and the "Any" data template
+ * filter of a graph template item offers the data source items of every data
+ * template.
  */
 
-$root = dirname(__DIR__, 3);
+require_once dirname(__DIR__, 2) . '/Helpers/IsolatedProbe.php';
 
-test('the graph template filter of a device class lists that class\'s graph templates', function () use ($root) {
-	$source = file_get_contents($root . '/host_templates.php');
-	$start  = strpos($source, "if (get_request_var('class') == -1) {");
+/**
+ * Run one dropdown block and return the ids it lists.
+ *
+ * @param string $scenario The block to run
+ * @param array  $request  The request values
+ * @param array  $locals   Variables the block reads
+ *
+ * @return array The listed ids, in order
+ */
+function template_filter_ids(string $scenario, array $request, array $locals = array()): array {
+	return cacti_test_isolated_probe(
+		dirname(__DIR__, 2) . '/fixtures/Core/TemplateFilterSqliteProbe.php',
+		array($scenario, json_encode((object) $request), json_encode((object) $locals))
+	);
+}
 
-	expect($start)->not->toBeFalse();
-
-	$filter = substr($source, $start, strpos($source, '</select>', $start) - $start);
-	$class  = substr($filter, strpos($filter, '} else {'));
-
-	expect($class)->toContain("SELECT DISTINCT rs.id, rs.name")
-		->and($class)->toContain('WHERE ht.class = ?')
-		->and($class)->toContain("array(get_request_var('class'))")
-		->and($class)->not->toContain('WHERE ht.id = ?')
-		->and($class)->not->toContain('SELECT DISTINCT ht.id, ht.name');
+test('the graph template filter of a device class lists that class\'s graph templates', function () {
+	/* GT A through a device template, GT C dq through a data query of the other */
+	expect(template_filter_ids('host-class', array('class' => 'linux')))->toBe(array(10, 12))
+		->and(template_filter_ids('host-class', array('class' => 'windows')))->toBe(array(11))
+		->and(template_filter_ids('host-class', array('class' => '-1')))->toBe(array(10, 11, 12));
 });
 
-test('the Any data template filter does not limit the graph item data sources', function () use ($root) {
-	$source = file_get_contents($root . '/graph_templates_items.php');
-	$start  = strpos($source, 'function item_edit() {');
-
-	expect($start)->not->toBeFalse();
-
-	$edit = substr($source, $start);
-
-	/* validate_store_request_vars() always sets data_template_id, '0' for Any */
-	expect($edit)->toContain("'default' => '0'")
-		->and($edit)->toContain("if (get_request_var('data_template_id') > 0) {\n\t\t\$sql_where = ' AND dtr.data_template_id = ' . get_filter_request_var('data_template_id');")
-		->and($edit)->not->toContain("if (isset_request_var('data_template_id')) {\n\t\t\$sql_where");
+test('the Any data template filter lists the data source items of every data template', function () {
+	expect(template_filter_ids('item-edit', array('data_template_id' => '0')))->toBe(array(100, 101, 102))
+		->and(template_filter_ids('item-edit', array('data_template_id' => '21')))->toBe(array(102));
 });
 
-test('the data source list refreshed for Any lists the data source items of every data template', function () use ($root) {
-	$source = file_get_contents($root . '/graph_templates_items.php');
-	$start  = strpos($source, "case 'ajax_data_sources':");
-	$ajax   = substr($source, $start, strpos($source, "case 'item_remove':", $start) - $start);
-
-	expect($ajax)->toContain('AND (? = 0 OR dtr.data_template_id = ? OR dtr.id = ?)')
-		->and($ajax)->toContain('array($data_template_id, $data_template_id, $task_item_id)');
+test('the data source list refreshed for Any lists the data source items of every data template', function () {
+	expect(template_filter_ids('ajax-data-sources', array('data_template_id' => '0', 'task_item_id' => '0', '_task_item_id' => '0')))
+		->toBe(array(100, 101, 102))
+		->and(template_filter_ids('ajax-data-sources', array('data_template_id' => '21', 'task_item_id' => '100', '_task_item_id' => '100')))
+		->toBe(array(100, 102));
 });
