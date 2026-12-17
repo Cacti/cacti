@@ -1,9 +1,5 @@
 Cacti CHANGELOG
 
-1.2.x
--issue#9974: Keep command line values that contain an equals sign whole in the poller scripts
--feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
-
 1.2.32
 -security#GHSA-227p-wv52-pjg5: Escape the spike-removal RRD path passed to the removespikes shell command
 -security#GHSA-297h-95ff-r767: Escape the log-file names in the log viewer file selector
@@ -110,6 +106,7 @@ Cacti CHANGELOG
 -security#9643: Keep sign-in state and old group memberships out of user copies, end a user's sessions after a password change, refuse receivers with mismatched passphrases, and ask for a Data Collector's database password when its connection changes
 -security#9674: Refuse redirects that hold control characters, require a lower case letter in mixed case passwords, leave device credentials out of aggregate legends, and take the client address only from listed proxies
 -issue: Open page Help straight from www.cacti.net/docs, because docs.cacti.net now refuses Cacti's server-side page check and the Help icon did nothing
+-issue#9974: Keep command line values that contain an equals sign whole in the poller scripts
 -issue#9827: Keep a collapsed SNMP Options section fully hidden on the Device form, so it no longer shows a few SNMP rows without the SNMP Version row
 -issue#9795: Attach jQuery UI tooltips to the page body and size them to their text in every theme, so a tooltip inside a dialog (such as the dialog close button) no longer wraps one letter per line or hides behind the page next to a non-modal dialog
 -issue#9779: Replace only the lost database connection, keep statements for a Data Collector away from the main server, and do not continue a lost transaction
@@ -684,6 +681,7 @@ Cacti CHANGELOG
 -feature#8166: Collect each device's SNMP data sources in cmd.php in a single max_oids-sized batched request over the persistent session, replacing one SNMP round trip per OID with one per max_get_size OIDs
 -feature#8166: Add an "Enable MD5 and DES for SNMPv3" setting (off by default) that removes the legacy MD5/DES algorithms from the Device and Automation SNMP Option pickers when disabled, matching hardened (FIPS) PHP and Net-SNMP builds
 -feature#8168: Add a two-year panel to the detailed graph view when archive retention supports it
+-feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 -feature#8189: Add a MySQL/MariaDB variable capability matrix to the Database section and stop recommending variables deprecated or removed on the detected server
 -feature#8222: Add theme-appropriate host status pills to the Dark theme
 -feature#8257: Log user actions (create, delete, ...)
