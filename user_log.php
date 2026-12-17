@@ -192,7 +192,7 @@ function clear_user_log() : void {
 				FROM user_log
 				WHERE username = ?
 				AND user_id = ?
-				AND result = 0',
+				AND result IN (0, 3)',
 				[$user['username'], $user['id']]);
 		}
 

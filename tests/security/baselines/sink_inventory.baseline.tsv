@@ -465,7 +465,6 @@ header_redirect	./host_templates.php			header('Location: host_templates.php?acti
 header_redirect	./host_templates.php			header('Location: host_templates.php?action=edit&id=' . gfrv('host_template_id'));
 header_redirect	./host_templates.php			header('Location: host_templates.php?action=edit&id=' . gfrv('host_template_id'));
 header_redirect	./images/index.php	header('Location:../index.php');
-header_redirect	./include/auth.php					header('Location: ' . CACTI_PATH_URL . 'auth_2fa.php');
 header_redirect	./include/auth.php		header('Location: ' . CACTI_PATH_URL . 'install/');
 header_redirect	./include/content/index.php	header('Location:../index.php');
 header_redirect	./include/csrf.php		header('Location: ' . $redirect_target);
@@ -551,7 +550,7 @@ header_redirect	./lib/auth.php					header('Location: ' . CACTI_PATH_URL . 'index
 header_redirect	./lib/auth.php					header('Location: graph_view.php');
 header_redirect	./lib/auth.php					header('Location: index.php');
 header_redirect	./lib/auth.php				header('Location: ' . CACTI_PATH_URL . 'graph_view.php' . ($newtheme ? '?newtheme=1' : ''));
-header_redirect	./lib/auth.php			header('Location: ' . CACTI_PATH_URL . 'auth_changepassword.php?ref=' . rawurlencode(validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php')));
+header_redirect	./lib/auth.php			header('Location: ' . CACTI_PATH_URL . $form);
 header_redirect	./lib/clog_webapi.php				header('Location: clog.php?filename=' . rawurlencode(basename($logfile)));
 header_redirect	./lib/clog_webapi.php			header('Location: ' . get_current_page());
 header_redirect	./lib/functions.php		header('Location: ' . cacti_url(sanitize_redirect_path($path), $params));

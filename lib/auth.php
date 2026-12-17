@@ -34,6 +34,7 @@ include(__DIR__ . '/../include/vendor/GoogleAuthenticator/RuntimeException.php')
 use Cacti\Auth\CredentialLoginProviderInterface;
 use Cacti\Auth\LoginProviderFactory;
 use Cacti\Auth\PasswordChangePolicy;
+use Cacti\Auth\SecondFactorPolicy;
 use phpseclib3\Crypt\RSA;
 
 if (!defined('CACTI_SECRET_CIPHER')) {
@@ -241,9 +242,18 @@ function auth_password_change_pending(int $user_id) : bool {
 }
 
 /**
- * Ends a request of a user who must change the password first. A page is
- * redirected to the change password form. A request for data is refused in
- * the format its caller reads, so it never receives the form's HTML.
+ * Checks whether the second factor of the current session is older than the
+ * Token Lifetime setting allows.
+ *
+ * @return bool True when the session has a verification and it has ended.
+ */
+function auth_second_factor_expired() : bool {
+	return !empty($_SESSION[SESS_USER_2FA])
+		&& SecondFactorPolicy::isExpired($_SESSION[SESS_USER_2FA], SecondFactorPolicy::lifetime(read_config_option('secpass_2fatime')), time());
+}
+
+/**
+ * Ends a request of a user who must change the password first.
  *
  * @param bool $json The page answers with JSON, as graph_json.php does.
  * @param bool $text The page answers with text, as graph_image.php does.
@@ -251,7 +261,36 @@ function auth_password_change_pending(int $user_id) : bool {
  * @return never
  */
 function auth_demand_password_change(bool $json, bool $text) : never {
-	$message   = __('You must change your password to access this area of Cacti.');
+	auth_refuse_request($json, $text, __('Password Change Required'), __('You must change your password to access this area of Cacti.'),
+		'auth_changepassword.php?ref=' . rawurlencode(validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php')));
+}
+
+/**
+ * Ends a request of a user who must enter a second factor token first.
+ *
+ * @param bool $json The page answers with JSON, as graph_json.php does.
+ * @param bool $text The page answers with text, as graph_image.php does.
+ *
+ * @return never
+ */
+function auth_demand_second_factor(bool $json, bool $text) : never {
+	auth_refuse_request($json, $text, __('2FA Verification'), __('You must verify your second factor to access this area of Cacti.'), 'auth_2fa.php');
+}
+
+/**
+ * Ends a request that needs another sign-in step first. A page is redirected
+ * to the form of that step. A request for data is refused in the format its
+ * caller reads, so it never receives the form's HTML.
+ *
+ * @param bool   $json    The page answers with JSON, as graph_json.php does.
+ * @param bool   $text    The page answers with text, as graph_image.php does.
+ * @param string $status  The short reason for a JSON caller.
+ * @param string $message The message for a caller that cannot show the form.
+ * @param string $form    The form to redirect a page to, below the Cacti URL path.
+ *
+ * @return never
+ */
+function auth_refuse_request(bool $json, bool $text, string $status, string $message, string $form) : never {
 	$ajax      = is_page_ajax();
 	$ajax_json = $ajax && str_contains(cacti_strtolower((string) ($_SERVER['HTTP_ACCEPT'] ?? '')), 'application/json');
 
@@ -264,7 +303,7 @@ function auth_demand_password_change(bool $json, bool $text) : never {
 		print json_encode(
 			[
 				'status'       => '403',
-				'statusText'   => __('Password Change Required'),
+				'statusText'   => $status,
 				'responseText' => $message
 			]
 		);
@@ -274,7 +313,7 @@ function auth_demand_password_change(bool $json, bool $text) : never {
 		// the page loader reloads the page on this marker, which leads to the form
 		print '<span style="display:none;">cactiRedirect</span>';
 	} else {
-		header('Location: ' . CACTI_PATH_URL . 'auth_changepassword.php?ref=' . rawurlencode(validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php')));
+		header('Location: ' . CACTI_PATH_URL . $form);
 	}
 
 	exit;
@@ -4901,8 +4940,10 @@ function auth_login_withhold(string $username, string $password, int $dropdown, 
 
 		$hash = $stored !== '' ? $stored : cacti_password_decoy_hash();
 
-		compat_password_verify($password, $hash);
-		cacti_password_fill_login_work($password, $hash);
+		foreach (cacti_password_login_forms($password) as $form) {
+			compat_password_verify($form, $hash);
+			cacti_password_fill_login_work($form, $hash);
+		}
 	}
 
 	$error     = true;
@@ -5438,6 +5479,8 @@ function secpass_check_history(int $id, string $password) : bool {
 			return true;
 		}
 
+		// Only the password as typed counts. A user whose stored password had been
+		// cut (cacti_password_login_forms()) may then set the whole one.
 		if (compat_password_verify($password, $user['password'])) {
 			return false;
 		}
@@ -5876,13 +5919,55 @@ function compat_password_verify(string $password, string $hash) : bool {
  * @return bool Whether the stored hash matches.
  */
 function cacti_password_verify_login(string $password, string $hash) : bool {
-	if (compat_password_verify($password, $hash)) {
-		return true;
+	return cacti_password_matching_form($password, $hash) !== null;
+}
+
+/**
+ * The form of a typed password that a stored hash covers. A hash that is
+ * replaced at sign-in must be made from this form: whatever else was typed
+ * has not been checked against anything.
+ *
+ * @param string $password The submitted password.
+ * @param string $hash     The stored hash or the unknown-user decoy.
+ *
+ * @return string|null The matching form, or null when the password is wrong.
+ */
+function cacti_password_matching_form(string $password, string $hash) : ?string {
+	foreach (cacti_password_login_forms($password) as $form) {
+		if (compat_password_verify($form, $hash)) {
+			return $form;
+		}
+
+		cacti_password_fill_login_work($form, $hash);
 	}
 
-	cacti_password_fill_login_work($password, $hash);
+	return null;
+}
 
-	return false;
+/**
+ * The forms in which a typed password may have been stored.
+ *
+ * The password forms of 1.3 development versions let the browser drop every
+ * character after the 25th without a message, so the stored hash of a longer
+ * password can cover only its start. Such a user still types the whole
+ * password, and may go on doing so until the next password change.
+ *
+ * The number of forms depends on the typed password alone, so the work of a
+ * failed sign-in does not tell whether the account exists.
+ *
+ * @param string $password The submitted password.
+ *
+ * @return string[] The password as typed and, when it is longer, its first 25 characters.
+ */
+function cacti_password_login_forms(string $password) : array {
+	// a browser counts maxlength in UTF-16 code units, which are two bytes each
+	$units = mb_convert_encoding($password, 'UTF-16LE', 'UTF-8');
+
+	if (strlen($units) <= 50) {
+		return [$password];
+	}
+
+	return [$password, mb_convert_encoding(mb_strcut($units, 0, 50, 'UTF-16LE'), 'UTF-8', 'UTF-16LE')];
 }
 
 /**
@@ -6505,7 +6590,8 @@ function is_2fa_enabled(int $user_id) : bool {
 			[$user_id]
 		);
 
-		return isset($current_user['tfa_enabled']) && ($current_user['tfa_enabled'] != '');
+		// the same test as auth_2fa.php, or the two would redirect to each other
+		return !empty($current_user['tfa_enabled']);
 	} else {
 		return false;
 	}
