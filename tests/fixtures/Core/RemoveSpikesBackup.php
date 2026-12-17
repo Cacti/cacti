@@ -99,10 +99,13 @@ function remove_spikes_backup_process(array $command): array {
 	return [proc_close($process), $output];
 }
 
+// The usual mask would give a new file to every reader.
+umask(0022);
+
 $directory = sys_get_temp_dir() . '/cacti-remove-spikes-' . bin2hex(random_bytes(6));
 mkdir($directory);
 register_shutdown_function(static function () use ($directory): void {
-	foreach ([$directory . '/backups/*', $directory . '/*'] as $pattern) {
+	foreach ([$directory . '/backups&amp;/*', $directory . '/*'] as $pattern) {
 		foreach (glob($pattern) as $path) {
 			is_dir($path) ? rmdir($path) : unlink($path);
 		}
@@ -161,6 +164,9 @@ $cases = [
 	'no-backup-nothing-found' => [[], false, 'usable', 0, false, ''],
 	'backup-dryrun'           => [['--backup', '--dryrun'], true, 'usable', 0, false, ''],
 	'backup-failed-restore'   => [['--backup'], true, 'failing', 1, true, '/^t\.backup\.[0-9a-f]{16}\.rrd$/'],
+	'no-backup-html'          => [['--html'], true, 'usable', 0, true, '/^t\.rrd$/'],
+	'backup-html'             => [['--backup', '--html'], true, 'usable', 0, true, '/^t\.backup\.[0-9a-f]{16}\.rrd$/'],
+	'failed-restore-html'     => [['--backup', '--html'], true, 'failing', 1, true, '/^t\.backup\.[0-9a-f]{16}\.rrd$/'],
 	'backup-missing-folder'   => [['--backup'], true, 'missing', 1, false, ''],
 ];
 
@@ -173,7 +179,7 @@ $passed = [];
 
 foreach ($cases as $name => [$arguments, $spike, $folder, $expected, $repaired, $pattern]) {
 	$file    = $directory . '/t.rrd';
-	$backups = $directory . '/backups';
+	$backups = $directory . '/backups&amp;';
 
 	foreach (array_merge(glob($backups . '/*'), [$file]) as $path) {
 		if (is_file($path)) {
@@ -189,17 +195,17 @@ foreach ($cases as $name => [$arguments, $spike, $folder, $expected, $repaired, 
 		mkdir($backups, $folder === 'readonly' ? 0500 : 0700);
 	}
 	remove_spikes_backup_rrd($rrdtool, $real, $file, $spike);
+	chmod($file, 0640);
 	$original = file_get_contents($file);
 	$command  = $rrdtool;
 
 	// A restore that damages the file before it fails leaves the copy as the only good one.
 	if ($folder === 'failing') {
 		$command = $directory . '/rrdtool-failing';
-		file_put_contents($command, "#!/bin/sh\nif [ \"\$1\" = restore ]; then echo damaged > \"\$5\"; echo 'ERROR: restore failed'; exit 1; fi\nexec " . escapeshellarg($rrdtool) . " \"\$@\"\n");
+		file_put_contents($command, "#!/bin/sh\nif [ \"\$1\" = restore ]; then echo damaged > \"\$5\"; echo 'ERROR: restore failed &amp; <rrd>'; exit 1; fi\nexec " . escapeshellarg($rrdtool) . " \"\$@\"\n");
 		chmod($command, 0700);
 	}
 	[$status, $output] = remove_spikes_backup_process(array_merge([PHP_BINARY, __FILE__, '--run', $command, $backups, '--rrdfile=' . $file], $arguments));
-	$output            = html_entity_decode($output, ENT_QUOTES);
 	$left              = is_dir($backups) ? array_values(array_diff(scandir($backups), ['.', '..'])) : [];
 	$context           = $name . ': ' . json_encode($left) . "\n" . $output;
 
@@ -211,10 +217,27 @@ foreach ($cases as $name => [$arguments, $spike, $folder, $expected, $repaired, 
 	} else {
 		remove_spikes_backup_assert(count($left) === 1 && preg_match($pattern, $left[0]) === 1, 'The backup folder does not hold the expected copy in ' . $context);
 		remove_spikes_backup_assert(file_get_contents($backups . '/' . $left[0]) === $original, 'The copy differs from the original file in ' . $context);
+		clearstatcache();
+		remove_spikes_backup_assert((fileperms($backups . '/' . $left[0]) & 0777) === 0640, 'The copy does not have the mode of the original file in ' . $context);
 	}
 
+	// The directory and the RRDtool diagnostic contain a literal entity, even in plain text.
+	$html = in_array('--html', $arguments, true);
+
 	if ($folder === 'failing') {
-		remove_spikes_backup_assert(str_contains($output, "NOTE: RRDfile '$file' backed up to '$backups/$left[0]'"), 'The error does not name the copy in ' . $context);
+		$error = 'ERROR: restore failed &amp; <rrd>';
+		remove_spikes_backup_assert(str_contains($output, $html ? htmlspecialchars($error, ENT_QUOTES) : $error), 'Wrong restore error in ' . $context);
+	} elseif ($repaired) {
+		$restore = "NOTE: Re-Importing '$backups/t.dump.";
+		remove_spikes_backup_assert(str_contains($output, $html ? htmlspecialchars($restore, ENT_QUOTES) : $restore), 'Wrong restore message in ' . $context);
+	}
+
+	// A successful run emits the note on the output channel, a failed restore on the error channel.
+	if ($pattern !== '') {
+		$note = in_array('--backup', $arguments, true)
+			? "NOTE: RRDfile '$file' backed up to '$backups/$left[0]'"
+			: "NOTE: Backing Up '$file' to '$backups/$left[0]'";
+		remove_spikes_backup_assert(str_contains($output, $html ? htmlspecialchars($note, ENT_QUOTES) : $note), 'Wrong backup message in ' . $context);
 	} elseif ($expected === 1) {
 		remove_spikes_backup_assert(str_contains($output, "FATAL: RRDfile Backup of '$file' to '$backups/t.backup.") && str_contains($output, "FATAL: File '$backups' is not writable by "), 'The error does not name the backup folder in ' . $context);
 		remove_spikes_backup_assert(!str_contains($output, 'RRDtool path'), 'The error blames RRDtool in ' . $context);

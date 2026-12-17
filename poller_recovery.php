@@ -273,6 +273,12 @@ if ($run) {
 
 	poller_push_reindex_data_to_poller(0, 0, true);
 
+	// the Admin Notifications recorded while offline join those of the main Cacti server
+	if (!admin_notifications_recover($local_db_cnn_id, $remote_db_cnn_id, $poller_id)) {
+		cacti_log('RECOVERY ERROR: Unable to send the Admin Notifications recorded while offline; they will be sent by the next run.', false, 'POLLER');
+		$transfer_failed = true;
+	}
+
 	while (true) {
 		cacti_log('RECOVERY: Getting max_time for ' . $record_limit . ' records.', false, 'POLLER');
 
