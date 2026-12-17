@@ -961,6 +961,7 @@ switch ($scenario) {
 		require dirname(__DIR__) . '/Helpers/SourceSlice.php';
 		require __DIR__ . '/tree_right_pane_probe_stubs.php';
 
+		cacti_fixture_source_function($repo . '/lib/html_tree.php', 'html_tree_parse_host_group_data', 'TreeRightPaneProbe');
 		cacti_fixture_source_function($repo . '/lib/html_tree.php', 'grow_right_pane_tree', 'TreeRightPaneProbe');
 
 		if ($scenario === 'site_graphs') {
