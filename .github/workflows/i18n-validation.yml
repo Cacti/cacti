@@ -97,13 +97,20 @@ jobs:
         if: steps.changed.outputs.count != '0'
         env:
           BASE: ${{ steps.changed.outputs.base }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          if [ -n "$BASE" ]; then
-            xargs -a /tmp/changed_po.txt python3 tests/tools/run_msgcheck.py --base "$BASE" --error-on-fuzzy --no-lines
-          else
-            xargs -a /tmp/changed_po.txt python3 tests/tools/run_msgcheck.py --error-on-fuzzy --no-lines
+          # A pull request must not add fuzzy entries. The Weblate msgmerge sync
+          # pushes every changed source string as fuzzy until it is translated,
+          # so pushes still lint those catalogs but do not fail on fuzzy entries.
+          args=(--no-lines)
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            args+=(--error-on-fuzzy)
           fi
+          if [ -n "$BASE" ]; then
+            args+=(--base "$BASE")
+          fi
+          xargs -a /tmp/changed_po.txt python3 tests/tools/run_msgcheck.py "${args[@]}"
 
       # Audit only entries this change touches, so existing problems elsewhere
       # in a catalog do not fail an unrelated translation update.

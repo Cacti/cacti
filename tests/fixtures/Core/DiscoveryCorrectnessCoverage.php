@@ -305,6 +305,9 @@ function isrv(string $name) : bool {
 function grv(string $name) : mixed {
 	return $GLOBALS['probe']['request'][$name] ?? '';
 }
+function ierv(string $name) : bool {
+	return empty($GLOBALS['probe']['request'][$name]);
+}
 function gnrv(string $name) : mixed {
 	return grv($name);
 }
@@ -376,6 +379,11 @@ function db_fetch_cell_prepared(string $sql, array $params) : mixed {
 	// the fixture graph rule has no data query, so its field is checked as a cached field
 	if (str_contains($sql, 'SELECT snmp_query_id')) {
 		return 0;
+	}
+
+	// the saved rule items belong to the fixture graph rule
+	if (str_contains($sql, 'WHERE `rule_id` = ?')) {
+		return 1;
 	}
 
 	if ($sql === 'SELECT ?') {
@@ -460,9 +468,13 @@ load_function($root . '/automation_networks.php', 'network_get_field_array');
 load_function($root . '/automation_graph_rules.php', 'form_save');
 
 // form_save() checks the saved field with the production rule field validators.
-foreach (['api_automation_sensitive_host_columns', 'cacti_automation_is_sensitive_host_field', 'cacti_automation_rule_field_is_valid', 'cacti_automation_graph_rule_field_is_valid'] as $function) {
+foreach (['automation_rule_item_belongs_to', 'api_automation_sensitive_host_columns', 'cacti_automation_is_sensitive_host_field', 'cacti_automation_rule_field_is_valid', 'cacti_automation_graph_rule_field_is_valid'] as $function) {
 	load_function($root . '/lib/api_automation.php', $function);
 }
+load_function($root . '/lib/functions.php', 'item_belongs_to_parent');
+load_function($root . '/lib/functions.php', '_item_order_names_are_safe');
+load_function($root . '/lib/database.php', 'db_is_safe_identifier');
+load_function($root . '/lib/functions.php', 'build_where_from_array');
 load_function($root . '/poller_automation.php', 'discoverDevices');
 
 // An unparsable start address yields no next host instead of a bogus one.

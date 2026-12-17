@@ -54,31 +54,37 @@ html_start_box(__('About Cacti'), '100%', false, 3, 'center', '');
 			<li>Mark Brugnoli-Vinten <i>(netniV)</i></li>
 			<li>Jimmy Conner <i>(cigamit)</i></li>
 			<li>Petr Macek <i>(xmacan)</i></li>
+			<li>Sean Mancini <i>(bmfmancini)</i></li>
 			<li>Andreas Braun <i>(browniebraun)</i></li>
-			<li>Thomas Urban <i>(phalek)</i></li>
-			<li>Jing Chen <i>(ddb4github)</i></li>
 			<li>Thomas Vincent <i>(somethingwithproof)</i></li>
 		</ul>
 		</div>
 		<div class='flexChild' style='min-width:300px;'>
 		<p><strong><?php print __('Honorable Mentions'); ?></strong></p>
-		<p style='min-height:45px'><?php print __('Contributors to Documentation, QA, Packaging, the Forums and our YouTube page.'); ?></p>
+		<p style='min-height:45px'><?php print __('Contributors to Code, Documentation, Translations, QA, Packaging, the Forums and our YouTube page.'); ?></p>
 		<ul style='list-style-type:disc'>
-			<li>Sean Mancini <i>(bmfmancini)</i></li>
-			<li>J.P. Pasnak, CD <i>(Linegod)</i></li>
-			<li>Chris Bell (Windows) <i>(BSOD2600)</i></li>
+			<li>Thomas Urban <i>(phalek)</i></li>
 			<li>Paul Gevers (Debian) <i>(paulgevers)</i></li>
 			<li>Morten Stevens (Fedora) <i>(mortenstevens)</i></li>
+			<li>Patrick Rademaker <i>(reboot1983)</i></li>
+			<li>Javier (MacTrack) <i>(jpobeda)</i></li>
+			<li>David Liedke <i>(DavidLiedke)</i></li>
+			<li>Daniel Nylander (Translations) <i>(yeager)</i></li>
+			<li>Ekaterine Papava (Translations) <i>(EkaterinePapava)</i></li>
+			<li>micke2k</li>
 		</ul>
 		</div>
 		<div class='flexChild' style='min-width:300px;'>
 		<p><strong><?php print __('Emeritus Members'); ?></strong></p>
-		<p style='min-height:45px'><?php print __('Members of the original Cacti Group that have since moved on in their careers.  We continue to wish them the best.'); ?></p>
+		<p style='min-height:45px'><?php print __('Former members of the Cacti Group and longtime contributors.  We are grateful for everything they have given to Cacti.'); ?></p>
 		<ul style='list-style-type:disc'>
 			<li>Ian Berry <i>(raX)</i></li>
 			<li>Reinhard Scheck <i>(gandalf)</i></li>
 			<li>Tony Roman <i>(rony)</i></li>
+			<li>Chris Bell (Windows) <i>(BSOD2600)</i></li>
 			<li>Andy Blyler <i>(ablyler)</i></li>
+			<li>Jing Chen <i>(ddb4github)</i></li>
+			<li>J.P. Pasnak, CD <i>(Linegod)</i> - Till we meet again!</li>
 		</ul>
 		</div>
 		</div>
