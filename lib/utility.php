@@ -2599,479 +2599,118 @@ function object_cache_get_totals(string $class, mixed $object_ids, bool $diff = 
 	// object ids are numeric; anything else is dropped rather than matching id 0
 	[$object_in, $object_params] = db_in_params($object_ids);
 
-	// with no usable id every count is empty, so skip the queries
-	switch($object_in === '' ? '' : $class) {
-		case 'device_state':
-		case 'device_delete':
-			$data = db_fetch_assoc_prepared('SELECT host_id AS id, COUNT(*) AS totals
-				FROM data_local AS dl
-				WHERE host_id IN (' . $object_in . ')
-				GROUP BY host_id',
-				$object_params);
+	// the counts graph items keep of the objects they use, by the column that selects the items
+	$item_counts = static function (string $filter) : array {
+		$queries = [];
 
-			if (cacti_sizeof($data)) {
-				$variable['host_data_sources'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT host_id AS id, COUNT(*) AS totals
-				FROM graph_local AS gl
-				WHERE host_id IN (' . $object_in . ')
-				GROUP BY host_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['host_graphs'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT site_id AS id, COUNT(*) AS totals
-				FROM host AS h
-				WHERE id IN (' . $object_in . ')
-				GROUP BY site_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['sites'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT host_template_id AS id, COUNT(*) AS totals
-				FROM host AS h
-				WHERE id IN (' . $object_in . ')
-				GROUP BY host_template_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['host_templates'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT graph_template_id AS id, COUNT(*) AS totals
-				FROM graph_local AS gl
-				WHERE host_id IN (' . $object_in . ')
-				GROUP BY graph_template_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['graph_templates'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT data_template_id AS id, COUNT(*) AS totals
-				FROM data_local AS dl
-				WHERE host_id IN (' . $object_in . ')
-				GROUP BY data_template_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['data_templates'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT snmp_query_id AS id, COUNT(*) AS totals
-				FROM data_local AS dl
-				WHERE host_id IN (' . $object_in . ')
-				GROUP BY snmp_query_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['data_queries'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT cdef_id AS id, COUNT(DISTINCT local_graph_id) AS totals
+		foreach (['cdefs' => 'cdef_id', 'vdefs' => 'vdef_id', 'colors' => 'color_id', 'gprints' => 'gprint_id'] as $total => $column) {
+			$queries[$total] = "SELECT $column AS id, COUNT(DISTINCT local_graph_id) AS totals
 				FROM graph_templates_item AS gti
 				INNER JOIN graph_local AS gl
 				ON gl.id = gti.local_graph_id
-				WHERE cdef_id > 0
-				AND host_id IN (' . $object_in . ')
-				GROUP BY cdef_id',
-				$object_params);
+				WHERE $column > 0
+				AND $filter IN ({in})
+				GROUP BY $column";
+		}
 
-			if (cacti_sizeof($data)) {
-				$variable['cdefs'] = array_rekey($data, 'id', 'totals');
-			}
+		return $queries;
+	};
 
-			$data = db_fetch_assoc_prepared('SELECT vdef_id AS id, COUNT(DISTINCT local_graph_id) AS totals
-				FROM graph_templates_item AS gti
-				INNER JOIN graph_local AS gl
-				ON gl.id = gti.local_graph_id
-				WHERE vdef_id > 0
-				AND host_id IN (' . $object_in . ')
-				GROUP BY vdef_id',
-				$object_params);
+	$device_counts = [
+		'host_data_sources' => 'SELECT host_id AS id, COUNT(*) AS totals FROM data_local AS dl WHERE host_id IN ({in}) GROUP BY host_id',
+		'host_graphs'       => 'SELECT host_id AS id, COUNT(*) AS totals FROM graph_local AS gl WHERE host_id IN ({in}) GROUP BY host_id',
+		'sites'             => 'SELECT site_id AS id, COUNT(*) AS totals FROM host AS h WHERE id IN ({in}) GROUP BY site_id',
+		'host_templates'    => 'SELECT host_template_id AS id, COUNT(*) AS totals FROM host AS h WHERE id IN ({in}) GROUP BY host_template_id',
+	];
 
-			if (cacti_sizeof($data)) {
-				$variable['vdefs'] = array_rekey($data, 'id', 'totals');
-			}
+	$graph_hosts     = 'SELECT host_id AS id, COUNT(*) AS totals FROM graph_local AS gl WHERE id IN ({in}) GROUP BY host_id';
+	$graph_templates = 'SELECT graph_template_id AS id, COUNT(*) AS totals FROM graph_local AS gl WHERE id IN ({in}) GROUP BY graph_template_id';
 
-			$data = db_fetch_assoc_prepared('SELECT color_id AS id, COUNT(DISTINCT local_graph_id) AS totals
-				FROM graph_templates_item AS gti
-				INNER JOIN graph_local AS gl
-				ON gl.id = gti.local_graph_id
-				WHERE color_id > 0
-				AND host_id IN (' . $object_in . ')
-				GROUP BY color_id',
-				$object_params);
+	// data sources used by the graphs, through the graph items of their data source items
+	$graph_sources = 'FROM data_local AS dl
+		INNER JOIN data_template_rrd AS dtr
+		ON dl.id = dtr.local_data_id
+		INNER JOIN graph_templates_item AS gti
+		ON dtr.id = gti.task_item_id
+		WHERE local_graph_id IN ({in})';
 
-			if (cacti_sizeof($data)) {
-				$variable['colors'] = array_rekey($data, 'id', 'totals');
-			}
+	$graph_source_data = 'FROM data_template_data AS dtd
+		INNER JOIN data_local AS dl
+		ON dl.id = dtd.local_data_id
+		INNER JOIN data_template_rrd AS dtr
+		ON dtr.local_data_id = dtd.local_data_id
+		INNER JOIN graph_templates_item AS gti
+		ON dtr.id = gti.task_item_id
+		WHERE dtd.data_input_id > 0
+		AND gti.local_graph_id IN ({in})';
 
-			$data = db_fetch_assoc_prepared('SELECT gprint_id AS id, COUNT(DISTINCT local_graph_id) AS totals
-				FROM graph_templates_item AS gti
-				INNER JOIN graph_local AS gl
-				ON gl.id = gti.local_graph_id
-				WHERE gprint_id > 0
-				AND host_id IN (' . $object_in . ')
-				GROUP BY gprint_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['gprints'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT data_input_id AS id, COUNT(DISTINCT local_data_id) AS totals
+	// the counts each class loads, keyed by the total they fill; {in} is the bound id list
+	$queries = match ($object_in === '' ? '' : $class) {
+		'device_state', 'device_delete' => $device_counts + [
+			'graph_templates' => 'SELECT graph_template_id AS id, COUNT(*) AS totals FROM graph_local AS gl WHERE host_id IN ({in}) GROUP BY graph_template_id',
+			'data_templates'  => 'SELECT data_template_id AS id, COUNT(*) AS totals FROM data_local AS dl WHERE host_id IN ({in}) GROUP BY data_template_id',
+			'data_queries'    => 'SELECT snmp_query_id AS id, COUNT(*) AS totals FROM data_local AS dl WHERE host_id IN ({in}) GROUP BY snmp_query_id',
+		] + $item_counts('host_id') + [
+			'data_inputs'   => 'SELECT data_input_id AS id, COUNT(DISTINCT local_data_id) AS totals
 				FROM data_template_data AS dtd
 				INNER JOIN data_local AS dl
 				ON dl.id = dtd.local_data_id
 				WHERE data_input_id > 0
-				AND host_id IN (' . $object_in . ')
+				AND host_id IN ({in})
 				GROUP BY data_input_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['data_inputs'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT data_source_profile_id AS id, COUNT(DISTINCT local_data_id) AS totals
+			'data_profiles' => 'SELECT data_source_profile_id AS id, COUNT(DISTINCT local_data_id) AS totals
 				FROM data_template_data AS dtd
 				INNER JOIN data_local AS dl
 				ON dl.id = dtd.local_data_id
 				WHERE data_source_profile_id > 0
-				AND host_id IN (' . $object_in . ')
+				AND host_id IN ({in})
 				GROUP BY data_source_profile_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['data_profiles'] = array_rekey($data, 'id', 'totals');
-			}
-
-			break;
-		case 'device_leave':
-			$data = db_fetch_assoc_prepared('SELECT host_id AS id, COUNT(*) AS totals
-				FROM data_local AS dl
-				WHERE host_id IN (' . $object_in . ')
-				GROUP BY host_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['host_data_sources'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT host_id AS id, COUNT(*) AS totals
-				FROM graph_local AS gl
-				WHERE host_id IN (' . $object_in . ')
-				GROUP BY host_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['host_graphs'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT site_id AS id, COUNT(*) AS totals
-				FROM host AS h
-				WHERE id IN (' . $object_in . ')
-				GROUP BY site_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['sites'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT host_template_id AS id, COUNT(*) AS totals
-				FROM host AS h
-				WHERE id IN (' . $object_in . ')
-				GROUP BY host_template_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['host_templates'] = array_rekey($data, 'id', 'totals');
-			}
-
-			break;
-		case 'graph_delete':
-			$data = db_fetch_assoc_prepared('SELECT host_id AS id, COUNT(*) AS totals
-				FROM graph_local AS gl
-				WHERE id IN (' . $object_in . ')
-				GROUP BY host_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['host_graphs'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT host_id AS id, COUNT(DISTINCT local_data_id) AS totals
-				FROM data_local AS dl
-				INNER JOIN data_template_rrd AS dtr
-				ON dl.id = dtr.local_data_id
-				INNER JOIN graph_templates_item AS gti
-				ON dtr.id = gti.task_item_id
-				WHERE local_graph_id IN (' . $object_in . ')
-				GROUP BY host_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['host_data_sources'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT graph_template_id AS id, COUNT(*) AS totals
-				FROM graph_local AS gl
-				WHERE id IN (' . $object_in . ')
-				GROUP BY graph_template_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['graph_templates'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT data_template_id AS id, COUNT(DISTINCT local_data_id) AS totals
+		],
+		'device_leave' => $device_counts,
+		'graph_delete' => [
+			'host_graphs'       => $graph_hosts,
+			'host_data_sources' => 'SELECT host_id AS id, COUNT(DISTINCT local_data_id) AS totals ' . $graph_sources . ' GROUP BY host_id',
+			'graph_templates'   => $graph_templates,
+			'data_templates'    => 'SELECT data_template_id AS id, COUNT(DISTINCT local_data_id) AS totals
 				FROM data_template_rrd AS dtr
 				INNER JOIN graph_templates_item AS gti
 				ON dtr.id = gti.task_item_id
-				WHERE local_graph_id IN (' . $object_in . ')
+				WHERE local_graph_id IN ({in})
 				GROUP BY data_template_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['data_templates'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT snmp_query_id AS id, COUNT(DISTINCT local_data_id) AS totals
-				FROM data_local AS dl
-				INNER JOIN data_template_rrd AS dtr
-				ON dl.id = dtr.local_data_id
-				INNER JOIN graph_templates_item AS gti
-				ON dtr.id = gti.task_item_id
-				WHERE local_graph_id IN (' . $object_in . ')
-				GROUP BY snmp_query_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['data_queries'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT cdef_id AS id, COUNT(DISTINCT local_graph_id) AS totals
-				FROM graph_templates_item AS gti
-				INNER JOIN graph_local AS gl
-				ON gl.id = gti.local_graph_id
-				WHERE cdef_id > 0
-				AND local_graph_id IN (' . $object_in . ')
-				GROUP BY cdef_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['cdefs'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT vdef_id AS id, COUNT(DISTINCT local_graph_id) AS totals
-				FROM graph_templates_item AS gti
-				INNER JOIN graph_local AS gl
-				ON gl.id = gti.local_graph_id
-				WHERE vdef_id > 0
-				AND local_graph_id IN (' . $object_in . ')
-				GROUP BY vdef_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['vdefs'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT color_id AS id, COUNT(DISTINCT local_graph_id) AS totals
-				FROM graph_templates_item AS gti
-				INNER JOIN graph_local AS gl
-				ON gl.id = gti.local_graph_id
-				WHERE color_id > 0
-				AND local_graph_id IN (' . $object_in . ')
-				GROUP BY color_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['colors'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT gprint_id AS id, COUNT(DISTINCT local_graph_id) AS totals
-				FROM graph_templates_item AS gti
-				INNER JOIN graph_local AS gl
-				ON gl.id = gti.local_graph_id
-				WHERE gprint_id > 0
-				AND local_graph_id IN (' . $object_in . ')
-				GROUP BY gprint_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['gprints'] = array_rekey($data, 'id', 'totals');
-			}
-
-			// graph items reference the data source item, so reach the data source through it
-			$data = db_fetch_assoc_prepared('SELECT dtd.data_input_id AS id, COUNT(DISTINCT dtd.local_data_id) AS totals
-				FROM data_template_data AS dtd
-				INNER JOIN data_local AS dl
-				ON dl.id = dtd.local_data_id
-				INNER JOIN data_template_rrd AS dtr
-				ON dtr.local_data_id = dtd.local_data_id
-				INNER JOIN graph_templates_item AS gti
-				ON dtr.id = gti.task_item_id
-				WHERE dtd.data_input_id > 0
-				AND gti.local_graph_id IN (' . $object_in . ')
-				GROUP BY dtd.data_input_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['data_inputs'] = array_rekey($data, 'id', 'totals');
-			}
-
-			// graph items reference the data source item, so reach the data source through it
-			$data = db_fetch_assoc_prepared('SELECT dtd.data_source_profile_id AS id, COUNT(DISTINCT dtd.local_data_id) AS totals
-				FROM data_template_data AS dtd
-				INNER JOIN data_local AS dl
-				ON dl.id = dtd.local_data_id
-				INNER JOIN data_template_rrd AS dtr
-				ON dtr.local_data_id = dtd.local_data_id
-				INNER JOIN graph_templates_item AS gti
-				ON dtr.id = gti.task_item_id
-				WHERE dtd.data_input_id > 0
-				AND gti.local_graph_id IN (' . $object_in . ')
-				GROUP BY dtd.data_source_profile_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['data_profiles'] = array_rekey($data, 'id', 'totals');
-			}
-
-			break;
-		case 'graph_leave':
-			$data = db_fetch_assoc_prepared('SELECT host_id AS id, COUNT(*) AS totals
-				FROM graph_local AS gl
-				WHERE id IN (' . $object_in . ')
-				GROUP BY host_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['host_graphs'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT graph_template_id AS id, COUNT(*) AS totals
-				FROM graph_local AS gl
-				WHERE id IN (' . $object_in . ')
-				GROUP BY graph_template_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['graph_templates'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT cdef_id AS id, COUNT(DISTINCT local_graph_id) AS totals
-				FROM graph_templates_item AS gti
-				INNER JOIN graph_local AS gl
-				ON gl.id = gti.local_graph_id
-				WHERE cdef_id > 0
-				AND local_graph_id IN (' . $object_in . ')
-				GROUP BY cdef_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['cdefs'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT vdef_id AS id, COUNT(DISTINCT local_graph_id) AS totals
-				FROM graph_templates_item AS gti
-				INNER JOIN graph_local AS gl
-				ON gl.id = gti.local_graph_id
-				WHERE vdef_id > 0
-				AND local_graph_id IN (' . $object_in . ')
-				GROUP BY vdef_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['vdefs'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT color_id AS id, COUNT(DISTINCT local_graph_id) AS totals
-				FROM graph_templates_item AS gti
-				INNER JOIN graph_local AS gl
-				ON gl.id = gti.local_graph_id
-				WHERE color_id > 0
-				AND local_graph_id IN (' . $object_in . ')
-				GROUP BY color_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['colors'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT gprint_id AS id, COUNT(DISTINCT local_graph_id) AS totals
-				FROM graph_templates_item AS gti
-				INNER JOIN graph_local AS gl
-				ON gl.id = gti.local_graph_id
-				WHERE gprint_id > 0
-				AND local_graph_id IN (' . $object_in . ')
-				GROUP BY gprint_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['gprints'] = array_rekey($data, 'id', 'totals');
-			}
-
-			break;
-		case 'data_source':
-			$data = db_fetch_assoc_prepared('SELECT host_id AS id, COUNT(*) AS totals
-				FROM data_local AS dl
-				WHERE id IN (' . $object_in . ')
-				GROUP BY host_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['host_data_sources'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT data_template_id AS id, COUNT(*) AS totals
-				FROM data_template_data AS dtd
-				WHERE local_data_id IN (' . $object_in . ')
-				GROUP BY data_template_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['data_templates'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT snmp_query_id AS id, COUNT(*) AS totals
-				FROM data_local AS dl
-				WHERE id IN (' . $object_in . ')
-				GROUP BY snmp_query_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['data_queries'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT data_input_id AS id, COUNT(*) AS totals
+			'data_queries'      => 'SELECT snmp_query_id AS id, COUNT(DISTINCT local_data_id) AS totals ' . $graph_sources . ' GROUP BY snmp_query_id',
+		] + $item_counts('local_graph_id') + [
+			'data_inputs'   => 'SELECT dtd.data_input_id AS id, COUNT(DISTINCT dtd.local_data_id) AS totals ' . $graph_source_data . ' GROUP BY dtd.data_input_id',
+			'data_profiles' => 'SELECT dtd.data_source_profile_id AS id, COUNT(DISTINCT dtd.local_data_id) AS totals ' . $graph_source_data . ' GROUP BY dtd.data_source_profile_id',
+		],
+		'graph_leave' => [
+			'host_graphs'     => $graph_hosts,
+			'graph_templates' => $graph_templates,
+		] + $item_counts('local_graph_id'),
+		'data_source' => [
+			'host_data_sources' => 'SELECT host_id AS id, COUNT(*) AS totals FROM data_local AS dl WHERE id IN ({in}) GROUP BY host_id',
+			'data_templates'    => 'SELECT data_template_id AS id, COUNT(*) AS totals FROM data_template_data AS dtd WHERE local_data_id IN ({in}) GROUP BY data_template_id',
+			'data_queries'      => 'SELECT snmp_query_id AS id, COUNT(*) AS totals FROM data_local AS dl WHERE id IN ({in}) GROUP BY snmp_query_id',
+			'data_inputs'       => 'SELECT data_input_id AS id, COUNT(*) AS totals
 				FROM data_template_data AS dtd
 				WHERE data_input_id > 0
-				AND local_data_id IN (' . $object_in . ')
+				AND local_data_id IN ({in})
 				GROUP BY data_input_id',
-				$object_params);
-
-			if (cacti_sizeof($data)) {
-				$variable['data_inputs'] = array_rekey($data, 'id', 'totals');
-			}
-
-			$data = db_fetch_assoc_prepared('SELECT data_source_profile_id AS id, COUNT(*) AS totals
+			'data_profiles'     => 'SELECT data_source_profile_id AS id, COUNT(*) AS totals
 				FROM data_template_data AS dtd
 				WHERE data_source_profile_id > 0
-				AND local_data_id IN (' . $object_in . ')
+				AND local_data_id IN ({in})
 				GROUP BY data_source_profile_id',
-				$object_params);
+		],
+		// with no usable id every count is empty, so skip the queries
+		default => [],
+	};
 
-			if (cacti_sizeof($data)) {
-				$variable['data_profiles'] = array_rekey($data, 'id', 'totals');
-			}
+	foreach ($queries as $total => $sql) {
+		$data = db_fetch_assoc_prepared(str_replace('{in}', $object_in, $sql), $object_params);
 
-			break;
+		if (cacti_sizeof($data)) {
+			$variable[$total] = array_rekey($data, 'id', 'totals');
+		}
 	}
 
 	if ($diff) {

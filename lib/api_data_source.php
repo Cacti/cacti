@@ -218,6 +218,9 @@ function api_data_source_remove_multi(array $local_data_ids, bool $update_totals
 
 	$local_data_ids_chunks = array_chunk($local_data_ids, 1000);
 
+	// output not yet written to the RRD files, here and on remote pollers
+	$boost_tables = ['poller_output', 'poller_output_boost'];
+
 	foreach ($local_data_ids_chunks as $ids_to_delete) {
 		$poller_ids = get_remote_poller_ids_from_data_sources($ids_to_delete);
 
@@ -296,34 +299,12 @@ function api_data_source_remove_multi(array $local_data_ids, bool $update_totals
 		db_execute_prepared("DELETE FROM data_debug
 			WHERE datasource IN ($ids_in)", $ids_params);
 
-		// dsstats
-		db_execute_prepared("DELETE FROM data_source_stats_daily
-			WHERE local_data_id IN ($ids_in)", $ids_params);
-
-		db_execute_prepared("DELETE FROM data_source_stats_hourly
-			WHERE local_data_id IN ($ids_in)", $ids_params);
-
-		db_execute_prepared("DELETE FROM data_source_stats_hourly_cache
-			WHERE local_data_id IN ($ids_in)", $ids_params);
-
-		db_execute_prepared("DELETE FROM data_source_stats_hourly_last
-			WHERE local_data_id IN ($ids_in)", $ids_params);
-
-		db_execute_prepared("DELETE FROM data_source_stats_monthly
-			WHERE local_data_id IN ($ids_in)", $ids_params);
-
-		db_execute_prepared("DELETE FROM data_source_stats_weekly
-			WHERE local_data_id IN ($ids_in)", $ids_params);
-
-		db_execute_prepared("DELETE FROM data_source_stats_yearly
-			WHERE local_data_id IN ($ids_in)", $ids_params);
-
-		// boost
-		db_execute_prepared("DELETE FROM poller_output
-			WHERE local_data_id IN ($ids_in)", $ids_params);
-
-		db_execute_prepared("DELETE FROM poller_output_boost
-			WHERE local_data_id IN ($ids_in)", $ids_params);
+		// dsstats, then boost
+		foreach (['data_source_stats_daily', 'data_source_stats_hourly', 'data_source_stats_hourly_cache',
+			'data_source_stats_hourly_last', 'data_source_stats_monthly', 'data_source_stats_weekly',
+			'data_source_stats_yearly', ...$boost_tables] as $table) {
+			db_execute_prepared("DELETE FROM $table WHERE local_data_id IN ($ids_in)", $ids_params);
+		}
 
 		if (cacti_sizeof($poller_ids)) {
 			foreach ($poller_ids as $poller_id) {
@@ -340,12 +321,9 @@ function api_data_source_remove_multi(array $local_data_ids, bool $update_totals
 					db_execute_prepared("DELETE FROM data_local
 						WHERE id IN ($ids_in)", $ids_params, true, $rcnn_id);
 
-					// boost
-					db_execute_prepared("DELETE FROM poller_output
-						WHERE local_data_id IN ($ids_in)", $ids_params, true, $rcnn_id);
-
-					db_execute_prepared("DELETE FROM poller_output_boost
-						WHERE local_data_id IN ($ids_in)", $ids_params, true, $rcnn_id);
+					foreach ($boost_tables as $table) {
+						db_execute_prepared("DELETE FROM $table WHERE local_data_id IN ($ids_in)", $ids_params, true, $rcnn_id);
+					}
 				}
 
 				api_data_source_cache_crc_update($poller_id);

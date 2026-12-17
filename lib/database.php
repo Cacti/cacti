@@ -2345,26 +2345,7 @@ function db_table_create(string $table, array $data, bool $log = true, mixed $db
  * @return mixed The value of the variable if found or false if failed to locate
  */
 function db_get_global_variable(string $variable, mixed $db_conn = false) : mixed {
-	global $database_sessions, $database_default, $database_hostname, $database_port;
-
-	// check for a connection being passed, if not use legacy behavior
-	if (!is_object($db_conn)) {
-		if (isset($database_sessions["$database_hostname:$database_port:$database_default"])) {
-			$db_conn = $database_sessions["$database_hostname:$database_port:$database_default"];
-		}
-
-		if (!is_object($db_conn)) {
-			return false;
-		}
-	}
-
-	$data = db_fetch_row_prepared('SHOW GLOBAL VARIABLES LIKE ?', [$variable], true, $db_conn);
-
-	if (cacti_sizeof($data)) {
-		return $data['Value'];
-	} else {
-		return false;
-	}
+	return db_get_scoped_variable('GLOBAL', $variable, $db_conn);
 }
 
 /**
@@ -2376,6 +2357,19 @@ function db_get_global_variable(string $variable, mixed $db_conn = false) : mixe
  * @return mixed The value of the variable if found or false if failed to locate
  */
 function db_get_session_variable(string $variable, mixed $db_conn = false) : mixed {
+	return db_get_scoped_variable('SESSION', $variable, $db_conn);
+}
+
+/**
+ * db_get_scoped_variable - get the value of a GLOBAL or SESSION variable
+ *
+ * @param string $scope    GLOBAL or SESSION, never a request value
+ * @param string $variable The variable to obtain
+ * @param mixed  $db_conn  The connection to use or false to use the default
+ *
+ * @return mixed The value of the variable if found or false if failed to locate
+ */
+function db_get_scoped_variable(string $scope, string $variable, mixed $db_conn = false) : mixed {
 	global $database_sessions, $database_default, $database_hostname, $database_port;
 
 	// check for a connection being passed, if not use legacy behavior
@@ -2389,7 +2383,7 @@ function db_get_session_variable(string $variable, mixed $db_conn = false) : mix
 		}
 	}
 
-	$data = db_fetch_row_prepared('SHOW SESSION VARIABLES LIKE ?', [$variable], true, $db_conn);
+	$data = db_fetch_row_prepared('SHOW ' . ($scope === 'GLOBAL' ? 'GLOBAL' : 'SESSION') . ' VARIABLES LIKE ?', [$variable], true, $db_conn);
 
 	if (cacti_sizeof($data)) {
 		return $data['Value'];
