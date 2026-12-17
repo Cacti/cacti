@@ -173,3 +173,9 @@ test('invalid output of one named value becomes U for that value only', function
 test('a long update is split between samples', function () {
 	expect(updates(array(array(300, 'a', '1'), array(600, 'a', '2')), 'a', 3))->toBe(array('a 300:1', 'a 600:2'));
 });
+
+test('rows are passed on as read, as the primary key already keeps one row per time and name', function () {
+	/* the query cannot return a repeated key; a repeated row given anyway is not filtered */
+	expect(updates(array(array(300, 'a', '1'), array(300, 'a', '1'), array(600, 'a', '2')), 'a'))->toBe(array('a 300:1:1 600:2'))
+		->and(updates(array(array(0, 'a', '5'), array(300, 'a', '6')), 'a'))->toBe(array('a 0:5 300:6'));
+});

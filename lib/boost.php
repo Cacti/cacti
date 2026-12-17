@@ -2451,12 +2451,6 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 		$multi_vals_set = false;
 		$multi_fields   = array();
 
-		$last_item = array(
-			'local_data_id' => -1,
-			'timestamp'     => -1,
-			'rrd_name'      => ''
-		);
-
 		/* we are going to blow away all record if ok */
 		$vals_in_buffer = 0;
 
@@ -2497,16 +2491,6 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 		/* go through each poller_output_boost entries and process */
 		foreach ($results as $item) {
 			if (cacti_sizeof($unused_data_source_names) && isset($unused_data_source_names[$item['rrd_name']])) {
-				continue;
-			}
-
-			/**
-			 * detect duplicate records, this should not happen,
-			 * but adding just in case.
-			 */
-			if ($last_item['timestamp'] == $item['timestamp'] && $last_item['rrd_name'] == $item['rrd_name']) {
-				cacti_log(sprintf('WARNING: Skipping %s:%s due to duplicate record...', $item['local_data_id'], $item['rrd_name']), false, 'BOOST');
-
 				continue;
 			}
 
