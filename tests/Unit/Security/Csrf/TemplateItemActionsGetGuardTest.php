@@ -59,6 +59,24 @@ function templateItemHandler($source, $marker) {
 	return substr($source, $start, 160);
 }
 
+/**
+ * The guard answer for a GET that is refused before the page dispatches.
+ *
+ * @return array The response status and the dispatch flag
+ */
+function template_item_refused(): array {
+	return array('status' => 405, 'dispatched' => false);
+}
+
+/**
+ * The guard answer for a request that reaches the page.
+ *
+ * @return array The response status and the dispatch flag
+ */
+function template_item_reached(): array {
+	return array('status' => false, 'dispatched' => true);
+}
+
 dataset('template item actions', array(
 	'graph template item save'       => array('graph_templates_items.php', 'save'),
 	'graph template item remove'     => array('graph_templates_items.php', 'item_remove'),
@@ -80,23 +98,23 @@ test('a GET of a template item action is refused before the page dispatches', fu
 	expect(file_get_contents($root . '/' . $file))->toContain("case '$action':");
 
 	expect(template_item_guard('GET', $file, array('action' => $action, 'id' => '1')))
-		->toBe(array('status' => 405, 'dispatched' => false));
+		->toBe(template_item_refused());
 })->with('template item actions');
 
 test('a token in the query string does not let a GET through', function ($file, $action) {
 	expect(template_item_guard('GET', $file, array('action' => $action, 'id' => '1', '__csrf_magic' => 'sid:x,1')))
-		->toBe(array('status' => 405, 'dispatched' => false));
+		->toBe(template_item_refused());
 })->with('template item actions');
 
 test('a POST with a token reaches the page, where csrf-magic checks the token', function ($file, $action) {
 	expect(template_item_guard('POST', $file, array('action' => $action), array('__csrf_magic' => 'sid:x,1', 'id' => '1')))
-		->toBe(array('status' => false, 'dispatched' => true));
+		->toBe(template_item_reached());
 })->with('template item actions');
 
 test('a GET of a read-only template item page is not refused', function () {
 	foreach (array('graph_templates_items.php', 'color_templates_items.php', 'data_source_profiles.php') as $file) {
 		expect(template_item_guard('GET', $file, array('action' => 'item_edit', 'id' => '1')))
-			->toBe(array('status' => false, 'dispatched' => true));
+			->toBe(template_item_reached());
 	}
 });
 
@@ -112,7 +130,7 @@ test('the probe notices a guard that no longer refuses item_remove', function ()
 
 	try {
 		expect(template_item_guard('GET', 'graph_templates_items.php', array('action' => 'item_remove', 'id' => '1'), array(), $copy))
-			->toBe(array('status' => false, 'dispatched' => true));
+			->toBe(template_item_reached());
 	} finally {
 		unlink($copy);
 	}

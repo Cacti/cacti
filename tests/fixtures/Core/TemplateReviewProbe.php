@@ -172,6 +172,42 @@ function writes() {
 	}));
 }
 
+/*
+ * Build an answer closure from rules, tried in order. A rule is array(kind,
+ * match, result): a save matches its table name exactly, any other kind matches
+ * a fragment of the SQL. The first matching rule answers and anything else gets
+ * NULL, which the db_* stand-ins turn into an empty result.
+ */
+function probe_rules($rules) {
+	return function ($kind, $sql, $params) use ($rules) {
+		foreach ($rules as $rule) {
+			if ($rule[0] !== $kind) {
+				continue;
+			}
+
+			if ($kind === 'save' ? $sql === $rule[1] : strpos($sql, $rule[1]) !== false) {
+				return $rule[2];
+			}
+		}
+
+		return null;
+	};
+}
+
+/* the rules the create-* scenarios share */
+function probe_common($name) {
+	$rules = array(
+		'graph_template' => array('cell', 'FROM graph_templates', 5),
+		'data_template'  => array('assoc', 'FROM data_template AS dt', array(array('id' => 3, 'name' => 'Traffic', 'data_source_name' => 'traffic_in'))),
+		'data_row'       => array('row', 'local_data_id = 0', array('id' => 40, 'name' => 'Template', 'active' => 'on', 'rrd_step' => 300, 't_name' => '', 't_active' => '', 't_rrd_step' => '')),
+		'graph_row'      => array('row', 'local_graph_id = 0', array('id' => 60, 'graph_template_id' => 5, 'title' => 'T', 't_title' => '')),
+		'graph_local'    => array('save', 'graph_local', 100),
+		'data_local'     => array('save', 'data_local', 200),
+	);
+
+	return $rules[$name];
+}
+
 require_once $root . '/lib/template.php';
 
 $scenario = $argv[1] ?? '';
@@ -181,9 +217,7 @@ try {
 	switch ($scenario) {
 		case 'compat-missing-row':
 			/* the previous data source has no row matching the suggested value */
-			$GLOBALS['answer'] = function ($kind, $sql, $params) {
-				return null;
-			};
+			$GLOBALS['answer'] = probe_rules(array());
 
 			$verdict['active_empty'] = create_graph_custom_data_compatible(
 				array(5 => array('data_template' => array(3 => array('active' => '')))),
@@ -235,17 +269,10 @@ try {
 
 			break;
 		case 'graph-local-save-fails':
-			$GLOBALS['answer'] = function ($kind, $sql, $params) {
-				if ($kind === 'cell' && strpos($sql, 'FROM graph_templates') !== false) {
-					return 5;
-				}
-
-				if ($kind === 'save' && $sql === 'graph_local') {
-					return '0';
-				}
-
-				return null;
-			};
+			$GLOBALS['answer'] = probe_rules(array(
+				probe_common('graph_template'),
+				array('save', 'graph_local', '0'),
+			));
 
 			$suggested = array();
 			$verdict['result'] = create_complete_graph_from_template(5, 1, array(), $suggested);
@@ -254,25 +281,12 @@ try {
 
 			break;
 		case 'data-local-save-fails':
-			$GLOBALS['answer'] = function ($kind, $sql, $params) {
-				if ($kind === 'cell' && strpos($sql, 'FROM graph_templates') !== false) {
-					return 5;
-				}
-
-				if ($kind === 'assoc' && strpos($sql, 'FROM data_template AS dt') !== false) {
-					return array(array('id' => 3, 'name' => 'Traffic', 'data_source_name' => 'traffic_in'));
-				}
-
-				if ($kind === 'save' && $sql === 'graph_local') {
-					return 100;
-				}
-
-				if ($kind === 'save' && $sql === 'data_local') {
-					return '0';
-				}
-
-				return null;
-			};
+			$GLOBALS['answer'] = probe_rules(array(
+				probe_common('graph_template'),
+				probe_common('data_template'),
+				probe_common('graph_local'),
+				array('save', 'data_local', '0'),
+			));
 
 			$suggested = array();
 			$verdict['result'] = create_complete_graph_from_template(5, 1, array(), $suggested);
@@ -281,37 +295,15 @@ try {
 			break;
 		case 'create-data-template-data-save-fails':
 			/* the data source row is created, its data_template_data row is not */
-			$GLOBALS['answer'] = function ($kind, $sql, $params) {
-				if ($kind === 'cell' && strpos($sql, 'FROM graph_templates') !== false) {
-					return 5;
-				}
-
-				if ($kind === 'cell' && strpos($sql, 'SELECT dif.id') !== false) {
-					return 12;
-				}
-
-				if ($kind === 'assoc' && strpos($sql, 'FROM data_template AS dt') !== false) {
-					return array(array('id' => 3, 'name' => 'Traffic', 'data_source_name' => 'traffic_in'));
-				}
-
-				if ($kind === 'row' && strpos($sql, 'local_data_id = 0') !== false) {
-					return array('id' => 40, 'name' => 'Template', 'active' => 'on', 'rrd_step' => 300, 't_name' => '', 't_active' => '', 't_rrd_step' => '');
-				}
-
-				if ($kind === 'save' && $sql === 'graph_local') {
-					return 100;
-				}
-
-				if ($kind === 'save' && $sql === 'data_local') {
-					return 200;
-				}
-
-				if ($kind === 'save' && $sql === 'data_template_data') {
-					return '0';
-				}
-
-				return null;
-			};
+			$GLOBALS['answer'] = probe_rules(array(
+				probe_common('graph_template'),
+				array('cell', 'SELECT dif.id', 12),
+				probe_common('data_template'),
+				probe_common('data_row'),
+				probe_common('graph_local'),
+				probe_common('data_local'),
+				array('save', 'data_template_data', '0'),
+			));
 
 			$suggested = array(5 => array('custom_data' => array(3 => array(12 => 'eth0'))));
 			$verdict['result'] = create_complete_graph_from_template(5, 1, array(), $suggested);
@@ -319,21 +311,11 @@ try {
 
 			break;
 		case 'data-template-data-save-fails':
-			$GLOBALS['answer'] = function ($kind, $sql, $params) {
-				if ($kind === 'row' && strpos($sql, 'local_data_id = 0') !== false) {
-					return array('id' => 40, 'name' => 'Template', 'active' => 'on', 'rrd_step' => 300, 't_name' => '', 't_active' => '', 't_rrd_step' => '');
-				}
-
-				if ($kind === 'assoc' && strpos($sql, 'FROM data_input_data') !== false) {
-					return array(array('data_input_field_id' => 12, 't_value' => '', 'value' => 'x'));
-				}
-
-				if ($kind === 'save' && $sql === 'data_template_data') {
-					return '0';
-				}
-
-				return null;
-			};
+			$GLOBALS['answer'] = probe_rules(array(
+				probe_common('data_row'),
+				array('assoc', 'FROM data_input_data', array(array('data_input_field_id' => 12, 't_value' => '', 'value' => 'x'))),
+				array('save', 'data_template_data', '0'),
+			));
 
 			$verdict['result'] = change_data_template(50, 3);
 			$verdict['writes'] = writes();
@@ -341,30 +323,18 @@ try {
 			break;
 		case 'data-template-missing':
 			/* the data template row is gone */
-			$GLOBALS['answer'] = function ($kind, $sql, $params) {
-				return null;
-			};
+			$GLOBALS['answer'] = probe_rules(array());
 
 			$verdict['result'] = change_data_template(50, 3);
 			$verdict['writes'] = writes();
 
 			break;
 		case 'graph-templates-graph-save-fails':
-			$GLOBALS['answer'] = function ($kind, $sql, $params) {
-				if ($kind === 'row' && strpos($sql, 'local_graph_id = 0') !== false) {
-					return array('id' => 60, 'graph_template_id' => 5, 'title' => 'T', 't_title' => '');
-				}
-
-				if ($kind === 'assoc' && strpos($sql, 'local_graph_id = 0') !== false) {
-					return array(array('id' => 70, 'graph_template_id' => 5, 'sequence' => 1, 'task_item_id' => 0));
-				}
-
-				if ($kind === 'save' && $sql === 'graph_templates_graph') {
-					return '0';
-				}
-
-				return null;
-			};
+			$GLOBALS['answer'] = probe_rules(array(
+				probe_common('graph_row'),
+				array('assoc', 'local_graph_id = 0', array(array('id' => 70, 'graph_template_id' => 5, 'sequence' => 1, 'task_item_id' => 0))),
+				array('save', 'graph_templates_graph', '0'),
+			));
 
 			$verdict['result'] = change_graph_template(100, 5, true);
 			$verdict['writes'] = writes();
@@ -448,33 +418,14 @@ try {
 			/* the existence check fails with data source tracing enabled */
 			$GLOBALS['options']['data_source_trace'] = 'on';
 
-			$GLOBALS['answer'] = function ($kind, $sql, $params) {
-				if ($kind === 'cell' && strpos($sql, 'FROM graph_templates') !== false) {
-					return 5;
-				}
-
-				if ($kind === 'assoc' && strpos($sql, 'FROM data_template AS dt') !== false) {
-					return array(array('id' => 3, 'name' => 'Traffic', 'data_source_name' => 'traffic_in'));
-				}
-
-				if ($kind === 'row' && strpos($sql, 'SELECT dl.*') !== false) {
-					return false;
-				}
-
-				if ($kind === 'row' && strpos($sql, 'local_data_id = 0') !== false) {
-					return array('id' => 40, 'name' => 'Template', 'active' => 'on', 'rrd_step' => 300, 't_name' => '', 't_active' => '', 't_rrd_step' => '');
-				}
-
-				if ($kind === 'save' && $sql === 'graph_local') {
-					return 100;
-				}
-
-				if ($kind === 'save' && $sql === 'data_local') {
-					return 200;
-				}
-
-				return null;
-			};
+			$GLOBALS['answer'] = probe_rules(array(
+				probe_common('graph_template'),
+				probe_common('data_template'),
+				array('row', 'SELECT dl.*', false),
+				probe_common('data_row'),
+				probe_common('graph_local'),
+				probe_common('data_local'),
+			));
 
 			$suggested = array();
 			$result    = create_complete_graph_from_template(5, 1, array(), $suggested);
@@ -483,9 +434,7 @@ try {
 
 			break;
 		case 'push-out-missing-rows':
-			$GLOBALS['answer'] = function ($kind, $sql, $params) {
-				return null;
-			};
+			$GLOBALS['answer'] = probe_rules(array());
 
 			$verdict['graph'] = push_out_graph(404);
 			$verdict['item']  = push_out_graph_item(404);
@@ -494,29 +443,13 @@ try {
 			break;
 		case 'create-graph-data-save-fails':
 			/* the graph row is created, its graph_templates_graph row is not */
-			$GLOBALS['answer'] = function ($kind, $sql, $params) {
-				if ($kind === 'cell' && strpos($sql, 'FROM graph_templates') !== false) {
-					return 5;
-				}
-
-				if ($kind === 'assoc' && strpos($sql, 'FROM data_template AS dt') !== false) {
-					return array(array('id' => 3, 'name' => 'Traffic', 'data_source_name' => 'traffic_in'));
-				}
-
-				if ($kind === 'row' && strpos($sql, 'local_graph_id = 0') !== false) {
-					return array('id' => 60, 'graph_template_id' => 5, 'title' => 'T', 't_title' => '');
-				}
-
-				if ($kind === 'save' && $sql === 'graph_local') {
-					return 100;
-				}
-
-				if ($kind === 'save' && $sql === 'graph_templates_graph') {
-					return '0';
-				}
-
-				return null;
-			};
+			$GLOBALS['answer'] = probe_rules(array(
+				probe_common('graph_template'),
+				probe_common('data_template'),
+				probe_common('graph_row'),
+				probe_common('graph_local'),
+				array('save', 'graph_templates_graph', '0'),
+			));
 
 			$suggested = array();
 			$verdict['result'] = create_complete_graph_from_template(5, 1, array(), $suggested);
@@ -525,29 +458,13 @@ try {
 			break;
 		case 'create-without-template-graph-row':
 			/* the graph template has no graph row, creation goes on as it always did */
-			$GLOBALS['answer'] = function ($kind, $sql, $params) {
-				if ($kind === 'cell' && strpos($sql, 'FROM graph_templates') !== false) {
-					return 5;
-				}
-
-				if ($kind === 'assoc' && strpos($sql, 'FROM data_template AS dt') !== false) {
-					return array(array('id' => 3, 'name' => 'Traffic', 'data_source_name' => 'traffic_in'));
-				}
-
-				if ($kind === 'row' && strpos($sql, 'local_data_id = 0') !== false) {
-					return array('id' => 40, 'name' => 'Template', 'active' => 'on', 'rrd_step' => 300, 't_name' => '', 't_active' => '', 't_rrd_step' => '');
-				}
-
-				if ($kind === 'save' && $sql === 'graph_local') {
-					return 100;
-				}
-
-				if ($kind === 'save' && $sql === 'data_local') {
-					return 200;
-				}
-
-				return null;
-			};
+			$GLOBALS['answer'] = probe_rules(array(
+				probe_common('graph_template'),
+				probe_common('data_template'),
+				probe_common('data_row'),
+				probe_common('graph_local'),
+				probe_common('data_local'),
+			));
 
 			$suggested = array();
 			$result    = create_complete_graph_from_template(5, 1, array(), $suggested);
@@ -559,17 +476,15 @@ try {
 			break;
 		case 'verify-data-input-missing':
 			/* the whitelist names a data input method that is not installed */
-			$GLOBALS['answer'] = function ($kind, $sql, $params) {
-				return null;
-			};
+			$GLOBALS['answer'] = probe_rules(array());
 
 			$verdict['result'] = verify_data_input('0123456789abcdef', '<path_cacti>/scripts/x.php');
 
 			break;
 		case 'verify-data-input-found':
-			$GLOBALS['answer'] = function ($kind, $sql, $params) {
-				return $kind === 'row' ? array('id' => 4, 'name' => 'X', 'input_string' => 'a.php') : null;
-			};
+			$GLOBALS['answer'] = probe_rules(array(
+				array('row', '', array('id' => 4, 'name' => 'X', 'input_string' => 'a.php')),
+			));
 
 			$verdict['same']    = verify_data_input('0123456789abcdef', 'a.php');
 			$verdict['changed'] = verify_data_input('0123456789abcdef', 'b.php');
