@@ -432,3 +432,19 @@ test('an imported graph template input stays attached to the imported graph temp
 		[2, 2, 'Imported Input'],
 	]);
 });
+
+test('an id element in an imported data source profile never overwrites an existing profile', function () {
+	$this->conn->exec('CREATE TABLE data_source_profiles_cf (data_source_profile_id INTEGER, consolidation_function_id INTEGER, PRIMARY KEY (data_source_profile_id, consolidation_function_id))');
+	$this->conn->exec("INSERT INTO data_source_profiles (id, hash, name, step) VALUES (1, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'Existing', '60')");
+
+	$hash = template_import_hash('data_source_profile', '55555555555555555555555555555555');
+	$xml  = "<cacti><$hash><id>1</id><name>Imported</name><step>300</step><cf_items>1</cf_items><items></items></$hash></cacti>";
+
+	$info = import_xml_data($xml, true, 1);
+
+	expect($info['data_source_profile'][0]['result'])->toBe('success')
+		->and($this->conn->query('SELECT id, hash, name, step FROM data_source_profiles ORDER BY id')->fetchAll(PDO::FETCH_NUM))->toEqual([
+			[1, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'Existing', '60'],
+			[2, $this->conn->query('SELECT hash FROM data_source_profiles WHERE id = 2')->fetchColumn(), 'Imported (imported)', '300'],
+		]);
+});
