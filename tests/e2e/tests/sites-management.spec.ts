@@ -50,7 +50,9 @@ test('create, edit, and reject an invalid site through the public form', async (
 	await expect(page.locator('#notes')).toHaveValue('Created notes');
 	await page.locator('#name').fill('');
 	await submit(page, 'Save');
-	await expect(page.getByRole('alert')).toContainText('One or more fields failed validation');
+	// CactiForm marks the field inline and raises the form-level message as a toast.
+	await expect(page.getByRole('alert').filter({ hasText: 'This field is required.' })).toBeVisible();
+	await expect(page.locator('.jq-toast-wrap')).toContainText('Save Failed due to field input errors');
 	await page.goto(`/sites.php?action=edit&id=${id}`);
 	await expect(page.locator('#name')).toHaveValue('E2E Renamed Site');
 });

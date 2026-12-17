@@ -43,6 +43,22 @@ final class RecordingSiteService {
 	}
 }
 
+/** Stands in for CactiForm: it accepts every posted site field, so is_error_message() alone drives the error case. */
+final class CactiForm {
+	public function __construct(private array $fields) {
+	}
+
+	public function named(string $name) : self {
+		return $this;
+	}
+
+	public function submit() : object {
+		$values = array_intersect_key($GLOBALS['sites_request'], $this->fields);
+
+		return (object) ['error' => null, 'messages' => [], 'values' => $values];
+	}
+}
+
 function site_service() : RecordingSiteService {
 	return $GLOBALS['sites_service'];
 }
@@ -89,7 +105,8 @@ foreach (['form_save', 'disable_site', 'enable_site', 'duplicate_site', 'form_ac
 }
 $fields = ['name', 'disabled', 'address1', 'address2', 'city', 'state', 'postal_code', 'country', 'region',
 	'timezone', 'latitude', 'longitude', 'zoom', 'alternate_id', 'notes'];
-$passed = 0;
+$passed                      = 0;
+$GLOBALS['fields_site_edit'] = array_fill_keys($fields, ['method' => 'textbox']);
 
 foreach ([[false, 42, 'Location: sites.php?action=edit&id=42'], [false, false, 'Location: sites.php?action=edit&id=7'],
 	[true, 42, 'Location: sites.php?action=edit&id=7']] as [$error, $result, $redirect]) {
