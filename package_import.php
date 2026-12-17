@@ -1229,7 +1229,7 @@ function import_display_package_data(array $templates, array $files, string $pac
 					'display' => __('Status')
 				],
 				[
-					'display' => __('Changes/Diffferences')
+					'display' => __('Changes/Differences')
 				]
 			];
 		} else {
@@ -1244,7 +1244,7 @@ function import_display_package_data(array $templates, array $files, string $pac
 					'display' => __('Status')
 				],
 				[
-					'display' => __('Changes/Diffferences')
+					'display' => __('Changes/Differences')
 				]
 			];
 		}

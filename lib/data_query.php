@@ -483,7 +483,8 @@ function data_query_remote_result(mixed $result) : void {
  * so the data source side is converted to the cache column's character set and
  * collation. The cache column stays bare, so its field_value index remains
  * usable, and no index hint is given because upgraded installs can lack that
- * index. MIN() selects one stable match when cached identities are duplicated.
+ * index. When several cached identities match, one with the same upper and lower
+ * case comes first, then the lowest index.
  *
  * @param int    $host_id        The id of the device that owns the data sources.
  * @param int    $snmp_query_id  The id of the data query that owns the data sources.
@@ -525,7 +526,10 @@ function data_query_local_data(int $host_id, int $snmp_query_id, string $old_sor
 		AND cache.snmp_query_id = dl.snmp_query_id
 		AND cache.field_name = ' . $cache_type . '
 		AND cache.snmp_index = (
-			SELECT MIN(identity_cache.snmp_index)
+			SELECT COALESCE(
+				MIN(CASE WHEN HEX(identity_cache.field_value) = HEX(' . $cache_identity . ') THEN identity_cache.snmp_index END),
+				MIN(identity_cache.snmp_index)
+			)
 			FROM host_snmp_cache AS identity_cache
 			WHERE identity_cache.host_id = dl.host_id
 			AND identity_cache.snmp_query_id = dl.snmp_query_id
@@ -2420,7 +2424,9 @@ function rewrite_snmp_enum_value(string|null $field_name, string|null $value = n
 
 /**
  * Returns an array containing the data query ID and index value given
- * a data query index type/value combination and a host ID
+ * a data query index type/value combination and a host ID. The database ignores
+ * upper and lower case, so a row with exactly this value comes first.
+ * Compare bytes in the connection character set even on a legacy cache.
  *
  * @param string $index_type    The type of the SNMP index field (e.g., field name).
  * @param string $index_value   The value of the SNMP index field.
@@ -2435,8 +2441,9 @@ function data_query_index(string $index_type, string $index_value, int $host_id,
 		WHERE field_name = ?
 		AND field_value = ?
 		AND host_id = ?
-		AND snmp_query_id = ?',
-		[$index_type, $index_value, $host_id, $data_query_id]);
+		AND snmp_query_id = ?
+		ORDER BY HEX(CAST(field_value AS CHAR)) = HEX(?) DESC, snmp_index',
+		[$index_type, $index_value, $host_id, $data_query_id, $index_value]);
 }
 
 /**
@@ -2818,7 +2825,8 @@ function calculate_or_set_index_order(array &$raw_xml) : void {
 	if (!isset($raw_xml['index_order']) && isset($raw_xml['fields']) && is_array($raw_xml['fields'])) {
 		foreach ($raw_xml['fields'] as $name => $attribs) {
 			if (isset($attribs['source']) && $attribs['source'] == 'index') {
-				$raw_xml['index_order'] = $name;
+				$raw_xml['index_order']         = $name;
+				$raw_xml['index_order_derived'] = true;
 
 				break;
 			}
@@ -3021,6 +3029,21 @@ function update_data_query_sort_cache(int $host_id, int $data_query_id) : string
 	} else {
 		// grab the first field off the list
 		$sort_field = $valid_index_types[0];
+	}
+
+	/* An index_order that the XML file does not name is only a first choice.
+	 * The data sources of a device are tied to the field that it already uses,
+	 * and they follow another object after a renumbering when it changes. */
+	if (!empty($raw_xml['index_order_derived'])) {
+		$stored_field = (string) db_fetch_cell_prepared('SELECT sort_field
+			FROM host_snmp_query
+			WHERE host_id = ?
+			AND snmp_query_id = ?',
+			[$host_id, $data_query_id]);
+
+		if (in_array($raw_xml['fields'][$stored_field]['direction'] ?? '', ['input', 'input-output'], true)) {
+			$sort_field = $stored_field;
+		}
 	}
 
 	// substitute variables
