@@ -13,10 +13,10 @@
   "skipCi": true,
   "contributors": [
     {
-      "login": "Rax",
+      "login": "iankberry",
       "name": "Ian Berry",
-      "avatar_url": "https://avatars.githubusercontent.com/u/59353?v=4",
-      "profile": "https://github.com/Rax",
+      "avatar_url": "https://avatars.githubusercontent.com/u/1476889?v=4",
+      "profile": "https://github.com/iankberry",
       "contributions": [
         "code",
         "security",
@@ -36,17 +36,18 @@
       ]
     },
     {
-      "login": "rony",
+      "login": "ronytomen",
       "name": "Tony Roman",
-      "avatar_url": "https://avatars.githubusercontent.com/u/87737?v=4",
-      "profile": "https://github.com/rony",
+      "avatar_url": "https://avatars.githubusercontent.com/u/5140624?v=4",
+      "profile": "https://github.com/ronytomen",
       "contributions": [
         "code",
         "security",
         "doc",
         "translation",
         "test",
-        "design"
+        "design",
+        "review"
       ]
     },
     {
@@ -221,31 +222,15 @@
       ]
     },
     {
-      "login": "iankberry",
-      "name": "iankberry",
-      "avatar_url": "https://avatars.githubusercontent.com/u/1476889?v=4",
-      "profile": "https://github.com/iankberry",
-      "contributions": [
-        "code"
-      ]
-    },
-    {
-      "login": "ronytomen",
-      "name": "ronytomen",
-      "avatar_url": "https://avatars.githubusercontent.com/u/5140624?v=4",
-      "profile": "https://github.com/ronytomen",
-      "contributions": [
-        "code",
-        "review"
-      ]
-    },
-    {
       "login": "reboot1983",
-      "name": "reboot1983",
+      "name": "Patrick Rademaker",
       "avatar_url": "https://avatars.githubusercontent.com/u/20405704?v=4",
       "profile": "https://github.com/reboot1983",
       "contributions": [
         "code",
+        "security",
+        "doc",
+        "translation",
         "review"
       ]
     },
@@ -281,11 +266,12 @@
     },
     {
       "login": "yeager",
-      "name": "yeager",
+      "name": "Daniel Nylander",
       "avatar_url": "https://avatars.githubusercontent.com/u/1206564?v=4",
       "profile": "https://github.com/yeager",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -438,11 +424,12 @@
     },
     {
       "login": "ka1lie",
-      "name": "ka1lie",
+      "name": "Anton Zhuravlev",
       "avatar_url": "https://avatars.githubusercontent.com/u/80548876?v=4",
       "profile": "https://github.com/ka1lie",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -477,11 +464,12 @@
     },
     {
       "login": "click0",
-      "name": "click0",
+      "name": "Vladyslav V. Prodan",
       "avatar_url": "https://avatars.githubusercontent.com/u/396824?v=4",
       "profile": "https://github.com/click0",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -580,11 +568,12 @@
     },
     {
       "login": "C00kiekiller",
-      "name": "C00kiekiller",
+      "name": "Ronny Preiss",
       "avatar_url": "https://avatars.githubusercontent.com/u/16733284?v=4",
       "profile": "https://github.com/C00kiekiller",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -614,16 +603,6 @@
       "contributions": [
         "code",
         "translation"
-      ]
-    },
-    {
-      "login": "seanmancini",
-      "name": "seanmancini",
-      "avatar_url": "https://avatars.githubusercontent.com/u/69045419?v=4",
-      "profile": "https://github.com/seanmancini",
-      "contributions": [
-        "code",
-        "test"
       ]
     },
     {
@@ -664,20 +643,22 @@
     },
     {
       "login": "nightflyza",
-      "name": "nightflyza",
+      "name": "Rostyslav Haitkulov",
       "avatar_url": "https://avatars.githubusercontent.com/u/1496954?v=4",
       "profile": "https://github.com/nightflyza",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
       "login": "nbz6",
-      "name": "nbz6",
+      "name": "Nicolas BUTIN",
       "avatar_url": "https://avatars.githubusercontent.com/u/4399512?v=4",
       "profile": "https://github.com/nbz6",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -1461,11 +1442,12 @@
     },
     {
       "login": "jayaich",
-      "name": "jayaich",
+      "name": "John Horne",
       "avatar_url": "https://avatars.githubusercontent.com/u/6230023?v=4",
       "profile": "https://github.com/jayaich",
       "contributions": [
-        "code"
+        "code",
+        "translation"
       ]
     },
     {
@@ -1547,88 +1529,6 @@
       "profile": "https://github.com/dk-dksoft",
       "contributions": [
         "review"
-      ]
-    },
-    {
-      "login": "patrick",
-      "name": "Patrick",
-      "avatar_url": "https://www.gravatar.com/avatar/3614e9492b8064f42cbcf90007c958f2?d=identicon&s=100",
-      "profile": "mailto:patrick@patrickrademaker.nl",
-      "contributions": [
-        "code",
-        "security",
-        "doc",
-        "translation"
-      ]
-    },
-    {
-      "login": "daniel-nylander",
-      "name": "Daniel Nylander",
-      "avatar_url": "https://www.gravatar.com/avatar/e23cdd77f5402b2a5cacb2603d30b162?d=identicon&s=100",
-      "profile": "mailto:daniel@danielnylander.se",
-      "contributions": [
-        "code",
-        "translation"
-      ]
-    },
-    {
-      "login": "anton-zhuravlev",
-      "name": "Anton Zhuravlev",
-      "avatar_url": "https://www.gravatar.com/avatar/932b32707ab10a8e56dfb43d10c751b8?d=identicon&s=100",
-      "profile": "mailto:baka109g@gmail.com",
-      "contributions": [
-        "code",
-        "translation"
-      ]
-    },
-    {
-      "login": "john-horne",
-      "name": "John Horne",
-      "avatar_url": "https://www.gravatar.com/avatar/99e2704c0e671f6c8213ddb93e549d9a?d=identicon&s=100",
-      "profile": "mailto:john.horne@plymouth.ac.uk",
-      "contributions": [
-        "code",
-        "translation"
-      ]
-    },
-    {
-      "login": "vladyslav-v-prodan",
-      "name": "Vladyslav V. Prodan",
-      "avatar_url": "https://www.gravatar.com/avatar/d83b6588c547b1d30c4c8d6744348dd3?d=identicon&s=100",
-      "profile": "mailto:akapulko@gmail.com",
-      "contributions": [
-        "code",
-        "translation"
-      ]
-    },
-    {
-      "login": "ronny-preiss",
-      "name": "Ronny Preiss",
-      "avatar_url": "https://www.gravatar.com/avatar/78c98a1f8223839cf818a0b7263c3f4e?d=identicon&s=100",
-      "profile": "mailto:ronny.preiss@gmail.com",
-      "contributions": [
-        "code",
-        "translation"
-      ]
-    },
-    {
-      "login": "rostyslav-haitkulov",
-      "name": "Rostyslav Haitkulov",
-      "avatar_url": "https://www.gravatar.com/avatar/b933bcb2e004a82603245b5c39ec3f1f?d=identicon&s=100",
-      "profile": "mailto:info@ubilling.net.ua",
-      "contributions": [
-        "code",
-        "translation"
-      ]
-    },
-    {
-      "login": "nicolas-butin",
-      "name": "Nicolas BUTIN",
-      "avatar_url": "https://www.gravatar.com/avatar/5c1bd0c348440ee9bce2040407b1ad0b?d=identicon&s=100",
-      "profile": "mailto:nb1dev@free.fr",
-      "contributions": [
-        "code",
-        "translation"
       ]
     },
     {

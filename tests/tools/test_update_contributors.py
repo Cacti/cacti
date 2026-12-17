@@ -136,6 +136,39 @@ class LoginMatchTest(unittest.TestCase):
         self.assertNotIn('u1@example.com', logins)
 
 
+class SecondAccountTest(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(TOOL, 'SECOND_ACCOUNTS', {'al-work': 'Al'})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_a_second_account_is_not_listed_again(self):
+        config = {'contributors': [{'login': 'Al', 'name': 'Al', 'contributions': ['code']}]}
+        with mock.patch.object(TOOL, 'fetch_current_contributors', return_value=[{'login': 'Al-Work'}]):
+            self.assertFalse(TOOL.merge_new_contributors(config))
+        self.assertEqual(len(config['contributors']), 1)
+
+    def test_its_commits_and_reviews_go_to_the_listed_account(self):
+        authors = activity_for(
+            record('a1', 'Al', 'al@work.example', 'first', 'tests/a.php'), {'al@work.example': 'Al-Work'})
+        self.assertEqual([c['sha'] for c in TOOL.contributor_commits({'login': 'Al', 'name': 'Al'}, authors)], ['a1'])
+        config = {'contributors': [{'login': 'Al', 'contributions': ['code']}]}
+        with mock.patch.object(TOOL, 'fetch_reviewers', return_value={'al-work': [7]}):
+            self.assertTrue(TOOL.refresh_review_badges(config))
+        self.assertEqual(config['contributors'][0]['contributions'], ['code', 'review'])
+
+
+class ContributorListTest(unittest.TestCase):
+    def test_nobody_is_listed_twice(self):
+        root = Path(__file__).resolve().parents[2]
+        people = json.loads((root / '.all-contributorsrc').read_text(encoding='utf-8'))['contributors']
+        logins = [person['login'].lower() for person in people]
+        self.assertEqual(len(logins), len(set(logins)))
+        for second, listed in TOOL.SECOND_ACCOUNTS.items():
+            self.assertNotIn(second.lower(), logins)
+            self.assertIn(listed.lower(), logins)
+
+
 class BadgeRuleTest(unittest.TestCase):
     def badges(self, path='lib/functions.php', subject='change'):
         return TOOL.badges_for({'paths': {path}, 'messages': [subject]})

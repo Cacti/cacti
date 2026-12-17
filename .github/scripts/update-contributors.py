@@ -118,6 +118,13 @@ FOUNDER_ALIASES = {
 }
 
 
+# second account (lowercase) -> the login this person is listed under.
+SECOND_ACCOUNTS = {
+    "seanmancini": "bmfmancini",
+    "thomasvincent": "somethingwithproof",
+}
+
+
 def run(cmd: list[str]) -> str:
     # stderr is left alone so the job log shows why gh or git failed.
     return subprocess.run(cmd, stdout=subprocess.PIPE, text=True, check=True).stdout
@@ -150,7 +157,7 @@ def merge_new_contributors(config: dict) -> bool:
     changed = False
     for c in fetch_current_contributors():
         login = c.get("login", "")
-        if not login or login.lower() in existing_logins:
+        if not login or login.lower() in existing_logins or login.lower() in SECOND_ACCOUNTS:
             continue
         if is_bot(login, c.get("avatar_url", "")):
             continue
@@ -230,7 +237,8 @@ def load_author_activity() -> dict[str, dict[str, list[dict]]]:
     for commit in commits:
         login = logins.get(commit["email"])
         if login:
-            authors["login"].setdefault(login.lower(), []).append(commit)
+            listed = SECOND_ACCOUNTS.get(login.lower(), login)
+            authors["login"].setdefault(listed.lower(), []).append(commit)
             continue
         for key in {commit["name"], commit["email"]}:
             authors["name"].setdefault(key, []).append(commit)
@@ -337,7 +345,7 @@ def refresh_review_badges(config: dict, evidence: dict | None = None) -> bool:
     for login, numbers in reviewers.items():
         if is_bot(login, ""):
             continue
-        contributor = by_login.get(login)
+        contributor = by_login.get(SECOND_ACCOUNTS.get(login, login).lower())
         if contributor is None:
             continue
         if evidence is not None:
