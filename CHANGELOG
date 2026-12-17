@@ -255,6 +255,7 @@ Cacti CHANGELOG
 -issue#8581: Log the missing-RRD-file permission-assignment notice at medium poller verbosity instead of always
 -issue#8581: Bound Boost archive draining, isolate RRD failures, and make cleanup predictable
 -issue#8584: Only add the theme search filter icon when the filter input is visible
+-issue#8585: Fix Script Server performance issues with continual checks to the file include file path
 -issue#8591: Keep a nested command substitution intact when a field follows it, and log and skip a script data source whose input string cannot be substituted safely
 -issue#8596: Discard stray output from Script Server functions and keep each response on one line
 -issue#8596: Keep device credentials out of cmd.php recache log messages
@@ -463,7 +464,6 @@ Cacti CHANGELOG
 -issue: Fix Automation Graph and Tree Rule pages ending a form they never started, which broke their page script and posted rule saves twice
 -issue: Fix copy_user.php creating an enabled user with an empty name and exiting 0 on errors
 -issue: Fix rebuild_poller_cache.php rebuilding every Device when given --host-id and failing with --threads=0
--issue: Fix Script Server performance issues with continual checks to the file include file path
 -issue: Fix Spike Kill failing with a fatal error when an RRA holds only NaN samples
 -issue: Fix the Automation rule matching tables' sort links repeating the query string
 -issue: Fix the SNMP Agent notification log and RRDfile Checker searches, the SNMP receiver Logs tab search and paging, and the External Links Enabled sort

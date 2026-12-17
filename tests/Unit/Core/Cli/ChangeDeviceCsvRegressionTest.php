@@ -67,10 +67,10 @@ test('validation and save failures both determine the final status', function ()
 });
 
 test('numeric CSV and CLI overrides share documented constraints', function () use ($source) {
-	expect($source)->toContain("'ping_port'    => array('key' => 'ping_port', 'min' => 1, 'max' => 65534)");
-	expect($source)->toContain("'threads'      => array('key' => 'device_threads', 'min' => 1, 'max' => 10)");
-	expect($source)->toContain("'max_oids'     => array('key' => 'max_oids', 'min' => 1, 'max' => 60)");
-	expect($source)->toContain("'bulk_walk'    => array('key' => 'bulk_walk_size', 'min' => 1, 'max' => 60, 'allow' => array(-1))");
+	expect($source)->toContain("'ping_port'      => array('key' => 'ping_port', 'min' => 1, 'max' => 65534)");
+	expect($source)->toContain("'threads'        => array('key' => 'device_threads', 'min' => 1, 'max' => 10)");
+	expect($source)->toContain("'max_oids'       => array('key' => 'max_oids', 'min' => 1, 'max' => 60)");
+	expect($source)->toContain("'bulk_walk'      => array('key' => 'bulk_walk_size', 'min' => 1, 'max' => 60, 'allow' => array(-1))");
 	expect($source)->toContain("\$converted = convert_override_value('max_oids', \$value);");
 	expect($source)->toContain("\$converted = convert_override_value('bulk_walk', \$value);");
 });
