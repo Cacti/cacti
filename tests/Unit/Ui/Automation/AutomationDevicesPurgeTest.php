@@ -12,11 +12,15 @@ declare(strict_types=1);
 test('the Purge button sends the network the purge handler reads', function (): void {
 	$source = file_get_contents(dirname(__DIR__, 4) . '/automation_devices.php');
 
-	expect(preg_match("/\\\$\\('#purge'\\)\\.on\\('click', function\\(\\) \\{(.*?)\\}\\);/s", $source, $button))->toBe(1)
+	expect(preg_match("/\\\$\\('#purge'\\)\\.on\\('click', function\\(\\) \\{(.*?)\\n\\t\\t\\t\\}\\);/s", $source, $button))->toBe(1)
 		->and(preg_match('/^function purge_discovery_results\([^)]*\) \{(.*?)^\}/ms', $source, $handler))->toBe(1);
 
 	expect(preg_match("/get_filter_request_var\\('([a-z_]+)'\\)/", $handler[1], $read))->toBe(1);
-	expect($button[1])->toContain($read[1] . ": \$('#network').val()")
+	// the click handler is JavaScript: this checks the posted names only; tests/e2e covers the dialog itself
+	expect($button[1])->toContain("var network = \$('#network').val();")
+		->and($button[1])->toContain($read[1] . ': network')
+		->and($button[1])->toContain('params.purge_all = 1')
+		->and($handler[1])->toContain("isset_request_var('purge_all')")
 		->and($button[1])->not->toContain('network_id:');
 });
 
@@ -28,9 +32,22 @@ test('Purge deletes only the posted network', function (): void {
 		->and($result['location'])->toBe('Location: automation_devices.php?header=false');
 });
 
-test('Purge with Any posted empties the table', function (): void {
+test('Purge with Any posted but not confirmed deletes nothing and asks for confirmation', function (): void {
 	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/automation_devices_purge_probe.php', ['-1']);
-	expect($result['writes'])->toBe([['TRUNCATE TABLE automation_devices', []]]);
+	expect($result['writes'])->toBe([])
+		->and($result['messages'])->toBe(['purge_all_unconfirmed'])
+		->and($result['location'])->toBe('Location: automation_devices.php?header=false');
+});
+
+test('Purge with Any posted and confirmed empties the table', function (): void {
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/automation_devices_purge_probe.php', ['-1', 'confirm']);
+	expect($result['writes'])->toBe([['TRUNCATE TABLE automation_devices', []]])
+		->and($result['messages'])->toBe([]);
+});
+
+test('Purge of a selected network needs no confirmation field', function (): void {
+	$result = cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/automation_devices_purge_probe.php', ['5']);
+	expect($result['messages'])->toBe([]);
 });
 
 test('Purge without a posted network deletes nothing', function (): void {

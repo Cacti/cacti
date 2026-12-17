@@ -650,11 +650,22 @@ function draw_filter() {
 			});
 
 			$('#purge').on('click', function() {
-				loadPageUsingPost('automation_devices.php', {
+				var network = $('#network').val();
+				var params  = {
 					header: false,
 					action: 'purge',
-					network: $('#network').val()
-				}, 'main');
+					network: network
+				};
+
+				if (network == '-1') {
+					if (!confirm('<?php print __esc('Purge all Discovered Devices for every Network? This can not be undone.');?>')) {
+						return;
+					}
+
+					params.purge_all = 1;
+				}
+
+				loadPageUsingPost('automation_devices.php', params, 'main');
 			});
 
 			$('#export').on('click', function() {
@@ -762,8 +773,11 @@ function purge_discovery_results($network_posted) {
 
 	if (get_request_var('network') > 0) {
 		db_execute_prepared('DELETE FROM automation_devices WHERE network_id = ?', array(get_request_var('network')));
-	} else {
+	} elseif (isset_request_var('purge_all') && get_request_var('purge_all') == '1') {
 		db_execute('TRUNCATE TABLE automation_devices');
+	} else {
+		/* Any empties the whole table, so it is only done when the confirmation was posted too */
+		raise_message('purge_all_unconfirmed', __('Purging all Networks requires confirmation. No Discovered Devices were removed.'), MESSAGE_LEVEL_WARN);
 	}
 
 	header('Location: automation_devices.php?header=false');
