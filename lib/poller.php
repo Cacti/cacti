@@ -4566,7 +4566,8 @@ function poller_run_lock_refused(int $poller_id, bool $forced = false) : void {
 
 	fwrite(STDERR, $refusal . PHP_EOL);
 
-	if ($lastrun > 0 && $since > 2 * $interval) {
+	// An interval of 0 (unset or misconfigured) would make any overlap look stuck.
+	if ($lastrun > 0 && $interval > 0 && $since > 2 * $interval) {
 		cacti_run_lock_alert('stuck', 'poller.' . $poller_id, __('WARNING: Poller[%d] has not completed a start for %d seconds because an earlier run is still running.', $poller_id, $since), true);
 
 		return;

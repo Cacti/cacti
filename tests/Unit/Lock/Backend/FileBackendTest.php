@@ -60,6 +60,21 @@ test('a lock directory is required', function () {
 	new FileBackend('');
 })->throws(LockMisuse::class, 'The lock directory cannot be empty.');
 
+test('without the posix extension the backend refuses cleanly unless the running user is given', function () {
+	$autoload = dirname(__DIR__, 4) . '/include/vendor/autoload.php';
+	$probe    = 'require ' . var_export($autoload, true) . ';'
+		. 'foreach ([null, 1000] as $uid) { try { new Cacti\Lock\Backend\FileBackend("/tmp/locks", null, $uid); echo "ok\n"; }'
+		. ' catch (Throwable $e) { echo get_class($e), ": ", $e->getMessage(), "\n"; } }';
+
+	exec(escapeshellarg(PHP_BINARY) . ' -d disable_functions=posix_geteuid -r ' . escapeshellarg($probe) . ' 2>&1', $output, $status);
+
+	expect($status)->toBe(0)
+		->and($output)->toBe([
+			LockBackendFailure::class . ': The file lock backend needs the posix extension to learn which user it runs as.',
+			'ok',
+		]);
+});
+
 test('the file backend shares and waits but does not expire', function () {
 	$capabilities = (new FileBackend($this->dir))->capabilities();
 
@@ -394,6 +409,24 @@ test('a handle matches a path only while the path names that regular file', func
 	$directory = fopen($this->dir, 'r');
 	expect(FileBackend::sameFile($directory, $this->dir))->toBeFalse();
 	fclose($directory);
+});
+
+test('a lock file is opened only while its name still points to a regular file', function () {
+	mkdir($this->dir, 0700);
+	$file = $this->dir . '/file';
+	$pipe = $this->dir . '/pipe';
+	file_put_contents($file, '');
+	posix_mkfifo($pipe, 0600);
+	$streams = count(get_resources('stream'));
+	$handle  = FileBackend::openRegular($file, 'shown');
+
+	expect(fstat($handle)['ino'])->toBe(fileinode($file));
+	fclose($handle);
+
+	// A pipe swapped in after the checks opens without blocking but is refused
+	expect(fn () => FileBackend::openRegular($pipe, 'shown'))->toThrow(LockTampered::class, 'The lock file "shown" changed while it was being opened.')
+		->and(count(get_resources('stream')))->toBe($streams)
+		->and(fn () => FileBackend::openRegular($this->dir . '/missing', 'shown'))->toThrow(LockBackendFailure::class, 'Cannot open the lock file "shown": ');
 });
 
 test('a program started while the lock is held does not keep it once the holder is gone', function () {
