@@ -104,7 +104,7 @@ load_functions($root . '/lib/data_query.php', [
 	'update_data_query_sort_cache', 'verify_index_order', 'data_query_remap_indexes',
 	'data_query_remove_disabled_items', 'rewrite_snmp_enum_value',
 	'data_query_local_data', 'data_query_identity_complete',
-	'data_query_index_lookup', 'data_query_index_exists', 'data_query_cached_indexes',
+	'data_query_index', 'data_query_index_lookup', 'data_query_index_exists', 'data_query_cached_indexes',
 	'data_query_cache_collations', 'data_query_cache_compare', 'data_query_remote_result',
 	'data_query_snmp_walk_empty', 'oid_index_should_strip_trailing_zero_padding',
 	'oid_index_strip_trailing_zero_padding', 'data_query_rewrite_indexes',
