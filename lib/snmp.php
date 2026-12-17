@@ -549,7 +549,7 @@ function cacti_snmp_get($hostname, $community, $oid, $version, $auth_user = '', 
 
 		/* no valid snmp version has been set, get out */
 		if (empty($snmp_auth)) {
-			return;
+			return 'U';
 		}
 
 		$binary = read_config_option('path_snmpget');
@@ -667,7 +667,7 @@ function cacti_snmp_get_raw($hostname, $community, $oid, $version, $auth_user = 
 
 		/* no valid snmp version has been set, get out */
 		if (empty($snmp_auth)) {
-			return;
+			return 'U';
 		}
 
 		$binary = read_config_option('path_snmpget');
@@ -780,7 +780,7 @@ function cacti_snmp_getnext($hostname, $community, $oid, $version, $auth_user = 
 
 		/* no valid snmp version has been set, get out */
 		if (empty($snmp_auth)) {
-			return;
+			return 'U';
 		}
 
 		$binary = read_config_option('path_snmpgetnext');
