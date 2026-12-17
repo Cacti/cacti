@@ -520,7 +520,7 @@ function plugins_load_temp_table() : string {
 			if (is_dir("$path$file") && file_exists("$path$file/setup.php") && !in_array($file, $plugins_integrated, true)) {
 				$info_file = "$path$file/INFO";
 
-				$md5sum = md5sum_path("$path$file");
+				$md5sum = \Cacti\Plugin\PluginInstaller::directoryChecksum("$path$file");
 
 				if (file_exists($info_file)) {
 					$cinfo[$file]  = plugin_load_info_file($info_file);
@@ -579,7 +579,7 @@ function plugins_load_temp_table() : string {
 					[$plugin['plugin']]);
 
 				if (!$exists) {
-					$md5sum = md5sum_path($path);
+					$md5sum = \Cacti\Plugin\PluginInstaller::directoryChecksum($path . $plugin['plugin']);
 
 					db_execute_prepared("INSERT INTO $table
 						(plugin, description, status, author, webpage, version, requires, dir_md5sum)
@@ -596,7 +596,7 @@ function plugins_load_temp_table() : string {
 						]
 					);
 				} else {
-					$md5sum = md5sum_path($path);
+					$md5sum = \Cacti\Plugin\PluginInstaller::directoryChecksum($path . $plugin['plugin']);
 
 					db_execute_prepared("UPDATE $table
 						SET status = ?, dir_md5sum = ?
@@ -1102,7 +1102,7 @@ function update_show_current() : void {
 
 			break;
 		case 8:
-			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' (pi.status IN(0,1,2,4,7) OR pi.status IS NULL)';
+			$sql_where .= ($sql_where !== '' ? ' AND ' : 'WHERE ') . ' (pi.status IN(0,1,2,3,4,7) OR pi.status IS NULL)';
 
 			break;
 		case 5:

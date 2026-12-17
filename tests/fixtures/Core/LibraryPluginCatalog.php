@@ -142,6 +142,23 @@ PHP;
 		library_expect(db_fetch_cell_prepared('SELECT last_updated FROM plugin_config WHERE directory = ?', [$plugin]), '2026-01-02 03:04:05', 'Restore records the selected release timestamp');
 		library_expect(api_plugin_archive_restore($plugin, 'missing', 'available'), false, 'Missing catalog archive cannot report restoration');
 
+		// A repository without commits has no archive, and the rest of the catalog is still fetched.
+		foreach (['tarball' => [], 'branchtarball' => ['v1']] as $mode => $stored) {
+			db_execute_prepared('DELETE FROM plugin_available WHERE plugin = ?', [$plugin]);
+			file_put_contents($directory . '/mode', $mode);
+			ob_start();
+
+			try {
+				$result = plugin_fetch_latest_plugins($fetcher);
+				$output = ob_get_contents();
+			} finally {
+				ob_end_clean();
+			}
+			library_expect(is_array($result) && array_key_exists($plugin, $result), true, 'A missing archive does not stop the catalog fetch at ' . $mode);
+			library_expect(str_contains($output, "Plugin '$plugin' main was skipped"), true, 'A skipped branch is named to the operator at ' . $mode);
+			library_expect(array_column(db_fetch_assoc_prepared('SELECT tag_name FROM plugin_available WHERE plugin = ?', [$plugin]), 'tag_name'), $stored, 'Only entries with an archive are stored at ' . $mode);
+		}
+
 		foreach (['repositories', 'releases', 'contents', 'branch', 'branchcontents'] as $mode) {
 			db_execute_prepared('DELETE FROM plugin_available WHERE plugin = ?', [$plugin]);
 			file_put_contents($directory . '/mode', $mode);
@@ -248,9 +265,9 @@ PHP;
 		foreach ([
 			'unset'         => [200, 'Base API Repository URL or User not being set'],
 			'contents'      => [302, 'Unable to get archive from GitHub/GitLab location.'],
-			'tarball'       => [302, 'Unable to get archive from GitHub/GitLab location.'],
+			'tarball'       => [200, 'main was skipped because its archive could not be downloaded.'],
 			'branch'        => [302, 'Unable to get develop repo data for plugin ' . $plugin],
-			'branchtarball' => [302, 'Unable to get archive from GitHub/GitLab location.'],
+			'branchtarball' => [200, 'main was skipped because its archive could not be downloaded.'],
 		] as $mode => [$status, $text]) {
 			db_execute_prepared('DELETE FROM plugin_available WHERE plugin = ?', [$plugin]);
 			set_config_option('github_user', $mode === 'unset' ? '' : $user);
@@ -260,7 +277,7 @@ PHP;
 			$response = (string) curl_exec($client);
 			library_expect(curl_getinfo($client, CURLINFO_RESPONSE_CODE), $status, 'Interactive catalog refresh status at ' . $mode);
 			library_expect(str_contains($response, $text), true, 'Interactive catalog refresh explains the failure at ' . $mode);
-			library_expect(preg_match('/^Location: plugins\.php\r?$/mi', $response), $status === 302 ? 1 : 0, 'Only a failed download returns to the plugin list at ' . $mode);
+			library_expect(preg_match('/^Location: plugins\.php\r?$/mi', $response), $status === 302 ? 1 : 0, 'Only a failed request returns to the plugin list at ' . $mode);
 			library_expect((int) db_fetch_cell_prepared('SELECT COUNT(*) FROM plugin_available WHERE plugin = ?', [$plugin]), str_starts_with($mode, 'branch') ? 1 : 0, 'Only the completed release survives an interactive failure at ' . $mode);
 		}
 		$reports = glob($directory . '/coverage/*.json');

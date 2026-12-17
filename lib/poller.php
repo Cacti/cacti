@@ -1957,8 +1957,8 @@ function update_resource_cache($poller_id = 1) : bool {
 			}
 		}
 
-		// handle plugin paths
-		$files_and_dirs = array_diff(scandir($mpath . '/plugins'), ['..', '.']);
+		// handle plugin paths; .staging is where the plugin installer unpacks archives
+		$files_and_dirs = array_diff(scandir($mpath . '/plugins'), ['..', '.', '.staging']);
 
 		if (cacti_sizeof($files_and_dirs)) {
 			foreach ($files_and_dirs as $path) {
