@@ -43,6 +43,7 @@ $fields_site_edit = [
 	],
 	'name' => [
 		'method'        => 'textbox',
+		'validate'      => ['required' => true],
 		'friendly_name' => __('Name'),
 		'description'   => __('The primary name for the Site.'),
 		'value'         => '|arg1:name|',
@@ -52,6 +53,7 @@ $fields_site_edit = [
 	],
 	'disabled' => [
 		'method'        => 'checkbox',
+		'validate'      => [],
 		'friendly_name' => __('Disable Site'),
 		'description'   => __('Check this box to disable all checks for hosts in this site.'),
 		'value'         => '|arg1:disabled|',
@@ -65,6 +67,7 @@ $fields_site_edit = [
 	],
 	'address1' => [
 		'method'        => 'textbox',
+		'validate'      => [],
 		'friendly_name' => __('Address1'),
 		'description'   => __('The primary address for the Site.'),
 		'value'         => '|arg1:address1|',
@@ -74,6 +77,7 @@ $fields_site_edit = [
 	],
 	'address2' => [
 		'method'        => 'textbox',
+		'validate'      => [],
 		'friendly_name' => __('Address2'),
 		'description'   => __('Additional address information for the Site.'),
 		'value'         => '|arg1:address2|',
@@ -83,6 +87,7 @@ $fields_site_edit = [
 	],
 	'city' => [
 		'method'        => 'textbox',
+		'validate'      => [],
 		'friendly_name' => __('City'),
 		'description'   => __('The city or locality for the Site.'),
 		'value'         => '|arg1:city|',
@@ -92,6 +97,7 @@ $fields_site_edit = [
 	],
 	'state' => [
 		'method'        => 'textbox',
+		'validate'      => [],
 		'friendly_name' => __('State'),
 		'description'   => __('The state for the Site.'),
 		'value'         => '|arg1:state|',
@@ -101,6 +107,7 @@ $fields_site_edit = [
 	],
 	'postal_code' => [
 		'method'        => 'textbox',
+		'validate'      => [],
 		'friendly_name' => __('Postal/Zip Code'),
 		'description'   => __('The postal or zip code for the Site.'),
 		'value'         => '|arg1:postal_code|',
@@ -110,6 +117,7 @@ $fields_site_edit = [
 	],
 	'country' => [
 		'method'        => 'textbox',
+		'validate'      => [],
 		'friendly_name' => __('Country'),
 		'description'   => __('The country for the Site.'),
 		'value'         => '|arg1:country|',
@@ -119,6 +127,7 @@ $fields_site_edit = [
 	],
 	'region' => [
 		'method'        => 'textbox',
+		'validate'      => [],
 		'friendly_name' => __('Region'),
 		'description'   => __('The Region of the world that this site is in.'),
 		'value'         => '|arg1:region|',
@@ -128,7 +137,9 @@ $fields_site_edit = [
 	],
 	'timezone' => [
 		'method'        => 'drop_callback',
+		'validate'      => [],
 		'friendly_name' => __('TimeZone'),
+		'max_length'    => '40',
 		'description'   => __('The TimeZone for the Site.'),
 		'sql'           => 'SELECT Name AS id, Name AS name FROM mysql.time_zone_name ORDER BY name',
 		'action'        => 'ajax_tz',
@@ -142,6 +153,7 @@ $fields_site_edit = [
 	],
 	'latitude' => [
 		'method'        => 'textbox',
+		'validate'      => ['type' => 'number', 'scale' => 10, 'min' => -90, 'max' => 90],
 		'friendly_name' => __('Latitude'),
 		'description'   => __('The Latitude for this Site.'),
 		'value'         => '|arg1:latitude|',
@@ -151,6 +163,7 @@ $fields_site_edit = [
 	],
 	'longitude' => [
 		'method'        => 'textbox',
+		'validate'      => ['type' => 'number', 'scale' => 10, 'min' => -180, 'max' => 180],
 		'friendly_name' => __('Longitude'),
 		'description'   => __('The Longitude for this Site.'),
 		'value'         => '|arg1:longitude|',
@@ -160,6 +173,7 @@ $fields_site_edit = [
 	],
 	'zoom' => [
 		'method'        => 'textbox',
+		'validate'      => ['type' => 'integer', 'min' => 0, 'max' => 23],
 		'friendly_name' => __('Zoom'),
 		'description'   => __('The default Map Zoom for this Site.  Values can be from 0 to 23. Note that some regions of the planet have a max Zoom of 15.'),
 		'value'         => '|arg1:zoom|',
@@ -175,6 +189,7 @@ $fields_site_edit = [
 	],
 	'notes' => [
 		'method'        => 'textarea',
+		'validate'      => [],
 		'friendly_name' => __('Notes'),
 		'textarea_rows' => '3',
 		'textarea_cols' => '70',
@@ -186,6 +201,7 @@ $fields_site_edit = [
 	],
 	'alternate_id' => [
 		'method'        => 'textbox',
+		'validate'      => [],
 		'friendly_name' => __('Alternate Name'),
 		'description'   => __('Used for cases where a Site has an alternate named used to describe it'),
 		'value'         => '|arg1:alternate_id|',
@@ -243,23 +259,22 @@ switch (grv('action')) {
 }
 
 function form_save() : void {
+	csrf_require_post();
+
 	if (isrv('save_component_site')) {
-		$save['id']           = gfrv('id');
-		$save['name']         = form_input_validate(gnrv('name'), 'name', '', false, 3);
-		$save['disabled']     = form_input_validate(gnrv('disabled'), 'disabled', '(^on$)', true, 3);
-		$save['address1']     = form_input_validate(gnrv('address1'), 'address1', '', true, 3);
-		$save['address2']     = form_input_validate(gnrv('address2'), 'address2', '', true, 3);
-		$save['city']         = form_input_validate(gnrv('city'), 'city', '', true, 3);
-		$save['state']        = form_input_validate(gnrv('state'), 'state', '', true, 3);
-		$save['postal_code']  = form_input_validate(gnrv('postal_code'), 'postal_code', '', true, 3);
-		$save['country']      = form_input_validate(gnrv('country'), 'country', '', true, 3);
-		$save['region']       = form_input_validate(gnrv('region'), 'region', '', true, 3);
-		$save['timezone']     = form_input_validate(gnrv('timezone'), 'timezone', '', true, 3);
-		$save['latitude']     = form_input_validate(gnrv('latitude'), 'latitude', '^-?[0-9]\d*(\.\d+)?$', true, 3);
-		$save['longitude']    = form_input_validate(gnrv('longitude'), 'longitude', '^-?[0-9]\d*(\.\d+)?$', true, 3);
-		$save['zoom']         = form_input_validate(gnrv('zoom'), 'zoom', '^[0-9]+$', true, 3);
-		$save['alternate_id'] = form_input_validate(gnrv('alternate_id'), 'alternate_id', '', true, 3);
-		$save['notes']        = form_input_validate(gnrv('notes'), 'notes', '', true, 3);
+		global $fields_site_edit;
+
+		$id     = gfrv('id');
+		$result = (new CactiForm($fields_site_edit))->named('site-' . $id)->submit();
+		$save   = ['id' => $id] + $result->values;
+
+		if ($result->error !== null) {
+			raise_message(3);
+
+			foreach (array_keys($result->messages) as $field) {
+				$_SESSION[SESS_ERROR_FIELDS][$field] = 3;
+			}
+		}
 
 		if (!is_error_message()) {
 			$previous_name = db_fetch_cell_prepared('SELECT name FROM sites WHERE id = ?', [$save['id']]);
@@ -532,6 +547,7 @@ function site_edit() : void {
 	html_start_box($header_label, '100%', true, 3, 'center', '');
 
 	(new CactiForm($fields_site_edit))
+		->named('site-' . ($site['id'] ?? 0))
 		->withValues($site)
 		->withoutFormTag()
 		->render();

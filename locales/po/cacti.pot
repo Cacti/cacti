@@ -17348,6 +17348,46 @@ msgstr ""
 msgid "Delete the selected layout?"
 msgstr ""
 
+#: lib/CactiForm.php
+msgid "Enter a valid value."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "This field is required."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter at most %d characters."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Select a valid option."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Enter a whole number."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Enter a decimal number."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter a value of at least %s."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter a value of at most %s."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter at most %d decimal places."
+msgstr ""
+
 #: lib/html_form.php
 msgid "A value is stored. Leave the field blank to keep it."
 msgstr ""

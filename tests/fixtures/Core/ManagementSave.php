@@ -296,6 +296,12 @@ if (str_starts_with($scenario, 'device-')) {
 	update_graph_title_cache_from_host(7, 1, ['a' => 101, 'b' => 102, 'c' => 103, 'd' => 104]);
 	check($titles === ['data' => [101, 102], 'graph' => [201, 202]], 'Limited refresh skipped IDs or crossed device/query boundaries');
 } else {
+	require_once $root . '/include/vendor/autoload.php';
+	require_once $root . '/lib/html_utility.php';
+	require_once $root . '/lib/CactiForm.php';
+
+	$fields_site_edit = cacti_fixture_source_block($root . '/sites.php', __NAMESPACE__, '/(\$fields_site_edit = \[.*?^\];)/ms')['fields_site_edit'];
+
 	foreach (['form_save', 'form_actions'] as $function) {
 		cacti_fixture_source_function($root . '/sites.php', $function, __NAMESPACE__);
 	}
@@ -325,6 +331,7 @@ if (str_starts_with($scenario, 'device-')) {
 	} elseif ($scenario === 'site-notes') {
 		$request['name'] = 'Old Site';
 	}
+	$_REQUEST = $request;
 	$verify = static function () use (&$settings, &$titles, &$request, $scenario) : void {
 		if ($scenario === 'site-delete-lookup-failure') {
 			check(db_fetch_cell_prepared('SELECT COUNT(*) FROM sites') === 1 && db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_tree_items') === 4 && !$titles, 'A failed lookup removed tree entries or refreshed titles');

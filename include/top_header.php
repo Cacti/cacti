@@ -32,6 +32,12 @@ if (!$is_request_ajax) {?>
 <html<?php print get_html_document_attributes(); ?>>
 <head>
 	<?php html_common_header($page_title); ?>
+	<noscript>
+		<style>
+			/* Themes normally wait for applySkin() before showing the editor. */
+			#main:has(form.cactiFormStart, form.cactiForm) { display: block; }
+		</style>
+	</noscript>
 </head>
 <body>
 	<a class='skip-link' href='#main' style='display:none'>Skip to main</a>
