@@ -89,7 +89,7 @@ final class FileBackend implements LockBackend {
 		}
 
 		$this->directory = rtrim($directory, '/');
-		$this->runningAs = $runningAs ?? (self::posix() ? posix_geteuid() : null);
+		$this->runningAs = $runningAs ?? (self::posix() ? self::effectiveUid() : null);
 		$serviceUser ??= self::ownerOf(dirname($this->directory));
 		$this->owners    = array_values(array_unique(array_filter([0, $this->runningAs, $serviceUser], static fn (?int $uid) : bool => $uid !== null)));
 		$this->open      = new \WeakMap();
@@ -246,15 +246,30 @@ final class FileBackend implements LockBackend {
 				$created === false || fclose($created);
 			}
 
-			// Non-blocking, so a pipe swapped in cannot stall the open.
-			$handle = self::quietly(static fn () : mixed => fopen($file, self::posix() ? 'rne' : 'r'), $error) ?: throw new LockBackendFailure(sprintf('Cannot open the lock file "%s": %s', $path, $error));
-
-			if (!self::sameFile($handle, $file)) {
-				throw new LockTampered(sprintf('The lock file "%s" changed while it was being opened.', $path));
-			}
-
-			return $handle;
+			return self::openRegular($file, $path);
 		});
+	}
+
+	/**
+	 * Opens $file and checks the handle is still on the regular file it names,
+	 * so a file swapped in after it was checked is refused.
+	 *
+	 * @param string $path The full path, for messages
+	 *
+	 * @return resource
+	 */
+	public static function openRegular(string $file, string $path) : mixed {
+		$error = '';
+
+		// Non-blocking, so a pipe swapped in cannot stall the open.
+		$handle = self::quietly(static fn () : mixed => fopen($file, self::posix() ? 'rne' : 'r'), $error) ?: throw new LockBackendFailure(sprintf('Cannot open the lock file "%s": %s', $path, $error));
+
+		// $handle is closed as the exception unwinds this frame.
+		if (!self::sameFile($handle, $file)) {
+			throw new LockTampered(sprintf('The lock file "%s" changed while it was being opened.', $path));
+		}
+
+		return $handle;
 	}
 
 	/**
@@ -312,6 +327,14 @@ final class FileBackend implements LockBackend {
 		$owner = self::quietly(static fn () : int|false => fileowner($path), $error);
 
 		return $owner === false ? null : $owner;
+	}
+
+	/**
+	 * The ownership checks need the effective uid; without ext-posix it is
+	 * unknown, so refuse cleanly instead of calling an undefined function.
+	 */
+	private static function effectiveUid() : int {
+		return function_exists('posix_geteuid') ? posix_geteuid() : throw new LockBackendFailure('The file lock backend needs the posix extension to learn which user it runs as.');
 	}
 
 	private static function posix() : bool {

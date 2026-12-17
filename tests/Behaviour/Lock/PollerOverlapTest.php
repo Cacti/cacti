@@ -190,6 +190,22 @@ test('an overlap within a cron interval of the last start stays quiet even with 
 		->and((int) $this->db->query("SELECT COUNT(*) FROM settings WHERE name = 'run_lock_alert_stuck_poller.1'")->fetchColumn())->toBe(0);
 });
 
+test('an overlap is not reported as stuck when both intervals are set to zero', function () {
+	// Given poller and cron intervals stored as 0, and a last start an hour ago
+	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 3600), ('poller_interval', '0'), ('cron_interval', '0')");
+	$running = LockProcess::holder('file', 'cacti.run.poller.1', 'try', 120, env: $this->lockEnv);
+	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+
+	// When the scheduler starts poller.php
+	$second = poller_overlap_run($this->root);
+	$second->wait(120);
+
+	// Then the refusal is not escalated to a stuck-poller alert
+	expect($second->errorOutput())->toContain('Poller[1] is still running from an earlier start, exiting without collecting')
+		->and($second->output())->not->toContain('WARNING: Poller[1] has not completed a start for')
+		->and((int) $this->db->query("SELECT COUNT(*) FROM settings WHERE name = 'run_lock_alert_stuck_poller.1'")->fetchColumn())->toBe(0);
+});
+
 test('a poller run that has blocked later starts for over two intervals is reported', function () {
 	// Given a poller run that has been running far longer than its interval
 	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 3600)");

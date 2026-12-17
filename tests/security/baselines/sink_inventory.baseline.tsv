@@ -164,10 +164,10 @@ fs_write	./lib/CactiFilesystem.php			$handle = @fopen($dir, 'rb');
 fs_write	./lib/CactiFilesystem.php			$in           = @fopen($originFile, 'rb');
 fs_write	./lib/CactiFilesystem.php			if (@file_put_contents($filename, $content, FILE_APPEND | ($lock ? LOCK_EX : 0)) === false) {
 fs_write	./lib/CactiFilesystem.php			self::default()->writeFile($filename, $content, $fsync);
+fs_write	./lib/Lock/Backend/FileBackend.php					$created = self::quietly(static fn () : mixed => fopen($file, 'x'), $error);
+fs_write	./lib/Lock/Backend/FileBackend.php			$handle = self::quietly(static fn () : mixed => fopen($file, self::posix() ? 'rne' : 'r'), $error) ?: throw new LockBackendFailure(sprintf('Cannot open the lock file "%s": %s', $path, $error));
 fs_write	./lib/Logging/JsonFile.php					$stream = fopen($path, 'x+b');
 fs_write	./lib/Logging/JsonFile.php				$stream = fopen($path, 'r+b');
-fs_write	./lib/Lock/Backend/FileBackend.php					$created = self::quietly(static fn () : mixed => fopen($file, 'x'), $error);
-fs_write	./lib/Lock/Backend/FileBackend.php				$handle = self::quietly(static fn () : mixed => fopen($file, self::posix() ? 'rne' : 'r'), $error) ?: throw new LockBackendFailure(sprintf('Cannot open the lock file "%s": %s', $path, $error));
 fs_write	./lib/SnmpStateStore.php			$written = file_put_contents($temp, $data, LOCK_EX);
 fs_write	./lib/api_device.php							if (file_put_contents($new_xmlfile, $data) === false) {
 fs_write	./lib/boost.php								if ($fileptr = fopen($cache_file, 'rb')) {
