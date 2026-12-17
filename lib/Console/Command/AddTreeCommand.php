@@ -280,7 +280,6 @@ final class AddTreeCommand extends VersionedCommand {
 				$siteId,
 				$hostGroupStyle,
 				$sortMethods[$sortMethod] ?? 2,
-				false,
 				false
 			);
 

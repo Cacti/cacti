@@ -933,14 +933,13 @@ function api_tree_valid_parent(int $tree_id, int $parent) : bool {
  * @param int    $host_grouping_type  The type of host grouping.
  * @param int    $sort_children_type  The type of sorting for children.
  * @param bool   $propagate_changes   Whether to propagate changes.
- * @param bool   $return_existing     Whether a repeated insert should return the existing ID.
  *
  * @return int|false The ID of the saved tree item, the ID of the matching item when a new item
  *                   already exists under the parent, or false if the save fails or the parent
  *                   is not a header of the tree.
  */
 function api_tree_item_save(int $id, int $tree_id, int $type, int $parent_tree_item_id, string $title, int $local_graph_id,
-int $host_id, int $site_id, int $host_grouping_type, int $sort_children_type, bool $propagate_changes, bool $return_existing = true) : int|false {
+int $host_id, int $site_id, int $host_grouping_type, int $sort_children_type, bool $propagate_changes) : int|false {
 	input_validate_input_number($tree_id, 'tree_id');
 	input_validate_input_number($parent_tree_item_id, 'parent_tree_item_id');
 
@@ -999,7 +998,7 @@ int $host_id, int $site_id, int $host_grouping_type, int $sort_children_type, bo
 		}
 
 		if ($exists) {
-			return empty($id) && $return_existing ? (int) $exists : false;
+			return empty($id) ? (int) $exists : false;
 		}
 
 		$save['id']                 = $id;

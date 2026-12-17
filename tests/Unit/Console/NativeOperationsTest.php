@@ -884,7 +884,9 @@ final class NativeOperationsTest extends TestCase {
 		foreach (['header' => '--name=Traffic', 'site' => '--site-id=7', 'host' => '--host-id=1', 'graph' => '--graph-id=4'] as $type => $option) {
 			self::assertStringContainsString('node-id: (15)', $this->command(0, ...[...$node, '--node-type=' . $type, $option])->output);
 			self::assertSame(12, end(DB::$actions)[1]);
-			self::assertFalse(end(DB::$actions)[11], 'A duplicate must not be reported as a newly added node.');
+			// No twelfth argument: api_tree_item_save() returns the id of a node
+			// that already exists, which cli/add_tree.php has always reported.
+			self::assertCount(11, end(DB::$actions));
 		}
 		DB::$success = false;
 		self::assertStringContainsString('Failed to add', $this->command(1, ...[...$node, '--node-type=site', '--site-id=7'])->errors);

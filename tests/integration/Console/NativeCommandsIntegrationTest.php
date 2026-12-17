@@ -231,23 +231,33 @@ describe('migrated native DB commands via bin/cacti and cli/', function (): void
 		expect((int) $db->query("SELECT COUNT(*) FROM graph_tree_items WHERE graph_tree_id = $tree")->fetchColumn())->toBe(0);
 	});
 
-	it('refuses missing trees and reports duplicate nodes as unsuccessful', function (): void {
+	it('refuses missing trees and returns the existing node for a duplicate', function (): void {
 		$db = ConsoleCliFixture::pdo();
 		$db->exec("INSERT INTO graph_tree (name) VALUES ('Console test tree')");
 		$tree = (int) $db->lastInsertId();
 		$db->exec("INSERT INTO host (description, hostname) VALUES ('console-node', '192.0.2.81')");
 		$host = (int) $db->lastInsertId();
-		$args = ['tree:add', '--type=node', '--node-type=host', "--host-id=$host"];
+		$args = ['--type=node', '--node-type=host', "--host-id=$host", "--tree-id=$tree"];
 
-		$first     = ConsoleCliFixture::run('bin/cacti', [...$args, "--tree-id=$tree"]);
-		$duplicate = ConsoleCliFixture::run('bin/cacti', [...$args, "--tree-id=$tree"]);
-		$missing   = ConsoleCliFixture::run('bin/cacti', [...$args, '--tree-id=999999']);
+		$first   = ConsoleCliFixture::run('bin/cacti', ['tree:add', ...$args]);
+		$missing = ConsoleCliFixture::run('bin/cacti', ['tree:add', '--type=node', '--node-type=host', "--host-id=$host", '--tree-id=999999']);
 
 		expect($first['status'])->toBe(0)
-			->and($duplicate['status'])->toBe(1)
-			->and($duplicate['stdout'])->not->toContain('Added Node')
-			->and($missing['status'])->toBe(1)
-			->and((int) $db->query("SELECT COUNT(*) FROM graph_tree_items WHERE host_id = $host")->fetchColumn())->toBe(1);
+			->and($first['stdout'])->toMatch('/Added Node node-id: \((\d+)\)/')
+			->and($missing['status'])->toBe(1);
+
+		preg_match('/Added Node node-id: \((\d+)\)/', $first['stdout'], $node);
+
+		// Provisioning jobs re-run cli/add_tree.php, so a node that already
+		// exists reports its id with status 0, as the script always did.
+		foreach ([['bin/cacti', ['tree:add', ...$args]], ['cli/add_tree.php', $args]] as [$script, $words]) {
+			$duplicate = ConsoleCliFixture::run($script, $words);
+
+			expect($duplicate['status'])->toBe(0, $script . ': ' . $duplicate['stdout'] . $duplicate['stderr'])
+				->and($duplicate['stdout'])->toContain("Added Node node-id: ({$node[1]})");
+		}
+
+		expect((int) $db->query("SELECT COUNT(*) FROM graph_tree_items WHERE host_id = $host")->fetchColumn())->toBe(1);
 	});
 
 	it('requires a valid template and host before writing a data source', function (): void {
