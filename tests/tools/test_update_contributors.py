@@ -307,13 +307,21 @@ class HistoryTest(unittest.TestCase):
         page = f'intro {{}}\n{TOOL.HISTORY_START}\n{{}}\n{TOOL.HISTORY_END}\nend\n'
         with tempfile.TemporaryDirectory() as scratch, \
                 mock.patch.object(TOOL, 'README', Path(scratch) / 'README.md'):
-            for pending, kept in [(page.format('same', 'old date'), True), (page.format('other', 'old date'), False),
-                                  ('', False), ('no markers', False)]:
+            old = 'As of December 10, 2026, this repository holds 24 years, 6 months, and 22 days of history and 16,700 commits.'
+            for pending, kept in [(page.format('same', old), True), (page.format('other', old), False),
+                                  ('', False), ('no markers', False),
+                                  # Only a sentence this script wrote is kept, not any text between the markers.
+                                  (page.format('same', 'old date'), False),
+                                  (page.format('same', f'{old}\n[more](https://example.com)'), False),
+                                  (page.format('same', old.replace('22 days', '[22 days](https://example.com)')), False),
+                                  (page.format('same', old.replace('December 10', 'December 42')), False),
+                                  (page.format('same', old.replace('2026', '2027')), False),
+                                  (page.format('same', old.replace('16,700', '99,999')), False)]:
                 with self.subTest(pending=pending):
                     TOOL.README.write_text(page.format('same', 'x'), encoding='utf-8')
                     TOOL.update_history(date(2026, 12, 16), 16821, pending)
                     text = TOOL.README.read_text(encoding='utf-8')
-                    self.assertEqual('old date' in text, kept)
+                    self.assertEqual(old in text, kept)
                     self.assertEqual('28 days of history and 16,821 commits' in text, not kept)
                     self.assertTrue(text.startswith('intro same\n') and text.endswith('\nend\n'))
 

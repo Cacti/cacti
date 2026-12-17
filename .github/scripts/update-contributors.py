@@ -480,6 +480,27 @@ def pending_readme() -> str:
     return result.stdout if result.returncode == 0 else ""
 
 
+def history_sentence(today: date, commits: int) -> str:
+    return (
+        f"As of {today:%B} {today.day}, {today.year}, this repository holds {history_length(today)} of history"
+        f" and {commits:,} commits."
+    )
+
+
+def pending_figures(text: str, today: date, commits: int) -> tuple[date, int] | None:
+    """Date and commit count in text, if this script wrote exactly that text earlier."""
+    match = re.match(r"\nAs of (\w+ \d+, \d+), .* and ([\d,]+) commits\.", text)
+    if not match:
+        return None
+    try:
+        figures = datetime.strptime(match[1], "%B %d, %Y").date(), int(match[2].replace(",", ""))
+    except ValueError:
+        return None
+    if figures[0] > today or figures[1] > commits or text != f"\n{history_sentence(*figures)}\n":
+        return None
+    return figures
+
+
 def update_history(today: date, commits: int, pending: str) -> None:
     """Write the age and size of the repository into the README.
 
@@ -489,14 +510,12 @@ def update_history(today: date, commits: int, pending: str) -> None:
     text = README.read_text(encoding="utf-8")
     head, rest = text.split(HISTORY_START)
     tail = rest.split(HISTORY_END)[1]
-    if pending.startswith(head + HISTORY_START) and pending.endswith(HISTORY_END + tail):
-        README.write_text(pending, encoding="utf-8")
-        return
-    sentence = (
-        f"As of {today:%B} {today.day}, {today.year}, this repository holds {history_length(today)} of history"
-        f" and {commits:,} commits."
-    )
-    README.write_text(f"{head}{HISTORY_START}\n{sentence}\n{HISTORY_END}{tail}", encoding="utf-8")
+    before, after = head + HISTORY_START, HISTORY_END + tail
+    if pending.startswith(before) and pending.endswith(after):
+        # The branch can hold anything, so only figures are taken from it.
+        kept = pending_figures(pending[len(before):-len(after)], today, commits)
+        today, commits = kept or (today, commits)
+    README.write_text(f"{before}\n{history_sentence(today, commits)}\n{after}", encoding="utf-8")
 
 
 def badge_evidence(badge: str, sources: list[str]) -> str:
