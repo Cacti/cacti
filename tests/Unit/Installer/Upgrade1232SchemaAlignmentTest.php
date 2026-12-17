@@ -117,6 +117,18 @@ test('the Boost work table is left to the next Boost run while Boost is running'
 	expect(upgrade_1232_statements('alignment', $database))
 		->toBe(array('LOG NOTE: Boost is running, its next run recreates poller_output_boost_local_data_ids', 'RELEASE_LOCK'));
 
+	/* a failed process lookup is not taken for an idle Boost */
+	$database['boost']['running'] = false;
+
+	expect(upgrade_1232_statements('alignment', $database))
+		->toBe(array('LOG NOTE: Boost is running, its next run recreates poller_output_boost_local_data_ids', 'RELEASE_LOCK'));
+
+	/* the database returns the count as a string */
+	$database['boost']['running'] = '0';
+
+	expect(upgrade_1232_statements('alignment', $database))
+		->toBe(array('DROP TABLE poller_output_boost_local_data_ids', 'RELEASE_LOCK'));
+
 	$database['boost']['running'] = 0;
 	$database['boost']['locked']  = 0;
 

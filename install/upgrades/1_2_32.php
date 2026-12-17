@@ -390,10 +390,13 @@ function upgrade_1_2_32_boost_work_table() {
 	$running = !$locked;
 
 	if ($locked && db_table_exists('processes')) {
-		$running = db_fetch_cell("SELECT COUNT(*)
+		$processes = db_fetch_cell("SELECT COUNT(*)
 			FROM processes
 			WHERE tasktype = 'boost'
-			AND UNIX_TIMESTAMP(started) + IFNULL(timeout, 300) > UNIX_TIMESTAMP()") > 0;
+			AND UNIX_TIMESTAMP(started) + IFNULL(timeout, 300) > UNIX_TIMESTAMP()");
+
+		/* a failed lookup returns false, so only a counted zero means Boost is idle */
+		$running = !is_numeric($processes) || $processes > 0;
 	}
 
 	if ($running) {
