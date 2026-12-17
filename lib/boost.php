@@ -1513,8 +1513,8 @@ function boost_fetch_cache_check($local_data_id, $rrdtool_pipe = false) {
 		/* install the boost error handler */
 		set_error_handler('boost_error_handler');
 
-		/* process input parameters */
-		if (!is_resource($rrdtool_pipe)) {
+		/* reuse the caller's pipe or RRDtool Proxy connection (an array) */
+		if (!is_resource($rrdtool_pipe) && !is_array($rrdtool_pipe)) {
 			$rrdtool_pipe = rrd_init(true, true);
 			$close_pipe = true;
 		} else {
@@ -1818,7 +1818,10 @@ function boost_graph_cache_check($local_graph_id, $rra_id, $rrdtool_pipe, &$grap
 		if (cacti_sizeof($local_data_ids)) {
 			$updates = 0;
 			foreach($local_data_ids as $local_data_id) {
-				$updates += boost_process_poller_output($local_data_id['local_data_id'], $rrdtool_pipe);
+				/* count failures (-1) as updates too, so a sum cannot cancel a written data source */
+				if (boost_process_poller_output($local_data_id['local_data_id'], $rrdtool_pipe) != 0) {
+					$updates++;
+				}
 			}
 
 			if ($updates) {
