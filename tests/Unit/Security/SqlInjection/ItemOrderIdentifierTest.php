@@ -13,10 +13,11 @@
 */
 
 /*
- * get_item(), get_sequence() and the move_item_*() functions put a table and a
- * column name into their SQL, where they cannot be bound. A name that is not a
- * plain identifier must not reach the database, and a filter that cannot be
- * applied must not select or change the rows of another group.
+ * get_item(), get_sequence(), item_belongs_to_parent() and the move_item_*()
+ * functions put table and column names into their SQL, where they cannot be
+ * bound. A name that is not a plain identifier must not reach the database, and
+ * a filter that cannot be applied must not select or change the rows of another
+ * group.
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
@@ -65,6 +66,7 @@ test('an unsafe table name never reaches the database', function (string $name) 
 	expect(get_item($name, 'sequence', 2, ['grp' => 1], 'next'))->toBe(2)
 		->and(get_sequence(0, 'sequence', $name, ['grp' => 1]))->toBe(0)
 		->and(get_sequence(2, 'sequence', $name, ['grp' => 1]))->toBe(0)
+		->and(item_belongs_to_parent($name, 2, ['grp' => 1], 'mismatch'))->toBeFalse()
 		->and($this->db->statements)->toBe([]);
 })->with('unsafe identifiers');
 

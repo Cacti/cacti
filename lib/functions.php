@@ -5544,7 +5544,7 @@ function item_belongs_to_parent(string $table_name, int $item_id, array $parent,
 	$params = [];
 	$where  = build_where_from_array($parent, $params);
 
-	if (db_fetch_cell_prepared("SELECT COUNT(*) FROM $table_name WHERE $where AND id = ?", [...array_values($params), $item_id]) > 0) {
+	if (_item_order_names_are_safe($table_name, 'id') && db_fetch_cell_prepared("SELECT COUNT(*) FROM $table_name WHERE $where AND id = ?", [...array_values($params), $item_id]) > 0) {
 		return true;
 	}
 
