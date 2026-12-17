@@ -1714,7 +1714,7 @@ function get_allowed_tree_level($tree_id, $parent_id, $editing = false, $user_id
  * @param int $parent The branch id, 0 is the root of the tree.
  * @param string $sql_where The Tree SQL where when searching for specific content.
  * @param string $sql_order The SQL Order clause to use for the sorting of items.
- * @param int $sql_limit The limit on items to return. If empty or -1, return all items.
+ * @param string|int $sql_limit The number of items to return, or "offset,count". If empty or -1, return all items.
  * @param mixed &$total_rows The number of rows found, to be returned to the caller.
  * @param int $user_id If checking a user, specify the user_id otherwise for the current user
  *   leave blank.
