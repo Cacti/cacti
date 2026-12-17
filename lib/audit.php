@@ -1306,7 +1306,14 @@ function audit_set_external_status(int $id, string $status, string $error = ''):
  */
 function audit_external_log_ready(string $path): bool {
 	if (!file_exists($path) && !is_link($path) && is_writable(dirname($path))) {
-		$file = @fopen($path, 'x');
+		// The mode is set as the file is created, since chmod() would follow a link put in its place
+		$mask = umask(0777 & ~audit_external_log_mode(dirname($path)));
+
+		try {
+			$file = @fopen($path, 'x');
+		} finally {
+			umask($mask);
+		}
 
 		if ($file !== false) {
 			fclose($file);
@@ -1318,11 +1325,24 @@ function audit_external_log_ready(string $path): bool {
 }
 
 /**
+ * The mode of a new external log file: readable by its owner alone, and by
+ * its group too when the directory lets that group write.
+ *
+ * @param string $directory The directory the log is created in.
+ *
+ * @return int
+ */
+function audit_external_log_mode(string $directory): int {
+	$stat = @stat($directory);
+
+	return is_array($stat) && ($stat['mode'] & 0020) ? 0660 : 0600;
+}
+
+/**
  * Gives a log file just created the owner and group of its directory when
  * root created it, so a CLI run as root does not leave a file the web server
- * that owns the log directory can no longer write.  The file is readable by
- * its owner alone, and by its group too when the directory lets that group
- * write.
+ * that owns the log directory can no longer write.  lchown() and lchgrp() act
+ * on a link put in the file's place rather than on the file it names.
  *
  * @param string   $path The new log file.
  * @param int|null $euid The effective user, read from POSIX when null.
@@ -1332,15 +1352,17 @@ function audit_external_log_ready(string $path): bool {
 function audit_external_log_adopt_directory(string $path, ?int $euid = null): void {
 	$euid ??= function_exists('posix_geteuid') ? posix_geteuid() : -1;
 
+	if ($euid !== 0) {
+		return;
+	}
+
 	// The file was just created there, so its directory can be read
 	$directory = stat(dirname($path));
 
-	if ($euid === 0 && is_array($directory)) {
-		@chown($path, $directory['uid']);
-		@chgrp($path, $directory['gid']);
+	if (is_array($directory)) {
+		@lchown($path, $directory['uid']);
+		@lchgrp($path, $directory['gid']);
 	}
-
-	@chmod($path, is_array($directory) && ($directory['mode'] & 0020) ? 0660 : 0600);
 }
 
 /**

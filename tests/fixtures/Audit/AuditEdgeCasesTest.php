@@ -416,9 +416,10 @@ it('gives a log file root creates the owner and group of its directory, writable
 
 		clearstatcache();
 
+		expect(fileperms($path) & 0777)->toBe($expected);
+
 		foreach ([$path, $directory . '/root.log'] as $file) {
-			expect(fileperms($file) & 0777)->toBe($expected)
-				->and(fileowner($file))->toBe(fileowner($directory))
+			expect(fileowner($file))->toBe(fileowner($directory))
 				->and(filegroup($file))->toBe(filegroup($directory));
 		}
 	} finally {
