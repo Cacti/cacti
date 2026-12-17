@@ -65,6 +65,7 @@ jobs:
     # The step above regenerated include/js from the lockfile.
     - name: Verify bundled JavaScript matches package.json
       run: |
+        set -euo pipefail
         changed="$(git -c core.fileMode=false status --porcelain --untracked-files=all -- include/js)"
         if [ -n "$changed" ]; then
           echo "::error title=Bundled JavaScript is out of sync::include/js does not match package.json and package-lock.json. Run 'npm ci' (its postinstall regenerates include/js) and commit the changed files."
