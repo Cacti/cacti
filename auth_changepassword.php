@@ -402,12 +402,12 @@ if ($skip_current) {
 			</form>
 			<div class='loginErrors'><?php print $errorMessage ?></div>
 		</div>
-		<div class='versionInfo'><?php __('Version %s | %s', $version, COPYRIGHT_YEARS_SHORT); ?></div>
+		<div class='versionInfo'><?php print __('Version %s | %s', $version, COPYRIGHT_YEARS_SHORT); ?></div>
 	</div>
 	<div class='loginRight'></div>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
-	var minChars=<?php print read_config_option('secpass_minlen');?>;
+	var minChars=<?php print json_encode((int) read_config_option('secpass_minlen'));?>;
 
 	function checkPassword() {
 		if ($('#password').val().length == 0) {
