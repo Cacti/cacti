@@ -30,6 +30,13 @@ beforeEach(function (): void {
 	}
 
 	$this->pdo->exec("INSERT INTO poller_item (local_data_id, rrd_name) VALUES (1, 'value')");
+
+	// get_rrdfile_names() keeps worker slices for the process. Every
+	// worker test must see the same steps and source counts.
+	$this->pdo->exec('UPDATE data_template_data SET rrd_step = 300 WHERE local_data_id IN (1, 3)');
+	$this->pdo->exec('UPDATE data_template_data SET rrd_step = 60 WHERE local_data_id = 2');
+	$this->pdo->exec("INSERT INTO data_template_rrd (local_data_id, data_source_name) VALUES (2, 'other')");
+	$this->pdo->exec('UPDATE poller_item SET rrd_step = 30, rrd_num = 9 WHERE local_data_id = 1');
 });
 
 afterEach(function (): void {
@@ -47,12 +54,6 @@ test('a single worker includes Stream data sources without poller items', functi
 });
 
 test('the step and data source count come from the data source, not its poller items', function (): void {
-	// Stream source 2 has a 60 second step, two data sources and no poller items
-	$this->pdo->exec('UPDATE data_template_data SET rrd_step = 300 WHERE local_data_id IN (1, 3)');
-	$this->pdo->exec('UPDATE data_template_data SET rrd_step = 60 WHERE local_data_id = 2');
-	$this->pdo->exec("INSERT INTO data_template_rrd (local_data_id, data_source_name) VALUES (2, 'other')");
-	$this->pdo->exec('UPDATE poller_item SET rrd_step = 30, rrd_num = 9 WHERE local_data_id = 1');
-
 	foreach ([1, 2] as $threads) {
 		$rows = [];
 

@@ -587,8 +587,11 @@ function graphs() : void {
 			<th class='tableSubHeaderCheckbox'><input class='checkbox' type='checkbox' id='all_cg' title='" . __esc('Select All') . "' onClick='selectAll(\"sg\",this.checked)'><label class='formCheckboxLabel' title='" . __esc('Select All Rows') . "' for='all_cg'></label></th>
 		</tr>";
 
+		$sql_params = [grv('host_id')];
+
 		if (grv('filter') != '') {
-			$sql_where = 'AND gt.name LIKE ' . db_qstr('%' . grv('filter') . '%');
+			$sql_where    = 'AND gt.name LIKE ?';
+			$sql_params[] = '%' . grv('filter') . '%';
 		} else {
 			$sql_where = '';
 		}
@@ -631,7 +634,7 @@ function graphs() : void {
 			WHERE hg.host_id = ?
 			$sql_where
 			ORDER BY gt.name",
-			[grv('host_id')]
+			$sql_params
 		);
 
 		// create a row for each graph template associated with the host template
@@ -773,8 +776,9 @@ function graphs() : void {
 					$html_dq_header = '';
 
 					// if there is a where clause, get the matching snmp_indexes
-					$sql_where = '';
-					$indexes   = [];
+					$sql_where  = '';
+					$sql_params = [];
+					$indexes    = [];
 
 					if (grv('filter') != '') {
 						$sql_where = '';
@@ -786,18 +790,11 @@ function graphs() : void {
 							['%' . grv('filter') . '%', $snmp_query['id'], $host['id']]);
 
 						if (cacti_sizeof($indexes)) {
-							foreach ($indexes as $index) {
-								// GHSA-j3px-vw6r-g25x: snmp_index is stored host_snmp_cache
-								// data; quote and escape it so a crafted index cannot break
-								// out of this IN() list.
-								if ($sql_where != '') {
-									$sql_where .= ', ' . db_qstr($index['snmp_index']);
-								} else {
-									$sql_where .= ' AND snmp_index IN(' . db_qstr($index['snmp_index']);
-								}
-							}
-
-							$sql_where .= ')';
+							// GHSA-j3px-vw6r-g25x: snmp_index is stored host_snmp_cache
+							// data; bind each one so a crafted index cannot break out of
+							// this IN() list.  Every index is kept, an empty one included.
+							$sql_params = array_column($indexes, 'snmp_index');
+							$sql_where  = ' AND snmp_index IN(' . implode(', ', array_fill(0, cacti_sizeof($sql_params), '?')) . ')';
 						}
 					}
 
@@ -828,44 +825,51 @@ function graphs() : void {
 						$sql_query          = 'SELECT host_id, snmp_query_id, snmp_index';
 						$num_visible_fields = cacti_sizeof($field_names);
 						$i                  = 0;
+						$field_params       = [];
 
 						if (cacti_sizeof($field_names)) {
 							foreach ($field_names as $column) {
 								$field_name = $column['field_name'];
-								$sql_query .= ', MAX(CASE WHEN field_name = ' . db_qstr($field_name) . ' THEN field_value ELSE NULL END) AS ' . db_qstr($field_name);
+								// the alias is a quoted name, which cannot be bound
+								$sql_query .= ', MAX(CASE WHEN field_name = ? THEN field_value ELSE NULL END) AS ' . db_qstr($field_name);
+								$field_params[] = $field_name;
 								$i++;
 							}
 						}
 
-						$sql_query_worder = $sql_query . ' FROM host_snmp_cache
-							WHERE host_id=' . $host['id'] . '
-							AND snmp_query_id=' . $snmp_query['id'] . "
+						// placeholder order: pivot fields, host and query, then the index filter
+						$where_params = array_merge([$host['id'], $snmp_query['id']], $sql_params);
+						$query_params = array_merge($field_params, $where_params);
+
+						$sql_query_worder = $sql_query . " FROM host_snmp_cache
+							WHERE host_id = ?
+							AND snmp_query_id = ?
 							$sql_where
 							GROUP BY host_id, snmp_query_id, snmp_index
 							$sql_order
 							LIMIT " . ($rows * ($page - 1)) . ',' . $rows;
 
-						$sql_query .= ' FROM host_snmp_cache
-							WHERE host_id=' . $host['id'] . '
-							AND snmp_query_id=' . $snmp_query['id'] . "
+						$sql_query .= " FROM host_snmp_cache
+							WHERE host_id = ?
+							AND snmp_query_id = ?
 							$sql_where
 							GROUP BY host_id, snmp_query_id, snmp_index
 							LIMIT " . ($rows * ($page - 1)) . ',' . $rows;
 
-						$rows_query = 'SELECT host_id, snmp_query_id, snmp_index
+						$rows_query = "SELECT host_id, snmp_query_id, snmp_index
 							FROM host_snmp_cache
-							WHERE host_id=' . $host['id'] . '
-							AND snmp_query_id=' . $snmp_query['id'] . "
+							WHERE host_id = ?
+							AND snmp_query_id = ?
 							$sql_where
 							GROUP BY host_id, snmp_query_id, snmp_index";
 
-						$snmp_query_indexes = db_fetch_assoc($sql_query);
+						$snmp_query_indexes = db_fetch_assoc_prepared($sql_query, $query_params);
 
 						if (cacti_sizeof($snmp_query_indexes)) {
-							$snmp_query_indexes = db_fetch_assoc($sql_query_worder);
+							$snmp_query_indexes = db_fetch_assoc_prepared($sql_query_worder, $query_params);
 						}
 
-						$total_rows = cacti_sizeof(db_fetch_assoc($rows_query));
+						$total_rows = cacti_sizeof(db_fetch_assoc_prepared($rows_query, $where_params));
 
 						if (($page - 1) * $rows > $total_rows) {
 							$page = 1;

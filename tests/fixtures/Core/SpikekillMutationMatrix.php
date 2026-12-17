@@ -198,9 +198,9 @@ foreach (['success' => "exit 0\n", 'stderr' => "printf '%s\\n' '<restore-failure
 		$tool = $directory . '/rrd tool.sh';
 		file_put_contents($tool, "#!/bin/sh\n" . $body);
 		chmod($tool, 0700);
-		// Quote the executable too: this tests real shell execution with a spaced path.
-		$config['options']['path_rrdtool']              = escapeshellarg($tool);
-		$config['config_options_array']['path_rrdtool'] = escapeshellarg($tool);
+		// the setting holds the plain path, so this also covers quoting one with a space
+		$config['options']['path_rrdtool']              = $tool;
+		$config['config_options_array']['path_rrdtool'] = $tool;
 		$spiker                                         = spike_matrix_object();
 		$spiker->html                                   = true;
 		$result                                         = (new ReflectionMethod(spikekill::class, 'createRRDFileFromXML'))->invoke($spiker, $directory . '/<input>.xml', $directory . '/output.rrd');
@@ -252,7 +252,7 @@ foreach (['write', 'backup', 'copy', 'restore', 'success'] as $mode) {
 		chmod($tool, 0700);
 
 		foreach (['options', 'config_options_array'] as $key) {
-			$config[$key]['path_rrdtool']        = escapeshellarg($tool);
+			$config[$key]['path_rrdtool']        = $tool;
 			$config[$key]['spikekill_backupdir'] = $mode === 'backup' ? $directory . '/missing' : $directory;
 		}
 		$file       = $root . '/lib/spikekill.php';
@@ -296,7 +296,7 @@ foreach (['success', 'empty', 'failure'] as $mode) {
 		chmod($tool, 0700);
 
 		foreach (['options', 'config_options_array'] as $key) {
-			$config[$key]['path_rrdtool'] = escapeshellarg($tool);
+			$config[$key]['path_rrdtool'] = $tool;
 		}
 		$spiker          = spike_matrix_object();
 		$spiker->rrdfile = $directory . '/source.rrd';
@@ -357,7 +357,7 @@ foreach (['success', 'restore-failure', 'no-repairs', 'requested-backup', 'parti
 		chmod($tool, 0700);
 
 		foreach (['options', 'config_options_array'] as $key) {
-			$config[$key]['path_rrdtool']        = escapeshellarg($tool);
+			$config[$key]['path_rrdtool']        = $tool;
 			$config[$key]['spikekill_backupdir'] = $directory;
 		}
 		$spiker         = spike_matrix_object();

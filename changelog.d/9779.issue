@@ -1,1 +1,1 @@
-Replace a lost database connection with a new one instead of waiting forever, and close only the connection that was lost
+Replace a lost database connection with a new one instead of waiting forever, close only the connection that was lost, and keep statements for a Data Collector away from the main server

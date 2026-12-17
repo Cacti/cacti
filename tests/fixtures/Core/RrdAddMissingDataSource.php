@@ -248,6 +248,7 @@ $GLOBALS['fixture_ds_rows'] = [
 	'counter' => ['data_source_type_id' => 2, 'rrd_heartbeat' => 300, 'rrd_minimum' => '10', 'rrd_maximum' => '5'],
 	'badtype' => ['data_source_type_id' => 99, 'rrd_heartbeat' => 300, 'rrd_minimum' => '0', 'rrd_maximum' => 'U'],
 ];
+$GLOBALS['fixture_ds_rows'] += array_fill_keys(['extra-ds', '-' . str_repeat('a', 18), str_repeat('b', 20), 'extra.ds'], $gauge);
 $GLOBALS['fixture_no_data_local']   = false;
 $GLOBALS['fixture_stat']            = [];
 $GLOBALS['fixture_poller']          = ['root' => false, 'uid' => 1000, 'gid' => 1000, 'groups' => [1000, 48]];
@@ -424,4 +425,20 @@ $GLOBALS['fixture_links'] = [];
 reset_fixture('on', ['/rra/newline.rrd' => ['traffic_in']]);
 check(rrdtool_add_missing_ds(7, '/rra/newline.rrd', "extra\n") === false, 'a name with a trailing newline is not repaired');
 check($GLOBALS['fixture_commands'] === [], 'a name with a trailing newline is rejected before RRDtool runs');
+
+// A name RRDtool accepts is added, hyphens included, up to its limit of 19 characters.
+$longest = '-' . str_repeat('a', 18);
+reset_fixture('on', ['/rra/hyphen.rrd' => ['traffic_in']]);
+check(poller_update('/rra/hyphen.rrd', ['traffic_in' => 1, 'extra-ds' => 1, $longest => 1]) === 1, 'the update succeeds after hyphenated Data Sources are added');
+check(tunes() === ["tune '/rra/hyphen.rrd' DS:extra-ds:GAUGE:600:0:U", "tune '/rra/hyphen.rrd' DS:$longest:GAUGE:600:0:U"], 'hyphenated Data Sources are tuned in');
+
+// A name RRDtool refuses is never tuned in, also when Cacti defines it.
+reset_fixture('on', ['/rra/refused.rrd' => ['traffic_in']]);
+
+foreach ([str_repeat('b', 20), 'extra.ds', ''] as $name) {
+	check(rrdtool_add_missing_ds(7, '/rra/refused.rrd', $name) === false, "the name '$name' is not repaired");
+	check(rrdtool_missing_ds_spec(7, $name) === false, "the name '$name' has no definition");
+}
+
+check($GLOBALS['fixture_commands'] === [], 'a name RRDtool refuses is rejected before RRDtool runs');
 print json_encode(['passed' => 'rrd-add-missing-data-source'], JSON_THROW_ON_ERROR) . "\n";

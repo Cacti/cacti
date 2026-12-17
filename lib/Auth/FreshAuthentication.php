@@ -26,7 +26,8 @@ final class FreshAuthentication {
 	public static function isFresh(int $userId) : bool {
 		$proof = $_SESSION['sess_fresh_auth'] ?? [];
 
-		return $userId > 0 && ($proof['user'] ?? 0) === $userId && self::recent($proof['time'] ?? 0);
+		return $userId > 0 && isset($proof['user'], $proof['time'])
+			&& $proof['user'] === $userId && self::recent($proof['time']);
 	}
 
 	private static function recent(int $timestamp) : bool {
@@ -36,6 +37,13 @@ final class FreshAuthentication {
 	}
 
 	public static function record(int $userId, int $timestamp) : void {
+		$now = time();
+
+		// A provider stamps the sign-in with its own clock, which can be ahead.
+		if ($timestamp > $now && $timestamp <= $now + self::CLOCK_SKEW) {
+			$timestamp = $now;
+		}
+
 		if ($userId > 0 && self::recent($timestamp)) {
 			$_SESSION['sess_fresh_auth'] = ['user' => $userId, 'time' => $timestamp];
 		}
@@ -61,7 +69,7 @@ final class FreshAuthentication {
 	 */
 	public static function confirmServerAuthenticated(int $userId, string $username, string|false $serverUser,
 		string $tfaSecret = '', string $code = '') : bool {
-		if ($userId <= 0 || $userId !== (int) ($_SESSION[SESS_USER_ID] ?? 0)
+		if ($userId <= 0 || !isset($_SESSION[SESS_USER_ID]) || $userId !== (int) $_SESSION[SESS_USER_ID]
 			|| !is_string($serverUser) || $serverUser === '' || !hash_equals($username, $serverUser)) {
 			return false;
 		}
@@ -86,7 +94,7 @@ final class FreshAuthentication {
 	public static function complete(string $challengeId, int $userId, int $realm, int $authenticatedAt) : bool {
 		$challenge = $_SESSION['sess_mfa_challenge'] ?? [];
 
-		if (!$challenge || $challengeId !== $challenge['id']) {
+		if (!is_array($challenge) || !is_string($challenge['id'] ?? null) || !hash_equals($challenge['id'], $challengeId)) {
 			return false;
 		}
 		unset($_SESSION['sess_mfa_challenge']);

@@ -40,14 +40,15 @@ test('translated labels are not concatenated inside hand-quoted SQL literals', f
 	expect($offenders)->toBe([]);
 })->with('translated_sql_files');
 
-test('report item and tree branch queries quote their translated labels', function () use ($root) {
+test('report item and tree branch queries quote or bind their translated labels', function () use ($root) {
 	$reports = file_get_contents($root . '/lib/html_reports.php');
 	$auth    = file_get_contents($root . '/lib/auth.php');
 
 	expect(substr_count($reports, "db_qstr(__('Any'))"))->toBe(2)
 		->and(substr_count($reports, "db_qstr(__('None'))"))->toBe(2)
-		->and($auth)->toContain("CONCAT(' . db_qstr(__('Branch:') . ' ') . \", gti.title)")
-		->and($auth)->toContain("CONCAT(\" . db_qstr(__('Device:') . ' ') . \", h.description)");
+		->and($auth)->toContain('CONCAT(?, gti.title)')
+		->and($auth)->toContain('CONCAT(?, h.description)')
+		->and($auth)->toContain("array_merge([__('Branch:') . ' '], \$sql_params, [__('Device:') . ' '], \$sql_params)");
 });
 
 test('the report item device template query keeps an apostrophe inside its label', function () use ($root) {
