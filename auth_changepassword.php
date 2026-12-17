@@ -198,22 +198,25 @@ case 'changepassword':
 				AND enabled = 'on'",
 				array($user_id));
 
-			$op = $h['password'];
-			$h = explode('|', $h['password_history']);
+			/* only an enabled local account keeps a history */
+			if (cacti_sizeof($h)) {
+				$op = $h['password'];
+				$h  = explode('|', $h['password_history']);
 
-			while (cacti_count($h) > $history - 1) {
-				array_shift($h);
+				while (cacti_count($h) > $history - 1) {
+					array_shift($h);
+				}
+
+				$h[] = $op;
+				$h   = implode('|', $h);
+
+				db_execute_prepared("UPDATE user_auth
+					SET password_history = ?
+					WHERE id = ?
+					AND realm = 0
+					AND enabled = 'on'",
+					array($h, $user_id));
 			}
-
-			$h[] = $op;
-			$h = implode('|', $h);
-
-			db_execute_prepared("UPDATE user_auth
-				SET password_history = ?
-				WHERE id = ?
-				AND realm = 0
-				AND enabled = 'on'",
-				array($h, $user_id));
 		}
 
 		db_execute_prepared('INSERT IGNORE INTO user_log

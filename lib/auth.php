@@ -5365,6 +5365,11 @@ function secpass_check_history($id, $password) {
 			AND enabled = 'on'",
 			array($id));
 
+		/* only an enabled local account keeps a history */
+		if (!cacti_sizeof($user)) {
+			return true;
+		}
+
 		if (compat_password_verify($password, $user['password'])) {
 			return false;
 		}
