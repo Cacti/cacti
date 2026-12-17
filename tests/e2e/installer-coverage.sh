@@ -27,10 +27,15 @@ db_secret="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
 container="cacti_installer_coverage_$$"
 work="$(mktemp -d)"
 config_backup=""
+package=""
+package_backup=""
 
 cleanup() {
 	result=$?
 	docker rm -f "$container" > /dev/null 2>&1 || true
+	if [[ -n "$package_backup" && -f "$package_backup" ]]; then
+		cp "$package_backup" "$package"
+	fi
 	if [[ -n "$config_backup" ]]; then
 		mv -f "$config_backup" include/config.php
 	else
@@ -187,5 +192,21 @@ sql "REPLACE INTO settings (name, value) VALUES ('install_step', '98'), ('instal
 sql 'REPLACE INTO settings (name, value) VALUES ("install_step", "98"); DELETE FROM settings WHERE name = "install_version"'
 install_cacti > /dev/null || fail 'stale completion without a version marker stopped the upgrade'
 [[ "$(sql 'SELECT cacti FROM version')" == "$release" ]] || fail 'the 1.2.31 upgrade did not record the release'
+
+printf 'Scenario: an upgrade with a template package that fails to import\n'
+package=install/templates/Cisco_Router.xml.gz
+package_backup="$work/$(basename "$package")"
+cp "$package" "$package_backup"
+# Any change to the package content fails its signature check
+gzip -dc "$package_backup" | perl -0pe 's/<name>/<name>x/' | gzip > "$package"
+sql 'UPDATE version SET cacti = "1.2.31"; DELETE FROM settings WHERE name LIKE "install%"'
+install_status=0
+install_cacti --template="$(basename "$package"):1" > /dev/null || install_status=$?
+cp "$package_backup" "$package"
+[[ "$install_status" != 0 ]] || fail 'the upgrade passed with a package that failed to import'
+[[ "$(sql 'SELECT cacti FROM version')" == 1.2.31 ]] || fail 'a failed template import stamped the running release'
+[[ "$(sql 'SELECT value FROM settings WHERE name = "install_error"')" == *"$(basename "$package")"* ]] || fail 'the failed package was not recorded'
+install_cacti --template="$(basename "$package"):1" > /dev/null || fail 'the retry with the intact package failed'
+[[ "$(sql 'SELECT cacti FROM version')" == "$release" ]] || fail 'the retry did not record the release'
 
 printf 'PASS installer scenarios\n'
