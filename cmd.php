@@ -1299,6 +1299,15 @@ function ping_and_reindex_check(&$item, $mibs) {
 						cacti_log("Device[$host_id] DQ[" . $index_item['data_query_id'] . '] RECACHE ERROR: Invalid reindex option: ' . $index_item['action'], $print_data_to_stdout, 'POLLER');
 				}
 
+				/* a read that failed has no value to compare: queue no re-index and
+				 * keep the expected value. Spine skips U the same way; an empty answer
+				 * only means a failure from the script server. */
+				if (trim($output) === 'U' || (trim($output) === '' && $index_item['action'] == POLLER_ACTION_SCRIPT_PHP)) {
+					cacti_log("Device[$host_id] DQ[" . $index_item['data_query_id'] . '] RECACHE SKIPPED: No value to assert for ' . $log_arg1, $print_data_to_stdout, 'POLLER', debug_level($host_id, POLLER_VERBOSITY_DEBUG));
+
+					continue;
+				}
+
 				/* assert the result with the expected value in the
 				 * db; recache if the assert fails
 				 */
