@@ -141,7 +141,7 @@ namespace {
 		}
 	}
 
-	if (!class_alias(MailerAzureProvider::class, Greew\OAuth2\Client\Provider\Azure::class)) {
+	if (!class_alias(MailerAzureProvider::class, IpwSystems\OAuth2\Client\Provider\EntraID::class)) {
 		throw new RuntimeException('The local OAuth provider was not installed.');
 	}
 
