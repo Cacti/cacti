@@ -54,11 +54,6 @@ function db_fetch_assoc_prepared($sql, $params = []) {
 	return db_fetch_assoc($sql);
 }
 
-function db_fetch_cell($sql) {
-	// no graph survives the graph delete
-	return 0;
-}
-
 function db_in_params($values, $numeric = true) {
 	$values = array_values(array_unique(array_map('intval', $values)));
 
@@ -69,6 +64,11 @@ function db_fetch_cell_prepared($sql, $params = []) {
 	// rows of the removed data sources that survived api_data_source_remove_multi()
 	if (str_contains($sql, 'FROM data_local WHERE id IN')) {
 		return $GLOBALS['device_delete_ds_remaining'];
+	}
+
+	// no graph survives the graph delete
+	if (str_contains($sql, 'FROM graph_local')) {
+		return 0;
 	}
 
 	return 1;
