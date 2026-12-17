@@ -80,6 +80,26 @@ test('a registry whose shape cannot be read is read again on the next call', fun
 		->and(probe('unreadable')['second']['result'])->toBeTrue();
 });
 
+test('the registry shape is read once per process when the table is current', function () {
+	$reads = probe('reads');
+
+	expect($reads['current'])->toBe([true, true, true])
+		->and($reads['current_reads'])->toHaveCount(1);
+
+	/* the subqueries name the table, as correlating them on the outer row scans every table */
+	expect($reads['current_reads'][0])
+		->toContain("t.TABLE_SCHEMA = SCHEMA() AND t.TABLE_NAME = 'processes'")
+		->toContain("s.TABLE_SCHEMA = SCHEMA() AND s.TABLE_NAME = 'processes'")
+		->toContain("c.TABLE_SCHEMA = SCHEMA() AND c.TABLE_NAME = 'processes'")
+		->not->toContain('= t.TABLE_SCHEMA')
+		->not->toContain('= t.TABLE_NAME');
+});
+
+test('a converted registry is not read again to learn it has the host name column', function () {
+	/* before the lock, under it, and the judgement after; has_hostname() adds no fourth read */
+	expect(probe('converted_reads'))->toBe(['converted' => [true, true], 'converted_reads' => 3]);
+});
+
 test('without the host name column no row is judged, retired by host, or registered with a host', function () {
 	$legacy = probe('legacy');
 

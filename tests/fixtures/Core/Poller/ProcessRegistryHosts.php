@@ -11,6 +11,8 @@
  *   failed      the conversion did not take, and the lock was not granted
  *   unreadable  the table's shape cannot be read
  *   legacy      a table that still lacks the hostname column
+ *   reads            how often a current table's shape is read
+ *   converted_reads  how often a converted table's shape is read
  *   registry    the registry on a converted table, shared with another host
  *   running     this host's timed-out task whose process still runs */
 
@@ -54,6 +56,8 @@ function db_column_exists($table, $column, $log = true, $db_conn = false) {
 /** The table's shape, read in turn from the scripted states; the last one stays. */
 function db_fetch_row($sql, $log = true, $db_conn = false) {
 	if (strpos($sql, 'information_schema.TABLES') !== false) {
+		$GLOBALS['state_reads'][] = preg_replace('/\s+/', ' ', trim($sql));
+
 		return count($GLOBALS['states']) > 1 ? array_shift($GLOBALS['states']) : $GLOBALS['states'][0];
 	}
 
@@ -193,6 +197,24 @@ switch ($mode) {
 		unregister_process('test', 'child', 1);
 		unregister_process('test', 'child', 1, 4242);
 		$results['register']     = done(null);
+
+		break;
+	case 'reads':
+		/* once ensure_table() has proven the table current, has_hostname() reads nothing more */
+		$GLOBALS['states']      = [STATE_CURRENT];
+		$GLOBALS['state_reads'] = [];
+		step();
+		$results['current']       = [cacti_process_registry_ensure_table(), cacti_process_registry_has_hostname(), cacti_process_registry_has_hostname()];
+		$results['current_reads'] = $GLOBALS['state_reads'];
+
+		break;
+	case 'converted_reads':
+		/* the same after a conversion: before the lock, under it, and the judgement after */
+		$GLOBALS['states']      = [STATE_MEMORY, STATE_MEMORY, STATE_CURRENT];
+		$GLOBALS['state_reads'] = [];
+		step();
+		$results['converted']       = [cacti_process_registry_ensure_table(), cacti_process_registry_has_hostname()];
+		$results['converted_reads'] = count($GLOBALS['state_reads']);
 
 		break;
 	case 'registry':
