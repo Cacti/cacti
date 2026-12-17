@@ -59,16 +59,20 @@ if ($config['poller_id'] > 1 && $config['connection'] == 'online') {
  * @return void No value is returned.
  */
 function sig_handler($signo) {
-	global $poller_db_cnn_id;
+	global $poller_db_cnn_id, $poller_id;
 
 	switch ($signo) {
 		case SIGTERM:
 		case SIGINT:
 			cacti_log('WARNING: Cacti Master Poller process terminated by user', true, 'POLLER', POLLER_VERBOSITY_LOW);
 
-			$running_processes = db_fetch_assoc('SELECT ' . SQL_NO_CACHE . ' *
+			/* online remote collectors share poller_time on the main database, so
+			 * only the processes and rows of this poller are ended and cleared */
+			$running_processes = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' *
 				FROM poller_time
-				WHERE end_time=\'0000-00-00 00:00:00\'', true, $poller_db_cnn_id);
+				WHERE poller_id = ?
+				AND end_time=\'0000-00-00 00:00:00\'',
+				array($poller_id), true, $poller_db_cnn_id);
 
 			if (cacti_sizeof($running_processes)) {
 				foreach($running_processes as $process) {
@@ -80,7 +84,9 @@ function sig_handler($signo) {
 				}
 			}
 
-			db_execute('TRUNCATE TABLE poller_time', true, $poller_db_cnn_id);
+			db_execute_prepared('DELETE FROM poller_time
+				WHERE poller_id = ?',
+				array($poller_id), true, $poller_db_cnn_id);
 
 			exit;
 			break;
