@@ -105,6 +105,13 @@ function api_tree_copy_node(int $tree_id, int|string $node_id, int|string $new_p
 		return;
 	}
 
+	if (!api_tree_valid_parent($tree_id, (int) $pdata['leaf_id'])) {
+		cacti_log("ERROR: Parent Node '" . $pdata['leaf_id'] . "' is not a branch of TreeID: '$tree_id', Function copy_node", false);
+		http_response_code(404);
+
+		return;
+	}
+
 	// Check to see if the node already exists
 	$title = '';
 
@@ -258,6 +265,13 @@ function api_tree_create_node(int $tree_id, mixed $node_id, int $position, strin
 
 	if ($data['leaf_id'] < 0) {
 		cacti_log("ERROR: Invalid BranchID: '" . $data['leaf_id'] . "', Function create_node", false);
+
+		return false;
+	}
+
+	if (!api_tree_valid_parent($tree_id, (int) $data['leaf_id'])) {
+		cacti_log("ERROR: Parent Node '" . $data['leaf_id'] . "' is not a branch of TreeID: '$tree_id', Function create_node", false);
+		http_response_code(404);
 
 		return false;
 	}
