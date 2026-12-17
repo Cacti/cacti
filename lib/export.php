@@ -217,17 +217,17 @@ function data_template_to_xml($data_template_id) {
 		ORDER BY id',
 		array($data_template_id));
 
-	$data_input_data = db_fetch_assoc_prepared('SELECT *
-		FROM data_input_data
-		WHERE data_template_data_id = ?',
-		array($data_template_data['id']));
-
 	if ((empty($data_template['id'])) || (empty($data_template_data['id']))) {
 		$export_errors++;
 		raise_message(27);
 		cacti_log('ERROR: Invalid Data Template found in Database.  Please run database repair script to identify and/or correct.', false, 'WEBUI');
 		return;
 	}
+
+	$data_input_data = db_fetch_assoc_prepared('SELECT *
+		FROM data_input_data
+		WHERE data_template_data_id = ?',
+		array($data_template_data['id']));
 
 	$xml_text .= '<hash_' . $hash['data_template'] . ">\n\t<name>" . xml_character_encode($data_template['name']) . "</name>\n\t<ds>\n";
 
