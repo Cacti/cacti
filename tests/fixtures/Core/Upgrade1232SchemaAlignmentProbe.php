@@ -126,6 +126,7 @@ $file = dirname(__DIR__, 3) . '/install/upgrades/1_2_32.php';
 \cacti_fixture_source_function($file, 'upgrade_1_2_32_schema_alignment', __NAMESPACE__);
 \cacti_fixture_source_function($file, 'upgrade_1_2_32_boost_work_table', __NAMESPACE__);
 \cacti_fixture_source_function($file, 'upgrade_1_2_32_boost_work_table_current', __NAMESPACE__);
+\cacti_fixture_source_function($file, 'upgrade_1_2_32_column_default', __NAMESPACE__);
 
 if ($scenario['mode'] == 'upgrade') {
 	\cacti_fixture_source_function($file, 'upgrade_to_1_2_32', __NAMESPACE__);

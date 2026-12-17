@@ -444,16 +444,16 @@ function upgrade_1_2_32_boost_work_table_current() {
 			$column['COLUMN_NAME'],
 			preg_replace('/int\(\d+\)/', 'int', strtolower($column['COLUMN_TYPE'])),
 			$column['IS_NULLABLE'] == 'NO' ? 'NOT NULL' : 'NULL',
-			trim((string) $column['COLUMN_DEFAULT'], "'"),
+			upgrade_1_2_32_column_default($column['COLUMN_DEFAULT']),
 		));
 	}
 
 	$expected = array(
-		'run_id char(32) NOT NULL ',
-		'local_data_id int unsigned NOT NULL 0',
-		'process_handler int unsigned NOT NULL 0',
-		'range_handler bigint unsigned NOT NULL 0',
-		'archive_rows bigint unsigned NOT NULL 0',
+		"run_id char(32) NOT NULL DEFAULT ''",
+		"local_data_id int unsigned NOT NULL DEFAULT '0'",
+		"process_handler int unsigned NOT NULL DEFAULT '0'",
+		"range_handler bigint unsigned NOT NULL DEFAULT '0'",
+		"archive_rows bigint unsigned NOT NULL DEFAULT '0'",
 	);
 
 	if ($shape !== $expected) {
@@ -473,6 +473,29 @@ function upgrade_1_2_32_boost_work_table_current() {
 		'PRIMARY'         => 'run_id,local_data_id',
 		'process_handler' => 'run_id,process_handler,range_handler,local_data_id',
 	);
+}
+
+/**
+ * The default of an information_schema column as it is written in a CREATE
+ * TABLE.  MariaDB reports a string default quoted, such as '', and MySQL 8
+ * unquoted; a column without a default reports NULL, which must not compare
+ * equal to an empty string default.
+ *
+ * @param string|null $default The COLUMN_DEFAULT information_schema reports.
+ * @return string The default clause, or 'NO DEFAULT'.
+ */
+function upgrade_1_2_32_column_default($default) {
+	if ($default === null) {
+		return 'NO DEFAULT';
+	}
+
+	$default = (string) $default;
+
+	if (strlen($default) >= 2 && $default[0] == "'" && substr($default, -1) == "'") {
+		$default = substr($default, 1, -1);
+	}
+
+	return "DEFAULT '$default'";
 }
 
 /**

@@ -91,12 +91,23 @@ test('a database that already matches cacti.sql is not altered', function () {
 
 	expect(upgrade_1232_statements('alignment', $database))->toBe(array());
 
-	/* MySQL 8 reports no integer display widths */
+	/* MySQL 8 reports no integer display widths, and string defaults unquoted */
 	foreach ($database['boost']['columns'] as $index => $column) {
-		$database['boost']['columns'][$index]['COLUMN_TYPE'] = preg_replace('/int\(\d+\)/', 'int', $column['COLUMN_TYPE']);
+		$database['boost']['columns'][$index]['COLUMN_TYPE']    = preg_replace('/int\(\d+\)/', 'int', $column['COLUMN_TYPE']);
+		$database['boost']['columns'][$index]['COLUMN_DEFAULT'] = trim($column['COLUMN_DEFAULT'], "'");
 	}
 
 	expect(upgrade_1232_statements('alignment', $database))->toBe(array());
+});
+
+test('a Boost work table whose run_id has no default is recreated', function () {
+	$boost = upgrade_1232_current_boost();
+
+	$boost['columns'][0]['COLUMN_DEFAULT'] = null;
+
+	$sql = upgrade_1232_statements('alignment', array('tables' => array('poller_output_boost_local_data_ids'), 'boost' => $boost));
+
+	expect($sql)->toBe(array('DROP TABLE poller_output_boost_local_data_ids', 'RELEASE_LOCK'));
 });
 
 test('a Boost work table an earlier build left partly converted is recreated', function () {
