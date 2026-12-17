@@ -1029,7 +1029,7 @@ test('concurrent refreshes serialize and readers never see the mark phase', func
 	}
 })->repeat(10);
 
-test('an index_order that the XML file does not name keeps the sort field in use', function (string $stored, string $expected, string $direction = 'input') {
+test('an index_order that the XML file does not name keeps the sort field in use', function (string $stored, string $expected, string $direction = 'input', ?array $names = null) {
 	if (!function_exists(__NAMESPACE__ . '\\calculate_or_set_index_order')) {
 		load_functions(dirname(__DIR__, 2) . '/lib/data_query.php', ['calculate_or_set_index_order']);
 	}
@@ -1039,6 +1039,7 @@ test('an index_order that the XML file does not name keeps the sort field in use
 	$GLOBALS['xml']['index_order_type']              = 'alphanumeric';
 	$GLOBALS['xml']['fields']['ifIndex']             = ['name' => 'Index', 'direction' => 'input', 'source' => 'index', 'query_name' => 'ifIndex'];
 	$GLOBALS['script']['query ifIndex']              = ['1!1', '2!2'];
+	$GLOBALS['script']['query ifName']               = $names ?? $GLOBALS['script']['query ifName'];
 	calculate_or_set_index_order($GLOBALS['xml']);
 
 	sql('UPDATE host_snmp_query SET sort_field=?', [$stored]);
@@ -1062,4 +1063,23 @@ test('an index_order that the XML file does not name keeps the sort field in use
 	'new device'  => ['', 'ifIndex'],
 	'not in XML'  => ['ifGone', 'ifIndex'],
 	'output only' => ['ifName', 'ifIndex', 'output'],
+	// a stored field is kept only while it could still be chosen as an index field
+	'duplicate values' => ['ifName', 'ifIndex', 'input', ['1!port1', '2!port1']],
 ]);
+
+test('a stored sort field without a value for every index is not kept', function () {
+	if (!function_exists(__NAMESPACE__ . '\\calculate_or_set_index_order')) {
+		load_functions(dirname(__DIR__, 2) . '/lib/data_query.php', ['calculate_or_set_index_order']);
+	}
+
+	unset($GLOBALS['xml']['index_order']);
+	$GLOBALS['xml']['fields']['ifIndex'] = ['name' => 'Index', 'direction' => 'input', 'source' => 'index', 'query_name' => 'ifIndex'];
+	calculate_or_set_index_order($GLOBALS['xml']);
+
+	// a re-index refuses such a cache, but the sort cache is also rebuilt outside of one
+	sql("INSERT INTO host_snmp_cache (host_id,snmp_query_id,field_name,field_value,snmp_index,oid,present) VALUES (1,1,'ifIndex','1','1','',1),(1,1,'ifIndex','2','2','',1)");
+	sql("DELETE FROM host_snmp_cache WHERE field_name='ifName' AND snmp_index='2'");
+
+	expect(update_data_query_sort_cache(1, 1))->toBe('ifIndex')
+		->and(sql('SELECT sort_field FROM host_snmp_query')->fetchColumn())->toBe('ifIndex');
+});
