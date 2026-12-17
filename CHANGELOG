@@ -243,6 +243,7 @@ Cacti CHANGELOG
 -issue#8325: Fit the installer layout to narrow screens and restore heading font sizes
 -issue#8371: When drilling a Site Branch into a Device Template, the Tree view Graph Templates filter now lists only the Graph Templates present on that Device Template's devices
 -issue#8390: Reject dangling symlinks in validate_relative_path_within
+-issue#8395: Keep one issue per line in the Data Source Debug Issues tooltip
 -issue#8411: Compile gettext catalogs with portable basename arguments on FreeBSD
 -issue#8414: Restore tree-device and breadcrumb navigation from Time Graph View
 -issue#8415: Refresh the last-poll timestamp when selecting an automatic graph end time
@@ -269,6 +270,7 @@ Cacti CHANGELOG
 -issue#8581: Bound Boost archive draining, isolate RRD failures, and make cleanup predictable
 -issue#8584: Only add the theme search filter icon when the filter input is visible
 -issue#8591: Keep a nested command substitution intact when a field follows it, and log and skip a script data source whose input string cannot be substituted safely
+-issue#8593: Add the filter search icon, placeholder and autocomplete setting to filters that are hidden by a collapsed panel when the page loads
 -issue#8596: Discard stray output from Script Server functions and keep each response on one line
 -issue#8596: Keep device credentials out of cmd.php recache log messages
 -issue#8596: Keep host CPU and partition query values on one output line
