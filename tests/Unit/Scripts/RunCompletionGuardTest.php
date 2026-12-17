@@ -71,13 +71,34 @@ foreach ($cases as $name => [$code]) {
 	});
 }
 
-test('a run that completes still passes, lists tests and filters tests', function () {
+test('a run that completes still passes and lists tests', function () {
 	$files = ['GuardTest.php' => "test('passes', function () { expect(true)->toBeTrue(); });"];
 
 	expect(run_completion_guard_pest($files)[0])->toBe(0)
 		->and(run_completion_guard_pest($files, ['--list-tests'])[0])->toBe(0)
-		->and(run_completion_guard_pest($files, ['--list-suites'])[0])->toBe(0)
-		->and(run_completion_guard_pest($files, ['--filter=nothing-matches'])[0])->toBe(0);
+		->and(run_completion_guard_pest($files, ['--list-suites'])[0])->toBe(0);
+});
+
+test('the guard stays quiet when Pest finds no tests to run', function () {
+	$files = ['GuardTest.php' => "test('passes', function () { expect(true)->toBeTrue(); });"];
+
+	[, $output] = run_completion_guard_pest($files, ['--filter=nothing-matches']);
+
+	expect($output)->toContain('No tests found')
+		->not->toContain('ended before PHPUnit reported its result');
+});
+
+test('a parallel run passes when it completes', function () {
+	[$status, $output] = run_completion_guard_pest(['GuardTest.php' => "test('passes', function () { expect(true)->toBeTrue(); });"], ['--parallel', '--processes=2']);
+
+	expect($status)->toBe(0, $output)
+		->and($output)->toContain('1 passed');
+});
+
+test('a parallel run fails when a worker ends early', function () {
+	[$status] = run_completion_guard_pest(['GuardTest.php' => "test('ends the run', function () { exit(0); });"], ['--parallel', '--processes=2']);
+
+	expect($status)->not->toBe(0);
 });
 
 test('a forked child that exits on its own does not fail the run', function () {

@@ -46,6 +46,13 @@ abstract class CactiTestCase extends TestCase {
 		}
 
 		$this->globalState = [];
+
+		// A child process that shares stdin can leave it non-blocking. A parallel
+		// worker waits on stdin for its next test file and stops when a read fails.
+		if (defined('STDIN') && is_resource(STDIN)) {
+			stream_set_blocking(STDIN, true);
+		}
+
 		parent::tearDown();
 	}
 }
