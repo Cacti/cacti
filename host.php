@@ -2208,11 +2208,14 @@ function get_maint_hosts() : array {
 			}
 		}
 
-		if (cacti_sizeof($schedules)) {
-			$maint_devices = db_fetch_row('SELECT host
+		[$sched_in, $sched_params] = db_in_params($schedules);
+
+		if ($sched_in !== '') {
+			$maint_devices = db_fetch_row_prepared("SELECT host
 				FROM plugin_maint_hosts
 				WHERE type = 1 AND
-				schedule in (' . implode(',', $schedules) . ')');
+				schedule IN ($sched_in)",
+				$sched_params);
 		}
 	}
 

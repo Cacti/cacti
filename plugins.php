@@ -433,7 +433,7 @@ function plugins_retrieve_plugin_list() : array {
 }
 
 function plugins_temp_table_exists(string $table) : mixed {
-	return cacti_sizeof(db_fetch_row("SHOW TABLES LIKE '$table'"));
+	return cacti_sizeof(db_fetch_row_prepared('SHOW TABLES LIKE ?', [$table]));
 }
 
 function plugins_load_temp_table() : string {

@@ -827,11 +827,11 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 
 			// form the 'where' clause for our main sql query
 			if (grv('filter') != '') {
-				$sql_where = 'WHERE (
-				gtg.title_cache LIKE ' . db_qstr('%' . grv('filter') . '%') . '
-				AND gtg.local_graph_id > 0)';
+				$sql_where  = 'WHERE (gtg.title_cache LIKE ? AND gtg.local_graph_id > 0)';
+				$sql_params = ['%' . grv('filter') . '%'];
 			} else {
-				$sql_where = 'WHERE (gtg.local_graph_id > 0)';
+				$sql_where  = 'WHERE (gtg.local_graph_id > 0)';
+				$sql_params = [];
 			}
 
 			if (grv('graph_template_id') == '-1') {
@@ -839,7 +839,8 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 			} elseif (grv('graph_template_id') == '0') {
 				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' gtg.graph_template_id=0';
 			} elseif (!ierv('graph_template_id')) {
-				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' gtg.graph_template_id=' . grv('graph_template_id');
+				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' gtg.graph_template_id = ?';
+				$sql_params[] = grv('graph_template_id');
 			}
 
 			/**
@@ -866,7 +867,7 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 				$sql_select = '';
 			}
 
-			$graphs = db_fetch_assoc("SELECT gtg.local_graph_id, h.description,
+			$graphs = db_fetch_assoc_prepared("SELECT gtg.local_graph_id, h.description,
 				h.disabled, h.deleted, gt.name AS template_name,
 				gtg.title_cache, gtg.width, gtg.height, gl.snmp_index, gl.snmp_query_id, $sql_select
 				FROM graph_templates_graph AS gtg
@@ -879,9 +880,10 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 				$sql_join
 				$sql_where
 				ORDER BY gtg.title_cache
-				$limit");
+				$limit",
+				$sql_params);
 
-			$total_rows = db_fetch_cell("SELECT COUNT(DISTINCT gl.id)
+			$total_rows = db_fetch_cell_prepared("SELECT COUNT(DISTINCT gl.id)
 				FROM graph_templates_graph AS gtg
 				INNER JOIN graph_local AS gl
 				ON gl.id = gtg.local_graph_id
@@ -889,7 +891,8 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 				ON gt.id = gl.graph_template_id
 				LEFT JOIN host AS h
 				ON h.id = gl.host_id
-				$sql_where");
+				$sql_where",
+				$sql_params);
 
 			$nav = html_nav_bar('user_admin.php?action=user_edit&tab=permsg&id=' . grv('id'), MAX_DISPLAY_PAGES, grv('page'), $rows, $total_rows, 11, __('Graphs'), 'page', 'main');
 
@@ -978,42 +981,47 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 
 			// form the 'where' clause for our main sql query
 			if (grv('filter') != '') {
-				$sql_where = 'WHERE (
-				uag.name LIKE ' . db_qstr('%' . grv('filter') . '%') . '
-				OR uag.description LIKE ' . db_qstr('%' . grv('filter') . '%') . ')';
+				$sql_where  = 'WHERE (uag.name LIKE ? OR uag.description LIKE ?)';
+				$sql_params = array_fill(0, 2, '%' . grv('filter') . '%');
 			} else {
-				$sql_where = '';
+				$sql_where  = '';
+				$sql_params = [];
 			}
 
 			if (grv('associated') != 'false') {
 				// Show all items
 			} else {
-				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' uagm.user_id=' . grv('id');
+				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' uagm.user_id = ?';
+				$sql_params[] = grv('id');
 			}
 
-			$total_rows = db_fetch_cell('SELECT COUNT(DISTINCT uag.id)
+			// the member sub-select binds the user id ahead of the filter parameters
+			$sql_params = array_merge([grv('id')], $sql_params);
+
+			$total_rows = db_fetch_cell_prepared("SELECT COUNT(DISTINCT uag.id)
 				FROM user_auth_group AS uag
 				LEFT JOIN (
 					SELECT user_id, group_id
 					FROM user_auth_group_members
-					WHERE user_id=' . grv('id') . "
+					WHERE user_id = ?
 				) AS uagm
 				ON uag.id = uagm.group_id
-			$sql_where");
+			$sql_where",
+				$sql_params);
 
-			$sql_query = 'SELECT DISTINCT uag.*, uagm.user_id
+			$sql_query = "SELECT DISTINCT uag.*, uagm.user_id
 				FROM user_auth_group AS uag
 				LEFT JOIN (
 					SELECT user_id, group_id
 					FROM user_auth_group_members
-					WHERE user_id=' . grv('id') . "
+					WHERE user_id = ?
 				) AS uagm
 				ON uag.id = uagm.group_id
 				$sql_where
 				ORDER BY name
 				LIMIT " . ($rows * (grv('page') - 1)) . ',' . $rows;
 
-			$groups = db_fetch_assoc($sql_query);
+			$groups = db_fetch_assoc_prepared($sql_query, $sql_params);
 
 			$nav = html_nav_bar('user_admin.php?action=user_edit&tab=permsgr&id=' . grv('id'), MAX_DISPLAY_PAGES, grv('page'), $rows, $total_rows, 11, __('Groups'), 'page', 'main');
 
@@ -1126,7 +1134,8 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 			}
 
 			if (grv('associated') != 'false') {
-				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' uap.user_id=' . grv('id', 0);
+				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' uap.user_id = ?';
+				$sql_params[] = grv('id', 0);
 			}
 
 			$total_rows = db_fetch_cell_prepared("SELECT COUNT(h.id)
@@ -1403,34 +1412,41 @@ function graph_perms_edit(string $tab, string $header_label) : void {
 
 			// form the 'where' clause for our main sql query
 			if (grv('filter') != '') {
-				$sql_where = 'WHERE gt.name LIKE ' . db_qstr('%' . grv('filter') . '%');
+				$sql_where  = 'WHERE gt.name LIKE ?';
+				$sql_params = ['%' . grv('filter') . '%'];
 			} else {
-				$sql_where = '';
+				$sql_where  = '';
+				$sql_params = [];
 			}
 
 			if (grv('associated') != 'false') {
-				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' (user_auth_perms.type=2 AND user_auth_perms.user_id=' . grv('id', 0) . ')';
+				$sql_where .= ($sql_where != '' ? ' AND ' : 'WHERE ') . ' (user_auth_perms.type=2 AND user_auth_perms.user_id = ?)';
+				$sql_params[] = grv('id', 0);
 			}
 
-			$total_rows = db_fetch_cell('SELECT COUNT(DISTINCT gt.id)
-				FROM graph_tree AS gt
-				LEFT JOIN user_auth_perms
-				ON gt.id = user_auth_perms.item_id
-				AND user_auth_perms.type = 2
-				AND user_auth_perms.user_id = ' . grv('id') . "
-				$sql_where");
+			// the join binds the user id ahead of the where parameters
+			$sql_params = array_merge([grv('id')], $sql_params);
 
-			$sql_query = 'SELECT gt.id, gt.name, user_auth_perms.user_id
+			$total_rows = db_fetch_cell_prepared("SELECT COUNT(DISTINCT gt.id)
 				FROM graph_tree AS gt
 				LEFT JOIN user_auth_perms
 				ON gt.id = user_auth_perms.item_id
 				AND user_auth_perms.type = 2
-				AND user_auth_perms.user_id = ' . grv('id') . "
+				AND user_auth_perms.user_id = ?
+				$sql_where",
+				$sql_params);
+
+			$sql_query = "SELECT gt.id, gt.name, user_auth_perms.user_id
+				FROM graph_tree AS gt
+				LEFT JOIN user_auth_perms
+				ON gt.id = user_auth_perms.item_id
+				AND user_auth_perms.type = 2
+				AND user_auth_perms.user_id = ?
 				$sql_where
 				ORDER BY name
 				LIMIT " . ($rows * (grv('page') - 1)) . ',' . $rows;
 
-			$trees = db_fetch_assoc($sql_query);
+			$trees = db_fetch_assoc_prepared($sql_query, $sql_params);
 
 			$display_text = [
 				__('Tree Name'),
