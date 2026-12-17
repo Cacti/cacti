@@ -282,6 +282,13 @@ function display_matching_hosts($rule, $rule_type, $url) {
 		$sql_where .= ($sql_where != '' ? ' AND h.host_template_id=' . get_request_var('host_template_id') : 'WHERE h.host_template_id=' . get_request_var('host_template_id'));
 	}
 
+	/* an incomplete rule would run invalid SQL */
+	if (!automation_rule_valid($rule['id'], $rule_type)) {
+		display_invalid_rule_items();
+
+		return;
+	}
+
 	$host_graphs       = array_rekey(db_fetch_assoc('SELECT host_id, count(*) as graphs FROM graph_local GROUP BY host_id'), 'host_id', 'graphs');
 	$host_data_sources = array_rekey(db_fetch_assoc('SELECT host_id, count(*) as data_sources FROM data_local GROUP BY host_id'), 'host_id', 'data_sources');
 
@@ -586,6 +593,13 @@ function display_matching_graphs($rule, $rule_type, $url) {
 		$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') .' gtg.graph_template_id=' . get_request_var('template_id');
 	}
 
+	/* an incomplete rule would run invalid SQL */
+	if (!automation_rule_valid($rule['id'], $rule_type)) {
+		display_invalid_rule_items();
+
+		return;
+	}
+
 	/* get the WHERE clause for matching graphs */
 	$sql_where .= ($sql_where != '' ? ' AND ':'WHERE ') . '(' . build_matching_objects_filter($rule['id'], $rule_type) . ')';
 
@@ -810,6 +824,13 @@ function display_new_graphs($rule, $url) {
 	get_filter_request_var('id');
 	get_filter_request_var('snmp_query_id');
 	/* ==================================================== */
+
+	/* an incomplete device match or Data Query filter would run invalid SQL */
+	if (!automation_rule_valid($rule['id'], AUTOMATION_RULE_TYPE_GRAPH_MATCH) || !automation_rule_valid($rule['id'], AUTOMATION_RULE_TYPE_GRAPH_ACTION)) {
+		display_invalid_rule_items();
+
+		return;
+	}
 
 	$rule_items     = array();
 	$created_graphs = array();
@@ -1277,12 +1298,24 @@ function display_matching_trees($rule_id, $rule_type, $item, $url) {
 		$sql_where .= ' AND h.host_template_id=' . get_request_var('host_template_id');
 	}
 
+	/* an incomplete rule would run invalid SQL */
+	if (!automation_rule_valid($rule_id, AUTOMATION_RULE_TYPE_TREE_MATCH)) {
+		display_invalid_rule_items();
+
+		print "</form>\n";
+
+		return;
+	}
+
 	/* get the WHERE clause for matching hosts */
 	$sql_filter = build_matching_objects_filter($rule_id, AUTOMATION_RULE_TYPE_TREE_MATCH);
 
 	$templates = array();
 
-	if (api_automation_column_exists($item['field'], array('host', 'host_template', 'graph_local', 'graph_templates_graph', 'graph_templates'))) {
+	/* an empty header field has no source, as in create_all_header_nodes() */
+	if ($item['field'] == '') {
+		$sql_field = 'NULL AS source ';
+	} elseif (api_automation_column_exists($item['field'], array('host', 'host_template', 'graph_local', 'graph_templates_graph', 'graph_templates'))) {
 		$sql_field = $item['field'] . ' AS source ';
 	} else {
 		$sql_field = '"SQL Injection" AS source ';
@@ -1926,7 +1959,12 @@ function build_matching_objects_filter($rule_id, $rule_type) {
 
 	#print '<pre>Items: $sql<br>'; print_r($rule_items); print '</pre>';
 
-	if (cacti_sizeof($rule_items)) {
+	if (cacti_sizeof($rule_items) && !automation_rule_items_valid($rule_items)) {
+		/* an incomplete rule would send invalid SQL: match nothing until it is fixed */
+		cacti_log('WARNING: Automation ' . ($rule_type == AUTOMATION_RULE_TYPE_TREE_MATCH ? 'Tree' : 'Graph') . ' Rule[' . $rule_id . '] has Rule Items that do not form a valid condition.  It matches nothing until they are fixed.', false, 'AUTOM8');
+
+		$sql_filter = ' (1 != 1)';
+	} elseif (cacti_sizeof($rule_items)) {
 		#	$sql_order = build_sort_order($xml_array['index_order_type'], 'automation_host');
 		#	$sql_query = build_data_query_sql($rule);
 		$sql_filter	= build_rule_item_filter($rule_items);
@@ -2002,6 +2040,126 @@ function build_rule_item_filter($automation_rule_items, $prefix = '') {
 	cacti_log($function . ' returns: ' . $sql_filter, false, 'AUTOM8 TRACE', POLLER_VERBOSITY_HIGH);
 
 	return $sql_filter;
+}
+
+/**
+ * Checks that rule items, in sequence order, form one complete condition once
+ * build_rule_item_filter() renders them. Saving accepts each item on its own, so
+ * a rule can still end in AND, leave a bracket open or hold an empty group, and
+ * its filter would then fail as SQL.
+ *
+ * It replays what build_rule_item_filter() emits for each item: the operation
+ * (AND, OR, '(' or ')') first, then one condition when the item has a field,
+ * except on ')', which ignores its field. An AND or OR needs a condition or a
+ * group before and after it, '(' may not follow a condition, ')' needs an open
+ * group that holds a condition, and the rule must end with every group closed
+ * after a condition. A rule without items is valid: its callers decide what
+ * no condition means.
+ *
+ * @param array $automation_rule_items Rule items with 'operation' and 'field'.
+ *
+ * @return bool True if build_rule_item_filter() renders a valid condition.
+ */
+function automation_rule_items_valid(array $automation_rule_items) : bool {
+	if (!count($automation_rule_items)) {
+		return true;
+	}
+
+	$depth          = 0;
+	$expect_operand = true;
+
+	foreach ($automation_rule_items as $automation_rule_item) {
+		$operation = $automation_rule_item['operation'] ?? AUTOMATION_OPER_NULL;
+
+		if (!is_numeric($operation)) {
+			return false;
+		}
+
+		switch ((int) $operation) {
+			case AUTOMATION_OPER_NULL:
+				break;
+			case AUTOMATION_OPER_AND:
+			case AUTOMATION_OPER_OR:
+				if ($expect_operand) {
+					return false;
+				}
+
+				$expect_operand = true;
+
+				break;
+			case AUTOMATION_OPER_LEFT_BRACKET:
+				if (!$expect_operand) {
+					return false;
+				}
+
+				$depth++;
+
+				break;
+			case AUTOMATION_OPER_RIGHT_BRACKET:
+				if ($expect_operand || $depth == 0) {
+					return false;
+				}
+
+				$depth--;
+
+				continue 2;
+			default:
+				return false;
+		}
+
+		if (($automation_rule_item['field'] ?? '') != '') {
+			if (!$expect_operand) {
+				return false;
+			}
+
+			$expect_operand = false;
+		}
+	}
+
+	return !$expect_operand && $depth == 0;
+}
+
+/**
+ * Checks the stored items of a rule with automation_rule_items_valid(). Used as
+ * part of Cacti's lib functionality.
+ *
+ * @param int $rule_id The ID of the rule.
+ * @param int $rule_type AUTOMATION_RULE_TYPE_GRAPH_ACTION for the Graph Rule items that
+ *                       select Data Query rows, or the match type of the device or graph items.
+ *
+ * @return bool True if the rule's items form a valid condition.
+ */
+function automation_rule_valid($rule_id, $rule_type) : bool {
+	if ($rule_type == AUTOMATION_RULE_TYPE_GRAPH_ACTION) {
+		$items = db_fetch_assoc_prepared('SELECT operation, field
+			FROM automation_graph_rule_items
+			WHERE rule_id = ?
+			ORDER BY sequence',
+			array($rule_id));
+	} else {
+		$items = db_fetch_assoc_prepared('SELECT operation, field
+			FROM automation_match_rule_items
+			WHERE rule_id = ?
+			AND rule_type = ?
+			ORDER BY sequence',
+			array($rule_id, $rule_type));
+	}
+
+	return automation_rule_items_valid(is_array($items) ? $items : array());
+}
+
+/**
+ * Shows, in place of a matching objects list, that the rule's items do not form a
+ * valid condition. Used as part of Cacti's lib functionality.
+ *
+ * @return void No value is returned.
+ */
+function display_invalid_rule_items() {
+	html_start_box('', '100%', '', '3', 'center', '');
+
+	print "<tr><td><em>" . __('This rule\'s items do not form a valid condition, so the rule matches nothing. Each AND and OR must stand between two conditions or bracketed groups, and each bracket must be closed and hold a condition.') . '</em></td></tr>';
+
+	html_end_box(false);
 }
 
 /**
@@ -2984,6 +3142,11 @@ function create_dq_graphs($host_id, $snmp_query_id, $rule) {
 		FROM automation_graph_rules
 		WHERE id = ?',
 		array($rule['id']));
+
+	if (!automation_rule_items_valid($automation_rule_items)) {
+		cacti_log('WARNING: Automation Rule[' . $rule_name . '] for Device[' . $host_id . '] - DQ[' . $snmp_query_id . '] has Rule Items that do not form a valid condition.  Can not continue.', false, 'AUTOM8');
+		return false;
+	}
 
 	/* get the unique field values from the database */
 	$field_names = array_rekey(
