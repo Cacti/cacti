@@ -58,11 +58,11 @@ test('Getcn distinguishes no user from many users', function () use ($ldapSource
 	expect($body)->toContain('LdapError::SearchFoundMultiUser)');
 });
 
-test('username group membership searches uid cn and UPN with the login name', function () use ($ldapSource) {
-	$start = strpos($ldapSource, 'function Authenticate()');
-	$body  = substr($ldapSource, $start, 9000);
+test('username group membership looks the entry up by the name used for the bind', function () use ($ldapSource) {
+	$start = strpos($ldapSource, 'function ResolveGroupMemberDn(');
+	$body  = substr($ldapSource, $start, 3000);
 
-	expect($body)->toContain("ldap_escape(\$this->username, '', LDAP_ESCAPE_FILTER)");
+	expect($body)->toContain("cacti_ldap_filter(\$template, ['dn' => \$this->dn, 'account' => \$account])");
 	expect($body)->not->toContain('userPrincipalName=\' . $filter_dn');
 });
 

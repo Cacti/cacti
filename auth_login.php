@@ -25,6 +25,7 @@
 use Cacti\Auth\BasicAuthLoginProvider;
 use Cacti\Auth\FreshAuthentication;
 use Cacti\Auth\LocalAuthLoginProvider;
+use Cacti\Auth\PasswordChangePolicy;
 use Cacti\Auth\RememberMePolicy;
 
 // include ldap support
@@ -41,6 +42,11 @@ set_default_action();
  */
 $username = auth_get_username(); // Get the username from either basic auth or the login form
 
+// a list posted in place of the text is not a password
+if (!is_string(gnrv('login_password'))) {
+	srv('login_password', '');
+}
+
 // initialize some variables
 $user          = [];                             // An array that will include all user details
 $user_enabled  = true;                                // A variable to let plugins know that the user is enabled
@@ -50,6 +56,11 @@ $frv_realm     = gnrv('realm', 0); // The dropdown value for realm
 $auth_method   = read_config_option('auth_method');   // The authentication method for Cacti
 $error         = false;                               // Global variable, will be true if any errors occur
 $error_msg     = '';                                  // The errors message in case there was a login error
+
+// a list posted in place of the value is not a realm
+if (is_array($frv_realm)) {
+	$frv_realm = 0;
+}
 
 // global variables for exception handling
 global $error, $error_msg;
@@ -256,7 +267,7 @@ if ($throttled || $malformed) {
 			}
 
 			// handle 'force change password'
-			if ($user['must_change_password'] == 'on' && $auth_method == AUTH_METHOD_CACTI && $user['password_change'] == 'on') {
+			if (PasswordChangePolicy::isPending($user, (int) $auth_method)) {
 				$_SESSION[SESS_CHANGE_PASSWORD] = true;
 			}
 

@@ -28,8 +28,8 @@ final class RememberMePolicy {
 	/**
 	 * Determine whether a login may issue a persistent remember-me token.
 	 *
-	 * Guest accounts, Basic auth sessions, and accounts required to change
-	 * their password must not receive a persistent login cookie.
+	 * Guest accounts, Basic auth sessions, and accounts that are sent to
+	 * the change password form must not receive a persistent login cookie.
 	 *
 	 * @param array<string, mixed> $user                 Authenticated user row
 	 * @param int                  $auth_method          Active Cacti authentication method
@@ -52,20 +52,13 @@ final class RememberMePolicy {
 			return false;
 		}
 
-		if ($auth_method === AUTH_METHOD_BASIC) {
+		if ($auth_method === AUTH_METHOD_BASIC || !isset($user['id'])) {
 			return false;
 		}
 
-		$user_id = (int) ($user['id'] ?? 0);
+		$user_id = (int) $user['id'];
 
-		if ($user_id <= 0 || ($guest_account_id > 0 && $user_id === $guest_account_id)) {
-			return false;
-		}
-
-		if (($user['must_change_password'] ?? '') === 'on') {
-			return false;
-		}
-
-		return true;
+		return $user_id > 0 && $user_id !== $guest_account_id
+			&& !PasswordChangePolicy::isPending($user, $auth_method);
 	}
 }

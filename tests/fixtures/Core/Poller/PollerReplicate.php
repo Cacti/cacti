@@ -91,12 +91,21 @@ if (!getenv('SYNC_TEST_DATABASE')) {
 		}
 
 		foreach ([
+			'busy collector'     => ['on', $database_port, []],
+			'busy all'           => ['on', $database_port, ['--poller=2']],
+			'long local sync'    => ['on', $database_port, []],
+			'dead local sync'    => ['on', $database_port, []],
+			'other collector'    => ['on', $database_port, ['--poller=3']],
 			'synced'             => ['on', $database_port, []],
 			'not requested'      => ['', $database_port, ['--poller=2']],
 			'unreachable'        => ['on', 1, []],
 			'requested meantime' => ['on', $database_port, ['--poller=2']],
 			'killed'             => ['on', $database_port, ['--poller=2']],
 			'after the kill'     => [null, $database_port, ['--poller=2']],
+			'failed batch'       => ['on', $database_port, ['--poller=2']],
+			'failed tail'        => [null, $database_port, ['--poller=2']],
+			'failed delete'      => [null, $database_port, ['--poller=2']],
+			'retry'              => [null, $database_port, ['--poller=2']],
 			'class data'         => ['on', $database_port, ['--poller=2', '--class=data']],
 		] as $case => [$requested, $port, $arguments]) {
 			$main->exec('UPDATE poller SET last_sync = NOW() - INTERVAL 1 HOUR WHERE id > 1');
@@ -107,6 +116,36 @@ if (!getenv('SYNC_TEST_DATABASE')) {
 
 			$main->prepare('UPDATE poller SET dbport = ? WHERE id = 2')->execute([$port]);
 
+			$busy = in_array($case, ['busy collector', 'busy all', 'other collector', 'long local sync', 'dead local sync'], true);
+
+			if ($busy) {
+				// Seed an existing registration for the same or another scope.
+				$owner = $case === 'busy all' ? 'POLLER:0' : 'POLLER:2';
+				$main->prepare("INSERT INTO processes (tasktype, taskname, hostname, pid) VALUES ('psync', ?, 'other.example', 1234)")->execute([$owner]);
+
+				if ($case === 'long local sync' || $case === 'dead local sync') {
+					$pid = $case === 'long local sync' ? getmypid() : 0;
+					$main->prepare("UPDATE processes SET pid = ?, hostname = '', started = NOW() - INTERVAL 1 HOUR WHERE tasktype = 'psync'")->execute([$pid]);
+				}
+				$main->exec("UPDATE poller SET requires_sync = 'go' WHERE id = 2");
+			} elseif ($case === 'failed batch') {
+				$rows = array_map(static fn (int $id) : string => "($id, 2, 'in')", range(1, 1002));
+				$main->exec('INSERT INTO poller_item (local_data_id, poller_id, rrd_name) VALUES ' . implode(', ', $rows));
+				$connection->exec("INSERT INTO poller_item (local_data_id, poller_id, rrd_name) VALUES (1234, 2, 'old')");
+				$connection->exec("CREATE TRIGGER reject_item BEFORE INSERT ON poller_item FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'write refused'");
+			} elseif ($case === 'failed tail') {
+				$connection->exec('DROP TRIGGER reject_item');
+				$connection->exec("CREATE TRIGGER reject_item BEFORE INSERT ON poller_item FOR EACH ROW BEGIN
+					SET @seen = COALESCE(@seen, 0) + 1;
+					IF @seen = 1002 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'write refused'; END IF;
+				END");
+			} elseif ($case === 'failed delete') {
+				$connection->exec('DROP TRIGGER reject_item');
+				$connection->exec("CREATE TRIGGER reject_item BEFORE DELETE ON poller_item FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'write refused'");
+			} elseif ($case === 'retry') {
+				$connection->exec('DROP TRIGGER reject_item');
+			}
+
 			[$status, $output] = $run($case, $arguments);
 
 			$result[$case] = [
@@ -115,6 +154,13 @@ if (!getenv('SYNC_TEST_DATABASE')) {
 				'next run' => $run('next run', [])[1],
 				'log'      => $output,
 			];
+
+			if ($busy) {
+				$result[$case]['owners'] = $main->query("SELECT taskname FROM processes WHERE tasktype = 'psync'")->fetchAll(PDO::FETCH_COLUMN);
+				$main->exec("DELETE FROM processes WHERE tasktype = 'psync'");
+			} elseif (in_array($case, ['failed batch', 'failed tail', 'failed delete', 'retry'], true)) {
+				$result[$case]['items'] = $connection->query("SELECT CONCAT(rrd_name, ':', COUNT(*)) FROM poller_item GROUP BY rrd_name ORDER BY rrd_name")->fetchAll(PDO::FETCH_COLUMN);
+			}
 		}
 
 		print json_encode($result) . PHP_EOL;
@@ -157,6 +203,14 @@ function cacti_debug_backtrace(mixed ...$arguments) : void {
 }
 
 function cacti_log(string $message, bool $output = false, string $facility = 'CMDPHP', mixed $level = '') : void {
+	if (str_starts_with($message, 'ERROR: A DB Exec Failed!') && str_starts_with($GLOBALS['case'], 'failed ')) {
+		if (str_contains($message, 'write refused')) {
+			print 'write refused' . PHP_EOL;
+		}
+
+		return;
+	}
+
 	if (preg_match('/^DEBUG: About to Spawn.* --poller=(\d+)\]$/', $message, $match)) {
 		print $match[1] . PHP_EOL;
 	} elseif (preg_match('/^(ERROR|WARNING: Poller|STATS)/', $message)) {

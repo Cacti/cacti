@@ -134,7 +134,7 @@ test('rrdcheck_tune_rrdfile treats a missing OK acknowledgement as a failure', f
 	$result = rrdcheck_tune_rrdfile($file, 'DEL:in', 1, false, $pipes);
 
 	fclose($stdin);
-	fclose($stdout);
+	expect(is_resource($stdout))->toBeFalse();
 	@unlink($file);
 
 	expect($result)->toContain('failed');

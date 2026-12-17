@@ -1,0 +1,1 @@
+Let a device host with a udp:, udp6:, tcp: or tcp6: transport prefix be polled: ext-snmp sessions drop the udp prefix and no longer repeat the port, and tcp hosts go through the Net-SNMP binary

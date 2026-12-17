@@ -85,6 +85,25 @@ if (cacti_sizeof($parms)) {
 		'help'
 	];
 
+	// getopt() skips an option that it does not know, and stops at the first word
+	// without dashes. A filter would be lost, and more graphs removed.
+	foreach ($parms as $parameter) {
+		$known = preg_match('/^-[VvHh]+$/D', $parameter) === 1;
+
+		foreach ($longopts as $option) {
+			$name  = '--' . rtrim($option, ':');
+			$known = $known || (str_ends_with($option, ':') ? str_starts_with($parameter, $name . '=') && $parameter !== $name . '=' : $parameter === $name);
+		}
+
+		if (!$known) {
+			print "ERROR: Invalid Argument: ($parameter)" . PHP_EOL . PHP_EOL;
+
+			display_help();
+
+			exit(1);
+		}
+	}
+
 	$options = getopt($shortopts, $longopts);
 
 	foreach ($options as $arg => $value) {
@@ -264,10 +283,18 @@ if ($listGraphTemplates) {
 	exit(0);
 } else {
 	$sql_where  = 'WHERE gl.id > 0';
+	$sql_params = [];
 	$all_option = true;
 
 	if (cacti_sizeof($host_ids) && $all === false) {
-		$sql_where .= ' AND gl.host_id IN (' . implode(',', $host_ids) . ')';
+		$sql_where .= ' AND gl.host_id IN (' . implode(',', array_fill(0, cacti_sizeof($host_ids), '?')) . ')';
+		array_push($sql_params, ...$host_ids);
+		$all_option = false;
+	}
+
+	if (cacti_sizeof($graph_ids) && $all === false) {
+		$sql_where .= ' AND gl.id IN (' . implode(',', array_fill(0, cacti_sizeof($graph_ids), '?')) . ')';
+		array_push($sql_params, ...$graph_ids);
 		$all_option = false;
 	}
 
@@ -278,12 +305,14 @@ if ($listGraphTemplates) {
 
 	if (cacti_sizeof($host_template_ids) && $all === false) {
 		$sql_join    = 'INNER JOIN host AS h ON h.id = gl.host_id';
-		$sql_where .= ' AND h.host_template_id IN (' . implode(',', $host_template_ids) . ')';
+		$sql_where .= ' AND h.host_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($host_template_ids), '?')) . ')';
+		array_push($sql_params, ...$host_template_ids);
 		$all_option  = false;
 	}
 
 	if (cacti_sizeof($graph_template_ids) && $all === false) {
-		$sql_where .= ' AND gl.graph_template_id IN (' . implode(',', $graph_template_ids) . ')';
+		$sql_where .= ' AND gl.graph_template_id IN (' . implode(',', array_fill(0, cacti_sizeof($graph_template_ids), '?')) . ')';
+		array_push($sql_params, ...$graph_template_ids);
 		$all_option = false;
 	}
 
@@ -292,7 +321,8 @@ if ($listGraphTemplates) {
 		$sql_cwhere = '';
 
 		foreach ($regex as $r) {
-			$sql_cwhere .= ($sql_cwhere == '' ? '' : ' OR ') . 'title_cache RLIKE "' . $r . '"';
+			$sql_cwhere .= ($sql_cwhere == '' ? '' : ' OR ') . 'gtg.title_cache RLIKE ?';
+			$sql_params[] = $r;
 		}
 
 		$sql_where .= $sql_cwhere . ')';
@@ -306,12 +336,12 @@ if ($listGraphTemplates) {
 		exit(1);
 	}
 
-	$graphs = db_fetch_assoc("SELECT gl.id, gtg.title_cache
+	$graphs = db_fetch_assoc_prepared("SELECT gl.id, gtg.title_cache
 		FROM graph_local AS gl
 		INNER JOIN graph_templates_graph AS gtg
 		ON gl.id=gtg.local_graph_id
 		$sql_join
-		$sql_where");
+		$sql_where", $sql_params);
 
 	if ($graphs != false && cacti_sizeof($graphs)) {
 		print 'There are ' .
