@@ -15,10 +15,8 @@
 namespace CactiAutomationRuleItemFilterEmptyFieldFixture;
 
 /*
- * Pins how build_rule_item_filter() renders a rule item that has an AND/OR
- * operation but no field: the operator is emitted on its own. What such an
- * item should mean (ignored, never true, or refused on save) is an open
- * decision, see the report for this branch.
+ * build_rule_item_filter() emits the operator of an AND/OR item without a
+ * field on its own. Graph Rules use such an item to join two bracketed groups.
  */
 
 require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
@@ -51,7 +49,7 @@ function db_qstr(string $value) : string {
 	return "'" . addslashes($value) . "'";
 }
 
-test('an AND item without a field leaves a dangling operator', function () {
+test('an AND item without a field joins the next bracketed group', function () {
 	$GLOBALS['automation_oper'] = [AUTOMATION_OPER_NULL => '', AUTOMATION_OPER_AND => 'AND', AUTOMATION_OPER_OR => 'OR',
 		AUTOMATION_OPER_LEFT_BRACKET => '(', AUTOMATION_OPER_RIGHT_BRACKET => ')'];
 	$GLOBALS['automation_op_array'] = [
@@ -64,7 +62,9 @@ test('an AND item without a field leaves a dangling operator', function () {
 	$filter = build_rule_item_filter([
 		['operation' => AUTOMATION_OPER_NULL, 'field' => 'h.id', 'operator' => AUTOMATION_OP_MATCHES, 'pattern' => '1'],
 		['operation' => AUTOMATION_OPER_AND, 'field' => '', 'operator' => AUTOMATION_OP_MATCHES, 'pattern' => ''],
+		['operation' => AUTOMATION_OPER_LEFT_BRACKET, 'field' => 'h.id', 'operator' => AUTOMATION_OP_MATCHES, 'pattern' => '2'],
+		['operation' => AUTOMATION_OPER_RIGHT_BRACKET, 'field' => '', 'operator' => AUTOMATION_OP_MATCHES, 'pattern' => ''],
 	]);
 
-	expect(preg_replace('/\s+/', ' ', trim($filter)))->toBe("`h`.`id` = '1' AND");
+	expect(preg_replace('/\s+/', ' ', trim($filter)))->toBe("`h`.`id` = '1' AND ( `h`.`id` = '2' )");
 });

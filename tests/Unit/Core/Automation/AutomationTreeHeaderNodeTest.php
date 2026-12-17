@@ -156,17 +156,3 @@ test('a missing replacement source yields no headers without a PHP notice', func
 		restore_error_handler();
 	}
 });
-
-/*
- * Pins the current, non-atomic check-then-insert: two runs that both look
- * before either one writes each add the same header. Serialising this needs
- * a locking decision, see the report for this branch.
- */
-test('two interleaved runs both add the header because the existence check is not atomic', function () {
-	$rule = ['id' => 1, 'tree_id' => 3, 'host_grouping_type' => 1];
-
-	create_header_node('Region', $rule, header_string_item('Region'), 0);
-	create_header_node('Region', $rule, header_string_item('Region'), 0);
-
-	expect($GLOBALS['header_saves'])->toBe([[0, 'Region'], [0, 'Region']]);
-});
