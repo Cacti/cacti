@@ -54,3 +54,14 @@ expect()->extend('toBeEscapedHtml', function () {
 
 	return $this;
 });
+
+/*
+ * The path passes the folder check in lib/rrd.php that every RRDfile write
+ * goes through: inside the RRA folder or a listed additional folder.
+ */
+expect()->extend('toPassRrdPathCheck', function () {
+	Assert::assertIsString($this->value);
+	Assert::assertTrue(rrd_path_is_writable_location($this->value), 'The RRDfile folder check refused ' . $this->value);
+
+	return $this;
+});
