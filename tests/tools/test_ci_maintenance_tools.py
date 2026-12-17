@@ -213,11 +213,11 @@ class ContributorTests(unittest.TestCase):
         for changed in [False, True]:
             with tempfile.TemporaryDirectory() as tmp:
                 target = Path(tmp)/'contributors.json'
-                with patch.object(self.tool, 'CONTRIBUTORSRC', target), patch.object(self.tool, 'load_contributors', return_value={'contributors':[]}), patch.object(self.tool, 'merge_new_contributors', return_value=changed), patch.object(self.tool, 'refresh_path_badges', return_value=False) as paths, patch.object(self.tool, 'refresh_review_badges', return_value=False) as reviews, patch.object(self.tool, 'update_readme') as readme, contextlib.redirect_stdout(io.StringIO()):
+                with patch.object(self.tool, 'CONTRIBUTORSRC', target), patch.object(self.tool, 'load_contributors', return_value={'contributors':[]}), patch.object(self.tool, 'merge_new_contributors', return_value=changed), patch.object(self.tool, 'refresh_path_badges', return_value=False) as paths, patch.object(self.tool, 'refresh_review_badges', return_value=False) as reviews, patch.object(self.tool, 'update_readme', return_value=False) as readme, contextlib.redirect_stdout(io.StringIO()):
                     self.assertIn(self.tool.main(), (None, 0))
                     paths.assert_called_once()
                     reviews.assert_called_once()
-                    self.assertEqual(readme.call_count, int(changed))
+                    readme.assert_called_once()
                     self.assertEqual(target.exists(), changed)
         with patch.object(self.tool, 'load_contributors', side_effect=RuntimeError('failed')):
             with self.assertRaisesRegex(RuntimeError, 'failed'):

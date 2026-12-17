@@ -252,7 +252,7 @@ class SummaryTest(unittest.TestCase):
                     mock.patch.object(TOOL, 'load_author_activity', return_value=authors), \
                     mock.patch.object(TOOL, 'fetch_reviewers', return_value=reviews or {}), \
                     mock.patch.object(TOOL, 'ABOUT', SCRIPT.parents[2] / 'about.php'), \
-                    mock.patch.object(TOOL, 'update_readme'), \
+                    mock.patch.object(TOOL, 'update_readme', return_value=False), \
                     mock.patch.dict('os.environ', {'CONTRIBUTOR_SUMMARY': str(summary)}), \
                     contextlib.redirect_stdout(io.StringIO()):
                 TOOL.main()
@@ -275,6 +275,45 @@ class SummaryTest(unittest.TestCase):
     def test_body_is_written_when_nothing_changed(self):
         config = {'contributors': [{'login': 'newbie', 'name': 'newbie', 'contributions': ['code']}]}
         self.assertIn('No contributor changes', self.run_main(config, {'login': {}, 'name': {}}))
+
+
+class NightlyReadmeTest(unittest.TestCase):
+    PEOPLE = [{'login': login, 'name': login, 'avatar_url': 'https://example.test/a', 'contributions': ['code'],
+               'profile': f'https://github.com/{login}'} for login in ['quiet', 'busy']]
+
+    def nightly(self, scratch, people):
+        root = Path(scratch)
+        authors = {'login': {'busy': [commit('a' * 40, 'lib/a.php')]}, 'name': {}}
+        with mock.patch.object(TOOL, 'CONTRIBUTORSRC', root / 'rc.json'), \
+                mock.patch.object(TOOL, 'README', root / 'README.md'), \
+                mock.patch.object(TOOL, 'ABOUT', SCRIPT.parents[2] / 'about.php'), \
+                mock.patch.object(TOOL, 'fetch_current_contributors', return_value=[]), \
+                mock.patch.object(TOOL, 'load_author_activity', return_value=authors), \
+                mock.patch.object(TOOL, 'fetch_reviewers', return_value={}), \
+                mock.patch.dict('os.environ', {'CONTRIBUTOR_SUMMARY': str(root / 'body.md')}), \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            if people:
+                TOOL.CONTRIBUTORSRC.write_text(json.dumps({'contributorsPerLine': 7, 'contributors': people}))
+                TOOL.README.write_text('intro\n<!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section'
+                                       ' -->\nstale\n<!-- ALL-CONTRIBUTORS-LIST:END -->\nend\n')
+            TOOL.main()
+        return output.getvalue(), (root / 'README.md').read_text(), (root / 'body.md').read_text()
+
+    def test_a_new_order_alone_updates_the_readme_once(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            output, readme, body = self.nightly(scratch, self.PEOPLE)
+            self.assertIn('contributors updated', output)
+            self.assertLess(readme.index('alt="busy"'), readme.index('alt="quiet"'))
+            self.assertIn('order', body)
+            self.assertIn('no contributor changes', self.nightly(scratch, None)[0])
+
+    def test_a_readme_that_differs_from_the_list_is_repaired(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            output, readme, body = self.nightly(scratch, self.PEOPLE[::-1])
+            self.assertIn('contributors updated', output)
+            self.assertNotIn('stale', readme)
+            self.assertTrue(readme.startswith('intro\n') and readme.endswith('end\n'))
+            self.assertIn('README table', body)
 
 
 class AliasListTest(unittest.TestCase):

@@ -11,9 +11,7 @@ seeded .all-contributorsrc. Known limitations:
   removed from .all-contributorsrc by hand, and comes back on the next run if
   the rules below still award it.
 - People credited in about.php come first, in its groups, and everyone else
-  follows. Each group is sorted by activity_score(). The order is refreshed
-  only together with a new person or badge, so that commits alone do not open
-  a pull request every time somebody overtakes somebody else.
+  follows. Each group is sorted by activity_score().
 - "review" badges come from the most recently updated merged PRs only (see
   REVIEW_PR_PAGES below), not full repo history, to keep the GraphQL query
   cheap enough to run daily.
@@ -307,7 +305,7 @@ def about_groups() -> list[set[str]]:
     return groups
 
 
-def order_contributors(config: dict, scores: dict[str, float]) -> None:
+def order_contributors(config: dict, scores: dict[str, float]) -> bool:
     groups = about_groups()
 
     def rank(contributor: dict) -> tuple[int, float]:
@@ -316,7 +314,9 @@ def order_contributors(config: dict, scores: dict[str, float]) -> None:
         return group, -scores.get(contributor["login"], 0.0)
 
     # The sort is stable, so ties keep the order they had.
+    before = list(config["contributors"])
     config["contributors"].sort(key=rank)
+    return config["contributors"] != before
 
 
 def refresh_path_badges(config: dict, evidence: dict | None = None, scores: dict | None = None) -> bool:
@@ -461,7 +461,7 @@ def badge_evidence(badge: str, sources: list[str]) -> str:
     return f"{badge} ({shown})"
 
 
-def describe_changes(before: dict[str, set[str]], config: dict, evidence: dict) -> str:
+def describe_changes(before: dict[str, set[str]], config: dict, evidence: dict, notes: list[str]) -> str:
     """Pull request body: who is new, which badges are new, and why.
 
     Commit subjects and author names stay out of it. They are arbitrary text,
@@ -478,13 +478,16 @@ def describe_changes(before: dict[str, set[str]], config: dict, evidence: dict) 
         line = f"- [{login}](https://github.com/{login}): {badges}"
         (updated if login in before else added).append(line)
 
-    if not added and not updated:
+    if not added and not updated and not notes:
         return "No contributor changes.\n"
 
-    sections = [
-        "Automated contributor metadata refresh. Badges come from file paths, commit subjects and"
-        " recent reviews, so check the linked commits before approving."
-    ]
+    sections = ["Automated contributor metadata refresh."]
+    if added or updated:
+        sections[0] += (
+            " Badges come from file paths, commit subjects and recent reviews,"
+            " so check the linked commits before approving."
+        )
+    sections += notes
     if added:
         sections.append("### New contributors\n\n" + "\n".join(added))
     if updated:
@@ -503,18 +506,22 @@ def main() -> None:
     changed |= refresh_path_badges(config, evidence, scores)
     changed |= refresh_review_badges(config, evidence)
 
+    notes = []
+    if order_contributors(config, scores):
+        changed = True
+        notes.append("The order follows the latest activity.")
+    if changed:
+        CONTRIBUTORSRC.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # Runs every time, so a table edited by hand goes back to matching the list.
+    if update_readme(config) and not changed:
+        changed = True
+        notes.append("The README table did not match `.all-contributorsrc` and was generated again.")
+
     summary = os.environ.get("CONTRIBUTOR_SUMMARY")
     if summary:
-        Path(summary).write_text(describe_changes(before, config, evidence), encoding="utf-8")
+        Path(summary).write_text(describe_changes(before, config, evidence, notes), encoding="utf-8")
 
-    if not changed:
-        print("no contributor changes detected")
-        return
-
-    order_contributors(config, scores)
-    CONTRIBUTORSRC.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    update_readme(config)
-    print("contributors updated")
+    print("contributors updated" if changed else "no contributor changes detected")
 
 
 if __name__ == "__main__":
