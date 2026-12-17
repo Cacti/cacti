@@ -12,6 +12,8 @@ namespace NetworkMasterMonitorFixture;
  *   finished - the worker called endTask() before the first check
  *   alive    - the worker is running for three checks, then finishes
  *   dead     - the worker died while its row still says running
+ *   no-posix - as alive, on a host without posix_kill(), where
+ *              cacti_process_still_running() always reports false
  */
 
 require dirname(__DIR__) . '/Helpers/SourceSlice.php';
@@ -24,7 +26,7 @@ $worker = ['pid' => 4242, 'status' => $scenario === 'finished' ? 'done' : 'runni
 
 function sleep(int $seconds): int {
 	$GLOBALS['checks']++;
-	if ($GLOBALS['scenario'] === 'alive' && $GLOBALS['checks'] === 3) {
+	if (in_array($GLOBALS['scenario'], ['alive', 'no-posix'], true) && $GLOBALS['checks'] === 3) {
 		$GLOBALS['worker']['status'] = 'done';
 	}
 	if ($GLOBALS['checks'] > 30) {
@@ -33,6 +35,11 @@ function sleep(int $seconds): int {
 		exit(0);
 	}
 	return 0;
+}
+
+// the namespaced name is found before the global function, so the loop sees this one
+function function_exists(string $name): bool {
+	return !($GLOBALS['scenario'] === 'no-posix' && $name === 'posix_kill') && \function_exists($name);
 }
 
 function running_workers(): array {

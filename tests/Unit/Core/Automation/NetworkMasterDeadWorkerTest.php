@@ -26,3 +26,11 @@ test('the network master does not wait forever for a worker that died', function
 		->and($result['finished'])->toBe([4242])
 		->and($result['logs'])->toHaveCount(1);
 });
+
+test('without posix_kill the network master trusts the task table and waits', function () use ($probe): void {
+	$result = cacti_test_isolated_probe($probe, ['no-posix']);
+	expect($result['stuck'])->toBeFalse()
+		->and($result['checks'])->toBeGreaterThan(3)
+		->and($result['finished'])->toBe([])
+		->and($result['logs'])->toBe([]);
+});
