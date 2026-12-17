@@ -1051,10 +1051,19 @@ function __rrd_execute($command_line, $log_to_stdout, $output_flag, $rrdtool_pip
 				/* open a new rrdtool process */
 				$rrdtool_pipe = rrd_init();
 
+				if (!is_resource($rrdtool_pipe)) {
+					cacti_log("FATAL: RRDtool could not be restarted. Giving up on '$command_line'.");
+
+					return false;
+				}
+
 				if ($i > 4) {
 					cacti_log("FATAL: RRDtool Restart Attempts Exceeded. Giving up on '$command_line'.");
 
-					break;
+					/* the process just started is not used, so close it */
+					rrd_close($rrdtool_pipe);
+
+					return false;
 				} else {
 					$i++;
 				}
@@ -1154,6 +1163,18 @@ function __rrd_execute($command_line, $log_to_stdout, $output_flag, $rrdtool_pip
 			break;
 		case RRDTOOL_OUTPUT_NULL:
 		default:
+			/* the output is not wanted, but RRDtool may finish writing it before the process is reaped */
+			if (isset($process)) {
+				while (!feof($fp)) {
+					if (fread($fp, 65536) === false) {
+						break;
+					}
+				}
+
+				fclose($fp);
+				proc_close($process);
+			}
+
 			return;
 			break;
 	}
