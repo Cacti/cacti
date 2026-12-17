@@ -28,7 +28,7 @@ function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = '') 
 }
 
 function read_config_option($name, $force = false) {
-	return '';
+	return ($name === 'data_source_trace' && !empty($GLOBALS['dqitl_trace'])) ? 'on' : '';
 }
 
 function get_data_query_array($data_query_id) {
@@ -84,4 +84,24 @@ test('host_disk.xml keeps its released sort fields although its index_order_type
 
 	expect($GLOBALS['dqitl_xml']['index_order_type'])->toBe('numeric')
 		->and(get_ordered_index_type_list(1, 1))->toBe(array('hrStorageDescr', 'hrStorageIndex'));
+});
+
+test('a data query with an index_order_type but no index_order can be traced', function () {
+	$GLOBALS['dqitl_xml']   = dqitl_load('idrac_battery.xml');
+	$GLOBALS['dqitl_cache'] = array('batteryIndex' => array('1.1', '1.2'));
+	$GLOBALS['dqitl_trace'] = true;
+
+	expect($GLOBALS['dqitl_xml'])->toHaveKey('index_order_type')->not->toHaveKey('index_order');
+
+	/* an undefined array key is a warning, which Cacti's error handler logs */
+	set_error_handler(static function ($level, $message) {
+		throw new \ErrorException($message, 0, $level);
+	});
+
+	try {
+		expect(get_ordered_index_type_list(1, 1))->toBeArray();
+	} finally {
+		restore_error_handler();
+		$GLOBALS['dqitl_trace'] = false;
+	}
 });

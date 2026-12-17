@@ -2715,7 +2715,7 @@ function get_ordered_index_type_list($host_id, $data_query_id) {
 		}
 
 		if (read_config_option('data_source_trace') == 'on') {
-			cacti_log("Available Sort Fields for Re-Index for Device[$host_id], DQ[$data_query_id] are [" . $raw_xml['index_order'] . "]", false, 'DSTRACE');
+			cacti_log("Available Sort Fields for Re-Index for Device[$host_id], DQ[$data_query_id] are [" . ($raw_xml['index_order'] ?? '') . "]", false, 'DSTRACE');
 		}
 
 	} elseif (!isset($raw_xml['arg_index'])) {
