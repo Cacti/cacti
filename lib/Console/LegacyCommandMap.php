@@ -43,6 +43,7 @@ final class LegacyCommandMap {
 		'float_rrdfiles'                    => 'rrd:float-files',
 		'genkey'                            => 'security:generate-key',
 		'genmanifest'                       => 'package:generate-manifest',
+		'health'                            => 'system:health',
 		'host_update_template'              => 'device:update-template',
 		'import_package'                    => 'package:import',
 		'import_template'                   => 'template:import',
