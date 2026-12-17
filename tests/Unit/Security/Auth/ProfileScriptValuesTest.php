@@ -135,6 +135,15 @@ test('the font method is a literal in the profile script', function (string $sto
 	'not set' => ['', ''],
 ]);
 
+test('a font method with quotes and markup stays inside its string literal', function () : void {
+	$stored = "1\"; alert(1); //</script><b>";
+	$script = profile_script($stored);
+
+	expect(script_literal($script, 'themeFonts'))->toBe($stored)
+		->and($script)->not->toContain('</script><b>')
+		->and($script)->toContain('"1\\"; alert(1); \/\/<\/script><b>"');
+});
+
 test('the minimum password length is a number in the password change script', function (string $stored, int $literal) : void {
 	expect(script_literal(password_page($stored), 'minChars'))->toBe($literal);
 })->with([
