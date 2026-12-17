@@ -26,7 +26,7 @@ function rrd_single_loop(array $ids, int $start, int $end): Generator {
 
 	try {
 		foreach ($ids as $id) {
-			yield $id => CactiRRD::fetch($id, $start, $end, 60, rrdtool_pipe: $pipe);
+			yield $id => CactiRRD::fetch($id, null, $start, $end, 60, rrdtool_pipe: $pipe);
 		}
 	} finally {
 		rrd_close($pipe);
@@ -44,7 +44,7 @@ function rrd_measure_loop(array $ids, int $start, int $end, bool $bulk, string $
 	$before  = is_file($log) ? count(file($log)) : 0;
 	memory_reset_peak_usage();
 	$started = $last = hrtime(true);
-	$reads   = $bulk ? CactiRRDBulk::fetchMany($ids, $start, $end, 60, timeout_ms: 120000) : rrd_single_loop($ids, $start, $end);
+	$reads   = $bulk ? CactiRRDBulk::fetchMany($ids, null, $start, $end, 60, timeout_ms: 120000) : rrd_single_loop($ids, $start, $end);
 
 	foreach ($reads as $id => $read) {
 		$times[] = (hrtime(true) - $last) / 1e6;

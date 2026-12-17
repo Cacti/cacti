@@ -15,26 +15,26 @@ require_once CACTI_PATH_LIBRARY . '/CactiRRDBulk.php';
 
 test('bulk RRD requests reject oversized input, non-integer IDs and invalid budgets immediately', function (): void {
 	foreach (['1', false, null, 1.5, []] as $bad) {
-		expect(fn () => CactiRRDBulk::fetchMany([1, $bad], 1, 2))->toThrow(InvalidArgumentException::class);
+		expect(fn () => CactiRRDBulk::fetchMany([1, $bad], null, 1, 2))->toThrow(InvalidArgumentException::class);
 	}
 
 	foreach ([-1, 0, 120001] as $bad) {
-		expect(fn () => CactiRRDBulk::fetchMany([1], 1, 2, timeout_ms: $bad))->toThrow(InvalidArgumentException::class);
+		expect(fn () => CactiRRDBulk::fetchMany([1], null, 1, 2, timeout_ms: $bad))->toThrow(InvalidArgumentException::class);
 	}
 
-	expect(fn () => CactiRRDBulk::fetchMany(array_fill(0, 10001, 1), 1, 2))->toThrow(LengthException::class)
-		->and(iterator_to_array(CactiRRDBulk::fetchMany([], 1, 2)))->toBe([]);
+	expect(fn () => CactiRRDBulk::fetchMany(array_fill(0, 10001, 1), null, 1, 2))->toThrow(LengthException::class)
+		->and(iterator_to_array(CactiRRDBulk::fetchMany([], null, 1, 2)))->toBe([]);
 });
 
 test('invalid windows preserve per-ID failure identity without opening a reader', function (): void {
 	foreach ([[1, 1, 60, 'MAX'], [1, 2, -1, 'MAX'], [1, 2, 60, 'BAD']] as $options) {
-		$reads = iterator_to_array(CactiRRDBulk::fetchMany([2, 3, 2], ...$options));
+		$reads = iterator_to_array(CactiRRDBulk::fetchMany([2, 3, 2], null, ...$options));
 		expect(array_keys($reads))->toBe([2, 3])
-			->and($reads[2])->toEqual(CactiRRD::fetch(2, ...$options))
+			->and($reads[2])->toEqual(CactiRRD::fetch(2, null, ...$options))
 			->and($reads[3]->error)->toBe('invalid_request');
 	}
 
-	$negative = iterator_to_array(CactiRRDBulk::fetchMany([0, -1], 1, 2));
+	$negative = iterator_to_array(CactiRRDBulk::fetchMany([0, -1], null, 1, 2));
 	expect($negative[-1]->error)->toBe('invalid_request')->and($negative[0]->error)->toBe('invalid_request');
 });
 
@@ -43,12 +43,12 @@ test('deferred iteration does not inherit a different user or perform cancelled 
 
 	try {
 		$_SESSION[SESS_USER_ID] = 3;
-		$reads                  = CactiRRDBulk::fetchMany([1, 2], 1, 2);
+		$reads                  = CactiRRDBulk::fetchMany([1, 2], 3, 1, 2);
 		unset($_SESSION[SESS_USER_ID]);
 
 		expect(array_column(iterator_to_array($reads), 'error'))->toBe(['context_changed', 'context_changed']);
 
-		$reads = CactiRRDBulk::fetchMany(range(1, 10000), 1, 2, timeout_ms: 120000, cancelled: static fn () => true);
+		$reads = CactiRRDBulk::fetchMany(range(1, 10000), null, 1, 2, timeout_ms: 120000, cancelled: static fn () => true);
 		expect(iterator_count($reads))->toBe(10000);
 	} finally {
 		$_SESSION = $saved;
@@ -61,22 +61,27 @@ test('a failed metadata chunk is isolated and the next request can recover', fun
 	cacti_rrd_read_fixture(function ($id, $path, $db): void {
 		global $config;
 		$db->exec('ALTER TABLE data_local RENAME TO offline');
-		$results = iterator_to_array(CactiRRDBulk::fetchMany([$id, $id + 1], 1, 2));
+		$results = iterator_to_array(CactiRRDBulk::fetchMany([$id, $id + 1], null, 1, 2));
 		expect(array_column($results, 'error'))->toBe(['read_failed', 'read_failed']);
 		$db->exec('ALTER TABLE offline RENAME TO data_local');
-		$results = iterator_to_array(CactiRRDBulk::fetchMany([$id, $id + 1], 1, 2));
+		$results = iterator_to_array(CactiRRDBulk::fetchMany([$id, $id + 1], null, 1, 2));
 		expect(array_column($results, 'error'))->toBe(['missing_file', 'not_found']);
+
+		foreach ([0, null, '3extra', true, []] as $invalid) {
+			$_SESSION[SESS_USER_ID] = $invalid;
+			expect(CactiRRDBulk::fetchMany([$id], null, 1, 2)->current()->error)->toBe('access_denied');
+		}
 
 		$db->exec('CREATE TEMPORARY TABLE user_auth (id INTEGER PRIMARY KEY)');
 		$_SESSION[SESS_USER_ID] = $id;
-		expect(CactiRRDBulk::fetchMany([$id], 1, 2)->current()->error)->toBe('access_denied');
+		expect(CactiRRDBulk::fetchMany([$id], $id, 1, 2)->current()->error)->toBe('access_denied');
 		unset($_SESSION[SESS_USER_ID]);
 
 		$config[OPTIONS_CLI]['storage_location'] = '1';
-		expect(CactiRRDBulk::fetchMany([$id], 1, 2, flush: false)->current()->error)->toBe('non_flushing_unavailable');
+		expect(CactiRRDBulk::fetchMany([$id], null, 1, 2, flush: false)->current()->error)->toBe('non_flushing_unavailable');
 		$config[OPTIONS_CLI]['storage_location'] = '';
 		$db->exec('UPDATE host SET poller_id = 9');
-		$result = CactiRRDBulk::fetchMany([$id], 1, 2)->current();
+		$result = CactiRRDBulk::fetchMany([$id], null, 1, 2)->current();
 		expect($result->error)->toBe(POLLER_ID > 1 ? 'wrong_collector' : 'missing_file');
 	});
 });
