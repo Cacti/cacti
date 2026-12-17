@@ -3708,6 +3708,13 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 
 				$cdef_string = str_replace('CURRENT_DATA_SOURCE_PI', $polling_interval, $cdef_string);
 
+				// An item without a data source has no DEF, so its values are unknown, not those
+				// of DEF a. RRDtool rejects a CDEF that names no DEF, hence a is read and dropped.
+				if (!isset($cf_ds_cache[$cf_ds_key])) {
+					// A skipped aggregate member already has the POP,UNKN suffix.
+					$cdef_string = str_replace(['CURRENT_DATA_SOURCE,POP,UNKN', 'CURRENT_DATA_SOURCE', 'CURRENT_DS_LSLSLOPE', 'CURRENT_DS_LSLINT', 'CURRENT_DS_LSLCORREL', 'CURRENT_DS_LSLFUNCTION'], 'a,POP,UNKN', $cdef_string);
+				}
+
 				$cdef_string = str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name($cf_ds_cache[$cf_ds_key] ?? 0), $cdef_string);
 
 				// allow automatic rate calculations on raw gauge data
@@ -3869,9 +3876,14 @@ function rrdtool_function_graph(int $local_graph_id, mixed $rra_id, array $graph
 				if ($graph_item['cdef_id'] > 0) {
 					// 'calculated' VDEF: use (cached) CDEF as base, only way to get calculations into VDEFs
 					$vdef_string = 'cdef' . str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name($cdef_cache[$cdef_cache_key]), $vdef_string);
+				} elseif (!isset($cf_ds_cache[$cf_ds_key])) {
+					// no data source: a VDEF takes a name, not an expression, so give it an unknown one
+					$unknown_name = 'nodata' . generate_graph_def_name($i);
+					$graph_defs .= "CDEF:$unknown_name=a,POP,UNKN" . RRD_NL;
+					$vdef_string = str_replace('CURRENT_DATA_SOURCE', $unknown_name, $vdef_string);
 				} else {
 					// 'pure' VDEF: use DEF as base
-					$vdef_string = str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name($cf_ds_cache[$cf_ds_key] ?? 0), $vdef_string);
+					$vdef_string = str_replace('CURRENT_DATA_SOURCE', generate_graph_def_name($cf_ds_cache[$cf_ds_key]), $vdef_string);
 				}
 
 				// TODO: It would be possible to refer to a CDEF, but that's all. So ALL_DATA_SOURCES_NODUPS and stuff can't be used directly!
