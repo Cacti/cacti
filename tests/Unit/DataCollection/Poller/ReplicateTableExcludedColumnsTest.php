@@ -59,6 +59,16 @@ function db_affected_rows($db_conn = false) {
 	return 1;
 }
 
+function db_schema_identifiers_valid(string $function, array $identifiers, bool $log = true) : bool {
+	foreach ($identifiers as $identifier) {
+		if (!preg_match('/^[A-Za-z0-9_]+$/', (string) $identifier)) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
 require $argv[1];
 
 $data = [['host_id' => 1, 'data_query_id' => 2, 'assert_value' => 'main', 'arg1' => '.1.3']];
