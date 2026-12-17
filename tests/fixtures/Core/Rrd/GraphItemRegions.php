@@ -140,4 +140,28 @@ foreach (['SLOPE', 'INT', 'CORREL', 'FUNCTION'] as $name) {
 $state                = graph_region($lsl, ['cdef_string' => 'CURRENT_DS_LSLSLOPE,COUNT,*,CURRENT_DS_LSLINT,+', 'cf_ds_cache' => ['7:1' => 0], 'cf_ds_key' => '7:1', 'graph_vdefs' => [], 'graph_defs' => '', 'special_def' => 1]);
 $verdict['lsl_pair']  = $state['cdef_string'];
 
+// A Max average GPRINT reads the AVERAGE DEF (a) and a later MAX line the MAX DEF (b).
+// Each item reuses a cached CDEF or VDEF only when it reads the same DEF.
+$cdef_key   = '/(\t+\$graph_cf  = \$graph_item\[\'cf_reference\'\];.*?\$cdef_cache_key = [^\n]+)/s';
+$vdef_key   = '/(\t+\$vdef_cache_key  = [^\n]+)/';
+$peak_cache = ['7:1' => 0, '7:3' => 1];
+$cdefs      = [];
+$vdefs      = [];
+$peak_items = [
+	'line_average'  => [1, 1],
+	'gprint_max'    => [1, 3],
+	'line_max'      => [3, 3],
+	'gprint_peak'   => [3, 3]
+];
+
+foreach ($peak_items as $name => [$reference, $function]) {
+	$peak_item = ['cf_reference' => $reference, 'consolidation_function_id' => $function, 'cdef_id' => 5, 'vdef_id' => 6, 'data_template_rrd_id' => 7];
+	$state     = graph_region($cdef_key, ['graph_item' => $peak_item, 'cf_ds_cache' => $peak_cache]);
+	$cdefs[$state['cdef_cache_key']] ??= generate_graph_def_name($peak_cache[$state['cf_ds_key']]);
+	$vdef_state = graph_region($vdef_key, ['graph_item' => $peak_item, 'cf_ds_key' => $state['cf_ds_key'], 'cf_id' => $state['cf_id']]);
+	$vdefs[$vdef_state['vdef_cache_key']] ??= $cdefs[$state['cdef_cache_key']];
+
+	$verdict['peak'][$name] = [$cdefs[$state['cdef_cache_key']], $vdefs[$vdef_state['vdef_cache_key']]];
+}
+
 print json_encode($verdict, JSON_THROW_ON_ERROR) . "\n";
