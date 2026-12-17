@@ -3300,21 +3300,29 @@ function update_snmp_index_order(array $local_data) : void {
 			[$local_data['host_id'], $local_data['snmp_query_id'], $local_data['snmp_index_on'], $local_data['snmp_index']]);
 
 		// only update data source index if there actually *is* an index returned from host_snmp_cache
-		if (!empty($snmp_cache_value)) {
+		if (!empty($snmp_cache_value) && !empty($local_data['data_template_data_id'])) {
+			$values = [
+				// the field to index on (ie. ifindex, ifip, etc)
+				'index_type'  => $local_data['snmp_index_on'],
+				// the actual value (ie. 3, 192.168.1.101, etc)
+				'index_value' => $snmp_cache_value
+			];
+
+			// the expected output type (ie. bytes, errors, packets); a data source without one stays without
+			if (isset($local_data['snmp_query_graph_id'])) {
+				$values['output_type'] = $local_data['snmp_query_graph_id'];
+			}
+
+			$params = [];
+
+			foreach ($values as $type_code => $value) {
+				array_push($params, $data_input_field[$type_code], $local_data['data_template_data_id'], $local_data['data_template_id'], $local_data['local_data_id'], $local_data['host_id'], $value);
+			}
+
 			db_execute_prepared('REPLACE INTO data_input_data
 				(data_input_field_id, data_template_data_id, data_template_id, local_data_id, host_id, t_value, value)
-				VALUES
-				(?, ?, ?, ?, ?, "", ?),
-				(?, ?, ?, ?, ?, "", ?),
-				(?, ?, ?, ?, ?, "", ?)',
-				[
-					// save the value to index on (ie. ifindex, ifip, etc)
-					$data_input_field['index_type'], $local_data['data_template_data_id'], $local_data['data_template_id'], $local_data['local_data_id'], $local_data['host_id'], $local_data['snmp_index_on'],
-					// save the actual value (ie. 3, 192.168.1.101, etc)
-					$data_input_field['index_value'], $local_data['data_template_data_id'], $local_data['data_template_id'], $local_data['local_data_id'], $local_data['host_id'], $snmp_cache_value,
-					// set the expected output type (ie. bytes, errors, packets)
-					$data_input_field['output_type'], $local_data['data_template_data_id'], $local_data['data_template_id'], $local_data['local_data_id'], $local_data['host_id'], $local_data['snmp_query_graph_id']
-				]
+				VALUES ' . implode(', ', array_fill(0, count($values), '(?, ?, ?, ?, ?, "", ?)')),
+				$params
 			);
 		}
 
