@@ -17,6 +17,7 @@ function boostTakeoverReset(array $overrides = array()) {
 	$GLOBALS['boost_takeover_state'] = array_merge(array(
 		'processes'    => array(),
 		'running'      => array(),
+		'held'         => array(),
 		'signals'      => array(),
 		'unregistered' => array(),
 		'logs'         => array(),
@@ -48,6 +49,16 @@ function boostTakeoverStillRunning($pid) {
 	}
 
 	return (bool) $states;
+}
+
+function boostTakeoverRowIsLocal($r) {
+	return ($r['hostname'] ?? '') === '';
+}
+
+function boostTakeoverRowHeld($r) {
+	$states =& $GLOBALS['boost_takeover_state']['held'][$r['id']];
+
+	return is_array($states) ? (count($states) ? array_shift($states) : false) : (bool) $states;
 }
 
 function boostTakeoverUnregister($tasktype, $taskname, $taskid, $pid) {
@@ -88,6 +99,8 @@ function boostTakeoverLoadFunction($root) {
 	$function = substr($source, $start, $end - $start);
 	$function = str_replace(array(
 		'boost_kill_running_processes',
+		'cacti_process_registry_row_is_local',
+		'cacti_process_registry_row_held',
 		'db_fetch_assoc_prepared',
 		'getmypid',
 		'cacti_sizeof',
@@ -101,6 +114,8 @@ function boostTakeoverLoadFunction($root) {
 		'usleep',
 	), array(
 		'boostTakeoverStopProcesses',
+		'boostTakeoverRowIsLocal',
+		'boostTakeoverRowHeld',
 		'boostTakeoverFetch',
 		'boostTakeoverPid',
 		'boostTakeoverSizeof',
@@ -162,4 +177,23 @@ test('takeover refuses to signal a reserved system PID', function () {
 	expect(boostTakeoverStopProcesses())->toBeFalse()
 		->and($GLOBALS['boost_takeover_state']['signals'])->toBe(array())
 		->and($GLOBALS['boost_takeover_state']['unregistered'])->toBe(array());
+});
+
+test('takeover waits for a Boost worker on another host to release its row, without signalling it', function () {
+	$process = array('id' => 7, 'tasktype' => 'boost', 'taskname' => 'child', 'taskid' => 5, 'pid' => 1203, 'hostname' => 'other-host');
+	boostTakeoverReset(array('processes' => array($process), 'held' => array(7 => array(true, true, false))));
+
+	expect(boostTakeoverStopProcesses(2))->toBeTrue()
+		->and($GLOBALS['boost_takeover_state']['signals'])->toBe(array())
+		->and($GLOBALS['boost_takeover_state']['unregistered'])->toBe(array());
+});
+
+test('takeover fails closed while a Boost worker on another host has neither ended nor timed out', function () {
+	$process = array('id' => 8, 'tasktype' => 'boost', 'taskname' => 'child', 'taskid' => 6, 'pid' => 1204, 'hostname' => 'other-host');
+	boostTakeoverReset(array('processes' => array($process), 'held' => array(8 => true)));
+
+	expect(boostTakeoverStopProcesses(1))->toBeFalse()
+		->and($GLOBALS['boost_takeover_state']['signals'])->toBe(array())
+		->and($GLOBALS['boost_takeover_state']['unregistered'])->toBe(array())
+		->and(end($GLOBALS['boost_takeover_state']['logs']))->toContain('registered on host other-host has neither ended nor timed out');
 });

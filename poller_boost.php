@@ -463,8 +463,16 @@ function boost_kill_running_processes($wait_seconds = 10) {
 	}
 
 	$waiting = array();
+	$foreign = array();
 
 	foreach($processes as $p) {
+		/* another host's Boost process cannot be tested or signalled from here, so takeover waits
+		 * until it releases its row or its timeout retires it */
+		if (!cacti_process_registry_row_is_local($p)) {
+			$foreign[] = $p;
+			continue;
+		}
+
 		$pid = (int) $p['pid'];
 
 		if (is_system_pid($pid)) {
@@ -499,7 +507,13 @@ function boost_kill_running_processes($wait_seconds = 10) {
 			}
 		}
 
-		if (!cacti_sizeof($waiting)) {
+		foreach($foreign as $index => $p) {
+			if (!cacti_process_registry_row_held($p)) {
+				unset($foreign[$index]);
+			}
+		}
+
+		if (!cacti_sizeof($waiting) && !cacti_sizeof($foreign)) {
 			return true;
 		}
 
@@ -508,6 +522,10 @@ function boost_kill_running_processes($wait_seconds = 10) {
 
 	foreach($waiting as $p) {
 		cacti_log(sprintf('ERROR: Boost PID %d did not terminate before the takeover deadline.', $p['pid']), true, 'BOOST');
+	}
+
+	foreach($foreign as $p) {
+		cacti_log(sprintf('ERROR: Boost %s PID %d registered on host %s has neither ended nor timed out, so it cannot be taken over from here.', ucfirst($p['taskname']), $p['pid'], $p['hostname']), true, 'BOOST');
 	}
 
 	return false;
@@ -554,7 +572,10 @@ function boost_child_process_still_running($pid) {
  * @return int|false Active child count, or false when process state cannot be read.
  */
 function boost_processes_running() {
-	$processes = db_fetch_assoc('SELECT tasktype, taskname, taskid, pid
+	/* a child that died with the host this poller moved from would hold the drain open */
+	cacti_process_registry_retire_expired_foreign('boost', 'child');
+
+	$processes = db_fetch_assoc('SELECT *
 		FROM processes
 		WHERE tasktype = \'boost\'
 		AND taskname = \'child\'');
@@ -567,7 +588,8 @@ function boost_processes_running() {
 	}
 
 	foreach((array) $processes as $process) {
-		if (boost_child_process_still_running($process['pid'])) {
+		/* a child registered on another host is running until its timeout retires it */
+		if (!cacti_process_registry_row_is_local($process) || boost_child_process_still_running($process['pid'])) {
 			$running++;
 			continue;
 		}

@@ -47,8 +47,27 @@ function cacti_version_compare($version1, $version2, $operator = '>') {
 }
 
 function get_cacti_version() {
+	$GLOBALS['calls'][] = 'version';
+
 	/* the check reads the database at "old" unless a --forcever "force" is given with its own "db" */
-	return $GLOBALS['scenario']['db'] ?? ($GLOBALS['scenario']['mode'] == 'check' ? $GLOBALS['scenario']['old'] : '');
+	return $GLOBALS['scenario']['db'] ?? ($GLOBALS['scenario']['mode'] != 'loop' ? $GLOBALS['scenario']['old'] : '');
+}
+
+function register_process_start($tasktype, $taskname, $taskid = 0, $timeout = 300) {
+	$GLOBALS['calls'][] = "register $tasktype $taskname";
+
+	return empty($GLOBALS['scenario']['held']);
+}
+
+/* the script releases its lock at shutdown; the probe's own shutdown work still runs */
+function register_shutdown_function($callback, ...$args) {
+	if ($callback === 'unregister_process') {
+		$GLOBALS['calls'][] = 'unregister at shutdown ' . implode(' ', $args);
+
+		return;
+	}
+
+	\register_shutdown_function($callback, ...$args);
 }
 
 function db_install_errors($version) {
@@ -85,10 +104,20 @@ register_shutdown_function(static function () use ($base) : void {
 	rmdir($base . '/install');
 	rmdir($base);
 
-	print json_encode(array('output' => ob_get_clean(), 'stamps' => $GLOBALS['stamps']));
+	print json_encode(array('output' => ob_get_clean(), 'stamps' => $GLOBALS['stamps'], 'calls' => $GLOBALS['calls'] ?? array()));
 });
 
-if ($scenario['mode'] == 'check') {
+if ($scenario['mode'] == 'lock') {
+	/* the lock is taken, and released at shutdown, before the version is read */
+	$GLOBALS['calls'] = array();
+
+	\cacti_fixture_source_block($script, __NAMESPACE__, '/^(if \(!register_process_start\(\'install\'.*?^if \(\$problem !== false\) \{\n.*?\n\}\n)/ms', array(
+		'forcever'            => $scenario['force'] ?? '',
+		'cacti_version_codes' => array('1.2.31' => '', '1.2.32' => ''),
+	));
+
+	print 'the upgrade can proceed';
+} elseif ($scenario['mode'] == 'check') {
 	\cacti_fixture_source_block($script, __NAMESPACE__, '/^(\$old_cacti_version = get_cacti_version\(\);\n.*?^if \(\$problem !== false\) \{\n.*?\n\}\n)/ms', array(
 		'forcever'            => $scenario['force'] ?? '',
 		'cacti_version_codes' => array('1.2.31' => '', '1.2.32' => ''),

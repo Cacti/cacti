@@ -377,6 +377,8 @@ function pushout_launch_child($thread_id, $threads) {
  * @return int (int) The number of running processes.
  */
 function pushout_processes_running() {
+	cacti_process_registry_retire_expired_foreign('pushout', 'child');
+
 	$running = db_fetch_cell('SELECT COUNT(*)
 		FROM processes
 		WHERE tasktype = "pushout"
@@ -488,7 +490,7 @@ function pushout_kill_running_processes() {
 		array(getmypid()));
 
 	if (cacti_sizeof($processes)) {
-		foreach ($processes as $p) {
+		foreach (cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running($p['pid'])) {
 				cacti_log(sprintf('WARNING: Killing Cleanup %s PID %d due to another due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'PUSHOUT');
 				cacti_process_kill($p['pid'], SIGTERM, 'PUSHOUT');
