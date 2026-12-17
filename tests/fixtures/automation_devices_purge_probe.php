@@ -65,4 +65,9 @@ register_shutdown_function(static function (): void {
 	exit(0);
 });
 
-purge_discovery_results();
+// the controller notes what the request posted, then process_request_vars() stores the
+// filter through set_request_var(), which also writes it into $_POST
+$network_posted = isset($_POST['network']);
+$_POST['network'] = $request['network'];
+
+purge_discovery_results($network_posted);

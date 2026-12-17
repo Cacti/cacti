@@ -13,7 +13,7 @@ test('the Purge button sends the network the purge handler reads', function (): 
 	$source = file_get_contents(dirname(__DIR__, 4) . '/automation_devices.php');
 
 	expect(preg_match("/\\\$\\('#purge'\\)\\.on\\('click', function\\(\\) \\{(.*?)\\}\\);/s", $source, $button))->toBe(1)
-		->and(preg_match('/^function purge_discovery_results\(\) \{(.*?)^\}/ms', $source, $handler))->toBe(1);
+		->and(preg_match('/^function purge_discovery_results\([^)]*\) \{(.*?)^\}/ms', $source, $handler))->toBe(1);
 
 	expect(preg_match("/get_filter_request_var\\('([a-z_]+)'\\)/", $handler[1], $read))->toBe(1);
 	expect($button[1])->toContain($read[1] . ": \$('#network').val()")
@@ -38,4 +38,16 @@ test('Purge without a posted network deletes nothing', function (): void {
 	expect($result['writes'])->toBe([])
 		->and($result['messages'])->toBe(['purge_network_missing'])
 		->and($result['location'])->toBe('Location: automation_devices.php?header=false');
+});
+
+test('the controller notes a posted network before the stored filter is copied into $_POST', function (): void {
+	$source = file_get_contents(dirname(__DIR__, 4) . '/automation_devices.php');
+
+	$noted   = strpos($source, "\$network_posted = isset(\$_POST['network']);");
+	$process = strpos($source, "\nprocess_request_vars();");
+
+	expect($noted)->toBeInt()
+		->and($process)->toBeInt()
+		->and($noted)->toBeLessThan($process)
+		->and($source)->toContain('purge_discovery_results($network_posted);');
 });
