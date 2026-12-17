@@ -1422,8 +1422,16 @@ function update_resource_cache($poller_id = 1) {
 			}
 		}
 
-		/* handle plugin paths */
-		$files_and_dirs = array_diff(scandir($mpath . '/plugins'), array('..', '.'));
+		/* handle plugin paths, a directory this account cannot list is skipped */
+		$files_and_dirs = is_readable($mpath . '/plugins') ? scandir($mpath . '/plugins') : false;
+
+		if ($files_and_dirs === false) {
+			cacti_log("ERROR: Unable to read the plugin path '" . $mpath . "/plugins'", false, 'REPLICATE');
+
+			$files_and_dirs = array();
+		}
+
+		$files_and_dirs = array_diff($files_and_dirs, array('..', '.'));
 
 		if (cacti_sizeof($files_and_dirs)) {
 			foreach($files_and_dirs as $path) {
@@ -1446,7 +1454,15 @@ function update_resource_cache($poller_id = 1) {
 							}
 						}
 
-						$fod = array_diff(scandir($mpath . '/plugins/' . $path), $dir_exclusions);
+						$fod = is_readable($mpath . '/plugins/' . $path) ? scandir($mpath . '/plugins/' . $path) : false;
+
+						if ($fod === false) {
+							cacti_log("ERROR: Unable to read the plugin path '" . $mpath . '/plugins/' . $path . "'", false, 'REPLICATE');
+
+							continue;
+						}
+
+						$fod = array_diff($fod, $dir_exclusions);
 						if (cacti_sizeof($fod)) {
 							foreach($fod as $file_or_dir) {
 								$fpath = $mpath . '/plugins/' . $path . '/' . $file_or_dir;
