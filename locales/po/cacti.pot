@@ -14553,6 +14553,11 @@ msgstr ""
 
 #: lib/Plugin/PluginInstaller.php
 #, php-format
+msgid "The Plugin '%s' cannot be archived because its directory has no INFO or setup.php file, or its INFO name does not match."
+msgstr ""
+
+#: lib/Plugin/PluginInstaller.php
+#, php-format
 msgid "The Plugin '%s' has been archived successfully."
 msgstr ""
 

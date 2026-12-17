@@ -370,6 +370,7 @@ test('the legacy api_plugin_* wrappers run through the service and report to the
 
 	mkdir(CACTI_PATH_PLUGINS . '/' . $name);
 	file_put_contents(CACTI_PATH_PLUGINS . '/' . $name . '/INFO', PluginServiceHarness::info($name, '1.0'));
+	file_put_contents(CACTI_PATH_PLUGINS . '/' . $name . '/setup.php', '<?php');
 
 	try {
 		api_plugin_archive($name, 'kept');
@@ -525,6 +526,47 @@ test('directory entries are created and local symbolic links are carried over', 
 	expect($result->ok)->toBeTrue($result->message)
 		->and(is_dir($h->plugins . '/fixture/empty'))->toBeTrue()
 		->and(readlink($h->plugins . '/fixture/alias.txt'))->toBe('target.txt');
+});
+
+test('archive refuses a plugin directory that restore could not load', function (array $files) {
+	$h = $this->harness;
+	$h->installed('fixture', $files);
+
+	if (!is_dir($h->plugins . '/fixture')) {
+		mkdir($h->plugins . '/fixture');
+	}
+
+	$result = $h->installer()->archive('fixture');
+
+	expect($result->ok)->toBeFalse()
+		->and($result->message)->toContain('cannot be archived')
+		->and((int) $h->db->query('SELECT COUNT(*) FROM plugin_archive')->fetchColumn())->toBe(0);
+})->with([
+	'empty directory'      => [[]],
+	'no setup.php'         => [['INFO' => PluginServiceHarness::info('fixture', '1.0')]],
+	'no INFO'              => [['setup.php' => '<?php']],
+	'INFO names another'   => [['INFO' => PluginServiceHarness::info('other', '1.0'), 'setup.php' => '<?php']],
+]);
+
+test('a valid plugin directory is archived and the archive restores', function () {
+	$h = $this->harness;
+	$h->installed('fixture', ['INFO' => PluginServiceHarness::info('fixture', '1.0'), 'setup.php' => '<?php']);
+
+	$archived = $h->installer()->archive('fixture');
+
+	expect($archived->ok)->toBeTrue($archived->message)
+		->and($h->installer()->restore('fixture', (int) $h->db->query('SELECT MAX(id) FROM plugin_archive')->fetchColumn())->ok)->toBeTrue();
+});
+
+test('replacing a broken plugin directory still archives it first so it can be repaired', function () {
+	$h = $this->harness;
+	$h->installed('fixture', ['payload.txt' => 'left behind']);
+	$release = PluginServiceHarness::repository(['INFO' => PluginServiceHarness::info('fixture', '2.0'), 'setup.php' => '<?php']);
+
+	$result = $h->installer()->deploy('fixture', $release, 'available:v2.0', true);
+
+	expect($result->ok)->toBeTrue($result->message)
+		->and((int) $h->db->query('SELECT COUNT(*) FROM plugin_archive')->fetchColumn())->toBe(1);
 });
 
 test('archive reports a database failure', function () {
