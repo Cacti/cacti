@@ -66,9 +66,10 @@ function db_fetch_row_prepared($sql, $params = [], $log = true, $db_conn = false
 }
 
 function db_fetch_row($sql, $log = true, $db_conn = false) {
-	/* the registry table is already InnoDB with its unique task key and host name */
+	/* the registry table is InnoDB with its unique task key, and has the host name column once
+	 * another process has converted it */
 	if (strpos($sql, 'information_schema.TABLES') !== false) {
-		return ['engine' => 'InnoDB', 'task_key' => 3, 'hostname_column' => 1];
+		return ['engine' => 'InnoDB', 'task_key' => 3, 'hostname_column' => $GLOBALS['hostname_column'] ?? 1];
 	}
 
 	record($sql);
@@ -84,6 +85,12 @@ function db_fetch_assoc_prepared($sql, $params = [], $log = true, $db_conn = fal
 	record($sql, $params);
 
 	return $GLOBALS['rows'];
+}
+
+function db_fetch_cell_prepared($sql, $params = [], $log = true, $db_conn = false) {
+	record($sql, $params);
+
+	return $GLOBALS['cell'];
 }
 
 function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = '') {
@@ -132,6 +139,36 @@ function reset_state($row = [], $rows = [], $threads = []) {
 }
 
 $results = [];
+
+/* a process that started before another process added the host name column sees the column
+ * once it is there, rather than a cached answer from before */
+$GLOBALS['has_column']      = true;
+$GLOBALS['uptime']          = 86400;
+$GLOBALS['hostname_column'] = 0;
+reset_state();
+register_process('boost', 'master', 1, 4242, 300);
+unregister_process('boost', 'master', 1);
+$results['before_conversion'] = $GLOBALS['sql'];
+
+$GLOBALS['hostname_column'] = 1;
+reset_state();
+register_process('boost', 'master', 1, 4242, 300);
+unregister_process('boost', 'master', 1);
+$results['after_conversion'] = $GLOBALS['sql'];
+
+/* expired registrations that this host did not make, including rows without a host name, are
+ * retired by their timeout alone */
+reset_state();
+$results['retire_foreign'] = [cacti_process_registry_retire_expired_foreign('boost', 'child'), $GLOBALS['sql']];
+
+/* a row read earlier is held until it is released or its timeout retires it */
+reset_state();
+$GLOBALS['cell'] = '1';
+$results['held'] = [cacti_process_registry_row_held(['id' => 9, 'pid' => 4242]), $GLOBALS['sql']];
+$GLOBALS['cell'] = '0';
+$results['released'] = cacti_process_registry_row_held(['id' => 9, 'pid' => 4242]);
+$GLOBALS['cell'] = false;
+$results['unreadable'] = cacti_process_registry_row_held(['id' => 9, 'pid' => 4242]);
 
 /* registering records the connection when the column exists, and still works before the upgrade */
 $GLOBALS['has_column'] = true;
