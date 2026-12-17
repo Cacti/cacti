@@ -116,8 +116,9 @@ function display_matching_hosts($rule, $rule_type, $url) {
 		unset_request_var('clear');
 	}
 
-	/* validate_store_request_vars() only corrects 'page' and 'rows', so keep
-	 * this list's own page and row count usable in the LIMIT clause */
+	/* validate_store_request_vars() also resets 'paged' below 1 or beyond 2^31 - 1, so this
+	 * repeats the lower bound for a caller that bypasses the filter, and the row count
+	 * below stays usable in the LIMIT clause */
 	if ((int) get_request_var('paged') < 1) {
 		set_request_var('paged', '1');
 	}
@@ -929,7 +930,10 @@ function display_new_graphs($rule, $url) {
 			$rows_query = "SELECT * FROM ($sql_query) AS a " . ($sql_filter != '' ? "WHERE ($sql_filter)":'') . $sql_having;
 			$total_rows = (int) db_fetch_cell("SELECT COUNT(*) FROM ($rows_query) AS b", '', false);
 
-			if ($total_rows < html_limit_offset(get_request_var('page'), $rows) + 1) {
+			/* a page beyond the rows, or one whose offset does not fit in an integer (the offset is 0), is the first page */
+			$offset = html_limit_offset(get_request_var('page'), $rows);
+
+			if ($total_rows < $offset + 1 || ($offset == 0 && (int) get_request_var('page') > 1)) {
 				set_request_var('page', '1');
 			}
 
