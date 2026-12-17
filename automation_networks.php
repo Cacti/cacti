@@ -1369,10 +1369,6 @@ function networks_filter() {
 				loadPageNoHeader(strURL);
 			}
 
-			$('#rows, #refresh').on('change', function() {
-				applyFilter();
-			});
-
 			function clearFilter() {
 				strURL = '?clear=true&header=false';
 
@@ -1380,6 +1376,10 @@ function networks_filter() {
 			}
 
 			$(function() {
+				$('#rows, #refresh').on('change', function() {
+					applyFilter();
+				});
+
 				$('#clear').on('click', function() {
 					clearFilter();
 				});

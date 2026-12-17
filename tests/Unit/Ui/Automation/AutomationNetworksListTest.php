@@ -11,6 +11,12 @@ test('the Networks filter applies a Rows change', function () use ($source): voi
 		->and($source())->toContain("\$('#rows, #refresh').on('change', function() {");
 });
 
+test('the Networks filter binds the Rows change when the page loads', function () use ($source): void {
+	// as on the other automation pages, so a full page load binds it after the controls exist
+	expect(preg_match("/function networks_filter\\(\\).*?\\$\\(function\\(\\) \\{(.*?)\\n\\t\\t\\t\\}\\);/s", $source(), $ready))->toBe(1)
+		->and($ready[1])->toContain("\$('#rows, #refresh').on('change', function() {");
+});
+
 test('the Networks list prints a network with no start time without a null deprecation', function () use ($source): void {
 	expect(preg_match("/form_selectable_cell\(\\\$network\['enabled'\] == '' .*?\n/", $source(), $match))->toBe(1);
 
