@@ -105,6 +105,12 @@ test('a password change adds the old password to the history', function () : voi
 		->and($GLOBALS['history_writes'])->toBe([['h1|h2|h3', 7]]);
 });
 
+test('a password change drops the oldest password once the history is full', function () : void {
+	// secpass_history is 3, so the history keeps the two previous passwords and the old current one
+	expect(history_update(['password' => 'h3', 'password_history' => 'h0|h1|h2']))->toBe([true, []])
+		->and($GLOBALS['history_writes'])->toBe([['h1|h2|h3', 7]]);
+});
+
 test('a password change of an account without a local history writes none', function () : void {
 	expect(history_update([]))->toBe([true, []])
 		->and($GLOBALS['history_writes'])->toBe([]);

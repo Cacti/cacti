@@ -183,5 +183,6 @@ test('a failed sign in is logged under the account of its realm', function (int 
 	'local'                      => [0, 0, 'Local', 0],
 	'LDAP from the older value'  => [2, 3, 'LDAP', 12],
 	'LDAP'                       => [3, 3, 'LDAP', 12],
+	'Web Basic'                  => [0, 2, 'Web Basic', 0],
 	'domain'                     => [1001, 1001, 'Domains LDAP', 0],
 ]);
