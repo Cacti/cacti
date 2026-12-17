@@ -7,25 +7,18 @@ require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
 $probe = dirname(__DIR__, 3) . '/fixtures/discovery_worker_snmp_stats_probe.php';
 
-test('an SNMP device with a sysName is counted, matched and added', function () use ($probe): void {
-	$result = cacti_test_isolated_probe($probe, ['named']);
+test('an SNMP device is counted, matched and added', function (string $scenario, string $summary) use ($probe): void {
+	$result = cacti_test_isolated_probe($probe, [$scenario]);
 	expect($result['up_counts'])->toBe(1)
 		->and($result['snmp_counts'])->toBe(1)
 		->and($result['matches'])->toBe(1)
 		->and($result['host_adds'])->toBe(1)
 		->and($result['found'])->toBe([])
-		->and(end($result['logs']))->toContain('1 Responded to SNMP, 1 Device Added, 2 Graphs');
-});
-
-test('an SNMP device with an empty sysName is counted, matched and added', function () use ($probe): void {
-	$result = cacti_test_isolated_probe($probe, ['empty-name']);
-	expect($result['up_counts'])->toBe(1)
-		->and($result['snmp_counts'])->toBe(1)
-		->and($result['matches'])->toBe(1)
-		->and($result['host_adds'])->toBe(1)
-		->and($result['found'])->toBe([])
-		->and(end($result['logs']))->toContain('1 Responded to SNMP, 1 Device Added');
-});
+		->and(end($result['logs']))->toContain($summary);
+})->with([
+	'with a sysName' => ['named', '1 Responded to SNMP, 1 Device Added, 2 Graphs'],
+	'with an empty sysName' => ['empty-name', '1 Responded to SNMP, 1 Device Added'],
+]);
 
 test('a device that could not be added is not reported as added', function () use ($probe): void {
 	$result = cacti_test_isolated_probe($probe, ['add-fails']);

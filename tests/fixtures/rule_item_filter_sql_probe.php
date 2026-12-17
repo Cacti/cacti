@@ -53,7 +53,7 @@ $pdo->exec('CREATE TABLE cache (ifName TEXT, ifAlias TEXT)');
 $pdo->exec("INSERT INTO cache VALUES ('eth0', 'edge'), ('lo', ''), ('wan0', 'peer')");
 
 try {
-	$rows = count($pdo->query("SELECT * FROM cache AS a WHERE ($filter)")->fetchAll());
+	$rows = count($pdo->query("SELECT * FROM cache AS a WHERE ($filter)")->fetchAll()); // NOSONAR the probe runs the filter build_rule_item_filter() made, on an in-memory table
 	$error = '';
 } catch (\PDOException $e) {
 	$rows = null;

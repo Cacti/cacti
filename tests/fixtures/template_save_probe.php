@@ -24,20 +24,25 @@ $filtered = [];
 
 \cacti_fixture_source_function(dirname(__DIR__, 2) . '/automation_templates.php', 'form_save', __NAMESPACE__);
 
+// every request accessor reads the scenario's request array
+function request_value(string $name, mixed $default = null): mixed {
+	return $GLOBALS['request'][$name] ?? $default;
+}
+
 function isset_request_var(string $name): bool {
-	return isset($GLOBALS['request'][$name]);
+	return request_value($name) !== null;
 }
 
 function isempty_request_var(string $name): bool {
-	return empty($GLOBALS['request'][$name]);
+	return empty(request_value($name));
 }
 
 function get_request_var(string $name, mixed $default = ''): mixed {
-	return $GLOBALS['request'][$name] ?? $default;
+	return request_value($name, $default);
 }
 
 function get_nfilter_request_var(string $name, mixed $default = ''): mixed {
-	return $GLOBALS['request'][$name] ?? $default;
+	return request_value($name, $default);
 }
 
 function get_filter_request_var(string $name): int {

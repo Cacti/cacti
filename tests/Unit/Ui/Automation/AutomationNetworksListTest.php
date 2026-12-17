@@ -30,7 +30,7 @@ test('the Networks list prints a network with no start time without a null depre
 		return true;
 	}, E_DEPRECATED);
 	try {
-		eval(str_replace('__(', '$__(', $code));
+		eval(str_replace('__(', '$__(', $code)); // NOSONAR runs a slice of the page's own source, read from the repository
 	} finally {
 		restore_error_handler();
 	}
