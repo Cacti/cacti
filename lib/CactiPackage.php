@@ -166,7 +166,39 @@ final class CactiPackage {
 		libxml_clear_errors();
 		libxml_use_internal_errors($previous);
 
-		return $xml !== false && isset($xml->info, $xml->files->file, $xml->publickey, $xml->signature);
+		if ($xml === false || $xml->getName() !== 'xml' || !isset($xml->info, $xml->files->file, $xml->publickey, $xml->signature)) {
+			return false;
+		}
+
+		// These fields are text in a Package. xml_to_array() turns nested elements
+		// into arrays, which the import reader cannot use as a key or signature.
+		foreach ([$xml->publickey, $xml->signature] as $value) {
+			if ($value->children()->count() !== 0 || trim((string) $value) === '') {
+				return false;
+			}
+		}
+
+		$public_key = base64_decode(trim((string) $xml->publickey), true);
+
+		if ($public_key === false || openssl_pkey_get_public($public_key) === false) {
+			return false;
+		}
+
+		foreach ($xml->files->file as $file) {
+			foreach (['name', 'data', 'filesignature'] as $field) {
+				if (!isset($file->$field) || $file->$field->children()->count() !== 0) {
+					return false;
+				}
+			}
+
+			if (trim((string) $file->name) === ''
+				|| base64_decode(trim((string) $file->data), true) === false
+				|| base64_decode(trim((string) $file->filesignature), true) === false) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
