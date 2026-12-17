@@ -1,5 +1,20 @@
 Cacti CHANGELOG
 
+1.2.x
+-issue#8787: Keep sub-zero readings in the Net-SNMP Device Thermal Sensor data source by setting its minimum to U
+-issue#8789: Plot ArubaOS switch memory in bytes on its base-1024 axis instead of dividing it by 1048576 under a bytes label
+-issue#8790: Draw Aruba Wireless Controller radio utilisation as the percentage the device reports instead of dividing it by 100
+-issue#8792: Return U instead of 0 from the Dell iDrac status script when the SNMP get fails, so a failed poll is not drawn as a status
+-issue#8793: Draw the Apache Thread Details % Busy area from the busy workers and compute its Average as a percentage of all workers
+-issue#8795: Show the SNMP Printer actual printed pages graph as pages per 5 minutes instead of pages per second labeled as pages
+-issue#8797: Return the value read by the HPE Nimble/Alletra volume script get request, and U instead of 0 when the totals script cannot poll
+-issue#8799: Look up the AKCP airflow, 4-20 mA and humidity sensor type by its SNMP index instead of the array position
+-issue#8800: Draw NetScaler server TCP Opening connections from the current gauge, and print the raw client connection total in the Min and Avg legend
+-issue#8801: Accept MikroTik queue traffic above 8 Gbit/s by removing the 1 Gbyte/s maximum from the queue traffic data sources
+-issue#8803: Draw the Advanced Ping 16 - 50 % loss band only for samples in that range
+-issue#9974: Keep command line values that contain an equals sign whole in the poller scripts
+-feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
+
 1.2.32
 -security#GHSA-227p-wv52-pjg5: Escape the spike-removal RRD path passed to the removespikes shell command
 -security#GHSA-297h-95ff-r767: Escape the log-file names in the log viewer file selector
@@ -106,7 +121,6 @@ Cacti CHANGELOG
 -security#9643: Keep sign-in state and old group memberships out of user copies, end a user's sessions after a password change, refuse receivers with mismatched passphrases, and ask for a Data Collector's database password when its connection changes
 -security#9674: Refuse redirects that hold control characters, require a lower case letter in mixed case passwords, leave device credentials out of aggregate legends, and take the client address only from listed proxies
 -issue: Open page Help straight from www.cacti.net/docs, because docs.cacti.net now refuses Cacti's server-side page check and the Help icon did nothing
--issue#9974: Keep command line values that contain an equals sign whole in the poller scripts
 -issue#9827: Keep a collapsed SNMP Options section fully hidden on the Device form, so it no longer shows a few SNMP rows without the SNMP Version row
 -issue#9795: Attach jQuery UI tooltips to the page body and size them to their text in every theme, so a tooltip inside a dialog (such as the dialog close button) no longer wraps one letter per line or hides behind the page next to a non-modal dialog
 -issue#9779: Replace only the lost database connection, keep statements for a Data Collector away from the main server, and do not continue a lost transaction
@@ -681,7 +695,6 @@ Cacti CHANGELOG
 -feature#8166: Collect each device's SNMP data sources in cmd.php in a single max_oids-sized batched request over the persistent session, replacing one SNMP round trip per OID with one per max_get_size OIDs
 -feature#8166: Add an "Enable MD5 and DES for SNMPv3" setting (off by default) that removes the legacy MD5/DES algorithms from the Device and Automation SNMP Option pickers when disabled, matching hardened (FIPS) PHP and Net-SNMP builds
 -feature#8168: Add a two-year panel to the detailed graph view when archive retention supports it
--feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 -feature#8189: Add a MySQL/MariaDB variable capability matrix to the Database section and stop recommending variables deprecated or removed on the detected server
 -feature#8222: Add theme-appropriate host status pills to the Dark theme
 -feature#8257: Log user actions (create, delete, ...)
