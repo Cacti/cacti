@@ -135,7 +135,7 @@ test('a ../ path that climbs out of the base is refused, one that stays inside i
 	$depth    = substr_count(trim($base, '/'), '/') + 1;
 	$climbing = '<path_cacti>/resource/' . str_repeat('../', $depth + 1) . ltrim($outside, '/');
 
-	expect(file_exists(str_replace('<path_cacti>', CACTI_PATH_BASE, $climbing)))->toBeTrue()
+	expect(str_replace('<path_cacti>', CACTI_PATH_BASE, $climbing))->toBeFile()
 		->and(dqHardeningRun($this, $climbing))->toBe([])
 		->and(dqHardeningLog($this))->toContain('SECURITY: data query XML path outside Cacti base:');
 
@@ -147,6 +147,7 @@ test('a path that only shares the base as a string prefix is refused', function 
 	$base    = rtrim((string) realpath(CACTI_PATH_BASE), '/');
 	$sibling = $base . '-dq-sibling-' . bin2hex(random_bytes(4));
 
+	// writability is known only by trying, and the attempt is the test's own setup
 	if (!@mkdir($sibling)) {
 		$this->markTestSkipped('The directory beside the Cacti base is not writable.');
 	}
@@ -166,6 +167,7 @@ test('a symlink inside the base that points outside it is refused', function () 
 
 	$link = CACTI_PATH_BASE . '/cache/dq-link-' . bin2hex(random_bytes(4)) . '.xml';
 
+	// writability is known only by trying, and the attempt is the test's own setup
 	if (!@symlink($outside, $link)) {
 		$this->markTestSkipped('The cache directory is not writable.');
 	}

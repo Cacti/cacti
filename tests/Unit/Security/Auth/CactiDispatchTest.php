@@ -262,10 +262,6 @@ test('cacti_dispatch rejects a non-callable callback with 500', function () {
 });
 
 test('cacti_dispatch_deny always emits an explicit HTTP status when headers are unsent', function () {
-	if (headers_sent()) {
-		$this->markTestSkipped('output already sent; the status cannot be set');
-	}
-
 	foreach ([401, 403, 404, 500, 503] as $status) {
 		http_response_code(200);
 		cacti_dispatch_deny($status);
@@ -277,7 +273,7 @@ test('cacti_dispatch_deny always emits an explicit HTTP status when headers are 
 	cacti_dispatch_deny();
 
 	expect(http_response_code())->toBe(403);
-});
+})->skip(fn () => headers_sent(), 'output already sent; the status cannot be set');
 
 test('cacti_dispatch_deny clamps invalid status codes to 403', function () {
 	foreach ([0, 200, 302, 399, 600, 999, -5] as $status) {
