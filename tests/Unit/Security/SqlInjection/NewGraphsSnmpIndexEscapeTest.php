@@ -15,12 +15,12 @@
 
 $root = dirname(__DIR__, 4);
 
-test('New Graphs escapes snmp_index in both branches of the IN() pivot', function () use ($root) {
+test('New Graphs binds snmp_index in the IN() pivot instead of concatenating it', function () use ($root) {
 	$source = file_get_contents($root . '/graphs_new.php');
 
-	expect($source)->toContain("db_qstr(\$index['snmp_index'])")
-		// first-item branch must not concatenate the raw value
+	expect($source)->toContain("\$sql_params = array_column(\$indexes, 'snmp_index');")
+		->and($source)->toContain("' AND snmp_index IN(' . implode(', ', array_fill(0, cacti_sizeof(\$sql_params), '?')) . ')'")
+		// neither the raw value nor an escaped copy may be concatenated into the list
 		->and($source)->not->toContain("\" AND snmp_index IN('\" . \$index['snmp_index']")
-		// subsequent-item branch must not concatenate the raw value either
-		->and($source)->not->toContain("\", '\" . \$index['snmp_index'] . \"'");
+		->and($source)->not->toContain("db_qstr(\$index['snmp_index'])");
 });

@@ -46,7 +46,7 @@
 function db_connect_real(string $device, string $user, string $pass, string $db_name, string $db_type = 'mysql', int $port = 3306, int $retries = 20,
 	bool $db_ssl = false, string $db_ssl_key = '', string $db_ssl_cert = '', string $db_ssl_ca = '', string $db_ssl_capath = '',
 	bool $db_ssl_verify_server_cert = true, bool $persist = false) : mixed {
-	global $database_sessions, $database_details, $database_total_queries, $database_persist, $config;
+	global $database_sessions, $database_details, $database_replaced, $database_total_queries, $database_persist, $config;
 
 	$database_total_queries = 0;
 
@@ -57,7 +57,14 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 			error_log(sprintf('NOTE: Connect using cached connection %s:%s/%s.', $device, $port, $db_name));
 		}
 
-		return $database_sessions["$device:$port:$db_name"];
+		$cached = db_current_connection($database_sessions["$device:$port:$db_name"]);
+
+		// a lost connection waits here for its replacement, so this is the next try
+		if (is_object($cached) && isset($database_replaced[$cached]) && !db_check_reconnect($cached, false)) {
+			return false;
+		}
+
+		return $cached;
 	}
 
 	$odevice = $device;
@@ -160,7 +167,7 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 			$database_details[$object_hash] = [
 				'database_conn'                     => $cnn_id,
-				'database_hostname'                 => $device,
+				'database_hostname'                 => $odevice,
 				'database_username'                 => $user,
 				'database_password'                 => $pass,
 				'database_default'                  => $db_name,
@@ -185,7 +192,14 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 
 			if (!$skip_schema_check) {
 				$table_exists = db_fetch_cell("SELECT count(*) FROM information_schema.tables
-					WHERE table_schema = DATABASE() and TABLE_NAME = 'version'");
+					WHERE table_schema = DATABASE() and TABLE_NAME = 'version'", '', true, $cnn_id);
+
+				if ($table_exists === false) {
+					// lost again at once, so this says nothing about the tables
+					unset($database_sessions["$odevice:$port:$db_name"], $database_details[$object_hash]);
+
+					throw new PDOException('The new database connection was lost');
+				}
 
 				if (!$table_exists) {
 					error_log(sprintf('NOTE: Database %s does not contain cacti tables. Import cacti.sql first', $db_name));
@@ -212,8 +226,11 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 				}
 			}
 
-			$database_details[$object_hash]['database_server']  = $srv;
-			$database_details[$object_hash]['database_version'] = $ver;
+			// gone when this connection was lost and replaced since
+			if (isset($database_details[$object_hash])) {
+				$database_details[$object_hash]['database_server']  = $srv;
+				$database_details[$object_hash]['database_version'] = $ver;
+			}
 
 			// Get rid of bad modes
 			// Use the new connection; a remote Data Collector holds its local one as the default
@@ -263,7 +280,7 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 				$config['DEBUG_READ_CONFIG_OPTION'] = false;
 			}
 
-			return $cnn_id;
+			return db_current_connection($cnn_id);
 		} catch (PDOException $e) {
 			$config['DATABASE_ERROR'] ??= [];
 
@@ -285,8 +302,51 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
 }
 
 /**
+ * db_current_connection - Find the connection that took the place of a lost one
+ *
+ * @param mixed $db_conn The connection to look up, or false for the default one
+ *
+ * @return mixed The replacement, or the connection itself when it was never replaced
+ */
+function db_current_connection(mixed $db_conn) : mixed {
+	global $database_sessions, $database_replaced, $database_hostname, $database_port, $database_default;
+
+	if (!is_object($db_conn)) {
+		$db_conn = $database_sessions["$database_hostname:$database_port:$database_default"] ?? $db_conn;
+	}
+
+	while (is_object($db_conn) && is_object($database_replaced[$db_conn] ?? false)) {
+		$db_conn = $database_replaced[$db_conn];
+	}
+
+	return $db_conn;
+}
+
+/**
+ * db_config_server - Find out which server config.php names, without using its settings
+ *
+ * @return array The host name, the port and the database
+ */
+function db_config_server() : array {
+	global $database_hostname, $database_port, $database_default;
+
+	if (!file_exists(CACTI_PATH_INCLUDE . '/config.php')) {
+		return [$database_hostname, (int) $database_port, $database_default];
+	}
+
+	return (static function () : array {
+		include(CACTI_PATH_INCLUDE . '/config.php');
+
+		return [$database_hostname ?? '', (int) ($database_port ?? 3306), $database_default ?? ''];
+	})();
+}
+
+/**
  * db_check_reconnect - Check the database connection.  If the connection is gone
  *  attempt to reconnect, otherwise return the connection
+ *
+ *  Only the lost connection is replaced.  An open transaction is gone with it, so
+ *  do not call this function to go on with one.
  *
  * @param mixed $db_conn The connection to check
  * @param bool  $log     Whether or not to log the connection check
@@ -294,155 +354,156 @@ function db_connect_real(string $device, string $user, string $pass, string $db_
  * @return bool The database true is the database is connected else false
  */
 function db_check_reconnect(mixed &$db_conn = false, bool $log = true) : bool {
-	global $database_details;
-	global $database_hostname;
-	global $database_username;
-	global $database_password;
-	global $database_default;
-	global $database_type;
-	global $database_port;
-	global $database_retries;
-	global $database_ssl;
-	global $database_ssl_key;
-	global $database_ssl_cert;
-	global $database_ssl_ca;
-	global $database_ssl_capath;
-	global $database_ssl_verify_server_cert;
-	global $database_sessions;
-	global $database_reconnecting;
+	global $config, $database_sessions, $database_details, $database_replaced, $database_reconnecting, $rdatabase_hostname;
 
-	if (file_exists(CACTI_PATH_INCLUDE . '/config.php')) {
-		include(CACTI_PATH_INCLUDE . '/config.php');
+	$lost       = db_current_connection($db_conn);
+	$is_default = !is_object($lost) || $lost === db_current_connection(false);
+	$alive      = false;
+
+	if ($lost instanceof PDO) {
+		// asked of the connection itself: db_execute_prepared() would call this function again
+		set_error_handler(static fn () : bool => true, E_WARNING | E_NOTICE);
+
+		try {
+			$alive = $lost->query('SELECT 1') !== false;
+		} catch (Exception) {
+			$alive = false;
+		} finally {
+			restore_error_handler();
+		}
 	}
 
-	// The details of the connection to replace, so a data collector is not
-	// replaced by a connection to the main server.  Without them the global
-	// settings of the main server are used.
-	$details = null;
+	if ($alive) {
+		if (is_object($db_conn)) {
+			$db_conn = $lost;
+		}
 
-	if (cacti_sizeof($database_details) && $db_conn !== false) {
-		foreach ($database_details as $det) {
-			if (cacti_object_hash($det['database_conn']) == cacti_object_hash($db_conn)) {
-				$details = $det;
+		return true;
+	}
 
-				break;
+	if ($log) {
+		syslog(LOG_ALERT, 'CACTI: Database Connection went away.  Attempting to reconnect!');
+	}
+
+	// find out where the lost connection went to; a failed try has moved this to $database_replaced
+	$details = is_object($lost) ? ($database_replaced[$lost] ?? []) : [];
+
+	foreach ((array) $database_details as $hash => $det) {
+		if (is_object($lost) && ($det['database_conn'] ?? null) === $lost) {
+			foreach (['hostname', 'username', 'password', 'default', 'type', 'port', 'retries', 'ssl', 'ssl_key', 'ssl_cert', 'ssl_ca', 'ssl_capath', 'ssl_verify_server_cert'] as $name) {
+				$details[$name] = $det["database_$name"];
+			}
+
+			$details['persist'] = $det['database_persist'] ?? false;
+
+			unset($database_details[$hash]);
+
+			break;
+		}
+	}
+
+	// free the session slots, as db_connect_real() returns a connection that it finds there
+	$slots = [];
+
+	foreach ((array) $database_sessions as $slot => $session) {
+		if (is_object($session) && db_current_connection($session) === $lost) {
+			$slots[]                  = $slot;
+			$database_sessions[$slot] = null;
+		}
+	}
+
+	/*
+	 * config.php can have changed since, so it decides for the default connection.  On a
+	 * remote Data Collector that one can be to another server than the one in config.php, see
+	 * include/global.php and db_switch_remote_to_main().  It is opened again where it was.
+	 */
+	if ($is_default && ((($config['poller_id'] ?? 1) <= 1 && !isset($rdatabase_hostname)) || $details === [] || [$details['hostname'], (int) $details['port'], $details['default']] === db_config_server())) {
+		global $database_hostname, $database_username, $database_password, $database_default, $database_type, $database_port, $database_retries;
+		global $database_ssl, $database_ssl_key, $database_ssl_cert, $database_ssl_ca, $database_ssl_capath, $database_ssl_verify_server_cert;
+
+		if (file_exists(CACTI_PATH_INCLUDE . '/config.php')) {
+			include(CACTI_PATH_INCLUDE . '/config.php');
+		}
+
+		$settings = [
+			$database_hostname,
+			$database_username,
+			$database_password,
+			$database_default,
+			$database_type,
+			$database_port ?? 3306,
+			$database_retries ?? 2,
+			$database_ssl ?? false,
+			$database_ssl_key ?? '',
+			$database_ssl_cert ?? '',
+			$database_ssl_ca ?? '',
+			$database_ssl_capath ?? '',
+			$database_ssl_verify_server_cert ?? false,
+			$details['persist'] ?? false,
+		];
+	} else {
+		// empty when the server is not known, and the default one is not a replacement
+		$settings = array_values($details);
+	}
+
+	$cnn_id = false;
+
+	if ($settings !== []) {
+		// a switched default connection can hold the slot of this server
+		$slot = "$settings[0]:$settings[5]:$settings[3]";
+		$held = $database_sessions[$slot] ?? null;
+
+		$database_sessions[$slot] = null;
+
+		// a new connection that is lost while it is set up must not start another reconnect
+		$database_reconnecting = true;
+
+		try {
+			$cnn_id = db_connect_real(...$settings);
+		} finally {
+			$database_reconnecting = false;
+
+			if ($held !== null) {
+				$database_sessions[$slot] = $held;
 			}
 		}
-	} else {
-		if (!isset($database_ssl)) {
-			$database_ssl      = false;
-		}
-
-		if (!isset($database_ssl_key)) {
-			$database_ssl_key  = '';
-		}
-
-		if (!isset($database_ssl_cert)) {
-			$database_ssl_cert = '';
-		}
-
-		if (!isset($database_ssl_ca)) {
-			$database_ssl_ca   = '';
-		}
-
-		if (!isset($database_ssl_capath)) {
-			$database_ssl_capath   = '';
-		}
-
-		if (!isset($database_ssl_verify_server_cert)) {
-			$database_ssl_verify_server_cert   = false;
-		}
-
-		if (!isset($database_retries)) {
-			$database_retries  = 2;
-		}
-
-		if (!isset($database_port)) {
-			$database_port     = 3306;
-		}
 	}
 
-	if ($details === null) {
-		$details = [
-			'database_hostname'               => $database_hostname,
-			'database_username'               => $database_username,
-			'database_password'               => $database_password,
-			'database_default'                => $database_default,
-			'database_type'                   => $database_type,
-			'database_port'                   => $database_port,
-			'database_retries'                => $database_retries,
-			'database_ssl'                    => $database_ssl,
-			'database_ssl_key'                => $database_ssl_key,
-			'database_ssl_cert'               => $database_ssl_cert,
-			'database_ssl_ca'                 => $database_ssl_ca,
-			'database_ssl_capath'             => $database_ssl_capath,
-			'database_ssl_verify_server_cert' => $database_ssl_verify_server_cert,
-		];
-	}
+	if (is_object($lost)) {
+		// the caller and others can still hold the lost connection, the details stand for no replacement
+		$database_replaced ??= new WeakMap();
 
-	// A probe that fails because the connection is gone must not reconnect again.
-	$database_reconnecting = true;
-
-	try {
-		if ($db_conn !== false) {
-			$version = db_fetch_cell('SELECT 1', '', false, $db_conn);
-		} else {
-			$version = db_fetch_cell('SELECT 1');
-		}
-
-		if ($version !== false) {
-			return true;
-		}
-
-		if ($log) {
-			syslog(LOG_ALERT, 'CACTI: Database Connection went away.  Attempting to reconnect!');
-		}
-
-		if (is_object($db_conn)) {
-			/*
-			 * Close the lost connection and no other one.  A session slot that
-			 * still holds it would hand it out again from db_connect_real().
-			 */
-			$lost = $db_conn;
-
-			foreach ($database_sessions as $slot => $session) {
-				if ($session === $lost) {
-					unset($database_sessions[$slot]);
+		if ($cnn_id !== false) {
+			foreach ($database_replaced as $connection => $replacement) {
+				if ($replacement === $lost) {
+					$database_replaced[$connection] = $cnn_id;
 				}
 			}
-
-			db_close($lost);
-		} else {
-			db_close();
 		}
 
-		// Connect to the database server
-		$cnn_id = db_connect_real(
-			$details['database_hostname'],
-			$details['database_username'],
-			$details['database_password'],
-			$details['database_default'],
-			$details['database_type'],
-			$details['database_port'],
-			$details['database_retries'],
-			$details['database_ssl'],
-			$details['database_ssl_key'],
-			$details['database_ssl_cert'],
-			$details['database_ssl_ca'],
-			$details['database_ssl_capath'],
-			$details['database_ssl_verify_server_cert']
-		);
-	} finally {
-		$database_reconnecting = false;
+		$database_replaced[$lost] = $cnn_id === false ? $details : $cnn_id;
 	}
 
 	if ($cnn_id === false) {
+		// the next try has to find the lost default connection, to replace it for all its holders
+		if ($is_default) {
+			foreach ($slots as $slot) {
+				$database_sessions[$slot] = $lost;
+			}
+		}
+
+		if ($log) {
+			cacti_log('ERROR: The database connection was lost and could not be replaced' . ($details !== [] ? ', server ' . $details['hostname'] . ':' . $details['port'] . '/' . $details['default'] : ''), false, 'DBCALL');
+		}
+
 		return false;
 	}
 
-	// Propagate the fresh handle back so a caller that passed its own
-	// connection (e.g. the db_execute_prepared retry) does not keep
-	// using the one we just closed.
+	foreach ($slots as $slot) {
+		$database_sessions[$slot] = $cnn_id;
+	}
+
+	// Pass the replacement connection back to callers using a local handle
 	if ($db_conn !== false) {
 		$db_conn = $cnn_id;
 	}
@@ -534,6 +595,9 @@ function db_close(mixed &$db_conn = false) : bool {
 			unset($error_logged[$id]);
 		}
 	}
+
+	// the caller can hold a lost connection, and means the one that took its place
+	$db_conn = db_current_connection($db_conn);
 
 	// forcibly close connection if not persistent
 	if (!$database_persist) {
@@ -633,11 +697,13 @@ function db_execute(string $sql, bool $log = true, mixed $db_conn = false, float
  * @return mixed '1' for success, false for failed, or the return value of the return function
  */
 function db_execute_prepared(string $sql, array $params = [], bool $log = true, mixed $db_conn = false, string $execute_name = 'Exec', mixed $default_value = true, string $return_func = 'no_return_function', mixed $return_params = [], float $timeout = 0, bool $redact = false) : mixed {
-	global $database_sessions, $error_logged, $database_default, $config, $database_hostname, $database_port, $database_total_queries, $database_last_error, $database_log, $affected_rows, $database_details, $database_reconnecting;
+	global $database_sessions, $error_logged, $database_default, $config, $database_hostname, $database_port, $database_total_queries, $database_last_error, $database_log, $affected_rows, $database_details, $database_replaced, $database_reconnecting;
 
 	$database_total_queries++;
 
 	$database_log ??= false;
+
+	$db_conn = db_current_connection($db_conn);
 
 	// check for a connection being passed, if not use legacy behavior
 	if (!is_object($db_conn)) {
@@ -674,6 +740,13 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 
 			$error_logged[$id] = true;
 		}
+	}
+
+	// one failed reconnect is enough, only db_check_reconnect() tries this connection again
+	if (isset($database_replaced[$db_conn])) {
+		$database_last_error = 'DB ' . $execute_name . ' -- Connection lost';
+
+		return false;
 	}
 
 	$sql = db_strip_control_chars($sql);
@@ -837,9 +910,9 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 				$errors++;
 
 				/*
-				 * db_check_reconnect() probes the connection with a query of its
-				 * own.  When that probe fails too, it must not start another
-				 * reconnect, or the two call each other without end.
+				 * db_check_reconnect() runs statements of its own on the new
+				 * connection.  When that one is lost too, they must not start
+				 * another reconnect, or the two call each other without end.
 				 */
 				if (empty($database_reconnecting)) {
 					syslog(LOG_WARNING, 'WARNING: The Cacti Database has gone away during a query.  Attempting to re-connect and query in 5 seconds.');
@@ -850,9 +923,9 @@ function db_execute_prepared(string $sql, array $params = [], bool $log = true, 
 						if ($errors < 5) {
 							continue;
 						}
-					}
 
-					cacti_log('ERROR: The database connection was lost and could not be replaced, SQL:\'' . clean_up_lines($sql) . '\'', false, 'DBCALL');
+						cacti_log('ERROR: The database connection was lost ' . $errors . ' times during a query, giving up', false, 'DBCALL');
+					}
 				}
 			} elseif ($log) {
 				cacti_log('ERROR: A DB ' . $execute_name . ' Failed!, Error: ' . $en . ', SQL: \'' . clean_up_lines($sql) . '\'', false, 'DBCALL', POLLER_VERBOSITY_DEBUG);
@@ -1078,6 +1151,8 @@ function db_fetch_assoc_return(PDOStatement $query) : array {
 function db_fetch_insert_id(mixed $db_conn = false) : mixed {
 	global $database_sessions, $database_default, $database_hostname, $database_port;
 
+	$db_conn = db_current_connection($db_conn);
+
 	// check for a connection being passed, if not use legacy behavior
 	if (!is_object($db_conn)) {
 		if (isset($database_sessions["$database_hostname:$database_port:$database_default"])) {
@@ -1102,6 +1177,8 @@ function db_fetch_insert_id(mixed $db_conn = false) : mixed {
 function db_affected_rows(mixed $db_conn = false) : mixed {
 	global $database_sessions, $database_default, $database_hostname, $database_port, $affected_rows;
 
+	$db_conn = db_current_connection($db_conn);
+
 	// check for a connection being passed, if not use legacy behavior
 	if (!is_object($db_conn)) {
 		if (isset($database_sessions["$database_hostname:$database_port:$database_default"])) {
@@ -1125,7 +1202,7 @@ function db_affected_rows(mixed $db_conn = false) : mixed {
  * @return bool true when the name has only letters, digits and underscores
  */
 function db_is_safe_identifier(mixed $identifier) : bool {
-	return is_string($identifier) && preg_match('/^[A-Za-z0-9_]+$/', $identifier) === 1;
+	return is_string($identifier) && preg_match('/^[A-Za-z0-9_]+$/D', $identifier) === 1;
 }
 
 /**
@@ -1167,6 +1244,68 @@ function db_format_qualified_identifier(mixed $identifier) : string|false {
 }
 
 /**
+ * db_schema_identifiers_valid - check the names a schema helper is about to
+ *   place into DDL or SHOW statements, which cannot bind them
+ *
+ * @param string $function    The calling helper, for the log message
+ * @param array  $identifiers The table, column and index names to check
+ * @param bool   $log         Whether to log a refusal
+ *
+ * @return bool true when every name has only letters, digits and underscores
+ */
+function db_schema_identifiers_valid(string $function, array $identifiers, bool $log = true) : bool {
+	foreach ($identifiers as $identifier) {
+		if (!db_is_safe_identifier($identifier)) {
+			if ($log) {
+				cacti_log(sprintf('ERROR: %s() refused an invalid table, column or index name', $function), false, 'DBCALL');
+			}
+
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
+ * db_schema_definition_valid - check the table name, the column names and the
+ *   character set and collation of a db_update_table() / db_table_create()
+ *   definition before they are placed into DDL
+ *
+ * @param string $function The calling helper, for the log message
+ * @param string $table    The table name
+ * @param array  $data     The table definition
+ * @param bool   $log      Whether to log a refusal
+ *
+ * @return bool true when the names and encoding tokens are plain words
+ */
+function db_schema_definition_valid(string $function, string $table, array $data, bool $log = true) : bool {
+	$names = [$table];
+
+	foreach ($data['columns'] ?? [] as $column) {
+		if (isset($column['name'])) {
+			$names[] = $column['name'];
+		}
+	}
+
+	if (!db_schema_identifiers_valid($function, $names, $log)) {
+		return false;
+	}
+
+	foreach (['charset', 'collate'] as $setting) {
+		if (isset($data[$setting]) && !db_is_safe_identifier($data[$setting])) {
+			if ($log) {
+				cacti_log(sprintf('ERROR: %s() refused an invalid %s', $function, $setting), false, 'DBCALL');
+			}
+
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
  * db_add_column - add a column to table
  *
  * @param string $table   The name of the table
@@ -1189,6 +1328,10 @@ function db_add_column(string $table, array $column, bool $log = true, mixed $db
 		if (!is_object($db_conn)) {
 			return false;
 		}
+	}
+
+	if (!db_schema_identifiers_valid('db_add_column', isset($column['name']) ? [$table, $column['name']] : [$table], $log)) {
+		return false;
 	}
 
 	$result = db_fetch_assoc('SHOW columns FROM `' . $table . '`', $log, $db_conn);
@@ -1283,6 +1426,17 @@ function db_change_column(string $table, array $column, bool $log = true, mixed 
 		if (!is_object($db_conn)) {
 			return false;
 		}
+	}
+
+	$names = [$table];
+
+	if (isset($column['name'])) {
+		$names[] = $column['name'];
+		$names[] = $column['old_name'] ?? $column['name'];
+	}
+
+	if (!db_schema_identifiers_valid('db_change_column', $names, $log)) {
+		return false;
 	}
 
 	$result = db_fetch_assoc('SHOW columns FROM `' . $table . '`', $log, $db_conn);
@@ -1382,6 +1536,10 @@ function db_remove_column(string $table, string $column, bool $log = true, mixed
 		}
 	}
 
+	if (!db_schema_identifiers_valid('db_remove_column', [$table, $column], $log)) {
+		return false;
+	}
+
 	$result  = db_fetch_assoc('SHOW columns FROM `' . $table . '`', $log, $db_conn);
 	$columns = [];
 
@@ -1415,14 +1573,29 @@ function db_remove_column(string $table, string $column, bool $log = true, mixed
  * @return bool The result of the operation true or false
  */
 function db_add_index(string $table, string $type, string $key, array $columns, bool $log = true, mixed $db_conn = false) : bool {
-	$sql = 'ALTER TABLE `' . $table . '` ADD ' . $type . ' `' . $key . '`(`' . implode('`,`', $columns) . '`)';
+	if (!cacti_sizeof($columns) || !db_schema_identifiers_valid('db_add_index', array_merge([$table, $key], array_values($columns)), $log)) {
+		return false;
+	}
 
-	if (db_index_exists($table, $key, false, $db_conn)) {
-		$type = str_ireplace('UNIQUE ', '', $type);
-
-		if (!db_execute("ALTER TABLE $table DROP $type $key", $log, $db_conn)) {
-			return false;
+	// the index type is a keyword, so only the forms MySQL accepts after ADD are allowed
+	if (preg_match('/^(?:(?:UNIQUE|FULLTEXT|SPATIAL)(?: (?:INDEX|KEY))?|INDEX|KEY|PRIMARY KEY)$/iD', $type) !== 1) {
+		if ($log) {
+			cacti_log('ERROR: db_add_index() refused an invalid index type', false, 'DBCALL');
 		}
+
+		return false;
+	}
+
+	$primary = strcasecmp($type, 'PRIMARY KEY') === 0;
+
+	// a primary key takes no name; every other index is added under $key
+	$add = 'ADD ' . $type . ($primary ? '' : ' `' . $key . '`') . ' (`' . implode('`,`', $columns) . '`)';
+	$sql = 'ALTER TABLE `' . $table . '` ' . $add;
+
+	// MySQL names the primary key PRIMARY whatever $key the caller passed
+	if (db_index_exists($table, $primary ? 'PRIMARY' : $key, false, $db_conn)) {
+		// drop and add in one statement, so a failed add keeps the old index
+		$sql = 'ALTER TABLE `' . $table . '` ' . ($primary ? 'DROP PRIMARY KEY' : 'DROP INDEX `' . $key . '`') . ', ' . $add;
 	}
 
 	return db_execute($sql, $log, $db_conn);
@@ -1443,6 +1616,10 @@ function db_index_exists(string $table, string $index, bool $log = true, mixed $
 
 	if (!isset($database_log)) {
 		$database_log = false;
+	}
+
+	if (!db_schema_identifiers_valid('db_index_exists', [$table], $log)) {
+		return false;
 	}
 
 	$_log         = $database_log;
@@ -1478,6 +1655,10 @@ function db_index_matches(string $table, string $index, array $columns, bool $lo
 
 	if (!isset($database_log)) {
 		$database_log = false;
+	}
+
+	if (!db_schema_identifiers_valid('db_index_matches', [$table], $log)) {
+		return -1;
 	}
 
 	$_log         = $database_log;
@@ -1629,8 +1810,25 @@ function db_column_exists(string $table, string $column, bool $log = true, mixed
 		return $results[$index][$table][$column];
 	}
 
-	// GHSA-rp5g-r5vp-q7j6: this helper validates attacker-supplied identifiers, so its own LIKE term must be quoted on the same connection that runs the query.
-	$results[$index][$table][$column] = (db_fetch_cell("SHOW columns FROM `$table` LIKE " . db_qstr($column, $db_conn), '', $log, $db_conn) ? true : false);
+	// GHSA-rp5g-r5vp-q7j6: SHOW does not support a bound LIKE term on MariaDB, so validate
+	// both identifiers before comparing the column name as a string literal.
+	$table_sql = db_format_qualified_identifier($table);
+
+	if ($table_sql === false) {
+		db_schema_identifiers_valid('db_column_exists', [$table], $log);
+
+		return false;
+	}
+
+	// The column is compared as a quoted string, not placed as an identifier, so it
+	// may also hold the hyphen of Cacti's own snmpagent_cache.max-access column.
+	if (!preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $column)) {
+		db_schema_identifiers_valid('db_column_exists', [$column], $log);
+
+		return false;
+	}
+
+	$results[$index][$table][$column] = (db_fetch_cell('SHOW columns FROM ' . $table_sql . ' WHERE Field = ' . db_qstr($column, $db_conn), '', $log, $db_conn) ? true : false);
 
 	return $results[$index][$table][$column];
 }
@@ -1702,7 +1900,15 @@ function db_get_table_column_types(string $table, mixed $db_conn = false) : mixe
 		return $db_column_type_cache[$key];
 	}
 
-	$columns = db_fetch_assoc("SHOW COLUMNS FROM $table", false, $db_conn);
+	$table_sql = db_format_qualified_identifier($table);
+
+	if ($table_sql === false) {
+		db_schema_identifiers_valid('db_get_table_column_types', [$table]);
+
+		return false;
+	}
+
+	$columns = db_fetch_assoc("SHOW COLUMNS FROM $table_sql", false, $db_conn);
 	$cols    = [];
 
 	if (cacti_sizeof($columns)) {
@@ -1767,6 +1973,10 @@ function db_update_table(string $table, array $data, bool $removecolumns = false
 		unset($data['unique_keys']);
 	}
 
+	if (!db_schema_definition_valid('db_update_table', $table, $data, $log)) {
+		return false;
+	}
+
 	if (!db_table_exists($table, $log, $db_conn)) {
 		return db_table_create($table, $data, $log, $db_conn);
 	}
@@ -1784,10 +1994,11 @@ function db_update_table(string $table, array $data, bool $removecolumns = false
 		$alter_clauses[] = $table_encoding;
 	}
 
-	$info = db_fetch_row("SELECT ENGINE, TABLE_COMMENT
+	$info = db_fetch_row_prepared('SELECT ENGINE, TABLE_COMMENT
 		FROM information_schema.TABLES
 		WHERE TABLE_SCHEMA = SCHEMA()
-		AND TABLE_NAME = '$table'", $log, $db_conn);
+		AND TABLE_NAME = ?',
+		[$table], $log, $db_conn);
 
 	if (isset($info['ENGINE']) && isset($data['type']) && cacti_strtolower($info['ENGINE']) != cacti_strtolower($data['type'])) {
 		$alter_clauses[] = 'ENGINE = ' . $data['type'];
@@ -1867,7 +2078,8 @@ function db_update_table(string $table, array $data, bool $removecolumns = false
 			$columns_changed = true;
 		} else {
 			// Check that column is correct and fix it
-			$arr = db_fetch_row("SHOW columns FROM `$table` LIKE '" . $column['name'] . "'", $log, $db_conn);
+			// MariaDB cannot prepare SHOW ... LIKE ?, but it can bind WHERE Field = ?.
+			$arr = db_fetch_row_prepared("SHOW columns FROM `$table` WHERE Field = ?", [$column['name']], $log, $db_conn);
 
 			$arr = array_change_key_case(is_array($arr) ? $arr : [], CASE_LOWER);
 
@@ -2107,6 +2319,10 @@ function db_table_create(string $table, array $data, bool $log = true, mixed $db
 		unset($data['unique_keys']);
 	}
 
+	if (!db_schema_definition_valid('db_table_create', $table, $data, $log)) {
+		return false;
+	}
+
 	if (!db_table_exists($table, $log, $db_conn)) {
 		$c   = 0;
 		$sql = 'CREATE TABLE `' . $table . "` (\n";
@@ -2215,26 +2431,7 @@ function db_table_create(string $table, array $data, bool $log = true, mixed $db
  * @return mixed The value of the variable if found or false if failed to locate
  */
 function db_get_global_variable(string $variable, mixed $db_conn = false) : mixed {
-	global $database_sessions, $database_default, $database_hostname, $database_port;
-
-	// check for a connection being passed, if not use legacy behavior
-	if (!is_object($db_conn)) {
-		if (isset($database_sessions["$database_hostname:$database_port:$database_default"])) {
-			$db_conn = $database_sessions["$database_hostname:$database_port:$database_default"];
-		}
-
-		if (!is_object($db_conn)) {
-			return false;
-		}
-	}
-
-	$data = db_fetch_row("SHOW GLOBAL VARIABLES LIKE '$variable'", true, $db_conn);
-
-	if (cacti_sizeof($data)) {
-		return $data['Value'];
-	} else {
-		return false;
-	}
+	return db_get_scoped_variable('GLOBAL', $variable, $db_conn);
 }
 
 /**
@@ -2246,6 +2443,19 @@ function db_get_global_variable(string $variable, mixed $db_conn = false) : mixe
  * @return mixed The value of the variable if found or false if failed to locate
  */
 function db_get_session_variable(string $variable, mixed $db_conn = false) : mixed {
+	return db_get_scoped_variable('SESSION', $variable, $db_conn);
+}
+
+/**
+ * db_get_scoped_variable - get the value of a GLOBAL or SESSION variable
+ *
+ * @param string $scope    GLOBAL or SESSION, never a request value
+ * @param string $variable The variable to obtain
+ * @param mixed  $db_conn  The connection to use or false to use the default
+ *
+ * @return mixed The value of the variable if found or false if failed to locate
+ */
+function db_get_scoped_variable(string $scope, string $variable, mixed $db_conn = false) : mixed {
 	global $database_sessions, $database_default, $database_hostname, $database_port;
 
 	// check for a connection being passed, if not use legacy behavior
@@ -2259,7 +2469,7 @@ function db_get_session_variable(string $variable, mixed $db_conn = false) : mix
 		}
 	}
 
-	$data = db_fetch_row("SHOW SESSION VARIABLES LIKE '$variable'", true, $db_conn);
+	$data = db_fetch_row_prepared('SHOW ' . ($scope === 'GLOBAL' ? 'GLOBAL' : 'SESSION') . ' VARIABLES LIKE ?', [$variable], true, $db_conn);
 
 	if (cacti_sizeof($data)) {
 		return $data['Value'];
@@ -2278,6 +2488,8 @@ function db_get_session_variable(string $variable, mixed $db_conn = false) : mix
 function db_begin_transaction(mixed $db_conn = false) : bool {
 	global $database_sessions, $database_default, $database_hostname, $database_port;
 
+	$db_conn = db_current_connection($db_conn);
+
 	// check for a connection being passed, if not use legacy behavior
 	if (!($db_conn instanceof PDO)) {
 		if (isset($database_sessions["$database_hostname:$database_port:$database_default"])) {
@@ -2289,7 +2501,7 @@ function db_begin_transaction(mixed $db_conn = false) : bool {
 		}
 	}
 
-	return $db_conn->beginTransaction();
+	return db_run_transaction($db_conn, 'beginTransaction');
 }
 
 /**
@@ -2301,6 +2513,8 @@ function db_begin_transaction(mixed $db_conn = false) : bool {
  */
 function db_commit_transaction(mixed $db_conn = false) : bool {
 	global $database_sessions, $database_default, $database_hostname, $database_port;
+
+	$db_conn = db_current_connection($db_conn);
 
 	// check for a connection being passed, if not use legacy behavior
 	if (!($db_conn instanceof PDO)) {
@@ -2321,7 +2535,7 @@ function db_commit_transaction(mixed $db_conn = false) : bool {
 		return false;
 	}
 
-	return $db_conn->commit();
+	return db_run_transaction($db_conn, 'commit');
 }
 
 /**
@@ -2334,6 +2548,8 @@ function db_commit_transaction(mixed $db_conn = false) : bool {
 function db_rollback_transaction(mixed $db_conn = false) : bool {
 	global $database_sessions, $database_default, $database_hostname, $database_port;
 
+	$db_conn = db_current_connection($db_conn);
+
 	// check for a connection being passed, if not use legacy behavior
 	if (!($db_conn instanceof PDO)) {
 		if (isset($database_sessions["$database_hostname:$database_port:$database_default"])) {
@@ -2345,7 +2561,52 @@ function db_rollback_transaction(mixed $db_conn = false) : bool {
 		}
 	}
 
-	return $db_conn->rollBack();
+	if (!$db_conn->inTransaction()) {
+		return false;
+	}
+
+	return db_run_transaction($db_conn, 'rollBack');
+}
+
+/**
+ * db_run_transaction - start or end a transaction, and replace a connection that is lost
+ *
+ * The server has rolled back the transaction of a lost connection. PDO does not see that, and would
+ * report an open transaction until the connection is replaced. Only the start of a transaction is
+ * tried again on the new one.
+ *
+ * @param PDO    $db_conn The connection of the transaction
+ * @param string $method  The PDO method, one of beginTransaction, commit and rollBack
+ *
+ * @return bool If the method was successful
+ *
+ * @throws PDOException When a commit fails. Not every caller checks the result, and one that goes on
+ *                      as if the changes were saved can remove their only copy.
+ */
+function db_run_transaction(PDO $db_conn, string $method) : bool {
+	$lost = null;
+
+	try {
+		$result = $db_conn->$method();
+	} catch (PDOException $lost) {
+		if (($lost->errorInfo[1] ?? 0) != 2006) {
+			throw $lost;
+		}
+
+		$result = false;
+	}
+
+	if ($result || ($db_conn->errorInfo()[1] ?? 0) != 2006) {
+		return $result;
+	}
+
+	$replaced = db_check_reconnect($db_conn);
+
+	if ($method == 'commit' && $lost !== null) {
+		throw $lost;
+	}
+
+	return $replaced && $method == 'beginTransaction' && $db_conn->beginTransaction();
 }
 
 /**
@@ -2569,7 +2830,6 @@ function db_insert_batch(string $table, array $columns, array $rows, int $chunk 
 	$row_sql   = '(' . implode(', ', array_fill(0, $width, '?')) . ')';
 	$prefix    = ($replace ? 'REPLACE' : 'INSERT') . " INTO $table_sql (`" . implode('`, `', $columns) . '`) VALUES ';
 	$suffix    = '';
-	$hash      = cacti_object_hash($db_conn);
 	$total     = 0;
 	$result    = true;
 
@@ -2608,10 +2868,11 @@ function db_insert_batch(string $table, array $columns, array $rows, int $chunk 
 			break;
 		}
 
-		$total += $affected_rows[$hash];
+		$db_conn = db_current_connection($db_conn);
+		$total += $affected_rows[cacti_object_hash($db_conn)];
 	}
 
-	$affected_rows[$hash] = $total;
+	$affected_rows[cacti_object_hash($db_conn)] = $total;
 
 	return $result;
 }
@@ -3053,7 +3314,7 @@ function db_switch_remote_to_main() : bool {
 	global $remote_db_cnn_id, $local_db_cnn_id;
 
 	if ($config['poller_id'] > 1) {
-		$database_sessions["$database_hostname:$database_port:$database_default"] = $remote_db_cnn_id;
+		$database_sessions["$database_hostname:$database_port:$database_default"] = is_object($remote_db_cnn_id) ? db_current_connection($remote_db_cnn_id) : $remote_db_cnn_id;
 
 		return true;
 	}
@@ -3077,7 +3338,7 @@ function db_switch_main_to_local() : bool {
 	global $remote_db_cnn_id, $local_db_cnn_id;
 
 	if ($config['poller_id'] > 1) {
-		$database_sessions["$database_hostname:$database_port:$database_default"] = $local_db_cnn_id;
+		$database_sessions["$database_hostname:$database_port:$database_default"] = is_object($local_db_cnn_id) ? db_current_connection($local_db_cnn_id) : $local_db_cnn_id;
 
 		return true;
 	}

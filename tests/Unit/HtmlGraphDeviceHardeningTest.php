@@ -141,7 +141,7 @@ test('device primary records are removed after graph cleanup', function () use (
 	$batch  = hardeningFunctionSource($apiDeviceSource, 'api_device_remove_multi', 'api_device_disable_devices');
 
 	expect(strpos($single, 'api_delete_graphs('))->toBeLessThan(strpos($single, 'DELETE FROM host WHERE id = ?'));
-	expect(strpos($batch, 'api_delete_graphs('))->toBeLessThan(strpos($batch, "DELETE FROM host WHERE '"));
+	expect(strpos($batch, 'api_delete_graphs('))->toBeLessThan(strpos($batch, 'DELETE FROM host WHERE id IN ($device_in)'));
 	expect($single)->toContain('db_begin_transaction()');
 	expect($single)->toContain('db_rollback_transaction()');
 	expect($single)->toContain('db_commit_transaction()');

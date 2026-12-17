@@ -26,9 +26,9 @@ declare(strict_types = 1);
 
 namespace Cacti\Installer;
 
-use Symfony\Component\Process\Exception\ExceptionInterface;
-use Symfony\Component\Process\Exception\ProcessTimedOutException;
-use Symfony\Component\Process\Process;
+use CactiProcess;
+
+require_once dirname(__DIR__) . '/CactiProcess.php';
 
 /** Runs installer subprocesses without a shell, with bounded time and output. */
 final readonly class CommandRunner {
@@ -38,34 +38,22 @@ final readonly class CommandRunner {
 		}
 	}
 
-	/** @param list<string> $command
-	 * @param  array<string, string>                      $env Variables added to the child's environment. Symfony
-	 *                                                         inherits only variables PHP was started with, so a value
-	 *                                                         set with putenv() must be passed here to reach the child.
+	/**
+	 * @param list<string>          $command
+	 * @param array<string, string> $env     Variables added to this process's own environment, which the command inherits.
+	 *
 	 * @return array{exitCode: int, output: list<string>}
 	 */
 	public function run(array $command, array $env = []) : array {
-		$output = '';
-
-		try {
-			$process = new Process($command, env: $env === [] ? null : $env, timeout: $this->timeout);
-			// proc_open throws ValueError for an empty command; Symfony does not document it.
-			/** @throws \ValueError|ExceptionInterface */
-			$exitCode = $process->run(function (string $type, string $buffer) use (&$output, $process) : void {
-				$output = substr($output . $buffer, -$this->outputLimit);
-				$process->clearOutput();
-				$process->clearErrorOutput();
-			});
-		} catch (ProcessTimedOutException) {
-			$exitCode = 124;
-			$output .= "\nInstaller command exceeded its time limit.";
-		} catch (ExceptionInterface|\ValueError) {
-			$exitCode = 127;
-			$output .= "\nUnable to start the installer command.";
-		}
+		$result = CactiProcess::run($command, $env + getenv(), $this->timeout, merge_errors: true, output_limit: $this->outputLimit);
+		$output = $result->output . match ($result->error) {
+			'timed_out'   => "\nInstaller command exceeded its time limit.",
+			'not_started' => "\nUnable to start the installer command.",
+			default       => '',
+		};
 
 		return [
-			'exitCode' => $exitCode,
+			'exitCode' => $result->exit_code,
 			'output'   => array_values(array_filter(explode("\n", str_replace(["\r\n", "\r"], "\n", trim($output))),
 				static fn (string $line) : bool => $line !== '')),
 		];

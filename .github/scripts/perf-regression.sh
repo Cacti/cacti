@@ -106,7 +106,8 @@ for cmd_file in Path("time-logs").glob("*.command"):
     time_file = Path(f"time-logs/{idx}.txt")
     text = time_file.read_text() if time_file.exists() else ""
     m = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", text)
-    rss[command] = int(m.group(1)) if m else 0
+    if m:
+        rss[command] = int(m.group(1))
 
 summary = {}
 failures = []
@@ -127,6 +128,8 @@ for command, cfg in baseline.items():
         failures.append(f"{command}: missing hyperfine result")
     if median > median_limit:
         failures.append(f"{command}: median {median:.6f}s > {median_limit:.6f}s")
+    if command not in rss:
+        failures.append(f"{command}: missing RSS result")
     if rss_kb > max_rss:
         failures.append(f"{command}: rss {rss_kb}KB > {max_rss}KB")
 
