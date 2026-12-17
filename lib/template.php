@@ -352,10 +352,12 @@ function template_row_belongs_to($table, $id, $object_id, $live) {
 function change_data_template($local_data_id, $data_template_id, $profile = array()) {
 	global $struct_data_source, $struct_data_source_item;
 
-	/* always update tables to new data template (or no data template) */
-	db_execute_prepared('UPDATE data_local
-		SET data_template_id = ? WHERE id = ?',
-		array($data_template_id, $local_data_id));
+	/* the rows of local_data_id 0 belong to the data templates themselves */
+	if (empty($local_data_id)) {
+		cacti_log('ERROR: Unable to change the Data Template of a Data Source that was not saved');
+
+		return false;
+	}
 
 	/* get data about the template and the data source */
 	$data = db_fetch_row_prepared('SELECT *
@@ -372,6 +374,17 @@ function change_data_template($local_data_id, $data_template_id, $profile = arra
 			AND data_template_id = ?',
 			array($data_template_id));
 	}
+
+	if (!cacti_sizeof($template_data)) {
+		cacti_log(sprintf('ERROR: Data Template with ID %s does not exist', $data_template_id));
+
+		return false;
+	}
+
+	/* always update tables to new data template (or no data template) */
+	db_execute_prepared('UPDATE data_local
+		SET data_template_id = ? WHERE id = ?',
+		array($data_template_id, $local_data_id));
 
 	/* determine if we are here for the first time, or coming back */
 	$exists = db_fetch_cell_prepared('SELECT local_data_template_data_id
@@ -409,6 +422,12 @@ function change_data_template($local_data_id, $data_template_id, $profile = arra
 	$save['data_source_path'] = (isset($data['data_source_path']) ? $data['data_source_path']:'');;
 
 	$data_template_data_id = sql_save($save, 'data_template_data');
+
+	if (empty($data_template_data_id)) {
+		cacti_log(sprintf('ERROR: Unable to save the Data Source data for Data Source %s', $local_data_id));
+
+		return false;
+	}
 
 	$data_rrds_list = db_fetch_assoc_prepared('SELECT *
 		FROM data_template_rrd
@@ -519,6 +538,8 @@ function change_data_template($local_data_id, $data_template_id, $profile = arra
 			}
 		}
 	}
+
+	return true;
 }
 
 /**
@@ -1117,6 +1138,13 @@ function change_graph_template($local_graph_id, $graph_template_id, $force = fal
 
 	static $cols = array();
 
+	/* the rows of local_graph_id 0 belong to the graph templates themselves */
+	if (empty($local_graph_id)) {
+		cacti_log('ERROR: Unable to change the Graph Template of a Graph that was not saved');
+
+		return false;
+	}
+
 	$template_data     = parse_graph_template_id($graph_template_id);
 	$graph_template_id = $template_data['graph_template_id'];
 
@@ -1199,7 +1227,11 @@ function change_graph_template($local_graph_id, $graph_template_id, $force = fal
 		}
 	}
 
-	sql_save($save, 'graph_templates_graph');
+	if (empty(sql_save($save, 'graph_templates_graph'))) {
+		cacti_log(sprintf('ERROR: Unable to save the Graph data for Graph %s', $local_graph_id));
+
+		return false;
+	}
 
 	$graph_items_list = db_fetch_assoc_prepared('SELECT *
 		FROM graph_templates_item
@@ -1745,6 +1777,12 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 
 	$cache_array['local_graph_id'] = sql_save($save, 'graph_local');
 
+	if (empty($cache_array['local_graph_id'])) {
+		cacti_log(sprintf('ERROR: Unable to save a Graph for Graph Template %s and Device %s', $graph_template_id, $host_id));
+
+		return false;
+	}
+
 	/**
 	 * Save the last time a graph was created/deleted
 	 * for Caching.
@@ -1858,6 +1896,12 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 
 				$cache_array['local_data_id'][$data_template['id']] = sql_save($save, 'data_local');
 
+				if (empty($cache_array['local_data_id'][$data_template['id']])) {
+					cacti_log(sprintf('ERROR: Unable to save a Data Source for Data Template %s and Device %s', $data_template['id'], $host_id));
+
+					return false;
+				}
+
 				/**
 				 * Save the last time a data_source was created/deleted
 				 * for Caching.
@@ -1889,7 +1933,9 @@ function create_complete_graph_from_template($graph_template_id, $host_id, $snmp
 					$profile    = array();
 				}
 
-				change_data_template($cache_array['local_data_id'][$data_template['id']], $data_template['id'], $profile);
+				if (change_data_template($cache_array['local_data_id'][$data_template['id']], $data_template['id'], $profile) === false) {
+					return false;
+				}
 
 				$data_template_data_id = db_fetch_cell_prepared('SELECT id
 					FROM data_template_data

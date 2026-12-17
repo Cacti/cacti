@@ -54,3 +54,64 @@ test('the reuse check only reads columns that graph creation may set', function 
 		->and($verdict['calls'])->toBe(array())
 		->and($verdict['compatible'])->toBeTrue();
 });
+
+test('a failed graph insert stops graph creation before the template is touched', function () {
+	$verdict = template_review_probe('graph-local-save-fails');
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['result'])->toBeFalse()
+		->and($verdict['writes'])->toHaveCount(1)
+		->and($verdict['writes'][0]['sql'])->toBe('graph_local');
+});
+
+test('a failed data source insert stops graph creation before the template is touched', function () {
+	$verdict = template_review_probe('data-local-save-fails');
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['result'])->toBeFalse();
+
+	$last = end($verdict['writes']);
+
+	expect($last['sql'])->toBe('data_local')
+		->and(template_review_writes_to($verdict['writes'], 'data_template_data'))->toBe(array());
+});
+
+test('a failed data source data insert writes no input data', function () {
+	$verdict = template_review_probe('data-template-data-save-fails');
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['result'])->toBeFalse()
+		->and(template_review_writes_to($verdict['writes'], 'data_input_data'))->toBe(array())
+		->and(template_review_writes_to($verdict['writes'], 'data_template_rrd'))->toBe(array());
+});
+
+test('graph creation stops when the data source data cannot be saved', function () {
+	$verdict = template_review_probe('create-data-template-data-save-fails');
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['result'])->toBeFalse()
+		->and(template_review_writes_to($verdict['writes'], 'data_input_data'))->toBe(array());
+});
+
+test('a data source is not attached to a data template that no longer exists', function () {
+	$verdict = template_review_probe('data-template-missing');
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['result'])->toBeFalse()
+		->and($verdict['writes'])->toBe(array());
+});
+
+test('a failed graph data insert writes no graph items', function () {
+	$verdict = template_review_probe('graph-templates-graph-save-fails');
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['result'])->toBeFalse()
+		->and(template_review_writes_to($verdict['writes'], 'graph_templates_item'))->toBe(array());
+});
+
+test('the data source item saves whose ids are never used stay unchecked', function () {
+	/* change_data_template() and change_graph_template() do not read these ids */
+	$source = file_get_contents(dirname(__DIR__, 3) . '/lib/template.php');
+
+	expect(preg_match_all("/^\\s*sql_save\\(\\\$save, '(data_template_rrd|graph_templates_item)'\\);\$/m", $source))->toBe(4);
+});
