@@ -34,13 +34,18 @@ function snmp_php_walk_setup() {
 	$config['config_options_array'] = array(
 		'snmp_retries'      => 0,
 		'path_snmpbulkwalk' => '/nonexistent/snmpbulkwalk',
-		'log_verbosity'     => POLLER_VERBOSITY_NONE,
+		'log_verbosity'     => POLLER_VERBOSITY_LOW,
 		'path_cactilog'     => sys_get_temp_dir() . '/cacti-snmp-phpwalk-' . getmypid() . '.log',
 		'log_destination'   => 1,
 	);
 }
 
 afterEach(function () {
+	global $snmp_error;
+
+	/* the last failure is a global that other tests read */
+	$snmp_error = '';
+
 	restore_error_handler();
 });
 
@@ -78,3 +83,28 @@ test('an SNMPv1 and v2 walk of a silent device returns an empty array', function
 
 	expect(cacti_snmp_walk('127.0.0.1', 'public', '.1.3.6.1.2.1.1', $version, '', '', '', '', '', '', 1, 200, 0, 10))->toBe(array());
 })->with(array(1, 2))->skip(!function_exists('snmp2_real_walk'), 'ext-snmp is not loaded');
+
+test('an SNMPv3 walk with authentication and privacy returns an empty array from a silent device', function (string $auth_pass, string $priv_pass) {
+	snmp_php_walk_setup();
+
+	expect(cacti_snmp_walk('127.0.0.1', 'public', '.1.3.6.1.2.1.1', 3, 'monitor', $auth_pass, 'SHA', $priv_pass, $priv_pass === '' ? '[None]' : 'AES', '', 1, 200, 0, 10))->toBe(array());
+})->with(array(
+	'authNoPriv' => array('authpass12', ''),
+	'authPriv'   => array('authpass12', 'privpass12'),
+))->skip(!function_exists('snmp3_real_walk'), 'ext-snmp is not loaded');
+
+test('a combination the extension rejects with a ValueError is a failed walk that is logged', function () {
+	snmp_php_walk_setup();
+
+	$log = $GLOBALS['config']['config_options_array']['path_cactilog'];
+
+	if (is_file($log)) {
+		unlink($log);
+	}
+
+	/* a privacy pass phrase without a privacy protocol is authPriv with no protocol, which the extension rejects */
+	$result = cacti_snmp_walk('127.0.0.1', 'public', '.1.3.6.1.2.1.1', 3, 'monitor', 'authpass12', 'SHA', 'privpass12', '', '', 1, 200, 0, 10);
+
+	expect($result)->toBe(array())
+		->and(is_file($log) ? file_get_contents($log) : '')->toContain('SNMP Error');
+})->skip(!function_exists('snmp2_real_walk'), 'ext-snmp is not loaded');

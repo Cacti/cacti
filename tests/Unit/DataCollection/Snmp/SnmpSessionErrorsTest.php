@@ -23,6 +23,15 @@ if (!defined('SNMP_POLLER')) {
 	require_once $root . '/lib/snmp.php';
 })();
 
+/* lib/snmp.php declares the native session only when ext-snmp support was on at its first include, which an
+ * earlier test in a combined run may have decided otherwise */
+if (class_exists('SNMP') && !class_exists('CactiSnmpNativeSession')) {
+	class CactiSnmpNativeSession extends \SNMP {
+		public $bulk_walk_size;
+		public $value_output_format;
+	}
+}
+
 function snmp_session_errors_setup() {
 	global $config;
 

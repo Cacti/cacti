@@ -24,6 +24,15 @@ if (!defined('SNMP_POLLER')) {
 	require_once $root . '/lib/snmp.php';
 })();
 
+/* lib/snmp.php declares the native session only when ext-snmp support was on at its first include, which an
+ * earlier test in a combined run may have decided otherwise */
+if (class_exists('SNMP') && !class_exists('CactiSnmpNativeSession')) {
+	class CactiSnmpNativeSession extends \SNMP {
+		public $bulk_walk_size;
+		public $value_output_format;
+	}
+}
+
 function snmp_transport_setup() {
 	global $config;
 
@@ -89,3 +98,22 @@ test('a session for a hostname without a transport is served by ext-snmp', funct
 
 	expect($session)->toBeInstanceOf(CactiSnmpNativeSession::class);
 })->with($plain)->skip(!class_exists('CactiSnmpNativeSession'), 'ext-snmp is not loaded');
+
+test('fetching several objects from a hostname with a transport falls back to single gets', function () {
+	global $config;
+
+	snmp_transport_setup();
+	$config['is_web']                            = false;
+	$config['config_options_array']['path_snmpget'] = '/nonexistent/snmpget';
+
+	/* the binary is not there, so the run reports a warning */
+	set_error_handler(static fn () => true);
+
+	try {
+		$result = cacti_snmp_get_multi('tcp:192.0.2.1', 'public', array('.1.3.6.1.2.1.1.1.0', '.1.3.6.1.2.1.1.3.0'), 2, '', '', '', '', '', '', 161, 200, 0);
+	} finally {
+		restore_error_handler();
+	}
+
+	expect(array_keys($result))->toBe(array('.1.3.6.1.2.1.1.1.0', '.1.3.6.1.2.1.1.3.0'));
+});
