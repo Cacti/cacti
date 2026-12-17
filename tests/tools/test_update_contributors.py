@@ -169,10 +169,11 @@ class OrderTest(unittest.TestCase):
         self.assertEqual(TOOL.activity_score([]), 0)
 
     def test_about_groups_come_first_then_score_then_the_old_order(self):
-        people = [('tie-a', 'A'), ('mention', 'Chris Bell'), ('tie-b', 'B'), ('busy', 'C'),
-                  ('dev-low', 'Jing Chen'), ('emeritus', 'Andy Blyler'), ('dev-high', 'Larry Adams')]
+        people = [('tie-a', 'A'), ('mention', 'Cy'), ('tie-b', 'B'), ('busy', 'C'),
+                  ('dev-low', 'Bo'), ('emeritus', 'Al'), ('dev-high', 'Di')]
         config = {'contributors': [{'login': login, 'name': name} for login, name in people]}
-        TOOL.order_contributors(config, {'busy': 99.0, 'dev-low': 1.0, 'dev-high': 2.0, 'tie-a': 1.0, 'tie-b': 1.0})
+        with mock.patch.object(TOOL, 'about_groups', return_value=[{'Al'}, {'Bo', 'Di'}, {'Cy'}]):
+            TOOL.order_contributors(config, {'busy': 99.0, 'dev-low': 1.0, 'dev-high': 2.0, 'tie-a': 1.0, 'tie-b': 1.0})
         self.assertEqual([c['login'] for c in config['contributors']],
                          ['emeritus', 'dev-high', 'dev-low', 'mention', 'busy', 'tie-a', 'tie-b'])
 
