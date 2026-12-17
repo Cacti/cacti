@@ -31,12 +31,87 @@ test('include/csrf.php no longer loads the fork', function () use ($root) {
 	expect($src)->not->toContain('csrf-conf.php');
 });
 
-test('the deprecated procedural surface still exists', function () use ($root) {
-	$src = file_get_contents($root . '/include/csrf.php');
+/**
+ * Load include/csrf.php in a fresh process and report what it defines.
+ *
+ * Other tests in the suite declare their own csrf_guard(), csrf_get_tokens() and
+ * csrf_require_post() stand-ins, so the real facade cannot be loaded into the
+ * Pest process without a redeclaration fatal or a false positive.
+ *
+ * @param array<int, string> $names Function names to look up after the load.
+ *
+ * @return array{defined: array<string, bool>, behaviour: array<string, mixed>}
+ */
+function csrf_facade_load_surface(array $names) : array {
+	$root = dirname(__DIR__, 4);
+	$code = <<<'PHP'
+		define('CACTI_PATH_INCLUDE', $argv[1] . '/include');
+		define('CACTI_PATH_LIBRARY', $argv[1] . '/lib');
+		define('CACTI_WEB', false);
+		define('POLLER_VERBOSITY_DEBUG', 5);
+		function cacti_log() { return false; }
+		require CACTI_PATH_INCLUDE . '/csrf.php';
+		$defined = [];
+		foreach (json_decode($argv[2], true) as $name) {
+			$defined[$name] = function_exists($name);
+		}
+		$file = sys_get_temp_dir() . '/cacti-csrf-' . bin2hex(random_bytes(4));
+		$free = csrf_writable($file) && !file_exists($file);
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+		$behaviour = [
+			'secret'        => csrf_generate_secret(),
+			'secret_again'  => csrf_generate_secret(),
+			'empty_path'    => csrf_writable(''),
+			'missing_dir'   => csrf_writable(sys_get_temp_dir() . '/cacti-csrf-missing-dir/x'),
+			'free_path'     => $free,
+			'dir_resolves'  => csrf_secret_file_path(sys_get_temp_dir()),
+			'get_fatal'     => csrf_check(),
+			'get_non_fatal' => csrf_check(false),
+		];
+		print json_encode(['defined' => $defined, 'behaviour' => $behaviour]);
+		PHP;
 
-	foreach (['csrf_guard', 'csrf_get_tokens', 'csrf_check', 'csrf_check_tokens', 'csrf_conf', 'csrf_startup', 'csrf_error_callback', 'csrf_get_secret', 'csrf_generate_secret', 'csrf_writable', 'csrf_log'] as $fn) {
-		expect($src)->toContain('function ' . $fn . '(');
+	$process = proc_open([PHP_BINARY, '-r', $code, $root, json_encode($names)], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root);
+
+	if (!is_resource($process)) {
+		throw new RuntimeException('Unable to start the CSRF surface probe');
 	}
+
+	$stdout = stream_get_contents($pipes[1]);
+	$stderr = stream_get_contents($pipes[2]);
+
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+	proc_close($process);
+
+	$result = json_decode((string) $stdout, true);
+
+	if (!is_array($result)) {
+		throw new RuntimeException('The CSRF surface probe failed: ' . $stdout . $stderr);
+	}
+
+	return $result;
+}
+
+test('the deprecated procedural surface still exists', function () {
+	$names  = ['csrf_guard', 'csrf_get_tokens', 'csrf_check', 'csrf_check_tokens', 'csrf_conf', 'csrf_startup', 'csrf_error_callback', 'csrf_get_secret', 'csrf_generate_secret', 'csrf_writable', 'csrf_log'];
+	$result = csrf_facade_load_surface($names);
+
+	foreach ($names as $fn) {
+		expect($result['defined'][$fn])->toBeTrue($fn . '() must keep resolving');
+	}
+
+	// the helpers that can run without a session or an exit still behave as before
+	$behaviour = $result['behaviour'];
+
+	expect($behaviour['secret'])->toMatch('/^[0-9a-f]{64}$/')
+		->and($behaviour['secret'])->not->toBe($behaviour['secret_again'])
+		->and($behaviour['empty_path'])->toBeFalse()
+		->and($behaviour['missing_dir'])->toBeFalse()
+		->and($behaviour['free_path'])->toBeTrue()
+		->and($behaviour['dir_resolves'])->toBe(rtrim(sys_get_temp_dir(), '/') . '/csrf-secret.php')
+		->and($behaviour['get_fatal'])->toBeTrue()
+		->and($behaviour['get_non_fatal'])->toBeTrue();
 });
 
 test('the installer error branch is preserved verbatim', function () use ($root) {
@@ -115,21 +190,22 @@ test('every surviving csrf_ caller still resolves', function () use ($root) {
 		$root . '/include/global.php',
 	];
 
-	$facade = file_get_contents($root . '/include/csrf.php');
-	$lib    = file_get_contents($root . '/lib/csrf.php');
-	$lib .= file_get_contents($root . '/include/csrf_refused_get.php');
-	$seen   = 0;
+	$called = [];
 
 	foreach ($callers as $caller) {
 		foreach (csrf_facade_called_functions($caller) as $fn) {
-			$seen++;
-
-			expect($facade . $lib)->toContain('function ' . $fn . '(');
+			$called[$fn][] = basename($caller);
 		}
 	}
 
-	// a scanner that silently matches nothing would pass every assertion above
-	expect($seen)->toBeGreaterThan(0);
+	// a scanner that silently matches nothing would pass every assertion below
+	expect($called)->not->toBeEmpty();
+
+	$defined = csrf_facade_load_surface(array_keys($called))['defined'];
+
+	foreach ($called as $fn => $files) {
+		expect($defined[$fn])->toBeTrue($fn . '() is called by ' . implode(', ', $files) . ' but is not defined');
+	}
 });
 
 test('the script url points at the moved asset', function () use ($root) {

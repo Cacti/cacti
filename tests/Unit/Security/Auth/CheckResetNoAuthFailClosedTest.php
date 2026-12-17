@@ -15,48 +15,101 @@
  * error that requires an administrator to reset auth_method manually.
  */
 
-$root = dirname(__DIR__, 4);
+require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
-// Pull the function verbatim from lib/auth.php so the assertions track shipped code.
-$extract = static function (string $source, string $name): string {
-	$start = strpos($source, 'function ' . $name . '(');
+/*
+ * check_reset_no_authentication() ends the request with exit, so it runs in a
+ * child PHP process. The child loads the shipped function from lib/auth.php and
+ * stubs only what it may touch: a call to any database function, or to anything
+ * else the stubs do not name, is a fatal error and fails the test.
+ */
+$probe = static function (int $auth_method): array {
+	$root   = dirname(__DIR__, 4);
+	$script = tempnam(sys_get_temp_dir(), 'check-reset-probe-');
 
-	if ($start === false) {
-		throw new RuntimeException($name . '() not found');
-	}
+	file_put_contents($script, str_replace('__ROOT__', $root, <<<'PHP'
+		<?php
+		require '__ROOT__/include/global_constants.php';
+		require '__ROOT__/tests/Helpers/SourceSlice.php';
 
-	$depth = 0;
-	$len   = strlen($source);
+		cacti_fixture_source_function('__ROOT__/lib/auth.php', 'check_reset_no_authentication', '');
 
-	for ($i = strpos($source, '{', $start); $i < $len; $i++) {
-		if ($source[$i] === '{') {
-			$depth++;
-		} elseif ($source[$i] === '}') {
-			$depth--;
+		$events   = [];
+		$returned = false;
+		$result   = null;
+		$error    = null;
+		$error_msg = null;
 
-			if ($depth === 0) {
-				return substr($source, $start, $i - $start + 1);
-			}
+		function __(string $text, mixed ...$args) : string {
+			return $text;
 		}
-	}
 
-	throw new RuntimeException($name . '() is unbalanced');
+		function cacti_log(string $message, bool $output = false, string $type = '') : void {
+			$GLOBALS['events'][] = ['log', $message, $type];
+		}
+
+		function get_client_addr() : string {
+			return '203.0.113.9';
+		}
+
+		function auth_display_custom_error_message(string $message) : void {
+			$GLOBALS['events'][] = ['display', $message];
+		}
+
+		$_SESSION = [];
+
+		register_shutdown_function(static function () : void {
+			echo json_encode([
+				'returned' => $GLOBALS['returned'],
+				'result'   => $GLOBALS['result'],
+				'events'   => $GLOBALS['events'],
+				'session'  => $_SESSION,
+				'error'    => $GLOBALS['error'],
+			]);
+		});
+
+		$result   = check_reset_no_authentication((int) $argv[1]);
+		$returned = true;
+		PHP
+	));
+
+	try {
+		return cacti_test_isolated_probe($script, [$auth_method]);
+	} finally {
+		unlink($script);
+	}
 };
 
-$body = $extract(file_get_contents($root . '/lib/auth.php'), 'check_reset_no_authentication');
+test('check_reset_no_authentication never establishes a session', function () use ($probe) {
+	$verdict = $probe(AUTH_METHOD_NONE);
 
-test('check_reset_no_authentication never establishes a session', function () use ($body) {
-	expect($body)->not->toContain('$_SESSION[SESS_USER_ID]')
-		->and($body)->not->toContain('$_SESSION[SESS_CHANGE_PASSWORD]');
+	// nothing was written to the session of the request that triggered it
+	expect($verdict['session'])->toBe([]);
 });
 
-test('check_reset_no_authentication never mutates credentials or auto-redirects', function () use ($body) {
-	expect($body)->not->toContain("password = ''")
-		->and($body)->not->toContain('auth_changepassword.php?action=force');
+test('check_reset_no_authentication never mutates credentials or auto-redirects', function () use ($probe) {
+	$verdict = $probe(AUTH_METHOD_NONE);
+
+	// any database call (the old code wiped the admin password) would be an
+	// undefined function in the child; the only events are the log and the page
+	expect(array_column($verdict['events'], 0))->toBe(['log', 'display']);
 });
 
-test('check_reset_no_authentication fails closed with an error on auth_method None', function () use ($body) {
-	expect($body)->toContain('AUTH_METHOD_NONE')
-		->and($body)->toContain('auth_display_custom_error_message')
-		->and($body)->toContain('exit;');
+test('check_reset_no_authentication fails closed with an error on auth_method None', function () use ($probe) {
+	$verdict = $probe(AUTH_METHOD_NONE);
+
+	expect($verdict['returned'])->toBeFalse()
+		->and($verdict['error'])->toBeTrue()
+		->and($verdict['events'][0][2])->toBe('AUTH')
+		->and($verdict['events'][0][1])->toContain('auth_method is set to None')
+		->and($verdict['events'][1][1])->toContain('Authentication is set to None');
+});
+
+test('check_reset_no_authentication leaves a supported auth method alone', function () use ($probe) {
+	$verdict = $probe(AUTH_METHOD_CACTI);
+
+	expect($verdict['returned'])->toBeTrue()
+		->and($verdict['result'])->toBeFalse()
+		->and($verdict['events'])->toBe([])
+		->and($verdict['session'])->toBe([]);
 });

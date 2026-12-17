@@ -18,12 +18,10 @@
  * numeric: saving 'normal' logged "contains an invalid value" and stored an empty value.
  */
 
-require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
-
-// Load only the helper: other unit tests define global stubs for lib/database.php functions.
-if (!function_exists('db_column_type_is_numeric')) {
-	cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/database.php', 'db_column_type_is_numeric', '');
-}
+require_once dirname(__DIR__, 2) . '/Helpers/UnitStubs.php';
+require_once dirname(__DIR__, 2) . '/Helpers/FakeMySQLPDO.php';
+require_once dirname(__DIR__, 3) . '/include/vendor/autoload.php';
+require_once dirname(__DIR__, 3) . '/lib/database.php';
 
 test('numeric column types are numeric', function (string $type) {
 	expect(db_column_type_is_numeric($type))->toBeTrue($type);
@@ -42,12 +40,17 @@ test('enum, set and text column types are not numeric even when their values loo
 	'varchar(20)', 'text', 'point', 'timestamp', 'date', 'char(1)', '', null,
 ]);
 
-test('sql_save decides numeric columns with db_column_type_is_numeric', function () {
-	$source = file_get_contents(dirname(__DIR__, 3) . '/lib/database.php');
-	$start  = strpos($source, 'function sql_save(');
-	$end    = strpos($source, "\nfunction ", $start + 1);
-	$body   = substr($source, $start, $end - $start);
+test('sql_save stores a word value in a column whose type only mentions a numeric word', function () {
+	$conn = new FakeMySQLPDO();
 
-	expect($body)->toContain("if (db_column_type_is_numeric(\$cols[\$key]['type'])) {")
-		->and($body)->not->toContain("strstr(\$cols[\$key]['type'], 'double')");
+	// SQLite keeps a multi-word type name as written, so this column reports the
+	// type 'enum double triple': numeric to a substring match, text to sql_save()
+	$conn->exec('CREATE TABLE mode_pick (id INTEGER PRIMARY KEY AUTOINCREMENT, mode enum double triple NOT NULL, weight double)');
+
+	sql_save(['mode' => 'normal', 'weight' => '2.5'], 'mode_pick', 'id', true, $conn);
+
+	$row = $conn->query('SELECT mode, weight FROM mode_pick')->fetch(PDO::FETCH_ASSOC);
+
+	expect($row['mode'])->toBe('normal')
+		->and((float) $row['weight'])->toBe(2.5);
 });

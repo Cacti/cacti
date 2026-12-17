@@ -154,9 +154,31 @@ test('a masked text box keeps its value and gets a button that shows it', functi
 		->and(secret_field_render(['method' => 'textbox', 'value' => 'public', 'max_length' => 100], 'snmp_community'))->not->toContain('<button');
 });
 
-test('the SNMP community is a masked field on the forms and on the settings page', function (string $file) {
-	$source = file_get_contents(dirname(__DIR__, 4) . '/include/' . $file);
+test('the SNMP community is a masked field on the forms and on the settings page', function () {
+	global $fields_snmp_item, $settings, $settings_user;
 
-	expect(preg_match("/^\t'snmp_community' => \[\n(.*?)^\t\],/ms", $source, $field))->toBe(1)
-		->and($field[1])->toMatch("/'type' +=> 'masked'/");
-})->with(['global_form.php', 'global_settings.php']);
+	$saved = [$fields_snmp_item ?? null, $settings ?? null, $settings_user ?? null];
+
+	try {
+		require dirname(__DIR__, 4) . '/include/global_arrays.php';
+		require dirname(__DIR__, 4) . '/include/global_form.php';
+		require dirname(__DIR__, 4) . '/include/global_settings.php';
+
+		$entries = [
+			'global_form.php'     => $fields_snmp_item['snmp_community'],
+			'global_settings.php' => $settings['snmp']['snmp_community'],
+		];
+
+		foreach ($entries as $file => $field) {
+			expect($field['method'])->toBe('textbox', $file)
+				->and($field['type'])->toBe('masked', $file);
+
+			// the masked type is what draw_edit_control() turns into a password input
+			$html = secret_field_render($field + ['value' => 'public-community'], 'snmp_community');
+
+			expect($html)->toStartWith("<input type='password'", $file);
+		}
+	} finally {
+		[$fields_snmp_item, $settings, $settings_user] = $saved;
+	}
+});

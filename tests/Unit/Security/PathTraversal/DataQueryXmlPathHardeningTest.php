@@ -21,100 +21,226 @@
  * token substitution.
  *
  * Two test suites:
- *   1. Source-scan: verifies the guard structure is textually present.
+ *   1. Behaviour: runs get_data_query_array() against real files, inside and
+ *      outside CACTI_PATH_BASE, and checks the result and the logs.
  *   2. Runtime boundary: exercises the guard logic in isolation using a real
- *      temporary directory tree, providing actual execution-path coverage.
+ *      temporary directory tree.
  */
 
 // ---------------------------------------------------------------------------
-// Source-scan suite (secondary lint — does NOT substitute for runtime tests)
+// Behaviour suite — runs get_data_query_array() against real files
 // ---------------------------------------------------------------------------
 
-$src = file_get_contents(__DIR__ . '/../../../../lib/data_query.php');
+require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
+require_once dirname(__DIR__, 4) . '/lib/data_query.php';
 
-test('get_data_query_array checks file existence before calling realpath', function () use ($src) {
-	expect($src)->toContain('file_exists($xml_file_path)');
+/** Log lines get_data_query_array() wrote to cacti.log. */
+function dqHardeningLog(object $test): string {
+	return (string) file_get_contents($test->logfile);
+}
+
+/** Debug lines the data query timer recorded for the page. */
+function dqHardeningDebug(): string {
+	return implode(" | ", $_SESSION['debug_log']['data_query'] ?? []);
+}
+
+/** Runs get_data_query_array() for a query whose xml_path is $xml_path. */
+function dqHardeningRun(object $test, string $xml_path): array {
+	global $database_sessions, $database_hostname, $database_port, $database_default, $data_query_xml_arrays;
+
+	$test->conn->exec('DELETE FROM snmp_query');
+	$test->conn->prepare('INSERT INTO snmp_query (id, xml_path) VALUES (1, ?)')->execute([$xml_path]);
+
+	$data_query_xml_arrays = [];
+
+	return get_data_query_array(1);
+}
+
+beforeEach(function () {
+	global $config, $database_sessions, $database_hostname, $database_port, $database_default;
+
+	$this->saveGlobals('data_query_xml_arrays', 'query_debug_timer', 'query_debug_start');
+
+	$this->conn = new FakeMySQLPDO();
+	$this->conn->exec('CREATE TABLE snmp_query (id INTEGER PRIMARY KEY, xml_path TEXT)');
+	$database_sessions["$database_hostname:$database_port:$database_default"] = $this->conn;
+
+	$this->logfile = tempnam(sys_get_temp_dir(), 'dq-hardening-log-');
+	$this->cleanup = [$this->logfile];
+
+	$config[OPTIONS_CLI]['path_cactilog']          = $this->logfile;
+	$config[OPTIONS_CLI]['log_destination']        = 1;
+	$config[OPTIONS_CLI]['selective_debug']        = '';
+	$config[OPTIONS_CLI]['selective_plugin_debug'] = '';
+	$config[OPTIONS_CLI]['log_verbosity']          = POLLER_VERBOSITY_LOW;
+	$config[OPTIONS_CLI]['path_snmpget']           = '/usr/bin/snmpget';
+	$config[OPTIONS_CLI]['path_php_binary']        = '/usr/bin/php';
+
+	// debug_log_insert() records into the session when there is one
+	$_SESSION = [];
+
+	// a data query definition that is valid, so a broken guard returns it
+	$this->validXml = file_get_contents(dirname(__DIR__, 4) . '/resource/snmp_queries/interface.xml');
 });
 
-test('get_data_query_array calls realpath on the resolved xml_file_path', function () use ($src) {
-	expect($src)->toContain('realpath($xml_file_path)');
+afterEach(function () {
+	foreach ($this->cleanup as $path) {
+		if (is_link($path) || is_file($path)) {
+			unlink($path);
+		} elseif (is_dir($path)) {
+			rmdir($path);
+		}
+	}
+
+	$this->restoreGlobals();
 });
 
-test('get_data_query_array calls realpath on CACTI_PATH_BASE for boundary anchor', function () use ($src) {
-	expect($src)->toContain('realpath(CACTI_PATH_BASE)');
+test('a data query xml inside the Cacti base is loaded', function () {
+	$result = dqHardeningRun($this, '<path_cacti>/resource/snmp_queries/interface.xml');
+
+	expect($result)->not->toBe([])
+		->and(dqHardeningLog($this))->not->toContain('SECURITY');
 });
 
-test('realpath boundary check uses str_starts_with with DIRECTORY_SEPARATOR', function () use ($src) {
-	expect($src)->toContain('str_starts_with($resolved . DIRECTORY_SEPARATOR, rtrim($allowed_base, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)');
+test('get_data_query_array checks file existence before calling realpath', function () {
+	// a missing file is reported as missing, not as a SECURITY boundary hit
+	$result = dqHardeningRun($this, '<path_cacti>/resource/snmp_queries/no-such-file.xml');
+
+	expect($result)->toBe([])
+		->and(dqHardeningDebug())->toContain('Could not find data query XML file at')
+		->and(dqHardeningDebug())->not->toContain('outside Cacti base')
+		->and(dqHardeningLog($this))->not->toContain('outside Cacti base');
 });
 
-test('file_exists check precedes realpath boundary check', function () use ($src) {
-	$exists_pos   = strpos($src, 'file_exists($xml_file_path)');
-	$realpath_pos = strpos($src, 'realpath($xml_file_path)');
-
-	expect($exists_pos)->not->toBeFalse()
-		->and($realpath_pos)->not->toBeFalse()
-		->and($exists_pos)->toBeLessThan($realpath_pos);
+test('an empty xml_path is refused as a missing file', function () {
+	expect(dqHardeningRun($this, ''))->toBe([])
+		->and(dqHardeningDebug())->toContain('Could not find data query XML file at');
 });
 
-test('$allowed_base is initialised with realpath() before the boundary comparison uses it', function () use ($src) {
-	// Guards against symlink-diverged installs where CACTI_PATH_BASE is a symlink:
-	// if $allowed_base were set from the raw constant, $resolved (canonicalized)
-	// and $allowed_base would diverge, blocking every legitimate path.
-	$init_pos    = strpos($src, '$allowed_base = realpath(');
+test('get_data_query_array returns empty array when xml_path resolves outside base', function () {
+	// the file exists and is a valid definition, so only the boundary refuses it
+	$outside = tempnam(sys_get_temp_dir(), 'dq-outside-');
+	file_put_contents($outside, $this->validXml);
+	$this->cleanup[] = $outside;
+
+	expect(dqHardeningRun($this, $outside))->toBe([]);
+});
+
+test('a ../ path that climbs out of the base is refused, one that stays inside is loaded', function () {
+	$outside = tempnam(sys_get_temp_dir(), 'dq-outside-');
+	file_put_contents($outside, $this->validXml);
+	$this->cleanup[] = $outside;
+
+	$base     = realpath(CACTI_PATH_BASE);
+	$depth    = substr_count(trim($base, '/'), '/') + 1;
+	$climbing = '<path_cacti>/resource/' . str_repeat('../', $depth + 1) . ltrim($outside, '/');
+
+	expect(file_exists(str_replace('<path_cacti>', CACTI_PATH_BASE, $climbing)))->toBeTrue()
+		->and(dqHardeningRun($this, $climbing))->toBe([])
+		->and(dqHardeningLog($this))->toContain('SECURITY: data query XML path outside Cacti base:');
+
+	expect(dqHardeningRun($this, '<path_cacti>/resource/snmp_queries/../snmp_queries/interface.xml'))->not->toBe([]);
+});
+
+test('a path that only shares the base as a string prefix is refused', function () {
+	// <base>-sibling/x.xml starts with the base but is not inside it
+	$base    = rtrim((string) realpath(CACTI_PATH_BASE), '/');
+	$sibling = $base . '-dq-sibling-' . bin2hex(random_bytes(4));
+
+	if (!@mkdir($sibling)) {
+		$this->markTestSkipped('The directory beside the Cacti base is not writable.');
+	}
+
+	$this->cleanup[] = $sibling;
+	$file            = $sibling . '/interface.xml';
+	file_put_contents($file, $this->validXml);
+	array_unshift($this->cleanup, $file);
+
+	expect(dqHardeningRun($this, $file))->toBe([]);
+});
+
+test('a symlink inside the base that points outside it is refused', function () {
+	$outside = tempnam(sys_get_temp_dir(), 'dq-outside-');
+	file_put_contents($outside, $this->validXml);
+	$this->cleanup[] = $outside;
+
+	$link = CACTI_PATH_BASE . '/cache/dq-link-' . bin2hex(random_bytes(4)) . '.xml';
+
+	if (!@symlink($outside, $link)) {
+		$this->markTestSkipped('The cache directory is not writable.');
+	}
+
+	array_unshift($this->cleanup, $link);
+
+	expect(dqHardeningRun($this, '<path_cacti>/cache/' . basename($link)))->toBe([]);
+});
+
+test('boundary check writes to the persistent SECURITY audit log and the debug timer', function () {
+	$outside = tempnam(sys_get_temp_dir(), 'dq-outside-');
+	file_put_contents($outside, $this->validXml);
+	$this->cleanup[] = $outside;
+
+	dqHardeningRun($this, $outside);
+
+	expect(dqHardeningLog($this))->toContain('SECURITY: data query XML path outside Cacti base: ' . $outside)
+		->and(dqHardeningDebug())->toContain('SECURITY: data query XML path outside Cacti base:');
+});
+
+test('log message uses the sanitised path so a crafted xml_path cannot forge log lines', function () {
+	$outside = sys_get_temp_dir() . '/dq-forge-' . bin2hex(random_bytes(4)) . "\nFORGED: entry\r\tx.xml";
+	file_put_contents($outside, $this->validXml);
+	$this->cleanup[] = $outside;
+
+	expect(dqHardeningRun($this, $outside))->toBe([]);
+
+	$log = dqHardeningLog($this);
+
+	// the line break is written out, so the forgery stays inside one log line
+	expect($log)->toContain('\\nFORGED: entry\\r')
+		->and(preg_match('/^FORGED/m', $log))->toBe(0)
+		->and(substr_count($log, 'FORGED'))->toBe(1);
+});
+
+test('file_exists early-return log uses the sanitised path', function () {
+	$missing = '<path_cacti>/resource/dq-missing' . "\nFORGED\r.xml";
+
+	expect(dqHardeningRun($this, $missing))->toBe([])
+		->and(dqHardeningDebug())->toContain('dq-missing\\nFORGED\\r.xml')
+		->and(dqHardeningDebug())->not->toContain("\n");
+});
+
+test('a null byte in xml_path is rejected before any filesystem call', function () {
+	expect(dqHardeningRun($this, "<path_cacti>/resource/snmp_queries/interface.xml\0.png"))->toBe([])
+		->and(dqHardeningLog($this))->toContain('SECURITY: Null byte in data query XML path rejected');
+});
+
+test('a directory inside the base is refused instead of read', function () {
+	expect(dqHardeningRun($this, '<path_cacti>/resource/snmp_queries'))->toBe([])
+		->and(dqHardeningLog($this))->toContain('SECURITY: data query XML path is not a file:');
+});
+
+test('raw $xml_file_path is not used for any file read after boundary check', function () {
+	// The read uses the canonical path the guard validated. Swapping a symlink
+	// between the check and the read cannot be staged from a test, so the absence
+	// of a read through the raw path is only visible in the source text.
+	$src = file_get_contents(dirname(__DIR__, 4) . '/lib/data_query.php');
+
+	expect($src)->not->toContain('file($xml_file_path)');
+});
+
+test('the base is canonicalised with realpath before the boundary comparison', function () {
+	// Guards symlink-diverged installs where CACTI_PATH_BASE is a symlink: if
+	// $allowed_base were the raw constant, it and the canonical $resolved would
+	// diverge and every legitimate path would be refused. CACTI_PATH_BASE is a
+	// constant, so a symlinked base cannot be staged in-process; only the
+	// source shows the canonicalisation.
+	$src         = file_get_contents(dirname(__DIR__, 4) . '/lib/data_query.php');
+	$init_pos    = strpos($src, '$allowed_base = realpath(CACTI_PATH_BASE)');
 	$compare_pos = strpos($src, 'str_starts_with($resolved . DIRECTORY_SEPARATOR, rtrim($allowed_base,');
 
 	expect($init_pos)->not->toBeFalse()
 		->and($compare_pos)->not->toBeFalse()
 		->and($init_pos)->toBeLessThan($compare_pos);
-});
-
-test('get_data_query_array returns empty array when xml_path resolves outside base', function () use ($src) {
-	$guard_pos = strpos($src, '!str_starts_with($resolved . DIRECTORY_SEPARATOR, rtrim($allowed_base, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)');
-	// After the TOCTOU fix, the actual I/O uses the validated $resolved path, not the raw $xml_file_path.
-	$file_pos  = strpos($src, 'file($resolved)');
-
-	expect($guard_pos)->not->toBeFalse()
-		->and($file_pos)->not->toBeFalse()
-		->and($guard_pos)->toBeLessThan($file_pos);
-});
-
-test('boundary check writes to the persistent SECURITY audit log', function () use ($src) {
-	expect($src)->toContain("cacti_log('SECURITY: data query XML path outside Cacti base:");
-});
-
-test('boundary check logs a SECURITY message to the debug timer', function () use ($src) {
-	expect($src)->toContain("'SECURITY: data query XML path outside Cacti base:");
-});
-
-test('log message uses $safe_path not raw $xml_file_path to prevent log injection', function () use ($src) {
-	// $safe_path must appear in the cacti_log call; raw concatenation of $xml_file_path must not.
-	$log_pos       = strpos($src, "cacti_log('SECURITY: data query XML path outside Cacti base: '");
-	$safe_pos      = strpos($src, '$safe_path', $log_pos ?: 0);
-	$raw_concat    = strpos($src, '. $xml_file_path', $log_pos ?: 0);
-	$newline_strip = strpos($src, 'str_replace(["\r", "\n"], [\'\\\\r\', \'\\\\n\'], $xml_file_path)');
-
-	expect($log_pos)->not->toBeFalse()
-		->and($safe_pos)->not->toBeFalse()
-		->and($raw_concat)->toBeFalse()
-		->and($newline_strip)->not->toBeFalse();
-});
-
-test('file_exists early-return log uses $safe_path not raw $xml_file_path', function () use ($src) {
-	// $safe_path must be defined before the file_exists check so both early-return
-	// paths (missing file and boundary violation) sanitise log output consistently.
-	// Window of 80 chars covers just the tail of the log call (ends ~25 chars
-	// past the search string) without reaching realpath($xml_file_path) ~150
-	// chars later.
-	$safe_def   = strpos($src, '$safe_path');
-	$exists_log = strpos($src, "Could not find data query XML file at");
-	$block      = substr($src, $exists_log ?: 0, 80);
-	$raw_in_log = strpos($block, '$xml_file_path)');
-
-	expect($safe_def)->not->toBeFalse()
-		->and($exists_log)->not->toBeFalse()
-		->and($safe_def)->toBeLessThan($exists_log)
-		->and($raw_in_log)->toBeFalse();
 });
 
 // ---------------------------------------------------------------------------
@@ -412,17 +538,6 @@ test('path with trailing slash inside base is allowed after realpath normalises 
 	expect($result)->toBeTrue();
 });
 
-// --- source scan: is_file guard ---
-
-test('get_data_query_array checks is_file before calling file() to reject directories', function () use ($src) {
-	$isfile_pos = strpos($src, 'is_file($resolved)');
-	$read_pos   = strpos($src, 'file($resolved)');
-
-	expect($isfile_pos)->not->toBeFalse()
-		->and($read_pos)->not->toBeFalse()
-		->and($isfile_pos)->toBeLessThan($read_pos);
-});
-
 // --- edge case: directory that resolves within allowed base ---
 
 test('directory inside base is allowed by boundary check (is_file guard in production rejects it)', function () {
@@ -573,26 +688,4 @@ test('CACTI_PATH_BASE with spaces in directory name: out-of-bounds path is block
 	rmdir($tmp);
 
 	expect($result)->toBeFalse();
-});
-
-// --- TOCTOU mitigation: all post-boundary I/O uses the canonical $resolved path ---
-
-test('is_file check after boundary guard uses $resolved not raw $xml_file_path', function () use ($src) {
-	// Between file_exists() and the final file() read, a symlink swap could
-	// redirect I/O to a different target. Using $resolved (the realpath()-
-	// canonicalised path) for every subsequent operation closes this window:
-	// the path passed to is_file() must be the same value that passed the guard.
-	$boundary_pos = strpos($src, '!str_starts_with($resolved . DIRECTORY_SEPARATOR');
-	$isfile_pos   = strpos($src, 'is_file($resolved)');
-
-	expect($boundary_pos)->not->toBeFalse()
-		->and($isfile_pos)->not->toBeFalse()
-		->and($isfile_pos)->toBeGreaterThan($boundary_pos);
-});
-
-test('raw $xml_file_path is not used for any file read after boundary check', function () use ($src) {
-	// Confirmed absence of file($xml_file_path) ensures that even if a symlink
-	// is swapped between the boundary check and the read, the I/O path cannot
-	// diverge from the path that was validated.
-	expect($src)->not->toContain('file($xml_file_path)');
 });

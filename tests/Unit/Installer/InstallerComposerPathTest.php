@@ -23,18 +23,14 @@
  */
 
 test('path_composer setting exists with binary filepath validation', function () {
-	$src = file_get_contents(__DIR__ . '/../../../include/global_settings.php');
-	expect($src)->not->toBeFalse('Failed to read include/global_settings.php');
+	require __DIR__ . '/../../../include/global_settings.php';
 
-	$pos = strpos($src, "'path_composer'");
-	expect($pos)->not->toBeFalse('path_composer setting must exist');
+	expect($settings['path'])->toHaveKey('path_composer');
 
-	// tolerant of alignment: scan the setting block up to the next path_ entry
-	$end   = strpos($src, "'path_fping'", $pos);
-	$block = substr($src, $pos, ($end === false ? 1000 : $end - $pos));
+	$field = $settings['path']['path_composer'];
 
-	expect($block)->toMatch("/'method'\s*=>\s*'filepath'/", 'path_composer must use the filepath method')
-		->and(preg_match("/'file_type'\s*=>\s*'binary'/", $block))->toBe(1, 'path_composer must be a binary file type');
+	expect($field['method'])->toBe('filepath', 'path_composer must use the filepath method')
+		->and($field['file_type'])->toBe('binary', 'path_composer must be a binary file type');
 });
 
 test('installer seeds path_composer as optional', function () {

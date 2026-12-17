@@ -57,10 +57,57 @@ test('archive entries are contained before they are written', function () {
 	expect($guard)->toBeLessThan($write);
 });
 
-test('the containment helpers live in lib/functions.php', function () {
-	expect(file_get_contents(dirname(__DIR__, 3) . '/lib/functions.php'))
-		->toContain('function validate_relative_path_within')
-		->toContain('function cacti_path_is_within');
+test('the containment helpers accept paths inside the base and reject paths outside it', function () {
+	$root = sys_get_temp_dir() . '/cacti_containment_' . bin2hex(random_bytes(4));
+	$base = $root . '/staging';
+
+	mkdir($base . '/sub', 0o777, true);
+	mkdir($root . '/outside', 0o777, true);
+	touch($base . '/sub/inside.php');
+	touch($root . '/outside/outside.php');
+	symlink($root . '/outside', $base . '/pivot');
+
+	try {
+		$real = realpath($base);
+
+		// validate_relative_path_within(): an existing and a not-yet-created entry resolve below the base
+		expect(validate_relative_path_within('sub/inside.php', $base))->toBe($real . '/sub/inside.php')
+			->and(validate_relative_path_within('sub/new/entry.php', $base))->toBe($real . '/sub/new/entry.php');
+
+		// traversal, absolute, drive-letter, empty, NUL and symlink-pivot entries are refused
+		foreach (['../outside/outside.php', 'sub/../../outside/outside.php', '/etc/passwd', 'C:/x.php', 'sub//x.php', './x.php', '', "sub/x\0.php", 'pivot/outside.php'] as $entry) {
+			expect(validate_relative_path_within($entry, $base))->toBeFalse($entry);
+		}
+
+		expect(validate_relative_path_within(['sub'], $base))->toBeFalse()
+			->and(validate_relative_path_within('sub/x.php', $root . '/missing'))->toBeFalse();
+
+		// cacti_path_is_within(): the base itself and entries below it are in, siblings and prefixes are out
+		expect(cacti_path_is_within($base . '/sub/inside.php', $base))->toBeTrue()
+			->and(cacti_path_is_within($base, $base))->toBeTrue()
+			->and(cacti_path_is_within($root . '/outside/outside.php', $base))->toBeFalse()
+			->and(cacti_path_is_within($base . '/sub/../../outside/outside.php', $base))->toBeFalse()
+			->and(cacti_path_is_within($base . '/pivot/outside.php', $base))->toBeFalse()
+			->and(cacti_path_is_within($base . '/sub/missing.php', $base))->toBeFalse();
+
+		// a sibling whose name starts with the base name must not pass a prefix check
+		mkdir($base . '-evil');
+		touch($base . '-evil/x.php');
+
+		expect(cacti_path_is_within($base . '-evil/x.php', $base))->toBeFalse();
+	} finally {
+		foreach ([$base . '/pivot', $base . '/sub/inside.php', $root . '/outside/outside.php', $base . '-evil/x.php'] as $file) {
+			if (is_link($file) || is_file($file)) {
+				unlink($file);
+			}
+		}
+
+		foreach ([$base . '/sub', $base, $base . '-evil', $root . '/outside', $root] as $dir) {
+			if (is_dir($dir)) {
+				rmdir($dir);
+			}
+		}
+	}
 });
 
 test('repository url requires https unless http is allowed for a lab mirror', function () : void {

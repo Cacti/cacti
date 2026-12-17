@@ -20,51 +20,125 @@
  * correct password on a locked account.
  */
 
-$localAuthSrc = file_get_contents(dirname(__DIR__, 4) . '/lib/Auth/LocalAuthLoginProvider.php');
+use Cacti\Auth\LocalAuthLoginProvider;
 
-function _local_auth_fn_body(string $src, string $fn): string {
-	$start = strpos($src, "function $fn(");
-	expect($start)->not->toBeFalse();
+require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
+require_once dirname(__DIR__, 4) . '/lib/auth.php';
 
-	$depth = 0;
-	$len   = strlen($src);
+/** An old, cheap bcrypt hash that the configured algorithm wants to replace. */
+function rehash_scope_old_hash(string $password): string {
+	return password_hash($password, PASSWORD_BCRYPT, ['cost' => 4]);
+}
 
-	for ($i = strpos($src, '{', $start); $i < $len; $i++) {
-		if ($src[$i] === '{') {
-			$depth++;
-		} elseif ($src[$i] === '}') {
-			$depth--;
+function rehash_scope_stored(FakeMySQLPDO $db, int $id): string {
+	$statement = $db->prepare('SELECT password FROM user_auth WHERE id = ?');
+	$statement->execute([$id]);
 
-			if ($depth === 0) {
-				return substr($src, $start, $i - $start + 1);
-			}
+	return (string) $statement->fetchColumn();
+}
+
+beforeEach(function () {
+	global $database_sessions, $database_hostname, $database_port, $database_default, $error, $error_msg;
+
+	$this->saveGlobals('error', 'error_msg');
+
+	$this->key      = "$database_hostname:$database_port:$database_default";
+	$this->previous = $database_sessions[$this->key] ?? null;
+	$this->db       = new FakeMySQLPDO();
+	$this->db->exec("CREATE TABLE user_auth (id INTEGER PRIMARY KEY, username TEXT, password TEXT, realm INTEGER DEFAULT 0,
+		enabled TEXT, lastlogin INTEGER DEFAULT -1, lastchange INTEGER DEFAULT -1, must_change_password TEXT DEFAULT '',
+		password_change TEXT DEFAULT 'on', lastfail INTEGER DEFAULT 0, failed_attempts INTEGER DEFAULT 0,
+		locked TEXT DEFAULT '', reset_perms INTEGER DEFAULT 0, disabled_reason TEXT NOT NULL DEFAULT '')");
+	$this->db->exec('CREATE TABLE user_auth_cache (user_id INTEGER, token TEXT)');
+
+	// db_check_password_length() asks MySQL's information_schema how wide the
+	// password column is before it rewrites a hash; give sqlite that answer.
+	$this->db->exec("ATTACH DATABASE ':memory:' AS information_schema");
+	$this->db->exec('CREATE TABLE information_schema.columns (TABLE_SCHEMA TEXT, TABLE_NAME TEXT, COLUMN_NAME TEXT, CHARACTER_MAXIMUM_LENGTH INTEGER)');
+	$this->db->exec("INSERT INTO information_schema.columns VALUES ('cacti', 'user_auth', 'password', 256)");
+	$this->db->sqliteCreateFunction('SCHEMA', static fn () : string => 'cacti', 0);
+
+	// realm 0 is the local account; realm 3 is a same-named account of another realm
+	$insert = $this->db->prepare('INSERT INTO user_auth (id, username, password, realm, enabled, locked) VALUES (?, ?, ?, ?, ?, ?)');
+	$insert->execute([1, 'rehash', rehash_scope_old_hash('local-secret'), 0, 'on', '']);
+	$insert->execute([2, 'rehash', rehash_scope_old_hash('other-realm-secret'), 3, 'on', '']);
+
+	$this->otherRealmHash = rehash_scope_stored($this->db, 2);
+	$this->oldLocalHash   = rehash_scope_stored($this->db, 1);
+
+	$database_sessions[$this->key] = $this->db;
+
+	foreach (['secpass_expireaccount' => '0', 'secpass_forceold' => '', 'secpass_lockfailed' => '3'] as $name => $value) {
+		$GLOBALS['config'][OPTIONS_CLI][$name] = $value;
+	}
+
+	$error = false;
+
+	expect(compat_password_needs_rehash($this->oldLocalHash, PASSWORD_DEFAULT))->toBeTrue();
+});
+
+afterEach(function () {
+	global $database_sessions;
+
+	if ($this->previous === null) {
+		unset($database_sessions[$this->key]);
+	} else {
+		$database_sessions[$this->key] = $this->previous;
+	}
+
+	$this->restoreGlobals();
+});
+
+test('the rehash update is scoped to realm 0', function () {
+	$result = (new LocalAuthLoginProvider())->authenticate('rehash', 'local-secret');
+
+	expect($result->success)->toBeTrue();
+
+	$rehashed = rehash_scope_stored($this->db, 1);
+
+	// the local row now carries a current hash of the same password
+	expect($rehashed)->not->toBe($this->oldLocalHash)
+		->and(compat_password_needs_rehash($rehashed, PASSWORD_DEFAULT))->toBeFalse()
+		->and(compat_password_verify('local-secret', $rehashed))->toBeTrue()
+		// the same-named account of another realm is left alone
+		->and(rehash_scope_stored($this->db, 2))->toBe($this->otherRealmHash);
+});
+
+test('rehash only runs after a successful login, without a second verify', function (string $case) {
+	global $error;
+
+	if ($case === 'wrong password') {
+		$password = 'not-the-password';
+	} else {
+		$password = 'local-secret';
+
+		if ($case === 'locked account') {
+			$this->db->exec("UPDATE user_auth SET locked = 'on' WHERE id = 1");
+		} else {
+			$this->db->exec("UPDATE user_auth SET enabled = '' WHERE id = 1");
 		}
 	}
 
-	expect(false)->toBeTrue("$fn() is unbalanced");
-}
+	$result = (new LocalAuthLoginProvider())->authenticate('rehash', $password);
 
-test('the rehash update is scoped to realm 0', function () use ($localAuthSrc) {
-	$body = _local_auth_fn_body($localAuthSrc, 'rehashIfNeeded');
+	// a refused login neither signs in nor rewrites any stored hash
+	expect($result->success)->toBeFalse()
+		->and($error)->toBeTrue()
+		->and(rehash_scope_stored($this->db, 1))->toBe($this->oldLocalHash)
+		->and(rehash_scope_stored($this->db, 2))->toBe($this->otherRealmHash);
+})->with(['wrong password', 'locked account', 'disabled account']);
 
-	expect($body)->toContain('SET password = ?');
-	expect($body)->toMatch('/UPDATE user_auth\s+SET password = \?\s+WHERE username = \?\s+AND realm = 0/');
-});
+test('the rehash does not verify the password a second time or re-read the hash', function () {
+	// Neither is visible in a result: a second verify of a password already
+	// accepted cannot change the outcome, and a re-read returns the same hash.
+	// Only the source shows the helper no longer does either.
+	$source = file_get_contents(dirname(__DIR__, 4) . '/lib/Auth/LocalAuthLoginProvider.php');
+	$start  = strpos($source, 'function rehashIfNeeded(');
 
-test('rehash only runs after a successful login, without a second verify', function () use ($localAuthSrc) {
-	$authenticateBody = _local_auth_fn_body($localAuthSrc, 'authenticate');
+	expect($start)->not->toBeFalse();
 
-	// verifyCredential() failure returns before rehashIfNeeded() is ever called
-	$guard  = strpos($authenticateBody, '!cacti_sizeof($user)');
-	$rehash = strpos($authenticateBody, 'rehashIfNeeded(');
-	expect($guard)->not->toBeFalse();
-	expect($rehash)->not->toBeFalse();
-	expect($guard)->toBeLessThan($rehash);
+	$body = substr($source, $start);
 
-	$rehashBody = _local_auth_fn_body($localAuthSrc, 'rehashIfNeeded');
-
-	// the redundant second password verification is gone
-	expect($rehashBody)->not->toContain('compat_password_verify(');
-	// and it no longer re-reads the hash it already has from verifyCredential()
-	expect($rehashBody)->not->toContain("db_fetch_cell_prepared('SELECT password");
+	expect($body)->not->toContain('compat_password_verify(')
+		->and($body)->not->toContain("db_fetch_cell_prepared('SELECT password");
 });

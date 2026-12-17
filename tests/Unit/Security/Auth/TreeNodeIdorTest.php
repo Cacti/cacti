@@ -20,52 +20,68 @@
  * bailing out before any write when the caller may not touch the tree.
  */
 
-$src = file_get_contents(dirname(__DIR__, 4) . '/lib/api_tree.php');
-expect($src)->toBeString();
+require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
+require_once dirname(__DIR__, 4) . '/lib/api_tree.php';
 
-function _tree_fn_body(string $src, string $fn) : string {
-	$start = strpos($src, "function $fn(");
-	expect($start)->not->toBeFalse();
-	$end = strpos($src, "\nfunction ", $start + 1);
+/*
+ * Each writer runs against a database holding one node in tree 5. No session
+ * user is signed in, so is_tree_allowed() refuses every tree without a query
+ * and caches the refusal in $_SESSION[SESS_TREE_PERMS]. A writer that went past
+ * either guard would add, delete or rename the node.
+ */
+beforeEach(function () : void {
+	global $database_sessions, $database_hostname, $database_port, $database_default;
 
-	return substr($src, $start, ($end === false ? strlen($src) : $end) - $start);
+	$this->db = new FakeMySQLPDO();
+
+	// the tree write lock is a MySQL named lock; grant it, so a writer that got
+	// past the guards would reach its write instead of stopping at the lock
+	foreach (['GET_LOCK' => fn () => 1, 'RELEASE_LOCK' => fn () => 1, 'SHA1' => 'sha1', 'DATABASE' => fn () => 'cacti', 'CONCAT' => fn (...$parts) => implode('', $parts)] as $name => $callback) {
+		$this->db->sqliteCreateFunction($name, $callback);
+	}
+	$this->db->exec('CREATE TABLE graph_tree (id INTEGER PRIMARY KEY, name TEXT, user_id INTEGER, locked INTEGER, sequence INTEGER)');
+	$this->db->exec('CREATE TABLE graph_tree_items (id INTEGER PRIMARY KEY, parent INTEGER, position INTEGER, graph_tree_id INTEGER, local_graph_id INTEGER, title TEXT, host_id INTEGER, site_id INTEGER, host_grouping_type INTEGER, sort_children_type INTEGER, graph_regex TEXT, host_regex TEXT)');
+	$this->db->exec("INSERT INTO graph_tree (id, name, user_id, locked, sequence) VALUES (5, 'other user', 2, 0, 1)");
+	$this->db->exec("INSERT INTO graph_tree_items (id, parent, position, graph_tree_id, local_graph_id, title, host_id, site_id) VALUES (7, 0, 1, 5, 0, 'keep', 0, 0)");
+
+	// CactiTestCase restores the connection and the session this replaces
+	$database_sessions["$database_hostname:$database_port:$database_default"] = $this->db;
+
+	unset($_SESSION[SESS_USER_ID], $_SESSION[SESS_TREE_PERMS]);
+});
+
+/** Run one writer on a tree and return the tree's items afterwards. */
+function tree_idor_call(FakeMySQLPDO $db, string $fn, int $tree_id) : array {
+	ob_start();
+
+	try {
+		match ($fn) {
+			'api_tree_create_node' => api_tree_create_node($tree_id, '0', 0, 'added'),
+			'api_tree_delete_node' => api_tree_delete_node($tree_id, 'tbranch:7'),
+			'api_tree_rename_node' => api_tree_rename_node($tree_id, 'tbranch:7', 'renamed'),
+		};
+	} finally {
+		ob_end_clean();
+	}
+
+	return $db->query('SELECT id, title FROM graph_tree_items ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
 }
 
-// the first statement that writes tree data in each function
-dataset('tree writers', [
-	'api_tree_create_node' => ['api_tree_create_node', 'return false;', 'sql_save('],
-	'api_tree_delete_node' => ['api_tree_delete_node', 'return;',       'db_execute'],
-	'api_tree_rename_node' => ['api_tree_rename_node', 'return;',       'db_execute'],
-]);
+dataset('tree writers', ['api_tree_create_node', 'api_tree_delete_node', 'api_tree_rename_node']);
 
-test('the tree writer refuses trees the user may not access', function (string $fn, string $bail, string $sink) use ($src) {
-	$body = _tree_fn_body($src, $fn);
+test('the tree writer refuses trees the user may not access', function (string $fn) {
+	expect(tree_idor_call($this->db, $fn, 5))->toBe([['id' => 7, 'title' => 'keep']]);
 
-	// the permission guard exists and bails immediately inside its own block,
-	// so an unrelated early return elsewhere can't be mistaken for the guard
-	$guard = strpos($body, 'if (!is_tree_allowed($tree_id)) {');
-	expect($guard)->not->toBeFalse();
-
-	$block = substr($body, $guard, strpos($body, '}', $guard) - $guard);
-	expect($block)->toContain($bail);
-
-	// the guard runs before the first write to the tree
-	$write = strpos($body, $sink);
-
-	if ($write !== false) {
-		expect($guard)->toBeLessThan($write);
-	}
+	// the refusal came from the permission check, which ran for this tree
+	expect($_SESSION[SESS_TREE_PERMS] ?? [])->toBe([5 => false]);
 })->with('tree writers');
 
-test('the tree writer rejects an out-of-range tree_id before the permission lookup', function (string $fn) use ($src) {
-	$body = _tree_fn_body($src, $fn);
+test('the tree writer rejects an out-of-range tree_id before the permission lookup', function (string $fn) {
+	foreach ([0, -1] as $tree_id) {
+		expect(tree_idor_call($this->db, $fn, $tree_id))->toBe([['id' => 7, 'title' => 'keep']], (string) $tree_id);
+	}
 
 	// is_tree_allowed() caches into $_SESSION and hits the database, so a
-	// 0/negative id must fail as bad input first
-	$idcheck = strpos($body, 'if ($tree_id <= 0) {');
-	$guard   = strpos($body, 'if (!is_tree_allowed($tree_id)) {');
-
-	expect($idcheck)->not->toBeFalse()
-		->and($guard)->not->toBeFalse()
-		->and($idcheck)->toBeLessThan($guard);
+	// 0/negative id must fail as bad input first and leave no cached verdict
+	expect($_SESSION[SESS_TREE_PERMS] ?? [])->toBe([]);
 })->with('tree writers');

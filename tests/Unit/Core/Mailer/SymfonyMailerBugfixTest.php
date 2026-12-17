@@ -150,23 +150,94 @@ test('catching the address exception converts a malformed recipient into a non-e
 });
 
 // =====================================================================
-// Source-level guards on the production helpers in lib/functions.php
+// Behaviour of the production helpers in lib/functions.php
 // =====================================================================
 
 test('mailer helpers map secure modes without the opportunistic STARTTLS downgrade', function (): void {
-	$src = file_get_contents(dirname(__DIR__, 4) . '/lib/functions.php');
+	// Only 'ssl' opens an implicit TLS socket. 'tls' must start plaintext and
+	// be upgraded by an enforced STARTTLS, never by an opportunistic (null) flag.
+	expect(mailer_secure_tls_flag('ssl'))->toBeTrue()
+		->and(mailer_secure_tls_flag('tls'))->toBeFalse()
+		->and(mailer_secure_tls_flag('none'))->toBeFalse()
+		->and(mailer_secure_tls_flag(''))->toBeFalse()
+		->and(mailer_secure_tls_flag('garbage'))->toBeFalse();
 
-	// The fix removes the inline `($secure == 'tls') ? null` mapping that made
-	// STARTTLS opportunistic at every transport construction site.
-	expect($src)->not->toContain('? null : false');
+	$tls = mailer_build_esmtp_transport('smtp.example.com', 587, 'tls');
 
-	expect($src)->toContain('function mailer_secure_tls_flag')
-		->toContain('function mailer_normalize_secure_mode')
-		->toContain('function mailer_build_esmtp_transport')
-		->toContain('CactiRequireTlsEsmtpTransport')
-		->toContain('CactiNoTlsEsmtpTransport')
-		->toContain('finally')
-		->toContain('catch (RfcComplianceException');
+	expect($tls)->toBeInstanceOf(CactiRequireTlsEsmtpTransport::class)
+		->and($tls->getStream()->isTLS())->toBeFalse();
+
+	$none = mailer_build_esmtp_transport('smtp.example.com', 25, 'none');
+
+	expect($none)->toBeInstanceOf(CactiNoTlsEsmtpTransport::class)
+		->and($none->getStream()->isTLS())->toBeFalse();
+
+	$ssl = mailer_build_esmtp_transport('smtp.example.com', 465, 'ssl');
+
+	expect($ssl)->toBeInstanceOf(CactiSmtpTransport::class)
+		->and($ssl)->not->toBeInstanceOf(CactiRequireTlsEsmtpTransport::class)
+		->and($ssl)->not->toBeInstanceOf(CactiNoTlsEsmtpTransport::class)
+		->and($ssl->getStream()->isTLS())->toBeTrue();
+
+	// An empty or unknown mode is treated as none, not as opportunistic TLS.
+	expect(mailer_build_esmtp_transport('smtp.example.com', 25, ''))->toBeInstanceOf(CactiNoTlsEsmtpTransport::class)
+		->and(mailer_build_esmtp_transport('smtp.example.com', 25, 'garbage'))->toBeInstanceOf(CactiNoTlsEsmtpTransport::class);
+
+	/* The helpers above cover the sites that call them. A transport built inline
+	   elsewhere would bypass them, so the old opportunistic mapping must not
+	   return anywhere in the file; only the text can show that. */
+	expect(file_get_contents(dirname(__DIR__, 4) . '/lib/functions.php'))->not->toContain('? null : false');
+});
+
+test('mailer secure modes are normalised by the production helper', function (): void {
+	expect(mailer_normalize_secure_mode(''))->toBe('none')
+		->and(mailer_normalize_secure_mode('  '))->toBe('none')
+		->and(mailer_normalize_secure_mode('garbage'))->toBe('none')
+		->and(mailer_normalize_secure_mode(' TLS '))->toBe('tls')
+		->and(mailer_normalize_secure_mode('SSL'))->toBe('ssl')
+		->and(mailer_normalize_secure_mode('none'))->toBe('none');
+});
+
+test('a malformed recipient becomes an error string in add_email_details()', function (): void {
+	$result = true;
+	$error  = add_email_details(
+		[['email' => 'not a valid address', 'name' => 'X']],
+		$result,
+		static fn (string $address, string $name) : bool => (bool) new Address($address, $name)
+	);
+
+	expect($result)->toBeFalse()
+		->and($error)->toStartWith('Bad email format: not a valid address');
+
+	$result = false;
+	$error  = add_email_details(
+		[['email' => 'good@example.com', 'name' => 'Good']],
+		$result,
+		static fn (string $address, string $name) : bool => (new Address($address, $name))->getAddress() === 'good@example.com'
+	);
+
+	expect($result)->toBeTrue()
+		->and($error)->toContain('good@example.com');
+});
+
+test('the SMTP ping returns a transport error string instead of throwing', function (): void {
+	// Port 1 on the loopback refuses the connection; the failure must come back
+	// as a message, whatever the secure mode.
+	foreach (['none', 'tls', 'ssl'] as $mode) {
+		expect(ping_mail_server('127.0.0.1', 1, '', '', 2, $mode))->toStartWith('SMTP error: ');
+	}
+});
+
+test('the SMTP ping stops its transport in a finally block', function (): void {
+	// The stop() call cannot be observed from outside without a live server, so
+	// pin the text of this one function: the transport must be released even
+	// when start() throws.
+	$function = new ReflectionFunction('ping_mail_server');
+	$lines    = array_slice(file($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1);
+	$body     = implode('', $lines);
+
+	expect($body)->toContain('finally')
+		->toContain('$transport->stop()');
 });
 
 // Mirror of mailer_normalize_secure_mode() in lib/functions.php

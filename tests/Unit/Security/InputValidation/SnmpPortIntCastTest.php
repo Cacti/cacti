@@ -19,26 +19,41 @@
  * verbatim. Force it to an integer so it can never carry shell metacharacters.
  */
 
-$src = file_get_contents(dirname(__DIR__, 4) . '/lib/snmp.php');
+require_once dirname(__DIR__, 3) . '/Helpers/UnitStubs.php';
+require_once dirname(__DIR__, 4) . '/lib/snmp.php';
 
-test('cacti_snmp_options_sanitize forces the port to an integer', function () use ($src) {
-	$start = strpos($src, 'function cacti_snmp_options_sanitize(');
-	$body  = substr($src, $start, strpos($src, "\n}", $start) - $start);
+/**
+ * Run the sanitizer with a hostile port and return what it left in $port.
+ */
+function snmp_port_after_sanitize(mixed $port) : mixed {
+	$timeout  = 500;
+	$retries  = 3;
+	$max_oids = 10;
 
-	expect($body)->toContain('$port = (int) $port;');
+	cacti_snmp_options_sanitize(1, 'public', $port, $timeout, $retries, $max_oids);
+
+	return $port;
+}
+
+test('cacti_snmp_options_sanitize forces the port to an integer', function () {
+	// numeric strings are cast, never passed through as strings
+	expect(snmp_port_after_sanitize('1611'))->toBe(1611);
+	expect(snmp_port_after_sanitize('162'))->toBe(162);
+	expect(snmp_port_after_sanitize(162.0))->toBe(162);
+	expect(snmp_port_after_sanitize(162))->toBe(162);
+
 	// non-numeric ports fall back to the default rather than passing through
-	expect($body)->toContain('empty($port) || !is_numeric($port)');
+	expect(snmp_port_after_sanitize('abc'))->toBe(161);
+	expect(snmp_port_after_sanitize(null))->toBe(161);
 });
 
 // The native session target's port handling runs in SnmpCoverageTest, which loads ext-snmp.
 
 test('the cast neutralises a metacharacter-bearing port value', function () {
-	// model of the sanitizer's port handling
-	$normalize = static fn ($port) => (empty($port) || !is_numeric($port)) ? 161 : (int) $port;
-
-	expect($normalize('161; rm -rf /'))->toBe(161);
-	expect($normalize('161 -c public'))->toBe(161);
-	expect($normalize(''))->toBe(161);
-	expect($normalize('1611'))->toBe(1611);
-	expect($normalize(162))->toBe(162);
+	expect(snmp_port_after_sanitize('161; rm -rf /'))->toBe(161);
+	expect(snmp_port_after_sanitize('161 -c public'))->toBe(161);
+	expect(snmp_port_after_sanitize('$(id)'))->toBe(161);
+	expect(snmp_port_after_sanitize(''))->toBe(161);
+	expect(snmp_port_after_sanitize('1611'))->toBe(1611);
+	expect(snmp_port_after_sanitize(162))->toBe(162);
 });

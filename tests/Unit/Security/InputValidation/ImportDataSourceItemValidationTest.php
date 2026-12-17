@@ -291,12 +291,15 @@ function import_ds_item(array $overrides) : array {
 }
 
 test('the driven field list still matches global_form.php', function () {
-	$form = file_get_contents(CACTI_PATH_INCLUDE . '/global_form.php');
-	$item = substr($form, strpos($form, '$struct_data_source_item = ['));
-	$item = substr($item, 0, strpos($item, "\n];"));
+	// import_one_data_template() replaces the global with empty stubs, so read the
+	// registered array into a local scope from the form definitions themselves.
+	require CACTI_PATH_INCLUDE . '/global_form.php';
+
+	expect($struct_data_source_item)->toBeArray();
 
 	foreach (['data_source_name', 'rrd_minimum', 'rrd_maximum', 'data_source_type_id', 'rrd_heartbeat', 'data_input_field_id'] as $field) {
-		expect($item)->toContain("'" . $field . "' => [");
+		expect($struct_data_source_item)->toHaveKey($field);
+		expect($struct_data_source_item[$field])->toBeArray($field);
 	}
 });
 

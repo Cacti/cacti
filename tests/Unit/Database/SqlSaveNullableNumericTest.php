@@ -12,32 +12,48 @@
  +-------------------------------------------------------------------------+
 */
 
+require_once dirname(__DIR__, 2) . '/Helpers/UnitStubs.php';
+require_once dirname(__DIR__, 2) . '/Helpers/FakeMySQLPDO.php';
+require_once dirname(__DIR__, 3) . '/include/vendor/autoload.php';
+require_once dirname(__DIR__, 3) . '/lib/database.php';
+
 /*
- * Source-scan tests for the sql_save() empty-value handling on numeric
- * columns in lib/database.php (issue #7023).
+ * sql_save() empty-value handling on numeric columns in lib/database.php
+ * (issue #7023).
  *
  * A nullable numeric column with an empty incoming value must be saved as
  * SQL NULL rather than silently coerced to 0. A NOT-NULL numeric column
  * with no default has no safe NULL fallback, so it must keep coercing to 0.
  */
 
-function sqlSaveNullableDatabaseSource(): string {
-	$src = file_get_contents(__DIR__ . '/../../../lib/database.php');
-	expect($src)->not->toBeFalse('Failed to read lib/database.php');
-	return $src;
+/** Save one row with the given values and read it back. */
+function sql_save_nullable_round_trip(array $values) : array {
+	$conn = new FakeMySQLPDO();
+
+	// 'double' because SQLite reports int types in upper case; see SqlSaveNullableNumericRuntimeTest
+	$conn->exec('CREATE TABLE metric (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, threshold double, hits double NOT NULL)');
+
+	sql_save(['name' => 'row'] + $values, 'metric', 'id', true, $conn);
+
+	return $conn->query('SELECT threshold, hits FROM metric')->fetch(PDO::FETCH_ASSOC);
 }
 
 test('sql_save assigns NULL for nullable numeric columns on empty value', function () {
-	$src = sqlSaveNullableDatabaseSource();
-	expect($src)->toMatch('/\$cols\[\$key\]\[\'null\'\] == \'YES\'\)\s*\{\s*\$array_items\[\$key\] = \'NULL\';/');
+	expect(sql_save_nullable_round_trip(['threshold' => '', 'hits' => 1])['threshold'])->toBeNull()
+		->and(sql_save_nullable_round_trip(['threshold' => null, 'hits' => 1])['threshold'])->toBeNull();
 });
 
 test('sql_save no longer coerces nullable numeric columns to 0', function () {
-	$src = sqlSaveNullableDatabaseSource();
-	expect($src)->not->toMatch('/\$cols\[\$key\]\[\'null\'\] == \'YES\'\)\s*\{\s*\/\/ TODO/');
+	$row = sql_save_nullable_round_trip(['threshold' => '', 'hits' => 1]);
+
+	expect($row['threshold'])->not->toBe(0)
+		->and($row['threshold'])->not->toBe('0')
+		->and($row['threshold'])->toBeNull();
 });
 
 test('sql_save still coerces NOT-NULL numeric columns with no default to 0', function () {
-	$src = sqlSaveNullableDatabaseSource();
-	expect($src)->toMatch('/\$cols\[\$key\]\[\'default\'\] == \'\'\)\s*\{\s*\/\/ TODO: We should make \'NULL\', but there are issues that need to be addressed first\s*\$array_items\[\$key\] = 0;/');
+	$row = sql_save_nullable_round_trip(['threshold' => 1, 'hits' => '']);
+
+	expect($row['hits'])->not->toBeNull()
+		->and((int) $row['hits'])->toBe(0);
 });
