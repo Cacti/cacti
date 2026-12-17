@@ -1597,23 +1597,35 @@ function cacti_snmp_walk($hostname, $community, $oid, $version, $auth_user = '',
 
 		snmp_set_quick_print(0);
 
-		if ($version == '1') {
-			$temp_array = snmprealwalk(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
-		} elseif ($version == 2) {
-			$temp_array = snmp2_real_walk(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
-		} else {
-			if ($priv_proto == '[None]' || $priv_pass == '') {
-				if ($auth_pass == '') {
-					$sec_level   = 'noAuthNoPriv';
-				} else {
-					$sec_level   = 'authNoPriv';
-				}
-				$priv_proto = '';
+		/* an extension error, such as a ValueError for a protocol or level it
+		 * rejects, is a failed walk; the warning it raises is dropped as in
+		 * cacti_snmp_get() */
+		try {
+			if ($version == '1') {
+				$temp_array = @snmprealwalk(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
+			} elseif ($version == 2) {
+				$temp_array = @snmp2_real_walk(snmp_format_agent($hostname, $port), $community, $oid, $timeout_us, $retries);
 			} else {
-				$sec_level = 'authPriv';
-			}
+				if ($priv_proto == '[None]' || $priv_pass == '') {
+					if ($auth_pass == '' || $auth_proto == '[None]') {
+						$sec_level   = 'noAuthNoPriv';
+					} else {
+						$sec_level   = 'authNoPriv';
+					}
+					$priv_proto = '';
+				} else {
+					$sec_level = 'authPriv';
+				}
 
-			$temp_array = @snmp3_real_walk(snmp_format_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
+				$temp_array = @snmp3_real_walk(snmp_format_agent($hostname, $port), $auth_user, $sec_level, snmp_native_protocol($auth_proto), $auth_pass, snmp_native_protocol($priv_proto), $priv_pass, $oid, $timeout_us, $retries);
+			}
+		} catch (\Throwable $ex) {
+			$snmp_error = $ex->getMessage();
+			$temp_array = false;
+
+			$reason = cacti_snmp_failure_reason($snmp_error, array($community, $auth_pass, $priv_pass));
+
+			cacti_log("WARNING: SNMP Error:'$reason', Device:'$hostname', OID:'$oid'", false, $environ);
 		}
 
 		/* check for bad entries */
