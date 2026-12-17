@@ -142,3 +142,26 @@ test('a one-word request does not reuse the script file of the previous request'
 		->and($result['errors'])->toBe(array())
 		->and($result['realpath'])->toBe(array('scripts/ss_missing_fixture.php'));
 });
+
+test('a request of 0 is answered with U like any other one-word request', function ($request) {
+	$result = ss_single_run(array($request));
+
+	expect($result['replies'])->toBe(array("U\n"))
+		->and($result['errors'])->toBe(array())
+		->and($result['realpath'])->toBe(array());
+})->with(array(
+	'CR LF terminated'          => "0\r\n",
+	'LF terminated'             => "0\n",
+	'last line, no terminator'  => '0',
+));
+
+test('a blank request line is still not answered', function ($request) {
+	$result = ss_single_run(array($request));
+
+	expect($result['replies'])->toBe(array())
+		->and($result['errors'])->toBe(array());
+})->with(array(
+	'CR LF' => "\r\n",
+	'LF'    => "\n",
+	'empty' => '',
+));

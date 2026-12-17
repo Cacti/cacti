@@ -203,7 +203,9 @@ while (1) {
 	}
 
 	$isParentRunning = true;
-	if (empty($input_string)) {
+
+	/* compare rather than test with empty(), which reads a request of "0" as no input */
+	if ($input_string === false || $input_string === '') {
 		if (!empty($parent_pid)) {
 			if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
 				$out = [];
@@ -227,7 +229,7 @@ while (1) {
 		}
 	}
 
-	if (!empty($input_string)) {
+	if ($input_string !== false && $input_string !== '') {
 		$input_string = trim($input_string);
 
 		if (substr($input_string,0,4) == 'quit') {
