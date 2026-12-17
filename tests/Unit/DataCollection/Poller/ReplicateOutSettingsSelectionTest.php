@@ -14,11 +14,10 @@
 
 /*
  * Pins which settings replicate_out() copies to a remote data collector. The
- * second SELECT of its UNION asks for a name that is both LIKE "path_spine%"
- * and equal to "poller_type", which no row satisfies, so the Spine paths stay
- * local to each collector (they name binaries on that host) while poller_type
- * is copied by the first SELECT. Changing either is a behaviour change for
- * existing remote collectors, not a query fix.
+ * Spine paths stay local to each collector, as they name binaries on that
+ * host, while poller_type is copied with the other settings. The query once
+ * carried a second SELECT for a name both LIKE "path_spine%" and equal to
+ * "poller_type", which no row satisfies; one SELECT now selects the same set.
  */
 
 function replicate_out_settings_sql() : string {
@@ -50,4 +49,8 @@ test('replicate_out() copies poller_type and keeps the Spine paths and other exc
 	sort($copied);
 
 	expect($copied)->toBe(array('concurrent_processes', 'log_verbosity', 'poller_type'));
+});
+
+test('replicate_out() selects the replicated settings with one query', function () {
+	expect(replicate_out_settings_sql())->not->toContain('UNION');
 });

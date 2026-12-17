@@ -2232,12 +2232,7 @@ function replicate_out($remote_poller_id = 1, $class = 'all') {
 			AND name NOT LIKE "poller_replicate%"
 			AND name NOT LIKE "install%"
 			AND name != "poller_enabled"
-			AND name NOT LIKE "md5dirsum%"
-			UNION
-			SELECT *
-			FROM settings
-			WHERE name LIKE "path_spine%"
-			AND name="poller_type"');
+			AND name NOT LIKE "md5dirsum%"');
 		replicate_table_to_poller($rcnn_id, $data, 'settings');
 
 		replicate_out_admin_notifications($rcnn_id, $remote_poller_id);
