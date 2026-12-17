@@ -21,8 +21,9 @@ test('cacti_log prints to standard output only under the command line', function
 	expect($cli)->toContain('"passed":1');
 
 	// the built-in web server is a non-CLI SAPI; register_argc_argv makes argv appear there
+	// PHP 8.5 deprecates that setting and prints a notice into the page unless deprecations are off.
 	$port   = random_int(20000, 40000);
-	$proc   = proc_open([PHP_BINARY, '-d', 'register_argc_argv=1', '-S', '127.0.0.1:' . $port, $root . '/tests/Fixtures/Core/CactiLogOutputProbe.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+	$proc   = proc_open([PHP_BINARY, '-d', 'register_argc_argv=1', '-d', 'error_reporting=' . (E_ALL & ~E_DEPRECATED), '-S', '127.0.0.1:' . $port, $root . '/tests/Fixtures/Core/CactiLogOutputProbe.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
 	$body   = false;
 
 	for ($try = 0; $try < 20 && $body === false; $try++) {
