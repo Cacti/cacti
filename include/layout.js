@@ -972,12 +972,46 @@ function setupSelectmenuScrollClose() {
 		});
 }
 
+// Server validation uses the same all-of conditions. Without JavaScript
+// leave rows available so the user can change the selector and submit.
+function applyFormConditions() {
+	$('[data-cacti-when]').each(function () {
+		const control = $(this);
+		const form = this.form;
+		const when = control.data('cacti-when');
+
+		if (!form || (this.disabled && !control.data('cactiConditionDisabled'))) {
+			return;
+		}
+
+		const refresh = function () {
+			const active = Object.entries(when).every(function ([name, allowed]) {
+				const selector = form.elements.namedItem(name);
+				return selector && allowed.includes(selector.type === 'checkbox' && !selector.checked ? '' : selector.value);
+			});
+
+			control.closest('.formRow').toggle(active);
+			control.data('cactiConditionDisabled', !active).prop('disabled', !active);
+		};
+
+		$(form).on('change.cactiFormConditions', function (event) {
+			if (Object.hasOwn(when, event.target.name)) {
+				refresh();
+			}
+		});
+		refresh();
+	});
+}
+
 /**
  * applySkin - This function re-asserts all javascript behavior to a page
  * that can't be set using a live attribute 'on()'
  */
 function applySkin() {
 	labelVisibleGraphActions();
+
+	$('form').off('change.cactiFormConditions');
+	applyFormConditions();
 
 	pageName = basename($(location).attr('pathname'));
 

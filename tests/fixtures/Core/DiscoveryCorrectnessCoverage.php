@@ -472,6 +472,8 @@ foreach (['automation_rule_item_belongs_to', 'api_automation_sensitive_host_colu
 	load_function($root . '/lib/api_automation.php', $function);
 }
 load_function($root . '/lib/functions.php', 'item_belongs_to_parent');
+load_function($root . '/lib/functions.php', '_item_order_names_are_safe');
+load_function($root . '/lib/database.php', 'db_is_safe_identifier');
 load_function($root . '/lib/functions.php', 'build_where_from_array');
 load_function($root . '/poller_automation.php', 'discoverDevices');
 

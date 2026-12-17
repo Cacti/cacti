@@ -45,7 +45,7 @@ msgid "Honorable Mentions"
 msgstr ""
 
 #: about.php
-msgid "Contributors to Documentation, QA, Packaging, the Forums and our YouTube page."
+msgid "Contributors to Code, Documentation, Translations, QA, Packaging, the Forums and our YouTube page."
 msgstr ""
 
 #: about.php
@@ -53,7 +53,7 @@ msgid "Emeritus Members"
 msgstr ""
 
 #: about.php
-msgid "Members of the original Cacti Group that have since moved on in their careers.  We continue to wish them the best."
+msgid "Former members of the Cacti Group and longtime contributors.  We are grateful for everything they have given to Cacti."
 msgstr ""
 
 #: about.php
@@ -14486,6 +14486,16 @@ msgstr ""
 msgid "Access Denied!  You are not a member of the required group."
 msgstr ""
 
+#: lib/CactiDate.php
+#, php-format
+msgid "%s ago"
+msgstr ""
+
+#: lib/CactiDate.php
+#, php-format
+msgid "in %s"
+msgstr ""
+
 #: lib/CactiValidator.php
 msgid "Invalid RRDtool axis option."
 msgstr ""
@@ -16462,16 +16472,52 @@ msgstr ""
 msgid "Unsupported OAuth2 provider: %s"
 msgstr ""
 
-#: lib/functions.php
+#: lib/CactiMailer.php
 msgid "Mailer Error: No recipient address set!!<br>If using the <i>Test Mail</i> link, please set the <b>Alert e-mail</b> setting."
 msgstr ""
 
-#: lib/functions.php
+#: lib/CactiMailer.php lib/functions.php
 #, php-format
 msgid "Error attaching file: %s"
 msgstr ""
 
-#: lib/functions.php
+#: lib/CactiMailerTransport.php
+msgid "SMTP delivery is uncertain. Check the relay before resending."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "PHP cURL is unavailable in %s."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "The cURL library in %s does not support %s."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "PHP cURL does not support SMTP OAuth2 in %s."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+msgid "Invalid SMTP host."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+msgid "Unable to initialize SMTP with cURL."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+msgid "Unable to configure SMTP with cURL."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "SMTP server rejected the submission (%d)."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php lib/functions.php
 msgid "SMTP error: "
 msgstr ""
 
@@ -17300,6 +17346,46 @@ msgstr ""
 
 #: lib/html_filter.php
 msgid "Delete the selected layout?"
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Enter a valid value."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "This field is required."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter at most %d characters."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Select a valid option."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Enter a whole number."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Enter a decimal number."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter a value of at least %s."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter a value of at most %s."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter at most %d decimal places."
 msgstr ""
 
 #: lib/html_form.php
