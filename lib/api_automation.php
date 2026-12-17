@@ -116,8 +116,14 @@ function display_matching_hosts($rule, $rule_type, $url) {
 		unset_request_var('clear');
 	}
 
+	/* validate_store_request_vars() only corrects 'page' and 'rows', so keep
+	 * this list's own page and row count usable in the LIMIT clause */
+	if ((int) get_request_var('paged') < 1) {
+		set_request_var('paged', '1');
+	}
+
 	/* if the number of rows is -1, set it to the default */
-	if (get_request_var('rowsd') == -1) {
+	if ((int) get_request_var('rowsd') < 1) {
 		$rows = read_config_option('num_rows_table');
 	} else {
 		$rows = get_request_var('rowsd');
