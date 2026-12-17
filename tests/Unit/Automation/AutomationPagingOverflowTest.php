@@ -17,7 +17,7 @@ namespace AutomationPagingFixture;
 
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
-define('MAX_DISPLAY_PAGES', 5);
+defined('MAX_DISPLAY_PAGES') || define('MAX_DISPLAY_PAGES', 5);
 
 class CactiSecureHeaders {
 	public static function getNonceAttribute() {
