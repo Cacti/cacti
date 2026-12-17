@@ -1726,10 +1726,11 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 		return array();
 	}
 
+	/* the limit counts the items the user may see, so it is applied after the permission checks */
 	if ($sql_limit != '' && $sql_limit != -1) {
-		$sql_limit = "LIMIT $sql_limit";
+		$sql_limit = array_map('intval', explode(',', $sql_limit));
 	} else {
-		$sql_limit = '';
+		$sql_limit = array();
 	}
 
 	if (!is_numeric($tree_id)) {
@@ -1740,6 +1741,7 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 		return array();
 	}
 
+	/* the order applies to the items of a branch; the trees keep their sequence */
 	if ($sql_order != '') {
 		$sql_order = "ORDER BY $sql_order";
 	}
@@ -1755,8 +1757,11 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 			AND gti.graph_tree_id=$tree_id";
 	}
 
+	$tree_rows  = 0;
+	$total_rows = 0;
+
 	$trees = array_rekey(
-		get_allowed_trees(false, false, '', '', '', $total_rows, $user_id),
+		get_allowed_trees(false, false, '', '', '', $tree_rows, $user_id),
 		'id', 'name'
 	);
 
@@ -1782,7 +1787,7 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 			LEFT JOIN sites AS s
 			ON gti.site_id=s.id
 			$sql_where
-			ORDER BY gti.position");
+			" . ($sql_order != '' ? $sql_order : 'ORDER BY gti.position'));
 	} else {
 		$hierarchy = db_fetch_assoc_prepared("SELECT gt.id AS tree_id, '0' AS id, gt.name AS title, '0' AS host_id, '0' AS site_id,
 			'0' AS local_graph_id, '1' AS host_grouping_type, '' AS hostname, '' AS sitename
@@ -1815,10 +1820,18 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 			}
 		}
 
-		return $new_hierarchy;
-	} else {
-		return $hierarchy;
+		$hierarchy = $new_hierarchy;
 	}
+
+	$total_rows = cacti_sizeof($hierarchy);
+
+	if (cacti_sizeof($sql_limit) > 1) {
+		$hierarchy = array_slice($hierarchy, $sql_limit[0], $sql_limit[1]);
+	} elseif (cacti_sizeof($sql_limit)) {
+		$hierarchy = array_slice($hierarchy, 0, $sql_limit[0]);
+	}
+
+	return $hierarchy;
 }
 
 /**
