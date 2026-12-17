@@ -63,10 +63,27 @@ function get_total_row_data(int $user_id, string $sql, array $params, string $ty
 	return 0;
 }
 
-function db_fetch_assoc(string $sql) : array {
-	$GLOBALS['filter_group_sql'][] = (string) preg_replace('/\s+/', ' ', $sql);
+function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+	$GLOBALS['filter_group_sql'][] = (string) preg_replace('/\s+/', ' ', bound_sql($sql, $params));
 
 	return [];
+}
+
+/**
+ * Put the bound values back into a prepared statement, so an assertion can
+ * read the statement the server would run.
+ *
+ * @param string $sql    The statement with ? placeholders.
+ * @param array  $params The values bound to the placeholders, in order.
+ *
+ * @return string The statement with each placeholder replaced by its value.
+ */
+function bound_sql(string $sql, array $params) : string {
+	return (string) preg_replace_callback('/\?/', function () use (&$params) : string {
+		$value = array_shift($params);
+
+		return is_int($value) || is_float($value) ? (string) $value : "'" . $value . "'";
+	}, $sql);
 }
 
 beforeEach(function () : void {

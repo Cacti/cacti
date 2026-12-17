@@ -38,8 +38,8 @@ function grv(string $name, mixed $default = '') : mixed {
 	return $GLOBALS['graph_item_search_term'];
 }
 
-function get_allowed_graph_items(string $sql_where, string $sql_order = 'name', int|string $sql_limit = 20, int $user_id = 0) : array {
-	$GLOBALS['graph_item_search_where'] = $sql_where;
+function get_allowed_graph_items(string $sql_where, string $sql_order = 'name', int|string $sql_limit = 20, int $user_id = 0, array $sql_params = []) : array {
+	$GLOBALS['graph_item_search_where'] = bound_sql($sql_where, $sql_params);
 
 	return [];
 }
@@ -48,8 +48,21 @@ function read_config_option(string $name) : mixed {
 	return 20;
 }
 
-function db_qstr(string $value) : string {
-	return "'" . $value . "'";
+/**
+ * Put the bound values back into a prepared statement, so an assertion can
+ * read the statement the server would run.
+ *
+ * @param string $sql    The statement with ? placeholders.
+ * @param array  $params The values bound to the placeholders, in order.
+ *
+ * @return string The statement with each placeholder replaced by its value.
+ */
+function bound_sql(string $sql, array $params) : string {
+	return (string) preg_replace_callback('/\?/', function () use (&$params) : string {
+		$value = array_shift($params);
+
+		return is_int($value) || is_float($value) ? (string) $value : "'" . $value . "'";
+	}, $sql);
 }
 
 function __(string $text) : string {

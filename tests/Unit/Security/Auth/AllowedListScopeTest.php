@@ -31,6 +31,8 @@ foreach (['get_allowed_tree_content', 'get_allowed_branches', 'get_allowed_sites
 	cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
+cacti_fixture_source_function(dirname(__DIR__, 4) . '/lib/database.php', 'db_in_params', __NAMESPACE__);
+
 function auth_valid_user(int $user_id) : bool {
 	return true;
 }
@@ -81,14 +83,27 @@ function get_tree_visible_branches(int|array $tree_id, int $user_id = 0) : array
 	return in_array($user_id, [5, 9], true) ? [0 => true] : [];
 }
 
-function db_fetch_assoc(string $sql, bool $log = true) : array {
-	$GLOBALS['list_scope_sql'][] = (string) preg_replace('/\s+/', ' ', $sql);
+function db_fetch_assoc_prepared(string $sql, array $params = [], bool $log = true) : array {
+	$GLOBALS['list_scope_sql'][] = (string) preg_replace('/\s+/', ' ', bound_sql($sql, $params));
 
 	return $GLOBALS['list_scope_rows'];
 }
 
-function db_qstr(string $value) : string {
-	return "'" . $value . "'";
+/**
+ * Put the bound values back into a prepared statement, so an assertion can
+ * read the statement the server would run.
+ *
+ * @param string $sql    The statement with ? placeholders.
+ * @param array  $params The values bound to the placeholders, in order.
+ *
+ * @return string The statement with each placeholder replaced by its value.
+ */
+function bound_sql(string $sql, array $params) : string {
+	return (string) preg_replace_callback('/\?/', function () use (&$params) : string {
+		$value = array_shift($params);
+
+		return is_int($value) || is_float($value) ? (string) $value : "'" . $value . "'";
+	}, $sql);
 }
 
 function __(string $text) : string {
@@ -111,7 +126,7 @@ test('a site filter with alternatives stays inside the permission conditions', f
 
 	get_allowed_sites('s.name = "a" OR s.name = "b"', 'name', '', $total, 0, 2);
 
-	expect($GLOBALS['list_scope_sql'][0])->toContain('WHERE (s.name = "a" OR s.name = "b") AND s.id=2 AND h.id IN (4)');
+	expect($GLOBALS['list_scope_sql'][0])->toContain('WHERE (s.name = "a" OR s.name = "b") AND s.id = 2 AND h.id IN (4)');
 });
 
 test('a branch filter with alternatives stays inside the tree device query', function () : void {

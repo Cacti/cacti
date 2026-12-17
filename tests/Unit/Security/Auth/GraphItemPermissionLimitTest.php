@@ -56,8 +56,25 @@ function is_device_allowed(int $device_id, int $user_id = 0) : bool {
 	return $GLOBALS['item_limit_simple'] || ($device_id == 0 ? $GLOBALS['item_limit_devices'] !== [] : in_array($device_id, $GLOBALS['item_limit_devices'], true));
 }
 
-function db_fetch_assoc(string $sql) : array {
-	$GLOBALS['item_limit_sql'][] = $sql;
+/**
+ * Put the bound values back into a prepared statement, so an assertion can
+ * read the statement the server would run.
+ *
+ * @param string $sql    The statement with ? placeholders.
+ * @param array  $params The values bound to the placeholders, in order.
+ *
+ * @return string The statement with each placeholder replaced by its value.
+ */
+function bound_sql(string $sql, array $params) : string {
+	return (string) preg_replace_callback('/\?/', function () use (&$params) : string {
+		$value = array_shift($params);
+
+		return is_int($value) || is_float($value) ? (string) $value : "'" . $value . "'";
+	}, $sql);
+}
+
+function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
+	$GLOBALS['item_limit_sql'][] = bound_sql($sql, $params);
 
 	$db = new \PDO('sqlite::memory:');
 	$db->sqliteCreateFunction('CONCAT_WS', fn (string $glue, string ...$parts) : string => implode($glue, $parts));
@@ -76,7 +93,10 @@ function db_fetch_assoc(string $sql) : array {
 		$db->exec("INSERT INTO data_template_rrd VALUES ($id, $id, 'ds')");
 	}
 
-	return $db->query($sql)->fetchAll(\PDO::FETCH_ASSOC);
+	$statement = $db->prepare($sql);
+	$statement->execute($params);
+
+	return $statement->fetchAll(\PDO::FETCH_ASSOC);
 }
 
 beforeEach(function () : void {
