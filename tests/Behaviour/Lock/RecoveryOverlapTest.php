@@ -52,14 +52,24 @@ function recovery_overlap_pid(PDO $db) : ?string {
 	return $value === false ? null : (string) $value;
 }
 
+/**
+ * Starts a process that holds the recovery lock in the staged lock
+ * directory, as a running recovery does, and waits until it holds it.
+ */
+function recovery_overlap_hold_lock(object $test) : LockProcess {
+	$running = LockProcess::holder('file', 'cacti.run.recovery', 'try', 120, env: $test->lockEnv);
+	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+
+	return $running;
+}
+
 afterEach(function () {
 	LockProcess::stopAll();
 });
 
 test('a second recovery run started while one is running exits and leaves it alone', function () {
 	// Given a recovery run that holds the recovery lock and recorded its pid
-	$running = LockProcess::holder('file', 'cacti.run.recovery', 'try', 120, env: $this->lockEnv);
-	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+	$running = recovery_overlap_hold_lock($this);
 	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('recovery_pid', '" . $running->pid() . "')");
 
 	// When recovery is started again
@@ -90,8 +100,7 @@ test('a pid left by a recovery run that died does not block the next run', funct
 
 test('a recovery run started while another holds the lock exits even before that run records its pid', function () {
 	// Given a recovery run that holds the recovery lock but has not recorded a pid yet
-	$running = LockProcess::holder('file', 'cacti.run.recovery', 'try', 120, env: $this->lockEnv);
-	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+	$running = recovery_overlap_hold_lock($this);
 
 	// When recovery is started again
 	$second = recovery_overlap_run($this->root);

@@ -44,10 +44,12 @@ final class ScriptedBackend implements LockBackend {
 	public function __construct(private readonly Capabilities $capabilities, private readonly ?ManualClock $clock = null) {
 	}
 
+	#[\Override]
 	public function capabilities() : Capabilities {
 		return $this->capabilities;
 	}
 
+	#[\Override]
 	public function claim(Key $key, Mode $mode, Wait $wait, ?float $lifetime) : ?Lease {
 		$this->calls[] = sprintf('claim:%s:%s:%s', $mode->value, $wait->blocks ? 'wait' : 'no', $lifetime ?? 'none');
 
@@ -64,6 +66,7 @@ final class ScriptedBackend implements LockBackend {
 		return $answer;
 	}
 
+	#[\Override]
 	public function renew(Key $key, float $lifetime) : ?Lease {
 		$this->calls[] = 'renew:' . $lifetime;
 
@@ -74,6 +77,7 @@ final class ScriptedBackend implements LockBackend {
 		return $this->renewal;
 	}
 
+	#[\Override]
 	public function release(Key $key) : bool {
 		$this->calls[] = 'release';
 
@@ -84,6 +88,7 @@ final class ScriptedBackend implements LockBackend {
 		return $this->released;
 	}
 
+	#[\Override]
 	public function holds(Key $key) : bool {
 		$this->calls[] = 'holds';
 

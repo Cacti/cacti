@@ -75,10 +75,6 @@ function poller_overlap_cron_start(string $root) : LockProcess {
  * install does, and makes the log writable for it.
  */
 function poller_overlap_service_owns_cache(object $test, bool $locksToo) : void {
-	if (posix_geteuid() !== 0) {
-		test()->markTestSkipped('Needs root to run as and give files to the service user');
-	}
-
 	chown($test->cache, 65534);
 	chown($test->cache . '/locks', $locksToo ? 65534 : 0);
 	chmod($test->root . '/log/cacti.log', 0666);
@@ -93,6 +89,43 @@ function poller_overlap_root_owns_cache(object $test) : void {
 	}
 }
 
+/**
+ * A packaged layout: root owns the cache directory and the service user's
+ * group can write to it, and the service user created its lock directory.
+ */
+function poller_overlap_group_writable_cache(object $test) : void {
+	chown($test->cache, 0);
+	chgrp($test->cache, 65534);
+	chmod($test->cache, 0775);
+	chown($test->cache . '/locks', 65534);
+	chmod($test->root . '/log/cacti.log', 0666);
+}
+
+function poller_overlap_restore_cache(object $test) : void {
+	chgrp($test->cache, 0);
+	chmod($test->cache, 0755);
+	poller_overlap_root_owns_cache($test);
+}
+
+/**
+ * Starts a process that holds the poller's run lock in the staged lock
+ * directory, as a still-running poller does, and waits until it holds it.
+ */
+function poller_overlap_hold_run_lock(object $test) : LockProcess {
+	$running = LockProcess::holder('file', 'cacti.run.poller.1', 'try', 120, env: $test->lockEnv);
+	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+
+	return $running;
+}
+
+/**
+ * Starts a service-user (uid 65534) process that takes the run lock the way
+ * a collector run does; the caller waits for ACQUIRED.
+ */
+function poller_overlap_service_user_run_lock(string $root) : LockProcess {
+	return new LockProcess(['setpriv', '--reuid=65534', '--regid=65534', '--clear-groups', PHP_BINARY, $root . '/tests/fixtures/Lock/run_lock_holder.php', 'poller.1', '120'], [], $root);
+}
+
 afterEach(function () {
 	LockProcess::stopAll();
 });
@@ -102,8 +135,7 @@ test('a second poller run started by cron while one is running exits without col
 	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 10), ('log_verbosity', '3')");
 	file_put_contents($this->root . '/log/cacti.log', '');
 	$lastrun = poller_overlap_lastrun($this->db);
-	$running = LockProcess::holder('file', 'cacti.run.poller.1', 'try', 120, env: $this->lockEnv);
-	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+	$running = poller_overlap_hold_run_lock($this);
 
 	// When cron starts poller.php again
 	$second = poller_overlap_cron_start($this->root);
@@ -123,8 +155,7 @@ test('a cron start refused by a running poller logs nothing at the default verbo
 	// Given a running poller and the default log verbosity
 	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 10)");
 	file_put_contents($this->root . '/log/cacti.log', '');
-	$running = LockProcess::holder('file', 'cacti.run.poller.1', 'try', 120, env: $this->lockEnv);
-	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+	$running = poller_overlap_hold_run_lock($this);
 
 	// When cron starts poller.php again
 	$second = poller_overlap_cron_start($this->root);
@@ -140,8 +171,7 @@ test('a manual forced run while another run holds the lock fails visibly', funct
 	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 10)");
 	file_put_contents($this->root . '/log/cacti.log', '');
 	$lastrun = poller_overlap_lastrun($this->db);
-	$running = LockProcess::holder('file', 'cacti.run.poller.1', 'try', 120, env: $this->lockEnv);
-	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+	$running = poller_overlap_hold_run_lock($this);
 
 	// When an administrator runs poller.php --force
 	$manual = poller_overlap_run($this->root);
@@ -178,8 +208,7 @@ test('a poller run after the lock directory became group-writable still collects
 test('an overlap within a cron interval of the last start stays quiet even with a short poller interval', function () {
 	// Given one-minute polling run from a five-minute cron, with the last start four minutes ago
 	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 240), ('poller_interval', '60'), ('cron_interval', '300')");
-	$running = LockProcess::holder('file', 'cacti.run.poller.1', 'try', 120, env: $this->lockEnv);
-	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+	$running = poller_overlap_hold_run_lock($this);
 
 	// When the scheduler starts poller.php
 	$second = poller_overlap_run($this->root);
@@ -193,8 +222,7 @@ test('an overlap within a cron interval of the last start stays quiet even with 
 test('intervals stored as zero are read as the five minutes the poller then runs on', function () {
 	// Given poller and cron intervals stored as 0, and a last start seven minutes ago
 	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 420), ('poller_interval', '0'), ('cron_interval', '0')");
-	$running = LockProcess::holder('file', 'cacti.run.poller.1', 'try', 120, env: $this->lockEnv);
-	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+	$running = poller_overlap_hold_run_lock($this);
 
 	// When the scheduler starts poller.php
 	$second = poller_overlap_run($this->root);
@@ -217,8 +245,7 @@ test('a poller run that has blocked later starts for over two intervals is repor
 	// Given a poller run that has been running far longer than its interval
 	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 3600)");
 	$this->db->exec("DELETE FROM settings WHERE name = 'run_lock_alert_stuck_poller.1'");
-	$running = LockProcess::holder('file', 'cacti.run.poller.1', 'try', 120, env: $this->lockEnv);
-	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+	$running = poller_overlap_hold_run_lock($this);
 
 	// When the scheduler starts poller.php, and again after an alert went out just under an hour ago
 	$second = poller_overlap_run($this->root);
@@ -282,167 +309,147 @@ test('a poller start refuses to collect when its lock directory is writable by o
 		->and(poller_overlap_lastrun($this->db))->toBeNull();
 });
 
-test('a poller run after the lock directory was created by root still collects, guarded by a database lock, and warns the administrator', function () {
-	// Given a lock directory a manual run as root left behind, which the service user cannot enter
-	poller_overlap_service_owns_cache($this, false);
-	$before = time();
+describe('as root, with runs as the service user', function () {
+	test('a poller run after the lock directory was created by root still collects, guarded by a database lock, and warns the administrator', function () {
+		// Given a lock directory a manual run as root left behind, which the service user cannot enter
+		poller_overlap_service_owns_cache($this, false);
+		$before = time();
 
-	try {
-		// When the scheduler starts poller.php as the service user
-		$run    = poller_overlap_run($this->root, true);
-		$status = $run->wait(240);
-	} finally {
-		poller_overlap_root_owns_cache($this);
-	}
+		try {
+			// When the scheduler starts poller.php as the service user
+			$run    = poller_overlap_run($this->root, true);
+			$status = $run->wait(240);
+		} finally {
+			poller_overlap_root_owns_cache($this);
+		}
 
-	// Then it collects, says how to fix the directory and alerts the administrator
-	expect($status)->toBe(0)
-		->and((int) poller_overlap_lastrun($this->db))->toBeGreaterThanOrEqual($before)
-		->and(file_get_contents($this->root . '/log/cacti.log'))->toContain('cannot use the lock directory ' . $this->cache . '/locks')
-		->and(file_get_contents($this->root . '/log/cacti.log'))->toContain('for example with chown to the user running the poller')
-		->and($this->db->query("SELECT COUNT(*) FROM settings WHERE name = 'run_lock_alert_unusable_poller.1'")->fetchColumn())->toEqual(1);
-})->group('root');
+		// Then it collects, says how to fix the directory and alerts the administrator
+		expect($status)->toBe(0)
+			->and((int) poller_overlap_lastrun($this->db))->toBeGreaterThanOrEqual($before)
+			->and(file_get_contents($this->root . '/log/cacti.log'))->toContain('cannot use the lock directory ' . $this->cache . '/locks')
+			->and(file_get_contents($this->root . '/log/cacti.log'))->toContain('for example with chown to the user running the poller')
+			->and($this->db->query("SELECT COUNT(*) FROM settings WHERE name = 'run_lock_alert_unusable_poller.1'")->fetchColumn())->toEqual(1);
+	});
 
-test('a poller run guarded only by the database lock does not collect while another run on the same database holds it', function () {
-	// Given the same unusable lock directory and a run holding the database lock
-	poller_overlap_service_owns_cache($this, false);
-	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 10)");
-	$lastrun = poller_overlap_lastrun($this->db);
-	$running = LockProcess::holder('named', 'cacti.run.poller.1', 'try', 120, env: ['CACTI_LOCK_DB_DSN' => (string) getenv('CACTI_LOCK_CACTI_DSN')]);
-	expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
-
-	try {
-		// When the scheduler starts poller.php as the service user
-		$second = poller_overlap_run($this->root, true);
-		$status = $second->wait(120);
-	} finally {
-		poller_overlap_root_owns_cache($this);
-	}
-
-	// Then it leaves without collecting
-	expect($status)->toBe(1)
-		->and(poller_overlap_lastrun($this->db))->toBe($lastrun)
-		->and((int) $this->db->query('SELECT COUNT(*) FROM poller_time')->fetchColumn())->toBe(0)
-		->and($running->running())->toBeTrue();
-
-	$running->kill();
-})->group('root');
-
-test('a database lock held by an install on another database does not stop this poller', function () {
-	// Given the same unusable lock directory and a lock of the same name taken through another database
-	poller_overlap_service_owns_cache($this, false);
-	$other  = LockProcess::holder('named', 'cacti.run.poller.1', 'try', 120);
-	$before = time();
-	expect($other->waitFor('ACQUIRED'))->toBeTrue($other->output());
-
-	try {
-		// When the scheduler starts poller.php as the service user
-		$run    = poller_overlap_run($this->root, true);
-		$status = $run->wait(240);
-	} finally {
-		poller_overlap_root_owns_cache($this);
-	}
-
-	// Then it collects
-	expect($status)->toBe(0)
-		->and((int) poller_overlap_lastrun($this->db))->toBeGreaterThanOrEqual($before)
-		->and($other->running())->toBeTrue();
-
-	$other->kill();
-})->group('root');
-
-test('a manual run as root is refused while a service-user run holds the run lock', function () {
-	// Given a service-user poller run that holds its run lock in its own lock directory
-	poller_overlap_service_owns_cache($this, true);
-	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 10)");
-	$lastrun = poller_overlap_lastrun($this->db);
-	$running = new LockProcess(['setpriv', '--reuid=65534', '--regid=65534', '--clear-groups', PHP_BINARY, $this->root . '/tests/fixtures/Lock/run_lock_holder.php', 'poller.1', '120'], [], $this->root);
-
-	try {
+	test('a poller run guarded only by the database lock does not collect while another run on the same database holds it', function () {
+		// Given the same unusable lock directory and a run holding the database lock
+		poller_overlap_service_owns_cache($this, false);
+		$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 10)");
+		$lastrun = poller_overlap_lastrun($this->db);
+		$running = LockProcess::holder('named', 'cacti.run.poller.1', 'try', 120, env: ['CACTI_LOCK_DB_DSN' => (string) getenv('CACTI_LOCK_CACTI_DSN')]);
 		expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
 
-		// When an administrator runs poller.php --force as root
-		$manual = poller_overlap_run($this->root);
-		$status = $manual->wait(120);
-	} finally {
+		try {
+			// When the scheduler starts poller.php as the service user
+			$second = poller_overlap_run($this->root, true);
+			$status = $second->wait(120);
+		} finally {
+			poller_overlap_root_owns_cache($this);
+		}
+
+		// Then it leaves without collecting
+		expect($status)->toBe(1)
+			->and(poller_overlap_lastrun($this->db))->toBe($lastrun)
+			->and((int) $this->db->query('SELECT COUNT(*) FROM poller_time')->fetchColumn())->toBe(0)
+			->and($running->running())->toBeTrue();
+
 		$running->kill();
-		poller_overlap_root_owns_cache($this);
-	}
+	});
 
-	// Then the root run leaves without collecting
-	expect($status)->toBe(1)
-		->and(poller_overlap_lastrun($this->db))->toBe($lastrun)
-		->and((int) $this->db->query('SELECT COUNT(*) FROM poller_time')->fetchColumn())->toBe(0);
-})->group('root');
+	test('a database lock held by an install on another database does not stop this poller', function () {
+		// Given the same unusable lock directory and a lock of the same name taken through another database
+		poller_overlap_service_owns_cache($this, false);
+		$other  = LockProcess::holder('named', 'cacti.run.poller.1', 'try', 120);
+		$before = time();
+		expect($other->waitFor('ACQUIRED'))->toBeTrue($other->output());
 
-/**
- * A packaged layout: root owns the cache directory and the service user's
- * group can write to it, and the service user created its lock directory.
- */
-function poller_overlap_group_writable_cache(object $test) : void {
-	if (posix_geteuid() !== 0) {
-		test()->markTestSkipped('Needs root to run as and give files to the service user');
-	}
+		try {
+			// When the scheduler starts poller.php as the service user
+			$run    = poller_overlap_run($this->root, true);
+			$status = $run->wait(240);
+		} finally {
+			poller_overlap_root_owns_cache($this);
+		}
 
-	chown($test->cache, 0);
-	chgrp($test->cache, 65534);
-	chmod($test->cache, 0775);
-	chown($test->cache . '/locks', 65534);
-	chmod($test->root . '/log/cacti.log', 0666);
-}
+		// Then it collects
+		expect($status)->toBe(0)
+			->and((int) poller_overlap_lastrun($this->db))->toBeGreaterThanOrEqual($before)
+			->and($other->running())->toBeTrue();
 
-function poller_overlap_restore_cache(object $test) : void {
-	chgrp($test->cache, 0);
-	chmod($test->cache, 0755);
-	poller_overlap_root_owns_cache($test);
-}
+		$other->kill();
+	});
 
-test('a manual run as root on a group-writable cache directory collects under the database lock instead of reporting tampering', function () {
-	// Given a root-owned cache directory the service user's group can write to, holding the service user's lock directory
-	poller_overlap_group_writable_cache($this);
-	$before = time();
+	test('a manual run as root is refused while a service-user run holds the run lock', function () {
+		// Given a service-user poller run that holds its run lock in its own lock directory
+		poller_overlap_service_owns_cache($this, true);
+		$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 10)");
+		$lastrun = poller_overlap_lastrun($this->db);
+		$running = poller_overlap_service_user_run_lock($this->root);
 
-	try {
-		// When an administrator runs poller.php --force as root
-		$run    = poller_overlap_run($this->root);
-		$status = $run->wait(240);
-	} finally {
-		poller_overlap_restore_cache($this);
-	}
+		try {
+			expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
 
-	// Then it collects, guarded by the database lock, and reports the directory as unusable rather than tampered with
-	$log = (string) file_get_contents($this->root . '/log/cacti.log');
+			// When an administrator runs poller.php --force as root
+			$manual = poller_overlap_run($this->root);
+			$status = $manual->wait(120);
+		} finally {
+			$running->kill();
+			poller_overlap_root_owns_cache($this);
+		}
 
-	expect($status)->toBe(0, $run->output())
-		->and((int) poller_overlap_lastrun($this->db))->toBeGreaterThanOrEqual($before)
-		->and($log)->toContain('cannot use the lock directory ' . $this->cache . '/locks')
-		->and($log)->not->toContain('may have been tampered with')
-		->and($this->db->query("SELECT COUNT(*) FROM settings WHERE name = 'run_lock_alert_tamper_poller.1'")->fetchColumn())->toEqual(0);
-})->group('root');
+		// Then the root run leaves without collecting
+		expect($status)->toBe(1)
+			->and(poller_overlap_lastrun($this->db))->toBe($lastrun)
+			->and((int) $this->db->query('SELECT COUNT(*) FROM poller_time')->fetchColumn())->toBe(0);
+	});
 
-test('a manual run as root on a group-writable cache directory is still refused while a service-user run holds the run lock', function () {
-	// Given the same layout and a service-user poller run holding its run lock
-	poller_overlap_group_writable_cache($this);
-	$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 10)");
-	$lastrun = poller_overlap_lastrun($this->db);
-	$running = new LockProcess(['setpriv', '--reuid=65534', '--regid=65534', '--clear-groups', PHP_BINARY, $this->root . '/tests/fixtures/Lock/run_lock_holder.php', 'poller.1', '120'], [], $this->root);
+	test('a manual run as root on a group-writable cache directory collects under the database lock instead of reporting tampering', function () {
+		// Given a root-owned cache directory the service user's group can write to, holding the service user's lock directory
+		poller_overlap_group_writable_cache($this);
+		$before = time();
 
-	try {
-		expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+		try {
+			// When an administrator runs poller.php --force as root
+			$run    = poller_overlap_run($this->root);
+			$status = $run->wait(240);
+		} finally {
+			poller_overlap_restore_cache($this);
+		}
 
-		// When an administrator runs poller.php --force as root
-		$manual = poller_overlap_run($this->root);
-		$status = $manual->wait(120);
-	} finally {
-		$running->kill();
-		poller_overlap_restore_cache($this);
-	}
+		// Then it collects, guarded by the database lock, and reports the directory as unusable rather than tampered with
+		$log = (string) file_get_contents($this->root . '/log/cacti.log');
 
-	// Then the root run leaves without collecting
-	expect($status)->toBe(1)
-		->and(poller_overlap_lastrun($this->db))->toBe($lastrun)
-		->and((int) $this->db->query('SELECT COUNT(*) FROM poller_time')->fetchColumn())->toBe(0);
-})->group('root');
+		expect($status)->toBe(0, $run->output())
+			->and((int) poller_overlap_lastrun($this->db))->toBeGreaterThanOrEqual($before)
+			->and($log)->toContain('cannot use the lock directory ' . $this->cache . '/locks')
+			->and($log)->not->toContain('may have been tampered with')
+			->and($this->db->query("SELECT COUNT(*) FROM settings WHERE name = 'run_lock_alert_tamper_poller.1'")->fetchColumn())->toEqual(0);
+	});
+
+	test('a manual run as root on a group-writable cache directory is still refused while a service-user run holds the run lock', function () {
+		// Given the same layout and a service-user poller run holding its run lock
+		poller_overlap_group_writable_cache($this);
+		$this->db->exec("REPLACE INTO settings (name, value) VALUES ('poller_lastrun_1', UNIX_TIMESTAMP() - 10)");
+		$lastrun = poller_overlap_lastrun($this->db);
+		$running = poller_overlap_service_user_run_lock($this->root);
+
+		try {
+			expect($running->waitFor('ACQUIRED'))->toBeTrue($running->output());
+
+			// When an administrator runs poller.php --force as root
+			$manual = poller_overlap_run($this->root);
+			$status = $manual->wait(120);
+		} finally {
+			$running->kill();
+			poller_overlap_restore_cache($this);
+		}
+
+		// Then the root run leaves without collecting
+		expect($status)->toBe(1)
+			->and(poller_overlap_lastrun($this->db))->toBe($lastrun)
+			->and((int) $this->db->query('SELECT COUNT(*) FROM poller_time')->fetchColumn())->toBe(0);
+	});
+})->group('root')->skipOnWindows()->skip(fn () : bool => posix_geteuid() !== 0, 'Needs root to run as and give files to the service user');
 
 test('a poller run collects normally when no other run is active', function () {
 	// Given no poller run for collector 1
@@ -460,8 +467,7 @@ test('a poller run collects normally when no other run is active', function () {
 
 test('a poller run after a crashed run collects without waiting for any timeout', function () {
 	// Given a poller run that was killed while it held the run lock
-	$crashed = LockProcess::holder('file', 'cacti.run.poller.1', 'try', 120, env: $this->lockEnv);
-	expect($crashed->waitFor('ACQUIRED'))->toBeTrue($crashed->output());
+	$crashed = poller_overlap_hold_run_lock($this);
 	$crashed->kill();
 	$before = time();
 

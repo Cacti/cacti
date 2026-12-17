@@ -20,6 +20,8 @@
  * the other. Tampering refuses the run outright.
  */
 
+declare(strict_types = 1);
+
 use Cacti\Lock\Backend\FileBackend;
 use Cacti\Lock\HeldLocks;
 use Cacti\Lock\Key;
@@ -64,111 +66,118 @@ function run_lock(object $test, ?string $directory, ?PDO $connection = null) : H
 	return $result;
 }
 
-test('with a database connection the run takes the file lock and the named lock', function () {
-	$server = new NamedLockServer();
-	$held   = run_lock($this, $this->dir, $server);
+describe('with a usable lock directory', function () {
+	test('with a database connection the run takes the file lock and the named lock', function () {
+		$server = new NamedLockServer();
+		$held   = run_lock($this, $this->dir, $server);
 
-	expect($held)->toBeInstanceOf(HeldLocks::class)
-		->and(count($held))->toBe(2)
-		->and($held->isHeld())->toBeTrue()
-		->and(is_file($this->path))->toBeTrue()
-		->and($server->requests)->toBe([['cacti_main.cacti.run.' . $this->name, 0]])
-		->and(run_lock($this, $this->dir, new NamedLockServer()))->toBeFalse();
+		expect($held)->toBeInstanceOf(HeldLocks::class)
+			->and(count($held))->toBe(2)
+			->and($held->isHeld())->toBeTrue()
+			->and(is_file($this->path))->toBeTrue()
+			->and($server->requests)->toBe([['cacti_main.cacti.run.' . $this->name, 0]])
+			->and(run_lock($this, $this->dir, new NamedLockServer()))->toBeFalse();
 
-	$held->release();
+		$held->release();
 
-	expect(NamedLockServer::$owners)->toBe([])
-		->and(run_lock($this, $this->dir, $server))->toBeInstanceOf(HeldLocks::class);
-});
+		expect(NamedLockServer::$owners)->toBe([])
+			->and(run_lock($this, $this->dir, $server))->toBeInstanceOf(HeldLocks::class);
+	});
 
-test('without a database connection the file lock stands alone', function () {
-	$held = run_lock($this, $this->dir);
+	test('without a database connection the file lock stands alone', function () {
+		$held = run_lock($this, $this->dir);
 
-	expect(count($held))->toBe(1)
-		->and(run_lock($this, $this->dir))->toBeFalse();
-});
+		expect(count($held))->toBe(1)
+			->and(run_lock($this, $this->dir))->toBeFalse();
+	});
 
-test('a run whose lock directory is unusable still excludes a run holding the file lock, through the named lock', function () {
-	$first = run_lock($this, $this->dir, new NamedLockServer());
-	file_put_contents($this->base . '/blocked', 'a file');
+	test('a named lock held elsewhere gives the file lock back and refuses the run', function () {
+		$other = new NamedLockServer();
+		$other->getLock('cacti_main.cacti.run.' . $this->name, 0);
 
-	expect($first)->toBeInstanceOf(HeldLocks::class)
-		->and(run_lock($this, $this->base . '/blocked/locks', new NamedLockServer()))->toBeFalse();
-});
+		expect(run_lock($this, $this->dir, new NamedLockServer()))->toBeFalse()
+			->and(count(run_lock($this, $this->dir)))->toBe(1);
+	});
 
-test('a run whose lock directory is unusable is guarded by the named lock alone', function () {
-	file_put_contents($this->base . '/blocked', 'a file');
-	$server = new NamedLockServer();
-	$held   = run_lock($this, $this->base . '/blocked/locks', $server);
+	test('a database that cannot lock leaves the file lock to guard the run', function () {
+		$held = run_lock($this, $this->dir, new PDO('sqlite::memory:'));
 
-	expect(count($held))->toBe(1)
-		->and($server->requests)->toBe([['cacti_main.cacti.run.' . $this->name, 0]])
-		->and(run_lock($this, $this->base . '/blocked/locks', new NamedLockServer()))->toBeFalse();
-});
+		expect(count($held))->toBe(1)
+			->and(run_lock($this, $this->dir))->toBeFalse();
+	});
 
-test('a named lock held elsewhere gives the file lock back and refuses the run', function () {
-	$other = new NamedLockServer();
-	$other->getLock('cacti_main.cacti.run.' . $this->name, 0);
+	test('the collector connection is used when none is given', function () {
+		global $database_sessions, $database_hostname, $database_port, $database_default;
 
-	expect(run_lock($this, $this->dir, new NamedLockServer()))->toBeFalse()
-		->and(count(run_lock($this, $this->dir)))->toBe(1);
-});
+		$server            = new NamedLockServer();
+		$database_sessions = ["$database_hostname:$database_port:$database_default" => $server, 'other:3306:x' => new NamedLockServer()];
 
-test('signs of tampering refuse the run without asking the database', function (string $kind) {
-	$server = new NamedLockServer();
-	mkdir($this->dir, 0700);
-	$kind === 'link' ? symlink($this->base . '/target', $this->path) : chmod($this->dir, 0777);
+		expect(cacti_run_lock_connection())->toBe($server)
+			->and(count(run_lock($this, $this->dir)))->toBe(2)
+			->and($server->requests)->toBe([['cacti_main.cacti.run.' . $this->name, 0]]);
 
-	expect(run_lock($this, $this->dir, $server))->toBeNull()
-		->and($server->requests)->toBe([])
-		->and(file_exists($this->base . '/target'))->toBeFalse();
-})->with(['link', 'writable']);
+		$database_sessions = ["$database_hostname:$database_port:$database_default" => 'not a connection'];
 
-test('a group-writable lock directory leaves the run to the named lock', function () {
-	$server = new NamedLockServer();
-	mkdir($this->dir, 0700);
-	chmod($this->dir, 0770);
+		expect(cacti_run_lock_connection())->toBeNull();
+	});
 
-	expect(count(run_lock($this, $this->dir, $server)))->toBe(1)
-		->and($server->requests)->toBe([['cacti_main.cacti.run.' . $this->name, 0]])
-		->and(run_lock($this, $this->dir, new NamedLockServer()))->toBeFalse();
-});
+	test('a named lock held by an install on another database does not refuse the run', function () {
+		$other = new NamedLockServer();
+		$other->getLock('cacti_other.cacti.run.' . $this->name, 0);
 
-test('a run with neither a usable lock directory nor a database is refused', function () {
-	file_put_contents($this->base . '/blocked', 'a file');
+		expect(count(run_lock($this, $this->dir, new NamedLockServer())))->toBe(2);
+	});
+})->skipOnWindows();
 
-	expect(run_lock($this, $this->base . '/blocked/locks'))->toBeNull()
-		->and(run_lock($this, $this->base . '/blocked/locks', new PDO('sqlite::memory:')))->toBeNull();
-});
+describe('with an unusable lock directory', function () {
+	test('a run whose lock directory is unusable still excludes a run holding the file lock, through the named lock', function () {
+		$first = run_lock($this, $this->dir, new NamedLockServer());
+		file_put_contents($this->base . '/blocked', 'a file');
 
-test('a database that cannot lock leaves the file lock to guard the run', function () {
-	$held = run_lock($this, $this->dir, new PDO('sqlite::memory:'));
+		expect($first)->toBeInstanceOf(HeldLocks::class)
+			->and(run_lock($this, $this->base . '/blocked/locks', new NamedLockServer()))->toBeFalse();
+	});
 
-	expect(count($held))->toBe(1)
-		->and(run_lock($this, $this->dir))->toBeFalse();
-});
+	test('a run whose lock directory is unusable is guarded by the named lock alone', function () {
+		file_put_contents($this->base . '/blocked', 'a file');
+		$server = new NamedLockServer();
+		$held   = run_lock($this, $this->base . '/blocked/locks', $server);
 
-test('the collector connection is used when none is given', function () {
-	global $database_sessions, $database_hostname, $database_port, $database_default;
+		expect(count($held))->toBe(1)
+			->and($server->requests)->toBe([['cacti_main.cacti.run.' . $this->name, 0]])
+			->and(run_lock($this, $this->base . '/blocked/locks', new NamedLockServer()))->toBeFalse();
+	});
 
-	$server            = new NamedLockServer();
-	$database_sessions = ["$database_hostname:$database_port:$database_default" => $server, 'other:3306:x' => new NamedLockServer()];
+	test('a group-writable lock directory leaves the run to the named lock', function () {
+		$server = new NamedLockServer();
+		mkdir($this->dir, 0700);
+		chmod($this->dir, 0770);
 
-	expect(cacti_run_lock_connection())->toBe($server)
-		->and(count(run_lock($this, $this->dir)))->toBe(2)
-		->and($server->requests)->toBe([['cacti_main.cacti.run.' . $this->name, 0]]);
+		expect(count(run_lock($this, $this->dir, $server)))->toBe(1)
+			->and($server->requests)->toBe([['cacti_main.cacti.run.' . $this->name, 0]])
+			->and(run_lock($this, $this->dir, new NamedLockServer()))->toBeFalse();
+	});
 
-	$database_sessions = ["$database_hostname:$database_port:$database_default" => 'not a connection'];
+	test('signs of tampering refuse the run without asking the database', function (Closure $tamper) {
+		$server = new NamedLockServer();
+		mkdir($this->dir, 0700);
+		$tamper($this);
 
-	expect(cacti_run_lock_connection())->toBeNull();
-});
+		expect(run_lock($this, $this->dir, $server))->toBeNull()
+			->and($server->requests)->toBe([])
+			->and(file_exists($this->base . '/target'))->toBeFalse();
+	})->with([
+		'link'     => static fn (object $test) : bool => symlink($test->base . '/target', $test->path),
+		'writable' => static fn (object $test) : bool => chmod($test->dir, 0777),
+	]);
 
-test('a named lock held by an install on another database does not refuse the run', function () {
-	$other = new NamedLockServer();
-	$other->getLock('cacti_other.cacti.run.' . $this->name, 0);
+	test('a run with neither a usable lock directory nor a database is refused', function () {
+		file_put_contents($this->base . '/blocked', 'a file');
 
-	expect(count(run_lock($this, $this->dir, new NamedLockServer())))->toBe(2);
-});
+		expect(run_lock($this, $this->base . '/blocked/locks'))->toBeNull()
+			->and(run_lock($this, $this->base . '/blocked/locks', new PDO('sqlite::memory:')))->toBeNull();
+	});
+})->skipOnWindows();
 
 test('alerts are throttled per kind, so one kind cannot hold back another', function () {
 	expect(cacti_run_lock_alert_setting('tamper', 'poller.1'))->toBe('run_lock_alert_tamper_poller.1')

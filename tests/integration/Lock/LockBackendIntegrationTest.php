@@ -23,6 +23,7 @@ declare(strict_types = 1);
  */
 
 use Cacti\Lock\Backend\DatabaseBackend;
+use Cacti\Lock\Exception\LockBackendFailure;
 use Cacti\Lock\Key;
 use Cacti\Lock\Mode;
 use Cacti\Lock\Wait;
@@ -45,6 +46,11 @@ function lock_integration_resource() : string {
 	return 'cacti.it.' . bin2hex(random_bytes(6));
 }
 
+/**
+ * Skips the dataset run of a store that needs the test database when there
+ * is none. Pest's ->skip() cannot see the dataset value, so this stays in
+ * the test body; the tests of the database store alone use ->skip().
+ */
 function lock_integration_requires(string $store) : void {
 	if (in_array($store, ['database', 'named'], true) && TestDatabase::settings() === null) {
 		test()->markTestSkipped('No lock test database (CACTI_LOCK_DB_DSN)');
@@ -97,136 +103,132 @@ test('a holder killed with SIGKILL frees the lock at once', function (string $st
 
 	expect($next->wait())->toBe(0)
 		->and($next->output())->toContain('ACQUIRED');
-})->with(['file', 'named']);
+})->with(['file', 'named'])->skipOnWindows();
 
-test('a database lock left by a killed holder is free once its lifetime ends', function () {
-	lock_integration_requires('database');
-	$resource = lock_integration_resource();
+describe('the database store', function () {
+	test('a database lock left by a killed holder is free once its lifetime ends', function () {
+		$resource = lock_integration_resource();
 
-	$holder = LockProcess::holder('database', $resource, 'try', 60, 5.0, lock_integration_env());
-	expect($holder->waitFor('ACQUIRED'))->toBeTrue($holder->output());
+		$holder = LockProcess::holder('database', $resource, 'try', 60, 5.0, lock_integration_env());
+		expect($holder->waitFor('ACQUIRED'))->toBeTrue($holder->output());
 
-	$holder->kill();
+		$holder->kill();
 
-	$early = LockProcess::holder('database', $resource, 'try', 0, env: lock_integration_env());
-	expect($early->wait())->toBe(3);
+		$early = LockProcess::holder('database', $resource, 'try', 0, env: lock_integration_env());
+		expect($early->wait())->toBe(3);
 
-	sleep(7);
+		sleep(7);
 
-	$late = LockProcess::holder('database', $resource, 'try', 0, env: lock_integration_env());
-	expect($late->wait())->toBe(0);
-});
+		$late = LockProcess::holder('database', $resource, 'try', 0, env: lock_integration_env());
+		expect($late->wait())->toBe(0);
+	})->skipOnWindows();
 
-test('refreshing keeps a database lock past its first lifetime', function () {
-	lock_integration_requires('database');
-	$resource = lock_integration_resource();
+	test('refreshing keeps a database lock past its first lifetime', function () {
+		$resource = lock_integration_resource();
 
-	$holder = LockProcess::holder('database', $resource, 'extend', 5, 2.0, lock_integration_env());
-	expect($holder->waitFor('ACQUIRED'))->toBeTrue($holder->output());
+		$holder = LockProcess::holder('database', $resource, 'extend', 5, 2.0, lock_integration_env());
+		expect($holder->waitFor('ACQUIRED'))->toBeTrue($holder->output());
 
-	sleep(4);
+		sleep(4);
 
-	$contender = LockProcess::holder('database', $resource, 'try', 0, env: lock_integration_env());
+		$contender = LockProcess::holder('database', $resource, 'try', 0, env: lock_integration_env());
 
-	expect($contender->wait())->toBe(3)
-		->and($holder->wait())->toBe(0)
-		->and($holder->output())->toContain('RELEASED');
-});
+		expect($contender->wait())->toBe(3)
+			->and($holder->wait())->toBe(0)
+			->and($holder->output())->toContain('RELEASED');
+	});
 
-test('the process lock table created by the installer works with the native store', function () {
-	lock_integration_requires('database');
-	$pdo = TestDatabase::connect();
-	$pdo->exec('DROP TABLE IF EXISTS process_locks');
+	test('the process lock table created by the installer works with the native store', function () {
+		$pdo = TestDatabase::connect();
+		$pdo->exec('DROP TABLE IF EXISTS process_locks');
 
-	$schema = (string) file_get_contents(dirname(__DIR__, 3) . '/cacti.sql');
-	preg_match('/CREATE TABLE `process_locks` \(.*?\) ENGINE=InnoDB[^;]*;/s', $schema, $ddl);
-	$pdo->exec($ddl[0]);
+		$schema = (string) file_get_contents(dirname(__DIR__, 3) . '/cacti.sql');
+		preg_match('/CREATE TABLE `process_locks` \(.*?\) ENGINE=InnoDB[^;]*;/s', $schema, $ddl);
+		$pdo->exec($ddl[0]);
 
-	$first  = CactiProcessLock::fromPdo($pdo, 'poller', 'master', 1);
-	$second = CactiProcessLock::fromPdo(TestDatabase::connect(), 'poller', 'master', 1);
+		$first  = CactiProcessLock::fromPdo($pdo, 'poller', 'master', 1);
+		$second = CactiProcessLock::fromPdo(TestDatabase::connect(), 'poller', 'master', 1);
 
-	expect($first->acquire())->toBeTrue()
-		->and($second->acquire())->toBeFalse();
+		expect($first->acquire())->toBeTrue()
+			->and($second->acquire())->toBeFalse();
 
-	$first->release();
+		$first->release();
 
-	expect($second->acquire())->toBeTrue();
+		expect($second->acquire())->toBeTrue();
 
-	$second->release();
-});
+		$second->release();
+	});
 
-test('a row left by the previous lock implementation is honoured until it expires, then taken over', function () {
-	lock_integration_requires('database');
-	$pdo     = TestDatabase::connect();
-	$backend = new DatabaseBackend($pdo, 'process_locks', 30.0);
-	$key     = Key::named(CactiProcessLock::key('poller', 'master', 2));
+	test('a row left by the previous lock implementation is honoured until it expires, then taken over', function () {
+		$pdo     = TestDatabase::connect();
+		$backend = new DatabaseBackend($pdo, 'process_locks', 30.0);
+		$key     = Key::named(CactiProcessLock::key('poller', 'master', 2));
 
-	$pdo->exec('CREATE TABLE IF NOT EXISTS process_locks (key_id varchar(64) NOT NULL, key_token varchar(44) NOT NULL, key_expiration int(10) unsigned NOT NULL, PRIMARY KEY (key_id)) ENGINE=InnoDB');
-	$insert = $pdo->prepare('REPLACE INTO process_locks (key_id, key_token, key_expiration) VALUES (?, ?, UNIX_TIMESTAMP() + 2)');
-	$insert->execute([hash('sha256', $key->name), base64_encode(random_bytes(32))]);
+		$pdo->exec('CREATE TABLE IF NOT EXISTS process_locks (key_id varchar(64) NOT NULL, key_token varchar(44) NOT NULL, key_expiration int(10) unsigned NOT NULL, PRIMARY KEY (key_id)) ENGINE=InnoDB');
+		$insert = $pdo->prepare('REPLACE INTO process_locks (key_id, key_token, key_expiration) VALUES (?, ?, UNIX_TIMESTAMP() + 2)');
+		$insert->execute([hash('sha256', $key->name), base64_encode(random_bytes(32))]);
 
-	expect($backend->claim($key, Mode::Exclusive, Wait::no(), null))->toBeNull();
+		expect($backend->claim($key, Mode::Exclusive, Wait::no(), null))->toBeNull();
 
-	sleep(3);
+		sleep(3);
 
-	expect($backend->claim($key, Mode::Exclusive, Wait::no(), null))->not->toBeNull()
-		->and($backend->holds($key))->toBeTrue()
-		->and($backend->release($key))->toBeTrue();
-});
+		expect($backend->claim($key, Mode::Exclusive, Wait::no(), null))->not->toBeNull()
+			->and($backend->holds($key))->toBeTrue()
+			->and($backend->release($key))->toBeTrue();
+	});
 
-test('one claim statement takes a free row, keeps a held one and takes over a lapsed one', function (string $assignment) {
-	lock_integration_requires('database');
-	$pdo     = TestDatabase::connect();
+	test('one claim statement takes a free row, keeps a held one and takes over a lapsed one', function (string $assignment) {
+		$pdo     = TestDatabase::connect();
 
-	if ($assignment === 'simultaneous') {
-		// SIMULTANEOUS_ASSIGNMENT is a MariaDB sql_mode; MySQL rejects it.
-		if (!str_contains(strtolower((string) $pdo->getAttribute(PDO::ATTR_SERVER_VERSION)), 'mariadb')) {
-			test()->markTestSkipped('SIMULTANEOUS_ASSIGNMENT is MariaDB only');
+		if ($assignment === 'simultaneous') {
+			// SIMULTANEOUS_ASSIGNMENT is a MariaDB sql_mode; MySQL rejects it.
+			if (!str_contains(strtolower((string) $pdo->getAttribute(PDO::ATTR_SERVER_VERSION)), 'mariadb')) {
+				test()->markTestSkipped('SIMULTANEOUS_ASSIGNMENT is MariaDB only');
+			}
+
+			$pdo->exec("SET SESSION sql_mode = CONCAT(@@sql_mode, ',SIMULTANEOUS_ASSIGNMENT')");
 		}
 
-		$pdo->exec("SET SESSION sql_mode = CONCAT(@@sql_mode, ',SIMULTANEOUS_ASSIGNMENT')");
-	}
+		$pdo->exec('DROP TABLE IF EXISTS cacti_locks_claim');
+		$backend = new DatabaseBackend($pdo, 'cacti_locks_claim');
+		$name    = lock_integration_resource();
+		$first   = Key::named($name);
+		$second  = Key::named($name);
 
-	$pdo->exec('DROP TABLE IF EXISTS cacti_locks_claim');
-	$backend = new DatabaseBackend($pdo, 'cacti_locks_claim');
-	$name    = lock_integration_resource();
-	$first   = Key::named($name);
-	$second  = Key::named($name);
+		expect($backend->claim($first, Mode::Exclusive, Wait::no(), 30.0))->not->toBeNull()
+			->and($backend->claim($first, Mode::Exclusive, Wait::no(), 60.0))->not->toBeNull()
+			->and((int) $pdo->query('SELECT key_expiration - UNIX_TIMESTAMP() FROM cacti_locks_claim')->fetchColumn())->toBeGreaterThanOrEqual(60)
+			->and($backend->claim($second, Mode::Exclusive, Wait::no(), 30.0))->toBeNull()
+			->and($pdo->query('SELECT key_token FROM cacti_locks_claim')->fetchColumn())->toBe($first->token);
 
-	expect($backend->claim($first, Mode::Exclusive, Wait::no(), 30.0))->not->toBeNull()
-		->and($backend->claim($first, Mode::Exclusive, Wait::no(), 60.0))->not->toBeNull()
-		->and((int) $pdo->query('SELECT key_expiration - UNIX_TIMESTAMP() FROM cacti_locks_claim')->fetchColumn())->toBeGreaterThanOrEqual(60)
-		->and($backend->claim($second, Mode::Exclusive, Wait::no(), 30.0))->toBeNull()
-		->and($pdo->query('SELECT key_token FROM cacti_locks_claim')->fetchColumn())->toBe($first->token);
+		$pdo->exec('UPDATE cacti_locks_claim SET key_expiration = UNIX_TIMESTAMP()');
 
-	$pdo->exec('UPDATE cacti_locks_claim SET key_expiration = UNIX_TIMESTAMP()');
+		expect($backend->claim($second, Mode::Exclusive, Wait::no(), 30.0))->not->toBeNull()
+			->and($pdo->query('SELECT key_token FROM cacti_locks_claim')->fetchColumn())->toBe($second->token)
+			->and($backend->renew($first, 30.0))->toBeNull()
+			->and($backend->release($second))->toBeTrue();
 
-	expect($backend->claim($second, Mode::Exclusive, Wait::no(), 30.0))->not->toBeNull()
-		->and($pdo->query('SELECT key_token FROM cacti_locks_claim')->fetchColumn())->toBe($second->token)
-		->and($backend->renew($first, 30.0))->toBeNull()
-		->and($backend->release($second))->toBeTrue();
+		$pdo->exec('DROP TABLE cacti_locks_claim');
+	})->with(['in order', 'simultaneous']);
 
-	$pdo->exec('DROP TABLE cacti_locks_claim');
-})->with(['in order', 'simultaneous']);
+	test('the database backend creates its table on a real server, but not inside a transaction', function () {
+		$pdo     = TestDatabase::connect();
+		$pdo->exec('DROP TABLE IF EXISTS cacti_locks_it');
+		$backend = new DatabaseBackend($pdo, 'cacti_locks_it');
+		$key     = Key::named(lock_integration_resource());
 
-test('the database backend creates its table on a real server, but not inside a transaction', function () {
-	lock_integration_requires('database');
-	$pdo     = TestDatabase::connect();
-	$pdo->exec('DROP TABLE IF EXISTS cacti_locks_it');
-	$backend = new DatabaseBackend($pdo, 'cacti_locks_it');
-	$key     = Key::named(lock_integration_resource());
+		$pdo->beginTransaction();
 
-	$pdo->beginTransaction();
+		expect(fn () => $backend->claim($key, Mode::Exclusive, Wait::no(), null))->toThrow(LockBackendFailure::class);
 
-	expect(fn () => $backend->claim($key, Mode::Exclusive, Wait::no(), null))->toThrow(Cacti\Lock\Exception\LockBackendFailure::class);
+		$pdo->rollBack();
 
-	$pdo->rollBack();
+		expect($backend->claim($key, Mode::Exclusive, Wait::no(), null))->not->toBeNull()
+			->and($backend->holds($key))->toBeTrue()
+			// MySQL 8.0.19 and later report integer types without a display width.
+			->and($pdo->query('SHOW CREATE TABLE cacti_locks_it')->fetchColumn(1))->toMatch('/`key_expiration` int(\(10\))? unsigned NOT NULL/');
 
-	expect($backend->claim($key, Mode::Exclusive, Wait::no(), null))->not->toBeNull()
-		->and($backend->holds($key))->toBeTrue()
-		// MySQL 8.0.19 and later report integer types without a display width.
-		->and($pdo->query('SHOW CREATE TABLE cacti_locks_it')->fetchColumn(1))->toMatch('/`key_expiration` int(\(10\))? unsigned NOT NULL/');
-
-	$backend->release($key);
-	$pdo->exec('DROP TABLE cacti_locks_it');
-});
+		$backend->release($key);
+		$pdo->exec('DROP TABLE cacti_locks_it');
+	});
+})->skip(fn () : bool => TestDatabase::settings() === null, 'No lock test database (CACTI_LOCK_DB_DSN)');

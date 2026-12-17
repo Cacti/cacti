@@ -21,9 +21,11 @@ declare(strict_types = 1);
  * process keeps taking the lock.
  */
 
+use Cacti\Lock\Backend\FileBackend;
+use Cacti\Lock\Exception\LockBackendFailure;
+use Cacti\Lock\Exception\LockError;
 use Cacti\Lock\Exception\LockTampered;
 use Cacti\Lock\Key;
-use Cacti\Lock\Backend\FileBackend;
 use Cacti\Lock\Mode;
 use Cacti\Lock\Wait;
 use Cacti\Tests\Helpers\Lock\LockProcess;
@@ -31,6 +33,8 @@ use Cacti\Tests\Helpers\Lock\LockProcess;
 require_once dirname(__DIR__, 3) . '/include/vendor/autoload.php';
 require_once dirname(__DIR__, 2) . '/Helpers/Lock/Autoload.php';
 
+// The setup below needs POSIX modes, so it skips itself on Windows before it
+// runs; a ->skipOnWindows() on the tests would only be checked after it.
 beforeEach(function () {
 	if (PHP_OS_FAMILY === 'Windows') {
 		test()->markTestSkipped('POSIX file system semantics');
@@ -116,7 +120,7 @@ test('a lock path swapped for a link after the check is never locked through the
 			}
 		} catch (LockTampered $e) {
 			$tampering[str_replace($path, '…', $e->getMessage())] = true;
-		} catch (Cacti\Lock\Exception\LockBackendFailure $e) {
+		} catch (LockBackendFailure $e) {
 			// Some shared file systems (bind mounts) can show a rename as a brief
 			// gap; that is tolerated on top of the refusals, never instead of them.
 			$openFailed[(string) preg_replace('/": .*$/s', '"', str_replace($path, '…', $e->getMessage()))] = true;
@@ -135,10 +139,6 @@ test('a lock path swapped for a link after the check is never locked through the
 });
 
 test('root never creates a file in the service user\'s lock directory, even through a planted link', function () {
-	if (posix_geteuid() !== 0) {
-		test()->markTestSkipped('Needs root');
-	}
-
 	$base = (getenv('CACTI_LOCK_CACHE_DIR') ?: sys_get_temp_dir()) . '/root-no-create-' . bin2hex(random_bytes(4));
 	$dir  = $base . '/locks';
 	$safe = $base . '/root-only';
@@ -158,7 +158,7 @@ test('root never creates a file in the service user\'s lock directory, even thro
 	try {
 		// a missing lock file is not created
 		expect(fn () => $backend->claim(Key::named('poller.1'), Mode::Exclusive, Wait::no(), null))
-			->toThrow(Cacti\Lock\Exception\LockBackendFailure::class, 'does not exist, and only the owner of the lock directory creates lock files')
+			->toThrow(LockBackendFailure::class, 'does not exist, and only the owner of the lock directory creates lock files')
 			->and(glob($dir . '/*'))->toBe([]);
 
 		// a dangling link is refused and its target never appears
@@ -178,7 +178,7 @@ test('root never creates a file in the service user\'s lock directory, even thro
 
 			try {
 				$backend->claim($key, Mode::Exclusive, Wait::no(), null) === null || $backend->release($key);
-			} catch (Cacti\Lock\Exception\LockError) {
+			} catch (LockError) {
 				// refused, as it should be
 			}
 		}
@@ -187,4 +187,4 @@ test('root never creates a file in the service user\'s lock directory, even thro
 	} finally {
 		exec('rm -rf ' . escapeshellarg($base));
 	}
-})->group('root');
+})->group('root')->skip(fn () : bool => posix_geteuid() !== 0, 'Needs root');
