@@ -75,11 +75,6 @@ api_plugin_hook_function('auth_alternate_realms');
  * handle change password dialog and auth cookie if not using basic auth
  */
 if ($auth_method != AUTH_METHOD_BASIC) {
-	if (isset($_SESSION[SESS_CHANGE_PASSWORD])) {
-		header('Location: ' . CACTI_PATH_URL . 'auth_changepassword.php?ref=' . rawurlencode(validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php')));
-		exit;
-	}
-
 	// check for remember me functionality
 	if (!isset($_SESSION[SESS_USER_ID])) {
 		$cookie_user = check_auth_cookie();
@@ -89,12 +84,33 @@ if ($auth_method != AUTH_METHOD_BASIC) {
 				$_SESSION[SESS_USER_ID]     = $cookie_user;
 				$_SESSION[SESS_USER_AGENT]  = $_SERVER['HTTP_USER_AGENT'];
 				$_SESSION[SESS_CLIENT_ADDR] = get_client_addr();
+
+				// rotate the token only for a session that was accepted
+				$cookie_row = db_fetch_row_prepared('SELECT id, realm
+					FROM user_auth
+					WHERE id = ?',
+					[$cookie_user]);
+
+				if (is_array($cookie_row) && $cookie_row !== []) {
+					set_auth_cookie($cookie_row);
+				}
 			} else {
 				// The account may have been locked after cookie validation.
 				clear_auth_cookie();
 			}
 		}
 	}
+
+	// a forced password change is read from user_auth on every request, so a
+	// session restored from a remember-me cookie is held to it before any page
+	// runs, and a change that was withdrawn no longer applies
+	if (!empty($_SESSION[SESS_USER_ID]) && auth_password_change_pending((int) $_SESSION[SESS_USER_ID])) {
+		$_SESSION[SESS_CHANGE_PASSWORD] = true;
+
+		auth_demand_password_change(!empty($auth_json), !empty($auth_text));
+	}
+
+	unset($_SESSION[SESS_CHANGE_PASSWORD]);
 }
 
 /**

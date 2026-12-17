@@ -50,7 +50,7 @@ namespace {
 
 	if ($mode !== 'missing' && !$existing->fetchColumn()) {
 		$statement = $pdo->prepare('INSERT INTO user_auth VALUES (?,?,?,?,?,?,?,?,?,?,?)');
-		$statement->execute([$user_id, 'fixture' . $user_id, $realm, $mode === 'group-tfa-off' ? '' : 'on', 'fixture', 1, 'on', $lastfail_before, isset($argv[2]) ? 0 : 1, str_contains($mode,'locked') || str_contains($mode,'expired') ? 'on' : '', '']);
+		$statement->execute([$user_id, 'fixture' . $user_id, $realm, $mode === 'group-tfa-off' ? '' : 'on', str_starts_with($mode, 'unenrolled') ? '' : 'fixture', 1, 'on', $lastfail_before, isset($argv[2]) ? 0 : 1, str_contains($mode,'locked') || str_contains($mode,'expired') ? 'on' : '', '']);
 	}
 
 	// An enabled User Group whose Login Option (3) differs from the user's own (1)
@@ -62,6 +62,13 @@ namespace {
 	$_COOKIE                    = [];
 	$_SERVER['HTTP_USER_AGENT'] = 'Fixture';
 	$token_checks               = 0;
+	$logged                     = [];
+
+	// A browser that already passed the second factor sends this cookie and no code.
+	if (str_ends_with($mode, 'cookie')) {
+		$cookie_time                       = time();
+		$_COOKIE[session_name() . '_otp']  = $cookie_time . ':' . hash_hmac('sha1', 'fixture' . $user_id . ':60:' . $cookie_time . ':Fixture', str_starts_with($mode, 'unenrolled') ? '' : 'fixture');
+	}
 	function csrf_check(bool $fatal = true) : bool {
 		return $GLOBALS['mode'] !== 'tokenless';
 	}
@@ -95,7 +102,11 @@ namespace {
 	function cacti_sizeof($value) {
 		return is_array($value) ? count($value) : false;
 	}
+	function cacti_count($value) {
+		return count($value);
+	}
 	function cacti_log($message, $output = false, $environ = '', $level = 0) {
+		$GLOBALS['logged'][] = $message;
 	}
 	function get_client_addr() {
 		return $GLOBALS['client'] ?? '127.0.0.1';
@@ -106,7 +117,7 @@ namespace {
 	function set_default_action() {
 	}
 	function gnrv($name, $default = '') {
-		return $name === 'action' ? 'login_2fa' : (str_contains($GLOBALS['mode'],'invalid') ? 'invalid' : 'valid');
+		return $name === 'action' ? (str_ends_with($GLOBALS['mode'], 'cookie') ? '' : 'login_2fa') : (str_contains($GLOBALS['mode'],'invalid') ? 'invalid' : 'valid');
 	}
 	function cacti_cookie_set(...$args) {
 	}
@@ -153,6 +164,6 @@ namespace {
 		if (is_array($user)) {
 			$user['lastfail_before'] = $GLOBALS['lastfail_before'];
 		}
-		print json_encode(['status'=>http_response_code() ?: 200, 'user'=>$user, 'token_checks'=>$GLOBALS['token_checks'], 'authenticated'=>!empty($_SESSION[SESS_USER_2FA]), 'message'=>$GLOBALS['message'] ?? '', 'enrollment'=>$GLOBALS['enrollment'] ?? null, 'login_opts'=>$GLOBALS['login_opts'] ?? null, 'account_counted'=>auth_throttle_storage()->fetch('auth_2fa_account:127.0.0.1' . "\0" . 'id:' . $GLOBALS['user_id']) !== null, 'user_counted'=>auth_throttle_storage()->fetch('auth_2fa_user:id:' . $GLOBALS['user_id']) !== null],JSON_THROW_ON_ERROR) . "\n";
+		print json_encode(['status'=>http_response_code() ?: 200, 'user'=>$user, 'token_checks'=>$GLOBALS['token_checks'], 'authenticated'=>!empty($_SESSION[SESS_USER_2FA]), 'message'=>$GLOBALS['message'] ?? '', 'enrollment'=>$GLOBALS['enrollment'] ?? null, 'login_opts'=>$GLOBALS['login_opts'] ?? null, 'logged'=>$GLOBALS['logged'], 'account_counted'=>auth_throttle_storage()->fetch('auth_2fa_account:127.0.0.1' . "\0" . 'id:' . $GLOBALS['user_id']) !== null, 'user_counted'=>auth_throttle_storage()->fetch('auth_2fa_user:id:' . $GLOBALS['user_id']) !== null],JSON_THROW_ON_ERROR) . "\n";
 	});
 }

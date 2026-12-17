@@ -80,9 +80,12 @@ test('every username splice in the Ldap class escapes for its own context', func
 		->and(substr_count($src, "str_replace('<username>', ldap_escape(\$this->username, '', LDAP_ESCAPE_FILTER), \$this->search_filter)"))->toBe(2)
 		->and($src)->not->toContain("str_replace('<username>', \$this->username,");
 
-	// the group_member_type 2 lookup escapes the username before using it in
-	// uid, cn and userPrincipalName filter assertions
-	expect($src)->toContain("\$filter_user    = ldap_escape(\$this->username, '', LDAP_ESCAPE_FILTER);")
-		->and(substr_count($src, "' . \$filter_user . '"))->toBeGreaterThanOrEqual(3)
+	// the group_member_type 2 lookup escapes the names in every filter
+	expect($src)->toContain("\$templates = ['(userPrincipalName=<dn>)', '(|(uid=<dn>)(cn=<dn>))'];")
+		->and($src)->toContain("cacti_ldap_filter(\$template, ['dn' => \$this->dn, 'account' => \$account])")
+		->and($src)->toContain("cacti_ldap_filter('(sAMAccountName=<account>)', ['account' => \$account])")
+		->and($src)->toContain('cacti_ldap_filter($own, $name)')
+		->and($src)->toContain('cacti_ldap_filter($other, $name)')
+		->and($src)->toContain("cacti_ldap_filter('(&(objectClass=crossRef)(nETBIOSName=<domain>))', ['domain' => \$domain])")
 		->and($src)->not->toContain("'(|(uid=' . \$this->dn . ')");
 });

@@ -28,6 +28,41 @@ test('a sync changes the columns of a collector only as far as it was done', fun
 
 	expect(proc_close($process))->toBe(0, $output)
 		->and(json_decode($output, true))->toBe([
+			'busy collector' => [
+				'status'   => 0,
+				'columns'  => ['2 before go', '3 before on'],
+				'next run' => ['2', '3'],
+				'log'      => [],
+				'owners'   => ['POLLER:2'],
+			],
+			'busy all' => [
+				'status'   => 0,
+				'columns'  => ['2 before go', '3 before on'],
+				'next run' => ['2', '3'],
+				'log'      => [],
+				'owners'   => ['POLLER:0'],
+			],
+			'long local sync' => [
+				'status'   => 0,
+				'columns'  => ['2 before go', '3 before on'],
+				'next run' => ['2', '3'],
+				'log'      => [],
+				'owners'   => ['POLLER:2'],
+			],
+			'dead local sync' => [
+				'status'   => 0,
+				'columns'  => ['2 now ', '3 now '],
+				'next run' => [],
+				'log'      => ['STATS: Poller ID 2 fully Replicated', 'STATS: Poller ID 3 fully Replicated'],
+				'owners'   => ['POLLER:2'],
+			],
+			'other collector' => [
+				'status'   => 0,
+				'columns'  => ['2 before go', '3 now '],
+				'next run' => ['2'],
+				'log'      => ['STATS: Poller ID 3 fully Replicated'],
+				'owners'   => ['POLLER:2'],
+			],
 			'synced' => [
 				'status'   => 0,
 				'columns'  => ['2 now ', '3 now '],
@@ -63,6 +98,34 @@ test('a sync changes the columns of a collector only as far as it was done', fun
 				'columns'  => ['2 now ', '3 before on'],
 				'next run' => ['3'],
 				'log'      => ['STATS: Poller ID 2 fully Replicated'],
+			],
+			'failed batch' => [
+				'status'   => 1,
+				'columns'  => ['2 before on', '3 before on'],
+				'next run' => ['2', '3'],
+				'log'      => ['write refused', 'WARNING: Poller ID 2 was not Replicated'],
+				'items'    => ['old:1'],
+			],
+			'failed tail' => [
+				'status'   => 1,
+				'columns'  => ['2 before on', '3 before on'],
+				'next run' => ['2', '3'],
+				'log'      => ['write refused', 'WARNING: Poller ID 2 was not Replicated'],
+				'items'    => ['in:1001', 'old:1'],
+			],
+			'failed delete' => [
+				'status'   => 1,
+				'columns'  => ['2 before on', '3 before on'],
+				'next run' => ['2', '3'],
+				'log'      => ['write refused', 'WARNING: Poller ID 2 was not Replicated'],
+				'items'    => ['in:1002', 'old:1'],
+			],
+			'retry' => [
+				'status'   => 0,
+				'columns'  => ['2 now ', '3 before on'],
+				'next run' => ['3'],
+				'log'      => ['STATS: Poller ID 2 fully Replicated'],
+				'items'    => ['in:1002'],
 			],
 			'class data' => [
 				'status'   => 0,

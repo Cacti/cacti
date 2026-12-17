@@ -16,6 +16,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 $root = dirname(__DIR__, 3);
 require_once $root . '/include/global_constants.php';
+require_once $root . '/lib/Auth/PasswordChangePolicy.php';
 require_once $root . '/lib/Auth/RememberMePolicy.php';
 require_once $root . '/lib/help_error_guard.php';
 require_once $root . '/lib/float_rrd_temp.php';
@@ -300,7 +301,7 @@ $local_user = ['id' => 1, 'must_change_password' => ''];
 check(RememberMePolicy::canIssueToken($local_user, AUTH_METHOD_CACTI, 2, true, true, true, true), false, 'error blocks remember-me');
 check(RememberMePolicy::canIssueToken($local_user, AUTH_METHOD_BASIC, 2, false, true, true, true), false, 'basic auth blocks remember-me');
 check(RememberMePolicy::canIssueToken(['id' => 2, 'must_change_password' => ''], AUTH_METHOD_CACTI, 2, false, true, true, true), false, 'guest blocks remember-me');
-check(RememberMePolicy::canIssueToken(['id' => 1, 'must_change_password' => 'on'], AUTH_METHOD_CACTI, 2, false, true, true, true), false, 'must_change_password blocks remember-me');
+check(RememberMePolicy::canIssueToken(['id' => 1, 'must_change_password' => 'on', 'password_change' => 'on'], AUTH_METHOD_CACTI, 2, false, true, true, true), false, 'must_change_password blocks remember-me');
 check(RememberMePolicy::canIssueToken($local_user, AUTH_METHOD_CACTI, 2, false, true, true, true), true, 'eligible local user allows remember-me');
 
 slice('auth_login.php', "if (RememberMePolicy::canIssueToken(\$user, (int) \$auth_method, get_guest_account(), (bool) \$error, isrv('remember_me'), read_config_option('auth_cache_enabled') == 'on', auth_realm_allows_cookies((int) \$realm))) {", '}', [

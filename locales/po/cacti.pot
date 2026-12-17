@@ -45,7 +45,7 @@ msgid "Honorable Mentions"
 msgstr ""
 
 #: about.php
-msgid "Contributors to Documentation, QA, Packaging, the Forums and our YouTube page."
+msgid "Contributors to Code, Documentation, Translations, QA, Packaging, the Forums and our YouTube page."
 msgstr ""
 
 #: about.php
@@ -53,7 +53,7 @@ msgid "Emeritus Members"
 msgstr ""
 
 #: about.php
-msgid "Members of the original Cacti Group that have since moved on in their careers.  We continue to wish them the best."
+msgid "Former members of the Cacti Group and longtime contributors.  We are grateful for everything they have given to Cacti."
 msgstr ""
 
 #: about.php
@@ -2053,6 +2053,10 @@ msgid "Import SNMP Options"
 msgstr ""
 
 #: automation_snmp.php
+msgid "The SNMP Option Item no longer exists or does not belong to this SNMP Option."
+msgstr ""
+
+#: automation_snmp.php
 msgid "Click 'Continue' to Delete the following SNMP Option."
 msgstr ""
 
@@ -2816,6 +2820,10 @@ msgid "Invalid CDEF"
 msgstr ""
 
 #: cdef.php
+msgid "The CDEF Item no longer exists or does not belong to this CDEF."
+msgstr ""
+
+#: cdef.php
 msgid "One or more CDEFs are in use and cannot be deleted."
 msgstr ""
 
@@ -3128,6 +3136,10 @@ msgstr ""
 
 #: color_templates.php graph_templates.php lib/api_aggregate.php lib/html.php
 msgid "No Items"
+msgstr ""
+
+#: color_templates.php
+msgid "The Color Template Item no longer exists or does not belong to this Color Template."
 msgstr ""
 
 #: color_templates.php
@@ -3605,6 +3617,10 @@ msgid "Input string contains dangerous shell characters"
 msgstr ""
 
 #: data_input.php
+msgid "The Data Input Field no longer exists or does not belong to this Data Input Method."
+msgstr ""
+
+#: data_input.php
 msgid "Click 'Continue' to Delete the following Data Input Method."
 msgstr ""
 
@@ -3803,6 +3819,10 @@ msgid "No Data Input Methods Found"
 msgstr ""
 
 #: data_queries.php
+msgid "The associated Graph Template no longer exists or does not belong to this Data Query."
+msgstr ""
+
+#: data_queries.php
 msgid "Click 'Continue' to Delete the following Data Query."
 msgstr ""
 
@@ -3832,6 +3852,10 @@ msgstr ""
 
 #: data_queries.php
 msgid "Duplicate Data Queries"
+msgstr ""
+
+#: data_queries.php
+msgid "The Suggested Value no longer exists or does not belong to this Graph Template."
 msgstr ""
 
 #: data_queries.php
@@ -4097,6 +4121,10 @@ msgid "Changing the Heartbeat from this page, does not change the Heartbeat for 
 msgstr ""
 
 #: data_source_profiles.php
+msgid "The RRA no longer exists or does not belong to this Data Source Profile."
+msgstr ""
+
+#: data_source_profiles.php
 msgid "Click 'Continue' to Delete the following Data Source Profile."
 msgstr ""
 
@@ -4358,6 +4386,10 @@ msgid "Change Data Source Profile"
 msgstr ""
 
 #: data_sources.php
+msgid "The Data Source Item no longer exists or does not belong to this Data Source."
+msgstr ""
+
+#: data_sources.php
 msgid "The Data Source Path may not contain whitespace, quotes or control characters."
 msgstr ""
 
@@ -4516,6 +4548,10 @@ msgstr ""
 
 #: data_sources.php data_templates.php
 msgid "No Input Fields for the Selected Data Input Source"
+msgstr ""
+
+#: data_sources.php
+msgid "The Data Source no longer exists."
 msgstr ""
 
 #: data_sources.php
@@ -4723,6 +4759,10 @@ msgstr ""
 
 #: data_templates.php
 msgid "Change Profile"
+msgstr ""
+
+#: data_templates.php
+msgid "The Data Source Item no longer exists or does not belong to this Data Template."
 msgstr ""
 
 #: data_templates.php
@@ -5020,6 +5060,14 @@ msgstr ""
 msgid "Quick Sync Graphs"
 msgstr ""
 
+#: graph_templates.php
+msgid "The Graph Template no longer exists or does not match this form."
+msgstr ""
+
+#: graph_templates.php
+msgid "The Graph Item does not belong to this Graph Template."
+msgstr ""
+
 #: graph_templates.php graphs.php
 msgid "Cur:"
 msgstr ""
@@ -5245,6 +5293,10 @@ msgid "No Graph Templates Found"
 msgstr ""
 
 #: graph_templates.php
+msgid "The Graph Item Input no longer exists or does not belong to this Graph Template."
+msgstr ""
+
+#: graph_templates.php
 #, php-format
 msgid "Graph Item Inputs [edit graph: %s]"
 msgstr ""
@@ -5360,6 +5412,10 @@ msgid "ERROR: No Data Source associated. Check Template"
 msgstr ""
 
 #: graphs.php
+msgid "The Graph no longer exists or does not match this form."
+msgstr ""
+
+#: graphs.php
 msgid "A Graph Item Input contains an invalid field or value."
 msgstr ""
 
@@ -5369,6 +5425,10 @@ msgstr ""
 
 #: graphs.php
 msgid "A Graph Item Input contains an invalid value."
+msgstr ""
+
+#: graphs.php
+msgid "The Graph Item no longer exists or does not belong to this Graph."
 msgstr ""
 
 #: graphs.php
@@ -14417,6 +14477,10 @@ msgid "Access Denied!  Your account was disabled because it has not been used.  
 msgstr ""
 
 #: lib/Auth/LocalAuthLoginProvider.php
+msgid "Access Denied!  Your password does not meet the password requirements and you are not allowed to change it.  Contact your Cacti administrator."
+msgstr ""
+
+#: lib/Auth/LocalAuthLoginProvider.php
 msgid "Your Cacti administrator has forced complex passwords for logins and your current Cacti password does not match the new requirements.  Therefore, you must change your password now."
 msgstr ""
 
@@ -14432,6 +14496,16 @@ msgstr ""
 
 #: lib/Auth/OpenIdLoginProvider.php lib/Auth/SamlLoginProvider.php
 msgid "Access Denied!  You are not a member of the required group."
+msgstr ""
+
+#: lib/CactiDate.php
+#, php-format
+msgid "%s ago"
+msgstr ""
+
+#: lib/CactiDate.php
+#, php-format
+msgid "in %s"
 msgstr ""
 
 #: lib/CactiValidator.php
@@ -14786,6 +14860,10 @@ msgstr ""
 
 #: lib/api_aggregate.php
 msgid "Skip"
+msgstr ""
+
+#: lib/api_automation.php
+msgid "The Rule Item no longer exists or does not belong to this Rule."
 msgstr ""
 
 #: lib/api_automation.php
@@ -15425,6 +15503,14 @@ msgstr ""
 
 #: lib/api_tree.php
 msgid "New Branch"
+msgstr ""
+
+#: lib/auth.php
+msgid "You must change your password to access this area of Cacti."
+msgstr ""
+
+#: lib/auth.php
+msgid "Password Change Required"
 msgstr ""
 
 #: lib/auth.php
@@ -16398,16 +16484,52 @@ msgstr ""
 msgid "Unsupported OAuth2 provider: %s"
 msgstr ""
 
-#: lib/functions.php
+#: lib/CactiMailer.php
 msgid "Mailer Error: No recipient address set!!<br>If using the <i>Test Mail</i> link, please set the <b>Alert e-mail</b> setting."
 msgstr ""
 
-#: lib/functions.php
+#: lib/CactiMailer.php lib/functions.php
 #, php-format
 msgid "Error attaching file: %s"
 msgstr ""
 
-#: lib/functions.php
+#: lib/CactiMailerTransport.php
+msgid "SMTP delivery is uncertain. Check the relay before resending."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "PHP cURL is unavailable in %s."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "The cURL library in %s does not support %s."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "PHP cURL does not support SMTP OAuth2 in %s."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+msgid "Invalid SMTP host."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+msgid "Unable to initialize SMTP with cURL."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+msgid "Unable to configure SMTP with cURL."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php
+#, php-format
+msgid "SMTP server rejected the submission (%d)."
+msgstr ""
+
+#: lib/CactiCurlSmtpTransport.php lib/functions.php
 msgid "SMTP error: "
 msgstr ""
 
@@ -17236,6 +17358,46 @@ msgstr ""
 
 #: lib/html_filter.php
 msgid "Delete the selected layout?"
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Enter a valid value."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "This field is required."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter at most %d characters."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Select a valid option."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Enter a whole number."
+msgstr ""
+
+#: lib/CactiForm.php
+msgid "Enter a decimal number."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter a value of at least %s."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter a value of at most %s."
+msgstr ""
+
+#: lib/CactiForm.php
+#, php-format
+msgid "Enter at most %d decimal places."
 msgstr ""
 
 #: lib/html_form.php
@@ -26227,6 +26389,10 @@ msgstr ""
 #: utilities.php
 #, php-format
 msgid "Severity Level: %s"
+msgstr ""
+
+#: vdef.php
+msgid "The VDEF Item no longer exists or does not belong to this VDEF."
 msgstr ""
 
 #: vdef.php
