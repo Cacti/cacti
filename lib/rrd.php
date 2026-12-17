@@ -4598,7 +4598,8 @@ function rrdtool_function_info($local_data_id) {
 	// Execute rrdtool info command
 	$output = rrdtool_execute_path_command('info', $data_source_path, '', false, RRDTOOL_OUTPUT_STDOUT);
 
-	if ($output == '') {
+	/* an RRDfile that RRDtool cannot read has no information, not an empty set of Data Sources */
+	if ($output == '' || strpos(ltrim($output), 'ERROR:') === 0) {
 		return false;
 	}
 
@@ -4911,7 +4912,7 @@ function rrdtool_cacti_compare($data_source_id, &$info) {
 	/* create an empty diff array to hold the differences */
 	$diff = array();
 
-	if (isset($cacti_info['step']) && $cacti_info['step'] != $info['step']) {
+	if (isset($cacti_info['step']) && isset($info['step']) && $cacti_info['step'] != $info['step']) {
 		$diff['step'] = __("The required RRDfile step size is '%s' but observed step is '%s'", $cacti_info['step'], $info['step']);
 	}
 
@@ -4967,10 +4968,21 @@ function rrdtool_cacti_compare($data_source_id, &$info) {
 					$info['ds'][$data_source_name]['seen'] = true;
 				}
 
+				/* RRDtool keeps no heartbeat, minimum or maximum for a COMPUTE Data Source, and tuning
+				   them or converting to or from COMPUTE leaves an RRDfile it can no longer read */
+				$compute = ($data_source['type'] == 'COMPUTE' || $info['ds'][$data_source_name]['type'] == 'COMPUTE');
+
 				/* check the data source type */
 				if ($data_source['type'] != $info['ds'][$data_source_name]['type']) {
 					$diff['ds'][$data_source_name]['type'] = __("Type for Data Source '%s' should be '%s'", $data_source_name, $data_source['type']);
-					$diff['tune'][] = $info['filename'] . ' ' . '--data-source-type ' . $data_source_name . ':' . $data_source['type'];
+
+					if (!$compute) {
+						$diff['tune'][] = $info['filename'] . ' ' . '--data-source-type ' . $data_source_name . ':' . $data_source['type'];
+					}
+				}
+
+				if ($compute) {
+					continue;
 				}
 
 				/* check the minimal heartbeat */
