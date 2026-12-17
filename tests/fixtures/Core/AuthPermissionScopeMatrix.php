@@ -119,8 +119,9 @@ function get_allowed_devices(string $sql_where = '', string $sql_order = 'descri
 	return $GLOBALS['fixture_devices'];
 }
 
-function db_fetch_assoc(string $sql, bool $log = true) : array {
-	$GLOBALS['fixture_sql'][] = $sql;
+function db_fetch_assoc(string $sql, bool $log = true, array $params = []) : array {
+	$GLOBALS['fixture_sql'][]    = $sql;
+	$GLOBALS['fixture_params'][] = $params;
 
 	if (str_contains($sql, 'SELECT DISTINCT h.id, h.description')) {
 		return $GLOBALS['fixture_tree_hosts'];
@@ -145,8 +146,12 @@ function is_tree_allowed(mixed $tree_id) : bool {
 	return true;
 }
 
-function db_fetch_assoc_prepared(string $sql, array $params = []) : array {
-	return [['user_id' => 3], ['user_id' => 4]];
+function db_fetch_assoc_prepared(string $sql, array $params = [], bool $log = true) : array {
+	if (str_contains($sql, 'FROM user_auth_group_members')) {
+		return [['user_id' => 3], ['user_id' => 4]];
+	}
+
+	return db_fetch_assoc($sql, $log, $params);
 }
 
 function db_execute_prepared(string $sql, array $params = []) : bool {
@@ -193,11 +198,14 @@ foreach (['get_basic_auth_username', 'get_allowed_tree_content', 'get_allowed_br
 	\cacti_fixture_source_function($root . '/lib/auth.php', $function, __NAMESPACE__);
 }
 
+\cacti_fixture_source_function($root . '/lib/database.php', 'db_in_params', __NAMESPACE__);
+
 $GLOBALS['fixture_config']     = ['auth_method' => 1];
 $GLOBALS['fixture_logs']       = [];
 $GLOBALS['fixture_mail']       = [];
 $GLOBALS['fixture_statements'] = [];
 $GLOBALS['fixture_sql']        = [];
+$GLOBALS['fixture_params']     = [];
 
 // 1. A basic auth user missing from the map file is only reported when signing in.
 $config  = [];
@@ -240,14 +248,15 @@ $GLOBALS['fixture_rows'] = [
 ];
 $content = get_allowed_tree_content(1, 0, 'gti.title LIKE "%a%"', '', '', $total, 4);
 check(array_column($content, 'id') === [5, 7], 'A device the user may not view was listed on a permitted tree');
-check(str_contains($GLOBALS['fixture_sql'][0], "AND gt.enabled = 'on' AND gt.id IN (1, 2)"), 'Tree content was not limited to enabled, permitted trees');
+check(str_contains($GLOBALS['fixture_sql'][0], "AND gt.enabled = 'on' AND gt.id IN (?, ?)") && $GLOBALS['fixture_params'][0] === [0, 1, 1, 2], 'Tree content was not limited to enabled, permitted trees');
 
 $GLOBALS['fixture_rows'] = [['tree_id' => 2, 'id' => 0, 'host_id' => 0, 'site_id' => 0]];
 check(count(get_allowed_tree_content(0, 0, '', '', '', $total, 4)) === 1, 'The permitted tree roots were not listed');
-check(str_contains(end($GLOBALS['fixture_sql']), 'AND gt.id IN (1, 2)'), 'The tree roots were not limited to permitted trees');
+check(str_contains(end($GLOBALS['fixture_sql']), 'AND gt.id IN (?, ?)') && end($GLOBALS['fixture_params']) === [1, 2], 'The tree roots were not limited to permitted trees');
 
 // 3. Branches are only listed on permitted trees, and devices only when permitted and on a tree.
 $GLOBALS['fixture_sql']        = [];
+$GLOBALS['fixture_params']     = [];
 $GLOBALS['fixture_tree_users'] = [];
 $GLOBALS['fixture_trees']      = [];
 $total                         = 3;
@@ -267,6 +276,7 @@ check(str_ends_with(trim($GLOBALS['fixture_sql'][0]), 'WHERE gti.host_id > 0'), 
 check(str_contains($GLOBALS['fixture_sql'][1], 'AND h.id IN (2)'), 'Branch devices were not limited to permitted devices on a tree');
 
 $GLOBALS['fixture_sql']        = [];
+$GLOBALS['fixture_params']     = [];
 $GLOBALS['fixture_tree_hosts'] = [['id' => 3, 'description' => 'three']];
 get_allowed_branches('gti.title != ""', 'name', '', $total, 6);
 check(str_contains($GLOBALS['fixture_sql'][0], 'WHERE gti.host_id > 0 AND gti.title != ""'), 'The tree device query lost its filter');
@@ -274,6 +284,7 @@ check(str_contains($GLOBALS['fixture_sql'][1], 'AND 1 = 0'), 'Branch devices wer
 
 // 4. Sites are only listed for a signed in user, and only those holding a permitted device.
 $GLOBALS['fixture_sql']          = [];
+$GLOBALS['fixture_params']       = [];
 $GLOBALS['fixture_device_users'] = [];
 unset($_SESSION[SESS_USER_ID]);
 check(get_allowed_sites() === [], 'Sites were listed without a user');
@@ -288,14 +299,16 @@ check($GLOBALS['fixture_sql'] === [], 'Sites were queried without a permitted de
 $GLOBALS['fixture_devices'] = [['id' => 3], ['id' => '7']];
 $GLOBALS['fixture_rows']    = [['id' => 2, 'name' => 'Head Office']];
 check(get_allowed_sites('s.name != ""', 'name', '', $total, 0, 2) === $GLOBALS['fixture_rows'] && $total === 5, 'The permitted sites were not listed');
-check(str_contains($GLOBALS['fixture_sql'][0], 'WHERE s.name != "" AND  s.id=2 AND h.id IN (3, 7)'), 'Sites were not limited to the site and permitted devices');
+check(str_contains($GLOBALS['fixture_sql'][0], 'WHERE s.name != "" AND  s.id = ? AND h.id IN (?, ?)') && $GLOBALS['fixture_params'][0] === [2, 3, 7], 'Sites were not limited to the site and permitted devices');
 
 $GLOBALS['fixture_sql']          = [];
+$GLOBALS['fixture_params']       = [];
 $GLOBALS['fixture_simple_perms'] = true;
 get_allowed_sites('', 'name', '', $total, 6);
 check(!str_contains($GLOBALS['fixture_sql'][0], 'h.id IN'), 'Simple device permissions limited the sites by device');
 
 $GLOBALS['fixture_sql']                   = [];
+$GLOBALS['fixture_params']                = [];
 $GLOBALS['fixture_config']['auth_method'] = 0;
 $GLOBALS['fixture_simple_perms']          = false;
 unset($_SESSION[SESS_USER_ID]);
