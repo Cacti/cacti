@@ -45,6 +45,11 @@ test('the Any data template filter lists the data source items of every data tem
 		->and(template_filter_ids('item-edit', array('data_template_id' => '21')))->toBe(array(102));
 });
 
+test('a data template filter keeps the data source item the graph item uses', function () {
+	expect(template_filter_ids('item-edit', array('data_template_id' => '21'), array('template_item' => array('task_item_id' => 100))))
+		->toBe(array(100, 102));
+});
+
 test('the data source list refreshed for Any lists the data source items of every data template', function () {
 	expect(template_filter_ids('ajax-data-sources', array('data_template_id' => '0', 'task_item_id' => '0', '_task_item_id' => '0')))
 		->toBe(array(100, 101, 102))

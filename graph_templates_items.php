@@ -591,7 +591,14 @@ function item_edit() {
 
 	/* data_template_id is always set, 0 is Any */
 	if (get_request_var('data_template_id') > 0) {
-		$sql_where = ' AND dtr.data_template_id = ' . get_filter_request_var('data_template_id');
+		$sql_where = ' AND (dtr.data_template_id = ' . get_filter_request_var('data_template_id');
+
+		/* keep the data source item the graph item uses, as ajax_data_sources does */
+		if (isset($template_item['task_item_id'])) {
+			$sql_where .= ' OR dtr.id = ' . (int) $template_item['task_item_id'];
+		}
+
+		$sql_where .= ')';
 	} else {
 		$sql_where = '';
 	}
