@@ -5,53 +5,66 @@
  +-------------------------------------------------------------------------+
 */
 
-/*
- * Contract tests for poller.php's query-optimization fixes:
- *
- * #7529 -- three unscoped global aggregate scans (total_snmp_ports and the
- * mutually-exclusive active_profiles pair) ran on every poller, including
- * remote pollers, redundantly recomputing the same central-DB-wide answer.
- * They must now be gated behind poller_id == 1, with remote pollers reading
- * back the config option the central poller already stored.
- *
- * #7530 -- the process-leveling $sql_where used a non-sargable predicate
- * (`rrd_next_step - $poller_interval <= 0`), preventing use of the
- * poller_id_rrd_next_step index. The fix rewrites it as the algebraically
- * equivalent, sargable `rrd_next_step <= $poller_interval`.
- */
+require_once dirname(__DIR__, 3) . '/Helpers/FakeMySQLPDO.php';
+require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 
+// #7529. Run the startup decisions between data source repair and process leveling
+// without starting a polling cycle. Keep the real database and settings helpers.
+test('only the central poller computes and saves global counts', function (int $poller_id, int $cron_interval, int $max_step, int|string $profiles, int $queries) {
+	global $config, $database_sessions, $database_hostname, $database_port, $database_default, $database_total_queries, $affected_rows;
+
+	$db = new FakeMySQLPDO();
+	$db->exec('CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)');
+	$db->exec("INSERT INTO settings VALUES ('active_profiles', 7), ('total_snmp_ports', 9)");
+
+	// The profile and next-step counts differ from each other and from the stored value.
+	$db->exec('CREATE TABLE poller_item (snmp_port INTEGER, rrd_next_step INTEGER)');
+	$db->exec('INSERT INTO poller_item VALUES (161, 0), (161, 60), (162, 120), (0, 180), (161, 60)');
+	$db->exec('CREATE TABLE data_template_data (local_data_id INTEGER, data_source_profile_id INTEGER)');
+	$db->exec('INSERT INTO data_template_data VALUES (0, 10), (1, 11), (2, 12), (3, 13), (4, 13)');
+
+	$saved_db = [$database_sessions, $database_hostname, $database_port, $database_default];
+	$saved    = [$config, $database_total_queries, $affected_rows];
+
+	try {
+		$database_hostname = 'unit_test_host';
+		$database_port     = '0';
+		$database_default  = 'poller_counts';
+
+		$database_sessions["$database_hostname:$database_port:$database_default"] = $db;
+
+		$config[OPTIONS_CLI]    = [];
+		$database_total_queries = 0;
+		$poller_interval        = 60;
+
+		require cacti_fixture_source_region(
+			dirname(__DIR__, 4) . '/poller.php',
+			'~^if \(cacti_sizeof\(\$ds_needing_fixes\)\).*?^\}(.+?^\s*\$active_profiles = read_config_option\([^\n]+\);\s*^\})~ms',
+			''
+		);
+
+		expect($active_profiles)->toBe($profiles)
+			->and($database_total_queries)->toBe($queries)
+			->and($db->query('SELECT name, value FROM settings ORDER BY name')->fetchAll(PDO::FETCH_KEY_PAIR))->toBe([
+				'active_profiles'  => (string) $profiles,
+				'total_snmp_ports' => $poller_id === 1 ? '2' : '9',
+			]);
+	} finally {
+		[$database_sessions, $database_hostname, $database_port, $database_default] = $saved_db;
+
+		[$config, $database_total_queries, $affected_rows] = $saved;
+	}
+})->with([
+	// The central poller writes both settings. A remote poller only reads active_profiles.
+	'central counts live profiles'      => [1, 60, 60, 3, 4],
+	'central counts next steps'         => [1, 300, 60, 4, 4],
+	'central forces multiple profiles'  => [1, 60, 300, 2, 3],
+	'remote reads the stored count'     => [2, 60, 60, '7', 1],
+	'remote ignores its differing step' => [2, 300, 300, '7', 1],
+]);
+
+// #7530. Keep arithmetic off the indexed rrd_next_step column.
 $source = file_get_contents(dirname(__DIR__, 4) . '/poller.php');
-
-test('the total_snmp_ports scan only runs on the central poller', function () use ($source) {
-	$pos = strpos($source, "COUNT(DISTINCT snmp_port)");
-	expect($pos)->not->toBeFalse();
-
-	// walk backwards to the nearest enclosing "if ($poller_id == 1) {"
-	$before = substr($source, 0, $pos);
-	$ifPos  = strrpos($before, 'if ($poller_id == 1) {');
-
-	expect($ifPos)->not->toBeFalse('total_snmp_ports scan must be inside an if ($poller_id == 1) block');
-
-	// and there must be no closing brace of that if-block between it and the scan
-	$between = substr($source, $ifPos, $pos - $ifPos);
-	expect(substr_count($between, "\n}"))->toBe(0);
-});
-
-test('the active_profiles determination only runs on the central poller, with a remote fallback to read_config_option', function () use ($source) {
-	$pos = strpos($source, 'COUNT(DISTINCT data_source_profile_id)');
-	expect($pos)->not->toBeFalse();
-
-	$before = substr($source, 0, $pos);
-	$ifPos  = strrpos($before, 'if ($poller_id == 1) {');
-	expect($ifPos)->not->toBeFalse('active_profiles determination must be inside an if ($poller_id == 1) block');
-
-	$block = substr($source, $ifPos, strpos($source, "set_config_option('active_profiles'", $pos) - $ifPos + 40);
-	expect($block)->toContain("db_fetch_cell('SELECT COUNT(DISTINCT rrd_next_step) FROM poller_item')");
-
-	// the else branch (remote pollers) must read the value back, not recompute it
-	$elsePos = strpos($source, "} else {\n\t// remote pollers read the value the central poller already computed and stored\n\t\$active_profiles = read_config_option('active_profiles');");
-	expect($elsePos)->not->toBeFalse('remote pollers must fall back to read_config_option(\'active_profiles\') instead of recomputing it');
-});
 
 test('the process-leveling predicate is sargable (no arithmetic on the indexed column)', function () use ($source) {
 	expect($source)->toContain("WHERE rrd_next_step <= \$poller_interval AND h.disabled = '' AND pi.poller_id = \$poller_id")
