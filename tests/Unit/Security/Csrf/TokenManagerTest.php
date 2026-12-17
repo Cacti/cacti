@@ -211,15 +211,10 @@ test('a token issued slightly ahead of this server clock is accepted', function 
 });
 
 test('a maximum age outside one second to one week is refused', function (int $maxAge) {
-	expect(fn () => csrf_test_manager(null, $maxAge))
-		->toThrow(InvalidTokenLifetime::class, 'between one second and one week');
-
-	try {
-		csrf_test_manager(null, $maxAge);
-	} catch (InvalidTokenLifetime $error) {
+	expect(fn () => csrf_test_manager(null, $maxAge))->toThrow(function (InvalidTokenLifetime $error) {
 		expect($error)->toBeInstanceOf(CsrfException::class)
 			->and($error)->toBeInstanceOf(InvalidArgumentException::class);
-	}
+	}, 'between one second and one week');
 })->with([0, -1, 604801, PHP_INT_MAX]);
 
 test('the shortest and longest maximum ages are allowed', function () {

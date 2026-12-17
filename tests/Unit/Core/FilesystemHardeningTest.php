@@ -61,22 +61,16 @@ it('refuses to remove a root however it is spelled', function () {
 });
 
 it('carries the path and the operation in the exception', function () {
-	try {
-		CactiFilesystem::remove('/');
-		$this->fail('expected an exception');
-	} catch (CactiFilesystemException $error) {
+	expect(fn () => CactiFilesystem::remove('/'))->toThrow(function (CactiFilesystemException $error) {
 		expect($error->getPath())->toBe('/')
 			->and($error->getOperation())->toBe('remove')
 			->and($error)->toBeInstanceOf(RuntimeException::class);
-	}
+	});
 
-	try {
-		CactiFilesystem::readFile("a\0b");
-		$this->fail('expected an exception');
-	} catch (CactiFilesystemException $error) {
+	expect(fn () => CactiFilesystem::readFile("a\0b"))->toThrow(function (CactiFilesystemException $error) {
 		expect($error->getPath())->toBe('a\\0b')
 			->and($error->getMessage())->not->toContain("\0");
-	}
+	});
 });
 
 it('copies onto a symbolic link without writing through it', function () {

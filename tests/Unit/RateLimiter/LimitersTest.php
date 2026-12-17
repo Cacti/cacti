@@ -144,13 +144,10 @@ describe('fixed window', function () {
 	it('books free tokens as allowed at once and says how long a refused booking would wait', function () {
 		expect($this->limiter->book(2)->decision()->allowed())->toBeTrue();
 
-		try {
-			$this->limiter->book(2, 30.0);
-			$this->fail('The wait exceeds the maximum.');
-		} catch (WaitTooLongException $e) {
+		expect(fn () => $this->limiter->book(2, 30.0))->toThrow(function (WaitTooLongException $e) {
 			expect($e->getMessage())->toBe('The tokens would only be free in 60 seconds; the caller allowed 30.')
 				->and($e->decision()->allowed())->toBeFalse();
-		}
+		});
 	});
 
 	it('rejects a request it could never satisfy', function () {
@@ -175,12 +172,9 @@ describe('fixed window', function () {
 	it('refuses a booking that would wait longer than allowed and records nothing', function () {
 		$this->limiter->attempt(2);
 
-		try {
-			$this->limiter->book(2, 30.0);
-			$this->fail('The wait exceeds the maximum.');
-		} catch (WaitTooLongException $e) {
+		expect(fn () => $this->limiter->book(2, 30.0))->toThrow(function (WaitTooLongException $e) {
 			expect(rl_summary($e->decision()))->toBe([1, T0 + 60, false]);
-		}
+		});
 
 		expect($this->limiter->book(2, 60.0)->startsAt())->toBe(T0 + 60)
 			->and($this->limiter->book(1, 0.0)->startsAt())->toBe(T0);
@@ -394,13 +388,10 @@ describe('token bucket', function () {
 	it('says how long a refused booking would wait', function () {
 		$this->limiter->attempt(5);
 
-		try {
-			$this->limiter->book(2, 15.0);
-			$this->fail('The wait exceeds the maximum.');
-		} catch (WaitTooLongException $e) {
+		expect(fn () => $this->limiter->book(2, 15.0))->toThrow(function (WaitTooLongException $e) {
 			expect($e->getMessage())->toBe('The tokens would only be free in 20 seconds; the caller allowed 15.')
 				->and($e->decision()->allowed())->toBeFalse();
-		}
+		});
 	});
 
 	it('books no further ahead than its horizon of refill periods', function () {
