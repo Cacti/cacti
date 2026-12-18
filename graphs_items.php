@@ -521,6 +521,8 @@ function item_edit() {
 	html_start_box($header_label, '100%', true, '3', 'center', '');
 
 	/* by default, select the LAST DS chosen to make everyone's lives easier */
+	$task_item_callback = false;
+
 	if (!isempty_request_var('local_graph_id')) {
 		$struct_graph_item['task_item_id']['default'] = 0;
 
@@ -562,6 +564,8 @@ function item_edit() {
 				'id' => $task_item_id,
 				'value' => $value
 			);
+
+			$task_item_callback = true;
 		}
 
 		/* modifications to the default graph items array */
@@ -592,11 +596,8 @@ function item_edit() {
 	foreach ($struct_graph_item as $field_name => $field_array) {
 		$form_array += array($field_name => $struct_graph_item[$field_name]);
 
-		if (get_selected_theme() != 'classic' && read_config_option('autocomplete_enabled')) {
-			if ($field_name != 'task_item_id') {
-				$form_array[$field_name]['value'] = (isset($template_item[$field_name]) ? $template_item[$field_name] : '');
-			}
-		} else {
+		/* the Data Source autocomplete brings its own value, every other field takes the item's */
+		if ($field_name != 'task_item_id' || !$task_item_callback) {
 			$form_array[$field_name]['value'] = (isset($template_item[$field_name]) ? $template_item[$field_name] : '');
 		}
 

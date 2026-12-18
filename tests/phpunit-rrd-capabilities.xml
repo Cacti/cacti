@@ -176,6 +176,7 @@
             <file>Unit/Ui/Tree/TreeActionsOwnershipTest.php</file>
             <file>Unit/Ui/Graph/GraphPropertiesPageTest.php</file>
             <file>Unit/Ui/Graph/NewGraphsCustomDataTest.php</file>
+            <file>Unit/Ui/Graph/GraphItemEditFieldsTest.php</file>
             <file>Unit/Core/PollerMaintenanceTasksTest.php</file>
             <file>Unit/Core/TemplateReviewHardeningTest.php</file>
             <file>Unit/Scripts/ScriptServerCliGuardTest.php</file>
