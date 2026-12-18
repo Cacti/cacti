@@ -13,6 +13,19 @@ Cacti CHANGELOG
 -issue#8801: Accept MikroTik queue traffic above 8 Gbit/s by removing the 1 Gbyte/s maximum from the queue traffic data sources
 -issue#8803: Draw the Advanced Ping 16 - 50 % loss band only for samples in that range
 -issue#9974: Keep command line values that contain an equals sign whole in the poller scripts
+-issue#9991: Close discarded RRDtool commands, make RRA delete and clone work, and stop queueing RRDfile repairs RRDtool cannot apply to COMPUTE Data Sources
+-issue#9993: Check tree permissions for the requested user, log sign-in results correctly, return empty lists from authentication helpers, and offer the Local realm when no domain is enabled
+-issue#10001: Stop graph creation when a row cannot be saved, reuse a data source only when it has every suggested value, and list the right templates and data sources in the template filters
+-issue#10002: Stop a template import when a row of an object is not saved, report a Data Source Profile that is not saved, and show a color template item only under its own template
+-issue#10003: Keep OR rule items grouped in graph matching, stop rule duplication and tree rules on a failed save, and bind the data query id in the automation tools
+-issue#10004: Finish discovery when a collector thread dies or the remote poller is offline, purge only the posted network, save Tree Rule items without a field for AND, OR and brackets, and add a device with an empty sysName under its hostname when a template matches and Add to Cacti is on, where before it was only listed
+-issue#10017: Apply the order and limit given for tree content to the items the user may see, and refuse a password change for an account disabled while signed in
+-issue#10021: Stop malformed VRULE, Business Hours and proxy port values and a failed tune from raising errors, escape GPRINT percent signs once, and honour an SVG image request
+-issue#10024: Delete only the samples on-demand Boost wrote, keep graph cache checks exact, and reuse RRDtool Proxy connections in Boost
+-issue#10026: Stop the graph and data source saves when the parent row cannot be saved, and refuse to duplicate a graph or graph template that has no graph settings row
+-issue#10030: Fix Data Collector page, maintenance reindex, purge and RRDproxy cleanup, poller_commands.php debug, and remote realtime polling defects
+-issue#10031: Do not retry a deadlock inside a transaction, report a failed replace as a failure, and fix database helper defects
+-issue#10041: Refuse web requests to ss_apache_stats.php before loading Cacti, and let install_cacti.php and upgrade_database.php clear a stale registration with the new --clear-registration option
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 
 1.2.32
@@ -437,6 +450,7 @@ Cacti CHANGELOG
 -issue#9901: Keep encoded characters in page addresses, so that a filter with an ampersand survives a refresh
 -issue#9914: Refresh Device system information, including uptime, every 10 minutes instead of every 4 hours
 -issue#9914: Record the uptime an Uptime Goes Backwards check reads on the Device every poll, on the main server too from a Remote Data Collector
+-issue#9997: Let a Boost child take up to a minute to register before its archive is retained, and read the process registry shape without scanning every table, so a slow registration no longer replays the oldest archive every cycle
 -issue: Accept a main poller address resolved through the hosts file in remote_agent.php
 -issue: Accept a negative Unit Exponent Value when drawing a graph
 -issue: Accept only the offered aggregate graph types

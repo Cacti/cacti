@@ -51,6 +51,8 @@ case 'actions' :
 
 	break;
 case 'restart' :
+	csrf_require_post();
+
 	top_header();
 	/* fill files name table */
 	rrdclean_fill_table();
@@ -133,13 +135,14 @@ function rrdclean_error_handler($errno, $errmsg, $filename, $linenum, $vars = []
 		E_USER_ERROR        => 'User Error',
 		E_USER_WARNING      => 'User Warning',
 		E_USER_NOTICE       => 'User Notice',
-		#			E_STRICT            => 'Runtime Notice',
-		#			E_RECOVERABLE_ERROR => 'Catchable Fatal Error'
+		E_DEPRECATED        => 'Deprecated',
+		E_USER_DEPRECATED   => 'User Deprecated',
+		E_RECOVERABLE_ERROR => 'Catchable Fatal Error'
 
 		);
 
 		/* create an error string for the log */
-		$err = "ERRNO:'"  . $errno   . "' TYPE:'"    . $errortype[$errno] .
+		$err = "ERRNO:'"  . $errno   . "' TYPE:'"    . (isset($errortype[$errno]) ? $errortype[$errno] : 'Unknown error ' . $errno) .
 		"' MESSAGE:'" . $errmsg  . "' IN FILE:'" . $filename .
 		"' LINE NO:'" . $linenum . "'";
 
@@ -352,15 +355,20 @@ function rrdcleaner_legend($total_size) {
  * @return void No value is returned.
  */
 function remove_all_rrds() {
-	global $config, $rra_path;
+	global $config, $rra_path, $ds_actions;
+
+	$action = get_nfilter_request_var('raction');
+
+	/* only Delete and Archive may be queued */
+	if (!is_string($action) || !isset($ds_actions[$action])) {
+		return;
+	}
 
 	/* suppress warnings */
 	error_reporting(0);
 
 	/* install the rrdclean error handler */
 	set_error_handler('rrdclean_error_handler');
-
-	$action = get_nfilter_request_var('raction');
 
 	/* add to data_source_purge_action table */
 	db_execute_prepared('INSERT INTO data_source_purge_action
@@ -384,7 +392,14 @@ function remove_all_rrds() {
  * @return void No value is returned.
  */
 function do_rrd() {
-	global $config, $rra_path;
+	global $config, $rra_path, $ds_actions;
+
+	$action = get_nfilter_request_var('drp_action');
+
+	/* only Delete and Archive may be queued */
+	if (!is_string($action) || !isset($ds_actions[$action])) {
+		return;
+	}
 
 	/* suppress warnings */
 	error_reporting(0);
@@ -408,9 +423,9 @@ function do_rrd() {
 			$sql = "INSERT INTO data_source_purge_action
 				(name, local_data_id, action)
 				VALUES(?, ?, ?)
-				ON DUPLICATE KEY UPDATE local_data_id = VALUES(local_data_id)";
+				ON DUPLICATE KEY UPDATE local_data_id = VALUES(local_data_id), action = VALUES(action)";
 
-			db_execute_prepared($sql, array($unused_file['name'], $unused_file['local_data_id'], get_nfilter_request_var('drp_action')));
+			db_execute_prepared($sql, array($unused_file['name'], $unused_file['local_data_id'], $action));
 
 			/* drop from data_source_purge table */
 			db_execute_prepared('DELETE FROM data_source_purge_temp WHERE id = ?', array($matches[1]));
@@ -516,7 +531,9 @@ function filter() {
 				$('#rescan').on('click', function() {
 					$('#text').text('Rebuilding RRDfile Listing');
 					pulsate('#text');
-					$.get('rrdcleaner.php?header=false&rescan=1&clear=1')
+					var request = cactiPreparePostRequestFromUrl('rrdcleaner.php?header=false&rescan=1&clear=1');
+
+					$.post(request.url, request.data)
 						.done(function(data) {
 							checkForLogout(data);
 

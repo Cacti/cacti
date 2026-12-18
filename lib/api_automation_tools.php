@@ -263,9 +263,11 @@ function getAddresses() {
  */
 function getSNMPFields($hostId, $snmp_query_id = '') {
 	$fieldNames = array();
+	$params     = array($hostId);
 
 	if ($snmp_query_id != '') {
-		$sql_where = " AND snmp_query_id=$snmp_query_id";
+		$sql_where = ' AND snmp_query_id = ?';
+		$params[]  = $snmp_query_id;
 	} else {
 		$sql_where = '';
 	}
@@ -275,7 +277,7 @@ function getSNMPFields($hostId, $snmp_query_id = '') {
 		WHERE host_id = ?
 		$sql_where
 		ORDER BY field_name",
-		array($hostId));
+		$params);
 
 	if ($tmpArray !== false && cacti_sizeof($tmpArray)) {
 		foreach ($tmpArray as $f) {
@@ -297,9 +299,11 @@ function getSNMPFields($hostId, $snmp_query_id = '') {
  */
 function getSNMPValues($hostId, $field, $snmp_query_id = '') {
 	$values   = array();
+	$params   = array($hostId, $field);
 
 	if ($snmp_query_id != '') {
-		$sql_where = " AND snmp_query_id=$snmp_query_id";
+		$sql_where = ' AND snmp_query_id = ?';
+		$params[]  = $snmp_query_id;
 	} else {
 		$sql_where = '';
 	}
@@ -310,7 +314,7 @@ function getSNMPValues($hostId, $field, $snmp_query_id = '') {
 		AND field_name = ?
 		$sql_where
 		ORDER BY field_value",
-		array($hostId, $field));
+		$params);
 
 	if ($tmpArray !== false && cacti_sizeof($tmpArray)) {
 		foreach ($tmpArray as $v) {

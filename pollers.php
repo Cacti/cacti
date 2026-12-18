@@ -247,6 +247,8 @@ switch (get_request_var('action')) {
 
 		break;
 	case 'ping':
+		csrf_require_post();
+
 		/* the connection test takes the same permission as the fields it tests */
 		if (is_realm_allowed(15)) {
 			test_database_connection();
@@ -522,8 +524,26 @@ function form_actions() {
 
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
+		/* the action is read once, so the check below and the dispatch agree */
+		$drp_action = get_nfilter_request_var('drp_action');
+
 		if ($selected_items != false) {
-			if (get_nfilter_request_var('drp_action') == '1') { // delete
+			$valid = array();
+
+			/* keep plain positive ids only; the Main Data Collector is never deleted or disabled */
+			foreach ($selected_items as $item) {
+				$item = filter_var($item, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+
+				if ($item !== false && !($item == 1 && ($drp_action == '1' || $drp_action == '2'))) {
+					$valid[] = $item;
+				}
+			}
+
+			$selected_items = $valid;
+		}
+
+		if ($selected_items != false) {
+			if ($drp_action == '1') { // delete
 				db_execute_prepared('DELETE FROM poller WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 				db_execute_prepared('UPDATE host SET poller_id=1 WHERE deleted="" AND poller_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 				db_execute_prepared('UPDATE automation_networks SET poller_id=1 WHERE poller_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
@@ -534,17 +554,17 @@ function form_actions() {
 				db_execute_prepared('UPDATE poller_time SET poller_id=1 WHERE poller_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				cacti_log('NOTE: The poller(s) with the id(s): ' . implode(',', $selected_items) . ' deleted by user ' . $_SESSION['sess_user_id'], false, 'WEBUI');
-			} elseif (get_request_var('drp_action') == '2') { // disable
+			} elseif ($drp_action == '2') { // disable
 				db_execute_prepared('UPDATE poller SET disabled="on" WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				cacti_log('NOTE: The poller(s) with the id(s): ' . implode(',', $selected_items) . ' disabled by user ' . $_SESSION['sess_user_id'], false, 'WEBUI');
-			} elseif (get_request_var('drp_action') == '3') { // enable
+			} elseif ($drp_action == '3') { // enable
 				db_execute_prepared('UPDATE poller SET disabled="" WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')', $selected_items);
 
 				cacti_log('NOTE: The poller(s) with the id(s): ' . implode(',', $selected_items) . ' enabled by user ' . $_SESSION['sess_user_id'], false, 'WEBUI');
-			} elseif (get_request_var('drp_action') == '4' && !is_realm_allowed(15)) { // full sync
+			} elseif ($drp_action == '4' && !is_realm_allowed(15)) { // full sync
 				raise_message('poller_sync_permission', __('Full Sync requires the Settings permission.'), MESSAGE_LEVEL_ERROR);
-			} elseif (get_request_var('drp_action') == '4') { // full sync
+			} elseif ($drp_action == '4') { // full sync
 				cacti_session_close();
 
 				$success = array();
@@ -591,7 +611,7 @@ function form_actions() {
 				} else {
 					cacti_log('NOTE: All selected Remote Data Collectors in [' . implode(', ', $ids) . '] synchronized correctly by user ' . get_username($_SESSION['sess_user_id']), false, 'WEBUI');
 				}
-			} elseif (get_request_var('drp_action') == '5') { // clear statistics
+			} elseif ($drp_action == '5') { // clear statistics
 				foreach($selected_items as $item) {
 					db_execute_prepared('UPDATE poller
 						SET total_time = 0, max_time = 0, min_time = 9999999, avg_time = 0, total_polls = 0

@@ -15,6 +15,7 @@
             <file>Unit/Core/Php85CompatibilityTest.php</file>
             <file>Unit/Core/ManagementSaveTest.php</file>
             <file>Unit/Core/CommitResultTest.php</file>
+            <file>Unit/Core/BindRemainingValuesTest.php</file>
             <file>Unit/Core/Import/ImportXmlDataTest.php</file>
             <file>Unit/Database/DbCommitTransactionConnectionTest.php</file>
             <file>Unit/Core/PollerCommandPurgeTest.php</file>
@@ -54,6 +55,7 @@
             <file>Unit/Core/Rrd/RrdAreaGradientTest.php</file>
             <file>Unit/Core/Rrd/RrdGradientNamesTest.php</file>
             <file>Unit/Core/Rrd/RrdProxyClientAlignmentTest.php</file>
+            <file>Unit/Core/Rrd/RrdGraphInputTest.php</file>
             <file>Unit/Ui/Colors/ColorSaveTest.php</file>
             <file>Unit/Ui/Colors/ColorHexOutputTest.php</file>
             <file>Unit/Ui/Colors/ColorInUseTest.php</file>
@@ -92,6 +94,9 @@
             <file>Unit/Core/Rrd/RrdYGridTest.php</file>
             <file>Unit/Core/Rrd/RrdInfoRenderTest.php</file>
             <file>Unit/Core/Rrd/RrdErrorImageAndFetchParseTest.php</file>
+            <file>Unit/Core/Rrd/RrdOneOffCommandTest.php</file>
+            <file>Unit/Core/Rrd/RrdRraDumpRestoreTest.php</file>
+            <file>Unit/Core/Rrd/RrdDataSourceCompareTest.php</file>
             <file>Unit/Security/Xss/DeviceTestPaneEncodingTest.php</file>
             <file>Unit/Security/Ssrf/RemoteCollectorAddressTest.php</file>
             <file>Unit/Security/Ssrf/RemoteCollectorTransportTest.php</file>

@@ -46,9 +46,9 @@ switch (get_request_var('action')) {
 			INNER JOIN data_template AS dt
 			ON dtr.data_template_id = dt.id
 			WHERE dtr.local_data_id = 0
-			AND (dtr.data_template_id = ? OR dtr.id = ?)
+			AND (? = 0 OR dtr.data_template_id = ? OR dtr.id = ?)
 			ORDER BY dt.name, dtr.data_source_name",
-			array($data_template_id, $task_item_id));
+			array($data_template_id, $data_template_id, $task_item_id));
 
 		$output = '';
 
@@ -589,8 +589,16 @@ function item_edit() {
 		}
 	}
 
-	if (isset_request_var('data_template_id')) {
-		$sql_where = ' AND dtr.data_template_id = ' . get_filter_request_var('data_template_id');
+	/* data_template_id is always set, 0 is Any */
+	if (get_request_var('data_template_id') > 0) {
+		$sql_where = ' AND (dtr.data_template_id = ' . get_filter_request_var('data_template_id');
+
+		/* keep the data source item the graph item uses, as ajax_data_sources does */
+		if (isset($template_item['task_item_id'])) {
+			$sql_where .= ' OR dtr.id = ' . (int) $template_item['task_item_id'];
+		}
+
+		$sql_where .= ')';
 	} else {
 		$sql_where = '';
 	}

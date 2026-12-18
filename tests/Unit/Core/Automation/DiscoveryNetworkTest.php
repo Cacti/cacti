@@ -66,3 +66,13 @@ test('legacy /31 address helper returns no next host', function () {
 	$result = discoveryNetworkVerdict('192.0.2.0/31', [0, 1]);
 	expect($result['samples'])->toBe([false, false]);
 });
+
+/*
+ * Pins the current /31 result: no usable address, so start ends up after end.
+ * Treating /31 as two hosts (RFC 3021) would change which addresses discovery
+ * scans and needs a maintainer decision.
+ */
+test('legacy /31 network info reports no usable addresses', function () {
+	$result = discoveryNetworkVerdict('192.0.2.0/31');
+	expect($result['detail'])->toMatchArray(['type' => 'subnet', 'count' => 0, 'start' => '192.0.2.1', 'end' => '192.0.2.0']);
+});
