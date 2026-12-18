@@ -120,6 +120,11 @@ function sql_save(array $save, string $table) : int {
 	return 20;
 }
 
+/* the copy and save paths check graph permissions since #10065; the probe user may see every graph */
+function is_graph_allowed($local_graph_id, $user_id = 0) {
+	return true;
+}
+
 function cacti_sizeof(mixed $array) : int {
 	return is_array($array) ? count($array) : 0;
 }

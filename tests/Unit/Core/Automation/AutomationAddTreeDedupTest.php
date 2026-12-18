@@ -56,6 +56,11 @@ function db_fetch_row_prepared(string $sql, array $params = []) : array {
 }
 
 function db_fetch_cell_prepared(string $sql, array $params = []) : mixed {
+	/* the tree and the branch the device goes below exist */
+	if (str_contains($sql, 'COUNT(*)')) {
+		return 1;
+	}
+
 	foreach ($GLOBALS['add_tree_items'] as $item) {
 		if ($item['host_id'] == $params[0] && $item['parent'] == $params[1] && $item['graph_tree_id'] == $params[2]) {
 			return $item['id'];

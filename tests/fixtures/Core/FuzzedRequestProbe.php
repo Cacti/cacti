@@ -170,7 +170,7 @@ function get_associated_rras($local_graph_id, $sql_where = '') {
 function db_fetch_assoc_prepared($sql, $params = array()) {
 	probe_record('queries', array(preg_replace('/\s+/', ' ', trim($sql)), $params));
 
-	return array();
+	return $GLOBALS['probe']['scenario']['assoc'] ?? array();
 }
 
 function api_plugin_hook_function($name, $data = null) {
@@ -383,6 +383,31 @@ switch ($scenario['case']) {
 		break;
 	case 'redirect':
 		$result = validate_redirect_url($_REQUEST['returnto'], 'index.php');
+
+		break;
+	case 'time_zone_ajax':
+		/* the time zone autocomplete of the Site or Data Collector form */
+		cacti_fixture_source_function($root . '/lib/functions.php', 'cacti_time_zone_matches', 'FuzzedRequestProbe');
+
+		probe_block($scenario['file'], '/^\tcase \'ajax_tz\':\n(.*?)\t\tbreak;\n/ms');
+
+		break;
+	case 'data_template_view_rrd':
+		$vars   = probe_block('data_templates.php', '/^(\t\/\* fetch ALL rrd\'s for this data source \*\/\n.*?\n\t\/\* get more information about the rrd we chose \*\/\n\tif \(!isempty_request_var\(\'view_rrd\'\)\) \{\n.*?\n\t\}\n)/ms');
+		$result = array('view_rrd' => get_request_var('view_rrd'), 'item' => $vars['template_rrd'] ?? null);
+
+		break;
+	case 'graph_template_item':
+		$vars   = probe_block('graph_templates_items.php', '/^(\tif \(!isempty_request_var\(\'id\'\)\) \{\n\t\t\$template_item = .*?\n\t\}\n)(?=\n\t\/\* by default)/ms');
+		$result = $vars['template_item'] ?? null;
+
+		break;
+	case 'cdef_item_type':
+		$vars   = probe_block('cdef.php', '/^(\tif \(isset_request_var\(\'type_select\'\)\) \{\n.*?\n\t\/\* an unknown item type falls back.*?\n\t\}\n)/ms', array(
+			'cdef'            => $scenario['cdef'] ?? array(),
+			'cdef_item_types' => array(1 => 'Function', 2 => 'Operator', 4 => 'Special Data Source', 5 => 'Another CDEF', 6 => 'Custom String'),
+		));
+		$result = $vars['current_type'];
 
 		break;
 	default:

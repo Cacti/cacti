@@ -180,6 +180,14 @@ test('public aggregate creation and conversion propagate success and failure', f
 	}
 })->with(['create', 'convert', 'combine', 'failure', 'missing', 'create-local', 'create-metadata', 'create-members', 'convert-write', 'convert-members', 'convert-rebuild', 'convert-empty', 'convert-missing-graph', 'convert-missing-template']);
 
+test('migrating an aggregate to a template keeps its title', function () {
+	$r = aggregate_probe('public-api', 'convert');
+
+	expect($r['returned'])->toBeTrue()
+		->and($r['titles'])->toHaveCount(1)
+		->and($r['titles'][0])->not->toBe('');
+});
+
 test('invalid referenced CDEF leaves the existing aggregate intact', function ($case) {
 	$r = aggregate_probe('invalid-cdef', $case);
 	expect($r['returned'])->toBeFalse()->and($r['unchanged'])->toBeTrue()->and($r['transaction_open'])->toBeFalse();

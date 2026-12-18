@@ -1,4 +1,3 @@
-#!/usr/bin/env php
 <?php
 /*
  +-------------------------------------------------------------------------+
@@ -23,6 +22,12 @@
  +-------------------------------------------------------------------------+
 */
 
+/* the script server runs only from the command line; refuse a web request before anything else */
+if (php_sapi_name() !== 'cli') {
+	http_response_code(404);
+	exit;
+}
+
 if (function_exists('pcntl_async_signals')) {
 	pcntl_async_signals(true);
 } else {
@@ -43,12 +48,6 @@ if (function_exists('pcntl_signal')) {
 }
 
 error_reporting(0);
-
-/* define STDOUT/STDIN file descriptors if not running under CLI */
-if (php_sapi_name() != 'cli') {
-	define('STDIN', fopen('php://stdin', 'r'));
-	define('STDOUT', fopen('php://stdout', 'w'));
-}
 
 /* make sure data is flushed immediately */
 ob_implicit_flush();

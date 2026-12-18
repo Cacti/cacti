@@ -196,7 +196,7 @@ if ($child == false) {
 	$interval_minutes = (int) read_config_option('boost_rrd_update_interval');
 	$seconds_offset   = ($interval_minutes > 0 ? $interval_minutes : 120) * 60;
 
-	$run_now = boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_time);
+	$run_now = boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_time, $archive_busy);
 
 	if ($run_now) {
 		/**
@@ -230,6 +230,8 @@ if ($child == false) {
 
 		/* we will warn if the process is taking extra long */
 		if (!register_process_start('boost', 'master', $config['poller_id'], read_config_option('boost_rrd_update_max_runtime') * 3)) {
+			cacti_log('NOTE: Boost could not register its master process, so this run ends without processing.', $forcerun, 'BOOST', $forcerun ? POLLER_VERBOSITY_NONE : POLLER_VERBOSITY_MEDIUM);
+
 			exit(0);
 		}
 
@@ -343,7 +345,8 @@ if ($child == false) {
 
 		/* log the end time of the process */
 		set_config_option('boost_last_end_time', time());
-	} else {
+	} elseif (!$archive_busy) {
+		/* a run holding the archive lock is still processing, so its status is left alone */
 		set_config_option('boost_poller_status', 'complete');
 		set_config_option('boost_poller_started', 0);
 	}
@@ -1107,11 +1110,14 @@ function boost_drain_archive($table) {
  * @param int $current_time The current time.
  * @param int $last_run_time The last run time.
  * @param int $next_run_time The next run time.
+ * @param bool $archive_busy Set to true when another session is confirmed to hold the archive
+ *   lock, so the caller leaves the status of that run alone.
  *
  * @return bool True on success, false otherwise.
  */
-function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_time) {
-	$run_now = false;
+function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_time, &$archive_busy = false) {
+	$run_now      = false;
+	$archive_busy = false;
 
 	boost_debug("Checking if Boost is ready to run.");
 
@@ -1162,12 +1168,39 @@ function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_t
 		$due_failures = boost_failure_table_exists_uncached() ?
 			(bool) db_fetch_cell('SELECT 1 FROM poller_output_boost_failures WHERE next_retry <= NOW() LIMIT 1') : false;
 
-		if (cacti_sizeof($retained_archives) || $due_failures) {
+		/* a running Boost holds the archive lock while it writes its archive, which is not retained work;
+		   it can hold it before its archive table exists, so the lock is checked even without one */
+		$archive_busy = false;
+		$archive_lock = boost_acquire_archive_lifecycle_lock(0);
+
+		if ($archive_lock !== false) {
+			boost_release_archive_lifecycle_lock($archive_lock);
+		} else {
+			/* only a lock another session holds is contention, a failed lock query is not */
+			$archive_busy = (int) db_fetch_cell_prepared('SELECT IS_USED_LOCK(?)', array('boost.archive.lifecycle')) > 0;
+		}
+
+		if ($archive_busy) {
+			/* a forced run is started by hand, so say why the archive is left alone without --debug */
+			if ($forcerun) {
+				cacti_log('NOTE: Another session holds the Boost archive lock.', true, 'BOOST', POLLER_VERBOSITY_NONE);
+			} else {
+				boost_debug('Another session holds the Boost archive lock.');
+			}
+		}
+
+		if ((cacti_sizeof($retained_archives) && !$archive_busy) || $due_failures) {
 			$run_now = true;
 			set_config_option('boost_next_run_time', $next_run_time);
 			boost_debug('Retained Boost work found; scheduling bounded automatic recovery.');
 		} else {
-			$current_records = boost_get_total_rows($max_records);
+			/* the archive another run is writing is its work, so only the live rows count then */
+			if ($archive_busy) {
+				$current_records = (int) db_fetch_cell('SELECT COUNT(*)
+					FROM (SELECT 1 FROM poller_output_boost LIMIT ' . ($max_records + 1) . ') AS boost_rows');
+			} else {
+				$current_records = boost_get_total_rows($max_records);
+			}
 
 			boost_debug('Records Found:' . $current_records . ', Max Threshold:' . $max_records . '.');
 

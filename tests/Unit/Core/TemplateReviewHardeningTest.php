@@ -71,6 +71,23 @@ test('the reuse check only reads columns that graph creation may set', function 
 		->and($verdict['compatible'])->toBeTrue();
 });
 
+test('the Data Source trace of the reuse check names custom inputs and their match, not their values', function () {
+	$verdict = template_review_probe('compat-custom-trace');
+	$trace   = implode("\n", $verdict['logs']);
+
+	expect($verdict)->not->toHaveKey('error')
+		->and($verdict['plain_same'])->toBeTrue()
+		->and($verdict['plain_other'])->toBeFalse()
+		->and($verdict['query_same'])->toBeTrue()
+		->and($verdict['query_other'])->toBeFalse()
+		->and($trace)->not->toContain('r7Same')
+		->and($trace)->not->toContain('r7Other')
+		->and($trace)->toContain('DSTRACE: Item Sub Element Key: "12"')
+		->and($trace)->toContain('DSTRACE: Item Sub Element Key: "13"')
+		->and(substr_count($trace, 'DSTRACE: Previous Sub Element Matches: "yes"'))->toBe(2)
+		->and(substr_count($trace, 'DSTRACE: Previous Sub Element Matches: "no"'))->toBe(2);
+});
+
 test('a failed graph insert stops graph creation before the template is touched', function () {
 	$verdict = template_review_refused('graph-local-save-fails');
 
