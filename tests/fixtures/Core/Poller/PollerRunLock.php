@@ -31,6 +31,13 @@ $force    = ($argv[2] ?? '') === 'force';
  * alive scenario no runtime is left in which an earlier run is not yet overdue */
 define('MAX_POLLER_RUNTIME', $scenario === 'alive' ? 298 : 0);
 
+/* pid 1 stands for a process of another account; root would signal it */
+if (in_array($scenario, array('unsignalled', 'abandoned'), true) && function_exists('posix_geteuid') && posix_geteuid() === 0) {
+	fwrite(STDERR, 'the ' . $scenario . ' scenario needs an account other than root' . PHP_EOL);
+
+	exit(2);
+}
+
 define('SQL_NO_CACHE', 'SQL_NO_CACHE');
 
 /* a PHP process that reports once it is ready, so a SIGTERM it ignores cannot arrive first,

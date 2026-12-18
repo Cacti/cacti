@@ -78,12 +78,17 @@ function proc_open($command, $descriptors, &$pipes) {
 	return false;
 }
 
+function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = '') {
+	$GLOBALS['poll_data_log'][] = $message;
+}
+
 if (!function_exists(__NAMESPACE__ . '\\poll_for_data')) {
 	\cacti_fixture_source_function(dirname(__DIR__, 4) . '/remote_agent.php', 'poll_for_data', __NAMESPACE__);
 }
 
 function poll_data_run(array $request) {
 	$GLOBALS['poll_data_request'] = $request;
+	$GLOBALS['poll_data_log']     = array();
 
 	$warnings = array();
 
@@ -171,5 +176,6 @@ it('returns U when the script server cannot be started', function () {
 	$result = poll_data_run(array('poller_id' => '1', 'host_id' => 5, 'local_data_ids' => array(9)));
 
 	expect($result['warnings'])->toBe(array())
+		->and($GLOBALS['poll_data_log'])->toBe(array('ERROR: Unable to start the PHP Script Server'))
 		->and(json_decode($result['output'], true))->toBe(array(array('value' => 'U', 'rrd_name' => 'value', 'local_data_id' => 9)));
 });

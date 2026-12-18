@@ -110,6 +110,11 @@ test('a cron start is turned away by an earlier run that is not yet overdue and 
 });
 
 test('an earlier run this account cannot signal keeps the lock while its heartbeat is recent', function () {
+	/* pid 1 stands for a process of another account, which root could signal */
+	if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+		$this->markTestSkipped('root can signal every process');
+	}
+
 	$out = run('unsignalled', true);
 
 	expect($out['result'])->toBeFalse()
@@ -120,6 +125,11 @@ test('an earlier run this account cannot signal keeps the lock while its heartbe
 });
 
 test('an earlier run this account cannot signal is retired once its heartbeat is older than its timeout', function () {
+	/* pid 1 stands for a process of another account, which root could signal */
+	if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+		$this->markTestSkipped('root can signal every process');
+	}
+
 	$out = run('abandoned', true);
 
 	expect($out['result'])->toBeTrue()
