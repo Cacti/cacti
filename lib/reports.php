@@ -1570,7 +1570,7 @@ function reports_expand_tree(array &$report, array $item, int $parent, int $outp
 						$nested_title                            = $title;
 					}
 				}
-			} elseif ($leaf_type == 'graph') {
+			} elseif ($leaf_type == 'graph' && is_graph_allowed($leaf['local_graph_id'], $user)) {
 				$gr_where = '';
 
 				if ($item['graph_name_regexp'] != '') {
