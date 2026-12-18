@@ -509,10 +509,12 @@ function item_edit() {
 	}
 
 	if (!isempty_request_var('id')) {
+		/* only an item of the graph whose permission was checked; another one is drawn as a new item */
 		$template_item = db_fetch_row_prepared('SELECT *
 			FROM graph_templates_item
-			WHERE id = ?',
-			array(get_request_var('id')));
+			WHERE id = ?
+			AND local_graph_id = ?',
+			array(get_request_var('id'), (int) get_request_var('local_graph_id')));
 	} else {
 		$template_item = array();
 

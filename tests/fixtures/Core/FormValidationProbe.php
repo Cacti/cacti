@@ -531,13 +531,14 @@ try {
 			$GLOBALS['struct_graph_item'] = array('graph_type_id' => array('method' => 'drop_array', 'array' => array(4 => 'LINE1', 10 => 'LEGEND', 15 => 'LEGEND_CAMM')),
 				'task_item_id' => array('method' => 'drop_sql'));
 
-			/* item 5 of graph 9 uses data source item 21 */
+			/* item 5 of graph 9 uses data source item 21, item 6 of graph 10 data source item 22 */
 			$pdo->exec('CREATE TABLE graph_templates_item (id INTEGER, graph_template_id INTEGER, local_graph_id INTEGER, task_item_id INTEGER, graph_type_id INTEGER, sequence INTEGER)');
 			$pdo->exec('INSERT INTO graph_templates_item VALUES (5, 0, 9, 21, 7, 1)');
+			$pdo->exec('INSERT INTO graph_templates_item VALUES (6, 0, 10, 22, 7, 1)');
 
 			probe_load('graphs_items.php', 'item_edit');
 
-			foreach (array('existing' => '5', 'missing' => '99999') as $name => $id) {
+			foreach (array('existing' => '5', 'missing' => '99999', 'other_graph' => '6') as $name => $id) {
 				probe_request(array('id' => $id, 'local_graph_id' => '9', 'host_id' => '3', 'data_template_id' => '-1'));
 
 				ob_start();
