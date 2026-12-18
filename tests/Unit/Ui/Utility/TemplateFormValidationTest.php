@@ -40,11 +40,14 @@ test('an aggregate graph that skips every graph item is refused before anything 
 
 	$skipped = template_form_probe('aggregate', $request + ['agg_skip_1' => 'on']);
 	$totaled = template_form_probe('aggregate', $request + ['agg_skip_1' => 'on', 'agg_total_1' => 'on']);
+	$drawn   = template_form_probe('aggregate', $request + ['agg_total_1' => 'on']);
 
 	expect($skipped['calls'])->toContain('cacti_redirect:graphs.php')
 		->and($skipped['calls'])->not->toContain('db_begin_transaction')
 		->and($skipped['calls'])->not->toContain('aggregate_graph_save')
-		->and($totaled['calls'])->toContain('aggregate_graph_save');
+		->and($totaled['calls'])->toContain('cacti_redirect:graphs.php')
+		->and($totaled['calls'])->not->toContain('aggregate_graph_save')
+		->and($drawn['calls'])->toContain('aggregate_graph_save');
 });
 
 test('an aggregate graph type must be one that the aggregate forms offer', function () {
