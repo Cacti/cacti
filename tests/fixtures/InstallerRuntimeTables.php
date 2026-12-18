@@ -22,12 +22,15 @@ require dirname(__DIR__, 2) . '/include/global_constants.php';
 define('PROBE_STOP', 'probe-stop-after-version-check');
 
 $settings = [];
+$compare  = [];
 $deleted  = [];
 $pdo      = null;
 
 function read_config_option($name, $force = false) { return $GLOBALS['settings'][$name] ?? null; }
 function get_cacti_version() { return CACTI_VERSION; }
 function cacti_version_compare($version1, $version2, $operator = '>') {
+	$GLOBALS['compare'][] = [gettype($version1), gettype($version2)];
+
 	return version_compare($version1, $version2, $operator);
 }
 function log_install_debug(...$args) {}
@@ -194,6 +197,22 @@ try {
 	$stopped = $e->getMessage() === PROBE_STOP;
 }
 
+$complete_compare = $compare;
+$complete_deleted = count($deleted);
+
+// Later steps still compare install_version. A missing (NULL) row must reach that
+// comparison as a string and be treated as a mismatch.
+$settings['install_step'] = Installer::STEP_ERROR;
+$compare = [];
+$deleted = [];
+$error_stopped = false;
+
+try {
+	new Installer(['Runtime' => 'Cli']);
+} catch (RuntimeException $e) {
+	$error_stopped = $e->getMessage() === PROBE_STOP;
+}
+
 print json_encode([
 	'cli_status' => $cli_status,
 	'cli_repaired' => $cli_repaired,
@@ -213,5 +232,9 @@ print json_encode([
 	'columns' => $columns,
 	'rows'    => $rows,
 	'stopped' => $stopped,
+	'complete_compare' => $complete_compare,
+	'complete_deleted' => $complete_deleted,
+	'error_stopped' => $error_stopped,
+	'compare' => $compare,
 	'deleted' => count($deleted),
 ]);

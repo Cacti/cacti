@@ -154,6 +154,13 @@ printf '%s\n' -d memory_limit=2G -d display_errors=0 -d "auto_prepend_file=$root
 sql 'REPLACE INTO settings (name, value) VALUES ("install_step", "5")'
 [[ "$(php_cacti tests/fixtures/Installer/StateProbe.php stale)" == 'step=98' ]] || fail 'a stale wizard step reopened the wizard'
 
+printf 'Scenario: revisiting the installer repairs run-time tables and finishes a web install left in the background\n'
+sql 'DROP TABLE poller_output_boost_failures'
+sql "REPLACE INTO settings (name, value) VALUES ('install_step', '98'), ('install_version', '$release'), ('install_started', '12345')"
+[[ "$(php_cacti tests/fixtures/Installer/StepJsonProbe.php "$work/server-flags" repair)" == 'page=complete' ]] || fail 'the install page did not show the completion step'
+[[ "$(sql "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'cacti' AND TABLE_NAME = 'poller_output_boost_failures'")" == 1 ]] || fail 'the install page did not repair a missing run-time table'
+[[ "$(sql 'SELECT COUNT(*) FROM settings WHERE name LIKE "install\\_%"')" == 0 ]] || fail 'the install page left the finished install state behind'
+
 printf 'Scenario: a database that has no version yet\n'
 sql 'DELETE FROM version'
 [[ "$(php_cacti tests/fixtures/Installer/StateProbe.php empty)" == 'guidance=ok' ]] || fail 'the setup guidance changed'

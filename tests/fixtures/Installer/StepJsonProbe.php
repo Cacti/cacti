@@ -3,8 +3,9 @@
 
 // Logs in to the installer endpoint through PHP's built-in web server and asks for the wizard
 // state while naming the command line runtime, or with no wizard data on a fresh visit.
-// The reply must still be the browser's, with the page markup.
-// Usage: StepJsonProbe.php PHP_COMMAND_FLAGS_FILE [revisit|upgrade]
+// The reply must still be the browser's, with the page markup. The repair scenario only loads
+// the install page, so whatever it repairs or clears was done by that page and not by the wizard.
+// Usage: StepJsonProbe.php PHP_COMMAND_FLAGS_FILE [revisit|upgrade|repair]
 //   The flags file holds the php options (one per line) the server runs with, so it publishes
 //   request coverage.
 $root  = dirname(__DIR__, 3);
@@ -59,18 +60,22 @@ $page = probe_request('/install/install.php', null, $cookie);
 $token = probe_token($page);
 $scenario = $argv[2] ?? '';
 $data = $scenario !== '' ? [] : ['Step' => 1, 'Runtime' => 'Cli'];
-$reply = json_decode(probe_request('/install/step_json.php', ['data' => $data, '__csrf_magic' => $token], $cookie), true);
+$reply = $scenario === 'repair' ? [] : json_decode(probe_request('/install/step_json.php', ['data' => $data, '__csrf_magic' => $token], $cookie), true);
 
 proc_terminate($server);
 proc_close($server);
 
-if ($scenario === 'revisit') {
-	$complete = str_contains($page, "class='cactiTableTitleRow cactiBorderWall'")
-		&& str_contains($page, "class='cactiInstallArea cactiBorderWall'")
-		&& str_contains($page, "class='cactiInstallSectionTitle'>Installation Complete</h1>")
-		&& str_contains($page, "class='cactiInstallButtonArea saveRow'")
+if ($scenario === 'revisit' || $scenario === 'repair') {
+	// The Installer's own completion step, shown without the wizard
+	$complete = str_contains($page, "<h2 class='cactiInstallSectionTitle'>Complete</h2>")
+		&& str_contains($page, 'has been installed/updated.  You may now start using the software.')
+		&& str_contains($page, "href='../index.php'")
 		&& !str_contains($page, 'install/install.js');
-	print 'page=' . ($complete ? 'complete' : 'unexpected') . ' ';
+	print 'page=' . ($complete ? 'complete' : 'unexpected') . ($scenario === 'repair' ? PHP_EOL : ' ');
+}
+
+if ($scenario === 'repair') {
+	exit;
 }
 
 if ($scenario === 'upgrade') {

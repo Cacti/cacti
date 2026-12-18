@@ -26,42 +26,6 @@ error_reporting(E_ALL);
 define('IN_CACTI_INSTALL', 1);
 
 include_once('../include/auth.php');
-
-set_default_action();
-
-if ($config['cacti_db_version'] == CACTI_VERSION) {
-	?>
-	<!DOCTYPE html>
-	<html lang='<?php print CACTI_LOCALE;?>' dir='<?php print get_locale_direction();?>'>
-	<head>
-	<?php
-	html_common_header(__('Installation Complete'));
-	print get_md5_include_css('install/install.css');
-	?>
-	</head>
-	<body>
-		<main class='cactiInstallTable'>
-			<div class='cactiTableTitleRow cactiBorderWall'>
-				<div class='textHeaderDark'><?php print __esc('Cacti Server v%s - Maintenance', CACTI_VERSION);?></div>
-			</div>
-			<div class='cactiInstallArea cactiBorderWall'>
-				<div class='cactiInstallAreaContent'>
-					<h1 class='cactiInstallSectionTitle'><?php print __esc('Installation Complete');?></h1>
-					<p class='cactiInstallSection cactiInstallSectionNormal'><?php print __esc('Your Cacti Server v%s has been installed/updated.  You may now start using the software.', CACTI_VERSION);?></p>
-				</div>
-			</div>
-			<div class='cactiInstallButtonArea saveRow'>
-				<a class='ui-button ui-corner-all' href='../index.php'><?php print __esc('Continue');?></a>
-			</div>
-			<div class='cactiInstallCopyrightArea textHeaderDark'><?php print COPYRIGHT_YEARS;?></div>
-		</main>
-	<?php include_once('../include/global_session.php');?>
-	</body>
-	</html>
-	<?php
-	exit;
-}
-
 require_once($config['base_path'] . '/lib/api_automation_tools.php');
 require_once($config['base_path'] . '/lib/api_automation.php');
 require_once($config['base_path'] . '/lib/api_data_source.php');
@@ -77,6 +41,8 @@ require_once($config['base_path'] . '/lib/template.php');
 require_once($config['base_path'] . '/lib/utility.php');
 include_once('./functions.php');
 
+set_default_action();
+
 if (!prime_default_settings()) {
 	http_response_code(500);
 	exit(__('Unable to initialize installer settings. Check the database and retry.'));
@@ -90,6 +56,19 @@ $hasEverything = $hasJson && $hasShellExec && $hasExec;
 
 if ($hasEverything) {
 	include_once('../lib/installer.php');
+}
+
+$completeHtml = '';
+
+if ($hasEverything && $config['cacti_db_version'] == CACTI_VERSION) {
+	/* Nothing is left to install. Building the Installer still repairs missing
+	 * run-time tables and finishes a web install whose page was closed, so show
+	 * its completion step without starting the wizard. */
+	$installer = new Installer(array('Runtime' => 'Web'));
+
+	if ($installer->getStep() == Installer::STEP_COMPLETE) {
+		$completeHtml = $installer->processCurrentStep();
+	}
 }
 
 $help = '';
@@ -132,7 +111,7 @@ if ($help != '') {
 <head>
 <?php
 print html_common_header(__('Cacti Server v%s - Maintenance', CACTI_VERSION));
-if ($hasEverything) {
+if ($hasEverything && $completeHtml == '') {
 	print get_md5_include_js('install/install.js');
 }
 print get_md5_include_css('install/install.css');
@@ -146,7 +125,9 @@ print get_md5_include_css('install/install.css');
 		<div class='cactiInstallArea cactiBorderWall'>
 			<div class='cactiInstallAreaContent' id='installContent'>
 <?php
-if ($hasEverything) {
+if ($completeHtml != '') {
+	print $completeHtml;
+} elseif ($hasEverything) {
 	print Installer::sectionTitle(__('Initializing'));
 	print Installer::sectionNormal(__('Please wait while the installation system for Cacti Version %s initializes. You must have JavaScript enabled for this to work.', CACTI_VERSION));
 } else {
@@ -171,10 +152,14 @@ if ($hasEverything) {
 			</div>
 		</div>
 		<div class='cactiInstallButtonArea saveRow'>
+<?php if ($completeHtml != '') { ?>
+			<a class='ui-button ui-corner-all' href='../index.php'><?php print __esc('Continue');?></a>
+<?php } else { ?>
 			<input class='installButton' id='buttonPrevious' type='button' value='Previous' style='display: none'>
 			<input class='installButton' id='buttonNext' type='button' value='Next' style='display: none'>
 			<input class='installButton' id='buttonTest' type='button' value='Test' style='display:none'>
 			<input id='installData' type='hidden'>
+<?php } ?>
 		</div>
 		<div id='installDebug'></div>
 		<div class='cactiInstallCopyrightArea textHeaderDark'><?php print COPYRIGHT_YEARS;?></div>

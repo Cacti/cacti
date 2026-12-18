@@ -15387,11 +15387,7 @@ msgstr ""
 msgid "Complete"
 msgstr ""
 
-#: install/install.php
-msgid "Installation Complete"
-msgstr ""
-
-#: install/install.php lib/installer.php
+#: lib/installer.php
 #, php-format
 msgid "Your Cacti Server v%s has been installed/updated.  You may now start using the software."
 msgstr ""
