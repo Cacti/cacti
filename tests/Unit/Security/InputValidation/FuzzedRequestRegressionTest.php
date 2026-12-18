@@ -371,6 +371,10 @@ test('the time zone autocomplete answers an empty list for a 4-byte character in
 	expect($zone['queries'])->toBe(array(array('SELECT Name AS label, Name AS `value` FROM mysql.time_zone_name WHERE Name LIKE ? ORDER BY Name LIMIT 30', array('%Europe/Zürich%'))))
 		->and(json_decode($zone['output'], true))->toBe(array(array('label' => 'Europe/Zurich', 'value' => 'Europe/Zurich')))
 		->and($zone['warnings'])->toBe(array());
+
+	$wild = fuzzed_request('time_zone_ajax', array('term' => 'a_b%c\\d'), $config + array('assoc' => array()));
+
+	expect($wild['queries'])->toBe(array(array('SELECT Name AS label, Name AS `value` FROM mysql.time_zone_name WHERE Name LIKE ? ORDER BY Name LIMIT 30', array('%a\\_b\\%c\\\\d%'))));
 })->with(array('sites.php', 'pollers.php'));
 
 test('the Data Template editor shows its first item for an item it does not have', function (array|false $rrds, string $view_rrd, string $shown) {

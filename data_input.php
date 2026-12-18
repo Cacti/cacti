@@ -109,7 +109,7 @@ switch (get_request_var('action')) {
 function form_save() {
 	csrf_require_post();
 
-	global $config, $registered_cacti_names;
+	global $config, $registered_cacti_names, $hash_system_data_inputs;
 
 	if (isset_request_var('save_component_data_input')) {
 		/* ================= input validation ================= */
@@ -117,6 +117,14 @@ function form_save() {
 		/* ==================================================== */
 
 		$save['id']           = get_nfilter_request_var('id');
+		if (!empty($save['id'])) {
+			$existing_hash = db_fetch_cell_prepared('SELECT hash FROM data_input WHERE id = ?', array($save['id']));
+			if ($existing_hash !== false && in_array($existing_hash, $hash_system_data_inputs, true)) {
+				raise_message('system_data_input', __('System Data Input Methods cannot be modified.'), MESSAGE_LEVEL_ERROR);
+				header('Location: data_input.php?header=false');
+				exit;
+			}
+		}
 		$save['hash']         = get_hash_data_input(get_nfilter_request_var('id'));
 		$save['name']         = form_input_validate(get_nfilter_request_var('name'), 'name', '', false, 3);
 		$save['input_string'] = form_input_validate(get_nfilter_request_var('input_string'), 'input_string', '', true, 3);
@@ -286,7 +294,7 @@ function data_input_save_message($data_input_id, $type = 'input') {
  * @return void No value is returned.
  */
 function form_actions() {
-	global $di_actions;
+	global $di_actions, $hash_system_data_inputs;
 
 	/* ================= input validation ================= */
 	get_filter_request_var('drp_action', FILTER_VALIDATE_REGEXP, array('options' => array('regexp' => '/^([a-zA-Z0-9_]+)$/')));
@@ -300,20 +308,36 @@ function form_actions() {
 
 		if ($selected_items != false) {
 			if (get_request_var('drp_action') == '1') { // delete
-				/* a method that came into use after the list was drawn is kept */
-				$in_use = array_rekey(db_fetch_assoc_prepared('SELECT DISTINCT data_input_id AS id
-					FROM data_template_data
-					WHERE data_input_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
-					$selected_items), 'id', 'id');
+				if (cacti_sizeof($hash_system_data_inputs)) {
+					$system_ids = array_rekey(db_fetch_assoc_prepared('SELECT id
+						FROM data_input
+						WHERE id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')
+						AND hash IN (' . implode(',', array_fill(0, cacti_sizeof($hash_system_data_inputs), '?')) . ')',
+						array_merge($selected_items, $hash_system_data_inputs)), 'id', 'id');
 
-				if (cacti_sizeof($in_use)) {
-					raise_message('data_input_in_use', __('One or more Data Input Methods are in use and cannot be deleted.'), MESSAGE_LEVEL_ERROR);
+					if (cacti_sizeof($system_ids)) {
+						raise_message('system_data_input', __('System Data Input Methods cannot be deleted.'), MESSAGE_LEVEL_ERROR);
 
-					$selected_items = array_values(array_diff($selected_items, $in_use));
+						$selected_items = array_values(array_diff($selected_items, $system_ids));
+					}
 				}
 
-				for ($i=0;($i<cacti_count($selected_items));$i++) {
-					api_data_input_remove($selected_items[$i]);
+				if (cacti_sizeof($selected_items)) {
+					/* a method that came into use after the list was drawn is kept */
+					$in_use = array_rekey(db_fetch_assoc_prepared('SELECT DISTINCT data_input_id AS id
+						FROM data_template_data
+						WHERE data_input_id IN (' . implode(',', array_fill(0, cacti_sizeof($selected_items), '?')) . ')',
+						$selected_items), 'id', 'id');
+
+					if (cacti_sizeof($in_use)) {
+						raise_message('data_input_in_use', __('One or more Data Input Methods are in use and cannot be deleted.'), MESSAGE_LEVEL_ERROR);
+
+						$selected_items = array_values(array_diff($selected_items, $in_use));
+					}
+
+					for ($i=0;($i<cacti_count($selected_items));$i++) {
+						api_data_input_remove($selected_items[$i]);
+					}
 				}
 			} elseif (get_request_var('drp_action') == '2') { // duplicate
 				for ($i=0;($i<cacti_count($selected_items));$i++) {

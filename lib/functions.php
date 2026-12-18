@@ -2705,7 +2705,8 @@ function dsv_log_secrets($add = array()) {
 }
 
 /**
- * Replaces the credential values of a device row or data input field list, and any New Graphs
+ * Replaces the credential values of a device row or data input field list, any other key that
+ * cacti_is_sensitive_key() names a secret (such as a database password), and any New Graphs
  * custom data, with a mask before it is traced. Used as part of Cacti's lib functionality.
  *
  * @param array $data The data to be traced.
@@ -2724,7 +2725,7 @@ function dsv_log_redact($data) {
 			$data[$key] = '********';
 		} elseif (is_array($value)) {
 			$data[$key] = dsv_log_redact($value);
-		} elseif (($typed_secret && $key === 'value') || (is_string($key) && in_array($key, $fields, true))) {
+		} elseif (($typed_secret && $key === 'value') || (is_string($key) && (in_array($key, $fields, true) || cacti_is_sensitive_key($key)))) {
 			if (is_scalar($value) && (string) $value !== '') {
 				dsv_log_secrets(array($value));
 
@@ -7594,7 +7595,7 @@ function email_test() {
 	} elseif ($how == 1) {
 		$mail     = __('Sendmail') . '<br><b>' . __('Sendmail Path'). '</b>: ';
 		$sendmail = read_config_option('settings_sendmail_path');
-		$mail    .= $sendmail;
+		$mail    .= html_escape($sendmail);
 	} elseif ($how == 2) {
 		print __('Method: SMTP') . '<br>';
 
@@ -7607,14 +7608,14 @@ function email_test() {
 		$smtp_secure   = read_config_option('settings_smtp_secure');
 		$smtp_timeout  = read_config_option('settings_smtp_timeout');
 
-		$mail .= '<b>' . __('Device') . "</b>: $smtp_host<br>";
-		$mail .= '<b>' . __('Port') . "</b>: $smtp_port<br>";
+		$mail .= '<b>' . __('Device') . '</b>: ' . html_escape($smtp_host) . '<br>';
+		$mail .= '<b>' . __('Port') . '</b>: ' . html_escape($smtp_port) . '<br>';
 
 		if ($smtp_username != '' && $smtp_password != '') {
 			$mail .= '<b>' . __('Authentication') . '</b>: true<br>';
-			$mail .= '<b>' . __('Username') . "</b>: $smtp_username<br>";
+			$mail .= '<b>' . __('Username') . '</b>: ' . html_escape($smtp_username) . '<br>';
 			$mail .= '<b>' . __('Password') . '</b>: (' . __('Not Shown for Security Reasons') . ')<br>';
-			$mail .= '<b>' . __('Security') . "</b>: $smtp_secure<br>";
+			$mail .= '<b>' . __('Security') . '</b>: ' . html_escape($smtp_secure) . '<br>';
 		} else {
 			$mail .= '<b>' . __('Authentication') . '</b>: false<br>';
 		}
@@ -7622,10 +7623,10 @@ function email_test() {
 		if (read_config_option('settings_ping_mail') == 0) {
 			$ping_results = ping_mail_server($smtp_host, $smtp_port, $smtp_username, $smtp_password, $smtp_timeout, $smtp_secure);
 
-			print __('Ping Results:') . ' ' . ($ping_results == 1 ? __('Success'):$ping_results) . '<br>';
+			print __('Ping Results:') . ' ' . ($ping_results == 1 ? __('Success'):html_escape($ping_results)) . '<br>';
 
 			if ($ping_results != 1) {
-				$mail .= '<b>' . __('Ping Results') . '</b>: ' . $ping_results . '<br>';
+				$mail .= '<b>' . __('Ping Results') . '</b>: ' . html_escape($ping_results) . '<br>';
 			} else {
 				$mail .= '<b>' . __('Ping Results') . '</b>: ' . __('Success') . '<br>';
 			}
@@ -7656,7 +7657,7 @@ function email_test() {
 	}
 
 	print '<center><table><tr><td>';
-	print "<table><tr><td>$errors</td><tr></table></table></center>";
+	print '<table><tr><td>' . html_escape($errors) . '</td><tr></table></table></center>';
 }
 
 /**
@@ -7853,9 +7854,7 @@ function poller_maintenance () {
  * @return bool True on success, false otherwise.
  */
 function clog_admin() {
-	if (!isset($_SESSION['sess_clog_level'])) {
-		clog_authorized();
-	}
+	clog_authorized();
 
 	if ($_SESSION['sess_clog_level'] == CLOG_PERM_ADMIN) {
 		return true;
@@ -7870,20 +7869,18 @@ function clog_admin() {
  * @return bool True on success, false otherwise.
  */
 function clog_authorized() {
-	if (!isset($_SESSION['sess_clog_level'])) {
-		if (isset($_SESSION['sess_user_id'])) {
-			if (is_realm_allowed(18)) {
-				$_SESSION['sess_clog_level'] = CLOG_PERM_ADMIN;
-			} else {
-				if (is_realm_allowed(19)) {
-					$_SESSION['sess_clog_level'] = CLOG_PERM_USER;
-				} else {
-					$_SESSION['sess_clog_level'] = CLOG_PERM_NONE;
-				}
-			}
+	if (isset($_SESSION['sess_user_id'])) {
+		if (is_realm_allowed(18)) {
+			$_SESSION['sess_clog_level'] = CLOG_PERM_ADMIN;
 		} else {
-			$_SESSION['sess_clog_level'] = CLOG_PERM_NONE;
+			if (is_realm_allowed(19)) {
+				$_SESSION['sess_clog_level'] = CLOG_PERM_USER;
+			} else {
+				$_SESSION['sess_clog_level'] = CLOG_PERM_NONE;
+			}
 		}
+	} else {
+		$_SESSION['sess_clog_level'] = CLOG_PERM_NONE;
 	}
 
 	if ($_SESSION['sess_clog_level'] == CLOG_PERM_USER) {
@@ -11003,7 +11000,7 @@ function cacti_time_zone_matches($term) {
 		WHERE Name LIKE ?
 		ORDER BY Name
 		LIMIT ' . read_config_option('autocomplete_rows'),
-		array('%' . $term . '%'));
+		array('%' . str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), $term) . '%'));
 }
 
 /**

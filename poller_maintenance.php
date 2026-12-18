@@ -563,7 +563,7 @@ function logrotate_file_clean($name, $log, $date, $rotation) {
 						if (is_numeric($p) && strlen($p) == 8) {
 							$matches = true;
 							if ($p < $e) {
-								if (is_writable($baselogdir . $d) && @unlink($baselogdir . $d)) {
+								if (!is_link($baselogdir . $d) && is_writable($baselogdir . $d) && @unlink($baselogdir . $d)) {
 									$removed++;
 									cacti_log('Cacti Log Rotation - Purging ' . $name  . ' Log : ' . $d, true, 'MAINT');
 								} else {

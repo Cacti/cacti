@@ -657,8 +657,9 @@ function update_show_current () {
 
 	/* form the 'where' clause for our main sql query */
 	if (get_request_var('filter') != '') {
-		$sql_where = "WHERE ($table.name LIKE " . db_qstr('%' . get_request_var('filter') . '%') . ' OR ' .
-			"$table.directory LIKE " . db_qstr('%' . get_request_var('filter') . '%') . ')';
+		$sql_filter = str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), get_request_var('filter'));
+		$sql_where = "WHERE ($table.name LIKE " . db_qstr('%' . $sql_filter . '%') . ' OR ' .
+			"$table.directory LIKE " . db_qstr('%' . $sql_filter . '%') . ')';
 	}
 
 	if (!isset_request_var('state')) {
@@ -868,7 +869,12 @@ function format_plugin_row($plugin, $last_plugin, $include_ordering, $table) {
 
 	$row = plugin_actions($plugin, $table);
 
-	$row .= "<td><a href='" . html_escape($plugin['webpage']) . "' target='_blank' rel='noopener'>" . filter_value($plugin['infoname'], get_request_var('filter')) . '</a></td>';
+	$webpage_scheme = strtolower((string) parse_url((string) $plugin['webpage'], PHP_URL_SCHEME));
+	if (in_array($webpage_scheme, array('http', 'https'), true)) {
+		$row .= "<td><a href='" . html_escape($plugin['webpage']) . "' target='_blank' rel='noopener'>" . filter_value($plugin['infoname'], get_request_var('filter')) . '</a></td>';
+	} else {
+		$row .= '<td>' . filter_value($plugin['infoname'], get_request_var('filter')) . '</td>';
+	}
 
 	$row .= "<td class='nowrap'>" . filter_value($plugin['name'], get_request_var('filter')) . "</td>\n";
 
