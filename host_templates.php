@@ -860,7 +860,7 @@ function template() {
 									) AS rs
 									ORDER BY name');
 							} else {
-								$graph_templates = db_fetch_assoc_prepared('SELECT DISTINCT ht.id, ht.name
+								$graph_templates = db_fetch_assoc_prepared('SELECT DISTINCT rs.id, rs.name
 									FROM (
 										SELECT gt.id, gt.name, htg.host_template_id
 										FROM graph_templates AS gt
@@ -876,8 +876,8 @@ function template() {
 									) AS rs
 									INNER JOIN host_template AS ht
 									ON rs.host_template_id = ht.id
-									WHERE ht.id = ?
-									ORDER BY name',
+									WHERE ht.class = ?
+									ORDER BY rs.name',
 									array(get_request_var('class')));
 							}
 

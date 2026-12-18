@@ -29,3 +29,12 @@ test('the tree management node loader checks the tree before loading nodes', fun
 	expect(tree_node_case_body('tree.php', 'api_tree_get_node('))
 		->toContain("if (!cacti_authorize_resource(\$_SESSION['sess_user_id'], (int) get_request_var('tree_id'), 'graph_tree')) {");
 });
+
+test('the tree editor checks the tree before showing an existing one', function () {
+	$source = file_get_contents(dirname(__DIR__, 4) . '/tree.php');
+	$start  = strpos($source, "\tcase 'edit':");
+	$case   = substr($source, $start, strpos($source, 'tree_edit();', $start) - $start);
+
+	expect($case)->toContain("if (get_filter_request_var('id') > 0 && !cacti_authorize_resource(\$_SESSION['sess_user_id'], (int) get_request_var('id'), 'graph_tree')) {")
+		->and(strpos($case, 'cacti_authorize_resource('))->toBeLessThan(strpos($case, 'top_header();'));
+});

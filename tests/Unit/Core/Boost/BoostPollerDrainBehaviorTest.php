@@ -57,6 +57,19 @@ function boost_debug($message) {
 }
 
 function sleep($seconds) {
+	$GLOBALS['boost_poller_drain']['now'] += $seconds;
+}
+
+function time() {
+	if (cacti_sizeof($GLOBALS['boost_poller_drain']['times'])) {
+		return array_shift($GLOBALS['boost_poller_drain']['times']);
+	}
+
+	return $GLOBALS['boost_poller_drain']['now'];
+}
+
+if (!defined('BOOST_CHILD_START_GRACE')) {
+	define('BOOST_CHILD_START_GRACE', 60);
 }
 
 function read_config_option($name) {
@@ -132,6 +145,9 @@ function boostPollerDrainReset() {
 		'drain_lock'    => true,
 		'lifecycle_lock' => true,
 		'locks'         => array(),
+		/* by default the launch is already past the child start grace when it is first checked */
+		'times'         => array(0, 60),
+		'now'           => 60,
 	);
 }
 
@@ -217,6 +233,36 @@ test('archive drain drops only after successful completion and a stopped-worker 
 	expect(boost_drain_archive('poller_output_boost_arch_1'))->toBe(array(
 		'complete' => true, 'updates' => 5, 'failed_children' => 0,
 	));
+});
+
+test('archive drain waits for a launched child that has not registered yet', function () {
+	$GLOBALS['boost_poller_drain']['times'] = array();
+	$GLOBALS['boost_poller_drain']['now'] = 0;
+	$GLOBALS['boost_poller_drain']['cells'] = array(2, 5);
+	$GLOBALS['boost_poller_drain']['running'] = array(0, 1, 0, 0);
+	$GLOBALS['boost_poller_drain']['completed'] = array(0, 0, 1, 1);
+	$GLOBALS['boost_poller_drain']['failed'] = array(0);
+	$GLOBALS['boost_poller_drain']['execute'] = array(true);
+
+	expect(boost_drain_archive('poller_output_boost_arch_1'))->toBe(array(
+		'complete' => true, 'updates' => 5, 'failed_children' => 0,
+	));
+	expect($GLOBALS['boost_poller_drain']['logs'])
+		->not->toContain('WARNING: Boost child exited without recording completion; retaining archive table poller_output_boost_arch_1.');
+});
+
+test('archive drain retains the archive once a child never registers within the start grace', function () {
+	$GLOBALS['boost_poller_drain']['times'] = array();
+	$GLOBALS['boost_poller_drain']['now'] = 0;
+	$GLOBALS['boost_poller_drain']['cells'] = array(2, 0);
+	$GLOBALS['boost_poller_drain']['running'] = array_fill(0, 40, 0);
+	$GLOBALS['boost_poller_drain']['completed'] = array_fill(0, 40, 0);
+	$GLOBALS['boost_poller_drain']['failed'] = array(0);
+
+	expect(boost_drain_archive('poller_output_boost_arch_1')['complete'])->toBeFalse();
+	expect($GLOBALS['boost_poller_drain']['now'])->toBe(60);
+	expect($GLOBALS['boost_poller_drain']['logs'])
+		->toContain('WARNING: Boost child exited without recording completion; retaining archive table poller_output_boost_arch_1.');
 });
 
 test('scheduler recovers retained archives and corrects zero limits', function () {

@@ -525,7 +525,7 @@ function ping_device() {
 /**
  * Handles the poll for data. Used as part of Cacti's remote agent functionality.
  *
- * @return array|null An empty array when the poller ID is invalid; otherwise the polled results are printed as JSON and no value is returned.
+ * @return void The polled results, or an empty list for a malformed poller ID, are printed as JSON.
  */
 function poll_for_data() {
 	global $config;
@@ -535,9 +535,11 @@ function poll_for_data() {
 	$poller_id      = get_nfilter_request_var('poller_id');
 	$return         = array();
 
-	/* ensure we have a valid poller_id */
-	if (!preg_match('/^[a-z0-9]+$/i', $poller_id)) {
-		return array();
+	/* ensure we have a valid poller_id, the main server reads an empty list as no data */
+	if (!is_string($poller_id) || !preg_match('/^[a-z0-9]+$/i', $poller_id)) {
+		print json_encode(array());
+
+		return;
 	}
 
 	$i = 0;
@@ -566,7 +568,14 @@ function poll_for_data() {
 						if (($item['snmp_version'] == 0) || (($item['snmp_community'] == '') && ($item['snmp_version'] != 3))) {
 							$output = 'U';
 						} else {
-							$host = db_fetch_row_prepared('SELECT ping_retries, max_oids FROM host WHERE hostname = ?', array($item['hostname']));
+							/* several devices can share a hostname, so read the requested one */
+							$host = db_fetch_row_prepared('SELECT ping_retries, max_oids FROM host WHERE id = ?', array($host_id));
+
+							if (!cacti_sizeof($host)) {
+								$host['ping_retries'] = 1;
+								$host['max_oids']     = 1;
+							}
+
 							$session = cacti_snmp_session($item['hostname'], $item['snmp_community'], $item['snmp_version'],
 								$item['snmp_username'], $item['snmp_password'], $item['snmp_auth_protocol'], $item['snmp_priv_passphrase'],
 								$item['snmp_priv_protocol'], $item['snmp_context'], $item['snmp_engine_id'], $item['snmp_port'],
@@ -620,10 +629,15 @@ function poll_for_data() {
 							2 => array('pipe', 'w')  // stderr is a pipe to write to
 						);
 
+						$cactiphp = false;
+
 						if (function_exists('proc_open')) {
 							$php_bin  = cacti_escapeshellcmd(read_config_option('path_php_binary'));
 							$srv_path = cacti_escapeshellarg($config['base_path'] . '/script_server.php');
 							$cactiphp = proc_open($php_bin . ' -q ' . $srv_path . ' realtime ' . cacti_escapeshellarg($poller_id), $cactides, $pipes);
+						}
+
+						if (is_resource($cactiphp)) {
 							$output = fgets($pipes[1], 1024);
 							$using_proc_function = true;
 						} else {

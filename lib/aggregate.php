@@ -74,11 +74,30 @@ function aggregate_build_children_url($local_graph_id, $graph_start = -1, $graph
  * configuration to the database and updates the aggregate graph items. Used as part of Cacti's
  * lib functionality.
  *
- * @param array $graphs An array of graph IDs to be converted.
+ * @param array $graphs An array of graph IDs to be converted. If any id is not a positive
+ *   integer, no graph is converted and false is returned. An empty array converts nothing and
+ *   returns true.
  *
  * @return bool True on success, false on failure.
  */
 function api_aggregate_convert_template($graphs) {
+	/* the conversion is all or nothing, so an id that is not a positive integer fails it */
+	$graph_ids = array();
+
+	foreach ((array) $graphs as $graph) {
+		$graph_id = filter_var($graph, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+
+		if ($graph_id === false) {
+			raise_message(2);
+
+			return false;
+		}
+
+		$graph_ids[] = $graph_id;
+	}
+
+	$graphs = $graph_ids;
+
 	$success = aggregate_transaction(function () use ($graphs) {
 		$aggregate_template_id = get_nfilter_request_var('aggregate_template_id');
 		$aggregate_template    = db_fetch_row_prepared('SELECT *
@@ -128,10 +147,11 @@ function api_aggregate_convert_template($graphs) {
 				return false;
 			}
 			$task_items = implode(',', $task_items);
-			$member_graphs = array_rekey(db_fetch_assoc("SELECT DISTINCT local_graph_id
+			$member_graphs = array_rekey(db_fetch_assoc_prepared("SELECT DISTINCT local_graph_id
 				FROM graph_templates_item
 				WHERE task_item_id IN ($task_items)
-				AND graph_template_id>0 AND local_graph_id>0 AND local_graph_id != $graph"), 'local_graph_id', 'local_graph_id');
+				AND graph_template_id>0 AND local_graph_id>0 AND local_graph_id != ?",
+				array($graph)), 'local_graph_id', 'local_graph_id');
 
 			$sequence = 1;
 
@@ -454,22 +474,41 @@ function aggregate_error_handler($errno, $errmsg, $filename, $linenum, $vars = [
 }
 
 /**
- * Returns the next available sequence id. Used as part of Cacti's lib functionality.
+ * Returns the sequence of an existing row, or the next free sequence within a group of rows.
+ * Used as part of Cacti's lib functionality.
  *
- * @param int $id The current id.
- * @param string $field The field name that contains the target id.
- * @param string $table_name The table name that contains the target id.
- * @param string $group_query An SQL 'where' clause to limit the query + @returns int - the next
- *   available sequence id.
- * @param string $key_field The key field.
+ * $field, $table_name and $key_field are written into the statement as names, because a
+ * name cannot be bound. Each must be a plain identifier (letters, digits and underscores);
+ * otherwise the call is logged and 1 is returned without a query.
  *
- * @return int The next available sequence id.
+ * @param int $id The id of an existing row in $key_field, or 0 to compute the next free
+ *   sequence in the group.
+ * @param string $field The column that holds the sequence.
+ * @param string $table_name The table that holds the rows.
+ * @param string $group_query The WHERE condition that selects the group, such as
+ *   'color_template_id = ?'. Pass values as ? placeholders in $group_params, never in the
+ *   string itself.
+ * @param string $key_field The column that $id is matched against.
+ * @param array $group_params The values bound to the placeholders of $group_query, in order.
+ *
+ * @return int The sequence of row $id (1 when that row does not exist), or one more than the
+ *   largest sequence in the group (1 for an empty group).
  */
-function get_next_sequence($id, $field, $table_name, $group_query, $key_field='id') {
+function get_next_sequence($id, $field, $table_name, $group_query, $key_field='id', $group_params = array()) {
 	cacti_log(__FUNCTION__ . '  called. Id: ' . $id . ' field: ' . $field . ' table: ' . $table_name, true, 'AGGREGATE', POLLER_VERBOSITY_DEVDBG);
 
+	/* names cannot be bound, so only plain identifiers are used */
+	foreach (array($field, $table_name, $key_field) as $identifier) {
+		if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', (string) $identifier)) {
+			/* only printable characters of the refused name reach the log */
+			cacti_log(__FUNCTION__ . ' refused a name that is not a plain identifier: ' . substr(preg_replace('/[^\x20-\x7e]/', '?', (string) $identifier), 0, 64), false, 'AGGREGATE');
+
+			return 1;
+		}
+	}
+
 	if (empty($id)) {
-		$data = db_fetch_row("SELECT max($field)+1 AS seq FROM $table_name WHERE $group_query");
+		$data = db_fetch_row_prepared("SELECT max($field)+1 AS seq FROM $table_name WHERE $group_query", $group_params);
 
 		if ($data['seq'] == '') {
 			return 1;

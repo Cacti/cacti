@@ -1797,7 +1797,7 @@ function user_group_settings_edit($header_label) {
 	?>
 	<script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 
-	var themeFonts=<?php print read_config_option('font_method');?>;
+	var themeFonts=<?php print json_encode((string) read_config_option('font_method'));?>;
 
 	function graphSettings() {
 		if (themeFonts == 1) {

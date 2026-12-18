@@ -662,7 +662,7 @@ header_redirect	./automation_snmp.php:81			header('Location: automation_snmp.php
 header_redirect	./automation_templates.php:110		header('Location: automation_templates.php?header=false');
 header_redirect	./automation_templates.php:164			header('Location: automation_templates.php?header=false');
 header_redirect	./automation_templates.php:203			header('Location: automation_templates.php?header=false');
-header_redirect	./automation_templates.php:255				header('Location: automation_templates.php?header=false&id=' . (empty($template_id) ? get_nfilter_request_var('id') : $template_id));
+header_redirect	./automation_templates.php:255				header('Location: automation_templates.php?header=false&action=edit&id=' . (empty($template_id) ? get_request_var('id') : $template_id));
 header_redirect	./automation_templates.php:257				header('Location: automation_templates.php?header=false');
 header_redirect	./automation_templates.php:56			header('Location: automation_templates.php?header=false');
 header_redirect	./automation_templates.php:62			header('Location: automation_templates.php?header=false');
@@ -670,6 +670,7 @@ header_redirect	./automation_templates.php:68			header('Location: automation_tem
 header_redirect	./automation_tree_rules.php:131			header('Location: automation_tree_rules.php?header=false&action=edit&id=' . (empty($rule_id) ? get_request_var('id') : $rule_id));
 header_redirect	./automation_tree_rules.php:147				header('Location: automation_tree_rules.php?header=false&action=edit&id=' . get_request_var('id'));
 header_redirect	./automation_tree_rules.php:159				header('Location: automation_tree_rules.php?header=false&action=item_edit&id=' . get_request_var('id') . '&item_id=' . (empty($item_id) ? get_request_var('item_id') : $item_id) . '&rule_type=' . AUTOMATION_RULE_TYPE_TREE_MATCH);
+header_redirect	./automation_tree_rules.php:165				header('Location: automation_tree_rules.php?header=false&action=item_edit&id=' . get_request_var('id') . '&item_id=' . get_request_var('item_id') . '&rule_type=' . AUTOMATION_RULE_TYPE_TREE_MATCH);
 header_redirect	./automation_tree_rules.php:175				header('Location: automation_tree_rules.php?header=false&action=item_edit&id=' . get_request_var('id') . '&item_id=' . (empty($item_id) ? get_request_var('item_id') : $item_id) . '&rule_type=' . AUTOMATION_RULE_TYPE_TREE_MATCH);
 header_redirect	./automation_tree_rules.php:177				header('Location: automation_tree_rules.php?header=false&action=edit&id=' . get_request_var('id') . '&rule_type=' . AUTOMATION_RULE_TYPE_TREE_MATCH);
 header_redirect	./automation_tree_rules.php:204				header('Location: automation_tree_rules.php?header=false&action=edit&id=' . get_request_var('id'));
