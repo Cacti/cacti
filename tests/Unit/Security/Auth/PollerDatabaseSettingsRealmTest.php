@@ -43,7 +43,7 @@ test('form_save only reads the database fields with the Settings permission', fu
 
 test('Full Sync is refused without the Settings permission', function () use ($pollers_src) {
 	$body  = pollers_function_body($pollers_src, 'form_actions');
-	$deny  = strpos($body, "get_request_var('drp_action') == '4' && !is_realm_allowed(15)");
+	$deny  = strpos($body, "\$drp_action == '4' && !is_realm_allowed(15)");
 	$work  = strpos($body, 'replicate_out(');
 
 	expect($deny)->not->toBeFalse();
