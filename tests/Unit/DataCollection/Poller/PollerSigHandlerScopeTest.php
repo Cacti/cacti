@@ -22,6 +22,10 @@
  */
 
 test('the poller signal handler only ends and clears its own collector processes', function ($poller_id, $killed, $remaining) {
+	if (!function_exists('pcntl_signal')) {
+		$this->markTestSkipped('the poller installs its signal handler through pcntl');
+	}
+
 	$fixture = dirname(__DIR__, 3) . '/fixtures/PollerSigHandlerScope.php';
 
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($fixture) . ' ' . (int) $poller_id . ' 2>&1', $output, $status);
