@@ -58,20 +58,23 @@ test('the proxy font path is quoted rather than hand wrapped', function () use (
 
 // --- boost ---
 
-test('boost quotes the RRDfile path on file_exists, last and create', function () use ($boostSource) {
-	expect($boostSource)->toContain("rrdtool_execute('create ' . cacti_escapeshellarg(\$data_source_path)");
+test('boost quotes the RRDfile path on file_exists', function () use ($boostSource, $rrdSource) {
+	expect($rrdSource)->toContain("rrdtool_execute('file_exists ' . cacti_escapeshellarg(\$data_source_path)");
 	expect($boostSource)->not->toContain('rrdtool_execute("file_exists $rrd_path"');
 	expect($boostSource)->not->toContain('rrdtool_execute("last $rrd_path"');
 });
 
-test('boost quotes the RRDfile path on update', function () use ($boostSource) {
-	expect($boostSource)->toContain("rrdtool_execute('update ' . cacti_escapeshellarg(\$rrd_path)");
+test('boost uses the shared update command with a quoted RRDfile path', function () use ($boostSource, $rrdSource) {
+	expect($boostSource)->toContain('rrdtool_update_values($local_data_id, $rrd_path, $rrd_update_template, $command, $rrdtool_pipe, true)');
+	expect($boostSource)->toContain("\$command = 'update ' . cacti_escapeshellarg(\$rrd_path)");
 	expect($boostSource)->not->toContain('rrdtool_execute("update $rrd_path');
 });
 
-test('boost quotes the directory it asks RRDtool to create', function () use ($boostSource) {
-	expect($boostSource)->toContain("'is_dir ' . cacti_escapeshellarg(dirname(\$data_source_path))");
-	expect($boostSource)->toContain("'mkdir ' . cacti_escapeshellarg(dirname(\$data_source_path))");
+test('boost uses the shared create command with quoted file and directory paths', function () use ($boostSource, $rrdSource) {
+	expect($boostSource)->toContain('rrdtool_create_file($local_data_id, $show_source, $rrdtool_pipe, true)');
+	expect($rrdSource)->toContain("rrdtool_execute('create ' . cacti_escapeshellarg(\$data_source_path)");
+	expect($rrdSource)->toContain("'is_dir ' . cacti_escapeshellarg(dirname(\$data_source_path))");
+	expect($rrdSource)->toContain("'mkdir ' . cacti_escapeshellarg(dirname(\$data_source_path))");
 });
 
 // --- dsstats and functions ---

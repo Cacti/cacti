@@ -42,6 +42,11 @@ function unquote(string $value) : string {
  */
 function rrdtool_execute(string $command, bool $log_to_stdout, int $output_flag, mixed $rrdtool_pipe = null, string $logopt = 'WEBLOG') : mixed {
 	$GLOBALS['fixture_commands'][] = $command;
+
+	if (str_starts_with($command, 'update ')) {
+		$GLOBALS['fixture_updates'][] = [$command, $log_to_stdout, $logopt];
+	}
+
 	$parts                         = explode(' ', $command);
 	$file                          = unquote($parts[1] ?? '');
 
@@ -224,7 +229,7 @@ function rrd_path_is_writable_location(string $path, string $logopt = 'POLLER') 
 	return true;
 }
 
-foreach (['rrdtool_valid_ds_name', 'rrdtool_function_update', 'rrdtool_file_ds_names', 'rrdtool_missing_ds_spec', 'rrdtool_restore_file_ownership', 'rrdtool_add_missing_ds', 'rrdtool_tune_ds_add_spec', 'rrdtool_function_interface_speed'] as $function) {
+foreach (['rrdtool_valid_ds_name', 'rrdtool_update_values', 'rrdtool_function_update', 'rrdtool_file_ds_names', 'rrdtool_missing_ds_spec', 'rrdtool_restore_file_ownership', 'rrdtool_add_missing_ds', 'rrdtool_tune_ds_add_spec', 'rrdtool_function_interface_speed'] as $function) {
 	\cacti_fixture_source_function($root . '/lib/rrd.php', $function, __NAMESPACE__);
 }
 
@@ -281,13 +286,19 @@ check(poller_update('/rra/poller.rrd', ['traffic_in' => 1, 'extra' => 1, 'extra2
 check(tunes() === ["tune '/rra/poller.rrd' DS:extra:GAUGE:600:0:U", "tune '/rra/poller.rrd' DS:extra2:GAUGE:600:0:U"], 'both missing Data Sources are tuned in');
 check(count(preg_grep('/was automatically added/', $GLOBALS['fixture_log'])) === 2, 'each added Data Source is logged');
 
+check(array_column($GLOBALS['fixture_updates'], 2) === ['POLLER', 'POLLER', 'POLLER'], 'poller retains its logging context across repair');
+
 // Setting on, Boost path with a template, then without one.
+$GLOBALS['fixture_updates'] = [];
 reset_fixture('on', ['/rra/boost.rrd' => ['traffic_in']]);
 $values = '1700000010:1:1';
 check(boost_rrdtool_function_update(7, '/rra/boost.rrd', 'traffic_in:extra', $values) === 'OK', 'the Boost update succeeds after the repair');
 check(tunes() === ["tune '/rra/boost.rrd' DS:extra:GAUGE:600:0:U"], 'Boost tunes in the missing Data Source');
 $values = '1700000020:2:2';
 check(boost_rrdtool_function_update(7, '/rra/boost.rrd', '', $values) === 'OK', 'a Boost update without a template still runs');
+
+$retry = ["update '/rra/boost.rrd' --skip-past-updates --template traffic_in:extra 1700000010:1:1", false, 'BOOST'];
+check($GLOBALS['fixture_updates'] === [$retry, $retry, ["update '/rra/boost.rrd' --skip-past-updates 1700000020:2:2", false, 'BOOST']], 'Boost retries the same command once and omits empty templates');
 
 // A Data Source Cacti does not define is reported and not added.
 reset_fixture('on', ['/rra/undefined.rrd' => ['traffic_in']]);

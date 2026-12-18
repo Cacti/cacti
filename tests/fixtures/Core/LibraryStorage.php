@@ -187,7 +187,9 @@ function library_boost_recovery(int $id, string $path, array $names, int $last, 
 			boost_process_poller_output($id);
 		});
 		library_expect(str_contains($log, 'Invalid output! MULTI DS[' . $id . '] Encountered [unparsable]'), true, 'A sample that is neither a number nor a field list is reported');
-		library_expect(library_rrd_last_update($path), $last + 5, 'An unparsable sample is never stored as a reading');
+		// The sample is stored as unknown, as the poller stores it, so it never reaches the RRD as a reading.
+		library_expect(library_rrd_last_update($path), $last + 6, 'An unparsable sample still closes its timestamp');
+		library_expect(preg_match('/^' . ($last + 6) . ':( U)+$/m', (string) rrdtool_execute('lastupdate ' . cacti_escapeshellarg($path), true, RRDTOOL_OUTPUT_STDOUT, null, 'BOOST')), 1, 'An unparsable sample is stored as unknown, never as a reading');
 	} finally {
 		db_execute_prepared('DELETE FROM poller_output_boost WHERE local_data_id = ?', [$id]);
 	}

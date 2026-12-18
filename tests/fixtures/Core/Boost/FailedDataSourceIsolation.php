@@ -31,6 +31,7 @@ namespace CactiFixture\BoostIsolation {
 		$GLOBALS['probe'] = $scenario + [
 			'reject'       => [],
 			'fail_prefix'  => '',
+			'rows'         => 'single',
 			'parked'       => 0,
 			'expired'      => 0,
 			'complete'     => true,
@@ -52,7 +53,11 @@ namespace CactiFixture\BoostIsolation {
 
 		foreach ([1, 2] as $id) {
 			for ($i = 0; $i < 3; $i++) {
-				$rows[] = ['local_data_id' => $id, 'data_template_id' => 0, 'timestamp' => (string) (1700000000 + $i * 60), 'rrd_name' => 'in', 'output' => '42'];
+				$rows[] = match ($GLOBALS['probe']['rows']) {
+					'template' => ['local_data_id' => $id, 'data_template_id' => 1, 'timestamp' => (string) (1700000000 + $i * 60), 'rrd_name' => '', 'output' => 'x:7'],
+					'nt'       => ['local_data_id' => $id, 'data_template_id' => 0, 'timestamp' => (string) (1700000000 + $i * 60), 'rrd_name' => '', 'output' => 'x:5'],
+					default    => ['local_data_id' => $id, 'data_template_id' => 0, 'timestamp' => (string) (1700000000 + $i * 60), 'rrd_name' => 'in', 'output' => '42'],
+				};
 			}
 		}
 
@@ -162,9 +167,9 @@ namespace CactiFixture\BoostIsolation {
 		return 'SELECT 1';
 	}
 
-	/** @return array<int, mixed> No field mappings */
+	/** @return array<int, mixed> The field mapping of the template scenario, otherwise none */
 	function db_fetch_assoc_prepared(mixed ...$args) : array {
-		return [];
+		return $GLOBALS['probe']['rows'] === 'template' ? [['keyname' => '1_x', 'data_source_name' => 'in']] : [];
 	}
 
 	/** @return array<string, string> No unused data source names */
@@ -172,9 +177,9 @@ namespace CactiFixture\BoostIsolation {
 		return [];
 	}
 
-	/** @return array<string, string> The single field name */
+	/** @return array<string, string> The single field name, or the multi-output name of the nt scenario */
 	function poller_get_nt_rrd_field_names(mixed ...$args) : array {
-		return ['in' => 'in'];
+		return $GLOBALS['probe']['rows'] === 'nt' ? ['x' => 'in'] : ['in' => 'in'];
 	}
 
 	/** @return array{rrd_path: string, rrd_template: string} The RRD for any data source */
@@ -299,6 +304,8 @@ namespace CactiFixture\BoostIsolation {
 		cacti_fixture_source_function($root . '/lib/functions.php', $name, __NAMESPACE__);
 	}
 
+	cacti_fixture_source_function($root . '/lib/poller.php', 'poller_normalize_rrd_value', __NAMESPACE__);
+
 	foreach (['boost_process_local_data_ids', 'boost_process_output', 'boost_defer_failed_data_sources', 'boost_carry_forward_failed_data_sources'] as $name) {
 		cacti_fixture_source_function($root . '/poller_boost.php', $name, __NAMESPACE__);
 	}
@@ -309,10 +316,12 @@ namespace CactiFixture\BoostIsolation {
 	$verdict = [];
 
 	foreach ([
-		'clean'        => [],
-		'isolate'      => ['reject' => [1]],
-		'isolate_last' => ['reject' => [2]],
-		'park_fails'   => ['reject' => [1], 'fail_prefix' => 'UPDATE']
+		'clean'          => [],
+		'isolate'        => ['reject' => [1]],
+		'isolate_last'   => ['reject' => [2]],
+		'park_fails'     => ['reject' => [1], 'fail_prefix' => 'UPDATE'],
+		'multi_template' => ['rows' => 'template'],
+		'multi_nt'       => ['rows' => 'nt']
 	] as $name => $scenario) {
 		reset_boundary($scenario);
 
