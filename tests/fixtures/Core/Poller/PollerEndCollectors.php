@@ -17,68 +17,24 @@ if (PHP_SAPI !== 'cli') {
 
 require dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 require dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
+require __DIR__ . '/StandInProcesses.php';
 
 define('POLLER_VERBOSITY_LOW', 2);
 define('POLLER_VERBOSITY_MEDIUM', 3);
 define('SQL_NO_CACHE', 'SQL_NO_CACHE');
 define('MAX_POLLER_RUNTIME', 298);
 
-/* a PHP process that reports once it is ready, so a SIGTERM it ignores cannot arrive first; a
- * data collector stand-in runs a script named cmd.php, as cmd.php does */
+/* the stand-ins keep their standard input open, so their pipes are kept with the process */
 function sleeper(string $code, bool $collector = true, bool $ignore_term = false) : array {
-	$null    = array('file', '/dev/null', 'w');
-	$code   .= ' fwrite(STDOUT, "ready\n"); sleep(30);';
-	$command = array(PHP_BINARY, '-r', $code);
+	[$process, $pipes, $pid] = poller_stand_in($code, $collector, $ignore_term);
 
-	if ($collector) {
-		$dir = sys_get_temp_dir() . '/cacti-collector-' . bin2hex(random_bytes(4));
-
-		mkdir($dir, 0700);
-
-		register_shutdown_function(function () use ($dir) {
-			unlink($dir . '/cmd.php');
-			rmdir($dir);
-		});
-
-		/* PHP resets an ignored SIGTERM as it starts, so a collector that ignores it is a shell
-		 * script, still named cmd.php */
-		if ($ignore_term) {
-			file_put_contents($dir . '/cmd.php', 'trap "" TERM; echo ready; while :; do sleep 1; done');
-
-			$command = array('/bin/sh', $dir . '/cmd.php');
-		} else {
-			file_put_contents($dir . '/cmd.php', '<?php ' . $code);
-
-			$command = array(PHP_BINARY, $dir . '/cmd.php');
-		}
-	} elseif ($ignore_term) {
-		$command = array(PHP_BINARY, '-r', 'pcntl_signal(SIGTERM, SIG_IGN); ' . $code);
-	}
-
-	$process = proc_open($command, array(0 => array('file', '/dev/null', 'r'), 1 => array('pipe', 'w'), 2 => $null), $pipes);
-	$pid     = proc_get_status($process)['pid'];
-
-	fgets($pipes[1]);
+	$GLOBALS['stand_in_pipes'][] = $pipes;
 
 	return array($process, $pid);
 }
 
 function running(int $pid) : bool {
-	for ($wait = 0; $wait < 25; $wait++) {
-		if (!posix_kill($pid, 0)) {
-			return false;
-		}
-
-		$stat = (string) @file_get_contents('/proc/' . $pid . '/stat');
-
-		if (substr(ltrim(substr($stat, (int) strrpos($stat, ')') + 1)), 0, 1) === 'Z') {
-			return false;
-		}
-
-		usleep(20000);
-	}
-
-	return true;
+	return poller_stand_in_running($pid);
 }
 
 $GLOBALS['sleepers'] = array(

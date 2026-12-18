@@ -29,6 +29,7 @@ on:
       - 'tests/fixtures/PollerSigHandlerScope.php'
       - 'tests/Unit/DataCollection/Poller/PollerEndCollectorsTest.php'
       - 'tests/fixtures/Core/Poller/PollerEndCollectors.php'
+      - 'tests/fixtures/Core/Poller/StandInProcesses.php'
       - 'tests/Unit/DataCollection/Poller/PollerCollectorIdentityTest.php'
       - 'tests/Unit/DataCollection/Poller/PollerProcessesRunningTest.php'
       - 'tests/fixtures/Core/Poller/PollerRunLockSignals.php'
