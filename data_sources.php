@@ -886,7 +886,7 @@ function data_source_authorized($local_data_id) {
 		return true;
 	}
 
-	return is_device_allowed($host_id);
+	return is_device_allowed($host_id, 0, false);
 }
 
 /**
@@ -1035,7 +1035,7 @@ function ds_edit() {
 	if (!isempty_request_var('id')) {
 		if (!data_source_authorized((int) get_request_var('id'))) {
 			raise_message('data_source_denied', __('Access Denied to Data Source.'), MESSAGE_LEVEL_ERROR);
-			header('Location: data_sources.php?header=false');
+			header('Location: data_sources.php');
 			exit;
 		}
 

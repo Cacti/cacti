@@ -763,7 +763,7 @@ header_redirect	./data_source_profiles.php:246				header('Location: data_source_
 header_redirect	./data_source_profiles.php:274				header('Location: data_source_profiles.php?header=false&action=edit&id=' . get_request_var('profile_id'));
 header_redirect	./data_source_profiles.php:284			header('Location: data_source_profiles.php?header=false');
 header_redirect	./data_source_profiles.php:334			header('Location: data_source_profiles.php?header=false');
-header_redirect	./data_sources.php:1038				header('Location: data_sources.php?header=false');
+header_redirect	./data_sources.php:1038				header('Location: data_sources.php');
 header_redirect	./data_sources.php:162				header('Location: data_sources.php?header=false&action=ds_edit&id=' . get_request_var('local_data_id'));
 header_redirect	./data_sources.php:323									header('Location: data_sources.php?header=false&action=ds_edit&id=' . (empty($local_data_id) ? get_filter_request_var('local_data_id') : $local_data_id) . '&host_id=' . get_request_var('host_id') . '&view_rrd=' . (isset_request_var('current_rrd') ? get_nfilter_request_var('current_rrd') : '0'));
 header_redirect	./data_sources.php:373			header('Location: data_sources.php?header=false&action=ds_edit&host_id=' . get_request_var('host_id') . '&new=1');
