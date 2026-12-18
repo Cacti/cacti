@@ -778,6 +778,8 @@ function upgrade_to_1_3_0() : void {
 
 	upgrade_reports();
 
+	upgrade_credentials_1_3_0();
+
 	if (db_table_exists('user_domains') && !db_column_exists('user_domains', 'debug')) {
 		db_install_execute('ALTER TABLE user_domains ADD COLUMN debug CHAR(2) default "" AFTER enabled');
 	}
@@ -1575,6 +1577,114 @@ function upgrade_dsstats() : void {
 	}
 
 	db_install_execute('ALTER TABLE data_source_stats_hourly_cache ENGINE=InnoDB ROW_FORMAT=Dynamic');
+}
+
+/**
+ * Adopts the tables of the Credentials plugin, now part of Cacti.  The plugin
+ * already used these table names and core's secret encryption, so existing
+ * credentials are kept as they are and nothing is re-encrypted.  Fresh
+ * databases get the same tables from cacti.sql.
+ */
+function upgrade_credentials_1_3_0() : void {
+	$data               = [];
+	$data['columns'][]  = ['name' => 'id', 'unsigned' => true, 'type' => 'int(10)', 'NULL' => false, 'auto_increment' => true];
+	$data['columns'][]  = ['name' => 'name', 'type' => 'varchar(128)', 'NULL' => false, 'default' => ''];
+	$data['columns'][]  = ['name' => 'description', 'type' => 'varchar(255)', 'NULL' => false, 'default' => ''];
+	$data['columns'][]  = ['name' => 'type', 'type' => 'varchar(64)', 'NULL' => false, 'default' => ''];
+	$data['columns'][]  = ['name' => 'provider_id', 'unsigned' => true, 'type' => 'int(10)', 'NULL' => false, 'default' => '0'];
+	$data['columns'][]  = ['name' => 'user_id', 'unsigned' => true, 'type' => 'int(10)', 'NULL' => false, 'default' => '0'];
+	$data['columns'][]  = ['name' => 'enabled', 'type' => 'varchar(3)', 'NULL' => false, 'default' => 'on'];
+	$data['columns'][]  = ['name' => 'properties', 'type' => 'longtext', 'NULL' => false];
+	$data['columns'][]  = ['name' => 'create_date', 'type' => 'timestamp', 'NULL' => false, 'default' => 'CURRENT_TIMESTAMP'];
+	$data['columns'][]  = ['name' => 'last_updated', 'type' => 'timestamp', 'NULL' => false, 'default' => 'CURRENT_TIMESTAMP', 'on_update' => 'CURRENT_TIMESTAMP'];
+	$data['primary']    = 'id';
+	$data['keys'][]     = ['name' => 'name', 'columns' => ['name']];
+	$data['keys'][]     = ['name' => 'type', 'columns' => ['type']];
+	$data['keys'][]     = ['name' => 'provider_id', 'columns' => ['provider_id']];
+	$data['keys'][]     = ['name' => 'user_id', 'columns' => ['user_id']];
+	$data['type']       = 'InnoDB';
+	$data['comment']    = 'Stores Credentials and their Encrypted Secrets';
+	$data['row_format'] = 'Dynamic';
+	db_install_update_table('credentials', $data);
+
+	$data               = [];
+	$data['columns'][]  = ['name' => 'id', 'unsigned' => true, 'type' => 'int(10)', 'NULL' => false, 'auto_increment' => true];
+	$data['columns'][]  = ['name' => 'name', 'type' => 'varchar(128)', 'NULL' => false, 'default' => ''];
+	$data['columns'][]  = ['name' => 'description', 'type' => 'varchar(255)', 'NULL' => false, 'default' => ''];
+	$data['columns'][]  = ['name' => 'type', 'type' => 'varchar(32)', 'NULL' => false, 'default' => ''];
+	$data['columns'][]  = ['name' => 'enabled', 'type' => 'varchar(3)', 'NULL' => false, 'default' => 'on'];
+	$data['columns'][]  = ['name' => 'properties', 'type' => 'longtext', 'NULL' => false];
+	$data['columns'][]  = ['name' => 'create_date', 'type' => 'timestamp', 'NULL' => false, 'default' => 'CURRENT_TIMESTAMP'];
+	$data['columns'][]  = ['name' => 'last_updated', 'type' => 'timestamp', 'NULL' => false, 'default' => 'CURRENT_TIMESTAMP', 'on_update' => 'CURRENT_TIMESTAMP'];
+	$data['primary']    = 'id';
+	$data['keys'][]     = ['name' => 'name', 'columns' => ['name']];
+	$data['keys'][]     = ['name' => 'type', 'columns' => ['type']];
+	$data['type']       = 'InnoDB';
+	$data['comment']    = 'Stores External Secret Providers for Credentials';
+	$data['row_format'] = 'Dynamic';
+	db_install_update_table('credential_providers', $data);
+
+	upgrade_credentials_realm_1_3_0();
+	upgrade_credentials_plugin_rows_1_3_0();
+}
+
+/**
+ * The Credentials plugin pages were gated by the Users/Groups realm, so every
+ * user and group with that realm keeps access through Manage Credentials.
+ * The grant runs once: running the upgrade again must not give the realm
+ * back to a user or group an administrator has since removed it from.
+ */
+function upgrade_credentials_realm_1_3_0() : void {
+	$granted = db_fetch_cell_prepared('SELECT value
+		FROM settings
+		WHERE name = ?',
+		['credentials_realm_granted']);
+
+	if ($granted == 'on') {
+		return;
+	}
+
+	db_install_execute('INSERT IGNORE INTO user_auth_realm
+		(realm_id, user_id)
+		SELECT 30, user_id
+		FROM user_auth_realm
+		WHERE realm_id = 1');
+
+	db_install_execute('INSERT IGNORE INTO user_auth_group_realm
+		(realm_id, group_id)
+		SELECT 30, group_id
+		FROM user_auth_group_realm
+		WHERE realm_id = 1');
+
+	db_install_execute('REPLACE INTO settings
+		(name, value)
+		VALUES (?, ?)',
+		['credentials_realm_granted', 'on']);
+}
+
+/**
+ * Forgets the Credentials plugin's registration.  The web installer does this
+ * when it completes, but a command line upgrade does not, and a plugin that
+ * is still registered can be uninstalled, which drops the tables core now
+ * owns.  The tables themselves are kept; the plugin tables are core tables
+ * that every 1.x database has.
+ */
+function upgrade_credentials_plugin_rows_1_3_0() : void {
+	db_install_execute('DELETE FROM plugin_hooks
+		WHERE name = ?',
+		['credentials']);
+
+	db_install_execute('DELETE FROM plugin_realms
+		WHERE plugin = ?',
+		['credentials']);
+
+	db_install_execute('DELETE FROM plugin_config
+		WHERE directory = ?',
+		['credentials']);
+
+	db_install_execute('DELETE FROM plugin_db_changes
+		WHERE plugin = ?',
+		['credentials']);
 }
 
 /**

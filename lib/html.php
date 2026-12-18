@@ -3375,6 +3375,7 @@ function html_common_header(string $title, string $selectedTheme = '') : void {
 	print get_md5_include_js('include/js/cacti-rendering.js');
 	print get_md5_include_js('include/realtime.js');
 	print get_md5_include_js('include/js/ui-notices.js');
+	print get_md5_include_js('include/js/credentials.js');
 	print get_md5_include_js('include/js/lzjs.js');
 	print get_md5_include_js('include/js/big.js');
 

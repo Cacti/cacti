@@ -410,6 +410,14 @@ foreach ([true, false] as $ok) {
 	check($GLOBALS['fixture_success'] === $ok && ($ok ? $printed === '' : $printed === 'ERROR: outcome of uninstall' . PHP_EOL), 'cli/plugin_manage.php uninstall printed ' . $printed);
 }
 
+// cli/plugin_manage.php refuses an integrated plugin and goes on with the rest.
+$from = line_of($cli, 'if (in_array($plugin, $GLOBALS[\'plugins_integrated\'] ?? [], true)) {');
+$GLOBALS['fixture_seen'] = [];
+ob_start();
+cacti_fixture_map_fragment($cli, $from, $from + 5, '$GLOBALS["plugins_integrated"] = ["credentials"]; $success = true;', [$from => "foreach (['credentials', 'thold'] as \$plugin) {\nif (in_array(\$plugin, \$GLOBALS['plugins_integrated'] ?? [], true)) {\n", $from + 5 => "}\n\$GLOBALS['fixture_seen'][] = \$plugin;\n}\n\$GLOBALS['fixture_success'] = \$success;\n"]);
+$printed = (string) ob_get_clean();
+check($printed === "ERROR: Plugin 'credentials' is now part of Cacti and can not be managed as a plugin." . PHP_EOL && $GLOBALS['fixture_seen'] === ['thold'] && $GLOBALS['fixture_success'] === false, 'cli/plugin_manage.php did not refuse an integrated plugin: ' . $printed);
+
 // cli/plugin_manage.php parses --upgrade, refuses it with --install, and runs it.
 $from = line_of($cli, '$upgrade   = false;');
 cacti_fixture_map_fragment($cli, $from, $from, '');

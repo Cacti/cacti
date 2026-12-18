@@ -22,7 +22,7 @@
  +-------------------------------------------------------------------------+
 */
 
-global $menu, $menu_glyphs, $graph_sources;
+global $menu, $menu_glyphs, $graph_sources, $credential_types;
 
 /* Array of Cacti versions and template hash codes
    Remember to add every version here. */
@@ -1132,10 +1132,12 @@ if (POLLER_ID || $config['connection'] == 'online') { // @phpstan-ignore-line
 			'package_keys.php'     => __('Public Keys'),
 		],
 		__('Configuration')  => [
-			'settings.php'         => __('Settings'),
-			'user_admin.php'       => __('Users'),
-			'user_group_admin.php' => __('User Groups'),
-			'login_providers.php'  => __('Login Providers')
+			'settings.php'             => __('Settings'),
+			'user_admin.php'           => __('Users'),
+			'user_group_admin.php'     => __('User Groups'),
+			'login_providers.php'      => __('Login Providers'),
+			'credentials.php'          => __('Credentials'),
+			'credential_providers.php' => __('Secret Providers')
 		],
 		__('Utilities') => [
 			'utilities.php'  => __('System Utilities'),
@@ -1364,6 +1366,7 @@ $user_auth_realms = [
 	24   => __('External Links'),
 
 	1    => __('Users/Groups'),
+	30   => __('Manage Credentials'),
 	15   => __('Settings/Utilities'),
 	23   => __('Automation'),
 	26   => __('Installation/Upgrades'),
@@ -1401,7 +1404,7 @@ $user_auth_roles = [
 	__('Normal User')            => [7, 19, 20, 22, 24, 25, 27, 28],
 	__('Template Editor')        => [8, 2, 9, 10, 11, 12, 13, 14, 16, 17, 29],
 	__('General Administration') => [8, 3, 4, 5, 23, 1043],
-	__('System Administration')  => [8, 15, 26, 1, 18, 21, 101]
+	__('System Administration')  => [8, 15, 26, 1, 30, 18, 21, 101]
 ];
 
 $user_auth_realm_filenames = [
@@ -1450,6 +1453,8 @@ $user_auth_realm_filenames = [
 	'tree.php'                   => 4,
 	'user_admin.php'             => 1,
 	'login_providers.php'        => 1,
+	'credentials.php'            => 30,
+	'credential_providers.php'   => 30,
 	'user_group_admin.php'       => 1,
 	'utilities.php'              => 15,
 	'user_log.php'               => 15,
@@ -2833,6 +2838,54 @@ $navigation = [
 		'url'     => 'login_providers.php',
 		'level'   => '2'
 	],
+	'credentials.php:' => [
+		'title'   => __('Credentials'),
+		'mapping' => 'index.php:',
+		'url'     => 'credentials.php',
+		'level'   => '1'
+	],
+	'credentials.php:edit' => [
+		'title'   => __('(Edit)'),
+		'mapping' => 'index.php:,credentials.php:',
+		'url'     => '',
+		'level'   => '2'
+	],
+	'credentials.php:actions' => [
+		'title'   => __('Actions'),
+		'mapping' => 'index.php:,credentials.php:',
+		'url'     => '',
+		'level'   => '2'
+	],
+	'credentials.php:save' => [
+		'title'   => __('(Save)'),
+		'mapping' => 'index.php:,credentials.php:',
+		'url'     => '',
+		'level'   => '2'
+	],
+	'credential_providers.php:' => [
+		'title'   => __('Secret Providers'),
+		'mapping' => 'index.php:',
+		'url'     => 'credential_providers.php',
+		'level'   => '1'
+	],
+	'credential_providers.php:edit' => [
+		'title'   => __('(Edit)'),
+		'mapping' => 'index.php:,credential_providers.php:',
+		'url'     => '',
+		'level'   => '2'
+	],
+	'credential_providers.php:actions' => [
+		'title'   => __('Actions'),
+		'mapping' => 'index.php:,credential_providers.php:',
+		'url'     => '',
+		'level'   => '2'
+	],
+	'credential_providers.php:save' => [
+		'title'   => __('(Save)'),
+		'mapping' => 'index.php:,credential_providers.php:',
+		'url'     => '',
+		'level'   => '2'
+	],
 	'user_group_admin.php:' => [
 		'title'   => __('User Groups'),
 		'mapping' => 'index.php:',
@@ -3165,6 +3218,502 @@ $allowed_proxy_headers = [
 	'HTTP_FORWARDED',
 	'HTTP_CLIENT_IP',
 	'REMOTE_ADDR',
+];
+
+/* Credential types, each with the fields stored in credentials.properties.
+   Fields flagged 'secret' are encrypted before storage and never echoed back
+   to the browser.  Field attributes follow draw_edit_form(), plus:
+	 secret     - encrypt the value and mask it on the form
+	 long       - render a secret as a textarea (keys/certs) instead of a box
+	 required   - whether the field must be supplied
+	 max_length - maximum input length for text boxes */
+$credential_types = [
+	// ---------------- Tier 1: Core polling ----------------
+	'snmp_community' => [
+		'name'   => __('SNMP v1/v2c Community'),
+		'tier'   => 1,
+		'class'  => __('SNMP'),
+		'fields' => [
+			'snmp_version' => [
+				'friendly_name' => __('SNMP Version'),
+				'method'        => 'drop_array',
+				'description'   => __('The community-based SNMP protocol version this credential is used with.'),
+				'array'         => ['1' => __('Version 1'), '2' => __('Version 2')],
+				'default'       => '2',
+				'required'      => true,
+			],
+			'community' => [
+				'friendly_name' => __('Read Community'),
+				'method'        => 'textbox_password',
+				'description'   => __('The SNMP read community string. Treated as a secret and stored encrypted.'),
+				'secret'        => true,
+				'required'      => true,
+				'max_length'    => 255,
+			],
+			'write_community' => [
+				'friendly_name' => __('Write Community'),
+				'method'        => 'textbox_password',
+				'description'   => __('The optional SNMP write community string. Stored encrypted.'),
+				'secret'        => true,
+				'required'      => false,
+				'max_length'    => 255,
+			],
+		],
+	],
+	'snmpv3' => [
+		'name'   => __('SNMP v3 (USM)'),
+		'tier'   => 1,
+		'class'  => __('SNMP'),
+		'fields' => [
+			'sec_name' => [
+				'friendly_name' => __('Security Name'),
+				'method'        => 'textbox',
+				'description'   => __('The SNMP v3 USM security (user) name.'),
+				'required'      => true,
+				'max_length'    => 255,
+			],
+			'auth_protocol' => [
+				'friendly_name' => __('Authentication Protocol'),
+				'method'        => 'drop_array',
+				'description'   => __('The USM authentication protocol. Choose [None] for noAuthNoPriv.'),
+				'array'         => [
+					'none'    => __('None'),
+					'MD5'     => 'MD5',
+					'SHA'     => 'SHA',
+					'SHA-224' => 'SHA-224',
+					'SHA-256' => 'SHA-256',
+					'SHA-384' => 'SHA-384',
+					'SHA-512' => 'SHA-512',
+				],
+				'default'       => 'SHA',
+			],
+			'auth_passphrase' => [
+				'friendly_name' => __('Authentication Passphrase'),
+				'method'        => 'textbox_password',
+				'description'   => __('The USM authentication passphrase. Stored encrypted.'),
+				'secret'        => true,
+				'max_length'    => 255,
+			],
+			'priv_protocol' => [
+				'friendly_name' => __('Privacy Protocol'),
+				'method'        => 'drop_array',
+				'description'   => __('The USM privacy (encryption) protocol. Choose [None] for authNoPriv.'),
+				'array'         => [
+					'none'    => __('None'),
+					'DES'     => 'DES',
+					'AES-128' => 'AES-128',
+					'AES-192' => 'AES-192',
+					'AES-256' => 'AES-256',
+				],
+				'default'       => 'AES-128',
+			],
+			'priv_passphrase' => [
+				'friendly_name' => __('Privacy Passphrase'),
+				'method'        => 'textbox_password',
+				'description'   => __('The USM privacy passphrase. Stored encrypted.'),
+				'secret'        => true,
+				'max_length'    => 255,
+			],
+			'context' => [
+				'friendly_name' => __('Context Name'),
+				'method'        => 'textbox',
+				'description'   => __('The optional SNMP v3 context name.'),
+				'required'      => false,
+				'max_length'    => 255,
+			],
+			'engine_id' => [
+				'friendly_name' => __('Engine ID'),
+				'method'        => 'textbox',
+				'description'   => __('The optional SNMP v3 context engine id.'),
+				'required'      => false,
+				'max_length'    => 255,
+			],
+		],
+	],
+	'userpass' => [
+		'name'   => __('Username / Password'),
+		'tier'   => 1,
+		'class'  => __('Generic'),
+		'fields' => [
+			'username' => [
+				'friendly_name' => __('Username'),
+				'method'        => 'textbox',
+				'description'   => __('A reusable username for HTTP Basic, Telnet, web UI logins or script inputs.'),
+				'required'      => true,
+				'max_length'    => 255,
+			],
+			'password' => [
+				'friendly_name' => __('Password'),
+				'method'        => 'textbox_password',
+				'description'   => __('The password paired with the username. Stored encrypted.'),
+				'secret'        => true,
+				'required'      => true,
+				'max_length'    => 255,
+			],
+		],
+	],
+	'ssh' => [
+		'name'   => __('SSH'),
+		'tier'   => 1,
+		'class'  => __('CLI'),
+		'fields' => [
+			'username' => [
+				'friendly_name' => __('Username'),
+				'method'        => 'textbox',
+				'description'   => __('The SSH login username.'),
+				'required'      => true,
+				'max_length'    => 255,
+			],
+			'auth_method' => [
+				'friendly_name' => __('Authentication Method'),
+				'method'        => 'drop_array',
+				'description'   => __('Authenticate with a password or a private key.'),
+				'array'         => ['password' => __('Password'), 'key' => __('Private Key')],
+				'default'       => 'password',
+			],
+			'password' => [
+				'friendly_name' => __('Password'),
+				'method'        => 'textbox_password',
+				'description'   => __('The SSH password (when using password authentication). Stored encrypted.'),
+				'secret'        => true,
+				'required'      => false,
+				'max_length'    => 255,
+			],
+			'private_key' => [
+				'friendly_name' => __('Private Key'),
+				'method'        => 'textarea',
+				'description'   => __('The PEM private key (when using key authentication). Stored encrypted.'),
+				'secret'        => true,
+				'long'          => true,
+				'required'      => false,
+			],
+			'passphrase' => [
+				'friendly_name' => __('Key Passphrase'),
+				'method'        => 'textbox_password',
+				'description'   => __('The optional passphrase protecting the private key. Stored encrypted.'),
+				'secret'        => true,
+				'required'      => false,
+				'max_length'    => 255,
+			],
+			'port' => [
+				'friendly_name' => __('Port'),
+				'method'        => 'textbox',
+				'description'   => __('The TCP port for the SSH service.'),
+				'required'      => false,
+				'default'       => '22',
+				'max_length'    => 5,
+			],
+		],
+	],
+
+	// ---------------- Tier 2: Modern API / cloud ----------------
+	'bearer_token' => [
+		'name'   => __('Bearer / API Token'),
+		'tier'   => 2,
+		'class'  => __('API'),
+		'fields' => [
+			'token' => [
+				'friendly_name' => __('Bearer Token'),
+				'method'        => 'textbox_password',
+				'description'   => __('The opaque bearer token sent as an Authorization header. Stored encrypted.'),
+				'secret'        => true,
+				'required'      => true,
+				'max_length'    => 1024,
+			],
+			'header_name' => [
+				'friendly_name' => __('Header Name'),
+				'method'        => 'textbox',
+				'description'   => __('The HTTP header the token is sent in.'),
+				'required'      => false,
+				'default'       => 'Authorization',
+				'max_length'    => 128,
+			],
+		],
+	],
+	'api_key' => [
+		'name'   => __('API Key'),
+		'tier'   => 2,
+		'class'  => __('API'),
+		'fields' => [
+			'key' => [
+				'friendly_name' => __('API Key'),
+				'method'        => 'textbox_password',
+				'description'   => __('The API key value. Stored encrypted.'),
+				'secret'        => true,
+				'required'      => true,
+				'max_length'    => 1024,
+			],
+			'placement' => [
+				'friendly_name' => __('Placement'),
+				'method'        => 'drop_array',
+				'description'   => __('Whether the key is sent as an HTTP header or a query parameter.'),
+				'array'         => ['header' => __('Header'), 'query' => __('Query Parameter')],
+				'default'       => 'header',
+			],
+			'param_name' => [
+				'friendly_name' => __('Parameter Name'),
+				'method'        => 'textbox',
+				'description'   => __('The header or query parameter name carrying the key (e.g. X-API-Key).'),
+				'required'      => false,
+				'default'       => 'X-API-Key',
+				'max_length'    => 128,
+			],
+		],
+	],
+	'github_pat' => [
+		'name'   => __('GitHub Personal Access Token'),
+		'tier'   => 2,
+		'class'  => __('API'),
+		'fields' => [
+			'username' => [
+				'friendly_name' => __('Username'),
+				'method'        => 'textbox',
+				'description'   => __('The optional GitHub username associated with the token.'),
+				'required'      => false,
+				'max_length'    => 255,
+			],
+			'token' => [
+				'friendly_name' => __('Personal Access Token'),
+				'method'        => 'textbox_password',
+				'description'   => __('The GitHub personal access token. Stored encrypted.'),
+				'secret'        => true,
+				'required'      => true,
+				'max_length'    => 1024,
+			],
+		],
+	],
+	'oauth2_client' => [
+		'name'   => __('OAuth 2.0 Client Credentials'),
+		'tier'   => 2,
+		'class'  => __('API'),
+		'fields' => [
+			'client_id' => [
+				'friendly_name' => __('Client ID'),
+				'method'        => 'textbox',
+				'description'   => __('The OAuth 2.0 client identifier.'),
+				'required'      => true,
+				'max_length'    => 512,
+			],
+			'client_secret' => [
+				'friendly_name' => __('Client Secret'),
+				'method'        => 'textbox_password',
+				'description'   => __('The OAuth 2.0 client secret. Stored encrypted.'),
+				'secret'        => true,
+				'required'      => true,
+				'max_length'    => 1024,
+			],
+			'token_url' => [
+				'friendly_name' => __('Token URL'),
+				'method'        => 'textbox',
+				'description'   => __('The token endpoint used for the client_credentials grant.'),
+				'required'      => true,
+				'max_length'    => 512,
+			],
+			'scopes' => [
+				'friendly_name' => __('Scopes'),
+				'method'        => 'textbox',
+				'description'   => __('An optional space delimited list of scopes to request.'),
+				'required'      => false,
+				'max_length'    => 512,
+			],
+		],
+	],
+	'http_basic' => [
+		'name'   => __('HTTP Basic Auth'),
+		'tier'   => 2,
+		'class'  => __('API'),
+		'fields' => [
+			'username' => [
+				'friendly_name' => __('Username'),
+				'method'        => 'textbox',
+				'description'   => __('The HTTP Basic auth username.'),
+				'required'      => true,
+				'max_length'    => 255,
+			],
+			'password' => [
+				'friendly_name' => __('Password'),
+				'method'        => 'textbox_password',
+				'description'   => __('The HTTP Basic auth password. Stored encrypted.'),
+				'secret'        => true,
+				'required'      => true,
+				'max_length'    => 255,
+			],
+		],
+	],
+
+	// ---------------- Tier 3: Extended device coverage ----------------
+	'wmi' => [
+		'name'   => __('WMI (Windows)'),
+		'tier'   => 3,
+		'class'  => __('Device'),
+		'fields' => [
+			'domain' => [
+				'friendly_name' => __('Domain'),
+				'method'        => 'textbox',
+				'description'   => __('The optional Windows domain.'),
+				'required'      => false,
+				'max_length'    => 255,
+			],
+			'username' => [
+				'friendly_name' => __('Username'),
+				'method'        => 'textbox',
+				'description'   => __('The Windows account username.'),
+				'required'      => true,
+				'max_length'    => 255,
+			],
+			'password' => [
+				'friendly_name' => __('Password'),
+				'method'        => 'textbox_password',
+				'description'   => __('The Windows account password. Stored encrypted.'),
+				'secret'        => true,
+				'required'      => true,
+				'max_length'    => 255,
+			],
+		],
+	],
+	'ipmi' => [
+		'name'   => __('IPMI / Redfish (BMC)'),
+		'tier'   => 3,
+		'class'  => __('Device'),
+		'fields' => [
+			'username' => [
+				'friendly_name' => __('Username'),
+				'method'        => 'textbox',
+				'description'   => __('The out-of-band controller username.'),
+				'required'      => true,
+				'max_length'    => 255,
+			],
+			'password' => [
+				'friendly_name' => __('Password'),
+				'method'        => 'textbox_password',
+				'description'   => __('The out-of-band controller password. Stored encrypted.'),
+				'secret'        => true,
+				'required'      => true,
+				'max_length'    => 255,
+			],
+			'protocol' => [
+				'friendly_name' => __('Protocol'),
+				'method'        => 'drop_array',
+				'description'   => __('The management protocol exposed by the controller.'),
+				'array'         => ['ipmi' => 'IPMI', 'redfish' => 'Redfish'],
+				'default'       => 'ipmi',
+			],
+		],
+	],
+	'database' => [
+		'name'   => __('Database'),
+		'tier'   => 3,
+		'class'  => __('Device'),
+		'fields' => [
+			'driver' => [
+				'friendly_name' => __('Driver'),
+				'method'        => 'drop_array',
+				'description'   => __('The database engine this credential connects to.'),
+				'array'         => ['mysql' => 'MySQL/MariaDB', 'pgsql' => 'PostgreSQL', 'mssql' => 'MS SQL Server', 'oracle' => 'Oracle'],
+				'default'       => 'mysql',
+			],
+			'host' => [
+				'friendly_name' => __('Host'),
+				'method'        => 'textbox',
+				'description'   => __('The database server hostname or IP address.'),
+				'required'      => false,
+				'max_length'    => 255,
+			],
+			'port' => [
+				'friendly_name' => __('Port'),
+				'method'        => 'textbox',
+				'description'   => __('The database server TCP port.'),
+				'required'      => false,
+				'max_length'    => 5,
+			],
+			'username' => [
+				'friendly_name' => __('Username'),
+				'method'        => 'textbox',
+				'description'   => __('The database account username.'),
+				'required'      => true,
+				'max_length'    => 255,
+			],
+			'password' => [
+				'friendly_name' => __('Password'),
+				'method'        => 'textbox_password',
+				'description'   => __('The database account password. Stored encrypted.'),
+				'secret'        => true,
+				'required'      => true,
+				'max_length'    => 255,
+			],
+			'database' => [
+				'friendly_name' => __('Database Name'),
+				'method'        => 'textbox',
+				'description'   => __('The optional default database/schema name.'),
+				'required'      => false,
+				'max_length'    => 255,
+			],
+		],
+	],
+	'vmware' => [
+		'name'   => __('VMware / vCenter'),
+		'tier'   => 3,
+		'class'  => __('Device'),
+		'fields' => [
+			'server' => [
+				'friendly_name' => __('Server'),
+				'method'        => 'textbox',
+				'description'   => __('The vCenter or ESXi API endpoint.'),
+				'required'      => true,
+				'max_length'    => 255,
+			],
+			'username' => [
+				'friendly_name' => __('Username'),
+				'method'        => 'textbox',
+				'description'   => __('The hypervisor API username.'),
+				'required'      => true,
+				'max_length'    => 255,
+			],
+			'password' => [
+				'friendly_name' => __('Password'),
+				'method'        => 'textbox_password',
+				'description'   => __('The hypervisor API password. Stored encrypted.'),
+				'secret'        => true,
+				'required'      => true,
+				'max_length'    => 255,
+			],
+		],
+	],
+	'tls_cert' => [
+		'name'   => __('TLS Client Certificate'),
+		'tier'   => 3,
+		'class'  => __('Device'),
+		'fields' => [
+			'certificate' => [
+				'friendly_name' => __('Certificate (PEM)'),
+				'method'        => 'textarea',
+				'description'   => __('The PEM client certificate. Public material, stored as entered.'),
+				'required'      => true,
+			],
+			'private_key' => [
+				'friendly_name' => __('Private Key (PEM)'),
+				'method'        => 'textarea',
+				'description'   => __('The PEM private key for the client certificate. Stored encrypted.'),
+				'secret'        => true,
+				'long'          => true,
+				'required'      => true,
+			],
+			'passphrase' => [
+				'friendly_name' => __('Key Passphrase'),
+				'method'        => 'textbox_password',
+				'description'   => __('The optional passphrase protecting the private key. Stored encrypted.'),
+				'secret'        => true,
+				'required'      => false,
+				'max_length'    => 255,
+			],
+			'ca_bundle' => [
+				'friendly_name' => __('CA Bundle (PEM)'),
+				'method'        => 'textarea',
+				'description'   => __('An optional PEM CA bundle used to verify the peer.'),
+				'required'      => false,
+			],
+		],
+	],
 ];
 
 api_plugin_hook('config_arrays');
