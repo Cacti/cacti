@@ -15545,6 +15545,12 @@ msgid "No templates were selected for import"
 msgstr "Nta nyandikorugero zahiswemo zo gutumiza"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "IKOSA: Ntibishoboye kubaza imiterere y'ububiko bw'amakuru bwashyizwemo"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Kuvugurura dosiye y'igenamiterere rya kure"
 
