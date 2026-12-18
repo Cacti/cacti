@@ -840,6 +840,16 @@ function form_actions() {
 		$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 		if ($selected_items != false) {
+			$allowed_items = array();
+			foreach ($selected_items as $local_graph_id) {
+				if (is_graph_allowed((int) $local_graph_id)) {
+					$allowed_items[] = (int) $local_graph_id;
+				}
+			}
+			$selected_items = $allowed_items;
+		}
+
+		if (cacti_sizeof($selected_items)) {
 			if (get_request_var('drp_action') == '1') { // delete
 				if (!isset_request_var('delete_type')) {
 					set_request_var('delete_type', 1);
