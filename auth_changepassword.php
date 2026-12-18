@@ -295,26 +295,71 @@ $secpass_tooltip .= $secpass_body;
 $selectedTheme = get_selected_theme();
 
 if (isset_request_var('ref')) {
-	$ref_parts   = parse_url(get_nfilter_request_var('ref'));
-	$valid       = true;
+	$ref       = (string) get_nfilter_request_var('ref');
+	$ref_parts = parse_url($ref);
+	$valid     = true;
 
-	if (isset($ref_parts['user']) || isset($ref_parts['pass'])) {
+	if (!is_array($ref_parts) || trim($ref) !== $ref || preg_match('/[\x00-\x1f\x7f\\\\]/', $ref)) {
+		/* unparseable, padded, CR/LF or other control characters, or a backslash that browsers read as '/' */
+		$valid = false;
+	} elseif (isset($ref_parts['user']) || isset($ref_parts['pass'])) {
+		$valid = false;
+	} elseif (isset($ref_parts['scheme']) && !in_array(strtolower($ref_parts['scheme']), array('http', 'https'), true)) {
 		$valid = false;
 	} elseif (!isset($ref_parts['host'])) {
-		$valid = true;
-	} elseif (isset($ref_parts['host'])) {
-		$expected_host = '';
-		if (!empty($_SERVER['HTTP_HOST'])) {
-			$expected_host = (string) parse_url('http://' . $_SERVER['HTTP_HOST'], PHP_URL_HOST);
-		} elseif (!empty($_SERVER['SERVER_NAME'])) {
-			$expected_host = (string) $_SERVER['SERVER_NAME'];
+		/* only a relative ref may omit the host, 'https:evil.test' is not relative */
+		$valid = !isset($ref_parts['scheme']) && strpos($ref, '//') !== 0;
+	} else {
+		/**
+		 * The ref may only name this server: the host the request was sent to,
+		 * or a name the server is known or configured by.  The ref host is
+		 * never resolved, so no attacker chosen name is looked up.
+		 */
+		$known_hosts = array();
+		$known_ports = array();
+
+		$authorities = array(
+			isset($_SERVER['HTTP_HOST'])   ? $_SERVER['HTTP_HOST']   : '',
+			isset($_SERVER['SERVER_NAME']) ? $_SERVER['SERVER_NAME'] : '',
+			isset($_SERVER['SERVER_ADDR']) ? $_SERVER['SERVER_ADDR'] : '',
+			gethostname(),
+			preg_replace('#^[a-z][a-z0-9+.-]*://#i', '', trim((string) read_config_option('base_url'))),
+		);
+
+		foreach ($authorities as $authority) {
+			$authority = trim((string) $authority);
+
+			if ($authority === '') {
+				continue;
+			}
+
+			if (filter_var($authority, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+				$authority = '[' . $authority . ']';
+			}
+
+			$authority_parts = parse_url('//' . $authority);
+
+			if (is_array($authority_parts) && isset($authority_parts['host']) && $authority_parts['host'] !== '') {
+				$known_hosts[] = strtolower(rtrim(trim($authority_parts['host'], '[]'), '.'));
+
+				if (isset($authority_parts['port'])) {
+					$known_ports[] = (int) $authority_parts['port'];
+				}
+			}
 		}
 
-		if ($expected_host === '' || strcasecmp($ref_parts['host'], $expected_host) !== 0) {
-			$valid = false;
+		if (isset($_SERVER['SERVER_PORT']) && is_numeric($_SERVER['SERVER_PORT'])) {
+			$known_ports[] = (int) $_SERVER['SERVER_PORT'];
 		}
-	} else {
-		$valid = false;
+
+		$valid = in_array(strtolower(rtrim(trim($ref_parts['host'], '[]'), '.')), $known_hosts, true);
+
+		/* an explicit port must be the scheme default or a port this server is reached on */
+		if ($valid && isset($ref_parts['port'])) {
+			$ref_scheme   = isset($ref_parts['scheme']) ? strtolower($ref_parts['scheme']) : '';
+			$default_port = ($ref_scheme == 'https' ? 443 : ($ref_scheme == 'http' ? 80 : 0));
+			$valid        = ((int) $ref_parts['port'] === $default_port || in_array((int) $ref_parts['port'], $known_ports, true));
+		}
 	}
 
 	if (!$valid) {
