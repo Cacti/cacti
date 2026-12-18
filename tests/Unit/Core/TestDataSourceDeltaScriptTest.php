@@ -146,3 +146,15 @@ test('the Data Source trace names the script it runs without its command line', 
 		->and($trace)->toContain('script = {"data_input_id":7,"data_input":"fixture","resolved":true}')
 		->and($trace)->toContain('script attempt = 1');
 })->with(array('script server' => array('DATA_INPUT_TYPE_PHP_SCRIPT_SERVER'), 'script' => array('DATA_INPUT_TYPE_SCRIPT')));
+
+test('the Data Source trace records the length and validity of script output, not the output', function (array $outputs, bool $valid, int $length) {
+	[$run] = test_data_source_delta_probe(array('type' => 'DATA_INPUT_TYPE_SCRIPT', 'trace' => true, 'runs' => array($outputs)));
+
+	expect($run['result'])->toBe($valid)
+		->and(implode("\n", $run['trace']))->not->toContain('r7C')
+		->and($run['trace'])->toContain('output = {"length":' . $length . ',"valid":' . ($valid ? 'true' : 'false') . '}');
+})->with(array(
+	'unparsable output' => array(array('in:r7C'), false, 6),
+	'diagnostic output' => array(array('error: community r7C refused', 'error: community r7C refused'), false, 28),
+	'valid sample'      => array(array('in:12 out:7'), true, 11),
+));

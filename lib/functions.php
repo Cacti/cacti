@@ -2946,19 +2946,20 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 				}
 			}
 
-			dsv_log('output', $output);
+			/* a script diagnostic can repeat a credential, so trace only facts about the output */
+			$length = strlen((string) $output);
 
-			if (!is_numeric($output)) {
-				if (trim((string) $output) == 'U') {
-					return false;
-				} elseif (strpos($output, ':U') !== false) {
-					return false;
-				} elseif (prepare_validate_result($output) === false) {
-					return false;
-				}
+			if (is_numeric($output)) {
+				$valid = true;
+			} elseif (trim((string) $output) == 'U' || strpos((string) $output, ':U') !== false) {
+				$valid = false;
+			} else {
+				$valid = prepare_validate_result($output) !== false;
 			}
 
-			return true;
+			dsv_log('output', array('length' => $length, 'valid' => $valid));
+
+			return $valid;
 		} elseif ($data_input['type_id'] == DATA_INPUT_TYPE_SNMP) {
 			/* get host fields first */
 			$host_fields_sql = 'SELECT ' . SQL_NO_CACHE . ' dif.id, dif.type_code, did.value
