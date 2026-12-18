@@ -83,3 +83,7 @@ test('a device description with markup is rebuilt as text, not as an element', (
 test('a plain device description is rebuilt unchanged', () => {
 	assert.equal(rebuildPane('Router (10.0.0.1)'), "<ul><li id='thost:81' data-jstree='{ \"type\" : \"device\"}'>Router (10.0.0.1)</li></ul>");
 });
+
+test('an ampersand or a literal entity in a device description survives the rebuild as text', () => {
+	assert.match(rebuildPane('R&D &amp; Ops &lt;1&gt;'), />R&amp;D &amp;amp; Ops &amp;lt;1&amp;gt;<\/li>/);
+});

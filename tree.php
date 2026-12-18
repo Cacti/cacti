@@ -1706,7 +1706,8 @@ function tree_edit($partial = false) {
 			// as they would have been.
 			if ($(id).hasClass('jstree')) {
 				$(id).find('.jstree-node').each(function() {
-					var text   = escapeString($(this).find('.jstree-anchor').text());
+					/* escapeString() leaves '&' alone, so escape it first for a literal entity in a name */
+					var text   = escapeString($(this).find('.jstree-anchor').text().replace(/&/g, '&amp;'));
 					var id     = $(this).attr('id');
 					var jsdata = $(this).attr('data-jstree');
 
