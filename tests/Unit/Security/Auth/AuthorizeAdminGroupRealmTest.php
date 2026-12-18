@@ -88,8 +88,11 @@ test('a user-level administrator, the owner or a holder of the Trees realm may m
 		->and(cacti_authorize_resource(4, 10, 'graph_tree'))->toBeFalse();
 });
 
-test('no one but an administrator may act on a tree that no longer exists', function () : void {
-	expect(cacti_authorize_resource(6, 11, 'graph_tree'))->toBeFalse()
-		->and(cacti_authorize_resource(5, 11, 'graph_tree'))->toBeFalse()
-		->and(cacti_authorize_resource(2, 11, 'graph_tree'))->toBeTrue();
-});
+test('no one may act on a tree that no longer exists', function (int $user_id) : void {
+	expect(cacti_authorize_resource($user_id, 11, 'graph_tree'))->toBeFalse();
+})->with(array(
+	'administrator'                     => array(2),
+	'owner of another tree'             => array(5),
+	'holder of the Trees realm'         => array(6),
+	'holder of the Trees realm by group' => array(7),
+));

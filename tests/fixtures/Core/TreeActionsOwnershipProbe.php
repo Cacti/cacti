@@ -6,7 +6,8 @@
  * cacti_authorize_resource() of lib/auth.php, for user 5, who owns tree 7 but
  * not tree 8, and prints which trees the confirmation lists, which ids the
  * action changes, the messages raised and the redirect. With :manager user 5
- * holds the Trees realm (4), with :owner it does not. The database, the
+ * holds the Trees realm (4), with :owner it does not, and with :admin it is a system
+ * administrator. The database, the
  * request and the page shell are stubs.
  *
  *   php TreeActionsOwnershipProbe.php confirm|execute[:manager|:owner] <drp_action> <tree id>...
@@ -94,12 +95,12 @@ function db_execute_prepared($sql, $params) {
 	}
 }
 
-/* user 5 owns tree 7 and tree 8 belongs to user 9; no one is a system administrator */
+/* user 5 owns tree 7 and tree 8 belongs to user 9; user 5 is a system administrator only as :admin */
 function db_fetch_cell_prepared($sql, $params) {
 	if (strpos($sql, 'UNION') !== false) {
 		return $GLOBALS['role'] == 'manager' && $params[0] == 5 && $params[1] == 4 ? 1 : false;
 	} elseif (strpos($sql, 'user_auth_realm') !== false) {
-		return false;
+		return $GLOBALS['role'] == 'admin' ? 1 : false;
 	} elseif (strpos($sql, 'SELECT user_id') !== false) {
 		return array(7 => 5, 8 => 9)[$params[0]] ?? false;
 	}
