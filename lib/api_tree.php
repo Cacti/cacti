@@ -116,6 +116,12 @@ function api_tree_copy_node($tree_id, $node_id, $new_parent, $new_position) {
 		return;
 	}
 
+	if (!api_tree_object_exists($data['host'], $data['graph'], $data['site'])) {
+		cacti_log("ERROR: Node '" . $node_id . "' names a device, graph or site that does not exist, Function copy_node", false);
+		http_response_code(404);
+		return;
+	}
+
 	// Check to see if the node already exists
 	$title = '';
 	if ($data['host'] > 0) {
@@ -189,6 +195,28 @@ function api_tree_copy_node($tree_id, $node_id, $new_parent, $new_position) {
 
 	header('Content-Type: application/json; charset=utf-8');
 	print json_encode(array('id' => 'tbranch:' . $id));
+}
+
+/**
+ * Tells whether the device, graph or site that the tree editor places on a tree exists. Used as
+ * part of Cacti's lib functionality.
+ *
+ * @param int $host_id The device to place, or 0.
+ * @param int $local_graph_id The graph to place, or 0.
+ * @param int $site_id The site to place, or 0.
+ *
+ * @return bool True when the object exists, or when no object is given.
+ */
+function api_tree_object_exists($host_id, $local_graph_id, $site_id) {
+	if ($host_id > 0) {
+		return db_fetch_cell_prepared('SELECT COUNT(*) FROM host WHERE id = ?', array($host_id)) > 0;
+	} elseif ($local_graph_id > 0) {
+		return db_fetch_cell_prepared('SELECT COUNT(*) FROM graph_local WHERE id = ?', array($local_graph_id)) > 0;
+	} elseif ($site_id > 0) {
+		return db_fetch_cell_prepared('SELECT COUNT(*) FROM sites WHERE id = ?', array($site_id)) > 0;
+	}
+
+	return true;
 }
 
 /**
