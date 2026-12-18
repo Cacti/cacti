@@ -12,75 +12,109 @@
  +-------------------------------------------------------------------------+
 */
 
-/* The Graphs and Data Sources pages refuse the edit pages and saves of a graph or data source
- * the user may not change, as their bulk actions do, and their bulk action confirmations offer
- * only the objects the action will change. A refusal returns to a full page when the page was
- * opened directly. */
+/* The Graphs, Graph Items and Data Sources pages refuse the edit pages, saves, item changes and
+ * Change Device of a graph or data source the user may not manage, as their bulk actions do,
+ * and return to the full list with a message. The bulk action confirmations offer only the
+ * objects the action will change and say when they skipped some. */
 
 require_once dirname(__DIR__, 3) . '/Helpers/IsolatedProbe.php';
 
-function management_access(array $scenario) : array {
-	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/ManagementAccessProbe.php', array(json_encode($scenario)));
+function management_access(string $scenario, array $request = []) : array {
+	$args = [$scenario];
+
+	foreach ($request as $name => $value) {
+		$args[] = $name . '=' . $value;
+	}
+
+	return cacti_test_isolated_probe(dirname(__DIR__, 3) . '/fixtures/Core/ManagementAccessProbe.php', $args);
 }
 
-test('the graph edit pages refuse a graph the user may not view and keep a permitted or new graph', function () {
-	$denied = management_access(array('case' => 'graph_check', 'id' => 5, 'allowed' => array(4)));
-	$inline = management_access(array('case' => 'graph_check', 'id' => 5, 'allowed' => array(4), 'request' => array('header' => 'false')));
-	$edit   = management_access(array('case' => 'graph_edit_case', 'allowed' => array(4), 'request' => array('id' => '5')));
+function management_result(array $changes = []) : array {
+	return array_merge(['returned' => true, 'messages' => [], 'headers' => [], 'writes' => []], $changes);
+}
 
-	expect($denied['headers'])->toBe(array('Location: graphs.php'))
-		->and($denied['messages'])->toBe(array('permission_denied'))
-		->and($denied['finished'])->toBeFalse()
-		->and($inline['headers'])->toBe(array('Location: graphs.php?header=false'))
-		->and($edit['headers'])->toBe(array('Location: graphs.php'))
-		->and($edit['finished'])->toBeFalse();
+function management_denied(string $page) : array {
+	return [
+		'returned' => false,
+		'messages' => [$page == 'graphs' ? 'permission_denied' : 'data_source_denied'],
+		'headers'  => ['Location: ' . $page . '.php'],
+		'writes'   => [],
+	];
+}
 
-	foreach (array(array('case' => 'graph_check', 'id' => 4, 'allowed' => array(4)), array('case' => 'graph_check', 'id' => 0), array('case' => 'graph_edit_case', 'allowed' => array(4), 'request' => array('id' => '4'))) as $scenario) {
-		$result = management_access($scenario);
+test('the graph management check allows a permitted graph and device and denies the others', function () : void {
+	expect(management_access('graph_guard', ['local_graph_id' => 1]))->toBe(management_result())
+		->and(management_access('graph_guard', ['local_graph_id' => 1, 'host_id' => 10]))->toBe(management_result())
+		->and(management_access('graph_guard', ['local_graph_id' => 0, 'host_id' => 10]))->toBe(management_result())
+		->and(management_access('graph_guard', ['local_graph_id' => 2]))->toBe(management_denied('graphs'))
+		->and(management_access('graph_guard', ['local_graph_id' => 1, 'host_id' => 20]))->toBe(management_denied('graphs'))
+		->and(management_access('graph_guard', ['local_graph_id' => 0, 'host_id' => 20]))->toBe(management_denied('graphs'));
+});
 
-		expect($result['headers'])->toBe(array())
-			->and($result['finished'])->toBeTrue();
+test('the data source check allows a permitted or deviceless data source and denies the others', function () : void {
+	expect(management_access('ds_guard', ['local_data_id' => 5]))->toBe(management_result())
+		->and(management_access('ds_guard', ['local_data_id' => 7]))->toBe(management_result())
+		->and(management_access('ds_guard', ['local_data_id' => 0, 'host_id' => 10]))->toBe(management_result())
+		->and(management_access('ds_guard', ['local_data_id' => 6]))->toBe(management_denied('data_sources'))
+		->and(management_access('ds_guard', ['local_data_id' => 5, 'host_id' => 20]))->toBe(management_denied('data_sources'));
+});
+
+test('graph and data source edit, save, item and change device requests stop at the check', function () : void {
+	foreach ([
+		['graphs_form_save', ['local_graph_id' => 2, 'host_id' => 20]],
+		['graphs_form_save', ['local_graph_id' => 1, 'host_id' => 20]],
+		['item_remove', ['id' => 9, 'local_graph_id' => 2]],
+		['item_movedown', ['id' => 9, 'local_graph_id' => 2]],
+		['item_moveup', ['id' => 9, 'local_graph_id' => 2]],
+		['items_form_save', ['save_component_item' => 1, 'local_graph_id' => 2]],
+		['graphs_case_item', ['id' => 2]],
+		['graphs_case_lock', ['id' => 2]],
+		['graphs_case_edit', ['id' => 2]],
+		['graphs_change_device', ['host_id' => 20]],
+		['items_case_item_edit', ['local_graph_id' => 2]],
+	] as [$scenario, $request]) {
+		expect(management_access($scenario, $request))->toBe(management_denied('graphs'), $scenario);
 	}
+
+	foreach ([
+		['ds_form_save', ['local_data_id' => 6, 'save_component_data_source' => 1]],
+		['ds_form_save', ['local_data_id' => 5, 'host_id' => 20, 'save_component_data_source' => 1]],
+		['ds_edit', ['id' => 6]],
+		['ds_case_data_edit', ['id' => 6]],
+		['ds_change_device', ['host_id' => 20]],
+	] as [$scenario, $request]) {
+		expect(management_access($scenario, $request))->toBe(management_denied('data_sources'), $scenario);
+	}
+
+	expect(management_access('graphs_form_save', ['local_graph_id' => 1, 'host_id' => 10]))->toBe(management_result())
+		->and(management_access('items_form_save', ['save_component_item' => 1, 'local_graph_id' => 1]))->toBe(management_result())
+		->and(management_access('ds_edit', ['id' => 5]))->toBe(management_result())
+		->and(management_access('ds_edit', ['id' => 7]))->toBe(management_result())
+		->and(management_access('item_remove', ['id' => 9, 'local_graph_id' => 1]))->toBe(management_result(['writes' => ['DELETE FROM graph_templates_item WHERE id = ?']]));
 });
 
-test('a graph save for a graph the user may not view changes nothing', function () {
-	$save = management_access(array('case' => 'graph_save', 'allowed' => array(4), 'request' => array('local_graph_id' => '5', 'header' => 'false')));
-
-	expect($save['headers'])->toBe(array('Location: graphs.php?header=false'))
-		->and($save['finished'])->toBeFalse();
+test('a bulk graph or data source action says so when it skips an item the user may not manage', function () : void {
+	expect(management_access('graphs_bulk_filter', ['selected_items' => '1,2']))->toBe(management_result(['messages' => ['permission_denied'], 'selected' => [1]]))
+		->and(management_access('graphs_bulk_filter', ['selected_items' => '1']))->toBe(management_result(['selected' => [1]]))
+		->and(management_access('ds_bulk_filter', ['selected_items' => '5,6,7']))->toBe(management_result(['messages' => ['permission_denied'], 'selected' => [5, 7]]))
+		->and(management_access('ds_bulk_filter', ['selected_items' => '5,7']))->toBe(management_result(['selected' => [5, 7]]));
 });
 
-test('the data source pages refuse a data source of a device the user may not view', function () {
-	$hosts = array(10 => 7, 11 => 8, 12 => 0);
+test('the bulk action confirmations list only the graphs and data sources the action will change', function () : void {
+	$graphs  = management_access('graph_confirm', ['chk_1' => 'on', 'chk_2' => 'on', 'drp_action' => '1']);
+	$sources = management_access('ds_confirm', ['chk_5' => 'on', 'chk_6' => 'on', 'chk_7' => 'on']);
+	$forged  = management_access('graph_confirm', ['chk_2' => 'on']);
+	$own     = management_access('ds_confirm', ['chk_5' => 'on']);
 
-	$edit   = management_access(array('case' => 'ds_edit', 'ds_hosts' => $hosts, 'allowed_devices' => array(7), 'request' => array('id' => '11')));
-	$inline = management_access(array('case' => 'ds_edit', 'ds_hosts' => $hosts, 'allowed_devices' => array(7), 'request' => array('id' => '11', 'header' => 'false')));
-	$input  = management_access(array('case' => 'data_edit', 'ds_hosts' => $hosts, 'allowed_devices' => array(7), 'request' => array('id' => '11')));
-	$save   = management_access(array('case' => 'ds_save', 'ds_hosts' => $hosts, 'allowed_devices' => array(7), 'request' => array('local_data_id' => '11', 'header' => 'false')));
-	$own    = management_access(array('case' => 'data_edit', 'ds_hosts' => $hosts, 'allowed_devices' => array(7), 'request' => array('id' => '10')));
-	$none   = management_access(array('case' => 'data_edit', 'ds_hosts' => $hosts, 'allowed_devices' => array(7), 'request' => array('id' => '12')));
-
-	expect($edit['headers'])->toBe(array('Location: data_sources.php'))
-		->and($edit['messages'])->toBe(array('data_source_denied'))
-		->and($inline['headers'])->toBe(array('Location: data_sources.php?header=false'))
-		->and($input['headers'])->toBe(array('Location: data_sources.php'))
-		->and($input['finished'])->toBeFalse()
-		->and($save['headers'])->toBe(array('Location: data_sources.php?header=false'))
-		->and($save['finished'])->toBeFalse()
-		->and($own['headers'])->toBe(array())
-		->and($own['finished'])->toBeTrue()
-		->and($none['finished'])->toBeTrue();
-});
-
-test('the bulk action confirmations list only the graphs and data sources the action will change', function () {
-	$graphs  = management_access(array('case' => 'graph_confirm', 'allowed' => array(4), 'post' => array('chk_4' => 'on', 'chk_5' => 'on', 'drp_action' => '1')));
-	$sources = management_access(array('case' => 'ds_confirm', 'ds_hosts' => array(10 => 7, 11 => 8), 'allowed_devices' => array(7), 'post' => array('chk_10' => 'on', 'chk_11' => 'on')));
-	$none    = management_access(array('case' => 'graph_confirm', 'allowed' => array(), 'post' => array('chk_5' => 'on')));
-
-	expect($graphs['list'])->toBe('<li>Graph 4</li>')
-		->and($graphs['array'])->toBe(array('4'))
-		->and($sources['list'])->toBe('<li>Data Source 10</li>')
-		->and($sources['array'])->toBe(array('10'))
-		->and($none['list'])->toBe('')
-		->and($none['array'])->toBe(array());
+	expect($graphs['list'])->toBe('<li>Graph 1</li>')
+		->and($graphs['array'])->toBe(['1'])
+		->and($graphs['messages'])->toBe(['permission_denied'])
+		->and($sources['list'])->toBe('<li>Data Source 5</li><li>Data Source 7</li>')
+		->and($sources['array'])->toBe(['5', '7'])
+		->and($sources['messages'])->toBe(['permission_denied'])
+		->and($forged['list'])->toBe('')
+		->and($forged['array'])->toBe([])
+		->and($forged['messages'])->toBe(['permission_denied'])
+		->and($own['list'])->toBe('<li>Data Source 5</li>')
+		->and($own['messages'])->toBe([]);
 });

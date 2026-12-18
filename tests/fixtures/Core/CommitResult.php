@@ -285,7 +285,6 @@ switch ($argv[1]) {
 		break;
 	case 'graph inputs':
 		$_REQUEST = ['save_component_input' => 1, 'local_graph_id' => 10, 'host_id' => 1];
-		cacti_fixture_source_function($root . '/graphs.php', 'graph_access_check', '');
 		cacti_fixture_source_function($root . '/graphs.php', 'form_save', '');
 		form_save();
 

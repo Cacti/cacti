@@ -100,7 +100,7 @@ cmd_exec	./utilities.php:244					exec(cacti_escapeshellcmd(read_config_option('p
 cmd_exec	./utilities.php:262				$snmp_version = shell_exec(cacti_escapeshellcmd(read_config_option('path_snmpget')) . ' -V 2>&1');
 cmd_exec	./utilities.php:282				exec(cacti_escapeshellcmd(read_config_option('path_spine')) . ' --version', $out_array);
 deserialize	./lib/cache.php:577			$data = @unserialize($wire, array('allowed_classes' => false));
-deserialize	./lib/functions.php:5567				$items = unserialize($unstripped, array('allowed_classes' => false));
+deserialize	./lib/functions.php:6470				$items = @unserialize($unstripped, array('allowed_classes' => false));
 deserialize	./lib/functions.php:9981		return @unserialize($strobj, array('allowed_classes' => false));
 dynamic_include	./automation_tree_rules.php:603		include_once($config['base_path'].'/lib/html_tree.php');
 dynamic_include	./cli/add_data_query.php:27	require_once($config['base_path'] . '/lib/api_automation_tools.php');
@@ -763,7 +763,6 @@ header_redirect	./data_source_profiles.php:246				header('Location: data_source_
 header_redirect	./data_source_profiles.php:274				header('Location: data_source_profiles.php?header=false&action=edit&id=' . get_request_var('profile_id'));
 header_redirect	./data_source_profiles.php:284			header('Location: data_source_profiles.php?header=false');
 header_redirect	./data_source_profiles.php:334			header('Location: data_source_profiles.php?header=false');
-header_redirect	./data_sources.php:1038				header('Location: data_sources.php');
 header_redirect	./data_sources.php:162				header('Location: data_sources.php?header=false&action=ds_edit&id=' . get_request_var('local_data_id'));
 header_redirect	./data_sources.php:323									header('Location: data_sources.php?header=false&action=ds_edit&id=' . (empty($local_data_id) ? get_filter_request_var('local_data_id') : $local_data_id) . '&host_id=' . get_request_var('host_id') . '&view_rrd=' . (isset_request_var('current_rrd') ? get_nfilter_request_var('current_rrd') : '0'));
 header_redirect	./data_sources.php:373			header('Location: data_sources.php?header=false&action=ds_edit&host_id=' . get_request_var('host_id') . '&new=1');
@@ -939,7 +938,7 @@ header_redirect	./include/themes/sunrise/images/index.php:25	header("Location:..
 header_redirect	./include/themes/sunrise/index.php:25	header("Location:../index.php");
 header_redirect	./include/vendor/index.php:25	header("Location:../index.php");
 header_redirect	./install/upgrades/index.php:25	header("Location:../../index.php");
-header_redirect	./lib/auth.php:1108			header('Location: graphs.php?header=false');
+header_redirect	./lib/auth.php:1112			header('Location: graphs.php');
 header_redirect	./lib/auth.php:1309								header('Location: ' . $config['url_path'] . ($disabled ? 'logout.php?action=disabled' : 'index.php'));
 header_redirect	./lib/auth.php:5105			header('Location: ' . $config['url_path'] . 'auth_changepassword.php?ref=' . rawurlencode(validate_redirect_url($_SERVER['HTTP_REFERER'] ?? '', 'index.php')));
 header_redirect	./lib/auth.php:5132					header('Location: ' . $referer);
@@ -1096,6 +1095,6 @@ header_redirect	./vdef.php:351			header('Location: vdef.php?header=false');
 header_redirect	./vdef.php:59			header('Location: vdef.php?header=false&action=edit&id=' . get_request_var('vdef_id'));
 header_redirect	./vdef.php:645		header('Location: vdef.php?action=edit&header=false&id=' . get_request_var('id'));
 header_redirect	./vdef.php:67			header('Location: vdef.php?header=false&action=edit&id=' . get_request_var('vdef_id'));
-xml_parse	./install/functions.php:674				$xmlget = simplexml_load_string($xml, 'SimpleXMLElement', LIBXML_NONET);
+xml_parse	./install/functions.php:679					$xmlget        = simplexml_load_string($xml, 'SimpleXMLElement', LIBXML_NONET);
 xml_parse	./lib/import.php:537		$xmlget = simplexml_load_string($data);
 xml_parse	./lib/import.php:705		$xmlget = simplexml_load_string($xml);

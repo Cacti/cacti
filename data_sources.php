@@ -558,7 +558,7 @@ function form_actions() {
 	}
 
 	/* setup some variables */
-	$ds_list = ''; $i = 0;
+	$ds_list = ''; $i = 0; $skipped = false;
 
 	/* loop through each of the graphs selected on the previous page and get more info about them */
 	foreach ($_POST as $var => $val) {
@@ -569,6 +569,8 @@ function form_actions() {
 
 			/* the action skips a data source the user may not change, so do not offer it */
 			if (!data_source_authorized((int) $matches[1])) {
+				$skipped = true;
+
 				continue;
 			}
 
@@ -577,6 +579,10 @@ function form_actions() {
 
 			$i++;
 		}
+	}
+
+	if ($skipped) {
+		raise_message('permission_denied');
 	}
 
 	top_header();
@@ -929,27 +935,12 @@ function data_source_require_authorized($local_data_id, $host_id = 0) {
 	}
 
 	if (!$allowed) {
-		raise_message('permission_denied');
-		header('Location: data_sources.php?header=false');
+		raise_message('data_source_denied', __('Access Denied to Data Source.'), MESSAGE_LEVEL_ERROR);
+
+		/* the full page, which the console's AJAX loader also takes its content from */
+		header('Location: data_sources.php');
 		exit;
 	}
-}
-
-/**
- * Returns to the Data Sources list after an access denial. A page opened directly gets the
- * full page, and a page loaded into the console only its content. Used as part of Cacti's
- * data sources functionality.
- *
- * @return void The function does not return.
- */
-function data_source_denied_redirect() {
-	if (isset_request_var('header') && get_nfilter_request_var('header') == 'false') {
-		header('Location: data_sources.php?header=false');
-	} else {
-		header('Location: data_sources.php');
-	}
-
-	exit;
 }
 
 /**
@@ -1096,11 +1087,7 @@ function ds_edit() {
 	$data_template     = array();
 
 	if (!isempty_request_var('id')) {
-		if (!data_source_authorized((int) get_request_var('id'))) {
-			raise_message('data_source_denied', __('Access Denied to Data Source.'), MESSAGE_LEVEL_ERROR);
-			header('Location: data_sources.php');
-			exit;
-		}
+		data_source_require_authorized(get_request_var('id'));
 
 		$data_local = db_fetch_row_prepared('SELECT id, host_id, data_template_id
 			FROM data_local

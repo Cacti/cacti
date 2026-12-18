@@ -1107,7 +1107,9 @@ function graph_management_require_allowed($local_graph_id, $host_id = 0) {
 
 	if (!$allowed) {
 		raise_message('permission_denied');
-		header('Location: graphs.php?header=false');
+
+		/* the full page, which the console's AJAX loader also takes its content from */
+		header('Location: graphs.php');
 		exit;
 	}
 }

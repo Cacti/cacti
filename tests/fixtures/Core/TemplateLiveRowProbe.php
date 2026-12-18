@@ -152,10 +152,6 @@ function data_source_authorized($local_data_id) {
 	return true;
 }
 
-/* the graph edit pages and saves check the graph too; the probe user may see every graph */
-function graph_access_check($local_graph_id) {
-}
-
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }

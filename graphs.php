@@ -162,30 +162,6 @@ switch (get_request_var('action')) {
  */
 
 /**
- * Returns to the Graphs list when the user may not view an existing graph, so its edit pages
- * and saves follow the same rule as the bulk actions. A page opened directly gets the full
- * page, and a page loaded into the console only its content. Used as part of Cacti's graphs
- * functionality.
- *
- * @param int $local_graph_id The graph to check, 0 for a new graph.
- *
- * @return void No value is returned when access is allowed.
- */
-function graph_access_check($local_graph_id) {
-	if ($local_graph_id > 0 && !is_graph_allowed((int) $local_graph_id)) {
-		raise_message('permission_denied');
-
-		if (isset_request_var('header') && get_nfilter_request_var('header') == 'false') {
-			header('Location: graphs.php?header=false');
-		} else {
-			header('Location: graphs.php');
-		}
-
-		exit;
-	}
-}
-
-/**
  * Handles the add tree names to actions array. Used as part of Cacti's graphs functionality.
  *
  * @return void No value is returned.
@@ -249,8 +225,6 @@ function form_save() {
 	get_filter_request_var('graph_template_graph_id');
 	get_filter_request_var('local_graph_template_graph_id');
 	/* ==================================================== */
-
-	graph_access_check(get_request_var('local_graph_id'));
 
 	/* handle special case of callback on host_id */
 	if (!is_numeric(get_nfilter_request_var('host_id'))) {
@@ -1199,6 +1173,7 @@ function form_actions() {
 	$i          = 0;
 	$graph_list = '';
 	$graph      = array();
+	$skipped    = false;
 
 	/* loop through each of the graphs selected on the previous page and get more info about them */
 	foreach ($_POST as $var => $val) {
@@ -1207,8 +1182,10 @@ function form_actions() {
 			input_validate_input_number($matches[1]);
 			/* ==================================================== */
 
-			/* the action skips a graph the user may not view, so do not offer it */
-			if (!is_graph_allowed((int) $matches[1])) {
+			/* the action skips a graph the user may not manage, so do not offer it */
+			if (!is_graph_allowed((int) $matches[1], 0, false)) {
+				$skipped = true;
+
 				continue;
 			}
 
@@ -1225,6 +1202,10 @@ function form_actions() {
 
 			$i++;
 		}
+	}
+
+	if ($skipped) {
+		raise_message('permission_denied');
 	}
 
 	top_header();
