@@ -513,6 +513,7 @@ if ($mode === 'failure') {
 	$result['transaction_open'] = $pdo->inTransaction();
 	$result['graphs'] = (int) $pdo->query('SELECT COUNT(*) FROM aggregate_graphs')->fetchColumn();
 	$result['tasks'] = array_column(items((int) $pdo->query('SELECT MAX(local_graph_id) FROM aggregate_graphs')->fetchColumn()), 'task_item_id');
+	$result['titles'] = $pdo->query('SELECT title_format FROM aggregate_graphs ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
 } elseif ($mode === 'invalid-cdef') {
 	$case = $argv[2];
 	if ($case !== 'missing') {
