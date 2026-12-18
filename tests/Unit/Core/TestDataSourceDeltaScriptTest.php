@@ -61,6 +61,13 @@ test('a valid first sample is not taken twice, and a second U still fails', func
 		->and($unknown['commands'])->toHaveCount(2);
 });
 
+test('a script server value of zero is a valid sample', function ($output) {
+	[$run] = test_data_source_delta('DATA_INPUT_TYPE_PHP_SCRIPT_SERVER', array($output, 'U'));
+
+	expect($run['result'])->toBeTrue()
+		->and($run['commands'])->toHaveCount(1);
+})->with(array('zero' => array('0'), 'zero with a newline' => array("0\n")));
+
 test('a script server script that does not exist is not run again', function () {
 	[$run] = test_data_source_delta_probe(array('type' => 'DATA_INPUT_TYPE_PHP_SCRIPT_SERVER', 'missing' => true, 'runs' => array(array('reads:0 writes:12'))));
 

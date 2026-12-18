@@ -1312,7 +1312,13 @@ function aggregate_create_update_graph(&$local_graph_id, $member_graphs, $attrib
 		$save1['aggregate_template_id'] = $aggregate_template;
 		$save1['template_propogation']  = $template_propogation;
 
-		if (isset($graph_title)) {
+		/* a templated rebuild has no title of its own, so keep the stored one */
+		if ($graph_title == '' && !$new_aggregate) {
+			$save1['title_format'] = (string) db_fetch_cell_prepared('SELECT title_format
+				FROM aggregate_graphs
+				WHERE id = ?',
+				array($save1['id']));
+		} else {
 			$save1['title_format'] = $graph_title;
 		}
 
