@@ -2681,8 +2681,8 @@ function dsv_log_secrets($add = array()) {
 }
 
 /**
- * Replaces the credential values of a device row or data input field list with a mask before it
- * is traced. Used as part of Cacti's lib functionality.
+ * Replaces the credential values of a device row or data input field list, and any New Graphs
+ * custom data, with a mask before it is traced. Used as part of Cacti's lib functionality.
  *
  * @param array $data The data to be traced.
  *
@@ -2695,7 +2695,10 @@ function dsv_log_redact($data) {
 	$typed_secret = isset($data['type_code']) && is_string($data['type_code']) && in_array($data['type_code'], $fields, true);
 
 	foreach ($data as $key => $value) {
-		if (is_array($value)) {
+		if ($key === 'custom_data') {
+			/* custom data is keyed on field ids, so its credentials can not be told apart by name */
+			$data[$key] = '********';
+		} elseif (is_array($value)) {
 			$data[$key] = dsv_log_redact($value);
 		} elseif (($typed_secret && $key === 'value') || (is_string($key) && in_array($key, $fields, true))) {
 			if (is_scalar($value) && (string) $value !== '') {
@@ -2868,7 +2871,12 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 
 			$script_path = get_full_test_script_path($data_template_id, $host_id);
 
-			dsv_log('script_path', $script_path);
+			/* the command line carries the device credentials, so trace only what it runs */
+			dsv_log('script', array(
+				'data_input_id' => $data_input['id'],
+				'data_input'    => $data_input['name'],
+				'resolved'      => $script_path !== false
+			));
 
 			if ($script_path === false) {
 				return false;
@@ -2904,23 +2912,21 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 			/* a script reporting the change since its previous run, such as ss_net_snmp_disk_io,
 			 * has nothing to report on its first run, so run it once more */
 			for ($attempt = 1; $attempt <= 2; $attempt++) {
-				if ($action == POLLER_ACTION_SCRIPT) {
-					dsv_log('script_path', $script_path);
+				dsv_log('script attempt', $attempt);
 
+				if ($action == POLLER_ACTION_SCRIPT) {
 					$output = shell_exec($script_path);
 				} else {
 					// Script server is a bit more complicated
 					$php   = cacti_escapeshellcmd(read_config_option('path_php_binary'));
 					$parts = explode(' ', $script_path);
 
-					dsv_log('parts', $parts);
+					dsv_log('script file', $parts[0]);
 
 					if (file_exists($parts[0])) {
 						unset($parts[1]);
 
 						$script = implode(' ', $parts);
-
-						dsv_log('script', $script);
 
 						$output = shell_exec($php . ' -q ' . $script);
 

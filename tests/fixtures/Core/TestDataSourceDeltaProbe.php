@@ -15,7 +15,8 @@
 /*
  * Runs the unchanged test_data_source() for a data source of the input type named in
  * the JSON argument, once for each list of script outputs, and prints each result with
- * the commands it ran. With "missing" the script file does not exist.
+ * the commands it ran. With "missing" the script file does not exist, "path" sets the command
+ * line and "trace" adds the Data Source trace lines.
  *
  *   php TestDataSourceDeltaProbe.php '{"type":"DATA_INPUT_TYPE_SCRIPT","runs":[["U","reads:0"]]}'
  */
@@ -44,11 +45,11 @@ function db_fetch_row_prepared($sql, $params = array()) {
 }
 function db_fetch_assoc_prepared($sql, $params = array()) { return array(array('id' => 1), array('id' => 2)); }
 function db_fetch_cell_prepared($sql, $params = array()) { return 0; }
-function get_full_test_script_path($data_template_id, $host_id) { return '/cacti/scripts/ss_delta.php ss_delta 1'; }
+function get_full_test_script_path($data_template_id, $host_id) { return $GLOBALS['tds_path']; }
 function read_config_option($name) { return '/usr/bin/php'; }
 function cacti_escapeshellcmd($value) { return $value; }
 function cacti_sizeof($value) { return is_array($value) ? count($value) : 0; }
-function dsv_log($label, $value, $level = 0) {}
+function dsv_log($label, $value, $level = 0) { $GLOBALS['tds_trace'][] = $label . ' = ' . json_encode($value); }
 function file_exists($path) { return empty($GLOBALS['tds_missing']); }
 function prepare_validate_result(&$result) { return (bool) preg_match('/^(\w+:-?[\d.]+\s*)+$/', $result); }
 function shell_exec($command) {
@@ -62,12 +63,18 @@ $results  = array();
 
 $GLOBALS['tds_type']    = constant($scenario['type']);
 $GLOBALS['tds_missing'] = !empty($scenario['missing']);
+$GLOBALS['tds_path']    = $scenario['path'] ?? '/cacti/scripts/ss_delta.php ss_delta 1';
 
 foreach ($scenario['runs'] as $outputs) {
 	$GLOBALS['tds_commands'] = array();
 	$GLOBALS['tds_outputs']  = $outputs;
+	$GLOBALS['tds_trace']    = array();
 
 	$results[] = array('result' => test_data_source(2, 1), 'commands' => $GLOBALS['tds_commands']);
+
+	if (!empty($scenario['trace'])) {
+		$results[count($results) - 1]['trace'] = $GLOBALS['tds_trace'];
+	}
 }
 
 print json_encode($results);

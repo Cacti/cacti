@@ -119,3 +119,30 @@ test('the Data Source trace keeps empty credentials and other values as they are
 		'DSTRACE script_path = NULL',
 	));
 });
+
+test('the Data Source trace masks the whole New Graphs custom data', function () {
+	$custom = array('custom_data' => array(5 => array(41 => 'r7Cu', 42 => 'eth0')), 'graph_template' => array('title' => 'Traffic'));
+	$lines  = test_data_source_trace(array(
+		array('test_data_source', array('data_template_id' => 5, 'suggested_vals' => $custom)),
+		array('test_data_source', array('dt' => 5, 'values' => $custom)),
+	));
+
+	expect($lines)->toBe(array(
+		'DSTRACE test_data_source = {"data_template_id":5,"suggested_vals":{"custom_data":"********","graph_template":{"title":"Traffic"}}}',
+		'DSTRACE test_data_source = {"dt":5,"values":{"custom_data":"********","graph_template":{"title":"Traffic"}}}',
+	));
+});
+
+test('the Data Source trace names the script it runs without its command line', function ($type) {
+	[$run] = test_data_source_delta_probe(array('type' => $type, 'trace' => true,
+		'path' => "/cacti/scripts/ss_query.php ss_query 'router' 'r7C' 161", 'runs' => array(array('value:12'))));
+
+	$trace = implode("\n", $run['trace']);
+
+	expect($run['result'])->toBeTrue()
+		->and($run['commands'][0])->toContain("'r7C'")
+		->and($trace)->not->toContain('r7C')
+		->and($trace)->not->toContain('router')
+		->and($trace)->toContain('script = {"data_input_id":7,"data_input":"fixture","resolved":true}')
+		->and($trace)->toContain('script attempt = 1');
+})->with(array('script server' => array('DATA_INPUT_TYPE_PHP_SCRIPT_SERVER'), 'script' => array('DATA_INPUT_TYPE_SCRIPT')));
