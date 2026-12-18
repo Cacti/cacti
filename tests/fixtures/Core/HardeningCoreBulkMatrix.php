@@ -15,6 +15,7 @@ require_once dirname(__DIR__, 2) . '/Helpers/FixtureCoverage.php';
 require_once dirname(__DIR__, 2) . '/Helpers/SourceSlice.php';
 
 $root = dirname(__DIR__, 3);
+require_once $root . '/include/vendor/autoload.php';
 require_once $root . '/include/global_constants.php';
 require_once $root . '/lib/Auth/PasswordChangePolicy.php';
 require_once $root . '/lib/Auth/RememberMePolicy.php';
@@ -242,13 +243,27 @@ if ($mode === 'float-sig') {
 	throw new RuntimeException('sig_handler did not exit');
 }
 
+function key_slice(string $first, ?string $last, array $variables) : mixed {
+	$stream           = \Cacti\Console\Output\Stream::memory();
+	$variables['out'] = new \Cacti\Console\Output\Console($stream, $stream);
+	$result           = slice('lib/Console/Command/GenerateKeyCommand.php', $first, $last, $variables);
+	print $stream->contents();
+
+	return $result;
+}
+
 if ($mode === 'genkey-dir-fail') {
 	$GLOBALS['dir_allow'] = false;
 	expect_exit(static function () : void {
 		check(str_contains((string) ob_get_clean(), 'Unable to prepare package key directory'), true, 'genkey dir failure printed');
 	});
 	ob_start();
-	slice('cli/genkey.php', 'if (!package_key_ensure_directory($keypair_path)) {', '}', ['keypair_path' => '/nonexistent/pki']);
+	$status = key_slice('if (!package_key_ensure_directory($keypair_path)) {', '}', ['keypair_path' => '/nonexistent/pki']);
+
+	if ($status === 1) {
+		exit(0);
+	}
+
 	$GLOBALS['exit_probe'] = 'fell-through';
 
 	throw new RuntimeException('genkey dir guard did not exit');
@@ -266,13 +281,18 @@ if ($mode === 'genkey-tighten-fail') {
 		@rmdir($tmp);
 	});
 	ob_start();
-	slice('cli/genkey.php', '$key_file = "$keypair_path/package.key";', null, ['keypair_path' => $tmp]);
-	slice('cli/genkey.php', 'if ($provided && package_key_paths_match($privkey, $key_file)) {', '}', [
+	key_slice('$key_file = "$keypair_path/package.key";', null, ['keypair_path' => $tmp]);
+	$status = key_slice('if ($provided && package_key_paths_match($privkey, $key_file)) {', '}', [
 		'provided' => true,
 		'privkey'  => $key_file,
 		'privKey'  => 'key',
 		'key_file' => $key_file,
 	]);
+
+	if ($status === 1) {
+		exit(0);
+	}
+
 	$GLOBALS['exit_probe'] = 'fell-through';
 
 	throw new RuntimeException('genkey tighten guard did not exit');
@@ -284,12 +304,17 @@ if ($mode === 'genkey-write-fail') {
 		check(str_contains((string) ob_get_clean(), 'Unable to generate private key file package.key'), true, 'genkey write failure printed');
 	});
 	ob_start();
-	slice('cli/genkey.php', 'if ($provided && package_key_paths_match($privkey, $key_file)) {', '}', [
+	$status = key_slice('if ($provided && package_key_paths_match($privkey, $key_file)) {', '}', [
 		'provided' => false,
 		'privkey'  => '',
 		'privKey'  => 'key',
 		'key_file' => '/tmp/unused/package.key',
 	]);
+
+	if ($status === 1) {
+		exit(0);
+	}
+
 	$GLOBALS['exit_probe'] = 'fell-through';
 
 	throw new RuntimeException('genkey write guard did not exit');
@@ -478,8 +503,8 @@ try {
 	check(\package_key_write_private($key, $dest_key), true, 'private key written');
 	check((fileperms($dest_key) & 0777), 0600, 'private key has 0600 permissions');
 
-	slice('cli/genkey.php', "require_once(CACTI_PATH_LIBRARY . '/package_key_writer.php');", null, []);
-	slice('cli/genkey.php', 'if (!package_key_ensure_directory($keypair_path)) {', '}', ['keypair_path' => $new_pk_dir]);
+	key_slice("require_once \$root . '/lib/package_key_writer.php';", null, ['root' => $root]);
+	key_slice('if (!package_key_ensure_directory($keypair_path)) {', '}', ['keypair_path' => $new_pk_dir]);
 
 	slice('cli/genkey.php', '$package_info = package_key_info_file(is_string($author) ? $author : \'\', is_string($homepage) ? $homepage : \'\', is_string($email) ? $email : \'\');', null, ['author' => 'A; author', 'homepage' => 'https://example.com', 'email' => 'a@example.com']);
 	$package_info = \package_key_info_file('A; author', 'https://example.com', 'a@example.com');
@@ -492,8 +517,8 @@ try {
 	@unlink($new_pk_dir . '/package.info');
 
 	ob_start();
-	slice('cli/genkey.php', '$key_file = "$keypair_path/package.key";', null, ['keypair_path' => $new_pk_dir]);
-	slice('cli/genkey.php', 'if ($provided && package_key_paths_match($privkey, $key_file)) {', '}', [
+	key_slice('$key_file = "$keypair_path/package.key";', null, ['keypair_path' => $new_pk_dir]);
+	key_slice('if ($provided && package_key_paths_match($privkey, $key_file)) {', '}', [
 		'provided' => true,
 		'privkey'  => $dest_key,
 		'privKey'  => $key,
@@ -503,7 +528,7 @@ try {
 	check(str_contains($out1, 'existing packaging private key'), true, 'genkey tighten path succeeded');
 
 	ob_start();
-	slice('cli/genkey.php', 'if ($provided && package_key_paths_match($privkey, $key_file)) {', '}', [
+	key_slice('if ($provided && package_key_paths_match($privkey, $key_file)) {', '}', [
 		'provided' => false,
 		'privkey'  => '',
 		'privKey'  => $key,

@@ -89,31 +89,27 @@ register_shutdown_function(static function () use ($directory) : void {
 
 $settings = ['path_php_binary' => $php, 'path_rrdtool' => $rrdtool];
 
-foreach (['cli/push_out_hosts.php' => ['push_out_rebuild_cache'], 'lib/poller.php' => ['poller_php_binary', 'script_server_process_descriptors', 'script_server_open'],
-	'lib/dsstats.php'                 => ['dsstats_rrdtool_init'], 'lib/rrdcheck.php' => ['rrdcheck_rrdtool_init', 'rrdcheck_valid_tune_spec', 'rrdcheck_tune_rrdfile'],
-	'cli/rrdresize.php'               => ['rrdtool_pipe_init'], 'cli/splice_rrd.php' => ['createRRDFileFromXML']] as $file => $functions) {
+foreach (['lib/poller.php'                 => ['poller_php_binary', 'script_server_process_descriptors', 'script_server_open'],
+	'lib/dsstats.php'                         => ['dsstats_rrdtool_init'], 'lib/rrdcheck.php' => ['rrdcheck_rrdtool_init', 'rrdcheck_valid_tune_spec', 'rrdcheck_tune_rrdfile'],
+	'cli/rrdresize.php'                       => ['rrdtool_pipe_init'], 'cli/splice_rrd.php' => ['createRRDFileFromXML']] as $file => $functions) {
 	foreach ($functions as $function) {
 		\cacti_fixture_source_function($root . '/' . $file, $function, __NAMESPACE__);
 	}
 }
 
+cacti_fixture_source_method($root . '/lib/Console/Command/PushOutHostsCommand.php', 'rebuildCache', __NAMESPACE__, 'PushOutHostsCommand');
+
 if (($argv[1] ?? '') === 'deprecated') {
 	$parms = ['--description', 'North Campus'];
-	register_shutdown_function(static function () use ($directory, $parms) : void {
-		check($GLOBALS['received'] === $parms, 'Deprecated CLI lost its operands');
-	});
-	// Capture the real child result before this CLI exits and the fixture directory is removed.
-	function passthru(string $command, int &$status) : void {
-		\passthru($command, $status);
-		$GLOBALS['received'] = json_decode(file_get_contents(CACTI_PATH_CLI . '/received.json'), true, flags: JSON_THROW_ON_ERROR);
-	}
-	cacti_fixture_source_block($root . '/cli/push_out_hosts.php', __NAMESPACE__, '~(print \x27WARNING: Deprecated.*?exit\(push_out_rebuild_cache\(\$parms, \$php_binary\)\);)~s', ['parms' => $parms, 'php_binary' => $php]);
+	check(PushOutHostsCommand::rebuildCache($parms, $php) === 0, 'Deprecated CLI failed');
+	$received = json_decode(file_get_contents(CACTI_PATH_CLI . '/received.json'), true, flags: JSON_THROW_ON_ERROR);
+	check($received === $parms, 'Deprecated CLI lost its operands');
 
-	throw new \RuntimeException('Deprecated CLI did not exit');
+	exit(0);
 }
 
 foreach (['', '-'] as $invalid) {
-	check(push_out_rebuild_cache([], $invalid) === 1, 'An incomplete executable setting must fail');
+	check(PushOutHostsCommand::rebuildCache([], $invalid) === 1, 'An incomplete executable setting must fail');
 	check(str_contains(end($GLOBALS['messages']), 'Rejected'), 'Missing configuration diagnostic');
 }
 
@@ -135,7 +131,7 @@ function exec(string $command, array &$output, ?int &$status) : string|false {
 createRRDFileFromXML('input file.xml', 'output file.rrd');
 check(json_decode(end($GLOBALS['command_output']), true, flags: JSON_THROW_ON_ERROR) === ['restore', '-f', '-r', 'input file.xml', 'output file.rrd'], 'RRD restore split its operands');
 
-foreach (['cmd.php' => ['cmd', ['7']], 'cmd_realtime.php' => ['realtime', ['7', str_repeat('af', 32)]],
+foreach (['cmd.php'  => ['cmd', ['7']], 'cmd_realtime.php' => ['realtime', ['7', str_repeat('af', 32)]],
 	'remote_agent.php'  => ['realtime', ['7', str_repeat('af', 32)]]] as $file => [$environment, $pollerIds]) {
 	foreach ($pollerIds as $pollerId) {
 		unset($GLOBALS['script_server_command']);

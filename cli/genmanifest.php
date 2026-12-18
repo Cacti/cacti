@@ -27,6 +27,7 @@ require(__DIR__ . '/../include/cli_check.php');
 require_once(CACTI_PATH_LIBRARY . '/CactiFilesystem.php');
 require_once(CACTI_PATH_LIBRARY . '/xml.php');
 require_once(CACTI_PATH_LIBRARY . '/import.php');
+require_once __DIR__ . '/../include/package_manifest.php';
 
 global $debug;
 
@@ -137,15 +138,10 @@ if (cacti_sizeof($directory)) {
 				pkg_debug("Processing file: $file");
 
 				if (is_readable($file)) {
-					$filename = "compress.zlib://$file";
-					$data     = file_get_contents($filename);
+					$pkgdata = package_manifest_read($file);
 
-					if ($data != '') {
-						$xmldata = simplexml_load_string($data);
-						$pkgdata = xml_to_array($xmldata);
-
-						// Set the package name
-						$name = $pkgdata['info']['name'];
+					if ($pkgdata !== null) {
+						$name = (string) ($pkgdata['info']['name'] ?? '');
 						unset($pkgdata['info']['name']);
 
 						$manifest[$pkgcnt] = [

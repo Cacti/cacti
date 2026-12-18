@@ -164,23 +164,21 @@ if ($mode === 'regex-valid' || $mode === 'regex-invalid') {
 	// Mirrors the options the script reads: one valid and, in the invalid mode, one broken pattern.
 	$value = $mode === 'regex-valid' ? ['^Traffic .*$'] : ['^Traffic .*$', '('];
 
-	ob_start();
-	register_shutdown_function(static function () use ($mode) : void {
-		$output = ob_get_clean();
+	require_once $root . '/include/vendor/autoload.php';
+	$errors = \Cacti\Console\Output\Stream::memory();
+	$out    = new \Cacti\Console\Output\Console(\Cacti\Console\Output\Stream::memory(), $errors);
+	\cacti_fixture_source_block($root . '/lib/Console/Command/RemoveGraphsCommand.php', __NAMESPACE__,
+		'~^(\t\tforeach \(\$regexes as \$item\) \{.*?^\t\t\})~ms', ['regexes' => $value, 'out' => $out]);
+	$output = $errors->contents();
 
-		if ($mode === 'regex-invalid') {
-			check(str_contains($output, "ERROR: Regex specified '(', is not a valid Regex: "), 'invalid regex is refused with the message');
-			check(!str_contains($output, "'^Traffic"), 'a valid regex is not refused');
-		} else {
-			check($output === '', 'a valid regex prints nothing');
-		}
-		print 'passed' . PHP_EOL;
-		// The script under test ends with exit(1); report the probe result instead.
-		exit(0);
-	});
+	if ($mode === 'regex-invalid') {
+		check(str_contains($output, "ERROR: Regex specified '(', is not a valid Regex: "), 'invalid regex is refused with the message');
+		check(!str_contains($output, "'^Traffic"), 'a valid regex is not refused');
+	} else {
+		check($output === '', 'a valid regex prints nothing');
+	}
 
-	\cacti_fixture_source_block($root . '/cli/remove_graphs.php', __NAMESPACE__,
-		'~(\t+foreach \(\$value as \$item\) \{\n\t+\$valid = validate_is_regex.*?\n\t{4}\}\n)~s', ['value' => $value]);
+	print 'passed' . PHP_EOL;
 
 	exit(0);
 }
@@ -224,12 +222,12 @@ if ($mode === 'apply-rules-regex') {
 	eval('namespace ' . __NAMESPACE__ . '; function db_qstr(string $value) : string { return "\'" . addslashes($value) . "\'"; }');
 
 	foreach (['hostname', 'description'] as $field) {
-		$pattern = '~\n(if \(\$' . $field . ' != \'\'\) \{\n.*?\n\}\n)~s';
+		$pattern = '~^(\t\tif \(\$' . $field . ' !== \'\'\) \{.*?^\t\t\})~ms';
 
-		$valid = \cacti_fixture_source_block($root . '/cli/apply_automation_rules.php', __NAMESPACE__, $pattern, [$field => '^web[0-9]+$', 'sql_where' => '']);
+		$valid = \cacti_fixture_source_block($root . '/lib/Console/Command/ApplyAutomationRulesCommand.php', __NAMESPACE__, $pattern, [$field => '^web[0-9]+$', 'sql_where' => '']);
 		check(str_contains($valid['sql_where'], "h.$field RLIKE '^web[0-9]+$'"), "apply_automation_rules.php matches a valid --$field regex");
 
-		$invalid = \cacti_fixture_source_block($root . '/cli/apply_automation_rules.php', __NAMESPACE__, $pattern, [$field => 'web(', 'sql_where' => '']);
+		$invalid = \cacti_fixture_source_block($root . '/lib/Console/Command/ApplyAutomationRulesCommand.php', __NAMESPACE__, $pattern, [$field => 'web(', 'sql_where' => '']);
 		check(!str_contains($invalid['sql_where'], 'RLIKE'), "apply_automation_rules.php does not use an invalid --$field regex");
 		check(str_contains($invalid['sql_where'], "h.$field LIKE '%web(%'"), "apply_automation_rules.php still matches an invalid --$field as text");
 	}

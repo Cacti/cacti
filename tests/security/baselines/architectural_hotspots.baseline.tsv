@@ -4,11 +4,8 @@ cmd_exec	./cli/audit_database.php								exec(cacti_escapeshellarg($php_binary) 
 cmd_exec	./cli/audit_database.php				$db_shell = trim((string) shell_exec('which mysql'));
 cmd_exec	./cli/audit_database.php				exec($cmd, $output, $error);
 cmd_exec	./cli/audit_database.php		exec('php ' . CACTI_PATH_CLI . '/upgrade_database.php --debug', $output, $return_var);
-cmd_exec	./cli/batchgapfix.php			exec($command, $output, $return_var);
 cmd_exec	./cli/float_rrdfiles.php					$response = exec($command, $output, $return);
 cmd_exec	./cli/float_rrdfiles.php				$response = exec($command, $output, $return);
-cmd_exec	./cli/push_out_hosts.php		passthru($command, $exit_code);
-cmd_exec	./cli/remove_broken_graphs.php		$stty  = shell_exec('stty size');
 cmd_exec	./cli/rrdresize.php		$process = proc_open([$path_rrdtool, '-'], $fds, $pipes);
 cmd_exec	./cli/splice_rrd.php		$result      = exec($command, $output, $return_var);
 cmd_exec	./cli/splice_rrd.php	$response = shell_exec(cacti_escapeshellarg($rrdtool));
@@ -20,6 +17,10 @@ cmd_exec	./host.php		shell_exec(cacti_escapeshellcmd((string) read_config_option
 cmd_exec	./install/functions.php				$shell_output       = shell_exec(cacti_escapeshellcmd((string) read_config_option('path_php_binary')) . ' -q ' . cacti_escapeshellarg(CACTI_PATH_CLI . '/import_package.php') . ' --filename=' . cacti_escapeshellarg("/$path/$xmlfile") . ' --info');
 cmd_exec	./install/install.php			print '<li>' . __('The shell_exec() and/or exec() functions are currently blocked.') . '<br>' . __('See the PHP Manual: <a href="http://php.net/manual/en/ini.core.php#ini.disable-functions">Disable Functions</a>.') . '</li>';
 cmd_exec	./lib/CactiProcess.php				$child = @proc_open($command, $streams, $pipes, $cwd, $environment, ['bypass_shell' => true]);
+cmd_exec	./lib/Console/Command/BatchGapFixCommand.php						exec($command, $output, $returnVar);
+cmd_exec	./lib/Console/Command/PushOutHostsCommand.php			passthru($command, $exitCode);
+cmd_exec	./lib/Console/Command/UpdateHeartbeatCommand.php					exec($command, $output, $returnCode);
+cmd_exec	./lib/Process/Process.php			$this->child = @proc_open($this->command, $descriptors, $pipes, $this->cwd, $environment);
 cmd_exec	./lib/database.php			exec("$dump_esc $options $credentials_string " . cacti_escapeshellarg($database) . ($tables_esc !== '' ? ' ' . $tables_esc : '') . " > $output_esc", $output, $retval);
 cmd_exec	./lib/dsstats.php		$process = proc_open($command, $fds, $pipes);
 cmd_exec	./lib/functions.php							$output = shell_exec($script_path);
@@ -67,6 +68,7 @@ cmd_exec	./lib/poller.php	 * @param mixed       $proc_fd             The file de
 cmd_exec	./lib/poller_script.php		$process = @proc_open($command, $descriptors, $pipes, null, $env);
 cmd_exec	./lib/rrd.php			$process = proc_open([$path, '-'], $descriptors, $pipes, null, null, ['bypass_shell' => true]);
 cmd_exec	./lib/rrdcheck.php		$process = proc_open($command, $fds, $pipes);
+cmd_exec	./lib/scripts/ScriptProcess.php			$this->child = $missing === [] ? @proc_open($command, [$stdin, $stdout, $stderr], $pipes) : null;
 cmd_exec	./lib/snmp.php			// exec() does not capture, so the walk output can never contain either.
 cmd_exec	./lib/snmp.php			exec($command, $snmp_value, $return_var);
 cmd_exec	./lib/snmp.php			exec($command, $snmp_value, $return_var);
@@ -101,10 +103,19 @@ cmd_exec	./support.php			$snmp_version   = (string) shell_exec(cacti_escapeshell
 cmd_exec	./support.php			exec(cacti_escapeshellcmd(read_config_option('path_spine')) . ' --version', $out_array);
 dynamic_include	./cli/audit_database.php								require_once($plugin . '/includes/database.php');
 dynamic_include	./cli/audit_database.php							require_once($plugin . '/setup.php');
-dynamic_include	./cli/upgrade_database.php					include($upgrade_file);
 dynamic_include	./include/global.php		require_once($vendor_autoload);
 dynamic_include	./include/global_languages.php				require_once($providerFull);
 dynamic_include	./index.php							require_once($file);
+dynamic_include	./lib/Console/CactiBootstrap.php			require $root . '/include/cli_check.php';
+dynamic_include	./lib/Console/Command/ConvertTablesCommand.php				require_once $root . '/install/functions.php';
+dynamic_include	./lib/Console/Command/GenManifestCommand.php			require_once $root . '/include/package_manifest.php';
+dynamic_include	./lib/Console/Command/GenManifestCommand.php			require_once $root . '/lib/CactiFilesystem.php';
+dynamic_include	./lib/Console/Command/GenerateKeyCommand.php				require_once $root . '/lib/package_key_writer.php';
+dynamic_include	./lib/Console/Command/InstallCactiCommand.php			require_once $root . '/install/preflight.php';
+dynamic_include	./lib/Console/Command/Md5SumCommand.php				require_once $root . '/lib/CactiMd5FileFinder.php';
+dynamic_include	./lib/Console/Command/Md5SumCommand.php			require_once $root . '/lib/CactiFilesystem.php';
+dynamic_include	./lib/Console/Command/UpgradeDatabaseCommand.php							include $upgradeFile;
+dynamic_include	./lib/Console/Command/UpgradeDatabaseCommand.php			require_once $root . '/install/preflight.php';
 dynamic_include	./lib/Installer/DependencyPreflight.php						require $this->root . '/include/vendor/composer/platform_check.php';
 dynamic_include	./lib/Installer/DependencyPreflight.php					require_once $this->root . '/include/vendor/autoload.php';
 dynamic_include	./lib/Plugin/PluginInstaller.php			require_once $setup;

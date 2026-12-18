@@ -15,7 +15,7 @@
 
 declare(strict_types = 1);
 
-use Cacti\Console\CactiApplication;
+use Cacti\Console\NativeApplication as CactiApplication;
 use Cacti\Console\Input\RawArgvInput;
 
 $root     = dirname(__DIR__);
@@ -23,14 +23,37 @@ $autoload = $root . '/include/vendor/autoload.php';
 
 require_once $root . '/include/cli_only.php';
 
+/* A standard stream that was closed when PHP started has its number taken by
+ * the next file PHP opens, and this file is the first. Put the null device in
+ * the place of each one, lowest number first, so that all three numbers are in
+ * use and a script cannot read from or write to a file that is not its own.
+ *
+ * An extension can take the number even earlier: ext-zmq and ext-grpc open an
+ * event descriptor when PHP starts. Unlike a file, pipe, socket or terminal,
+ * it has no type in its mode. It stays open, as the extension needs it.
+ *
+ * The control socket of Xdebug 3.5 cannot be told from a socket the caller gave
+ * us, and stays in its place. It only listens, so it takes no data either. */
+// On macOS the runtime can open /dev/urandom as descriptor zero before
+// PHP sees a closed stdin. Never pass an unbounded random source to a script.
+$entropy = PHP_OS_FAMILY === 'Darwin' ? @stat('/dev/urandom') : false;
+$self    = stat(__FILE__);
+$streams = [];
+
+foreach ([STDIN, STDOUT, STDERR] as $stream) {
+	$open   = fstat($stream);
+	$closed = $open === false || ($open['mode'] & 0170000) === 0 || ($open['dev'] === $self['dev'] && $open['ino'] === $self['ino'])
+		|| ($stream === STDIN && $entropy !== false && $open['dev'] === $entropy['dev'] && $open['ino'] === $entropy['ino']);
+
+	$streams[] = $closed ? fopen(PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r+') : $stream;
+}
+
 if (!is_file($autoload)) {
-	fwrite(STDERR, "Cacti dependencies are not installed. Run composer install.\n");
+	fwrite($streams[2], "Cacti dependencies are not installed. Run composer install.\n");
 
 	exit(1);
 }
 
 require $autoload;
 
-$application = new CactiApplication($root);
-
-exit($application->run(new RawArgvInput()));
+exit(CactiApplication::launch($root, RawArgvInput::arguments($_SERVER), ...$streams));

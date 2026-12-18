@@ -1113,6 +1113,24 @@ function read_config_option(string $config_name, bool $force = false) : mixed {
 }
 
 /**
+ * Finds the Poller Interval in seconds
+ *
+ * The stored value can be empty, text, zero or negative, for example after a
+ * hand edit of the settings table. None of those is an interval, so the
+ * default of the setting applies, which keeps arithmetic and SQL built from
+ * the interval valid.
+ *
+ * @param bool $force Pull the data from the database, as read_config_option() does
+ *
+ * @return int The Poller Interval, always greater than zero
+ */
+function read_poller_interval(bool $force = false) : int {
+	$interval = (int) read_config_option('poller_interval', $force);
+
+	return $interval > 0 ? $interval : 300;
+}
+
+/**
  * get_selected_theme - checks the user settings and if the user selected
  * theme is set, returns it otherwise returns the system default.
  *
