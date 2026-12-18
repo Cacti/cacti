@@ -36,6 +36,19 @@ function cisco_health_binary_get($command, $timeout, $version, $numeric) {
 	return '42';
 }
 
+/* the binary transport writes a debug line into the session when one is open, which needs the
+ * localization helpers; another test can leave $_SESSION set, so these run without one */
+beforeEach(function () {
+	$this->snmpTransportSession = array_key_exists('_SESSION', $GLOBALS) ? array($_SESSION) : array();
+	unset($_SESSION);
+});
+
+afterEach(function () {
+	if (count($this->snmpTransportSession)) {
+		$_SESSION = $this->snmpTransportSession[0];
+	}
+});
+
 beforeEach(function () {
 	global $config;
 

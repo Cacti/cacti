@@ -61,6 +61,19 @@ $plain = array(
 	'IPv6 ending in tcp' => array('2001:db8::tcp'),
 );
 
+/* the binary transport writes a debug line into the session when one is open, which needs the
+ * localization helpers; another test can leave $_SESSION set, so these run without one */
+beforeEach(function () {
+	$this->snmpTransportSession = array_key_exists('_SESSION', $GLOBALS) ? array($_SESSION) : array();
+	unset($_SESSION);
+});
+
+afterEach(function () {
+	if (count($this->snmpTransportSession)) {
+		$_SESSION = $this->snmpTransportSession[0];
+	}
+});
+
 test('a hostname with a transport uses the binaries for every version and operation', function ($hostname, $version, $type) {
 	snmp_transport_setup();
 

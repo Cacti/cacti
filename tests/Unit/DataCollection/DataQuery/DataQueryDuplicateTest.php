@@ -75,7 +75,14 @@ beforeEach(function () {
 	$GLOBALS['dqdup_begin_fails']  = false;
 	$GLOBALS['dqdup_commit_fails'] = false;
 
-	/* the connection the function looks at for a transaction of the caller */
+	/* the connection the function looks at for a transaction of the caller; the previous values
+	 * are put back after each test, so later tests do not read settings from a database */
+	$this->dqdupDatabaseGlobals = array();
+
+	foreach (array('database_hostname', 'database_port', 'database_default', 'database_sessions') as $name) {
+		$this->dqdupDatabaseGlobals[$name] = array_key_exists($name, $GLOBALS) ? array($GLOBALS[$name]) : array();
+	}
+
 	$GLOBALS['database_hostname'] = 'localhost';
 	$GLOBALS['database_port']     = '3306';
 	$GLOBALS['database_default']  = 'cacti';
@@ -93,6 +100,16 @@ beforeEach(function () {
 		'snmp_query_graph_rrd_sv' => array(),
 		'snmp_query_graph_sv'     => array(),
 	);
+});
+
+afterEach(function () {
+	foreach ($this->dqdupDatabaseGlobals as $name => $previous) {
+		if (count($previous)) {
+			$GLOBALS[$name] = $previous[0];
+		} else {
+			unset($GLOBALS[$name]);
+		}
+	}
 });
 
 test('a data query without graph templates is duplicated and its id returned', function () {
