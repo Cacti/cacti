@@ -130,6 +130,8 @@ function get_total_row_data() : int {
 // Answers the queries that is_tree_branch_empty() and get_tree_visible_branches() make.
 function db_fetch_assoc_prepared(string $sql, array $params) : array|false {
 	if (strpos($sql, 'SELECT DISTINCT gt.id') !== false) {
+		$GLOBALS['branch_tree_lookups'][] = [substr_count($sql, '?'), $params];
+
 		return [['id' => '1']];
 	}
 
@@ -185,10 +187,11 @@ function allowed_branches_list(int $user_id) : array {
 beforeEach(function () : void {
 	$_SESSION = ['sess_user_id' => 5];
 
-	$GLOBALS['branch_perms']       = ['devices' => false, 'graphs' => false];
-	$GLOBALS['branch_rows']        = [];
-	$GLOBALS['branch_checks']      = 0;
-	$GLOBALS['branch_list_failed'] = false;
+	$GLOBALS['branch_perms']        = ['devices' => false, 'graphs' => false];
+	$GLOBALS['branch_rows']         = [];
+	$GLOBALS['branch_checks']       = 0;
+	$GLOBALS['branch_list_failed']  = false;
+	$GLOBALS['branch_tree_lookups'] = [];
 });
 
 test('a failed branch query offers no selections', function () : void {
@@ -237,4 +240,12 @@ test('a user without restrictions keeps the empty branches', function () : void 
 
 	expect(allowed_branches_list(6))->toContain(21, 26)
 		->and($GLOBALS['branch_checks'])->toBe(0);
+});
+
+test('the tree lookup receives the values bound to the condition', function () : void {
+	$total = 0;
+
+	get_allowed_branches('gt.id = ?', 'name', '', $total, 6, [1]);
+
+	expect($GLOBALS['branch_tree_lookups'])->toBe([[1, [1]]]);
 });
