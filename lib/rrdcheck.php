@@ -1095,7 +1095,7 @@ function rrdcheck_launch_children($type) {
 	for ($i = 1; $i <= $processes; $i++) {
 		rrdcheck_debug(sprintf('Launching rrdcheck Process Number %s for Type %s', $i, $type));
 
-		cacti_log(sprintf('NOTE: Launching rrdcheck Process Number %s for Type %s', $i, $type), false, 'BOOST', POLLER_VERBOSITY_MEDIUM);
+		cacti_log(sprintf('NOTE: Launching rrdcheck Process Number %s for Type %s', $i, $type), false, 'RRDCHECK', POLLER_VERBOSITY_MEDIUM);
 
 		exec_background($php_binary, $config['base_path'] . "/poller_rrdcheck.php --type=$sub_type --child=$i" . ($debug ? ' --debug':''));
 	}
@@ -1153,8 +1153,8 @@ function rrdcheck_kill_running_processes() {
 	if (cacti_sizeof($processes)) {
 		foreach(cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running($p['pid'])) {
-				cacti_log(sprintf('WARNING: Killing rrdcheck %s PID %d due to another due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'BOOST');
-				cacti_process_kill($p['pid'], SIGTERM, 'BOOST');
+				cacti_log(sprintf('WARNING: Killing rrdcheck %s PID %d due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'RRDCHECK');
+				cacti_process_kill($p['pid'], SIGTERM, 'RRDCHECK');
 			}
 
 			unregister_process($p['tasktype'], $p['taskname'], $p['taskid'], $p['pid']);
