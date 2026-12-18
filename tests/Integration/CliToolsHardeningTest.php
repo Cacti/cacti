@@ -413,8 +413,9 @@ test('add_graph_template and apply_automation_rules test SNMP data sources witho
 });
 
 test('install_cacti keeps the installer state when nothing is installed', function () {
-	$saved   = clihard_pdo()->query('SELECT name, value FROM settings')->fetchAll();
-	$version = trim(file_get_contents(clihard_root() . '/include/cacti_version'));
+	$saved    = clihard_pdo()->query('SELECT name, value FROM settings')->fetchAll();
+	$version  = trim(file_get_contents(clihard_root() . '/include/cacti_version'));
+	$db_saved = clihard_cell('SELECT cacti FROM version');
 
 	try {
 		clihard_setting('install_step', '98');
@@ -426,6 +427,9 @@ test('install_cacti keeps the installer state when nothing is installed', functi
 		expect($status)->toBe(0, $output);
 		expect(clihard_cell("SELECT value FROM settings WHERE name = 'log_install_clihard'"))->toBe('1');
 
+		/* a finished install also records its version, and a completion step for another version is reset */
+		clihard_exec('UPDATE version SET cacti = ?', array($version));
+
 		[$status, $output] = clihard_run('cli/install_cacti.php');
 		expect($status)->toBe(0, $output)
 			->and($output)->toContain('Installation has now completed');
@@ -434,6 +438,7 @@ test('install_cacti keeps the installer state when nothing is installed', functi
 		expect(clihard_cell("SELECT value FROM settings WHERE name = 'log_install_clihard'"))->toBe('1');
 
 		/* a system that still needs installing is checked but not installed */
+		clihard_exec('UPDATE version SET cacti = ?', array($db_saved));
 		clihard_exec("DELETE FROM settings WHERE name LIKE 'install%'");
 
 		[$status, $output] = clihard_run('cli/install_cacti.php');
@@ -441,6 +446,7 @@ test('install_cacti keeps the installer state when nothing is installed', functi
 		expect(clihard_cell("SELECT value FROM settings WHERE name = 'log_install_clihard'"))->toBe('1');
 	} finally {
 		/* the status run records the detected paths and choices, so put everything back */
+		clihard_exec('UPDATE version SET cacti = ?', array($db_saved));
 		clihard_exec('DELETE FROM settings');
 
 		foreach ($saved as $row) {

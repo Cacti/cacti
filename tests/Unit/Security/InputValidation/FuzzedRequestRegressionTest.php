@@ -221,8 +221,8 @@ test('the save and lookup handlers keep array values away from trim(), LIKE and 
 	expect($queries)->toContain("form_input_validate(is_string(\$xml_path) ? trim(\$xml_path) : \$xml_path, 'xml_path', '', false, 3);")
 		->and($host)->toContain("trim(is_string(get_nfilter_request_var('hostname')) ? get_nfilter_request_var('hostname') : '')")
 		->and($host)->toContain("\$term    = get_filter_request_var('term', FILTER_DEFAULT);")
-		->and(file_get_contents($root . '/sites.php'))->toContain("array('%' . str_replace(array('\\\\', '%', '_'), array('\\\\\\\\', '\\\\%', '\\\\_'), (string) get_filter_request_var('term', FILTER_DEFAULT)) . '%')")
-		->and(file_get_contents($root . '/pollers.php'))->toContain("array('%' . str_replace(array('\\\\', '%', '_'), array('\\\\\\\\', '\\\\%', '\\\\_'), (string) get_filter_request_var('term', FILTER_DEFAULT)) . '%')")
+		->and(file_get_contents($root . '/sites.php'))->toContain("cacti_time_zone_matches(get_filter_request_var('term', FILTER_DEFAULT))")
+		->and(file_get_contents($root . '/pollers.php'))->toContain("cacti_time_zone_matches(get_filter_request_var('term', FILTER_DEFAULT))")
 		->and($groups)->toContain("WHERE name = ? AND id != ?', array(\$save['name'], get_nfilter_request_var('id'))")
 		->and(strpos($colors, "get_filter_request_var('color_template_id');"))->not->toBeFalse()
 		->and(strpos($colors, "get_filter_request_var('color_template_id');"))->toBeLessThan(strpos($colors, "\$save1['color_template_id'] = get_nfilter_request_var('color_template_id');"));
@@ -344,3 +344,60 @@ test('a device saved with the hostname sent as an array is saved without one', f
 	expect($result['calls'])->toBe(array(array('api_device_save', 'hostname' => '')))
 		->and($result['warnings'])->toBe(array());
 });
+
+test('the time zone autocomplete answers an empty list for a 4-byte character instead of failing in SQL', function (string $file) {
+	$config = array('file' => $file, 'config' => array('autocomplete_rows' => '30'));
+	$emoji  = fuzzed_request('time_zone_ajax', array('term' => "Eu\u{1D11E}"), $config);
+
+	expect($emoji['output'])->toBe('[]')
+		->and($emoji['queries'])->toBe(array())
+		->and($emoji['warnings'])->toBe(array());
+
+	$zone = fuzzed_request('time_zone_ajax', array('term' => 'Europe/Zürich'), $config + array('assoc' => array(array('label' => 'Europe/Zurich', 'value' => 'Europe/Zurich'))));
+
+	expect($zone['queries'])->toBe(array(array('SELECT Name AS label, Name AS `value` FROM mysql.time_zone_name WHERE Name LIKE ? ORDER BY Name LIMIT 30', array('%Europe/Zürich%'))))
+		->and(json_decode($zone['output'], true))->toBe(array(array('label' => 'Europe/Zurich', 'value' => 'Europe/Zurich')))
+		->and($zone['warnings'])->toBe(array());
+
+	$wild = fuzzed_request('time_zone_ajax', array('term' => 'a_b%c\\d'), $config + array('assoc' => array()));
+
+	expect($wild['queries'])->toBe(array(array('SELECT Name AS label, Name AS `value` FROM mysql.time_zone_name WHERE Name LIKE ? ORDER BY Name LIMIT 30', array('%a\\_b\\%c\\\\d%'))));
+})->with(array('sites.php', 'pollers.php'));
+
+test('the Data Template editor shows its first item for an item it does not have', function (array|false $rrds, string $view_rrd, string $shown) {
+	$rows   = array(11 => array('id' => 11, 'data_source_name' => 'in'), 12 => array('id' => 12, 'data_source_name' => 'out'));
+	$result = fuzzed_request('data_template_view_rrd', array('id' => '5', 'view_rrd' => $view_rrd), array('assoc' => $rrds, 'rows' => $rows));
+
+	expect((string) $result['result']['view_rrd'])->toBe($shown)
+		->and($result['result']['item'])->toBe($rows[$shown] ?? null)
+		->and($result['warnings'])->toBe(array());
+})->with(array(
+	'requested item'          => array(array(array('id' => 11), array('id' => 12)), '12', '12'),
+	'negative item'           => array(array(array('id' => 11), array('id' => 12)), '-1', '11'),
+	'item of another template' => array(array(array('id' => 11), array('id' => 12)), '99', '11'),
+	'template without items'  => array(array(), '-1', '0'),
+	'failed item query'       => array(false, '12', '0'),
+));
+
+test('the Graph Template item editor opens an item it does not have as a new item', function () {
+	$row      = array('id' => 7, 'graph_template_id' => 2);
+	$existing = fuzzed_request('graph_template_item', array('id' => '7', 'graph_template_id' => '2'), array('rows' => array(7 => $row)));
+	$missing  = fuzzed_request('graph_template_item', array('id' => '-1', 'graph_template_id' => '2'), array('rows' => array(7 => $row)));
+
+	expect($existing['result'])->toBe($row)
+		->and($existing['queries'])->toBe(array(array('SELECT * FROM graph_templates_item WHERE id = ? AND graph_template_id = ? AND local_graph_id = 0', array('7', '2'))))
+		->and($missing['result'])->toBeNull()
+		->and($missing['warnings'])->toBe(array());
+});
+
+test('the CDEF item editor falls back to a known item type', function (array $request, array $cdef, string $type) {
+	$result = fuzzed_request('cdef_item_type', $request, array('cdef' => $cdef));
+
+	expect((string) $result['result'])->toBe($type)
+		->and($result['warnings'])->toBe(array());
+})->with(array(
+	'requested type'          => array(array('type_select' => '6'), array(), '6'),
+	'unknown type, new item'  => array(array('type_select' => '0'), array(), '1'),
+	'unknown type, item type' => array(array('type_select' => '3'), array('type' => '2'), '2'),
+	'type of the item'        => array(array(), array('type' => '4'), '4'),
+));

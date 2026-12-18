@@ -384,6 +384,13 @@ function spliceRRDs(&$new_rrd, &$old_flat, &$old_dsnames) {
 				if (isset($rra['database'])) {
 					foreach ($rra['database'] as $cdp_ds_num => $value) {
 						$dsname    = $new_rrd['ds'][$cdp_ds_num]['name'];
+
+						if (!isset($old_dsnames[$dsname])) {
+							debug("DSName $dsname is not in the old RRDfile, keeping its new values");
+
+							continue;
+						}
+
 						$olddsnum  = $old_dsnames[$dsname];
 						$last_good = 'NaN';
 

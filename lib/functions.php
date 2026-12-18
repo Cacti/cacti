@@ -2636,8 +2636,131 @@ function is_valid_pathname($path) {
  */
 function dsv_log($message, $data = null, $level = POLLER_VERBOSITY_LOW) {
 	if (read_config_option('data_source_trace') == 'on') {
-		cacti_log(($message . ' = ') . (is_array($data) ? json_encode($data) : ($data === null ? 'NULL' : $data)), false, 'DSTRACE', $level);
+		/* mask the values before they are encoded, so keys and typed values are never rewritten */
+		if (is_array($data)) {
+			$data = json_encode(dsv_log_mask_values(dsv_log_redact($data)));
+		} elseif ($data === null) {
+			$data = 'NULL';
+		} elseif (preg_match('/(^|[\s_])(' . implode('|', dsv_log_secret_fields()) . ')$/', (string) $message) && (string) $data !== '') {
+			dsv_log_secrets(array((string) $data));
+
+			$data = '********';
+		} elseif (is_string($data)) {
+			$data = dsv_log_mask($data);
+		}
+
+		cacti_log(dsv_log_mask((string) $message) . ' = ' . $data, false, 'DSTRACE', $level);
 	}
+}
+
+/**
+ * Masks every remembered credential in the string values of traced data, at any depth, and
+ * leaves its keys and its boolean, numeric and null values as they are. Used as part of
+ * Cacti's lib functionality.
+ *
+ * @param array $data The data to be traced.
+ *
+ * @return array The data with its string values masked.
+ */
+function dsv_log_mask_values($data) {
+	foreach ($data as $key => $value) {
+		if (is_array($value)) {
+			$data[$key] = dsv_log_mask_values($value);
+		} elseif (is_string($value)) {
+			$data[$key] = dsv_log_mask($value);
+		}
+	}
+
+	return $data;
+}
+
+/**
+ * Returns the device and data input field names whose values are credentials, so the Data
+ * Source trace never writes them to the Cacti log. Used as part of Cacti's lib functionality.
+ *
+ * @return array The field names.
+ */
+function dsv_log_secret_fields() {
+	return array('snmp_community', 'snmp_password', 'snmp_priv_passphrase', 'snmp_auth_passphrase', 'password');
+}
+
+/**
+ * Remembers the credentials the Data Source trace has seen, so a later trace line that carries
+ * one inside a command line is masked too. Used as part of Cacti's lib functionality.
+ *
+ * @param array $add Credential values to remember.
+ *
+ * @return array The credential values remembered so far.
+ */
+function dsv_log_secrets($add = array()) {
+	static $secrets = array();
+
+	foreach ($add as $secret) {
+		if (is_scalar($secret) && (string) $secret !== '') {
+			$secrets[(string) $secret] = true;
+		}
+	}
+
+	return array_keys($secrets);
+}
+
+/**
+ * Replaces the credential values of a device row or data input field list, and any New Graphs
+ * custom data, with a mask before it is traced. Used as part of Cacti's lib functionality.
+ *
+ * @param array $data The data to be traced.
+ *
+ * @return array The data with its credentials masked.
+ */
+function dsv_log_redact($data) {
+	$fields = dsv_log_secret_fields();
+
+	/* a data input field row names its credential in type_code and carries it in value */
+	$typed_secret = isset($data['type_code']) && is_string($data['type_code']) && in_array($data['type_code'], $fields, true);
+
+	foreach ($data as $key => $value) {
+		if ($key === 'custom_data') {
+			/* custom data is keyed on field ids, so its credentials can not be told apart by name */
+			$data[$key] = '********';
+		} elseif (is_array($value)) {
+			$data[$key] = dsv_log_redact($value);
+		} elseif (($typed_secret && $key === 'value') || (is_string($key) && in_array($key, $fields, true))) {
+			if (is_scalar($value) && (string) $value !== '') {
+				dsv_log_secrets(array($value));
+
+				$data[$key] = '********';
+			}
+		}
+	}
+
+	return $data;
+}
+
+/**
+ * Masks every remembered credential that appears in a Data Source trace line, such as the
+ * arguments of a script command. Values shorter than four characters are only masked where
+ * they are named, as masking them everywhere would make the trace unreadable. Used as part of
+ * Cacti's lib functionality.
+ *
+ * @param string $text The trace line.
+ *
+ * @return string The trace line with the credentials masked.
+ */
+function dsv_log_mask($text) {
+	$secrets = array_filter(dsv_log_secrets(), function($secret) {
+		return strlen($secret) >= 4;
+	});
+
+	/* the longest first, so a credential that contains another is masked whole */
+	usort($secrets, function($a, $b) {
+		return strlen($b) - strlen($a);
+	});
+
+	foreach ($secrets as $secret) {
+		$text = str_replace(array($secret, trim((string) json_encode($secret), '"')), '********', $text);
+	}
+
+	return $text;
 }
 
 /**
@@ -2766,13 +2889,28 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 			($data_input['type_id'] == DATA_INPUT_TYPE_PHP_SCRIPT_SERVER)) {
 			if ($data_input['type_id'] == DATA_INPUT_TYPE_PHP_SCRIPT_SERVER) {
 				$action = POLLER_ACTION_SCRIPT_PHP;
+
+				/* the Device - Uptime script reports the uptime the poller stored, which a device
+				 * has only after its first poll, so ask the device for its sysUpTimeInstance */
+				if (data_input_is_device_uptime($data_input['id'])) {
+					$answered = test_data_source_device_uptime($host);
+
+					dsv_log('sysUpTimeInstance', array('answered' => $answered));
+
+					return $answered;
+				}
 			} else {
 				$action = POLLER_ACTION_SCRIPT;
 			}
 
 			$script_path = get_full_test_script_path($data_template_id, $host_id);
 
-			dsv_log('script_path', $script_path);
+			/* the command line carries the device credentials, so trace only what it runs */
+			dsv_log('script', array(
+				'data_input_id' => $data_input['id'],
+				'data_input'    => $data_input['name'],
+				'resolved'      => $script_path !== false
+			));
 
 			if ($script_path === false) {
 				return false;
@@ -2808,27 +2946,26 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 			/* a script reporting the change since its previous run, such as ss_net_snmp_disk_io,
 			 * has nothing to report on its first run, so run it once more */
 			for ($attempt = 1; $attempt <= 2; $attempt++) {
-				if ($action == POLLER_ACTION_SCRIPT) {
-					dsv_log('script_path', $script_path);
+				dsv_log('script attempt', $attempt);
 
+				if ($action == POLLER_ACTION_SCRIPT) {
 					$output = shell_exec($script_path);
 				} else {
 					// Script server is a bit more complicated
 					$php   = cacti_escapeshellcmd(read_config_option('path_php_binary'));
 					$parts = explode(' ', $script_path);
 
-					dsv_log('parts', $parts);
+					dsv_log('script file', $parts[0]);
 
 					if (file_exists($parts[0])) {
 						unset($parts[1]);
 
 						$script = implode(' ', $parts);
 
-						dsv_log('script', $script);
-
 						$output = shell_exec($php . ' -q ' . $script);
 
-						if ($output == '' || $output == false) {
+						/* a script that prints 0 reported a valid value */
+						if (!is_string($output) || trim($output) === '') {
 							$output = 'U';
 						}
 					} else {
@@ -2843,19 +2980,20 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 				}
 			}
 
-			dsv_log('output', $output);
+			/* a script diagnostic can repeat a credential, so trace only facts about the output */
+			$length = strlen((string) $output);
 
-			if (!is_numeric($output)) {
-				if (trim((string) $output) == 'U') {
-					return false;
-				} elseif (strpos($output, ':U') !== false) {
-					return false;
-				} elseif (prepare_validate_result($output) === false) {
-					return false;
-				}
+			if (is_numeric($output)) {
+				$valid = true;
+			} elseif (trim((string) $output) == 'U' || strpos((string) $output, ':U') !== false) {
+				$valid = false;
+			} else {
+				$valid = prepare_validate_result($output) !== false;
 			}
 
-			return true;
+			dsv_log('output', array('length' => $length, 'valid' => $valid));
+
+			return $valid;
 		} elseif ($data_input['type_id'] == DATA_INPUT_TYPE_SNMP) {
 			/* get host fields first */
 			$host_fields_sql = 'SELECT ' . SQL_NO_CACHE . ' dif.id, dif.type_code, did.value
@@ -2893,7 +3031,7 @@ function test_data_source($data_template_id, $host_id, $snmp_query_id = 0, $snmp
 					$value = $field['value'];
 
 					dsv_log('SNMP field', $field);
-					dsv_log('SNMP value', $value);
+					dsv_log("SNMP value $key", $value);
 
 					if (!empty($suggested_vals['custom_data'][$data_template_id][$field['id']])) {
 						$value = $suggested_vals['custom_data'][$data_template_id][$field['id']];
@@ -3599,6 +3737,60 @@ function log_unsupported_data_input($data_source, $affected) {
 	}
 
 	cacti_log(sprintf("WARNING: Data Input Method[%d] '%s' cannot run, first seen for %s.  %s", $id, str_replace(array("\r", "\n"), ' ', $data_source['data_input_name']), $affected, $reason), false);
+}
+
+/**
+ * Tells whether a Data Input Method is the uptime statistic of the ss_hstats Script Server
+ * function, as the Device - Uptime Data Template uses it. The method is matched on its input
+ * string, the function and statistic it runs, so a copy or a re-import under another name or
+ * hash matches as well. Used as part of Cacti's lib functionality.
+ *
+ * @param int $data_input_id The ID of the Data Input Method.
+ *
+ * @return bool True when the method reports the device uptime through ss_hstats.
+ */
+function data_input_is_device_uptime($data_input_id) {
+	$input_string = db_fetch_cell_prepared('SELECT input_string
+		FROM data_input
+		WHERE id = ?',
+		array($data_input_id));
+
+	return is_string($input_string) && preg_match('#/scripts/ss_hstats\.php\s+ss_hstats\s+<host_id>\s+uptime$#', trim($input_string)) === 1;
+}
+
+/**
+ * Tells whether a device answers an SNMP get of its sysUpTimeInstance, the value the poller stores
+ * for the ss_hstats uptime statistic, or, when it does not, of an snmpEngineTime that
+ * cacti_snmp_select_uptime() accepts, as cmd.php does. Used as part of Cacti's lib functionality.
+ *
+ * @param array $host The device row.
+ *
+ * @return bool True when the device returned a usable uptime.
+ */
+function test_data_source_device_uptime($host) {
+	if (!cacti_sizeof($host) || empty($host['snmp_version'])) {
+		return false;
+	}
+
+	$session = cacti_snmp_session($host['hostname'], $host['snmp_community'], $host['snmp_version'],
+		$host['snmp_username'], $host['snmp_password'], $host['snmp_auth_protocol'], $host['snmp_priv_passphrase'],
+		$host['snmp_priv_protocol'], $host['snmp_context'], $host['snmp_engine_id'], $host['snmp_port'],
+		$host['snmp_timeout'], $host['ping_retries'], $host['max_oids']);
+
+	if ($session === false) {
+		return false;
+	}
+
+	$system_uptime = cacti_snmp_session_get($session, '.1.3.6.1.2.1.1.3.0');
+
+	if (is_numeric($system_uptime)) {
+		return true;
+	}
+
+	/* an agent without sysUpTimeInstance can report its snmpEngineTime, as cmd.php stores it */
+	$engine_time = cacti_snmp_session_get($session, '.1.3.6.1.6.3.10.2.1.3.0');
+
+	return cacti_snmp_select_uptime($system_uptime, $engine_time, null, true) !== false;
 }
 
 /**
@@ -10789,6 +10981,30 @@ function cacti_browser_zone_enabled() {
 		return true;
 	}
 }
+
+/**
+ * Returns the MySQL time zone names that contain a search term, for the time zone autocomplete
+ * of the Site and Data Collector forms. mysql.time_zone_name is stored as utf8mb3, which can not
+ * be compared with a 4-byte character, and no zone name has one, so such a term or one that is
+ * not valid UTF-8 matches nothing. Used as part of Cacti's lib functionality.
+ *
+ * @param string $term The text the user typed.
+ *
+ * @return array The matching zones as label and value pairs.
+ */
+function cacti_time_zone_matches($term) {
+	if (!is_string($term) || preg_match('/[\x{10000}-\x{10FFFF}]/u', $term) !== 0) {
+		return array();
+	}
+
+	return db_fetch_assoc_prepared('SELECT Name AS label, Name AS `value`
+		FROM mysql.time_zone_name
+		WHERE Name LIKE ?
+		ORDER BY Name
+		LIMIT ' . read_config_option('autocomplete_rows'),
+		array('%' . str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), $term) . '%'));
+}
+
 /**
  * Given an offset in minutes, attempt to set a PHP date.timezone. There are some oddballs that we
  * have to accommodate. Used as part of Cacti's lib functionality.

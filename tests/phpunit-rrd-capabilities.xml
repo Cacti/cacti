@@ -11,6 +11,7 @@
             <file>Integration/AggregateCreationIntegrationTest.php</file>
             <file>Integration/CliToolsHardeningTest.php</file>
             <file>Unit/Ui/Aggregate/AggregatePtileTypeTest.php</file>
+            <file>Unit/Ui/Aggregate/AggregateCreateSkipAllTest.php</file>
             <file>Unit/Core/ScriptQueryPathTest.php</file>
             <file>Unit/Core/Php85CompatibilityTest.php</file>
             <file>Unit/Core/ManagementSaveTest.php</file>
@@ -19,6 +20,8 @@
             <file>Unit/Core/Import/ImportXmlDataTest.php</file>
             <file>Unit/Database/DbCommitTransactionConnectionTest.php</file>
             <file>Unit/Core/PollerCommandPurgeTest.php</file>
+            <file>Unit/Core/PollerHostRangeTest.php</file>
+            <file>Unit/Core/Boost/BoostForcedOverlapTest.php</file>
             <file>Unit/Installer/InstallerRemotePollerStepTest.php</file>
             <file>Unit/Core/RemoteCollectorTimezoneTest.php</file>
             <file>Unit/DataCollection/Poller/RemoteCollectorStatsTest.php</file>
@@ -47,6 +50,7 @@
             <file>Unit/Core/DataQueryFieldLengthTest.php</file>
             <file>Unit/Core/DataQueryCacheDeadlockRetryTest.php</file>
             <file>Unit/Core/TestDataSourceDeltaScriptTest.php</file>
+            <file>Unit/Core/GraphTemplateOverrideTest.php</file>
             <file>Unit/Ui/Utility/UiRegressionGuardsTest.php</file>
             <file>Unit/Ui/Utility/ListPageRegressionsTest.php</file>
             <file>Unit/Ui/Utility/TemplateFormValidationTest.php</file>
@@ -139,6 +143,7 @@
             <file>Unit/Core/Rrd/RrdtoolVersionSettingTest.php</file>
             <file>Unit/Ui/Utility/SettingsAvailabilityDefaultTest.php</file>
             <file>Unit/Core/Automation/AutomationTreeRuleTargetTest.php</file>
+            <file>Unit/Core/Automation/AutomationRuleItemEditTypeTest.php</file>
             <file>Unit/Ui/Html/ReportGraphAreaTest.php</file>
             <file>Unit/Ui/Graph/GraphTemplateDuplicateMappingTest.php</file>
             <file>Unit/Ui/Graph/RealtimeImageFormatTest.php</file>
@@ -167,6 +172,11 @@
             <file>Unit/DataCollection/Poller/KilledProcessDbConnectionTest.php</file>
             <file>Unit/DataCollection/Poller/ProcessRegistryHostsTest.php</file>
             <file>Unit/DataCollection/Poller/ProcessRegistryCallSitesTest.php</file>
+            <file>Unit/Ui/Tree/TreeActionsOwnershipTest.php</file>
+            <file>Unit/Ui/Graph/GraphPropertiesPageTest.php</file>
+            <file>Unit/Core/PollerMaintenanceTasksTest.php</file>
+            <file>Unit/Core/TemplateReviewHardeningTest.php</file>
+            <file>Unit/Scripts/ScriptServerCliGuardTest.php</file>
         </testsuite>
     </testsuites>
 </phpunit>

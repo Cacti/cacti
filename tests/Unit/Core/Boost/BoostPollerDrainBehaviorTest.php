@@ -374,7 +374,8 @@ test('a disabled Boost clears its flag only under the drain lock and keeps it wh
 
 	boost_time_to_run(false, 2000, 1900, 0);
 
-	expect($GLOBALS['boost_poller_drain']['locks'])->toBe(array());
+	/* an enabled Boost takes no drain lock; it only checks whether another run holds the archive */
+	expect($GLOBALS['boost_poller_drain']['locks'])->toBe(array('acquire_lifecycle', "release_lifecycle:'boost.archive.lifecycle'"));
 });
 
 test('a disabled Boost keeps its flag while a rotation holds the archive lifecycle lock', function () {

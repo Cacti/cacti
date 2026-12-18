@@ -42,11 +42,22 @@ require $root . '/include/global_constants.php';
 TreeSqliteFixture::install(__NAMESPACE__);
 
 foreach (array('api_tree_create_node', 'api_tree_copy_node', 'api_tree_parent_allowed', 'api_tree_branch_exists', 'api_tree_parse_node_data',
-	'api_tree_sort_branch', 'api_tree_sort_rows', 'api_tree_sort_inheriting_children', 'api_tree_get_branch_ordering') as $function) {
+	'api_tree_sort_branch', 'api_tree_sort_rows', 'api_tree_sort_inheriting_children', 'api_tree_get_branch_ordering', 'api_tree_item_save') as $function) {
 	\cacti_fixture_source_function($root . '/lib/api_tree.php', $function, __NAMESPACE__);
 }
 
 $GLOBALS['tree_parent_status'] = 0;
+
+function form_input_validate($value, $field, $regex, $allow_nulls, $custom_message = 3) {
+	return $value;
+}
+
+function is_error_message() {
+	return false;
+}
+
+function raise_message($id, $message = '', $level = 0) {
+}
 
 function input_validate_input_number($value, $name = '') {
 	if (!is_numeric($value) && $value != '') {
@@ -92,7 +103,7 @@ function sql_save($save, $table) {
 	return (int) TreeSqliteFixture::$pdo->lastInsertId();
 }
 
-[$action, $parent, $fails] = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR) + array(2 => false);
+[$action, $parent, $fails, $tree] = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR) + array(2 => false, 3 => 1);
 
 $GLOBALS['tree_parent_save_fails'] = $fails;
 
@@ -105,6 +116,12 @@ TreeSqliteFixture::items(array(
 	array('id' => 3, 'parent' => 2, 'position' => 1, 'graph_tree_id' => 1, 'title' => 'C'),
 	array('id' => 4, 'parent' => 0, 'position' => 2, 'graph_tree_id' => 1, 'title' => 'D'),
 	array('id' => 10, 'parent' => 0, 'position' => 1, 'graph_tree_id' => 2, 'title' => 'E'),
+	/* left behind by tree 3, which was deleted */
+	array('id' => 20, 'parent' => 0, 'position' => 1, 'graph_tree_id' => 3, 'title' => 'F'),
+	/* a device, a graph and a site leaf below D, which show no stored children */
+	array('id' => 30, 'parent' => 4, 'position' => 1, 'graph_tree_id' => 1, 'title' => '', 'host_id' => 7),
+	array('id' => 31, 'parent' => 4, 'position' => 2, 'graph_tree_id' => 1, 'title' => '', 'local_graph_id' => 9),
+	array('id' => 32, 'parent' => 4, 'position' => 3, 'graph_tree_id' => 1, 'title' => '', 'site_id' => 2),
 ));
 
 $before = TreeSqliteFixture::parents();
@@ -113,6 +130,9 @@ ob_start();
 
 if ($action === 'create') {
 	api_tree_create_node(1, $parent, 0, 'N');
+} elseif ($action === 'item_save') {
+	/* the Place on a Tree action of the device list */
+	api_tree_item_save(0, $tree, TREE_ITEM_TYPE_HOST, $parent, '', 0, 5, 0, 1, 1, false);
 } else {
 	api_tree_copy_node(1, 'thost:5', $parent, 0);
 }

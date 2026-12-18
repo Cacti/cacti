@@ -370,23 +370,8 @@ function aggregate_graphs_insert_graph_items($_new_graph_id, $_old_graph_id, $_g
 				continue;
 			}
 
-			// HRULES will only appear in the total one way or nother
-			if ($graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_HRULE) {
+			if (!aggregate_graph_item_is_copied($graph_item)) {
 				continue;
-			}
-
-			if ($graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_COMMENT) {
-				if (preg_match('/(:bits:|:bytes:|\|sum:)/', $graph_item['text_format'])) {
-					// Only skip nth percentile COMMENT values
-					$parts = explode('|', $graph_item['text_format']);
-
-					if (isset($parts[1])) {
-						$pparts = explode(':', $parts[1]);
-						if (is_numeric($pparts[0])) {
-							continue;
-						}
-					}
-				}
 			}
 
 			if ($_total == AGGREGATE_TOTAL_ONLY) {
@@ -788,6 +773,72 @@ function aggregate_validate_graph_items($posted, &$graph_items) {
 			}
 		}
 	}
+}
+
+/**
+ * Tells whether aggregate_graphs_insert_graph_items() copies a graph item that is not skipped
+ * into an aggregate graph. Used as part of Cacti's lib functionality.
+ *
+ * @param array $graph_item The graph item, with its graph_type_id and text_format.
+ *
+ * @return bool True when the item is copied.
+ */
+function aggregate_graph_item_is_copied($graph_item) {
+	// HRULES will only appear in the total one way or nother
+	if ($graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_HRULE) {
+		return false;
+	}
+
+	if ($graph_item['graph_type_id'] == GRAPH_ITEM_TYPE_COMMENT) {
+		if (preg_match('/(:bits:|:bytes:|\|sum:)/', $graph_item['text_format'])) {
+			// Only skip nth percentile COMMENT values
+			$parts = explode('|', $graph_item['text_format']);
+
+			if (isset($parts[1])) {
+				$pparts = explode(':', $parts[1]);
+				if (is_numeric($pparts[0])) {
+					return false;
+				}
+			}
+		}
+	}
+
+	return true;
+}
+
+/**
+ * Tells whether an aggregate graph has a graph item that draws something, from the items the
+ * builder saved for it, so skipped items, items the builder drops and the totals that
+ * aggregate_handle_ptile_type() adds are all taken as they were saved. A line, area, stack or
+ * tick draws unless it carries the '_MAKE 0' CDEF that hides a member series under Totals Only,
+ * an HRULE or VRULE always draws, a GPRINT or legend item always prints, a COMMENT prints only
+ * with text, as the empty one is the spacer before the totals, and a TEXTALIGN never draws.
+ * Used as part of Cacti's lib functionality.
+ *
+ * @param int $local_graph_id The ID of the aggregate graph.
+ *
+ * @return bool True when at least one item draws, false when none does or the query failed.
+ */
+function aggregate_graph_has_visible_items($local_graph_id) {
+	$visible = db_fetch_cell_prepared('SELECT COUNT(*)
+		FROM graph_templates_item AS gti
+		LEFT JOIN cdef
+		ON cdef.id = gti.cdef_id
+		WHERE gti.local_graph_id = ?
+		AND ((gti.graph_type_id IN (?, ?, ?, ?, ?, ?, ?) AND COALESCE(cdef.name, \'\') != ?)
+			OR gti.graph_type_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			OR (gti.graph_type_id = ? AND gti.text_format != \'\'))',
+		array(
+			$local_graph_id,
+			GRAPH_ITEM_TYPE_LINE1, GRAPH_ITEM_TYPE_LINE2, GRAPH_ITEM_TYPE_LINE3, GRAPH_ITEM_TYPE_AREA,
+			GRAPH_ITEM_TYPE_STACK, GRAPH_ITEM_TYPE_LINESTACK, GRAPH_ITEM_TYPE_TIC, '_MAKE 0',
+			GRAPH_ITEM_TYPE_HRULE, GRAPH_ITEM_TYPE_VRULE, GRAPH_ITEM_TYPE_GPRINT, GRAPH_ITEM_TYPE_GPRINT_LAST,
+			GRAPH_ITEM_TYPE_GPRINT_MAX, GRAPH_ITEM_TYPE_GPRINT_MIN, GRAPH_ITEM_TYPE_GPRINT_AVERAGE,
+			GRAPH_ITEM_TYPE_LEGEND, GRAPH_ITEM_TYPE_LEGEND_CAMM,
+			GRAPH_ITEM_TYPE_COMMENT
+		));
+
+	return !empty($visible);
 }
 
 /**
@@ -1292,7 +1343,13 @@ function aggregate_create_update_graph(&$local_graph_id, $member_graphs, $attrib
 		$save1['aggregate_template_id'] = $aggregate_template;
 		$save1['template_propogation']  = $template_propogation;
 
-		if (isset($graph_title)) {
+		/* a templated rebuild has no title of its own, so keep the stored one */
+		if ($graph_title == '' && !$new_aggregate) {
+			$save1['title_format'] = (string) db_fetch_cell_prepared('SELECT title_format
+				FROM aggregate_graphs
+				WHERE id = ?',
+				array($save1['id']));
+		} else {
 			$save1['title_format'] = $graph_title;
 		}
 

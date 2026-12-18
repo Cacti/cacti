@@ -75,12 +75,23 @@ test('plugins.php, pollers.php, and sites.php escape LIKE wildcards and validate
 	expect($plugins)->toContain("str_replace(array('\\\\', '%', '_'), array('\\\\\\\\', '\\\\%', '\\\\_')")
 		->and($plugins)->toContain("in_array(\$webpage_scheme, array('http', 'https'), true)");
 
+	$escape = "str_replace(array('\\\\', '%', '_'), array('\\\\\\\\', '\\\\%', '\\\\_')";
+	$tz     = "print json_encode(cacti_time_zone_matches(get_filter_request_var('term', FILTER_DEFAULT)));";
+
+	/* The time zone autocomplete moved to cacti_time_zone_matches(), whose
+	 * escaping is exercised by FuzzedRequestRegressionTest. */
 	$pollers = file_get_contents($root . '/pollers.php');
-	expect(substr_count($pollers, "str_replace(array('\\\\', '%', '_'), array('\\\\\\\\', '\\\\%', '\\\\_')"))->toBeGreaterThanOrEqual(2)
+	expect($pollers)->toContain("db_qstr('%' . " . $escape)
+		->and($pollers)->toContain($tz)
 		->and($pollers)->toContain("filter_var(\$poller['dbport'], FILTER_VALIDATE_INT");
 
 	$sites = file_get_contents($root . '/sites.php');
-	expect(substr_count($sites, "str_replace(array('\\\\', '%', '_'), array('\\\\\\\\', '\\\\%', '\\\\_')"))->toBeGreaterThanOrEqual(2);
+	expect($sites)->toContain("db_qstr('%' . " . $escape)
+		->and($sites)->toContain($tz);
+
+	$functions = file_get_contents($root . '/lib/functions.php');
+	$start     = strpos($functions, 'function cacti_time_zone_matches(');
+	expect(substr($functions, $start, strpos($functions, "\n}\n", $start) - $start))->toContain("array('%' . " . $escape);
 });
 
 function release12x_test_database_connection_fn(string $root) : string {

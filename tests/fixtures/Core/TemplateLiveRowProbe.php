@@ -140,6 +140,11 @@ function __($text, ...$args) {
 	return $text;
 }
 
+/* the data source pages check permissions since #10065; the probe user may see every data source */
+function data_source_authorized($local_data_id) {
+	return true;
+}
+
 function cacti_sizeof($value) {
 	return is_array($value) ? count($value) : 0;
 }

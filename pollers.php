@@ -238,12 +238,7 @@ switch (get_request_var('action')) {
 		break;
 	case 'ajax_tz':
 		header('Content-Type: application/json');
-		print json_encode(db_fetch_assoc_prepared('SELECT Name AS label, Name AS `value`
-			FROM mysql.time_zone_name
-			WHERE Name LIKE ?
-			ORDER BY Name
-			LIMIT ' . read_config_option('autocomplete_rows'),
-			array('%' . str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), (string) get_filter_request_var('term', FILTER_DEFAULT)) . '%')));
+		print json_encode(cacti_time_zone_matches(get_filter_request_var('term', FILTER_DEFAULT)));
 
 		break;
 	case 'ping':

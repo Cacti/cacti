@@ -2668,6 +2668,12 @@ tr#realtime td:first-child {
 	white-space: nowrap;
 }
 
+/* a long submenu label wraps instead of being cut off at the edge of the menu */
+.menuitem li {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
 .menu_glyph {
 	font-size: 12px;
 	vertical-align: middle;

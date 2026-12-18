@@ -32,6 +32,7 @@ set_error_handler(function ($severity, $message, $file, $line) {
 });
 
 require_once $root . '/include/global_constants.php';
+require_once $root . '/tests/Helpers/RequestCoverage.php';
 
 $library = sys_get_temp_dir() . '/cacti_template_review_' . getmypid();
 @mkdir($library);
@@ -266,6 +267,20 @@ try {
 			);
 
 			$verdict['calls'] = $GLOBALS['calls'];
+
+			break;
+		case 'compat-custom-trace':
+			/* with the trace on, custom input values are compared but never logged */
+			$GLOBALS['options']['data_source_trace'] = 'on';
+			$GLOBALS['answer'] = function ($kind, $sql, $params) {
+				return $kind === 'cell' && strpos($sql, 'data_input_data') !== false && end($params) === 'r7Same' ? 'r7Same' : ($kind === 'cell' ? 4 : null);
+			};
+
+			$verdict['plain_same']   = create_graph_custom_data_compatible(array(5 => array('custom_data' => array(3 => array(12 => 'r7Same')))), array('id' => 9));
+			$verdict['plain_other']  = create_graph_custom_data_compatible(array(5 => array('custom_data' => array(3 => array(12 => 'r7Other')))), array('id' => 9));
+			$verdict['query_same']   = create_graph_custom_data_compatible(array(5 => array(8 => array('custom_data' => array(13 => 'r7Same')))), array('id' => 9));
+			$verdict['query_other']  = create_graph_custom_data_compatible(array(5 => array(8 => array('custom_data' => array(13 => 'r7Other')))), array('id' => 9));
+			$verdict['logs']         = $GLOBALS['logs'];
 
 			break;
 		case 'graph-local-save-fails':

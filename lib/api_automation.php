@@ -2339,12 +2339,29 @@ function automation_string_replace($search, $replace, $target) {
  * @param int $rule_item_id The ID of the rule item to be edited.
  * @param int $rule_type The type of the rule to be edited.
  *
- * @return void No value is returned.
+ * @return bool False when the rule type is unknown or the rule does not exist, otherwise true.
  */
 function global_item_edit($rule_id, $rule_item_id, $rule_type) {
 	global $config, $fields_automation_match_rule_item_edit, $fields_automation_graph_rule_item_edit;
 	global $fields_automation_tree_rule_item_edit, $automation_tree_header_types;
 	global $automation_op_array;
+
+	$rule_tables = array(
+		AUTOMATION_RULE_TYPE_GRAPH_MATCH  => 'automation_graph_rules',
+		AUTOMATION_RULE_TYPE_GRAPH_ACTION => 'automation_graph_rules',
+		AUTOMATION_RULE_TYPE_TREE_MATCH   => 'automation_tree_rules',
+		AUTOMATION_RULE_TYPE_TREE_ACTION  => 'automation_tree_rules'
+	);
+
+	/* an unknown rule type has no item table, and a missing rule has nothing to edit */
+	$automation_rule = isset($rule_tables[$rule_type]) ? db_fetch_row_prepared('SELECT *
+		FROM ' . $rule_tables[$rule_type] . '
+		WHERE id = ?',
+		array($rule_id)) : array();
+
+	if (!cacti_sizeof($automation_rule)) {
+		return false;
+	}
 
 	switch ($rule_type) {
 		case AUTOMATION_RULE_TYPE_GRAPH_MATCH: // Graph Rules - Device Selection Criteria > Edit
@@ -2352,11 +2369,6 @@ function global_item_edit($rule_id, $rule_item_id, $rule_type) {
 			$item_table = 'automation_match_rule_items';
 			$sql_and    = ' AND rule_type=' . $rule_type;
 			$tables     = array ('host', 'host_templates');
-
-			$automation_rule = db_fetch_row_prepared('SELECT *
-				FROM automation_graph_rules
-				WHERE id = ?',
-				array($rule_id));
 
 			$_fields_rule_item_edit = $fields_automation_match_rule_item_edit;
 
@@ -2373,11 +2385,6 @@ function global_item_edit($rule_id, $rule_item_id, $rule_type) {
 			$tables     = array(AUTOMATION_RULE_TABLE_XML);
 			$item_table = 'automation_graph_rule_items';
 			$sql_and    = '';
-
-			$automation_rule = db_fetch_row_prepared('SELECT *
-				FROM automation_graph_rules
-				WHERE id = ?',
-				array($rule_id));
 
 			$_fields_rule_item_edit = $fields_automation_graph_rule_item_edit;
 
@@ -2401,11 +2408,6 @@ function global_item_edit($rule_id, $rule_item_id, $rule_type) {
 		case AUTOMATION_RULE_TYPE_TREE_MATCH: // Tree Rules - Object Selection > Edit
 			$item_table = 'automation_match_rule_items';
 			$sql_and    = ' AND rule_type=' . $rule_type;
-
-			$automation_rule = db_fetch_row_prepared('SELECT *
-				FROM automation_tree_rules
-				WHERE id = ?',
-				array($rule_id));
 
 			$_fields_rule_item_edit = $fields_automation_match_rule_item_edit;
 
@@ -2433,11 +2435,6 @@ function global_item_edit($rule_id, $rule_item_id, $rule_type) {
 		case AUTOMATION_RULE_TYPE_TREE_ACTION: // Tree Rules - Tree Creation Criteria > Edit
 			$item_table = 'automation_tree_rule_items';
 			$sql_and    = '';
-
-			$automation_rule = db_fetch_row_prepared('SELECT *
-				FROM automation_tree_rules
-				WHERE id = ?',
-				array($rule_id));
 
 			$_fields_rule_item_edit = $fields_automation_tree_rule_item_edit;
 
@@ -2517,6 +2514,8 @@ function global_item_edit($rule_id, $rule_item_id, $rule_type) {
 	);
 
 	html_end_box(true, true);
+
+	return true;
 }
 
 /**

@@ -1096,6 +1096,14 @@ function form_actions() {
 					exit;
 				}
 
+				/* skipped items, items the builder drops and hidden Totals Only series can leave nothing to draw */
+				if (!aggregate_graph_has_visible_items($local_graph_id)) {
+					db_rollback_transaction();
+					$local_graph_id = $original_local_graph_id;
+					raise_message(5);
+					cacti_redirect('graphs.php');
+				}
+
 				if (!db_commit_transaction()) {
 					db_rollback_transaction();
 					$local_graph_id = $original_local_graph_id;

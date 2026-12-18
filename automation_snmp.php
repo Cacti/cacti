@@ -545,6 +545,11 @@ function automation_snmp_item_edit() {
 		FROM automation_snmp
 		WHERE id = ?', array(get_request_var('id')));
 
+	/* an item belongs to an existing SNMP option set */
+	if (!cacti_sizeof($snmp_option)) {
+		return;
+	}
+
 	# if an existing item was requested, fetch data for it, a new item has no id or id 0
 	if (!isempty_request_var('item_id')) {
 		$automation_snmp_item = db_fetch_row_prepared('SELECT *
@@ -922,13 +927,19 @@ function automation_snmp() {
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows;
 
-	$snmp_groups = db_fetch_assoc("SELECT asnmp.*, COUNT(anw.id) AS networks,
+	/* count the networks of each option set before joining its items, which would repeat each network once per item */
+	$snmp_groups = db_fetch_assoc("SELECT asnmp.*,
+		COALESCE(MAX(anw.networks), 0) AS networks,
 		COUNT(asnmpi.snmp_id) AS totals,
 		SUM(CASE WHEN asnmpi.snmp_version=1 THEN 1 ELSE 0 END) AS v1entries,
 		SUM(CASE WHEN asnmpi.snmp_version=2 THEN 1 ELSE 0 END) AS v2entries,
 		SUM(CASE WHEN asnmpi.snmp_version=3 THEN 1 ELSE 0 END) AS v3entries
 		FROM automation_snmp AS asnmp
-		LEFT JOIN automation_networks AS anw
+		LEFT JOIN (
+			SELECT snmp_id, COUNT(*) AS networks
+			FROM automation_networks
+			GROUP BY snmp_id
+		) AS anw
 		ON asnmp.id=anw.snmp_id
 		LEFT JOIN automation_snmp_items AS asnmpi
 		ON asnmp.id=asnmpi.snmp_id
