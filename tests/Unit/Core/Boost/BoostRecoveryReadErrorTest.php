@@ -10,7 +10,7 @@
 /*
  * A data collector that cannot read its own Boost rows has not recovered. The
  * test runs the recovery block of poller_recovery.php with a database that
- * answers false, as db_fetch_cell() and db_fetch_assoc_prepared() do on error.
+ * answers false, as db_fetch_cell_prepared() and db_fetch_assoc_prepared() do on error.
  */
 
 namespace BoostRecoveryReadErrorTest;
@@ -19,7 +19,7 @@ require_once dirname(__DIR__, 3) . '/Helpers/SourceSlice.php';
 // Start request coverage before the block is compiled, so its lines are credited to poller_recovery.php.
 require_once dirname(__DIR__, 3) . '/Helpers/RequestCoverage.php';
 
-function db_fetch_cell(...$arguments) {
+function db_fetch_cell_prepared(...$arguments) {
 	return array_shift($GLOBALS['recovery_reads']);
 }
 

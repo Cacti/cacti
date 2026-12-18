@@ -1553,10 +1553,11 @@ function upgrade_dsstats() : void {
 
 		// if re-upgrading, move existing partitions to aria
 		if ($db == 'mariadb') {
-			$tables = db_fetch_assoc("SELECT *
+			$tables = db_fetch_assoc_prepared('SELECT *
 				FROM information_schema.TABLES
-				WHERE TABLE_NAME LIKE '{$table}_v%'
-				AND TABLE_SCHEMA=SCHEMA()");
+				WHERE TABLE_NAME LIKE ?
+				AND TABLE_SCHEMA=SCHEMA()',
+				[$table . '_v%']);
 
 			if (cacti_sizeof($tables)) {
 				foreach ($tables as $t) {

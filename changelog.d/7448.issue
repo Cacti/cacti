@@ -1,0 +1,1 @@
+Fix an uncaught TypeError in the tree content pane when the hgd grouping selector or node id is malformed

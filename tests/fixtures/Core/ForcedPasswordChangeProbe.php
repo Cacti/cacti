@@ -64,8 +64,18 @@ foreach ($scenario['users'] ?? [] as $row) {
 	$GLOBALS['probe_db']->prepare('INSERT INTO user_auth VALUES (?, ?, ?, ?)')->execute($row);
 }
 
-$_SERVER['HTTP_USER_AGENT'] = 'probe';
-$_SESSION                   = $scenario['session'] ?? [];
+$_SESSION = $scenario['session'] ?? [];
+$warnings = [];
+
+if (!isset($scenario['no_agent'])) {
+	$_SERVER['HTTP_USER_AGENT'] = 'probe';
+}
+
+set_error_handler(static function (int $level, string $message) : bool {
+	$GLOBALS['warnings'][] = $message;
+
+	return true;
+});
 
 if (isset($scenario['ajax'])) {
 	$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
@@ -133,6 +143,7 @@ require_once $root . '/lib/Auth/PasswordChangePolicy.php';
 class_alias(\Cacti\Auth\PasswordChangePolicy::class, __NAMESPACE__ . '\PasswordChangePolicy');
 \cacti_fixture_source_function($root . '/lib/functions.php', 'is_page_ajax', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/auth.php', 'auth_password_change_pending', __NAMESPACE__);
+\cacti_fixture_source_function($root . '/lib/auth.php', 'auth_refuse_request', __NAMESPACE__);
 \cacti_fixture_source_function($root . '/lib/auth.php', 'auth_demand_password_change', __NAMESPACE__);
 
 ob_start();
@@ -148,6 +159,8 @@ register_shutdown_function(static function () : void {
 		'body'     => $body,
 		'code'     => http_response_code() ?: 200,
 		'events'   => $GLOBALS['events'],
+		'agent'    => $_SESSION[SESS_USER_AGENT] ?? null,
+		'warnings' => $GLOBALS['warnings'],
 	]);
 });
 

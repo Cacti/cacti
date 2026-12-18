@@ -1,0 +1,1 @@
+Remove duplicate git ignore rules, ignore Python coverage and Infection output, and normalize two CRLF files to LF
