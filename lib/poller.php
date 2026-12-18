@@ -3926,10 +3926,10 @@ function cacti_process_registry_row_held($r) {
  * who asks for --clear-registration vouches that no other host runs the task, so a row from
  * another host is cleared without a test. --force does not clear a registration, as scripts that
  * start Cacti pass it on every start while another host may be installing. A row of this host,
- * or from before host names were recorded, is cleared only when its pid is not running here; any running process keeps it, whatever program it runs,
- * except this process, which has not registered yet. Without the posix extension no pid can be
- * tested, so such a row is cleared too, as register_process_start() would reclaim it. Used as
- * part of Cacti's lib functionality.
+ * or from before host names were recorded, is cleared only when its pid is not running here;
+ * any running process keeps it, whatever program it runs, except this process, which has not
+ * registered yet. Without the posix extension no pid can be tested, so such a row is cleared
+ * too, as register_process_start() would reclaim it. Used as part of Cacti's lib functionality.
  *
  * @param string $tasktype The task type.
  * @param string $taskname The task name.
