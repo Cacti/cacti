@@ -230,6 +230,8 @@ if ($child == false) {
 
 		/* we will warn if the process is taking extra long */
 		if (!register_process_start('boost', 'master', $config['poller_id'], read_config_option('boost_rrd_update_max_runtime') * 3)) {
+			cacti_log('NOTE: Another Boost run holds the process lock, so this run ends without processing.', $forcerun, 'BOOST', $forcerun ? POLLER_VERBOSITY_LOW : POLLER_VERBOSITY_MEDIUM);
+
 			exit(0);
 		}
 
@@ -1162,7 +1164,17 @@ function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_t
 		$due_failures = boost_failure_table_exists_uncached() ?
 			(bool) db_fetch_cell('SELECT 1 FROM poller_output_boost_failures WHERE next_retry <= NOW() LIMIT 1') : false;
 
-		if (cacti_sizeof($retained_archives) || $due_failures) {
+		/* a running Boost holds the archive lock while it writes its archive, which is not retained work */
+		$archive_lock = cacti_sizeof($retained_archives) ? boost_acquire_archive_lifecycle_lock(0) : false;
+		$archive_busy = cacti_sizeof($retained_archives) && $archive_lock === false;
+
+		if ($archive_lock !== false) {
+			boost_release_archive_lifecycle_lock($archive_lock);
+		}
+
+		if ($archive_busy) {
+			boost_debug('Another Boost run holds the archive lock and is processing its archive.');
+		} elseif (cacti_sizeof($retained_archives) || $due_failures) {
 			$run_now = true;
 			set_config_option('boost_next_run_time', $next_run_time);
 			boost_debug('Retained Boost work found; scheduling bounded automatic recovery.');
