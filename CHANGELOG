@@ -30,6 +30,7 @@ Cacti CHANGELOG
 -issue#10039: Open an existing tree in the Trees editor only for a user who may manage it; trees with no owner open only for administrators
 -issue#10041: Refuse web requests to ss_apache_stats.php before loading Cacti, and let install_cacti.php and upgrade_database.php clear a stale registration with the new --clear-registration option
 -issue#10049: Skip plugin directories the poller cannot list, return no remote collectors for an empty id list, drop a settings replication clause that can never match, and fix poller debug, thread count and PHP binary escaping defects
+-issue#10057: Duplicate a data query all or nothing, return U or a logged failure for SNMP calls the extension rejects, and poll a device whose hostname names its transport through the Net-SNMP binaries
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
 
 1.2.32
