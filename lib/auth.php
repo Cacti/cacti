@@ -5407,7 +5407,9 @@ function secpass_check_pass(string $password) : string {
 		return __('Your password must contain at least 1 numerical character!');
 	}
 
-	if (read_config_option('secpass_reqmixcase') == 'on' && cacti_strtolower($password) == $password) {
+	if (read_config_option('secpass_reqmixcase') == 'on' &&
+		(cacti_strtolower($password) == $password || cacti_strtoupper($password) == $password)
+	) {
 		return __('Your password must contain a mix of lower case and upper case characters!');
 	}
 
