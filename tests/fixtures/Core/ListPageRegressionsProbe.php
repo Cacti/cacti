@@ -214,12 +214,12 @@ $result['report_confirm'] = list_probe_output('host.php', '/(print "<tr>\s*<td c
 $pdo->exec('CREATE TABLE automation_snmp (id INTEGER PRIMARY KEY, name TEXT)');
 $pdo->exec('CREATE TABLE automation_networks (id INTEGER PRIMARY KEY, snmp_id INTEGER)');
 $pdo->exec('CREATE TABLE automation_snmp_items (id INTEGER PRIMARY KEY, snmp_id INTEGER, snmp_version INTEGER)');
-$pdo->exec("INSERT INTO automation_snmp VALUES (1, 'a'), (2, 'b')");
+$pdo->exec("INSERT INTO automation_snmp VALUES (1, 'a'), (2, 'b'), (3, 'c')");
 $pdo->exec('INSERT INTO automation_networks VALUES (1, 1), (2, 1), (3, 2)');
 $pdo->exec('INSERT INTO automation_snmp_items VALUES (1, 1, 2), (2, 1, 2), (3, 1, 3), (4, 2, 1)');
 
 $result['snmp_groups'] = array_map(function ($row) {
 	return array_map('intval', array_intersect_key($row, array_flip(['id', 'networks', 'totals', 'v1entries', 'v2entries', 'v3entries'])));
-}, list_probe_block('automation_snmp.php', '/^\t(\$snmp_groups = db_fetch_assoc\(".*?"\);)$/ms', ['sql_where' => '', 'sql_order' => 'ORDER BY asnmp.id', 'sql_limit' => ''])['snmp_groups']);
+}, list_probe_block('automation_snmp.php', '/^\t(\$snmp_groups = db_fetch_assoc\(".*?"\);)$/ms', ['sql_where' => '', 'sql_order' => 'ORDER BY networks DESC, asnmp.id', 'sql_limit' => ''])['snmp_groups']);
 
 print json_encode($result, JSON_THROW_ON_ERROR);

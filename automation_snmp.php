@@ -927,14 +927,20 @@ function automation_snmp() {
 	$sql_order = get_order_string();
 	$sql_limit = ' LIMIT ' . ($rows*(get_request_var('page')-1)) . ',' . $rows;
 
-	/* count the networks apart, joined to the items each network would repeat once per item */
+	/* count the networks of each option set before joining its items, which would repeat each network once per item */
 	$snmp_groups = db_fetch_assoc("SELECT asnmp.*,
-		(SELECT COUNT(*) FROM automation_networks AS anw WHERE anw.snmp_id = asnmp.id) AS networks,
+		COALESCE(MAX(anw.networks), 0) AS networks,
 		COUNT(asnmpi.snmp_id) AS totals,
 		SUM(CASE WHEN asnmpi.snmp_version=1 THEN 1 ELSE 0 END) AS v1entries,
 		SUM(CASE WHEN asnmpi.snmp_version=2 THEN 1 ELSE 0 END) AS v2entries,
 		SUM(CASE WHEN asnmpi.snmp_version=3 THEN 1 ELSE 0 END) AS v3entries
 		FROM automation_snmp AS asnmp
+		LEFT JOIN (
+			SELECT snmp_id, COUNT(*) AS networks
+			FROM automation_networks
+			GROUP BY snmp_id
+		) AS anw
+		ON asnmp.id=anw.snmp_id
 		LEFT JOIN automation_snmp_items AS asnmpi
 		ON asnmp.id=asnmpi.snmp_id
 		$sql_where
