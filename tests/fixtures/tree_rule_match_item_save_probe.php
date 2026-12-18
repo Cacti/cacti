@@ -13,6 +13,7 @@ namespace TreeRuleMatchItemSaveFixture;
  */
 
 require dirname(__DIR__, 2) . '/include/global_constants.php';
+require dirname(__DIR__) . '/Helpers/RequestCoverage.php';
 require dirname(__DIR__) . '/Helpers/SourceSlice.php';
 
 // argv[4] picks the form: match (the default), graph_rule_item or tree_rule_item
@@ -65,6 +66,10 @@ function db_fetch_cell_prepared(string $sql, array $params): int|string|false {
 		// a data query field the cache knows
 		return $params[0] === 'ifName' ? 'ifName' : false;
 	}
+	if (str_contains($sql, 'FROM automation_tree_rules')) {
+		// argv[5] is the leaf type of the rule, a Graph Rule by default
+		return $GLOBALS['argv'][5] ?? (string) TREE_ITEM_TYPE_GRAPH;
+	}
 	return 5;
 }
 
@@ -73,7 +78,8 @@ function cacti_automation_is_sensitive_host_field(string $field): bool {
 }
 
 function db_column_exists(string $table, string $column): bool {
-	return $table === 'host' && in_array($column, ['description', 'hostname', 'snmp_community'], true);
+	return ($table === 'host' && in_array($column, ['description', 'hostname', 'snmp_community'], true)) ||
+		($table === 'graph_templates_graph' && in_array($column, ['title', 'title_cache'], true));
 }
 
 function raise_message(mixed $id, mixed ...$args): void {

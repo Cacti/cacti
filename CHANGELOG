@@ -39,6 +39,29 @@ Cacti CHANGELOG
 -issue#10057: Duplicate a data query all or nothing, return U or a logged failure for SNMP calls the extension rejects, and poll a device whose hostname names its transport through the Net-SNMP binaries
 -issue#10063: Standardize the 1.2.x Pest 3 test suite, directory layout, parallel runner, and PHP 8.6 test compatibility
 -feature#8169: Add a CLI command to show Max average and Max peak on existing interface traffic graphs and their templates
+-issue: Accept a Script Server data source that reports 0 when creating graphs
+-issue: Accept the GTG title fields that a Graph Tree Rule match item offers
+-issue: Answer the time zone autocomplete without an SQL error for 4-byte characters
+-issue: Close the Graph Properties page with the footer and repair its table tag
+-issue: Count each network and item once on the SNMP Options list
+-issue: Create the Device - Uptime graph before the first poll of a device that answers its SNMP sysUpTimeInstance
+-issue: Draw New Graphs fields that a Data Source item leaves open inside the form so Create works
+-issue: Draw no SNMP item editor for an SNMP option that does not exist
+-issue: Escape device and graph names when the tree editor rebuilds its panes
+-issue: Give a tree made by add_tree.php the next sequence and a modified time, and report a failed save
+-issue: Keep splice_rrd.php from failing when the new RRDfile has an extra Data Source
+-issue: Keep the title of an aggregate graph rebuilt from its template
+-issue: Let every user with the Trees permission open and manage every tree again, whoever created it
+-issue: Mask SNMP credentials in the Data Source trace
+-issue: Place a tree item only in an existing tree, below one of its own items
+-issue: Refuse the automation rule item editor for an unknown rule type or missing rule
+-issue: Refuse to create an aggregate graph that skips every item
+-issue: Refuse web requests to script_server.php before it starts
+-issue: Say that another Boost run holds the lock instead of reporting retained work
+-issue: Show a valid item for missing ids in the Data Template, Graph Template item and CDEF item editors
+-issue: Start the configured number of collector processes on the main poller
+-issue: Stop poller_maintenance.php --force from removing Data Sources and graphs because their RRDfile is missing, which new and disabled Data Sources do not have yet
+-issue: Wrap long console submenu labels in every theme
 
 1.2.32
 -security#GHSA-227p-wv52-pjg5: Escape the spike-removal RRD path passed to the removespikes shell command

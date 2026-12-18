@@ -569,8 +569,15 @@ function item_edit() {
 	if (!isempty_request_var('id')) {
 		$template_item = db_fetch_row_prepared('SELECT *
 			FROM graph_templates_item
-			WHERE id = ?',
-			array(get_request_var('id')));
+			WHERE id = ?
+			AND graph_template_id = ?
+			AND local_graph_id = 0',
+			array(get_request_var('id'), get_request_var('graph_template_id')));
+
+		/* an item that does not exist, or is not an item of this template, opens as a new item */
+		if (!cacti_sizeof($template_item)) {
+			unset($template_item);
+		}
 	}
 
 	/* by default, select the LAST DS chosen to make everyone's lives easier */

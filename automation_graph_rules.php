@@ -505,7 +505,9 @@ function automation_graph_rules_item_edit() {
 	get_filter_request_var('rule_type');
 	/* ==================================================== */
 
-	global_item_edit(get_request_var('id'), get_request_var('item_id'), get_request_var('rule_type'));
+	if (!global_item_edit(get_request_var('id'), get_request_var('item_id'), get_request_var('rule_type'))) {
+		return;
+	}
 
 	form_hidden_box('rule_type', get_request_var('rule_type'), get_request_var('rule_type'));
 	form_hidden_box('id', (isset_request_var('id') ? get_request_var('id') : '0'), '');

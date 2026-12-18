@@ -49,6 +49,38 @@ test('a Graph Rule item with a data query field is saved', function () use ($sav
 		->and($result['messages'])->toBe([1]);
 });
 
+test('a Tree Rule match item on a GTG title column it offers is saved', function (string $field) use ($save): void {
+	$result = cacti_test_isolated_probe($save, ['1', $field, 'tree', 'match']);
+	expect($result['saved'])->toHaveCount(1)
+		->and($result['saved'][0]['field'])->toBe($field)
+		->and($result['messages'])->toBe([1])
+		->and($result['security'])->toBe([]);
+})->with(['gtg.title', 'gtg.title_cache']);
+
+test('a Tree Rule match item on an unknown GTG column is still refused', function () use ($save): void {
+	$result = cacti_test_isolated_probe($save, ['1', 'gtg.no_such_column', 'tree', 'match']);
+	expect($result['saved'])->toBe([])
+		->and($result['messages'])->toBe(['sql_injection']);
+});
+
+test('a Device Tree Rule match item on a GTG title column is refused', function (string $field) use ($save): void {
+	$result = cacti_test_isolated_probe($save, ['1', $field, 'tree', 'match', (string) TREE_ITEM_TYPE_HOST]);
+	expect($result['saved'])->toBe([])
+		->and($result['messages'])->toBe(['sql_injection']);
+})->with(['gtg.title', 'gtg.title_cache']);
+
+test('a Tree Rule match item on a GTG column name under another alias is refused', function (string $field) use ($save): void {
+	$result = cacti_test_isolated_probe($save, ['1', $field, 'tree', 'match']);
+	expect($result['saved'])->toBe([])
+		->and($result['messages'])->toBe(['sql_injection']);
+})->with(['title', 'h.title_cache', 'gt.title']);
+
+test('a Tree Rule match item on a device column is still saved', function () use ($save): void {
+	$result = cacti_test_isolated_probe($save, ['1', 'h.description', 'tree', 'match', (string) TREE_ITEM_TYPE_HOST]);
+	expect($result['saved'][0]['field'])->toBe('h.description')
+		->and($result['messages'])->toBe([1]);
+});
+
 /*
  * Tree Rule action items have no operation: each is one header level, built
  * as its own SELECT. An empty field becomes NULL AS source there, so it can

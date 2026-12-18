@@ -595,8 +595,6 @@ fs_write	./lib/rrdcleaner.php:629		$handle = fopen($copy, 'r+');
 fs_write	./lib/spikekill.php:893			return @file_put_contents($xmlfile, $output);
 fs_write	./package_import.php:108		if (file_put_contents($xmlfile, $_SESSION['sess_import_package']) === false) {
 fs_write	./package_import.php:417					file_put_contents($xmlfile, $data);
-fs_write	./script_server.php:49		define('STDIN', fopen('php://stdin', 'r'));
-fs_write	./script_server.php:50		define('STDOUT', fopen('php://stdout', 'w'));
 fs_write	./scripts/ss_net_snmp_disk_bytes.php:200			if (file_put_contents($temp, $data) === false || !rename($temp, $file)) {
 fs_write	./scripts/ss_net_snmp_disk_io.php:200			if (file_put_contents($temp, $data) === false || !rename($temp, $file)) {
 fs_write	./scripts/ss_webhits.php:72		$log = @fopen($log_path, 'rb');
@@ -693,8 +691,8 @@ header_redirect	./cache/realtime/index.php:25	header("Location:../index.php");
 header_redirect	./cache/spikekill/index.php:25	header("Location:../index.php");
 header_redirect	./cdef.php:160			header('Location: cdef.php?header=false&action=edit&id=' . (empty($cdef_id) ? get_nfilter_request_var('id') : $cdef_id));
 header_redirect	./cdef.php:175				header('Location: cdef.php?header=false&action=edit&id=' . get_request_var('cdef_id'));
-header_redirect	./cdef.php:205				header('Location: cdef.php?header=false&action=item_edit&cdef_id=' . get_nfilter_request_var('cdef_id') . '&id=' . (empty($cdef_item_id) ? get_nfilter_request_var('id') : $cdef_item_id) . (isset($cdef_item_types[get_request_var('type')]) ? '&type_select=' . get_request_var('type') : ''));
 header_redirect	./cdef.php:190				header('Location: cdef.php?header=false&action=edit&id=' . get_nfilter_request_var('cdef_id'));
+header_redirect	./cdef.php:205				header('Location: cdef.php?header=false&action=item_edit&cdef_id=' . get_nfilter_request_var('cdef_id') . '&id=' . (empty($cdef_item_id) ? get_nfilter_request_var('id') : $cdef_item_id) . (isset($cdef_item_types[get_request_var('type')]) ? '&type_select=' . get_request_var('type') : ''));
 header_redirect	./cdef.php:291			header('Location: cdef.php?header=false');
 header_redirect	./cdef.php:342			header('Location: cdef.php?header=false');
 header_redirect	./cdef.php:53			header('Location: cdef.php?action=edit&id=' . get_request_var('cdef_id'));
@@ -765,6 +763,7 @@ header_redirect	./data_source_profiles.php:246				header('Location: data_source_
 header_redirect	./data_source_profiles.php:274				header('Location: data_source_profiles.php?header=false&action=edit&id=' . get_request_var('profile_id'));
 header_redirect	./data_source_profiles.php:284			header('Location: data_source_profiles.php?header=false');
 header_redirect	./data_source_profiles.php:334			header('Location: data_source_profiles.php?header=false');
+header_redirect	./data_sources.php:1038				header('Location: data_sources.php?header=false');
 header_redirect	./data_sources.php:162				header('Location: data_sources.php?header=false&action=ds_edit&id=' . get_request_var('local_data_id'));
 header_redirect	./data_sources.php:323									header('Location: data_sources.php?header=false&action=ds_edit&id=' . (empty($local_data_id) ? get_filter_request_var('local_data_id') : $local_data_id) . '&host_id=' . get_request_var('host_id') . '&view_rrd=' . (isset_request_var('current_rrd') ? get_nfilter_request_var('current_rrd') : '0'));
 header_redirect	./data_sources.php:373			header('Location: data_sources.php?header=false&action=ds_edit&host_id=' . get_request_var('host_id') . '&new=1');
@@ -1089,13 +1088,13 @@ header_redirect	./utilities.php:45			header('Location: utilities.php?action=view
 header_redirect	./utilities.php:51			header('Location: utilities.php?header=false');exit;
 header_redirect	./vdef.php:150			header('Location: vdef.php?action=edit&header=false&id=' . (empty($vdef_id) ? get_request_var('id') : $vdef_id));
 header_redirect	./vdef.php:164				header('Location: vdef.php?header=false&action=edit&id=' . get_request_var('vdef_id'));
-header_redirect	./vdef.php:211				header('Location: vdef.php?action=item_edit&header=false&vdef_id=' . get_request_var('vdef_id') . '&id=' . (empty($vdef_item_id) ? get_request_var('id') : $vdef_item_id) . (array_key_exists($save['type'], $vdef_item_types) ? '&type_select=' . $save['type'] : ''));
 header_redirect	./vdef.php:194				header('Location: vdef.php?action=edit&header=false&id=' . get_request_var('vdef_id'));
+header_redirect	./vdef.php:211				header('Location: vdef.php?action=item_edit&header=false&vdef_id=' . get_request_var('vdef_id') . '&id=' . (empty($vdef_item_id) ? get_request_var('id') : $vdef_item_id) . (array_key_exists($save['type'], $vdef_item_types) ? '&type_select=' . $save['type'] : ''));
 header_redirect	./vdef.php:302			header('Location: vdef.php?header=false');
 header_redirect	./vdef.php:351			header('Location: vdef.php?header=false');
 header_redirect	./vdef.php:59			header('Location: vdef.php?header=false&action=edit&id=' . get_request_var('vdef_id'));
 header_redirect	./vdef.php:645		header('Location: vdef.php?action=edit&header=false&id=' . get_request_var('id'));
 header_redirect	./vdef.php:67			header('Location: vdef.php?header=false&action=edit&id=' . get_request_var('vdef_id'));
-xml_parse	./install/functions.php:674				$xmlget = simplexml_load_string($xml);
+xml_parse	./install/functions.php:674				$xmlget = simplexml_load_string($xml, 'SimpleXMLElement', LIBXML_NONET);
 xml_parse	./lib/import.php:537		$xmlget = simplexml_load_string($data);
 xml_parse	./lib/import.php:705		$xmlget = simplexml_load_string($xml);

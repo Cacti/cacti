@@ -16,12 +16,13 @@
  * Pins how cacti_authorize_is_admin() treats the System Administration realm
  * granted through a User Group. cacti_authorize_has_realm() counts a realm of
  * an enabled group, cacti_authorize_is_admin() reads only the user's own
- * realms, so a group administrator does not get the ownership bypass of
- * cacti_authorize_resource() for trees and reports.
+ * realms, so a group administrator does not get the administrator bypass of
+ * cacti_authorize_resource() for reports. Trees are managed by any holder of
+ * the Trees realm, granted to the user or an enabled group.
  *
- * Making the two agree would widen who may edit other users' trees and
- * reports, so it waits for a maintainer decision. These tests record the
- * current behaviour; change them together with that decision.
+ * Making the two agree would widen who may edit other users' reports, so it
+ * waits for a maintainer decision. These tests record the current behaviour;
+ * change them together with that decision.
  */
 
 namespace AuthorizeAdminGroupRealmTest;
@@ -51,8 +52,11 @@ function authorize_admin_db() : \PDO {
 		$pdo->exec('INSERT INTO user_auth_group_members VALUES (1, 3), (2, 4)');
 		$pdo->exec('INSERT INTO user_auth_group_realm VALUES (1, 1), (2, 1)');
 
-		// tree 10 belongs to user 5
+		// tree 10 belongs to user 5; user 6 holds the Trees realm itself and user 7 through group 1
 		$pdo->exec('INSERT INTO graph_tree VALUES (10, 5)');
+		$pdo->exec('INSERT INTO user_auth_realm VALUES (4, 6)');
+		$pdo->exec('INSERT INTO user_auth_group_members VALUES (1, 7)');
+		$pdo->exec('INSERT INTO user_auth_group_realm VALUES (1, 4)');
 	}
 
 	return $pdo;
@@ -76,8 +80,19 @@ test('System Administration granted by a group counts as the realm but not as ad
 		->and(cacti_authorize_is_admin(4))->toBeFalse();
 });
 
-test('only a user-level administrator may manage a tree owned by another user', function () : void {
+test('a user-level administrator, the owner or a holder of the Trees realm may manage a tree owned by another user', function () : void {
 	expect(cacti_authorize_resource(2, 10, 'graph_tree'))->toBeTrue()
-		->and(cacti_authorize_resource(3, 10, 'graph_tree'))->toBeFalse()
-		->and(cacti_authorize_resource(5, 10, 'graph_tree'))->toBeTrue();
+		->and(cacti_authorize_resource(5, 10, 'graph_tree'))->toBeTrue()
+		->and(cacti_authorize_resource(6, 10, 'graph_tree'))->toBeTrue()
+		->and(cacti_authorize_resource(7, 10, 'graph_tree'))->toBeTrue()
+		->and(cacti_authorize_resource(4, 10, 'graph_tree'))->toBeFalse();
 });
+
+test('no one may act on a tree that no longer exists', function (int $user_id) : void {
+	expect(cacti_authorize_resource($user_id, 11, 'graph_tree'))->toBeFalse();
+})->with(array(
+	'administrator'                     => array(2),
+	'owner of another tree'             => array(5),
+	'holder of the Trees realm'         => array(6),
+	'holder of the Trees realm by group' => array(7),
+));

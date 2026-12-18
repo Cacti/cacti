@@ -202,7 +202,10 @@ test('lib/functions.php escapes email_test() HTML output and redacts dsv_log() d
 
 	$dsvPos = strpos($source, 'function dsv_log(');
 	$dsvBody = substr($source, $dsvPos, 400);
-	expect($dsvBody)->toContain('cacti_redact_sensitive');
+	expect($dsvBody)->toContain('dsv_log_redact(');
+
+	$traced = dsv_log_redact(array('dbpass' => 'db-secret-1', 'snmp_community' => 'community-1', 'hostname' => 'router1'));
+	expect($traced)->toBe(array('dbpass' => '********', 'snmp_community' => '********', 'hostname' => 'router1'));
 });
 
 test('auth_changepassword.php validates ref host without untrusted gethostbyname() DNS lookup', function () use ($root) {

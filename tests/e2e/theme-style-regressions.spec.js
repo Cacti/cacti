@@ -786,3 +786,21 @@ test('linklight graph template item groups keep dark rows under light text', asy
         expect(await page.locator(selector).evaluate(textContrast), selector).toBeGreaterThanOrEqual(4.5);
     }
 });
+
+for (const theme of ['classic', 'dark', 'deepness', 'emerald', 'modern', 'paper-plane', 'paw', 'sunrise']) {
+    test(`${theme} wraps a long submenu label inside the console menu`, async ({ page }) => {
+        await stylesheet(page, `${theme}/main.css`);
+        await page.locator('body').evaluate(body => body.insertAdjacentHTML('beforeend',
+            '<div id="navigation" style="width:100px;overflow:hidden"><ul style="margin:0;padding:0"><li class="menuitem">' +
+            '<a class="menu_parent" href="#"><i class="menu_glyph fa fa-database"></i><span>Data Collection</span></a>' +
+            '<ul style="margin:0;padding:0"><li><a id="longItem" class="pic" href="#">Programme zur Datenabfrage</a></li></ul></li></ul></div>'));
+        const label = await page.locator('#longItem').evaluate(a => {
+            const text = document.createRange();
+            text.selectNodeContents(a);
+            const lines = new Set(Array.from(text.getClientRects(), rect => Math.round(rect.top)));
+            return { lines: lines.size, right: text.getBoundingClientRect().right, edge: document.getElementById('navigation').getBoundingClientRect().right };
+        });
+        expect(label.lines).toBeGreaterThan(1);
+        expect(label.right).toBeLessThanOrEqual(label.edge + 0.5);
+    });
+}
