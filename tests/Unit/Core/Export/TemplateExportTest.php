@@ -184,3 +184,24 @@ test('the template to export is labelled with the selected export type', functio
 	'Device Template' => array('host_template', 'Device Template to Export'),
 	'Graph Template'  => array('graph_template', 'Graph Template to Export'),
 ));
+
+test('a Data Template without its template data is refused before anything else is read', function () {
+	$verdict = cacti_import_export_probe(array(
+		'slice'     => array(array('lib/export.php', 'data_template_to_xml')),
+		'schema'    => array(
+			"CREATE TABLE data_template (id INTEGER PRIMARY KEY, name TEXT DEFAULT '')",
+			'CREATE TABLE data_template_data (id INTEGER PRIMARY KEY, data_template_id INTEGER, local_data_id INTEGER DEFAULT 0)',
+			"CREATE TABLE data_template_rrd (id INTEGER PRIMARY KEY, data_template_id INTEGER, local_data_id INTEGER DEFAULT 0, hash TEXT DEFAULT '')",
+			'CREATE TABLE data_input_data (data_template_data_id INTEGER, data_input_field_id INTEGER)',
+		),
+		'db'        => array('data_template' => array(array('id' => 1, 'name' => 'Orphan'))),
+		'globals'   => array('struct_data_source' => array(), 'struct_data_source_item' => array(), 'export_errors' => 0),
+		'strict'    => true,
+		'call'      => 'data_template_to_xml',
+		'arguments' => array(1),
+	));
+
+	expect($verdict['error'])->toBeNull()
+		->and($verdict['result'])->toBeNull()
+		->and(array_column($verdict['raised'], 0))->toBe(array(27));
+});
