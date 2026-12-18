@@ -58,11 +58,11 @@ function db_qstr(string $value) : string {
 }
 
 function db_fetch_cell(string $sql) : mixed {
-	return $GLOBALS['snmp_list_pdo']->query($sql)->fetchColumn();
+	return $GLOBALS['snmp_list_pdo']->query($sql)->fetchColumn(); // NOSONAR SQLite fixture, the SQL comes from the page under test
 }
 
 function db_fetch_assoc(string $sql) : array {
-	return $GLOBALS['snmp_list_pdo']->query($sql)->fetchAll(\PDO::FETCH_ASSOC);
+	return $GLOBALS['snmp_list_pdo']->query($sql)->fetchAll(\PDO::FETCH_ASSOC); // NOSONAR SQLite fixture, the SQL comes from the page under test
 }
 
 function html_start_box(mixed ...$args) : void {
