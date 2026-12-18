@@ -1592,7 +1592,10 @@ function utilities_view_logfile() {
 		} else {
 			$new_item = '';
 			while ($host_start) {
-				$host_end   = strpos($item, ']', $host_start);
+				$host_end = strpos($item, ']', $host_start);
+				if ($host_end === false) {
+					break;
+				}
 				$host_id    = substr($item, $host_start + 7, $host_end - ($host_start + 7));
 				$new_item  .= html_escape(substr($item, 0, $host_start + 7)) . "<a href='" . html_escape('host.php?action=edit&id=' . $host_id) . "'>" . html_escape(substr($item, $host_start + 7, $host_end - ($host_start + 7))) . '</a>';
 				$item       = substr($item, $host_end);
@@ -1601,7 +1604,10 @@ function utilities_view_logfile() {
 
 			$ds_start = strpos($item, 'DS[');
 			while ($ds_start) {
-				$ds_end    = strpos($item, ']', $ds_start);
+				$ds_end = strpos($item, ']', $ds_start);
+				if ($ds_end === false) {
+					break;
+				}
 				$ds_id     = substr($item, $ds_start + 3, $ds_end - ($ds_start + 3));
 				$new_item .= html_escape(substr($item, 0, $ds_start + 3)) . "<a href='" . html_escape('data_sources.php?action=ds_edit&id=' . $ds_id) . "'>" . html_escape(substr($item, $ds_start + 3, $ds_end - ($ds_start + 3))) . '</a>';
 				$item      = substr($item, $ds_end);

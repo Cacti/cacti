@@ -100,9 +100,9 @@ function midWinterNavigation(element) {
 	let helper   =  element.closest('div[class^="cactiConsoleNavigation"]').data('helper');
 	let rubric   =  $('.compact_nav_icon[data-helper="'+helper+'"]').html();
 
-	$('#navTitle .rubric').html( rubric );
-	$('#navTitle .category').html( category );
-	$('#navTitle .action').html( action );
+	$('#navTitle .rubric').html(typeof DOMPurify !== 'undefined' ? DOMPurify.sanitize(rubric) : '');
+	$('#navTitle .category').html(typeof DOMPurify !== 'undefined' ? DOMPurify.sanitize(category) : '');
+	$('#navTitle .action').html(typeof DOMPurify !== 'undefined' ? DOMPurify.sanitize(action) : '');
 }
 
 function updateNavigation() {

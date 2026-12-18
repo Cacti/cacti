@@ -243,7 +243,7 @@ switch (get_request_var('action')) {
 			WHERE Name LIKE ?
 			ORDER BY Name
 			LIMIT ' . read_config_option('autocomplete_rows'),
-			array('%' . get_filter_request_var('term', FILTER_DEFAULT) . '%')));
+			array('%' . str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), (string) get_filter_request_var('term', FILTER_DEFAULT)) . '%')));
 
 		break;
 	case 'ping':
@@ -1132,7 +1132,7 @@ function pollers() {
 
 	/* form the 'where' clause for our main sql query */
 	if (get_request_var('filter') != '') {
-		$sql_where = 'WHERE name LIKE ' . db_qstr('%' . get_request_var('filter') . '%');
+		$sql_where = 'WHERE name LIKE ' . db_qstr('%' . str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), get_request_var('filter')) . '%');
 	} else {
 		$sql_where = '';
 	}

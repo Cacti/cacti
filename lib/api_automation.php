@@ -2320,7 +2320,8 @@ function array_minus($big_array, $small_array) {
  * @return array List<string> The resulting string after the replacements have been made.
  */
 function automation_string_replace($search, $replace, $target) {
-	$repl = preg_replace('/' . $search . '/i', (string) $replace, (string) $target);
+	$escaped_search = preg_replace('/(?<!\\\\)\//', '\\/', (string) $search);
+	$repl = preg_replace('/' . $escaped_search . '/i', (string) $replace, (string) $target);
 
 	/* an invalid search pattern makes preg_replace() return null */
 	if ($repl === null) {

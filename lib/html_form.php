@@ -805,7 +805,7 @@ function form_text_box($form_name, $form_previous_value, $form_default_value, $f
 		print "<input type='$type' " . ($type == 'password' || $type == 'password_confirm' ? 'autocomplete="current-password"':'autocomplete="off"');
 	}
 
-	print ($title != '' ? ' title="' . $title . '"':'');
+	print ($title != '' ? ' title="' . html_escape($title) . '"':'');
 
 	if (isset($_SESSION['sess_error_fields'])) {
 		if (!empty($_SESSION['sess_error_fields'][$form_name])) {
@@ -827,7 +827,7 @@ function form_text_box($form_name, $form_previous_value, $form_default_value, $f
 	print " id='$form_name' " . ($placeholder != '' ? "placeholder='" . html_escape($placeholder) . "'":'') . " name='$form_name' size='$form_size'" . (!empty($form_max_length) ? " maxlength='$form_max_length'" : '') . " value='" . html_escape($form_previous_value) . "'>";
 
 	if ($type == 'masked') {
-		print " <button type='button' class='ui-button ui-corner-all ui-widget formUnmask' aria-controls='$form_name' aria-pressed='false' aria-label='" . trim(__esc('Show') . ' ' . $title) . "' title='" . __esc('Show') . "'><i class='fa fa-eye'></i></button>";
+		print " <button type='button' class='ui-button ui-corner-all ui-widget formUnmask' aria-controls='$form_name' aria-pressed='false' aria-label='" . trim(__esc('Show') . ' ' . html_escape($title)) . "' title='" . __esc('Show') . "'><i class='fa fa-eye'></i></button>";
 	}
 }
 
