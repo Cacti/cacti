@@ -68,21 +68,7 @@ function sig_handler($signo) {
 
 			/* online remote collectors share poller_time on the main database, so
 			 * only the processes and rows of this poller are ended and cleared */
-			$running_processes = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' *
-				FROM poller_time
-				WHERE poller_id = ?
-				AND end_time=\'0000-00-00 00:00:00\'',
-				array($poller_id), true, $poller_db_cnn_id);
-
-			if (cacti_sizeof($running_processes)) {
-				foreach($running_processes as $process) {
-					if (function_exists('posix_kill')) {
-						$logged_pid = cacti_process_pid_for_log($process['pid']);
-						cacti_log("WARNING: Termination poller process with pid '$logged_pid'", true, 'POLLER', POLLER_VERBOSITY_LOW);
-						cacti_process_kill($process['pid'], SIGTERM, 'POLLER');
-					}
-				}
-			}
+			poller_end_collectors($poller_id);
 
 			db_execute_prepared('DELETE FROM poller_time
 				WHERE poller_id = ?',
@@ -879,6 +865,9 @@ while ($poller_runs_completed < $poller_runs) {
 					if (($poller_start + MAX_POLLER_RUNTIME) < time()) {
 						cacti_log('Maximum runtime of ' . MAX_POLLER_RUNTIME . ' seconds exceeded. Exiting.', true, 'POLLER');
 
+						/* the next start is due within two seconds, so the data collectors are ended first */
+						poller_end_collectors($poller_id);
+
 						if (debounce_run_notification('poller_max_runtime:' . $poller_id, 0)) {
 							admin_email(__('Cacti System Warning'), __('Maximum runtime of %d seconds exceeded for poller id %d. Exiting.', MAX_POLLER_RUNTIME, $poller_id));
 						}
@@ -1180,6 +1169,107 @@ function poller_replicate_check() {
 			exec_background($command_string, $extra_args);
 		}
 	}
+}
+
+/**
+ * Ends the data collector processes of a poller that are listed as unfinished in poller_time, and
+ * clears their rows. They get SIGTERM, up to $grace seconds to end, and then SIGKILL. Used as part
+ * of Cacti's poller functionality.
+ *
+ * @param int $poller_id The poller ID.
+ * @param int|float $grace The most seconds to wait for the processes to end after SIGTERM.
+ * @param array $pids Further pids of data collectors of this poller, read earlier.
+ *
+ * @return void No value is returned.
+ */
+function poller_end_collectors($poller_id, $grace = 1, $pids = array()) {
+	global $poller_db_cnn_id;
+
+	$running = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' pid
+		FROM poller_time
+		WHERE poller_id = ?
+		AND end_time=\'0000-00-00 00:00:00\'',
+		array($poller_id), true, $poller_db_cnn_id);
+
+	$pids = array_unique(array_merge($pids, array_column((array) $running, 'pid')));
+
+	if (function_exists('posix_kill')) {
+		foreach ($pids as $pid) {
+			$logged_pid = cacti_process_pid_for_log($pid);
+			cacti_log("WARNING: Termination poller process with pid '$logged_pid'", true, 'POLLER', POLLER_VERBOSITY_LOW);
+		}
+	}
+
+	foreach (poller_end_processes($pids, $grace) as $pid) {
+		$logged_pid = cacti_process_pid_for_log($pid);
+		cacti_log("WARNING: Poller process with pid '$logged_pid' did not end and was killed", true, 'POLLER', POLLER_VERBOSITY_LOW);
+	}
+
+	db_execute_prepared('DELETE FROM poller_time
+		WHERE poller_id = ?
+		AND end_time = \'0000-00-00 00:00:00\'',
+		array($poller_id), true, $poller_db_cnn_id);
+}
+
+/**
+ * Sends SIGTERM to processes, waits up to $grace seconds for them to end, and sends SIGKILL to the
+ * ones still running. Used as part of Cacti's poller functionality.
+ *
+ * @param array $pids The pids of the processes.
+ * @param int|float $grace The most seconds to wait after SIGTERM.
+ *
+ * @return array The pids that were still running and were sent SIGKILL.
+ */
+function poller_end_processes($pids, $grace) {
+	$running = array();
+
+	foreach ($pids as $pid) {
+		if (cacti_process_kill($pid, SIGTERM, 'POLLER')) {
+			$running[] = (int) $pid;
+		}
+	}
+
+	$deadline = microtime(true) + $grace;
+	$running  = poller_processes_running($running);
+
+	while (cacti_sizeof($running) && microtime(true) < $deadline) {
+		usleep(50000);
+
+		$running = poller_processes_running($running);
+	}
+
+	foreach ($running as $pid) {
+		cacti_process_kill($pid, SIGKILL, 'POLLER');
+	}
+
+	return $running;
+}
+
+/**
+ * Returns the processes that are still running. One that has ended but has not yet been reaped by
+ * its parent is not. Used as part of Cacti's poller functionality.
+ *
+ * @param array $pids The pids of the processes.
+ *
+ * @return array The pids of the processes still running.
+ */
+function poller_processes_running($pids) {
+	$running = array();
+
+	foreach ($pids as $pid) {
+		if (!cacti_process_signalable($pid)) {
+			continue;
+		}
+
+		$stat = @file_get_contents('/proc/' . $pid . '/stat');
+
+		/* the state follows the command name, which can hold spaces and parentheses */
+		if ($stat === false || strrpos($stat, ')') === false || substr(ltrim(substr($stat, strrpos($stat, ')') + 1)), 0, 1) !== 'Z') {
+			$running[] = $pid;
+		}
+	}
+
+	return $running;
 }
 
 /**

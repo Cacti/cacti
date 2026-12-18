@@ -92,6 +92,13 @@ register_shutdown_function(function () {
 	)) . PHP_EOL;
 });
 
-\cacti_fixture_source_function(dirname(__DIR__, 2) . '/poller.php', 'sig_handler', __NAMESPACE__);
+/* the stand-in pids name no process, so none is left for SIGKILL */
+function cacti_process_signalable($pid, $permission_denied_is_alive = true) {
+	return false;
+}
+
+foreach (array('sig_handler', 'poller_end_collectors', 'poller_end_processes', 'poller_processes_running') as $function) {
+	\cacti_fixture_source_function(dirname(__DIR__, 2) . '/poller.php', $function, __NAMESPACE__);
+}
 
 sig_handler(SIGTERM);
