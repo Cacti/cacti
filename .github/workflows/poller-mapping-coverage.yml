@@ -13,6 +13,11 @@ on:
       - 'tests/fixtures/Core/Poller/KilledProcessDbConnection.php'
       - 'tests/Unit/DataCollection/Poller/TimeoutKillRegistrantTest.php'
       - 'tests/fixtures/Core/Poller/TimeoutKillRegistrant.php'
+      - 'tests/Unit/DataCollection/Cmd/CmdPreviousHostFlushDebugTest.php'
+      - 'tests/Unit/DataCollection/Poller/PollerMaxThreadsTest.php'
+      - 'tests/Unit/DataCollection/Poller/ExecPollPhpBinaryTest.php'
+      - 'tests/Unit/DataCollection/Poller/ResourceCacheUnreadablePluginTest.php'
+      - 'tests/Unit/DataCollection/Poller/ReplicateOutSettingsSelectionTest.php'
       - 'tests/fixtures/Core/Poller/ProcessRegistryMariaDb.php'
       - 'tests/fixtures/Core/EscapingSinks.php'
       - 'tests/fixtures/Core/RrdInfoHtmlEscape.php'
@@ -88,6 +93,20 @@ jobs:
           php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=../phpunit-changed.xml --coverage-clover=../coverage-changed.xml
           php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=../phpunit-changed.xml Unit/DataCollection/Poller/CollectorResourceContentsTest.php
           php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=../phpunit-changed.xml Unit/Core/LoginRealmBindingTest.php
+          php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=../phpunit-changed.xml \
+            Unit/Core/RemoteAgent/RemoteAgentPollForDataTest.php \
+            Unit/DataCollection/Poller/PollerCommandsDebugTest.php \
+            Unit/Security/Shell/PollerChildArgumentsTest.php \
+            Unit/Core/PollerMaintenanceTasksTest.php \
+            Unit/Ui/Pollers/CollectorPageActionsTest.php \
+            Unit/Security/Auth/PollerDatabaseSettingsRealmTest.php
+          # tests that load unchanged poller code from temporary files run only here, without
+          # --coverage-clover, so the request coverage report keeps and maps their lines
+          php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest --configuration=../phpunit-changed.xml \
+            Unit/DataCollection/Cmd/CmdPreviousHostFlushDebugTest.php \
+            Unit/DataCollection/Poller/PollerMaxThreadsTest.php \
+            Unit/DataCollection/Poller/ExecPollPhpBinaryTest.php \
+            Unit/DataCollection/Poller/ResourceCacheUnreadablePluginTest.php
       - name: Exercise data query discovery and reindex contracts
         working-directory: tests
         env:

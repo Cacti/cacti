@@ -1,0 +1,140 @@
+name: Unit suite
+
+on:
+  push:
+    branches: [1.2.x]
+  pull_request:
+    branches: [1.2.x]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unit-suite-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shard:
+    # Every file under tests/Unit runs here, once, in its own process. Other
+    # workflows keep only the Unit files they need for a coverage gate.
+    name: PHP ${{ matrix.php }} shard ${{ matrix.shard }}/4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.6']
+        shard: [0, 1, 2, 3]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          extensions: intl, mysqli, pdo_mysql, pdo_sqlite, gd, ldap, gmp, xml, curl, mbstring, sockets, pcntl, posix, snmp
+
+      - name: Setup Node 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Install git and RRDtool
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends git rrdtool
+
+      - name: Allow an unprivileged DNS test server
+        run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=53
+
+      - name: Install test dependencies
+        run: composer install --working-dir=tests --prefer-dist --no-progress --no-interaction
+
+      - name: Run this shard, one process per test file
+        working-directory: tests
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARD_COUNT: '4'
+          FILE_TIMEOUT: '120'
+          RRDTOOL_BINARY: /usr/bin/rrdtool
+          RRDTOOL_TEST_BINARY: /usr/bin/rrdtool
+        run: |
+          set -euo pipefail
+          all_files="$(find Unit -name '*Test.php' | LC_ALL=C sort)"
+          if [ -z "${all_files}" ]; then
+            echo "::error::No test files found under tests/Unit"
+            exit 1
+          fi
+          mapfile -t files < <(awk -v s="${SHARD}" -v n="${SHARD_COUNT}" '(NR - 1) % n == s' <<< "${all_files}")
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::Shard ${SHARD} has no test files"
+            exit 1
+          fi
+          echo "This shard runs ${#files[@]} test files"
+          failed=()
+          skipped=()
+          log="$(mktemp)"
+          for file in "${files[@]}"; do
+            rc=0
+            timeout -k 10 "${FILE_TIMEOUT}" vendor/bin/pest --configuration=phpunit.xml --colors=never "${file}" > "${log}" 2>&1 || rc=$?
+            reason=''
+            summary="$(grep '^ *Tests: ' "${log}" || true)"
+            if [ "${rc}" -ne 0 ]; then
+              reason="exit code ${rc}"
+              case "${rc}" in
+                124) reason="${reason}: timed out after ${FILE_TIMEOUT}s" ;;
+                137) reason="${reason}: killed after the timeout grace period" ;;
+                255) reason="${reason}: PHP fatal error or exit(255)" ;;
+              esac
+            elif [ -z "${summary}" ]; then
+              reason='no "Tests:" summary line, so no test ran to completion (empty file or exit() inside a test)'
+            elif [[ "${summary}" != *passed* ]]; then
+              skipped+=("${file}: ${summary#"${summary%%[![:space:]]*}"}")
+            fi
+            if [ -n "${reason}" ]; then
+              echo "FAIL ${file} (${reason})"
+              echo "::group::Output of ${file} (${reason})"
+              cat "${log}"
+              echo "::endgroup::"
+              failed+=("${file} (${reason})")
+            else
+              echo "ok   ${file}"
+            fi
+          done
+          if [ "${#skipped[@]}" -gt 0 ]; then
+            {
+              echo "### Unit test files where no test passed (PHP ${{ matrix.php }}, shard ${SHARD})"
+              printf -- '- %s\n' "${skipped[@]}"
+            } >> "${GITHUB_STEP_SUMMARY}"
+          fi
+          if [ "${#failed[@]}" -gt 0 ]; then
+            {
+              echo "### Failed unit test files (PHP ${{ matrix.php }}, shard ${SHARD})"
+              printf -- '- %s\n' "${failed[@]}"
+            } >> "${GITHUB_STEP_SUMMARY}"
+            echo "${#failed[@]} of ${#files[@]} test files failed:"
+            printf '  %s\n' "${failed[@]}"
+            exit 1
+          fi
+
+  unit:
+    name: Unit suite (all shards)
+    needs: shard
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every shard to pass
+        env:
+          SHARD_RESULT: ${{ needs.shard.result }}
+        run: |
+          set -euo pipefail
+          echo "Shard result: ${SHARD_RESULT}"
+          [ "${SHARD_RESULT}" = 'success' ]

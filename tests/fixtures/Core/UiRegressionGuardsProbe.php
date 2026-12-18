@@ -463,10 +463,10 @@ $realms = $GLOBALS['probe_calls'];
 /* ---------- color template color removal confirmation ---------- */
 
 $pdo->exec('CREATE TABLE color_templates (color_template_id INTEGER, name TEXT)');
-$pdo->exec('CREATE TABLE color_template_items (color_template_item_id INTEGER, color_id INTEGER)');
+$pdo->exec('CREATE TABLE color_template_items (color_template_item_id INTEGER, color_template_id INTEGER, color_id INTEGER)');
 $pdo->exec('CREATE TABLE colors (id INTEGER, hex TEXT)');
 $pdo->exec("INSERT INTO color_templates VALUES (4, 'Probe Template')");
-$pdo->exec('INSERT INTO color_template_items VALUES (9, 2)');
+$pdo->exec('INSERT INTO color_template_items VALUES (9, 4, 2)');
 $pdo->exec("INSERT INTO colors VALUES (2, 'FF0000')");
 
 cacti_fixture_source_function($root . '/color_templates_items.php', 'aggregate_color_item_remove_confirm', '');

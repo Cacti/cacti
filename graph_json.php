@@ -186,25 +186,31 @@ if ($config['poller_id'] == 1 || read_config_option('storage_location')) {
 	}
 
 	$output = call_remote_data_collector(1, $url);
+
+	/* drop anything the page printed along the way, as the local graph does */
+	ob_end_clean();
 }
 
-$output = trim($output);
+$output = is_string($output) ? trim($output) : '';
 $oarray = array('type' => $gtype, 'local_graph_id' => get_request_var('local_graph_id'), 'rra_id' => $rra_id);
 
 // Check if we received back something populated from rrdtool
-if ($output !== false && $output != '' && strpos($output, 'image = ') !== false) {
-	// Find the beginning of the image definition row
-	$image_begin_pos  = strpos($output, 'image = ');
-	// Find the end of the line of the image definition row, after this the raw image data will come
-	$image_data_pos   = strpos($output, "\n" , $image_begin_pos) + 1;
+$image_begin_pos = ($output != '') ? strpos($output, 'image = ') : false;
+// Find the end of the line of the image definition row, after this the raw image data will come
+$image_data_pos  = ($image_begin_pos !== false) ? strpos($output, "\n", $image_begin_pos) : false;
+
+if ($image_data_pos !== false) {
 	// Insert the raw image data to the array
-	$oarray['image']  = base64_encode(substr($output, $image_data_pos));
+	$oarray['image']  = base64_encode(substr($output, $image_data_pos + 1));
 
 	// Parse and populate everything before the image definition row
-	$header_lines = explode("\n", substr($output, 0, $image_begin_pos - 1));
+	$header_lines = explode("\n", $image_begin_pos > 0 ? substr($output, 0, $image_begin_pos - 1) : '');
 	foreach ($header_lines as $line) {
 		$parts = explode(' = ', $line);
-		$oarray[$parts[0]] = trim($parts[1]);
+
+		if (isset($parts[1])) {
+			$oarray[$parts[0]] = trim($parts[1]);
+		}
 	}
 } else {
 	/* image type now png */
@@ -236,7 +242,7 @@ if ($output !== false && $output != '' && strpos($output, 'image = ') !== false)
 		$image = rrdtool_create_error_image($error);
 	}
 
-	if (isset($graph_data_array['graph_width'])) {
+	if (isset($graph_data_array['graph_width']) && isset($graph_data_array['graph_height'])) {
 		if (isset($graph_data_array['graph_nolegend'])) {
 			$oarray['image_width']  = round($graph_data_array['graph_width']  * 1.24, 0);
 			$oarray['image_height'] = round($graph_data_array['graph_height'] * 1.45, 0);

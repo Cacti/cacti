@@ -38,9 +38,9 @@ require_once __DIR__ . '/../../../../lib/poller.php';
 function poller_pid_branch_scenario($row, $procs, $action) {
 	$library = dirname(__DIR__, 4) . '/lib/poller.php';
 
-	/* rows are read with SELECT *, so each carries the id it is retired by */
+	/* rows are read with SELECT *, so each carries the id and task it is retired by */
 	if (is_array($row) && count($row)) {
-		$row += array('id' => 1);
+		$row += array('id' => 1, 'tasktype' => 'poller', 'taskname' => 'test', 'taskid' => 0);
 	}
 
 	foreach ($procs as $index => $proc) {

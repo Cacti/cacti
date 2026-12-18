@@ -38,6 +38,9 @@ require_once($config['base_path'] . '/lib/dsstats.php');
 require_once($config['base_path'] . '/lib/rrdcheck.php');
 require_once($config['base_path'] . '/lib/rrd.php');
 
+/* seconds a launched child may take to bootstrap and register before the parent presumes it lost */
+define('BOOST_CHILD_START_GRACE', 60);
+
 /* get the boost polling cycle */
 $max_run_duration = read_config_option('boost_rrd_update_max_runtime');
 
@@ -1009,6 +1012,7 @@ function boost_drain_archive($table) {
 	}
 
 	cacti_log('INFO: Boost spawning child processes for oldest archive ' . $table . '.', true, 'BOOST');
+	$launch_time       = time();
 	$expected_children = boost_launch_children();
 
 	if ($expected_children < 1) {
@@ -1028,6 +1032,16 @@ function boost_drain_archive($table) {
 		if ($running_children === 0) {
 			if ($completed_children >= $expected_children) {
 				break;
+			}
+
+			/* a launched child only becomes visible once it has bootstrapped and registered */
+			if (time() - $launch_time < BOOST_CHILD_START_GRACE) {
+				boost_debug(sprintf('Waiting for %s of %s launched children to register.',
+					$expected_children - $completed_children,
+					$expected_children));
+				sleep(2);
+
+				continue;
 			}
 
 			cacti_log('WARNING: Boost child exited without recording completion; retaining archive table ' . $table . '.', true, 'BOOST');
@@ -1216,7 +1230,6 @@ function boost_output_rrd_data($child) {
 
 	$rrd_updates       = 0;
 	$processed_rows    = 0;
-	$rrdtool_pipe      = rrd_init(true, true);
 	$runtime_exceeded  = false;
 
 	if (!boost_is_valid_archive_table($archive_table) || !boost_dynamic_table_exists_uncached($archive_table)) {
@@ -1226,12 +1239,10 @@ function boost_output_rrd_data($child) {
 	}
 
 	if ($range_start <= 0 || $range_end < $range_start) {
-		if (is_resource($rrdtool_pipe) || is_array($rrdtool_pipe)) {
-			rrd_close($rrdtool_pipe);
-		}
-
 		return 0;
 	}
+
+	$rrdtool_pipe = rrd_init(true, true);
 
 	if (!is_resource($rrdtool_pipe) && !is_array($rrdtool_pipe)) {
 		cacti_log('ERROR: Boost could not initialize an acknowledged RRDtool worker.', true, 'BOOST');
@@ -1669,7 +1680,7 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 								cacti_log("Parsed MULTI output field '" . $matches[0] . ':' . $field . "' [map " . $matches[0] . '->' . $field . ']', true, 'BOOST', ($debug ? POLLER_VERBOSITY_NONE:POLLER_VERBOSITY_HIGH));
 
 								if (trim(read_config_option('path_boost_log')) != '') {
-									print "DEBUG: Parsed MULTI output field in path 1 '" . $matches[0] . "' [map " . $field . '->' . $field . ']' . PHP_EOL;
+									print "DEBUG: Parsed MULTI output field in path 1 '" . $matches[0] . "' [map " . $matches[0] . '->' . $field . ']' . PHP_EOL;
 								}
 
 								$rrd_tmpl .= ($rrd_tmpl != '' ? ':':'') . $field;
@@ -1711,7 +1722,7 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 										cacti_log("Parsed MULTI output field in path 2 '" . $matches[0] . ':' . $matches[1] . "' [map " . $matches[0] . '->' . $field . ']', true, 'BOOST', ($debug ? POLLER_VERBOSITY_NONE:POLLER_VERBOSITY_HIGH));
 
 										if (trim(read_config_option('path_boost_log')) != '') {
-											print "DEBUG: Parsed MULTI output field '" . $matches[0] . "' [map " . $matches[1] . '->' . $field . ']' . PHP_EOL;
+											print "DEBUG: Parsed MULTI output field '" . $matches[0] . "' [map " . $matches[0] . '->' . $field . ']' . PHP_EOL;
 										}
 
 										$rrd_tmpl .= ($rrd_tmpl != '' ? ':':'') . $field;
@@ -1729,12 +1740,8 @@ function boost_process_local_data_ids($child, $rrdtool_pipe) {
 										$buflen += 2;
 									}
 
-									if (trim(read_config_option('path_boost_log')) != '') {
-										print "DEBUG: Parsed MULTI output field '" . $matches[0] . "' [map " . $matches[1] . '->' . $nt_rrd_field_names[$matches[1]] . ']' . PHP_EOL;
-									}
+									$vals_in_buffer++;
 								}
-
-								$vals_in_buffer++;
 							}
 						}
 					}

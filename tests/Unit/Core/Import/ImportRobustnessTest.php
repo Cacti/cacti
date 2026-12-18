@@ -365,3 +365,33 @@ test('a new profile is given to every Data Template that refers to it', function
 	expect(array_map(fn ($row) => array((int) $row['data_source_profile_id'], (int) $row['rrd_step']), $verdict['tables']['data_template_data']))
 		->toBe(array(array(1, 60), array(1, 60), array(9, 300)));
 });
+
+test('the details of a Package are read only from the path given', function () {
+	$package = cacti_test_signed_package(array('scripts/a' => 'x'));
+
+	try {
+		/* the name is found on the include path only */
+		$verdict = cacti_import_export_probe(array(
+			'slice'        => cacti_test_package_reader_slices(),
+			'include_path' => dirname($package['file']),
+			'strict'       => true,
+			'call'         => 'import_package_get_details',
+			'arguments'    => array(basename($package['file'])),
+		));
+
+		$found = cacti_import_export_probe(array(
+			'slice'     => cacti_test_package_reader_slices(),
+			'strict'    => true,
+			'call'      => 'import_package_get_details',
+			'arguments' => array($package['file']),
+		));
+	} finally {
+		unlink($package['file']);
+	}
+
+	expect($verdict['error'])->toBeNull()
+		->and($verdict['result'])->toBe(array('public_key' => ''))
+		->and($found['error'])->toBeNull()
+		->and($found['result']['name'])->toBe('Demo')
+		->and($found['result']['public_key'])->toBe($package['public_key']);
+});

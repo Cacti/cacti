@@ -318,14 +318,18 @@ function form_save() {
 		if (!is_error_message()) {
 			$local_graph_id = sql_save($save1, 'graph_local');
 
-			/**
-			 * Save the last time a graph was created/updated
-			 * for Caching.
-			 */
-			set_config_option('time_last_change_graph', time());
+			if ($local_graph_id) {
+				/**
+				 * Save the last time a graph was created/updated
+				 * for Caching.
+				 */
+				set_config_option('time_last_change_graph', time());
+			} else {
+				raise_message(2);
+			}
 		}
 
-		if (!is_error_message()) {
+		if (!is_error_message() && !empty($local_graph_id)) {
 			$save2['local_graph_id'] = $local_graph_id;
 			$graph_templates_graph_id = sql_save($save2, 'graph_templates_graph');
 
@@ -346,7 +350,7 @@ function form_save() {
 			}
 		}
 
-		if (!is_error_message()) {
+		if (!is_error_message() && !empty($local_graph_id)) {
 			$lg_template_id = db_fetch_cell_prepared('SELECT graph_template_id
 				FROM graph_local
 				WHERE id = ?',
@@ -1387,7 +1391,8 @@ function form_actions() {
 
 					if ($data_query > 0) {
 						$data_query_info = get_data_query_array($data_query);
-						foreach($data_query_info['fields'] as $field_name => $field_array) {
+						/* a Data Query whose XML file can not be read has no fields */
+						foreach($data_query_info['fields'] ?? array() as $field_name => $field_array) {
 							if ($field_array['direction'] == 'input' || $field_array['direction'] == 'input-output') {
 								$helper_string .= ($helper_string != '' ? ', ':'') . '|query_' . $field_name . '|';
 							}

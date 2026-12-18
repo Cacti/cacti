@@ -104,7 +104,7 @@ function aggregate_color_item_form_save() {
 		foreach ($items as $item) {
 			/* generate a new sequence if needed */
 			if (empty($sequence)) {
-				$sequence = get_next_sequence($sequence, 'sequence', 'color_template_items', 'color_template_id=' . get_nfilter_request_var('color_template_id'), 'color_template_id');
+				$sequence = get_next_sequence($sequence, 'sequence', 'color_template_items', 'color_template_id = ?', 'color_template_id', array(get_request_var('color_template_id')));
 			}
 
 			$save['color_template_item_id'] = html_escape_request_var('color_template_item_id');
@@ -303,8 +303,9 @@ function aggregate_color_item_remove_confirm() {
 
 	$color_item = db_fetch_row_prepared('SELECT *
 		FROM color_template_items
-		WHERE color_template_item_id = ?',
-		array(get_request_var('color_id')));
+		WHERE color_template_item_id = ?
+		AND color_template_id = ?',
+		array(get_request_var('color_id'), get_request_var('id')));
 
 	if (!cacti_sizeof($template) || !cacti_sizeof($color_item)) {
 		raise_message('color_item_not_found', __('Color Template or Item not found.'), MESSAGE_LEVEL_ERROR);
@@ -409,8 +410,9 @@ function aggregate_color_item_edit() {
 	if (isset_request_var('color_template_item_id') && (get_request_var('color_template_item_id') > 0)) {
 		$template_item = db_fetch_row_prepared('SELECT *
 			FROM color_template_items
-			WHERE color_template_item_id = ?',
-			array(get_request_var('color_template_item_id')));
+			WHERE color_template_item_id = ?
+			AND color_template_id = ?',
+			array(get_request_var('color_template_item_id'), get_request_var('color_template_id')));
 	}
 
 	if (!cacti_sizeof($template) || (isset($template_item) && !cacti_sizeof($template_item))) {

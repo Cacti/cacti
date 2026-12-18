@@ -35,13 +35,13 @@ function exec_background($filename, $args = '', $redirect_args = '') : void {
 	$GLOBALS['poller_child_capture'][] = [$filename, $args];
 }
 
-test('command children preserve a quoted checkout path and one numeric host argument', function ($host, $expected, $debug) {
-	global $config, $seebug;
+test('command children preserve a quoted checkout path and one numeric host argument', function ($host, $expected, $with_debug) {
+	global $config, $debug;
 	$old_config = $config;
-	$old_debug = $seebug ?? null;
+	$old_debug = $debug ?? null;
 	try {
 		$config = ['base_path' => "/fixture/path with ' quote", 'cacti_server_os' => 'unix'];
-		$seebug = $debug;
+		$debug = $with_debug;
 		$GLOBALS['poller_child_capture'] = [];
 		commands_launch_child($host);
 		expect($GLOBALS['poller_child_capture'])->toHaveCount(1);
@@ -52,10 +52,10 @@ test('command children preserve a quoted checkout path and one numeric host argu
 
 		expect($binary)->toBe('/fixture/php')
 			->and($status)->toBe(0)
-			->and($received)->toBe(array_merge([$config['base_path'] . '/poller_commands.php', '--child=' . $expected], $debug ? ['--debug'] : []));
+			->and($received)->toBe(array_merge([$config['base_path'] . '/poller_commands.php', '--child=' . $expected], $with_debug ? ['--debug'] : []));
 	} finally {
 		$config = $old_config;
-		$seebug = $old_debug;
+		$debug = $old_debug;
 		unset($GLOBALS['poller_child_capture']);
 	}
 })->with([[7, 7, false], ['7 trailing text', 7, true], ['nonnumeric', 0, false], [-1, -1, true]]);

@@ -173,6 +173,12 @@ function api_tree_copy_node($tree_id, $node_id, $new_parent, $new_position) {
 
 	$id = sql_save($save, 'graph_tree_items');
 
+	if (empty($id)) {
+		cacti_log("ERROR: Unable to save the tree item in TreeID: '$tree_id', Function copy_node", false);
+		http_response_code(500);
+		return;
+	}
+
 	api_tree_sort_branch($id, $tree_id, true, false);
 
 	/**
@@ -292,6 +298,12 @@ function api_tree_create_node($tree_id, $node_id, $position, $title = '') {
 	$save['title']              = $title;
 
 	$id = sql_save($save, 'graph_tree_items');
+
+	if (empty($id)) {
+		cacti_log("ERROR: Unable to save the tree item in TreeID: '$tree_id', Function create_node", false);
+		http_response_code(500);
+		return;
+	}
 
 	api_tree_sort_branch($id, $tree_id, true, false);
 
@@ -440,7 +452,19 @@ function api_tree_delete_node($tree_id, $node_id) {
 	$data  = api_tree_parse_node_data($node_id);
 
 	if (isset($data['leaf_id']) && $data['leaf_id'] > 0) {
-		if ($data['host'] == 0 && $data['graph'] == 0 && $data['site'] == 0) {
+		/* the stored row, not the type tags in the submitted node id, decides
+		 * whether the node is a branch whose content goes with it */
+		$item = db_fetch_row_prepared('SELECT host_id, local_graph_id, site_id
+			FROM graph_tree_items
+			WHERE graph_tree_id = ?
+			AND id = ?',
+			array($tree_id, $data['leaf_id']));
+
+		if (!cacti_sizeof($item)) {
+			return;
+		}
+
+		if ($item['host_id'] == 0 && $item['local_graph_id'] == 0 && $item['site_id'] == 0) {
 			api_tree_delete_node_content($tree_id, $data['leaf_id'], false);
 		}
 

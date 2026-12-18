@@ -63,12 +63,15 @@ $networks = array_rekey(db_fetch_assoc('SELECT an.id, an.name
 
 set_default_action();
 
+/* process_request_vars() stores the filter with set_request_var(), which also writes it into $_POST */
+$network_posted = isset($_POST['network']);
+
 process_request_vars();
 
 switch(get_request_var('action')) {
 	case 'purge':
 		csrf_require_post();
-		purge_discovery_results();
+		purge_discovery_results($network_posted);
 
 		break;
 	case 'actions':
@@ -650,7 +653,7 @@ function draw_filter() {
 				loadPageUsingPost('automation_devices.php', {
 					header: false,
 					action: 'purge',
-					network_id: $('#network').val()
+					network: $('#network').val()
 				}, 'main');
 			});
 
@@ -745,7 +748,16 @@ function export_discovery_results() {
  *
  * @return void No value is returned.
  */
-function purge_discovery_results() {
+function purge_discovery_results($network_posted) {
+	/* the stored filter may be Any from another tab, so purge only the network the button posted */
+	if (!$network_posted) {
+		raise_message('purge_network_missing', __('No Network was selected to Purge.'), MESSAGE_LEVEL_ERROR);
+
+		header('Location: automation_devices.php?header=false');
+
+		exit;
+	}
+
 	get_filter_request_var('network');
 
 	if (get_request_var('network') > 0) {

@@ -65,7 +65,7 @@ function rrdcheck_display_problems() {
 	global $config, $item_rows;
 
 	/* suppress warnings */
-	error_reporting(0);
+	$reporting = error_reporting(0);
 
 	/* ================= input validation and session storage ================= */
 	$filters = array(
@@ -223,8 +223,8 @@ function rrdcheck_display_problems() {
 
 	form_end();
 
-	/* restore original error handler */
-	restore_error_handler();
+	/* restore the original error reporting */
+	error_reporting($reporting);
 }
 
 
