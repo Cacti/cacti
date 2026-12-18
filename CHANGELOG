@@ -46,14 +46,20 @@ Cacti CHANGELOG
 -issue: Count each network and item once on the SNMP Options list
 -issue: Create the Device - Uptime graph before the first poll of a device that answers its SNMP sysUpTimeInstance
 -issue: Draw New Graphs fields that a Data Source item leaves open inside the form so Create works
+-issue: Draw New Graphs without fields or PHP warnings for a posted Graph Template or data query graph that does not exist
+-issue: Draw a graph item that does not exist as a new item in the graph item editor without a PHP warning
 -issue: Draw no SNMP item editor for an SNMP option that does not exist
 -issue: Escape device and graph names when the tree editor rebuilds its panes
 -issue: Give a tree made by add_tree.php the next sequence and a modified time, and report a failed save
 -issue: Keep splice_rrd.php from failing when the new RRDfile has an extra Data Source
+-issue: Keep the New Graphs Graph Type and Set Default controls working on a fully loaded page, and save the default of the data query whose button was pressed
+-issue: Keep the original Graph Templates and Data Query mappings intact when a Device Template clone copies a Data Query
 -issue: Keep the title of an aggregate graph rebuilt from its template
 -issue: Let every user with the Trees permission open and manage every tree again, whoever created it
 -issue: Mask SNMP credentials in the Data Source trace
 -issue: Place a tree item only in an existing tree, below one of its own items
+-issue: Refuse a device, graph or site that does not exist when the tree editor copies it onto a tree
+-issue: Refuse a report interval the schedule does not know, and name a stored one Invalid in the report list
 -issue: Refuse the automation rule item editor for an unknown rule type or missing rule
 -issue: Refuse to create an aggregate graph that skips every item
 -issue: Refuse web requests to script_server.php before it starts
