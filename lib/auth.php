@@ -1298,6 +1298,29 @@ function is_device_allowed($device_id, $user_id = 0) {
 }
 
 /**
+ * Returns what a page shows for a device: the column of the device, or
+ * 'Restricted' when the current user may not view the device. A user who may
+ * view every device sees the column as stored, also for a device that their
+ * settings hide as disabled, and nothing for a device that does not exist.
+ * Used as part of Cacti's lib functionality.
+ *
+ * @param int $device_id The ID of the device.
+ * @param string $column A column expression of the host table. Never pass
+ *   request data.
+ *
+ * @return mixed The column value, false for a missing device, or 'Restricted'.
+ */
+function get_allowed_device_description($device_id, $column = 'description') {
+	if ($device_id > 0 && read_config_option('auth_method') != 0
+		&& (!isset($_SESSION['sess_user_id']) || !get_simple_device_perms($_SESSION['sess_user_id']))
+		&& !is_device_allowed($device_id)) {
+		return __('Restricted');
+	}
+
+	return db_fetch_cell_prepared("SELECT $column FROM host WHERE id = ?", array($device_id));
+}
+
+/**
  * Determines whether the current user is allowed to view a certain graph template. Used as part
  * of Cacti's lib functionality.
  *

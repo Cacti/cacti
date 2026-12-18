@@ -27,12 +27,16 @@ with installation() as (sql, origin, password, cli):
 
     # Site 3, its device 2 and its location are hidden from the viewer, whose
     # Deny device policy has one exception, device 3 at site 4. The viewer may
-    # also manage graphs and data sources and write reports.
+    # also manage graphs and data sources and write reports. The disabled
+    # device 4 is hidden from the viewer, and from the administrator's own
+    # device lists by the administrator's "hide disabled devices" setting.
     sql("DELETE FROM sites; "
         "INSERT INTO sites (id, name) VALUES (3, 'SECRET-SITE-PROD'), (4, 'ALLOWED-SITE'); "
         "INSERT INTO host (id, poller_id, site_id, host_template_id, description, hostname, location, disabled, status) VALUES "
         "(2, 1, 3, 0, 'SECRET-DEVICE-TWO', '192.0.2.2', 'SECRET-LOC-DC1', '', 3), "
-        "(3, 1, 4, 0, 'ALLOWED-DEVICE', '192.0.2.3', 'ALLOWED-LOC', '', 3); "
+        "(3, 1, 4, 0, 'ALLOWED-DEVICE', '192.0.2.3', 'ALLOWED-LOC', '', 3), "
+        "(4, 1, 4, 0, 'DISABLED-DEVICE', '192.0.2.4', '', 'on', 0); "
+        "INSERT INTO settings_user (user_id, name, value) VALUES (1, 'hide_disabled', 'on'); "
         "INSERT INTO user_auth (id, username, password, realm, full_name, enabled, must_change_password, show_tree, show_list, "
         "show_preview, graph_settings, login_opts, policy_graphs, policy_trees, policy_hosts, policy_graph_templates) VALUES "
         f"(5, 'viewer', '{hashed}', 0, 'Viewer', 'on', '', 'on', 'on', 'on', 'on', 1, 2, 2, 2, 2); "
@@ -73,6 +77,8 @@ with installation() as (sql, origin, password, cli):
 
     page = viewer.request('/graphs.php?host_id=3&site_id=-1')
     check('ALLOWED-DEVICE' in page, 'Graph Management does not name an allowed device')
+    page = viewer.request('/graphs.php?host_id=4&site_id=-1')
+    check('DISABLED-DEVICE' not in page and 'Graph Management [ Restricted ]' in page, 'Graph Management names a hidden disabled device')
 
     admin = Browser(origin)
     admin.login('admin', password)
@@ -81,6 +87,10 @@ with installation() as (sql, origin, password, cli):
     check('SECRET-SITE-PROD' in options(page, 'site_id').values(), 'The administrator misses a site')
     page = admin.request('/graphs.php?host_id=2&site_id=-1')
     check('SECRET-DEVICE-TWO' in page, 'Graph Management does not name the device to the administrator')
+    for path in ('/graphs.php?host_id=4&site_id=-1', '/data_sources.php?host_id=4&site_id=-1', '/data_debug.php?host_id=4&site_id=-1',
+                 '/graphs.php?action=graph_edit&host_id=4'):
+        page = admin.request(path)
+        check('DISABLED-DEVICE' in page, f'{path} does not name a disabled device to the administrator')
 
 if failures:
     raise SystemExit(f'{len(failures)} graph filter check(s) failed')

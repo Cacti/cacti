@@ -28,6 +28,9 @@
  *   pane_heading - the branches the tree pane names above a device
  *   location_filter - the Location filter, "where" is its SQL condition
  *   report_sites - the Site choices of a report item, "site_id" the saved site
+ *   device_header - the device a console page names for the host_id request
+ *                   variable, "page" is graphs, graph_edit, data_sources or
+ *                   data_debug
  *   no_view     - graph_view.php for a user without any graph view
  *
  *   php PermissionDisclosureProbe.php '{"mode":"...","request":{...}}'
@@ -219,6 +222,10 @@ function html_escape($value) {
 
 function __($text, ...$args) {
 	return count($args) ? vsprintf($text, $args) : $text;
+}
+
+function __esc($text, ...$args) {
+	return html_escape(__($text, ...$args));
 }
 
 function db_qstr($value) {
@@ -429,6 +436,42 @@ switch ($scenario['mode']) {
 		\cacti_fixture_source_function($root . '/lib/html_reports.php', 'reports_item_sites', __NAMESPACE__);
 
 		$GLOBALS['probe']['result'] = reports_item_sites(scenario('site_id', 0));
+
+		break;
+	case 'device_header':
+		if (strpos(file_get_contents($root . '/lib/auth.php'), 'function get_allowed_device_description(') !== false) {
+			\cacti_fixture_source_function($root . '/lib/auth.php', 'get_allowed_device_description', __NAMESPACE__);
+		}
+
+		$blocks = array(
+			'graphs'       => array('/graphs.php', '/^(\tif \(get_request_var\(\'local_graph_ids\'\) != \'\'\) \{\n\t\t\$header = .*?^\t\}\n)/ms', 'header'),
+			'data_sources' => array('/data_sources.php', '/^(\tif \(get_request_var\(\'host_id\'\) == -1\) \{\n\t\t\$header = __\(\'Data Sources.*?^\t\}\n)/ms', 'header'),
+			'data_debug'   => array('/data_debug.php', '/^(\tif \(get_request_var\(\'host_id\'\) > 0.*?^\t\}\n)/ms', 'hostname'),
+		);
+
+		if (scenario('page') == 'graph_edit') {
+			/* the Device field of the graph form, with the requested device */
+			if (!preg_match('/^\t\t\t\'id\' => \$host_id,\n\t\t\t\'value\' => (.*?),\n\t\t\t\),$/m', file_get_contents($root . '/graphs.php'), $field)) {
+				throw new \RuntimeException('Cannot locate the Device field of graph_edit()');
+			}
+
+			$temporary = tempnam(sys_get_temp_dir(), 'cacti-device-field-');
+			file_put_contents($temporary, '<?php namespace ' . __NAMESPACE__ . '; return ' . $field[1] . ';');
+
+			try {
+				$GLOBALS['probe']['result'] = (static function ($host_id) use ($temporary) {
+					return require $temporary;
+				})((int) get_request_var('host_id'));
+			} finally {
+				unlink($temporary);
+			}
+
+			break;
+		}
+
+		[$file, $pattern, $variable] = $blocks[scenario('page')];
+
+		$GLOBALS['probe']['result'] = \cacti_fixture_source_block($root . $file, __NAMESPACE__, $pattern)[$variable];
 
 		break;
 	case 'no_view':

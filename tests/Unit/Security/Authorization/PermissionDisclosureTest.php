@@ -237,3 +237,50 @@ test('a report item offers every site to a user who may view every device', func
 	'simple permissions' => array(array('simple' => true)),
 	'no authentication'  => array(array('auth_method' => '0')),
 ));
+
+/* the page, and how it shows a device name, also when the name is empty */
+dataset('device header pages', array(
+	'Graph Management header' => array('graphs', function ($name) {
+		return "Graph Management [ $name ]";
+	}),
+	'graph form Device field' => array('graph_edit', function ($name) {
+		return $name;
+	}),
+	'Data Sources header'     => array('data_sources', function ($name) {
+		return "Data Sources [ $name ]";
+	}),
+	'Troubleshooter filter'   => array('data_debug', function ($name) {
+		return $name;
+	}),
+));
+
+test('a console page names a device only when the user may view it', function (string $page, Closure $shows) {
+	$name = function ($host_id) use ($page) {
+		return permission_disclosure_probe(array('mode' => 'device_header', 'page' => $page, 'request' => array('host_id' => $host_id)))['output'];
+	};
+
+	expect($name(2))->toBe($shows('valma01'))
+		->and($name(65))->toBe($shows('Restricted'))
+		->and($name(99))->toBe($shows('Restricted'));
+})->with('device header pages');
+
+test('a console page names any device for a user who may view every device, also one hidden as disabled', function (string $page, Closure $shows, array $scenario) {
+	$name = function ($host_id) use ($page, $scenario) {
+		return permission_disclosure_probe($scenario + array('mode' => 'device_header', 'page' => $page, 'request' => array('host_id' => $host_id)))['output'];
+	};
+
+	/* device 65 is not in the allowed list, as when the user hides disabled devices */
+	expect($name(65))->toBe($shows('ascender'))
+		->and($name(2))->toBe($shows('valma01'))
+		->and((string) $name(99))->toBe($shows(''));
+})->with('device header pages')->with(array(
+	'simple permissions' => array(array('simple' => true)),
+	'no authentication'  => array(array('auth_method' => '0')),
+));
+
+test('the graph form names no device for a graph without one', function (array $scenario) {
+	expect(permission_disclosure_probe($scenario + array('mode' => 'device_header', 'page' => 'graph_edit', 'request' => array('host_id' => 0)))['output'])->toBeFalse();
+})->with(array(
+	'restricted user'    => array(array()),
+	'simple permissions' => array(array('simple' => true)),
+));

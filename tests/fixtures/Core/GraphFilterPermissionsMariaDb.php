@@ -13,7 +13,8 @@
 */
 
 /*
- * Runs the unchanged Location and Site filter code against a real MariaDB
+ * Runs the unchanged Location and Site filter code, and the device name of
+ * the console page headers, against a real MariaDB
  * database built from cacti.sql, for users whose device permissions come from
  * their own policy, from a user group, or from the default allow policy.
  * Run only against a disposable server with CREATE DATABASE permission.
@@ -95,7 +96,8 @@ $db->exec("INSERT INTO host (id, poller_id, site_id, host_template_id, descripti
 	(2, 1, 3, 0, 'SECRET-DEVICE-TWO', '192.0.2.2', 'SECRET-LOC-DC1', '', ''),
 	(3, 1, 4, 0, 'ALLOWED-DEVICE', '192.0.2.3', 'ALLOWED-LOC', '', ''),
 	(4, 1, 4, 0, 'GROUP-DEVICE', '192.0.2.4', 'GROUP-LOC', '', ''),
-	(5, 1, 3, 0, 'NO-LOCATION', '192.0.2.5', '', '', '')");
+	(5, 1, 3, 0, 'NO-LOCATION', '192.0.2.5', '', '', ''),
+	(6, 1, 4, 0, 'DISABLED-DEVICE', '192.0.2.6', '', 'on', '')");
 $db->exec("INSERT INTO user_auth (id, username, password, realm, full_name, enabled, policy_graphs, policy_trees, policy_hosts, policy_graph_templates) VALUES
 	(5, 'viewer', '', 0, 'Viewer', 'on', 2, 2, 2, 2),
 	(6, 'grouped', '', 0, 'Grouped', 'on', 2, 2, 2, 2)");
@@ -141,6 +143,16 @@ check(as_user(5, function () { return reports_item_sites(-1); }) === array(-1 =>
 check(as_user(5, function () { return reports_item_sites(3); }) === array(-1 => 'Any', 0 => 'None', 4 => 'ALLOWED-SITE', 3 => 'Restricted'), 'A saved hidden site is named in a report item');
 check(as_user(6, function () { return reports_item_sites(0); }) === array(-1 => 'Any', 0 => 'None', 4 => 'ALLOWED-SITE'), 'Group permissions do not decide the report item sites');
 check(as_user(1, function () { return reports_item_sites(0); }) === array(-1 => 'Any', 0 => 'None', 4 => 'ALLOWED-SITE', 5 => 'EMPTY-SITE', 3 => 'SECRET-SITE-PROD'), 'The administrator does not see every site in a report item');
+
+/* the device a console page header names, here for an administrator who hides disabled devices */
+$db->exec("INSERT INTO settings_user (user_id, name, value) VALUES (1, 'hide_disabled', 'on'), (5, 'hide_disabled', 'on')");
+
+check(as_user(5, function () { return get_allowed_device_description(3); }) === 'ALLOWED-DEVICE', 'A restricted user misses the name of an allowed device');
+check(as_user(5, function () { return get_allowed_device_description(2); }) === 'Restricted', 'A restricted user sees the name of a hidden device');
+check(as_user(5, function () { return get_allowed_device_description(99); }) === 'Restricted', 'A restricted user sees something other than Restricted for a missing device');
+check(as_user(1, function () { return get_allowed_device_description(6); }) === 'DISABLED-DEVICE', 'The administrator does not see the name of a disabled device');
+check(as_user(1, function () { return get_allowed_device_description(2, 'CONCAT(description, " ( ", hostname, " )")'); }) === 'SECRET-DEVICE-TWO ( 192.0.2.2 )', 'The administrator does not see the device and its hostname');
+check(as_user(1, function () { return get_allowed_device_description(99); }) === false, 'The administrator sees a name for a missing device');
 
 /* the Site filter, already limited, stays so */
 $sites = as_user(5, function () {

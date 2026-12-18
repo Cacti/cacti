@@ -13,10 +13,11 @@
 */
 
 /*
- * Each permission check of the Location filter and of the report item Site
- * choices is removed or inverted in a copy of the code, and the probe that
- * PermissionDisclosureTest.php uses must then see the hidden names. A mutant
- * the probe does not notice means the tests no longer guard that check.
+ * Each permission check of the Location filter, of the report item Site
+ * choices and of the device the console pages name is removed or inverted in
+ * a copy of the code, and the probe that PermissionDisclosureTest.php uses
+ * must then see the hidden names. A mutant the probe does not notice means
+ * the tests no longer guard that check.
  */
 
 require_once dirname(__DIR__) . '/Helpers/IsolatedProbe.php';
@@ -29,7 +30,7 @@ function graph_filter_mutant_probe(string $file, string $search, string $replace
 	$root = dirname(__DIR__, 2);
 	$copy = sys_get_temp_dir() . '/cacti-filter-mutant-' . bin2hex(random_bytes(6));
 
-	foreach (array('lib/auth.php', 'lib/html.php', 'lib/functions.php', 'lib/html_reports.php', 'tests/Helpers/RequestCoverage.php', 'tests/Helpers/SourceSlice.php', 'tests/fixtures/Core/PermissionDisclosureProbe.php') as $path) {
+	foreach (array('lib/auth.php', 'lib/html.php', 'lib/functions.php', 'lib/html_reports.php', 'graphs.php', 'data_sources.php', 'data_debug.php', 'tests/Helpers/RequestCoverage.php', 'tests/Helpers/SourceSlice.php', 'tests/fixtures/Core/PermissionDisclosureProbe.php') as $path) {
 		if (!is_dir(dirname($copy . '/' . $path))) {
 			mkdir(dirname($copy . '/' . $path), 0700, true);
 		}
@@ -87,3 +88,37 @@ test('a report item names a saved hidden site once the Restricted label is dropp
 
 	expect($output[2])->toBe('Other site');
 });
+
+/* the device check of the console page headers, and each page that uses it */
+function graph_filter_device_name_check() : string {
+	return "if (\$device_id > 0 && read_config_option('auth_method') != 0\n\t\t&& (!isset(\$_SESSION['sess_user_id']) || !get_simple_device_perms(\$_SESSION['sess_user_id']))\n\t\t&& !is_device_allowed(\$device_id)) {";
+}
+
+test('a console page names a hidden device once its permission check is removed or inverted', function (string $replace, string $page) {
+	$output = graph_filter_mutant_probe('lib/auth.php', graph_filter_device_name_check(), $replace, array('mode' => 'device_header', 'page' => $page, 'request' => array('host_id' => 65)))['output'];
+
+	expect($output)->toContain('ascender');
+})->with(array(
+	'no check'               => array('if (false) {'),
+	'inverted device check'  => array("if (\$device_id > 0 && read_config_option('auth_method') != 0\n\t\t&& (!isset(\$_SESSION['sess_user_id']) || !get_simple_device_perms(\$_SESSION['sess_user_id']))\n\t\t&& is_device_allowed(\$device_id)) {"),
+	'inverted simple perms'  => array("if (\$device_id > 0 && read_config_option('auth_method') != 0\n\t\t&& (!isset(\$_SESSION['sess_user_id']) || get_simple_device_perms(\$_SESSION['sess_user_id']))\n\t\t&& !is_device_allowed(\$device_id)) {"),
+	'inverted auth method'   => array("if (\$device_id > 0 && read_config_option('auth_method') == 0\n\t\t&& (!isset(\$_SESSION['sess_user_id']) || !get_simple_device_perms(\$_SESSION['sess_user_id']))\n\t\t&& !is_device_allowed(\$device_id)) {"),
+	'inverted device id'     => array("if (\$device_id <= 0 && read_config_option('auth_method') != 0\n\t\t&& (!isset(\$_SESSION['sess_user_id']) || !get_simple_device_perms(\$_SESSION['sess_user_id']))\n\t\t&& !is_device_allowed(\$device_id)) {"),
+))->with(array('graphs', 'graph_edit', 'data_sources', 'data_debug'));
+
+test('a console page hides a device from a user who may view every device once that user is no longer recognised', function (string $page) {
+	$output = graph_filter_mutant_probe('lib/auth.php', graph_filter_device_name_check(), "if (\$device_id > 0 && read_config_option('auth_method') != 0\n\t\t&& !is_device_allowed(\$device_id)) {", array('mode' => 'device_header', 'page' => $page, 'simple' => true, 'request' => array('host_id' => 65)))['output'];
+
+	expect($output)->toContain('Restricted');
+})->with(array('graphs', 'graph_edit', 'data_sources', 'data_debug'));
+
+test('a console page names a hidden device once it reads the device directly again', function (string $file, string $search, string $replace, string $page) {
+	$output = graph_filter_mutant_probe($file, $search, $replace, array('mode' => 'device_header', 'page' => $page, 'request' => array('host_id' => 65)))['output'];
+
+	expect($output)->toContain('ascender');
+})->with(array(
+	'Graph Management header' => array('graphs.php', "\$description = get_allowed_device_description(get_request_var('host_id'));\n\t\t\$header = __esc('Graph Management", "\$description = db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array(get_request_var('host_id')));\n\t\t\$header = __esc('Graph Management", 'graphs'),
+	'graph form Device field' => array('graphs.php', "'value' => get_allowed_device_description(\$host_id),", "'value' => db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array(\$host_id)),", 'graph_edit'),
+	'Data Sources header'     => array('data_sources.php', "\$description = get_allowed_device_description(get_request_var('host_id'));", "\$description = db_fetch_cell_prepared('SELECT description FROM host WHERE id = ?', array(get_request_var('host_id')));", 'data_sources'),
+	'Troubleshooter filter'   => array('data_debug.php', "\$hostname = get_allowed_device_description(get_request_var('host_id'), 'CONCAT(description, \" ( \", hostname, \" )\")');", "\$hostname = db_fetch_cell_prepared('SELECT CONCAT(description, \" ( \", hostname, \" )\") FROM host WHERE id = ?', array(get_request_var('host_id')));", 'data_debug'),
+));

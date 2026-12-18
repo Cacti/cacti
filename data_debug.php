@@ -1088,10 +1088,8 @@ function data_debug_filter() {
 		$host_where = '';
 	}
 
-	if (get_request_var('host_id') > 0 && !is_device_allowed(get_request_var('host_id'))) {
-		$hostname = __('Restricted');
-	} elseif (get_request_var('host_id') > 0) {
-		$hostname = db_fetch_cell_prepared('SELECT CONCAT(description, " ( ", hostname, " )") FROM host WHERE id = ?', array(get_request_var('host_id')));
+	if (get_request_var('host_id') > 0) {
+		$hostname = get_allowed_device_description(get_request_var('host_id'), 'CONCAT(description, " ( ", hostname, " )")');
 	} else {
 		$hostname = '';
 	}

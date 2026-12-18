@@ -14,14 +14,15 @@
 
 /*
  * The Location and Site filters list only what the signed-in user may view,
- * by user and group device permissions, against a real database.
+ * by user and group device permissions, and the console page headers name
+ * only a device the user may view, against a real database.
  */
 
-test('the Location filter and the report item Site choices follow device permissions in MariaDB', function () {
+test('the Location filter, the report item Site choices and the console device headers follow device permissions in MariaDB', function () {
 	$status = 0;
 
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/fixtures/Core/GraphFilterPermissionsMariaDb.php') . ' 2>&1', $output, $status);
 
 	expect($status)->toBe(0, implode("\n", $output))
-		->and(json_decode(implode("\n", $output), true))->toBe(array('passed' => 13));
+		->and(json_decode(implode("\n", $output), true))->toBe(array('passed' => 19));
 })->skip(!getenv('FILTER_DB_HOST'), 'Set FILTER_DB_HOST to a disposable MariaDB server');
