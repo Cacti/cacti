@@ -3760,11 +3760,12 @@ function data_input_is_device_uptime($data_input_id) {
 
 /**
  * Tells whether a device answers an SNMP get of its sysUpTimeInstance, the value the poller stores
- * for the ss_hstats uptime statistic. Used as part of Cacti's lib functionality.
+ * for the ss_hstats uptime statistic, or, when it does not, of an snmpEngineTime that
+ * cacti_snmp_select_uptime() accepts, as cmd.php does. Used as part of Cacti's lib functionality.
  *
  * @param array $host The device row.
  *
- * @return bool True when the device returned a numeric uptime.
+ * @return bool True when the device returned a usable uptime.
  */
 function test_data_source_device_uptime($host) {
 	if (!cacti_sizeof($host) || empty($host['snmp_version'])) {
@@ -3780,7 +3781,16 @@ function test_data_source_device_uptime($host) {
 		return false;
 	}
 
-	return is_numeric(cacti_snmp_session_get($session, '.1.3.6.1.2.1.1.3.0'));
+	$system_uptime = cacti_snmp_session_get($session, '.1.3.6.1.2.1.1.3.0');
+
+	if (is_numeric($system_uptime)) {
+		return true;
+	}
+
+	/* an agent without sysUpTimeInstance can report its snmpEngineTime, as cmd.php stores it */
+	$engine_time = cacti_snmp_session_get($session, '.1.3.6.1.6.3.10.2.1.3.0');
+
+	return cacti_snmp_select_uptime($system_uptime, $engine_time, null, true) !== false;
 }
 
 /**

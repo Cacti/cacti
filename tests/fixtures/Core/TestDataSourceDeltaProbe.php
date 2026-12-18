@@ -17,8 +17,8 @@
  * the JSON argument, once for each list of script outputs, and prints each result with
  * the commands it ran. With "missing" the script file does not exist, "path" sets the command
  * line and "trace" adds the Data Source trace lines. "input" sets the input string of the Data
- * Input Method, "host" the device row and "uptime" what the device answers for its
- * sysUpTimeInstance; the SNMP requests made are then printed too.
+ * Input Method, "host" the device row, "uptime" and "engine" what the device answers for its
+ * sysUpTimeInstance and snmpEngineTime; the SNMP requests made are then printed too.
  *
  *   php TestDataSourceDeltaProbe.php '{"type":"DATA_INPUT_TYPE_SCRIPT","runs":[["U","reads:0"]]}'
  */
@@ -43,6 +43,8 @@ foreach (array('test_data_source', 'data_input_is_device_uptime', 'test_data_sou
 	\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/functions.php', $function, __NAMESPACE__);
 }
 
+\cacti_fixture_source_function(dirname(__DIR__, 3) . '/lib/snmp.php', 'cacti_snmp_select_uptime', __NAMESPACE__);
+
 function db_fetch_row_prepared($sql, $params = array()) {
 	return str_contains($sql, 'FROM host') ? $GLOBALS['tds_host'] : array('id' => 7, 'type_id' => $GLOBALS['tds_type'],
 		'data_template_data_id' => 3, 'data_template_id' => 2, 'active' => 'on', 'rrd_step' => 300, 'name' => 'fixture');
@@ -57,7 +59,7 @@ function cacti_snmp_session($hostname, $community, $version, ...$args) {
 function cacti_snmp_session_get($session, $oid) {
 	$GLOBALS['tds_snmp'][] = 'get ' . $oid;
 
-	return $GLOBALS['scenario']['uptime'];
+	return $oid == '.1.3.6.1.6.3.10.2.1.3.0' ? ($GLOBALS['scenario']['engine'] ?? 'U') : $GLOBALS['scenario']['uptime'];
 }
 function get_full_test_script_path($data_template_id, $host_id) { return $GLOBALS['tds_path']; }
 function read_config_option($name) { return '/usr/bin/php'; }

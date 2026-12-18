@@ -203,10 +203,19 @@ test('the Device - Uptime data source is refused when the device does not answer
 		->and($run['commands'])->toBe(array())
 		->and($run['snmp'])->toBe($snmp);
 })->with(array(
-	'no answer'          => array(array('uptime' => 'U'), array('session r7host v2', 'get .1.3.6.1.2.1.1.3.0')),
+	'no answer'          => array(array('uptime' => 'U'), array('session r7host v2', 'get .1.3.6.1.2.1.1.3.0', 'get .1.3.6.1.6.3.10.2.1.3.0')),
+	'no usable engine time' => array(array('uptime' => 'U', 'engine' => '0'), array('session r7host v2', 'get .1.3.6.1.2.1.1.3.0', 'get .1.3.6.1.6.3.10.2.1.3.0')),
 	'no session'         => array(array(), array('session r7host v2')),
 	'a device with no SNMP' => array(array('uptime' => '4211', 'host' => array('snmp_version' => 0)), array()),
 ));
+
+test('the Device - Uptime data source is accepted from the snmpEngineTime of a device without sysUpTimeInstance', function () {
+	expect(test_data_source_uptime(array('uptime' => 'U', 'engine' => '86400')))->toBe(array(
+		'result'   => true,
+		'commands' => array(),
+		'snmp'     => array('session r7host v2', 'get .1.3.6.1.2.1.1.3.0', 'get .1.3.6.1.6.3.10.2.1.3.0'),
+	));
+});
 
 test('another ss_hstats statistic still runs its script', function () {
 	$run = test_data_source_uptime(array('uptime' => '4211', 'input' => '<path_cacti>/scripts/ss_hstats.php ss_hstats <host_id> polling_time',
