@@ -158,3 +158,20 @@ test('the Data Source trace records the length and validity of script output, no
 	'diagnostic output' => array(array('error: community r7C refused', 'error: community r7C refused'), false, 28),
 	'valid sample'      => array(array('in:12 out:7'), true, 11),
 ));
+
+test('the Data Source trace masks credentials in string values only, keeping keys and typed values', function () {
+	$lines = test_data_source_trace(array(
+		array('host', array('snmp_community' => 'false', 'description' => 'edge')),
+		array('output', array('length' => 28, 'valid' => false, 'empty' => null)),
+		array('script', array('false' => 1, 'command' => 'ss_query router false 161', 'nested' => array('arg' => 'false'))),
+		array('output', 'reply from false'),
+		array('num_output_fields', 1),
+	));
+
+	expect(array_slice($lines, 1))->toBe(array(
+		'DSTRACE output = {"length":28,"valid":false,"empty":null}',
+		'DSTRACE script = {"false":1,"command":"ss_query router ******** 161","nested":{"arg":"********"}}',
+		'DSTRACE output = reply from ********',
+		'DSTRACE num_output_fields = 1',
+	));
+});

@@ -2636,18 +2636,42 @@ function is_valid_pathname($path) {
  */
 function dsv_log($message, $data = null, $level = POLLER_VERBOSITY_LOW) {
 	if (read_config_option('data_source_trace') == 'on') {
+		/* mask the values before they are encoded, so keys and typed values are never rewritten */
 		if (is_array($data)) {
-			$data = json_encode(dsv_log_redact($data));
+			$data = json_encode(dsv_log_mask_values(dsv_log_redact($data)));
 		} elseif ($data === null) {
 			$data = 'NULL';
 		} elseif (preg_match('/(^|[\s_])(' . implode('|', dsv_log_secret_fields()) . ')$/', (string) $message) && (string) $data !== '') {
 			dsv_log_secrets(array((string) $data));
 
 			$data = '********';
+		} elseif (is_string($data)) {
+			$data = dsv_log_mask($data);
 		}
 
-		cacti_log(dsv_log_mask((string) $message . ' = ' . $data), false, 'DSTRACE', $level);
+		cacti_log(dsv_log_mask((string) $message) . ' = ' . $data, false, 'DSTRACE', $level);
 	}
+}
+
+/**
+ * Masks every remembered credential in the string values of traced data, at any depth, and
+ * leaves its keys and its boolean, numeric and null values as they are. Used as part of
+ * Cacti's lib functionality.
+ *
+ * @param array $data The data to be traced.
+ *
+ * @return array The data with its string values masked.
+ */
+function dsv_log_mask_values($data) {
+	foreach ($data as $key => $value) {
+		if (is_array($value)) {
+			$data[$key] = dsv_log_mask_values($value);
+		} elseif (is_string($value)) {
+			$data[$key] = dsv_log_mask($value);
+		}
+	}
+
+	return $data;
 }
 
 /**
