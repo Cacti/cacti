@@ -89,6 +89,8 @@ cmd_exec	./lib/utility.php:2747		$json     = shell_exec($php . ' -q ' . $php_fil
 cmd_exec	./poller_spikekill.php:272				$response = exec(cacti_escapeshellcmd(read_config_option('path_php_binary')) . ' -q ' .
 cmd_exec	./remote_agent.php:596								$cactiphp = proc_open($php_bin . ' -q ' . $srv_path . ' realtime ' . cacti_escapeshellarg($poller_id), $cactides, $pipes);
 cmd_exec	./script_server.php:209					exec("TASKLIST /FO LIST /FI \"PID eq $parent_pid\"", $out);
+cmd_exec	./scripts/ss_cisco_health.php:449			$process = @proc_open($command, [0 => ['pipe', 'r'], 1 => $stdout, 2 => $stderr], $pipes, null, null, ['bypass_shell' => true]);
+cmd_exec	./scripts/ss_cisco_health.php:489		$process = @proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 cmd_exec	./snmpagent_mibcache.php:50			popen('start "CactiSNMPCacheChild" /I ' . $php . ' ' . $extra_args, 'r');
 cmd_exec	./snmpagent_mibcache.php:52			exec($php . ' ' . $extra_args . ' > /dev/null &');
 cmd_exec	./snmpagent_persist.php:82		pclose(popen('start "CactiSNMPCache" /I /B ' . $php . ' ' . $extra_args, 'r'));
@@ -586,6 +588,7 @@ fs_write	./lib/installer.php:3543				$file = fopen($cacheFile, "r");
 fs_write	./lib/poller.php:1792									if (file_put_contents($tmpfile, $contents) !== false) {
 fs_write	./lib/poller.php:1804												file_put_contents($mypath, $contents);
 fs_write	./lib/poller.php:1833								file_put_contents($mypath, $contents);
+fs_write	./lib/rrd.php:206			$pipes[1] = fopen($output_file, 'rb');
 fs_write	./lib/rrd.php:3525					if ($fp = fopen($graph_data_array['export_realtime'], 'w')) {
 fs_write	./lib/rrdcleaner.php:545		while (is_link($final) || (($made = @fopen($final, 'x')) === false && file_exists($final))) {
 fs_write	./lib/rrdcleaner.php:629		$handle = fopen($copy, 'r+');
@@ -659,7 +662,7 @@ header_redirect	./automation_snmp.php:81			header('Location: automation_snmp.php
 header_redirect	./automation_templates.php:110		header('Location: automation_templates.php?header=false');
 header_redirect	./automation_templates.php:164			header('Location: automation_templates.php?header=false');
 header_redirect	./automation_templates.php:203			header('Location: automation_templates.php?header=false');
-header_redirect	./automation_templates.php:255				header('Location: automation_templates.php?header=false&id=' . (empty($template_id) ? get_nfilter_request_var('id') : $template_id));
+header_redirect	./automation_templates.php:255				header('Location: automation_templates.php?header=false&action=edit&id=' . (empty($template_id) ? get_request_var('id') : $template_id));
 header_redirect	./automation_templates.php:257				header('Location: automation_templates.php?header=false');
 header_redirect	./automation_templates.php:56			header('Location: automation_templates.php?header=false');
 header_redirect	./automation_templates.php:62			header('Location: automation_templates.php?header=false');
@@ -667,6 +670,7 @@ header_redirect	./automation_templates.php:68			header('Location: automation_tem
 header_redirect	./automation_tree_rules.php:131			header('Location: automation_tree_rules.php?header=false&action=edit&id=' . (empty($rule_id) ? get_request_var('id') : $rule_id));
 header_redirect	./automation_tree_rules.php:147				header('Location: automation_tree_rules.php?header=false&action=edit&id=' . get_request_var('id'));
 header_redirect	./automation_tree_rules.php:159				header('Location: automation_tree_rules.php?header=false&action=item_edit&id=' . get_request_var('id') . '&item_id=' . (empty($item_id) ? get_request_var('item_id') : $item_id) . '&rule_type=' . AUTOMATION_RULE_TYPE_TREE_MATCH);
+header_redirect	./automation_tree_rules.php:165				header('Location: automation_tree_rules.php?header=false&action=item_edit&id=' . get_request_var('id') . '&item_id=' . get_request_var('item_id') . '&rule_type=' . AUTOMATION_RULE_TYPE_TREE_MATCH);
 header_redirect	./automation_tree_rules.php:175				header('Location: automation_tree_rules.php?header=false&action=item_edit&id=' . get_request_var('id') . '&item_id=' . (empty($item_id) ? get_request_var('item_id') : $item_id) . '&rule_type=' . AUTOMATION_RULE_TYPE_TREE_MATCH);
 header_redirect	./automation_tree_rules.php:177				header('Location: automation_tree_rules.php?header=false&action=edit&id=' . get_request_var('id') . '&rule_type=' . AUTOMATION_RULE_TYPE_TREE_MATCH);
 header_redirect	./automation_tree_rules.php:204				header('Location: automation_tree_rules.php?header=false&action=edit&id=' . get_request_var('id'));

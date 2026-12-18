@@ -57,7 +57,7 @@ $start    = microtime(true);
 if (cacti_sizeof($parms)) {
 	foreach ($parms as $parameter) {
 		if (strpos($parameter, '=')) {
-			[$arg, $value] = explode('=', $parameter);
+			[$arg, $value] = explode('=', $parameter, 2);
 		} else {
 			$arg = $parameter;
 			$value = '';
@@ -157,7 +157,7 @@ function reindex_devices() {
 	// 3 - Monthly on Sunday
 
 	$command_string = cacti_escapeshellcmd(read_config_option('path_php_binary'));
-	$extra_args     = $config['base_path'] . '/cli/poller_reindex_hosts.php --id=all --qid=all';
+	$extra_args     = cacti_escapeshellarg($config['base_path'] . '/cli/poller_reindex_hosts.php') . ' --id=all --qid=all';
 
 	if ($schedule == 0) {
 		return;
@@ -177,11 +177,13 @@ function reindex_devices() {
 			}
 		} elseif ($schedule == 2) {
 			if (date('z', $now) != date('z', $last_run) && date('w', $now) == 0) {
+				set_config_option('periodic_reindex_lastrun', $now);
 				exec_background($command_string, $extra_args);
 			}
 		} elseif ($schedule == 3) {
 			if (date('z', $now) != date('z', $last_run)) {
 				if (date('w', $now) == 0 && date('n', $now) != date('n', $last_run)) {
+					set_config_option('periodic_reindex_lastrun', $now);
 					exec_background($command_string, $extra_args);
 				}
 			}
@@ -393,9 +395,10 @@ function realtime_purge_cache() {
 				}
 
 				// only remove .png and .rrd files
-				if ((substr($fileInfo->getFilename(), -4, 4) == '.png') || (substr($fileInfo->getFilename(), -4, 4) == '.rrd')) {
+				if ($fileInfo->isFile() && ((substr($fileInfo->getFilename(), -4, 4) == '.png') || (substr($fileInfo->getFilename(), -4, 4) == '.rrd'))) {
 					if ((time() - $fileInfo->getMTime()) >= 7200) {
-						unlink($fileInfo->getRealPath());
+						/* a link is removed itself, never the file it points to */
+						unlink($fileInfo->getPathname());
 					}
 				}
 			}
@@ -771,6 +774,9 @@ function remove_files($file_array) {
 			/* anything found? */
 			maint_debug('Processing ' . cacti_sizeof($lgis) . ' Graphs for data source id: ' . $file['local_data_id']);
 
+			/* only this Data Source's graphs, the earlier ones are already removed */
+			$remove_lgis = array();
+
 			/* get them all */
 			foreach ($lgis as $item) {
 				$remove_lgis[] = $item['id'];
@@ -812,6 +818,12 @@ function cleanup_ds_and_graphs() {
 
 	maint_debug('RRDClean now cleans up all data sources and graphs');
 
+	/* RRDproxy keeps the RRDfiles, so the local disk does not show which are missing */
+	if (read_config_option('storage_location')) {
+		maint_debug('RRDfiles are stored on the RRDproxy, skipping the check for missing RRDfiles');
+		return 0;
+	}
+
 	//fetch all local_data_id's which have appropriate data-sources
 	$rrds = db_fetch_assoc("SELECT local_data_id, name_cache, data_source_path
 		FROM data_template_data
@@ -821,9 +833,15 @@ function cleanup_ds_and_graphs() {
 	foreach ($rrds as $item) {
 		$ldi = $item['local_data_id'];
 		$name = $item['name_cache'];
-		$ds_pth = $item['data_source_path'];
-		$real_pth = str_replace('<path_rra>', $config['rra_path'], $ds_pth);
-		if (!file_exists($real_pth)) {
+
+		/* the path the poller writes: generated when empty, below the RRA directory when a bare
+		   file name, and the generated one when it leaves the RRA directory */
+		$real_pth = get_data_source_path($ldi, true);
+
+		/* the RRDfile can still be at the stored path, outside the RRA directory or through a link */
+		$stored_pth = str_replace('<path_rra>', $config['rra_path'], (string) $item['data_source_path']);
+
+		if ($real_pth != '' && !file_exists($real_pth) && !file_exists($stored_pth)) {
 			if (!in_array($ldi, $remove_ldis)) {
 				$remove_ldis[] = $ldi;
 				maint_debug("RRD file is missing for data source name: $name (local_data_id=$ldi)");

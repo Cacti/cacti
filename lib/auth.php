@@ -1018,6 +1018,13 @@ function get_auth_realms($login = false) {
 
 			return $new_realms;
 		}
+
+		/* with no enabled domain a local account can still sign in */
+		if ($login) {
+			return array('0' => array('name' => __('Local'), 'selected' => true));
+		}
+
+		return array('0' => __('Local'));
 	} elseif ($login) {
 		return array(
 			'0' => array('name' => __('Local')),
@@ -1030,6 +1037,30 @@ function get_auth_realms($login = false) {
 			'2' => __('Web Basic'),
 		);
 	}
+}
+
+/**
+ * Verify that a posted login realm belongs to an enabled LDAP domain.
+ *
+ * @param int $realm The posted login realm, 1000 plus the domain id.
+ *
+ * @return bool True when the realm belongs to an enabled domain.
+ */
+function auth_login_is_valid_domain_realm($realm) {
+	/* only plain digits: no floats, exponents, signs, hex or whitespace */
+	if (!is_int($realm) && (!is_string($realm) || !ctype_digit($realm))) {
+		return false;
+	}
+
+	$realm = filter_var($realm, FILTER_VALIDATE_INT);
+
+	if ($realm === false || $realm <= 1000) {
+		return false;
+	}
+
+	$valid_realms = get_auth_realms(true);
+
+	return is_array($valid_realms) && array_key_exists($realm, $valid_realms);
 }
 
 /**
@@ -1088,8 +1119,8 @@ function auth_augment_roles($role_name, $files) {
 	global $user_auth_roles, $user_auth_realm_filenames;
 
 	foreach($files as $file) {
-		if (array_search($file, $user_auth_realm_filenames, true) !== false) {
-			if (array_search($user_auth_realm_filenames[$file], $user_auth_roles[$role_name], true) === false) {
+		if (isset($user_auth_realm_filenames[$file])) {
+			if (!isset($user_auth_roles[$role_name]) || array_search($user_auth_realm_filenames[$file], $user_auth_roles[$role_name], true) === false) {
 				$user_auth_roles[$role_name][] = $user_auth_realm_filenames[$file];
 			}
 		} else {
@@ -1345,10 +1376,12 @@ function is_view_allowed($view = 'show_tree') {
  * @param int $tree_id The Cacti Tree id.
  * @param int $parent The Cacti Tree branch id.
  * @param array $visited Branches already checked by this walk, so a stored parent cycle ends.
+ * @param int $user_id If checking a user, specify the user_id otherwise for the current user
+ *   leave blank.
  *
  * @return bool True if empty, else false.
  */
-function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
+function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array(), $user_id = 0) {
 	// a stored parent cycle would otherwise recurse forever
 	if (isset($visited[$parent])) {
 		return true;
@@ -1366,9 +1399,10 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 		), 'local_graph_id', 'local_graph_id'
 	);
 
-	$simple_perms = get_simple_graph_perms($_SESSION['sess_user_id']);
+	$simple_perms = get_simple_graph_perms($user_id != 0 ? $user_id : $_SESSION['sess_user_id']);
+	$graph_rows   = 0;
 
-	if (cacti_sizeof($graphs) && ($simple_perms || cacti_sizeof(get_allowed_graphs('gl.id IN(' . implode(',', $graphs) . ')'))) > 0) {
+	if (cacti_sizeof($graphs) && ($simple_perms || cacti_sizeof(get_allowed_graphs('gl.id IN(' . implode(',', $graphs) . ')', 'gtg.title_cache', '', $graph_rows, $user_id))) > 0) {
 		return false;
 	}
 
@@ -1395,7 +1429,7 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 	$total_rows = -1;
 
 	if (!cacti_sizeof($sites)) {
-		if (cacti_sizeof($hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $hosts) . ')', 'description', '', $total_rows)) > 0) {
+		if (cacti_sizeof($hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $hosts) . ')', 'description', '', $total_rows, $user_id)) > 0) {
 			return false;
 		}
 	} else {
@@ -1412,7 +1446,7 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 			);
 		}
 
-		if (cacti_sizeof($site_hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $site_hosts) . ')', 'description', '', $total_rows)) > 0) {
+		if (cacti_sizeof($site_hosts) && cacti_sizeof(get_allowed_devices('h.id IN(' . implode(',', $site_hosts) . ')', 'description', '', $total_rows, $user_id)) > 0) {
 			return false;
 		}
 	}
@@ -1427,7 +1461,7 @@ function is_tree_branch_empty($tree_id, $parent = 0, &$visited = array()) {
 
 	if (cacti_sizeof($branches)) {
 		foreach($branches as $b) {
-			if (!is_tree_branch_empty($b['graph_tree_id'], $b['id'], $visited)) {
+			if (!is_tree_branch_empty($b['graph_tree_id'], $b['id'], $visited, $user_id)) {
 				return false;
 			}
 		}
@@ -1690,7 +1724,7 @@ function get_allowed_tree_level($tree_id, $parent_id, $editing = false, $user_id
  * @param int $parent The branch id, 0 is the root of the tree.
  * @param string $sql_where The Tree SQL where when searching for specific content.
  * @param string $sql_order The SQL Order clause to use for the sorting of items.
- * @param int $sql_limit The limit on items to return. If empty or -1, return all items.
+ * @param string|int $sql_limit The number of items to return, or "offset,count". If empty or -1, return all items.
  * @param mixed &$total_rows The number of rows found, to be returned to the caller.
  * @param int $user_id If checking a user, specify the user_id otherwise for the current user
  *   leave blank.
@@ -1702,10 +1736,11 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 		return array();
 	}
 
+	/* the limit counts the items the user may see, so it is applied after the permission checks */
 	if ($sql_limit != '' && $sql_limit != -1) {
-		$sql_limit = "LIMIT $sql_limit";
+		$sql_limit = array_map('intval', explode(',', $sql_limit));
 	} else {
-		$sql_limit = '';
+		$sql_limit = array();
 	}
 
 	if (!is_numeric($tree_id)) {
@@ -1716,8 +1751,28 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 		return array();
 	}
 
+	/* the order applies to the items of a branch; the trees keep their sequence.
+	 * Only branch columns with an optional direction are accepted, anything
+	 * else keeps the branch position order. */
 	if ($sql_order != '') {
-		$sql_order = "ORDER BY $sql_order";
+		$order_columns = array(
+			'gti.position', 'gti.title', 'gti.id', 'gti.host_id', 'gti.site_id',
+			'gti.local_graph_id', 'gti.host_grouping_type', 'title', 'hostname', 'sitename'
+		);
+
+		$order_terms = array();
+
+		foreach (explode(',', $sql_order) as $term) {
+			if (preg_match('/^\s*([a-z_.]+)(?:\s+(asc|desc))?\s*$/i', $term, $parts) !== 1 || !in_array($parts[1], $order_columns, true)) {
+				$order_terms = array();
+
+				break;
+			}
+
+			$order_terms[] = $parts[1] . (isset($parts[2]) ? ' ' . strtoupper($parts[2]) : '');
+		}
+
+		$sql_order = cacti_sizeof($order_terms) ? 'ORDER BY ' . implode(', ', $order_terms) : '';
 	}
 
 	if ($sql_where != '') {
@@ -1731,8 +1786,11 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 			AND gti.graph_tree_id=$tree_id";
 	}
 
+	$tree_rows  = 0;
+	$total_rows = 0;
+
 	$trees = array_rekey(
-		get_allowed_trees(false, false, '', '', '', $total_rows, $user_id),
+		get_allowed_trees(false, false, '', '', '', $tree_rows, $user_id),
 		'id', 'name'
 	);
 
@@ -1758,7 +1816,7 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 			LEFT JOIN sites AS s
 			ON gti.site_id=s.id
 			$sql_where
-			ORDER BY gti.position");
+			" . ($sql_order != '' ? $sql_order : 'ORDER BY gti.position'));
 	} else {
 		$hierarchy = db_fetch_assoc_prepared("SELECT gt.id AS tree_id, '0' AS id, gt.name AS title, '0' AS host_id, '0' AS site_id,
 			'0' AS local_graph_id, '1' AS host_grouping_type, '' AS hostname, '' AS sitename
@@ -1778,23 +1836,37 @@ function get_allowed_tree_content($tree_id, $parent = 0, $sql_where = '', $sql_o
 						$new_hierarchy[] = $h;
 					}
 				} elseif ($h['id'] == 0) {
-					if (!is_tree_branch_empty($h['tree_id'], $h['id'])) {
+					$visited = array();
+
+					if (!is_tree_branch_empty($h['tree_id'], $h['id'], $visited, $user_id)) {
 						if (is_tree_allowed($h['tree_id'], $user_id)) {
 							$new_hierarchy[] = $h;
 						}
 					}
 				} elseif ($h['site_id'] > 0) {
 					$new_hierarchy[] = $h;
-				} elseif (!is_tree_branch_empty($h['tree_id'], $h['id'])) {
-					$new_hierarchy[] = $h;
+				} else {
+					$visited = array();
+
+					if (!is_tree_branch_empty($h['tree_id'], $h['id'], $visited, $user_id)) {
+						$new_hierarchy[] = $h;
+					}
 				}
 			}
 		}
 
-		return $new_hierarchy;
-	} else {
-		return $hierarchy;
+		$hierarchy = $new_hierarchy;
 	}
+
+	$total_rows = cacti_sizeof($hierarchy);
+
+	if (cacti_sizeof($sql_limit) > 1) {
+		$hierarchy = array_slice($hierarchy, $sql_limit[0], $sql_limit[1]);
+	} elseif (cacti_sizeof($sql_limit)) {
+		$hierarchy = array_slice($hierarchy, 0, $sql_limit[0]);
+	}
+
+	return $hierarchy;
 }
 
 /**
@@ -3432,11 +3504,8 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
 
 		$total_rows = get_total_row_data($user_id, $sql, array(), 'branch');
 	} else {
-		if ($sql_where != '') {
-			$sql_where = "WHERE gt.enabled='on' AND h.disabled='' AND ((h.id > 0 AND h.deleted = '') OR h.id IS NULL) AND ($sql_where)";
-		} else {
-			$sql_where = "WHERE gt.enabled='on' AND h.disabled='on' AND ((h.id > 0 AND h.deleted = '') OR h.id IS NULL)";
-		}
+		/* no permissions to apply, but skip disabled and deleted devices */
+		$sql_where = "WHERE gt.enabled = 'on'" . ($sql_where != '' ? " AND ($sql_where)" : '');
 
 		$sql = "(
 			SELECT gti.id, CONCAT('". __('Branch:') . " ', gti.title) AS name
@@ -3453,7 +3522,8 @@ function get_allowed_branches($sql_where = '', $sql_order = 'name', $sql_limit =
 			ON gti.graph_tree_id = gt.id
 			INNER JOIN host AS h
 			ON h.id=gti.host_id
-			$sql_join
+			AND h.disabled = ''
+			AND h.deleted = ''
 			$sql_where
 			)
 			$sql_order
@@ -3970,6 +4040,8 @@ function get_host_array() {
 
 	$hosts = get_allowed_devices('', 'description', '', $total_rows);
 
+	$return_devices = array();
+
 	foreach($hosts as $host) {
 		$return_devices[] = strip_domain($host['description']) . ' (' . strip_domain($host['hostname']) . ')';
 	}
@@ -3992,8 +4064,11 @@ function get_host_array() {
 function get_allowed_ajax_hosts($include_any = true, $include_none = true, $sql_where = '') {
 	$user_id = $_SESSION['sess_user_id'];
 
+	/* the caller sends the answer to an autocomplete, which expects a JSON list */
 	if (!auth_valid_user($user_id)) {
-		return array();
+		print json_encode(array());
+
+		return;
 	}
 
 	$return = array();
@@ -4044,8 +4119,11 @@ function get_allowed_ajax_hosts($include_any = true, $include_none = true, $sql_
 function get_allowed_ajax_graph_templates($include_any = true, $include_none = true, $sql_where = '') {
 	$user_id = $_SESSION['sess_user_id'];
 
+	/* the caller sends the answer to an autocomplete, which expects a JSON list */
 	if (!auth_valid_user($user_id)) {
-		return array();
+		print json_encode(array());
+
+		return;
 	}
 
 	$return = array();
@@ -4092,8 +4170,11 @@ function get_allowed_ajax_graph_templates($include_any = true, $include_none = t
 function get_allowed_ajax_graph_items($include_none = true, $sql_where = '') {
 	$user_id = $_SESSION['sess_user_id'];
 
+	/* the caller sends the answer to an autocomplete, which expects a JSON list */
 	if (!auth_valid_user($user_id)) {
-		return array();
+		print json_encode(array());
+
+		return;
 	}
 
 	$return = array();
@@ -4134,8 +4215,11 @@ function get_allowed_ajax_graph_items($include_none = true, $sql_where = '') {
 function get_allowed_ajax_graphs($sql_where = '') {
 	$user_id = $_SESSION['sess_user_id'];
 
+	/* the caller sends the answer to an autocomplete, which expects a JSON list */
 	if (!auth_valid_user($user_id)) {
-		return array();
+		print json_encode(array());
+
+		return;
 	}
 
 	$return = array();
@@ -4572,6 +4656,80 @@ function auth_ldap_search_account_rejected($source, $error_text) {
 	return __('Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support.');
 }
 
+/**
+ * Tells whether an LDAP DN search failed because of the directory server or
+ * Cacti's LDAP configuration rather than the username being looked up.  The
+ * search binds with an administrator stored credential (or anonymously), so
+ * the person logging in controls only the username.  These failures are an
+ * operations problem that every user hits the same way, not a brute force
+ * signal, and must not count toward the account lockout.
+ *
+ * DN search error_num values, from Ldap::Search(), cacti_ldap_search_dn() and
+ * domains_ldap_search_dn():
+ *
+ *   #   LdapError constant      Cause                                    Class
+ *   --  ----------------------  ---------------------------------------  ---------------
+ *   0   Success                 DN found                                 none
+ *   1   Failure                 Search account bind rejected             search account
+ *   2   UndefinedUsername       The typed username is empty              per-username
+ *   3   ProtocolErrorVersion    Unable to set the protocol version       directory
+ *   4   ProtocolErrorReferral   Unable to set the referrals option       directory
+ *   5   ProtocolErrorTls        Unable to start TLS                      directory
+ *   6   MissingLdapObject       Unable to create the connection object   directory
+ *   7   ProtocolErrorGeneral    Protocol error on bind                   directory
+ *   8   InsufficientAccess      Search account lacks access              directory
+ *   9   ConnectionUnavailable   Unable to connect to the server          directory
+ *   10  ConnectionTimeout       Connection timeout                       directory
+ *   11  ProtocolErrorBind       General bind error                       directory
+ *   12  SearchFoundNoGroup      Group DN not found (not from a search)   directory
+ *   13  SearchFoundMultiUser    More than one matching user              per-username
+ *   14  SearchFoundNoUser       Unable to find users DN (Getcn() only)   per-username
+ *   15  SearchFoundNoUserDN     Search ran and found no entry            per-username
+ *   16  UndefinedDnOrPassword   Search DN and password not configured    search account
+ *   17  EmptyPassword           Empty password (not from a search)       per-username
+ *   18  SearchFailed            Search could not run: invalid base or    directory
+ *                               filter, denied access, server error
+ *   99  Disabled                PHP LDAP not enabled                     directory
+ *   -   false                   No LDAP configuration for the domain     directory
+ *
+ * Search account codes are handled by auth_ldap_search_account_failed().
+ *
+ * @param mixed $response The response from the DN search.
+ *
+ * @return bool True when the directory or its configuration failed.
+ */
+function auth_ldap_directory_failed($response) {
+	if ($response === false) {
+		return true;
+	}
+
+	if (!is_array($response) || !isset($response['error_num'])) {
+		return false;
+	}
+
+	return in_array((int) $response['error_num'], array(3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 99), true);
+}
+
+/**
+ * Records an unreachable or misconfigured LDAP directory as a critical error
+ * and notifies the primary administrator, at most once an hour by default.
+ *
+ * @param string $source     The authentication source, for example a domain name.
+ * @param string $error_text The directory error text.
+ *
+ * @return string The message to show the user.
+ */
+function auth_ldap_directory_error($source, $error_text) {
+	cacti_log(sprintf('CRITICAL: The LDAP directory for %s is unreachable or misconfigured, so no LDAP user can log in: %s', $source, $error_text), false, 'AUTH');
+
+	if (debounce_run_notification('ldap_directory_error', 3600)) {
+		admin_email(__('Cacti LDAP Directory Error'),
+			__('Cacti could not search the LDAP directory configured for %s because the directory server is unreachable or the LDAP configuration is wrong.  No LDAP user can log in until it is corrected.  Directory response: %s', html_escape($source), html_escape($error_text)));
+	}
+
+	return __('Access Denied!  Login is unavailable because of a directory configuration error.  Please contact support.');
+}
+
 function ldap_login_process($username) {
 	global $error, $error_msg;
 
@@ -4608,9 +4766,11 @@ function ldap_login_process($username) {
 
 			cacti_log('LOGIN FAILED: LDAP Error: ' . $ldap_dn_search_response['error_text'], false, 'AUTH');
 
-			/* the search account, not the user, failed; this does not count toward the user's lockout */
+			/* the search account or the directory, not the user, failed; this does not count toward the user's lockout */
 			if (auth_ldap_search_account_failed($ldap_dn_search_response)) {
 				$error_msg = auth_ldap_search_account_rejected(__('LDAP Authentication'), $ldap_dn_search_response['error_text']);
+			} elseif (auth_ldap_directory_failed($ldap_dn_search_response)) {
+				$error_msg = auth_ldap_directory_error(__('LDAP Authentication'), $ldap_dn_search_response['error_text']);
 			}
 		}
 
@@ -4702,11 +4862,15 @@ function domains_login_process($username) {
 			$error     = true;
 			$error_msg = __('Access Denied!  Login Failed.');
 
-			cacti_log('LOGIN FAILED: LDAP Error: ' . (is_array($ldap_dn_search_response) ? $ldap_dn_search_response['error_text'] : 'No LDAP configuration for realm'), false, 'AUTH');
+			$search_error_text = is_array($ldap_dn_search_response) ? $ldap_dn_search_response['error_text'] : 'No LDAP configuration for realm';
 
-			/* the search account, not the user, failed; this does not count toward the user's lockout */
+			cacti_log('LOGIN FAILED: LDAP Error: ' . $search_error_text, false, 'AUTH');
+
+			/* the search account or the directory, not the user, failed; this does not count toward the user's lockout */
 			if (auth_ldap_search_account_failed($ldap_dn_search_response)) {
-				$error_msg = auth_ldap_search_account_rejected(__('Domain %s', $realm - 1000), $ldap_dn_search_response['error_text']);
+				$error_msg = auth_ldap_search_account_rejected(__('Domain %s', $realm - 1000), $search_error_text);
+			} elseif (auth_ldap_directory_failed($ldap_dn_search_response)) {
+				$error_msg = auth_ldap_directory_error(__('Domain %s', $realm - 1000), $search_error_text);
 			}
 		}
 
@@ -5254,6 +5418,11 @@ function secpass_check_history($id, $password) {
 			AND enabled = 'on'",
 			array($id));
 
+		/* only an enabled local account keeps a history */
+		if (!cacti_sizeof($user)) {
+			return true;
+		}
+
 		if (compat_password_verify($password, $user['password'])) {
 			return false;
 		}
@@ -5350,10 +5519,7 @@ function reset_user_perms($user_id) {
 
 	/* the command line has no session to refresh */
 	if (isset($_SESSION['sess_user_id']) && $user_id == $_SESSION['sess_user_id']) {
-		kill_session_var('sess_user_realms');
-		kill_session_var('sess_user_config_array');
-		kill_session_var('sess_config_array');
-		kill_session_var('sess_auth_names');
+		auth_clear_session_caches();
 	}
 }
 
@@ -5984,7 +6150,7 @@ function auth_login_create_user_from_template($username, $realm) {
 
 		cacti_log("LOGIN FAILED: Template user id '" . read_config_option('user_template') . "' does not exist.", false, 'AUTH');
 
-		if ($auth_method == 2) {
+		if (read_config_option('auth_method') == 2) {
 			auth_display_custom_error_message($error_msg);
 			exit;
 		}
@@ -6074,8 +6240,16 @@ function cacti_csrf_rotate($reason = 'boundary') {
 	if (isset($_SESSION['sess_user_id'])) {
 		$user_id = $_SESSION['sess_user_id'];
 
+		/* the cookie names the realm of the account, which check_auth_cookie() matches */
 		if (isset($_COOKIE['cacti_remembers'])) {
-			set_auth_cookie(array('id' => $user_id));
+			$user = db_fetch_row_prepared('SELECT id, realm
+				FROM user_auth
+				WHERE id = ?',
+				array($user_id));
+
+			if (cacti_sizeof($user)) {
+				set_auth_cookie($user);
+			}
 		}
 
 		if (read_config_option('log_verbosity') >= POLLER_VERBOSITY_MEDIUM) {

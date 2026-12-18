@@ -2196,7 +2196,10 @@
 		],
 		"locals": {
 			"sql_where": "",
-			"hostId": 101
+			"hostId": 101,
+			"params": [
+				101
+			]
 		},
 		"function": "db_fetch_assoc_prepared",
 		"sql": "SELECT DISTINCT field_name FROM host_snmp_cache WHERE host_id = ? ORDER BY field_name",
@@ -2214,7 +2217,11 @@
 		"locals": {
 			"sql_where": "",
 			"hostId": 101,
-			"field": "o'field"
+			"field": "o'field",
+			"params": [
+				101,
+				"o'field"
+			]
 		},
 		"function": "db_fetch_assoc_prepared",
 		"sql": "SELECT field_value FROM host_snmp_cache WHERE host_id = ? AND field_name = ? ORDER BY field_value",

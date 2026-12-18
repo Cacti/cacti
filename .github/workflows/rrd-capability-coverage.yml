@@ -18,6 +18,7 @@ on:
       - 'tests/Unit/Security/Session/SessionHandlerGcTest.php'
       - 'tests/Unit/Core/Rrd/RrdNativeUpdateCapabilitiesTest.php'
       - 'tests/Unit/Core/Rrd/RrdVersionCheckReuseTest.php'
+      - 'tests/Unit/Core/Rrd/RrdAcknowledgementResponseFileTest.php'
       - 'tests/e2e/boost/**'
       - 'tests/fixtures/Core/Boost*'
       - 'tests/fixtures/Core/Rrd/**'
@@ -26,7 +27,10 @@ on:
       - 'tests/fixtures/Core/EscapingSinks.php'
       - 'tests/fixtures/Core/RrdInfoHtmlEscape.php'
       - 'tests/Unit/Core/ScriptQueryPathTest.php'
+      - 'tests/Unit/Core/LoginRealmBindingTest.php'
+      - 'tests/Helpers/BoostOnDemandHarness.php'
       - 'tests/Helpers/RequestCoverage.php'
+      - 'tests/integration/BoostOnDemandDeleteDstMariaDbTest.php'
       - 'tests/integration/BoostProcessTableMariaDbTest.php'
       - 'tests/integration/AggregateCreationIntegrationTest.php'
       - 'tests/fixtures/aggregate_creation_*.php'
@@ -90,9 +94,18 @@ jobs:
           mariadb --host=127.0.0.1 --user=root cacti_aggregate_test < cacti.sql
           cp include/config.php.dist include/config.php
           sed -i "s/\$database_hostname = 'localhost';/\$database_hostname = '127.0.0.1';/" include/config.php
-      - name: Validate the gate and include every changed production PHP file
+      - name: Resolve the base of the pull request merge checkout
         env:
-          BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
+          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # base.sha keeps the base from when the pull request opened. The checkout merges the head
+          # into the current base, so its first parent keeps later base commits out of the scope.
+          test "$(git rev-list --parents -n 1 HEAD | wc -w)" -eq 3
+          base=$(git rev-parse HEAD^1)
+          git merge-base --is-ancestor "$EVENT_BASE" "$base"
+          echo "BASE_COMMIT=$base" >> "$GITHUB_ENV"
+      - name: Validate the gate and include every changed production PHP file
         run: |
           set -euo pipefail
           python3 tests/tools/test_check_changed_php_coverage.py
@@ -121,16 +134,24 @@ jobs:
           php fixtures/Core/DisplayContextRender.php | grep -Fx 'Display rendering passed'
           php -d auto_prepend_file="$GITHUB_WORKSPACE/tests/Helpers/RequestCoverage.php" vendor/bin/pest \
             Unit/Core/Boost/BoostArchiveDeletionOwnershipBehaviorTest.php \
+            Unit/Core/Boost/BoostCacheCheckReviewTest.php \
             Unit/Core/Boost/BoostFailureAlertBehaviorTest.php \
             Unit/Core/Boost/BoostFailureQueueBehaviorTest.php \
             Unit/Core/Boost/BoostFailureQueueCacheTest.php \
             Unit/Core/Boost/BoostFailureRetryBehaviorTest.php \
             Unit/Core/Boost/BoostFailureRetryDestinationTest.php \
+            Unit/Core/Boost/BoostLocalDataIdsReviewTest.php \
             Unit/Core/Boost/BoostMetadataCacheTest.php \
+            Unit/Core/Boost/BoostOnDemandDeleteScopeTest.php \
             Unit/Core/Boost/BoostPollerCoordinationBehaviorTest.php \
             Unit/Core/Boost/BoostPollerDrainBehaviorTest.php \
             Unit/Core/Boost/BoostPollerOutputBehaviorTest.php \
+            Unit/Core/FormSaveFailureTest.php \
+            Unit/Core/LoginRealmBindingTest.php \
+            Unit/Core/Rrd/RrdAcknowledgementResponseFileTest.php \
+            Unit/Ui/Graph/GraphDuplicateMissingRowTest.php \
             Unit/Security/Session/SessionHandlerGcTest.php \
+            integration/BoostOnDemandDeleteDstMariaDbTest.php \
             integration/BoostProcessTableMariaDbTest.php
       - name: Exercise a lost database connection
         env:
@@ -187,7 +208,6 @@ jobs:
           php tests/fixtures/Core/UserSettingAndMessageScope.php > /dev/null
       - name: Exercise Admin Notifications when its code changes
         env:
-          BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
           XDEBUG_MODE: coverage
           CACTI_PR_RAW_COVERAGE: ${{ runner.temp }}/request-coverage
           DB_HOST: 127.0.0.1
@@ -201,8 +221,6 @@ jobs:
             bash tests/e2e/admin-notifications-coverage.sh
           fi
       - name: Require at least 80 percent of changed executable PHP lines
-        env:
-          BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
           python3 tests/tools/check_changed_php_coverage.py --base "$BASE_COMMIT" \

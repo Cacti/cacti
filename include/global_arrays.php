@@ -2476,7 +2476,7 @@ $navigation = array(
 	'rrdcleaner.php:restart' => array(
 		'title' => __('List unused Files'),
 		'mapping' => 'rrdcleaner.php:',
-		'url' => 'rrdcleaner.php?action=restart',
+		'url' => 'rrdcleaner.php',
 		'level' => '2'
 	),
 	'rrdcheck.php:' => array(

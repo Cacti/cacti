@@ -671,17 +671,22 @@ function boost_release_archive_lifecycle_lock($lock_name) {
 /**
  * Verify that a queued retry still targets the data source's current RRD path.
  *
- * A data source can be removed or repointed while its failed command waits. Replaying that command
- * into the old file would race normal writes to the new destination and retain stale state. An
- * aggregate path query distinguishes an empty current path from a database error.
+ * A data source can be removed, disabled, or repointed while its failed command waits. Replaying
+ * that command into the old file would race normal writes to the new destination and retain stale
+ * state. A disabled data source has a data_local row but no poller_item rows, so its queued samples
+ * are stale too: they are discarded, not held until the data source is re-enabled. An aggregate
+ * path query distinguishes an empty current path from a database error.
  *
  * @param int $local_data_id Local data ID recorded in the failure queue.
  * @param string $rrd_path RRD path recorded with the failed command.
+ * @param string|null $reason Set to 'removed', 'disabled', or 'repointed' when the destination is
+ *   stale, otherwise null.
  *
  * @return bool|null True when the destination is current, false when it is stale, or null when
  *   database state could not be verified.
  */
-function boost_failure_retry_destination_is_current($local_data_id, $rrd_path) {
+function boost_failure_retry_destination_is_current($local_data_id, $rrd_path, &$reason = null) {
+	$reason = null;
 	$exists = db_fetch_cell_prepared('SELECT COUNT(*) FROM data_local WHERE id = ?',
 		array((int) $local_data_id));
 
@@ -690,6 +695,8 @@ function boost_failure_retry_destination_is_current($local_data_id, $rrd_path) {
 	}
 
 	if ((int) $exists === 0) {
+		$reason = 'removed';
+
 		return false;
 	}
 
@@ -714,7 +721,14 @@ function boost_failure_retry_destination_is_current($local_data_id, $rrd_path) {
 		}
 	}
 
-	return (string) $current_path === (string) $rrd_path;
+	if ((string) $current_path === (string) $rrd_path) {
+		return true;
+	}
+
+	/* data_local exists but nothing polls it: the data source is disabled or not polled */
+	$reason = (string) $current_path === '' ? 'disabled' : 'repointed';
+
+	return false;
 }
 
 /**
@@ -779,7 +793,7 @@ function boost_backend_failure_window_open($successes, $failures, $consecutive_f
  */
 function boost_retry_rrd_failures(&$rrdtool_pipe) {
 	$stats = array('attempted' => 0, 'recovered' => 0, 'pending' => 0, 'discarded' => 0);
-	$stale_discarded = 0;
+	$stale_discarded = array('removed' => 0, 'disabled' => 0, 'repointed' => 0);
 	$backend_successes = 0;
 	$backend_failures = 0;
 	$consecutive_backend_failures = 0;
@@ -831,9 +845,11 @@ function boost_retry_rrd_failures(&$rrdtool_pipe) {
 				continue;
 			}
 
+			$stale_reason = null;
 			$destination_current = boost_failure_retry_destination_is_current(
 				$row['local_data_id'],
-				$row['rrd_path']
+				$row['rrd_path'],
+				$stale_reason
 			);
 
 			if ($destination_current !== true) {
@@ -846,7 +862,12 @@ function boost_retry_rrd_failures(&$rrdtool_pipe) {
 					db_affected_rows() > 0) {
 					$discarded = (int) $row['sample_count'];
 					$stats['discarded'] += $discarded;
-					$stale_discarded += $discarded;
+
+					if (!isset($stale_discarded[$stale_reason])) {
+						$stale_reason = 'repointed';
+					}
+
+					$stale_discarded[$stale_reason] += $discarded;
 					boost_update_failure_queue_id_cache($row['local_data_id'], false);
 				}
 
@@ -909,11 +930,18 @@ function boost_retry_rrd_failures(&$rrdtool_pipe) {
 		}
 	}
 
-	if ($stale_discarded > 0) {
-		$message = sprintf('WARNING: Boost explicitly discarded %d queued failed sample updates because their data sources were removed or moved to different RRD paths.',
-			$stale_discarded);
-		cacti_log($message, true, 'BOOST');
-		boost_alert_failure_queue($message, true);
+	$stale_messages = array(
+		'removed'   => 'WARNING: Boost explicitly discarded %d queued failed sample updates because their data sources were removed.',
+		'disabled'  => 'WARNING: Boost explicitly discarded %d queued failed sample updates because their data sources are disabled or no longer polled. Samples for disabled data sources are not held until they are re-enabled.',
+		'repointed' => 'WARNING: Boost explicitly discarded %d queued failed sample updates because their data sources were moved to different RRD paths.',
+	);
+
+	foreach($stale_messages as $stale_reason => $stale_format) {
+		if ($stale_discarded[$stale_reason] > 0) {
+			$message = sprintf($stale_format, $stale_discarded[$stale_reason]);
+			cacti_log($message, true, 'BOOST');
+			boost_alert_failure_queue($message, true);
+		}
 	}
 
 	boost_update_failure_status();
@@ -1307,27 +1335,23 @@ function boost_poller_owned_local_data_ids($local_data_ids, $poller_id, $conn = 
 }
 
 /**
- * Handles the on-demand poller boost functionality for Cacti. This function processes the results
- * of a poller run and inserts the data into the `poller_output_boost` table. It ensures that the
- * data is inserted in a way that avoids exceeding the maximum allowed packet size for SQL
- * queries. Additionally, it manages error handling and configuration options related to the boost
- * functionality. Used as part of Cacti's lib functionality.
+ * Decides whether process_poller_output() writes the RRDfiles directly or leaves the samples to
+ * Boost. While Boost is enabled, which a Remote Data Collector always treats it as, the
+ * collectors already write every sample to poller_output_boost, so nothing is written here and
+ * Boost owns the samples unless boost_check_correct_enabled() fails. When Boost was just turned
+ * off on the Main Poller and its buffer or retry queue still holds samples, the samples are
+ * copied to poller_output_boost so poller_boost.php writes them in order. Used as part of
+ * Cacti's lib functionality.
  *
- * @param mixed &$results An array of poller results, where each result contains: - 'local_data_id':
- *   The ID of the local data source. - 'rrd_name': The name of the RRD file. - 'time': The
- *   timestamp of the data. - 'output': The output value to be stored.
+ * @param array &$results The poller_output rows being processed, each with 'local_data_id',
+ *   'rrd_name', 'time' and 'output'. Emptied when the samples could not be handed to Boost, so
+ *   the caller keeps them in poller_output for the next pass.
  *
- * @return bool Returns `false` if the boost functionality is enabled and processed, or `true` if
- *   the boost functionality is disabled or bypassed.
+ * @return bool True when the caller must update the RRDfiles itself, false when Boost owns the
+ *   samples.
  */
 function boost_poller_on_demand(&$results) {
-	global $config, $remote_db_cnn_id;
-
-	if ($config['poller_id'] > 1 && $config['connection'] == 'online') {
-		$conn = $remote_db_cnn_id;
-	} else {
-		$conn = false;
-	}
+	global $config;
 
 	if (read_config_option('boost_rrd_update_enable') == 'on' || $config['poller_id'] > 1) {
 		$previous_error_reporting = error_reporting();
@@ -1397,7 +1421,7 @@ function boost_poller_on_demand(&$results) {
 			$value_tuples[] = '(' . (int) $result['local_data_id'] . ', ' . db_qstr($result['rrd_name']) . ', ' . db_qstr($result['time']) . ', ' . db_qstr($result['output']) . ')';
 		}
 
-		if (!boost_flush_output_batch($value_tuples, $conn)) {
+		if (!boost_flush_output_batch($value_tuples)) {
 			/* neither write nor acknowledge them, so poller_output keeps the samples for the next pass */
 			cacti_log('WARNING: Boost could not buffer samples while draining a disabled Boost; they stay in poller_output for a retry.', false, 'BOOST');
 
@@ -1463,7 +1487,9 @@ function boost_poller_id_check() {
  * @param mixed $rrdtool_pipe An existing RRDTool pipe resource. If not provided, a new pipe will
  *   be initialized and closed within the function.
  *
- * @return bool Returns false if Boost is not enabled or not properly configured.
+ * @return false|null False when Boost is enabled but cannot run on this Data Collector, otherwise
+ *   null. The rows are flushed, or retained for a later run, before RRDtool reads the file; the
+ *   caller in rrdtool_function_fetch() does not use the result.
  */
 function boost_fetch_cache_check($local_data_id, $rrdtool_pipe = false) {
 	global $config;
@@ -1489,8 +1515,8 @@ function boost_fetch_cache_check($local_data_id, $rrdtool_pipe = false) {
 		/* install the boost error handler */
 		set_error_handler('boost_error_handler');
 
-		/* process input parameters */
-		if (!is_resource($rrdtool_pipe)) {
+		/* reuse the caller's pipe or RRDtool Proxy connection (an array) */
+		if (!is_resource($rrdtool_pipe) && !is_array($rrdtool_pipe)) {
 			$rrdtool_pipe = rrd_init(true, true);
 			$close_pipe = true;
 		} else {
@@ -1794,7 +1820,10 @@ function boost_graph_cache_check($local_graph_id, $rra_id, $rrdtool_pipe, &$grap
 		if (cacti_sizeof($local_data_ids)) {
 			$updates = 0;
 			foreach($local_data_ids as $local_data_id) {
-				$updates += boost_process_poller_output($local_data_id['local_data_id'], $rrdtool_pipe);
+				/* count failures (-1) as updates too, so a sum cannot cancel a written data source */
+				if (boost_process_poller_output($local_data_id['local_data_id'], $rrdtool_pipe) != 0) {
+					$updates++;
+				}
 			}
 
 			if ($updates) {
@@ -2422,12 +2451,6 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 		$multi_vals_set = false;
 		$multi_fields   = array();
 
-		$last_item = array(
-			'local_data_id' => -1,
-			'timestamp'     => -1,
-			'rrd_name'      => ''
-		);
-
 		/* we are going to blow away all record if ok */
 		$vals_in_buffer = 0;
 
@@ -2468,16 +2491,6 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 		/* go through each poller_output_boost entries and process */
 		foreach ($results as $item) {
 			if (cacti_sizeof($unused_data_source_names) && isset($unused_data_source_names[$item['rrd_name']])) {
-				continue;
-			}
-
-			/**
-			 * detect duplicate records, this should not happen,
-			 * but adding just in case.
-			 */
-			if ($last_item['timestamp'] == $item['timestamp'] && $last_item['rrd_name'] == $item['rrd_name']) {
-				cacti_log(sprintf('WARNING: Skipping %s:%s due to duplicate record...', $item['local_data_id'], $item['rrd_name']), false, 'BOOST');
-
 				continue;
 			}
 
@@ -2641,11 +2654,43 @@ function boost_process_poller_output($local_data_id, $rrdtool_pipe = '') {
 	 */
 	boost_timer('delete', BOOST_TIMER_START);
 
+	/**
+	 * Delete exactly the keys that were read. Collectors and poller_recovery.php keep inserting
+	 * while the RRD is written, and a recovered sample can be older than $timestamp, so an
+	 * open-ended time range would remove rows that were never written.
+	 *
+	 * Keys match on the Unix time, as FROM_UNIXTIME() goes through the session time zone and
+	 * the instants of repeated local hours share one local time. The surrounding time range
+	 * keeps the delete on the primary key. Its bounds go through the same conversion, which can
+	 * move a bound back by as much as a zone ever turned its clocks back: the tz database's
+	 * largest backward jump is 23 hours (Pacific/Kwajalein), and Antarctica/Casey went back
+	 * three hours as recently as 2023. One day of slack covers every one, so the conversion
+	 * cannot exclude a row that was read.
+	 */
 	if ($updates_ok && cacti_sizeof($results)) {
-		$updates_ok = db_execute_prepared('DELETE FROM poller_output_boost
-			WHERE local_data_id = ?
-			AND time < FROM_UNIXTIME(?)',
-			array($local_data_id, $timestamp), false) !== false;
+		foreach (array_chunk($results, 500) as $chunk) {
+			$clauses = array();
+			$keys    = array();
+			$times   = array_map('intval', array_column($chunk, 'timestamp'));
+
+			foreach ($chunk as $item) {
+				$clauses[] = '(rrd_name = ? AND UNIX_TIMESTAMP(time) = ?)';
+				$keys[]    = $item['rrd_name'];
+				$keys[]    = (int) $item['timestamp'];
+			}
+
+			$params = array_merge(array($local_data_id, max(1, min($times) - 86400), max($times) + 86400), $keys);
+
+			if (db_execute_prepared('DELETE FROM poller_output_boost
+				WHERE local_data_id = ?
+				AND time BETWEEN FROM_UNIXTIME(?) AND FROM_UNIXTIME(?)
+				AND (' . implode(' OR ', $clauses) . ')',
+				$params, false) === false) {
+				$updates_ok = false;
+
+				break;
+			}
+		}
 	}
 
 	boost_timer('delete', BOOST_TIMER_END);

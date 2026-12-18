@@ -66,6 +66,24 @@ function cacti_log($message, $output = false, $environ = 'CMDPHP', $level = '') 
 	$GLOBALS['boost_poller_coordination']['logs'][] = $message;
 }
 
+function cacti_process_registry_row_is_local($r) {
+	return !isset($r['hostname']) || in_array($r['hostname'], array('', 'local-host'), true);
+}
+
+function cacti_process_registry_local_rows($rows) {
+	return array_values(array_filter((array) $rows, __NAMESPACE__ . '\\cacti_process_registry_row_is_local'));
+}
+
+function cacti_process_registry_row_held($r) {
+	return $GLOBALS['boost_poller_coordination']['held'][$r['pid']] ?? true;
+}
+
+function cacti_process_registry_retire_expired_foreign($tasktype, $taskname) {
+	$GLOBALS['boost_poller_coordination']['retired_foreign'][] = array($tasktype, $taskname);
+
+	return 0;
+}
+
 function unregister_process($tasktype, $taskname, $taskid, $pid) {
 	$GLOBALS['boost_poller_coordination']['unregistered'][] = array($tasktype, $taskname, $taskid, $pid);
 }
@@ -145,6 +163,7 @@ function boostPollerCoordinationReset() {
 		'emails'          => array(),
 		'dynamic_tables'  => array(),
 		'debug'           => array(),
+		'held'            => array(),
 	);
 }
 
@@ -227,6 +246,34 @@ test('child registration accounting reports database errors and removes stale ro
 
 	expect(boost_processes_running())->toBe(1)
 		->and($GLOBALS['boost_poller_coordination']['unregistered'])->toHaveCount(1);
+});
+
+test('a Boost child registered on another host is neither tested, signalled nor removed here', function () {
+	$foreign = array('tasktype' => 'boost', 'taskname' => 'child', 'taskid' => 3, 'pid' => 12, 'hostname' => 'other-host');
+
+	$GLOBALS['boost_poller_coordination']['assoc'] = array(array($foreign));
+	$GLOBALS['boost_poller_coordination']['running'] = array(12 => false);
+
+	expect(boost_processes_running())->toBe(1)
+		->and($GLOBALS['boost_poller_coordination']['retired_foreign'])->toBe(array(array('boost', 'child')))
+		->and($GLOBALS['boost_poller_coordination']['unregistered'])->toBe(array());
+
+	boostPollerCoordinationReset();
+	$GLOBALS['boost_poller_coordination']['assoc_prepared'] = array(array($foreign));
+	$GLOBALS['boost_poller_coordination']['running'] = array(12 => true);
+
+	/* its pid cannot be tested here, so takeover is refused until it ends or times out */
+	expect(boost_kill_running_processes(1))->toBeFalse()
+		->and($GLOBALS['boost_poller_coordination']['signals'])->toBe(array())
+		->and($GLOBALS['boost_poller_coordination']['unregistered'])->toBe(array())
+		->and(end($GLOBALS['boost_poller_coordination']['logs']))->toContain('registered on host other-host has neither ended nor timed out');
+
+	boostPollerCoordinationReset();
+	$GLOBALS['boost_poller_coordination']['assoc_prepared'] = array(array($foreign));
+	$GLOBALS['boost_poller_coordination']['held'] = array(12 => false);
+
+	expect(boost_kill_running_processes(1))->toBeTrue()
+		->and($GLOBALS['boost_poller_coordination']['unregistered'])->toBe(array());
 });
 
 test('run completion counters preserve database errors and numeric counts', function () {

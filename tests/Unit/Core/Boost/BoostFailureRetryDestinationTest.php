@@ -22,6 +22,10 @@ function db_fetch_cell_prepared($sql, $params = array()) {
 	return array_shift($GLOBALS['boost_failure_destination_results']);
 }
 
+function boost_get_stream_rrd_metadata($local_data_ids) {
+	return array();
+}
+
 function boostFailureDestinationLoadFunction($root) {
 	if (function_exists(__NAMESPACE__ . '\\boost_failure_retry_destination_is_current')) {
 		return;
@@ -67,4 +71,26 @@ test('removed or repointed destinations are stale but an unchanged path is curre
 	$GLOBALS['boost_failure_destination_results'] = array(1, '/rrd/new.rrd');
 
 	expect(boost_failure_retry_destination_is_current(7, '/rrd/new.rrd'))->toBeTrue();
+});
+
+test('stale destinations report whether the data source was removed, disabled, or repointed', function () {
+	$GLOBALS['boost_failure_destination_results'] = array(0);
+
+	expect(boost_failure_retry_destination_is_current(7, '/rrd/old.rrd', $reason))->toBeFalse()
+		->and($reason)->toBe('removed');
+
+	$GLOBALS['boost_failure_destination_results'] = array(1, '/rrd/new.rrd');
+
+	expect(boost_failure_retry_destination_is_current(7, '/rrd/old.rrd', $reason))->toBeFalse()
+		->and($reason)->toBe('repointed');
+
+	$GLOBALS['boost_failure_destination_results'] = array(1, '');
+
+	expect(boost_failure_retry_destination_is_current(7, '/rrd/old.rrd', $reason))->toBeFalse()
+		->and($reason)->toBe('disabled');
+
+	$GLOBALS['boost_failure_destination_results'] = array(1, '/rrd/new.rrd');
+
+	expect(boost_failure_retry_destination_is_current(7, '/rrd/new.rrd', $reason))->toBeTrue()
+		->and($reason)->toBeNull();
 });

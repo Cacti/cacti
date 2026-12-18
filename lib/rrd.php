@@ -171,12 +171,51 @@ function __rrd_init_acknowledged() {
 		1 => array('pipe', 'w'),
 		2 => array('redirect', 1),
 	);
+	$output_file = false;
+
+	/**
+	 * Windows cannot select on proc_open pipes and non-blocking pipe reads are unreliable, so a
+	 * blocking read could wait on a hung RRDtool forever. RRDtool writes its responses to a private
+	 * file instead, which __rrd_read_acknowledgement() polls without blocking until its deadline.
+	 */
+	if (PHP_OS_FAMILY === 'Windows') {
+		$output_file = tempnam(sys_get_temp_dir(), 'cacti_rrd');
+
+		if ($output_file === false) {
+			rrdtool_reset_language();
+
+			return false;
+		}
+
+		$descriptors[1] = array('file', $output_file, 'w');
+	}
+
 	$process = proc_open(array($binary, '-'), $descriptors, $pipes);
 
 	if (!is_resource($process)) {
+		if ($output_file !== false) {
+			@unlink($output_file);
+		}
+
 		rrdtool_reset_language();
 
 		return false;
+	}
+
+	if ($output_file !== false) {
+		$pipes[1] = fopen($output_file, 'rb');
+
+		if ($pipes[1] === false) {
+			fclose($pipes[0]);
+			proc_terminate($process, 9);
+			proc_close($process);
+			@unlink($output_file);
+			rrdtool_reset_language();
+
+			return false;
+		}
+
+		stream_context_set_option($pipes[0], 'cacti', 'rrd_output_file', $output_file);
 	}
 
 	if (PHP_OS_FAMILY !== 'Windows') {
@@ -208,18 +247,35 @@ function __rrd_read_acknowledgement($input, $timeout = 30) {
 	}
 
 	$output   = $options['cacti']['rrd_output'];
+	$process  = $options['cacti']['rrd_process'];
+	$windows  = PHP_OS_FAMILY === 'Windows';
 	$deadline = microtime(true) + max(1, (int) $timeout);
 	$buffer   = '';
 
 	while (strlen($buffer) <= 65536) {
 		$remaining = $deadline - microtime(true);
 
-		if ($remaining <= 0 || feof($output)) {
+		/* the Windows response file reaches EOF between responses; process exit is checked below */
+		if ($remaining <= 0 || (!$windows && feof($output))) {
 			break;
 		}
 
-		if (PHP_OS_FAMILY === 'Windows') {
-			$chunk = fgets($output, 65537);
+		if ($windows) {
+			while (true) {
+				/* sample the status before reading so output written before an exit is not lost */
+				$status  = proc_get_status($process);
+				$running = is_array($status) && $status['running'];
+
+				/* seeking in place clears the EOF flag left by the previous empty read */
+				fseek($output, 0, SEEK_CUR);
+				$chunk = fread($output, 65537 - strlen($buffer));
+
+				if ($chunk === false || $chunk !== '' || !$running || microtime(true) >= $deadline) {
+					break;
+				}
+
+				usleep(10000);
+			}
 		} else {
 			$read    = array($output);
 			$write   = null;
@@ -252,7 +308,7 @@ function __rrd_read_acknowledgement($input, $timeout = 30) {
 	}
 
 	stream_context_set_option($input, 'cacti', 'rrd_failed', true);
-	proc_terminate($options['cacti']['rrd_process'], 9);
+	proc_terminate($process, 9);
 
 	return false;
 }
@@ -624,7 +680,7 @@ function __rrd_proxy_connect($rrdp_id, $logopt) {
 		return false;
 	}
 
-	if (@socket_connect($rrdp_socket, $server, $port) === false) {
+	if (@socket_connect($rrdp_socket, $server, (int) $port) === false) {
 		cacti_log('CACTI2RRDP ERROR: Unable to connect to RRDtool Proxy Server #' . $rrdp_id, false, $logopt, POLLER_VERBOSITY_LOW);
 		@socket_close($rrdp_socket);
 		return false;
@@ -746,6 +802,10 @@ function __rrd_close($rrdtool_pipe) {
 			fclose($rrdtool_pipe);
 			fclose($options['cacti']['rrd_output']);
 			proc_close($options['cacti']['rrd_process']);
+
+			if (isset($options['cacti']['rrd_output_file'])) {
+				@unlink($options['cacti']['rrd_output_file']);
+			}
 		} else {
 			pclose($rrdtool_pipe);
 		}
@@ -991,10 +1051,19 @@ function __rrd_execute($command_line, $log_to_stdout, $output_flag, $rrdtool_pip
 				/* open a new rrdtool process */
 				$rrdtool_pipe = rrd_init();
 
+				if (!is_resource($rrdtool_pipe)) {
+					cacti_log("FATAL: RRDtool could not be restarted. Giving up on '$command_line'.");
+
+					return false;
+				}
+
 				if ($i > 4) {
 					cacti_log("FATAL: RRDtool Restart Attempts Exceeded. Giving up on '$command_line'.");
 
-					break;
+					/* the process just started is not used, so close it */
+					rrd_close($rrdtool_pipe);
+
+					return false;
 				} else {
 					$i++;
 				}
@@ -1094,6 +1163,18 @@ function __rrd_execute($command_line, $log_to_stdout, $output_flag, $rrdtool_pip
 			break;
 		case RRDTOOL_OUTPUT_NULL:
 		default:
+			/* the output is not wanted, but RRDtool may finish writing it before the process is reaped */
+			if (isset($process)) {
+				while (!feof($fp)) {
+					if (fread($fp, 65536) === false) {
+						break;
+					}
+				}
+
+				fclose($fp);
+				proc_close($process);
+			}
+
 			return;
 			break;
 	}
@@ -1283,6 +1364,9 @@ function __rrd_proxy_execute($command_line, $log_to_stdout, $output_flag, $rrdp=
  * @return string The resulting string.
  */
 function rrdtool_function_interface_speed($data_local) {
+	/* a Data Source without a row has no interface, so the lookups find nothing and the default speed applies */
+	$data_local = (is_array($data_local) ? $data_local : array()) + array('host_id' => 0, 'snmp_query_id' => 0, 'snmp_index' => '');
+
 	$ifHighSpeed = db_fetch_cell_prepared('SELECT field_value
 		FROM host_snmp_cache
 		WHERE host_id = ?
@@ -2015,7 +2099,10 @@ function rrdtool_function_tune($rrd_tune_array) {
 			if (is_file(read_config_option('path_rrdtool')) && is_executable(read_config_option('path_rrdtool'))) {
 				$rrdtool_cmd = cacti_escapeshellcmd(read_config_option('path_rrdtool')) . ' tune ' . cacti_escapeshellarg($data_source_path) . $rrd_tune;
 				$fp = popen($rrdtool_cmd, 'r');
-				pclose($fp);
+
+				if (is_resource($fp)) {
+					pclose($fp);
+				}
 
 				cacti_log('CACTI2RRD: ' . $rrdtool_cmd, false, 'WEBLOG', POLLER_VERBOSITY_DEBUG);
 			} else {
@@ -2339,6 +2426,8 @@ function rrd_function_process_graph_options($graph_start, $graph_end, &$graph, &
 
 	if (isset($graph_data_array['image_format']) && $graph_data_array['image_format'] == 'png') {
 		$graph['image_format_id'] = 1;
+	} elseif (isset($graph_data_array['image_format']) && $graph_data_array['image_format'] == 'svg+xml') {
+		$graph['image_format_id'] = 3;
 	}
 
 	/* basic graph options */
@@ -3724,7 +3813,7 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 
 					break;
 				case GRAPH_ITEM_TYPE_GPRINT:
-					$text_format = rrdtool_escape_string(html_escape($graph_variables['text_format'][$graph_item_id]), false);
+					$text_format = rrdtool_escape_gprint_text(html_escape($graph_variables['text_format'][$graph_item_id]), $graph_item['gprint_text']);
 
 					if ($graph_item['vdef_id'] == '0') {
 						$txt_graph_items .= $graph_item_types[$graph_item['graph_type_id']] . ':' . $data_source_name . ':' . $consolidation_functions[$graph_item['consolidation_function_id']] . ':' . cacti_escapeshellarg($text_format . $graph_item['gprint_text'] . $hardreturn[$graph_item_id]) . ' ';
@@ -3853,9 +3942,10 @@ function rrdtool_function_graph($local_graph_id, $rra_id, $graph_data_array, $rr
 
 					break;
 				case GRAPH_ITEM_TYPE_VRULE:
-					if (substr_count($graph_item['value'], ':')) {
-						$value_array = explode(':', $graph_item['value']);
+					/* a time needs numeric hours and minutes; any further fields are ignored, and anything else would break the arithmetic below */
+					$value_array = explode(':', (string) $graph_item['value']);
 
+					if (cacti_sizeof($value_array) > 1 && is_numeric(trim($value_array[0])) && is_numeric(trim($value_array[1]))) {
 						if ($value_array[0] < 0) {
 							$value = date('U') - (-3600 * $value_array[0]) - 60 * $value_array[1];
 						} else {
@@ -4517,7 +4607,8 @@ function rrdtool_function_info($local_data_id) {
 	// Execute rrdtool info command
 	$output = rrdtool_execute_path_command('info', $data_source_path, '', false, RRDTOOL_OUTPUT_STDOUT);
 
-	if ($output == '') {
+	/* an RRDfile that RRDtool cannot read has no information, not an empty set of Data Sources */
+	if ($output == '' || strpos(ltrim($output), 'ERROR:') === 0) {
 		return false;
 	}
 
@@ -4830,7 +4921,7 @@ function rrdtool_cacti_compare($data_source_id, &$info) {
 	/* create an empty diff array to hold the differences */
 	$diff = array();
 
-	if (isset($cacti_info['step']) && $cacti_info['step'] != $info['step']) {
+	if (isset($cacti_info['step']) && isset($info['step']) && $cacti_info['step'] != $info['step']) {
 		$diff['step'] = __("The required RRDfile step size is '%s' but observed step is '%s'", $cacti_info['step'], $info['step']);
 	}
 
@@ -4886,10 +4977,21 @@ function rrdtool_cacti_compare($data_source_id, &$info) {
 					$info['ds'][$data_source_name]['seen'] = true;
 				}
 
+				/* RRDtool keeps no heartbeat, minimum or maximum for a COMPUTE Data Source, and tuning
+				   them or converting to or from COMPUTE leaves an RRDfile it can no longer read */
+				$compute = ($data_source['type'] == 'COMPUTE' || $info['ds'][$data_source_name]['type'] == 'COMPUTE');
+
 				/* check the data source type */
 				if ($data_source['type'] != $info['ds'][$data_source_name]['type']) {
 					$diff['ds'][$data_source_name]['type'] = __("Type for Data Source '%s' should be '%s'", $data_source_name, $data_source['type']);
-					$diff['tune'][] = $info['filename'] . ' ' . '--data-source-type ' . $data_source_name . ':' . $data_source['type'];
+
+					if (!$compute) {
+						$diff['tune'][] = $info['filename'] . ' ' . '--data-source-type ' . $data_source_name . ':' . $data_source['type'];
+					}
+				}
+
+				if ($compute) {
+					continue;
 				}
 
 				/* check the minimal heartbeat */
@@ -5470,8 +5572,6 @@ function rrd_datasource_add($file_array, $ds_array, $debug) {
  * @return mixed True for success (bool) or error message (array).
  */
 function rrd_rra_delete($file_array, $rra_array, $debug) {
-	$rrdtool_pipe = rrd_init();
-
 	/* iterate all given rrd files */
 	foreach ($file_array as $file) {
 		if (!cacti_rrdtool_valid_path($file)) {
@@ -5483,7 +5583,8 @@ function rrd_rra_delete($file_array, $rra_array, $debug) {
 		// create a DOM document from an rrdtool dump
 		$dom = new domDocument;
 
-		$xml = rrdtool_execute_path_command('dump', $file, '', false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'UTIL');
+		// a one-off command, because a write-only pipe returns no dump
+		$xml = rrdtool_execute_path_command('dump', $file, '', false, RRDTOOL_OUTPUT_STDOUT, false, 'UTIL');
 
 		if (!$xml || !$dom->loadXML($xml)) {
 			$check['err_msg'] = __('Error while parsing the XML of RRDtool dump');
@@ -5499,30 +5600,13 @@ function rrd_rra_delete($file_array, $rra_array, $debug) {
 		if ($debug) {
 			print $dom->saveXML();
 		} else {
-			/* for rrdtool restore, we need a file, so write the XML to disk */
-			$xml_file = $file . '.xml';
-			$rc = $dom->save($xml_file);
-			/* verify, if write was successful */
-			if ($rc === false) {
-				$check['err_msg'] = __('ERROR while writing XML file: %s', $xml_file);
-				return $check;
-			} else {
-				/* are we allowed to write the rrd file? */
-				if (is_writable($file)) {
-					// restore the modified XML to rrd
-					rrdtool_execute_restore_command($xml_file, $file, false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'UTIL');
-					// scratch that XML file to avoid filling up the disk
-					unlink($xml_file);
-					cacti_log('Deleted RRA(s) from RRDfile: ' . $file, false, 'UTIL');
-				} else {
-					$check['err_msg'] = __('ERROR: RRDfile %s not writeable', $file);
-					return $check;
-				}
+			$restored = rrd_rra_restore($dom, $file, 'Deleted RRA(s) from RRDfile: ');
+
+			if ($restored !== true) {
+				return $restored;
 			}
 		}
 	}
-
-	rrd_close($rrdtool_pipe);
 
 	return true;
 }
@@ -5539,8 +5623,6 @@ function rrd_rra_delete($file_array, $rra_array, $debug) {
  * @return mixed Success (bool) or error message (array).
  */
 function rrd_rra_clone($file_array, $cf, $rra_array, $debug) {
-	$rrdtool_pipe = rrd_init();
-
 	/* iterate all given rrd files */
 	foreach ($file_array as $file) {
 		if (!cacti_rrdtool_valid_path($file)) {
@@ -5552,7 +5634,8 @@ function rrd_rra_clone($file_array, $cf, $rra_array, $debug) {
 		// create a DOM document from an rrdtool dump
 		$dom = new domDocument;
 
-		$xml = rrdtool_execute_path_command('dump', $file, '', false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'UTIL');
+		// a one-off command, because a write-only pipe returns no dump
+		$xml = rrdtool_execute_path_command('dump', $file, '', false, RRDTOOL_OUTPUT_STDOUT, false, 'UTIL');
 
 		if (!$xml || !$dom->loadXML($xml)) {
 			$check['err_msg'] = __('Error while parsing the XML of RRDtool dump');
@@ -5568,30 +5651,53 @@ function rrd_rra_clone($file_array, $cf, $rra_array, $debug) {
 		if ($debug) {
 			print $dom->saveXML();
 		} else {
-			/* for rrdtool restore, we need a file, so write the XML to disk */
-			$xml_file = $file . '.xml';
-			$rc = $dom->save($xml_file);
-			/* verify, if write was successful */
-			if ($rc === false) {
-				$check['err_msg'] = __('ERROR while writing XML file: %s', $xml_file);
-				return $check;
-			} else {
-				/* are we allowed to write the rrd file? */
-				if (is_writable($file)) {
-					// restore the modified XML to rrd
-					rrdtool_execute_restore_command($xml_file, $file, false, RRDTOOL_OUTPUT_STDOUT, $rrdtool_pipe, 'UTIL');
-					// scratch that XML file to avoid filling up the disk
-					unlink($xml_file);
-					cacti_log('Cloned RRA(s) in RRDfile: ' . $file, false, 'UTIL');
-				} else {
-					$check['err_msg'] = __('ERROR: RRDfile %s not writeable', $file);
-					return $check;
-				}
+			$restored = rrd_rra_restore($dom, $file, 'Cloned RRA(s) in RRDfile: ');
+
+			if ($restored !== true) {
+				return $restored;
 			}
 		}
 	}
 
-	rrd_close($rrdtool_pipe);
+	return true;
+}
+
+/**
+ * Writes an edited RRD XML document to a file next to the RRDfile, restores the RRDfile from it with a
+ * one-off RRDtool command, which waits however long the restore takes, and removes the XML file. Used as
+ * part of Cacti's lib functionality.
+ *
+ * @param object $dom The DOM document, where the RRD XML is stored.
+ * @param string $file The RRDfile to replace.
+ * @param string $message The log message, followed by the RRDfile, for a successful restore.
+ *
+ * @return mixed True for success (bool) or error message (array).
+ */
+function rrd_rra_restore($dom, $file, $message) {
+	/* for rrdtool restore, we need a file, so write the XML to disk */
+	$xml_file = $file . '.xml';
+
+	if ($dom->save($xml_file) === false) {
+		return array('err_msg' => __('ERROR while writing XML file: %s', $xml_file));
+	}
+
+	/* are we allowed to write the rrd file? */
+	if (is_writable($file)) {
+		$restored = rrdtool_execute_restore_command($xml_file, $file, false, RRDTOOL_OUTPUT_BOOLEAN, false, 'UTIL');
+	} else {
+		$restored = null;
+	}
+
+	// scratch that XML file to avoid filling up the disk
+	unlink($xml_file);
+
+	if ($restored === null) {
+		return array('err_msg' => __('ERROR: RRDfile %s not writeable', $file));
+	} elseif (!$restored) {
+		return array('err_msg' => __('ERROR: Could not restore RRDfile %s', $file));
+	}
+
+	cacti_log($message . $file, false, 'UTIL');
 
 	return true;
 }
@@ -5715,10 +5821,11 @@ function rrd_append_value($dom) {
  *
  * @param object $dom The DOM document, where the RRD XML is stored.
  * @param array $rra_parm A single rra parameter set, given by the user.
+ * @param bool $debug Whether to print each change.
  *
  * @return object The modified DOM object.
  */
-function rrd_delete_rra($dom, $rra_parm) {
+function rrd_delete_rra($dom, $rra_parm, $debug = false) {
 	/* find all RRA DOMNodes */
 	$rras = $dom->getElementsByTagName('rra');
 
@@ -5736,7 +5843,10 @@ function rrd_delete_rra($dom, $rra_parm) {
 			$pdp_per_row 	== $rra_parm['pdp_per_row'] &&
 			$xff 			== $rra_parm['xff'] &&
 			$rows 			== $rra_parm['rows']) {
-			print (__('RRA (CF=%s, ROWS=%d, PDP_PER_ROW=%d, XFF=%1.2f) removed from RRD file', $cf, $rows, $pdp_per_row, $xff)) . PHP_EOL;
+			if ($debug) {
+				print (__('RRA (CF=%s, ROWS=%d, PDP_PER_ROW=%d, XFF=%1.2f) removed from RRD file', $cf, $rows, $pdp_per_row, $xff)) . PHP_EOL;
+			}
+
 			// we need the parentNode for removal operation
 			$parent = $rra->parentNode;
 			$parent->removeChild($rra);
@@ -5754,10 +5864,11 @@ function rrd_delete_rra($dom, $rra_parm) {
  * @param object $dom The DOM document, where the RRD XML is stored.
  * @param string $cf New consolidation function.
  * @param array $rra_parm A single rra parameter set, given by the user.
+ * @param bool $debug Whether to print each change.
  *
  * @return object The modified DOM object.
  */
-function rrd_copy_rra($dom, $cf, $rra_parm) {
+function rrd_copy_rra($dom, $cf, $rra_parm, $debug = false) {
 	/* find all RRA DOMNodes */
 	$rras = $dom->getElementsByTagName('rra');
 
@@ -5775,7 +5886,10 @@ function rrd_copy_rra($dom, $cf, $rra_parm) {
 			$_pdp_per_row 	== $rra_parm['pdp_per_row'] &&
 			$_xff 			== $rra_parm['xff'] &&
 			$_rows 			== $rra_parm['rows']) {
-			print (__('RRA (CF=%s, ROWS=%d, PDP_PER_ROW=%d, XFF=%1.2f) adding to RRD file', $cf, $_rows, $_pdp_per_row, $_xff)) . PHP_EOL;
+			if ($debug) {
+				print (__('RRA (CF=%s, ROWS=%d, PDP_PER_ROW=%d, XFF=%1.2f) adding to RRD file', $cf, $_rows, $_pdp_per_row, $_xff)) . PHP_EOL;
+			}
+
 			// we need the parentNode for append operation
 			$parent = $rra->parentNode;
 
@@ -5818,7 +5932,7 @@ function rrdtool_parse_error($string) {
 				$rra_name = str_replace($config['base_path'],'', $rra_path);
 				$rra_path = '';
 			} else {
-				if (stripos($filename, $config['base_path']) >= 0) {
+				if (stripos($filename, $config['base_path']) === 0) {
 					$rra_file = str_replace($config['base_path'] . '/rra/', '', $filename);
 					$rra_name = basename($rra_file);
 					$rra_path = dirname($rra_file);
@@ -6213,8 +6327,11 @@ function add_business_hours($data) {
             $bh_graph_end   =  $data['end'];
         }
 
-        preg_match('/(\d+)\:(\d+)/',read_config_option('business_hours_start'), $bh_start_matches);
-        preg_match('/(\d+)\:(\d+)/',read_config_option('business_hours_end'), $bh_end_matches);
+        /* a time that is not HH:MM leaves no usable window, so draw nothing */
+        if (!preg_match('/(\d+)\:(\d+)/', (string) read_config_option('business_hours_start'), $bh_start_matches) ||
+            !preg_match('/(\d+)\:(\d+)/', (string) read_config_option('business_hours_end'), $bh_end_matches)) {
+            return $data;
+        }
 
         $start_bh_time = mktime($bh_start_matches[1], $bh_start_matches[2], 0, date('m', $bh_graph_start), date('d', $bh_graph_start), date('Y', $bh_graph_start));
         $end_bh_time   = mktime($bh_end_matches[1], $bh_end_matches[2], 0, date('m', $bh_graph_end), date('d', $bh_graph_end), date('Y', $bh_graph_end));

@@ -126,6 +126,16 @@ function cacti_cookie_session_logout() {
 function cacti_log(...$args) {
 }
 
+function cacti_session_regenerate() {
+	$GLOBALS['auth_integration_events'][] = ['session', 'regenerate'];
+
+	return [];
+}
+
+if (!defined('POLLER_VERBOSITY_MEDIUM')) {
+	define('POLLER_VERBOSITY_MEDIUM', 3);
+}
+
 require_once $root . '/lib/auth.php';
 
 $scenario = json_decode(stream_get_contents(STDIN), true);
@@ -173,6 +183,11 @@ foreach ($scenario['calls'] as $call) {
 		} elseif ($call['type'] === 'set_auth_cookie') {
 			unset($_COOKIE['cacti_remembers']);
 			set_auth_cookie($call['user']);
+			$return = null;
+		} elseif ($call['type'] === 'cacti_csrf_rotate') {
+			$_SESSION                   = $call['session'];
+			$_COOKIE['cacti_remembers'] = $call['cookie'];
+			cacti_csrf_rotate();
 			$return = null;
 		} else {
 			fwrite(STDERR, 'AuthCookieProbe: unknown call type ' . $call['type']);

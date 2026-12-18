@@ -59,7 +59,7 @@ function get_rrdfiles($thread_id = 1, $max_threads = 1) {
 		ON h.id = gl.host_id
 		WHERE dtd.local_data_id != 0 
 		AND h.disabled != "on"
-		GROUP BY dtd.local_data_id',
+		GROUP BY dtd.local_data_id, dtd.data_source_profile_id, dtd.data_source_path, dsp.heartbeat, dsp.step',
 		array($config['rra_path']));
 
 	if (!cacti_sizeof($rows)) {
@@ -125,12 +125,13 @@ function do_rrdcheck($thread_id = 1) {
 		set_config_option('rrdcheck_parallel', '1');
 	}
 
+	/* array_rekey() keeps the last row of a profile, which is its RRA with the fewest steps */
 	$profiles = array_rekey(
-		db_fetch_assoc('SELECT step, data_source_profile_id AS id, MIN(steps) AS steps, `rows`
+		db_fetch_assoc('SELECT dsp.id, dsp.step, dspr.steps, dspr.`rows`
 			FROM data_source_profiles AS dsp
 			INNER JOIN data_source_profiles_rra AS dspr
 			ON dsp.id = dspr.data_source_profile_id
-			GROUP BY data_source_profile_id'),
+			ORDER BY dsp.id, dspr.steps DESC, dspr.`rows` DESC'),
 		'id', array('step', 'steps', 'rows')
 	);
 
@@ -161,9 +162,25 @@ function do_rrdcheck($thread_id = 1) {
 				$data_sources[$s] = $s;
 			}
 
+			$profile = isset($profiles[$rrdval['data_source_profile_id']]) ? $profiles[$rrdval['data_source_profile_id']] : array();
+
+			// A Data Source Profile without RRAs or without a step gives no window to check
+			if (!isset($profile['step']) || $profile['step'] < 1) {
+				db_execute_prepared('INSERT INTO rrdcheck
+					(local_data_id, test_date, message)
+					VALUES (?, NOW(), ?)',
+					array(
+						$local_data_id,
+						"The Data Source Profile {$rrdval['data_source_profile_id']} has no valid step or no RRAs.  File '{$rrdval['data_source_path']}'."
+					)
+				);
+
+				continue;
+			}
+
 			// The first RRA may have less than 24 hours of samples
-			$duration = $profiles[$rrdval['data_source_profile_id']]['step'] * ($profiles[$rrdval['data_source_profile_id']]['rows']-1);
-			$step     = $profiles[$rrdval['data_source_profile_id']]['step'];
+			$duration = $profile['step'] * ($profile['rows'] - 1);
+			$step     = $profile['step'];
 
 			$end   = $now;
 			$start = $end - $duration;
@@ -179,7 +196,8 @@ function do_rrdcheck($thread_id = 1) {
 
 			// don't attempt to get information if the file does not exist
 			if ($file_exists) {
-				if (!is_resource_writable($file)) {
+				/* a remote RRDfile has no local copy; the RRDtool info below reports its last update */
+				if (!$use_proxy && !is_resource_writable($file)) {
 					db_execute_prepared ('INSERT INTO rrdcheck
 						(local_data_id, test_date, message)
 						VALUES	(?,NOW(),?)',
@@ -190,7 +208,7 @@ function do_rrdcheck($thread_id = 1) {
 					);
 				}
 
-				if (time() > (filemtime($file) + 3600)) {
+				if (!$use_proxy && time() > (filemtime($file) + 3600)) {
 					db_execute_prepared ('INSERT INTO rrdcheck
 						(local_data_id, test_date, message)
 						VALUES (?,NOW(),?)',
@@ -825,7 +843,9 @@ function rrdcheck_error_handler($errno, $errmsg, $filename, $linenum, $vars = []
 			E_COMPILE_WARNING   => 'Compile Warning',
 			E_USER_ERROR        => 'User Error',
 			E_USER_WARNING      => 'User Warning',
-			E_USER_NOTICE       => 'User Notice'
+			E_USER_NOTICE       => 'User Notice',
+			E_DEPRECATED        => 'Deprecated',
+			E_USER_DEPRECATED   => 'User Deprecated'
 		);
 
 		/* E_STRICT was deprecated in PHP 8.4 and is never emitted on 8.4+ */
@@ -838,7 +858,7 @@ function rrdcheck_error_handler($errno, $errmsg, $filename, $linenum, $vars = []
 		}
 
 		/* create an error string for the log */
-		$err = "ERRNO:'"  . $errno   . "' TYPE:'"    . $errortype[$errno] .
+		$err = "ERRNO:'"  . $errno   . "' TYPE:'"    . (isset($errortype[$errno]) ? $errortype[$errno] : 'Unknown error ' . $errno) .
 			"' MESSAGE:'" . $errmsg  . "' IN FILE:'" . $filename .
 			"' LINE NO:'" . $linenum . "'";
 
@@ -879,11 +899,22 @@ function rrdcheck_boost_bottom() {
 			sleep(2);
 		}
 
-		// delete old data
-		db_execute('DELETE FROM rrdcheck WHERE test_date < DATE_SUB(NOW(), INTERVAL 7 DAY)');
+		rrdcheck_purge_old_findings();
 
 		rrdcheck_log_statistics('BOOST');
 	}
+}
+
+/**
+ * Deletes RRDcheck findings older than the seven day retention window. Shared by the periodic
+ * check in poller_rrdcheck.php and the Boost handoff in rrdcheck_boost_bottom(), and called only
+ * after their children have finished writing findings. Used as part of Cacti's lib
+ * functionality.
+ *
+ * @return void
+ */
+function rrdcheck_purge_old_findings() {
+	db_execute('DELETE FROM rrdcheck WHERE test_date < DATE_SUB(NOW(), INTERVAL 7 DAY)');
 }
 
 /**
@@ -1120,7 +1151,7 @@ function rrdcheck_kill_running_processes() {
 	}
 
 	if (cacti_sizeof($processes)) {
-		foreach($processes as $p) {
+		foreach(cacti_process_registry_local_rows($processes) as $p) {
 			if (cacti_process_still_running($p['pid'])) {
 				cacti_log(sprintf('WARNING: Killing rrdcheck %s PID %d due to another due to signal or overrun.', ucfirst($p['taskname']), $p['pid']), false, 'BOOST');
 				cacti_process_kill($p['pid'], SIGTERM, 'BOOST');
@@ -1141,6 +1172,8 @@ function rrdcheck_kill_running_processes() {
  */
 function rrdcheck_processes_running($type) {
 	$sub_type = rrdcheck_get_subtype($type);
+
+	cacti_process_registry_retire_expired_foreign('rrdcheck', $sub_type);
 
 	$running = db_fetch_cell_prepared('SELECT COUNT(*)
 		FROM processes
