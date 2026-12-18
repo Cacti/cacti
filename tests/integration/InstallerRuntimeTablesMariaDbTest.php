@@ -38,6 +38,9 @@ test('the migration and already-upgraded repair preserve Boost rows and report f
 	])
 		->and($result['rows'])->toBe(1)
 		->and($result['stopped'])->toBeTrue()
+		->and($result['complete_compare'])->toBe([])
+		->and($result['complete_deleted'])->toBe(0)
+		->and($result['error_stopped'])->toBeTrue()
 		->and($result['compare'])->toBe([['string', 'string']])
 		->and($result['deleted'])->toBe(1);
 });

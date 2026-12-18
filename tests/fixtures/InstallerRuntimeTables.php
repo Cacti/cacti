@@ -186,8 +186,8 @@ $rows = (int) $pdo->query('SELECT COUNT(*) FROM poller_output_boost_failures')->
 $cli_repaired = db_table_exists('poller_output_boost_local_data_ids');
 $pdo->exec("DROP DATABASE `$database`");
 
-// A completed install whose install_version row is missing (NULL) must reach the
-// version comparison as a string and be treated as a mismatch.
+// The installed database still matches the running code after the temporary
+// install_version setting has been cleared.
 $settings['install_step'] = Installer::STEP_COMPLETE;
 $stopped = false;
 
@@ -195,6 +195,22 @@ try {
 	new Installer(['Runtime' => 'Cli']);
 } catch (RuntimeException $e) {
 	$stopped = $e->getMessage() === PROBE_STOP;
+}
+
+$complete_compare = $compare;
+$complete_deleted = count($deleted);
+
+// Later steps still compare install_version. A missing (NULL) row must reach that
+// comparison as a string and be treated as a mismatch.
+$settings['install_step'] = Installer::STEP_ERROR;
+$compare = [];
+$deleted = [];
+$error_stopped = false;
+
+try {
+	new Installer(['Runtime' => 'Cli']);
+} catch (RuntimeException $e) {
+	$error_stopped = $e->getMessage() === PROBE_STOP;
 }
 
 print json_encode([
@@ -216,6 +232,9 @@ print json_encode([
 	'columns' => $columns,
 	'rows'    => $rows,
 	'stopped' => $stopped,
+	'complete_compare' => $complete_compare,
+	'complete_deleted' => $complete_deleted,
+	'error_stopped' => $error_stopped,
 	'compare' => $compare,
 	'deleted' => count($deleted),
 ]);
