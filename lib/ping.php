@@ -908,24 +908,18 @@ class Net_Ping
 	 * @return string The resulting string.
 	 */
 	public function strip_ip_address($ip_address) {
-		/* clean up hostname if specifying snmp_transport */
-		if (strpos($ip_address, 'tcp6:') !== false) {
-			$ip_address = str_replace('tcp6:', '', strtolower($ip_address));
-			if (strpos($ip_address, '[') !== false) {
-				$parts = explode(']', $ip_address);
-				$ip_address = trim($parts[0], '[');
+		/* clean up hostname if specifying snmp_transport, in any letter case, as the SNMP
+		   functions accept it */
+		if (preg_match('/^(udp6?|tcp6?):(.*)$/i', trim((string) $ip_address), $matches)) {
+			$ip_address = $matches[2];
+
+			/* the SNMP port a target such as tcp:192.0.2.1:1161 carries is no part of the address */
+			if (strpos($ip_address, '[') === false && substr_count($ip_address, ':') == 1) {
+				$ip_address = explode(':', $ip_address)[0];
 			}
-		} elseif (strpos($ip_address, 'udp6:') !== false) {
-			$ip_address = str_replace('udp6:', '', strtolower($ip_address));
-			if (strpos($ip_address, '[') !== false) {
-				$parts = explode(']', $ip_address);
-				$ip_address = trim($parts[0], '[');
-			}
-		} elseif (strpos($ip_address, 'tcp:') !== false) {
-			$ip_address = str_replace('tcp:', '', strtolower($ip_address));
-		} elseif (strpos($ip_address, 'udp:') !== false) {
-			$ip_address = str_replace('udp:', '', strtolower($ip_address));
-		} elseif (strpos($ip_address, '[') !== false) {
+		}
+
+		if (strpos($ip_address, '[') !== false) {
 			$parts = explode(']', $ip_address);
 			$ip_address = trim($parts[0], '[');
 		}

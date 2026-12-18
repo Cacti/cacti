@@ -42,3 +42,32 @@ test('bulk selections reject trailing data and non-list encodings', function ($i
 	'non-numeric item' => array(serialize(array('invalid'))),
 	'empty input' => array(''),
 ));
+
+
+test('a damaged bulk selection is refused without a PHP warning', function ($input) {
+	/* a forged or cut off selected_items logged unserialize() warnings to the Cacti and web server logs */
+	$warnings  = array();
+	$reporting = error_reporting(E_ALL);
+
+	set_error_handler(static function ($severity, $message) use (&$warnings) {
+		if (error_reporting() & $severity) {
+			$warnings[] = $message;
+		}
+
+		return true;
+	});
+
+	try {
+		$result = sanitize_unserialize_selected_items(addslashes($input));
+	} finally {
+		restore_error_handler();
+		error_reporting($reporting);
+	}
+
+	expect($result)->toBeFalse()
+		->and($warnings)->toBe(array());
+})->with(array(
+	'wrong string length' => array('a:1:{i:0;s:5:"ab";}'),
+	'cut off'             => array('a:2:{i:0;i:5;i:1;'),
+	'trailing bytes'      => array('a:1:{i:0;i:5;}extra'),
+));
