@@ -138,8 +138,8 @@ function cacti_snmp_session_walk(object $session, string $oid) : array {
 	return ['.1.2.7' => '7'];
 }
 
-function cacti_snmp_get(string $host, string $community, string $oid, mixed ...$args) : string {
-	check($host === 'new.example' && $oid === '.1.3.8', 'Incorrect rewritten SNMP index');
+function cacti_snmp_get_from_host(array $host, string $oid, mixed ...$args) : string {
+	check($host['hostname'] === 'new.example' && $oid === '.1.3.8', 'Incorrect rewritten SNMP index');
 
 	return 'sample';
 }

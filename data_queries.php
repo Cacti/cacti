@@ -1193,6 +1193,15 @@ function data_query_edit() : void {
 
 		html_start_box('', '100%', false, 3, 'center', '');
 		print "<tr class='tableRow debug'><td>$text</td></tr>";
+
+		if ($xml_file_exists) {
+			require_once(CACTI_PATH_LIBRARY . '/CactiDataQuery.php');
+
+			foreach (CactiDataQuery::validate(get_data_query_array($snmp_query['id']))->messages as $message) {
+				print "<tr class='tableRow debug'><td><span class='deviceDown'>" . html_escape($message) . '</span></td></tr>';
+			}
+		}
+
 		html_end_box(false);
 
 		$display_text = [
