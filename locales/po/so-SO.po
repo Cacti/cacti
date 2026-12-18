@@ -15545,6 +15545,12 @@ msgid "No templates were selected for import"
 msgstr "Ma jiraan qaabab loo doortay soo-dejinta"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "QALAD: Lama weydiin karin qaab-dhismeedka xogta kaydka ee rakiban"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Cusbooneysiinta faylka qaabeynta fog"
 

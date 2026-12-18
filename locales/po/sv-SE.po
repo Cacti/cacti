@@ -15546,6 +15546,12 @@ msgid "No templates were selected for import"
 msgstr "Inga mallar valdes för import"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "FEL: Kunde inte fråga den installerade databasens schema"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Uppdaterar fjärrkonfigurationsfilen"
 

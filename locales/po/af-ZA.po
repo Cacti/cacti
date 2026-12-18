@@ -15545,6 +15545,12 @@ msgid "No templates were selected for import"
 msgstr "Geen sjablone is vir invoer gekies nie"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "FOUT: Kan nie navraag doen op die geïnstalleerde databasisskema nie"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Werk afgeleë konfigurasielêer by"
 

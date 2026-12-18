@@ -2984,6 +2984,12 @@ function api_clone_device_template($template_id, $template_name, $include_gt, $c
 
 						$new_gt = api_duplicate_graph(0, $gt_id, $new_name, false);
 
+						if (!$new_gt) {
+							cacti_log("ERROR: Unable to clone Data Query Graph Template '" . $old_name . "'", false, 'DTCLONE');
+
+							continue;
+						}
+
 						$duped_graph_templates[$gt_id] = $new_gt;
 					} else {
 						/* skipping as we've already cloned */
@@ -3147,6 +3153,12 @@ function api_clone_device_template($template_id, $template_name, $include_gt, $c
 				api_clone_message(sprintf('NOTE: Cloning Graph Template \'%s\' to \'%s\'', $old_name, $new_name), true);
 
 				$new_gt = api_duplicate_graph(0, $id, $new_name, false);
+
+				if (!$new_gt) {
+					cacti_log("ERROR: Unable to clone Graph Template '" . $old_name . "'", false, 'DTCLONE');
+
+					continue;
+				}
 
 				$duped_graph_templates[$id] = $new_gt;
 			} else {
