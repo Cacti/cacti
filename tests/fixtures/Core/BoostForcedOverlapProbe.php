@@ -60,6 +60,7 @@ function read_config_option($name) {
 }
 
 function set_config_option($name, $value) {
+	$GLOBALS['probe']['config'][$name] = $value;
 }
 
 function boost_get_total_rows($stop_after = 0) {
@@ -67,7 +68,7 @@ function boost_get_total_rows($stop_after = 0) {
 }
 
 function boost_get_arch_table_names() {
-	return array('poller_output_boost_arch_1797562609');
+	return $GLOBALS['scenario']['archives'] ?? array('poller_output_boost_arch_1797562609');
 }
 
 function boost_failure_table_exists_uncached() {
@@ -107,6 +108,15 @@ if ($scenario['case'] == 'schedule') {
 	\cacti_fixture_source_function($root . '/poller_boost.php', 'boost_time_to_run', __NAMESPACE__);
 
 	$GLOBALS['probe']['run_now'] = boost_time_to_run($scenario['forcerun'] ?? true, 200000, 199000, 202600);
+} elseif ($scenario['case'] == 'caller') {
+	/* the main script deciding to run or to mark Boost complete; the run itself is not reached */
+	\cacti_fixture_source_function($root . '/poller_boost.php', 'boost_time_to_run', __NAMESPACE__);
+
+	$GLOBALS['probe']['config'] = array();
+
+	\cacti_fixture_source_block($root . '/poller_boost.php', __NAMESPACE__,
+		"/^(\t\\\$run_now = boost_time_to_run\(.*?\n\t\} (?:elseif \(!\\\$archive_busy\) |else )\{\n.*?\n\t\}\n)/ms",
+		array('forcerun' => false, 'current_time' => 200000, 'last_run_time' => 199000, 'next_run_time' => 202600));
 } else {
 	\cacti_fixture_source_block($root . '/poller_boost.php', __NAMESPACE__, '/^(\t\tif \(!register_process_start\(\'boost\', \'master\'.*?\n\t\t\})/ms', array('config' => array('poller_id' => 1), 'forcerun' => $scenario['forcerun']));
 }

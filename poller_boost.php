@@ -196,7 +196,7 @@ if ($child == false) {
 	$interval_minutes = (int) read_config_option('boost_rrd_update_interval');
 	$seconds_offset   = ($interval_minutes > 0 ? $interval_minutes : 120) * 60;
 
-	$run_now = boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_time);
+	$run_now = boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_time, $archive_busy);
 
 	if ($run_now) {
 		/**
@@ -345,7 +345,8 @@ if ($child == false) {
 
 		/* log the end time of the process */
 		set_config_option('boost_last_end_time', time());
-	} else {
+	} elseif (!$archive_busy) {
+		/* a run holding the archive lock is still processing, so its status is left alone */
 		set_config_option('boost_poller_status', 'complete');
 		set_config_option('boost_poller_started', 0);
 	}
@@ -1109,11 +1110,14 @@ function boost_drain_archive($table) {
  * @param int $current_time The current time.
  * @param int $last_run_time The last run time.
  * @param int $next_run_time The next run time.
+ * @param bool $archive_busy Set to true when another session is confirmed to hold the archive
+ *   lock, so the caller leaves the status of that run alone.
  *
  * @return bool True on success, false otherwise.
  */
-function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_time) {
-	$run_now = false;
+function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_time, &$archive_busy = false) {
+	$run_now      = false;
+	$archive_busy = false;
 
 	boost_debug("Checking if Boost is ready to run.");
 

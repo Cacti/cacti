@@ -53,6 +53,20 @@ test('a scheduled run with nothing else to do waits while another run holds the 
 		->and($verdict['run_now'])->toBeFalse();
 });
 
+test('a scheduled check that waits for a run holding the archive leaves that run marked as running', function () {
+	$verdict = boost_forced_overlap(array('case' => 'caller', 'lock_held' => true));
+
+	expect($verdict['debug'])->toContain('Another session holds the Boost archive lock.')
+		->and($verdict['config'])->not->toHaveKey('boost_poller_status')
+		->and($verdict['config'])->not->toHaveKey('boost_poller_started');
+});
+
+test('a scheduled check with nothing to do still marks Boost complete', function () {
+	$verdict = boost_forced_overlap(array('case' => 'caller', 'archives' => array()));
+
+	expect($verdict['config'])->toMatchArray(array('boost_poller_status' => 'complete', 'boost_poller_started' => 0));
+});
+
 test('an archive whose lock could not be checked is still recovered', function ($holder) {
 	$verdict = boost_forced_overlap(array('case' => 'schedule', 'lock_held' => true, 'forcerun' => false, 'holder' => $holder));
 
