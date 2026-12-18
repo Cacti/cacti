@@ -1168,18 +1168,16 @@ function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_t
 		$due_failures = boost_failure_table_exists_uncached() ?
 			(bool) db_fetch_cell('SELECT 1 FROM poller_output_boost_failures WHERE next_retry <= NOW() LIMIT 1') : false;
 
-		/* a running Boost holds the archive lock while it writes its archive, which is not retained work */
+		/* a running Boost holds the archive lock while it writes its archive, which is not retained work;
+		   it can hold it before its archive table exists, so the lock is checked even without one */
 		$archive_busy = false;
+		$archive_lock = boost_acquire_archive_lifecycle_lock(0);
 
-		if (cacti_sizeof($retained_archives)) {
-			$archive_lock = boost_acquire_archive_lifecycle_lock(0);
-
-			if ($archive_lock !== false) {
-				boost_release_archive_lifecycle_lock($archive_lock);
-			} else {
-				/* only a lock another session holds is contention, a failed lock query is not */
-				$archive_busy = (int) db_fetch_cell_prepared('SELECT IS_USED_LOCK(?)', array('boost.archive.lifecycle')) > 0;
-			}
+		if ($archive_lock !== false) {
+			boost_release_archive_lifecycle_lock($archive_lock);
+		} else {
+			/* only a lock another session holds is contention, a failed lock query is not */
+			$archive_busy = (int) db_fetch_cell_prepared('SELECT IS_USED_LOCK(?)', array('boost.archive.lifecycle')) > 0;
 		}
 
 		if ($archive_busy) {
@@ -1196,7 +1194,13 @@ function boost_time_to_run($forcerun, $current_time, $last_run_time, $next_run_t
 			set_config_option('boost_next_run_time', $next_run_time);
 			boost_debug('Retained Boost work found; scheduling bounded automatic recovery.');
 		} else {
-			$current_records = boost_get_total_rows($max_records);
+			/* the archive another run is writing is its work, so only the live rows count then */
+			if ($archive_busy) {
+				$current_records = (int) db_fetch_cell('SELECT COUNT(*)
+					FROM (SELECT 1 FROM poller_output_boost LIMIT ' . ($max_records + 1) . ') AS boost_rows');
+			} else {
+				$current_records = boost_get_total_rows($max_records);
+			}
 
 			boost_debug('Records Found:' . $current_records . ', Max Threshold:' . $max_records . '.');
 

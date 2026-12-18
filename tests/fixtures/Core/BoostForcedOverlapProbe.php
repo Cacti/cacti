@@ -63,6 +63,7 @@ function set_config_option($name, $value) {
 	$GLOBALS['probe']['config'][$name] = $value;
 }
 
+/* the live and archived rows */
 function boost_get_total_rows($stop_after = 0) {
 	return $GLOBALS['scenario']['rows'] ?? 0;
 }
@@ -75,8 +76,9 @@ function boost_failure_table_exists_uncached() {
 	return $GLOBALS['scenario']['due_failures'] ?? false;
 }
 
+/* a due retry, or the live rows of poller_output_boost */
 function db_fetch_cell($sql) {
-	return 1;
+	return str_contains($sql, 'poller_output_boost_failures') ? 1 : ($GLOBALS['scenario']['live'] ?? 0);
 }
 
 /* IS_USED_LOCK(): the connection holding the lock, NULL when it is free or false when the query fails */

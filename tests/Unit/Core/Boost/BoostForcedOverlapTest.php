@@ -43,7 +43,7 @@ test('a scheduled run still honours due retries and the live-row threshold while
 		->and($verdict['run_now'])->toBeTrue();
 })->with(array(
 	'due retries'          => array(array('due_failures' => true)),
-	'live rows over limit' => array(array('rows' => 5000)),
+	'live rows over limit' => array(array('live' => 5000, 'rows' => 5000)),
 ));
 
 test('a scheduled run with nothing else to do waits while another run holds the archive', function () {
@@ -53,12 +53,24 @@ test('a scheduled run with nothing else to do waits while another run holds the 
 		->and($verdict['run_now'])->toBeFalse();
 });
 
-test('a scheduled check that waits for a run holding the archive leaves that run marked as running', function () {
-	$verdict = boost_forced_overlap(array('case' => 'caller', 'lock_held' => true));
+test('a scheduled check that waits for a run holding the archive leaves that run marked as running', function (array $archives) {
+	$verdict = boost_forced_overlap(array('case' => 'caller', 'lock_held' => true, 'archives' => $archives));
 
 	expect($verdict['debug'])->toContain('Another session holds the Boost archive lock.')
 		->and($verdict['config'])->not->toHaveKey('boost_poller_status')
 		->and($verdict['config'])->not->toHaveKey('boost_poller_started');
+})->with(array(
+	'with its archive'         => array(array('poller_output_boost_arch_1797562609')),
+	'before its archive exists' => array(array()),
+));
+
+test('a scheduled check counts only the live rows against the threshold while another run holds the archive', function () {
+	$archived = boost_forced_overlap(array('case' => 'schedule', 'lock_held' => true, 'forcerun' => false, 'rows' => 5000, 'live' => 10));
+	$free     = boost_forced_overlap(array('case' => 'schedule', 'lock_held' => false, 'forcerun' => false, 'archives' => array(), 'rows' => 5000, 'live' => 10));
+
+	expect($archived['run_now'])->toBeFalse()
+		->and($archived['debug'])->toContain('Records Found:10, Max Threshold:1000.')
+		->and($free['run_now'])->toBeTrue();
 });
 
 test('a scheduled check with nothing to do still marks Boost complete', function () {
