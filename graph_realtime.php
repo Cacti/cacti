@@ -421,7 +421,7 @@ $selectedTheme = get_selected_theme();
 					<?php
 					foreach ($realtime_window as $interval => $text) {
 						printf('<option value="%d"%s>%s</option>',
-							$interval, $interval == abs(get_request_var('graph_start')) ? ' selected="selected"' : '', $text
+							$interval, $interval == abs((int) get_request_var('graph_start')) ? ' selected="selected"' : '', $text
 						);
 					}
 					?>

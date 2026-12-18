@@ -134,6 +134,11 @@ if (read_config_option('auth_method') == 2) {
 	$refreshIsLogout = 'false';
 }
 
+/* an empty refresh a request left in the session must neither break the page nor reload it at once */
+if (!is_numeric($myrefresh['seconds']) || $myrefresh['seconds'] <= 0) {
+	$myrefresh['seconds'] = ini_get('session.gc_maxlifetime');
+}
+
 ?>
 <script type='text/javascript' <?php print CactiSecureHeaders::getNonceAttribute();?>>
 	var cactiVersion='<?php print $config['cacti_version'];?>';
