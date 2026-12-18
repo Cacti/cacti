@@ -514,6 +514,13 @@ db_execute('REPLACE INTO poller_data_template_field_mappings
 	GROUP BY dtr.data_template_id, dif.data_name');
 
 while ($poller_runs_completed < $poller_runs) {
+	/* a run that would start after the runtime is the next start's to collect */
+	if (microtime(true) > $poller_start + MAX_POLLER_RUNTIME) {
+		cacti_log(sprintf('WARNING: Poller[%d] maximum runtime of %d seconds has passed, no further polling run is started', $poller_id, MAX_POLLER_RUNTIME), true, 'POLLER');
+
+		break;
+	}
+
 	// record the start time for this loop
 	$loop_start = microtime(true);
 
@@ -856,14 +863,7 @@ while ($poller_runs_completed < $poller_runs) {
 
 					$mtb = microtime(true);
 
-					if ($poller_id == 1) {
-						$rrds_processed = $rrds_processed + process_poller_output($rrdtool_pipe);
-					} elseif ($config['connection'] != 'online') {
-						/* truncate until formal remote management is supported */
-						db_execute('TRUNCATE poller_output');
-					}
-
-					// end the process if the runtime exceeds MAX_POLLER_RUNTIME
+					// end the process if the runtime exceeds MAX_POLLER_RUNTIME, before output processing can delay it
 					if (microtime(true) > $poller_start + MAX_POLLER_RUNTIME) {
 						cacti_log('Maximum runtime of ' . MAX_POLLER_RUNTIME . ' seconds exceeded. Exiting.', true, 'POLLER');
 
@@ -886,7 +886,16 @@ while ($poller_runs_completed < $poller_runs) {
 							($poller_id == '1' ? $total_polling_hosts - 1 : $total_polling_hosts), $hosts_per_process, $num_polling_items, $rrds_processed);
 
 						break;
-					} elseif (microtime(true) - $mtb < 1) {
+					}
+
+					if ($poller_id == 1) {
+						$rrds_processed = $rrds_processed + process_poller_output($rrdtool_pipe);
+					} elseif ($config['connection'] != 'online') {
+						/* truncate until formal remote management is supported */
+						db_execute('TRUNCATE poller_output');
+					}
+
+					if (microtime(true) - $mtb < 1) {
 						/* wake for the end of the runtime rather than up to a second after it */
 						usleep((int) (max(0, min(1, $poller_start + MAX_POLLER_RUNTIME - microtime(true) + 0.01)) * 1000000));
 					}
@@ -1238,8 +1247,13 @@ function poller_run_lock($poller_id, $force = false) {
 		}
 
 		cacti_log(sprintf('WARNING: Poller[%d] run lock of process %s on host %s has had no heartbeat for %d seconds and is retired', $poller_id, $logged_pid, $logged_host, $r['heartbeat_age']), false, 'POLLER');
-	} elseif ($r['pid'] == getmypid() || !cacti_process_signalable($r['pid'])) {
+	} elseif ($r['pid'] == getmypid() || (function_exists('posix_kill') && !is_system_pid($r['pid']) && !cacti_process_signalable($r['pid']))) {
 		cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, ended without releasing its run lock', $poller_id, $logged_pid), false, 'POLLER');
+	} elseif (!function_exists('posix_kill') || is_system_pid($r['pid'])) {
+		/* without posix nothing can be checked or ended here, so only the heartbeat counts */
+		if (!poller_run_lock_unsignalled($poller_id, $r)) {
+			return false;
+		}
 	} else {
 		/* without /proc, or for a process of another account, the pid cannot be tied to the entry;
 		 * where the start time is unknown the command line can still show another program */
@@ -1258,14 +1272,22 @@ function poller_run_lock($poller_id, $force = false) {
 			cacti_log(sprintf('NOTE: Poller[%d] earlier run, process %s, started %d seconds ago and is not overdue', $poller_id, $logged_pid, $r['registered_age']), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 
 			return false;
-		} elseif (!poller_run_takeover($poller_id, $r)) {
-			if ($r['heartbeat_age'] <= $r['timeout']) {
-				cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, cannot be signalled from this account and keeps the run lock', $poller_id, $logged_pid), false, 'POLLER');
-
+		} elseif (!cacti_process_signalable($r['pid'], false)) {
+			/* a run of another account */
+			if (!poller_run_lock_unsignalled($poller_id, $r)) {
 				return false;
 			}
+		} else {
+			/* claimed first, so that of two starts only one ends the earlier run and its collectors */
+			if (!cacti_process_registry_retire($r)) {
+				cacti_log(sprintf('NOTE: Poller[%d] earlier run, process %s, is being ended by another start', $poller_id, $logged_pid), false, 'POLLER', POLLER_VERBOSITY_MEDIUM);
 
-			cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, cannot be signalled from this account, has had no heartbeat for %d seconds and is retired', $poller_id, $logged_pid, $r['heartbeat_age']), false, 'POLLER');
+				return register_process('poller', 'master', $poller_id, getmypid(), $timeout);
+			}
+
+			poller_run_takeover($poller_id, $r);
+
+			return register_process('poller', 'master', $poller_id, getmypid(), $timeout);
 		}
 	}
 
@@ -1275,17 +1297,41 @@ function poller_run_lock($poller_id, $force = false) {
 }
 
 /**
- * Ends an earlier run of a data collector that is still going on this host, and its unfinished
- * data collectors, so that the new start can collect in the same cycle. The earlier run gets
- * SIGTERM, which its signal handler acts on by ending its data collectors, and about two seconds
- * to end. Then it, and every data collector it listed as unfinished in poller_time that is still
- * alive, gets SIGKILL. The administrator is told, at most once an hour. Nothing is done when the
- * earlier run cannot be signalled from this account. Used as part of Cacti's poller functionality.
+ * Applies the heartbeat rule to the run lock of an earlier run that cannot be signalled from this
+ * start: without posix, or for a process of another account. It keeps the lock while its
+ * heartbeat is recent. Used as part of Cacti's poller functionality.
  *
  * @param int $poller_id The poller ID.
  * @param array $r The registry entry of the earlier run.
  *
- * @return bool True when the earlier run was ended, false when it cannot be signalled.
+ * @return bool True when the entry may be retired, false when the earlier run keeps the lock.
+ */
+function poller_run_lock_unsignalled($poller_id, $r) {
+	$logged_pid = cacti_process_pid_for_log($r['pid']);
+
+	if ($r['heartbeat_age'] <= $r['timeout']) {
+		cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, cannot be signalled from this start and keeps the run lock', $poller_id, $logged_pid), false, 'POLLER');
+
+		return false;
+	}
+
+	cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, cannot be signalled from this start, has had no heartbeat for %d seconds and is retired', $poller_id, $logged_pid, $r['heartbeat_age']), false, 'POLLER');
+
+	return true;
+}
+
+/**
+ * Ends an earlier run of a data collector that is still going on this host, and its unfinished
+ * data collectors, so that the new start can collect in the same cycle. The earlier run gets
+ * SIGTERM, which its signal handler acts on by ending its data collectors, and about two seconds
+ * to end. Then it, and every data collector it listed as unfinished in poller_time that is still
+ * alive, gets SIGKILL. The administrator is told, at most once an hour. The caller has already
+ * claimed the registry entry of the earlier run. Used as part of Cacti's poller functionality.
+ *
+ * @param int $poller_id The poller ID.
+ * @param array $r The registry entry of the earlier run.
+ *
+ * @return void No value is returned.
  */
 function poller_run_takeover($poller_id, $r) {
 	global $poller_db_cnn_id;
@@ -1300,14 +1346,16 @@ function poller_run_takeover($poller_id, $r) {
 		AND end_time=\'0000-00-00 00:00:00\'',
 		array($poller_id), true, $poller_db_cnn_id), 'age', 'pid');
 
+	$start = array((int) $r['pid'] => poller_process_start($r['pid']));
+
 	if (!cacti_process_kill($r['pid'], defined('SIGTERM') ? SIGTERM : 15, 'POLLER')) {
-		return false;
-	}
+		cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, ended as this start took over its run lock', $poller_id, $logged_pid), false, 'POLLER', POLLER_VERBOSITY_LOW);
+	} else {
+		cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, is still running and is ended so this start can collect', $poller_id, $logged_pid), false, 'POLLER', POLLER_VERBOSITY_LOW);
 
-	cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, is still running and is ended so this start can collect', $poller_id, $logged_pid), false, 'POLLER', POLLER_VERBOSITY_LOW);
-
-	if (cacti_sizeof(poller_await_processes(array($r['pid']), 2))) {
-		cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, did not end and was killed', $poller_id, $logged_pid), false, 'POLLER', POLLER_VERBOSITY_LOW);
+		if (cacti_sizeof(poller_await_processes(array((int) $r['pid']), 2, $start))) {
+			cacti_log(sprintf('WARNING: Poller[%d] earlier run, process %s, did not end and was killed', $poller_id, $logged_pid), false, 'POLLER', POLLER_VERBOSITY_LOW);
+		}
 	}
 
 	/* a process killed by a signal can leave its statement running */
@@ -1318,8 +1366,6 @@ function poller_run_takeover($poller_id, $r) {
 	if (debounce_run_notification('poller_run_takeover:' . $poller_id, 3600)) {
 		admin_email(__('Cacti System Warning'), __('The earlier run of poller id %d was still running at the next start and was ended, please investigate.', $poller_id));
 	}
-
-	return true;
 }
 
 /**
@@ -1336,18 +1382,22 @@ function poller_run_takeover($poller_id, $r) {
  *
  * @return void No value is returned.
  */
-function poller_end_collectors($poller_id, $grace = 1, $pids = array()) {
+function poller_end_collectors($poller_id, $grace = 1, $collectors = null) {
 	global $poller_db_cnn_id;
 
-	$rows = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' pid,
-		UNIX_TIMESTAMP() - UNIX_TIMESTAMP(start_time) AS age
-		FROM poller_time
-		WHERE poller_id = ?
-		AND end_time=\'0000-00-00 00:00:00\'',
-		array($poller_id), true, $poller_db_cnn_id);
+	if ($collectors === null) {
+		$rows = db_fetch_assoc_prepared('SELECT ' . SQL_NO_CACHE . ' pid,
+			UNIX_TIMESTAMP() - UNIX_TIMESTAMP(start_time) AS age
+			FROM poller_time
+			WHERE poller_id = ?
+			AND end_time=\'0000-00-00 00:00:00\'',
+			array($poller_id), true, $poller_db_cnn_id);
+	} else {
+		$rows = array();
 
-	foreach ($pids as $pid => $age) {
-		$rows[] = array('pid' => $pid, 'age' => $age);
+		foreach ($collectors as $pid => $age) {
+			$rows[] = array('pid' => $pid, 'age' => $age);
+		}
 	}
 
 	/* a row outlives its process after a crash or restart, and the pid can then name another process */
@@ -1381,10 +1431,19 @@ function poller_end_collectors($poller_id, $grace = 1, $pids = array()) {
 		cacti_log("WARNING: Poller process with pid '$logged_pid' did not end and was killed", true, 'POLLER', POLLER_VERBOSITY_LOW);
 	}
 
-	db_execute_prepared('DELETE FROM poller_time
-		WHERE poller_id = ?
-		AND end_time = \'0000-00-00 00:00:00\'',
-		array($poller_id), true, $poller_db_cnn_id);
+	if ($collectors === null) {
+		db_execute_prepared('DELETE FROM poller_time
+			WHERE poller_id = ?
+			AND end_time = \'0000-00-00 00:00:00\'',
+			array($poller_id), true, $poller_db_cnn_id);
+	} elseif (cacti_sizeof($collectors)) {
+		/* only the rows read before the earlier run was ended: a later start may have written its own */
+		db_execute_prepared('DELETE FROM poller_time
+			WHERE poller_id = ?
+			AND end_time = \'0000-00-00 00:00:00\'
+			AND pid IN (' . implode(', ', array_fill(0, cacti_sizeof($collectors), '?')) . ')',
+			array_merge(array($poller_id), array_map('intval', array_keys($collectors))), true, $poller_db_cnn_id);
+	}
 }
 
 /**
@@ -1449,15 +1508,18 @@ function poller_process_runs($pid, $programs, $proc_root = '/proc') {
  */
 function poller_end_processes($pids, $grace) {
 	$running = array();
+	$starts  = array();
 
 	/* the signal numbers are only defined with pcntl, which a host with posix may not load */
 	foreach ($pids as $pid) {
+		$starts[(int) $pid] = poller_process_start($pid);
+
 		if (cacti_process_kill($pid, defined('SIGTERM') ? SIGTERM : 15, 'POLLER')) {
 			$running[] = (int) $pid;
 		}
 	}
 
-	return poller_await_processes($running, $grace);
+	return poller_await_processes($running, $grace, $starts);
 }
 
 /**
@@ -1466,17 +1528,18 @@ function poller_end_processes($pids, $grace) {
  *
  * @param array $running The pids of the processes.
  * @param int|float $grace The most seconds to wait.
+ * @param array $starts The start times of the processes, by pid, read before they were signalled.
  *
  * @return array The pids that were still running and were sent SIGKILL.
  */
-function poller_await_processes($running, $grace) {
+function poller_await_processes($running, $grace, $starts = array()) {
 	$deadline = microtime(true) + $grace;
-	$running  = poller_processes_running($running);
+	$running  = poller_processes_running($running, $starts);
 
 	while (cacti_sizeof($running) && microtime(true) < $deadline) {
 		usleep(50000);
 
-		$running = poller_processes_running($running);
+		$running = poller_processes_running($running, $starts);
 	}
 
 	foreach ($running as $pid) {
@@ -1488,13 +1551,15 @@ function poller_await_processes($running, $grace) {
 
 /**
  * Returns the processes that are still running. One that has ended but has not yet been reaped by
- * its parent is not. Used as part of Cacti's poller functionality.
+ * its parent is not, nor is one whose pid now names a process started since its start time was
+ * read. Used as part of Cacti's poller functionality.
  *
  * @param array $pids The pids of the processes.
+ * @param array $starts The start times of the processes, by pid, where they were read.
  *
  * @return array The pids of the processes still running.
  */
-function poller_processes_running($pids) {
+function poller_processes_running($pids, $starts = array()) {
 	$running = array();
 
 	foreach ($pids as $pid) {
@@ -1502,15 +1567,52 @@ function poller_processes_running($pids) {
 			continue;
 		}
 
-		$stat = is_readable('/proc/' . $pid . '/stat') ? @file_get_contents('/proc/' . $pid . '/stat') : false;
+		$fields = poller_process_stat($pid);
 
-		/* the state follows the command name, which can hold spaces and parentheses */
-		if ($stat === false || strrpos($stat, ')') === false || substr(ltrim(substr($stat, strrpos($stat, ')') + 1)), 0, 1) !== 'Z') {
+		if ($fields === null) {
+			$running[] = $pid;
+		} elseif ($fields[0] !== 'Z' && (!isset($starts[$pid]) || $starts[$pid] === $fields[19])) {
 			$running[] = $pid;
 		}
 	}
 
 	return $running;
+}
+
+/**
+ * Returns the start time of a process, in clock ticks since boot, as /proc gives it. Used as part of
+ * Cacti's poller functionality.
+ *
+ * @param int $pid The pid of the process.
+ *
+ * @return string|null The start time, or null when /proc cannot tell.
+ */
+function poller_process_start($pid) {
+	$fields = poller_process_stat($pid);
+
+	return $fields === null ? null : $fields[19];
+}
+
+/**
+ * Returns the fields of /proc/<pid>/stat that follow the command name, from the state on. The
+ * command name can hold spaces and parentheses, so the fields start after its last parenthesis.
+ * Used as part of Cacti's poller functionality.
+ *
+ * @param int $pid The pid of the process.
+ *
+ * @return array|null The fields, or null when /proc cannot tell.
+ */
+function poller_process_stat($pid) {
+	$path = '/proc/' . (int) $pid . '/stat';
+	$stat = is_readable($path) ? @file_get_contents($path) : false;
+
+	if ($stat === false || strrpos($stat, ')') === false) {
+		return null;
+	}
+
+	$fields = preg_split('/\s+/', trim(substr($stat, strrpos($stat, ')') + 1)));
+
+	return cacti_sizeof($fields) > 19 ? $fields : null;
 }
 
 /**

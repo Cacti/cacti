@@ -72,7 +72,8 @@ function poller_script_server_started($pipe, $timeout = 10, $selectable = null) 
 	$deadline = microtime(true) + $timeout;
 	$output   = '';
 
-	/* Windows cannot select() on the pipes of a process, so there each line is waited for */
+	/* Windows cannot select() on the pipes of a process, so there each line is waited for, without
+	 * the timeout, as the single blocking read before did */
 	if ($selectable === null) {
 		$selectable = strtoupper(substr(PHP_OS, 0, 3)) !== 'WIN';
 	}

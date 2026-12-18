@@ -31,13 +31,6 @@ $force    = ($argv[2] ?? '') === 'force';
  * alive scenario no runtime is left in which an earlier run is not yet overdue */
 define('MAX_POLLER_RUNTIME', $scenario === 'alive' ? 298 : 0);
 
-/* pid 1 stands for a process of another account; root would signal it */
-if (in_array($scenario, array('unsignalled', 'abandoned'), true) && function_exists('posix_geteuid') && posix_geteuid() === 0) {
-	fwrite(STDERR, 'the ' . $scenario . ' scenario needs an account other than root' . PHP_EOL);
-
-	exit(2);
-}
-
 define('SQL_NO_CACHE', 'SQL_NO_CACHE');
 
 /* a PHP process that reports once it is ready, so a SIGTERM it ignores cannot arrive first,
@@ -133,15 +126,29 @@ $rows = array(
 	'foreign'    => array('pid' => $live, 'registered_age' => 900, 'heartbeat_age' => 10, 'timeout' => 600, 'hostname' => OTHER_HOST),
 	'expired'    => array('pid' => $live, 'registered_age' => 900, 'heartbeat_age' => 700, 'timeout' => 600, 'hostname' => "other-host\n.invalid"),
 	'own'        => array('pid' => getmypid(), 'registered_age' => 0, 'timeout' => 600),
-	/* pid 1 runs here and is never signalled, as a run of another account cannot be */
-	'unsignalled' => array('pid' => 1, 'registered_age' => 0, 'heartbeat_age' => 10, 'timeout' => 600),
-	'abandoned'   => array('pid' => 1, 'registered_age' => 0, 'heartbeat_age' => 700, 'timeout' => 600),
+	/* the stand-in of an earlier run past its runtime, which a cron start ends */
+	'overdue'    => array('pid' => $live, 'registered_age' => 0, 'timeout' => 600),
+	/* the stand-in answers as a process of another account would */
+	'unsignalled' => array('pid' => $live, 'registered_age' => 0, 'heartbeat_age' => 10, 'timeout' => 600),
+	'abandoned'   => array('pid' => $live, 'registered_age' => 0, 'heartbeat_age' => 700, 'timeout' => 600),
+	/* the stand-in answers as a process that ended just before its signal would */
+	'vanishing'   => array('pid' => $live, 'registered_age' => 0, 'timeout' => 600),
+	/* without posix nothing on this host can be checked or signalled */
+	'noposix'     => array('pid' => $live, 'registered_age' => 0, 'heartbeat_age' => 10, 'timeout' => 600),
+	'noposix-old' => array('pid' => $live, 'registered_age' => 0, 'heartbeat_age' => 700, 'timeout' => 600),
+	/* another start claims the entry first */
+	'raced'       => array('pid' => $live, 'registered_age' => 0, 'timeout' => 600),
+	'raced-free'  => array('pid' => $live, 'registered_age' => 0, 'timeout' => 600),
 );
+
+$GLOBALS['eperm']   = in_array($scenario, array('unsignalled', 'abandoned'), true) ? array($live) : array();
+$GLOBALS['esrch']   = $scenario === 'vanishing' ? array($live) : array();
+$GLOBALS['noposix'] = str_starts_with($scenario, 'noposix');
 
 $GLOBALS['table']    = $scenario !== 'missing';
 $GLOBALS['row']      = isset($rows[$scenario]) ? $rows[$scenario] + array('heartbeat_age' => 0, 'id' => 7, 'tasktype' => 'poller', 'taskname' => 'master', 'taskid' => 2, 'hostname' => '') : false;
 /* affected rows of the registry writes: the first registration fails unless the lock is free */
-$affected = array('free' => array(1), 'unreadable' => array(0, 0), 'vanished' => array(0, 1));
+$affected = array('free' => array(1), 'unreadable' => array(0, 0), 'vanished' => array(0, 1), 'raced' => array(0, 0, 0), 'raced-free' => array(0, 0, 1));
 $GLOBALS['affected'] = $affected[$scenario] ?? array(0, 1, 1);
 $GLOBALS['log']      = array();
 $GLOBALS['writes']   = array();
@@ -204,6 +211,8 @@ function db_affected_rows() {
 }
 
 require dirname(__DIR__, 4) . '/lib/poller.php';
+
+require __DIR__ . '/PollerRunLockSignals.php';
 
 \cacti_fixture_source_functions_in_place(dirname(__DIR__, 4) . '/poller.php', 'PollerRunLockFixture');
 

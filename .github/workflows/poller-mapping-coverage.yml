@@ -30,6 +30,8 @@ on:
       - 'tests/Unit/DataCollection/Poller/PollerEndCollectorsTest.php'
       - 'tests/fixtures/Core/Poller/PollerEndCollectors.php'
       - 'tests/Unit/DataCollection/Poller/PollerCollectorIdentityTest.php'
+      - 'tests/Unit/DataCollection/Poller/PollerProcessesRunningTest.php'
+      - 'tests/fixtures/Core/Poller/PollerRunLockSignals.php'
       - 'tests/Unit/Scripts/ScriptServerSingleTokenRequestTest.php'
       - 'tests/fixtures/Scripts/ScriptServerSingleToken.php'
       - 'tests/fixtures/Core/Poller/ProcessRegistryMariaDb.php'
@@ -122,7 +124,8 @@ jobs:
             Unit/DataCollection/Cmd/RealtimeScriptServerStartTest.php \
             Unit/DataCollection/Cmd/ScriptServerStartedTest.php \
             Unit/DataCollection/Poller/PollerOverlapGateTest.php \
-            Unit/DataCollection/Poller/PollerCollectorIdentityTest.php
+            Unit/DataCollection/Poller/PollerCollectorIdentityTest.php \
+            Unit/DataCollection/Poller/PollerProcessesRunningTest.php
       - name: Exercise data query discovery and reindex contracts
         working-directory: tests
         env:

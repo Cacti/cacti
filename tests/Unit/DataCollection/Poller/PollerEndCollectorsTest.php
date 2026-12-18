@@ -84,3 +84,19 @@ test('a poller that reaches its maximum runtime starts no further polling run', 
 	/* the loop counts this run as its last, so it finishes as after the last run */
 	expect(run('max-runtime')['runs'])->toBe(4);
 });
+
+test('no polling run starts once the maximum runtime has passed', function () {
+	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/poller.php');
+	$loop   = substr($source, (int) strpos($source, 'while ($poller_runs_completed < $poller_runs) {'));
+
+	/* the first statement of the polling loop leaves it once the runtime has passed */
+	expect(preg_match('/^while \(\$poller_runs_completed < \$poller_runs\) \{\n\t\/\*[^\n]*\*\/\n\tif \(microtime\(true\) > \$poller_start \+ MAX_POLLER_RUNTIME\) \{\n\t\t[^\n]*\n\n\t\tbreak;\n\t\}/', $loop))->toBe(1);
+});
+
+test('the maximum runtime is checked before the poller output of a waiting run is processed', function () {
+	$source = (string) file_get_contents(dirname(__DIR__, 4) . '/poller.php');
+	$wait   = substr($source, (int) strpos($source, '$mtb = microtime(true);'));
+
+	expect(strpos($wait, 'if (microtime(true) > $poller_start + MAX_POLLER_RUNTIME) {'))
+		->toBeLessThan(strpos($wait, 'process_poller_output($rrdtool_pipe);'));
+});

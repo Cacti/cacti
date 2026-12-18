@@ -189,7 +189,7 @@ if (($argv[1] ?? '') === 'signal') {
 $GLOBALS['locals'] = \cacti_fixture_source_block(
 	dirname(__DIR__, 4) . '/poller.php',
 	'PollerEndCollectorsFixture',
-	'/if \(microtime\(true\) > \$poller_start \+ MAX_POLLER_RUNTIME\) \{\n(.*?)\n\t*break;/s',
+	'/if \(microtime\(true\) > \$poller_start \+ MAX_POLLER_RUNTIME\) \{\n(\t*cacti_log\(\'Maximum runtime .*?)\n\t*break;/s',
 	array(
 		'poller_id'            => 2,
 		'loop_start'           => microtime(true),

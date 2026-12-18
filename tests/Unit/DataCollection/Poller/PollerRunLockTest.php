@@ -20,7 +20,12 @@ const REGISTER = 'INSERT poller,master,2';
 
 const REFUSAL = 'Poller[2] is still running from an earlier start, exiting without collecting';
 
-const TAKEOVER = array(REGISTER, 'DELETE 2', 'DELETE 7,poller,master', REGISTER);
+const CLAIM = 'DELETE 7,poller,master';
+
+/* the entry is claimed first, then only the collector rows read before the earlier run was ended are cleared */
+function takeover(array $out) : array {
+	return array(REGISTER, CLAIM, 'DELETE 2,' . $out['pids']['polite'] . ',' . $out['pids']['stubborn'], REGISTER);
+}
 
 function run(string $scenario, bool $force = false) : array {
 	$argv  = array(PHP_BINARY, '-d', 'display_errors=stderr', dirname(__DIR__, 3) . '/fixtures/Core/Poller/PollerRunLock.php', $scenario);
@@ -70,7 +75,7 @@ test('an earlier run that is still alive is ended with its unfinished data colle
 			'poller_run_takeover:2 3600',
 			'Cacti System Warning: The earlier run of poller id 2 was still running at the next start and was ended, please investigate.',
 		))
-		->and($out['writes'])->toBe(TAKEOVER);
+		->and($out['writes'])->toBe(takeover($out));
 })->with(array(
 	'within its timeout' => 'alive',
 	'past its timeout'   => 'stuck',
@@ -88,7 +93,7 @@ test('an earlier run that ignores SIGTERM is killed after about two seconds', fu
 		->and($out['elapsed'])->toBeGreaterThan(1.8)
 		->and($out['elapsed'])->toBeLessThan(3.0)
 		->and(logged($out, '2 WARNING: Poller[2] earlier run, process ' . $out['pids']['master'] . ', did not end and was killed'))->toHaveCount(1)
-		->and($out['writes'])->toBe(TAKEOVER);
+		->and($out['writes'])->toBe(takeover($out));
 });
 
 test('an earlier run whose pid cannot be checked here is ended while its heartbeat is recent', function () {
@@ -96,7 +101,7 @@ test('an earlier run whose pid cannot be checked here is ended while its heartbe
 
 	expect($out['result'])->toBeTrue()
 		->and(logged($out, 'is still running and is ended so this start can collect'))->toHaveCount(1)
-		->and($out['writes'])->toBe(TAKEOVER);
+		->and($out['writes'])->toBe(takeover($out));
 });
 
 test('a cron start is turned away by an earlier run that is not yet overdue and leaves it running', function () {
@@ -110,31 +115,71 @@ test('a cron start is turned away by an earlier run that is not yet overdue and 
 });
 
 test('an earlier run this account cannot signal keeps the lock while its heartbeat is recent', function () {
-	/* pid 1 stands for a process of another account, which root could signal */
-	if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
-		$this->markTestSkipped('root can signal every process');
-	}
-
 	$out = run('unsignalled', true);
 
 	expect($out['result'])->toBeFalse()
-		->and(logged($out, 'cannot be signalled from this account'))->toHaveCount(1)
+		->and(logged($out, 'cannot be signalled from this start and keeps the run lock'))->toHaveCount(1)
 		->and(logged($out, 'is ended so this start can collect'))->toBe(array())
+		->and($out['alive'])->toBe(array('master', 'polite', 'stubborn'))
 		->and($out['mail'])->toBe(array())
 		->and($out['writes'])->toBe(array(REGISTER));
 });
 
 test('an earlier run this account cannot signal is retired once its heartbeat is older than its timeout', function () {
-	/* pid 1 stands for a process of another account, which root could signal */
-	if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
-		$this->markTestSkipped('root can signal every process');
-	}
-
 	$out = run('abandoned', true);
 
 	expect($out['result'])->toBeTrue()
+		->and(logged($out, 'cannot be signalled from this start, has had no heartbeat for 700 seconds and is retired'))->toHaveCount(1)
+		->and($out['alive'])->toBe(array('master', 'polite', 'stubborn'))
+		->and($out['writes'])->toBe(array(REGISTER, CLAIM, REGISTER));
+});
+
+test('without posix an earlier run on this host keeps the lock while its heartbeat is recent', function () {
+	$out = run('noposix', true);
+
+	expect($out['result'])->toBeFalse()
+		->and(logged($out, 'cannot be signalled from this start and keeps the run lock'))->toHaveCount(1)
+		->and($out['alive'])->toBe(array('master', 'polite', 'stubborn'))
+		->and($out['writes'])->toBe(array(REGISTER));
+});
+
+test('without posix an earlier run on this host is retired once its heartbeat is older than its timeout', function () {
+	$out = run('noposix-old', true);
+
+	expect($out['result'])->toBeTrue()
 		->and(logged($out, 'has had no heartbeat for 700 seconds and is retired'))->toHaveCount(1)
-		->and($out['writes'])->toBe(array(REGISTER, 'DELETE 7,poller,master', REGISTER));
+		->and($out['writes'])->toBe(array(REGISTER, CLAIM, REGISTER));
+});
+
+test('an earlier run that ends just before its signal still lets this start collect, and its collectors are ended', function () {
+	$out = run('vanishing', true);
+
+	expect($out['result'])->toBeTrue()
+		->and(logged($out, 'ended as this start took over its run lock'))->toHaveCount(1)
+		->and($out['alive'])->toBe(array('master'))
+		->and($out['writes'])->toBe(takeover($out));
+});
+
+test('a start that loses the claim on the earlier run to another start signals nothing', function ($scenario, $result) {
+	$out = run($scenario, true);
+
+	expect($out['result'])->toBe($result)
+		->and(logged($out, 'is being ended by another start'))->toHaveCount(1)
+		->and($out['alive'])->toBe(array('master', 'polite', 'stubborn'))
+		->and($out['mail'])->toBe(array())
+		->and($out['writes'])->toBe(array(REGISTER, CLAIM, REGISTER));
+})->with(array(
+	'the other start holds the lock'         => array('raced', false),
+	'the other start has not yet taken it'   => array('raced-free', true),
+));
+
+test('a cron start ends an overdue earlier run that is still alive with its collectors', function () {
+	$out = run('overdue');
+
+	expect($out['result'])->toBeTrue()
+		->and($out['alive'])->toBe(array())
+		->and(logged($out, 'is still running and is ended so this start can collect'))->toHaveCount(1)
+		->and($out['writes'])->toBe(takeover($out));
 });
 
 test('an entry whose pid cannot be checked here and whose heartbeat is older than its timeout expires without a signal', function () {
@@ -208,7 +253,7 @@ test('a forced start that finds a live earlier run on this host ends it and coll
 		->and($out['result'])->toBe('continued')
 		->and($out['stderr'])->toBe('')
 		->and($out['alive'])->toBe(array())
-		->and($out['writes'])->toBe(array_merge(TAKEOVER, array('DELETE poller,master,2')));
+		->and($out['writes'])->toBe(array_merge(takeover($out), array('DELETE poller,master,2')));
 });
 
 test('a cron start that finds an overdue earlier run ends it and collects in the same cycle', function () {
@@ -217,7 +262,7 @@ test('a cron start that finds an overdue earlier run ends it and collects in the
 	expect($out['status'])->toBe(0)
 		->and($out['result'])->toBe('continued')
 		->and($out['stderr'])->toBe('')
-		->and($out['writes'])->toBe(array_merge(TAKEOVER, array('DELETE poller,master,2')));
+		->and($out['writes'])->toBe(array_merge(takeover($out), array('DELETE poller,master,2')));
 });
 
 test('a cron start refused by an earlier run exits quietly, without output for cron to mail', function ($scenario) {
