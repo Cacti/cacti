@@ -15545,6 +15545,12 @@ msgid "No templates were selected for import"
 msgstr "Ba a zaɓi kowane samfuri don shigowa ba"
 
 #: lib/installer.php
+#, fuzzy, php-format
+#| msgid "ERROR: Unable to query the installed database schema"
+msgid "ERROR: Unable to import the template packages: %s"
+msgstr "KUSKURE: Ba a iya bincika tsarin rumbun adana bayanai da aka shigar ba"
+
+#: lib/installer.php
 msgid "Updating remote configuration file"
 msgstr "Ana sabunta fayil ɗin saiti na nesa"
 
