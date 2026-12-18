@@ -886,7 +886,7 @@ function data_source_authorized($local_data_id) {
 		return true;
 	}
 
-	return is_device_allowed($host_id);
+	return is_device_allowed($host_id, 0, false);
 }
 
 /**

@@ -14,7 +14,7 @@
  * belonging to a device outside their assigned Device Permissions. The fix
  * adds a data_source_authorized() helper (allow when the data source's
  * data_local.host_id is 0/host-independent, otherwise require
- * is_device_allowed($host_id)) and calls it before every enable/disable path.
+ * is_device_allowed($host_id, 0, false)) and calls it before every enable/disable path.
  */
 
 $source = file_get_contents(__DIR__ . '/../../../../data_sources.php');
@@ -26,7 +26,7 @@ test('GHSA-2fhv: data_source_authorized() exists and defers to is_device_allowed
 	$end  = strpos($source, "\n}\n", $start);
 	$body = substr($source, $start, $end - $start);
 
-	expect($body)->toContain('is_device_allowed($host_id)');
+	expect($body)->toContain('is_device_allowed($host_id, 0, false)');
 	expect($body)->toContain('if (empty($host_id)) {');
 });
 
